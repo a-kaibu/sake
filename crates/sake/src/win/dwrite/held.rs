@@ -7,7 +7,6 @@
 
 use super::Dwrite;
 use super::cases::DwriteCase;
-use super::grips::{Grip, gripped};
 use super::fonts::{FaceKey, FamilyRow, Look};
 use super::object::{Factory, FontFace, Home, Kind};
 use crate::end::End;
@@ -46,15 +45,6 @@ fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
     match kind {
         Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Loader | Kind::Strings(_) => Vec::new(),
         Kind::Format(format) => vec![Owned::Object(format.collection)],
-        Kind::Layout(layout) => {
-            let mut holds = vec![Owned::Object(layout.factory), Owned::Object(layout.format.collection)];
-            holds.extend(gripped(layout).iter().filter_map(|grip| match grip {
-                Grip::Collection(collection) => Some(Owned::Object(*collection)),
-                Grip::Guest(_) => None,
-            }));
-            holds
-        }
-        Kind::Fallback { factory } => vec![Owned::Object(*factory)],
         Kind::Collection { factory, .. } => vec![Owned::Collection { factory: *factory, collection: this }],
         Kind::Family { collection, .. } => vec![Owned::Object(*collection)],
         Kind::List { home, .. } | Kind::Font { home, .. } => vec![Owned::Object(home.collection), Owned::Object(home.family)],

@@ -51,7 +51,7 @@ const LESS: u16 = 0x3C;
 const GREATER: u16 = 0x3E;
 const QUOTE: u16 = 0x22;
 const BAR: u16 = 0x7C;
-pub(super) const QUESTION: u16 = 0x3F;
+const QUESTION: u16 = 0x3F;
 const STAR: u16 = 0x2A;
 
 /// 区切り (`\` か `/`) の単位か。
@@ -371,7 +371,7 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
 /// 単位 `units` と終わりの 0 の、ゲストへ書くバイト。
 ///
 /// # 契約
-/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
@@ -382,7 +382,7 @@ pub(super) fn terminated(units: &[u16]) -> Vec<u8> {
 /// 現在のディレクトリ `current` の名前の UTF-16 の単位。
 ///
 /// # 契約
-/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだ単位 (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだ単位 (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests fullpathw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
 #[flux_rs::spec(fn(&HostPath) -> Vec<u16>)]

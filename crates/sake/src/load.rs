@@ -11,7 +11,7 @@ use crate::guest::{GRANULE, PAGE, Va, host_len};
 
 #[cfg(kani)]
 mod proofs;
-use crate::pe::{Image, Import, Width};
+use crate::pe::{Image, Import};
 use crate::win::{Env, USER_FIRST, USER_LAST};
 
 /// # 契約
@@ -29,16 +29,14 @@ const fn state(what: &'static str) -> End {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Env, ProcessId, &Image<A>) -> Result<u32, End>)]
-fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) -> Result<u32, End> {
+#[flux_rs::spec(fn(&Env, ProcessId, &Image) -> Result<u32, End>)]
+fn choose_base(env: &Env<'_>, process: ProcessId, image: &Image) -> Result<u32, End> {
     let size = image.size();
-    let wanted = image.preferred_base.wide();
-    let fits = |preferred: &u32| {
-        *preferred >= USER_FIRST
-            && preferred.is_multiple_of(GRANULE)
-            && preferred.checked_add(size).is_some_and(|end| end.wrapping_sub(1) <= USER_LAST)
-    };
-    if let Some(preferred) = u32::try_from(wanted).ok().filter(fits) {
+    let preferred = image.preferred_base;
+    let fits = preferred >= USER_FIRST
+        && preferred.is_multiple_of(GRANULE)
+        && preferred.checked_add(size).is_some_and(|end| end.wrapping_sub(1) <= USER_LAST);
+    if fits {
         let range = Va::new(preferred).range(u64::from(size)).ok_or(state("長さ 0 のイメージ"))?;
         let free = !env.kernel.next_mapping(process, range.start())?.is_some_and(|mapping| mapping.range().overlaps(range));
         if free {
@@ -46,7 +44,7 @@ fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) ->
         }
     }
     if !image.relocatable {
-        return Err(End::Unsupported(Unsupported::FixedBase(wanted)));
+        return Err(End::Unsupported(Unsupported::FixedBase(preferred)));
     }
     let within = Va::new(USER_FIRST).range(u64::from(USER_LAST.wrapping_sub(USER_FIRST)).saturating_add(1)).ok_or(state("利用者の範囲"))?;
     let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
@@ -54,25 +52,21 @@ fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) ->
     u32::try_from(found.get()).map_err(|_| state("32 ビットに収まらないアドレス"))
 }
 
-/// 内容の `at` にある幅 `bytes` の番地へ `f` を施す。
+/// 内容の `at` にある 32 ビットへ `f` を施す。
 ///
 /// # 契約
-/// - 拒む: `at` から `bytes` バイトが内容の外か、`bytes` が 8 を超えれば内部の状態の誤り
-/// - 後: 内容の `at` の番地 (リトルエンディアン) を `f` の値の下の幅の分にする
+/// - 拒む: `at` から 4 バイトが内容の外なら内部の状態の誤り
+/// - 後: 内容の `at` の 32 ビット (リトルエンディアン) を `f` の値にする
 /// - 変える: contents
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn<F>(&mut [u8], (u32, u32), F) -> Result<(), End>)]
-fn patch<F: FnOnce(u64) -> u64>(contents: &mut [u8], (at, bytes): (u32, u32), f: F) -> Result<(), End> {
-    let (start, len) = (host_len(at), host_len(bytes));
-    let mut value = [0; 8];
-    if len > value.len() {
-        return Err(state("番地の幅"));
-    }
-    let place = contents.get_mut(start..start.saturating_add(len)).ok_or(state("イメージの外の場所"))?;
-    value.iter_mut().zip(place.iter()).for_each(|(to, from)| *to = *from);
-    place.iter_mut().zip(f(u64::from_le_bytes(value)).to_le_bytes()).for_each(|(to, from)| *to = from);
+#[flux_rs::spec(fn<F>(&mut [u8], u32, F) -> Result<(), End>)]
+fn patch<F: FnOnce(u32) -> u32>(contents: &mut [u8], at: u32, f: F) -> Result<(), End> {
+    let start = host_len(at);
+    let word = contents.get_mut(start..start.saturating_add(4)).ok_or(state("イメージの外の場所"))?;
+    let bytes: [u8; 4] = (&*word).try_into().map_err(|_| state("4 バイトでない場所"))?;
+    word.copy_from_slice(&f(u32::from_le_bytes(bytes)).to_le_bytes());
     Ok(())
 }
 
@@ -98,18 +92,18 @@ pub struct Placed {
 /// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn<A, F>(&mut Env, &crate::win::kernel32::vm::Recording, ProcessId, Image<A>, F) -> Result<Placed, End>)]
-pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
+#[flux_rs::spec(fn<F>(&mut Env, &crate::win::kernel32::vm::Recording, ProcessId, Image, F) -> Result<Placed, End>)]
+pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
     env: &mut Env<'_>,
     recording: &crate::win::kernel32::vm::Recording,
     process: ProcessId,
-    image: Image<A>,
+    image: Image,
     mut bind: F,
 ) -> Result<Placed, End> {
     let base = choose_base(env, process, &image)?;
     let size = image.size();
-    let Image { mut contents, pages, relocations, low_relocations, imports, .. } = image;
-    let delta = u64::from(base).wrapping_sub(image.preferred_base.wide());
+    let Image { mut contents, pages, relocations, imports, .. } = image;
+    let delta = base.wrapping_sub(image.preferred_base);
     // 置いたページは全て書くまでの写し (Windows は後から VirtualProtect で書ける権限にしたページも、書くまで
     // 写しと見せる。guest/vprotimg.golden の text.rwx・header.rw)。置くときに書き換えたページは写しから外し、
     // 再配置で書き換えた書き込める節のページを覚える。DYNAMIC_BASE の印のあるイメージの再配置は、Windows では写しのもとの側で
@@ -122,12 +116,10 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     }
     let mut patched = Vec::new();
     if delta != 0 {
-        for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
-            for &at in places {
-                patch(&mut contents, (at, bytes), |value| value.wrapping_add(delta))?;
-                if !image.dynamic_base {
-                    touch(&mut copies, &mut patched, (base, &pages), (at, bytes));
-                }
+        for &at in &relocations {
+            patch(&mut contents, at, |value| value.wrapping_add(delta))?;
+            if !image.dynamic_base {
+                touch(&mut copies, &mut patched, (base, &pages), at);
             }
         }
     }
@@ -136,8 +128,8 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     let mut bound = Vec::new();
     for import in &imports {
         let target = bind(import)?;
-        patch(&mut contents, (import.slot, A::BYTES), |_| u64::from(target))?;
-        touch(&mut copies, &mut bound, (base, &pages), (import.slot, A::BYTES));
+        patch(&mut contents, import.slot, |_| target)?;
+        touch(&mut copies, &mut bound, (base, &pages), import.slot);
     }
 
     let backing = env.kernel.create_backing(process, u64::from(size))?;
@@ -179,9 +171,9 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
 /// - 変える: copies, patched
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [u64], &mut Vec<u32>, (u32, &[Option<Prot>]), (u32, u32)))]
-fn touch(copies: &mut [u64], patched: &mut Vec<u32>, (base, pages): (u32, &[Option<Prot>]), (at, bytes): (u32, u32)) {
-    for byte in [at, at.saturating_add(bytes.saturating_sub(1))] {
+#[flux_rs::spec(fn(&mut [u64], &mut Vec<u32>, (u32, &[Option<Prot>]), u32))]
+fn touch(copies: &mut [u64], patched: &mut Vec<u32>, (base, pages): (u32, &[Option<Prot>]), at: u32) {
+    for byte in [at, at.saturating_add(3)] {
         let Ok(index) = usize::try_from(byte / PAGE) else { continue };
         let Some(bits) = copies.get_mut(index / 64) else { continue };
         let bit = 1 << (index % 64);

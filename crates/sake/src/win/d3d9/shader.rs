@@ -5,6 +5,7 @@
 //! だから作るときも検査と同じ規則 ([`super::code`]) に語を順に渡す。
 
 use super::code::{Program, Stage, Step, Version, operands, version};
+use super::device::give;
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -117,6 +118,22 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d9>, (this, function, 
     }
     put_words(ctx, API, out, &[0])?;
     Ok(Reply::Return(INVALIDCALL))
+}
+
+/// IDirect3DVertexShader9 と IDirect3DPixelShader9 の GetDevice。
+///
+/// # 契約
+/// - 拒む: シェーダーでないか、書けない出力先なら `End`
+/// - 後: 作った装置を書き、その参照が一つ増える @test(sake::guests d3d9make::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DVertexShader9::GetDevice";
+    let device = ctx.dll().shader(API, this)?.device;
+    give(ctx, API, device, out)
 }
 
 /// IDirect3DVertexShader9 と IDirect3DPixelShader9 の GetFunction。

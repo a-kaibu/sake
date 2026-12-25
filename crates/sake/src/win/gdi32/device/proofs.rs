@@ -12,7 +12,7 @@ fn gdi_screen_bits_spare() {
     let kept: bool = kani::any();
     let pixels = colors.iter().map(|&(red, green, blue)| Rgb { red, green, blue }).collect();
     let device = Device { width: 2, height: 1, format: Format::Screen, pixels, spare: if kept { Spare::Kept(spare.to_vec()) } else { Spare::Zero } };
-    let bytes = super::screen_bits(&device);
+    let bytes = super::screen_bits(&device).unwrap();
     assert_eq!(bytes.len(), 8);
     for index in 0..2 {
         let (red, green, blue) = colors[index];
@@ -38,44 +38,34 @@ fn gdi_dibits_rows() {
     assert_eq!(rows, if !read && down { lines } else { count });
 }
 
-/// 三画素の、任意の上の 8 ビットを覚えたか覚えていない装置のビットマップ。
-fn three(format: Format) -> (Device, [u8; 3]) {
-    let black = Rgb { red: 0, green: 0, blue: 0 };
-    let tops: [u8; 3] = kani::any();
-    let kept: bool = kani::any();
-    let spare = if kept { Spare::Kept(tops.to_vec()) } else { Spare::Zero };
-    (Device { width: 3, height: 1, format, pixels: vec![black; 3], spare }, if kept { tops } else { [0; 3] })
-}
-
-/// 塗った範囲の画素だけが塗った値になり、他の画素と白黒のビットマップは変わらないこと。
+/// 塗った画素だけが塗った値になり、測っていない描画で書いた画素だけが分からなくなり、残した値と白黒のビットマップは変わらないこと。
 #[kani::proof]
 #[kani::unwind(6)]
 fn gdi_spare_painted() {
+    const COUNT: usize = 3;
+    let black = Rgb { red: 0, green: 0, blue: 0 };
     let format = if kani::any() { Format::Screen } else { Format::Mono };
-    let (mut device, before) = three(format);
-    let (start, end): (usize, usize) = (kani::any(), kani::any());
-    kani::assume(start <= end && end <= 3);
+    let mut device = Device { width: 3, height: 1, format, pixels: vec![black; COUNT], spare: Spare::Zero };
+    let range = || {
+        let (start, end): (usize, usize) = (kani::any(), kani::any());
+        kani::assume(start <= end && end <= COUNT);
+        start..end
+    };
+    let (first, second) = (range(), range());
     let top: u8 = kani::any();
-    device.paint_spare(start..end, top);
-    for index in 0..3 {
-        let inside = format == Format::Screen && start <= index && index < end;
-        assert_eq!(device.spare_of(index), if inside { top } else { before[index] });
-    }
-}
-
-/// 書いた画素だけが、書いた 32 ビットの上の 8 ビットになり、他の画素と白黒のビットマップは変わらないこと。
-#[kani::proof]
-#[kani::unwind(6)]
-fn gdi_spare_written() {
-    let format = if kani::any() { Format::Screen } else { Format::Mono };
-    let (mut device, before) = three(format);
-    let bytes: [u8; 8] = kani::any();
-    let start: usize = kani::any();
-    kani::assume(start <= 1);
-    device.write_spare(start, &bytes);
-    for index in 0..3 {
-        let inside = format == Format::Screen && start <= index && index < start + 2;
-        assert_eq!(device.spare_of(index), if inside { bytes[(index - start) * 4 + 3] } else { before[index] });
+    device.paint_spare(first.clone(), top);
+    let painted = matches!(device.spare, Spare::Painted(_));
+    assert_eq!(painted, format == Format::Screen && top != 0);
+    device.forget_spare(second.clone());
+    for index in 0..COUNT {
+        let wanted = if !painted {
+            Some(0)
+        } else if second.contains(&index) {
+            None
+        } else {
+            Some(if first.contains(&index) { top } else { 0 })
+        };
+        assert_eq!(device.spare_of(index), wanted);
     }
 }
 

@@ -465,10 +465,10 @@ proptest! {
     /// 組み込んだ C のランタイムの DLL のどのバイトが変わっても、ランタイムの識別が変わる (ソースのハッシュが同じでも、組み込みの DLL だけが違うランタイムを見分ける。レビュー c874c9f §1.4)。
     #[test]
     fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(at in any::<prop::sample::Index>(), flip in 1u8..=255) {
-        let ours = trace::embedded(&sake_crt::EMBEDDED);
+        let ours = trace::embedded(&sake_crt::RUNTIMES);
         let named = format!(" crt {ours} ");
         prop_assert!(trace::runtime().contains(&named));
-        let (name, bytes) = sake_crt::EMBEDDED[0];
+        let (name, bytes) = sake_crt::RUNTIMES[0];
         let mut changed = bytes.to_vec();
         let position = at.index(changed.len());
         changed[position] ^= flip;
@@ -482,8 +482,8 @@ proptest! {
 /// 組み込んだ C のランタイムの DLL だけが違うランタイムの記録は、再生を断る。
 #[test]
 fn a_trace_of_another_embedded_crt_is_refused() {
-    let ours = trace::embedded(&sake_crt::EMBEDDED);
-    let (name, bytes) = sake_crt::EMBEDDED[0];
+    let ours = trace::embedded(&sake_crt::RUNTIMES);
+    let (name, bytes) = sake_crt::RUNTIMES[0];
     let mut changed = bytes.to_vec();
     changed[0] ^= 1;
     let theirs = trace::embedded(&[(name, &changed)]);

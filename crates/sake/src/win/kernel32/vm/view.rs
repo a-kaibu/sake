@@ -247,7 +247,6 @@ impl Windows {
         }
         let (base, allocation, view) = self.view_at(addr).ok_or(state("外す見え方が無い"))?;
         self.kernel32.allocations.remove(&base);
-        self.kernel32.page_marks.forget(Pages { first: base, end: base.saturating_add(allocation.len) });
         self.unmap(env, Va::new(base), allocation.len)?;
         if let Some(unused) = self.kernel32.mappings.view_removed(view.section)? {
             mapping::release(env, unused)?;
@@ -277,12 +276,12 @@ impl Windows {
     /// # 契約
     /// - 拒む: 大きさ 0、見え方の外にかかる範囲、予約だけのページ、ページごとに違う答え、測っていない組 ([`reprotect`]) なら `End`
     /// - 後: [`reprotect`] が INVALID_PARAMETER なら、受け取り先へ書く値 PAGE_NOACCESS とともに INVALID_PARAMETER (guest/filemap.golden の view.protect_exec、guest/filemap2.golden の copy.unwritten.protect_rw)。他は範囲の権限を変えて、先頭のページの前の見え方 @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
-    /// - 変える: env, self.kernel32
+    /// - 変える: env
     /// - 失敗: 変えうる env — 権限を変える途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, (u32, Allocation, View), u32, u32, u32) -> Result<Result<u32, (WinError, u32)>, End>)]
-    pub(super) fn protect_view(&mut self, env: &mut Env<'_>, (base, Allocation { len, .. }, view): (u32, Allocation, View), addr: u32, size: u32, value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
+    #[flux_rs::spec(fn(&Self, &mut Env, (u32, Allocation, View), u32, u32, u32) -> Result<Result<u32, (WinError, u32)>, End>)]
+    pub(super) fn protect_view(&self, env: &mut Env<'_>, (base, Allocation { len, .. }, view): (u32, Allocation, View), addr: u32, size: u32, value: u32) -> Result<Result<u32, (WinError, u32)>, End> {
         const API: &str = "VirtualProtect";
         let pages = Pages::covering(addr, size).filter(|pages| size != 0 && pages.within(base, len)).ok_or(unsupported(API, Kernel32Case::UnmeasuredViewProtect))?;
         let section = self.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.protect;
@@ -302,9 +301,11 @@ impl Windows {
             Some(Reprotect::Invalid) => return Ok(Err((WinError::INVALID_PARAMETER, 1))),
             Some(Reprotect::Unmeasured) | None => return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)),
         };
-        let (Some(old), _) = self.mapping_run(env, pages.first, pages.end)? else { return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)) };
+        let old = match self.mapping_run(env, pages.first, pages.end)? {
+            (Some(shown), _) => super::shown_protect(shown)?,
+            (None, _) => return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)),
+        };
         self.set_pages(env, pages, prot)?;
-        self.kernel32.page_marks.changed(pages, prot, false);
         Ok(Ok(old))
     }
 

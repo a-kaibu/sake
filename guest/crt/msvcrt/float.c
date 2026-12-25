@@ -171,10 +171,9 @@ static void decompose(double value, Decimal *out) {
         return;
     }
     if (exponent == 0 && high == 0 && low == 0) {
-        /* 0 の小数点の位置は 0 (%#g が小数点より下に精度の数だけ 0 を書く)。 */
         out->mantissa[0] = '0';
         out->mantissa[1] = 0;
-        out->decpt = 0;
+        out->decpt = 1;
         return;
     }
     if (exponent == 0) {
@@ -376,7 +375,7 @@ static void crop_zeros(char *buffer) {
 
 /* 小数点が無ければ、指数の前か終わりに足す (msvcrt の _forcdecpt)。 */
 static void force_point(char *buffer) {
-    while (*buffer != 0 && *buffer != '.' && *buffer != 'e' && *buffer != 'E' && *buffer != 'p' && *buffer != 'P') {
+    while (*buffer != 0 && *buffer != '.' && *buffer != 'e' && *buffer != 'E') {
         buffer++;
     }
     if (*buffer == '.') {
@@ -386,86 +385,14 @@ static void force_point(char *buffer) {
     *buffer = '.';
 }
 
-/* 16 進の指数の形の、指数の前まで書いた *at に p と十進の指数を書く。 */
-static void add_power(char *at, int caps, int power) {
-    char digits[4];
-    int count = 0;
-    *at++ = caps ? 'P' : 'p';
-    *at++ = power < 0 ? '-' : '+';
-    power = power < 0 ? -power : power;
-    do {
-        digits[count++] = (char)('0' + power % 10);
-        power /= 10;
-    } while (power != 0);
-    while (count != 0) {
-        *at++ = digits[--count];
-    }
-    *at = 0;
-}
-
-/* 有限の値の、16 進の指数の形 (0x1.8p+0)。非正規化数の先頭の数字は 0 で、0 の指数は 0。丸めは次の一桁だけを見て、8 より大きければ
- * 上げる。上げて先頭の数字が 2 になっても正規化しない。 */
-static void to_hex(char *buffer, int precision, int caps, u64 bits) {
-    int power = (int)(bits >> 52) & 0x7FF;
-    u64 mantissa = bits & 0xFFFFFFFFFFFFFull;
-    int zero = power == 0 && mantissa == 0;
-    int kept = precision < 13 ? precision : 13;
-    int at;
-    if (power != 0) {
-        mantissa |= 1ull << 52;
-    }
-    if (kept < 13) {
-        int dropped = 4 * (13 - kept);
-        int up = ((mantissa >> (dropped - 4)) & 0xF) > 8;
-        mantissa = (mantissa >> dropped) + (up ? 1 : 0);
-    }
-    if ((bits >> 63) != 0) {
-        *buffer++ = '-';
-    }
-    *buffer++ = '0';
-    *buffer++ = caps ? 'X' : 'x';
-    *buffer++ = (char)('0' + (int)(mantissa >> (4 * kept)));
-    if (precision > 0) {
-        *buffer++ = '.';
-    }
-    for (at = kept - 1; at >= 0; at--) {
-        int digit = (int)(mantissa >> (4 * at)) & 0xF;
-        *buffer++ = (char)(digit > 9 ? digit - 10 + (caps ? 'A' : 'a') : digit + '0');
-    }
-    memset(buffer, '0', (size_t)(precision - kept));
-    add_power(buffer + (precision - kept), caps, zero ? 0 : power == 0 ? -1022 : power - 1023);
-}
-
-/* 有限でない値は、e の形 (1.#INF00e+000) の数字の部分の前に 0x を置き、指数を 0 にする。 */
-static void to_hex_special(char *buffer, int precision, int caps, Decimal *decimal) {
-    char *digits = buffer + (decimal->sign == '-');
-    to_exponent(buffer, precision, caps, decimal, 0);
-    shift_right(digits, 2);
-    digits[0] = '0';
-    digits[1] = caps ? 'X' : 'x';
-    add_power(digits + 3 + (precision > 0 ? precision + 1 : 0), caps, 0);
-}
-
-/* 変換 kind (e E f g G a A) で value を buffer に書く。alternate は # の印。 */
+/* 変換 kind (e E f g G) で value を buffer に書く。alternate は # の印。 */
 void format_float(char *buffer, char kind, int precision, int alternate, double value) {
     Decimal decimal;
-    int caps = kind == 'E' || kind == 'G' || kind == 'A';
+    int caps = kind == 'E' || kind == 'G';
     int asked = precision;
-    int hexadecimal = kind == 'a' || kind == 'A';
-    u64 bits;
-    memcpy(&bits, &value, sizeof(bits));
-    if (hexadecimal && ((bits >> 52) & 0x7FF) != 0x7FF) {
-        to_hex(buffer, precision, caps, bits);
-        if (alternate && asked == 0) {
-            force_point(buffer);
-        }
-        return;
-    }
     decompose(value, &decimal);
     buffer[0] = 0;
-    if (hexadecimal) {
-        to_hex_special(buffer, precision, caps, &decimal);
-    } else if (kind == 'e' || kind == 'E') {
+    if (kind == 'e' || kind == 'E') {
         to_exponent(buffer, precision, caps, &decimal, 0);
     } else if (kind == 'f') {
         to_fixed(buffer, precision, &decimal, 0);

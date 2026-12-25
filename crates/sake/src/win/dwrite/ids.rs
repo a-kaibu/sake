@@ -27,15 +27,6 @@ pub(super) const TEXT_FORMAT: [[u8; 16]; 4] = [
     guid(0x6D3B_5641, 0xE550, 0x430D, [0xA8, 0x5B, 0xB7, 0xBF, 0x48, 0xA9, 0x34, 0x27]),
 ];
 
-/// IDWriteTextLayout から IDWriteTextLayout4。
-pub(super) const TEXT_LAYOUT: [[u8; 16]; 5] = [
-    guid(0x5373_7037, 0x6D14, 0x410B, [0x9B, 0xFE, 0x0B, 0x18, 0x2B, 0xB7, 0x09, 0x61]),
-    guid(0x9064_D822, 0x80A7, 0x465C, [0xA9, 0x86, 0xDF, 0x65, 0xF7, 0x8B, 0x8F, 0xEB]),
-    guid(0x1093_C18F, 0x8D5E, 0x43F0, [0xB0, 0x64, 0x09, 0x17, 0x31, 0x1B, 0x52, 0x5E]),
-    guid(0x07DD_CD52, 0x020E, 0x4DE8, [0xAC, 0x33, 0x6C, 0x95, 0x3D, 0x83, 0xF9, 0x2D]),
-    guid(0x05A9_BF42, 0x223F, 0x4441, [0xB5, 0xFB, 0x82, 0x63, 0x68, 0x5F, 0x55, 0xE9]),
-];
-
 /// IDWriteRenderingParams から IDWriteRenderingParams3。
 pub(super) const RENDERING_PARAMS: [[u8; 16]; 4] = [
     guid(0x2F0D_A53A, 0x2ADD, 0x47CD, [0x82, 0xEE, 0xD9, 0xEC, 0x34, 0x68, 0x8E, 0x75]),
@@ -109,12 +100,6 @@ pub(super) const FONT_FILE_LOADER: [[u8; 16]; 2] = [
 /// IDWriteLocalizedStrings。
 pub(super) const LOCALIZED_STRINGS: [[u8; 16]; 1] = [
     guid(0x0825_6209, 0x099A, 0x4B34, [0xB8, 0x6D, 0xC2, 0x2B, 0x11, 0x0E, 0x77, 0x71]),
-];
-
-/// IDWriteFontFallback と IDWriteFontFallback1。
-pub(super) const FONT_FALLBACK: [[u8; 16]; 2] = [
-    guid(0xEFA0_08F9, 0xF7A1, 0x48BF, [0xB0, 0x5C, 0xF2, 0x24, 0x71, 0x3C, 0xC0, 0xFF]),
-    guid(0x2397_599D, 0xDD0D, 0x4681, [0xBD, 0x6A, 0xF4, 0xF3, 0x1E, 0xAA, 0xDE, 0x77]),
 ];
 
 /// `ids` のどれかか。
@@ -199,18 +184,6 @@ pub(super) fn font_face_face(wanted: [u8; 16]) -> Option<Face> {
     if listed(&FONT_FACE_REFERENCE, wanted) { Some(Face::Reference) } else { face_in(&FONT_FACE, Face::Main, wanted) }
 }
 
-/// レイアウトの照会に答える面。
-///
-/// # 契約
-/// - 拒む: IUnknown と、レイアウトと形式のどの版でもなければ `None`
-/// - 後: 形式の版は形式の面、レイアウトの版は主な面、IUnknown は自分だけの面 @kani(dwrite_layout_ids) @test(sake::guests dwlayobj::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ID はどの並びでも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
-pub(super) fn layout_face(wanted: [u8; 16]) -> Option<Face> {
-    if listed(&TEXT_FORMAT, wanted) { Some(Face::Format) } else { face_in(&TEXT_LAYOUT, Face::Unknown, wanted) }
-}
-
 /// オブジェクト `kind` の照会に答える面。
 ///
 /// # 契約
@@ -225,10 +198,8 @@ pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Result<Face, u32> {
         Kind::Family { .. } => return or_none(family_face(wanted)),
         Kind::FontFace { .. } => return font_face_face(wanted).ok_or(E_NOTIMPL),
         Kind::Format(_) => (&TEXT_FORMAT, Face::Unknown),
-        Kind::Layout(_) => return or_none(layout_face(wanted)),
         Kind::Params(_) => (&RENDERING_PARAMS, Face::Main),
         Kind::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),
-        Kind::Fallback { .. } => (&FONT_FALLBACK, Face::Unknown),
         Kind::Collection { .. } => (&FONT_COLLECTION, Face::Main),
         Kind::List { .. } => (&FONT_LIST, Face::Main),
         Kind::Font { .. } => (&FONT, Face::Main),

@@ -40,7 +40,6 @@ pub mod geom;
 mod division;
 mod exports;
 mod fault;
-mod flat;
 pub(in crate::win) mod float;
 mod gates;
 pub mod drawing;
@@ -48,15 +47,12 @@ pub mod pixels;
 mod fixed3d;
 mod gdiplus;
 mod mpr;
-mod comdlg32;
-mod msimg32;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
 mod d3d;
 mod d3d8;
 mod d3d9;
-mod d3d12;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
@@ -73,11 +69,6 @@ pub mod shell32;
 pub mod version;
 pub mod combase;
 pub mod shcore;
-pub mod crypt32;
-pub mod dnsapi;
-pub mod imagehlp;
-pub mod msdmo;
-pub mod rpcrt4;
 mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
@@ -93,11 +84,9 @@ pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
 mod real;
 mod records;
-mod report;
 mod security;
 mod single;
 mod stack;
-mod teb;
 mod threads;
 mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
@@ -105,8 +94,6 @@ pub mod user32;
 mod userland;
 pub mod winmm;
 pub(crate) mod win16;
-mod win64;
-mod word;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -117,14 +104,13 @@ use kome::{
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
-use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, or_limit};
+use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
-use self::error::WinError;
+use self::error::{STATUS_ACCESS_VIOLATION, WinError};
 use self::handles::Handles;
-use self::teb::*;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
 pub const USER_FIRST: u32 = 0x0001_0000;
@@ -144,6 +130,17 @@ const SHARED_FIRST: u32 = 0x7FFE_0000;
 const SHARED_LAST: u32 = 0x7FFE_0FFF;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
+/// スレッド環境の中の位置。
+const TEB_EXCEPTION_LIST: u32 = 0x00;
+const TEB_STACK_BASE: u32 = 0x04;
+const TEB_STACK_LIMIT: u32 = 0x08;
+const TEB_SELF: u32 = 0x18;
+const TEB_PROCESS_ID: u32 = 0x20;
+const TEB_THREAD_ID: u32 = 0x24;
+const TEB_PEB: u32 = 0x30;
+const TEB_LAST_ERROR: u32 = 0x34;
+/// スレッド環境の、TLS の内容への指し先の表 (ThreadLocalStoragePointer) の場所。
+const TEB_TLS_POINTER: u32 = 0x2C;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
@@ -238,8 +235,6 @@ pub struct Windows {
     d2d1: d2d1::D2d1,
     /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
-    /// Direct3D 12 の装置と根の署名の読み手。
-    d3d12: d3d12::D3d12,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
     /// DirectShow のフィルタグラフ。
@@ -271,12 +266,8 @@ pub struct Windows {
     appcore: appcore::Appcore,
     /// gdiplus の状態 (起動の印)。
     gdiplus: gdiplus::Gdiplus,
-    /// comdlg32 の状態 (初めの呼び出しを済ませたか)。
-    comdlg32: comdlg32::Comdlg32,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
-    /// msimg32 の状態 (自分の物は無い)。
-    msimg32: msimg32::Msimg32,
     /// msvfw32 の状態 (開いている HDRAWDIB)。
     msvfw32: msvfw32::Msvfw32,
     /// ws2_32 の状態 (始めた数)。
@@ -309,22 +300,10 @@ pub struct Windows {
     version: version::Version,
     /// comctl32 の状態。
     comctl32: comctl32::Comctl32,
-    /// crypt32 の状態。
-    crypt32: crypt32::Crypt32,
-    /// dnsapi の状態。
-    dnsapi: dnsapi::Dnsapi,
-    /// imagehlp の状態。
-    imagehlp: imagehlp::Imagehlp,
-    /// msdmo の状態。
-    msdmo: msdmo::Msdmo,
-    /// rpcrt4 の状態。
-    rpcrt4: rpcrt4::Rpcrt4,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
     /// 16 ビットのプログラムの状態。
     win16: win16::Win16,
-    /// x64 のプログラムの状態。
-    win64: win64::Win64,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
     procs: procs::Procs,
 }
@@ -430,7 +409,7 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack(), options.code_page, libraries, Rights::default()),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
@@ -438,7 +417,6 @@ impl Windows {
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
-            d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
@@ -454,10 +432,8 @@ impl Windows {
             combase: combase::Combase,
             shcore: shcore::Shcore,
             gdiplus: gdiplus::Gdiplus::default(),
-            comdlg32: comdlg32::Comdlg32::default(),
             mpr: mpr::Mpr,
             appcore: appcore::Appcore,
-            msimg32: msimg32::Msimg32,
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
@@ -474,22 +450,15 @@ impl Windows {
             shell32: shell32::Shell32::default(),
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
-            crypt32: crypt32::Crypt32,
-            dnsapi: dnsapi::Dnsapi,
-            imagehlp: imagehlp::Imagehlp,
-            msdmo: msdmo::Msdmo,
-            rpcrt4: rpcrt4::Rpcrt4::default(),
             crt: crt::Crt,
             win16: win16::Win16::default(),
-            win64: win64::Win64::default(),
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
-        let input = win.standard_input(program.stdin);
-        win.load(env, image, format!("C:\\{}", program.name.get()), &command, input)?;
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;
         Ok(win)
     }
 

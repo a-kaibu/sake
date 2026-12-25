@@ -1,7 +1,7 @@
 //! FillRgn・PaintRgn・InvertRgn・FrameRgn の描画先と領域の扱い。
 
 use crate::win::cases::Gdi32Case;
-use super::{Area, Brush, DcState, End, Hgdi, Mode, PATCOPY, Region, Reply, Target, combine_scanline, fill, paint, selected_brush, state, draw_target, unsupported};
+use super::{Area, DcState, End, Hgdi, PATCOPY, Region, Reply, Target, fill, paint, pattern, selected_brush, state, draw_target, unsupported};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
@@ -58,7 +58,7 @@ fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32,
         return Ok(Reply::Return(0));
     };
     let brush = match brush {
-        Some(handle) => ctx.dll().brush_on(&target.dc, handle).ok_or(unsupported(api, Gdi32Case::NotBrush))?,
+        Some(handle) => ctx.dll().brush(handle).ok_or(unsupported(api, Gdi32Case::NotBrush))?,
         None => selected_brush(ctx, &target.dc)?,
     };
     for area in region_device_areas(&target.dc, region)? {
@@ -125,62 +125,42 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
     let Some((target, region)) = region_target(ctx, API, dc, rgn)? else {
         return Ok(Reply::Return(0));
     };
-    let brush = ctx.dll().brush_on(&target.dc, Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
-    if matches!(brush, Brush::Hollow) {
-        return Err(unsupported(API, Gdi32Case::RopWithHollowBrush));
-    }
-    for area in region_device_areas(&target.dc, &frame_of(region, i64::from(w.cast_signed()), i64::from(h.cast_signed())))? {
-        fill(ctx, API, &target, area, brush, PATCOPY)?;
-    }
-    Ok(Reply::Return(1))
-}
-
-/// 領域 `region` の、左右 `w`・上下 `h` の太さの縁。
-///
-/// # 契約
-/// - 後: 領域の点で、左右 `w`・上下 `h` 以内に領域の外の点があるもの。どちらかが負なら空 @test(the_frame_is_the_points_near_the_outside) @test(sake::guests patshape::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 太さはどの値でも (負なら縁が無い)
-#[flux_rs::spec(fn(&Region, i64, i64) -> Region)]
-fn frame_of(region: &Region, w: i64, h: i64) -> Region {
-    let Some(bounds) = region.bounds() else { return Region::default() };
-    if w < 0 || h < 0 {
-        return Region::default();
-    }
-    let grown = |area: &Area, w: i64, h: i64| Area {
-        left: area.left.saturating_sub(w),
-        top: area.top.saturating_sub(h),
-        right: area.right.saturating_add(w),
-        bottom: area.bottom.saturating_add(h),
-    };
-    let outside = combine_scanline(&[grown(&bounds, 1, 1)], region.areas(), Mode::Diff);
-    let mut near = Vec::new();
-    for area in outside.areas() {
-        near.push(grown(area, w, h));
-    }
-    let near = combine_scanline(&near, &[], Mode::Or);
-    combine_scanline(region.areas(), near.areas(), Mode::And)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Area, Mode, Region, combine_scanline, frame_of};
-
-    #[test]
-    fn the_frame_is_the_points_near_the_outside() {
-        let area = |left, top, right, bottom| Area { left, top, right, bottom };
-        let solid = combine_scanline(&[area(0, 0, 9, 5), area(4, 3, 14, 12), area(-3, 7, 2, 10)], &[], Mode::Or);
-        let region = combine_scanline(solid.areas(), &[area(6, 5, 9, 7)], Mode::Diff);
-        for (w, h) in [(0, 0), (1, 1), (2, 1), (0, 2), (3, 0), (2, 3), (-1, 2), (2, -1)] {
-            let frame = frame_of(&region, w, h);
-            for y in -5..15 {
-                for x in -6..17 {
-                    let edge = (-h..=h).any(|dy| (-w..=w).any(|dx| !region.contains(x + dx, y + dy)));
-                    assert_eq!(frame.contains(x, y), region.contains(x, y) && edge, "{w} {h} ({x}, {y})");
+    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
+    let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
+    // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
+    let pat = pattern(API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let Some(bounds) = region.bounds() else { return Ok(Reply::Return(1)) };
+    // 描画中も隣の画素が領域内かを調べるため、ここだけ論理座標の領域を保持する。
+    let region = region.clone();
+    let mut y = bounds.top;
+    while y < bounds.bottom {
+        let mut x = bounds.left;
+        while x < bounds.right {
+            if region.contains(x, y) {
+                let mut edge = false;
+                let mut dy = h.saturating_neg();
+                'outer: while dy <= h {
+                    let mut dx = w.saturating_neg();
+                    while dx <= w {
+                        if (dx != 0 || dy != 0) && !region.contains(x.saturating_add(dx), y.saturating_add(dy)) {
+                            edge = true;
+                            break 'outer;
+                        }
+                        dx = dx.saturating_add(1);
+                    }
+                    dy = dy.saturating_add(1);
+                }
+                if edge {
+                    let (px, py) = target.dc.device(logical_coord(x)?, logical_coord(y)?);
+                    if target.clip.contains(px, py) {
+                        let cell = Area { left: px, top: py, right: px.saturating_add(1), bottom: py.saturating_add(1) };
+                        paint(ctx, &target.pixels, cell, |px_, py_, _| Ok(pat.at(px_, py_)))?;
+                    }
                 }
             }
+            x = x.saturating_add(1);
         }
-        assert_eq!(frame_of(&Region::default(), 1, 1), Region::default());
+        y = y.saturating_add(1);
     }
+    Ok(Reply::Return(1))
 }

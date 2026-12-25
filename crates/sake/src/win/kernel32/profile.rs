@@ -4,7 +4,7 @@
 use sake_meter::{Frame, Gate, Meter};
 
 use crate::win::modules::Module;
-use crate::win::{GateTarget, Windows};
+use crate::win::{GATE_FIRST, GATE_SLOT, GateTarget, Windows};
 use crate::win::ole32::com;
 use crate::pe::{Export, Exports};
 
@@ -17,7 +17,9 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, u32) -> Frame)]
     pub(crate) fn gate_frame(&self, addr: u32) -> Frame {
-        let spec = match self.target_at(addr) {
+        let offset = addr.wrapping_sub(GATE_FIRST);
+        let target = if offset.is_multiple_of(GATE_SLOT) { usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index)) } else { None };
+        let spec = match target {
             None => return Frame::Gate(Gate::Unknown),
             Some(GateTarget::ThreadReturn) => return Frame::Gate(Gate::ThreadReturn),
             Some(GateTarget::CallbackReturn) => return Frame::Gate(Gate::CallbackReturn),
@@ -25,7 +27,6 @@ impl Windows {
             Some(GateTarget::TimerService) => return Frame::Gate(Gate::TimerService),
             Some(GateTarget::Attach) => return Frame::Gate(Gate::Attach),
             Some(GateTarget::Segmented | GateTarget::Procedure(_)) => return Frame::Gate(Gate::Segmented),
-            Some(GateTarget::Wide(_) | GateTarget::WideReturn) => return Frame::Gate(Gate::Wide),
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
             Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler) => return Frame::Gate(Gate::Exception),
             Some(GateTarget::Api(spec)) => Some(*spec),
@@ -43,7 +44,11 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, u32) -> Option<(&str, &str, u8)>)]
     pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
-        let spec = match self.target_at(addr)? {
+        let offset = addr.wrapping_sub(GATE_FIRST);
+        if !offset.is_multiple_of(GATE_SLOT) {
+            return None;
+        }
+        let spec = match usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index))? {
             GateTarget::Api(spec) => Some(*spec),
             GateTarget::Method(interface, slot) => com::method(*interface, *slot),
             GateTarget::ThreadReturn
@@ -57,9 +62,7 @@ impl Windows {
             | GateTarget::NestedUnwind
             | GateTarget::BottomHandler
             | GateTarget::Segmented
-            | GateTarget::Procedure(_)
-            | GateTarget::Wide(_)
-            | GateTarget::WideReturn => None,
+            | GateTarget::Procedure(_) => None,
         }?;
         Some((spec.module.name(), spec.name, spec.args))
     }

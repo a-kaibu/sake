@@ -3,7 +3,7 @@
 
 use super::rules::join::{Part, appended, bare_root, below, joined, part_end, part_of, step_back};
 use super::rules::{Buffer, Form};
-use super::{Answer, Op, apply, walks};
+use super::{Answer, FirstCall, Op, apply, walks};
 use crate::run::CodePage;
 
 /// 全ての働き (並びは [`Op`] の列挙子の順)。
@@ -232,11 +232,15 @@ fn path_rename_extension_never_panics() {
     never_panics(Op::RenameExtension);
 }
 
-/// 字を歩くか: 長さ 3 までの任意の文字列で、空の文字列と、根の形だけを
+/// 初めの呼び出し: 初めて字を歩く呼び出しだけが一度だけ真で、いつも済んだ状態になる。長さ 3 までの任意の文字列で、空の文字列と、根の形だけを
 /// 見る四つの働きは歩かず、書き換える働きのうち必ず歩くものは空でなければ歩く。
 #[kani::proof]
 #[kani::unwind(5)]
 fn path_first_call() {
+    let mut first = if kani::any() { FirstCall::Fresh } else { FirstCall::Done };
+    let fresh = first == FirstCall::Fresh;
+    assert_eq!(first.begin_ansi(), fresh);
+    assert!(first == FirstCall::Done && !first.begin_ansi());
     let (form, units) = any_text::<3>();
     let op = OPS[usize::from(kani::any::<u8>()) % OPS.len()];
     assert!(!walks(form, op, &[]));

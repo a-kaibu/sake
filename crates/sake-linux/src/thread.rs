@@ -73,15 +73,6 @@ impl Thread {
         Thread { identity, name: field(last), restartable: None }
     }
 
-    /// 実行ファイル `path` に入れ替わる。
-    ///
-    /// # 契約
-    /// - 後: 使う人は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux)
-    /// - 変える: self
-    pub(crate) fn execute(&mut self, path: &CStr) {
-        *self = Thread::new(path, self.identity);
-    }
-
     /// # 契約
     /// - 後: 使う人
     pub(crate) const fn identity(&self) -> Identity {

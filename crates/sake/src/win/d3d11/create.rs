@@ -1,9 +1,9 @@
-//! 資源を作る方法 (CreateBuffer・CreateTexture1D・CreateTexture2D・CreateTexture3D) と、説明の確かめ方。
+//! 資源を作る方法 (CreateBuffer・CreateTexture2D・CreateTexture3D) と、説明の確かめ方。
 //!
 //! 受ける組と拒む組は実機 (guest/d3d11make.golden) の答え。
 
 use super::Kind as Child;
-use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CLAMP, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, NORMAL, Resource, Shape, Usage};
+use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, Resource, Shape, Usage};
 use super::store::{Memory, layout};
 use super::unit::{Block, Unit, serves, unit};
 use super::formats::{quality, samples as table, support};
@@ -19,8 +19,6 @@ use crate::win::dxgi::object::{Id, Kind, make, put};
 use crate::win::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, S_FALSE};
 use crate::win::ole32::com::S_OK;
 
-/// D3D11_FORMAT_SUPPORT_TEXTURE1D。
-const TEXTURE_1D: u32 = 0x10;
 /// D3D11_FORMAT_SUPPORT_TEXTURE2D。
 const TEXTURE_2D: u32 = 0x20;
 /// D3D11_FORMAT_SUPPORT_TEXTURE3D。
@@ -42,14 +40,6 @@ const LONGEST: u32 = 16385;
 const DEEPEST: u32 = 2048;
 /// 2D のテクスチャの枚の上限。
 const MOST_SLICES: u32 = 2048;
-/// DXGI_FORMAT_B8G8R8X8_TYPELESS。
-const BGRX_TYPELESS: u32 = 0x5C;
-/// DXGI_FORMAT_R8G8B8A8_UNORM_SRGB。
-const RGBA_SRGB: u32 = 0x1D;
-/// DXGI_FORMAT_B8G8R8A8_UNORM_SRGB。
-const BGRA_SRGB: u32 = 0x5B;
-/// DXGI_FORMAT_R10G10B10_XR_BIAS_A2_UNORM。
-const XR_BIAS: u32 = 0x59;
 
 /// 資源を作れない訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,7 +134,7 @@ fn buffer(desc: [u32; 6]) -> Result<Resource, Refused> {
     let level = super::store::Level { offset: 0, row: size, slice: size, size: [size, 1, 1] };
     Ok(Resource {
         shape: Shape::Buffer, desc: vec![size, desc[1], bind, cpu, misc, stride], format: 0, unit, mips: 1, array: 1, samples: 1,
-        usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels: vec![level], memory: Memory::Host(Vec::new()),
+        usage, bind, cpu, misc, levels: vec![level], memory: Memory::Host(Vec::new()),
     })
 }
 
@@ -166,7 +156,7 @@ pub(super) const fn mips(size: [u32; 3], asked: u32) -> Option<u32> {
     }
 }
 
-/// テクスチャの説明の、どの次元にも共通の欄。
+/// テクスチャの説明の、2D と 3D に共通の欄。
 #[derive(Clone, Copy, Debug)]
 struct Texels {
     /// 幅・高さ・奥行き。
@@ -188,19 +178,14 @@ struct Texels {
 /// 結び先 `bind` を形 `format` が受けるか。
 ///
 /// # 契約
-/// - 後: どの結び先にも、形の使い道の旗がある。旗が無くても、B8G8R8X8_TYPELESS と 2D の sRGB の二つの形は順番の無い見え方の、2D の R10G10B10_XR_BIAS_A2 は深さの他の全ての結び先を受ける @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
+/// - 後: どの結び先にも、形の使い道の旗がある @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Shape, u32, u32) -> bool)]
-fn bound(shape: Shape, format: u32, bind: u32) -> bool {
-    let spare = match (shape, format) {
-        (_, BGRX_TYPELESS) | (Shape::Plane, RGBA_SRGB | BGRA_SRGB) => BIND_UNORDERED,
-        (Shape::Plane, XR_BIAS) => BIND_SHADER | BIND_TARGET | BIND_UNORDERED,
-        _ => 0,
-    };
+#[flux_rs::spec(fn(u32, u32) -> bool)]
+fn bound(format: u32, bind: u32) -> bool {
     [(BIND_SHADER, SHADER), (BIND_TARGET, TARGET), (BIND_DEPTH, DEPTH), (BIND_UNORDERED, UNORDERED)]
         .iter()
-        .all(|(flag, bits)| bind & flag == 0 || serves(format, *bits) || spare & flag != 0)
+        .all(|(flag, bits)| bind & flag == 0 || serves(format, *bits))
 }
 
 /// 共通の欄を確かめ、資源を組む。
@@ -227,7 +212,7 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
         || array == 0
         || bind & (BIND_VERTEX | BIND_INDEX | BIND_CONSTANT | BIND_STREAM) != 0
         || (bind & BIND_DEPTH != 0 && bind & (BIND_TARGET | BIND_UNORDERED) != 0)
-        || !bound(shape, format, bind)
+        || !bound(format, bind)
         || !width.is_multiple_of(wide)
         || !height.is_multiple_of(high)
         || (usage == Usage::Dynamic && (count != 1 || array != 1))
@@ -235,32 +220,14 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
     if odd {
         return Err(BAD);
     }
-    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP) != 0 {
+    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE) != 0 {
         return Err(Refused::Unmeasured(D3d11Case::TextureFlags));
     }
     if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || support(format) & AUTOGEN == 0) {
         return Err(BAD);
     }
     let (levels, _) = layout(unit, size, count, array).ok_or(Refused::Answer(E_OUTOFMEMORY))?;
-    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: Memory::Host(Vec::new()) })
-}
-
-/// D3D11_TEXTURE1D_DESC から資源を組む。
-///
-/// # 契約
-/// - 拒む: 実機の拒む組は E_INVALIDARG、測っていない組は `Unmeasured`、大きさがあふれれば E_OUTOFMEMORY
-/// - 後: 幅は 16384、枚は 2048 まで。立方体にはならない @test(sake::guests d3d11lines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-#[flux_rs::spec(fn([u32; _]) -> Result<Resource, Refused>)]
-fn linear(desc: [u32; 8]) -> Result<Resource, Refused> {
-    let [width, asked, array, format, usage, bind, cpu, misc] = desc;
-    if width >= LONGEST || array > MOST_SLICES || misc & MISC_CUBE != 0 {
-        return Err(BAD);
-    }
-    let texels = Texels { size: [width, 1, 1], mips: asked, array, format, samples: 1, access: Access { usage, bind, cpu }, misc };
-    let made = texture(Shape::Line, texels, TEXTURE_1D)?;
-    Ok(Resource { desc: vec![width, made.mips, array, format, usage, bind, cpu, misc], ..made })
+    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, levels, memory: Memory::Host(Vec::new()) })
 }
 
 /// D3D11_TEXTURE2D_DESC から資源を組む。
@@ -470,22 +437,6 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static s
 pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateBuffer";
     let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(buffer);
-    finish(ctx, API, this, checked, (data, out))
-}
-
-/// ID3D11Device::CreateTexture1D。
-///
-/// # 契約
-/// - 拒む: 装置でない、測っていない旗・形、読み書きできない番地なら `End`
-/// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11lines::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Device::CreateTexture1D";
-    let checked = words(ctx, API, desc)?.ok_or(BAD).and_then(linear);
     finish(ctx, API, this, checked, (data, out))
 }
 

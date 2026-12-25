@@ -72,8 +72,8 @@ pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> R
                 fill(ctx, API, &target, *area, Brush::Solid(ColorRef::of(*color)), PATCOPY)?;
             }
             Op::Brush(area, brush) => {
+                let brush = ctx.dll().brush(*brush).ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
                 let target = draw_target(ctx, API, dc)?;
-                let brush = ctx.dll().brush_on(&target.dc, *brush).ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
                 fill(ctx, API, &target, *area, brush, PATCOPY)?;
             }
             Op::Dots(area, mask) => {

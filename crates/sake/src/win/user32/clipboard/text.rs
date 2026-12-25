@@ -158,7 +158,7 @@ fn narrowed(bytes: &[u8], page: CodePage, oem: bool) -> Option<Vec<u8>> {
     let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
     if page == CodePage::Japanese {
         let [default, _] = CP932_INFO.default_char;
-        return Some(encode_into(&units, CodePage::Japanese, true, default, None).bytes);
+        return Some(encode_into(&units, true, default, None).bytes);
     }
     let mut out = Vec::with_capacity(units.len());
     for unit in units {

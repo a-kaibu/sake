@@ -10,8 +10,6 @@ pub(crate) const TRACE_RS: &str = "crates/sake/src/trace/mod.rs";
 pub(crate) const BUILD_RS: &str = "crates/sake/build.rs";
 /// ホストの契約。
 pub(crate) const HOST_RS: &str = "crates/sake/src/host/mod.rs";
-/// 組み込んだ DLL。
-const CRT_RS: &str = "crates/sake-crt/src/lib.rs";
 /// 記録・再生されるホストの契約。
 const TRAITS: [&str; 5] = ["pub trait Namespace", "pub trait Transfers", "pub trait Clock", "pub trait Console", "pub trait Control"];
 
@@ -52,11 +50,10 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
         Some(_) => {}
     }
     locks_agree(repo, rev, report);
-    embedded_whole(repo, report);
     let trace = repo.text(TRACE_RS);
     for (path, text, needle, why) in [
         (TRACE_RS, trace, "pub const BUILD: &str = env!(\"SAKE_BUILD\");", "記録が名乗るビルドの識別 (BUILD) を build.rs の SAKE_BUILD から取っていない"),
-        (TRACE_RS, trace, "\"sake {} build {BUILD} crt {} kome {KOME_REVISION}\", env!(\"CARGO_PKG_VERSION\"), embedded(&sake_crt::EMBEDDED))", "ランタイムの revision がビルドの識別と、組み込んだ C のランタイムの DLL のバイト列の識別を含まない"),
+        (TRACE_RS, trace, "\"sake {} build {BUILD} crt {} kome {KOME_REVISION}\", env!(\"CARGO_PKG_VERSION\"), embedded(&sake_crt::RUNTIMES))", "ランタイムの revision がビルドの識別と、組み込んだ C のランタイムの DLL のバイト列の識別を含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "walk(&dir.join(\"src\"), &mut files)?;", "ビルドの識別が crate のソースを含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "walk(&dir.join(\"build\"), &mut files)?;", "ビルドの識別が crate の build script の部品 (build/) を含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "files.push(dir.join(\"build.rs\"));", "ビルドの識別が crate の build script を含まない"),
@@ -114,26 +111,9 @@ pub fn kome_pinned(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// sake-crt に組み込んだ DLL のどれもが、記録の見分けに使う一覧 (EMBEDDED) に入っている。
-fn embedded_whole(repo: &Repo, report: &mut Report) {
-    let text = repo.text(CRT_RS);
-    let listed = text.lines().find_map(|line| line.strip_prefix("pub const EMBEDDED: ")).unwrap_or_default();
-    for (at, line) in text.lines().enumerate() {
-        let Some((name, value)) = line.strip_prefix("pub const ").and_then(|rest| rest.split_once(": &[u8] = ")) else { continue };
-        if value.starts_with("include_bytes!") && !listed.contains(&format!(", {name})")) {
-            report.add(CRT_RS, at.saturating_add(1), format!("組み込んだ {name} が EMBEDDED に無い (この DLL だけが違うランタイムの記録を、再生が見分けない)"));
-        }
-    }
-}
-
-/// 壊し方: x64 の DLL を、記録の見分けに使う一覧に入れ忘れる。
-pub(crate) fn unlisted_dll(repo: &mut Repo) {
-    repo.edit(CRT_RS, |text| text.replace("; 3] = [", "; 2] = [").replace(", (\"x64/kernelbase.dll\", KERNELBASE64)", ""));
-}
-
 /// 壊し方: ランタイムの識別が、組み込んだ C のランタイムの DLL のバイト列を名乗らない。
 pub(crate) fn no_crt_bytes(repo: &mut Repo) {
-    repo.edit(TRACE_RS, |text| text.replace(&[", embedded(&sake_crt::EMBE", "DDED))"].concat(), ", BUILD)"));
+    repo.edit(TRACE_RS, |text| text.replace(&[", embedded(&sake_crt::RUNT", "IMES))"].concat(), ", BUILD)"));
 }
 
 /// 壊し方: ビルドの識別が crate の build/ を含まない。

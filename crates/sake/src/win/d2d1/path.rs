@@ -75,11 +75,11 @@ impl Drawing {
     /// 呼び出し `step` の後の口。
     ///
     /// # 契約
-    /// - 後: 誤りを覚えた口は何も変えない。図形の途中の始まり、図形の外の線と終わりは `State`、知らない値と描けない弧は `Argument` の誤り。誤りが無ければ `true` @kani(d2d_first_fault_stays) @test(sake::guests d2dfact::the_default_host_matches_windows)
+    /// - 後: 誤りを覚えた口は何も変えない。図形の途中の始まり、図形の外の線と終わりは `State`、知らない値と描けない弧は `Argument` の誤り @kani(d2d_first_fault_stays) @test(sake::guests d2dfact::the_default_host_matches_windows)
     /// - 変える: self
-    fn take(&mut self, step: Step) -> bool {
+    fn take(&mut self, step: Step) {
         if self.fault.is_some() {
-            return false;
+            return;
         }
         let misplaced = match step {
             Step::Setting(_) => false,
@@ -88,7 +88,7 @@ impl Drawing {
         };
         if misplaced {
             self.fail(Fault::State);
-            return false;
+            return;
         }
         match step {
             Step::Setting(true) => {}
@@ -104,7 +104,6 @@ impl Drawing {
             }
             Step::Setting(false) | Step::Begin(false) | Step::Arc(false) | Step::End(None) => self.fail(Fault::Argument),
         }
-        self.fault.is_none()
     }
 }
 
@@ -137,12 +136,12 @@ impl Path {
     /// 口の方法の呼び出し `step`。
     ///
     /// # 契約
-    /// - 後: 開いた口は [`Drawing::take`] の後の口で、受ければ `true`。閉じた後は何も変えず `false` @kani(d2d_paths_open_once) @test(sake::guests d2dfact::the_default_host_matches_windows)
+    /// - 後: 開いた口は [`Drawing::take`] の後の口。閉じた後は何も変えない @kani(d2d_paths_open_once) @test(sake::guests d2dfact::the_default_host_matches_windows)
     /// - 変える: self
-    pub(super) fn take(&mut self, step: Step) -> bool {
+    pub(super) fn take(&mut self, step: Step) {
         match self {
             Path::Open(drawing) => drawing.take(step),
-            Path::New | Path::Closed(_) => false,
+            Path::New | Path::Closed(_) => {}
         }
     }
 

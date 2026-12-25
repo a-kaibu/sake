@@ -2,9 +2,8 @@
 
 use super::fonts::{FaceKey, FamilyRow, FontRow, Look, Texts};
 use super::format::Format;
-use super::layout::state::Layout;
 use super::params::Params;
-use super::{fontvtables, layoutvtables, vtables};
+use super::{fontvtables, vtables};
 use crate::win::ole32::com::Interface;
 
 /// オブジェクトのポインタの種類。
@@ -12,8 +11,6 @@ use crate::win::ole32::com::Interface;
 pub(super) enum Face {
     /// 自分のインターフェイス (全ての版で一つのポインタ)。
     Main,
-    /// 別のポインタの IDWriteTextFormat (レイアウト)。
-    Format,
     /// 別のポインタの IUnknown (工場・形式・家族・文字列・ファイルの読み手)。
     Unknown,
     /// 別のポインタの IDWriteFontList (家族)。
@@ -95,17 +92,10 @@ pub(super) enum Kind {
     Factory(Factory),
     /// IDWriteTextFormat。
     Format(Format),
-    /// IDWriteTextLayout。
-    Layout(Box<Layout>),
     /// IDWriteRenderingParams。
     Params(Params),
     /// IDWriteNumberSubstitution。
     Substitution,
-    /// IDWriteFontFallback。
-    Fallback {
-        /// 工場。
-        factory: u32,
-    },
     /// IDWriteFontCollection。
     Collection {
         /// 工場。
@@ -164,10 +154,8 @@ pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
     let (main, unknown) = match kind {
         Kind::Factory(_) => (&vtables::IDWRITEFACTORY7, &vtables::IDWRITEFACTORY_UNKNOWN),
         Kind::Format(_) => (&vtables::IDWRITETEXTFORMAT3, &vtables::IDWRITETEXTFORMAT_UNKNOWN),
-        Kind::Layout(_) => (&layoutvtables::IDWRITETEXTLAYOUT4, &layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN),
         Kind::Params(_) => (&vtables::IDWRITERENDERINGPARAMS3, &vtables::IDWRITERENDERINGPARAMS3),
         Kind::Substitution => (&vtables::IDWRITENUMBERSUBSTITUTION, &vtables::IDWRITENUMBERSUBSTITUTION),
-        Kind::Fallback { .. } => (&fontvtables::IDWRITEFONTFALLBACK1, &fontvtables::IDWRITEFONTFALLBACK_UNKNOWN),
         Kind::Collection { .. } => (&fontvtables::IDWRITEFONTCOLLECTION3, &fontvtables::IDWRITEFONTCOLLECTION3),
         Kind::Family { .. } => (&fontvtables::IDWRITEFONTFAMILY2, &fontvtables::IDWRITEFONTFAMILY_UNKNOWN),
         Kind::List { .. } => (&fontvtables::IDWRITEFONTLIST2, &fontvtables::IDWRITEFONTLIST2),
@@ -180,7 +168,6 @@ pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
     match face {
         Face::Main => main,
         Face::Unknown => unknown,
-        Face::Format => &vtables::IDWRITETEXTFORMAT3,
         Face::List => &fontvtables::IDWRITEFONTLIST2,
         Face::Reference => &fontvtables::IDWRITEFONTFACEREFERENCE,
     }

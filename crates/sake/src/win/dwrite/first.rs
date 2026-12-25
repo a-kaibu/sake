@@ -20,10 +20,6 @@ pub(super) enum Work {
     Design,
     /// 書体の実体の表か輪郭を読むか、ファイルを調べる。
     Table,
-    /// システムの代わりの書体を渡す。
-    Fallback,
-    /// 私用の文字に代わりの書体が無かった (外字の書体のファイルを探して、最後のエラーが ERROR_FILE_NOT_FOUND になる)。
-    Private,
 }
 
 /// 済ませた準備。
@@ -41,10 +37,6 @@ pub(super) struct First {
     design: bool,
     /// 書体の表。
     table: bool,
-    /// 代わりの書体。
-    fallback: bool,
-    /// 外字の書体。
-    private: bool,
 }
 
 impl First {
@@ -71,8 +63,6 @@ impl First {
                 self.design = true;
                 !core::mem::replace(&mut self.table, true)
             }
-            Work::Fallback => !core::mem::replace(&mut self.fallback, true),
-            Work::Private => !core::mem::replace(&mut self.private, true),
         }
     }
 }

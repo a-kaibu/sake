@@ -10,7 +10,6 @@ fn d3d9_viewport_areas() {
     let (width, height): (u32, u32) = kani::any();
     let shape = Shape { format: 22, usage: 1, pool: 0, width, height };
     let words: [u32; 6] = kani::any();
-    let whole = Viewport { words: [0, 0, width, height, 0, 1.0f32.to_bits()] };
     let (x, y): (u32, u32) = kani::any();
     let on = x < width && y < height;
     let within = |at: u32, start: u32, len: u32| {
@@ -21,10 +20,10 @@ fn d3d9_viewport_areas() {
     assert_eq!(Viewport { words }.area(shape).contains(x, y), on && seen);
     let outside = words[0] > i32::MAX as u32 || words[1] > i32::MAX as u32;
     assert_eq!(Viewport { words }.drawn(shape).contains(x, y), on && seen && !outside);
-    assert_eq!(whole.area(shape).contains(x, y), on);
+    assert_eq!(Viewport::whole(shape).area(shape).contains(x, y), on);
     let cornered = Viewport { words }.cornered(shape);
     assert!(!cornered || Viewport { words }.drawn(shape).contains(x, y) == (x < words[2] && y < words[3]));
-    assert!(whole.cornered(shape));
+    assert!(Viewport::whole(shape).cornered(shape));
 }
 
 /// 答えは 1 MiB の倍数で、装置の 4 GiB から使った量を引いた量との差は半歩以内 (収まる最大の倍数で止まるときを除く)。

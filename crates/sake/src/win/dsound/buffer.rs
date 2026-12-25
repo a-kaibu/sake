@@ -8,9 +8,8 @@
 
 use crate::win::cases::DsoundCase;
 use crate::win::ole32::com::IID_IUNKNOWN;
-use super::wave::{Verdict, Wave};
 use super::version::{Control, caps_flags, controllable};
-use super::api::{DSERR_ALLOCATED, DSERR_CONTROLUNAVAIL, DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
+use super::api::{DSERR_CONTROLUNAVAIL, DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, Version, lock, playback};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -192,7 +191,7 @@ pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, w
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
-/// - 後: 今の形式の全てのバイトを `wfx` に、その数を `written` に書いて DS_OK (NULL の出力には書かない)。`size` が足りなければ何も書かずに E_INVALIDARG @test(sake::guests dsformat::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -200,16 +199,18 @@ pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, w
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx, size, written): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
-    let format = buffer.wave.bytes();
-    let needed = u32::try_from(format.len()).map_err(|_| state("音の形式の長さ"))?;
-    if wfx != 0 {
-        if size < needed {
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
-        dwrite(ctx, API, wfx, &format)?;
-    }
+    let mut format = Vec::with_capacity(18);
+    format.extend_from_slice(&1u16.to_le_bytes());
+    format.extend_from_slice(&buffer.channels.to_le_bytes());
+    format.extend_from_slice(&buffer.rate.to_le_bytes());
+    format.extend_from_slice(&buffer.rate.saturating_mul(u32::from(buffer.align)).to_le_bytes());
+    format.extend_from_slice(&buffer.align.to_le_bytes());
+    format.extend_from_slice(&buffer.bits.to_le_bytes());
+    format.extend_from_slice(&0u16.to_le_bytes());
+    format.truncate(crate::guest::host_len(size.min(18)));
+    dwrite(ctx, API, wfx, &format)?;
     if written != 0 {
-        dwrite(ctx, API, written, &needed.to_le_bytes())?;
+        dwrite(ctx, API, written, &18u32.to_le_bytes())?;
     }
     Ok(Reply::Return(DS_OK))
 }
@@ -395,7 +396,7 @@ pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u
     sync_playback(ctx, target)?;
     {
         let (buffer, env) = buffer_env(ctx, API, this)?;
-        let rate = if freq == 0 { buffer.wave.rate } else { freq };
+        let rate = if freq == 0 { buffer.rate } else { freq };
         if rate == buffer.frequency() {
             buffer.freq = freq;
         } else {
@@ -670,7 +671,7 @@ pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (
     if pos >= asked.bytes.get() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let pos = super::frame::start(pos, asked.wave.align);
+    let pos = super::frame::start(pos, asked.align);
     sync_playback(ctx, target)?;
     let before = buffer(ctx, API, target)?.position(now);
     {
@@ -725,11 +726,11 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 }
 
 /// SetFormat — 実機: NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL。
-/// 一次バッファでは [`primary_access`] の答えで、DS_OK なら形式を覚える (dsound.golden の prim-setfmt)。
+/// 一次バッファでは [`primary_access`] の答えで、DS_OK なら PCM 形式を覚える (dsound.golden の prim-setfmt)。
 ///
 /// # 契約
-/// - 拒む: バッファでない DirectSound のオブジェクト、読めない形式、測っていない組の形式、[`primary_access`] の拒む協調レベルなら `End`
-/// - 後: NULL は E_INVALIDARG、二次は DSERR_INVALIDCALL。一次は協調レベルが 0 か 1 なら DSERR_PRIOLEVELNEEDED で何も変えず @test(sake::guests dsprimary::the_default_host_matches_windows)、2 か 3 なら形式を覚えて DS_OK。形式は [`super::wave`] の規則で、値の合わないものは協調レベルより先に E_INVALIDARG、WAVEFORMATEXTENSIBLE でない 3 チャンネル以上の PCM は DSERR_ALLOCATED @test(sake::guests dsformat::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 拒む: バッファでない DirectSound のオブジェクト、読めない形式、PCM でない形式、[`primary_access`] の拒む協調レベルなら `End`
+/// - 後: NULL は E_INVALIDARG、二次は DSERR_INVALIDCALL。一次は協調レベルが 0 か 1 なら DSERR_PRIOLEVELNEEDED で何も変えず @test(sake::guests dsprimary::the_default_host_matches_windows)、2 か 3 なら形式を覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる。バッファの形式は変えない
 ///
@@ -742,20 +743,23 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx): (u32, u32))
     let Some(device) = buffer(ctx, API, this)?.primary else {
         return Ok(Reply::Return(DSERR_INVALIDCALL));
     };
-    let given = Wave::read(ctx, API, wfx)?;
-    let verdict = super::wave::verdict(given.head());
-    match verdict {
-        Verdict::Direct | Verdict::Crowded | Verdict::Narrowed | Verdict::Foreign => {}
-        Verdict::Invalid => return Ok(Reply::Return(E_INVALIDARG)),
-        Verdict::Unmeasured => return Err(unsupported(API, DsoundCase::UnmeasuredFormat)),
+    let format = dread(ctx, API, wfx, 18)?;
+    let tag = super::api::u16_at(&format, 0);
+    if tag != 1 {
+        return Err(unsupported(API, DsoundCase::NonPcmFormat));
     }
     let answer = primary_access(coop_level(ctx, API, device)?).ok_or(unsupported(API, DsoundCase::PrimaryAtWriteLevel))?.set_format;
     if answer != DS_OK {
         return Ok(Reply::Return(answer));
     }
-    if verdict == Verdict::Crowded {
-        return Ok(Reply::Return(DSERR_ALLOCATED));
-    }
-    buffer_mut(ctx, API, this)?.wave = given.kept();
+    let channels = super::api::u16_at(&format, 2);
+    let rate = super::api::u32_at(&format, 4);
+    let align = super::api::u16_at(&format, 12);
+    let bits = super::api::u16_at(&format, 14);
+    let buffer = buffer_mut(ctx, API, this)?;
+    buffer.rate = rate;
+    buffer.channels = channels;
+    buffer.bits = bits;
+    buffer.align = align;
     Ok(Reply::Return(DS_OK))
 }

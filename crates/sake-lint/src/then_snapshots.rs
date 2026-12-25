@@ -15,7 +15,7 @@ const CALLBACK: &str = "crates/sake/src/win/callback.rs";
 
 fn then_snapshots(repo: &Repo, report: &mut Report) {
     let text = repo.text(CALLBACK);
-    let Ok(file) = report.parsed(text) else {
+    let Ok(file) = syn::parse_file(text) else {
         report.add(CALLBACK, 1, "読めない");
         return;
     };

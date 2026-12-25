@@ -50,7 +50,7 @@ pub struct Stack {
 /// スタックの終わりに Linux が空けるバイト数 (64 ビットのカーネルのポインタ一つ)。
 const TOP_GAP: usize = 8;
 /// 一つの文字列の長さの上限 (終わりの 0 を含む。MAX_ARG_STRLEN)。
-pub(crate) const STRING_LIMIT: usize = 32 * 4096;
+const STRING_LIMIT: usize = 32 * 4096;
 /// 文字列とその番地に使える合計 (スタックの上限 8 MiB の 4 分の 1)。
 const TOTAL_LIMIT: u64 = 2 * 1024 * 1024;
 /// 合計に数える、番地一つの大きさ (64 ビットのカーネルのポインタ)。
@@ -115,58 +115,6 @@ impl Aux {
     }
 }
 
-/// 名前と引数と環境の文字列に、まだ使えるバイト数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Room(u64);
-
-impl Room {
-    /// 引数が `arguments` 個、環境が `environment` 個のプロセスの、何も入れていない所。
-    ///
-    /// # 契約
-    /// - 拒む: 番地だけで上限に達すれば `None`
-    /// - 後: 上限から、番地の分を引いたバイト数。引数は、無くても一つに数える @test(running_programs_match_linux)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも
-    #[flux_rs::spec(fn(usize, usize) -> Option<Room>)]
-    pub(crate) fn new(arguments: usize, environment: usize) -> Option<Room> {
-        let pointers = len64(arguments.max(1)).saturating_add(len64(environment)).saturating_mul(POINTER_COST);
-        TOTAL_LIMIT.checked_sub(pointers).filter(|left| *left > 0).map(Room)
-    }
-
-    /// 文字列 `text` を入れる。
-    ///
-    /// # 契約
-    /// - 拒む: 一つの上限か、残りを超えれば `None`
-    /// - 後: 終わりの 0 を含む長さだけ、残りが減る @test(sake-linux stack::tests::too_long_arguments_are_refused)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    pub(crate) fn take(&mut self, text: &CStr) -> Option<()> {
-        let len = text.to_bytes_with_nul().len();
-        self.0 = self.0.checked_sub(len64(len)).filter(|_| len <= STRING_LIMIT)?;
-        Some(())
-    }
-
-    /// 入れた文字列 `text` を外す。
-    ///
-    /// # 契約
-    /// - 前: `text` は入れてある @caller
-    /// - 後: 終わりの 0 を含む長さだけ、残りが増える @test(running_programs_match_linux)
-    /// - 変える: self
-    pub(crate) fn give_back(&mut self, text: &CStr) {
-        self.0 = self.0.saturating_add(len64(text.to_bytes_with_nul().len()));
-    }
-
-    /// `contents` の全ての文字列が収まるか。
-    ///
-    /// # 契約
-    /// - 後: 名前と引数と環境が、一つずつの上限にも合計の上限にも収まれば真 @test(sake-linux stack::tests::too_long_arguments_are_refused)
-    pub(crate) fn holds(contents: Contents<'_>) -> bool {
-        let Contents { path, arguments, environment, .. } = contents;
-        let mut texts = std::iter::once(&path).chain(environment).chain(arguments);
-        Room::new(arguments.len(), environment.len()).is_some_and(|mut room| texts.all(|text| room.take(text).is_some()))
-    }
-}
-
 /// 高い番地から低い番地へ積む列。`bytes` は逆順に持つ。
 struct Down {
     top: u64,
@@ -220,8 +168,7 @@ impl Down {
 /// `abi` のプロセスの、イメージ `image` の最初のスタック。`features` は CPU の機能の語 (AT_HWCAP。i386 では CPUID の番号 1 の EDX)、`random` は AT_RANDOM の指す 16 バイト。
 ///
 /// # 契約
-/// - 前: 文字列は [`Room`] に収まる @caller
-/// - 拒む: 番地 0 より下へ出れば `None`
+/// - 拒む: 文字列が一つの上限か合計の上限を超えれば `None` @test(sake-linux stack::tests::too_long_arguments_are_refused)
 /// - 後: スタックポインタは 16 の倍数で、そこに引数の数、引数の番地、0、環境の番地、0、auxv が並び、番地は同じ内容の中の文字列を指す @test(sake-linux stack::tests::the_stack_reads_back_what_was_given) @test(sort_orders_like_linux)
 ///
 /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
@@ -229,6 +176,17 @@ impl Down {
 #[flux_rs::spec(fn(Abi, &Image, Contents, u64, [u8; 16]) -> Option<Stack>)]
 pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, random: [u8; 16]) -> Option<Stack> {
     let Contents { path, arguments, environment, identity } = contents;
+    let mut total = 0u64;
+    for text in arguments.iter().chain(environment) {
+        let len = text.to_bytes_with_nul().len();
+        if len > STRING_LIMIT {
+            return None;
+        }
+        total = total.saturating_add(len64(len)).saturating_add(POINTER_COST);
+    }
+    if total > TOTAL_LIMIT || path.to_bytes_with_nul().len() > STRING_LIMIT {
+        return None;
+    }
     let mut down = Down { top: abi.task_end(), reversed: Vec::new() };
     down.push(&[0; TOP_GAP])?;
     let name = down.push(path.to_bytes_with_nul())?;
@@ -341,18 +299,9 @@ mod tests {
     fn too_long_arguments_are_refused() {
         let longest = std::ffi::CString::new(vec![b'a'; STRING_LIMIT - 1]).unwrap();
         let longer = std::ffi::CString::new(vec![b'a'; STRING_LIMIT]).unwrap();
-        assert!(Room::holds(contents(&[&longest], &[])));
-        assert!(!Room::holds(contents(&[&longer], &[])));
-        assert!(Room::holds(contents(&vec![longest.as_c_str(); 15], &[])));
-        assert!(!Room::holds(contents(&vec![longest.as_c_str(); 16], &[])));
-        // 上限ちょうどまでと、1 バイト多いとき (引数 17 個の番地は 136 バイト、名前は 7 バイト)。
-        let exact = |more: usize| {
-            let path = contents(&[], &[]).path.to_bytes_with_nul().len();
-            let last = std::ffi::CString::new(vec![b'a'; STRING_LIMIT - 17 * 8 - path - 2 + more]).unwrap();
-            let mut arguments = vec![longest.as_c_str(); 15];
-            arguments.extend([last.as_c_str(), c""]);
-            Room::holds(contents(&arguments, &[]))
-        };
-        assert_eq!([exact(0), exact(1)], [true, false]);
+        assert!(initial(Abi::Arm64, &image(), contents(&[&longest], &[]), 0, [7; 16]).is_some());
+        assert!(initial(Abi::Arm64, &image(), contents(&[&longer], &[]), 0, [7; 16]).is_none());
+        assert!(initial(Abi::Arm64, &image(), contents(&vec![longest.as_c_str(); 15], &[]), 0, [7; 16]).is_some());
+        assert!(initial(Abi::Arm64, &image(), contents(&vec![longest.as_c_str(); 16], &[]), 0, [7; 16]).is_none());
     }
 }

@@ -1,0 +1,143 @@
+/*
+ * 四角の中だけを塗る方法 (ID3D11DeviceContext1::ClearView)。
+ *
+ * 描く先・書く側の見え方・深さを、逆さや外へ出る四角と、数 0 と NULL で塗る。
+ */
+#include "d3d11.h"
+
+typedef void(WINAPI *CLEAR_RECTS)(void *context, void *view, const DWORD *color, const LONG *rects, DWORD count);
+typedef void(WINAPI *COPY_ALL)(void *context, void *to, void *from);
+typedef DWORD(WINAPI *MAP)(void *context, void *resource, DWORD sub, DWORD kind, DWORD flags, MAPPED *out);
+typedef void(WINAPI *UNMAP)(void *context, void *resource, DWORD sub);
+
+#define CTX(type, slot) SLOT(type, context, slot)
+
+static const DWORD HALF[4] = {0x3F000000, 0x3E99999A, 0, 0x3F800000}, WHOLE[4] = {0x40A00000, 0xC0000000, 0x437F0000, 0x3F000000};
+
+static void drop(void *object) {
+    if (object != NULL) {
+        SLOT(COUNT, object, RELEASE)(object);
+    }
+}
+
+static void *plane(DWORD format, DWORD usage, DWORD bind, DWORD cpu) {
+    static DWORD noise[64];
+    const DWORD desc[] = {4, 4, 1, 1, format, 1, 0, usage, bind, cpu, 0};
+    INITIAL data = {noise, 32, 0};
+    void *made = NULL;
+    DWORD i, answer;
+    for (i = 0; i < 64; i++) {
+        noise[i] = 0x5A5A5A5A;
+    }
+    answer = SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, desc, bind == BIND_DSV ? NULL : &data, &made);
+    if (answer != 0) {
+        line("plane", answer);
+    }
+    return made;
+}
+
+/* 4 行を、一行 `words` 語ずつ書く。 */
+static void show(void *resource, DWORD format, DWORD words) {
+    MAPPED got = {0};
+    void *staging = plane(format, USAGE_STAGING, 0, CPU_READ);
+    DWORD row;
+    CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, resource);
+    if (CTX(MAP, CONTEXT2_MAP)(context, staging, 0, 1, 0, &got) == 0) {
+        for (row = 0; row < 4; row++) {
+            put_words((const DWORD *)((char *)got.data + row * got.row), words);
+        }
+        CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, 0);
+    }
+    drop(staging);
+}
+
+static void rects(void) {
+    static const struct {
+        const char *name;
+        LONG rects[8];
+        DWORD count;
+    } CASES[] = {
+        {"one", {1, 1, 3, 2}, 1},         {"two", {0, 0, 1, 1, 2, 2, 4, 4}, 2}, {"empty", {1, 1, 1, 3}, 1},       {"flipped", {3, 3, 1, 1}, 1},
+        {"outside", {2, 2, 9, 9}, 1},     {"negative", {-2, -2, 2, 2}, 1},      {"beyond", {5, 5, 9, 9}, 1},      {"zero", {1, 1, 3, 2}, 0},
+        {"mixed", {3, 3, 1, 1, 0, 0, 2, 2}, 2}, {"overlap", {0, 0, 3, 3, 1, 1, 4, 4}, 2},
+    };
+    DWORD i;
+    for (i = 0; i <= sizeof CASES / sizeof CASES[0]; i++) {
+        BOOL last = i == sizeof CASES / sizeof CASES[0];
+        void *made = plane(28, USAGE_DEFAULT, BIND_RTV, 0), *view = NULL;
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, made, NULL, &view);
+        CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, HALF, last ? NULL : CASES[i].rects, last ? 0 : CASES[i].count);
+        put(last ? "null" : CASES[i].name);
+        show(made, 28, 4);
+        put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+        done();
+        drop(view);
+        drop(made);
+    }
+}
+
+static void kinds(void) {
+    static const DWORD FORMATS[][2] = {{28, 4}, {29, 4}, {30, 4}, {31, 4}, {32, 4}, {42, 4}, {43, 4}, {41, 4}, {10, 8}, {12, 8}, {24, 4}, {25, 4}, {26, 4}, {61, 1}, {87, 4}};
+    static const LONG RECT[4] = {1, 1, 3, 3};
+    DWORD i, turn, color;
+    for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++) {
+        for (turn = 0; turn < 2; turn++) {
+            for (color = 0; color < 2; color++) {
+                DWORD format = FORMATS[i][0];
+                void *made, *view = NULL;
+                if (turn == 1 && (format == 29 || format == 26 || format == 87)) {
+                    continue;
+                }
+                made = plane(format, USAGE_DEFAULT, turn ? BIND_UAV : BIND_RTV, 0);
+                if (made == NULL) {
+                    continue;
+                }
+                SLOT(MAKE_VIEW, device, turn ? DEVICE3_CREATE_UNORDERED_ACCESS_VIEW : DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, made, NULL, &view);
+                if (view != NULL) {
+                    CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, color ? WHOLE : HALF, RECT, 1);
+                    put(turn ? "uav" : "rtv");
+                    put_value("format", format);
+                    show(made, format, FORMATS[i][1]);
+                    done();
+                }
+                drop(view);
+                drop(made);
+            }
+        }
+    }
+}
+
+/* 見る側と深さの見え方。 */
+static void others(void) {
+    static const LONG RECT[4] = {1, 1, 3, 3};
+    static const DWORD FORMATS[] = {40, 55, 45};
+    DWORD i;
+    void *made = plane(28, USAGE_DEFAULT, BIND_SRV, 0), *view = NULL;
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
+    CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, HALF, RECT, 1);
+    put("srv");
+    show(made, 28, 4);
+    put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    done();
+    for (i = 0; i < 3; i++) {
+        void *deep = plane(FORMATS[i], USAGE_DEFAULT, BIND_DSV, 0), *depth = NULL;
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, deep, NULL, &depth);
+        CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, depth, HALF, RECT, 1);
+        put("dsv");
+        put_value("format", FORMATS[i]);
+        show(deep, FORMATS[i], 2);
+        CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, depth, HALF, NULL, 0);
+        show(deep, FORMATS[i], 2);
+        put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+        done();
+    }
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    open_device();
+    rects();
+    kinds();
+    others();
+    ExitProcess(42);
+}

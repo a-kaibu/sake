@@ -8,7 +8,6 @@ use std::collections::{BTreeMap, BTreeSet};
 /// export の名前の golden (一行に一つ)。
 const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exports.golden", kit::EXPORTS_GOLDEN),
-    ("guest/exportsd3d12.golden", kit::EXPORTSD3D12_GOLDEN),
     ("guest/exportsd3dc.golden", kit::EXPORTSD3DC_GOLDEN),
     ("guest/exportsav.golden", kit::EXPORTSAV_GOLDEN),
     ("guest/exportsdev.golden", kit::EXPORTSDEV_GOLDEN),
@@ -18,7 +17,6 @@ const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exportsdi.golden", kit::EXPORTSDI_GOLDEN),
     ("guest/exportsdw.golden", kit::EXPORTSDW_GOLDEN),
     ("guest/exportsdx43.golden", kit::EXPORTSDX43_GOLDEN),
-    ("guest/exportsetc.golden", kit::EXPORTSETC_GOLDEN),
     ("guest/exportsnet.golden", kit::EXPORTSNET_GOLDEN),
     ("guest/exportsux.golden", kit::EXPORTSUX_GOLDEN),
     ("guest/exportsvfw.golden", kit::EXPORTSVFW_GOLDEN),
@@ -66,10 +64,10 @@ fn add_dlls(by_dll: &mut BTreeMap<String, BTreeSet<String>>, text: &str) -> Resu
 #[test]
 fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     let by_dll = exported()?;
-    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "ws2_32.dll", "xinput1_4.dll", "d3d12.dll", "d3dcompiler_47.dll", "d3dx9_35.dll", "d2d1.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
+    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "ws2_32.dll", "xinput1_4.dll", "d3dx9_35.dll", "d2d1.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
         return Err(format!("golden に {missing} が無い"));
     }
-    for &dll in Dll::ALL {
+    for dll in Dll::ALL {
         let Some(names) = by_dll.get(&format!("{}.dll", dll.name())) else { continue };
         for table in dll.tables() {
             for api in *table {

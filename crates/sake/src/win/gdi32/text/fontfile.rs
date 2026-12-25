@@ -113,7 +113,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKe
     let Some(bytes) = whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, Gdi32Case::FontFileReadFailed)) };
     let ttf = super::ttf::parse(bytes).ok_or(unsupported(read.api, Gdi32Case::UnreadableTrueTypeFont))?;
     let count = face_count(&ttf);
-    ctx.dll_mut().register(Source::File(read.path), ttf, bytes);
+    ctx.dll_mut().register(Source::File(read.path), ttf);
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
     Ok(Answered { value: count, error: WinError::FILE_NOT_FOUND })

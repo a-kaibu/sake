@@ -5,39 +5,23 @@
 //! メモリに、できない面の中身はホストのメモリに置く ([`image`])。
 
 mod adapter;
-mod bind;
 mod bits;
-mod block;
 mod buffer;
 pub mod cases;
-mod chain;
 mod clear;
 mod code;
-mod constants;
-mod copy;
 mod declaration;
-mod depth;
 mod device;
 mod draw;
 mod factory;
-mod fixed;
-mod form;
-mod gamma;
 mod image;
-mod indexed;
-mod level;
 mod needs;
-mod numbered;
 mod object;
 mod perf;
 mod present;
 #[cfg(kani)]
 mod proofs;
 mod rendertarget;
-mod resource;
-mod scale;
-mod scene;
-mod settle;
 mod shader;
 mod state;
 mod stretch;

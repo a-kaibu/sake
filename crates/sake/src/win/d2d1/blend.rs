@@ -73,50 +73,6 @@ pub(super) fn scaled(color: Pixel, level: u8) -> Pixel {
     color.map(|value| part(value, level))
 }
 
-/// 画素 `color` の全てのバイトの `level` / 255。256 で割る計算に直した、図形の縁の掛け方。
-///
-/// # 契約
-/// - 後: 積 t に t / 256 と 128 を足して 256 で割った数。`level` が 255 なら元のまま、0 なら 0 @kani(d2d_bytes_soften) @test(sake::guests d2dshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
-#[flux_rs::spec(fn([u8; 4], u8) -> [u8; 4])]
-pub(super) fn softened(color: Pixel, level: u8) -> Pixel {
-    color.map(|value| {
-        let whole = u32::from(value).wrapping_mul(u32::from(level));
-        let [_, part, ..] = whole.wrapping_add(whole >> 8).wrapping_add(128).to_le_bytes();
-        part
-    })
-}
-
-/// `below` の上に、透けを掛けた色 `color` を、図形の縁の掛け方で重ねた画素。
-///
-/// # 契約
-/// - 後: `color` に、`below` の (255 - 透け) / 255 ([`softened`]) を足した画素。透けが 255 なら `color` @kani(d2d_bytes_soften) @test(sake::guests d2dshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも
-#[flux_rs::spec(fn([u8; 4], [u8; 4]) -> [u8; 4])]
-pub(super) fn laid(color: Pixel, below: Pixel) -> Pixel {
-    let [_, _, _, alpha] = color;
-    sum(color, softened(below, 255_u8.saturating_sub(alpha)))
-}
-
-/// 256 倍の色 `color` に濃さ `opacity` を掛けた画素。
-///
-/// # 契約
-/// - 後: 濃さが 1 なら端数を切り捨てたバイト。他は 128 倍に切り捨てた色へ濃さを掛け、最も近いバイトにした色 @test(sake::guests d2dshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (255 の 256 倍まで)
-#[flux_rs::spec(fn([u32; 4], Real) -> [u8; 4])]
-pub(super) fn faded(color: [u32; 4], opacity: Real) -> Pixel {
-    color.map(|value| {
-        if opacity.equals(Real::ONE) {
-            let [_, whole, ..] = value.to_le_bytes();
-            return whole;
-        }
-        byte(Real::from_int((value >> 1).cast_signed()) / (Real::of(128.0) * FULL) * opacity)
-    })
-}
-
 /// `below` の上に、透けを掛けた色 `color` を重ねた画素。
 ///
 /// # 契約

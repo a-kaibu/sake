@@ -270,7 +270,7 @@ pub const BUILD_FILES: &str = include_str!(concat!(env!("OUT_DIR"), "/build-file
 /// - 後: このランタイムの revision (版、ビルドの識別、組み込んだ C のランタイムの DLL のバイト列の識別 ([`embedded`])、kome の revision) @test(another_image_or_setting_or_runtime_is_refused) @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(a_trace_of_another_embedded_crt_is_refused)
 #[must_use]
 pub fn runtime() -> String {
-    format!("sake {} build {BUILD} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), embedded(&sake_crt::EMBEDDED))
+    format!("sake {} build {BUILD} crt {} kome {KOME_REVISION}", env!("CARGO_PKG_VERSION"), embedded(&sake_crt::RUNTIMES))
 }
 
 /// 組み込む DLL (名前と中身) の識別: 名前の順に、名前、0、長さ (u64 の little endian)、中身の SHA-256。
@@ -309,7 +309,7 @@ fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
 /// 実行ファイルの SHA-256。
 ///
 /// # 契約
-/// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、名前の順の機械のフォント (印・名前・長さ・中身)、既定でない一覧の書体の選び方、既定でない名前と引数、渡された標準入力の SHA-256。DLL もフォントも名前も引数も標準入力も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
+/// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、名前の順の機械のフォント (印・名前・長さ・中身)、既定でない一覧の書体の選び方、既定でない名前と引数の SHA-256。DLL もフォントも名前も引数も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
 #[must_use]
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
@@ -341,11 +341,6 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
         hasher.update(program.name.get().as_bytes());
         hasher.update(b"\0arguments\0");
         hasher.update(program.arguments.get().as_bytes());
-    }
-    // 標準入力を渡されない実行の値は、標準入力を足さない値と同じ。
-    match program.stdin {
-        crate::run::Stdin::Nul => {}
-        crate::run::Stdin::Pipe(bytes) => named_bytes(&mut hasher, "\0stdin", bytes),
     }
     hasher.finalize().into()
 }

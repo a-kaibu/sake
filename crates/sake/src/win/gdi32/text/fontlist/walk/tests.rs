@@ -50,7 +50,7 @@ fn every_listed_face_is_found_by_its_name() {
     for (page, table) in [(CodePage::Western, Table::Fonts), (CodePage::Japanese, Table::Fonts), (CodePage::Japanese, Table::Families)] {
         let (names, count): (Vec<&[u8]>, usize) = match table {
             Table::Families => (FAMILY_ROWS_932.iter().map(|row| row.face).collect(), FAMILY_ROWS_932.len()),
-            Table::Fonts | Table::Wide(_) | Table::WideFamilies => (rows_of(page).iter().map(|row| row.face).collect(), rows_of(page).len()),
+            Table::Fonts | Table::Wide(_) => (rows_of(page).iter().map(|row| row.face).collect(), rows_of(page).len()),
         };
         for index in shown(&gdi, page, table, count) {
             let name = names[usize::from(index)];

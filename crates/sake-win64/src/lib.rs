@@ -2,7 +2,6 @@
 //!
 //! | モジュール | 中身 |
 //! | --- | --- |
-//! | [`call`] | 64 ビットの呼び出しを、32 ビットの stdcall の呼び出しにする |
 //! | [`types`] | Win32 の関数の引数と構造体の、32 ビットと 64 ビットでの形と、その間の写し |
 //! | [`unwind`] | 関数の表 (.pdata) と巻き戻しの情報 (.xdata) から、呼び出し元の状態を求める |
 //!
@@ -11,6 +10,5 @@
 #[cfg(flux)]
 extern crate flux_core;
 
-pub mod call;
 pub mod types;
 pub mod unwind;

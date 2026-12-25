@@ -5,7 +5,6 @@
 
 use super::first::Work;
 use super::ids::{face_of, factory_face};
-use super::grips::{gripped, guests_released};
 use super::held::{dropped, kind_at, referenced};
 use super::object::{Face, Factory, Kind, interface};
 use super::Dwrite;
@@ -15,7 +14,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::ole32::com::{S_OK, wanted_iid};
+use crate::win::ole32::com::S_OK;
 
 /// 実装している dwrite の関数。
 pub static APIS: [Api; 1] = [
@@ -172,7 +171,7 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
 ///
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
-/// - 後: まず出力先を NULL にする (書けなければ参照は増えない。レイアウトだけは初めに書かず、書けなくても参照が増える)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 後: まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
@@ -180,17 +179,16 @@ pub(super) fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32,
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::QueryInterface";
-    let read = if matches!(kind_at(ctx, API, this)?, Kind::Layout(_)) { ctx.read_or_raise::<[u8; 16]>(iid)? } else { wanted_iid(ctx, iid, out)? };
-    let wanted = match read {
+    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+        return Ok(reply);
+    }
+    let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
     let face = match face_of(kind_at(ctx, API, this)?, wanted) {
         Ok(face) => face,
-        Err(refused) => {
-            let reply = answered(ctx, out, 0)?;
-            return Ok(if matches!(reply, Reply::Return(_)) { Reply::Return(refused) } else { reply });
-        }
+        Err(refused) => return Ok(Reply::Return(refused)),
     };
     let addr = asked(ctx, API, this, face)?;
     answered(ctx, out, addr)
@@ -214,17 +212,12 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<
 ///
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す (レイアウトの持つゲストのオブジェクトは Release を呼ぶ) @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)
+/// - 後: 参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFactory::Release";
-    let grips = if let Kind::Layout(layout) = kind_at(ctx, API, this)? { gripped(layout) } else { Vec::new() };
-    match dropped(ctx, API, this)? {
-        0 => guests_released(ctx, &grips),
-        left => Ok(Reply::Return(left)),
-    }
+    dropped(ctx, "IDWriteFactory::Release", this).map(Reply::Return)
 }

@@ -23,16 +23,6 @@
 #define OPEN_ALWAYS 4u
 #define TRUNCATE_EXISTING 5u
 #define FILE_ATTRIBUTE_NORMAL 0x80u
-#define FILE_ATTRIBUTE_TEMPORARY 0x100u
-#define FILE_FLAG_DELETE_ON_CLOSE 0x04000000u
-#define FILE_FLAG_SEQUENTIAL_SCAN 0x08000000u
-#define FILE_FLAG_RANDOM_ACCESS 0x10000000u
-#define DELETE_ACCESS 0x00010000u
-#define FILE_SHARE_DELETE 4u
-
-IMPORT BOOL WINAPI SetFilePointerEx(HANDLE file, long long distance, long long *position, DWORD origin);
-IMPORT BOOL WINAPI SetEndOfFile(HANDLE file);
-IMPORT BOOL WINAPI FlushFileBuffers(HANDLE file);
 
 typedef struct {
     HANDLE handle;
@@ -76,17 +66,9 @@ void map_os_error(DWORD os) {
     }
 }
 
-/* 読み書きの失敗。開き方が許さない読み書き (ERROR_ACCESS_DENIED) は EBADF にする。 */
-static void transfer_error(DWORD os) {
-    map_os_error(os);
-    if (os == ERROR_ACCESS_DENIED) {
-        set_errno(EBADF);
-    }
-}
-
 static void bad_fd(void) {
+    set_errno(EBADF);
     thread_data()->os_error = 0;
-    refuse(EBADF);
 }
 
 int fd_valid(int fd) {
@@ -168,14 +150,24 @@ int std_handle_changes(int fd) {
 }
 
 long lseek_fd(int fd, long offset, int origin) {
-    long long position;
+    DWORD position;
     if (!fd_valid(fd)) {
         bad_fd();
         return -1;
     }
-    if (!SetFilePointerEx(fds[fd].handle, offset, &position, (DWORD)origin)) {
-        map_os_error(GetLastError());
+    if (origin < 0 || origin > 2) {
+        set_errno(EINVAL);
+        thread_data()->os_error = 0;
         return -1;
+    }
+    SetLastError(0);
+    position = SetFilePointer(fds[fd].handle, offset, NULL, (DWORD)origin);
+    if (position == 0xFFFFFFFFu) {
+        DWORD os = GetLastError();
+        if (os != 0) {
+            map_os_error(os);
+            return -1;
+        }
     }
     fds[fd].flags &= (unsigned char)~FEOFLAG;
     return (long)position;
@@ -205,10 +197,15 @@ int read_fd(int fd, void *buffer, unsigned int count) {
     }
     if (!ReadFile(info->handle, out, count, &got, NULL)) {
         DWORD os = GetLastError();
+        if (os == ERROR_ACCESS_DENIED) {
+            set_errno(EBADF);
+            thread_data()->os_error = os;
+            return -1;
+        }
         if (os == ERROR_BROKEN_PIPE) {
             return 0;
         }
-        transfer_error(os);
+        map_os_error(os);
         return -1;
     }
     total += (int)got;
@@ -266,17 +263,12 @@ int read_fd(int fd, void *buffer, unsigned int count) {
 
 /* 通常のファイルの番号を直接読む。流れの緩衝を通さず、いつもの低水準の読み出しを使う。 */
 int _read(int fd, void *buffer, unsigned int count) {
-    if (!fd_valid(fd)) {
-        bad_fd();
-        return -1;
-    }
-    if (count > INT_MAX || (buffer == NULL && count != 0 && (fds[fd].flags & FEOFLAG) == 0)) {
-        thread_data()->os_error = 0;
-        invalid_parameter();
-        return -1;
-    }
-    if (fd < 3 || (fd_flags(fd) & (FDEV | FPIPE)) != 0) {
+    if (fd < 3 || fd >= FD_LIMIT || (fd_flags(fd) & (FDEV | FPIPE)) != 0) {
         CrtUnsupported("_read", "通常のファイル以外の番号");
+        return -1;
+    }
+    if (buffer == NULL || count > 0x7FFFFFFFu) {
+        CrtUnsupported("_read", "NULL のバッファか INT_MAX を超える長さ");
         return -1;
     }
     return read_fd(fd, buffer, count);
@@ -331,7 +323,12 @@ int write_fd(int fd, const void *buffer, unsigned int count) {
     }
     if (done == 0) {
         if (os != 0) {
-            transfer_error(os);
+            if (os == ERROR_ACCESS_DENIED) {
+                set_errno(EBADF);
+                thread_data()->os_error = os;
+            } else {
+                map_os_error(os);
+            }
             return -1;
         }
         if ((info->flags & FDEV) != 0 && *data == CTRLZ) {
@@ -344,18 +341,31 @@ int write_fd(int fd, const void *buffer, unsigned int count) {
     return (int)(done - lf_count);
 }
 
-/* ファイルを開いて番号を返す (msvcrt の _sopen、共有は読み書きとも許す)。失敗は -1、扱わない使い方は OPEN_STD_SWAP。 */
+/* ファイルを開いて番号を返す (msvcrt の _sopen、共有は読み書きとも許す)。失敗は -1、扱わない使い方は
+ * OPEN_STD_SWAP か OPEN_CTRLZ。 */
 int open_fd(const char *name, int flags) {
     DWORD access;
     DWORD disposition;
-    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
-    DWORD attributes = FILE_ATTRIBUTE_NORMAL;
     DWORD type;
     HANDLE handle;
     unsigned char fd_flags_new = 0;
     int fd;
     int text = (flags & O_BINARY) == 0 && ((flags & O_TEXT) != 0 || _fmode != O_BINARY);
-    access = (flags & O_RDWR) != 0 ? GENERIC_READ | GENERIC_WRITE : (flags & O_WRONLY) != 0 ? GENERIC_WRITE : GENERIC_READ;
+    switch (flags & (O_RDONLY | O_WRONLY | O_RDWR)) {
+    case O_RDONLY:
+        access = GENERIC_READ;
+        break;
+    case O_WRONLY:
+        access = GENERIC_WRITE;
+        break;
+    case O_RDWR:
+        access = GENERIC_READ | GENERIC_WRITE;
+        break;
+    default:
+        set_errno(EINVAL);
+        thread_data()->os_error = 0;
+        return -1;
+    }
     switch (flags & (O_CREAT | O_EXCL | O_TRUNC)) {
     case 0:
     case O_EXCL:
@@ -376,19 +386,6 @@ int open_fd(const char *name, int flags) {
         disposition = CREATE_ALWAYS;
         break;
     }
-    if ((flags & O_TEMPORARY) != 0) {
-        attributes |= FILE_FLAG_DELETE_ON_CLOSE;
-        access |= DELETE_ACCESS;
-        share |= FILE_SHARE_DELETE;
-    }
-    if ((flags & O_SHORT_LIVED) != 0) {
-        attributes |= FILE_ATTRIBUTE_TEMPORARY;
-    }
-    if ((flags & O_SEQUENTIAL) != 0) {
-        attributes |= FILE_FLAG_SEQUENTIAL_SCAN;
-    } else if ((flags & O_RANDOM) != 0) {
-        attributes |= FILE_FLAG_RANDOM_ACCESS;
-    }
     fd = fd_take();
     if (fd < 0) {
         return -1;
@@ -397,7 +394,8 @@ int open_fd(const char *name, int flags) {
         fd_release(fd);
         return OPEN_STD_SWAP;
     }
-    handle = CreateFileA(name, access, share, NULL, disposition, attributes, NULL);
+    handle = CreateFileA(name, access, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, disposition, FILE_ATTRIBUTE_NORMAL,
+                         NULL);
     if (handle == INVALID_HANDLE_VALUE) {
         fd_release(fd);
         map_os_error(GetLastError());
@@ -426,28 +424,15 @@ int open_fd(const char *name, int flags) {
             if (last != -1) {
                 char c = 0;
                 if (read_fd(fd, &c, 1) == 0 && c == CTRLZ) {
-                    SetFilePointerEx(handle, last, NULL, 0);
-                    SetEndOfFile(handle);
+                    CloseHandle(handle);
+                    fd_release(fd);
+                    return OPEN_CTRLZ;
                 }
                 lseek_fd(fd, 0, 0);
             }
         }
     }
     return fd;
-}
-
-/* 番号のファイルの書き出しを OS に確かめる (msvcrt の _commit)。失敗は EBADF と -1。 */
-int commit_fd(int fd) {
-    if (!fd_valid(fd)) {
-        bad_fd();
-        return -1;
-    }
-    if (!FlushFileBuffers(fds[fd].handle)) {
-        thread_data()->os_error = GetLastError();
-        set_errno(EBADF);
-        return -1;
-    }
-    return 0;
 }
 
 /* 番号を閉じる。失敗は -1。標準の番号を変える使い方は呼ぶ側が先に std_handle_changes で除く。 */
@@ -485,7 +470,7 @@ int _setmode(int fd, int mode) {
     } else if (mode == O_TEXT) {
         fds[fd].flags |= FTEXT;
     } else {
-        invalid_parameter();
+        set_errno(EINVAL);
         return -1;
     }
     return old;

@@ -31,12 +31,12 @@ pub static APIS: [Api; 2] = [
     api!(Kernel32, "CreateFileW", create_file_w),
 ];
 
-pub(super) const GENERIC_READ: u32 = 0x8000_0000;
-pub(super) const GENERIC_WRITE: u32 = 0x4000_0000;
-/// FILE_GENERIC_READ (まとめた読む権利)。
+const GENERIC_READ: u32 = 0x8000_0000;
+const GENERIC_WRITE: u32 = 0x4000_0000;
+/// FILE_GENERIC_READ: GENERIC_READ を開いた後の権利で書いたもの (Unity 5.6 が渡す。guest/fileinfo.golden の open.unity)。
 const FILE_GENERIC_READ: u32 = 0x0012_0089;
-pub(super) const FILE_SHARE_READ: u32 = 0x1;
-pub(super) const FILE_SHARE_WRITE: u32 = 0x2;
+const FILE_SHARE_READ: u32 = 0x1;
+const FILE_SHARE_WRITE: u32 = 0x2;
 const FILE_SHARE_DELETE: u32 = 0x4;
 /// 作るときに渡せると測った属性 (guest/fileattr.golden の create.*。READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE は
 /// 作ったファイルに残り、ARCHIVE・NORMAL・NOT_CONTENT_INDEXED・DIRECTORY・COMPRESSED・DEVICE は残らない)。
@@ -50,8 +50,8 @@ const WRITE_THROUGH: u32 = 0x8000_0000;
 /// FILE_FLAG_OVERLAPPED: 読み書きの位置を OVERLAPPED で渡す ([`super::overlapped`])。
 const OVERLAPPED: u32 = 0x4000_0000;
 const CREATE_NEW: u32 = 1;
-pub(super) const CREATE_ALWAYS: u32 = 2;
-pub(super) const OPEN_EXISTING: u32 = 3;
+const CREATE_ALWAYS: u32 = 2;
+const OPEN_EXISTING: u32 = 3;
 /// 無いデバイスを開いて測った権利 (読み書き・読むだけ・0)。
 const DEVICE_ACCESS: [u32; 3] = [GENERIC_READ | GENERIC_WRITE, GENERIC_READ, 0];
 /// 無いデバイスを開いて測った共有 (読み書き・読み込みだけ)。
@@ -181,15 +181,10 @@ const fn marks_after(before: Option<Marks>, existed: bool, how: u32, flags: u32)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, [u32; 7]) -> Result<Reply, End>)]
-pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [name, access, share, security, how, flags, template]: [u32; 7]) -> Result<Reply, End> {
+fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [name, access, share, security, how, flags, template]: [u32; 7]) -> Result<Reply, End> {
     let inherit = security != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), api, security)?;
     if template != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));
-    }
-    if chars == Chars::Ansi
-        && let Some(reply) = crate::win::kernel32::pipe::named::open(ctx, api, (name, access, inherit, how, flags))?
-    {
-        return Ok(reply);
     }
     if !plain_attributes(flags) {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));

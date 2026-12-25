@@ -27,8 +27,6 @@ pub static APIS: [Api; 3] = [
 const STANDARD: u32 = 0;
 /// C: のボリュームの番号 (実機では装置ごとに違うので、0 でない決まった値)。
 const VOLUME_SERIAL: u32 = 0x5A4B_4531;
-/// FILE_ATTRIBUTE_NORMAL。
-const NORMAL: u32 = 0x80;
 /// 名前の数 (sake の記憶域はハードリンクを作らない)。
 const LINKS: u32 = 1;
 
@@ -97,18 +95,6 @@ fn handle_information(attributes: u32, stamp: Stamp, len: u64) -> [u32; 13] {
     [attributes, a, b, c, d, e, f, VOLUME_SERIAL, high, low, LINKS, number_high, number_low]
 }
 
-/// パイプの端の BY_HANDLE_FILE_INFORMATION の欄。`len` は長さに見える数、`number` はファイルの番号。
-///
-/// # 契約
-/// - 後: 属性は FILE_ATTRIBUTE_NORMAL、三つの時刻とボリュームの番号は 0、長さの上と下の半分、名前の数 1、番号の上と下の半分 @kani(stat_fields) @test(sake::guests pipedup::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(u64, u64) -> [u32; 13])]
-fn pipe_information(len: u64, number: u64) -> [u32; 13] {
-    let ((low, high), (number_low, number_high)) = (split(len), split(number));
-    [NORMAL, 0, 0, 0, 0, 0, 0, 0, high, low, LINKS, number_high, number_low]
-}
-
 /// DWORD の並び `fields` のバイト。
 ///
 /// # 契約
@@ -154,32 +140,27 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
 
 /// 開いているファイルの情報。
 struct Opened {
-    /// BY_HANDLE_FILE_INFORMATION の欄。
-    fields: [u32; 13],
-    /// 作った・触れた・書いた時刻。
-    times: [u64; 3],
+    /// 属性。
+    attributes: u32,
+    /// 時刻と番号。
+    stamp: Stamp,
+    /// 長さ。
+    len: u64,
 }
 
-/// ハンドル `handle` の指すファイルの情報。`no_device` は NUL に無い情報を聞かれた関数の答える誤り。
+/// ハンドル `handle` の指すファイルの情報。
 ///
 /// # 契約
 /// - 拒む: [`target`] の拒むハンドル
-/// - 後: ファイルとパイプの端ならその情報 (パイプの時刻は 0)、NUL は `no_device`、他の種類と無効なハンドルは ERROR_INVALID_HANDLE の `Err` @test(sake::guests fileinfo::the_default_host_matches_windows)
+/// - 後: ファイルならその情報、他の種類と無効なハンドルは ERROR_INVALID_HANDLE の `Err` @test(sake::guests fileinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルの指すファイルの情報が表に無い内部の食い違い
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, WinError) -> Result<Result<Opened, WinError>, End>)]
-fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Opened, WinError>, End>)]
+fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<Opened, WinError>, End> {
     let key = match target(ctx, api, handle)? {
         Target::File(key) => key,
-        Target::Pipe(end) => {
-            let pipes = &ctx.dll().pipes;
-            let (_, len) = pipes.extent(end).ok_or(state("ハンドルの指すパイプが無い"))?;
-            let number = pipes.number(end).ok_or(state("ハンドルの指すパイプが無い"))?;
-            return Ok(Ok(Opened { fields: pipe_information(len, number), times: [0; 3] }));
-        }
-        Target::Null => return Ok(Err(no_device)),
         Target::Fail(error) => return Ok(Err(error)),
     };
     let files = &ctx.core().files;
@@ -188,23 +169,23 @@ fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_de
     let attributes = file_bits(files.marks(&path));
     let now = file_time(ctx);
     let stamp = ctx.parts().1.files.stamps().of(&path, now);
-    Ok(Ok(Opened { fields: handle_information(attributes, stamp, len), times: [stamp.created, stamp.accessed(), stamp.written] }))
+    Ok(Ok(Opened { attributes, stamp, len }))
 }
 
 /// # 契約
 /// - 拒む: [`target`] の拒むハンドル (読み書きの途中のファイル、コンソールなど)
-/// - 後: ファイルかパイプの端なら 52 バイトの情報を書いて TRUE (最後のエラーは変えない)、NUL は何も書かずに ERROR_INVALID_FUNCTION、他は何も書かずに ERROR_INVALID_HANDLE で FALSE @test(sake::guests fileinfo::the_default_host_matches_windows)
+/// - 後: ファイルなら 52 バイトの情報を書いて TRUE (最後のエラーは変えない)、他は何も書かずに ERROR_INVALID_HANDLE で FALSE @test(sake::guests fileinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (u32, u32)) -> Result<Reply, End> {
-    let fields = match opened(ctx, "GetFileInformationByHandle", handle, WinError::INVALID_FUNCTION)? {
-        Ok(opened) => opened.fields,
+    let Opened { attributes, stamp, len } = match opened(ctx, "GetFileInformationByHandle", handle)? {
+        Ok(opened) => opened,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes_of(&fields))? {
+    if let Err(reply) = ctx.write_or_raise(Va::new(out), &bytes_of(&handle_information(attributes, stamp, len)))? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -212,18 +193,18 @@ fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out)
 
 /// # 契約
 /// - 拒む: [`target`] の拒むハンドル
-/// - 後: ファイルなら、NULL でない指し先に作った・触れた・書いた時刻 (パイプの端は 0) を書いて TRUE (最後のエラーは変えない)、NUL は ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests fileinfo::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
+/// - 後: ファイルなら、NULL でない指し先に作った・触れた・書いた時刻を書いて TRUE (最後のエラーは変えない)、他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests fileinfo::the_default_host_matches_windows) @test(sake::guests filetimes::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の時刻を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let times = match opened(ctx, "GetFileTime", handle, WinError::INVALID_PARAMETER)? {
-        Ok(opened) => opened.times,
+    let stamp = match opened(ctx, "GetFileTime", handle)? {
+        Ok(opened) => opened.stamp,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    for (at, time) in [created, accessed, written].into_iter().zip(times) {
+    for (at, time) in [(created, stamp.created), (accessed, stamp.accessed()), (written, stamp.written)] {
         if at != 0
             && let Err(reply) = ctx.write_or_raise(Va::new(at), &time.to_le_bytes())?
         {

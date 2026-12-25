@@ -16,7 +16,6 @@ import trial_windows as windows  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SHARED = os.path.join(ROOT, "crates", "sake-host-native", "tests", "scenes", "program.txt")
 SIZE = scenes.CELLS_X * scenes.CELLS_Y * 3
-DESKTOP = "1024x768"
 PLAN = """wait 5   # 起動の画面
 key 13 28
 arrive logo
@@ -64,11 +63,9 @@ class PlanTest(unittest.TestCase):
             with self.assertRaises(scenes.PlanError, msg=after):
                 scenes.parse(PLAN.replace(before, after))
 
-    def test_the_steps_without_their_deadlines_make_the_digest(self):
-        self.assertEqual(scenes.digest(PLAN, DESKTOP), scenes.digest("# 台本\n\n" + PLAN.replace("wait 5   # 起動の画面", "wait  5"), DESKTOP))
-        self.assertNotEqual(scenes.digest(PLAN, DESKTOP), scenes.digest(PLAN.replace("wait 5", "wait 6"), DESKTOP))
-        self.assertEqual(scenes.digest(PLAN, DESKTOP), scenes.digest(PLAN.replace("within=9000", "within=90000"), DESKTOP))
-        self.assertNotEqual(scenes.digest(PLAN, DESKTOP), scenes.digest(PLAN.replace("still=500", "still=600"), DESKTOP))
+    def test_only_the_steps_change_the_digest(self):
+        self.assertEqual(scenes.digest(PLAN), scenes.digest("# 台本\n\n" + PLAN.replace("wait 5   # 起動の画面", "wait  5")))
+        self.assertNotEqual(scenes.digest(PLAN), scenes.digest(PLAN.replace("wait 5", "wait 6")))
 
 
 class ScreenTest(unittest.TestCase):
@@ -120,34 +117,26 @@ class RecordTest(unittest.TestCase):
             file.write(text)
         return path
 
-    def trials(self, *shas, desktop="1024x768"):
-        rows = (f"{sha}\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\t{desktop}\tテスト\n" for sha in shas)
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".tsv", delete=False) as file:
-            file.writelines(rows)
-        self.addCleanup(os.remove, file.name)
-        return file.name
-
     def problem(self, plan, record):
         self.write("s/plan.txt", plan)
         self.write("s/windows.txt", record)
-        return scenes.problem_of(os.path.join(self.scratch.name, "s"), DESKTOP)
+        return scenes.problem_of(os.path.join(self.scratch.name, "s"))
 
     def test_a_record_is_read_back(self):
-        text = scenes.write_record(PLAN, DESKTOP, SCREENS)
-        self.assertEqual(scenes.read_record(text), (scenes.digest(PLAN, DESKTOP), {screen[0]: screen[1:] for screen in SCREENS}))
+        text = scenes.write_record(PLAN, SCREENS)
+        self.assertEqual(scenes.read_record(text), (scenes.digest(PLAN), {screen[0]: screen[1:] for screen in SCREENS}))
         for broken in (text.replace("plan ", "plan x"), text.replace("screen menu", "screen logo"), text[:-10], ""):
             with self.assertRaises(scenes.PlanError):
                 scenes.read_record(broken)
 
     def test_a_record_must_belong_to_its_plan(self):
-        good = scenes.write_record(PLAN, DESKTOP, SCREENS)
+        good = scenes.write_record(PLAN, SCREENS)
         self.assertIsNone(self.problem(PLAN, good))
         for plan, record, why in [
             (PLAN.replace("wait 5", "wait 6"), good, "撮り直す"),
-            (PLAN, scenes.write_record(PLAN, "1920x1080", SCREENS), "1024x768 の画面で動かしたものでない"),
-            (PLAN, scenes.write_record(PLAN, DESKTOP, SCREENS[:2]), "title"),
-            (PLAN, scenes.write_record(PLAN, DESKTOP, [*SCREENS[:2], ("title", 640, 480, half(90, 1))]), "進んだかを見分けられない"),
-            (PLAN, scenes.write_record(PLAN, DESKTOP, [*SCREENS[:2], ("title", 640, 480, half(7, 7))]), "一色"),
+            (PLAN, scenes.write_record(PLAN, SCREENS[:2]), "title"),
+            (PLAN, scenes.write_record(PLAN, [*SCREENS[:2], ("title", 640, 480, half(90, 1))]), "進んだかを見分けられない"),
+            (PLAN, scenes.write_record(PLAN, [*SCREENS[:2], ("title", 640, 480, half(7, 7))]), "一色"),
         ]:
             self.assertIn(why, self.problem(plan, record))
 
@@ -155,19 +144,18 @@ class RecordTest(unittest.TestCase):
         for sha, plan in (("a", PLAN), ("b", PLAN.replace("wait 5", "wait 6")), ("c", PLAN)):
             self.write(f"{sha}/plan.txt", plan)
         for sha in "ab":
-            self.write(f"{sha}/windows.txt", scenes.write_record(PLAN, DESKTOP, SCREENS))
-        self.assertEqual(scenes.stale(self.trials("a", "b", "c"), self.scratch.name), ["b", "c"])
-        self.assertEqual(scenes.stale(self.trials("a", "b", "c", desktop="1280x720"), self.scratch.name), ["a", "b", "c"])
+            self.write(f"{sha}/windows.txt", scenes.write_record(PLAN, SCREENS))
+        self.assertEqual(scenes.stale(self.scratch.name), ["b", "c"])
 
     def test_an_excluded_trial_has_only_its_reason(self):
         self.write("s/excluded.txt", "理由")
         place = os.path.join(self.scratch.name, "s")
-        self.assertIsNone(scenes.problem_of(place, DESKTOP))
-        self.assertEqual(scenes.stale(self.trials("s"), self.scratch.name), [])
-        self.assertIn("plan.txt", self.problem(PLAN, scenes.write_record(PLAN, DESKTOP, SCREENS)))
+        self.assertIsNone(scenes.problem_of(place))
+        self.assertEqual(scenes.stale(self.scratch.name), [])
+        self.assertIn("plan.txt", self.problem(PLAN, scenes.write_record(PLAN, SCREENS)))
 
     def test_the_program_is_what_sake_reads(self):
-        lines = scenes.program(PLAN, scenes.write_record(PLAN, DESKTOP, SCREENS)).splitlines()
+        lines = scenes.program(PLAN, scenes.write_record(PLAN, SCREENS)).splitlines()
         self.assertEqual(lines[:3], ["same 24 30 13824", "wait 5", "do key 13 28"])
         self.assertEqual(lines[3], f"arrive logo 640x480 2000 60000 {half(0, 90).hex()}")
         self.assertEqual(lines[6], f"until title 640x480 2000 60000 {half(0, 200).hex()} 700 click 1 2")
@@ -177,7 +165,7 @@ class RecordTest(unittest.TestCase):
         """sake の試験 (cells_agree_with_the_recorder) が読む台本は、ここの升の色と形で書いたもの。"""
         width, height, pixels = pattern()
         plan = "arrive title\n"
-        want = scenes.program(plan, scenes.write_record(plan, DESKTOP, [("title", width, height, scenes.cells(width, height, pixels))]))
+        want = scenes.program(plan, scenes.write_record(plan, [("title", width, height, scenes.cells(width, height, pixels))]))
         if os.environ.get("TRIAL_SCENES_BLESS"):
             with open(SHARED, "w", encoding="utf-8", newline="\n") as file:
                 file.write(want)

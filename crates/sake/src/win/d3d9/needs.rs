@@ -47,31 +47,21 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u3
     Some(ctx.view().user32.window(hwnd)?.client.size())
 }
 
-/// ウィンドウ `hwnd` が見えているか。無ければ `None`。
+/// ウィンドウ `hwnd` が見えていれば、クライアント領域を `drawing` にしてホストへ見せる。
 ///
 /// # 契約
-/// - 拒む: ウィンドウが無ければ `None`
-/// - 後: ウィンドウの見える・見えない @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<D3d9>, u32) -> Option<bool>)]
-pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
-    Some(ctx.view().user32.window(hwnd)?.visible)
-}
-
-/// 見えているウィンドウ `hwnd` のクライアント領域を `drawing` にしてホストへ見せる。
-///
-/// # 契約
-/// - 前: ウィンドウは見えていて、`drawing` はクライアント領域の大きさで、四つ目のバイトは 0 @caller
+/// - 前: `drawing` はクライアント領域の大きさで、四つ目のバイトは 0 @caller
 /// - 拒む: ウィンドウが無ければ `End`
-/// - 後: 面は `drawing` @test(sake::guests d3d9state::the_default_host_matches_windows)
+/// - 後: 見えていれば面は `drawing`。見えていなければ何も変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を書き換えた後でホストへ見せる途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
+    if !ctx.view().user32.window(hwnd).ok_or(state("装置の窓が無い"))?.visible {
+        return Ok(());
+    }
     let (win, env) = ctx.whole();
     win.user32.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
     crate::win::user32::paint::present(&mut win.user32, env, Hwnd(hwnd));

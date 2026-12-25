@@ -16,15 +16,14 @@ use crate::win::gdi32::Gdi;
 
 mod elliptic;
 mod scanline;
-pub(crate) use self::elliptic::{rounded_rows, rows as elliptic_rows};
+pub(crate) use self::elliptic::rows as elliptic_rows;
 pub(crate) use self::scanline::{Mode, combine_scanline};
 use self::scanline::polygon_rows;
 
 /// 領域の関数。
-pub static APIS: [Api; 13] = [
+pub static APIS: [Api; 12] = [
     api!(Gdi32, "CreateEllipticRgn", create_elliptic_rgn),
     api!(Gdi32, "CreateRectRgn", create_rect_rgn),
-    api!(Gdi32, "CreateRoundRectRgn", create_round_rect_rgn),
     api!(Gdi32, "CreateRectRgnIndirect", create_rect_rgn_indirect),
     api!(Gdi32, "CombineRgn", combine_rgn),
     api!(Gdi32, "PtInRegion", pt_in_region),
@@ -86,58 +85,37 @@ fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) 
     Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
 }
 
-/// 行ごとの区間 `rows` を (`dx`, `dy`) ずらした領域。
-///
-/// # 契約
-/// - 後: 全ての区間の点をずらした、正規の並びの領域 @test(sake::guests roundrgn::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ずれはどの値でも
-#[flux_rs::spec(fn(&[(i64, Vec<(i64, i64)>)], i64, i64) -> Region)]
-fn region_of_rows(rows: &[(i64, Vec<(i64, i64)>)], dx: i64, dy: i64) -> Region {
-    let mut areas = Vec::new();
-    for (row, spans) in rows {
-        let top = dy.saturating_add(*row);
-        for (left, right) in spans {
-            areas.push(Area { left: dx.saturating_add(*left), top, right: dx.saturating_add(*right), bottom: top.saturating_add(1) });
-        }
-    }
-    combine_scanline(&areas, &[], Mode::Or)
-}
-
 /// 楕円の領域を作る。
 ///
 /// # 契約
-/// - 拒む: ハンドルの番号が尽きるか、平坦化器の届かない大きさなら `End`
-/// - 後: 楕円の領域 ([`elliptic::rows`]) を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる) @test(sake::guests gdiellrgn::the_default_host_matches_windows) @test(sake::guests roundrgn::the_default_host_matches_windows)
+/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::guests gdiellrgn::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "CreateEllipticRgn";
     let Area { left, top, right, bottom } = ordered_box([l, t, r, b].map(u32::cast_signed));
-    let rows = elliptic::rows(API, right.saturating_sub(left), bottom.saturating_sub(top))?;
-    let handle = insert_region(ctx, API, region_of_rows(&rows, left, top))?;
-    Ok(Reply::Return(handle))
-}
-
-/// 丸い角の矩形の領域を作る。
-///
-/// # 契約
-/// - 拒む: ハンドルの番号が尽きるか、平坦化器の届かない大きさなら `End`
-/// - 後: 角の楕円の幅が `width`、高さが `height` の丸い角の矩形の領域 ([`rounded_rows`]) を作ってハンドルを返す。矩形の対角と直径の符号はどちらでもよい。最後のエラーは変えない @test(sake::guests roundrgn::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, width, height): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "CreateRoundRectRgn";
-    let Area { left, top, right, bottom } = ordered_box([l, t, r, b].map(u32::cast_signed));
-    let rows = rounded_rows(API, [left, top, right, bottom], (width.cast_signed(), height.cast_signed()))?;
-    let handle = insert_region(ctx, API, region_of_rows(&rows, 0, 0))?;
+    let width = right.saturating_sub(left);
+    let height = bottom.saturating_sub(top);
+    let mut areas: Vec<Area> = Vec::new();
+    for (row, x0, x1) in elliptic::rows(width, height) {
+        let area = Area {
+            left: left.saturating_add(x0),
+            top: top.saturating_add(row),
+            right: left.saturating_add(x1),
+            bottom: top.saturating_add(row).saturating_add(1),
+        };
+        if let Some(last) = areas.last_mut()
+            && last.left == area.left && last.right == area.right && last.bottom == area.top
+        {
+            last.bottom = area.bottom;
+            continue;
+        }
+        areas.push(area);
+    }
+    let handle = insert_region(ctx, "CreateEllipticRgn", Region::of_sorted(areas))?;
     Ok(Reply::Return(handle))
 }
 

@@ -151,7 +151,7 @@ fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
 #[flux_rs::sig(fn(&[u64]) -> Option<u64>)]
-pub(super) fn from_fields(fields: &[u64]) -> Option<u64> {
+fn from_fields(fields: &[u64]) -> Option<u64> {
     let TimeFields { date, time, milliseconds } = time_fields(fields)?;
     Some(ticks_at(date, time).saturating_add(milliseconds.saturating_mul(SECOND / 1000)))
 }
@@ -191,7 +191,7 @@ fn time_fields(fields: &[u64]) -> Option<TimeFields> {
 ///
 /// 篩型で絞らない: 年月はどの値でも (日数を数えるだけ)
 #[flux_rs::spec(fn(u64, u64) -> u64)]
-pub(super) fn days_before(year: u64, month: u64) -> u64 {
+fn days_before(year: u64, month: u64) -> u64 {
     let years = year.saturating_sub(1601);
     let mut days = years.saturating_mul(365).saturating_add(years / 4).saturating_sub(years / 100).saturating_add(years / 400);
     let mut earlier = 1u64;

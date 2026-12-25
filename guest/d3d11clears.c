@@ -209,8 +209,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11clears: start\r\n");
     open_device();
-    /* 動画の形 (AYUV から V408 まで) は、画素の単位が無く、塗る見え方も作れない。 */
-    for (format = 1; format <= 115; format = format == 99 ? 115 : format + 1) {
+    for (format = 1; format <= 115; format++) {
         clears("rtv", BIND_RTV, DEVICE3_CREATE_RENDER_TARGET_VIEW, CONTEXT2_CLEAR_RENDER_TARGET_VIEW, format);
         clears("uint", BIND_UAV, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, CONTEXT2_CLEAR_UNORDERED_ACCESS_VIEW_UINT, format);
         clears("float", BIND_UAV, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, CONTEXT2_CLEAR_UNORDERED_ACCESS_VIEW_FLOAT, format);

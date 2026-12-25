@@ -312,7 +312,7 @@ fn record(ctx: &mut Ctx<'_, '_, Kernel32>, parameter: u32) -> Result<Option<u32>
 /// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<(), End>)]
 fn show_current(ctx: &mut Ctx<'_, '_, Kernel32>, value: u32) -> Result<(), End> {
-    let teb = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.teb;
+    let (teb, _) = needs::slot_area(ctx, ctx.thread())?;
     let process = ctx.process();
     abi::write_u32(process, ctx.env(), teb.wrapping_add(TEB_FIBER), value).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
 }

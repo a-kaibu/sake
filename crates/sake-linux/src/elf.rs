@@ -17,8 +17,6 @@ mod tests;
 /// 扱わない形の実行ファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Feature {
-    /// x86-64 の実行ファイル。
-    X64,
     /// 番地の決まっていない実行ファイル (ET_DYN)。
     PositionIndependent,
     /// 動的リンク (PT_INTERP)。
@@ -114,10 +112,6 @@ const ET_DYN: u16 = 3;
 const EM_386: u16 = 3;
 /// CPU: Arm64。
 const EM_AARCH64: u16 = 183;
-/// CPU: x86-64。
-const EM_X86_64: u16 = 62;
-/// プログラムヘッダの表のバイト数の上限 (load_elf_phdrs)。
-const TABLE_LIMIT: usize = 65536;
 /// 区画の種類: メモリに置く。
 const PT_LOAD: u32 = 1;
 /// 区画の種類: 動的リンカの名前。
@@ -337,17 +331,12 @@ pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
         return Err(Malformed::Magic.into());
     }
     let kind = half(head, 16);
-    // (i386 の Linux のプロセスは、カーネルが 64 ビットなら x86-64 の実行ファイルも始められる)
-    if abi == Abi::I386 && half(head, 18) == Some(EM_X86_64) {
-        return Err(ElfError::Unsupported(Feature::X64));
-    }
-    // (カーネルは、クラスと並びの欄を見ない)
-    if half(head, 18) != Some(identity(abi).1) || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
+    if machine(exe) != Some(abi) || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
         return Err(Malformed::Machine.into());
     }
     let width = abi.width();
     let Header { entry, table, size, count } = header(exe, width).ok_or(Malformed::Magic)?;
-    if size != program_header_len(width) || count == 0 || usize::from(count).saturating_mul(usize::from(size)) > TABLE_LIMIT {
+    if size != program_header_len(width) || count == 0 {
         return Err(Malformed::ProgramHeaders.into());
     }
     let first = usize::try_from(table).map_err(|_| Malformed::ProgramHeaders)?;
@@ -367,7 +356,7 @@ pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
         if header.kind == PT_GNU_STACK {
             image.stack = if header.flags & PF_X == 0 { StackMark::Data } else { StackMark::Executable };
         }
-        if header.kind != PT_LOAD || (header.memory_len == 0 && header.file_len == 0) {
+        if header.kind != PT_LOAD || header.memory_len == 0 {
             continue;
         }
         image.segments.push(segment(exe, header, abi.task_end())?);

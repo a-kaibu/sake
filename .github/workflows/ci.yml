@@ -34,7 +34,7 @@ env:
 
 jobs:
   scope:
-    # この変更で要るジョブ (scripts/ci/affected.py)。lint と clippy は、下書きの PR のほかはいつも始め、中で変えた所だけを選ぶ。
+    # この変更で要るジョブ (scripts/ci/affected.py)。lint と test は、下書きの PR のほかはいつも始め、中で変えた所だけを選ぶ。
     name: scope
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -46,20 +46,16 @@ jobs:
     outputs:
       ready: ${{ steps.ready.outputs.ready }}
       checked: ${{ steps.ready.outputs.checked }}
-      test: ${{ steps.jobs.outputs.test }}
       windows: ${{ steps.jobs.outputs.windows }}
       sake-windows: ${{ steps.jobs.outputs.sake-windows }}
       trials: ${{ steps.jobs.outputs.trials }}
       cross: ${{ steps.jobs.outputs.cross }}
       stages: ${{ steps.jobs.outputs.stages }}
       oracle: ${{ steps.jobs.outputs.oracle }}
-      oracle-cpu: ${{ steps.jobs.outputs.oracle-cpu }}
-      oracle-types: ${{ steps.jobs.outputs.oracle-types }}
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
       flux: ${{ steps.jobs.outputs.flux }}
       wasm: ${{ steps.jobs.outputs.wasm }}
-      shipped: ${{ steps.jobs.outputs.shipped }}
       arm64: ${{ steps.jobs.outputs.arm64 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -114,7 +110,7 @@ jobs:
         run: python3 -B scripts/ci/mutants.py check
       - name: 台帳の並び (名前の順) と、項目ごとの合流の自己試験
         run: python3 -B scripts/ci/test_ledgers.py && python3 -B scripts/ci/ledgers.py check
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
@@ -167,7 +163,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
@@ -206,7 +202,7 @@ jobs:
     # 時間の半分をビルドに使い、枠を四つ塞いでいた。
     name: test
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true'
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -221,7 +217,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
@@ -251,7 +247,7 @@ jobs:
         run: scripts/ci/test.sh product
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main'"
-        run: python3 -B scripts/ci/build_cache.py trim host
+        run: python3 -B scripts/ci/build_cache.py trim
       - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -307,8 +303,7 @@ jobs:
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.trials == 'true'
     runs-on: ubuntu-24.04
-    # 基準の照合に約 18 分、題名の画面に 1 本の上限 10 分と少し。
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
@@ -393,7 +388,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: oracle
@@ -405,36 +400,21 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
-        if: needs.scope.outputs.oracle-cpu == 'true'
         run: scripts/ci/oracle.sh
-      - name: testfloat_gen (毎回作ると 11 秒かかる)
-        id: testfloat
-        if: needs.scope.outputs.oracle-cpu == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            target/testfloat/testfloat_gen
-            target/testfloat/stamp
-          key: testfloat-${{ hashFiles('checks/testfloat/build.sh') }}
-      - if: needs.scope.outputs.oracle-cpu == 'true' && steps.testfloat.outputs.cache-hit != 'true'
+      - name: testfloat_gen
         run: sh checks/testfloat/build.sh
       - name: testfloat
-        if: needs.scope.outputs.oracle-cpu == 'true'
         run: cargo test --release --locked --manifest-path checks/testfloat/Cargo.toml
       - name: 80386 の記録 (SingleStepTests) の標本。無ければ build.sh が全て (580 MB) を取って間引く
-        if: needs.scope.outputs.oracle-cpu == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/sst/sample
           key: sst-sample-${{ hashFiles('checks/sst/build.sh', 'checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
-        if: needs.scope.outputs.oracle-cpu == 'true'
         run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
       - name: mingw-w64 のヘッダ
-        if: needs.scope.outputs.oracle-types == 'true'
         run: scripts/ci/apt.sh /usr/x86_64-w64-mingw32/include/windows.h clang mingw-w64-i686-dev mingw-w64-x86-64-dev
       - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
-        if: needs.scope.outputs.oracle-types == 'true'
         run: sh checks/win32-types/build.sh check
 
   arm64:
@@ -457,7 +437,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 最後の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
@@ -520,7 +500,7 @@ jobs:
             ~/.cargo/bin/cargo-kani
           key: ${{ steps.tool.outputs.key }}
       - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/rust
+        run: rustup show active-toolchain || rustup toolchain install
       - name: Kani を入れる
         run: scripts/ci/kani-install.sh
       - if: steps.kept.outputs.cache-hit != 'true'
@@ -595,7 +575,7 @@ jobs:
             ~/.cargo/bin/cargo-kani
           key: ${{ steps.tool.outputs.key }}
       - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/rust
+        run: rustup show active-toolchain || rustup toolchain install
       - name: Kani を入れる
         run: scripts/ci/kani-install.sh
       # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
@@ -650,7 +630,7 @@ jobs:
             ~/.rustup/toolchains/1.*
             ~/.rustup/toolchains/nightly-*
           key: ${{ steps.tool.outputs.key }}
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       - if: steps.kept.outputs.cache-hit != 'true'
         run: scripts/ci/flux-tool.sh
       - if: steps.kept.outputs.cache-hit != 'true'
@@ -722,7 +702,7 @@ jobs:
             ~/.rustup/toolchains/1.*
             ~/.rustup/toolchains/nightly-*
           key: ${{ steps.tool.outputs.key }}
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       # 最後の main の run の途中結果から、変えた crate だけを検査し直す (scripts/ci/build_cache.py)。毎朝の run は一から検査する。
       - name: 検査の途中結果
         if: env.CHECK_BASE != ''
@@ -743,10 +723,10 @@ jobs:
         run: scripts/ci/flux.sh
 
   wasm:
-    # Chrome で動かす製品 (sake-node の wasm32) を検査し、main の push では配る設定のまま作る。他のジョブはこの機械の sake だけを作るので、wasm32
-    # だけの源と、wasm32 のコンパイラだけが止まる計算 (PR 222 のアルファの試験の表) を見つけられない。最適化の設定が違うと止まる形が変わるので、
-    # 配るビルドは途中結果を crate ごとに使い、増分ビルドの設定は渡さない (build_cache.py fresh shipped)。その 70 秒は PR では待たず、作り方
-    # (ツールチェーンか最適化の設定か、このジョブ) を変えた PR だけが作る。途中結果を残すのは main の run だけ。
+    # Chrome で動かす製品 (sake-node の wasm32) を、配る設定のまま作る。他のジョブはこの機械の sake だけを作るので、wasm32 の
+    # コンパイラだけが止まる計算 (PR 222 のアルファの試験の表) を見つけられない。最適化の設定が違うと止まる形が変わるので、
+    # 途中結果は crate ごとに使い、増分ビルドの設定は渡さない (build_cache.py fresh shipped)。main の push でも走らせる: 別々に緑だった PR の
+    # 合わさりを確かめ、途中結果を残すのも main の run だけ。
     name: wasm
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.wasm == 'true'
@@ -764,7 +744,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
-      - uses: ./.github/actions/rust
+      - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 最後の main の run の途中結果から、変えた crate だけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
@@ -781,10 +761,7 @@ jobs:
           restore-keys: target-wasm-
       - run: python3 -B scripts/ci/build_cache.py fresh shipped
       - run: rustup target add wasm32-unknown-unknown
-      - name: sake-node の wasm32 の検査
-        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p sake-node --target wasm32-unknown-unknown --locked
       - name: sake-node の wasm32 の release
-        if: github.event_name != 'pull_request' || needs.scope.outputs.shipped == 'true'
         run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
       - name: 古い写しを消す
         if: "!cancelled() && github.ref == 'refs/heads/main'"

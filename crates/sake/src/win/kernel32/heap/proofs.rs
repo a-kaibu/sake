@@ -3,33 +3,26 @@
 //! 伸縮と中身の写し・0 埋め、ヒープの確かめと Windows 実機との照合は heapcreate・heap・sysmisc の縦断試験。
 
 use super::{
-    AfterHeap, Capacity, HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, HeapClass, Requested, Step, accepted_flags, align,
+    AfterHeap, Capacity, HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, HeapClass, Requested, Step, accepted_flags,
     compatibility_answer, information_step, largest,
 };
 use crate::win::api::TRUE;
 use crate::win::ctx::FromArg;
 use crate::win::error::WinError;
-use crate::win::word::Word;
 
 #[kani::proof]
 #[kani::unwind(1)]
 fn heap_block_rules() {
     let size: u32 = kani::any();
-    let word: Word = kani::any();
-    let unit = match word {
-        Word::Narrow => 8,
-        Word::Wide => 16,
-    };
-    assert_eq!(align(word), unit);
-    match Capacity::of(Requested(size), word) {
+    match Capacity::of(Requested(size)) {
         Some(capacity) => {
             let bytes = capacity.get();
-            // 揃えの倍数で、要求 (0 は 1 として) 以上の最も小さいもの。
-            assert_eq!(bytes % unit, 0);
+            // 8 の倍数で、要求 (0 は 1 として) 以上の最も小さいもの。
+            assert_eq!(bytes % 8, 0);
             assert!(bytes >= size.max(1));
-            assert!(bytes - size.max(1) < unit);
+            assert!(bytes - size.max(1) < 8);
         }
-        None => assert!(size > u32::MAX - (unit - 1)),
+        None => assert!(size > u32::MAX - 7),
     }
     let flags: u32 = kani::any();
     assert_eq!(accepted_flags(flags), flags | HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY == HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY);

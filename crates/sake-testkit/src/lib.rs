@@ -47,11 +47,6 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("dwcollect", JapaneseGolden(include_bytes!("../../../guest/dwcollect.ja-golden"))),
     ("dwedge", JapaneseGolden(include_bytes!("../../../guest/dwedge.ja-golden"))),
     ("dwface", JapaneseGolden(include_bytes!("../../../guest/dwface.ja-golden"))),
-    ("dwfall", JapaneseGolden(include_bytes!("../../../guest/dwfall.ja-golden"))),
-    ("dwfalljoin", JapaneseGolden(include_bytes!("../../../guest/dwfalljoin.ja-golden"))),
-    ("dwfallmap", JapaneseGolden(include_bytes!("../../../guest/dwfallmap.ja-golden"))),
-    ("dwheight", JapaneseGolden(include_bytes!("../../../guest/dwheight.ja-golden"))),
-    ("dwfallrun", JapaneseGolden(include_bytes!("../../../guest/dwfallrun.ja-golden"))),
     ("dwfirstface", JapaneseGolden(include_bytes!("../../../guest/dwfirstface.ja-golden"))),
     ("dwfirstfile", JapaneseGolden(include_bytes!("../../../guest/dwfirstfile.ja-golden"))),
     ("dwfirstoutline", JapaneseGolden(include_bytes!("../../../guest/dwfirstoutline.ja-golden"))),
@@ -61,7 +56,6 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("dwfonts", JapaneseGolden(include_bytes!("../../../guest/dwfonts.ja-golden"))),
     ("dwfresh", JapaneseGolden(include_bytes!("../../../guest/dwfresh.ja-golden"))),
     ("dwhold", JapaneseGolden(include_bytes!("../../../guest/dwhold.ja-golden"))),
-    ("dwjustset", JapaneseGolden(include_bytes!("../../../guest/dwjustset.ja-golden"))),
     ("dwkey", JapaneseGolden(include_bytes!("../../../guest/dwkey.ja-golden"))),
     ("dwmatch", JapaneseGolden(include_bytes!("../../../guest/dwmatch.ja-golden"))),
     ("dwobj", JapaneseGolden(include_bytes!("../../../guest/dwobj.ja-golden"))),
@@ -75,7 +69,6 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
     ("expandenv", JapaneseGolden(include_bytes!("../../../guest/expandenv.ja-golden"))),
     ("facefall", JapaneseGolden(include_bytes!("../../../guest/facefall.ja-golden"))),
-    ("filetitle", JapaneseGolden(include_bytes!("../../../guest/filetitle.ja-golden"))),
     ("fontfam", JapaneseGolden(include_bytes!("../../../guest/fontfam.ja-golden"))),
     ("fontfilew", JapaneseGolden(include_bytes!("../../../guest/fontfilew.ja-golden"))),
     ("fontsa", JapaneseGolden(include_bytes!("../../../guest/fontsa.ja-golden"))),
@@ -160,10 +153,6 @@ pub struct Guest {
     pub codepage: u16,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
-    /// コマンド行の引数 (実行ファイルの名前の後)。
-    pub arguments: &'static [&'static str],
-    /// 標準入力のパイプの中身 (`None` は NUL)。
-    pub stdin: Option<&'static str>,
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));

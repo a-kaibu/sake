@@ -10,8 +10,7 @@ use crate::guest::host_len;
 use crate::win::api::unsupported;
 use crate::win::gdi32::Dib;
 use crate::win::gdi32::api::BI_RGB;
-use crate::win::gdi32::entry::transferred;
-use crate::win::gdi32::surface::{Depth, Layout, Quad, from_raw};
+use crate::win::gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
 use crate::win::pixels::Masks;
 use crate::win::{Env, Reply, state};
 use kome::ProcessId;
@@ -183,7 +182,7 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, image: &Imag
         Direction::Read => (image.layout.depth(), depth),
         Direction::Write => (depth, image.layout.depth()),
     };
-    if direction == Direction::Read && from.bits() > 8 && to == Depth::Indexed8 {
+    if from.bits() > 8 && to == Depth::Indexed8 {
         return Err(unsupported(api, Gdi32Case::TrueColorTo8BitPalette));
     }
     let palette = if depth.bits() <= 8 {
@@ -236,7 +235,7 @@ impl Plane {
 }
 
 /// # 契約
-/// - 拒む: DIB_PAL_COLORS、無効な形式、読めないか書けないメモリ、色表にない番号、直の色から 8 ビットの色表へ読む GetDIBits、`transferred` の拒む色は End
+/// - 拒む: DIB_PAL_COLORS、無効な形式、読めないか書けないメモリ、色表にない番号、真の色から 8 ビットへの変換は End
 /// - 後: 両側の形式と行の向きに従って画素を写す。Get は 0 行でも 1、上から下の Set は指定行数を返す。行末の余白と最後のバイトの未使用ビットは、Get なら 0 にし、Set なら保つ @test(sake::guests dibpad::the_default_host_matches_windows) @test(sake::guests ddbbits::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 色表と画素を書く途中で止まる
@@ -297,7 +296,8 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, image: &Image<'_>, dir
                     raw
                 } else {
                     let rgb = from_raw(raw, from, source).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-                    transferred(rgb, from, to, target).map_err(|case| unsupported(api, case))?
+                    let mapped = if to == Depth::Indexed1 { rgb.nearest(target) } else { to_raw(rgb, to, target) };
+                    mapped.ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?
                 };
                 output.put(&mut row, x, 0, value).ok_or(state("画素の位置"))?;
             }

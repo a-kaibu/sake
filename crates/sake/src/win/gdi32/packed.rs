@@ -246,31 +246,6 @@ pub(in crate::win) struct Pixels {
     pub(in crate::win) spare: Option<Vec<u8>>,
 }
 
-impl Pixels {
-    /// 幅 `width` の行の順を裏返した画素。
-    ///
-    /// # 契約
-    /// - 後: 上の行と下の行を入れ替えた色と残すバイト @test(sake::guests bmpmake::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (0 は 1 と同じ)
-    #[flux_rs::spec(fn(Self, usize) -> Self)]
-    pub(in crate::win) fn flipped(self, width: usize) -> Pixels {
-        let mut colors = Vec::with_capacity(self.colors.len());
-        for row in self.colors.chunks(width.max(1)).rev() {
-            colors.extend_from_slice(row);
-        }
-        let spare = self.spare.map(|kept| {
-            let mut tops = Vec::with_capacity(kept.len());
-            for row in kept.chunks(width.max(1)).rev() {
-                tops.extend_from_slice(row);
-            }
-            tops
-        });
-        Pixels { colors, spare }
-    }
-}
-
 /// 色表の `index` 番目の色。
 ///
 /// # 契約
@@ -288,22 +263,6 @@ fn color(layout: &Layout, bytes: &[u8], index: u32) -> Option<Rgb> {
     Some(Rgb { red, green, blue })
 }
 
-/// 見出し `layout` の、中身 `bytes` のうちの画素のバイトと、幅と高さ。
-///
-/// # 契約
-/// - 拒む: 中身が画素の終わりに届かなければ `None`
-/// - 後: 見出しの言う場所と長さの切れ端と、画素の数での幅と高さ @test(sake::guests loadbitmap::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Layout, &[u8]) -> Option<(&[u8], usize, usize)>)]
-fn pixel_bytes<'a>(layout: &Layout, bytes: &'a [u8]) -> Option<(&'a [u8], usize, usize)> {
-    let start = usize::try_from(layout.bits_at).ok()?;
-    let len = usize::try_from(layout.bits_len).ok()?;
-    let bits = bytes.get(start..start.checked_add(len)?)?;
-    Some((bits, usize::try_from(layout.width).ok()?, usize::try_from(layout.height).ok()?))
-}
-
 /// 見出し `layout` の、中身 `bytes` (先頭から画素の終わりまで) の画素。
 ///
 /// # 契約
@@ -313,7 +272,11 @@ fn pixel_bytes<'a>(layout: &Layout, bytes: &'a [u8]) -> Option<(&'a [u8], usize,
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&Layout, &[u8]) -> Option<Pixels>)]
 pub(in crate::win) fn decode(layout: &Layout, bytes: &[u8]) -> Option<Pixels> {
-    let (bits, width, height) = pixel_bytes(layout, bytes)?;
+    let start = usize::try_from(layout.bits_at).ok()?;
+    let len = usize::try_from(layout.bits_len).ok()?;
+    let bits = bytes.get(start..start.checked_add(len)?)?;
+    let width = usize::try_from(layout.width).ok()?;
+    let height = usize::try_from(layout.height).ok()?;
     let count = width.checked_mul(height)?;
     let black = Rgb { red: 0, green: 0, blue: 0 };
     match layout.coding {
@@ -348,36 +311,6 @@ pub(in crate::win) fn decode(layout: &Layout, bytes: &[u8]) -> Option<Pixels> {
             Some(Pixels { colors, spare: (layout.coding == Coding::Rgb32).then_some(spare) })
         }
     }
-}
-
-/// 見出し `layout` の、中身 `bytes` の画素のうち、色のマスクの外のビットが立っているもの (上の行から)。
-///
-/// # 契約
-/// - 拒む: 中身が画素の終わりに届かなければ `None`
-/// - 後: 幅 × 高さの、16 ビットと 32 ビットの画素の値にマスクの外のビットがあるか。他の形は全て偽 @test(sake::guests dibmono::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Layout, &[u8]) -> Option<Vec<bool>>)]
-pub(in crate::win) fn unused_bits(layout: &Layout, bytes: &[u8]) -> Option<Vec<bool>> {
-    let (masks, size) = match layout.coding {
-        Coding::Fields16(masks) => (masks, 2usize),
-        Coding::Fields32(masks) => (masks, 4),
-        Coding::Rgb32 => (Masks::RGB888, 4),
-        Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4 | Coding::Rgb24 => (Masks::RGB888, 0),
-    };
-    let (bits, width, height) = pixel_bytes(layout, bytes)?;
-    if size == 0 {
-        return Some(vec![false; width.checked_mul(height)?]);
-    }
-    let [red, green, blue] = masks.words();
-    let stride = bits.len().checked_div(height)?;
-    let mut unused = Vec::with_capacity(width.checked_mul(height)?);
-    for row in bits.chunks(stride.max(1)).rev() {
-        for x in 0..width {
-            unused.push(read_le(row, x.checked_mul(size)?, size)? & !(red | green | blue) != 0);
-        }
-    }
-    Some(unused)
 }
 
 /// 行 `row` の `x` 番目の画素の色と、残すバイト (32 ビットの BI_RGB の上の 8 ビット、他は 0)。

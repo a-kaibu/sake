@@ -9,7 +9,6 @@ use super::family::{get_family_names, get_first_matching_font, get_font, get_fon
 use super::file::{analyze, get_file_path_from_key, get_file_path_length_from_key, get_files, get_last_write_time_from_key, get_loader, get_reference_key};
 use super::font::{create_font_face, get_face_names, get_font_family_of, get_informational_strings, get_metrics, get_simulations, get_stretch, get_style, get_weight, has_character, is_symbol_font};
 use super::outline::get_glyph_run_outline;
-use super::mapchars::map_characters;
 use super::strings::{find_locale_name, get_count, get_locale_name, get_locale_name_length, get_string, get_string_length};
 use crate::win::api::{Api, Dll, api};
 use crate::win::ole32::com::{Interface, Slot};
@@ -279,29 +278,5 @@ pub static IDWRITELOCALFONTFILELOADER_UNKNOWN: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::QueryInterface", query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::AddRef", add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::Release", release)),
-    ],
-};
-
-/// IDWriteFontFallback と IDWriteFontFallback1。
-pub static IDWRITEFONTFALLBACK1: Interface = Interface {
-    module: Dll::Dwrite,
-    name: "IDWriteFontFallback1",
-    slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::QueryInterface", query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::AddRef", add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::Release", release)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::MapCharacters", map_characters)),
-        Slot::Missing("IDWriteFontFallback1::MapCharacters"),
-    ],
-};
-
-/// IDWriteFontFallback の IUnknown。
-pub static IDWRITEFONTFALLBACK_UNKNOWN: Interface = Interface {
-    module: Dll::Dwrite,
-    name: "IDWriteFontFallbackUnknown",
-    slots: &[
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::QueryInterface", query_interface)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::AddRef", add_ref)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFallback::Release", release)),
     ],
 };

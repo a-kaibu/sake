@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{arms, calls, carried, chains, copies, guards, joins, kept, lending, loops, mapped, nested, opaque, parts, picks, slices, twice};
+use super::{calls, carried, chains, copies, guards, joins, lending, loops, opaque, picks, slices};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -111,11 +111,6 @@ fn split_peekable(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/inifile.rs", |text| format!("{text}\nfn broken(text: &[u16]) -> bool {{ text{}unit| *unit == 10).peekable().peek().is_some() }}\n", ".split(|"));
 }
 
-/// 自己試験: 閉包で分けたスライスの繰り返しに skip を続ける (名前の三つ目の部分、kernel32/localeid.rs)。
-fn split_skip(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/inifile.rs", |text| format!("{text}\nfn broken(text: &[u16]) -> bool {{ text{}unit| *unit == 10).skip(2).next().is_some() }}\n", ".split(|"));
-}
-
 /// 自己試験: 作業の領域の 4 語を配列の形で分ける。
 fn sliced(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
@@ -186,7 +181,6 @@ fn collected_default(repo: &mut Repo) {
 }
 
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
-    |repo| repo.edit("crates/sake-files/src/path.rs", |text| text.replacen("Ok(Cow::Owned(self.tree.program_path()?))", &["self.tree.program_path().map(", "Cow::Owned)"].concat(), 1)),
     advancing,
     borrowed_closure,
     borrowed_loop,
@@ -194,10 +188,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::chosen,
     chains::bound,
     chains::coloured,
-    chains::counted,
-    chains::combined,
     chains::deep,
-    chains::emptied,
     chains::divided,
     chains::filtered_flat_map,
     chains::fatal,
@@ -205,11 +196,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::looked_up,
     chains::flattened,
     chains::joined,
-    arms::headed,
-    arms::dotted,
-    arms::summed,
     chains::remembered,
-    kept::broken,
     chains::runs,
     chains::guarded,
     chains::numbered,
@@ -218,10 +205,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     picks::lent,
     picks::repeated,
     chains::selected,
-    chains::separated,
     chains::twice,
-    mapped::extracted,
-    mapped::parted,
     closure_tuple_filter,
     collected_default,
     copies::argument,
@@ -231,7 +215,6 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     copies::numbered,
     copies::ranged,
     copies::skipped,
-    copies::spread,
     dyn_fn_argument,
     dyn_integers,
     dyn_tuples,
@@ -253,27 +236,21 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::braced_variants,
     guards::chained_field,
     guards::field,
-    guards::guarded_literal,
     guards::guarded_none,
     guards::guarded_none_fields,
     guards::guarded_none_literal,
     guards::guarded_none_held,
     guards::guarded_none_tuple,
-    guards::guarded_none_variant,
     guards::guarded_beside_whole_arm,
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,
     guards::literal_fields,
     guards::variants,
-    nested::nested_variant,
-    twice::guarded,
     impl_in_spec,
     inclusive_get,
     inclusive_get_between,
     joins::borrowed,
     joins::built,
-    lending::kept,
-    lending::kept_elsewhere,
     lending::lent,
     slices::stacked,
     slices::suffixed,
@@ -298,14 +275,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     found_struct,
     self_field_call,
     sliced,
-    parts::inclusive_mut,
-    parts::paired,
-    parts::sliced_options,
-    parts::sliced_pieces,
-    parts::sliced_variant,
     split_filter,
     split_peekable,
-    split_skip,
     table_pairs,
     take_while_double_ref,
     take_while_last,

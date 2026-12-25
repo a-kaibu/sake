@@ -41,10 +41,3 @@ SysAllocStringByteLen@8 @150 NONAME
 VariantChangeType@16 @12 NONAME
 VariantChangeTypeEx@20 @147 NONAME
 SysReAllocStringLen@12 @5 NONAME
-VarAdd@12 @141 NONAME
-VarSub@12 @159 NONAME
-VarMul@12 @156 NONAME
-VarDiv@12 @143 NONAME
-VarIdiv@12 @153 NONAME
-VarMod@12 @155 NONAME
-VarNeg@8 @173 NONAME

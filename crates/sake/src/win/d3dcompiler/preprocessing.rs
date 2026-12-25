@@ -16,7 +16,7 @@ use super::api::E_FAIL;
 use super::files::{Name, Reading, Step, failure};
 use super::needs::{bytes, c_text};
 use super::preprocess::{Input, Outcome, Request, Verdict, run, sealed};
-use super::task::{Target, Task, call};
+use super::task::{Target, Task, call, method};
 use super::{D3dcompiler, blob};
 
 /// 実装している関数。
@@ -196,7 +196,7 @@ impl Preprocessing {
     /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, u32, Vec<Arg>) -> Result<Reply, End>)]
     fn ask(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, object: u32, slot: u32, args: Vec<Arg>) -> Result<Reply, End> {
-        match ctx.method_at(object, slot)? {
+        match method(ctx, object, slot)? {
             Ok(target) => call(ctx, Target::At(target), args, Task::Preprocess(Box::new(self))),
             Err(reply) => Ok(reply),
         }

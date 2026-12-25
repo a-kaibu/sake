@@ -11,15 +11,6 @@ pub enum StoreError {
     Failed,
 }
 
-/// 内容のうち、置いてある所か、隙間か。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    /// 置いてある所。
-    Data,
-    /// 書いたことの無い、読めば 0 の所。
-    Gap,
-}
-
 /// ファイルの内容を番号で持つ置き場所。番号は一度使えば二度と使わない。
 pub trait Store {
     /// 空の内容を作る。
@@ -75,24 +66,6 @@ pub trait Store {
     /// 篩型で絞らない: 番号と長さはどの値でも
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), StoreError>)]
     fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError>;
-    /// 内容を置いている所の大きさ。隙間は数えない。
-    ///
-    /// # 契約
-    /// - 拒む: 調べられなければ `StoreError`
-    /// - 後: 置いている塊のバイト数 @test(gaps_take_no_room)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ失敗)
-    #[flux_rs::spec(fn(&Self, u64) -> Result<u64, StoreError>)]
-    fn held(&self, file: u64) -> Result<u64, StoreError>;
-    /// `at` から後の、最初の `side` の位置。
-    ///
-    /// # 契約
-    /// - 拒む: 調べられなければ `StoreError`
-    /// - 後: 内容の長さより前にある、最初の `side` の位置。無ければ `None` @test(gaps_take_no_room)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (無ければ `None`)
-    #[flux_rs::spec(fn(&Self, u64, u64, Side) -> Result<Option<u64>, StoreError>)]
-    fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError>;
     /// 内容を捨てる。
     ///
     /// # 契約
@@ -106,51 +79,24 @@ pub trait Store {
     fn remove(&mut self, file: u64) -> Result<(), StoreError>;
 }
 
-/// 内容を置く塊の大きさ。
-pub(crate) const PAGE_LEN: usize = 1 << sake_guestmem::PAGE_BITS;
-pub(crate) const PAGE: u64 = 1 << sake_guestmem::PAGE_BITS;
-/// 一つの塊。
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Page([u8; PAGE_LEN]);
-
-/// 位置の、塊の番号と、塊の中の場所。
-///
-/// # 契約
-/// - 後: 番号に塊の大きさを掛け、場所を足すと `at`。場所は塊の大きさより小さい @kani(a_position_is_a_page_and_a_place_in_it)
-///
-/// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(u64) -> (u64, usize))]
-pub(crate) fn split(at: u64) -> (u64, usize) {
-    let [low, high, ..] = at.to_le_bytes();
-    (at / PAGE, usize::from(u16::from_le_bytes([low, high & 15])))
-}
-
-/// 一つの内容。書いた塊だけを置く。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Content {
-    size: u64,
-    pages: BTreeMap<u64, Box<Page>>,
-}
-
-/// メモリの上の置き場所。塊を、全ての内容を合わせて `limit` バイトまで置く。
+/// メモリの上の置き場所。全ての内容を合わせて `limit` バイトまで。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InMemory {
-    files: BTreeMap<u64, Content>,
-    /// 後いくつ塊を置けるか。
-    left: u64,
+    files: BTreeMap<u64, Vec<u8>>,
+    left: usize,
 }
 
 impl InMemory {
     /// 空の置き場所。
     ///
     /// # 契約
-    /// - 後: 内容は無く、合わせて `limit` バイトまで塊を置ける @test(contents_are_kept_as_written)
+    /// - 後: 内容は無く、合わせて `limit` バイトまで置ける @test(contents_are_kept_as_written)
     ///
     /// 篩型で絞らない: 上限はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(u64) -> Self)]
-    pub const fn new(limit: u64) -> InMemory {
-        InMemory { files: BTreeMap::new(), left: limit / PAGE }
+    #[flux_rs::spec(fn(usize) -> Self)]
+    pub const fn new(limit: usize) -> InMemory {
+        InMemory { files: BTreeMap::new(), left: limit }
     }
 
     /// 内容の数。
@@ -164,119 +110,74 @@ impl InMemory {
     pub fn count(&self) -> usize {
         self.files.len()
     }
-}
 
-/// 塊の数を 64 ビットの数にする。
-///
-/// # 契約
-/// - 拒む: 収まらなければ `StoreError::Failed`
-/// - 後: 同じ数
-///
-/// 篩型で絞らない: 数はどの値でも
-#[flux_rs::spec(fn(usize) -> Result<u64, StoreError>)]
-fn wide(count: usize) -> Result<u64, StoreError> {
-    u64::try_from(count).map_err(|_| StoreError::Failed)
+    /// 内容の長さを `size` にし、空きを合わせる。
+    ///
+    /// # 契約
+    /// - 拒む: 内容が無ければ `StoreError::Failed`、上限を超えれば `StoreError::Full`
+    /// - 後: 内容の長さは `size`。伸びた所は 0
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と長さはどの値でも (置けなければ断る)
+    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), StoreError>)]
+    fn fit(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
+        let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
+        let size = usize::try_from(size).map_err(|_| StoreError::Full)?;
+        self.left = self.left.saturating_add(content.len()).checked_sub(size).ok_or(StoreError::Full)?;
+        content.resize(size, 0);
+        Ok(())
+    }
 }
 
 impl Store for InMemory {
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn create(&mut self, file: u64) -> Result<(), StoreError> {
-        self.files.insert(file, Content::default());
+        self.files.insert(file, Vec::new());
         Ok(())
     }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&Self, u64) -> Result<u64, StoreError>)]
     fn size(&self, file: u64) -> Result<u64, StoreError> {
-        Ok(self.files.get(&file).ok_or(StoreError::Failed)?.size)
+        let content = self.files.get(&file).ok_or(StoreError::Failed)?;
+        u64::try_from(content.len()).map_err(|_| StoreError::Failed)
     }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64, &mut [u8]) -> Result<usize, StoreError>)]
     fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         let content = self.files.get(&file).ok_or(StoreError::Failed)?;
-        let rest = content.size.saturating_sub(at);
-        let count = if wide(out.len())? <= rest { out.len() } else { usize::try_from(rest).map_err(|_| StoreError::Failed)? };
-        let mut out = out.get_mut(..count).unwrap_or(&mut []);
-        let (mut page, mut from) = split(at);
-        while !out.is_empty() {
-            let len = PAGE_LEN.saturating_sub(from).min(out.len());
-            let Some((piece, rest)) = out.split_at_mut_checked(len) else { break };
-            match content.pages.get(&page).and_then(|page| page.0.get(from..from.saturating_add(len))) {
-                Some(kept) => piece.copy_from_slice(kept),
-                None => piece.fill(0),
-            }
-            (out, page, from) = (rest, page.saturating_add(1), 0);
+        let rest = usize::try_from(at).ok().and_then(|at| content.get(at..)).unwrap_or_default();
+        let count = rest.len().min(out.len());
+        for (to, from) in out.iter_mut().zip(rest) {
+            *to = *from;
         }
         Ok(count)
     }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64, &[u8]) -> Result<(), StoreError>)]
     fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
-        let Some(last) = wide(data.len())?.checked_sub(1) else { return Ok(()) };
-        let last = at.checked_add(last).ok_or(StoreError::Full)?;
+        let len = u64::try_from(data.len()).map_err(|_| StoreError::Full)?;
+        let end = at.checked_add(len).ok_or(StoreError::Full)?;
+        let size = self.size(file)?.max(end);
+        self.fit(file, size)?;
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
-        let (mut page, mut from) = split(at);
-        let span = (last / PAGE).saturating_sub(page).saturating_add(1);
-        let kept = wide(content.pages.range(page..=last / PAGE).count())?;
-        self.left = self.left.checked_sub(span.saturating_sub(kept)).ok_or(StoreError::Full)?;
-        let mut data = data;
-        while !data.is_empty() {
-            let len = PAGE_LEN.saturating_sub(from).min(data.len());
-            let Some((piece, rest)) = data.split_at_checked(len) else { break };
-            let place = content.pages.entry(page).or_insert_with(|| Box::new(Page([0; PAGE_LEN])));
-            let (_, place) = place.0.split_at_mut_checked(from).ok_or(StoreError::Failed)?;
-            let (place, _) = place.split_at_mut_checked(len).ok_or(StoreError::Failed)?;
-            place.copy_from_slice(piece);
-            (data, page, from) = (rest, page.saturating_add(1), 0);
+        let place = usize::try_from(at).ok().and_then(|at| content.get_mut(at..)).ok_or(StoreError::Failed)?;
+        for (to, from) in place.iter_mut().zip(data) {
+            *to = *from;
         }
-        content.size = content.size.max(last.saturating_add(1));
         Ok(())
     }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), StoreError>)]
     fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
-        let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
-        if size < content.size {
-            let (page, from) = split(size);
-            let beyond = content.pages.split_off(&if from == 0 { page } else { page.saturating_add(1) });
-            self.left = self.left.saturating_add(wide(beyond.len())?);
-            if from != 0
-                && let Some(page) = content.pages.get_mut(&page)
-            {
-                let (_, rest) = page.0.split_at_mut_checked(from).ok_or(StoreError::Failed)?;
-                rest.fill(0);
-            }
-        }
-        content.size = size;
-        Ok(())
-    }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
-    #[flux_rs::spec(fn(&Self, u64) -> Result<u64, StoreError>)]
-    fn held(&self, file: u64) -> Result<u64, StoreError> {
-        Ok(wide(self.files.get(&file).ok_or(StoreError::Failed)?.pages.len())?.saturating_mul(PAGE))
-    }
-    /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
-    #[flux_rs::spec(fn(&Self, u64, u64, Side) -> Result<Option<u64>, StoreError>)]
-    fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
-        let content = self.files.get(&file).ok_or(StoreError::Failed)?;
-        let mut page = at / PAGE;
-        let mut kept = content.pages.range(page..).map(|(page, _)| *page);
-        let page = match side {
-            Side::Data => kept.next(),
-            Side::Gap => {
-                while kept.next() == Some(page) {
-                    page = page.saturating_add(1);
-                }
-                Some(page)
-            }
-        };
-        Ok(page.map(|page| page.saturating_mul(PAGE).max(at)).filter(|at| *at < content.size))
+        self.fit(file, size)
     }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn remove(&mut self, file: u64) -> Result<(), StoreError> {
         let content = self.files.remove(&file).ok_or(StoreError::Failed)?;
-        self.left = self.left.saturating_add(wide(content.pages.len())?);
+        self.left = self.left.saturating_add(content.len());
         Ok(())
     }
 }

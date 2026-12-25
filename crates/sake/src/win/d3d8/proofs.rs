@@ -5,7 +5,7 @@ use super::adapter::{adapter_caps, depth_match, device_type, mode, mode_count, s
 use super::bind::within;
 use super::buffer::placeable;
 use super::factory::accepts;
-use super::fixed::settled_view;
+use super::fixed::{is_transform, settled_view};
 use super::image::{Area, Manner, Shape, Span, packing, takes_flags};
 use super::render::stage_key;
 use super::settle::{Behavior, behavior, settled_count};
@@ -13,7 +13,7 @@ use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
 use super::texture::{Form, Layout};
 use super::update::level_part;
-use crate::win::d3d::{Answer, is_transform};
+use crate::win::d3d::Answer;
 use crate::win::geom::Rect;
 
 /// A8R8G8B8・R5G6B5・DXT1 のどれか。塊の一辺が 1 と 4、塊のバイト数が 2・4・8 の形式を含む。

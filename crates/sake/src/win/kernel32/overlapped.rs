@@ -11,12 +11,12 @@ use sake_cpu::exec::Access;
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::{StorageError, Transfer};
-use crate::svc::files::{FileKey, OpenFile, Span, Usage};
+use crate::svc::files::{FileKey, OpenFile, Span};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::{Side, WinError};
+use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::file::{issue, writing};
@@ -29,7 +29,7 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// 済んでいない読み書きの OVERLAPPED の Internal (STATUS_PENDING)。
-pub(super) const STATUS_PENDING: u32 = 0x103;
+const STATUS_PENDING: u32 = 0x103;
 /// 位置の代わりに渡す、ファイルの今の位置を使う印 (FILE_USE_FILE_POINTER_POSITION)。
 const CURRENT_POSITION: u64 = 0xFFFF_FFFF_FFFF_FFFE;
 /// 位置の代わりに渡す、ファイルの終わりへ書く印 (FILE_WRITE_TO_END_OF_FILE)。
@@ -54,41 +54,13 @@ pub(in crate::win) enum Status {
     Cancelled,
     /// 読んでいる間に受け取り先へ書けなくなった。
     BadBuffer,
-    /// 終わりが符号つきの 64 ビットに収まらない読み出し。
-    InvalidParameter,
-    /// 掛けられない錠。
-    LockNotGranted,
-    /// 外す錠が無い。
-    RangeNotLocked,
-    /// 待つ間に相手の端が閉じた。
-    PipeBroken,
-    /// 64 ビットをあふれる錠の範囲。
-    InvalidLockRange,
-    /// その端ではできない頼み。
-    InvalidRequest,
-    /// サーバーが切ったパイプ。
-    PipeDisconnected,
-    /// もうつながっているパイプ。
-    PipeConnected,
-    /// 相手の端が閉じたパイプ。
-    PipeClosing,
-    /// 相手を待っているパイプ。
-    PipeListening,
-    /// 読むものの無い、待たない端。
-    PipeEmpty,
-    /// 済んでいない読み書きのあるパイプ。
-    PipeBusy,
-    /// 頼みに合わない段階か読み方のパイプ。
-    InvalidPipeState,
-    /// 読み残しのあるメッセージ。
-    MoreData,
 }
 
 impl Status {
     /// NTSTATUS の番号。
     ///
     /// # 契約
-    /// - 後: STATUS_SUCCESS・STATUS_END_OF_FILE・STATUS_FILE_LOCK_CONFLICT・STATUS_ACCESS_DENIED・STATUS_CANCELLED・STATUS_ACCESS_VIOLATION・STATUS_INVALID_PARAMETER・STATUS_LOCK_NOT_GRANTED・STATUS_RANGE_NOT_LOCKED・STATUS_PIPE_BROKEN・STATUS_INVALID_LOCK_RANGE・STATUS_INVALID_DEVICE_REQUEST・STATUS_PIPE_DISCONNECTED・STATUS_PIPE_CONNECTED・STATUS_PIPE_CLOSING・STATUS_PIPE_LISTENING・STATUS_PIPE_EMPTY・STATUS_PIPE_BUSY・STATUS_INVALID_PIPE_STATE・STATUS_BUFFER_OVERFLOW @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
+    /// - 後: STATUS_SUCCESS・STATUS_END_OF_FILE・STATUS_FILE_LOCK_CONFLICT・STATUS_ACCESS_DENIED・STATUS_CANCELLED・STATUS_ACCESS_VIOLATION @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号は変種ごとの定数で、範囲に意味が無い
     #[flux_rs::spec(fn(Status) -> u32)]
@@ -100,20 +72,6 @@ impl Status {
             Status::Denied => 0xC000_0022,
             Status::Cancelled => 0xC000_0120,
             Status::BadBuffer => 0xC000_0005,
-            Status::InvalidParameter => 0xC000_000D,
-            Status::LockNotGranted => 0xC000_0055,
-            Status::RangeNotLocked => 0xC000_007E,
-            Status::PipeBroken => 0xC000_014B,
-            Status::InvalidLockRange => 0xC000_01A1,
-            Status::InvalidRequest => 0xC000_0010,
-            Status::PipeDisconnected => 0xC000_00B0,
-            Status::PipeConnected => 0xC000_00B2,
-            Status::PipeClosing => 0xC000_00B1,
-            Status::PipeListening => 0xC000_00B3,
-            Status::PipeEmpty => 0xC000_00D9,
-            Status::PipeBusy => 0xC000_00AE,
-            Status::InvalidPipeState => 0xC000_00AD,
-            Status::MoreData => 0x8000_0005,
         }
     }
 
@@ -121,27 +79,15 @@ impl Status {
     ///
     /// # 契約
     /// - 拒む: 済んだなら `None`
-    /// - 後: ERROR_HANDLE_EOF・ERROR_LOCK_VIOLATION・ERROR_ACCESS_DENIED・ERROR_OPERATION_ABORTED・ERROR_NOACCESS・ERROR_INVALID_PARAMETER・ERROR_NOT_LOCKED・ERROR_BROKEN_PIPE・ERROR_INVALID_LOCK_RANGE・ERROR_INVALID_FUNCTION・ERROR_PIPE_NOT_CONNECTED・ERROR_PIPE_CONNECTED・ERROR_NO_DATA・ERROR_PIPE_LISTENING・ERROR_PIPE_BUSY・ERROR_BAD_PIPE・ERROR_MORE_DATA (掛けられない錠も ERROR_LOCK_VIOLATION) @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
+    /// - 後: ERROR_HANDLE_EOF・ERROR_LOCK_VIOLATION・ERROR_ACCESS_DENIED・ERROR_OPERATION_ABORTED・ERROR_NOACCESS @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
     pub(in crate::win) const fn error(self) -> Option<WinError> {
         match self {
             Status::Success => None,
             Status::EndOfFile => Some(WinError::HANDLE_EOF),
-            Status::Locked | Status::LockNotGranted => Some(WinError::LOCK_VIOLATION),
+            Status::Locked => Some(WinError::LOCK_VIOLATION),
             Status::Denied => Some(WinError::ACCESS_DENIED),
             Status::Cancelled => Some(WinError::OPERATION_ABORTED),
             Status::BadBuffer => Some(WinError::BUFFER_LOST),
-            Status::InvalidParameter => Some(WinError::INVALID_PARAMETER),
-            Status::RangeNotLocked => Some(WinError::NOT_LOCKED),
-            Status::PipeBroken => Some(super::pipe::BROKEN_PIPE),
-            Status::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
-            Status::InvalidRequest => Some(WinError::INVALID_FUNCTION),
-            Status::PipeDisconnected => Some(super::pipe::PIPE_NOT_CONNECTED),
-            Status::PipeConnected => Some(super::pipe::PIPE_CONNECTED),
-            Status::PipeClosing | Status::PipeEmpty => Some(super::pipe::NO_DATA),
-            Status::PipeListening => Some(super::pipe::PIPE_LISTENING),
-            Status::PipeBusy => Some(super::pipe::PIPE_BUSY),
-            Status::InvalidPipeState => Some(super::pipe::BAD_PIPE),
-            Status::MoreData => Some(super::pipe::MORE_DATA),
         }
     }
 }
@@ -198,26 +144,12 @@ pub(in crate::win) struct Overlap {
 ///
 /// 篩型で絞らない: 位置はゲストの値で、u64 の全ての値をとる
 #[flux_rs::spec(fn(u64, bool, bool, u64, u64) -> Option<u64>)]
-pub(super) const fn start_of(offset: u64, reading: bool, asynchronous: bool, position: u64, length: u64) -> Option<u64> {
+const fn start_of(offset: u64, reading: bool, asynchronous: bool, position: u64, length: u64) -> Option<u64> {
     match offset {
         END_OF_FILE if !reading => Some(length),
         CURRENT_POSITION if !asynchronous => Some(position),
         0..=0x7FFF_FFFF_FFFF_FFFF => Some(offset),
         _ => None,
-    }
-}
-
-/// `at` から `len` バイトの終わりが、ファイルの位置に収まるか。
-///
-/// # 契約
-/// - 後: 終わりが符号つきの 64 ビットに収まるか @kani(overlapped_ranges_fit)
-///
-/// 篩型で絞らない: 収まりは符号つきと符号なしの混ざった和の性質で、Kani で確かめる
-#[flux_rs::spec(fn(u64, u32) -> bool)]
-fn fits(at: u64, len: u32) -> bool {
-    match at.checked_add(u64::from(len)) {
-        Some(end) => end <= i64::MAX.cast_unsigned(),
-        None => false,
     }
 }
 
@@ -354,7 +286,7 @@ fn set(ctx: &mut Ctx<'_, '_, Kernel32>, signal: ObjectId, up: bool) -> Result<()
 ///
 /// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
 #[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Result<Option<ObjectId>, WinError>)]
-pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Result<Option<ObjectId>, WinError> {
+fn event_of(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> Result<Option<ObjectId>, WinError> {
     if handle == 0 {
         return Ok(None);
     }
@@ -387,8 +319,8 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, reading: 
 /// OVERLAPPED を渡した ReadFile (`access` が書き込み) と WriteFile (読み出し)。
 ///
 /// # 契約
-/// - 拒む: [`target`] と [`finish`] の拒むもの、FILE_FLAG_OVERLAPPED のファイルの [`fits`] でない範囲。ファイルの状態が無ければ内部の不変条件の違反
-/// - 後: 転送量を 0、OVERLAPPED の Internal を STATUS_PENDING にしてから確かめる。[`target`] の失敗、触れない受け取り先は ERROR_NOACCESS、イベントでないハンドルは ERROR_INVALID_HANDLE、[`start_of`] の拒む位置と [`fits`] でない書き込みは ERROR_INVALID_PARAMETER、錠とぶつかる書き込みは ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で FALSE (どれも済んだことを知らせない)。[`fits`] でない読み込みと、錠とぶつかる読み込みと長さ 0 はすぐ済み、他は記憶域の転送を出して待たせ、[`finish`] の答えを返す @test(sake::guests asyncio::the_default_host_matches_windows)
+/// - 拒む: [`target`] と [`finish`] の拒むもの。ファイルの状態が無ければ内部の不変条件の違反
+/// - 後: 転送量を 0、OVERLAPPED の Internal を STATUS_PENDING にしてから確かめる。[`target`] の失敗、触れない受け取り先は ERROR_NOACCESS、イベントでないハンドルは ERROR_INVALID_HANDLE、[`start_of`] の拒む位置は ERROR_INVALID_PARAMETER、錠とぶつかる書き込みは ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で FALSE (どれも済んだことを知らせない)。錠とぶつかる読み込みと長さ 0 はすぐ済み、他は記憶域の転送を出して待たせ、[`finish`] の答えを返す @test(sake::guests asyncio::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を出す途中で止まる
 /// - 順序: 受け取り先を確かめてからイベントを下ろし、位置を確かめてからファイルの合図を下ろし、錠を見てから書く中身を読む
@@ -415,7 +347,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         Err(error) => return ctx.fail(error, FALSE),
     };
     if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), access).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);
+        return ctx.fail(WinError::of_buffer(fault), FALSE);
     }
     let event = match event_of(ctx, signal) {
         Ok(event) => event,
@@ -435,27 +367,19 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     }
     let port = known.and_then(|known| known.port).filter(|_| signal & 1 == 0);
     let overlap = Overlap { overlapped, count, file, event, port, asynchronous: known.is_some(), reading, start, buffer, len, settled: None };
-    if !fits(start, len) {
-        if known.is_some() {
-            return Err(unsupported(api, Kernel32Case::AsyncRangeOverflow));
-        }
-        // 読み込みはファイルに届いてから断られるので、結果が残る (guest/overlapedge.golden の read.highest)。
-        return if reading { finish(ctx, &overlap, Status::InvalidParameter, 0) } else { ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    }
-    if len > 0 && ctx.core().files.barred(file, Span::within(start, u64::from(len)), if reading { Usage::Read } else { Usage::Write }) {
-        if known.is_none() {
-            // 錠に拒まれた読み書きは、位置だけを始まりへ動かす (guest/asyncio.golden の sync の read.locked と guest/overlapedge.golden の
-            // write.locked)。
-            ctx.parts().1.files.seek(file, start);
-        }
+    if len > 0 && ctx.core().files.barred(file, Span::within(start, u64::from(len))) {
         if !reading {
             return ctx.fail(WinError::LOCK_VIOLATION, FALSE);
+        }
+        if known.is_none() {
+            // 錠に拒まれた読み込みは、位置だけを始まりへ動かす (guest/asyncio.golden の sync の read.locked)。
+            ctx.parts().1.files.seek(file, start);
         }
         return finish(ctx, &overlap, Status::Locked, 0);
     }
     let mut data = vec![0u8; if reading { 0 } else { host_len(len) }];
     if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault, Side::In), FALSE);
+        return ctx.fail(WinError::of_written(fault), FALSE);
     }
     if len == 0 {
         return finish(ctx, &overlap, Status::Success, 0);
@@ -552,19 +476,6 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId) -> Result
     Ok(reply)
 }
 
-/// Internal と InternalHigh のバイト列。
-///
-/// # 契約
-/// - 後: 下の 4 バイトが `status`、上の 4 バイトが `count` @test(sake::guests asyncio::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32) -> [u8; 8])]
-pub(super) const fn words(status: u32, count: u32) -> [u8; 8] {
-    let [a, b, c, d] = status.to_le_bytes();
-    let [e, f, g, h] = count.to_le_bytes();
-    [a, b, c, d, e, f, g, h]
-}
-
 /// 済んだ転送をゲストへ見せて、関数の答えを決める。
 ///
 /// # 契約
@@ -578,7 +489,11 @@ pub(super) const fn words(status: u32, count: u32) -> [u8; 8] {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Overlap, Status, u32) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: &Overlap, status: Status, done: u32) -> Result<Reply, End> {
     let process = ctx.process();
-    if abi::write_bytes(process, ctx.env(), overlap.overlapped, &words(status.code(), done)).or_fault()?.is_err() {
+    let mut fields = [0u8; 8];
+    let (internal, high) = fields.split_at_mut(4);
+    internal.copy_from_slice(&status.code().to_le_bytes());
+    high.copy_from_slice(&done.to_le_bytes());
+    if abi::write_bytes(process, ctx.env(), overlap.overlapped, &fields).or_fault()?.is_err() {
         let api = if overlap.reading { "ReadFile" } else { "WriteFile" };
         return Err(unsupported(api, Kernel32Case::OverlappedLost));
     }
@@ -640,7 +555,7 @@ pub(in crate::win) fn abandon(win: &mut crate::win::Windows, env: &mut crate::wi
 pub(super) fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<FileKey>, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(key)) => Ok(Some(key)),
-        Some(Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::OverlappedConsole)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::OverlappedConsole)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Socket(_)) => Err(unsupported(api, Kernel32Case::SocketHandle)),
         Some(_) | None => Ok(None),

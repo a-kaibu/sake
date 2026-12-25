@@ -65,7 +65,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, c
     let Some(found) = program(ctx, api, (code, size))?.filter(|found| found.stage == stage) else {
         return failed(ctx, api, out, BAD);
     };
-    if found.model > (5, 0) {
+    if !matches!(stage, Stage::Vertex | Stage::Pixel) || found.model > (5, 0) {
         return Err(unsupported(api, D3d11Case::ShaderModel));
     }
     if out == 0 {
@@ -388,20 +388,6 @@ pub(super) fn ps_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u
     set(ctx, "ID3D11DeviceContext::PSSetShader", Stage::Pixel, args)
 }
 
-/// ID3D11DeviceContext::CSSetShader。
-///
-/// # 契約
-/// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
-/// - 後: 計算シェーダの口がシェーダ (NULL なら空) @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    set(ctx, "ID3D11DeviceContext::CSSetShader", Stage::Compute, args)
-}
-
 /// 段 `stage` のシェーダを書く。
 ///
 /// # 契約
@@ -447,62 +433,6 @@ pub(super) fn vs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn ps_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
     get(ctx, "ID3D11DeviceContext::PSGetShader", Stage::Pixel, args)
-}
-
-/// ID3D11DeviceContext::HSGetShader。
-///
-/// # 契約
-/// - 拒む: 文脈でないか、書けない出力先なら `End`
-/// - 後: 結び付けた外殻シェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn hs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get(ctx, "ID3D11DeviceContext::HSGetShader", Stage::Hull, args)
-}
-
-/// ID3D11DeviceContext::DSGetShader。
-///
-/// # 契約
-/// - 拒む: 文脈でないか、書けない出力先なら `End`
-/// - 後: 結び付けた領域シェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn ds_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get(ctx, "ID3D11DeviceContext::DSGetShader", Stage::Domain, args)
-}
-
-/// ID3D11DeviceContext::GSGetShader。
-///
-/// # 契約
-/// - 拒む: 文脈でないか、書けない出力先なら `End`
-/// - 後: 結び付けた形のシェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn gs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get(ctx, "ID3D11DeviceContext::GSGetShader", Stage::Geometry, args)
-}
-
-/// ID3D11DeviceContext::CSGetShader。
-///
-/// # 契約
-/// - 拒む: 文脈でないか、書けない出力先なら `End`
-/// - 後: 結び付けた計算シェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn cs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
-    get(ctx, "ID3D11DeviceContext::CSGetShader", Stage::Compute, args)
 }
 
 /// ID3D11DeviceContext::IASetInputLayout。
