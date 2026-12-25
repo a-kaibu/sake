@@ -1,6 +1,5 @@
 //! 図形: Rectangle・Arc・ArcTo・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
 use crate::win::args::{Coord, Extent, Hdc};
-use crate::win::division::floor_div;
 use super::*;
 use crate::win::gdi32::mapping::Lay;
 use crate::win::ctx::Ctx;
@@ -41,7 +40,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     let figure = Figure::rectangle(area, sink.turn());
     let canvas = match &sink {
         Sink::Path(tape) => {
-            tape.record(ctx, |path| path.add(figure))?;
+            tape.record(ctx, |path| path.add(Some(figure)))?;
             return Ok(Reply::Return(TRUE));
         }
         Sink::Canvas(canvas) => canvas,
@@ -64,7 +63,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     if let Some(pen) = frame {
         // 枠は角を結ぶ閉じた折れ線。線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯り、
         // 破線の位相もこの順に進む (kikizake lines の dash-rect)。
-        stroke(ctx, API, canvas, &pen, Phase::Framed, &fixed_path_spots(&figure.outline())?)?;
+        stroke(ctx, API, canvas, &pen, Phase::Framed, &path_spots(&figure.outline())?)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -96,7 +95,7 @@ fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corner
         Err(reply) => return Ok(reply),
     };
     match &sink {
-        Sink::Path(tape) => tape.record(ctx, |path| path.replace(figure))?,
+        Sink::Path(tape) => tape.record(ctx, |path| path.add(Some(figure)))?,
         Sink::Canvas(canvas) => {
             let frame = pen_frame(ctx, api, canvas)?;
             let outline = figure.outline();
@@ -105,7 +104,7 @@ fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corner
                 fill_inside(ctx, api, canvas.target(), &outline, brush)?;
             }
             if let Some(pen) = frame {
-                stroke(ctx, api, canvas, &pen, Phase::Framed, &fixed_path_spots(&outline)?)?;
+                stroke(ctx, api, canvas, &pen, Phase::Framed, &path_spots(&outline)?)?;
             }
         }
     }
@@ -121,8 +120,7 @@ pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, rig
 /// GDI の ArcTo: 楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。
 ///
 /// 接続線は径の点と楕円の交わりを最も近い整数へ丸めた点へ引く。線の真ん中ちょうどは
-/// 通常の LineTo と反対側へ丸める。位置は終点の交わりを切り捨てた整数 (guest/gdiarc.golden)。
-/// 記録の途中なら位置は最も近い整数 (guest/gdipath.golden)。
+/// 通常の LineTo と反対側へ丸める。位置は終点の交わりを切り捨てた整数 (guest/gdiarc.golden) だが、続く線は切り捨てる前の点から引く (guest/gdipath.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (Hdc, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "ArcTo";
@@ -131,24 +129,19 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
         Err(reply) => return Ok(reply),
     };
     let from = sink.position(API)?;
-    let (xfix, yfix) = figure.end();
-    let landed = match &sink {
+    let landed = figure.end();
+    match &sink {
         Sink::Path(tape) => {
-            tape.record(ctx, |path| path.extend(from, std::iter::once(Segment::Line(figure.start)).chain(figure.segments)))?;
-            (floor_div(xfix.saturating_add(8), 16), floor_div(yfix.saturating_add(8), 16))
+            tape.extend(ctx, from, std::iter::once(Segment::Line(figure.start)).chain(figure.segments))?;
         }
         Sink::Canvas(canvas) => {
             if let Some(pen) = pen_frame(ctx, API, canvas)? {
                 let line: Vec<Spot> = std::iter::once(from).chain(figure.outline()).collect();
-                stroke(ctx, API, canvas, &pen, Phase::Onward, &fixed_path_spots(&line)?)?;
+                stroke(ctx, API, canvas, &pen, Phase::Onward, &path_spots(&line)?)?;
             }
-            (floor_div(xfix, 16), floor_div(yfix, 16))
         }
-    };
-    let (x, y) = sink.shift(API)?.logical(landed.0, landed.1);
-    let logical = |place: i64| i32::try_from(place).map_err(|_| unsupported(API, Gdi32Case::PositionOutOfRange));
-    let logical = [logical(x)?, logical(y)?];
-    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.attributes.position = logical;
+    }
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.place.land(landed);
     Ok(Reply::Return(TRUE))
 }
 
@@ -214,7 +207,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
     };
     let figure = outline(area, sink.turn());
     match &sink {
-        Sink::Path(tape) => tape.record(ctx, |path| figure.into_iter().for_each(|figure| path.add(figure)))?,
+        Sink::Path(tape) => tape.record(ctx, |path| path.add(figure))?,
         Sink::Canvas(canvas) => {
             let target = canvas.target();
             let frame = pen_frame(ctx, api, canvas)?;
@@ -223,7 +216,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
                 if let Some(figure) = figure {
                     let line = figure.outline();
                     fill_inside(ctx, api, target, &line, brush)?;
-                    stroke(ctx, api, canvas, &pen, Phase::Afresh, &fixed_path_spots(&line)?)?;
+                    stroke(ctx, api, canvas, &pen, Phase::Afresh, &path_spots(&line)?)?;
                 }
             } else if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
                 for &part in inside(area).points().areas() {

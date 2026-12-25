@@ -4,7 +4,7 @@
 //! 線を引くことはできない。
 
 use sake_raster::gdi::arc::Turn;
-use sake_raster::gdi::figure::{Spot, whole};
+use sake_raster::gdi::figure::{Segment, Spot, whole};
 use sake_raster::gdi::path::Recording;
 
 use super::{Target, draw_target};
@@ -15,6 +15,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::dcattr::undrawable;
 use crate::win::gdi32::mapping::Shift;
+use crate::win::gdi32::placement::Start;
 use crate::win::gdi32::{DcState, Gdi, Hgdi};
 use crate::win::state;
 
@@ -47,6 +48,18 @@ pub(super) struct Tape {
 }
 
 impl Tape {
+    /// パスの線を今の位置から続ける。
+    ///
+    /// # 契約
+    /// - 前: `from` は [`Sink::position`]
+    /// - 拒む: [`Tape::record`] の拒むもの
+    /// - 後: 位置を動かした後か、パスの最後の点が `from` でなければ、`from` から新しい輪郭 @test(sake::guests gdipath::the_default_host_matches_windows)
+    /// - 変える: ctx
+    /// - 失敗: 何も変えない
+    pub(super) fn extend(&self, ctx: &mut Ctx<'_, '_, Gdi>, from: Spot, segments: impl IntoIterator<Item = Segment>) -> Result<(), End> {
+        self.record(ctx, |path| path.extend(from, segments))
+    }
+
     /// パスへ足す。
     ///
     /// # 契約
@@ -91,10 +104,12 @@ impl Sink {
     ///
     /// # 契約
     /// - 拒む: [`Sink::shift`] の拒むもの
-    /// - 後: 今の位置の画素の点 @test(sake::guests gdipath::the_default_host_matches_windows)
+    /// - 後: ArcTo の後なら弧の終わりの点 ([`Placement::start`](crate::win::gdi32::placement::Placement::start))、他は論理の点の画素の点 @test(sake::guests gdipath::the_default_host_matches_windows)
     pub(super) fn position(&self, api: &'static str) -> Result<Spot, End> {
-        let [x, y] = self.dc().attributes.position;
-        Ok(whole(self.shift(api)?.point(x, y)))
+        Ok(match self.dc().place.start() {
+            Start::Device(at) => at,
+            Start::Logical([x, y]) => whole(self.shift(api)?.point(x, y)),
+        })
     }
 
     /// 図形の輪郭の向き (SetArcDirection)。

@@ -6,62 +6,49 @@ use crate::division::floor_div;
 /// 記録の間のパス。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Recording {
-    /// 記録した輪郭。閉じていない最後の輪郭には線が続く。
+    /// 記録した輪郭。どれも線か曲線を持つ。
     figures: Vec<Figure>,
+    /// 最後の輪郭を足した後で、位置を動かすか写像を変えたか。
+    lifted: bool,
 }
 
 impl Recording {
-    /// 新しい輪郭を `at` から始める (MoveToEx)。前の輪郭が点だけなら置き換える。
+    /// 今の位置 `from` から線を続ける。
     ///
     /// # 契約
-    /// - 後: 最後の輪郭は `at` の点だけ @test(a_lone_point_is_replaced)
-    pub fn move_to(&mut self, at: Spot) {
-        self.drop_lone_point();
-        self.figures.push(Figure::point(at));
-    }
-
-    /// 開いた輪郭に続ける。無ければ今の位置 `position` から始める。
-    ///
-    /// # 契約
-    /// - 後: 最後の輪郭が `segments` で終わる @test(lines_continue_the_open_figure)
-    pub fn extend(&mut self, position: Spot, segments: impl IntoIterator<Item = Segment>) {
-        if self.figures.last().is_none_or(|last| last.closed) {
-            self.figures.push(Figure::point(position));
+    /// - 後: 最後の輪郭が開いていて `from` で終わり、その後で [`Bracket::lift`] していなければそこに足し、他は `from` から新しい輪郭を始める @test(lines_continue_the_figure_that_ends_here) @test(a_moved_position_starts_a_figure)
+    pub fn extend(&mut self, from: Spot, segments: impl IntoIterator<Item = Segment>) {
+        let segments = segments.into_iter();
+        match self.figures.last_mut().filter(|last| !self.lifted && !last.closed && last.end() == from) {
+            Some(open) => open.segments.extend(segments),
+            None => self.figures.push(Figure { start: from, segments: segments.collect(), closed: false }),
         }
-        if let Some(open) = self.figures.last_mut() {
-            open.segments.extend(segments);
+        self.lifted = false;
+    }
+
+    /// 輪郭 (あれば) を足す。
+    ///
+    /// # 契約
+    /// - 後: 開いた輪郭の終わりに今の位置があれば、次の線はそこに続く @test(lines_continue_the_figure_that_ends_here)
+    pub fn add(&mut self, figure: Option<Figure>) {
+        if let Some(figure) = figure {
+            self.figures.push(figure);
+            self.lifted = false;
         }
     }
 
-    /// 輪郭を足す。前の輪郭は、点だけでも残る。
-    pub fn add(&mut self, figure: Figure) {
-        self.figures.push(figure);
-    }
-
-    /// 輪郭を足す。前の輪郭が点だけなら置き換える。
-    pub fn replace(&mut self, figure: Figure) {
-        self.drop_lone_point();
-        self.figures.push(figure);
-    }
-
-    /// 開いた輪郭を閉じる (CloseFigure)。線の無い輪郭と閉じた輪郭は変えない。
+    /// 最後の輪郭を閉じる (CloseFigure)。輪郭が無ければ何もしない。
     ///
     /// # 契約
-    /// - 後: 線のある最後の輪郭は閉じている @test(lines_continue_the_open_figure)
+    /// - 後: 最後の輪郭は閉じている @test(lines_continue_the_figure_that_ends_here)
     pub fn close(&mut self) {
-        if let Some(open) = self.figures.last_mut().filter(|open| !open.segments.is_empty()) {
-            open.closed = true;
+        if let Some(last) = self.figures.last_mut() {
+            last.closed = true;
         }
     }
 
-    /// 最後の輪郭が点だけなら捨てる。
-    fn drop_lone_point(&mut self) {
-        self.figures.pop_if(|last| last.segments.is_empty());
-    }
-
-    /// 記録を終えたパス (EndPath)。線の続かない最後の MoveToEx は入らない。
-    fn finished(mut self) -> Path {
-        self.drop_lone_point();
+    /// 記録を終えたパス (EndPath)。
+    fn finished(self) -> Path {
         Path { figures: self.figures }
     }
 }
@@ -124,6 +111,16 @@ impl Bracket {
         let Bracket::Open(recording) = self else { return false };
         *self = Bracket::Closed(std::mem::take(recording).finished());
         true
+    }
+
+    /// 記録の途中なら、次の線に新しい輪郭を始めさせる (MoveToEx と写像の変更)。
+    ///
+    /// # 契約
+    /// - 後: 輪郭は増えない @test(a_moved_position_starts_a_figure)
+    pub const fn lift(&mut self) {
+        if let Bracket::Open(recording) = self {
+            recording.lifted = true;
+        }
     }
 
     /// 記録の途中か。

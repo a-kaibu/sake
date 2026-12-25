@@ -59,12 +59,6 @@ pub enum Slice {
 }
 
 impl Figure {
-    /// 点だけの輪郭。
-    #[must_use]
-    pub const fn point(start: Spot) -> Figure {
-        Figure { start, segments: Vec::new(), closed: false }
-    }
-
     /// 点を順に結ぶ輪郭。点が無ければ `None`。
     #[must_use]
     pub fn polyline(points: &[Spot], closed: bool) -> Option<Figure> {

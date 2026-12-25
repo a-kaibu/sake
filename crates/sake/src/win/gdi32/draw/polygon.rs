@@ -8,12 +8,13 @@ use sake_raster::gdi::figure::{Figure, Spot, whole};
 
 use super::*;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
 
 /// 最初の頂点から閉じる辺まで、loop の辺の画素を順に並べたもの。
 fn loop_spots(verts: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
-    let closed: Vec<(i64, i64)> = verts.iter().chain(verts.first()).copied().collect();
+    let closed: Vec<Spot> = verts.iter().chain(verts.first()).copied().map(whole).collect();
     path_spots(&closed)
 }
 
@@ -50,7 +51,7 @@ fn put_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sink: &Sink, loops: 
         Sink::Path(tape) => tape.record(ctx, |path| {
             for verts in loops {
                 let verts: Vec<Spot> = verts.iter().copied().map(whole).collect();
-                Figure::polyline(&verts, true).into_iter().for_each(|figure| path.add(figure));
+                path.add(Figure::polyline(&verts, true));
             }
         }),
         Sink::Canvas(canvas) => draw_loops(ctx, api, canvas, loops),
@@ -66,8 +67,11 @@ fn put_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sink: &Sink, loops: 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "Polygon";
-    if dc.0 == 0 || count.0 < 2 {
-        return Ok(Reply::Return(FALSE));
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    if let Some(reply) = too_few(ctx, count, 2)? {
+        return Ok(reply);
     }
     let sink = sink(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。

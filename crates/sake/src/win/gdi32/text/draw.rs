@@ -277,10 +277,10 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), &Text, &Opts) -> Result<(), End>)]
 fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), text: &Text, opts: &Opts) -> Result<(), End> {
-    let (attributes, dx0, dy0, dx1, dy1) = {
+    let (attributes, position, dx0, dy0, dx1, dy1) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
         let [(dx0, dy0), (dx1, dy1)] = state.shift(api)?.points([(0, 0), (1, 1)]);
-        (state.attributes, dx0, dy0, dx1, dy1)
+        (state.attributes, state.place.logical(), dx0, dy0, dx1, dy1)
     };
     if dc_ref_of(ctx.dll(), api, dc_handle)?.path.records() {
         return Err(unsupported(api, Gdi32Case::TextInPath));
@@ -298,7 +298,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 
     // TA_UPDATECP: 現在の位置から描いて進める (guest/textsys.golden)。
     let (x, y) = if align & 1 != 0 {
-        (i64::from(attributes.position[0]), i64::from(attributes.position[1]))
+        (i64::from(position[0]), i64::from(position[1]))
     } else {
         at
     };
@@ -353,9 +353,9 @@ fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end
         let nx = match state.attributes.align & 6 {
             0 => x.wrapping_add(end.0),
             2 => x,
-            _ => i64::from(state.attributes.position[0]),
+            _ => i64::from(state.place.logical()[0]),
         };
-        state.attributes.position = [long(nx)?, long(line.wrapping_add(end.1))?];
+        state.place.reach([long(nx)?, long(line.wrapping_add(end.1))?]);
     }
     Ok(())
 }

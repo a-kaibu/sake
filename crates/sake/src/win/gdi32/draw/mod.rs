@@ -299,7 +299,7 @@ enum Drawn<'a> {
 ///   ペンの線は `Unsupported`
 /// - 後: 平行移動だけならそのずれ、他は点ごとの写像 @test(sake::guests mapdraw::the_default_host_matches_windows)
 fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<'_>) -> Result<Lay, End> {
-    let map = &target.dc.map;
+    let map = target.dc.place().map();
     if map.shift().is_some() {
         return Ok(Lay::Shift(target.dc.shift(api)?));
     }

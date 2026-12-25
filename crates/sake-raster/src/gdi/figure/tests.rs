@@ -17,13 +17,13 @@ proptest! {
 
     #[test]
     fn a_shape_turned_round_covers_the_same_box(left in -90_i64..90, top in -90_i64..90, width in 2_i64..80, height in 2_i64..80, corner in (1_i32..40, 1_i32..40)) {
-        let area = Area { left, top, right: left + width, bottom: top + height };
+        let area = Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         let bounds = |figure: &Figure| {
             let outline = figure.outline();
             let (x, y) = (outline.iter().map(|at| at.0), outline.iter().map(|at| at.1));
             (x.clone().min(), y.clone().min(), x.max(), y.max())
         };
-        let frame = (Some(left * 16), Some(top * 16), Some((area.right - 1) * 16), Some((area.bottom - 1) * 16));
+        let frame = (Some(left.saturating_mul(16)), Some(top.saturating_mul(16)), Some(area.right.saturating_sub(1).saturating_mul(16)), Some(area.bottom.saturating_sub(1).saturating_mul(16)));
         for turn in [Turn::Counterclockwise, Turn::Clockwise] {
             for figure in [Figure::rectangle(area, turn), Figure::ellipse(area, turn).unwrap(), Figure::round_rect(area, corner, turn)] {
                 prop_assert!(figure.closed);

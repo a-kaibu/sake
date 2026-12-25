@@ -9,25 +9,34 @@ fn finished(record: impl FnOnce(&mut Recording)) -> Vec<((i64, i64), u8)> {
     bracket.finished().unwrap().points()
 }
 
-#[test]
-fn a_lone_point_is_replaced() {
-    let points = finished(|record| {
-        record.move_to(whole((1, 1)));
-        record.move_to(whole((2, 2)));
-        record.extend(whole((9, 9)), [Segment::Line(whole((3, 2)))]);
-        record.move_to(whole((5, 5)));
-        record.replace(Figure::polyline(&[whole((6, 6)), whole((7, 6))], false).unwrap());
-        record.move_to(whole((8, 8)));
-    });
-    assert_eq!(points, [((2, 2), 6), ((3, 2), 2), ((6, 6), 6), ((7, 6), 2)]);
+fn line(x: i64, y: i64) -> [Segment; 1] {
+    [Segment::Line(whole((x, y)))]
 }
 
 #[test]
-fn lines_continue_the_open_figure() {
+fn a_moved_position_starts_a_figure() {
+    let mut bracket = Bracket::default();
+    bracket.begin();
+    for (from, to) in [((2, 2), (3, 2)), ((3, 2), (4, 2))] {
+        bracket.lift();
+        bracket.recording().unwrap().extend(whole(from), line(to.0, to.1));
+    }
+    bracket.lift();
+    let record = bracket.recording().unwrap();
+    record.add(Figure::polyline(&[whole((6, 6)), whole((7, 6))], false));
+    record.extend(whole((7, 6)), line(8, 6));
+    record.extend(whole((8, 7)), line(9, 9));
+    bracket.lift();
+    assert!(bracket.end());
+    assert_eq!(bracket.finished().unwrap().points(), [((2, 2), 6), ((3, 2), 2), ((3, 2), 6), ((4, 2), 2), ((6, 6), 6), ((7, 6), 2), ((8, 6), 2), ((8, 7), 6), ((9, 9), 2)]);
+}
+
+#[test]
+fn lines_continue_the_figure_that_ends_here() {
     let points = finished(|record| {
         record.close();
-        record.extend(whole((0, 0)), [Segment::Line(whole((4, 0)))]);
-        record.extend(whole((9, 9)), [Segment::Line(whole((4, 4)))]);
+        record.add(Figure::polyline(&[whole((0, 0)), whole((4, 0))], false));
+        record.extend(whole((4, 0)), line(4, 4));
         record.close();
         record.close();
         record.extend(whole((4, 4)), [Segment::Curve([whole((5, 5)), whole((6, 6)), whole((7, 5))])]);
@@ -37,7 +46,7 @@ fn lines_continue_the_open_figure() {
 
 #[test]
 fn points_round_to_the_nearest_pixel() {
-    let points = finished(|record| record.add(Figure::polyline(&[(7, -8), (8, -9), (24, 23)], true).unwrap()));
+    let points = finished(|record| record.add(Figure::polyline(&[(7, -8), (8, -9), (24, 23)], true)));
     assert_eq!(points, [((0, 0), 6), ((1, -1), 2), ((2, 1), 3)]);
 }
 

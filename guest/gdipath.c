@@ -41,6 +41,7 @@ IMPORT BOOL WINAPI SetWindowOrgEx(HDC dc, int x, int y, POINT *old);
 IMPORT BOOL WINAPI OffsetViewportOrgEx(HDC dc, int x, int y, POINT *old);
 IMPORT int WINAPI SetMapMode(HDC dc, int mode);
 IMPORT int WINAPI SetBkMode(HDC dc, int mode);
+IMPORT int WINAPI SetROP2(HDC dc, int mode);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, DWORD color);
 IMPORT HGDIOBJ WINAPI GetStockObject(int index);
 
@@ -808,6 +809,29 @@ static void fine(HDC dc) {
     dump(2, 2, 50, 50, "fine.backorigin");
 }
 
+/* 1 画素の実線の ArcTo の終わりから、いろいろなペンと混ぜ方で LineTo する。 */
+static void after_arc(HDC dc, int style, int width, int mix, const char *tag) {
+    HGDIOBJ old = SelectObject(dc, CreatePen(0, 1, 0));
+    clear();
+    MoveToEx(dc, 2, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 3, 25);
+    SelectObject(dc, CreatePen(style, width, 0));
+    SetROP2(dc, mix);
+    LineTo(dc, 50, 50);
+    LineTo(dc, 58, 12);
+    SetROP2(dc, 13);
+    dump(2, 2, 60, 52, tag);
+    SelectObject(dc, old);
+}
+
+static void lands(HDC dc) {
+    after_arc(dc, 0, 1, 13, "lands.thin");
+    after_arc(dc, 0, 1, 6, "lands.invert");
+    after_arc(dc, 2, 1, 13, "lands.dot");
+    after_arc(dc, 0, 3, 13, "lands.three");
+    after_arc(dc, 0, 4, 13, "lands.four");
+}
+
 /* 時計回り (SetArcDirection) の図形の、破線の枠の始まりと向き。 */
 static void clockwise(HDC dc) {
     clear();
@@ -858,6 +882,7 @@ void entry(void) {
     put("solid\r\n");
     clockwise(dc);
     fine(dc);
+    lands(dc);
     SetArcDirection(dc, 1);
     SelectObject(dc, CreatePen(1, 1, 0));
     SelectObject(dc, GetStockObject(5));
