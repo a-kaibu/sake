@@ -8,6 +8,7 @@ mod kinds;
 pub(super) mod draw;
 mod layout;
 mod measure;
+pub(crate) mod ranges;
 #[cfg(kani)]
 mod proofs;
 mod scripts;
@@ -435,6 +436,8 @@ struct Order {
     dots: Real,
     /// 長方形。
     rect: [Real; 4],
+    /// いつも行に割り付けるか。字の範囲を測るときは、字を足すだけの測り方をしない。
+    laid: bool,
 }
 
 /// 文章を置いた答えを `take` に渡す。空の文章では呼ばない。
@@ -447,7 +450,7 @@ struct Order {
 /// - 失敗: 変えうる ctx — 滑らかさの既定を決めた後で断るか、最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn<T, F>(&mut Ctx<Gdiplus>, &str, &Order, F) -> Result<Result<Option<T>, Status>, End>)]
 fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, order: &Order, take: F) -> Result<Result<Option<T>, Status>, End> {
-    let Order { ref units, hint, font, ref format, dots, rect } = *order;
+    let Order { ref units, hint, font, ref format, dots, rect, .. } = *order;
     let cells = match use_cells(ctx, api, font.owner())? {
         Ok(cells) => cells,
         Err(status) => return Ok(Err(status)),
@@ -468,7 +471,7 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
     let place = Place { rect, align: format.align, line_align: format.line_align, clips: format.flags & NO_CLIP == 0 };
     let signs = signs(units, format.hotkey != 0);
     let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), marks: font.marks(face), format, place };
-    let summed = if ruler.sums(dots) { text.summed().map_err(|case| unsupported(api, case))? } else { None };
+    let summed = if !order.laid && ruler.sums(dots) { text.summed().map_err(|case| unsupported(api, case))? } else { None };
     let (size, setting) = if let Some((size, widths)) = summed {
         (size, Setting::Summed(widths))
     } else {
@@ -509,7 +512,7 @@ fn order_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, text, 
         Ok(units) => units,
         Err(reply) => return Ok(Err(reply)),
     };
-    Ok(Ok((graphics, Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect })))
+    Ok(Ok((graphics, Order { units, hint: graphics.hint, font, format, dots: graphics.page.dots(), rect, laid: false })))
 }
 
 /// `GdipMeasureString(描く先, 文章, 長さ, フォント, 長方形, 並べ方, 大きさの出力先, 字の数の出力先, 行の数の出力先)`。

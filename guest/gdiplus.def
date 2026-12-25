@@ -239,6 +239,7 @@ GdipSetStringFormatDigitSubstitution@12
 GdipSetStringFormatFlags@8
 GdipSetStringFormatHotkeyPrefix@8
 GdipSetStringFormatLineAlign@8
+GdipMeasureCharacterRanges@32
 GdipSetStringFormatMeasurableCharacterRanges@12
 GdipSetStringFormatTabStops@16
 GdipSetStringFormatTrimming@8
