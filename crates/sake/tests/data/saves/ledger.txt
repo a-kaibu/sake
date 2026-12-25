@@ -8097,7 +8097,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_winmm::mciwave::After` = <
   1 { 1 u32, },
   2 { 1 `sake_winmm::mcistring::Talk`, },
-  3 { 1 `sake_winmm::mcistring::Talk`, 2 `sake_winmm::mciwords::Order`, 3 bool, },
+  3 { 1 `sake_winmm::mcistring::Talk`, 2 `sake_winmm_core::words::Order`, 3 bool, },
 >;
 `sake_winmm::mciwave::Load` = {
   1 `sake_winmm::mciwave::Request`,
@@ -8124,16 +8124,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 packed u8,
   4 u32,
 };
-`sake_winmm::mciwave::clip::Unit` = <
-  1 {},
-  2 {},
-  3 {},
->;
 `sake_winmm::mciwave::deck::Deck` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 text,
   3 { 1? `sake_winmm::mciwave::deck::Media`, },
-  4 `sake_winmm::mciwave::clip::Unit`,
+  4 `sake_winmm_core::unit::Unit`,
   5 `sake_winmm::mciwave::deck::Travel`,
   6 u32,
   7 u32,
@@ -8150,38 +8145,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, },
   2 { 1 u32, },
   3 { 1 u64, 2 u32, },
->;
-`sake_winmm::mciwords::Goal` = <
-  1 {},
-  2 {},
-  3 { 1 u32, },
->;
-`sake_winmm::mciwords::Opening` = {
-  1 { 1? text, },
-  2 { 1? text, },
-};
-`sake_winmm::mciwords::Order` = <
-  1 { 1 `sake_winmm::mciwords::Opening`, },
-  2 {},
-  3 { 1 `sake_winmm::mciwords::Reach`, },
-  4 {},
-  5 {},
-  6 {},
-  7 { 1 `sake_winmm::mciwords::Goal`, },
-  8 { 1 `sake_winmm::mciwave::clip::Unit`, },
-  9 { 1 u32, 2 `sake_winmm::mciwords::Track`, },
-  10 { 1 u32, },
-  11 {},
-  12 {},
->;
-`sake_winmm::mciwords::Reach` = {
-  1 { 1? u32, },
-  2 { 1? u32, },
-};
-`sake_winmm::mciwords::Track` = <
-  1 {},
-  2 { 1 u32, },
-  3 {},
 >;
 `sake_winmm::mixer::Mixers` = {
   1 list { 1 u32, 2 u32, },
@@ -8381,6 +8344,43 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_winmm::waveinfo::Route` = <
   1 {},
   2 {},
+>;
+`sake_winmm_core::unit::Unit` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_winmm_core::words::Goal` = <
+  1 {},
+  2 {},
+  3 { 1 u32, },
+>;
+`sake_winmm_core::words::Opening` = {
+  1 { 1? text, },
+  2 { 1? text, },
+};
+`sake_winmm_core::words::Order` = <
+  1 { 1 `sake_winmm_core::words::Opening`, },
+  2 {},
+  3 { 1 `sake_winmm_core::words::Reach`, },
+  4 {},
+  5 {},
+  6 {},
+  7 { 1 `sake_winmm_core::words::Goal`, },
+  8 { 1 `sake_winmm_core::unit::Unit`, },
+  9 { 1 u32, 2 `sake_winmm_core::words::Track`, },
+  10 { 1 u32, },
+  11 {},
+  12 {},
+>;
+`sake_winmm_core::words::Reach` = {
+  1 { 1? u32, },
+  2 { 1? u32, },
+};
+`sake_winmm_core::words::Track` = <
+  1 {},
+  2 { 1 u32, },
+  3 {},
 >;
 `sake_x64::state::Cpu` = {
   1 array 16 packed u64,

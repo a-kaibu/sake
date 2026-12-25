@@ -18,10 +18,10 @@ use sake::win::Reply;
 
 use super::Winmm;
 use super::mci::{ALL, STATUS_FORMAT, STATUS_MEDIA, STATUS_MODE, STATUS_READY, WAVEAUDIO, fail, is_wave_name, known_type, play, settle, taken, wave_kind};
-use super::mcicode::Code;
-use super::mciwave::clip::Unit;
+use sake_winmm_core::code::Code;
+use sake_winmm_core::unit::Unit;
 use super::mciwave::{self, After, Request};
-use super::mciwords::{Line, Opening, Order, Wrong};
+use sake_winmm_core::words::{Line, Opening, Order, Wrong};
 use super::needs;
 
 /// 実装している MCI の文字列の関数。

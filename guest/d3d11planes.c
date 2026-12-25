@@ -33,6 +33,23 @@ static void describe(void *made, DWORD slot, DWORD words) {
     put_words(desc, words + 1);
 }
 
+/* 見え方の説明の共用体のうち、次元ごとに使う語 (最初の語からのビット)。`later` は版1の面の番号の語を足す。使わない語を装置は書かないので、書き出さない。 */
+static void described(void *made, DWORD slot, DWORD words, DWORD srv, DWORD later) {
+    static const DWORD SRV[] = {0x3, 0xF, 0xF, 0x3F, 0xF, 0x3F, 0x3, 0x33, 0xF, 0xF, 0x3F};
+    static const DWORD TARGET[] = {0x3, 0xF, 0x7, 0x1F, 0x7, 0x1F, 0x3, 0x1B, 0x1F};
+    DWORD desc[16], mask, i;
+    fill(desc, sizeof desc, 0xCC);
+    SLOT(DESC, made, slot)(made, desc);
+    mask = srv ? SRV[desc[1]] : TARGET[desc[1]];
+    if (later && (desc[1] == 4 || desc[1] == 5)) {
+        mask |= mask + 1;
+    }
+    for (i = 0; i < words; i++) {
+        desc[i] = mask >> i & 1 ? desc[i] : 0;
+    }
+    put_words(desc, words + 1);
+}
+
 static void queried(const char *name, void *made, const IID *iid) {
     void *got = (void *)0x11;
     DWORD answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, iid, &got);
@@ -116,13 +133,18 @@ static void planes(void) {
 }
 
 static void volumes(void) {
-    DWORD desc[10] = {4, 4, 4, 1, 0x1C, USAGE_DEFAULT, BIND_SRV, 0, 0, 0}, layout;
-    for (layout = 0; layout < 4; layout++) {
+    static const DWORD USAGES[3][2] = {{USAGE_DEFAULT, 0}, {USAGE_DYNAMIC, CPU_WRITE}, {USAGE_STAGING, CPU_READ}};
+    DWORD desc[10] = {4, 4, 4, 1, 0x1C, USAGE_DEFAULT, BIND_SRV, 0, 0, 0}, layout, u;
+    for (u = 0; u < 3; u++) for (layout = 0; layout < 4; layout++) {
         void *made = (void *)0x11;
         DWORD answer;
+        desc[5] = USAGES[u][0];
+        desc[6] = desc[5] == USAGE_STAGING ? 0 : BIND_SRV;
+        desc[7] = USAGES[u][1];
         desc[9] = layout;
         answer = SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_3D1)(device, desc, NULL, &made);
         put("texture3d1");
+        put_value("usage", u);
         put_value("layout", layout);
         put_value("hr", answer);
         if (answer == 0) {
@@ -151,8 +173,8 @@ static void view(const char *name, DWORD maker, void *texture, const DWORD *desc
         return;
     }
     counts(made);
-    describe(made, VIEW_DESC, words - 1);
-    describe(made, VIEW_DESC1, words);
+    described(made, VIEW_DESC, words - 1, maker == DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, 0);
+    described(made, VIEW_DESC1, words, maker == DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, 1);
     queried("later", made, later);
     drop(made);
     done();
@@ -200,7 +222,7 @@ static void views(void) {
             SLOT(MAKE_VIEW, device, srv ? DEVICE3_CREATE_SHADER_RESOURCE_VIEW : DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, layers, NULL, &older);
             put("view.older");
             queried("later", older, srv ? &SRV1 : &RTV1);
-            describe(older, VIEW_DESC1, words);
+            described(older, VIEW_DESC1, words, srv, 1);
             drop(older);
             done();
         }
