@@ -370,6 +370,7 @@ PulseEvent@4
 QueryDepthSList@4
 QueryPerformanceCounter@4
 QueryPerformanceFrequency@4
+QueueUserAPC@12
 QueueUserWorkItem@12
 RaiseException@16
 ReadConsoleA@20
@@ -477,6 +478,7 @@ VirtualQuery@12
 VirtualQueryEx@16
 VirtualUnlock@8
 WaitForMultipleObjects@16
+WaitForMultipleObjectsEx@20
 WaitForSingleObject@8
 WaitForSingleObjectEx@12
 WaitForThreadpoolTimerCallbacks@8

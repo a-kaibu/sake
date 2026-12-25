@@ -23,6 +23,7 @@ sake::cases! {
         DefaultProperty = "IDispatch の既定の値を数か文字列にする VariantChangeType",
         DnlMarker = "DNL の印",
         ElementsMismatch = "持つものか大きさの違う要素の間の SafeArrayCopyData",
+        GenitiveFlag = "LOCALE_RETURN_GENITIVE_NAMES の VarBstrFromR8 (答えの終わりの文字が決まっていない)",
         GrayNot1x1 = "1x1 でない倍率の灰色の JPEG",
         JfifUnitsNotZero = "JFIF の解像度の単位が 0 (縦横の比だけ) でない JPEG",
         JpegNotEndingWithEoi = "圧縮のデータの後が EOI でない JPEG",

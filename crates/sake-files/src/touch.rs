@@ -43,7 +43,7 @@ impl<S: Store> Files<S> {
 
     /// この OS と利用者の、時刻の変え方を確かめてあるか。
     const fn touchable(&self) -> Answer<()> {
-        match (self.rules.manner, self.identity) {
+        match (self.rules.manner, self.own.identity) {
             (Manner::Xnu, _) => Err(Failure::Unmeasured(Case::Times)),
             (Manner::Linux, Identity { user: 0, .. }) => Err(Failure::Unmeasured(Case::Superuser)),
             (Manner::Linux, _) => Ok(()),
@@ -54,11 +54,11 @@ impl<S: Store> Files<S> {
     fn touch_node(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
         self.touchable()?;
         self.tree.plain(id)?;
-        if self.tree.node(id)?.owner.user != self.identity.user {
+        if self.tree.node(id)?.owner.user != self.own.identity.user {
             if touch != Touch::NOW {
                 return Err(Refusal::NotPermitted.into());
             }
-            self.tree.permit(id, self.identity, WRITE)?;
+            self.tree.permit(id, self.own.identity, WRITE)?;
         }
         self.tree.touch(id, touch)
     }
