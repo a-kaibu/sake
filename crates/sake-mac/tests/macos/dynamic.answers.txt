@@ -1,0 +1,52 @@
+case write
+run exit 3 68690a
+end
+case start
+run exit 25
+end
+case paths
+run exit 0 2f707269766174652f746d702f65786563757461626c655f706174683d2f707269766174652f746d702f
+end
+case status
+run exit 52
+end
+case exit
+run exit 7 68690a
+end
+case exit_now
+run exit 8
+end
+case errno
+run exit 9
+end
+case errno_stays
+run exit 9 68690a
+end
+case seek_pipe
+run exit 29
+end
+case open_missing
+run exit 2
+end
+case who
+run exit 2
+end
+case duplicates
+run exit 0 68690a68690a
+end
+case closed
+run exit 9
+end
+case sealed
+run signal 10 68690a
+end
+case guard
+run exit 1
+end
+case abort
+run signal 6 68690a
+end
+case stack_fail
+run signal 6 68690a
+end
+done

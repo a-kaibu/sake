@@ -371,6 +371,20 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u
         Named::Fail(error) => return ctx.fail(error, FALSE),
         Named::Raise(reply) => return Ok(reply),
     };
+    change_path(ctx, api, path, change)
+}
+
+/// 道筋 `path` を `change` で変える ([`change`] の名前を読んだ後)。
+///
+/// # 契約
+/// - 拒む: [`change`] の拒むもの
+/// - 後: [`change`] の答え @test(sake::guests folders::the_default_host_matches_windows) @test(sake::guests shfileop::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, HostPath, Change) -> Result<Reply, End>)]
+pub(super) fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
     if path.parts().is_empty() {
         // 根 (`C:\`、根が今のディレクトリなら `C:`) を作るのは、ゲームを動かす利用者の実機 (808、管理者の昇格無し) では
         // 在るディレクトリと同じ ERROR_ALREADY_EXISTS。CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED を返し、

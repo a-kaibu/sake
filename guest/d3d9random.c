@@ -5,19 +5,19 @@
  * 口やブロックだけが持つ物と、記録の途中の呼び出しが混ざる。一回ごとに、答えと、全ての口と、持っている物の参照の数を書く。
  * 列は決まった種から作るので、どこで動かしても同じ。
  */
+#define OUT_HELD 4096
 #include "d3d9target.h"
 
 enum { TEXTURES, VERTICES, INDICES, KINDS };
 /* 種類ごとの物の数・状態のブロックの数・据える段と流れの数・呼び出しの数。 */
 enum { EACH = 3, BLOCKS = 3, PLACES = 3, STEPS = 600 };
 
-/* 乱数 (線形合同法の上の桁)。 */
-static DWORD seed = 20251225;
+/* 一手。`place` は据える口、`empty` は NULL を据えるか、`made` は状態のブロックの種類。 */
+typedef struct {
+    DWORD act, kind, at, place, empty, verb, block, made;
+} OP;
 
-static DWORD roll(DWORD sides) {
-    seed = seed * 1664525 + 1013904223;
-    return (seed >> 16) % sides;
-}
+#include "sequence.h"
 
 /* 物と、このゲストが持つ参照の数。数が 0 でも、口かブロックが持てば物は残る。 */
 typedef struct {
@@ -31,12 +31,6 @@ static int recording;
 
 static DWORD release(void *object) {
     return SLOT(CALL0, object, D3D9_RELEASE)(object);
-}
-
-/* 据えられる物か NULL。持っていない物は消えたかもしれないので選ばない。 */
-static void *pick(DWORD kind) {
-    const HELD *thing = &things[kind][roll(EACH)];
-    return roll(4) == 0 || thing->held == 0 ? NULL : thing->object;
 }
 
 /* 口から取った物の番号。空は -、知らない物は ?。取った参照は手放す。 */
@@ -127,9 +121,11 @@ static void make(DWORD kind, DWORD to) {
     answer("make", kind * 16 + to, hr);
 }
 
-static void set(DWORD kind) {
-    DWORD at = roll(places(kind)), hr;
-    void *object = pick(kind);
+static void set(const OP *op) {
+    DWORD kind = op->kind, at = op->place, hr;
+    /* 持っていない物は消えたかもしれないので据えない。 */
+    const HELD *thing = &things[kind][op->at];
+    void *object = op->empty || thing->held == 0 ? NULL : thing->object;
     if (kind == TEXTURES) {
         hr = SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, at, (DWORD)object);
     } else if (kind == VERTICES) {
@@ -141,8 +137,8 @@ static void set(DWORD kind) {
 }
 
 /* 口から取った参照を、知っている物なら持ち続ける。 */
-static void take(DWORD kind) {
-    DWORD at = roll(places(kind)), to;
+static void take(DWORD kind, DWORD at) {
+    DWORD to;
     void *object = bound(kind, at);
     answer("take", kind * 16 + at, object != NULL);
     for (to = 0; object != NULL && to < EACH; to++) {
@@ -156,10 +152,10 @@ static void take(DWORD kind) {
     }
 }
 
-static void block_step(DWORD act, DWORD at) {
+static void block_step(DWORD act, DWORD at, DWORD made) {
     void **block = &blocks[at];
     if (*block == NULL) {
-        answer("block.create", at, SLOT(CALL2, dev, DEVICE9_CREATE_STATE_BLOCK)(dev, 1 + roll(3), (DWORD)block));
+        answer("block.create", at, SLOT(CALL2, dev, DEVICE9_CREATE_STATE_BLOCK)(dev, made, (DWORD)block));
     } else if (act == 0) {
         answer("block.release", at, release(*block));
         *block = NULL;
@@ -170,8 +166,7 @@ static void block_step(DWORD act, DWORD at) {
     }
 }
 
-static void record(void) {
-    DWORD at = roll(BLOCKS);
+static void record(DWORD at) {
     if (!recording) {
         recording = 1;
         answer("begin", 0, SLOT(CALL0, dev, DEVICE9_BEGIN_STATE_BLOCK)(dev));
@@ -185,38 +180,44 @@ static void record(void) {
     answer("end", at, SLOT(CALL1, dev, DEVICE9_END_STATE_BLOCK)(dev, (DWORD)&blocks[at]));
 }
 
-static void step(void) {
-    DWORD act = roll(16), kind = roll(KINDS), at = roll(EACH);
-    HELD *thing = &things[kind][at];
-    if (act < 6) {
-        set(kind);
-    } else if (act < 9) {
-        if (thing->held == 0) {
-            make(kind, at);
-        } else {
-            thing->held--;
-            answer("release", kind * 16 + at, release(thing->object));
-        }
-    } else if (act < 11) {
-        take(kind);
-    } else if (act < 15) {
-        block_step(roll(4), roll(BLOCKS));
-    } else {
-        record();
-    }
-    all();
+static void plan(OP *op) {
+    op->act = roll(16);
+    op->kind = roll(KINDS);
+    op->at = roll(EACH);
+    op->place = roll(places(op->kind));
+    op->empty = roll(4) == 0;
+    op->verb = roll(4);
+    op->block = roll(BLOCKS);
+    op->made = 1 + roll(3);
 }
 
-void entry(void) {
-    DWORD i, kind;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("d3d9random: start\r\n");
-    open_device(16, 16);
-    for (i = 0; i < STEPS; i++) {
-        step();
+static void run(const OP *op) {
+    HELD *thing = &things[op->kind][op->at];
+    if (op->act < 6) {
+        set(op);
+    } else if (op->act < 9) {
+        if (thing->held == 0) {
+            make(op->kind, op->at);
+        } else {
+            thing->held--;
+            answer("release", op->kind * 16 + op->at, release(thing->object));
+        }
+    } else if (op->act < 11) {
+        take(op->kind, op->place);
+    } else if (op->act < 15) {
+        block_step(op->verb, op->block, op->made);
+    } else {
+        record(op->block);
     }
+}
+
+static void fresh(void) {
+}
+
+static void drop(void) {
+    DWORD i, kind;
     if (recording) {
-        record();
+        record(0);
         all();
     }
     /* 口が最後に持つ物も消えるように、口を空にしてからブロックと物を手放す。 */
@@ -228,6 +229,7 @@ void entry(void) {
     for (i = 0; i < BLOCKS; i++) {
         if (blocks[i] != NULL) {
             d3d_release("block.release", blocks[i]);
+            blocks[i] = NULL;
         }
     }
     for (kind = 0; kind < KINDS; kind++) {
@@ -235,9 +237,15 @@ void entry(void) {
             for (; things[kind][i].held != 0; things[kind][i].held--) {
                 d3d_release("last.release", things[kind][i].object);
             }
+            things[kind][i].object = NULL;
         }
     }
+}
+
+void entry(void) {
+    begin("d3d9random");
+    open_device(16, 16);
+    play(1);
     close_device();
-    put("d3d9random: end\r\n");
-    ExitProcess(42);
+    finish("d3d9random");
 }

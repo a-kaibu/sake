@@ -3983,6 +3983,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "shfileop"
+about = "SHFileOperationA・SHFileOperationW の写す・移す・消す・名前を変える、の答えと残るファイルのゲスト (`guest/shfileop.c`)。"
+golden = true
+
+[[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
 golden = true
@@ -10181,7 +10186,7 @@ golden = true
 
 [[guest]]
 name = "gdipsynth"
-about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
 golden = true
 codepage = 1252
 behaviors = "none"

@@ -118,6 +118,8 @@ pub enum Call {
     Usage,
     /// times。
     Times,
+    /// sysinfo。
+    System,
     /// kill。
     Kill,
     /// getpgid。
@@ -228,15 +230,15 @@ pub enum Outcome {
     Block(Waits),
     /// `/proc/<番号>` の、プロセスの様子を書いたファイルを読む。
     Told(ToldRead),
+    /// 機械全体の様子 (sysinfo) を、番地に書く。全てのプロセスを知る側が答える。
+    System(u64),
 }
 
-/// `/proc/<番号>/cmdline` か `stat` の読み込み。
+/// `/proc` の、内容を OS の層が作るファイルの読み込み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ToldRead {
     /// 読む記述子。
     pub fd: i32,
-    /// 様子を読まれるプロセスの番号。
-    pub process: u32,
     /// 読む中身。
     pub told: Told,
     /// 内容の中の位置。
@@ -405,6 +407,23 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
     Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
 }
 
+/// `request` が sendfile なら、写す元の記述子。
+///
+/// # 契約
+/// - 後: sendfile と sendfile64 の二つ目の引数、他は `None` @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+#[must_use]
+pub(crate) const fn sent_from(abi: Abi, request: &Request) -> Option<i32> {
+    match numbers::numbered(abi, request.number) {
+        Some(Call::SendFile | Call::SendFile64) => {
+            let [_, from, ..] = request.arguments;
+            Some(low32(from).cast_signed())
+        }
+        Some(_) | None => None,
+    }
+}
+
 /// レジスタへ戻す答え。
 ///
 /// # 契約
@@ -562,6 +581,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let [code, ..] = first32.to_le_bytes();
                 return Ok(Outcome::Exit(code));
             }
+            Call::System => return Ok(Outcome::System(first)),
             Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
             Call::Clone => return clone(first32, second, third, fifth).map(Outcome::Spawn),
