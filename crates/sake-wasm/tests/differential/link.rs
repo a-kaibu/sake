@@ -208,7 +208,7 @@ fn a_miss_at_a_new_address_keeps_the_links() {
 /// 互いに 8 バイト以上離れた、つなぎの表の同じ所に落ちる `count` 個の番地 (`key` が同じ。CODE+0x40 から
 /// コードの領域の終わりの 8 バイト手前まで)。
 fn colliding(count: usize, key: fn(u32) -> u32) -> Vec<u32> {
-    let mut groups: std::collections::BTreeMap<u32, Vec<u32>> = std::collections::BTreeMap::new();
+    let mut groups: sake_ordered::BTreeMap<u32, Vec<u32>> = sake_ordered::BTreeMap::new();
     for at in CODE + 0x40..super::harness::DATA - 8 {
         let group = groups.entry(key(at)).or_default();
         if group.last().is_none_or(|last| at.wrapping_sub(*last) >= 8) {

@@ -1,7 +1,7 @@
 //! Arm64 のブロック: 持ち上げ・簡約・重複ロードの削減が、参照実行器 (sake-arm64) と止まり方・状態・メモリまで一致し、簡約の
 //! 前後が全ての入口の状態で同値である。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_arm64::exec::{fetch_decode, step};
 use sake_arm64::inst::Inst;

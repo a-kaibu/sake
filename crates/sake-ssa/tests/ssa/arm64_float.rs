@@ -1,6 +1,6 @@
 //! Arm64 の浮動小数点の命令一つずつのブロックが、値も FPSR の印も参照実行器 (sake-arm64) と同じで、普通の値なら抜けずに終わる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_arm64::exec::{fetch_decode, step};
 use sake_arm64::fp::{Control, Env, Precision, Status, multiply_add};

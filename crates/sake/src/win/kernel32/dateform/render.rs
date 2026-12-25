@@ -2,7 +2,7 @@
 
 use crate::win::kernel32::calendar::{Region, texts};
 use crate::win::kernel32::clock::month_length;
-use crate::win::kernel32::dostime::days_before;
+use sake_kernel32_core::files::dostime::days_before;
 
 /// 暦の表の種類: 元号の始まる年・元号・曜日 (月曜から)・曜日の短い名前・月・月の短い名前。
 const ERA_YEARS: usize = 3;

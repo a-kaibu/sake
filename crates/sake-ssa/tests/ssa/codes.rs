@@ -11,7 +11,7 @@ use super::harness::{CODE, case};
 #[test]
 fn vector_codes_tell_every_operation_apart() {
     let integers = sake_harness::SSE_INTEGER.map(|opcode| (0x66u8, opcode));
-    let mut codes = std::collections::BTreeMap::new();
+    let mut codes = sake_ordered::BTreeMap::new();
     let mut moved = Vec::new();
     for (prefix, opcode) in integers.into_iter().chain(sake_harness::SSE_CONVERSIONS) {
         let mut ram = case(0, 1).ram;
