@@ -67,6 +67,7 @@ static KERNEL: &[Api16] = &[
     own!("INITTASK", &[], init_task),
     own!("DOS3CALL", &[], |win, _, call| dos(win, call.thread)),
     thunk("GETPRIVATEPROFILESTRING", &[Far, Far, Far, Far, Word, Far], "GetPrivateProfileStringA"),
+    thunk("WRITEPRIVATEPROFILESTRING", &[Far, Far, Far, Far], "WritePrivateProfileStringA"),
 ];
 
 /// `module` の関数 `name`。
