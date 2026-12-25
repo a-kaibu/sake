@@ -824,6 +824,41 @@ static void flushes(void) {
     }
 }
 
+// 持ち主とグループを変える呼び出しの答えを並べる。
+static void owners(void) {
+#ifdef __i386__
+    word own = (word)call3(CALL_GETUID, 0, 0, 0), group = (word)call3(200, 0, 0, 0);
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "owned", 0101, 04755);
+    number("made", fd >= 0);
+    call3(94, (word)fd, 06755, 0);
+    number("keep", call3(212, (word) "owned", (word)-1, (word)-1));
+    described("owned", 0);
+    call3(94, (word)fd, 06745, 0);
+    number("self", call3(212, (word) "owned", own, group));
+    described("owned", 0);
+    number("other user", call3(212, (word) "owned", own + 1, (word)-1));
+    number("other group", call3(212, (word) "owned", (word)-1, group + 7));
+    number("descriptor", call3(207, (word)fd, own, (word)-1));
+    number("short", call3(182, (word) "owned", 0xffff, group));
+    number("short descriptor", call3(95, (word)fd, own, 0xffff));
+    number("link", call3(198, (word) "owned", (word)-1, (word)-1));
+    number("at", call5(298, (word)-100, (word) "owned", (word)-1, group, 0));
+    number("empty", call5(298, (word)fd, (word) "", (word)-1, (word)-1, 0x1000));
+    number("flags", call5(298, (word)-100, (word) "owned", (word)-1, (word)-1, 1));
+    number("missing", call3(212, (word) "nowhere", (word)-1, (word)-1));
+    number("system", call3(212, (word) "/", own, (word)-1));
+    number("closed", call3(207, 100, (word)-1, (word)-1));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    number("pipe", call3(207, (word)ends[0], own, group));
+    number("pipe other", call3(207, (word)ends[0], own + 1, (word)-1));
+    call3(10, (word) "owned", 0, 0);
+#else
+    number("closed", call5(54, 100, (word) "x", (word)-1, (word)-1, 0));
+    number("open closed", call3(55, 100, (word)-1, (word)-1));
+#endif
+}
+
 static void processes(void) {
     sword own = call3(CALL_GETPID, 0, 0, 0);
     sword pid = fork_process();
@@ -871,6 +906,7 @@ int start(word *stack) {
     else if (same(scene, "machine")) machine();
     else if (same(scene, "reports")) reports();
     else if (same(scene, "flushes")) flushes();
+    else if (same(scene, "owners")) owners();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
