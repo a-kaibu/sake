@@ -1,5 +1,6 @@
 //! 引数の拒み方の規則。全て Windows 実機 (guest/wicbitmap.golden・guest/wicedge.golden・guest/wicconvert.golden) で測った。
 
+use sake_save::Save;
 use sake_image::{Rect, Size, Turn};
 
 #[cfg(kani)]
@@ -137,13 +138,16 @@ impl Refusal {
 }
 
 /// 絵の源の種類。上に作った物が源に足す参照の数は、これで決まる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Kind {
     /// ビットマップ (写さないものと、遅れて写すものも)。
+    #[save(1)]
     Bitmap,
     /// 切り抜き。
+    #[save(2)]
     Clipper,
     /// 変換器・向きの変換・大きさの変換。
+    #[save(3)]
     Filter,
 }
 
@@ -341,14 +345,17 @@ impl Access {
 }
 
 /// 一つのビットマップの、今の据え付け。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) enum Locks {
     /// 無い。
     #[default]
+    #[save(1)]
     Free,
     /// 読むだけの据え付けの数。
-    Shared(core::num::NonZeroU32),
+    #[save(2)]
+    Shared(#[save(1)] core::num::NonZeroU32),
     /// 書く据え付けが一つ。
+    #[save(3)]
     Exclusive,
 }
 

@@ -521,7 +521,8 @@ impl Drawn {
 }
 
 /// 音の流れ (開いた出力装置) の識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct SoundStream(pub u32);
 
 /// PCM の形式。
@@ -536,13 +537,16 @@ pub struct SoundFormat {
 }
 
 /// 一サンプルの表し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum SoundSample {
     /// 0x80 を無音とする符号無しの 8 ビット。
+    #[save(1)]
     Unsigned8,
     /// 符号付きの 16 ビット (小さい端から)。
+    #[save(2)]
     Signed16,
     /// 1.0 を最大の振幅とする単精度の浮動小数点 (小さい端から)。範囲の外の値は、混ぜた後でホストが丸める。
+    #[save(3)]
     Float32,
 }
 

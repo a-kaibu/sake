@@ -1,5 +1,6 @@
 //! GDI+ の領域 (GpRegion) を作る・消す・問い合わせる関数。どの関数も最後のエラーを変えない (guest/gdippen.golden、guest/gdipgfx.golden)。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -28,12 +29,14 @@ pub static APIS: [Api; 7] = [
 const LIMITS: [Real; 4] = [Real::from_bits(0xca80_0000), Real::from_bits(0xca80_0000), Real::from_bits(0x4b00_0000), Real::from_bits(0x4b00_0000)];
 
 /// 領域。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Region {
     /// 限りの無い領域。
+    #[save(1)]
     Everything,
     /// 長方形 (x, y, 幅, 高さ)。作る関数は値を確かめない。
-    Rect([Real; 4]),
+    #[save(2)]
+    Rect(#[save(1)] [Real; 4]),
 }
 
 /// ポインタ `rect` の長方形の領域を作り、ポインタを `out` へ書く。数は `real` で読む。

@@ -22,30 +22,40 @@ mod startup;
 mod status;
 mod text;
 
+use sake_save::Save;
 use std::collections::{BTreeMap, BTreeSet};
 
 use sake::win::leaf::{Reads, enter};
 
 /// gdiplus の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Gdiplus {
     /// 起動の数から終了の数を引いた数。0 なら GDI+ は起きていない。
+    #[save(1)]
     pub(crate) running: u32,
     /// GdiplusStartup が渡して、まだ GdiplusShutdown に渡されていない印。
+    #[save(2)]
     pub(crate) tokens: BTreeSet<u32>,
     /// これまでに渡した印の数。
+    #[save(3)]
     pub(crate) made: u32,
     /// GdipAlloc が渡して、まだ GdipFree に渡されていないブロック。
+    #[save(4)]
     blocks: BTreeSet<u32>,
     /// 絵の画素と、色の並びを替えた貸し出しのために確保したブロック。
+    #[save(5)]
     pixels: BTreeSet<u32>,
     /// 絵の画素の持ち方。写しは同じ一つを分け合う。
+    #[save(6)]
     sheets: image::sheet::Sheets,
     /// 集まりに加えるファイルの読み込み (要求の番号ごとの、集まりのポインタ)。
+    #[save(7)]
     pub(crate) font_reads: BTreeMap<kome::IoId, u32>,
     /// ゲストに渡した物。
+    #[save(8)]
     objects: objects::Objects,
     /// 文字の滑らかさの既定 (`TextRenderingHint` の 0) の意味。まだ文章を置いていなければ `None`。
+    #[save(9)]
     system_hint: Option<text::Hint>,
 }
 

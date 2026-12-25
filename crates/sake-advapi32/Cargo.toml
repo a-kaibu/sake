@@ -12,12 +12,13 @@ description = "葉の DLL の advapi32 (レジストリ・セキュリティ・�
 flux-rs.workspace = true
 kome.workspace = true
 sake-cpu.workspace = true
+sake-save.workspace = true
 sake.workspace = true
-md-5.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+md-5.workspace = true
 proptest.workspace = true
 
 [lints]

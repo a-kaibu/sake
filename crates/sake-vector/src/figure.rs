@@ -2,6 +2,7 @@
 //!
 //! 楕円と角の丸い長方形は、四つの曲線と四つの線の輪郭になる (guest/d2dshape.golden の ellipse.*、guest/d2dgeom.golden の shape.*)。
 
+use sake_save::Save;
 use super::arc::{Arc, raised_quadratic};
 use super::cover::{Edges, moved, raised};
 use super::flat::{Mark, flattened};
@@ -18,50 +19,64 @@ mod proofs;
 pub type Point = [Real; 2];
 
 /// 輪郭の一つの線。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Piece {
     /// 点までの直線。
-    Line(Point),
+    #[save(1)]
+    Line(#[save(1)] Point),
     /// 二つの点に引かれて、終わりの点までの三次のベジェ。
-    Curve([Point; 3]),
+    #[save(2)]
+    Curve(#[save(1)] [Point; 3]),
 }
 
 /// 一続きの輪郭。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Contour {
     /// 始めの点。
+    #[save(1)]
     pub start: Point,
     /// 続く線。
+    #[save(2)]
     pub pieces: Vec<Piece>,
     /// 線ごとの旗。閉じる線の旗は最後の線の次。旗を置かない輪郭では空。
+    #[save(3)]
     pub marks: Vec<Flags>,
     /// 終わりを始めの点へつなぐか。
+    #[save(4)]
     pub closed: bool,
     /// 塗るか。
+    #[save(5)]
     pub filled: bool,
 }
 
 /// 輪郭を作った形。線を引くときの角と、線の縁の作り方が変わる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// 口が描いた道。
+    #[save(1)]
     Path,
     /// 長方形 (縁は渡された順)。
-    Rectangle(Edges),
+    #[save(2)]
+    Rectangle(#[save(1)] Edges),
     /// 角の丸い長方形か楕円。縁は小さい順で、半径は辺の半分まで。
-    Round(Edges, Point),
+    #[save(3)]
+    Round(#[save(1)] Edges, #[save(2)] Point),
 }
 
 /// 図形の輪郭の全て。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Outline {
     /// 巻き数が 0 でない所を塗るか。そうでなければ奇数の所を塗る。
+    #[save(1)]
     pub winding: bool,
     /// 作った形。
+    #[save(2)]
     pub kind: Kind,
     /// 次に足す線の旗。
+    #[save(3)]
     pub mark: Flags,
     /// 輪郭の並び。
+    #[save(4)]
     pub contours: Vec<Contour>,
 }
 

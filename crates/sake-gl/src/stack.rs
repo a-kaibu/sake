@@ -2,17 +2,21 @@
 //!
 //! 逆行列は要るときに作り、積み場の行列ごとに覚える。逆の無い行列では、その場所で前に作った逆行列がそのまま使われる。
 
+use sake_save::Save;
 use crate::error::GlError;
 use crate::matrix::Matrix;
 
 /// 積み場の一つの行列と、その場所で最後に作った逆行列。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 struct Held {
     /// 行列。
+    #[save(1)]
     matrix: Matrix,
     /// 最後に作った逆行列の転置。
+    #[save(2)]
     inverse: Matrix,
     /// `inverse` を作った後に行列が変わったか。
+    #[save(3)]
     changed: bool,
 }
 
@@ -22,11 +26,13 @@ impl Held {
 }
 
 /// 深さ `DEPTH` までの行列の積み場。今の行列がいつも一つある。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub struct Stack<const DEPTH: usize> {
     /// 今の行列の下に積んだもの。
+    #[save(1)]
     below: Vec<Held>,
     /// 今の行列。
+    #[save(2)]
     top: Held,
 }
 

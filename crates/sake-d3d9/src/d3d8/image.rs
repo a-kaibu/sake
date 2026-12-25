@@ -5,6 +5,7 @@
 //!   DEFAULT でない置き場所はどの旗も受ける。
 //! - 自分の中身を持つ面と立体の段: 面の外か空の矩形、Lock している面の Lock は行の幅と番地に 0 を書く。Lock していない面の Unlock は拒む。
 
+use sake_save::Save;
 use super::object::{Kind, Level};
 use super::texture::Layout;
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -74,21 +75,28 @@ pub(super) const fn packing(format: u32) -> Option<Packing> {
 }
 
 /// 面か立体の段の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Shape {
     /// 形式 (D3DFORMAT)。
+    #[save(1)]
     pub(super) format: u32,
     /// 使い道 (D3DUSAGE_*)。
+    #[save(2)]
     pub(super) usage: u32,
     /// 置き場所 (D3DPOOL)。
+    #[save(3)]
     pub(super) pool: u32,
     /// 標本の数 (D3DMULTISAMPLE_TYPE)。
+    #[save(4)]
     pub(super) samples: u32,
     /// 幅。
+    #[save(5)]
     pub(super) width: u32,
     /// 高さ。
+    #[save(6)]
     pub(super) height: u32,
     /// 奥行。面は 1。
+    #[save(7)]
     pub(super) depth: u32,
 }
 
@@ -164,26 +172,33 @@ impl Shape {
 }
 
 /// 画素の置き場所。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Place {
     /// CPU が Lock できる: ゲストのメモリの先頭の番地。
-    Guest(Va),
+    #[save(1)]
+    Guest(#[save(1)] Va),
     /// CPU が Lock できない色の面: [`Shape::rows`] の行を詰めた画素。
-    Host(Vec<u8>),
+    #[save(2)]
+    Host(#[save(1)] Vec<u8>),
     /// CPU が Lock できない深度の面: 画素ごとの、深度 (上の 24 ビット) とステンシル (下の 8 ビット)。
-    Depth(Vec<u32>),
+    #[save(3)]
+    Depth(#[save(1)] Vec<u32>),
 }
 
 /// 面かテクスチャの一つの段。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Image {
     /// 形。
+    #[save(1)]
     pub(super) shape: Shape,
     /// 画素。
+    #[save(2)]
     pub(super) place: Place,
     /// Lock しているか。
+    #[save(3)]
     pub(super) locked: bool,
     /// 描画が読む、ゲストのメモリの画素の写し。書き換えた所のある間は `None`。
+    #[save(4)]
     pub(super) seen: Option<Vec<u8>>,
 }
 
@@ -275,13 +290,16 @@ pub(super) struct Span {
 }
 
 /// 画素の範囲: 矩形と、立体の手前と奥 (面は 0 と 1)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Area {
     /// 矩形。
+    #[save(1)]
     pub(super) rect: Rect<u32>,
     /// 手前。
+    #[save(2)]
     pub(super) front: u32,
     /// 奥 (含まない)。
+    #[save(3)]
     pub(super) back: u32,
 }
 

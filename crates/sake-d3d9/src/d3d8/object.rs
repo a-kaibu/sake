@@ -6,6 +6,7 @@
 //! - テクスチャの段の面と立体の段の参照は、テクスチャの参照そのもの。
 //! - 装置が消えると、装置を持ち主とする物が全て消える。
 
+use sake_save::Save;
 use sake::win::args::ComObject;
 use std::collections::BTreeMap;
 
@@ -31,52 +32,69 @@ use sake::win::state;
 mod proofs;
 
 /// 一つのオブジェクト。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Object {
     /// 見せる参照の数。
+    #[save(1)]
     refs: u32,
     /// 参照の数に現れない留めの数。
+    #[save(2)]
     pins: u32,
     /// 参照のある間、参照を一つ取っている物。
+    #[save(3)]
     owner: Option<u32>,
     /// 私有のデータ。
+    #[save(4)]
     pub(super) private: BTreeMap<Guid, Vec<u8>>,
     /// 優先の度合い。
+    #[save(5)]
     pub(super) priority: u32,
     /// 種類と状態。
+    #[save(6)]
     pub(super) kind: Kind,
 }
 
 /// テクスチャ `texture` の `index` 番目の段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Level {
     /// テクスチャのオブジェクト。
+    #[save(1)]
     pub(super) texture: u32,
     /// 段の番号 (立方体では面の番号に段の数を掛けて段を足したもの)。
+    #[save(2)]
     pub(super) index: usize,
 }
 
 /// オブジェクトの種類。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Kind {
     /// IDirect3D8。
+    #[save(1)]
     Factory,
     /// IDirect3DDevice8。
-    Device(Box<Device>),
+    #[save(2)]
+    Device(#[save(1)] Box<Device>),
     /// IDirect3DSwapChain8。
-    Chain(Chain),
+    #[save(3)]
+    Chain(#[save(1)] Chain),
     /// 自分の中身を持つ IDirect3DSurface8。
-    Surface(Image),
+    #[save(4)]
+    Surface(#[save(1)] Image),
     /// テクスチャの段の IDirect3DSurface8。
-    Level(Level),
+    #[save(5)]
+    Level(#[save(1)] Level),
     /// 立体のテクスチャの段の IDirect3DVolume8。
-    Volume(Level),
+    #[save(6)]
+    Volume(#[save(1)] Level),
     /// IDirect3DTexture8・IDirect3DCubeTexture8・IDirect3DVolumeTexture8。
-    Texture(Texture),
+    #[save(7)]
+    Texture(#[save(1)] Texture),
     /// IDirect3DVertexBuffer8。
-    Vertices(Buffer),
+    #[save(8)]
+    Vertices(#[save(1)] Buffer),
     /// IDirect3DIndexBuffer8。
-    Indices(Buffer),
+    #[save(9)]
+    Indices(#[save(1)] Buffer),
 }
 
 /// COM のインターフェイス。

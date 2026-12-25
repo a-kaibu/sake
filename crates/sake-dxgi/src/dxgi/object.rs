@@ -7,6 +7,7 @@
 //!   工場、鎖の裏の面は鎖を持つ。
 //! - 文脈に結び付けた物は、見せる参照が 0 でも残る (内の参照)。
 
+use sake_save::Save;
 use sake::win::args::ComObject;
 use std::collections::BTreeMap;
 
@@ -34,49 +35,65 @@ use sake::win::ole32::com::{Interface, S_OK};
 use sake::win::state;
 
 /// オブジェクトの番号。ゲストのポインタではない (面が幾つもあるので)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub(crate) struct Id(u32);
 
 /// ゲストに見せる面 (仮想関数の表) の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Face {
     /// そのオブジェクトの主な面。
+    #[save(1)]
     Main,
     /// 主な面と違う番地の IUnknown。
+    #[save(2)]
     Unknown,
     /// 装置の IDXGIDevice3。
+    #[save(3)]
     DxgiDevice,
     /// 資源と見え方の IDXGIResource1。
+    #[save(4)]
     DxgiResource,
     /// 資源と見え方の IDXGISurface2。
+    #[save(5)]
     DxgiSurface,
     /// 文脈の ID3DUserDefinedAnnotation。
+    #[save(6)]
     Annotation,
     /// バッファの ID3D10Buffer。
+    #[save(7)]
     D3d10Buffer,
 }
 
 /// オブジェクトの種類と状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) enum Kind {
     /// IDXGIFactory2。
+    #[save(1)]
     Factory {
         /// CreateDXGIFactory1 の工場か (CreateDXGIFactory の工場は IDXGIFactory1 に答えない)。
+        #[save(1)]
         first: bool,
     },
     /// IDXGIAdapter2。
+    #[save(2)]
     Adapter {
         /// 列挙の番号。
+        #[save(1)]
         index: usize,
     },
     /// IDXGIOutput。
+    #[save(3)]
     Output,
     /// IDXGISwapChain3。
-    SwapChain(Box<Chain>),
+    #[save(4)]
+    SwapChain(#[save(1)] Box<Chain>),
     /// ID3D11Device3。
-    Device(Box<Device>),
+    #[save(5)]
+    Device(#[save(1)] Box<Device>),
     /// ID3D11DeviceChild。
-    Child(Child),
+    #[save(6)]
+    Child(#[save(1)] Child),
 }
 
 /// QueryInterface の答えを決める、オブジェクトの形。
@@ -243,21 +260,28 @@ impl Kind {
 }
 
 /// 一つのオブジェクト。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Object {
     /// 見せる参照の数。
+    #[save(1)]
     refs: u32,
     /// 内の参照の数 (文脈の結び付き・見え方の資源・装置の文脈)。
+    #[save(2)]
     holds: u32,
     /// 見せる参照がある間、見せる参照を持つ相手 (二つ持てば二度並べる)。
+    #[save(3)]
     parents: Vec<Id>,
     /// 生きている間、内の参照を持つ相手。
+    #[save(4)]
     held: Vec<Id>,
     /// 今ある面の番地。
+    #[save(5)]
     faces: BTreeMap<Face, u32>,
     /// 付けたデータ。
+    #[save(6)]
     pub(super) private: Private,
     /// 種類と状態。
+    #[save(7)]
     pub(crate) kind: Kind,
 }
 
@@ -272,13 +296,16 @@ impl Object {
 }
 
 /// オブジェクトの表。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Objects {
     /// 番号からオブジェクトへ。
+    #[save(1)]
     all: BTreeMap<Id, Object>,
     /// 面の番地からオブジェクトの番号へ。
+    #[save(2)]
     faces: BTreeMap<u32, Id>,
     /// 次に渡す番号。
+    #[save(3)]
     next: u32,
 }
 

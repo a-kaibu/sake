@@ -3,6 +3,7 @@
 //! 機械の族はいくらでも借りて返せるが、渡した書体の族は借りの数を持つ (集まりが一つ、名前で探すたびと写すたびに一つ)。0 になった族を Windows は
 //! 空けるので、sake は表から外し、後で使えば [`GdiplusCase::UnknownObject`] で止まる。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use sake::end::End;
@@ -28,46 +29,58 @@ const ENGLISH: u16 = 0x409;
 const JAPANESE: u16 = 0x411;
 
 /// 渡した書体の族の、一つの言語の名前。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Title {
     /// 言語。
+    #[save(1)]
     language: u16,
     /// 名前。
+    #[save(2)]
     units: Vec<u16>,
 }
 
 /// 渡した書体の族。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Given {
     /// 言語ごとの名前 (名前表の順、空でない)。
+    #[save(1)]
     titles: Vec<Title>,
     /// 寸法。
+    #[save(2)]
     cells: Cells,
     /// 借りの数。0 にはならない。
+    #[save(3)]
     holds: u32,
     /// 書体のファイル。
+    #[save(4)]
     font: Rc<FontFile>,
     /// ファイルの中の面の番号。
+    #[save(5)]
     index: usize,
     /// ファイルから加えて、まだ寸法を使っていない (初めて使う関数が最後のエラーを 0 にする)。
+    #[save(6)]
     unread: bool,
 }
 
 /// 書体の族。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) enum Family {
     /// 機械の族。
-    Machine(&'static Listed),
+    #[save(1)]
+    Machine(#[save(1)] &'static Listed),
     /// 渡した書体の族。
-    Given(Given),
+    #[save(2)]
+    Given(#[save(1)] Given),
 }
 
 /// 族の集まり。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Save)]
 pub(crate) struct Collection {
     /// 渡した書体の族のポインタ (加えた順)。
+    #[save(1)]
     given: Vec<u32>,
     /// 機械の族も持つか。
+    #[save(2)]
     installed: bool,
 }
 

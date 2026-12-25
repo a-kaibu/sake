@@ -1,5 +1,6 @@
 //! 描画の文脈 (wglCreateContext など) と、スレッドごとの今の文脈。全て Windows 実機 (guest/wglctx.golden) で測った。
 
+use sake_save::Save;
 use kome::{Resource, ThreadId};
 use sake_gl::context::Context;
 use sake_gl::enable::Mask;
@@ -37,7 +38,8 @@ const ENDED_DC: WinError = WinError::code::<2004>();
 pub(super) const FIRST_CONTEXT: u32 = 0x0001_0000;
 
 /// 描画の文脈のハンドル (HGLRC)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub(crate) struct Hglrc(pub(crate) u32);
 
 
@@ -50,26 +52,33 @@ impl FromArg for Hglrc {
 }
 
 /// 覚えている文脈。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Held {
     /// 作ったときの画素の形式。
+    #[save(1)]
     format: Number,
     /// メモリ DC で作ったか。
+    #[save(2)]
     memory: bool,
     /// リストとテクスチャを共にする組 (組を始めた文脈のハンドル)。
+    #[save(3)]
     group: Hglrc,
     /// 状態。初めて今のものにしたときに、その描く先の大きさで作る。
+    #[save(4)]
     state: Option<Box<Context>>,
 }
 
 /// スレッドの今の文脈と DC。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Current {
     /// 文脈。
+    #[save(1)]
     context: Hglrc,
     /// wglMakeCurrent に渡した DC。
+    #[save(2)]
     dc: Hgdi,
     /// その DC の描く先。
+    #[save(3)]
     target: Target,
 }
 

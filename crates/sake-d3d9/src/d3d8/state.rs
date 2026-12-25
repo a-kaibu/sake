@@ -3,6 +3,7 @@
 //! 全ての状態を一つの表 ([`State`]) に語の並びで持つ。状態の塊 ([`super::block`]) は同じ形の表を覚えて戻すだけになる。初めの値は
 //! Windows 実機 (guest/d3d8state.golden) から build/d3d8.rs が作った表と、行列なら単位行列、他は 0。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use super::D3d8;
@@ -33,39 +34,55 @@ const ZEROS: [u32; 17] = [0; 17];
 const NO_PALETTE: [u32; 1] = [0xFFFF];
 
 /// 状態の番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(super) enum Key {
     /// 描画の状態。
-    Render(u32),
+    #[save(1)]
+    Render(#[save(1)] u32),
     /// 段と、テクスチャの段の状態。
-    Stage(u32, u32),
+    #[save(2)]
+    Stage(#[save(1)] u32, #[save(2)] u32),
     /// 変換の行列。
-    Transform(u32),
+    #[save(3)]
+    Transform(#[save(1)] u32),
     /// 材質。
+    #[save(4)]
     Material,
     /// ビューポート。
+    #[save(5)]
     Viewport,
     /// 光。
-    Light(u32),
+    #[save(6)]
+    Light(#[save(1)] u32),
     /// 光を点けているか。
-    LightOn(u32),
+    #[save(7)]
+    LightOn(#[save(1)] u32),
     /// 切り取りの面。
-    Plane(u32),
+    #[save(8)]
+    Plane(#[save(1)] u32),
     /// 段のテクスチャ (オブジェクト)。
-    Texture(u32),
+    #[save(9)]
+    Texture(#[save(1)] u32),
     /// 頂点の流れ (オブジェクトと、頂点の間のバイト数)。
-    Stream(u32),
+    #[save(10)]
+    Stream(#[save(1)] u32),
     /// 番号のバッファ (オブジェクトと、足す番号)。
+    #[save(11)]
     Indices,
     /// 頂点シェーダーの番号か、頂点の形。
+    #[save(12)]
     VertexShader,
     /// 画素シェーダーの番号。
+    #[save(13)]
     PixelShader,
     /// 頂点シェーダーの定数。
-    VertexConstant(u32),
+    #[save(14)]
+    VertexConstant(#[save(1)] u32),
     /// 画素シェーダーの定数。
-    PixelConstant(u32),
+    #[save(15)]
+    PixelConstant(#[save(1)] u32),
     /// 今のパレットの番号。
+    #[save(16)]
     Palette,
 }
 
@@ -147,11 +164,13 @@ impl Key {
 pub(super) type Values = BTreeMap<Key, Vec<u32>>;
 
 /// 装置の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct State {
     /// 据えた値。無い番号は初めの値。
+    #[save(1)]
     pub(super) values: Values,
     /// 記録している塊の値 (BeginStateBlock から EndStateBlock まで)。
+    #[save(2)]
     pub(super) recording: Option<Values>,
 }
 

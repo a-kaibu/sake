@@ -13,6 +13,7 @@ mod proofs;
 mod scripts;
 mod spread;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -116,17 +117,22 @@ struct Laid {
 }
 
 /// 意味の決まった文字の滑らかさ (`TextRenderingHint` の 1 から 5)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Hint {
     /// SingleBitPerPixelGridFit。
+    #[save(1)]
     Solid,
     /// SingleBitPerPixel。
+    #[save(2)]
     Bare,
     /// AntiAliasGridFit。
+    #[save(3)]
     Fitted,
     /// AntiAlias。
+    #[save(4)]
     Fine,
     /// ClearTypeGridFit。
+    #[save(5)]
     Color,
 }
 

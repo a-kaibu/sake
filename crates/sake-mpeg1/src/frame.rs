@@ -1,12 +1,15 @@
 //! 復号した絵: 輝度と、縦横半分の色差の面。マクロブロック (16x16) の単位で描き、見せる大きさは [`Size`] が持つ。
 
+use sake_save::Save;
 use crate::Broken;
 use crate::motion::Halves;
 
 /// 絵の見せる大きさ (画素)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Size {
+    #[save(1)]
     width: u16,
+    #[save(2)]
     height: u16,
 }
 
@@ -67,20 +70,26 @@ impl Size {
 }
 
 /// 一つの面 (輝度か色差)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Plane {
     /// 一行のバイト数 (マクロブロックの数の倍数)。
+    #[save(1)]
     stride: usize,
     /// 上の行から。
+    #[save(2)]
     pixels: Vec<u8>,
 }
 
 /// 復号した絵。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Frame {
+    #[save(1)]
     size: Size,
+    #[save(2)]
     y: Plane,
+    #[save(3)]
     blue: Plane,
+    #[save(4)]
     red: Plane,
 }
 

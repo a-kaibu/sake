@@ -1,11 +1,13 @@
 //! kernel.appcore (アプリのモデル) の関数。
 
+use sake_save::Save;
+
 pub mod cases;
 pub(super) mod policy;
 
 /// kernel.appcore の状態 (プロセスごと。`sake_windows::leaves` が持つ)。kernel.appcore の関数は自分の状態を持たず、
 /// 触れるのはプロセスの核だけであることを、空の型で表す。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Appcore;
 
 sake::win::leaf::leaf!(Appcore, Appcore);

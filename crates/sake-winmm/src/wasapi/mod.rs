@@ -16,6 +16,7 @@ mod proofs;
 mod stream;
 pub mod vtables;
 
+use sake_save::Save;
 use sake::win::args::ComObject;
 use std::collections::BTreeMap;
 
@@ -39,21 +40,27 @@ const E_NOINTERFACE: u32 = 0x8000_4002;
 const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// 音の終端のオブジェクト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 enum Thing {
     /// 終端を列挙する物。
+    #[save(1)]
     Enumerator,
     /// 終端の集まり (一つの終端か、空)。
-    Collection(Option<u32>),
+    #[save(2)]
+    Collection(#[save(1)] Option<u32>),
     /// 出力の終端 (読む・書く・読み書きの使い方ごとの、開いた名前の項目)。
-    Device([Option<u32>; 3]),
+    #[save(3)]
+    Device(#[save(1)] [Option<u32>; 3]),
     /// 終端の名前の項目。
+    #[save(4)]
     Store,
     /// 共有モードのクライアント。
+    #[save(5)]
     Client,
     /// クライアント `0` の出力の面。
-    Render(u32),
+    #[save(6)]
+    Render(#[save(1)] u32),
 }
 
 /// 測ったインターフェイス。
@@ -193,21 +200,28 @@ impl Thing {
 }
 
 /// 音の終端のオブジェクトの全て。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Audio {
     /// 主なポインタからオブジェクトへ。
+    #[save(1)]
     things: Counted<Thing>,
     /// もう一つのポインタから主なポインタへ。
+    #[save(2)]
     seconds: BTreeMap<u32, u32>,
     /// クライアントから、用意した流れへ。
+    #[save(3)]
     streams: BTreeMap<u32, Stream>,
     /// プロセスに一つの、終端を列挙する物。
+    #[save(4)]
     enumerator: Option<u32>,
     /// 混ぜる形式を尋ねたことがあるか。
+    #[save(5)]
     mixed: bool,
     /// 流れを用意したことがあるか。
+    #[save(6)]
     prepared: bool,
     /// 区画を貸したままの Reset を断ったことがあるか。
+    #[save(7)]
     pending: bool,
 }
 

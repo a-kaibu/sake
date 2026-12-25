@@ -1,5 +1,6 @@
 //! oleaut32 の関数と、その状態。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -19,8 +20,9 @@ mod variant;
 mod work;
 
 /// oleaut32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Oleaut32 {
+    #[save(1)]
     pub(crate) pictures: picture::Pictures,
 }
 

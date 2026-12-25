@@ -1,5 +1,6 @@
 //! シェーダと頂点の並び (ID3D11InputLayout) を作り、文脈に結び付ける方法。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use sake::win::args::{ComObject, DataLength};
@@ -34,26 +35,33 @@ const MOST_ELEMENTS: u32 = 32;
 const LONGEST_NAME: usize = 256;
 
 /// 作ったシェーダ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Shader {
     /// 段。
+    #[save(1)]
     pub(crate) stage: Stage,
     /// 実行できる命令。答えを確かめていない命令があれば `None` (描くときに止まる)。
+    #[save(2)]
     pub(super) code: Option<Rc<Recipe>>,
 }
 
 /// 頂点の並びの、入力のレジスタに写す一つの要素。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Place {
     /// 入力のレジスタ。
+    #[save(1)]
     pub(super) register: usize,
     /// DXGI_FORMAT。
+    #[save(2)]
     pub(super) format: u32,
     /// 頂点バッファの口。
+    #[save(3)]
     pub(super) slot: u32,
     /// 頂点の中の位置。
+    #[save(4)]
     pub(super) offset: u32,
     /// D3D11_INPUT_CLASSIFICATION。
+    #[save(5)]
     pub(super) class: u32,
 }
 

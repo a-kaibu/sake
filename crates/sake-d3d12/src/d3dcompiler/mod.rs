@@ -23,6 +23,7 @@ mod reflect;
 pub(crate) mod task;
 pub mod vtables;
 
+use sake_save::Save;
 use sake::win::leaf::Continues;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -32,11 +33,13 @@ use sake::win::ole32::com::Counted;
 use self::blob::Blob;
 
 /// d3dcompiler_47.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct D3dcompiler {
     /// 作った ID3DBlob。
+    #[save(1)]
     blobs: Counted<Blob>,
     /// 作った反映。
+    #[save(2)]
     reflections: reflect::Reflections,
 }
 

@@ -2,17 +2,21 @@
 //!
 //! 大きさと仲間は Direct3D 11 の仕様の表。歩幅は実機 (guest/d3d11use.golden・guest/d3d11swap.golden)。
 
+use sake_save::Save;
 use super::formats::support;
 
 /// 単位の覆う画素。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum Block {
     /// 1 画素。
+    #[save(1)]
     Texel,
     /// 横に並ぶ 2 画素 (緑だけを画素ごとに持つ形)。
+    #[save(2)]
     Pair,
     /// 4x4 画素 (圧縮した形)。
+    #[save(3)]
     Square,
 }
 
@@ -33,12 +37,14 @@ impl Block {
 }
 
 /// 画素の並びの単位。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) struct Unit {
     /// 単位のバイト数。
+    #[save(1)]
     pub(crate) bytes: u32,
     /// 単位の覆う画素。
+    #[save(2)]
     pub(crate) block: Block,
 }
 

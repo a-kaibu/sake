@@ -4,6 +4,7 @@
 //! - 名前は `/` ごとの区切りの並びで、初めの区切りから一つずつ読んで探す。後の区切りの誤りは、前の区切りが見つかるまで答えにならない。
 //! - 区切りは、番目 `[n]` か `[*]` (前か後ろに一つ)・言葉か `{型=値}`・空の `{}` (幾つでも)・使わない余り。`\` は次の文字をそのままにする。
 
+use sake_save::Save;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -47,14 +48,17 @@ pub enum Miss {
 }
 
 /// 読み手の指す所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Place {
     /// 塊の並びの全体。
+    #[save(1)]
     Whole,
     /// 番目の塊。
-    Entry(usize),
+    #[save(2)]
+    Entry(#[save(1)] usize),
     /// 番目の塊の中の XMP。
-    Xmp(usize),
+    #[save(3)]
+    Xmp(#[save(1)] usize),
 }
 
 /// 見つかったもの。

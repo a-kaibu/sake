@@ -1,5 +1,6 @@
 //! 資源 (ID3D11Buffer・ID3D11Texture1D・ID3D11Texture2D・ID3D11Texture3D) の状態と、説明を尋ねる方法。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Number, SingleBits};
 use super::Kind as Child;
@@ -16,16 +17,20 @@ use sake::win::ole32::com::S_OK;
 use sake::win::state;
 
 /// 使い方 (D3D11_USAGE)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum Usage {
     /// D3D11_USAGE_DEFAULT。
+    #[save(1)]
     Default,
     /// D3D11_USAGE_IMMUTABLE。
+    #[save(2)]
     Immutable,
     /// D3D11_USAGE_DYNAMIC。
+    #[save(3)]
     Dynamic,
     /// D3D11_USAGE_STAGING。
+    #[save(4)]
     Staging,
 }
 
@@ -68,50 +73,69 @@ pub(crate) const MISC_STRUCTURED: u32 = 0x40;
 pub(crate) const NORMAL: u32 = 0x7800_0000;
 
 /// 次元 (値は D3D11_RESOURCE_DIMENSION)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Shape {
     /// ID3D11Buffer。
+    #[save(1)]
     Buffer,
     /// ID3D11Texture1D。
+    #[save(2)]
     Line,
     /// ID3D11Texture2D。
+    #[save(3)]
     Plane,
     /// ID3D11Texture3D。
+    #[save(4)]
     Volume,
 }
 
 /// 資源。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Resource {
     /// 次元。
+    #[save(1)]
     pub(crate) shape: Shape,
     /// GetDesc の書く語。
+    #[save(2)]
     pub(crate) desc: Vec<u32>,
     /// 形 (DXGI_FORMAT、バッファは 0)。
+    #[save(3)]
     pub(crate) format: u32,
     /// 画素の単位 (バッファは 1 バイト)。
+    #[save(4)]
     pub(crate) unit: Unit,
     /// 段の数 (`levels` の長さ)。
+    #[save(5)]
     pub(crate) mips: u32,
     /// 枚の数。
+    #[save(6)]
     pub(crate) array: u32,
     /// 画素ごとの標本の数。
+    #[save(7)]
     pub(crate) samples: u32,
     /// 使い方。
+    #[save(8)]
     pub(crate) usage: Usage,
     /// 結び先の旗。
+    #[save(9)]
     pub(crate) bind: u32,
     /// CPU の触り方の旗。
+    #[save(10)]
     pub(crate) cpu: u32,
     /// その他の旗。
+    #[save(11)]
     pub(crate) misc: u32,
     /// 追い出しの優先度 (DXGI_RESOURCE_PRIORITY)。
+    #[save(12)]
     pub(crate) priority: u32,
     /// 使う段の下限 (単精度のビットの並び)。
+    #[save(13)]
     pub(crate) floor: u32,
     /// 段の並び。
+    #[save(14)]
     pub(crate) levels: Vec<Level>,
     /// 中身。
+    #[save(15)]
     pub(crate) memory: Memory,
 }
 

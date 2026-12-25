@@ -13,6 +13,7 @@ flux-rs.workspace = true
 weezl.workspace = true
 zlib-rs.workspace = true
 zune-jpeg.workspace = true
+sake-save.workspace = true
 
 [dev-dependencies]
 # 試験が照らす超越関数の値 (どの目標でも同じビット。ホストの libm は clippy.toml が禁じる)。

@@ -1,6 +1,7 @@
 //! 文脈の状態。glPushAttrib の組 ([`Group`]) ごとに型を分け、積むときも戻すときも組の型のまま写す。
 //! 新しい欄はどれかの組の型に置くしかないので、戻し忘れは書けない。
 
+use sake_save::Save;
 use crate::enable::{Enables, Group, Mask};
 use crate::error::GlError;
 use crate::fog::Fog;
@@ -11,95 +12,124 @@ use crate::pixel::Transfer;
 use crate::raster::Raster;
 
 /// 今の値 (GL_CURRENT_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Current {
     /// 色。
+    #[save(1)]
     pub color: [f32; 4],
     /// 色の番号。
+    #[save(2)]
     pub index: f32,
     /// 法線。
+    #[save(3)]
     pub normal: [f32; 3],
     /// テクスチャの座標。
+    #[save(4)]
     pub coords: [f32; 4],
     /// 辺の印 (glEdgeFlag のバイトのまま。0 でなければ辺)。
+    #[save(5)]
     pub edge: u8,
     /// ラスタの位置。
+    #[save(6)]
     pub raster: Raster,
 }
 
 /// 線 (GL_LINE_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Line {
     /// 太さ。
+    #[save(1)]
     pub width: f32,
     /// 破線の繰り返し (1 から 255)。
+    #[save(2)]
     pub factor: u8,
     /// 破線の模様。
+    #[save(3)]
     pub pattern: u16,
 }
 
 /// 多角形 (GL_POLYGON_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Polygon {
     /// 描かない面。
+    #[save(1)]
     pub cull: Face,
     /// 表の回り。
+    #[save(2)]
     pub front: Winding,
     /// 表と裏の描き方。
+    #[save(3)]
     pub modes: [PolygonMode; 2],
     /// 奥行きのずれの傾きの係数。
+    #[save(4)]
     pub offset_factor: f32,
     /// 奥行きのずれの定数の係数。
+    #[save(5)]
     pub offset_units: f32,
 }
 
 /// 奥行きの面 (GL_DEPTH_BUFFER_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct DepthBuffer {
     /// 比べ方。
+    #[save(1)]
     pub compare: Compare,
     /// 書くか (glDepthMask のバイトのまま。0 でなければ書く)。
+    #[save(2)]
     pub write: u8,
     /// 消す値 (倍精度のまま覚える)。
+    #[save(3)]
     pub clear: f64,
 }
 
 /// ステンシルの面 (GL_STENCIL_BUFFER_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct StencilBuffer {
     /// 比べ方。
+    #[save(1)]
     pub compare: Compare,
     /// 比べる値。
+    #[save(2)]
     pub reference: u8,
     /// 比べるビット。
+    #[save(3)]
     pub mask: u8,
     /// 比べに負けた・奥行きに負けた・両方に勝ったときの書き換え方。
+    #[save(4)]
     pub operations: [StencilOp; 3],
     /// 書くビット。
+    #[save(5)]
     pub write: u8,
     /// 消す値。
+    #[save(6)]
     pub clear: u8,
 }
 
 /// 窓 (GL_VIEWPORT_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Viewport {
     /// 左下と大きさ。
+    #[save(1)]
     pub area: Area,
     /// 手前と奥の奥行き。
+    #[save(2)]
     pub depth: [f32; 2],
 }
 
 /// 左下と大きさ (glViewport・glScissor)。大きさは負にならない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Area {
     /// 左。
+    #[save(1)]
     pub x: i32,
     /// 下。
+    #[save(2)]
     pub y: i32,
     /// 幅。
+    #[save(3)]
     pub width: u32,
     /// 高さ。
+    #[save(4)]
     pub height: u32,
 }
 
@@ -130,38 +160,51 @@ impl Area {
 }
 
 /// 色の面 (GL_COLOR_BUFFER_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct ColorBuffer {
     /// glDrawBuffer。
+    #[save(1)]
     pub draw: Side,
     /// アルファの比べ方と値。
+    #[save(2)]
     pub alpha: (Compare, f32),
     /// 混ぜる係数。
+    #[save(3)]
     pub blend: (SourceFactor, DestFactor),
     /// ビットの演算。
+    #[save(4)]
     pub logic: LogicOp,
     /// 書く成分 (glColorMask のバイトのまま。0 でなければ書く)。
+    #[save(5)]
     pub mask: [u8; 4],
     /// 書く色の番号のビット。
+    #[save(6)]
     pub index_mask: u32,
     /// 消す色。
+    #[save(7)]
     pub clear: [f32; 4],
     /// 消す色の番号。
+    #[save(8)]
     pub clear_index: f32,
 }
 
 /// 品質の望み (glHint)。対象ごとに一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Hints {
     /// GL_PERSPECTIVE_CORRECTION_HINT。
+    #[save(1)]
     perspective: HintMode,
     /// GL_POINT_SMOOTH_HINT。
+    #[save(2)]
     point: HintMode,
     /// GL_LINE_SMOOTH_HINT。
+    #[save(3)]
     line: HintMode,
     /// GL_POLYGON_SMOOTH_HINT。
+    #[save(4)]
     polygon: HintMode,
     /// GL_FOG_HINT。
+    #[save(5)]
     fog: HintMode,
 }
 
@@ -201,47 +244,67 @@ impl Hints {
 }
 
 /// 組ごとの状態。glPushAttrib が写して積む。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Groups {
     /// 機能の入り切り。
+    #[save(1)]
     pub enables: Enables,
     /// 今の値。
+    #[save(2)]
     pub current: Current,
     /// 点の大きさ (GL_POINT_BIT)。
+    #[save(3)]
     pub point_size: f32,
     /// 線。
+    #[save(4)]
     pub line: Line,
     /// 多角形。
+    #[save(5)]
     pub polygon: Polygon,
     /// 面の中の色 (GL_LIGHTING_BIT)。
+    #[save(6)]
     pub shade: Shade,
     /// 光と材質 (GL_LIGHTING_BIT)。
+    #[save(7)]
     pub lighting: Lighting,
     /// 霧 (GL_FOG_BIT)。
+    #[save(8)]
     pub fog: Fog,
     /// 画像の画素の変え方 (GL_PIXEL_MODE_BIT)。
+    #[save(9)]
     pub transfer: Transfer,
     /// 奥行きの面。
+    #[save(10)]
     pub depth: DepthBuffer,
     /// 累積の面を消す値 (GL_ACCUM_BUFFER_BIT)。
+    #[save(11)]
     pub clear_accum: [f32; 4],
     /// ステンシルの面。
+    #[save(12)]
     pub stencil: StencilBuffer,
     /// 窓。
+    #[save(13)]
     pub viewport: Viewport,
     /// 切り取る面の、目の座標の式 (GL_TRANSFORM_BIT)。
+    #[save(14)]
     pub planes: [[f32; 4]; 6],
     /// 読む面 (GL_PIXEL_MODE_BIT)。
+    #[save(15)]
     pub read: Side,
     /// 行列の種類 (GL_TRANSFORM_BIT)。
+    #[save(16)]
     pub matrix: MatrixMode,
     /// 色の面。
+    #[save(17)]
     pub color: ColorBuffer,
     /// 望み (GL_HINT_BIT)。[`HintTarget::ALL`] の並び。
+    #[save(18)]
     pub hints: Hints,
     /// 切り抜きの矩形 (GL_SCISSOR_BIT)。
+    #[save(19)]
     pub scissor: Area,
     /// 多角形の模様 (GL_POLYGON_STIPPLE_BIT)。下からの行ごとに、左の画素が下のビット。
+    #[save(20)]
     pub stipple: [u32; 32],
 }
 

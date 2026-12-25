@@ -11,6 +11,7 @@ mod manage;
 pub mod run;
 mod script;
 
+use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use std::collections::BTreeMap;
 
@@ -66,42 +67,52 @@ const ERROR: u32 = 1;
 const SUGGEST_TAG: u32 = 0x0001_0000;
 
 /// 駆動部の扱う形式の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Tag {
     /// dwFormatTag。
+    #[save(1)]
     tag: u32,
     /// cbFormatSize。
+    #[save(2)]
     size: u32,
 }
 
 /// 足した駆動部。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Added {
     /// 知らせの受け手。
+    #[save(1)]
     whom: Whom,
     /// 全てのプロセスの駆動部か (偽ならこのプロセスだけ)。
+    #[save(2)]
     global: bool,
     /// fdwSupport。
+    #[save(3)]
     support: u32,
     /// 形式の種類。番号の順。
+    #[save(4)]
     tags: Vec<Tag>,
 }
 
 /// 開いた、足した駆動部。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct OpenOwn {
     /// 足した順の番号。
+    #[save(1)]
     serial: u32,
     /// dwDriverId が DRV_OPEN の答えの受け手。
+    #[save(2)]
     whom: Whom,
 }
 
 /// 足した駆動部で開いた流れ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct OwnFlow {
     /// 開いた流れ。
+    #[save(1)]
     begun: Begun,
     /// 用意した頭の番地から、そのときの番地と大きさへ。
+    #[save(2)]
     prepared: BTreeMap<u32, Buffers>,
 }
 

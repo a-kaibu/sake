@@ -2,6 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/wicconvert.golden・guest/wicedge.golden) で測った。どれも一度だけ初期化でき、断った初期化は何も残さない。
 
+use sake_save::Save;
 use sake_image::{Rect, Turn};
 
 use super::Windowscodecs;
@@ -52,34 +53,42 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
 };
 
 /// 初期化した切り抜き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Clipper {
     /// 源 (参照を一つ持つ)。
+    #[save(1)]
     pub(super) source: u32,
     /// 源の中の矩形。
+    #[save(2)]
     pub(super) rect: Rect,
 }
 
 /// 初期化した向きの変換。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Turner {
     /// 源。
+    #[save(1)]
     pub(super) source: u32,
     /// 源の種類。
+    #[save(2)]
     kind: Kind,
     /// 向き。
+    #[save(3)]
     pub(super) turn: Turn,
 }
 
 /// 向きの変換の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Turning {
     /// 初期化の前。
+    #[save(1)]
     New,
     /// 初期化していない源を断った後 (その源の参照を一つ持つ)。
-    Refused(u32),
+    #[save(2)]
+    Refused(#[save(1)] u32),
     /// 初期化した。
-    Ready(Turner),
+    #[save(3)]
+    Ready(#[save(1)] Turner),
 }
 
 impl Turning {

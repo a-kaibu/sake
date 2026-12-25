@@ -1,5 +1,6 @@
 //! glEnable で切り替える機能と、glPushAttrib の組。
 
+use sake_save::Save;
 use crate::names::gl_enum;
 
 /// glPushAttrib の組 (状態のまとまり)。
@@ -48,7 +49,8 @@ pub enum Group {
 }
 
 /// glPushAttrib の引数 (組の集まり)。知らないビットは無視する。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Mask(pub u32);
 
 impl Mask {
@@ -243,7 +245,8 @@ impl Cap {
 }
 
 /// 機能ごとの入り切り。[`Cap`] の並びの番号のビット。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Enables(u64);
 
 // 一つの機能に一つのビット。

@@ -3,43 +3,60 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use std::num::NonZeroU32;
 
 /// 画素の色の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum PixelFormat {
     /// 決まっていない (0)。呼び元の画素を使う絵だけに使え、画素の大きさが無い。
+    #[save(1)]
     Undefined,
     /// パレットの番号、1 ビット。
+    #[save(2)]
     Index1,
     /// パレットの番号、4 ビット。
+    #[save(3)]
     Index4,
     /// パレットの番号、8 ビット。
+    #[save(4)]
     Index8,
     /// 灰色、16 ビット。
+    #[save(5)]
     Gray16,
     /// 青・緑・赤 5 ビットずつ。
+    #[save(6)]
     Rgb555,
     /// 青 5・緑 6・赤 5 ビット。
+    #[save(7)]
     Rgb565,
     /// 青・緑・赤 5 ビットずつと不透明度 1 ビット。
+    #[save(8)]
     Argb1555,
     /// 青・緑・赤 8 ビットずつ。
+    #[save(9)]
     Rgb24,
     /// 青・緑・赤 8 ビットずつと、使わない 8 ビット。
+    #[save(10)]
     Rgb32,
     /// 青・緑・赤・不透明度 8 ビットずつ。
+    #[save(11)]
     Argb32,
     /// 不透明度を掛けた青・緑・赤と不透明度、8 ビットずつ。
+    #[save(12)]
     Pargb32,
     /// 青・緑・赤 16 ビットずつ。
+    #[save(13)]
     Rgb48,
     /// 青・緑・赤・不透明度 16 ビットずつ。
+    #[save(14)]
     Argb64,
     /// 不透明度を掛けた青・緑・赤と不透明度、16 ビットずつ。
+    #[save(15)]
     Pargb64,
     /// 印刷の四色、8 ビットずつ。
+    #[save(16)]
     Cmyk32,
 }
 

@@ -5,33 +5,42 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use crate::Format;
 
 /// 絵の大きさ (画素)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Size {
     /// 幅。
+    #[save(1)]
     pub width: u32,
     /// 高さ。
+    #[save(2)]
     pub height: u32,
 }
 
 /// 絵の中の矩形 (画素)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rect {
     /// 左端。
+    #[save(1)]
     pub x: u32,
     /// 上端。
+    #[save(2)]
     pub y: u32,
     /// 大きさ。
+    #[save(3)]
     pub size: Size,
 }
 
 /// 絵の向きの変換: 元の絵のどの画素を見せるかを、縦横の入れ替えと、元の絵の横と縦の裏返しで表す (正方形の八つの向き)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Turn {
+    #[save(1)]
     swap: bool,
+    #[save(2)]
     across: bool,
+    #[save(3)]
     down: bool,
 }
 

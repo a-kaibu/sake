@@ -6,6 +6,7 @@
 //! - ファイルの流れは、開いている間は書き手を許さない。
 //! - デコーダーは IWICStream の見える参照を増やさずに中の流れを持つので、中の流れの参照は物とは別に数える。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use kome::Resource;
@@ -28,52 +29,68 @@ use sake::win::state;
 mod proofs;
 
 /// 流れの中身と位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Flow {
     /// 初期化の前。
+    #[save(1)]
     New,
     /// 番地 `start` からの `size` バイト。
+    #[save(2)]
     Memory {
         /// 始まりの番地。
+        #[save(1)]
         start: u32,
         /// バイト数。
+        #[save(2)]
         size: u32,
         /// 位置 (大きさ以下)。
+        #[save(3)]
         at: Spot<u32>,
     },
     /// 番地のほかの IStream (参照を一つ持つ)。
-    Over(u32),
+    #[save(3)]
+    Over(#[save(1)] u32),
     /// 番地 `under` のほかの IStream (参照を一つ持つ) の、`start` からの `size` バイト。
+    #[save(4)]
     Region {
         /// 元の流れ。
+        #[save(1)]
         under: u32,
         /// 元の流れの中の始まり。
+        #[save(2)]
         start: u64,
         /// バイト数。
+        #[save(3)]
         size: u64,
         /// 位置。
+        #[save(4)]
         at: Spot<u64>,
     },
     /// ファイル (中身は [`Held`])。値は位置。
-    File(Spot<u64>),
+    #[save(5)]
+    File(#[save(1)] Spot<u64>),
 }
 
 /// 開いているファイルと、開いたときに読んだ中身。書き手を許さないので、開いている間は変わらない。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Held {
     /// ファイルの表の鍵。
+    #[save(1)]
     pub key: FileKey,
     /// 中身。
+    #[save(2)]
     pub bytes: Rc<[u8]>,
 }
 
 /// 読み書きする流れ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Tap {
     /// IWICStream の中の流れ (番号)。
-    Inner(u32),
+    #[save(1)]
+    Inner(#[save(1)] u32),
     /// ole32 の流れ (番地)。
-    Outer(u32),
+    #[save(2)]
+    Outer(#[save(1)] u32),
 }
 
 /// 移動の起点。

@@ -10,6 +10,7 @@
 //! - 検査をやめる誤りの後の命令は報告無しの E_FAIL で、End の後の Begin も「順が違う」と報告して E_FAIL を返す
 //!   (guest/d3d9rule.golden の stuck)。
 
+use sake_save::Save;
 use sake::win::series::{self, OnZero};
 use sake::win::args::{ComObject, DataLength, Flags, Number, Param};
 use super::code::{Fault, Place, Program, Step, Version, version};
@@ -46,40 +47,53 @@ const SHADER: u32 = 6;
 const LIMIT: u32 = 0x1_0000;
 
 /// 検査の段階。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Phase {
     /// 作ったばかり。
+    #[save(1)]
     Fresh,
     /// シェーダーの間。
+    #[save(2)]
     Idle,
     /// Begin の後で、版の語の前。
+    #[save(3)]
     Begun,
     /// シェーダーの途中。
+    #[save(4)]
     Open {
         /// 今までの命令。
+        #[save(1)]
         program: Box<Program>,
         /// 終わりの語を受けたか。
+        #[save(2)]
         ended: bool,
         /// 誤りがあったか。
+        #[save(3)]
         wrong: bool,
     },
     /// 版が無いか、続けられない誤りがあったので検査をやめた。
+    #[save(5)]
     Aborted {
         /// 次の順の誤りの報告の行。
+        #[save(1)]
         line: u32,
     },
     /// Begin の前に呼ばれたので、もう使えない。
+    #[save(6)]
     Broken,
 }
 
 /// IDirect3DShaderValidator9 の状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Validator {
     /// 報告の関数。
+    #[save(1)]
     report: u32,
     /// 報告の関数に渡す値。
+    #[save(2)]
     context: u32,
     /// 段階。
+    #[save(3)]
     phase: Phase,
 }
 

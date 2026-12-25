@@ -3,6 +3,7 @@
 //! 組み立ての規則 ([`asm`]) は文のバイト列から語と知らせへの純粋な関数で、返す値と知らせの文は Windows 実機の出力
 //! (guest/asmps10.golden) で確かめる。
 
+use sake_save::Save;
 use crate::d3dcompiler::D3dcompiler;
 mod api;
 use sake_shader::assemble as asm;
@@ -12,9 +13,10 @@ mod needs;
 
 
 /// d3dx9_35.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct D3dx9 {
     /// 組み立てを呼んだことがあるか (初めての呼び出しだけが最後のエラーを 0 にする)。
+    #[save(1)]
     assembled: bool,
 }
 

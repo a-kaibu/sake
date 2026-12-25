@@ -3,6 +3,7 @@
 //! 復号の途中は [`Stream`] が持ち、ここはゲストのメモリとの受け渡しだけをする。呼ぶのは sake の quartz.dll だけなので、知らない番号は
 //! 互換層の状態の誤りになる。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake_mpeg1::Frame;
@@ -19,9 +20,11 @@ use super::Quartz;
 use super::stream::{Moment, Progress, Stream, Unplayable};
 
 /// 開いている動画。番号は 1 から。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Movies {
+    #[save(1)]
     streams: BTreeMap<u32, Stream>,
+    #[save(2)]
     last: u32,
 }
 

@@ -27,6 +27,7 @@ pub mod vtables;
 mod version;
 mod wave;
 
+use sake_save::Save;
 use sake_num::Clamped;
 use std::collections::BTreeMap;
 
@@ -38,42 +39,55 @@ use sake::win::leaf::{Aggregation, Class, Hooks, Maker, enter};
 use sake::win::ole32::com::guid;
 
 /// 一つのオブジェクト。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Object {
     /// 参照の数。
+    #[save(1)]
     pub(crate) refs: u32,
     /// 種類と状態。
+    #[save(2)]
     pub(crate) kind: Kind,
 }
 
 /// オブジェクトの種類。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) enum Kind {
     /// IDirectSound。
-    Device(Device),
+    #[save(1)]
+    Device(#[save(1)] Device),
     /// IDirectSound の IUnknown — 実機は本体とは別のポインタを返す (dsound.golden の qi-unk-same=0)。
     /// 参照の数は別に数える。
+    #[save(2)]
     DeviceUnknown {
         /// IDirectSound のオブジェクト。
+        #[save(1)]
         device: u32,
         /// 装置の参照を一つ持つか (CoCreateInstance が IID_IUnknown で作った装置は、この facade だけが支える)。
+        #[save(2)]
         holds: bool,
     },
     /// IDirectSoundBuffer。
-    Buffer(Buffer),
+    #[save(3)]
+    Buffer(#[save(1)] Buffer),
     /// IDirectSoundBuffer の IUnknown — 本体とは別のポインタ (dsound.golden の buf-unk-same=0)。
+    #[save(4)]
     BufferUnknown {
         /// IDirectSoundBuffer のオブジェクト。
+        #[save(1)]
         buffer: u32,
     },
     /// IDirectSoundNotify。
+    #[save(5)]
     Notify {
         /// 通知する IDirectSoundBuffer のオブジェクト。
+        #[save(1)]
         buffer: u32,
     },
     /// IDirectSoundNotify の IUnknown。
+    #[save(6)]
     NotifyUnknown {
         /// IDirectSoundNotify のオブジェクト。
+        #[save(1)]
         notify: u32,
     },
 }
@@ -81,91 +95,123 @@ pub(crate) enum Kind {
 /// 装置を作った関数の版 (DirectSoundCreate は 7、DirectSoundCreate8 は 8)。8 の装置は IDirectSound8 の照会と
 /// VerifyCertification と 0x24 バイトの DSBUFFERDESC を受け、その装置のバッファは IDirectSoundBuffer8 の照会を受ける
 /// (Windows 実機 guest/dsound8.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Version {
     /// DirectSoundCreate の装置。
+    #[save(1)]
     Seven,
     /// DirectSoundCreate8 の装置。
+    #[save(2)]
     Eight,
 }
 
 /// IDirectSound の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Device {
     /// 作った関数の版。
+    #[save(1)]
     pub(crate) version: Version,
     /// Initialize を済ませたか。
+    #[save(2)]
     pub(crate) stage: Stage,
     /// 協調レベル (0 はまだ据えていない)。
+    #[save(3)]
     pub(crate) coop_level: u32,
     /// 協調レベルを据えた窓。
+    #[save(4)]
     pub(crate) coop_hwnd: u32,
 }
 
 /// 再生の状態 — 時計に錨を下ろした位置。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Save)]
 pub(crate) struct Play {
     /// 再生を始めた (または位置を据え直した) 時刻。
+    #[save(1)]
     pub(crate) anchor: Instant,
     /// 錨の時刻での位置 (バイト)。
+    #[save(2)]
     pub(crate) base: u32,
     /// ループするか。
+    #[save(3)]
     pub(crate) looping: bool,
 }
 
 /// 一つの通知の位置。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Save)]
 pub(crate) struct Notification {
     /// バッファの位置。0xffffffff は停止の通知。
+    #[save(1)]
     pub(crate) offset: u32,
     /// 知らせるイベントのハンドル。
+    #[save(2)]
     pub(crate) event: u32,
 }
 
 /// IDirectSoundBuffer の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Buffer {
     /// 作った装置の版。
+    #[save(1)]
     pub(crate) version: Version,
     /// 一次バッファなら、作った装置のオブジェクト (協調レベルで SetFormat と Lock の答えが変わる)。
+    #[save(2)]
     pub(crate) primary: Option<u32>,
     /// 作ったときの制御のフラグ (DSBCAPS_CTRLFREQUENCY など)。
+    #[save(3)]
     pub(crate) flags: u32,
     /// バイト数。
+    #[save(4)]
     pub(crate) bytes: frame::FrameLen,
     /// 形式。
+    #[save(5)]
     wave: wave::Wave,
     /// データの番地と確保した長さ。一次バッファは持たない。
+    #[save(6)]
     pub(crate) memory: Option<(u32, u32)>,
     /// 音量 (100 分の 1 デシベル、0 から -10000)。
+    #[save(7)]
     pub(crate) volume: i32,
     /// パン (100 分の 1 デシベル、-10000 から 10000)。
+    #[save(8)]
     pub(crate) pan: i32,
     /// 周波数 (0 は元の rate)。
+    #[save(9)]
     pub(crate) freq: u32,
     /// 再生の状態。止まっていれば `None`。
+    #[save(10)]
     pub(crate) playing: Option<Play>,
     /// ホストへ渡し終えた位置。折り返しを含めたバイト数。閉じていれば None。
+    #[save(11)]
     pub(crate) output: Option<u64>,
     /// 止まっている位置 (バイト)。
+    #[save(12)]
     pub(crate) pos: u32,
     /// 通知の位置。
+    #[save(13)]
     pub(crate) notifications: Vec<Notification>,
     /// 通知のために最後に確かめた位置。
+    #[save(14)]
     pub(crate) notify_cursor: u32,
     /// 通知のために追う、折り返しを数える位置 (バイト)。
+    #[save(15)]
     pub(crate) notify_total: u64,
     /// 通知のために最後に確かめた時刻。
+    #[save(16)]
     pub(crate) notify_scan_time: Instant,
     /// 通知のために最後に確かめたとき再生していたか。
+    #[save(17)]
     pub(crate) notify_was_playing: bool,
     /// 通知のために最後に確かめたときループしていたか。
+    #[save(18)]
     pub(crate) notify_looping: bool,
     /// バッファから引いた IDirectSoundNotify (同じポインタを返すため)。
+    #[save(19)]
     pub(crate) notify_object: Option<u32>,
     /// 生きている IDirectSoundNotify がバッファの存続を支えている。
+    #[save(20)]
     pub(crate) notify_hold: bool,
     /// 通知のスレッドと起こす印。
+    #[save(21)]
     pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
 }
 
@@ -246,11 +292,13 @@ impl Buffer {
 }
 
 /// dsound.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Dsound {
     /// COM の区画の番地からオブジェクトへ。
+    #[save(1)]
     pub(crate) objects: BTreeMap<u32, Object>,
     /// 通知のスレッドからバッファのオブジェクトへ。
+    #[save(2)]
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 

@@ -1,18 +1,22 @@
 //! MCI の鳴らす WAVE のファイルの中身と、時の単位。
 
+use sake_save::Save;
 use sake::guest::host_len;
 use super::super::device::Pcm;
 use super::super::mmio::chunk::RIFF;
 
 /// 位置と長さの単位 (MCI_FORMAT_*)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum Unit {
     /// ミリ秒 (MCI_FORMAT_MILLISECONDS)。
+    #[save(1)]
     Millis,
     /// バイト (MCI_FORMAT_BYTES)。
+    #[save(2)]
     Bytes,
     /// フレーム (MCI_FORMAT_SAMPLES)。
+    #[save(3)]
     Samples,
 }
 
@@ -105,15 +109,19 @@ fn scaled(value: u32, times: u32, over: u32) -> u32 {
 }
 
 /// 開いた WAVE のファイル。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Clip {
     /// 形式。
+    #[save(1)]
     pub pcm: Pcm,
     /// 一秒のバイト数。
+    #[save(2)]
     pub rate: u32,
     /// サンプルのバイト (整数のフレーム)。
+    #[save(3)]
     pub data: Vec<u8>,
     /// 鳴らせるバイト数 (`data` の長さ)。
+    #[save(4)]
     pub len: u32,
 }
 

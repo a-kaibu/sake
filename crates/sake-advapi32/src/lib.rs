@@ -1,5 +1,7 @@
 //! advapi32 の関数と、その状態。
 
+use sake_save::Save;
+
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -14,13 +16,16 @@ mod token;
 mod username;
 
 /// advapi32 の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Advapi32 {
     /// レジストリ。
+    #[save(1)]
     pub(crate) registry: registry::Registry,
     /// 暗号のサービスの提供者とハッシュ。
+    #[save(2)]
     crypt: crypt::Crypt,
     /// 利用者。
+    #[save(3)]
     account: username::Account,
 }
 

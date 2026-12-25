@@ -2,6 +2,7 @@
 //!
 //! 筆は、不透明度を掛けた 32 ビットの色に直した絵の写しを持つ。写しを確保できないときの他は、どの関数も最後のエラーを変えない (guest/gdiptex.golden)。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -45,13 +46,16 @@ const TILE: u32 = 0;
 const CLAMP: u32 = 4;
 
 /// 絵の筆。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Texture {
     /// 筆の持つ絵。
+    #[save(1)]
     pub(crate) image: Image,
     /// 塗り方の番号 (`GpWrapMode`)。
+    #[save(2)]
     pub(crate) wrap: u32,
     /// 筆から塗る面への行列。
+    #[save(3)]
     pub(crate) matrix: Matrix,
 }
 

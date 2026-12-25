@@ -3,6 +3,7 @@
 //! 装置は全体で一つの 10 ミリ秒の格子で動き、鳴っている流れから格子の境ごとに 480 フレームを (溜まりが少なければあるだけ) 取る。空になっても
 //! 止まらない (guest/wasapirender.golden)。
 
+use sake_save::Save;
 use std::collections::VecDeque;
 
 use kome::Instant;
@@ -122,25 +123,34 @@ const fn give_back(lent: Option<u32>, given: u32, known: bool) -> Returned {
 }
 
 /// 用意した流れ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Stream {
     /// サンプルの表し方。
+    #[save(1)]
     pub(super) sample: Sample,
     /// 区画のフレームの数。
+    #[save(2)]
     pub(super) frames: u32,
     /// 貸す区画のゲストの番地。
+    #[save(3)]
     pub(super) base: Va,
     /// 出力の面 (参照があるとき)。
+    #[save(4)]
     pub(super) render: Option<u32>,
     /// もう一度の Initialize を断ったか (その後の GetStreamLatency が失敗する)。
+    #[save(5)]
     pub(super) refused_again: bool,
     /// 溜まったフレーム (16 ビットに直したもの)。
+    #[save(6)]
     queue: VecDeque<u8>,
     /// 溜まったフレームの数。
+    #[save(7)]
     queued: u32,
     /// 貸してあるフレームの数。
+    #[save(8)]
     lent: Option<u32>,
     /// 鳴っていれば、取り終えた格子の境の数。
+    #[save(9)]
     running: Option<u64>,
 }
 

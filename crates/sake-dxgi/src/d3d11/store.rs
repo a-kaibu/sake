@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11swap.golden・guest/d3d11use.golden): 行の歩幅は 4 の倍数、面の歩幅は枚が二つ以上なら 16 の倍数、
 //! 段はどれも 16 の倍数の位置から始まり、一つの段の全ての枚が続いて並ぶ。
 
+use sake_save::Save;
 use super::unit::Unit;
 use sake::end::End;
 use sake::guest::Va;
@@ -13,25 +14,31 @@ use crate::dxgi::object::Id;
 use sake_raster::shading::contents::Contents;
 
 /// 一つの段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Level {
     /// 最初の枚の先頭。
+    #[save(1)]
     pub(crate) offset: u32,
     /// 行の歩幅。
+    #[save(2)]
     pub(crate) row: u32,
     /// 面 (枚と奥行き) の歩幅。
+    #[save(3)]
     pub(crate) slice: u32,
     /// 幅・高さ・奥行き (画素)。
+    #[save(4)]
     pub(crate) size: [u32; 3],
 }
 
 /// 資源の中身のある所。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) enum Memory {
     /// ゲストから見えない資源。
-    Host(Contents),
+    #[save(1)]
+    Host(#[save(1)] Contents),
     /// 写像できる資源 (ゲストのメモリの領域)。
-    Guest(Va),
+    #[save(2)]
+    Guest(#[save(1)] Va),
 }
 
 /// `value` を `step` の倍数に切り上げる。

@@ -1,5 +1,6 @@
 //! d3d9 の引数と画素の、状態に依らない規則。
 
+use sake_save::Save;
 use sake_raster::geom::Rect;
 
 /// D3DFMT_A8R8G8B8。
@@ -7,17 +8,22 @@ pub(super) const A8R8G8B8: u32 = 21;
 /// D3DFMT_X8R8G8B8。
 pub(super) const X8R8G8B8: u32 = 22;
 /// 深度の面の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum DepthFormat {
     /// D3DFMT_D16。
+    #[save(1)]
     D16,
     /// D3DFMT_D24S8。
+    #[save(2)]
     D24S8,
     /// D3DFMT_D24X8。
+    #[save(3)]
     D24X8,
     /// D3DFMT_D16_LOCKABLE。
+    #[save(4)]
     D16Lockable,
     /// D3DFMT_D32F_LOCKABLE。
+    #[save(5)]
     D32fLockable,
 }
 

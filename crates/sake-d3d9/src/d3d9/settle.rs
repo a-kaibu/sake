@@ -1,5 +1,6 @@
 //! 装置とスワップチェーンの D3DPRESENT_PARAMETERS。
 
+use sake_save::Save;
 use super::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};
 
 /// D3DSWAPEFFECT_DISCARD。
@@ -12,15 +13,18 @@ const COPY: u32 = 3;
 const MOST: u32 = 3;
 
 /// D3DPRESENT_PARAMETERS の自動の深度の面。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum AutoDepth {
     /// 作らない。形式の語は使われず、そのまま書き戻す。
+    #[save(1)]
     Absent {
         /// 形式の語。
+        #[save(1)]
         word: u32,
     },
     /// 作る。
-    Made(DepthFormat),
+    #[save(2)]
+    Made(#[save(1)] DepthFormat),
 }
 
 impl AutoDepth {
@@ -52,25 +56,34 @@ impl AutoDepth {
 }
 
 /// 窓に描く、測った組の D3DPRESENT_PARAMETERS。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Present {
     /// 裏の面の幅 (0 は窓に合わせる)。
+    #[save(1)]
     pub(super) width: u32,
     /// 裏の面の高さ (0 は窓に合わせる)。
+    #[save(2)]
     pub(super) height: u32,
     /// 裏の面の形式 (0 は表示の形式)。
+    #[save(3)]
     pub(super) format: u32,
     /// 裏の面の数 (0 は 1)。
+    #[save(4)]
     pub(super) count: u32,
     /// 表への出し方 (D3DSWAPEFFECT)。
+    #[save(5)]
     pub(super) swap: u32,
     /// 描く窓。
+    #[save(6)]
     pub(super) window: u32,
     /// 自動の深度の面の形式。作らないときは語をそのまま覚える。
+    #[save(7)]
     pub(super) depth: AutoDepth,
     /// 旗 (D3DPRESENTFLAG_*)。
+    #[save(8)]
     flags: u32,
     /// 表への出しの間隔。
+    #[save(9)]
     pub(super) interval: u32,
 }
 

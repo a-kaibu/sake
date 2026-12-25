@@ -93,11 +93,13 @@ fn initialize_flat_sb(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd,): (Hwnd,)) -> Resu
 }
 
 /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Flat {
     /// 元の手続き。
+    #[save(1)]
     old: u32,
     /// FlatSB_SetScrollProp か FlatSB_SetScrollInfo を呼んだか。呼ぶまでの手続きは WM_NCCALCSIZE もそのまま渡す (Windows 実機 guest/formmenu.golden)。
+    #[save(2)]
     adjusted: bool,
 }
 

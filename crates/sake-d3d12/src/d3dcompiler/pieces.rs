@@ -3,6 +3,7 @@
 //! 参照を数えず、反映と共に消える。無いものを頼まれると、プロセスに一組だけの「無い」オブジェクトを返し、その方法は E_FAIL か
 //! 自分たちを返す。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -20,46 +21,58 @@ use super::resources::{Buffer, Resources, Type, Variable, interface_slot};
 use super::{D3dcompiler, needs, vtables};
 
 /// 反映 `owner` の中の `index` 番目のもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Part {
     /// 反映の番地。
+    #[save(1)]
     owner: u32,
     /// 番号。
+    #[save(2)]
     index: usize,
 }
 
 /// オブジェクトが指すもの。無いもののオブジェクトは `None`。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Piece {
     /// 定数バッファ。
-    Buffer(Option<Part>),
+    #[save(1)]
+    Buffer(#[save(1)] Option<Part>),
     /// 変数。
-    Variable(Option<Part>),
+    #[save(2)]
+    Variable(#[save(1)] Option<Part>),
     /// 型。
-    Type(Option<Part>),
+    #[save(3)]
+    Type(#[save(1)] Option<Part>),
 }
 
 /// 無いもののオブジェクト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Nothing {
     /// 無い定数バッファ。
+    #[save(1)]
     pub(super) buffer: u32,
     /// 無い変数。
+    #[save(2)]
     pub(super) variable: u32,
     /// 無い型。
+    #[save(3)]
     pub(super) kind: u32,
     /// 無い型の持つ変数の名前。
+    #[save(4)]
     label: u32,
 }
 
 /// 一つの反映の作ったオブジェクトの番地 (番号の順)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Owned {
     /// 定数バッファ。
+    #[save(1)]
     buffers: Vec<u32>,
     /// 変数。
+    #[save(2)]
     variables: Vec<u32>,
     /// 型。
+    #[save(3)]
     types: Vec<u32>,
 }
 

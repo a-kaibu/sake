@@ -3,6 +3,8 @@
 //! 再頒布の x3daudio1_7.dll と、Windows に付く xaudio2_8.dll・xaudio2_9.dll の三つの DLL が同じ関数を持つ。手順は同じで、
 //! 途中の値を丸める所が違う ([`build::Build`])。返す値は Windows 実機の出力 (guest/x3dplace.golden・guest/x3dscene.golden) で確かめる。
 
+use sake_save::Save;
+
 mod api;
 pub(crate) mod build;
 pub(crate) mod calculate;
@@ -18,7 +20,7 @@ mod work;
 
 
 /// X3DAudio の状態。計算の素は全てアプリのハンドルと構造体にあり、DLL は何も覚えない。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct X3daudio;
 
 sake::win::leaf::leaf!(X3daudio1_7, X3daudio);

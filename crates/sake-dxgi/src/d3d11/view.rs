@@ -2,6 +2,7 @@
 //!
 //! 受ける組と拒む組、説明を渡さないときの見え方は実機 (guest/d3d11make.golden・d3d11buffers.golden・d3d11lines.golden) の答え。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::Kind as Child;
@@ -19,42 +20,56 @@ use crate::dxgi::{Dxgi, S_FALSE};
 use sake::win::ole32::com::S_OK;
 
 /// 見え方の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum Role {
     /// ID3D11ShaderResourceView。
+    #[save(1)]
     Shader,
     /// ID3D11RenderTargetView。
+    #[save(2)]
     Target,
     /// ID3D11DepthStencilView。
+    #[save(3)]
     Depth,
     /// ID3D11UnorderedAccessView。
+    #[save(4)]
     Unordered,
 }
 
 /// 見える次元 (種類ごとに番号の違う D3D11_*_DIMENSION の名前)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum Dimension {
     /// バッファの要素。
+    #[save(1)]
     Elements,
     /// 旗を持つバッファの要素 (D3D11_SRV_DIMENSION_BUFFEREX)。
+    #[save(2)]
     Extended,
     /// 1D のテクスチャの一枚目。
+    #[save(3)]
     Line,
     /// 1D のテクスチャの枚の並び。
+    #[save(4)]
     Lines,
     /// 2D のテクスチャの一枚目。
+    #[save(5)]
     Plane,
     /// 2D のテクスチャの枚の並び。
+    #[save(6)]
     Planes,
     /// 標本が二つ以上の 2D のテクスチャ。
+    #[save(7)]
     Sampled,
     /// 3D のテクスチャ。
+    #[save(8)]
     Volume,
     /// 立方体。
+    #[save(9)]
     Cube,
     /// 立方体の並び。
+    #[save(10)]
     Cubes,
 }
 
@@ -154,29 +169,37 @@ const R32_TYPELESS: u32 = 39;
 const SHARED_EXPONENT: u32 = 67;
 
 /// 見える番の範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) struct Range {
     /// 最初の段と段の数。
+    #[save(1)]
     pub(crate) mips: (u32, u32),
     /// 最初の枚と枚の数 (3D のテクスチャの描く先は奥行き、バッファは要素)。
+    #[save(2)]
     pub(crate) slices: (u32, u32),
 }
 
 /// 見え方。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct View {
     /// 種類。
+    #[save(1)]
     pub(crate) role: Role,
     /// 見る資源。
+    #[save(2)]
     pub(crate) resource: Id,
     /// 形。
+    #[save(3)]
     pub(crate) format: u32,
     /// 次元。
+    #[save(4)]
     pub(crate) dimension: Dimension,
     /// 見える番。
+    #[save(5)]
     pub(crate) range: Range,
     /// 深さの見え方・順番の無いバッファの見え方・旗を持つバッファの見え方の旗 (D3D11_DSV_FLAG・D3D11_BUFFER_UAV_FLAG・D3D11_BUFFEREX_SRV_FLAG)。
+    #[save(6)]
     flags: u32,
 }
 

@@ -31,6 +31,7 @@ mod unit;
 pub(crate) mod view;
 pub mod vtables;
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use self::bind::Pipeline;
@@ -45,22 +46,29 @@ use crate::dxgi::object::{Id, Shape};
 use sake::win::ole32::com::Interface;
 
 /// 装置の子の種類と状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) enum Kind {
     /// ID3D11DeviceContext2 (直ちの文脈)。
-    Context(Box<Pipeline>),
+    #[save(1)]
+    Context(#[save(1)] Box<Pipeline>),
     /// ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D。
-    Resource(Box<Resource>),
+    #[save(2)]
+    Resource(#[save(1)] Box<Resource>),
     /// ID3D11View。
-    View(View),
+    #[save(3)]
+    View(#[save(1)] View),
     /// 状態の物。
-    State(State),
+    #[save(4)]
+    State(#[save(1)] State),
     /// ID3D11Query・ID3D11Predicate。
-    Query(Query),
+    #[save(5)]
+    Query(#[save(1)] Query),
     /// ID3D11VertexShader・ID3D11PixelShader。
-    Shader(Shader),
+    #[save(6)]
+    Shader(#[save(1)] Shader),
     /// ID3D11InputLayout。
-    Layout(Rc<Vec<Place>>),
+    #[save(7)]
+    Layout(#[save(1)] Rc<Vec<Place>>),
 }
 
 impl Kind {

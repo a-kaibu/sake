@@ -4,6 +4,7 @@
 //! フレーム、列が空になれば (underrun) 送ったバイト数で止まり、一時停止の間は止まる。
 //! バッファは、その終わりまで消費された時刻に返る (送った順)。ゲストのメモリには触れない。
 
+use sake_save::Save;
 use sake_num::Clamped;
 use crate::cases::WinmmCase;
 use std::collections::VecDeque;
@@ -16,11 +17,15 @@ use sake::host::{SoundFormat, SoundSample};
 const NANOS: u128 = 1_000_000_000;
 
 /// PCM の形式 (作るときに確かめる)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Pcm {
+    #[save(1)]
     rate: u32,
+    #[save(2)]
     channels: u16,
+    #[save(3)]
     sample: SoundSample,
+    #[save(4)]
     block: u16,
 }
 
@@ -131,37 +136,48 @@ impl Pcm {
 }
 
 /// 時計の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Clock {
     /// 鳴っている。`anchor` の時刻に位置 `base` だった。
+    #[save(1)]
     Playing {
         /// 鳴り始めた時刻。
+        #[save(1)]
         anchor: Instant,
         /// そのときの位置。
+        #[save(2)]
         base: u64,
     },
     /// 列が空で止まっている (位置 `at`)。
+    #[save(2)]
     Starved {
         /// 位置。
+        #[save(1)]
         at: u64,
     },
     /// 一時停止 (位置 `at`)。
+    #[save(3)]
     Paused {
         /// 位置。
+        #[save(1)]
         at: u64,
     },
 }
 
 /// 列の一つのバッファ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Queued {
     /// WAVEHDR のアドレス。
+    #[save(1)]
     pub header: u32,
     /// サンプルのアドレス。
+    #[save(2)]
     pub data: u32,
     /// 列の中の始まりの位置。
+    #[save(3)]
     pub start: u64,
     /// 終わりの位置。
+    #[save(4)]
     pub end: u64,
 }
 
@@ -191,16 +207,22 @@ impl Settled {
 }
 
 /// 一つの出力装置。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Device {
+    #[save(1)]
     pcm: Pcm,
+    #[save(2)]
     clock: Clock,
+    #[save(3)]
     queue: VecDeque<Queued>,
     /// 送ったバイト数の合計 (列の終わりの位置)。
+    #[save(4)]
     written: u64,
     /// ホストへ渡した位置。
+    #[save(5)]
     reported: u64,
     /// 鳴っている間に送った量を鳴らし終えて止まった回数 (プロファイラーの音の止まり)。
+    #[save(6)]
     starved: u64,
 }
 

@@ -1,20 +1,25 @@
 //! 画像の並びと変え方の状態 (glPixelStore・glPixelTransfer・glPixelZoom、kikizake の opengl の other-calls-*・transfer-*、
 //! Windows 実機)。
 
+use sake_save::Save;
 use crate::error::GlError;
 use crate::names::gl_enum;
 use crate::number::{nearest, truncated};
 
 /// 行の並びの境 (GL_PACK_ALIGNMENT・GL_UNPACK_ALIGNMENT)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Alignment {
     /// 1 バイト。
+    #[save(1)]
     One,
     /// 2 バイト。
+    #[save(2)]
     Two,
     /// 4 バイト。
+    #[save(3)]
     Four,
     /// 8 バイト。
+    #[save(4)]
     Eight,
 }
 
@@ -104,19 +109,25 @@ impl Amount {
 }
 
 /// ゲストのメモリの画像の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Store {
     /// バイトの順を逆にするか。
+    #[save(1)]
     pub swap: bool,
     /// 一番下のビットから並べるか。
+    #[save(2)]
     pub lsb_first: bool,
     /// 一行の画素の数 (0 なら画像の幅)。
+    #[save(3)]
     pub row_length: u32,
     /// 飛ばす行。
+    #[save(4)]
     pub skip_rows: u32,
     /// 飛ばす画素。
+    #[save(5)]
     pub skip_pixels: u32,
     /// 行の境。
+    #[save(6)]
     pub alignment: Alignment,
 }
 
@@ -157,11 +168,13 @@ impl Store {
 }
 
 /// 成分の倍率と足す値。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct ScaleBias {
     /// 倍率。
+    #[save(1)]
     pub scale: f32,
     /// 足す値。
+    #[save(2)]
     pub bias: f32,
 }
 
@@ -205,21 +218,28 @@ gl_enum! {
 }
 
 /// 画像の画素の変え方 (GL_PIXEL_MODE_BIT)。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Transfer {
     /// 色の表を引くか。
+    #[save(1)]
     pub map_color: bool,
     /// ステンシルの表を引くか。
+    #[save(2)]
     pub map_stencil: bool,
     /// 色の番号のずらすビット。
+    #[save(3)]
     pub index_shift: i32,
     /// 色の番号に足す数。
+    #[save(4)]
     pub index_offset: i32,
     /// 赤・緑・青・アルファ。
+    #[save(5)]
     pub color: [ScaleBias; 4],
     /// 奥行き。
+    #[save(6)]
     pub depth: ScaleBias,
     /// 画像の拡大 (x と y)。
+    #[save(7)]
     pub zoom: [f32; 2],
 }
 

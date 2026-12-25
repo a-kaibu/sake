@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake_vector::real::Real;
 
 /// 書体の表の、寸法を決める値。
@@ -23,15 +24,19 @@ pub(super) struct Measured {
 }
 
 /// 書体の寸法 (em の単位)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Cells {
     /// em。0 でない。
+    #[save(1)]
     pub(crate) em: u16,
     /// 上の高さ。
+    #[save(2)]
     pub(crate) ascent: u16,
     /// 下の深さ。
+    #[save(3)]
     pub(crate) descent: u16,
     /// 行の高さ。
+    #[save(4)]
     pub(crate) line: u16,
 }
 

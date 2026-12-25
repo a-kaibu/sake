@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -32,12 +33,14 @@ const EMPTY: u32 = 4306;
 const STROKE_USER_AT: u32 = 6;
 
 /// 版ごとの、コントローラの知らせを止めているか (`XInputEnable`)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) enum Reports {
     /// 知らせる。
     #[default]
+    #[save(1)]
     On,
     /// 止めている。
+    #[save(2)]
     Off,
 }
 

@@ -1,5 +1,6 @@
 //! 他の DLL の描画のバッファ (uxtheme の BeginBufferedPaint) にする、画素のメモリ・ビットマップ・メモリ DC の一組。
 
+use sake_save::Save;
 use crate::win::args::{Blend, Coord, Extent, Hdc, RasterOp};
 use kome::Resource;
 
@@ -21,13 +22,16 @@ const SRCCOPY: u32 = 0x00CC_0020;
 const MONO: [Quad; 2] = [Quad { blue: 0xFF, green: 0xFF, red: 0xFF, reserved: 0 }, Quad { blue: 0, green: 0, red: 0, reserved: 0 }];
 
 /// 描画のバッファ。写せないので、返せるのは一度だけ。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub struct Buffer {
     /// 画素のメモリの先頭 (返すときに要る)。
+    #[save(1)]
     bits: Va,
     /// 画素の並び。
+    #[save(2)]
     layout: Layout,
     /// ビットマップを選んだメモリ DC。
+    #[save(3)]
     lent: Lent,
 }
 

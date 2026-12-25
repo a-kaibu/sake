@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake::end::{Broken, End};
@@ -28,17 +29,22 @@ use crate::status::Status;
 const MOST_SIDE: u32 = 0x01ff_ffff;
 
 /// ゲストのメモリに並ぶ画素。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Plane {
     /// 色の並び。
+    #[save(1)]
     pub(crate) format: PixelFormat,
     /// 幅。
+    #[save(2)]
     pub(crate) width: u32,
     /// 高さ。
+    #[save(3)]
     pub(crate) height: u32,
     /// 行の幅 (バイト)。下から上へ並ぶ画素では負の数。
+    #[save(4)]
     pub(crate) stride: u32,
     /// 始めの行の番地。
+    #[save(5)]
     pub(crate) scan0: u32,
 }
 
@@ -82,39 +88,50 @@ pub(crate) fn packed_size(format: PixelFormat, width: u32, height: u32) -> Optio
 }
 
 /// 貸し出している長方形の左上と高さ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Loan {
     /// 左端。
+    #[save(1)]
     pub(crate) x: u32,
     /// 上端。
+    #[save(2)]
     pub(crate) y: u32,
     /// 高さ。
+    #[save(3)]
     pub(crate) height: u32,
 }
 
 /// 絵が分け合う画素とパレット。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Sheet {
     /// 画素。
+    #[save(1)]
     pub(crate) plane: Plane,
     /// パレット。
+    #[save(2)]
     pub(crate) palette: Palette,
     /// 貸し出している長方形。
+    #[save(3)]
     pub(crate) loan: Option<Loan>,
     /// 貸し出している間の答え。貸し出していない画素を一度でも返されると、WrongState から Win32Error に変わったままになる。
+    #[save(4)]
     pub(crate) busy: Status,
     /// 分け合う絵の数。
+    #[save(5)]
     users: u32,
     /// GDI+ が確保した画素か。
+    #[save(6)]
     owned: bool,
 }
 
 /// 番号ごとの [`Sheet`]。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(crate) struct Sheets {
     /// 番号と中身。
+    #[save(1)]
     held: BTreeMap<u32, Sheet>,
     /// これまでに作った数。次の番号になる。
+    #[save(2)]
     made: u32,
 }
 

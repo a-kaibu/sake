@@ -3,6 +3,7 @@
 //! 同じ IID と同じ方法のオブジェクトを d3dcompiler_47・d3d10・d3d12・d3dx9 (ID3DXBuffer) が作るので、ここの一つだけを共有し、
 //! 他の DLL は自分の needs.rs から [`put`] を呼ぶ。
 
+use sake_save::Save;
 use sake::win::args::ComObject;
 use kome::Resource;
 
@@ -22,11 +23,13 @@ const E_NOINTERFACE: u32 = 0x8000_4002;
 const IID_ID3DBLOB: [u8; 16] = guid(0x8BA5_FB08, 0x5195, 0x40E2, [0xAC, 0x58, 0x0D, 0x98, 0x9C, 0x3A, 0x01, 0x02]);
 
 /// ID3DBlob の中身 (プロセスのヒープのブロック)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Blob {
     /// ブロックの先頭。
+    #[save(1)]
     pub(super) data: u32,
     /// バイト数。
+    #[save(2)]
     pub(super) size: u32,
 }
 

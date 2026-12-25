@@ -7,6 +7,7 @@
 //!
 //! 中身は開いたときに全て読む。開いている間は書き手がいないので、Windows が後から読む中身と同じ。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use super::Windowscodecs;
@@ -30,22 +31,26 @@ use sake::win::{Answered, Pending, Reply, Whole, state};
 const GENERIC_READ: u32 = 0x8000_0000;
 
 /// ファイルを読み終えたらすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Purpose {
-    /// 番号の流れをファイルの流れにする。
-    Stream(u32),
-    /// デコーダーを作り、番地へ書く。
-    Decoder(Va),
+    /// 番号の流れをファイルの流れにする (IWICStream::InitializeFromFilename)。
+    #[save(1)]
+    Stream(#[save(1)] u32),
+    /// デコーダーを作り、番地へ書く (IWICImagingFactory::CreateDecoderFromFilename)。
+    #[save(2)]
+    Decoder(#[save(1)] Va),
 }
 
-/// 読んでいるファイル。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Reading {
+impl Purpose {
     /// 呼ばれた関数。
-    api: &'static str,
-    /// 読み終えたらすること。
-    purpose: Purpose,
+    const fn api(self) -> &'static str {
+        match self {
+            Purpose::Stream(_) => "IWICStream::InitializeFromFilename",
+            Purpose::Decoder(_) => "IWICImagingFactory::CreateDecoderFromFilename",
+        }
+    }
 }
+
 
 /// 番地 `name` の UTF-16 の名前のファイルを読むために開き、読み込みを出してスレッドを止める。
 ///
@@ -56,8 +61,9 @@ pub(super) struct Reading {
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Va, u32, Purpose) -> Result<Reply, End>)]
-pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, name: Va, access: u32, purpose: Purpose) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, u32, Purpose) -> Result<Reply, End>)]
+pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va, access: u32, purpose: Purpose) -> Result<Reply, End> {
+    let api = purpose.api();
     if access == 0 {
         let before = needs::last_error(ctx)?;
         return if before == 0 { Err(unsupported(api, WindowscodecsCase::FileAccess)) } else { Ok(Reply::Return(of_windows(before))) };
@@ -67,7 +73,7 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, na
     }
     let error = match needs::open_file(ctx, api, name)? {
         Ok(Ok(Started::Reading(io, file))) => {
-            ctx.dll_mut().reads.insert(io, Reading { api, purpose });
+            ctx.dll_mut().reads.insert(io, purpose);
             return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Windowscodecs), answer: None }));
         }
         Ok(Ok(Started::Missing)) => WinError::FILE_NOT_FOUND,
@@ -90,7 +96,8 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, na
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Finished) -> Result<Answered, End>)]
 pub(super) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
-    let Reading { api, purpose } = ctx.dll_mut().reads.remove(&io).ok_or(state("読んでいる絵のファイルが表に無い"))?;
+    let purpose = ctx.dll_mut().reads.remove(&io).ok_or(state("読んでいる絵のファイルが表に無い"))?;
+    let api = purpose.api();
     let bytes: Rc<[u8]> = Rc::from(needs::file_bytes(ctx, file, outcome, data)?.ok_or(unsupported(api, WindowscodecsCase::UnopenableFile))?);
     match purpose {
         Purpose::Stream(number) => {

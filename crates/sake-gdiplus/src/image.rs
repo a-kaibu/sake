@@ -11,6 +11,7 @@ pub(super) mod sheet;
 pub(super) mod section;
 pub(super) mod turn;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -47,9 +48,10 @@ const BITMAP: u32 = 1;
 const MOST_COLORS: u32 = 256;
 
 /// 絵。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Image {
     /// 画素の番号 ([`sheet`])。
+    #[save(1)]
     pub(crate) sheet: u32,
 }
 

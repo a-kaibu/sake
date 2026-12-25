@@ -5,6 +5,7 @@
 //! - 塊の名前は `/名前`、同じ種類の二つ目からは `/[1]名前`。値の名前は `/言葉`・`/{str=…}`・`/{ushort=…}`・`/{}`。
 //! - 読めない塊に当たれば、数は書かずにその答えで止まり、そこから先へは進めない。
 
+use sake_save::Save;
 use sake_image::{Entry, Name, Place};
 
 use super::Windowscodecs;
@@ -40,13 +41,16 @@ pub static IENUMSTRING: Interface = Interface {
 };
 
 /// 名前の並びの途中。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Listing {
     /// 出どころ。
+    #[save(1)]
     pub(super) source: Source,
     /// 次の名前の番目。
+    #[save(2)]
     pub(super) at: usize,
     /// Clone で作った写しか。写しは出どころの参照を一つ増やしたまま、放しても減らさない。
+    #[save(3)]
     pub(super) copied: bool,
 }
 

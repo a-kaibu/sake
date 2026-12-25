@@ -2,6 +2,7 @@
 //!
 //! 線のグラデーションは並びをそのまま持ち、道のグラデーションは裏返して ([`Blend::through_mirror`]) 持つ。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -25,14 +26,17 @@ const SLIP: Real = Real::from_bits(0x3400_0000);
 const LAST_STEP: Real = Real::from_bits(0x437f_0000);
 
 /// グラデーションの筆の色の混ぜ方。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Blend {
     /// 位置を持たない一つの係数。
-    One(Real),
+    #[save(1)]
+    One(#[save(1)] Real),
     /// 係数と位置の並び (二つ以上)。
-    Factors(Vec<(Real, Real)>),
+    #[save(2)]
+    Factors(#[save(1)] Vec<(Real, Real)>),
     /// 色と位置の並び (二つ以上)。筆の色の代わりに使う。
-    Colors(Vec<(u32, Real)>),
+    #[save(3)]
+    Colors(#[save(1)] Vec<(u32, Real)>),
 }
 
 /// 混ぜ方を持つ筆の種類。

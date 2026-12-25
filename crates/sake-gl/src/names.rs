@@ -9,6 +9,17 @@ macro_rules! gl_enum {
             $($(#[$about])* $case,)+
         }
 
+        /// 語で書く。
+        impl sake_save::Save for $name {
+            fn save(&self, out: &mut sake_save::Writer) {
+                self.word().save(out);
+            }
+
+            fn load(input: sake_save::Input<'_>) -> Result<$name, sake_save::LoadError> {
+                $name::new(u32::load(input)?).ok_or(sake_save::LoadError::Newer)
+            }
+        }
+
         impl $name {
             /// 全ての値 (書いた順)。
             pub const ALL: &'static [$name] = &[$($name::$case,)+];

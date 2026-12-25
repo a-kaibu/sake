@@ -1,5 +1,6 @@
 //! 描画先とビットマップの画素。画素は形式のバイトの並びのまま持ち、読み書きは画素の範囲を [`Area`] で受ける。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use super::form::{Format, IGNORED};
@@ -20,13 +21,16 @@ pub type Area = Rect<u32>;
 
 
 /// 画素の並び。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Image {
     /// 幅と高さ。
+    #[save(1)]
     pixels: [u32; 2],
     /// 画素の形式。
+    #[save(2)]
     format: Format,
     /// 上の行から順の画素のバイト。写しは書くまで同じ並びを分け合う。
+    #[save(3)]
     data: Rc<Vec<u8>>,
 }
 

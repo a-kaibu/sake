@@ -18,14 +18,17 @@ pub(crate) mod object;
 mod proofs;
 pub mod vtables;
 
+use sake_save::Save;
 use sake::win::ole32::shared::SharedObjects;
 
 /// dinput8.dll と dinput.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Dinput8 {
     /// IDirectInput8 と装置。
+    #[save(1)]
     pub(crate) objects: SharedObjects<object::Face, object::Kind>,
     /// dinput8.dll のどれかの装置を取得したことがあるか。
+    #[save(2)]
     pub(crate) acquired: bool,
 }
 

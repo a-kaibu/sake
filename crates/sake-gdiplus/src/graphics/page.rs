@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake_raster::division::ceil_div;
 use sake_vector::real::Real;
 
@@ -22,19 +23,25 @@ const MILLIMETERS: Real = Real::from_bits(0x41cb_3333);
 const FINE: Real = Real::from_bits(0x4180_0000);
 
 /// 長さの単位 (`GpUnit`)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Unit {
     /// 装置に合わせた単位。絵と画面では画素で、倍率によらない。
+    #[save(1)]
     Display,
     /// 画素。
+    #[save(2)]
     Pixel,
     /// 1/72 インチ。
+    #[save(3)]
     Point,
     /// インチ。
+    #[save(4)]
     Inch,
     /// 1/300 インチ。
+    #[save(5)]
     Document,
     /// ミリメートル。
+    #[save(6)]
     Millimeter,
 }
 
@@ -91,11 +98,13 @@ impl Unit {
 }
 
 /// 長さの単位と倍率。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Page {
     /// 単位。
+    #[save(1)]
     pub(crate) unit: Unit,
     /// 倍率。
+    #[save(2)]
     pub(crate) scale: Real,
 }
 

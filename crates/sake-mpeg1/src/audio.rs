@@ -5,6 +5,7 @@
 
 mod synthesis;
 
+use sake_save::Save;
 use crate::Broken;
 use crate::bits::Bits;
 use crate::system::{Payload, Ticks};
@@ -104,8 +105,34 @@ const S65535: Steps = single(65_535, 16);
 /// 一つの副帯域の、割り当ての符号 (1 から) の量子化。符号のビット数は (数 + 1) の 2 の対数。
 type Choices = &'static [Steps];
 
-/// 副帯域ごとの量子化の選び方 (表 3-B.2): (選び方, 続く副帯域の数)。
-type Layout = &'static [(Choices, usize)];
+/// 副帯域ごとの量子化の選び方 (表 3-B.2)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+enum Layout {
+    /// 表 3-B.2a (27 個の副帯域)。
+    #[save(1)]
+    A,
+    /// 表 3-B.2b (30 個)。
+    #[save(2)]
+    B,
+    /// 表 3-B.2c (8 個)。
+    #[save(3)]
+    C,
+    /// 表 3-B.2d (12 個)。
+    #[save(4)]
+    D,
+}
+
+impl Layout {
+    /// 表の中身: (選び方, 続く副帯域の数)。
+    const fn choices(self) -> &'static [(Choices, usize)] {
+        match self {
+            Layout::A => &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 4)],
+            Layout::B => &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 7)],
+            Layout::C => &[(NARROW, 2), (NARROWEST, 6)],
+            Layout::D => &[(NARROW, 2), (NARROWEST, 10)],
+        }
+    }
+}
 
 /// 高いビットレートの低い副帯域。
 const FINE: Choices = &[S3, S7, S15, S31, S63, S127, S255, S511, S1023, S2047, S4095, S8191, S16383, S32767, S65535];
@@ -120,35 +147,33 @@ const NARROW: Choices = &[S3, S5, S9, S15, S31, S63, S127, S255, S511, S1023, S2
 /// 低いビットレートのほかの副帯域。
 const NARROWEST: Choices = &[S3, S5, S9, S15, S31, S63, S127];
 
-/// 表 3-B.2a (27 個の副帯域)。
-const TABLE_A: Layout = &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 4)];
-/// 表 3-B.2b (30 個)。
-const TABLE_B: Layout = &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 7)];
-/// 表 3-B.2c (8 個)。
-const TABLE_C: Layout = &[(NARROW, 2), (NARROWEST, 6)];
-/// 表 3-B.2d (12 個)。
-const TABLE_D: Layout = &[(NARROW, 2), (NARROWEST, 10)];
-
 /// 音のチャンネル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Channels {
     /// 一つ。
+    #[save(1)]
     One,
     /// 二つ (左と右)。
+    #[save(2)]
     Two,
 }
 
 /// フレームのヘッダ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Header {
     /// 標本の速さ (Hz)。
+    #[save(1)]
     pub rate: u32,
     /// チャンネル。
+    #[save(2)]
     pub channels: Channels,
     /// フレームのバイト数 (ヘッダを含む)。
+    #[save(3)]
     size: usize,
+    #[save(4)]
     layout: Layout,
     /// 二つのチャンネルが別々の標本を持つ副帯域の数。
+    #[save(5)]
     separate: usize,
 }
 
@@ -184,10 +209,10 @@ impl Header {
         };
         let each = if channels == Channels::Two { kilobits / 2 } else { kilobits };
         let layout = match (each, rate) {
-            (..=48, 32_000) => TABLE_D,
-            (..=48, _) => TABLE_C,
-            (..=80, _) | (_, 48_000) => TABLE_A,
-            _ => TABLE_B,
+            (..=48, 32_000) => Layout::D,
+            (..=48, _) => Layout::C,
+            (..=80, _) | (_, 48_000) => Layout::A,
+            _ => Layout::B,
         };
         let size = kilobits.saturating_mul(144_000).checked_div(rate).ok_or(Broken::Header)?.saturating_add(padding);
         Ok(Header { rate, channels, size: usize::try_from(size).map_err(|_| Broken::Header)?, layout, separate })
@@ -209,13 +234,18 @@ type Pair<T> = [T; 2];
 type Subbands = Pair<Vec<[f32; BANDS]>>;
 
 /// 音の復号器。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Audio {
+    #[save(1)]
     stream: Vec<u8>,
     /// 次のフレームの位置。
+    #[save(2)]
     at: usize,
+    #[save(3)]
     header: Header,
+    #[save(4)]
     synthesis: Pair<Synthesis>,
+    #[save(skip = Kernel::new())]
     kernel: Kernel,
 }
 
@@ -359,7 +389,7 @@ fn run_of_frames(data: &[u8]) -> Option<(u64, u32)> {
 fn read_bands(bits: &mut Bits<'_>, header: &Header) -> Result<Vec<Pair<Band>>, Broken> {
     let two = header.channels == Channels::Two;
     let mut bands = Vec::with_capacity(BANDS);
-    for (index, choices) in header.layout.iter().flat_map(|&(choices, count)| std::iter::repeat_n(choices, count)).enumerate() {
+    for (index, choices) in header.layout.choices().iter().flat_map(|&(choices, count)| std::iter::repeat_n(choices, count)).enumerate() {
         let first = read_allocation(bits, choices)?;
         let second = if two && index < header.separate { read_allocation(bits, choices)? } else { first };
         bands.push([first, second].map(|steps| Band { steps, units: [0.0; 3] }));

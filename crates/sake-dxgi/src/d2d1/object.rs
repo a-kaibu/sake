@@ -3,6 +3,7 @@
 //! 工場の作った物は工場の参照を一つ、図形の集まりと変換した図形は元の図形の参照を (同じ図形でも並びの数だけ)、口は道の参照を一つ持ち、
 //! 消えるときに返す (guest/d2dfact.golden の *.refs と *.release)。描画先の作った物は、作った描画先でなく、描画先の装置を持つ。
 
+use sake_save::Save;
 use super::D2d1;
 use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
@@ -30,63 +31,83 @@ use sake_vector::real::Real;
 const E_NOINTERFACE: u32 = 0x8000_4002;
 
 /// 図形の集まり。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Group {
     /// 塗り方 (D2D1_FILL_MODE)。
+    #[save(1)]
     pub(super) mode: u32,
     /// 元の図形のポインタ。
+    #[save(2)]
     pub(super) sources: Vec<u32>,
 }
 
 /// 工場の作った物の種類と状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Body {
     /// 長方形 (左、上、右、下)。
-    Rectangle([Real; 4]),
+    #[save(1)]
+    Rectangle(#[save(1)] [Real; 4]),
     /// 角の丸い長方形 (長方形と、横と縦の半径)。
-    Rounded([Real; 6]),
+    #[save(2)]
+    Rounded(#[save(1)] [Real; 6]),
     /// 楕円 (中心と、横と縦の半径)。
-    Ellipse([Real; 4]),
+    #[save(3)]
+    Ellipse(#[save(1)] [Real; 4]),
     /// 図形の集まり。
-    Group(Group),
+    #[save(4)]
+    Group(#[save(1)] Group),
     /// 変換した図形: 元の図形のポインタと行列。
-    Transformed(u32, [Real; 6]),
+    #[save(5)]
+    Transformed(#[save(1)] u32, #[save(2)] [Real; 6]),
     /// 道と、口が受けた輪郭。
-    Path(Path, Outline),
+    #[save(6)]
+    Path(#[save(1)] Path, #[save(2)] Outline),
     /// 線の書式。
-    Stroke(Stroke),
+    #[save(7)]
+    Stroke(#[save(1)] Stroke),
     /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語)。
-    Block([u32; 12]),
+    #[save(8)]
+    Block(#[save(1)] [u32; 12]),
 }
 
 /// オブジェクト。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Object {
     /// 工場。
+    #[save(1)]
     Factory,
     /// 工場 (ポインタ) の作った物。
-    Made(u32, Body),
+    #[save(2)]
+    Made(#[save(1)] u32, #[save(2)] Body),
     /// 道 (ポインタ) の口。
-    Sink(u32),
+    #[save(3)]
+    Sink(#[save(1)] u32),
     /// 装置。描画先の作る物が同じ装置の物かを決める。
-    Device(Device),
+    #[save(4)]
+    Device(#[save(1)] Device),
     /// 装置 (ポインタ) に属する物。
-    Owned(u32, Thing),
+    #[save(5)]
+    Owned(#[save(1)] u32, #[save(2)] Thing),
 }
 
 /// 描画先と、描画先の作った物の種類と状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Thing {
     /// 描画先。
-    Target(Box<Target>),
+    #[save(1)]
+    Target(#[save(1)] Box<Target>),
     /// ビットマップ。
-    Bitmap(Bitmap),
+    #[save(2)]
+    Bitmap(#[save(1)] Bitmap),
     /// 単色のブラシ。
-    Solid(Solid),
+    #[save(3)]
+    Solid(#[save(1)] Solid),
     /// 線形グラデーションのブラシ。
-    Linear(Linear),
+    #[save(4)]
+    Linear(#[save(1)] Linear),
     /// 色の並び。
-    Stops(Stops),
+    #[save(5)]
+    Stops(#[save(1)] Stops),
 }
 
 impl Thing {

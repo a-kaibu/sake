@@ -12,6 +12,7 @@ description = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generi
 flux-rs.workspace = true
 # 正弦と余弦 (どの目標でも同じビット)。
 libm.workspace = true
+sake-save.workspace = true
 
 [lints]
 workspace = true

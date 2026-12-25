@@ -2,6 +2,7 @@
 //!
 //! 命令はすぐに終わるので、End の後の答えはいつも出来ている。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags};
 use super::Kind as Child;
@@ -18,23 +19,28 @@ use sake::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use sake::win::ole32::com::S_OK;
 
 /// 問い合わせ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Query {
     /// 種類 (D3D11_QUERY)。
+    #[save(1)]
     kind: u32,
     /// その他の旗 (D3D11_QUERY_MISC_FLAG)。
+    #[save(2)]
     misc: u32,
     /// 進み方。
+    #[save(3)]
     progress: Progress,
 }
 
 /// 問い合わせの進み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Progress {
     /// End の前か、Begin と End の間。
+    #[save(1)]
     Open,
     /// End の後 (End の時の 100 ns の時計)。
-    Ended(u64),
+    #[save(2)]
+    Ended(#[save(1)] u64),
 }
 
 /// 種類 `kind` の答えのバイト数。

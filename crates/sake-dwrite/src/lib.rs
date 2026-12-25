@@ -47,6 +47,7 @@ mod textlayout;
 mod typeset;
 pub mod vtables;
 
+use sake_save::Save;
 use sake::win::leaf::Continues;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
@@ -54,17 +55,22 @@ use sake::end::End;
 use sake::win::ole32::shared::SharedObjects;
 
 /// dwrite.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Dwrite {
     /// 全てのオブジェクト。
+    #[save(1)]
     objects: SharedObjects<object::Face, object::Kind>,
     /// プロセスで一つの共有の工場 (作っていなければ `None`)。
+    #[save(2)]
     shared: Option<u32>,
     /// プロセスで一つの、書体のファイルの読み手 (作っていなければ `None`)。DLL 自身も参照を一つ持つ。
+    #[save(3)]
     loader: Option<u32>,
     /// 済ませた準備。
+    #[save(4)]
     first: first::First,
     /// 前に受けた地域の名前。
+    #[save(5)]
     names: locale::Names,
 }
 

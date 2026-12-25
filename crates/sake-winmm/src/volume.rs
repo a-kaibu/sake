@@ -3,6 +3,7 @@
 //! Windows は waveOutSetVolume・ミキサーの音量のコントロール・DirectSound の音を、プロセスの一つの音のセッションの大きさにする
 //! (docs/measured/winmm.md)。sake は大きさを覚えて答え、鳴らす音へ掛けるのはホスト ([`Sound::Volume`]) に任せる。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::host::{Output, Sound};
 use sake::win::api::unsupported;
@@ -13,11 +14,13 @@ use sake::win::error::WinError;
 use super::Winmm;
 
 /// 左右の音の大きさ (0 は無音、0xFFFF はそのままの大きさ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Volume {
     /// 左 (語の下の 16 ビット)。
+    #[save(1)]
     left: u16,
     /// 右 (語の上の 16 ビット)。
+    #[save(2)]
     right: u16,
 }
 
@@ -67,11 +70,13 @@ impl Volume {
 }
 
 /// プロセスの音のセッションの状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Loudness {
     /// 今の大きさ。装置を閉じても残る。
+    #[save(1)]
     volume: Volume,
     /// 装置を開いている間に音量の関数が一度でも成功した (その間の二度目からの成功は最後のエラーを変えない)。
+    #[save(2)]
     reached: bool,
 }
 

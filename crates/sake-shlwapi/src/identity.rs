@@ -5,6 +5,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -29,11 +30,13 @@ const VERSION: DllVersion = DllVersion { file: [10, 0, 0x295A, 0x2754], platform
 const ERROR_IO_PENDING: WinError = WinError::code::<997>();
 
 /// 一度だけの準備をする種類を、既に問うたか。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Asked {
     /// 種類 0x0E (OS_FASTUSERSWITCHING)。
+    #[save(1)]
     switching: bool,
     /// 種類 0x1C (OS_DOMAINMEMBER)。
+    #[save(2)]
     domain: bool,
 }
 

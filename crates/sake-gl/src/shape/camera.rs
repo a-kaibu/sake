@@ -1,5 +1,6 @@
 //! 頂点を、呼ばれたときの状態で目の座標と切り取りの座標にし、光を当てる。
 
+use sake_save::Save;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::frame::indexed;
@@ -10,22 +11,27 @@ use crate::shape::corner::{Corner, inner};
 use crate::shine::{Spot, unit};
 
 /// 頂点。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Vertex {
     /// 表の色の角。
+    #[save(1)]
     pub corner: Corner,
     /// 裏の色 (両面を照らすときだけ)。
+    #[save(2)]
     pub back: Option<[f32; 4]>,
 }
 
 /// 頂点を動かす行列。glBegin と glEnd の間は変わらない。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Camera {
     /// 物の座標から目の座標へ。
+    #[save(1)]
     modelview: Matrix,
     /// 物の座標から切り取りの座標へ。
+    #[save(2)]
     through: Matrix,
     /// 法線を目の座標へ (光を計算するときだけ使う)。
+    #[save(3)]
     normals: Matrix,
 }
 

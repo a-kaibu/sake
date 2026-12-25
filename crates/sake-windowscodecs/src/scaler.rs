@@ -7,6 +7,7 @@
 //! - JPEG の絵は、答えの大きさに足りる一番小さい 1/8・1/4・1/2 に縮めて読んでから計算する (guest/wicshrink.golden)。
 //! - CopyPixels の拒み方は切り抜きと同じ。
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use sake_image::{Format, Held, Interpolation, ScaleRefused, Scaler, Shrink, Size};
@@ -45,14 +46,17 @@ pub static IWICBITMAPSCALER: Interface = Interface {
 };
 
 /// 大きさの変換の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) enum State {
     /// 初期化の前。
+    #[save(1)]
     New,
     /// 知らない補間を断った後。形式だけは決まっている。
-    Refused(Format),
+    #[save(2)]
+    Refused(#[save(1)] Format),
     /// 初期化した。
-    Ready(Scaling),
+    #[save(3)]
+    Ready(#[save(1)] Scaling),
 }
 
 impl State {
@@ -87,21 +91,28 @@ impl State {
 }
 
 /// 初期化した大きさの変換。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Scaling {
     /// 源。
+    #[save(1)]
     pub(super) source: u32,
     /// 源の種類。
+    #[save(2)]
     kind: Kind,
     /// 答える形式が源の形式と違うか。
+    #[save(3)]
     converts: bool,
     /// 源を読む割合。JPEG の絵だけは、答えの大きさに足りるまで縮めて読む。
+    #[save(4)]
     pub(super) shrink: Shrink,
     /// 計算。
+    #[save(5)]
     pub(super) scaler: Rc<Scaler>,
     /// 絵を読む物が答えと同じ大きさで渡し、計算せずにそのまま写すか。
+    #[save(6)]
     pub(super) direct: bool,
     /// 前の CopyPixels から残る源の行。
+    #[save(7)]
     pub(super) held: Held,
 }
 

@@ -1,5 +1,6 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
+use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Revision, ValueType};
 use super::Kind as Child;
 use sake::end::End;
@@ -38,13 +39,16 @@ const BGRA_SUPPORT: u32 = 0x20;
 const PLAIN_FLAGS: u32 = 0x1 | 0x8 | BGRA_SUPPORT | 0x80 | 0x100;
 
 /// 装置の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Device {
     /// 能力の段 (D3D_FEATURE_LEVEL)。
+    #[save(1)]
     level: u32,
     /// 作った旗 (D3D11_CREATE_DEVICE_FLAG)。
+    #[save(2)]
     flags: u32,
     /// 描画器の中の誤りを例外にする旗 (D3D11_RAISE_FLAG)。
+    #[save(3)]
     raise: u32,
 }
 

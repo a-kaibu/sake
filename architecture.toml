@@ -160,7 +160,7 @@ process_globals = []
 
 [component.sake-image]
 about = "絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算"
-dependencies = ["flux-rs", "weezl", "zlib-rs", "zune-jpeg"]
+dependencies = ["flux-rs", "weezl", "zlib-rs", "zune-jpeg", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -180,7 +180,7 @@ process_globals = []
 
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -190,7 +190,7 @@ process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
-dependencies = ["flux-rs", "libm"]
+dependencies = ["flux-rs", "libm", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -251,7 +251,7 @@ process_globals = []
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
-dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-raster"]
+dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -319,8 +319,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
-optional = ["sake-save"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-opengl32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2", "sake-save"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -330,7 +329,7 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-raster", "sake-tablegen", "sake-vector"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-raster", "sake-tablegen", "sake-vector", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -350,7 +349,7 @@ process_globals = []
 
 [component.sake-d3d9]
 about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
-dependencies = ["flux-rs", "kome", "sake", "sake-ddraw", "sake-raster", "sake-shader", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake", "sake-ddraw", "sake-raster", "sake-shader", "sake-tablegen", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -360,7 +359,7 @@ process_globals = []
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-raster", "sake-shader", "sake-vector"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-raster", "sake-shader", "sake-vector", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -390,7 +389,7 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu"]
+dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -400,7 +399,7 @@ process_globals = []
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -410,7 +409,7 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["flux-rs", "kome", "md-5", "sake", "sake-cpu", "sha1", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sha1", "sha2", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -450,7 +449,7 @@ process_globals = []
 
 [component.sake-opengl32]
 about = "葉の DLL の opengl32 (OpenGL 1.1 のソフトウェアの実装と描画の文脈)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-gl"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-gl", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -460,7 +459,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-num", "sha1"]
+dependencies = ["flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -470,7 +469,7 @@ process_globals = []
 
 [component.sake-input]
 about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake"]
+dependencies = ["flux-rs", "kome", "sake", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -480,7 +479,7 @@ process_globals = []
 
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -490,7 +489,7 @@ process_globals = []
 
 [component.sake-dsound]
 about = "葉の DLL の dsound (DirectSound)"
-dependencies = ["flux-rs", "kome", "sake", "sake-winmm", "sake-num"]
+dependencies = ["flux-rs", "kome", "sake", "sake-winmm", "sake-num", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -510,7 +509,7 @@ process_globals = []
 
 [component.sake-quartz]
 about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
-dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1"]
+dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -1,5 +1,6 @@
 //! 描画のバッファの純な規則: 画素の形、大きさ、写す四角、画素の変え方。
 
+use sake_save::Save;
 use sake::win::gdi32::surface::Depth;
 use sake::win::geom::Rect;
 
@@ -47,15 +48,19 @@ pub(super) const fn left(inits: u32) -> Option<u32> {
 }
 
 /// BP_BUFFERFORMAT。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Form {
     /// BPBF_COMPATIBLEBITMAP。
+    #[save(1)]
     Compatible,
     /// BPBF_DIB (下の行から)。
+    #[save(2)]
     Dib,
     /// BPBF_TOPDOWNDIB (上の行から)。
+    #[save(3)]
     TopDown,
     /// BPBF_TOPDOWNMONODIB (上の行から、白黒)。
+    #[save(4)]
     TopDownMono,
 }
 

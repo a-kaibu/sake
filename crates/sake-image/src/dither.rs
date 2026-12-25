@@ -12,6 +12,7 @@ mod tests;
 
 pub(crate) mod pattern;
 
+use sake_save::Save;
 use self::pattern::{Cube, packed_offset};
 use crate::convert::{Conversion, Read, Refused, Write, pack};
 use crate::linear::{Curve, whole};
@@ -74,54 +75,68 @@ pub fn clear_below(threshold: f64) -> Option<u8> {
 }
 
 /// 次の行へ渡す誤差。変換器ごとに持ち、続きの行の写しへ引き継ぐ。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Save)]
 pub struct Errors {
     /// 続けて写せる行。
+    #[save(1)]
     next: Option<u32>,
     /// 写す矩形の左端の一つ前から並ぶ、画素ごとの誤差の 16 倍 (青・緑・赤)。
+    #[save(2)]
     cells: Vec<[i32; 3]>,
 }
 
 /// 誤差を散らすときの、色の選び方。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 struct Spreading {
     /// 最も近い色の表。
+    #[save(1)]
     nearest: Nearest,
     /// 番目から色への表。
+    #[save(2)]
     colors: Vec<Pixel>,
     /// 灰色へ変えるなら、その曲線。
+    #[save(3)]
     gray: Option<Box<Curve>>,
 }
 
 /// 画素の値の決め方。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 enum Style {
     /// 画素だけで決まる。
-    Plain(Write),
+    #[save(1)]
+    Plain(#[save(1)] Write),
     /// ハーフトーンの三原色の段を模様で選ぶ。
-    Cube(Pattern, Cube),
+    #[save(2)]
+    Cube(#[save(1)] Pattern, #[save(2)] Cube),
     /// 16 ビットに詰める前に模様を足す。
-    Packed(Write),
+    #[save(3)]
+    Packed(#[save(1)] Write),
     /// 誤差を散らす。
-    Spread(Depth, Box<Spreading>),
+    #[save(4)]
+    Spread(#[save(1)] Depth, #[save(2)] Box<Spreading>),
 }
 
 /// 位置によって答えの変わる変換。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 struct Placed {
+    #[save(1)]
     read: Read,
+    #[save(2)]
     style: Style,
     /// 透明にする画素の透明度の上限 (含まない) と、その値。
+    #[save(3)]
     clear: Option<(u8, u8)>,
 }
 
 /// 変換の道。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 enum Route {
     /// 画素だけで決まる変換。
-    Plain(Conversion),
+    #[save(1)]
+    Plain(#[save(1)] Conversion),
     /// 位置か前の行によって変わる変換。
-    Placed(Box<Placed>),
+    #[save(2)]
+    Placed(#[save(1)] Box<Placed>),
 }
 
 /// 変換の頼み方。
@@ -142,10 +157,13 @@ pub struct Order<'a> {
 }
 
 /// ディザとしきい値のある変換器。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Converting {
+    #[save(1)]
     from: Format,
+    #[save(2)]
     to: Format,
+    #[save(3)]
     route: Route,
 }
 

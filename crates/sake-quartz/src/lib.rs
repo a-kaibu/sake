@@ -16,6 +16,7 @@ mod playback;
 mod score;
 mod stream;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
@@ -27,15 +28,19 @@ use sake::win::ole32::shared::SharedObjects;
 use sake::win::state;
 
 /// quartz.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Quartz {
     /// フィルタグラフ。
+    #[save(1)]
     graphs: SharedObjects<graph::Face, music::Graph>,
     /// 読み込んだ音楽。
+    #[save(2)]
     songs: music::Songs,
     /// 音楽の終わりを待っているスレッド。
+    #[save(3)]
     waiting: BTreeMap<ThreadId, music::Waiting>,
     /// 開いた動画。
+    #[save(4)]
     movies: movie::Movies,
 }
 

@@ -1,5 +1,6 @@
 //! WAVEFORMATEX の読み取りと、変換の組・大きさ・勧め。決まりは Windows 実機 (guest/acmstream.golden と guest/acmadpcm.golden) で測った。
 
+use sake_save::Save;
 use std::num::NonZeroU32;
 
 use super::adpcm::{self, Care, PAIRS, Strides};
@@ -30,11 +31,13 @@ pub(super) const TAG_MPEG: u16 = 0x55;
 const IMA_SAMPLES: u32 = 88200;
 
 /// ADPCM の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Codec {
     /// IMA ADPCM (imaadp32.acm)。
+    #[save(1)]
     Ima,
     /// Microsoft ADPCM (msadp32.acm)。
+    #[save(2)]
     Ms,
 }
 
@@ -118,19 +121,25 @@ impl Codec {
 }
 
 /// ADPCM の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Adpcm {
     /// 種類。
+    #[save(1)]
     codec: Codec,
     /// チャンネル。
+    #[save(2)]
     channels: Channels,
     /// 標本化周波数。
+    #[save(3)]
     rate: NonZeroU32,
     /// ブロックのバイト数。
+    #[save(4)]
     align: u16,
     /// ブロックのフレームの数。
+    #[save(5)]
     samples: u16,
     /// 平均のバイト数 (nAvgBytesPerSec)。
+    #[save(6)]
     average: u32,
 }
 
@@ -389,27 +398,36 @@ impl Format {
 }
 
 /// 開いた流れの変換。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Conversion {
     /// PCM から PCM。
+    #[save(1)]
     Pcm {
         /// 元。
+        #[save(1)]
         from: Pcm,
         /// 先。
+        #[save(2)]
         to: Pcm,
     },
     /// ADPCM から PCM。
+    #[save(2)]
     Decode {
         /// 元。
+        #[save(1)]
         from: Adpcm,
         /// 先。
+        #[save(2)]
         to: Pcm,
     },
     /// PCM から ADPCM。
+    #[save(3)]
     Encode {
         /// 元。
+        #[save(1)]
         from: Pcm,
         /// 先。
+        #[save(2)]
         to: Adpcm,
     },
 }

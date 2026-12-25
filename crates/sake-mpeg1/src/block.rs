@@ -4,6 +4,7 @@
 //! なので、左上の 4x4 だけを (対称か反対称かの) 四組に分けて足し、最後に折り返す。丸めは基底・積・右の 5 ビットの
 //! 三か所で、式はその画素を決める (docs/measured/mpeg1.md)。
 
+use sake_save::Save;
 use crate::Broken;
 use crate::bits::Bits;
 use crate::codes::{ESCAPE, Table, Tables};
@@ -21,9 +22,11 @@ const INTRA: [u8; 64] = [
 ];
 
 /// 量子化の行列の組。どちらも読んだ順 (ジグザグ)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Matrices {
+    #[save(1)]
     intra: [u8; 64],
+    #[save(2)]
     difference: [u8; 64],
 }
 
@@ -112,15 +115,20 @@ const fn basis(vertical: usize, horizontal: usize, row: usize, column: usize) ->
 }
 
 /// 係数の番目ごとの、足す組の番号と基底の絵。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
+#[save(transparent)]
 pub(crate) struct Bases(Vec<(Fold, Basis)>);
 
 /// 基底の絵の折り返し方。偶数の周波数は対称、奇数は反対称。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Fold {
+    #[save(1)]
     Even,
+    #[save(2)]
     OddAcross,
+    #[save(3)]
     OddDown,
+    #[save(4)]
     OddBoth,
 }
 

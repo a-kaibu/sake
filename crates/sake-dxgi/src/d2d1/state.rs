@@ -3,6 +3,7 @@
 //! 状態を変える方法は、描いている間でなくてもよく、誤りを返さない。知らない番号は黙って捨てる (guest/d2dtarget.golden の
 //! antialias・dots・matrix の行と、guest/d2dbegin.golden の saved・restored の行)。
 
+use sake_save::Save;
 use super::D2d1;
 use super::factory::{DPI, answer, raw};
 use super::form::{self, LARGEST};
@@ -26,15 +27,19 @@ pub(super) const LAST_SMOOTHING: u32 = 1;
 const LAST_TEXT: u32 = 3;
 
 /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct State {
     /// 滑らかさ (D2D1_ANTIALIAS_MODE)。
+    #[save(1)]
     pub(super) smoothing: u32,
     /// 文字の滑らかさ (D2D1_TEXT_ANTIALIAS_MODE)。
+    #[save(2)]
     pub(super) text: u32,
     /// 印 (二つの D2D1_TAG)。
+    #[save(3)]
     pub(super) tags: [u32; 4],
     /// 変換。
+    #[save(4)]
     pub(super) matrix: [u32; 6],
 }
 

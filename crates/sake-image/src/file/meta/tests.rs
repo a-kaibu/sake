@@ -32,7 +32,7 @@ fn items(block: &Block, depth: usize, out: &mut Vec<String>) {
     let pad = "  ".repeat(depth);
     for item in &block.items {
         let name = match &item.name {
-            Name::Word(word) => (*word).to_owned(),
+            Name::Word(word) => word.clone(),
             Name::Text(key) => format!("{{str={}}}", shown(key.iter().copied().map(u16::from))),
             Name::Number(at) => format!("{{ushort={at}}}"),
             Name::Nothing => "{}".to_owned(),

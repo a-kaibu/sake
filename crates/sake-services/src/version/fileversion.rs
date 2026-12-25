@@ -14,6 +14,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use kome::IoId;
 use sake_num::Clamped;
 
@@ -25,7 +26,8 @@ use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::kernel32::folders::{Chars, Named, read_name};
 use sake::win::ctx::Ctx;
-use crate::version::{Version, VersionRead};
+use crate::version::{TABLES, Version, VersionRead};
+use sake::win::leaf::called;
 use sake::win::{Answered, Pending, Reply, Whole};
 use sake::end::End;
 use sake::guest::Va;
@@ -126,17 +128,22 @@ const fn full_size(len: u32) -> u32 {
 }
 
 /// 版の情報の問い合わせ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Query {
     /// 大きさ (GetFileVersionInfoSizeA・W)。
+    #[save(1)]
     Size,
     /// 中身 (GetFileVersionInfoA・W)。
+    #[save(2)]
     Info {
         /// 名前の文字。
+        #[save(1)]
         chars: Chars,
         /// 入れ物の大きさ。
+        #[save(2)]
         size: u32,
         /// 入れ物。
+        #[save(3)]
         data: u32,
     },
 }
@@ -158,7 +165,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, found: Target, quer
         Target::Fail(error) => Err(error),
         Target::Raise(reply) => return Ok(reply),
         Target::Reading(io, file) => {
-            ctx.dll_mut().reads.insert(io, VersionRead { api, query });
+            ctx.dll_mut().reads.insert(io, VersionRead { api: called(&TABLES, api)?, query });
             return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Version), answer: None }));
         }
     };

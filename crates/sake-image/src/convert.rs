@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use sake_save::Save;
 use crate::cmyk::{Inking, Inks};
 use crate::linear::{Curve, color_word, gray_word};
 use crate::palette::{BLACK, Nearest, Palette, Pixel};
@@ -28,43 +29,56 @@ pub enum Refused {
 const BATCH: usize = 256;
 
 /// 元の形式の読み方。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) enum Read {
     /// 8 ビット以下の画素を、値から画素への表で読む。
-    Table(Depth, Vec<Pixel>),
+    #[save(1)]
+    Table(#[save(1)] Depth, #[save(2)] Vec<Pixel>),
     /// 16 ビットの灰色。
-    Gray16(Box<Curve>),
+    #[save(2)]
+    Gray16(#[save(1)] Box<Curve>),
     /// 青と赤が 5 ビットずつの 16 ビット。
-    Packed(Green),
+    #[save(3)]
+    Packed(#[save(1)] Green),
     /// 3 バイト。真なら赤から並ぶ。
-    Three { red_first: bool },
+    #[save(4)]
+    Three { #[save(1)] red_first: bool },
     /// 4 バイト。
-    Four { red_first: bool, alpha: AlphaIn },
+    #[save(5)]
+    Four { #[save(1)] red_first: bool, #[save(2)] alpha: AlphaIn },
     /// 16 ビットの三色。
+    #[save(6)]
     Rgb48,
     /// 16 ビットの三色と透明度。
+    #[save(7)]
     Rgba64,
     /// 四つのインク。
-    Cmyk(Box<Inks>),
+    #[save(8)]
+    Cmyk(#[save(1)] Box<Inks>),
 }
 
 /// 4 バイトの形式の 4 バイト目の読み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum AlphaIn {
     /// 意味が無い (不透明)。
+    #[save(1)]
     Opaque,
     /// 透明度。
+    #[save(2)]
     Straight,
     /// 三色に掛けてある透明度。
+    #[save(3)]
     Multiplied,
 }
 
 /// 16 ビットに詰めた三色の、緑の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Green {
     /// 5 ビット (上の 1 ビットは余り)。
+    #[save(1)]
     Five,
     /// 6 ビット。
+    #[save(2)]
     Six,
 }
 
@@ -97,85 +111,112 @@ impl Green {
 }
 
 /// 先の形式の書き方。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) enum Write {
     /// 8 ビット以下の画素の値を求めて詰める。
-    Small(Depth, Value),
+    #[save(1)]
+    Small(#[save(1)] Depth, #[save(2)] Value),
     /// 16 ビットの灰色。
+    #[save(2)]
     Gray16,
     /// 青と赤が 5 ビットずつの 16 ビット。
-    Packed(Green),
+    #[save(3)]
+    Packed(#[save(1)] Green),
     /// 3 バイト。
-    Three { red_first: bool },
+    #[save(4)]
+    Three { #[save(1)] red_first: bool },
     /// 4 バイト。
-    Four { red_first: bool, alpha: AlphaOut },
+    #[save(5)]
+    Four { #[save(1)] red_first: bool, #[save(2)] alpha: AlphaOut },
     /// 16 ビットの三色。
+    #[save(6)]
     Rgb48,
     /// 16 ビットの三色と透明度。
+    #[save(7)]
     Rgba64,
     /// 四つのインク。
-    Cmyk(Box<Inking>),
+    #[save(8)]
+    Cmyk(#[save(1)] Box<Inking>),
 }
 
 /// 4 バイトの形式の 4 バイト目の書き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum AlphaOut {
     /// 255。
+    #[save(1)]
     Opaque,
     /// 透明度をそのまま。
+    #[save(2)]
     Straight,
     /// 三色に掛けて、透明度をそのまま。
+    #[save(3)]
     Multiplied,
 }
 
 /// 8 ビット以下の画素の値の求め方。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) enum Value {
     /// 透明度。
+    #[save(1)]
     Alpha,
     /// パレットの最も近い色の番目。
-    Nearest(Nearest),
+    #[save(2)]
+    Nearest(#[save(1)] Nearest),
     /// 灰色を段に分けた番目。
-    Gray(Box<Curve>, Steps),
+    #[save(3)]
+    Gray(#[save(1)] Box<Curve>, #[save(2)] Steps),
 }
 
 /// 8 ビットの灰色の段の分け方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Steps {
     /// 2 段: 128 以上が 1。
+    #[save(1)]
     Two,
     /// 4 段: 16 段に分けてから最も近い段。
+    #[save(2)]
     Four,
     /// 16 段: 上の 4 ビット。
+    #[save(3)]
     Sixteen,
     /// 256 段: そのまま。
+    #[save(4)]
     All,
 }
 
 /// 16 ビットの形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Wide {
+    #[save(1)]
     Gray,
+    #[save(2)]
     Color,
+    #[save(3)]
     Alpha,
 }
 
 /// 変換の道。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 enum Route {
     /// 同じ形式。
+    #[save(1)]
     Same,
     /// 16 ビットのまま。
-    Wide(Wide, Wide),
+    #[save(2)]
+    Wide(#[save(1)] Wide, #[save(2)] Wide),
     /// 8 ビットずつの画素を通る。
-    Through(Read, Write),
+    #[save(3)]
+    Through(#[save(1)] Read, #[save(2)] Write),
 }
 
 /// 二つの形式の間の変換。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Conversion {
+    #[save(1)]
     from: Format,
+    #[save(2)]
     to: Format,
+    #[save(3)]
     route: Route,
 }
 

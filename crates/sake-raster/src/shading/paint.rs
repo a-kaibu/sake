@@ -2,6 +2,7 @@
 //!
 //! 描く命令は、溜めた後で資源や状態が変わっても同じ画素になるように、描く時の全ての値を持つ。
 
+use sake_save::Save;
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -15,15 +16,19 @@ use super::texture::{Sampler, Texture};
 use sake_num::host_len;
 
 /// 描く先の並びの中の、二次元の面。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Slab {
     /// 最初の行の先頭。
+    #[save(1)]
     pub offset: usize,
     /// 行の歩幅。
+    #[save(2)]
     pub row: usize,
     /// 幅 (画素)。
+    #[save(3)]
     pub width: u16,
     /// 高さ (画素)。
+    #[save(4)]
     pub height: u16,
 }
 
@@ -43,13 +48,16 @@ impl Slab {
 }
 
 /// 面を一つの画素で塗りつぶす命令。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Fill {
     /// 塗る面。
+    #[save(1)]
     pub surfaces: Vec<Slab>,
     /// 画素のバイト。
+    #[save(2)]
     pub pixel: Vec<u8>,
     /// 書くビット。
+    #[save(3)]
     pub mask: Vec<u8>,
 }
 
@@ -78,15 +86,19 @@ impl Fill {
 }
 
 /// 描く先の色の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Pixels {
     /// 赤・緑・青・アルファの 8 ビット。
+    #[save(1)]
     Rgba,
     /// 青・緑・赤・アルファの 8 ビット。
+    #[save(2)]
     Bgra,
     /// 赤・緑・青・アルファの単精度。
+    #[save(3)]
     Singles,
     /// 赤だけの単精度。
+    #[save(4)]
     Single,
 }
 
@@ -106,42 +118,52 @@ impl Pixels {
 }
 
 /// 頂点の要素の、バイトの読み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Field {
     /// 単精度の値の並び。
-    Singles(usize),
+    #[save(1)]
+    Singles(#[save(1)] usize),
     /// 0 から 1 の四つの 8 ビット。
+    #[save(2)]
     Bytes,
 }
 
 /// 頂点の要素。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Element {
     /// 入力のレジスタ。
+    #[save(1)]
     pub register: usize,
     /// 頂点のバイトの列の番号。
+    #[save(2)]
     pub stream: usize,
     /// 頂点の先頭からの位置。
+    #[save(3)]
     pub offset: usize,
     /// 読み方。
+    #[save(4)]
     pub field: Field,
 }
 
 /// 頂点のバイトの列。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Stream {
     /// 描く命令の一番小さい番号の頂点から始まるバイト。
+    #[save(1)]
     pub bytes: Vec<u8>,
     /// 頂点の歩幅。
+    #[save(2)]
     pub stride: usize,
 }
 
 /// 一つの段のシェーダーと、その読む物。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Program {
     /// 命令。
+    #[save(1)]
     code: Rc<Recipe>,
     /// 定数のバッファの口ごとの中身。
+    #[save(2)]
     constants: Vec<Vec<[u32; PARTS]>>,
 }
 
@@ -177,47 +199,64 @@ fn placed<T: Default>(pairs: Vec<(u32, T)>) -> Vec<T> {
 }
 
 /// 三角形を描く命令。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Draw {
     /// 頂点シェーダー。
+    #[save(1)]
     pub vertex: Program,
     /// 画素シェーダー。
+    #[save(2)]
     pub pixel: Program,
     /// 資源の口の番号とテクスチャ。
+    #[save(3)]
     pub textures: Vec<(u32, Texture)>,
     /// 取り方の口の番号と取り方。
+    #[save(4)]
     pub samplers: Vec<(u32, Sampler)>,
     /// 頂点の要素。
+    #[save(5)]
     pub elements: Vec<Element>,
     /// 頂点のバイト。
+    #[save(6)]
     pub streams: Vec<Stream>,
     /// 三つずつ三角形になる、頂点の番号 (列の始まりから)。
+    #[save(7)]
     pub indices: Vec<u32>,
     /// 描く範囲。
+    #[save(8)]
     pub view: Viewport,
     /// 塗ってよい列と行。
+    #[save(9)]
     pub bounds: [Range<u16>; 2],
     /// 塗らない向き。
+    #[save(10)]
     pub cull: Cull,
     /// 反時計回りが表か。
+    #[save(11)]
     pub counter: bool,
     /// 手前と奥でも切るか。
+    #[save(12)]
     pub clips: bool,
     /// 描く先の面と並び。
+    #[save(13)]
     pub color: (Slab, Pixels),
     /// 描く先への書き方。
+    #[save(14)]
     pub merge: Merge,
     /// 深さの面と、試し方。
+    #[save(15)]
     pub deep: Option<(Slab, Test)>,
 }
 
 /// 描く先に塗る命令。描く先は色、在れば深さの順。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub enum Action {
     /// 番号の描く先を塗りつぶす。
-    Fill(usize, Rc<Fill>),
+    #[save(1)]
+    Fill(#[save(1)] usize, #[save(2)] Rc<Fill>),
     /// 三角形を描く。
-    Draw(Rc<Draw>),
+    #[save(2)]
+    Draw(#[save(1)] Rc<Draw>),
 }
 
 impl Action {

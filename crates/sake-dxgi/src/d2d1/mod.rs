@@ -9,6 +9,7 @@
 //! ウィンドウから読み戻した guest/d2dpaint.golden と全ての画素で照らす。
 
 mod api;
+use sake_save::Save;
 use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
 mod brush;
@@ -35,11 +36,13 @@ use self::ids::Face;
 use self::object::Object;
 
 /// d2d1.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct D2d1 {
     /// 生きているオブジェクト。
+    #[save(1)]
     objects: SharedObjects<Face, Object>,
     /// D2D1CreateFactory が一度でも失敗したか (最初の失敗の後だけ最後のエラーが違う)。
+    #[save(2)]
     refused: bool,
 }
 

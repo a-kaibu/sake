@@ -7,6 +7,7 @@
 //! 時計は前の期限に周期を足した時刻を次の期限にする (手続きが遅れても期限は前へずれない)。手続きの
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
 
+use sake_save::Save;
 use sake::win::args::{DataLength, Flags, Millis, Param, TimerNumber};
 use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
@@ -56,26 +57,33 @@ impl Timers {
 }
 
 /// 一つの時計。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 struct Event {
     /// 次の期限。
+    #[save(1)]
     due: Instant,
     /// 周期 (一度だけなら `None`)。
+    #[save(2)]
     period: Option<Duration>,
     /// 手続き (LPTIMECALLBACK)。
+    #[save(3)]
     callback: u32,
     /// 手続きへ渡す値。
+    #[save(4)]
     user: u32,
 }
 
 /// プロセスのマルチメディアの時計。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Timers {
     /// 時計の番号から時計へ。
+    #[save(1)]
     events: BTreeMap<u32, Event>,
     /// 最後に作った時計の番号。
+    #[save(2)]
     last: u32,
     /// 時計のスレッドと、それを起こす資源。
+    #[save(3)]
     service: Option<(ThreadId, ObjectId)>,
 }
 

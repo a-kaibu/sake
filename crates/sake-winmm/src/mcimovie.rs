@@ -4,6 +4,7 @@
 //! 絵と音は映像のスレッドが仮想の時計に沿って進める ([`super::movie`])。そのスレッドは、映すウィンドウ (クラス VideoRenderer) の
 //! 持ち主でもある。待っている知らせは、再生し直す・止める・閉じるときに中断 (MCI_NOTIFY_ABORTED) として届く。
 
+use sake_save::Save;
 use kome::{Deadline, Duration, Instant, IoId, ObjectId, SignalOp, ThreadId};
 
 use sake::end::End;
@@ -89,18 +90,23 @@ impl Notice {
 }
 
 /// 再生の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Motion {
     /// 動画の時刻 `at` で止まっている。
+    #[save(1)]
     Stopped {
         /// 動画の時刻。
+        #[save(1)]
         at: Duration,
     },
     /// 進んでいる。`anchor` の時刻に、動画の時刻が `base` だった。
+    #[save(2)]
     Playing {
         /// 進み始めた時刻。
+        #[save(1)]
         anchor: Instant,
         /// そのときの動画の時刻。
+        #[save(2)]
         base: Duration,
     },
 }
@@ -119,52 +125,69 @@ impl Motion {
 }
 
 /// 映す所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Stage {
     /// ゲストが渡したウィンドウ。
+    #[save(1)]
     target: Hwnd,
     /// その子の、映すウィンドウ。
+    #[save(2)]
     screen: Hwnd,
 }
 
 /// 開いた動画の装置。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Player {
     /// 装置の番号。
+    #[save(1)]
     id: u32,
     /// 開いたファイル。
+    #[save(2)]
     path: FoldedPath,
     /// 頭から再生する動画 (巻き戻すときに写す)。
+    #[save(3)]
     start: Movie,
     /// 再生の途中の動画。
+    #[save(4)]
     movie: Movie,
+    #[save(5)]
     motion: Motion,
     /// 再生し終えたときに知らせるウィンドウ。
+    #[save(6)]
     notify: Option<Hwnd>,
+    #[save(7)]
     stage: Option<Stage>,
     /// 音の流れを開いている。
+    #[save(8)]
     sounding: bool,
 }
 
 /// 読み込み中の動画のファイル。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct MovieRead {
     /// 開けたときの装置の番号。
+    #[save(1)]
     id: u32,
+    #[save(2)]
     path: FoldedPath,
     /// 装置の番号を書く所。
+    #[save(3)]
     answer: Va,
 }
 
 /// 動画の装置の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Movies {
+    #[save(1)]
     player: Option<Player>,
     /// 最後に閉じた装置の番号。
+    #[save(2)]
     closed: Option<u32>,
     /// 映像のスレッドと、それを起こす資源。
+    #[save(3)]
     service: Option<(ThreadId, ObjectId)>,
     /// 読み込み中のファイル (要求の番号ごと、[`super::READS`])。
+    #[save(4)]
     reads: std::collections::BTreeMap<IoId, MovieRead>,
 }
 

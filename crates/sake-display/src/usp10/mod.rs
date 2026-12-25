@@ -6,16 +6,19 @@ mod needs;
 mod proofs;
 mod script;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake::win::gdi32::text::measured::MeasuredFont;
 
 /// usp10 の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Usp10 {
     /// 文字の種類の表と SCRIPT_CACHE を置いた領域の先頭 (最初に要ったときに確保する)。
+    #[save(1)]
     tables: Option<u32>,
     /// ゲストに渡した SCRIPT_CACHE (領域の中の区画の番地) から、作ったときのフォントへ。
+    #[save(2)]
     caches: BTreeMap<u32, &'static MeasuredFont>,
 }
 

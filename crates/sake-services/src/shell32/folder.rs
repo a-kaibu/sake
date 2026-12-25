@@ -8,6 +8,7 @@
 //!   E_INVALIDARG で、入れ物にも最後のエラーにも触れない。道筋の無い CSIDL_DRIVES は E_FAIL と最後のエラー 0 (guest/shdir.golden)。
 //! - どの問い合わせがどの組を覚えさせるかは、全ての組を新しいプロセスで測った (guest/oncepairs.golden・guest/oncemarks.golden)。
 
+use sake_save::Save;
 use sake::win::handles::Handle as KernelHandle;
 use sake::win::args::Hwnd;
 use sake::win::args::{Csidl, Flags};
@@ -276,7 +277,8 @@ pub(super) enum Shown {
 }
 
 /// プロセスがこれまでに尋ねたフォルダーの組 ([`Folder::group`])。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub(crate) struct Lookups(u16);
 
 impl Lookups {

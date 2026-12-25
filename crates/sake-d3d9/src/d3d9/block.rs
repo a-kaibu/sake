@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d9block.golden): 記録中は据えた値が装置に効かず、作ること・取り直し・適用・重ねた記録は D3DERR_INVALIDCALL。記録したブロックは
 //! 触った状態だけを、種類で作ったブロックは種類の覆う状態だけを戻す。種類 0 は作れて何も覆わない。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, ValueType};
 use super::image::put_words;
@@ -21,22 +22,27 @@ const INVALID_KIND: u32 = 4;
 const FLOATS: u32 = 256;
 
 /// ブロックの覆う状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Scope {
     /// D3DSTATEBLOCKTYPE の種類。
-    Kind(u32),
+    #[save(1)]
+    Kind(#[save(1)] u32),
     /// 記録で触った状態。
+    #[save(2)]
     Recorded,
 }
 
 /// IDirect3DStateBlock9 の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Block {
     /// 装置のオブジェクト。
+    #[save(1)]
     pub(super) device: u32,
     /// 覆う状態。
+    #[save(2)]
     scope: Scope,
     /// 覚えている値。種類で作ったブロックの覆う状態でここに無いものは、最初の値。
+    #[save(3)]
     pub(super) values: Values,
 }
 

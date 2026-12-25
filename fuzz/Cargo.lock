@@ -209,16 +209,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
-name = "md-5"
-version = "0.10.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
-dependencies = [
- "cfg-if",
- "digest",
-]
-
-[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -298,9 +288,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
- "md-5",
  "sake",
  "sake-cpu",
+ "sake-save",
  "sha1",
  "sha2",
 ]
@@ -367,6 +357,7 @@ dependencies = [
  "sake",
  "sake-ddraw",
  "sake-raster",
+ "sake-save",
  "sake-shader",
  "sake-tablegen",
 ]
@@ -392,6 +383,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-save",
  "sake-tablegen",
 ]
 
@@ -403,6 +395,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-num",
+ "sake-save",
  "sake-winmm",
 ]
 
@@ -428,6 +421,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-raster",
+ "sake-save",
  "sake-shader",
  "sake-vector",
 ]
@@ -464,6 +458,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-raster",
+ "sake-save",
  "sake-tablegen",
  "sake-vector",
 ]
@@ -474,6 +469,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "libm",
+ "sake-save",
 ]
 
 [[package]]
@@ -508,6 +504,7 @@ name = "sake-image"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-save",
  "weezl",
  "zlib-rs",
  "zune-jpeg",
@@ -520,6 +517,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-save",
 ]
 
 [[package]]
@@ -537,6 +535,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-save",
 ]
 
 [[package]]
@@ -566,6 +565,7 @@ name = "sake-mpeg1"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-save",
 ]
 
 [[package]]
@@ -605,6 +605,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gl",
+ "sake-save",
 ]
 
 [[package]]
@@ -627,6 +628,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-mpeg1",
+ "sake-save",
 ]
 
 [[package]]
@@ -667,6 +669,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-num",
+ "sake-save",
  "sha1",
 ]
 
@@ -695,6 +698,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-save",
  "sake-tablegen",
 ]
 
@@ -731,6 +735,7 @@ dependencies = [
  "sake-cpu",
  "sake-mem",
  "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -772,6 +777,7 @@ dependencies = [
  "sake-oleaut32",
  "sake-opengl32",
  "sake-quartz",
+ "sake-save",
  "sake-services",
  "sake-shlwapi",
  "sake-windowscodecs",

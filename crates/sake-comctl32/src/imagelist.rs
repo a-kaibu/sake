@@ -74,36 +74,48 @@ const BITMAP_MAGIC: u32 = 0x4D42;
 const READ_SLOT: u32 = 12;
 
 /// 画像の並び。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct List {
     /// 画像の幅と高さ。
+    #[save(1)]
     size: [u32; 2],
     /// 画像の数。
+    #[save(2)]
     count: u32,
     /// 帯が持てる画像の数。
+    #[save(3)]
     capacity: u32,
     /// 帯を伸ばすときに増やす数 (流れから読んだ並びは `None`)。
+    #[save(4)]
     grow: Option<u32>,
     /// 色の帯の画素の形。
+    #[save(5)]
     grain: Grain,
     /// 背景の色。
+    #[save(6)]
     background: u32,
     /// 色の帯。
+    #[save(7)]
     image: Hgdi,
     /// マスクの帯。
+    #[save(8)]
     mask: Option<Hgdi>,
     /// まだ画像を足していない DIB セクションの並びか (初めて足すと最後のエラーが変わる)。
+    #[save(9)]
     untouched: bool,
     /// 色表を混ぜた色 (16 色と 256 色の帯。`None` は一度も混ぜていない、全て黒の色表)。
+    #[save(10)]
     blend: Option<Blend>,
 }
 
 /// 並びが覚える、混ぜた色表の作り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Blend {
     /// 混ぜた前の色 (色なしは CLR_NONE)。
+    #[save(1)]
     fore: u32,
     /// 混ぜた割合。
+    #[save(2)]
     share: Share,
 }
 

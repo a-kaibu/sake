@@ -1,5 +1,6 @@
 //! 描画先とビットマップの、画素の形式・大きさ・一インチの点の数の規則。オブジェクトに触れない純粋な関数だけを置く。
 
+use sake_save::Save;
 use crate::Refusal;
 use crate::real::Real;
 
@@ -41,11 +42,13 @@ const WINDOW_MEASURED: [u32; 10] = [0, 2, 10, RGBA, 29, 61, COVERAGE, BGRA, 88, 
 const CHILD_MEASURED: [u32; 14] = [0, 2, 10, 11, 24, RGBA, 29, 49, 61, COVERAGE, BLOCKS, BGRA, 88, 91];
 
 /// 画素の形式 (D2D1_PIXEL_FORMAT)。作れると決まった組だけを持つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Format {
     /// DXGI_FORMAT。
+    #[save(1)]
     pub code: u32,
     /// D2D1_ALPHA_MODE。
+    #[save(2)]
     pub alpha: u32,
 }
 

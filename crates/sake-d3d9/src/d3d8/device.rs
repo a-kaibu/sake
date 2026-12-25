@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden): 窓の装置は大きさ 0 を描く窓のクライアント領域にするが、書き戻すのは裏の面の数だけ。D3DCAPS8 は振る舞いの
 //! 旗で変わる ([`super::adapter::device_caps`])。x87 の精度は D3DCREATE_FPU_PRESERVE が無ければ単精度になり、装置を消しても戻らない。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
@@ -39,39 +40,55 @@ pub(super) const SOFTWARE_VERTICES: u32 = 153;
 const CLIP_STATUS: [u32; 2] = [0, 0xFFFF_FFFF];
 
 /// 装置の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Device {
     /// 作った IDirect3D8。
+    #[save(1)]
     factory: u32,
     /// D3DDEVICE_CREATION_PARAMETERS (アダプター・種類・窓・振る舞い)。
+    #[save(2)]
     pub(super) creation: [u32; 4],
     /// 裏の面の並び。
+    #[save(3)]
     pub(super) chain: Chain,
     /// 自動の深度の面。
+    #[save(4)]
     pub(super) auto_depth: Option<u32>,
     /// 描く先。
+    #[save(5)]
     pub(super) target: u32,
     /// 据えている深度の面。
+    #[save(6)]
     pub(super) depth: Option<u32>,
     /// 番号のある状態。
+    #[save(7)]
     pub(super) state: State,
     /// 状態の塊。
+    #[save(8)]
     pub(super) blocks: BTreeMap<u32, Block>,
     /// 頂点シェーダー。
+    #[save(9)]
     pub(super) vertex_shaders: BTreeMap<u32, VertexShader>,
     /// 画素シェーダーのコード。
+    #[save(10)]
     pub(super) pixel_shaders: BTreeMap<u32, Vec<u32>>,
     /// パレット。
+    #[save(11)]
     pub(super) palettes: BTreeMap<u32, Vec<u32>>,
     /// D3DCLIPSTATUS8。
+    #[save(12)]
     pub(super) clip_status: [u32; 2],
     /// 据えた D3DGAMMARAMP。
+    #[save(13)]
     pub(super) gamma: Option<Vec<u8>>,
     /// 描いている間か (BeginScene から EndScene まで)。
+    #[save(14)]
     pub(super) drawing: bool,
     /// Reset に失敗して、まだ成功していないか。
+    #[save(15)]
     pub(super) lost: bool,
     /// 装置のマウスの印。
+    #[save(16)]
     pub(super) cursor: Option<Hcursor>,
 }
 

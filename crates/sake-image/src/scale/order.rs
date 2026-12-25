@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use std::rc::Rc;
 
 use super::Interpolation;
@@ -17,13 +18,16 @@ use super::taps::{Side, areas, center, curves, first_row, lines, windows};
 pub(super) type Line = (u32, Rc<[u8]>);
 
 /// 前の写しから残る、源の行。
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, Save)]
 pub struct Held {
     /// 前に写した出力の、左端と幅。
+    #[save(1)]
     across: (u32, u32),
     /// 前に写した出力の、次の行。
+    #[save(2)]
     next: u32,
     /// 残る行。行を置く場所ごとで、空の場所は `None`。
+    #[save(3)]
     lines: Vec<Option<Line>>,
 }
 

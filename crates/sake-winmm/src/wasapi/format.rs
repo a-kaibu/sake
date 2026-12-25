@@ -4,6 +4,7 @@
 //! 形式の Windows 実機 (guest/wasapiclient.golden) で測った: 周波数とチャンネルの数が混ぜる形式と同じなら、整数の 8・16・24・32 ビットと
 //! 浮動小数点の 32 ビットをどれも受け、違えば受けない。
 
+use sake_save::Save;
 use crate::cases::WinmmCase;
 
 /// 混ぜる形式のサンプリング周波数。
@@ -26,18 +27,23 @@ const FRONT: u32 = 3;
 const SUBTYPE_TAIL: [u8; 14] = [0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71];
 
 /// 一つのサンプルの表し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(super) enum Sample {
     /// 符号の無い 8 ビット。
+    #[save(1)]
     Eight,
     /// 符号の付いた 16 ビット。
+    #[save(2)]
     Sixteen,
     /// 符号の付いた 24 ビット。
+    #[save(3)]
     TwentyFour,
     /// 符号の付いた 32 ビット。
+    #[save(4)]
     ThirtyTwo,
     /// 32 ビットの浮動小数点。
+    #[save(5)]
     Float,
 }
 

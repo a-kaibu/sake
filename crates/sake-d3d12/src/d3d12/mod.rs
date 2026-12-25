@@ -13,6 +13,7 @@ mod proofs;
 mod root;
 pub mod vtables;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use crate::d3dcompiler::D3dcompiler;
@@ -21,15 +22,19 @@ use sake::win::ole32::com::Counted;
 use self::object::Object;
 
 /// d3d12.dll の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct D3d12 {
     /// 作ったオブジェクト (始めのポインタの番地から)。
+    #[save(1)]
     objects: Counted<Object>,
     /// ポインタの番地から、そのオブジェクトの始めのポインタの番地。
+    #[save(2)]
     faces: BTreeMap<u32, u32>,
     /// 生きている装置の始めのポインタ (装置はプロセスに一つ)。
+    #[save(3)]
     device: Option<u32>,
     /// 装置を作れる水準で D3D12CreateDevice を呼んだことがあるか (作れない水準の最後のエラーを決める)。
+    #[save(4)]
     warmed: bool,
 }
 

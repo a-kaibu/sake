@@ -7,18 +7,22 @@ pub mod resolve;
 pub mod socket;
 pub mod startup;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
 
 /// ws2_32 の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Ws2_32 {
     /// WSAStartup が成功して、まだ WSACleanup で返していない数。
+    #[save(1)]
     pub(crate) started: u32,
     /// ソケットの表。
+    #[save(2)]
     sockets: socket::Sockets,
     /// スレッドごとの inet_ntoa の入れ物 (プロセスのヒープのブロック)。スレッドの終わりに返す。
+    #[save(3)]
     texts: BTreeMap<ThreadId, u32>,
 }
 

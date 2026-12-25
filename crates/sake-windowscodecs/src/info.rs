@@ -5,6 +5,7 @@
 //! - IUnknown、IWICComponentInfo、IWICPixelFormatInfo と IWICPixelFormatInfo2 の三つのポインタを持つ。
 //! - 画素の形式でない部品 (デコーダーやメタデータの読み手など) の情報は測っていないので、作る前に止まる。
 
+use sake_save::{Input, LoadError, Save, Writer};
 use super::cases::WindowscodecsCase;
 use super::factory::looked_up;
 use super::objects::{Halt, Object, add_ref, given, made, object, query_interface, read, release, retain, settled, write};
@@ -105,6 +106,17 @@ pub static IWICPIXELFORMATINFO2: Interface = Interface {
 /// 篩型で絞らない: GUID はどのバイト列でも (比べるだけ)
 pub(super) fn info_of(guid: [u8; 16]) -> Option<&'static Info> {
     INFOS.iter().find(|info| info.guid == guid)
+}
+
+/// GUID で書き、読む側の表から引き直す。
+impl Save for &'static Info {
+    fn save(&self, out: &mut Writer) {
+        self.guid.save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<&'static Info, LoadError> {
+        info_of(Save::load(input)?).ok_or(LoadError::Newer)
+    }
 }
 
 /// IWICImagingFactory::CreateComponentInfo。

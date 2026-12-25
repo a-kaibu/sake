@@ -1,5 +1,6 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
+use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, raw, reals, refuse};
 use super::form::{self, LARGEST, count};
@@ -22,13 +23,16 @@ use sake_vector::real::Real;
 const CLIPPED: u32 = 0x8899_0017;
 
 /// ビットマップ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Bitmap {
     /// 画素。
+    #[save(1)]
     pub(super) image: Image,
     /// 1/96 インチあたりの画素の数。
+    #[save(2)]
     pub(super) scale: [Real; 2],
     /// 横と縦の一インチの点の数。
+    #[save(3)]
     pub(super) dots: [Real; 2],
 }
 

@@ -1,5 +1,6 @@
 //! 画素を塗る順と、切り抜きの積み方。色の出し方は [`Source`] が持つ。
 
+use sake_save::Save;
 use super::blend::{laid, over, restored, scaled, softened};
 use super::cover::{Cover, Edges, bounds, moved, raised, upright};
 use super::figure::{Contour, Figure, GUARD, Kind, Outline};
@@ -30,14 +31,17 @@ pub struct Canvas {
 }
 
 /// 塗る色。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Source {
     /// どこでも同じ色。
-    Solid(Pixel),
+    #[save(1)]
+    Solid(#[save(1)] Pixel),
     /// 線形グラデーション。
-    Ramp(Ramp),
+    #[save(2)]
+    Ramp(#[save(1)] Ramp),
     /// ビットマップ。
-    Picture(Picture),
+    #[save(3)]
+    Picture(#[save(1)] Picture),
 }
 
 impl Source {
@@ -57,24 +61,30 @@ impl Source {
 }
 
 /// 塗る形。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Form {
     /// 縁が横と縦の向きの長方形。
-    Upright(Cover),
+    #[save(1)]
+    Upright(#[save(1)] Cover),
     /// 画素ごとの、覆う割合の表。
-    Shape(Mask),
+    #[save(2)]
+    Shape(#[save(1)] Mask),
 }
 
 /// 塗る形の、変換した後の置き方。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Placed {
     /// 形。
+    #[save(1)]
     form: Form,
     /// 色を歩く始めの画素 (横、縦)。
+    #[save(2)]
     pub origin: [u32; 2],
     /// 塗りうる画素の、右と下の端。
+    #[save(3)]
     pub end: [u32; 2],
     /// 切り抜きの全てに入る範囲。
+    #[save(4)]
     area: Area,
 }
 
@@ -240,13 +250,16 @@ pub fn wash(image: &mut Image, area: Area, color: Pixel) {
 }
 
 /// 積んだ切り抜き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Clip {
     /// 画素の座標の長方形。
+    #[save(1)]
     edges: Edges,
     /// 外側の切り抜きとも重なる、描ける範囲。
+    #[save(2)]
     area: Area,
     /// 縁が滑らかか。
+    #[save(3)]
     smooth: bool,
 }
 

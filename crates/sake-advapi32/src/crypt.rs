@@ -4,6 +4,7 @@
 //! 規則は Windows 実機 (guest/cryptmd5.golden・guest/crypta.golden・guest/cryptw.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す
 //! 使い方 (閉じた後の値も) は Windows の答えが決まらないので止める。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake::win::ctx::Capacity;
@@ -47,29 +48,37 @@ const FIRST_HANDLE: u32 = 0x00C0_0008;
 const HANDLE_STEP: u32 = 8;
 
 /// ハンドルの指すもの。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 enum Held {
     /// 提供者。
+    #[save(1)]
     Provider,
     /// 提供者 `provider` のハッシュ。
+    #[save(2)]
     Hash {
         /// 作った提供者のハンドル。
+        #[save(1)]
         provider: u32,
         /// 取っているハッシュ。
+        #[save(2)]
         hashing: Hashing,
     },
 }
 
 /// 開いている提供者とハッシュ。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Crypt {
     /// 開いているもの (ハンドルの値で引く)。閉じた値は使い直さない。
+    #[save(1)]
     held: BTreeMap<u32, Held>,
     /// 今までに開いた数。
+    #[save(2)]
     opened: u32,
     /// CryptCreateHash が一度でも成功したか (最初の一度だけが最後のエラーを 0 にする)。
+    #[save(3)]
     hashed: bool,
     /// 今までに渡した乱数の塊の数。
+    #[save(4)]
     randoms: u64,
 }
 

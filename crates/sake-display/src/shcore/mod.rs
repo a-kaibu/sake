@@ -1,11 +1,13 @@
 //! shcore (画面の DPI) の関数。
 
+use sake_save::Save;
+
 pub mod cases;
 mod dpi;
 
 /// shcore の状態 (プロセスごと。`sake_windows::leaves` が持つ)。DPI はプロセスごとに変わらないので自分の状態を持たず、触れるのは
 /// プロセスの核だけであることを、空の型で表す。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Shcore;
 
 sake::win::leaf::leaf!(Shcore, Shcore);

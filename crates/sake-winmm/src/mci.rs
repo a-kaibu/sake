@@ -3,6 +3,7 @@
 //!
 //! 装置は WAVE ([`super::mciwave`]) と動画 ([`super::mcimovie`])。番号は両方で分け合い、最も小さい空いている数を使う。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
@@ -67,11 +68,13 @@ pub(super) const STATUS_BITS: u32 = 0x4006;
 pub(super) const STATUS_INPUT: u32 = 0x4007;
 
 /// プロセスの MCI の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Mci {
     /// 動画の装置を一度でも開こうとした (初めて開けたときだけ最後のエラーが違う)。
+    #[save(1)]
     pub(super) used: bool,
     /// 開いていない別名への文字列の命令があった (初めてのものだけが最後のエラーを 0 にする)。
+    #[save(2)]
     pub(super) missed: bool,
 }
 

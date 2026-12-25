@@ -8,6 +8,7 @@
 //!   成功する。下位の 2 ビットを立てた番号は、覚えが無くてもハンドルがソケットなので閉じて成功し、元の番号の覚えは残る。
 //! - 最後の WSACleanup は全ての覚えを消す。ハンドルは残り、CloseHandle で閉じられるが、もうソケットとしては使えない。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use sake::win::args::{AddressFamily, Protocol, SocketHandle, SocketKind};
@@ -34,32 +35,40 @@ pub static APIS: [Api; 2] = [
 pub(super) const SOCKET_ERROR: u32 = u32::MAX;
 
 /// ソケットの種類と、種類ごとの設定。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Kind {
     /// SOCK_STREAM (TCP)。
+    #[save(1)]
     Stream {
         /// TCP_NODELAY。
+        #[save(1)]
         nodelay: bool,
     },
     /// SOCK_DGRAM (UDP)。
+    #[save(2)]
     Datagram,
 }
 
 /// 一つのソケットの覚え。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Socket {
     /// 作ったときのハンドルの番号。
+    #[save(1)]
     handle: Handle,
     /// 種類。
+    #[save(2)]
     pub(super) kind: Kind,
     /// 待たない (FIONBIO)。
+    #[save(3)]
     pub(super) nonblocking: bool,
 }
 
 /// 開いているソケットの覚え。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Sockets {
+    #[save(1)]
     entries: BTreeMap<SocketKey, Socket>,
+    #[save(2)]
     next: u32,
 }
 

@@ -1,12 +1,13 @@
 //! 機械の書体の族の表 (Windows 実機の guest/gdiplist.golden と日本語版の guest/gdiplist.ja-golden から build/families.rs が作る) と、その引き方。
 
+use sake_save::{Input, LoadError, Save, Writer};
 use sake::run::CodePage;
 use sake::win::error::WinError;
 use crate::font::cells::Cells;
 use sake::win::kernel32::ctype;
 
 /// 一つの言語の名前。
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Called {
     /// 言語。
     pub(super) language: u16,
@@ -15,7 +16,7 @@ pub(super) struct Called {
 }
 
 /// LOGFONT から選んだ書体。
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Drawn {
     /// 族の番号。
     pub(super) family: usize,
@@ -32,7 +33,7 @@ const SHAPES: [(u32, bool); 4] = [(0, false), (400, false), (700, false), (400, 
 type Shapes = [Option<Drawn>; 12];
 
 /// 一つの族。
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Listed {
     /// 言語ごとの名前。初めは英語。並びに無い言語の名前は、言語 0 の名前 (それも無ければ英語の名前)。
     pub(super) names: &'static [Called],
@@ -58,6 +59,20 @@ impl Listed {
     pub(super) fn titled(&self, language: u16) -> &'static [u16] {
         let of = |language: u16| self.names.iter().find(|name| name.language == language);
         of(language).or_else(|| of(0)).or(self.names.first()).map_or(&[], |name| name.units)
+    }
+}
+
+/// 表の機械 (コードページ) と、族の英語の名前で書く。並びに族を足しても、前の保存は同じ族を指す。
+impl Save for &'static Listed {
+    fn save(&self, out: &mut Writer) {
+        let page = [CodePage::Western, CodePage::Japanese].into_iter().find(|page| Machine::of(*page).families.contains(self));
+        (page, self.names.first().map(|called| called.units.to_vec())).save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<&'static Listed, LoadError> {
+        let (page, name) = <(Option<CodePage>, Option<Vec<u16>>)>::load(input)?;
+        let machine = Machine::of(page.ok_or(LoadError::Newer)?);
+        machine.families.iter().find(|listed| listed.names.first().map(|called| called.units) == name.as_deref()).ok_or(LoadError::Newer)
     }
 }
 
@@ -179,6 +194,22 @@ impl Machine {
             Some(Some(drawn)) => Selected::Of(drawn),
             Some(None) => Selected::Refused,
             None => Selected::Unmeasured,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CodePage, Listed, Machine};
+
+    /// 表の全ての族は、保存して読むと同じ行に戻る。
+    #[test]
+    fn every_family_loads_as_itself() {
+        for page in [CodePage::Western, CodePage::Japanese] {
+            for listed in Machine::of(page).families {
+                let same: &'static Listed = sake_save::read(&sake_save::write(&listed)).unwrap();
+                assert_eq!(same, listed);
+            }
         }
     }
 }

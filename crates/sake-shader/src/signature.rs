@@ -1,5 +1,6 @@
 //! 署名の区画 (ISGN・OSGN・PCSG とその新しい版) から、入力・出力・パッチの定数の並びを読む。
 
+use sake_save::Save;
 use sake_mem::guest::len64;
 
 use super::body::Body;
@@ -7,23 +8,31 @@ use super::part::Tag;
 use super::resources::{Name, name};
 
 /// 署名の一つの要素。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Parameter {
     /// 意味の名前。
+    #[save(1)]
     pub name: Name,
     /// 意味の番号。
+    #[save(2)]
     pub index: u32,
     /// レジスタの番号。
+    #[save(3)]
     pub register: u32,
     /// 決まった意味 (D3D_NAME)。
+    #[save(4)]
     pub system: u32,
     /// 要素の型。
+    #[save(5)]
     pub component: u32,
     /// 使う要素と、いつも読む (決して書かない) 要素。
+    #[save(6)]
     pub masks: u16,
     /// 流れの番号。
+    #[save(7)]
     pub stream: u32,
     /// 最小の精度。
+    #[save(8)]
     pub precision: u32,
 }
 

@@ -1,5 +1,6 @@
 //! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
 use sake::win::args::Hwnd;
@@ -23,13 +24,16 @@ pub(super) const DEVICELOST: u32 = 0x8876_0868;
 const COUNT: u32 = 3;
 
 /// 裏の面の並び。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Save)]
 pub(super) struct Chain {
     /// 裏の面。
+    #[save(1)]
     pub(super) backs: Vec<u32>,
     /// 描く窓。
+    #[save(2)]
     pub(super) window: u32,
     /// 表への出し方 (D3DSWAPEFFECT)。
+    #[save(3)]
     swap: u32,
 }
 

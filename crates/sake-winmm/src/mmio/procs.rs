@@ -1,5 +1,7 @@
 //! mmio の手続きの選び方: 据えた手続き (`mmioInstallIOProcA`・`mmioInstallIOProcW`) と、名前の拡張子。
 
+use sake_save::Save;
+
 /// 手続きの符号 'DOS '・'MEM '。
 pub(super) const DISK: u32 = u32::from_le_bytes(*b"DOS ");
 pub(super) const MEMORY: u32 = u32::from_le_bytes(*b"MEM ");
@@ -44,9 +46,10 @@ impl Request {
 }
 
 /// 据えた手続き。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Procedures {
     /// 符号と手続き (据えた順)。同じ符号を重ねて据えられ、新しいものを先に使う。
+    #[save(1)]
     installed: Vec<(u32, u32)>,
 }
 

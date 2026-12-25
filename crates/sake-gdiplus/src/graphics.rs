@@ -4,6 +4,7 @@
 
 pub(super) mod page;
 
+use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -46,34 +47,45 @@ pub static APIS: [Api; 21] = [
 ];
 
 /// 描いた画素の行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Target {
     /// 絵のポインタ。
-    Image(u32),
+    #[save(1)]
+    Image(#[save(1)] u32),
     /// GDI の DC。
-    Dc(u32),
+    #[save(2)]
+    Dc(#[save(1)] u32),
     /// ウィンドウ。0 は画面。
-    Window(u32),
+    #[save(3)]
+    Window(#[save(1)] u32),
 }
 
 /// 描く先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Graphics {
     /// 画素の行き先。
+    #[save(1)]
     pub(super) target: Target,
     /// 長さの単位と倍率。
+    #[save(2)]
     pub(super) page: Page,
     /// 色の混ぜ方の質 (`CompositingQuality`)。
+    #[save(3)]
     pub(super) quality: u32,
     /// 補間の仕方 (`InterpolationMode`)。3 から 7。
+    #[save(4)]
     pub(super) interpolation: u32,
     /// 縁の滑らかさ (`SmoothingMode`)。3 から 5。
+    #[save(5)]
     pub(super) smoothing: u32,
     /// 文字の滑らかさ (`TextRenderingHint`)。0 から 5。
+    #[save(6)]
     pub(super) hint: u32,
     /// 文字の濃さの強め方 (`TextContrast`)。0 から 12。
+    #[save(7)]
     pub(super) contrast: u32,
     /// 網かけと誤差の散らしの原点。
+    #[save(8)]
     pub(super) origin: [u32; 2],
 }
 

@@ -3,6 +3,7 @@
 //! 仕様の行列 V[i] = Σ cos((16 + i)(2k + 1)π/64) S[k] を、角の対称を使って少ない積で計算する。単精度の丸めの差が標本に
 //! 残るので、積の組と足す順は Windows の復号器と同じ (docs/measured/mpeg1.md)。
 
+use sake_save::Save;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use super::BANDS;
@@ -66,9 +67,11 @@ type Four = [f32; 4];
 const ORDER: [usize; 16] = [1, 7, 3, 5, 15, 9, 13, 11, 17, 23, 19, 21, 31, 25, 29, 27];
 
 /// 角 (16 + r) と (48 + r) の余弦の並び。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 struct Row {
+    #[save(1)]
     low: [f32; 16],
+    #[save(2)]
     high: [f32; 16],
 }
 
@@ -235,9 +238,10 @@ fn sample(value: f32) -> i16 {
 }
 
 /// 一つのチャンネルの合成の途中。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Synthesis {
     /// 新しい順の 16 個の時刻の V。
+    #[save(1)]
     past: [Terms; 16],
 }
 

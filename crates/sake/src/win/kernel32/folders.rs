@@ -10,6 +10,7 @@ pub(super) mod security;
 pub(super) mod system;
 pub(super) mod wide;
 
+use sake_save::Save;
 use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -177,11 +178,13 @@ pub enum Named {
 }
 
 /// 名前の文字の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Chars {
     /// 既定の ANSI コードページのバイト (A 版の関数)。
+    #[save(1)]
     Ansi,
     /// UTF-16 (W 版の関数)。
+    #[save(2)]
     Wide,
 }
 

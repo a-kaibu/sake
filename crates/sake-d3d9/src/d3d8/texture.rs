@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): 段の数 0 は 1x1 までの全ての段。作れない形はどれも D3DERR_INVALIDCALL で NULL を書く。
 //! DEFAULT の動的でないテクスチャは Lock できない。
 
+use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
 use std::collections::BTreeMap;
 
@@ -29,13 +30,16 @@ const VOLUME_EXTENT: u32 = 2049;
 const FACES: u32 = 6;
 
 /// テクスチャの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Layout {
     /// 平ら。
+    #[save(1)]
     Flat,
     /// 立方体。
+    #[save(2)]
     Cube,
     /// 立体。
+    #[save(3)]
     Volume,
 }
 
@@ -56,21 +60,28 @@ impl Layout {
 }
 
 /// テクスチャの状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Texture {
     /// 種類。
+    #[save(1)]
     pub(super) layout: Layout,
     /// 段の数。
+    #[save(2)]
     pub(super) levels: u32,
     /// 段。立方体は面ごとに続く。
+    #[save(3)]
     pub(super) images: Vec<Image>,
     /// 全ての段を置いたゲストのメモリの先頭。
+    #[save(4)]
     pub(super) memory: Option<Va>,
     /// 使う最も細かい段。
+    #[save(5)]
     pub(super) lod: u32,
     /// SYSTEMMEM の平らなテクスチャの、書き換えた所。
+    #[save(6)]
     pub(super) dirty: Vec<Dirty<Area>>,
     /// 渡した段の面と立体の段。
+    #[save(7)]
     pub(super) handed: BTreeMap<usize, u32>,
 }
 

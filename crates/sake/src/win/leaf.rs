@@ -400,7 +400,7 @@ impl Shelf {
     /// - 後: `dll` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
     pub fn find(self, dll: Dll, name: &str) -> Option<&'static Api> {
-        self.tables(dll).iter().find_map(|apis| apis.iter().find(|spec| spec.name == name))
+        called(self.tables(dll), name).ok()
     }
 
     /// 葉の DLL `dll` の export しない入口の全て。
@@ -425,7 +425,7 @@ impl Shelf {
     /// - 拒む: 表に無ければ内部の不変条件の違反
     /// - 後: [`Shelf::find`] の行
     pub(in crate::win) fn own(self, dll: Dll, name: &str) -> Result<&'static Api, End> {
-        self.find(dll, name).ok_or(state("呼ばれた関数の行が無い"))
+        called(self.tables(dll), name)
     }
 
     /// `dll` の、import の記号の関数。
@@ -444,6 +444,15 @@ impl Shelf {
         let (_, _, name) = ORDINALS.iter().find(|(owner, number, _)| *owner == dll && *number == ordinal)?;
         self.find(dll, name)
     }
+}
+
+/// 自分の DLL の表 `tables` の、呼ばれた関数 `name` の行。続きの状態は、断るときに名乗る関数を、この行で覚える (保存は行の名前で書く)。
+///
+/// # 契約
+/// - 拒む: 表に無ければ内部の不変条件の違反
+/// - 後: その名前の行
+pub fn called(tables: &'static [&'static [Api]], name: &str) -> Result<&'static Api, End> {
+    tables.iter().find_map(|apis| apis.iter().find(|spec| spec.name == name)).ok_or(state("呼ばれた関数の行が無い"))
 }
 
 /// 状態ではなく実行に入れるものなので、何も書かない。読む側が渡した一覧 ([`sake_save::read_with`]) になる。

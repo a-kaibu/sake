@@ -3,46 +3,56 @@
 //! Windows 実機 (guest/dinput8.golden の *.query.*): 同じインターフェイスの照会は同じポインタ、A と W と IUnknown は互いに
 //! 別のポインタを返し、参照の数はどのポインタからも同じ一つを数える。
 
+use sake_save::Save;
 use super::Dinput8;
 use super::device::Device;
 use sake::win::user32::Travel;
 
 /// オブジェクトのポインタの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum Face {
     /// A のインターフェイス。
+    #[save(1)]
     Ansi,
     /// W のインターフェイス。
+    #[save(2)]
     Wide,
     /// IUnknown。
+    #[save(3)]
     Unknown,
 }
 
 /// インターフェイスの世代。世代ごとに DLL も IID も仮想関数の表も違い、装置の規則は同じ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Edition {
     /// dinput.dll の IDirectInput・IDirectInput2・IDirectInput7 とその装置。
+    #[save(1)]
     Classic,
     /// dinput8.dll の IDirectInput8 とその装置。
+    #[save(2)]
     Eight,
 }
 
 /// 装置の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Gear {
     /// システムのキーボード。
+    #[save(1)]
     Keyboard,
     /// システムのマウス。最後に状態を読んだ (読んでいなければ取得した) ときまでの動きの合計。
-    Mouse(Travel),
+    #[save(2)]
+    Mouse(#[save(1)] Travel),
 }
 
 /// オブジェクトの種類と状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Kind {
     /// IDirectInput。
-    Input(Edition),
+    #[save(1)]
+    Input(#[save(1)] Edition),
     /// 装置の IDirectInputDevice。
-    Device(Edition, Gear, Device),
+    #[save(2)]
+    Device(#[save(1)] Edition, #[save(2)] Gear, #[save(3)] Device),
 }
 
 impl Kind {

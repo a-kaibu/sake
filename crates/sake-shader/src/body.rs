@@ -1,5 +1,7 @@
 //! シェーダーの入れ物の区画の中身を、位置を確かめながら読む。
 
+use sake_save::Save;
+
 /// 区画の中身。位置は全て中身の先頭から数える。
 #[derive(Clone, Copy, Debug)]
 pub struct Body<'a> {
@@ -10,7 +12,8 @@ pub struct Body<'a> {
 }
 
 /// 入れ物の先頭から数えた、文字列や初期値の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Place(pub u32);
 
 impl<'a> Body<'a> {

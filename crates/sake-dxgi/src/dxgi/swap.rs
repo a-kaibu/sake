@@ -7,6 +7,7 @@ pub(super) mod show;
 
 pub(super) use self::show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
 
+use sake_save::Save;
 use sake::win::args::{ComObject, Flags, Index};
 use super::needs;
 use super::object::{Face, Id, Kind, face, hand_out, place, put};
@@ -35,15 +36,19 @@ const MOST_BUFFERS: u32 = 16;
 const WINDOWED: [u32; 5] = [0, 1, 0, 0, 1];
 
 /// 鎖の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(crate) struct Chain {
     /// 出す先のウィンドウ。
+    #[save(1)]
     window: Hwnd,
     /// DXGI_SWAP_CHAIN_DESC1 の語。
+    #[save(2)]
     desc: [u32; 12],
     /// DXGI_SWAP_CHAIN_FULLSCREEN_DESC の語。
+    #[save(3)]
     full: [u32; 5],
     /// 出した数。
+    #[save(4)]
     presents: u32,
 }
 

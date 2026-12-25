@@ -9,6 +9,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
 use crate::place::index;
 
 /// 8 ビットの sRGB の値ごとの線形の値の 255 倍 (単精度のビット)。最後は終わりの節 255。
@@ -171,11 +172,13 @@ pub(crate) fn color_word(gray: u16) -> u16 {
 }
 
 /// 8 ビットの灰色を作る表。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Save)]
 pub(crate) struct Curve {
     /// 8 ビットの値ごとの線形の値。
+    #[save(1)]
     lights: [f32; 256],
     /// 線形の値の 3354 倍を丸めた番目ごとの 8 ビットの値。
+    #[save(2)]
     bytes: Vec<u8>,
 }
 

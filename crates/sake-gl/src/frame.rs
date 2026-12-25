@@ -12,6 +12,7 @@ pub mod pen;
 pub mod read;
 pub mod thick;
 
+use sake_save::Save;
 use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
 use crate::frame::cells::{Cells, Channels};
 use crate::names::{Side, StencilOp};
@@ -82,27 +83,37 @@ pub enum Plane {
 }
 
 /// 面の全ての値。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Frame {
     /// 形式。
+    #[save(1)]
     format: Format,
     /// 画素の値の置き方。
+    #[save(2)]
     cells: Cells,
     /// 幅。
+    #[save(3)]
     width: u32,
     /// 高さ。
+    #[save(4)]
     height: u32,
     /// 見えている面の画素。
+    #[save(5)]
     front: Vec<u32>,
     /// 裏の面の画素 (一枚の形式なら空)。
+    #[save(6)]
     back: Vec<u32>,
     /// アルファ (無い形式なら空)。
+    #[save(7)]
     alpha: Vec<u8>,
     /// 奥行き。32 ビットの面では 2 の 32 乗 (窓の奥行き 1.0) も持つ。
+    #[save(8)]
     depth: Vec<u64>,
     /// ステンシル。
+    #[save(9)]
     stencil: Vec<u8>,
     /// 累積 (無い形式なら空)。
+    #[save(10)]
     accum: Vec<[i16; 4]>,
 }
 

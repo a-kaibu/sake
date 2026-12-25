@@ -4,6 +4,7 @@
 //! 実機の最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
+use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
 use super::{Msacm32, Next, own};
 use sake::end::End;
@@ -180,7 +181,8 @@ impl Object {
 }
 
 /// [`DRIVERS`] の中の駆動部の番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub(super) struct Place(u32);
 
 impl Place {

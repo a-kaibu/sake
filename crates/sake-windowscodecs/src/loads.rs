@@ -7,6 +7,7 @@
 //! - プロセスの最後の CoUninitialize は、名前で読み込んでおらず、windowscodecs に頼る DLL も読み込んでいなければ、工場が残っていても windowscodecs を
 //!   降ろす。次に作る工場は、初めての状態から始まる。
 
+use sake_save::Save;
 use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::api::At;
@@ -18,20 +19,24 @@ use sake::win::{Env, Windows};
 use super::{Listed, Windowscodecs, needs};
 
 /// windowscodecs の中で初めてのことをしたか。windowscodecs が降りると忘れる。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Once {
     /// oleaut32 の関数を引いた (GIF のデコーダーを作ったか、覚え書きの塊を渡した)。
+    #[save(1)]
     automation: bool,
     /// CMYK と他の形式の間の変換器を作った。
+    #[save(2)]
     ink: bool,
 }
 
 /// COM を初期化してから、覚え書きの塊の読み手のどのクラスを作ったか。windowscodecs が残っても、プロセスの最後の CoUninitialize で忘れる。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Readers {
     /// どれかの塊。
+    #[save(1)]
     block: bool,
     /// XMP の塊。
+    #[save(2)]
     xmp: bool,
 }
 

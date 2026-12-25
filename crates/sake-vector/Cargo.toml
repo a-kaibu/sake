@@ -13,6 +13,7 @@ libm.workspace = true
 sake-cpu.workspace = true
 sake-mem.workspace = true
 sake-raster.workspace = true
+sake-save.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

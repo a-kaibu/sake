@@ -1,5 +1,6 @@
 //! 線の書式 (ID2D1StrokeStyle) の規則。
 
+use sake_save::Save;
 use crate::real::Real;
 
 /// 端と点線の端 (D2D1_CAP_STYLE) と角 (D2D1_LINE_JOIN) の終わりの番号。
@@ -11,23 +12,31 @@ const CUSTOM: u32 = 5;
 pub type Properties = [u32; 7];
 
 /// 線の書式。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Stroke {
     /// 始めの端。
+    #[save(1)]
     pub start: u32,
     /// 終わりの端。
+    #[save(2)]
     pub end: u32,
     /// 点線の端。
+    #[save(3)]
     pub dash: u32,
     /// 角。
+    #[save(4)]
     pub join: u32,
     /// 尖りの限り。
+    #[save(5)]
     pub miter: Real,
     /// 点線の種類。
+    #[save(6)]
     pub style: u32,
     /// 点線のずれ。
+    #[save(7)]
     pub offset: Real,
     /// 点と間の長さ (線の幅の倍数)。
+    #[save(8)]
     pub dashes: Vec<u32>,
 }
 

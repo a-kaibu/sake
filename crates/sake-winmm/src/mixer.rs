@@ -10,6 +10,7 @@
 //! 変えられるのは音量のコントロールの値だけで、どの線の音量もプロセスに一つの音の大きさ ([`super::volume`]) と同じもの。
 //! 開き直しても残る (guest/mixer.golden の keep)。
 
+use sake_save::Save;
 use sake::win::args::{DataLength, DeviceNumber, Flags, Mixer, Param};
 use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
@@ -235,15 +236,19 @@ fn control(id: u32) -> Option<&'static Control> {
 }
 
 /// プロセスのミキサーの状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Mixers {
     /// 開いている HMIXER から、値が変わったことを知らせるウィンドウ (0 は知らせない)。
+    #[save(1)]
     open: BTreeMap<u32, u32>,
     /// 次の HMIXER (0 なら FIRST_MIXER)。
+    #[save(2)]
     next: u32,
     /// mixerGetNumDevs を一度でも呼んだ (初めての呼び出しだけが最後のエラーを 0 にする)。
+    #[save(3)]
     counted: bool,
     /// mixerOpen が一度でも成功した (初めての成功だけが最後のエラーを 0 にする)。
+    #[save(4)]
     opened: bool,
 }
 

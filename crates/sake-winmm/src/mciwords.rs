@@ -4,6 +4,7 @@
 //! 調べる順は Windows 実機 (guest/mciwave.golden) と同じで、動詞、装置の名前、その装置があるか、旗の語の順。
 //! だから旗の語の誤りは [`Line::parts`] の中の答えとして返し、装置を引いた後で使う。
 
+use sake_save::Save;
 use super::mcicode::Code;
 use super::mciwave::clip::Unit;
 
@@ -50,71 +51,93 @@ const VERBS: [(&str, Verb); 11] = [
 ];
 
 /// 再生の範囲と待ち方の旗。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Reach {
     /// from の値。
+    #[save(1)]
     pub from: Option<u32>,
     /// to の値。
+    #[save(2)]
     pub to: Option<u32>,
 }
 
 /// seek の行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Goal {
     /// 始まり。
+    #[save(1)]
     Start,
     /// 終わり。
+    #[save(2)]
     End,
     /// 今の単位の位置。
-    At(u32),
+    #[save(3)]
+    At(#[save(1)] u32),
 }
 
 /// open の旗。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Opening {
     /// type の後の装置の種類。
+    #[save(1)]
     pub kind: Option<String>,
     /// alias の後の別名。
+    #[save(2)]
     pub alias: Option<String>,
 }
 
 /// 動詞ごとの、旗の語を読んだもの。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Order {
     /// open。
-    Open(Opening),
+    #[save(1)]
+    Open(#[save(1)] Opening),
     /// close。
+    #[save(2)]
     Close,
     /// play。
-    Play(Reach),
+    #[save(3)]
+    Play(#[save(1)] Reach),
     /// stop。
+    #[save(4)]
     Stop,
     /// pause。
+    #[save(5)]
     Pause,
     /// resume。
+    #[save(6)]
     Resume,
     /// seek。
-    Seek(Goal),
+    #[save(7)]
+    Seek(#[save(1)] Goal),
     /// set time format。
-    SetUnit(Unit),
+    #[save(8)]
+    SetUnit(#[save(1)] Unit),
     /// status の項目の番号と、トラック。
-    Status(u32, Track),
+    #[save(9)]
+    Status(#[save(1)] u32, #[save(2)] Track),
     /// capability の項目の番号。
-    Capability(u32),
+    #[save(10)]
+    Capability(#[save(1)] u32),
     /// info product。
+    #[save(11)]
     Product,
     /// info file。
+    #[save(12)]
     File,
 }
 
 /// status の対象。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Track {
     /// 装置の全体。
+    #[save(1)]
     Whole,
     /// 番号のトラック (track)。
-    Number(u32),
+    #[save(2)]
+    Number(#[save(1)] u32),
     /// 始まり (start)。
+    #[save(3)]
     Start,
 }
 

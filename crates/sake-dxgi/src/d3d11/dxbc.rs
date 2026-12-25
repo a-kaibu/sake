@@ -2,6 +2,7 @@
 //!
 //! 検査和 ([`intact`]) の違う入れ物は、実機 (guest/d3d11shader.golden) が拒む。
 
+use sake_save::Save;
 use sake_shader::dxbc::intact;
 
 /// 入れ物の印。
@@ -17,20 +18,26 @@ const PROGRAM_5: u32 = u32::from_le_bytes(*b"SHEX");
 const INPUTS: u32 = u32::from_le_bytes(*b"ISGN");
 
 /// シェーダの段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(crate) enum Stage {
     /// 頂点。
+    #[save(1)]
     Vertex,
     /// 外殻。
+    #[save(2)]
     Hull,
     /// 領域。
+    #[save(3)]
     Domain,
     /// 形。
+    #[save(4)]
     Geometry,
     /// 画素。
+    #[save(5)]
     Pixel,
     /// 計算。
+    #[save(6)]
     Compute,
 }
 

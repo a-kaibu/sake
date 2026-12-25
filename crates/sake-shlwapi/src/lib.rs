@@ -1,5 +1,7 @@
 //! shlwapi (シェルの軽い道具) の関数。状態はパスの関数と IsOS の初めの呼び出しと、SHAllocShared のブロックと、SHCreateMemStream の流れだけ。
 
+use sake_save::Save;
+
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -16,13 +18,16 @@ mod search;
 mod url;
 
 /// shlwapi の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Shlwapi {
     /// IsOS に問うた、一度だけの準備をする種類。
+    #[save(1)]
     asked: identity::Asked,
     /// SHAllocShared のハンドルと、ブロックの持ち主。
+    #[save(2)]
     shared: std::collections::BTreeMap<u32, blocks::Owner>,
     /// SHCreateMemStream の流れ。
+    #[save(3)]
     memory: memstream::MemStreams,
 }
 

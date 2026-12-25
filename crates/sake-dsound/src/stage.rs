@@ -2,6 +2,7 @@
 //! (Windows 実機 guest/comdsound.golden)。段を見ずに装置を引く道はこのモジュールの中だけにあり、他の方法は
 //! [`ready_device`] でしか装置を引けない。
 
+use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::api::{DS_OK, DSERR_ALREADYINITIALIZED, DSERR_NODRIVER, DSERR_UNINITIALIZED, dobject, dobject_mut, names_device};
@@ -14,11 +15,13 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 /// 装置が Initialize を済ませたか (Windows 実機 guest/comdsound.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Stage {
     /// CoCreateInstance で作ったまま: IUnknown の方法と Initialize だけが働き、他は DSERR_UNINITIALIZED。
+    #[save(1)]
     Fresh,
     /// DirectSoundCreate・DirectSoundCreate8 で作ったか、Initialize が成功した。
+    #[save(2)]
     Ready,
 }
 
