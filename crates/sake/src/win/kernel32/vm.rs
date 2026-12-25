@@ -18,6 +18,9 @@ use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, GATE_SLOT, SHARED_FIRST, SYSTEM_FIRST, SYSTEM_LAST, Windows, state};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, PageLen, Va, align_down, align_up};
+use sake_kernel32_core::memory::alloc::{self, AllocKind, Kind, Refused, Side, alloc_kind, top_of_gap};
+use sake_kernel32_core::memory::pages::{self, Pages};
+pub use sake_kernel32_core::memory::alloc::{MEM_COMMIT, MEM_LARGE_PAGES, MEM_PHYSICAL, MEM_RESERVE, MEM_RESET, MEM_RESET_UNDO, MEM_TOP_DOWN, MEM_WRITE_WATCH};
 use crate::win::USER_FIRST;
 use crate::win::USER_LAST;
 use crate::win::error::WinError;
@@ -114,26 +117,10 @@ pub(in crate::win) fn place_gate(env: &mut Env<'_>, process: ProcessId, addr: ko
     Ok(())
 }
 
-/// MEM_COMMIT
-pub const MEM_COMMIT: u32 = 0x1000;
-/// MEM_RESERVE
-pub const MEM_RESERVE: u32 = 0x2000;
 /// MEM_DECOMMIT
 pub const MEM_DECOMMIT: u32 = 0x4000;
 /// MEM_RELEASE
 pub const MEM_RELEASE: u32 = 0x8000;
-/// MEM_RESET
-pub const MEM_RESET: u32 = 0x8_0000;
-/// MEM_TOP_DOWN
-pub const MEM_TOP_DOWN: u32 = 0x10_0000;
-/// MEM_WRITE_WATCH
-pub const MEM_WRITE_WATCH: u32 = 0x20_0000;
-/// MEM_PHYSICAL
-pub const MEM_PHYSICAL: u32 = 0x40_0000;
-/// MEM_RESET_UNDO
-pub const MEM_RESET_UNDO: u32 = 0x100_0000;
-/// MEM_LARGE_PAGES
-pub const MEM_LARGE_PAGES: u32 = 0x2000_0000;
 
 /// MEM_FREE (VirtualQuery の状態)
 pub const MEM_FREE: u32 = 0x1_0000;
@@ -175,7 +162,7 @@ pub enum PageProtect {
     ReadOnly,
     /// PAGE_READWRITE
     ReadWrite,
-    /// PAGE_EXECUTE (kome の権限は PAGE_EXECUTE_READ と同じで、違いは [`pagemarks::Marks`] が覚える)
+    /// PAGE_EXECUTE (kome の権限は PAGE_EXECUTE_READ と同じで、違いは [`sake_kernel32_core::memory::marks::Marks`] が覚える)
     Execute,
     /// PAGE_EXECUTE_READ
     ExecuteRead,
@@ -350,26 +337,6 @@ pub const fn protect(value: u32) -> Protect {
     Protect::Valid(Protection { page, guard })
 }
 
-/// `VirtualAlloc` の確保の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AllocKind {
-    /// 予約だけ。
-    Reserve,
-    /// 予約済みの範囲を確定する。アドレスが NULL なら、予約して確定する。
-    Commit,
-    /// 予約して確定する。
-    ReserveCommit,
-}
-
-/// 場所を任された確保を、利用者の範囲のどちらの端に近い空きへ置くか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    /// 最も低い空き。
-    Low,
-    /// 最も高い空き (MEM_TOP_DOWN)。
-    High,
-}
-
 /// 利用者の範囲の確保の出どころ。`VirtualQuery` が Windows と同じ形で答えられるか、`VirtualFree` が
 /// 外してよいかを決める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -519,82 +486,6 @@ impl BasicInfo {
             *chunk = value.to_le_bytes();
         }
         out
-    }
-}
-
-/// 確保の種類の解釈。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// 扱える指定と、場所を任されたときの探し方。
-    Valid(AllocKind, Side),
-    /// Windows が `ERROR_INVALID_PARAMETER` で拒む指定。
-    Invalid,
-    /// 対応範囲に無い指定。
-    Unsupported(Kernel32Case),
-}
-
-/// `MEM_*` の値を解釈する。
-///
-/// # 契約
-/// - 後: `MEM_*` の値の解釈 (予約、確定、両方は扱い、MEM_TOP_DOWN が付けば上から探す。他の特別な指定は扱わない、他は無効) @kani(alloc_kinds_keep_every_bit) @test(sake::guests valloctop::the_default_host_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-pub const fn alloc_kind(value: u32) -> Kind {
-    let special = MEM_RESET | MEM_RESET_UNDO | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
-    if value & special != 0 && value & !(special | MEM_TOP_DOWN | MEM_COMMIT | MEM_RESERVE) == 0 {
-        return Kind::Unsupported(Kernel32Case::OtherAllocationType);
-    }
-    let side = if value & MEM_TOP_DOWN == 0 { Side::Low } else { Side::High };
-    match value & !MEM_TOP_DOWN {
-        MEM_RESERVE => Kind::Valid(AllocKind::Reserve, side),
-        MEM_COMMIT => Kind::Valid(AllocKind::Commit, side),
-        0x3000 => Kind::Valid(AllocKind::ReserveCommit, side),
-        _ => Kind::Invalid,
-    }
-}
-
-/// 空き `[start, end)` の中で、`len` バイトが入る最も高い、確保の粒度に揃った先頭。入らなければ `None`。
-///
-/// # 契約
-/// - 拒む: `先頭 + len <= end` を満たす `start` 以上の 64 KiB の倍数が無ければ `None`
-/// - 後: それを満たす最も大きい先頭 @kani(top_of_gap_is_the_highest_fit)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-const fn top_of_gap(start: u32, end: u32, len: u32) -> Option<u32> {
-    match end.checked_sub(len) {
-        Some(room) => {
-            let base = align_down(room, GRANULE);
-            if base < start { None } else { Some(base) }
-        }
-        None => None,
-    }
-}
-
-/// ページを並べた範囲。先頭と終わりはページに揃う。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Pages {
-    first: u32,
-    /// 終わりの次のアドレス。`first` より大きい。
-    end: u32,
-}
-
-impl Pages {
-    /// `addr` から `size` バイトにかかるページ。アドレス空間を越えるなら `None`。
-    fn covering(addr: u32, size: u32) -> Option<Pages> {
-        let first = align_down(addr, PAGE);
-        let end = align_up(addr.checked_add(size)?, PAGE)?;
-        (end > first).then_some(Pages { first, end })
-    }
-
-    /// ページの並びのバイト数。
-    const fn len(self) -> u32 {
-        self.end.wrapping_sub(self.first)
-    }
-
-    /// ページの並びが `base` から `len` バイトの中にあるか。
-    fn within(self, base: u32, len: u32) -> bool {
-        base <= self.first && base.checked_add(len).is_some_and(|end| self.end <= end)
     }
 }
 
@@ -1043,7 +934,7 @@ impl Windows {
         let (kind, side) = match alloc_kind(kind) {
             Kind::Valid(kind, side) => (kind, side),
             Kind::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
-            Kind::Unsupported(case) => return Err(unsupported(case)),
+            Kind::Special => return Err(unsupported(Kernel32Case::OtherAllocationType)),
         };
         if kind == AllocKind::Commit && addr != 0 && let Some(found) = self.view_at(addr) {
             return self.commit_view(env, found, addr, size, protect_value);
@@ -1070,7 +961,7 @@ impl Windows {
                 if self.commit_pages(env, pages, page_protect.prot())?.is_err() {
                     return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
                 }
-                self.own.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
+                self.own.kernel32.page_marks.changed(pages, page_protect.page == PageProtect::Execute, faults(page_protect.prot()));
                 Ok(Ok(pages.first))
             }
         }
@@ -1139,7 +1030,7 @@ impl Windows {
                 or_limit(env.protect(self.core.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
             }
         }
-        self.own.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
+        self.own.kernel32.page_marks.changed(pages, page_protect.page == PageProtect::Execute, faults(page_protect.prot()));
         Ok(Ok(old))
     }
 
@@ -1157,14 +1048,11 @@ impl Windows {
                 None => return Ok(Err(WinError::NOT_ENOUGH_MEMORY)),
             }
         } else {
-            let base = align_down(addr, GRANULE);
-            let Some(end) = addr.checked_add(size).and_then(|end| align_up(end, PAGE)) else {
-                return Ok(Err(WinError::INVALID_ADDRESS));
+            let (base, len) = match alloc::placed(addr, size, USER_LAST) {
+                Ok(placed) => placed,
+                Err(Refused::Wraps) => return Ok(Err(WinError::INVALID_ADDRESS)),
+                Err(Refused::Outside) => return Err(End::Unsupported(Unsupported::Api { api: API_ALLOC, case: Kernel32Case::AddressOutsideUserRange.into() })),
             };
-            if end.wrapping_sub(1) > USER_LAST {
-                return Err(End::Unsupported(Unsupported::Api { api: API_ALLOC, case: Kernel32Case::AddressOutsideUserRange.into() }));
-            }
-            let len = end.wrapping_sub(base);
             let range = Va::new(base).range(u64::from(len)).ok_or(state("長さ 0 の領域"))?;
             let occupied = env
                 .kernel
@@ -1185,7 +1073,7 @@ impl Windows {
                 self.release(env, Va::new(base))?;
                 return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
             }
-            self.own.kernel32.page_marks.changed(pages, page_protect.prot(), page_protect.page == PageProtect::Execute);
+            self.own.kernel32.page_marks.changed(pages, page_protect.page == PageProtect::Execute, faults(page_protect.prot()));
         }
         Ok(Ok(base))
     }
@@ -1250,6 +1138,11 @@ impl Windows {
     }
 }
 
+/// 触ると例外になる権限 (PAGE_NOACCESS か見張りあり)。VirtualLock で留めたページはこの権限にすると外れる。
+fn faults(prot: Prot) -> bool {
+    prot == Prot::NONE || prot.is_guarded()
+}
+
 /// `page` から `end` までの空き。
 const fn free(page: u32, end: u32) -> BasicInfo {
     BasicInfo { base: page, allocation: 0, allocation_protect: 0, size: end.wrapping_sub(page), state: MEM_FREE, protect: PageProtect::NoAccess.value(), kind: 0 }
@@ -1257,7 +1150,8 @@ const fn free(page: u32, end: u32) -> BasicInfo {
 
 #[cfg(kani)]
 mod proofs;
-pub(in crate::win) mod pagemarks;
+// core の計算は番地の定数を自分で持つので、互換層の定数と同じことをここで確かめる。
+const _: () = assert!(PAGE == pages::PAGE && GRANULE == alloc::GRANULE);
 pub(in crate::win) mod look;
 mod fixed;
 use self::fixed::{Fixed, next_fixed};
@@ -1295,18 +1189,6 @@ mod tests {
         assert_eq!(Protection::from_prot(Prot::NONE.guarded()), None);
     }
 
-    #[test]
-    fn alloc_kinds_accept_only_reserve_and_commit() {
-        assert_eq!(alloc_kind(MEM_RESERVE), Kind::Valid(AllocKind::Reserve, Side::Low));
-        assert_eq!(alloc_kind(MEM_COMMIT), Kind::Valid(AllocKind::Commit, Side::Low));
-        assert_eq!(alloc_kind(MEM_COMMIT | MEM_RESERVE), Kind::Valid(AllocKind::ReserveCommit, Side::Low));
-        assert_eq!(alloc_kind(0), Kind::Invalid);
-        assert_eq!(alloc_kind(MEM_RELEASE), Kind::Invalid);
-        assert_eq!(alloc_kind(MEM_COMMIT | MEM_TOP_DOWN), Kind::Valid(AllocKind::Commit, Side::High));
-        assert_eq!(alloc_kind(MEM_TOP_DOWN), Kind::Invalid);
-        assert!(matches!(alloc_kind(MEM_RESERVE | MEM_WRITE_WATCH), Kind::Unsupported(_)));
-    }
-
     /// 入口の範囲は両端を含み、隣の番地は含まない。
     #[test]
     fn the_entries_are_found_at_both_ends() {
@@ -1323,13 +1205,5 @@ mod tests {
         assert_eq!(span(0, u32::MAX - 1), u32::MAX);
         assert_eq!(USER_SPAN, 0x7FEF_0000);
         assert_eq!(SYSTEM_SPAN, 0x4_0000);
-    }
-
-    #[test]
-    fn pages_cover_partial_pages_on_both_ends() {
-        assert_eq!(Pages::covering(0x1_0FFF, 2), Some(Pages { first: 0x1_0000, end: 0x1_2000 }));
-        assert_eq!(Pages::covering(0xFFFF_F000, 0x1000), None);
-        assert!(Pages { first: 0x1_0000, end: 0x1_2000 }.within(0x1_0000, 0x2000));
-        assert!(!Pages { first: 0x1_0000, end: 0x1_3000 }.within(0x1_0000, 0x2000));
     }
 }

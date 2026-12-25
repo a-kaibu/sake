@@ -124,7 +124,7 @@ pub struct Kernel32 {
     pub(in crate::win) allocations: BTreeMap<u32, vm::Allocation>,
     /// 確定したページの、kome の権限で表せない印 (実行だけの権限・留めたページ)。
     #[save(2)]
-    pub(in crate::win) page_marks: vm::pagemarks::Marks,
+    pub(in crate::win) page_marks: sake_kernel32_core::memory::marks::Marks,
     #[save(3)]
     pub(in crate::win) std_handles: [Handle; 3],
     /// 実行ファイルの manifest の求めるコモンコントロール (初めて問われるまで `None`)。
@@ -269,7 +269,7 @@ impl Default for Kernel32 {
     fn default() -> Self {
         Self {
             allocations: BTreeMap::new(),
-            page_marks: vm::pagemarks::Marks::default(),
+            page_marks: sake_kernel32_core::memory::marks::Marks::default(),
             common_controls: None,
             std_handles: [Handle(0); 3],
             sorting: compare::Sorting::Unready,
