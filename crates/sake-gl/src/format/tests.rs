@@ -111,3 +111,13 @@ fn clear_indexes_are_fixed_point() {
     assert_eq!([3.72, -300.0, -0.09, 0.03, 4095.97, 1e30].map(|index| format.held_index(index)), [3.6875, 212.0, 255.9375, 0.0, 255.9375, 0.0]);
     assert_eq!([20.5, -1.0].map(|index| Number::new(36).unwrap().format().held_index(index)), [4.5, 15.0]);
 }
+
+#[test]
+fn indexes_wrap_at_the_size_of_the_palette() {
+    let [eight, four] = [9, 36].map(|number| Number::new(number).unwrap().format());
+    assert_eq!([0.0, 7.25, 255.5, 256.0, 1000.25, -0.25, -1.0, -256.0, -300.25].map(|index| eight.wrapped_index(index)), [0.0, 7.25, 255.5, 0.0, 232.25, 255.75, 255.0, 0.0, 211.75]);
+    assert_eq!([7.25, 255.5, 300.7, 1000.25, -0.25, -1.0, -300.25].map(|index| four.wrapped_index(index)), [7.25, 15.5, 12.700_012, 8.25, 15.75, 15.0, 3.75]);
+    for format in [eight, four] {
+        assert_eq!([1e10, -1e10].map(|index| format.wrapped_index(index)), [12_147_483_648.0, -7_852_516_352.0]);
+    }
+}
