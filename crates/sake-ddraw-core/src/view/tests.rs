@@ -1,4 +1,4 @@
-use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, fits, light_accepted, walked};
+use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, fits, lamp, light_accepted, material_fill, material_words, walked};
 use proptest::prelude::*;
 
 fn bits(values: [f32; 6]) -> [u32; 6] {
@@ -60,6 +60,42 @@ fn an_area_may_touch_the_edges_of_the_target() {
     assert!(fits([1, 2, 15, 14], 16, 16));
     assert!(!fits([2, 2, 15, 14], 16, 16));
     assert!(!fits([1, 3, 15, 14], 16, 16));
+}
+
+#[test]
+fn the_whole_box_is_the_seventh_matrix() {
+    let window = Window { area: [0, 0, 1, 1], clip: bits([-1.0, 1.0, 2.0, 2.0, 0.0, 1.0]) };
+    #[rustfmt::skip]
+    let seventh = [0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.5, 0.5, 0.0, 1.0];
+    assert_eq!(window.unit(), seventh);
+}
+
+#[test]
+fn background_channels_are_cut() {
+    let mut words = [0; 20];
+    for (slot, value) in words.iter_mut().skip(1).zip([0.5f32, 1.5, -1.0, 0.999]) {
+        *slot = value.to_bits();
+    }
+    assert_eq!(material_fill(&words), 0xfe7f_ff00);
+    words[17] = 7;
+    assert_eq!(material_words(&words)[16], 7);
+    assert_eq!(material_words(&words)[0], 0.5f32.to_bits());
+}
+
+#[test]
+fn an_old_light_shines_and_an_inactive_one_is_gone() {
+    let mut words: Vec<u32> = (0..19).collect();
+    let out = lamp(&words).unwrap_or([0; 26]);
+    assert_eq!(out[0], 1);
+    assert_eq!(&out[1..5], &[2, 3, 4, 5]);
+    assert_eq!(&out[5..9], &[2, 3, 4, 5]);
+    assert_eq!(&out[9..13], &[0; 4]);
+    assert_eq!(&out[13..16], &[6, 7, 8]);
+    words.push(2);
+    assert_eq!(lamp(&words), None);
+    words[19] = 3;
+    assert_eq!(lamp(&words).map(|out| [out[1], out[5]]), Some([2, 0]));
+    assert_eq!(lamp(&[]), None);
 }
 
 proptest! {

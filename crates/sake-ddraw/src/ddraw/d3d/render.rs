@@ -172,7 +172,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let smooth = dev.states.get(9) != Some(&1);
     let clipping = dev.states.get(136).is_none_or(|value| *value != 0);
     let cull = dev.states[22];
-    let (view, screen) = (viewport_of(dev.viewport), Screen::of(&dev.viewport));
+    let (view, screen) = (viewport_of(dev.viewport), if dev.early.is_some() { Screen::early(&dev.viewport) } else { Screen::of(&dev.viewport) });
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| super::super::texstate_default(0, index), |(_, _, v)| *v);
     let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map_or(0, |(_, h)| *h);

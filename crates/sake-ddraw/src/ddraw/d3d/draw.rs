@@ -11,7 +11,7 @@ use sake_raster::surface::plane::Rect;
 use super::super::transfer::{read_surface_band, write_band};
 use sake_ddraw_core::figures::{Figures, Reading};
 use super::render::{Drawing, drawn_depth, parse_vertices, remap_by_indices, render, viewport_of};
-use super::xyz::{XyzDrawArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
+use super::xyz::{XyzDrawArgs, XyzFlatArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, device7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
@@ -135,6 +135,17 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
     let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
     render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), None))
+}
+
+/// ゲストのメモリから読んだのでない頂点の並び `bytes` (Direct3D 5・6 の Begin と End の間に集めたもの) を描く。
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, (u32, u32, u32), &[u8]) -> Result<Reply, End>)]
+pub(super) fn draw_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, (primtype, fvf, count): (u32, u32, u32), bytes: &[u8]) -> Result<Reply, End> {
+    let Some(reading) = Reading::of(primtype, count, None) else { return Ok(Reply::Return(DD_OK)) };
+    if fvf & 0x0e == 0x04 {
+        let verts = parse_vertices(bytes, reading.used)?;
+        return render(ctx, api, this, Drawing::Screen(Figures::of(reading.topology, &verts), None));
+    }
+    draw_xyz_flat_bytes(ctx, XyzFlatArgs { api, this, reading, fvf, bytes })
 }
 
 /// 頂点の形 (FVF) で、画面座標の頂点と XYZ 系の頂点の描画に分ける。形が 0 なら E_FAIL。DrawPrimitive と DrawIndexedPrimitive で共有。
