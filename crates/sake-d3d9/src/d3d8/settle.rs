@@ -17,6 +17,8 @@ pub(super) const DISCARD: u32 = 1;
 const COPY_VSYNC: u32 = 4;
 /// 裏の面の数の限り。
 const MOST_BACKS: u32 = 3;
+/// D3DPRESENTFLAG_LOCKABLE_BACKBUFFER。
+const LOCKABLE: u32 = 1;
 /// Reset で測った旗の限り。
 const RESET_FLAGS: u32 = 4;
 /// D3DCREATE_PUREDEVICE。
@@ -69,6 +71,9 @@ pub struct Frame {
     /// 全画面か。
     #[save(9, absent = false)]
     pub(super) full: bool,
+    /// 裏の面を Lock できるか (D3DPRESENTFLAG_LOCKABLE_BACKBUFFER)。
+    #[save(10, absent = false)]
+    pub(super) lockable: bool,
 }
 
 /// 検査の答え。
@@ -118,7 +123,7 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
     if !moded {
         return Ok(Verdict::Unmoded);
     }
-    let made = Frame { width, height, format, count, samples: count_of_samples, swap, window, depth: (depth != 0 && purpose != Purpose::Chain).then_some(depth_format), full };
+    let made = Frame { width, height, format, count, samples: count_of_samples, swap, window, depth: (depth != 0 && purpose != Purpose::Chain).then_some(depth_format), full, lockable: flags & LOCKABLE != 0 };
     let sampled = count_of_samples == 0 || (swap == DISCARD && samples(1, format, true, count_of_samples).ok_or(D3d8Case::SurfaceShape)? == Answer::Ok);
     let fits = (asked == count || (asked, count) == (0, 1)) && matches!(format, 21 | 22) && matches!(made.depth, None | Some(70 | 75 | 77 | 80));
     Ok(if sampled && fits { Verdict::Accepted(made) } else { Verdict::Corrected(count) })
