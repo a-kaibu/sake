@@ -1,0 +1,147 @@
+sharemap: start
+report:
+  ok=0x00000001
+  error=0x00000000
+reserve:
+  ok=0x00000001
+  error=0x00000000
+parent:
+  ok=0x00000001
+  error=0x00000000
+process=0x00000001
+ready=0x00000000
+first.after_copy=0x11111111
+back=0x22222222
+reserve.first:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00002000
+  protect=0x00000000
+  type=0x00040000
+reserve.by_child:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00001000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+reserve.value=0x44444444
+parent.held_by_child:
+  ok=0x00000001
+  error=0x000004d2
+  value=0x00000000
+kept.value=0x55555555
+view.value=0x66666666
+view.child_alive:
+  ok=0x00000001
+  error=0x000004d2
+  value=0x66666666
+orphan.child_alive:
+  ok=0x00000001
+  error=0x000004d2
+  value=0x77777777
+commit=0x00000001
+exit=0x00000000
+exit.code=0x00000007
+notes=0x0000002b
+seen=0x11111111
+open.write:
+  ok=0x00000001
+  error=0x000004d2
+open.write.view_read:
+  ok=0x00000000
+  error=0x00000005
+  protect=0x00000000
+open.write.view_write:
+  ok=0x00000001
+  error=0x000004d2
+  protect=0x00000004
+open.write.view_copy:
+  ok=0x00000000
+  error=0x00000005
+  protect=0x00000000
+open.read_write:
+  ok=0x00000001
+  error=0x000004d2
+open.read_write.view_read:
+  ok=0x00000001
+  error=0x000004d2
+  protect=0x00000002
+open.read_write.view_write:
+  ok=0x00000001
+  error=0x000004d2
+  protect=0x00000004
+open.read_write.view_copy:
+  ok=0x00000001
+  error=0x000004d2
+  protect=0x00000008
+again:
+  ok=0x00000001
+  error=0x000000b7
+copy.before=0x11111111
+copy.after=0x33333333
+copy.shared=0x11111111
+child.reserve.first:
+  size=0x00004000
+  state=0x00002000
+  protect=0x00000000
+  allocation_protect=0x00000004
+child.reserve.commit=0x00000001
+child.reserve.committed:
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  allocation_protect=0x00000004
+child.reserve.by_parent:
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  allocation_protect=0x00000004
+child.reserve.value=0x88888888
+child.later=0x99999999
+kept.after=0x55555555
+kept.open:
+  ok=0x00000001
+  error=0x000004d2
+  value=0xaaaaaaaa
+view.after=0x66666666
+view.open:
+  ok=0x00000000
+  error=0x00000002
+orphan.open:
+  ok=0x00000000
+  error=0x00000002
+parent.open:
+  ok=0x00000000
+  error=0x00000002
+reserve.after:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00001000
+  allocation=0x00000000
+  allocation_protect=0x00000004
+  size=0x00001000
+  state=0x00001000
+  protect=0x00000004
+  type=0x00040000
+reserve.after.value=0x44444444
+view.unmap:
+  ret=0x00000001
+  error=0x000004d2
+kept.unmap:
+  ret=0x00000001
+  error=0x000004d2
+kept.close:
+  ret=0x00000001
+  error=0x000004d2
+kept.gone:
+  ok=0x00000000
+  error=0x00000002
+sharemap: end

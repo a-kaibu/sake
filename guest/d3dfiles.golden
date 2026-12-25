@@ -1,0 +1,89 @@
+missing 80070002 2 kept
+missing dir 80070003 3 kept
+dir 80070005 5 kept
+empty 0 0 size 0 0
+ten 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+ro 0 0 size 2 72 6f 0
+empty name 80070003 3 kept
+star 8007007b 7b kept
+null 80070003 3 kept
+space 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+dot 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+spaces and dots 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+ 0 80000000 held read 80070020 20 kept
+ 0 40000000 held read 80070020 20 kept
+ 0 c0000000 held read 80070020 20 kept
+ 1 80000000 held read 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+ 1 40000000 held read 80070020 20 kept
+ 1 c0000000 held read 80070020 20 kept
+ 2 80000000 held read 80070020 20 kept
+ 2 40000000 held read 80070020 20 kept
+ 2 c0000000 held read 80070020 20 kept
+ 3 80000000 held read 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+ 3 40000000 held read 80070020 20 kept
+ 3 c0000000 held read 80070020 20 kept
+ 4 80000000 held read 80070020 20 kept
+ 4 40000000 held read 80070020 20 kept
+ 4 c0000000 held read 80070020 20 kept
+ 7 80000000 held read 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+ 7 40000000 held read 80070020 20 kept
+ 7 c0000000 held read 80070020 20 kept
+new 0 0 0
+new 0 0 size 5 61 62 63 64 65 0
+again 0 80070050 50
+again 1 0 b7
+again 2 0 b7
+shorter 1 0 b7
+ten 0 0 size 5 61 62 63 64 65 0
+fresh 1 0 0
+ro 0 80070050 50
+ro 1 80070005 5
+dir 0 80070005 5
+dir 1 80070005 5
+nodir 0 80070003 3
+none 0 0 0
+zero 0 0 size 0 0
+empty name 0 80070003 3
+trailing 0 80070050 50
+trailing 0 0 0
+trailing 0 0 size 5 61 62 63 64 65 0
+null name 0 80070003 3
+null both 1 80070003 3
+ 0 80000000 held write 1 80070020 20
+ 0 40000000 held write 1 80070020 20
+ 0 c0000000 held write 1 80070020 20
+ 1 80000000 held write 1 80070020 20
+ 1 40000000 held write 1 80070020 20
+ 1 c0000000 held write 1 80070020 20
+ 2 80000000 held write 1 0 b7
+ 2 40000000 held write 1 80070020 20
+ 2 c0000000 held write 1 80070020 20
+ 3 80000000 held write 1 0 b7
+ 3 40000000 held write 1 80070020 20
+ 3 c0000000 held write 1 80070020 20
+ 4 80000000 held write 1 80070020 20
+ 4 40000000 held write 1 80070020 20
+ 4 c0000000 held write 1 80070020 20
+ 7 80000000 held write 1 0 b7
+ 7 40000000 held write 1 80070020 20
+ 7 c0000000 held write 1 80070020 20
+create null ffffffff 3 ffffffff 3 ffffffff 3
+d3dsub\C:\x 1 7b
+d3dsub\C:\x 1 7b
+C:\C:\x 1 7b
+C:\C:\x 1 7b
+nodir\C:\x 1 7b
+nodir\C:\x 1 7b
+C:\nodir\C:\x\y 1 7b
+C:\nodir\C:\x\y 1 7b
+d3dsub\a:b\x 1 7b
+d3dsub\a:b\x 1 7b
+d3dsub\:\x 1 7b
+d3dsub\:\x 1 7b
+d3dsub\a:\x 1 7b
+d3dsub\a:\x 1 7b
+d3dsub\C:\* 1 7b
+d3dsub\C:\* 1 7b
+d3dsub\C:\ 1 7b
+d3dsub\C:\ 1 7b
+blobs 0 0

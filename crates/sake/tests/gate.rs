@@ -4,8 +4,7 @@
 //! 確かめる (残れば `Broken::Leak` になる)。fuzz/ の `gate` は同じ入力の読み方で長く探す。
 
 use proptest::prelude::*;
-use sake::end::{End, Unsupported};
-use sake::win::cases::{Case, Kernel32Case};
+use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome};
 use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
@@ -124,8 +123,37 @@ fn unwinding_with_a_read_only_record_keeps_the_runtime_whole() {
     assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
 }
 
-/// sake の境界の入口は読んで実行できるイメージのページで (guest/apistub.golden)、どのページからも範囲の終わりまで続く。スレッドの環境の
-/// あるシステムの範囲は、測っていない範囲として止まる (Windows ではそこは別の用途なので、答えを作らない)。64 KiB より下は予約で塞ぐが、Windows に合わせて空きと答え、
+/// 入れ物の大きさはゲストの渡す値なので、アドレス空間より大きくても、その分のメモリをホストに求めず、書けない頁の access violation になる
+/// (fuzz の gate が見つけた列)。
+#[test]
+fn a_buffer_larger_than_the_memory_stops_at_its_end() {
+    let outcome = execute(&program(&[call("GetTempPathW", &[Arg::Value(u32::MAX), Arg::Data(385)])], &[]));
+    assert!(matches!(outcome.end, End::Exited { exception: Some(_), .. }), "{:?}", outcome.end);
+}
+
+/// 大きさと位置の積が 32 ビットを越える DIB も、読めない画素として止まる (fuzz の pe が見つけた列は大きすぎる幅)。
+#[test]
+fn pixels_beyond_the_memory_are_not_readable() {
+    let gdi = |function: &'static str, args: &[Arg]| Call { dll: Dll::Gdi32, function, args: args.to_vec() };
+    let header = |width: u32, height: u32| -> Vec<u8> { [40, width, height, 0x0020_0001, 0, 0, 0, 0, 0, 0].iter().flat_map(|word: &u32| word.to_le_bytes()).collect() };
+    let stretch = |width: u32, (xs, ys): (u32, u32), (sw, sh): (u32, u32)| {
+        let calls = [
+            gdi("CreateCompatibleDC", &[Arg::Value(0)]),
+            gdi("CreateDIBSection", &[Arg::Result(0), Arg::Data(0), Arg::Value(0), Arg::Data(200), Arg::Value(0), Arg::Value(0)]),
+            gdi("SelectObject", &[Arg::Result(0), Arg::Result(1)]),
+            gdi("StretchDIBits", &[Arg::Result(0), Arg::Value(0), Arg::Value(0), Arg::Value(2), Arg::Value(2), Arg::Value(xs), Arg::Value(ys), Arg::Value(sw), Arg::Value(sh), Arg::Data(80), Arg::Data(40), Arg::Value(0), Arg::Value(0x00CC_0020)]),
+        ];
+        execute(&program(&calls, &[header(2, 2), header(width, 2), vec![0; 124]].concat())).end
+    };
+    assert!(matches!(stretch(2, (0, 0), (2, 2)), End::Exited { exception: None, .. }), "{:?}", stretch(2, (0, 0), (2, 2)));
+    for (width, from, size) in [(0x4000_0001, (0, 0), (2, 2)), (0x3FFF_FFFF, (0, 2), (2, 2)), (2, (u32::MAX, 0), (2, 2)), (2, (0, u32::MAX), (2, 2)), (2, (0, 0), (0x7FFF_FFFF, 2)), (2, (0, 0), (2, 0x7FFF_FFFF))] {
+        let end = stretch(width, from, size);
+        assert!(matches!(end, End::Unsupported(_)), "{width:#x} {from:?} {size:?}: {end:?}");
+    }
+}
+
+/// sake の境界の入口は内容の無い予約で塞いである: VirtualQuery は空きと答えず、OS の DLL の関数と同じ、範囲の終わりまで続く
+/// 確定した実行できるイメージと答える (guest/vwalk.golden の kernel32.function、guest/apistub.golden)。64 KiB より下も予約で塞ぐが、Windows に合わせて空きと答え、
 /// 空きは上の最初の確保 (このプログラムでは 64 KiB の所) まで続く。読むのは MEMORY_BASIC_INFORMATION の欄を InterlockedExchange の
 /// 返す前の値で。
 #[test]
@@ -139,11 +167,9 @@ fn the_ranges_of_the_runtime_answer_virtual_query() {
     };
     for (addr, size) in [(0x7FF0_0000, 0x1_0000), (0x7FF0_0010, 0x1_0000), (0x7FF0_F000, 0x1000)] {
         for (field, value) in [(0, addr & !0xFFF), (4, 0x7FF0_0000), (8, 0x80), (12, size), (16, 0x1000), (20, 0x20), (24, 0x100_0000)] {
-            assert_eq!(query(addr, field), End::Exited { code: value, exception: None }, "{addr:#x} 欄 {field}");
+            assert_eq!(query(addr, field), End::Exited { code: value, exception: None }, "{addr:#x} の欄 {field}");
         }
     }
-    let want = End::Unsupported(Unsupported::Api { api: "VirtualQuery", case: Case::Kernel32(Kernel32Case::AddressInSystem) });
-    assert_eq!(query(0x7FFA_0000, 16), want);
     for (field, value) in [(16, 0x1_0000), (12, 0x1_0000)] {
         assert_eq!(query(0, field), End::Exited { code: value, exception: None }, "欄 {field}");
     }

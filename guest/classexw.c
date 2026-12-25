@@ -1,6 +1,5 @@
 /* Projection of observed registration and same-encoding successful queries.
- * docs/api-evidence.toml keeps the native provenance. Additional argument
- * modes run only in Sake; no pointer values are put in the output. */
+ * Additional argument modes run only in Sake; no pointer values are put in the output. */
 #include "out.h"
 
 typedef unsigned short Wide;
@@ -199,7 +198,7 @@ static void local_check(HANDLE instance, char mode) {
         case 'x': wide_in.name = L"Sa\x016b"; break;
         case 'n': wide_in.owner = NULL; break;
         case 't': wide_in.size = 40; break;
-        case 'i': wide_in.style = 1; break;
+        case 'i': wide_in.style = 0x60; break; /* CS_OWNDC | CS_CLASSDC */
     }
     atom = RegisterClassExW(&wide_in);
     if (!atom)

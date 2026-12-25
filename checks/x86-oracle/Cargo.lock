@@ -171,10 +171,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "sake-arm64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-isa",
+]
+
+[[package]]
 name = "sake-cpu"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-isa",
+ "sake-num",
 ]
 
 [[package]]
@@ -182,15 +192,40 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
- "sake-cpu",
+ "sake-isa",
+ "sake-num",
 ]
 
 [[package]]
 name = "sake-harness"
 version = "0.1.0"
 dependencies = [
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
+ "sake-num",
+ "sake-x64",
+]
+
+[[package]]
+name = "sake-isa"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
+name = "sake-num"
+version = "0.1.0"
+
+[[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-cpu",
+ "sake-isa",
 ]
 
 [[package]]
@@ -224,4 +259,6 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-harness",
+ "sake-isa",
+ "sake-x64",
 ]

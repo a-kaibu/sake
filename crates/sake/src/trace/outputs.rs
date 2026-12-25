@@ -1,12 +1,13 @@
-//! 論理出力 (画面と音) の記録の形。
+//! 論理出力 (画面・音・HTML の部品) の記録の形。
 //!
-//! 画面と音はゲストへ何も返さないが、記録は順序・時刻・大きさと、画素や PCM の SHA-256 を持つ。
+//! 画面と音と HTML の部品はゲストへ何も返さないが、記録は順序・時刻・大きさと、画素や PCM や文書の SHA-256 を持つ。
 //! 再生はそれを実行が出した出力と比べ、最初に食い違った出力の位置を [`super::Divergence`] として返す。
 
-use kome::Instant;
+use kome::{Duration, Instant};
+use sake_num::Clamped;
 use sha2::{Digest, Sha256};
 
-use crate::host::{Frame, Sound, SoundFormat, SoundStream};
+use crate::host::{Frame, Page, PagePlace, PageView, Sound, SoundFormat, SoundSpeed, SoundStream};
 
 /// 見せた画面の記録の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,7 +37,8 @@ impl FrameKey {
     /// - 後: 画面の位置・大きさ・時刻と、画素のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(frame: &Frame) -> FrameKey {
-        FrameKey { window: frame.window, left: frame.left, top: frame.top, width: frame.width, height: frame.height, at: frame.at, len: len(&frame.pixels), pixels: digest(&frame.pixels) }
+        let pixels = frame.shown.pixels();
+        FrameKey { window: frame.window, left: frame.left, top: frame.top, width: frame.width, height: frame.height, at: frame.at, len: len(&pixels), pixels: digest(&pixels) }
     }
 }
 
@@ -61,10 +63,37 @@ pub enum SoundKey {
         /// PCM の SHA-256。
         pcm: [u8; 32],
     },
+    /// MIDI の音楽を鳴らし始めた。
+    Music {
+        /// 流れ。
+        stream: SoundStream,
+        /// 鳴らし始めた時刻。
+        at: Instant,
+        /// 鳴らし始める所 (音楽の時刻)。
+        from: Duration,
+        /// ファイルのバイト数。
+        len: u64,
+        /// ファイルの SHA-256。
+        file: [u8; 32],
+    },
+    /// 流れを鳴らす速さを変えた。
+    Speed {
+        /// 流れ。
+        stream: SoundStream,
+        /// 速さ。
+        speed: SoundSpeed,
+    },
     /// 流れを閉じた。
     Close {
         /// 流れ。
         stream: SoundStream,
+    },
+    /// 音の大きさを変えた。
+    Volume {
+        /// 左の大きさ。
+        left: u16,
+        /// 右の大きさ。
+        right: u16,
     },
 }
 
@@ -72,31 +101,77 @@ impl SoundKey {
     /// `sound` の記録の形。
     ///
     /// # 契約
-    /// - 後: 開く・閉じるはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 開く・速さ・閉じる・大きさはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256、音楽は流れ・時刻・始める所とファイルのバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(sound: &Sound) -> SoundKey {
         match sound {
             Sound::Open { stream, format } => SoundKey::Open { stream: *stream, format: *format },
             Sound::Play { stream, at, bytes } => SoundKey::Play { stream: *stream, at: *at, len: len(bytes), pcm: digest(bytes) },
+            Sound::Music { stream, at, from, file } => SoundKey::Music { stream: *stream, at: *at, from: *from, len: len(file), file: digest(file) },
+            Sound::Speed { stream, speed } => SoundKey::Speed { stream: *stream, speed: *speed },
             Sound::Close { stream } => SoundKey::Close { stream: *stream },
+            Sound::Volume { left, right } => SoundKey::Volume { left: *left, right: *right },
         }
     }
 }
 
-/// # 契約
-/// - 後: バイト数 (u64 に収まらなければ u64::MAX)
-///
-/// 篩型で絞らない: 長さはどの値でも (数えを返すだけ)
-#[flux_rs::spec(fn(&[u8]) -> u64)]
-fn len(bytes: &[u8]) -> u64 {
-    u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+/// HTML の部品の変化の記録の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageKey {
+    /// 部品を開いた。
+    Open {
+        /// 部品。
+        view: PageView,
+        /// 場所。
+        place: PagePlace,
+    },
+    /// 部品の場所か、見えるかが変わった。
+    Place {
+        /// 部品。
+        view: PageView,
+        /// 新しい場所。
+        place: PagePlace,
+    },
+    /// 部品の文書を替えた。
+    Load {
+        /// 部品。
+        view: PageView,
+        /// 替えた時刻。
+        at: Instant,
+        /// 文書のバイト数。
+        len: u64,
+        /// 文書の SHA-256。
+        html: [u8; 32],
+    },
+    /// 部品を閉じた。
+    Close {
+        /// 部品。
+        view: PageView,
+    },
 }
 
-/// # 契約
-/// - 後: `bytes` の SHA-256
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-#[flux_rs::spec(fn(&[u8]) -> [u8; 32])]
+impl PageKey {
+    /// `page` の記録の形。
+    ///
+    /// # 契約
+    /// - 後: 開く・動かす・閉じるはそのまま、替えた文書は部品・時刻と文書のバイト数と SHA-256 @test(a_changed_page_is_found)
+    #[must_use]
+    pub fn of(page: &Page) -> PageKey {
+        match page {
+            Page::Open { view, place } => PageKey::Open { view: *view, place: *place },
+            Page::Place { view, place } => PageKey::Place { view: *view, place: *place },
+            Page::Load { view, at, html } => PageKey::Load { view: *view, at: *at, len: len(html), html: digest(html) },
+            Page::Close { view } => PageKey::Close { view: *view },
+        }
+    }
+}
+
+/// バイト数 (u64 に収まらなければ u64::MAX)。
+fn len(bytes: &[u8]) -> u64 {
+    u64::clamped(bytes.len())
+}
+
+/// `bytes` の SHA-256。
 fn digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }

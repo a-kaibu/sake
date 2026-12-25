@@ -1,0 +1,70 @@
+loaddmo: start
+Msdmo.dll.load=0x00000001 error=0x00000002
+Msdmo.dll.path.length=0x0000001d error=0x00000000
+Msdmo.dll.path=C:\Windows\SYSTEM32\Msdmo.dll
+  DMORegister=0x00000001 error=0x000004d2
+  DMOUnregister=0x00000001 error=0x000004d2
+  DMOEnum=0x00000001 error=0x000004d2
+  DMOGetTypes=0x00000001 error=0x000004d2
+  DMOGetName=0x00000001 error=0x000004d2
+  MoInitMediaType=0x00000001 error=0x000004d2
+  MoFreeMediaType=0x00000001 error=0x000004d2
+  MoCopyMediaType=0x00000001 error=0x000004d2
+  MoCreateMediaType=0x00000001 error=0x000004d2
+  MoDeleteMediaType=0x00000001 error=0x000004d2
+  MoDuplicateMediaType=0x00000001 error=0x000004d2
+Msdmo.dll.proc.missing=0x00000000 error=0x0000007f
+Msdmo.dll.load.lower=0x00000001 error=0x000004d2
+Msdmo.dll.handle=0x00000001 error=0x000004d2
+Msdmo.dll.load.bare.same=0x00000001 error=0x000004d2
+Msdmo.dll.free.first=0x00000001 error=0x000004d2
+Msdmo.dll.free.second=0x00000001 error=0x000004d2
+Msdmo.dll.free.third=0x00000001 error=0x00000000
+Msdmo.dll.load.again=0x00000001 error=0x00000002
+Ksuser.dll.load=0x00000001 error=0x000004d2
+Ksuser.dll.path.length=0x0000001e error=0x00000000
+Ksuser.dll.path=C:\Windows\SYSTEM32\Ksuser.dll
+  KsCreateAllocator=0x00000001 error=0x000004d2
+  KsCreateClock=0x00000001 error=0x000004d2
+  KsCreatePin=0x00000001 error=0x000004d2
+  KsCreateTopologyNode=0x00000001 error=0x000004d2
+Ksuser.dll.proc.missing=0x00000000 error=0x0000007f
+Ksuser.dll.load.lower=0x00000001 error=0x000004d2
+Ksuser.dll.handle=0x00000001 error=0x000004d2
+Ksuser.dll.load.bare.same=0x00000001 error=0x000004d2
+Ksuser.dll.free.first=0x00000001 error=0x000004d2
+Ksuser.dll.free.second=0x00000001 error=0x000004d2
+Ksuser.dll.free.third=0x00000001 error=0x000004d2
+Ksuser.dll.load.again=0x00000001 error=0x000004d2
+Ksproxy.ax.load=0x00000001 error=0x00000000
+Ksproxy.ax.path.length=0x0000001e error=0x00000000
+Ksproxy.ax.path=C:\Windows\SYSTEM32\Ksproxy.ax
+  KsGetMediaType=0x00000001 error=0x000004d2
+  KsGetMediaTypeCount=0x00000001 error=0x000004d2
+  KsGetMultiplePinFactoryItems=0x00000001 error=0x000004d2
+  KsOpenDefaultDevice=0x00000001 error=0x000004d2
+  KsResolveRequiredAttributes=0x00000001 error=0x000004d2
+  KsSynchronousDeviceControl=0x00000001 error=0x000004d2
+Ksproxy.ax.proc.missing=0x00000000 error=0x0000007f
+Ksproxy.ax.load.lower=0x00000001 error=0x000004d2
+Ksproxy.ax.handle=0x00000001 error=0x000004d2
+Ksproxy.ax.load.bare.same=0x00000000 error=0x0000007e
+Ksproxy.ax.free.first=0x00000001 error=0x000004d2
+Ksproxy.ax.free.second=0x00000001 error=0x00000006
+Ksproxy.ax.load.again=0x00000001 error=0x00000000
+olepro32.dll.load=0x00000001 error=0x000004d2
+olepro32.dll.path.length=0x00000020 error=0x00000000
+olepro32.dll.path=C:\Windows\SYSTEM32\olepro32.dll
+  OleCreatePropertyFrame=0x00000001 error=0x000004d2
+  OleCreateFontIndirect=0x00000001 error=0x000004d2
+  OleCreatePictureIndirect=0x00000001 error=0x000004d2
+  OleLoadPicture=0x00000001 error=0x000004d2
+olepro32.dll.proc.missing=0x00000000 error=0x0000007f
+olepro32.dll.load.lower=0x00000001 error=0x000004d2
+olepro32.dll.handle=0x00000001 error=0x000004d2
+olepro32.dll.load.bare.same=0x00000001 error=0x000004d2
+olepro32.dll.free.first=0x00000001 error=0x000004d2
+olepro32.dll.free.second=0x00000001 error=0x000004d2
+olepro32.dll.free.third=0x00000001 error=0x000004d2
+olepro32.dll.load.again=0x00000001 error=0x000004d2
+loaddmo: exit

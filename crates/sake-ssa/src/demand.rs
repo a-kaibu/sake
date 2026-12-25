@@ -7,18 +7,19 @@
 
 use alloc::vec::Vec;
 
-use crate::ir::{Bin, Block, Input, Lazy, Node, Step, Un, Value};
+use crate::ir::{Lanes, Bin, Block, Lazy, LazyOp, Node, Step, Un, Value};
+use crate::isa::{Entry, Isa, LazyFlags, Statepoint, Word, amount};
 
 /// 全てのビット。
 pub const ALL: u32 = u32::MAX;
 
 /// statepoint の EFLAGS の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FlagsWrite {
+pub enum FlagsWrite<O = LazyOp> {
     /// 入口の EFLAGS のまま (状態の EFLAGS の欄は書かない)。
     Unchanged,
     /// 遅延した形 (演算と引数を書き、決めないビットは前の EFLAGS)。
-    Lazy(Lazy),
+    Lazy(Lazy<O>),
     /// 値そのもの。
     Value(Value),
 }
@@ -28,8 +29,8 @@ pub enum FlagsWrite {
 /// # 契約
 /// - 後: 値 `value` の定義が `Input::Flags` か @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
-pub fn is_entry_flags(block: &Block, value: Value) -> bool {
-    block.node(value) == Some(Node::Input(Input::Flags))
+pub fn is_entry_flags<M: Isa>(block: &Block<M>, value: Value) -> bool {
+    matches!(block.node(value), Some(Node::Input(input)) if input == M::Input::FLAGS)
 }
 
 /// 命令 `step` の後の EFLAGS の書き方。
@@ -37,13 +38,14 @@ pub fn is_entry_flags(block: &Block, value: Value) -> bool {
 /// # 契約
 /// - 後: 入口の EFLAGS のままなら Unchanged、遅延した形があれば Lazy、なければ Value @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
-pub fn flags_write(block: &Block, step: &Step) -> FlagsWrite {
-    if is_entry_flags(block, step.after.flags) {
+pub fn flags_write<M: Isa>(block: &Block<M>, step: &Step<M>) -> FlagsWrite<M::LazyOp> {
+    let flags = step.after().flags();
+    if is_entry_flags(block, flags) {
         FlagsWrite::Unchanged
-    } else if let Some(lazy) = step.lazy {
+    } else if let Some(lazy) = step.lazy() {
         FlagsWrite::Lazy(lazy)
     } else {
-        FlagsWrite::Value(step.after.flags)
+        FlagsWrite::Value(flags)
     }
 }
 
@@ -54,25 +56,23 @@ pub fn flags_write(block: &Block, step: &Step) -> FlagsWrite {
 /// # 契約
 /// - 後: 前の EFLAGS が演算の決めないビットで入口の EFLAGS と等しく (is_entry_outside)、演算が CF を残さなければ偽、他は真 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
-pub fn writes_prior(block: &Block, lazy: Lazy) -> bool {
-    lazy.op.keeps_carry || !is_entry_outside(block, lazy.prior, lazy.op.defines())
+pub fn writes_prior<M: Isa>(block: &Block<M>, lazy: Lazy<M::LazyOp>) -> bool {
+    lazy.op.keeps_some() || !is_entry_outside(block, lazy.prior, lazy.op.defines())
 }
 
 /// 値 `value` が、ビット `defines` の外で入口の EFLAGS と等しいか: 入口の EFLAGS そのものか、入口の EFLAGS と
-/// 定数の And で、定数が `defines` の外のビットを全て持つもの。
+/// 定数の And で、定数が `defines` の外のビットを全て持つもの (EFLAGS は下位 32 ビットの値)。
 ///
 /// # 契約
 /// - 後: 値 `value` の定義が `Input::Flags`、または `Input::Flags` と定数 `c` (`c | defines` が全てのビット) の And なら真 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 ///
 /// 篩型で絞らない: 決めるビットはどの並びでも (外のビットとの比較は全ての値で意味を持つ)
-#[flux_rs::spec(fn(&Block, Value, u32) -> bool)]
-pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
-    let masked = |x: Value, c: Value| is_entry_flags(block, x) && matches!(block.node(c), Some(Node::Const(k)) if k | defines == u32::MAX);
-    match block.node(value) {
-        Some(Node::Input(Input::Flags)) => true,
+pub fn is_entry_outside<M: Isa>(block: &Block<M>, value: Value, defines: u32) -> bool {
+    let masked = |x: Value, c: Value| is_entry_flags(block, x) && matches!(block.node(c), Some(Node::Const(k)) if k.low() | defines == u32::MAX);
+    is_entry_flags(block, value) || match block.node(value) {
         Some(Node::Bin(Bin::And, x, y)) => masked(x, y) || masked(y, x),
-        Some(Node::Input(_) | Node::Const(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => false,
+        Some(Node::Input(_) | Node::Const(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_)) | None => false,
     }
 }
 
@@ -86,16 +86,16 @@ pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
 /// `into_iter().flatten()` で読む (最適化の段は命令ごとに呼ぶので、ヒープに割り当てない)。
 ///
 /// 篩型で絞らない: 値はグラフのノードの番号で、ビットの需要は演算ごとの規則で決まる見積もり
-#[flux_rs::spec(fn(&Block, &Step) -> [Option<(Value, u32)>; _])]
 #[must_use]
 pub fn state_uses(block: &Block, step: &Step) -> [Option<(Value, u32)>; STATE_USES] {
-    let [r0, r1, r2, r3, r4, r5, r6, r7] = step.after.regs;
+    let after = step.after();
+    let [r0, r1, r2, r3, r4, r5, r6, r7] = after.regs;
     let [f0, f1, f2] = match flags_write(block, step) {
         FlagsWrite::Unchanged => [None; 3],
         FlagsWrite::Lazy(lazy) => [Some((lazy.a, ALL)), Some((lazy.b, ALL)), writes_prior(block, lazy).then_some((lazy.prior, !lazy.op.defines()))],
         FlagsWrite::Value(value) => [Some((value, ALL)), None, None],
     };
-    [Some((r0, ALL)), Some((r1, ALL)), Some((r2, ALL)), Some((r3, ALL)), Some((r4, ALL)), Some((r5, ALL)), Some((r6, ALL)), Some((r7, ALL)), Some((step.after.eip, ALL)), f0, f1, f2]
+    [Some((r0, ALL)), Some((r1, ALL)), Some((r2, ALL)), Some((r3, ALL)), Some((r4, ALL)), Some((r5, ALL)), Some((r6, ALL)), Some((r7, ALL)), Some((after.eip, ALL)), f0, f1, f2]
 }
 
 /// [`state_uses`] の欄の数 (レジスタ 8 つ・EIP・EFLAGS の 3 つ)。
@@ -103,14 +103,37 @@ pub const STATE_USES: usize = 12;
 
 /// 最上位の要るビットから下の全てのビット (足し算・引き算・掛け算の結果の下位のビットは、引数の同じ桁から
 /// 下だけで決まる)。
+fn below<W: Word>(bits: W) -> W {
+    if bits == W::from(0) { bits } else { W::MAX.wrapping_shr(bits.leading_zeros()) }
+}
+
+/// 一つの値 `target` の需要。式から参照されなければ、根の需要だけが届く。
+/// 式から参照される値は通常の需要解析で求める。
 ///
 /// # 契約
-/// - 後: `bits` の最上位の 1 のビットから下を全て 1 にした値 (0 なら 0)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも (最上位から下へ広げる写像は全ての値で定義できる)
-#[flux_rs::spec(fn(u32) -> u32)]
-const fn below(bits: u32) -> u32 {
-    if bits == 0 { 0 } else { u32::MAX >> bits.leading_zeros() }
+/// - 後: demand の target 番の値 (範囲の外は 0) @test(demanded_bits_cover_every_observed_bit)
+#[must_use]
+pub fn demand_at<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, roots: R, target: Value) -> M::Word {
+    let zero = M::Word::from(0);
+    if block.node(target).is_none() { return zero; }
+    let referenced = block.nodes.iter().any(|node| match *node {
+        Node::Bin(_, a, b) => a == target || b == target,
+        Node::Un(_, a) => a == target,
+        Node::Select(a, b, c) | Node::Wide(_, a, b, c) => a == target || b == target || c == target,
+        Node::Packed(op) => op.operands().into_iter().flatten().any(|value| value == target),
+        Node::Const(_) | Node::Input(_) | Node::Load(_) => false,
+    });
+    if referenced {
+        demand(block, roots).get(target.index()).copied().unwrap_or(zero)
+    } else {
+        let mut bits = zero;
+        for (value, next) in roots {
+            if value == target {
+                bits = bits | next;
+            }
+        }
+        bits
+    }
 }
 
 /// 根 `roots` (値と要るビット) から辿った、各値の要るビット。どの根の値も、要るビットが同じなら、
@@ -121,58 +144,60 @@ const fn below(bits: u32) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: ビットの需要は演算ごとの規則で広げる上からの見積もりで、一つの値の篩型には書けない
-#[flux_rs::spec(fn<R>(&Block, R) -> Vec<u32>)]
-pub fn demand<R: Iterator<Item = (Value, u32)>>(block: &Block, roots: R) -> Vec<u32> {
-    let mut need = alloc::vec![0u32; block.nodes.len()];
-    let add = |need: &mut Vec<u32>, value: Value, bits: u32| {
+pub fn demand<M: Isa, R: Iterator<Item = (Value, M::Word)>>(block: &Block<M>, roots: R) -> Vec<M::Word> {
+    let (zero, all) = (M::Word::from(0), M::Word::MAX);
+    let mut need = alloc::vec![zero; block.nodes.len()];
+    let add = |need: &mut Vec<M::Word>, value: Value, bits: M::Word| {
         if let Some(slot) = need.get_mut(value.index()) {
-            *slot |= bits;
+            *slot = *slot | bits;
         }
     };
     for (value, bits) in roots {
         add(&mut need, value, bits);
     }
-    let constant = |value: Value| match block.node(value) {
-        Some(Node::Const(k)) => Some(k),
-        Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => None,
-    };
-    for at in (0..block.nodes.len()).rev() {
-        let bits = need.get(at).copied().unwrap_or(0);
-        if bits == 0 {
+    let constant = |value: Value| block.constant(value);
+    for (at, node) in block.nodes.iter().copied().enumerate().rev() {
+        let bits = need.get(at).copied().unwrap_or(zero);
+        if bits == zero {
             continue;
         }
-        match block.nodes.get(at).copied() {
-            Some(Node::Bin(op, a, b)) => {
+        match node {
+            Node::Bin(op, a, b) => {
                 let (to_a, to_b) = match op {
-                    Bin::And => (bits & constant(b).unwrap_or(ALL), bits & constant(a).unwrap_or(ALL)),
+                    Bin::And => (bits & constant(b).unwrap_or(all), bits & constant(a).unwrap_or(all)),
                     Bin::Or | Bin::Xor => (bits, bits),
                     Bin::Add | Bin::Sub | Bin::Mul => (below(bits), below(bits)),
                     Bin::Shl => match constant(b) {
-                        Some(by) => (bits >> (by & 31), ALL),
-                        None => (ALL, ALL),
+                        Some(by) => (bits.wrapping_shr(amount(by)), all),
+                        None => (all, all),
                     },
                     Bin::Shr => match constant(b) {
-                        Some(by) => (bits << (by & 31), ALL),
-                        None => (ALL, ALL),
+                        Some(by) => (bits.wrapping_shl(amount(by)), all),
+                        None => (all, all),
                     },
-                    Bin::Sar | Bin::Eq | Bin::Ult | Bin::Slt | Bin::MulHigh | Bin::MulHighU => (ALL, ALL),
+                    Bin::Sar | Bin::Eq | Bin::Ult | Bin::Slt | Bin::MulHigh | Bin::MulHighU => (all, all),
                 };
                 add(&mut need, a, to_a);
                 add(&mut need, b, to_b);
             }
-            Some(Node::Un(Un::Ctz | Un::Clz, a)) => add(&mut need, a, ALL),
+            Node::Un(Un::Ctz | Un::Clz, a) => add(&mut need, a, all),
             // 割り算はどの桁も被除数と除数の全てのビットで決まる。
-            Some(Node::Wide(_, hi, lo, divisor)) => {
-                for operand in [hi, lo, divisor] {
-                    add(&mut need, operand, ALL);
-                }
+            Node::Wide(_, hi, lo, divisor) => {
+                add(&mut need, hi, all);
+                add(&mut need, lo, all);
+                add(&mut need, divisor, all);
             }
-            Some(Node::Select(c, a, b)) => {
-                add(&mut need, c, ALL);
+            Node::Select(c, a, b) => {
+                add(&mut need, c, all);
                 add(&mut need, a, bits);
                 add(&mut need, b, bits);
             }
-            Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => {}
+            Node::Packed(op) => {
+                for operand in op.operands().into_iter().flatten() {
+                    add(&mut need, operand, all);
+                }
+            }
+            Node::Const(_) | Node::Input(_) | Node::Load(_) => {}
         }
     }
     need

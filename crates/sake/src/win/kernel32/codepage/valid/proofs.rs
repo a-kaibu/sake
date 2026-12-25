@@ -1,4 +1,4 @@
-//! IsValidCodePage の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
+//! IsValidCodePage の Kani ハーネス。
 
 use super::{MEASURED, MEASURED_LOCALES, measured_locale_validity, measured_validity};
 

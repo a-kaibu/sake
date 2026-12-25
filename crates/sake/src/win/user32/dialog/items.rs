@@ -3,6 +3,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{DataLength, Lparam, MessageNumber, Number, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -28,23 +29,15 @@ pub static APIS: [Api; 6] = [
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (u32, u32)) -> Result<Reply, End> {
-    match item(ctx, hwnd, id, 0)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number)) -> Result<Reply, End>)]
+fn get_dlg_item(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, Number)) -> Result<Reply, End> {
+    match item(ctx, hwnd.0, id.0, 0)? {
         Ok(child) => Ok(Reply::Return(child.0)),
         Err(reply) => Ok(reply),
     }
 }
 
 /// 親 `hwnd` の番号 `id` の子。無ければ最後のエラーを書いて `value` を返す答え。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書く kome の失敗なら `End`
-/// - 後: 子。無い親は ERROR_INVALID_WINDOW_HANDLE、無い番号は ERROR_CONTROL_ID_NOT_FOUND で `value` を返す答え
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, u32) -> Result<Result<Hwnd, Reply>, End>)]
 fn item(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, id: u32, value: u32) -> Result<Result<Hwnd, Reply>, End> {
     if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd, value)? {
@@ -63,13 +56,13 @@ fn item(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, id: u32, value: u32) -> Result<R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (u32, u32, u32)) -> Result<Reply, End> {
-    match item(ctx, hwnd, id, FALSE)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va)) -> Result<Reply, End>)]
+fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (Hwnd, Number, Va)) -> Result<Reply, End> {
+    match item(ctx, hwnd.0, id.0, FALSE)? {
         Ok(child) => {
             // 子があれば最後のエラーを 0 にする (Windows 実機 guest/dialog.golden の settext.error)。
             ctx.set_last_error(WinError::SUCCESS)?;
-            super::super::msg::set_window_text_a(ctx, (child.0, text))
+            super::super::wintext::set_window_text_a(ctx, (child, text))
         }
         Err(reply) => Ok(reply),
     }
@@ -82,13 +75,13 @@ fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (u32, u32,
 /// - 失敗: 変えうる ctx — 入れ物の先頭か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    match item(ctx, hwnd, id, 0)? {
-        Ok(child) => super::super::wintext::get_window_text_a(ctx, (child.0, buffer, size)),
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (Hwnd, Number, Va, DataLength)) -> Result<Reply, End> {
+    match item(ctx, hwnd.0, id.0, 0)? {
+        Ok(child) => super::super::wintext::get_window_text_a(ctx, (child, buffer, size)),
         Err(reply) => {
-            if size != 0
-                && let Err(fault) = ctx.write_or_raise(Va::new(buffer), &[0])?
+            if size.0 != 0
+                && let Err(fault) = ctx.write_or_raise(buffer, &[0])?
             {
                 return Ok(fault);
             }
@@ -104,10 +97,10 @@ fn get_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, buffer, size): (u
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    match item(ctx, hwnd, id, 0)? {
-        Ok(child) => super::super::msg::send_message_a(ctx, (child.0, message, wparam, lparam)),
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wparam, lparam): (Hwnd, Number, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    match item(ctx, hwnd.0, id.0, 0)? {
+        Ok(child) => super::super::msg::send_message_a(ctx, (child, message, wparam, lparam)),
         Err(reply) => Ok(reply),
     }
 }
@@ -119,19 +112,19 @@ fn send_dlg_item_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, message, wpar
 /// - 失敗: 変えうる ctx — 最後のエラーか RECT を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn map_dialog_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
-    if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd, FALSE)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn map_dialog_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
+    if let Err(reply) = super::super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         return Ok(reply);
     }
-    let units = modal(ctx.dll(), Hwnd(hwnd)).map(|modal| modal.units).ok_or(unsupported("MapDialogRect", User32Case::MapNonDialog))?;
-    let given = match ctx.read_or_raise::<Rect>(Va::new(rect))? {
+    let units = modal(ctx.dll(), hwnd).map(|modal| modal.units).ok_or(unsupported("MapDialogRect", User32Case::MapNonDialog))?;
+    let given = match ctx.read_or_raise::<Rect>(rect)? {
         Ok(given) => given,
         Err(reply) => return Ok(reply),
     };
     let [left, top, right, bottom] = to_pixels([given.left, given.top, given.right, given.bottom], units);
     let mapped = Rect { left, top, right, bottom };
-    if let Err(reply) = ctx.write_or_raise(Va::new(rect), &mapped.bytes())? {
+    if let Err(reply) = ctx.write_or_raise(rect, &mapped.bytes())? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

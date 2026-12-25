@@ -6,20 +6,17 @@
 
 use crate::ieee::Size;
 use crate::inst::mmx::{Mm, MmCount, Mmx};
-use crate::inst::sse::{Convert, Lane, Shuffle, Way, Xmm};
+use crate::inst::sse::{Convert, Lane, Mix, Shuffle, Way, Xmm};
 use crate::inst::Trap;
 use crate::state::{RegBits, Width};
 
-use super::arith::first;
 use crate::f80::low;
-use super::lanes::{Span, bits, int, lane, lanewise, mix, move_mask, narrow_to, shift, shuffle, with_lane};
+use crate::sse::binary::{converted, first};
+use crate::sse::lanes::{Span, bits, int, lane, lanewise, mix, move_mask, narrow_to, shift, shuffle, with_lane};
 use super::moves::masked;
 use crate::exec::{Bus, Ctx, Done, Exit, Store, StoreFault, address_of};
 
 /// MMX の命令のメモリへの書き込み `store` (書けなかったときに x87 の状態に残る変化 `fault`)。
-///
-/// # 契約
-/// - 後: 書き込み `store` をし、失敗したら x87 の状態に `fault` を残す完了
 const fn stored(store: Option<Store>, fault: StoreFault) -> Done {
     Done { fault: Some(fault), ..Done::store(store) }
 }
@@ -47,14 +44,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// MM レジスタかメモリの 64 ビット (メモリは揃っていなくてよい)。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: 命令の前の状態での値
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: MM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, Mm) -> Result<u64, Exit>)]
     fn mm(&mut self, src: Mm) -> Result<u64, Exit> {
         match src {
@@ -64,12 +53,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// 写しの MM`dst` を `value` にする (MMX の状態に移る)。
-    ///
-    /// # 契約
-    /// - 後: 写しの x87 の状態を MMX の状態に移し、MM`dst` を `value` にして、書き込みの無い完了を返す
-    /// - 変える: self.fpu
-    ///
-    /// 篩型で絞らない: MM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, RegBits, u64) -> Done)]
     fn write_mm(&mut self, dst: RegBits, value: u64) -> Done {
         let old = self.old.fpu;
@@ -78,14 +61,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// 二つのオペランド (一つ目は MM、二つ目は MM かメモリ) の値を、上の 64 ビットを 0 にした 128 ビットで。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: 命令の前の状態での (`dst` の値、`src` の値)
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: MM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, RegBits, Mm) -> Result<(u128, u128), Exit>)]
     fn mm_pair(&mut self, dst: RegBits, src: Mm) -> Result<(u128, u128), Exit> {
         let b = self.mm(src)?;
@@ -93,12 +68,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// MMX の命令の、x87 の状態の移りを除いた作用。
-    ///
-    /// # 契約
-    /// - 拒む: [`Ctx::mmx`] と同じ (#MF を除く)
-    /// - 後: 命令の作用を写しに書き、メモリへの書き込みを返す
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由
     fn mmx_effect(&mut self, op: Mmx) -> Result<Done, Exit> {
         match op {
             Mmx::MoveToMm { mm, src } => {
@@ -129,7 +98,11 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_mm(dst, low(bits(op, a, b))))
             }
             Mmx::Mix { op, dst, src } => {
-                let (a, b) = self.mm_pair(dst, src)?;
+                let (a, b) = match (op, src) {
+                    // PUNPCKL の下の半分だけを使う形は、メモリから 4 バイトしか読まない (XMM の形と違う)。
+                    (Mix::UnpackLow(_), Mm::Mem(mem)) => (u128::from(self.old.fpu.mm(dst)), self.xmm(Xmm::Mem(mem), 4, false)?),
+                    _ => self.mm_pair(dst, src)?,
+                };
                 Ok(self.write_mm(dst, low(mix(op, Span::Mm, a, b))))
             }
             Mmx::Shift { op, lane: width, dst, count } => {
@@ -178,7 +151,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Size::Single => (Convert::IntsToSingles, Span::Mm),
                     Size::Double => (Convert::IntsToDoubles, Span::Xmm),
                 };
-                let (value, results, count) = self.converted(kind, old, ints);
+                let (value, results, count) = converted(kind, ints, self.old.sse.mxcsr.mode());
                 let kept = old & !narrow_to(span, u128::MAX);
                 self.settle_into(dst, narrow_to(span, value) | kept, first(&results, count))
             }
@@ -192,7 +165,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Size::Single => narrow_to(Span::Mm, self.xmm(src, 8, false)?),
                     Size::Double => self.xmm(src, 16, true)?,
                 };
-                let (ints, results, count) = self.converted(kind, 0, value);
+                let (ints, results, count) = converted(kind, value, self.old.sse.mxcsr.mode());
                 self.settle(first(&results, count))?;
                 Ok(self.write_mm(dst, low(ints)))
             }

@@ -3,16 +3,33 @@
 use crate::alu::{Cond, Shift};
 use crate::inst::x87::X87;
 use crate::inst::{AddrSize, Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
+use crate::segmented::SegReg;
 use crate::state::{Reg, RegRef, Width};
 
-use super::{Cursor, DecodeError, Prefixes, Rm, modrm, relative};
+use super::{Cursor, DecodeError, Prefixes, Rm, modrm, near_target, short_target};
 
-/// # 契約
-/// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller、`opcode` は 0x0F 以外 @flux
-/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
-/// - 後: 1 バイトの番号 `opcode` の命令の意味。分岐先は `eip` と命令の終わりから決める
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+/// 文字列命令の番号 (A4 から A7・AA から AF) の種類。
+pub(super) const fn string_op(opcode: u8) -> StrOp {
+    match opcode {
+        0xA4 | 0xA5 => StrOp::Movs,
+        0xA6 | 0xA7 => StrOp::Cmps,
+        0xAA | 0xAB => StrOp::Stos,
+        0xAC | 0xAD => StrOp::Lods,
+        _ => StrOp::Scas,
+    }
+}
+
+/// ECX (CX) を数える分岐の番号 (E0 から E3) の種類。
+pub(super) const fn loop_kind(opcode: u8) -> LoopKind {
+    match opcode {
+        0xE0 => LoopKind::Loopne,
+        0xE1 => LoopKind::Loope,
+        0xE2 => LoopKind::Loop,
+        _ => LoopKind::Jecxz,
+    }
+}
+
+/// 1 バイトの番号 `opcode` の命令の意味。分岐先は `eip` と命令の終わりから決める。
 #[inline]
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8{v: v != 15}, eip: u32) -> Result<Op, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
@@ -54,14 +71,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             prefixes.only_wide()?;
             Op::Pop { dst: Place::Reg(RegRef::full(Reg::from_bits(opcode))) }
         }
-        0x60 => {
-            prefixes.only_wide()?;
-            Op::Pushad
-        }
-        0x61 => {
-            prefixes.only_wide()?;
-            Op::Popad
-        }
+        0x60 => Op::Pushad { narrow: prefixes.narrow },
+        0x61 => Op::Popad { narrow: prefixes.narrow },
         0x68 => {
             prefixes.only_wide()?;
             Op::Push { src: Value::Imm(cur.u32()?) }
@@ -76,8 +87,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             Op::Imul { width: wide, dst: RegRef::from_bits(wide, reg), a: rm.place(wide), b: Some(b) }
         }
         0x70..=0x7F => {
-            let offset = cur.i8()?;
-            Op::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, eip, offset) }
+            Op::Jcc { cond: Cond::from_bits(opcode), target: short_target(cur, prefixes, eip)? }
         }
         0x80..=0x83 => {
             let width = prefixes.width(opcode);
@@ -104,6 +114,19 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             let width = prefixes.width(opcode);
             let (reg, rm) = modrm(cur, prefixes)?;
             Op::Mov { width, dst: Place::Reg(RegRef::from_bits(width, reg)), src: Value::Place(rm.place(width)) }
+        }
+        0x8C => {
+            let (reg, rm) = modrm(cur, prefixes)?;
+            let src = SegReg::from_bits(reg).ok_or(DecodeError::Invalid)?;
+            Op::StoreSegment { width: wide, dst: rm.place(wide), src }
+        }
+        0x8E => {
+            let (reg, rm) = modrm(cur, prefixes)?;
+            // CS は MOV で書けない (#UD)。
+            match SegReg::from_bits(reg) {
+                None | Some(SegReg::Cs) => return Err(DecodeError::Invalid),
+                Some(dst @ (SegReg::Es | SegReg::Ss | SegReg::Ds | SegReg::Fs | SegReg::Gs)) => Op::LoadSegment { dst, src: rm.place(Width::W16) },
+            }
         }
         0x8D => {
             let (reg, rm) = modrm(cur, prefixes)?;
@@ -147,14 +170,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             }
         }
         0xA4..=0xA7 | 0xAA..=0xAF => {
-            let op = match opcode {
-                0xA4 | 0xA5 => StrOp::Movs,
-                0xA6 | 0xA7 => StrOp::Cmps,
-                0xAA | 0xAB => StrOp::Stos,
-                0xAC | 0xAD => StrOp::Lods,
-                _ => StrOp::Scas,
-            };
-            Op::Str { op, width: prefixes.width(opcode), rep: prefixes.rep, seg, addr: prefixes.addr }
+            Op::Str { op: string_op(opcode), width: prefixes.width(opcode), rep: prefixes.rep, seg, addr: prefixes.addr }
         }
         0xA8 | 0xA9 => {
             let width = prefixes.width(opcode);
@@ -207,29 +223,17 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xCE => Op::Into,
         0xD7 => Op::Xlat { seg, addr: prefixes.addr },
         0xE0..=0xE3 => {
-            prefixes.only_wide()?;
-            let kind = match opcode {
-                0xE0 => LoopKind::Loopne,
-                0xE1 => LoopKind::Loope,
-                0xE2 => LoopKind::Loop,
-                _ => LoopKind::Jecxz,
-            };
-            let offset = cur.i8()?;
-            Op::Loop { kind, target: relative(cur, eip, offset), addr: prefixes.addr }
+            Op::Loop { kind: loop_kind(opcode), target: short_target(cur, prefixes, eip)?, addr: prefixes.addr }
         }
         0xE8 => {
             prefixes.only_wide()?;
-            let offset = cur.u32()?;
-            Op::Call { target: Target::Direct(relative(cur, eip, offset)) }
+            Op::Call { target: Target::Direct(near_target(cur, prefixes, eip)?) }
         }
         0xE9 => {
-            prefixes.only_wide()?;
-            let offset = cur.u32()?;
-            Op::Jmp { target: Target::Direct(relative(cur, eip, offset)) }
+            Op::Jmp { target: Target::Direct(near_target(cur, prefixes, eip)?) }
         }
         0xEB => {
-            let offset = cur.i8()?;
-            Op::Jmp { target: Target::Direct(relative(cur, eip, offset)) }
+            Op::Jmp { target: Target::Direct(short_target(cur, prefixes, eip)?) }
         }
         // 入出力、HLT、CLI、STI は利用者のコードには許されない。即値の口の番号 (E4..E7) も命令の
         // 一部で、長さに数える (iced-x86 との突き合わせ tests/iced.rs)。
@@ -282,9 +286,9 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         }
         0x9B => Op::X87(X87::Wait),
         0xD8..=0xDF => super::x87::x87(cur, prefixes, opcode)?,
-        // セグメントレジスタ、BCD、BOUND、ARPL、セグメントをまたぐ分岐、ENTER、IRET、INT1。
-        0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x62 | 0x63 | 0x8C | 0x8E
-        | 0x9A | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xD4 | 0xD5 | 0xD6 | 0xEA | 0xF1 => {
+        // セグメントレジスタの PUSH・POP・LES・LDS、BCD、BOUND、ARPL、セグメントをまたぐ分岐、ENTER、IRET、INT1。
+        0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x62 | 0x63 | 0x9A
+         | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xD4 | 0xD5 | 0xD6 | 0xEA | 0xF1 => {
             return Err(DecodeError::Unsupported);
         }
         // 接頭辞と 2 バイト命令の先頭は、ここへ来る前に読み終えている。

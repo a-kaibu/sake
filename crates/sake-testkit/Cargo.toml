@@ -10,12 +10,12 @@ publish = false
 build = "build.rs"
 
 [dependencies]
+sake-guestbuild.workspace = true
 sha2.workspace = true
+sake-num.workspace = true
 
 [build-dependencies]
 sake-guestbuild.workspace = true
-serde.workspace = true
-toml.workspace = true
 
 [lints]
 workspace = true

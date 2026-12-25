@@ -6,6 +6,7 @@ use crate::win::state;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use super::draw::{draw_target, paint};
+use super::colorref::ColorRef;
 use super::surface::{Area, Depth, Rgb, from_raw, to_raw};
 use super::{Brush, Gdi, Hgdi, Object, system_brush_handle};
 
@@ -21,7 +22,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, u8, Rgb) -> Hgdi)]
     pub(crate) fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
         let handle = system_brush_handle(index);
-        self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(color)));
+        self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(ColorRef::of(color))));
         handle
     }
 
@@ -35,7 +36,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, Hgdi, u32))]
     pub(crate) fn control_font(&mut self, dc: Hgdi, font: u32) {
         if font != 0 && let Some(state) = self.dc_state_mut(dc) {
-            state.font = Hgdi(font);
+            state.font = state.font.chosen(Hgdi(font));
         }
     }
 
@@ -46,9 +47,37 @@ impl Gdi {
     /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(u32, u32)>)]
-    pub(crate) fn control_colors(&self, dc: Hgdi) -> Option<(u32, u32)> {
+    pub(crate) fn control_colors(&self, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
         self.dc_ref(dc).map(|state| (state.attributes.text, state.attributes.background))
+    }
+
+    /// 左上を基準に描く DC `dc` の、文字の色と、背景を塗る (OPAQUE) ならその色。
+    ///
+    /// # 契約
+    /// - 拒む: DC でないか、TA_* の印のある DC、番号の色は `None`
+    /// - 後: 文字の色と背景の色 @test(sake::wizard drawpanel_matches_japanese_windows) @test(sake::wizard wizlist_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)>)]
+    pub(crate) fn text_colors(&self, dc: Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)> {
+        let attributes = &self.dc_ref(dc)?.attributes;
+        let text = attributes.text.plain().filter(|_| attributes.align == 0)?;
+        let back = if attributes.mode == super::OPAQUE { Some(attributes.background.plain()?) } else { None };
+        Some((text, back))
+    }
+
+    /// DC `dc` が文字の背景を塗らないようにする。
+    ///
+    /// # 契約
+    /// - 後: DC があれば背景の塗り方が TRANSPARENT @test(sake::wizard wizlist_matches_japanese_windows)
+    /// - 変える: self.objects
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hgdi))]
+    pub(crate) fn leave_background(&mut self, dc: Hgdi) {
+        if let Some(state) = self.dc_state_mut(dc) {
+            state.attributes.mode = super::TRANSPARENT;
+        }
     }
 
     /// DC `dc` の文字の色と背景の色を替える (COLORREF)。
@@ -58,8 +87,8 @@ impl Gdi {
     /// - 変える: self.objects
     ///
     /// 篩型で絞らない: 色はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Hgdi, u32, u32))]
-    pub(crate) fn set_control_colors(&mut self, dc: Hgdi, text: u32, background: u32) {
+    #[flux_rs::spec(fn(&mut Self, Hgdi, ColorRef, ColorRef))]
+    pub(crate) fn set_control_colors(&mut self, dc: Hgdi, text: ColorRef, background: ColorRef) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.attributes.text = text;
             state.attributes.background = background;
@@ -97,7 +126,8 @@ pub(crate) fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, 
 
 #[cfg(test)]
 mod tests {
-    use super::{Brush, Gdi, Rgb};
+    use super::{Brush, ColorRef, Gdi, Rgb};
+    use crate::win::gdi32::Object;
 
     /// システムの色のブラシは番号ごとに一つで、標準のオブジェクトとして残る。
     #[test]
@@ -108,6 +138,6 @@ mod tests {
         assert_eq!(gdi.system_brush(15, color), brush);
         assert_ne!(gdi.system_brush(5, color), brush);
         assert!(gdi.is_stock(brush));
-        assert_eq!(gdi.brush(brush), Some(Brush::Solid(color)));
+        assert!(matches!(gdi.get(brush), Some(Object::Brush(Brush::Solid(kept))) if *kept == ColorRef::of(color)));
     }
 }

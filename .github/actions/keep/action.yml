@@ -1,0 +1,27 @@
+# ビルドの途中結果 (target/) から要らないものを消し (`sake-ci trim`)、次の run のために残す。main の run だけが使う: PR の残すものは他の PR から
+# 見えない。
+name: keep
+description: ビルドの途中結果を残す
+inputs:
+  name:
+    description: 途中結果の名前 (ジョブごと)
+    required: true
+  cargo:
+    description: cargo のホーム
+    default: ~/.cargo
+  host:
+    description: true なら、この機械の外の目標 (wasm32) の途中結果も消す
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: sake-ci trim ${{ inputs.host == 'true' && 'host' || '' }}
+    - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          target
+          ${{ inputs.cargo }}/registry/index
+          ${{ inputs.cargo }}/registry/cache
+          ${{ inputs.cargo }}/git/db
+        key: target-${{ inputs.name }}-${{ github.run_id }}

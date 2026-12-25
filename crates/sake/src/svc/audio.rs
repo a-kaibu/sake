@@ -6,6 +6,8 @@
 //! 決め、積む側の [`Ring::push`] は溢れた分を捨てて数える (ホストが取り出さない間に古い音を
 //! 溜め込まない)。
 
+use sake_num::Clamped;
+
 /// 固定の容量の環状の列。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ring {
@@ -30,7 +32,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 容量はどの値でも (確保するだけ)
-    #[flux_rs::spec(fn(usize, u8) -> Ring)]
     pub fn new(capacity: usize, silence: u8) -> Ring {
         Ring { bytes: vec![0; capacity].into_boxed_slice(), read: 0, len: 0, silence, underrun: 0, dropped: 0 }
     }
@@ -42,7 +43,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 容量はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn capacity(&self) -> usize {
         self.bytes.len()
     }
@@ -54,7 +54,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 長さは容量以下だが欄の不変条件は型に出せない (new から push・pull の変形を辿るので絞らない)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn len(&self) -> usize {
         self.len
     }
@@ -75,7 +74,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn underrun(&self) -> u64 {
         self.underrun
     }
@@ -87,7 +85,6 @@ impl Ring {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }
@@ -111,7 +108,7 @@ impl Ring {
             }
         }
         self.len = self.len.saturating_add(taken);
-        self.dropped = self.dropped.saturating_add(u64::try_from(data.len().saturating_sub(taken)).unwrap_or(u64::MAX));
+        self.dropped = self.dropped.saturating_add(u64::clamped(data.len().saturating_sub(taken)));
         taken
     }
 
@@ -136,6 +133,6 @@ impl Ring {
             self.read = self.read.wrapping_add(1).checked_rem(capacity).unwrap_or(0);
             self.len = self.len.saturating_sub(1);
         }
-        self.underrun = self.underrun.saturating_add(u64::try_from(missing).unwrap_or(u64::MAX));
+        self.underrun = self.underrun.saturating_add(u64::clamped(missing));
     }
 }

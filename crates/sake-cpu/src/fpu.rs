@@ -5,11 +5,14 @@
 //! B が ES の写しで、ES は隠していない例外のフラグが立っていること)。タグ語も持たず、空きの印と
 //! レジスタの値から決める (FNSTENV が書くとき、実機もレジスタの値から決め直す)。
 
+use core::cmp::Ordering;
+use sake_num::Clamped;
+
 use crate::f80::{Class, Exceptions, F80};
 use crate::state::RegBits;
 
 mod lazy;
-pub use self::lazy::LazyC1;
+pub use self::lazy::{Calc, LazyC1};
 
 /// 待っている隠していない例外 (#MF のときの状態語): 隠していない例外のフラグと SF。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,9 +31,8 @@ impl FloatPending {
     ///
     /// 篩型で絞らない: 状態語へ入れるビット列で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8)]
     pub fn bits(self) -> u8 {
-        u8::try_from(self.unmasked.bits()).unwrap_or(0) | if self.stack_fault { 0x40 } else { 0 }
+        u8::clamped(self.unmasked.bits()) | if self.stack_fault { 0x40 } else { 0 }
     }
 
     /// [`FloatPending::bits`] の逆。
@@ -40,7 +42,6 @@ impl FloatPending {
     ///
     /// 篩型で絞らない: 状態語の生のビット列なので、どのバイトも受け取る
     #[must_use]
-    #[flux_rs::spec(fn(u8) -> FloatPending)]
     pub fn from_bits(bits: u8) -> FloatPending {
         FloatPending { unmasked: Exceptions::from_bits(u16::from(bits)), stack_fault: bits & 0x40 != 0 }
     }
@@ -118,16 +119,48 @@ pub struct Fpu {
     pub last_data: u32,
 }
 
-/// ST(i) から物理的な番号へ。
+/// 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111)。
 ///
 /// # 契約
-/// - 後: TOP が `top` のときの ST(`i`) の物理的な番号 (`top + i` の下位 3 ビット)
+/// - 後: 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111) @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
+#[must_use]
+pub const fn condition(order: Option<Ordering>) -> u16 {
+    match order {
+        Some(Ordering::Greater) => 0,
+        Some(Ordering::Less) => C0,
+        Some(Ordering::Equal) => C3,
+        None => C3 | C2 | C0,
+    }
+}
+
+/// FXAM の C3・C2・C0 (値の種類) と C1 (符号)。
+///
+/// # 契約
+/// - 後: FXAM の C3・C2・C0 (種類 `class`。空きは 101) と、`negative` なら C1 @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
+#[must_use]
+pub const fn examine(class: Option<Class>, negative: bool) -> u16 {
+    let kind = match class {
+        Some(Class::Unsupported) => 0,
+        Some(Class::Quiet | Class::Signaling) => C0,
+        Some(Class::Normal) => C2,
+        Some(Class::Infinity) => C2 | C0,
+        Some(Class::Zero) => C3,
+        None => C3 | C0,
+        Some(Class::Denormal) => C3 | C2,
+    };
+    if negative { kind | C1 } else { kind }
+}
+
+/// ST(i) から物理的な番号へ。
 const fn physical(top: RegBits, i: RegBits) -> RegBits {
     top.wrapping_add(i) % 8
 }
 
-/// # 契約
-/// - 後: 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット
+/// 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット。
 #[flux_rs::spec(fn(u8) -> u8{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16 || v == 32 || v == 64 || v == 128})]
 const fn bit(physical: u8) -> u8 {
     match physical % 8 {
@@ -177,7 +210,6 @@ impl Fpu {
     ///
     /// 篩型で絞らない: 制御語の生のビット列なので、どの 16 ビットも受け取る
     #[must_use]
-    #[flux_rs::spec(fn(u16) -> Fpu)]
     pub const fn with_control(control: u16) -> Fpu {
         Fpu { control: (control & CONTROL) | CONTROL_FIXED, ..Fpu::INIT }
     }
@@ -198,7 +230,6 @@ impl Fpu {
     ///
     /// 篩型で絞らない: 制御語はビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u16)]
     pub const fn control(&self) -> u16 {
         self.control
     }
@@ -240,7 +271,6 @@ impl Fpu {
     ///
     /// 篩型で絞らない: 状態語はビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u16)]
     pub fn status(&self) -> u16 {
         let summary = if self.pending() { SUMMARY | BUSY } else { 0 };
         self.status | summary | (u16::from(self.top & 7) << TOP_SHIFT)
@@ -317,7 +347,6 @@ impl Fpu {
     /// # 契約
     /// - 後: 位置 `i` が ST(`i`) のレジスタの中身 @test(a_saved_context_restores_the_same_fpu)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> [F80; 8])]
     pub fn stack(&self) -> [F80; 8] {
         let mut values = self.regs;
         values.rotate_left(usize::from(self.top));
@@ -395,7 +424,6 @@ impl Fpu {
     ///
     /// 篩型で絞らない: タグ語はレジスタごとの 2 ビットの並びで、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u16)]
     pub fn tags(&self) -> u16 {
         let mut word = 0u16;
         for (at, value) in (0u8..8).zip(self.regs) {
@@ -463,7 +491,6 @@ impl Fpu {
     ///
     /// 篩型で絞らない: MM レジスタの値は生のビットの並びで、番号は下位 3 ビットだけを使うので全ての値を受け付ける
     #[must_use]
-    #[flux_rs::spec(fn(&Self, RegBits) -> u64)]
     pub fn mm(&self, i: RegBits) -> u64 {
         self.regs.get(usize::from(i % 8)).map_or(0, |reg| reg.significand)
     }

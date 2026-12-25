@@ -115,18 +115,26 @@ fn dsound_buffer8() {
     assert_eq!(super::version::buffer8(Version::Eight, primary), !primary);
 }
 
-/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。複製は 7 のバッファだけ。
+/// 音量・パン・周波数の制御は、それぞれ別の一つのビットだけで決まる。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dsound_controls() {
+    use super::version::{Control, controllable};
+    let flags: u32 = kani::any();
+    let given = [Control::Frequency, Control::Pan, Control::Volume].map(|control| controllable(flags, control));
+    assert_eq!(given, [flags >> 5 & 1 == 1, flags >> 6 & 1 == 1, flags >> 7 & 1 == 1]);
+}
+
+/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_device_query() {
     use super::Version;
-    use super::version::{device_answers, duplicable};
+    use super::version::device_answers;
     let seven: bool = kani::any();
     let eight: bool = kani::any();
     assert_eq!(device_answers(Version::Seven, seven, eight), seven);
     assert_eq!(device_answers(Version::Eight, seven, eight), seven || eight);
-    assert!(duplicable(Version::Seven));
-    assert!(!duplicable(Version::Eight));
 }
 
 /// 出力先の 16 通りの組: 一つめの二つと、二つめの両方か無しのときだけ進み、進まないときも途中までの 0 を書く。
@@ -210,4 +218,73 @@ fn dsound_caps_flags() {
     assert_ne!(caps & 0x8, 0);
     assert_eq!(caps & !0xC, flags & !0xC);
     assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
+}
+
+/// 長さは、元の長さ以上で 1 フレーム未満だけ長いフレームの倍数。フレームの大きさは再生できる形式の全て。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_frame_len() {
+    let bytes: u32 = kani::any();
+    for_blocks(|block| match super::frame::FrameLen::covering(bytes, block) {
+        Some(len) => {
+            let len = len.get();
+            assert!(len >= bytes && len - bytes < u32::from(block) && len % u32::from(block) == 0);
+        }
+        None => assert!(u64::from(bytes) + u64::from(block) > u64::from(u32::MAX)),
+    });
+}
+
+/// 位置は、元の位置以下で 1 フレーム未満だけ手前のフレームの倍数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_frame_start() {
+    let position: u32 = kani::any();
+    for_blocks(|block| {
+        let start = super::frame::start(position, block);
+        assert!(start <= position && position - start < u32::from(block) && start % u32::from(block) == 0);
+    });
+}
+
+/// 再生できる形式 (モノラル・ステレオの 8・16 ビット) のフレームの大きさの一つで `check` を呼ぶ。
+fn for_blocks(check: impl Fn(u16)) {
+    match kani::any::<u8>() & 3 {
+        0 => check(1),
+        1 => check(2),
+        _ => check(4),
+    }
+}
+
+/// 音の形式の扱い: 覚える形式は値が合い、合わない整数と浮動小数は必ず拒む。3 チャンネル以上で断るのは WAVEFORMATEXTENSIBLE でない整数だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_wave_verdicts() {
+    use super::wave::{Head, Samples, Verdict, consistent, verdict};
+    let samples = match kani::any::<u8>() % 3 {
+        0 => Samples::Integer,
+        1 => Samples::Float,
+        _ => Samples::Other,
+    };
+    let extended: Option<(u16, u16)> = kani::any();
+    let head = Head { samples, extended, channels: u16::from(kani::any::<u8>()), rate: kani::any(), average: kani::any(), align: kani::any(), bits: u16::from(kani::any::<u8>()) };
+    let given = verdict(head);
+    let fits = consistent(head);
+    if fits {
+        assert!(head.channels != 0 && head.rate >= 100 && head.rate <= 200_000 && head.bits % 8 == 0);
+    }
+    if samples == Samples::Other {
+        assert_eq!(given == Verdict::Foreign, extended.is_none() || (fits && extended.is_some_and(|(extra, valid)| extra >= 22 && valid <= head.bits)));
+    } else {
+        assert!(given != Verdict::Foreign);
+        assert_eq!(given == Verdict::Invalid, !fits || extended.is_some_and(|(extra, valid)| extra < 22 || valid > head.bits));
+    }
+    if given == Verdict::Crowded {
+        assert!(samples == Samples::Integer && extended.is_none() && head.channels > 2);
+    }
+    if given == Verdict::Narrowed {
+        assert!(samples == Samples::Integer && head.bits == 16 && extended.is_some_and(|(_, valid)| valid == 8));
+    }
+    if given == Verdict::Direct {
+        assert!(matches!(head.bits, 8 | 16 | 24 | 32) && (samples == Samples::Integer || head.bits == 32));
+        assert!(extended.is_some() || head.channels <= 2);
+    }
 }

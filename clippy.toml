@@ -3,10 +3,30 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
-# ハンドラは引数を u32 の組で受ける (最大 14 個)。組の長さは複雑さではないので閾値を上げる。
+# ハンドラは引数を型の付いた組で受ける (最大 14 個)。組の長さは複雑さではないので閾値を上げる。
 type-complexity-threshold = 400
-# 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
-# clippy-disallowed が、ここに全ての欄があることを確かめる。
+# 数の型の四則で、整数の桁あふれを止める規則の対象ではない。GDI+ の Real と Double は IEEE の単精度と倍精度で、あふれは無限大になる。d3dx9 の Single と
+# Wide は SSE と x87 の丸めの規則で計算し、桁あふれも 0 での割り算も値と旗になる。Direct2D の Fine は 128 ビットの固定小数点で、32 ビットの点から作るので
+# あふれない。geom の Point は、成分が Double のときだけ四則を持つ。
+arithmetic-side-effects-allowed = [
+    "real::Double",
+    "win::real::Double",
+    "sake_vector::real::Double",
+    "win::real::Real",
+    "win::real::double::Double",
+    "fine::Fine",
+    "real::Real",
+    "real::double::Double",
+    "sake_vector::fine::Fine",
+    "win::float::Single",
+    "win::float::Wide",
+    "win::float::double::Double",
+    "geom::Point",
+    "sake_raster::geom::Point",
+    "sake_vector::real::Real",
+    "sake_vector::real::double::Double",
+]
+# 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。
 disallowed-types = [
     # 実行ごとに順序の変わる (種が乱数の) 入れ物と、版で変わりうるハッシュ。順序と結果は実行ごとに同じにする。
     { path = "std::collections::HashMap", reason = "種が乱数のハッシュは実行ごとに順序が変わる。BTreeMap を使う" },
@@ -78,12 +98,21 @@ disallowed-methods = [
     # Windows の名前・文字列の写しは測った表 (sake::host::fold_name、kernel32 ctype) を、ASCII だけの写しは to_ascii_* を使う。
     { path = "str::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_lowercase を使う" },
     { path = "str::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_uppercase を使う" },
+    # Unicode の文字の種類は Windows の CT_CTYPE1 と違う (仮名は IsCharAlphaW で英字でない、割り当ての版も違う。
+    # guest/chartype.golden)。Windows の種類は測った表 (kernel32 ctype の ctype1・ctype3) を、ASCII だけなら is_ascii_* を使う。
+    { path = "char::is_alphabetic", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_alphanumeric", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_lowercase", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_uppercase", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
+    { path = "char::is_numeric", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
     { path = "char::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_lowercase を使う" },
     { path = "char::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_uppercase を使う" },
     # ゲストの UTF-16 (W 版の関数の文字列) は対になっていないサロゲートも正しい値。String へ変えると拒むか U+FFFD に
-    # 変えて別の名前になる。単位の並びのまま sake::text::Wide で持ち、ホストへは sake::text::Wtf8 で渡す (sake-lint の guest-text)。
+    # 変えて別の名前になる。単位の並びのまま sake::text::Wide で持ち、ホストへは sake::text::Wtf8 で渡す。
     { path = "std::string::String::from_utf16", reason = "対になっていないサロゲートを拒む。sake::text::Wide のまま持つか sake::text::Wtf8 にする" },
     { path = "std::string::String::from_utf16_lossy", reason = "対になっていないサロゲートを U+FFFD にして別の文字列にする。sake::text::Wtf8 を使う" },
     { path = "char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
     { path = "core::char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
+    # 伸ばすたびに全体を写す (ゲストのメモリの領域が、確保のたびに数十 MB を写していた)。
+    { path = "std::vec::Vec::try_reserve_exact", reason = "少しずつ伸ばすと毎回全体を写す。try_reserve を使う" },
 ]

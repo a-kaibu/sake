@@ -7,7 +7,7 @@ mod dsound {
     use std::collections::BTreeMap;
 
     use sake::end::End;
-    use sake::host::Sound;
+    use sake::host::{Sound, SoundSample};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::{DSOUND, DSOUND_EXIT, DSOUND_GOLDEN};
@@ -27,7 +27,7 @@ mod dsound {
         for sound in host.sounds() {
             match sound {
                 Sound::Open { stream, format } => {
-                    assert_eq!((format.channels, format.bits), (2, 16));
+                    assert_eq!((format.channels, format.sample), (2, SoundSample::Signed16));
                     assert!(streams.insert(stream.0, (format.rate, 0usize)).is_none());
                 }
                 Sound::Play { stream, bytes, .. } => {
@@ -35,6 +35,9 @@ mod dsound {
                     assert_eq!(bytes.len() % 4, 0);
                     streams.get_mut(&stream.0).expect("再生前に開く").1 += bytes.len();
                 }
+                Sound::Music { stream, .. } => panic!("DirectSound は音楽のファイルを渡さない: {stream:?}"),
+                Sound::Volume { .. } => panic!("音量を変えるゲストではない"),
+                Sound::Speed { stream, .. } => panic!("速さを変えるゲストではない: {stream:?}"),
                 Sound::Close { stream } => {
                     let (rate, bytes) = streams.remove(&stream.0).expect("一度だけ閉じる");
                     natural |= rate == 44_100 && bytes == 1_764;

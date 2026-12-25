@@ -1,19 +1,15 @@
 //! 一つの命令の作用。
 
 use crate::alu::{self, Update};
-use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
+use crate::inst::{Alu, FlagOp, MulDiv, Op, Place, Trap, Unary};
+use crate::segment::SegmentLoad;
 use crate::state::{Flags, Reg, RegRef, Width};
 
 use super::{Bus, Ctx, Done, Exit, Store, address_of, offset_of, segment_base};
 
 impl<B: Bus> Ctx<'_, B> {
 
-    /// # 契約
-    /// - 前: `self.next` は命令の前の状態の写しで、EIP は次の命令 @caller
-    /// - 拒む: メモリを読めなければ `Fault`、扱わない形は `Unsupported`、命令の先頭を指す例外 (割り算の誤り、特権命令など) は `Trap`
-    /// - 後: 命令 `op` の作用を写し `self.next` (x87 なら `self.fpu`) に書き、メモリへの書き込み (一度だけ) と命令の後のトラップを返す
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 写しの上の途中の変更と、Bus が控えた失敗の理由。step は失敗した命令の写しを捨てる
+    /// 命令 `op` の作用を写し `self.next` (x87 なら `self.fpu`) に書き、メモリへの書き込み (一度だけ) と命令の後のトラップを返す。
     pub(super) fn execute(&mut self, op: Op) -> Result<Done, Exit> {
         Ok(match op {
             Op::Alu { op, width, dst, src } => {
@@ -142,6 +138,20 @@ impl<B: Bus> Ctx<'_, B> {
                     Done::store(self.write(width, dst, found))
                 }
             }
+            Op::Cmpxchg8b { mem } => {
+                let addr = address_of(self.old, mem);
+                let found = u64::from_le_bytes(self.load_array::<8>(addr)?);
+                let pair = |high: Reg, low: Reg| u64::from(self.old.reg(high)) << 32 | u64::from(self.old.reg(low));
+                let equal = pair(Reg::Edx, Reg::Eax) == found;
+                let written = if equal { pair(Reg::Ecx, Reg::Ebx) } else { found };
+                if !equal {
+                    let [a, b, c, d, e, f, g, h] = found.to_le_bytes();
+                    self.next.set_reg(Reg::Eax, u32::from_le_bytes([a, b, c, d]));
+                    self.next.set_reg(Reg::Edx, u32::from_le_bytes([e, f, g, h]));
+                }
+                self.next.flags = self.old.flags.with(Flags::ZF, if equal { Flags::ZF } else { 0 });
+                Done::store(Some(Store::bytes(addr, &written.to_le_bytes())))
+            }
             Op::Setcc { cond, dst } => {
                 let value = u32::from(cond.holds(self.old.flags));
                 Done::store(self.write(Width::W8, dst, value))
@@ -170,26 +180,9 @@ impl<B: Bus> Ctx<'_, B> {
                     }
                 }
             }
-            Op::Pushad => {
-                let esp = self.old.reg(Reg::Esp).wrapping_sub(32);
-                let mut bytes = [0; 32];
-                let order = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
-                for (chunk, reg) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(order) {
-                    *chunk = self.old.reg(reg).to_le_bytes();
-                }
-                self.next.set_reg(Reg::Esp, esp);
-                Done::store(Some(Store { addr: esp, bytes, len: 32, mask: u32::MAX }))
-            }
-            Op::Popad => {
-                let esp = self.old.reg(Reg::Esp);
-                let mut bytes = [0; 32];
-                self.bus.load(esp, &mut bytes).map_err(Exit::Fault)?;
-                let order = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
-                for (chunk, reg) in bytes.as_chunks::<4>().0.iter().zip(order) {
-                    self.next.set_reg(reg, u32::from_le_bytes(*chunk));
-                }
-                // 積んであった ESP は捨てる。
-                self.next.set_reg(Reg::Esp, esp.wrapping_add(32));
+            Op::Pushad { narrow } => Done::store(Some(self.push_all(narrow))),
+            Op::Popad { narrow } => {
+                self.pop_all(narrow)?;
                 Done::NOTHING
             }
             Op::Pushf { narrow: false } => Done::store(Some(self.push(self.old.flags.pushed()))),
@@ -258,21 +251,9 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Loop { kind, target, addr } => {
-                let zero = self.old.flags.any(Flags::ZF);
                 let counter = addr.reg(Reg::Ecx);
-                let taken = match kind {
-                    LoopKind::Jecxz => self.old.part(counter) == 0,
-                    LoopKind::Loop | LoopKind::Loope | LoopKind::Loopne => {
-                        let ecx = self.old.part(counter).wrapping_sub(1) & addr.mask();
-                        self.next.set_part(counter, ecx);
-                        ecx != 0
-                            && match kind {
-                                LoopKind::Loope => zero,
-                                LoopKind::Loopne => !zero,
-                                LoopKind::Loop | LoopKind::Jecxz => true,
-                            }
-                    }
-                };
+                let (left, taken) = kind.count(self.old.part(counter), self.old.flags.any(Flags::ZF), addr);
+                self.next.set_part(counter, left);
                 if taken {
                     self.next.eip = target;
                 }
@@ -300,6 +281,18 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Rdtsc => return Err(Exit::TimeStamp),
+            Op::StoreSegment { width, dst, src } => {
+                let value = u32::from(self.old.selectors.get(src));
+                let width = match dst {
+                    Place::Reg(_) => width,
+                    Place::Mem(_) => Width::W16,
+                };
+                Done::store(self.write(width, dst, value))
+            }
+            Op::LoadSegment { dst, src } => {
+                let [low, high, ..] = self.read(Width::W16, src)?.to_le_bytes();
+                return Err(Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), next: self.next.eip }));
+            }
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {

@@ -2,9 +2,10 @@
 //! 記録・再生・縮小し (`--fonts` の機械のフォントも実行するものの一部)、`--bench` でクリックを待つゲストを進め、`--compat` で互換設定を対象にだけ当てる。
 //! 標準出力はプロセスの標準出力へ書くので、`sake` コマンドとして動かして確かめる。
 
-use std::process::Command;
+use std::io::Write;
+use std::process::{Command, Stdio};
 
-use sake_testkit::{AUDIO, AUDIO_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, AUDIO_EXIT, GUESTS, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sha2::{Digest, Sha256};
 
 #[test]
@@ -82,6 +83,11 @@ fn machine_fonts_are_part_of_the_recorded_program() {
     exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], 0).unwrap();
     // フォントを添えない再生は、記録と違う実行するもの。
     exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
+    // 書体の一覧も実行するものの一部: 同じ一覧の再生は記録と同じで、違う一覧の再生は記録と違う。
+    let listed = "--measured-font-list";
+    exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), listed.as_ref()], i32::try_from(HEADLESS_EXIT).unwrap()).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), listed.as_ref()], 0).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
     // フォントのファイルの無いディレクトリと、値の無い --fonts は使い方の誤り。
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()], 2).unwrap();
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()], 2).unwrap();
@@ -134,4 +140,59 @@ fn the_command_applies_profiles_only_to_their_target() {
     assert_eq!(other.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&other.stderr).contains("対象 (sha256) と違う"));
     assert_eq!(both.status.code(), Some(2));
+}
+
+/// `--stdin` のファイルと sake の標準入力 (`-`)、`--` の後の引数が、どれも Windows 実機のパイプと引数のとおりにゲストへ渡る。
+#[test]
+fn the_command_passes_arguments_and_standard_input() {
+    let guest = GUESTS.iter().find(|guest| guest.name == "stdinpipe").unwrap();
+    let dir = sake_harness::Scratch::new("stdin").unwrap();
+    let (exe, input) = (dir.join(guest.file), dir.join("in.txt"));
+    let content = guest.stdin.unwrap();
+    std::fs::write(&exe, guest.exe).unwrap();
+    std::fs::write(&input, content).unwrap();
+    let run = |from: &std::ffi::OsStr| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sake"))
+            .arg("run").arg(&exe).arg("--stdin").arg(from).arg("--").args(guest.arguments)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        // ファイルから読む実行は sake の標準入力を読まない。
+        if from == "-" {
+            child.stdin.take().unwrap().write_all(content.as_bytes()).unwrap();
+        }
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(guest.golden.unwrap()));
+        assert_eq!(output.status.code(), Some(i32::try_from(guest.exit).unwrap()));
+    };
+    run(input.as_os_str());
+    run("-".as_ref());
+    exits(&["run".as_ref(), exe.as_os_str(), "--stdin".as_ref()], 2).unwrap();
+    exits(&["run".as_ref(), exe.as_os_str(), "--stdin".as_ref(), dir.join("nothing").as_os_str()], 2).unwrap();
+}
+
+/// Mac のコマンドに引数が渡り、出力と終わり方がこのコマンドのものになる。
+#[test]
+fn a_mac_command_runs_with_its_arguments() {
+    let dir = sake_harness::Scratch::new("mac").unwrap();
+    let place = |name: &str, code: &[u8]| {
+        let path = dir.join(name);
+        std::fs::write(&path, sake_testkit::mac::program(code, &[]).unwrap()).unwrap();
+        path.into_os_string()
+    };
+    // write(1, argv[1], 3); write(2, argv[1], 1); exit(argc)
+    let hello = place("hello", &[
+        0x48, 0x8B, 0x74, 0x24, 0x10, 0xBF, 1, 0, 0, 0, 0xBA, 3, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5, // 標準出力
+        0xBF, 2, 0, 0, 0, 0xBA, 1, 0, 0, 0, 0xB8, 4, 0, 0, 2, 0x0F, 5, // 標準エラー出力
+        0x8B, 0x3C, 0x24, 0xB8, 1, 0, 0, 2, 0x0F, 5,
+    ]);
+    let output = exits(&["mac".as_ref(), &hello, "abc".as_ref(), "--steps".as_ref()], 3).unwrap();
+    assert_eq!((output.stdout.as_slice(), output.stderr.as_slice()), (b"abc".as_slice(), b"a".as_slice()));
+    // ud2 は SIGILL (4)
+    exits(&["mac".as_ref(), &place("trap", &[0x0F, 0x0B])], 132).unwrap();
+    // jmp .
+    let turn = place("turn", &[0xEB, 0xFE]);
+    let output = exits(&["mac".as_ref(), "--steps".as_ref(), "50".as_ref(), &turn], 125).unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "sake: Aborted(StepLimit) (50 命令)\n");
+    exits(&["mac".as_ref(), "--steps".as_ref(), "many".as_ref(), &turn], 2).unwrap();
+    exits(&["mac".as_ref()], 2).unwrap();
+    exits(&["mac".as_ref(), dir.join("nothing").as_os_str()], 2).unwrap();
 }

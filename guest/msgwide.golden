@@ -1,0 +1,60 @@
+msgwide: start
+made=wide made=ansi
+register.range=0x00000001 error=0x000004d2
+register.again=0x00000001 error=0x000004d2
+register.fold=0x00000001 error=0x000004d2
+register.ansi=0x00000001 error=0x000004d2
+register.other=0x00000001 error=0x000004d2
+register.empty=0x00000000 error=0x000004d2
+find.class=wide error=0x000004d2
+find.class_fold=wide error=0x000004d2
+find.class_ansi=ansi error=0x000004d2
+find.both=wide error=0x000004d2
+find.title=wide error=0x000004d2
+find.title_fold=wide error=0x000004d2
+find.title_ansi=ansi error=0x000004d2
+find.other_title=none error=0x000004d2
+find.no_class=none error=0x000004d2
+  wide_proc hwnd=wide msg=0x00000401 wparam=0x00000001 lparam=0x00000002 error=0x000004d2
+send.wide=0x00000101 error=0x000004d2
+  ansi_proc hwnd=ansi msg=0x00000402 wparam=0x00000003 lparam=0x00000004 error=0x000004d2
+send.ansi=0x00000103 error=0x000004d2
+send.null=0x00000000 error=0x00000578
+post.wide=0x00000001 error=0x000004d2
+post.ansi=0x00000001 error=0x000004d2
+post.null=0x00000001 error=0x000004d2
+post.thread=0x00000001 error=0x000004d2
+post.no_thread=0x00000000 error=0x000005a4
+peek.kept=0x00000001 error=0x000004d2
+  msg hwnd=wide message=0x00000404 wparam=0x00000007 lparam=0x00000008
+peek.ansi=0x00000001 error=0x000004d2
+  msg hwnd=ansi message=0x00000405 wparam=0x00000009 lparam=0x0000000a
+  ansi_proc hwnd=ansi msg=0x00000405 wparam=0x00000009 lparam=0x0000000a error=0x000004d2
+dispatch.ansi=0x00000109 error=0x000004d2
+get.wide=0x00000001 error=0x000004d2
+  msg hwnd=wide message=0x00000404 wparam=0x00000007 lparam=0x00000008
+  wide_proc hwnd=wide msg=0x00000404 wparam=0x00000007 lparam=0x00000008 error=0x000004d2
+dispatch.wide=0x00000107 error=0x000004d2
+peek.thread=0x00000001 error=0x000004d2
+  msg hwnd=none message=0x00000406 wparam=0x0000000b lparam=0x0000000c
+dispatch.thread=0x00000000 error=0x000004d2
+get.thread=0x00000001 error=0x000004d2
+  msg hwnd=none message=0x00000407 wparam=0x0000000d lparam=0x0000000e
+peek.empty=0x00000000 error=0x000004d2
+post.key=0x00000001 error=0x000004d2
+peek.key=0x00000001 error=0x000004d2
+  msg hwnd=wide message=0x00000100 wparam=0x00000041 lparam=0x001e0001
+translate.key=0x00000001 error=0x000004d2
+  wide_proc hwnd=wide msg=0x00000100 wparam=0x00000041 lparam=0x001e0001 error=0x000004d2
+dispatch.key=0x00000141 error=0x000004d2
+peek.char=0x00000001 error=0x00000000
+  msg hwnd=wide message=0x00000102 wparam=0x00000061 lparam=0x001e0001
+  wide_proc hwnd=wide msg=0x00000102 wparam=0x00000061 lparam=0x001e0001 error=0x000004d2
+dispatch.char=0x00000161 error=0x000004d2
+get.quit=0x00000000 error=0x000004d2
+  msg hwnd=none message=0x00000012 wparam=0x00000007 lparam=0x00000000
+send.gone=0x00000000 error=0x00000578
+post.gone=0x00000000 error=0x00000578
+peek.gone=0x00000000 error=0x00000578
+dispatch.gone=0x00000000 error=0x00000578
+msgwide: end

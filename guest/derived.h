@@ -14,6 +14,10 @@ IMPORT void *WINAPI GetStockObject(int object);
 
 #define WS_FORM 0x06CA0000u
 #define WS_PAGE 0x46000000u
+/* ゲストが足す、引数に番地を持つメッセージ。 */
+#ifndef EXTRA_PLAIN
+#define EXTRA_PLAIN(msg) 0
+#endif
 #define WM_SETTEXT 0x000Cu
 #define WM_SETFONT 0x0030u
 #define WM_NOTIFY 0x004Eu
@@ -28,7 +32,7 @@ static WNDPROC inherited[WATCHED];
 
 /* lparam が番地か番号の変わるハンドルのメッセージ (EM_STREAMIN は 0x449)。 */
 static inline int hides_arguments(UINT msg) {
-    return msg == WM_SETTEXT || msg == WM_GETTEXT || msg == WM_SETFONT || msg == 0x0449u || msg == WM_COMMAND || msg == WM_NOTIFY ||
+    return EXTRA_PLAIN(msg) || msg == WM_SETTEXT || msg == WM_GETTEXT || msg == WM_SETFONT || msg == 0x0449u || msg == WM_COMMAND || msg == WM_NOTIFY ||
            msg == WM_NOTIFYFORMAT;
 }
 
@@ -60,6 +64,11 @@ static inline LRESULT CALLBACK derived_proc(HWND hwnd, UINT msg, WPARAM wparam, 
             put_value(" wparam", wparam);
             put_window(" window", (HWND)lparam);
         }
+#ifdef LOG_TEXT_SIZE
+        if (msg == WM_GETTEXT) {
+            put_value(" size", wparam);
+        }
+#endif
         if (msg == WM_NOTIFY) {
             put_value(" code", ((const DWORD *)lparam)[2]);
         }

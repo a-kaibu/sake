@@ -29,7 +29,7 @@ use crate::win::Reply;
 
 /// 実行ファイルを起こす関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "ShellExecuteExA", shell_execute_ex_a),
+    api!(Shell32, "ShellExecuteExA", shell_execute_ex_a, loads Unmeasured),
 ];
 
 /// SHELLEXECUTEINFOA の大きさ (cbSize の値)。
@@ -80,7 +80,6 @@ pub(in crate::win) enum Answer {
 /// - 後: 欄 0・1・2・6・7・8 から 13 が上の値なら真 @kani(shell_execute_shape)
 ///
 /// 篩型で絞らない: 欄はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&[u32; _]) -> bool)]
 pub(in crate::win) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
     fields[0] == INFO_SIZE
         && fields[1] == MEASURED_MASK
@@ -102,7 +101,6 @@ pub(in crate::win) const fn measured_shape(fields: &[u32; FIELDS]) -> bool {
 /// - 後: NULL は [`Verb::Default`]、ちょうど `runas` は [`Verb::RunAs`] @kani(shell_execute_verb)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(Option<&[u8]>) -> Option<Verb>)]
 pub(in crate::win) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
     match verb {
         None => Some(Verb::Default),
@@ -117,7 +115,6 @@ pub(in crate::win) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
 /// - 後: 長さが 7 以上で、0 番目が英字、1 番目が `:`、2 番目が `\`、最後の 4 バイトが大文字小文字を区別せず `.exe` なら真 @kani(shell_execute_file)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(in crate::win) fn measured_file(file: &[u8]) -> bool {
     let [drive, b':', b'\\', ..] = file else {
         return false;
@@ -134,7 +131,6 @@ pub(in crate::win) fn measured_file(file: &[u8]) -> bool {
 /// - 後: `"` + `file` + `"` + ` ` + `parameters` @kani(shell_execute_command)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&[u8], &[u8]) -> Vec<u8>)]
 pub(in crate::win) fn command_line(file: &[u8], parameters: &[u8]) -> Vec<u8> {
     let mut line = Vec::with_capacity(file.len().saturating_add(parameters.len()).saturating_add(3));
     line.push(b'"');
@@ -150,7 +146,6 @@ pub(in crate::win) fn command_line(file: &[u8], parameters: &[u8]) -> Vec<u8> {
 /// - 後: [`Answer::Started`] は 0x2A とそのハンドル、[`Answer::Missing`] は 2 と 0 @kani(shell_execute_answer)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Answer) -> (u32, u32))]
 pub(in crate::win) const fn answer_fields(answer: Answer) -> (u32, u32) {
     match answer {
         Answer::Started(handle) => (STARTED_INSTANCE, handle),
@@ -187,11 +182,11 @@ pub(in crate::win) fn write_answer(process: ProcessId, env: &mut Env<'_>, info: 
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32,)) -> Result<Reply, End>)]
-fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Va,)) -> Result<Reply, End>)]
+fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (Va,)) -> Result<Reply, End> {
     const API: &str = "ShellExecuteExA";
     let mut bytes = [0u8; 60];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(info), &mut bytes).or_unsupported(API, Shell32Case::UnreadableExecuteInfo)?;
+    abi::read_into(ctx.process(), ctx.env(), info, &mut bytes).or_unsupported(API, Shell32Case::UnreadableExecuteInfo)?;
     let mut fields = [0u32; FIELDS];
     let (words, _) = bytes.as_chunks::<4>();
     for (field, &word) in fields.iter_mut().zip(words) {
@@ -212,26 +207,18 @@ fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (u32,)) -> Result
     }
     // 引数の無い呼び出しは、無いファイル (guest/runas.golden の missing) だけを測った。
     let command = if parameters_at == 0 { None } else { Some(command_line(&file, &read_text(ctx, parameters_at)?)) };
-    if let Some(reply) = super::needs::launch(ctx, &file, command.as_deref(), Va::new(info), verb == Verb::RunAs)? {
+    if let Some(reply) = super::needs::launch(ctx, &file, command.as_deref(), info, verb == Verb::RunAs)? {
         return Ok(reply);
     }
     if verb == Verb::Default {
         return Err(unsupported(API, Shell32Case::MissingWithoutVerb));
     }
     let process = ctx.process();
-    write_answer(process, ctx.env(), Va::new(info), Answer::Missing)?;
+    write_answer(process, ctx.env(), info, Answer::Missing)?;
     ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
 }
 
 /// ゲストの 0 で終わる文字列を読む。
-///
-/// # 契約
-/// - 拒む: 読めないか 32767 バイトを超えれば `ShellExecuteExA` の `Unsupported`
-/// - 後: 終わりの 0 を除いたバイト
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, u32) -> Result<Vec<u8>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, Shell32>, at: u32) -> Result<Vec<u8>, End> {
     const API: &str = "ShellExecuteExA";

@@ -284,7 +284,7 @@ void entry(void) {
     SetLastError(MARK);
     number("iconic.null", (DWORD)IsIconic(NULL));
     SetLastError(MARK);
-    number("iconic.bad", (DWORD)IsIconic((HWND)0x12345678u));
+    number("iconic.bad", (DWORD)IsIconic((HWND)0x1234FFF0u));
 
     put("alone\r\n");
     window = create(module, NULL);

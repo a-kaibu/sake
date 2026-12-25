@@ -13,6 +13,8 @@
 //!   引数を受け、結果の一語目 ([`pack`]) を返す。約束に合わない呼び出しなら負。演算の番号で振り分ける
 //!   汎用の口を通らない (呼び出し境界の特殊化)。
 //! - `sake.jit_high() -> i64`: 直前の演算の結果の二語目 (二語の演算、掛け算と割り算だけが呼ぶ)。
+//! - `sake.jit_float(op, control, a, a の符号と指数, b, b の符号と指数) -> i64`: 80 ビットの値の x87 の計算
+//!   ([`crate::float`]) の値。残り ([`crate::float::Answer::meta`]) は `jit_high` が返す。
 //! - `sake.jit_load(addr, len) -> i64`: `len` が 1・2・4 の読み出し。値 (下位 32 ビット)、
 //!   失敗なら 1 << 32、約束に合わない呼び出しなら負。
 //! - `sake.jit_store(addr, len, value, running) -> i32`: `len` が 1・2・4 の書き込み。`running` は
@@ -28,6 +30,7 @@
 //!
 //! [`Stored`]: crate::abi::Stored
 
+use sake_num::Clamped;
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
     MemArg, Module, TypeSection, ValType,
@@ -38,14 +41,15 @@ use crate::helpers;
 
 /// 受け口が import する、演算でない関数の名前 (module の名前、関数の名前)。関数の番号の順。演算の口
 /// ([`host_name`]) はこの後に [`ARITH`] の順に並ぶ。
-pub const HOST_IMPORTS: [(&str, &str); 5] =
-    [("sake", "jit_load"), ("sake", "jit_store"), ("env", "load_block"), ("env", "store_block"), ("sake", "jit_high")];
+pub const HOST_IMPORTS: [(&str, &str); 6] =
+    [("sake", "jit_load"), ("sake", "jit_store"), ("env", "load_block"), ("env", "store_block"), ("sake", "jit_high"), ("sake", "jit_float")];
 
 const LOAD: u32 = 0;
 const STORE: u32 = 1;
 const LOAD_BLOCK: u32 = 2;
 const STORE_BLOCK: u32 = 3;
 const HIGH: u32 = 4;
+const FLOAT: u32 = 5;
 
 /// 演算の import (メモリのアクセスでないもの)。受け口はこの順に演算の口を import する
 /// (Import::ALL からメモリのアクセスを除いた全てと同じ順であることは tests/adapter.rs が確かめる)。
@@ -77,13 +81,6 @@ pub fn host_name(import: Import) -> String {
 }
 
 /// 演算 `import` の口の、受け口の中の関数の番号。演算でなければ `None`。
-///
-/// # 契約
-/// - 拒む: 演算でない (メモリのアクセスの) import なら `None`
-/// - 後: 演算 `import` の口の、受け口の中の関数の番号 (演算でない口の後に ARITH の順)
-///
-/// 篩型で絞らない: 番号は並びの位置 (探索を辿るので絞らない)
-#[flux_rs::spec(fn(Import) -> Option<u32>)]
 fn arith_function(import: Import) -> Option<u32> {
     let at = ARITH.iter().position(|arith| *arith == import)?;
     u32::try_from(HOST_IMPORTS.len().checked_add(at)?).ok()
@@ -100,11 +97,7 @@ pub struct Field {
     pub bits: u32,
 }
 
-/// # 契約
-/// - 後: 語 `word` の `shift` ビット目からの `bits` ビットの置き場
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32, u32) -> Field)]
+/// 語 `word` の `shift` ビット目からの `bits` ビットの置き場。
 const fn f(word: u32, shift: u32, bits: u32) -> Field {
     Field { word, shift, bits }
 }
@@ -127,7 +120,6 @@ const SINGLE: [Field; 1] = [f(0, 0, 32)];
 #[must_use]
 ///
 /// 篩型で絞らない: 決まった並びを返すだけ (長さは型に出ない)
-#[flux_rs::spec(fn(Import) -> &[Field])]
 pub const fn fields(import: Import) -> &'static [Field] {
     match import {
         Import::Load | Import::Store => &[],
@@ -148,12 +140,6 @@ pub const fn fields(import: Import) -> &'static [Field] {
 }
 
 /// 語の数。
-///
-/// # 契約
-/// - 後: 演算 `import` の結果が使う語の数 (メモリのアクセスは 0)
-///
-/// 篩型で絞らない: 欄の数は並びで決まる (数えを辿るので絞らない)
-#[flux_rs::spec(fn(Import) -> u32)]
 fn words(import: Import) -> u32 {
     fields(import).iter().map(|field| field.word.saturating_add(1)).max().unwrap_or(0)
 }
@@ -166,7 +152,6 @@ fn words(import: Import) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(Import, &[i32], u32) -> Option<i64>)]
 pub fn pack(import: Import, results: &[i32], word: u32) -> Option<i64> {
     let layout = fields(import);
     if layout.len() != results.len() {
@@ -198,7 +183,6 @@ pub const MAX_WORDS: usize = 2;
 #[must_use]
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(Import, &[i32]) -> [i64; _])]
 pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     let failed = [-1; MAX_WORDS];
     let (params, results) = import.arity();
@@ -207,7 +191,7 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     }
     let mut out = [0i32; helpers::MAX_RESULTS];
     let Some(out) = out.get_mut(..usize::from(results)) else { return failed };
-    let count = usize::try_from(words(import)).unwrap_or(usize::MAX);
+    let count = usize::clamped(words(import));
     if count > MAX_WORDS || helpers::call(import, args, out).is_err() {
         return failed;
     }
@@ -218,22 +202,12 @@ pub fn answer(import: Import, args: &[i32]) -> [i64; MAX_WORDS] {
     packed
 }
 
-/// # 契約
-/// - 後: 受け渡しの領域の先頭への、揃え `align` の記憶の番地
-///
-/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
-#[flux_rs::spec(fn(u32) -> MemArg)]
+/// 受け渡しの領域の先頭への、揃え `align` の記憶の番地。
 fn scratch(align: u32) -> MemArg {
     crate::emit::at(SCRATCH, align)
 }
 
 /// スタックの上の値が負なら trap する (値は残す)。`local` は同じ型の局所変数。
-///
-/// # 契約
-/// - 後: スタックの上の値 (`wide` なら i64) を局所変数 `local` に置き、負なら trap し、値を積み直す命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, bool) -> ())]
 fn trap_if_negative(body: &mut Function, local: u32, wide: bool) {
     body.instruction(&Instruction::LocalTee(local));
@@ -251,12 +225,6 @@ fn trap_if_negative(body: &mut Function, local: u32, wide: bool) {
 }
 
 /// 引数 1 (`len`) が `len` と等しいか。
-///
-/// # 契約
-/// - 後: 引数 1 (`len`) が `len` と等しいか (i32 の 0 か 1) を積む命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Function, i32) -> ())]
 fn len_is(body: &mut Function, len: i32) {
     body.instruction(&Instruction::LocalGet(1));
@@ -265,10 +233,6 @@ fn len_is(body: &mut Function, len: i32) {
 }
 
 /// `len` が 1・2・4 か。
-///
-/// # 契約
-/// - 後: `len` が 1・2・4 か (i32 の 0 か 1) を積む命令を書く
-/// - 変える: body
 fn word_sized(body: &mut Function) {
     len_is(body, 1);
     len_is(body, 2);
@@ -278,10 +242,6 @@ fn word_sized(body: &mut Function) {
 }
 
 /// `len` が 1・2・4 なら入る `if` を開き、`addr`・`len` を積む ([`otherwise_block`] が閉じる)。
-///
-/// # 契約
-/// - 後: `len` が 1・2・4 なら入る i32 の `if` を開き、`addr`・`len` を積む命令を書く (otherwise_block が閉じる)
-/// - 変える: body
 fn word_path(body: &mut Function) {
     word_sized(body);
     body.instruction(&Instruction::If(BlockType::Result(ValType::I32)));
@@ -291,13 +251,6 @@ fn word_path(body: &mut Function) {
 
 /// 1・2・4 バイトでない長さの道: `call(addr, len)` の答えを局所変数 `local` に置き、負なら止める。
 /// 1・2・4 バイトの道の `if` を閉じる。
-///
-/// # 契約
-/// - 前: word_path が開いた `if` の中 @caller
-/// - 後: 1・2・4 バイトでない道で `call(addr, len)` を呼んで `if` を閉じ、答えを局所変数 `local` に置いて負なら trap する命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
 fn otherwise_block(body: &mut Function, call: u32, local: u32) {
     body.instruction(&Instruction::Else);
@@ -405,19 +358,19 @@ fn arith(body: &mut Function, import: Import) {
 /// 受け口の module。ブロックの import と同じ名前・型の関数を、[`Import::ALL`] の順に export する。
 ///
 /// # 契約
-/// - 後: 受け口の module: ブロックの import と同じ名前・型の関数を Import::ALL の順に export し、ホストの口 (HOST_IMPORTS と演算の口) を import する @test(exports_every_import_with_its_type) @test(arith_lists_every_operation_in_order)
+/// - 後: 受け口の module: ブロックの import と同じ名前・型の関数を Import::ALL の順に、その後に `float` を export し、ホストの口 (HOST_IMPORTS と演算の口) を import する @test(exports_every_import_with_its_type) @test(arith_lists_every_operation_in_order)
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn() -> Vec<u8>)]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
-    let host_types: [(&[ValType], &[ValType]); 5] = [
+    let host_types: [(&[ValType], &[ValType]); 6] = [
         (&[ValType::I32; 2], &[ValType::I64]),
         (&[ValType::I32; 4], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
         (&[ValType::I32; 2], &[ValType::I32]),
         (&[], &[ValType::I64]),
+        (&crate::float::PARAMS, &[ValType::I64]),
     ];
     let mut imports = ImportSection::new();
     let mut ty = 0u32;
@@ -436,8 +389,10 @@ pub fn module() -> Vec<u8> {
     let mut functions = FunctionSection::new();
     let mut exports = ExportSection::new();
     let mut code = CodeSection::new();
-    let imported = u32::try_from(HOST_IMPORTS.len().saturating_add(ARITH.len())).unwrap_or(0);
+    let imported = u32::clamped(HOST_IMPORTS.len().saturating_add(ARITH.len()));
+    let mut last = 0u32;
     for (index, import) in (0u32..).zip(Import::ALL) {
+        last = index.saturating_add(1);
         crate::emit::import_type(&mut types, import);
         functions.function(ty.saturating_add(index));
         exports.export(import.name(), ExportKind::Func, imported.saturating_add(index));
@@ -482,6 +437,18 @@ pub fn module() -> Vec<u8> {
         body.instruction(&Instruction::End);
         code.function(&body);
     }
+    types.ty().function(crate::float::PARAMS, crate::float::RESULTS);
+    functions.function(ty.saturating_add(last));
+    exports.export(crate::float::EXPORT, ExportKind::Func, imported.saturating_add(last));
+    let mut body = Function::new([]);
+    for at in (0u32..).take(crate::float::PARAMS.len()) {
+        body.instruction(&Instruction::LocalGet(at));
+    }
+    body.instruction(&Instruction::Call(FLOAT));
+    body.instruction(&Instruction::Call(HIGH));
+    body.instruction(&Instruction::I32WrapI64);
+    body.instruction(&Instruction::End);
+    code.function(&body);
     let mut module = Module::new();
     module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
     module.finish()

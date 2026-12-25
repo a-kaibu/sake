@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate};
-use sake_wasm::dispatch::{Engine, Limits};
+use sake_wasm::dispatch::{Engine, Loader, Limits};
 
 use super::harness::{ALIAS, CODE, Wasmi, jit, program, same};
 
@@ -79,7 +79,7 @@ proptest! {
             let mut got = cpu;
             let ran = translator.run(&mut got, &mut ram, None, 10).unwrap();
             prop_assert!(matches!(ran.exit, Exit::Trap(_)), "{ran:?}");
-            prop_assert!(<Wasmi as Engine>::held(translator.engine()) <= bytes, "{} > {bytes}", <Wasmi as Engine>::held(translator.engine()));
+            prop_assert!(<Wasmi as Loader<u32>>::held(translator.engine()) <= bytes, "{} > {bytes}", <Wasmi as Loader<u32>>::held(translator.engine()));
         }
     }
 }
@@ -95,7 +95,7 @@ impl sake_guestmem::region::RegionSource for Refusing {
     }
 }
 
-impl Engine for Refusing {
+impl Loader<u32> for Refusing {
     type Module = sake_wasmi::Block;
     type Error = sake_wasmi::Failure;
 
@@ -103,25 +103,26 @@ impl Engine for Refusing {
         Err(sake_wasmi::Failure::State)
     }
 
-    fn call<B: sake_guestmem::backing::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: sake_wasm::abi::Run, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
-        self.0.call(module, cpu, bus, run, code, chain)
-    }
-
-    fn link(&mut self, slot: sake_wasm::abi::Slot, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
-        <Wasmi as Engine>::link(&mut self.0, slot, start, module)
-    }
-
-    fn unlink(&mut self) {
-        <Wasmi as Engine>::unlink(&mut self.0);
-    }
-
-
     fn release(&mut self, module: Self::Module) {
-        <Wasmi as Engine>::release(&mut self.0, module);
+        <Wasmi as Loader<u32>>::release(&mut self.0, module);
     }
 
     fn held(&self) -> usize {
-        <Wasmi as Engine>::held(&self.0)
+        <Wasmi as Loader<u32>>::held(&self.0)
+    }
+
+    fn link(&mut self, slot: sake_wasm::abi::Slot, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
+        <Wasmi as Loader<u32>>::link(&mut self.0, slot, start, module)
+    }
+
+    fn unlink(&mut self) {
+        <Wasmi as Loader<u32>>::unlink(&mut self.0);
+    }
+}
+
+impl Engine for Refusing {
+    fn call<B: sake_guestmem::backing::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: sake_wasm::abi::Run, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
+        self.0.call(module, cpu, bus, run, code, chain)
     }
 }
 
@@ -147,7 +148,7 @@ fn a_full_cache_keeps_the_blocks_in_use() {
     const STUBS: u32 = 120;
     let (ram, cpu, head, budget) = super::harness::stub_loop(STUBS);
     let run = |limits: Limits| {
-        let mut translator: super::harness::Jit = sake_wasm::dispatch::Translator::new(Wasmi::new().unwrap(), sake_wasm::TargetProfile { translate_after: 0, ..sake_wasm::TargetProfile::OPTIMIZING }, limits);
+        let mut translator: super::harness::Jit = sake_wasm::dispatch::Translator::new(Wasmi::new().unwrap(), sake_wasm::TargetProfile { translate_after: 0, regions: sake_wasm::region::Regions::Single, ..sake_wasm::TargetProfile::OPTIMIZING }, limits);
         super::harness::same_for(&mut translator, &ram, cpu, None, budget);
         let stats = translator.stats();
         (stats.translated, stats.flushes, translator.blocks(), translator.block(head).is_some(), translator.engine().held())

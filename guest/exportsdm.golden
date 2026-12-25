@@ -1,0 +1,50 @@
+exportsdm: start
+msdmo.dll functions=0x0000000f names=0x0000000f
+ DMOEnum
+ DMOGetName
+ DMOGetTypes
+ DMOGuidToStrA
+ DMOGuidToStrW
+ DMORegister
+ DMOStrToGuidA
+ DMOStrToGuidW
+ DMOUnregister
+ MoCopyMediaType
+ MoCreateMediaType
+ MoDeleteMediaType
+ MoDuplicateMediaType
+ MoFreeMediaType
+ MoInitMediaType
+ksuser.dll functions=0x00000008 names=0x00000008
+ KsCreateAllocator
+ KsCreateAllocator2
+ KsCreateClock
+ KsCreateClock2
+ KsCreatePin
+ KsCreatePin2
+ KsCreateTopologyNode
+ KsCreateTopologyNode2
+ksproxy.ax functions=0x0000000a names=0x0000000a
+ DllCanUnloadNow
+ DllGetClassObject
+ DllRegisterServer
+ DllUnregisterServer
+ KsGetMediaType
+ KsGetMediaTypeCount
+ KsGetMultiplePinFactoryItems
+ KsOpenDefaultDevice
+ KsResolveRequiredAttributes
+ KsSynchronousDeviceControl
+olepro32.dll functions=0x0000000b names=0x0000000b
+ DllCanUnloadNow
+ DllGetClassObject
+ DllRegisterServer
+ DllUnregisterServer
+ OleCreateFontIndirect
+ OleCreatePictureIndirect
+ OleCreatePropertyFrame
+ OleCreatePropertyFrameIndirect
+ OleIconToCursor
+ OleLoadPicture
+ OleTranslateColor
+exportsdm: end

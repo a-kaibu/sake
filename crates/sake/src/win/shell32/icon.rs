@@ -7,6 +7,7 @@
 //! - 実行ファイル自身のパスと番号 0 は、最初のアイコンの組から共有でない新しいアイコンを作って返し、最後のエラーは
 //!   ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を番号の所で止める)。
 
+use crate::win::args::{Hinstance, Index};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -71,29 +72,31 @@ const fn own_icon(index: u32) -> Result<(), Shell32Case> {
 ///
 /// # 契約
 /// - 拒む: 読めないか長すぎる名前、[`system_icon`] の拒む番号、実行ファイル自身の [`own_icon`] の拒む番号とアイコンの組の無い実行ファイル、imageres.dll でも実行ファイル自身でもない在るファイル (Windows で測っていない)、尽きたハンドルは `Unsupported`
-/// - 後: このファイルの頭の規則の答え @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 後: このファイルの頭の規則の答え。imageres.dll なら [`super::folder::Shown::Icon`] の組を覚えさせる @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hinstance, Va, Index)) -> Result<Reply, End>)]
+fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hinstance, Va, Index)) -> Result<Reply, End> {
     let unreadable = unsupported(API, Shell32Case::UnreadableIconFile);
-    let name = abi::read_name(ctx.process(), ctx.env(), Va::new(file), MAX_PATH, unreadable).or_unsupported(API, Shell32Case::UnreadableIconFile)?;
+    let name = abi::read_name(ctx.process(), ctx.env(), file, MAX_PATH, unreadable).or_unsupported(API, Shell32Case::UnreadableIconFile)?;
     if name.is_empty() {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if needs::exe_path(ctx).is_some_and(|path| path.eq_ignore_ascii_case(&name)) {
-        let icon = own_icon(index).and_then(|()| needs::first_icon(ctx)).map_err(|case| unsupported(API, case))?;
+        let icon = own_icon(index.0).and_then(|()| needs::first_icon(ctx)).map_err(|case| unsupported(API, case))?;
         return ctx.fail(WinError::RESOURCE_ENUM_USER_STOP, icon);
     }
     if !super::fileinfo::is_location(&name) {
-        return match needs::path_error(ctx, API, file)? {
-            Some(WinError::FILE_NOT_FOUND | WinError::PATH_NOT_FOUND) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
+        return match needs::path_kind(ctx, API, file.get())? {
+            Err(WinError::FILE_NOT_FOUND | WinError::PATH_NOT_FOUND) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
             _ => Err(unsupported(API, Shell32Case::ExtractIconFile)),
         };
     }
-    match system_icon(index).map_err(|case| unsupported(API, case))? {
+    let icon = system_icon(index.0).map_err(|case| unsupported(API, case))?;
+    ctx.dll_mut().lookups.shown(super::folder::Shown::Icon);
+    match icon {
         SystemIcon::Absent => ctx.fail(WinError::SUCCESS, 0),
         SystemIcon::Folder => {
             let icon = needs::folder_icon(ctx).ok_or(unsupported(API, Shell32Case::IconHandlesExhausted))?;

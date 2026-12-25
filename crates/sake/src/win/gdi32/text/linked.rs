@@ -19,7 +19,7 @@ const LINKED: (&str, u32) = ("MS UI Gothic", 10);
 ///
 /// # 契約
 /// - 拒む: 表に無い文字で、結んだ面が無ければ `NoFace`、面の対応に無ければ `MissingGlyph`、32 ビットに収まらなければ `Unsized`
-/// - 後: 測った表の幅か、表に無ければ結んだ面の送り幅を大きさにした値 @test(sake::guests linkdraw_matches_japanese_windows)
+/// - 後: 測った表の幅か、表に無ければ結んだ面の送り幅を大きさにした値 @test(sake::wizard linkdraw_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], u16) -> Result<i32, SystemError>)]
@@ -30,7 +30,7 @@ pub(super) fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError>
     let (name, ppem) = LINKED;
     for file in files {
         if let Some(face) = file.faces.iter().find(|face| face.english.iter().copied().eq(name.encode_utf16())) {
-            let found = Sized { file, face, code_page: CodePage::Japanese, size: Ppem { wide: ppem, tall: ppem }, bold: false };
+            let found = Sized { file, face, code_page: CodePage::Japanese, size: Ppem { wide: ppem, tall: ppem }, bold: false, shell: None };
             return found.placed(u32::from(unit)).map(|(_, width)| width);
         }
     }

@@ -46,21 +46,31 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define WM_NCPAINT 0x0085u
 #define WM_NCACTIVATE 0x0086u
 #define WM_SYNCPAINT 0x0088u
+#define WM_NCHITTEST 0x0084u
+#define WM_NCMOUSEMOVE 0x00A0u
+#define WM_MOUSEMOVE 0x0200u
 #define WM_PARENTNOTIFY 0x0210u
 #define WM_IME_SETCONTEXT 0x0281u
 #define WM_IME_NOTIFY 0x0282u
+#define WM_PRINTCLIENT 0x0318u
 #define GWL_ID (-12)
 #define GWL_HWNDPARENT (-8)
 #define GWL_STYLE (-16)
 #define GWL_EXSTYLE (-20)
 #define GW_OWNER 4u
 #define GW_CHILD 5u
+#ifndef WATCHED
 #define WATCHED 8
+#endif
 
 static int depth;
 static int logging;
 /* 見えるウィンドウを他のプロセスが見に来る間は、その度に変わる最後のエラーと、題名の問い合わせ (WM_GETTEXT・WM_GETTEXTLENGTH) と合成器の描き直し (WM_SYNCPAINT) を書かない。 */
 static int watched_by_others;
+/* 見えるウィンドウのある間 1 にすると、他のプロセスの問い合わせと、マウスの位置で来るかどうかが変わるメッセージを書かない (最後のエラーは書く)。 */
+static int on_screen;
+/* 1 の間は手続きに届くメッセージの行に最後のエラーを書かない (見えるウィンドウの描き直しの途中の値は実行ごとに変わる)。呼び出しの答えには書く。 */
+static int hide_errors;
 /* 画面の座標の長方形から引く点 (置き場が画面の大きさで変わるダイアログでは、そのクライアントの左上)。 */
 static POINT origin;
 static HWND watched[WATCHED];
@@ -137,6 +147,11 @@ static inline void put_rect(const char *name, const RECT *rect) {
     put_four(name, rect->left, rect->top, rect->right, rect->bottom);
 }
 
+/* マウスの位置で来るかどうかが変わるメッセージ。 */
+static inline int from_mouse(UINT msg) {
+    return msg == WM_SETCURSOR || msg == WM_NCHITTEST || msg == WM_NCMOUSEMOVE || msg == WM_MOUSEMOVE;
+}
+
 /* 画面の座標の長方形。 */
 static inline void put_screen_rect(const char *name, const RECT *rect) {
     put_four(name, rect->left - origin.x, rect->top - origin.y, rect->right - origin.x, rect->bottom - origin.y);
@@ -150,7 +165,10 @@ static inline void indent(void) {
 }
 
 static inline int unlogged(UINT msg, LPARAM lparam) {
-    if (watched_by_others && (msg == WM_GETTEXT || msg == WM_GETTEXTLENGTH || msg == WM_SYNCPAINT)) {
+    if ((watched_by_others || on_screen) && (msg == WM_GETTEXT || msg == WM_GETTEXTLENGTH || msg == WM_SYNCPAINT)) {
+        return 1;
+    }
+    if (on_screen && from_mouse(msg)) {
         return 1;
     }
     return !logging || msg >= 0xC000u || msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == 0x0164u || (msg == WM_GETICON && lparam != 0);
@@ -218,6 +236,7 @@ static inline void put_arguments(UINT msg, WPARAM wparam, LPARAM lparam) {
         put_window(" window", (HWND)wparam);
         break;
     case WM_ERASEBKGND:
+    case WM_PRINTCLIENT:
         put_value(" dc", wparam != 0);
         put_value(" lparam", (DWORD)lparam);
         break;
@@ -248,7 +267,7 @@ static inline void enter(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     indent();
     put_window("proc", hwnd);
     put_value(" msg", msg);
-    if (msg != WM_SETFOCUS && !watched_by_others) {
+    if (msg != WM_SETFOCUS && !watched_by_others && !hide_errors) {
         put_value(" error", error);
     }
     put_arguments(msg, wparam, lparam);

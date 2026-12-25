@@ -5,7 +5,7 @@
 //! から、続けて実行したのと同じ結果になる。crates/sake/tests/profile.rs が、計測した実行と
 //! 計測しない実行の終わり方・命令の数・出力が同じことを確かめる。
 
-use kome::{Effect, RunPermit};
+use kome::{Effect, Instant, RunPermit};
 use sake_cpu::Cpu;
 use sake_cpu::exec::{Exit, Ran};
 use sake_meter::{Frame, KomeOp, Open, Phase};
@@ -51,10 +51,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 出力を渡す (出力の枠の中で)。
-    ///
-    /// # 契約
-    /// - 後: 互換層が出した出力を、渡し方に従ってホストへ渡すか、取り出されるまで持つ
-    /// - 変える: self.executor, self.held, self.host, self.outputs
     pub(super) fn output(&mut self) {
         let open = self.enter(Frame::Phase(Phase::Output));
         self.note_outputs();
@@ -63,11 +59,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// kome の Effect を一つ取り出す (kome の操作の枠の中で)。
-    ///
-    /// # 契約
-    /// - 拒む: 取り出す Effect が無ければ `None`
-    /// - 後: kome の次の Effect
-    /// - 変える: self.executor, self.kernel
     pub(super) fn poll_effect(&mut self) -> Option<Effect> {
         let open = self.enter(Frame::Kome(KomeOp::PollEffect));
         let effect = self.kernel.poll_effect();
@@ -76,15 +67,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 次の出来事を待つ (待ちの枠の中で)。
-    ///
-    /// # 契約
-    /// - 拒む: idle と同じ
-    /// - 後: idle と同じ
-    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — idle と同じ
-    pub(super) fn idled(&mut self, wait: Wait) -> Result<Idle, End> {
+    pub(super) fn idled(&mut self, wait: Wait, refresh: Option<Instant>) -> Result<Idle, End> {
         let open = self.enter(Frame::Phase(Phase::Idle));
-        let idle = self.idle(wait);
+        let idle = self.idle(wait, refresh);
         self.leave(open);
         idle
     }

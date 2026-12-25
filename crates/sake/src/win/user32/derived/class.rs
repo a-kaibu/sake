@@ -5,7 +5,9 @@
 //! (guest/richview.golden) は user32 のクラスを答え、様式・追加のバイト・背景が違う。版 6 のクラスをプロセスで初めて問うと、最初の
 //! 一つは最後のエラーを 0 に、他は ERROR_CLASS_DOES_NOT_EXIST にして、在ると答える (InitCommonControls の後でも、無いクラスを先に
 //! 問うても同じ)。riched20 を読み込んでいれば最初の一つは ERROR_MOD_NOT_FOUND (guest/clsrich.golden)、その前に縦の棒のある
-//! RichEdit20A を作っていれば最初の一つから ERROR_CLASS_DOES_NOT_EXIST (guest/ctltwo.golden)。
+//! RichEdit20A を作っていれば最初の一つから ERROR_CLASS_DOES_NOT_EXIST (guest/ctltwo.golden)。プロセスのウィンドウが一度でもフォーカスを
+//! 受けていれば (入力の部品の読み込み)、最初の一つは riched20 と同じく ERROR_MOD_NOT_FOUND (guest/wizpaint.ja-golden。隠れたウィンドウを作るか、
+//! 活性にしないで見せただけなら 0)。
 
 use crate::end::End;
 use crate::guest::Va;
@@ -18,7 +20,7 @@ use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::state;
 use super::super::control::{CONTROL_PROC, SystemClass};
-use super::super::cursor::Shared;
+use super::super::sysclass::{IDC_ARROW, IDC_IBEAM};
 
 /// CS_GLOBALCLASS。
 const CS_GLOBALCLASS: u32 = 0x4000;
@@ -42,6 +44,10 @@ pub struct Queries {
     asked: u8,
     /// 縦の棒のある RichEdit20A を作って、版 6 の comctl32 を使い始めたか。
     begun: bool,
+    /// プロセスのウィンドウがフォーカスを受けたことがあるか。
+    focused: bool,
+    /// 版 6 の EDIT の手続きが WM_SETFONT を受けたことがあるか。
+    dressed: bool,
 }
 
 impl Queries {
@@ -54,13 +60,37 @@ impl Queries {
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Queries)]
     pub const fn begin(self) -> Queries {
-        Queries { asked: self.asked, begun: true }
+        Queries { begun: true, ..self }
+    }
+
+    /// プロセスのウィンドウがフォーカスを受けた後の覚え (日本語版 Windows 808 の guest/wizpaint.ja-golden)。
+    ///
+    /// # 契約
+    /// - 後: フォーカスを受けたことになり、他はそのまま @kani(user_class_query_begun)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Queries)]
+    pub const fn focus(self) -> Queries {
+        Queries { focused: true, ..self }
+    }
+
+    /// 版 6 の EDIT の手続きが WM_SETFONT を受けた後の覚えと、初めてだったか (日本語版 Windows 808 の guest/wizedit.ja-golden)。
+    ///
+    /// # 契約
+    /// - 後: 受けたことになり、他はそのまま。前に受けていなければ真 @kani(user_class_query_begun)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> (Queries, bool))]
+    pub(super) const fn dress(self) -> (Queries, bool) {
+        (Queries { dressed: true, ..self }, !self.dressed)
     }
 
     /// クラスのビット `bit` を問うた後の覚えと、書く最後のエラー (書かなければ `None`)。riched20 を読み込んでいれば `rich`。
     ///
     /// # 契約
-    /// - 後: ビットを立てる。初めてのビットなら、使い始めた後は ERROR_CLASS_DOES_NOT_EXIST、使い始める問いは `rich` なら ERROR_MOD_NOT_FOUND、他は 0 @kani(user_class_query_errors)
+    /// - 後: ビットを立てる。初めてのビットなら、使い始めた後は ERROR_CLASS_DOES_NOT_EXIST、使い始める問いは `rich` かフォーカスを受けたことがあれば ERROR_MOD_NOT_FOUND、他は 0 @kani(user_class_query_errors)
     ///
     /// 篩型で絞らない: ビットはどの値でも (足すだけ)
     #[must_use]
@@ -70,12 +100,12 @@ impl Queries {
             None
         } else if self.begun {
             Some(WinError::CLASS_DOES_NOT_EXIST)
-        } else if rich {
+        } else if rich || self.focused {
             Some(WinError::MOD_NOT_FOUND)
         } else {
             Some(WinError::SUCCESS)
         };
-        (Queries { asked: self.asked | bit, begun: true }, error)
+        (Queries { asked: self.asked | bit, begun: true, ..self }, error)
     }
 }
 
@@ -172,14 +202,14 @@ impl Known {
     /// クラスのカーソル。
     ///
     /// # 契約
-    /// - 後: EDIT は IDC_IBEAM、他は IDC_ARROW @test(sake::guests stdctl::the_default_host_matches_windows)
+    /// - 後: EDIT は IDC_IBEAM、他は IDC_ARROW @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Self) -> Shared)]
-    const fn cursor(self) -> Shared {
+    /// 篩型で絞らない: 表の定数を返すだけ
+    #[flux_rs::spec(fn(Self) -> u32)]
+    const fn cursor(self) -> u32 {
         match self {
-            Known::Edit => Shared::IBeam,
-            Known::ListBox | Known::Button | Known::Static | Known::ComboBox | Known::ScrollBar => Shared::Arrow,
+            Known::Edit => IDC_IBEAM,
+            Known::ListBox | Known::Button | Known::Static | Known::ComboBox | Known::ScrollBar => IDC_ARROW,
         }
     }
 
@@ -192,11 +222,11 @@ impl Known {
     #[flux_rs::spec(fn(Self) -> (u16, &str))]
     const fn identity(self) -> (u16, &'static str) {
         match self {
-            Known::Edit => (0x8081, CONTROL_PROC),
+            Known::Edit => (0x8081, super::EDIT_PROC),
             Known::ListBox => (0x8083, super::LIST_BOX_PROC),
             Known::Button => (0x8080, super::BUTTON_PROC),
             Known::Static => (0x8082, super::STATIC_PROC),
-            Known::ComboBox => (0x8085, CONTROL_PROC),
+            Known::ComboBox => (0x8085, super::COMBO_BOX_PROC),
             Known::ScrollBar => (0x8084, CONTROL_PROC),
         }
     }
@@ -231,7 +261,7 @@ fn asks_version_6(text: &[u8]) -> Option<bool> {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<User>, &str) -> Result<bool, End>)]
-pub(super) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<bool, End> {
+pub(in crate::win::user32) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<bool, End> {
     let core = ctx.core();
     let base = core.image_base;
     let process = core.process;
@@ -260,7 +290,7 @@ pub(in crate::win::user32) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'stati
     let themed = common_controls_6(ctx, api)?;
     let (atom, gate) = class.identity();
     let proc_addr = super::super::needs::api_gate(ctx, Dll::Sake, gate)?;
-    let cursor = super::super::icons::shared_cursor(class.cursor()).ok_or(state("共有のカーソルのハンドルが無い"))?;
+    let cursor = super::super::icons::system_cursor(class.cursor());
     if themed {
         let rich = super::super::needs::table_loaded(ctx, "riched20");
         let queries = &mut ctx.dll_mut().local.class_queries;
@@ -271,7 +301,7 @@ pub(in crate::win::user32) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'stati
         }
     }
     let Shape { style, window_extra, background } = class.shape(themed);
-    Ok(([style, proc_addr, 0, window_extra, instance, 0, cursor.0, background, 0, name], atom))
+    Ok(([style, proc_addr, 0, window_extra, instance, 0, cursor, background, 0, name], atom))
 }
 
 /// モジュール `instance` に問うた RichEdit のクラスの WNDCLASSA の語とアトム (そのクラスを作る DLL を読み込んだ後)。

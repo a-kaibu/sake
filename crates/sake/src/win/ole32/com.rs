@@ -12,17 +12,12 @@ use std::collections::BTreeMap;
 use kome::Resource;
 
 use crate::win::api::Api;
-use crate::win::{Env, GateTarget, Windows, state};
+use crate::win::ctx::{Ctx, DllState};
+use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-///
-/// # 契約
-/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
 pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
     let [b0, b1] = data2.to_le_bytes();
@@ -33,6 +28,23 @@ pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8;
 
 /// IID_IUnknown。
 pub(in crate::win) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+
+/// QueryInterface の頭: 出力先 `out` を NULL にしてから、求める IID を `iid` から読む。
+///
+/// # 契約
+/// - 拒む: 出力先に書けないか IID を読めなければ、access violation の答え
+/// - 後: 出力先が NULL になった後の、`iid` の 16 バイト @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests dwfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先を NULL にした後で、IID を読めない
+///
+/// 篩型で絞らない: ゲストの番地はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D>, Va, Va) -> Result<Result<[u8; _], Reply>, End>)]
+pub(in crate::win) fn wanted_iid<D: DllState>(ctx: &mut Ctx<'_, '_, D>, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
+    match ctx.write_or_raise(out, &[0; 4])? {
+        Ok(()) => ctx.read_or_raise::<[u8; 16]>(iid),
+        Err(reply) => Ok(Err(reply)),
+    }
+}
 
 /// 仮想関数の表の一つの位置。
 #[derive(Clone, Copy, Debug)]
@@ -55,7 +67,8 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 46] = [
+/// 数を書かない: 表を足す PR どうしが、いつも同じ行でぶつかる。
+pub static INTERFACES: &[&Interface] = &[
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -72,20 +85,105 @@ pub static INTERFACES: [&Interface; 46] = [
     &crate::win::ddraw::vtables::IDIRECTDRAW4,
     &crate::win::ddraw::vtables::IDIRECTDRAW2,
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE1,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE3,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE4,
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
     &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
     &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
+    &crate::win::ddraw::vtables::IDIRECT3D,
+    &crate::win::ddraw::vtables::IDIRECT3D2,
+    &crate::win::ddraw::vtables::IDIRECT3D3,
+    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE,
+    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWGAMMACONTROL,
+    &crate::win::dxgi::vtables::IDXGIFACTORY2,
+    &crate::win::dxgi::vtables::IDXGIADAPTER2,
+    &crate::win::dxgi::vtables::IDXGIOUTPUT,
+    &crate::win::dxgi::vtables::IDXGISWAPCHAIN3,
+    &crate::win::dxgi::vtables::IDXGIDEVICE3,
+    &crate::win::dxgi::vtables::IDXGIRESOURCE1,
+    &crate::win::dxgi::vtables::IDXGISURFACE2,
+    &crate::win::d3d11::vtables::ID3D11DEVICECONTEXT2,
+    &crate::win::d3d11::vtables::IUNKNOWN,
+    &crate::win::d3d11::vtables::ID3D11DEVICE3,
+    &crate::win::d3d11::vtables::ID3D11BUFFER,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE1D,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE2D,
+    &crate::win::d3d11::vtables::ID3D11TEXTURE3D,
+    &crate::win::d3d11::vtables::ID3D11SHADERRESOURCEVIEW,
+    &crate::win::d3d11::vtables::ID3D11RENDERTARGETVIEW,
+    &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILVIEW,
+    &crate::win::d3d11::vtables::ID3D11UNORDEREDACCESSVIEW,
+    &crate::win::d3d11::vtables::ID3D11BLENDSTATE1,
+    &crate::win::d3d11::vtables::ID3D11RASTERIZERSTATE1,
+    &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILSTATE,
+    &crate::win::d3d11::vtables::ID3D11SAMPLERSTATE,
+    &crate::win::d3d11::vtables::ID3D11QUERY,
+    &crate::win::d3d11::vtables::ID3D11INPUTLAYOUT,
+    &crate::win::d3d11::vtables::ID3D11VERTEXSHADER,
+    &crate::win::d3d11::vtables::ID3D11PIXELSHADER,
+    &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
+    &crate::win::d3d11::vtables::ID3D10BUFFER,
     &crate::win::ole32::stream::ISTREAM,
+    &crate::win::shlwapi::memstream::MEMORY_STREAM,
     &crate::win::ole32::malloc::IMALLOC,
+    &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
+    &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
+    &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
+    &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICEENUMERATOR,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICECOLLECTION,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICE,
+    &crate::win::winmm::wasapi::vtables::IMMENDPOINT,
+    &crate::win::winmm::wasapi::vtables::IPROPERTYSTORE,
+    &crate::win::winmm::wasapi::vtables::IAUDIOCLIENT,
+    &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
+    &crate::win::winmm::wasapi::vtables::IUNKNOWN,
     &crate::win::oleaut32::picture::IPICTURE,
+    &crate::win::d3d8::vtables::IDIRECT3D8,
+    &crate::win::d3d8::vtables::IDIRECT3DDEVICE8,
+    &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,
+    &crate::win::d3d8::vtables::IDIRECT3DTEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVOLUMETEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DCUBETEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVERTEXBUFFER8,
+    &crate::win::d3d8::vtables::IDIRECT3DINDEXBUFFER8,
+    &crate::win::d3d8::vtables::IDIRECT3DSURFACE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVOLUME8,
     &crate::win::d3d9::vtables::IDIRECT3D9,
     &crate::win::d3d9::vtables::IDIRECT3DDEVICE9,
     &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
     &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+    &crate::win::d3d9::vtables::IDIRECT3DINDEXBUFFER9,
     &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
+    &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
+    &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
+    &crate::win::d3d9::vtables::IDIRECT3DSWAPCHAIN9,
+    &crate::win::d3d9::vtables::IDIRECT3DQUERY9,
     &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
+    &crate::win::d2d1::vtables::ID2D1FACTORY2,
+    &crate::win::d2d1::vtables::ID2D1MULTITHREAD,
+    &crate::win::d2d1::vtables::ID2D1RECTANGLEGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1ROUNDEDRECTANGLEGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1ELLIPSEGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1GEOMETRYGROUP,
+    &crate::win::d2d1::vtables::ID2D1TRANSFORMEDGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1PATHGEOMETRY1,
+    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,
+    &crate::win::d2d1::vtables::ID2D1STROKESTYLE1,
+    &crate::win::d2d1::vtables::ID2D1DRAWINGSTATEBLOCK1,
+    &crate::win::d2d1::vtables::ID2D1HWNDRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAP,
+    &crate::win::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
+    &crate::win::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
+    &crate::win::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
+    &crate::win::d2d1::vtables::ID2D1DEVICECONTEXT,
+    &crate::win::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1DEVICE,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
     &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
@@ -100,8 +198,66 @@ pub static INTERFACES: [&Interface; 46] = [
     &crate::win::dinput::vtables::IDIRECTINPUTDEVICE_UNKNOWN,
     &crate::win::quartz::graph::IGRAPHBUILDER,
     &crate::win::quartz::graph::IMEDIACONTROL,
+    &crate::win::quartz::graph::IMEDIAEVENT,
+    &crate::win::quartz::graph::IBASICAUDIO,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
-    &crate::win::d3dx9::vtables::ID3DXBUFFER,
+    &crate::win::ole32::taskbar::ITASKBARLIST4,
+    &crate::win::d3d12::vtables::ID3D12DEBUG,
+    &crate::win::d3d12::vtables::ID3D12DEBUG1,
+    &crate::win::d3d12::vtables::ID3D12DEBUG2,
+    &crate::win::d3d12::vtables::ID3D12TOOLS,
+    &crate::win::d3d12::vtables::ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
+    &crate::win::d3d12::vtables::ID3D12SDKCONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICEFACTORY,
+    &crate::win::d3d12::vtables::ID3D12DEVICECONFIGURATION,
+    &crate::win::d3d12::vtables::ID3D12DEVICE_UNKNOWN,
+    &crate::win::d3d12::vtables::ID3D12DEVICE,
+    &crate::win::d3d12::vtables::ID3D12ROOTSIGNATUREDESERIALIZER,
+    &crate::win::d3d12::vtables::ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
+    &crate::win::d3dcompiler::vtables::ID3DBLOB,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTION,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
+    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
+    &crate::win::windowscodecs::factory::WIC_UNKNOWN,
+    &crate::win::windowscodecs::palette::IWICPALETTE,
+    &crate::win::windowscodecs::bitmap::IWICBITMAP,
+    &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
+    &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
+    &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
+    &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
+    &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
+    &crate::win::windowscodecs::stream::IWICSTREAM,
+    &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
+    &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
+    &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
+    &crate::win::windowscodecs::names::IENUMSTRING,
+    &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
+    &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
+    &crate::win::dwrite::vtables::IDWRITEFACTORY7,
+    &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
+    &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
+    &crate::win::dwrite::vtables::IDWRITENUMBERSUBSTITUTION,
+    &crate::win::dwrite::vtables::IDWRITEFACTORY_UNKNOWN,
+    &crate::win::dwrite::vtables::IDWRITETEXTFORMAT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTCOLLECTION3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTLIST2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONT3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACE7,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACEREFERENCE,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFILE,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT4,
+    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK1,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
 ];
 
 /// インターフェイスの番号。
@@ -112,7 +268,6 @@ pub static INTERFACES: [&Interface; 46] = [
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Interface) -> Option<usize>)]
 pub fn index_of(interface: &'static Interface) -> Option<usize> {
     INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
 }
@@ -125,7 +280,6 @@ pub fn index_of(interface: &'static Interface) -> Option<usize> {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, usize) -> Option<&Api>)]
 pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
     match INTERFACES.get(interface)?.slots.get(slot)? {
         Slot::Api(api) => Some(api),
@@ -154,7 +308,6 @@ pub struct Com {
 /// - 後: 今の領域の先頭から `len` バイトが終わりを超えずに収まるなら、先頭・次の位置・終わり @test(a_request_fits_only_up_to_the_end_of_the_area)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(Option<(u32, u32)>, u32) -> Option<(u32, u32, u32)>)]
 fn fits_in(cursor: Option<(u32, u32)>, len: u32) -> Option<(u32, u32, u32)> {
     let (next, end) = cursor?;
     let after = next.checked_add(len)?;
@@ -163,19 +316,11 @@ fn fits_in(cursor: Option<(u32, u32)>, len: u32) -> Option<(u32, u32, u32)> {
 
 impl Windows {
     /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
-    ///
-    /// # 契約
-    /// - 拒む: 大きさがあふれる、確保の粒度より大きい、または区画の終わりを表せなければ `End`。空きが無い・確定できなければ `Ok(Err(資源))`
-    /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
-    /// - 変える: env, self.ole32, self.kernel32
-    /// - 失敗: 変えうる env, self.kernel32 — 新しい領域を確定した後で止まる (領域は使われずに残る)
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<u32, Resource>, End>)]
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
         let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
-        if let Some((next, after, end)) = fits_in(self.ole32.com.cursor, len) {
-            self.ole32.com.cursor = Some((after, end));
+        if let Some((next, after, end)) = fits_in(self.own.ole32.com.cursor, len) {
+            self.own.ole32.com.cursor = Some((after, end));
             return Ok(Ok(next));
         }
         if len > GRANULE {
@@ -186,22 +331,14 @@ impl Windows {
             Err(resource) => return Ok(Err(resource)),
         };
         let end = base.get().checked_add(GRANULE).ok_or(state("COM の領域の終わり"))?;
-        self.ole32.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
+        self.own.ole32.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
         Ok(Ok(base.get()))
     }
 
     /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
-    ///
-    /// # 契約
-    /// - 拒む: 無いインターフェイス、境界の入口を作れない、大きさを表せない、または表を書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
-    /// - 後: インターフェイスの仮想関数の表の番地。無ければ各欄の入口 (実装か、無いことを知らせる入口) を並べて置き、覚える
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 入口や区画を作った後で止まる
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, usize) -> Result<Result<u32, Resource>, End>)]
     fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
-        if let Some(addr) = self.ole32.com.vtables.get(&interface) {
+        if let Some(addr) = self.own.ole32.com.vtables.get(&interface) {
             return Ok(Ok(*addr));
         }
         let spec = INTERFACES.get(interface).ok_or(state("無いインターフェイス"))?;
@@ -222,19 +359,11 @@ impl Windows {
         if abi::write_bytes(self.core.process, env, Va::new(addr), &words).or_fault()?.is_err() {
             return Err(state("仮想関数の表を書けない"));
         }
-        self.ole32.com.vtables.insert(interface, addr);
+        self.own.ole32.com.vtables.insert(interface, addr);
         Ok(Ok(addr))
     }
 
     /// `interface` のオブジェクトの区画を作り、その番地 (ゲストに渡すポインタ) を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 表に無いインターフェイス、表を作れない、またはオブジェクトを書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
-    /// - 後: 空いた区画 (無ければ新しい区画) の先頭に仮想関数の表の番地を書き、残りを 0 にしてその番地を返す
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 区画を取り出した後で書けずに止まる
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &Interface) -> Result<Result<u32, Resource>, End>)]
     pub(crate) fn com_new(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
         let index = index_of(interface).ok_or(state("表に無いインターフェイス"))?;
@@ -242,7 +371,7 @@ impl Windows {
             Ok(vtable) => vtable,
             Err(resource) => return Ok(Err(resource)),
         };
-        let addr = match self.ole32.com.free.pop() {
+        let addr = match self.own.ole32.com.free.pop() {
             Some(addr) => addr,
             None => match self.com_bytes(env, OBJECT)? {
                 Ok(addr) => addr,
@@ -258,27 +387,20 @@ impl Windows {
     }
 
     /// オブジェクトの区画を空ける (先頭の語を 0 にして、古いポインタからの呼び出しを捕まえる)。
-    ///
-    /// # 契約
-    /// - 前: `addr` は `com_new` が返して空けていない区画 @caller
-    /// - 拒む: 区画を 0 にできなければ `End` で何も覚えない
-    /// - 後: 区画の 16 バイトを 0 にして空きに足す
-    /// - 変える: env, self.ole32
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<(), End>)]
     pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
         if abi::write_bytes(self.core.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを消せない"));
         }
-        self.ole32.com.free.push(addr);
+        self.own.ole32.com.free.push(addr);
         Ok(())
     }
 }
 
 /// S_OK。
 pub(in crate::win) const S_OK: u32 = 0;
+/// S_FALSE。
+pub(in crate::win) const S_FALSE: u32 = 1;
 
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
 #[derive(Debug)]
@@ -294,32 +416,38 @@ impl<T> Default for Counted<T> {
 
 impl<T: Copy> Counted<T> {
     /// `addr` のオブジェクトの値。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 表にあればその値、無ければ None
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<T>)]
     pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
         self.objects.get(&addr).map(|(_, value)| *value)
     }
 
     /// 区画 `addr` の新しいオブジェクトを参照 1 で覚える。
+    #[flux_rs::spec(fn(&mut Self, u32, T))]
+    pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
+        self.objects.insert(addr, (1, value));
+    }
+
+    /// オブジェクトが一つも無いか。
     ///
     /// # 契約
-    /// - 前: `addr` は作ったばかりの区画 @caller
-    /// - 拒む: なし
-    /// - 後: `addr` の参照は 1 で値は `value`
+    /// - 後: 参照の残るオブジェクトが無ければ真 @test(sake::guests wmimods::the_default_host_matches_windows)
+    pub(in crate::win) fn counted_none(&self) -> bool {
+        self.objects.is_empty()
+    }
+
+    /// `addr` のオブジェクトの値を `value` に置き換える (参照の数は変えない)。
+    ///
+    /// # 契約
+    /// - 拒む: 表に無ければ `state` の失敗
+    /// - 後: `addr` の値は `value` @test(sake::guests olestream::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, T))]
-    pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
-        self.objects.insert(addr, (1, value));
+    #[flux_rs::spec(fn(&mut Self, u32, T) -> Result<(), End>)]
+    pub(in crate::win) fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
+        let (_, old) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
+        *old = value;
+        Ok(())
     }
 
     /// 参照を一つ増やす。
@@ -380,7 +508,6 @@ pub(in crate::win) enum Released {
 /// - 後: 一つ増えた数。[`released`] で元に戻る @test(sake::guests dinput8::the_default_host_matches_windows) @kani(ole_reference_added)
 ///
 /// 篩型で絞らない: 数はどの値でも (上限を越えるなら `None`)
-#[flux_rs::spec(fn(u32) -> Option<u32>)]
 pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
     refs.checked_add(1)
 }
@@ -394,7 +521,6 @@ pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<Released>)]
 pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
     match refs.checked_sub(1) {
         None => None,
@@ -406,14 +532,6 @@ pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
 }
 
 /// ゲストへ書く。書けなければ扱わない使い方。
-///
-/// # 契約
-/// - 拒む: 書けなければ `End` (Windows で測っていない)
-/// - 後: `addr` へ `bytes` を書いた
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     if addr == 0 || abi::write_bytes(process, env, Va::new(addr), bytes).or_fault()?.is_err() {
@@ -425,7 +543,7 @@ pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: 
 
 #[cfg(test)]
 mod tests {
-    use super::fits_in;
+    use super::{INTERFACES, Slot, fits_in};
 
     /// 収まるのは、区画があり、次の位置に足しても表せて、終わりを超えないときだけ (ちょうど終わりまでは収まる)。
     #[test]
@@ -435,5 +553,63 @@ mod tests {
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x10), Some((0x100, 0x110, 0x200)));
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x101), None);
         assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 16), None);
+    }
+
+    /// インターフェイスと方法の宣言を SDK の順に写したゲストのヘッダ。
+    const HEADERS: [&str; 8] = [
+        include_str!("../../../../../guest/ddraw.h"),
+        include_str!("../../../../../guest/d3d8.h"),
+        include_str!("../../../../../guest/d3d9.h"),
+        include_str!("../../../../../guest/dxgi.h"),
+        include_str!("../../../../../guest/d3d11.h"),
+        include_str!("../../../../../guest/wmi.h"),
+        include_str!("../../../../../guest/wasapi.h"),
+        include_str!("../../../../../guest/d2d.h"),
+    ];
+
+    /// 比べるための名前 (小文字、下線なし)。
+    fn normal(name: &str) -> String {
+        name.replace('_', "").to_ascii_lowercase()
+    }
+
+    /// 行 `line` が関数の表 (`UNKNOWN(..)`・`METHOD(名前, ..)`) か番号の列挙 (`頭_名前,`) に足す方法。列挙の頭は最初の名前が決める。
+    fn declared<'h>(line: &'h str, head: &mut Option<&'h str>) -> Vec<String> {
+        if line.starts_with("UNKNOWN(") {
+            return ["queryinterface", "addref", "release"].map(str::to_owned).to_vec();
+        }
+        if let Some(method) = line.strip_prefix("METHOD(") {
+            return vec![normal(method.split(',').next().unwrap())];
+        }
+        let Some(name) = line.strip_suffix(',') else { return Vec::new() };
+        *head = head.or_else(|| name.strip_suffix("QUERY_INTERFACE"));
+        head.map_or_else(Vec::new, |head| vec![normal(name.strip_prefix(head).unwrap_or(name))])
+    }
+
+    /// 仮想関数の表の並びは SDK の宣言の順と同じ。ずれると、ゲストの呼んだ方法と違う方法が動く。
+    #[test]
+    fn com_vtables() {
+        let slots = |interface: &super::Interface| -> Vec<String> {
+            interface.slots.iter().map(|slot| match slot { Slot::Api(api) => api.name, Slot::Missing(name) => name }).map(|name| normal(name.split_once("::").unwrap().1)).collect()
+        };
+        let tables: Vec<(&str, Vec<String>)> = INTERFACES.iter().map(|interface| (interface.name, slots(interface))).collect();
+        for header in HEADERS {
+            let (mut methods, mut head, mut compared) = (Vec::new(), None, 0_u32);
+            for line in header.lines().map(str::trim) {
+                if line == "typedef struct {" || line == "enum {" {
+                    (methods, head) = (Vec::new(), None);
+                } else if line.starts_with('}') && let Some((_, name)) = line.split_once("/* ") {
+                    let name = name.trim_end_matches(" */");
+                    let mut same = tables.iter().filter(|(table, _)| *table == name).peekable();
+                    assert!(same.peek().is_some() || methods.is_empty(), "{name} の表が無い");
+                    for (_, table) in same {
+                        assert_eq!(table.get(..methods.len()), Some(methods.as_slice()), "{name}");
+                        compared += 1;
+                    }
+                } else {
+                    methods.extend(declared(line, &mut head));
+                }
+            }
+            assert_ne!(compared, 0);
+        }
     }
 }

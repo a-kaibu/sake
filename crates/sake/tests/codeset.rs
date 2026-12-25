@@ -6,6 +6,7 @@
 mod codeset {
     use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, ProcessId, Prot, Start, WorkerId};
     use sake::mem::{Backings, Memory};
+    use sake_guestmem::Page;
     use sake_guestmem::backing::Backing;
     use sake_guestmem::region::VecRegion;
 
@@ -14,7 +15,7 @@ mod codeset {
     /// 速い経路の表で `addr` への書き込みが当たるか。翻訳したブロックが行う照合と同じ: 項目は
     /// `(addr >> 12) mod 項目数` で、項目の二語めが頁の先頭と等しければ当たる。
     fn writes_fast(memory: &Memory<'_>, addr: u32) -> bool {
-        let Some(fast) = memory.fast() else { return false };
+        let Some(fast) = Backing::<u32, Page>::fast(memory) else { return false };
         let slots = fast.table.slots();
         let mut words = vec![0u8; usize::try_from(slots).unwrap().checked_mul(12).unwrap()];
         assert!(fast.table.copy_to(&mut words));
@@ -50,20 +51,20 @@ mod codeset {
         backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), 2 * PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
         // writer から見た実体の頁 0 と 1、runner から見た同じ二頁。
         let written = [0x10000u32, 0x11000];
-        let run = [sake_guestmem::Page::of(0x40000), sake_guestmem::Page::of(0x41000)];
+        let run = [Page::of(0x40000), Page::of(0x41000)];
         let base = Some(0);
         for round in 0..6usize {
             let (code, other) = (round % 2, 1 - round % 2);
             // 全てのコードを捨て、頁 `code` を翻訳し直す。
             let mut running = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(base);
-            running.release_code();
+            Backing::<u32, Page>::release_code(&mut running);
             assert!(running.protect_code(run[code]), "{round}");
             let mut writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(base);
             assert!(!writes_fast(&writing, written[code]), "{round}: 翻訳し直したコードの頁へ速い経路で書ける");
-            writing.missed(written[code], true);
+            Backing::<u32, Page>::missed(&mut writing, written[code], true);
             assert!(!writes_fast(&writing, written[code]), "{round}: コードの頁を書き込みで載せた");
             // コードでなくなった頁は、載せ直せば書ける。
-            writing.missed(written[other], true);
+            Backing::<u32, Page>::missed(&mut writing, written[other], true);
             assert!(writes_fast(&writing, written[other]), "{round}: コードでない頁が速い経路に載らない");
             // 次のアクセスでも、合わせても書ける項目は残り、コードの頁は書けないまま。
             let writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(base);
@@ -77,13 +78,13 @@ mod codeset {
         let (mut kernel, [writer], mut backings, mut region, source) = shared(Limits::DEFAULT, PAGE);
         backings.map(&mut kernel, writer, GuestRange::new(GuestAddr::new(0x10000), PAGE).unwrap(), source, Prot::READ_WRITE_EXECUTE).unwrap();
         let mut memory = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(Some(0));
-        memory.missed(0x10000, true);
+        Backing::<u32, Page>::missed(&mut memory, 0x10000, true);
         assert!(writes_fast(&memory, 0x10000));
-        assert!(memory.protect_code(sake_guestmem::Page::of(0x10000)));
+        assert!(memory.protect_code(Page::of(0x10000)));
         assert!(!writes_fast(&memory, 0x10000));
-        let epoch = memory.fast().unwrap().table.epoch();
-        assert!(memory.protect_code(sake_guestmem::Page::of(0x10000)));
-        assert_eq!(memory.fast().unwrap().table.epoch(), epoch);
+        let epoch = Backing::<u32, Page>::fast(&memory).unwrap().table.epoch();
+        assert!(memory.protect_code(Page::of(0x10000)));
+        assert_eq!(Backing::<u32, Page>::fast(&memory).unwrap().table.epoch(), epoch);
         assert!(!writes_fast(&memory, 0x10000));
     }
 
@@ -95,7 +96,7 @@ mod codeset {
         let range = GuestRange::new(GuestAddr::new(0x10000), PAGE).unwrap();
         backings.map(&mut kernel, writer, range, source, Prot::READ_WRITE).unwrap();
         let mut writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(Some(0));
-        writing.missed(0x10000, true);
+        Backing::<u32, Page>::missed(&mut writing, 0x10000, true);
         assert!(writes_fast(&writing, 0x10000), "書ける頁が速い経路に載らない");
         kernel.unmap(writer, range).unwrap();
         let writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(Some(0));
@@ -115,16 +116,16 @@ mod codeset {
         assert_eq!(permit.process(), runner);
         // 実行の外からは守らない。
         let mut outside = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0));
-        assert!(!outside.protect_code(sake_guestmem::Page::of(0x40000)), "実行がある間に、実行の外から守った");
+        assert!(!outside.protect_code(Page::of(0x40000)), "実行がある間に、実行の外から守った");
         // 自分の実行の中からなら守る。
         let mut inside = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0)).in_run(&permit);
-        assert!(inside.protect_code(sake_guestmem::Page::of(0x40000)), "自分の実行の中から守れない");
+        assert!(inside.protect_code(Page::of(0x40000)), "自分の実行の中から守れない");
         // 別のプロセスの実行も動いていれば守らない。
         kernel.create_thread(other, Start::Ready).unwrap();
         let second = kernel.grant(WorkerId::new(1)).unwrap().unwrap();
         assert_eq!(second.process(), other);
         let mut crowded = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0)).in_run(&permit);
-        assert!(!crowded.protect_code(sake_guestmem::Page::of(0x41000)), "別の実行が動いている間に守った");
-        assert!(crowded.protect_code(sake_guestmem::Page::of(0x40000)), "既に守った頁が守られていない");
+        assert!(!crowded.protect_code(Page::of(0x41000)), "別の実行が動いている間に守った");
+        assert!(crowded.protect_code(Page::of(0x40000)), "既に守った頁が守られていない");
     }
 }

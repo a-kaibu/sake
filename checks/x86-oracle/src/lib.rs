@@ -7,6 +7,11 @@
 
 use std::ptr::NonNull;
 
+pub mod sail;
+pub mod traced;
+pub mod x64;
+pub mod x87;
+
 /// 命令の前後のレジスタとフラグ。レジスタは命令の中の番号の順で、ESP の欄は使わない。
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -191,6 +196,16 @@ impl Native {
 ///
 /// fork・waitpid に失敗すれば。
 pub unsafe fn in_child(body: impl FnOnce()) -> libc::c_int {
+    // SAFETY: 呼び出し側の約束どおり。
+    changed(unsafe { start_child(body) })
+}
+
+/// `body` を実行する子のプロセスを始める。子はコアを残さない。
+///
+/// # Safety
+///
+/// [`in_child`] と同じ。
+unsafe fn start_child(body: impl FnOnce()) -> libc::pid_t {
     // SAFETY: 子は `body` を実行して終わるだけで、親の状態に触れない (呼び出し側の約束)。
     unsafe {
         let child = libc::fork();
@@ -201,10 +216,16 @@ pub unsafe fn in_child(body: impl FnOnce()) -> libc::c_int {
             }
             libc::_exit(1);
         }
-        let mut status = 0;
-        assert_eq!(libc::waitpid(child, &raw mut status, 0), child, "子を待てない");
-        status
+        child
     }
+}
+
+/// 自分の子 `child` の状態が変わる (終わるか、ptrace で止まる) のを待つ。
+fn changed(child: libc::pid_t) -> libc::c_int {
+    let mut status = 0;
+    // SAFETY: 自分の子を待つだけ。
+    assert_eq!(unsafe { libc::waitpid(child, &raw mut status, 0) }, child, "子を待てない");
+    status
 }
 
 impl Default for Native {

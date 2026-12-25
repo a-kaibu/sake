@@ -1,0 +1,100 @@
+dwowner: start
+type=0x00000001
+factory=0x00000000
+alone add=0x00000002 release=0x00000001
+format=0x00000000
+format add=0x00000003 release=0x00000002
+format second=0x00000000
+format second add=0x00000003 release=0x00000002
+format add=0x00000002
+format add add=0x00000003 release=0x00000002
+format release=0x00000001
+format release=0x00000000
+format release add=0x00000003 release=0x00000002
+format second release=0x00000000
+format second release add=0x00000002 release=0x00000001
+format bad=0x80070057
+format bad add=0x00000002 release=0x00000001
+params=0x00000000
+params add=0x00000002 release=0x00000001
+params release=0x00000000
+params release add=0x00000002 release=0x00000001
+substitution=0x00000000
+substitution add=0x00000002 release=0x00000001
+substitution release=0x00000000
+substitution release add=0x00000002 release=0x00000001
+substitution bad=0x80070057
+substitution bad add=0x00000002 release=0x00000001
+params null raised=0xc0000005
+params null add=0x00000002 release=0x00000001
+substitution null raised=0xc0000005
+substitution null add=0x00000002 release=0x00000001
+substitution null bad raised=0xc0000005
+substitution null bad add=0x00000002 release=0x00000001
+format null raised=0xc0000005
+format null add=0x00000002 release=0x00000001
+format null bad raised=0xc0000005
+format null bad add=0x00000002 release=0x00000001
+format=0x00000000
+factory release=0x00000001
+format unknown=0x00000000
+format release=0x00000001
+format unknown release=0x00000000
+type=0x00000000
+factory=0x00000000
+alone add=0x00000003 release=0x00000002
+format=0x00000000
+format add=0x00000004 release=0x00000003
+format second=0x00000000
+format second add=0x00000004 release=0x00000003
+format add=0x00000002
+format add add=0x00000004 release=0x00000003
+format release=0x00000001
+format release=0x00000000
+format release add=0x00000004 release=0x00000003
+format second release=0x00000000
+format second release add=0x00000003 release=0x00000002
+format bad=0x80070057
+format bad add=0x00000003 release=0x00000002
+params=0x00000000
+params add=0x00000003 release=0x00000002
+params release=0x00000000
+params release add=0x00000003 release=0x00000002
+substitution=0x00000000
+substitution add=0x00000003 release=0x00000002
+substitution release=0x00000000
+substitution release add=0x00000003 release=0x00000002
+substitution bad=0x80070057
+substitution bad add=0x00000003 release=0x00000002
+params null raised=0xc0000005
+params null add=0x00000003 release=0x00000002
+substitution null raised=0xc0000005
+substitution null add=0x00000003 release=0x00000002
+substitution null bad raised=0xc0000005
+substitution null bad add=0x00000003 release=0x00000002
+format null raised=0xc0000005
+format null add=0x00000003 release=0x00000002
+format null bad raised=0xc0000005
+format null bad add=0x00000003 release=0x00000002
+format=0x00000000
+factory release=0x00000002
+format unknown=0x00000000
+format release=0x00000001
+format unknown release=0x00000000
+shared again=0x00000000
+shared again add=0x00000003 release=0x00000002
+shared release=0x00000001
+isolated=0x00000000
+isolated=0x00000000
+format=0x00000000
+own format add=0x00000003 release=0x00000002
+other add=0x00000002
+other release=0x00000001
+other format=0x00000000
+other format add=0x00000003 release=0x00000002
+other release=0x00000001
+other format release=0x00000000
+format release=0x00000000
+no format add=0x00000002 release=0x00000001
+release=0x00000000
+dwowner: done

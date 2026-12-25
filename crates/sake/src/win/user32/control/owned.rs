@@ -7,16 +7,8 @@ use crate::win::user32::{Hwnd, Life, Role, User};
 use super::{Control, Kind};
 
 /// コントロールのフォントを覚える。
-///
-/// # 契約
-/// - 拒む: コントロールでなければ内部の不変条件の違反
-/// - 後: コントロールのフォントが `font`
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: フォントのハンドルはどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
-pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
+pub(in crate::win::user32) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
     ctx.dll_mut().control_mut(hwnd).ok_or(state("フォントを覚えるコントロールが無い"))?.font = font;
     Ok(())
 }
@@ -33,11 +25,6 @@ pub(in crate::win::user32) const fn edits_text(role: &Role) -> bool {
 
 impl User {
     /// ウィンドウ `hwnd` のコントロールの変えられる状態。
-    ///
-    /// # 契約
-    /// - 拒む: コントロールでなければ `None`
-    /// - 後: その状態
-    /// - 変える: self.windows
     pub(in crate::win::user32) fn control_mut(&mut self, hwnd: Hwnd) -> Option<&mut Control> {
         match self.windows.get_mut(&hwnd).map(|window| &mut window.role) {
             Some(Role::Control(control)) => Some(control),

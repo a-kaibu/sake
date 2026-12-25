@@ -1,7 +1,7 @@
 //! システムのメッセージの旗・言語・置く分の決め方の、全ての値についての性質。文の表と Windows 実機との照合は
 //! guest/formatmsg.c の縦断試験と message/tests.rs。
 
-use super::{Chosen, Ending, Language, Placed, cut_on_single, language_of, narrow_placed, request_of, wide_placed};
+use super::{Chosen, Ending, Language, Placed, cut_on_single, given_of, language_of, narrow_placed, request_of, wide_placed};
 use crate::run::CodePage;
 
 /// 頼みは FROM_SYSTEM と IGNORE_INSERTS がある旗だけで、幅は 0 か 0xFF。
@@ -11,13 +11,13 @@ fn message_request_rules() {
     let flags: u32 = kani::any();
     match request_of(flags) {
         Some(request) => {
-            assert!(flags & 0x1200 == 0x1200);
+            assert!(flags & 0x1000 == 0x1000 && flags & 0x2200 != 0x2000);
             assert!(flags & !0x33FF == 0);
             assert_eq!(request.allocate, flags & 0x100 != 0);
             assert_eq!(request.ending == Ending::Space, flags & 0xFF == 0xFF);
             assert!(flags & 0xFF == 0 || flags & 0xFF == 0xFF);
         }
-        None => assert!(flags & 0x1200 != 0x1200 || flags & !0x33FF != 0 || (flags & 0xFF != 0 && flags & 0xFF != 0xFF)),
+        None => assert!(flags & 0x1000 == 0 || flags & 0x2200 == 0x2000 || flags & !0x33FF != 0 || (flags & 0xFF != 0 && flags & 0xFF != 0xFF)),
     }
 }
 
@@ -72,5 +72,19 @@ fn message_cut_rules() {
             // か、kept - 2 から始まる組の後)。
             assert!(kept == 1 && !crate::win::kernel32::codepage::cp932::is_lead(bytes[0]) || kept >= 2);
         }
+    }
+}
+
+/// 渡した文の頼みは、FROM_STRING と差し込み・並び・入れ物の三つの旗だけ。任意の旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn message_given_rules() {
+    let flags: u32 = kani::any();
+    match given_of(flags) {
+        Some(given) => {
+            let word = 0x400 | u32::from(given.allocate) << 8 | u32::from(given.raw) << 9 | u32::from(given.array) << 13;
+            assert!(flags == word && request_of(flags).is_none());
+        }
+        None => assert!(flags & 0x400 == 0 || flags & !0x2700 != 0),
     }
 }

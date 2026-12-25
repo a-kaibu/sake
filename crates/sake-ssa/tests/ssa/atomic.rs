@@ -124,9 +124,10 @@ fn lock_ranges_keep_their_exact_effect_boundaries() {
     assert!(block.well_formed());
     let changed = dedupe_loads_changed(&block).unwrap();
     assert!(changed.well_formed());
-    assert_eq!(changed.effects.len(), 3);
+    // 作用の無い不可分な命令 (壁) も、前の読み出しを忘れさせる。
+    assert_eq!(changed.effects.len(), 4);
     let ranges: Vec<_> = changed.steps.iter().map(|s| s.first..s.end).collect();
-    assert_eq!(ranges, [0..1, 1..1, 1..1, 1..2, 2..2, 2..3, 3..3, 3..3]);
+    assert_eq!(ranges, [0..1, 1..1, 1..2, 2..3, 3..3, 3..4, 4..4, 4..4]);
     assert_eq!(block.steps.iter().map(|s| s.atomicity).collect::<Vec<_>>(),
                changed.steps.iter().map(|s| s.atomicity).collect::<Vec<_>>());
 

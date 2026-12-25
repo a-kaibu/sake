@@ -34,7 +34,6 @@ impl Coverage {
     #[must_use]
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, u32) -> BTreeSet<Stage>)]
     pub fn stages(&self, pc: u32) -> BTreeSet<Stage> {
         let mut stages = BTreeSet::new();
         if self.interpreted.contains(&pc) {
@@ -49,12 +48,6 @@ impl Coverage {
     }
 
     /// 参照実行器が番地 `eip` の命令を実行した。
-    ///
-    /// # 契約
-    /// - 後: `eip` を参照実行器が実行した番地に加える
-    /// - 変える: self.interpreted
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(super) fn interpret(&mut self, eip: u32) {
         self.interpreted.insert(eip);

@@ -1,0 +1,30 @@
+netname: start
+before
+  stream answer=0x0000276d error=0x0000276d found=0x00000011
+  four answer=0x0000276d error=0x0000276d found=0x00000011
+  datagram answer=0x0000276d error=0x0000276d found=0x00000011
+  any answer=0x0000276d error=0x0000276d found=0x00000011
+  no.hints answer=0x0000276d error=0x0000276d found=0x00000011
+  no.service answer=0x0000276d error=0x0000276d found=0x00000011
+started
+  stream answer=0x00002af9 error=0x00002af9 found=0x00000000
+  four answer=0x00002af9 error=0x00002af9 found=0x00000000
+  datagram answer=0x00002af9 error=0x00002af9 found=0x00000000
+  any answer=0x00002af9 error=0x00002af9 found=0x00000000
+  no.hints answer=0x00002af9 error=0x00002af9 found=0x00000000
+  no.service answer=0x00002af9 error=0x00002af9 found=0x00000000
+again
+  stream answer=0x00002af9 error=0x00002af9 found=0x00000000
+  four answer=0x00002af9 error=0x00002af9 found=0x00000000
+  datagram answer=0x00002af9 error=0x00002af9 found=0x00000000
+  any answer=0x00002af9 error=0x00002af9 found=0x00000000
+  no.hints answer=0x00002af9 error=0x00002af9 found=0x00000000
+  no.service answer=0x00002af9 error=0x00002af9 found=0x00000000
+cleaned
+  stream answer=0x0000276d error=0x0000276d found=0x00000011
+  four answer=0x0000276d error=0x0000276d found=0x00000011
+  datagram answer=0x0000276d error=0x0000276d found=0x00000011
+  any answer=0x0000276d error=0x0000276d found=0x00000011
+  no.hints answer=0x0000276d error=0x0000276d found=0x00000011
+  no.service answer=0x0000276d error=0x0000276d found=0x00000011
+netname: end

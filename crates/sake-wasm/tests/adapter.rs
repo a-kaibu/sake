@@ -12,6 +12,7 @@ use sake_guestmem::backing::Generation;
 use sake_guestmem::backing::Space;
 use sake_guestmem::backing::Stamp;
     use sake_wasm::adapter;
+    use sake_wasm::float;
     use sake_wasm::helpers;
     use wasmi::{Caller, Engine, FuncType, Instance, Linker, Memory, MemoryType, Module, Store, Val, ValType};
 
@@ -147,6 +148,14 @@ use sake_guestmem::backing::Stamp;
                 })
                 .unwrap();
         }
+        linker
+            .func_wrap("sake", "jit_float", |mut caller: Caller<'_, Data>, op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32| -> i64 {
+                let answer = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
+                caller.data_mut().computed = caller.data().computed.wrapping_add(1);
+                caller.data_mut().high = i64::from(answer.meta);
+                answer.value.cast_signed()
+            })
+            .unwrap();
         linker.func_wrap("sake", "jit_high", |caller: Caller<'_, Data>| -> i64 { caller.data().high }).unwrap();
         linker
             .func_wrap("sake", "jit_load", |caller: Caller<'_, Data>, addr: i32, len: i32| -> i64 {
@@ -309,6 +318,18 @@ use sake_guestmem::backing::Stamp;
                 call(&mut store, instance, import, given);
                 prop_assert_eq!(store.data().computed.wrapping_sub(before), 1, "{:?} {:?}", import, given);
             }
+        }
+
+        /// 80 ビットの x87 の計算の口は、受け口を通しても同じ値と残り (不正確の他の例外の印の付いた負の値も) を、一度の計算で返す。
+        #[test]
+        fn float_through_the_adapter_matches(op in 0i32..24, control in any::<u16>(), a in any::<(i64, i32)>(), b in any::<(i64, i32)>()) {
+            let (mut store, instance, _) = instance();
+            let func = instance.get_typed_func::<(i32, i32, i64, i32, i64, i32), (i64, i32)>(&store, float::EXPORT).unwrap();
+            let control = i32::from(control);
+            let float::Answer { value, meta } = float::answer([op, control], [a, b]);
+            let got = func.call(&mut store, (op, control, a.0, a.1, b.0, b.1)).unwrap();
+            prop_assert_eq!(got, (value.cast_signed(), meta.cast_signed()));
+            prop_assert_eq!(store.data().computed, 1);
         }
 
         /// 演算の口は、引数の数が演算の import と違えば答えない。

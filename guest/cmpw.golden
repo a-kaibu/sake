@@ -1,0 +1,121 @@
+cmpw: start
+first=0xffffffff error=0x00000000
+second=0xffffffff error=0x000004d2
+pair=0x00000000
+compare
+  lstrcmpW=0x00000000 error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000001
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0xffffffff error=0x000004d2
+pair=0x00000002
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x00000003
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000004
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000005
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000006
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000007
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x00000008
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x00000009
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x0000000a
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x0000000b
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0xffffffff error=0x000004d2
+pair=0x0000000c
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x0000000d
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x0000000e
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0xffffffff error=0x000004d2
+pair=0x0000000f
+compare
+  lstrcmpW=0x00000000 error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000010
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0xffffffff error=0x000004d2
+pair=0x00000011
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x00000012
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x00000013
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000014
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000015
+compare
+  lstrcmpW=0x00000001 error=0x000004d2
+  lstrcmpiW=0x00000001 error=0x000004d2
+pair=0x00000016
+compare
+  lstrcmpW=0x00000000 error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000017
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0x00000000 error=0x000004d2
+pair=0x00000018
+compare
+  lstrcmpW=0xffffffff error=0x000004d2
+  lstrcmpiW=0xffffffff error=0x000004d2
+null-first
+  lstrcmpW=0xffffffff error=0x00000057
+  lstrcmpiW=0xffffffff error=0x00000057
+null-second
+  lstrcmpW=0x00000001 error=0x00000057
+  lstrcmpiW=0x00000001 error=0x00000057
+null-both
+  lstrcmpW=0x00000000 error=0x00000057
+  lstrcmpiW=0x00000000 error=0x00000057
+null-empty
+  lstrcmpW=0xffffffff error=0x00000057
+  lstrcmpiW=0xffffffff error=0x00000057
+length=0x00000006 error=0x000004d2
+length.empty=0x00000000 error=0x000004d2
+length.null=0x00000000 error=0x000004d2
+length.edge=0x00000000 error=0x000004d2
+length.last=0x0000000f error=0x000004d2
+cmpw: end

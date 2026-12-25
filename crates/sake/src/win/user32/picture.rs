@@ -14,6 +14,7 @@ use super::icons::{Standing, standing};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Coord, Extent, Flags, Hbrush, Hdc, Hicon, Index};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -185,14 +186,15 @@ pub(in crate::win) fn extract_resource(user: &mut User, module: u32, name: crate
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを描いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn draw_icon_ex(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon, width, height, step, brush, flags): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Coord, Coord, Hicon, Extent, Extent, Index, Hbrush, Flags)) -> Result<Reply, End>)]
+fn draw_icon_ex(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon, width, height, step, brush, flags): (Hdc, Coord, Coord, Hicon, Extent, Extent, Index, Hbrush, Flags)) -> Result<Reply, End> {
+    let (dc, x, y, icon, width, height, step, brush, flags) = (dc.0, x.0, y.0, icon.0, width.0.cast_unsigned(), height.0.cast_unsigned(), step.0, brush.0, flags.0);
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     let handle = Hcursor(icon);
     let picture = match standing(ctx.dll(), handle) {
-        Standing::Created => ctx.dll().cursors.created.get(&handle).cloned().ok_or(crate::win::state("作ったアイコンが表に無い"))?,
+        Standing::Created => ctx.dll().cursors.picture(handle).cloned().ok_or(crate::win::state("作ったアイコンが表に無い"))?,
         Standing::Nothing => return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE),
         Standing::Stock | Standing::Loaded | Standing::Held | Standing::Made | Standing::Cursor => return Err(unsupported(API, User32Case::UnmeasuredIconPicture)),
     };
@@ -203,6 +205,6 @@ fn draw_icon_ex(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon, width, height, ste
     if step != 0 || brush != 0 || !sized(width, size.0) || !sized(height, size.1) || (picture == Picture::Folder && part != Part::Normal) {
         return Err(form());
     }
-    super::needs::merge(ctx, API, Hgdi(dc), ((x.cast_signed(), y.cast_signed()), size), |at, old| drawn(&picture, part, at, old))?;
+    super::needs::merge(ctx, API, Hgdi(dc), ((x, y), size), |at, old| drawn(&picture, part, at, old))?;
     Ok(Reply::Return(TRUE))
 }

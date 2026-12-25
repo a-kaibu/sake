@@ -1,0 +1,14 @@
+ddbltfx: start
+create=0x00000000
+level=0x00000000
+none=0x00000000
+  pixel=0x00654321
+zeroed=0x00000000
+  pixel=0x00654321
+color=0x00000000
+  pixel=0x00654321
+size.none=0x80070057
+  pixel=0x00111111
+size.short=0x80070057
+  pixel=0x00111111
+ddbltfx: exit

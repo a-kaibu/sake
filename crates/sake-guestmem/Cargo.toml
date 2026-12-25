@@ -7,10 +7,11 @@ rust-version.workspace = true
 repository.workspace = true
 description = "ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置"
 
-# 依存は architecture.toml の表 (篩型の注釈の flux-rs と sake-cpu) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (篩型の注釈の flux-rs と sake-isa) だけ。
 [dependencies]
 flux-rs.workspace = true
-sake-cpu.workspace = true
+sake-isa.workspace = true
+sake-num.workspace = true
 
 [lints]
 workspace = true

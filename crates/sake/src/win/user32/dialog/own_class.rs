@@ -1,11 +1,13 @@
 //! ダイアログの欄 (DLGWINDOWEXTRA) を持つゲストのクラスのウィンドウの DefDlgProcA。
 //!
 //! Windows 実機 (guest/bootdlg.golden・guest/ctlpaint.golden の default): ダイアログの状態は無く、
-//! WM_GETFONT・WM_GETDLGCODE・WM_PARENTNOTIFY は 0。WM_ERASEBKGND は自分へ WM_CTLCOLORDLG を送り、答えのブラシで塗って 1。
-//! WM_ACTIVATE はフォーカスを動かさず 0。WM_CTLCOLOR* は DC の色を置き、システムの色のブラシを返す (最後のエラーは変えない)。
+//! WM_GETFONT・WM_GETDLGCODE・WM_PARENTNOTIFY は 0。DM_GETDEFID も、DM_SETDEFID を受けていなければ 0 (guest/ctlinput.golden)。WM_ERASEBKGND は自分へ WM_CTLCOLORDLG を送り、答えのブラシで塗って 1。
+//! 初めて活性になる WM_ACTIVATE はフォーカスを動かさず 0。活性でなくなる WM_ACTIVATE は、フォーカスのある子から一周して既定の押しボタンを
+//! 既定でなくし、0 (guest/dlgspy.golden)。WM_CTLCOLOR* は DC の色を置き、システムの色のブラシを返す (最後のエラーは変えない)。
 
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
@@ -14,10 +16,11 @@ use crate::win::Reply;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT};
 use super::super::defproc::WM_ERASEBKGND;
 use super::super::child::WM_PARENTNOTIFY;
+use super::super::input::WA_INACTIVE;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::syscolor::{Color, system_color};
 use super::super::Hwnd;
-use super::{DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
+use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
 
 /// WM_ACTIVATE。
 const WM_ACTIVATE: u32 = 0x0006;
@@ -34,7 +37,6 @@ const DLGWINDOWEXTRA: usize = 30;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> Option<Color>)]
 pub(in crate::win::user32) const fn color_of(message: u32) -> Option<Color> {
     match message {
         0x0133 | 0x0134 => Some(Color::Window),
@@ -65,11 +67,10 @@ pub(in crate::win::user32) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: 
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn same_as_window(message: u32) -> bool {
     matches!(
         message,
-        0x0001 | 0x0002 | 0x0003 | 0x0005 | 0x000F | 0x0018 | 0x001C | 0x0024 | 0x0046 | 0x0047 | 0x007F | 0x0081 | 0x0082 | 0x0083 | 0x0085 | 0x0086 | 0x0090 | 0x0111 | 0x031F
+        0x0001 | 0x0002 | 0x0003 | 0x0005 | 0x000F | 0x0018 | 0x001C | 0x0020 | 0x0021 | 0x0024 | 0x0046 | 0x0047 | 0x007F | 0x0081 | 0x0082 | 0x0083 | 0x0084 | 0x0085 | 0x0086 | 0x0090 | 0x0111 | 0x0200 | 0x0201 | 0x0202 | 0x031F
     )
 }
 
@@ -101,6 +102,7 @@ pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefDlgProcA";
+    let thread = ctx.at().thread;
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
     if !window.role.guest_class() || window.extra.len() < DLGWINDOWEXTRA {
         return Err(unsupported(API, User32Case::DefDlgNonDialog));
@@ -109,13 +111,25 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
         return Err(unsupported(API, User32Case::OwnClassDialogProc));
     }
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
+    let left = window.deactivations != 0;
     if let Some(brush) = color_brush(ctx, message, wparam) {
         return Ok(Reply::Return(brush));
     }
     match message {
-        WM_GETFONT | WM_GETDLGCODE | WM_PARENTNOTIFY | WM_ACTIVATE => Ok(Reply::Return(0)),
+        WM_ACTIVATE if wparam & 0xFFFF == WA_INACTIVE => {
+            let steps = super::navigate::left_steps(ctx.dll(), thread, hwnd);
+            seq::run(ctx, thread, steps, Done::Value(0))
+        }
+        WM_ACTIVATE => {
+            // 活性でなくなったときに覚えたフォーカスを戻す振る舞いは測っていない。
+            if left {
+                return Err(unsupported(API, User32Case::DialogReactivated));
+            }
+            Ok(Reply::Return(0))
+        }
+        WM_GETFONT | WM_GETDLGCODE | WM_PARENTNOTIFY | DM_GETDEFID => Ok(Reply::Return(0)),
         WM_ERASEBKGND => erase(ctx, hwnd, wparam),
-        _ if same_as_window(message) => super::super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
+        _ if same_as_window(message) => super::super::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
         _ => Err(unsupported(API, User32Case::OwnClassDialogMessage)),
     }
 }

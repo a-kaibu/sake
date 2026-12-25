@@ -1,6 +1,5 @@
-//! ゲストの実行ファイル (guest/guests.toml の全て) と、ゲストが読むデータを `<ディレクトリ>` へ書き出す。
-//! `--list` は CI の Windows 実機で比べるゲストの表を標準出力へ書く (scripts/ci/windows.sh が読む)。
-//! CI の Windows のジョブが、同じ実行ファイルを実機で動かすために使う。週次の fuzz は、
+//! ゲストの実行ファイル (guest/guests.toml の全て) と、ゲストが読むデータと標準入力の中身 (<名前>.stdin) を `<ディレクトリ>` へ書き出す。
+//! 性能のゲート (`sake-ci bench`) が動かすゲストに使う。週次の fuzz は、
 //! 関数を呼ぶ作った実行ファイル (`synth.exe`) と合わせて PE の対象の種にする。
 
 use std::path::PathBuf;
@@ -16,25 +15,14 @@ const FILES: [(&str, &[u8]); 4] = [
     ("data.txt", sake_testkit::HEADLESS_DATA),
 ];
 
-/// CI の Windows 実機で比べるゲスト (golden のあるもの、一覧の順) を一行ずつ書く: 名前、実行ファイルの名前、
-/// 終了コード、sake (実ホスト) の ANSI コードページ、標準エラーを比べるか (`stderr` か `-`)、
-/// sake (実ホスト) も動かして比べるか (`sake` か、実機で測った表だけのゲストは `-`)。
-fn list() {
-    for guest in sake_testkit::GUESTS.iter().filter(|guest| guest.golden.is_some()) {
-        let stderr = if guest.stderr.is_some() { "stderr" } else { "-" };
-        let sake = if guest.sake { "sake" } else { "-" };
-        println!("{}\t{}\t{}\t{}\t{stderr}\t{sake}", guest.name, guest.file, guest.exit, guest.codepage);
-    }
-}
-
 fn main() -> ExitCode {
     let Some(first) = std::env::args_os().nth(1) else {
-        eprintln!("使い方: sake-guest <ディレクトリ> | sake-guest --list");
+        eprintln!("使い方: sake-guest <ディレクトリ>");
         return ExitCode::from(2);
     };
-    if first == "--list" {
-        list();
-        return ExitCode::SUCCESS;
+    if first.as_encoded_bytes().starts_with(b"-") {
+        eprintln!("sake-guest: 知らない選択肢: {}", first.display());
+        return ExitCode::from(2);
     }
     let dir = PathBuf::from(first);
     let synth = synth::program(
@@ -48,6 +36,10 @@ fn main() -> ExitCode {
     let written = std::fs::create_dir_all(&dir)
         .and_then(|()| FILES.iter().try_for_each(|(name, bytes)| std::fs::write(dir.join(name), bytes)))
         .and_then(|()| sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!("{}.exe", guest.name)), guest.exe)))
+        .and_then(|()| {
+            let mut given = sake_testkit::GUESTS.iter().filter_map(|guest| guest.stdin.map(|text| (guest.name, text)));
+            given.try_for_each(|(name, text)| std::fs::write(dir.join(format!("{name}.stdin")), text))
+        })
         .and_then(|()| std::fs::write(dir.join("synth.exe"), &synth));
     match written {
         Ok(()) => ExitCode::SUCCESS,

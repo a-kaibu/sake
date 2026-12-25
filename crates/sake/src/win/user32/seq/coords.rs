@@ -1,74 +1,26 @@
-//! 列の WM_NCCALCSIZE と WINDOWPOS の座標。
+//! 列の段が見る、ウィンドウのクライアントの範囲と更新の領域。
 
 use crate::end::End;
 use crate::win::state;
-use crate::win::user32::{Family, Hwnd, Rect, User, rects};
+use crate::win::user32::{Hwnd, User};
 
-/// 座標を移す向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Toward {
-    /// 画面の座標から、親のクライアントの座標へ。
-    Parent,
-    /// 親のクライアントの座標から、画面の座標へ。
-    Screen,
-}
-
-/// 家族の位置 `family` のウィンドウの WM_NCCALCSIZE (wParam 1) と WINDOWPOS の座標の原点: 子は親のクライアントの左上、他は画面の左上
-/// (Windows 実機 guest/richview.golden)。
+/// ウィンドウのクライアントの全体 (クライアントの座標)。
 ///
 /// # 契約
-/// - 拒む: 子の親が無ければ内部の不変条件の違反
-/// - 後: 上の点 @test(sake::guests richview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Family) -> Result<(i32, i32), End>)]
-pub(super) fn origin(user: &User, family: Family) -> Result<(i32, i32), End> {
-    match family {
-        Family::Child { parent, .. } => {
-            let client = user.window(parent.0).ok_or(state("子の親が無い"))?.client;
-            Ok((client.left, client.top))
-        }
-        Family::Top | Family::Owned { .. } => Ok((0, 0)),
-    }
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: クライアントの全体 (クライアントの座標)
+/// - 失敗: 何も変えない
+pub(in crate::win::user32) fn window_bounds(ctx: &crate::win::ctx::Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<crate::win::gdi32::surface::Area, End> {
+    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
+    Ok(crate::win::gdi32::surface::Area::at(0, 0, i64::from(width), i64::from(height)))
 }
 
-/// 原点 `origin` の座標と画面の座標の間で移した長方形。
+/// WM_PAINT を送るウィンドウか: 見えていて、更新の領域がある。
 ///
 /// # 契約
-/// - 後: 四辺から原点を引く (`Parent`) か足す (`Screen`、32 ビットで回る) @test(sake::guests richview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (足すだけ)
-#[flux_rs::spec(fn(Rect, (i32, i32), Toward) -> Rect)]
-pub(super) const fn shifted(rect: Rect, (left, top): (i32, i32), toward: Toward) -> Rect {
-    let (dx, dy) = match toward {
-        Toward::Parent => (left.wrapping_neg(), top.wrapping_neg()),
-        Toward::Screen => (left, top),
-    };
-    let [left, top, right, bottom] = rects::offset([rect.left, rect.top, rect.right, rect.bottom], dx, dy);
-    Rect { left, top, right, bottom }
-}
-
-/// ウィンドウ `hwnd` の長方形の、WINDOWPOS の座標。
-///
-/// # 契約
-/// - 拒む: ウィンドウか子の親が無ければ内部の不変条件の違反
-/// - 後: [`origin`] からの長方形 @test(sake::guests richview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, Hwnd) -> Result<Rect, End>)]
-pub(super) fn own_rect(user: &User, hwnd: Hwnd) -> Result<Rect, End> {
-    let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    Ok(shifted(window.window, origin(user, window.family)?, Toward::Parent))
-}
-
-/// 長方形の WINDOWPOS の位置と大きさ (x、y、cx、cy)。
-///
-/// # 契約
-/// - 後: 左上と幅と高さ (飽和する) @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: 無いか隠れたウィンドウは偽
+/// - 後: 見えて更新の領域が空でなければ真 @test(sake::guests bootdlg::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(Rect) -> [i32; 4])]
-pub const fn position(rect: Rect) -> [i32; 4] {
-    [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
+pub(in crate::win::user32) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
+    crate::win::user32::family::shown(user, hwnd) && user.window(hwnd.0).is_some_and(|window| !window.update.is_empty())
 }

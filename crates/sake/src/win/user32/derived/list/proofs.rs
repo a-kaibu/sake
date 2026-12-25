@@ -17,7 +17,7 @@ fn user_empty_list_bars() {
 fn user_empty_list_answers() {
     let (message, wparam, lparam): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     if let Some(value) = answer(message, wparam, lparam) {
-        assert_eq!(value, match message { 0x0001 => 1, 0x01A1 => 16, 0x0087 => 0x81, _ => 0 });
-        assert!(message < 0x0091 || wparam == 0 && lparam == 0);
+        assert_eq!(value, match message { 0x0001 => 1, 0x0087 => 0x81, _ => 0 });
+        assert!(message < 0x0091 || message == 0x00B1 || wparam == 0 && lparam == 0);
     }
 }

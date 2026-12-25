@@ -9,7 +9,7 @@
 
 use kome::{Duration, Instant};
 
-use super::{Button, Frame, InputEvent, Pending};
+use super::{Frame, InputEvent, Pending};
 
 /// クリックを待ち始めた行の頭。
 const WAIT: &[u8] = b"BENCH-WAIT ";
@@ -47,7 +47,6 @@ pub struct Driver {
 /// - 後: `count` ミリ秒 (u64 のナノ秒の上限で止まる) @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
-#[flux_rs::spec(fn(u64) -> Duration)]
 const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -114,10 +113,7 @@ impl Driver {
         let delay = if what == b"idle" { IDLE } else { BEFORE };
         let y = if what == b"choice" { CHOICE_Y } else { CLICK.1 };
         let (Some(press), Some(release)) = (now.checked_add(millis(delay)), now.checked_add(millis(delay.saturating_add(HOLD)))) else { return };
-        let (x, y) = (self.left.saturating_add(CLICK.0), self.top.saturating_add(y));
-        self.pending.add(press, InputEvent::Move { x, y });
-        self.pending.add(press, InputEvent::Button { button: Button::Left, down: true });
-        self.pending.add(release, InputEvent::Button { button: Button::Left, down: false });
+        self.pending.click((self.left.saturating_add(CLICK.0), self.top.saturating_add(y)), press, release);
     }
 
     /// 時刻 `now` までに届くクリックの出来事を一つ。

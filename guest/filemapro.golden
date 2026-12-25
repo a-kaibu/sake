@@ -1,0 +1,468 @@
+empty.whole:
+  ok=0x00000000
+  error=0x000003ee
+empty.sized:
+  ok=0x00000000
+  error=0x00000008
+empty.copy:
+  ok=0x00000000
+  error=0x000003ee
+whole:
+  ok=0x00000001
+  error=0x00000000
+whole.view:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+whole.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00013000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+whole.first=0x40000000
+whole.middle=0x40010000
+whole.last=0x40012340
+whole.tail=0x00000044
+whole.page_end=0x00000000
+whole.write:
+  escaped=0x00000001
+  caught=0x00000001
+  code=0xc0000005
+  info0=0x00000001
+  info1=0x00000000
+whole.offset:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+whole.offset.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00003000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+whole.offset.first=0x40010000
+whole.part:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+whole.past_end_in_page:
+  ok=0x00000000
+  error=0x00000005
+whole.page_rounded:
+  ok=0x00000000
+  error=0x00000005
+whole.too_long:
+  ok=0x00000000
+  error=0x00000005
+whole.offset_past:
+  ok=0x00000000
+  error=0x00000005
+whole.write_view:
+  ok=0x00000000
+  error=0x00000005
+whole.all:
+  ok=0x00000000
+  error=0x00000005
+whole.execute:
+  ok=0x00000000
+  error=0x00000005
+whole.copy:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+whole.copy.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000008
+  size=0x00013000
+  state=0x00001000
+  protect=0x00000008
+  type=0x00040000
+whole.copy.written=0x51515151
+smaller:
+  ok=0x00000001
+  error=0x00000000
+smaller.view:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+smaller.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00002000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+smaller.inside=0x40001800
+smaller.after=0x40001ffc
+equal:
+  ok=0x00000001
+  error=0x00000000
+larger:
+  ok=0x00000000
+  error=0x00000008
+larger.copy:
+  ok=0x00000000
+  error=0x00000008
+larger.high:
+  ok=0x00000000
+  error=0x00000008
+reserve:
+  ok=0x00000001
+  error=0x00000000
+reserve.view:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+reserve.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00013000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+reserve.last=0x40012340
+commit:
+  ok=0x00000001
+  error=0x00000000
+noaccess:
+  ok=0x00000000
+  error=0x00000057
+execute_read:
+  ok=0x00000000
+  error=0x00000005
+wide.create:
+  ret=0x00000001
+  error=0x00000000
+wide.view:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+wide.last=0x40000ffc
+wide.query_next:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00001000
+  allocation_protect=0x00000000
+  state=0x00010000
+  protect=0x00000001
+  type=0x00000000
+same.first:
+  ok=0x00000001
+  error=0x00000000
+same.second:
+  ok=0x00000001
+  error=0x00000000
+same.first.view:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+same.second.view:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+same.view_sees=0x61616161
+same.private_page_sees=0x40000020
+same.view_sees2=0x62626262
+same.shared_page_sees=0x62626262
+same.first_unchanged=0x40000010
+same.size=0x00001814
+same.view_sees_past_end=0x63636363
+same.gap=0x00000000
+same.size2=0x00003004
+same.query:
+  ret=0x0000001c
+  error=0x000004d2
+  base=0x00000000
+  allocation=0x00000000
+  allocation_protect=0x00000002
+  size=0x00002000
+  state=0x00001000
+  protect=0x00000002
+  type=0x00040000
+same.unmap:
+  ret=0x00000001
+  error=0x000004d2
+same.again:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+same.again.past_end=0x63636363
+same.unmap2:
+  ret=0x00000001
+  error=0x000004d2
+same.copy_again:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+same.copy_again.forgets=0x40000010
+writer.readonly:
+  ok=0x00000000
+  error=0x00000005
+writer.writecopy:
+  ok=0x00000000
+  error=0x00000005
+reader.readonly:
+  ok=0x00000001
+  error=0x00000000
+reader.writecopy:
+  ok=0x00000001
+  error=0x00000000
+reader.readwrite:
+  ok=0x00000000
+  error=0x00000005
+reader.execute:
+  ok=0x00000000
+  error=0x00000005
+closed.readonly:
+  ok=0x00000000
+  error=0x00000006
+event.readonly:
+  ok=0x00000000
+  error=0x00000006
+held_mapping
+shrink:
+  ret=0x00000000
+  error=0x000004c8
+  size=0x00001800
+  attributes_after=0x00000020
+same_size:
+  ret=0x00000001
+  error=0x000004d2
+  size=0x00001800
+  attributes_after=0x00000020
+extend:
+  ret=0x00000001
+  error=0x000004d2
+  size=0x00002800
+  attributes_after=0x00000020
+zero:
+  ret=0x00000000
+  error=0x000004c8
+  size=0x00001800
+  attributes_after=0x00000020
+always:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  attributes_after=0x00000020
+truncate:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  attributes_after=0x00000020
+delete:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0xffffffff
+  attributes_error=0x00000002
+  attributes_after=0xffffffff
+move:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0xffffffff
+  attributes_error=0x00000002
+  attributes_after=0xffffffff
+replace:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  attributes_after=0x00000020
+copy_over:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  attributes_after=0x00000020
+copy_from:
+  ret=0x00000001
+  error=0x00000000
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  attributes_after=0x00000020
+held_view
+shrink:
+  ret=0x00000000
+  error=0x000004c8
+  size=0x00001800
+  still=0x40001000
+  attributes_after=0x00000020
+same_size:
+  ret=0x00000001
+  error=0x000004d2
+  size=0x00001800
+  still=0x40001000
+  attributes_after=0x00000020
+extend:
+  ret=0x00000001
+  error=0x000004d2
+  size=0x00002800
+  still=0x40001000
+  attributes_after=0x00000020
+zero:
+  ret=0x00000000
+  error=0x000004c8
+  size=0x00001800
+  still=0x40001000
+  attributes_after=0x00000020
+always:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+truncate:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+delete:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0xffffffff
+  attributes_error=0x00000002
+  still=0x40001000
+  attributes_after=0xffffffff
+move:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0xffffffff
+  attributes_error=0x00000002
+  still=0x40001000
+  attributes_after=0xffffffff
+replace:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+copy_over:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+copy_from:
+  ret=0x00000001
+  error=0x00000000
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+held_copy_view
+shrink:
+  ret=0x00000000
+  error=0x000004c8
+  size=0x00001800
+  still=0x40001000
+  attributes_after=0x00000020
+same_size:
+  ret=0x00000001
+  error=0x000004d2
+  size=0x00001800
+  still=0x40001000
+  attributes_after=0x00000020
+extend:
+  ret=0x00000001
+  error=0x000004d2
+  size=0x00002800
+  still=0x40001000
+  attributes_after=0x00000020
+zero:
+  ret=0x00000000
+  error=0x000004c8
+  size=0x00001800
+  still=0x40001000
+  attributes_after=0x00000020
+always:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+truncate:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+delete:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0xffffffff
+  attributes_error=0x00000002
+  still=0x40001000
+  attributes_after=0xffffffff
+move:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0xffffffff
+  attributes_error=0x00000002
+  still=0x40001000
+  attributes_after=0xffffffff
+replace:
+  ret=0x00000001
+  error=0x000004d2
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+copy_over:
+  ret=0x00000000
+  error=0x000004c8
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+copy_from:
+  ret=0x00000001
+  error=0x00000000
+  attributes=0x00000020
+  attributes_error=0x000004d2
+  still=0x40001000
+  attributes_after=0x00000020
+named.create:
+  ok=0x00000001
+  error=0x00000000
+named.again:
+  ok=0x00000001
+  error=0x000000b7
+named.pagefile:
+  ok=0x00000001
+  error=0x000000b7
+named.after_close:
+  ok=0x00000001
+  error=0x000004d2
+  aligned=0x00000001
+named.after_close.last=0x40000ffc
+named.exclusive:
+  ret=0x00000001
+  error=0x00000000
+named.exclusive.seen=0x65656565

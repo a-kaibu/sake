@@ -3,26 +3,26 @@
 use std::collections::BTreeMap;
 
 use super::windows;
-use super::{REG_EXPAND_SZ, REG_SZ};
+use super::values::{REG_EXPAND_SZ, REG_SZ};
 
 /// CI の Windows 実機の HKEY_CURRENT_USER\Software の下のキー (動かすたびに見えたものの和)。
-pub(super) const USER_VENDORS: [&str; 9] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Microsoft", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
+const USER_VENDORS: [&str; 9] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Microsoft", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
 /// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の下のキー。
-pub(super) const MACHINE_VENDORS: [&str; 14] = ["Classes", "Clients", "dotnet", "Google", "Intel", "LLVM", "Microsoft", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
+const MACHINE_VENDORS: [&str; 14] = ["Classes", "Clients", "dotnet", "Google", "Intel", "LLVM", "Microsoft", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
 
 /// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D (32 ビットのプロセスから見たもの) の子のキー。
-pub(super) const DIRECT3D_KEYS: [&str; 3] = ["Drivers", "DX6TextureEnumInclusionList", "MostRecentApplication"];
+const DIRECT3D_KEYS: [&str; 3] = ["Drivers", "DX6TextureEnumInclusionList", "MostRecentApplication"];
 
 /// キーの番号 (ハンドルから引く。消したキーの番号は二度と使わない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct KeyId(u64);
 
 /// HKEY_CURRENT_USER のキーの番号。
-pub(super) const USER_ROOT: KeyId = KeyId(1);
+const USER_ROOT: KeyId = KeyId(1);
 /// HKEY_LOCAL_MACHINE のキーの番号。
-pub(super) const MACHINE_ROOT: KeyId = KeyId(2);
+const MACHINE_ROOT: KeyId = KeyId(2);
 /// 64 ビットの見え方 (KEY_WOW64_64KEY) の HKEY_LOCAL_MACHINE のキーの番号。
-pub(super) const MACHINE_ROOT_64: KeyId = KeyId(3);
+const MACHINE_ROOT_64: KeyId = KeyId(3);
 
 /// キーについて sake が知っていること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,12 +51,6 @@ pub(super) enum TextKind {
 
 impl TextKind {
     /// 種類の番号。
-    ///
-    /// # 契約
-    /// - 後: REG_SZ か REG_EXPAND_SZ
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番号は決まった二つだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn code(self) -> u32 {
         match self {
             TextKind::Plain => REG_SZ,
@@ -77,35 +71,58 @@ pub(super) enum Data {
 /// 値。
 #[derive(Clone, Debug)]
 pub(super) struct Value {
-    /// 名前 (空は既定の値)。
-    pub(super) name: String,
+    /// 名前 (UTF-16 の単位。空は既定の値)。
+    pub(super) name: Vec<u16>,
     pub(super) data: Data,
 }
 
 /// キー。
 #[derive(Clone, Debug)]
 pub(super) struct Node {
-    pub(super) name: String,
+    /// 名前 (UTF-16 の単位)。
+    pub(super) name: Vec<u16>,
     /// 親のキー (根は `None`)。
     pub(super) parent: Option<KeyId>,
     pub(super) known: Known,
     /// 子のキー (大文字にした名前から引く。並びもこの順)。
-    pub(super) children: BTreeMap<String, KeyId>,
+    pub(super) children: BTreeMap<Vec<u16>, KeyId>,
     pub(super) values: Vec<Value>,
     /// 値の全てを知らないキーの、無いと測った値の名前。
     pub(super) absent: &'static [&'static str],
+    /// 子の全てを知らないキーの、無いと測った子の名前。
+    pub(super) missing: &'static [&'static str],
 }
 
 /// 大文字と小文字を区別しない名前の比べ方 (大文字にした名前)。
 ///
 /// # 契約
-/// - 前: `name` は ASCII @caller
-/// - 後: ASCII の大文字にした名前
-pub(super) fn folded(name: &str) -> String {
-    name.to_ascii_uppercase()
+/// - 後: 各単位を測った大文字の表 ([`crate::host::fold_unit`]) で写した名前 @test(sake::guests regw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+pub(super) fn folded(name: &[u16]) -> Vec<u16> {
+    name.iter().map(|unit| crate::host::fold_unit(*unit)).collect()
+}
+
+/// ASCII の決まった名前の UTF-16 の単位。
+pub(super) fn units(name: &str) -> Vec<u16> {
+    name.encode_utf16().collect()
+}
+
+/// 予め決まったキー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Root {
+    /// HKEY_CURRENT_USER
+    User,
+    /// HKEY_LOCAL_MACHINE
+    Machine,
+    /// 64 ビットの見え方 (KEY_WOW64_64KEY) の HKEY_LOCAL_MACHINE
+    Machine64,
 }
 
 /// プロセスのレジストリ (キーの番号から引くキーの集まり)。
+///
+/// Windows の持つキーは、予め決まったキーを初めて引いたときに作る ([`Registry::root`])。他のキーの番号はそこからたどって
+/// しか得られないので、作る前のキーを引く道は無い。
 #[derive(Debug, Default)]
 pub(in crate::win) struct Registry {
     nodes: BTreeMap<KeyId, Node>,
@@ -113,72 +130,82 @@ pub(in crate::win) struct Registry {
 }
 
 impl Registry {
-    /// 初めて使うときに、測った初めの木を作る (使わないゲストの起動は木の確保をしない)。
+    /// 予め決まったキーの番号。Windows の持つキーをまだ作っていなければ作る。
     ///
     /// # 契約
-    /// - 後: 木が空なら初めの形のキーと値を作り、あれば何もしない @test(sake::guests regopen::the_default_host_matches_windows)
+    /// - 後: `root` のキーの番号。予め決まったキーは、Windows 実機で見えた Software の下のキーを持つ @test(sake::guests regopen::the_default_host_matches_windows) @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests wincurver::the_default_host_matches_windows)
     /// - 変える: self
-    pub(super) fn prepare(&mut self) {
-        if !self.nodes.is_empty() {
-            return;
-        }
-        self.next = MACHINE_ROOT_64.0;
-        for (root, name, vendors) in [(USER_ROOT, "HKEY_CURRENT_USER", &USER_VENDORS[..]), (MACHINE_ROOT, "HKEY_LOCAL_MACHINE", &MACHINE_VENDORS[..])] {
-            self.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
-            let software = self.add(root, "Software", Known::Names);
-            for vendor in vendors {
-                let id = self.add(software, vendor, Known::Partial);
-                if root == USER_ROOT && *vendor == "Microsoft" {
-                    let windows = self.add(id, "Windows", Known::Partial);
-                    let current = self.add(windows, "CurrentVersion", Known::Partial);
-                    self.add(current, "Uninstall", Known::Installed);
-                }
-                if root == MACHINE_ROOT && *vendor == "Microsoft" {
-                    // HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D は値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
-                    let direct3d = self.add(id, "Direct3D", Known::All);
-                    for child in DIRECT3D_KEYS {
-                        self.add(direct3d, child, Known::Partial);
+    pub(super) fn root(&mut self, root: Root) -> KeyId {
+        if self.nodes.is_empty() {
+            self.next = MACHINE_ROOT_64.0;
+            for (id, name, vendors) in [(USER_ROOT, "HKEY_CURRENT_USER", &USER_VENDORS[..]), (MACHINE_ROOT, "HKEY_LOCAL_MACHINE", &MACHINE_VENDORS[..])] {
+                let software = self.add_root(id, name, Known::Names);
+                for vendor in vendors {
+                    let key = self.add(software, &units(vendor), Known::Partial);
+                    if id == USER_ROOT && *vendor == "Microsoft" {
+                        let windows = self.add(key, &units("Windows"), Known::Partial);
+                        let current = self.add(windows, &units("CurrentVersion"), Known::Partial);
+                        self.add(current, &units("Uninstall"), Known::Installed);
                     }
-                    windows::add(self, id, &windows::VALUES_32);
+                    if id == MACHINE_ROOT && *vendor == "Microsoft" {
+                        self.add_direct3d(key);
+                        windows::add(self, key, &windows::VALUES_32);
+                    }
                 }
             }
+            windows::add_system(self, MACHINE_ROOT);
+            let software = self.add_root(MACHINE_ROOT_64, "HKEY_LOCAL_MACHINE", Known::Partial);
+            let microsoft = self.add(software, &units("Microsoft"), Known::Partial);
+            windows::add(self, microsoft, &windows::VALUES_64);
+            if let Some(user) = self.node_mut(USER_ROOT) {
+                user.missing = &["HARDWARE"];
+            }
+            for machine in [MACHINE_ROOT, MACHINE_ROOT_64] {
+                super::processor::add(self, machine);
+            }
         }
-        self.nodes.insert(MACHINE_ROOT_64, Node { name: "HKEY_LOCAL_MACHINE".to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
-        let software = self.add(MACHINE_ROOT_64, "Software", Known::Partial);
-        let microsoft = self.add(software, "Microsoft", Known::Partial);
-        windows::add(self, microsoft, &windows::VALUES_64);
+        match root {
+            Root::User => USER_ROOT,
+            Root::Machine => MACHINE_ROOT,
+            Root::Machine64 => MACHINE_ROOT_64,
+        }
+    }
+
+    /// 予め決まったキー `id` と、その下の `software` だけを知っている Software を足す。
+    fn add_root(&mut self, id: KeyId, name: &str, software: Known) -> KeyId {
+        self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[], missing: &[] });
+        self.add(id, &units("Software"), software)
+    }
+
+    /// HKEY_LOCAL_MACHINE\Software\Microsoft の `microsoft` の下に Direct3D を足す。値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
+    ///
+    /// # 契約
+    /// - 前: `microsoft` に Direct3D は無い @caller
+    /// - 後: Direct3D と三つの子を足す @test(sake::guests regopen::the_default_host_matches_windows)
+    /// - 変える: self.nodes, self.next
+    fn add_direct3d(&mut self, microsoft: KeyId) {
+        let direct3d = self.add(microsoft, &units("Direct3D"), Known::All);
+        for child in DIRECT3D_KEYS {
+            self.add(direct3d, &units(child), Known::Partial);
+        }
     }
 
     /// 番号のキー。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキー
     pub(super) fn node(&self, id: KeyId) -> Option<&Node> {
         self.nodes.get(&id)
     }
 
     /// 番号のキー (書き換えられる形)。
-    ///
-    /// # 契約
-    /// - 拒む: 無い (消した) 番号なら `None`
-    /// - 後: 番号のキーを書き換えられる形で返す (自らは変えない)
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
     pub(super) fn node_mut(&mut self, id: KeyId) -> Option<&mut Node> {
         self.nodes.get_mut(&id)
     }
 
     /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。
-    ///
-    /// # 契約
-    /// - 前: `parent` に `name` の子は無い @caller
-    /// - 後: 新しい番号の、何も持たない子のキーの番号
-    /// - 変える: self.nodes, self.next
-    pub(super) fn add(&mut self, parent: KeyId, name: &str, known: Known) -> KeyId {
+    #[flux_rs::spec(fn(&mut Self, KeyId, &[u16], Known) -> KeyId)]
+    pub(super) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
         self.next = self.next.saturating_add(1);
         let id = KeyId(self.next);
-        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
+        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: &[], missing: &[] });
         if let Some(node) = self.nodes.get_mut(&parent) {
             node.children.insert(folded(name), id);
         }
@@ -186,11 +213,6 @@ impl Registry {
     }
 
     /// 子の無いキーを消す。
-    ///
-    /// # 契約
-    /// - 前: `id` は子の無い、根でないキー @caller
-    /// - 後: キーと親からの繋がりを消す
-    /// - 変える: self.nodes
     pub(super) fn remove(&mut self, id: KeyId) {
         let Some(node) = self.nodes.remove(&id) else { return };
         let Some(parent) = node.parent else { return };
@@ -202,24 +224,29 @@ impl Registry {
 
 impl Node {
     /// 名前の値の添字 (大文字と小文字を区別しない)。
-    ///
-    /// # 契約
-    /// - 拒む: 一致する値が無ければ `None`
-    /// - 後: 一致する値の添字
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &str) -> Option<usize>)]
-    pub(super) fn value_index(&self, name: &str) -> Option<usize> {
+    pub(super) fn value_index(&self, name: &[u16]) -> Option<usize> {
         let wanted = folded(name);
         self.values.iter().position(|value| folded(&value.name) == wanted)
     }
 
     /// 名前の値 (大文字と小文字を区別しない)。
+    pub(super) fn named(&self, name: &[u16]) -> Option<&Value> {
+        self.value_index(name).and_then(|index| self.values.get(index))
+    }
+
+    /// 名前の値が無いと答えてよいか (値の全てを知っているか、無いと測った名前)。
     ///
     /// # 契約
-    /// - 拒む: 一致する値が無ければ `None`
-    /// - 後: 一致する値
-    pub(super) fn named(&self, name: &str) -> Option<&Value> {
-        self.value_index(name).and_then(|index| self.values.get(index))
+    /// - 後: 値の全てを知っているキーか、[`Node::absent`] に (大文字と小文字を区別せずに) ある名前なら `true` @test(sake::guests wincurver::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+    pub(super) fn known_absent(&self, name: &[u16]) -> bool {
+        match self.known {
+            Known::All | Known::Values => true,
+            Known::Names | Known::Partial | Known::Installed => {
+                let wanted = folded(name);
+                self.absent.iter().any(|absent| folded(&units(absent)) == wanted)
+            }
+        }
     }
 }

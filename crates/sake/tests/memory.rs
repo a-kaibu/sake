@@ -27,6 +27,11 @@ mod memory {
     use sake_guestmem::backing::{Backing, Filled};
     use sake_guestmem::region::{Region, RegionSource, VecRegion};
 
+    /// 32 ビットの番地で引く側の [`Backing`] (番地の幅を決めるだけ)。
+    fn narrow<'a, 'm>(memory: &'a mut Memory<'m>) -> &'a mut (impl Backing + use<'m>) {
+        memory
+    }
+
     /// 一つの書き込み: どのゲストの頁の、どこから、何バイト (頁 0x10 から 0x11 へ跨ぐこともある)。
     fn write() -> impl Strategy<Value = (usize, u32, usize)> {
         (0usize..4, prop_oneof![0u32..16, 0xFF0u32..0x1000], 1usize..9)
@@ -56,17 +61,17 @@ mod memory {
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();
             for index in &watched {
                 let (page, seen) = pages[*index];
-                let before = memory.watch_epoch();
+                let before = narrow(&mut memory).watch_epoch();
                 memory.watch(sake_guestmem::Page::numbered(page).unwrap());
                 let added = model.insert(seen);
                 // 見張りの集まりが変われば世代が進み、同じ頁を見張り直しても進まない。
-                prop_assert_eq!(memory.watch_epoch() != before, added, "見張り {:#x}", page);
+                prop_assert_eq!(narrow(&mut memory).watch_epoch() != before, added, "見張り {:#x}", page);
             }
             for (at, (index, offset, len)) in writes.into_iter().enumerate() {
                 if at == unwatch_at {
-                    let before = memory.watch_epoch();
-                    memory.unwatch();
-                    prop_assert_eq!(memory.watch_epoch() != before, !model.is_empty(), "外す");
+                    let before = narrow(&mut memory).watch_epoch();
+                    narrow(&mut memory).unwatch();
+                    prop_assert_eq!(narrow(&mut memory).watch_epoch() != before, !model.is_empty(), "外す");
                     model.clear();
                 }
                 let (page, (backing, first)) = pages[index];
@@ -74,20 +79,20 @@ mod memory {
                 // 頁の終わりを越えた分は、0x10 なら 0x11 (同じ実体の次の頁)、ほかは何も無い所。
                 let crosses = u64::from(offset).wrapping_add(u64::try_from(len).unwrap()) > PAGE;
                 let reached: Vec<(BackingId, u64)> = if crosses { vec![(backing, first), (backing, first.wrapping_add(1))] } else { vec![(backing, first)] };
-                let before = memory.watch_epoch();
+                let before = narrow(&mut memory).watch_epoch();
                 let written = memory.write(Va::new(addr), &vec![0xA5; len]);
                 prop_assert_eq!(written.is_ok(), !crosses || page == 0x10, "{:#x} {}", addr, len);
-                let counted = memory.watch_epoch() != before;
+                let counted = narrow(&mut memory).watch_epoch() != before;
                 let expected = written.is_ok() && reached.iter().any(|seen| model.contains(seen));
                 prop_assert_eq!(counted, expected, "{:#x} {} 見張り {:?}", addr, len, model);
             }
             // 実体を回収すると、その実体の頁を見張っていたときだけ世代が進む。
-            let before = memory.watch_epoch();
+            let before = narrow(&mut memory).watch_epoch();
             let (_, (reclaimed, _)) = pages[reclaim];
             prop_assert!(layout.backings.remove(reclaimed).is_ok(), "置いた実体を回収できない");
-            let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+            let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
             let held = model.iter().any(|(owner, _)| *owner == reclaimed);
-            prop_assert_eq!(memory.watch_epoch() != before, held, "回収 {:?} 見張り {:?}", reclaimed, model);
+            prop_assert_eq!(narrow(&mut memory).watch_epoch() != before, held, "回収 {:?} 見張り {:?}", reclaimed, model);
         }
     }
 
@@ -136,13 +141,13 @@ mod memory {
             };
             // 頁の対応と保護 (mapping) は、いつも頁の世代の map と同じ (統括は内容を数えずに対応だけを確かめる)。
             let generations = |layout: &mut Layout| -> Result<(Option<sake_guestmem::backing::Stamp>, Vec<sake_guestmem::backing::Generation>), TestCaseError> {
-                let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+                let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                 let pages: Vec<sake_guestmem::Page> = SEEN.iter().map(|page| sake_guestmem::Page::numbered(*page).unwrap()).collect();
                 let generations: Vec<sake_guestmem::backing::Generation> = pages.iter().map(|page| memory.generation(*page)).collect();
                 let mappings: Vec<sake_guestmem::backing::MapId> = pages.iter().map(|page| memory.mapping(*page)).collect();
                 let maps: Vec<sake_guestmem::backing::MapId> = generations.iter().map(|generation| generation.map).collect();
                 prop_assert_eq!(mappings, maps, "頁の対応と保護が頁の世代の map と違う");
-                Ok((memory.stamp(), generations))
+                Ok((narrow(&mut memory).stamp(), generations))
             };
             // 印が前のどれかと同じなら、全ての頁の世代もその時と同じ (統括は印が同じ間は世代を数え直さない)。
             let mut stamps: Vec<(sake_guestmem::backing::Stamp, Vec<sake_guestmem::backing::Generation>)> = Vec::new();
@@ -470,18 +475,18 @@ mod memory {
             let mut layout = layout(region);
             let (page, _) = layout.pages[index];
             let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region).with_blocks(base);
-            memory.missed(page << 12, false);
-            prop_assert_eq!(memory.fast().map(|fast| fast.region), base);
+            narrow(&mut memory).missed(page << 12, false);
+            prop_assert_eq!(narrow(&mut memory).fast().map(|fast| fast.region), base);
             // 同じ表のまま、番地を渡さずに作り直したアクセスは速い経路を開かない。
-            let plain = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
-            prop_assert!(plain.fast().is_none());
+            let mut plain = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+            prop_assert!(narrow(&mut plain).fast().is_none());
         }
     }
 
     /// 表の全ての項目の写し。
     fn whole(memory: &Memory<'_>) -> Vec<u8> {
         let mut out = vec![0; sake_guestmem::tlb::TLB_WORDS.checked_mul(4).unwrap()];
-        assert!(memory.fast().unwrap().table.copy_to(&mut out));
+        assert!(Backing::<u32, sake_guestmem::Page>::fast(memory).unwrap().table.copy_to(&mut out));
         out
     }
 
@@ -505,18 +510,18 @@ mod memory {
                 if change == 1 {
                     memory.protect_code(sake_guestmem::Page::numbered(SEEN[other]).unwrap());
                 } else if change == 2 {
-                    memory.release_code();
+                    narrow(&mut memory).release_code();
                 }
                 let addr = SEEN[page] << 12;
-                if memory.fast().is_none() {
-                    memory.missed(addr, write);
+                if narrow(&mut memory).fast().is_none() {
+                    narrow(&mut memory).missed(addr, write);
                 }
                 for again in [false, true] {
                     let mut copy = whole(&memory);
-                    let filled = memory.missed(addr, write);
+                    let filled = narrow(&mut memory).missed(addr, write);
                     if let Filled::Only(slot) = filled {
                         let at = usize::try_from(slot).unwrap().checked_mul(12).unwrap();
-                        prop_assert!(memory.fast().unwrap().table.copy_entry(slot, copy[at..].first_chunk_mut().unwrap()));
+                        prop_assert!(narrow(&mut memory).fast().unwrap().table.copy_entry(slot, &mut copy[at..at.strict_add(12)]));
                         prop_assert_eq!(copy, whole(&memory));
                     }
                     prop_assert!(!again || matches!(filled, Filled::Only(_)), "二度目の載せが {:?}", filled);

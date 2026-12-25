@@ -15,14 +15,15 @@ use alloc::vec::Vec;
 
 use sake_cpu::inst::Atomicity;
 
-use crate::ir::{Bin, Block, Effect, EffectId, Node, Step, Value};
+use crate::ir::{Bin, Block, EffectId, Kind, Lanes, Node, Step, Value};
+use crate::isa::{Action, Isa, Read};
 
 /// 重複した読み出しを除いたブロック。約束の成り立たないブロックは、そのまま返す。
 ///
 /// # 契約
 /// - 後: 前の読み出しと同じ番地・同じ幅の読み出しで、間に書き込みも不可分な命令も無いものを前の値で置き換え、その作用を除いたブロック (値の番号は変えない)。約束の成り立たないブロックはそのまま @test(deduplicated_loads_match_the_reference) @test(dedupe_loads_is_equivalent_on_stack_blocks) @test(deduplication_does_not_reuse_a_load_across_a_locked_instruction)
 #[must_use]
-pub fn dedupe_loads(block: &Block) -> Block {
+pub fn dedupe_loads<M: Isa>(block: &Block<M>) -> Block<M> {
     dedupe_loads_changed(block).unwrap_or_else(|| block.clone())
 }
 
@@ -33,51 +34,43 @@ pub fn dedupe_loads(block: &Block) -> Block {
 /// - 拒む: 読み出しが二つ未満、約束の成り立たないブロック、除く読み出しが無いブロックは `None`
 /// - 後: dedupe_loads と同じに読み出しを除いたブロックで、作用の数は元より少ない @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(malformed_blocks_are_refused)
 #[must_use]
-pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
-    if block.effects.iter().filter(|effect| matches!(effect, Effect::Load { .. })).take(2).count() < 2 || !block.well_formed() {
+pub fn dedupe_loads_changed<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
+    if !possibly_repeated_read(&block.effects) || !block.well_formed() {
         return None;
     }
-    // 読み出しの作用 k の値の位置。
-    let load_node = |k: usize| EffectId::at(k).and_then(|k| block.nodes.iter().position(|node| *node == Node::Load(k)));
+    // 読み出しの作用から、その値を一度だけ索引にする。検査済みなので同じ作用の値は二つない。
+    let mut loaded = alloc::vec![None; block.effects.len()];
+    for (at, node) in block.nodes.iter().enumerate() {
+        if let Node::Load(k) = *node {
+            *loaded.get_mut(k.index())? = Some(Value::at(at)?);
+        }
+    }
+    let load_node = |k: usize| loaded.get(k).copied().flatten();
     // 作用ごとに、同じ値を返す前の読み出し (除く作用) か、残す作用か。
     let mut same: Vec<Option<usize>> = alloc::vec![None; block.effects.len()];
-    let mut known: Vec<(usize, Value, u32)> = Vec::new();
-    // 検査済みの作用範囲は順に並び、重ならない。空の LOCK には作用が無い。
+    let mut known: Vec<(usize, Read)> = Vec::new();
+    // 検査済みの作用範囲は順に並び、重ならない。
     for step in &block.steps {
         let first = usize::try_from(step.first).ok()?;
-        let end = usize::try_from(step.end).ok()?;
-        let effects = block.effects.get(first..end)?;
+        let effects = block.effects_of(step)?;
         if step.atomicity == Atomicity::Locked {
-            // バリア: 前の読み出しを忘れ、この命令の読み出しも覚えない。
-            if !effects.is_empty() {
-                known.clear();
-            }
+            // バリア (Arm64 の壁の命令のように、作用が無くても): 前の読み出しを忘れ、この命令の読み出しも覚えない。
+            known.clear();
             continue;
         }
         for (offset, effect) in effects.iter().enumerate() {
             let k = first.saturating_add(offset);
-            match *effect {
-                Effect::Load { width, addr } => {
-                    let found = known.iter().find(|(_, at, w)| *at == addr && *w == width.bytes()).map(|(j, _, _)| *j);
-                    match found {
-                        Some(j) => {
-                            if let Some(slot) = same.get_mut(k) {
-                                *slot = Some(j);
-                            }
-                        }
-                        None => {
-                            if load_node(k).is_some() {
-                                known.push((k, addr, width.bytes()));
-                            }
-                        }
+            if let Some(read) = effect.read() {
+                if let Some((earlier, _)) = known.iter().find(|(_, known)| *known == read) {
+                    if let Some(slot) = same.get_mut(k) {
+                        *slot = Some(*earlier);
                     }
+                } else if load_node(k).is_some() {
+                    known.push((k, read));
                 }
-                // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる (x87 の命令の書き込みも)。
-                Effect::Store { .. } | Effect::StoreWide { .. } => known.clear(),
-                Effect::X87(step) if step.writes() => known.clear(),
-                // 例外と XMM の作用と書かない x87 の作用はメモリを変えない。
-                // 広い読み出しは除かない (欄の読み出しが続く)。
-                Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => {}
+            } else if effect.writes_memory() {
+                // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる。
+                known.clear();
             }
         }
     }
@@ -91,11 +84,8 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
         if same.get(k).copied().flatten().is_some() {
             continue;
         }
-        // 欄の読み出しは、番号を付け直した広い読み出しを指す (広い読み出しは除かないので必ず残る)。
-        effects.push(match *effect {
-            Effect::LoadLane { of, lane } => Effect::LoadLane { of: renumber.renumbered(of)?, lane },
-            other @ (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. } | Effect::LoadWide { .. } | Effect::StoreWide { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_)) => other,
-        });
+        // 作用が指す前の作用 (欄の読み出しの広い読み出し) は除かないので必ず残る。
+        effects.push(effect.renumber(|of| renumber.renumbered(of))?);
     }
     let mut steps = Vec::with_capacity(block.steps.len());
     for step in &block.steps {
@@ -105,25 +95,54 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
     for node in &block.nodes {
         nodes.push(match *node {
             Node::Load(k) => match same.get(k.index()).copied().flatten() {
-                // 前の読み出しの値と同じ: 0 を足した値にする (値の番号を変えずに置き換える)。
+                // 前の読み出しの値と同じ: 自分との和 (OR) にする (値の番号を変えずに置き換える)。
                 Some(j) => {
-                    let earlier = Value::at(load_node(j)?)?;
-                    Node::Bin(Bin::Or, earlier, earlier)
+                    let earlier = load_node(j)?;
+                    match block.effects.get(k.index())?.kind() {
+                        Kind::Word => Node::Bin(Bin::Or, earlier, earlier),
+                        Kind::Vector => Node::Packed(M::Lanes::same(earlier)?),
+                    }
                 }
                 None => Node::Load(renumber.renumbered(k)?),
             },
-            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => *node,
+            Node::Const(_) | Node::Input(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => *node,
         });
     }
     Some(Block { start: block.start, end: block.end, nodes, effects, steps, stop: block.stop })
 }
 
+/// 作用列に重複しうる読み出しがあるか。検査前の軽い判定なので、LOCK は無視し、
+/// 読み出しの番地と幅を 64 ビットの表に混ぜる。衝突は真になるが、同じ読み出しを逃さない。
+/// 偽なら、元の検査後の走査でも除く読み出しはない。
+fn possibly_repeated_read<E: Action>(effects: &[E]) -> bool {
+    let mut seen = 0u64;
+    for effect in effects {
+        if let Some(read) = effect.read() {
+            let mix = read.addr.0.wrapping_mul(0x9E37_79B9).wrapping_add(read.bytes.wrapping_mul(0x85EB_CA6B));
+            let bit = 1u64 << (mix >> 26);
+            if seen & bit != 0 {
+                return true;
+            }
+            seen |= bit;
+        } else if effect.writes_memory() {
+            seen = 0;
+        }
+    }
+    false
+}
+
+
 /// 読み出しを除いた後の作用の新しい番号。新しい番号はここだけが作る。
 struct Renumber {
-    /// 元の作用ごとの新しい番号 (除いた作用は `None`)。
-    slots: Vec<Option<EffectId>>,
+    /// 元の作用ごとに、その直前までに残す作用の数と、この作用を残すか。
+    slots: Vec<Rank>,
     /// 残す作用の数。
     kept: usize,
+}
+
+struct Rank {
+    before: EffectId,
+    kept: bool,
 }
 
 impl Renumber {
@@ -134,15 +153,13 @@ impl Renumber {
     /// - 後: 元の作用ごとに、残すなら前から数えた新しい番号、除くなら `None` @test(deduplicated_loads_match_the_reference)
     ///
     /// 篩型で絞らない: 列はどの長さでも
-    #[flux_rs::spec(fn(&[Option<usize>]) -> Option<Renumber>)]
     fn keeping(same: &[Option<usize>]) -> Option<Renumber> {
         let mut slots = Vec::with_capacity(same.len());
         let mut kept = 0usize;
         for removed in same {
-            if removed.is_some() {
-                slots.push(None);
-            } else {
-                slots.push(Some(EffectId::at(kept)?));
+            let keep = removed.is_none();
+            slots.push(Rank { before: EffectId::at(kept)?, kept: keep });
+            if keep {
                 kept = kept.checked_add(1)?;
             }
         }
@@ -156,21 +173,76 @@ impl Renumber {
     /// - 後: 元の作用 `old` の新しい番号 @test(deduplicated_loads_match_the_reference)
     ///
     /// 篩型で絞らない: 番号はどの値でも (列の外は拒む)
-    #[flux_rs::spec(fn(&Renumber, EffectId) -> Option<EffectId>)]
     fn renumbered(&self, old: EffectId) -> Option<EffectId> {
-        self.slots.get(old.index()).copied().flatten()
+        let rank = self.slots.get(old.index())?;
+        rank.kept.then_some(rank.before)
     }
 
     /// 元の位置 `end` より前に残す作用の数 (命令の作用の範囲の付け直し)。列の長さを越える位置や 32 ビットに収まらない数は `None`。
     ///
     /// # 契約
     /// - 拒む: 列の長さを越える位置なら `None`
-    /// - 後: 元の位置 `end` より前に残す作用の数 @test(deduplicated_loads_match_the_reference)
+    /// - 後: 元の位置 `end` より前に残す作用の数 @test(deduplicated_loads_match_the_reference) @test(every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan)
     ///
     /// 篩型で絞らない: 位置はどの値でも (列の外は拒む)
-    #[flux_rs::spec(fn(&Renumber, u32) -> Option<u32>)]
     fn kept_before(&self, end: u32) -> Option<u32> {
-        let before = self.slots.get(..EffectId(end).index())?;
-        u32::try_from(before.iter().filter(|slot| slot.is_some()).count()).ok()
+        let at = EffectId(end).index();
+        if at == self.slots.len() {
+            u32::try_from(self.kept).ok()
+        } else {
+            self.slots.get(at).map(|rank| rank.before.0)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 64 個の欄の衝突、異なる幅・番地、書き込みで忘れる境界。
+    #[test]
+    fn preflight_only_skips_impossible_repeats() {
+        use crate::ir::Effect;
+        use sake_cpu::Width;
+        let load = |addr| Effect::Load { addr: Value(addr), width: Width::W32 };
+        let store = Effect::Store { addr: Value(1), value: Value(0), width: Width::W32 };
+        let narrow = Effect::Load { addr: Value(0), width: Width::W8 };
+        assert!(!possibly_repeated_read(&[load(0), narrow]));
+        assert!(possibly_repeated_read(&[load(0), narrow, load(0)]));
+        assert!(!possibly_repeated_read(&[load(0), store, load(0)]));
+        assert!(possibly_repeated_read(&[load(0), store, load(0), load(0)]));
+        assert!(!possibly_repeated_read(&[load(0), load(1)]));
+        assert!(!possibly_repeated_read(&[load(0), load(1), load(2)]));
+        // 65 個の異なる番地は必ず衝突する。衝突は詳しい検査を呼ぶだけで、読み出しの除去を決めない。
+        let many: Vec<_> = (0..65).map(load).collect();
+        assert!(possibly_repeated_read(&many));
+        for n in 0..64 {
+            let mut effects: Vec<_> = (0..n).map(load).collect();
+            assert!(!possibly_repeated_read(&[load(n), store, load(n)]));
+            effects.extend([load(n), load(n)]);
+            assert!(possibly_repeated_read(&effects));
+        }
+    }
+
+    /// 小さい除去の全組合せを、従来の先頭から数える方法と照合する。
+    #[test]
+    fn every_small_removal_mask_has_the_same_ranks_as_a_prefix_scan() {
+        for len in 0..=8u32 {
+            for mask in 0u16..1u16.checked_shl(len).unwrap() {
+                let same: Vec<_> = (0..len).map(|at| ((mask.checked_shr(at).unwrap()) & 1 != 0).then_some(0)).collect();
+                let ranks = Renumber::keeping(&same).unwrap();
+                let mut kept = 0;
+                for (at, removed) in same.iter().enumerate() {
+                    let old = EffectId::at(at).unwrap();
+                    assert_eq!(ranks.kept_before(old.0), Some(kept));
+                    assert_eq!(ranks.renumbered(old), removed.is_none().then_some(EffectId(kept)));
+                    kept = kept.checked_add(u32::from(removed.is_none())).unwrap();
+                }
+                assert_eq!(ranks.kept_before(len), Some(kept));
+                assert_eq!(ranks.kept, usize::try_from(kept).unwrap());
+                assert_eq!(ranks.kept_before(u32::MAX), None);
+                assert_eq!(ranks.renumbered(EffectId(u32::MAX)), None);
+            }
+        }
     }
 }

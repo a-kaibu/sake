@@ -10,6 +10,7 @@
 //! Global と Local の違いは、捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)、DDE の
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
+use crate::win::args::{DataLength, Flags, Hglobal};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -76,7 +77,6 @@ impl Family {
     /// - 後: 組の捨てられる印の値 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn discardable(self) -> u32 {
         match self {
             Family::Global => 0x0100,
@@ -90,7 +90,6 @@ impl Family {
     /// - 後: 動かせる・0 で埋める・変えるだけ・捨てられる印と、Global なら DDE の共有の印 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> u32)]
     const fn known(self) -> u32 {
         let shared = match self {
             Family::Global => DDESHARE,
@@ -100,9 +99,6 @@ impl Family {
     }
 
     /// 組の関数の名前。
-    ///
-    /// # 契約
-    /// - 後: Global なら `global`、Local なら `local`
     const fn name(self, global: &'static str, local: &'static str) -> &'static str {
         match self {
             Family::Global => global,
@@ -133,7 +129,6 @@ impl Moveable {
     /// - 後: 使用中 1、動かせる 2、捨てられる 4、捨てた 8、DDE の共有 0x8000、ビット 16 から鍵の数 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self) -> u32)]
     fn entry(self) -> u32 {
         let mut flags = 0x1 | 0x2 | u32::from(self.locks) << 16;
         if self.discardable {
@@ -154,7 +149,6 @@ impl Moveable {
     /// - 後: 鍵の数、捨てられる印 (組の値)、捨てた 0x4000、Global なら DDE の共有 0x2000 @test(sake::guests globalmem::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Self, Family) -> u32)]
     fn flags(self, family: Family) -> u32 {
         let mut flags = u32::from(self.locks);
         if self.discardable {
@@ -194,7 +188,6 @@ enum Target {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Target, End>)]
 fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
     if let Some(found) = ctx.dll().globals.moveable.get(&handle) {
         return Ok(Target::Moveable(*found));
@@ -424,7 +417,6 @@ fn handle_of(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, pointer: u32) -> R
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, Family, u32) -> Result<Reply, End>)]
 fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     let api = family.name("GlobalSize", "LocalSize");
     match target(ctx, api, handle)? {
@@ -442,7 +434,6 @@ fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Repl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, Family, u32) -> Result<Reply, End>)]
 fn flags(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     match target(ctx, family.name("GlobalFlags", "LocalFlags"), handle)? {
         Target::Fixed => Ok(Reply::Return(0)),
@@ -480,24 +471,150 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
     Ok(Reply::Return(0))
 }
 
-/// 動かせるブロックの中身の場所と頼まれた大きさ (CreateStreamOnHGlobal の流れが読む)。
+/// 手の指すブロックの中身の場所と大きさ (クリップボードが読み書きする)。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手 (固定のブロックを含む)、捨てたブロックなら `End` (Windows で測っていない)
-/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: [`target`] の拒む手、捨てたブロックなら `End`
+/// - 後: 固定のブロックか動かせるブロックの、中身の場所と頼まれた大きさ @test(sake::guests clipboard::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<(u32, u32), End>)]
-pub(in crate::win) fn moveable_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+pub(in crate::win) fn block_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+    let block = contents(ctx, api, handle)?;
+    if block.at == 0 { Err(unsupported(api, Kernel32Case::DiscardedMoveableBlock)) } else { Ok((block.at, block.size)) }
+}
+
+/// 手が動かせるブロックか。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒む手なら `End`
+/// - 後: 動かせるブロックなら真、固定のブロックなら偽 @test(sake::guests clipboard::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(in crate::win) fn is_moveable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<bool, End> {
     match target(ctx, api, handle)? {
-        Target::Moveable(Moveable { data: Some(data), size, .. }) => Ok((data, size)),
-        Target::Moveable(Moveable { data: None, .. }) => Err(unsupported(api, Kernel32Case::DiscardedMoveableBlock)),
-        Target::Fixed => Err(unsupported(api, Kernel32Case::FixedBlock)),
+        Target::Fixed => Ok(false),
+        Target::Moveable(_) => Ok(true),
     }
 }
 
-/// 動かせるブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
+/// `bytes` バイトの動かせるブロックを `GlobalAlloc(GMEM_MOVEABLE)` と同じく取る。
+///
+/// # 契約
+/// - 拒む: ヒープを足す途中で止まれば `End`
+/// - 後: 手と中身の場所。取れなければ `None` (最後のエラーは ERROR_NOT_ENOUGH_MEMORY) @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`alloc`] と同じ
+///
+/// 篩型で絞らない: 大きさはどの値でも (取れなければ `None`)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<(u32, u32)>, End>)]
+pub(in crate::win) fn alloc_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, bytes: u32) -> Result<Option<(u32, u32)>, End> {
+    match alloc(ctx, Family::Global, MOVEABLE, bytes)? {
+        Reply::Return(0) => Ok(None),
+        Reply::Return(handle) => block_contents(ctx, api, handle).map(|(at, _)| Some((handle, at))),
+        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => Err(crate::win::state("GlobalAlloc の答え")),
+    }
+}
+
+/// 流れ (CreateStreamOnHGlobal) が読み書きするブロックの今の中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct Contents {
+    /// 中身の場所。捨てたブロック (大きさ 0) なら 0。
+    pub(in crate::win) at: u32,
+    /// 頼まれた大きさ。
+    pub(in crate::win) size: u32,
+    /// GlobalLock と GlobalUnlock で挟むと最後のエラーが 0 になるか (鍵の無い動かせるブロックだけ)。
+    pub(in crate::win) resets_error: bool,
+}
+
+/// 手 `handle` のブロックの今の中身 (GlobalLock で借りる場所と GlobalSize の大きさ)。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒む手なら `End`
+/// - 後: 中身の場所と頼まれた大きさ (捨てたブロックは 0 と 0)、鍵を掛けて外すと最後のエラーを 0 にするか。鍵の数は変えない @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+pub(in crate::win) fn contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Contents, End> {
+    match target(ctx, api, handle)? {
+        Target::Moveable(block) => Ok(Contents { at: block.data.unwrap_or(0), size: block.size, resets_error: block.locks == 0 }),
+        Target::Fixed => {
+            let size = heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?;
+            Ok(Contents { at: handle, size, resets_error: false })
+        }
+    }
+}
+
+/// 中身の無い動かせるブロック (CreateStreamOnHGlobal が NULL の代わりに作る `GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, 0)`)。
+///
+/// # 契約
+/// - 拒む: [`alloc`] の拒むものと、取れないときは `End`
+/// - 後: 捨てた印の付いた、DDE の共有の印のブロックの手 @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`alloc`] と同じ
+///
+/// 篩型で絞らない: 整数を受け取らず、返す手はどの値でも (載せるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str) -> Result<u32, End>)]
+pub(in crate::win) fn alloc_empty(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<u32, End> {
+    handle_in(api, alloc(ctx, Family::Global, MOVEABLE | DDESHARE, 0)?)
+}
+
+/// 手 `handle` のブロックを `bytes` バイトにする (`GlobalReAlloc(handle, bytes, GMEM_MOVEABLE | GMEM_ZEROINIT)`)。
+///
+/// # 契約
+/// - 拒む: [`re_alloc`] の拒むものと、取れないとき (Windows で測っていない) は `End`
+/// - 後: 伸縮した後の手。伸びた所は 0 @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`re_alloc`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32) -> Result<u32, End>)]
+pub(in crate::win) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, bytes: u32) -> Result<u32, End> {
+    target(ctx, api, handle)?;
+    handle_in(api, re_alloc(ctx, Family::Global, handle, bytes, MOVEABLE | ZEROINIT)?)
+}
+
+/// 確保と伸縮の答えの手。
+fn handle_in(api: &'static str, reply: Reply) -> Result<u32, End> {
+    match reply {
+        Reply::Return(0) => Err(unsupported(api, Kernel32Case::StreamBlockUnavailable)),
+        Reply::Return(handle) => Ok(handle),
+        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => {
+            Err(crate::win::state("ブロックの確保が手でない答えを返した"))
+        }
+    }
+}
+
+/// `GlobalLock` と同じに固定して中身の場所を答える (gdi32 の CreateDIBPatternBrush)。
+///
+/// # 契約
+/// - 拒む: [`lock`] と同じ
+/// - 後: [`lock`] (Global の組) の返す場所 @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`lock`] と同じ
+///
+/// 篩型で絞らない: ハンドルはどの値でも ([`target`] が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<u32, End>)]
+pub(in crate::win) fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<u32, End> {
+    let Reply::Return(at) = lock(ctx, Family::Global, handle)? else { return Err(crate::win::state("GlobalLock の答え")) };
+    Ok(at)
+}
+
+/// `GlobalUnlock` と同じに放す (gdi32 の CreateDIBPatternBrush)。
+///
+/// # 契約
+/// - 拒む: [`unlock`] と同じ
+/// - 後: [`unlock`] (Global の組) @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`unlock`] と同じ
+///
+/// 篩型で絞らない: ハンドルはどの値でも ([`target`] が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<(), End>)]
+pub(in crate::win) fn unlocked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32) -> Result<(), End> {
+    unlock(ctx, Family::Global, handle).map(|_| ())
+}
+
+/// ブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
 ///
 /// # 契約
 /// - 拒む: [`target`] の拒む手なら `End`
@@ -507,199 +624,103 @@ pub(in crate::win) fn moveable_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'stat
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
-pub(in crate::win) fn free_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(), End> {
+pub(in crate::win) fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(), End> {
     target(ctx, api, handle)?;
     free(ctx, Family::Global, handle).map(|_| ())
 }
 
-/// # 契約
-/// - 拒む: [`alloc`] と同じ
-/// - 後: [`alloc`] (Global の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`alloc`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> Result<Reply, End> {
-    alloc(ctx, Family::Global, flags, bytes)
+/// [`alloc`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength)) -> Result<Reply, End>)]
+fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, DataLength)) -> Result<Reply, End> {
+    alloc(ctx, Family::Global, flags.0, bytes.0)
 }
 
-/// # 契約
-/// - 拒む: [`alloc`] と同じ
-/// - 後: [`alloc`] (Local の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`alloc`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> Result<Reply, End> {
-    alloc(ctx, Family::Local, flags, bytes)
+/// [`alloc`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength)) -> Result<Reply, End>)]
+fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, DataLength)) -> Result<Reply, End> {
+    alloc(ctx, Family::Local, flags.0, bytes.0)
 }
 
-/// # 契約
-/// - 拒む: [`re_alloc`] と同じ
-/// - 後: [`re_alloc`] (Global の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`re_alloc`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn global_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    re_alloc(ctx, Family::Global, handle, bytes, flags)
+/// [`re_alloc`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal, DataLength, Flags)) -> Result<Reply, End>)]
+fn global_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (Hglobal, DataLength, Flags)) -> Result<Reply, End> {
+    re_alloc(ctx, Family::Global, handle.0, bytes.0, flags.0)
 }
 
-/// # 契約
-/// - 拒む: [`re_alloc`] と同じ
-/// - 後: [`re_alloc`] (Local の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`re_alloc`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn local_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    re_alloc(ctx, Family::Local, handle, bytes, flags)
+/// [`re_alloc`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal, DataLength, Flags)) -> Result<Reply, End>)]
+fn local_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (Hglobal, DataLength, Flags)) -> Result<Reply, End> {
+    re_alloc(ctx, Family::Local, handle.0, bytes.0, flags.0)
 }
 
-/// # 契約
-/// - 拒む: [`lock`] と同じ
-/// - 後: [`lock`] (Global の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`lock`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    lock(ctx, Family::Global, handle)
+/// [`lock`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    lock(ctx, Family::Global, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`lock`] と同じ
-/// - 後: [`lock`] (Local の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`lock`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    lock(ctx, Family::Local, handle)
+/// [`lock`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    lock(ctx, Family::Local, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`unlock`] と同じ
-/// - 後: [`unlock`] (Global の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`unlock`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    unlock(ctx, Family::Global, handle)
+/// [`unlock`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    unlock(ctx, Family::Global, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`unlock`] と同じ
-/// - 後: [`unlock`] (Local の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`unlock`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    unlock(ctx, Family::Local, handle)
+/// [`unlock`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    unlock(ctx, Family::Local, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`handle_of`] と同じ
-/// - 後: [`handle_of`] (Global の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`handle_of`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<Reply, End> {
-    handle_of(ctx, Family::Global, pointer)
+/// [`handle_of`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn global_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> Result<Reply, End> {
+    handle_of(ctx, Family::Global, pointer.get())
 }
 
-/// # 契約
-/// - 拒む: [`handle_of`] と同じ
-/// - 後: [`handle_of`] (Local の組)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`handle_of`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<Reply, End> {
-    handle_of(ctx, Family::Local, pointer)
+/// [`handle_of`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> Result<Reply, End> {
+    handle_of(ctx, Family::Local, pointer.get())
 }
 
-/// # 契約
-/// - 拒む: [`size`] と同じ
-/// - 後: [`size`] (Global の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    size(ctx, Family::Global, handle)
+/// [`size`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    size(ctx, Family::Global, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`size`] と同じ
-/// - 後: [`size`] (Local の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    size(ctx, Family::Local, handle)
+/// [`size`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    size(ctx, Family::Local, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`flags`] と同じ
-/// - 後: [`flags`] (Global の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    flags(ctx, Family::Global, handle)
+/// [`flags`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    flags(ctx, Family::Global, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`flags`] と同じ
-/// - 後: [`flags`] (Local の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    flags(ctx, Family::Local, handle)
+/// [`flags`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    flags(ctx, Family::Local, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`free`] と同じ
-/// - 後: [`free`] (Global の組)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn global_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    free(ctx, Family::Global, handle)
+/// [`free`] (Global の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn global_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    free(ctx, Family::Global, handle.0)
 }
 
-/// # 契約
-/// - 拒む: [`free`] と同じ
-/// - 後: [`free`] (Local の組)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn local_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    free(ctx, Family::Local, handle)
+/// [`free`] (Local の組)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+fn local_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
+    free(ctx, Family::Local, handle.0)
 }

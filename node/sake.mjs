@@ -9,11 +9,14 @@
 // (chain.rs の call) で JavaScript を通らずに呼ぶ: 呼び口が状態の記憶 (abi.rs の STATE_LEN バイト) をブロックの記憶へ
 // 写してから表 blocks の run を呼び、返った後に写し戻す。つなぎの表 (abi.rs の LINK_SLOTS 欄の funcref の表) と
 // 欄の印 (状態の記憶の LINK_TAGS から) は jit_link が置き、jit_unlink が全て空にする。
+//
+// 状態の記憶・つなぎの表・受け口は番地の幅ごとに一組 (makeSide) あり、実行器が作られるときに自分の組を選ぶ
+// (jit_narrow は load が作った 32 ビットの組、jit_wide はその CPU のための新しい 64 ビットの組)。
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-const STATE_LEN = 444;
 const SCRATCH = 64;
 const RUNNING = 96;
 const LINK_SLOTS = 4096;
@@ -143,14 +146,10 @@ export class Sake {
     this.liveBytes = 0;
     this.peakBytes = 0;
     this.sleeper = new Int32Array(new SharedArrayBuffer(4));
-    this.stateMemory = new WebAssembly.Memory({ initial: 1 });
-    this.stateWords = new Int32Array(this.stateMemory.buffer, 0, STATE_LEN / 4);
-    this.tags = new Int32Array(this.stateMemory.buffer, LINK_TAGS, LINK_SLOTS);
-    this.links = new WebAssembly.Table({ element: "anyfunc", initial: LINK_SLOTS, maximum: LINK_SLOTS });
     // ブロックの run を番号の欄に置く表 (つなぎの module の呼び口が引く。jit_instantiate が伸ばす)。
     this.blockTable = new WebAssembly.Table({ element: "anyfunc", initial: 0 });
     // sake_node.wasm の import jit_call は中継ぎの module (TRAMPOLINE) の export。中継ぎは表 callers の欄 0 を
-    // 呼ぶ。sake_node.wasm を作るより後にしか作れないつなぎの module の呼び口を、load がそこに置く。
+    // 呼ぶ。sake_node.wasm を作るより後にしか作れないつなぎの module の呼び口を、useSide がそこに置く。
     this.callers = new WebAssembly.Table({ element: "anyfunc", initial: 1, maximum: 1 });
     this.trampoline = new WebAssembly.Instance(new WebAssembly.Module(TRAMPOLINE), { env: { callers: this.callers } });
     // 関数を置いた欄 (jit_unlink が空にする)。
@@ -230,7 +229,8 @@ export class Sake {
       for (const unit of wtf8Units(name)) folded += String.fromCharCode(foldUnit(unit));
       return folded;
     };
-    this.blockImports = this.makeBlockImports();
+    this.narrow = this.makeNarrowSide();
+    this.useSide(this.narrow);
     const ready = process.hrtime.bigint();
     this.loadNanos = ready - started;
     this.loadReadNanos = read - started;
@@ -242,9 +242,9 @@ export class Sake {
   // ブロックの import は受け口の module (crates/sake-wasm/src/adapter.rs) の export。受け口は
   // sake_node.wasm の export を直に呼ぶので、演算と 1・2・4 バイトのメモリのアクセスは
   // JavaScript を通らない。それ以外の長さの読み書きだけが load_block・store_block に来る。
-  makeBlockImports() {
+  makeNarrowSide() {
     const exports = this.exports;
-    const state = this.stateMemory;
+    const state = new WebAssembly.Memory({ initial: 1 });
     const block = (load) => (addr, len) => {
       const scratch = new Uint8Array(state.buffer, SCRATCH, SCRATCH_LEN);
       if (len > SCRATCH_LEN) return -1;
@@ -255,20 +255,35 @@ export class Sake {
       return status;
     };
     const len = exports.sake_jit_adapter();
-    const adapter = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(exports.sake_output(), len)), {
+    const adapter = new WebAssembly.Module(this.bytes(exports.sake_output(), len));
+    const chainLen = exports.sake_jit_chain();
+    const chain = new WebAssembly.Module(this.bytes(exports.sake_output(), chainLen));
+    return this.makeSide(state, adapter, chain, { load_block: block(true), store_block: block(false) }, 1);
+  }
+
+  // 番地の幅ごとの一組。`adapter` は受け口の module、`chain` はつなぎの module、`blocks` は受け口が env から import する関数、
+  // `tagWords` は欄の印の 4 バイトの語の数 (32 ビットなら 1、64 ビットなら 2)。
+  makeSide(state, adapterModule, chainModule, blocks, tagWords) {
+    const guest = this.memory;
+    const links = new WebAssembly.Table({ element: "anyfunc", initial: LINK_SLOTS, maximum: LINK_SLOTS });
+    const adapter = new WebAssembly.Instance(adapterModule, {
       // 受け口の sake.jit_* は sake_node.wasm の export の sake_jit_* (演算ごとの口、jit_load・jit_store・jit_high)。
-      sake: Object.fromEntries(Object.entries(exports).filter(([name]) => name.startsWith("sake_jit_")).map(([name, f]) => [name.slice("sake_".length), f])),
-      env: { state, load_block: block(true), store_block: block(false) },
+      sake: Object.fromEntries(Object.entries(this.exports).filter(([name]) => name.startsWith("sake_jit_")).map(([name, f]) => [name.slice("sake_".length), f])),
+      env: { state, guest, ...blocks },
     });
     // つなぎの表を import するのはつなぎの module (crates/sake-wasm/src/chain.rs) だけ。ブロックはその
     // chain を import する (表を import する Instance が多いと、V8 の Instance と Table.set が重くなる)。
-    const chainLen = exports.sake_jit_chain();
-    const chain = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(exports.sake_output(), chainLen)), { env: { state, guest: this.memory, links: this.links, blocks: this.blockTable } });
-    this.callers.set(0, chain.exports.call);
-    this.warmBlock = chain.exports.warm;
+    const chain = new WebAssembly.Instance(chainModule, { env: { state, guest, links, blocks: this.blockTable } });
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
     // その中の表と領域を直に読み書きする。
-    return { env: { state, guest: this.memory, chain: chain.exports.chain, flags: chain.exports.flags, ...adapter.exports } };
+    const imports = { env: { state, guest, chain: chain.exports.chain, flags: chain.exports.flags, ...adapter.exports } };
+    return { imports, links, call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
+  }
+
+  // 次からのブロックの読み込み・呼び出し・つなぎに `side` を使う。
+  useSide(side) {
+    this.side = side;
+    this.callers.set(0, side.call);
   }
 
   // ブロックの番号 `index` を返す: 表から外し、まとめた module の最後の関数なら全体のバイト数を引き、番号を使い直す。
@@ -332,6 +347,14 @@ export class Sake {
       },
       host_now: () => process.hrtime.bigint() - this.start,
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
+      host_random: (ptr, len) => {
+        try {
+          crypto.randomFillSync(this.bytes(ptr, len));
+          return 0;
+        } catch {
+          return 1;
+        }
+      },
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
       host_wall_bias: () => new Date().getTimezoneOffset(),
       host_sleep_until: (nanos) => {
@@ -357,7 +380,7 @@ export class Sake {
           const module = new WebAssembly.Module(this.fresh(bytes));
           const compiled = this.profile ? process.hrtime.bigint() : started;
           if (this.profile) this.blockCompileNanos += compiled - started;
-          const instance = new WebAssembly.Instance(module, this.blockImports);
+          const instance = new WebAssembly.Instance(module, this.side.imports);
           const instanced = process.hrtime.bigint();
           if (this.profile) this.blockInstanceNanos += instanced - compiled;
           this.moduleCount++;
@@ -379,13 +402,13 @@ export class Sake {
             indices[at] = index;
           });
           // 初回呼び出し: V8 は関数を初めて呼ぶときにコンパイルする (Module・Instance の時間には出ない)。つなぎの
-          // module の warm (crates/sake-wasm/src/chain.rs) が TF だけを立てて一度呼び、ブロックは入口で何もせずに
-          // Interpret で返る。その遅延コンパイルをここで起こして読み込みの時間に数え、最初の呼び出しやつなぎの
-          // 呼び出しの中に紛れさせない。数えるのは warm が Interpret で返ったと答えた関数だけ。答えなかった関数が
+          // module の warm (crates/sake-wasm/src/chain.rs) が、ブロックが入口で何もせずに返る形 (32 ビットなら TF だけを立てて Interpret、
+          // 64 ビットなら実行量 0 で Short) で一度呼ぶ。その遅延コンパイルをここで起こして読み込みの時間に数え、最初の呼び出しやつなぎの
+          // 呼び出しの中に紛れさせない。数えるのは warm がそう返ったと答えた関数だけ。答えなかった関数が
           // あれば (ブロックが命令を実行した)、置いた関数を全て返して失敗にする。
           const warming = process.hrtime.bigint();
           let warmed = 0;
-          for (const index of indices) if (this.warmBlock(index) === 1) warmed++;
+          for (const index of indices) if (this.side.warm(index) === 1) warmed++;
           this.firstCallNanos += process.hrtime.bigint() - warming;
           this.firstCalls += warmed;
           if (warmed !== count) {
@@ -400,12 +423,14 @@ export class Sake {
         }
       },
       jit_release: (index) => this.release(index),
-      jit_link: (index, slot, start) => {
+      jit_link: (index, slot, low, high) => {
         const block = this.blocks[index];
         if (block === undefined || slot >= LINK_SLOTS) return -1;
         const started = this.profile ? process.hrtime.bigint() : 0n;
-        this.links.set(slot, block);
-        this.tags[slot] = start;
+        const { links, tags, tagWords } = this.side;
+        links.set(slot, block);
+        tags[slot * tagWords] = low;
+        if (tagWords === 2) tags[slot * 2 + 1] = high;
         this.linked.push(slot);
         this.linkWrites++;
         if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
@@ -413,10 +438,20 @@ export class Sake {
       },
       jit_unlink: () => {
         const started = this.profile ? process.hrtime.bigint() : 0n;
-        for (const slot of this.linked) this.links.set(slot, null);
+        for (const slot of this.linked) this.side.links.set(slot, null);
         this.linkWrites += this.linked.length;
         this.linked = [];
         if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
+      },
+      jit_narrow: () => this.useSide(this.narrow),
+      jit_wide: (adapterPtr, adapterLen, chainPtr, chainLen) => {
+        try {
+          const [adapter, chain] = [[adapterPtr, adapterLen], [chainPtr, chainLen]].map(([ptr, len]) => new WebAssembly.Module(this.bytes(ptr, len)));
+          this.useSide(this.makeSide(new WebAssembly.Memory({ initial: 1 }), adapter, chain, {}, 2));
+          return 0;
+        } catch {
+          return -1;
+        }
       },
       // 中継ぎの module の export (Wasm から Wasm へ呼ぶ。JavaScript を通らない)。
       jit_call: this.trampoline.exports.jit_call,
@@ -590,7 +625,7 @@ export class Sake {
   // 関数が置かれたままのつなぎの表の欄の数 (実行が終わった後は 0: 終わった実行の翻訳へは届かない)。
   linkedSlots() {
     let count = 0;
-    for (let slot = 0; slot < LINK_SLOTS; slot++) if (this.links.get(slot) !== null) count++;
+    for (let slot = 0; slot < LINK_SLOTS; slot++) if (this.side.links.get(slot) !== null) count++;
     return count;
   }
 
@@ -611,24 +646,70 @@ export class Sake {
       const patterns = new TextEncoder().encode(args);
       this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
     }
+    const flags = [translate ? (baseline ? 2 : 1) : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0];
+    const result = this.measure(exe, () => (record ? this.exports.sake_run_profiled(...flags, every, codepage) : this.exports.sake_run(...flags, codepage)));
+    if (record) {
+      this.exports.sake_profile();
+      result.record = this.output();
+    }
+    return result;
+  }
+
+  // Mac の実行ファイル `exe` (静的リンクの x86-64) を、`args` (実行ファイルの道から始まる引数の文字列) で実行する。
+  // `translate` なら翻訳したブロックを V8 で動かす (`eager` なら、初めて実行するときから全てを訳す)。
+  runMac(exe, args, options = {}) {
+    return this.command(this.exports.sake_run_mac, exe, args, options);
+  }
+
+  // Linux の実行ファイル `exe` (静的リンクの i386 か Arm64) を、runMac と同じ引数と、標準入力 `input` で実行する。
+  runLinux(exe, args, { input = new Uint8Array(0), ...options } = {}) {
+    this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
+    return this.command(this.exports.sake_run_linux, exe, args, options);
+  }
+
+  // 実行ファイル `exe` (名前 `name`) を、体験版の場面の台本 `program` (crates/sake-trials の書くテキスト) に従って、仮想の
+  // 時計で動かし、台本の報告を結果の `report` に返す。`libraries` と `fonts` は、同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び。
+  // 台本か指定が使えなければ、その理由を投げる。画面の絵は返さない。
+  runScenes(exe, { name, codepage, screen, program, libraries, fonts, stepLimit = (1n << 63n) - 1n }) {
+    for (const [font, files] of [[0, libraries], [1, fonts]]) {
+      for (const [file, contents] of files) {
+        const label = Buffer.from(file);
+        const at = this.exports.sake_beside(font, label.length, contents.length);
+        this.bytes(at, label.length).set(label);
+        this.bytes(at + label.length, contents.length).set(contents);
+      }
+    }
+    const words = Buffer.from([name, String(codepage), screen, program].join("\0"));
+    this.bytes(this.exports.sake_arguments(words.length), words.length).set(words);
+    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
+    this.resetRunMetrics();
+    const status = this.exports.sake_run_scenes(stepLimit) >>> 0;
+    const report = this.output();
+    if (status !== 0) throw new Error(report);
+    return { report };
+  }
+
+  // 引数を置いて、コマンドの入口 `start` を呼ぶ。
+  command(start, exe, args, { translate = true, eager = false, stepLimit = 1_000_000_000n }) {
+    const words = Buffer.from(args.join("\0"));
+    this.bytes(this.exports.sake_arguments(words.length), words.length).set(words);
+    return this.measure(exe, () => start(translate ? (eager ? 2 : 1) : 0, stepLimit));
+  }
+
+  // 実行ファイル `exe` を入力の領域に置いて `start` を呼び、報告と測った値を返す。
+  measure(exe, start) {
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     this.peakBytes = this.liveBytes;
     this.resetRunMetrics();
     const started = process.hrtime.bigint();
-    const flags = [translate ? (baseline ? 2 : 1) : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0];
-    const code = record ? this.exports.sake_run_profiled(...flags, every, codepage) : this.exports.sake_run(...flags, codepage);
+    const code = start();
     const runNanos = process.hrtime.bigint() - started;
     const report = Object.fromEntries(this.output().trim().split("\n").map((line) => {
       const space = line.indexOf(" ");
       return [line.slice(0, space), line.slice(space + 1)];
     }));
-    let profile;
-    if (record) {
-      this.exports.sake_profile();
-      profile = this.output();
-    }
     return {
-      code: code >>> 0, report, record: profile,
+      code: code >>> 0, report,
       counts: { memory: Number(report.memory_calls ?? 0), helper: Number(report.helper_calls ?? 0), call: Number(report.block_calls ?? 0) },
       runNanos, engineBytes: this.peakBytes, memoryBytes: this.memory.buffer.byteLength,
       loadNanos: this.loadNanos, loadReadNanos: this.loadReadNanos, loadCompileNanos: this.loadCompileNanos,

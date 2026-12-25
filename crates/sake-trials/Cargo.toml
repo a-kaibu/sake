@@ -1,0 +1,23 @@
+[package]
+name = "sake-trials"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "実ゲームの体験版 (docs/trials.tsv) の開発の道具: 数の継続ベンチ、実行器どうしの比較、題名の画面に着くか、Windows の画面の記録、置き場との出し入れ"
+publish = false
+
+[dependencies]
+ruzstd.workspace = true
+sake-guestbuild.workspace = true
+sake-raster.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+
+[dev-dependencies]
+sake-harness.workspace = true
+
+[lints]
+workspace = true

@@ -6,6 +6,7 @@
 //! - 無い番号と名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。
 //! - 上から下の DIB (負の高さ) は NULL で、最後のエラーは変えない。
 
+use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -36,7 +37,7 @@ include!(concat!(env!("OUT_DIR"), "/checkboxes_table.rs"));
 /// 系のビットマップ OBM_CHECKBOXES (チェックボックスとラジオボタンの絵) の画素。
 ///
 /// # 契約
-/// - 後: 日本語版 Windows 実機の画素 (上の 8 ビットは 0) @test(sake::guests wizfont_matches_japanese_windows)
+/// - 後: 日本語版 Windows 実機の画素 (上の 8 ビットは 0) @test(sake::wizard wizfont_matches_japanese_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
@@ -51,22 +52,22 @@ fn check_boxes() -> Pixels {
 
 /// # 契約
 /// - 拒む: hinst が NULL で OBM_CHECKBOXES でない番号か名前 (他の系のビットマップ)、実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源、`packed::header_of` の測っていない形、読めない中身、色表の外の番号の画素は `Unsupported`
-/// - 後: hinst が NULL の OBM_CHECKBOXES は、呼ぶたびに新しい 52 × 39 のビットマップ (最後のエラーは変えない) @test(sake::guests wizfont_matches_japanese_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
+/// - 後: hinst が NULL の OBM_CHECKBOXES は、呼ぶたびに新しい 52 × 39 のビットマップ (最後のエラーは変えない) @test(sake::wizard wizfont_matches_japanese_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前・中身を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
+fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadBitmapA";
-    if (hinst, name) == (0, OBM_CHECKBOXES) {
+    if (hinst.0, name.get()) == (0, OBM_CHECKBOXES) {
         let (width, height) = CHECK_BOXES_SIZE;
         return Ok(Reply::Return(super::needs::packed_bitmap(ctx, width, height, check_boxes())?));
     }
-    if hinst == 0 {
+    if hinst.0 == 0 {
         return Err(unsupported(API, User32Case::NullInstanceSystemImage));
     }
-    let (module, key) = match super::rescursor::resource_key(ctx, API, [hinst, name])? {
+    let (module, key) = match super::rescursor::resource_key(ctx, API, (hinst, name))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -83,7 +84,7 @@ fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (u32, u32)) -> Resu
     let head = read_at(ctx, API, start, HEAD)?;
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
-        Header::TopDown => return Ok(Reply::Return(0)),
+        Header::TopDown(_) => return Ok(Reply::Return(0)),
         Header::Unmeasured(case) => return Err(unsupported(API, case)),
     };
     let total = layout.bits_at.checked_add(layout.bits_len).ok_or(unsupported(API, User32Case::UnreadableBitmapResource))?;

@@ -1,148 +1,34 @@
-//! 規則の自己試験: 今のリポジトリに違反が無いこと、壊せば必ず検出すること。
+//! 規則の自己試験の部品: 小さな見本のリポジトリを作り、一つの規則だけを当てる。
 
 use std::path::Path;
 
-use crate::{RULES, Repo, run};
+use crate::{RULES, Repo, Report};
 
-fn repo() -> Repo {
-    Repo::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
+/// `files` (道筋と中身) だけの見本のリポジトリ。
+pub(crate) fn sample(files: &[(&str, &str)]) -> Repo {
+    let mut repo = Repo::default();
+    for (path, text) in files {
+        repo.put(path, (*text).to_owned());
+    }
+    repo
+}
+
+/// 見本 `files` に規則 `id` を当てて見つけた所 (`道筋:行`)。
+pub(crate) fn found(id: &str, files: &[(&str, &str)]) -> Vec<String> {
+    found_in(id, &sample(files))
+}
+
+/// `repo` に規則 `id` を当てて見つけた所 (`道筋:行`)。
+pub(crate) fn found_in(id: &str, repo: &Repo) -> Vec<String> {
+    let rule = RULES.iter().find(|rule| rule.id == id).unwrap();
+    let mut report = Report::new(rule.id);
+    (rule.check)(repo, &mut report);
+    report.findings.iter().map(|finding| format!("{}:{}", finding.path, finding.line)).collect()
 }
 
 #[test]
 fn the_repository_is_clean() {
-    let findings = run(&repo());
-    let shown: Vec<String> =
-        findings.iter().map(|f| format!("{}:{}: [{}] {}", f.path, f.line, f.rule, f.message)).collect();
+    let findings = crate::run(&Repo::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap());
+    let shown: Vec<String> = findings.iter().map(|f| format!("{}:{}: [{}] {}", f.path, f.line, f.rule, f.message)).collect();
     assert!(findings.is_empty(), "違反がある:\n{}", shown.join("\n"));
-}
-
-/// 組の番号ごとの試験と、組の数。組の数は並べた試験の数そのものなので、どの試験も受け持たない組は作れない。
-macro_rules! breakage_groups {
-    ($(fn $name:ident() { $group:literal })*) => {
-        const GROUPS: usize = [$($group),*].len();
-        const _: () = {
-            let groups: [usize; GROUPS] = [$($group),*];
-            let mut at = 0;
-            while at < GROUPS {
-                assert!(groups[at] == at, "組の番号が 0 から順に並んでいない");
-                at += 1;
-            }
-        };
-        $(
-            #[test]
-            fn $name() {
-                rule_breakages_are_detected($group);
-            }
-        )*
-    };
-}
-
-// 規則ごとに壊し方の数が違うので、contracts 以外は壊し方を一列にして配る。
-breakage_groups! {
-    fn every_rule_detects_each_of_its_breakages_in_group_0() { 0 }
-    fn every_rule_detects_each_of_its_breakages_in_group_1() { 1 }
-    fn every_rule_detects_each_of_its_breakages_in_group_2() { 2 }
-    fn every_rule_detects_each_of_its_breakages_in_group_3() { 3 }
-    fn every_rule_detects_each_of_its_breakages_in_group_4() { 4 }
-    fn every_rule_detects_each_of_its_breakages_in_group_5() { 5 }
-    fn every_rule_detects_each_of_its_breakages_in_group_6() { 6 }
-    fn every_rule_detects_each_of_its_breakages_in_group_7() { 7 }
-    fn every_rule_detects_each_of_its_breakages_in_group_8() { 8 }
-    fn every_rule_detects_each_of_its_breakages_in_group_9() { 9 }
-    fn every_rule_detects_each_of_its_breakages_in_group_10() { 10 }
-    fn every_rule_detects_each_of_its_breakages_in_group_11() { 11 }
-    fn every_rule_detects_each_of_its_breakages_in_group_12() { 12 }
-    fn every_rule_detects_each_of_its_breakages_in_group_13() { 13 }
-    fn every_rule_detects_each_of_its_breakages_in_group_14() { 14 }
-    fn every_rule_detects_each_of_its_breakages_in_group_15() { 15 }
-}
-
-/// 試験間の並列化は nextest に任せ、同じ試験の全規則で構文木を再利用する。
-fn rule_breakages_are_detected(group: usize) {
-    let clean = repo();
-    let mut trees = crate::Trees::new();
-    let cases = RULES.iter().filter(|rule| rule.id != CONTRACTS).flat_map(|rule| {
-        assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
-        rule.breaks.iter().enumerate().map(move |(at, &breakage)| (rule, at, breakage))
-    });
-    for (rule, at, breakage) in cases.skip(group).step_by(GROUPS) {
-        breakage_is_detected(rule, &clean, at, breakage, &mut trees);
-    }
-}
-
-/// 規則 contracts の壊し方の 1 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_first_quarter_of_its_breakages() {
-    contract_breakages_are_detected(0);
-}
-
-/// 規則 contracts の壊し方の 2 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_second_quarter_of_its_breakages() {
-    contract_breakages_are_detected(1);
-}
-
-/// 規則 contracts の壊し方の 3 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_third_quarter_of_its_breakages() {
-    contract_breakages_are_detected(2);
-}
-
-/// 規則 contracts の壊し方の 4 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_fourth_quarter_of_its_breakages() {
-    contract_breakages_are_detected(3);
-}
-
-/// 壊し方の一覧を分ける数。
-const QUARTERS: usize = 4;
-
-/// 並べるのは nextest に任せ、一つの試験は一つの構文木を引き継ぐ (試験の中でも並べると、同じ構文木を CPU の数の二乗だけ作り直した)。
-fn contract_breakages_are_detected(quarter: usize) {
-    let clean = repo();
-    let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
-    assert_eq!(found.len(), 1, "規則 {CONTRACTS} が一つだけ無い");
-    for rule in found {
-        let size = rule.breaks.len().div_ceil(QUARTERS);
-        let offset = size.saturating_mul(quarter).min(rule.breaks.len());
-        let breaks = &rule.breaks[offset..offset.saturating_add(size).min(rule.breaks.len())];
-        let mut trees = crate::Trees::new();
-        for (at, &breakage) in breaks.iter().enumerate() {
-            breakage_is_detected(rule, &clean, offset.saturating_add(at), breakage, &mut trees);
-        }
-    }
-}
-
-/// 別の試験で確かめる、壊し方の多い規則。
-const CONTRACTS: &str = "contracts";
-
-fn breakage_is_detected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo), trees: &mut crate::Trees) {
-    let mut broken = clean.clone();
-    breakage(&mut broken);
-    // 失敗時にリポジトリ全体を二度出力しない。
-    assert!(&broken != clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
-    let findings = crate::check_reusing(rule, &broken, trees);
-    assert!(!findings.is_empty(), "{} が壊し方 {at} を検出しなかった", rule.id);
-    // 壊し方が構文を壊しただけなら、規則そのものを確かめたことにならない。
-    assert!(
-        findings.iter().all(|finding| !finding.message.contains("読めない")),
-        "{} の壊し方 {at} は読めないファイルを作っただけ: {findings:?}",
-        rule.id
-    );
-}
-
-#[test]
-fn rule_names_are_unique() {
-    for (at, rule) in RULES.iter().enumerate() {
-        assert!(RULES.iter().skip(at + 1).all(|other| other.id != rule.id), "{} が二つある", rule.id);
-    }
-}
-
-
-/// 本体が同じ行で閉じる関数は一行と数え、次の関数を巻き込まない (入れ子の字下げでも)。
-#[test]
-fn a_one_line_function_ends_on_its_own_line() {
-    let text = "    impl X for Y {\n        fn a(&self) {}\n\n        fn b(&self) {\n            body();\n        }\n    }\n";
-    let found = crate::size::functions(text);
-    assert_eq!(found, vec![("a".to_owned(), 1, 2), ("b".to_owned(), 3, 4)]);
 }

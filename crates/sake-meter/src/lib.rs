@@ -17,7 +17,7 @@
 //! (crates/sake/tests/profile.rs が、計測した実行と計測しない実行の結果が同じことを確かめる)。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -117,6 +117,10 @@ pub enum Gate {
     Exception,
     /// 実装していない関数。
     Missing,
+    /// 32 ビットの関数から 16 ビットのプログラムへの戻り先。
+    Segmented,
+    /// x64 のコードが呼ぶ関数と、32 ビットの関数から x64 のコードへの戻り先。
+    Wide,
     /// どの入口でもない境界のアドレス。
     Unknown,
 }
@@ -209,7 +213,7 @@ impl Phase {
 
 impl Gate {
     /// 全ての入口。
-    pub const ALL: [Gate; 8] = [Gate::ThreadReturn, Gate::CallbackReturn, Gate::WaveService, Gate::TimerService, Gate::Attach, Gate::Exception, Gate::Missing, Gate::Unknown];
+    pub const ALL: [Gate; 10] = [Gate::ThreadReturn, Gate::CallbackReturn, Gate::WaveService, Gate::TimerService, Gate::Attach, Gate::Exception, Gate::Missing, Gate::Segmented, Gate::Wide, Gate::Unknown];
 
     /// 書き出しに使う名前。
     ///
@@ -224,6 +228,8 @@ impl Gate {
             Gate::TimerService => "マルチメディアの時計",
             Gate::Attach => "DLLの初期化",
             Gate::Exception => "例外の配送",
+            Gate::Segmented => "16 ビットへの復帰",
+            Gate::Wide => "x64 の関数の入口",
             Gate::Missing => "実装していない関数",
             Gate::Unknown => "知らない入口",
         }
@@ -267,7 +273,6 @@ impl Open {
     /// - 後: 開いた後の入れ子の深さが `depth` の札 @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
     ///
     /// 篩型で絞らない: 深さは入れ子に応じた任意の値。札と枠の対応は呼び出しをまたぐ状態の性質で篩型の範囲の外
-    #[flux_rs::spec(fn(usize) -> Open)]
     pub const fn at(depth: usize) -> Open {
         Open { depth }
     }
@@ -279,7 +284,6 @@ impl Open {
     ///
     /// 篩型で絞らない: 深さは入れ子に応じた任意の値 (作ったときの深さそのまま)
     #[must_use]
-    #[flux_rs::spec(fn(&Open) -> usize)]
     pub const fn depth(&self) -> usize {
         self.depth
     }

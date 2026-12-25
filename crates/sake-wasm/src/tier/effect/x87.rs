@@ -2,17 +2,20 @@
 //! ([`crate::tier::x87`])。速い経路の条件 (モジュールの説明) が外れれば、命令の前の状態で参照実行器へ抜ける。
 
 mod calc;
+mod extended;
 
 use sake_cpu::Width;
-use sake_cpu::f80::Integer;
-use sake_cpu::fpu::{C0, C1 as C1_BIT, C2, C3, LazyC1};
+use sake_cpu::f80::{Function, Integer, Math};
+use sake_cpu::fpu::{C0, C1 as C1_BIT, C2, C3, CONDITIONS, Calc, EXCEPTIONS, LazyC1, STACK_FAULT};
 use sake_cpu::inst::x87::{Arith, Constant, Operand, Real, StatusTo, X87};
 use sake_ssa::ir::{Lifted, Span, Step, Value, X87Step};
 use wasm_encoder::Instruction;
 
 use super::super::x87::{C1, Needs, Second, Track};
 use super::super::{Tier, local};
+use self::extended::Argument;
 use crate::abi::{self, Code};
+use crate::float::{Op, STATUS, STATUS_SHIFT};
 
 /// 結果が 0 で正確なのはどの入力が 0 のときか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,12 +46,19 @@ pub(super) enum Bytes {
     Word(Width, u32),
     /// i64 の局所変数の 8 バイト。
     Quad(u32),
+    /// 80 ビットの値の組 (仮数の i64 の局所変数) の 10 バイト。
+    Ten(u32),
 }
 
 /// 倍精度の符号を除くビット。
 const MAGNITUDE: i64 = i64::MAX;
 /// 最小の正規化数より一つ大きい値のビット。
 const ABOVE_MIN: i64 = 0x0010_0000_0000_0001;
+/// 倍精度の仮数の、単精度に無い下位のビット。
+const BELOW_SINGLE: i64 = 0x1FFF_FFFF;
+/// [`BELOW_SINGLE`] の一番上のビット。これだけが立つ値は、隣り合う二つの単精度の値の真ん中。
+const HALF_SINGLE: i64 = 0x1000_0000;
+const _: () = assert!(BELOW_SINGLE == (1 << 29) - 1 && HALF_SINGLE == 1 << 28);
 /// 無限大のビット。
 const INFINITY: i64 = 0x7FF0_0000_0000_0000;
 /// 単精度の指数のビット。
@@ -73,29 +83,22 @@ const CF_ZF: u32 = 0x41;
 const _: () = assert!(CF_ZF == sake_cpu::Flags::CF | sake_cpu::Flags::ZF);
 
 /// # 契約
-/// - 後: 演算 `op` (a が ST(0) か行き先) の遅延した C1 の演算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+/// - 後: 演算 `op` (a が ST(0) か行き先) の計算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 ///
 /// 篩型で絞らない: 局所変数の番号はどの値でも (並べ替えて返すだけ)
-#[flux_rs::spec(fn(Arith, u32, u32) -> (LazyC1, u32, u32))]
-const fn ordered(op: Arith, a: u32, b: u32) -> (LazyC1, u32, u32) {
+const fn ordered(op: Arith, a: u32, b: u32) -> (Calc, u32, u32) {
     match op {
-        Arith::Add => (LazyC1::Add, a, b),
-        Arith::Mul => (LazyC1::Mul, a, b),
-        Arith::Sub => (LazyC1::Sub, a, b),
-        Arith::SubR => (LazyC1::Sub, b, a),
-        Arith::Div => (LazyC1::Div, a, b),
-        Arith::DivR => (LazyC1::Div, b, a),
+        Arith::Add => (Calc::Add, a, b),
+        Arith::Mul => (Calc::Mul, a, b),
+        Arith::Sub => (Calc::Sub, a, b),
+        Arith::SubR => (Calc::Sub, b, a),
+        Arith::Div => (Calc::Div, a, b),
+        Arith::DivR => (Calc::Div, b, a),
     }
 }
 
 impl Tier<'_> {
     /// 新しい f64 の局所変数。
-    ///
-    /// # 契約
-    /// - 後: 次の新しい f64 の局所変数 (見通しが数えた数の中)
-    /// - 変える: self.x87
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self) -> u32)]
     const fn x87_fresh(&mut self) -> u32 {
         let local = self.x87.next_value;
@@ -103,33 +106,26 @@ impl Tier<'_> {
         local
     }
 
-    /// 今の制御語の RC (0 から 3) を新しい i32 の局所変数へ置く。
-    ///
-    /// # 契約
-    /// - 後: (cw >> 10) & 3 を新しい i32 の局所変数へ置く命令を足し、その局所変数
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self) -> u32)]
-    fn x87_rc(&mut self) -> u32 {
-        let local = self.x87.next_rc;
-        self.x87.next_rc = local.saturating_add(1);
+    /// 今の制御語の RC (0 から 3) を積む。
+    fn x87_push_rc(&mut self) {
         self.op(Instruction::LocalGet(self.x87.locals.cw));
         self.konst(10);
         self.op(Instruction::I32ShrU);
         self.konst(3);
         self.op(Instruction::I32And);
+    }
+
+    /// 今の制御語の RC (0 から 3) を新しい i32 の局所変数へ置く。
+    #[flux_rs::spec(fn(&mut Self) -> u32)]
+    fn x87_rc(&mut self) -> u32 {
+        let local = self.x87.next_rc;
+        self.x87.next_rc = local.saturating_add(1);
+        self.x87_push_rc();
         self.op(Instruction::LocalSet(local));
         local
     }
 
     /// `track` の位置の ST(`i`) の値の f64 の局所変数。
-    ///
-    /// # 契約
-    /// - 後: 周の中で書いた値の局所変数、書いていなければ欄の home
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&Self, &Track, u8) -> u32)]
     fn x87_st(&self, track: &Track, i: u8) -> u32 {
         let slot = track.slot(i);
         let home = self.x87.locals.home.get(slot).copied().unwrap_or(u32::MAX);
@@ -137,14 +133,8 @@ impl Tier<'_> {
     }
 
     /// 相手 `operand` の値の f64 の局所変数: レジスタは `track` の位置の ST(i)、メモリは読んだ値 `src` ([`Tier::x87_memory`])。
-    ///
-    /// # 契約
-    /// - 後: レジスタは x87_st の局所変数、メモリは x87_memory の命令を足してその局所変数
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, &Track, Operand, [Value; 2], Option<Step>, u32) -> u32)]
-    fn x87_operand(&mut self, track: &Track, operand: Operand, src: [Value; 2], before: Option<Step>, step: u32) -> u32 {
+    #[flux_rs::spec(fn(&mut Self, &Track, Operand, [Value; 3], Option<Step>, u32) -> u32)]
+    fn x87_operand(&mut self, track: &Track, operand: Operand, src: [Value; 3], before: Option<Step>, step: u32) -> u32 {
         match operand {
             Operand::St(i) => self.x87_st(track, i),
             Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => self.x87_memory(operand, src, before, step),
@@ -152,12 +142,6 @@ impl Tier<'_> {
     }
 
     /// 速い経路の条件 `mode` を、周の中で (最後の FLDCW の後に) 初めてなら確かめる。
-    ///
-    /// # 契約
-    /// - 後: 初めてなら条件の局所変数が 0 のとき `before` で Interpret で抜ける命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Mode, Option<Step>, u32) -> ())]
     fn x87_mode(&mut self, mode: Mode, before: Option<Step>, step: u32) {
         let l = self.x87.locals;
@@ -190,6 +174,11 @@ impl Tier<'_> {
         }
         self.x87_enter(before, step);
         let op = lifted.get();
+        if lifted.wide() && !self.x87.plan.form.extended() {
+            self.exit(before, step, Code::Interpret);
+            self.x87.track.dead = true;
+            return;
+        }
         let old = self.x87.track;
         let mut next = old;
         let moves = lifted.moves();
@@ -217,10 +206,15 @@ impl Tier<'_> {
                 let value = self.x87_operand(&old, src, x.src, before, step);
                 put(&mut next, 0, value);
             }
+            X87::Constant(which) if self.x87.plan.form.extended() => {
+                let value = self.x87_extended_constant(which);
+                put(&mut next, 0, value);
+            }
             X87::Constant(which) => {
                 let value = self.x87_fresh();
                 self.op(Instruction::F64Const(if which == Constant::One { 1.0 } else { 0.0 }.into()));
                 self.op(Instruction::LocalSet(value));
+                self.x87.singles.push(value);
                 put(&mut next, 0, value);
             }
             X87::Store { dst, pop: _, truncate } => {
@@ -229,7 +223,14 @@ impl Tier<'_> {
                     Operand::St(i) => put(&mut next, i, value),
                     Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => {
                         let bytes = self.x87_stored(dst, truncate, value, &mut next, before, step);
-                        self.unit_store(x.addr, bytes, before, step, after, |tier| tier.x87.track = next);
+                        // 80 ビットの値はそのまま書く (丸めないので、状態語へ入れる答えが無い)。
+                        let computed = self.x87.plan.form.extended() && !matches!(bytes, Bytes::Ten(_));
+                        self.unit_store(x.addr, bytes, before, step, after, |tier| {
+                            if computed {
+                                tier.x87_answered(C1_BIT);
+                            }
+                            tier.x87.track = next;
+                        });
                         return;
                     }
                 }
@@ -249,14 +250,25 @@ impl Tier<'_> {
                 let value = self.x87_arith(op, a, b, &mut next, before, step);
                 put(&mut next, 0, value);
             }
-            X87::Compare { src, pops: _, unordered: _ } => {
+            X87::Compare { src, pops: _, unordered } => {
                 let a = self.x87_st(&old, 0);
                 let b = Some(self.x87_operand(&old, src, x.src, before, step));
-                self.x87_condition(a, b);
+                self.x87_condition(a, b, unordered, before, step);
             }
             X87::Test => {
                 let a = self.x87_st(&old, 0);
-                self.x87_condition(a, None);
+                self.x87_condition(a, None, false, before, step);
+            }
+            X87::CompareFlags { src, pop: _, unordered } if self.x87.plan.form.extended() => {
+                let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
+                self.x87_extended_compare(a, Some(b), unordered, before, step);
+                // C0・C2・C3 は、状態語を 8 ビット下げると CF・PF・ZF の位置に来る。
+                self.op(Instruction::LocalGet(self.x87.locals.tmp[0]));
+                self.konst(STATUS_SHIFT.saturating_add(8));
+                self.op(Instruction::I32ShrU);
+                self.konst(u32::from(CONDITION >> 8));
+                self.op(Instruction::I32And);
+                self.yielded(k);
             }
             X87::CompareFlags { src, pop: _, unordered: _ } => {
                 let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
@@ -283,11 +295,15 @@ impl Tier<'_> {
             X87::MoveIf { cond, src } => {
                 let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
                 let value = self.x87_fresh();
-                self.op(Instruction::LocalGet(b));
-                self.op(Instruction::LocalGet(a));
-                self.x87_holds(cond, x.flags);
-                self.op(Instruction::Select);
-                self.op(Instruction::LocalSet(value));
+                let l = self.x87.locals;
+                let exponents = self.x87.plan.form.extended().then(|| (l.exponent(b), l.exponent(a), l.exponent(value)));
+                for (b, a, value) in core::iter::once((b, a, value)).chain(exponents) {
+                    self.op(Instruction::LocalGet(b));
+                    self.op(Instruction::LocalGet(a));
+                    self.x87_holds(cond, x.flags);
+                    self.op(Instruction::Select);
+                    self.op(Instruction::LocalSet(value));
+                }
                 put(&mut next, 0, value);
             }
             X87::StoreStatus(to) => {
@@ -304,15 +320,82 @@ impl Tier<'_> {
                 return self.x87_store_word(x.addr, before, step, after, next);
             }
             X87::LoadControl(_) => self.x87_load_control(x.src, before, step),
+            X87::Examine => {
+                let a = self.x87_st(&old, 0);
+                self.x87_float(Op::Examine, [Argument::Local(a), Argument::Zero], self.x87.locals.wide[0], before, step);
+                self.x87_answered(CONDITIONS);
+                Self::x87_known_c1(&mut next);
+            }
+            X87::Scale => {
+                let value = self.x87_calculated((Op::Scale, true, C1_BIT), &old, &mut next, before, step);
+                put(&mut next, 0, value);
+            }
+            X87::Remainder { nearest } => {
+                let op = if nearest { Op::RemainderNearest } else { Op::Remainder };
+                let value = self.x87_calculated((op, true, CONDITIONS), &old, &mut next, before, step);
+                put(&mut next, 0, value);
+            }
+            X87::Math(which) => {
+                // 二つの値を取る計算は ST(1) へ書いてから下ろす。
+                let (op, to) = match which {
+                    Math::Exp2Minus1 => (Op::Exp2Minus1, 0),
+                    Math::Log2 => (Op::Log2, 1),
+                    Math::Log2Plus1 => (Op::Log2Plus1, 1),
+                    Math::Atan => (Op::Atan, 1),
+                };
+                let value = self.x87_calculated((op, to == 1, C1_BIT), &old, &mut next, before, step);
+                put(&mut next, to, value);
+            }
+            X87::Trig(Function::Sin) => {
+                let value = self.x87_calculated((Op::Sin, false, C1_BIT | C2), &old, &mut next, before, step);
+                put(&mut next, 0, value);
+            }
+            X87::Trig(Function::Cos) => {
+                let value = self.x87_calculated((Op::Cos, false, C1_BIT | C2), &old, &mut next, before, step);
+                put(&mut next, 0, value);
+            }
+            X87::Trig(Function::Tan) => {
+                let value = self.x87_calculated((Op::Tan, false, C1_BIT | C2), &old, &mut next, before, step);
+                put(&mut next, 1, value);
+                let one = self.x87_extended_constant(Constant::One);
+                put(&mut next, 0, one);
+            }
+            X87::Trig(Function::SinCos) => {
+                let a = self.x87_st(&old, 0);
+                let l = self.x87.locals;
+                let sin = self.x87_computed(Op::Sin, [Argument::Local(a), Argument::Zero], before, step);
+                self.op(Instruction::LocalGet(l.tmp[0]));
+                self.op(Instruction::LocalSet(l.tmp[1]));
+                let cos = self.x87_computed(Op::Cos, [Argument::Local(a), Argument::Zero], before, step);
+                // PE はどちらかの、C1 は余弦の答え。
+                self.op(Instruction::LocalGet(l.tmp[1]));
+                self.konst(u32::from(STATUS & EXCEPTIONS) << STATUS_SHIFT);
+                self.op(Instruction::I32And);
+                self.op(Instruction::LocalGet(l.tmp[0]));
+                self.op(Instruction::I32Or);
+                self.op(Instruction::LocalSet(l.tmp[0]));
+                self.x87_answered(C1_BIT | C2);
+                Self::x87_known_c1(&mut next);
+                put(&mut next, 1, sin);
+                put(&mut next, 0, cos);
+            }
+            X87::Extract => {
+                let a = self.x87_st(&old, 0);
+                let exponent = self.x87_computed(Op::Exponent, [Argument::Local(a), Argument::Zero], before, step);
+                let significand = self.x87_computed(Op::Significand, [Argument::Local(a), Argument::Zero], before, step);
+                put(&mut next, 1, exponent);
+                put(&mut next, 0, significand);
+            }
+            X87::ClearExceptions => {
+                let sw = self.x87.locals.sw;
+                self.op(Instruction::LocalGet(sw));
+                self.konst(!u32::from(EXCEPTIONS | STACK_FAULT));
+                self.op(Instruction::I32And);
+                self.op(Instruction::LocalSet(sw));
+            }
             // 何もしない命令と、持ち上げない命令 (Lifted が包まない)。
             X87::Wait
             | X87::Nop
-            | X87::Examine
-            | X87::Trig(_)
-            | X87::Math(_)
-            | X87::Scale
-            | X87::Extract
-            | X87::Remainder { .. }
             | X87::Free { .. }
             | X87::IncrementTop
             | X87::DecrementTop
@@ -321,19 +404,29 @@ impl Tier<'_> {
             | X87::Save(..)
             | X87::Restore(..)
             | X87::Init
-            | X87::ClearExceptions
             | X87::Legacy => {}
         }
         self.x87.track = next;
     }
 
-    /// 積んである i32 の下位 2 バイト (状態語か制御語) を番地 `addr` へ書く。
+    /// 80 ビットの形で `op` を ST(0) (`second` なら ST(1) も) に施した新しい値の組。命令が書く条件の符号は `changed`。
     ///
     /// # 契約
-    /// - 後: unit_store と同じ (書いた後の翻訳の途中の状態は `next`)
-    /// - 変える: self
+    /// - 後: 計算して、PE と `changed` のビットを状態語へ入れる命令を足し、`next` の C1 を状態語のビットにし、値の組を返す @test(wide_instructions_stay_in_the_module_at_every_precision_and_rounding)
+    /// - 変える: self, next
     ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    /// 篩型で絞らない: 局所変数・歩みの番号と状態語のビットはどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, (Op, bool, u16), &Track, &mut Track, Option<Step>, u32) -> u32)]
+    fn x87_calculated(&mut self, (op, second, changed): (Op, bool, u16), old: &Track, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
+        let a = self.x87_st(old, 0);
+        let b = if second { Argument::Local(self.x87_st(old, 1)) } else { Argument::Zero };
+        let value = self.x87_computed(op, [Argument::Local(a), b], before, step);
+        self.x87_answered(changed);
+        Self::x87_known_c1(next);
+        value
+    }
+
+    /// 積んである i32 の下位 2 バイト (状態語か制御語) を番地 `addr` へ書く。
     #[flux_rs::spec(fn(&mut Self, Value, Option<Step>, u32, Step, Track) -> ())]
     fn x87_store_word(&mut self, addr: Value, before: Option<Step>, step: u32, after: Step, next: Track) {
         let word = self.x87.locals.tmp[1];
@@ -343,17 +436,12 @@ impl Tier<'_> {
 
     /// メモリへ書く値 `bytes` を番地 `addr` へ書く。x87 か MMX の翻訳の途中の状態は、失敗の抜け道の後に
     /// `done` が命令の後にする。
-    ///
-    /// # 契約
-    /// - 後: 速い経路の表で引いて書き、外れたら受け渡しの領域から import で書く命令を足す。失敗したら `before` で Fault、命令を書き換えたら `after` で Next で抜ける。翻訳の途中の状態は done で命令の後にする
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn<F>(&mut Self, Value, Bytes, Option<Step>, u32, Step, F) -> ())]
     pub(super) fn unit_store<F: Fn(&mut Self)>(&mut self, addr: Value, bytes: Bytes, before: Option<Step>, step: u32, after: Step, done: F) {
         let (access, len) = match bytes {
             Bytes::Word(width, value) => (crate::fast::Access::Store(width, value), width.bytes()),
             Bytes::Quad(value) => (crate::fast::Access::StoreWide(Span::Eight, crate::fast::Wide::Halves([value, value])), 8),
+            Bytes::Ten(value) => (crate::fast::Access::StoreTen { significand: value, exponent: self.x87.locals.exponent(value) }, 10),
         };
         crate::fast::open(&mut self.code, access, local(self.block, addr), self.entry, self.bases);
         self.konst(0);
@@ -370,6 +458,13 @@ impl Tier<'_> {
                 self.op(Instruction::LocalGet(value));
                 self.op(Instruction::I64Store(crate::fast::at_scratch(0)));
             }
+            Bytes::Ten(value) => {
+                self.op(Instruction::LocalGet(value));
+                self.op(Instruction::I64Store(crate::fast::at_scratch(0)));
+                self.konst(0);
+                self.op(Instruction::LocalGet(self.x87.locals.exponent(value)));
+                self.op(Instruction::I32Store16(crate::emit::at(abi::SCRATCH.saturating_add(8), 1)));
+            }
         }
         self.transfer_with(addr, len, before, step, after, &done);
         crate::fast::close(&mut self.code);
@@ -379,12 +474,19 @@ impl Tier<'_> {
     /// FST・FIST のメモリの相手 `dst` へ書く値を作る (ST(0) は `value`)。C1 を `next` に入れる。
     ///
     /// # 契約
-    /// - 後: m64 は値のビット (C1 = 0)。m32 は single_ok を確かめ、単精度へ丸めた値が最小の正規化数より大きい正規化数か 0 からの 0 でなければ抜け、C1 は単精度への丸め。整数は pe を確かめて RC (FISTTP は 0 への切り捨て) で丸め、範囲の外なら抜け、C1 は整数への変換。書く値を返す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 後: 80 ビットの形の m80 は値の組のまま。倍精度の形の m64 は値のビット (C1 = 0)。m32 は single_ok を確かめ、単精度へ丸めた値が最小の正規化数より大きい正規化数か 0 からの 0 でなければ抜け、C1 は単精度への丸め。整数は pe を確かめて RC (FISTTP は 0 への切り捨て) で丸め、範囲の外なら抜け、C1 は整数への変換。書く値を返す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self, next.c1
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Operand, bool, u32, &mut Track, Option<Step>, u32) -> Bytes)]
     fn x87_stored(&mut self, dst: Operand, truncate: bool, value: u32, next: &mut Track, before: Option<Step>, step: u32) -> Bytes {
+        if self.x87.plan.form.extended() {
+            if matches!(dst, Operand::Real(_, Real::F80)) {
+                return Bytes::Ten(value);
+            }
+            Self::x87_known_c1(next);
+            return self.x87_extended_stored(dst, truncate, value, before, step);
+        }
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
         match dst {
@@ -397,16 +499,7 @@ impl Tier<'_> {
             Operand::Real(_, Real::F32) => {
                 self.x87_mode(Mode::Single, before, step);
                 self.op(Instruction::LocalGet(value));
-                self.op(Instruction::F32DemoteF64);
-                self.op(Instruction::I32ReinterpretF32);
-                self.op(Instruction::LocalTee(word));
-                // 符号を除いて、最小の正規化数より大きく無限大より小さいか。
-                self.konst(0x7FFF_FFFF);
-                self.op(Instruction::I32And);
-                self.konst(0x0080_0001);
-                self.op(Instruction::I32Sub);
-                self.konst(SINGLE_EXPONENT - 0x0080_0001);
-                self.op(Instruction::I32LtU);
+                self.x87_single_above_min(word);
                 self.x87_is_zero(value);
                 self.op(Instruction::I32Or);
                 self.op(Instruction::I32Eqz);
@@ -448,7 +541,7 @@ impl Tier<'_> {
                     }
                 }
             }
-            // 持ち上げない形 (80 ビット・BCD) は Lifted が包まず、ST(i) は呼ぶ側が分ける。来れば命令の前で抜ける。
+            // 80 ビットの形でしか書かない形 (m80) は先に抜け、持ち上げない形 (BCD) は Lifted が包まず、ST(i) は呼ぶ側が分ける。来れば命令の前で抜ける。
             Operand::Real(_, Real::F80) | Operand::Bcd(_) | Operand::St(_) => {
                 self.exit(before, step, Code::Interpret);
                 Bytes::Quad(wide)
@@ -457,12 +550,6 @@ impl Tier<'_> {
     }
 
     /// f64 の局所変数 `value` を丸めの方向 `rc` で整数へ丸めた値を f64 の局所変数 `real` へ置く。
-    ///
-    /// # 契約
-    /// - 後: RC 0 は最も近い偶数、1 は下、2 は上、3 は 0 へ向けて丸めた値を real へ置く命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Second, u32) -> ())]
     fn x87_rounded(&mut self, value: u32, rc: Second, real: u32) {
         self.op(Instruction::LocalGet(value));

@@ -52,7 +52,7 @@ fn block_runs_are_summed_per_entry_and_tier() {
     recorder.block(run(0x40_2000, Tier::Optimized, 1, BlockExit::Fault));
     let profile = recorder.finish();
     // 命令の多い順。
-    let entries: Vec<(u32, Tier, u64, u64)> = profile.blocks.iter().map(|block| (block.entry, block.tier, block.calls, block.steps)).collect();
+    let entries: Vec<(u64, Tier, u64, u64)> = profile.blocks.iter().map(|block| (block.entry, block.tier, block.calls, block.steps)).collect();
     assert_eq!(entries, [(0x40_1000, Tier::Optimized, 1, 100), (0x40_1000, Tier::Baseline, 2, 15), (0x40_2000, Tier::Optimized, 1, 1)]);
     let baseline = &profile.blocks[1];
     assert_eq!((baseline.exits(BlockExit::Next), baseline.exits(BlockExit::Budget), baseline.exits(BlockExit::Short)), (1, 1, 0));
@@ -97,7 +97,6 @@ fn missing_imports_are_kept_once() {
 }
 
 /// 篩型で絞らない: 試験に与える時刻は任意の値
-#[flux_rs::spec(fn(u64, u64, Mark) -> Timed)]
 fn timed(at_ns: u64, wall_ns: u64, mark: Mark) -> Timed {
     Timed { wall_ns, at_ns, mark }
 }
@@ -170,7 +169,7 @@ proptest! {
     #[test]
     fn any_timeline_is_read_back_as_written(
         events in proptest::collection::vec((any::<u64>(), any::<u64>(), mark()), 0..30),
-        blocks in proptest::collection::vec((any::<u32>(), any::<bool>(), any::<[u64; 8]>(), "[^;\t\n\r]{1,8}"), 0..8),
+        blocks in proptest::collection::vec((any::<u64>(), any::<bool>(), any::<[u64; 8]>(), "[^;\t\n\r]{1,8}"), 0..8),
         stats in proptest::collection::vec(("[a-z.]{1,8}", any::<u64>()), 0..5),
         missing in proptest::collection::vec(("[^;\t\n\r]{1,8}", "[^;\t\n\r]{1,8}", any::<bool>()), 0..5),
     ) {

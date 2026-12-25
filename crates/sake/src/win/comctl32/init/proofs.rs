@@ -3,6 +3,7 @@
 
 use super::{Decision, EARLY, LATER, REFUSED, SIZE, decide};
 
+/// 範囲: InitCommonControlsEx の決め方 decide の全 u32 の大きさ・種類・登録済みの種類。拒否・未測定・登録後の集合と 0x582 を残すかを確かめる。ゲストのメモリの読み書きを除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn comctl_init_decision() {

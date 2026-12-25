@@ -86,8 +86,19 @@ static void folder(const char *name, int id, DWORD flags, int shown) {
     if (path[0] == 0xAAAA) {
         put("(kept)");
     } else {
+        /* 利用者のフォルダの道筋は写さない。公開のものも、親のフォルダの名前を <users> と書く。 */
+        static const char users[] = "C:\\Users\\";
         int skip = 0;
-        for (i = 0; i < 260 && path[i] != 0; i++) {
+        int under = 1;
+        for (i = 0; users[i] != 0; i++) {
+            if (path[i] != (unsigned char)users[i]) {
+                under = 0;
+            }
+        }
+        if (under) {
+            put("<users>\\");
+        }
+        for (i = under ? 9 : 0; i < 260 && path[i] != 0; i++) {
             char one[2];
             one[0] = path[i] < 0x80 ? (char)path[i] : '?';
             one[1] = 0;

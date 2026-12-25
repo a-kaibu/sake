@@ -1,0 +1,4 @@
+PathRemoveFileSpecW found=0x00000001 error=0x000004d2
+StrStrA found=0x00000001 error=0x000036b7
+StrStrIA found=0x00000001 error=0x00000000
+PathRemoveFileSpecA found=0x00000001 error=0x000004d2

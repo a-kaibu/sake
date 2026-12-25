@@ -15,6 +15,7 @@ use sake_guestmem::region::Region;
 use super::Outgoing;
 use crate::end::{Broken, End, or_limit};
 use crate::guest::Va;
+use crate::host::Drawn;
 use crate::mem::{Backings, Memory, OutOfHostMemory};
 
 /// 互換層が一度の処理で使う、ランタイムの他の部分。
@@ -36,6 +37,8 @@ pub struct Env<'a> {
     pub host: &'a mut dyn crate::host::Immediate,
     /// まだホストへ出していない要求の中身。互換層は [`Env::send`] で足すだけ。
     outgoing: &'a mut BTreeMap<IoId, Outgoing>,
+    /// まだホストへ知らせていない、写した画素の数。互換層は [`Env::drew`] で足すだけ。
+    drawn: &'a mut Drawn,
     /// まだホストへ渡していない出力 (音と画面)。
     pub outputs: &'a mut Vec<crate::host::Output>,
 }
@@ -72,17 +75,31 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 後: 渡したものを貸す環境 @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: backings, host, kernel, outgoing, outputs, region
+    /// - 変える: backings, drawn, host, kernel, outgoing, outputs, region
     pub fn new(
         kernel: &'a mut Kernel,
         backings: &'a mut Backings,
         region: &'a mut dyn Region,
         host: &'a mut dyn crate::host::Immediate,
         outgoing: &'a mut BTreeMap<IoId, Outgoing>,
+        drawn: &'a mut Drawn,
         outputs: &'a mut Vec<crate::host::Output>,
     ) -> Env<'a> {
-        Env { kernel, backings, region, host, outgoing, outputs }
+        Env { kernel, backings, region, host, outgoing, drawn, outputs }
     }
+
+    /// ゲストの代わりに画素 `pixels` 個を写したことを、次に命令の数と一緒にホストへ知らせる。
+    ///
+    /// # 契約
+    /// - 後: 次の [`crate::host::Clock::ran`] の仕事に `pixels` を足す @test(drawn_pixels_are_reported_once)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 数はどの値でも (数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
+    pub(crate) const fn drew(&mut self, pixels: u64) {
+        self.drawn.add(pixels);
+    }
+
     /// `process` のメモリへアクセスする。経路そのものの障害は実行を止める。
     ///
     /// ゲストのメモリを触るのは [`abi`] だけで、ここは env の外から呼べない (処理の関数は abi の関数を使う)。
@@ -320,6 +337,18 @@ impl<'a> Env<'a> {
     pub fn fill(&mut self, backing: BackingId, len: u64, contents: &[u8]) -> Result<bool, OutOfHostMemory> {
         self.backings.insert(self.region, backing, len)?;
         Ok(self.backings.fill(self.region, backing, contents))
+    }
+
+    /// 写像の実体 `backing` の `offset` から `data` を書く。実体の外へ出るなら偽。
+    ///
+    /// # 契約
+    /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出れば何もせず偽 @test(sake::guests filemapro::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.region
+    ///
+    /// 篩型で絞らない: 位置と切れ端はどの値でも (実体の外は偽)
+    #[flux_rs::spec(fn(&mut Self, BackingId, u64, &[u8]) -> bool)]
+    pub(crate) fn write_shared(&mut self, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+        self.backings.write(self.region, backing, offset, data)
     }
 
     /// まだホストへ出していない要求 `io` の中身を覚える (実行統括が kome の発行の後にホストへ出す)。

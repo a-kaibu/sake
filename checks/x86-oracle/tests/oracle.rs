@@ -10,6 +10,8 @@ use sake_cpu::inst::Trap;
 use sake_cpu::{Cpu, Flags, Reg};
 use x86_oracle::{Native, PAGE, State};
 
+#[path = "oracle/x64.rs"]
+mod x64;
 #[path = "oracle/x87.rs"]
 mod x87;
 #[path = "oracle/sse.rs"]
@@ -87,6 +89,8 @@ struct Case {
     string: bool,
     /// 割り算 (`F6`/`F7` の /6・/7)。
     divide: Option<(bool, u8)>,
+    /// CMPXCHG8B の場所の EBX からの距離 (半分の場合で、EDX:EAX を場所の値と等しくする)。
+    compares_pair: Option<i8>,
 }
 
 /// ModRM を作る。メモリの形は `[ebx + disp8]` だけを使う。返す真偽はメモリの形かどうか。
@@ -123,7 +127,7 @@ fn generate(seed: u64) -> Case {
     }
     let wide = rng.chance();
     let w = u8::from(wide);
-    let mut case = Case { bytes: Vec::new(), ebx_points: false, string: false, divide: None };
+    let mut case = Case { bytes: Vec::new(), ebx_points: false, string: false, divide: None, compares_pair: None };
     let reg = rng.reg();
     match rng.below(30) {
         0 | 1 => {
@@ -257,9 +261,19 @@ fn generate(seed: u64) -> Case {
             bytes.extend_from_slice(&[0x0F, 0xC8 | rng.reg()]);
         }
         23 => {
-            // XADD・CMPXCHG。
-            bytes.extend_from_slice(&[0x0F, if rng.chance() { 0xC0 } else { 0xB0 } | w]);
-            case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
+            // XADD・CMPXCHG・CMPXCHG8B (メモリの形だけがある)。
+            match rng.below(3) {
+                0 => {
+                    let disp = (rng.below(96).cast_signed() - 48) as u8;
+                    bytes.extend_from_slice(&[0x0F, 0xC7, 0x4B, disp]);
+                    case.ebx_points = true;
+                    case.compares_pair = Some(disp.cast_signed());
+                }
+                which => {
+                    bytes.extend_from_slice(&[0x0F, if which == 1 { 0xC0 } else { 0xB0 } | w]);
+                    case.ebx_points = modrm(&mut rng, reg, true, &mut bytes).0;
+                }
+            }
         }
         24 => {
             bytes.extend_from_slice(&[0x0F, 0x90 | rng.small(16)]);
@@ -499,6 +513,13 @@ fn check(seed: u64, native: &mut Native) -> Result<(), TestCaseError> {
         }
     }
     let memory = scratch_memory(&mut rng);
+    if let Some(disp) = case.compares_pair
+        && rng.chance()
+    {
+        let at = (PAGE / 2).strict_add_signed(isize::from(disp));
+        regs[0] = u32::from_le_bytes(memory[at..at + 4].try_into().unwrap());
+        regs[2] = u32::from_le_bytes(memory[at + 4..at + 8].try_into().unwrap());
+    }
 
     // 参照実行器。
     let (mut cpu, mut model) = reference(&case.bytes, regs, flags, &memory, scratch_at);

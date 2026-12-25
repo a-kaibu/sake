@@ -1,24 +1,28 @@
 //! OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
 #[cfg(flux)]
 extern crate flux_core;
 
+use sake_num::Clamped;
 use std::collections::{BTreeMap, VecDeque};
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::ffi::OsString;
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Pending, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
-use sake::guest::{host_len, len64};
+use sake::host::{fold_name, await_settled, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::guest::len64;
+use sake::host::virtual_time::VirtualTime;
 use sake::text::Wtf8;
 
+mod disk;
 mod device;
 mod errors;
+mod sinks;
 mod program;
 
 use self::device::Device;
@@ -31,7 +35,7 @@ use self::program::storage_root;
 pub struct NativeHost {
     root: PathBuf,
     time: Time,
-    open: BTreeMap<FileToken, File>,
+    open: BTreeMap<FileToken, disk::Disk>,
     next_token: u64,
     finished: VecDeque<Finished>,
     runs: Runs,
@@ -44,15 +48,9 @@ pub struct NativeHost {
 enum Time {
     /// 実時間: この時からの経過。
     Real(std::time::Instant),
-    /// 仮想の時刻 (今の値): 命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛ぶ。壁時計は
-    /// [`WallClock::FIXED`] に仮想の時刻を足したもの。同じファイルからは毎回同じ実行になる (継続ベンチ)。
-    Virtual(Instant),
+    /// 仮想の時刻。同じファイルからは毎回同じ実行になる (継続ベンチ)。
+    Virtual(VirtualTime),
 }
-
-/// 仮想の時刻で、ゲストの命令一つにつき進める時間。sake の翻訳した実行が実ホストで一秒に進める命令の数
-/// (NScripter の体験版で約 1 億) に合わせ、時刻で待つ繰り返し (フェード・ウェイト) の命令の数を実時間の実行と
-/// 同じ程度にする。
-pub const VIRTUAL_STEP: Duration = Duration::from_nanos(10);
 
 /// 記憶域の名前 (WTF-8) の OS の名前。バイトの名前の OS (Unix) は WTF-8 のバイトそのまま、Windows は UTF-16 の
 /// 単位の並び (対になっていないサロゲートも損なわない)。
@@ -98,11 +96,6 @@ fn wtf8_name(name: &std::ffi::OsStr) -> Option<Wtf8> {
 }
 
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
-///
-/// # 契約
-/// - 拒む: ディレクトリを読めなければその失敗
-/// - 後: そのままの名前があればその道筋、無ければ `fold_name` で畳んで一致する最初の項目の道筋、それも無ければ `None`
-/// - 失敗: 何も変えない
 fn find(dir: &Path, name: &Wtf8) -> Result<Option<PathBuf>, StorageError> {
     let exact = dir.join(os_name(name));
     if exact.symlink_metadata().is_ok() {
@@ -126,8 +119,8 @@ impl NativeHost {
     /// - 後: 実時間なら作ってからの実時間 (u64 のナノ秒の上限で止まる)、仮想なら仮想の時刻 @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     fn elapsed(&self) -> Instant {
         match self.time {
-            Time::Real(start) => Instant::from_nanos(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX)),
-            Time::Virtual(now) => now,
+            Time::Real(start) => Instant::from_nanos(u64::clamped(start.elapsed().as_nanos())),
+            Time::Virtual(time) => time.now(),
         }
     }
 
@@ -148,37 +141,15 @@ impl NativeHost {
         }
     }
 
-    /// ベンチの台本の駆動 ([`sake::host::bench::Driver`]) を入力の機器にする。
-    ///
-    /// # 契約
-    /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
-    /// - 変える: なし
-    #[must_use]
-    pub fn with_bench(mut self) -> NativeHost {
-        self.device = Device::Bench(sake::host::bench::Driver::default());
-        self
-    }
-
-    /// 時刻を決めた入力の台本 ([`sake::trace::text::inputs`]) を入力の機器にする。
-    ///
-    /// # 契約
-    /// - 後: `script` の入力をその時刻に届けるホスト @test(a_script_delivers_its_inputs_at_their_times)
-    /// - 変える: なし
-    #[must_use]
-    pub fn with_script(mut self, script: Pending) -> NativeHost {
-        self.device = Device::Script(script);
-        self
-    }
-
-    /// 時計を仮想の時刻にする: 時刻 0 から始まり、命令一つで [`VIRTUAL_STEP`] 進み、眠ればその時刻へ飛び、
-    /// 壁時計は [`WallClock::FIXED`] に仮想の時刻を足したもの。入力が無ければ同じファイルから毎回同じ実行になる。
+    /// 時計を仮想の時刻にする: 時刻 0 から始まり、した仕事と眠りでだけ進む ([`VirtualTime`])。
+    /// 入力が無ければ同じファイルから毎回同じ実行になる。
     ///
     /// # 契約
     /// - 後: 時刻を仮想の 0 にしたホスト @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
     /// - 変える: なし
     #[must_use]
     pub const fn with_virtual_clock(mut self) -> NativeHost {
-        self.time = Time::Virtual(Instant::ZERO);
+        self.time = Time::Virtual(VirtualTime::ZERO);
         self
     }
 
@@ -190,7 +161,6 @@ impl NativeHost {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 名前の数は道筋の長さまで (数えるだけ)
-    #[flux_rs::spec(fn(&Self, &HostPath) -> Result<(PathBuf, usize), StorageError>)]
     fn walk(&self, path: &HostPath) -> Result<(PathBuf, usize), StorageError> {
         let count = path.parts().len();
         if count == 0 {
@@ -212,43 +182,26 @@ impl NativeHost {
     }
 
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
-    ///
-    /// # 契約
-    /// - 拒む: [`NativeHost::walk`] の拒むもの、途中のディレクトリが無ければ `PathNotFound`
-    /// - 後: 最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
-    /// - 失敗: 何も変えない
     fn resolve(&self, path: &HostPath) -> Result<(PathBuf, bool), StorageError> {
         let (target, missing) = self.walk(path)?;
         if missing > 1 { Err(StorageError::PathNotFound) } else { Ok((target, missing == 0)) }
     }
 
-    /// # 契約
-    /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
-    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0
-    /// - 変える: self.open, 外のファイル
-    /// - 失敗: 変えうる self.open, 外のファイル — 位置を移した後か、書く途中で止まる
-    ///
-    /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
+    /// 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0。
     #[flux_rs::spec(fn(&mut Self, &Transfer) -> io::Result<(u64, Vec<u8>)>)]
     fn transfer(&mut self, transfer: &Transfer) -> io::Result<(u64, Vec<u8>)> {
         let missing = || io::Error::from(io::ErrorKind::NotFound);
         match transfer {
             Transfer::Read { file, offset, len } => {
-                let file = self.open.get_mut(file).ok_or_else(missing)?;
-                file.seek(SeekFrom::Start(*offset))?;
-                let mut data = Vec::new();
-                file.take(u64::from(*len)).read_to_end(&mut data)?;
-                data.truncate(host_len(*len));
+                let data = self.open.get_mut(file).ok_or_else(missing)?.read(*offset, *len)?;
                 Ok((len64(data.len()), data))
             }
             Transfer::Write { file, offset, data } => {
-                let file = self.open.get_mut(file).ok_or_else(missing)?;
-                file.seek(SeekFrom::Start(*offset))?;
-                file.write_all(data.bytes())?;
+                self.open.get_mut(file).ok_or_else(missing)?.write(*offset, data.bytes())?;
                 Ok((len64(data.bytes().len()), Vec::new()))
             }
             Transfer::Resize { file, len } => {
-                self.open.get_mut(file).ok_or_else(missing)?.set_len(*len)?;
+                self.open.get_mut(file).ok_or_else(missing)?.resize(*len)?;
                 Ok((0, Vec::new()))
             }
         }
@@ -279,7 +232,7 @@ impl Namespace for NativeHost {
         let len = file.metadata().map_err(|error| storage_error(&error))?.len();
         let token = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
-        self.open.insert(token, file);
+        self.open.insert(token, disk::Disk::new(file));
         Ok(Opened { file: token, existed, len })
     }
 
@@ -414,7 +367,7 @@ impl Namespace for NativeHost {
 impl Transfers for NativeHost {
     /// # 契約
     /// - 後: 受けた時点で転送し、その終端 (失敗なら運んだ量 0 と失敗の番号) を取り出す列の終わりへ足す @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.finished, self.open, 外のファイル
+    /// - 変える: self.finished, self.open
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
         let (outcome, data) = match self.transfer(&transfer) {
             Ok((transferred, data)) => (IoOutcome::Done { transferred }, data),
@@ -451,11 +404,8 @@ impl Transfers for NativeHost {
     /// - 後: 終端があればすぐ戻る。無ければ `until` まで眠る (要求は受けた時点で終端するので、他に待つ要求は無い) @test(a_native_wait_without_requests_sleeps_until_the_limit)
     /// - 変える: self
     fn await_ready(&mut self, until: Option<Instant>) {
-        if self.finished.is_empty()
-            && let Some(until) = until
-        {
-            self.sleep_until(until);
-        }
+        let ready = self.next_ready();
+        await_settled(self, ready, until);
     }
 }
 
@@ -471,12 +421,12 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら [`WallClock::FIXED`] に仮想の時刻を 100 ナノ秒の単位で足した壁時計。実時間なら今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn wall(&mut self) -> WallClock {
-        if let Time::Virtual(now) = self.time {
-            return WallClock { utc: WallClock::FIXED.utc.saturating_add(now.nanos() / 100), bias: WallClock::FIXED.bias };
+        if let Time::Virtual(time) = self.time {
+            return time.wall();
         }
         // 1970 年より前の時計と、2^64 * 100 ナノ秒を超える時計は、表せる端に寄せる。
         let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos() / 100);
-        let utc = u64::try_from(since).unwrap_or(u64::MAX).saturating_add(WallClock::EPOCH_1970);
+        let utc = u64::clamped(since).saturating_add(WallClock::EPOCH_1970);
         // jiff の秒のずれは地方時 - UTC。Bias は UTC - 地方時の分。
         let offset = jiff::tz::TimeZone::system().to_offset(jiff::Timestamp::now()).seconds();
         WallClock { utc, bias: offset.saturating_neg() / 60 }
@@ -486,8 +436,8 @@ impl Clock for NativeHost {
     /// - 後: 仮想の時刻なら、時刻を `at` と今の遅くない方にする (待たない)。実時間なら、`at` が今より先ならその時刻まで実時間で眠る @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 変える: self.time
     fn sleep_until(&mut self, at: Instant) {
-        if let Time::Virtual(now) = self.time {
-            self.time = Time::Virtual(now.max(at));
+        if let Time::Virtual(time) = self.time {
+            self.time = Time::Virtual(time.slept(at));
             return;
         }
         let now = self.elapsed();
@@ -497,14 +447,11 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 後: 仮想の時刻なら [`VIRTUAL_STEP`] の `steps` 倍だけ進める (あふれれば進めない)。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: 仮想の時刻なら [`VirtualTime::worked`] だけ進める。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.time
-    ///
-    /// 篩型で絞らない: 歩数はどの値でも (あふれる時刻は進めない)
-    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
-    fn ran(&mut self, steps: u64) {
-        if let Time::Virtual(now) = self.time {
-            self.time = Time::Virtual(now.checked_add(Duration::from_nanos(VIRTUAL_STEP.nanos().saturating_mul(steps))).unwrap_or(now));
+    fn ran(&mut self, work: Work) {
+        if let Time::Virtual(time) = self.time {
+            self.time = Time::Virtual(time.worked(work));
         }
     }
 }
@@ -513,26 +460,19 @@ impl Screen for NativeHost {
     // コマンドの実ホストは画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
-    /// - 後: ベンチの駆動があればクライアントの左上を伝え、画素は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
+    /// - 後: ベンチの駆動があればクライアントの左上を、場面の台本の駆動があれば画面を伝え、他は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run) @test(the_native_host_plays_a_program_until_it_ends)
     /// - 変える: self.device
     fn frame(&mut self, frame: Frame) {
-        if let Some(bench) = self.device.bench() {
-            bench.frame(&frame);
+        match &mut self.device {
+            Device::Bench(driver) => driver.frame(&frame),
+            Device::Scenes(scenes) => scenes.frame(frame),
+            Device::Absent | Device::Script(_) => {}
         }
     }
 }
 
-impl Speaker for NativeHost {
-    // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
-    // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 sake::session::Session の出力)。
-    /// # 契約
-    /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
-    fn sound(&mut self, _sound: Sound) {}
-}
-
 impl Input for NativeHost {
-    // コマンドの実ホストの入力の機器はベンチの駆動と時刻を決めた台本だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
+    // コマンドの実ホストの入力の機器はベンチの駆動と時刻を決めた台本と場面の台本だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
     /// # 契約
     /// - 拒む: 入力の機器が無いか、時刻 `now` までに届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 入力の機器の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
@@ -542,6 +482,7 @@ impl Input for NativeHost {
             Device::Absent => None,
             Device::Bench(driver) => driver.input(now),
             Device::Script(script) => script.take(now),
+            Device::Scenes(scenes) => scenes.input(now),
         }
     }
 
@@ -554,6 +495,7 @@ impl Input for NativeHost {
             Device::Absent => None,
             Device::Bench(driver) => driver.next_input(),
             Device::Script(script) => script.next_due(),
+            Device::Scenes(scenes) => scenes.next_input(),
         }
     }
 }
@@ -597,11 +539,12 @@ impl Control for NativeHost {
     }
 
     /// # 契約
-    /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
+    /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだか、場面の台本が終わったら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
         match &self.device {
             Device::Bench(driver) => driver.ended(),
+            Device::Scenes(scenes) => scenes.ended(),
             Device::Absent | Device::Script(_) => false,
         }
     }
@@ -614,7 +557,6 @@ impl Control for NativeHost {
 #[must_use]
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
-#[flux_rs::spec(fn(u64) -> Duration)]
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -645,7 +587,7 @@ impl sake_meter::recorder::Clock for MeterClock {
     /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
-        u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
+        u64::clamped(self.0.elapsed().as_nanos())
     }
 }
 
@@ -677,7 +619,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
     Ok(ProgramFiles { image, libraries, file, fonts: Vec::new() })
 }
 
-/// ディレクトリ `dir` の機械のフォントのファイル (拡張子 .ttc・.ttf、大文字と小文字は区別しない) を読む。
+/// ディレクトリ `dir` の機械のフォントのファイル (拡張子 .ttc・.ttf・.fon、大文字と小文字は区別しない) を読む。
 ///
 /// # Errors
 ///
@@ -685,24 +627,23 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
 ///
 /// # 契約
 /// - 拒む: ディレクトリかフォントのファイルを読めないか、フォントのファイルが一つも無ければ、そのパスと理由の文 @test(machine_fonts_are_read_from_their_directory)
-/// - 後: 拡張子が .ttc か .ttf (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(machine_fonts_are_read_from_their_directory)
+/// - 後: 拡張子が .ttc か .ttf か .fon (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(machine_fonts_are_read_from_their_directory)
 /// - 失敗: 何も変えない @test(machine_fonts_are_read_from_their_directory)
 ///
 /// 篩型で絞らない: ファイルの中身はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&Path) -> Result<Vec<(String, Vec<u8>)>, String>)]
 pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let entries = fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let mut fonts = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        let font = entry.path().extension().is_some_and(|extension| extension.eq_ignore_ascii_case("ttc") || extension.eq_ignore_ascii_case("ttf"));
+        let font = entry.path().extension().is_some_and(|extension| ["ttc", "ttf", "fon"].iter().any(|known| extension.eq_ignore_ascii_case(known)));
         if font && entry.path().is_file() {
             let bytes = fs::read(entry.path()).map_err(|error| format!("{}: {error}", entry.path().display()))?;
             fonts.push((name, bytes));
         }
     }
     if fonts.is_empty() {
-        return Err(format!("{}: フォントのファイル (.ttc・.ttf) が無い", dir.display()));
+        return Err(format!("{}: フォントのファイル (.ttc・.ttf・.fon) が無い", dir.display()));
     }
     fonts.sort();
     Ok(fonts)
@@ -757,10 +698,10 @@ mod tests {
         std::fs::write(dir.join("readme.txt"), b"text").unwrap();
         assert!(read_fonts(&dir.join(".")).unwrap_err().contains("フォントのファイル"));
         assert!(read_fonts(&dir.join("none")).unwrap_err().contains("none"));
-        dir.write(&[("b.TTF", b"ttf".as_slice()), ("a.ttc", b"ttc".as_slice())]).unwrap();
+        dir.write(&[("b.TTF", b"ttf".as_slice()), ("a.ttc", b"ttc".as_slice()), ("d.FON", b"fon".as_slice())]).unwrap();
         std::fs::create_dir_all(dir.join("c.ttc")).unwrap();
         let fonts = read_fonts(&dir.join(".")).unwrap();
-        assert_eq!(fonts, vec![("a.ttc".to_owned(), b"ttc".to_vec()), ("b.TTF".to_owned(), b"ttf".to_vec())]);
+        assert_eq!(fonts, vec![("a.ttc".to_owned(), b"ttc".to_vec()), ("b.TTF".to_owned(), b"ttf".to_vec()), ("d.FON".to_owned(), b"fon".to_vec())]);
         assert!(dir.join("readme.txt").exists());
         // 実行するものはフォントを持つ。
         std::fs::write(dir.join("game.com"), b"MZexe").unwrap();
@@ -768,6 +709,6 @@ mod tests {
         assert_eq!(files.with(|program| program.fonts.len()).unwrap(), 0);
         files.fonts = fonts;
         let seen = files.with(|program| program.fonts.iter().map(|font| (font.name.to_owned(), font.bytes.len())).collect::<Vec<_>>()).unwrap();
-        assert_eq!(seen, vec![("a.ttc".to_owned(), 3), ("b.TTF".to_owned(), 3)]);
+        assert_eq!(seen, vec![("a.ttc".to_owned(), 3), ("b.TTF".to_owned(), 3), ("d.FON".to_owned(), 3)]);
     }
 }

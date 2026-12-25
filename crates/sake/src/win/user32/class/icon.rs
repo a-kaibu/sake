@@ -6,6 +6,7 @@
 //!   アイコンを一度だけ作る。最後のエラーは [`icons::copied`] のもの。大きいアイコンが登録の後に壊れていれば作れず、
 //!   ウィンドウを作るたびに ERROR_INVALID_CURSOR_HANDLE にする。
 //! - SetClassLongA(GCL_HICON) は、前と違うアイコンなら、その時に小さいアイコンを作り直す。NULL と同じアイコンは最後のエラーを変えない。
+//!   渡した小さいアイコンがあれば作り直さない。GCL_HICONSM を NULL にすると大きいアイコンから作り直す (guest/classicon・classlong.golden)。
 
 use crate::end::End;
 use crate::win::api::unsupported;
@@ -24,6 +25,22 @@ pub enum Small {
     Given(u32),
     /// 大きいアイコンから作った。
     Made,
+}
+
+impl Small {
+    /// 小さいアイコンの無いクラスの大きいアイコンから作った結果 `copied` の後の小さいアイコンと、書く最後のエラー (書かなければ `None`)。
+    ///
+    /// # 契約
+    /// - 後: 作れれば `Made` とその最後のエラー、作れなければ `Missing` のままで ERROR_INVALID_CURSOR_HANDLE @kani(user_class_small_icon) @test(sake::guests iconclass::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Copied) -> (Small, Option<WinError>))]
+    const fn first(copied: Copied) -> (Small, Option<WinError>) {
+        match copied {
+            Copied::Made(error) => (Small::Made, error),
+            Copied::Nothing => (Small::Missing, Some(WinError::INVALID_CURSOR_HANDLE)),
+        }
+    }
 }
 
 /// クラスのアイコンの組。
@@ -90,10 +107,8 @@ fn small_for_window(user: &User, atom: u16) -> Result<Option<(Hcursor, Small, Op
     if class.icons.small != Small::Missing {
         return Ok(Some((big, class.icons.small, None)));
     }
-    Ok(Some(match icons::copied(user, big)? {
-        Copied::Made(error) => (big, Small::Made, error),
-        Copied::Nothing => (big, Small::Missing, Some(WinError::INVALID_CURSOR_HANDLE)),
-    }))
+    let (small, error) = Small::first(icons::copied(user, big)?);
+    Ok(Some((big, small, error)))
 }
 
 /// クラス `atom` のウィンドウを作り始める: 小さいアイコンがまだなら大きいアイコンから作る。
@@ -116,46 +131,71 @@ pub(in crate::win::user32) fn window_begins(user: &mut User, api: &'static str, 
     Ok(error)
 }
 
-/// アイコンの組 `before` のクラスの大きいアイコンを `value` に替えた後の組と、書く最後のエラー (書かなければ `None`)。
-///
-/// # 契約
-/// - 拒む: 小さいアイコンを渡して登録したクラス、アイコンでない `value` (Windows で測っていない) ならその場合
-/// - 後: 同じアイコンなら `before` のまま。違えば `value` と、それから作った小さいアイコン (NULL なら無し) @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, ClassIcons, u32) -> Result<(ClassIcons, Option<WinError>), User32Case>)]
-fn replaced(user: &User, before: ClassIcons, value: u32) -> Result<(ClassIcons, Option<WinError>), User32Case> {
-    if matches!(before.small, Small::Given(_)) {
-        return Err(User32Case::OtherClassSmallIcon);
-    }
-    let (small, error) = if value == 0 {
-        (Small::Missing, None)
-    } else {
-        match icons::copied(user, Hcursor(value))? {
-            Copied::Made(error) => (Small::Made, error),
-            Copied::Nothing => return Err(User32Case::UnmeasuredClassIcon),
-        }
-    };
-    Ok(if value == before.big { (before, None) } else { (ClassIcons { big: value, small, replaced: true }, error) })
+/// SetClassLong が替えるアイコン。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Slot {
+    /// GCL_HICON。
+    Big,
+    /// GCL_HICONSM。
+    Small,
 }
 
-/// クラス `atom` の大きいアイコンを `value` に替える (SetClassLongA の GCL_HICON)。
+/// アイコン `big` から作る小さいアイコンと、書く最後のエラー (書かなければ `None`)。
+///
+/// # 契約
+/// - 拒む: アイコンでない `big` (Windows で測っていない) ならその場合
+/// - 後: NULL なら小さいアイコンは無く、他は `Made` と [`icons::copied`] の最後のエラー @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
+fn made_from(user: &User, big: u32) -> Result<(Small, Option<WinError>), User32Case> {
+    if big == 0 {
+        return Ok((Small::Missing, None));
+    }
+    match icons::copied(user, Hcursor(big))? {
+        Copied::Made(error) => Ok((Small::Made, error)),
+        Copied::Nothing => Err(User32Case::UnmeasuredClassIcon),
+    }
+}
+
+/// アイコンの組 `before` のクラスのアイコン `slot` を `value` に替えた後の組と、書く最後のエラー (書かなければ `None`)。
+///
+/// # 契約
+/// - 拒む: 小さいアイコンを作る元がアイコンでない (Windows で測っていない) ならその場合
+/// - 後: 大きいアイコンは、同じなら `before` のまま、違えば `value` になり、渡した小さいアイコンが無ければそれから小さいアイコンを作り直す。小さいアイコンは `value` になり、NULL なら大きいアイコンから作る @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows)
+fn replaced(user: &User, before: ClassIcons, slot: Slot, value: u32) -> Result<(ClassIcons, Option<WinError>), User32Case> {
+    let (after, (small, error)) = match slot {
+        Slot::Big => {
+            let made = made_from(user, value)?;
+            if value == before.big {
+                return Ok((before, None));
+            }
+            let after = ClassIcons { big: value, replaced: true, ..before };
+            (after, if matches!(before.small, Small::Given(_)) { (before.small, None) } else { made })
+        }
+        Slot::Small if value != 0 => (before, (Small::Given(value), None)),
+        Slot::Small => (before, made_from(user, before.big)?),
+    };
+    Ok((ClassIcons { small, ..after }, error))
+}
+
+/// クラス `atom` のアイコン `slot` を `value` に替える (SetClassLongA・SetClassLongW)。
 ///
 /// # 契約
 /// - 拒む: 無いクラスか、[`replaced`] の拒むものならその場合
-/// - 後: 前の大きいアイコンと、書く最後のエラー (書かなければ `None`)。クラスの組は [`replaced`] のもの @test(sake::guests iconclass::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 後: 前の大きいアイコンか渡されていた小さいアイコン (無ければ 0) と、書く最後のエラー (書かなければ `None`)。クラスの組は [`replaced`] のもの @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない @test(sake::guests iconclass::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号とハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut User, u16, u32) -> Result<(u32, Option<WinError>), User32Case>)]
-pub(in crate::win::user32) fn replace(user: &mut User, atom: u16, value: u32) -> Result<(u32, Option<WinError>), User32Case> {
+#[flux_rs::spec(fn(&mut User, u16, Slot, u32) -> Result<(u32, Option<WinError>), User32Case>)]
+pub(in crate::win::user32) fn replace(user: &mut User, atom: u16, slot: Slot, value: u32) -> Result<(u32, Option<WinError>), User32Case> {
     let before = user.local.classes.get(&atom).ok_or(User32Case::WindowWithoutClass)?.icons;
-    let (after, error) = replaced(user, before, value)?;
+    let (after, error) = replaced(user, before, slot, value)?;
     if let Some(class) = user.local.classes.get_mut(&atom) {
         class.icons = after;
     }
-    Ok((before.big, error))
+    let old = match (slot, before.small) {
+        (Slot::Big, _) => before.big,
+        (Slot::Small, Small::Given(small)) => small,
+        (Slot::Small, Small::Missing | Small::Made) => 0,
+    };
+    Ok((old, error))
 }
 
 /// CreateIcon のアイコン `icon` の、クラスの大きいアイコンとしての使われ方。
@@ -177,7 +217,7 @@ pub(in crate::win::user32) enum Usage {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&User, Hcursor) -> Result<Usage, User32Case>)]
-pub(in crate::win::user32) fn usage(user: &User, icon: Hcursor) -> Result<Usage, User32Case> {
+pub(in crate::win::user32) fn icon_usage(user: &User, icon: Hcursor) -> Result<Usage, User32Case> {
     let mut usage = Usage::Free;
     for class in user.local.classes.values() {
         let icons = class.icons;
@@ -192,3 +232,6 @@ pub(in crate::win::user32) fn usage(user: &User, icon: Hcursor) -> Result<Usage,
     }
     Ok(usage)
 }
+
+#[cfg(kani)]
+mod proofs;

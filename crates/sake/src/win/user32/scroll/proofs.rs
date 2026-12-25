@@ -1,6 +1,6 @@
 //! スクロールバーの範囲の規則の Kani の検証。
 
-use super::{Memory, Range, Ranges, Scroll, Side, Trail};
+use super::{Memory, Range, Ranges, Scroll, Side, Trail, WS_HSCROLL, WS_VSCROLL, shown_unchanged};
 use crate::win::cases::User32Case;
 use crate::win::error::WinError;
 
@@ -56,7 +56,7 @@ fn user_scroll_range_fits() {
             assert!(i64::from(range.page) == i64::from(given.page).min(length));
             let end = i64::from(range.max) - (i64::from(range.page) - 1).max(0);
             assert!(i64::from(range.pos) == i64::from(given.pos).clamp(i64::from(range.min), end));
-            assert!(range.movable() == (i64::from(range.page) < length));
+            assert!(range.movable() == (range.max != range.min && i64::from(range.page) < length));
         }
     }
 }
@@ -137,4 +137,53 @@ fn user_scroll_moves() {
     assert!(got >= old.min && got <= old.max);
     assert!(after.trail == scroll.trail);
     assert!(after.memory == Memory::Held(before.with(side, Range { min: old.min, max: old.max, page: old.page, pos: got })));
+}
+
+/// 見えるウィンドウで測った形は、前にも後にもバーの無いもの。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_scroll_shown() {
+    let (before, after): (u32, u32) = (kani::any(), kani::any());
+    let bare = |style: u32| style & WS_VSCROLL == 0 && style & WS_HSCROLL == 0;
+    assert!(shown_unchanged(before, after) == (bare(before) && bare(after)));
+}
+
+/// 枠を変えない置き方は、最小・最大・位置が 0 の範囲だけを、バーの様式も SIF_DISABLENOSCROLL の跡も無いウィンドウに置く。置いたバーは渡した範囲で、
+/// もう一方は、子なら既定の範囲か動かせるままの前の範囲、子でなければ前の範囲。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_scroll_set_empty() {
+    let scroll = any_scroll();
+    let side = any_side();
+    let range = any_range();
+    let style: u32 = kani::any();
+    let child: bool = kani::any();
+    let empty = (range.min, range.max, range.pos) == (0, 0, 0);
+    let measured = empty && style & 0x0030_0000 == 0 && scroll.trail != Trail::Disabled;
+    match scroll.quiet(side, range, style, child) {
+        Ok(after) => {
+            assert!(measured && after.trail == scroll.trail);
+            let Memory::Held(ranges) = after.memory else { panic!("置いた範囲は覚える") };
+            assert!(ranges.get(side) == range);
+            let other = match side {
+                Side::Horizontal => Side::Vertical,
+                Side::Vertical => Side::Horizontal,
+            };
+            let before = scroll.memory.shown().map_or(Range::DEFAULT, |ranges| ranges.get(other));
+            let kept = !child || before.movable();
+            assert!(ranges.get(other) == if kept { before } else { Range::DEFAULT });
+        }
+        Err(case) => assert!(!measured && case == User32Case::ScrollOtherWindow),
+    }
+}
+
+/// SCROLLINFO に書く語: 大きさ 28 と SIF_ALL (0x17) の後に、任意の範囲の値がそのまま並び、つまみの位置は位置と同じ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_scroll_info_words() {
+    let range = any_range();
+    let [size, mask, min, max, page, pos, track] = range.words();
+    assert!((size, mask) == (28, 0x17));
+    assert!((min.cast_signed(), max.cast_signed(), page) == (range.min, range.max, range.page));
+    assert!(pos.cast_signed() == range.pos && track == pos);
 }

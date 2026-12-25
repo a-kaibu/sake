@@ -1,0 +1,229 @@
+srwlock: start
+srw.init word=0x00000000 error=0x00001234
+srw.exclusive word=0x00000001 error=0x00001234
+srw.exclusive.try_exclusive returned=0x00000000 word=0x00000001 error=0x00001234
+srw.exclusive.try_shared returned=0x00000000 word=0x00000001 error=0x00001234
+srw.exclusive.released word=0x00000000 error=0x00001234
+srw.shared word=0x00000011 error=0x00001234
+srw.shared.twice word=0x00000021 error=0x00001234
+srw.shared.try_shared returned=0x00000001 word=0x00000031 error=0x00001234
+srw.shared.try_exclusive returned=0x00000000 word=0x00000031 error=0x00001234
+srw.shared.released1 word=0x00000021 error=0x00001234
+srw.shared.released2 word=0x00000011 error=0x00001234
+srw.shared.released3 word=0x00000000 error=0x00001234
+srw.free.try_exclusive returned=0x00000001 word=0x00000001 error=0x00001234
+srw.free.try_shared returned=0x00000001 word=0x00000011 error=0x00001234
+srw.free.release_exclusive escaped=0x00000000 code=0x00000000 flags=0x00000000 params=0x00000000 word=0xffffffff
+srw.free.release_shared escaped=0x00000001 code=0xc0000264 flags=0x00000001 params=0x00000000 word=0x00000000
+srw.exclusive.release_shared escaped=0x00000000 code=0x00000000 flags=0x00000000 params=0x00000000 word=0xfffffff1
+srw.shared.release_exclusive escaped=0x00000000 code=0x00000000 flags=0x00000000 params=0x00000000 word=0x00000010
+srw.shared.twice.release_exclusive escaped=0x00000000 code=0x00000000 flags=0x00000000 params=0x00000000 word=0x00000020
+srw.held.exclusive.blocked=0x00000102
+srw.held.try waited=0x00000000 code=0x00000003
+srw.held.try_shared=0x00000000
+srw.held.try_exclusive=0x00000000
+srw.held.exclusive waited=0x00000000 code=0x00000001
+srw.held.after word=0x00000000 error=0x00001234
+srw.shared.shared waited=0x00000000 code=0x00000002
+srw.shared.exclusive.blocked=0x00000102
+srw.queued.try waited=0x00000000 code=0x00000003
+srw.queued.try_shared=0x00000000
+srw.queued.try_exclusive=0x00000000
+srw.queued.shared.blocked=0x00000102
+srw.queued.exclusive waited=0x00000000 code=0x00000001
+srw.queued.shared waited=0x00000000 code=0x00000002
+srw.queued order=sxy
+srw.queued.after word=0x00000000 error=0x00001234
+srw.line.a waited=0x00000000 code=0x00000001
+srw.line.b waited=0x00000000 code=0x00000001
+srw.line.c waited=0x00000000 code=0x00000001
+srw.line order=abc
+srw.line.after word=0x00000000 error=0x00001234
+cv.cs.timeout0 returned=0x00000000 word=0x00000000 error=0x000005b4
+cv.cs.timeout30 returned=0x00000000 word=0x00000000 error=0x000005b4
+cv.cs.lock_count=0xfffffffe
+cv.cs.recursion=0x00000001
+cv.cs.recursive.timeout30 returned=0x00000000 word=0x00000000 error=0x000005b4
+cv.cs.recursive.recursion=0x00000002
+cv.srw.timeout0 returned=0x00000000 word=0x00000000 error=0x000005b4
+cv.srw.timeout0.lock word=0x00000001 error=0x00001234
+cv.srw.timeout30 returned=0x00000000 word=0x00000000 error=0x000005b4
+cv.srw.timeout30.lock word=0x00000001 error=0x00001234
+cv.srw.flags2 returned=0x00000000 word=0x00000000 error=0x00000057
+cv.srw.flags2.lock word=0x00000001 error=0x00001234
+cv.srw.flags3 returned=0x00000000 word=0x00000000 error=0x00000057
+cv.srw.flags3.lock word=0x00000001 error=0x00001234
+cv.srw.shared.timeout30 returned=0x00000000 word=0x00000000 error=0x000005b4
+cv.srw.shared.lock word=0x00000011 error=0x00001234
+cv.cs:
+cv.section.free=0x00000001
+cv.asleep=0x00000102
+cv.wake.first order=a
+cv.a waited=0x00000000 code=0x00000001
+cv.b waited=0x00000000 code=0x00000001
+cv.c waited=0x00000000 code=0x00000001
+cv.rest=0x00000002
+cv.error=0x00000000
+cv.after word=0x00000000 error=0x00001234
+cv.srw.exclusive:
+cv.lock.word=0x00000000
+cv.asleep=0x00000102
+cv.wake.first order=a
+cv.a waited=0x00000000 code=0x00000001
+cv.b waited=0x00000000 code=0x00000001
+cv.c waited=0x00000000 code=0x00000001
+cv.rest=0x00000002
+cv.error=0x00000000
+cv.after word=0x00000000 error=0x00001234
+cv.srw.shared:
+cv.lock.word=0x00000000
+cv.asleep=0x00000102
+cv.wake.first order=a
+cv.a waited=0x00000000 code=0x00000001
+cv.b waited=0x00000000 code=0x00000001
+cv.c waited=0x00000000 code=0x00000001
+cv.rest=0x00000002
+cv.error=0x00000000
+cv.after word=0x00000000 error=0x00001234
+once.init word=0x00000000 error=0x00001234
+once.execute.failed returned=0x00000000 word=0x00000000 error=0x00005678
+  runs=0x00000001
+  context=0x00001000
+  callback.parameter=0x00000077
+  callback.context=0xaaaaaaaa
+  callback.word=0x00000001
+once.execute returned=0x00000001 word=0x00001002 error=0x00005678
+  runs=0x00000001
+  context=0x00001000
+  callback.parameter=0x00000077
+  callback.context=0xaaaaaaaa
+  callback.word=0x00000001
+once.execute.again returned=0x00000001 word=0x00001002 error=0x00001234
+  runs=0x00000000
+  context=0x00001000
+once.execute.again.null returned=0x00000001 word=0x00001002 error=0x00001234
+  runs=0x00000000
+  context=0xaaaaaaaa
+once.execute.null returned=0x00000001 word=0x00000002 error=0x00005678
+  runs=0x00000001
+  context=0xaaaaaaaa
+  callback.parameter=0x00000077
+  callback.context=0xffffffff
+  callback.word=0x00000001
+once.execute.result2 returned=0x00000001 word=0x00001002 error=0x00005678
+  runs=0x00000001
+  context=0x00001000
+  callback.parameter=0x00000077
+  callback.context=0xaaaaaaaa
+  callback.word=0x00000001
+once.begin.flags=0x00000000
+once.begin.fresh returned=0x00000001 word=0x00000001 error=0x00001234
+  pending=0x00000001
+  context=0xaaaaaaaa
+once.begin.done returned=0x00000001 word=0x00001002 error=0x00001234
+  pending=0x00000000
+  context=0x00001000
+once.begin.flags=0x00000001
+once.begin.fresh returned=0x00000000 word=0x00000000 error=0x0000001f
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.done returned=0x00000001 word=0x00001002 error=0x00001234
+  pending=0x00000000
+  context=0x00001000
+once.begin.flags=0x00000002
+once.begin.fresh returned=0x00000001 word=0x00000003 error=0x00001234
+  pending=0x00000001
+  context=0xaaaaaaaa
+once.begin.done returned=0x00000001 word=0x00001002 error=0x00001234
+  pending=0x00000000
+  context=0x00001000
+once.begin.flags=0x00000003
+once.begin.fresh returned=0x00000000 word=0x00000000 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.done returned=0x00000000 word=0x00001002 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.flags=0x00000004
+once.begin.fresh returned=0x00000000 word=0x00000000 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.done returned=0x00000000 word=0x00001002 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.flags=0x00000008
+once.begin.fresh returned=0x00000000 word=0x00000000 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.done returned=0x00000000 word=0x00001002 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.flags=0x80000000
+once.begin.fresh returned=0x00000000 word=0x00000000 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.begin.done returned=0x00000000 word=0x00001002 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.sync.begin returned=0x00000001 word=0x00000001 error=0x00001234
+  pending=0x00000001
+  context=0xaaaaaaaa
+once.sync.check returned=0x00000000 word=0x00000001 error=0x0000001f
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.sync.async returned=0x00000000 word=0x00000001 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.sync.complete returned=0x00000001 word=0x00003002 error=0x00001234
+once.sync.complete.again returned=0x00000000 word=0x00003002 error=0x0000001f
+once.sync.after returned=0x00000001 word=0x00003002 error=0x00001234
+  pending=0x00000000
+  context=0x00003000
+once.sync.begin2 returned=0x00000001 word=0x00000001 error=0x00001234
+  pending=0x00000001
+  context=0xaaaaaaaa
+once.sync.failed.context returned=0x00000000 word=0x00000001 error=0x00000057
+once.sync.failed returned=0x00000001 word=0x00000000 error=0x00001234
+once.sync.begin3 returned=0x00000001 word=0x00000001 error=0x00001234
+  pending=0x00000001
+  context=0xaaaaaaaa
+once.sync.complete.async returned=0x00000000 word=0x00000001 error=0x00000057
+once.sync.complete.context1 returned=0x00000000 word=0x00000001 error=0x00000057
+once.sync.complete.flags1 returned=0x00000000 word=0x00000001 error=0x00000057
+once.sync.complete.flags6 returned=0x00000000 word=0x00000001 error=0x00000057
+once.sync.complete.flags8 returned=0x00000000 word=0x00000001 error=0x00000057
+once.fresh.complete returned=0x00000000 word=0x00000000 error=0x0000001f
+once.fresh.complete.async returned=0x00000000 word=0x00000000 error=0x0000001f
+once.fresh.failed returned=0x00000000 word=0x00000000 error=0x0000001f
+once.async.begin returned=0x00000001 word=0x00000003 error=0x00001234
+  pending=0x00000001
+  context=0xaaaaaaaa
+once.async.begin.second returned=0x00000001 word=0x00000003 error=0x00001234
+  pending=0x00000001
+  context=0xaaaaaaaa
+once.async.check returned=0x00000000 word=0x00000003 error=0x0000001f
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.async.sync returned=0x00000000 word=0x00000003 error=0x00000057
+  pending=0x00000055
+  context=0xaaaaaaaa
+once.async.complete.sync returned=0x00000000 word=0x00000003 error=0x00000057
+once.async.failed returned=0x00000000 word=0x00000003 error=0x00000057
+once.async.complete returned=0x00000001 word=0x00005002 error=0x00001234
+once.async.complete.second returned=0x00000000 word=0x00005002 error=0x0000001f
+once.async.after returned=0x00000001 word=0x00005002 error=0x00001234
+  pending=0x00000000
+  context=0x00005000
+once.threads:
+  second.blocked=0x00000102
+  a waited=0x00000000 code=0x00000040
+  b waited=0x00000000 code=0x00000040
+  runs=0x00000001
+  word=0x00000042
+once.threads.failed:
+  second.blocked=0x00000102
+  a waited=0x00000000 code=0x000000ee
+  b waited=0x00000000 code=0x00000040
+  runs=0x00000002
+  word=0x00000042
+srwlock: end

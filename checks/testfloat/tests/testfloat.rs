@@ -10,18 +10,18 @@
 //! 387 が受け付けない形 (整数ビットの無い unnormal、pseudo-NaN、pseudo-infinity) のオペランドは
 //! SoftFloat が計算し、x87 は無効な演算にするので外す (f80 の試験が別に確かめる)。
 //!
-//! testfloat_gen が無ければ失敗する (checks/testfloat/build.sh で作る。TF_GEN で場所を変えられる)。
 //! TF_LEVEL=2 で TestFloat の level 2 (ずっと長い)。
 use sake_cpu::f80::{Class, Exceptions, F80, Integer, Precision, Rounding};
 use std::cmp::Ordering;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::LazyLock;
 
-fn generator() -> PathBuf {
-    let path = std::env::var("TF_GEN").map_or_else(|_| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/testfloat/testfloat_gen")), PathBuf::from);
-    assert!(path.exists(), "testfloat_gen が無い: checks/testfloat/build.sh で作る ({})", path.display());
-    path
+/// 試験は並んで走るので、作るのは初めの一つだけにする。
+fn generator() -> &'static Path {
+    static GENERATOR: LazyLock<PathBuf> = LazyLock::new(|| testfloat::generator().unwrap_or_else(|why| panic!("{why}")));
+    &GENERATOR
 }
 
 const ROUNDINGS: [(Rounding, &str); 4] =
@@ -60,6 +60,16 @@ fn softfloat_flags(flags: u128) -> Exceptions {
 /// DE を除いた例外。
 fn without_denormal(raised: Exceptions) -> Exceptions {
     Exceptions::from_bits(raised.bits() & !Exceptions::DENORMAL.bits())
+}
+
+/// 丸めの方向 `rounding` の制御語 (全ての例外を隠す)。
+fn control(rounding: Rounding) -> u16 {
+    0x37F | match rounding {
+        Rounding::Nearest => 0,
+        Rounding::Down => 0x400,
+        Rounding::Up => 0x800,
+        Rounding::Zero => 0xC00,
+    }
 }
 
 /// 試験の一つの組 (関数とオプション) の全ての行。各行はオペランドと結果 (16 進) と、最後にフラグ。
@@ -135,28 +145,33 @@ fn arithmetic() {
     run.finish("四則と平方根");
 }
 
+/// 方向 `rounding` で狭い形へ丸める変換 `convert` と、その命令の形 `store` (FST) の一行の照合。FST は、例外を隠していれば変換と同じ
+/// 答えで、下位桁あふれを隠していなければ、正確な非正規化数 (`subnormal`) にも UE が足される。
+fn narrowed<B: Copy + PartialEq + Into<u128> + std::fmt::LowerHex>(
+    rounding: Rounding,
+    t: &[u128],
+    flags: Exceptions,
+    convert: impl Fn(F80) -> (B, Exceptions, bool),
+    store: impl Fn(F80, u16) -> (B, Exceptions, bool),
+    subnormal: impl Fn(B) -> bool,
+) -> Option<(bool, String)> {
+    let a = f80(t[0]);
+    if rejected(a) {
+        return None;
+    }
+    let (bits, raised, up) = convert(a);
+    let raised = without_denormal(raised);
+    let tiny = if subnormal(bits) { raised.with(Exceptions::UNDERFLOW) } else { raised };
+    let stored = store(a, control(rounding)) == (bits, raised, up) && store(a, control(rounding) & !0x10) == (bits, tiny, up);
+    Some((bits.into() == t[1] && raised == flags && stored, format!("{bits:#x} {:#x} {stored}", raised.bits())))
+}
+
 #[test]
 fn conversions() {
     let mut run = Run::new();
     for (rounding, option) in ROUNDINGS {
-        run.cases("extF80_to_f32", &[option], |t, flags| {
-            let a = f80(t[0]);
-            if rejected(a) {
-                return None;
-            }
-            let (bits, raised, _) = a.to_f32_bits(rounding);
-            let raised = without_denormal(raised);
-            Some((u128::from(bits) == t[1] && raised == flags, format!("{bits:#x} {:#x}", raised.bits())))
-        });
-        run.cases("extF80_to_f64", &[option], |t, flags| {
-            let a = f80(t[0]);
-            if rejected(a) {
-                return None;
-            }
-            let (bits, raised, _) = a.to_f64_bits(rounding);
-            let raised = without_denormal(raised);
-            Some((u128::from(bits) == t[1] && raised == flags, format!("{bits:#x} {:#x}", raised.bits())))
-        });
+        run.cases("extF80_to_f32", &[option], |t, flags| narrowed(rounding, t, flags, |a| a.to_f32_bits(rounding), F80::store_f32, |bits| f32::from_bits(bits).is_subnormal()));
+        run.cases("extF80_to_f64", &[option], |t, flags| narrowed(rounding, t, flags, |a| a.to_f64_bits(rounding), F80::store_f64, |bits| f64::from_bits(bits).is_subnormal()));
         for (function, integer, width) in [("extF80_to_i32", Integer::I32, 32u32), ("extF80_to_i64", Integer::I64, 64)] {
             run.cases(function, &[option, "-exact"], |t, flags| {
                 let a = f80(t[0]);

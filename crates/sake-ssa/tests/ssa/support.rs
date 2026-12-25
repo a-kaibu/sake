@@ -1,15 +1,24 @@
-//! 持ち上げない命令の台帳 (docs/ssa-ops.toml): どの種類の命令でも、ブロックはその前で終わり、
+//! 持ち上げない命令: どの種類の命令でも、ブロックはその前で終わり、
 //! 終わったブロックは参照実行器と同じに動く。`support` の答えは持ち上げの実際と一致する。
 
-use sake_cpu::exec::BlockLimit;
+use sake_cpu::exec::{BlockLimit, Gate};
 use sake_cpu::decode::decode;
+use sake_cpu::inst::{Op, Target};
 use sake_cpu::{Cpu, Reg};
 use sake_harness::{Code, DATA, Rng, instruction_bytes, mmx_program, sse_program, x87_program};
-use sake_ssa::ir::Stop;
-use sake_ssa::lift::{Extent, Reach, lift};
+use sake_ssa::ir::{Block, Node, Stop};
+use sake_ssa::lift::{Extent, Outline, Reach, lift, outline};
 use sake_ssa::support::{Support, Unlifted, support};
 
 use super::harness::{CODE, Case, Ram, compare};
+
+/// 解読できる無作為な命令一つのバイト列 (解読できない列を引いたら空)。
+fn decodable(rng: &mut Rng) -> Vec<u8> {
+    let mut one = instruction_bytes(rng, &[0x66, 0xF2, 0xF3], 3);
+    let len = decode(&one, CODE).map_or(0, |inst| usize::from(inst.len));
+    one.truncate(len);
+    one
+}
 
 /// 種類 `kind` の命令の一つ。
 fn example(kind: Unlifted) -> &'static [u8] {
@@ -24,19 +33,23 @@ fn example(kind: Unlifted) -> &'static [u8] {
         Unlifted::PushPopAll => &[0x60],
         // PUSHFD
         Unlifted::PushPopFlags => &[0x9C],
-        // LODSB
-        Unlifted::Str => &[0xAC],
+        // REP LODSB
+        Unlifted::Str => &[0xF3, 0xAC],
         // INT3
         Unlifted::Trap => &[0xCC],
-        // FLDPI
-        Unlifted::X87 => &[0xD9, 0xEB],
+        // FNINIT
+        Unlifted::X87 => &[0xDB, 0xE3],
         // RCPPS XMM0, XMM1
         Unlifted::Sse => &[0x0F, 0x53, 0xC1],
         // MASKMOVQ MM0, MM1
         Unlifted::Mmx => &[0x0F, 0xF7, 0xC1],
+        // MOV EAX, GS
+        Unlifted::Segment => &[0x8C, 0xE8],
         // CPUID
         Unlifted::Cpuid => &[0x0F, 0xA2],
         Unlifted::Rdtsc => &[0x0F, 0x31],
+        // CMPXCHG8B [ESI]
+        Unlifted::Cmpxchg8b => &[0x0F, 0xC7, 0x0E],
     }
 }
 
@@ -113,12 +126,7 @@ fn the_extent_ends_where_the_lifter_does() {
         let mut bytes = Vec::new();
         for _ in 0..8 {
             match rng.below(5) {
-                0 | 1 => {
-                    let mut one = instruction_bytes(&mut rng, &[0x66, 0xF2, 0xF3], 3);
-                    let Ok(inst) = decode(&one, CODE) else { continue };
-                    one.truncate(usize::from(inst.len));
-                    bytes.extend(one);
-                }
+                0 | 1 => bytes.extend(decodable(&mut rng)),
                 2 => bytes.extend(sse_program(&mut rng, 2)),
                 3 => bytes.extend(x87_program(&mut rng, 1)),
                 _ => bytes.extend(mmx_program(&mut rng, 1)),
@@ -150,4 +158,77 @@ fn the_extent_ends_where_the_lifter_does() {
         long = long.wrapping_add(usize::from(taken > 4));
     }
     assert!(branch > 200 && unlifted > 200 && shared > 200 && long > 500, "分岐 {branch}、持ち上げない {unlifted}、逆の組 {shared}、長い {long} (偏っている)");
+}
+
+/// 持ち上げたブロックから読んだ外形。
+fn outline_of(block: &Block) -> Outline {
+    let targets = block.steps.last().map_or([None; 2], |last| {
+        let eip = last.after().eip;
+        match block.node(eip) {
+            Some(Node::Const(k)) => [Some(k), None],
+            Some(Node::Select(_, a, b)) => match (block.constant(a), block.constant(b)) {
+                (Some(a), Some(b)) => [Some(a), (a != b).then_some(b)],
+                _ => [None; 2],
+            },
+            _ => [None; 2],
+        }
+    });
+    Outline { start: block.start(), end: block.end(), insts: block.steps.len(), targets }
+}
+
+/// `bytes` の `count` 個目の命令が、飛び先を命令の中に持つ分岐か。
+fn direct(bytes: &[u8], count: usize) -> bool {
+    let mut at = 0usize;
+    let mut last = None;
+    for _ in 0..count {
+        let inst = decode(&bytes[at..], CODE).unwrap();
+        at = at.wrapping_add(usize::from(inst.len));
+        last = Some(inst.op);
+    }
+    matches!(last, Some(Op::Jmp { target: Target::Direct(_) } | Op::Call { target: Target::Direct(_) } | Op::Jcc { .. } | Op::Loop { .. }))
+}
+
+/// 解読だけで求めた外形は、同じ引数で持ち上げたブロックの先頭・終わり・命令の数・行き先と等しい (境界・上限・分岐・
+/// 持ち上げない命令・解読できないバイトのどれで終わっても)。
+#[test]
+fn an_outline_agrees_with_the_lifted_block() {
+    let mut rng = Rng::new(0x0A71);
+    let (mut forks, mut jumps, mut anywhere, mut gated) = (0usize, 0usize, 0usize, 0usize);
+    for round in 0..20_000u32 {
+        let mut bytes = Vec::new();
+        for _ in 0..rng.below(5) {
+            bytes.extend(decodable(&mut rng));
+        }
+        // 分岐を終わりに置く: 短い Jcc・LOOP・JMP・CALL、間接の JMP・RET。
+        match rng.below(8) {
+            0 | 1 => bytes.extend([0x70 | (rng.byte() & 15), rng.byte()]),
+            2 => bytes.extend([0xE0 | (rng.byte() & 3), rng.pick(&[0u8, 0x10, 0xF0]).unwrap()]),
+            3 => bytes.extend([0xEB, rng.byte()]),
+            4 => bytes.extend([0xE8, rng.byte(), 0, 0, 0]),
+            5 => bytes.extend([0xFF, 0xE0 | (rng.byte() & 7)]),
+            6 => bytes.push(0xC3),
+            _ => {}
+        }
+        let gate = (rng.below(4) == 0).then(|| {
+            let at = CODE + u32::try_from(rng.below(12)).unwrap();
+            Gate { first: at, last: at }
+        });
+        let limit = if rng.below(4) == 0 { BlockLimit::new(1 + usize::try_from(rng.below(4)).unwrap()).unwrap() } else { BlockLimit::MAX };
+        let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
+        let got = outline(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
+        let mut expected = outline_of(&block);
+        if block.stop == Stop::Branch && !direct(&bytes, block.steps.len()) {
+            // 前の命令が決めたレジスタの値で飛び先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
+            expected.targets = [None; 2];
+        }
+        assert_eq!(got, expected, "{round}: {bytes:02X?} {gate:?}");
+        match (block.stop, got.targets) {
+            (Stop::Branch, [Some(_), Some(_)]) => forks += 1,
+            (Stop::Branch, [Some(_), None]) => jumps += 1,
+            (Stop::Branch, [None, _]) => anywhere += 1,
+            (Stop::Gate, _) => gated += 1,
+            _ => {}
+        }
+    }
+    assert!(forks > 1000 && jumps > 1000 && anywhere > 1000 && gated > 100, "分岐 {forks}・{jumps}・{anywhere}、境界 {gated}");
 }

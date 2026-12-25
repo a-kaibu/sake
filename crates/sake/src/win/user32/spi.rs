@@ -14,10 +14,15 @@
 //!   (Delphi の VCL の 0 など) なら iMinAnimate を 0 にして FALSE、cbSize が他か出力先が NULL なら何も書かずに FALSE。どれも
 //!   最後のエラーを変えない。
 //! - 読む操作に fWinIni (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) を付けると、同じ値を書いて最後のエラーを変えずに FALSE。
+//! - スクリーンセーバーの設定 (guest/spisaver.golden、[`saver`]) は他と違う。SPI_GETSCREENSAVEACTIVE はどの fWinIni でも TRUE。
+//!   SPI_SETSCREENSAVEACTIVE は受けて TRUE を返すが、スクリーンセーバーの選ばれていない機械では読む値は 0 のまま変わらず、
+//!   SPIF_SENDCHANGE を付けても呼んだスレッドのウィンドウに WM_SETTINGCHANGE は届かない。
 
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::Clamped;
+use crate::win::args::{Flags, Number};
 use std::borrow::Cow;
 
 use crate::run::Screen;
@@ -30,12 +35,12 @@ use super::accesskeys::{self, Access};
 use super::frame::Once;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::error::WinError;
-use crate::win::Reply;
+use crate::win::error::{Side, WinError};
+use crate::win::{Reply, state};
 
 /// SystemParametersInfoA。
 pub static APIS: [Api; 1] = [
-    api!(User32, "SystemParametersInfoA", system_parameters_info_a, crate::win::api::FirstUse::SharesMetrics),
+    api!(User32, "SystemParametersInfoA", system_parameters_info_a, crate::win::api::FirstUse::SharesMetrics, loads Metrics),
 ];
 
 /// 単純な操作の測った結果。
@@ -60,6 +65,8 @@ const WORK_AREA: u32 = 0x30;
 
 /// 1280x720 の画面の作業の領域 (guest/screenhd.golden の work)。
 const HD_WORK_AREA: [u32; 4] = [0, 0, 1280, 672];
+/// 800x600 の画面の作業の領域 (guest/screen800.golden の work)。
+const SVGA_WORK_AREA: [u32; 4] = [0, 0, 800, 552];
 
 /// 画面 `screen` の作業の領域の語 (SPI_GETWORKAREA の測った RECT)。
 ///
@@ -68,10 +75,10 @@ const HD_WORK_AREA: [u32; 4] = [0, 0, 1280, 672];
 /// - 後: 測った 4 語 @test(the_spi_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
-#[flux_rs::spec(fn(Screen) -> Option<&[u32]>)]
 fn work_words(screen: Screen) -> Option<&'static [u32]> {
     match screen {
         Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
+        Screen::Svga => Some(&SVGA_WORK_AREA),
         Screen::Hd => Some(&HD_WORK_AREA),
     }
 }
@@ -115,24 +122,11 @@ pub(super) struct Answer {
 const REFUSED: Answer = Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None };
 
 /// cbSize で始まる構造を書く答え (cbSize の後ろから)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: `words` の 2 語目からを 4 バイト目から書いて TRUE
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&[u32]) -> Answer)]
 fn sized(words: &'static [u32]) -> Answer {
     Answer { offset: 4, words: Cow::Borrowed(words.get(1..).unwrap_or(&[])), ok: true, error: None }
 }
 
-/// # 契約
-/// - 拒む: 読めない出力先なら `End`
-/// - 後: 出力先の最初の 4 バイト (cbSize)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+/// 出力先の最初の 4 バイト (cbSize)。
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<u32, End>)]
 fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
     match ctx.read_or_raise::<[u8; 4]>(Va::new(out))? {
@@ -152,7 +146,7 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, &[u32]) -> Result<Answer, End>)]
 fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
-    let size = u32::try_from(words.len().saturating_mul(4)).unwrap_or(0);
+    let size = u32::clamped(words.len().saturating_mul(4));
     if param != size || read_size(ctx, out)? != size {
         return Err(unsupported("SystemParametersInfoA", User32Case::UnmeasuredStructParam));
     }
@@ -193,6 +187,100 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, param: u32, out: u32
     }
 }
 
+/// SPI_GETSCREENSAVEACTIVE。
+const SAVER_GET: u32 = 0x10;
+/// SPI_SETSCREENSAVEACTIVE。
+const SAVER_SET: u32 = 0x11;
+/// SPIF_SENDCHANGE。
+const SEND_CHANGE: u32 = 2;
+/// SPI_GETSCREENSAVEACTIVE で測った fWinIni の最も大きい値 (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)。
+const SAVER_GET_FLAGS: u32 = 3;
+/// SPI_SETSCREENSAVEACTIVE で測った、BOOL でない uiParam。
+const SAVER_NOT_BOOL: u32 = 5;
+
+/// スクリーンセーバーの設定の操作の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Saver {
+    /// 今の設定を書いて TRUE。
+    Read,
+    /// 書く先が無い: 最後のエラーを ERROR_NOACCESS にして FALSE。
+    NoPlace,
+    /// 変える求めを受けて TRUE。
+    Accepted,
+    /// 変える求めを断って FALSE。
+    Refused,
+}
+
+/// SystemParametersInfoA(`action`, `param`, 出力先 (`null` なら NULL), `flags`) の、スクリーンセーバーの設定としての結果。
+///
+/// # 契約
+/// - 拒む: 読む操作の 0 でない uiParam、3 を超える fWinIni、NULL の出力先と 0 でない fWinIni の組、変える操作の SPIF_UPDATEINIFILE (利用者の設定をレジストリに書く) と、0・1・5 でない uiParam (測っていない) は、その場合
+/// - 後: 他の操作なら `None`。読む操作は [`Saver::Read`] か (NULL なら) [`Saver::NoPlace`]、変える操作は uiParam が 0 か 1 なら [`Saver::Accepted`]、5 なら [`Saver::Refused`] (出力先は見ない) @test(sake::guests spisaver::the_default_host_matches_windows) @kani(user_saver)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+pub(in crate::win::user32) const fn saver(action: u32, param: u32, null: bool, flags: u32) -> Result<Option<Saver>, User32Case> {
+    match action {
+        SAVER_GET if param != 0 => Err(User32Case::UnmeasuredUiParam),
+        SAVER_GET if flags > SAVER_GET_FLAGS || (null && flags != 0) => Err(User32Case::UnmeasuredWinIni),
+        SAVER_GET => Ok(Some(if null { Saver::NoPlace } else { Saver::Read })),
+        SAVER_SET if flags & !SEND_CHANGE != 0 => Err(User32Case::UnmeasuredWinIni),
+        SAVER_SET => match param {
+            0 | 1 => Ok(Some(Saver::Accepted)),
+            SAVER_NOT_BOOL => Ok(Some(Saver::Refused)),
+            _ => Err(User32Case::UnmeasuredUiParam),
+        },
+        _ => Ok(None),
+    }
+}
+
+/// スクリーンセーバーの設定の結果 `saver` の答え。
+///
+/// # 契約
+/// - 拒む: 表に SPI_GETSCREENSAVEACTIVE の行が無いか、kome の失敗なら `End`
+/// - 後: 読めば表の今の設定の語を書く TRUE、書く先が無ければ触れられなかったバッファのエラーの FALSE、変えれば何も書かず最後のエラーを変えない成否 @test(sake::guests spisaver::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く先を確かめる途中で止まる
+fn saver_answer(ctx: &mut Ctx<'_, '_, User>, saver: Saver) -> Result<Answer, End> {
+    let quiet = |ok, error| Answer { offset: 0, words: Cow::Borrowed(&[]), ok, error };
+    match saver {
+        Saver::Read => {
+            let row = SPI_SIMPLE.iter().find(|simple| simple.action == SAVER_GET).ok_or(state("SPI_GETSCREENSAVEACTIVE の行が無い"))?;
+            Ok(Answer { offset: 0, words: Cow::Borrowed(row.words), ok: true, error: None })
+        }
+        Saver::NoPlace => {
+            let written = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(0), &[0; 4]).or_fault()?;
+            Ok(quiet(false, written.err().map(|fault| WinError::of_buffer(fault, Side::Out))))
+        }
+        Saver::Accepted => Ok(quiet(true, None)),
+        Saver::Refused => Ok(quiet(false, None)),
+    }
+}
+
+/// fWinIni `flags` を付けた読む操作の答え。
+///
+/// # 契約
+/// - 拒む: [`answer`] の拒むもの、測っていない 0 でない fWinIni、失敗する操作の 0 でない fWinIni なら `End`
+/// - 後: [`answer`] の答え。fWinIni が 0 でなければ成否だけを測ったものに替える @test(the_spi_scenario_translated_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, u32, u32) -> Result<Answer, End>)]
+fn flagged(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32, flags: u32) -> Result<Answer, End> {
+    const API: &str = "SystemParametersInfoA";
+    let mut answer = answer(ctx, action, param, out)?;
+    if flags != 0 {
+        let Some(&(_, _, ok)) = SPI_FLAGS.iter().find(|&&(measured, value, _)| measured == action && value == flags) else {
+            return Err(unsupported(API, User32Case::UnmeasuredWinIni));
+        };
+        if answer.error.is_some() || !answer.ok {
+            return Err(unsupported(API, User32Case::NonzeroWinIniOnFailure));
+        }
+        answer.ok = ok;
+    }
+    Ok(answer)
+}
+
 /// SPI_GETANIMATION の答えの形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AnimationShape {
@@ -211,7 +299,6 @@ pub(crate) enum AnimationShape {
 /// - 後: cbSize が 8 でなければ Refused、8 で uiParam も 8 なら Filled、8 で uiParam が他なら Zeroed @test(sake::guests spianim::the_default_host_matches_windows) @kani(user_animation_shape)
 ///
 /// 篩型で絞らない: uiParam と cbSize はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> AnimationShape)]
 #[must_use]
 pub(crate) const fn animation_shape(param: u32, size: u32) -> AnimationShape {
     const ANIMATION_INFO_LEN: u32 = 8;
@@ -240,8 +327,11 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
     match action {
         NONCLIENT | ANIMATION if out == 0 => Ok(REFUSED),
         NONCLIENT => match read_size(ctx, out)? {
-            344 => Ok(sized(&NONCLIENT_METRICS)),
-            340 => Ok(sized(NONCLIENT_METRICS.get(..85).unwrap_or(&[]))),
+            size @ (344 | 340) => {
+                let mut words = NONCLIENT_METRICS;
+                [words[1], words[85]] = super::frame::era(API, ctx.core())?.nonclient([words[1], words[85]]);
+                Ok(Answer { offset: 4, words: Cow::Owned(words.get(1..crate::guest::host_len(size / 4)).unwrap_or(&[]).to_vec()), ok: true, error: None })
+            }
             size if NONCLIENT_REFUSED.contains(&size) => Ok(REFUSED),
             _ => Err(unsupported(API, User32Case::UnmeasuredMetricsSize)),
         },
@@ -276,40 +366,34 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
 /// SystemParametersInfoA。
 ///
 /// # 契約
-/// - 拒む: 測っていない fWinIni、[`answer`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`
+/// - 拒む: [`saver`] と [`flagged`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`
 /// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
+fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SystemParametersInfoA";
-    let mut answer = answer(ctx, action, param, out)?;
-    if flags != 0 {
-        let Some(&(_, _, ok)) = SPI_FLAGS.iter().find(|&&(measured, value, _)| measured == action && value == flags) else {
-            return Err(unsupported(API, User32Case::UnmeasuredWinIni));
-        };
-        if answer.error.is_some() || !answer.ok {
-            return Err(unsupported(API, User32Case::NonzeroWinIniOnFailure));
-        }
-        answer.ok = ok;
-    }
+    let answer = match saver(action.0, param.0, out.get() == 0, flags.0).map_err(|case| unsupported(API, case))? {
+        Some(saver) => saver_answer(ctx, saver)?,
+        None => flagged(ctx, action.0, param.0, out.get(), flags.0)?,
+    };
     let once = ctx.dll().local.metrics;
     let called = match once.called() {
-        Once::Pending if (SPI_FIRST.contains(&action) || accesskeys::FIRST.contains(&action)) && answer.ok && answer.error.is_none() => true,
+        Once::Pending if (SPI_FIRST.contains(&action.0) || accesskeys::FIRST.contains(&action.0) || action.0 == SAVER_GET) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
         Once::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         Once::Done => false,
     };
-    let nonclient = match (once.sized(), action == NONCLIENT && answer.ok) {
+    let nonclient = match (once.sized(), action.0 == NONCLIENT && answer.ok) {
         (Once::Pending, true) => true,
         (Once::Unknown, true) => return Err(unsupported(API, User32Case::FirstNonClientMetricsAfterUnmeasured)),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = crate::guest::le_bytes(&answer.words);
-    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), out.wrapping_add(answer.offset), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableOut));
     }
     ctx.dll_mut().local.metrics.done(nonclient);

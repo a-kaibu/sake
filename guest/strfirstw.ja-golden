@@ -1,0 +1,5 @@
+StrStrW found=0x00000001 error=0x00000000
+StrStrA.missing found=0x00000000 error=0x000036b7
+StrStrA found=0x00000001 error=0x000004d2
+StrStrIA found=0x00000001 error=0x000004d2
+StrRStrIA found=0x00000001 error=0x000004d2

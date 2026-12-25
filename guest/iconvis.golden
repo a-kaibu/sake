@@ -1,0 +1,65 @@
+iconvis: start
+hidden.set
+  msg=0x00000080 error=0x000004d2
+hidden=none error=0x00000006 get=none,new,other
+hidden.set
+  msg=0x00000080 error=0x000004d2
+hidden=old error=0x00000006 get=none,new,other
+hidden.set
+  msg=0x00000080 error=0x000004d2
+hidden=new error=0x000004d2 get=none,new,other
+hidden.ask
+  msg=0x0000007f wparam=0x00000002 lparam=0x00000000 error=0x00000000
+hidden.asked error=0x00000000
+empty.set
+  msg=0x00000080 error=0x000004d2
+    msg=0x000000ae wparam=0x0000200c lparam=0x00000000 error=0x00000006
+empty=none error=0x00000006 get=none,new,other
+empty.set
+  msg=0x00000080 error=0x000004d2
+    msg=0x000000ae wparam=0x0000200c lparam=0x00000000 error=0x00000006
+empty=old error=0x00000006 get=none,new,other
+empty.set
+  msg=0x00000080 error=0x000004d2
+empty=new error=0x000004d2 get=none,new,other
+empty.ask
+  msg=0x0000007f wparam=0x00000002 lparam=0x00000000 error=0x000004d2
+empty.asked error=0x000004d2
+popup.set
+  msg=0x00000080 error=0x000004d2
+    msg=0x000000ae wparam=0x0000200c lparam=0x00000000 error=0x00000006
+popup=none error=0x00000006 get=none,new,other
+popup.set
+  msg=0x00000080 error=0x000004d2
+    msg=0x000000ae wparam=0x0000200c lparam=0x00000000 error=0x00000006
+popup=old error=0x00000006 get=none,new,other
+popup.set
+  msg=0x00000080 error=0x000004d2
+popup=new error=0x000004d2 get=none,new,other
+popup.ask
+  msg=0x0000007f wparam=0x00000002 lparam=0x00000000 error=0x000004d2
+popup.asked error=0x000004d2
+framed.set
+  msg=0x00000080 error=0x000004d2
+    msg=0x000000ae wparam=0x0000200c lparam=0x00000000 error=0x00000006
+framed=none error=0x00000006 get=none,new,other
+framed.set
+  msg=0x00000080 error=0x000004d2
+    msg=0x000000ae wparam=0x0000200c lparam=0x00000000 error=0x00000006
+framed=old error=0x00000006 get=none,new,other
+framed.set
+  msg=0x00000080 error=0x000004d2
+framed=new error=0x000004d2 get=none,new,other
+framed.ask
+  msg=0x0000007f wparam=0x00000002 lparam=0x00000000 error=0x000004d2
+framed.asked error=0x000004d2
+bare.set
+  msg=0x00000080 error=0x000004d2
+bare=none error=0x00000006 get=none,new,other
+bare.set
+  msg=0x00000080 error=0x000004d2
+bare=old error=0x00000006 get=none,new,other
+bare.set
+  msg=0x00000080 error=0x000004d2
+bare=new error=0x000004d2 get=none,new,other
+iconvis: exit

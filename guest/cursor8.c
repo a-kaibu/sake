@@ -39,6 +39,13 @@ void entry(void) {
     line("destroy", (DWORD)DestroyCursor(cursor));
     line("destroy.error", GetLastError());
     line("after_destroy.same", LoadCursorA(module, ID(106)) == cursor);
+    /* 使う色の数の欄が 0 (8 ビットの全ての色) の像。体験版 47d8 のカーソルはこの形。 */
+    SetLastError(MARK);
+    again = LoadCursorA(module, ID(107));
+    line("all_colors.loaded", again != NULL);
+    line("all_colors.error", GetLastError());
+    line("all_colors.differs", again != cursor);
+    line("all_colors.same", LoadCursorA(module, ID(107)) == again);
     put("cursor8: exit\r\n");
     ExitProcess(42);
 }

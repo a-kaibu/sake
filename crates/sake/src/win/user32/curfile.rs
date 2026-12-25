@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/curfile.golden) で測った規則はそれぞれの関数の契約に書く。カーソルはファイル全体を読み終えてから
 //! 作る ([`crate::win::Whole::CursorFile`])。読んだ後のファイルは要らない (体験版 a3fd は読んだ直後に消す)。
 
+use crate::guest::Va;
 use kome::IoOutcome;
 
 use super::cursor::Cursor;
@@ -44,7 +45,6 @@ const HEADERS: usize = 22;
 ///   他は項目の熱点 (アイコンなら [`ICON_HOT`]) と、項目の位置と大きさの DIB の形 @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests curfile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Result<Option<Cursor>, User32Case>)]
 fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
     if file.starts_with(ANIMATED) {
         return Err(User32Case::AnimatedCursorFile);
@@ -76,9 +76,9 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書くかファイルを開く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (u32,)) -> Result<Reply, End> {
-    let path = match cursor_path(ctx, API, name)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
+fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (Va,)) -> Result<Reply, End> {
+    let path = match cursor_path(ctx, API, name.get())? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };

@@ -1,0 +1,26 @@
+exportsxinput: start
+xinput1_3.dll functions=0x00000067 names=0x00000008
+ DllMain
+ XInputEnable
+ XInputGetBatteryInformation
+ XInputGetCapabilities
+ XInputGetDSoundAudioDeviceGuids
+ XInputGetKeystroke
+ XInputGetState
+ XInputSetState
+xinput1_4.dll functions=0x0000006d names=0x00000008
+ DllMain
+ XInputEnable
+ XInputGetAudioDeviceIds
+ XInputGetBatteryInformation
+ XInputGetCapabilities
+ XInputGetKeystroke
+ XInputGetState
+ XInputSetState
+xinput9_1_0.dll functions=0x00000005 names=0x00000005
+ DllMain
+ XInputGetCapabilities
+ XInputGetDSoundAudioDeviceGuids
+ XInputGetState
+ XInputSetState
+exportsxinput: end

@@ -23,7 +23,6 @@ const SAMPLE_BITS: u16 = 16;
 /// - 後: `count` / `rate` 秒以上の最も短いナノ秒 (u64 の上限で止まる)。`rate` が 0 なら 0 @test(spans_round_up)
 ///
 /// 篩型で絞らない: 数はどの値でも (上限で止まる)
-#[flux_rs::spec(fn(u64, u32) -> u64)]
 fn span(count: u64, rate: u32) -> u64 {
     let Some(rate) = std::num::NonZeroU64::new(u64::from(rate)) else { return 0 };
     // 余りは rate (32 ビット) より小さいので、ナノ秒を掛けても 64 ビットに収まる。
@@ -52,7 +51,6 @@ impl Pictures {
     /// - 後: まだ一枚も見せていない @test(a_movie_shows_every_picture_and_plays_every_sample)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(Elementary, u64) -> Result<Pictures, Broken>)]
     fn open(stream: Elementary, start: u64) -> Result<Pictures, Broken> {
         let mut video = Video::open(stream.data)?;
         let next = video.next_frame()?;
@@ -65,7 +63,6 @@ impl Pictures {
     /// - 後: 始まりに、見せた絵の数の間を足した時刻。全ての絵を見せた後なら映像の終わり @test(a_movie_shows_every_picture_and_plays_every_sample)
     ///
     /// 篩型で絞らない: 数はどの値でも (上限で止まる)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     fn due(&self) -> u64 {
         let seconds = u64::from(self.shown).saturating_mul(u64::from(self.rate.seconds));
         self.start.saturating_add(span(seconds, self.rate.frames))
@@ -115,7 +112,6 @@ impl Sounds {
     /// - 後: まだ何も鳴らしていない @test(a_movie_shows_every_picture_and_plays_every_sample)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (持つだけ)
-    #[flux_rs::spec(fn(Elementary, u64) -> Result<Sounds, Broken>)]
     fn open(stream: Elementary, start: u64) -> Result<Sounds, Broken> {
         let audio = Audio::open(stream.data)?;
         let header = audio.header();
@@ -201,7 +197,6 @@ impl Movie {
     /// - 後: 動画の時刻 0 の前で待つ動画 @test(a_movie_shows_every_picture_and_plays_every_sample)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Result<Movie, Broken>)]
     pub(super) fn open(file: &[u8]) -> Result<Movie, Broken> {
         let streams = Streams::of(file)?;
         let video = streams.video.ok_or(Broken::Header)?;

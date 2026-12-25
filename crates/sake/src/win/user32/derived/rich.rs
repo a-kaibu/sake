@@ -1,4 +1,4 @@
-//! RICHEDIT (riched32。guest/richview.golden・guest/richja.ja-golden) と RichEdit20A (riched20 だけを読み込む体験版 c02c の
+//! RICHEDIT (riched32。guest/richview.golden・guest/rtfja.ja-golden) と RichEdit20A (riched20 だけを読み込む体験版 c02c の
 //! TRichEditViewer。guest/rich20.golden・guest/rich20ja.ja-golden) の手続きを受け継いだウィンドウ。
 //!
 //! 二つの版の違い (どちらも Windows 実機):
@@ -8,6 +8,7 @@
 //! - 一つだけの CR と LF を WM_GETTEXTLENGTH は、RICHEDIT は 1 バイト、RichEdit20A は CR LF の 2 バイトに数える。
 
 use crate::end::End;
+use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -16,10 +17,11 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::caption::GWL_EXSTYLE;
-use super::super::control::WM_SETFONT;
-use super::super::defproc::{WM_SETTEXT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a};
-use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::super::seq::{self, Check, Done, Param, Send, Step};
+use super::super::control::{WM_GETDLGCODE, WM_SETFONT};
+use super::super::defproc::{WM_ERASEBKGND, WM_NCPAINT, WM_SETTEXT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a};
+use super::super::input::{WM_KEYUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use super::super::retrieve::{WM_NCHITTEST, WM_PAINT};
+use super::super::seq::{self, Check, Done, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::{Hwnd, Role};
 use super::{Base, Creation, Derived, WM_UPDATEUISTATE};
@@ -41,11 +43,11 @@ const MODIFIED: u32 = u32::MAX;
 /// 背景の色 (COLOR_WINDOW)。
 const BACKGROUND: u32 = 0x00FF_FFFF;
 /// EM_GETMODIFY。
-const EM_GETMODIFY: u32 = 0x00B8;
+pub(super) const EM_GETMODIFY: u32 = 0x00B8;
 /// EM_SETMODIFY。
-const EM_SETMODIFY: u32 = 0x00B9;
+pub(super) const EM_SETMODIFY: u32 = 0x00B9;
 /// EM_LIMITTEXT。
-const EM_LIMITTEXT: u32 = 0x00C5;
+pub(super) const EM_LIMITTEXT: u32 = 0x00C5;
 /// EM_GETLIMITTEXT。
 const EM_GETLIMITTEXT: u32 = 0x00D5;
 /// EM_EXLIMITTEXT。
@@ -65,6 +67,16 @@ const EM_AUTOURLDETECT: u32 = 0x045B;
 const ENM_LINK: u32 = 0x0400_0000;
 /// UISF_HIDEFOCUS | UISF_HIDEACCEL を立てる WM_UPDATEUISTATE の wParam。
 const HIDE_CUES: u32 = 0x0003_0001;
+/// UISF_HIDEFOCUS | UISF_HIDEACCEL を下ろす WM_UPDATEUISTATE の wParam。
+const SHOW_CUES: u32 = 0x0003_0002;
+/// EM_GETLINECOUNT。
+const EM_GETLINECOUNT: u32 = 0x00BA;
+/// EM_LINEINDEX。
+const EM_LINEINDEX: u32 = 0x00BB;
+/// DLGC_WANTARROWS | DLGC_WANTTAB | DLGC_WANTALLKEYS | DLGC_HASSETSEL | DLGC_WANTCHARS。
+const DIALOG_CODE: u32 = 0x008F;
+/// VK_RETURN。
+const VK_RETURN: u32 = 0x0D;
 
 /// RichEdit の版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +98,39 @@ pub struct RichText {
     modified: u32,
     /// 親へ知らせる出来事 (EM_SETEVENTMASK)。
     events: u32,
+    /// 並べる書体 (WM_SETFONT)。
+    font: u32,
+    /// リンクを見つけるか (EM_AUTOURLDETECT)。
+    links: bool,
+    /// 読んだ文書。
+    seen: Seen,
+}
+
+/// 今までに読んだ文書 (SF_TEXT)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Seen {
+    /// 日本語の文書をまだ読んでいない。
+    Plain,
+    /// 最後に読んだものが初めての日本語の文書。
+    First,
+    /// 日本語の文書を読んだ後で、また読んだ (どの行も日本語の高さになる)。
+    Later,
+}
+
+impl Seen {
+    /// 日本語の文字が `japanese` の通りにある文書を読んだ後。
+    ///
+    /// # 契約
+    /// - 後: 日本語の文書を一度読めば [`Seen::First`]、その後は [`Seen::Later`] のまま @kani(user_rich_seen)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, bool) -> Seen)]
+    const fn after(self, japanese: bool) -> Seen {
+        match (self, japanese) {
+            (Seen::Plain, false) => Seen::Plain,
+            (Seen::Plain, true) => Seen::First,
+            (Seen::First | Seen::Later, _) => Seen::Later,
+        }
+    }
 }
 
 impl RichText {
@@ -97,7 +142,7 @@ impl RichText {
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Edition) -> RichText)]
     const fn new(edition: Edition) -> RichText {
-        RichText { edition, limit: DEFAULT_LIMIT, modified: 0, events: 0 }
+        RichText { edition, limit: DEFAULT_LIMIT, modified: 0, events: 0, font: 0, links: false, seen: Seen::Plain }
     }
 
     /// 版。
@@ -111,6 +156,48 @@ impl RichText {
     pub(super) const fn edition(&self) -> Edition {
         self.edition
     }
+
+    /// 並べる書体。
+    ///
+    /// # 契約
+    /// - 後: 最後の WM_SETFONT の書体 @test(sake::wizard wizlines_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn font(&self) -> u32 {
+        self.font
+    }
+
+    /// 並べる書体を `font` にする。
+    ///
+    /// # 契約
+    /// - 後: 書体が `font` @test(sake::wizard wizlines_matches_japanese_windows)
+    /// - 変える: self.font
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32))]
+    pub(super) const fn dress(&mut self, font: u32) {
+        self.font = font;
+    }
+
+    /// リンクを見つけるか。
+    ///
+    /// # 契約
+    /// - 後: EM_AUTOURLDETECT (1) を受けていれば真 @test(sake::wizard wizlines_matches_japanese_windows)
+    #[must_use]
+    pub(super) const fn finds_links(&self) -> bool {
+        self.links
+    }
+
+    /// 今の文書の前にも、日本語の文書を読んだか。
+    ///
+    /// # 契約
+    /// - 後: 上の答え @kani(user_rich_seen)
+    #[must_use]
+    pub(super) const fn kept(&self) -> bool {
+        matches!(self.seen, Seen::Later)
+    }
 }
 
 /// 文書の替え方。
@@ -119,7 +206,10 @@ pub(super) enum Change {
     /// WM_SETTEXT。
     Set,
     /// SF_TEXT の EM_STREAMIN。
-    Read,
+    Read {
+        /// ASCII でない文字があるか。
+        japanese: bool,
+    },
     /// RTF でない文書の SF_RTF の EM_STREAMIN。
     Refused,
 }
@@ -135,7 +225,7 @@ pub(super) enum Change {
 #[flux_rs::spec(fn(Edition, Change, u32) -> Option<u32>)]
 pub(super) const fn modified_after(edition: Edition, change: Change, before: u32) -> Option<u32> {
     match (edition, change) {
-        (Edition::One, _) | (Edition::Two, Change::Read) => Some(MODIFIED),
+        (Edition::One, _) | (Edition::Two, Change::Read { .. }) => Some(MODIFIED),
         (Edition::Two, Change::Set) if before != 0 => None,
         (Edition::Two, Change::Set | Change::Refused) => Some(before),
     }
@@ -145,7 +235,7 @@ pub(super) const fn modified_after(edition: Edition, change: Change, before: u32
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージと引数は `None`
-/// - 後: どちらの版も、EM_GETLIMITTEXT は上限、EM_GETMODIFY は変えた印、EM_SETMODIFY (0) は印を下ろして 0、EM_LIMITTEXT (0) は上限を 0x10000 にして 0、EM_EXLIMITTEXT (0 でない上限) は上限をそれにして 0。始めの背景の色の EM_SETBKGNDCOLOR は同じ色を返す。GWL_STYLE の WM_STYLECHANGED は 1、他の様式のメッセージと WM_SIZE・WM_MOVE・WM_UAHDESTROYWINDOW は 0。RichEdit20A は、EM_GETEVENTMASK が知らせる出来事、始めの EM_SETEVENTMASK (ENM_LINK) が前の 0、EM_AUTOURLDETECT (1) と隠す WM_UPDATEUISTATE が 0 @kani(user_rich_state_answers)
+/// - 後: どちらの版も、EM_GETLIMITTEXT は上限、EM_GETMODIFY は変えた印、EM_SETMODIFY (0) は印を下ろして 0、EM_LIMITTEXT (0) は上限を 0x10000 にして 0、EM_EXLIMITTEXT (0 でない上限) は上限をそれにして 0。始めの背景の色の EM_SETBKGNDCOLOR は同じ色を返す。GWL_STYLE の WM_STYLECHANGED は 1、他の様式のメッセージと WM_SIZE・WM_MOVE・WM_UAHDESTROYWINDOW は 0。RichEdit20A は、EM_GETEVENTMASK が知らせる出来事、始めの EM_SETEVENTMASK (ENM_LINK) が前の 0、EM_AUTOURLDETECT (1) と点線と下線を両方隠すか現す WM_UPDATEUISTATE と Enter の WM_KEYUP が 0、WM_GETDLGCODE が 0x8F @kani(user_rich_state_answers)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べて写すだけ)
 #[must_use]
@@ -180,7 +270,9 @@ const fn answer_two(rich: RichText, message: u32, wparam: u32, lparam: u32) -> O
     match (message, wparam, lparam) {
         (EM_GETEVENTMASK, 0, 0) => Some((rich, rich.events)),
         (EM_SETEVENTMASK, 0, ENM_LINK) if rich.events == 0 => Some((RichText { events: ENM_LINK, ..rich }, 0)),
-        (EM_AUTOURLDETECT, 1, 0) | (WM_UPDATEUISTATE, HIDE_CUES, 0) => Some((rich, 0)),
+        (EM_AUTOURLDETECT, 1, 0) => Some((RichText { links: true, ..rich }, 0)),
+        (WM_GETDLGCODE, 0, 0) => Some((rich, DIALOG_CODE)),
+        (WM_UPDATEUISTATE, HIDE_CUES | SHOW_CUES, 0) | (WM_KEYUP, VK_RETURN, _) => Some((rich, 0)),
         _ => None,
     }
 }
@@ -273,15 +365,16 @@ fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: RICHEDIT の状態の無いウィンドウ (呼び返しの中で壊したウィンドウは Windows で測っていない) と、上限を超える文字と、[`modified_after`] の拒む替え方なら `End`
-/// - 後: ウィンドウの文字が `text`、変えた印が [`modified_after`] @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: user
+/// - 後: ウィンドウの文字が `text`、変えた印が [`modified_after`]、読んだ文書が [`Seen::after`] で、その状態を返す @test(sake::guests richview::the_default_host_matches_windows)
+/// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字はどの長さでも (上限と比べて写すだけ)
-#[flux_rs::spec(fn(&mut User, Hwnd, Change, Vec<u8>) -> Result<(), End>)]
-pub(super) fn replace(user: &mut User, hwnd: Hwnd, change: Change, text: Vec<u8>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Change, &[u8]) -> Result<RichText, End>)]
+pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, text: &[u8]) -> Result<RichText, End> {
     const API: &str = "EM_STREAMIN";
-    let window = user.windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
+    let title = super::super::wintext::title(ctx, text)?;
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
     let Role::Derived(derived) = &mut window.role else {
         return Err(state("RICHEDIT の状態が無い"));
     };
@@ -292,8 +385,12 @@ pub(super) fn replace(user: &mut User, hwnd: Hwnd, change: Change, text: Vec<u8>
         return Err(unsupported(API, User32Case::RichTextOverLimit));
     }
     rich.modified = modified_after(rich.edition, change, rich.modified).ok_or(unsupported(API, User32Case::UnmeasuredDerivedMessage))?;
-    window.text = text;
-    Ok(())
+    if let Change::Read { japanese } = change {
+        rich.seen = rich.seen.after(japanese);
+    }
+    let after = *rich;
+    window.text = title;
+    Ok(after)
 }
 
 /// 改行が CR LF の組だけか (他の改行を含む文書の WM_GETTEXT は測っていない)。
@@ -337,7 +434,7 @@ fn length_with_pairs(text: &[u8]) -> Option<usize> {
 ///
 /// # 契約
 /// - 拒む: 測っていないメッセージ、[`super::stream::plain`] でない文字の WM_SETTEXT、改行が CR LF の組でない文書の WM_GETTEXT (RichEdit20A は CR CR LF のある文書の WM_GETTEXTLENGTH も) なら `End`
-/// - 後: [`answer`] の状態と答え。WM_SETTEXT は文字を替えて TRUE (最後のエラーは ERROR_ACCESS_DENIED)、WM_SETFONT は 1 (ERROR_INVALID_HANDLE)、WM_CREATE は 0 (ERROR_ACCESS_DENIED。RichEdit20A はその後で [`unbar`] の段を送る)、EM_STREAMIN は [`super::stream::begin`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests richja_matches_japanese_windows)
+/// - 後: [`answer`] の状態と答え。WM_SETTEXT は文字を替えて TRUE (最後のエラーは ERROR_ACCESS_DENIED)、WM_SETFONT は 1 (ERROR_INVALID_HANDLE)、WM_CREATE は 0 (ERROR_ACCESS_DENIED。RichEdit20A はその後で [`unbar`] の段を送る)、EM_STREAMIN は [`super::stream::begin`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を替えた後で最後のエラーを書く途中で止まる
 ///
@@ -365,12 +462,18 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [
             if wparam == 0 && rich.edition == Edition::Two {
                 ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
             }
-            def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam))
+            def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
         }
         // 最後のエラーを 0 にするのは、RichEdit20A は WM_DESTROY (guest/rich20.golden の destroy.first)、RICHEDIT は WM_NCDESTROY。
         WM_DESTROY if rich.edition == Edition::One => Ok(Reply::Return(0)),
         WM_DESTROY | WM_NCDESTROY => ctx.fail(WinError::SUCCESS, 0),
-        WM_SETFONT => ctx.fail(WinError::INVALID_HANDLE, 1),
+        WM_SETFONT => {
+            super::remember_font(ctx, hwnd, wparam)?;
+            ctx.fail(WinError::INVALID_HANDLE, 1)
+        }
+        WM_NCPAINT | WM_ERASEBKGND | WM_PAINT | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_SETCONTEXT | WM_NCHITTEST | EM_GETLINECOUNT | EM_LINEINDEX if rich.edition == Edition::Two => {
+            seen(ctx, hwnd, rich, [message, wparam, lparam])
+        }
         WM_SETTEXT => {
             let text = match super::super::control::messages::control_text(ctx, api, lparam)? {
                 Ok(text) => text,
@@ -379,24 +482,48 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [
             if !super::stream::plain(ctx.core().code_page, &text) {
                 return Err(unsupported(api, User32Case::UnmeasuredRichCharacters));
             }
-            replace(ctx.dll_mut(), hwnd, Change::Set, text)?;
+            replace(ctx, hwnd, Change::Set, &text)?;
             ctx.fail(WinError::ACCESS_DENIED, 1)
         }
         EM_STREAMIN => super::stream::begin(ctx, hwnd, wparam, lparam),
         WM_GETTEXT | WM_GETTEXTLENGTH => {
             let text = &ctx.dll().window(hwnd.0).ok_or(state("RichEdit のウィンドウが無い"))?.text;
-            if paired_lines(text) {
-                return def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam));
+            let text = super::super::wintext::ansi(ctx, api, text)?;
+            if paired_lines(&text) {
+                return def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)));
             }
             let length = match rich.edition {
                 Edition::One => Some(text.len()),
-                Edition::Two => length_with_pairs(text),
+                Edition::Two => length_with_pairs(&text),
             };
             let length = length.filter(|_| message == WM_GETTEXTLENGTH).and_then(|length| u32::try_from(length).ok());
             length.map(Reply::Return).ok_or(unsupported(api, User32Case::UnmeasuredRichCharacters))
         }
-        WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED => def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
+        WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED => def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
         _ => Err(unsupported(api, User32Case::UnmeasuredDerivedMessage)),
+    }
+}
+
+/// 見える欄 (RichEdit20A) の描画とフォーカスと行のメッセージ。
+///
+/// # 契約
+/// - 拒む: 隠れた欄の描画のメッセージと、[`super::view`] の拒むものなら `End`
+/// - 後: 描画とフォーカスと行は [`super::view`] の通りで、WM_ERASEBKGND は何もせず TRUE。WM_IME_SETCONTEXT と WM_NCHITTEST は DefWindowProcA と同じ @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, [u32; 3]) -> Result<Reply, End>)]
+fn seen(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
+    match message {
+        EM_GETLINECOUNT => super::view::lines(ctx, hwnd, rich, None),
+        EM_LINEINDEX => super::view::lines(ctx, hwnd, rich, Some(wparam)),
+        WM_IME_SETCONTEXT | WM_NCHITTEST => def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam))),
+        _ if !super::super::family::shown(ctx.dll(), hwnd) => Err(unsupported(super::RICH_EDIT_20_PROC, User32Case::UnmeasuredDerivedMessage)),
+        WM_NCPAINT => super::view::frame(ctx, hwnd),
+        WM_ERASEBKGND => Ok(Reply::Return(crate::win::api::TRUE)),
+        WM_PAINT => super::view::paint(ctx, hwnd),
+        _ => super::view::focus(ctx, hwnd, message == WM_SETFOCUS),
     }
 }
 

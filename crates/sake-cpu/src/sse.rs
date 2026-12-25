@@ -4,17 +4,21 @@
 //! 7 から 12 は例外の隠し (並びはフラグと同じ)、13・14 は丸めの方向 (x87 の RC と同じ番号)、15 は FTZ。
 //! 16 から 31 は予約で、立てて書くと #GP。
 
+use crate::alu::Update;
 use crate::f80::{Exceptions, Rounding};
-use crate::ieee::{self, Ieee, Mode, Size};
-use crate::inst::sse::Float;
+use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
+use crate::inst::sse::{Binary, Float};
 use crate::state::RegBits;
+
+pub mod lanes;
+pub(crate) mod binary;
 
 /// MXCSR の電源投入の値 (全ての例外を隠し、近い方へ丸める)。Windows のスレッドもこの値で始まる。
 pub const MXCSR_INIT: u32 = 0x1F80;
 /// MXCSR の書けるビット (FXSAVE が書く MXCSR_MASK。DAZ を持つ)。書けるビットは下位 16 ビットちょうどなので、
-/// [`Sse`] は MXCSR を u16 で持ち、予約のビットを立てた値は型で持てない。
+/// [`Mxcsr`] は u16 で持ち、予約のビットを立てた値は型で持てない。
 pub const MXCSR_MASK: u32 = 0xFFFF;
-const _: () = assert!(MXCSR_MASK == 0xFFFF, "MXCSR の書けるビットが u16 に収まらない (Sse の欄の型を見直す)");
+const _: () = assert!(MXCSR_MASK == 0xFFFF, "MXCSR の書けるビットが u16 に収まらない (Mxcsr の欄の型を見直す)");
 /// [`MXCSR_INIT`] の下位 16 ビット (上位は 0)。
 const INIT_BITS: u16 = {
     let [low, high, upper, top] = MXCSR_INIT.to_le_bytes();
@@ -32,9 +36,6 @@ const FTZ: u16 = 1 << 15;
 const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
 
 /// 欄の大きさ `size` の欄のビット。
-///
-/// # 契約
-/// - 後: 単精度は下位 32 ビット、倍精度は下位 64 ビットが全て 1 @flux
 #[flux_rs::spec(fn(Size[@s]) -> u64[if s == Size::Single { 4294967295 } else { 18446744073709551615 }])]
 const fn lane_mask(size: Size) -> u64 {
     match size {
@@ -51,9 +52,8 @@ const fn lane_mask(size: Size) -> u64 {
 ///
 /// 篩型で絞らない: 欄のビット `a`・`b` は生の並びで、どの 64 ビットも意味を持つ。結果のビットもビット演算で作るので篩型には載らない
 #[must_use]
-#[flux_rs::spec(fn(Float, Size, u64, u64, Mode) -> Ieee)]
 pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
-    let single = || u32::try_from(b & 0xFFFF_FFFF).unwrap_or(0);
+    let single = || crate::alu::low32(b);
     match op {
         Float::Add => ieee::add(size, a, b, false, mode),
         Float::Sub => ieee::add(size, a, b, true, mode),
@@ -64,6 +64,10 @@ pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
         Float::Sqrt => ieee::sqrt(size, b, mode),
         Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
         Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
+        Float::Compare(predicate) => {
+            let (order, raised) = ieee::compare(size, a, b, predicate.signaling(), mode.daz);
+            Ieee::exact(if predicate.holds(order) { lane_mask(size) } else { 0 }, raised)
+        }
     }
 }
 
@@ -71,95 +75,57 @@ pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReservedMxcsr(pub u32);
 
-/// SSE の状態。
+/// MXCSR の値 (予約のビット 16 から 31 は型で持てない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Sse {
-    /// XMM0 から XMM7 (小さい順のバイトの 128 ビットの値)。
-    pub xmm: [u128; 8],
-    /// MXCSR (予約のビット 16 から 31 は型で持てない)。
-    mxcsr: u16,
-}
+pub struct Mxcsr(u16);
 
-impl Sse {
-    /// 電源投入の後の状態 (XMM は 0、MXCSR は [`MXCSR_INIT`])。
-    pub const INIT: Sse = Sse { xmm: [0; 8], mxcsr: INIT_BITS };
+impl Mxcsr {
+    /// 電源投入の後の値 ([`MXCSR_INIT`])。
+    pub const INIT: Mxcsr = Mxcsr(INIT_BITS);
 
-    /// MXCSR。
-    ///
     /// # 契約
-    /// - 後: MXCSR (予約のビットは 0) @test(sse_instructions_match_the_cpu)
-    ///
-    /// 篩型で絞らない: 予約のビットは常に 0 (65536 未満) だが、その維持はビットごとの OR に依存し、ビット演算の値は篩型に載らない
-    #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u32)]
-    pub fn mxcsr(&self) -> u32 {
-        u32::from(self.mxcsr)
-    }
-
-    /// MXCSR の書けるビット (予約のビットを持たない値)。
-    ///
-    /// # 契約
-    /// - 後: MXCSR の下位 16 ビット (上位は常に 0) @test(mxcsr_bits_decide_rounding_flush_and_daz)
+    /// - 後: 書けるビットが `bits` の値 @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
     ///
     /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
-    #[flux_rs::sig(fn(&Sse) -> u16)]
     #[must_use]
-    pub const fn mxcsr_bits(&self) -> u16 {
-        self.mxcsr
+    pub const fn from_bits(bits: u16) -> Mxcsr {
+        Mxcsr(bits)
     }
 
-    /// MXCSR を書ける値で書く (予約のビットは型で持てないので失敗しない)。
+    /// 32 ビットの値から (LDMXCSR・FXRSTOR)。
     ///
     /// # 契約
-    /// - 後: MXCSR が `bits` @test(mxcsr_bits_decide_rounding_flush_and_daz)
-    /// - 変える: self.mxcsr
-    ///
-    /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
-    #[flux_rs::sig(fn(&mut Sse, u16))]
-    pub const fn set_mxcsr_bits(&mut self, bits: u16) {
-        self.mxcsr = bits;
-    }
-
-    /// MXCSR を書く (LDMXCSR・FXRSTOR)。
-    ///
-    /// # 契約
-    /// - 拒む: 予約のビット (16 から 31) が立っていれば、その値の `ReservedMxcsr` (#GP。状態は変えない)
-    /// - 後: MXCSR が `value` @test(sse_instructions_match_the_cpu)
-    /// - 変える: self.mxcsr
-    /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
-    #[flux_rs::spec(fn(&mut Self, value: u32[@v]) -> Result<(), ReservedMxcsr>[#ok]
-        ensures ok == (v < 65536))]
-    pub const fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
+    /// - 拒む: 予約のビット (16 から 31) が立っていれば、その値の `ReservedMxcsr` (#GP) @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
+    /// - 後: 下の 16 ビットが `value` と同じ値 @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
+    #[flux_rs::spec(fn(value: u32[@v]) -> Result<Mxcsr, ReservedMxcsr>[#ok] ensures ok == (v < 65536))]
+    pub const fn new(value: u32) -> Result<Mxcsr, ReservedMxcsr> {
         // ビット 16 以上が立つことは、値が 65536 以上であることと同じ (比較なら篩型の検査器が追える)。
         if value >= 65_536 {
             return Err(ReservedMxcsr(value));
         }
-        self.mxcsr = crate::u32_to_u16(value);
-        Ok(())
+        Ok(Mxcsr(crate::u32_to_u16(value)))
     }
 
-    /// XMM レジスタ `index`。
+    /// 書けるビット (上位は常に 0)。
     ///
     /// # 契約
-    /// - 前: `index` は 0 から 7 @flux
-    /// - 後: XMM(`index`) の値 @test(sse_instructions_match_the_cpu)
+    /// - 後: 下位 16 ビット @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
+    ///
+    /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
     #[must_use]
-    #[flux_rs::spec(fn(&Self, index: RegBits) -> u128)]
-    pub fn reg(&self, index: RegBits) -> u128 {
-        self.xmm.get(crate::u8_to_usize(index)).copied().unwrap_or(0)
+    pub const fn bits(&self) -> u16 {
+        self.0
     }
 
-    /// XMM レジスタ `index` へ書く。
+    /// 32 ビットの値 (STMXCSR が書く。予約のビットは 0)。
     ///
     /// # 契約
-    /// - 前: `index` は 0 から 7 @flux
-    /// - 後: XMM(`index`) が `value` @test(sse_instructions_match_the_cpu)
-    /// - 変える: self.xmm
-    #[flux_rs::spec(fn(&mut Self, index: RegBits, value: u128))]
-    pub fn set_xmm(&mut self, index: RegBits, value: u128) {
-        if let Some(slot) = self.xmm.get_mut(crate::u8_to_usize(index)) {
-            *slot = value;
-        }
+    /// - 後: 予約のビットが 0 の値 @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
+    ///
+    /// 篩型で絞らない: 予約のビットは常に 0 だが、ビットの並びとして読む値で、数としての範囲に意味は無い
+    #[must_use]
+    pub fn get(&self) -> u32 {
+        u32::from(self.0)
     }
 
     /// 演算の丸め方 (方向・FTZ・DAZ)。FTZ は下位桁あふれを隠しているときだけ効く。
@@ -168,9 +134,9 @@ impl Sse {
     /// - 後: MXCSR の RC の方向、FTZ が立ち下位桁あふれを隠していれば flush、DAZ が立っていれば daz @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn mode(&self) -> Mode {
-        let rounding = Rounding::from_control((self.mxcsr >> 3) & 0xC00);
-        let flush = self.mxcsr & FTZ != 0 && self.masked().contains(Exceptions::UNDERFLOW);
-        Mode { rounding, flush, daz: self.mxcsr & DAZ != 0 }
+        let rounding = Rounding::from_control((self.0 >> 3) & 0xC00);
+        let flush = self.0 & FTZ != 0 && self.masked().contains(Exceptions::UNDERFLOW);
+        Mode { rounding, flush, daz: self.0 & DAZ != 0 }
     }
 
     /// 隠している例外。
@@ -179,16 +145,16 @@ impl Sse {
     /// - 後: MXCSR のビット 7 から 12 の例外 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn masked(&self) -> Exceptions {
-        Exceptions::from_bits((self.mxcsr >> MASK_SHIFT) & 0x3F)
+        Exceptions::from_bits((self.0 >> MASK_SHIFT) & 0x3F)
     }
 
     /// 例外のフラグを立てる (前からのフラグは残る)。
     ///
     /// # 契約
     /// - 後: MXCSR の例外のフラグに `raised` を加えたもの @test(sse_unmasked_exceptions_match_the_cpu)
-    /// - 変える: self.mxcsr
+    /// - 変える: self
     pub const fn raise_flags(&mut self, raised: Exceptions) {
-        self.mxcsr |= raised.bits();
+        self.0 |= raised.bits();
     }
 
     /// 欄ごとの結果の例外を Intel SDM 11.5 の順で決め、MXCSR のフラグを立てる: どの欄かの計算の前の例外
@@ -198,8 +164,8 @@ impl Sse {
     /// # 契約
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足した @test(sse_unmasked_exceptions_match_the_cpu)
-    /// - 変える: self.mxcsr
-    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
     ///
     /// 篩型で絞らない: 欄の結果の列はどの長さも同じ規則で畳む
     #[flux_rs::spec(fn(&mut Self, &[Ieee]) -> Result<(), Exceptions>)]
@@ -235,69 +201,155 @@ impl Sse {
         Ok(())
     }
 
-    /// 結果 `result` の例外を決めてから、XMM `dst` の最下位の欄 (大きさ `size`) を結果にする (上の欄はそのまま)。
+    /// 符号付きの整数 `value` を、大きさ `size` へ丸めたビット (CVTSI2SS・CVTSI2SD)。
     ///
     /// # 契約
-    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
-    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を `result` のビットにした @test(sse_instructions_match_the_cpu)
-    /// - 変える: self.mxcsr, self.xmm
-    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Size, dst: RegBits, Ieee) -> Result<(), Exceptions>)]
-    fn settle_low(&mut self, size: Size, dst: RegBits, result: Ieee) -> Result<(), Exceptions> {
+    /// - 拒む: 隠していない例外 (不正確) があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 起きた例外をフラグへ足し、丸めた値のビット (大きさの上は 0) を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: 値は生のビットの並び
+    #[flux_rs::spec(fn(&mut Self, Size, i64) -> Result<u64, Exceptions>)]
+    pub fn from_int(&mut self, size: Size, value: i64) -> Result<u64, Exceptions> {
+        let result = ieee::from_int(size, value, self.mode());
         self.settle(&[result])?;
-        let mask = u128::from(lane_mask(size));
-        let value = (self.reg(dst) & !mask) | (u128::from(result.bits) & mask);
-        self.set_xmm(dst, value);
-        Ok(())
+        Ok(result.bits)
     }
 
-    /// スカラーの演算 (ADDSS・SUBSD・SQRTSD など): XMM `dst` の最下位の欄を、その欄と二つ目のオペランドの
-    /// 最下位の欄 `src` (単精度は下位 32 ビットだけを使う) に演算 `op` を当てた値にする。
+    /// CVTSS2SI・CVTTSS2SI・CVTSD2SI・CVTTSD2SI: 欄 `bits` (大きさ `size`) を幅 `width` の符号付きの整数にする。
     ///
     /// # 契約
-    /// - 前: RCP・RSQRT は単精度 @caller
-    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
-    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を結果にした (上の欄はそのまま) @test(sse_instructions_match_the_cpu)
-    /// - 変える: self.mxcsr, self.xmm
-    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Float, Size, dst: RegBits, u64) -> Result<(), Exceptions>)]
-    pub fn scalar(&mut self, op: Float, size: Size, dst: RegBits, src: u64) -> Result<(), Exceptions> {
-        let mask = lane_mask(size);
-        let a = u64::try_from(self.reg(dst) & u128::from(mask)).unwrap_or(0);
-        let result = float(op, size, a, src & mask, self.mode());
-        self.settle_low(size, dst, result)
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 起きた例外をフラグへ足し、変換した値 (範囲の外と NaN は符号のビットだけが 1。幅の上は 0) を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: `bits` は生の並びで、結果の整数も範囲の外は符号のビットと全幅を使う
+    #[flux_rs::spec(fn(&mut Self, Size, bool, u64, IntWidth) -> Result<u64, Exceptions>)]
+    pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64, width: IntWidth) -> Result<u64, Exceptions> {
+        let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), truncate, width);
+        self.settle(&[Ieee::exact(0, raised)])?;
+        Ok(result)
+    }
+}
+
+/// SSE の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sse {
+    /// XMM0 から XMM7 (小さい順のバイトの 128 ビットの値)。
+    pub xmm: [u128; 8],
+    /// MXCSR。
+    pub(crate) mxcsr: Mxcsr,
+}
+
+impl Sse {
+    /// 電源投入の後の状態 (XMM は 0、MXCSR は [`MXCSR_INIT`])。
+    pub const INIT: Sse = Sse { xmm: [0; 8], mxcsr: Mxcsr::INIT };
+
+    /// MXCSR。
+    ///
+    /// # 契約
+    /// - 後: MXCSR (予約のビットは 0) @test(sse_instructions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: 予約のビットは常に 0 (65536 未満) だが、その維持はビットごとの OR に依存し、ビット演算の値は篩型に載らない
+    #[must_use]
+    pub fn mxcsr(&self) -> u32 {
+        self.mxcsr.get()
     }
 
-    /// パックの演算 (ADDPS・MULPD・SQRTPS・MINPD など): XMM `dst` の全ての欄 (単精度は 32 ビットの四つ、倍精度は
-    /// 64 ビットの二つ) を、その欄と二つ目のオペランド `src` の同じ欄に演算 `op` を当てた値にする。例外は全ての欄の
-    /// 結果から [`Sse::settle`] が一度に決める。
+    /// MXCSR の書けるビット (予約のビットを持たない値)。
     ///
     /// # 契約
-    /// - 前: RCP・RSQRT は単精度 @caller
-    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
-    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の欄ごとに結果にした @test(sse_instructions_match_the_cpu)
-    /// - 変える: self.mxcsr, self.xmm
-    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Float, Size, dst: RegBits, u128) -> Result<(), Exceptions>)]
-    pub fn packed(&mut self, op: Float, size: Size, dst: RegBits, src: u128) -> Result<(), Exceptions> {
-        let mask = lane_mask(size);
-        let (count, bits) = match size {
-            Size::Single => (4u32, 32u32),
-            Size::Double => (2, 64),
-        };
-        let a = self.reg(dst);
-        let mode = self.mode();
-        let mut results = [Ieee::exact(0, Exceptions::NONE); 4];
-        let mut value = 0u128;
-        for (index, result) in (0..count).zip(results.iter_mut()) {
-            let shift = bits.saturating_mul(index);
-            let lane = |x: u128| u64::try_from(x.checked_shr(shift).unwrap_or(0) & u128::from(mask)).unwrap_or(0);
-            *result = float(op, size, lane(a), lane(src), mode);
-            value |= u128::from(result.bits & mask).checked_shl(shift).unwrap_or(0);
+    /// - 後: MXCSR の下位 16 ビット (上位は常に 0) @test(mxcsr_bits_decide_rounding_flush_and_daz)
+    ///
+    /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
+    #[must_use]
+    pub const fn mxcsr_bits(&self) -> u16 {
+        self.mxcsr.bits()
+    }
+
+    /// MXCSR を書ける値で書く (予約のビットは型で持てないので失敗しない)。
+    ///
+    /// # 契約
+    /// - 後: MXCSR が `bits` @test(mxcsr_bits_decide_rounding_flush_and_daz)
+    /// - 変える: self.mxcsr
+    ///
+    /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
+    #[flux_rs::sig(fn(&mut Sse, u16))]
+    pub const fn set_mxcsr_bits(&mut self, bits: u16) {
+        self.mxcsr = Mxcsr::from_bits(bits);
+    }
+
+    /// MXCSR を書く (LDMXCSR・FXRSTOR)。
+    ///
+    /// # 契約
+    /// - 拒む: 予約のビット (16 から 31) が立っていれば、その値の `ReservedMxcsr` (#GP。状態は変えない)
+    /// - 後: MXCSR が `value` @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr
+    /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
+    #[flux_rs::spec(fn(&mut Self, value: u32[@v]) -> Result<(), ReservedMxcsr>[#ok]
+        ensures ok == (v < 65536))]
+    pub const fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
+        match Mxcsr::new(value) {
+            Ok(mxcsr) => {
+                self.mxcsr = mxcsr;
+                Ok(())
+            }
+            Err(reserved) => Err(reserved),
         }
-        self.settle(results.get(..usize::try_from(count).unwrap_or(0)).unwrap_or(&[]))?;
+    }
+
+    /// XMM レジスタ `index`。
+    ///
+    /// # 契約
+    /// - 前: `index` は 0 から 7 @flux
+    /// - 後: XMM(`index`) の値 @test(sse_instructions_match_the_cpu)
+    #[must_use]
+    pub fn reg(&self, index: RegBits) -> u128 {
+        self.xmm.get(crate::u8_to_usize(index)).copied().unwrap_or(0)
+    }
+
+    /// XMM レジスタ `index` へ書く。
+    ///
+    /// # 契約
+    /// - 前: `index` は 0 から 7 @flux
+    /// - 後: XMM(`index`) が `value` @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.xmm
+    #[flux_rs::spec(fn(&mut Self, index: RegBits, value: u128))]
+    pub fn set_xmm(&mut self, index: RegBits, value: u128) {
+        if let Some(slot) = self.xmm.get_mut(crate::u8_to_usize(index)) {
+            *slot = value;
+        }
+    }
+
+    /// 二つの 128 ビットの値から一つを作る命令: XMM `dst` を、二つ目のオペランド `src` との演算 `op` の値にする。
+    ///
+    /// # 契約
+    /// - 前: RCP・RSQRT は単精度 @caller
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` を結果にした (スカラーの上の欄はそのまま) @test(sse_instructions_match_the_cpu) @test(sake-ssa::ssa lift::sse_blocks_match_the_reference)
+    /// - 変える: self.mxcsr, self.xmm
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    #[flux_rs::spec(fn(&mut Self, Binary, dst: RegBits, u128) -> Result<(), Exceptions>)]
+    pub fn binary(&mut self, op: Binary, dst: RegBits, src: u128) -> Result<(), Exceptions> {
+        let value = self.mxcsr.binary(op, self.reg(dst), src)?;
         self.set_xmm(dst, value);
         Ok(())
+    }
+
+    /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: XMM `a` の最下位の欄と、二つ目のオペランド `b` の最下位の欄を比べたフラグの変更。
+    ///
+    /// # 契約
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、[`Mxcsr::compare_flags`] の更新を返す @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: `b` は生のビットの並び
+    #[flux_rs::spec(fn(&mut Self, Size, bool, a: RegBits, u128) -> Result<Update, Exceptions>)]
+    pub fn compare_flags(&mut self, size: Size, signaling: bool, a: RegBits, b: u128) -> Result<Update, Exceptions> {
+        self.mxcsr.compare_flags(size, signaling, self.reg(a), b)
     }
 
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。
@@ -309,8 +361,9 @@ impl Sse {
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
     #[flux_rs::spec(fn(&mut Self, Size, dst: RegBits, u32) -> Result<(), Exceptions>)]
     pub fn from_int(&mut self, size: Size, dst: RegBits, value: u32) -> Result<(), Exceptions> {
-        let result = ieee::from_int(size, i64::from(i32::from_ne_bytes(value.to_ne_bytes())), self.mode());
-        self.settle_low(size, dst, result)
+        let bits = self.mxcsr.from_int(size, i64::from(i32::from_ne_bytes(value.to_ne_bytes())))?;
+        self.set_xmm(dst, lanes::with_lane(self.reg(dst), lanes::width(size).1, 0, bits));
+        Ok(())
     }
 
     /// CVTDQ2PD: XMM `dst` の二つの倍精度の欄を、符号付きの 32 ビットの整数 `values` (下位から) の値にする。32 ビットの整数は
@@ -336,9 +389,7 @@ impl Sse {
     /// 篩型で絞らない: `bits` は生の並びで、結果の整数も範囲の外は 0x80000000 と全幅を使う
     #[flux_rs::spec(fn(&mut Self, Size, bool, u64) -> Result<u32, Exceptions>)]
     pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64) -> Result<u32, Exceptions> {
-        let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), truncate);
-        self.settle(&[Ieee::exact(0, raised)])?;
-        Ok(result)
+        Ok(crate::alu::low32(self.mxcsr.to_int(size, truncate, bits, IntWidth::Dword)?))
     }
 }
 

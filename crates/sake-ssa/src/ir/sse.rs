@@ -3,6 +3,7 @@
 use sake_cpu::ieee::Size;
 
 use sake_cpu::RegBits;
+use sake_cpu::inst::sse::{Binary, Convert, Int, Lane, Mix, Predicate, Shift};
 
 use super::Value;
 
@@ -70,14 +71,90 @@ pub enum Float {
         /// 変換する値の上位 32 ビット (単精度では使わない)。
         high: Value,
     },
+    /// COMISS・COMISD・UCOMISS・UCOMISD: XMM `a` の最下位の欄を二つ目のオペランドと比べ、命令の後の EFLAGS の STATUS の
+    /// ビット (順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF) を作る (結果は作用の値)。
+    CompareFlags {
+        /// 単精度か倍精度か。
+        size: Size,
+        /// 静かな NaN でも無効な演算か (COMIS)。
+        signaling: bool,
+        /// 一つ目のオペランドの XMM の番号。
+        a: RegBits,
+        /// 二つ目のオペランドの下位 32 ビット。
+        low: Value,
+        /// 二つ目のオペランドの上位 32 ビット (単精度では使わない)。
+        high: Value,
+    },
+    /// CVTSS2SD・CVTSD2SS: XMM `dst` の最下位の欄を、大きさ `from` の値をもう一方の大きさに丸めた値にする (上の欄はそのまま)。
+    Resize {
+        /// 読む値の大きさ。
+        from: Size,
+        /// 書く XMM の番号。
+        dst: RegBits,
+        /// 読む値の下位 32 ビット。
+        low: Value,
+        /// 読む値の上位 32 ビット (単精度では使わない)。
+        high: Value,
+    },
+    /// 128 ビットの演算 (欄ごとの整数の演算、並べ替え・詰め込み、欄の並びの変換): XMM `dst` を `dst` と `src` の演算の結果に
+    /// する (変換は `dst` を読まない)。整数の演算は MXCSR を読まず、必ず成功する。
+    Vector {
+        /// 演算。
+        op: Vector,
+        /// 書く XMM の番号 (一つ目のオペランド)。
+        dst: RegBits,
+        /// 二つ目のオペランドの 32 ビットの欄 (下位から)。
+        src: [Value; 4],
+    },
+    /// PSLL・PSRL・PSRA (量は即値か、XMM・メモリの下位 64 ビット): XMM `dst` の幅 `lane` の欄ごとに、64 ビットの量だけずらす (論理
+    /// なら欄の幅以上で 0、算術なら符号で埋める)。整数の演算なので MXCSR を読まず、必ず成功する。
+    Shift {
+        /// 向きと種類。
+        op: Shift,
+        /// 欄の幅。
+        lane: Lane,
+        /// 書く XMM の番号。
+        dst: RegBits,
+        /// ずらす量の下位と上位の 32 ビット。
+        count: [Value; 2],
+    },
 }
 
-/// 広い読み書き (SSE の 64・128 ビットのメモリのオペランド) の大きさ。
+impl Float {
+    /// 値 (`Node::Load(作用の番号)`) を返す作用か (XMM へは書かない)。でなければ XMM へ書き、値は返さない。
+    ///
+    /// # 契約
+    /// - 後: 整数への変換と COMIS・UCOMIS なら真 @test(simplify_is_equivalent_on_random_blocks)
+    #[must_use]
+    pub const fn yields(self) -> bool {
+        match self {
+            Float::ToInt { .. } | Float::CompareFlags { .. } => true,
+            Float::Scalar { .. } | Float::Packed { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::Resize { .. } | Float::Vector { .. } | Float::Shift { .. } => false,
+        }
+    }
+
+    /// 番号で指す XMM (書く XMM。COMIS・UCOMIS は読む一つ目)。
+    ///
+    /// # 契約
+    /// - 拒む: XMM を番号で指さない整数への変換なら `None`
+    /// - 後: 書く XMM か、COMIS・UCOMIS の一つ目の XMM @test(smt_finds_a_wrong_transformation)
+    #[must_use]
+    pub const fn register(self) -> Option<RegBits> {
+        match self {
+            Float::ToInt { .. } => None,
+            Float::CompareFlags { a: reg, .. } | Float::Scalar { dst: reg, .. } | Float::Packed { dst: reg, .. } | Float::FromInt { dst: reg, .. } | Float::FromInts { dst: reg, .. } | Float::Resize { dst: reg, .. } | Float::Vector { dst: reg, .. } | Float::Shift { dst: reg, .. } => Some(reg),
+        }
+    }
+}
+
+/// 広い読み書き (SSE の 64・128 ビットと x87 の 64・80 ビットのメモリのオペランド) の大きさ。
 #[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
     /// 8 バイト (32 ビットの欄が二つ)。
     Eight,
+    /// 10 バイト (32 ビットの欄が三つ。最後の欄は下位 16 ビットだけが読んだ値で、上位はどの値でもありうる)。
+    Ten,
     /// 16 バイト (32 ビットの欄が四つ)。
     Sixteen,
 }
@@ -86,12 +163,13 @@ impl Span {
     /// バイト数。
     ///
     /// # 契約
-    /// - 後: Eight は 8、Sixteen は 16 @test(sse_blocks_match_the_reference) @flux
+    /// - 後: Eight は 8、Ten は 10、Sixteen は 16 @test(sse_blocks_match_the_reference) @flux
     #[must_use]
-    #[flux_rs::spec(fn(Span[@s]) -> u32[if s == Span::Eight { 8 } else { 16 }])]
+    #[flux_rs::spec(fn(Span[@s]) -> u32[if s == Span::Eight { 8 } else if s == Span::Ten { 10 } else { 16 }])]
     pub const fn bytes(self) -> u32 {
         match self {
             Span::Eight => 8,
+            Span::Ten => 10,
             Span::Sixteen => 16,
         }
     }
@@ -99,12 +177,13 @@ impl Span {
     /// 32 ビットの欄の数。
     ///
     /// # 契約
-    /// - 後: Eight は 2、Sixteen は 4 @test(sse_blocks_match_the_reference) @flux
+    /// - 後: Eight は 2、Ten は 3、Sixteen は 4 @test(sse_blocks_match_the_reference) @flux
     #[must_use]
-    #[flux_rs::spec(fn(Span[@s]) -> u8[if s == Span::Eight { 2 } else { 4 }])]
+    #[flux_rs::spec(fn(Span[@s]) -> u8[if s == Span::Eight { 2 } else if s == Span::Ten { 3 } else { 4 }])]
     pub const fn lanes(self) -> u8 {
         match self {
             Span::Eight => 2,
+            Span::Ten => 3,
             Span::Sixteen => 4,
         }
     }
@@ -127,7 +206,6 @@ impl Chunk {
     ///
     /// 篩型で絞らない: 並びの長さは種類 (Eight・Sixteen) が決める。長さと種類の対応は構造体の篩型が要り、絞るものがない
     #[must_use]
-    #[flux_rs::spec(fn(&Chunk) -> &[Value])]
     pub const fn lanes(&self) -> &[Value] {
         match self {
             Chunk::Eight(lanes) => lanes,
@@ -152,7 +230,7 @@ impl Chunk {
     /// # 契約
     /// - 後: 同じ大きさで、欄ごとに `map` を通した値 @test(simplify_and_dedupe_are_equivalent_on_sse_blocks)
     #[must_use]
-    pub fn map(self, map: impl Fn(Value) -> Value) -> Chunk {
+    pub fn map(self, map: impl FnMut(Value) -> Value) -> Chunk {
         match self {
             Chunk::Eight(lanes) => Chunk::Eight(lanes.map(map)),
             Chunk::Sixteen(lanes) => Chunk::Sixteen(lanes.map(map)),
@@ -177,6 +255,8 @@ pub enum Arith {
     Min,
     /// MAXSS・MAXSD: `dst > src` なら `dst`、でなければ `src` (NaN と、0 どうしは `src`)。
     Max,
+    /// CMPSS・CMPSD・CMPPS・CMPPD: 述語が成り立つ欄を全て 1、成り立たない欄を全て 0。
+    Compare(Predicate),
 }
 
 impl Arith {
@@ -195,6 +275,33 @@ impl Arith {
             Arith::Sqrt => Op::Sqrt,
             Arith::Min => Op::Min,
             Arith::Max => Op::Max,
+            Arith::Compare(predicate) => Op::Compare(predicate),
+        }
+    }
+}
+
+/// 128 ビットのレジスタを二つ読んで一つ目へ書く演算 ([`Binary`] のうち、欄の値だけで決まる整数の演算と、欄の並びの変換)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vector {
+    /// 欄ごとの整数の演算。
+    Int(Int, Lane),
+    /// 欄を並べ替える・混ぜる・詰める演算。
+    Mix(Mix),
+    /// 欄の並びの変換 (一つ目のオペランドは読まない)。
+    Convert(Convert),
+}
+
+impl Vector {
+    /// 計算する演算 (参照実行器と同じ [`sake_cpu::sse::Mxcsr::binary`] が計算する)。
+    ///
+    /// # 契約
+    /// - 後: 同じ演算の [`Binary`] @test(sse_blocks_match_the_reference)
+    #[must_use]
+    pub const fn binary(self) -> Binary {
+        match self {
+            Vector::Int(op, lane) => Binary::Int(op, lane),
+            Vector::Mix(op) => Binary::Mix(op),
+            Vector::Convert(kind) => Binary::Convert(kind),
         }
     }
 }

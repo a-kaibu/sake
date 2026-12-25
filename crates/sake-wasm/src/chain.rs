@@ -34,7 +34,11 @@
 //!
 //! import: 記憶 `env.state` (記憶 0、ブロックと同じ状態の記憶)、記憶 `env.guest` (記憶 1、ホストの記憶)、
 //! 表 `env.links` (表 0) と表 `env.blocks` (表 1、ホストが欄を足すたびに伸ばす)。export: `chain`・`flags`・`call`・`warm`。
-//! 表を import するのはこの module だけ (lint link-table-owner)。
+//! 表を import するのはこの module だけ。
+//!
+//! 64 ビットの番地のブロック ([`crate::wide`]) のつなぎの module ([`wide_module`]) は `chain(remaining: i64, pc: i64) -> code`・
+//! `call`・`warm` を export する。欄と印の引き方は同じ形で、番地の幅と式の定数だけが違う ([`Key`])。`call` が写すのは、その CPU の
+//! 状態の記憶の長さ。64 ビットのブロックは TF を見ないので、`warm` は実行量 0 で呼び、ブロックは入口で何もせずに Short で返る。
 
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
@@ -58,7 +62,7 @@ pub const FLAGS_PARAMS: [ValType; 4] = [ValType::I32; 4];
 /// `flags` の結果の型。
 pub const FLAGS_RESULTS: [ValType; 1] = [ValType::I32];
 /// `flags` の型の番号 (この module の中)。
-const FLAGS_TYPE: u32 = 2;
+const FLAGS_TYPE: u32 = 4;
 
 /// 呼び口の export の名前。
 pub const CALL_EXPORT: &str = "call";
@@ -69,7 +73,7 @@ pub const CALL_RESULTS: [ValType; 1] = [ValType::I32];
 /// `call` が、欄が表の外か空のときに返す番号。
 pub const MISSING: i32 = -1;
 /// `call` の型の番号 (この module の中)。
-const CALL_TYPE: u32 = 3;
+const CALL_TYPE: u32 = 2;
 /// `call` の引数: ブロックの番号 (i32)。
 const CALL_MODULE: u32 = 0;
 /// `call` の引数: ホストの記憶の中の状態の記憶の位置 (i32)。
@@ -85,7 +89,7 @@ pub const WARM_PARAMS: [ValType; 1] = [ValType::I32];
 /// `warm` の結果の型。
 pub const WARM_RESULTS: [ValType; 1] = [ValType::I32];
 /// `warm` の型の番号 (この module の中)。
-const WARM_TYPE: u32 = 4;
+const WARM_TYPE: u32 = 3;
 /// `warm` の引数: ブロックの番号 (i32)。
 const WARM_MODULE: u32 = 0;
 /// 状態の記憶 (記憶の番号)。
@@ -103,8 +107,8 @@ const CHAIN_TYPE: u32 = 0;
 const RUN_TYPE: u32 = 1;
 /// 引数: 残りの実行量 (i64)。
 const REMAINING: u32 = 0;
-/// 引数: 次の EIP (i32)。
-const EIP: u32 = 1;
+/// 引数: 次の番地 (32 ビットなら i32、64 ビットなら i64)。
+const PC: u32 = 1;
 /// 局所変数: 欄の番号 (i32)。
 const SLOT: u32 = 2;
 
@@ -133,22 +137,12 @@ pub const fn blocks_table_type() -> TableType {
 }
 
 /// `call` が欄の無いときに返す: [`MISSING`]。
-///
-/// # 契約
-/// - 後: MISSING を返す命令を書く
-/// - 変える: body
 fn missing(body: &mut Function) {
     body.instruction(&Instruction::I32Const(MISSING));
     body.instruction(&Instruction::Return);
 }
 
 /// 表 `env.blocks` の欄 (局所変数 `module`) が表の外か空なら [`MISSING`] を返す命令。
-///
-/// # 契約
-/// - 後: 欄が表の外か空なら MISSING を返し、そうでなければ何もしない命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 局所変数の番号はどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32) -> ())]
 fn refuse_missing(body: &mut Function, module: u32) {
     // 表の外なら呼ばない。
@@ -168,12 +162,6 @@ fn refuse_missing(body: &mut Function, module: u32) {
 }
 
 /// 状態の記憶の 0 からの欄 `offset` に `value` を書く命令。
-///
-/// # 契約
-/// - 後: 状態の記憶の `offset` の語を `value` にする命令を書く
-/// - 変える: body
-///
-/// 篩型で絞らない: 欄と語はどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
 fn store_state_word(body: &mut Function, offset: u32, value: u32) {
     body.instruction(&Instruction::I32Const(0));
@@ -184,27 +172,31 @@ fn store_state_word(body: &mut Function, offset: u32, value: u32) {
 /// 初回呼び出し `warm` の本体。
 ///
 /// # 契約
-/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶の EFLAGS を TF だけ、LAZY_OP を 0 にして欄の関数を `run(1)` として呼び、Interpret で返れば 1、他なら 0 を返す本体 @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(the_first_call_answers_zero_when_the_block_runs_instructions) @test(the_first_call_answers_missing_for_an_empty_or_outside_slot)
-fn warm_body() -> Function {
+/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶の LAZY_OP を 0 にして、欄の関数を何も実行せずに返る形 (32 ビットなら EFLAGS を TF だけにして `run(1)`、64 ビットなら `run(0)`) で呼び、その形の番号 (Interpret か Short) で返れば 1、他なら 0 を返す本体 @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(the_first_call_answers_zero_when_the_block_runs_instructions) @test(the_first_call_answers_missing_for_an_empty_or_outside_slot) @test(the_wide_module_calls_with_the_state_of_its_cpu)
+fn warm_body(key: Key) -> Function {
     let mut body = Function::new([]);
     refuse_missing(&mut body, WARM_MODULE);
-    store_state_word(&mut body, abi::LAZY_OP, 0);
-    store_state_word(&mut body, abi::FLAGS, sake_cpu::Flags::TF);
-    body.instruction(&Instruction::I64Const(1));
+    let (lazy, budget, code) = match key {
+        Key::Narrow => (abi::LAZY_OP, 1, Code::Interpret),
+        Key::Wide => (crate::wide::abi::LAZY_OP, 0, Code::Short),
+    };
+    store_state_word(&mut body, lazy, 0);
+    match key {
+        Key::Narrow => store_state_word(&mut body, abi::FLAGS, sake_cpu::Flags::TF),
+        Key::Wide => {}
+    }
+    body.instruction(&Instruction::I64Const(budget));
     body.instruction(&Instruction::LocalGet(WARM_MODULE));
     body.instruction(&Instruction::CallIndirect { type_index: RUN_TYPE, table_index: BLOCKS });
-    body.instruction(&Instruction::I32Const(Code::Interpret.number()));
+    body.instruction(&Instruction::I32Const(code.number()));
     body.instruction(&Instruction::I32Eq);
     body.instruction(&Instruction::End);
     body
 }
 
-/// 状態の記憶の [`abi::STATE_BYTES`] バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
-///
-/// # 契約
-/// - 後: ホストの記憶の `state` と状態の記憶の 0 の間で STATE_LEN バイトを写す命令を書く
-/// - 変える: body
-fn copy_state(body: &mut Function, to_block: bool) {
+/// 状態の記憶の `bytes` バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
+#[flux_rs::spec(fn(&mut Function, u32, bool) -> ())]
+fn copy_state(body: &mut Function, bytes: u32, to_block: bool) {
     if to_block {
         body.instruction(&Instruction::I32Const(0));
         body.instruction(&Instruction::LocalGet(CALL_STATE));
@@ -212,7 +204,7 @@ fn copy_state(body: &mut Function, to_block: bool) {
         body.instruction(&Instruction::LocalGet(CALL_STATE));
         body.instruction(&Instruction::I32Const(0));
     }
-    body.instruction(&Instruction::I32Const(abi::STATE_BYTES.cast_signed()));
+    body.instruction(&Instruction::I32Const(bytes.cast_signed()));
     let (dst_mem, src_mem) = if to_block { (STATE_MEMORY, GUEST_MEMORY) } else { (GUEST_MEMORY, STATE_MEMORY) };
     body.instruction(&Instruction::MemoryCopy { src_mem, dst_mem });
 }
@@ -220,74 +212,87 @@ fn copy_state(body: &mut Function, to_block: bool) {
 /// 呼び口 `call` の本体。
 ///
 /// # 契約
-/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体 @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot)
-fn call_body() -> Function {
+/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体。写すのは `bytes` バイト @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot) @test(the_wide_module_calls_with_the_state_of_its_cpu)
+///
+/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
+fn call_body(bytes: u32) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);
     refuse_missing(&mut body, CALL_MODULE);
-    copy_state(&mut body, true);
+    copy_state(&mut body, bytes, true);
     body.instruction(&Instruction::LocalGet(CALL_BUDGET));
     body.instruction(&Instruction::LocalGet(CALL_MODULE));
     body.instruction(&Instruction::CallIndirect { type_index: RUN_TYPE, table_index: BLOCKS });
     body.instruction(&Instruction::LocalSet(CALL_CODE));
-    copy_state(&mut body, false);
+    copy_state(&mut body, bytes, false);
     body.instruction(&Instruction::LocalGet(CALL_CODE));
     body.instruction(&Instruction::End);
     body
 }
 
-/// 積んだ欄の番号の印 (状態の記憶の LINK_TAGS から) が EIP と違うか。
+/// 64 ビットの番地のブロックが import する `chain` の型 (残りの実行量, 次の番地) -> 返る理由 ([`RESULTS`])。
+pub const WIDE_PARAMS: [ValType; 2] = [ValType::I64; 2];
+
+/// 番地の幅ごとに違う、欄と印の引き方と、初回呼び出しの仕方。
+#[derive(Clone, Copy)]
+enum Key {
+    /// 32 ビット ([`abi::link_slot`]、印は 4 バイトずつ)。
+    Narrow,
+    /// 64 ビット ([`abi::Linked::slot`]、印は 8 バイトずつ)。
+    Wide,
+}
+
+/// 番地 PC の欄の番号を積む。
 ///
 /// # 契約
-/// - 後: 積んだ欄の番号を消費し、その欄の印が EIP と違えば 1、同じなら 0 を積む命令を書く @test(two_blocks_on_one_slot_both_stay_linked)
+/// - 後: 番地の型の [`abi::Linked::slot`] と同じ式の値を i32 で積む命令を書く @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(x64_runs_match_the_reference_at_every_budget)
 /// - 変える: body
-fn tag_differs(body: &mut Function) {
-    body.instruction(&Instruction::I32Const(2));
+fn slot_of(body: &mut Function, key: Key) {
+    body.instruction(&Instruction::LocalGet(PC));
+    match key {
+        Key::Narrow => {
+            body.instruction(&Instruction::I32Const(abi::LINK_HASH.cast_signed()));
+            body.instruction(&Instruction::I32Mul);
+            body.instruction(&Instruction::I32Const(abi::LINK_SHIFT.cast_signed()));
+            body.instruction(&Instruction::I32ShrU);
+        }
+        Key::Wide => {
+            body.instruction(&Instruction::I64Const(abi::WIDE_LINK_HASH.cast_signed()));
+            body.instruction(&Instruction::I64Mul);
+            body.instruction(&Instruction::I64Const(i64::from(abi::WIDE_LINK_SHIFT)));
+            body.instruction(&Instruction::I64ShrU);
+            body.instruction(&Instruction::I32WrapI64);
+        }
+    }
+}
+
+/// 積んだ欄の番号の印 (状態の記憶の LINK_TAGS から) が番地 PC と違うか。
+///
+/// # 契約
+/// - 後: 積んだ欄の番号を消費し、その欄の印が PC と違えば 1、同じなら 0 を積む命令を書く @test(two_blocks_on_one_slot_both_stay_linked)
+/// - 変える: body
+fn tag_differs(body: &mut Function, key: Key) {
+    let (log, load, differs) = match key {
+        Key::Narrow => (2, Instruction::I32Load(crate::emit::at(LINK_TAGS, 2)), Instruction::I32Ne),
+        Key::Wide => (3, Instruction::I64Load(crate::emit::at(LINK_TAGS, 3)), Instruction::I64Ne),
+    };
+    body.instruction(&Instruction::I32Const(log));
     body.instruction(&Instruction::I32Shl);
-    body.instruction(&Instruction::I32Load(crate::emit::at(LINK_TAGS, 2)));
-    body.instruction(&Instruction::LocalGet(EIP));
-    body.instruction(&Instruction::I32Ne);
+    body.instruction(&load);
+    body.instruction(&Instruction::LocalGet(PC));
+    body.instruction(&differs);
 }
 
 /// つながらないときに返す: Next。
-///
-/// # 契約
-/// - 後: Next の番号を返す命令を書く
-/// - 変える: body
 fn give_up(body: &mut Function) {
     body.instruction(&Instruction::I32Const(Code::Next.number()));
     body.instruction(&Instruction::Return);
 }
 
-/// つなぎの module。
+/// `chain` の本体。
 ///
 /// # 契約
-/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が同じ EIP で、その欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼び、`warm` は TF だけを立ててブロックを一度呼ぶ (初回呼び出し)。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
-#[must_use]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn() -> Vec<u8>)]
-pub fn module() -> Vec<u8> {
-    let mut types = TypeSection::new();
-    types.ty().function(PARAMS, RESULTS);
-    types.ty().function([ValType::I64], [ValType::I32]);
-    types.ty().function(FLAGS_PARAMS, FLAGS_RESULTS);
-    types.ty().function(CALL_PARAMS, CALL_RESULTS);
-    types.ty().function(WARM_PARAMS, WARM_RESULTS);
-    let mut imports = ImportSection::new();
-    imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
-    imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
-    imports.import("env", "links", EntityType::Table(table_type()));
-    imports.import("env", "blocks", EntityType::Table(blocks_table_type()));
-    let mut functions = FunctionSection::new();
-    functions.function(CHAIN_TYPE);
-    functions.function(FLAGS_TYPE);
-    functions.function(CALL_TYPE);
-    functions.function(WARM_TYPE);
-    let mut exports = ExportSection::new();
-    exports.export(EXPORT, ExportKind::Func, 0);
-    exports.export(FLAGS_EXPORT, ExportKind::Func, 1);
-    exports.export(CALL_EXPORT, ExportKind::Func, 2);
-    exports.export(WARM_EXPORT, ExportKind::Func, 3);
+/// - 後: 実行量が残り、PC の欄 (Linked::slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が PC で、その欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す本体 @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(x64_runs_match_the_reference_at_every_budget)
+fn chain_body(key: Key) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);
     // 実行量が尽きていれば移らない。
     body.instruction(&Instruction::LocalGet(REMAINING));
@@ -295,21 +300,17 @@ pub fn module() -> Vec<u8> {
     body.instruction(&Instruction::If(BlockType::Empty));
     give_up(&mut body);
     body.instruction(&Instruction::End);
-    // 欄の番号 (abi::link_slot と同じ式) と、欄の印。
-    body.instruction(&Instruction::LocalGet(EIP));
-    body.instruction(&Instruction::I32Const(abi::LINK_HASH.cast_signed()));
-    body.instruction(&Instruction::I32Mul);
-    body.instruction(&Instruction::I32Const(abi::LINK_SHIFT.cast_signed()));
-    body.instruction(&Instruction::I32ShrU);
+    // 欄の番号 (abi::Linked::slot と同じ式) と、欄の印。
+    slot_of(&mut body, key);
     body.instruction(&Instruction::LocalTee(SLOT));
-    tag_differs(&mut body);
-    // EIP の欄の印が違えば、組の相方の欄 (abi::link_partner と同じ式) の印を見る。
+    tag_differs(&mut body, key);
+    // PC の欄の印が違えば、組の相方の欄 (abi::link_partner と同じ式) の印を見る。
     body.instruction(&Instruction::If(BlockType::Empty));
     body.instruction(&Instruction::LocalGet(SLOT));
     body.instruction(&Instruction::I32Const(1));
     body.instruction(&Instruction::I32Xor);
     body.instruction(&Instruction::LocalTee(SLOT));
-    tag_differs(&mut body);
+    tag_differs(&mut body, key);
     body.instruction(&Instruction::If(BlockType::Empty));
     give_up(&mut body);
     body.instruction(&Instruction::End);
@@ -325,11 +326,67 @@ pub fn module() -> Vec<u8> {
     body.instruction(&Instruction::LocalGet(SLOT));
     body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: LINKS });
     body.instruction(&Instruction::End);
+    body
+}
+
+/// 64 ビットの CPU `I` のブロックのつなぎの module。
+///
+/// # 契約
+/// - 拒む: 状態の記憶の長さが 32 ビットに収まらなければ `None`
+/// - 後: つなぎの表 `env.links` とブロックの表 `env.blocks` を import し、`chain(残りの実行量, 次の番地)` と、`I` の状態の記憶を写す `call` と、実行量 0 で呼ぶ `warm` を export する module @test(x64_runs_match_the_reference_at_every_budget) @test(the_wide_module_calls_with_the_state_of_its_cpu)
+#[must_use]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+pub fn wide_module<I: crate::wide::dispatch::Arch>() -> Option<Vec<u8>> {
+    Some(assemble(Key::Wide, u32::try_from(I::BLANK.as_ref().len()).ok()?))
+}
+
+/// つなぎの module。
+///
+/// # 契約
+/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が同じ EIP で、その欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼び、`warm` は TF だけを立ててブロックを一度呼ぶ (初回呼び出し)。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
+#[must_use]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+pub fn module() -> Vec<u8> {
+    assemble(Key::Narrow, abi::STATE_BYTES)
+}
+
+/// `call` が状態の記憶の `state_bytes` バイトを写す、つなぎの module。
+fn assemble(key: Key, state_bytes: u32) -> Vec<u8> {
+    let mut types = TypeSection::new();
+    match key {
+        Key::Narrow => types.ty().function(PARAMS, RESULTS),
+        Key::Wide => types.ty().function(WIDE_PARAMS, RESULTS),
+    }
+    types.ty().function([ValType::I64], [ValType::I32]);
+    types.ty().function(CALL_PARAMS, CALL_RESULTS);
+    types.ty().function(WARM_PARAMS, WARM_RESULTS);
+    types.ty().function(FLAGS_PARAMS, FLAGS_RESULTS);
+    let mut imports = ImportSection::new();
+    crate::emit::import_memories(&mut imports);
+    imports.import("env", "links", EntityType::Table(table_type()));
+    imports.import("env", "blocks", EntityType::Table(blocks_table_type()));
+    let mut functions = FunctionSection::new();
+    functions.function(CHAIN_TYPE);
+    functions.function(CALL_TYPE);
+    functions.function(WARM_TYPE);
+    let mut exports = ExportSection::new();
+    exports.export(EXPORT, ExportKind::Func, 0);
+    exports.export(CALL_EXPORT, ExportKind::Func, 1);
+    exports.export(WARM_EXPORT, ExportKind::Func, 2);
     let mut code = CodeSection::new();
-    code.function(&body);
-    code.raw(FLAGS_BODY);
-    code.function(&call_body());
-    code.function(&warm_body());
+    code.function(&chain_body(key));
+    code.function(&call_body(state_bytes));
+    code.function(&warm_body(key));
+    match key {
+        Key::Narrow => {
+            functions.function(FLAGS_TYPE);
+            exports.export(FLAGS_EXPORT, ExportKind::Func, 3);
+            code.raw(FLAGS_BODY);
+        }
+        Key::Wide => {}
+    }
     let mut module = Module::new();
     module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
     module.finish()

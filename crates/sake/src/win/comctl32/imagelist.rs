@@ -10,6 +10,8 @@
 //!   ビットマップ。帯は横に 4 枚ずつ並ぶ。
 //! - 最後のエラーは、プロセスで初めて並びを作ったときだけ 0 にする。他は変えない。
 
+pub(super) mod drawing;
+pub(super) mod making;
 #[cfg(kani)]
 mod proofs;
 
@@ -18,12 +20,15 @@ use crate::guest::Va;
 use crate::guest::host_len;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{ImageList, Index};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::{Comctl32, needs};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::draw::{Grain, Share};
+use crate::win::gdi32::surface::Depth;
 use crate::win::gdi32::packed::{self, Coding, Header};
 use crate::win::pixels::read_le;
 use crate::win::state;
@@ -35,7 +40,7 @@ pub static APIS: [Api; 6] = [
     api!(Comctl32, "ImageList_GetIconSize", image_list_get_icon_size),
     api!(Comctl32, "ImageList_GetImageCount", image_list_get_image_count),
     api!(Comctl32, "ImageList_GetImageInfo", image_list_get_image_info),
-    api!(Comctl32, "ImageList_Read", image_list_read),
+    api!(Comctl32, "ImageList_Read", image_list_read, loads Metrics),
 ];
 
 /// 関数の名前。
@@ -72,12 +77,31 @@ pub(super) struct List {
     size: [u32; 2],
     /// 画像の数。
     count: u32,
+    /// 帯が持てる画像の数。
+    capacity: u32,
+    /// 帯を伸ばすときに増やす数 (流れから読んだ並びは `None`)。
+    grow: Option<u32>,
+    /// 色の帯の画素の形。
+    grain: Grain,
     /// 背景の色。
     background: u32,
     /// 色の帯。
     image: Hgdi,
     /// マスクの帯。
     mask: Option<Hgdi>,
+    /// まだ画像を足していない DIB セクションの並びか (初めて足すと最後のエラーが変わる)。
+    untouched: bool,
+    /// 色表を混ぜた色 (16 色と 256 色の帯。`None` は一度も混ぜていない、全て黒の色表)。
+    blend: Option<Blend>,
+}
+
+/// 並びが覚える、混ぜた色表の作り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Blend {
+    /// 混ぜた前の色 (色なしは CLR_NONE)。
+    fore: u32,
+    /// 混ぜた割合。
+    share: Share,
 }
 
 /// 流れの見出し。
@@ -179,7 +203,6 @@ enum Opening {
 /// - 後: 目印が `IL` で版が 0x0101 でなければ `Refused`、印が 0x10FF・0x21・0x20 の他か、大きさか持てる数が 0 なら `Unmeasured`、他は欄の値 @kani(imagelist_opening) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
-#[flux_rs::spec(fn(&[u8]) -> Opening)]
 fn opening(bytes: &[u8]) -> Opening {
     let half = |at: usize| read_le(bytes, at, 2).unwrap_or(0);
     if half(0) != MAGIC || half(2) != VERSION {
@@ -205,7 +228,6 @@ fn opening(bytes: &[u8]) -> Opening {
 /// - 後: 見出し、色の帯、(`Section` でなければ) マスクの帯、(`Device` なら) 終わりの 22 バイトの順。帯は BITMAPFILEHEADER・BITMAPINFOHEADER・(`indexed` なら) 色表・画素の順 @kani(imagelist_order) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 列挙を写すだけ
-#[flux_rs::spec(fn(Part, Kind, bool) -> Option<Part>)]
 const fn after(part: Part, kind: Kind, indexed: bool) -> Option<Part> {
     match (part, kind) {
         (Part::Head, _) => Some(Part::File(Strip::Color)),
@@ -225,7 +247,6 @@ const fn after(part: Part, kind: Kind, indexed: bool) -> Option<Part> {
 /// - 後: 4096 に入る行の数だけのバイト数と残りの小さい方 @kani(imagelist_chunk) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (割って掛けるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 fn chunk(row: u32, left: u32) -> Option<u32> {
     let whole = CHUNK.checked_div(row)?.checked_mul(row)?;
     if whole == 0 { None } else { Some(if left < whole { left } else { whole }) }
@@ -237,7 +258,6 @@ fn chunk(row: u32, left: u32) -> Option<u32> {
 /// - 後: 横に 4 枚ずつ並ぶ帯の枠 (あふれは飽和) @kani(imagelist_cell) @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (掛けて足すだけ)
-#[flux_rs::spec(fn(u32, [u32; 2]) -> [u32; 4])]
 const fn cell(index: u32, [width, height]: [u32; 2]) -> [u32; 4] {
     let left = (index % COLUMNS).saturating_mul(width);
     let top = (index / COLUMNS).saturating_mul(height);
@@ -251,7 +271,6 @@ const fn cell(index: u32, [width, height]: [u32; 2]) -> [u32; 4] {
 /// - 後: 帯の形 @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
-#[flux_rs::spec(fn(&[u8], &Head, Strip) -> Result<Option<packed::Layout>, Comctl32Case>)]
 fn strip_shape(bytes: &[u8], head: &Head, strip: Strip) -> Result<Option<packed::Layout>, Comctl32Case> {
     if read_le(bytes, 0, 4) != Some(INFO_LEN) {
         return Ok(None);
@@ -408,8 +427,12 @@ pub(in crate::win) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading
         return ask(ctx, reading);
     }
     let image = reading.image.ok_or(state("画像の並びの色の帯"))?;
-    let list = List { size: head.size, count: head.count, background: head.background, image, mask: reading.mask };
-    let first = !ctx.dll().listed;
+    let grain = match head.kind {
+        Kind::Device => Grain::Screen,
+        Kind::SectionMasked | Kind::Section => Grain::Section(Depth::Rgb32),
+    };
+    let list = List { size: head.size, count: head.count, capacity: head.capacity, grow: None, grain, background: head.background, image, mask: reading.mask, untouched: false, blend: None };
+    let first = !std::mem::replace(&mut ctx.dll_mut().listed, true);
     let handle = ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?;
     if first {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -424,7 +447,6 @@ pub(in crate::win) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading
 /// - 後: 並びが無ければ [`FIRST_LIST`]、他は `last` に [`LIST_STEP`] を足した、NULL でも今のどのハンドルでもない値 @kani(imagelist_handles)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (あふれは断る)
-#[flux_rs::spec(fn(Option<u32>) -> Option<u32>)]
 fn next_list(last: Option<u32>) -> Option<u32> {
     last.map_or(Some(FIRST_LIST), |last| last.checked_add(LIST_STEP))
 }
@@ -443,7 +465,6 @@ impl Comctl32 {
     fn insert_list(&mut self, list: List) -> Option<u32> {
         let handle = next_list(self.lists.last_key_value().map(|(last, _)| *last))?;
         self.lists.insert(handle, list);
-        self.listed = true;
         Some(handle)
     }
 }
@@ -455,7 +476,6 @@ impl Comctl32 {
 /// - 後: NULL なら `None`、他は並び @test(sake::guests imagelist::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Comctl32>, &str, u32) -> Result<Option<List>, End>)]
 fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Result<Option<List>, End> {
     if handle == 0 {
         return Ok(None);
@@ -472,12 +492,12 @@ fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Resul
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (u32,)) -> Result<Reply, End> {
-    if stream == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
+fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (Va,)) -> Result<Reply, End> {
+    if stream.get() == 0 {
         return Err(unsupported(READ, Comctl32Case::NullStream));
     }
-    ask(ctx, Reading { stream, part: Part::Head, head: None, gather: None, image: None, mask: None })
+    ask(ctx, Reading { stream: stream.get(), part: Part::Head, head: None, gather: None, image: None, mask: None })
 }
 
 /// `ImageList_Destroy(並び)`。
@@ -489,10 +509,13 @@ fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 並びを外した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let Some(list) = list_of(ctx, "ImageList_Destroy", handle)? else { return Ok(Reply::Return(FALSE)) };
-    ctx.dll_mut().lists.remove(&handle);
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
+fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    let Some(list) = list_of(ctx, "ImageList_Destroy", handle.0)? else { return Ok(Reply::Return(FALSE)) };
+    ctx.dll_mut().lists.remove(&handle.0);
+    if ctx.dll().lists.is_empty() {
+        ctx.dll_mut().bench = (0, 0);
+    }
     for bitmap in [Some(list.image), list.mask].into_iter().flatten() {
         needs::delete_bitmap(ctx, bitmap)?;
     }
@@ -508,9 +531,9 @@ fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Res
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle)?.map_or(0, |list| list.background)))
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
+fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle.0)?.map_or(0, |list| list.background)))
 }
 
 /// `ImageList_GetImageCount(並び)`。
@@ -522,9 +545,9 @@ fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32,)) -> Result<Reply, End>)]
-fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle)?.map_or(0, |list| list.count)))
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
+fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map_or(0, |list| list.count)))
 }
 
 /// `ImageList_GetIconSize(並び, 幅, 高さ)`。
@@ -536,15 +559,15 @@ fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (u32,)
 /// - 失敗: 変えうる ctx — 幅を書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Va, Va)) -> Result<Reply, End>)]
+fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (ImageList, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ImageList_GetIconSize";
-    let Some(list) = list_of(ctx, API, handle)? else { return Ok(Reply::Return(FALSE)) };
-    if width == 0 || height == 0 {
+    let Some(list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(FALSE)) };
+    if width.get() == 0 || height.get() == 0 {
         return Err(unsupported(API, Comctl32Case::NullSizeOut));
     }
     for (at, value) in [width, height].into_iter().zip(list.size) {
-        if let Err(reply) = ctx.write_or_raise(Va::new(at), &value.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(at, &value.to_le_bytes())? {
             return Ok(reply);
         }
     }
@@ -560,20 +583,20 @@ fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, hei
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, info): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Va)) -> Result<Reply, End>)]
+fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, info): (ImageList, Index, Va)) -> Result<Reply, End> {
     /// IMAGEINFO の枠の位置。
     const RECT_AT: u32 = 16;
     const API: &str = "ImageList_GetImageInfo";
-    let list = list_of(ctx, API, handle)?.ok_or(unsupported(API, Comctl32Case::UnknownList))?;
+    let list = list_of(ctx, API, handle.0)?.ok_or(unsupported(API, Comctl32Case::UnknownList))?;
     // 負の番号は符号の無い値で数の外になる (数は 16 ビット)。
-    if index >= list.count {
+    if index.0 >= list.count {
         return Ok(Reply::Return(FALSE));
     }
     let handles = crate::guest::le_bytes(&[list.image.0, list.mask.map_or(0, |mask| mask.0)]);
-    let rect = crate::guest::le_bytes(&cell(index, list.size));
+    let rect = crate::guest::le_bytes(&cell(index.0, list.size));
     for (at, bytes) in [(info, handles), (info.wrapping_add(RECT_AT), rect)] {
-        if let Err(reply) = ctx.write_or_raise(Va::new(at), &bytes)? {
+        if let Err(reply) = ctx.write_or_raise(at, &bytes)? {
             return Ok(reply);
         }
     }

@@ -13,7 +13,11 @@
 #include "gdi.h"
 #include "paint.h"
 
-IMPORT HDC WINAPI CreateDCA(const char *driver, const char *device, const char *port, const void *devmode);
+#ifndef MAKE
+#define MAKE CreateDCA
+#define STALE 1
+#endif
+IMPORT HDC WINAPI MAKE(const char *driver, const char *device, const char *port, const void *devmode);
 IMPORT int WINAPI GetDeviceCaps(HDC dc, int index);
 IMPORT DWORD WINAPI GetObjectType(HANDLE object);
 
@@ -40,7 +44,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("createdc: start\r\n");
     SetLastError(MARK);
-    display = CreateDCA("DISPLAY", NULL, NULL, NULL);
+    display = MAKE("DISPLAY", NULL, NULL, NULL);
     result("display.made", display != NULL);
     line("display.type", GetObjectType(display));
     screen = GetDC(NULL);
@@ -57,19 +61,25 @@ void entry(void) {
     line("display.type_after_release", GetObjectType(display));
     SetLastError(MARK);
     result("display.delete", (DWORD)DeleteDC(display));
-    line("display.type_after_delete", GetObjectType(display));
+    if (STALE) {
+        line("display.type_after_delete", GetObjectType(display));
+    }
     SetLastError(MARK);
     result("display.delete_again", (DWORD)DeleteDC(display));
     SetLastError(MARK);
-    other = CreateDCA("display", NULL, NULL, NULL);
+    other = MAKE("display", NULL, NULL, NULL);
     result("lower.made", other != NULL);
     SetLastError(MARK);
     result("lower.delete", (DWORD)DeleteDC(other));
-    line("lower.type_after_delete", GetObjectType(other));
+    if (STALE) {
+        line("lower.type_after_delete", GetObjectType(other));
+    }
+    SetLastError(MARK);
+    result("lower.delete_again", (DWORD)DeleteDC(other));
     SetLastError(MARK);
     result("lower.release_after_delete", (DWORD)ReleaseDC(NULL, other));
     SetLastError(MARK);
-    result("bad.made", CreateDCA("SAKEDRV", NULL, NULL, NULL) != NULL);
+    result("bad.made", MAKE("SAKEDRV", NULL, NULL, NULL) != NULL);
     put("createdc: exit\r\n");
     ExitProcess(42);
 }

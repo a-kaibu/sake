@@ -1,11 +1,10 @@
 /*
  * sake の kernelbase.dll: Windows (Vista 以降) の ntdll・kernelbase がユーザーモードだけで済ませる kernel32 の
  * 関数と、winmm の timeGetTime、user32 の PeekMessageA の「列が空」の答えを、ゲストの中で動く C で作る。互換層の境界を出ないので、呼び出しはゲストのコードと同じ速さで済む。
- * 互換層 (モジュール sake) を呼ぶのは、クリティカルセクションで待つ・起こすときと、TLS の追加の欄を取るとき
- * だけ。kernel32 の同じ名前の関数は、互換層がここの export に結びつける (crates/sake/src/win/userland.rs)。
+ * 互換層 (モジュール sake) を呼ぶのは、錠・条件変数・一度だけの初期化で待つ・起こすときと、TLS の追加の欄を取るとき
+ * など、ゲストの中だけで済まないときだけ。kernel32 の同じ名前の関数は、互換層がここの export に結びつける (crates/sake/src/win/userland.rs)。
  *
  * どの関数も Windows 実機と同じ結果になることを、guest/critsec.golden・slots.golden などの行で確かめる
- * (docs/crt.toml の台帳が、関数ごとに確かめた行を持つ)。
  *
  * クリティカルセクションの LockCount は Windows と同じ形: 0 ビット目が 1 なら持ち主が無く、1 ビット目が 1 なら
  * 起こしたスレッドが無く、残りのビットは待つスレッドの数の 1 の補数を 4 倍した値。一度でもスレッドが待った
@@ -20,6 +19,12 @@ typedef void *HANDLE;
 typedef void *LPVOID;
 typedef unsigned int UINT;
 typedef void *HWND;
+/* 番地と同じ幅の語。x64 のプログラムにも同じ源から作った DLL (kernelbase64.def) を置く。 */
+#ifdef _WIN64
+typedef unsigned long long UINT_PTR;
+#else
+typedef unsigned int UINT_PTR;
+#endif
 
 #define WINAPI __stdcall
 #define IMPORT __declspec(dllimport)
@@ -27,12 +32,12 @@ typedef void *HWND;
 #define FALSE 0
 
 typedef struct {
-    DWORD debug_info;
+    UINT_PTR debug_info;
     volatile LONG lock_count;
     DWORD recursion_count;
-    DWORD owning_thread;
-    DWORD lock_semaphore;
-    DWORD spin_count;
+    UINT_PTR owning_thread;
+    UINT_PTR lock_semaphore;
+    UINT_PTR spin_count;
 } CRITICAL_SECTION;
 
 /*
@@ -48,7 +53,23 @@ typedef struct {
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 IMPORT void WINAPI SectionWait(CRITICAL_SECTION *section);
 IMPORT void WINAPI SectionWake(CRITICAL_SECTION *section);
-IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
+/*
+ * 番地ごとの待つスレッドの列 (crates/sake/src/win/kernel32/park.rs)。ParkEnter は `*address` が `expected` のときだけ
+ * `desired` に変えて呼んだスレッドを列の終わりに加え、TRUE を返す (他は何もせずに FALSE)。ParkWait は加えたスレッドが
+ * 起こされるまで待って TRUE、`milliseconds` で時間切れなら列から外れて FALSE。ParkWake は列の先頭から `how` の数だけ
+ * 起こす。ParkWait と ParkWake は、列が空になれば `*address` の `mark` のビットを 0 にする。どれも `*address` の下の 4 バイトだけを
+ * 見て変える (x64 の語の上の 4 バイトは、待つスレッドがある間は動かない)。
+ */
+IMPORT BOOL WINAPI ParkEnter(volatile UINT_PTR *address, DWORD expected, DWORD desired, BOOL exclusive);
+IMPORT BOOL WINAPI ParkWait(volatile UINT_PTR *address, DWORD milliseconds, DWORD mark);
+IMPORT void WINAPI ParkWake(volatile UINT_PTR *address, DWORD how, DWORD mark);
+/* `address` から `size` バイト (1・2・4・8) が `compare` と同じときだけ、呼んだスレッドを `address` の列の終わりに加えて TRUE (他は何もせずに FALSE)。 */
+IMPORT BOOL WINAPI ParkMatching(const volatile void *address, const volatile void *compare, DWORD size);
+IMPORT void WINAPI RaiseStatus(DWORD status);
+/* 番号 `status`・引数 `byte` (スタックのバイトの番地) の例外をベクタ化されたハンドラだけに見せて、プロセスを `status` で終える。 */
+IMPORT void WINAPI ReportFailure(DWORD status, const volatile unsigned char *byte);
+/* 呼んだスレッドの TLS の追加の欄 (全て 0) を取って、スレッド環境から指す。取れなければ最後のエラーを置いて FALSE。 */
+IMPORT BOOL WINAPI TlsExpand(void);
 IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, UINT flags);
 
 /* スレッド環境 (TEB) の欄の位置。 */
@@ -74,6 +95,21 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
 #define TEB_TICK_COUNT 0xB4u
 #define TEB_TIME_MILLIS 0xB8u
 
+/* x64 のスレッド環境 (TEB64) の欄の位置。 */
+#define TEB64_PROCESS_ID 0x40u
+#define TEB64_THREAD_ID 0x48u
+#define TEB64_PEB 0x60u
+#define TEB64_LAST_ERROR 0x68u
+#define TEB64_TLS_SLOTS 0x1480u
+#define TEB64_TLS_EXPANSION 0x1780u
+
+/* このプログラムの幅のスレッド環境の欄 `name` の位置。 */
+#ifdef _WIN64
+#define FIELD(name) TEB64_##name
+#else
+#define FIELD(name) TEB_##name
+#endif
+
 /* プロセス環境 (PEB) の BeingDebugged の欄 (1 バイト) の位置。 */
 #define PEB_BEING_DEBUGGED 2u
 
@@ -87,7 +123,20 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
  * RtlEnterCriticalSection・RtlLeaveCriticalSection へ転送され、EAX に STATUS_SUCCESS (0) が残る。
  */
 #define STATUS_SUCCESS 0
+#define STATUS_PENDING 0x103u
+#define STATUS_UNSUCCESSFUL 0xC0000001u
+#define STATUS_INVALID_PARAMETER_2 0xC00000F0u
+#define STATUS_INVALID_PARAMETER_3 0xC00000F1u
+#define ERROR_GEN_FAILURE 31u
 #define ERROR_INVALID_PARAMETER 87u
+#define ERROR_TIMEOUT 1460u
+#define STATUS_RESOURCE_NOT_OWNED 0xC0000264u
+#define INFINITE 0xFFFFFFFFu
+
+/* ParkWake の起こす数: 先頭の一つ、全て、先頭が排他なら一つで共有なら続く共有の全て。 */
+#define PARK_ONE 0u
+#define PARK_ALL 1u
+#define PARK_LOCK 2u
 
 /* PeekMessageA の扱う旗 (他の旗は互換層が扱わない旗として止める)。 */
 #define PM_REMOVE 1u
@@ -98,24 +147,50 @@ IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, 
 #define NONE_WOKEN 2
 #define WAITER 4
 /* 一度でもスレッドが待ったセクションの LockSemaphore。 */
-#define CONTENDED 0xFFFFFFFFu
+#define CONTENDED (~(UINT_PTR)0)
 
 #ifdef SAKE_PROOF
 static DWORD teb(DWORD offset);
 static void set_teb(DWORD offset, DWORD value);
+static void break_here(void);
+static UINT_PTR teb_word(DWORD offset);
+static void set_teb_word(DWORD offset, UINT_PTR value);
 /* 証明では、二つの比べを一つの分岐にする印 (コンパイラへの指示で、値を変えない) を置かない。 */
 #define ONE_BRANCH(value) ((void)(value))
 #else
+#ifdef _WIN64
+#define TEB_SEGMENT "%%gs"
+#else
+#define TEB_SEGMENT "%%fs"
+#endif
+
 /* スレッド環境の `offset` の 4 バイト。 */
 static DWORD teb(DWORD offset) {
     DWORD value;
-    __asm__ volatile("movl %%fs:(%1), %0" : "=r"(value) : "r"(offset) : "memory");
+    __asm__ volatile("movl " TEB_SEGMENT ":(%1), %0" : "=r"(value) : "r"((UINT_PTR)offset) : "memory");
     return value;
 }
 
 /* スレッド環境の `offset` の 4 バイトを `value` にする。 */
 static void set_teb(DWORD offset, DWORD value) {
-    __asm__ volatile("movl %1, %%fs:(%0)" : : "r"(offset), "r"(value) : "memory");
+    __asm__ volatile("movl %1, " TEB_SEGMENT ":(%0)" : : "r"((UINT_PTR)offset), "r"(value) : "memory");
+}
+
+/* スレッド環境の `offset` の、番地の幅の語。 */
+static UINT_PTR teb_word(DWORD offset) {
+    UINT_PTR value;
+    __asm__ volatile("mov " TEB_SEGMENT ":(%1), %0" : "=r"(value) : "r"((UINT_PTR)offset) : "memory");
+    return value;
+}
+
+/* スレッド環境の `offset` の、番地の幅の語を `value` にする。 */
+static void set_teb_word(DWORD offset, UINT_PTR value) {
+    __asm__ volatile("mov %1, " TEB_SEGMENT ":(%0)" : : "r"((UINT_PTR)offset), "r"(value) : "memory");
+}
+
+/* ブレークポイントの例外を起こす。 */
+static void break_here(void) {
+    __asm__ volatile("int3");
 }
 
 /* 値 `value` をコンパイラから隠し、それを使う比べを一つの分岐のまま残させる (値は変えない)。 */
@@ -174,7 +249,7 @@ static void __attribute__((noinline)) enter_slowly(CRITICAL_SECTION *section, DW
  * 1 だったときだけ一致する値 (old | UNLOCKED) と比べて 0 ビット目を落とす。合わなければ遅い道。
  */
 LONG WINAPI EnterCriticalSection(CRITICAL_SECTION *section) {
-    DWORD me = teb(TEB_THREAD_ID);
+    DWORD me = teb(FIELD(THREAD_ID));
     LONG old = section->lock_count;
     if (__builtin_expect(swap_lock(section, old | UNLOCKED, old & ~UNLOCKED), 1)) {
         section->owning_thread = me;
@@ -186,7 +261,7 @@ LONG WINAPI EnterCriticalSection(CRITICAL_SECTION *section) {
 }
 
 BOOL WINAPI TryEnterCriticalSection(CRITICAL_SECTION *section) {
-    return enter_if_free(section, teb(TEB_THREAD_ID));
+    return enter_if_free(section, teb(FIELD(THREAD_ID)));
 }
 
 /* 持ち主と回数を外した後の続き: 待つスレッドがあり、起こしたスレッドが無ければ一つ起こす。 */
@@ -223,8 +298,8 @@ static void __attribute__((noinline)) leave_slowly(CRITICAL_SECTION *section, DW
  * 待つスレッドがあれば (比べた値が合わなければ) 起こすかを決める続きへ。
  */
 LONG WINAPI LeaveCriticalSection(CRITICAL_SECTION *section) {
-    DWORD me = teb(TEB_THREAD_ID);
-    DWORD other = (section->owning_thread ^ me) | (section->recursion_count ^ 1u);
+    DWORD me = teb(FIELD(THREAD_ID));
+    UINT_PTR other = (section->owning_thread ^ me) | (section->recursion_count ^ 1u);
     /* 二つの比べを一つの分岐にしておく (コンパイラが分岐二つに分けない)。 */
     ONE_BRANCH(other);
     if (__builtin_expect(other != 0, 0)) {
@@ -240,19 +315,19 @@ LONG WINAPI LeaveCriticalSection(CRITICAL_SECTION *section) {
 }
 
 DWORD WINAPI GetLastError(void) {
-    return teb(TEB_LAST_ERROR);
+    return teb(FIELD(LAST_ERROR));
 }
 
 void WINAPI SetLastError(DWORD code) {
-    set_teb(TEB_LAST_ERROR, code);
+    set_teb(FIELD(LAST_ERROR), code);
 }
 
 DWORD WINAPI GetCurrentThreadId(void) {
-    return teb(TEB_THREAD_ID);
+    return teb(FIELD(THREAD_ID));
 }
 
 DWORD WINAPI GetCurrentProcessId(void) {
-    return teb(TEB_PROCESS_ID);
+    return teb(FIELD(PROCESS_ID));
 }
 
 /*
@@ -261,27 +336,63 @@ DWORD WINAPI GetCurrentProcessId(void) {
  * 読んで書き換えを見張る体験版 (GetProcAddress で番地を得て先頭の 16 バイトを写す) も動く。
  */
 BOOL WINAPI IsDebuggerPresent(void) {
-    const unsigned char *peb = (const unsigned char *)teb(TEB_PEB);
+    const unsigned char *peb = (const unsigned char *)teb_word(FIELD(PEB));
     return (BOOL)peb[PEB_BEING_DEBUGGED];
 }
 
+/*
+ * int3 の例外の番地は関数の中の int3 で、ハンドラが Eip を int3 の次へ進めれば、呼び出し元へ戻る
+ * (guest/kernmisc.golden の break.*)。
+ */
+void WINAPI DebugBreak(void) {
+    break_here();
+}
+
 LPVOID WINAPI TlsGetValue(DWORD index) {
-    DWORD value;
+    UINT_PTR value;
     if (index < TLS_DIRECT) {
-        value = teb(TEB_TLS_SLOTS + index * 4u);
+        value = teb_word(FIELD(TLS_SLOTS) + index * sizeof(UINT_PTR));
     } else if (index < TLS_ALL) {
-        const DWORD *expansion = (const DWORD *)teb(TEB_TLS_EXPANSION);
+        const UINT_PTR *expansion = (const UINT_PTR *)teb_word(FIELD(TLS_EXPANSION));
         /* まだ書いていないスレッドには追加の欄が無く、値は 0。 */
         value = expansion ? expansion[index - TLS_DIRECT] : 0;
     } else {
-        set_teb(TEB_LAST_ERROR, ERROR_INVALID_PARAMETER);
+        set_teb(FIELD(LAST_ERROR), ERROR_INVALID_PARAMETER);
         return 0;
     }
     /* 成功でも最後のエラーを 0 にする (0 の値と失敗を見分けるため)。 */
-    set_teb(TEB_LAST_ERROR, ERROR_SUCCESS);
+    set_teb(FIELD(LAST_ERROR), ERROR_SUCCESS);
     return (LPVOID)value;
 }
 
+/* このスレッドで初めて追加の番号へ書く: 互換層が欄を取った後で書く。 */
+static BOOL __attribute__((noinline)) set_first_expansion(DWORD index, LPVOID value) {
+    if (!TlsExpand()) {
+        return FALSE;
+    }
+    ((UINT_PTR *)teb_word(FIELD(TLS_EXPANSION)))[index - TLS_DIRECT] = (UINT_PTR)value;
+    return TRUE;
+}
+
+BOOL WINAPI TlsSetValue(DWORD index, LPVOID value) {
+    if (index < TLS_DIRECT) {
+        set_teb_word(FIELD(TLS_SLOTS) + index * sizeof(UINT_PTR), (UINT_PTR)value);
+        return TRUE;
+    }
+    if (index < TLS_ALL) {
+        UINT_PTR *expansion = (UINT_PTR *)teb_word(FIELD(TLS_EXPANSION));
+        if (expansion) {
+            expansion[index - TLS_DIRECT] = (UINT_PTR)value;
+            return TRUE;
+        }
+        return set_first_expansion(index, value);
+    }
+    set_teb(FIELD(LAST_ERROR), ERROR_INVALID_PARAMETER);
+    return FALSE;
+}
+
+/* 時計の値と列が空の印は、互換層が 32 ビットのスレッド環境にだけ置く。 */
+#ifndef _WIN64
 DWORD WINAPI GetTickCount(void) {
     return teb(TEB_TICK_COUNT);
 }
@@ -289,24 +400,6 @@ DWORD WINAPI GetTickCount(void) {
 /* winmm の timeGetTime。 */
 DWORD WINAPI timeGetTime(void) {
     return teb(TEB_TIME_MILLIS);
-}
-
-BOOL WINAPI TlsSetValue(DWORD index, LPVOID value) {
-    if (index < TLS_DIRECT) {
-        set_teb(TEB_TLS_SLOTS + index * 4u, (DWORD)value);
-        return TRUE;
-    }
-    if (index < TLS_ALL) {
-        DWORD *expansion = (DWORD *)teb(TEB_TLS_EXPANSION);
-        if (expansion) {
-            expansion[index - TLS_DIRECT] = (DWORD)value;
-            return TRUE;
-        }
-        /* このスレッドで初めて追加の番号へ書く: 欄を取るのは互換層 (取れなければ FALSE と最後のエラー)。 */
-        return TlsExpand(index, value);
-    }
-    set_teb(TEB_LAST_ERROR, ERROR_INVALID_PARAMETER);
-    return FALSE;
 }
 
 /*
@@ -324,4 +417,356 @@ BOOL WINAPI PeekMessageA(void *msg, HWND hwnd, UINT first, UINT last, UINT flags
         return FALSE;
     }
     return PeekMessageHost(msg, hwnd, first, last, flags);
+}
+#endif
+
+/*
+ * 細い読み書きの錠 (SRWLOCK)。語の形は Windows と同じく、空きは 0、排他は 1、共有は持つスレッドの数の 16 倍に 1 を
+ * 足した値。待つスレッドがある間は 1 ビット目を立てる (Windows はこのとき、待つスレッドのスタックの中の列を指す)。
+ * 錠を手放すスレッドは待つスレッドを起こすだけで、錠を渡さない (起きたスレッドは取り直す)。
+ */
+#define RW_LOCKED 1u
+#define RW_WAITED 2u
+#define RW_SHARE 16u
+
+/* 条件変数の、待つスレッドがある印 (待つスレッドが無ければ語は 0)。 */
+#define CONDITION_WAITED 2u
+
+/* `*address` が `expected` なら `desired` にする (LOCK CMPXCHG)。変えたか。 */
+static BOOL swap_word(volatile UINT_PTR *address, UINT_PTR expected, UINT_PTR desired) {
+    return __sync_bool_compare_and_swap(address, expected, desired) ? TRUE : FALSE;
+}
+
+/* 語が `old` の錠を取った後の語。取れなければ 0。待つスレッドがある共有の錠には、新しい共有は入らずに並ぶ。 */
+static UINT_PTR taken_lock(UINT_PTR old, BOOL exclusive) {
+    if (exclusive) {
+        return old & RW_LOCKED ? 0u : old | RW_LOCKED;
+    }
+    if ((old & RW_LOCKED) && (old < RW_SHARE || (old & RW_WAITED))) {
+        return 0u;
+    }
+    return (old + RW_SHARE) | RW_LOCKED;
+}
+
+/* 待たずに取れれば取る。取れたか。 */
+static BOOL try_lock(volatile UINT_PTR *lock, BOOL exclusive) {
+    for (;;) {
+        UINT_PTR old = *lock;
+        UINT_PTR next = taken_lock(old, exclusive);
+        if (next == 0) {
+            return FALSE;
+        }
+        if (swap_word(lock, old, next)) {
+            return TRUE;
+        }
+    }
+}
+
+/* 取れるまで、列に加わって待つ。 */
+static void __attribute__((noinline)) lock_slowly(volatile UINT_PTR *lock, BOOL exclusive) {
+    while (!try_lock(lock, exclusive)) {
+        UINT_PTR old = *lock;
+        /* 語を読んだ後で錠が空いていれば、列に加わらずに取り直す。 */
+        if (taken_lock(old, exclusive) == 0 && ParkEnter(lock, (DWORD)old, (DWORD)old | RW_WAITED, exclusive)) {
+            ParkWait(lock, INFINITE, RW_WAITED);
+        }
+    }
+}
+
+/* 待つスレッドがあれば起こす。 */
+static void wake_lock(volatile UINT_PTR *lock, UINT_PTR old) {
+    if (old & RW_WAITED) {
+        ParkWake(lock, PARK_LOCK, RW_WAITED);
+    }
+}
+
+/* 排他で手放す。Windows と同じく、持っているかを確かめずに 1 を引く (空きの錠の語は 0xFFFFFFFF になる)。 */
+static void __attribute__((noinline)) unlock_exclusive_slowly(volatile UINT_PTR *lock) {
+    wake_lock(lock, __sync_fetch_and_sub(lock, RW_LOCKED));
+}
+
+/*
+ * 共有で手放す。待つスレッドが無ければ、Windows と同じく共有で持たれているかを確かめずに数を減らす (排他の錠の語は
+ * 0xFFFFFFF1 になる)。最後の一つなら空ける。
+ */
+static void __attribute__((noinline)) unlock_shared_slowly(volatile UINT_PTR *lock) {
+    for (;;) {
+        UINT_PTR old = *lock;
+        UINT_PTR next = old - RW_SHARE;
+        if (!(old & RW_LOCKED)) {
+            RaiseStatus(STATUS_RESOURCE_NOT_OWNED);
+            return;
+        }
+        if (old == (RW_SHARE | RW_LOCKED) || ((old & RW_WAITED) && old < 2u * RW_SHARE)) {
+            next = old & RW_WAITED;
+        }
+        if (swap_word(lock, old, next)) {
+            if (next == RW_WAITED) {
+                wake_lock(lock, next);
+            }
+            return;
+        }
+    }
+}
+
+void WINAPI InitializeSRWLock(volatile UINT_PTR *lock) {
+    *lock = 0;
+}
+
+void WINAPI AcquireSRWLockExclusive(volatile UINT_PTR *lock) {
+    if (__builtin_expect(!swap_word(lock, 0, RW_LOCKED), 0)) {
+        lock_slowly(lock, TRUE);
+    }
+}
+
+void WINAPI AcquireSRWLockShared(volatile UINT_PTR *lock) {
+    if (__builtin_expect(!swap_word(lock, 0, RW_SHARE | RW_LOCKED), 0)) {
+        lock_slowly(lock, FALSE);
+    }
+}
+
+BOOL WINAPI TryAcquireSRWLockExclusive(volatile UINT_PTR *lock) {
+    return try_lock(lock, TRUE);
+}
+
+BOOL WINAPI TryAcquireSRWLockShared(volatile UINT_PTR *lock) {
+    return try_lock(lock, FALSE);
+}
+
+void WINAPI ReleaseSRWLockExclusive(volatile UINT_PTR *lock) {
+    if (__builtin_expect(!swap_word(lock, RW_LOCKED, 0), 0)) {
+        unlock_exclusive_slowly(lock);
+    }
+}
+
+void WINAPI ReleaseSRWLockShared(volatile UINT_PTR *lock) {
+    if (__builtin_expect(!swap_word(lock, RW_SHARE | RW_LOCKED, 0), 0)) {
+        unlock_shared_slowly(lock);
+    }
+}
+
+/* 条件変数: 錠を手放す前に列へ加わるので、手放してから眠るまでの間に起こされても失わない。 */
+static void join_condition(volatile UINT_PTR *variable) {
+    UINT_PTR old;
+    do {
+        old = *variable;
+    } while (!ParkEnter(variable, (DWORD)old, (DWORD)old | CONDITION_WAITED, FALSE));
+}
+
+/* 起こされたか。最後のエラーは、起こされれば 0、時間切れなら ERROR_TIMEOUT。 */
+static BOOL slept(BOOL woken) {
+    set_teb(FIELD(LAST_ERROR), woken ? ERROR_SUCCESS : ERROR_TIMEOUT);
+    return woken;
+}
+
+void WINAPI InitializeConditionVariable(volatile UINT_PTR *variable) {
+    *variable = 0;
+}
+
+void WINAPI WakeConditionVariable(volatile UINT_PTR *variable) {
+    if (*variable != 0) {
+        ParkWake(variable, PARK_ONE, CONDITION_WAITED);
+    }
+}
+
+void WINAPI WakeAllConditionVariable(volatile UINT_PTR *variable) {
+    if (*variable != 0) {
+        ParkWake(variable, PARK_ALL, CONDITION_WAITED);
+    }
+}
+
+BOOL WINAPI SleepConditionVariableCS(volatile UINT_PTR *variable, CRITICAL_SECTION *section, DWORD milliseconds) {
+    BOOL woken;
+    join_condition(variable);
+    LeaveCriticalSection(section);
+    woken = ParkWait(variable, milliseconds, CONDITION_WAITED);
+    EnterCriticalSection(section);
+    return slept(woken);
+}
+
+/* `flags` の CONDITION_VARIABLE_LOCKMODE_SHARED (1) は、錠を共有で持っている印。 */
+BOOL WINAPI SleepConditionVariableSRW(volatile UINT_PTR *variable, volatile UINT_PTR *lock, DWORD milliseconds, DWORD flags) {
+    BOOL woken;
+    if (flags & ~1u) {
+        set_teb(FIELD(LAST_ERROR), ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    join_condition(variable);
+    if (flags) {
+        ReleaseSRWLockShared(lock);
+    } else {
+        ReleaseSRWLockExclusive(lock);
+    }
+    woken = ParkWait(variable, milliseconds, CONDITION_WAITED);
+    if (flags) {
+        AcquireSRWLockShared(lock);
+    } else {
+        AcquireSRWLockExclusive(lock);
+    }
+    return slept(woken);
+}
+
+/*
+ * 番地の値を待つ。値を比べるのと列に加わるのを互換層が一度に済ませるので、比べてから眠るまでの間に起こされても
+ * 失わない。4 バイトまでの値は、列に加わる前にゲストの中でも比べ、違えば互換層へ入らない。
+ */
+static BOOL differs(const volatile void *address, const volatile void *compare, DWORD size) {
+    switch (size) {
+    case 1:
+        return *(const volatile unsigned char *)address != *(const volatile unsigned char *)compare;
+    case 2:
+        return *(const volatile unsigned short *)address != *(const volatile unsigned short *)compare;
+    case 4:
+        return *(const volatile DWORD *)address != *(const volatile DWORD *)compare;
+    default:
+        return FALSE;
+    }
+}
+
+BOOL WINAPI WaitOnAddress(volatile void *address, void *compare, UINT_PTR size, DWORD milliseconds) {
+    if (size != 1 && size != 2 && size != 4 && size != 8) {
+        set_teb(FIELD(LAST_ERROR), ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (differs(address, compare, (DWORD)size) || !ParkMatching(address, compare, (DWORD)size) || ParkWait((volatile UINT_PTR *)address, milliseconds, 0u)) {
+        return TRUE;
+    }
+    set_teb(FIELD(LAST_ERROR), ERROR_TIMEOUT);
+    return FALSE;
+}
+
+void WINAPI WakeByAddressSingle(void *address) {
+    ParkWake((volatile UINT_PTR *)address, PARK_ONE, 0u);
+}
+
+void WINAPI WakeByAddressAll(void *address) {
+    ParkWake((volatile UINT_PTR *)address, PARK_ALL, 0u);
+}
+
+/*
+ * 一度だけの初期化 (INIT_ONCE)。語の下の 2 ビットは、0 が始めていない、1 が一つのスレッドが初期化している
+ * (他は待つ)、2 が終えた (残りのビットが文脈)、3 がどのスレッドも初期化してよい (非同期)。待つスレッドがある間は
+ * 2 ビット目 (値 4) を立てる。
+ */
+#define ONCE_STATE 3u
+#define ONCE_FRESH 0u
+#define ONCE_RUNNING 1u
+#define ONCE_DONE 2u
+#define ONCE_ASYNC 3u
+#define ONCE_WAITED 4u
+
+#define INIT_ONCE_CHECK_ONLY 1u
+#define INIT_ONCE_ASYNC 2u
+#define INIT_ONCE_INIT_FAILED 4u
+
+typedef BOOL(WINAPI *ONCE_FUNCTION)(volatile UINT_PTR *once, LPVOID parameter, LPVOID *context);
+
+/* 失敗の `status` を最後のエラーにして FALSE (RtlNtStatusToDosError)。 */
+static BOOL refuse_status(DWORD status) {
+    set_teb(FIELD(LAST_ERROR), status == STATUS_UNSUCCESSFUL ? ERROR_GEN_FAILURE : ERROR_INVALID_PARAMETER);
+    return FALSE;
+}
+
+/*
+ * 初期化を始める (ntdll の RtlRunOnceBeginInitialize)。呼んだスレッドが初期化するなら STATUS_PENDING、終えていれば文脈を
+ * 渡して STATUS_SUCCESS、他は失敗の番号。
+ */
+static DWORD begin_once(volatile UINT_PTR *once, DWORD flags, LPVOID *context) {
+    BOOL async = flags & INIT_ONCE_ASYNC ? TRUE : FALSE;
+    if ((flags & ~(INIT_ONCE_CHECK_ONLY | INIT_ONCE_ASYNC)) || flags == (INIT_ONCE_CHECK_ONLY | INIT_ONCE_ASYNC)) {
+        return STATUS_INVALID_PARAMETER_2;
+    }
+    for (;;) {
+        UINT_PTR old = *once;
+        DWORD phase = old & ONCE_STATE;
+        if (phase == ONCE_DONE) {
+            if (context) {
+                *context = (LPVOID)(old & ~(UINT_PTR)ONCE_STATE);
+            }
+            return STATUS_SUCCESS;
+        }
+        if (flags & INIT_ONCE_CHECK_ONLY) {
+            return STATUS_UNSUCCESSFUL;
+        }
+        if (phase == ONCE_FRESH) {
+            if (swap_word(once, old, async ? ONCE_ASYNC : ONCE_RUNNING)) {
+                return STATUS_PENDING;
+            }
+            continue;
+        }
+        if (async != (phase == ONCE_ASYNC ? TRUE : FALSE)) {
+            return STATUS_INVALID_PARAMETER_2;
+        }
+        if (async) {
+            return STATUS_PENDING;
+        }
+        if (ParkEnter(once, (DWORD)old, (DWORD)old | ONCE_WAITED, FALSE)) {
+            ParkWait(once, INFINITE, 0u);
+        }
+    }
+}
+
+/* 始めた初期化を終える (ntdll の RtlRunOnceComplete)。STATUS_SUCCESS か失敗の番号。 */
+static DWORD complete_once(volatile UINT_PTR *once, DWORD flags, UINT_PTR value) {
+    UINT_PTR next = flags & INIT_ONCE_INIT_FAILED ? 0u : value | ONCE_DONE;
+    BOOL async = flags & INIT_ONCE_ASYNC ? TRUE : FALSE;
+    if ((flags & ~(INIT_ONCE_ASYNC | INIT_ONCE_INIT_FAILED)) || flags == (INIT_ONCE_ASYNC | INIT_ONCE_INIT_FAILED)) {
+        return STATUS_INVALID_PARAMETER_2;
+    }
+    if ((value & ONCE_STATE) || (next == 0 && value != 0)) {
+        return STATUS_INVALID_PARAMETER_3;
+    }
+    for (;;) {
+        UINT_PTR old = *once;
+        DWORD phase = old & ONCE_STATE;
+        if (phase == ONCE_FRESH || phase == ONCE_DONE) {
+            return STATUS_UNSUCCESSFUL;
+        }
+        if (async != (phase == ONCE_ASYNC ? TRUE : FALSE)) {
+            return STATUS_INVALID_PARAMETER_2;
+        }
+        if (swap_word(once, old, next)) {
+            if (phase == ONCE_RUNNING && (old & ONCE_WAITED)) {
+                ParkWake(once, PARK_ALL, 0u);
+            }
+            return STATUS_SUCCESS;
+        }
+    }
+}
+
+void WINAPI InitOnceInitialize(volatile UINT_PTR *once) {
+    *once = 0;
+}
+
+BOOL WINAPI InitOnceBeginInitialize(volatile UINT_PTR *once, DWORD flags, BOOL *pending, LPVOID *context) {
+    DWORD status = begin_once(once, flags, context);
+    if (status != STATUS_SUCCESS && status != STATUS_PENDING) {
+        return refuse_status(status);
+    }
+    *pending = status == STATUS_PENDING ? TRUE : FALSE;
+    return TRUE;
+}
+
+BOOL WINAPI InitOnceComplete(volatile UINT_PTR *once, DWORD flags, LPVOID context) {
+    DWORD status = complete_once(once, flags, (UINT_PTR)context);
+    return status == STATUS_SUCCESS ? TRUE : refuse_status(status);
+}
+
+/* 始められないか終えられなければ、Windows と同じくプロセスを終える (RtlRunOnceExecuteOnce)。 */
+BOOL WINAPI InitOnceExecuteOnce(volatile UINT_PTR *once, ONCE_FUNCTION function, LPVOID parameter, LPVOID *context) {
+    DWORD status = begin_once(once, 0, context);
+    BOOL made = TRUE;
+    if (status == STATUS_PENDING) {
+        /* 文脈を受け取らない呼び出しでは、関数にも NULL を渡し、語の文脈は 0 になる。 */
+        made = function(once, parameter, context) ? TRUE : FALSE;
+        status = made ? complete_once(once, 0, context ? (UINT_PTR)*context : 0u) : complete_once(once, INIT_ONCE_INIT_FAILED, 0u);
+    }
+    if (status != STATUS_SUCCESS) {
+        /* 引数は、Windows と同じくスタックの語の最後のバイトの番地 (guest/oncefatal.golden の parameter)。 */
+        volatile DWORD reported = 0;
+        ReportFailure(status, (const volatile unsigned char *)&reported + 3);
+        /* 例外のハンドラが「続ける」と答えたときだけ戻る。 */
+        return FALSE;
+    }
+    return made;
 }

@@ -29,7 +29,15 @@ pub static APIS: [Api; 1] = [
 /// デスクトップのウィンドウのハンドル (CI の Windows 実機の値)。
 pub const DESKTOP: u32 = 0x0001_000C;
 /// デスクトップの様式 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN)。
-const DESKTOP_STYLE: u32 = 0x9600_0000;
+pub(super) const DESKTOP_STYLE: u32 = 0x9600_0000;
+/// デスクトップのクラスの名前 (番号 32769)。
+pub(super) const DESKTOP_CLASS: &[u8] = b"#32769";
+/// デスクトップのクラスのアトム。
+pub(super) const DESKTOP_ATOM: u32 = 0x8001;
+/// GetWindowInfo が見せるデスクトップの拡張の様式 (GWL_EXSTYLE は 0、guest/deskinfo.golden)。
+pub(super) const DESKTOP_INFO_EX_STYLE: u32 = 0xE000_0800;
+/// 最初のウィンドウのハンドル。
+const FIRST_HWND: u32 = 0x0001_0002;
 /// GWL_STYLE。
 const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// GWL_EXSTYLE。
@@ -41,7 +49,6 @@ const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 /// - 後: (0,0)-(SM_CXSCREEN,SM_CYSCREEN) (guest/desktopwin.golden の window・client) @test(sake::guests desktopwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
-#[flux_rs::sig(fn(Screen) -> Rect)]
 #[must_use]
 pub const fn desktop_rect(screen: Screen) -> Rect {
     let (right, bottom) = screen.size();
@@ -55,7 +62,6 @@ pub const fn desktop_rect(screen: Screen) -> Rect {
 /// - 後: GWL_STYLE は WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN、GWL_EXSTYLE は 0 @kani(user_desktop_longs)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
-#[flux_rs::sig(fn(u32) -> Option<u32>)]
 #[must_use]
 pub const fn desktop_long(index: u32) -> Option<u32> {
     match index {
@@ -77,6 +83,29 @@ const fn get_desktop_window(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
     Ok(Reply::Return(DESKTOP))
 }
 
+/// 次に作るウィンドウのハンドルの覚え `next` (0 は始め) から、渡すハンドルと次の覚え。
+///
+/// # 契約
+/// - 拒む: 32 ビットを超えれば `None`
+/// - 後: 0x0001_0002 から 2 ずつで、デスクトップ ([`DESKTOP`]) は飛ばす。次の覚えは渡すハンドルより大きい @kani(user_desktop_longs)
+///
+/// 篩型で絞らない: 覚えはどの値でも (足すだけ)
+pub(super) const fn next_window_handle(next: u32) -> Option<(u32, u32)> {
+    let hwnd = if next == 0 { FIRST_HWND } else { next };
+    let hwnd = if hwnd == DESKTOP {
+        match hwnd.checked_add(2) {
+            Some(skipped) => skipped,
+            None => return None,
+        }
+    } else {
+        hwnd
+    };
+    match hwnd.checked_add(2) {
+        Some(after) => Some((hwnd, after)),
+        None => None,
+    }
+}
+
 impl User {
     /// 画面 `screen` の、クラスもウィンドウも無い状態。
     ///
@@ -85,12 +114,13 @@ impl User {
     ///
     /// 篩型で絞らない: 画面の種類はどれでも (持つだけ)
     #[must_use]
-    #[flux_rs::spec(fn(crate::run::Screen) -> User)]
     pub fn new(screen: crate::run::Screen) -> User {
         User {
             local: super::Local::default(),
             messages: BTreeMap::new(),
+            clipboard: super::clipboard::board::Board::default(),
             windows: BTreeMap::new(),
+            raw_inputs: BTreeMap::new(),
             queues: super::Queues::default(),
             msgwaits: BTreeMap::new(),
             sending: BTreeMap::new(),
@@ -102,18 +132,28 @@ impl User {
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
+            style_hidden: super::place::style::StyleHidden::default(),
+            exposed: BTreeMap::new(),
+            inherited: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),
+            touches: BTreeMap::new(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
             enumerations: BTreeMap::new(),
+            blinks: BTreeMap::new(),
+            raws: BTreeMap::new(),
+            pages: super::page::Pages::default(),
             ime: super::ime::Switches::default(),
+            ime_windows: super::imewnd::ImeWindows::default(),
             quiet: super::peek::Quiet::default(),
+            refresh: super::refresh::Refresh::default(),
             carets: super::caret::Carets::default(),
             next_atom: 0,
             next_hwnd: 0,
             next_thread_timer: 0,
             next_order: 0,
             access: super::accesskeys::AccessKeys::default(),
+            station: super::station::Handed::default(),
         }
     }
 }

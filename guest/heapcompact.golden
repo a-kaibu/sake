@@ -1,0 +1,119 @@
+process some=0x00000001 error=0x000004d2
+process.noserialize some=0x00000001 error=0x000004d2
+growable
+fresh some=0x00000001 error=0x000004d2
+again some=0x00000001 error=0x000004d2
+again.same=0x00000001
+forty some=0x00000001 error=0x000004d2
+half some=0x00000001 error=0x000004d2
+flags.1 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.2 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.4 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.8 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.10 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.40000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.80000000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+kept=0x00000001
+empty some=0x00000001 error=0x000004d2
+destroy=0x00000001
+growable.noserialize
+fresh some=0x00000001 error=0x000004d2
+again some=0x00000001 error=0x000004d2
+again.same=0x00000001
+forty some=0x00000001 error=0x000004d2
+half some=0x00000001 error=0x000004d2
+flags.1 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.2 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.4 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.8 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.10 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.40000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.80000000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+kept=0x00000001
+empty some=0x00000001 error=0x000004d2
+destroy=0x00000001
+growable.default
+fresh some=0x00000001 error=0x000004d2
+again some=0x00000001 error=0x000004d2
+again.same=0x00000001
+forty some=0x00000001 error=0x000004d2
+half some=0x00000001 error=0x000004d2
+flags.1 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.2 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.4 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.8 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.10 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.40000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.80000000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+kept=0x00000001
+empty some=0x00000001 error=0x000004d2
+destroy=0x00000001
+fixed
+fresh some=0x00000001 error=0x000004d2
+again some=0x00000001 error=0x000004d2
+again.same=0x00000001
+forty some=0x00000001 error=0x000004d2
+half some=0x00000001 error=0x000004d2
+flags.1 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.2 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.4 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.8 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.10 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.40000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.80000000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+kept=0x00000001
+empty some=0x00000001 error=0x000004d2
+destroy=0x00000001
+fixed.committed
+fresh some=0x00000001 error=0x000004d2
+again some=0x00000001 error=0x000004d2
+again.same=0x00000001
+forty some=0x00000001 error=0x000004d2
+half some=0x00000001 error=0x000004d2
+flags.1 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.2 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.4 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.8 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.10 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.40000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+flags.80000000 some=0x00000001 error=0x000004d2
+  same=0x00000001
+kept=0x00000001
+empty some=0x00000001 error=0x000004d2
+destroy=0x00000001
+fixed.length=0x0000f000
+heapcompact: end

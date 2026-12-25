@@ -1,11 +1,10 @@
 //! DC の保存、復元とビットマップの予約。
 
+use sake_num::Clamped;
 use super::{Dc, DcState, Gdi, Hgdi, Object, Surface};
 
 impl Dc {
-    /// # 契約
-    /// - 後: 現在の状態と、SaveDC で保存した全状態を一度ずつ返す
-    /// - 変える: なし
+    /// 現在の状態と、SaveDC で保存した全状態を一度ずつ返す。
     pub(super) fn states(&self) -> impl Iterator<Item = &DcState> {
         std::iter::once(&self.state).chain(&self.saved)
     }
@@ -17,7 +16,6 @@ impl Dc {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize, i32) -> Option<usize>)]
 pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
     let n = usize::try_from(level.unsigned_abs()).ok()?;
     if n == 0 || n > depth {
@@ -27,9 +25,7 @@ pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
 }
 
 impl Gdi {
-    /// # 契約
-    /// - 後: いずれかの DC の現在または保存中の指定欄に handle があれば真
-    /// - 変える: なし
+    /// いずれかの DC の現在または保存中の指定欄に handle があれば真。
     pub(super) fn selected(&self, handle: Hgdi, field: fn(&DcState) -> Hgdi) -> bool {
         self.objects.values().any(|object| matches!(object, Object::Dc(dc) if dc.states().any(|s| field(s) == handle)))
     }
@@ -49,7 +45,7 @@ impl Gdi {
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
         let dc = self.dc_object_mut(handle)?;
         dc.saved.push(dc.state.clone());
-        Some(u32::try_from(dc.saved.len()).unwrap_or(u32::MAX))
+        Some(u32::clamped(dc.saved.len()))
     }
 
     /// DC を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。
@@ -59,7 +55,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
-    /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
+    /// - 後: 戻せれば状態を戻して `Some(true)`。模様を並べる原点は、保存する前に失っていても、戻したブラシの原点になる。フォントは [`ChosenFont::choose`] で戻す @test(sake::guests brushorg::the_default_host_matches_windows) @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -69,16 +65,19 @@ impl Gdi {
         let Some(index) = restore_index(dc.saved.len(), level) else { return Some(false) };
         let snapshot = dc.saved.get(index)?;
         if snapshot.bitmap().is_some_and(|b| !self.is_stock(b) && self.owner(b) != Some(handle))
-            || self.brush(snapshot.brush).is_none() || self.pen(snapshot.pen).is_none()
+            || !matches!(self.get(snapshot.brush), Some(Object::Brush(_))) || !matches!(self.get(snapshot.pen), Some(Object::Pen(..)))
             || self.palette(snapshot.palette).is_none()
-            || !matches!(self.get(snapshot.font), Some(Object::Font(..)))
+            || !matches!(self.get(snapshot.font.handle()), Some(Object::Font(..)))
         {
             return Some(false);
         }
         let dc = self.dc_object_mut(handle)?;
         let old = dc.state.bitmap();
         let restored = dc.saved.get_mut(index)?;
+        let font = dc.state.font.chosen(restored.font.handle());
         std::mem::swap(&mut dc.state, restored);
+        dc.state.font = font;
+        dc.state.attributes.brush_origin = dc.state.attributes.brush_origin.restored();
         let dropped = dc.saved.drain(index..).skip(1).filter_map(|state| state.bitmap()).collect::<Vec<_>>();
         for bitmap in old.into_iter().chain(dropped) {
             self.release_unused(handle, bitmap);
@@ -86,17 +85,12 @@ impl Gdi {
         Some(true)
     }
 
-    /// # 契約
-    /// - 後: ビットマップが存在し、別の DC に予約されていなければ真
-    /// - 変える: なし
+    /// ビットマップが存在し、別の DC に予約されていなければ真。
     pub(super) fn available_bitmap(&self, bitmap: Hgdi, dc: Hgdi) -> bool {
         matches!(self.get(bitmap), Some(Object::Bitmap(_, owner)) if owner.is_none_or(|h| h == dc))
     }
 
-    /// # 契約
-    /// - 前: dc は生きている
-    /// - 後: 現在も保存中も使っていないビットマップを放す
-    /// - 変える: self.objects
+    /// 現在も保存中も使っていないビットマップを放す。
     fn release_unused(&mut self, dc: Hgdi, bitmap: Hgdi) {
         if let Some(Object::Dc(obj)) = self.get(dc)
             && !obj.states().any(|s| s.bitmap() == Some(bitmap))
@@ -107,7 +101,7 @@ impl Gdi {
 
     /// # 契約
     /// - 拒む: メモリ DC でないか、選べないビットマップなら何も変えず None
-    /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)
+    /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)。違うビットマップなら模様を並べる原点を (0, 0) に戻す @test(sake::guests brushorg::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub(super) fn select_bitmap(&mut self, dc: Hgdi, bitmap: Hgdi) -> Option<Hgdi> {
         if !self.available_bitmap(bitmap, dc) {
@@ -116,6 +110,9 @@ impl Gdi {
         let state = self.dc_state_mut(dc)?;
         let old = state.bitmap()?;
         state.surface = Surface::Bitmap(bitmap);
+        if old != bitmap {
+            state.attributes.brush_origin = state.attributes.brush_origin.reselected();
+        }
         self.set_owner(bitmap, Some(dc));
         self.release_unused(dc, old);
         Some(old)
@@ -141,7 +138,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 }

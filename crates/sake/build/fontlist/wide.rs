@@ -1,15 +1,13 @@
-//! W の書体の列挙 (EnumFontFamiliesExW) の表を、日本語の Windows (808 の PC) の guest/widefont.ja-golden から作る。
+//! W の書体の列挙 (EnumFontFamiliesExW) の表を、日本語の Windows (808 の PC) の guest/widefont.ja-golden と guest/meiryow.ja-golden から作る。
 //!
-//! 出力の列挙の塊 (書き方は guest/widefont.c): `enum.文字集合`、呼び戻しごとの `  font=` の行 (LOGFONTW の名前の前の 7 語、四つの
+//! 出力の列挙の塊 (書き方は guest/widefont.h): `enum.文字集合`、呼び戻しごとの `  font=` の行 (LOGFONTW の名前の前の 7 語、四つの
 //! 名前の UTF-16 の単位、NEWTEXTMETRICEXW の 25 語、FontType、lParam)、`  returned=` の行 (答え、最後のエラー、呼び戻しの数)。
-//! 名前は初めの九つの塊が「ＭＳ ゴシック」、最後の塊が無い書体。
+//! 名前は出力ごとに一つで、呼び戻しの一度も無い塊だけは無い書体。
 //!
 //! 同じ文字集合の塊が二つあれば、前は呼び戻しが 0 で止めた列挙で、後の列挙の初めの行だけを受けたことを確かめる。
 
-use super::{hex, list, words};
+use super::{field, fits, head, hex, list, listed_families, parse, words};
 
-/// 名前のある書体の列挙の名前。
-const FACE: &str = "ＭＳ ゴシック";
 /// 無い書体の列挙の名前。
 const MISSING: &str = "NoSuchFace";
 /// 最後のエラーの印と、呼び戻しの 0 でない答え。
@@ -37,12 +35,12 @@ fn units<'a>(text: &'a str, name: &str, room: usize) -> Result<(Vec<u32>, &'a st
 }
 
 /// 呼び戻しの行を表の一行にする。
-fn row(text: &str) -> Result<String, String> {
+fn row(text: &str, asked: &str) -> Result<String, String> {
     let (font, rest) = value(text, "font")?;
     let font = words(font.trim_end_matches(','), 7)?;
     let (face, rest) = units(rest, "face", 32)?;
-    if !FACE.encode_utf16().map(u32::from).eq(face.iter().copied()) {
-        return Err(format!("{FACE} でない書体: {text}"));
+    if !asked.encode_utf16().map(u32::from).eq(face.iter().copied()) {
+        return Err(format!("{asked} でない書体: {text}"));
     }
     let (full, rest) = units(rest, "full", 64)?;
     let (style, rest) = units(rest, "style", 32)?;
@@ -77,7 +75,7 @@ fn returned(text: &str) -> Result<(u32, usize), String> {
 }
 
 /// 出力の列挙の塊の全て。
-fn walks(output: &str) -> Result<Vec<Walk>, String> {
+fn walks(output: &str, asked: &str) -> Result<Vec<Walk>, String> {
     let mut walks = Vec::new();
     let mut lines = output.lines();
     while let Some(line) = lines.next() {
@@ -88,7 +86,7 @@ fn walks(output: &str) -> Result<Vec<Walk>, String> {
             if line.starts_with("returned=") {
                 break returned(line)?;
             }
-            rows.push(row(line)?);
+            rows.push(row(line, asked)?);
         };
         if rows.len() != calls {
             return Err(format!("{charset} の行の数が呼び戻しの数と違う"));
@@ -98,17 +96,17 @@ fn walks(output: &str) -> Result<Vec<Walk>, String> {
     Ok(walks)
 }
 
-/// `WIDE_LISTS_932` を作る。
-pub fn generate(output: &str) -> Result<String, String> {
-    let mut walks = walks(output)?;
-    let missing = walks.pop().filter(|walk| walk.rows.is_empty() && walk.result == 1).ok_or("無い書体の列挙が、呼ばずに 1 でない")?;
+/// 書体 `asked` を列挙した出力 `output` の、止めない列挙ごとの表の項目。
+fn lists(asked: &str, output: &str) -> Result<Vec<String>, String> {
     let mut whole: Vec<Walk> = Vec::new();
     let mut stopped: Vec<Walk> = Vec::new();
-    for walk in walks {
-        match walk.result {
-            0 => stopped.push(walk),
-            ANSWER => whole.push(walk),
-            other => return Err(format!("呼び戻しの答えでない答え: {other}")),
+    let mut entries = Vec::new();
+    for walk in walks(output, asked)? {
+        match (walk.result, walk.rows.is_empty()) {
+            (0, false) => stopped.push(walk),
+            (ANSWER, false) => whole.push(walk),
+            (1, true) => entries.push(format!("({}, \"{MISSING}\", &[])", walk.charset)),
+            (other, _) => return Err(format!("呼び戻しの答えでない答え: {other}")),
         }
     }
     for stop in &stopped {
@@ -117,14 +115,79 @@ pub fn generate(output: &str) -> Result<String, String> {
             return Err("呼び戻しの 0 が初めの行で止まらない".to_owned());
         }
     }
-    let mut out = format!("/// 測った W の列挙: LOGFONTW の文字集合、名前、受ける書体の順。\nstatic WIDE_LISTS_932: [(u8, &str, &[WideListed]); {}] = [\n", whole.len().saturating_add(1));
-    for walk in &whole {
-        out.push_str(&format!("    ({}, \"{FACE}\", &[\n", walk.charset));
-        for row in &walk.rows {
-            out.push_str(&format!("        {row},\n"));
-        }
-        out.push_str("    ]),\n");
+    entries.extend(whole.iter().map(|walk| format!("({}, \"{asked}\", &[\n        {},\n    ])", walk.charset, walk.rows.join(",\n        "))));
+    Ok(entries)
+}
+
+/// `WIDE_LISTS_932` を、(列挙した書体、出力) の並びから作る。
+pub fn generate(outputs: &[(&str, &str)]) -> Result<String, String> {
+    let mut entries = Vec::new();
+    for (asked, output) in outputs {
+        entries.extend(lists(asked, output).map_err(|error| format!("{asked}: {error}"))?);
     }
-    out.push_str(&format!("    ({}, \"{MISSING}\", &[]),\n];\n", missing.charset));
+    Ok(format!(
+        "/// 測った W の列挙: LOGFONTW の文字集合、名前、受ける書体の順。\nstatic WIDE_LISTS_932: [(u8, &str, &[WideListed]); {}] = [\n    {},\n];\n",
+        entries.len(),
+        entries.join(",\n    ")
+    ))
+}
+
+/// 表にする 1252 の家族の列挙: 行の名前、EnumFontsW か、名前 (`None` は NULL)。名前のある EnumFontsW の列挙は、同じ名前の
+/// EnumFontFamiliesW と同じ (出力の same の行)。
+const FAMILIES: [(&str, bool, Option<&str>); 5] = [
+    ("all", false, None),
+    ("fonts.all", true, None),
+    ("empty", false, Some("")),
+    ("arial", false, Some("Arial")),
+    ("missing", false, Some("No Such Font")),
+];
+
+/// 家族の列挙と同じ数の呼び戻しを受けなければならない列挙: 行の名前、同じはずの列挙。
+const FAMILY_SAME_AS: [(&str, &str); 6] =
+    [("fonts.empty", "empty"), ("fonts.arial", "arial"), ("fonts.missing", "missing"), ("upper", "arial"), ("screen.all", "all"), ("answer.five", "arial")];
+
+/// 1252 の家族の列挙の一つの書体の行 (ENUMLOGFONTW と、NEWTEXTMETRICW の 19 語か TEXTMETRICW の 15 語)。
+#[derive(Clone, PartialEq, Eq)]
+struct FamilyRow {
+    kind: u32,
+    names: [String; 3],
+    font: Vec<u32>,
+    metric: Vec<u32>,
+}
+
+fn family_row(text: &str) -> Result<FamilyRow, String> {
+    let (kind, names, rest) = head(text)?;
+    let (font, rest) = field(rest, "lf", 7)?;
+    let (metric, rest) = field(rest, "tm", if kind & super::TRUETYPE == 0 { 15 } else { 19 })?;
+    if !rest.is_empty() {
+        return Err(format!("余りがある: {text}"));
+    }
+    let [face, full, style] = &names;
+    fits(&[(face, 32), (full, 64), (style, 32)])?;
+    if names.iter().any(|name| !name.is_ascii() || name.contains('\\')) {
+        return Err(format!("ASCII でない名前: {text}"));
+    }
+    Ok(FamilyRow { kind, names, font, metric })
+}
+
+/// CI の 1252 の Windows (guest/fontfamw.golden) の EnumFontFamiliesW と EnumFontsW の出力から `WIDE_FAMILY_ROWS` と
+/// `WIDE_FAMILY_LISTS` を作る。答え・最後のエラー・呼び戻しの数の事実も確かめる。
+pub fn generate_families(output: &[u8]) -> Result<String, String> {
+    let parsed = parse(output, "fontfamw", 1252, family_row)?;
+    if output.windows(4).filter(|window| window == b"same").count() != 3 {
+        return Err("名前のある EnumFontsW が EnumFontFamiliesW と違う書体を渡した".to_owned());
+    }
+    let (unique, lists) = listed_families(&parsed, &FAMILY_SAME_AS, &FAMILIES.map(|(label, fonts, face)| (label, format!("{fonts}, {face:?}"))))?;
+    let mut out = format!("/// 測った W の家族の列挙の書体 (同じ行は一度だけ)。\nstatic WIDE_FAMILY_ROWS: [WideFamily; {}] = [\n", unique.len());
+    for row in &unique {
+        let [face, full, style] = &row.names;
+        out.push_str(&format!(
+            "    WideFamily {{ kind: {:#x}, names: [{face:?}, {full:?}, {style:?}], font: [{}], metric: &[{}] }},\n",
+            row.kind,
+            list(&row.font),
+            list(&row.metric)
+        ));
+    }
+    out.push_str(&format!("];\n\n/// 測った W の家族の列挙: EnumFontsW か、名前 (`None` は NULL)、受ける書体の `WIDE_FAMILY_ROWS` の番号の順。\nstatic WIDE_FAMILY_LISTS: [(bool, Option<&str>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
     Ok(out)
 }

@@ -1,0 +1,26 @@
+[package]
+name = "sake-x64"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "x86-64 (64 ビットモード) の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
+
+# 依存は篩型の注釈 (flux-rs)、CPU に依らない語彙 (sake-isa)、32 ビットまでの演算とフラグ (sake-cpu) だけ。
+[dependencies]
+flux-rs.workspace = true
+sake-cpu.workspace = true
+sake-isa.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"
+
+[dev-dependencies]
+proptest.workspace = true
+iced-x86.workspace = true
+sake-harness.workspace = true

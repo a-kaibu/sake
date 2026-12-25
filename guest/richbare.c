@@ -1,5 +1,5 @@
 /*
- * kernel32 と user32 と gdi32 だけを import したプロセス (guest/richview.c・richja.c と同じ) で、riched20.dll と riched32.dll を体験版 c02c と
+ * kernel32 と user32 と gdi32 だけを import したプロセス (guest/richview.c・rtfja.c と同じ) で、riched20.dll と riched32.dll を体験版 c02c と
  * 同じ順に読み込み、その度に、どの DLL が読み込まれているかを書くゲスト (書き方は guest/richwiz.c)。import を残すための番地は
  * volatile の変数に書くだけで呼ばない。
  */

@@ -1,0 +1,94 @@
+mmioname: start
+share.none=0x00000001 error=0x00000000 ret=0x00000000 read=yes write=yes alone=yes
+share.none.write=0x00000001 error=0x00000000 ret=0x00000000 read=yes write=yes alone=no=0x00000020
+share.exclusive=0x00000001 error=0x00000000 ret=0x00000000 read=no=0x00000020 write=no=0x00000020 alone=no=0x00000020
+share.denywrite=0x00000001 error=0x00000000 ret=0x00000000 read=yes write=no=0x00000020 alone=yes
+share.denyread=0x00000001 error=0x00000000 ret=0x00000000 read=no=0x00000020 write=yes alone=no=0x00000020
+share.denynone=0x00000001 error=0x00000000 ret=0x00000000 read=yes write=yes alone=yes
+share.50=0x00000001 error=0x00000000 ret=0x00000000 read=yes write=yes alone=yes
+access.3=0x00000001 error=0x00000000 ret=0x00000000 read=yes write=yes alone=no=0x00000020
+create.read=0x00000001 error=0x000000b7 ret=0x00000000 read=yes write=yes alone=yes
+held.read=0x00000001 error=0x00000000 ret=0x00000000
+held.read.write=0x00000000 error=0x00000020 ret=0x00000101
+held.write=0x00000001 error=0x00000000 ret=0x00000000
+held.write.deny=0x00000000 error=0x00000020 ret=0x00000101
+held.alone=0x00000000 error=0x00000020 ret=0x00000101
+parse=0x00000001 error=0x000004d2 ret=0x00000000 full
+parse.none=0x00000001 error=0x000004d2 ret=0x00000000 full
+missing.inside=0x00000000 error=0x00000002 ret=0x00000101
+search.read=0x00000001 error=0x00000000 ret=0x00000000
+search.read here=missing up=0x00000000
+search.upper=0x00000001 error=0x00000000 ret=0x00000000
+search.write=0x00000001 error=0x00000000 ret=0x00000000
+search.write here=missing up=0x00000000
+search.readwrite=0x00000001 error=0x00000000 ret=0x00000000
+search.readwrite here=missing up=0x00000000
+search.exist=0x00000000 error=0x00000002 ret=0x00000101
+search.delete=0x00000000 error=0x00000002 ret=0x00000101
+search.delete here=missing up=0x00000000
+search.up=0x00000001 error=0x00000000 ret=0x00000000
+search.dot=0x00000000 error=0x00000002 ret=0x00000101
+search.none=0x00000000 error=0x00000002 ret=0x00000101
+search.create=0x00000001 error=0x00000000 ret=0x00000000
+search.create.write=0x00000003
+search.create here=0x00000003 up=0x00000000
+search.inside=0x00000001 error=0x00000000 ret=0x00000000
+search.order=0x00000001 error=0x00000000 ret=0x00000000
+search.order.here=0x00000001
+search.both=0x00000001 error=0x00000000 ret=0x00000000
+search.both.size=0x00000000
+folder=0x00000000 error=0x00000005 ret=0x00000101
+null=0x00000001 error=0x00000006 ret=0x00000000
+install=0x00000001
+ext.plain=0x00000001 error=0x00000000 ret=0x00000000
+  message=0x00000003mmioname.tmp+x second=0x00000000 code=0x20504d54
+ext.plus=0x00000001 error=0x000036b7 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20504d54
+  message=0x00000003MMIONAME.TMP+ second=0x00000000 code=0x20504d54
+ext.upper=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20504d54
+  message=0x00000003a.b\c.tmp+d.e second=0x00000000 code=0x20504d54
+ext.path=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20504d54
+ext.none=0x00000000 error=0x00000002 ret=0x00000101
+  message=0x00000003a.xyz+b.tmp+c second=0x00000000 code=0x20504d54
+ext.two=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20504d54
+ext.long=0x00000000 error=0x00000002 ret=0x00000101
+ext.short=0x00000000 error=0x00000002 ret=0x00000101
+again=0x00000001
+remove1=0x00000001
+find1=0x00000001
+remove2=0x00000001
+find2=0x00000000
+global=0x00000001
+global.find=0x00000001
+global.remove=0x00000001
+dos.remove=0x00000000
+dos.find=0x00000001
+dos.install=0x00000001
+  message=0x00000003mmioname.tmp second=0x00000000 code=0x20534f44
+dos.open=0x00000001 error=0x000004d2 ret=0x00000000
+  message=0x00000004 second=0x00000000 code=0x20534f44
+part.write=0xffffffff
+part.at=0x00000000
+part.first=0x00000000
+part.last=0x00000000
+part.read=0x00000006
+part.close=0x00000000
+grow.open=0x00000001
+grow.write=0x00000008 error=0x00000000
+grow.size=0x00000016
+grow.more=0x00000028 error=0x00000000
+grow.info flags=0x10010002 cch=0x00000030 next=0x00000030 endread=0x00000030 endwrite=0x00000030 info0=0x00000010
+grow.end=0x00000030
+grow.close=0x00000000
+grow.open=0x00000001
+grow.write=0xffffffff error=0x000004d2
+grow.size=0x00000006
+grow.more=0xffffffff error=0x000004d2
+grow.info flags=0x00010002 cch=0x00000006 next=0x00000000 endread=0x00000006 endwrite=0x00000006 info0=0x00000000
+grow.end=0x00000006
+grow.close=0x00000000
+fhopen.close=0x00000005
+mmioname: end

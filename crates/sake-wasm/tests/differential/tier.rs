@@ -149,9 +149,6 @@ proptest! {
 
 /// `code` を CODE に置き、`start` から実行量 `budget` で、一度目 (最適化の段へ上がる) と二度目 (その段で
 /// 走る) のどちらも参照実行器と等しいことを確かめる。統括を返す。
-///
-/// # 契約
-/// - 後: 二度とも参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
 fn loop_matches(code: &[u8], start: sake_cpu::Cpu, budget: u64) -> Jit {
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..code.len()].copy_from_slice(code);
@@ -160,9 +157,6 @@ fn loop_matches(code: &[u8], start: sake_cpu::Cpu, budget: u64) -> Jit {
 
 /// 用意済みの `ram` で `start` から実行量 `budget` を、一度目 (最適化の段へ上がる) と二度目 (その段で走る)
 /// のどちらも参照実行器と等しいことを確かめる。統括を返す。
-///
-/// # 契約
-/// - 後: 二度とも参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
 pub(super) fn ram_matches(ram: &super::harness::Ram, start: sake_cpu::Cpu, budget: u64) -> Jit {
     let mut translator = eager();
     let (mut cpu, mut memory) = (start, ram.clone());
@@ -349,7 +343,7 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
     // 作り直すブロックは置く前に捨てる: 置き場が二つでも、作り直したブロックが古いブロックの分の場所を
     // とって追い出し合わず、最適化したブロックが走り続ける (3 回の 444 命令のうち 400 より多く)。
     let tight = sake_wasm::dispatch::Limits { blocks: 2, ..sake_wasm::dispatch::Limits::DEFAULT };
-    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0 }, tight);
+    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0, regions: sake_wasm::region::Regions::Joined }, tight);
     thrice(&mut translator);
     assert!(translator.stats().optimized_steps > 400, "作り直しで最適化したブロックを追い出した: {:?}", translator.stats());
 }
@@ -433,6 +427,55 @@ fn a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made() {
         let translator = loop_matches(&CODE, start, budget);
         if budget == 100 {
             assert!(translator.stats().optimized_steps > 10, "{:?}", translator.stats());
+        }
+    }
+}
+
+/// 整数の読み書き一回ずつを含む命令で、読み出しの失敗、書き込みの失敗、
+/// 成功、コードへの書き込みのいずれも、共有された抜け道が参照実行器と同じ状態を返す。
+#[test]
+fn shared_memory_fault_exit_preserves_the_state_before_the_instruction() {
+    use sake_cpu::{Cpu, Flags, Reg};
+    use sake_cpu::exec::{Exit, run};
+    use super::harness::{CODE, Ram};
+    // inc eax; add [edi], eax; jmp $
+    let code = [0x40u8, 0x01, 0x07, 0xEB, 0xFE];
+    for (address, writable, faults) in [
+        (0u32, false, true), (CODE + 0x800, false, true),
+        (DATA, false, false), (CODE + 0x800, true, false),
+    ] {
+        let mut ram = Ram::new(writable);
+        ram.bytes[..code.len()].copy_from_slice(&code);
+        let mut cpu = Cpu::new(CODE);
+        cpu.set_reg(Reg::Eax, 7);
+        cpu.set_reg(Reg::Edi, address);
+        cpu.flags = Flags::from_bits(Flags::CF | Flags::OF | Flags::ZF);
+        let (mut reference_cpu, mut reference_ram) = (cpu, ram.clone());
+        let reference = run(&mut reference_cpu, &mut reference_ram, None, 8);
+        assert_eq!(matches!(reference.exit, Exit::Fault(_)), faults);
+        assert_eq!(reference.steps, if faults { 1 } else { 8 });
+        let translator = ram_matches(&ram, cpu, 8);
+        assert!(translator.stats().optimized_steps > 0, "{:?}", translator.stats());
+    }
+}
+
+/// An effectful acyclic block computes a terminal expression after the load;
+/// a load fault must still return the preceding statepoint, and a short
+/// budget must not perform the load or commit a later register value.
+#[test]
+fn terminal_inline_survives_memory_fault_and_budget() {
+    use super::harness::{CODE, Ram};
+    // lea esi,[ecx+8]; mov edx,[ebx]; lea eax,[ecx+4]; jmp +0
+    let code = [0x8D, 0x71, 8, 0x8B, 0x13, 0x8D, 0x41, 4, 0xEB, 0];
+    let mut ram = Ram::new(false);
+    ram.bytes[..code.len()].copy_from_slice(&code);
+    for address in [0, DATA] {
+        let mut cpu = sake_cpu::Cpu::new(CODE);
+        cpu.set_reg(Reg::Eax, 99);
+        cpu.set_reg(Reg::Ecx, u32::MAX - 3);
+        cpu.set_reg(Reg::Ebx, address);
+        for budget in 1..=4 {
+            ram_matches(&ram, cpu, budget);
         }
     }
 }
@@ -539,6 +582,27 @@ fn the_fast_path_bases_are_read_once_per_block() {
     let wasm = tier_module(&[0x8B, 0x46, 0x08, 0x03, 0x46, 0x0C, 0x89, 0x47, 0x04, 0xEB, 0x10]);
     for offset in [sake_wasm::abi::TLB_BASE, sake_wasm::abi::REGION_BASE] {
         assert_eq!(accesses(&wasm, offset).0, 1, "{offset}");
+    }
+}
+
+/// 読み書きの速い経路は、頁に載っているかと頁を跨がないかを一度の比較で確かめる (アクセスごとの分岐は一つ)。
+#[test]
+fn an_access_compares_its_page_once() {
+    let count = |code: &[u8]| {
+        let wasm = tier_module(code);
+        let mut branches = 0u32;
+        for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
+            let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+            for op in entry.get_operators_reader().unwrap() {
+                branches += u32::from(matches!(op.unwrap(), wasmparser::Operator::BrIf { .. }));
+            }
+        }
+        branches
+    };
+    // jmp だけ; mov eax, [esi+8]; mov ax, [esi+8]; mov al, [esi+8]; mov [edi+4], eax; movsd [edi], xmm0
+    let none = count(&[0xEB, 0x10]);
+    for access in [&[0x8Bu8, 0x46, 0x08][..], &[0x66, 0x8B, 0x46, 0x08], &[0x8A, 0x46, 0x08], &[0x89, 0x47, 0x04], &[0xF2, 0x0F, 0x11, 0x07]] {
+        assert_eq!(count(&[access, &[0xEB, 0x10]].concat()), none + 1, "{access:x?}");
     }
 }
 

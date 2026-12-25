@@ -1,4 +1,6 @@
 //! ベジエ曲線: 前進差分 (HFD) による平らな線への分割と PolyBezier。
+use crate::guest::Va;
+use crate::win::args::{DataLength, Hdc};
 use crate::win::division::floor_div;
 
 use crate::win::cases::Gdi32Case;
@@ -6,252 +8,7 @@ use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
-pub(super) const BEZIER_INITIAL_SHIFT: u32 = 10;
-pub(super) const BEZIER_ADDITIONAL_SHIFT: u32 = 3;
-pub(super) const BEZIER_SHIFT: u32 = BEZIER_INITIAL_SHIFT + BEZIER_ADDITIONAL_SHIFT;
-pub(super) const BEZIER_ROUND: i128 = 1 << (BEZIER_SHIFT - 1);
-pub(super) const BEZIER_TEST_INITIAL: i128 = 6 * 0x2aa0;
-pub(super) const BEZIER_TEST: i128 = BEZIER_TEST_INITIAL << BEZIER_ADDITIONAL_SHIFT;
-pub(super) const BEZIER_MAX_SIZE: i128 = 0x4000 + 16;
-
-#[derive(Clone, Copy)]
-pub(super) struct BezierBasis {
-    e0: i128,
-    e1: i128,
-    e2: i128,
-    e3: i128,
-}
-
-impl BezierBasis {
-    /// ベジェの forward differencing の係数を作る。
-    ///
-    /// # 契約
-    /// - 前: p は 28.4 の座標を初期の精度へ写す前の 4 点分
-    /// - 拒む: 失敗しない
-    /// - 後: 最初の係数
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn([i128; 4]) -> BezierBasis)]
-    const fn new(p: [i128; 4]) -> Self {
-        BezierBasis {
-            e0: p[0] << BEZIER_INITIAL_SHIFT,
-            e1: p[3].saturating_sub(p[0]) << BEZIER_INITIAL_SHIFT,
-            e2: p[1].saturating_sub(p[2].saturating_mul(2)).saturating_add(p[3]).saturating_mul(6) << BEZIER_INITIAL_SHIFT,
-            e3: p[0].saturating_sub(p[1].saturating_mul(2)).saturating_add(p[2]).saturating_mul(6) << BEZIER_INITIAL_SHIFT,
-        }
-    }
-    /// 曲線の弦からのずれの係数の大きさを返す。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 2 つの誤差係数の大きい方
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self) -> i128)]
-    fn error(&self) -> i128 {
-        self.e2.abs().max(self.e3.abs())
-    }
-    /// 倍の歩みへ戻したときの誤差係数の大きさを返す。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 親の誤差係数の大きさ
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self) -> i128)]
-    fn parent_error_by4(&self) -> i128 {
-        self.e3.abs().max(self.e2.saturating_mul(2).saturating_sub(self.e3).abs())
-    }
-    /// 現在の係数の丸めた 28.4 の座標を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 丸めた座標
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(&Self) -> i128)]
-    const fn value(&self) -> i128 {
-        self.e0.saturating_add(BEZIER_ROUND) >> BEZIER_SHIFT
-    }
-    /// 初期の誤差が収まるまで歩みを半分にする。
-    ///
-    /// # 契約
-    /// - 前: shift は現在の細かさ
-    /// - 拒む: 失敗しない
-    /// - 後: 係数は半分の歩みのもの
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32))]
-    const fn lazy_halve(&mut self, shift: u32) {
-        self.e2 = self.e2.saturating_add(self.e3) >> 1;
-        self.e1 = self.e1.saturating_sub(self.e2 >> shift) >> 1;
-    }
-    /// 係数を走査する精度へそろえる。
-    ///
-    /// # 契約
-    /// - 前: shift は lazy_halve で決めた細かさ
-    /// - 拒む: 失敗しない
-    /// - 後: 係数は走査する精度のもの
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32))]
-    const fn steady(&mut self, shift: u32) {
-        self.e0 <<= BEZIER_ADDITIONAL_SHIFT;
-        self.e1 <<= BEZIER_ADDITIONAL_SHIFT;
-        if shift < BEZIER_ADDITIONAL_SHIFT {
-            self.e2 <<= BEZIER_ADDITIONAL_SHIFT.saturating_sub(shift);
-            self.e3 <<= BEZIER_ADDITIONAL_SHIFT.saturating_sub(shift);
-        } else {
-            self.e2 >>= shift.saturating_sub(BEZIER_ADDITIONAL_SHIFT);
-            self.e3 >>= shift.saturating_sub(BEZIER_ADDITIONAL_SHIFT);
-        }
-    }
-    /// 走査中の歩みを半分にする。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 係数は半分の歩みのもの
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    const fn halve(&mut self) {
-        self.e2 = self.e2.saturating_add(self.e3) >> 3;
-        self.e1 = self.e1.saturating_sub(self.e2) >> 1;
-        self.e3 >>= 2;
-    }
-    /// 走査中の歩みを倍にする。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 係数は倍の歩みのもの
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    const fn double(&mut self) {
-        self.e1 = self.e1.saturating_add(self.e1).saturating_add(self.e2);
-        self.e3 <<= 2;
-        self.e2 = (self.e2 << 3).saturating_sub(self.e3);
-    }
-    /// forward differencing を 1 歩進める。
-    ///
-    /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 係数は次の点のもの
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    const fn step(&mut self) {
-        self.e0 = self.e0.saturating_add(self.e1);
-        let t = self.e2;
-        self.e1 = self.e1.saturating_add(t);
-        self.e2 = self.e2.saturating_add(t.saturating_sub(self.e3));
-        self.e3 = t;
-    }
-}
-
-/// つながった 3 次のベジェの列 (最初の点のあとに制御点 2 つと終点の組が続く) を折れ線にする。
-///
-/// # 契約
-/// - 前: 点は 28.4 固定小数点
-/// - 拒む: `bezier_flatten_hfd` の拒むものは `End`
-/// - 後: 最初の点と、各ベジェの最初の点の次から終点までの点をつないだ列。組にならない残りの点は使わない。
-///   空の列なら空
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End>)]
-pub(in crate::win::gdi32) fn flatten_polybezier(api: &'static str, controls: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
-    let Some((&first, rest)) = controls.split_first() else {
-        return Ok(Vec::new());
-    };
-    let mut out = vec![first];
-    let mut start = first;
-    for &[c1, c2, end] in rest.as_chunks::<3>().0 {
-        out.extend(bezier_flatten_hfd(api, [start, c1, c2, end])?);
-        start = end;
-    }
-    Ok(out)
-}
-
-/// 3 次のベジェを GDI の 32 ビットの hybrid forward differencing で 28.4 固定小数点の折れ線にする。
-///
-/// # 契約
-/// - 前: 制御点は 28.4 固定小数点の 4 つ
-/// - 拒む: 32 ビットの平坦化器の届かない大きさは `End`
-/// - 後: 最初の点の次から終点までの 28.4 の点の列
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str, [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End>)]
-pub(in crate::win::gdi32) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64); 4]) -> Result<Vec<(i64, i64)>, End> {
-    let left = i128::from(p.iter().map(|q| q.0).min().unwrap_or(0)).saturating_sub(16);
-    let top = i128::from(p.iter().map(|q| q.1).min().unwrap_or(0)).saturating_sub(16);
-    let px = p.map(|q| i128::from(q.0).saturating_sub(left));
-    let py = p.map(|q| i128::from(q.1).saturating_sub(top));
-    if px.iter().chain(py.iter()).any(|&v| v >= BEZIER_MAX_SIZE) {
-        return Err(unsupported(api, Gdi32Case::CurveBeyondFlattener));
-    }
-    let mut x = BezierBasis::new(px);
-    let mut y = BezierBasis::new(py);
-    let mut steps: u128 = 1;
-    let mut shift = 0u32;
-    while x.error() > BEZIER_TEST_INITIAL << shift || y.error() > BEZIER_TEST_INITIAL << shift {
-        shift = shift.checked_add(2).ok_or(state("ベジェの歩み"))?;
-        x.lazy_halve(shift);
-        y.lazy_halve(shift);
-        steps <<= 1;
-    }
-    x.steady(shift);
-    y.steady(shift);
-    x.step();
-    y.step();
-    steps = steps.saturating_sub(1);
-    let mut out = Vec::new();
-    loop {
-        let ox = i64::try_from(x.value().saturating_add(left)).map_err(|_| state("ベジェの座標"))?;
-        let oy = i64::try_from(y.value().saturating_add(top)).map_err(|_| state("ベジェの座標"))?;
-        out.push((ox, oy));
-        if steps == 0 {
-            return Ok(out);
-        }
-        if x.error().max(y.error()) > BEZIER_TEST {
-            x.halve();
-            y.halve();
-            steps <<= 1;
-        }
-        while steps & 1 == 0 && x.parent_error_by4() <= BEZIER_TEST >> 2 && y.parent_error_by4() <= BEZIER_TEST >> 2 {
-            x.double();
-            y.double();
-            steps >>= 1;
-        }
-        steps = steps.saturating_sub(1);
-        x.step();
-        y.step();
-    }
-}
-
 /// 28.4 固定小数点の化粧線の画素。線が画素の菱形を横切るとき灯し、終点の菱形では灯さない。
-///
-/// # 契約
-/// - 前: 両端は 28.4 固定小数点。画素 (x, y) の中心は (16x, 16y)
-/// - 拒む: 座標の計算があふれれば `End`
-/// - 後: 始点から終点の手前までの画素の並び (同じ点なら空)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> Result<Vec<(i64, i64)>, End>)]
 pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     let (ax, ay, bx, by) = (i128::from(a.0), i128::from(a.1), i128::from(b.0), i128::from(b.1));
     let (dx, dy) = (bx.saturating_sub(ax), by.saturating_sub(ay));
@@ -312,18 +69,9 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
 }
 
 /// GDI の PolyBezier・PolyBezierTo の共通部。3 点ごとに区間を進め、分けた折れ線で結ぶ。
-///
-/// # 契約
-/// - 前: spots は装置の座標。use_position なら最初の点は現在の位置
-/// - 拒む: ペンの拒むもの、破線のペン、32 ビットの平坦化器を越える曲線、帯を読み書きできなければ `End`
-/// - 後: 区間ごとに 28.4 固定小数点で平坦化した折れ線を引く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書くために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], bool) -> Result<(), End>)]
 pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, spots: &[(i64, i64)], use_position: bool) -> Result<(), End> {
-    let pen = pen_draw(ctx, api, &target.pixels, &target.dc)?;
+    let pen = pen_draw(ctx, api, target)?;
     let mut iter = spots.iter();
     let mut cur = if use_position {
         let start = target.dc.attributes.position;
@@ -347,7 +95,7 @@ pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target:
             spot.0 = spot.0.checked_mul(16).ok_or(state("ベジェの座標"))?;
             spot.1 = spot.1.checked_mul(16).ok_or(state("ベジェの座標"))?;
         }
-        let flattened = bezier_flatten_hfd(api, q)?;
+        let flattened = bezier::flatten(q);
         let mut prev = q[0];
         for next in flattened {
             for (x, y) in giq_line_spots(prev, next)? {
@@ -363,56 +111,40 @@ pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target:
 }
 
 /// GDI の PolyBezier: 3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。
-///
-/// # 契約
-/// - 拒む: DC でない、読めない点の列、`draw_bezier` の拒むものは `End`
-/// - 後: 点の数が 3n+1 でなければ FALSE。そうでなければ 3 点ごとの区間を曲線で結んで TRUE (位置は変えない)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点の列を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolyBezier";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
     // 実機は点の数が 3n+1 でなければ FALSE (gdipoly.golden の bez.few・bez.odd)。
-    if count < 4 || count.saturating_sub(1) % 3 != 0 {
+    if count.0 < 4 || count.0.saturating_sub(1) % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let target = draw_target(ctx, API, dc.0)?;
+    let spots = read_points(ctx, API, &target, points.get(), count.0)?;
     draw_bezier(ctx, API, &target, &spots, false)?;
     Ok(Reply::Return(TRUE))
 }
 
 /// GDI の PolyBezierTo: 現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後の点に移る。
-///
-/// # 契約
-/// - 拒む: DC でない、読めない点の列、`draw_bezier` の拒むものは `End`
-/// - 後: 点の数が 3 の倍数でなければ FALSE。そうでなければ現在の位置から 3 点ごとの区間を曲線で結び、位置を最後に使った点 (論理の座標) にして TRUE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 点の列を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "PolyBezierTo";
-    if dc == 0 {
+    if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
     // 実機は点の数が 3 の倍数でなければ FALSE (gdipoly.golden の bezto.few)。
-    if count < 3 || count % 3 != 0 {
+    if count.0 < 3 || count.0 % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let target = draw_target(ctx, API, dc.0)?;
+    let spots = read_points(ctx, API, &target, points.get(), count.0)?;
     draw_bezier(ctx, API, &target, &spots, true)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
-    let used = count.checked_div(3).unwrap_or(0).saturating_mul(3);
+    let used = count.0.checked_div(3).unwrap_or(0).saturating_mul(3);
     let last_index = used.checked_sub(1).ok_or(state("点の列"))?;
-    set_position_to_point(ctx, API, dc, points, last_index)?;
+    set_position_to_point(ctx, API, dc.0, points.get(), last_index)?;
     Ok(Reply::Return(TRUE))
 }
 

@@ -1,0 +1,36 @@
+bgra=0x00000000 error=0x00000000
+  can=0x00000001
+bgra=0x00000000
+  can=0x00000001
+cmyk=0x00000000 error=0x00000000
+  can=0x00000001
+cmyk=0x00000000
+  can=0x00000001
+  windowscodecs=0x00000001
+  oleaut32=0x00000001
+  extension=0x00000001
+  photo=0x00000000
+png
+  decoder=0x00000000 error=0x00000000
+  frame=0x00000000
+  metadata=0x00000000
+gif
+  decoder=0x00000000 error=0x00000000
+  frame=0x00000000
+  metadata=0x00000000
+/iTXt/xmp=0x00000000 error=0x00000000
+/iTXt/xmp=0x00000000
+none=0x88982f41 error=0x00000005
+none=0x88982f41
+cmyk=0x00000000 error=0x00000005
+  windowscodecs=0x00000001
+  oleaut32=0x00000001
+  extension=0x00000001
+  photo=0x00000001
+cmyk=0x00000000
+  can=0x00000001
+cmyk=0x00000000
+  can=0x00000001
+/iTXt=0x00000000 error=0x00000000
+/iTXt=0x00000000
+wiccan: end

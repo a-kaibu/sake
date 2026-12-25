@@ -17,8 +17,29 @@ fn autocomplete_refusals() {
         Err(ShlwapiCase::UnmeasuredAutoCompleteFlags) => assert!(flags != SHACF_FILESYS_ONLY),
         Err(ShlwapiCase::UnmeasuredAutoCompleteWindow) => assert!(flags == SHACF_FILESYS_ONLY && !edit),
         Err(ShlwapiCase::AutoCompleteWithCom) => assert!(flags == SHACF_FILESYS_ONLY && edit && com),
-        Err(ShlwapiCase::LongPath | ShlwapiCase::UnmeasuredFirstAnsiPathCall | ShlwapiCase::UnmeasuredNullPath | ShlwapiCase::UnreadablePath | ShlwapiCase::UnwritablePath) => {
-            panic!("SHAutoComplete はパスの関数の使い方で拒まない")
+        Err(
+            ShlwapiCase::BrokenText
+            | ShlwapiCase::CopyBeyondStream
+            | ShlwapiCase::FdsaForeignItems
+            | ShlwapiCase::FdsaShape
+            | ShlwapiCase::LastOutsideText
+            | ShlwapiCase::LongPath
+            | ShlwapiCase::MarshaledStream
+            | ShlwapiCase::NotMemoryStream
+            | ShlwapiCase::NullStreamOut
+            | ShlwapiCase::OtherCopyTarget
+            | ShlwapiCase::OutOfHeap
+            | ShlwapiCase::SharedWithOtherProcess
+            | ShlwapiCase::UnknownShared
+            | ShlwapiCase::UnmappableText
+            | ShlwapiCase::UnmeasuredNullPath
+            | ShlwapiCase::UnmeasuredWeights
+            | ShlwapiCase::UnreadablePath
+            | ShlwapiCase::UnreadableText
+            | ShlwapiCase::UnreadableStreamData
+            | ShlwapiCase::UnwritablePath,
+        ) => {
+            panic!("SHAutoComplete はほかの関数の使い方で拒まない")
         }
     }
 }

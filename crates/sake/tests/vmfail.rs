@@ -68,7 +68,7 @@ mod vmfail {
             None
         }
 
-        fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
+        fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
             Reference.run_into(cpu, memory, gate, budget, meter)
         }
 

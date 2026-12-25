@@ -1,0 +1,464 @@
+//! 本物の macOS 26 が 14,509 件の操作の列に出した答えと比べる。
+//!
+//! tests/macos の五つのファイルは komodaru/kikizake の mac/cases と mac/golden から、`case 名前` と `操作 = 答え` の行に
+//! まとめたもの。どの列も、権限 0700 の空のディレクトリから、記述子 0・1・2 だけが開いた普通の利用者として始まる。
+//! 答えは、成功ならその値、失敗なら `errno` とその番号。
+
+#[cfg(test)]
+mod macos {
+    use std::fmt::Write as _;
+
+    use proptest::prelude::*;
+    use sake_files::store::{InMemory, Side, Store, StoreError};
+    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Whence};
+
+    const SUITES: [&str; 5] = [
+        include_str!("macos/open.txt"),
+        include_str!("macos/names.txt"),
+        include_str!("macos/descriptors.txt"),
+        include_str!("macos/rights.txt"),
+        include_str!("macos/programs.txt"),
+    ];
+
+    /// 本物の利用者。試験のディレクトリのグループには入っていない。
+    const USER: Identity = Identity { user: 501, group: 20 };
+
+    fn room() -> InMemory {
+        InMemory::new(1 << 24)
+    }
+
+    fn system<S: Store>(store: S) -> Files<S> {
+        let start = Start { identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64, now: Time::default() };
+        let mut files = Files::new(Rules::MACOS, start, store);
+        for fd in 0..3 {
+            files.attach(fd, 7, Access::ReadWrite).unwrap();
+        }
+        files
+    }
+
+    fn errno(refusal: Refusal) -> u8 {
+        match refusal {
+            Refusal::NotPermitted => 1,
+            Refusal::NoEntry => 2,
+            Refusal::Io => 5,
+            Refusal::NothingThere => 6,
+            Refusal::BadDescriptor => 9,
+            Refusal::Denied => 13,
+            Refusal::Exists => 17,
+            Refusal::Busy => 16,
+            Refusal::NotDirectory => 20,
+            Refusal::IsDirectory => 21,
+            Refusal::Invalid => 22,
+            Refusal::TooManyOpen => 24,
+            Refusal::Running => 26,
+            Refusal::NoSpace => 28,
+            Refusal::NotSeekable => 29,
+            Refusal::NoReader => 32,
+            Refusal::WouldBlock => 35,
+            Refusal::TooManyLinks => 62,
+            Refusal::TooLong => 63,
+            Refusal::NotEmpty => 66,
+            Refusal::Overflow => 84,
+        }
+    }
+
+    const STATUS: [(u32, Status); 5] = [(4, Status::NONBLOCK), (8, Status::APPEND), (0x40, Status::ASYNC), (0x80, Status::SYNC), (0x40_0000, Status::DATA_SYNC)];
+
+    fn status(flags: u32) -> Status {
+        STATUS.iter().filter(|(bit, _)| flags & bit != 0).fold(Status::NONE, |all, (_, one)| all.with(*one))
+    }
+
+    fn number(word: &str) -> i64 {
+        let (digits, negative) = word.strip_prefix('-').map_or((word, false), |digits| (digits, true));
+        let (digits, base) = match digits.strip_prefix("0x") {
+            Some(digits) => (digits, 16),
+            None if digits.len() > 1 && digits.starts_with('0') => (digits, 8),
+            None => (digits, 10),
+        };
+        let size = i128::from(u64::from_str_radix(digits, base).unwrap());
+        i64::try_from(if negative { 0_i128.saturating_sub(size) } else { size }).unwrap()
+    }
+
+    fn small<T: TryFrom<i64, Error: std::fmt::Debug>>(word: &str) -> T {
+        T::try_from(number(word)).unwrap()
+    }
+
+    fn name(word: &str) -> &[u8] {
+        if word == "''" { b"" } else { word.as_bytes() }
+    }
+
+    fn here(word: &str) -> Path<'_> {
+        Path::here(name(word))
+    }
+
+    fn open<S: Store>(files: &mut Files<S>, path: &str, flags: u32, mode: u16) -> Answer<i32> {
+        let access = match flags & 3 {
+            0 => Access::Read,
+            1 => Access::Write,
+            2 => Access::ReadWrite,
+            _ => return Err(Refusal::Invalid.into()),
+        };
+        let create = match (flags & 0x200 != 0, flags & 0x800 != 0) {
+            (false, _) => Create::No,
+            (true, false) => Create::Missing(mode),
+            (true, true) => Create::New(mode),
+        };
+        let link = if flags & 0x100 != 0 { LastLink::Refuse } else if flags & 0x20_0000 != 0 { LastLink::Open } else { LastLink::Follow };
+        files.open(here(path), Open { access, status: status(flags), create, link, truncate: flags & 0x400 != 0, directory: flags & 0x10_0000 != 0, largest: None, close_on_exec: flags & 0x100_0000 != 0, kept: 0 })
+    }
+
+    fn fcntl<S: Store>(files: &mut Files<S>, fd: i32, command: i64, value: i64) -> Answer<i64> {
+        match command {
+            0 | 67 => files.duplicate(fd, i32::try_from(value).unwrap(), command == 67).map(i64::from),
+            1 => files.closes_on_exec(fd).map(i64::from),
+            2 => files.set_close_on_exec(fd, value & 1 != 0).map(|()| 0),
+            3 => {
+                let opened = files.opened(fd)?;
+                let access = match opened.access {
+                    Access::Read => 0,
+                    Access::Write => 1,
+                    Access::ReadWrite => 2,
+                };
+                let status: u32 = STATUS.iter().filter(|(_, one)| opened.status.has(*one)).map(|(bit, _)| bit).sum();
+                Ok(i64::from(access | status | if opened.written { 0x1_0000 } else { 0 }))
+            }
+            // (FFLAGS は、変えられる旗を取り出す前に 1 を足す)
+            4 => files.set_status(fd, status(u32::try_from(value & 0xFFFF_FFFF).unwrap().wrapping_add(1))).map(|()| 0),
+            _ => Err(match files.stat_open(fd)? {
+                Shown::Node(_) => Failure::Unmeasured(sake_files::Case::Outside),
+                Shown::Pipe { .. } | Shown::Outside(_) => Refusal::BadDescriptor.into(),
+            }),
+        }
+    }
+
+    fn bytes(got: &[u8]) -> String {
+        got.iter().fold(format!("{} ", got.len()), |mut shown, byte| {
+            write!(shown, "{byte:02x}").unwrap();
+            shown
+        })
+    }
+
+    fn stat(stat: Stat) -> String {
+        let kind = match stat.kind {
+            Kind::File => 0o100_000,
+            Kind::Directory => 0o040_000,
+            Kind::Link => 0o120_000,
+        };
+        format!("0 mode 0{:o} links {} size {}", kind | u32::from(stat.mode), stat.links, stat.size)
+    }
+
+    fn done(answer: Answer<()>) -> Answer<String> {
+        answer.map(|()| "0".to_owned())
+    }
+
+    fn fill(count: &str, read: impl FnOnce(&mut [u8]) -> Answer<usize>) -> Answer<String> {
+        let mut out = vec![0; small::<usize>(count)];
+        read(&mut out).map(|got| bytes(&out[..got]))
+    }
+
+    fn call<S: Store>(files: &mut Files<S>, words: &[&str]) -> Answer<String> {
+        match *words {
+            ["read", fd, count] => fill(count, |out| files.read(small(fd), out)),
+            ["pread", fd, count, at] => fill(count, |out| files.read_at(small(fd), out, number(at))),
+            ["write", fd, data] => files.write(small(fd), name(data)).map(|()| name(data).len().to_string()),
+            ["pwrite", fd, data, at] => files.write_at(small(fd), name(data), number(at)).map(|()| name(data).len().to_string()),
+            ["open", path, flags, mode] => open(files, path, small(flags), small(mode)).map(|fd| fd.to_string()),
+            ["close", fd] => done(files.close(small(fd))),
+            ["link", from, to] => done(files.link(here(from), true, here(to))),
+            ["unlink", path] => done(files.unlink(here(path))),
+            ["chdir", path] => done(files.enter(here(path))),
+            ["chmod", path, mode] => done(files.set_mode(here(path), small(mode))),
+            ["access", path, want] => done(files.may(here(path), u16::try_from(number(want) & 7).unwrap())),
+            ["dup", fd] => files.duplicate(small(fd), 0, false).map(|fd| fd.to_string()),
+            ["dup2", fd, to] => files.duplicate_to(small(fd), small(to)).map(|()| to.to_owned()),
+            ["pipe"] => files.pipe().map(|(read, write)| format!("{read} {write}")),
+            ["symlink", to, path] => done(files.make_link(name(to), here(path))),
+            ["readlink", path, count] => files.link_target(here(path)).map(|to| bytes(&to[..to.len().min(small(count))])),
+            ["umask", mask] => Ok(files.umask(small(mask)).to_string()),
+            ["fcntl", fd, command, value] => fcntl(files, small(fd), number(command), number(value)).map(|value| value.to_string()),
+            ["rename", from, to] => done(files.rename(here(from), here(to), Replace::Over)),
+            ["mkdir", path, mode] => done(files.make_directory(here(path), small(mode))),
+            ["rmdir", path] => done(files.remove_directory(here(path))),
+            ["lseek", fd, at, whence] => {
+                let whence = [Whence::Start, Whence::Current, Whence::End, Whence::Hole, Whence::Data].get(usize::try_from(number(whence)).unwrap_or(usize::MAX)).copied();
+                match whence {
+                    Some(whence) => files.seek(small(fd), number(at), whence).map(|at| at.to_string()),
+                    // (知らない数え始めは、位置を持つものだと確かめてから断る)
+                    None => Err(files.seek(small(fd), 0, Whence::Current).err().unwrap_or(Failure::Refused(Refusal::Invalid))),
+                }
+            }
+            ["truncate", path, size] => done(files.resize(here(path), number(size))),
+            ["ftruncate", fd, size] => done(files.resize_open(small(fd), number(size))),
+            ["stat", path] => files.stat(here(path), true).map(stat),
+            ["lstat", path] => files.stat(here(path), false).map(stat),
+            ["fstat", fd] => files.stat_open(small(fd)).map(|shown| match shown {
+                Shown::Node(shown) => stat(shown),
+                Shown::Pipe { waiting, .. } => format!("0 mode 010660 links 0 size {waiting}"),
+                Shown::Outside(number) => format!("outside {number}"),
+            }),
+            _ => panic!("知らない操作 {words:?}"),
+        }
+    }
+
+    /// 全ての列の全ての操作に macOS と同じに答え、どの操作の後でも内部の表が合っている。
+    #[test]
+    fn every_case_answers_as_macos_did() {
+        let mut cases = 0;
+        let mut wrong = Vec::new();
+        for suite in SUITES {
+            let (mut files, mut case) = (system(room()), "");
+            for line in suite.lines() {
+                if let Some(name) = line.strip_prefix("case ") {
+                    (files, case) = (system(room()), name);
+                    cases += 1;
+                    continue;
+                }
+                let (operation, expected) = line.split_once(" = ").unwrap();
+                let words: Vec<&str> = operation.split_ascii_whitespace().collect();
+                let answer = match call(&mut files, &words) {
+                    Ok(answer) => answer,
+                    Err(Failure::Refused(refusal)) => format!("errno {}", errno(refusal)),
+                    // (知らない fcntl の命令は、置き場所が ENOTTY で断る。番号は OS の層が持つ)
+                    Err(Failure::Unmeasured(sake_files::Case::Outside)) if words[0] == "fcntl" => "errno 25".to_owned(),
+                    Err(other) => format!("{other:?}"),
+                };
+                if answer != expected {
+                    wrong.push(format!("{case}: {operation}: {answer} (macOS は {expected})"));
+                }
+                if let Err(broken) = files.audit() {
+                    panic!("{case}: {operation} の後: {broken:?}");
+                }
+            }
+        }
+        assert_eq!(cases, 14_509);
+        assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
+    }
+
+    #[test]
+    fn a_directory_is_entered_through_its_descriptor() {
+        let mut files = system(room());
+        files.make_directory(Path::here(b"a"), 0o755).unwrap();
+        let fd = open(&mut files, "a", 0x10_0000, 0).unwrap();
+        files.enter_open(fd).unwrap();
+        files.make_directory(Path::here(b"b"), 0o755).unwrap();
+        assert!(files.stat(Path::here(b"/a/b"), false).is_ok());
+        // 開いてあるディレクトリからの名前。`/` で始まれば根から
+        assert!(files.stat(Path { from: From::Open(fd), name: b"b" }, false).is_ok());
+        assert!(files.stat(Path { from: From::Open(60), name: b"/a" }, false).is_ok());
+        assert_eq!(files.stat(Path { from: From::Open(60), name: b"a" }, false), Err(Refusal::BadDescriptor.into()));
+        files.audit().unwrap();
+    }
+
+    #[test]
+    fn contents_are_kept_as_written() {
+        let mut store = InMemory::new(8192);
+        store.create(1).unwrap();
+        store.write(1, 2, b"abc").unwrap();
+        let mut out = [9; 8];
+        assert_eq!(store.read(1, 1, &mut out), Ok(4));
+        assert_eq!(&out, b"\0abc\x09\x09\x09\x09");
+        assert_eq!(store.read(1, 5, &mut out), Ok(0));
+        store.resize(1, 3).unwrap();
+        store.resize(1, 4).unwrap();
+        assert_eq!((store.read(1, 0, &mut out), &out[..4], store.size(1)), (Ok(4), b"\0\0a\0".as_slice(), Ok(4)));
+        store.create(2).unwrap();
+        assert_eq!(store.write(2, 4095, b"12"), Err(StoreError::Full));
+        assert_eq!(store.size(2), Ok(0));
+        store.write(2, 4094, b"12").unwrap();
+        assert_eq!(store.count(), 2);
+        store.remove(1).unwrap();
+        assert_eq!((store.count(), store.size(1), store.remove(1)), (1, Err(StoreError::Failed), Err(StoreError::Failed)));
+        store.write(2, 4096, b"7890").unwrap();
+        let mut out = [9; 5];
+        assert_eq!((store.read(2, 4095, &mut out), &out), (Ok(5), b"27890"));
+    }
+
+    /// 書いたことの無い所は場所を取らず、置いてある所と隙間の境目を探せる。
+    #[test]
+    fn gaps_take_no_room() {
+        let mut store = InMemory::new(8192);
+        store.create(1).unwrap();
+        store.write(1, 1 << 40, b"abc").unwrap();
+        store.write(1, 10, b"d").unwrap();
+        assert_eq!((store.held(1), store.size(1)), (Ok(8192), Ok((1 << 40) + 3)));
+        let find = |at, side| store.next(1, at, side).unwrap();
+        assert_eq!([0, 4095, 4096, 1 << 40, (1 << 40) + 3].map(|at| find(at, Side::Data)), [Some(0), Some(4095), Some(1 << 40), Some(1 << 40), None]);
+        assert_eq!([0, 4095, 4096, 5000, 1 << 40].map(|at| find(at, Side::Gap)), [Some(4096), Some(4096), Some(4096), Some(5000), None]);
+        store.resize(1, 11).unwrap();
+        store.resize(1, 10).unwrap();
+        store.resize(1, 20).unwrap();
+        let mut out = [9; 12];
+        assert_eq!((store.read(1, 8, &mut out), out, store.held(1)), (Ok(12), [0; 12], Ok(4096)));
+        store.resize(1, 0).unwrap();
+        assert_eq!(store.held(1), Ok(0));
+    }
+
+    /// 内容は、書くだけの記述子からも、閉じた後も、名前だけで見える。無くなれば空。
+    #[test]
+    fn a_file_shows_its_contents_without_a_descriptor() {
+        let mut files = system(room());
+        let fd = open(&mut files, "a", 0x201, 0o644).unwrap();
+        files.write(fd, b"hello").unwrap();
+        let file = files.file(fd).unwrap().unwrap();
+        files.close(fd).unwrap();
+        let mut out = [9; 4];
+        assert_eq!((files.length(file), files.contents(file, 2, &mut out)), (Ok(5), Ok(3)));
+        assert_eq!(&out, b"llo\x09");
+        assert_eq!(files.contents(file, 5, &mut out), Ok(0));
+        files.unlink(Path::here(b"a")).unwrap();
+        assert_eq!((files.length(file), files.contents(file, 0, &mut out)), (Ok(0), Ok(0)));
+        // 普通のファイルでないもの
+        files.make_directory(Path::here(b"b"), 0o755).unwrap();
+        let directory = open(&mut files, "b", 0, 0).unwrap();
+        let (read, _) = files.pipe().unwrap();
+        assert_eq!((files.file(directory), files.file(read), files.file(40)), (Ok(None), Ok(None), Err(Refusal::BadDescriptor.into())));
+        files.attach(50, 7, Access::Read).unwrap();
+        assert_eq!(files.file(50), Err(Failure::Unmeasured(Case::Outside)));
+    }
+
+    /// 名前も使うものも無くなった内容は残らない。
+    #[test]
+    fn nothing_is_left_behind() {
+        let mut files = system(room());
+        for round in 0..100 {
+            let fd = open(&mut files, "a", 0x202, 0o644).unwrap();
+            files.write(fd, &vec![1; 200_000]).unwrap_or_else(|failure| panic!("{round}: {failure:?}"));
+            files.unlink(Path::here(b"a")).unwrap();
+            files.close(fd).unwrap();
+        }
+        files.audit().unwrap();
+    }
+
+    /// 乱数の操作一つ。
+    fn operation() -> impl Strategy<Value = Vec<String>> {
+        let path = prop::sample::select(vec!["a", "A", "b", "a/b", "a/b/c", "b/a", ".", "..", "a/..", "a/", "/", "/a", "b/."]).prop_map(str::to_owned);
+        let fd = (2..8).prop_map(|fd: i32| fd.to_string());
+        let one = prop::sample::select(vec!["unlink", "rmdir", "chdir"]);
+        let two = prop::sample::select(vec!["rename", "link", "symlink"]);
+        let owned = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<String>>();
+        prop_oneof![
+            (one, path.clone()).prop_map(move |(name, path)| owned(&[name, &path])),
+            (two, path.clone(), path.clone()).prop_map(move |(name, from, to)| owned(&[name, &from, &to])),
+            path.clone().prop_map(move |path| owned(&["mkdir", &path, "0755"])),
+            (path, prop::sample::select(vec!["0x0", "0x202", "0x20a", "0x602"])).prop_map(move |(path, flags)| owned(&["open", &path, flags, "0644"])),
+            (fd.clone(), prop::sample::select(vec!["close", "dup"])).prop_map(move |(fd, name)| owned(&[name, &fd])),
+            (fd.clone(), fd.clone()).prop_map(move |(fd, to)| owned(&["dup2", &fd, &to])),
+            fd.clone().prop_map(move |fd| owned(&["write", &fd, "hello"])),
+            fd.prop_map(move |fd| owned(&["read", &fd, "4"])),
+            Just(owned(&["pipe"])),
+        ]
+    }
+
+    /// 決めた回数だけ働き、その後は全て断る置き場所。
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct Failing {
+        inner: InMemory,
+        left: usize,
+    }
+
+    impl Failing {
+        fn turn(&mut self) -> Result<&mut InMemory, StoreError> {
+            self.left = self.left.checked_sub(1).ok_or(StoreError::Failed)?;
+            Ok(&mut self.inner)
+        }
+    }
+
+    impl Store for Failing {
+        fn create(&mut self, file: u64) -> Result<(), StoreError> {
+            self.turn()?.create(file)
+        }
+        fn size(&self, file: u64) -> Result<u64, StoreError> {
+            self.inner.size(file)
+        }
+        fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
+            self.turn()?.read(file, at, out)
+        }
+        fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
+            self.turn()?.write(file, at, data)
+        }
+        fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
+            self.turn()?.resize(file, size)
+        }
+        fn held(&self, file: u64) -> Result<u64, StoreError> {
+            self.inner.held(file)
+        }
+        fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
+            self.inner.next(file, at, side)
+        }
+        fn remove(&mut self, file: u64) -> Result<(), StoreError> {
+            self.turn()?.remove(file)
+        }
+    }
+
+    /// 断った操作は、本物の列のどこでも、何も変えていない。
+    #[test]
+    fn a_refused_call_changes_nothing() {
+        let mut refused = 0;
+        for suite in SUITES {
+            let mut files = system(room());
+            for line in suite.lines() {
+                if line.starts_with("case ") {
+                    files = system(room());
+                    continue;
+                }
+                let words: Vec<&str> = line.split_once(" = ").unwrap().0.split_ascii_whitespace().collect();
+                let before = files.clone();
+                if call(&mut files, &words).is_err() {
+                    refused += 1;
+                    assert!(files == before, "{words:?}: {before:#?} から {files:#?}");
+                }
+            }
+        }
+        assert!(refused > 10_000, "{refused}");
+    }
+
+    proptest! {
+        /// 置き場所がどこで失敗しても、内部の表は合っている。
+        #[test]
+        fn a_failed_store_leaves_the_tables_whole(left in 0..12_usize, operations in prop::collection::vec(operation(), 0..60)) {
+            let mut files = system(Failing { inner: room(), left });
+            for words in operations {
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                let answer = call(&mut files, &words);
+                prop_assert!(!matches!(answer, Err(Failure::Broken(_))), "{:?}: {:?}", words, answer);
+                prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
+                for path in ["a", "b", "a/b", "b/a"] {
+                    prop_assert_ne!(files.stat(here(path), true), Err(Refusal::Io.into()), "{:?} の後の {}: 内容が無い", words, path);
+                }
+            }
+        }
+
+        /// どんな操作の列の後でも、内部の表が合っている。
+        #[test]
+        fn the_tables_agree_after_any_operations(operations in prop::collection::vec(operation(), 0..60)) {
+            let mut files = system(room());
+            for words in operations {
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                if let Err(Failure::Broken(what)) = call(&mut files, &words) {
+                    return Err(TestCaseError::fail(format!("{words:?}: {what}")));
+                }
+                prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
+            }
+        }
+
+        /// プログラムを置き、引き、読み、入れ替える間に、置き場所がどこで失敗しても、内部の表は合っている。
+        #[test]
+        fn a_failed_program_leaves_the_tables_whole(left in 0..40_usize, turns in prop::collection::vec((operation(), prop::option::of(prop::sample::select(vec!["a", "b", "a/b", "/bin/a", "/proc/self/exe"]))), 0..60)) {
+            let mut files = system(Failing { inner: room(), left });
+            let ready = files.show_process(2, USER).and_then(|()| files.install(b"/bin/a", USER, b"hello")).and_then(|()| files.settle(b"/home/a", USER, USER, 0o755));
+            prop_assert_eq!(files.audit(), Ok(()), "{:?}", ready);
+            for (words, name) in turns.into_iter().filter(|_| ready.is_ok()) {
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                let changed = call(&mut files, &words).map(|_| ());
+                let run = name.map_or(Ok(()), |name| {
+                    let program = files.executable(here(name), LastLink::Follow)?;
+                    files.code(&program)?;
+                    files.run(program.clone())?;
+                    if files.program() == Some(program) { Ok(()) } else { Err(Failure::Broken("動いているプログラムが違う")) }
+                });
+                prop_assert!(!matches!(changed, Err(Failure::Broken(_))) && !matches!(run, Err(Failure::Broken(_))), "{:?} {:?}: {:?} {:?}", words, name, changed, run);
+                prop_assert_eq!(files.audit(), Ok(()), "{:?} {:?}", words, name);
+            }
+        }
+    }
+}

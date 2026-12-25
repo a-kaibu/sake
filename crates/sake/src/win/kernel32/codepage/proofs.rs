@@ -3,7 +3,7 @@
 
 use super::{western, western_unit};
 
-/// どのバイトも表の文字に読め、文字の無い 5 個 (0x81・0x8D・0x8F・0x90・0x9D) の他は同じバイトに戻る。
+/// どのバイトも表の文字に読め、同じバイトに戻る (文字の無い 0x81・0x8D・0x8F・0x90・0x9D は同じ値の制御文字を通る)。
 /// 読んだ文字は代用対にならない (名前の文字列にそのまま入る)。
 #[kani::proof]
 #[kani::unwind(28)]
@@ -11,8 +11,7 @@ fn codepage_western_round_trip() {
     let byte: u8 = kani::any();
     let unit = western_unit(byte);
     assert!(!(0xD800..=0xDFFF).contains(&unit));
-    let hole = matches!(byte, 0x81 | 0x8D | 0x8F | 0x90 | 0x9D);
-    assert_eq!(western(unit), if hole { None } else { Some(byte) });
+    assert_eq!(western(unit), Some(byte));
 }
 
 /// UTF-8 の一つの文字の読み方: 読んだバイトは 1..=4 で列の中。変換できた文字は U+10FFFF 以下で代用の範囲でなく、

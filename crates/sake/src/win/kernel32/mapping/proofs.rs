@@ -42,16 +42,24 @@ fn view_accesses_follow_the_measured_table() {
             3 => SectionProtect::ExecuteRead,
             _ => SectionProtect::ExecuteReadWrite,
         };
-        let rights = if kani::any() { SectionRights::All } else { SectionRights::Read };
+        let rights = match kani::any::<u8>() % 4 {
+            0 => SectionRights::All,
+            1 => SectionRights::Read,
+            2 => SectionRights::Write,
+            _ => SectionRights::ReadWrite,
+        };
         if allowed(section, rights, kind) == Allowed::Yes {
             assert!(!write || matches!(section, SectionProtect::ReadWrite | SectionProtect::ExecuteReadWrite));
             assert!(!kind.prot().allows(kome::Access::Execute) || matches!(section, SectionProtect::ExecuteRead | SectionProtect::ExecuteReadWrite));
-            assert!(!write || rights == SectionRights::All);
+            assert!(!write || rights != SectionRights::Read);
+            assert!(write || rights != SectionRights::Write);
         }
         assert_eq!(kind.value().count_ones(), 1);
     }
     if let Some(rights) = open_rights(access) {
         assert_eq!(rights == SectionRights::All, access == 0xF_001F);
+        assert_eq!(rights == SectionRights::Write, access == 0x2);
+        assert_eq!(rights == SectionRights::ReadWrite, access == 0x6);
     }
 }
 
@@ -63,11 +71,13 @@ fn view_spans_follow_the_measured_table() {
     let offset: u32 = kani::any();
     let size: u32 = kani::any();
     kani::assume(len != 0);
-    match span(len, offset, size) {
+    let exact: bool = kani::any();
+    match span(len, offset, size, exact) {
         Span::Valid(at, view) => {
             assert_eq!(at, offset);
             assert_eq!(at % 0x1_0000, 0);
             assert!(view != 0 && view % PAGE == 0);
+            assert!(!exact || size == 0 || u64::from(offset) + u64::from(size) <= u64::from(len));
             assert!(u64::from(at) + u64::from(view) <= (u64::from(len) + u64::from(PAGE) - 1) / u64::from(PAGE) * u64::from(PAGE));
         }
         Span::Refused(error) => assert!(error == WinError::code::<1132>() || error == WinError::ACCESS_DENIED),

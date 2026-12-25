@@ -1,113 +1,88 @@
-//! lint の表: どの crate も同じ lint を拒否し、その場で黙らせない。
+//! どの crate も同じ lint を使い、その場で黙らせない。
 
-use crate::rules::ROOT_MANIFEST;
-use crate::{Repo, Report, exceptions};
+use std::collections::BTreeMap;
 
-/// どのクレートでも拒否する lint。
-const REQUIRED: [&str; 16] = [
-    "unsafe_code = \"forbid\"",
-    "missing_docs = \"deny\"",
-    "unwrap_used = \"deny\"",
-    "expect_used = \"deny\"",
-    "panic = \"deny\"",
-    "unreachable = \"deny\"",
-    "todo = \"deny\"",
-    "unimplemented = \"deny\"",
-    "as_conversions = \"deny\"",
-    "indexing_slicing = \"deny\"",
-    "wildcard_enum_match_arm = \"deny\"",
-    "match_wildcard_for_single_variants = \"deny\"",
-    "all = { level = \"deny\", priority = -1 }",
-    "pedantic = { level = \"deny\", priority = -1 }",
-    "nursery = { level = \"deny\", priority = -1 }",
-    "let_underscore_must_use = \"deny\"",
-];
+use serde::Deserialize;
+use toml::Value;
 
-/// ワークスペースの外で clippy にかける Rust (CI の lint の job が同じ一覧を回す)。
-pub(crate) const OUTSIDE_MANIFESTS: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
+use crate::{Repo, Report, arch, doc, syntax};
 
-/// ワークスペースの外でも誤りにする clippy の組。
-const OUTSIDE_REQUIRED: [&str; 3] = [
-    "all = { level = \"deny\", priority = -1 }",
-    "pedantic = { level = \"deny\", priority = -1 }",
-    "nursery = { level = \"deny\", priority = -1 }",
-];
+/// 道具 (rustc・clippy) から、lint の名前と強さの表。継ぐ表は `workspace = true` だけを持つ。
+type Lints = BTreeMap<String, Value>;
 
-/// 実 CPU との突き合わせだけが足してよい許し (乱数の語の下位のビットを取り、浮動小数を CPU と同じ向きに変換する)。
-const ORACLE_ALLOWS: [&str; 3] = ["cast_possible_truncation", "cast_sign_loss", "cast_precision_loss"];
-
-/// 表の中の `名前 = "allow"` の名前。
-fn allowed(text: &str) -> Vec<&str> {
-    text.lines().filter_map(|line| line.trim().strip_suffix(" = \"allow\"")).collect()
+/// マニフェストのうち、lint の表。
+#[derive(Default, Deserialize)]
+struct Manifest {
+    #[serde(default)]
+    lints: Lints,
+    #[serde(default)]
+    workspace: Workspace,
 }
 
-/// どの表も、ワークスペースの表が理由を書いて許した lint の他は許さない。
-fn allows_within(path: &str, text: &str, root: &[&str], report: &mut Report) {
-    for name in allowed(text) {
-        let oracle = path == OUTSIDE_MANIFESTS[0] && ORACLE_ALLOWS.contains(&name);
-        if !root.contains(&name) && !oracle {
-            report.add(path, 1, format!("`{name} = \"allow\"` はワークスペースの表に無い許し。コードを直すか、ワークスペースの表に理由と一緒に書く"));
-        }
-    }
+/// ワークスペースの lint の表。
+#[derive(Default, Deserialize)]
+struct Workspace {
+    #[serde(default)]
+    lints: Lints,
 }
 
-pub fn required_lints(repo: &Repo, report: &mut Report) {
-    let root = repo.text(ROOT_MANIFEST);
-    let all: Vec<&str> = REQUIRED.iter().copied().chain(["arithmetic_side_effects = \"deny\""]).collect();
-    for lint in &all {
-        if !root.contains(lint) {
-            report.add(ROOT_MANIFEST, 1, format!("ワークスペースの lint に `{lint}` が無い"));
-        }
-    }
-    let root_allows = allowed(root);
-    for path in OUTSIDE_MANIFESTS {
-        let text = repo.text(path);
-        for lint in OUTSIDE_REQUIRED {
-            if !text.contains(lint) {
-                report.add(path, 1, format!("ワークスペースの外の lint の表に `{lint}` が無い"));
-            }
-        }
-        allows_within(path, text, &root_allows, report);
-    }
-    // 自分の表を持つ crate は、docs/exceptions.toml の例外が外した lint の他は全てを持つ。
-    let ledger = exceptions::exceptions(repo, report);
-    for (path, text) in repo.under("crates/", "/Cargo.toml") {
-        let normalized = text.replace("\r\n", "\n");
-        let text = normalized.as_str();
-        let exception = exceptions::find(&ledger, "required-lints", path);
-        if text.contains("[lints]\nworkspace = true") {
-            if exception.is_some() {
-                report.add(path, 1, "ワークスペースの表を使っているのに docs/exceptions.toml に例外がある (消す)");
+/// ワークスペースの外 (checks/・fuzz/) でも誤りにする clippy の組。
+const GROUPS: [&str; 3] = ["all", "pedantic", "nursery"];
+
+/// lint の強さ (`"deny"` か `{ level = "deny", .. }`)。
+fn level(value: &Value) -> Option<&str> {
+    value.as_str().or_else(|| value.get("level")?.as_str())
+}
+
+/// ワークスペースの表がただ一つの基準。crate はそれを継ぐ。cargo は表の一部だけを変えて継げないので、一部を外す crate は
+/// 写しを持ち、外した lint を architecture.toml の `omits` (unsafe_code は `unsafe = true`) に書く。写しは、外したもの以外の禁止を
+/// 全て持ち、基準に無い許しを持たない。
+pub(crate) fn required(repo: &Repo, report: &mut Report) {
+    let Some(root) = doc::load::<Manifest>(repo, "Cargo.toml", report) else { return };
+    let base = root.value.workspace.lints;
+    for component in arch::components(repo, report) {
+        let path = format!("{}Cargo.toml", component.root());
+        let Some(manifest) = doc::load::<Manifest>(repo, &path, report) else { continue };
+        let own = manifest.value.lints;
+        let omitted = |lint: &str| component.omits.iter().any(|omit| omit == lint) || (lint == "unsafe_code" && component.unsafe_allowed);
+        if own.contains_key("workspace") {
+            if let Some(omit) = component.omits.first() {
+                report.add(arch::ARCHITECTURE, component.line, format!("{}: ワークスペースの表を継いでいるので `{omit}` は外れていない (omits から消す)", component.name));
             }
             continue;
         }
-        let Some(exception) = exception else {
-            report.add(path, 1, "`[lints] workspace = true` が無く、docs/exceptions.toml にも例外が無い");
-            continue;
-        };
-        allows_within(path, text, &root_allows, report);
-        for lint in &all {
-            let name = lint.split(' ').next().unwrap_or("");
-            let omitted = exception.omits.iter().any(|omit| omit == name);
-            match (text.contains(lint), omitted) {
-                (false, false) => report.add(path, 1, format!("lint の表に `{lint}` が無い (例外が外したのは {:?} だけ)", exception.omits)),
-                (true, true) => report.add(path, 1, format!("`{name}` は表にあるのに例外が外している (例外から消す)")),
-                (true, false) | (false, true) => {}
+        for (tool, lints) in base.iter().filter_map(|(tool, lints)| Some((tool, lints.as_table()?))) {
+            let copy = own.get(tool).and_then(Value::as_table);
+            for (lint, value) in lints.iter().filter(|(_, value)| level(value) != Some("allow")) {
+                match (copy.and_then(|copy| copy.get(lint)), omitted(lint)) {
+                    (None, true) => {}
+                    (Some(found), false) if found == value => {}
+                    (_, false) => report.add(&path, 1, format!("lint の表に `{lint}` の禁止がワークスペースの表のとおりに無い。`[lints] workspace = true` で継ぐか、architecture.toml の omits に理由を書く")),
+                    (Some(_), true) => report.add(&path, 1, format!("`{lint}` は表にあるのに architecture.toml が外している")),
+                }
+            }
+            let extra = copy.into_iter().flatten().filter(|(lint, value)| level(value) == Some("allow") && lints.get(lint.as_str()) != Some(value));
+            for (lint, _) in extra {
+                report.add(&path, 1, format!("`{lint}` の許しはワークスペースの表に無い"));
+            }
+        }
+    }
+    for path in ["checks/", "fuzz/"].into_iter().flat_map(|root| repo.under(root, "Cargo.toml")).map(|(path, _)| path) {
+        let Some(manifest) = doc::load::<Manifest>(repo, path, report) else { continue };
+        for group in GROUPS {
+            if manifest.value.lints.get("clippy").and_then(|lints| level(lints.get(group)?)) != Some("deny") {
+                report.add(path, 1, format!("ワークスペースの外の lint の表が `{group}` を誤りにしていない"));
             }
         }
     }
 }
 
-
-pub(crate) fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
-    repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).chain(repo.under("fuzz/", ".rs"))
-}
-
-pub fn no_local_allow(repo: &Repo, report: &mut Report) {
-    for (path, text) in rust_files(repo) {
+/// lint をその場で黙らせる属性が無い。字句へ分けるのは重いので、属性の名前の綴りのあるファイルだけを分ける。
+pub(crate) fn no_local_allow(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.rust().filter(|(_, text)| text.contains("allow") || text.contains("expect")) {
         let mut lines = Vec::new();
-        if let Some(stream) = crate::syntax::tokens(path, text, report) {
-            crate::syntax::silencing_attributes(stream, &mut lines);
+        if let Some(stream) = syntax::tokens(path, text, report) {
+            syntax::silencing_attributes(stream, &mut lines);
         }
         for line in lines {
             report.add(path, line, "lint をその場で黙らせない (cfg_attr の中も)。コードを直す");
@@ -115,40 +90,38 @@ pub fn no_local_allow(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 実 CPU で命令を走らせる oracle。
-pub(crate) const ORACLE_RS: &str = "checks/x86-oracle/src/lib.rs";
+#[cfg(test)]
+mod tests {
+    use crate::tests::found;
 
-/// 機械語を関数として呼ぶ関数 (本体に `transmute(` があるもの) は `unsafe fn` で、`# Safety` に
-/// 呼び出し側の約束を書く。安全な関数のまま任意のバイト列を走らせない。
-pub fn unsafe_entry(repo: &Repo, report: &mut Report) {
-    let text = repo.text(ORACLE_RS);
-    let lines: Vec<&str> = text.lines().collect();
-    let mut header: Option<(usize, &str)> = None;
-    for (at, line) in lines.iter().enumerate() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("pub fn ") || trimmed.starts_with("fn ") || trimmed.starts_with("pub unsafe fn ") || trimmed.starts_with("unsafe fn ") {
-            header = Some((at, trimmed));
-        }
-        if line.contains("transmute(")
-            && let Some((start, head)) = header
-        {
-            let documented = lines.get(..start).unwrap_or(&[]).iter().rev().take_while(|line| line.trim_start().starts_with("///")).any(|line| line.contains("# Safety"));
-            if !head.contains("unsafe fn ") || !documented {
-                report.add(ORACLE_RS, start.saturating_add(1), "機械語を呼ぶ関数が unsafe fn でないか、# Safety に呼び出し側の約束が無い");
-            }
-        }
+    /// 基準の表と、crate `a` の表 `lints`、構成表に足す `omits`。
+    fn with(lints: &str, omits: &str) -> Vec<String> {
+        let root = "[workspace.lints.rust]\nunsafe_code = \"forbid\"\n[workspace.lints.clippy]\nall = { level = \"deny\", priority = -1 }\npanic = \"deny\"\nuse_self = \"allow\"\n";
+        let table = format!("[component.a]\nabout = \"a\"\nunsafe = false\ndependencies = []\nhost_io = []\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []\n{omits}");
+        found("required-lints", &[("Cargo.toml", root), ("architecture.toml", &table), ("crates/a/Cargo.toml", lints)])
     }
-    if !text.contains("transmute(") {
-        report.add(ORACLE_RS, 1, "oracle が機械語を呼ぶ所 (transmute) が無い");
+
+    #[test]
+    fn a_crate_inherits_the_table_or_writes_what_it_leaves_out() {
+        let rust = "[lints.rust]\nunsafe_code = \"forbid\"\n[lints.clippy]\nall = { level = \"deny\", priority = -1 }\n";
+        assert_eq!(with("[lints]\nworkspace = true\n", ""), [""; 0]);
+        assert_eq!(with("[lints]\nworkspace = true\n", "omits = [\"panic\"]\n"), ["architecture.toml:1"]);
+        assert_eq!(with("[package]\n", "").len(), 3);
+        assert_eq!(with(rust, ""), ["crates/a/Cargo.toml:1"]);
+        assert_eq!(with(rust, "omits = [\"panic\"]\n"), [""; 0]);
+        assert_eq!(with(&format!("{rust}panic = \"deny\"\n"), "omits = [\"panic\"]\n"), ["crates/a/Cargo.toml:1"]);
+        assert_eq!(with(&format!("{rust}panic = \"deny\"\nfloat_cmp = \"allow\"\n"), ""), ["crates/a/Cargo.toml:1"]);
     }
-}
 
-/// 自己試験: 条件付きの属性の中の allow。
-pub(crate) fn conditional_allow(repo: &mut Repo) {
-    repo.append(crate::apis::API_RS, "#[cfg_attr(test, derive(Debug), allow(dead_code))]\nstruct Unused;\n");
-}
+    #[test]
+    fn a_crate_outside_the_workspace_denies_the_same_groups() {
+        let lints = "[lints.clippy]\nall = \"deny\"\npedantic = { level = \"deny\", priority = -1 }\nnursery = \"allow\"\n";
+        assert_eq!(found("required-lints", &[("architecture.toml", "component = {}"), ("checks/x/Cargo.toml", lints)]), ["checks/x/Cargo.toml:1"]);
+    }
 
-/// 自己試験: マクロの中の、条件付きの属性の中の expect。
-pub(crate) fn allow_in_macro(repo: &mut Repo) {
-    repo.append("crates/sake-cpu/src/lib.rs", "macro_rules! quiet { () => { #[cfg_attr(all(test, unix), expect(dead_code))] fn quiet() {} }; }\n");
+    #[test]
+    fn silencing_attributes_are_found_in_conditions_and_macros_but_not_in_text() {
+        let text = concat!("// #[", "allow(x)]\nconst A: &str = \"#[", "allow(x)]\";\n#[cfg_attr(test, derive(Debug), ", "allow(x))]\nstruct B;\nmacro_rules! m { () => { #[cfg_attr(all(a, b), ", "expect(x))] fn f() {} }; }\n");
+        assert_eq!(found("no-local-allow", &[("crates/a/src/lib.rs", text)]), ["crates/a/src/lib.rs:3", "crates/a/src/lib.rs:5"]);
+    }
 }

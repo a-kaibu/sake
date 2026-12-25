@@ -1,27 +1,37 @@
-//! ファイルを移す・写す関数 (kernel32 の `MoveFileA`・`MoveFileExA`・`CopyFileA`)。
+//! ファイルを移す・写す関数 (kernel32 の `MoveFileA`・`MoveFileExA`・`CopyFileA` と W 版)。
 //!
 //! 名前は `CreateFileA` と同じく [`crate::win::kernel32::folders::read_path_in`] で記憶域の道筋にし、移す・写すは
 //! 記憶域 ([`crate::host::Namespace::relocate`]) に任せる。開いているファイルとの共有の判定と、記憶域の失敗を
-//! Windows のエラーへ写す表は関数ごとに違う。規則は全て Windows 実機で測った (guest/movecopy.golden)。
+//! Windows のエラーへ写す表は関数ごとに違う。規則は全て Windows 実機で測った (guest/movecopy.golden)。W 版は
+//! 名前を UTF-16 で読む他は A 版と同じ (同じ列を W 版で動かした guest/movecopyw.golden)。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::host::{Change, FoldedPath, HostPath, Relocate, Relocation, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
-use crate::svc::files::{Share, Span};
+use crate::svc::files::{Share, Span, Usage};
+use crate::svc::stamps::Entry;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Bool32, Flags};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::{Kernel32, notify};
-use crate::win::kernel32::folders::{Chars, Kind, Named, kind_of, read_path_in};
+use crate::win::kernel32::folders::{Chars, Named, read_path_in};
+use crate::win::kernel32::look::{Kind, kind_of, length_of};
+use crate::win::kernel32::mapping::{USER_MAPPED_FILE, follow_move, held, held_below};
 use crate::win::kernel32::path::Ending;
+use crate::win::kernel32::stat::file_time;
 
 /// 関数の表。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "MoveFileA", move_file_a),
+    api!(Kernel32, "MoveFileW", move_file_w),
     api!(Kernel32, "MoveFileExA", move_file_ex_a),
+    api!(Kernel32, "MoveFileExW", move_file_ex_w),
     api!(Kernel32, "CopyFileA", copy_file_a),
+    api!(Kernel32, "CopyFileW", copy_file_w),
 ];
 
 /// MOVEFILE_REPLACE_EXISTING。
@@ -40,7 +50,6 @@ const UNKNOWN_FLAG: u32 = 0x100;
 /// - 後: REPLACE_EXISTING を含めば真 @kani(move_flags_replace)
 ///
 /// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
-#[flux_rs::sig(fn(u32) -> Option<bool>)]
 const fn move_flags(flags: u32) -> Option<bool> {
     match flags {
         0 | MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH | UNKNOWN_FLAG => Some(false),
@@ -111,7 +120,7 @@ struct Pair {
     folded_to: FoldedPath,
 }
 
-/// ゲストの名前 `from` と `to` を道筋にして、`ask` の操作をする。名前を読めないか拒むなら、その答え。
+/// 文字の形 `chars` のゲストの名前 `from` と `to` を道筋にして、`ask` の操作をする。名前を読めないか拒むなら、その答え。
 ///
 /// # 契約
 /// - 拒む: `read_path_in` の拒むもの、名前の無い道筋 (根) は `api` の `Unsupported`。`move_pair`・`copy_pair` の拒むもの
@@ -120,10 +129,10 @@ struct Pair {
 /// - 失敗: 変えうる ctx — 名前を読む途中か最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Ask) -> Result<Reply, End>)]
-fn relocate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: u32, to: u32, ask: Ask) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32, Ask) -> Result<Reply, End>)]
+fn relocate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, from: u32, to: u32, ask: Ask) -> Result<Reply, End> {
     let read = |ctx: &mut Ctx<'_, '_, Kernel32>, name: u32| -> Result<Result<HostPath, Reply>, End> {
-        match read_path_in(ctx, api, name, Chars::Ansi)? {
+        match read_path_in(ctx, api, name, chars)? {
             Named::Path(path) if path.parts().is_empty() => Err(unsupported(api, Kernel32Case::PathWithoutName)),
             Named::Path(path) => Ok(Ok(path)),
             Named::Fail(error) => ctx.fail(error, FALSE).map(Err),
@@ -152,28 +161,66 @@ fn relocate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: u32, to: u
 /// - 失敗: 変えうる ctx — `relocate` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn move_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to): (u32, u32)) -> Result<Reply, End> {
-    relocate(ctx, "MoveFileA", from, to, Ask::Move { replace: false })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn move_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to): (Va, Va)) -> Result<Reply, End> {
+    relocate(ctx, "MoveFileA", Chars::Ansi, from.get(), to.get(), Ask::Move { replace: false })
 }
 
 /// # 契約
-/// - 拒む: 測っていない旗は `MoveFlagsUnmeasured`。`relocate` の拒むもの
-/// - 後: REPLACE_EXISTING なら先に在るファイルを置き換えて `move_pair` で移す。COPY_ALLOWED・WRITE_THROUGH・0x100 は答えを変えない @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 拒む: MoveFileA と同じ
+/// - 後: MoveFileA と同じ (名前は UTF-16) @test(sake::guests movecopyw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `relocate` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn move_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let replace = move_flags(flags).ok_or_else(|| unsupported("MoveFileExA", Kernel32Case::MoveFlagsUnmeasured))?;
-    relocate(ctx, "MoveFileExA", from, to, Ask::Move { replace })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn move_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to): (Va, Va)) -> Result<Reply, End> {
+    relocate(ctx, "MoveFileW", Chars::Wide, from.get(), to.get(), Ask::Move { replace: false })
+}
+
+/// A 版か W 版の MoveFileEx。
+///
+/// # 契約
+/// - 拒む: 測っていない旗は `MoveFlagsUnmeasured`。`relocate` の拒むもの
+/// - 後: REPLACE_EXISTING なら先に在るファイルを置き換えて `move_pair` で移す。COPY_ALLOWED・WRITE_THROUGH・0x100 は答えを変えない @test(sake::guests movecopy::the_default_host_matches_windows) @test(sake::guests movecopyw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `relocate` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (from, to, flags): (Va, Va, Flags)) -> Result<Reply, End> {
+    let replace = move_flags(flags.0).ok_or_else(|| unsupported(api, Kernel32Case::MoveFlagsUnmeasured))?;
+    relocate(ctx, api, chars, from.get(), to.get(), Ask::Move { replace })
+}
+
+/// # 契約
+/// - 拒む: `move_file_ex` の拒むもの
+/// - 後: `move_file_ex` の答え (名前は既定の ANSI コードページ) @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `move_file_ex` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn move_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Result<Reply, End> {
+    move_file_ex(ctx, "MoveFileExA", Chars::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: MoveFileExA と同じ
+/// - 後: MoveFileExA と同じ (名前は UTF-16) @test(sake::guests movecopyw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `relocate` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn move_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Result<Reply, End> {
+    move_file_ex(ctx, "MoveFileExW", Chars::Wide, args)
 }
 
 /// 道筋 `pair.from` のファイルかディレクトリを `pair.to` へ移す (`replace` なら先に在るファイルを置き換える)。
 ///
 /// # 契約
-/// - 拒む: 置き換える先をゲストが閉じて要求の終端を待つこと、`move_error` の写さない記憶域の失敗は `Unsupported` か `End`
+/// - 拒む: 中のファイルの写像が残るディレクトリを移すこと、置き換える先をゲストが閉じて要求の終端を待つこと、`move_error` の写さない記憶域の失敗は `Unsupported` か `End`
 /// - 後: FILE_SHARE_DELETE の無いハンドルで元を開いていれば ERROR_SHARING_VIOLATION、ディレクトリの中のファイルか置き換える先を開いていれば (FILE_SHARE_DELETE でも) ERROR_ACCESS_DENIED、ディレクトリを自分の下へ移すなら ERROR_INVALID_PARAMETER、読み取り専用のファイルを置き換えるなら ERROR_ACCESS_DENIED で FALSE。他は記憶域で移し、開いているファイルの道筋と属性を付け替え、移したファイルに ARCHIVE を足して TRUE (最後のエラーは変えない)。記憶域の失敗は `move_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -188,6 +235,9 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
     // 中のファイルを開いていれば、FILE_SHARE_DELETE でも移さない (move.dir_open_inside・move.dir_open_inside_shared_delete)。
     if files.held_below(folded_from) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    if held_below(ctx, folded_from) {
+        return Err(unsupported(api, Kernel32Case::MoveAroundMapping));
     }
     if into_itself(folded_from, folded_to) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -205,14 +255,17 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
             return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
     }
-    let replaced = replace && folded_from != folded_to && notify::length_before(ctx, to)?.is_some();
+    let over = replace && folded_from != folded_to && length_of(ctx, to).is_ok();
     let kind = if ctx.core().watches.is_empty() { Kind::File } else { kind_of(ctx, from, Ending::Name)?.unwrap_or(Kind::File) };
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
+            let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             if folded_from != folded_to {
-                files.renamed(folded_from, folded_to);
+                files.renamed(folded_from, folded_to, over, now);
+                follow_move(ctx, folded_from, Some(folded_to));
             }
+            let files = &mut ctx.parts().1.files;
             // 移したファイルは ARCHIVE を持つ (attr.readonly.move.to)。ディレクトリの印は変えない (rodir.rename.to)。
             let mut archived = false;
             if let Some(Marks::File(marks)) = files.marks(folded_to) {
@@ -220,7 +273,7 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
                 files.mark(folded_to.clone(), Marks::File(marks.archived()));
             }
             let (_, core, env) = ctx.parts();
-            notify::renamed(core, env, (folded_from, folded_to), kind, replaced, archived)?;
+            notify::renamed(core, env, (folded_from, folded_to), kind, over, archived)?;
             Ok(Reply::Return(TRUE))
         }
         Err(error) => match move_error(error) {
@@ -237,9 +290,21 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
 /// - 失敗: 変えうる ctx — `relocate` の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn copy_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, fail): (u32, u32, u32)) -> Result<Reply, End> {
-    relocate(ctx, "CopyFileA", from, to, Ask::Copy { fail: fail != 0 })
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
+fn copy_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, fail): (Va, Va, Bool32)) -> Result<Reply, End> {
+    relocate(ctx, "CopyFileA", Chars::Ansi, from.get(), to.get(), Ask::Copy { fail: fail.0 != 0 })
+}
+
+/// # 契約
+/// - 拒む: CopyFileA と同じ
+/// - 後: CopyFileA と同じ (名前は UTF-16) @test(sake::guests movecopyw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `relocate` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Bool32)) -> Result<Reply, End>)]
+fn copy_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, fail): (Va, Va, Bool32)) -> Result<Reply, End> {
+    relocate(ctx, "CopyFileW", Chars::Wide, from.get(), to.get(), Ask::Copy { fail: fail.0 != 0 })
 }
 
 /// CopyFileA が元を開くときに許す共有 (書いている他のハンドルがあっても読む、guest/movecopy.golden の copy.open_source_read_share)。
@@ -251,7 +316,7 @@ const TARGET_SHARE: Share = Share { read: true, write: true, delete: false };
 ///
 /// # 契約
 /// - 拒む: `copy_error` の写さない記憶域の失敗は `Unsupported` か `End`
-/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で FALSE。写した範囲に元か先の錠があれば `copy_locked` の答え。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied` にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED、写像の残るファイルなら ERROR_USER_MAPPED_FILE で FALSE。写した範囲に元か先の錠があれば `copy_locked` の答え。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied`、先の書いた時刻を元の書いた時刻にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で写す
@@ -270,16 +335,23 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
     if !fail && guarded(target, attributes::READONLY | attributes::HIDDEN | attributes::SYSTEM) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
+    let over = !fail && length_of(ctx, to).is_ok();
+    // 写像の残るファイルへは写さない (guest/filemapro.golden の copy_over)。
+    if !fail && held(ctx, folded_to).is_some() {
+        return ctx.fail(USER_MAPPED_FILE, FALSE);
+    }
     let before = notify::length_before(ctx, to)?;
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Copy, replace: !fail }) {
         Ok(len) => {
             let whole = Span::within(0, len);
             let files = &ctx.core().files;
-            if files.locked(folded_from, whole) || files.locked(folded_to, whole) {
-                return copy_locked(ctx, to, folded_to);
+            if files.locked(folded_from, whole, Usage::Read) || files.locked(folded_to, whole, Usage::Write) {
+                return copy_locked(ctx, pair, over);
             }
+            let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
+            files.stamps().wrote_copy(folded_from, folded_to, over, now);
             files.mark(folded_to.clone(), Marks::File(copied(source, target)));
             let (_, core, env) = ctx.parts();
             notify::copied(core, env, folded_to, before, len)?;
@@ -293,21 +365,25 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
     }
 }
 
-/// 写す範囲に錠があった CopyFileA の終わり: 途中まで作った写し先 `to` を消して断る (在った写し先も残らない、guest/filelock.golden の copy.first・copy.over)。
+/// 写す範囲に錠があった CopyFileA の終わり: 途中まで作った (`over` なら在ったものに書いた) 写し先 `pair.to` を消して断る (在った写し先も残らない、guest/filelock.golden の copy.first・copy.over)。
 ///
 /// # 契約
 /// - 拒む: 写し先を開いたままか、変化の通知があれば `Unsupported`、写し先を消せなければ `End`
-/// - 後: 写し先を消して印を忘れ、ERROR_LOCK_VIOLATION で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
+/// - 後: 写し先を消して印を忘れ、写してから消した時刻を覚え、ERROR_LOCK_VIOLATION で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写し先を消した後で最後のエラーを書く途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath, &FoldedPath) -> Result<Reply, End>)]
-fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, to: &HostPath, folded_to: &FoldedPath) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Pair, bool) -> Result<Reply, End>)]
+fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, over: bool) -> Result<Reply, End> {
+    let Pair { from: _, to, folded_from, folded_to } = pair;
     if ctx.core().files.in_table(folded_to) {
         return Err(unsupported("CopyFileA", Kernel32Case::CopyLockedOntoOpen));
     }
     notify::refuse_watched(ctx, "CopyFileA", Kernel32Case::CopyLockedWatched)?;
     ctx.env().host.change(to, Change::RemoveFile).map_err(End::Host)?;
-    ctx.parts().1.files.unmark(folded_to);
+    let now = file_time(ctx);
+    let files = &mut ctx.parts().1.files;
+    files.stamps().wrote_copy(folded_from, folded_to, over, now);
+    files.removed(folded_to, Entry::File, now);
     ctx.fail(WinError::LOCK_VIOLATION, FALSE)
 }
 
@@ -317,7 +393,6 @@ fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, to: &HostPath, folded_to: &Folde
 /// - 後: ファイルの印が `bits` のどれかを持つなら真、ディレクトリの印と覚えていない名前は偽 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(copied_marks)
 ///
 /// 篩型で絞らない: 立つ所はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<Marks>, u32) -> bool)]
 const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
     match marks {
         Some(Marks::File(marks)) => marks.any(bits),
@@ -330,7 +405,6 @@ const fn guarded(marks: Option<Marks>, bits: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 元のファイルの印の `archived` と、在った先のファイルの印の和 @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests movecopy::the_default_host_matches_windows) @kani(copied_marks)
-#[flux_rs::spec(fn(Option<Marks>, Option<Marks>) -> Attributes)]
 const fn copied(source: Option<Marks>, target: Option<Marks>) -> Attributes {
     Marks::file_or(source, Attributes::FRESH_FILE).archived().joined(Marks::file_or(target, Attributes::FRESH_DIRECTORY))
 }

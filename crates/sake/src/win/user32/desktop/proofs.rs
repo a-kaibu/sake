@@ -14,7 +14,7 @@ fn user_desktop_longs() {
         None => assert!(index != 0xFFFF_FFF0 && index != 0xFFFF_FFEC),
     }
     let next: u32 = kani::any();
-    if let Some((hwnd, after)) = crate::win::user32::next_window_handle(next) {
+    if let Some((hwnd, after)) = super::next_window_handle(next) {
         assert_ne!(hwnd, super::DESKTOP);
         assert!(after > hwnd);
     }

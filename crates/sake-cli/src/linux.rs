@@ -1,0 +1,113 @@
+//! `sake linux`: 静的リンクの i386 と Arm64 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
+
+use std::ffi::CString;
+use std::io;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use sake::host::Clock as _;
+use sake::run::Reference;
+use sake_host_native::NativeHost;
+use sake_linux::abi::Abi;
+use sake_linux::disk::{Executable, home};
+use sake_linux::elf::machine;
+use sake_linux::end::End;
+use sake_linux::machine::{Arm64, I386};
+use sake_linux::run::{Options, Outcome, run};
+use sake_linux::signals::number;
+use sake_linux::stack::{Contents, Identity};
+
+mod input;
+
+use self::input::StandardInput;
+
+/// コマンドの名前。
+pub(crate) const COMMAND: &str = "linux";
+
+/// 動かすもの。
+#[derive(Debug, PartialEq, Eq)]
+struct Invocation {
+    exe: String,
+    /// 先頭は実行ファイルの名前。
+    arguments: Vec<CString>,
+    environment: Vec<CString>,
+    steps: Option<u64>,
+}
+
+/// 選択肢は実行ファイルの前だけで読み、実行ファイルの後ろは全てゲストの引数。
+fn parse(mut args: impl Iterator<Item = String>) -> Result<Invocation, String> {
+    let owned = |text: String| CString::new(text).map_err(|error| format!("途中に 0 のある文字列は渡せない: {error}"));
+    let mut environment = Vec::new();
+    let mut steps = None;
+    let exe = loop {
+        let arg = args.next().ok_or("実行ファイルがありません")?;
+        match arg.as_str() {
+            "--env" => {
+                let value = args.next().filter(|value| value.contains('=')).ok_or("--env の値 <名前>=<値> がありません")?;
+                environment.push(owned(value)?);
+            }
+            "--steps" => {
+                let value = args.next().ok_or("--steps の値がありません")?;
+                steps = Some(value.parse::<u64>().map_err(|error| format!("--steps の値 {value}: {error}"))?);
+            }
+            option if option.starts_with("--") => return Err(format!("知らない選択肢: {option}")),
+            _ => break arg,
+        }
+    };
+    let arguments = std::iter::once(exe.clone()).chain(args).map(owned).collect::<Result<_, _>>()?;
+    Ok(Invocation { exe, arguments, environment, steps })
+}
+
+/// 終わり方を、シェルと同じ終了コードにする。
+fn finish(outcome: &Outcome) -> ExitCode {
+    match &outcome.end {
+        End::Exited(code) => ExitCode::from(*code),
+        End::Signaled(signal) => {
+            eprintln!("sake: {signal:?}");
+            ExitCode::from(number(*signal).saturating_add(128))
+        }
+        end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => {
+            eprintln!("sake: {end:?} ({} 命令)", outcome.steps);
+            ExitCode::from(crate::NOT_EXITED)
+        }
+    }
+}
+
+/// 残りの引数 `args` の実行ファイルを、終わるまで動かす。
+pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
+    let invocation = match parse(args) {
+        Ok(invocation) => invocation,
+        Err(message) => {
+            eprintln!("sake: {message}\n{}", crate::HELP);
+            return ExitCode::from(crate::USAGE);
+        }
+    };
+    let path = PathBuf::from(&invocation.exe);
+    let exe = match crate::read(&path) {
+        Ok(exe) => exe,
+        Err(code) => return code,
+    };
+    let mut host = NativeHost::new(PathBuf::new());
+    let process = std::process::id();
+    let Some(name) = invocation.arguments.first() else { return ExitCode::from(crate::USAGE) };
+    let arguments: Vec<_> = invocation.arguments.iter().map(CString::as_c_str).collect();
+    let environment: Vec<_> = invocation.environment.iter().map(CString::as_c_str).collect();
+    let identity = Identity { user: 1000, group: 1000, process, parent: 1 };
+    let contents = Contents { path: name, arguments: &arguments, environment: &environment, identity };
+    let mut options = Options::default();
+    if let Some(steps) = invocation.steps {
+        options.step_limit = steps;
+    }
+    let mut disk = match home(identity, host.wall(), Executable { name, contents: &exe }) {
+        Ok(disk) => disk,
+        Err(failure) => {
+            eprintln!("sake: ファイルの木を作れない: {failure:?}");
+            return ExitCode::from(crate::NOT_EXITED);
+        }
+    };
+    let mut input = StandardInput::new(io::stdin());
+    finish(&match machine(&exe) {
+        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options),
+        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options),
+    })
+}

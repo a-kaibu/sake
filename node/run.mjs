@@ -1,6 +1,10 @@
 // sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--baseline] [--speakers none] [--codepage 932|1252] [--repeat N] [--steps N] [--bench] [--first <実行ファイル> <命令の数>]
+//      node node/run.mjs <sake_node.wasm> <Mac の実行ファイル> <記憶域の根> [--reference] [--eager] [--steps N] --mac [引数…]
+//      node node/run.mjs <sake_node.wasm> <Linux の実行ファイル> <記憶域の根> [--reference] [--eager] [--steps N] --linux [引数…]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
+// --mac なら Mac のコマンド (静的リンクの x86-64) として、--linux なら Linux のコマンド (静的リンクの i386 か Arm64) として、残りの引数を
+// 渡して動かす。Linux のコマンドの標準入力は、このコマンドの標準入力の全て。--eager は初めて実行するときから訳す。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
 // 記憶の大きさ) を JSON で書く。--repeat N なら同じ実行を同じ Sake で N 回繰り返し (翻訳した
 // module を返し、空いた番号を使い直すことを確かめる)、最後の実行の値を書く。--first E N なら、先に同じ Sake で
@@ -11,7 +15,10 @@ import fs from "node:fs";
 
 import { Sake } from "./sake.mjs";
 
-const [wasm, exe, root, ...rest] = process.argv.slice(2);
+const [wasm, exe, root, ...words] = process.argv.slice(2);
+// --mac か --linux より後ろはゲストの引数で、ホストの指定ではない。
+const command = words.findIndex((word) => word === "--mac" || word === "--linux");
+const [rest, guestWords] = command === -1 ? [words, []] : [words.slice(0, command), words.slice(command + 1)];
 if (wasm === undefined || exe === undefined || root === undefined) {
   process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--baseline] [--speakers none] [--codepage 932|1252] [--repeat N] [--steps N] [--bench] [--first <実行ファイル> <命令の数>]\n");
   process.exit(2);
@@ -28,12 +35,19 @@ const repeat = rest.includes("--repeat") ? Number(rest[rest.indexOf("--repeat") 
 const stepLimit = rest.includes("--steps") ? BigInt(rest[rest.indexOf("--steps") + 1]) : undefined;
 const bench = rest.includes("--bench");
 const image = fs.readFileSync(exe);
+const commandOptions = { translate, eager: rest.includes("--eager"), stepLimit };
+if (words[command] === "--linux") commandOptions.input = fs.readFileSync(0);
+const start = () => {
+  if (command === -1) return sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench });
+  if (words[command] === "--mac") return sake.runMac(image, [exe, ...guestWords], commandOptions);
+  return sake.runLinux(image, [exe, ...guestWords], commandOptions);
+};
 if (rest.includes("--first")) {
   const at = rest.indexOf("--first");
   sake.run(fs.readFileSync(rest[at + 1]), { translate, speakers, codepage, stepLimit: BigInt(rest[at + 2]) });
 }
-let result = sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench });
-for (let more = 1; more < repeat; more += 1) result = sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench });
+let result = start();
+for (let more = 1; more < repeat; more += 1) result = start();
 if (process.env.SAKE_METRICS) {
   const milliseconds = (nanos) => Number(nanos) / 1e6;
   const metrics = {
@@ -62,7 +76,7 @@ if (process.env.SAKE_METRICS) {
     invalidated: Number(result.report.invalidated ?? 0),
     blocks: Number(result.report.blocks ?? 0),
     wasm_bytes: Number(result.report.wasm_bytes ?? 0),
-    peak_guest_bytes: Number(result.report.peak_guest_bytes),
+    peak_guest_bytes: Number(result.report.peak_guest_bytes ?? 0),
     memory_calls: result.counts.memory,
     helper_calls: result.counts.helper,
     block_calls: result.counts.call,
@@ -77,7 +91,7 @@ if (bench && result.report.end === "Halted") {
   process.stderr.write(`sake: ベンチの台本が終わった (${result.report.steps} 命令)\n`);
   process.exit(0);
 }
-if (!result.report.end.startsWith("Exited")) {
+if (!/^(Exited|Signaled)/.test(result.report.end)) {
   process.stderr.write(`sake: ${result.report.end}\n`);
   process.exit(1);
 }

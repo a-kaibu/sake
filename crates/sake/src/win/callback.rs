@@ -7,6 +7,7 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+use sake_num::Clamped;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::user32::Hwnd;
@@ -19,6 +20,8 @@ pub const CALLBACK_RETURN: usize = 1;
 pub enum Arg {
     /// 値。
     Value(u32),
+    /// 番地と同じ幅の値。32 ビットの手続きには下の 32 ビットを渡す。
+    Pointer(u64),
     /// スタックに置く中身。引数はそのアドレス。
     Block(Vec<u8>),
     /// スタックに置く中身で、`pointer` バイト目の語に中身の `target` バイト目のアドレスを入れる
@@ -52,6 +55,12 @@ pub enum Then {
         /// 送った者。
         sender: crate::win::user32::paint::PaintSender,
     },
+    /// IDWriteFontFace::GetGlyphRunOutline の受け手の方法の続き ([`crate::win::dwrite::outline`])。
+    Sink(Box<crate::win::dwrite::outline::Sink>),
+    /// IDWriteTextLayout の持つゲストのオブジェクトの参照の数を変える続き ([`crate::win::dwrite::grips`])。
+    Turning(crate::win::dwrite::grips::Turns),
+    /// IDWriteFontFallback::MapCharacters が文字列を渡す側を呼んだ続き ([`crate::win::dwrite::mapchars::source_answered`])。
+    Mapping(Box<crate::win::dwrite::mapchars::Mapping>),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
@@ -63,6 +72,19 @@ pub enum Then {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
+    /// WindowFromPoint の送った WM_NCHITTEST の答え ([`crate::win::user32::frompoint`])。
+    FromPoint {
+        /// 尋ねたウィンドウ。
+        hwnd: Hwnd,
+        /// 画面の点。
+        pt: crate::win::user32::Point,
+    },
+    /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
+    Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
+    /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::oleaut32::errinfo::returned`])。
+    ErrorInfo(crate::win::oleaut32::errinfo::Step),
+    /// VARIANT と SAFEARRAY の関数が、持っているオブジェクトの AddRef・Release を呼んだ続き ([`crate::win::oleaut32::work::run`])。
+    Automation(Box<crate::win::oleaut32::work::Errand>),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
     /// acmDriverEnum の続き。
@@ -71,9 +93,11 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         instance: u32,
-        /// 次に呼ぶ駆動部の番号。
-        next: usize,
+        /// 残りの駆動部の HACMDRIVERID と fdwSupport。
+        rest: Vec<(u32, u32)>,
     },
+    /// アプリが足した音の圧縮の駆動部へ知らせた続き ([`crate::win::msacm32::own::run::returned`])。
+    Acm(Box<crate::win::msacm32::own::run::Job>),
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {
         /// 呼び返しのアドレス。
@@ -92,14 +116,14 @@ pub enum Then {
         /// 次に呼ぶ装置の番号。
         next: usize,
     },
-    /// IDirectDraw7::EnumSurfaces の続き。
-    DDrawEnumSurfaces {
+    /// EnumSurfaces・EnumAttachedSurfaces の続き (残りの面は、呼び返しの後に照らし直す)。
+    DDrawEnumSurfaces(Box<crate::win::ddraw::search::Walk>),
+    /// DirectDrawEnumerateExA の最初の装置の続き ([`crate::win::ddraw::drivers`])。
+    DDrawAttached {
         /// 呼び返しのアドレス。
         target: u32,
         /// 呼び返しに渡すデータ。
         context: u32,
-        /// 残りの面 (並べたときの番地と作った順の番号。呼び返しの後に照らし直す)。
-        rest: Vec<crate::win::ddraw::query::Listed>,
     },
     /// IDirectDraw7::EnumDisplayModes の続き。
     DDrawEnumModes {
@@ -107,10 +131,10 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         context: u32,
-        /// 次に呼ぶ番号。
+        /// 次に調べる番号。
         next: usize,
         /// 渡し方。
-        listing: crate::win::ddraw::query::Listing,
+        listing: crate::win::ddraw::modes::Listing,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {
@@ -128,12 +152,36 @@ pub enum Then {
         /// 残りの呼び出しの引数 (文字列は終わりの 0 を含むバイトの中身)。
         rest: Vec<Vec<Arg>>,
     },
+    /// シェーダーの検査の、同じ命令の次の報告 ([`crate::win::d3d9`])。
+    Reports {
+        /// 報告の関数のアドレス。
+        target: u32,
+        /// 残りの報告の引数。
+        rest: Vec<Vec<Arg>>,
+        /// 報告し終えたときの関数の結果。
+        value: u32,
+    },
+    /// Direct3D 11 のオブジェクトに付けたゲストのオブジェクトの、次の AddRef か Release ([`crate::win::dxgi::private`])。
+    Visits(crate::win::dxgi::private::Visits),
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`crate::win::user32::derived::stream::returned`])。
     Stream(Box<crate::win::user32::derived::stream::Streaming>),
+    /// IWICPalette_GetColorCount_Proxy が GetColorCount を呼んだ続き ([`crate::win::windowscodecs::proxies::counted`])。
+    PaletteCount {
+        /// 色の数の出力先。
+        out: u32,
+    },
+    /// DestroyPropertySheetPage が PSPCB_RELEASE を知らせた続き ([`crate::win::comctl32::sheet::released`])。値はページ。
+    SheetPage(u32),
+    /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
+    Mmio(Box<crate::win::winmm::mmio::run::Job>),
+    /// d3dcompiler_47 の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::d3dcompiler::task::returned`])。
+    Shader(crate::win::d3dcompiler::task::Task),
+    /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
+    FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
@@ -185,13 +233,18 @@ pub enum Then {
     },
 }
 
+/// 続き一つの大きさの上限 (バイト)。手続きを呼ぶたびに続きを一つ積むので、一つの腕の欄が増えると全ての呼び出しの確保が増える
+/// (画面のモードの並べ方の 56 バイトが最も大きい)。これより大きい続きは箱に入れる。
+const THEN_BYTES: usize = 56;
+const _: () = assert!(core::mem::size_of::<Then>() <= THEN_BYTES, "手続きが戻った後の続きが大きすぎる (大きい腕を箱に入れる)");
+
 /// FLS の後始末の関数の呼び出し一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlsCleanup {
     /// 後始末の関数 (`FlsAlloc` に渡したもの)。
     pub function: u32,
     /// 渡す値 (スレッドがその番号に置いた 0 でない値)。
-    pub value: u32,
+    pub value: u64,
 }
 
 /// FLS の後始末を呼び終えた後。
@@ -199,6 +252,8 @@ pub struct FlsCleanup {
 pub enum FlsDone {
     /// 関数 (`FlsFree`) の結果としてこの値を返す。
     Return(u32),
+    /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
+    Fiber(u32),
     /// スレッドかプロセスの終わりの続き。
     End(Ending),
 }
@@ -241,6 +296,14 @@ pub enum CreateStep {
 /// DestroyWindow が送るメッセージ (送る順)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DestroyStep {
+    /// 持ち主を壊すときの WM_RENDERALLFORMATS (クリップボード)。
+    Render,
+    /// クリップボードの持ち主でなくなった。
+    Disowned,
+    /// 子孫 (親が先の順の `0` 番目) の WM_RENDERALLFORMATS。
+    ChildRender(u32),
+    /// 子孫 (親が先の順の `0` 番目) がクリップボードの持ち主でなくなった。
+    ChildDisowned(u32),
     /// 0x0090 (WM_UAHDESTROYWINDOW。Windows 実機は WM_DESTROY の前に送る)。
     UahDestroy,
     /// WM_DESTROY。
@@ -293,27 +356,12 @@ pub(super) struct Saved {
 }
 
 /// 4 バイトの境へ切り上げた長さ。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: `len` を 4 の倍数へ切り上げた長さ
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(usize) -> Option<u32>)]
 fn padded(len: usize) -> Option<u32> {
     u32::try_from(len).ok()?.checked_add(3).map(|len| len & !3)
 }
 
 /// ゲストの関数を呼ぶ枠をスタックへ書く: 引数の中身を置き、`entry` に戻り先、その上に値を順に書く。
 /// (閉包の中で `?` を続けて書くと Flux が止まるので、名前のある関数にする。)
-///
-/// # 契約
-/// - 拒む: 書けない番地があれば、その fault
-/// - 後: 引数の中身を置き、`entry` に戻り先 `return_gate`、その上の 4 バイトごとに `values` を順に書いた
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 前の部分を書いた後で止まる (呼ぶ側はアクセス違反を上げる)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, &[(Va, Vec<u8>)], Va, u32, &[u32]) -> Result<(), MemFault>)]
 fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va, return_gate: u32, values: &[u32]) -> Result<(), MemFault> {
     for (at, bytes) in placed {
@@ -330,18 +378,16 @@ fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va,
 
 impl Windows {
     /// 関数の処理の結果を反映する。`frame` は元の関数から戻るときの枠。
-    ///
-    /// # 契約
-    /// - 前: `thread` はゲストの関数から境界へ入ったスレッド @caller
-    /// - 拒む: スレッドの状態が無い、または戻す・例外を上げる・ゲストを呼ぶことができなければ `End`
-    /// - 後: 戻り値なら枠 `frame` で戻す。待つなら待ちを覚える。例外なら上げる。呼び出しならゲストの関数を呼ぶ
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 戻す途中や呼ぶ途中で止まる
     pub(super) fn reply(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, reply: Reply) -> Result<(), End> {
+        self.pages_settled(env);
         match reply {
             Reply::Return(value) => self.resume(env, thread, frame, value),
             Reply::Return64(value) => self.resume64(env, thread, frame, value),
+            Reply::ReturnSingle(bits) => self.resume_single(env, thread, frame, bits),
             Reply::Block(pending) => {
+                if pending.leaves_port() && !self.own.kernel32.ports.idle() {
+                    super::kernel32::ports::blocks(&mut self.own.kernel32, self.core.process, env, thread)?;
+                }
                 self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
                 Ok(())
             }
@@ -349,26 +395,30 @@ impl Windows {
             Reply::Raise(exception) => self.raise(env, thread, exception),
             Reply::Call(callback) => self.call_guest(env, thread, frame, callback),
             Reply::Seh(request) => self.seh(env, thread, frame, request),
+            Reply::Fiber(record) => self.switch_fiber(env, thread, frame, record),
         }
     }
 
     /// ゲストの関数を呼ぶ。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、引数が大きすぎる、またはスレッドを続けられなければ `End`
-    /// - 後: 枠の分だけ下げてから、引数の中身と値と戻り先 (CALLBACK_RETURN) をスタックへ積み、[`Then::cleared`] の所を 0 で消し、戻ったときの続きを覚えてゲストの関数へ移る。スタックへ書けなければ access violation を上げる
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
-    /// - 順序: スタックへ積んでから、続きを覚えてスレッドを続ける
     fn call_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, callback: Callback) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
+        if self.wide_code(callback.target) {
+            if let Err(fault) = self.enter_wide(env, thread, callback.target, &callback.args)? {
+                return self.raise(env, thread, access_violation(cpu.eip, fault));
+            }
+            let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+            entry.callbacks.push(Saved { then: callback.then, frame, esp, blocks: Vec::new() });
+            env.kernel.continue_thread(thread)?;
+            return Ok(());
+        }
         let mut top = Va::new(esp);
         let mut blocks = Vec::new();
         let mut values = Vec::new();
         for arg in &callback.args {
             match arg {
                 Arg::Value(value) => values.push(*value),
+                Arg::Pointer(value) => values.push(crate::win::calls::return_words_64(*value).0),
                 Arg::Frame(bytes) => top = top.wrapping_add(bytes.wrapping_neg()),
                 Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
                     top = top.wrapping_add(padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))?.wrapping_neg());
@@ -381,7 +431,7 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Frame(_) => continue,
+                Arg::Value(_) | Arg::Pointer(_) | Arg::Frame(_) => continue,
                 Arg::Block(bytes) => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };
@@ -393,7 +443,7 @@ impl Windows {
             }
             placed.push((at, bytes));
         }
-        let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::try_from(CALLBACK_RETURN).unwrap_or(0)));
+        let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::clamped(CALLBACK_RETURN)));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
         if let Some((far, near)) = callback.then.cleared() {
@@ -413,12 +463,6 @@ impl Windows {
     }
 
     /// ゲストの手続きが境界の入口 [`CALLBACK_RETURN`] へ戻ってきた。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無い、続きを扱えない、または戻せなければ `End`
-    /// - 後: 呼んでいなければ access violation。呼んでいれば戻り値と、渡した中身を読み戻した値で続きを扱って元の関数へ戻る。中身を読めなければ access violation
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 続きを取り出してスタックを戻した後で止まる
     pub(super) fn callback_returned(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let Some(saved) = entry.callbacks.pop() else {

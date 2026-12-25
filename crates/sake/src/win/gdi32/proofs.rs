@@ -1,4 +1,4 @@
-//! GDI 実装の Kani ハーネス。API 全体でなく、対象関数と入力範囲は docs/proofs.tsv。
+//! GDI 実装の Kani ハーネス。API 全体でなく、対象の関数だけを確かめる。
 
 /// kikizake GDI.ROP3.TRUTH。任意のビット位置に他のビットが影響しないことも調べる。
 #[kani::proof]
@@ -183,13 +183,14 @@ fn gdi_dib_section_rest() {
     let height: u32 = kani::any();
     let stride: u32 = kani::any();
     match super::object::dib_section_rest(depth, width, height, stride) {
-        None => assert!(matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8)),
+        None => assert!(matches!(depth, Depth::Indexed4 | Depth::Indexed8)),
         Some(rest) => {
-            assert!(!matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8));
+            assert!(!matches!(depth, Depth::Indexed4 | Depth::Indexed8));
             assert!(rest[0] == 40 && rest[1] == width && rest[2] == height);
             assert_eq!(rest[3], u32::from(depth.bits()) << 16 | 1);
             assert_eq!(rest[5], stride.wrapping_mul(height));
-            assert!(rest[6] == 0 && rest[7] == 0 && rest[8] == 0 && rest[9] == 0 && rest[13] == 0 && rest[14] == 0);
+            assert!(rest[6] == 0 && rest[7] == 0 && rest[9] == rest[8] && rest[13] == 0 && rest[14] == 0);
+            assert_eq!(rest[8], if depth == Depth::Indexed1 { 2 } else { 0 });
             assert_eq!(rest[4] == 3, matches!(depth, Depth::Rgb555 | Depth::Rgb565));
         }
     }
@@ -227,6 +228,27 @@ fn gdi_font_name_matches() {
     assert!(!name_matches(Some(known), None));
 }
 
+/// COLORREF の印の意味は、値の全てで測った規則のとおり。色から作った COLORREF はその色のまま戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_colorref_kinds() {
+    use super::colorref::{ColorRef, Kind};
+    let word: u32 = kani::any();
+    let color = ColorRef(word);
+    assert!(color.word() == word);
+    let index = word & 0xFFFF;
+    match color.kind() {
+        Kind::Table(got, rgb) => assert!(word & 0x11FF_0000 == 0x10FF_0000 && u32::from(got) == index && rgb.colorref() == word & 0x00FF_FFFF),
+        Kind::Palette(got) => assert!(word >> 24 & 1 == 1 && u32::from(got) == index),
+        Kind::Rgb(rgb) => assert!(word >> 24 & 1 == 0 && word & 0x10FF_0000 != 0x10FF_0000 && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
+    }
+    match (color.plain(), color.kind()) {
+        (Some(plain), Kind::Rgb(rgb)) => assert!(plain == rgb),
+        (None, Kind::Palette(_) | Kind::Table(..)) => {}
+        _ => panic!("赤・緑・青の色だけを答える"),
+    }
+}
+
 /// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -235,6 +257,46 @@ fn gdi_color_entries() {
     match super::api::entries_of(start, count, len) {
         Some((first, end)) => assert!(first == start && end - first == count && end <= len),
         None => assert!(start > len || count > len - start),
+    }
+}
+
+/// 矩形から矩形を除いた残りの四つは、前の点のうち除いた矩形に無い点をちょうど一度ずつ含む。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_region_remove() {
+    let area = |[left, top, right, bottom]: [i32; 4]| super::surface::Area { left: left.into(), top: top.into(), right: right.into(), bottom: bottom.into() };
+    let (whole, cut) = (area(kani::any()), area(kani::any()));
+    let (x, y): (i32, i32) = (kani::any(), kani::any());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(x, y)));
+    assert_eq!(above + below + left + right, u32::from(whole.contains(x, y) && !cut.contains(x, y)));
+}
+
+/// ハンドルから読む種類は、登録のときに番号へ入れた種類で、違う登録の番号は種類によらず重ならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_handle_families() {
+    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
+    let any = || match kani::any::<u8>() % 6 {
+        0 => Family::Dc,
+        1 => Family::Bitmap,
+        2 => Family::Brush,
+        3 => Family::Palette,
+        4 => Family::Region,
+        _ => Family::Other,
+    };
+    let (left, right) = (any(), any());
+    let (first, second): (u16, u16) = (kani::any(), kani::any());
+    let handle = |at: u16, family: Family| super::Hgdi(FIRST_HANDLE + u32::from(at) * HANDLE_STEP + family.bits());
+    assert_eq!(Family::from_handle(handle(first, left)), Some(left));
+    assert_eq!(handle(first, left) == handle(second, right), first == second && left == right);
+    assert_eq!(Handles::FIRST.coming(left), Some(handle(0, left)));
+    let after = Handles::FIRST.advanced().unwrap();
+    assert_eq!(after.coming(right), Some(handle(1, right)));
+    assert!(after.covers(handle(0, left)) && !after.covers(handle(1, right)));
+    let word: u32 = kani::any();
+    if let Some(family) = Family::from_handle(super::Hgdi(word)) {
+        assert_eq!(word % HANDLE_STEP, family.bits());
     }
 }
 
@@ -268,4 +330,21 @@ fn gdi_look_edges_do_not_overlap() {
     let inside = x >= left && x < right && y >= top && y < bottom;
     let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
     assert_eq!(holding, u32::from(border));
+}
+
+/// 任意の画素の値 (5 ビットと 8 ビットの成分) で、混ぜた各成分が割合の和の切り捨て (5 ビットの半分ずつは、それぞれの半分の切り捨ての和) で、成分の外のビットが 0 であること。
+#[kani::proof]
+#[kani::unwind(4)]
+fn gdi_mixed() {
+    use super::draw::{Share, mixed};
+    let (one, other): (u32, u32) = kani::any();
+    let bits = if kani::any() { 5 } else { 8 };
+    let place = kani::any_where(|&place: &u32| place < 3);
+    let part = |value: u32| value >> (bits * place) & ((1 << bits) - 1);
+    let (image, partner) = (part(one), part(other));
+    for (share, expected) in [(Share::Half, if bits == 5 { image / 2 + partner / 2 } else { (image + partner) / 2 }), (Share::Quarter, (image * 3 + partner) / 4)] {
+        let whole = mixed(one, other, bits, share);
+        assert_eq!(part(whole), expected);
+        assert_eq!(whole >> (bits * 3), 0);
+    }
 }

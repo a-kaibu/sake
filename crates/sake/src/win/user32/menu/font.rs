@@ -32,7 +32,6 @@ impl MenuFont {
     /// - 後: 932 なら日本語版 Windows、1252 なら CI の Windows で測った書体 @test(sake::guests menu_matches_japanese_windows) @test(sake::guests menu::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: コードページはどれも表がある
-    #[flux_rs::spec(fn(CodePage) -> &MenuFont)]
     pub fn of(pages: CodePage) -> &'static Self {
         match pages {
             CodePage::Japanese => &JAPANESE,
@@ -46,7 +45,6 @@ impl MenuFont {
     /// - 後: 測った高さ @test(sake::guests menu_matches_japanese_windows) @test(sake::guests menu::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 測った表の値を返すだけ
-    #[flux_rs::spec(fn(&Self) -> i32)]
     pub const fn height_before(&self) -> i32 {
         self.height_before
     }
@@ -58,7 +56,6 @@ impl MenuFont {
     /// - 後: 測った幅 @test(sake::guests menuchars_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<u16, End>)]
     fn advance(&self, unit: u16) -> Result<u16, End> {
         let found = self.chars.binary_search_by_key(&unit, |&(code, _)| code).ok();
         found.and_then(|at| self.chars.get(at)).map(|&(_, width)| width).ok_or(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth))
@@ -70,7 +67,6 @@ impl MenuFont {
     /// - 後: 測った組の幅。表に無い組は 0 @test(sake::guests menupairs_matches_japanese_windows) @test(sake::guests menupairs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, u16) -> i16)]
     fn kern(&self, before: u16, unit: u16) -> i16 {
         let found = self.pairs.binary_search_by_key(&(before, unit), |&(pair, _)| pair).ok();
         found.and_then(|at| self.pairs.get(at)).map_or(0, |&(_, kern)| kern)
@@ -83,7 +79,6 @@ impl MenuFont {
     /// - 後: 描く文字 ([`drawn`]) の幅の和に、続けて描く文字の組の字詰め (間の下線の印は組を分けない) を足した幅 @test(sake::guests menupairs_matches_japanese_windows) @test(sake::guests menupairs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-    #[flux_rs::spec(fn(&Self, &[u16]) -> Result<i32, End>)]
     pub fn text_width(&self, text: &[u16]) -> Result<i32, End> {
         let mut width: i32 = 0;
         let mut after_mark = false;
@@ -112,7 +107,6 @@ pub(in crate::win::user32) const AMPERSAND: u16 = 0x26;
 /// - 後: f の後の f・i・l だけが真 @test(sake::guests menupairs_matches_japanese_windows) @kani(user_menu_joins)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16, u16) -> bool)]
 pub(in crate::win::user32) const fn joins(before: u16, unit: u16) -> bool {
     before == 0x66 && matches!(unit, 0x66 | 0x69 | 0x6C)
 }
@@ -123,7 +117,6 @@ pub(in crate::win::user32) const fn joins(before: u16, unit: u16) -> bool {
 /// - 後: 印の後でない `&` だけが印 (描かない)。他の文字と、印の後の `&` は描き、次は印の後でない (Windows 実機 guest/menuchars.ja-golden の text.amp の行) @kani(user_menu_mark)
 ///
 /// 篩型で絞らない: 文字はどの値でも
-#[flux_rs::spec(fn(bool, u16) -> (bool, bool))]
 pub(in crate::win::user32) const fn drawn(after_mark: bool, unit: u16) -> (bool, bool) {
     let mark = unit == AMPERSAND && !after_mark;
     (mark, !mark)

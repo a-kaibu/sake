@@ -2,7 +2,8 @@
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/ddraw.golden`) と同じ。
 //! - 画素の規則の性質試験: 行の幅は一行のバイト数を 8 の倍数に切り上げた数、塗りつぶしは矩形の
-//!   中だけを変える、整数倍の転送は画素を繰り返す単純な模型と同じ、色のキーの画素は書かない。
+//!   中だけを変える、整数倍の転送は画素を繰り返す単純な模型と同じ、色のキーの画素は書かない、
+//!   拡大・縮小・鏡映・クリップ・同じ面の中の転送と、表示装置の変換・キーは、画素を一つずつ決める模型と同じ。
 
 #[cfg(test)]
 mod ddraw {
@@ -10,7 +11,9 @@ mod ddraw {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
-    use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, clear_high_bits, copy, fill, has_high_bits, scale_index, stretch};
+    use sake::win::ddraw::blit::{Means, Mirror, Scale, Source, Transfer, Within, clear_high_bits, fill, scale_index, stretch, within};
+    use sake::win::ddraw::plane::{Format, Plane, Rect};
+    use sake::win::ddraw::tint::{Key, Tint};
     use sake::win::geom::Point;
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};
 
@@ -31,7 +34,100 @@ mod ddraw {
     }
 
     fn format() -> impl Strategy<Value = Format> {
-        prop_oneof![Just(Format::Rgb32), Just(Format::Indexed8)]
+        prop::sample::select(Format::COLORS.to_vec())
+    }
+
+    /// 前に何も無い転送元。
+    fn source(bytes: &[u8], plane: Plane) -> Source<'_> {
+        Source { bytes, plane, lead: [0; 3] }
+    }
+
+    const ORIGIN: Point<i32> = Point { x: 0, y: 0 };
+
+    /// 転送の模型: 転送先の画素 (x, y) が受け取る転送元の値。書かなければ `None`。
+    /// 番号の式は kikizake の src/model/ddraw.rs の形 (誤差の始まり e と、(e + i×元) ÷ 先)。
+    fn modelled(source: &Source<'_>, transfer: &Transfer, x: i32, y: i32) -> Option<u32> {
+        let Transfer { from, to, key, mirror, within, means, tint } = *transfer;
+        assert_eq!((means, tint), (Means::Processor, None), "CPU の転送の模型");
+        let index = |at: i32, start: i32, end: i32, size: i32, flip: bool, wide: bool| -> i32 {
+            let span = end.wrapping_sub(start);
+            let i = if flip { end.wrapping_sub(1).wrapping_sub(at) } else { at.wrapping_sub(start) };
+            let floor = source.plane.format() == Format::Rgb24 || mirror.across || mirror.down || within.floor;
+            let error = if size == span || floor {
+                0
+            } else if size < span {
+                size.wrapping_sub(i32::from(wide)).div_euclid(2)
+            } else {
+                size.div_euclid(span).div_euclid(2).wrapping_mul(span).wrapping_add(span.div_euclid(2))
+            };
+            error.wrapping_add(i.wrapping_mul(size)).div_euclid(span).min(size.wrapping_sub(1))
+        };
+        if y < to.top || y >= to.bottom || x >= to.right {
+            return None;
+        }
+        let sy = from.top.wrapping_add(index(y, to.top, to.bottom, from.bottom.wrapping_sub(from.top), mirror.down, false));
+        if x < to.left {
+            if to.left.wrapping_sub(x) > i32::from(within.extra) {
+                return None;
+            }
+            // 左の余分な画素: 動かす前の番地のバイト。
+            let at = i64::from(sy).wrapping_mul(i64::from(source.plane.pitch())).wrapping_add(i64::from(from.left)).wrapping_sub(i64::from(to.left.wrapping_sub(x)));
+            let byte = match usize::try_from(at) {
+                Ok(at) => source.bytes[at],
+                Err(_) => source.lead[usize::try_from(at.wrapping_add(3)).unwrap()],
+            };
+            return Some(u32::from(byte));
+        }
+        let sx = from.left.wrapping_add(index(x, to.left, to.right, from.right.wrapping_sub(from.left), mirror.across, true));
+        source.plane.get(source.bytes, u32::try_from(sx).unwrap(), u32::try_from(sy).unwrap()).filter(|value| key != Some(Key::Whole(*value)))
+    }
+
+    /// 表示装置の変換する、色表でない形式。
+    fn colored() -> impl Strategy<Value = Format> {
+        prop::sample::select(vec![Format::Rgb32, Format::Argb32, Format::Rgb555, Format::Rgb565, Format::Argb1555, Format::Argb4444])
+    }
+
+    /// 形式の赤・緑・青・α の、ビットの数と位置。
+    fn fields(format: Format) -> [(u32, u32); 4] {
+        match format {
+            Format::Rgb32 => [(8, 16), (8, 8), (8, 0), (0, 24)],
+            Format::Argb32 => [(8, 16), (8, 8), (8, 0), (8, 24)],
+            Format::Rgb555 => [(5, 10), (5, 5), (5, 0), (0, 15)],
+            Format::Rgb565 => [(5, 11), (6, 5), (5, 0), (0, 16)],
+            Format::Argb1555 => [(5, 10), (5, 5), (5, 0), (1, 15)],
+            Format::Argb4444 => [(4, 8), (4, 4), (4, 0), (4, 12)],
+            Format::Rgb24 | Format::Indexed8 | Format::Raw(_) => panic!("色のある形式だけ"),
+        }
+    }
+
+    /// 画素の値の四つの色を 8 ビットに広げた値。広げ方は、色のビットの並びを繰り返した文字列の上の 8 桁。無い色は `None`。
+    fn unpacked(format: Format, raw: u32) -> [Option<u32>; 4] {
+        fields(format).map(|(bits, shift)| {
+            let digits: String = (0..bits).rev().map(|bit| if raw >> shift >> bit & 1 == 1 { '1' } else { '0' }).collect();
+            (bits > 0).then(|| u32::from_str_radix(&digits.chars().cycle().take(8).collect::<String>(), 2).unwrap())
+        })
+    }
+
+    /// 8 ビットの四つの色の、上のビットだけを残した画素の値。
+    fn packed(format: Format, colors: [Option<u32>; 4]) -> u32 {
+        fields(format).into_iter().zip(colors).fold(0, |raw, ((bits, shift), color)| {
+            if bits == 0 { raw } else { raw | color.unwrap() >> 8u32.wrapping_sub(bits) << shift }
+        })
+    }
+
+    fn pixel(plane: &Plane, bytes: &[u8], x: u32, y: u32) -> u32 {
+        plane.get(bytes, x, y).unwrap()
+    }
+
+    /// 表示装置の写像: 転送先の画素の中心を、拡大なら端の画素の中心から中心まで、縮小なら端から端までの直線で戻した画素。
+    /// 二つの画素の境に当たれば、`late` か歩みが整数なら後の画素、さもなければ前の画素。
+    fn reached(from: u32, to: u32, i: u32, late: bool) -> u32 {
+        let (rise, run) = if from < to { (from.wrapping_sub(1), to.wrapping_sub(1)) } else { (from, to) };
+        let whole = |k: u32| i.wrapping_mul(2).wrapping_add(1).wrapping_mul(rise).cmp(&k.wrapping_mul(run).wrapping_mul(2));
+        // 位置を超えない一番大きい境。
+        let at = (0..=from).rev().find(|k| whole(*k).is_ge()).unwrap();
+        let on_edge = whole(at).is_eq() && !late && from != to && !rise.is_multiple_of(run);
+        at.wrapping_sub(u32::from(on_edge)).min(from.wrapping_sub(1))
     }
 
     /// 面の中の空でない矩形。
@@ -48,13 +144,14 @@ mod ddraw {
     proptest! {
         #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
 
-        /// 行の幅は、一行の画素のバイト数以上で、8 の倍数で、8 未満しか余らない。
+        /// 行の幅は、一行の画素のバイト数以上で、単位の倍数で、単位未満しか余らない。
         #[test]
-        fn pitches_round_rows_up_to_eight_bytes(width in 1u32..2000, height in 1u32..4, format in format()) {
-            let plane = Plane::surface(width, height, format).unwrap();
+        fn pitches_round_rows_up_to_the_alignment(width in 1u32..2000, height in 1u32..4, format in format(), align in prop::sample::select(vec![8u32, 128, 256])) {
+            let plane = Plane::aligned(width, height, format, align).unwrap();
+            prop_assert_eq!(Plane::surface(width, height, format), Plane::aligned(width, height, format, 8));
             let row = width.wrapping_mul(format.bytes());
-            prop_assert!(plane.pitch().is_multiple_of(8));
-            prop_assert!(plane.pitch() >= row && plane.pitch() < row.wrapping_add(8));
+            prop_assert!(plane.pitch().is_multiple_of(align));
+            prop_assert!(plane.pitch() >= row && plane.pitch() < row.wrapping_add(align));
             prop_assert_eq!(plane.bytes(), plane.pitch().wrapping_mul(height));
         }
 
@@ -104,10 +201,12 @@ mod ddraw {
             let (left, top) = (u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap());
             let key = keyed.then(|| src_plane.get(&source, left, top).unwrap());
             for x in 0..tw {
-                prop_assert_eq!(scale_index(fw, tw, x), x.checked_div(rx));
+                for scale in [Scale::Across, Scale::Down, Scale::Floor] {
+                    prop_assert_eq!(scale_index(scale, fw, tw, x), x.checked_div(rx));
+                }
             }
             let mut after = before.clone();
-            copy(&mut after, dst_plane, &source, src_plane, Transfer { from, to, key }, None).unwrap();
+            stretch(&mut after, dst_plane, ORIGIN, self::source(&source, src_plane), Transfer { key: key.map(Key::Whole), ..Transfer::plain(from, to) }, None).unwrap();
             for y in 0..dst_plane.height() {
                 for x in 0..dst_plane.width() {
                     let old = dst_plane.get(&before, x, y).unwrap();
@@ -140,12 +239,12 @@ mod ddraw {
             let whole = Plane::surface(tw, th, src_plane.format()).unwrap();
             let key = keyed.then(|| src_plane.get(&source, u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap()).unwrap());
             let mut drawn = vec![0u8; usize::try_from(whole.bytes()).unwrap()];
-            copy(&mut drawn, whole, &source, src_plane, Transfer { from, to: whole.bounds(), key: None }, None).unwrap();
+            stretch(&mut drawn, whole, ORIGIN, self::source(&source, src_plane), Transfer::plain(from, whole.bounds()), None).unwrap();
             let face = Plane::surface(7, 5, src_plane.format()).unwrap();
             let before: Vec<u8> = (0..face.bytes()).map(|at| seed.rotate_left(at).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect();
             let to = whole.bounds().moved(left, top).unwrap();
             let mut after = before.clone();
-            stretch(&mut after, face, Point { x: cx, y: cy }, &source, src_plane, Transfer { from, to, key }, None).unwrap();
+            stretch(&mut after, face, Point { x: cx, y: cy }, self::source(&source, src_plane), Transfer { key: key.map(Key::Whole), ..Transfer::plain(from, to) }, None).unwrap();
             for y in 0..face.height() {
                 for x in 0..face.width() {
                     let old = face.get(&before, x, y).unwrap();
@@ -157,17 +256,18 @@ mod ddraw {
             }
             // 32 ビットの全ての座標を覆う矩形: 面の全ての画素が、転送元のどれかの画素になる。
             let vast = Rect { left: i32::MIN, top: i32::MIN, right: i32::MAX, bottom: i32::MAX };
-            stretch(&mut after, face, Point { x: cx, y: cy }, &source, src_plane, Transfer { from, to: vast, key: None }, None).unwrap();
-            let across = scale_index(from.width().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cx)).unwrap();
-            let down = scale_index(from.height().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cy)).unwrap();
+            stretch(&mut after, face, Point { x: cx, y: cy }, self::source(&source, src_plane), Transfer::plain(from, vast), None).unwrap();
+            let (across, down) = if src_plane.format() == Format::Rgb24 { (Scale::Floor, Scale::Floor) } else { (Scale::Across, Scale::Down) };
+            let across = scale_index(across, from.width().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cx)).unwrap();
+            let down = scale_index(down, from.height().unwrap(), u32::MAX, 0x8000_0000u32.wrapping_add_signed(cy)).unwrap();
             let middle = src_plane.get(&source, u32::try_from(from.left).unwrap().wrapping_add(across), u32::try_from(from.top).unwrap().wrapping_add(down)).unwrap();
             prop_assert_eq!(face.get(&after, 0, 0).unwrap(), middle);
             // 転送元の外と空の転送先は何も書かない。
             let kept = after.clone();
             let past = Rect { right: from.right.wrapping_add(100), ..from };
             let empty = Rect { right: to.left, ..to };
-            for refused in [Transfer { from: past, to, key }, Transfer { from, to: empty, key }] {
-                let done = stretch(&mut after, face, Point { x: cx, y: cy }, &source, src_plane, refused, None);
+            for refused in [Transfer::plain(past, to), Transfer::plain(from, empty)] {
+                let done = stretch(&mut after, face, Point { x: cx, y: cy }, self::source(&source, src_plane), refused, None);
                 prop_assert_eq!(done, None);
             }
             prop_assert_eq!(after, kept);
@@ -237,6 +337,14 @@ mod ddraw {
             prop_assert!(plane.put(&mut bytes, width, 0, raw).is_none() && plane.put(&mut bytes, 0, height, raw).is_none());
             prop_assert_eq!(&before, &bytes);
             prop_assert!(plane.get(&bytes, width, 0).is_none() && plane.offset(0, height).is_none());
+            for y in 0..=height {
+                for x in 0..=width {
+                    let at = y.wrapping_mul(plane.pitch()).wrapping_add(x.wrapping_mul(format.bytes()));
+                    prop_assert_eq!(plane.corner(x, y), Some(at));
+                }
+            }
+            prop_assert!(plane.corner(width.wrapping_add(1), 0).is_none() && plane.corner(0, height.wrapping_add(1)).is_none());
+            prop_assert_eq!(format.mask().count_ones(), format.bytes().wrapping_mul(8));
             match plane.band(top, bottom) {
                 Some((at, band)) => {
                     prop_assert!(top < bottom && bottom <= height);
@@ -247,33 +355,117 @@ mod ddraw {
             }
         }
 
-        /// 上の 8 ビットを調べるのは 32 ビットの面だけで、矩形の中のどれかの画素が持てば真。
+        /// 表示装置の転送は、画素を一つずつ決める模型と同じ: 形式の変換・拡大・縮小・キーの全ての組で、転送先の面の全てのバイトが合う。
         #[test]
-        fn high_bits_are_found_only_in_the_rectangle((plane, rect, bytes) in (1u32..10, 1u32..6, format()).prop_flat_map(|(w, h, f)| {
-            let plane = Plane::surface(w, h, f).unwrap();
-            (Just(plane), rect_in(w, h), contents(plane))
-        })) {
-            let mut expected = false;
-            for y in 0..plane.height() {
-                for x in 0..plane.width() {
-                    expected |= plane.format() == Format::Rgb32 && inside(rect, x, y) && plane.get(&bytes, x, y).unwrap() >> 24 != 0;
+        fn device_transfers_follow_the_pixel_model(
+            (from_format, onto) in (colored(), colored()),
+            (width, height, tw, th) in (1u32..9, 1u32..5, 1u32..20, 1u32..9),
+            late: bool,
+            low in prop::option::of(any::<u32>()),
+            (pick, seed) in any::<(prop::sample::Index, u64)>(),
+        ) {
+            let noise = |plane: Plane, turn: u32| (0..plane.bytes()).map(|at| seed.rotate_left(at.wrapping_mul(turn)).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect::<Vec<u8>>();
+            let plane = Plane::surface(width, height, from_format).unwrap();
+            let bytes = noise(plane, 7);
+            // キーは、転送元のどれかの画素の色か、ただの値。
+            let picked = pixel(&plane, &bytes, u32::try_from(pick.index(usize::try_from(width).unwrap())).unwrap(), 0);
+            let read = if onto.bytes() == 4 { Format::Rgb32 } else { Format::Rgb565 };
+            let low = low.map(|low| if low % 2 == 0 { low } else { packed(read, unpacked(from_format, picked)) });
+            let means = if late { Means::DeviceAlpha } else { Means::Device };
+            let tint = Tint::new(from_format, onto).unwrap();
+            let key = low.map(|low| Key::device(from_format, onto, low).unwrap());
+            let face = Plane::surface(tw, th, onto).unwrap();
+            let before = noise(face, 3);
+            let mut expected = before.clone();
+            for y in 0..th {
+                for x in 0..tw {
+                    let raw = pixel(&plane, &bytes, reached(width, tw, x, late), reached(height, th, y, late));
+                    let [red, green, blue, alpha] = unpacked(from_format, raw);
+                    let seen = low.map(|low| unpacked(read, low)).is_some_and(|key| key[..3] == [red, green, blue]);
+                    if low.is_some() && (seen || alpha == Some(0)) {
+                        continue;
+                    }
+                    // α の無い転送元の α は全て立つ。X1R5G5B5 から A1R5G5B5 だけは 0。
+                    let alpha = alpha.or(Some(if (from_format, onto) == (Format::Rgb555, Format::Argb1555) { 0 } else { 255 }));
+                    face.put(&mut expected, x, y, packed(onto, [red, green, blue, alpha])).unwrap();
                 }
             }
-            prop_assert_eq!(has_high_bits(&bytes, plane, rect), expected);
-            let negative = Rect { left: -1, top: 0, right: 1, bottom: 1 };
-            prop_assert!(has_high_bits(&bytes, plane, negative));
-            if plane.format() == Format::Rgb32 {
-                let mut cleared = bytes.clone();
-                clear_high_bits(&mut cleared, plane, rect).unwrap();
-                for y in 0..plane.height() {
-                    for x in 0..plane.width() {
-                        let old = plane.get(&bytes, x, y).unwrap();
-                        let new = if inside(rect, x, y) { old & 0x00FF_FFFF } else { old };
-                        prop_assert_eq!(plane.get(&cleared, x, y).unwrap(), new);
+            let mut after = before;
+            let transfer = Transfer { key, means, tint: Some(tint), ..Transfer::plain(plane.bounds(), face.bounds()) };
+            stretch(&mut after, face, ORIGIN, source(&bytes, plane), transfer, None).unwrap();
+            prop_assert_eq!(after, expected);
+        }
+
+        /// 転送は、画素を一つずつ決める模型と同じ: 拡大・縮小・鏡映・色のキー・クリップの矩形・同じ面の中の違いの全ての組で、
+        /// 転送先の面の全てのバイトが合う。
+        #[test]
+        fn transfers_follow_the_pixel_model(
+            (src_plane, from, bytes) in (1u32..12, 1u32..7, format()).prop_flat_map(|(w, h, f)| {
+                let plane = Plane::surface(w, h, f).unwrap();
+                (Just(plane), rect_in(w, h), contents(plane))
+            }),
+            (left, top, tw, th) in (-6i32..10, -6i32..8, 1i32..20, 1i32..14),
+            (across, down, keyed, floor) in any::<(bool, bool, bool, bool)>(),
+            (same, extra) in (any::<bool>(), 0u8..4),
+            clip in prop::option::of(prop::collection::vec((-4i32..12, -4i32..9, -2i32..9, -2i32..7), 0..4)),
+            lead: [u8; 3],
+            seed: u64,
+        ) {
+            let (width, height) = from.size();
+            let same = same || extra > 0 && src_plane.format() == Format::Indexed8;
+            let to = if same { Rect { left, top, right: left.wrapping_add_unsigned(width), bottom: top.wrapping_add_unsigned(height) } } else { Rect { left, top, right: left.wrapping_add(tw), bottom: top.wrapping_add(th) } };
+            // 左の余分な画素は、8 ビットの等倍の、キーも鏡映も無い転送にだけある。
+            let extra = if same && src_plane.format() == Format::Indexed8 { extra } else { 0 };
+            let (across, down, keyed) = if extra > 0 { (false, false, false) } else { (across, down, keyed) };
+            let key = keyed.then(|| src_plane.get(&bytes, u32::try_from(from.left).unwrap(), u32::try_from(from.top).unwrap()).unwrap());
+            let transfer = Transfer { key: key.map(Key::Whole), mirror: Mirror { across, down }, within: Within { extra, floor }, ..Transfer::plain(from, to) };
+            let source = Source { bytes: &bytes, plane: src_plane, lead };
+            let clip: Option<Vec<Rect>> = clip.map(|rects| rects.into_iter().map(|(left, top, w, h)| Rect { left, top, right: left.wrapping_add(w), bottom: top.wrapping_add(h) }).collect());
+            let plane = Plane::surface(9, 6, src_plane.format()).unwrap();
+            let before: Vec<u8> = (0..plane.bytes()).map(|at| seed.rotate_left(at).to_le_bytes()[0] ^ at.to_le_bytes()[0]).collect();
+            let mut expected = before.clone();
+            for (y, row) in (0i32..6).zip(0u32..) {
+                for (x, column) in (0i32..9).zip(0u32..) {
+                    let shown = clip.as_ref().is_none_or(|rects| rects.iter().any(|r| r.left <= x && x < r.right && r.top <= y && y < r.bottom));
+                    if let Some(value) = modelled(&source, &transfer, x, y).filter(|_| shown) {
+                        plane.put(&mut expected, column, row, value).unwrap();
                     }
                 }
-                prop_assert!(clear_high_bits(&mut cleared, plane, negative).is_none());
             }
+            let mut after = before;
+            stretch(&mut after, plane, ORIGIN, source, transfer, clip.as_deref()).unwrap();
+            prop_assert_eq!(after, expected);
+        }
+
+        /// 同じ面の中の違いは、8 ビットの右への重なる転送の余分な画素と、重なる拡大と縮小だけ (kikizake dd8 の overlap8align)。
+        #[test]
+        fn overlaps_change_only_what_windows_changes(from in rect_in(24, 12), (dx, dy) in (-8i32..9, -4i32..5), (gw, gh) in (0i32..3, 0i32..3), format in format(), plain: bool) {
+            let moved = from.moved(dx, dy).unwrap();
+            let to = Rect { right: moved.right.wrapping_add(gw), bottom: moved.bottom.wrapping_add(gh), ..moved };
+            let overlapping = (0..24).any(|x| (0..12).any(|y| from.contains(x, y) && to.contains(x, y)));
+            let stretched = gw > 0 || gh > 0;
+            let trailing = format == Format::Indexed8 && plain && overlapping && !stretched && from.right.rem_euclid(4) == 0 && from.size().0 >= 4 && dx > 0 && dy <= 0;
+            let extra = if trailing { u8::try_from(dx.rem_euclid(4)).unwrap() } else { 0 };
+            prop_assert_eq!(within(format, from, to, plain), Within { extra, floor: overlapping && stretched });
+        }
+
+        /// 上の 8 ビットを消すのは矩形の中の画素だけ。
+        #[test]
+        fn high_bits_are_cleared_only_in_the_rectangle((plane, rect, bytes) in (1u32..10, 1u32..6).prop_flat_map(|(w, h)| {
+            let plane = Plane::surface(w, h, Format::Rgb32).unwrap();
+            (Just(plane), rect_in(w, h), contents(plane))
+        })) {
+            let mut cleared = bytes.clone();
+            clear_high_bits(&mut cleared, plane, rect).unwrap();
+            for y in 0..plane.height() {
+                for x in 0..plane.width() {
+                    let old = plane.get(&bytes, x, y).unwrap();
+                    let new = if inside(rect, x, y) { old & 0x00FF_FFFF } else { old };
+                    prop_assert_eq!(plane.get(&cleared, x, y).unwrap(), new);
+                }
+            }
+            let negative = Rect { left: -1, top: 0, right: 1, bottom: 1 };
+            prop_assert!(clear_high_bits(&mut cleared, plane, negative).is_none());
         }
 
         /// 形式の違う面、面の外の矩形は転送しない。大きさの 0 は写像を決めない。
@@ -285,13 +477,18 @@ mod ddraw {
             let src = vec![0u8; usize::try_from(a.bytes()).unwrap()];
             let mut dst = vec![0u8; usize::try_from(b.bytes()).unwrap()];
             let from = a.bounds();
-            let outside = Transfer { from, to: Rect::at(w.wrapping_add(2), 0, w, h).unwrap(), key: None };
-            prop_assert!(copy(&mut dst, b, &src, a, outside, None).is_none());
+            let outside = Transfer::plain(Rect::at(1, 0, w, h).unwrap(), b.bounds());
+            prop_assert!(stretch(&mut dst, b, ORIGIN, source(&src, a), outside, None).is_none());
+            let negative = fill(&mut dst, b, Rect { left: -1, ..from }, 0);
+            prop_assert_eq!(negative, None);
+            prop_assert!(fill(&mut dst[..1], b, b.bounds(), 0).is_none());
             let mut small = vec![0u8; usize::try_from(c.bytes()).unwrap()];
-            let crossed = Transfer { from, to: c.bounds(), key: None };
-            prop_assert!(copy(&mut small, c, &src, a, crossed, None).is_none());
-            prop_assert!(scale_index(0, w, 0).is_none());
-            prop_assert!(scale_index(w, 0, 0).is_none());
+            prop_assert!(stretch(&mut small, c, ORIGIN, source(&src, a), Transfer::plain(from, c.bounds()), None).is_none());
+            for scale in [Scale::Across, Scale::Down, Scale::Floor] {
+                prop_assert!(scale_index(scale, 0, w, 0).is_none());
+                prop_assert!(scale_index(scale, w, 0, 0).is_none());
+                prop_assert!(scale_index(scale, w, h, h).is_none());
+            }
         }
     }
 }

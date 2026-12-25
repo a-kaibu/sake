@@ -1,206 +1,104 @@
-//! winmm のメモリの上の RIFF のファイル (`mmioOpenA`・`mmioClose`・`mmioRead`・`mmioDescend`・`mmioAscend`・
-//! `mmioStringToFOURCCA`)。
+//! winmm の RIFF のファイル (mmio の関数)。
 //!
-//! 開けるのは、MMIOINFO の fccIOProc が 'MEM ' で、呼び手の入れ物を渡した読むだけのファイル (古い体験版が読み込んだ WAVE を
-//! 開く形)。読む関数はそのつど呼び手の入れ物から読む。規則は Windows 実機 guest/mmiomem.golden・guest/mmiofirst.golden。
+//! 関数の進み方は [`machine`] が持ち、[`run`] がゲストのメモリ・呼び手の手続き・kernel32 のファイルとつなぐ。ここは引数を読んで
+//! 進め始める入口と、開いたファイルの表。規則は Windows 実機 guest/mmiomem.golden・guest/mmiofirst.golden・guest/mmiowrite.golden・
+//! guest/mmiofile.golden・guest/mmioproc.golden・guest/mmiostep.golden・guest/mmiofail.golden・guest/mmioname.golden・
+//! guest/mmiowide.golden。
 
+pub(super) mod chunk;
+mod file;
+mod machine;
+mod opening;
+mod procs;
+mod riff;
+pub(in crate::win) mod run;
+mod stream;
+mod want;
+#[cfg(kani)]
+mod proofs;
+
+use crate::win::args::{DataLength, Flags, Fourcc, MessageNumber, MmioHandle, Offset, Param, SeekOrigin};
 use std::collections::BTreeMap;
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, state};
-use kome::ProcessId;
 
+use self::chunk::{Chunk, Find};
+use self::file::{ALLOCATED, File, INFO_WORDS};
+use self::opening::ASKING;
+use self::procs::{DISK, MEMORY, Procedures, Request, extension};
+use self::riff::FLAGS_AT;
+use self::run::{Asked, Job, advance};
+use self::want::{DONE, Device, FAILED, Operation};
 use super::Winmm;
 use super::api::{read_words, write_word};
+use super::needs::{self, Entry};
 
 /// 実装している mmio の関数。
-pub static APIS: [Api; 6] = [
-    api!(Winmm, "mmioOpenA", mmio_open_a),
+pub static APIS: [Api; 19] = [
+    api!(Winmm, "mmioOpenA", mmio_open_a, loads Unmeasured),
+    api!(Winmm, "mmioOpenW", mmio_open_w, loads Unmeasured),
     api!(Winmm, "mmioClose", mmio_close),
     api!(Winmm, "mmioRead", mmio_read),
+    api!(Winmm, "mmioWrite", mmio_write),
+    api!(Winmm, "mmioSeek", mmio_seek),
+    api!(Winmm, "mmioGetInfo", mmio_get_info),
+    api!(Winmm, "mmioSetInfo", mmio_set_info),
+    api!(Winmm, "mmioSetBuffer", mmio_set_buffer),
+    api!(Winmm, "mmioFlush", mmio_flush),
+    api!(Winmm, "mmioAdvance", mmio_advance),
+    api!(Winmm, "mmioInstallIOProcA", mmio_install_io_proc_a),
+    api!(Winmm, "mmioInstallIOProcW", mmio_install_io_proc_w),
+    api!(Winmm, "mmioSendMessage", mmio_send_message),
     api!(Winmm, "mmioDescend", mmio_descend),
     api!(Winmm, "mmioAscend", mmio_ascend),
+    api!(Winmm, "mmioCreateChunk", mmio_create_chunk),
     api!(Winmm, "mmioStringToFOURCCA", mmio_string_to_fourcc_a),
+    api!(Winmm, "mmioStringToFOURCCW", mmio_string_to_fourcc_w),
 ];
 
-/// MMSYSERR_NOERROR・MMSYSERR_INVALHANDLE。
-const MMSYSERR_NOERROR: u32 = 0;
-const MMSYSERR_INVALHANDLE: u32 = 5;
+/// MMSYSERR_INVALHANDLE。
+const INVALID_HANDLE: u32 = 5;
 /// NULL の HMMIO の mmioDescend の答え (Windows 実機 guest/mmiomem.golden の null.descend)。
 const DESCEND_INVALID_HANDLE: u32 = 0x102;
-/// MMIOERR_CANNOTSEEK・MMIOERR_CHUNKNOTFOUND。
-const MMIOERR_CANNOTSEEK: u32 = 0x107;
-const MMIOERR_CHUNKNOTFOUND: u32 = 0x109;
-/// 塊の終わりが 31 ビットに収まらない mmioAscend の答え (guest/mmiomem.golden の up.back・up.large・up.negative)。
-const ASCEND_OUT_OF_RANGE: u32 = 0x110;
-/// mmioStringToFOURCCA の MMIO_TOUPPER。
+/// NULL の HMMIO の mmioCreateChunk と mmioAscend の答え (guest/mmiowrite.golden の zero.create・zero.ascend)。
+const CHUNK_INVALID_HANDLE: u32 = 0x107;
+/// mmioStringToFOURCC の MMIO_TOUPPER。
 const MMIO_TOUPPER: u32 = 0x10;
-/// mmioDescend の MMIO_FINDCHUNK・MMIO_FINDRIFF・MMIO_FINDLIST。
-const MMIO_FINDCHUNK: u32 = 0x10;
-const MMIO_FINDRIFF: u32 = 0x20;
-const MMIO_FINDLIST: u32 = 0x40;
-/// 塊の名前 'MEM '・'RIFF'・'LIST'。
-const MEM: u32 = u32::from_le_bytes(*b"MEM ");
-const RIFF: u32 = u32::from_le_bytes(*b"RIFF");
-const LIST: u32 = u32::from_le_bytes(*b"LIST");
-/// 塊の頭 (名前と大きさ) と、RIFF・LIST の種類の長さ。
-const HEADER_LEN: u32 = 8;
-const TYPE_LEN: u32 = 4;
-/// MMIOINFO の wErrorRet の位置。
-const ERROR_RET_AT: u32 = 12;
 /// 最初の HMMIO と、その次への増え方。
 const FIRST_MMIO: u32 = 0x0000_F001;
 const MMIO_STEP: u32 = 2;
 
-/// 開いたメモリのファイル。
+/// 開いたファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct MemoryFile {
-    /// 呼び手の入れ物。
-    buffer: u32,
-    /// 入れ物の大きさ。
-    size: u32,
-    /// 次に読む位置 (`size` 以下)。
-    at: u32,
+struct Opened {
+    /// 状態。
+    file: File,
+    /// 中身を持つもの。
+    device: Device,
 }
 
 /// プロセスの mmio の状態。
 #[derive(Debug, Default)]
 pub struct Mmio {
     /// 開いたファイル。
-    open: BTreeMap<u32, MemoryFile>,
+    open: BTreeMap<u32, Opened>,
+    /// 据えた手続き。
+    procedures: Procedures,
     /// 次の HMMIO (0 なら [`FIRST_MMIO`])。
     next: u32,
     /// mmio の関数を一度でも呼んだ (初めての呼び出しは最後のエラーを 0 にする。guest/mmiomem.golden の open、
     /// guest/mmiofirst.golden の plain)。
     used: bool,
-    /// 空でない名前を MMIO_TOUPPER で一度でも変えた (初めては最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。
-    /// guest/mmiofirst.golden の upper)。
+    /// 空でない名前を一度でも大文字にした (初めては最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。
+    /// guest/mmiofirst.golden の upper、guest/mmioname.golden の ext.plus)。
     raised: bool,
-}
-
-/// MMCKINFO。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Chunk {
-    /// ckid。
-    pub id: u32,
-    /// cksize。
-    pub size: u32,
-    /// fccType。
-    pub form: u32,
-    /// dwDataOffset。
-    pub offset: u32,
-    /// dwFlags。
-    pub flags: u32,
-}
-
-impl Chunk {
-    /// 5 語からの塊。
-    ///
-    /// # 契約
-    /// - 後: MMCKINFO の欄の順の塊 @kani(winmm_chunk_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn([u32; 5]) -> Chunk)]
-    pub(super) const fn from_words([id, size, form, offset, flags]: [u32; 5]) -> Chunk {
-        Chunk { id, size, form, offset, flags }
-    }
-
-    /// 5 語の形。
-    ///
-    /// # 契約
-    /// - 後: MMCKINFO の欄の順の語 @kani(winmm_chunk_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 5])]
-    pub(super) const fn words(self) -> [u32; 5] {
-        [self.id, self.size, self.form, self.offset, self.flags]
-    }
-}
-
-/// mmioDescend の探し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Find {
-    /// 次の塊。
-    Next,
-    /// 名前の塊 (MMIO_FINDCHUNK)。
-    Named(u32),
-    /// 種類の RIFF か LIST (MMIO_FINDRIFF・MMIO_FINDLIST)。
-    Form {
-        /// RIFF か LIST。
-        id: u32,
-        /// 種類。
-        form: u32,
-    },
-}
-
-impl Find {
-    /// mmioDescend の旗 `flags` と、渡した塊 `wanted` の探し方。
-    ///
-    /// # 契約
-    /// - 拒む: 0・MMIO_FINDCHUNK・MMIO_FINDRIFF・MMIO_FINDLIST の他の旗 (測っていない) なら `None`
-    /// - 後: 0 は次の塊、MMIO_FINDCHUNK は名前 ckid、MMIO_FINDRIFF と MMIO_FINDLIST は種類 fccType の RIFF と LIST @kani(winmm_find_accepts) @test(sake::guests mmiomem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(u32, Chunk) -> Option<Find>)]
-    pub(super) const fn of(flags: u32, wanted: Chunk) -> Option<Find> {
-        match flags {
-            0 => Some(Find::Next),
-            MMIO_FINDCHUNK => Some(Find::Named(wanted.id)),
-            MMIO_FINDRIFF => Some(Find::Form { id: RIFF, form: wanted.form }),
-            MMIO_FINDLIST => Some(Find::Form { id: LIST, form: wanted.form }),
-            _ => None,
-        }
-    }
-
-    /// 名前 `id`・種類 `form` の塊が探すものか。
-    ///
-    /// # 契約
-    /// - 後: 次の塊なら真、名前なら `id` が同じとき、RIFF・LIST なら `id` と `form` が共に同じとき真 @kani(winmm_find_accepts)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32) -> bool)]
-    pub(super) const fn accepts(self, id: u32, form: u32) -> bool {
-        match self {
-            Find::Next => true,
-            Find::Named(wanted) => wanted == id,
-            Find::Form { id: wanted, form: kind } => wanted == id && kind == form,
-        }
-    }
-}
-
-/// 塊の中身の始まり `offset` と大きさ `size` から、塊の後の位置。
-///
-/// # 契約
-/// - 拒む: 偶数に切り上げた大きさ (0xFFFFFFFF は回って 0) を足した位置が 31 ビットを越えれば `None` (guest/mmiomem.golden の up.back・up.large・up.negative)
-/// - 後: `offset` に偶数に切り上げた大きさを足した位置 (walk.odd.ascend・up.odd) @kani(winmm_chunk_end) @test(sake::guests mmiomem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (越えれば拒む)
-#[must_use]
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-pub(super) const fn chunk_end(offset: u32, size: u32) -> Option<u32> {
-    match offset.checked_add(size.wrapping_add(size & 1)) {
-        Some(end) if end <= i32::MAX.cast_unsigned() => Some(end),
-        Some(_) | None => None,
-    }
-}
-
-/// 中身の始まりが `offset` の塊の頭が、親 `parent` の終わりより後ろにあるか。
-///
-/// # 契約
-/// - 後: 頭 (`offset` の 8 バイト前) が親の中身の終わり以後なら真 (guest/mmiomem.golden の bound.6c は真、bound.6d は偽) @kani(winmm_beyond_parent) @test(sake::guests mmiomem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (広い整数で比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(u32, Chunk) -> bool)]
-pub(super) fn beyond_parent(offset: u32, parent: Chunk) -> bool {
-    let start = u64::from(parent.offset).saturating_add(u64::from(HEADER_LEN));
-    u64::from(offset) >= start.saturating_add(u64::from(parent.size))
 }
 
 /// 名前の文字 (`text` の先頭の 4 文字。足りなければ空白) の FOURCC。
@@ -210,7 +108,6 @@ pub(super) fn beyond_parent(offset: u32, parent: Chunk) -> bool {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけを見る)
 #[must_use]
-#[flux_rs::spec(fn(&[u8], bool) -> u32)]
 pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
     let mut code = [b' '; 4];
     for (slot, byte) in code.iter_mut().zip(text) {
@@ -226,7 +123,6 @@ pub(super) fn fourcc(text: &[u8], upper: bool) -> u32 {
 /// - 後: 初めは [`FIRST_MMIO`]、以後は `next`。渡す番号は 0 (NULL) にならず、次の番号はそれより大きい @kani(winmm_mmio_handles)
 ///
 /// 篩型で絞らない: 番号はどの値でも (越えれば拒む)
-#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
 pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
     let handle = if next == 0 { FIRST_MMIO } else { next };
     match handle.checked_add(MMIO_STEP) {
@@ -235,120 +131,15 @@ pub(super) const fn issue(next: u32) -> Option<(u32, u32)> {
     }
 }
 
-/// メモリのファイルとして開ける MMIOINFO (fccIOProc・pIOProc・cchBuffer・pchBuffer) か。
+/// 番号 `handle` が、次の番号が `next` のときに一度渡したものか。
 ///
 /// # 契約
-/// - 後: 'MEM ' で、手続きが無く、入れ物が NULL でなく、大きさが負でなければ真 @kani(winmm_mmio_memory_info)
+/// - 後: 初めの番号から `next` の手前までの、増え方の倍数だけ離れた番号なら真 @kani(winmm_mmio_handles)
 ///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(u32, u32, u32, u32) -> bool)]
-pub(super) const fn in_memory(code: u32, procedure: u32, size: u32, buffer: u32) -> bool {
-    code == MEM && procedure == 0 && buffer != 0 && size.cast_signed() >= 0
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+pub(super) const fn issued(handle: u32, next: u32) -> bool {
+    FIRST_MMIO <= handle && handle < next && handle.wrapping_sub(FIRST_MMIO) & (MMIO_STEP - 1) == 0
 }
-
-impl MemoryFile {
-    /// `count` を求めたときに今の位置から読める長さ。
-    ///
-    /// # 契約
-    /// - 後: 残りと `count` の短い方。負の `count` は 0 (guest/mmiomem.golden の read.minus) @test(sake::guests mmiomem::the_default_host_matches_windows) @kani(winmm_mmio_readable)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (短い方を返すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
-    const fn readable(self, count: u32) -> u32 {
-        let left = self.size.saturating_sub(self.at);
-        if count.cast_signed() < 0 {
-            0
-        } else if count < left {
-            count
-        } else {
-            left
-        }
-    }
-
-    /// 今の位置から `into` に入るだけ読み、位置を進める。
-    ///
-    /// # 契約
-    /// - 拒む: 呼び手の入れ物を読めなければ `api` の `Unsupported`。kome の失敗なら `End`
-    /// - 後: 残りと `into` の短い方だけ先頭から写し、その長さを返す (`into` の残りは変えない) @test(sake::guests mmiomem::the_default_host_matches_windows)
-    /// - 変える: self, env, into
-    /// - 失敗: 変えうる self, env, into — 読む途中で止まる
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (短い方だけ写す)
-    #[flux_rs::spec(fn(&mut Self, ProcessId, &mut Env, &str, &mut [u8]) -> Result<u32, End>)]
-    fn read(&mut self, process: ProcessId, env: &mut Env<'_>, api: &'static str, into: &mut [u8]) -> Result<u32, End> {
-        let count = self.readable(u32::try_from(into.len()).or(Err(state("mmio の読み先の長さ")))?);
-        if let Some(part) = into.get_mut(..crate::guest::host_len(count)) {
-            abi::read_into(process, env, Va::new(self.buffer.wrapping_add(self.at)), part).or_unsupported(api, WinmmCase::UnreadableMemoryFile)?;
-        }
-        self.at = self.at.saturating_add(count);
-        Ok(count)
-    }
-
-    /// 位置 `target` へ移る。
-    ///
-    /// # 契約
-    /// - 後: 入れ物の終わりまでなら移って真、越えれば位置を変えずに偽 (guest/mmiomem.golden の up.ascend・up.read) @test(sake::guests mmiomem::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32) -> bool)]
-    const fn seek(&mut self, target: u32) -> bool {
-        if target > self.size {
-            return false;
-        }
-        self.at = target;
-        true
-    }
-
-    /// 塊の頭を読んで、`find` の塊の中身へ降りる。`chunk` に見つけた塊の欄を書く。
-    ///
-    /// # 契約
-    /// - 拒む: 飛ばす塊の終わりが 31 ビットを越える (測っていない) か、入れ物を読めなければ `Unsupported`
-    /// - 後: 塊の頭を順に読み (途中で切れていれば読めた分だけ欄に書いて MMIOERR_CHUNKNOTFOUND)、中身の始まりを書き、親の終わりより後ろなら MMIOERR_CHUNKNOTFOUND、種類 (RIFF・LIST は次の 4 バイト、他は 0) を書き、探すものなら 0。違えば塊の後へ移り、入れ物の終わりを越えれば MMIOERR_CANNOTSEEK @test(sake::guests mmiomem::the_default_host_matches_windows)
-    /// - 変える: self, env, chunk
-    /// - 失敗: 変えうる self, env, chunk — 途中の塊まで進んで止まる
-    ///
-    /// 篩型で絞らない: 塊の欄はどの値でも (ゲストの入れ物が決める)
-    #[flux_rs::spec(fn(&mut Self, ProcessId, &mut Env, &mut Chunk, Option<Chunk>, Find) -> Result<u32, End>)]
-    fn descend(&mut self, process: ProcessId, env: &mut Env<'_>, chunk: &mut Chunk, parent: Option<Chunk>, find: Find) -> Result<u32, End> {
-        const API: &str = "mmioDescend";
-        loop {
-            let mut header = crate::guest::le_bytes(&[chunk.id, chunk.size]);
-            let count = self.read(process, env, API, &mut header)?;
-            let words = header.as_chunks::<4>().0;
-            chunk.id = words.first().map_or(chunk.id, |word| u32::from_le_bytes(*word));
-            chunk.size = words.get(1).map_or(chunk.size, |word| u32::from_le_bytes(*word));
-            if count < HEADER_LEN {
-                return Ok(MMIOERR_CHUNKNOTFOUND);
-            }
-            chunk.offset = self.at;
-            if parent.is_some_and(|parent| beyond_parent(chunk.offset, parent)) {
-                return Ok(MMIOERR_CHUNKNOTFOUND);
-            }
-            if chunk.id == RIFF || chunk.id == LIST {
-                let mut form = chunk.form.to_le_bytes();
-                let count = self.read(process, env, API, &mut form)?;
-                chunk.form = u32::from_le_bytes(form);
-                if count < TYPE_LEN {
-                    return Ok(MMIOERR_CHUNKNOTFOUND);
-                }
-            } else {
-                chunk.form = 0;
-            }
-            if find.accepts(chunk.id, chunk.form) {
-                return Ok(MMSYSERR_NOERROR);
-            }
-            let end = chunk_end(chunk.offset, chunk.size).ok_or(unsupported(API, WinmmCase::SkippedChunkOutOfRange))?;
-            if !self.seek(end) {
-                return Ok(MMIOERR_CANNOTSEEK);
-            }
-        }
-    }
-}
-
-#[cfg(kani)]
-mod proofs;
 
 /// プロセスで初めての mmio の呼び出しなら、最後のエラーを 0 にする。
 ///
@@ -364,16 +155,49 @@ fn first_use(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
     ctx.set_last_error(WinError::SUCCESS)
 }
 
-/// 開いている `handle` のファイル。
+/// 空でない名前を大文字にする。初めてなら最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。
 ///
 /// # 契約
-/// - 拒む: 開いていない番号 (NULL の答えは関数ごとに呼び手が先に返す) なら `api` の `Unsupported`
-/// - 後: そのファイルの写し @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 拒む: 最後のエラーを書く kome の失敗なら `End`
+/// - 後: 初めてなら最後のエラーが ERROR_SXS_KEY_NOT_FOUND で、以後は変えない @test(sake::guests mmiofirst::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 印を付けた後で最後のエラーを書く途中で止まる
+fn first_raise(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
+    if core::mem::replace(&mut ctx.dll_mut().mmio.raised, true) {
+        return Ok(());
+    }
+    ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)
+}
+
+/// 関数 `api` の引数の番号 `handle` のファイル。
+///
+/// # 契約
+/// - 拒む: 渡したことの無い番号 (Windows では読めない番地になりうる) なら `api` の `Unsupported`
+/// - 後: 開いていればそのファイル。NULL と閉じた番号は `None` @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Winmm, &str, u32) -> Result<MemoryFile, End>)]
-fn opened(winmm: &Winmm, api: &'static str, handle: u32) -> Result<MemoryFile, End> {
-    winmm.mmio.open.get(&handle).copied().ok_or(unsupported(api, WinmmCase::UnopenedMmio))
+fn opened(winmm: &Winmm, api: &'static str, handle: u32) -> Result<Option<Opened>, End> {
+    let found = winmm.mmio.open.get(&handle).copied();
+    if found.is_none() && handle != 0 && !issued(handle, winmm.mmio.next) {
+        return Err(unsupported(api, WinmmCase::UnopenedMmio));
+    }
+    Ok(found)
+}
+
+/// 開いた `handle` のファイルで関数 `operation` を進め始める。
+///
+/// # 契約
+/// - 拒む: [`opened`] と [`advance`] の拒むもの
+/// - 後: 開いていなければ `absent`、他は [`advance`] の答え @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32, Operation) -> Result<Reply, End>)]
+fn begin(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, handle: u32, absent: u32, operation: Operation) -> Result<Reply, End> {
+    first_use(ctx)?;
+    let Some(Opened { file, device }) = opened(ctx.dll(), api, handle)? else { return Ok(Reply::Return(absent)) };
+    advance(ctx, Job { api, handle, device, operation, start: file, past: Vec::new(), name: Vec::new(), asked: None, waiting: None })
 }
 
 /// MMCKINFO を読む。
@@ -381,175 +205,473 @@ fn opened(winmm: &Winmm, api: &'static str, handle: u32) -> Result<MemoryFile, E
 /// # 契約
 /// - 拒む: 読めなければ `api` の `Unsupported`。kome の失敗なら `End`
 /// - 後: `addr` の MMCKINFO @test(sake::guests mmiomem::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる
+/// - 変える: なし
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32) -> Result<Chunk, End>)]
-fn read_chunk(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<Chunk, End> {
-    read_words::<5>(process, env, addr)?.map(Chunk::from_words).ok_or(unsupported(api, WinmmCase::UnreadableChunkInfo))
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Chunk, End>)]
+fn read_chunk(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Result<Chunk, End> {
+    read_words::<5>(ctx.process(), ctx.env(), addr)?.map(Chunk::from_words).ok_or(unsupported(api, WinmmCase::UnreadableChunkInfo))
 }
 
+/// MMIOINFO を読む。
+///
 /// # 契約
-/// - 拒む: 名前の指定、0 (MMIO_READ) 以外の旗、NULL か読めないか書けない MMIOINFO、fccIOProc が 'MEM ' でないか手続きを渡したもの、入れ物が NULL か大きさが負のもの、HMMIO の値を使い切ると `Unsupported`
-/// - 後: 呼び手の入れ物を読むファイルを開き、wErrorRet を 0 にして HMMIO を返す。MMIOINFO の他の欄は変えない。プロセスで初めての mmio の呼び出しだけが最後のエラーを 0 にする @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 拒む: 読めなければ `api` の `Unsupported`。kome の失敗なら `End`
+/// - 後: `addr` の MMIOINFO @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<File, End>)]
+fn read_info(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Result<File, End> {
+    read_words::<INFO_WORDS>(ctx.process(), ctx.env(), addr)?.map(File::from_words).ok_or(unsupported(api, WinmmCase::UnreadableMmioInfo))
+}
+
+/// winmm の中の手続きの番地 ('MEM ' か、他は 'DOS ')。
+///
+/// # 契約
+/// - 拒む: 境界の入口が尽きたら `Unsupported`
+/// - 後: 符号ごとに一つの、NULL でない番地 @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — wErrorRet を書いた後で最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: 符号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<u32, End>)]
+fn built_in(ctx: &mut Ctx<'_, '_, Winmm>, code: u32) -> Result<u32, End> {
+    needs::entry(ctx, Entry::Procedure(if code == MEMORY { "mmioMemIOProc" } else { "mmioDOSIOProc" }))
+}
+
+/// 開くファイル `file` と名前 `name` の、中身を持つものを決める。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けないか境界の入口が尽きれば `End`。ASCII でない拡張子は `NonAsciiFourcc`、拡張子が 'MEM ' か 'DOS ' になる名前 (Windows で測っていない) は `OtherMmioOpen`
+/// - 後: 渡された手続き、符号の手続き (据えたものが先、次に 'MEM ' と 'DOS ')、名前の `+` の前の拡張子の手続き、どれも無ければ (据えていない符号も) kernel32 のファイル。決めた手続きと、渡されなかった符号を `file` に置く @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows)
+/// - 変える: ctx, file
+/// - 失敗: 変えうる ctx, file — 符号を置いた後で止まる
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &mut File, &[u8]) -> Result<Device, End>)]
+fn choose(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, file: &mut File, name: &[u8]) -> Result<Device, End> {
+    if file.procedure != 0 {
+        return Ok(Device::Guest(file.procedure));
+    }
+    if file.code == 0 {
+        file.code = DISK;
+        if let Some(extension) = extension(name) {
+            if !extension.is_ascii() {
+                return Err(unsupported(api, WinmmCase::NonAsciiFourcc));
+            }
+            first_raise(ctx)?;
+            let code = fourcc(extension, true);
+            if code == MEMORY || code == DISK {
+                return Err(unsupported(api, WinmmCase::OtherMmioOpen));
+            }
+            if ctx.dll().mmio.procedures.find(code).is_some() {
+                file.code = code;
+            }
+        }
+    }
+    if let Some(procedure) = ctx.dll().mmio.procedures.find(file.code) {
+        file.procedure = procedure;
+        return Ok(Device::Guest(procedure));
+    }
+    file.procedure = built_in(ctx, file.code)?;
+    Ok(if file.code == MEMORY { Device::Memory } else { Device::Disk })
+}
+
+/// mmioOpenA (`wide` でない) と mmioOpenW の処理。
+///
+/// # 契約
+/// - 拒む: 測っていない旗は `OtherMmioFlags`、読めない MMIOINFO、[`choose`] の拒むもの、調べる・消す・完全な名前にする旗のメモリのファイルは `OtherMmioOpen`、HMMIO の値を使い切ると `Unsupported`。[`advance`] の拒むもの
+/// - 後: 手続きを決めて開く。読めない名前は access violation @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows) @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_open_a(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "mmioOpenA";
-    if name != 0 || flags != 0 {
-        return Err(unsupported(API, WinmmCase::OtherMmioOpen));
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, bool, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info, flags): (Va, Va, Flags)) -> Result<Reply, End> {
+    /// 測った旗: 読み書き・作る・共有の仕方・完全な名前にする・消す・調べる・入れ物の確保。
+    const MEASURED: u32 = 0x3 | 0x1000 | 0x70 | ASKING | ALLOCATED;
+    if flags.0 & !MEASURED != 0 {
+        return Err(unsupported(api, WinmmCase::OtherMmioFlags));
     }
     first_use(ctx)?;
-    let (winmm, core, env) = ctx.parts();
-    // MMIOINFO の dwFlags・fccIOProc・pIOProc・wErrorRet・htask・cchBuffer・pchBuffer。
-    let Some([_, code, proc_addr, _, _, size, buffer]) = read_words::<7>(core.process, env, info)? else {
-        return Err(unsupported(API, WinmmCase::UnreadableMmioInfo));
+    let mut file = if info.get() == 0 { File::from_words([0; INFO_WORDS]) } else { read_info(ctx, api, info.get())? };
+    file.flags = flags.0;
+    file.buffer_at = 0;
+    file.disk_at = 0;
+    let read = if name.get() == 0 {
+        Ok(Vec::new())
+    } else if wide {
+        needs::read_wide_name(ctx, api, name.get())?
+    } else {
+        let at = ctx.at();
+        crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, api, name.get())?
     };
-    if !in_memory(code, proc_addr, size, buffer) {
-        return Err(unsupported(API, WinmmCase::OtherMmioOpen));
+    let text = match read {
+        Ok(text) => text,
+        Err(raised) => return Ok(raised),
+    };
+    let device = choose(ctx, api, &mut file, &text)?;
+    if device == Device::Memory && flags.0 & ASKING != 0 {
+        return Err(unsupported(api, WinmmCase::OtherMmioOpen));
     }
-    let mmio = &mut winmm.mmio;
-    let (handle, next) = issue(mmio.next).ok_or(unsupported(API, WinmmCase::MmioHandlesExhausted))?;
-    if !write_word(core.process, env, info.wrapping_add(ERROR_RET_AT), 0)? {
-        return Err(unsupported(API, WinmmCase::UnwritableMmioInfo));
-    }
+    let mmio = &mut ctx.dll_mut().mmio;
+    let (handle, next) = issue(mmio.next).ok_or(unsupported(api, WinmmCase::MmioHandlesExhausted))?;
     mmio.next = next;
-    mmio.open.insert(handle, MemoryFile { buffer, size, at: 0 });
-    Ok(Reply::Return(handle))
+    let asked = Some(Asked { info: info.get(), name: name.get(), wide });
+    advance(ctx, Job { api, handle, device, operation: Operation::Open { named: name.get() != 0 }, start: file, past: Vec::new(), name: text, asked, waiting: None })
 }
 
 /// # 契約
-/// - 拒む: 0 以外の旗、NULL でない開いていない番号は `Unsupported`
-/// - 後: 開いたファイルを閉じて 0。NULL は MMSYSERR_INVALHANDLE。最後のエラーは [`first_use`] の他は変えない @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 拒む: [`open`] の拒むもの
+/// - 後: ANSI の名前の [`open`] @test(sake::guests mmiofile::the_default_host_matches_windows) @test(sake::guests mmiomem::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn mmio_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_open_a(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (Va, Va, Flags)) -> Result<Reply, End> {
+    open(ctx, "mmioOpenA", false, (name, info, flags))
+}
+
+/// # 契約
+/// - 拒む: [`open`] の拒むもの
+/// - 後: UTF-16 の名前の [`open`]。名前は ANSI にして、手続きにも ANSI で渡す @test(sake::guests mmiowide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_open_w(ctx: &mut Ctx<'_, '_, Winmm>, (name, info, flags): (Va, Va, Flags)) -> Result<Reply, End> {
+    open(ctx, "mmioOpenW", true, (name, info, flags))
+}
+
+/// # 契約
+/// - 拒む: 0・MMIO_FHOPEN 以外の旗、[`begin`] の拒むものは `Unsupported`
+/// - 後: 書き出して閉じ、0。NULL と閉じた番号は 5。書き出せないか手続きが断れば、その答えでファイルは開いたまま @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiofile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Flags)) -> Result<Reply, End>)]
+fn mmio_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (MmioHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioClose";
-    if flags != 0 {
+    const MMIO_FHOPEN: u32 = 0x10;
+    if flags.0 & !MMIO_FHOPEN != 0 {
+        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
+    }
+    begin(ctx, API, handle.0, INVALID_HANDLE, Operation::Close { flags: flags.0 })
+}
+
+/// # 契約
+/// - 拒む: [`begin`] の拒むもの
+/// - 後: 読んだ数。NULL と閉じた番号は -1 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, DataLength)) -> Result<Reply, End>)]
+fn mmio_read(ctx: &mut Ctx<'_, '_, Winmm>, (handle, to, count): (MmioHandle, Va, DataLength)) -> Result<Reply, End> {
+    begin(ctx, "mmioRead", handle.0, FAILED, Operation::Read { to: to.get(), count: count.0 })
+}
+
+/// # 契約
+/// - 拒む: [`begin`] の拒むもの
+/// - 後: 書いた数。NULL と閉じた番号は -1 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, DataLength)) -> Result<Reply, End>)]
+fn mmio_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, from, count): (MmioHandle, Va, DataLength)) -> Result<Reply, End> {
+    begin(ctx, "mmioWrite", handle.0, FAILED, Operation::Write { from: from.get(), count: count.0 })
+}
+
+/// # 契約
+/// - 拒む: [`begin`] の拒むもの
+/// - 後: 新しい位置。NULL と閉じた番号は -1 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Offset, SeekOrigin)) -> Result<Reply, End>)]
+fn mmio_seek(ctx: &mut Ctx<'_, '_, Winmm>, (handle, offset, origin): (MmioHandle, Offset, SeekOrigin)) -> Result<Reply, End> {
+    begin(ctx, "mmioSeek", handle.0, FAILED, Operation::Seek { offset: offset.0, origin: origin.0 })
+}
+
+/// # 契約
+/// - 拒む: 0 でない旗、[`opened`] の拒むもの、書けない MMIOINFO は `Unsupported`
+/// - 後: ファイルの状態を MMIOINFO に書いて 0。NULL と閉じた番号は何も書かずに 5 @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_get_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
+    const API: &str = "mmioGetInfo";
+    if flags.0 != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
     first_use(ctx)?;
-    if handle == 0 {
-        return Ok(Reply::Return(MMSYSERR_INVALHANDLE));
-    }
-    opened(ctx.dll(), API, handle)?;
-    ctx.dll_mut().mmio.open.remove(&handle);
-    Ok(Reply::Return(MMSYSERR_NOERROR))
+    let Some(found) = opened(ctx.dll(), API, handle.0)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let words = crate::guest::le_bytes(&found.file.words(handle.0));
+    abi::write_bytes(ctx.process(), ctx.env(), info, &words).or_unsupported(API, WinmmCase::UnwritableMmioInfo)?;
+    Ok(Reply::Return(DONE))
 }
 
 /// # 契約
-/// - 拒む: NULL でない開いていない番号、読めない入れ物、書けない読み先は `Unsupported`
-/// - 後: 今の位置から残りと `count` の短い方だけ写し、位置を進めてその長さを返す。負の数は何も読まずに 0、NULL の番号は -1。最後のエラーは [`first_use`] の他は変えない @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 拒む: 0 でない旗、[`opened`] の拒むもの、読めない MMIOINFO は `Unsupported`
+/// - 後: 呼び手の進めた欄 ([`File::take`]) を取り込んで 0。NULL と閉じた番号は 5 @test(sake::guests mmiowrite::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_read(ctx: &mut Ctx<'_, '_, Winmm>, (handle, out, count): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "mmioRead";
-    first_use(ctx)?;
-    if handle == 0 {
-        return Ok(Reply::Return(u32::MAX));
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_set_info(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
+    const API: &str = "mmioSetInfo";
+    if flags.0 != 0 {
+        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    let mut file = opened(ctx.dll(), API, handle)?;
-    let mut bytes = vec![0u8; crate::guest::host_len(file.readable(count))];
-    let (winmm, core, env) = ctx.parts();
-    let read = file.read(core.process, env, API, &mut bytes)?;
-    abi::write_bytes(core.process, env, Va::new(out), &bytes).or_unsupported(API, WinmmCase::UnwritableBuffer)?;
-    winmm.mmio.open.insert(handle, file);
-    Ok(Reply::Return(read))
+    first_use(ctx)?;
+    let Some(mut found) = opened(ctx.dll(), API, handle.0)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let given = read_info(ctx, API, info.get())?;
+    found.file.take(&given);
+    ctx.dll_mut().mmio.open.insert(handle.0, found);
+    Ok(Reply::Return(DONE))
 }
 
 /// # 契約
-/// - 拒む: NULL でない開いていない番号、[`Find::of`] の拒む旗、親と同じ塊、読めないか書けない MMCKINFO、[`MemoryFile::descend`] の拒むものは `Unsupported`
-/// - 後: dwFlags を 0 にし、[`MemoryFile::descend`] の答えと塊の欄を書く。NULL の番号は dwFlags だけを 0 にして 0x102。最後のエラーは [`first_use`] の他は変えない @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 拒む: [`begin`] の拒むもの
+/// - 後: 入れ物を替えて 0 (旗は見ない)。NULL と閉じた番号は 5 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 塊の欄を書く途中で止まる
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_descend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, parent, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "mmioDescend";
-    if info == parent {
-        return Err(unsupported(API, WinmmCase::ChunkIsItsParent));
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn mmio_set_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (handle, buffer, size, _flags): (MmioHandle, Va, DataLength, Flags)) -> Result<Reply, End> {
+    begin(ctx, "mmioSetBuffer", handle.0, INVALID_HANDLE, Operation::SetBuffer { buffer: buffer.get(), size: size.0 })
+}
+
+/// # 契約
+/// - 拒む: 0・MMIO_EMPTYBUF 以外の旗、[`begin`] の拒むものは `Unsupported`
+/// - 後: 書き出して 0 か 0x106。NULL と閉じた番号は 5 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Flags)) -> Result<Reply, End>)]
+fn mmio_flush(ctx: &mut Ctx<'_, '_, Winmm>, (handle, flags): (MmioHandle, Flags)) -> Result<Reply, End> {
+    const API: &str = "mmioFlush";
+    const MMIO_EMPTYBUF: u32 = 0x10;
+    if flags.0 & !MMIO_EMPTYBUF != 0 {
+        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
+    begin(ctx, API, handle.0, INVALID_HANDLE, Operation::Flush { flags: flags.0 })
+}
+
+/// # 契約
+/// - 拒む: 読み書きの指定 (下の 2 ビット) 以外の旗、読めない MMIOINFO、[`begin`] の拒むものは `Unsupported`
+/// - 後: 入れ物を先へ進めて 0 か mmio のエラー。NULL と閉じた番号は 5 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_advance(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
+    const API: &str = "mmioAdvance";
+    /// 読み書きの指定の欄 (MMIO_READ・MMIO_WRITE・MMIO_READWRITE と 3)。
+    const MMIO_RWMODE: u32 = 3;
+    if flags.0 > MMIO_RWMODE {
+        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
+    }
+    let given = if info.get() == 0 { None } else { Some((info.get(), read_info(ctx, API, info.get())?)) };
+    begin(ctx, API, handle.0, INVALID_HANDLE, Operation::Advance { given, flags: flags.0 })
+}
+
+/// mmioInstallIOProcA と mmioInstallIOProcW の処理 (手続きの表は一つ)。
+///
+/// # 契約
+/// - 拒む: 測っていない旗は `OtherMmioFlags`。境界の入口が尽きたら `Unsupported`
+/// - 後: 据えれば渡した手続き (NULL は据えずに NULL)、外せば外した手続き、探せば新しい手続きか winmm の中の 'DOS '・'MEM ' の手続き、無ければ NULL @test(sake::guests mmioproc::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (Fourcc, Va, Flags)) -> Result<Reply, End>)]
+fn install(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (code, procedure, flags): (Fourcc, Va, Flags)) -> Result<Reply, End> {
+    let request = Request::of(flags.0).ok_or(unsupported(api, WinmmCase::OtherMmioFlags))?;
     first_use(ctx)?;
-    let file = if handle == 0 { None } else { Some(opened(ctx.dll(), API, handle)?) };
-    let (winmm, core, env) = ctx.parts();
-    let mut chunk = read_chunk(core.process, env, API, info)?;
-    let find = Find::of(flags, chunk).ok_or(unsupported(API, WinmmCase::OtherMmioFlags))?;
-    let parent = if parent == 0 { None } else { Some(read_chunk(core.process, env, API, parent)?) };
-    chunk.flags = 0;
-    let answer = match file {
-        None => DESCEND_INVALID_HANDLE,
-        Some(mut file) => {
-            let answer = file.descend(core.process, env, &mut chunk, parent, find)?;
-            winmm.mmio.open.insert(handle, file);
-            answer
+    let procedures = &mut ctx.dll_mut().mmio.procedures;
+    let answer = match request {
+        Request::Nothing => 0,
+        Request::Install => {
+            if procedure.get() != 0 {
+                procedures.install(code.0, procedure.get());
+            }
+            procedure.get()
         }
+        Request::Remove => procedures.remove(code.0).unwrap_or(0),
+        Request::Find => match procedures.find(code.0) {
+            Some(found) => found,
+            None if code.0 == DISK || code.0 == MEMORY => built_in(ctx, code.0)?,
+            None => 0,
+        },
     };
-    abi::write_bytes(core.process, env, Va::new(info), &crate::guest::le_bytes(&chunk.words())).or_unsupported(API, WinmmCase::UnwritableChunkInfo)?;
     Ok(Reply::Return(answer))
 }
 
 /// # 契約
-/// - 拒む: 0 以外の旗、開いていない番号 (NULL を含む)、読めない MMCKINFO は `Unsupported`
-/// - 後: 塊の後の位置 ([`chunk_end`]) へ移って 0。31 ビットを越えれば 0x110、入れ物の終わりを越えれば MMIOERR_CANNOTSEEK で、どちらも位置を変えない。MMCKINFO は変えない。最後のエラーは [`first_use`] の他は変えない @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 拒む: [`install`] の拒むもの
+/// - 後: [`install`] の答え @test(sake::guests mmioproc::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書くか塊を読む途中で止まる
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn mmio_ascend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "mmioAscend";
-    if flags != 0 {
-        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
-    }
-    first_use(ctx)?;
-    let mut file = opened(ctx.dll(), API, handle)?;
-    let (winmm, core, env) = ctx.parts();
-    let chunk = read_chunk(core.process, env, API, info)?;
-    let Some(end) = chunk_end(chunk.offset, chunk.size) else { return Ok(Reply::Return(ASCEND_OUT_OF_RANGE)) };
-    if !file.seek(end) {
-        return Ok(Reply::Return(MMIOERR_CANNOTSEEK));
-    }
-    winmm.mmio.open.insert(handle, file);
-    Ok(Reply::Return(MMSYSERR_NOERROR))
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Fourcc, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_install_io_proc_a(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags): (Fourcc, Va, Flags)) -> Result<Reply, End> {
+    install(ctx, "mmioInstallIOProcA", (code, procedure, flags))
 }
 
 /// # 契約
-/// - 拒む: 0・MMIO_TOUPPER 以外の旗、NULL か読めないか MAX_PATH を超える名前、ASCII でない名前は `Unsupported`
-/// - 後: [`fourcc`]。最後のエラーは、[`first_use`] と、プロセスで初めて空でない名前を MMIO_TOUPPER で変えるときに ERROR_SXS_KEY_NOT_FOUND にする他は変えない @test(sake::guests mmiofirst::the_default_host_matches_windows) @test(sake::guests mmiomem::the_default_host_matches_windows)
+/// - 拒む: [`install`] の拒むもの
+/// - 後: [`install`] の答え @test(sake::guests mmiowide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Fourcc, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_install_io_proc_w(ctx: &mut Ctx<'_, '_, Winmm>, (code, procedure, flags): (Fourcc, Va, Flags)) -> Result<Reply, End> {
+    install(ctx, "mmioInstallIOProcW", (code, procedure, flags))
+}
+
+/// # 契約
+/// - 拒む: 開いていない番号 (NULL の答えは測っていない)、[`begin`] の拒むものは `Unsupported`
+/// - 後: 手続きの答え @test(sake::guests mmioproc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, MessageNumber, Param, Param)) -> Result<Reply, End>)]
+fn mmio_send_message(ctx: &mut Ctx<'_, '_, Winmm>, (handle, message, first, second): (MmioHandle, MessageNumber, Param, Param)) -> Result<Reply, End> {
+    const API: &str = "mmioSendMessage";
+    if opened(ctx.dll(), API, handle.0)?.is_none() {
+        return Err(unsupported(API, WinmmCase::UnopenedMmio));
+    }
+    begin(ctx, API, handle.0, 0, Operation::Send { message: message.0, first: first.0, second: second.0 })
+}
+
+/// # 契約
+/// - 拒む: [`Find::of`] の拒む旗、親と同じ塊、読めないか書けない MMCKINFO、[`begin`] の拒むものは `Unsupported`
+/// - 後: dwFlags を 0 にして降り、0 か mmio のエラー。NULL と閉じた番号は dwFlags だけを 0 にして 0x102 @test(sake::guests mmiomem::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_descend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, parent, flags): (MmioHandle, Va, Va, Flags)) -> Result<Reply, End> {
+    const API: &str = "mmioDescend";
+    if info == parent {
+        return Err(unsupported(API, WinmmCase::ChunkIsItsParent));
+    }
+    let find = Find::of(flags.0, read_chunk(ctx, API, info.get())?).ok_or(unsupported(API, WinmmCase::OtherMmioFlags))?;
+    let parent = if parent.get() == 0 { None } else { Some(read_chunk(ctx, API, parent.get())?) };
+    if !write_word(ctx.process(), ctx.env(), info.wrapping_add(FLAGS_AT).get(), 0)? {
+        return Err(unsupported(API, WinmmCase::UnwritableChunkInfo));
+    }
+    begin(ctx, API, handle.0, DESCEND_INVALID_HANDLE, Operation::Descend { at: info.get(), parent, find })
+}
+
+/// # 契約
+/// - 拒む: 0 でない旗、読めない MMCKINFO、[`begin`] の拒むものは `Unsupported`
+/// - 後: 塊の後へ動くか、作った塊の大きさを書いて 0。NULL と閉じた番号は 0x107 @test(sake::guests mmiomem::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_ascend(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
+    const API: &str = "mmioAscend";
+    if flags.0 != 0 {
+        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
+    }
+    let chunk = read_chunk(ctx, API, info.get())?;
+    begin(ctx, API, handle.0, CHUNK_INVALID_HANDLE, Operation::Ascend { at: info.get(), chunk })
+}
+
+/// # 契約
+/// - 拒む: [`begin`] の拒むもの
+/// - 後: 塊の頭を書いて 0 か mmio のエラー。NULL と閉じた番号は 0x107 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (MmioHandle, Va, Flags)) -> Result<Reply, End>)]
+fn mmio_create_chunk(ctx: &mut Ctx<'_, '_, Winmm>, (handle, info, flags): (MmioHandle, Va, Flags)) -> Result<Reply, End> {
+    begin(ctx, "mmioCreateChunk", handle.0, CHUNK_INVALID_HANDLE, Operation::CreateChunk { at: info.get(), flags: flags.0 })
+}
+
+/// 名前 `text` の FOURCC を答える (mmioStringToFOURCCA と mmioStringToFOURCCW)。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: [`fourcc`]。大文字にする空でない名前なら [`first_raise`] @test(sake::guests mmiofirst::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
+/// 篩型で絞らない: 切れ端はどの長さでも (先頭だけを見る)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &[u8], bool) -> Result<Reply, End>)]
+fn answer_fourcc(ctx: &mut Ctx<'_, '_, Winmm>, text: &[u8], upper: bool) -> Result<Reply, End> {
+    if upper && !text.is_empty() {
+        first_raise(ctx)?;
+    }
+    Ok(Reply::Return(fourcc(text, upper)))
+}
+
+/// # 契約
+/// - 拒む: 0・MMIO_TOUPPER 以外の旗、NULL か MAX_PATH を超える名前、ASCII でない名前は `Unsupported`
+/// - 後: [`answer_fourcc`] の答え。読めない名前は access violation @test(sake::guests mmiofirst::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32)) -> Result<Reply, End>)]
-fn mmio_string_to_fourcc_a(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Flags)) -> Result<Reply, End>)]
+fn mmio_string_to_fourcc_a(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "mmioStringToFOURCCA";
-    if flags & !MMIO_TOUPPER != 0 {
+    if flags.0 & !MMIO_TOUPPER != 0 {
         return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    let upper = flags != 0;
+    let upper = flags.0 != 0;
     first_use(ctx)?;
     let at = ctx.at();
-    let (_, core, env) = ctx.parts();
-    let text = match crate::win::kernel32::folders::read_name(core.process, env, at, API, text)? {
+    let text = match crate::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, API, text.get())? {
         Ok(text) => text,
-        Err(reply) => return Ok(reply),
+        Err(raised) => return Ok(raised),
     };
     if !text.is_ascii() {
         return Err(unsupported(API, WinmmCase::NonAsciiFourcc));
     }
-    if upper && !text.is_empty() && !core::mem::replace(&mut ctx.dll_mut().mmio.raised, true) {
-        ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
+    answer_fourcc(ctx, &text, upper)
+}
+
+/// # 契約
+/// - 拒む: 0・MMIO_TOUPPER 以外の旗、NULL か MAX_PATH を超える名前、ANSI にできない名前、大文字にする ASCII でない名前は `Unsupported`
+/// - 後: [`answer_fourcc`] の答え (名前は ANSI にしてから見る)。読めない名前は access violation @test(sake::guests mmiowrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Flags)) -> Result<Reply, End>)]
+fn mmio_string_to_fourcc_w(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (Va, Flags)) -> Result<Reply, End> {
+    const API: &str = "mmioStringToFOURCCW";
+    if flags.0 & !MMIO_TOUPPER != 0 {
+        return Err(unsupported(API, WinmmCase::OtherMmioFlags));
     }
-    Ok(Reply::Return(fourcc(&text, upper)))
+    let upper = flags.0 != 0;
+    first_use(ctx)?;
+    let text = match needs::read_wide_name(ctx, API, text.get())? {
+        Ok(text) => text,
+        Err(raised) => return Ok(raised),
+    };
+    if upper && !text.is_ascii() {
+        return Err(unsupported(API, WinmmCase::NonAsciiFourcc));
+    }
+    answer_fourcc(ctx, &text, upper)
 }

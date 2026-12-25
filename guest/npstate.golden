@@ -1,0 +1,404 @@
+== bytes
+listening
+ peek: ok=0 error=230 count=kept available=kept left=kept [........]
+ read: ok=0 error=536 count=0 [........]
+ read none: ok=0 error=536 count=0 []
+ write: ok=0 error=536 count=0
+ write none: ok=0 error=536 count=0
+listening.state: ok=1 error=kept flags=1 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=0 error=87
+listening.flush: ok=1 error=kept
+connected.connect: ok=0 error=535
+connected.connect again: ok=0 error=535
+connected.client connect: ok=0 error=1
+connected.client disconnect: ok=0 error=1
+connected.flush: ok=1 error=kept
+connected.peek: ok=1 error=kept count=0 available=0 left=0 [........]
+connected.server write: ok=1 error=kept count=5
+connected.client write: ok=1 error=kept count=3
+connected.server peek: ok=1 error=kept count=3 available=3 left=-3 [678.....]
+connected.client peek: ok=1 error=kept count=2 available=5 left=-2 [12]
+connected.server read: ok=1 error=kept count=3 [678.....]
+connected.client read: ok=1 error=kept count=2 [12]
+connected.client read rest: ok=1 error=kept count=3 [345.....]
+closing.client write: ok=1 error=kept count=4
+closing.server write: ok=1 error=kept count=4
+closing.connect: ok=0 error=232
+closing.state: ok=1 error=kept flags=1 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=0 error=87
+closing.peek: ok=1 error=kept count=2 available=4 left=-2 [le]
+closing.read none: ok=1 error=kept count=0 []
+closing.read: ok=1 error=kept count=2 [le]
+closing.read rest: ok=1 error=kept count=2 [ft......]
+closed
+ peek: ok=0 error=109 count=kept available=kept left=kept [........]
+ read: ok=0 error=109 count=0 [........]
+ read none: ok=0 error=109 count=0 []
+ write: ok=0 error=232 count=0
+ write none: ok=0 error=232 count=0
+closed.flush: ok=1 error=kept
+closed.connect: ok=0 error=232
+client failed: ok=0 error=231
+closed.disconnect: ok=1 error=kept
+disconnected
+ peek: ok=0 error=230 count=kept available=kept left=kept [........]
+ read: ok=0 error=233 count=0 [........]
+ read none: ok=0 error=233 count=0 []
+ write: ok=0 error=233 count=0
+ write none: ok=0 error=233 count=0
+disconnected.state: ok=1 error=kept flags=1 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=0 error=87
+disconnected.flush: ok=1 error=kept
+disconnected.disconnect: ok=0 error=233
+client failed: ok=0 error=231
+again.connect: waits
+again.connected: ok=1 error=kept
+cut.server write: ok=1 error=kept count=6
+cut.client write: ok=1 error=kept count=4
+cut.disconnect: ok=1 error=kept
+cut.client
+ peek: ok=0 error=233 count=kept available=kept left=kept [........]
+ read: ok=0 error=233 count=0 [........]
+ read none: ok=0 error=233 count=0 []
+ write: ok=0 error=233 count=0
+ write none: ok=0 error=233 count=0
+cut.client state: ok=0 error=233 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=233 mode=kept instances=kept
+  set nowait: ok=0 error=233
+  set wait: ok=0 error=233
+  set message: ok=0 error=233
+cut.client flush: ok=0 error=233
+cut.client disconnect: ok=0 error=233
+cut.client connect: ok=0 error=1
+next.connect: waits
+next.connected: ok=1 error=kept
+next.disconnect: ok=1 error=kept
+brief.connect: waits
+brief.write: ok=1 error=kept count=3
+brief.connected: ok=1 error=kept
+brief.read: ok=1 error=kept count=3 [bye.....]
+brief.end: ok=0 error=109 count=0 [........]
+brief.disconnect: ok=1 error=kept
+server gone.write: ok=1 error=kept count=4
+server gone.state: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=0
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=0 error=87
+server gone.bytes: ok=1 error=kept
+server gone.peek: ok=1 error=kept count=4 available=4 left=-4 [last....]
+server gone.client write: ok=0 error=232 count=0
+server gone.read: ok=1 error=kept count=4 [last....]
+server gone.end
+ peek: ok=0 error=109 count=kept available=kept left=kept [........]
+ read: ok=0 error=109 count=0 [........]
+ read none: ok=0 error=109 count=0 []
+ write: ok=0 error=232 count=0
+ write none: ok=0 error=232 count=0
+server gone.flush: ok=1 error=kept
+== messages
+listening
+ peek: ok=0 error=230 count=kept available=kept left=kept [........]
+ read: ok=0 error=536 count=0 [........]
+ read none: ok=0 error=536 count=0 []
+ write: ok=0 error=536 count=0
+ write none: ok=0 error=536 count=0
+listening.state: ok=1 error=kept flags=5 out=64 in=64 most=1
+  state: ok=1 error=kept mode=2 instances=1
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=1 error=kept
+listening.flush: ok=1 error=kept
+connected.connect: ok=0 error=535
+connected.connect again: ok=0 error=535
+connected.client connect: ok=0 error=1
+connected.client disconnect: ok=0 error=1
+connected.flush: ok=1 error=kept
+connected.peek: ok=1 error=kept count=0 available=0 left=0 [........]
+connected.server write: ok=1 error=kept count=5
+connected.client write: ok=1 error=kept count=3
+connected.server peek: ok=1 error=kept count=3 available=3 left=0 [678.....]
+connected.client peek: ok=1 error=kept count=2 available=5 left=3 [12]
+connected.server read: ok=1 error=kept count=3 [678.....]
+connected.client read: ok=1 error=kept count=2 [12]
+connected.client read rest: ok=1 error=kept count=3 [345.....]
+closing.client write: ok=1 error=kept count=4
+closing.server write: ok=1 error=kept count=4
+closing.connect: ok=0 error=232
+closing.state: ok=1 error=kept flags=5 out=64 in=64 most=1
+  state: ok=1 error=kept mode=2 instances=1
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=1 error=kept
+closing.peek: ok=1 error=kept count=2 available=4 left=2 [le]
+closing.read none: ok=0 error=234 count=0 []
+closing.read: ok=0 error=234 count=2 [le]
+closing.read rest: ok=1 error=kept count=2 [ft......]
+closed
+ peek: ok=0 error=109 count=kept available=kept left=kept [........]
+ read: ok=0 error=109 count=0 [........]
+ read none: ok=0 error=109 count=0 []
+ write: ok=0 error=232 count=0
+ write none: ok=0 error=232 count=0
+closed.flush: ok=1 error=kept
+closed.connect: ok=0 error=232
+client failed: ok=0 error=231
+closed.disconnect: ok=1 error=kept
+disconnected
+ peek: ok=0 error=230 count=kept available=kept left=kept [........]
+ read: ok=0 error=233 count=0 [........]
+ read none: ok=0 error=233 count=0 []
+ write: ok=0 error=233 count=0
+ write none: ok=0 error=233 count=0
+disconnected.state: ok=1 error=kept flags=5 out=64 in=64 most=1
+  state: ok=1 error=kept mode=2 instances=1
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=1 error=kept
+disconnected.flush: ok=1 error=kept
+disconnected.disconnect: ok=0 error=233
+client failed: ok=0 error=231
+again.connect: waits
+again.connected: ok=1 error=kept
+cut.server write: ok=1 error=kept count=6
+cut.client write: ok=1 error=kept count=4
+cut.disconnect: ok=1 error=kept
+cut.client
+ peek: ok=0 error=233 count=kept available=kept left=kept [........]
+ read: ok=0 error=233 count=0 [........]
+ read none: ok=0 error=233 count=0 []
+ write: ok=0 error=233 count=0
+ write none: ok=0 error=233 count=0
+cut.client state: ok=0 error=233 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=233 mode=kept instances=kept
+  set nowait: ok=0 error=233
+  set wait: ok=0 error=233
+  set message: ok=0 error=233
+cut.client flush: ok=0 error=233
+cut.client disconnect: ok=0 error=233
+cut.client connect: ok=0 error=1
+next.connect: waits
+next.connected: ok=1 error=kept
+next.disconnect: ok=1 error=kept
+brief.connect: waits
+brief.write: ok=1 error=kept count=3
+brief.connected: ok=1 error=kept
+brief.read: ok=1 error=kept count=3 [bye.....]
+brief.end: ok=0 error=109 count=0 [........]
+brief.disconnect: ok=1 error=kept
+server gone.write: ok=1 error=kept count=4
+server gone.state: ok=1 error=kept flags=4 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=0
+  set nowait: ok=1 error=kept
+  set wait: ok=1 error=kept
+  set message: ok=1 error=kept
+server gone.bytes: ok=1 error=kept
+server gone.peek: ok=1 error=kept count=4 available=4 left=0 [last....]
+server gone.client write: ok=0 error=232 count=0
+server gone.read: ok=1 error=kept count=4 [last....]
+server gone.end
+ peek: ok=0 error=109 count=kept available=kept left=kept [........]
+ read: ok=0 error=109 count=0 [........]
+ read none: ok=0 error=109 count=0 []
+ write: ok=0 error=232 count=0
+ write none: ok=0 error=232 count=0
+server gone.flush: ok=1 error=kept
+== waiting
+read: waits
+read.other end writes: ok=1 error=kept count=3
+read.done: ok=1 error=kept count=3 [abc.....]
+read: waits
+read.nothing: ok=1 error=kept count=0
+read.after nothing: waits
+read.something: ok=1 error=kept count=1
+read.done: ok=1 error=kept count=1 [d.......]
+read none: waits
+read none.something: ok=1 error=kept count=2
+read none.done: ok=1 error=kept count=0 []
+read none.peek: ok=1 error=kept count=2 available=2 left=-2 [ef......]
+read none.more: ok=1 error=kept count=1
+read none.rest: ok=1 error=kept count=3 [efg.....]
+read: waits
+read.other end closed: ok=0 error=109 count=0 [........]
+disconnect: ok=1 error=kept
+connect: waits
+connect.done: ok=1 error=kept
+client read: waits
+client read.server disconnects: ok=1 error=kept
+client read.done: ok=0 error=233 count=0 [........]
+connect: waits
+connect.done: ok=1 error=kept
+write.fits: ok=1 error=kept count=16
+write.full: waits
+write.full peek: ok=1 error=kept count=12 available=20 left=-12 [0123456789ab]
+write.full read some: ok=1 error=kept count=2 [01]
+write.full still: waits
+write.full read more: ok=1 error=kept count=2 [23]
+write.full done: ok=1 error=kept count=4
+write.after peek: ok=1 error=kept count=12 available=16 left=-12 [456789abcdef]
+write.after read: ok=1 error=kept count=16 [456789abcdef]
+write.big: waits
+write.big peek: ok=1 error=kept count=12 available=36 left=-12 [0123456789ab]
+write.big read: ok=1 error=kept count=10 [0123456789]
+write.big still: waits
+write.big read more: ok=1 error=kept count=10 [abcdefghij]
+write.big nearly: ok=1 error=kept count=36
+write.big read last: ok=1 error=kept count=16 [klmnopqrstuv]
+write.big rest: waits
+direct.read: waits
+direct.write: ok=1 error=kept count=36
+direct.read done: ok=1 error=kept count=30 [0123456789ab]
+direct.rest: ok=1 error=kept count=6 [uvwxyz......]
+flush.write: ok=1 error=kept count=3
+flush: waits
+flush.read some: ok=1 error=kept count=1 [a]
+flush.still: waits
+flush.read all: ok=1 error=kept count=2 [bc......]
+flush.done: ok=1 error=kept
+flush.write: ok=1 error=kept count=3
+flush: waits
+flush.other end closed: ok=0 error=109
+cut.write: ok=1 error=kept count=3
+cut.flush: waits
+cut.disconnect: ok=1 error=kept
+cut.flush done: ok=0 error=233
+connect: waits
+connect.done: ok=1 error=kept
+cut.big: waits
+cut.big disconnect: ok=1 error=kept
+cut.big done: ok=0 error=233 count=0
+connect: waits
+connect.done: ok=1 error=kept
+gone.big: waits
+gone.big done: ok=0 error=109 count=0
+server.big: waits
+server.big read: ok=1 error=kept count=36 [0123456789ab]
+server.big done: ok=1 error=kept count=36
+same.read: waits
+same.peek: waits
+same.other end writes: ok=1 error=kept count=1
+same.read done: ok=1 error=kept count=1 [q.......]
+same.peek done: ok=1 error=kept count=0 available=0 left=0 [........]
+same.read: waits
+same.write: waits
+same.other end writes: ok=1 error=kept count=1
+same.read done: ok=1 error=kept count=1 [s.......]
+same.write done: ok=1 error=kept count=1
+== behind
+behind.write: ok=1 error=kept count=10
+behind.full: waits
+behind.done: ok=1 error=kept count=8
+behind.write: ok=1 error=kept count=10
+behind.full: waits
+behind.disconnect: ok=1 error=kept
+behind.done: ok=1 error=kept count=8
+behind.write: ok=1 error=kept count=10
+behind.full: waits
+behind.done: ok=0 error=109 count=0
+behind.write: ok=1 error=kept count=10
+behind.full: waits
+behind.disconnect: ok=1 error=kept
+behind.done: ok=0 error=233 count=0
+== nowait bytes
+nowait.connect: ok=0 error=536
+nowait.connect again: ok=0 error=536
+nowait.connected: ok=0 error=535
+nowait.server: ok=1 error=kept flags=1 out=16 in=16 most=1
+  state: ok=1 error=kept mode=1 instances=1
+nowait.client: ok=1 error=kept flags=0 out=16 in=16 most=1
+  state: ok=1 error=kept mode=0 instances=1
+nowait.read: ok=0 error=232 count=0 [........]
+nowait.read none: ok=0 error=232 count=0 []
+nowait.client mode: ok=1 error=kept
+nowait.write: ok=1 error=kept count=10
+nowait.write over: ok=1 error=kept count=0
+nowait.write one: ok=1 error=kept count=1
+nowait.peek: ok=1 error=kept count=11 available=11 left=-11 [0123456789K.]
+nowait.read some: ok=1 error=kept count=4 [0123]
+nowait.write again: ok=1 error=kept count=8
+nowait.read rest: ok=1 error=kept count=15 [456789KLMNOP]
+nowait.read rest: ok=0 error=232 count=0 [............]
+nowait.read rest: ok=0 error=232 count=0 [............]
+nowait.write big: ok=1 error=kept count=0
+nowait.read big: ok=0 error=232 count=0 [............]
+nowait.closed read: ok=0 error=109 count=0 [........]
+nowait.closed write: ok=0 error=232 count=0
+nowait.closed connect: ok=0 error=232
+nowait.disconnect: ok=1 error=kept
+client failed: ok=0 error=231
+nowait.disconnected connect: ok=0 error=536
+nowait.disconnected connected: ok=0 error=535
+nowait.back: ok=1 error=kept
+== nowait messages
+nowait.connect: ok=0 error=536
+nowait.connect again: ok=0 error=536
+nowait.connected: ok=0 error=535
+nowait.server: ok=1 error=kept flags=5 out=16 in=16 most=1
+  state: ok=1 error=kept mode=3 instances=1
+nowait.client: ok=1 error=kept flags=4 out=16 in=16 most=1
+  state: ok=1 error=kept mode=0 instances=1
+nowait.read: ok=0 error=232 count=0 [........]
+nowait.read none: ok=0 error=232 count=0 []
+nowait.client mode: ok=1 error=kept
+nowait.write: ok=1 error=kept count=10
+nowait.write over: ok=1 error=kept count=0
+nowait.write one: ok=1 error=kept count=1
+nowait.peek: ok=1 error=kept count=10 available=11 left=0 [0123456789..]
+nowait.read some: ok=0 error=234 count=4 [0123]
+nowait.write again: ok=1 error=kept count=8
+nowait.read rest: ok=1 error=kept count=6 [456789......]
+nowait.read rest: ok=1 error=kept count=1 [K...........]
+nowait.read rest: ok=1 error=kept count=8 [LMNOPQRS....]
+nowait.write big: ok=1 error=kept count=0
+nowait.read big: ok=0 error=232 count=0 [............]
+nowait.closed read: ok=0 error=109 count=0 [........]
+nowait.closed write: ok=0 error=232 count=0
+nowait.closed connect: ok=0 error=232
+nowait.disconnect: ok=1 error=kept
+client failed: ok=0 error=231
+nowait.disconnected connect: ok=0 error=536
+nowait.disconnected connected: ok=0 error=535
+nowait.back: ok=1 error=kept
+== inbound
+way.write: ok=1 error=kept count=3
+way.wrong write: ok=0 error=5 count=0
+way.peek: ok=1 error=kept count=3 available=3 left=-3 [abc.....]
+way.wrong peek: ok=0 error=5 count=kept available=kept left=kept [........]
+way.wrong read: ok=0 error=5 count=0 [........]
+way.wrong flush: ok=0 error=5
+way.read: ok=1 error=kept count=3 [abc.....]
+way.flush: ok=1 error=kept
+way.transact: ok=0 error=5 count=kept [...]
+way.server: ok=1 error=kept flags=1 out=16 in=16 most=1
+  state: ok=1 error=kept mode=0 instances=1
+way.client: ok=1 error=kept flags=0 out=16 in=16 most=1
+  state: ok=1 error=kept mode=0 instances=1
+way.mode reader: ok=0 error=5
+way.mode writer: ok=1 error=kept
+way.disconnect: ok=1 error=kept
+== outbound
+way.write: ok=1 error=kept count=3
+way.wrong write: ok=0 error=5 count=0
+way.peek: ok=1 error=kept count=3 available=3 left=-3 [abc.....]
+way.wrong peek: ok=0 error=5 count=kept available=kept left=kept [........]
+way.wrong read: ok=0 error=5 count=0 [........]
+way.wrong flush: ok=0 error=5
+way.read: ok=1 error=kept count=3 [abc.....]
+way.flush: ok=1 error=kept
+way.transact: ok=0 error=5 count=kept [...]
+way.server: ok=0 error=5 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=5 mode=kept instances=kept
+way.client: ok=1 error=kept flags=0 out=16 in=16 most=1
+  state: ok=1 error=kept mode=0 instances=1
+way.mode reader: ok=0 error=5
+way.mode writer: ok=1 error=kept
+way.disconnect: ok=1 error=kept

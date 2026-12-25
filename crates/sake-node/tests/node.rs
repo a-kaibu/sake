@@ -4,34 +4,24 @@
 //! 確かめる。
 //!
 //! sake_node.wasm は試験が今のソースから作り直す (`cargo build -p sake-node --target wasm32-unknown-unknown --release`。
-//! scripts/ci/test.sh が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
+//! `sake-ci test` が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
 //! 試験が作らないと変異を入れる前の wasm を動かしてしまい、sake-node の変異を捕まえられない。
+
+#[cfg(test)]
+mod common;
 
 #[cfg(test)]
 mod node {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
+    use super::common::{Ran, WESTERN, number, repository, run_args, url, wasm};
+    use sake::host::scenes::Scenes;
+    use sake::run::{CodePage, Options, Reference, Screen, run_program};
+    use sake_host_native::NativeHost;
     use sake_meter::event::Mark;
     use sake_meter::profile::Profile;
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN};
-
-    fn repository() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
-    fn wasm() -> PathBuf {
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let status = Command::new(cargo)
-            .current_dir(repository())
-            .args(["build", "-q", "--locked", "-p", "sake-node", "--target", "wasm32-unknown-unknown", "--release"])
-            .status()
-            .unwrap();
-        assert!(status.success(), "sake_node.wasm を作れない ({status})。rustup target add wasm32-unknown-unknown が要る");
-        let path = repository().join("target/wasm32-unknown-unknown/release/sake_node.wasm");
-        assert!(path.exists(), "{} が無い", path.display());
-        path
-    }
 
     /// 試験のゲストとデータを置いたディレクトリ。
     fn guests(name: &str) -> PathBuf {
@@ -43,40 +33,8 @@ mod node {
         dir
     }
 
-    /// 実行の結果: 終了コード、標準出力、測った値。
-    struct Ran {
-        code: Option<i32>,
-        stdout: Vec<u8>,
-        metrics: String,
-    }
-
-    /// golden を測った CI の Windows と同じ ANSI コードページ。
-    const WESTERN: [&str; 2] = ["--codepage", "1252"];
-
     fn run(dir: &Path, exe: &str, reference: bool) -> Ran {
         run_args(dir, exe, reference, &[])
-    }
-
-    fn run_args(dir: &Path, exe: &str, reference: bool, args: &[&str]) -> Ran {
-        let metrics = dir.join(format!("{exe}.{}.json", if reference { "reference" } else { "translated" }));
-        let mut command = Command::new("node");
-        command.arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(exe)).arg(dir).env("SAKE_METRICS", &metrics);
-        if reference {
-            command.arg("--reference");
-        }
-        command.args(args);
-        let output = command.output().unwrap();
-        // ベンチは台本の終わりを標準エラーへ一行書く。他は何も書かない。
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let ended = args.contains(&"--bench") && stderr.starts_with("sake: ベンチの台本が終わった (") && stderr.lines().count() == 1;
-        assert!(output.stderr.is_empty() || ended, "{exe}: {stderr}");
-        Ran { code: output.status.code(), stdout: output.stdout, metrics: std::fs::read_to_string(metrics).unwrap() }
-    }
-
-    /// 測った値の `key` (数)。
-    fn number(metrics: &str, key: &str) -> u64 {
-        let line = metrics.lines().find(|line| line.trim_start().starts_with(&format!("\"{key}\":"))).unwrap();
-        line.split(':').nth(1).unwrap().trim().trim_end_matches(',').parse().unwrap()
     }
 
     #[test]
@@ -202,10 +160,6 @@ process.stdout.write(`${seen.size}
         assert!(String::from_utf8_lossy(&output.stderr).contains("--single-threaded"), "{}", String::from_utf8_lossy(&output.stderr));
     }
 
-    fn url(path: &Path) -> String {
-        format!("file://{}", path.display())
-    }
-
     /// 同じ Sake で翻訳した実行を繰り返しても、実行が終わるたびに module は全て JavaScript に
     /// 返り、次の実行は空いた番号を使い直す (V8 の module の数は実行の数につれて増えない)。
     #[test]
@@ -263,6 +217,33 @@ process.stdout.write(`${seen.size}
         }
     }
 
+    /// 命令を書き換える試験のプログラムの入口と、その次の頁に置く、書き換えられるブロック。
+    const ENTRY: u32 = sake_testkit::synth::BASE + 0x1000;
+    const REWRITTEN: u32 = ENTRY + 0x1000;
+
+    /// 入口に `first`、次の頁の [`REWRITTEN`] に `second` を置き、`first` の後で `second` へ移り、`second` の後は ZF が 0 の間 `first` の
+    /// 7 バイト目へ戻り、最後に EDX を終了コードにするプログラムを、V8 と参照実行器で動かす。どちらも終了コード `exit` で終わることを
+    /// 確かめて、V8 の実行を返す。
+    fn rewritten(name: &str, [first, second]: [&[u8]; 2], exit: i32) -> Ran {
+        let jump = |code: &mut Vec<u8>, opcode: &[u8], to: u32| {
+            code.extend(opcode);
+            let next = ENTRY.wrapping_add(u32::try_from(code.len()).unwrap()).wrapping_add(4);
+            code.extend(to.wrapping_sub(next).to_le_bytes());
+        };
+        let mut code = first.to_vec();
+        jump(&mut code, &[0xE9], REWRITTEN);
+        code.resize(usize::try_from(REWRITTEN - ENTRY).unwrap(), 0xCC);
+        code.extend(second);
+        jump(&mut code, &[0x0F, 0x85], ENTRY + 7);
+        code.extend([0x89, 0xD0]);
+        let dir = guests(name);
+        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
+        let translated = run(&dir, "rewrite.exe", false);
+        let reference = run(&dir, "rewrite.exe", true);
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        translated
+    }
+
     /// 周ごとに、ブロック B が別の頁のブロック C の即値を `cl` に書き換えて C へ移る。C は前の周でつないで
     /// あるので、書き込みでつなぎを外さないと C の古い翻訳へ移る (B の頁は変わらないので B は止まらない)。
     /// V8 のブロックでも参照実行器と同じ和 (1 + 2 + … + 20) で終わる。
@@ -279,23 +260,35 @@ process.stdout.write(`${seen.size}
     /// ```
     #[test]
     fn a_store_into_a_linked_block_on_another_page_runs_its_new_instruction() {
-        let dir = guests("rewrite");
-        let entry = sake_testkit::synth::BASE + 0x1000;
-        let c = entry + 0x1000;
-        let rel = |at: u32, len: u32, to: u32| to.wrapping_sub(entry + at + len).to_le_bytes();
-        let mut code = vec![0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D];
-        code.extend((c + 2).to_le_bytes());
-        code.push(0xE9);
-        code.extend(rel(13, 5, c));
-        code.resize(0x1000, 0xCC);
-        code.extend([0x83, 0xC2, 0x00, 0x49, 0x0F, 0x85]);
-        code.extend(rel(0x1004, 6, entry + 7));
-        code.extend([0x89, 0xD0]);
-        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
-        let translated = run(&dir, "rewrite.exe", false);
-        let reference = run(&dir, "rewrite.exe", true);
-        assert_eq!((translated.code, reference.code), (Some(210), Some(210)));
+        let [a, b, c, d] = (REWRITTEN + 2).to_le_bytes();
+        let translated = rewritten("rewrite", [&[0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D, a, b, c, d], &[0x83, 0xC2, 0, 0x49]], 210);
         assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
+    }
+
+    /// つないで入ったブロック C が、自分の次の命令の即値を書き換える。書き込みは C の命令に照らすので、C はそこで止まり、書き換えた
+    /// 後の命令を実行する (入口のブロック A は別の頁にあり、A に照らすと書き換えを見落とす)。C が書くのは、最後の 5 周に入るときの
+    /// 一度だけで、それまでは A と C はつながったままである。答えは 195 × 1 + 5 × 5。
+    ///
+    /// ```text
+    /// +0:       mov ecx, 200
+    /// +5:       xor edx, edx
+    /// +7:       A: lea ebx, [esp-64]
+    /// +11:      mov esi, C+4
+    /// +16:      cmp ecx, 5
+    /// +19:      cmovz ebx, esi
+    /// +22:      jmp C
+    /// +0x1000:  C: mov [ebx], cl
+    /// +0x1002:  add edx, 1
+    /// +0x1005:  dec ecx
+    /// +0x1006:  jnz A
+    /// +0x100C:  mov eax, edx        ; 終了コード
+    /// ```
+    #[test]
+    fn a_linked_block_that_rewrites_itself_runs_its_new_instruction() {
+        let [a, b, c, d] = (REWRITTEN + 4).to_le_bytes();
+        let first = [0xB9, 200, 0, 0, 0, 0x31, 0xD2, 0x8D, 0x5C, 0x24, 0xC0, 0xBE, a, b, c, d, 0x83, 0xF9, 5, 0x0F, 0x44, 0xDE];
+        let translated = rewritten("rewrite-self", [&first, &[0x88, 0x0B, 0x83, 0xC2, 1, 0x49]], 220);
+        assert!(number(&translated.metrics, "block_calls") < 100, "A と C がつながっていない: {}", translated.metrics);
     }
 
     /// 全てのブロックを baseline で訳しても (演算は sake_node.wasm の演算の口を呼び、掛け算と割り算の二語目は
@@ -492,6 +485,75 @@ process.stdout.write(`${seen.size}
                 "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\nBENCH-END\n"
             );
             assert_eq!(ran.code, Some(0));
+        }
+    }
+
+    /// 場面の台本 `program` で `dir` の `exe` を node/stage.mjs に動かさせた、終了コードと標準エラー。報告は `dir` の report.txt。
+    fn stage(dir: &Path, exe: &str, codepage: &str, program: &str) -> (Option<i32>, String) {
+        let script = dir.join("program.txt");
+        std::fs::write(&script, program).unwrap();
+        let output = Command::new("node")
+            .arg(repository().join("node/stage.mjs"))
+            .arg(wasm())
+            .arg(dir.join(exe))
+            .arg(repository().join("target/fonts"))
+            .arg(&script)
+            .args([codepage, "1024x768"])
+            .arg(dir.join("report.txt"))
+            .output()
+            .unwrap();
+        (output.status.code(), String::from_utf8_lossy(&output.stderr).into_owned())
+    }
+
+    /// 同じものをネイティブのホストの仮想の時計と参照実行器で動かした報告。
+    fn native_report(dir: &Path, exe: &str, program: &str) -> String {
+        let mut files = sake_host_native::read_program(&dir.join(exe)).unwrap();
+        files.fonts = sake_host_native::read_fonts(&repository().join("target/fonts")).unwrap();
+        let mut host = NativeHost::new(dir.to_path_buf()).with_virtual_clock().with_scenes(Scenes::read(program).unwrap());
+        let options = Options { step_limit: u64::MAX, code_page: CodePage::Western, screen: Screen::Xga, ..Options::default() };
+        let outcome = files.with(|program| run_program(&mut host, &mut Reference, program, options)).unwrap();
+        host.scenes().unwrap().report(&outcome.end, outcome.steps)
+    }
+
+    /// 場面の台本は、V8 の翻訳と JavaScript のホストでも、ネイティブのホストと同じ仮想の時刻に同じ画面へ着き、同じ命令の数で終わる。
+    /// 隣の DLL と機械のフォントも同じものを使う。
+    #[test]
+    fn a_scene_program_on_node_reports_the_same_as_the_native_host() {
+        let dir = guests("stage");
+        for (name, bytes) in [("dll.exe", sake_testkit::DLL), ("dllbase.dll", sake_testkit::DLLBASE), ("dllmod.dll", sake_testkit::DLLMOD), ("textoutg.exe", sake_testkit::GUESTS.iter().find(|guest| guest.name == "textoutg").unwrap().exe)] {
+            std::fs::write(dir.join(name), bytes).unwrap();
+        }
+        let screen = |name: &str, size: &str, within: u64| format!("{name} {size} 20 {within} {}", "20".repeat(2304));
+        // 着くのを待たずにクリックする台本。ゲストが進んで台本が終わる。
+        let click = "same 0 0 0\nwait 100\ndo click 640 600\nwait 50\n".to_owned();
+        // クリックで描き変わった画面にもう一度着く台本と、着けない台本 (画面の違いの大きさが報告に出る)。
+        let twice = format!("same 255 768 9999999\narrive {}\ndo click 30 30\nwait 200\narrive {}\n", screen("first", "160x120", 3000), screen("second", "160x120", 500));
+        let strict = format!("same 0 0 0\nuntil {} 100 click 30 30\n", screen("never", "160x120", 900));
+        let idle = "same 0 0 0\nwait 600000\n".to_owned();
+        for (exe, program, ends) in [
+            ("benchclick.exe", &click, "done\nstopped "),
+            ("gui.exe", &twice, "\ndone\nstopped "),
+            ("gui.exe", &strict, "late arrive never 違う升 "),
+            ("dll.exe", &idle, "waiting wait\nexited\n"),
+            ("textoutg.exe", &idle, "waiting wait\nexited\n"),
+        ] {
+            assert_eq!(stage(&dir, exe, "1252", program), (Some(0), String::new()), "{exe}");
+            let report = std::fs::read_to_string(dir.join("report.txt")).unwrap();
+            assert_eq!(report, native_report(&dir, exe, program), "{exe}");
+            assert!(report.contains(ends), "{exe}: {report}");
+        }
+    }
+
+    /// 台本・コードページ・画面の大きさのどれかが使えなければ、理由を書いて失敗し、報告を書かない。
+    #[test]
+    fn a_scene_program_that_is_not_one_is_refused_on_node() {
+        let dir = guests("stage-refused");
+        assert!(!dir.join("report.txt").exists());
+        for (codepage, program, why) in [("1252", "arrive", "Error: "), ("437", "same 0 0 0\nwait 1\n", "コードページ 437")] {
+            let (code, stderr) = stage(&dir, "headless.exe", codepage, program);
+            assert_eq!(code, Some(1), "{stderr}");
+            assert!(stderr.contains(why), "{stderr}");
+            assert!(!dir.join("report.txt").exists());
         }
     }
 }

@@ -1,5 +1,5 @@
 /*
- * 体験版 c02c の使用許諾のページの日本語の文書 (932) と、読み込んだ文書を読み戻す共通の部分 (guest/richja.c・guest/rich20ja.c)。
+ * 体験版 c02c の使用許諾のページの日本語の文書 (932) と、読み込んだ文書を読み戻す共通の部分 (guest/rtfja.c・guest/rich20ja.c)。
  * richtext.h の後に読む。
  */
 #ifndef SAKE_GUEST_RICHDOC_H

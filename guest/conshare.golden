@@ -1,0 +1,8 @@
+before
+ input=0x00000352
+ output=0x000004e4
+child=0x00000001
+ code=0x00000007
+after
+ input=0x0000fde9
+ output=0x000003a4

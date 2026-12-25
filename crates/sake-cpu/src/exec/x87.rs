@@ -11,9 +11,10 @@ mod scale;
 mod unmasked;
 
 pub(super) use self::env::image;
+pub(crate) use self::unmasked::memory;
 
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
-use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
+use crate::fpu::{C0, C1, C2, C3, CONDITIONS, EXCEPTIONS, Fpu, STACK_FAULT, condition, examine};
 use crate::inst::MemRef;
 use crate::inst::x87::{Arith, Constant, MoveIf, Operand, PopCount, Real, StatusTo, Unary, X87};
 use crate::state::{Flags, Reg, RegBits, RegRef, Width};
@@ -38,19 +39,12 @@ struct Raised {
 }
 
 impl Raised {
-    /// # 契約
-    /// - 後: 例外の並びに `raised` の例外を足す (C1 は変えない)
-    /// - 変える: self.flags
+    /// 例外の並びに `raised` の例外を足す (C1 は変えない)。
     const fn add(&mut self, raised: Exceptions) {
         self.flags |= raised.bits();
     }
 
     /// ST(i) を読む。空きなら下位桁あふれで `None`。
-    ///
-    /// # 契約
-    /// - 拒む: ST(`i`) が空きなら `None` (下位桁あふれ: 無効な演算と SF を足し、C1 = 0)
-    /// - 後: ST(`i`) の値。空きでなければ何も足さない
-    /// - 変える: self.c1, self.flags
     fn st(&mut self, fpu: &Fpu, i: RegBits) -> Option<F80> {
         let value = fpu.st(i);
         if value.is_none() {
@@ -60,11 +54,17 @@ impl Raised {
         value
     }
 
-    /// 丸めた結果の例外と C1 を足し、値を返す。
+    /// メモリへ書く変換の例外 (非正規化数は知らせない) と C1 を足す。
     ///
     /// # 契約
-    /// - 後: 丸めた結果の値。その例外を足し、C1 を切り上げたかにする。小さすぎる・大きすぎる結果で下位桁あふれ・上位桁あふれを隠していなければ、指数をずらした値と、その丸めの不正確・切り上げ (小さすぎれば厳密でも下位桁あふれ)
+    /// - 後: `exceptions` から DE を除いて足し、C1 を切り上げたか `up` (空きの値を書くなら 0) にする @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self.c1, self.flags
+    const fn stored(&mut self, exceptions: Exceptions, up: bool) {
+        self.add(exceptions.without_denormal());
+        self.c1 = Some(up && self.flags & STACK_FAULT == 0);
+    }
+
+    /// 丸めた結果の例外と C1 を足し、値を返す。
     fn rounded(&mut self, rounded: Rounded) -> F80 {
         if let Some(wrapped) = unmasked::wrapped(rounded, self.control) {
             self.add(wrapped.raised);
@@ -77,22 +77,6 @@ impl Raised {
     }
 }
 
-/// 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111)。
-///
-/// # 契約
-/// - 後: 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111) @test(x87_instructions_match_the_real_cpu)
-///
-/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
-#[flux_rs::spec(fn(Option<Ordering>) -> u16)]
-const fn condition(order: Option<Ordering>) -> u16 {
-    match order {
-        Some(Ordering::Greater) => 0,
-        Some(Ordering::Less) => C0,
-        Some(Ordering::Equal) => C3,
-        None => C3 | C2 | C0,
-    }
-}
-
 /// 定数の値 (指数、0 へ向けて丸めた仮数、最も近い値への丸めで切り上げるか)。x87 は定数を 66 ビットで
 /// 持ち、制御語の丸めの方向で 64 ビットへ丸める (精度の制御は効かない。不正確は知らせない)。
 ///
@@ -100,7 +84,6 @@ const fn condition(order: Option<Ordering>) -> u16 {
 /// - 後: 定数 `constant` の (指数、0 へ向けて丸めた 64 ビットの仮数、最も近い値への丸めで切り上げるか) @test(x87_instructions_match_the_real_cpu)
 ///
 /// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(Constant) -> (u16, u64, bool))]
 const fn constant(constant: Constant) -> (u16, u64, bool) {
     match constant {
         Constant::One => (0x3FFF, 1 << 63, false),
@@ -113,35 +96,21 @@ const fn constant(constant: Constant) -> (u16, u64, bool) {
     }
 }
 
-/// # 契約
-/// - 後: 定数 `which` を方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない) @test(x87_instructions_match_the_real_cpu)
-const fn constant_value(which: Constant, rounding: Rounding) -> F80 {
-    let (sign_exponent, significand, nearest_up) = constant(which);
-    let exact = matches!(which, Constant::One | Constant::Zero);
-    let up = match rounding {
-        Rounding::Nearest => nearest_up,
-        Rounding::Up => !exact,
-        Rounding::Down | Rounding::Zero => false,
-    };
-    F80 { significand: if up { significand.wrapping_add(1) } else { significand }, sign_exponent }
-}
-
-/// FXAM の C3・C2・C0。
-///
-/// # 契約
-/// - 後: FXAM の C3・C2・C0 (空きは 101) @test(x87_instructions_match_the_real_cpu)
-///
-/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
-#[flux_rs::spec(fn(Option<Class>) -> u16)]
-const fn examine(class: Option<Class>) -> u16 {
-    match class {
-        Some(Class::Unsupported) => 0,
-        Some(Class::Quiet | Class::Signaling) => C0,
-        Some(Class::Normal) => C2,
-        Some(Class::Infinity) => C2 | C0,
-        Some(Class::Zero) => C3,
-        None => C3 | C0,
-        Some(Class::Denormal) => C3 | C2,
+impl Constant {
+    /// 方向 `rounding` で 64 ビットの仮数へ丸めた値。
+    ///
+    /// # 契約
+    /// - 後: 定数を方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない) @test(x87_instructions_match_the_real_cpu)
+    #[must_use]
+    pub const fn value(self, rounding: Rounding) -> F80 {
+        let (sign_exponent, significand, nearest_up) = constant(self);
+        let exact = matches!(self, Constant::One | Constant::Zero);
+        let up = match rounding {
+            Rounding::Nearest => nearest_up,
+            Rounding::Up => !exact,
+            Rounding::Down | Rounding::Zero => false,
+        };
+        F80 { significand: if up { significand.wrapping_add(1) } else { significand }, sign_exponent }
     }
 }
 
@@ -158,6 +127,17 @@ fn arith(op: Arith, a: F80, b: F80, precision: Precision, rounding: Rounding) ->
     }
 }
 
+/// ST(0) の値 `a` と、読んだ相手 `b` (メモリの値なら変換で起きた例外が `exceptions`) の演算 `op` を、例外を隠したときの
+/// 振る舞いで計算する。メモリの SNaN は静かにせずに演算へ渡す (二つの NaN の規則は、SNaN と静かな NaN を区別する)。
+///
+/// # 契約
+/// - 後: 丸めた結果と、変換で起きた例外のうち演算に入るもの @test(x87_instructions_match_the_real_cpu)
+#[must_use]
+pub fn arith_loaded(op: Arith, a: F80, b: F80, exceptions: Exceptions, precision: Precision, rounding: Rounding) -> (Rounded, Exceptions) {
+    let b = if exceptions.contains(Exceptions::INVALID) { F80 { significand: b.significand & !QUIET, ..b } } else { b };
+    (arith(op, a, b, precision, rounding), operand_exceptions(exceptions, Some(op), a, b))
+}
+
 /// メモリの相手の変換で起きた例外のうち、演算 `op` (比べるなら `None`) に入るもの。どちらかが NaN か
 /// 受け付けない形なら、演算は NaN の規則か無効な演算になり、非正規化数 (DE) は知らせない。0 で割るときも
 /// 知らせない (どちらも実機で確かめた。80 ビットの値の非正規化数は [`F80`] の演算が同じ規則で扱う)。
@@ -171,22 +151,10 @@ fn operand_exceptions(exceptions: Exceptions, op: Option<Arith>, a: F80, b: F80)
         Some(Arith::DivR) => a.class() == Class::Zero,
         Some(Arith::Add | Arith::Mul | Arith::Sub | Arith::SubR) | None => false,
     };
-    if nan(a) || nan(b) || zero_divide { without_denormal(exceptions) } else { exceptions }
-}
-
-/// DE を除いた例外。FST・FIST は非正規化数を知らせない (Intel SDM の例外の表に #D が無い。実機で
-/// 確かめた)。
-///
-/// # 契約
-/// - 後: `exceptions` から DE だけを除いた並び
-const fn without_denormal(exceptions: Exceptions) -> Exceptions {
-    Exceptions::from_bits(exceptions.bits() & !Exceptions::DENORMAL.bits())
+    if nan(a) || nan(b) || zero_divide { exceptions.without_denormal() } else { exceptions }
 }
 
 /// 整数の幅のバイト数。
-///
-/// # 契約
-/// - 後: 整数の幅 `integer` のバイト数 (2・4・8) @flux
 #[flux_rs::spec(fn(Integer[@i]) -> usize[if i == Integer::I16 { 2 } else if i == Integer::I32 { 4 } else { 8 }])]
 const fn int_bytes(integer: Integer) -> usize {
     match integer {
@@ -216,10 +184,6 @@ const fn holds(cond: MoveIf, flags: Flags) -> bool {
 
 impl<B: Bus> Ctx<'_, B> {
     /// この命令が書く x87 の状態 (初めて触れるときに、命令の前の状態から写す)。
-    ///
-    /// # 契約
-    /// - 後: この命令が書く x87 の状態。初めて触れるときは命令の前の状態の写し
-    /// - 変える: self.fpu
     fn fpu(&mut self) -> &mut Fpu {
         let old = self.old;
         self.fpu.get_or_insert(old.fpu)
@@ -252,12 +216,6 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// 相手を読み、80 ビットの値にする。ST(i) が空きなら下位桁あふれ (`raised` に足す) で `None`。メモリの
     /// 値の変換で起きた例外 (SNaN の IE、非正規化数の DE) は返すだけで、足すのは呼び出し側。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: 相手 `src` の 80 ビットの値 (ST(i) が空きなら `None` で下位桁あふれを `raised` に足す) と、メモリの値の変換で起きた例外 (足すのは呼び出し側)
-    /// - 変える: raised.c1, raised.flags, self.bus
-    /// - 失敗: 変えうる raised.c1, raised.flags, self.bus — 読む前の ST(i) の下位桁あふれと Bus の失敗の理由。step は誤りのとき写しを捨てる
     fn load_operand(&mut self, src: Operand, raised: &mut Raised) -> Result<(Option<F80>, Exceptions), Exit> {
         let converted = |loaded: Rounded| (Some(loaded.value), loaded.raised);
         Ok(match src {
@@ -311,7 +269,7 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(match op {
             X87::Load(src) => self.load_st(src, raised)?,
             X87::Constant(which) => {
-                self.push_value(Some(constant_value(which, rounding)), raised);
+                self.push_value(Some(which.value(rounding)), raised);
                 Done::NOTHING
             }
             X87::Store { dst, pop, truncate } => {
@@ -354,9 +312,8 @@ impl<B: Bus> Ctx<'_, B> {
             }
             X87::Examine => {
                 let fpu = self.fpu();
-                let class = fpu.st(0).map(F80::class);
-                let sign = if fpu.raw(0).negative() { C1 } else { 0 };
-                fpu.set_status_bits(C3 | C2 | C1 | C0, examine(class) | sign);
+                let shown = examine(fpu.st(0).map(F80::class), fpu.raw(0).negative());
+                fpu.set_status_bits(CONDITIONS, shown);
                 Done::NOTHING
             }
             X87::Unary(unary) => self.unary(unary, precision, rounding, raised),
@@ -451,12 +408,11 @@ impl<B: Bus> Ctx<'_, B> {
     fn arith(&mut self, op: Arith, src: Operand, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Result<Done, Exit> {
         let a = raised.st(&self.old.fpu, 0);
         let (b, exceptions) = self.load_operand(src, raised)?;
-        // メモリの SNaN は静かにせずに演算へ渡す (二つの NaN の規則は、SNaN と静かな NaN を区別する)。
-        let b = b.map(|b| if exceptions.contains(Exceptions::INVALID) { F80 { significand: b.significand & !QUIET, ..b } } else { b });
         let value = match (a, b) {
             (Some(a), Some(b)) => {
-                raised.add(operand_exceptions(exceptions, Some(op), a, b));
-                raised.rounded(arith(op, a, b, precision, rounding))
+                let (result, loaded) = arith_loaded(op, a, b, exceptions, precision, rounding);
+                raised.add(loaded);
+                raised.rounded(result)
             }
             (None, _) | (_, None) => F80::INDEFINITE,
         };
@@ -603,15 +559,13 @@ impl<B: Bus> Ctx<'_, B> {
                 None
             }
             Operand::Real(mem, Real::F32) => {
-                let (bits, exceptions, up) = value.to_f32_bits(rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                let (bits, exceptions, up) = value.store_f32(raised.control);
+                raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
             Operand::Real(mem, Real::F64) => {
-                let (bits, exceptions, up) = value.to_f64_bits(rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                let (bits, exceptions, up) = value.store_f64(raised.control);
+                raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
             Operand::Real(mem, Real::F80) => {
@@ -620,14 +574,12 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Operand::Bcd(mem) => {
                 let (bytes, exceptions, up) = value.to_bcd(rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bytes))
             }
             Operand::Int(mem, integer) => {
                 let (int, exceptions, up) = value.to_int(integer, rounding);
-                raised.add(without_denormal(exceptions));
-                raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
+                raised.stored(exceptions, up);
                 let bytes = int.to_le_bytes();
                 Some(Store::bytes(at(mem), bytes.get(..int_bytes(integer)).unwrap_or(&bytes)))
             }

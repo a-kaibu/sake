@@ -10,6 +10,8 @@ pub const TLB_SLOTS: u32 = 4096;
 pub const TLB_ENTRY_BYTES: u32 = 12;
 const _: () = assert!(TLB_SLOTS.is_power_of_two(), "項目は頁の番号の下位のビットで選ぶ");
 const _: () = assert!(TLB_SLOTS * crate::PAGE >= 16 << 20, "16 MiB 未満だけ離れた二つの頁が項目を奪い合わない");
+/// 64 ビットの番地の表 (kome の `SoftTlb<u64>`) の一項目のバイト数 (同じ三語が 8 バイトずつ)。
+pub const WIDE_ENTRY_BYTES: u32 = 24;
 /// 表の語の数 (一語 4 バイト)。
 pub const TLB_WORDS: usize = 12288;
 const _: () = assert!(TLB_SLOTS * TLB_ENTRY_BYTES == 49152 && TLB_WORDS * 4 == 49152, "項目の数 × 項目のバイト数");

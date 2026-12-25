@@ -19,6 +19,7 @@
 //!   そのバイトを書き、32 バイトちょうどなら NUL を書かない (32 単位の ASCII、16 文字の全角)。NULL は最後のエラーを
 //!   変えずに NULL。
 
+use crate::win::args::{Bool32, DataLength, Extent, Number, Reserved};
 use crate::win::cases::Gdi32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::gdi32::{Life, Object};
@@ -35,8 +36,9 @@ use crate::win::gdi32::{Gdi, Hgdi};
 use crate::win::division::floor_div;
 
 /// 論理フォントを作る関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(Gdi32, "CreateFontIndirectA", create_font_indirect_a),
+    api!(Gdi32, "CreateFontIndirectExW", create_font_indirect_ex_w),
     api!(Gdi32, "CreateFontIndirectW", create_font_indirect_w),
     api!(Gdi32, "CreateFontA", create_font_a),
     api!(Gdi32, "CreateFontW", create_font_w),
@@ -90,7 +92,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn([u32; 7], [u8; _]) -> Font)]
     pub(in crate::win::gdi32) const fn stock_font(header: [u32; 7], face: [u8; FACE_LEN]) -> Font {
         Font { header, face, bound: Bound::Nothing }
     }
@@ -102,7 +103,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u32; 7])]
     pub(super) const fn header(&self) -> &[u32; 7] {
         &self.header
     }
@@ -115,7 +115,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub const fn bound_memfont_id(&self) -> Option<u32> {
         match self.bound {
             Bound::Memory(id) => Some(id),
@@ -130,7 +129,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> i32)]
     pub(in crate::win::gdi32) const fn effective_height(&self) -> i32 {
         match self.header[0].cast_signed() {
             0 => -18,
@@ -143,7 +141,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(in crate::win::gdi32) const fn weight(&self) -> u32 {
         self.header[4]
     }
@@ -175,7 +172,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u8)]
     pub(in crate::win::gdi32) const fn charset(&self) -> u8 {
         self.header[5].to_le_bytes()[3]
     }
@@ -185,16 +181,25 @@ impl Font {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> i32)]
     pub(in crate::win::gdi32) const fn width(&self) -> i32 {
         self.header[1].cast_signed()
     }
 
-    /// # 契約
-    /// - 後: lfEscapement か lfOrientation が 0 以外なら真
+    /// lfEscapement か lfOrientation が 0 以外なら真。
     #[must_use]
     pub(in crate::win::gdi32) const fn is_turned(&self) -> bool {
         self.header[2] != 0 || self.header[3] != 0
+    }
+
+    /// 名前の無いときに機械のフォントの面を選ぶ欄。
+    ///
+    /// # 契約
+    /// - 後: lfCharSet と lfPitchAndFamily @test(sake::guests facefall_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 欄を写すだけ
+    #[must_use]
+    pub(super) const fn asked(&self) -> super::system::Asked {
+        super::system::Asked { charset: self.charset(), pitch_and_family: self.header[6].to_le_bytes()[3] }
     }
 
     /// # 契約
@@ -202,7 +207,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> u8)]
     pub(in crate::win::gdi32) const fn quality(&self) -> u8 {
         self.header[6].to_le_bytes()[2]
     }
@@ -214,7 +218,6 @@ impl Font {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (切るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub(in crate::win::gdi32) fn name(&self) -> &[u8] {
         self.face.split(|&byte| byte == 0).next().unwrap_or_default()
     }
@@ -233,7 +236,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> [u8; 60])]
     pub fn logfont(&self) -> [u8; 60] {
         let mut bytes = [0u8; 60];
         let (head, face) = bytes.split_at_mut(HEADER_LEN);
@@ -253,7 +255,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&[u8; 60]) -> Font)]
     pub fn from_logfont(bytes: &[u8; 60]) -> Font {
         let (head, face) = bytes.split_at(HEADER_LEN);
         let header = header_words(head);
@@ -274,7 +275,6 @@ impl Font {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn face_len(&self) -> usize {
         let mut len = 0usize;
         for &byte in &self.face {
@@ -289,25 +289,24 @@ impl Font {
 
 
 /// 論理フォント `font` の名前 (既定の ANSI コードページ `code_page` のバイト) の対応づく実体: 名前 (ASCII の範囲で大文字と小文字を
-/// 区別しない) の一致する登録したメモリのフォント、無ければ名前の一致する機械のフォントの面 ([`super::system::find`])。
+/// 区別しない) の一致する登録したメモリのフォント、無ければ機械のフォントの面 ([`super::system::find`]、機械に無い名前の代わりの面も)。
 ///
 /// # 契約
 /// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、無ければ名前の一致するビットマップの書体、どれも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
-#[flux_rs::spec(fn(&Gdi, &Font, CodePage) -> Bound)]
 fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
-    let want: Vec<u8> = font.face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
+    let want: Vec<u16> = font.face.split(|&byte| byte == 0).next().unwrap_or_default().iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
     for registered in &gdi.memfonts {
-        let have: Vec<u8> = registered.ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
+        let have: Vec<u16> = registered.ttf.family.split(|&unit| unit == 0).next().unwrap_or_default().iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();
         if !have.is_empty() && have == want {
             return Bound::Memory(registered.id);
         }
     }
-    if super::raster::is_named(&font.face, code_page) {
+    if super::sansserif::is_named(&font.face, code_page) {
         return Bound::Raster;
     }
-    super::system::find(&gdi.system, &font.face, font.charset(), code_page).map_or(Bound::Nothing, Bound::System)
+    super::system::find(&gdi.system, &font.face, font.asked(), code_page).map_or(Bound::Nothing, Bound::System)
 }
 
 /// # 契約
@@ -317,12 +316,12 @@ fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Result<Reply, End> {
-    if logfont == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Result<Reply, End> {
+    if logfont.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match ctx.read_or_raise::<[u8; 60]>(Va::new(logfont))? {
+    let bytes = match ctx.read_or_raise::<[u8; 60]>(logfont)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -331,15 +330,12 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
 
 /// LOGFONTW の大きさ。
 const LOGFONTW_LEN: usize = 92;
+/// ENUMLOGFONTEXDVW の軸の数の位置 (LOGFONTW、三つの名前、DESIGNVECTOR の印の後)。
+const AXES_AT: u32 = 352;
+/// DESIGNVECTOR の軸の数の上限。
+const MOST_AXES: u32 = 16;
 
 /// LOGFONTW の名前の欄の UTF-16 の単位 `units` (最初の NUL まで) を既定の ANSI コードページ `code_page` の名前の欄にする。
-///
-/// # 契約
-/// - 拒む: ANSI にできない文字があれば `WideNameNotInAnsi`、ANSI で 32 バイトを超えれば `WideNameOver32AnsiBytes`
-/// - 後: ANSI のバイトを前に置き、後ろを 0 で埋めた 32 バイト (32 バイトちょうどなら NUL は無い)
-///
-/// 篩型で絞らない: 単位はどの値でも (変換するだけ)
-#[flux_rs::spec(fn(&[u16], CodePage) -> Result<[u8; _], Gdi32Case>)]
 fn wide_face(units: &[u16], code_page: CodePage) -> Result<[u8; FACE_LEN], Gdi32Case> {
     let name = units.split(|&unit| unit == 0).next().unwrap_or_default();
     let bytes = crate::win::kernel32::codepage::ansi(name, code_page).ok_or(Gdi32Case::WideNameNotInAnsi)?;
@@ -353,7 +349,6 @@ fn wide_face(units: &[u16], code_page: CodePage) -> Result<[u8; FACE_LEN], Gdi32
 /// - 後: `bytes` を前に置き、後ろを 0 で埋めた 32 バイト @kani(gdi_font_padded)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (長さを比べて写すだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<[u8; _]>)]
 fn padded(bytes: &[u8]) -> Option<[u8; FACE_LEN]> {
     if bytes.len() > FACE_LEN {
         return None;
@@ -372,13 +367,13 @@ fn padded(bytes: &[u8]) -> Option<[u8; FACE_LEN]> {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateFontIndirectW";
-    if logfont == 0 {
+    if logfont.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match ctx.read_or_raise::<[u8; LOGFONTW_LEN]>(Va::new(logfont))? {
+    let bytes = match ctx.read_or_raise::<[u8; LOGFONTW_LEN]>(logfont)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -388,13 +383,44 @@ fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
     add_font(ctx, Font { header: header_words(head), face, bound: Bound::Nothing })
 }
 
-/// LOGFONT の名前の前の 28 バイト `head` を 7 つの語にする (足りない語は 0)。
+/// 軸の数 `axes` のフォントを作れるか。
 ///
 /// # 契約
-/// - 後: 4 バイトずつ little endian で読んだ多くても 7 つの語、残りは 0
+/// - 拒む: 最上位のビットの立つ数 (Windows は構造体の外を写して止まる) は `None`
+/// - 後: [`MOST_AXES`] までなら真 @kani(gdi_font_axes) @test(sake::guests fontexw::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> [u32; _])]
+/// 篩型で絞らない: 数はどの値でも (比べるだけ)
+const fn axes_fit(axes: u32) -> Option<bool> {
+    if axes & 0x8000_0000 != 0 { None } else { Some(axes <= MOST_AXES) }
+}
+
+/// ENUMLOGFONTEXDVW から論理フォントを作る。
+///
+/// Windows (guest/fontexw.golden): 前の LOGFONTW だけが面を決め、全体の名前・形の名前・文字集合の名前・DESIGNVECTOR の印と軸の値は、
+/// 可変でない面の結び方を変えない。軸の数が 16 を超えれば作らない。
+///
+/// # 契約
+/// - 拒む: 軸の数の上位のビットが立つもの (Windows は構造体の外を写して止まる) は `NegativeLength`、[`wide_face`] の拒む名前、[`add_font`] の拒むもの
+/// - 後: 軸の数が 16 を超えれば NULL、他は前の LOGFONTW の [`create_font_indirect_w`] と同じフォント。最後のエラーは変えない @test(sake::guests fontexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
+fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (Va,)) -> Result<Reply, End> {
+    const API: &str = "CreateFontIndirectExW";
+    let axes = match ctx.read_or_raise::<[u8; 4]>(font.wrapping_add(AXES_AT))? {
+        Ok(axes) => u32::from_le_bytes(axes),
+        Err(reply) => return Ok(reply),
+    };
+    match axes_fit(axes) {
+        None => Err(unsupported(API, Gdi32Case::NegativeLength)),
+        Some(false) => Ok(Reply::Return(0)),
+        Some(true) => create_font_indirect_w(ctx, (font,)),
+    }
+}
+
+/// LOGFONT の名前の前の 28 バイト `head` を 7 つの語にする (足りない語は 0)。
 fn header_words(head: &[u8]) -> [u32; 7] {
     let mut header = [0u32; 7];
     for (word, slot) in header.iter_mut().zip(head.as_chunks::<4>().0) {
@@ -420,7 +446,7 @@ fn add_font(ctx: &mut Ctx<'_, '_, Gdi>, mut font: Font) -> Result<Reply, End> {
 }
 
 /// CreateFont の引数: 高さ、幅、傾き 2 つ、太さ、斜体、下線、打ち消し線、文字集合、出力と切り取りの精度、品質、形、名前の番地。
-type Arguments = (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
+type Arguments = (Extent, Extent, Number, Number, Number, Bool32, Bool32, Bool32, Number, Number, Number, Number, Number, Va);
 
 /// 引数から作る論理フォント。
 ///
@@ -436,10 +462,10 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
     const API: &str = "CreateFontA";
     let mut face = [0u8; FACE_LEN];
     let name = arguments.13;
-    if name != 0 {
+    if name.get() != 0 {
         for (offset, slot) in (0u32..).zip(face.iter_mut().take(FACE_LEN - 1)) {
             let mut byte = [0u8; 1];
-            match abi::read_into(ctx.core().process, ctx.env(), Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
+            match abi::read_into(ctx.core().process, ctx.env(), name.wrapping_add(offset), &mut byte).or_fault()? {
                 Ok(()) => {}
                 Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableName)),
             }
@@ -461,10 +487,9 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
 /// - 後: 高さ・幅・傾き 2 つ・太さはそのまま、斜体から文字集合までと、精度 2 つ・品質・形は引数の下位のバイトを並べた語 @kani(gdi_font_header) @test(sake::guests createfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (並べるだけ)
-#[flux_rs::spec(fn(Arguments) -> [u32; 7])]
 fn header_of((height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, _): Arguments) -> [u32; 7] {
     let bytes = |values: [u32; 4]| u32::from_le_bytes(values.map(|value| value.to_le_bytes()[0]));
-    [height, width, escapement, orientation, weight, bytes([italic, underline, strike_out, char_set]), bytes([out_precision, clip_precision, quality, pitch_and_family])]
+    [height.0.cast_unsigned(), width.0.cast_unsigned(), escapement.0, orientation.0, weight.0, bytes([italic.0, underline.0, strike_out.0, char_set.0]), bytes([out_precision.0, clip_precision.0, quality.0, pitch_and_family.0])]
 }
 
 /// CreateFontW: 引数から作る論理フォント (W の名前)。
@@ -479,7 +504,7 @@ fn header_of((height, width, escapement, orientation, weight, italic, underline,
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Arguments) -> Result<Reply, End>)]
 fn create_font_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Reply, End> {
     const API: &str = "CreateFontW";
-    let name = abi::read_wide(ctx.core().process, ctx.env(), Va::new(arguments.13), FACE_LEN).or_unsupported(API, Gdi32Case::UnreadableName)?;
+    let name = abi::read_wide(ctx.core().process, ctx.env(), Va::new(arguments.13.get()), FACE_LEN).or_unsupported(API, Gdi32Case::UnreadableName)?;
     let name = name.ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?;
     let face = wide_face(name.units(), ctx.core().code_page).map_err(|case| unsupported(API, case))?;
     add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing })
@@ -532,21 +557,21 @@ pub(in crate::win::gdi32) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, DataLength, Reserved, Va)) -> Result<Reply, End>)]
+fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, count): (Va, DataLength, Reserved, Va)) -> Result<Reply, End> {
     const API: &str = "AddFontMemResourceEx";
-    if font == 0 || size == 0 {
+    if font.get() == 0 || size.0 == 0 {
         return Ok(Reply::Return(0));
     }
-    let len = crate::guest::host_len(size);
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(font), len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
+    let len = crate::guest::host_len(size.0);
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), font, len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
     let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, Gdi32Case::UnreadableTrueTypeFont))?;
-    if count == 0 {
+    if count.get() == 0 {
         return Err(unsupported(API, Gdi32Case::NullCountOut));
     }
     let count_value = face_count(&parsed);
-    let handle = ctx.dll_mut().register(Source::Memory, parsed);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    let handle = ctx.dll_mut().register(Source::Memory, parsed, &bytes);
+    abi::write_bytes(ctx.core().process, ctx.env(), count, &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(handle))
 }
 
@@ -559,9 +584,9 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
 /// - 失敗: 変えうる ctx — なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (u32,)) -> Result<Reply, End> {
-    if let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.id == handle && registered.source == Source::Memory) {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hgdi,)) -> Result<Reply, End>)]
+fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Reply, End> {
+    if let Some(at) = ctx.dll().memfonts.iter().position(|registered| registered.id == handle.0 && registered.source == Source::Memory) {
         ctx.dll_mut().memfonts.remove(at);
         return Ok(Reply::Return(TRUE));
     }
@@ -585,23 +610,23 @@ pub enum BaseUnitsError {
 }
 
 impl Gdi {
-    /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight`、
+    /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight` (古い DLGTEMPLATE は太さを持たず `None` で、400)、
     /// 文字集合 [`super::system::dialog_charset`]、他の欄は 0、名前 `face`) と同じ。Windows 実機 (guest/dialog.golden の font.*・guest/fontsubst.ja-golden の dialog.*)。
     ///
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None`
-    /// - 後: 高さ `height`・太さ `weight`・名前 `face` (31 バイトまで、既定の ANSI コードページ `code_page`) の新しいフォントのハンドル。同じ名前のメモリのフォントか機械のフォントの面があればそれに結び、lfPitchAndFamily は [`super::system::dialog_pitch`]。無ければ (測っていない等幅の面も) 結ばない @test(sake::guests dialog::the_default_host_matches_windows)
+    /// - 後: 高さ `height`・太さ `weight`・名前 `face` (31 バイトまで、既定の ANSI コードページ `code_page`) の新しいフォントのハンドル。同じ名前のメモリのフォントか機械のフォントの面があればそれに結び、lfPitchAndFamily は [`super::system::dialog_pitch`]。無ければ結ばない @test(sake::guests dialog::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
-    #[flux_rs::spec(fn(&mut Self, i32, u32, &[u8], CodePage) -> Option<Hgdi>)]
-    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: u32, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
+    #[flux_rs::spec(fn(&mut Self, i32, Option<u16>, &[u8], CodePage) -> Option<Hgdi>)]
+    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: Option<u16>, face: &[u8], code_page: CodePage) -> Option<Hgdi> {
         let mut kept = [0u8; FACE_LEN];
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, weight, u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing };
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.unwrap_or(400)), u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing };
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
             Bound::System(face) if face.choice == Choice::Mapped => Bound::Nothing,
@@ -609,12 +634,25 @@ impl Gdi {
         };
         if let Bound::System(face) = font.bound {
             let fixed = self.system.get(face.file)?.faces.get(face.face)?.fixed_pitch;
-            match super::system::dialog_pitch(face.choice, code_page, fixed) {
-                Some(pitch) => font.header[6] = u32::from_le_bytes([0, 0, 0, pitch]),
-                None => font.bound = Bound::Nothing,
-            }
+            font.header[6] = u32::from_le_bytes([0, 0, 0, super::system::dialog_pitch(face.choice, code_page, weight.is_some(), fixed)]);
         }
         self.insert(Object::Font(font, Life::Live))
+    }
+
+    /// 論理フォント `font` (0 なら DC を作ったときのフォント SYSTEM_FONT) の LOGFONTA。
+    ///
+    /// # 契約
+    /// - 拒む: 生きたフォントでなければ `None`
+    /// - 後: [`Font::logfont`] のバイト @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests sfxrich_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[must_use]
+    pub(in crate::win) fn logfont_of(&self, font: Hgdi) -> Option<[u8; 60]> {
+        let font = if font.0 == 0 { self.stock(crate::win::gdi32::SYSTEM_FONT)? } else { font };
+        match self.get(font) {
+            Some(Object::Font(logical, Life::Live)) => Some(logical.logfont()),
+            _ => None,
+        }
     }
 
     /// フォント `font` の基準の単位 (平均の幅, 高さ): 幅は 52 の英字の幅を 26 で割って 1 を足し 2 で割った数、高さは
@@ -625,7 +663,6 @@ impl Gdi {
     /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight (機械のフォントは輪郭の送り幅を大きさにした値の和と em の画素の数) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i32, i32), BaseUnitsError>)]
     pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (width, height) = match logical.bound {
@@ -659,7 +696,6 @@ impl Gdi {
     /// - 後: 上の余白 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 余白はフォントで決まる (狭い面は負にもなりうる)
-    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<i32, BaseUnitsError>)]
     pub(in crate::win) fn edit_margin(&self, font: Hgdi) -> Result<i32, BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (bearing, upm) = match logical.bound {
@@ -702,6 +738,8 @@ pub struct Registered {
     pub source: Source,
     /// 読んだフォント。
     pub ttf: super::ttf::Ttf,
+    /// 中身 (GetFontData が表のまま答える)。
+    pub(super) bytes: std::rc::Rc<[u8]>,
 }
 
 /// 登録の数え方: OS/2 に cp932 のカバレッジのあるフォントは文字集合つきの面が別に数えられて 2、他は 1
@@ -711,24 +749,23 @@ pub struct Registered {
 /// - 後: cp932 のカバレッジがあれば 2、なければ 1 @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
 ///
 /// 篩型で絞らない: フォントはどの値でも (印を見るだけ)
-#[flux_rs::spec(fn(&super::ttf::Ttf) -> u32)]
 pub(in crate::win::gdi32) fn face_count(ttf: &super::ttf::Ttf) -> u32 {
     if ttf.os2.is_some_and(|os2| os2.cp932) { 2 } else { 1 }
 }
 
 impl Gdi {
-    /// フォント `ttf` を出どころ `source` で登録し、登録の番号を返す。
+    /// 中身が `bytes` のフォント `ttf` を出どころ `source` で登録し、登録の番号を返す。
     ///
     /// # 契約
     /// - 後: 次の番号で最後に足して、その番号を返す (番号は 1 始まりで減らない) @test(sake::guests gdifont::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: フォントはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Source, super::ttf::Ttf) -> u32)]
-    pub(in crate::win::gdi32) fn register(&mut self, source: Source, ttf: super::ttf::Ttf) -> u32 {
+    #[flux_rs::spec(fn(&mut Self, Source, super::ttf::Ttf, &[u8]) -> u32)]
+    pub(in crate::win::gdi32) fn register(&mut self, source: Source, ttf: super::ttf::Ttf, bytes: &[u8]) -> u32 {
         let id = self.next_memfont;
         self.next_memfont = self.next_memfont.wrapping_add(1);
-        self.memfonts.push(Registered { id, source, ttf });
+        self.memfonts.push(Registered { id, source, ttf, bytes: bytes.into() });
         id
     }
 
@@ -739,9 +776,19 @@ impl Gdi {
     /// - 後: 外していない登録ならそのフォント、なければ `None` @test(sake::guests gdifont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<&super::ttf::Ttf>)]
     pub(in crate::win::gdi32) fn registered(&self, id: u32) -> Option<&super::ttf::Ttf> {
-        self.memfonts.iter().find(|registered| registered.id == id).map(|registered| &registered.ttf)
+        self.registration(id).map(|registered| &registered.ttf)
+    }
+
+    /// 登録の番号 `id` の登録。
+    ///
+    /// # 契約
+    /// - 拒む: 外したか無い番号なら `None`
+    /// - 後: 外していない登録ならその登録 @test(sake::guests texttable::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    pub(super) fn registration(&self, id: u32) -> Option<&Registered> {
+        self.memfonts.iter().find(|registered| registered.id == id)
     }
 }
 

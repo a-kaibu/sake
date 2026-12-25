@@ -11,7 +11,7 @@ use crate::report::Weight;
 
 /// 使い方。
 pub const HELP: &str = "使い方:
-  sake prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--bench|--input <入力の台本>] [--record <sake の記録>] [--virtual-clock]
+  sake prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--bench|--input <入力の台本>|--scenes <場面の台本> --shots <置くディレクトリ>] [--record <sake の記録>] [--virtual-clock]
   sake prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢] [--cross]
   sake prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口|参照実行>] [-n <行>]
   sake prof folded <記録> [--by <…>]
@@ -65,6 +65,13 @@ pub enum Device {
     Bench,
     /// 時刻を決めた入力の台本 (`sake::trace::text::inputs` の読むテキスト)。
     Script(PathBuf),
+    /// 体験版の場面の台本 (`sake::host::scenes::Scenes` の読むテキスト)。着いた画面と報告を `shots` に置く。
+    Scenes {
+        /// 台本。
+        program: PathBuf,
+        /// 着いた画面と報告を置くディレクトリ。
+        shots: PathBuf,
+    },
 }
 
 /// 計測の仕方 (run と replay に共通)。
@@ -80,7 +87,7 @@ pub struct Measure {
     pub args: Option<String>,
     /// 一つの API ごとに引数を記録する回数。
     pub args_limit: u32,
-    /// 機械のフォント (Windows の Fonts) として添える .ttc・.ttf のディレクトリ (`--fonts`、無ければ添えない)。
+    /// 機械のフォント (Windows の Fonts) として添える .ttc・.ttf・.fon のディレクトリ (`--fonts`、無ければ添えない)。
     pub fonts: Option<PathBuf>,
 }
 
@@ -211,6 +218,8 @@ struct Flags {
     screen: Option<Screen>,
     bench: bool,
     input: Option<PathBuf>,
+    scenes: Option<PathBuf>,
+    shots: Option<PathBuf>,
     record: Option<PathBuf>,
     virtual_clock: bool,
     list: bool,
@@ -277,11 +286,13 @@ impl Flags {
             }
             "--screen" => {
                 let text = value("--screen")?;
-                self.screen = Some(Screen::from_name(&text).ok_or(format!("--screen の値 {text}: 1024x768 か 1280x720"))?);
+                self.screen = Some(Screen::from_name(&text).ok_or(format!("--screen の値 {text}: 1024x768 か 800x600 か 1280x720"))?);
             }
             "--fonts" => self.fonts = Some(PathBuf::from(value("--fonts")?)),
             "--bench" => self.bench = true,
             "--input" => self.input = Some(PathBuf::from(value("--input")?)),
+            "--scenes" => self.scenes = Some(PathBuf::from(value("--scenes")?)),
+            "--shots" => self.shots = Some(PathBuf::from(value("--shots")?)),
             "--record" => self.record = Some(PathBuf::from(value("--record")?)),
             "--virtual-clock" => self.virtual_clock = true,
             "--list" => self.list = true,
@@ -326,11 +337,13 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
     if flags.args_limit.is_some() && flags.args.is_none() {
         return Err("--args-limit は --args と一緒に使う".to_owned());
     }
-    let device = match (flags.bench, flags.input) {
-        (false, None) => Device::Absent,
-        (true, None) => Device::Bench,
-        (false, Some(script)) => Device::Script(script),
-        (true, Some(_)) => return Err("--bench と --input は一緒に使えない".to_owned()),
+    let device = match (flags.bench, flags.input, flags.scenes, flags.shots) {
+        (false, None, None, None) => Device::Absent,
+        (true, None, None, None) => Device::Bench,
+        (false, Some(script), None, None) => Device::Script(script),
+        (false, None, Some(program), Some(shots)) => Device::Scenes { program, shots },
+        (false, None, Some(_), None) | (false, None, None, Some(_)) => return Err("--scenes と --shots は一緒に使う".to_owned()),
+        _ => return Err("--bench と --input と --scenes は一緒に使えない".to_owned()),
     };
     let measure = Measure {
         out: flags.out.clone().unwrap_or_else(|| PathBuf::from(DEFAULT_PROFILE)),
@@ -376,7 +389,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
 /// - 後: そのコマンドで使える選択肢の一覧 @test(the_command_line_is_read_and_refused_with_reasons)
 fn allowed(command: &str) -> Result<&'static [&'static str], String> {
     Ok(match command {
-        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--screen", "--bench", "--input", "--record", "--virtual-clock", "--fonts"],
+        "run" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--root", "--steps", "--codepage", "--screen", "--bench", "--input", "--scenes", "--shots", "--record", "--virtual-clock", "--fonts"],
         "replay" => &["-o", "--engine", "--every", "--no-guest", "--args", "--args-limit", "--cross", "--fonts"],
         "top" => &["--by", "--kind", "-n"],
         "folded" => &["--by"],

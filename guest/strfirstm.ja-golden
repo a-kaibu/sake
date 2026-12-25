@@ -1,0 +1,4 @@
+StrStrW.missing found=0x00000000 error=0x000004d2
+StrStrW.nothing found=0x00000000 error=0x000004d2
+StrStrW.empty found=0x00000000 error=0x000004d2
+StrStrW found=0x00000001 error=0x00000000

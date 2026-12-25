@@ -28,6 +28,7 @@ mod user_values {
             let (width, height) = rect.size();
             prop_assert_eq!(i64::from(width), i64::from(right).wrapping_sub(i64::from(left)).max(0).min(i64::from(u32::MAX)));
             prop_assert_eq!(i64::from(height), i64::from(bottom).wrapping_sub(i64::from(top)).max(0).min(i64::from(u32::MAX)));
+            prop_assert_eq!(rect.is_empty(), width == 0 || height == 0);
         }
 
         /// MSG の時刻は GetTickCount の時計: 1 ミリ秒の時計より先へ 1 ミリ秒を超えて進まず、16 ミリ秒を超えて遅れない。
@@ -45,9 +46,9 @@ mod user_values {
 
         #[test]
         fn class_names_compare_in_ascii_upper_case(name in prop::collection::vec(any::<u8>(), 0..16)) {
-            let key = class_key(&name);
-            prop_assert_eq!(class_key(&key), key.clone(), "冪等");
-            prop_assert_eq!(class_key(&name.to_ascii_lowercase()), key);
+            let key = class_key(name.clone());
+            prop_assert_eq!(class_key(key.clone()), key.clone(), "冪等");
+            prop_assert_eq!(class_key(name.to_ascii_lowercase()), key);
         }
     }
 

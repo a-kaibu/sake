@@ -104,10 +104,12 @@ fn counted_only(program: fn(&mut sake_harness::Rng, usize) -> Vec<u8>, wanted: f
             continue;
         }
         found = found.wrapping_add(prepared.block.effects.iter().filter(|effect| wanted(effect)).count());
-        let head = sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory);
-        let module = sake_wasm::tier::module(&head, &prepared.block).unwrap();
-        let counted = census(&module).unwrap();
-        assert_eq!(counted.all[Kind::Other.slot()], 0, "種 {seed}:\n{}", counted.listing);
+        // x87 の値を倍精度で持つ形と、80 ビットのまま持つ形。
+        for imports in [sake_wasm::head::Imports::Memory, sake_wasm::head::Imports::Float] {
+            let module = sake_wasm::tier::module(&sake_wasm::head::Head::new(imports), &prepared.block).unwrap();
+            let counted = census(&module).unwrap();
+            assert_eq!(counted.all[Kind::Other.slot()], 0, "種 {seed}:\n{}", counted.listing);
+        }
     }
     found
 }

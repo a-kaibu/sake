@@ -4,13 +4,14 @@
 //! - WSAStartup は WSADATA に、使う版・最高の版 2.2・説明 "WinSock 2.0"・状態 "Running"・ソケットの最大数と UDP の最大の
 //!   大きさ (1.1 だけ 0x7FFF と 0xFFBB、他は 0) を書く。使う版は頼んだ版 (2.2 より上なら 2.2)。主の版 0 は
 //!   WSAVERNOTSUPPORTED (10092) を返すが、WSADATA は 2.2 として書き、始めた数に入れない。
-//! - プロセスで最初の成功した WSAStartup は最後のエラーを 0 にし、二度目からと失敗は変えない。
+//! - 始めた数が 0 のときに成功した WSAStartup は最後のエラーを 0 にし (全て返した後も。guest/sockend.golden の open.restart)、他と失敗は変えない。
 //! - WSACleanup は始めた数があれば一つ減らして 0 と最後のエラー 0、無ければ SOCKET_ERROR (-1) と WSANOTINITIALISED (10093)。
 //! - WSAGetLastError は最後のエラー (GetLastError と同じ値)。
 
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{WsaVersion};
 use crate::win::cases::Ws2_32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -63,7 +64,6 @@ pub struct Negotiated {
 /// - 後: 0.0 は扱えず 2.2 として書く。1.1 は 1.1 とソケットの最大数 0x7FFF・UDP の 0xFFBB。2.0・2.2 は頼んだ版、3.3 は 2.2 で、最大数は 0 (guest/wsastart.golden の start.*) @test(sake::guests wsastart::the_default_host_matches_windows) @kani(ws2_startup_versions)
 ///
 /// 篩型で絞らない: 版はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u16) -> Option<Negotiated>)]
 pub const fn negotiate(requested: u16) -> Option<Negotiated> {
     match requested {
         0x0000 => Some(Negotiated { version: HIGHEST, max_sockets: 0, max_udp: 0, supported: false }),
@@ -83,16 +83,13 @@ pub const fn negotiate(requested: u16) -> Option<Negotiated> {
 /// - 失敗: 変えうる ctx — WSADATA を書く途中で止まる (始めた数は書いた後で足す)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (u32, u32)) -> Result<Reply, End>)]
-fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (WsaVersion, Va)) -> Result<Reply, End>)]
+fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (WsaVersion, Va)) -> Result<Reply, End> {
     const API: &str = "WSAStartup";
-    let [low, high, ..] = requested.to_le_bytes();
+    let [low, high, ..] = requested.0.to_le_bytes();
     let Some(negotiated) = negotiate(u16::from_le_bytes([low, high])) else { return Err(unsupported(API, Ws2_32Case::UnmeasuredWinsockVersion)) };
-    if data == 0 {
+    if data.get() == 0 {
         return Err(unsupported(API, Ws2_32Case::NullWsaData));
-    }
-    if negotiated.supported && ctx.dll().started == 0 && ctx.dll().ever_started {
-        return Err(unsupported(API, Ws2_32Case::RestartAfterCleanup));
     }
     let [v0, v1] = negotiated.version.to_le_bytes();
     let [h0, h1] = HIGHEST.to_le_bytes();
@@ -100,7 +97,7 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
     head.extend_from_slice(DESCRIPTION);
     let [s0, s1] = negotiated.max_sockets.to_le_bytes();
     let [u0, u1] = negotiated.max_udp.to_le_bytes();
-    let base = Va::new(data);
+    let base = data;
     let process = ctx.core().process;
     for (at, bytes) in [(0, head), (STATUS_AT, STATUS.to_vec()), (LIMITS_AT, vec![s0, s1, u0, u1])] {
         abi::write_bytes(process, ctx.env(), base.wrapping_add(at), &bytes).or_unsupported(API, Ws2_32Case::UnwritableWsaData)?;
@@ -108,10 +105,9 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
     if !negotiated.supported {
         return Ok(Reply::Return(WSAVERNOTSUPPORTED));
     }
-    let first = !ctx.dll().ever_started;
+    let first = ctx.dll().started == 0;
     let state = ctx.dll_mut();
     state.started = state.started.saturating_add(1);
-    state.ever_started = true;
     if first {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -122,7 +118,7 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
 ///
 /// # 契約
 /// - 拒む: スレッド環境へ書けなければ `End`
-/// - 後: 始めた数があれば一つ減らして 0 と最後のエラー 0。無ければ SOCKET_ERROR と WSANOTINITIALISED (guest/wsastart.golden の cleanup.*) @test(sake::guests wsastart::the_default_host_matches_windows)
+/// - 後: 始めた数があれば一つ減らして 0 と最後のエラー 0。最後の一つなら全てのソケットの覚えを消す (guest/sockend.golden の open.*)。無ければ SOCKET_ERROR と WSANOTINITIALISED (guest/wsastart.golden の cleanup.*) @test(sake::guests wsastart::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を減らした後で最後のエラーを書く途中で止まる
 ///
@@ -131,6 +127,9 @@ fn wsa_startup(ctx: &mut Ctx<'_, '_, Ws2_32>, (requested, data): (u32, u32)) -> 
 fn wsa_cleanup(ctx: &mut Ctx<'_, '_, Ws2_32>, (): ()) -> Result<Reply, End> {
     let Some(left) = ctx.dll().started.checked_sub(1) else { return ctx.fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR) };
     ctx.dll_mut().started = left;
+    if left == 0 {
+        ctx.dll_mut().sockets.forget();
+    }
     ctx.fail(WinError::SUCCESS, 0)
 }
 

@@ -1,0 +1,111 @@
+//! 名前で開くファイル (IWICStream::InitializeFromFilename と、ファイルから作るデコーダー)。
+//!
+//! 全て Windows 実機 (guest/wicstream.golden) で測った。
+//! - 読むためだけに開き、ほかの読み手だけを許す。書き手のいるファイルは ERROR_SHARING_VIOLATION。
+//! - 開けば最後のエラーは 0、開けなければ CreateFileW のエラーで、答えはその HRESULT。
+//! - アクセスの 0 は何も開かずに、呼び出す前の最後のエラーの HRESULT を返す。
+//!
+//! 中身は開いたときに全て読む。開いている間は書き手がいないので、Windows が後から読む中身と同じ。
+
+use std::rc::Rc;
+
+use kome::{IoId, IoOutcome};
+
+use super::Windowscodecs;
+use super::cases::WindowscodecsCase;
+use super::decoder;
+use super::flow::{self, Flow, Held};
+use super::needs;
+use super::rules::of_windows;
+use crate::end::End;
+use crate::guest::Va;
+use crate::svc::files::FileKey;
+use crate::win::api::unsupported;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::kernel32::file::{Started, Unstarted};
+use crate::win::ole32::com::S_OK;
+use crate::win::ole32::flow::Spot;
+use crate::win::{Answered, Pending, Reply, Whole, state};
+
+/// GENERIC_READ。
+const GENERIC_READ: u32 = 0x8000_0000;
+
+/// ファイルを読み終えたらすること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Purpose {
+    /// 番号の流れをファイルの流れにする。
+    Stream(u32),
+    /// デコーダーを作り、番地へ書く。
+    Decoder(Va),
+}
+
+/// 読んでいるファイル。
+#[derive(Clone, Copy, Debug)]
+pub(in crate::win) struct Reading {
+    /// 呼ばれた関数。
+    api: &'static str,
+    /// 読み終えたらすること。
+    purpose: Purpose,
+}
+
+/// 番地 `name` の UTF-16 の名前のファイルを読むために開き、読み込みを出してスレッドを止める。
+///
+/// # 契約
+/// - 拒む: 書くアクセス、空のファイル、ディレクトリなどの開けないファイル、最後のエラーが 0 のときのアクセスの 0 なら `End`
+/// - 後: 開けなければ CreateFileW のエラーを最後のエラーにして、その HRESULT。アクセスの 0 は前の最後のエラーの HRESULT。他は読み終えたら [`read`] で答える @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Va, u32, Purpose) -> Result<Reply, End>)]
+pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, name: Va, access: u32, purpose: Purpose) -> Result<Reply, End> {
+    if access == 0 {
+        let before = needs::last_error(ctx)?;
+        return if before == 0 { Err(unsupported(api, WindowscodecsCase::FileAccess)) } else { Ok(Reply::Return(of_windows(before))) };
+    }
+    if access != GENERIC_READ {
+        return Err(unsupported(api, WindowscodecsCase::FileAccess));
+    }
+    let error = match needs::open_file(ctx, api, name)? {
+        Ok(Ok(Started::Reading(io, file))) => {
+            ctx.dll_mut().reads.insert(io, Reading { api, purpose });
+            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Picture, answer: None }));
+        }
+        Ok(Ok(Started::Missing)) => WinError::FILE_NOT_FOUND,
+        Ok(Err(Unstarted::NoDirectory)) => WinError::PATH_NOT_FOUND,
+        Ok(Err(Unstarted::Shared)) => WinError::SHARING_VIOLATION,
+        Ok(Ok(Started::Empty) | Err(Unstarted::Unopenable | Unstarted::TooLarge | Unstarted::NoResources)) => return Err(unsupported(api, WindowscodecsCase::UnopenableFile)),
+        Err(reply) => return Ok(reply),
+    };
+    ctx.fail(error, of_windows(error.number()))
+}
+
+/// ファイルを読み終えた。開いたまま持ち、答えを決める。
+///
+/// # 契約
+/// - 拒む: 問い合わせかファイルが表に無い、または失敗か取消の終端なら `End`
+/// - 後: 流れならファイルの上の流れになって S_OK、デコーダーなら [`decoder::from_file`] の答え。最後のエラーは 0 @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake::guests wicdecoder::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 問い合わせを忘れた後で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
+pub(in crate::win) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
+    let Reading { api, purpose } = ctx.dll_mut().reads.remove(&io).ok_or(state("読んでいる絵のファイルが表に無い"))?;
+    let bytes: Rc<[u8]> = Rc::from(needs::file_bytes(ctx, file, outcome, data)?.ok_or(unsupported(api, WindowscodecsCase::UnopenableFile))?);
+    match purpose {
+        Purpose::Stream(number) => {
+            if flow::flow(ctx.dll(), number)? != Flow::New {
+                return Err(unsupported(api, WindowscodecsCase::StreamSetTwice));
+            }
+            flow::set_flow(ctx.dll_mut(), number, Flow::File(Spot::At(0)))?;
+            ctx.dll_mut().held.insert(number, Held { key: file, bytes });
+            Ok(Answered { value: S_OK, error: WinError::SUCCESS })
+        }
+        Purpose::Decoder(out) => {
+            let number = decoder::file_flow(ctx.dll_mut(), Held { key: file, bytes })?;
+            Ok(Answered { value: decoder::from_file(ctx, api, number, out)?, error: WinError::SUCCESS })
+        }
+    }
+}

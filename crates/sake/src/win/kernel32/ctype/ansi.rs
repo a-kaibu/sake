@@ -5,9 +5,10 @@
 //! (二バイトの文字も一つ)。写しは同じコードページの WideCharToMultiByte と同じにバイトへ戻し、入れ物が足りなければ、
 //! 入る文字まで書いて 0 を返す。
 
+use crate::win::args::{DataLength, LocaleNumber, Number};
 use super::{Case, Kind, LCMAP_LOWERCASE, LCMAP_UPPERCASE, look, map, one_error, write_units};
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, overlaps};
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::{TRUE, unsupported};
@@ -42,7 +43,6 @@ pub(super) enum Region {
 /// - 後: 0x411 は 932、0x409 は 1252、0 は `default`、0x7777 は誤り @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_regions)
 ///
 /// 篩型で絞らない: 地域はどの値でも (測った値で分けるだけ)
-#[flux_rs::spec(fn(u32, CodePage) -> Option<Region>)]
 pub(super) const fn region(locale: u32, default: CodePage) -> Option<Region> {
     match locale {
         0 => Some(Region::Known(default)),
@@ -60,7 +60,6 @@ pub(super) const fn region(locale: u32, default: CodePage) -> Option<Region> {
 /// - 後: 932 の変換できない組は U+30FB、1252 は表の文字 @test(sake::guests ctypea::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Result<Vec<u16>, End>)]
 fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
     match code_page {
         CodePage::Western => Ok(bytes.iter().map(|&byte| western_unit(byte)).collect()),
@@ -75,7 +74,6 @@ fn widened(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
 /// - 後: 表の文字のバイト、U+0081・U+008D・U+008F・U+0090・U+009D は同じ値、U+0191 (小文字の ƒ の大文字) は最も近い 0x83 @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_western_round_trip)
 ///
 /// 篩型で絞らない: 単位はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16) -> Option<u8>)]
 pub(super) fn western_back(unit: u16) -> Option<u8> {
     match unit {
         0x81 | 0x8D | 0x8F | 0x90 | 0x9D => u8::try_from(unit).ok(),
@@ -100,11 +98,10 @@ pub(super) struct Narrowed {
 /// - 後: 入る文字までのバイトと、足りずに止まったか。二バイトの文字は分けない @test(sake::guests ctypea::the_default_host_matches_windows) @kani(ansi_narrowed_fits)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u16], CodePage, Option<usize>) -> Option<Narrowed>)]
 pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) -> Option<Narrowed> {
     match code_page {
         CodePage::Japanese => {
-            let filled = encode_into(units, true, DEFAULT_CHAR, room);
+            let filled = encode_into(units, CodePage::Japanese, true, DEFAULT_CHAR, room);
             Some(Narrowed { bytes: filled.bytes, short: filled.short })
         }
         CodePage::Western => {
@@ -130,21 +127,21 @@ pub(super) fn narrowed(units: &[u16], code_page: CodePage, room: Option<usize>) 
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
+pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetStringTypeA";
-    let known = match kind {
+    let known = match kind.0 {
         1 => Some(Kind::Ctype1),
         2 => Some(Kind::Ctype2),
         4 => Some(Kind::Ctype3),
         0 | 3 => None,
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredKind)),
     };
-    let region = region(locale, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocale))?;
+    let region = region(locale.0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocale))?;
     let invalid = [
-        (text == 0, WinError::INVALID_PARAMETER),
-        (types == 0, WinError::INVALID_PARAMETER),
-        (len == 0, WinError::INVALID_PARAMETER),
+        (text.get() == 0, WinError::INVALID_PARAMETER),
+        (types.get() == 0, WinError::INVALID_PARAMETER),
+        (len.0 == 0, WinError::INVALID_PARAMETER),
         (region == Region::Bad, WinError::INVALID_PARAMETER),
         (known.is_none(), WinError::INVALID_FLAGS),
     ];
@@ -152,12 +149,12 @@ pub(super) fn get_string_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, 
         return ctx.fail(error, 0);
     }
     let (Some(kind), Region::Known(code_page)) = (known, region) else { return Err(crate::win::state("確かめた種類と地域")) };
-    let bytes = read_bytes(ctx.process(), ctx.env(), text, super::super::codepage::length(API, len)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
+    let bytes = read_bytes(ctx.process(), ctx.env(), text.get(), super::super::codepage::length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let values: Vec<u16> = widened(&bytes, code_page)?.into_iter().map(|unit| look(kind.table(), unit)).collect();
-    if super::overlaps(text, bytes.len(), types, values.len().saturating_mul(2)) {
+    if overlaps(text.get(), bytes.len(), types.get(), values.len().saturating_mul(2)) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
-    if !write_units(ctx, types, &values)? {
+    if !write_units(ctx, types.get(), &values)? {
         return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(TRUE))
@@ -218,7 +215,7 @@ pub(in crate::win::kernel32) fn map_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: 
     let room = (dest != 0).then(|| crate::guest::host_len(room));
     let Narrowed { bytes: written, short } = narrowed(&units, code_page, room).ok_or(unsupported(api, Kernel32Case::CharNotIn1252))?;
     if dest != 0 {
-        if dest != text && super::overlaps(text, bytes.len(), dest, written.len()) {
+        if dest != text && overlaps(text, bytes.len(), dest, written.len()) {
             return Err(unsupported(api, Kernel32Case::PartlyOverlappingBuffers));
         }
         if crate::win::abi::write_bytes(ctx.process(), ctx.env(), Va::new(dest), &written).or_fault()?.is_err() {

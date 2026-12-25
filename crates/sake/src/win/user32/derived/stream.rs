@@ -1,6 +1,6 @@
 //! RICHEDIT と RichEdit20A の EM_STREAMIN: ゲストの呼び返しから文書を読む。
 //!
-//! Windows 実機 (guest/richview.golden・guest/richja.ja-golden・guest/rich20.golden・guest/rich20ja.ja-golden):
+//! Windows 実機 (guest/richview.golden・guest/rtfja.ja-golden・guest/rich20.golden・guest/rich20ja.ja-golden):
 //! - SF_TEXT は、0xFFE バイトずつ、呼び返しが 0 バイトを渡すまで呼ぶ。文書は読んだものに替わり、読んだバイト数を返す。
 //! - SF_RTF は、0xFFC バイトを一度呼び、RTF でなければ文書を空にし、dwError を -16 にして 0 を返す。プロセスで最初の SF_RTF は、呼び返しの
 //!   前に最後のエラーを 0 にする。
@@ -19,7 +19,7 @@ use crate::win::kernel32::codepage::cp932;
 use crate::win::user32::User;
 use crate::win::state;
 use super::super::Hwnd;
-use super::rich::Change;
+use super::rich::{Change, Edition};
 
 /// 断る訳に書く名前。
 const API: &str = "EM_STREAMIN";
@@ -131,7 +131,7 @@ pub(super) fn plain(code_page: CodePage, text: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 拒む: SF_TEXT と SF_RTF でない形式、0 でない dwError、NULL の呼び返し (Windows で測っていない) なら `End`。EDITSTREAM を読めなければ access violation
-/// - 後: (プロセスで最初の SF_RTF なら最後のエラーを 0 にして) 呼び返しを [`Format::chunk`] の大きさで呼び、[`returned`] に続ける @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests richja_matches_japanese_windows)
+/// - 後: (プロセスで最初の SF_RTF なら最後のエラーを 0 にして) 呼び返しを [`Format::chunk`] の大きさで呼び、[`returned`] に続ける @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最初の SF_RTF の印を付けた後で最後のエラーを書く途中で止まる
 ///
@@ -174,7 +174,7 @@ fn ask(streaming: Streaming) -> Reply {
 ///
 /// # 契約
 /// - 拒む: 0 でない答え、書かないか頼んだより多いバイト数、RTF の文書、始まりだけでは RTF か分からない文書、[`plain`] でない文書、呼び返しの中で壊したウィンドウ (どれも Windows で測っていない) なら `End`
-/// - 後: SF_TEXT は、0 バイトを渡されるまで呼び続け、文書を替えて読んだバイト数を返す。SF_RTF は、文書を空にし dwError を -16 にして 0 を返す。終わりの最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests richja_matches_japanese_windows)
+/// - 後: SF_TEXT は、0 バイトを渡されるまで呼び続け、文書を替えて (RichEdit20A は [`super::view::read`] で棒を付け外しして) 読んだバイト数を返す。SF_RTF は、文書を空にし dwError を -16 にして 0 を返す。終わりの最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文書を替えた後で dwError か最後のエラーを書く途中で止まる
 ///
@@ -196,14 +196,18 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, mut streaming: Streaming, re
         }
         Format::Text => {
             let read = u32::try_from(streaming.text.len()).map_err(|_| state("読んだ文書の長さ"))?;
-            super::rich::replace(ctx.dll_mut(), hwnd, Change::Read, streaming.text)?;
-            ctx.fail(WinError::INVALID_HANDLE, read)
+            let japanese = !streaming.text.is_ascii();
+            let rich = super::rich::replace(ctx, hwnd, Change::Read { japanese }, &streaming.text)?;
+            match rich.edition() {
+                Edition::One => ctx.fail(WinError::INVALID_HANDLE, read),
+                Edition::Two => super::view::read(ctx, hwnd, rich, read),
+            }
         }
         Format::Rtf => {
             if given.len() < RTF_START.len() || given.starts_with(RTF_START) {
                 return Err(unsupported(API, User32Case::RtfDocument));
             }
-            super::rich::replace(ctx.dll_mut(), hwnd, Change::Refused, Vec::new())?;
+            super::rich::replace(ctx, hwnd, Change::Refused, &[])?;
             if let Err(reply) = ctx.write_or_raise(Va::new(stream.wrapping_add(ERROR_OFFSET)), &NOT_RTF.to_le_bytes())? {
                 return Ok(reply);
             }

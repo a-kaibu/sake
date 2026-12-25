@@ -27,7 +27,7 @@ pub(super) enum Class {
 ///
 /// # 契約
 /// - 拒む: 折り返しを測っていない文字は UnmeasuredWrapLetter
-/// - 後: 空白は `Blank`、ASCII と半角カナと度の印は `Word` か `WordEnd`、かなと漢字と全角の記号は `Wide` か `WideEnd` @kani(user_wrap_class) @test(sake::guests wraptext_matches_japanese_windows)
+/// - 後: 空白は `Blank`、ASCII と半角カナと度の印は `Word` か `WordEnd`、かなと漢字と全角の記号は `Wide` か `WideEnd` @kani(user_wrap_class) @test(sake::wizard wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u16) -> Result<Class, User32Case>)]
@@ -109,15 +109,33 @@ pub(super) struct Wrapped {
     pub width: i32,
 }
 
-/// 並び `glyphs` を幅 `width` で折り返す。`step` はタブの間隔。
+/// 並び `glyphs` を幅 `width` で折り返した大きさ。`step` はタブの間隔。
 ///
 /// # 契約
-/// - 拒む: 32 ビットに収まらない大きさは DrawTextTooLong、行の頭の空白かタブが使う幅に入らなければ UnmeasuredWrapBlank
-/// - 後: このファイルの頭の規則の行の数 (空の行も数える) と一番長い行の幅 @test(sake::guests wraptext_matches_japanese_windows)
+/// - 拒む: [`rows`] の拒むもの、32 ビットに収まらない行の数は DrawTextTooLong
+/// - 後: 行の数 (空の行も数える) と一番長い行の幅 @test(sake::wizard wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&[Glyph], i32, i32) -> Result<Wrapped, User32Case>)]
 pub(super) fn wrapped(glyphs: &[Glyph], width: i32, step: i32) -> Result<Wrapped, User32Case> {
+    let mut found = Wrapped { lines: 0, width: 0 };
+    rows(glyphs, width, step, |_, _, across| {
+        found.lines = found.lines.checked_add(1).ok_or(User32Case::DrawTextTooLong)?;
+        found.width = found.width.max(across);
+        Ok(())
+    })?;
+    Ok(found)
+}
+
+/// 並び `glyphs` を幅 `width` で折り返し、行ごとに `row` へ、行の頭の一つ分の番号・行の一つ分の数・行の幅を渡す。`step` はタブの間隔。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらない大きさは DrawTextTooLong、行の頭の空白かタブが使う幅に入らなければ UnmeasuredWrapBlank、`row` の拒むもの
+/// - 後: このファイルの頭の規則の行 (空の行も) を上から順に渡す @test(sake::wizard wraptext_matches_japanese_windows) @test(sake::wizard wizpaint_matches_japanese_windows)
+///
+/// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
+#[flux_rs::spec(fn(&[Glyph], i32, i32, F) -> Result<(), User32Case>)]
+pub(super) fn rows<F: FnMut(usize, usize, i32) -> Result<(), User32Case>>(glyphs: &[Glyph], width: i32, step: i32, mut row: F) -> Result<(), User32Case> {
     let mut placed = Vec::with_capacity(glyphs.len());
     let (mut open, mut unit, mut most) = (Open::Nothing, 0i32, width);
     for &glyph in glyphs {
@@ -139,30 +157,33 @@ pub(super) fn wrapped(glyphs: &[Glyph], width: i32, step: i32) -> Result<Wrapped
             most = most.max(unit);
         }
     }
-    let mut found = Wrapped { lines: 0, width: 0 };
+    let mut head = 0usize;
     for line in placed.split(Option::is_none) {
         let mut rest = line;
         loop {
             let (taken, across) = fitting(rest, most, step)?;
-            found.lines = found.lines.checked_add(1).ok_or(User32Case::DrawTextTooLong)?;
-            found.width = found.width.max(across);
+            row(head, taken, across)?;
+            head = head.saturating_add(taken);
             rest = rest.get(taken..).unwrap_or_default();
             if rest.first().copied().flatten().is_some_and(|placed| placed.blank) {
                 rest = rest.get(1..).unwrap_or_default();
+                head = head.saturating_add(1);
             }
             if rest.is_empty() {
                 break;
             }
         }
+        // 行の終わりの分。
+        head = head.saturating_add(1);
     }
-    Ok(found)
+    Ok(())
 }
 
 /// 行の終わりを含まない `rest` の頭から、幅 `most` に入るだけの塊の、一つ分の数と幅。
 ///
 /// # 契約
 /// - 拒む: 32 ビットに収まらない大きさは DrawTextTooLong、空でない `rest` の一つ目の塊が入らなければ UnmeasuredWrapBlank
-/// - 後: 空でなければ一つ分以上 @test(sake::guests wraptext_matches_japanese_windows)
+/// - 後: 空でなければ一つ分以上 @test(sake::wizard wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 並びと幅はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&[Option<Placed>], i32, i32) -> Result<(usize, i32), User32Case>)]

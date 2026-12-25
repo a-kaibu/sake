@@ -1,0 +1,1792 @@
+ordinals: start
+comctl32.dll first=0x00000002 functions=0x000001a5
+ 0x00000002 MenuHelp
+ 0x00000003 ShowHideMenuCtl
+ 0x00000004 GetEffectiveClientRect
+ 0x00000005 DrawStatusTextA
+ 0x00000006 CreateStatusWindowA
+ 0x00000007 CreateToolbar
+ 0x00000008 CreateMappedBitmap
+ 0x00000009 DPA_LoadStream
+ 0x0000000a DPA_SaveStream
+ 0x0000000b DPA_Merge
+ 0x0000000c CreatePropertySheetPage
+ 0x0000000d MakeDragList
+ 0x0000000e LBItemFromPt
+ 0x0000000f DrawInsert
+ 0x00000010 CreateUpDownControl
+ 0x00000011 InitCommonControls
+ 0x00000012 CreatePropertySheetPageA
+ 0x00000013 CreatePropertySheetPageW
+ 0x00000014 CreateStatusWindow
+ 0x00000015 CreateStatusWindowW
+ 0x00000016 CreateToolbarEx
+ 0x00000017 DestroyPropertySheetPage
+ 0x00000018 DllGetVersion
+ 0x00000019 DrawStatusText
+ 0x0000001a DrawStatusTextW
+ 0x0000001b FlatSB_EnableScrollBar
+ 0x0000001c FlatSB_GetScrollInfo
+ 0x0000001d FlatSB_GetScrollPos
+ 0x0000001e FlatSB_GetScrollProp
+ 0x0000001f FlatSB_GetScrollRange
+ 0x00000020 FlatSB_SetScrollInfo
+ 0x00000021 FlatSB_SetScrollPos
+ 0x00000022 FlatSB_SetScrollProp
+ 0x00000023 FlatSB_SetScrollRange
+ 0x00000024 FlatSB_ShowScrollBar
+ 0x00000025 GetMUILanguage
+ 0x00000026 ImageList_Add
+ 0x00000027 ImageList_AddIcon
+ 0x00000028 ImageList_AddMasked
+ 0x00000029 ImageList_BeginDrag
+ 0x0000002a ImageList_Copy
+ 0x0000002b ImageList_Create
+ 0x0000002c ImageList_Destroy
+ 0x0000002d ImageList_DragEnter
+ 0x0000002e ImageList_DragLeave
+ 0x0000002f ImageList_DragMove
+ 0x00000030 ImageList_DragShowNolock
+ 0x00000031 ImageList_Draw
+ 0x00000032 ImageList_DrawEx
+ 0x00000033 ImageList_DrawIndirect
+ 0x00000034 ImageList_Duplicate
+ 0x00000035 ImageList_EndDrag
+ 0x00000036 ImageList_GetBkColor
+ 0x00000037 ImageList_GetDragImage
+ 0x00000038 ImageList_GetFlags
+ 0x00000039 ImageList_GetIcon
+ 0x0000003a ImageList_GetIconSize
+ 0x0000003b ImageList_GetImageCount
+ 0x0000003c ImageList_GetImageInfo
+ 0x0000003d ImageList_GetImageRect
+ 0x0000003e ImageList_LoadImage
+ 0x0000003f ImageList_LoadImageA
+ 0x00000040 ImageList_LoadImageW
+ 0x00000041 ImageList_Merge
+ 0x00000042 ImageList_Read
+ 0x00000043 ImageList_Remove
+ 0x00000044 ImageList_Replace
+ 0x00000045 ImageList_ReplaceIcon
+ 0x00000046 ImageList_SetBkColor
+ 0x00000047
+ 0x00000048
+ 0x00000049
+ 0x0000004a
+ 0x0000004b ImageList_SetDragCursorImage
+ 0x0000004c ImageList_SetFilter
+ 0x0000004d ImageList_SetFlags
+ 0x0000004e ImageList_SetIconSize
+ 0x0000004f ImageList_SetImageCount
+ 0x00000050 ImageList_SetOverlayImage
+ 0x00000051 ImageList_Write
+ 0x00000052 InitCommonControlsEx
+ 0x00000053 InitMUILanguage
+ 0x00000054 InitializeFlatSB
+ 0x00000055 PropertySheet
+ 0x00000056 PropertySheetA
+ 0x00000057 PropertySheetW
+ 0x00000058 RegisterClassNameW
+ 0x00000059 UninitializeFlatSB
+ 0x0000005a _TrackMouseEvent
+ 0x00000097
+ 0x00000098 FreeMRUList
+ 0x00000099
+ 0x0000009a
+ 0x0000009b
+ 0x0000009c
+ 0x0000009d
+ 0x000000a3
+ 0x000000a4
+ 0x000000a7
+ 0x000000a9
+ 0x000000e9
+ 0x000000ea
+ 0x000000eb
+ 0x000000ec Str_SetPtrW
+ 0x00000140 DSA_Create
+ 0x00000141 DSA_Destroy
+ 0x00000142 DSA_GetItem
+ 0x00000143 DSA_GetItemPtr
+ 0x00000144 DSA_InsertItem
+ 0x00000145 DSA_SetItem
+ 0x00000146 DSA_DeleteItem
+ 0x00000147 DSA_DeleteAllItems
+ 0x00000148 DPA_Create
+ 0x00000149 DPA_Destroy
+ 0x0000014a DPA_Grow
+ 0x0000014b DPA_Clone
+ 0x0000014c DPA_GetPtr
+ 0x0000014d DPA_GetPtrIndex
+ 0x0000014e DPA_InsertPtr
+ 0x0000014f DPA_SetPtr
+ 0x00000150 DPA_DeletePtr
+ 0x00000151 DPA_DeleteAllPtrs
+ 0x00000152 DPA_Sort
+ 0x00000153 DPA_Search
+ 0x00000154 DPA_CreateEx
+ 0x00000155
+ 0x00000156
+ 0x0000015e
+ 0x0000015f
+ 0x00000160
+ 0x00000161
+ 0x00000162
+ 0x00000163
+ 0x00000164
+ 0x00000165
+ 0x00000166
+ 0x00000167
+ 0x00000168
+ 0x00000169
+ 0x0000016a
+ 0x0000016b
+ 0x0000016c
+ 0x0000016d
+ 0x0000016e
+ 0x0000016f
+ 0x00000170
+ 0x00000171
+ 0x00000174
+ 0x00000175
+ 0x00000176
+ 0x00000177
+ 0x00000178
+ 0x00000179
+ 0x0000017e
+ 0x0000017f
+ 0x00000180
+ 0x00000181 DPA_EnumCallback
+ 0x00000182 DPA_DestroyCallback
+ 0x00000183 DSA_EnumCallback
+ 0x00000184 DSA_DestroyCallback
+ 0x00000185
+ 0x00000186
+ 0x00000190 CreateMRUListW
+ 0x00000191 AddMRUStringW
+ 0x00000192
+ 0x00000193 EnumMRUListW
+ 0x00000194
+ 0x0000019a SetWindowSubclass
+ 0x0000019b
+ 0x0000019c RemoveWindowSubclass
+ 0x0000019d DefSubclassProc
+ 0x0000019e
+ 0x0000019f
+ 0x000001a0
+ 0x000001a1
+ 0x000001a2
+ 0x000001a3
+ 0x000001a4
+ 0x000001a5
+ 0x000001a6
+missing.found=0x00000000
+missing.error=0x000000b6
+d3d12.dll first=0x00000063 functions=0x00000013
+ 0x00000063
+ 0x00000064 SetAppCompatStringPointer
+ 0x00000065 D3D12CreateDevice
+ 0x00000066 D3D12GetDebugInterface
+ 0x00000067 D3D12CoreCreateLayeredDevice
+ 0x00000068 D3D12CoreGetLayeredDeviceSize
+ 0x00000069 D3D12CoreRegisterLayers
+ 0x0000006a D3D12CreateRootSignatureDeserializer
+ 0x0000006b D3D12CreateVersionedRootSignatureDeserializer
+ 0x0000006c D3D12DeviceRemovedExtendedData
+ 0x0000006d D3D12EnableExperimentalFeatures
+ 0x0000006e D3D12GetInterface
+ 0x0000006f D3D12PIXEventsReplaceBlock
+ 0x00000070 D3D12PIXGetThreadInfo
+ 0x00000071 D3D12PIXNotifyWakeFromFenceSignal
+ 0x00000072 D3D12PIXReportCounter
+ 0x00000073 D3D12SerializeRootSignature
+ 0x00000074 D3D12SerializeVersionedRootSignature
+ 0x00000075 GetBehaviorValue
+missing.found=0x00000000
+missing.error=0x000000b6
+dsound.dll first=0x00000001 functions=0x0000000c
+ 0x00000001 DirectSoundCreate
+ 0x00000002 DirectSoundEnumerateA
+ 0x00000003 DirectSoundEnumerateW
+ 0x00000004 DllCanUnloadNow
+ 0x00000005 DllGetClassObject
+ 0x00000006 DirectSoundCaptureCreate
+ 0x00000007 DirectSoundCaptureEnumerateA
+ 0x00000008 DirectSoundCaptureEnumerateW
+ 0x00000009 GetDeviceID
+ 0x0000000a DirectSoundFullDuplexCreate
+ 0x0000000b DirectSoundCreate8
+ 0x0000000c DirectSoundCaptureCreate8
+missing.found=0x00000000
+missing.error=0x000000b6
+oleaut32.dll first=0x00000002 functions=0x000001f7
+ 0x00000002 SysAllocString
+ 0x00000003 SysReAllocString
+ 0x00000004 SysAllocStringLen
+ 0x00000005 SysReAllocStringLen
+ 0x00000006 SysFreeString
+ 0x00000007 SysStringLen
+ 0x00000008 VariantInit
+ 0x00000009 VariantClear
+ 0x0000000a VariantCopy
+ 0x0000000b VariantCopyInd
+ 0x0000000c VariantChangeType
+ 0x0000000d VariantTimeToDosDateTime
+ 0x0000000e DosDateTimeToVariantTime
+ 0x0000000f SafeArrayCreate
+ 0x00000010 SafeArrayDestroy
+ 0x00000011 SafeArrayGetDim
+ 0x00000012 SafeArrayGetElemsize
+ 0x00000013 SafeArrayGetUBound
+ 0x00000014 SafeArrayGetLBound
+ 0x00000015 SafeArrayLock
+ 0x00000016 SafeArrayUnlock
+ 0x00000017 SafeArrayAccessData
+ 0x00000018 SafeArrayUnaccessData
+ 0x00000019 SafeArrayGetElement
+ 0x0000001a SafeArrayPutElement
+ 0x0000001b SafeArrayCopy
+ 0x0000001c DispGetParam
+ 0x0000001d DispGetIDsOfNames
+ 0x0000001e DispInvoke
+ 0x0000001f CreateDispTypeInfo
+ 0x00000020 CreateStdDispatch
+ 0x00000021 RegisterActiveObject
+ 0x00000022 RevokeActiveObject
+ 0x00000023 GetActiveObject
+ 0x00000024 SafeArrayAllocDescriptor
+ 0x00000025 SafeArrayAllocData
+ 0x00000026 SafeArrayDestroyDescriptor
+ 0x00000027 SafeArrayDestroyData
+ 0x00000028 SafeArrayRedim
+ 0x00000029 SafeArrayAllocDescriptorEx
+ 0x0000002a SafeArrayCreateEx
+ 0x0000002b SafeArrayCreateVectorEx
+ 0x0000002c SafeArraySetRecordInfo
+ 0x0000002d SafeArrayGetRecordInfo
+ 0x0000002e VarParseNumFromStr
+ 0x0000002f VarNumFromParseNum
+ 0x00000030 VarI2FromUI1
+ 0x00000031 VarI2FromI4
+ 0x00000032 VarI2FromR4
+ 0x00000033 VarI2FromR8
+ 0x00000034 VarI2FromCy
+ 0x00000035 VarI2FromDate
+ 0x00000036 VarI2FromStr
+ 0x00000037 VarI2FromDisp
+ 0x00000038 VarI2FromBool
+ 0x00000039 SafeArraySetIID
+ 0x0000003a VarI4FromUI1
+ 0x0000003b VarI4FromI2
+ 0x0000003c VarI4FromR4
+ 0x0000003d VarI4FromR8
+ 0x0000003e VarI4FromCy
+ 0x0000003f VarI4FromDate
+ 0x00000040 VarI4FromStr
+ 0x00000041 VarI4FromDisp
+ 0x00000042 VarI4FromBool
+ 0x00000043 SafeArrayGetIID
+ 0x00000044 VarR4FromUI1
+ 0x00000045 VarR4FromI2
+ 0x00000046 VarR4FromI4
+ 0x00000047 VarR4FromR8
+ 0x00000048 VarR4FromCy
+ 0x00000049 VarR4FromDate
+ 0x0000004a VarR4FromStr
+ 0x0000004b VarR4FromDisp
+ 0x0000004c VarR4FromBool
+ 0x0000004d SafeArrayGetVartype
+ 0x0000004e VarR8FromUI1
+ 0x0000004f VarR8FromI2
+ 0x00000050 VarR8FromI4
+ 0x00000051 VarR8FromR4
+ 0x00000052 VarR8FromCy
+ 0x00000053 VarR8FromDate
+ 0x00000054 VarR8FromStr
+ 0x00000055 VarR8FromDisp
+ 0x00000056 VarR8FromBool
+ 0x00000057 VarFormat
+ 0x00000058 VarDateFromUI1
+ 0x00000059 VarDateFromI2
+ 0x0000005a VarDateFromI4
+ 0x0000005b VarDateFromR4
+ 0x0000005c VarDateFromR8
+ 0x0000005d VarDateFromCy
+ 0x0000005e VarDateFromStr
+ 0x0000005f VarDateFromDisp
+ 0x00000060 VarDateFromBool
+ 0x00000061 VarFormatDateTime
+ 0x00000062 VarCyFromUI1
+ 0x00000063 VarCyFromI2
+ 0x00000064 VarCyFromI4
+ 0x00000065 VarCyFromR4
+ 0x00000066 VarCyFromR8
+ 0x00000067 VarCyFromDate
+ 0x00000068 VarCyFromStr
+ 0x00000069 VarCyFromDisp
+ 0x0000006a VarCyFromBool
+ 0x0000006b VarFormatNumber
+ 0x0000006c VarBstrFromUI1
+ 0x0000006d VarBstrFromI2
+ 0x0000006e VarBstrFromI4
+ 0x0000006f VarBstrFromR4
+ 0x00000070 VarBstrFromR8
+ 0x00000071 VarBstrFromCy
+ 0x00000072 VarBstrFromDate
+ 0x00000073 VarBstrFromDisp
+ 0x00000074 VarBstrFromBool
+ 0x00000075 VarFormatPercent
+ 0x00000076 VarBoolFromUI1
+ 0x00000077 VarBoolFromI2
+ 0x00000078 VarBoolFromI4
+ 0x00000079 VarBoolFromR4
+ 0x0000007a VarBoolFromR8
+ 0x0000007b VarBoolFromDate
+ 0x0000007c VarBoolFromCy
+ 0x0000007d VarBoolFromStr
+ 0x0000007e VarBoolFromDisp
+ 0x0000007f VarFormatCurrency
+ 0x00000080 VarWeekdayName
+ 0x00000081 VarMonthName
+ 0x00000082 VarUI1FromI2
+ 0x00000083 VarUI1FromI4
+ 0x00000084 VarUI1FromR4
+ 0x00000085 VarUI1FromR8
+ 0x00000086 VarUI1FromCy
+ 0x00000087 VarUI1FromDate
+ 0x00000088 VarUI1FromStr
+ 0x00000089 VarUI1FromDisp
+ 0x0000008a VarUI1FromBool
+ 0x0000008b VarFormatFromTokens
+ 0x0000008c VarTokenizeFormatString
+ 0x0000008d VarAdd
+ 0x0000008e VarAnd
+ 0x0000008f VarDiv
+ 0x00000090 DllCanUnloadNow
+ 0x00000091 DllGetClassObject
+ 0x00000092 DispCallFunc
+ 0x00000093 VariantChangeTypeEx
+ 0x00000094 SafeArrayPtrOfIndex
+ 0x00000095 SysStringByteLen
+ 0x00000096 SysAllocStringByteLen
+ 0x00000097 DllRegisterServer
+ 0x00000098 VarEqv
+ 0x00000099 VarIdiv
+ 0x0000009a VarImp
+ 0x0000009b VarMod
+ 0x0000009c VarMul
+ 0x0000009d VarOr
+ 0x0000009e VarPow
+ 0x0000009f VarSub
+ 0x000000a0 CreateTypeLib
+ 0x000000a1 LoadTypeLib
+ 0x000000a2 LoadRegTypeLib
+ 0x000000a3 RegisterTypeLib
+ 0x000000a4 QueryPathOfRegTypeLib
+ 0x000000a5 LHashValOfNameSys
+ 0x000000a6 LHashValOfNameSysA
+ 0x000000a7 VarXor
+ 0x000000a8 VarAbs
+ 0x000000a9 VarFix
+ 0x000000aa OaBuildVersion
+ 0x000000ab ClearCustData
+ 0x000000ac VarInt
+ 0x000000ad VarNeg
+ 0x000000ae VarNot
+ 0x000000af VarRound
+ 0x000000b0 VarCmp
+ 0x000000b1 VarDecAdd
+ 0x000000b2 VarDecDiv
+ 0x000000b3 VarDecMul
+ 0x000000b4 CreateTypeLib2
+ 0x000000b5 VarDecSub
+ 0x000000b6 VarDecAbs
+ 0x000000b7 LoadTypeLibEx
+ 0x000000b8 SystemTimeToVariantTime
+ 0x000000b9 VariantTimeToSystemTime
+ 0x000000ba UnRegisterTypeLib
+ 0x000000bb VarDecFix
+ 0x000000bc VarDecInt
+ 0x000000bd VarDecNeg
+ 0x000000be VarDecFromUI1
+ 0x000000bf VarDecFromI2
+ 0x000000c0 VarDecFromI4
+ 0x000000c1 VarDecFromR4
+ 0x000000c2 VarDecFromR8
+ 0x000000c3 VarDecFromDate
+ 0x000000c4 VarDecFromCy
+ 0x000000c5 VarDecFromStr
+ 0x000000c6 VarDecFromDisp
+ 0x000000c7 VarDecFromBool
+ 0x000000c8 GetErrorInfo
+ 0x000000c9 SetErrorInfo
+ 0x000000ca CreateErrorInfo
+ 0x000000cb VarDecRound
+ 0x000000cc VarDecCmp
+ 0x000000cd VarI2FromI1
+ 0x000000ce VarI2FromUI2
+ 0x000000cf VarI2FromUI4
+ 0x000000d0 VarI2FromDec
+ 0x000000d1 VarI4FromI1
+ 0x000000d2 VarI4FromUI2
+ 0x000000d3 VarI4FromUI4
+ 0x000000d4 VarI4FromDec
+ 0x000000d5 VarR4FromI1
+ 0x000000d6 VarR4FromUI2
+ 0x000000d7 VarR4FromUI4
+ 0x000000d8 VarR4FromDec
+ 0x000000d9 VarR8FromI1
+ 0x000000da VarR8FromUI2
+ 0x000000db VarR8FromUI4
+ 0x000000dc VarR8FromDec
+ 0x000000dd VarDateFromI1
+ 0x000000de VarDateFromUI2
+ 0x000000df VarDateFromUI4
+ 0x000000e0 VarDateFromDec
+ 0x000000e1 VarCyFromI1
+ 0x000000e2 VarCyFromUI2
+ 0x000000e3 VarCyFromUI4
+ 0x000000e4 VarCyFromDec
+ 0x000000e5 VarBstrFromI1
+ 0x000000e6 VarBstrFromUI2
+ 0x000000e7 VarBstrFromUI4
+ 0x000000e8 VarBstrFromDec
+ 0x000000e9 VarBoolFromI1
+ 0x000000ea VarBoolFromUI2
+ 0x000000eb VarBoolFromUI4
+ 0x000000ec VarBoolFromDec
+ 0x000000ed VarUI1FromI1
+ 0x000000ee VarUI1FromUI2
+ 0x000000ef VarUI1FromUI4
+ 0x000000f0 VarUI1FromDec
+ 0x000000f1 VarDecFromI1
+ 0x000000f2 VarDecFromUI2
+ 0x000000f3 VarDecFromUI4
+ 0x000000f4 VarI1FromUI1
+ 0x000000f5 VarI1FromI2
+ 0x000000f6 VarI1FromI4
+ 0x000000f7 VarI1FromR4
+ 0x000000f8 VarI1FromR8
+ 0x000000f9 VarI1FromDate
+ 0x000000fa VarI1FromCy
+ 0x000000fb VarI1FromStr
+ 0x000000fc VarI1FromDisp
+ 0x000000fd VarI1FromBool
+ 0x000000fe VarI1FromUI2
+ 0x000000ff VarI1FromUI4
+ 0x00000100 VarI1FromDec
+ 0x00000101 VarUI2FromUI1
+ 0x00000102 VarUI2FromI2
+ 0x00000103 VarUI2FromI4
+ 0x00000104 VarUI2FromR4
+ 0x00000105 VarUI2FromR8
+ 0x00000106 VarUI2FromDate
+ 0x00000107 VarUI2FromCy
+ 0x00000108 VarUI2FromStr
+ 0x00000109 VarUI2FromDisp
+ 0x0000010a VarUI2FromBool
+ 0x0000010b VarUI2FromI1
+ 0x0000010c VarUI2FromUI4
+ 0x0000010d VarUI2FromDec
+ 0x0000010e VarUI4FromUI1
+ 0x0000010f VarUI4FromI2
+ 0x00000110 VarUI4FromI4
+ 0x00000111 VarUI4FromR4
+ 0x00000112 VarUI4FromR8
+ 0x00000113 VarUI4FromDate
+ 0x00000114 VarUI4FromCy
+ 0x00000115 VarUI4FromStr
+ 0x00000116 VarUI4FromDisp
+ 0x00000117 VarUI4FromBool
+ 0x00000118 VarUI4FromI1
+ 0x00000119 VarUI4FromUI2
+ 0x0000011a VarUI4FromDec
+ 0x0000011b BSTR_UserSize
+ 0x0000011c BSTR_UserMarshal
+ 0x0000011d BSTR_UserUnmarshal
+ 0x0000011e BSTR_UserFree
+ 0x0000011f VARIANT_UserSize
+ 0x00000120 VARIANT_UserMarshal
+ 0x00000121 VARIANT_UserUnmarshal
+ 0x00000122 VARIANT_UserFree
+ 0x00000123 LPSAFEARRAY_UserSize
+ 0x00000124 LPSAFEARRAY_UserMarshal
+ 0x00000125 LPSAFEARRAY_UserUnmarshal
+ 0x00000126 LPSAFEARRAY_UserFree
+ 0x00000127 LPSAFEARRAY_Size
+ 0x00000128 LPSAFEARRAY_Marshal
+ 0x00000129 LPSAFEARRAY_Unmarshal
+ 0x0000012a VarDecCmpR8
+ 0x0000012b VarCyAdd
+ 0x0000012c DllUnregisterServer
+ 0x0000012d OACreateTypeLib2
+ 0x0000012e SafeArrayAddRef
+ 0x0000012f VarCyMul
+ 0x00000130 VarCyMulI4
+ 0x00000131 VarCySub
+ 0x00000132 VarCyAbs
+ 0x00000133 VarCyFix
+ 0x00000134 VarCyInt
+ 0x00000135 VarCyNeg
+ 0x00000136 VarCyRound
+ 0x00000137 VarCyCmp
+ 0x00000138 VarCyCmpR8
+ 0x00000139 VarBstrCat
+ 0x0000013a VarBstrCmp
+ 0x0000013b VarR8Pow
+ 0x0000013c VarR4CmpR8
+ 0x0000013d VarR8Round
+ 0x0000013e VarCat
+ 0x0000013f VarDateFromUdateEx
+ 0x00000140 SafeArrayReleaseData
+ 0x00000141 SafeArrayReleaseDescriptor
+ 0x00000142 GetRecordInfoFromGuids
+ 0x00000143 GetRecordInfoFromTypeInfo
+ 0x00000144 SysAddRefString
+ 0x00000145 SetVarConversionLocaleSetting
+ 0x00000146 GetVarConversionLocaleSetting
+ 0x00000147 SetOaNoCache
+ 0x00000148 SysReleaseString
+ 0x00000149 VarCyMulI8
+ 0x0000014a VarDateFromUdate
+ 0x0000014b VarUdateFromDate
+ 0x0000014c GetAltMonthNames
+ 0x0000014d VarI8FromUI1
+ 0x0000014e VarI8FromI2
+ 0x0000014f VarI8FromR4
+ 0x00000150 VarI8FromR8
+ 0x00000151 VarI8FromCy
+ 0x00000152 VarI8FromDate
+ 0x00000153 VarI8FromStr
+ 0x00000154 VarI8FromDisp
+ 0x00000155 VarI8FromBool
+ 0x00000156 VarI8FromI1
+ 0x00000157 VarI8FromUI2
+ 0x00000158 VarI8FromUI4
+ 0x00000159 VarI8FromDec
+ 0x0000015a VarI2FromI8
+ 0x0000015b VarI2FromUI8
+ 0x0000015c VarI4FromI8
+ 0x0000015d VarI4FromUI8
+ 0x00000168 VarR4FromI8
+ 0x00000169 VarR4FromUI8
+ 0x0000016a VarR8FromI8
+ 0x0000016b VarR8FromUI8
+ 0x0000016c VarDateFromI8
+ 0x0000016d VarDateFromUI8
+ 0x0000016e VarCyFromI8
+ 0x0000016f VarCyFromUI8
+ 0x00000170 VarBstrFromI8
+ 0x00000171 VarBstrFromUI8
+ 0x00000172 VarBoolFromI8
+ 0x00000173 VarBoolFromUI8
+ 0x00000174 VarUI1FromI8
+ 0x00000175 VarUI1FromUI8
+ 0x00000176 VarDecFromI8
+ 0x00000177 VarDecFromUI8
+ 0x00000178 VarI1FromI8
+ 0x00000179 VarI1FromUI8
+ 0x0000017a VarUI2FromI8
+ 0x0000017b VarUI2FromUI8
+ 0x00000191 OleLoadPictureEx
+ 0x00000192 OleLoadPictureFileEx
+ 0x0000019b SafeArrayCreateVector
+ 0x0000019c SafeArrayCopyData
+ 0x0000019d VectorFromBstr
+ 0x0000019e BstrFromVector
+ 0x0000019f OleIconToCursor
+ 0x000001a0 OleCreatePropertyFrameIndirect
+ 0x000001a1 OleCreatePropertyFrame
+ 0x000001a2 OleLoadPicture
+ 0x000001a3 OleCreatePictureIndirect
+ 0x000001a4 OleCreateFontIndirect
+ 0x000001a5 OleTranslateColor
+ 0x000001a6 OleLoadPictureFile
+ 0x000001a7 OleSavePictureFile
+ 0x000001a8 OleLoadPicturePath
+ 0x000001a9 VarUI4FromI8
+ 0x000001aa VarUI4FromUI8
+ 0x000001ab VarI8FromUI8
+ 0x000001ac VarUI8FromI8
+ 0x000001ad VarUI8FromUI1
+ 0x000001ae VarUI8FromI2
+ 0x000001af VarUI8FromR4
+ 0x000001b0 VarUI8FromR8
+ 0x000001b1 VarUI8FromCy
+ 0x000001b2 VarUI8FromDate
+ 0x000001b3 VarUI8FromStr
+ 0x000001b4 VarUI8FromDisp
+ 0x000001b5 VarUI8FromBool
+ 0x000001b6 VarUI8FromI1
+ 0x000001b7 VarUI8FromUI2
+ 0x000001b8 VarUI8FromUI4
+ 0x000001b9 VarUI8FromDec
+ 0x000001ba RegisterTypeLibForUser
+ 0x000001bb UnRegisterTypeLibForUser
+ 0x000001bc OaEnablePerUserTLibRegistration
+ 0x000001bd HWND_UserFree
+ 0x000001be HWND_UserMarshal
+ 0x000001bf HWND_UserSize
+ 0x000001c0 HWND_UserUnmarshal
+ 0x000001f4 OACleanup
+ 0x000001f5
+ 0x000001f6
+ 0x000001f7
+ 0x000001f8
+missing.found=0x00000000
+missing.error=0x000000b6
+shlwapi.dll first=0x00000001 functions=0x0000039e
+ 0x00000001 ParseURLA
+ 0x00000002 ParseURLW
+ 0x00000003
+ 0x00000004
+ 0x00000005
+ 0x00000006
+ 0x00000007 SHAllocShared
+ 0x00000008 SHLockShared
+ 0x00000009 SHUnlockShared
+ 0x0000000a SHFreeShared
+ 0x0000000b
+ 0x0000000c SHCreateMemStream
+ 0x0000000d
+ 0x0000000e GetAcceptLanguagesA
+ 0x0000000f GetAcceptLanguagesW
+ 0x00000010 SHCreateThread
+ 0x00000011
+ 0x00000012
+ 0x00000013
+ 0x00000014
+ 0x00000015
+ 0x00000016
+ 0x00000017
+ 0x00000018
+ 0x00000019
+ 0x0000001a
+ 0x0000001b
+ 0x0000001c
+ 0x0000001d IsCharSpaceW
+ 0x0000001e
+ 0x0000001f
+ 0x00000020
+ 0x00000021
+ 0x00000022
+ 0x00000023
+ 0x00000024
+ 0x00000025
+ 0x00000026
+ 0x00000027
+ 0x00000028
+ 0x00000029
+ 0x0000002a
+ 0x0000002b
+ 0x0000002c
+ 0x0000002d
+ 0x0000002e
+ 0x0000002f
+ 0x00000030
+ 0x00000031
+ 0x00000032
+ 0x00000033
+ 0x00000034
+ 0x00000035
+ 0x00000036
+ 0x00000037
+ 0x00000038
+ 0x00000039
+ 0x0000003a
+ 0x0000003b
+ 0x0000003c
+ 0x0000003d
+ 0x0000003e
+ 0x0000003f
+ 0x00000040
+ 0x00000041
+ 0x00000042
+ 0x00000043
+ 0x00000044
+ 0x00000045
+ 0x00000046
+ 0x00000047
+ 0x00000048
+ 0x00000049
+ 0x0000004a
+ 0x0000004b
+ 0x0000004c
+ 0x0000004d
+ 0x0000004e
+ 0x0000004f
+ 0x00000050
+ 0x00000051
+ 0x00000052
+ 0x00000053
+ 0x00000054
+ 0x00000055
+ 0x00000056
+ 0x00000057
+ 0x00000058
+ 0x00000059
+ 0x0000005a
+ 0x0000005b
+ 0x0000005c
+ 0x0000005d
+ 0x0000005e
+ 0x0000005f
+ 0x00000060
+ 0x00000061
+ 0x00000062
+ 0x00000063
+ 0x00000064
+ 0x00000065
+ 0x00000066
+ 0x00000067
+ 0x00000068
+ 0x00000069
+ 0x0000006a
+ 0x0000006b
+ 0x0000006c
+ 0x0000006d
+ 0x0000006e
+ 0x0000006f
+ 0x00000070
+ 0x00000071
+ 0x00000072
+ 0x00000073
+ 0x00000074
+ 0x00000075
+ 0x00000076
+ 0x00000077
+ 0x00000078
+ 0x00000079
+ 0x0000007a
+ 0x0000007b
+ 0x0000007c
+ 0x0000007d
+ 0x0000007e
+ 0x0000007f
+ 0x00000080
+ 0x00000081
+ 0x00000082
+ 0x00000083
+ 0x00000084
+ 0x00000085
+ 0x00000086
+ 0x00000087
+ 0x00000088
+ 0x00000089
+ 0x0000008a
+ 0x0000008b
+ 0x0000008c
+ 0x0000008d
+ 0x0000008e
+ 0x0000008f
+ 0x00000090
+ 0x00000091
+ 0x00000092
+ 0x00000093
+ 0x00000094
+ 0x00000095
+ 0x00000096
+ 0x00000097 StrCmpNCA
+ 0x00000098 StrCmpNCW
+ 0x00000099 StrCmpNICA
+ 0x0000009a StrCmpNICW
+ 0x0000009b StrCmpCA
+ 0x0000009c StrCmpCW
+ 0x0000009d StrCmpICA
+ 0x0000009e StrCmpICW
+ 0x0000009f
+ 0x000000a0
+ 0x000000a1
+ 0x000000a2
+ 0x000000a3 IUnknown_QueryStatus
+ 0x000000a4 IUnknown_Exec
+ 0x000000a5
+ 0x000000a6
+ 0x000000a7
+ 0x000000a8 ConnectToConnectionPoint
+ 0x000000a9 IUnknown_AtomicRelease
+ 0x000000aa
+ 0x000000ab
+ 0x000000ac IUnknown_GetWindow
+ 0x000000ad
+ 0x000000ae IUnknown_SetSite
+ 0x000000af
+ 0x000000b0 IUnknown_QueryService
+ 0x000000b1
+ 0x000000b2
+ 0x000000b3
+ 0x000000b4
+ 0x000000b5
+ 0x000000b6
+ 0x000000b7
+ 0x000000b8 IStream_Read
+ 0x000000b9 SHMessageBoxCheckA
+ 0x000000ba
+ 0x000000bb
+ 0x000000bc
+ 0x000000bd
+ 0x000000be
+ 0x000000bf SHMessageBoxCheckW
+ 0x000000c0
+ 0x000000c1
+ 0x000000c2
+ 0x000000c3
+ 0x000000c4
+ 0x000000c5
+ 0x000000c6
+ 0x000000c7 IUnknown_Set
+ 0x000000c8
+ 0x000000c9
+ 0x000000ca
+ 0x000000cb SHStripMneumonicA
+ 0x000000cc SHIsChildOrSelf
+ 0x000000cd
+ 0x000000ce
+ 0x000000cf
+ 0x000000d0
+ 0x000000d1
+ 0x000000d2
+ 0x000000d3
+ 0x000000d4 IStream_Write
+ 0x000000d5 IStream_Reset
+ 0x000000d6 IStream_Size
+ 0x000000d7 SHAnsiToUnicode
+ 0x000000d8
+ 0x000000d9 SHUnicodeToAnsi
+ 0x000000da SHUnicodeToAnsiCP
+ 0x000000db QISearch
+ 0x000000dc
+ 0x000000dd
+ 0x000000de
+ 0x000000df
+ 0x000000e0
+ 0x000000e1 SHStripMneumonicW
+ 0x000000e2
+ 0x000000e3
+ 0x000000e4
+ 0x000000e5
+ 0x000000e6
+ 0x000000e7
+ 0x000000e8
+ 0x000000e9
+ 0x000000ea
+ 0x000000eb
+ 0x000000ec SHPinDllOfCLSID
+ 0x000000ed
+ 0x000000ee
+ 0x000000ef
+ 0x000000f0
+ 0x000000f1
+ 0x000000f2
+ 0x000000f3
+ 0x000000f4
+ 0x000000f5
+ 0x000000f6
+ 0x000000f7
+ 0x000000f8
+ 0x000000f9
+ 0x000000fa
+ 0x000000fb
+ 0x000000fc
+ 0x000000fd
+ 0x000000fe
+ 0x000000ff
+ 0x00000100 IUnknown_GetSite
+ 0x00000101
+ 0x00000102
+ 0x00000103
+ 0x00000104
+ 0x00000105
+ 0x00000106
+ 0x00000107
+ 0x00000108
+ 0x00000109
+ 0x0000010a
+ 0x0000010b
+ 0x0000010c
+ 0x0000010d
+ 0x0000010e GUIDFromStringW
+ 0x0000010f
+ 0x00000110
+ 0x00000111
+ 0x00000112
+ 0x00000113
+ 0x00000114 WhichPlatform
+ 0x00000115
+ 0x00000116 SHCreateWorkerWindowW
+ 0x00000117
+ 0x00000118 SHRegGetIntW
+ 0x00000119 SHPackDispParamsV
+ 0x0000011a
+ 0x0000011b
+ 0x0000011c
+ 0x0000011d
+ 0x0000011e
+ 0x0000011f
+ 0x00000120
+ 0x00000121
+ 0x00000122
+ 0x00000123
+ 0x00000124
+ 0x00000125
+ 0x00000126
+ 0x00000127
+ 0x00000128
+ 0x00000129
+ 0x0000012a
+ 0x0000012b
+ 0x0000012c
+ 0x0000012d
+ 0x0000012e
+ 0x0000012f
+ 0x00000130
+ 0x00000131
+ 0x00000132
+ 0x00000133
+ 0x00000134
+ 0x00000135
+ 0x00000136
+ 0x00000137
+ 0x00000138
+ 0x00000139
+ 0x0000013a
+ 0x0000013b
+ 0x0000013c
+ 0x0000013d
+ 0x0000013e
+ 0x0000013f
+ 0x00000140
+ 0x00000141
+ 0x00000142
+ 0x00000143
+ 0x00000144
+ 0x00000145
+ 0x00000146
+ 0x00000147
+ 0x00000148
+ 0x00000149
+ 0x0000014a
+ 0x0000014b
+ 0x0000014c
+ 0x0000014d
+ 0x0000014e
+ 0x0000014f
+ 0x00000150
+ 0x00000151
+ 0x00000152
+ 0x00000153
+ 0x00000154
+ 0x00000155
+ 0x00000156
+ 0x00000157
+ 0x00000158
+ 0x00000159 SHAnsiToAnsi
+ 0x0000015a SHUnicodeToUnicode
+ 0x0000015b
+ 0x0000015c
+ 0x0000015d
+ 0x0000015e
+ 0x0000015f
+ 0x00000160
+ 0x00000161 SHFormatDateTimeA
+ 0x00000162 SHFormatDateTimeW
+ 0x00000163
+ 0x00000164
+ 0x00000165
+ 0x00000166
+ 0x00000167
+ 0x00000168
+ 0x00000169
+ 0x0000016a
+ 0x0000016b
+ 0x0000016c
+ 0x0000016d
+ 0x0000016e
+ 0x0000016f
+ 0x00000170
+ 0x00000171
+ 0x00000172
+ 0x00000173
+ 0x00000174
+ 0x00000175
+ 0x00000176
+ 0x00000177
+ 0x00000178
+ 0x00000179 MLLoadLibraryA
+ 0x0000017a MLLoadLibraryW
+ 0x0000017b
+ 0x0000017c
+ 0x0000017d
+ 0x0000017e
+ 0x0000017f
+ 0x00000180
+ 0x00000181
+ 0x00000182
+ 0x00000183
+ 0x00000184 ShellMessageBoxW
+ 0x00000185
+ 0x00000186
+ 0x00000187
+ 0x00000188
+ 0x00000189
+ 0x0000018a
+ 0x0000018b
+ 0x0000018c
+ 0x0000018d
+ 0x0000018e
+ 0x0000018f
+ 0x00000190
+ 0x00000191
+ 0x00000192
+ 0x00000193
+ 0x00000194
+ 0x00000195
+ 0x00000196
+ 0x00000197
+ 0x00000198
+ 0x00000199
+ 0x0000019a
+ 0x0000019b
+ 0x0000019c
+ 0x0000019d
+ 0x0000019e
+ 0x0000019f
+ 0x000001a0
+ 0x000001a1
+ 0x000001a2
+ 0x000001a3
+ 0x000001a4
+ 0x000001a5
+ 0x000001a6
+ 0x000001a7
+ 0x000001a8
+ 0x000001a9
+ 0x000001aa
+ 0x000001ab
+ 0x000001ac
+ 0x000001ad
+ 0x000001ae
+ 0x000001af
+ 0x000001b0 SHSendMessageBroadcastA
+ 0x000001b1 SHSendMessageBroadcastW
+ 0x000001b2
+ 0x000001b3
+ 0x000001b4
+ 0x000001b5 IsOS
+ 0x000001b6
+ 0x000001b7
+ 0x000001b8
+ 0x000001b9
+ 0x000001ba
+ 0x000001bb
+ 0x000001bc
+ 0x000001bd
+ 0x000001be PathFileExistsAndAttributesW
+ 0x000001bf
+ 0x000001c0
+ 0x000001c1
+ 0x000001c2
+ 0x000001c3
+ 0x000001c4
+ 0x000001c5
+ 0x000001c6
+ 0x000001c7
+ 0x000001c8
+ 0x000001c9
+ 0x000001ca
+ 0x000001cb
+ 0x000001cc
+ 0x000001cd
+ 0x000001ce UrlFixupW
+ 0x000001cf
+ 0x000001d0
+ 0x000001d1
+ 0x000001d2
+ 0x000001d3 SHRunIndirectRegClientCommand
+ 0x000001d4
+ 0x000001d5
+ 0x000001d6
+ 0x000001d7
+ 0x000001d8
+ 0x000001d9
+ 0x000001da
+ 0x000001db
+ 0x000001dc
+ 0x000001dd
+ 0x000001de
+ 0x000001df
+ 0x000001e0
+ 0x000001e1
+ 0x000001e2
+ 0x000001e3
+ 0x000001e4
+ 0x000001e5
+ 0x000001e6
+ 0x000001e7 SHLoadIndirectString
+ 0x000001e8
+ 0x000001e9
+ 0x000001ea
+ 0x000001eb
+ 0x000001ec
+ 0x000001ed
+ 0x000001ee
+ 0x000001ef
+ 0x000001f0
+ 0x000001f1
+ 0x000001f2
+ 0x000001f3
+ 0x000001f4 AssocCreate
+ 0x000001f5 AssocGetPerceivedType
+ 0x000001f6 AssocIsDangerous
+ 0x000001f7 AssocQueryKeyA
+ 0x000001f8 AssocQueryKeyW
+ 0x000001f9
+ 0x000001fa
+ 0x000001fb
+ 0x000001fc
+ 0x000001fd
+ 0x000001fe
+ 0x000001ff
+ 0x00000200 IStream_ReadPidl
+ 0x00000201 IStream_WritePidl
+ 0x00000202
+ 0x00000203 SHGetViewStatePropertyBag
+ 0x00000204
+ 0x00000205
+ 0x00000206
+ 0x00000207
+ 0x00000208
+ 0x00000209
+ 0x0000020a
+ 0x0000020b
+ 0x0000020c
+ 0x0000020d
+ 0x0000020e
+ 0x0000020f
+ 0x00000210
+ 0x00000211
+ 0x00000212
+ 0x00000213
+ 0x00000214
+ 0x00000215
+ 0x00000216
+ 0x00000217
+ 0x00000218
+ 0x00000219
+ 0x0000021a
+ 0x0000021b
+ 0x0000021c
+ 0x0000021d
+ 0x0000021e
+ 0x0000021f
+ 0x00000220
+ 0x00000221
+ 0x00000222
+ 0x00000223
+ 0x00000224
+ 0x00000225
+ 0x00000226
+ 0x00000227
+ 0x00000228
+ 0x00000229 IsInternetESCEnabled
+ 0x0000022a
+ 0x0000022b
+ 0x0000022c
+ 0x0000022d
+ 0x0000022e
+ 0x0000022f
+ 0x00000230
+ 0x00000231
+ 0x00000232
+ 0x00000233
+ 0x00000234
+ 0x00000235
+ 0x00000236
+ 0x00000237 SHPropertyBag_ReadStrAlloc
+ 0x00000238 IStream_Copy
+ 0x00000239 DelayLoadFailureHook
+ 0x0000023a SHPropertyBag_WriteBSTR
+ 0x0000023b
+ 0x0000023c
+ 0x0000023d
+ 0x0000023e
+ 0x0000023f
+ 0x00000240
+ 0x00000241
+ 0x00000242
+ 0x00000243 AssocQueryStringA
+ 0x00000244
+ 0x00000245
+ 0x00000246
+ 0x00000247
+ 0x00000248 AssocQueryStringByKeyA
+ 0x00000249 AssocQueryStringByKeyW
+ 0x0000024a AssocQueryStringW
+ 0x0000024b ChrCmpIA
+ 0x0000024c ChrCmpIW
+ 0x0000024d ColorAdjustLuma
+ 0x0000024e ColorHLSToRGB
+ 0x0000024f ColorRGBToHLS
+ 0x00000250 DllGetClassObject
+ 0x00000251 DllGetVersion
+ 0x00000252 GetMenuPosFromID
+ 0x00000253 HashData
+ 0x00000254 IStream_ReadStr
+ 0x00000255 IStream_WriteStr
+ 0x00000256
+ 0x00000257
+ 0x00000258
+ 0x00000259
+ 0x0000025a
+ 0x0000025b
+ 0x0000025c
+ 0x0000025d
+ 0x0000025e
+ 0x0000025f IntlStrEqWorkerA
+ 0x00000260 IntlStrEqWorkerW
+ 0x00000261 IsCharSpaceA
+ 0x00000262 PathAddBackslashA
+ 0x00000263
+ 0x00000264 PathAddBackslashW
+ 0x00000265
+ 0x00000266
+ 0x00000267 SHCreateThreadWithHandle
+ 0x00000268
+ 0x00000269
+ 0x0000026a
+ 0x0000026b
+ 0x0000026c PathAddExtensionA
+ 0x0000026d
+ 0x0000026e PathAddExtensionW
+ 0x0000026f PathAppendA
+ 0x00000270 PathAppendW
+ 0x00000271 PathBuildRootA
+ 0x00000272
+ 0x00000273
+ 0x00000274
+ 0x00000275 SHRegGetValueFromHKCUHKLM
+ 0x00000276 SHRegGetBoolValueFromHKCUHKLM
+ 0x00000277
+ 0x00000278
+ 0x00000279
+ 0x0000027a
+ 0x0000027b
+ 0x0000027c
+ 0x0000027d
+ 0x0000027e
+ 0x0000027f
+ 0x00000280
+ 0x00000281
+ 0x00000282
+ 0x00000283
+ 0x00000284
+ 0x00000285
+ 0x00000286
+ 0x00000287
+ 0x00000288
+ 0x00000289 PathBuildRootW
+ 0x0000028a PathCanonicalizeA
+ 0x0000028b PathCanonicalizeW
+ 0x0000028c PathCombineA
+ 0x0000028d PathCombineW
+ 0x0000028e PathCommonPrefixA
+ 0x0000028f PathCommonPrefixW
+ 0x00000290 PathCompactPathA
+ 0x00000291 PathCompactPathExA
+ 0x00000292 PathCompactPathExW
+ 0x00000293 PathCompactPathW
+ 0x00000294 PathCreateFromUrlA
+ 0x00000295 PathCreateFromUrlAlloc
+ 0x00000296 PathCreateFromUrlW
+ 0x00000297 PathFileExistsA
+ 0x00000298 PathFileExistsW
+ 0x00000299 PathFindExtensionA
+ 0x0000029a PathFindExtensionW
+ 0x0000029b PathFindFileNameA
+ 0x0000029c PathFindFileNameW
+ 0x0000029d PathFindNextComponentA
+ 0x0000029e PathFindNextComponentW
+ 0x0000029f PathFindOnPathA
+ 0x000002a0 PathFindOnPathW
+ 0x000002a1 PathFindSuffixArrayA
+ 0x000002a2 PathFindSuffixArrayW
+ 0x000002a3 PathGetArgsA
+ 0x000002a4 PathGetArgsW
+ 0x000002a5 PathGetCharTypeA
+ 0x000002a6 PathGetCharTypeW
+ 0x000002a7 PathGetDriveNumberA
+ 0x000002a8 PathGetDriveNumberW
+ 0x000002a9 PathIsContentTypeA
+ 0x000002aa PathIsContentTypeW
+ 0x000002ab PathIsDirectoryA
+ 0x000002ac PathIsDirectoryEmptyA
+ 0x000002ad PathIsDirectoryEmptyW
+ 0x000002ae PathIsDirectoryW
+ 0x000002af PathIsFileSpecA
+ 0x000002b0 PathIsFileSpecW
+ 0x000002b1 PathIsLFNFileSpecA
+ 0x000002b2 PathIsLFNFileSpecW
+ 0x000002b3 PathIsNetworkPathA
+ 0x000002b4 PathIsNetworkPathW
+ 0x000002b5 PathIsPrefixA
+ 0x000002b6 PathIsPrefixW
+ 0x000002b7 PathIsRelativeA
+ 0x000002b8 PathIsRelativeW
+ 0x000002b9 PathIsRootA
+ 0x000002ba PathIsRootW
+ 0x000002bb PathIsSameRootA
+ 0x000002bc PathIsSameRootW
+ 0x000002bd PathIsSystemFolderA
+ 0x000002be PathIsSystemFolderW
+ 0x000002bf PathIsUNCA
+ 0x000002c0 PathIsUNCServerA
+ 0x000002c1 PathIsUNCServerShareA
+ 0x000002c2 PathIsUNCServerShareW
+ 0x000002c3 PathIsUNCServerW
+ 0x000002c4 PathIsUNCW
+ 0x000002c5 PathIsURLA
+ 0x000002c6 PathIsURLW
+ 0x000002c7 PathMakePrettyA
+ 0x000002c8 PathMakePrettyW
+ 0x000002c9 PathMakeSystemFolderA
+ 0x000002ca PathMakeSystemFolderW
+ 0x000002cb PathMatchSpecA
+ 0x000002cc PathMatchSpecExA
+ 0x000002cd PathMatchSpecExW
+ 0x000002ce PathMatchSpecW
+ 0x000002cf PathParseIconLocationA
+ 0x000002d0 PathParseIconLocationW
+ 0x000002d1 PathQuoteSpacesA
+ 0x000002d2 PathQuoteSpacesW
+ 0x000002d3 PathRelativePathToA
+ 0x000002d4 PathRelativePathToW
+ 0x000002d5 PathRemoveArgsA
+ 0x000002d6 PathRemoveArgsW
+ 0x000002d7 PathRemoveBackslashA
+ 0x000002d8 PathRemoveBackslashW
+ 0x000002d9 PathRemoveBlanksA
+ 0x000002da PathRemoveBlanksW
+ 0x000002db PathRemoveExtensionA
+ 0x000002dc PathRemoveExtensionW
+ 0x000002dd PathRemoveFileSpecA
+ 0x000002de PathRemoveFileSpecW
+ 0x000002df PathRenameExtensionA
+ 0x000002e0 PathRenameExtensionW
+ 0x000002e1 PathSearchAndQualifyA
+ 0x000002e2 PathSearchAndQualifyW
+ 0x000002e3 PathSetDlgItemPathA
+ 0x000002e4 PathSetDlgItemPathW
+ 0x000002e5 PathSkipRootA
+ 0x000002e6 PathSkipRootW
+ 0x000002e7 PathStripPathA
+ 0x000002e8 PathStripPathW
+ 0x000002e9 PathStripToRootA
+ 0x000002ea PathStripToRootW
+ 0x000002eb PathUnExpandEnvStringsA
+ 0x000002ec PathUnExpandEnvStringsW
+ 0x000002ed PathUndecorateA
+ 0x000002ee PathUndecorateW
+ 0x000002ef PathUnmakeSystemFolderA
+ 0x000002f0 PathUnmakeSystemFolderW
+ 0x000002f1 PathUnquoteSpacesA
+ 0x000002f2 PathUnquoteSpacesW
+ 0x000002f3 SHAutoComplete
+ 0x000002f4 SHCopyKeyA
+ 0x000002f5 SHCopyKeyW
+ 0x000002f6 SHCreateShellPalette
+ 0x000002f7 SHCreateStreamOnFileA
+ 0x000002f8 SHCreateStreamOnFileEx
+ 0x000002f9 SHCreateStreamOnFileW
+ 0x000002fa SHCreateStreamWrapper
+ 0x000002fb SHCreateThreadRef
+ 0x000002fc SHDeleteEmptyKeyA
+ 0x000002fd SHDeleteEmptyKeyW
+ 0x000002fe SHDeleteKeyA
+ 0x000002ff SHDeleteKeyW
+ 0x00000300 SHDeleteOrphanKeyA
+ 0x00000301 SHDeleteOrphanKeyW
+ 0x00000302 SHDeleteValueA
+ 0x00000303 SHDeleteValueW
+ 0x00000304 SHEnumKeyExA
+ 0x00000305 SHEnumKeyExW
+ 0x00000306 SHEnumValueA
+ 0x00000307 SHEnumValueW
+ 0x00000308 SHGetInverseCMAP
+ 0x00000309 SHGetThreadRef
+ 0x0000030a SHGetValueA
+ 0x0000030b SHGetValueW
+ 0x0000030c SHIsLowMemoryMachine
+ 0x0000030d SHOpenRegStream2A
+ 0x0000030e SHOpenRegStream2W
+ 0x0000030f SHOpenRegStreamA
+ 0x00000310 SHOpenRegStreamW
+ 0x00000311 SHQueryInfoKeyA
+ 0x00000312 SHQueryInfoKeyW
+ 0x00000313 SHQueryValueExA
+ 0x00000314 SHQueryValueExW
+ 0x00000315 SHRegCloseUSKey
+ 0x00000316 SHRegCreateUSKeyA
+ 0x00000317 SHRegCreateUSKeyW
+ 0x00000318 SHRegDeleteEmptyUSKeyA
+ 0x00000319 SHRegDeleteEmptyUSKeyW
+ 0x0000031a SHRegDeleteUSValueA
+ 0x0000031b SHRegDeleteUSValueW
+ 0x0000031c SHRegDuplicateHKey
+ 0x0000031d SHRegEnumUSKeyA
+ 0x0000031e SHRegEnumUSKeyW
+ 0x0000031f SHRegEnumUSValueA
+ 0x00000320 SHRegEnumUSValueW
+ 0x00000321 SHRegGetBoolUSValueA
+ 0x00000322 SHRegGetBoolUSValueW
+ 0x00000323 SHRegGetPathA
+ 0x00000324 SHRegGetPathW
+ 0x00000325 SHRegGetUSValueA
+ 0x00000326 SHRegGetUSValueW
+ 0x00000327 SHRegGetValueA
+ 0x00000328 SHRegGetValueW
+ 0x00000329 SHRegOpenUSKeyA
+ 0x0000032a SHRegOpenUSKeyW
+ 0x0000032b SHRegQueryInfoUSKeyA
+ 0x0000032c SHRegQueryInfoUSKeyW
+ 0x0000032d SHRegQueryUSValueA
+ 0x0000032e SHRegQueryUSValueW
+ 0x0000032f SHRegSetPathA
+ 0x00000330 SHRegSetPathW
+ 0x00000331 SHRegSetUSValueA
+ 0x00000332 SHRegSetUSValueW
+ 0x00000333 SHRegWriteUSValueA
+ 0x00000334 SHRegWriteUSValueW
+ 0x00000335 SHRegisterValidateTemplate
+ 0x00000336 SHReleaseThreadRef
+ 0x00000337 SHSetThreadRef
+ 0x00000338 SHSetValueA
+ 0x00000339 SHSetValueW
+ 0x0000033a SHSkipJunction
+ 0x0000033b SHStrDupA
+ 0x0000033c SHStrDupW
+ 0x0000033d ShellMessageBoxA
+ 0x0000033e ShellMessageBoxInternal
+ 0x0000033f StrCSpnA
+ 0x00000340 StrCSpnIA
+ 0x00000341 StrCSpnIW
+ 0x00000342 StrCSpnW
+ 0x00000343 StrCatBuffA
+ 0x00000344 StrCatBuffW
+ 0x00000345 StrCatChainW
+ 0x00000346 StrCatW
+ 0x00000347 StrChrA
+ 0x00000348 StrChrIA
+ 0x00000349 StrChrIW
+ 0x0000034a StrChrNIW
+ 0x0000034b StrChrNW
+ 0x0000034c StrChrW
+ 0x0000034d StrCmpIW
+ 0x0000034e StrCmpLogicalW
+ 0x0000034f StrCmpNA
+ 0x00000350 StrCmpNIA
+ 0x00000351 StrCmpNIW
+ 0x00000352 StrCmpNW
+ 0x00000353 StrCmpW
+ 0x00000354 StrCpyNW
+ 0x00000355 StrCpyW
+ 0x00000356 StrDupA
+ 0x00000357 StrDupW
+ 0x00000358 StrFormatByteSize64A
+ 0x00000359 StrFormatByteSizeA
+ 0x0000035a StrFormatByteSizeEx
+ 0x0000035b StrFormatByteSizeW
+ 0x0000035c StrFormatKBSizeA
+ 0x0000035d StrFormatKBSizeW
+ 0x0000035e StrFromTimeIntervalA
+ 0x0000035f StrFromTimeIntervalW
+ 0x00000360 StrIsIntlEqualA
+ 0x00000361 StrIsIntlEqualW
+ 0x00000362 StrNCatA
+ 0x00000363 StrNCatW
+ 0x00000364 StrPBrkA
+ 0x00000365 StrPBrkW
+ 0x00000366 StrRChrA
+ 0x00000367 StrRChrIA
+ 0x00000368 StrRChrIW
+ 0x00000369 StrRChrW
+ 0x0000036a StrRStrIA
+ 0x0000036b StrRStrIW
+ 0x0000036c StrRetToBSTR
+ 0x0000036d StrRetToBufA
+ 0x0000036e StrRetToBufW
+ 0x0000036f StrRetToStrA
+ 0x00000370 StrRetToStrW
+ 0x00000371 StrSpnA
+ 0x00000372 StrSpnW
+ 0x00000373 StrStrA
+ 0x00000374 StrStrIA
+ 0x00000375 StrStrIW
+ 0x00000376 StrStrNIW
+ 0x00000377 StrStrNW
+ 0x00000378 StrStrW
+ 0x00000379 StrToInt64ExA
+ 0x0000037a StrToInt64ExW
+ 0x0000037b StrToIntA
+ 0x0000037c StrToIntExA
+ 0x0000037d StrToIntExW
+ 0x0000037e StrToIntW
+ 0x0000037f StrTrimA
+ 0x00000380 StrTrimW
+ 0x00000381 UrlApplySchemeA
+ 0x00000382 UrlApplySchemeW
+ 0x00000383 UrlCanonicalizeA
+ 0x00000384 UrlCanonicalizeW
+ 0x00000385 UrlCombineA
+ 0x00000386 UrlCombineW
+ 0x00000387 UrlCompareA
+ 0x00000388 UrlCompareW
+ 0x00000389 UrlCreateFromPathA
+ 0x0000038a UrlCreateFromPathW
+ 0x0000038b UrlEscapeA
+ 0x0000038c UrlEscapeW
+ 0x0000038d UrlGetLocationA
+ 0x0000038e UrlGetLocationW
+ 0x0000038f UrlGetPartA
+ 0x00000390 UrlGetPartW
+ 0x00000391 UrlHashA
+ 0x00000392 UrlHashW
+ 0x00000393 UrlIsA
+ 0x00000394 UrlIsNoHistoryA
+ 0x00000395 UrlIsNoHistoryW
+ 0x00000396 UrlIsOpaqueA
+ 0x00000397 UrlIsOpaqueW
+ 0x00000398 UrlIsW
+ 0x00000399 UrlUnescapeA
+ 0x0000039a UrlUnescapeW
+ 0x0000039b wnsprintfA
+ 0x0000039c wnsprintfW
+ 0x0000039d wvnsprintfA
+ 0x0000039e wvnsprintfW
+missing.found=0x00000000
+missing.error=0x000000b6
+ws2_32.dll first=0x00000001 functions=0x000001f4
+ 0x00000001 accept
+ 0x00000002 bind
+ 0x00000003 closesocket
+ 0x00000004 connect
+ 0x00000005 getpeername
+ 0x00000006 getsockname
+ 0x00000007 getsockopt
+ 0x00000008 htonl
+ 0x00000009 htons
+ 0x0000000a ioctlsocket
+ 0x0000000b inet_addr
+ 0x0000000c inet_ntoa
+ 0x0000000d listen
+ 0x0000000e ntohl
+ 0x0000000f ntohs
+ 0x00000010 recv
+ 0x00000011 recvfrom
+ 0x00000012 select
+ 0x00000013 send
+ 0x00000014 sendto
+ 0x00000015 setsockopt
+ 0x00000016 shutdown
+ 0x00000017 socket
+ 0x00000018 FreeAddrInfoEx
+ 0x00000019 FreeAddrInfoExW
+ 0x0000001a FreeAddrInfoW
+ 0x0000001b GetAddrInfoExA
+ 0x0000001c GetAddrInfoExCancel
+ 0x0000001d GetAddrInfoExOverlappedResult
+ 0x0000001e GetAddrInfoExW
+ 0x0000001f GetAddrInfoW
+ 0x00000020 GetHostNameW
+ 0x00000021 GetNameInfoW
+ 0x00000022 InetNtopW
+ 0x00000023 InetPtonW
+ 0x00000024 ProcessSocketNotifications
+ 0x00000025 SetAddrInfoExA
+ 0x00000026 SetAddrInfoExW
+ 0x00000027 WPUCompleteOverlappedRequest
+ 0x00000028 WPUGetProviderPathEx
+ 0x00000029 WSAAccept
+ 0x0000002a WSAAddressToStringA
+ 0x0000002b WSAAddressToStringW
+ 0x0000002c WSAAdvertiseProvider
+ 0x0000002d WSACloseEvent
+ 0x0000002e WSAConnect
+ 0x0000002f WSAConnectByList
+ 0x00000030 WSAConnectByNameA
+ 0x00000031 WSAConnectByNameW
+ 0x00000032 WSACreateEvent
+ 0x00000033 gethostbyaddr
+ 0x00000034 gethostbyname
+ 0x00000035 getprotobyname
+ 0x00000036 getprotobynumber
+ 0x00000037 getservbyname
+ 0x00000038 getservbyport
+ 0x00000039 gethostname
+ 0x0000003a WSADuplicateSocketA
+ 0x0000003b WSADuplicateSocketW
+ 0x0000003c WSAEnumNameSpaceProvidersA
+ 0x0000003d WSAEnumNameSpaceProvidersExA
+ 0x0000003e WSAEnumNameSpaceProvidersExW
+ 0x0000003f WSAEnumNameSpaceProvidersW
+ 0x00000040 WSAEnumNetworkEvents
+ 0x00000041 WSAEnumProtocolsA
+ 0x00000042 WSAEnumProtocolsW
+ 0x00000043 WSAEventSelect
+ 0x00000044 WSAGetOverlappedResult
+ 0x00000045 WSAGetQOSByName
+ 0x00000046 WSAGetServiceClassInfoA
+ 0x00000047 WSAGetServiceClassInfoW
+ 0x00000048 WSAGetServiceClassNameByClassIdA
+ 0x00000049 WSAGetServiceClassNameByClassIdW
+ 0x0000004a WSAHtonl
+ 0x0000004b WSAHtons
+ 0x0000004c WSAInstallServiceClassA
+ 0x0000004d WSAInstallServiceClassW
+ 0x0000004e WSAIoctl
+ 0x0000004f WSAJoinLeaf
+ 0x00000050 WSALookupServiceBeginA
+ 0x00000051 WSALookupServiceBeginW
+ 0x00000052 WSALookupServiceEnd
+ 0x00000053 WSALookupServiceNextA
+ 0x00000054 WSALookupServiceNextW
+ 0x00000055 WSANSPIoctl
+ 0x00000056 WSANtohl
+ 0x00000057 WSANtohs
+ 0x00000058 WSAPoll
+ 0x00000059 WSAProviderCompleteAsyncCall
+ 0x0000005a WSAProviderConfigChange
+ 0x0000005b WSARecv
+ 0x0000005c WSARecvDisconnect
+ 0x0000005d WSARecvFrom
+ 0x0000005e WSARemoveServiceClass
+ 0x0000005f WSAResetEvent
+ 0x00000060 WSASend
+ 0x00000061 WSASendDisconnect
+ 0x00000062 WSASendMsg
+ 0x00000063 WSASendTo
+ 0x00000064 WSASetEvent
+ 0x00000065 WSAAsyncSelect
+ 0x00000066 WSAAsyncGetHostByAddr
+ 0x00000067 WSAAsyncGetHostByName
+ 0x00000068 WSAAsyncGetProtoByNumber
+ 0x00000069 WSAAsyncGetProtoByName
+ 0x0000006a WSAAsyncGetServByPort
+ 0x0000006b WSAAsyncGetServByName
+ 0x0000006c WSACancelAsyncRequest
+ 0x0000006d WSASetBlockingHook
+ 0x0000006e WSAUnhookBlockingHook
+ 0x0000006f WSAGetLastError
+ 0x00000070 WSASetLastError
+ 0x00000071 WSACancelBlockingCall
+ 0x00000072 WSAIsBlocking
+ 0x00000073 WSAStartup
+ 0x00000074 WSACleanup
+ 0x00000075 WSASetServiceA
+ 0x00000076 WSASetServiceW
+ 0x00000077 WSASocketA
+ 0x00000078 WSASocketW
+ 0x00000079 WSAStringToAddressA
+ 0x0000007a WSAStringToAddressW
+ 0x0000007b WSAUnadvertiseProvider
+ 0x0000007c WSAWaitForMultipleEvents
+ 0x0000007d WSApSetPostRoutine
+ 0x0000007e WSCDeinstallProvider
+ 0x0000007f WSCDeinstallProviderEx
+ 0x00000080 WSCEnableNSProvider
+ 0x00000081 WSCEnumProtocols
+ 0x00000082 WSCEnumProtocolsEx
+ 0x00000083 WSCGetApplicationCategory
+ 0x00000084 WSCGetApplicationCategoryEx
+ 0x00000085 WSCGetProviderInfo
+ 0x00000086 WSCGetProviderPath
+ 0x00000087 WSCInstallNameSpace
+ 0x00000088 WSCInstallNameSpaceEx2
+ 0x00000089 WSCInstallNameSpaceEx
+ 0x0000008a WSCInstallProvider
+ 0x0000008b WSCInstallProviderAndChains
+ 0x0000008c WSCInstallProviderEx
+ 0x0000008d WSCSetApplicationCategory
+ 0x0000008e WSCSetApplicationCategoryEx
+ 0x0000008f WSCSetProviderInfo
+ 0x00000090 WSCUnInstallNameSpace
+ 0x00000091 WSCUnInstallNameSpaceEx2
+ 0x00000092 WSCUpdateProvider
+ 0x00000093 WSCUpdateProviderEx
+ 0x00000094 WSCWriteNameSpaceOrder
+ 0x00000095 WSCWriteProviderOrder
+ 0x00000096 WSCWriteProviderOrderEx
+ 0x00000097 __WSAFDIsSet
+ 0x00000098 WahCloseApcHelper
+ 0x00000099 WahCloseHandleHelper
+ 0x0000009a WahCloseNotificationHandleHelper
+ 0x0000009b WahCloseSocketHandle
+ 0x0000009c WahCloseThread
+ 0x0000009d WahCompleteRequest
+ 0x0000009e WahCreateHandleContextTable
+ 0x0000009f WahCreateNotificationHandle
+ 0x000000a0 WahCreateSocketHandle
+ 0x000000a1 WahDestroyHandleContextTable
+ 0x000000a2 WahDisableNonIFSHandleSupport
+ 0x000000a3 WahEnableNonIFSHandleSupport
+ 0x000000a4 WahEnumerateHandleContexts
+ 0x000000a5 WahInsertHandleContext
+ 0x000000a6 WahNotifyAllProcesses
+ 0x000000a7 WahOpenApcHelper
+ 0x000000a8 WahOpenCurrentThread
+ 0x000000a9 WahOpenHandleHelper
+ 0x000000aa WahOpenNotificationHandleHelper
+ 0x000000ab WahQueueUserApc
+ 0x000000ac WahReferenceContextByHandle
+ 0x000000ad WahRemoveHandleContext
+ 0x000000ae WahWaitForNotification
+ 0x000000af WahWriteLSPEvent
+ 0x000000b0 freeaddrinfo
+ 0x000000b1 getaddrinfo
+ 0x000000b2 getnameinfo
+ 0x000000b3 inet_ntop
+ 0x000000b4 inet_pton
+ 0x000001f4 WEP
+missing.found=0x00000000
+missing.error=0x000000b6
+xinput1_3.dll first=0x00000001 functions=0x00000067
+ 0x00000001 DllMain
+ 0x00000002 XInputGetState
+ 0x00000003 XInputSetState
+ 0x00000004 XInputGetCapabilities
+ 0x00000005 XInputEnable
+ 0x00000006 XInputGetDSoundAudioDeviceGuids
+ 0x00000007 XInputGetBatteryInformation
+ 0x00000008 XInputGetKeystroke
+ 0x00000064
+ 0x00000065
+ 0x00000066
+ 0x00000067
+missing.found=0x00000000
+missing.error=0x000000b6
+xinput1_4.dll first=0x00000001 functions=0x0000006d
+ 0x00000001 DllMain
+ 0x00000002 XInputGetState
+ 0x00000003 XInputSetState
+ 0x00000004 XInputGetCapabilities
+ 0x00000005 XInputEnable
+ 0x00000007 XInputGetBatteryInformation
+ 0x00000008 XInputGetKeystroke
+ 0x0000000a XInputGetAudioDeviceIds
+ 0x00000064
+ 0x00000065
+ 0x00000066
+ 0x00000067
+ 0x00000068
+ 0x0000006c
+ 0x0000006d
+missing.found=0x00000000
+missing.error=0x000000b6
+xinput9_1_0.dll first=0x00000001 functions=0x00000005
+ 0x00000001 DllMain
+ 0x00000002 XInputGetCapabilities
+ 0x00000003 XInputGetDSoundAudioDeviceGuids
+ 0x00000004 XInputGetState
+ 0x00000005 XInputSetState
+missing.found=0x00000000
+missing.error=0x000000b6
+ordinals: end

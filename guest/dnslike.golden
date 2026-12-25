@@ -1,0 +1,14 @@
+dnslike: start
+like.caret=1
+like.ignored=1
+like.width=0
+like.kana=0
+like.sharp=1
+like.greek=1
+like.turkish=0
+like.dotless=0
+like.kelvin=1
+like.same=1
+like.case=1
+caret= 2c6
+dnslike: end

@@ -21,7 +21,6 @@ impl<'a> Bits<'a> {
     /// - 後: 何も読んでいない位置 @test(reads_are_the_big_endian_number)
     ///
     /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Bits)]
     pub(crate) const fn new(data: &'a [u8]) -> Bits<'a> {
         Bits { rest: data, used: 0 }
     }
@@ -32,10 +31,19 @@ impl<'a> Bits<'a> {
     /// - 後: 読んでいないビットの数 @test(reads_are_the_big_endian_number)
     ///
     /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) fn left(&self) -> u32 {
         // u32 に収まらない長さは、一度に進む幅よりずっと長い。
         u32::try_from(self.rest.len()).map_or(u32::MAX, |bytes| bytes.saturating_mul(8)).saturating_sub(self.used)
+    }
+
+    /// 1 ビットも読んでいない残りのバイト数。
+    ///
+    /// # 契約
+    /// - 後: 読みかけのバイトは数えない @test(reads_are_the_big_endian_number)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
+    pub(crate) const fn whole_bytes_left(&self) -> usize {
+        if self.used == 0 { self.rest.len() } else { self.rest.len().saturating_sub(1) }
     }
 
     /// 次の `count` ビット (25 以下) を読まずに見る。終わりを過ぎるビットは 0。
@@ -44,7 +52,6 @@ impl<'a> Bits<'a> {
     /// - 後: 続きの `count` ビットを上のビットから並べた数。位置は動かない @test(reads_are_the_big_endian_number) @kani(peek_is_the_bits)
     ///
     /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(crate) fn peek(&self, count: u32) -> u32 {
         let word = match *self.rest {
             [a, b, c, d, ..] => u32::from_be_bytes([a, b, c, d]),

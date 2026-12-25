@@ -2,6 +2,11 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
+## 24 ビットの StretchDIBits と GetWindowOrgEx (guest/wizart.golden、808、2026-12-22、体験版 c02c)
+
+- 24 ビットと 8 ビットの DIB も、伸縮の写像と走査線の数え方は 32 ビットと同じ。高さが負の DIB は上の行から並ぶ。
+- GetWindowOrgEx は DC でないハンドル・NULL の POINT で FALSE。成功も失敗も最後のエラーを変えない。SaveDC と RestoreDC は原点を戻す。
+
 ## CreateDCA の表示の装置 (guest/createdc.golden)
 
 - CreateDCA("DISPLAY" か "display", NULL, NULL, NULL) は画面と同じ能力の、GetDC(NULL) と別の DC。GetObjectType は
@@ -11,6 +16,12 @@
 - ReleaseDC の前の DeleteDC は TRUE。消した後も GetObjectType は 3 を返し、ReleaseDC(NULL, ..) は 0 と
   ERROR_DC_NOT_FOUND (1425)。
 
+## CreateDIBitmap と GetDIBits (guest/ddbbits・dibpad.golden、808、2026-12-21、体験版 b502)
+
+- CreateDIBitmap は、元の深さと行の向きによらず画面と同じ 32 ビットの装置のビットマップを作る。GetObjectA の大きさは 0x18 で画素の番地は無い。最後のエラーは変えない。
+- 読み返しは下から上へ並ぶ 32 ビット。24 ビットなどから作った画素の上の 8 ビットは 0、32 ビットの DIB から作れば渡した値のまま。
+- GetDIBits は行の末尾の余白と最後のバイトの使わないビットを 0 にする。
+
 ## CreateFontIndirectW と日本語の名前の機械のフォント (guest/fontw.ja-golden、808 の日本語版 Windows、2026-12-21)
 
 - LOGFONTW の名前は最初の NUL までを既定の ANSI コードページ (932) のバイトにして覚える。GetObjectA は 32 バイトを超える部分を切り、32 バイトちょうどなら NUL 無しで返す (ascii32、全角 16 文字の wide16)。ASCII 31 文字は NUL つき。
@@ -18,8 +29,21 @@
 - 名前の前の 28 バイト (高さ -19、太さ 400、文字集合 0x80、出力の精度 7、ピッチ 1) はそのまま。
 - 日本語の名前 ＭＳ ゴシック で選ぶと GetTextFaceA はその 932 のバイト 13 バイトを返す (英語の名前で選べば英語の名前、guest/sysfont.golden)。GetTextMetricsA は 19 画素の MS Gothic (高さ 0x13・上がり 0x10・平均の幅 0x0a・文字集合 0x80)。
 
+## CreateICA (guest/createic.golden、808、2026-12-21、体験版 b502)
+
+- "DISPLAY" の能力と GetObjectType は CreateDCA の DC と同じ。DeleteDC は TRUE、二度目は FALSE で最後のエラーは変えない。
+- ReleaseDC(NULL, その DC) は消す前から 0 で ERROR_DC_NOT_FOUND (CreateDCA の DC と違う)。
+
+## DC の属性と標準の DC_BRUSH・DC_PEN (guest/dcattr.golden、CI の Windows、2026-12-22)
+
+- DC_BRUSH (18) と DC_PEN (19) の色はオブジェクトでなく DC にあり、SaveDC と RestoreDC で戻る。初めは白と黒。色はどの値でも確かめずに覚え、描くときに直の色・PALETTEINDEX・DIBINDEX を読み分ける (ビット 24 が立てば PALETTEINDEX、0x10FF0000 のビットが全て立てば DIBINDEX で黒)。
+- SetICMMode の ON は、DC ごとに初めての時だけ最後のエラーを変える。DIB セクションを選んだ DC は 0 で OFF になり、その後で他のビットマップを選んで ON にすると、また初めてとして最後のエラーを変える (managed.device)。別の DC では、DIB セクションでの失敗を挟まなければエラーを変えない (order.*)。既に ON の DC は DIB セクションを選んでいても TRUE。
+- GdiSetBatchLimit は 0 で 20 に戻し、20 を超える数は変えずに 0。
+- CreateDC と CreateIC は、ドライバーの名前が DISPLAY なら装置の名前を見ない。
+
 ## EnumFontFamiliesA (guest/fontfam.ja-golden、808、2026-12-21、体験版 f5b8)
 
+- 一覧に出すのは、測った書体のうち機械に有るもの: sake は受け取ったフォントのファイルに面の有る書体だけを、測った順のまま渡す (`sake::run::FontList::Supplied`)。Windows も一覧に出した書体は必ず選べる。測った機械の出力と比べる試験だけが、その機械の一覧の全て (`FontList::Measured`) を使う。
 - 名前 NULL: EnumFontFamiliesExA(DEFAULT_CHARSET、空の名前) の書体ごとの最初の行を同じ順に渡す (808 で 418 書体)。加えて、Ex の列挙に無い置き換えの名前 (Arabic Transparent・Arial Baltic・Arial CE・Arial CYR・Arial Greek・Arial TUR、Courier New と Times New Roman の Baltic・CE・CYR・Greek・TUR) を元の書体の直後に、その文字集合の元の行の名前だけを替えて渡す (Arabic Transparent は文字集合 0)。全部で 434 回。
 - 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
 - 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。
@@ -58,6 +82,18 @@
 - 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
 - 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
 
+## GetFontLanguageInfo (guest/fontlang.golden、CI の Windows、2026-12-22)
+
+- DC でないハンドルは 0x8000、ビットマップのフォントは 0、輪郭のフォントは 0x40000。面の大きさ・太さ・文字集合・品質では変わらない。
+- 詰め幅の表 (kern) の、形 0 の最初の副表に組があれば 8 を足す。縦・最小・交差の印は見ない。形 0 の最初の副表が空なら、次の副表に組があっても足さない。
+
+## GetGlyphOutlineA の文字の読み方 (guest/glyphchar.ja-golden、808 の日本語版 Windows、2026-12-22、体験版 7766)
+
+- 文字の引数の上の 16 ビットは見ない。フォントの文字集合が SHIFTJIS_CHARSET (932 の既定の DEFAULT_CHARSET も) なら、上のバイトが 932 の先のバイトのときだけ 2 バイトの字で、他は下のバイトだけを読む (char を符号付きのまま広げた 0xFFBA は 0xBA の「ｺ」)。ANSI_CHARSET ではいつも下のバイトだけを 1252 で読む。
+- 932 に無い組と先のバイトだけの字は U+30FB。後のバイトが 0 の組 (0x8100) は 0 と ERROR_INVALID_PARAMETER で、GLYPHMETRICS を書かない。
+- 0 と 0x0D は進み 0 の空白。0x02・0x0C・0x7F はつないだ別のフォントの空白 (sake は LinkedFontGlyph で断る)。他の制御文字と、932 の 0x80・0xA0・0xFD から 0xFF、1252 の 0x81・0x8D・0x8F・0x90・0x9D は、面のファイルの U+FF65 のグリフ (四角)。
+- 埋め込みビットマップの像の送り幅と輪郭の命令の送り幅が違う字 (18 画素の MS PGothic の「ｺ」は 10 と 9) では、gmCellIncX は輪郭の方。
+
 ## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden・guest/glyphforms.golden・guest/glyphbits.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
 
 - MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (sake の text/bytecode.rs) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
@@ -74,6 +110,10 @@
 - 出力先が小さいとき: 3 バイト以下は OUTLINETEXTMETRICW の大きさの下のバイトを書いてその大きさ、212 バイトまでは文字列の位置を 0 にした初めの部分を書いてその大きさ (otmSize も)、文字列だけが入らなければ otmSize 0 の構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE (1003)。出力先 NULL は全体の大きさ。NULL の DC は 0 と ERROR_INVALID_HANDLE。
 - EnumFontsA は EnumFontFamiliesA と同じ書体・順・答え。
 
+## GetWindowOrgEx (guest/formstay.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 新しい DC の原点は 0, 0 で、SetWindowOrgEx の値をそのまま返す。NULL の DC か NULL の POINT は何も書かずに FALSE。どれも最後のエラーは変えない。
+
 ## RoundRect の測定済みデータ
 
 guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..40 の 1600 件の枠掃引 (`target/kz/rrv2-real.txt`) と、44x44 固定箱の掃引 (`rr4-real.txt`)、`rrc2-real.txt` が全件 byte 完全一致。規則は win32k の `NtGdiRoundRect` の移植: 角の直径を矩形の幅・高さに対する比へ換算して 1 に制限し、楕円の半軸を float32 で縮めて最も近い 28.4 固定小数点へ丸め、4 つの象限ベジェと直線でパスを作って HFD/GIQ/走査線で描く。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。
@@ -84,6 +124,13 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 高さが負の DIB を全部の走査線で渡すと、像は上下が逆になる。
 - CreateDIBSection は、幅が 0 以下か高さが 0 なら NULL を返し、ppvBits へ NULL を書き、最後のエラーは変えない。
 - SelectObject(DC, NULL) は NULL を返し、何も選ばず、最後のエラーを変えない。
+
+## W の家族の列挙と CreateFontIndirectExW (guest/fontfamw.golden・fontexw.golden、CI の Windows の 1252 の設定、2026-12-22)
+
+- EnumFontFamiliesW と EnumFontsW は、名前 (空でも) があれば同じ書体を同じ順に渡す。NULL なら、EnumFontsW だけが可変の書体 (Cascadia Code・Cascadia Mono) の形ごとの 4 行も渡す。
+- 1 つ目の引数は 284 バイト (ENUMLOGFONTW)。2 つ目は TrueType なら NEWTEXTMETRICW、他は TEXTMETRICW。
+- DC でないハンドルは ERROR_INVALID_HANDLE で 0。他は最後のエラーを変えない。
+- CreateFontIndirectExW は LOGFONTW の部分だけがフォントを決める。軸の数が 16 を超えれば最後のエラーを変えずに NULL。
 
 ## W 版の書体と文字の関数 (guest/widefont.ja-golden、808、2026-12-21、体験版 47d8)
 
@@ -100,6 +147,8 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 - MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
   Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
+- 日本語版 (932、guest/dlgpitch.ja-golden、808、2026-12-22、体験版 2061): 論理フォントの lfPitchAndFamily は、DIALOGEX で面の名前を
+  書けば等幅 0x31・可変 0x32、古い DIALOG は 0。DS_SHELLFONT は関わらない。名前は書いた綴り (英語か日本語) のまま
 - 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)
 
 ## テキスト計測 (gditext.golden で確定)
@@ -110,6 +159,24 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 実機では NULL の文字列を渡すとクラッシュする (プローブから外した)
 - SetTextAlign は値を確かめず覚えて前の値を返す。GetCurrentObject は選べない種類 (領域 8 など) に 0 を返す (unsupported ではない)
 - SetPaletteEntries はパレットの終わりまでに収まった数を返す
+
+## パレットのない画面のパレットの関数 (guest/palsys.golden、CI の Windows、2026-12-22)
+
+- GetSystemPaletteEntries は 0 を返しながら 256 個の項目 (前後の 10 個ずつが標準の色、間は 0) を書く。GetSystemPaletteUse と SetSystemPaletteUse は常に 0。
+- 最も近い項目は赤・緑・青の差の二乗の和が最も小さい項目で、同じなら前の番号。
+
+## ビットマップの模様のブラシの並び (guest/bmpmake.golden・patphase.golden・patmix.golden・patshape.golden、CI の Windows、2026-12-22)
+
+- 模様はビットマップの大きさのまま並ぶ (8x8 に切らない)。白黒の模様は塗るときの DC の文字の色と背景の色。
+- 縦の位置は原点からの差を高さで割った 0 以上の余り。
+- 横の位置は、切り抜いた後の矩形ごとに左の端で一度だけ決まり、そこから順に並ぶ。模様を写す・反転して写す・XOR する混ぜ方 (ROP3 の 0xF0・0x0F・0x5A、ROP2 の 13・4・7) で幅が 4 以上なら、原点からの差を幅で割った 0 以上の余り。
+- 幅 3 以下の模様と、他の混ぜ方の全ての幅では、差のバイト数を符号なしの 32 ビットと読んで模様の行のバイト数で割った余り。原点より左から塗ると、2^32 が行のバイト数で割り切れない分だけずれる。24 ビットの面では画素の境に揃わず、色のバイトが混ざる。
+
+## ビットマップを作る関数 (guest/bmpmake.golden・dibmono.golden、CI の Windows、2026-12-22)
+
+- 幅か高さが 0 なら、どの関数も標準の 1x1 のビットマップ (GetStockObject(21)) を返す。それを選んだ DC からの BitBlt は、何も描かずに TRUE。
+- CreateDIBitmap の CBM_INIT で白黒にするとき、色表の DIB は最も白に近い番号 (同じなら前) だけが白、直の色の DIB は使わないビットが全て 0 の純白だけが白。
+- BitBlt の転送元がビットマップの外にはみ出る部分は描かない。
 
 ## ファイルのフォント AddFontResourceExA・RemoveFontResourceExA (fontfile.golden、英語版 Windows、2026-12-20)
 
@@ -130,14 +197,19 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - TextOutA/ExtTextOutA のメモリフォント描画、高さ 0 の既定の大きさ、cmap の形式 12 の抜け、合成斜体のドロップアウト、GetGlyphOutlineA (GGO_BITMAP) は実装済みで三者一致。
 - 高さ 0 は em の高さ 18。どの upm でも ppem は 18 で、tmHeight は上がりと下がりをそれぞれ丸めて足す (セルを丸めるのではない)。
 - GetGlyphOutlineA: MAT2 が NULL だと実機は GDI_ERROR。FIXED (16.16) の単位行列 {0x10000, 0, 0, 0x10000} が要る。黒い箱は上がりと下がりの範囲の行、ビットマップは上から下で行は DWORD 揃え、原点は (x0, 範囲の最後の行+1)。
-- 罠: apis.toml の挿入は最初の `[[api]]` の前に書くと散文ヘッダを壊す — エントリは名前順で最初の実エントリの前に。
 - 罠: LOGFONT の負の高さは u32 のビット列 — `i32::from_le_bytes(v.to_le_bytes())` でビットキャストする (try_from は失敗する)。
 - 罠: sake-testkit のビルドのハッシュのディレクトリはソースが変わると変わる。決め打ちのパスで exe を写すと古いバイナリで測定してしまう。mtime で最新を選ぶこと。
 - memfont の文字は ASCII (0x20-0x7E) と SHIFTJIS_CHARSET の cp932 に対応。cp932 は cmap の advance を使い、不正な単位は置き換え文字の幅、GetCharWidth32A の 16 bit 番号は lead byte が上位バイト。ExtentEx の累積幅はバイト番号で 2 バイト文字の両方に同じ幅が入る。cp932 のカバレッジを持つフォントの AddFontMemResourceEx の数は 2。
 - 不正な cp932 単位は Windows の cp932 変換で U+30FB になり、TextExtent 幅は glyph 0 ではなく font linking 側の hinted な幅。正負の高さ 1..256 と太さ 400/700 を実機で測り、crates/sake/src/win/gdi32/text/metrics.rs の表にした。太字は常に +1、高さ 0 は -18 と同じ。257 以上は未測定で 256 の幅の比による近似。生の実測は target/memfont-link-sweep-256.txt / target/memfont-link-sweep-neg256.txt。
 
+## 上の 8 ビットに印のある COLORREF (guest/palrgb.golden、808、2026-12-21、体験版 b502)
+
+- PALETTERGB (0x02) は下の 24 ビットの色。PALETTEINDEX (0x01) は標準のパレットの項目の色で、項目の外なら黒。DIBINDEX (0x10FF) は描く先の色表の色で、色表の無い形式なら黒。
+- GetObjectA と SetTextColor・SetBkColor の返す前の値は、印を付けて渡した値のまま。SetPixel の返す値と画素は求めた色。
+
 ## 中空のブラシで塗る (guest/hollowfill.golden、808、2026-12-21、体験版 9ecf)
 
+- BitBlt の転送元の DIB の外に当たる転送先の画素は、ROP (SRCCOPY・SRCINVERT)・DIB の向きによらず変わらない。全部が外でも TRUE で、最後のエラーは変えない (bltedge.golden)。
 - FillRect は 1、PatBlt と BitBlt は、パターンを使う ROP なら何も描かずに TRUE。最後のエラーは変えない。パターンを使わない ROP は普段どおり描く。
 - 三項の ROP の 256 の番号の全てを BitBlt で、転送元を使わない番号を PatBlt で確かめた。
 
@@ -148,10 +220,23 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 ## 写像の形・中間調のパレット・DIB_PAL_COLORS の DIB セクション (guest/mapmode.golden・halftone.golden・dibpal.golden、808、2026-12-20)
 
+- SetGraphicsMode(GM_COMPATIBLE) は前の形 1 を返し、最後のエラーを変えない。0・3・0xFFFFFFFF は 0 と ERROR_INVALID_PARAMETER (87) で形を変えない。NULL の DC は SetGraphicsMode が 0 と 87、GetGraphicsMode が 0 で最後のエラーを変えない。画面の DC とメモリの DC で同じ (gfxmode.golden)。
 - SetMapMode(MM_TEXT) は前の形 1 を返す。形 0 と 9 は 0 で、形も最後のエラーも変えない (画面の DC と互換のメモリの DC で同じ)。NULL の DC は SetMapMode・GetMapMode とも 0 と ERROR_INVALID_PARAMETER (87。他の属性の関数の 6 と違う)。形 2 から 8 は測っていない。
 - CreateHalftonePalette は画面の DC と NULL で同じ 256 項目 (GetObjectA は 2 を返して数 0x100)。0 から 9 と 246 から 255 は旗 0 の既定の 20 色、他は旗 PC_NOCOLLAPSE (4)。最後のエラーは変えない。
 - CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
 - GetObjectA(DIB, 84): DIBSECTION を書いて 84。BITMAPINFOHEADER は大きさ 40・幅・正の高さ・planes 1・ビット数・圧縮・行の幅と高さの積・色の数 0。作るときの解像度 (0x111・0x222) と重要な色の数 (0x33) は写さず 0。16 ビットは BI_RGB で作っても BI_BITFIELDS (3) と 5-5-5 のマスク。dshSection は NULL、dsOffset は 0。
+
+## 埋め込みビットマップの太字と GetClipBox (guest/wizpaint.ja-golden、808、2026-12-22)
+
+- 太字は、埋め込みビットマップの点を 1 画素右にもう一度打つ。
+- GetClipBox の矩形は、SetViewportOrgEx と SetWindowOrgEx で動かした論理の座標。
+
+## 大きい「ＭＳ ゴシック」と「メイリオ」 (guest/bigfont.ja-golden・meiryow.ja-golden、808、2026-12-22、体験版 47d8)
+
+- 「メイリオ」の EnumFontFamiliesExW は「ＭＳ ゴシック」と同じ文字集合の並びで呼び戻す (0x80・0x88・0x86・0 は一回ずつ、DEFAULT_CHARSET は七回)。
+- OS/2 の usLastCharIndex が 0xFFFF の「メイリオ」の tmLastChar は、文字の対応 (cmap) にある BMP の最後の文字 (0xFFEE)。0xFFFF のままにはならない。
+- 高さ 120 と 140 の「ＭＳ ゴシック」も、8 ビットの DIB では命令で升目へ合わせた輪郭を平滑化せずに描く。半角の文字列の GetTextExtentPoint32W の後の最後のエラーは走るたびに 0 か元の値のどちらかになるので、golden に入れない。
+- 808 の meiryo.ttc は 6.52 で、`sake-ci fonts` の取り寄せる 6.51 と、寸法・輪郭・命令の表は同じ (違うのは head・name・cmap・DSIG)。
 
 ## 大きさと幅を変えた字の形 (guest/glyphsizes.golden・glyphlarge.golden・glyphwidths.golden・glyphwhole.golden・glyphdense.golden・guest/glyphbold.ja-golden、808、2026-12-21、体験版 e155)
 
@@ -161,8 +246,46 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 輪郭が裏返しに重なって、行の灯り終えが灯り始めより左に来る組も、二つの間の標本を灯す (高さ 29 の U+7589、8 の U+6B59、17 × 幅 7 の太字の U+8A6E)。
 - 黒い箱を切る下の行は、面の下の行の単位の数に大きさを掛けて半分を上へ丸めた数。tmDescent と同じ (高さ 32 では 4.5 が 5。U+0429・U+254B)。
 - 等幅の面の全角の字の送り幅は、半角の幅を丸めてから 2 倍したもの (17 画素で 18、太字は 19)。どの字を全角とみなすかは既定の ANSI コードページで違う: 932 (808) は CP932 の 2 バイトの字の全て、1252 (CI の Windows、guest/glyphadvance.golden) はそのうち U+0451 まで・U+2160 から U+2312・U+2500 から U+254B・U+3000 を除いたもので、除いた字は em の単位の幅をそのまま丸めた 17 画素。字の形と黒い箱は同じ。
-- MS Gothic の U+FF65 (半角の中点) だけは、面のファイルのグリフ (四角) でなく丸い点が返る。Windows が別のフォントの字を使うので、sake は形を答えずに止める。
+- U+FF65 (半角の中点) だけは、面のファイルのグリフ (四角) でなく丸い点が返る。808 (932) では MS Gothic・MS PGothic・MS UI Gothic のどれでも、CI の Windows (1252) では MS PGothic は自分の四角 (guest/glyphhash.golden)。Windows が別のフォントの字を使うので、sake は形を答えずに止める。
 - 太さ 700 と 900 は同じ形で、GetTextMetricsA の太さはどちらも 700。
+
+## 字の前後の隙間と平滑化の形 (guest/textink.golden・textkeep.golden、CI の Windows、2026-12-22)
+
+- GetCharABCWidths の仲間の前後の隙間は、字をどう描くかで変わる。画素の列に、白黒は真ん中の 1 点、灰色 (ANTIALIASED_QUALITY) は 4 つに分けた真ん中、ClearType は 6 つに分けた真ん中の、どれかが輪郭に入れば数える。
+- 灰色と ClearType は、選んでいる面が 16 ビット以上のときだけ。浅い面では白黒になる。
+- ただし ClearType の品質のフォントは、深い面で一度使うと、浅い面へ替えても他のフォントを選ぶまで ClearType のまま。同じフォントを選び直しても残る。灰色のフォントは残らない。
+- ASCII だけの GetTextExtentPoint32W は、幅を一度読んだ後は、プロセスの中に覚えた幅で答えて最後のエラーを変えずにフォントを使わない回と、フォントを使って最後のエラーを 0 にする回がある。同じ exe を 30 回ずつ動かした 3 組 (2026-12-25) では、どの組も初めの 1 回だけがフォントを使い、ClearType が残るかは最後のエラーが 0 になるかと全ての回で一致した。DIB のハンドルの最上位のビットには依らない。sake はいつもフォントを使う。golden では、二度目からの寸法は ASCII でない字で読む (30 回とも同じ答え)。
+- MS PGothic と MS Gothic (文字集合 128、高さ 26) を 32 ビットの面で使ってから 1 ビットの既定の面へ戻し、前後の隙間を読んだ (guest/textfade.golden、30 回とも同じ答え、2026-12-25)。GetCharWidth32W・GetCharABCWidthsW・GetGlyphIndicesW は、プロセスの中で初めて使う仮名と漢字でも ClearType が残る。GetTextExtentPoint32W・GetTextExtentExPointW・ExtTextOutW は、U+00B1・U+0391・U+0410・U+2026 などでは残る。U+3001・U+3042・U+30A2・U+4E9C・U+FF21・U+FF71 が混じると、ExtTextOutW では残らず、二つの寸法の関数では、同じ字を他の関数で前に使っていなければ残らないことがあり、使っていれば残る。sake は U+2026 を超える字を描くか寸法を読んだ後の、浅い面の前後の隙間を `UnsettledSmoothing` で断る (送り幅は変わらないので答える)。登録したフォントは、自分の持つ仮名でも残る (guest/textkeep.golden)。
+- 埋め込みのビットマップのある大きさでは、ビットマップの無い字を白黒の列で測る。
+
+## 文字の幅と文字列の寸法と、フォントの表 (guest/textwide.golden・textspan.golden・texttable.golden、CI の Windows、2026-12-22)
+
+メモリのフォントと、MS Gothic・MS PGothic・MS UI Gothic (太字も) を 32 ビットの DIB に選んで測った。
+
+- 番号の範囲: A の関数は両端の上のバイトが同じ範囲だけ (SHIFTJIS_CHARSET でなければ 0xFF まで)、W の送り幅は 0xFFFF まで、W の ABC は 0xFFFF を超える番号の下の 16 ビット。受け取れない範囲は ERROR_INVALID_PARAMETER。
+- A の番号の上のバイトが 932 の先のバイトなら 2 バイトの字、他は下のバイトだけの字。字の無い番号 (0xA0・0xFD-0xFF・無い組) は U+30FB。
+- GetCharWidthFloatA/W は画素の数の 16 分の 1 の値。GetCharABCWidthsFloatA/W は画素の数のまま。
+- 面に無い字は、メモリのフォントなら 0 番のグリフ。機械のフォントなら、機械につないだ別のフォントの字。
+- GetCharWidthI と GetCharABCWidthsI は、0 個なら DC を見ずに TRUE と FALSE。
+- GetTextExtent の W の関数: 間隔が負でも、幅のある字は 1 画素は進む。空の文字列は DC を見ない。DC でないハンドルの最後のエラーは、ASCII だけの文字列なら ERROR_INVALID_PARAMETER。
+- GetTextExtentExPointW: 最大の幅が負で収まる数の出力先があれば FALSE で最後のエラーは 0。収まる数の出力先が NULL なら最大の幅を見ない。
+- GetFontData の表 0 は面の目録からファイルの終わりまで、表 ttcf は TTC のファイルの全体。表の終わりを過ぎる位置は GDI_ERROR。
+- GetTextFaceW の答えは NUL も数えた長さ。GetTextFaceA は数えない。
+
+## 文字列の描画の選択肢と進み (guest/textoutw.golden・textoutg.golden・textoutp.golden・textpace.golden・textpaceb.golden、CI の Windows、2026-12-22)
+
+- 矩形が NULL の ETO_OPAQUE と ETO_CLIPPED は無いのと同じ。矩形の角の順は問わない。
+- 進みの列は文字の幅を取り替え、SetTextCharacterExtra は列の進みにも足す。描画の進みは、足した値が正なら和、0 以下なら元の幅 (寸法の関数の「1 画素は進む」とは違う)。
+- ETO_PDY は横と上への組。不透明の背景は一番上の行から一番下の行までで、右へ 1 画素広い。列が NULL の ETO_PDY は何もせず FALSE。
+- TA_CENTER は幅の半分だけ左へ動かし、奇数の幅は大きい方の半分。
+- TA_UPDATECP は ETO_PDY の縦の和も現在の位置に足す。
+- 空でない文字列を描くと最後のエラーは 0。ETO_GLYPH_INDEX・ETO_IGNORELANGUAGE・ETO_PDY では変えない。
+
+### 重なる文字の濃さ
+
+- Windows の ClearType は、画素の三色の濃さを、横に並ぶ五つの標本の組の灯りの数 a・b・c・d・e (0 から 2) から決まる (a + b + c, b + c + d, c + d + e) の 115 通りの表で持つ。
+- 負の進みで重なる文字は、描く順に、色ごとに濃さを足して 6 で止め、表に無い組は、三色の差の二乗の和の最も小さい組 (同じなら赤・緑・青の順に濃さの小さい組) に寄せる。
+- 測った 211 通りの和の全てと、三つ以上の文字の重なりの全ての画素がこの規則と合う。115 の組のうち (2, 4, 2) と (2, 4, 3) も、12 の大きさで測った画素に現れた。
 
 ## 斜体のドロップアウト
 
@@ -191,19 +314,45 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
   同じ実行ファイルでも実行のたびに 0 になったり変わらなかったりする (4 つの始め方を 3 回ずつ)。sake は「変えない」を選ぶ。
 - 日本語版 Windows の既定のフォントで "a" を測ると 8 × 18 で、最後のエラーは毎回 0 (英語版 Windows は変えない)。
 
+## 既定の 1x1 のビットマップ (guest/defdraw.golden、CI の Windows、2026-12-22)
+
+- 作ったばかりのメモリの DC に描く関数は、線・矩形・転送・文字のどれも成功を返し、画素を変えない。GetPixel と SetPixel は 0xFFFFFFFF。
+- 位置は進む。TA_UPDATECP の文字と LineTo は、描けるビットマップのときと同じ所へ移す。
+- 文字のある TextOut は最後のエラーを 0 にする。矩形だけの ExtTextOut とグリフの番号の並びは変えない。
+
+## 日本語版の MS Shell Dlg 2 (guest/shelldlg.ja-golden、808、2026-12-22、体験版 4907)
+
+- 行の寸法は Tahoma: 上は 2049/2048、下は 423/2048 の em の倍 (四捨五入)。英字 (0x20 から 0x7E) の幅も Tahoma で、英語版 Windows の
+  Tahoma と同じ。0x5C だけは円記号で、つないだ MS UI Gothic の幅になる。
+- 日本語の字は同じ em の画素の数の MS UI Gothic の画素で、基線を揃えて描く。11 画素だけは 12 画素、13 画素だけは 15 画素の字になる。
+  太さ 700 は太さ 400 より 1 画素ずつ広い。
+- 正の lfHeight (行の高さ) では em が画素の整数にならず、上と下が負の lfHeight の寸法と違うことがある (26 は上 22・内側の余白 5)。
+- DS_SHELLFONT のダイアログの基準の単位は 7 ポイントから順に 5x11・6x13・7x14・7x16、12 ポイントは 9x19。体験版 4907 の起動メニュー
+  (275x108) のクライアントは 413x176。
+
 ## 楕円・弧と kikizake の lines の一致
 
 Ellipse は枠とペンつきの塗りがパスの 4 つのベジェ + HFD + GIQ で幅・高さ 1..40 の実機掃引と一致し、PS_NULL の塗りも同じ範囲の実測表で一致する。kikizake lines の細いペンでは line/ROP2/style/rectangle/ellipse/roundrect/arc/pie/chord/arcto/polygon/fillrect/framerect/invertrect の各系列が全件一致する (roundrect/arc 系は win32k の float32 の角度とベジェ + HFD + GIQ の移植)。random 系列を含む lines.txt 673 ケースは全件一致する (太いペンと PS_INSIDEFRAME も実装済み)。6.5 画素以上の幾何ペンは実機と照らしていない。
 Arc/Chord/Pie/ArcTo は guest/gdiarc.golden の実機測定と三者一致する。径の角度は win32k の float32 の arctan 表、弧は円の象限ベジェを 28.4 固定小数点へ写して HFD で平坦化し、枠は GIQ、中は 28.4 の走査線。ArcDirection の反転と ArcTo の接続線・最終位置も実機掃引と一致する。
 
-## 楕円領域 (CreateEllipticRgn)
+## 楕円領域と枠の無い楕円・丸い角の矩形 (guest/gdiellrgn.golden・roundrgn.golden、CI の Windows、2026-12-22)
 
-幅と高さが 1 から 40 の行ごとの区間は、このマシンの実機掃引 (`target/kz/ellsweep40-real.txt` から生成) を
-`crates/sake/src/win/gdi32/regions/elliptic40.hex` の packed hex 表に写して実装済み。1 から 16 は kikizake の実機オラクルとも一致する。
-`guest/gdiellrgn.golden` の代表的な大きさと三者一致する。41 以上の幅と高さは実機未測定で、整数の楕円式による近似。
-Windows は Wine の Zingl アルゴリズムとは違う走査をするので、大きいサイズを確かめるときは実機プローブを増やすこと。
-Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の 4 つのベジェを HFD で平坦化して GIQ の線でなぞる規則。
-ペンつきの塗りは先に平坦化した形を 28.4 の走査線で塗ってから輪郭を引く。この規則は幅・高さ 1..40 の全掃引で実機と一致した。
+CreateEllipticRgn・CreateRoundRectRgn の行ごとの区間と、枠のペンの無い Ellipse・RoundRect の塗る画素は、同じ一つの計算になる。
+
+- 四つのベジェで作った楕円 (丸い角) を平坦化し、28.4 固定小数点の多角形として走査線で塗った行。ベジェの箱だけがペンのある図形と違う: ペンのある図形は 16l から 16r - 16、領域と枠の無い塗りは 16l - 4 から 16r - 28 (16 分の 1 画素)。
+- 幅と高さが 1 から 40 の全ての組の行の表 (`crates/sake/src/win/gdi32/regions/elliptic/measured40.hex`、実機の掃引) と、900x1000 までの大きな楕円、132 通りの丸い角の矩形の全てで一致する。
+- CreateRoundRectRgn は角を並べ直し、角の楕円の大きさは絶対値を取って矩形の大きさまでに切る。
+- FrameRgn は、領域の点のうち、左右に幅、上下に高さだけ動かした領域の全てには入らない点を塗る。
+- MaskBlt のマスクが NULL なら、全ての画素を前景の ROP だけで写す (模様の読み方も、その ROP の PatBlt と同じ)。
+
+## 模様と網かけのブラシを並べる原点 (guest/brushorg.golden、CI の Windows、2026-12-22)
+
+- SetBrushOrgEx の原点は、DC へ別のビットマップを選ぶと使われなくなり、模様は (0, 0) から並ぶ。GetBrushOrgEx の答えは変わらない。同じビットマップを選び直しても、ブラシ・ペン・フォントを選んでも変わらない。
+- 使われるように戻すのは、GetBrushOrgEx の答えと違う値への SetBrushOrgEx と、RestoreDC。同じ値を置いても使われないまま。SaveDC の前に使われなくなっていても、RestoreDC の後は保存したブラシの原点から並ぶ。
+- 既定のビットマップを選んでいる間に置いた原点も、次のビットマップを選ぶと使われない。
+- 1・8・32 ビットの DIB と白黒の装置のビットマップで同じ。
+- 別の DC に選んであるビットマップを選ぶと NULL で、選んでいたビットマップも原点も最後のエラーも変わらない。
+- 32 ビットのプログラムの画像と色空間のハンドルは、同じ番号を作り直すごとに上位のバイトが 1 増え、半分の割合で最上位のビットが立つ。立つハンドルでは、選んである画像を選び直しても、別の画像を選んだときと同じく模様が (0, 0) から並び、選んである色空間への SetColorSpace は最後のエラーを 0 にする。立たないハンドルでは、選び直しは何も変えない (CI の Windows、画像 1・8・32 ビットと装置のもの各 1200 個、色空間 1200 個の全てで一致)。sake のハンドルは最上位のビットが立たない。ゲストは guest/lowhandle.h の LOW_HANDLE で、立たないハンドルを作って測る。
 
 ## 機械のフォント msgothic.ttc (guest/sysfont.golden、Windows 実機 808 と CI の Windows、2026-12-20)
 
@@ -229,6 +378,18 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
 - CP932 に文字の無い組は U+30FB (・) を描く。不透明 (OPAQUE) なら先に行の範囲を背景の色で塗る。最後のエラーは変えない。
 
+## 機械のフォントの送り幅の決まり方 (guest/widedbcs.golden、808、2026-12-22、体験版 b502)
+
+- msgothic.ttc の LTSH の値がその大きさより大きいグリフは、埋め込みビットマップか、ヒントの付いた輪郭の送り幅。他は hmtx を線形に縮めた幅。
+- MS Gothic の全角は、奇数の大きさでは半角の幅の 2 倍 (0x815B から 0x88FC までが大きさより 1 広い)。
+- 線形の幅は 1/64 画素で半分を切り上げてから、画素で半分を切り上げる (端数が 126/256 と 127/256 の幅も切り上がる)。
+
+## 消したオブジェクトの GetObjectA (gdigone.golden)
+
+- 消したビットマップとパレットは最後のエラーを変えずに 0、ブラシは ERROR_INVALID_PARAMETER で 0。どれも何も書かず、出力先が NULL なら
+  生きているときと同じ大きさ (24・2・12) を返す
+- 消した領域と DC は、出力先によらず ERROR_INVALID_HANDLE で 0
+
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
 - TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素・HALFTONE=端点写像 x·(sw−1)/(dw−1)
@@ -241,6 +402,64 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - FillRect は逆転を正規化、FrameRect は逆転で FALSE・何も描かない、InvertRect は正規化
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
+
+## 点線の枠 DrawFocusRect (guest/wizlist.ja-golden、2026-12-22、808、体験版 c02c)
+
+- 論理の矩形の枠の、x + y が奇数の画素に、背景の色との排他的論理和をとる。文字の色が黒の DC で測った。答えは TRUE で、最後のエラーは変えない。
+
+## 点の文字の標準のフォント (guest/stockfont.golden は CI の windows-2025、stockfont.ja-golden と gditext.ja-golden は日本語版の 808、2026-12-23、16 ビットの SkiFree)
+
+- OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT の寸法・幅・画素は、英語版では vgaoem.fon・vgasys.fon・vgafix.fon、日本語版では vga932.fon・jvgasys.fon・jvgafix.fon の FNT (版 0x300) の値と同じ。
+- 日本語版の 2 バイトの字は MS ゴシックの 16 画素の像で、上がりを揃え、幅は 16。文字の無い対と、続くバイトの無い先のバイトは U+30FB。
+- 英語版の 0x81・0x8D・0x8F・0x90・0x9D は何も描かず幅 0。GetCharWidth32A だけは既定の字の幅を答える。
+- 日本語版の 0 と 0x0D は GetCharWidth32A で 0。OEM_FIXED_FONT と SYSTEM_FONT の 0x80 は、つないだ別のフォントの字で、幅は 5。
+- TEXTMETRICW の最後の字は、英語版では表の字の一番大きい番号、日本語版では 0xFFFF。
+
+英語版の SYSTEM_FONT の W の関数と文字の間隔 (guest/westfont.golden、CI の Windows、2026-12-22):
+
+- GetCharWidth32W の 255 までの答えは同じ番号のバイトの幅で、先は全て既定の字の幅 4。
+- 文字の間隔は、足した幅が正の文字だけに足す。足して 0 以下になる文字は元の幅のまま。登録したフォントが 1 画素を残すのと違う。
+- 文字の間隔が 0 のとき、文字列の長さの中の字の無い番号は、機械につないだ別のフォントの字の幅になる。0 でなければ表の幅 4 を使う。
+- GetTextExtentExPointA/W の負の最大の幅は、限りの無い幅。登録したフォントと機械のフォントの W の関数は FALSE を返す。
+- GetTextCharset は 0 で、FONTSIGNATURE は全て 0。
+
+## 白黒と色の間の転送 (guest/monoblt.golden、CI の Windows、2026-12-22)
+
+- 白黒から色へは 0 を文字の色、1 を背景の色にする。色から白黒へは背景の色と等しい画素だけが白。
+
+## 色空間 (guest/colorsp.golden・colorspw.golden、CI の Windows、2026-12-22)
+
+- 種類が sRGB か Windows の色空間なら、端点とガンマは覚えず sRGB のプロファイルの道筋を答える。プロセスで初めてその名前を求める呼び出しだけ、最後のエラーが 2 になる。
+- GetLogColorSpaceA は名前の NUL より後ろの入れ物に触らない。GetLogColorSpaceW は 0x24C バイトの全てを書く。
+- 消した色空間は GetObjectType の種類だけ残り、選べず、GetObjectA は 0。
+
+## 色表のある面の色の番号 (guest/dibnear.golden・dibdither.golden、CI の Windows、2026-12-22)
+
+描き方と面のビット数で、色から番号を選ぶ規則が違う。
+
+- 8 ビットの面へ、色表のある画素の転送・一色のブラシ・SetPixel・大きさを変える StretchBlt と StretchDIBits: 赤・緑・青の差の二乗の和が最も小さい色の、最も小さい番号。
+- 8 ビットの面へ、直の色 (16・24・32 ビットと装置のビットマップ) の画素から写す BitBlt・SetDIBits・SetDIBitsToDevice・同じ大きさの StretchBlt と StretchDIBits と模様のブラシ: 各色の上の 5 ビットだけを使う 32768 ますの表。色表の色のあるますは、ますの真ん中 (下の 3 ビットが 100) に最も近い、そのますの色。8 つの色表の、色のある全てのますで一致する。
+- 直の色で、色の無いますの番号は、CI の Windows でも定まらない。sake はこのますを `DirectColorOffTable` で断る。
+  - 7 つの色表 (乱数・灰色・立方体・三色・一色・赤だけ・十六色) で 32768 ますの全ての番号を 2 回ずつ (65536 個) 読み、色表を同じ順に使うゲストと逆の順に使うゲストで比べた。同じ色表なのに違った番号の数は、順に 1696・23646・2172・59292・17208・59442・23498。
+  - 逆の順の答えには、番号の代わりに環境変数の文字 (UTF-16 の `ENABLE` やフォルダーの名前) が並ぶ所がある。初期化していないメモリをそのまま番号として使っているので、前に動いた処理の中身で答えが決まる。
+  - 同じ順で走らせた 3 回は全てのますで一致したが、別の処理を挟んだ dibnear の同じ色表では答えが変わった。
+- 4 ビットの面: どの描き方でも最も近い色 (16 ビットの画素は上の桁を下へ繰り返して広げる)。
+- 1 ビットの面の一色のブラシ: 色表にちょうどある色はその番号、白は白に近い方、他はもう一方。
+- 1 ビットの面と白黒のビットマップの網かけのブラシ: 背景は近い方の番号、線は背景と色が違えば必ずもう一方 (灰色の背景では黒い線が白くなる)。
+- 1 ビットの面と白黒のビットマップへの、色の模様のブラシ: 16x16 のしきい値の網かけ。位置は模様の中の位置を 16 で割った余り。明るさは、赤・緑・青をそれぞれ 16 ビットの表 (全部で 65535) で引いた和の上の 8 ビットで、しきい値以上なら白に近い方、他は黒に近い方の番号。16 ビットの画素は下の桁を 0 にして引く。
+  - DC の文字の色と背景の色が同じなら網かけにならない。1 ビットの DIB は最も近い色の番号、白黒のビットマップは CBM_INIT と同じ規則 (色表のある画素は白に最も近い番号、直の色は真っ白) の画素だけが白。
+  - 表の求め方: 1024x1024 の模様に 1048576 色を並べ、しきい値の 256 か所の全てに当たるようにずらして 256 回塗り、16777216 色の全ての白い画素の数を測った。数が変わる境から線形計画で三つの表を解くと、整数の値が一通りに決まり、全ての色で数が一致した。
+  - 表の形は、三色とも、値を 14 から 247 の範囲で 0 から 1 に直して約 1.325 乗し、赤 0.299・緑 0.587・青 0.114 を掛けたものに近い。
+- 1 ビットの模様のブラシ (装置の白黒のビットマップ、1 ビットの DIB セクション、1 ビットの詰めた DIB) を 1 ビットの面へ塗る (guest/monotile.golden): 二つの色を上の表で明るさ (0 から 255) にし、模様の上でならしてから、同じしきい値で比べる。ならしは、隣り合う 2x2 の画素を左上から順に見て、斜めに同じ (市松の) 所だけを直す。
+  - その市松が左右の両側か上下の両側へ一画素ずつ続いていれば、4 画素を二つの明るさの平均 (半分は上へ) にする。前に直した値も置き換える。
+  - 続いていなければ、明るい方の 2 画素をそれぞれ (今の値 × 12 + 暗い方 × 2 + 境の先の横と縦の 2 画素 + 8) ÷ 16 にする。境の先の画素は、暗い 2 画素のそれぞれを、直す画素から見て越えた次の画素。
+  - 模様の端では反対側へ回らず、端の画素を軸に折り返して読む。
+  - 求め方: 17x17 の升を 16x16 個並べた 272x272 の模様は、升の同じ画素が 256 か所のしきい値の全てに一度ずつ当たるので、白い画素の数が明るさを表す。乱数 150 個と、一部を反した市松 90 個の模様を塗り、升の端から 3 画素以上内側の 29040 画素の明るさが全てこの規則と一致した。端の折り返しも、端を含む数が 30 個の模様で全て一致した。
+- 8 ビットより浅い面では、模様の行の始まりは混ぜ方によらず、原点からの差を符号なしの 32 ビットと読んだ余り。
+
+## 装置のビットマップの上の 8 ビット (guest/ddbtops.golden、CI の Windows、2026-12-22)
+
+- 画面と互換のビットマップは 32 ビットの DIB と同じに上の 8 ビットを持ち、ROP はその 8 ビットにも働く。ブラシとペンと SetPixel の色の上の 8 ビットは 0。
 
 ## 資源のビットマップ LoadBitmapA (loadbitmap.golden、英語版 Windows)
 

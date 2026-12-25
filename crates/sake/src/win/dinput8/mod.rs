@@ -8,7 +8,7 @@ pub mod api;
 pub mod cases;
 pub(crate) mod create;
 pub(crate) mod device;
-mod ids;
+pub(crate) mod ids;
 mod keyboard;
 pub(crate) mod layout;
 mod mouse;
@@ -18,9 +18,7 @@ pub(crate) mod object;
 mod proofs;
 pub mod vtables;
 
-use crate::win::ctx::DllState;
 use crate::win::ole32::shared::SharedObjects;
-use crate::win::{Core, Windows};
 
 /// dinput8.dll と dinput.dll の状態。
 #[derive(Debug, Default)]
@@ -31,17 +29,7 @@ pub struct Dinput8 {
     pub(crate) acquired: bool,
 }
 
-impl DllState for Dinput8 {
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
-        (&mut win.dinput8, &mut win.core)
-    }
-
-    fn of(win: &Windows) -> &Self {
-        &win.dinput8
-    }
-}
-
-/// この DLL の関数の表 ([`crate::win::api::Dll::Dinput8`] の [`crate::win::api::Dll::tables`])。win/dinput8/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Dinput8`] の [`crate::win::api::Dll::tables`])。win/dinput8/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];

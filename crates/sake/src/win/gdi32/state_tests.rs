@@ -1,12 +1,11 @@
 //! DC の状態の所有権の試験。
 
+use crate::win::gdi32::colorref::ColorRef;
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
-use crate::win::gdi32::surface::Rgb;
+use crate::win::user32::Hwnd;
+use crate::win::gdi32::surface::{Region, Rgb};
 
 /// 黒い 1 画素の白黒のビットマップ。
-///
-/// # 契約
-/// - 後: 大きさ 1 × 1 の白黒の形式で、画素は黒
 fn dot() -> Device {
     Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: super::Spare::Zero }
 }
@@ -41,11 +40,11 @@ fn saved_states_restore_bitmap_owner() {
 
     // 二段の保存では、正の数は絶対の深さ。1 へ戻ると上は全部捨てる。
     assert_eq!(gdi.save_dc(dc), Some(1));
-    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = 0x1122;
+    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = ColorRef(0x1122);
     assert_eq!(gdi.save_dc(dc), Some(2));
-    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = 0x3344;
+    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = ColorRef(0x3344);
     assert_eq!(gdi.restore_dc(dc, 1), Some(true));
-    assert_eq!(gdi.dc(dc).expect("DC がある").attributes.text, 0);
+    assert_eq!(gdi.dc(dc).expect("DC がある").attributes.text, ColorRef(0));
     assert_eq!(gdi.restore_dc(dc, 2), Some(false));
 
     assert_eq!(gdi.save_dc(dc), Some(1));
@@ -59,7 +58,7 @@ fn saved_states_restore_bitmap_owner() {
 fn restore_checks_references_before_consuming_the_stack() {
     let mut gdi = Gdi::default();
     let dc = gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None))).expect("DC");
-    let brush = gdi.insert(Object::Brush(super::Brush::Solid(Rgb { red: 1, green: 2, blue: 3 }))).expect("ブラシ");
+    let brush = gdi.insert(Object::Brush(super::Brush::Solid(ColorRef::of(Rgb { red: 1, green: 2, blue: 3 })))).expect("ブラシ");
     let old = std::mem::replace(&mut gdi.dc_state_mut(dc).expect("DC").brush, brush);
     assert_eq!(gdi.save_dc(dc), Some(1));
     gdi.dc_state_mut(dc).expect("DC").brush = old;
@@ -186,4 +185,20 @@ fn exhaustive_rop2_truth_table() {
         let nibble = mode.wrapping_sub(1) & 15;
         assert_eq!(super::draw::rop2(mode, 0xcccc_cccc, 0xaaaa_aaaa), nibble.wrapping_mul(0x1111_1111));
     }
+}
+
+/// 描く先を移せるのはウィンドウの DC だけで、移しても選んだものは変わらない。
+#[test]
+fn only_window_dcs_are_aimed() {
+    let mut gdi = Gdi::default();
+    let (first, second) = (Hwnd(0x1_0001), Hwnd(0x1_0002));
+    let dc = gdi.window_dc(first, None).unwrap();
+    gdi.dc_state_mut(dc).unwrap().viewport = (3, 4);
+    assert_eq!(gdi.aim(dc, second, Some(Region::default())), Some(()));
+    assert_eq!(gdi.window_of(dc), Some(second));
+    let state = gdi.dc_ref(dc).unwrap();
+    assert_eq!((state.viewport, state.system.clone()), ((3, 4), Some(Region::default())));
+    let screen = gdi.screen_dc().unwrap();
+    assert_eq!(gdi.aim(screen, second, None), None);
+    assert!(gdi.is_screen(screen));
 }

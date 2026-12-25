@@ -7,13 +7,18 @@ rust-version.workspace = true
 repository.workspace = true
 description = "翻訳したブロックを Wasm の解釈器 wasmi で動かす実行器 (試験とネイティブの比べ合わせ)"
 
-# 依存は architecture.toml の表 (篩型の注釈 flux-rs を含む) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (篩型の注釈 flux-rs を含む) だけ。
 [dependencies]
 flux-rs.workspace = true
 sake-guestmem.workspace = true
+sake-isa.workspace = true
 sake-cpu.workspace = true
+sake-num.workspace = true
 sake-wasm.workspace = true
 wasmi.workspace = true
+
+[dev-dependencies]
+sake-ssa.workspace = true
 
 [lints]
 workspace = true

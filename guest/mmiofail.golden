@@ -1,0 +1,432 @@
+mmiofail: start
+half:
+  message=0x00000003 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+half=0x00000001 error=0x00000000
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+half.4:
+  message=0x00000000 at=room+0x00000000 second=0x00000010 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+half.4=0x00000004 error=0x000004d2 first=0x00000001 last=0x0000000a after=0x000000ee
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+half.fill:
+  message=0x00000000 at=room+0x00000000 second=0x00000010 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+half.fill=0xffffffff error=0x000004d2 first=0x0000000d last=0x00000000 after=0x00000000
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+half.back:
+half.back=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+half.4b:
+  message=0x00000002 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+  message=0x00000000 at=room+0x00000000 second=0x00000010 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+half.4b=0x00000004 error=0x000004d2 first=0x00000001 last=0x0000000a after=0x000000ee
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+half.direct:
+  message=0x00000000 at=user+0x0000000c second=0x00000012 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+half.direct=0xffffffff error=0x000004d2 first=0x0000000d last=0x00000000 after=0x00000000
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+half.back2:
+half.back2=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+half.4c:
+  message=0x00000002 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+  message=0x00000000 at=room+0x00000000 second=0x00000010 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+half.4c=0x00000004 error=0x000004d2 first=0x00000001 last=0x0000000a after=0x000000ee
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+half.none:
+  message=0x00000000 at=user+0x0000000c second=0x00000012 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+half.none=0x0000000c error=0x000004d2 first=0x0000000d last=0x0000002e after=0x000000ee
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+half.back3:
+half.back3=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+half.4d:
+  message=0x00000002 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+  message=0x00000000 at=room+0x00000000 second=0x00000010 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+half.4d=0x00000004 error=0x000004d2 first=0x00000001 last=0x0000000a after=0x000000ee
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000010
+half.empty:
+half.empty=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000004 disk=0x00000010
+half.after:
+  message=0x00000002 first=0x00000004 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000004 disk=0x00000010
+  message=0x00000000 at=room+0x00000000 second=0x00000010 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000004 disk=0x00000004
+half.after=0x00000004 error=0x000004d2 first=0x0000000d last=0x00000016 after=0x000000ee
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000004 disk=0x00000014
+half.away:
+half.away=0x00000064 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000064 disk=0x00000014
+half.advance:
+  message=0x00000002 first=0x00000064 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000064 disk=0x00000014
+half.advance=0x00000105 error=0x000004d2 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000064 disk=0x00000014
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000064 disk=0x00000014
+half.long:
+  message=0x00000002 first=0x00000064 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000064 disk=0x00000014
+half.long=0xffffffff error=0x000004d2 first=0x000000ee last=0x00000000 after=0x00000000
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000014 disk=0x00000014
+half.close:
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000014 disk=0x00000014
+half.close=0x00000000 error=0x000004d2
+minus:
+w:
+  message=0x00000003 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w=0x00000001 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4:
+w.4=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush=0x00000106 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4b:
+w.4b=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush.empty:
+  message=0x00000005 at=room+0x00000000 second=0x00000008 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush.empty=0x00000106 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4c:
+w.4c=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.fits:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.fits=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4d:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4d=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.long:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.long=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.4e:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.4e=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4f:
+w.4f=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek.end:
+  message=0x00000002 first=0x00000000 second=0x00000002 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+  message=0x00000002 first=0x00000020 second=0x00000000 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x000000c8
+  message=0x00000005 at=room+0x00000000 second=0x00000008 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek.end=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4g:
+w.4g=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.read:
+  message=0x00000005 at=room+0x00000000 second=0x0000000c flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.read=0xffffffff error=0x000004d2 first=0x000000ee last=0x00000000 after=0x00000000
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4h:
+w.4h=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance=0x00000106 error=0x000004d2 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4i:
+w.4i=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance.read:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance.read=0x00000106 error=0x000004d2 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4j:
+w.4j=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer=0x00000106 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer.back:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer.back=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000030
+w.4k:
+w.4k=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000030
+w.direct:
+  message=0x00000002 first=0x00000027 second=0x00000000 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000030
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000027
+  message=0x00000001 at=user+0x0000000c second=0x0000001c flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.direct=0xffffffff error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.bare:
+w.bare=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000037 disk=0x00000037
+w.bare.write:
+  message=0x00000001 at=user+0x00000000 second=0x00000006 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000037 disk=0x00000037
+w.bare.write=0xffffffff error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000037 disk=0x00000037
+w.back:
+w.back=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.4l:
+w.4l=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.close:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.close=0x00000106 error=0x000004d2
+w.close2:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x0000003b
+w.close2=0x00000000 error=0x000004d2
+short:
+w:
+  message=0x00000003 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w=0x00000001 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4:
+w.4=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush=0x00000106 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4b:
+w.4b=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush.empty:
+  message=0x00000005 at=room+0x00000000 second=0x00000008 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.flush.empty=0x00000106 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4c:
+w.4c=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.fits:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.fits=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4d:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+w.4d=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.long:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.long=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.4e:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000010 disk=0x00000010
+w.4e=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4f:
+w.4f=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek.end:
+  message=0x00000002 first=0x00000000 second=0x00000002 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+  message=0x00000002 first=0x00000020 second=0x00000000 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x000000c8
+  message=0x00000005 at=room+0x00000000 second=0x00000008 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.seek.end=0xffffffff error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000008 endread=room+0x00000008 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4g:
+w.4g=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.read:
+  message=0x00000005 at=room+0x00000000 second=0x0000000c flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.read=0xffffffff error=0x000004d2 first=0x000000ee last=0x00000000 after=0x00000000
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x0000000c endread=room+0x0000000c endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4h:
+w.4h=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance=0x00000106 error=0x000004d2 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4i:
+w.4i=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance.read:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.advance.read=0x00000106 error=0x000004d2 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000003 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.4j:
+w.4j=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer=0x00000106 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer.back:
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000007 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000020 disk=0x00000020
+w.buffer.back=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000030
+w.4k:
+w.4k=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000030
+w.direct:
+  message=0x00000002 first=0x00000027 second=0x00000000 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000030
+  message=0x00000005 at=room+0x00000000 second=0x00000010 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000010 endread=room+0x00000010 endwrite=room+0x00000010 buf=0x00000027 disk=0x00000027
+  message=0x00000001 at=user+0x0000000c second=0x0000001c flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.direct=0x0000000e error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.bare:
+w.bare=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000037 disk=0x00000037
+w.bare.write:
+  message=0x00000001 at=user+0x00000000 second=0x00000006 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000037 disk=0x00000037
+w.bare.write=0x00000002 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000037 disk=0x00000037
+w.back:
+w.back=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.4l:
+w.4l=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.close:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+w.close=0x00000106 error=0x000004d2
+w.close2:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x00000037
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000037 disk=0x0000003b
+w.close2=0x00000000 error=0x000004d2
+shut:
+  message=0x00000003 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+shut=0x00000001 error=0x000004d2
+  now flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+shut.4:
+shut.4=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+shut.close:
+  message=0x00000005 at=room+0x00000000 second=0x00000004 flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000004
+shut.close=0x00000033 error=0x000004d2
+shut.close2:
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000004
+shut.close2=0x00000000 error=0x000004d2
+shut.read:
+shut.read=0xffffffff error=0x000004d2
+shut.write:
+shut.write=0xffffffff error=0x000004d2
+shut.seek:
+shut.seek=0xffffffff error=0x000004d2
+odd:
+  message=0x00000003 second=0x00000000 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+odd=0x00000001 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+odd.create:
+  message=0x00000001 at=chunk+0x00000000 second=0x00000008 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+odd.create=0x00000000 error=0x000004d2 id=0x61746164 size=0x00000003 type=0x45564157 offset=0x00000008 flags=0x10000000
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000008 disk=0x00000008
+odd.write:
+  message=0x00000001 at=user+0x00000000 second=0x00000003 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000008 disk=0x00000008
+odd.write=0x00000003 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000b disk=0x0000000b
+odd.up:
+  message=0x00000001 at=other second=0x00000001 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000b disk=0x0000000b
+odd.up=0x00000000 error=0x000004d2 id=0x61746164 size=0x00000003 type=0x45564157 offset=0x00000008 flags=0x10000000
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000c disk=0x0000000c
+odd.create2:
+  message=0x00000001 at=chunk+0x00000000 second=0x00000008 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000c disk=0x0000000c
+odd.create2=0x00000000 error=0x000004d2 id=0x61746164 size=0x00000003 type=0x45564157 offset=0x00000014 flags=0x10000000
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000014 disk=0x00000014
+odd.write2:
+  message=0x00000001 at=user+0x00000000 second=0x00000004 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000014 disk=0x00000014
+odd.write2=0x00000004 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000018 disk=0x00000018
+odd.back:
+odd.back=0x00000010 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000010 disk=0x00000018
+odd.before:
+odd.before=0x00000106 error=0x000004d2 id=0x61746164 size=0x00000003 type=0x45564157 offset=0x00000014 flags=0x10000000
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000010 disk=0x00000018
+odd.start:
+odd.start=0x00000000 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000018
+odd.first:
+odd.first=0x00000106 error=0x000004d2 id=0x61746164 size=0x00000003 type=0x45564157 offset=0x00000014 flags=0x10000000
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000018
+odd.create3:
+  message=0x00000002 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000018
+  message=0x00000001 at=chunk+0x00000000 second=0x00000008 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+odd.create3=0x00000000 error=0x000004d2 id=0x61746164 size=0x00000003 type=0x45564157 offset=0x00000008 flags=0x10000000
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000008 disk=0x00000008
+odd.write3:
+  message=0x00000001 at=user+0x00000000 second=0x00000003 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000008 disk=0x00000008
+odd.write3=0x00000003 error=0x000004d2
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000b disk=0x0000000b
+odd.pad:
+  message=0x00000001 at=other second=0x00000001 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000b disk=0x0000000b
+odd.pad=0x00000106 error=0x000004d2 id=0x61746164 size=0x00000003 type=0x45564157 offset=0x00000008 flags=0x10000000
+  now flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000b disk=0x0000000b
+odd.close:
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000002 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x0000000b disk=0x0000000b
+odd.close=0x00000000 error=0x000004d2
+both.open:
+  message=0x00000003 second=0x00000000 flags=0x00000000 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+both.open=0x00000001 error=0x000004d2
+  now flags=0x00000000 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+both.none:
+both.none=0x00000000 error=0x000004d2
+  now flags=0x00000000 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+both.close:
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000000 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+both.close=0x00000000 error=0x000004d2
+empty.open:
+  message=0x00000003 second=0x00000000 flags=0x00000000 cch=0x00002000 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=other buf=0x00000000 disk=0x00000000
+empty.open=0x00000001 error=0x000004d2
+  now flags=0x00000000 cch=0x00002000 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=other buf=0x00000000 disk=0x00000000
+empty.close:
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000000 cch=0x00002000 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=other buf=0x00000000 disk=0x00000000
+empty.close=0x00000000 error=0x000004d2
+bare.open:
+  message=0x00000003 second=0x00000000 flags=0x00000000 cch=0x00000000 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000000 buf=0x00000000 disk=0x00000000
+bare.open=0x00000001 error=0x000004d2
+  now flags=0x00000000 cch=0x00000000 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000000 buf=0x00000000 disk=0x00000000
+bare.alloc:
+bare.alloc=0x00000000 error=0x000004d2
+  now flags=0x00010000 cch=0x00000008 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+bare.alloc.none:
+bare.alloc.none=0x00000000 error=0x00000000
+  now flags=0x00000000 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+bare.close:
+  message=0x00000004 first=0x00000000 second=0x00000000 flags=0x00000000 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+bare.close=0x00000000 error=0x000004d2
+memory.open:
+memory.open=0x00000001 error=0x000004d2
+  now flags=0x00010002 cch=0x00002000 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+memory.write:
+memory.write=0x00000004 error=0x000004d2
+  now flags=0x10010002 cch=0x00002000 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+memory.close:
+memory.close=0x00000000 error=0x00000000
+memory.grow:
+memory.grow=0x00000001 error=0x000004d2
+memory.grow.8:
+memory.grow.8=0x00000008 error=0x000004d2
+  now flags=0x10010002 cch=0x00000008 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+memory.grow.advance:
+memory.grow.advance=0x00000000 error=0x00000000 flags=0x10010002 cch=0x00000018 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+  now flags=0x10010002 cch=0x00000018 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+memory.grow.1:
+memory.grow.1=0x00000001 error=0x000004d2
+  now flags=0x10010002 cch=0x00000018 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+memory.grow.40:
+memory.grow.40=0x00000028 error=0x00000000
+  now flags=0x10010002 cch=0x00000031 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+memory.grow.seek:
+memory.grow.seek=0xffffffff error=0x000004d2
+  now flags=0x10010002 cch=0x00000031 buffer=other next=other endread=other endwrite=other buf=0x00000000 disk=0x00000000
+memory.grow.buffer:
+memory.grow.buffer=0x00000000 error=0x00000000
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000000 endread=room+0x00000000 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+memory.grow.own:
+memory.grow.own=0x00000004 error=0x000004d2
+  now flags=0x10000002 cch=0x00000010 buffer=room+0x00000000 next=room+0x00000004 endread=room+0x00000004 endwrite=room+0x00000010 buf=0x00000000 disk=0x00000000
+memory.grow.close:
+memory.grow.close=0x00000000 error=0x000004d2
+exist:
+exist.open:
+  message=0x00000003 second=0x00000000 flags=0x00004000 cch=0x00000000 buffer=none next=none endread=none endwrite=none buf=0x00000000 disk=0x00000000
+exist.open=0x00000001 error=0x000004d2
+exist=0x00000001
+mmiofail: end

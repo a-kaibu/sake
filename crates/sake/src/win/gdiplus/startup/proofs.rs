@@ -14,6 +14,7 @@ fn gdiplus_admission() {
         Ok(Status::Ok) => assert!((1..=3).contains(&input.version) && plain),
         Ok(Status::UnsupportedVersion) => assert!(!(1..=3).contains(&input.version) && plain),
         Ok(Status::InvalidParameter) => assert!(input.version == 1 && input.suppress_thread && !output),
+        Ok(Status::GenericError | Status::OutOfMemory | Status::ObjectBusy | Status::InsufficientBuffer | Status::NotImplemented | Status::Win32Error | Status::WrongState | Status::FileNotFound | Status::ValueOverflow | Status::FontFamilyNotFound | Status::NotTrueTypeFont | Status::NotInitialized) => panic!("起動の構造だけでは起きない状態"),
         Err(_) => assert!(!plain),
     }
 }

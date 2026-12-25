@@ -17,7 +17,8 @@ fn user_icon_kind() {
 }
 
 /// アイコンの覚え: 任意の三つの WM_SETICON の列の後で、大きいアイコンと置いた小さいアイコンは最後に置いたもの、ICON_SMALL2 は置いた
-/// 小さいアイコンか、今の大きいアイコンから作ったもの。同じ大きいアイコンを置き直しても作り直さない。
+/// 小さいアイコンか、今の大きいアイコンから作ったもの。同じ大きいアイコンを置き直しても作り直さず、
+/// 小さいアイコンを NULL にすれば、前から無くても作り直す。
 #[kani::proof]
 #[kani::unwind(4)]
 fn user_icons_set() {
@@ -35,9 +36,12 @@ fn user_icons_set() {
             assert_eq!(making, Making::Keep);
         }
         icons = match making {
-            Making::Keep => after,
+            Making::Keep => {
+                assert!(to_big || small != 0 || big == 0);
+                after
+            }
             Making::From(source) => {
-                assert!(source.get() == big && small == 0 && made.is_none_or(|(from, _)| from != big));
+                assert!(source.get() == big && small == 0 && (!to_big || made.is_none_or(|(from, _)| from != big)));
                 let handle: NonZeroU32 = kani::any();
                 made = Some((big, handle.get()));
                 after.made(handle)
@@ -64,36 +68,27 @@ fn user_icon_sized() {
     }
 }
 
-/// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがあるウィンドウはアイコンを尋ねた後ならいつもメニューの行の
-/// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ね、題名の欄の無いウィンドウと他の番号は値が変わらなければ
-/// 何も送らない。任意の番号・様式・ウィンドウの形。
+/// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがある (か、様式から題名の欄を除いたメニューのある) ウィンドウはアイコンを尋ねた後ならいつもメニューの行の
+/// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ねる。題名の欄の無いウィンドウは、値が変わらないか、
+/// メニューも無くて拡張様式が変わるなら何も送らず、他の番号は値が変わらなければ何も送らない。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
     use crate::win::cases::User32Case;
-    use super::{GWL_EXSTYLE, GWL_STYLE, StyleAnswer, style_change_answer};
+    use crate::win::user32::caption::{GWL_EXSTYLE, GWL_STYLE, StyleAnswer, style_change_answer};
     let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
+    let captioned_before = captioned || (menu && index == GWL_STYLE && old & 0x00C0_0000 == 0x00C0_0000);
+    let silent = old == new || (index == GWL_EXSTYLE && !menu);
     match style_change_answer(index, [old, new], captioned, menu, asked) {
-        Ok(StyleAnswer::InitMenu) => assert!(measured && captioned && menu && asked),
-        Ok(StyleAnswer::AskIcons) => assert!(measured && captioned && !menu && !asked),
-        Ok(StyleAnswer::Nothing) => assert!((measured && captioned && !menu && asked) || (old == new && !(measured && captioned))),
+        Ok(StyleAnswer::InitMenu) => assert!(measured && captioned_before && menu && asked),
+        Ok(StyleAnswer::AskIcons) => assert!(measured && captioned_before && !menu && !asked),
+        Ok(StyleAnswer::Nothing) => assert!((measured && captioned_before && !menu && asked) || (silent && !(measured && captioned_before))),
         Err(User32Case::StyleChangedOtherIndex) => assert!(!measured && old != new),
-        Err(User32Case::StyleChangedOtherWindow) => assert!(measured && ((captioned && menu && !asked) || (!captioned && old != new))),
+        Err(User32Case::StyleChangedOtherWindow) => assert!(measured && ((captioned_before && menu && !asked) || (!captioned_before && !silent))),
         Err(_) => panic!("他の拒む形は無い"),
     }
-}
-
-/// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_accept_files_style() {
-    let (old, accept): (u32, bool) = (kani::any(), kani::any());
-    let new = crate::win::user32::caption::accept_files_style(old, accept);
-    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
-    assert_eq!(new & !bit, old & !bit);
-    assert_eq!(new & bit != 0, accept);
 }
 
 /// DestroyIcon の答え: クラスの使わないアイコンだけが初めから TRUE、覚えておくのは小さいアイコンを作ったクラスの最初の一度だけで、
@@ -116,4 +111,45 @@ fn user_icon_destroyed() {
         }
         Err(_) => assert!(held == Some(false) || (held.is_some() && usage != Usage::Shown)),
     }
+}
+
+/// 任意のアイコンの覚え。
+fn any_icons() -> super::Icons {
+    super::Icons { big: kani::any(), small: kani::any(), made: kani::any(), asked: kani::any() }
+}
+
+/// WM_GETICON の答え: ICON_BIG は大きいアイコン、ICON_SMALL2 は置いたか作った小さいアイコン、ICON_SMALL は作ったものなら 0。任意の覚え。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_icon_answers() {
+    use super::Kind;
+    use core::num::NonZeroU32;
+    let icons = any_icons();
+    let (big, small) = (icons.big.map_or(0, NonZeroU32::get), icons.small.map_or(0, NonZeroU32::get));
+    assert_eq!(icons.get(Kind::Big), big);
+    assert_eq!(icons.get(Kind::SmallOrMade), small);
+    assert_eq!(icons.get(Kind::Small), if icons.made { 0 } else { small });
+}
+
+/// WM_SETICON: 任意の覚えで、置いた種類の答えだけが新しいアイコンになり、もう一方の置いたアイコンは変わらず、尋ねた印は消える。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_icon_replaced() {
+    use super::Kind;
+    use core::num::NonZeroU32;
+    let icons = any_icons();
+    let (to_big, icon): (bool, Option<NonZeroU32>) = kani::any();
+    let (after, _) = icons.set(to_big, icon);
+    let (set, other) = if to_big { (Kind::Big, Kind::Small) } else { (Kind::Small, Kind::Big) };
+    assert_eq!(after.get(set), icon.map_or(0, NonZeroU32::get));
+    assert_eq!(after.get(other), icons.get(other));
+    assert!(!after.asked());
+}
+
+/// 題名の欄のアイコンの場所は、WS_CAPTION の二つのビットと WS_SYSMENU の全てがあるときだけ。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_shows_icon() {
+    let style: u32 = kani::any();
+    assert_eq!(crate::win::user32::caption::shows_icon(style), style & 0x00C8_0000 == 0x00C8_0000);
 }

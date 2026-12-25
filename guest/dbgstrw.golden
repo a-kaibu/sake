@@ -1,0 +1,34 @@
+dbgstrw: start
+first:
+  escaped=0x00000000
+  caught=0x00000000
+  error=0x000004d2
+again:
+  escaped=0x00000000
+  caught=0x00000000
+  error=0x000004d2
+japanese:
+  escaped=0x00000000
+  caught=0x00000000
+  error=0x000004d2
+empty:
+  escaped=0x00000000
+  caught=0x00000000
+  error=0x000004d2
+null:
+  escaped=0x00000000
+  caught=0x00000000
+  error=0x000004d2
+long:
+  escaped=0x00000000
+  caught=0x00000000
+  error=0x000004d2
+unterminated:
+  escaped=0x00000001
+  caught=0x00000001
+  error=0x00000000
+  code=0xc0000005
+  params=0x00000002
+  info0=0x00000000
+  info1=0x00000008
+dbgstrw: end

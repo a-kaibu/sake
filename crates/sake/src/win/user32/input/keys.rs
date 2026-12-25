@@ -56,10 +56,6 @@ pub fn sides(vk: Vk, scan: Scan) -> (Vk, Option<Vk>) {
 }
 
 /// 左右の仮想キーの組。左右の無い仮想キーなら `None`。
-///
-/// # 契約
-/// - 拒む: 左右の無い仮想キーなら `None`
-/// - 後: 左右の仮想キーの組
 fn pair(generic: Vk) -> Option<(Vk, Vk)> {
     [VK_SHIFT, VK_CONTROL, VK_MENU].into_iter().zip(SIDES).find(|(candidate, _)| *candidate == generic).map(|(_, pair)| pair)
 }
@@ -71,7 +67,6 @@ fn pair(generic: Vk) -> Option<(Vk, Vk)> {
 ///
 /// 篩型で絞らない: 語はどの値でも (ビットを落とすだけ)
 #[must_use]
-#[flux_rs::spec(fn(u8) -> u8)]
 pub(in crate::win::user32) const fn set_byte(byte: u8) -> u8 {
     byte & (DOWN | LOW)
 }
@@ -94,7 +89,6 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn([u8; 256]) -> Keys)]
     pub const fn from_bytes(bytes: [u8; 256]) -> Self {
         Keys(bytes)
     }
@@ -106,7 +100,6 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn([u8; 256]) -> Keys)]
     pub fn set_from(bytes: [u8; 256]) -> Self {
         Keys(bytes.map(set_byte))
     }
@@ -118,26 +111,16 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> [u8; 256])]
     pub const fn bytes(&self) -> [u8; 256] {
         self.0
     }
 
-    /// # 契約
-    /// - 後: 仮想キーの状態のバイト (範囲の外は 0)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Vk) -> u8)]
+    /// 仮想キーの状態のバイト (範囲の外は 0)。
     fn get(&self, vk: Vk) -> u8 {
         self.0.get(usize::from(vk.0)).copied().unwrap_or(0)
     }
 
-    /// # 契約
-    /// - 拒む: 範囲の外の仮想キーなら `None`
-    /// - 後: 書き換えられる仮想キーの状態のバイトを貸す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    /// 書き換えられる仮想キーの状態のバイトを貸す。
     #[flux_rs::spec(fn(&mut Self, Vk) -> Option<&mut u8>)]
     fn slot(&mut self, vk: Vk) -> Option<&mut u8> {
         self.0.get_mut(usize::from(vk.0))
@@ -168,9 +151,7 @@ impl Keys {
         }
     }
 
-    /// # 契約
-    /// - 後: 仮想キーの同期の状態を押したか離したかにし、離していたキーを押したら切り替えを反転する
-    /// - 変える: self
+    /// 仮想キーの同期の状態を押したか離したかにし、離していたキーを押したら切り替えを反転する。
     fn set_sync(&mut self, vk: Vk, down: bool) {
         if let Some(slot) = self.slot(vk) {
             if down && *slot & DOWN == 0 {
@@ -208,7 +189,6 @@ impl Keys {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Vk) -> u32)]
     pub fn key_state(&self, vk: Vk) -> u32 {
         let state = self.get(vk);
         let high = if state & DOWN != 0 { 0xFFFF_FF80 } else { 0 };
@@ -234,9 +214,6 @@ impl Keys {
     }
 
     /// 切り替えが立っているか (Caps Lock)。
-    ///
-    /// # 契約
-    /// - 後: 切り替えが立っているか
     fn toggled(&self, vk: Vk) -> bool {
         self.get(vk) & LOW != 0
     }
@@ -249,7 +226,6 @@ impl Keys {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Scan, bool, bool, bool) -> u32)]
 pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
     let mut lparam = 1 | u32::from(scan.code) << 16;
     if scan.extended {
@@ -274,7 +250,6 @@ pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 pub fn repeat(lparam: u32) -> u32 {
     let count = (lparam & 0xFFFF).saturating_add(1).min(0xFFFF);
     (lparam & !0xFFFF) | count
@@ -301,15 +276,15 @@ const SHIFTED_DIGITS: [u8; 10] = *b")!@#$%^&*(";
 const NUMPAD_OPERATORS: [(u8, u8); 5] = [(0x6A, b'*'), (0x6B, b'+'), (0x6D, b'-'), (0x6E, b'.'), (0x6F, b'/')];
 
 /// 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字。文字にならなければ `None`。
-/// Ctrl と Alt を同時に押していれば文字にしない (kbdus に AltGr の文字は無い)。
+/// Ctrl と Alt を同時に押していれば文字にしない (kbdus に AltGr の文字は無い)。Ctrl と Shift を同時に押して文字になるのは
+/// 英字と 2・6・- だけ (guest/keynames.golden の chars.0003)。
 ///
 /// # 契約
 /// - 拒む: 文字にならない (Ctrl と Alt を同時に押す、文字の無いキーや組み合わせ) なら `None`
-/// - 後: 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字 @test(letters_follow_shift_caps_and_ctrl)
+/// - 後: 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字 @test(letters_follow_shift_caps_and_ctrl) @test(sake::guests keynames::the_default_host_matches_windows)
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Vk, &Keys) -> Option<u8>)]
 pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
     let shift = keys.down(VK_SHIFT);
     let ctrl = keys.down(VK_CONTROL);
@@ -332,13 +307,12 @@ pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
             (true, true) if code == b'6' => Some(0x1E),
             (true, _) => None,
         },
-        0x60..=0x69 => (!ctrl).then_some(code.wrapping_sub(0x60).wrapping_add(b'0')),
+        0x60..=0x69 => (!ctrl && !shift).then_some(code.wrapping_sub(0x60).wrapping_add(b'0')),
+        0x03 | 0x08 | 0x0D | 0x1B | 0x20 if ctrl && shift => None,
         0x08 => Some(if ctrl { 0x7F } else { 0x08 }),
         0x09 => (!ctrl).then_some(b'\t'),
         0x0D => Some(if ctrl { b'\n' } else { b'\r' }),
-        0x1B => Some(0x1B),
-        0x20 => Some(b' '),
-        0x03 if ctrl => Some(0x03),
+        0x03 | 0x1B | 0x20 => Some(code),
         _ => {
             if let Some((_, operator)) = NUMPAD_OPERATORS.iter().find(|(key, _)| *key == code) {
                 return (!ctrl).then_some(*operator);

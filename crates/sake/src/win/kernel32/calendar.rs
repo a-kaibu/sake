@@ -21,6 +21,8 @@ mod table;
 #[cfg(kani)]
 mod proofs;
 
+use crate::guest::Va;
+use crate::win::args::{LocaleNumber, Number};
 use crate::win::kernel32::text_calls;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, TRUE, api, unsupported};
@@ -56,6 +58,17 @@ pub(in crate::win) struct CalendarTexts {
     pub(in crate::win) texts: [&'static [&'static str]; KINDS],
 }
 
+/// 地域 `region` の暦 `calendar` の、種類 `kind` の文字列の並び。
+///
+/// # 契約
+/// - 後: 表の並び。無い暦か種類なら空 @test(sake::guests datefmt::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(super) fn texts(region: Region, calendar: u32, kind: usize) -> &'static [&'static str] {
+    let row = table::TEXTS.iter().find(|row| row.region == region && row.calendar == calendar);
+    row.and_then(|row| row.texts.get(kind.wrapping_sub(1)).copied()).unwrap_or_default()
+}
+
 /// 種類の数 (1 から CAL_SABBREVDAYNAME7 0x37)。
 const KINDS: usize = 0x37;
 /// 全ての暦 (ENUM_ALL_CALENDARS)。
@@ -84,7 +97,6 @@ impl Region {
     /// - 後: 英語は 1・2、日本語は 1・3・2 (guest/calinfo.golden の ENUM_ALL_CALENDARS) @kani(calendar_request_rules)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す切れ端は表の定数
-    #[flux_rs::spec(fn(Region) -> &[u32])]
     const fn calendars(self) -> &'static [u32] {
         match self {
             Self::English => &[1, 2],
@@ -99,7 +111,6 @@ impl Region {
     /// - 後: ENUM_ALL_CALENDARS は `calendars`、地域の暦ならその一つ @kani(calendar_request_rules)
     ///
     /// 篩型で絞らない: 暦の番号はどの値でも (表と比べるだけ)
-    #[flux_rs::spec(fn(Region, u32) -> Option<&[u32]>)]
     const fn selected(self, calendar: u32) -> Option<&'static [u32]> {
         match (self, calendar) {
             (_, ALL_CALENDARS) => Some(self.calendars()),
@@ -116,7 +127,6 @@ impl Region {
     /// - 後: 英語は 1252 (西欧)、日本語は 932 @kani(calendar_request_rules)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す値は二つの地域の定数
-    #[flux_rs::spec(fn(Region) -> CodePage)]
     const fn code_page(self) -> CodePage {
         match self {
             Self::English => CodePage::Western,
@@ -166,7 +176,6 @@ enum Locale {
 /// - 後: 0x409 は英語、0x411 は日本語、既定 (0x400・0x800・0) は `acp` の地域、予約のビットがあれば無効、他は表に無い @kani(calendar_request_rules)
 ///
 /// 篩型で絞らない: 地域の番号はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u32, CodePage) -> Locale)]
 const fn locale_of(locale: u32, acp: CodePage) -> Locale {
     match locale {
         EN_US => Locale::Known(Region::English),
@@ -188,7 +197,6 @@ const fn locale_of(locale: u32, acp: CodePage) -> Locale {
 /// - 後: 誤りの順は Windows 実機と同じ (種類の ERROR_INVALID_FLAGS が暦の ERROR_INVALID_PARAMETER より先)。NULL の呼び戻しと予約のビットのある地域は ERROR_INVALID_PARAMETER。それらと種類の誤りの組み合わせ、測っていない旗、表に無い地域は測っていない。文字列は CAL_USE_CP_ACP・CAL_RETURN_NUMBER なら `acp`、さもなければ地域のコードページ @kani(calendar_request_rules)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32, u32, CodePage) -> Request)]
 fn request_of(proc: u32, locale: u32, calendar: u32, kind: u32, acp: CodePage) -> Request {
     if kind & UNMEASURED_FLAG != 0 {
         return Request::Unmeasured(Kernel32Case::CalendarFlagUnmeasured);
@@ -222,7 +230,6 @@ fn request_of(proc: u32, locale: u32, calendar: u32, kind: u32, acp: CodePage) -
 /// - 後: 日本語の地域で、暦に和暦を含み、種類が CAL_IYEAROFFSETRANGE か CAL_SERASTRING のとき真 @kani(calendar_request_rules)
 ///
 /// 篩型で絞らない: 問い合わせの値は `request_of` が作ったもの (表と比べるだけ)
-#[flux_rs::spec(fn(&Query) -> bool)]
 fn reads_eras(query: &Query) -> bool {
     let japanese_calendar = matches!(query.calendars, [_, JAPANESE_CALENDAR, _] | [JAPANESE_CALENDAR]);
     query.region == Region::Japanese && japanese_calendar && matches!(query.kind, 3 | 4)
@@ -235,7 +242,6 @@ fn reads_eras(query: &Query) -> bool {
 /// - 後: 932 は WideCharToMultiByte(932) と同じバイト、1252 は ASCII のままで CJK 統合漢字 (U+4E00..=U+9FFF) は `?` (英語版 Windows で測った和暦の文字列) @kani(calendar_text_ascii)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (一文字ずつ変えるだけ)
-#[flux_rs::spec(fn(&str, CodePage) -> Option<Vec<u8>>)]
 fn encoded(text: &str, code_page: CodePage) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len().saturating_add(1));
     for c in text.chars() {
@@ -259,7 +265,6 @@ fn encoded(text: &str, code_page: CodePage) -> Option<Vec<u8>> {
 /// - 後: ASCII はそのバイト、CJK 統合漢字は `?` @kani(calendar_text_encoding)
 ///
 /// 篩型で絞らない: 文字はどの値でも (範囲と比べるだけ)
-#[flux_rs::spec(fn(char) -> Option<u8>)]
 fn western_byte(c: char) -> Option<u8> {
     if c.is_ascii() {
         return u8::try_from(c).ok();
@@ -274,7 +279,6 @@ fn western_byte(c: char) -> Option<u8> {
 /// - 後: 暦ごとの表の文字列を `encoded` にして続けた列 @test(sake::guests calinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 問い合わせの値は `request_of` が作ったもの (表を引くだけ)
-#[flux_rs::spec(fn(&Query) -> Result<Vec<Vec<u8>>, End>)]
 fn texts_of(query: &Query) -> Result<Vec<Vec<u8>>, End> {
     let mut out = Vec::new();
     for calendar in query.calendars {
@@ -296,9 +300,9 @@ fn texts_of(query: &Query) -> Result<Vec<Vec<u8>>, End> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar, kind): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let query = match request_of(proc, locale, calendar, kind, ctx.core().code_page) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, LocaleNumber, Number, Number)) -> Result<Reply, End>)]
+fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar, kind): (Va, LocaleNumber, Number, Number)) -> Result<Reply, End> {
+    let query = match request_of(proc.get(), locale.0, calendar.0, kind.0, ctx.core().code_page) {
         Request::Refused(error) => return ctx.fail(error, 0),
         Request::Unmeasured(case) => return Err(unsupported("EnumCalendarInfoA", case)),
         Request::Enumerate(query) => query,
@@ -308,5 +312,5 @@ fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar
         ctx.dll_mut().eras_read = true;
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(text_calls::next_call(proc, text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
+    Ok(text_calls::next_call(proc.get(), text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
 }

@@ -1,13 +1,16 @@
-//! 名前の属性を変える (kernel32 の `SetFileAttributesA`)。
+//! 名前の属性を変える (kernel32 の `SetFileAttributesA`・`SetFileAttributesW`)。
 //!
 //! sake の記憶域は属性を持たないので、変えた属性は実行の間だけ道筋ごとに覚え ([`crate::svc::files::Files::mark`])、
 //! GetFileAttributesA・FindFirstFileA が答え、CreateFileA・DeleteFileA・RemoveDirectoryA・CopyFileA・MoveFileExA が
 //! 読み取り専用・隠し・システムの印で拒む。どの立つ所が残るかは CI の Windows で測った (guest/fileattr.golden の attr.*・bit.*)。
 
+use crate::guest::Va;
+use crate::win::args::Flags;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Chars, Kind, Named, kind_of, read_path_ending};
+use crate::win::kernel32::folders::{Chars, Named, read_path_ending};
+use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::Reply;
 use crate::end::End;
 use crate::svc::attributes::{Attributes, Marks, TEMPORARY};
@@ -16,8 +19,9 @@ use crate::win::kernel32::{Kernel32, notify};
 use crate::svc::watches::Kinds;
 
 /// 属性を変える関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!(Kernel32, "SetFileAttributesA", set_file_attributes_a),
+    api!(Kernel32, "SetFileAttributesW", set_file_attributes_w),
 ];
 
 /// 名前 `name` の属性を `bits` にする。
@@ -29,22 +33,21 @@ pub static APIS: [Api; 1] = [
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SetFileAttributesA";
-    let (path, ending) = match read_path_ending(ctx, API, name, Chars::Ansi)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Flags)) -> Result<Reply, End>)]
+fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, bits): (Va, Flags)) -> Result<Reply, End> {
+    let (path, ending) = match read_path_ending(ctx, api, name.get(), chars)? {
         (Named::Path(path), ending) => (path, ending),
         (Named::Fail(error), _) => return ctx.fail(error, FALSE),
         (Named::Raise(reply), _) => return Ok(reply),
     };
     if path.parts().is_empty() {
-        return Err(unsupported(API, Kernel32Case::PathWithoutName));
+        return Err(unsupported(api, Kernel32Case::PathWithoutName));
     }
     let kind = match kind_of(ctx, &path, ending)? {
         Ok(kind) => kind,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    match marks_of(kind, bits) {
+    match marks_of(kind, bits.0) {
         Some(marks) => {
             let folded = path.folded();
             let before = ctx.core().files.marks(&folded).unwrap_or(fresh(kind));
@@ -55,6 +58,34 @@ fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u3
         }
         None => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     }
+}
+
+/// SetFileAttributesA: ANSI の名前の [`set`]。
+///
+/// # 契約
+/// - 拒む: [`set`] と同じ
+/// - 後: [`set`] と同じ @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags)) -> Result<Reply, End> {
+    set(ctx, "SetFileAttributesA", Chars::Ansi, args)
+}
+
+/// SetFileAttributesW: UTF-16 の名前の [`set`]。
+///
+/// # 契約
+/// - 拒む: [`set`] と同じ
+/// - 後: [`set`] と同じ @test(sake::guests findex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`set`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags)) -> Result<Reply, End> {
+    set(ctx, "SetFileAttributesW", Chars::Wide, args)
 }
 
 /// 種類 `kind` の、覚えていない名前の印 (作った直後の印)。
@@ -75,7 +106,6 @@ const fn fresh(kind: Kind) -> Marks {
 /// - 後: 種類の印の [`Attributes::set`] @test(sake::guests fileattr::the_default_host_matches_windows) @kani(set_attributes_by_kind)
 ///
 /// 篩型で絞らない: 立つ所はどの値でも (捨てるだけ)
-#[flux_rs::spec(fn(Kind, u32) -> Option<Marks>)]
 const fn marks_of(kind: Kind, bits: u32) -> Option<Marks> {
     match kind {
         Kind::File => Some(Marks::File(Attributes::set(bits))),

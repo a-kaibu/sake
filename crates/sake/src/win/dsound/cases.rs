@@ -1,14 +1,12 @@
-//! dsound の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! dsound の関数が止める、扱わない使い方。
 
 cases! {
     /// dsound の、扱わない使い方。
-    DsoundCase, Dsound {
+    DsoundCase {
         BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
         CapsTooSmall = "DSCAPS より小さい大きさ",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",
-        DuplicateVersion8 = "IDirectSound8 の装置のバッファの複製",
         LockPrimaryBuffer = "協調レベル 4 (DSSCL_WRITEPRIMARY) の装置の一次バッファの Lock",
-        NonPcmFormat = "PCM でない形式",
         NonzeroPlayReserved = "Play の reserved が 0 でない",
         NotDevice = "装置でないオブジェクト",
         NotDirectSoundObject = "DirectSound のオブジェクトでないポインタ",
@@ -27,7 +25,8 @@ cases! {
         TooManyNotifications = "大きすぎる通知の列",
         UnmeasuredAlgorithm = "Windows で測っていない 3D の算法の GUID",
         UnmeasuredFacadeQuery = "IUnknown の facade への IDirectSound8・IDirectSoundBuffer8 の照会",
-        UnplayablePcmOrUnaligned = "出力できない PCM 形式またはフレームに揃わない長さ",
+        UnmeasuredFormat = "Windows で測っていない組の音の形式",
+        UnplayablePcm = "出力できない PCM 形式",
         UnreadableArgs = "読めない引数",
         UnwritableOut = "書けない出力先",
     }

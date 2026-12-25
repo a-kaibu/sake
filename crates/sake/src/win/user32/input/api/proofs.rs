@@ -1,7 +1,7 @@
 //! 隠れた枠つきのウィンドウを見せる形 (`framed_show`) の性質。Windows 実機との照合は guest/showframed.c・guest/showplain.c・
 //! guest/showpopcap.c の縦断試験。
 
-use super::{FramedCall, FramedShow, SW_RESTORE, SW_SHOW, SW_SHOWDEFAULT, framed_call, framed_show};
+use super::{FramedCall, FramedShow, SW_RESTORE, SW_SHOW, SW_SHOWDEFAULT, SW_SHOWNORMAL, framed_call, framed_show};
 
 /// 測った三つの形 (まだ送っていないウィンドウと、メニューの行の無い送った大きさ 0 のポップアップ) だけを見せ、他の全ての組は
 /// 測っていない形になる。
@@ -17,8 +17,8 @@ fn user_framed_show() {
     assert_eq!(framed_show(menu, pending, empty) == FramedShow::MenuBar, menu && pending);
 }
 
-/// 全ての見え方・形・表示の指定で: 何も送らないのは見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE だけ、
-/// 前面に見せるのは隠れた大きさのあるポップアップと WM_SIZE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW だけ、
+/// 全ての見え方・形・表示の指定で: 何も送らないのは見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と大きさのあるメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL と WM_SIZE をまだ送っていないメニューの行の無い見えるウィンドウへの SW_SHOWDEFAULT だけ、
+/// 前面に見せるのは隠れた大きさのあるポップアップと WM_SIZE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL だけ、
 /// 後ろに見せるのは測った三つの形への SW_SHOWDEFAULT と隠れた大きさ 0 のポップアップへの SW_SHOW だけで、他の指定は止まる。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -28,8 +28,8 @@ fn user_framed_call() {
     let measured = matches!(shape, FramedShow::MenuBar | FramedShow::EmptyPopup | FramedShow::WithoutMenuBar);
     let front = matches!(shape, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar);
     let call = framed_call(visible, shape, command);
-    assert_eq!(call == Ok(FramedCall::Already), visible && (command == SW_SHOW || shape == FramedShow::EmptyPopup && command == SW_RESTORE));
-    assert_eq!(call == Ok(FramedCall::Front), !visible && front && command == SW_SHOW);
+    assert_eq!(call == Ok(FramedCall::Already), visible && (command == SW_SHOW || shape == FramedShow::EmptyPopup && command == SW_RESTORE || shape == FramedShow::PopupWithArea && command == SW_SHOWNORMAL || shape == FramedShow::WithoutMenuBar && command == SW_SHOWDEFAULT));
+    assert_eq!(call == Ok(FramedCall::Front), !visible && (front && command == SW_SHOW || shape == FramedShow::WithoutMenuBar && command == SW_SHOWNORMAL));
     assert_eq!(call == Ok(FramedCall::Behind), !visible && (measured && command == SW_SHOWDEFAULT || shape == FramedShow::EmptyPopup && command == SW_SHOW));
 }
 
@@ -38,7 +38,7 @@ fn user_framed_call() {
 #[kani::unwind(1)]
 fn user_active_word() {
     let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
-    let word = super::active_word(Some(crate::win::user32::Hwnd(hwnd)), own);
+    let word = crate::win::user32::input::focus::active_word(Some(crate::win::user32::Hwnd(hwnd)), own);
     assert_eq!(word, if own { hwnd } else { 0 });
-    assert_eq!(super::active_word(None, own), 0);
+    assert_eq!(crate::win::user32::input::focus::active_word(None, own), 0);
 }

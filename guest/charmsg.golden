@@ -1,0 +1,58 @@
+charmsg: start
+ansi
+  translate=0x00000001 error=0x000004d2
+  range.peek_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  range.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  range.get_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  range.get_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.peek_a=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.peek_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.peek_w=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.get_a=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.get_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.get_w=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.get_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  kept.peek_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x000004d2
+  kept.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x000004d2
+  kept_other.peek_w=0x00000000 message=0x00000000 wparam=0x00000000 error=0x000004d2
+  removed.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  empty.peek_w=0x00000000 message=0x00000000 wparam=0x00000000 error=0x000004d2
+  empty.peek_a=0x00000000 message=0x00000000 wparam=0x00000000 error=0x000004d2
+wide
+  translate=0x00000001 error=0x000004d2
+  range.peek_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  range.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  range.get_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  range.get_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.peek_a=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.peek_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.peek_w=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.get_a=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.get_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  key.get_w=0x00000001 message=0x00000100 wparam=0x00000020 error=0x000004d2
+  translate=0x00000001 error=0x000004d2
+  both.get_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  translate=0x00000001 error=0x000004d2
+  kept.peek_a=0x00000001 message=0x00000102 wparam=0x00000020 error=0x000004d2
+  kept.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x000004d2
+  kept_other.peek_w=0x00000000 message=0x00000000 wparam=0x00000000 error=0x000004d2
+  removed.peek_w=0x00000001 message=0x00000102 wparam=0x00000020 error=0x00000000
+  empty.peek_w=0x00000000 message=0x00000000 wparam=0x00000000 error=0x000004d2
+  empty.peek_a=0x00000000 message=0x00000000 wparam=0x00000000 error=0x000004d2
+charmsg: end

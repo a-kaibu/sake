@@ -1,4 +1,4 @@
-//! PostMessageA が投函できるメッセージと、列に積む wParam。
+//! PostMessageA・PostMessageW・PostThreadMessageW が投函できるメッセージと、列に積む wParam。
 //!
 //! CI の Windows 実機 (guest/postsys.golden) で、番号ごとに 6 通りの wParam と 3 通りの lParam (読めない番地・NULL・読める
 //! 番地)、ウィンドウとスレッドの宛先を測った規則:
@@ -12,6 +12,7 @@
 use crate::run::CodePage;
 use crate::win::cases::User32Case;
 use crate::win::error::WinError;
+use crate::win::user32::Encoding;
 
 #[cfg(kani)]
 mod proofs;
@@ -51,12 +52,11 @@ pub(super) enum Posting {
 /// 番号 `message` のメッセージを `to` へ投函した答え。
 ///
 /// # 契約
-/// - 拒む: ハンドルや内部の構造体を渡す範囲は `PostedHandleMessage`、ポインタを先に読むメッセージの NULL でない lParam は `PostedPointer`、日本語の設定で下位の語が ASCII の一文字でない文字のメッセージは `PostedWideText` @kani(user_posting)
+/// - 拒む: ハンドルや内部の構造体を渡す範囲は `PostedHandleMessage`、ポインタを先に読むメッセージの NULL でない lParam は `PostedPointer`、日本語の設定で下位の語が ASCII の一文字でない文字のメッセージは `PostedWideText`、W 版の ASCII の一文字でない文字のメッセージは `PostedWideWord` @kani(user_posting)
 /// - 後: [`LAST_MESSAGE`] を超えれば `Failed(INVALID_PARAMETER)`。積むのは wParam のまま、文字のメッセージは下位の 1 バイトか下位の語、CB_DIR と LB_DIR は DDL_POSTMSGS を付けた値。積めないメッセージはモジュールの説明の値 @test(sake::guests postsys::the_default_host_matches_windows) @kani(user_posting)
 ///
 /// 篩型で絞らない: ゲストの引数はどの値でも (番号で分けるだけ)
-#[flux_rs::spec(fn(CodePage, PostTo, u32, u32, u32) -> Result<Posting, User32Case>)]
-pub(super) const fn posting(pages: CodePage, to: PostTo, message: u32, wparam: u32, lparam: u32) -> Result<Posting, User32Case> {
+pub(super) const fn posting(text: (Encoding, CodePage), to: PostTo, message: u32, wparam: u32, lparam: u32) -> Result<Posting, User32Case> {
     Ok(match message {
         0x0000 | 0x0002..=0x000B | 0x000F..=0x0013 | 0x0015..=0x0019 | 0x001C..=0x0023 | 0x0025..=0x0026 | 0x0028..=0x002A | 0x002E
         | 0x0030 | 0x0033..=0x0037 | 0x003A..=0x003B | 0x003D..=0x0045 | 0x0048 | 0x004B..=0x0052 | 0x0054..=0x0058 | 0x005B..=0x005F
@@ -68,12 +68,12 @@ pub(super) const fn posting(pages: CodePage, to: PostTo, message: u32, wparam: u
         | 0x01AE..=0x01B1 | 0x01B3..=0x01EA | 0x01EC..=0x020F | 0x0211..=0x0212 | 0x0215 | 0x0217..=0x021F | 0x0221..=0x0228 | 0x022C
         | 0x0258..=0x0280 | 0x0282 | 0x0284..=0x0285 | 0x0287 | 0x0289..=0x02DF | 0x034A..WM_DDE_FIRST | 0x0400..=LAST_MESSAGE => Posting::Queued { wparam },
         // WM_CHARTOITEM・WM_SETHOTKEY・EM_SETPASSWORDCHAR・WM_IME_COMPOSITION・WM_MENUCHAR と 0x159。
-        0x002F | 0x0032 | 0x00CC | 0x010F | 0x0120 | 0x0159 => match posted_text(pages, wparam, 0xFFFF) {
+        0x002F | 0x0032 | 0x00CC | 0x010F | 0x0120 | 0x0159 => match posted_text(text, wparam, 0xFFFF) {
             Ok(wparam) => Posting::Queued { wparam },
             Err(case) => return Err(case),
         },
         // WM_CHAR・WM_DEADCHAR・WM_SYSCHAR・WM_SYSDEADCHAR・WM_IME_CHAR。
-        0x0102..=0x0103 | 0x0106..=0x0107 | 0x0286 => match posted_text(pages, wparam, 0xFF) {
+        0x0102..=0x0103 | 0x0106..=0x0107 | 0x0286 => match posted_text(text, wparam, 0xFF) {
             Ok(wparam) => Posting::Queued { wparam },
             Err(case) => return Err(case),
         },
@@ -114,14 +114,14 @@ pub(super) const fn posting(pages: CodePage, to: PostTo, message: u32, wparam: u
 /// 文字のメッセージの wParam が ANSI と Unicode の間を往復して残る値。`kept` は残る下位のビット。
 ///
 /// # 契約
-/// - 拒む: 日本語の設定で下位の語が ASCII の一文字でなければ `PostedWideText` (実機の 1252 だけで測った) @kani(user_posting)
-/// - 後: `wparam` の `kept` のビットだけ @test(sake::guests postsys::the_default_host_matches_windows) @kani(user_posting)
+/// - 拒む: A 版の日本語の設定で下位の語が ASCII の一文字でなければ `PostedWideText` (実機の 1252 だけで測った)、W 版で ASCII の一文字でなければ `PostedWideWord` (guest/msgwide.golden は ASCII の一文字だけを測った) @kani(user_posting)
+/// - 後: `wparam` の `kept` のビットだけ @test(sake::guests postsys::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows) @kani(user_posting)
 ///
 /// 篩型で絞らない: ゲストの引数はどの値でも (ビットを落とすだけ)
-#[flux_rs::spec(fn(CodePage, u32, u32) -> Result<u32, User32Case>)]
-const fn posted_text(pages: CodePage, wparam: u32, kept: u32) -> Result<u32, User32Case> {
-    match pages {
-        CodePage::Japanese if wparam & 0xFFFF >= 0x80 => Err(User32Case::PostedWideText),
-        CodePage::Japanese | CodePage::Western => Ok(wparam & kept),
+const fn posted_text(text: (Encoding, CodePage), wparam: u32, kept: u32) -> Result<u32, User32Case> {
+    match text {
+        (Encoding::Wide, _) if wparam >= 0x80 => Err(User32Case::PostedWideWord),
+        (Encoding::Ansi, CodePage::Japanese) if wparam & 0xFFFF >= 0x80 => Err(User32Case::PostedWideText),
+        (Encoding::Ansi | Encoding::Wide, CodePage::Japanese | CodePage::Western) => Ok(wparam & kept),
     }
 }

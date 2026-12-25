@@ -22,6 +22,9 @@ pub enum Imports {
     /// 少ないほど、module が小さく、V8 の Instance を作る手間も小さい (docs/measurements.md
     /// 「最適化の段のブロックの import を減らす」)。
     Memory,
+    /// [`Imports::Memory`] と、80 ビットの x87 の計算の口 `env.float` ([`crate::float`])。この頭のブロックは x87 のレジスタを
+    /// 80 ビットのまま局所変数に持つ。
+    Float,
 }
 
 /// 最適化の段のブロックが import する関数。
@@ -39,11 +42,10 @@ impl Imports {
     #[must_use]
     ///
     /// 篩型で絞らない: 決まった並びを返すだけ (長さは型に出ない)
-    #[flux_rs::spec(fn(Self) -> &[Import])]
     pub const fn functions(self) -> &'static [Import] {
         match self {
             Imports::All => &Import::ALL,
-            Imports::Memory => &MEMORY,
+            Imports::Memory | Imports::Float => &MEMORY,
         }
     }
 }
@@ -56,19 +58,20 @@ pub struct Head {
     chain: u32,
     /// `env.flags` の関数の番号 (`env.chain` の後)。
     flags: u32,
+    /// `env.float` の関数の番号 (`env.flags` の後。[`Imports::Float`] だけ)。
+    float: Option<u32>,
 }
 
 impl Head {
     /// `imports` の関数を import する頭を作る。
     ///
     /// # 契約
-    /// - 後: 状態の記憶とゲストの記憶、`imports` の関数、`env.chain`、`env.flags` を import し、`run(i64) -> i32` を export する module の、code section の前までのバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
+    /// - 後: 状態の記憶とゲストの記憶、`imports` の関数、`env.chain`、`env.flags` を、Float なら `env.float` も import し、`run(i64) -> i32` を export する module の、code section の前までのバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
     pub fn new(imports: Imports) -> Head {
         let mut types = TypeSection::new();
         let mut module_imports = ImportSection::new();
-        module_imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
-        module_imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
+        crate::emit::import_memories(&mut module_imports);
         let mut chain = 0u32;
         for (index, import) in (0u32..).zip(imports.functions().iter().copied()) {
             crate::emit::import_type(&mut types, import);
@@ -76,11 +79,19 @@ impl Head {
             chain = index.saturating_add(1);
         }
         let flags = chain.saturating_add(1);
-        let run = flags.saturating_add(1);
+        let float = match imports {
+            Imports::Float => Some(flags.saturating_add(1)),
+            Imports::All | Imports::Memory => None,
+        };
+        let run = float.unwrap_or(flags).saturating_add(1);
         types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
         module_imports.import("env", crate::chain::EXPORT, EntityType::Function(chain));
         types.ty().function(crate::chain::FLAGS_PARAMS, crate::chain::FLAGS_RESULTS);
         module_imports.import("env", crate::chain::FLAGS_EXPORT, EntityType::Function(flags));
+        if let Some(float) = float {
+            types.ty().function(crate::float::PARAMS, crate::float::RESULTS);
+            module_imports.import("env", crate::float::EXPORT, EntityType::Function(float));
+        }
         types.ty().function([ValType::I64], [ValType::I32]);
         let mut functions = FunctionSection::new();
         functions.function(run);
@@ -88,7 +99,7 @@ impl Head {
         exports.export("run", ExportKind::Func, run);
         let mut module = Module::new();
         module.section(&types).section(&module_imports).section(&functions).section(&exports);
-        Head { bytes: module.finish(), chain, flags }
+        Head { bytes: module.finish(), chain, flags, float }
     }
 
     /// バイト列。
@@ -98,7 +109,6 @@ impl Head {
     #[must_use]
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -110,9 +120,20 @@ impl Head {
     #[must_use]
     ///
     /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn chain(&self) -> u32 {
         self.chain
+    }
+
+    /// `env.float` の関数の番号。
+    ///
+    /// # 契約
+    /// - 拒む: `env.float` を import しない頭なら `None`
+    /// - 後: `env.float` の関数の番号 (`env.flags` の後) @test(extended_blocks_run_the_same_as_the_reference)
+    ///
+    /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
+    #[must_use]
+    pub const fn float(&self) -> Option<u32> {
+        self.float
     }
 
     /// `env.flags` の関数の番号。
@@ -122,7 +143,6 @@ impl Head {
     #[must_use]
     ///
     /// 篩型で絞らない: 関数の番号は import の並びで決まる定数 (生成の中身を辿るので絞らない)
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn flags(&self) -> u32 {
         self.flags
     }

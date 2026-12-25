@@ -1,5 +1,5 @@
 /*
- * RICHEDIT を元にしたゲストのクラスの縦断シナリオ (guest/richview.c・guest/richja.c) の共通の部分: 今の文書のウィンドウ viewer への
+ * RICHEDIT を元にしたゲストのクラスの縦断シナリオ (guest/richview.c・guest/rtfja.c) の共通の部分: 今の文書のウィンドウ viewer への
  * メッセージ、文字の長さと上限と変更の印、EM_STREAMIN の呼び返し。derived.h の後に読む。
  */
 #ifndef SAKE_GUEST_RICHTEXT_H

@@ -6,13 +6,13 @@ use sake_ssa::ir::{Block, Effect, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 
-use super::harness::{CODE, x87_case};
+use super::harness::{CODE, length, x87_case};
 use super::smt::{rewrites_hold, wrong_transformations_are_found};
 
 /// x87 の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる。
 #[test]
 fn simplify_and_dedupe_are_equivalent_on_x87_blocks() {
-    rewrites_hold(0..100, |seed| x87_case(seed.wrapping_add(70_000), 1usize.wrapping_add(usize::try_from(seed % 12).unwrap())).ram);
+    rewrites_hold(0..100, |seed| x87_case(seed.wrapping_add(70_000), length(seed, 12)).ram);
 }
 
 /// x87 の模型つきの問いは違いを見逃さない: x87 の命令の番地 (どの命令か) を変えた、読んだ値の欄を入れ替えた、書く番地を
@@ -119,7 +119,9 @@ fn x87_moves_match_the_reference() {
                     at = at.wrapping_add(1) & 7;
                 }
                 let what = format!("{bytes:02X?} {:?}、TOP {top}、空き {empty:08b}", lifted.get());
-                assert_eq!(after.status & 0x40 != 0, fault, "{what}: スタックの誤り");
+                // FXAM は空きを読んでも誤りにせず、空きの印を返す。
+                let faults = fault && lifted.get() != sake_cpu::inst::x87::X87::Examine;
+                assert_eq!(after.status & 0x40 != 0, faults, "{what}: スタックの誤り");
                 if fault {
                     continue;
                 }
@@ -147,14 +149,14 @@ fn forwarded(store: [u8; 2], at: u8) -> (Block, Block) {
     (block([0x8B, 0x4B, at]), block([0x8D, 0x48, 0x00]))
 }
 
-/// x87 の書き込みの模型は書くバイトだけを変える: FIST m16・FNSTCW (2 バイト)、FST m32 (4 バイト)、FST m64 (8 バイト) の
+/// x87 の書き込みの模型は書くバイトだけを変える: FIST m16・FNSTCW (2 バイト)、FST m32 (4 バイト)、FST m64 (8 バイト)、FSTP m80 (10 バイト) の
 /// 直後のバイトからの読み出しは書き込みの前の読み出しに置き換えても同じ結果になり、書いた番地からの読み出しは同じに
 /// ならない。
 #[test]
 fn an_x87_store_writes_only_its_own_bytes() {
     let mut queries = Vec::new();
     let mut expected = Vec::new();
-    for (store, bytes) in [([0xDF, 0x13], 2u8), ([0xD9, 0x3B], 2), ([0xD9, 0x13], 4), ([0xDD, 0x13], 8)] {
+    for (store, bytes) in [([0xDF, 0x13], 2u8), ([0xD9, 0x3B], 2), ([0xD9, 0x13], 4), ([0xDD, 0x13], 8), ([0xDB, 0x3B], 10)] {
         let (block, kept) = forwarded(store, bytes);
         queries.push(sake_ssa::smt::outcome(&block, &kept).unwrap());
         expected.push((store, "unsat"));

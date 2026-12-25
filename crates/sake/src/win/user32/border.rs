@@ -11,7 +11,8 @@ pub enum Border {
     Raw,
     /// 用意した。
     Ready,
-    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が送る。見える親の中で見せた子)。
+    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が WM_ERASEBKGND の前に送る。見せたダイアログや見える親の中で見せたゲストの子。guest/dlgstart.golden・
+    /// childseen.golden)。
     Unpainted,
 }
 
@@ -30,6 +31,22 @@ impl Border {
             *self = Border::Ready;
         }
         raw
+    }
+
+    /// 見せたので、WM_NCPAINT を送るか (`unpainted`) を決める。
+    ///
+    /// # 契約
+    /// - 後: `unpainted` なら [`Border::Unpainted`]。他は送る印だけを消す ([`Border::painted`]) @kani(user_border_stages) @test(sake::guests childseen::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの段階でも (場合を分けるだけ)
+    #[flux_rs::spec(fn(&mut Self, bool))]
+    pub const fn shown(&mut self, unpainted: bool) {
+        if unpainted {
+            *self = Border::Unpainted;
+        } else {
+            self.painted();
+        }
     }
 
     /// 見せてからの WM_NCPAINT を送ったか、要らなくなった。

@@ -33,12 +33,12 @@ fn user_known_class_shapes() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_class_query_errors() {
-    let queries = Queries { asked: kani::any(), begun: kani::any() };
+    let queries = Queries { asked: kani::any(), begun: kani::any(), focused: kani::any(), dressed: kani::any() };
     let class = any();
     let rich: bool = kani::any();
     let (after, error) = queries.ask(class.bit(), rich);
-    assert_eq!(after, Queries { asked: queries.asked | class.bit(), begun: true });
-    assert_eq!(error, match (queries.asked & class.bit() != 0, queries.begun, rich) {
+    assert_eq!(after, Queries { asked: queries.asked | class.bit(), begun: true, ..queries });
+    assert_eq!(error, match (queries.asked & class.bit() != 0, queries.begun, rich || queries.focused) {
         (true, _, _) => None,
         (false, true, _) => Some(WinError::CLASS_DOES_NOT_EXIST),
         (false, false, true) => Some(WinError::MOD_NOT_FOUND),
@@ -49,6 +49,8 @@ fn user_class_query_errors() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_class_query_begun() {
-    let queries = Queries { asked: kani::any(), begun: kani::any() };
-    assert_eq!(queries.begin(), Queries { asked: queries.asked, begun: true });
+    let queries = Queries { asked: kani::any(), begun: kani::any(), focused: kani::any(), dressed: kani::any() };
+    assert_eq!(queries.begin(), Queries { begun: true, ..queries });
+    assert_eq!(queries.focus(), Queries { focused: true, ..queries });
+    assert_eq!(queries.dress(), (Queries { dressed: true, ..queries }, !queries.dressed));
 }

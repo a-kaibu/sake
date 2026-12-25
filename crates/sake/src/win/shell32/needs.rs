@@ -1,5 +1,5 @@
 //! shell32 が他の DLL とプロセス全体に頼むこと。shell32 の処理の関数が自分の状態 ([`super::Shell32`]) と
-//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use crate::end::End;
 use crate::pe::Key;
@@ -25,7 +25,7 @@ pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
     malloc::the_malloc(&mut Ctx::new(win, env, at))
 }
 
-/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST。IMalloc::Free で返せる
+/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST と CommandLineToArgvW の答え。IMalloc::Free で返せる
 /// ブロック、guest/shfolder.golden の did)。
 ///
 /// # 契約
@@ -40,6 +40,17 @@ pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Op
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::kernel32::heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+}
+
+/// 実行ファイルのパス (kernel32 の GetModuleFileNameW と同じ、UTF-16、終わりの 0 を含めない)。
+///
+/// # 契約
+/// - 後: 実行ファイルの完全なパス @test(sake::guests cmdargv::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: パスはどの長さでも (写すだけ)
+pub(super) fn exe_path_wide(ctx: &Ctx<'_, '_, Shell32>) -> Vec<u16> {
+    ctx.view().exe_path_wide()
 }
 
 /// user32 にウィンドウ `hwnd` の WS_EX_ACCEPTFILES を `accept` にさせる (DragAcceptFiles)。
@@ -89,7 +100,7 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
         first = first.or(Some(name));
     }
     let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
-    crate::win::user32::picture::extract_resource(&mut win.user32, module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+    crate::win::user32::picture::extract_resource(&mut win.shared.user32, module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
 }
 
 /// 実行ファイルのパスの ANSI のバイト。
@@ -99,7 +110,6 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
 /// - 後: GetModuleFileNameA(NULL) と同じパス @test(sake::guests dxutwin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&Ctx<Shell32>) -> Option<&[u8]>)]
 pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
     ctx.view().module_path(0)
 }
@@ -121,32 +131,20 @@ pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Optio
     crate::win::kernel32::child::shell_launch(&mut Ctx::new(win, env, at), file, command, info, elevated)
 }
 
-/// kernel32 に、ANSI の名前 `name` のものが在るかを見させる (SHGetFileInfoA)。
+/// kernel32 に、ANSI の名前 `name` のものの種類を見させる (SHPathPrepareForWriteA)。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::kernel32::folders::path_error`] の拒むもの
-/// - 後: 在れば `None`、無ければそのエラー @test(sake::guests shdir::the_default_host_matches_windows)
+/// - 拒む: [`crate::win::kernel32::look::path_kind`] の拒むもの
+/// - 後: 在れば種類、無ければそのエラー @test(sake::guests pathwrite::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 ///
 /// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Option<crate::win::error::WinError>, End>)]
-pub(super) fn path_error(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Option<crate::win::error::WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Result<crate::win::kernel32::look::Kind, crate::win::error::WinError>, End>)]
+pub(super) fn path_kind(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Result<crate::win::kernel32::look::Kind, crate::win::error::WinError>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::kernel32::folders::path_error(&mut Ctx::new(win, env, at), api, name)
-}
-
-/// kernel32 に、Windows 実機に常にあるディレクトリ `path` (C: の根からの道筋) を、無ければ記憶域に作らせる (SHGetFolderPathW の答える道筋)。
-///
-/// # 契約
-/// - 拒む: 既にある以外の記憶域の失敗なら `End`
-/// - 後: 記憶域にそのディレクトリがある @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 上のディレクトリを作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str) -> Result<(), End>)]
-pub(super) fn standing_directory(ctx: &mut Ctx<'_, '_, Shell32>, path: &str) -> Result<(), End> {
-    crate::win::kernel32::standing::standing_directory(ctx.env(), path.split('\\').map(crate::text::Wtf8::from).collect())
+    crate::win::kernel32::look::path_kind(&mut Ctx::new(win, env, at), api, name)
 }
 
 /// user32 に、シェルのフォルダーの共有でない新しいアイコンを作らせる (ExtractIconA)。
@@ -160,5 +158,19 @@ pub(super) fn standing_directory(ctx: &mut Ctx<'_, '_, Shell32>, path: &str) -> 
 /// 篩型で絞らない: 整数を受け取らず、返すハンドルはどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Option<u32>)]
 pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
-    crate::win::user32::picture::extract_folder(&mut ctx.whole().0.user32).map(|icon| icon.0)
+    crate::win::user32::picture::extract_folder(&mut ctx.whole().0.shared.user32).map(|icon| icon.0)
+}
+
+/// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::kernel32::folders::present`] の拒むもの
+/// - 後: 記憶域にフォルダーがある @test(sake::guests folderw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 上のフォルダーだけを作って止まる
+///
+/// 篩型で絞らない: 部分の数はいくつでも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[&str]) -> Result<(), End>)]
+pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<(), End> {
+    crate::win::kernel32::folders::present(ctx.env(), parts)
 }

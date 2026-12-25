@@ -1,0 +1,227 @@
+dwmods: start
+before advapi32.dll=0x00000000
+before clbcatq.dll=0x00000000
+before combase.dll=0x00000000
+before comdlg32.dll=0x00000000
+before coml2.dll=0x00000000
+before difxapi.dll=0x00000000
+before gdi32.dll=0x00000000
+before gdi32full.dll=0x00000000
+before gdiplus.dll=0x00000000
+before imagehlp.dll=0x00000000
+before imm32.dll=0x00000000
+before kernel32.dll=0x00000001 path=C:\Windows\System32\KERNEL32.DLL
+before kernelbase.dll=0x00000001 path=C:\Windows\System32\KERNELBASE.dll
+before msctf.dll=0x00000000
+before msvcp_win.dll=0x00000000
+before normaliz.dll=0x00000000
+before nsi.dll=0x00000000
+before ntdll.dll=0x00000001 path=C:\Windows\SYSTEM32\ntdll.dll
+before ole32.dll=0x00000000
+before oleaut32.dll=0x00000000
+before psapi.dll=0x00000000
+before rpcrt4.dll=0x00000000
+before sechost.dll=0x00000000
+before setupapi.dll=0x00000000
+before shcore.dll=0x00000000
+before shell32.dll=0x00000000
+before shlwapi.dll=0x00000000
+before ucrtbase.dll=0x00000000
+before user32.dll=0x00000000
+before win32u.dll=0x00000000
+before wldap32.dll=0x00000000
+before ws2_32.dll=0x00000000
+before wow64.dll=0x00000000
+before usp10.dll=0x00000000
+before comctl32.dll=0x00000000
+before uxtheme.dll=0x00000000
+before d2d1.dll=0x00000000
+before d3d11.dll=0x00000000
+before d3d9.dll=0x00000000
+before dxgi.dll=0x00000000
+before windowscodecs.dll=0x00000000
+before winmm.dll=0x00000000
+before version.dll=0x00000000
+before bcryptprimitives.dll=0x00000000
+load=0x00000001
+loaded advapi32.dll=0x00000000
+loaded clbcatq.dll=0x00000000
+loaded combase.dll=0x00000000
+loaded comdlg32.dll=0x00000000
+loaded coml2.dll=0x00000000
+loaded difxapi.dll=0x00000000
+loaded gdi32.dll=0x00000000
+loaded gdi32full.dll=0x00000000
+loaded gdiplus.dll=0x00000000
+loaded imagehlp.dll=0x00000000
+loaded imm32.dll=0x00000000
+loaded kernel32.dll=0x00000001 path=C:\Windows\System32\KERNEL32.DLL
+loaded kernelbase.dll=0x00000001 path=C:\Windows\System32\KERNELBASE.dll
+loaded msctf.dll=0x00000000
+loaded msvcp_win.dll=0x00000001 path=C:\Windows\System32\msvcp_win.dll
+loaded normaliz.dll=0x00000000
+loaded nsi.dll=0x00000000
+loaded ntdll.dll=0x00000001 path=C:\Windows\SYSTEM32\ntdll.dll
+loaded ole32.dll=0x00000000
+loaded oleaut32.dll=0x00000000
+loaded psapi.dll=0x00000000
+loaded rpcrt4.dll=0x00000001 path=C:\Windows\System32\RPCRT4.dll
+loaded sechost.dll=0x00000000
+loaded setupapi.dll=0x00000000
+loaded shcore.dll=0x00000000
+loaded shell32.dll=0x00000000
+loaded shlwapi.dll=0x00000000
+loaded ucrtbase.dll=0x00000001 path=C:\Windows\System32\ucrtbase.dll
+loaded user32.dll=0x00000000
+loaded win32u.dll=0x00000000
+loaded wldap32.dll=0x00000000
+loaded ws2_32.dll=0x00000000
+loaded wow64.dll=0x00000000
+loaded usp10.dll=0x00000000
+loaded comctl32.dll=0x00000000
+loaded uxtheme.dll=0x00000000
+loaded d2d1.dll=0x00000000
+loaded d3d11.dll=0x00000000
+loaded d3d9.dll=0x00000000
+loaded dxgi.dll=0x00000000
+loaded windowscodecs.dll=0x00000000
+loaded winmm.dll=0x00000000
+loaded version.dll=0x00000000
+loaded bcryptprimitives.dll=0x00000001 path=C:\Windows\System32\bcryptPrimitives.dll
+factory=0x00000000
+factory advapi32.dll=0x00000000
+factory clbcatq.dll=0x00000000
+factory combase.dll=0x00000000
+factory comdlg32.dll=0x00000000
+factory coml2.dll=0x00000000
+factory difxapi.dll=0x00000000
+factory gdi32.dll=0x00000000
+factory gdi32full.dll=0x00000000
+factory gdiplus.dll=0x00000000
+factory imagehlp.dll=0x00000000
+factory imm32.dll=0x00000000
+factory kernel32.dll=0x00000001 path=C:\Windows\System32\KERNEL32.DLL
+factory kernelbase.dll=0x00000001 path=C:\Windows\System32\KERNELBASE.dll
+factory msctf.dll=0x00000000
+factory msvcp_win.dll=0x00000001 path=C:\Windows\System32\msvcp_win.dll
+factory normaliz.dll=0x00000000
+factory nsi.dll=0x00000000
+factory ntdll.dll=0x00000001 path=C:\Windows\SYSTEM32\ntdll.dll
+factory ole32.dll=0x00000000
+factory oleaut32.dll=0x00000000
+factory psapi.dll=0x00000000
+factory rpcrt4.dll=0x00000001 path=C:\Windows\System32\RPCRT4.dll
+factory sechost.dll=0x00000000
+factory setupapi.dll=0x00000000
+factory shcore.dll=0x00000000
+factory shell32.dll=0x00000000
+factory shlwapi.dll=0x00000000
+factory ucrtbase.dll=0x00000001 path=C:\Windows\System32\ucrtbase.dll
+factory user32.dll=0x00000000
+factory win32u.dll=0x00000000
+factory wldap32.dll=0x00000000
+factory ws2_32.dll=0x00000000
+factory wow64.dll=0x00000000
+factory usp10.dll=0x00000000
+factory comctl32.dll=0x00000000
+factory uxtheme.dll=0x00000000
+factory d2d1.dll=0x00000000
+factory d3d11.dll=0x00000000
+factory d3d9.dll=0x00000000
+factory dxgi.dll=0x00000000
+factory windowscodecs.dll=0x00000000
+factory winmm.dll=0x00000000
+factory version.dll=0x00000000
+factory bcryptprimitives.dll=0x00000001 path=C:\Windows\System32\bcryptPrimitives.dll
+release=0x00000001
+released advapi32.dll=0x00000000
+released clbcatq.dll=0x00000000
+released combase.dll=0x00000000
+released comdlg32.dll=0x00000000
+released coml2.dll=0x00000000
+released difxapi.dll=0x00000000
+released gdi32.dll=0x00000000
+released gdi32full.dll=0x00000000
+released gdiplus.dll=0x00000000
+released imagehlp.dll=0x00000000
+released imm32.dll=0x00000000
+released kernel32.dll=0x00000001 path=C:\Windows\System32\KERNEL32.DLL
+released kernelbase.dll=0x00000001 path=C:\Windows\System32\KERNELBASE.dll
+released msctf.dll=0x00000000
+released msvcp_win.dll=0x00000001 path=C:\Windows\System32\msvcp_win.dll
+released normaliz.dll=0x00000000
+released nsi.dll=0x00000000
+released ntdll.dll=0x00000001 path=C:\Windows\SYSTEM32\ntdll.dll
+released ole32.dll=0x00000000
+released oleaut32.dll=0x00000000
+released psapi.dll=0x00000000
+released rpcrt4.dll=0x00000001 path=C:\Windows\System32\RPCRT4.dll
+released sechost.dll=0x00000000
+released setupapi.dll=0x00000000
+released shcore.dll=0x00000000
+released shell32.dll=0x00000000
+released shlwapi.dll=0x00000000
+released ucrtbase.dll=0x00000001 path=C:\Windows\System32\ucrtbase.dll
+released user32.dll=0x00000000
+released win32u.dll=0x00000000
+released wldap32.dll=0x00000000
+released ws2_32.dll=0x00000000
+released wow64.dll=0x00000000
+released usp10.dll=0x00000000
+released comctl32.dll=0x00000000
+released uxtheme.dll=0x00000000
+released d2d1.dll=0x00000000
+released d3d11.dll=0x00000000
+released d3d9.dll=0x00000000
+released dxgi.dll=0x00000000
+released windowscodecs.dll=0x00000000
+released winmm.dll=0x00000000
+released version.dll=0x00000000
+released bcryptprimitives.dll=0x00000001 path=C:\Windows\System32\bcryptPrimitives.dll
+free=0x00000001
+still=0x00000000
+freed advapi32.dll=0x00000000
+freed clbcatq.dll=0x00000000
+freed combase.dll=0x00000000
+freed comdlg32.dll=0x00000000
+freed coml2.dll=0x00000000
+freed difxapi.dll=0x00000000
+freed gdi32.dll=0x00000000
+freed gdi32full.dll=0x00000000
+freed gdiplus.dll=0x00000000
+freed imagehlp.dll=0x00000000
+freed imm32.dll=0x00000000
+freed kernel32.dll=0x00000001 path=C:\Windows\System32\KERNEL32.DLL
+freed kernelbase.dll=0x00000001 path=C:\Windows\System32\KERNELBASE.dll
+freed msctf.dll=0x00000000
+freed msvcp_win.dll=0x00000000
+freed normaliz.dll=0x00000000
+freed nsi.dll=0x00000000
+freed ntdll.dll=0x00000001 path=C:\Windows\SYSTEM32\ntdll.dll
+freed ole32.dll=0x00000000
+freed oleaut32.dll=0x00000000
+freed psapi.dll=0x00000000
+freed rpcrt4.dll=0x00000000
+freed sechost.dll=0x00000000
+freed setupapi.dll=0x00000000
+freed shcore.dll=0x00000000
+freed shell32.dll=0x00000000
+freed shlwapi.dll=0x00000000
+freed ucrtbase.dll=0x00000000
+freed user32.dll=0x00000000
+freed win32u.dll=0x00000000
+freed wldap32.dll=0x00000000
+freed ws2_32.dll=0x00000000
+freed wow64.dll=0x00000000
+freed usp10.dll=0x00000000
+freed comctl32.dll=0x00000000
+freed uxtheme.dll=0x00000000
+freed d2d1.dll=0x00000000
+freed d3d11.dll=0x00000000
+freed d3d9.dll=0x00000000
+freed dxgi.dll=0x00000000
+freed windowscodecs.dll=0x00000000
+freed winmm.dll=0x00000000
+freed version.dll=0x00000000
+freed bcryptprimitives.dll=0x00000001 path=C:\Windows\System32\bcryptPrimitives.dll
+dwmods: done

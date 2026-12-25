@@ -59,15 +59,33 @@
   音量を変えると、値が同じでも線 1 から 6 の知らせが何周も届き、数と順は音の装置の側の都合で変わる (sake は知らせるミキサーの値の変更を止める)
 - mixerGetControlDetailsA は MIXER_OBJECTF_HMIXER を付けても付けなくても同じ値を返す
 
+## フレームの倍数でない長さの二次バッファ (guest/dsodd.golden、808 実機、2026-12-22、体験版 a3fd)
+
+- CreateSoundBuffer は長さをフレーム (nBlockAlign) の倍数に切り上げて作る。44100 Hz・16 ビット・2 チャンネルの 207999 バイトは 208000 バイトになり、GetCaps・Lock・複製はその長さで答える。
+- SetCurrentPosition はその長さより小さい位置を受け、GetCurrentPosition はその位置を含むフレームの頭を返す。長さ以上は E_INVALIDARG。
+- 一度だけ鳴らして終わったバッファの状態は 0、位置は 0。DirectSoundCreate と DirectSoundCreate8 の装置で同じ。
+
 ## 一次バッファと協調レベル (guest/dsprimary.golden、808、2026-12-21、体験版 a3fd)
 
 - SetFormat は、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED (0x88780046)、2 と 3 なら DS_OK。
 - Lock は 0 から 3 のどのレベルでも、大きさが範囲の外でも 0 でも DSERR_PRIOLEVELNEEDED で、四つの出力は 0。
 - Play はループしないと E_INVALIDARG、ループすれば DS_OK で GetStatus は 5。Restore と Stop は DS_OK。
 
+## 作った後に読み込まれている DLL (guest/soundmods.golden、808、2026-12-22、体験版 a3fd)
+
+- DirectSoundCreate と DirectSoundCreate8 は、dsound と一緒に読み込まれる DLL の他に audioses・clbcatq・devobj・mmdevapi・resourcepolicyclient
+  などを載せ、Release の後も残る。dxgi は載せない。
+
 ## 序数 (guest/dsoundord.golden、808、2026-12-21、体験版 113f)
 
 - 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。
+
+## 据えられる音の形式 (guest/dsformat.golden、CI の Windows、2026-12-22、体験版 9ecf)
+
+- 値の合わない PCM・浮動小数・WAVEFORMATEXTENSIBLE (フレーム、平均、8 の倍数でないビット、50 Hz と 300000 Hz、cbSize が 22 より小さい、有効なビットが器より多い) は、協調レベルを見る前に E_INVALIDARG。CreateSoundBuffer は出力先に触れない。
+- 一次バッファは ADPCM・MP3・番号 0 も DS_OK で覚える。3 チャンネル以上の PCM は WAVEFORMATEXTENSIBLE でなければ DSERR_ALLOCATED。16 ビットの器の 8 ビットの PCM は、8 ビットの PCM に直して覚える。
+- 二次バッファは、知らない形式に NULL を書いて E_NOTIMPL、3 チャンネル以上の PCM と 16 ビットの器の 8 ビットの PCM に NULL を書いて E_INVALIDARG。24・32 ビット、浮動小数、6 チャンネルの WAVEFORMATEXTENSIBLE は作れる。
+- GetFormat は PCM なら 18 バイト (cbSize は 0)、他は 18 + cbSize バイト。入れ物が足りなければ何も書かずに E_INVALIDARG。書く先が NULL なら数だけを答える。有効なビットの 0 は器のビットの数になる。
 
 ## 装置の GUID (guest/dsguid.golden、808 実機、2026-12-22、体験版 4025)
 
@@ -84,3 +102,11 @@
 - DirectSoundEnumerateA の渡した GUID はどれも DirectSoundCreate で作れる (IDirectSound8 の照会は E_NOINTERFACE のまま)。無い GUID は DSERR_NODRIVER (0x88780078) で出力先に触れない。
 - DirectSoundCreate の装置も 0x24 バイトの DSBUFFERDESC を受ける。協調レベルを据える前でも、一次 (旗 5) と二次 (旗 0) を作れる。
 - 一次バッファは STATIC (0x2)・CTRLFREQUENCY (0x20)・CTRLPOSITIONNOTIFY (0x100)・CTRLFX (0x200)・GLOBALFOCUS (0x8000) のどれかがあると E_INVALIDARG。LOCHARDWARE・LOCSOFTWARE・CTRL3D・CTRLPAN・CTRLVOLUME・STICKYFOCUS・GETCURRENTPOSITION2 は受け、GetCaps の旗は渡した旗と LOCSOFTWARE の論理和。LOCDEFER (0x40000) は 0x24 バイトなら受け、0x14 バイトでは E_INVALIDARG。
+
+## 複製と制御の旗 (guest/dsdup8.golden、体験版 e155)
+
+- DirectSoundCreate8 と DirectSoundCreate の装置の DuplicateSoundBuffer は同じ答え。複製は元の GetCaps の旗・音量・パン・周波数を写し、位置は 0。
+  中身は元と共有し、元を手放した後も残る。後から変えた音量と位置は互いに独立。成功しても最後のエラーは ERROR_SXS_KEY_NOT_FOUND
+- 8 の装置の複製は IDirectSoundBuffer8 の照会に自身を返し、7 の装置の複製は E_NOINTERFACE
+- 音量・パン・周波数の制御の旗 (0x80・0x40・0x20) の無いバッファは、読むのも変えるのも DSERR_CONTROLUNAVAIL で、出力先に触れない。
+  範囲の外の値と NULL の出力先の E_INVALIDARG が先

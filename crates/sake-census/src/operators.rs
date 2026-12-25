@@ -25,7 +25,10 @@ pub(super) const fn simd(op: &Operator<'_>) -> bool {
             | Operator::F32x4PMax
             | Operator::F32x4Abs
             | Operator::F32x4Eq
+            | Operator::F32x4Ne
             | Operator::F32x4Lt
+            | Operator::F32x4Le
+            | Operator::F32x4Gt
             | Operator::F32x4Ge
             | Operator::F64x2Add
             | Operator::F64x2Sub
@@ -36,7 +39,10 @@ pub(super) const fn simd(op: &Operator<'_>) -> bool {
             | Operator::F64x2PMax
             | Operator::F64x2Abs
             | Operator::F64x2Eq
+            | Operator::F64x2Ne
             | Operator::F64x2Lt
+            | Operator::F64x2Le
+            | Operator::F64x2Gt
             | Operator::F64x2Ge
             | Operator::V128And
             | Operator::V128Or
@@ -165,9 +171,6 @@ pub(super) const fn float(op: &Operator<'_>) -> bool {
 }
 
 /// 演算の命令か (32・64 ビットの整数の演算・比較・変換、選択、捨てる)。
-///
-/// # 契約
-/// - 後: 最適化の段が作る整数の演算・比較・変換・選択・捨てるのどれかか
 pub(super) const fn alu(op: &Operator<'_>) -> bool {
     matches!(
         op,

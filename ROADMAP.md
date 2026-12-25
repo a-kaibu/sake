@@ -14,6 +14,7 @@
 - 🔴 標準 CLI の画面表示・GUI 操作・スピーカー出力
 - 🔴 OpenGL
 - 🔴 Winsock
+- 🟡 Linux i386（静的リンクの、標準入出力だけを使うコマンド。`sake linux`）
 - 🔴 Windows x64 / ARM のゲスト実行
 
-[API の台帳](docs/apis.toml) / [Windows 実機比較](scripts/ci/windows.sh) / [倉庫番（台本入力）](docs/sokoban.md)
+[Windows 実機比較](crates/sake-guestbuild/src/bin/native-guest.rs)

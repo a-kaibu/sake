@@ -9,23 +9,20 @@ use super::mouse::{Single, is_mouse, is_part, is_single, late, single, state};
 use super::object::{Edition, Face, Gear, Kind};
 use crate::win::user32::{Hwnd, Travel};
 
-/// 旗の全ての値: 測った旗だけの組は、排他と前面のそれぞれちょうど一つのときだけ据わり、他は失敗。
+/// 旗の全ての値: 排他と前面のそれぞれちょうど一つと DISCL_NOWINKEY の有無だけの組の他は失敗で、据わるのは非排他の三つの組だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dinput_cooperative_level() {
     let hwnd = Hwnd(kani::any());
     let flags: u32 = kani::any();
     let answer = level(hwnd, flags);
-    if flags >= 0x10 {
-        assert_eq!(answer, LevelAnswer::Unmeasured);
-        return;
-    }
-    let expected = match flags {
-        0x5 => LevelAnswer::Unmeasured,
-        0x6 if hwnd.0 != 0 => LevelAnswer::Set(Level::Foreground(hwnd)),
-        0x6 => LevelAnswer::Fail(0x8007_0006),
-        0x9 => LevelAnswer::Fail(0x8000_4001),
-        0xA => LevelAnswer::Set(Level::Background),
+    let expected = match (flags, hwnd.0) {
+        (0xA, _) => LevelAnswer::Set(Level::Background),
+        (0x1A, _) => LevelAnswer::Fail(0x8000_4001),
+        (0x5 | 0x6 | 0x9 | 0x15 | 0x16 | 0x19, 0) => LevelAnswer::Fail(0x8007_0006),
+        (0x6 | 0x16, _) => LevelAnswer::Set(Level::Foreground(hwnd)),
+        (0x9 | 0x19, _) => LevelAnswer::Fail(0x8000_4001),
+        (0x5 | 0x15, _) => LevelAnswer::Unmeasured,
         _ => LevelAnswer::Fail(0x8007_0057),
     };
     assert_eq!(answer, expected);
@@ -56,7 +53,7 @@ fn dinput_device_steps() {
     let mut format: Option<Layout> = None;
     let mut level = Level::Unset;
     // 取得したときの数と、前面に結び付いていればそのときの回数。
-    let mut held: Option<(u64, Option<u64>)> = None;
+    let mut held: Option<(u64, Option<u32>)> = None;
     for _ in 0..4 {
         let front = any_front();
         let lost = matches!(held, Some((_, Some(losses))) if front.losses != Some(losses));

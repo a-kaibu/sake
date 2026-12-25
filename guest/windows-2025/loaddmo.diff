@@ -1,0 +1,5 @@
+--- guest/loaddmo.golden
++++ windows-2025/loaddmo
+@@ -53 +53 @@
+-Ksproxy.ax.free.second=0x00000001 error=0x00000006
++Ksproxy.ax.free.second=0x00000001 error=0x00000000

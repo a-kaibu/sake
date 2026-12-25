@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "性能を数で守るゲート: 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を表と照らす"
 
-# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表だけ。
 [dependencies]
 kome.workspace = true
 sake.workspace = true
@@ -15,6 +15,7 @@ sake-host-fake.workspace = true
 sake-census.workspace = true
 sake-harness.workspace = true
 sake-meter.workspace = true
+sake-num.workspace = true
 sake-prof.workspace = true
 sake-ssa.workspace = true
 sake-testkit.workspace = true

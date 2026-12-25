@@ -1,0 +1,20 @@
+[package]
+name = "sake-isa"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
+
+# 依存は architecture.toml の表 (篩型の注釈の flux-rs) だけ。
+[dependencies]
+flux-rs.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+# 整数の型の範囲を知り、全ての算術の桁あふれを確かめる。
+check-overflow = "strict"

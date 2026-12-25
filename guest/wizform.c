@@ -295,7 +295,7 @@ void entry(void) {
         info.mask = 0x17u;
         info.min = info.max = info.pos = info.track = 0;
         info.page = 1;
-        done("bad", (DWORD)SetScrollInfo((HWND)0x12345678u, 1, &info, TRUE));
+        done("bad", (DWORD)SetScrollInfo((HWND)0x1234FFF0u, 1, &info, TRUE));
     }
     begin("destroy");
     done("destroyed", (DWORD)DestroyWindow(window));

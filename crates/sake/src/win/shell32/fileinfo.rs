@@ -18,10 +18,12 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::args::{Ansi, DataLength, FileAttributes, Flags, TextIn};
 use crate::win::cases::Shell32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::shell32::Shell32;
+use crate::win::shell32::folder::Shown;
 
 /// ファイルの種類のアイコンの関数。
 pub static APIS: [Api; 1] = [
@@ -121,30 +123,35 @@ pub(in crate::win) const fn request(attributes: u32, flags: u32, empty: bool) ->
 ///
 /// # 契約
 /// - 拒む: 読めないか長すぎる名前、[`request`] の拒む呼び出し、SHGFI_USEFILEATTRIBUTES の無い、[`STANDING`] に無い在る名前と途中の無い名前 (Windows で測っていない)、書けない SHFILEINFOA は `Unsupported`
-/// - 後: [`Request::Location`] はアイコンのハンドル 0・番号・属性 0・在る所の名前・空の種類の名前を書いて 1、最後のエラーは 0。在るディレクトリも同じ形で、番号と最後のエラーは [`STANDING`] のもの。無い名前は何も書かずに 0 と ERROR_FILE_NOT_FOUND @test(sake::guests shdir::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows)
+/// - 後: [`Request::Location`] はアイコンのハンドル 0・番号・属性 0・在る所の名前・空の種類の名前を書いて 1、最後のエラーは 0。在るディレクトリも同じ形で、番号と最後のエラーは [`STANDING`] のもの。無い名前は何も書かずに 0 と ERROR_FILE_NOT_FOUND。どれも [`Shown`] のフォルダーの組を覚えさせる @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests shdir::the_default_host_matches_windows) @test(sake::guests seldir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — SHFILEINFOA を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (TextIn<Ansi>, FileAttributes, Va, DataLength, Flags)) -> Result<Reply, End>)]
+fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _size, flags): (TextIn<Ansi>, FileAttributes, Va, DataLength, Flags)) -> Result<Reply, End> {
+    let (path, attributes, info, flags) = (path.va().get(), attributes.0, info.get(), flags.0);
     const API: &str = "SHGetFileInfoA";
     let too_long = unsupported(API, Shell32Case::UnreadableFileInfoName);
     let name = abi::read_name(ctx.process(), ctx.env(), Va::new(path), MAX_PATH, too_long).or_unsupported(API, Shell32Case::UnreadableFileInfoName)?;
-    let (index, error) = match request(attributes, flags, name.is_empty()).map_err(|case| unsupported(API, case))? {
-        Request::Location(index) => (index, WinError::SUCCESS),
+    let (index, error, shown) = match request(attributes, flags, name.is_empty()).map_err(|case| unsupported(API, case))? {
+        Request::Location(index) => (index, WinError::SUCCESS, if name.is_empty() { Shown::EmptyName } else { Shown::Icon }),
         Request::Existing => {
             let found = standing(&name);
             if let Some((PROGRAM_FILES, _, _)) = found {
-                super::needs::standing_directory(ctx, PROGRAM_FILES)?;
+                super::needs::present(ctx, &[PROGRAM_FILES])?;
             }
-            match (super::needs::path_error(ctx, API, path)?, found) {
-                (Some(WinError::FILE_NOT_FOUND), _) => return ctx.fail(WinError::FILE_NOT_FOUND, FALSE),
-                (None, Some((_, index, error))) => (index, error),
-                (Some(_), _) | (None, None) => return Err(unsupported(API, Shell32Case::UnmeasuredFileInfo)),
+            match (super::needs::path_kind(ctx, API, path)?, found) {
+                (Err(WinError::FILE_NOT_FOUND), _) => {
+                    ctx.dll_mut().lookups.shown(Shown::Icon);
+                    return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
+                }
+                (Ok(_), Some((_, index, error))) => (index, error, if error == WinError::NO_TOKEN { Shown::Localized } else { Shown::Icon }),
+                (Err(_), _) | (Ok(_), None) => return Err(unsupported(API, Shell32Case::UnmeasuredFileInfo)),
             }
         }
     };
+    ctx.dll_mut().lookups.shown(shown);
     let mut head = [0u8; 12];
     head[4..8].copy_from_slice(&index.to_le_bytes());
     let info = Va::new(info);

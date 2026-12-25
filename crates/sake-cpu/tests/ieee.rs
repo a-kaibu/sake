@@ -3,7 +3,8 @@
 
 use proptest::prelude::*;
 use sake_cpu::f80::{Exceptions, Rounding};
-use sake_cpu::ieee::{self, Mode, Size};
+use sake_cpu::ieee::{self, IntWidth, Mode, Size};
+use sake_cpu::sse::{Mxcsr, ReservedMxcsr, Sse};
 
 const N: Mode = Mode::NEAREST;
 const NONE: Exceptions = Exceptions::NONE;
@@ -100,10 +101,14 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::min_max(Size::Double, quiet, one, false, false).bits, one);
     assert_eq!(ieee::min_max(Size::Double, 1 << 63, 0, false, false).bits, 0);
     // 整数への変換: 範囲の外は不定値、0 の方向への切り捨て。
-    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false), (0x8000_0000, Exceptions::INVALID));
-    assert_eq!(ieee::to_int(Size::Double, (-2_147_483_648.0_f64).to_bits(), N, false), (0x8000_0000, NONE));
-    assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false), (2, PE));
-    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true), (0xFFFF_FFFE, PE));
+    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false, IntWidth::Dword), (0x8000_0000, Exceptions::INVALID));
+    assert_eq!(ieee::to_int(Size::Double, (-2_147_483_648.0_f64).to_bits(), N, false, IntWidth::Dword), (0x8000_0000, NONE));
+    assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false, IntWidth::Dword), (2, PE));
+    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false, IntWidth::Qword), (0x8000_0000, NONE));
+    assert_eq!(ieee::to_int(Size::Double, 9_223_372_036_854_775_808.0_f64.to_bits(), N, false, IntWidth::Qword), (1 << 63, Exceptions::INVALID));
+    assert_eq!(ieee::to_int(Size::Double, (-9_223_372_036_854_775_808.0_f64).to_bits(), N, false, IntWidth::Qword), (1 << 63, NONE));
+    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true, IntWidth::Qword), (u64::MAX - 1, PE));
+    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true, IntWidth::Dword), (0xFFFF_FFFE, PE));
     assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });
 }
 
@@ -187,19 +192,24 @@ proptest! {
     /// 立つときだけ効く)、DAZ (6)、例外の隠し (7 から 12) がそのビットで決まり、例外のフラグ (0 から 5) は前のフラグに足される。予約のビットの無い値は set_mxcsr でも同じに書ける。
     #[test]
     fn mxcsr_bits_decide_rounding_flush_and_daz(bits: u16, raise: u16) {
-        let mut sse = sake_cpu::sse::Sse::INIT;
-        sse.set_mxcsr_bits(bits);
-        prop_assert_eq!(sse.mxcsr_bits(), bits);
-        prop_assert_eq!(sse.mxcsr(), u32::from(bits));
-        let mode = sse.mode();
+        let control = Mxcsr::from_bits(bits);
+        prop_assert_eq!(control.bits(), bits);
+        prop_assert_eq!(control.get(), u32::from(bits));
+        let mode = control.mode();
         prop_assert_eq!(mode.rounding, Rounding::from_control(((bits >> 13) & 3) << 10));
         prop_assert_eq!(mode.flush, bits & 0x8000 != 0 && bits & 0x0800 != 0);
         prop_assert_eq!(mode.daz, bits & 0x0040 != 0);
-        prop_assert_eq!(sse.masked(), Exceptions::from_bits((bits >> 7) & 0x3F));
-        let mut raised = sse;
+        prop_assert_eq!(control.masked(), Exceptions::from_bits((bits >> 7) & 0x3F));
+        let mut raised = control;
         raised.raise_flags(Exceptions::from_bits(raise & 0x3F));
-        prop_assert_eq!(raised.mxcsr_bits(), bits | (raise & 0x3F));
-        let mut written = sake_cpu::sse::Sse::INIT;
+        prop_assert_eq!(raised.bits(), bits | (raise & 0x3F));
+        prop_assert_eq!(Mxcsr::new(u32::from(bits)), Ok(control));
+        let reserved = u32::from(raise | 1) << 16;
+        prop_assert_eq!(Mxcsr::new(u32::from(bits) | reserved), Err(ReservedMxcsr(u32::from(bits) | reserved)));
+        let mut sse = Sse::INIT;
+        sse.set_mxcsr_bits(bits);
+        prop_assert_eq!((sse.mxcsr_bits(), sse.mxcsr()), (bits, u32::from(bits)));
+        let mut written = Sse::INIT;
         prop_assert_eq!(written.set_mxcsr(u32::from(bits)), Ok(()));
         prop_assert_eq!(written, sse);
     }

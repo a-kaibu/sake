@@ -120,15 +120,15 @@ impl Verdict {
         let shown: Vec<&Check> = if holds { self.checks.iter().collect() } else { self.broken().collect() };
         let mut out = String::new();
         out.push_str(&format!("{{\"rule\":{},\"case\":{},\"result\":\"{}\",\"about\":{}", quote(self.contract.rule), quote(self.contract.case), if holds { "ok" } else { "contract_violation" }, quote(self.contract.about)));
-        let fields = |out: &mut String, key: &str, value: &dyn Fn(&Check) -> String| {
+        let fields = |out: &mut String, key: &str, value: fn(&Check) -> String| {
             out.push_str(&format!(",\"{key}\":{{"));
             for (index, check) in shown.iter().enumerate() {
                 out.push_str(&format!("{}{}:{}", if index == 0 { "" } else { "," }, quote(&check.name), value(check)));
             }
             out.push('}');
         };
-        fields(&mut out, "observed", &|check| check.observed.to_string());
-        fields(&mut out, "expected", &|check| quote(&check.expect.text()));
+        fields(&mut out, "observed", |check| check.observed.to_string());
+        fields(&mut out, "expected", |check| quote(&check.expect.text()));
         let scenarios: Vec<String> = self.contract.scenarios.iter().map(|name| quote(name)).collect();
         let reproduce: Vec<String> = self.contract.scenarios.iter().map(|name| format!("target/release/sake bench --no-instructions --only {name}")).collect();
         out.push_str(&format!(",\"evidence\":{{\"scenarios\":[{}],\"reproduce\":{}}}}}", scenarios.join(","), quote(&reproduce.join(" && "))));
@@ -248,10 +248,6 @@ fn per_call(table: &Table, once: &str, twice: &str) -> i128 {
 }
 
 /// 表の一行を `delta` だけ変える (自己試験)。
-///
-/// # 契約
-/// - 後: (scenario, name) の値に delta を足す (行が無ければ delta の行を作る。0 で止まる)
-/// - 変える: table
 pub fn nudge(table: &mut Table, scenario: &str, name: &str, delta: i64) {
     let cell = table.entry((scenario.to_owned(), name.to_owned())).or_insert(0);
     *cell = cell.saturating_add_signed(delta);

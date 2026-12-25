@@ -5,7 +5,7 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate};
 use sake_wasm::abi::{Code, Running, Span, Sync, Watch};
 use sake_wasm::compiler::{Compiler, Passes};
-use sake_wasm::dispatch::Engine;
+use sake_wasm::dispatch::Loader;
 
 use super::harness::{CODE, DATA, Wasmi, called_like_the_reference, direct, eager, program, same_for};
 
@@ -42,6 +42,8 @@ fn the_compiler_and_both_runtime_paths_emit_the_same_block() {
         cpu.set_reg(Reg::Eax, u32::MAX);
         cpu.set_reg(Reg::Ecx, 1);
         cpu.sse.set_mxcsr(0x1FA0).unwrap();
+        // 53 ビットの精度 (他の精度の間に作るブロックは 80 ビットの形)。
+        cpu.fpu.set_control(0x027F);
         for mut translator in [direct(), eager()] {
             for _ in 0..2 {
                 same_for(&mut translator, &ram, cpu, None, 2);
@@ -185,6 +187,20 @@ fn check_trap_flag_exit_preserves_reused_backing_state(compact_exits: bool) {
 fn compiled_exit_eip_and_steps_match_each_exit_kind() {
     for compact_exits in [false, true] {
         check_compiled_exit_eip_and_steps(compact_exits);
+        // inc eax; jmp +0: a non-repeating two-instruction module must
+        // reject a budget of one without changing the guest or counting.
+        let mut raw = Raw::new(&[0x40, 0xEB, 0], compact_exits);
+        raw.set(sake_wasm::abi::OPTIMIZED_STEPS, &42u64.to_le_bytes());
+        raw.set(sake_wasm::abi::EIP, &0xAABB_CCDD_u32.to_le_bytes());
+        raw.set(sake_wasm::abi::REGS, &17u32.to_le_bytes());
+        assert_eq!(raw.call(1), Code::Short.number());
+        let got = raw.snapshot();
+        let eip = usize::try_from(sake_wasm::abi::EIP).unwrap();
+        let steps = usize::try_from(sake_wasm::abi::OPTIMIZED_STEPS).unwrap();
+        assert_eq!(&got[..4], &17u32.to_le_bytes());
+        assert_eq!(&got[eip..][..4], &CODE.to_le_bytes());
+        assert_eq!(&got[steps..][..8], &42u64.to_le_bytes());
+        assert_eq!(*raw.store.data(), (0, None));
     }
 }
 

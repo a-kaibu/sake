@@ -1,0 +1,15 @@
+createdc: start
+display.made=0x00000001 error=0x000004d2
+display.type=0x00000003
+display.caps_same_as_screen=0x00000001
+display.not_screen=0x00000001
+display.release=0x00000000 error=0x00000591
+display.type_after_release=0x00000003
+display.delete=0x00000001 error=0x000004d2
+display.delete_again=0x00000000 error=0x000004d2
+lower.made=0x00000001 error=0x000004d2
+lower.delete=0x00000001 error=0x000004d2
+lower.delete_again=0x00000000 error=0x000004d2
+lower.release_after_delete=0x00000000 error=0x00000591
+bad.made=0x00000000 error=0x000004d2
+createdc: exit

@@ -1,7 +1,7 @@
 /*
  * 体験版 c02c の使用許諾のページと同じ手順を、日本語の文書で行う縦断シナリオ (日本語版 Windows の 932)。riched20.dll だけを読み込んで
  * RichEdit20A を受け継いだ隠れた子を作り、体験版と同じ順でメッセージを送る。文書は RTF でないので、SF_RTF の EM_STREAMIN は断られ、
- * SF_TEXT で読み直す (guest/richja.c は RICHEDIT で同じことをする)。
+ * SF_TEXT で読み直す (guest/rtfja.c は RICHEDIT で同じことをする)。
  */
 #include "winlog.h"
 #include "derived.h"

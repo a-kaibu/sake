@@ -11,6 +11,7 @@ display.delete_again=0x00000000 error=0x000004d2
 lower.made=0x00000001 error=0x000004d2
 lower.delete=0x00000001 error=0x000004d2
 lower.type_after_delete=0x00000003
+lower.delete_again=0x00000000 error=0x000004d2
 lower.release_after_delete=0x00000000 error=0x00000591
 bad.made=0x00000000 error=0x000004d2
 createdc: exit

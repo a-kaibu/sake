@@ -16,16 +16,10 @@
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::text::font::Font;
 use super::cleartype;
+use super::smooth::Smooth;
 use crate::win::gdi32::text::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
-///
-/// # 契約
-/// - 前: d は正
-/// - 後: n / d の半分上の丸め
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64, i64) -> i64)]
 fn rnd(n: i64, d: i64) -> i64 {
     floor_div(n.checked_mul(2).unwrap_or(i64::MAX).checked_add(d).unwrap_or(i64::MAX), d.checked_mul(2).unwrap_or(1))
 }
@@ -53,34 +47,16 @@ pub struct Sized {
 
 impl Sized {
     /// フォントの単位の値をピクセルに (半分上に丸める)。
-    ///
-    /// # 契約
-    /// - 後: ピクセルの値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, i64) -> i64)]
     fn px(&self, v: i64) -> i64 {
         rnd(v.checked_mul(self.num).unwrap_or(i64::MAX), self.den)
     }
 
     /// フォントの単位の値を丸めた ppem の 1/64 ピクセルに。
-    ///
-    /// # 契約
-    /// - 後: 1/64 ピクセルの値
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, i64) -> i64)]
     fn q(&self, v: i64) -> i64 {
         rnd(v.checked_mul(self.ppem).unwrap_or(i64::MAX).checked_mul(64).unwrap_or(i64::MAX), self.upm)
     }
 
     /// グリフの点を 1/64 ピクセルに (斜体ならずらす)。
-    ///
-    /// # 契約
-    /// - 後: 1/64 ピクセルの点
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, i64, i64) -> (i64, i64))]
     fn point(&self, x: i64, y: i64) -> (i64, i64) {
         let (qx, qy) = (self.q(x), self.q(y));
         if self.italic {
@@ -92,12 +68,6 @@ impl Sized {
 }
 
 /// 斜体の合成のずらし: 1/64 ピクセルの y (上向き) に 0x5700 / 2^16 を掛けて、半分を遠くに丸める。
-///
-/// # 契約
-/// - 後: ずらしの量 (1/64 ピクセル)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64) -> i64)]
 fn shear(y: i64) -> i64 {
     let p = y.checked_mul(0x5700).unwrap_or(i64::MAX);
     p.saturating_add(0x8000).saturating_sub(i64::from(p < 0)) >> 16
@@ -135,7 +105,6 @@ pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
 /// - 後: 測った規則の各欄 @test(sake::guests gdifont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(&Ttf, &Font) -> Option<[i64; 9]>)]
 pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
     let z = sized(font, logical)?;
     let hhea = font.hhea?;
@@ -164,18 +133,27 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
     Some([height, ascent, descent, height.checked_sub(z.ppem)?, external, ave, max, i64::from(logical.weight()), italic])
 }
 
-/// 符号位置の文字の幅 (GetCharWidth32A): advance を大きさで割って半分上に丸め、太字なら 1 を足す。
+/// 符号位置の文字の幅 ([`glyph_width`])。面に無い文字は 0 番のグリフの幅。
 ///
 /// # 契約
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 文字の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Ttf, &Font, u32) -> Option<i64>)]
 pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
+    glyph_width(font, logical, ttf::glyph_of(font, cp))
+}
+
+/// グリフの幅 (GetCharWidth32A・GetCharWidthI): advance を大きさで割って半分上に丸め、太字なら 1 を足す。
+///
+/// # 契約
+/// - 拒む: 大きさが決まらなければ `None`
+/// - 後: グリフの幅 (番号が無ければ 0) @test(sake::guests textwide::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+pub(super) fn glyph_width(font: &Ttf, logical: &Font, glyph: u16) -> Option<i64> {
     let z = sized(font, logical)?;
-    let glyph = usize::from(ttf::glyph_of(font, cp));
-    let advance = i64::from(font.advances.get(glyph).copied().unwrap_or(0));
+    let advance = i64::from(font.advances.get(usize::from(glyph)).copied().unwrap_or(0));
     let w = z.px(advance);
     if advance > 0 && z.bold {
         w.checked_add(1)
@@ -184,24 +162,24 @@ pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
     }
 }
 
-/// GetCharABCWidthsA の 1 文字の答え。
+/// GetCharABCWidthsA の 1 文字 (GetCharABCWidthsI の 1 グリフ) の答え。
 ///
 /// # 契約
-/// - 拒む: 大きさが決まらないかアウトラインの無いグリフなら `None`
-/// - 後: (a, b, c)。アウトラインが上がりと下がりの外なら空の矩形 (a 0・b 1・c w-1) @test(sake::guests gdifont::the_default_host_matches_windows)
+/// - 拒む: 大きさが決まらないか、フォントに無い番号なら `None`
+/// - 後: (a, b, c)。輪郭が無いか、上がりと下がりの外なら空の矩形 (a 0・b 1・c w-1) @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests textwide::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Ttf, &Font, u32) -> Option<(i64, i64, i64)>)]
-pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
+pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16, smooth: Smooth) -> Option<(i64, i64, i64)> {
     let z = sized(font, logical)?;
-    let w = width(font, logical, cp)?;
-    let glyph = usize::from(ttf::glyph_of(font, cp));
-    let (bbox, contours) = font.glyphs.get(glyph)?.as_ref()?;
+    let w = glyph_width(font, logical, glyph)?;
+    let Some((bbox, contours)) = font.glyphs.get(usize::from(glyph))? else {
+        return Some((0, 1, w.checked_sub(1)?));
+    };
     let (x0, y0, x1, y1) = (i64::from(bbox.0), i64::from(bbox.1), i64::from(bbox.2), i64::from(bbox.3));
     if y1 < z.descent.wrapping_neg() || y0 > z.ascent {
         return Some((0, 1, w.checked_sub(1)?));
     }
-    // 境界を 1/64 ピクセルに: 左は半分下に、右は半分上に。斜体ならずらした点の範囲。
+    // 境界を 1/64 ピクセルに。斜体ならずらした点の範囲。
     let (l, r) = if z.italic {
         let mut lo = i64::MAX;
         let mut hi = i64::MIN;
@@ -219,8 +197,7 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
     } else {
         (z.q(x0), z.q(x1))
     };
-    let a = ceil_div(l.checked_sub(32)?, 64);
-    let right = floor_div(r.checked_add(32)?, 64);
+    let (a, right) = smooth.columns(l, r)?;
     let bold = i64::from(z.bold);
     let b = right.checked_sub(a)?.max(1).checked_add(bold)?;
     Some((a, b, w.checked_sub(a)?.checked_sub(b)?))
@@ -233,7 +210,6 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
 /// - 後: 矩形でない輪郭があれば `None`、グリフが無ければ空 @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Ttf, u16) -> Option<Vec<(i64, i64, i64, i64)>>)]
 fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
     let index = usize::from(glyph);
     let slot = font.glyphs.get(index)?;
@@ -262,7 +238,6 @@ fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
 /// - 後: 升目の画素の集合 (両方向で画素の真ん中の間の矩形があれば `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)], i64) -> Option<std::collections::BTreeSet<(i64, i64)>>)]
 fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
     if z.italic {
         return slanted(z, rs, k);
@@ -326,7 +301,6 @@ fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// - 後: 升目の画素の集合 (高さの無い線は `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)], i64) -> Option<std::collections::BTreeSet<(i64, i64)>>)]
 fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
     let mut lit = std::collections::BTreeSet::new();
     let mut paras = Vec::new();
@@ -435,7 +409,6 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// - 後: 灯る画素と値の写し @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Sized, &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>>)]
 fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>> {
     let mut v = std::collections::BTreeMap::new();
     for (i, j) in samples(z, rs, 1)? {
@@ -461,13 +434,12 @@ fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collection
 /// - 後: (下行の限界、上行の限界) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Sized) -> (i64, i64))]
 pub fn clip_rows(z: &Sized) -> (i64, i64) {
     (z.px(z.descent).wrapping_neg(), z.px(z.ascent))
 }
 
 
-/// 1 文字のグリフが灯す画素 (升目の座標。ベースラインから上向きの y): 大きさの計算を使い回す版。
+/// 番号 `glyph` のグリフが灯す画素 (升目の座標。ベースラインから上向きの y)。大きさの計算 `z` は文字列の中で使い回す。
 ///
 /// # 契約
 /// - 前: `z` はこのフォントと論理フォントの `sized` @type(Ttf, Font)
@@ -475,30 +447,27 @@ pub fn clip_rows(z: &Sized) -> (i64, i64) {
 /// - 後: 灯す画素の集合 (走査変換できなければ `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&Ttf, &Font, &Sized, u32) -> Option<Vec<(i64, i64)>>)]
-pub fn glyph_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Vec<(i64, i64)>> {
-    let _ = logical;
-    let rs = rects(font, ttf::glyph_of(font, cp))?;
+pub fn glyph_pixels(font: &Ttf, z: &Sized, glyph: u16) -> Option<Vec<(i64, i64)>> {
+    let rs = rects(font, glyph)?;
     Some(pixels_mono(z, &rs)?.into_keys().collect())
 }
 
-/// 1 文字のグリフの ClearType の濃さの像。gasp も prep も無い書き手のフォントは、格子に合わせず縦横を平滑化し、細い所を補わない
+/// 番号 `glyph` のグリフの ClearType の濃さの像。gasp も prep も無い書き手のフォントは、格子に合わせず縦横を平滑化し、細い所を補わない
 /// (Windows 実機 guest/dxmenu.golden の文字の画素)。
 ///
 /// # 契約
 /// - 前: `z` はこのフォントの `sized` @type(Ttf)
-/// - 拒む: 太字か斜体の合成 (測っていない)、走査変換できないグリフなら `None`
+/// - 拒む: 斜体の合成 (測っていない)、走査変換できないグリフなら `None`
 /// - 後: [`cleartype::image`] の像 @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ttf, &Sized, u32) -> Option<cleartype::Image>)]
-pub(super) fn glyph_image(font: &Ttf, z: &Sized, cp: u32) -> Option<cleartype::Image> {
-    if z.bold || z.italic {
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(super) fn glyph_image(font: &Ttf, z: &Sized, glyph: u16) -> Option<cleartype::Image> {
+    if z.italic {
         return None;
     }
-    let glyph = font.glyphs.get(usize::from(ttf::glyph_of(font, cp)))?;
+    let glyph = font.glyphs.get(usize::from(glyph))?;
     let contours: Vec<Vec<ttf::OutlinePoint>> = glyph.iter().flat_map(|(_, contours)| contours).map(|contour| contour.iter().map(|(x, y)| ttf::OutlinePoint { x: *x, y: *y, on: true }).collect()).collect();
-    cleartype::image(&contours, font.upm, |_| Some(cleartype::Dropout::Off), u32::try_from(z.ppem).ok()?, false)
+    cleartype::image(&contours, font.upm, |_| Some(cleartype::Dropout::Off), u32::try_from(z.ppem).ok()?, z.bold)
 }
 
 /// GetGlyphOutlineA (GGO_BITMAP) の答え。
@@ -527,7 +496,6 @@ pub struct Outline {
 /// - 後: 測った規則の答え @test(sake::guests gdifont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&Ttf, &Font, u32) -> Option<Outline>)]
 pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let z = sized(font, logical)?;
     let rs = rects(font, ttf::glyph_of(font, cp))?;

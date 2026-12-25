@@ -16,9 +16,9 @@ int __mb_cur_max = 1;
 static int app_type;
 static void *user_matherr;
 
-/* atexit・_onexit で登録した関数 (登録の順)。exit と _cexit が逆の順に呼ぶ。 */
-typedef void(__cdecl *Exit)(void);
-static Exit *exits;
+/* atexit・_onexit で登録した関数 (登録の順)。exit と _cexit が逆の順に呼び、答えは見ない (atexit の関数は答えを持たない)。 */
+typedef int(__cdecl *OnExit)(void);
+static OnExit *exits;
 static size_t exit_count;
 static size_t exit_room;
 
@@ -81,6 +81,10 @@ char **__p__acmdln(void) {
     return &_acmdln;
 }
 
+char ***__p___initenv(void) {
+    return &__initenv;
+}
+
 int *__p__fmode(void) {
     return &_fmode;
 }
@@ -100,8 +104,7 @@ void __setusermatherr(void *handler) {
 /* Windows の msvcrt のコマンド行の分け方。実行ファイルの名前は、引用の外の空白かタブまでで、" は
  * 引用を切り替えるだけで写さない (\ を特別に扱わない。"C:\x"y は C:\xy)。引数は空白とタブで区切り、2n 個の \ と " は n 個の
  * \ と引用の切り替え、2n+1 個の \ と " は n 個の \ と文字の "。引用の中の "" は文字の " を一つ置いて
- * 引用を終える。argv と文字を一つの塊に置き、引数の数を返す。マルチバイトの先頭バイトを区別しない
- * (先頭バイトの表は docs/plan.md の「msvcrt のマルチバイト」で入る)。 */
+ * 引用を終える。argv と文字を一つの塊に置き、引数の数を返す。マルチバイトの先頭バイトを区別しない。 */
 static void split(const char *text, char **argv, char *args, int *count, size_t *chars) {
     const char *p = text;
     int inquote;
@@ -236,20 +239,18 @@ void _initterm(Init *begin, Init *end) {
     }
 }
 
-typedef int(__cdecl *OnExit)(void);
-
 /* 関数を登録する。領域が取れなければ NULL。 */
 OnExit _onexit(OnExit function) {
     OnExit result = function;
     lock_number(EXIT_LOCK1);
     if (exit_count == exit_room) {
         size_t room = exit_room == 0 ? 32 : exit_room * 2;
-        Exit *grown = (Exit *)allocate(room * sizeof(Exit));
+        OnExit *grown = (OnExit *)allocate(room * sizeof(OnExit));
         if (grown == NULL) {
             result = NULL;
         } else {
             if (exits != NULL) {
-                memcpy(grown, exits, exit_count * sizeof(Exit));
+                memcpy(grown, exits, exit_count * sizeof(OnExit));
                 free(exits);
             }
             exits = grown;
@@ -257,20 +258,39 @@ OnExit _onexit(OnExit function) {
         }
     }
     if (result != NULL) {
-        exits[exit_count++] = (Exit)function;
+        exits[exit_count++] = function;
     }
     unlock_number(EXIT_LOCK1);
     return result;
 }
 
-int atexit(Exit function) {
-    return _onexit((OnExit)function) == NULL ? -1 : 0;
+int atexit(OnExit function) {
+    return _onexit(function) == NULL ? -1 : 0;
+}
+
+/* 呼ぶ側の DLL が持つ登録の表 (*begin から *end) の終わりに関数を足す。表は malloc の塊で、一つずつ広げる。領域が
+ * 取れなければ NULL で、表は変えない。 */
+OnExit __dllonexit(OnExit function, OnExit **begin, OnExit **end) {
+    OnExit result = NULL;
+    size_t count;
+    OnExit *grown;
+    lock_number(EXIT_LOCK1);
+    count = (size_t)(*end - *begin);
+    grown = (OnExit *)realloc(*begin, (count + 1) * sizeof(OnExit));
+    if (grown != NULL) {
+        grown[count] = function;
+        *begin = grown;
+        *end = grown + count + 1;
+        result = function;
+    }
+    unlock_number(EXIT_LOCK1);
+    return result;
 }
 
 /* 登録した関数を逆の順に一度ずつ呼ぶ (呼ぶ関数が登録した関数も呼ぶ)。 */
 static void run_exits(void) {
     for (;;) {
-        Exit function;
+        OnExit function;
         lock_number(EXIT_LOCK1);
         if (exit_count == 0) {
             unlock_number(EXIT_LOCK1);
@@ -319,6 +339,10 @@ static char *find_environ(const char *name) {
 /* 環境の錠 (ENV_LOCK) を取って探す。 */
 char *getenv(const char *name) {
     char *value;
+    if (name == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
     lock_number(ENV_LOCK);
     value = find_environ(name);
     unlock_number(ENV_LOCK);

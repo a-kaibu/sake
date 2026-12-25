@@ -4,7 +4,7 @@
 use kome::Resource;
 
 use crate::host::StorageError;
-use crate::mem::MemoryBroken;
+pub use sake_core::end::Broken;
 use crate::pe;
 
 /// ゲストの中で起きた、処理されなかった例外。
@@ -63,6 +63,13 @@ pub enum Unsupported {
         /// 命令の先頭から読めたバイト列。
         bytes: Vec<u8>,
     },
+    /// セグメントレジスタへの MOV (記述子の表を扱わない)。
+    Segment {
+        /// 命令のアドレス。
+        eip: u32,
+        /// 読み込もうとしたセレクタ。
+        selector: u16,
+    },
     /// 実装していない関数が呼ばれた。
     Import {
         /// モジュールの名前。
@@ -79,10 +86,26 @@ pub enum Unsupported {
     },
     /// 扱わない形の実行ファイル。
     Image(pe::Feature),
+    /// x64 の呼び出しの引数か答えを、32 ビットの関数との間で写せない。
+    Wide {
+        /// 関数の名前。
+        api: &'static str,
+        /// 写せない理由。
+        lost: sake_win64::types::Lost,
+    },
+    /// x64 のプログラムの例外。32 ビットの連なりのどのハンドラも受けなかった。
+    WideException(Exception),
+    /// x64 のプログラムが 4 GiB から先の番地に触れた (sake はそこに何も置かないので、Windows ではアクセス違反)。
+    WideAddress {
+        /// 命令の番地。
+        rip: u64,
+        /// 触れた番地。
+        addr: u64,
+    },
     /// 入口の無い実行ファイル。
     NoEntry,
     /// 再配置の情報が無く、望む基底へ置けない実行ファイル。
-    FixedBase(u32),
+    FixedBase(u64),
     /// 境界の入口の数を超える import。
     TooManyImports,
     /// カーネルと共有する読み出し専用の領域へのアクセス。
@@ -110,19 +133,16 @@ pub enum Unsupported {
     MachineFont(String),
 }
 
-/// ランタイム内部の障害。ゲストの結果にしてはならない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Broken {
-    /// kome が、互換層の誤りを示す失敗を返した。
-    Kernel(kome::Error),
-    /// メモリの経路の障害。
-    Memory(MemoryBroken),
-    /// 互換層の状態が食い違っている。
-    State(&'static str),
-    /// プロセスが終わったのに資源が残っている。
-    Leak,
-    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
-    Executor(&'static str),
+impl Unsupported {
+    /// 番地 `eip` の、初めの `len` バイトが読めた扱わない命令。
+    ///
+    /// # 契約
+    /// - 後: `bytes` の初めの `len` バイト (`len` が長さを超えれば全体) を持つ [`Unsupported::Instruction`] @test(sake::win64 an_unknown_instruction_is_named)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    pub(crate) fn instruction(eip: u32, bytes: &[u8], len: u8) -> Self {
+        Self::Instruction { eip, bytes: bytes.iter().copied().take(usize::from(len)).collect() }
+    }
 }
 
 /// 実行の終わり方。

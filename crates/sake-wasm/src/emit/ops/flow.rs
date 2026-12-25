@@ -5,7 +5,6 @@ use sake_cpu::inst::{AddrSize, FlagOp, LoopKind, Place, Seg, Target, Trap, Value
 use sake_cpu::{Flags, Reg, RegRef, Width};
 use wasm_encoder::Instruction;
 
-use super::PUSHAD;
 use crate::abi::{Code, Import, SCRATCH};
 use crate::emit::{Emit, Local};
 
@@ -40,46 +39,59 @@ pub(super) fn pop(e: &mut Emit, eip: u32, dst: Place) {
     e.commit();
 }
 
+/// PUSHAD・POPAD (`narrow` なら PUSHA・POPA) の、受け渡しの領域での一つのレジスタの幅。
+#[flux_rs::spec(fn(narrow: bool) -> u32[if narrow { 2 } else { 4 }])]
+const fn slot_bytes(narrow: bool) -> u32 {
+    if narrow { 2 } else { 4 }
+}
+
 /// # 契約
-/// - 後: PUSHAD の作用を書く: 命令の前の 8 つのレジスタを PUSHAD の順に積む (一つの書き込み) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: PUSHAD (`narrow` なら PUSHA) の作用を書く: 命令の前の 8 つのレジスタ (PUSHA は下の 16 ビット) を [`Reg::STACKED`] の順に積む (一つの書き込み) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
 ///
 /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
-pub(super) fn pushad(e: &mut Emit, eip: u32) {
+#[flux_rs::spec(fn(&mut Emit, bool, u32) -> ())]
+pub(super) fn pushad(e: &mut Emit, narrow: bool, eip: u32) {
+    let each = slot_bytes(narrow);
+    let len = each.saturating_mul(8);
     e.old_reg(Reg::Esp);
-    e.konst(32);
+    e.konst(len);
     e.op(Instruction::I32Sub);
     let esp = e.keep();
-    for (slot, reg) in (0u32..).zip(PUSHAD) {
+    for (slot, reg) in (0u32..).zip(Reg::STACKED) {
+        let at = SCRATCH.saturating_add(slot.saturating_mul(each));
         e.konst(0);
         e.old_reg(reg);
-        e.op(Instruction::I32Store(crate::emit::at(SCRATCH.saturating_add(slot.saturating_mul(4)), 2)));
+        e.op(if narrow { Instruction::I32Store16(crate::emit::at(at, 1)) } else { Instruction::I32Store(crate::emit::at(at, 2)) });
     }
-    e.block_transfer(Import::Store, esp, 32, eip);
+    e.block_transfer(Import::Store, esp, len, eip);
     e.set_reg(Reg::Esp, esp);
     e.commit();
 }
 
 /// # 契約
-/// - 後: POPAD の作用を書く: 8 つのレジスタを下ろす (ESP の値は捨てる) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 後: POPAD (`narrow` なら POPA) の作用を書く: 8 つのレジスタ (POPA は下の 16 ビットだけ) を下ろす (ESP の値は捨てる) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
 ///
 /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
-#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
-pub(super) fn popad(e: &mut Emit, eip: u32) {
+#[flux_rs::spec(fn(&mut Emit, bool, u32) -> ())]
+pub(super) fn popad(e: &mut Emit, narrow: bool, eip: u32) {
+    let each = slot_bytes(narrow);
+    let len = each.saturating_mul(8);
+    let width = if narrow { Width::W16 } else { Width::W32 };
     e.old_reg(Reg::Esp);
     let esp = e.keep();
-    e.block_transfer(Import::Load, esp, 32, eip);
-    for (slot, reg) in (0u32..).zip(PUSHAD) {
+    e.block_transfer(Import::Load, esp, len, eip);
+    for (slot, reg) in (0u32..).zip(Reg::STACKED) {
+        let at = SCRATCH.saturating_add(slot.saturating_mul(each));
         e.konst(0);
-        e.op(Instruction::I32Load(crate::emit::at(SCRATCH.saturating_add(slot.saturating_mul(4)), 2)));
+        e.op(if narrow { Instruction::I32Load16U(crate::emit::at(at, 1)) } else { Instruction::I32Load(crate::emit::at(at, 2)) });
         let value = e.keep();
-        e.set_reg(reg, value);
+        e.set_part(RegRef::low(width, reg), value);
     }
     // 積んであった ESP は捨てる。
     e.get(esp);
-    e.konst(32);
+    e.konst(len);
     e.op(Instruction::I32Add);
     let after = e.keep();
     e.set_reg(Reg::Esp, after);
@@ -315,6 +327,18 @@ pub(super) fn trap(e: &mut Emit, eip: u32, next: u32, trap: Trap) {
         e.exit(Code::Trap, next);
     }
     }
+}
+
+/// セグメントレジスタの MOV。セレクタは参照実行器の状態にあるので、命令の前で抜ける。
+///
+/// # 契約
+/// - 後: 参照実行器に `eip` の命令から任せて抜けるコードが出力の後ろに付いた @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+/// - 変える: e
+///
+/// 篩型で絞らない: 番地はどの値でも
+#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
+pub(super) fn segment(e: &mut Emit, eip: u32) {
+    e.exit(Code::Interpret, eip);
 }
 
 /// # 契約

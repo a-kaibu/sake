@@ -8,7 +8,7 @@ use wasm_encoder::{BlockType, CodeSection, Encode, Function, Instruction, MemArg
 use sake_wasm::body::Body;
 use sake_wasm::head::Head;
 
-use super::harness::{CODE, case};
+use super::harness::{CODE, case, x87_case};
 
 /// 即値 `offset`・`align`・記憶 `memory` の読み書きの即値。
 fn memarg(offset: u32, align: u32, memory: u32) -> MemArg {
@@ -60,12 +60,14 @@ proptest! {
 /// 本体から作る code section を続けたものと同じ。
 #[test]
 fn a_block_module_is_the_head_and_a_code_section_like_wasm_encoder() {
-    let head = Head::new(sake_wasm::head::Imports::Memory);
+    let heads = [Head::new(sake_wasm::head::Imports::Memory), Head::new(sake_wasm::head::Imports::Float)];
     let mut modules = 0u32;
-    for seed in 0..300u64 {
-        let mut ram = case(seed, 1usize.wrapping_add(usize::try_from(seed % 40).unwrap()), false).ram;
+    for seed in 0..600u64 {
+        let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
+        let head = &heads[usize::from(seed % 4 == 3)];
+        let mut ram = if seed % 4 < 2 { case(seed, count, false) } else { x87_case(seed, count) }.ram;
         let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE, None, BlockLimit::MAX));
-        let Some(wasm) = sake_wasm::tier::module(&head, &block) else { continue };
+        let Some(wasm) = sake_wasm::tier::module(head, &block) else { continue };
         assert!(wasm.starts_with(head.bytes()), "種 {seed}");
         let mut code = CodeSection::new();
         for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
@@ -99,5 +101,5 @@ fn a_block_module_is_the_head_and_a_code_section_like_wasm_encoder() {
         assert!(wasm == expected, "種 {seed}");
         modules = modules.wrapping_add(1);
     }
-    assert!(modules > 200, "module が {modules} 個");
+    assert!(modules > 400, "module が {modules} 個");
 }

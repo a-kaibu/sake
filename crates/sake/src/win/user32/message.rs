@@ -18,7 +18,6 @@ impl TickCount {
     ///
     /// 篩型で絞らない: 時刻はどの値でも (時計の格子へ切り捨てるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Instant) -> TickCount)]
     pub const fn at(now: Instant) -> TickCount {
         let [b0, b1, b2, b3, ..] = crate::win::winmm::timer::tick_count_millis(now).to_le_bytes();
         TickCount(u32::from_le_bytes([b0, b1, b2, b3]))
@@ -31,7 +30,6 @@ impl TickCount {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストが書く)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> TickCount)]
     pub const fn from_guest(word: u32) -> TickCount {
         TickCount(word)
     }
@@ -43,7 +41,6 @@ impl TickCount {
     ///
     /// 篩型で絞らない: 語はどの値でも
     #[must_use]
-    #[flux_rs::spec(fn(TickCount) -> u32)]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -77,7 +74,6 @@ impl Message {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; _])]
     pub fn to_bytes(self) -> [u8; Message::LEN] {
         let mut out = [0u8; Message::LEN];
         let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time.get(), self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
@@ -94,7 +90,6 @@ impl Message {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&[u8; _]) -> Message)]
     pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
         let mut words = [0u32; 7];
         for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
@@ -102,6 +97,23 @@ impl Message {
         }
         let [hwnd, message, wparam, lparam, time, x, y] = words;
         Message { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
+    }
+}
+
+/// 番号の範囲 `(first, last)` が `message` を選ぶか。
+///
+/// # 契約
+/// - 後: 上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(exhaustive_message_ranges)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[must_use]
+pub const fn in_range((first, last): (u32, u32), message: u32) -> bool {
+    if last == 0 {
+        first <= message
+    } else if first > last {
+        message < last || first < message
+    } else {
+        first <= message && message <= last
     }
 }
 
@@ -133,7 +145,6 @@ impl Filter {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Target, u32, u32) -> Filter)]
     pub const fn new(target: Target, first: u32, last: u32) -> Filter {
         Filter { target, range: if first == 0 && last == 0 { None } else { Some((first, last)) } }
     }
@@ -145,7 +156,6 @@ impl Filter {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> bool)]
     pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
         let target = match self.target {
             Target::Any => true,
@@ -154,9 +164,7 @@ impl Filter {
         };
         let range = match self.range {
             None => true,
-            Some((first, 0)) => first <= message,
-            Some((first, last)) if first > last => message < last || first < message,
-            Some((first, last)) => first <= message && message <= last,
+            Some(range) => in_range(range, message),
         };
         target && range
     }

@@ -14,7 +14,6 @@ impl Usage {
     ///
     /// 篩型で絞らない: 数はどの値でも (上限で止まる足し算だけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Self)]
     pub const fn created(self) -> Usage {
         Usage(if self.0 == 0 { 2 } else { self.0.saturating_add(1) })
     }
@@ -26,7 +25,6 @@ impl Usage {
     ///
     /// 篩型で絞らない: 数はどの値でも (下限で止まる引き算だけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Self)]
     pub const fn closed(self) -> Usage {
         Usage(if self.0 > 1 { self.0.saturating_sub(1) } else { self.0 })
     }
@@ -38,12 +36,11 @@ impl Usage {
     ///
     /// 篩型で絞らない: 数はどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn alive(self) -> bool {
         self.0 > 1
     }
 
-    /// 一度でも作ったか (IDI_APPLICATION のアイコンのクラスの最初の CreateWindowExA だけが最後のエラーを ERROR_INVALID_HANDLE に
+    /// 一度でも作ったか (Windows の共有のアイコンのクラスの最初の CreateWindowExA だけが最後のエラーを ERROR_INVALID_HANDLE に
     /// する。guest/ownedpop.golden)。
     ///
     /// # 契約
@@ -51,7 +48,6 @@ impl Usage {
     ///
     /// 篩型で絞らない: 数はどの値でも (比べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> bool)]
     pub const fn ever(self) -> bool {
         self.0 != 0
     }

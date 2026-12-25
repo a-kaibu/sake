@@ -111,6 +111,20 @@ impl Pending {
         self.0.insert(index, (at, event));
     }
 
+    /// 画面の座標 `at` を左のボタンで、時刻 `press` に押して時刻 `release` に離す入力を足す。
+    ///
+    /// # 契約
+    /// - 後: 時刻 `press` の移動と押し、時刻 `release` の離しを足す @test(sake-host-native::bench bench::a_wait_line_clicks_after_its_delay_at_the_client_point)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (入力へ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, (i32, i32), Instant, Instant))]
+    pub fn click(&mut self, (x, y): (i32, i32), press: Instant, release: Instant) {
+        self.add(press, InputEvent::Move { x, y });
+        self.add(press, InputEvent::Button { button: Button::Left, down: true });
+        self.add(release, InputEvent::Button { button: Button::Left, down: false });
+    }
+
     /// 時刻 `now` までに届いた一番早い入力を取り出す。
     ///
     /// # 契約
@@ -144,7 +158,6 @@ impl Pending {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.0.len()
     }

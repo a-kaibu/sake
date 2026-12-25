@@ -38,11 +38,12 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
+    let text = super::super::wintext::title(ctx, &text)?;
     let alone = !ctx.dll().windows.values().any(|window| window.thread == at.thread);
     if !ctx.dll_mut().local.metrics.first(API)? && !alone {
         return Err(unsupported(API, User32Case::TopStaticAmongWindows));
     }
-    let insets = super::super::frame::insets(API, placement.style, placement.ex_style, false)?;
+    let insets = super::super::frame::insets(API, super::super::frame::era(API, ctx.core())?, placement.style, placement.ex_style, false)?;
     let window = super::super::frame::track(placement.rect, &super::super::frame::min_max(ctx.dll().desktop.screen, insets)).ok_or(state("MINMAXINFO の大きさ"))?;
     let shape = super::super::dialog::Shape {
         class: SystemClass::Static, style: placement.style, ex_style: placement.ex_style, window, client: insets.client(window), text,

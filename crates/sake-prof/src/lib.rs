@@ -23,6 +23,7 @@ pub mod flame;
 pub mod mirror;
 pub mod page;
 pub mod report;
+mod shots;
 pub mod summary;
 pub mod triage;
 

@@ -1,0 +1,17 @@
+wsprintfw: start
+trial.name count=0x00000007 error=0x000004d2 units=<0x00003055><0x00003051>_head kept=0x00000001
+trial.number count=0x00000007 error=0x000004d2 units=voice07 kept=0x00000001
+trial.number3 count=0x00000008 error=0x000004d2 units=voice123 kept=0x00000001
+trial.path count=0x0000000c error=0x000004d2 units=C:\<0x00004f53><0x00009a13><0x00007248>\a.bsa kept=0x00000001
+int count=0x00000011 error=0x000004d2 units=-12|34|4294967295 kept=0x00000001
+width count=0x0000001d error=0x000004d2 units=[<0x00000020><0x00000020><0x00000020>42][42<0x00000020><0x00000020><0x00000020>][00042][+d][<0x00000020>d] kept=0x00000001
+hex count=0x00000025 error=0x000004d2 units=beef|BEEF|00000ABC|0x1f|0X1F|ffffffff kept=0x00000001
+text count=0x0000001b error=0x000004d2 units=hello|hel|<0x00000020><0x00000020><0x00000020>abc|abc<0x00000020><0x00000020><0x00000020>|Z|% kept=0x00000001
+wide count=0x0000000a error=0x000004d2 units=<0x00003055>|<0x00003055>|<0x00000020><0x00000020><0x00003055><0x00003051>|<0x00007248> kept=0x00000001
+null count=0x00000002 error=0x000004d2 units=[] kept=0x00000001
+long count=0x0000000d error=0x000004d2 units=-5|7|-3|65535 kept=0x00000001
+unknown count=0x00000008 error=0x000004d2 units=[q][][<0x00003055>] kept=0x00000001
+empty count=0x00000000 error=0x000004d2 units= kept=0x00000001
+metrics=0x00000001
+metrics.error=0x00000000
+wsprintfw: end

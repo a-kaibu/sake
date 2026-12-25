@@ -1,23 +1,25 @@
 //! フィルタグラフ (CLSID_FilterGraph) のオブジェクトと、その IUnknown の方法。
 //!
-//! 全て Windows 実機 (guest/comgraph.golden) で測った。
-//! - IGraphBuilder と IFilterGraph は一つのポインタで、IMediaControl と IUnknown はそれぞれ別のポインタ。参照の数はどのポインタ
-//!   からも同じ一つを数える。
+//! 全て Windows 実機 (guest/comgraph.golden・graphmidi.golden) で測った。
+//! - IGraphBuilder と IFilterGraph、IMediaEvent と IMediaEventEx はそれぞれ一つのポインタで、IMediaControl・IBasicAudio・IUnknown は
+//!   それぞれ別のポインタ。参照の数はどのポインタからも同じ一つを数える。
 //! - QueryInterface と、参照の残る Release は最後のエラーを変えない。最後の Release は最後のエラーを 0 にする。
 //!
-//! 他の方法は、呼ばれたら実装していない import として止まる。
+//! 音楽を鳴らす方法は [`super::music`]。他の方法は、呼ばれたら実装していない import として止まる。
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::ComObject;
 use crate::win::cases::QuartzCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
 use crate::win::ole32::shared::Dropped;
 
-use super::Quartz;
+use super::{Quartz, music};
+use super::music::{Graph, get_balance, get_state, get_volume, pause, put_balance, put_volume, render_file, run, stop, wait_for_completion};
 
 #[cfg(kani)]
 mod proofs;
@@ -33,6 +35,14 @@ const IID_IFILTERGRAPH: [u8; 16] = guid(0x56A8_689F, 0x0AD4, 0x11CE, TAIL);
 const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A8_68A9, 0x0AD4, 0x11CE, TAIL);
 /// IID_IMediaControl。
 const IID_IMEDIACONTROL: [u8; 16] = guid(0x56A8_68B1, 0x0AD4, 0x11CE, TAIL);
+/// IID_IMediaEvent。
+const IID_IMEDIAEVENT: [u8; 16] = guid(0x56A8_68B6, 0x0AD4, 0x11CE, TAIL);
+/// IID_IMediaEventEx。
+const IID_IMEDIAEVENTEX: [u8; 16] = guid(0x56A8_68C0, 0x0AD4, 0x11CE, TAIL);
+/// IID_IBasicAudio。
+const IID_IBASICAUDIO: [u8; 16] = guid(0x56A8_68B3, 0x0AD4, 0x11CE, TAIL);
+/// IID_IDispatch (フィルタグラフが答えないと測った IID)。
+const IID_IDISPATCH: [u8; 16] = guid(0x0002_0400, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
 /// IID_IDirectSound (フィルタグラフが答えないと測った IID)。
 const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 
@@ -43,6 +53,10 @@ pub(super) enum Face {
     Builder,
     /// IMediaControl。
     Control,
+    /// IMediaEvent (と、表の頭が同じ IMediaEventEx)。
+    Event,
+    /// IBasicAudio。
+    Audio,
     /// IUnknown。
     Unknown,
 }
@@ -60,51 +74,46 @@ enum Wanted {
 ///
 /// # 契約
 /// - 拒む: 測っていない IID は `UnmeasuredInterface` (実機のフィルタグラフは sake の表に無いインターフェイスも持つ)
-/// - 後: IGraphBuilder と IFilterGraph は `Builder`、IMediaControl は `Control`、IUnknown は `Unknown` の面。IDirectSound は `Refused` @test(sake::guests comgraph::the_default_host_matches_windows) @kani(quartz_wanted)
+/// - 後: IGraphBuilder と IFilterGraph は `Builder`、IMediaControl は `Control`、IMediaEvent と IMediaEventEx は `Event`、IBasicAudio は `Audio`、IUnknown は `Unknown` の面。IDirectSound と IDispatch は `Refused` @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::guests graphmidi::the_default_host_matches_windows) @kani(quartz_wanted)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn([u8; 16]) -> Result<Wanted, QuartzCase>)]
 const fn wanted(iid: [u8; 16]) -> Result<Wanted, QuartzCase> {
     match iid {
         IID_IGRAPHBUILDER | IID_IFILTERGRAPH => Ok(Wanted::Face(Face::Builder)),
         IID_IMEDIACONTROL => Ok(Wanted::Face(Face::Control)),
+        IID_IMEDIAEVENT | IID_IMEDIAEVENTEX => Ok(Wanted::Face(Face::Event)),
+        IID_IBASICAUDIO => Ok(Wanted::Face(Face::Audio)),
         IID_IUNKNOWN => Ok(Wanted::Face(Face::Unknown)),
-        IID_IDIRECTSOUND => Ok(Wanted::Refused),
+        IID_IDIRECTSOUND | IID_IDISPATCH => Ok(Wanted::Refused),
         _ => Err(QuartzCase::UnmeasuredInterface),
     }
 }
 
 /// `face` の仮想関数の表。
-///
-/// # 契約
-/// - 後: 面ごとの表
 const fn interface(face: Face) -> &'static Interface {
     match face {
         Face::Builder => &IGRAPHBUILDER,
         Face::Control => &IMEDIACONTROL,
+        Face::Event => &IMEDIAEVENT,
+        Face::Audio => &IBASICAUDIO,
         Face::Unknown => &FILTERGRAPH_UNKNOWN,
     }
 }
 
-/// CoCreateInstance の作り手: 新しいフィルタグラフの `iid` のポインタ。
+/// 新しいフィルタグラフの IGraphBuilder (ゲストの quartz.dll が音楽のために作る)。
 ///
 /// # 契約
-/// - 拒む: フィルタグラフが答えない IID なら `None` で、何も作らない。測っていない IID と、作れない COM の区画なら `End`
-/// - 後: 参照 1 の新しいフィルタグラフの、`iid` の面のポインタ @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 拒む: 作れない COM の区画なら `End`
+/// - 後: 参照 1 の新しいフィルタグラフの IGraphBuilder @test(sake::guests graphmidi::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる
 ///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    match wanted(iid).map_err(|case| unsupported(api, case))? {
-        Wanted::Refused => Ok(None),
-        Wanted::Face(face) => {
-            let addr = ctx.com_object(interface(face))?;
-            ctx.dll_mut().graphs.insert(face, addr, ());
-            Ok(Some(addr))
-        }
-    }
+/// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn(&mut Ctx<Quartz>) -> Result<u32, End>)]
+pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
+    let addr = ctx.com_object(interface(Face::Builder))?;
+    ctx.dll_mut().graphs.insert(Face::Builder, addr, Graph::default());
+    Ok(addr)
 }
 
 /// IUnknown::QueryInterface。
@@ -116,10 +125,10 @@ pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str,
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32, Va, Va)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IFilterGraph::QueryInterface";
-    ctx.dll().graphs.kind(this).ok_or(unsupported(API, QuartzCase::NotGraph))?;
+    ctx.dll().graphs.kind(this.0).ok_or(unsupported(API, QuartzCase::NotGraph))?;
     if iid.get() == 0 || out.get() == 0 {
         return Err(unsupported(API, QuartzCase::NullInterfaceOut));
     }
@@ -130,14 +139,14 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va
     let (addr, answer) = match wanted(iid).map_err(|case| unsupported(API, case))? {
         Wanted::Refused => (0, E_NOINTERFACE),
         Wanted::Face(face) => {
-            let addr = if let Some(addr) = ctx.dll().graphs.face(this, face) {
+            let addr = if let Some(addr) = ctx.dll().graphs.face(this.0, face) {
                 addr
             } else {
                 let addr = ctx.com_object(interface(face))?;
-                ctx.dll_mut().graphs.add_face(this, face, addr)?;
+                ctx.dll_mut().graphs.add_face(this.0, face, addr)?;
                 addr
             };
-            ctx.dll_mut().graphs.add_ref(this, unsupported(API, QuartzCase::NotGraph))?;
+            ctx.dll_mut().graphs.add_ref(this.0, unsupported(API, QuartzCase::NotGraph))?;
             (addr, S_OK)
         }
     };
@@ -156,9 +165,9 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (u32, Va, Va
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
-    let refs = ctx.dll_mut().graphs.add_ref(this, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let refs = ctx.dll_mut().graphs.add_ref(this.0, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
     Ok(Reply::Return(refs))
 }
 
@@ -166,16 +175,20 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End>
 ///
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら全ての面のポインタを空け、最後のエラーを 0 にする @test(sake::guests comgraph::the_default_host_matches_windows)
+/// - 後: 参照を一つ減らし、減らした後の数。0 なら鳴っている音楽を止め、全ての面のポインタを空け、最後のエラーを 0 にする @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — フィルタグラフを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Quartz>, (u32,)) -> Result<Reply, End>)]
-fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End> {
-    match ctx.dll_mut().graphs.release(this).ok_or(unsupported("IFilterGraph::Release", QuartzCase::NotGraph))? {
+#[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
+fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let graph = ctx.dll().graphs.kind(this.0);
+    match ctx.dll_mut().graphs.release(this.0).ok_or(unsupported("IFilterGraph::Release", QuartzCase::NotGraph))? {
         Dropped::Left(left) => Ok(Reply::Return(left)),
         Dropped::Last(faces) => {
+            if let Some(graph) = graph {
+                music::forget(ctx, graph);
+            }
             for face in faces {
                 ctx.free_com_object(face)?;
             }
@@ -203,7 +216,7 @@ pub static IGRAPHBUILDER: Interface = Interface {
         Slot::Missing("IFilterGraph::SetDefaultSyncSource"),
         Slot::Missing("IGraphBuilder::Connect"),
         Slot::Missing("IGraphBuilder::Render"),
-        Slot::Missing("IGraphBuilder::RenderFile"),
+        Slot::Api(api!(Quartz, "IGraphBuilder::RenderFile", render_file)),
         Slot::Missing("IGraphBuilder::AddSourceFilter"),
         Slot::Missing("IGraphBuilder::SetLogFile"),
         Slot::Missing("IGraphBuilder::Abort"),
@@ -223,15 +236,58 @@ pub static IMEDIACONTROL: Interface = Interface {
         Slot::Missing("IMediaControl::GetTypeInfo"),
         Slot::Missing("IMediaControl::GetIDsOfNames"),
         Slot::Missing("IMediaControl::Invoke"),
-        Slot::Missing("IMediaControl::Run"),
-        Slot::Missing("IMediaControl::Pause"),
-        Slot::Missing("IMediaControl::Stop"),
-        Slot::Missing("IMediaControl::GetState"),
+        Slot::Api(api!(Quartz, "IMediaControl::Run", run)),
+        Slot::Api(api!(Quartz, "IMediaControl::Pause", pause)),
+        Slot::Api(api!(Quartz, "IMediaControl::Stop", stop)),
+        Slot::Api(api!(Quartz, "IMediaControl::GetState", get_state)),
         Slot::Missing("IMediaControl::RenderFile"),
         Slot::Missing("IMediaControl::AddSourceFilter"),
         Slot::Missing("IMediaControl::get_FilterCollection"),
         Slot::Missing("IMediaControl::get_RegFilterCollection"),
         Slot::Missing("IMediaControl::StopWhenReady"),
+    ],
+};
+
+/// IMediaEvent (頭は IDispatch) と、その後ろに続く IMediaEventEx。並びは control.h の宣言の順。
+pub static IMEDIAEVENT: Interface = Interface {
+    module: crate::win::api::Dll::Quartz,
+    name: "IMediaEvent",
+    slots: &[
+        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
+        Slot::Missing("IMediaEvent::GetTypeInfoCount"),
+        Slot::Missing("IMediaEvent::GetTypeInfo"),
+        Slot::Missing("IMediaEvent::GetIDsOfNames"),
+        Slot::Missing("IMediaEvent::Invoke"),
+        Slot::Missing("IMediaEvent::GetEventHandle"),
+        Slot::Missing("IMediaEvent::GetEvent"),
+        Slot::Api(api!(Quartz, "IMediaEvent::WaitForCompletion", wait_for_completion)),
+        Slot::Missing("IMediaEvent::CancelDefaultHandling"),
+        Slot::Missing("IMediaEvent::RestoreDefaultHandling"),
+        Slot::Missing("IMediaEvent::FreeEventParams"),
+        Slot::Missing("IMediaEvent::SetNotifyWindow"),
+        Slot::Missing("IMediaEvent::SetNotifyFlags"),
+        Slot::Missing("IMediaEvent::GetNotifyFlags"),
+    ],
+};
+
+/// IBasicAudio (頭は IDispatch)。並びは control.h の宣言の順。
+pub static IBASICAUDIO: Interface = Interface {
+    module: crate::win::api::Dll::Quartz,
+    name: "IBasicAudio",
+    slots: &[
+        Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
+        Slot::Api(api!(Quartz, "IFilterGraph::AddRef", add_ref)),
+        Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
+        Slot::Missing("IBasicAudio::GetTypeInfoCount"),
+        Slot::Missing("IBasicAudio::GetTypeInfo"),
+        Slot::Missing("IBasicAudio::GetIDsOfNames"),
+        Slot::Missing("IBasicAudio::Invoke"),
+        Slot::Api(api!(Quartz, "IBasicAudio::put_Volume", put_volume)),
+        Slot::Api(api!(Quartz, "IBasicAudio::get_Volume", get_volume)),
+        Slot::Api(api!(Quartz, "IBasicAudio::put_Balance", put_balance)),
+        Slot::Api(api!(Quartz, "IBasicAudio::get_Balance", get_balance)),
     ],
 };
 

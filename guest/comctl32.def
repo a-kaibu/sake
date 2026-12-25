@@ -1,10 +1,27 @@
 LIBRARY comctl32.dll
 EXPORTS
+CreatePropertySheetPage@4
+CreatePropertySheetPageA@4
+CreatePropertySheetPageW@4
+DestroyPropertySheetPage@4
+FlatSB_GetScrollPos@8
+FlatSB_SetScrollInfo@16
+FlatSB_SetScrollProp@16
+ImageList_Add@12
+ImageList_Create@20
 ImageList_Destroy@4
+ImageList_Draw@24
+ImageList_DrawEx@40
 ImageList_GetBkColor@4
 ImageList_GetIconSize@12
 ImageList_GetImageCount@4
 ImageList_GetImageInfo@12
 ImageList_Read@4
+ImageList_Remove@8
+ImageList_ReplaceIcon@12
+ImageList_SetBkColor@8
+ImageList_SetIconSize@12
 InitCommonControls@0
 InitCommonControlsEx@4
+InitializeFlatSB@4
+_TrackMouseEvent@4

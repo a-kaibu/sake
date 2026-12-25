@@ -6,7 +6,7 @@
 //! - 入口で、ブロックが前提にする形 (読む欄が埋まり、積む先が空き) と、読む欄の値が倍精度で正確に表せること (0 か、
 //!   指数が倍精度の正規化数の範囲で仮数の下位 11 ビットが 0)、PM を隠していて待っている例外が無いことを確かめる
 //!   ([`flush`] の入口)。成り立たなければ、周の最初の x87 の命令の前で参照実行器へ抜ける。
-//! - 計算は、精度が 53 ビットで最も近い値への丸めで、PE が既に立っているときだけ ([`Locals::arith_ok`])。結果が
+//! - 計算は、精度がブロックの形 ([`Form::Native`]) の 53 ビットか 24 ビットで最も近い値への丸めで、PE が既に立っているときだけ ([`Locals::arith_ok`])。結果が
 //!   正規化数 (最小の正規化数より大きい) か正確な 0 でなければ命令の前で抜ける (倍精度と 53 ビットの精度の 80 ビットの
 //!   丸めが一致する範囲)。C1 (切り上げたか) は計算せず、演算と値を残し、ホストが作る ([`sake_cpu::fpu::LazyC1`])。
 //! - スタックの誤り (空きを読む、埋まった所へ積む) は翻訳のときに分かるので、その命令の前で必ず抜ける。
@@ -15,12 +15,41 @@
 //!   局所変数 (home) に写す。
 
 mod flush;
+mod locals;
 
-pub(super) use self::flush::{I32_LOCALS, I64_LOCALS, Locals, State};
+pub(super) use self::flush::State;
+pub(super) use self::locals::{I32_LOCALS, I64_LOCALS, Locals};
 
 use sake_cpu::fpu::LazyC1;
+use sake_cpu::f80::Function;
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::x87::{Operand, Real, Unary, X87};
 use sake_ssa::ir::{Block, Effect, Moves, Unit};
+
+/// レジスタの値の持ち方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Form {
+    /// f64 の局所変数。制御語の精度がこの大きさ (倍精度は 53 ビット、単精度は 24 ビット) のときだけ計算する。
+    Native(Size),
+    /// 80 ビットの値: 仮数の i64 と、符号・指数の i32 の局所変数の組 ([`Locals::exponent`])。丸めの要る計算は `env.float`
+    /// (この番号の関数) に任せる。
+    Extended(u32),
+}
+
+impl Form {
+    /// 頭 `head` が `env.float` を import するなら Extended、しなければ精度 `native` の Native。
+    pub(super) const fn of(head: &crate::head::Head, native: Size) -> Form {
+        match head.float() {
+            Some(float) => Form::Extended(float),
+            None => Form::Native(native),
+        }
+    }
+
+    /// 80 ビットの形か。
+    pub(super) const fn extended(self) -> bool {
+        matches!(self, Form::Extended(_))
+    }
+}
 
 /// 相対の欄の埋まり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,11 +91,7 @@ pub(super) enum C1 {
     },
 }
 
-/// # 契約
-/// - 後: 相手 `operand` がメモリなら 1、ST(i) なら 0
-///
-/// 篩型で絞らない: 答えは 0 か 1 の定数
-#[flux_rs::spec(fn(Operand) -> u32)]
+/// 相手 `operand` がメモリなら 1、ST(i) なら 0。
 const fn memory(operand: Operand) -> u32 {
     match operand {
         Operand::St(_) => 0,
@@ -87,11 +112,7 @@ pub(super) struct Needs {
     pub(super) written: u8,
 }
 
-/// # 契約
-/// - 後: 相対の欄 `slot` のビット
-///
-/// 篩型で絞らない: 欄は 8 を法として扱う (& 7 で絞る)
-#[flux_rs::spec(fn(usize) -> u8)]
+/// 相対の欄 `slot` のビット。
 const fn bit(slot: usize) -> u8 {
     1u8 << (slot & 7)
 }
@@ -118,12 +139,6 @@ impl Track {
     pub(super) const START: Track = Track { off: 0, fill: [Fill::Entry; 8], value: [None; 8], c1: C1::Entry, ip: None, dead: false };
 
     /// ST(`i`) の相対の欄。
-    ///
-    /// # 契約
-    /// - 後: (off + i) mod 8
-    ///
-    /// 篩型で絞らない: 欄は 8 を法として扱う (& 7 で絞る)
-    #[flux_rs::spec(fn(&Self, u8) -> usize)]
     pub(super) fn slot(&self, i: u8) -> usize {
         usize::from(self.off.wrapping_add(i) & 7)
     }
@@ -173,13 +188,6 @@ impl Track {
     }
 
     /// 相対の欄 `slot` を読む (入口のままなら、入口で埋まって値を読むことを前提にする)。
-    ///
-    /// # 契約
-    /// - 拒む: 空きなら偽
-    /// - 後: 入口のままなら needs.full・loaded に足して埋まっている、とする
-    /// - 変える: self.fill, needs
-    ///
-    /// 篩型で絞らない: 欄の番号はどの値でも (配列の get で読む)
     #[flux_rs::spec(fn(&mut Self, usize, &mut Needs) -> bool)]
     fn read(&mut self, slot: usize, needs: &mut Needs) -> bool {
         match self.fill.get(slot).copied() {
@@ -194,11 +202,7 @@ impl Track {
         }
     }
 
-    /// # 契約
-    /// - 後: 相対の欄 `slot` の埋まり方を `fill` にする
-    /// - 変える: self.fill
-    ///
-    /// 篩型で絞らない: 欄の番号はどの値でも (配列の get_mut で書く)
+    /// 相対の欄 `slot` の埋まり方を `fill` にする。
     #[flux_rs::spec(fn(&mut Self, usize, Fill) -> ())]
     fn set(&mut self, slot: usize, fill: Fill) {
         if let Some(at) = self.fill.get_mut(slot) {
@@ -214,15 +218,15 @@ pub(super) enum SetsC1 {
     Kept,
     /// 0 にする。
     Zero,
-    /// 丸めが切り上げたか (遅延する)。
+    /// 計算が決める: 丸めが切り上げたか (倍精度の形では遅延する)、余りの商のビット、FXAM の符号。
     Rounded,
 }
 
 /// # 契約
-/// - 後: 速い経路の命令 `op` (スタックの誤りも隠していない例外も無い) が C1 をどうするか: FCOMI の形・FCMOVcc・状態語と制御語の命令・FWAIT・FNOP は変えない。丸める命令 (四則・平方根・FRNDINT・FST m32・FIST) は切り上げたか (FST m64 は正確なので 0)。他は 0 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+/// - 後: 速い経路の命令 `op` (スタックの誤りも隠していない例外も無い) が C1 をどうするか: FCOMI の形・FCMOVcc・状態語と制御語の命令・FWAIT・FNOP は変えない。丸める命令 (四則・平方根・FRNDINT・FST m32・FIST・三角関数・対数・べき乗・FSCALE) は切り上げたか (倍精度の形の FST m64 は正確なので 0)、余りは商のビット、FXAM は符号。他は 0 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 pub(super) const fn sets_c1(op: X87) -> SetsC1 {
     match op {
-        X87::Arith { .. } | X87::ArithTo { .. } | X87::Unary(Unary::Sqrt | Unary::Round) | X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(..), .. } => SetsC1::Rounded,
+        X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Remainder { .. } | X87::Arith { .. } | X87::ArithTo { .. } | X87::Unary(Unary::Sqrt | Unary::Round) | X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(..), .. } => SetsC1::Rounded,
         X87::Load(_)
         | X87::Constant(_)
         | X87::Store { .. }
@@ -231,12 +235,7 @@ pub(super) const fn sets_c1(op: X87) -> SetsC1 {
         | X87::Test
         | X87::Unary(Unary::Negate | Unary::Abs)
         | X87::Exchange(_)
-        | X87::Examine
-        | X87::Trig(_)
-        | X87::Math(_)
-        | X87::Scale
         | X87::Extract
-        | X87::Remainder { .. }
         | X87::Free { .. }
         | X87::IncrementTop
         | X87::DecrementTop => SetsC1::Zero,
@@ -258,12 +257,6 @@ pub(super) const fn sets_c1(op: X87) -> SetsC1 {
 }
 
 /// 命令が作る新しい値の局所変数の数 (f64、丸めの方向を置く i32)。
-///
-/// # 契約
-/// - 後: 速い経路の命令 `op` が使う新しい f64 の局所変数 (積む値・結果・メモリの相手・FIST の丸めた値) と i32 の局所変数 (FIST・FRNDINT の RC) の数
-///
-/// 篩型で絞らない: 局所変数の数は形ごとの定数
-#[flux_rs::spec(fn(X87) -> (u32, u32))]
 pub(super) const fn fresh(op: X87) -> (u32, u32) {
     match op {
         X87::Load(Operand::St(_))
@@ -277,11 +270,6 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
         | X87::Wait
         | X87::Nop
         | X87::Examine
-        | X87::Trig(_)
-        | X87::Math(_)
-        | X87::Scale
-        | X87::Extract
-        | X87::Remainder { .. }
         | X87::Free { .. }
         | X87::IncrementTop
         | X87::DecrementTop
@@ -292,7 +280,8 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
         | X87::Init
         | X87::ClearExceptions
         | X87::Legacy => (0, 0),
-        X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) | X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
+        X87::Trig(Function::SinCos | Function::Tan) | X87::Extract => (2, 0),
+        X87::Trig(Function::Sin | Function::Cos) | X87::Math(_) | X87::Scale | X87::Remainder { .. } | X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) | X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
         X87::Unary(Unary::Round) | X87::Store { dst: Operand::Int(..), truncate: false, .. } => (1, 1),
         X87::Arith { op: _, src } => (memory(src).saturating_add(1), 0),
         X87::Compare { src, .. } => (memory(src), 0),
@@ -300,9 +289,16 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
     }
 }
 
+/// 80 ビットの形で、命令が作る新しい値の組の数。
+const fn fresh_extended(op: X87) -> u32 {
+    if matches!(op, X87::Store { .. }) { 0 } else { fresh(op).0 }
+}
+
 /// ブロックの x87 の見通し (翻訳の前に一度、作用を順に見て作る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Plan {
+    /// 値の持ち方。
+    pub(super) form: Form,
     /// x87 の作用があるか (無ければ何も作らない)。
     pub(super) any: bool,
     /// 入口の形の前提と触れる欄。
@@ -327,8 +323,8 @@ pub(super) struct Plan {
 ///
 /// # 契約
 /// - 後: 作用を順に Track::apply で追った入口の形の前提・書く欄・周の終わりの状態・局所変数の数。スタックの誤りか遅延した C1 の FNSTSW で必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 のとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-pub(super) fn plan(block: &Block, loops: bool, mmx: bool) -> Plan {
-    let mut plan = Plan { any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
+pub(super) fn plan(block: &Block, loops: bool, mmx: bool, form: Form) -> Plan {
+    let mut plan = Plan { form, any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
     // C1 が丸めた命令に遅延しているか (周の入口では状態の記憶の番号で、FNSTSW は番号を見て抜ける)。
     let mut lazy_c1 = false;
     for effect in &block.effects {
@@ -343,13 +339,19 @@ pub(super) fn plan(block: &Block, loops: bool, mmx: bool) -> Plan {
             continue;
         }
         let op = lifted.get();
+        // 80 ビットの値になる命令は、倍精度の形では必ず抜ける。
+        if lifted.wide() && !form.extended() {
+            plan.end.dead = true;
+            plan.loopable = false;
+            continue;
+        }
         // FNSTSW は、C1 が前の命令の丸めに遅延していれば必ず抜ける (calc.rs の x87_status_word)。
         if !plan.end.apply(lifted.moves(), loops, &mut plan.needs) || (lazy_c1 && matches!(op, X87::StoreStatus(_))) {
             plan.end.dead = true;
             plan.loopable = false;
             continue;
         }
-        let (values, rcs) = fresh(op);
+        let (values, rcs) = if form.extended() { (fresh_extended(op), 0) } else { fresh(op) };
         plan.values = plan.values.saturating_add(values);
         plan.rcs = plan.rcs.saturating_add(rcs);
         match sets_c1(op) {
@@ -360,10 +362,10 @@ pub(super) fn plan(block: &Block, loops: bool, mmx: bool) -> Plan {
             }
             SetsC1::Rounded => {
                 plan.status = true;
-                lazy_c1 = true;
+                lazy_c1 = !form.extended();
             }
         }
-        plan.status |= matches!(op, X87::Compare { .. } | X87::Test);
+        plan.status |= matches!(op, X87::Compare { .. } | X87::Test | X87::ClearExceptions);
         if !op.control() {
             plan.end.ip = Some(step.at);
             plan.ip = true;

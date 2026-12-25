@@ -44,7 +44,7 @@ folder.fonts=0x00000000 error=0x00000000
 folder.common_appdata=0x00000000 error=0x00000000
  path=C:\ProgramData
 folder.common_documents=0x00000000 error=0x000003f0
- path=C:\Users\Public\Documents
+ path=<users>\Public\Documents
 folder.common_programs=0x00000000 error=0x000003f0
  path=C:\ProgramData\Microsoft\Windows\Start Menu\Programs
 folder.common_start_menu=0x00000000 error=0x000003f0
@@ -52,25 +52,25 @@ folder.common_start_menu=0x00000000 error=0x000003f0
 folder.common_startup=0x00000000 error=0x000003f0
  path=C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
 folder.common_desktop=0x00000000 error=0x000003f0
- path=C:\Users\Public\Desktop
+ path=<users>\Public\Desktop
 folder.common_templates=0x00000000 error=0x000003f0
  path=C:\ProgramData\Microsoft\Windows\Templates
 folder.personal=0x00000000 error=0x000003f0
- path=C:\Users\<user>\Documents
+ path=<users>\<user>\Documents
 folder.appdata=0x00000000 error=0x000003f0
- path=C:\Users\<user>\AppData\Roaming
+ path=<users>\<user>\AppData\Roaming
 folder.local_appdata=0x00000000 error=0x000003f0
- path=C:\Users\<user>\AppData\Local
+ path=<users>\<user>\AppData\Local
 folder.desktop=0x00000000 error=0x000003f0
- path=C:\Users\<user>\Desktop
+ path=<users>\<user>\Desktop
 folder.programs=0x00000000 error=0x000003f0
- path=C:\Users\<user>\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+ path=<users>\<user>\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
 folder.start_menu=0x00000000 error=0x000003f0
- path=C:\Users\<user>\AppData\Roaming\Microsoft\Windows\Start Menu
+ path=<users>\<user>\AppData\Roaming\Microsoft\Windows\Start Menu
 folder.profile=0x00000000 error=0x000003f0
- path=C:\Users\<user>
+ path=<users>\<user>
 folder.create_appdata=0x00000000 error=0x000000b7
- path=C:\Users\<user>\AppData\Roaming
+ path=<users>\<user>\AppData\Roaming
 folder.windows_default=0x00000000 error=0x00000000
  path=C:\Windows
 folder.windows_flags=0x00000000 error=0x000003f0

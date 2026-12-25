@@ -1,3 +1,50 @@
 LIBRARY oleaut32.dll
 EXPORTS
 OleLoadPicture@20 @418 NONAME
+SysAllocString@4 @2 NONAME
+SysAllocStringLen@8 @4 NONAME
+SysFreeString@4 @6 NONAME
+SafeArrayAccessData@8
+SafeArrayAllocData@4
+SafeArrayAllocDescriptor@8
+SafeArrayAllocDescriptorEx@12
+SafeArrayCopy@8
+SafeArrayCopyData@8
+SafeArrayCreate@12
+SafeArrayCreateEx@16
+SafeArrayCreateVector@12
+SafeArrayDestroy@4
+SafeArrayDestroyData@4
+SafeArrayDestroyDescriptor@4
+SafeArrayGetDim@4
+SafeArrayGetElement@12
+SafeArrayGetElemsize@4
+SafeArrayGetLBound@12
+SafeArrayGetUBound@12
+SafeArrayGetVartype@8
+SafeArrayLock@4
+SafeArrayPtrOfIndex@12
+SafeArrayPutElement@12
+SafeArrayRedim@8
+SafeArrayUnaccessData@4
+SafeArrayUnlock@4
+GetErrorInfo@8
+SetErrorInfo@8
+SysReAllocString@8 @3 NONAME
+SysStringLen@4 @7 NONAME
+VariantInit@4 @8 NONAME
+VariantClear@4 @9 NONAME
+VariantCopy@8 @10 NONAME
+VariantCopyInd@8 @11 NONAME
+SysStringByteLen@4 @149 NONAME
+SysAllocStringByteLen@8 @150 NONAME
+VariantChangeType@16 @12 NONAME
+VariantChangeTypeEx@20 @147 NONAME
+SysReAllocStringLen@12 @5 NONAME
+VarAdd@12 @141 NONAME
+VarSub@12 @159 NONAME
+VarMul@12 @156 NONAME
+VarDiv@12 @143 NONAME
+VarIdiv@12 @153 NONAME
+VarMod@12 @155 NONAME
+VarNeg@8 @173 NONAME

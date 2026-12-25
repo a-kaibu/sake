@@ -132,7 +132,7 @@ impl Tier {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockRun {
     /// 入口のブロックのアドレス。
-    pub entry: u32,
+    pub entry: u64,
     /// 入口のブロックの段。
     pub tier: Tier,
     /// 実行した命令の数。
@@ -180,7 +180,6 @@ impl Stats {
     ///
     /// 篩型で絞らない: 名前に添える数は欄の値そのままで、どの値もありうる
     #[must_use]
-    #[flux_rs::spec(fn(&Stats) -> [(&str, u64); 14])]
     pub const fn named(&self) -> [(&'static str, u64); 14] {
         let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, links, deduped, fallbacks } = *self;
         [

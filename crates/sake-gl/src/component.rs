@@ -1,0 +1,132 @@
+//! 色と法線の成分の型ごとの倍率 (glColor3b や glNormal3s、kikizake の opengl の gap-forms-*・array-more-color-*、Windows 実機)。
+
+use crate::number::narrow;
+
+/// 単精度の 1/65535。
+const SHORT_SCALE: f32 = 1.0 / 65535.0;
+/// 32 ビットの整数の倍率 (2 の -32 乗より 4 ulp 大きい)。
+const INT_SCALE: f32 = f32::from_bits(0x2f80_0004);
+
+/// ゲストの渡す成分の型。
+pub trait Component: Copy {
+    /// 色の成分。
+    ///
+    /// # 契約
+    /// - 後: 整数は最も大きい値が 1 になる倍率を掛けた値、小数はそのまま @test(components_are_scaled_as_measured)
+    fn color(self) -> f32;
+
+    /// 法線の成分。
+    ///
+    /// # 契約
+    /// - 後: 色と同じ。16 ビットの整数だけは倍精度で割って一度だけ丸める @test(components_are_scaled_as_measured)
+    fn normal(self) -> f32 {
+        self.color()
+    }
+
+    /// 倍率を掛けない値。
+    ///
+    /// # 契約
+    /// - 後: 最も近い単精度の値 @test(components_are_scaled_as_measured)
+    fn number(self) -> f32;
+}
+
+impl Component for i8 {
+    fn color(self) -> f32 {
+        narrow((2.0 * f64::from(self) + 1.0) / 255.0)
+    }
+
+    fn number(self) -> f32 {
+        f32::from(self)
+    }
+}
+
+impl Component for u8 {
+    fn color(self) -> f32 {
+        narrow(f64::from(self) / 255.0)
+    }
+
+    fn number(self) -> f32 {
+        f32::from(self)
+    }
+}
+
+impl Component for i16 {
+    fn color(self) -> f32 {
+        (2.0 * f32::from(self) + 1.0) * SHORT_SCALE
+    }
+
+    fn normal(self) -> f32 {
+        narrow((2.0 * f64::from(self) + 1.0) / 65535.0)
+    }
+
+    fn number(self) -> f32 {
+        f32::from(self)
+    }
+}
+
+impl Component for u16 {
+    fn color(self) -> f32 {
+        f32::from(self) * SHORT_SCALE
+    }
+
+    fn number(self) -> f32 {
+        f32::from(self)
+    }
+}
+
+impl Component for i32 {
+    fn color(self) -> f32 {
+        narrow(2.0 * f64::from(self) + 1.0) * INT_SCALE
+    }
+
+    fn number(self) -> f32 {
+        narrow(f64::from(self))
+    }
+}
+
+impl Component for u32 {
+    fn color(self) -> f32 {
+        narrow(f64::from(self)) * INT_SCALE
+    }
+
+    fn number(self) -> f32 {
+        narrow(f64::from(self))
+    }
+}
+
+impl Component for f32 {
+    fn color(self) -> f32 {
+        self
+    }
+
+    fn number(self) -> f32 {
+        self
+    }
+}
+
+impl Component for f64 {
+    fn color(self) -> f32 {
+        narrow(self)
+    }
+
+    fn number(self) -> f32 {
+        narrow(self)
+    }
+}
+
+#[cfg(kani)]
+mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::Component;
+
+    #[test]
+    fn components_are_scaled_as_measured() {
+        assert_eq!([0i8.color(), 127i8.color(), (-128i8).color(), 3u8.color()], [1.0 / 255.0, 1.0, -1.0, f32::from_bits(0x3c40_c0c1)]);
+        assert_eq!([i16::MIN.color(), i16::MIN.normal(), 1i16.normal(), u16::MAX.color()], [-1.0, -1.0, (3.0f64 / 65535.0).normal(), 1.0]);
+        assert_eq!([u32::MAX.color().to_bits(), 0i32.color().to_bits(), i32::MIN.color().to_bits()], [0x3f80_0004, 0x2f80_0004, 0xbf80_0004]);
+        assert_eq!([(-3i8).number(), 200u8.number(), (-300i16).number(), 40_000u16.number(), i32::MAX.number(), u32::MAX.number()], [-3.0, 200.0, -300.0, 40_000.0, 2_147_483_648.0, 4_294_967_296.0]);
+        assert_eq!([0.1f64.color(), 0.1f32.color(), 0.1f64.number(), 0.1f32.number(), 0.1f32.normal()], [0.1; 5]);
+    }
+}

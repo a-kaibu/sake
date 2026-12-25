@@ -46,7 +46,6 @@ impl Layout {
     /// - 後: 形式の dwDataSize @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
     ///
     /// 篩型で絞らない: 形を数に引くだけ
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(crate) const fn len(self) -> u32 {
         match self {
             Layout::Keyboard => keyboard::STATE_LEN,
@@ -64,7 +63,6 @@ impl Axis {
     /// - 後: X は右、Y は下、Wheel は前の回転の動き @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
     ///
     /// 篩型で絞らない: 動きはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, Travel) -> i32)]
     pub(crate) const fn of(self, moved: Travel) -> i32 {
         match self {
             Axis::X => moved.x,

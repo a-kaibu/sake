@@ -18,16 +18,30 @@ use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Windows, state};
 
 /// スレッド環境の user32 の予約の欄 (User32Reserved) の最初の語。0 でなければ、互換層がそのスレッドの列を空と
-/// 確かめた後で、まだ互換層へ入っていない (guest/crt/kernelbase.c の TEB_PEEK_EMPTY と同じ位置、lint teb-offsets)。
+/// 確かめた後で、まだ互換層へ入っていない (guest/crt/kernelbase.c の TEB_PEEK_EMPTY と同じ位置)。
 pub(crate) const TEB_PEEK_EMPTY: u32 = 0xAC;
 
 /// スレッド環境の User32Reserved の二つ目の語: 空と確かめた PeekMessageA の hwnd (guest/crt/kernelbase.c の
-/// TEB_PEEK_WINDOW と同じ位置、lint teb-offsets)。
+/// TEB_PEEK_WINDOW と同じ位置)。
 pub(crate) const TEB_PEEK_WINDOW: u32 = 0xB0;
 
 /// 印を立てたスレッドと、そのときのスレッドのタイマーの最も早い期限 (無ければ `None`)。
 #[derive(Debug, Default)]
 pub struct Quiet(BTreeMap<ThreadId, Option<Instant>>);
+
+impl Quiet {
+    /// 終わったスレッド `thread` の印を忘れる (スレッド環境も列も一緒に無くなる)。
+    ///
+    /// # 契約
+    /// - 後: `thread` の印を覚えていない @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: スレッドはどれでも (無ければ何もしない)
+    #[flux_rs::spec(fn(&mut Quiet, ThreadId))]
+    pub(super) fn forget(&mut self, thread: ThreadId) {
+        self.0.remove(&thread);
+    }
+}
 
 /// `filter` の空が、同じ hwnd のどの番号の範囲の空も示す (番号の範囲が無い) なら、その hwnd の値。
 ///
@@ -36,7 +50,6 @@ pub struct Quiet(BTreeMap<ThreadId, Option<Instant>>);
 /// - 後: 全ては 0、スレッドへのものだけは 0xFFFFFFFF、ウィンドウはそのハンドル @test(only_a_peek_without_a_range_arms)
 ///
 /// 篩型で絞らない: hwnd はウィンドウのハンドルのどの値でも (ゲストが渡した値をそのまま比べる)
-#[flux_rs::sig(fn(Filter) -> Option<u32>)]
 pub(super) const fn armed_window(filter: Filter) -> Option<u32> {
     if filter.range.is_some() {
         return None;
@@ -79,11 +92,12 @@ impl Windows {
     /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 書く途中で止まる
     pub(crate) fn quiet_ended(&mut self, env: &mut Env<'_>) -> Result<(), End> {
-        if self.user32.quiet.0.is_empty() {
+        if self.shared.user32.quiet.0.is_empty() {
             return Ok(());
         }
-        let threads = std::mem::take(&mut self.user32.quiet.0);
+        let threads = std::mem::take(&mut self.shared.user32.quiet.0);
         for thread in threads.into_keys() {
+            self.skimmed(env, thread)?;
             self.clear_quiet(env, thread)?;
         }
         Ok(())
@@ -99,15 +113,28 @@ impl Windows {
     pub(crate) fn clock_reached(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         let now = env.kernel.now();
         let mut due = Vec::new();
-        for (&thread, &when) in &self.user32.quiet.0 {
+        for (&thread, &when) in &self.shared.user32.quiet.0 {
             if when.is_some_and(|when| when <= now) {
                 due.push(thread);
             }
         }
         for thread in due {
-            self.user32.quiet.0.remove(&thread);
+            self.shared.user32.quiet.0.remove(&thread);
+            self.skimmed(env, thread)?;
             self.clear_quiet(env, thread)?;
         }
+        Ok(())
+    }
+
+    /// 印の立っていたスレッド `thread` の PeekMessageA が、今まで境界を出ずに列を読んでいたかもしれないと覚える。
+    ///
+    /// # 契約
+    /// - 拒む: `thread` の列が無ければ `End` (印は列と共に消える)
+    /// - 後: 列を最後に読んだ時は、今までのどこか ([`super::hung::Read::skimmed_until`]) @test(sake::guests hungwin::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    fn skimmed(&mut self, env: &Env<'_>, thread: ThreadId) -> Result<(), End> {
+        super::msg::queue(&mut self.shared.user32, thread)?.read.skimmed_until(env.kernel.now());
         Ok(())
     }
 

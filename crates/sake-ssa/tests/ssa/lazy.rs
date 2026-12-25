@@ -7,9 +7,20 @@ use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{LazyKind, LazyOp};
 use sake_ssa::lazy::{A, B, materialize};
 use sake_ssa::lift::lift;
+use sake_ssa::isa::LazyFlags;
 use sake_ssa::simplify::simplify;
 
 use super::harness::case;
+
+/// 番号の順の全ての演算。番号は 1 から続き、演算と一対一。
+fn every_code<O: LazyFlags>() -> Vec<O> {
+    let known: Vec<O> = (0..=u32::from(u8::MAX)).filter_map(O::from_code).collect();
+    for (op, code) in known.iter().zip(1u32..) {
+        assert_eq!(op.code(), code, "{op:?}");
+    }
+    assert_eq!(O::from_code(u32::MAX), None);
+    known
+}
 
 #[test]
 fn lazy_codes_round_trip() {
@@ -23,6 +34,10 @@ fn lazy_codes_round_trip() {
     assert_eq!(LazyOp::from_code(19), None);
     let distinct: std::collections::BTreeSet<u32> = LazyOp::ALL.iter().map(|op| op.code()).collect();
     assert_eq!(distinct.len(), LazyOp::ALL.len());
+    // 翻訳器が CPU の種類によらずに使う番号も一対一で、32 ビットでは上の番号と同じ。
+    let known = every_code::<LazyOp>();
+    assert_eq!(known, LazyOp::ALL.to_vec());
+    assert_eq!(every_code::<LazyOp<sake_x64::Width>>().len(), 24);
 }
 
 /// 遅延したフラグを作るブロックの値は、参照実行器の alu (inc・dec・neg・add・sub・logic) と同じ。
@@ -123,6 +138,7 @@ fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]
                 if get(c) != 0 { get(a) } else { get(b) }
             }
             Node::Wide(op, hi, lo, divisor) => op.apply(get(hi), get(lo), get(divisor)),
+            Node::Packed(op) => match op.0 {},
         };
         out.push(value);
     }
@@ -133,7 +149,7 @@ fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]
 /// 変わらない。状態の書き方の三通りも全て現れる。
 #[test]
 fn demanded_bits_cover_every_observed_bit() {
-    use sake_ssa::demand::{ALL, FlagsWrite, demand, flags_write, state_uses};
+    use sake_ssa::demand::{ALL, FlagsWrite, demand, demand_at, flags_write, state_uses};
     let mut rng = Rng::new(11);
     let mut writes = [0usize; 3];
     let mut free = 0usize;
@@ -155,6 +171,14 @@ fn demanded_bits_cover_every_observed_bit() {
         let need = demand(&block, roots.iter().copied());
         let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
         let flags_need = entry.map_or(0, |at| need[at]);
+        if let Some(at) = entry {
+            assert_eq!(demand_at(&block, roots.iter().copied(), sake_ssa::ir::Value::at(at).unwrap()), flags_need, "種 {seed}");
+        }
+        if !block.nodes.is_empty() {
+            let at = usize::try_from(seed).unwrap() % block.nodes.len();
+            let target = sake_ssa::ir::Value::at(at).unwrap();
+            assert_eq!(demand_at(&block, roots.iter().copied(), target), need[at], "種 {seed}: 値 {target:?}");
+        }
         if flags_need & Flags::STATUS == 0 {
             free += 1;
         }

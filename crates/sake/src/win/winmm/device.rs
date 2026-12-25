@@ -4,10 +4,13 @@
 //! フレーム、列が空になれば (underrun) 送ったバイト数で止まり、一時停止の間は止まる。
 //! バッファは、その終わりまで消費された時刻に返る (送った順)。ゲストのメモリには触れない。
 
+use sake_num::Clamped;
 use crate::win::cases::WinmmCase;
 use std::collections::VecDeque;
 
 use kome::Instant;
+
+use crate::host::{SoundFormat, SoundSample};
 
 /// 一秒のナノ秒。
 const NANOS: u128 = 1_000_000_000;
@@ -17,7 +20,7 @@ const NANOS: u128 = 1_000_000_000;
 pub struct Pcm {
     rate: u32,
     channels: u16,
-    bits: u16,
+    sample: SoundSample,
     block: u16,
 }
 
@@ -41,19 +44,23 @@ impl Pcm {
     /// - 後: その形式 @test(formats_are_checked)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u16, u16, u32, u32, u16, u16) -> Result<Pcm, FormatError>)]
     pub fn new(tag: u16, channels: u16, rate: u32, avg: u32, block: u16, bits: u16) -> Result<Pcm, FormatError> {
-        if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 || !matches!(bits, 8 | 16) {
+        if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 {
             return Err(FormatError::Bad);
         }
+        let sample = match bits {
+            8 => SoundSample::Unsigned8,
+            16 => SoundSample::Signed16,
+            _ => return Err(FormatError::Bad),
+        };
         if channels > 2 {
             return Err(FormatError::Unsupported(WinmmCase::ThreeOrMoreChannels));
         }
-        let expected = channels.checked_mul(bits / 8).ok_or(FormatError::Bad)?;
+        let expected = channels.checked_mul(sample.bytes()).ok_or(FormatError::Bad)?;
         if block != expected || u64::from(avg) != u64::from(rate).saturating_mul(u64::from(block)) {
             return Err(FormatError::Bad);
         }
-        Ok(Pcm { rate, channels, bits, block })
+        Ok(Pcm { rate, channels, sample, block })
     }
 
     /// サンプリング周波数。
@@ -63,7 +70,6 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn rate(self) -> u32 {
         self.rate
     }
@@ -75,7 +81,6 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn channels(self) -> u16 {
         self.channels
     }
@@ -87,9 +92,17 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
-        self.bits
+        self.sample.bytes().saturating_mul(8)
+    }
+
+    /// ホストへ渡す形式。
+    ///
+    /// # 契約
+    /// - 後: 周波数・チャンネル数と、ビット数の表し方 @test(sake::gui gui::the_gui_scenario_matches_windows)
+    #[must_use]
+    pub const fn sound(self) -> SoundFormat {
+        SoundFormat { rate: self.rate, channels: self.channels, sample: self.sample }
     }
 
     /// 一フレームのバイト数。
@@ -99,34 +112,21 @@ impl Pcm {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn block(self) -> u16 {
         self.block
     }
 
     /// `nanos` の間に消費するバイト数 (整数のフレーム)。
-    ///
-    /// # 契約
-    /// - 後: `nanos` の間に鳴る整数のフレームのバイト数 (切り捨て、u64 の上限で止まる)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
-        u64::try_from(frames.saturating_mul(u128::from(self.block))).unwrap_or(u64::MAX)
+        u64::clamped(frames.saturating_mul(u128::from(self.block)))
     }
 
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
-    ///
-    /// # 契約
-    /// - 後: `bytes` を鳴らし終えるまでのナノ秒 (フレームへ切り上げ、時間も切り上げ、u64 の上限で止まる)。`bytes_in` で戻せば `bytes` 以上
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, u64) -> u64)]
     pub(super) fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
         let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
-        u64::try_from(nanos).unwrap_or(u64::MAX)
+        u64::clamped(nanos)
     }
 }
 
@@ -212,7 +212,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(Pcm) -> Device)]
     pub const fn new(pcm: Pcm) -> Self {
         Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0, starved: 0 }
     }
@@ -251,7 +250,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn queued(&self, header: u32) -> bool {
         self.queue.iter().any(|entry| entry.header == header)
     }
@@ -263,7 +261,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, Instant) -> u64)]
     pub fn position(&self, now: Instant) -> u64 {
         match self.clock {
             Clock::Playing { anchor, base } => {
@@ -287,8 +284,8 @@ impl Device {
             let from = entry.start.max(self.reported);
             let to = entry.end.min(position);
             if from < to {
-                let offset = u32::try_from(from.saturating_sub(entry.start)).unwrap_or(u32::MAX);
-                let len = u32::try_from(to.saturating_sub(from)).unwrap_or(u32::MAX);
+                let offset = u32::clamped(from.saturating_sub(entry.start));
+                let len = u32::clamped(to.saturating_sub(from));
                 progress.played.push((entry.data.wrapping_add(offset), len));
             }
         }
@@ -313,7 +310,6 @@ impl Device {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn starved(&self) -> u64 {
         self.starved
     }

@@ -1,11 +1,11 @@
 use super::MenuFont;
 use crate::end::{End, Unsupported};
 use crate::run::CodePage;
-use crate::win::cases::{Case, User32Case};
+use crate::win::cases::User32Case;
 
 /// 幅を測っていない文字の停止か。
 fn is_unmeasured(result: &Result<i32, End>) -> bool {
-    matches!(result, Err(End::Unsupported(Unsupported::Api { case: Case::User32(User32Case::UnmeasuredCharWidth), .. })))
+    matches!(result, Err(End::Unsupported(Unsupported::Api { case, .. })) if *case == User32Case::UnmeasuredCharWidth.into())
 }
 
 /// 幅はどちらの書体でも Windows 実機で測った表の文字だけから足し、表に無い文字のある名前は測っていない幅で並べずに拒む。

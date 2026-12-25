@@ -1,0 +1,1 @@
+arrive title still=9000 within=300000   # sake では仮想の時刻で約 184 秒に出る

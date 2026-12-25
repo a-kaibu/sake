@@ -51,7 +51,7 @@ fn gdi_system_scaled() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_pitch_and_family() {
-    let panose = super::Panose { family: kani::any(), serif: kani::any() };
+    let panose = super::Panose { family: kani::any(), serif: kani::any(), proportion: kani::any() };
     let fixed: bool = kani::any();
     let japanese: bool = kani::any();
     let got = super::pitch_and_family(panose, fixed, code_page(japanese));
@@ -91,9 +91,9 @@ fn gdi_system_charset() {
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_system_chars() {
-    let range = super::CharRange { first: kani::any(), last: kani::any() };
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     let page = any_code_page();
-    let got = super::chars(range, page);
+    let got = super::chars::chars(range, page);
     if range.first == 0 && range.last >= 0xFF {
         assert_eq!(got, Some([0, 0xFF, if matches!(page, CodePage::Japanese) { 0xA5 } else { 1 }, 2]));
     } else {
@@ -105,7 +105,7 @@ fn gdi_system_chars() {
 #[kani::proof]
 #[kani::unwind(9)]
 fn gdi_system_wide_chars() {
-    let range = super::CharRange { first: kani::any(), last: kani::any() };
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     let charset: u8 = kani::any();
     let code_page = code_page(kani::any());
     let got = super::wide_chars(range, charset, code_page);
@@ -160,7 +160,7 @@ fn gdi_system_across() {
 fn gdi_system_japanese_sizes() {
     let (ppem, bold): (u32, bool) = kani::any();
     let measured = [(11, false), (12, false), (12, true), (16, false), (16, true)];
-    assert_eq!(super::is_japanese_size(ppem, bold), measured.contains(&(ppem, bold)));
+    assert_eq!(super::japanese::is_japanese_size(ppem, bold), measured.contains(&(ppem, bold)));
     kani::cover!(bold && ppem == 16);
 }
 
@@ -175,18 +175,75 @@ fn gdi_system_doubles() {
     assert_eq!(doubles(code, Some(double), CodePage::Western), Some(outside));
 }
 
-/// 任意の訳とコードページと幅で、932 の名前そのものの可変の面だけが 0x32、等幅は断り、他は 0 であること。
+/// 任意の訳とコードページと幅で、テンプレートの形で、932 の DLGTEMPLATEEX の名前そのものの面だけが可変の 0x32 か等幅の 0x31、他は 0 であること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_dialog_pitch() {
-    let choice = match kani::any::<u8>() % 3 {
+    let choice = match kani::any::<u8>() % 4 {
         0 => Choice::Named,
         1 => Choice::Substituted,
+        2 => Choice::Shell,
         _ => Choice::Mapped,
     };
     let page = any_code_page();
     let fixed: bool = kani::any();
-    let named = choice == Choice::Named && matches!(page, CodePage::Japanese);
-    let want = if !named { Some(0) } else if fixed { None } else { Some(0x32) };
-    assert_eq!(super::dialog_pitch(choice, page, fixed), want);
+    let extended: bool = kani::any();
+    let named = extended && choice == Choice::Named && matches!(page, CodePage::Japanese);
+    let want = if !named { 0 } else if fixed { 0x31 } else { 0x32 };
+    assert_eq!(super::dialog_pitch(choice, page, extended, fixed), want);
+}
+
+/// 任意の 32 ビットの文字の引数と文字集合で、上の 16 ビットは答えを変えず、SHIFTJIS_CHARSET の先のバイトを持つ値だけが
+/// 2 バイトの字 (後のバイトが 0 なら `Cut`) で、他は下のバイトだけの 1 バイトの字であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_spelled() {
+    use super::Spelled;
+    let ch: u32 = kani::any();
+    let charset: u8 = kani::any();
+    let got = Spelled::of(ch, charset);
+    let high = (ch >> 8) & 0xFF;
+    let low = ch & 0xFF;
+    let leads = charset == 0x80 && (0x81..=0x9F).contains(&high) | (0xE0..=0xFC).contains(&high);
+    match got {
+        Spelled::One(byte) => assert!(!leads && u32::from(byte) == low),
+        Spelled::Pair([first, second]) => assert!(leads && low != 0 && u32::from(first) == high && u32::from(second) == low),
+        Spelled::Cut => assert!(leads && low == 0),
+    }
+}
+
+/// 任意の 32 ビットの文字で、既定の文字のグリフで描くのは、空白のグリフを持つ字を除く制御文字と、私用領域の 4 字だけであること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_undrawn() {
+    let code: u32 = kani::any();
+    let control = code < 0x20 || (0x7F..0xA0).contains(&code);
+    let blank = code == 0 || code == 2 || code == 0xC || code == 0xD || code == 0x7F;
+    let private = code.wrapping_sub(0xF8F0) < 4;
+    assert_eq!(super::is_undefined(code), (control && !blank) || private);
+}
+
+/// 任意の大きさと太さの組と任意の 32 ビットの文字で、0x20 から 0x7E だけに 1 以上の幅があり、他は `None` であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_shell_letter() {
+    let (row, bold): (usize, bool) = kani::any();
+    kani::assume(row < super::shell::SHELL_FONTS.len());
+    let code: u32 = kani::any();
+    let width = super::shell::SHELL_FONTS[row][usize::from(bold)].letter(code);
+    assert_eq!(width.is_some(), (0x20..=0x7E).contains(&code));
+    assert!(width.is_none_or(|width| width > 0));
+}
+
+/// 実機で測った四つは、どのコードページでもそのまま答え、測っていない TEXTMETRICW は拒む。範囲は [`super::chars`] と [`super::wide_chars`] のまま。
+#[kani::proof]
+#[kani::unwind(9)]
+fn gdi_chars_of_a_measured_face() {
+    let code_page = any_code_page();
+    let (measured, charset): ([u8; 4], u8) = kani::any();
+    assert!(super::Chars::Measured(measured).ansi(code_page) == Some(measured));
+    assert!(super::Chars::Measured(measured).wide(charset, code_page).is_none());
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
+    assert!(super::Chars::Range(range).ansi(code_page) == super::chars::chars(range, code_page));
+    assert!(super::Chars::Range(range).wide(charset, code_page) == super::wide_chars(range, charset, code_page));
 }

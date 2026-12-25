@@ -22,3 +22,19 @@
 - ImmAssociateContext(ウィンドウ, 前の入力文脈) は NULL (前は外していた) を返し、最後のエラーを 0 にする。後の ImmGetContext は付け直した入力文脈。
 - ImmReleaseContext は TRUE を返し、最後のエラーは変えない。同じ入力文脈を二度返しても TRUE。
 - ImmAssociateContext(NULL, NULL) は NULL を返し、最後のエラーは変えない。
+
+## 既定の IME のウィンドウ (guest/immwnd.golden、808、2026-12-21、体験版 47d8)
+
+- ImmGetDefaultIMEWnd(NULL) は、スレッドにウィンドウを作る前は NULL、作った後はクラス "IME"・様式 0x8C000000 のそのスレッドのウィンドウ。どのウィンドウ・NULL・入力文脈を外したウィンドウで問うても同じハンドルで、最後のエラーは変えない。
+- そこへの SendMessageW の WM_IME_CONTROL (IMC_CLOSESTATUSWINDOW 0x21・IMC_OPENSTATUSWINDOW 0x22) は 0 を返し、最後のエラーは 0。
+- SendMessageW(NULL, ..) は 0 で ERROR_INVALID_WINDOW_HANDLE。
+
+## 既定の IME のウィンドウと入力文脈の状態 (imewnd.golden・imewnd.ja-golden、CI と 808、2026-12-22、体験版 2037)
+
+- ImmGetDefaultIMEWnd は、ウィンドウを作る前と全て壊した後の NULL には NULL。ウィンドウがあれば NULL でも自分のどのウィンドウでも (WM_CREATE の中でも) 同じウィンドウ。最後のエラーは変えない。無いウィンドウは NULL と 1400。
+- そのウィンドウへの WM_IME_CONTROL の IMC_CLOSESTATUSWINDOW (0x21) と IMC_OPENSTATUSWINDOW (0x22) は 0 で、最後のエラーは 0。自分のウィンドウには何も届かない。
+- 初めは閉じていて文の方式は 8。変換の方式は CI が 1、808 が 0x19。NULL でない入力文脈なら、読むのも書くのも最後のエラーは 0。
+- NULL の入力文脈は、書けば FALSE と 6、読めば 0 で最後のエラーを変えない (方式の番地へも書かない)。
+- 値が変わり、ウィンドウにフォーカスがあるときだけ WM_IME_NOTIFY が届く: 開け閉めは 8、変換の方式は 6、文の方式は 7 (両方なら 6・7 の順)。lParam は 0、受けるときの最後のエラーは 0。同じ値なら TRUE だけ。
+- 状態の窓を閉じた後にフォーカスを得ても WM_IME_NOTIFY は来ない (CI の windows-2025 と 808 は、閉じなくても来ない)。
+- 枠の無いポップアップの ShowWindow(SW_SHOW) も、WM_SHOWWINDOW の後で最後のエラーを 0 にする。

@@ -36,27 +36,25 @@ enum Action {
     Destroy,
 }
 
-/// 理由を持つか `held` (ウィンドウが無ければ `None`) のときの操作 `action` の答え。`Ok` は TRUE で、その後に理由を持つか。
+/// 理由を持つか `held` のときの操作 `action` の答え。`Ok` は TRUE で、その後に理由を持つか。
 /// `Err` は FALSE と最後のエラー (何も変えない)。
 ///
 /// # 契約
-/// - 拒む: ウィンドウが無いか、除く理由が無ければ、FALSE とともに書く最後のエラー
-/// - 後: ウィンドウが無ければ ERROR_INVALID_WINDOW_HANDLE。作れば持つ。除けば持たず、元から持たなければ ERROR_INVALID_PARAMETER @kani(user32_shutdown_reason) @test(sake::guests shutblock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Option<bool>, Action) -> Result<bool, WinError>)]
-const fn answer(held: Option<bool>, action: Action) -> Result<bool, WinError> {
+/// - 拒む: 除く理由が無ければ、FALSE とともに書く最後のエラー
+/// - 後: 作れば持つ。除けば持たず、元から持たなければ ERROR_INVALID_PARAMETER @kani(user32_shutdown_reason) @test(sake::guests shutblock::the_default_host_matches_windows)
+const fn answer(held: bool, action: Action) -> Result<bool, WinError> {
     match (held, action) {
-        (None, _) => Err(WinError::INVALID_WINDOW_HANDLE),
-        (Some(_), Action::Create) => Ok(true),
-        (Some(true), Action::Destroy) => Ok(false),
-        (Some(false), Action::Destroy) => Err(WinError::INVALID_PARAMETER),
+        (_, Action::Create) => Ok(true),
+        (true, Action::Destroy) => Ok(false),
+        (false, Action::Destroy) => Err(WinError::INVALID_PARAMETER),
     }
 }
 
 /// ウィンドウ `hwnd` の理由へ操作 `action` をして答える。
 ///
 /// # 契約
-/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
-/// - 後: [`answer`] の答え @test(sake::guests shutblock::the_default_host_matches_windows)
+/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`。[`super::imewnd::missing`] の拒むもの
+/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば [`answer`] の答え @test(sake::guests shutblock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -64,15 +62,13 @@ const fn answer(held: Option<bool>, action: Action) -> Result<bool, WinError> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Action) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Action) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd));
-    if window.as_ref().is_some_and(|window| window.thread != thread) {
-        return Err(unsupported(api, User32Case::OtherThreadWindow));
+    let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) else { return super::imewnd::missing(ctx, hwnd, FALSE) };
+    if window.thread != thread {
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
-    match answer(window.as_ref().map(|window| window.shutdown_reason), action) {
+    match answer(window.shutdown_reason, action) {
         Ok(held) => {
-            if let Some(window) = window {
-                window.shutdown_reason = held;
-            }
+            window.shutdown_reason = held;
             Ok(Reply::Return(TRUE))
         }
         Err(error) => ctx.fail(error, FALSE),
@@ -86,20 +82,20 @@ fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Act
 /// - 失敗: 変えうる ctx — [`change`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "ShutdownBlockReasonCreate";
     let at = ctx.at();
-    if reason == 0 {
+    if reason.get() == 0 {
         return Err(unsupported(API, User32Case::UnmeasuredShutdownReason));
     }
     let (_, core, env) = ctx.parts();
-    match abi::read_wide(core.process, env, Va::new(reason), REASON_LIMIT).or_raise(at)? {
+    match abi::read_wide(core.process, env, reason, REASON_LIMIT).or_raise(at)? {
         Ok(Some(text)) if !text.units().is_empty() => {}
         Ok(_) => return Err(unsupported(API, User32Case::UnmeasuredShutdownReason)),
         Err(reply) => return Ok(reply),
     }
-    change(ctx, API, hwnd, Action::Create)
+    change(ctx, API, hwnd.0, Action::Create)
 }
 
 /// # 契約
@@ -109,7 +105,7 @@ fn shutdown_block_reason_create(ctx: &mut Ctx<'_, '_, User>, (hwnd, reason): (u3
 /// - 失敗: 変えうる ctx — [`change`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn shutdown_block_reason_destroy(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    change(ctx, "ShutdownBlockReasonDestroy", hwnd, Action::Destroy)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn shutdown_block_reason_destroy(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    change(ctx, "ShutdownBlockReasonDestroy", hwnd.0, Action::Destroy)
 }

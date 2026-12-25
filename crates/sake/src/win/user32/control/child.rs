@@ -28,7 +28,6 @@ use super::{Control, Kind};
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&[u8]) -> Option<ItemClass>)]
 pub(in crate::win::user32) const fn class_of(key: &[u8]) -> Option<ItemClass> {
     match key {
         b"STATIC" => Some(ItemClass::Static),
@@ -45,7 +44,6 @@ pub(in crate::win::user32) const fn class_of(key: &[u8]) -> Option<ItemClass> {
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (飽和で足す)
 #[must_use]
-#[flux_rs::spec(fn((i32, i32), [u32; 4]) -> Rect)]
 pub(in crate::win::user32) const fn child_rect(origin: (i32, i32), [x, y, cx, cy]: [u32; 4]) -> Rect {
     let left = origin.0.saturating_add(x.cast_signed());
     let top = origin.1.saturating_add(y.cast_signed());
@@ -91,7 +89,7 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     }
     let first = plan.class.atom().is_some_and(|atom| !ctx.dll().local.classes.contains_key(&atom));
     let shape = Shape {
-        class: plan.class, style: plan.style, ex_style: 0, window, client: inset(window, child_edge(plan.style, 0)), text,
+        class: plan.class, style: plan.style, ex_style: 0, window, client: inset(window, child_edge(plan.style, 0)), text: super::super::wintext::title(ctx, &text)?,
         family: Family::Child { parent: Hwnd(parent), id }, role: Role::Control(Control::new(plan.kind, 0)),
     };
     let child = insert(ctx, instance, shape)?;

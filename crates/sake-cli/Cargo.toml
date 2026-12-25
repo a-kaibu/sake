@@ -7,11 +7,16 @@ rust-version.workspace = true
 repository.workspace = true
 description = "sake のコマンド: 実行ファイルを OS の機能を使うホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルのコマンド"
 
-# 依存は architecture.toml の表 (sake、sake-host-native、プロファイラーの sake-prof、数のゲートの sake-bench) だけ。sake-lint の ARCH001-dependencies が照合する。
+# 依存は architecture.toml の表 (OS の乱数の getrandom、sake、sake-host-native、sake-linux、Mac のコマンドの sake-mac・sake-files・sake-guestmem、プロファイラーの sake-prof、数のゲートの sake-bench) だけ。
 [dependencies]
 flux-rs.workspace = true
+getrandom.workspace = true
 sake.workspace = true
+sake-files.workspace = true
+sake-guestmem.workspace = true
 sake-host-native.workspace = true
+sake-linux.workspace = true
+sake-mac.workspace = true
 sake-prof.workspace = true
 sake-bench.workspace = true
 

@@ -3,7 +3,9 @@
 //! 参照実行器 ([`crate::exec`]) とコンパイラは、どちらもこの表現から出発する。
 
 use crate::alu::{Cond, Shift};
+use crate::segmented::SegReg;
 use crate::state::{Reg, RegRef, Width};
+use sake_isa::MemFault;
 
 pub mod mmx;
 pub mod sse;
@@ -85,7 +87,6 @@ impl MemRef {
     /// # 契約
     /// - 後: どのレジスタの値でも、セグメントの基底を足した後の番地が `addr` になる相手 @test(x87_blocks_match_the_reference)
     #[must_use]
-    #[flux_rs::sig(fn(u32) -> MemRef)]
     pub const fn absolute(addr: u32) -> MemRef {
         MemRef { seg: Seg::Flat, base: None, index: None, disp: addr, addr: AddrSize::A32 }
     }
@@ -135,7 +136,7 @@ impl Alu {
     /// 命令の中の 3 ビットの番号から決める。
     ///
     /// # 契約
-    /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(any_bytes_agree_with_iced)
+    /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[must_use]
     #[flux_rs::spec(fn(bits: u8[@b]) -> Alu[
         if b % 8 == 0 { Alu::Add } else if b % 8 == 1 { Alu::Or } else if b % 8 == 2 { Alu::Adc } else if b % 8 == 3 { Alu::Sbb }
@@ -249,6 +250,25 @@ pub enum LoopKind {
     Jecxz,
 }
 
+impl LoopKind {
+    /// 命令の前の数 `counter` (番地の幅の CX か ECX) と ZF から、命令の後の数と、分岐するかを決める。
+    ///
+    /// # 契約
+    /// - 後: JCXZ・JECXZ は数を変えず、0 なら分岐。他は 1 減らし (番地の幅で回る)、0 でなく ZF の条件も成り立てば分岐 @test(the_reference_interpreter_matches_the_real_cpu)
+    ///
+    /// 篩型で絞らない: 数は番地の幅で回る値で、添字・長さには使わない
+    #[must_use]
+    pub const fn count(self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool) {
+        let left = counter.wrapping_sub(1) & addr.mask();
+        match self {
+            LoopKind::Jecxz => (counter, counter == 0),
+            LoopKind::Loop => (left, left != 0),
+            LoopKind::Loope => (left, left != 0 && zero),
+            LoopKind::Loopne => (left, left != 0 && !zero),
+        }
+    }
+}
+
 /// 文字列命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StrOp {
@@ -306,11 +326,21 @@ impl StrOp {
 }
 
 impl Op {
+    /// この命令の実行で起きたメモリアクセスの失敗 `fault` を報せる形。読んで書き戻す命令の読み出しの失敗は、実機と
+    /// 同じく書き込みの失敗にする (参照実行器と翻訳した実行の両方がこれを通す)。
+    ///
+    /// # 契約
+    /// - 後: 読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
+    #[must_use]
+    pub fn reported(self, fault: MemFault) -> MemFault {
+        if self.writes_back_memory() { fault.of_update() } else { fault }
+    }
+
     /// メモリのオペランドを読んで同じ場所へ書き戻す命令 (読み・変え・書く) か。実機はこの命令の読み出しの
     /// 失敗も書き込みの失敗として報せる (guest/addr16.golden の bts.far)。
     ///
     /// # 契約
-    /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら `true` @test(sake::guests addr16::the_default_host_matches_windows)
+    /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら、CMPXCHG8B ならいつも `true` @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn writes_back_memory(self) -> bool {
         let place = match self {
@@ -319,6 +349,7 @@ impl Op {
                 Alu::Add | Alu::Or | Alu::Adc | Alu::Sbb | Alu::And | Alu::Sub | Alu::Xor => dst,
             },
             Op::Unary { dst, .. } | Op::Shift { dst, .. } | Op::DoubleShift { dst, .. } | Op::Xadd { dst, .. } | Op::Cmpxchg { dst, .. } => dst,
+            Op::Cmpxchg8b { .. } => return true,
             Op::Xchg { a, .. } => a,
             Op::Bit { op, base, .. } => match op {
                 BitOp::Test => return false,
@@ -336,8 +367,8 @@ impl Op {
             | Op::Cmov { .. }
             | Op::Push { .. }
             | Op::Pop { .. }
-            | Op::Pushad
-            | Op::Popad
+            | Op::Pushad { .. }
+            | Op::Popad { .. }
             | Op::Pushf { .. }
             | Op::Popf { .. }
             | Op::Lahf
@@ -360,7 +391,9 @@ impl Op {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
-            | Op::Rdtsc => return false,
+            | Op::Rdtsc
+            | Op::StoreSegment { .. }
+            | Op::LoadSegment { .. } => return false,
         };
         matches!(place, Place::Mem(_))
     }
@@ -392,7 +425,7 @@ pub enum Trap {
     /// EIP は命令の先頭で、XMM と書き込みは命令の前のまま (MXCSR のフラグだけ立つ)。
     SimdError(crate::f80::Exceptions),
     /// 利用者のコードに許された命令が、揃っていない番地 (揃った番地を求める SSE の命令) か MXCSR の予約のビット
-    /// (LDMXCSR・FXRSTOR) で #GP を起こした。EIP は命令の先頭で、状態は命令の前のまま。
+    /// (LDMXCSR・FXRSTOR)、空のセグメントを通したメモリの読み書きで #GP を起こした。EIP は命令の先頭で、状態は命令の前のまま。
     Protection,
 }
 
@@ -561,6 +594,12 @@ pub enum Op {
         /// 等しいときに書く値。
         src: RegRef,
     },
+    /// EDX:EAX と 64 ビットの場所を比べ、等しければ ECX:EBX を書いて ZF を立て、違えば場所の値を EDX:EAX へ読んで ZF を下ろす (場所へは
+    /// どちらでも書く)。
+    Cmpxchg8b {
+        /// 比べる場所。
+        mem: MemRef,
+    },
     /// 条件を 0 か 1 として書く。
     Setcc {
         /// 条件。
@@ -589,10 +628,16 @@ pub enum Op {
         /// 宛先。
         dst: Place,
     },
-    /// 8 つのレジスタを積む。
-    Pushad,
-    /// 8 つのレジスタを下ろす (ESP は捨てる)。
-    Popad,
+    /// 8 つのレジスタ (`narrow` なら下の 16 ビット) を積む。
+    Pushad {
+        /// 0x66 の接頭辞で 16 ビットになる (PUSHA)。
+        narrow: bool,
+    },
+    /// 8 つのレジスタ (`narrow` なら下の 16 ビット) を下ろす (ESP は捨てる)。
+    Popad {
+        /// 0x66 の接頭辞で 16 ビットになる (POPA)。
+        narrow: bool,
+    },
     /// EFLAGS (`narrow` なら下の 16 ビットの FLAGS) を積む。
     Pushf {
         /// 0x66 の接頭辞で 16 ビットになる (PUSHFW)。
@@ -689,6 +734,23 @@ pub enum Op {
     /// RDTSC: 時刻の刻みの数を EDX:EAX へ書く。時計は実行器の外にあるので、参照実行器は命令の前の状態のまま
     /// [`crate::exec::Exit::TimeStamp`] で止まり、実行の統括が書いて次の命令へ進める。
     Rdtsc,
+    /// MOV r/m, SegReg: セレクタ `src` を書く。宛先がレジスタなら幅 `width` へ 0 で広げ、メモリなら 16 ビットだけ書く。
+    StoreSegment {
+        /// 書くレジスタの幅 (メモリなら常に 16 ビット)。
+        width: Width,
+        /// 書く場所。
+        dst: Place,
+        /// 読むセグメントレジスタ。
+        src: SegReg,
+    },
+    /// MOV SegReg, r/m16: 16 ビットのセレクタを読む。記述子の表は OS が持つので、参照実行器は命令の前の状態のまま
+    /// [`crate::exec::Exit::LoadSegment`] で止まり、実行の統括が [`crate::Cpu::load_segment`] で終える。
+    LoadSegment {
+        /// 書くセグメントレジスタ (CS は書けない)。
+        dst: SegReg,
+        /// 読む場所。
+        src: Place,
+    },
 }
 
 /// 命令の読み書きが、他の CPU から一つの不可分な操作に見えるか。
@@ -713,6 +775,8 @@ pub struct Inst {
     pub op: Op,
     /// 不可分か (逐次の実行では意味は変わらない。並べて動かすときに要る)。
     pub atomicity: Atomicity,
+    /// セグメントを替える接頭辞 (無ければ平ら)。メモリに触れない命令に付いていても残す。
+    pub seg: Seg,
 }
 
 impl Inst {
@@ -720,15 +784,14 @@ impl Inst {
     ///
     /// # 契約
     /// - 拒む: `len` が 1 から [`crate::decode::MAX_LEN`] でなければ `None`
-    /// - 後: 長さ `len`、命令 `op`、不可分さ `atomicity` の命令 @test(sake-cpu::decode an_instruction_is_built_only_with_a_decodable_length)
+    /// - 後: 長さ `len`、命令 `op`、不可分さ `atomicity`、セグメントを替える接頭辞の無い命令 @test(sake-cpu::decode an_instruction_is_built_only_with_a_decodable_length)
     ///
     /// 篩型で絞らない: 長さはどの値でも (1 から 15 でなければ拒む)
     #[must_use]
-    #[flux_rs::spec(fn(u8, Op, Atomicity) -> Option<Inst>)]
     pub const fn new(len: u8, op: Op, atomicity: Atomicity) -> Option<Inst> {
         if len == 0 || len > crate::decode::MAX_LEN {
             return None;
         }
-        Some(Inst { len, op, atomicity })
+        Some(Inst { len, op, atomicity, seg: Seg::Flat })
     }
 }

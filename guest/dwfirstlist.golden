@@ -1,0 +1,8 @@
+dwfirstlist: start
+factory=0x00000000 error=0x00001234
+second=0x00000000 error=0x00001234
+unchecked=0x00000000 error=0x00000000
+format=0x00000000 error=0x00001234 out=0x00000001
+checked=0x00000000 error=0x00000000
+type=0x80070057 error=0x00001234 out=0x00000000
+dwfirstlist: done

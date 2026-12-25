@@ -4,7 +4,7 @@
 
 use sake::end::{Detail, End};
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{CodePage, Options, Program};
+use sake::run::{CodePage, FontList, Options, Program};
 use sake_testkit::JapaneseGolden;
 
 /// 比べる実機の出力と、そのときの既定の ANSI コードページ。CI の Windows 実機の出力 (`&[u8]`) は 1252、
@@ -17,6 +17,12 @@ pub trait Measured {
 impl Measured for &[u8] {
     fn measured(&self) -> (&[u8], CodePage) {
         (self, CodePage::Western)
+    }
+}
+
+impl Measured for (&[u8], CodePage) {
+    fn measured(&self) -> (&[u8], CodePage) {
+        *self
     }
 }
 
@@ -42,14 +48,14 @@ pub fn matches_windows_with_files<'p>(program: impl Into<Program<'p>>, golden: i
     steps_matching_windows(program, golden, stderr, exit, behavior, files).map(|_steps| ())
 }
 
-/// [`matches_windows_with_files`] を確かめ、ゲストの命令の数を返す。
+/// [`matches_windows_with_files`] を確かめ、ゲストの命令の数を返す。書体の一覧は、測った Windows 実機のもの全て ([`FontList::Measured`])。
 pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior, files: &[(&str, &[u8])]) -> Result<u64, String> {
     let (golden, code_page) = golden.measured();
     let mut host = FakeHost::new(behavior);
     for (path, contents) in files {
         host.add_file(path, contents);
     }
-    let outcome = host.run(program, Options { code_page, ..Options::default() });
+    let outcome = host.run(program.into().listing(FontList::Measured), Options { code_page, ..Options::default() });
     // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反だけが触れた所を持つ)。
     let ended = if let End::Exited { code, exception } = outcome.end {
         code == exit && exception.is_none_or(|exception| exception.code == exit && (matches!(exception.detail, Detail::Access(_)) == (exit == 0xC000_0005)))

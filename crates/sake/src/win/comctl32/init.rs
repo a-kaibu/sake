@@ -15,13 +15,17 @@ use crate::win::comctl32::Comctl32;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::Reply;
+use crate::win::version::dllversion::{self, DllVersion};
 
 /// コモンコントロールの初期化の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
+    api!(Comctl32, "DllGetVersion", dll_get_version),
     api!(Comctl32, "InitCommonControls", init_common_controls),
-    api!(Comctl32, "InitCommonControlsEx", init_common_controls_ex),
+    api!(Comctl32, "InitCommonControlsEx", init_common_controls_ex, loads Unmeasured),
 ];
 
+/// comctl32.dll の版 (808 の Windows 11 の、5.82 の方)。
+const VERSION: DllVersion = DllVersion { file: [5, 82, 0x295A, 0x2149], platform: 2 };
 /// INITCOMMONCONTROLSEX の大きさ。
 const SIZE: u32 = 8;
 /// comctl32 5.82 が断る種類のビット (14 から 30)。
@@ -53,7 +57,6 @@ enum Decision {
 /// - 後: 大きさが 8 でないかビット 14 から 30 があれば `Refuse`、ビット 8 から 13 の二度目なら `Unmeasured`、他は種類を足して `Register` (ビット 0 から 7 の二度目なら `again`) @test(sake::guests commctl::the_default_host_matches_windows) @kani(comctl_init_decision)
 ///
 /// 篩型で絞らない: 大きさと種類はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32, u32, u32) -> Decision)]
 const fn decide(size: u32, classes: u32, registered: u32) -> Decision {
     if size != SIZE || classes & REFUSED != 0 {
         return Decision::Refuse;
@@ -97,4 +100,16 @@ fn init_common_controls_ex(ctx: &mut Ctx<'_, '_, Comctl32>, (init,): (Va,)) -> R
         }
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: [`dllversion::answer`] の拒むもの
+/// - 後: 版 [`VERSION`] の [`dllversion::answer`] @test(sake::guests shlmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`dllversion::answer`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
+fn dll_get_version(ctx: &mut Ctx<'_, '_, Comctl32>, (info,): (Va,)) -> Result<Reply, End> {
+    dllversion::answer(ctx, info, VERSION)
 }

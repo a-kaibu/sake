@@ -6,6 +6,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
+use crate::win::args::{ComObject, DataLength, Flags, Hinstance, Param, Revision, ValueType};
 use crate::win::cases::Dinput8Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -26,20 +27,17 @@ use crate::win::ole32::shared::Dropped;
 
 /// 実装している dinput8 の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dinput8, "DirectInput8Create", direct_input8_create),
+    api!(Dinput8, "DirectInput8Create", direct_input8_create, loads Unmeasured),
 ];
 
 /// E_POINTER。
 pub(crate) const E_POINTER: u32 = 0x8000_4003;
 /// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
+pub(crate) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// DIERR_DEVICENOTREG。
 const DIERR_DEVICENOTREG: u32 = 0x8004_0154;
 
 /// `kind` のオブジェクトの `face` の仮想関数の表。
-///
-/// # 契約
-/// - 後: 種類と面ごとの表
 const fn interface(kind: Kind, face: Face) -> &'static Interface {
     match (kind, face) {
         (Kind::Input(Edition::Eight), Face::Ansi) => &vtables::IDIRECTINPUT8A,
@@ -99,20 +97,29 @@ pub(crate) fn refused(ctx: &mut Ctx<'_, '_, Dinput8>, out: Va, result: u32) -> R
 }
 
 /// 新しいオブジェクトを求める GUID (集約しない)。
-///
-/// # 契約
-/// - 拒む: 集約なら `End`。GUID を読めなければ access violation
-/// - 後: `at` の GUID
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, Va, u32) -> Result<Result<[u8; 16], Reply>, End>)]
 fn requested(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, at: Va, outer: u32) -> Result<Result<[u8; 16], Reply>, End> {
     if outer != 0 {
         return Err(unsupported(api, Dinput8Case::Aggregated));
     }
     ctx.read_or_raise(at)
+}
+
+/// 作る関数の出力先を確かめ、求める IID を読む。
+///
+/// # 契約
+/// - 拒む: 集約なら `End`。IID を読めなければ access violation
+/// - 後: 出力先が NULL なら E_POINTER の答え (最後のエラーは変えない)、他は `iid` の GUID @test(sake::guests dinput7::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, (Va, Va, u32)) -> Result<Result<[u8; 16], Reply>, End>)]
+pub(crate) fn requested_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (iid, out, outer): (Va, Va, u32)) -> Result<Result<[u8; 16], Reply>, End> {
+    if out.get() == 0 {
+        return Ok(Err(Reply::Return(E_POINTER)));
+    }
+    requested(ctx, api, iid, outer)
 }
 
 /// モジュールと版を確かめて、世代 `edition` の IDirectInput を `face` のポインタで作る。
@@ -149,18 +156,15 @@ pub(crate) fn new_input(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, (inst
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, u32, Va, Va, u32)) -> Result<Reply, End>)]
-fn direct_input8_create(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid, out, outer): (u32, u32, Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (Hinstance, Revision, Va, Va, ComObject)) -> Result<Reply, End>)]
+fn direct_input8_create(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid, out, outer): (Hinstance, Revision, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "DirectInput8Create";
-    if out.get() == 0 {
-        return Ok(Reply::Return(E_POINTER));
-    }
-    let wanted = match requested(ctx, API, iid, outer)? {
+    let wanted = match requested_input(ctx, API, (iid, out, outer.0))? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
     let Some(face) = wanted_face(Kind::Input(Edition::Eight), wanted) else { return refused(ctx, out, E_NOINTERFACE) };
-    new_input(ctx, API, (instance, version, out), (Edition::Eight, face))
+    new_input(ctx, API, (instance.0, version.0, out), (Edition::Eight, face))
 }
 
 /// IUnknown::QueryInterface。
@@ -172,10 +176,10 @@ fn direct_input8_create(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid,
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, Va, Va)) -> Result<Reply, End>)]
-pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInput8::QueryInterface";
-    let kind = ctx.dll().objects.kind(this).ok_or(unsupported(API, Dinput8Case::NotObject))?;
+    let kind = ctx.dll().objects.kind(this.0).ok_or(unsupported(API, Dinput8Case::NotObject))?;
     if iid.get() == 0 || out.get() == 0 {
         return Err(unsupported(API, Dinput8Case::NullInterfaceOut));
     }
@@ -184,14 +188,14 @@ pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): 
         Err(reply) => return Ok(reply),
     };
     let Some(face) = wanted_face(kind, wanted) else { return refused(ctx, out, E_NOINTERFACE) };
-    let addr = if let Some(addr) = ctx.dll().objects.face(this, face) {
+    let addr = if let Some(addr) = ctx.dll().objects.face(this.0, face) {
         addr
     } else {
         let addr = ctx.com_object(interface(kind, face))?;
-        ctx.dll_mut().objects.add_face(this, face, addr)?;
+        ctx.dll_mut().objects.add_face(this.0, face, addr)?;
         addr
     };
-    ctx.dll_mut().objects.add_ref(this, unsupported(API, Dinput8Case::NotObject))?;
+    ctx.dll_mut().objects.add_ref(this.0, unsupported(API, Dinput8Case::NotObject))?;
     Ok(match ctx.write_or_raise(out, &addr.to_le_bytes())? {
         Ok(()) => Reply::Return(DI_OK),
         Err(reply) => reply,
@@ -207,9 +211,9 @@ pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dinput8>, (this, iid, out): 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
-pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
-    let refs = ctx.dll_mut().objects.add_ref(this, unsupported("IDirectInput8::AddRef", Dinput8Case::NotObject))?;
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
+pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
+    let refs = ctx.dll_mut().objects.add_ref(this.0, unsupported("IDirectInput8::AddRef", Dinput8Case::NotObject))?;
     Ok(Reply::Return(refs))
 }
 
@@ -222,9 +226,9 @@ pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — オブジェクトを忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
-pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
-    match ctx.dll_mut().objects.release(this).ok_or(unsupported("IDirectInput8::Release", Dinput8Case::NotObject))? {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
+pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
+    match ctx.dll_mut().objects.release(this.0).ok_or(unsupported("IDirectInput8::Release", Dinput8Case::NotObject))? {
         Dropped::Left(left) => Ok(Reply::Return(left)),
         Dropped::Last(faces) => {
             for face in faces {
@@ -242,7 +246,6 @@ pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, u32) -> Face)]
 fn same_face(ctx: &Ctx<'_, '_, Dinput8>, this: u32) -> Face {
     if ctx.dll().objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi }
 }
@@ -256,33 +259,80 @@ fn same_face(ctx: &Ctx<'_, '_, Dinput8>, this: u32) -> Face {
 /// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, Va, Va, u32)) -> Result<Reply, End>)]
-pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, outer): (u32, Va, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va, ComObject)) -> Result<Reply, End>)]
+pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, outer): (ComObject, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectInput8::CreateDevice";
-    let Some(Kind::Input(edition)) = ctx.dll().objects.kind(this) else {
+    let Some(Kind::Input(edition)) = ctx.dll().objects.kind(this.0) else {
         return Err(unsupported(API, Dinput8Case::NotInput));
     };
     if device.get() == 0 || out.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
-    let wanted = match requested(ctx, API, device, outer)? {
+    let wanted = match requested(ctx, API, device, outer.0)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
+    let face = same_face(ctx, this.0);
+    new_device(ctx, API, wanted, (edition, face, out))
+}
+
+/// 装置の GUID `wanted` の新しい装置を、世代 `edition` の `face` のポインタで作る。
+///
+/// # 契約
+/// - 拒む: システムのキーボード (と dinput.dll のマウス) の他の dinput.h の決まった装置なら `End`。出力先に書けなければ access violation
+/// - 後: GUID_SysKeyboard と dinput.dll の GUID_SysMouse は新しい装置を書いて DI_OK。他の GUID は NULL を書いて DIERR_DEVICENOTREG で最後のエラーは 0 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput7::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, [u8; 16], (Edition, Face, Va)) -> Result<Reply, End>)]
+fn new_device(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, wanted: [u8; 16], (edition, face, out): (Edition, Face, Va)) -> Result<Reply, End> {
     match device_of(wanted) {
-        DeviceGuid::Keyboard => {
-            let face = same_face(ctx, this);
-            made(ctx, out, face, Kind::Device(edition, Gear::Keyboard, Device::NEW))
-        }
+        DeviceGuid::Keyboard => made(ctx, out, face, Kind::Device(edition, Gear::Keyboard, Device::NEW)),
         DeviceGuid::Mouse if edition == Edition::Classic => {
-            let (face, travel) = (same_face(ctx, this), needs::travel(ctx));
+            let travel = needs::travel(ctx);
             made(ctx, out, face, Kind::Device(edition, Gear::Mouse(travel), Device::NEW))
         }
-        DeviceGuid::Mouse | DeviceGuid::OtherSystem => Err(unsupported(API, Dinput8Case::OtherDevice)),
+        DeviceGuid::Mouse | DeviceGuid::OtherSystem => Err(unsupported(api, Dinput8Case::OtherDevice)),
         DeviceGuid::Unknown => {
             ctx.set_last_error(WinError::SUCCESS)?;
             refused(ctx, out, DIERR_DEVICENOTREG)
         }
+    }
+}
+
+/// IDirectInput7::CreateDeviceEx — 装置を、求める IID のポインタで作る。
+///
+/// # 契約
+/// - 拒む: IDirectInput でないポインタ、集約、NULL の IID、[`new_device`] の拒むものなら `End`。GUID か IID を読めないか出力先に書けなければ access violation
+/// - 後: 出力先が NULL なら E_POINTER。装置の持たない IID は NULL を書いて E_NOINTERFACE (装置の GUID より先に確かめる)。装置の GUID が NULL なら NULL を書いて E_POINTER。どれも最後のエラーは変えない。他は IID の面のポインタで [`new_device`] の答え @test(sake::guests dinput7::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va, Va, Va, ComObject)) -> Result<Reply, End>)]
+pub(crate) fn create_device_ex(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, iid, out, outer): (ComObject, Va, Va, Va, ComObject)) -> Result<Reply, End> {
+    const API: &str = "IDirectInput7::CreateDeviceEx";
+    let Some(Kind::Input(edition)) = ctx.dll().objects.kind(this.0) else {
+        return Err(unsupported(API, Dinput8Case::NotInput));
+    };
+    if out.get() == 0 {
+        return Ok(Reply::Return(E_POINTER));
+    }
+    if iid.get() == 0 {
+        return Err(unsupported(API, Dinput8Case::NullInterfaceOut));
+    }
+    let face = match requested(ctx, API, iid, outer.0)? {
+        Ok(iid) => wanted_face(Kind::Device(edition, Gear::Keyboard, Device::NEW), iid),
+        Err(reply) => return Ok(reply),
+    };
+    let Some(face) = face else { return refused(ctx, out, E_NOINTERFACE) };
+    if device.get() == 0 {
+        return refused(ctx, out, E_POINTER);
+    }
+    match requested(ctx, API, device, outer.0)? {
+        Ok(wanted) => new_device(ctx, API, wanted, (edition, face, out)),
+        Err(reply) => Ok(reply),
     }
 }
 
@@ -295,56 +345,32 @@ pub(crate) fn create_device(ctx: &mut Ctx<'_, '_, Dinput8>, (this, device, out, 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(crate) fn enum_devices(ctx: &mut Ctx<'_, '_, Dinput8>, (this, kind, callback, _context, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, ValueType, Va, Param, Flags)) -> Result<Reply, End>)]
+pub(crate) fn enum_devices(ctx: &mut Ctx<'_, '_, Dinput8>, (this, kind, callback, _context, flags): (ComObject, ValueType, Va, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectInput8::EnumDevices";
-    let Some(Kind::Input(edition)) = ctx.dll().objects.kind(this) else {
+    let Some(Kind::Input(edition)) = ctx.dll().objects.kind(this.0) else {
         return Err(unsupported(API, Dinput8Case::NotInput));
     };
-    match enumeration(kind, flags) {
+    match enumeration(kind.0, flags.0) {
         Enumeration::Unmeasured => Err(unsupported(API, Dinput8Case::OtherEnumeration)),
         Enumeration::Invalid => Ok(Reply::Return(DIERR_INVALIDPARAM)),
-        Enumeration::Nothing if callback == 0 => Ok(Reply::Return(DIERR_INVALIDPARAM)),
+        Enumeration::Nothing if callback.get() == 0 => Ok(Reply::Return(DIERR_INVALIDPARAM)),
         Enumeration::Nothing => ctx.fail(error_after_enumeration(edition), DI_OK),
     }
 }
 
 /// 装置の状態を書き換えられる形で借りる。
-///
-/// # 契約
-/// - 拒む: 装置でないポインタなら `End`
-/// - 後: 装置の状態
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, &str, u32) -> Result<&mut Device, End>)]
 fn device<'a>(ctx: &'a mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
     ctx.dll_mut().objects.device(this).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
 
 /// 装置の種類。
-///
-/// # 契約
-/// - 拒む: 装置でないポインタなら `End`
-/// - 後: 装置の種類
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, u32) -> Result<Gear, End>)]
 fn gear(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Gear, End> {
     ctx.dll().objects.kind(this).and_then(Kind::gear).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
 
 /// 装置を作った DLL の世代。
-///
-/// # 契約
-/// - 拒む: オブジェクトのポインタでなければ `End`
-/// - 後: 世代
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Dinput8>, &str, u32) -> Result<Edition, End>)]
 fn edition(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result<Edition, End> {
     ctx.dll().objects.kind(this).map(Kind::edition).ok_or(unsupported(api, Dinput8Case::NotDevice))
 }
@@ -390,10 +416,10 @@ fn front(ctx: &mut Ctx<'_, '_, Dinput8>, api: &'static str, this: u32) -> Result
 /// - 失敗: 変えうる ctx — 形式を読むために借りる。装置は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, Va)) -> Result<Reply, End>)]
-pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetDataFormat";
-    device(ctx, API, this)?;
+    device(ctx, API, this.0)?;
     if format.get() == 0 {
         return Ok(Reply::Return(E_POINTER));
     }
@@ -407,7 +433,7 @@ pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    let gear = gear(ctx, API, this)?;
+    let gear = gear(ctx, API, this.0)?;
     let (objects, count, layout) = match (header(words), gear) {
         (Header::Invalid, _) => return Ok(Reply::Return(DIERR_INVALIDPARAM)),
         (Header::Keyboard(objects), Gear::Keyboard) => (objects, keyboard::STATE_LEN, Layout::Keyboard),
@@ -415,7 +441,7 @@ pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
             let [_, _, _, _, count, objects] = words;
             (objects, count, Layout::Mouse)
         }
-        (Header::Unmeasured, Gear::Mouse(_)) if mouse::is_single(words) => return set_single(ctx, API, this, words),
+        (Header::Unmeasured, Gear::Mouse(_)) if mouse::is_single(words) => return set_single(ctx, API, this.0, words),
         (Header::Keyboard(_), Gear::Mouse(_)) | (Header::Unmeasured, _) => return Err(unsupported(API, Dinput8Case::OtherDataFormat)),
     };
     for index in 0..count {
@@ -431,8 +457,8 @@ pub(crate) fn set_data_format(ctx: &mut Ctx<'_, '_, Dinput8>, (this, format): (u
             return Err(unsupported(API, Dinput8Case::OtherDataFormat));
         }
     }
-    let front = front(ctx, API, this)?;
-    Ok(Reply::Return(device(ctx, API, this)?.set_format(front, layout)))
+    let front = front(ctx, API, this.0)?;
+    Ok(Reply::Return(device(ctx, API, this.0)?.set_format(front, layout)))
 }
 
 /// マウス `this` に、頭 `words` の、オブジェクトを一つだけ持つ形式を据える。
@@ -491,15 +517,15 @@ fn object_part(ctx: &mut Ctx<'_, '_, Dinput8>, at: u32) -> Result<Result<(Option
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, Hwnd, u32)) -> Result<Reply, End>)]
-pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd, flags): (u32, Hwnd, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
+pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::SetCooperativeLevel";
-    let front = front(ctx, API, this)?;
+    let front = front(ctx, API, this.0)?;
     // 取得している間は、旗とウィンドウを確かめる前に断る (guest/dinput8.golden の background.coop.bad・no_window)。
-    if matches!(device(ctx, API, this)?.standing(front), Standing::Acquired { .. }) {
+    if matches!(device(ctx, API, this.0)?.standing(front), Standing::Acquired { .. }) {
         return Ok(Reply::Return(DIERR_ACQUIRED));
     }
-    let level = match level(hwnd, flags) {
+    let level = match level(hwnd, flags.0) {
         LevelAnswer::Set(level) => level,
         LevelAnswer::Fail(result) => return Ok(Reply::Return(result)),
         LevelAnswer::Unmeasured => return Err(unsupported(API, Dinput8Case::OtherCooperativeFlags)),
@@ -507,7 +533,7 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
     if hwnd.0 != 0 && !needs::attachable(ctx, API, hwnd)? {
         return Ok(Reply::Return(E_HANDLE));
     }
-    Ok(Reply::Return(device(ctx, API, this)?.set_level(front, level)))
+    Ok(Reply::Return(device(ctx, API, this.0)?.set_level(front, level)))
 }
 
 /// IDirectInputDevice8::Acquire — 装置を取得する。
@@ -519,18 +545,18 @@ pub(crate) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dinput8>, (this, hwnd,
 /// - 失敗: 変えうる ctx — 取得した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
-pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
+pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Acquire";
-    let events = needs::events(ctx, gear(ctx, API, this)?);
-    let (front, travel) = (front(ctx, API, this)?, needs::travel(ctx));
-    let before = before(ctx, edition(ctx, API, this)?);
-    let answer = device(ctx, API, this)?.acquire(front, events);
+    let events = needs::events(ctx, gear(ctx, API, this.0)?);
+    let (front, travel) = (front(ctx, API, this.0)?, needs::travel(ctx));
+    let before = before(ctx, edition(ctx, API, this.0)?);
+    let answer = device(ctx, API, this.0)?.acquire(front, events);
     if answer.result == DI_OK {
         if matches!(before, Before::Eight { .. }) {
             ctx.dll_mut().acquired = true;
         }
-        ctx.dll_mut().objects.read_to(this, travel);
+        ctx.dll_mut().objects.read_to(this.0, travel);
         if let Some(error) = error_after_acquire(before, answer.foreground) {
             ctx.set_last_error(error)?;
         }
@@ -547,12 +573,12 @@ pub(crate) fn acquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result
 /// - 失敗: 変えうる ctx — 放した後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32,)) -> Result<Reply, End>)]
-pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject,)) -> Result<Reply, End>)]
+pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::Unacquire";
-    let front = front(ctx, API, this)?;
-    let edition = edition(ctx, API, this)?;
-    let result = device(ctx, API, this)?.unacquire(front);
+    let front = front(ctx, API, this.0)?;
+    let edition = edition(ctx, API, this.0)?;
+    let result = device(ctx, API, this.0)?.unacquire(front);
     if let Some(error) = error_after_unacquire(edition, result) {
         ctx.set_last_error(error)?;
     }
@@ -568,12 +594,12 @@ pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Resu
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (u32, u32, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data): (u32, u32, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dinput8>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
+pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectInputDevice8::GetDeviceState";
-    let gear = gear(ctx, API, this)?;
-    let front = front(ctx, API, this)?;
-    let (layout, since) = match device(ctx, API, this)?.readable(front, size) {
+    let gear = gear(ctx, API, this.0)?;
+    let front = front(ctx, API, this.0)?;
+    let (layout, since) = match device(ctx, API, this.0)?.readable(front, size.0) {
         Ok(read) => read,
         Err(result) => return Ok(Reply::Return(result)),
     };
@@ -586,13 +612,13 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         (Gear::Mouse(read), Layout::Mouse) => {
             let travel = needs::travel(ctx);
             let state = mouse::state(travel.since(read), needs::buttons(ctx));
-            ctx.dll_mut().objects.read_to(this, travel);
+            ctx.dll_mut().objects.read_to(this.0, travel);
             ctx.write_or_raise(data, &state)?
         }
         (Gear::Mouse(read), Layout::Axis(axis, place)) => {
             let travel = needs::travel(ctx);
             let moved = axis.of(travel.since(read));
-            ctx.dll_mut().objects.read_to(this, travel);
+            ctx.dll_mut().objects.read_to(this.0, travel);
             match place {
                 Place::Whole => ctx.write_or_raise(data, &moved.to_le_bytes())?,
                 Place::Late => ctx.write_or_raise(data, &mouse::late(moved))?,

@@ -8,6 +8,7 @@
 //! | [`exec`] | 明示的なメモリアクセスを通る参照実行器 |
 //! | [`f80`] | x87 の 80 ビットの浮動小数点の演算 (丸め、精度、例外のフラグ) |
 //! | [`fpu`] | x87 の状態 (レジスタのスタック、制御語、状態語) |
+//! | [`segmented`] | セグメントのあるコード (実モード・16 ビットの保護モード) の状態と参照実行器 |
 //!
 //! OS の API、ホスト、kome のどれにも依存しない。対応範囲は i686 の整数命令と x87 の命令で、
 //! 範囲の外の命令は [`exec::Exit::Unsupported`] として止まる (定義されていない命令の
@@ -15,7 +16,7 @@
 #![no_std]
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -27,8 +28,10 @@ pub mod f80;
 pub mod fpu;
 pub mod ieee;
 pub mod inst;
+pub mod segment;
 #[cfg(kani)]
 mod proofs;
+pub mod segmented;
 pub mod sse;
 mod state;
 
@@ -87,13 +90,12 @@ pub(crate) fn u16_to_i32(word: u16) -> i32 {
     i32::from(word)
 }
 
-/// 65536 未満の `u32` を `u16` にする (下位 2 バイトをそのまま読む)。
+/// `u32` の下位 16 ビット。
 ///
 /// # 契約
-/// - 前: `value` は 65536 未満 @flux
-/// - 後: `value` と同じ値 (0 から 65535) @test(widening_helpers_cover_the_whole_input_range)
+/// - 後: `value` の下位 2 バイト (65536 未満なら `value` と同じ値) @test(widening_helpers_cover_the_whole_input_range)
 #[flux_rs::trusted]
-#[flux_rs::spec(fn(value: u32{value < 65536}) -> u16{v: v == value})]
+#[flux_rs::spec(fn(value: u32) -> u16{v: value < 65536 => v == value})]
 pub(crate) const fn u32_to_u16(value: u32) -> u16 {
     let [low, high, _, _] = value.to_le_bytes();
     u16::from_le_bytes([low, high])
@@ -152,6 +154,7 @@ mod tests {
     fn widening_helpers_cover_the_whole_input_range() {
         for word in 0..=u16::MAX {
             assert_eq!(super::u32_to_u16(u32::from(word)), word);
+            assert_eq!(super::u32_to_u16(u32::from(word) | 0xA5A5_0000), word);
         }
         for byte in 0..=u8::MAX {
             assert_eq!(super::u8_to_usize(byte), usize::from(byte));

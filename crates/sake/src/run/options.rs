@@ -19,19 +19,28 @@ pub struct Options {
     pub screen: Screen,
 }
 
-/// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden ほか)。
+/// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden・screen800.golden)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
     /// 1024x768 (CI の Windows 実機と同じ)。
     #[default]
     Xga,
+    /// 800x600。始めに全画面にする古い作品 (体験版 4025 など) が替える大きさ。
+    Svga,
     /// 1280x720。横に長い画面を要る作品のため。
     Hd,
 }
 
+#[cfg(kani)]
+impl kani::Arbitrary for Screen {
+    fn any() -> Screen {
+        Screen::ALL[kani::any_where(|at: &usize| *at < Screen::ALL.len())]
+    }
+}
+
 impl Screen {
     /// 測った全ての大きさ。
-    pub const ALL: [Screen; 2] = [Screen::Xga, Screen::Hd];
+    pub const ALL: [Screen; 3] = [Screen::Xga, Screen::Svga, Screen::Hd];
 
     /// 幅と高さ (画素)。
     ///
@@ -40,10 +49,10 @@ impl Screen {
     #[must_use]
     ///
     /// 篩型で絞らない: 引数の種類ごとに決まった値を返すだけ
-    #[flux_rs::spec(fn(Self) -> (i32, i32))]
     pub const fn size(self) -> (i32, i32) {
         match self {
             Screen::Xga => (1024, 768),
+            Screen::Svga => (800, 600),
             Screen::Hd => (1280, 720),
         }
     }
@@ -56,6 +65,7 @@ impl Screen {
     pub const fn name(self) -> &'static str {
         match self {
             Screen::Xga => "1024x768",
+            Screen::Svga => "800x600",
             Screen::Hd => "1280x720",
         }
     }
@@ -89,11 +99,24 @@ impl CodePage {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn number(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
             CodePage::Western => 1252,
+        }
+    }
+
+    /// 同じ地域の設定の OEM コードページの番号 (コンソールの始めのコードページ)。
+    ///
+    /// # 契約
+    /// - 後: 932 なら 932、1252 なら 437 @test(sake::guests concode::the_default_host_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
+    pub const fn oem(self) -> u32 {
+        match self {
+            CodePage::Japanese => 932,
+            CodePage::Western => 437,
         }
     }
 
@@ -182,6 +205,33 @@ pub struct MachineFont<'a> {
     pub bytes: &'a [u8],
 }
 
+/// 書体の列挙 (EnumFontFamiliesExA など) が一覧に出す書体。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FontList {
+    /// 受け取ったフォントのファイル ([`Program::fonts`]) の面だけ。機械に有るフォントは受け取ったファイルが全てで、一覧に出た書体は
+    /// どれも選んで描ける。
+    #[default]
+    Supplied,
+    /// Windows 実機で測った一覧の全て。その機械の出力と比べるときに使う (ファイルを受け取っていない書体も一覧に出るので、選べば止まる)。
+    Measured,
+}
+
+impl FontList {
+    /// 測った一覧の書体のうち、受け取ったファイルに面が有るか `held` のものを、一覧に出すか。
+    ///
+    /// # 契約
+    /// - 後: 測った一覧の全てを出すか、ファイルに面が有れば真 @kani(font_list_shows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 二つの真偽を合わせるだけ
+    pub const fn shows(self, held: bool) -> bool {
+        match self {
+            FontList::Supplied => held,
+            FontList::Measured => true,
+        }
+    }
+}
+
 /// 実行ファイルと同じ所にある DLL 一つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Library<'a> {
@@ -221,11 +271,12 @@ impl<'a> ExeName<'a> {
     }
 }
 
-/// 名前を与えない実行の、実行ファイルの名前。製品のコードは実行ファイルの名前を書かない
-/// (lint compat-titles) ので、拡張子を付けない。
+/// 名前を与えない実行の、実行ファイルの名前。製品のコードは実行ファイルの名前を書かないので、
+/// 拡張子を付けない。
 pub const DEFAULT_NAME: ExeName<'static> = ExeName("program");
 
-/// コマンド行の、実行ファイルの名前の後の引数の部分。表示できる ASCII と空白・タブだけ。
+/// コマンド行の、実行ファイルの名前の後の引数の部分。タブの他の制御文字を含まない。ASCII でない文字は、プロセスが読むとき既定の
+/// ANSI コードページのバイトにする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arguments<'a>(&'a str);
 
@@ -236,11 +287,11 @@ impl<'a> Arguments<'a> {
     /// 引数として使えなければ `None`。
     ///
     /// # 契約
-    /// - 拒む: タブと印字できる ASCII の他の文字を含めば `None`
+    /// - 拒む: タブの他の制御文字 (U+0000..U+001F・U+007F) を含めば `None`
     /// - 後: コマンド行の引数 @test(names_take_only_plain_file_names)
     #[must_use]
     pub fn new(text: &'a str) -> Option<Self> {
-        text.bytes().all(|byte| byte == b'\t' || (0x20..=0x7E).contains(&byte)).then_some(Arguments(text))
+        text.chars().all(|ch| ch == '\t' || !ch.is_ascii_control()).then_some(Arguments(text))
     }
 
     /// 引数の文字。
@@ -251,6 +302,47 @@ impl<'a> Arguments<'a> {
     pub const fn get(self) -> &'a str {
         self.0
     }
+}
+
+/// 引数の列を、Windows のプログラム (msvcrt の main の argv と CommandLineToArgvW) が同じ列に分けるコマンド行の部分にする。
+///
+/// # 契約
+/// - 後: 空か、空白・タブ・`"` を含む引数だけを `"` で囲み、`"` の前と囲みの終わりの前の `\` を二倍にし、中の `"` に `\` を付けて、
+///   空白一つで並べたもの @test(joined_arguments_split_back_into_the_same_list)
+#[must_use]
+pub fn join_arguments(arguments: &[String]) -> String {
+    let mut line = String::new();
+    for (at, argument) in arguments.iter().enumerate() {
+        if at != 0 {
+            line.push(' ');
+        }
+        if !argument.is_empty() && !argument.contains([' ', '\t', '"']) {
+            line.push_str(argument);
+            continue;
+        }
+        line.push('"');
+        let mut slashes = 0usize;
+        for ch in argument.chars() {
+            if ch == '"' {
+                line.extend(std::iter::repeat_n('\\', slashes.saturating_add(1)));
+            }
+            slashes = if ch == '\\' { slashes.saturating_add(1) } else { 0 };
+            line.push(ch);
+        }
+        line.extend(std::iter::repeat_n('\\', slashes));
+        line.push('"');
+    }
+    line
+}
+
+/// 実行するものの標準入力。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stdin<'a> {
+    /// NUL (何も読めない装置)。
+    #[default]
+    Nul,
+    /// この中身を書き終えて、書く側を閉じたパイプ。
+    Pipe(&'a [u8]),
 }
 
 /// 実行するもの: 実行ファイルと、同じ所にある DLL (import の名前で探す)、実行ファイルの名前と引数。
@@ -266,12 +358,15 @@ pub struct Program<'a> {
     pub arguments: Arguments<'a>,
     /// 機械のフォントのファイル (無ければシステムのフォントを選ぶ関数は止まる)。
     pub fonts: &'a [MachineFont<'a>],
+    /// 書体の列挙が一覧に出す書体。
+    pub font_list: FontList,
+    /// 標準入力。
+    pub stdin: Stdin<'a>,
 }
 
 impl<'a> From<&'a [u8]> for Program<'a> {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Program)]
     fn from(exe: &'a [u8]) -> Program<'a> {
         Program::exe(exe)
     }
@@ -280,7 +375,6 @@ impl<'a> From<&'a [u8]> for Program<'a> {
 impl<'a> From<&'a Vec<u8>> for Program<'a> {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
-    #[flux_rs::spec(fn(&Vec<u8>) -> Program)]
     fn from(exe: &'a Vec<u8>) -> Program<'a> {
         Program::exe(exe)
     }
@@ -290,13 +384,12 @@ impl<'a> Program<'a> {
     /// DLL を伴わない実行ファイル。
     ///
     /// # 契約
-    /// - 後: DLL を伴わず、既定の名前で引数の無い実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
+    /// - 後: DLL を伴わず、既定の名前で引数の無い、標準入力が NUL の実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&[u8]) -> Program)]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
-        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[] }
+        Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE, fonts: &[], font_list: FontList::Supplied, stdin: Stdin::Nul }
     }
 
     /// 同じ所の DLL を伴う。
@@ -306,7 +399,6 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(Self, &[Library]) -> Program)]
     pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
         Program { libraries, ..self }
     }
@@ -336,9 +428,28 @@ impl<'a> Program<'a> {
     #[must_use]
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(Self, &[MachineFont]) -> Program)]
     pub const fn with_fonts(self, fonts: &'a [MachineFont<'a>]) -> Program<'a> {
         Program { fonts, ..self }
+    }
+
+    /// 書体の列挙が一覧に出す書体を選ぶ。
+    ///
+    /// # 契約
+    /// - 後: 一覧に出す書体を `font_list` にした実行するもの @test(the_supplied_list_shows_only_faces_with_files)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 二つの値のどちらかを持つだけ
+    pub const fn listing(self, font_list: FontList) -> Program<'a> {
+        Program { font_list, ..self }
+    }
+
+    /// 標準入力を与える。
+    ///
+    /// # 契約
+    /// - 後: 標準入力を `stdin` にした実行するもの @test(sake::guests stdinpipe::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn with_stdin(self, stdin: Stdin<'a>) -> Program<'a> {
+        Program { stdin, ..self }
     }
 
     /// ゲストが見るコマンド行 (ANSI)。
@@ -351,3 +462,6 @@ impl<'a> Program<'a> {
         if self.arguments.get().is_empty() { quoted } else { format!("{quoted} {}", self.arguments.get()) }
     }
 }
+
+#[cfg(kani)]
+mod proofs;

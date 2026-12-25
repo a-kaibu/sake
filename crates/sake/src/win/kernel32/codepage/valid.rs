@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::args::{CodePageNumber, Flags, LocaleNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
@@ -72,7 +73,6 @@ const MEASURED: [(u32, bool); 35] = [
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<bool>)]
 #[must_use]
 pub fn measured_validity(page: u32) -> Option<bool> {
     MEASURED.iter().find(|(measured, _)| *measured == page).map(|(_, valid)| *valid)
@@ -85,9 +85,9 @@ pub fn measured_validity(page: u32) -> Option<bool> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn is_valid_code_page(_ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (u32,)) -> Result<Reply, End> {
-    match measured_validity(page) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
+fn is_valid_code_page(_ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
+    match measured_validity(page.0) {
         Some(true) => Ok(Reply::Return(TRUE)),
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidCodePage", Kernel32Case::UnmeasuredCodePage)),
@@ -123,7 +123,6 @@ const BOTH_FLAGS: u32 = 3;
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<bool>)]
 #[must_use]
 pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
     let valid = MEASURED_LOCALES.iter().find(|(measured, _)| *measured == locale).map(|(_, valid)| *valid)?;
@@ -141,9 +140,9 @@ pub fn measured_locale_validity(locale: u32, flags: u32) -> Option<bool> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (u32, u32)) -> Result<Reply, End> {
-    match measured_locale_validity(locale, flags) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags)) -> Result<Reply, End>)]
+fn is_valid_locale(_ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags): (LocaleNumber, Flags)) -> Result<Reply, End> {
+    match measured_locale_validity(locale.0, flags.0) {
         Some(true) => Ok(Reply::Return(TRUE)),
         Some(false) => Ok(Reply::Return(FALSE)),
         None => Err(unsupported("IsValidLocale", Kernel32Case::UnmeasuredLocaleValidity)),

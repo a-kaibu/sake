@@ -1,0 +1,64 @@
+//! 分岐・例外の解読 (システムの命令は [`super::system`])。
+
+use super::{cond, reg, size, system};
+use crate::bits::{field, flag, signed_field};
+use crate::inst::{Branch, Inst, JumpKind};
+
+/// 分岐・例外・システムの命令。
+pub(super) const fn decode(word: u32) -> Option<Inst> {
+    let branch = match field(word, 24, 8) {
+        0x14..=0x17 | 0x94..=0x97 => Branch::Always { link: flag(word, 31), offset: words(word, 0, 26) },
+        0x34 | 0x35 | 0xB4 | 0xB5 => Branch::Compare {
+            nonzero: flag(word, 24),
+            size: size(word),
+            rt: reg(word, 0),
+            offset: words(word, 5, 19),
+        },
+        0x36 | 0x37 | 0xB6 | 0xB7 => Branch::Test {
+            nonzero: flag(word, 24),
+            rt: reg(word, 0),
+            bit: field(word, 31, 1).wrapping_mul(32) | field(word, 19, 5),
+            offset: words(word, 5, 14),
+        },
+        0x54 if !flag(word, 4) => Branch::If { cond: cond(field(word, 0, 4)), offset: words(word, 5, 19) },
+        0xD4 => return exception(word),
+        0xD5 => return system::decode(word),
+        0xD6 => match register(word) {
+            Some(branch) => branch,
+            None => return None,
+        },
+        _ => return None,
+    };
+    Some(Inst::Branch(branch))
+}
+
+/// ビット `low` から `count` ビットの、命令の数で書いた距離をバイトで返す。
+#[flux_rs::spec(fn(word: u32, low: u32, count: u32{1 <= count && count <= 64}) -> u64)]
+const fn words(word: u32, low: u32, count: u32) -> u64 {
+    signed_field(word, low, count).wrapping_shl(2)
+}
+
+/// SVC と BRK。HLT・HVC・SMC・DCPS は EL0 では未定義である。
+const fn exception(word: u32) -> Option<Inst> {
+    let [low, high, _, _] = field(word, 5, 16).to_le_bytes();
+    let number = u16::from_le_bytes([low, high]);
+    match (field(word, 21, 3), field(word, 0, 5)) {
+        (0, 1) => Some(Inst::SupervisorCall(number)),
+        (1, 0) => Some(Inst::Breakpoint(number)),
+        _ => None,
+    }
+}
+
+/// BR・BLR・RET。ERET と DRPS は EL0 では未定義である。
+const fn register(word: u32) -> Option<Branch> {
+    if field(word, 10, 11) != 0b111_1100_0000 || field(word, 0, 5) != 0 {
+        return None;
+    }
+    let kind = match field(word, 21, 4) {
+        0 => JumpKind::Jump,
+        1 => JumpKind::Call,
+        2 => JumpKind::Return,
+        _ => return None,
+    };
+    Some(Branch::Register { kind, rn: reg(word, 5) })
+}

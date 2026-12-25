@@ -4,6 +4,8 @@
 //! 簡約する仕事はどのエンジンでも同じなので、build.rs が `#[path]` でこのファイルを使い、ビルドのときに本体の
 //! バイト列を作る。実行の中では作らない (試験が、組み込んだバイト列とこのファイルの作る本体が同じことを確かめる)。
 
+use sake_num::Clamped;
+use sake_ssa::ir::{Block, Node, Value};
 use wasm_encoder::{BlockType, Function, Instruction, ValType};
 
 /// `flags` の引数の局所変数: 演算の番号・a・b・前の EFLAGS。値はその後に置く。
@@ -24,11 +26,11 @@ pub const FLAGS_MAX_VALUES: u32 = 7;
 /// 値ごとの置き方 (`None` は使う所で式のまま書く、`Some(n)` は n 番目の局所変数)。
 pub struct Formula {
     /// 式のブロック。
-    pub block: sake_ssa::ir::Block,
+    pub block: Block,
     /// 値ごとの置き方 (辿れない値も `None`)。
     pub slots: Vec<Option<u32>>,
     /// EFLAGS の値。
-    pub result: sake_ssa::ir::Value,
+    pub result: Value,
 }
 
 /// 演算 `op` の式と、値の置き方: EFLAGS から辿れる値のうち、二度以上使う計算する値 (定数と入口の値でない値)
@@ -39,9 +41,20 @@ pub struct Formula {
 /// - 後: materialize(op) と、statepoint の EFLAGS から辿れて二度以上使う、定数でも入口の値でもない値に 0 から順に番号を振った置き方 @test(every_lazy_formula_fits_the_flags_locals)
 #[must_use]
 pub fn formula(op: sake_ssa::ir::LazyOp) -> Option<Formula> {
-    use sake_ssa::ir::Node;
     let block = sake_ssa::lazy::materialize(op);
-    let result = block.steps.last()?.after.flags;
+    let (result, slots) = placement(&block)?;
+    Some(Formula { block, slots, result })
+}
+
+/// 式のブロック `block` の最後の statepoint の EFLAGS の値と、そこから辿れる値の置き方。
+///
+/// # 契約
+/// - 拒む: statepoint が無いか、値の番号がブロックの外を指せば None
+/// - 後: EFLAGS の値と、そこから辿れて二度以上使う、定数でも入口の値でもない値に 0 から順に番号を振った置き方 @test(every_lazy_formula_fits_the_flags_locals)
+///
+/// 篩型で絞らない: 番号は置く値を数えるだけ
+fn placement(block: &Block) -> Option<(Value, Vec<Option<u32>>)> {
+    let result = block.steps.last()?.after().flags;
     let mut uses = vec![0u32; block.nodes.len()];
     let mut reached = vec![false; block.nodes.len()];
     let mut stack = vec![result];
@@ -67,7 +80,7 @@ pub fn formula(op: sake_ssa::ir::LazyOp) -> Option<Formula> {
             next = next.saturating_add(1);
         }
     }
-    Some(Formula { block, slots, result })
+    Some((result, slots))
 }
 
 /// `flags(op, a, b, prior)`: 演算の番号 `op` ごとに [`formula`] の式を計算する。0 と知らない番号は `prior` を
@@ -84,7 +97,7 @@ pub fn function() -> Function {
         body.instruction(&Instruction::Block(BlockType::Empty));
     }
     body.instruction(&Instruction::LocalGet(FLAGS_OP));
-    let targets: Vec<u32> = (0..=u32::try_from(ops.len()).unwrap_or(0)).collect();
+    let targets: Vec<u32> = (0..=u32::clamped(ops.len())).collect();
     body.instruction(&Instruction::BrTable(targets.into(), 0));
     body.instruction(&Instruction::End);
     // case 0 (と知らない番号): 遅延していない。
@@ -95,7 +108,7 @@ pub fn function() -> Function {
         if let Some(formula) = formula(op) {
             for (at, slot) in (0u32..).zip(&formula.slots) {
                 if let Some(slot) = slot {
-                    expression(&mut body, &formula, sake_ssa::ir::Value(at), true);
+                    expression(&mut body, &formula, Value(at), true);
                     body.instruction(&Instruction::LocalSet(FLAGS_VALUES.saturating_add(*slot)));
                 }
             }
@@ -108,31 +121,9 @@ pub fn function() -> Function {
     body
 }
 
-/// 式の値を積む所 (割り算の Wasm を [`crate::divide::wide`] で積む)。
-struct Expression<'a> {
-    /// 関数の本体。
-    body: &'a mut Function,
-    /// 式。
-    formula: &'a Formula,
-}
-
-impl crate::divide::Stack for Expression<'_> {
-    fn value(&mut self, value: sake_ssa::ir::Value) {
-        expression(self.body, self.formula, value, false);
-    }
-
-    fn op(&mut self, instruction: Instruction<'static>) {
-        self.body.instruction(&instruction);
-    }
-}
-
 /// 遅延したフラグの式の値 `value` を積む: 局所変数に置いた値は (`top` で計算するときを除いて) 読み、他は
 /// 式のまま書く。
-///
-/// # 契約
-/// - 後: 値 `value` を積む命令: 入口の A・B・EFLAGS は引数、他のレジスタと基底は 0、局所変数に置いた値 (top でなければ) はその局所変数、他は使う値を積んでから演算
-/// - 変える: body
-fn expression(body: &mut Function, formula: &Formula, value: sake_ssa::ir::Value, top: bool) {
+fn expression(body: &mut Function, formula: &Formula, value: Value, top: bool) {
     use sake_ssa::ir::{Input, Node, Un};
     if !top && let Some(slot) = formula.slots.get(value.index()).copied().flatten() {
         body.instruction(&Instruction::LocalGet(FLAGS_VALUES.saturating_add(slot)));
@@ -156,7 +147,7 @@ fn expression(body: &mut Function, formula: &Formula, value: sake_ssa::ir::Value
             body.instruction(&Instruction::LocalGet(FLAGS_PRIOR));
         }
         // 式は a・b・前の EFLAGS だけを使う (他のレジスタは入口の値のまま statepoint に残るだけ)。
-        Node::Input(Input::Reg(_) | Input::FsBase | Input::GsBase) | Node::Load(_) => {
+        Node::Input(Input::Reg(_) | Input::FsBase | Input::GsBase) => {
             body.instruction(&Instruction::I32Const(0));
         }
         Node::Bin(op, a, b) => {
@@ -183,7 +174,10 @@ fn expression(body: &mut Function, formula: &Formula, value: sake_ssa::ir::Value
             expression(body, formula, c, false);
             body.instruction(&Instruction::Select);
         }
-        Node::Wide(op, hi, lo, divisor) => crate::divide::wide(&mut Expression { body, formula }, op, hi, lo, divisor),
+        // 式は記憶を読まず、割らない (試験 every_lazy_formula_fits_the_flags_locals)。
+        Node::Load(_) | Node::Wide(..) => {
+            body.instruction(&Instruction::Unreachable);
+        }
     }
 }
 

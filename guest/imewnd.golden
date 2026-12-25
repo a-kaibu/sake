@@ -1,0 +1,77 @@
+imewnd: start
+none.default=null error=0x000004d2
+before.default=same error=0x000004d2
+initial:
+  open=0x00000000 error=0x00000000
+  convert=0x00000001 error=0x00000000
+  conversion=0x00000001 error=0x00000000
+  sentence=0x00000008 error=0x00000000
+before.disable=0x00000000 error=0x00000078
+before.enable=0x00000000 error=0x00000078
+create.disable=0x00000000 error=0x00000078
+create.default=same error=0x000004d2
+create.close=0x00000000 error=0x00000000
+default=same error=0x000004d2
+default.null=same error=0x000004d2
+default.missing=null error=0x00000578
+disable.again=0x00000000 error=0x00000078
+enable=0x00000000 error=0x00000078
+enable.again=0x00000000 error=0x00000078
+enable.null=0x00000000 error=0x00000078
+disable.null=0x00000000 error=0x00000078
+enable.missing=0x00000000 error=0x00000078
+context.null=0x00000000 error=0x000004d2
+open=0x00000001 error=0x00000000
+convert=0x00000001 error=0x00000000
+status:
+  open=0x00000001 error=0x00000000
+  convert=0x00000001 error=0x00000000
+  conversion=0x00000009 error=0x00000000
+  sentence=0x00000000 error=0x00000000
+close=0x00000001 error=0x00000000
+close.again=0x00000001 error=0x00000000
+convert.again=0x00000001 error=0x00000000
+open.null=0x00000000 error=0x00000006
+convert.null=0x00000000 error=0x00000006
+status.null:
+  open=0x00000000 error=0x000004d2
+  convert=0x00000000 error=0x000004d2
+  conversion=0x000004d2 error=0x000004d2
+  sentence=0x000004d2 error=0x000004d2
+focused.default=same error=0x000004d2
+show.open=0x00000000 error=0x00000000
+show.close=0x00000000 error=0x00000000
+null.open=0x00000000 error=0x00000578
+  msg=0x00000281 to=focused wparam=0x00000001 lparam=0xc000000f error=0x00000000
+focused:
+focus.close=0x00000000 error=0x00000000
+focus.open=0x00000000 error=0x00000000
+focus.disable=0x00000000 error=0x00000078
+focus.other=0x00000000 error=0x00000078
+focus.other.off=0x00000000 error=0x00000078
+off.close=0x00000000 error=0x00000000
+off.open=0x00000000 error=0x00000000
+focus.enable=0x00000000 error=0x00000078
+focus.context.null=0x00000000 error=0x000004d2
+  msg=0x00000282 to=focused wparam=0x00000008 lparam=0x00000000 error=0x00000000
+focus.on=0x00000001 error=0x00000000
+focus.on.again=0x00000001 error=0x00000000
+focus.convert=0x00000001 error=0x00000000
+  msg=0x00000282 to=focused wparam=0x00000006 lparam=0x00000000 error=0x00000000
+focus.mode=0x00000001 error=0x00000000
+  msg=0x00000282 to=focused wparam=0x00000007 lparam=0x00000000 error=0x00000000
+focus.sentence=0x00000001 error=0x00000000
+  msg=0x00000282 to=focused wparam=0x00000008 lparam=0x00000000 error=0x00000000
+focus.off=0x00000001 error=0x00000000
+  msg=0x00000282 to=focused wparam=0x00000006 lparam=0x00000000 error=0x00000000
+  msg=0x00000282 to=focused wparam=0x00000007 lparam=0x00000000 error=0x00000000
+focus.both=0x00000001 error=0x00000000
+focus.status:
+  open=0x00000000 error=0x00000000
+  convert=0x00000001 error=0x00000000
+  conversion=0x00000019 error=0x00000000
+  sentence=0x00000008 error=0x00000000
+destroy.enable=0x00000000 error=0x00000078
+none.again=null error=0x000004d2
+gone.default=null error=0x00000578
+imewnd: exit

@@ -1,0 +1,8 @@
+folder.common value=0x00000000 error=0x00000000
+folder.personal value=0x00000000 error=0x00000000
+folder.common.create value=0x00000000 error=0x000000b7
+folder.windows.create value=0x00000000 error=0x000000b7
+folder.profile.create value=0x00000000 error=0x000000b7
+folder.appdata.create value=0x00000000 error=0x000000b7
+known.locallow value=0x00000000 error=0x00000000
+known.locallow value=0x00000000 error=0x000003f0

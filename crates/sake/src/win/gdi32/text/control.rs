@@ -28,7 +28,7 @@ const fn slot(unit: u16) -> Option<u8> {
 /// 大きさ `ppem` と合成の太字 `bold` の書体で、GetTextExtentPoint32W の文字 `unit` が幅の無いタブ・CR・LF か。
 ///
 /// # 契約
-/// - 後: 測った普通の太さの 12 と太字の 16 の、タブ・CR・LF なら真 @kani(gdi_control_flat) @test(sake::guests wraptext_matches_japanese_windows)
+/// - 後: 測った普通の太さの 12 と太字の 16 の、タブ・CR・LF なら真 @kani(gdi_control_flat) @test(sake::wizard wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 大きさと文字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, bool, u16) -> bool)]
@@ -40,7 +40,7 @@ pub(super) const fn is_flat(ppem: u32, bold: bool, unit: u16) -> bool {
 ///
 /// # 契約
 /// - 拒む: 測っていない大きさと、[`slot`] の拒む文字は `None`
-/// - 後: 測った幅 @test(sake::guests wiztext_matches_japanese_windows)
+/// - 後: 測った幅 @test(sake::wizard wiztext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 大きさと文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32, bool, u16) -> Option<i32>)]

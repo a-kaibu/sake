@@ -5,8 +5,8 @@
 //! (レジスタ・TOP・空きの印・状態語・制御語・FIP) の変更は、命令の最後の作用が終わったときに決まる (命令の中の後の
 //! 作用が止まれば、x87 の状態は命令の前のまま)。
 
-use sake_cpu::f80::Integer;
-use sake_cpu::inst::x87::{Operand, Real, StatusTo, X87};
+use sake_cpu::f80::{Function, Integer, Math};
+use sake_cpu::inst::x87::{Constant, Operand, Real, StatusTo, X87};
 
 use super::mmx::LiftedMmx;
 use super::Value;
@@ -35,12 +35,7 @@ pub struct Moves {
     pub pops: u8,
 }
 
-/// # 契約
-/// - 拒む: メモリの相手なら `None`
-/// - 後: 相手 `operand` が ST(i) なら i
-///
-/// 篩型で絞らない: 欄の番号は相手の値をそのまま返すだけ
-#[flux_rs::spec(fn(Operand) -> Option<u8>)]
+/// 相手 `operand` が ST(i) なら i。
 const fn st(operand: Operand) -> Option<u8> {
     match operand {
         Operand::St(i) => Some(i),
@@ -68,10 +63,48 @@ impl Lifted {
         self.0
     }
 
+    /// 値を 80 ビットのまま持つ形の翻訳でしか計算できない命令か: 結果か相手が倍精度に収まらない (80 ビットの読み書き、
+    /// 1 と 0 の他の定数、三角関数・対数・べき乗、FSCALE・FXTRACT・余り) か、倍精度の形が前提にする PE を下ろす (FNCLEX) か、
+    /// 値の種類を見る (FXAM)。
+    ///
+    /// # 契約
+    /// - 後: 上の命令なら真 @test(blocks_with_wide_instructions_take_the_extended_form)
+    #[must_use]
+    pub const fn wide(self) -> bool {
+        match self.0 {
+            X87::Load(operand) | X87::Store { dst: operand, .. } => matches!(operand, Operand::Real(_, Real::F80)),
+            X87::Constant(which) => !matches!(which, Constant::One | Constant::Zero),
+            X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::ClearExceptions => true,
+            X87::StorePopQuiet(_)
+            | X87::Arith { .. }
+            | X87::ArithTo { .. }
+            | X87::Compare { .. }
+            | X87::CompareFlags { .. }
+            | X87::Test
+            | X87::Unary(_)
+            | X87::Exchange(_)
+            | X87::Free { .. }
+            | X87::IncrementTop
+            | X87::DecrementTop
+            | X87::MoveIf { .. }
+            | X87::StoreStatus(_)
+            | X87::StoreControl(_)
+            | X87::LoadControl(_)
+            | X87::StoreEnv(..)
+            | X87::LoadEnv(..)
+            | X87::Save(..)
+            | X87::Restore(..)
+            | X87::Init
+            | X87::Wait
+            | X87::Nop
+            | X87::Legacy => false,
+        }
+    }
+
     /// 命令がスタックに施すこと。
     ///
     /// # 契約
-    /// - 後: 参照実行器が命令を行うと、読む欄か積む先のスタックの誤り (空きを読む・埋まった欄へ積む) のときだけ SF を立て、
+    /// - 後: 参照実行器が命令を行うと、読む欄か積む先のスタックの誤り (空きを読む・埋まった欄へ積む) のときだけ SF を立て (FXAM は空きを読んでも立てない)、
     ///   そうでなければ TOP は (積めば −1、下ろせば +1)、埋まり方は積む先・書く欄が埋まり、下ろす欄が空き、値が変わるのは
     ///   積む先・書く欄だけ @test(x87_moves_match_the_reference)
     #[must_use]
@@ -85,8 +118,11 @@ impl Lifted {
             X87::Arith { op: _, src } => Moves { reads: [Some(0), st(src)], writes: [Some(0), None], ..none },
             X87::Compare { src, pops, unordered: _ } => Moves { reads: [Some(0), st(src)], pops, ..none },
             X87::CompareFlags { src, pop, unordered: _ } => Moves { reads: [Some(0), Some(src)], pops: if pop { 1 } else { 0 }, ..none },
-            X87::Test => Moves { reads: [Some(0), None], ..none },
-            X87::Unary(_) => Moves { reads: [Some(0), None], writes: [Some(0), None], ..none },
+            X87::Test | X87::Examine => Moves { reads: [Some(0), None], ..none },
+            X87::Trig(Function::SinCos | Function::Tan) | X87::Extract => Moves { reads: [Some(0), None], push: true, writes: [Some(1), None], pops: 0 },
+            X87::Scale | X87::Remainder { .. } => Moves { reads: [Some(0), Some(1)], writes: [Some(0), None], ..none },
+            X87::Math(Math::Log2 | Math::Log2Plus1 | Math::Atan) => Moves { reads: [Some(0), Some(1)], writes: [Some(1), None], pops: 1, ..none },
+            X87::Unary(_) | X87::Trig(Function::Sin | Function::Cos) | X87::Math(Math::Exp2Minus1) => Moves { reads: [Some(0), None], writes: [Some(0), None], ..none },
             X87::Exchange(i) => Moves { reads: [Some(0), Some(i)], writes: [Some(0), Some(i)], ..none },
             X87::MoveIf { cond: _, src } => Moves { reads: [Some(0), Some(src)], writes: [Some(0), None], ..none },
             // スタックを動かさない命令と、持ち上げない命令 (new が包まない)。
@@ -95,13 +131,8 @@ impl Lifted {
             | X87::LoadControl(_)
             | X87::Wait
             | X87::Nop
+            | X87::ClearExceptions
             | X87::StorePopQuiet(_)
-            | X87::Examine
-            | X87::Trig(_)
-            | X87::Math(_)
-            | X87::Scale
-            | X87::Extract
-            | X87::Remainder { .. }
             | X87::Free { .. }
             | X87::IncrementTop
             | X87::DecrementTop
@@ -110,7 +141,6 @@ impl Lifted {
             | X87::Save(..)
             | X87::Restore(..)
             | X87::Init
-            | X87::ClearExceptions
             | X87::Legacy => none,
         }
     }
@@ -135,8 +165,8 @@ pub struct X87Step {
     pub at: u32,
     /// 命令のバイト数。
     pub len: u8,
-    /// 読んだメモリの相手の 32 ビットの欄 (下位から。2・4 バイトなら二つ目は使わない。読まない命令は使わない)。
-    pub src: [Value; 2],
+    /// 読んだメモリの相手の 32 ビットの欄 (下位から。2・4 バイトなら一つ目、8 バイトなら二つ、10 バイトなら三つを使う。読まない命令は使わない)。
+    pub src: [Value; 3],
     /// メモリの相手の実効アドレス (セグメントの基底を足す前。隠していない例外で FDP に入る。メモリの相手が無ければ使わない)。
     pub offset: Value,
     /// 書くメモリの番地 (セグメントの基底を足した後。書かない命令は使わない)。
@@ -155,15 +185,14 @@ impl X87Step {
         self.stored_bits().is_some()
     }
 
-    /// メモリへ書く命令の書くビット数 (持ち上げる命令は 80 ビットの値と BCD を書かない)。
+    /// メモリへ書く命令の書くビット数 (持ち上げる命令は BCD を書かない)。
     ///
     /// # 契約
     /// - 拒む: 書かない命令なら `None`
-    /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16、MMX の命令は LiftedMmx::stored_bits @test(an_x87_store_writes_only_its_own_bytes)
+    /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FSTP の 80 ビットの値は 80、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16、MMX の命令は LiftedMmx::stored_bits @test(an_x87_store_writes_only_its_own_bytes)
     ///
     /// 篩型で絞らない: ビット数は形ごとの定数
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub const fn stored_bits(self) -> Option<u32> {
         let op = match self.op {
             Unit::X87(op) => op.0,
@@ -172,9 +201,10 @@ impl X87Step {
         match op {
             X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I32), .. } => Some(32),
             X87::Store { dst: Operand::Real(_, Real::F64) | Operand::Int(_, Integer::I64), .. } => Some(64),
+            X87::Store { dst: Operand::Real(_, Real::F80), .. } => Some(80),
             X87::Store { dst: Operand::Int(_, Integer::I16), .. } | X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => Some(16),
-            // ST(i) へ書く形と、持ち上げない形 (80 ビット・BCD。Lifted が包まない) と、メモリへ書かない命令。
-            X87::Store { dst: Operand::St(_) | Operand::Real(_, Real::F80) | Operand::Bcd(_), .. }
+            // ST(i) へ書く形と、持ち上げない形 (BCD。Lifted が包まない) と、メモリへ書かない命令。
+            X87::Store { dst: Operand::St(_) | Operand::Bcd(_), .. }
             | X87::StoreStatus(StatusTo::Ax)
             | X87::Load(_)
             | X87::Constant(_)
@@ -222,17 +252,16 @@ impl X87Step {
         }
     }
 
-    /// 使う値 (`src` の二つ、実効アドレス、書く番地、EFLAGS)。
+    /// 使う値 (`src` の三つ、実効アドレス、書く番地、EFLAGS)。
     ///
     /// # 契約
-    /// - 後: src の二つ、offset、addr、flags @test(simplify_is_equivalent_on_random_blocks)
+    /// - 後: src の三つ、offset、addr、flags @test(simplify_is_equivalent_on_random_blocks)
     ///
     /// 篩型で絞らない: 値の番号はどの値でも (入れ物の中身を並べるだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> [Value; 5])]
-    pub const fn values(self) -> [Value; 5] {
-        let [low, high] = self.src;
-        [low, high, self.offset, self.addr, self.flags]
+    pub const fn values(self) -> [Value; 6] {
+        let [low, high, top] = self.src;
+        [low, high, top, self.offset, self.addr, self.flags]
     }
 
     /// 値を `map` で置き換えたもの。

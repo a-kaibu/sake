@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use crate::win::api::{Api, api};
-use crate::win::dinput8::api::{acquire, add_ref, create_device, enum_devices, get_device_state, query_interface, release, set_cooperative_level, set_data_format, unacquire};
+use crate::win::dinput8::api::{acquire, add_ref, create_device, create_device_ex, enum_devices, get_device_state, query_interface, release, set_cooperative_level, set_data_format, unacquire};
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirectInput7A (と古い版の IDirectInputA・IDirectInput2A)。
@@ -21,7 +21,7 @@ pub static IDIRECTINPUTA: Interface = Interface {
         Slot::Missing("IDirectInputA::RunControlPanel"),
         Slot::Missing("IDirectInputA::Initialize"),
         Slot::Missing("IDirectInputA::FindDevice"),
-        Slot::Missing("IDirectInputA::CreateDeviceEx"),
+        Slot::Api(api!(Dinput, "IDirectInput7::CreateDeviceEx", create_device_ex)),
     ],
 };
 
@@ -39,7 +39,7 @@ pub static IDIRECTINPUTW: Interface = Interface {
         Slot::Missing("IDirectInputW::RunControlPanel"),
         Slot::Missing("IDirectInputW::Initialize"),
         Slot::Missing("IDirectInputW::FindDevice"),
-        Slot::Missing("IDirectInputW::CreateDeviceEx"),
+        Slot::Api(api!(Dinput, "IDirectInput7::CreateDeviceEx", create_device_ex)),
     ],
 };
 

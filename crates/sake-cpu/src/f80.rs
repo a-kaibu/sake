@@ -12,6 +12,7 @@
 //! x87 (checks/x86-oracle)。
 
 use core::cmp::Ordering;
+use sake_num::Clamped;
 
 mod bcd;
 mod convert;
@@ -25,7 +26,7 @@ mod wide;
 
 pub use self::math::Math;
 pub use self::scale::{Extracted, Remainder};
-pub use self::trig::{Function, Trig};
+pub use self::trig::{Function, Pi, Trig};
 
 pub(crate) use self::round::{jam, shift_round};
 use self::round::round_pack;
@@ -57,7 +58,6 @@ impl Exceptions {
     #[must_use]
     ///
     /// 篩型で絞らない: 例外はフラグのビットの並びで、添字・長さには使わない
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
         self.0
     }
@@ -69,9 +69,31 @@ impl Exceptions {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットは決まった位置だけを読むので全ての値を受け付け、戻り値は例外の入れ物
-    #[flux_rs::spec(fn(u16) -> Exceptions)]
     pub const fn from_bits(bits: u16) -> Exceptions {
         Exceptions(bits & 0x3F)
+    }
+
+    /// DE を除いた例外。FST・FIST は非正規化数を知らせない (Intel SDM の例外の表に #D が無い。実機で確かめた)。
+    ///
+    /// # 契約
+    /// - 後: DE だけを除いた並び @test(exception_bits_and_fields_read_back_what_was_written)
+    #[must_use]
+    pub const fn without_denormal(self) -> Exceptions {
+        Exceptions(self.0 & !Exceptions::DENORMAL.0)
+    }
+
+    /// 値を浮動小数点の形でメモリへ書く変換 (FST m32・m64) が、制御語 `control` のもとで起こす例外。`denormal` は、結果が 0 でない
+    /// 非正規化数か。下位桁あふれは、隠していなければ不正確でなくても起きる (Intel SDM 8.5.5)。
+    ///
+    /// # 契約
+    /// - 前: 変換の例外と `denormal` は、同じ変換のもの @caller
+    /// - 後: DE を除き、下位桁あふれを隠していなければ、非正規化数の結果に下位桁あふれを足した並び @test(x87_unmasked_exceptions_match_the_real_cpu) @test(sake-wasm::differential float::an_exact_tiny_store_is_refused_only_while_underflow_is_unmasked)
+    ///
+    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
+    #[must_use]
+    pub const fn storing(self, denormal: bool, control: u16) -> Exceptions {
+        let raised = self.without_denormal();
+        if denormal && control & Exceptions::UNDERFLOW.0 == 0 { raised.with(Exceptions::UNDERFLOW) } else { raised }
     }
 
     /// 両方の例外。
@@ -113,7 +135,6 @@ impl Precision {
     #[must_use]
     ///
     /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
-    #[flux_rs::spec(fn(u16) -> Precision)]
     pub const fn from_control(control: u16) -> Precision {
         match (control >> 8) & 3 {
             0 => Precision::Single,
@@ -144,7 +165,6 @@ impl Rounding {
     #[must_use]
     ///
     /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
-    #[flux_rs::spec(fn(u16) -> Rounding)]
     pub const fn from_control(control: u16) -> Rounding {
         match (control >> 10) & 3 {
             0 => Rounding::Nearest,
@@ -155,9 +175,6 @@ impl Rounding {
     }
 
     /// 符号 `negative` の値を、0 から遠ざかる方向へ丸めるか (方向つきの丸め)。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative` の値の絶対値を大きくする方向の丸め (負の値の Down、正の値の Up) なら `true`
     pub(crate) const fn away(self, negative: bool) -> bool {
         match self {
             Rounding::Down => negative,
@@ -181,12 +198,6 @@ pub enum Integer {
 
 impl Integer {
     /// (整数の不定値 = 最小の値、絶対値の上限 = 最小の値の絶対値)。
-    ///
-    /// # 契約
-    /// - 後: (幅の最小の値 = 整数の不定値、その絶対値)
-    ///
-    /// 篩型で絞らない: 両端は幅の冪 (2^63 など) で、冪は篩型の整数には書けない
-    #[flux_rs::spec(fn(Self) -> (i64, u64))]
     const fn range(self) -> (i64, u64) {
         match self {
             Integer::I16 => (-0x8000, 0x8000),
@@ -238,22 +249,31 @@ pub struct Wrapped {
 }
 
 impl Rounded {
-    /// # 契約
-    /// - 後: 値 `value`、例外なし、切り上げていない
+    /// 値 `value`、例外なし、切り上げていない。
     const fn exact(value: F80) -> Rounded {
         Rounded { value, raised: Exceptions::NONE, up: false, wrapped: None }
     }
 
-    /// # 契約
-    /// - 後: 不定値 (負の静かな NaN) と無効な演算、切り上げていない
+    /// 不定値 (負の静かな NaN) と無効な演算、切り上げていない。
     const fn invalid() -> Rounded {
         Rounded { value: F80::INDEFINITE, raised: Exceptions::INVALID, up: false, wrapped: None }
     }
 
-    /// # 契約
-    /// - 後: 値・切り上げ・ずらした値は同じで、例外に `raised` を加えたもの
+    /// 値・切り上げ・ずらした値は同じで、例外に `raised` を加えたもの。
     const fn also(self, raised: Exceptions) -> Rounded {
         Rounded { value: self.value, raised: self.raised.with(raised), up: self.up, wrapped: self.wrapped }
+    }
+
+    /// 制御語 `control` のもとで起きる例外。
+    ///
+    /// # 契約
+    /// - 後: 起きた例外。結果が小さすぎて `control` が下位桁あふれを隠していなければ、正確でも下位桁あふれを足す (隠していれば、正確な小さすぎる結果は例外を起こさない) @test(an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked)
+    ///
+    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
+    #[must_use]
+    pub const fn raised_under(self, control: u16) -> Exceptions {
+        let tiny = self.wrapped.is_some() && !self.raised.contains(Exceptions::OVERFLOW);
+        if tiny && control & Exceptions::UNDERFLOW.bits() == 0 { self.raised.with(Exceptions::UNDERFLOW) } else { self.raised }
     }
 }
 
@@ -291,7 +311,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: バイト列からの再構成はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn([u8; 10]) -> F80)]
     pub const fn from_bytes(bytes: [u8; 10]) -> Self {
         let [a, b, c, d, e, f, g, h, i, j] = bytes;
         F80 { significand: u64::from_le_bytes([a, b, c, d, e, f, g, h]), sign_exponent: u16::from_le_bytes([i, j]) }
@@ -304,7 +323,6 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: バイト列への分解はビット演算で、値は篩型に載らない
-    #[flux_rs::spec(fn(Self) -> [u8; 10])]
     pub const fn to_bytes(self) -> [u8; 10] {
         let [a, b, c, d, e, f, g, h] = self.significand.to_le_bytes();
         let [i, j] = self.sign_exponent.to_le_bytes();
@@ -377,38 +395,22 @@ impl F80 {
     }
 
     /// 符号・偏った指数・仮数から。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative`、指数 `exponent` の下位 15 ビット、仮数 `significand` の値
-    ///
-    /// 篩型で絞らない: 指数は下位 15 ビットだけを読むので全ての値を受け付け、詰め込みはビット演算
-    #[flux_rs::spec(fn(bool, u16, u64) -> F80)]
     const fn pack(negative: bool, exponent: u16, significand: u64) -> F80 {
         let sign: u16 = if negative { 0x8000 } else { 0 };
         F80 { significand, sign_exponent: sign | (exponent & 0x7FFF) }
     }
 
     /// 無限大。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative` の無限大 (指数 0x7FFF、整数ビットだけの仮数)
     const fn infinity(negative: bool) -> F80 {
         F80::pack(negative, 0x7FFF, INTEGER)
     }
 
     /// 0。
-    ///
-    /// # 契約
-    /// - 後: 符号 `negative` の 0
     const fn zero(negative: bool) -> F80 {
         F80::pack(negative, 0, 0)
     }
 
     /// 0 でない有限の値の (偏った指数、整数ビットの立った仮数)。非正規化数の指数は 1 より小さくなる。
-    ///
-    /// # 契約
-    /// - 前: 値は 0 でない有限の値 @caller
-    /// - 後: (偏った指数、整数ビットの立った仮数)。非正規化数は仮数を左へ寄せ、指数を寄せた分だけ 1 より小さくする
     #[flux_rs::spec(fn(Self) -> (i32{v: -63 <= v && v <= 32767}, u64))]
     fn unpack(self) -> (i32, u64) {
         if self.exponent() == 0 {
@@ -420,9 +422,6 @@ impl F80 {
     }
 
     /// 静かにした NaN。
-    ///
-    /// # 契約
-    /// - 後: 仮数の静かな印 (ビット 62) を立てた値
     const fn quieted(self) -> F80 {
         F80 { significand: self.significand | QUIET, sign_exponent: self.sign_exponent }
     }
@@ -537,23 +536,11 @@ impl F80 {
 }
 
 /// 上位 64 ビット。
-///
-/// # 契約
-/// - 後: `value` の上位 64 ビット
-///
-/// 篩型で絞らない: 上位の取り出しはビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(u128) -> u64)]
 const fn high(value: u128) -> u64 {
     low(value >> 64)
 }
 
 /// 下位 64 ビット。
-///
-/// # 契約
-/// - 後: `value` の下位 64 ビット
-///
-/// 篩型で絞らない: 下位の取り出しはバイト列の再構成で、値は篩型に載らない
-#[flux_rs::spec(fn(u128) -> u64)]
 pub(crate) const fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
@@ -563,12 +550,6 @@ pub(crate) const fn low(value: u128) -> u64 {
 /// 128 ビットの割り算 (商、余り)。除数は整数ビットの立った仮数で 0 にならない (0 なら (0, 0))。
 /// Kani の証明では、どんな (商、余り) でも止まらないことを確かめるため、任意の値に置き換える
 /// (u128 の割り算は Kani では解けない大きさになる)。
-///
-/// # 契約
-/// - 後: (`dividend / divisor`、`dividend % divisor`)。`divisor` が 0 なら (0, 0)
-///
-/// 篩型で絞らない: 商と余りの関係は掛け算を含む (割り算の定義) ので篩型の整数には書けない
-#[flux_rs::spec(fn(u128, u128) -> (u128, u128))]
 fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
     (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0))
 }
@@ -580,7 +561,6 @@ fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
 /// - 後: `n` の平方根の整数部 (根の平方は `n` 以下、根 + 1 の平方は `n` より大きい) @test(isqrt_is_the_floor_root)
 ///
 /// 篩型で絞らない: 根は繰り返しで一桁ずつ求めるので篩型の検査器は追えない (性質は試験 isqrt_is_the_floor_root が確かめる)
-#[flux_rs::spec(fn(u128) -> u128)]
 const fn isqrt(n: u128) -> u128 {
     let mut rest = n;
     let mut root = 0u128;
@@ -602,18 +582,11 @@ const fn isqrt(n: u128) -> u128 {
 }
 
 /// 非正規化数のオペランドがあれば DE。
-///
-/// # 契約
-/// - 後: `a` か `b` が非正規化数なら DE、それ以外は例外なし
 fn denormal_operands(a: F80, b: F80) -> Exceptions {
     if a.class() == Class::Denormal || b.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
 }
 
 /// 二つのオペランドの NaN の規則。どちらも数なら `None`。受け付けない形は無効な演算。
-///
-/// # 契約
-/// - 拒む: どちらも NaN でも受け付けない形でもなければ `None`
-/// - 後: 受け付けない形があれば無効な演算と不定値。NaN があれば 8086 以降の規則で選んだ NaN を静かにした値と、SNaN があれば無効な演算
 fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
     let (ca, cb) = (a.class(), b.class());
     if ca == Class::Unsupported || cb == Class::Unsupported {
@@ -640,8 +613,7 @@ fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
     Some(Rounded { value: chosen.quieted(), raised, up: false, wrapped: None })
 }
 
-/// # 契約
-/// - 後: `a + b` (`subtract` なら `a - b`) を精度と方向で正しく丸めた値、起きた例外、切り上げたか。厳密な 0 の和の符号は、負の方向の丸めのときだけ負
+/// `a + b` (`subtract` なら `a - b`) を精度と方向で正しく丸めた値、起きた例外、切り上げたか。厳密な 0 の和の符号は、負の方向の丸めのときだけ負。
 fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Rounding) -> Rounded {
     if let Some(special) = nan_operands(a, b) {
         return special;
@@ -670,7 +642,7 @@ fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Round
     let (eb, mb) = b.unpack();
     // x は絶対値の大きい方。
     let ((sx, ex, mx), (sy, ey, my)) = if (ea, ma) >= (eb, mb) { ((a.negative(), ea, ma), (b.negative(), eb, mb)) } else { ((b.negative(), eb, mb), (a.negative(), ea, ma)) };
-    let distance = u32::try_from(ex - ey).unwrap_or(u32::MAX);
+    let distance = u32::clamped(ex - ey);
     let x = u128::from(mx) << 63;
     let y_full = u128::from(my) << 63;
     let y = if distance >= 127 {

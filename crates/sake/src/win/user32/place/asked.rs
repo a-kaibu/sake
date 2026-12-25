@@ -1,0 +1,125 @@
+//! ウィンドウを動かす前に WM_WINDOWPOSCHANGING で手続きに尋ね、手続きの残した WINDOWPOS に従う段。
+
+use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, placed, relocation, sending, spanned};
+use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::user32::family::Family;
+use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use crate::win::user32::seq::{self, Check, Effect, Param, Step, WindowPos};
+use crate::win::user32::derived::Derived;
+use crate::win::user32::{Hwnd, Role, User};
+
+/// 手続きが WINDOWPOS の旗 (`sent` から `asked`) に足した、長方形の変え方。
+///
+/// Windows は、手続きが足した SWP_NOMOVE なら今の左上を、SWP_NOSIZE なら今の大きさを保つ (Windows 実機 guest/flatform.golden。
+/// VCL の TCustomForm.WMWindowPosChanging が SWP_NOMOVE を足す)。
+///
+/// # 契約
+/// - 拒む: 旗の足した SWP_NOMOVE・SWP_NOSIZE の他が変わっていれば `None` @kani(user_kept_by_procedure)
+/// - 後: 左上を保つか、大きさを保つか @kani(user_kept_by_procedure)
+///
+/// 篩型で絞らない: 旗はどのビットでも (比べるだけ)
+pub(in crate::win::user32) const fn kept_by_procedure(sent: u32, asked: u32) -> Option<Kept> {
+    if asked & !(SWP_NOMOVE | SWP_NOSIZE) != sent & !(SWP_NOMOVE | SWP_NOSIZE) || asked & sent != sent {
+        return None;
+    }
+    Some(Kept { origin: asked & SWP_NOMOVE != 0, size: asked & SWP_NOSIZE != 0 })
+}
+
+/// 動かすウィンドウの保つもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) struct Kept {
+    /// 左上。
+    pub(in crate::win::user32) origin: bool,
+    /// 大きさ。
+    pub(in crate::win::user32) size: bool,
+}
+
+/// 隠れたウィンドウ `hwnd` を、覚えた移す先へ動かすことを尋ねる段。`given` は渡した位置と大きさ、`flags` は渡した旗。
+///
+/// # 契約
+/// - 後: WM_WINDOWPOSCHANGING を送り、戻ったら [`requested`] の列へ続く段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
+pub(in crate::win::user32) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
+    sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: HWND_TOP, rect: given, flags }), Check::Requested(hwnd))
+}
+
+/// ウィンドウ `hwnd` が、大きさの変わったときに前の画素を写さない (SWP_NOCOPYBITS) ものか。同じ様式 (CS_VREDRAW | CS_HREDRAW) の
+/// クラスでも、COMBOBOX を受け継いだ欄だけが付け、EDIT を受け継いだ欄は付けない (guest/wizmemo.ja-golden)。
+///
+/// # 契約
+/// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+fn discards(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_))))
+}
+
+/// 隠れたウィンドウか見える子を動かす WM_WINDOWPOSCHANGING (中身 `sent`) に手続きが `asked` を残した後の段。
+///
+/// # 契約
+/// - 拒む: 移す先を覚えていないウィンドウ、長方形の変わる見える最上位のウィンドウ、見える子の [`crate::win::user32::child::shift::covers_old`] の拒む移す先、[`kept_by_procedure`] の拒む書き換え、旗の他を書き換えた WINDOWPOS なら `End`
+/// - 後: 手続きがウィンドウを壊していれば移す先を忘れて空。他は、WM_GETMINMAXINFO の答えに収めた移す先と、保つものに従って移す先の長方形を決めて覚え、[`relocation`] の決める列 (変わらなければ移す先を忘れる、位置だけなら運ぶ、大きさが変われば WM_NCCALCSIZE) と、見える子なら描き直しと、WM_WINDOWPOSCHANGED、変わったときはメニューの行の WM_UAHINITMENU と、最上位のウィンドウならまだのアイコンを尋ねる段と、フォーカスのあるウィンドウなら最後のエラーを 0 にする段 (guest/childnest.golden の child.moved) を返す @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を覚えた後で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (短ければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, &[u8], &[u8]) -> Result<Vec<Step>, End>)]
+pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], asked: &[u8]) -> Result<Vec<Step>, End> {
+    const API: &str = "SetWindowPos";
+    let rewritten = || unsupported(API, User32Case::WindowPosRewritten);
+    let (body, flags) = sent.split_last_chunk::<4>().ok_or(rewritten())?;
+    let (asked_body, asked_flags) = asked.split_last_chunk::<4>().ok_or(rewritten())?;
+    let kept = kept_by_procedure(u32::from_le_bytes(*flags), u32::from_le_bytes(*asked_flags)).filter(|_| body == asked_body).ok_or(rewritten())?;
+    let Some(window) = ctx.dll().window(hwnd.0) else {
+        ctx.dll_mut().placing.remove(&hwnd);
+        return Ok(Vec::new());
+    };
+    let (now, client, child) = (window.window, window.client, matches!(window.family, Family::Child { .. }));
+    let row = crate::win::user32::menu::init::has_row(ctx.dll(), window);
+    let given = ctx.dll().placing.get(&hwnd).copied().ok_or(crate::win::state("移す先の長方形が無い"))?;
+    let (left, top) = if kept.origin { (now.left, now.top) } else { (given.left, given.top) };
+    let [_, _, width, height] = seq::position(if kept.size { now } else { given });
+    let target = spanned([left, top, width, height]);
+    let shown = crate::win::user32::family::shown(ctx.dll(), hwnd);
+    if shown && target != now {
+        if !child {
+            return Err(unsupported("MoveWindow", User32Case::MoveVisibleOtherWindow));
+        }
+        crate::win::user32::child::shift::covers_old(ctx.dll(), hwnd, target).map_err(|case| unsupported(API, case))?;
+    }
+    ctx.dll_mut().placing.insert(hwnd, target);
+    // 見える子は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden の align)。
+    let base = if shown { MOVE_FLAGS } else { MOVED_HIDDEN };
+    let mut steps = match relocation(base, (now.left, now.top) != (left, top), now.size() != target.size()) {
+        Relocation::Same => return Ok(vec![Step::Effect(Effect::Unplace(hwnd))]),
+        Relocation::Moved { placed: flags } => vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)],
+        Relocation::Sized { calc, placed: flags } => {
+            let copied = if discards(ctx.dll(), hwnd) { SWP_NOCOPYBITS } else { 0 };
+            let (calc, flags) = (calc | copied, flags | copied);
+            let check = if shown { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
+            let mut steps = vec![sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, check)];
+            if shown {
+                steps.extend(crate::win::user32::reshape::repaint(hwnd, row));
+            }
+            // メニューの行の数が変われば、左上が同じでもクライアントの原点は動く (Windows 実機 guest/formbar.golden)。
+            steps.push(sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after: HWND_TOP, flags, since: client }, Check::Nothing));
+            steps
+        }
+    };
+    // メニューの行のあるウィンドウは、位置だけの変化でも行を描き直す WM_UAHINITMENU を送る (Windows 実機 guest/formmenu.golden の moved)。
+    if row {
+        steps.push(crate::win::user32::menu::init::init_step(hwnd));
+    }
+    if !child {
+        steps.push(Step::AskIcons(hwnd));
+    }
+    if crate::win::user32::family::holds_focus(ctx.dll(), hwnd) {
+        steps.push(Step::Succeed);
+    }
+    Ok(steps)
+}

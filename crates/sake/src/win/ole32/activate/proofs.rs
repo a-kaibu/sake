@@ -1,6 +1,6 @@
 //! CoCreateInstance の、オブジェクトを作る前に決まる答え (`refusal`・`Context::of`・`Refusal::answer`) の性質。Windows 実機との照合は guest/comdsound.c。
 
-use super::{Class, Context, Refusal, refusal};
+use super::{Aggregation, Class, Context, QuartzClass, Refusal, refusal};
 use crate::win::error::WinError;
 
 /// 全ての引数で: 測った文脈だけを受け、初期化していないスレッドは必ず CO_E_NOTINITIALIZED、作ってよいのは拒む理由が
@@ -11,11 +11,11 @@ fn ole32_activation() {
     let (initialized, null_out, word, aggregated): (bool, bool, u32, bool) = kani::any();
     let answer = refusal(initialized, null_out, word, aggregated);
     let Some(context) = Context::of(word) else {
-        assert!(!matches!(word, 0 | 1 | 2 | 4 | 0x17));
+        assert!(!matches!(word, 0 | 1 | 2 | 4 | 5 | 0x17));
         assert!(answer.is_err());
         return;
     };
-    assert_eq!(context == Context::InProcess, word == 1 || word == 0x17);
+    assert_eq!(context == Context::InProcess, word == 1 || word == 5 || word == 0x17);
     assert_eq!(context == Context::LocalServer, word == 4);
     if !initialized {
         assert_eq!(answer.is_err(), null_out);
@@ -36,12 +36,22 @@ fn ole32_activation() {
     }
 }
 
-/// 三つのクラスの全て: 集約を断るのは、成功の後に ERROR_SXS_KEY_NOT_FOUND を残す DirectSound の二つだけ。
+/// クラスの全て: 集約を断るのは DirectSound の二つ、外側を見ないのは WIC の工場だけで、quartz.dll の CreateObject へ渡す番号はクラスごとに違う。
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(10)]
 fn ole32_class_rules() {
-    for (class, sound) in [(Class::DirectSound, true), (Class::DirectSound8, true), (Class::FilterGraph, false)] {
-        assert_eq!(class.refuses_aggregation(), sound);
-        assert_eq!(class.error_after(), if sound { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS });
+    for (class, aggregation) in [
+        (Class::DirectSound, Aggregation::Refused),
+        (Class::DirectSound8, Aggregation::Refused),
+        (Class::Quartz(QuartzClass::FilterGraph), Aggregation::Unmeasured),
+        (Class::Quartz(QuartzClass::MemoryAllocator), Aggregation::Unmeasured),
+        (Class::TaskbarList, Aggregation::Unmeasured),
+        (Class::WebBrowser, Aggregation::Unmeasured),
+        (Class::WbemLocator, Aggregation::Unmeasured),
+        (Class::MMDeviceEnumerator, Aggregation::Unmeasured),
+        (Class::ImagingFactory, Aggregation::Ignored),
+    ] {
+        assert_eq!(class.aggregation(), aggregation);
     }
+    assert_ne!(QuartzClass::FilterGraph.kind(), QuartzClass::MemoryAllocator.kind());
 }

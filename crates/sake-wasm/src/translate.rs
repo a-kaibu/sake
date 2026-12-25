@@ -1,7 +1,10 @@
 //! ブロックの切り出し: 命令を順に読み、制御が移る命令・境界の手前・上限で区切る。
 
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::inst::{Inst, Op};
+use sake_cpu::segment::Empty;
+use sake_ssa::support::{Support, support};
 
 use crate::emit::{self, TargetProfile};
 use crate::head::Head;
@@ -19,18 +22,17 @@ pub struct Block {
     pub bytes: u32,
     /// module。
     pub wasm: Vec<u8>,
+    /// 領域にまとめたブロックの先頭 (入口を除く)。まとめていなければ空。
+    pub joined: Vec<u32>,
     /// 呼び出しの前後に写す状態の範囲 ([`crate::abi::Sync::of`]: 最適化の段の SSE・x87 の作用がある)。baseline のブロックは
     /// SSE と x87 の命令を参照実行器に任せるので整数の部分だけ。
     pub sync: crate::abi::Sync,
 }
 
 /// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87・SSE) 命令。ブロックの最後に置く。
-///
-/// # 契約
-/// - 後: ブロックの最後に置く命令か: 制御を移す、TF を変えうる (POPFD)、トラップ、参照実行器に任せる (x87)
 const fn ends_block(op: Op) -> bool {
     match op {
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popf { .. } | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cpuid | Op::Rdtsc => true,
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popf { .. } | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cmpxchg8b { .. } | Op::Cpuid | Op::Rdtsc => true,
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }
@@ -51,8 +53,8 @@ const fn ends_block(op: Op) -> bool {
         | Op::Cmov { .. }
         | Op::Push { .. }
         | Op::Pop { .. }
-        | Op::Pushad
-        | Op::Popad
+        | Op::Pushad { .. }
+        | Op::Popad { .. }
         | Op::Pushf { .. }
         | Op::Lahf
         | Op::Sahf
@@ -63,7 +65,38 @@ const fn ends_block(op: Op) -> bool {
         | Op::Leave
         | Op::Str { .. }
         | Op::Nop => false,
+        // (セレクタは参照実行器の状態にある)
+        Op::StoreSegment { .. } | Op::LoadSegment { .. } => matches!(support(op), Support::Stops(_)),
     }
+}
+
+/// `eip` からのブロック (どの段の区切りでも) に、空のセグメント `empty` を選ぶ接頭辞の付いた命令があるか。翻訳した
+/// コードはセグメントが空かを調べないので、あれば翻訳せずに参照実行器に任せる。空のセグメントが無ければ何も読まない。
+///
+/// # 契約
+/// - 後: `eip` から、分岐・どの段でもブロックの最後になる命令・読めない命令・境界・`limit` 個まで調べ、空のセグメントを選ぶ命令があれば `true` @test(an_access_through_an_empty_segment_faults_in_every_tier)
+/// - 変える: bus
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, Empty, BlockLimit) -> bool)]
+pub(crate) fn touches_empty<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> bool {
+    if !empty.any() {
+        return false;
+    }
+    let mut at = eip;
+    let mut count = 0usize;
+    while !limit.reached(count) && (count == 0 || !gate.is_some_and(|gate| gate.contains(at))) {
+        let Ok(inst) = fetch_decode(bus, at) else { return false };
+        if empty.hit(inst.seg) {
+            return true;
+        }
+        if ends_block(inst.op) && support(inst.op) != Support::Body {
+            return false;
+        }
+        at = at.wrapping_add(u32::from(inst.len));
+        count = count.saturating_add(1);
+    }
+    false
 }
 
 /// `eip` から始まるブロックを翻訳する。最初の命令を読めない・解読できないなら `None`
@@ -96,5 +129,5 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
     if insts.is_empty() {
         return None;
     }
-    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), sync: crate::abi::Sync::INTEGER })
+    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), joined: Vec::new(), sync: crate::abi::Sync::INTEGER })
 }

@@ -4,11 +4,12 @@
 
 use sake_cpu::Reg;
 use sake_cpu::exec::Bus;
+use sake_wasm::region::Regions;
 use sake_wasm::TargetProfile;
 use sake_wasm::abi::{Run, Running, Span, Watch};
 use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::compiler::Compiler;
-use sake_wasm::dispatch::{BATCH_MOST, Chain, Engine, Limits, Translator};
+use sake_wasm::dispatch::{BATCH_MOST, Chain, Engine, Loader, Limits, Translator};
 use sake_wasmi::Wasmi;
 
 use super::harness::{CODE, DATA, called_like_the_reference, case, compare_case, program, same_for};
@@ -44,6 +45,26 @@ fn one_block_batches_to_its_own_module() {
     let mut longer = block.wasm.clone();
     longer.push(0);
     assert_eq!(Batch::of(&[&longer]), None);
+
+    // The element count itself takes two LEB128 bytes at 128.
+    // Check that the direct code-section encoding retains each body.
+    let repeated = vec![block.wasm.as_slice(); 128];
+    let batch = Batch::of(&repeated).unwrap();
+    assert_eq!(batch.count(), repeated.len());
+    wasmparser::Validator::new().validate_all(batch.bytes()).unwrap();
+    let expected = wasmparser::Parser::new(0)
+        .parse_all(&block.wasm)
+        .find_map(|payload| {
+            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { return None };
+            Some(body.as_bytes())
+        }).unwrap();
+    let bodies: Vec<_> = wasmparser::Parser::new(0)
+        .parse_all(batch.bytes())
+        .filter_map(|payload| {
+            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { return None };
+            Some(body.as_bytes())
+        }).collect();
+    assert_eq!(bodies, vec![expected; 128]);
 }
 
 #[test]
@@ -103,7 +124,7 @@ impl sake_guestmem::region::RegionSource for Counting {
     }
 }
 
-impl Engine for Counting {
+impl Loader<u32> for Counting {
     type Module = sake_wasmi::Block;
     type Error = sake_wasmi::Failure;
 
@@ -114,8 +135,12 @@ impl Engine for Counting {
         self.0.instantiate(batch)
     }
 
-    fn call<B: sake_guestmem::backing::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: Run, code: Running, chain: &Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
-        self.0.call(module, cpu, bus, run, code, chain)
+    fn release(&mut self, module: Self::Module) {
+        self.0.release(module);
+    }
+
+    fn held(&self) -> usize {
+        self.0.held()
     }
 
     fn link(&mut self, slot: sake_wasm::abi::Slot, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
@@ -125,13 +150,11 @@ impl Engine for Counting {
     fn unlink(&mut self) {
         self.0.unlink();
     }
+}
 
-    fn release(&mut self, module: Self::Module) {
-        self.0.release(module);
-    }
-
-    fn held(&self) -> usize {
-        self.0.held()
+impl Engine for Counting {
+    fn call<B: sake_guestmem::backing::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: Run, code: Running, chain: &Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
+        self.0.call(module, cpu, bus, run, code, chain)
     }
 }
 
@@ -141,7 +164,8 @@ impl Engine for Counting {
 /// 参照実行器と等しく走る。
 #[test]
 fn warm_entries_are_loaded_in_one_module() {
-    let profile = TargetProfile::OPTIMIZING;
+    // 二つの入口を別の関数にする (領域にまとめない)。
+    let profile = TargetProfile { regions: Regions::Single, ..TargetProfile::OPTIMIZING };
     assert!(profile.batch_after < profile.translate_after, "{profile:?}");
     let code = [0xB9, 20, 0, 0, 0, 0x40, 0xEB, 0x00, 0x49, 0x75, 0xFA, 0xF4];
     let (ram, cpu) = program(&code);
@@ -163,7 +187,9 @@ fn random_programs_run_the_same_when_batched() {
         let rewrite = seed % 3 == 0;
         let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
         let engine = Counting(Wasmi::new().unwrap(), Loads::default());
-        let mut translator = Translator::new(engine, profile, Limits::DEFAULT);
+        // 領域にまとめる形とまとめない形を半分ずつ。
+        let regions = if seed % 2 == 0 { Regions::Joined } else { Regions::Single };
+        let mut translator = Translator::new(engine, TargetProfile { regions, ..profile }, Limits::DEFAULT);
         for _ in 0..5 {
             compare_case(seed, case(seed, count, rewrite), &mut translator).unwrap();
         }
@@ -186,7 +212,7 @@ fn a_batch_holds_at_most_batch_most_blocks() {
     let back = 5i32 - i32::try_from(code.len()).unwrap() - 2;
     code.extend([0x49, 0x75, i8::try_from(back).unwrap().to_le_bytes()[0], 0xF4]);
     let (ram, cpu) = program(&code);
-    let mut translator = Translator::new(Counting(Wasmi::new().unwrap(), Loads::default()), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+    let mut translator = Translator::new(Counting(Wasmi::new().unwrap(), Loads::default()), TargetProfile { regions: Regions::Single, ..TargetProfile::OPTIMIZING }, Limits::DEFAULT);
     same_for(&mut translator, &ram, cpu, None, 10_000);
     let stats = translator.stats();
     let loads = &translator.engine().1;

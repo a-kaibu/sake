@@ -18,7 +18,6 @@ impl Size {
     /// - 後: `width` と `height` をそのまま持つ大きさ @test(sizes_round_up_to_macroblocks)
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[flux_rs::spec(fn(u32, u32) -> Option<Size>)]
     pub(crate) fn of(width: u32, height: u32) -> Option<Size> {
         let part = |value: u32| u16::try_from(value).ok().filter(|value| (1..=4095).contains(value));
         Some(Size { width: part(width)?, height: part(height)? })
@@ -31,7 +30,6 @@ impl Size {
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn width(self) -> u16 {
         self.width
     }
@@ -43,7 +41,6 @@ impl Size {
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn height(self) -> u16 {
         self.height
     }
@@ -54,7 +51,6 @@ impl Size {
     /// - 後: 幅を 16 で割って切り上げた数 @test(sizes_round_up_to_macroblocks)
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(crate) fn columns(self) -> u32 {
         u32::from(self.width.div_ceil(16))
     }
@@ -65,7 +61,6 @@ impl Size {
     /// - 後: 横の数と縦の数の積 @test(sizes_round_up_to_macroblocks)
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub(crate) fn macroblocks(self) -> u32 {
         self.columns().saturating_mul(u32::from(self.height.div_ceil(16)))
     }
@@ -104,7 +99,6 @@ enum Between {
 /// - 後: (a+b+1)/2 の切り捨て @kani(averages_round_half_up)
 ///
 /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-#[flux_rs::spec(fn(u8, u8) -> u8)]
 const fn average(a: u8, b: u8) -> u8 {
     a.midpoint(b).wrapping_add((a ^ b) & 1)
 }
@@ -115,7 +109,6 @@ const fn average(a: u8, b: u8) -> u8 {
 /// - 後: (a+b+c+d+2)/4 の切り捨て @kani(averages_round_half_up)
 ///
 /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-#[flux_rs::spec(fn(u8, u8, u8, u8) -> u8)]
 fn average_of_four(a: u8, b: u8, c: u8, d: u8) -> u8 {
     let sum = u16::from(a).wrapping_add(u16::from(b)).wrapping_add(u16::from(c)).wrapping_add(u16::from(d)).wrapping_add(2);
     let [low, _] = (sum / 4).to_le_bytes();
@@ -129,7 +122,6 @@ impl Plane {
     /// - 後: 一行 `stride` バイトで `rows` 行の面 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[flux_rs::spec(fn(usize, usize, u8) -> Plane)]
     fn filled(stride: usize, rows: usize, value: u8) -> Plane {
         Plane { stride, pixels: vec![value; stride.saturating_mul(rows)] }
     }
@@ -141,7 +133,6 @@ impl Plane {
     /// - 後: その行の右端までの画素 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[flux_rs::spec(fn(&Self, usize, usize) -> Option<&[u8]>)]
     fn row(&self, left: usize, top: usize) -> Option<&[u8]> {
         let start = top.checked_mul(self.stride)?;
         self.pixels.get(start..start.checked_add(self.stride)?)?.get(left..)
@@ -261,7 +252,6 @@ impl Frame {
     /// - 後: 16 画素を単位とする位置 @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<(usize, usize), Broken>)]
     fn place(&self, address: u32) -> Result<(usize, usize), Broken> {
         if address >= self.size.macroblocks() {
             return Err(Broken::Order);
@@ -320,7 +310,6 @@ impl Frame {
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     pub fn yuy2(&self) -> Vec<u8> {
         let pairs = usize::from(self.size.width.div_ceil(2));
         let mut out = Vec::with_capacity(pairs.saturating_mul(4).saturating_mul(usize::from(self.size.height)));
@@ -339,7 +328,6 @@ impl Frame {
     /// - 後: 高さの数だけ呼ぶ。色差の行は二行ずつ同じ @test(a_stream_decodes_to_the_measured_pictures)
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-    #[flux_rs::spec(fn(&Self, F))]
     fn for_rows<F: FnMut(&[u8], &[u8], &[u8])>(&self, mut row: F) {
         let chroma = self.blue.pixels.chunks_exact(self.blue.stride).zip(self.red.pixels.chunks_exact(self.red.stride));
         let doubled = chroma.flat_map(|pair| [pair, pair]);
@@ -348,33 +336,84 @@ impl Frame {
         }
     }
 
-    /// `out` を 32 ビットの画素 (下のバイトから B・G・R・0、上の行から) にする。同じ大きさの絵を続けて置くときは
-    /// `out` のメモリをそのまま使う。
+    /// `out` を絵の全体の 32 ビットの画素 (下のバイトから B・G・R・0、上の行から) にする。
     ///
     /// # 契約
-    /// - 後: `out` は幅 × 高さ × 4 バイトで、一行が幅の画素。縦横 2 画素ごとに同じ色差を使う。前の中身は残らない @test(a_stream_decodes_to_the_measured_pictures)
+    /// - 後: `out` は幅 × 高さ × 4 バイトで、一行が幅の画素。前の中身は残らない @test(a_stream_decodes_to_the_measured_pictures)
     /// - 変える: out
     ///
     /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[flux_rs::spec(fn(&Self, &mut Vec<u8>))]
     pub fn bgrx(&self, out: &mut Vec<u8>) {
-        let width = usize::from(self.size.width);
-        out.resize(width.saturating_mul(usize::from(self.size.height)).saturating_mul(4), 0);
-        let mut rows = out.as_chunks_mut::<4>().0.chunks_exact_mut(width);
-        // バイトの値ごとの三つの成分の分。画素は表を三つ引いて足すだけにする。
-        let (light, blues, reds) = (by_value(light), by_value(|blue| chroma(blue, NEUTRAL)), by_value(|red| chroma(NEUTRAL, red)));
-        // 行ごとに、まず三つの成分の和 (色差の分は横の 2 画素で一度だけ足す) を並べ、次に画素へ切り詰める。
-        let mut sums: Vec<[i32; 2]> = Vec::with_capacity(width.div_ceil(2));
-        self.for_rows(|y, blue, red| {
-            sums.clear();
-            sums.extend(y.as_chunks::<2>().0.iter().zip(blue.iter().zip(red)).take(width.div_ceil(2)).map(|(pair, (blue, red))| {
-                let chroma = value_of(&blues, *blue).wrapping_add(value_of(&reds, *red));
-                pair.map(|y| value_of(&light, y).wrapping_add(chroma))
-            }));
-            for (pixel, sum) in rows.next().into_iter().flatten().zip(sums.as_flattened()) {
-                *pixel = clamped(*sum);
-            }
-        });
+        let width = usize::from(self.size.width).saturating_mul(4);
+        out.resize(width.saturating_mul(usize::from(self.size.height)), 0);
+        for (row, out) in out.chunks_exact_mut(width).enumerate() {
+            self.bgrx_row(row, 0, out);
+        }
+    }
+
+    /// `out` を、上から `row` 行目の `left` 列目から右へ並ぶ 32 ビットの画素 (下のバイトから B・G・R・0) にする。
+    ///
+    /// # 契約
+    /// - 後: `out` の画素のうち絵の中のものは、縦横 2 画素ごとに同じ色差を使う絵の画素。絵の外のものは前のまま @test(rows_are_cut_from_the_whole_picture)
+    /// - 変える: out
+    ///
+    /// 篩型で絞らない: 位置と画素はどの値でも (絵の外は書かない)
+    #[flux_rs::spec(fn(&Self, usize, usize, &mut [u8]))]
+    pub fn bgrx_row(&self, row: usize, left: usize, out: &mut [u8]) {
+        if row >= usize::from(self.size.height) {
+            return;
+        }
+        let (Some(y), Some(blue), Some(red)) = (self.y.row(left, row), self.blue.row(left / 2, row / 2), self.red.row(left / 2, row / 2)) else { return };
+        let y = y.get(..usize::from(self.size.width).saturating_sub(left)).unwrap_or_default();
+        let out = out.as_chunks_mut::<4>().0;
+        // 奇数の列から始まるなら、初めの画素の色差は次の画素と分かれる。
+        let odd = left % 2;
+        let ((first, y), (head, out)) = (y.split_at(odd.min(y.len())), out.split_at_mut(odd.min(out.len())));
+        colored(first, blue, red, head);
+        colored(y, blue.get(odd..).unwrap_or_default(), red.get(odd..).unwrap_or_default(), out);
+    }
+}
+
+/// 一度に計算する画素の数。コンパイラが周をほどかずに、128 ビットの語で八画素ずつの周にする長さ。
+const SPAN: usize = 128;
+/// その画素の、一つの成分の色差の数。
+const CHROMAS: usize = SPAN / 2;
+
+/// 輝度の並び `y` と、2 画素ごとの色差の並び `blue`・`red` から、画素の並び `out` (B・G・R・0) を作る。
+///
+/// Windows の復号器は三つの成分を 10 ビットずつ一つの語に詰めて足すので、下の成分の桁上がりが上の成分に入る。ここでは成分ごとの
+/// 16 ビットの並びで足し、桁上がりを次の成分へ渡す。どの周も画素ごとに同じ計算だけなので、コンパイラが八画素ずつまとめる。
+///
+/// # 契約
+/// - 後: どの並びも続く所まで、位置 x の画素は y の x と色差の x / 2 の色 @test(rows_are_cut_from_the_whole_picture) @test(colors_carry_between_the_packed_fields)
+/// - 変える: out
+///
+/// 篩型で絞らない: 画素はどの値でも (短い並びの所で止まる)
+#[flux_rs::spec(fn(&[u8], &[u8], &[u8], &mut [[u8; _]]))]
+fn colored(y: &[u8], blue: &[u8], red: &[u8], out: &mut [[u8; 4]]) {
+    let chromas = blue.chunks(CHROMAS).zip(red.chunks(CHROMAS));
+    for ((out, y), (blue, red)) in out.chunks_mut(SPAN).zip(y.chunks(SPAN)).zip(chromas) {
+        let mut reds = [[0; 2]; CHROMAS];
+        let mut greens = [[0; 2]; CHROMAS];
+        let mut blues = [[0; 2]; CHROMAS];
+        for (to, red) in reds.iter_mut().zip(red) {
+            *to = [field(scaled(*red, 128, 1, 153)); 2];
+        }
+        for (to, blue) in blues.iter_mut().zip(blue) {
+            *to = [field(scaled(*blue, 128, 2, 4)); 2];
+        }
+        for (to, (blue, red)) in greens.iter_mut().zip(blue.iter().zip(red)) {
+            *to = [field(scaled(*blue, 128, 0, -100)).wrapping_add(field(scaled(*red, 128, 0, -209))); 2];
+        }
+        let chromas = reds.as_flattened().iter().zip(greens.as_flattened()).zip(blues.as_flattened());
+        for ((out, y), ((red, green), blue)) in out.iter_mut().zip(y).zip(chromas) {
+            let light = field(scaled(*y, 16, 1, 42));
+            let red = light.wrapping_add(*red);
+            let green = light.wrapping_add(*green).wrapping_add(red >> FIELD);
+            let blue = light.wrapping_add(*blue).wrapping_add(green >> FIELD);
+            *out = [clamped(blue), clamped(green), clamped(red), 0];
+        }
     }
 }
 
@@ -386,88 +425,35 @@ pub(crate) enum Part {
     Red,
 }
 
-/// 三つの成分 (R・G・B) を 10 ビットずつ、下から一つの語に詰める。
-///
-/// # 契約
-/// - 後: 成分ごとの下位 10 ビットを 0・10・20 ビットから置いた値
-///
-/// 篩型で絞らない: 位置と画素はどの値でも (下位 10 ビットだけを使う)
-#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
-const fn pack(red: i32, green: i32, blue: i32) -> i32 {
-    (red & 0x3ff) | (green & 0x3ff) << 10 | (blue & 0x3ff) << 20
-}
+/// 一つの成分のビット数。
+const FIELD: u32 = 10;
 
-/// 成分 `value` から `zero` を引いて `scale` / 256 を掛けた値 (負の無限大へ切り捨て)。
+/// 成分 `value` から `zero` を引いて `whole` + `part` / 256 を掛けた値 (負の無限大へ切り捨て)。係数を整数と 1 より小さい分に
+/// 分けるので、16 ビットの中で正確に計算できる。
 ///
 /// # 契約
-/// - 後: (value - zero) × scale ÷ 256 の床
+/// - 後: (value - zero) × (256 × whole + part) ÷ 256 の床 (呼ぶ側の係数では途中の積も 16 ビットに収まる) @test(scaling_in_sixteen_bits_is_exact)
 ///
 /// 篩型で絞らない: 位置と画素はどの値でも (係数は呼ぶ側の定数で、積はあふれない)
-#[flux_rs::spec(fn(u8, i32, i32) -> i32)]
-fn scaled(value: u8, zero: i32, scale: i32) -> i32 {
-    i32::from(value).wrapping_sub(zero).wrapping_mul(scale) >> 8
+fn scaled(value: u8, zero: i16, whole: i16, part: i16) -> i16 {
+    let value = i16::from(value).wrapping_sub(zero);
+    value.wrapping_mul(whole).wrapping_add(value.wrapping_mul(part) >> 8)
 }
 
-/// 輝度 `y` の分: 16〜235 を 0〜255 に伸ばした値を三つの成分に詰めた語。
-///
-/// # 契約
-/// - 後: (y - 16) × 298 ÷ 256 の床を三つの成分に詰めた語 @test(colors_carry_between_the_packed_fields)
-///
-/// 篩型で絞らない: 位置と画素はどの値でも (下位 10 ビットだけを使う)
-#[flux_rs::spec(fn(u8) -> i32)]
-fn light(y: u8) -> i32 {
-    let light = scaled(y, 16, 298);
-    pack(light, light, light)
+/// 成分の値 `value` を詰めた語の中の成分の桁。
+const fn field(value: i16) -> i16 {
+    value & 0x3ff
 }
 
-/// 色差 `blue`・`red` の分: BT.601 の係数を掛けて三つの成分に詰めた二つの語の和。
+/// 成分の桁の和 `sum` から画素の成分。
 ///
 /// # 契約
-/// - 後: Cb の分と Cr の分を詰めた語の和 (下の成分の桁上がりは上の成分に入る) @test(colors_carry_between_the_packed_fields)
+/// - 後: 下位 10 ビットを符号つきの値として読み、0〜255 に切り詰めた値 @test(colors_carry_between_the_packed_fields)
 ///
-/// 篩型で絞らない: 位置と画素はどの値でも (下位 10 ビットだけを使う)
-#[flux_rs::spec(fn(u8, u8) -> i32)]
-fn chroma(blue: u8, red: u8) -> i32 {
-    pack(0, scaled(blue, 128, -100), scaled(blue, 128, 516)).wrapping_add(pack(scaled(red, 128, 409), scaled(red, 128, -209), 0))
-}
-
-/// 色の無い色差の値 (足す分が 0)。
-const NEUTRAL: u8 = 128;
-
-/// バイトの値ごとの `part` の値の表。
-///
-/// # 契約
-/// - 後: 位置 v が `part(v)` @test(the_tables_give_the_same_pixels)
-///
-/// 篩型で絞らない: 表の値はどの値でも
-#[flux_rs::spec(fn<F>(F) -> [i32; _])]
-fn by_value<F: Fn(u8) -> i32>(part: F) -> [i32; 256] {
-    core::array::from_fn(|value| u8::try_from(value).map_or(0, &part))
-}
-
-/// 表 `table` の、バイト `value` の値。
-///
-/// # 契約
-/// - 後: 位置 `value` の値 (256 個の表はどのバイトの値も含む) @test(the_tables_give_the_same_pixels)
-///
-/// 篩型で絞らない: 位置はバイトで、表の長さは型が決める
-#[flux_rs::spec(fn(&[i32; _], u8) -> i32)]
-fn value_of(table: &[i32; 256], value: u8) -> i32 {
-    table.get(usize::from(value)).copied().unwrap_or(0)
-}
-
-/// 輝度の分と色差の分の和 `sum` から B・G・R・0。
-///
-/// Windows の復号器は三つの成分を 10 ビットずつ一つの語に詰めて足すので、下の成分の桁上がりが上の成分に 1 入る。
-///
-/// # 契約
-/// - 後: 成分ごとに、10 ビットの符号つきの値を 0〜255 に切り詰めた値 @test(colors_carry_between_the_packed_fields)
-///
-/// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
-#[flux_rs::spec(fn(i32) -> [u8; _])]
-fn clamped(sum: i32) -> [u8; 4] {
-    let field = |left: u32| (sum.wrapping_shl(left) >> 22).clamp(0, 255);
-    (field(2) | field(12) << 8 | field(22) << 16).to_le_bytes()
+/// 篩型で絞らない: どの値でも (下位 10 ビットだけを使う)
+fn clamped(sum: i16) -> u8 {
+    let [low, _] = (sum.wrapping_shl(16 - FIELD) >> (16 - FIELD)).clamp(0, 255).to_le_bytes();
+    low
 }
 
 #[cfg(kani)]

@@ -2,12 +2,62 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
+## WAVE の装置 mciSendStringA・mciSendCommandA (guest/mciwave.golden、CI の Windows、2026-12-22)
+
+- 番号は最も小さい空いている数。閉じれば同じ番号をまた使う。別名は大文字と小文字を区別しない。`"` で囲めば空白を含められる。
+- 命令を読む段の誤りは最後のエラーを変えない: 空 0x10B、知らない動詞 0x105 (window と setaudio も)、名前無し 0x124、使っている別名 0x121、
+  知らない旗 0x103、知らない項目か単位 0x122。旗の誤りより先に、開いていない別名 (0x107) を調べる。
+- 装置へ届いた命令は、失敗しても最後のエラーを 0 にする。開いていない別名への命令は、プロセスで初めてのものだけが 0 にする。
+- 開くとき: 無いファイル 0x113、知らない種類 0x107、音の装置が無い 0x146 の順に調べる。構造体の形では、無いファイルと音の装置が無いときも
+  使うはずだった番号を書く。
+- 長さはミリ秒なら最も近い整数 (22050 Hz の 2000 フレームは 91)。位置は長さを越えられず (0x11A)、終わりまで鳴らせば終わりに残る。
+- 知らせは MM_MCINOTIFY。鳴らし直すか止めれば、待っていた知らせが 4 で届き、終われば 1。`stop notify` は直ちに 1。
+- 止まっているときの resume は 0x12E。二度目の pause は 0。
+- 構造体の形で要る旗が無ければ 0x111、装置に無い項目は 0x112、録音の装置の番号は 0x148、無い単位は 0x125、知らない命令は 0x105。
+- 答えの入れ物の決まりは答えの種類で違う。数は、短くても大きさ 12 に満たなければ空にして 0x10C。語 (mode・真偽・時の単位・装置の種類) と
+  info product は収まるだけ書いて 0。info file は収まるだけ書いて 0x10C。大きさ 0 なら info は 0x10C、他は 0 で、W 版は初めの文字だけを 0 にし、
+  A 版は触れない。W 版の info は、入れ物の終わりの文字も 0 にする。
+- 開いていないファイルの名前への `play … wait` は、開いて鳴らして閉じ、最後のエラーを変えない。知らせを求めれば 0x12C。待たない play の間の、
+  その装置への命令も最後のエラーを変えない。
+- `close all` は、開いた装置があれば最後のエラーを 0 にし、無ければ変えない。
+
 ## mciGetErrorStringA (guest/mcierror.golden、文は CI の英語版 Windows、番号の範囲は 808、2026-12-21、体験版 2199)
 
 - 文は winmm の文字列の資源をそのまま写す。0x100 より前は waveOut の文、0x200 からは MCI の言葉、0x401 から後ろにも文がある。
 - 高いワードが 0 でなければ、低いワードに依らず 0x116 の文 (ドライバのエラー)。
 - 文の無い番号は空の文字列を書いて FALSE。最後のエラーは、資源の同じ 16 個の組に文が一つでもあれば変わらず、無ければ 0x716。
 - 大きさが足りなければ終わりの 0 を含めて収まるだけ写して TRUE。大きさ 1 は空の文字列で FALSE。大きさ 0 は終わりの 0 を付けずに文を全て写して TRUE。出力 NULL は FALSE。
+
+## waveOut の説明・音量・番号・メッセージ (guest/waveinfo.golden、CI の Windows、2026-12-22、masu からの移植)
+
+- 装置の引数には番号 0、WAVE_MAPPER、開いている HWAVEOUT を渡せる。閉じた HWAVEOUT は無い装置 (MMSYSERR_BADDEVICEID、waveOutGetID だけは MMSYSERR_INVALHANDLE)。
+- 音の大きさはプロセスに一つで、waveOutSetVolume・ミキサーのどの線の音量のコントロール・DirectSound の音に共通 (音のセッションの大きさ)。語はそのまま覚え、装置を閉じても残る。ミキサーの値は左右の大きい方で、変えると左右とも同じ値になる。セッションの全体の大きさは左右の大きい方、チャンネルごとの大きさはその比。
+- 音量の関数の成功は最後のエラーを 0 にする。装置を開いている間は初めの一度だけで、全て閉じるとまた 0 にする。
+- waveOutGetDevCaps の成功の最後のエラーは、開いている装置があれば 0x36B7、無ければ 0。W 版の無い装置は 0、A 版の無い装置と、大きさ 0・NULL は変えない。
+- waveOutGetDevCapsW は 84 より小さい大きさを断り、仮想の装置のときだけ位置 0x50 の語に 0x2E の旗を足す。A 版は大きさまでを写す。構造体より大きい大きさでは後ろのバイトも変わる。
+- waveOutOpen の成功は最後のエラーを 0 にする。
+
+## ファイル・手続き・メモリの mmio (guest/mmiowrite・mmiofile・mmioproc・mmiostep・mmiofail・mmioname・mmiowide の golden、CI の Windows、2026-12-22、masu からの移植)
+
+- HMMIO の状態は MMIOINFO そのもの。mmioGetInfo は wErrorRet と予約の欄を 0 にして書き、mmioSetInfo は dwFlags・pchNext・pchEndRead・
+  pchEndWrite だけを取り込む。
+- 開く手続きは pIOProc、fccIOProc の符号、名前の拡張子 (`+` の前の 3 文字まで、大文字にする) の順に決まり、どれも無ければ 'DOS '。据えていない
+  符号は 'DOS ' の手続きで開き、fccIOProc には渡した符号が残る。同じ符号を二度据えれば、探すと外すは新しい方から。
+- 'DOS ' の手続きは相対の名前を SearchPath の順 (実行ファイルの所・現在の所・システムの所・PATH) に探す。MMIO_CREATE は CREATE_ALWAYS なので
+  在るファイルでは ERROR_ALREADY_EXISTS が残る。共有の欄 (0x70) の 0 は両方を許す。
+- mmioRead と mmioWrite は、入れ物の大きさより少ない分を入れ物で受け、入れ物以上の残りは手続きに直に渡す。初めの一回から失敗すれば -1、
+  途中からならそこまでの数。入れ物のあるファイルの負の数の mmioRead は戻らない (sake は断る)。
+- mmioSeek は入れ物の中 (読める終わりを含む) なら手続きを呼ばない。位置は符号つきで比べる。失敗すると手続きの位置も -1 と見なし、
+  次の読み書きが位置を合わせ直す。
+- mmioFlush・mmioClose・mmioSetBuffer・mmioAdvance は、書いたままの中身を一度に書き出す。書けた数が足りなければ MMIOERR_CANNOTWRITE (0x106) で、
+  書いたままの印は残り、mmioClose はファイルを開いたままにする。
+- mmioAdvance は次が一つも読めなければ MMIOERR_CANNOTREAD (0x105)、入れ物が無ければ MMIOERR_UNBUFFERED (0x10a)。旗は下の 2 ビットだけを見る。
+- mmioCreateChunk は大きさの欄に渡された値のままの頭を書き、mmioAscend が中身の本当の大きさと違うときだけ書き直す。奇数の中身には 0 を
+  一つ足す。
+- メモリのファイルは、adwInfo の先頭が 0 なら伸びず、収まらない書き込みは何も写さずに -1。伸びる指定なら自分で確保した入れ物を伸ばす。
+- mmioOpenW・mmioInstallIOProcW は A と同じ手続きの表を使い、手続きには ANSI の名前が届く。1252 に無い文字は似た文字になる
+  (guest/bestfit.golden)。
+- NULL の番号の答え: 位置と数を返す関数は -1、mmioDescend は 0x102、mmioCreateChunk と mmioAscend は 0x107、他は 5。
 
 ## メモリの RIFF を読む mmio (guest/mmiomem.golden・mmiofirst.golden・mmiolate.golden、808、2026-12-21、体験版 113f)
 
@@ -36,4 +86,34 @@
   渡したウィンドウには何も届かず、親に届くものは同じ。
 - 親が見えないか前面でなければ、活性のやりとりは前面にいるアプリに左右される (sake は断る)。
 - CI の実機 (Windows Server 2025) は前面を取れない: 取り戻すときの WM_NCACTIVATE の wParam は 0 で、並べ替えの WM_WINDOWPOSCHANGED が届かない
-  (scripts/ci/windows-2025/mcivideo.diff)。他の順は同じ。
+  (guest/windows-2025/mcivideo.diff)。他の順は同じ。
+
+## 装置の数 (guest/oncewavein.golden、808、2026-12-22、体験版 35b2)
+
+- waveOutGetNumDevs と waveInGetNumDevs は、合わせてプロセスで初めの一度だけ最後のエラーを 0 にし、以後は変えない。
+
+## 音の終端と WASAPI (guest/wasapidev.golden・wasapiclient.golden・wasapirender.golden・wasapiface.golden・wasapimods.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- IMMDeviceEnumerator はプロセスに一つで、隠れた参照が一つ残る (手放しても 1)。最後のエラーは、方法のどれも変えない。例外は下に書く。
+- IMMDeviceEnumerator・IMMDeviceCollection・IPropertyStore は IUnknown が同じポインタ。IMMDevice の IMMEndpoint と、IAudioClient・IAudioRenderClient の
+  IUnknown は別のポインタで、参照の数を分け合う。
+- EnumAudioEndpoints: 向き 3 以上、状態 0 と 0x10 以上は NULL を書いて E_INVALIDARG。GetDefaultAudioEndpoint: 役割 3 以上は出力先に触れず
+  E_INVALIDARG、向き 2 以上は NULL を書いて E_INVALIDARG。呼ぶたびに新しい終端。GetDevice: 番号の形でない文字列は E_INVALIDARG、形の合う無い番号は
+  0x80070490 (ERROR_NOT_FOUND)。
+- OpenPropertyStore: 読む・書く・読み書きの使い方ごとに一つの項目を、終端が持ち続ける。同じ使い方で開けば同じポインタ、使い方 3 以上は E_INVALIDARG。
+  GetValue は、機械の名前と付け根の名前で最後のエラーを 0 にし、終端の説明では変えない。
+- Activate の成功は最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。文脈 1・4・0x17 は同じ答え。
+- 混ぜる形式は 48000 Hz・2 チャンネル・32 ビットの浮動小数点 (WAVEFORMATEXTENSIBLE)。プロセスで初めの GetMixFormat と、初めに成功した Initialize は
+  最後のエラーを 0 にする。
+- 共有モードは、混ぜる形式と周波数とチャンネルの数が同じなら 8・16・24・32 ビットの整数と 32 ビットの浮動小数点を受ける。違えば S_FALSE で混ぜる形式を
+  渡し (Initialize は 0x88890008)、フレームの大きさか一秒のバイト数の合わない形式は E_INVALIDARG。
+- 区画のフレームの数は、長さ (100 ナノ秒) × 48000 / 10^7 を近い整数に丸めたものと 1056 の大きい方。長さ 0 から 3 秒まで測った。
+- 用意した後の Initialize は 0x88890002 で、その後の GetStreamLatency は 0x88890004 (AUDCLNT_E_DEVICE_INVALIDATED)。
+- 装置は 10 ミリ秒の格子の境ごとに 480 フレームを取る。溜まりが無くなっても鳴り続ける (Start は 0x88890005)。
+- GetBuffer: 貸したままなら 0x88890007、空きより多ければ 0x88890006、0 フレームは NULL で S_OK。いつも区画の先頭の同じ番地で、前に置いた中身は残る。
+- ReleaseBuffer: 貸していなければ、0 フレームは旗に依らず S_OK、他は 0x88890007。貸してあれば、知らない旗 4 は E_INVALIDARG、多すぎれば 0x88890009 で、
+  どちらも貸したまま。0 フレームは取り消し。
+- Reset: 鳴っていれば 0x88890005、貸したままなら 0x8889000b で、プロセスで初めの 0x8889000b だけ最後のエラーを 0 にする。
+- クライアントを先に手放しても、出力の面がある間は流れが生きている。
+- 読み込まれる DLL は、列挙する物・Activate・GetMixFormat・Initialize の四つの段で増え、CoUninitialize の後も残る。
+- 向き eCapture で終端の無い機械の答え (0x80070490) は guest/wasapinone.golden (CI の Windows Server 2025)。

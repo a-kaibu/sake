@@ -8,6 +8,7 @@
 //! 日本語の設定では扱わない。他の地域は、Visual C++ の C のランタイムの setlocale が列挙の呼び返しで読む 7 つの種類
 //! だけを測った表 ([`installed`]、guest/locales.golden) で答える。
 
+use crate::win::args::{DataLength, Flags, LocaleNumber, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -51,13 +52,7 @@ const LOCALE_NOUSEROVERRIDE: u32 = 0x8000_0000;
 const NUMBERS: [(u32, u32); 4] = [(0x0001, 16), (0x000B, 10), (0x1004, 10), (0x1011, 10)];
 
 /// 実行の設定の既定の地域。
-///
-/// # 契約
-/// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
-///
-/// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>) -> u32)]
-const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
+pub(super) const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     locale_of(ctx.core().code_page)
 }
 
@@ -110,7 +105,6 @@ const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> 
 /// - 後: `japanese` なら日本語 (日本)、他は英語 (米国) の値 @test(sake::guests lcdump::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, bool, CodePage) -> Option<Entry>)]
 pub(in crate::win) fn locale_entry(kind: u32, japanese: bool, code_page: CodePage) -> Option<Entry> {
     let screen = match code_page {
         CodePage::Japanese => JAPANESE_SCREEN.as_slice(),
@@ -129,30 +123,30 @@ pub(in crate::win) fn locale_entry(kind: u32, japanese: bool, code_page: CodePag
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End>)]
+fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
-    let number = kind & LOCALE_RETURN_NUMBER != 0;
-    let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
+    let number = kind.0 & LOCALE_RETURN_NUMBER != 0;
+    let base = kind.0 & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
     let code_page = ctx.core().code_page;
-    let japanese = match locale {
+    let japanese = match locale.0 {
         EN_US => false,
         JA_JP => true,
         default if DEFAULTS.contains(&default) => code_page == CodePage::Japanese,
         other => {
             let region = INSTALLED.iter().find(|region| region.lcid == other).ok_or(unsupported(API, Kernel32Case::OtherRegion))?;
             let text = installed_value(region, base, code_page)?;
-            return answer(ctx, base, number, &text, false, out, len);
+            return answer(ctx, base, number, &text, false, out.get(), len.0);
         }
     };
     let entry = locale_entry(base, japanese, code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredKind))?;
     let (text, clears) = match entry {
         Entry::Value(text) => (text, false),
         Entry::ClearsError(text) => (text, true),
-        Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
+        Entry::InvalidFlags if len.0 == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
         Entry::InvalidFlags => return ctx.fail(WinError::INVALID_FLAGS, 0),
     };
-    answer(ctx, base, number, text, clears, out, len)
+    answer(ctx, base, number, text, clears, out.get(), len.0)
 }
 
 /// 種類 `base` の値 `text` (0 で終わるバイト) を書く。
@@ -204,7 +198,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32, number: bool, text: &[u8],
 /// - 後: LOCALE_ILANGUAGE は番号の下の 16 ビットの 4 桁の小文字の 16 進、コードページは 10 進、略称と英語の名前は表のバイト (地域にコードページが無い名前は `code_page` で測ったもの) @test(sake::guests locales::the_default_host_matches_windows) @kani(installed_region_values)
 ///
 /// 篩型で絞らない: 種類はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(&Installed, u32, CodePage) -> Result<Vec<u8>, End>)]
 fn installed_value(region: &Installed, base: u32, code_page: CodePage) -> Result<Vec<u8>, End> {
     let name = |name: Name| match (name, code_page) {
         (Name::Fixed(bytes), _) | (Name::BySystem { western: bytes, .. }, CodePage::Western) | (Name::BySystem { japanese: bytes, .. }, CodePage::Japanese) => bytes.to_vec(),
@@ -227,7 +220,6 @@ fn installed_value(region: &Installed, base: u32, code_page: CodePage) -> Result
 ///
 /// # 契約
 /// - 後: 上の桁から順に、各 4 ビットの 0-9a-f @kani(installed_region_values)
-#[flux_rs::sig(fn(u32) -> [u8; 4])]
 fn hex4(lcid: u32) -> [u8; 4] {
     let [low, high, _, _] = lcid.to_le_bytes();
     let digit = |nibble: u8| match nibble & 0xF {
@@ -263,7 +255,6 @@ const LCID_ALTERNATE_SORTS: u32 = 4;
 /// - 後: 0・1・2 は Installed、4 は AlternateSorts、3 と 8 は Refused、他は Unmeasured @kani(locale_listing_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (表と比べるだけ)
-#[flux_rs::sig(fn(u32) -> Listing)]
 const fn listing(flags: u32) -> Listing {
     match flags {
         0 | LCID_INSTALLED | LCID_SUPPORTED => Listing::Installed,
@@ -282,20 +273,20 @@ const fn listing(flags: u32) -> Listing {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
+fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "EnumSystemLocalesA";
-    if proc == 0 {
+    if proc.get() == 0 {
         return Err(unsupported(API, Kernel32Case::NullLocaleCallback));
     }
-    let lcids: Vec<u32> = match listing(flags) {
+    let lcids: Vec<u32> = match listing(flags.0) {
         Listing::Installed => INSTALLED.iter().map(|entry| entry.lcid).collect(),
         Listing::AlternateSorts => ALTERNATE_SORTS.to_vec(),
         Listing::Refused => return ctx.fail(WinError::INVALID_FLAGS, FALSE),
         Listing::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags)),
     };
     let texts = lcids.iter().map(|lcid| format!("{lcid:08x}\0").into_bytes()).collect();
-    Ok(text_calls::next_call(proc, text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
+    Ok(text_calls::next_call(proc.get(), text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
 }
 
 /// 日本語の設定の地域の値の性質: 画面の言語で変わる種類は [`JAPANESE_SCREEN`] の値、他は [`TABLE`] と同じ。書く値は
@@ -306,7 +297,6 @@ fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (u32, u
 ///
 /// 篩型で絞らない: 種類はどの値でも (表を引いて比べるだけ)
 #[cfg(any(test, kani))]
-#[flux_rs::spec(fn(u32, bool))]
 fn japanese_screen_holds(kind: u32, japanese: bool) {
     let found = locale_entry(kind, japanese, CodePage::Japanese);
     let expected = JAPANESE_SCREEN.iter().chain(TABLE.iter()).find(|(candidate, _, _)| *candidate == kind).map(|(_, english, japan)| if japanese { *japan } else { *english });

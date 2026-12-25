@@ -1,12 +1,13 @@
-//! 音の圧縮の駆動部: 列挙・説明・開くこと・形式の種類。
+//! 音の圧縮の駆動部: 表、ハンドル、探す順、列挙、開くことと閉じること。
 //!
 //! 駆動部は Windows に初めから入っている六つで、説明と形式は Windows 実機 (guest/dxsound.golden) の記録から build/acm.rs が作る表。
 //! 実機の最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
-use super::Msacm32;
+use crate::win::args::{AcmHandle, Flags, Param};
+use super::{Msacm32, own};
 use crate::end::End;
-use crate::guest::{Va, le_bytes};
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -14,53 +15,53 @@ use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Msacm32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::state;
 
 #[cfg(kani)]
 mod proofs;
 
-/// 駆動部の関数。
-pub static APIS: [Api; 6] = [
+/// 駆動部を答える関数。
+pub static APIS: [Api; 5] = [
     api!(Msacm32, "acmDriverClose", acm_driver_close),
-    api!(Msacm32, "acmDriverDetailsA", acm_driver_details_a),
     api!(Msacm32, "acmDriverEnum", acm_driver_enum),
-    api!(Msacm32, "acmDriverOpen", acm_driver_open),
-    api!(Msacm32, "acmFormatTagDetailsA", acm_format_tag_details_a),
+    api!(Msacm32, "acmDriverID", acm_driver_id),
+    api!(Msacm32, "acmDriverOpen", acm_driver_open, loads Unmeasured),
     api!(Msacm32, "acmGetVersion", acm_get_version),
 ];
 
 /// MMSYSERR_NOERROR。
-const NOERROR: u32 = 0;
+pub(super) const NOERROR: u32 = 0;
 /// MMSYSERR_INVALHANDLE。
-const INVALHANDLE: u32 = 5;
+pub(super) const INVALHANDLE: u32 = 5;
 /// MMSYSERR_INVALPARAM。
-const INVALPARAM: u32 = 11;
+pub(super) const INVALPARAM: u32 = 11;
 /// ACMERR_NOTPOSSIBLE。
-const NOTPOSSIBLE: u32 = 512;
-/// ACM_DRIVERENUMF_DISABLED。
+pub(super) const NOTPOSSIBLE: u32 = 512;
+/// MMSYSERR_INVALFLAG。
+pub(super) const INVALFLAG: u32 = 10;
+/// MMSYSERR_NODRIVER。
+pub(super) const NODRIVER: u32 = 6;
+/// MMSYSERR_NOTSUPPORTED。
+pub(super) const NOTSUPPORTED: u32 = 8;
+/// acmDriverEnum の旗: ACM_DRIVERENUMF_NOLOCAL と ACM_DRIVERENUMF_DISABLED。
+const ENUM_NO_LOCAL: u32 = 0x4000_0000;
 const ENUM_DISABLED: u32 = 0x8000_0000;
-/// ACMDRIVERDETAILS_SUPPORTF_CODEC (別のファイルの駆動部)。
-const SUPPORT_CODEC: u32 = 1;
-/// ACMDRIVERDETAILSA のバイト数。
-const DETAILS: u32 = 920;
-/// ACMFORMATTAGDETAILSA のバイト数。
-const TAG: u32 = 72;
-/// 最初の HACMDRIVERID と HACMDRIVER、その次への増え方。
-const FIRST_ID: u32 = 0x0000_A001;
-const FIRST_OPEN: u32 = 0x0000_B001;
-const STEP: u32 = 2;
+/// fdwSupport の ACMDRIVERDETAILS_SUPPORTF_CODEC (別のファイルの駆動部)。
+pub(super) const SUPPORT_CODEC: u32 = 1;
+/// ハンドルの値の並びの始まりと、同じ種類の次への増え方。
+const FIRST: u32 = 0x0000_A000;
+const STEP: u32 = 8;
 
 /// 一つの駆動部。
 #[derive(Debug)]
-struct AcmDriver {
+pub(super) struct AcmDriver {
     /// ACMDRIVERDETAILSA の、cbStruct の後ろから cFilterTags までの語。
-    words: [u32; 8],
+    pub(super) words: [u32; 8],
     /// 絵を持つか。
-    icon: bool,
+    pub(super) icon: bool,
     /// szShortName・szLongName・szCopyright・szLicensing・szFeatures (0 を含まない)。
-    texts: [&'static [u8]; 5],
+    pub(super) texts: [&'static [u8]; 5],
     /// 形式の種類ごとの、dwFormatTag から cStandardFormats までの語と szFormatTag (0 を含まない)。
-    tags: &'static [([u32; 4], &'static [u8])],
+    pub(super) tags: &'static [([u32; 4], &'static [u8])],
 }
 
 include!(concat!(env!("OUT_DIR"), "/acm_table.rs"));
@@ -72,85 +73,269 @@ impl AcmDriver {
     /// - 後: 説明の fdwSupport の語 @test(sake::guests dxsound::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
-    const fn support(&self) -> u32 {
+    pub(super) const fn support(&self) -> u32 {
         let [_, _, _, _, _, support, _, _] = self.words;
         support
     }
 
-    /// ACMDRIVERDETAILSA の全てのバイト。文字列の後ろは 0。
+    /// 別のファイルの駆動部か。
     ///
     /// # 契約
-    /// - 後: cbStruct、語、HICON、五つの文字列 @test(sake::guests dxsound::the_default_host_matches_windows)
+    /// - 後: fdwSupport に ACMDRIVERDETAILS_SUPPORTF_CODEC があれば真 @test(sake::guests dxsound::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
-    fn details(&self) -> Vec<u8> {
-        let icon = if self.icon { super::needs::driver_icon() } else { 0 };
-        let mut bytes = le_bytes(&[DETAILS]);
-        bytes.extend(le_bytes(&self.words));
-        bytes.extend(le_bytes(&[icon]));
-        for (text, room) in self.texts.iter().zip([32, 128, 80, 128, 512]) {
-            let mut text = text.to_vec();
-            text.resize(room, 0);
-            bytes.extend(text);
+    /// 篩型で絞らない: 実機の語はどの値でも (ビットを見るだけ)
+    pub(super) const fn is_codec(&self) -> bool {
+        self.support() & SUPPORT_CODEC != 0
+    }
+
+    /// 形式 `tag` を扱うか。
+    ///
+    /// # 契約
+    /// - 後: 形式の種類のどれかなら真 @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    pub(super) fn handles(&self, tag: u16) -> bool {
+        self.tags.iter().any(|([known, ..], _)| *known == u32::from(tag))
+    }
+
+    /// 種類 `tag` (決めなければどれでも) の形式の最も大きいバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: その種類を扱わなければ `None`
+    /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
+    pub(super) fn size(&self, tag: Option<u32>) -> Option<u32> {
+        // 合う形式を探してから畳むと、畳み始める位置が `tag` で変わり、証明の式が百倍になる (上限のメモリを超える)。
+        self.tags.iter().map(|([known, size, ..], _)| tag.is_none_or(|tag| *known == tag).then_some(*size)).max().flatten()
+    }
+
+    /// 扱う形式の最も大きいバイト数。
+    ///
+    /// # 契約
+    /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 実機の語はどの値でも (比べるだけ)
+    pub(super) fn largest(&self) -> u32 {
+        self.size(None).unwrap_or(0)
+    }
+}
+
+/// 管理が渡すハンドルの種類。値の下の三ビットが種類を表すので、違う種類のハンドルは同じ値にならない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Object {
+    /// 駆動部 (HACMDRIVERID)。
+    Driver,
+    /// 開いた駆動部 (HACMDRIVER)。
+    Open,
+    /// 流れ (HACMSTREAM)。
+    Stream,
+    /// アプリが足した駆動部の、手続きへ渡す HDRVR。
+    Module,
+}
+
+impl Object {
+    /// 0 番目のハンドル。
+    ///
+    /// # 契約
+    /// - 後: 種類ごとに下の三ビットが違う奇数 @kani(acm_handle_ordinals)
+    #[flux_rs::spec(fn(Self) -> u32{v: v > 0})]
+    const fn first(self) -> u32 {
+        match self {
+            Object::Driver => FIRST + 1,
+            Object::Open => FIRST + 3,
+            Object::Stream => FIRST + 5,
+            Object::Module => FIRST + 7,
         }
-        bytes
+    }
+
+    /// `at` 番目のハンドル。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットで表せなければ `None`
+    /// - 後: [`Object::ordinal`] が `at` を答える値。種類か番号が違えば値も違う @kani(acm_handle_ordinals)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
+    pub(super) const fn handle(self, at: u32) -> Option<u32> {
+        match at.checked_mul(STEP) {
+            Some(past) => past.checked_add(self.first()),
+            None => None,
+        }
+    }
+
+    /// ハンドル `handle` の番号。
+    ///
+    /// # 契約
+    /// - 拒む: この種類の値でなければ `None`
+    /// - 後: 並びの中の番号 @kani(acm_handle_ordinals)
+    ///
+    /// 篩型で絞らない: 値はどの値でも (数えるだけ)
+    pub(super) const fn ordinal(self, handle: u32) -> Option<u32> {
+        match handle.checked_sub(self.first()) {
+            Some(past) if past % STEP == 0 => Some(past / STEP),
+            Some(_) | None => None,
+        }
     }
 }
 
-/// `first` から [`STEP`] ずつ増える値の `at` 番目。
-///
-/// # 契約
-/// - 拒む: 32 ビットで表せなければ `None`
-/// - 後: [`ordinal`] が `at` を答える値 @kani(acm_handle_ordinals)
-///
-/// 篩型で絞らない: 番号はどの値でも (数えるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-const fn numbered(first: u32, at: u32) -> Option<u32> {
-    match at.checked_mul(STEP) {
-        Some(past) => first.checked_add(past),
-        None => None,
+/// [`DRIVERS`] の中の駆動部の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Place(u32);
+
+impl Place {
+    /// この番号の駆動部。
+    ///
+    /// # 契約
+    /// - 拒む: 表の外の番号なら `None`
+    /// - 後: 表の駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    pub(super) fn driver(self) -> Option<&'static AcmDriver> {
+        DRIVERS.get(usize::try_from(self.0).ok()?)
+    }
+
+    /// Windows に入っている駆動部の数。
+    ///
+    /// # 契約
+    /// - 後: 表の行の数 @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 決まった数
+    pub(super) fn count() -> u32 {
+        every().iter().map(|(place, _)| place.priority()).max().unwrap_or_default()
+    }
+
+    /// Windows に入っている駆動部のどれかが形式 `tag` を扱うか。
+    ///
+    /// # 契約
+    /// - 後: 形式の種類のどれかなら真 @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    pub(super) fn handled(tag: u32) -> bool {
+        Place::largest(Some(tag)).is_some()
+    }
+
+    /// Windows に入っている駆動部の、種類 `tag` (決めなければどれでも) の形式の最も大きいバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: その種類を扱う駆動部が無ければ `None`
+    /// - 後: cbFormatSize の最も大きいもの @test(sake::guests acmedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    pub(super) fn largest(tag: Option<u32>) -> Option<u32> {
+        DRIVERS.iter().map(|driver| driver.size(tag)).max().flatten()
+    }
+
+    /// 優先の順位。
+    ///
+    /// # 契約
+    /// - 後: 列挙の順に 1 から @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (数えるだけ)
+    pub(super) const fn priority(self) -> u32 {
+        self.0.saturating_add(1)
     }
 }
 
-/// `first` から [`STEP`] ずつ増える値 `handle` の番号。
+/// 全ての駆動部と番号。
 ///
 /// # 契約
-/// - 拒む: その並びの値でなければ `None`
-/// - 後: 並びの中の番号 @kani(acm_handle_ordinals) @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 後: 列挙の順 @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 値はどの値でも (数えるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<usize>)]
-fn ordinal(first: u32, handle: u32) -> Option<usize> {
-    let past = handle.checked_sub(first)?;
-    if past % STEP == 0 { usize::try_from(past / STEP).ok() } else { None }
+/// 篩型で絞らない: 表を並べるだけ
+pub(super) fn every() -> Vec<(Place, &'static AcmDriver)> {
+    (0u32..).zip(&DRIVERS).map(|(at, driver)| (Place(at), driver)).collect()
+}
+
+/// 形式を探すときの、全ての駆動部と番号。
+///
+/// # 契約
+/// - 後: PCM の変換が初めで、他は列挙の順 @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 表を並べるだけ
+pub(super) fn searched() -> Vec<(Place, &'static AcmDriver)> {
+    let (mut first, rest): (Vec<_>, Vec<_>) = every().into_iter().partition(|(_, driver)| !driver.is_codec());
+    first.extend(rest);
+    first
+}
+
+impl Place {
+    /// HACMDRIVERID `id` の駆動部。
+    ///
+    /// # 契約
+    /// - 拒む: NULL か、違う種類のハンドルか、渡していない値なら `None`
+    /// - 後: その駆動部の番号 @test(sake::guests acmedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
+    pub(super) fn listed(id: u32) -> Option<Place> {
+        let place = Place(Object::Driver.ordinal(id)?);
+        place.driver().map(|_| place)
+    }
+}
+
+impl Msacm32 {
+    /// 開いている HACMDRIVER `handle` の駆動部。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `None`
+    /// - 後: 表の駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
+    pub(super) fn opened(&self, handle: u32) -> Option<&'static AcmDriver> {
+        self.open.get(&handle).and_then(|place| place.driver())
+    }
+
+    /// 説明を聞ける HACMDRIVERID か HACMDRIVER `handle` の駆動部。
+    ///
+    /// # 契約
+    /// - 拒む: 渡していないか閉じたハンドルなら `None`
+    /// - 後: 表の駆動部 @test(sake::guests acmedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
+    pub(super) fn named(&self, handle: u32) -> Option<&'static AcmDriver> {
+        Place::listed(handle).and_then(Place::driver).or_else(|| self.opened(handle))
+    }
+
+    /// HACMDRIVERID か HACMDRIVER か HACMSTREAM `object` の駆動部。
+    ///
+    /// # 契約
+    /// - 拒む: 渡していないか閉じたハンドルなら `None`
+    /// - 後: 流れは変換している駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ拒む)
+    fn behind(&self, object: u32) -> Option<Place> {
+        let open = self.open.get(&object).copied();
+        Place::listed(object).or(open).or_else(|| self.streams.get(&object).map(super::stream::Stream::place))
+    }
 }
 
 /// 駆動部 `driver` を使うと最後のエラーが 0 になるなら、0 にする。
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 別のファイルの駆動部なら最後のエラーは 0、PCM の変換なら変わらない @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 後: 別のファイルの駆動部なら最後のエラーは 0、PCM の変換なら変わらない @test(sake::guests acmadmin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver) -> Result<(), End> {
-    if driver.support() & SUPPORT_CODEC != 0 {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &AcmDriver) -> Result<(), End>)]
+pub(super) fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver) -> Result<(), End> {
+    if driver.is_codec() {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(())
 }
 
-/// 測った旗 0 か確かめる。
+/// 駆動部の一覧を使う。初めて使うときに実機は駆動部のファイルを読むので、最後のエラーが 0 になる。
 ///
 /// # 契約
-/// - 拒む: 0 でない旗なら `api` の `End`
-/// - 後: 旗は 0
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
-fn plain(api: &'static str, flags: u32) -> Result<(), End> {
-    if flags == 0 { Ok(()) } else { Err(unsupported(api, Msacm32Case::CallFlags)) }
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 初めてなら最後のエラーは 0、二度目からは何も変えない @test(sake::guests acmadmin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>) -> Result<(), End>)]
+pub(super) fn load(ctx: &mut Ctx<'_, '_, Msacm32>) -> Result<(), End> {
+    if !std::mem::replace(&mut ctx.dll_mut().loaded, true) {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    Ok(())
 }
 
 /// acmGetVersion。
@@ -168,24 +353,48 @@ const fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Repl
 /// acmDriverEnum。使えなくした駆動部は無いので、ACM_DRIVERENUMF_DISABLED は並びを変えない。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗か、最後のエラーを書けなければ `End`
-/// - 後: 呼び返しが NULL なら MMSYSERR_INVALPARAM (最後のエラーは変えない)、他は最初の駆動部で呼び返しを呼ぶ @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 呼び返しが NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG (どちらも最後のエラーは変えない)、他はこのプロセスだけの駆動部 (ACM_DRIVERENUMF_NOLOCAL なら除く)、[`every`]、全てのプロセスの駆動部の順に呼び返しを呼ぶ @test(sake::guests acmuser::the_default_host_matches_windows) @test(sake::guests dxsound::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    if flags & !ENUM_DISABLED != 0 {
-        return Err(unsupported("acmDriverEnum", Msacm32Case::CallFlags));
-    }
-    if target == 0 {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, Param, Flags)) -> Result<Reply, End>)]
+fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (Va, Param, Flags)) -> Result<Reply, End> {
+    if target.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    enumerate(ctx, target, instance, 0)
+    if flags.0 & !(ENUM_NO_LOCAL | ENUM_DISABLED) != 0 {
+        return Ok(Reply::Return(INVALFLAG));
+    }
+    load(ctx)?;
+    if let Some(reply) = own::refresh(ctx, "acmDriverEnum", own::Refreshed::Enum { target: target.get(), instance: instance.0, flags: flags.0 })? {
+        return Ok(reply);
+    }
+    listed(ctx, target.get(), instance.0, flags.0)
 }
 
-/// `next` 番目の駆動部で呼び返し `target` を呼ぶ。もう無ければ列挙を終える。
+/// 今の並びの全ての駆動部で、呼び返し `target` を呼び始める。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: このプロセスだけの駆動部 (`flags` に ACM_DRIVERENUMF_NOLOCAL があれば除く)、[`every`]、全てのプロセスの駆動部の順の [`enumerate`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地と番号と旗はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, u32) -> Result<Reply, End>)]
+pub(super) fn listed(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, flags: u32) -> Result<Reply, End> {
+    let state = ctx.dll();
+    let mut rest = if flags & ENUM_NO_LOCAL == 0 { state.own_ids(false) } else { Vec::new() };
+    for (place, driver) in every() {
+        rest.push((Object::Driver.handle(place.0).ok_or(crate::win::state("駆動部の番号"))?, driver.support()));
+    }
+    rest.extend(state.own_ids(true));
+    enumerate(ctx, target, instance, rest)
+}
+
+/// 残りの駆動部 `rest` (HACMDRIVERID と fdwSupport) の初めで呼び返し `target` を呼ぶ。もう無ければ列挙を終える。
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
@@ -194,15 +403,15 @@ fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (u
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, usize) -> Result<Reply, End>)]
-fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, next: usize) -> Result<Reply, End> {
-    let Some((driver, place)) = DRIVERS.get(next).zip(u32::try_from(next).ok()) else {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, Vec<(u32, u32)>) -> Result<Reply, End>)]
+fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, mut rest: Vec<(u32, u32)>) -> Result<Reply, End> {
+    if rest.is_empty() {
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(NOERROR));
-    };
-    let id = numbered(FIRST_ID, place).ok_or(state("駆動部の番号"))?;
-    let args = vec![Arg::Value(id), Arg::Value(instance), Arg::Value(driver.support())];
-    Ok(Reply::Call(Callback { target, args, then: Then::AcmEnum { target, instance, next: next.wrapping_add(1) } }))
+    }
+    let (id, support) = rest.remove(0);
+    let args = vec![Arg::Value(id), Arg::Value(instance), Arg::Value(support)];
+    Ok(Reply::Call(Callback { target, args, then: Then::AcmEnum { target, instance, rest } }))
 }
 
 /// acmDriverEnum の呼び返しが `result` を返した。
@@ -214,69 +423,62 @@ fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, next: u
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, usize, u32) -> Result<Reply, End>)]
-pub fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, next: usize, result: u32) -> Result<Reply, End> {
-    enumerate(ctx, target, instance, if result == 0 { DRIVERS.len() } else { next })
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, Vec<(u32, u32)>, u32) -> Result<Reply, End>)]
+pub fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, rest: Vec<(u32, u32)>, result: u32) -> Result<Reply, End> {
+    enumerate(ctx, target, instance, if result == 0 { Vec::new() } else { rest })
 }
 
-/// acmDriverDetailsA。
+/// acmDriverID。
 ///
 /// # 契約
-/// - 拒む: 渡していない HACMDRIVERID、測っていない旗か大きさ、読めないか書けない構造なら `End`
-/// - 後: NULL なら MMSYSERR_INVALHANDLE、他は cbStruct バイトだけ説明を書いて MMSYSERR_NOERROR @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 拒む: 書けない出力先なら `End`
+/// - 後: 知らないハンドルは MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、0 でない旗は MMSYSERR_INVALFLAG。他は駆動部の HACMDRIVERID を書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests acmadmin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, (id, out, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "acmDriverDetailsA";
-    plain(API, flags)?;
-    if id == 0 {
-        return Ok(Reply::Return(INVALHANDLE));
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
+fn acm_driver_id(ctx: &mut Ctx<'_, '_, Msacm32>, (object, out, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
+    let state = ctx.dll();
+    let Some(id) = state.own_id(object.0).or_else(|| state.behind(object.0).and_then(|place| Object::Driver.handle(place.0))) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if out.get() == 0 {
+        return Ok(Reply::Return(INVALPARAM));
     }
-    let driver = ordinal(FIRST_ID, id).and_then(|at| DRIVERS.get(at)).ok_or(unsupported(API, Msacm32Case::UnknownDriver))?;
-    let size: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(out)).or_unsupported(API, Msacm32Case::UnreadableArgs)?;
-    if !(DETAILS - 1..=DETAILS).contains(&size) {
-        return Err(unsupported(API, Msacm32Case::StructSize));
+    if flags.0 != 0 {
+        return Ok(Reply::Return(INVALFLAG));
     }
-    let mut bytes = driver.details();
-    bytes.truncate(usize::try_from(size).map_err(|_| unsupported(API, Msacm32Case::StructSize))?);
-    for (slot, byte) in bytes.iter_mut().zip(size.to_le_bytes()) {
-        *slot = byte;
-    }
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
-    touch(ctx, driver)?;
+    put(ctx, "acmDriverID", out.get(), 0, id)?;
     Ok(Reply::Return(NOERROR))
 }
 
-/// acmDriverOpen。同じ駆動部を何度でも開け、開く度に別の HACMDRIVER になる。
+/// acmDriverOpen。
 ///
 /// # 契約
-/// - 拒む: 渡していない HACMDRIVERID、測っていない旗、書けない出力先、尽きた HACMDRIVER なら `End`
-/// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM、HACMDRIVERID が NULL なら MMSYSERR_INVALHANDLE、他は新しい HACMDRIVER を書いて MMSYSERR_NOERROR @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 拒む: 書けない出力先、尽きた HACMDRIVER なら `End`
+/// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM。他は出力先を NULL にし、0 でない旗は MMSYSERR_INVALFLAG、知らない駆動部は MMSYSERR_INVALHANDLE、他は開いた HACMDRIVER を書いて MMSYSERR_NOERROR @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力先を書いた後で最後のエラーを書けないことがある
+/// - 失敗: 変えうる ctx — 出力先か最後のエラーを書いた後で止まることがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (Va, AcmHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "acmDriverOpen";
-    plain(API, flags)?;
-    if out == 0 {
+    if out.get() == 0 {
         return Ok(Reply::Return(INVALPARAM));
     }
-    if id == 0 {
-        return Ok(Reply::Return(INVALHANDLE));
+    put(ctx, API, out.get(), 0, 0)?;
+    if flags.0 != 0 {
+        return Ok(Reply::Return(INVALFLAG));
     }
-    let at = ordinal(FIRST_ID, id).ok_or(unsupported(API, Msacm32Case::UnknownDriver))?;
-    let driver = DRIVERS.get(at).ok_or(unsupported(API, Msacm32Case::UnknownDriver))?;
-    let made = ctx.dll().made;
-    let handle = numbered(FIRST_OPEN, made).ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &handle.to_le_bytes()).or_unsupported(API, Msacm32Case::UnwritableOut)?;
-    let state = ctx.dll_mut();
-    state.made = made.saturating_add(1);
-    state.open.insert(handle, at);
+    if let Some(reply) = own::open(ctx, API, id.0, out.get())? {
+        return Ok(reply);
+    }
+    let Some((place, driver)) = Place::listed(id.0).and_then(|place| place.driver().map(|driver| (place, driver))) else {
+        return Ok(Reply::Return(INVALHANDLE));
+    };
+    let handle = ctx.dll_mut().issue_open().ok_or(unsupported(API, Msacm32Case::DriversRunOut))?;
+    put(ctx, API, out.get(), 0, handle)?;
+    ctx.dll_mut().open.insert(handle, place);
     touch(ctx, driver)?;
     Ok(Reply::Return(NOERROR))
 }
@@ -284,54 +486,36 @@ fn acm_driver_open(ctx: &mut Ctx<'_, '_, Msacm32>, (out, id, flags): (u32, u32, 
 /// acmDriverClose。
 ///
 /// # 契約
-/// - 拒む: 作ったことの無い HACMDRIVER か、測っていない旗なら `End`
-/// - 後: 開いていれば閉じて MMSYSERR_NOERROR、NULL と閉じた後のものは MMSYSERR_INVALHANDLE (最後のエラーは変えない) @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 開いていない HACMDRIVER は旗によらず MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、他は閉じて MMSYSERR_NOERROR @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書けないことがある
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32)) -> Result<Reply, End>)]
-fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "acmDriverClose";
-    plain(API, flags)?;
-    if let Some(driver) = ctx.dll_mut().open.remove(&handle).and_then(|at| DRIVERS.get(at)) {
-        touch(ctx, driver)?;
-        return Ok(Reply::Return(NOERROR));
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
+fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
+    if let Some(reply) = own::close(ctx, "acmDriverClose", handle.0, flags.0)? {
+        return Ok(reply);
     }
-    let made = crate::guest::host_len(ctx.dll().made);
-    if handle == 0 || ordinal(FIRST_OPEN, handle).is_some_and(|at| at < made) {
-        return Ok(Reply::Return(INVALHANDLE));
+    let Some(driver) = ctx.dll().opened(handle.0) else { return Ok(Reply::Return(INVALHANDLE)) };
+    if flags.0 != 0 {
+        return Ok(Reply::Return(INVALFLAG));
     }
-    Err(unsupported(API, Msacm32Case::UnknownDriver))
+    ctx.dll_mut().open.remove(&handle.0);
+    touch(ctx, driver)?;
+    Ok(Reply::Return(NOERROR))
 }
 
-/// acmFormatTagDetailsA (ACM_FORMATTAGDETAILSF_INDEX)。
+/// `addr` の `at` バイト目に語を書く。
 ///
 /// # 契約
-/// - 拒む: 開いていない HACMDRIVER、測っていない旗か大きさ、読めないか書けない構造なら `End`
-/// - 後: 駆動部の dwFormatTagIndex 番目の形式を書いて MMSYSERR_NOERROR、番号が形式の数以上なら何も書かずに ACMERR_NOTPOSSIBLE @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 拒む: 書けなければ `api` の `End`
+/// - 後: 小さい端の順の語 @test(sake::guests acmstream::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn acm_format_tag_details_a(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, out, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "acmFormatTagDetailsA";
-    plain(API, flags)?;
-    let driver = ctx.dll().open.get(&handle).and_then(|at| DRIVERS.get(*at)).ok_or(unsupported(API, Msacm32Case::UnknownDriver))?;
-    let [size, index]: [u32; 2] = abi::read_value(ctx.process(), ctx.env(), Va::new(out)).or_unsupported(API, Msacm32Case::UnreadableArgs)?;
-    if size != TAG {
-        return Err(unsupported(API, Msacm32Case::StructSize));
-    }
-    touch(ctx, driver)?;
-    let Some((words, name)) = usize::try_from(index).ok().and_then(|at| driver.tags.get(at)) else {
-        return Ok(Reply::Return(NOTPOSSIBLE));
-    };
-    let mut bytes = le_bytes(&[size, index]);
-    bytes.extend(le_bytes(words));
-    let mut name = name.to_vec();
-    name.resize(48, 0);
-    bytes.extend(name);
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
-    Ok(Reply::Return(NOERROR))
+/// 篩型で絞らない: 番地はどの値でも (書けなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, u32) -> Result<(), End>)]
+pub(super) fn put(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, at: u32, word: u32) -> Result<(), End> {
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr.wrapping_add(at)), &word.to_le_bytes()).or_unsupported(api, Msacm32Case::UnwritableOut)
 }

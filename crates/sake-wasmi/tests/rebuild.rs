@@ -5,8 +5,9 @@
 //! Wasmi のコードキャッシュの解放)。
 //! 測るのはプロセスの常駐する記憶の最大 (Linux の VmHWM、`/proc/self/clear_refs` で戻す) で、ゲストの
 //! メモリは全て書いて常駐させてから作り直す。内容は作り直しの後も同じ。
+#![cfg(target_os = "linux")]
 
-use sake_wasm::dispatch::Engine;
+use sake_wasm::dispatch::Loader;
 use sake_guestmem::region::{Region, RegionSource};
 
 /// 試験の失敗 (何が起きたか)。

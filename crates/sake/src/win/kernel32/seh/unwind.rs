@@ -6,7 +6,9 @@
 //! EXCEPTION_EXIT_UNWIND も) を立てた記録で順に呼んで連なりから外し、行き先に着いたら EAX を ReturnValue
 //! にして呼び出し元へ戻る。記録を渡されなければ STATUS_UNWIND の記録を作る。
 
+use crate::guest::Va;
 use crate::win::abi::{self, Guest};
+use crate::win::args::{ExceptionCode, Flags, Number};
 use super::context::{CONTEXT_BYTES, encode};
 use super::dispatch::on_stack;
 use super::*;
@@ -22,7 +24,7 @@ pub static APIS: [Api; 2] = [
 
 /// RaiseException の例外のアドレスの、関数の入口からの位置。Windows では関数の本体の中 (RtlRaiseException
 /// から戻る所) で、入口でも呼び出し元へ戻る所でもない (guest/seh.golden の raise)。入口の枠の中に置く。
-const RAISE_SITE: u32 = 8;
+pub(in crate::win::kernel32) const RAISE_SITE: u32 = 8;
 const _: () = assert!(RAISE_SITE < GATE_SLOT);
 
 /// 関数が求める配送。
@@ -30,6 +32,10 @@ const _: () = assert!(RAISE_SITE < GATE_SLOT);
 pub enum Request {
     /// 呼び出し元へ戻る所で、この記録の例外を配る。
     Raise(RaisedRecord),
+    /// 続けられない失敗として、この記録をベクタ化された例外のハンドラだけに見せてプロセスを終える。
+    Fail(RaisedRecord),
+    /// 呼び出し元へ戻る所で、デバッガへの文字列の例外を配る。
+    Print(super::print::Printed),
     /// 巻き戻す。
     Unwind {
         /// 行き先の登録 (0 は連なりの全て)。
@@ -46,14 +52,6 @@ pub enum Request {
 pub struct RaisedRecord(ExceptionRecord);
 
 /// `arguments` から `count` 個の語。
-///
-/// # 契約
-/// - 拒む: 読めなければ、その fault
-/// - 後: `arguments` から順に `count` 個 (15 まで) の語
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 読めない理由を覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, u32, u32) -> Result<[u32; 15], MemFault>)]
 fn read_arguments(mem: &mut abi::Batch<'_, '_>, arguments: u32, count: u32) -> Result<[u32; 15], MemFault> {
     let mut out = [0u32; 15];
@@ -64,14 +62,6 @@ fn read_arguments(mem: &mut abi::Batch<'_, '_>, arguments: u32, count: u32) -> R
 }
 
 /// `at` の例外の記録。
-///
-/// # 契約
-/// - 拒む: 読めなければ、その fault
-/// - 後: `at` からの 80 バイトの記録
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 読めない理由を覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut abi::Batch, u32) -> Result<ExceptionRecord, MemFault>)]
 fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<ExceptionRecord, MemFault> {
     let mut bytes = [0u8; 80];
@@ -88,18 +78,50 @@ fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<ExceptionRecord,
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, arguments): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ExceptionCode, Flags, Number, Va)) -> Result<Reply, End>)]
+fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, arguments): (ExceptionCode, Flags, Number, Va)) -> Result<Reply, End> {
     let at = ctx.at();
-    let params = if arguments == 0 { 0 } else { count.min(MAX_PARAMS) };
+    let params = if arguments.get() == 0 { 0 } else { count.0.min(MAX_PARAMS) };
     let process = ctx.process();
-    let read = abi::batch(process, ctx.env(), |mem| read_arguments(mem, arguments, params))?;
+    let read = abi::batch(process, ctx.env(), |mem| read_arguments(mem, arguments.get(), params))?;
     let info = match read {
         Ok(info) => info,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let record = ExceptionRecord { code, flags: flags & EXCEPTION_NONCONTINUABLE, record: 0, address: at.eip.wrapping_add(RAISE_SITE), params, info };
+    let record = ExceptionRecord { code: code.0, flags: flags.0 & EXCEPTION_NONCONTINUABLE, record: 0, address: at.eip.wrapping_add(RAISE_SITE), params, info };
     Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
+}
+
+/// `RaiseStatus(status)`: kernelbase.dll の関数の中で、続けられない例外を引数なしで上げる (Windows の RtlRaiseStatus)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 番号 `status`、続けられない印、引数なしの記録を、呼んだ所を例外の番地にして配る @test(sake::guests srwlock::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 例外の番号はどの値でも (記録に写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ExceptionCode,)) -> Result<Reply, End>)]
+pub(in crate::win) const fn raise_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (ExceptionCode,)) -> Result<Reply, End> {
+    let record = ExceptionRecord::plain(status.0, EXCEPTION_NONCONTINUABLE, 0, ctx.at().eip);
+    Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
+}
+
+/// `ReportFailure(status, byte)`: kernelbase.dll の関数の中で、続けられない失敗を知らせてプロセスを終える (Windows の
+/// RtlRunOnceExecuteOnce が呼ぶ RtlReportFatalFailure)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 番号 `status`、続けられない印、引数 `byte` 一つの記録を、ベクタ化された例外のハンドラだけに見せて、プロセスを `status` で終える @test(sake::guests oncefatal::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号と番地はどの値でも (記録に写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ExceptionCode, Va)) -> Result<Reply, End>)]
+pub(in crate::win) const fn report_failure(ctx: &mut Ctx<'_, '_, Kernel32>, (status, byte): (ExceptionCode, Va)) -> Result<Reply, End> {
+    let info = [byte.get(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let record = ExceptionRecord { code: status.0, flags: EXCEPTION_NONCONTINUABLE, record: 0, address: ctx.at().eip, params: 1, info };
+    Ok(Reply::Seh(Request::Fail(RaisedRecord(record))))
 }
 
 /// 行き先の登録 `target` まで巻き戻し、`value` を返す。
@@ -111,9 +133,9 @@ fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, argumen
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-const fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    Ok(Reply::Seh(Request::Unwind { target, record, value }))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Number)) -> Result<Reply, End>)]
+const fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (Va, Va, Va, Number)) -> Result<Reply, End> {
+    Ok(Reply::Seh(Request::Unwind { target: target.get(), record: record.get(), value: value.0 }))
 }
 
 /// 巻き戻しのハンドラの答えの後に、連なりから外す登録 (衝突なら、衝突した巻き戻しが答えた登録)。
@@ -123,7 +145,6 @@ const fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (
 /// - 後: 探し続けるなら `current`、衝突なら `dispatcher` @test(each_disposition_leads_where_windows_goes)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(Disposition, u32, u32) -> Result<u32, u32>)]
 pub(super) const fn after_unwind(disposition: Disposition, current: u32, dispatcher: u32) -> Result<u32, u32> {
     match disposition {
         Disposition::ContinueSearch => Ok(current),
@@ -137,7 +158,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(sake::guests seh::the_default_host_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
+    /// - 後: 例外と文字列の例外なら呼び出し元へ戻る所の CONTEXT で配り、続けられない失敗ならベクタ化された例外のハンドラだけに見せてプロセスを終える。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(sake::guests seh::the_default_host_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn seh(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, request: Request) -> Result<(), End> {
@@ -146,6 +167,8 @@ impl Windows {
         cpu.set_reg(Reg::Esp, frame.esp);
         match request {
             Request::Raise(RaisedRecord(record)) => self.dispatch(env, thread, sp, record, &encode(&cpu, frame.ret)),
+            Request::Fail(RaisedRecord(record)) => self.dispatch_as(env, thread, (Kind::Fatal, sp), record, &encode(&cpu, frame.ret)),
+            Request::Print(printed) => self.print(env, thread, sp, printed, &encode(&cpu, frame.ret)),
             Request::Unwind { target, record, value } => {
                 cpu.set_reg(Reg::Eax, value);
                 let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
@@ -192,8 +215,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 行き先 (行き先が無い巻き戻しは連なりの終わり) に着けば CONTEXT で続ける (底の巻き戻しは元の例外の番号で終える)。行き先がある巻き戻しで連なりが終われば記録の番号でプロセスを終える。行き先より外の登録なら STATUS_INVALID_UNWIND_TARGET、スタックの外の登録なら STATUS_BAD_STACK を上げる。入れ子の登録と底の登録はその場で答えて外し、他はハンドラを呼ぶ @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, u32) -> Result<(), End>)]
@@ -205,7 +228,7 @@ impl Windows {
             if reg == block.target || (reg == NO_HANDLER && block.target == NO_HANDLER) {
                 return match block.kind {
                     Kind::Final => self.final_arrived(env, block),
-                    Kind::Unwind | Kind::Exception | Kind::Called => self.continue_from(env, thread, block.context),
+                    Kind::Unwind | Kind::Exception | Kind::Called | Kind::WideText | Kind::AnsiText | Kind::Fatal => self.continue_from(env, thread, block.context),
                 };
             }
             if reg == NO_HANDLER {
@@ -239,14 +262,6 @@ impl Windows {
     }
 
     /// 登録 `done` を連なりから外し (先頭をその次にし)、その次を返す。
-    ///
-    /// # 契約
-    /// - 拒む: スレッド環境へ書けなければ `End`
-    /// - 後: 連なりの先頭が `done` の次の登録 (読めなければ連なりの終わり) で、それを返す
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32, (u32, u32)) -> Result<u32, End>)]
     fn unlink(&self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
         let next = self.registration(env, done, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
@@ -260,8 +275,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 探し続けるなら呼んだ登録、衝突なら配送の文脈の登録を外して次から巻き戻す。他の答えは STATUS_INVALID_DISPOSITION を上げる @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Disposition) -> Result<(), End>)]

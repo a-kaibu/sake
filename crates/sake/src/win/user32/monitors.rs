@@ -13,13 +13,15 @@
 //!   (隠れていても) で決め、無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。NULL の窓は旗 0 で NULL、他は画面。
 //!   旗は窓や矩形より先に確かめる。見つかったときも見つからないときも最後のエラーは変えない。
 
+use crate::win::args::{Coord, Flags, Hdc, Hmonitor, Param};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::user32::Hwnd;
 use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::desktop::desktop_rect;
-use super::{Rect, rects};
+use super::{Encoding, Rect, rects};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
@@ -27,9 +29,10 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// 画面の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::win::api::FirstUse::BOTH),
     api!(User32, "GetMonitorInfoA", get_monitor_info_a),
+    api!(User32, "GetMonitorInfoW", get_monitor_info_w),
     api!(User32, "MonitorFromPoint", monitor_from_point),
     api!(User32, "MonitorFromRect", monitor_from_rect),
     api!(User32, "MonitorFromWindow", monitor_from_window),
@@ -37,12 +40,13 @@ pub static APIS: [Api; 5] = [
 
 /// 唯一の画面の値 (Windows 実機の HMONITOR)。
 pub const PRIMARY: u32 = 0x0001_0001;
-/// MONITORINFO と MONITORINFOEXA の cbSize。
+/// MONITORINFO・MONITORINFOEXA・MONITORINFOEXW の cbSize。
 const INFO_SIZE: u32 = 40;
-const INFO_EX_SIZE: u32 = 72;
+const INFO_EX_A_SIZE: u32 = 72;
+const INFO_EX_W_SIZE: u32 = 104;
 /// MONITORINFOF_PRIMARY。
 const FLAG_PRIMARY: u32 = 1;
-/// MONITORINFOEXA の szDevice に書く装置名 (NUL まで)。
+/// szDevice に書く装置名 (NUL まで。W 版は同じ文字の UTF-16)。
 const DEVICE: &[u8; 13] = b"\\\\.\\DISPLAY1\0";
 
 /// 画面が見つからないときの扱い (MONITOR_DEFAULTTO*)。
@@ -54,6 +58,30 @@ enum Default {
     Screen,
 }
 
+/// GetMonitorInfo の書くもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InfoForm {
+    /// MONITORINFO。
+    Plain,
+    /// 装置名も書く MONITORINFOEX。
+    WithDevice,
+}
+
+/// cbSize `size` の形。
+///
+/// # 契約
+/// - 拒む: 40 でも、A 版の 72 でも、W 版の 104 でもなければ `None` (ERROR_INVALID_PARAMETER)
+/// - 後: 40 は装置名なし、A 版の 72 と W 版の 104 は装置名つき @test(the_monitors_scenario_translated_matches_windows) @test(sake::guests monitorw::the_default_host_matches_windows) @kani(user_monitor_info_form)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+const fn info_form(encoding: Encoding, size: u32) -> Option<InfoForm> {
+    match (encoding, size) {
+        (Encoding::Ansi | Encoding::Wide, INFO_SIZE) => Some(InfoForm::Plain),
+        (Encoding::Ansi, INFO_EX_A_SIZE) | (Encoding::Wide, INFO_EX_W_SIZE) => Some(InfoForm::WithDevice),
+        (Encoding::Ansi | Encoding::Wide, _) => None,
+    }
+}
+
 /// 旗の扱い。
 ///
 /// # 契約
@@ -61,7 +89,6 @@ enum Default {
 /// - 後: 0 は Null、1 と 2 は Screen @test(the_monitors_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<Default>)]
 const fn default_of(flags: u32) -> Option<Default> {
     match flags {
         0 => Some(Default::Null),
@@ -100,7 +127,6 @@ pub(super) fn on_screen(screen: Rect, rect: Rect) -> bool {
 /// - 後: 見つかったか旗が Screen なら画面、他は NULL @test(the_monitors_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(bool, Default) -> u32)]
 const fn chosen(found: bool, default: Default) -> u32 {
     match (found, default) {
         (true, Default::Null | Default::Screen) | (false, Default::Screen) => PRIMARY,
@@ -115,17 +141,17 @@ const fn chosen(found: bool, default: Default) -> u32 {
 /// - 失敗: 変えうる ctx — 範囲を読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
+fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     const API: &str = "EnumDisplayMonitors";
-    if dc != 0 {
+    if dc.0 != 0 {
         return Err(unsupported(API, User32Case::EnumWithDc));
     }
     let screen = desktop_rect(ctx.dll().desktop.screen);
-    let rect = if clip == 0 {
+    let rect = if clip.get() == 0 {
         screen
     } else {
-        match ctx.read_or_raise::<Rect>(Va::new(clip))? {
+        match ctx.read_or_raise::<Rect>(clip)? {
             Ok(rect) => match clipped(screen, rect) {
                 Some(rect) => rect,
                 None => return Ok(Reply::Return(TRUE)),
@@ -133,41 +159,66 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u
             Err(reply) => return Ok(reply),
         }
     };
-    let args = vec![Arg::Value(PRIMARY), Arg::Value(0), Arg::Block(rect.bytes().to_vec()), Arg::Value(data)];
-    Ok(Reply::Call(Callback { target: proc, args, then: Then::Result }))
+    let args = vec![Arg::Value(PRIMARY), Arg::Value(0), Arg::Block(rect.bytes().to_vec()), Arg::Value(data.0)];
+    Ok(Reply::Call(Callback { target: proc.get(), args, then: Then::Result }))
+}
+
+/// # 契約
+/// - 拒む: [`get_monitor_info`] の拒む引数なら `End`
+/// - 後: A 版の [`get_monitor_info`] @test(the_monitors_scenario_translated_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_monitor_info`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmonitor, Va)) -> Result<Reply, End>)]
+fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Result<Reply, End> {
+    get_monitor_info(ctx, "GetMonitorInfoA", Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`get_monitor_info`] の拒む引数なら `End`
+/// - 後: W 版の [`get_monitor_info`] @test(sake::guests monitorw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_monitor_info`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hmonitor, Va)) -> Result<Reply, End>)]
+fn get_monitor_info_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmonitor, Va)) -> Result<Reply, End> {
+    get_monitor_info(ctx, "GetMonitorInfoW", Encoding::Wide, args)
 }
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が 40 か 72 でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (72 なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
+/// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が [`info_form`] の受ける値でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (装置名つきの形なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか中身を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hmonitor, Va)) -> Result<Reply, End>)]
+fn get_monitor_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (monitor, info): (Hmonitor, Va)) -> Result<Reply, End> {
     let at = ctx.at();
-    const API: &str = "GetMonitorInfoA";
-    if monitor != PRIMARY {
+    if monitor.0 != PRIMARY {
         return ctx.fail(WinError::INVALID_MONITOR_HANDLE, FALSE);
     }
-    let size = match ctx.read_or_raise::<[u8; 4]>(Va::new(info))? {
+    let size = match ctx.read_or_raise::<[u8; 4]>(info)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
-    if size != INFO_SIZE && size != INFO_EX_SIZE {
+    let Some(form) = info_form(encoding, size) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
+    };
     let screen = ctx.dll().desktop.screen;
-    let work = super::spi::work_area(screen).ok_or(unsupported(API, User32Case::UnmeasuredWorkArea))?;
-    let mut bytes = Vec::with_capacity(52);
+    let work = super::spi::work_area(screen).ok_or(unsupported(api, User32Case::UnmeasuredWorkArea))?;
+    let mut bytes = Vec::with_capacity(100);
     bytes.extend_from_slice(&desktop_rect(screen).bytes());
     bytes.extend_from_slice(&work.bytes());
     bytes.extend_from_slice(&FLAG_PRIMARY.to_le_bytes());
-    if size == INFO_EX_SIZE {
-        bytes.extend_from_slice(DEVICE);
+    match (form, encoding) {
+        (InfoForm::Plain, _) => {}
+        (InfoForm::WithDevice, Encoding::Ansi) => bytes.extend_from_slice(DEVICE),
+        (InfoForm::WithDevice, Encoding::Wide) => bytes.extend(DEVICE.iter().flat_map(|&byte| u16::from(byte).to_le_bytes())),
     }
-    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info.wrapping_add(4)), &bytes).or_raise(at)? {
+    match abi::write_bytes(ctx.core().process, ctx.env(), info.wrapping_add(4), &bytes).or_raise(at)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
@@ -197,10 +248,10 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32)) -> Result<Reply, End> {
-    let found = desktop_rect(ctx.dll().desktop.screen).contains(x.cast_signed(), y.cast_signed());
-    answer(ctx, found, flags)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord, Flags)) -> Result<Reply, End>)]
+fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Reply, End> {
+    let found = desktop_rect(ctx.dll().desktop.screen).contains(x.0, y.0);
+    answer(ctx, found, flags.0)
 }
 
 /// # 契約
@@ -210,15 +261,15 @@ fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> Result<Reply, End> {
-    if default_of(flags).is_none() {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags)) -> Result<Reply, End>)]
+fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (Va, Flags)) -> Result<Reply, End> {
+    if default_of(flags.0).is_none() {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    match ctx.read_or_raise::<Rect>(Va::new(rect))? {
+    match ctx.read_or_raise::<Rect>(rect)? {
         Ok(rect) => {
             let found = on_screen(desktop_rect(ctx.dll().desktop.screen), rect);
-            answer(ctx, found, flags)
+            answer(ctx, found, flags.0)
         }
         Err(reply) => Ok(reply),
     }
@@ -231,17 +282,20 @@ fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
-    if default_of(flags).is_none() {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
+fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
+    if default_of(flags.0).is_none() {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    if hwnd == 0 {
-        return answer(ctx, false, flags);
+    if hwnd.0 == 0 {
+        return answer(ctx, false, flags.0);
     }
-    let Some(window) = ctx.dll().window(hwnd) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
+    let Some(window) = ctx.dll().window(hwnd.0) else {
+        return super::imewnd::missing(ctx, hwnd.0, 0);
     };
     let found = on_screen(desktop_rect(ctx.dll().desktop.screen), window.window);
-    answer(ctx, found, flags)
+    answer(ctx, found, flags.0)
 }
+
+#[cfg(kani)]
+mod proofs;

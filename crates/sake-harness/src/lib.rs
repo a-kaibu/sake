@@ -7,14 +7,23 @@
 //!   世代を数え、`alias` の頁を別の頁と同じ実体の別名にできる。
 //! - 命令だけを読ませるメモリ (読み書きは無い領域として失敗する): [`Code`]。
 //! - 無作為な入口の状態と命令のバイト列: [`entry`]、[`instruction_bytes`]。
+//! - 64 ビットの CPU の命令の列と参照実行器の実行: [`wide`] (CPU ごとの所は [`x64`]・[`arm64`])。
+//! - 解読器を突き合わせるバイト列の並び: [`decoder`]。
 //! - 並べて走る試験が互いを壊さない一時ディレクトリ: [`Scratch`]。
 
+pub mod arm64;
+pub mod decoder;
+mod flat;
+use sake_num::Clamped;
+pub use self::flat::Flat;
 pub mod scratch;
 pub use self::scratch::Scratch;
 mod sse;
-pub use self::sse::sse_program;
+pub use self::sse::{SSE_CONVERSIONS, SSE_INTEGER, sse_program};
+pub mod wide;
+pub mod x64;
 mod x87;
-pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_program};
+pub use self::x87::{mmx_entry, mmx_program, mmx_run, x87_entry, x87_state, x87_program};
 
 use sake_cpu::alu::low32;
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
@@ -130,8 +139,8 @@ impl Ram {
     /// 全て 0 のメモリ。
     #[must_use]
     pub fn new(code_writable: bool) -> Ram {
-        let len = usize::try_from(END.wrapping_sub(CODE)).unwrap_or(0);
-        let pages = usize::try_from(END >> PAGE_BITS).unwrap_or(0);
+        let len = usize::clamped(END.wrapping_sub(CODE));
+        let pages = usize::clamped(END >> PAGE_BITS);
         Ram { bytes: vec![0; len], code_writable, alias: None, generations: vec![0; pages], advanced: 0 }
     }
 
@@ -156,18 +165,18 @@ impl Ram {
     /// 命令の領域の内容。
     #[must_use]
     pub fn code(&self) -> &[u8] {
-        self.bytes.get(..usize::try_from(DATA.wrapping_sub(CODE)).unwrap_or(0)).unwrap_or(&[])
+        self.bytes.get(..usize::clamped(DATA.wrapping_sub(CODE))).unwrap_or(&[])
     }
 
     /// 命令の領域の内容 (書き換える)。
     pub fn code_mut(&mut self) -> &mut [u8] {
-        let len = usize::try_from(DATA.wrapping_sub(CODE)).unwrap_or(0);
+        let len = usize::clamped(DATA.wrapping_sub(CODE));
         self.bytes.get_mut(..len).unwrap_or(&mut [])
     }
 
     /// データの領域の内容 (書き換える)。
     pub fn data_mut(&mut self) -> &mut [u8] {
-        let start = usize::try_from(DATA.wrapping_sub(CODE)).unwrap_or(0);
+        let start = usize::clamped(DATA.wrapping_sub(CODE));
         self.bytes.get_mut(start..).unwrap_or(&mut [])
     }
 
@@ -327,7 +336,7 @@ pub fn entry(rng: &mut Rng, code: bool, trap: bool) -> Cpu {
 pub fn instruction_bytes(rng: &mut Rng, prefixes: &[u8], two_byte: u64) -> Vec<u8> {
     let mut bytes = Vec::new();
     for _ in 0..rng.below(3) {
-        let pick = usize::try_from(rng.below(u64::try_from(prefixes.len()).unwrap_or(0))).unwrap_or(0);
+        let pick = usize::clamped(rng.below(u64::clamped(prefixes.len())));
         bytes.extend(prefixes.get(pick).copied());
     }
     if rng.below(two_byte) == 0 {
@@ -344,7 +353,7 @@ pub fn instruction_bytes(rng: &mut Rng, prefixes: &[u8], two_byte: u64) -> Vec<u
 pub fn float_bits(rng: &mut Rng, double: bool) -> u64 {
     let pick = rng.below(16);
     if double {
-        let small = f64::from(i32::try_from(rng.below(41)).unwrap_or(0).wrapping_sub(20));
+        let small = f64::from(i32::clamped(rng.below(41)).wrapping_sub(20));
         match pick {
             0 => 0,
             1 => 0x8000_0000_0000_0000,
@@ -357,12 +366,12 @@ pub fn float_bits(rng: &mut Rng, double: bool) -> u64 {
             8 => 0x0010_0000_0000_0000,
             9 => 0x3FD5_5555_5555_5555,
             // 整数への変換の範囲の境 (2^31 - 0.5、2^31、-2^31 - 0.5、-2^31 - 1)。
-            10 => [0x41DF_FFFF_FFE0_0000, 0x41E0_0000_0000_0000, 0xC1E0_0000_0010_0000, 0xC1E0_0000_0020_0000].get(usize::try_from(rng.below(4)).unwrap_or(0)).copied().unwrap_or(0),
+            10 => [0x41DF_FFFF_FFE0_0000, 0x41E0_0000_0000_0000, 0xC1E0_0000_0010_0000, 0xC1E0_0000_0020_0000].get(usize::clamped(rng.below(4))).copied().unwrap_or(0),
             11 | 12 => small.to_bits(),
             _ => rng.next(),
         }
     } else {
-        let small = f32::from(i16::try_from(rng.below(41)).unwrap_or(0).wrapping_sub(20));
+        let small = f32::from(i16::clamped(rng.below(41)).wrapping_sub(20));
         u64::from(match pick {
             0 => 0,
             1 => 0x8000_0000,
@@ -375,7 +384,7 @@ pub fn float_bits(rng: &mut Rng, double: bool) -> u64 {
             8 => 0x0080_0000,
             9 => 0x3EAA_AAAB,
             // 整数への変換の範囲の境 (2^31、-2^31、2^31 より小さい最大の値、-2^31 より小さい値)。
-            10 => [0x4F00_0000, 0xCF00_0000, 0x4EFF_FFFF, 0xCF00_0001].get(usize::try_from(rng.below(4)).unwrap_or(0)).copied().unwrap_or(0),
+            10 => [0x4F00_0000, 0xCF00_0000, 0x4EFF_FFFF, 0xCF00_0001].get(usize::clamped(rng.below(4))).copied().unwrap_or(0),
             11 | 12 => small.to_bits(),
             _ => rng.word(),
         })

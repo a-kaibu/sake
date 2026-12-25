@@ -1,5 +1,11 @@
 # shell32 を Windows 実機で測った規則
 
+## CommandLineToArgvW (guest/cmdargv.golden、808)
+
+- 初めの引数は `"` で始まれば次の `"` まで、他は空白か制御文字 (0x20 以下) まで。`\` は字のまま。
+- 後の引数: `"` の前の `\` は二つで一つ、奇数なら残りが `"` を字にする。引用の中の `""` は字の `"` で、その後は引用の外と同じく空きで終わる。
+- 空の行は実行ファイルのパス一つを返す。成功は最後のエラーを変えない。
+
 ## DragAcceptFiles (guest/dragaccept.golden、808、2026-12-20)
 
 - ウィンドウの拡張様式の WS_EX_ACCEPTFILES (0x10) を、fAccept が真なら立て、偽なら下ろす (GetWindowLongA(GWL_EXSTYLE) で見える)。
@@ -29,6 +35,13 @@
 
 - S_OK で項目 3 個の ITEMIDLIST を返し、最後のエラーは 0。SHGetPathFromIDListA は成功し、道はユーザーのフォルダの下でない。
 
+## SHPathPrepareForWriteA (guest/pathwrite.golden、808、2026-12-22、体験版 c02c)
+
+持ち主・見る所・旗は 0、固定のドライブ C:。3 回とも同じ、終了コード 42。
+
+- 無い道筋は、最後の一つだけが無くても 0x80070003 で、何も作らない。最後のエラーは 3 だが、プロセスで最初の呼び出しだけは 0。
+- 在るフォルダー (根も、終わりの `\` のあるものも) は 0 で、最後のエラーは 0x57。
+
 ## ShellExecuteExA (guest/runas.golden、808、2026-12-21、体験版 c02c)
 
 - SHELLEXECUTEINFOA は体験版 c02c の Inno Setup の形: cbSize 60、fMask 0x800540 (SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOZONECHECKS)、hwnd・lpDirectory NULL、nShow 1。lpFile は自分の実行ファイルの完全な道筋、lpParameters は "/child"。
@@ -37,3 +50,13 @@
 - どちらの子もコマンド行は引用符つきの名前・空白一つ・引数 (後ろが " /child")、今のディレクトリは親のもの (実行ファイルのディレクトリで起こした親)。
 - 無いファイルの runas は確認を出さずに FALSE、最後のエラー 2、hInstApp 2 (SE_ERR_FNF)、hProcess NULL (lpParameters NULL)。
 - 探りの終了コードは 42 (3 回目、$p.ExitCode で見た)。出力は 2 回目と 3 回目でバイトごとに同じ。
+
+## 特別なフォルダー (guest/folderw.golden、808、2026-12-22、体験版 35b2)
+
+- 利用者のフォルダーは `C:\Users\<利用者>\…`。利用者の名前は機械ごとなので、sake の利用者は `sake` とする。
+- 成功した後の最後のエラーは `Lookups::after` (guest/oncefolder*.golden)。フォルダーの組ごとに、プロセスの初めの問い合わせ
+  だけが 0 で、以後は ERROR_NO_TOKEN になる。
+- 知らない GUID は ERROR_FILE_NOT_FOUND の HRESULT で、道筋に NULL を書いて最後のエラーを 0 にする。知らない CSIDL は
+  E_INVALIDARG で、入れ物にも最後のエラーにも触れない。
+- フォルダーの組と、問い合わせた後に尋ねたことになる組: 全員のデータ・Windows・System32・利用者のフォルダーはそれぞれ自分だけ。Documents・Roaming・Local は一つの組で、利用者のフォルダーの組も尋ねたことになる。LocalLow はその二つと自分。作る指定も組を尋ねたことになる。
+- VerQueryValueA・W が、版の情報の子の名前と一度でも比べると、文書の組を尋ねたことになる (guest/krkrpaths.golden)。根 "\" だけの問い合わせと、子の無い版の情報への問い合わせ (guest/oncefolderq.golden) では変わらない。

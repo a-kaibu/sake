@@ -127,6 +127,9 @@ impl Reg {
     /// 全てのレジスタ。番号の順。
     pub const ALL: [Reg; 8] = [Reg::Eax, Reg::Ecx, Reg::Edx, Reg::Ebx, Reg::Esp, Reg::Ebp, Reg::Esi, Reg::Edi];
 
+    /// PUSHA・PUSHAD が積んだレジスタの、低い番地からの順 (POPA・POPAD が下ろす順)。
+    pub const STACKED: [Reg; 8] = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
+
     /// 命令の中の番号の下位 3 ビットから決める。
     ///
     /// # 契約
@@ -206,7 +209,6 @@ impl RegRef {
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位のビットを読む
     #[must_use]
-    #[flux_rs::spec(fn(Width, u8) -> RegRef)]
     pub const fn from_bits(width: Width, bits: u8) -> RegRef {
         match width {
             Width::W8 if bits & 4 == 0 => RegRef { reg: Reg::from_bits(bits), part: Part::Low8 },
@@ -284,14 +286,18 @@ impl Flags {
     pub const DF: u32 = 1 << 10;
     /// オーバーフロー。
     pub const OF: u32 = 1 << 11;
+    /// 入出力の特権の段 (IOPL、2 ビット)。
+    pub const IOPL: u32 = 3 << 12;
+    /// 入れ子のタスク (NT)。
+    pub const NT: u32 = 1 << 14;
     /// 演算の結果を表す 6 つのフラグ。
     pub const STATUS: u32 = Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::OF;
     /// LAHF・SAHF が AH と移すフラグ。
     pub const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
     /// 常に 1 のビット。
     const FIXED: u32 = 1 << 1;
-    /// `POPFD` が利用者のコードから変えられるビット (状態、TF、DF、AC、ID)。
-    const POPF: u32 = Flags::STATUS | Flags::TF | Flags::DF | (1 << 18) | (1 << 21);
+    /// `POPFD` が利用者のコードから変えられるビット (状態、TF、DF、NT、AC、ID)。
+    const POPF: u32 = Flags::STATUS | Flags::TF | Flags::DF | (1 << 14) | (1 << 18) | (1 << 21);
     /// `PUSHFD` が見せないビット (RF、VM)。
     const HIDDEN: u32 = (1 << 16) | (1 << 17);
 
@@ -305,7 +311,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: 生のフラグのビット列なので、どの 32 ビットも受け取る
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Flags)]
     pub const fn from_bits(bits: u32) -> Flags {
         Flags(bits | Flags::FIXED)
     }
@@ -317,7 +322,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -329,7 +333,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: 問い合わせるビットの組合せは任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub const fn any(self, mask: u32) -> bool {
         self.0 & mask != 0
     }
@@ -341,7 +344,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: ビットの組合せと値は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32, u32) -> Flags)]
     pub const fn with(self, mask: u32, value: u32) -> Flags {
         Flags((self.0 & !mask) | (value & mask))
     }
@@ -349,11 +351,10 @@ impl Flags {
     /// `POPFD` が読んだ値を反映したもの。利用者のコードから変えられないビットは保つ。
     ///
     /// # 契約
-    /// - 後: POPFD が変えられるビット (状態、TF、DF、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 後: POPFD が変えられるビット (状態、TF、DF、NT、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> Flags)]
     pub const fn popped(self, value: u32) -> Flags {
         self.with(Flags::POPF, value)
     }
@@ -365,7 +366,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32) -> u32)]
     pub const fn word_popped(self, value: u32) -> u32 {
         (self.0 & 0xFFFF_0000) | (value & 0xFFFF)
     }
@@ -377,7 +377,6 @@ impl Flags {
     ///
     /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn pushed(self) -> u32 {
         self.0 & !Flags::HIDDEN
     }
@@ -395,24 +394,25 @@ pub struct Cpu {
     pub fpu: crate::fpu::Fpu,
     /// SSE の状態。
     pub sse: crate::sse::Sse,
+    /// セグメントレジスタのセレクタ。
+    pub selectors: crate::segment::Selectors,
 }
 
 impl Cpu {
     /// 全てのレジスタが 0 で、`eip` から始まる状態 (x87 は FNINIT の後の状態)。
     ///
     /// # 契約
-    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態、セレクタが [`crate::segment::Selectors::WINDOWS`] @test(registers_parts_and_flags_read_back_what_was_written)
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Cpu)]
     pub const fn new(eip: u32) -> Cpu {
-        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT }
+        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT, selectors: crate::segment::Selectors::WINDOWS }
     }
 
     /// FXSAVE の形の像の x87・MXCSR・XMM を読み込む (FXRSTOR、NtContinue の CONTEXT の拡張の部分)。
     /// 他の crate はこれを使い、結果を match で分ける (`?`・`.ok()`・`.is_err()` で読むと、篩型の検査器 Flux が
-    /// 内部の誤りで止まる。lint flux-ice)。
+    /// 内部の誤りで止まる)。
     ///
     /// # 契約
     /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (何も変えない) @test(a_saved_context_restores_the_same_fpu)
@@ -470,7 +470,6 @@ impl Regs {
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Regs)]
     pub const fn new(eip: u32) -> Regs {
         Regs {
             eax: 0,
@@ -495,7 +494,6 @@ impl Regs {
     ///
     /// 篩型で絞らない: レジスタの値はどの 32 ビットもありうる
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Reg) -> u32)]
     pub const fn reg(&self, reg: Reg) -> u32 {
         match reg {
             Reg::Eax => self.eax,
