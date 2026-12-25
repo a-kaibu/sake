@@ -63,6 +63,7 @@ freopen
 _fdopen
 fclose
 ferror
+feof
 fflush
 fgetc
 getchar
@@ -89,6 +90,17 @@ _setjmp3
 longjmp
 setlocale
 localeconv
+__lconv_init
+__wgetmainargs
+__winitenv DATA
+__p___winitenv
+__p__wcmdln
+_wcmdln DATA
+_getpid
+putc
+putchar
+puts
+rewind
 strerror
 wcslen
 _lock
@@ -103,6 +115,17 @@ gmtime
 localtime
 tan
 _mkdir
+_access
+_chmod
+_unlink
+_wunlink
+_fullpath
+_findfirst
+_findnext
+_findclose
+_fstat
+_stat
+_stati64
 remove
 _setmbcp
 _getmbcp
@@ -248,3 +271,18 @@ __p___initenv
 _controlfp
 _isatty
 _get_osfhandle
+_splitpath
+_splitpath_s
+_makepath
+_makepath_s
+_wsplitpath
+_wsplitpath_s
+_wmakepath
+_wmakepath_s
+getenv_s
+_wgetenv
+_wgetenv_s
+_putenv
+_putenv_s
+_wputenv
+_wputenv_s

@@ -90,7 +90,7 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, dxgi: Com
     let Some(source) = needs::shared_device(ctx, api, dxgi)? else {
         return refuse(ctx, api, out, E_INVALIDARG);
     };
-    needs::keep_device(ctx, source)?;
+    needs::keep_reference(ctx, source)?;
     let made = create(ctx, api, Object::Device(Device::new(maker, Some(source))))?;
     Ok(ctx.write_or_raise(out, &made.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
 }
@@ -139,7 +139,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, dxgi, out): (Com
 }
 
 /// 方法 `api` を呼んだ装置 `this` の状態。
-fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
+pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
     match dll.objects.kind_mut(this) {
         Some(Object::Device(device)) => Ok(device),
         Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..)) | None => Err(stranger(api)),

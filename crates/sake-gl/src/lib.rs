@@ -26,5 +26,6 @@ pub mod shape;
 pub mod shine;
 pub mod stack;
 pub mod state;
+pub mod texture;
 pub mod transfer;
 pub mod value;

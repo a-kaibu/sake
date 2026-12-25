@@ -32,7 +32,7 @@ pub struct Uxtheme {
 sake::win::leaf::leaf!(Uxtheme, Uxtheme, over Gdi);
 
 /// この DLL の関数の表。src/uxtheme/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 3] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &button::APIS,
     &buffered::APIS,
     &themes::APIS,

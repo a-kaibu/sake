@@ -7,7 +7,7 @@ use crate::store::{Side, Store, StoreError};
 use crate::table::{Access, Opened, Ready, Status, Target};
 use crate::tree::{Body, End, Found, GROUP_RUN, NewBody, NodeId, READ, RIGHTS, SET_GROUP, SET_USER, STICKY, WRITE, named};
 use crate::name::whole;
-use crate::{Answer, Case, Failure, Files, Manner, Refusal};
+use crate::{Answer, Case, Failure, Files, Manner, Refusal, Reading};
 
 /// 名前が無いときに作るか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,9 +189,9 @@ impl<S: Store> Files<S> {
         let write = how.access.writes() || how.truncate;
         match self.tree.kind(id)? {
             Kind::Directory if write || (self.rules.manner == Manner::Linux && how.create != Create::No) => return Err(Refusal::IsDirectory.into()),
-            Kind::File | Kind::Link if how.directory => return Err(Refusal::NotDirectory.into()),
+            Kind::File | Kind::Link | Kind::Device(_) if how.directory => return Err(Refusal::NotDirectory.into()),
             Kind::Link if how.link == LastLink::Refuse => return Err(Refusal::TooManyLinks.into()),
-            Kind::Directory | Kind::File | Kind::Link => {}
+            Kind::Directory | Kind::File | Kind::Link | Kind::Device(_) => {}
         }
         let read = if how.access.reads() { READ } else { 0 };
         self.tree.permit(id, self.own.identity, if write { read | WRITE } else { read })?;
@@ -230,7 +230,7 @@ impl<S: Store> Files<S> {
         };
         let id = self.tree.create(&self.rules, self.own.identity, at, NewBody::File, mode & used & !self.own.mask)?;
         if let Err(error) = self.store.create(id.get()) {
-            self.tree.unname(parent, &named(last, Refusal::Exists)?)?;
+            self.tree.unname(parent, &named(last, Refusal::Exists)?, self.rules.reading)?;
             return Err(stored(error));
         }
         Ok(id)
@@ -253,6 +253,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn close(&mut self, fd: i32) -> Answer<()> {
         if let Some(Target::Node(id)) = self.table.close(fd)? {
+            self.tree.look(id)?;
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
         }
@@ -276,6 +277,8 @@ impl<S: Store> Files<S> {
             Body::File => Ok(id.get()),
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
             Body::Link(_) | Body::Magic(_) => Err(Refusal::NotPermitted.into()),
+            // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)
+            Body::Device(_) => Err(Refusal::Invalid.into()),
         }
     }
 
@@ -299,10 +302,19 @@ impl<S: Store> Files<S> {
                 let content = self.content(id)?;
                 let count = self.store.read(content, place(description.offset)?, out).map_err(stored)?;
                 self.table.description_mut(fd)?.offset = after(description.offset, count)?;
-                self.noticed(id, description.opened.status)?;
+                // (macOS は、一バイトも頼まなければ、読んだことにしない)
+                if !(out.is_empty() && self.rules.reading == Reading::Deferred) {
+                    self.noticed(id, description.opened.status)?;
+                }
                 Ok(count)
             }
-            Target::PipeRead(id) | Target::PipeWrite(id) => self.table.take(id, out),
+            Target::PipeRead(id) | Target::PipeWrite(id) => {
+                // (macOS は、何も無くても読んだ時刻を残す)
+                if self.rules.reading == Reading::Deferred {
+                    self.table.stamp_pipe(id, false, self.tree.now())?;
+                }
+                self.table.take(id, out)
+            }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
@@ -349,7 +361,12 @@ impl<S: Store> Files<S> {
                 self.store.write(content, place(from)?, data).map_err(stored)?;
                 self.table.description_mut(fd)?.offset = to;
             }
-            Target::PipeRead(id) | Target::PipeWrite(id) => self.table.give(id, data, asked, &self.rules)?,
+            Target::PipeRead(id) | Target::PipeWrite(id) => {
+                if self.rules.reading == Reading::Deferred {
+                    self.table.stamp_pipe(id, true, self.tree.now())?;
+                }
+                self.table.give(id, data, asked, &self.rules)?;
+            }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
         }
         if !data.is_empty() {
@@ -434,7 +451,9 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, &mut [u8], i64) -> Result<usize, Failure>)]
     pub fn read_at(&mut self, fd: i32, out: &mut [u8], offset: i64) -> Answer<usize> {
         let count = self.peek_at(fd, out, offset)?;
-        self.notice(fd)?;
+        if !(out.is_empty() && self.rules.reading == Reading::Deferred) {
+            self.notice(fd)?;
+        }
         Ok(count)
     }
 
@@ -519,7 +538,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) | Body::Magic(_) => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) => (0, 0),
         };
         self.tree.stat(&self.rules, id, size, held)
     }
@@ -542,6 +561,10 @@ impl<S: Store> Files<S> {
     pub fn seek(&mut self, fd: i32, offset: i64, whence: Whence) -> Answer<i64> {
         let description = self.table.description(fd)?;
         let id = self.seekable(description.target)?;
+        // (装置の位置はいつも 0)
+        if let Body::Device(_) = self.tree.node(id)?.body {
+            return Ok(0);
+        }
         let size = self.end(id)?;
         let directory = self.tree.is_directory(id)?;
         let hole = if directory { None } else { Some(size) };

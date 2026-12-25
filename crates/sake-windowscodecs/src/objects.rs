@@ -16,6 +16,7 @@ use super::decoder::{self, Decoding, IID_FRAME};
 use super::factory;
 use super::frame;
 use super::flow::{self, Tap};
+use super::foreign;
 use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID_FORMAT_INFO2, Info};
 use super::names::{self, IID_STRINGS, Listing};
 use super::palette;
@@ -34,6 +35,7 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
 use sake::win::ole32::shared::Dropped;
+use sake::win::series::{self, Method};
 use sake::win::ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 
 /// IID の Data4 (WIC の多くのインターフェイスに共通)。
@@ -167,6 +169,12 @@ pub(crate) enum Object {
     /// 画素の形式の情報。
     #[save(13)]
     Info(#[save(1)] &'static Info),
+    /// ゲストの作った源の上の切り抜き。
+    #[save(14)]
+    GuestClipper(#[save(1)] Clipper),
+    /// ゲストの作った源の上の向きの変換。
+    #[save(15)]
+    GuestTurner(#[save(1)] foreign::Turner),
 }
 
 impl Object {
@@ -183,8 +191,8 @@ impl Object {
             Object::Bitmap(_) => Face::Bitmap,
             Object::Lock(_) => Face::Lock,
             Object::Converter(_) => Face::Converter,
-            Object::Clipper(_) => Face::Clipper,
-            Object::Turner(_) => Face::Turner,
+            Object::Clipper(_) | Object::GuestClipper(_) => Face::Clipper,
+            Object::Turner(_) | Object::GuestTurner(_) => Face::Turner,
             Object::Scaler(_) => Face::Scaler,
             Object::Stream(_) => Face::Stream,
             Object::Decoder(_) => Face::Decoder,
@@ -211,7 +219,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) => Kind::Filter,
         }
     }
 
@@ -223,7 +231,8 @@ impl Object {
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     fn holds(&self) -> Vec<u32> {
         match self {
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
+            // ゲストの作った源への参照は、Release がゲストを呼んで返す ([`release`])。
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
@@ -557,7 +566,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
                 Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) => {}
             }
         }
     }
@@ -634,14 +643,20 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,
 ///
 /// # 契約
 /// - 拒む: WIC の物でないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら物を消す @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 後: 参照を一つ減らし、減らした後の数。0 なら物を消し、ゲストの作った源を持っていればその Release を呼ぶ @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    drop_reference(ctx, "IWICUnknown::Release", this.0).map(Reply::Return)
+    let held = ctx.dll().objects.kind_ref(this.0).and_then(foreign::held);
+    let left = drop_reference(ctx, "IWICUnknown::Release", this.0)?;
+    match held {
+        // 消えた物がゲストの作った源を持っていれば、持つ数だけ Release を呼んでから数を返す。
+        Some((source, count)) if left == 0 => series::methods(ctx, core::iter::repeat_with(|| Method::release(source)).take(count).collect(), left),
+        Some(_) | None => Ok(Reply::Return(left)),
+    }
 }
 
 /// 絵の源の、画素を読まずに分かること。

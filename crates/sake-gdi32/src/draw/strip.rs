@@ -139,6 +139,39 @@ pub fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Re
     Ok((layout.width(), layout.height()))
 }
 
+/// ビットマップの全体を写した画素。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Copied {
+    /// 幅と高さ。
+    pub size: (u32, u32),
+    /// 上の行からの画素。
+    pub pixels: Vec<u32>,
+}
+
+/// ビットマップ `source` の全体を、形 `grain` の新しいビットマップへ写した画素 (CreateIconIndirect が面を写すとき)。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルと既定のビットマップ、作れない大きさは `api` の `Unsupported`、読めない画素は `End`
+/// - 後: 無いハンドルなら `None`。色は 0xAARRGGBB (上の 8 ビットは 32 ビットの面だけが持つ)、白黒は白の画素だけが 0 でない。DC に選んであるビットマップを白黒へ写すと全て 0 @test(sake::guests iconmade::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す先を作った後で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Grain) -> Result<Option<Copied>, End>)]
+pub fn copied_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: Hgdi, grain: Grain) -> Result<Option<Copied>, End> {
+    let Some(object) = ctx.dll().objects.get(&source) else { return Ok(None) };
+    let held = matches!(object, Object::Bitmap(_, Some(_)));
+    let size = strip_size(ctx, api, source)?;
+    let (width, height) = (size.0.cast_signed(), size.1.cast_signed());
+    let copy = make_strip(ctx, api, grain, size)?;
+    if !held || grain != Grain::Mono {
+        stamp_strip(ctx, api, Side::Bitmap(copy), Side::Bitmap(source), Place { to: (0, 0), size: (width, height), from: (0, 0) }, Stamp::Copy)?;
+    }
+    let pixels = strip_pixels(ctx, api, copy, [0, 0, width, height])?.into_iter().flatten().collect();
+    super::super::api::delete_object(ctx, (copy,))?;
+    Ok(Some(Copied { size, pixels }))
+}
+
 /// 写す先の左上 (`x`, `y`) と大きさ、転送元の左上。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {

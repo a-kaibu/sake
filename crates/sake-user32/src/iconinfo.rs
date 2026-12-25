@@ -1,14 +1,16 @@
-//! GetIconInfo: カーソルの熱点と面を、新しいビットマップに写し取る。
+//! GetIconInfo: カーソルとアイコンの熱点と面を、新しいビットマップに写し取る。
 //!
 //! 規則は全て Windows 実機 (guest/iconinfo.golden) で測った。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の
 //! hbmMask だけで、hbmColor は NULL。色のカーソルは AND の面の hbmMask と、上の 8 ビットが 0 の 32 ビットの hbmColor。
 //! アルファを持つカーソル (guest/d3d8cursor.golden) の hbmColor は、画素のアルファも持つ。
+//! CreateIconIndirect の絵 (guest/iconmade.golden) も、渡した面の行の数と、色の面の上の 8 ビットを保つ。
 //! 呼ぶたびに別のビットマップで、消すのは呼び出し側。矢印 (IDC_ARROW) の色の面は Windows の絵なので大きさだけを持ち、
 //! 画素に触れる関数は gdi32 が止める ([`sake_gdi32::Bitmap::Artwork`])。
 
 use sake::win::args::Hicon;
 use super::User;
 use super::cursor::{ARROW, Cursor, Hcursor, Xor};
+use super::picture::Picture;
 use sake::end::End;
 use sake::guest::{Va, host_len, le_bytes};
 use sake::win::Reply;
@@ -54,7 +56,7 @@ const ARROW_MASK: [[u8; 4]; 19] = [
 
 /// 写し取った面。
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Colors {
+pub enum Colors {
     /// 白黒のカーソル: hbmColor は NULL。
     None,
     /// 色の面の画素と、アルファを持つカーソルなら各画素の上の 8 ビット。
@@ -65,15 +67,19 @@ enum Colors {
 
 /// GetIconInfo の答えの元。
 #[derive(Debug, PartialEq, Eq)]
-struct Planes {
+pub struct Planes {
+    /// アイコンか (カーソルなら偽)。
+    icon: bool,
     /// ホットスポット。
     hot: (i32, i32),
     /// カーソルの幅と高さ。
-    size: (u32, u32),
-    /// hbmMask の画素 (白黒のカーソルは高さが二倍)。
-    mask: Vec<Rgb>,
+    pub size: (u32, u32),
+    /// hbmMask の高さ (白黒は AND と XOR の面を合わせたもの)。
+    tall: u32,
+    /// hbmMask の画素。
+    pub mask: Vec<Rgb>,
     /// hbmColor の中身。
-    colors: Colors,
+    pub colors: Colors,
 }
 
 /// 幅 `width` の白黒の面 (行は 2 バイトの境へ揃える) で、上から `y` 行目、左から `x` 番目の画素のバイトの位置とずらす数。
@@ -83,8 +89,37 @@ struct Planes {
 ///
 /// 篩型で絞らない: 位置はどの値でも (あふれは飽和)
 const fn plane_bit(width: u32, x: u32, y: u32) -> (u32, u32) {
-    let row = (width.saturating_add(15) / 16).saturating_mul(2);
-    (y.saturating_mul(row).saturating_add(x / 8), 7u32.saturating_sub(x % 8))
+    (y.saturating_mul(plane_row(width)).saturating_add(x / 8), 7u32.saturating_sub(x % 8))
+}
+
+/// 幅 `width` の白黒の面の、一行のバイト数。
+///
+/// # 契約
+/// - 後: 幅のビットが入る、2 の倍数のバイト数 @kani(user_icon_plane_bit)
+///
+/// 篩型で絞らない: 幅はどの値でも (あふれは飽和)
+pub(super) const fn plane_row(width: u32) -> u32 {
+    (width.saturating_add(15) / 16).saturating_mul(2)
+}
+
+/// 大きさ `size` の画素 `pixels` (0 でなければ 1) の白黒の面。[`expanded`] の逆。
+///
+/// # 契約
+/// - 後: 上の行から、行を 2 バイトへ揃え、上のビットから左の画素を並べた面 (足りない画素は 0) @kani(user_icon_plane_packs)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (足りない画素は 0)
+pub(super) fn packed_plane(pixels: &[u32], (width, height): (u32, u32)) -> Vec<u8> {
+    let mut plane = vec![0u8; host_len(plane_row(width).saturating_mul(height))];
+    let mut pixels = pixels.iter();
+    for y in 0..height {
+        for x in 0..width {
+            let (at, shift) = plane_bit(width, x, y);
+            if let (Some(1..), Some(byte), Some(bit)) = (pixels.next(), plane.get_mut(host_len(at)), 1u8.checked_shl(shift)) {
+                *byte |= bit;
+            }
+        }
+    }
+    plane
 }
 
 /// 大きさ `size` の白黒の面 `plane` の画素 (1 は白、0 は黒)。
@@ -126,16 +161,20 @@ fn tinted(texels: &[u32]) -> Vec<Rgb> {
 ///
 /// 篩型で絞らない: 面の長さは作ったときに確かめてある (写すだけ)
 fn planes_of(cursor: &Cursor) -> Planes {
+    let (width, height) = cursor.size;
+    let mut tall = height;
     let mut mask = expanded(&cursor.and, cursor.size);
     let colors = match &cursor.xor {
         Xor::Mono(xor) => {
-            mask.extend(expanded(xor, cursor.size));
+            let rows = height.saturating_add(u32::from(cursor.odd));
+            tall = height.saturating_add(rows);
+            mask.extend(expanded(xor, (width, rows)));
             Colors::None
         }
         Xor::Color(texels) => Colors::Drawn(Pixels { colors: tinted(texels), spare: None }),
         Xor::Solid(texels) => Colors::Drawn(Pixels { colors: tinted(texels), spare: Some(texels.iter().map(|texel| texel.to_be_bytes()[0]).collect()) }),
     };
-    Planes { hot: cursor.hot, size: cursor.size, mask, colors }
+    Planes { icon: false, hot: cursor.hot, size: cursor.size, tall, mask, colors }
 }
 
 /// システムの矢印の写し。
@@ -147,22 +186,25 @@ fn planes_of(cursor: &Cursor) -> Planes {
 fn arrow() -> Planes {
     let mut plane = ARROW_MASK.concat();
     plane.resize(host_len(ARROW_SIDE * ARROW_SIDE / 8), 0xFF);
-    Planes { hot: (0, 0), size: (ARROW_SIDE, ARROW_SIDE), mask: expanded(&plane, (ARROW_SIDE, ARROW_SIDE)), colors: Colors::Artwork }
+    Planes { icon: false, hot: (0, 0), size: (ARROW_SIDE, ARROW_SIDE), tall: ARROW_SIDE, mask: expanded(&plane, (ARROW_SIDE, ARROW_SIDE)), colors: Colors::Artwork }
 }
 
 /// ハンドル `handle` のカーソルの写し。
 ///
 /// # 契約
 /// - 拒む: 始めの今のカーソル、IDC_ARROW でないシステムのカーソル、像を読んでいないアイコン、消える印のついたカーソルは、その違い @test(undrawn_pictures_are_refused)
-/// - 後: 作ったカーソルか資源のカーソルか矢印ならその写し、無いハンドルなら `None` @test(sake::guests iconinfo::the_default_host_matches_windows)
+/// - 後: 作ったカーソルか CreateIconIndirect のアイコンか資源のカーソルか矢印ならその写し、無いハンドルなら `None` @test(sake::guests iconinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
+pub fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     if user.cursors.doomed.contains(&handle) {
         return Err(User32Case::UncreatedOrDyingCursor);
     }
     if let Some(cursor) = user.cursors.drawn(handle) {
         return Ok(Some(planes_of(cursor)));
+    }
+    if let Some(Picture::Indirect(icon)) = user.cursors.picture(handle) {
+        return Ok(Some(Planes { icon: true, ..planes_of(icon) }));
     }
     if handle.0 == super::icons::system_cursor(IDC_ARROW) {
         return Ok(Some(arrow()));
@@ -173,7 +215,7 @@ fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     Ok(None)
 }
 
-/// ICONINFO にカーソルの印 (0)、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE。
+/// ICONINFO にアイコンなら 1、カーソルなら 0 の印、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon, Va)) -> Result<Reply, End>)]
 fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, Va)) -> Result<Reply, End> {
     const API: &str = "GetIconInfo";
@@ -181,14 +223,13 @@ fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, Va)) -> Resu
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     };
     let (width, height) = planes.size;
-    let tall = if planes.colors == Colors::None { height.saturating_mul(2) } else { height };
-    let mask = super::needs::mono_bitmap(ctx, width, tall, planes.mask)?;
+    let mask = super::needs::mono_bitmap(ctx, width, planes.tall, planes.mask)?;
     let color = match planes.colors {
         Colors::None => 0,
         Colors::Drawn(pixels) => super::needs::packed_bitmap(ctx, width, height, pixels)?,
         Colors::Artwork => super::needs::artwork_bitmap(ctx, width, height)?,
     };
-    let words = [0, planes.hot.0.cast_unsigned(), planes.hot.1.cast_unsigned(), mask, color];
+    let words = [u32::from(planes.icon), planes.hot.0.cast_unsigned(), planes.hot.1.cast_unsigned(), mask, color];
     let bytes: Vec<u8> = le_bytes(&words);
     abi::write_bytes(ctx.core().process, ctx.env(), info, &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))

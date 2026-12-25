@@ -42,7 +42,7 @@ use sake_user32::desk::Desk;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
-use sake_ddraw::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 
 /// d3d8.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -58,7 +58,7 @@ pub struct D3d8 {
 sake::win::leaf::leaf!(D3d8, D3d8, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d8/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &factory::APIS,
 ];
 

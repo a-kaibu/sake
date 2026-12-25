@@ -34,12 +34,13 @@ impl sake::win::ctx::SetsLastError for Advapi32 {}
 sake::win::leaf::leaf!(Advapi32, Advapi32);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 11] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &acl::APIS,
     &crypt::APIS,
     &descriptor::APIS,
     &registry::APIS,
     &registry::values::APIS,
+    &registry::listing::APIS,
     &sid::APIS,
     &sid::known::APIS,
     &sid::memory::APIS,

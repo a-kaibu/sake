@@ -14,8 +14,8 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::{DEFAULT_LIGHT, LIGHT, LIGHT_ON, is_transform};
-use sake_ddraw::ddraw::d3d::mat_mul;
+use sake_d3d9_core::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON, is_transform};
+use sake_raster::fixed3d::mat_mul;
 
 /// 据えられる切り取りの面の数 (D3DCAPS9 の MaxUserClipPlanes)。
 const PLANES: u32 = 6;

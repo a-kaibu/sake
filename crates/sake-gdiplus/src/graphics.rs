@@ -18,7 +18,7 @@ use crate::image;
 use crate::needs;
 use crate::objects;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 use sake::win::args::Hwnd;
 
 /// 描く先の関数。

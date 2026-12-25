@@ -3,6 +3,7 @@
 
 use std::ffi::CStr;
 
+use kome::Instant;
 use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
@@ -12,10 +13,10 @@ use sake_process::space::page_down;
 
 use crate::abi::Abi;
 use crate::disk::Disk;
-use crate::end::{End, Signal, Unsupported};
+use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Failure, ProcessMemory};
+use crate::mman::{Failure, ProcessMemory, Waits};
 use crate::signals::Signals;
 use crate::thread::Thread;
 
@@ -143,6 +144,16 @@ pub enum Call {
     Sync,
     /// execve。
     Execute,
+    /// fork。
+    Fork,
+    /// vfork。
+    VirtualFork,
+    /// clone。
+    Clone,
+    /// waitpid。
+    WaitPid,
+    /// wait4。
+    Wait,
     /// execveat。
     ExecuteAt,
     /// 名前と記述子への操作。
@@ -171,6 +182,121 @@ pub enum Outcome {
     Killed(Signal),
     /// 実行するファイルを入れ替えて、始めから続ける。
     Execute(Box<Loaded>),
+    /// プロセスを写す。
+    Spawn(Spawn),
+    /// 子の終わりを受け取る。
+    Await(Await),
+    /// 他のプロセスが進んでから、同じ呼び出しを続ける。
+    Block(Waits),
+}
+
+/// 作るプロセスのメモリと、作る間の親。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sharing {
+    /// 子はメモリの写しを持ち、親はそのまま続ける。
+    Copy,
+    /// 子はメモリの写しを持ち、親は子が `execve` するか終わるまで止まる (CLONE_VFORK)。
+    CopyAndWait,
+    /// 子は親のメモリを使い、親は子が `execve` するか終わるまで止まる (CLONE_VM と CLONE_VFORK)。
+    Borrow,
+}
+
+/// 作るプロセスの頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spawn {
+    /// 子のメモリと、親が待つか。
+    pub sharing: Sharing,
+    /// 子がメモリを手放すときに、他に使うプロセスが残っていれば 0 を書く番地。0 なら書かない。
+    pub cleared_at: u64,
+    /// 子のスタックポインタ。0 なら親と同じ。
+    pub stack: u64,
+    /// 子の番号を親のメモリへ書く番地。
+    pub parent_id_at: Option<u64>,
+    /// 子の番号を子のメモリへ書く番地。
+    pub child_id_at: Option<u64>,
+}
+
+/// 子を待つ頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Await {
+    /// 待つ子の番号。`None` はどの子でも。
+    pub child: Option<u32>,
+    /// 終わり方を書く番地。0 なら書かない。
+    pub status_at: u64,
+    /// 終わった子が無ければ、待たずに 0 を答える。
+    pub at_once: bool,
+    /// 終了のシグナルが SIGCHLD でない子だけを待つ (そのような子は作れないので、どの子も当たらない)。
+    pub cloned_only: bool,
+}
+
+/// 終了のシグナルの欄 (CSIGNAL)。
+const EXIT_SIGNAL: u32 = 0xFF;
+/// SIGCHLD の番号。
+const CHILD_SIGNAL: u32 = 17;
+/// 子の番号を親へ書く旗。
+const PARENT_SETTID: u32 = 0x10_0000;
+/// 子がメモリを手放すときに番号を 0 にする旗。
+const CHILD_CLEARTID: u32 = 0x20_0000;
+/// 子の番号を子へ書く旗。
+const CHILD_SETTID: u32 = 0x100_0000;
+/// 親のメモリを使う旗 (CLONE_VM)。
+const SAME_MEMORY: u32 = 0x100;
+/// 子が `execve` するか終わるまで親を止める旗 (CLONE_VFORK)。
+const PARENT_WAITS: u32 = 0x4000;
+
+/// clone(2) の、プロセスを作る形。
+///
+/// # 契約
+/// - 拒む: 終了のシグナルが SIGCHLD でないか、親を止めずにメモリを分け合うか、他の旗があれば扱わない使い方
+/// - 後: 旗の頼む分け方と番地を持つ頼み @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+const fn clone(flags: u32, stack: u64, parent_id_at: u64, child_id_at: u64) -> Result<Spawn, Failure> {
+    let known = EXIT_SIGNAL | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | SAME_MEMORY | PARENT_WAITS;
+    if flags & EXIT_SIGNAL != CHILD_SIGNAL || flags & !known != 0 {
+        return Err(Failure::Unsupported(Case::Clone));
+    }
+    let sharing = match (flags & SAME_MEMORY != 0, flags & PARENT_WAITS != 0) {
+        (false, false) => Sharing::Copy,
+        (false, true) => Sharing::CopyAndWait,
+        (true, true) => Sharing::Borrow,
+        (true, false) => return Err(Failure::Unsupported(Case::Clone)),
+    };
+    let cleared_at = if flags & CHILD_CLEARTID == 0 { 0 } else { child_id_at };
+    let parent_id_at = if flags & PARENT_SETTID == 0 { None } else { Some(parent_id_at) };
+    let child_id_at = if flags & CHILD_SETTID == 0 { None } else { Some(child_id_at) };
+    Ok(Spawn { sharing, cleared_at, stack, parent_id_at, child_id_at })
+}
+
+/// 待たない (WNOHANG)。
+const NO_HANG: u32 = 1;
+/// wait4 の受ける旗: WNOHANG・WUNTRACED・WCONTINUED・__WNOTHREAD・__WALL・__WCLONE。
+const WAIT_FLAGS: u32 = 1 | 2 | 8 | 0x2000_0000 | 0x4000_0000 | 0x8000_0000;
+/// SIGCHLD でない子だけを待つ (__WCLONE)。
+const CLONED: u32 = 0x8000_0000;
+/// SIGCHLD の子も待つ (__WALL)。
+const ALL: u32 = 0x4000_0000;
+
+/// wait4(2) と waitpid(2)。
+///
+/// # 契約
+/// - 拒む: 知らない旗なら EINVAL。プロセスの組を指す番号と、使った資源を受け取る番地は扱わない使い方
+/// - 後: 番号と旗の頼み @test(processes_behave_like_linux)
+///
+/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> Result<Await, Failure> {
+    if options & !WAIT_FLAGS != 0 {
+        return Err(Failure::Errno(Errno::Invalid));
+    }
+    if usage_at != 0 {
+        return Err(Failure::Unsupported(Case::Wait));
+    }
+    let child = match who.cast_signed() {
+        -1 | 0 => None,
+        number if number > 0 => Some(who),
+        _ => return Err(Failure::Unsupported(Case::Wait)),
+    };
+    Ok(Await { child, status_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
 }
 
 /// レジスタへ戻す答え。
@@ -237,6 +363,10 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub thread: &'a mut Thread,
     /// シグナルの設定。
     pub signals: &'a mut Signals,
+    /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
+    pub resumed: Option<Waits>,
+    /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
+    pub others: bool,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -271,24 +401,33 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let [code, ..] = first32.to_le_bytes();
                 return Ok(Outcome::Exit(code));
             }
+            Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
+            Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
+            Call::Clone => return clone(first32, second, third, fifth).map(Outcome::Spawn),
+            Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
+            Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
             Call::Read => self.read(first32, &[(second, third)]),
             Call::ReadVector => self.read_vector(first32, second, third),
             Call::Write => self.write(first32, &[(second, third)]),
             Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
             Call::Map => {
-                let file = self.mappable(fifth32);
+                let file = self.mappable(fifth32, sixth);
                 self.memory.map(first, second, third32, fourth32, file)
             }
             Call::MapBytes => {
-                let file = self.mappable(fifth32);
+                let file = self.mappable(fifth32, sixth);
                 if page_down(sixth) == sixth { self.memory.map(first, second, third32, fourth32, file) } else { Err(Errno::Invalid.into()) }
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
-            // set_tid_address の答えもスレッドの番号。覚えた番地に 0 を書くのは、同じメモリを使う他のスレッドが残っているときだけ (スレッドは一つ)。
-            Call::Process | Call::ThreadAddress => Ok(self.thread.identity().process.into()),
+            Call::Process => Ok(self.thread.identity().process.into()),
+            // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
+            Call::ThreadAddress => {
+                self.thread.clear_at(first);
+                Ok(self.thread.identity().process.into())
+            }
             Call::Parent => Ok(self.thread.identity().parent.into()),
             Call::User16 => Ok(narrow(self.thread.identity().user).into()),
             Call::Group16 => Ok(narrow(self.thread.identity().group).into()),
@@ -327,6 +466,23 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::ExecuteAt => return self.execute(first32, second, third, fourth, fifth32),
             Call::File(call) => self.file(call, [first, second, third, fourth, fifth]),
         }.map(Outcome::Answer)
+    }
+
+    /// 待つ前に写し終えた長さ。
+    fn done(&self) -> u64 {
+        self.resumed.map_or(0, |waits| waits.done)
+    }
+
+    /// 呼び出しの終わる時刻。始めての呼び出しなら今から `limit` の後 (無ければ、時計の終わりを越えれば `None`)。
+    ///
+    /// # 契約
+    /// - 後: 続ける呼び出しは、始めに決めた時刻 @test(processes_behave_like_linux)
+    /// - 変える: self.host
+    fn deadline(&mut self, limit: Option<u64>) -> Option<Instant> {
+        match self.resumed {
+            Some(waits) => waits.until,
+            None => limit.and_then(|nanos| self.host.now().nanos().checked_add(nanos)).map(Instant::from_nanos),
+        }
     }
 
     /// 範囲の全てが利用者の番地に収まることを、写す前に確かめる。
@@ -375,6 +531,7 @@ pub(crate) fn settle(number: u32, result: Result<Outcome, Failure>) -> Result<Ou
         Err(Failure::Unsupported(case)) => Err(End::Unsupported(Unsupported::Use { call: number, case })),
         Err(Failure::End(end)) => Err(end),
         Err(Failure::Killed(signal)) => Ok(Outcome::Killed(signal)),
+        Err(Failure::Waits(waits)) => Ok(Outcome::Block(waits)),
     }
 }
 

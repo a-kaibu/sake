@@ -107,6 +107,7 @@ impl<S: Store> Disk<S> {
         let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { process: Process(identity.process), identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
         files.settle(HOME, SYSTEM, own, mode)?;
         files.show_processes(SYSTEM)?;
+        files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
         let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
@@ -116,6 +117,17 @@ impl<S: Store> Disk<S> {
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
         Ok(Disk { files, started: now })
+    }
+
+    /// 今のプロセスを写した、番号 `child` のプロセスのファイルを作り、`/proc` に見せる。
+    ///
+    /// # 契約
+    /// - 拒む: もう居る番号なら内部の食い違い
+    /// - 後: 子は親と同じ開いたものを分け合い、`/proc/<番号>` がある @test(processes_behave_like_linux)
+    /// - 変える: self
+    pub(crate) fn fork(&mut self, child: Process) -> Answer<()> {
+        self.files.fork(child)?;
+        self.files.reveal(child, SYSTEM)
     }
 
     /// 記述子 `fd` の指す、外への口。

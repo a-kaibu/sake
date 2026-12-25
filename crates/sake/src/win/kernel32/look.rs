@@ -104,13 +104,19 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars
 ///
 /// # 契約
 /// - 拒む: [`look`] の拒むもの
-/// - 後: 有れば [`look`] の属性で、最後のエラーは変えない。無いか名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
+/// - 後: パイプの名前は [`crate::win::kernel32::pipe::named::look`] の答え @test(sake::guests npopen::the_default_host_matches_windows)。有れば [`look`] の属性で、最後のエラーは変えない。無いか名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
 fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
+    if let Some(answer) = crate::win::kernel32::pipe::named::look(ctx, api, Va::new(name), chars)? {
+        return match answer {
+            Ok(attributes) => Ok(Reply::Return(attributes)),
+            Err(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
+        };
+    }
     match look(ctx, api, name, chars)? {
         Looked::There(seen) => Ok(Reply::Return(seen.attributes)),
         Looked::Fail(error) => ctx.fail(error, INVALID_FILE_ATTRIBUTES),
@@ -149,13 +155,16 @@ pub enum Kind {
 ///
 /// # 契約
 /// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: ファイルかディレクトリ。ファイルの名前が区切りで終われば (`ending`) ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND (guest/fileattr.golden の name.trailing_slash・attr.missing*) @test(sake::guests fileattr::the_default_host_matches_windows)
+/// - 後: ファイルかディレクトリ。ファイルの名前が区切りで終われば (`ending`) ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、消えるのを待つファイルなら ERROR_ACCESS_DENIED (guest/closedel.golden の pending.name) (guest/fileattr.golden の name.trailing_slash・attr.missing*) @test(sake::guests fileattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
     match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => {
             ctx.env().host.close(opened.file);
+            if ctx.core().files.vanishing(path) {
+                return Ok(Err(WinError::ACCESS_DENIED));
+            }
             Ok(match ending {
                 Ending::Name => Ok(Kind::File),
                 Ending::Separator => Err(WinError::DIRECTORY),

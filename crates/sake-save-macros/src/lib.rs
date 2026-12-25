@@ -148,18 +148,22 @@ struct Body {
     save: TokenStream,
     /// `input` から欄を読んで組み立てる。
     load: TokenStream,
+    /// 欄の番号と、値の形。
+    shape: TokenStream,
 }
 
 /// 欄の集まり `fields` を `path` として書いて読む。
 fn body(path: &TokenStream, fields: &Fields, retired: &[LitInt]) -> Result<Body> {
     let mut numbers = Vec::new();
-    let (mut patterns, mut saves, mut slots, mut loads) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut patterns, mut saves, mut slots, mut loads, mut shapes) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (member, field) in fields.members().zip(fields) {
         let bound = format_ident!("field_{}", member);
         match way(field)? {
             Way::Numbered(number, absent) => {
                 patterns.push(quote!(#member: #bound));
                 saves.push(quote!(out.field(#number, #bound);));
+                let (kind, ty) = (if absent.is_some() { quote!(Optional) } else { quote!(Always) }, &field.ty);
+                shapes.push(quote!((#number, ::sake_save::shape::Field::#kind(<#ty as ::sake_save::Save>::shape(shapes)))));
                 let missing = absent.map_or_else(|| quote!(return Err(::sake_save::LoadError::Malformed)), |value| quote!(#value));
                 loads.push(quote!(#member: match #bound { Some(part) => ::sake_save::Save::load(part)?, None => #missing }));
                 slots.push(bound);
@@ -179,25 +183,36 @@ fn body(path: &TokenStream, fields: &Fields, retired: &[LitInt]) -> Result<Body>
             let [#(#slots),*] = ::sake_save::fields(input, [#(#numbers),*], &[#(#retired),*])?;
             Ok(#path { #(#loads),* })
         },
+        shape: quote!(::sake_save::shape::Shape::fields([#(#shapes),*], &[#(#retired),*])),
     })
 }
 
-/// 一つだけの欄をそのまま書く型の、書き方と読み方。
-fn transparent(fields: &Fields, word: &Ident) -> Result<(TokenStream, TokenStream)> {
-    let mut members = fields.members();
-    let (Some(member), None) = (members.next(), members.next()) else {
-        return Err(Error::new(word.span(), "transparent は欄が一つの構造体に付ける"));
-    };
-    if let Some(field) = fields.iter().next()
-        && !items(&field.attrs)?.is_empty()
-    {
-        return Err(Error::new(field.span(), "transparent の欄には番号を付けない"));
-    }
-    Ok((quote!(::sake_save::Save::save(&self.#member, out);), quote!(Ok(Self { #member: ::sake_save::Save::load(input)? }))))
+/// 型の `save` と `load` と `shape` の中身。
+struct Methods {
+    save: TokenStream,
+    load: TokenStream,
+    shape: TokenStream,
 }
 
-/// 型の `save` と `load` の中身。
-fn methods(input: &DeriveInput) -> Result<(TokenStream, TokenStream)> {
+/// 一つだけの欄をそのまま書く型。
+fn transparent(fields: &Fields, word: &Ident) -> Result<Methods> {
+    let mut members = fields.members().zip(fields);
+    let (Some((member, field)), None) = (members.next(), members.next()) else {
+        return Err(Error::new(word.span(), "transparent は欄が一つの構造体に付ける"));
+    };
+    if !items(&field.attrs)?.is_empty() {
+        return Err(Error::new(field.span(), "transparent の欄には番号を付けない"));
+    }
+    let ty = &field.ty;
+    Ok(Methods {
+        save: quote!(::sake_save::Save::save(&self.#member, out);),
+        load: quote!(Ok(Self { #member: ::sake_save::Save::load(input)? })),
+        shape: quote!(<#ty as ::sake_save::Save>::shape(shapes)),
+    })
+}
+
+/// 型の `save` と `load` と `shape` の中身。
+fn methods(input: &DeriveInput) -> Result<Methods> {
     let Outer { number, retired, transparent: bare, through, valid } = outer(&input.attrs)?;
     if let Some(number) = number {
         return Err(Error::new(number.span(), "番号は欄か列挙の種類に付ける"));
@@ -206,52 +221,66 @@ fn methods(input: &DeriveInput) -> Result<(TokenStream, TokenStream)> {
         if bare.is_some() || !retired.is_empty() || valid.is_some() {
             return Err(Error::new(image.span(), "through は単独で付ける"));
         }
-        return Ok((
-            quote!(::sake_save::Save::save(&<#image as ::core::convert::From<&Self>>::from(self), out);),
-            quote!(<Self as ::core::convert::TryFrom<#image>>::try_from(::sake_save::Save::load(input)?).map_err(|_| ::sake_save::LoadError::Malformed)),
-        ));
+        return Ok(Methods {
+            save: quote!(::sake_save::Save::save(&<#image as ::core::convert::From<&Self>>::from(self), out);),
+            load: quote!(<Self as ::core::convert::TryFrom<#image>>::try_from(::sake_save::Save::load(input)?).map_err(|_| ::sake_save::LoadError::Malformed)),
+            shape: quote!(<#image as ::sake_save::Save>::shape(shapes)),
+        });
     }
-    let (save, load) = numbered(input, bare, &retired)?;
-    let Some(valid) = valid else { return Ok((save, load)) };
-    Ok((
-        save,
-        quote! {
+    let Methods { save, load, shape } = numbered(input, bare, &retired)?;
+    let load = match valid {
+        None => load,
+        Some(valid) => quote! {
             let value: Self = { #load }?;
             if (#valid)(&value) { Ok(value) } else { Err(::sake_save::LoadError::Malformed) }
         },
-    ))
+    };
+    Ok(Methods { save, load, shape })
 }
 
-/// 欄と種類の番号のとおりの、`save` と `load` の中身。
-fn numbered(input: &DeriveInput, bare: Option<Ident>, retired: &[LitInt]) -> Result<(TokenStream, TokenStream)> {
+/// 名前の付いた型の形。自分を含む型も、二度目は名前だけになる。
+fn defined(shape: &TokenStream) -> TokenStream {
+    quote! {
+        if let Some(known) = shapes.known::<Self>() {
+            return known;
+        }
+        let shape = #shape;
+        shapes.define::<Self>(shape)
+    }
+}
+
+/// 欄と種類の番号のとおりの、`save` と `load` と `shape` の中身。
+fn numbered(input: &DeriveInput, bare: Option<Ident>, retired: &[LitInt]) -> Result<Methods> {
     match (&input.data, bare) {
         (Data::Struct(data), Some(word)) if retired.is_empty() => transparent(&data.fields, &word),
         (Data::Struct(data), None) => {
-            let Body { pattern, save, load } = body(&quote!(Self), &data.fields, retired)?;
-            Ok((quote!(let #pattern = self; #save), load))
+            let Body { pattern, save, load, shape } = body(&quote!(Self), &data.fields, retired)?;
+            Ok(Methods { save: quote!(let #pattern = self; #save), load, shape: defined(&shape) })
         }
         (Data::Enum(data), None) if retired.is_empty() => {
             let mut tags = Vec::new();
-            let (mut saves, mut loads) = (Vec::new(), Vec::new());
+            let (mut saves, mut loads, mut shapes) = (Vec::new(), Vec::new(), Vec::new());
             for variant in &data.variants {
                 let outer = outer(&variant.attrs)?;
                 let (Some(tag), None, None, None) = (outer.number, outer.transparent, outer.through, outer.valid) else {
                     return Err(Error::new(variant.span(), "列挙の種類には番号を付ける (transparent と through と valid は型に付ける)"));
                 };
                 let name = &variant.ident;
-                let Body { pattern, save, load } = body(&quote!(Self::#name), &variant.fields, &outer.retired)?;
+                let Body { pattern, save, load, shape } = body(&quote!(Self::#name), &variant.fields, &outer.retired)?;
                 saves.push(quote!(#pattern => out.variant(#tag, |out| { #save })));
                 loads.push(quote!(#tag => { #load }));
+                shapes.push(quote!((#tag, #shape)));
                 tags.push(tag);
             }
             distinct(tags.iter())?;
-            Ok((
-                quote!(match self { #(#saves,)* }),
-                quote! {
+            Ok(Methods {
+                save: quote!(match self { #(#saves,)* }),
+                load: quote! {
                     let (tag, input) = ::sake_save::variant(input)?;
                     match tag { #(#loads)* _ => Err(::sake_save::LoadError::Newer) }
                 },
-            ))
+                shape: defined(&quote!(::sake_save::shape::Shape::kinds([#(#shapes),*]))),
+            })
         }
         (Data::Struct(_) | Data::Enum(_), _) => Err(Error::new(
             input.ident.span(),
@@ -263,7 +292,7 @@ fn numbered(input: &DeriveInput, bare: Option<Ident>, retired: &[LitInt]) -> Res
 
 /// 型の `sake_save::Save` を作る。
 fn expand(mut input: DeriveInput) -> Result<TokenStream> {
-    let (save, load) = methods(&input)?;
+    let Methods { save, load, shape } = methods(&input)?;
     for param in input.generics.type_params_mut() {
         param.bounds.push(parse_quote!(::sake_save::Save));
     }
@@ -274,6 +303,7 @@ fn expand(mut input: DeriveInput) -> Result<TokenStream> {
         impl #generics ::sake_save::Save for #name #arguments #bounds {
             fn save(&self, out: &mut ::sake_save::Writer) { #save }
             fn load(input: ::sake_save::Input<'_>) -> ::core::result::Result<Self, ::sake_save::LoadError> { #load }
+            fn shape(shapes: &::sake_save::shape::Shapes) -> ::sake_save::shape::Shape { #shape }
         }
     })
 }

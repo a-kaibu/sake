@@ -3,11 +3,11 @@
 use sake_save::Save;
 use super::D2d1;
 use super::factory::{E_INVALIDARG, raw, reals, refuse};
-use super::form::{self, LARGEST, count};
+use super::form::{self, Format, LARGEST, count};
 use super::image::{Area, Image};
 use super::object::{Object, Thing, given, stranger, thing};
 use super::state::structure;
-use super::target::{Place, keep, optional, target};
+use super::target::{RECREATE_TARGET, keep, optional, target};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -36,10 +36,18 @@ pub(super) struct Bitmap {
     pub(super) dots: [Real; 2],
 }
 
+impl Bitmap {
+    /// 画素 `image` を持ち、一インチの点の数が `dots` のビットマップ。
+    pub(super) fn plain(image: Image, dots: [Real; 2]) -> Bitmap {
+        Bitmap { image, scale: dots.map(|dots| dots / super::factory::DPI), dots }
+    }
+}
+
 /// 方法 `api` を呼んだビットマップ `this`。
 pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     match thing(dll, api, this)?.1 {
         Thing::Bitmap(bitmap) => Ok(bitmap),
+        Thing::Shared(_) => Err(unsupported(api, D2d1Case::SurfacePixels)),
         Thing::Target(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => Err(stranger(api)),
     }
 }
@@ -49,8 +57,29 @@ pub(super) fn bitmap<'c>(dll: &'c D2d1, api: &'static str, this: u32) -> Result<
 pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
     match ctx.dll_mut().objects.kind_mut(this) {
         Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Ok(bitmap),
+        Some(Object::Owned(_, Thing::Shared(_))) => Err(unsupported(api, D2d1Case::SurfacePixels)),
         _ => Err(stranger(api)),
     }
+}
+
+/// ビットマップの答える大きさと形式と点の数。面のビットマップにもある。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Look {
+    pixels: [u32; 2],
+    format: Format,
+    /// 1/96 インチあたりの画素の数。合わせた描画先のビットマップでは、点の数から出した値と違うことがある。
+    scale: [Real; 2],
+    dots: [Real; 2],
+}
+
+/// 方法 `api` を呼んだビットマップ `this` の大きさと形式と点の数。
+fn look(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
+    Ok(if let Thing::Shared(shared) = thing(dll, api, this)?.1 {
+        Look { pixels: shared.pixels, format: shared.format, scale: shared.dots.map(|dots| dots / super::factory::DPI), dots: shared.dots }
+    } else {
+        let held = bitmap(dll, api, this)?;
+        Look { pixels: held.image.pixels(), format: held.image.format(), scale: held.scale, dots: held.dots }
+    })
 }
 
 /// ID2D1RenderTarget::CreateBitmap。
@@ -88,8 +117,7 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
     {
         return Ok(raised);
     }
-    let made = Bitmap { image, scale: dots.map(|dots| dots / super::factory::DPI), dots };
-    keep(ctx, API, this.0, Thing::Bitmap(made), out)
+    keep(ctx, API, this.0, Thing::Bitmap(Bitmap::plain(image, dots)), out)
 }
 
 /// 一行 `pitch` バイトで番地 `from` から並ぶ画素を、`image` の範囲 `area` に写す。
@@ -145,8 +173,8 @@ fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Resul
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetSize";
-    let held = bitmap(ctx.dll(), API, this.0)?;
-    let ([width, height], [across, down]) = (held.image.pixels().map(count), held.scale);
+    let held = look(ctx.dll(), API, this.0)?;
+    let ([width, height], [across, down]) = (held.pixels.map(count), held.scale);
     structure(ctx, API, out, &raw([width / across, height / down]))
 }
 
@@ -162,7 +190,7 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelSize";
-    let pixels = bitmap(ctx.dll(), API, this.0)?.image.pixels();
+    let pixels = look(ctx.dll(), API, this.0)?.pixels;
     structure(ctx, API, out, &pixels)
 }
 
@@ -178,7 +206,7 @@ pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObjec
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelFormat";
-    let format = bitmap(ctx.dll(), API, this.0)?.image.format();
+    let format = look(ctx.dll(), API, this.0)?.format;
     structure(ctx, API, out, &[format.code, format.alpha])
 }
 
@@ -194,7 +222,7 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObj
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetDpi";
-    let dots = bitmap(ctx.dll(), API, this.0)?.dots;
+    let dots = look(ctx.dll(), API, this.0)?.dots;
     super::state::write_dots(ctx, API, [across, down], dots)
 }
 
@@ -249,7 +277,7 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
 ///
 /// # 契約
 /// - 拒む: ビットマップか描画先のポインタでなければ `End`
-/// - 後: 描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 後: 描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。描く先の無い文脈からは D2DERR_RECREATE_TARGET (誤りとしては覚えない)。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -267,10 +295,8 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
     if let Some(fault) = fault {
         return Ok(Reply::Return(fault.code));
     }
-    let image = match &target(ctx.dll(), API, from.0)?.place {
-        Place::Window { image, .. } => image.clone(),
-        Place::Bitmap(drawn) => bitmap(ctx.dll(), API, *drawn)?.image.clone(),
-    };
+    let Some(drawn) = super::target::surface(ctx, API, from.0)? else { return Ok(Reply::Return(RECREATE_TARGET)) };
+    let image = bitmap(ctx.dll(), API, drawn)?.image.clone();
     copy(ctx, API, (this.0, point), &image, source)
 }
 

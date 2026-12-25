@@ -287,3 +287,34 @@ fn refused(check: &Command) -> Result<bool, String> {
     println!("ok        壊した写しを cargo flux が拒んだ");
     Ok(true)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use sake_ci::map::Test;
+    use sake_ci::suite::Picked;
+
+    /// `batch` の build の、syn (版ごと) の feature。
+    fn syn_features(batch: &Batch) -> BTreeSet<(String, String)> {
+        let mut command = Command::new(env!("CARGO"));
+        command.args(["test", "--no-run", "--locked", "--unit-graph", "-Zunstable-options"]).args(&batch.build).env("RUSTC_BOOTSTRAP", "1");
+        let done = command.output().unwrap();
+        assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+        let graph: serde_json::Value = serde_json::from_slice(&done.stdout).unwrap();
+        let units = graph["units"].as_array().unwrap().iter().filter(|unit| unit["target"]["name"] == "syn");
+        units.map(|unit| (unit["pkg_id"].to_string(), unit["features"].to_string())).collect()
+    }
+
+    #[test]
+    fn both_batches_build_syn_the_same_way() {
+        let test = |binary: &str| Test { binary: binary.to_owned(), name: "x".to_owned() };
+        let known = ["sake-gdi32", "sake-user32", "sake", "sake::guests", "sake::saves"].into_iter().map(test).collect();
+        let batches = Picked { known, ..Picked::default() }.batches();
+        // syn の feature が組で違うと、proc macro を使う全ての crate が組ごとに作られる (crates/sake-unit-macros/Cargo.toml)。
+        let features: Vec<_> = batches.iter().map(syn_features).collect();
+        assert_eq!(features.len(), 2);
+        assert_eq!(features.first(), features.last());
+    }
+}

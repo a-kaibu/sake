@@ -77,7 +77,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (置いた所による)
     fn wide_userland(&self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
-        let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, module == KERNELBASE || userland::in_guest(module, symbol)) else { return Ok(None) };
+        let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, module == KERNELBASE || userland::in_guest_wide(module, symbol)) else { return Ok(None) };
         match exports.by_name(name) {
             Some(Export::Code(rva)) => Ok(Some(base.wrapping_add(*rva))),
             Some(Export::Forward(_)) => Err(state("転送する x64 の kernelbase.dll")),
@@ -103,7 +103,7 @@ impl Windows {
     /// 動いているプロセス (核だけのもの) に x64 のイメージ `image` を置き、最初のスレッドを実行待ちにする。
     ///
     /// # 契約
-    /// - 拒む: 入口の無いイメージ、TLS の知らせる関数、資源が尽きるか kome の失敗なら `End`
+    /// - 拒む: 入口の無いイメージ、資源が尽きるか kome の失敗なら `End`
     /// - 後: 32 ビットと 64 ビットの両方の環境を置き、最初のスレッドを実行待ちにする。スレッドは 32 ビットの初めの仕事の後で x64 の入口から走る @test(sake::guests x64call::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
@@ -116,11 +116,6 @@ impl Windows {
         self.win64.tasks = Some(BTreeMap::new());
         self.place_userland(env)?;
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
-        if let Some(dir) = tls
-            && !self.tls_callbacks(env, dir)?.is_empty()
-        {
-            return Err(End::Unsupported(Unsupported::TlsCallbacks));
-        }
         let narrow = self.place_environment(env, version, base, exe_path, command, input)?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         peb::fill(self.core.process, env, peb::WIDE, environment, base, self.own.kernel32.std_handles)?;

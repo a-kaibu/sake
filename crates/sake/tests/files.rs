@@ -8,26 +8,35 @@ mod stamped;
 
 #[cfg(test)]
 mod files {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
     use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
-    use sake::svc::files::{FileKey, Files, Hold, Share, Span, Usage, Written};
+    use sake::svc::files::{Access, Closing, FileKey, Files, Hold, Obstacle, Opening, Share, Span, Usage, Written};
     use sake::svc::stamps::{Entry, Wish, Wishes};
 
     use super::stamped::Stamped;
 
-    /// 閉じたファイルを順に覚えるだけの記憶域。
+    /// 記憶域に頼んだこと。
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    enum Asked {
+        Closed(FileToken),
+        Removed(HostPath),
+    }
+
+    /// 閉じたファイルと消したファイルを順に覚えるだけの記憶域。名前が b のファイルは消すのを断る。
     #[derive(Default)]
-    struct Closes(Vec<FileToken>);
+    struct Closes(Vec<Asked>);
 
     impl Namespace for Closes {
         fn open(&mut self, _: &HostPath, _: OpenHow) -> Result<Opened, StorageError> {
             Err(StorageError::NotFound)
         }
-        fn change(&mut self, _: &HostPath, _: Change) -> Result<(), StorageError> {
-            Err(StorageError::NotFound)
+        fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
+            assert_eq!(change, Change::RemoveFile);
+            self.0.push(Asked::Removed(path.clone()));
+            if *path == named(&["b"]).into_path() { Err(StorageError::AccessDenied) } else { Ok(()) }
         }
         fn relocate(&mut self, _: &HostPath, _: &HostPath, _: Relocation) -> Result<u64, StorageError> {
             Err(StorageError::NotFound)
@@ -36,7 +45,7 @@ mod files {
             Err(StorageError::NotFound)
         }
         fn close(&mut self, file: FileToken) {
-            self.0.push(file);
+            self.0.push(Asked::Closed(file));
         }
     }
 
@@ -57,9 +66,7 @@ mod files {
     struct Model {
         token: FileToken,
         path: usize,
-        read: bool,
-        write: bool,
-        share: Share,
+        opening: Opening,
         position: u64,
         handles: u32,
         in_flight: u32,
@@ -75,13 +82,14 @@ mod files {
 
     #[derive(Clone, Debug)]
     enum Op {
-        Insert { path: usize, read: bool, write: bool, share: (bool, bool, bool), len: u64 },
+        Insert { path: usize, opening: Opening, len: u64 },
         Seek(usize, u64),
         Begin(usize),
         End { at: usize, advance: u64, wrote: Option<u64> },
         FinishReading(usize, u64),
         Close(usize),
         Duplicate(usize),
+        Exit,
         CloseAll,
         /// 記憶域でファイル (`Ok`) かディレクトリ (`Err`、d と e) を移した。
         Moved { pair: Result<(usize, usize), (usize, usize)>, over: bool, now: u64 },
@@ -146,16 +154,24 @@ mod files {
         prop_oneof![Just(Wish::Leave), Just(Wish::Pin), (1u64..1000).prop_map(Wish::Set)]
     }
 
+    /// 開き方。半分ほどは互いに許し合う共有にして、同じファイルに並ぶものを多くする。
+    fn opening() -> impl Strategy<Value = Opening> {
+        let share = prop_oneof![Just(Share::ALL), any::<(bool, bool, bool)>().prop_map(|(read, write, delete)| Share { read, write, delete })];
+        (any::<(bool, bool, bool, bool)>(), share, any::<bool>()).prop_map(|((read, write, delete, attributes), share, vanishes)| {
+            Opening { access: Access { read, write, delete: delete || vanishes, attributes }, share, vanishes }
+        })
+    }
+
     fn op() -> impl Strategy<Value = Op> {
         prop_oneof![
-            4 => (0usize..PATHS.len(), any::<bool>(), any::<bool>(), any::<(bool, bool, bool)>(), 0u64..64)
-                .prop_map(|(path, read, write, share, len)| Op::Insert { path, read, write, share, len }),
+            4 => (0usize..PATHS.len(), opening(), 0u64..64).prop_map(|(path, opening, len)| Op::Insert { path, opening, len }),
             2 => (0usize..8, 0u64..128).prop_map(|(at, position)| Op::Seek(at, position)),
             3 => (0usize..8).prop_map(Op::Begin),
             3 => (0usize..8, 0u64..32, proptest::option::of(clock())).prop_map(|(at, advance, wrote)| Op::End { at, advance, wrote }),
             1 => (0usize..8, 0u64..32).prop_map(|(at, read)| Op::FinishReading(at, read)),
             3 => (0usize..8).prop_map(Op::Close),
             2 => (0usize..8).prop_map(Op::Duplicate),
+            1 => Just(Op::Exit),
             1 => Just(Op::CloseAll),
             2 => (0usize..PATHS.len(), 0usize..PATHS.len(), any::<bool>(), clock()).prop_map(|(from, to, over, now)| Op::Moved { pair: Ok((from, to)), over, now }),
             1 => (0usize..DIRS.len(), 0usize..DIRS.len(), clock()).prop_map(|(from, to, now)| Op::Moved { pair: Err((from, to)), over: false, now }),
@@ -200,21 +216,47 @@ mod files {
         }
     }
 
-    /// `share` が、読み `read` と書き `write` を求めるアクセスを許すか。
-    fn allows(share: Share, read: bool, write: bool) -> bool {
-        (!read || share.read) && (!write || share.write)
+    /// `share` が `access` の読み・書き・消すを全て許すか。
+    fn allows(share: Share, access: Access) -> bool {
+        (!access.read || share.read) && (!access.write || share.write) && (!access.delete || share.delete)
     }
 
-    /// 衝突するのは、ゲストが閉じていない同じ道筋のファイルのどれかと、互いのアクセスを互いの共有が許し合わないとき。
-    fn conflicts(model: &BTreeMap<FileKey, Model>, at: usize, read: bool, write: bool, share: Share) -> bool {
-        !model.values().filter(|file| file.handles > 0 && file.path == at).all(|file| allows(file.share, read, write) && allows(share, file.read, file.write))
+    /// 開けない訳: 消えるのを待つファイルか、ゲストが閉じていない同じ道筋のファイルのどれかと、互いのアクセスを互いの共有が許し合わないとき。
+    /// 属性だけの開き方は共有を比べない。
+    fn obstacle(model: &BTreeMap<FileKey, Model>, vanishing: &BTreeSet<usize>, at: usize, opening: Opening) -> Option<Obstacle> {
+        let touches = |access: Access| access.read || access.write || access.delete;
+        if vanishing.contains(&at) {
+            return Some(Obstacle::Vanishing);
+        }
+        let mut held = model.values().filter(|file| file.handles > 0 && file.path == at && touches(file.opening.access));
+        let free = !touches(opening.access) || held.all(|file| allows(file.opening.share, opening.access) && allows(opening.share, file.opening.access));
+        (!free).then_some(Obstacle::Sharing)
+    }
+
+    /// 模型の鍵 `key` のハンドルを一つ閉じる (表の外の後始末は [`sweep`])。閉じて消えるファイルの道筋を返す。
+    fn close(model: &mut BTreeMap<FileKey, Model>, vanishing: &mut BTreeSet<usize>, key: FileKey) -> Option<usize> {
+        let file = model.get_mut(&key).filter(|file| file.handles > 0)?;
+        file.handles = file.handles.saturating_sub(1);
+        let at = file.path;
+        if file.handles == 0 && file.opening.vanishes {
+            vanishing.insert(at);
+        }
+        (!model.values().any(|other| other.handles > 0 && other.path == at) && vanishing.remove(&at)).then_some(at)
+    }
+
+    /// 記憶域から `gone` のファイルを消したことを控え、消えたなら道筋を返す (名前が b のファイルは記憶域が断る)。
+    fn erase(asked: &mut Vec<Asked>, gone: Option<usize>) -> Option<FoldedPath> {
+        gone.map(path).filter(|gone| {
+            asked.push(Asked::Removed(gone.clone().into_path()));
+            *gone != named(&["b"])
+        })
     }
 
     /// 閉じられて要求も無ければ、表から外してホストでも閉じる。同じ道筋が他に無ければ長さも忘れる。
-    fn sweep(model: &mut BTreeMap<FileKey, Model>, lengths: &mut BTreeMap<usize, u64>, closes: &mut Vec<FileToken>, key: FileKey) {
+    fn sweep(model: &mut BTreeMap<FileKey, Model>, lengths: &mut BTreeMap<usize, u64>, closes: &mut Vec<Asked>, key: FileKey) {
         if let Some(file) = model.get(&key).filter(|file| file.handles == 0 && file.in_flight == 0).cloned() {
             model.remove(&key);
-            closes.push(file.token);
+            closes.push(Asked::Closed(file.token));
             if !model.values().any(|other| other.path == file.path) {
                 lengths.remove(&file.path);
             }
@@ -283,8 +325,27 @@ mod files {
         Ok(())
     }
 
+    /// 鍵 `key` のハンドルを、表と模型の両方で一つ閉じ、伝える変化を比べる。消えるのを転送が待たせるなら、そう答えることだけを確かめる。
+    fn close_step(files: &mut Files, storage: &mut Closes, (model, vanishing, lengths, closes): (&mut BTreeMap<FileKey, Model>, &mut BTreeSet<usize>, &mut BTreeMap<usize, u64>, &mut Vec<Asked>), key: FileKey) -> Result<(), TestCaseError> {
+        let before = model.get(&key).cloned();
+        let mut after = (model.clone(), vanishing.clone());
+        let gone = close(&mut after.0, &mut after.1, key);
+        let busy = gone.is_some_and(|gone| model.values().any(|file| file.path == gone && file.in_flight > 0));
+        prop_assert_eq!(files.vanishes_busy(key), busy);
+        if busy {
+            return Ok(());
+        }
+        (*model, *vanishing) = after;
+        sweep(model, lengths, closes, key);
+        // 書いたハンドルを閉じると、書いたことを一度だけ伝える。
+        let written = before.filter(|file| file.handles <= 1 && file.wrote).map(|file| Written { path: path(file.path), sized: file.grew, archived: false });
+        let removed = erase(closes, gone);
+        prop_assert_eq!(files.close(key, storage), Closing { written, removed });
+        Ok(())
+    }
+
     /// 表のファイル・共有・長さが手本と同じ。
-    fn same_tables(files: &Files, model: &BTreeMap<FileKey, Model>, lengths: &BTreeMap<usize, u64>, keys: &[FileKey]) -> Result<(), TestCaseError> {
+    fn same_tables(files: &Files, model: &BTreeMap<FileKey, Model>, vanishing: &BTreeSet<usize>, lengths: &BTreeMap<usize, u64>, keys: &[FileKey]) -> Result<(), TestCaseError> {
         prop_assert_eq!(files.len(), model.len());
         prop_assert_eq!(files.is_empty(), model.is_empty());
         for (dir, parts) in DIRS.iter().enumerate() {
@@ -293,8 +354,8 @@ mod files {
         }
         for at in 0..PATHS.len() {
             prop_assert_eq!(files.in_table(&path(at)), model.values().any(|file| file.path == at));
-            let shares: Vec<Share> = model.values().filter(|file| file.handles > 0 && file.path == at).map(|file| file.share).collect();
-            prop_assert_eq!(files.shares(&path(at)), shares);
+            prop_assert_eq!(files.held_at(&path(at)), model.values().any(|file| file.handles > 0 && file.path == at));
+            prop_assert_eq!(files.vanishing(&path(at).into_path()), vanishing.contains(&at));
         }
         for &key in keys {
             let held = model.get(&key).filter(|file| file.handles > 0);
@@ -302,8 +363,9 @@ mod files {
             prop_assert_eq!(got.is_some(), held.is_some());
             if let (Some(got), Some(file)) = (got, held) {
                 prop_assert_eq!(got.token(), file.token);
-                prop_assert_eq!(got.readable(), file.read);
-                prop_assert_eq!(got.writable(), file.write);
+                prop_assert_eq!(got.readable(), file.opening.access.read);
+                prop_assert_eq!(got.writable(), file.opening.access.write);
+                prop_assert_eq!(got.stampable(), file.opening.access.attributes);
                 prop_assert_eq!(got.position(), file.position);
                 prop_assert_eq!(got.busy(), file.in_flight > 0);
                 prop_assert_eq!(files.length(key), lengths.get(&file.path).copied());
@@ -332,9 +394,16 @@ mod files {
     }
 
     /// 模型の全てのファイルを鍵の順に閉じる。
-    fn close_all(model: &mut BTreeMap<FileKey, Model>, lengths: &mut BTreeMap<usize, u64>, closes: &mut Vec<FileToken>) {
-        closes.extend(core::mem::take(model).into_values().map(|file| file.token));
+    fn close_all(model: &mut BTreeMap<FileKey, Model>, lengths: &mut BTreeMap<usize, u64>, closes: &mut Vec<Asked>) {
+        closes.extend(core::mem::take(model).into_values().map(|file| Asked::Closed(file.token)));
         lengths.clear();
+    }
+
+    /// 模型のプロセスが終わる: 全て閉じてから、消えるファイルを道筋の順に消し、消えた道筋を返す。
+    fn exit(model: &mut BTreeMap<FileKey, Model>, vanishing: &mut BTreeSet<usize>, lengths: &mut BTreeMap<usize, u64>, closes: &mut Vec<Asked>) -> Vec<FoldedPath> {
+        vanishing.extend(model.values().filter(|file| file.handles > 0 && file.opening.vanishes).map(|file| file.path));
+        close_all(model, lengths, closes);
+        core::mem::take(vanishing).into_iter().filter_map(|gone| erase(closes, Some(gone))).collect()
     }
 
     /// どの道筋とどの鍵についても、いくつかの範囲を錠が拒むかが模型と同じ。
@@ -355,7 +424,7 @@ mod files {
     }
 
     /// 移す先を開いたものが無く、同じ名前でもなければ、記憶域でファイル (`Ok`) かディレクトリ (`Err`) を移したことを表と模型へ伝える。
-    fn moved(files: &mut Files, (model, lengths, stamped): (&mut BTreeMap<FileKey, Model>, &mut BTreeMap<usize, u64>, &mut Stamped), pair: Result<(usize, usize), (usize, usize)>, over: bool, now: u64) {
+    fn moved(files: &mut Files, (model, vanishing, lengths, stamped): (&mut BTreeMap<FileKey, Model>, &mut BTreeSet<usize>, &mut BTreeMap<usize, u64>, &mut Stamped), pair: Result<(usize, usize), (usize, usize)>, over: bool, now: u64) {
         let (from, to) = match pair {
             Ok((from, to)) => (*PATHS.get(from).unwrap(), *PATHS.get(to).unwrap()),
             Err((from, to)) => (*DIRS.get(from).unwrap(), *DIRS.get(to).unwrap()),
@@ -371,6 +440,7 @@ mod files {
         for file in model.values_mut() {
             file.path = rebased(file.path, from, to);
         }
+        *vanishing = core::mem::take(vanishing).into_iter().map(|at| rebased(at, from, to)).collect();
         *lengths = core::mem::take(lengths).into_iter().map(|(at, len)| (rebased(at, from, to), len)).collect();
         stamped.moved(from, to, over, now);
     }
@@ -383,6 +453,7 @@ mod files {
             let mut storage = Closes::default();
             let mut model: BTreeMap<FileKey, Model> = BTreeMap::new();
             let mut lengths: BTreeMap<usize, u64> = BTreeMap::new();
+            let mut vanishing: BTreeSet<usize> = BTreeSet::new();
             let mut closes = Vec::new();
             let mut keys: Vec<FileKey> = Vec::new();
             let mut token = 0u64;
@@ -393,13 +464,12 @@ mod files {
             };
             for op in ops {
                 match op {
-                    Op::Insert { path: at, read, write, share: (share_read, share_write, share_delete), len } => {
-                        let share = Share { read: share_read, write: share_write, delete: share_delete };
-                        prop_assert_eq!(files.conflicts(&path(at), read, write, share), conflicts(&model, at, read, write, share));
+                    Op::Insert { path: at, opening, len } => {
+                        prop_assert_eq!(files.obstacle(&path(at), opening), obstacle(&model, &vanishing, at, opening));
                         token = token.wrapping_add(1);
-                        let key = files.insert(FileToken(token), path(at), read, write, share, len);
+                        let key = files.insert(FileToken(token), path(at), opening, len);
                         prop_assert!(!model.contains_key(&key), "鍵は開いている間一意");
-                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false, pinned: [false; 2], locks: Vec::new() });
+                        model.insert(key, Model { token: FileToken(token), path: at, opening, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false, pinned: [false; 2], locks: Vec::new() });
                         lengths.insert(at, len);
                         keys.push(key);
                     }
@@ -431,7 +501,7 @@ mod files {
                             sweep(&mut model, &mut lengths, &mut closes, key);
                         }
                     },
-                    Op::FinishReading(at, read) => if let Some(&key) = keys.get(at) && model.get(&key).is_some_and(|file| !file.wrote) {
+                    Op::FinishReading(at, read) => if let Some(&key) = keys.get(at) && model.get(&key).is_some_and(|file| !file.wrote && !file.opening.vanishes && !vanishing.contains(&file.path)) {
                         files.finish_reading(key, read, &mut storage);
                         if let Some(file) = model.get_mut(&key) {
                             file.in_flight = file.in_flight.saturating_sub(1);
@@ -441,13 +511,7 @@ mod files {
                         sweep(&mut model, &mut lengths, &mut closes, key);
                     },
                     Op::Close(at) => if let Some(&key) = keys.get(at) {
-                        // 書いたハンドルを閉じると、書いたことを一度だけ伝える。
-                        let expected = model.get(&key).filter(|file| file.handles <= 1 && file.wrote).map(|file| Written { path: path(file.path), sized: file.grew, archived: false });
-                        prop_assert_eq!(files.close(key, &mut storage), expected);
-                        if let Some(file) = model.get_mut(&key) {
-                            file.handles = file.handles.saturating_sub(1);
-                        }
-                        sweep(&mut model, &mut lengths, &mut closes, key);
+                        close_step(&mut files, &mut storage, (&mut model, &mut vanishing, &mut lengths, &mut closes), key)?;
                     },
                     Op::Duplicate(at) => if let Some(&key) = keys.get(at) {
                         files.duplicated(key);
@@ -455,13 +519,19 @@ mod files {
                             file.handles = file.handles.saturating_add(1);
                         }
                     },
+                    Op::Exit => {
+                        let removed = files.exit(&mut storage);
+                        let gone = exit(&mut model, &mut vanishing, &mut lengths, &mut closes);
+                        prop_assert_eq!(removed, gone);
+                    }
                     Op::CloseAll => {
                         files.close_all(&mut storage);
                         close_all(&mut model, &mut lengths, &mut closes);
+                        vanishing.clear();
                     }
                     Op::Moved { pair, over, now } => {
                         let now = tick(now);
-                        moved(&mut files, (&mut model, &mut lengths, &mut stamped), pair, over, now);
+                        moved(&mut files, (&mut model, &mut vanishing, &mut lengths, &mut stamped), pair, over, now);
                     }
                     Op::Resize(at, len, now) => if let Some(&key) = keys.get(at) {
                         let now = tick(now);
@@ -486,7 +556,7 @@ mod files {
                     },
                 }
                 prop_assert_eq!(&storage.0, &closes);
-                same_tables(&files, &model, &lengths, &keys)?;
+                same_tables(&files, &model, &vanishing, &lengths, &keys)?;
                 locks_follow(&files, &model, &keys)?;
             }
         }
@@ -494,13 +564,13 @@ mod files {
         #[test]
         fn closing_everything_drops_the_locks(start in any::<u64>(), len in any::<u64>()) {
             let mut files = Files::default();
-            let share = Share { read: true, write: true, delete: false };
-            let key = files.insert(FileToken(1), path(0), true, true, share, 0);
+            let opening = Opening { access: Access { read: true, ..Access::WRITE }, share: Share { read: true, write: true, delete: false }, vanishes: false };
+            let key = files.insert(FileToken(1), path(0), opening, 0);
             if let Some(span) = Span::new(start, len) {
                 prop_assert!(files.lock(key, span, Hold::Exclusive));
                 files.close_all(&mut Closes::default());
                 prop_assert!(!files.unlock(key, span));
-                let again = files.insert(FileToken(2), path(0), true, true, share, 0);
+                let again = files.insert(FileToken(2), path(0), opening, 0);
                 prop_assert!(files.lock(again, span, Hold::Exclusive));
             }
         }
@@ -508,7 +578,7 @@ mod files {
         #[test]
         fn advancing_saturates(start in any::<u64>(), by in any::<u64>()) {
             let mut files = Files::default();
-            let key = files.insert(FileToken(1), path(0), true, false, Share { read: true, write: true, delete: false }, 0);
+            let key = files.insert(FileToken(1), path(0), Opening { access: Access::READ, share: Share::ALL, vanishes: false }, 0);
             files.seek(key, start);
             let mut storage = Closes::default();
             files.begin(key);

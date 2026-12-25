@@ -3,11 +3,6 @@
 //! 作る計算は [`rules`] に、他の種類の筆と共通の部分は `kind`・`blend`・`turning` にある。どの関数も最後のエラーを変えない
 //! (guest/gdippgrad.golden)。
 
-mod rules;
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -19,17 +14,18 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::brush::Brush;
-use crate::brush::blend::{Blend, Blended, Pairs, give_blend, replace_blend, reshape_blend, tell_count};
+use crate::brush::blend::{Blended, Pairs, give_blend, replace_blend, reshape_blend, tell_count};
+use sake_gdiplus_rules::blend::Blend;
 use crate::brush::kind::{Kind, change_kind, held_kind, tell_kind};
 use crate::brush::turning::{Turning, give_turn, multiply_turn, set_turn, straighten_brush, turn_brush};
 use crate::matrix::Matrix;
 use crate::objects::{self, Point, whole};
 use crate::path::Path;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
-use self::rules::CLAMP;
-pub(crate) use self::rules::PathGradient;
+use sake_gdiplus_rules::path_gradient::CLAMP;
+pub(crate) use sake_gdiplus_rules::path_gradient::PathGradient;
 
 /// 道のグラデーションの筆の関数。
 pub static APIS: [Api; 37] = [
@@ -347,7 +343,7 @@ fn gdip_get_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (bru
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpPath)) -> Result<Reply, End>)]
-const fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (GpBrush, GpPath)) -> Result<Reply, End> {
+fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (GpBrush, GpPath)) -> Result<Reply, End> {
     Ok(Status::NotImplemented.reply())
 }
 

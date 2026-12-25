@@ -1,6 +1,6 @@
 //! 本物の macOS 26 が 14,509 件の操作の列に出した答えと比べる。
 //!
-//! tests/macos の五つのファイルは komodaru/kikizake の mac/cases と mac/golden から、`case 名前` と `操作 = 答え` の行に
+//! tests/macos のファイルは komodaru/kikizake の mac/cases と mac/golden から、`case 名前` と `操作 = 答え` の行に
 //! まとめたもの。どの列も、権限 0700 の空のディレクトリから、記述子 0・1・2 だけが開いた普通の利用者として始まる。
 //! 答えは、成功ならその値、失敗なら `errno` とその番号。
 
@@ -11,7 +11,7 @@ mod macos {
 
     use proptest::prelude::*;
     use sake_files::store::{InMemory, Side, Store, StoreError};
-    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Watched, Whence};
+    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stamp, Stat, Status, Time, Times, Touch, Watched, Whence};
 
     const SUITES: [&str; 5] = [
         include_str!("macos/open.txt"),
@@ -21,6 +21,17 @@ mod macos {
         include_str!("macos/programs.txt"),
     ];
 
+    /// 四つの時刻を変える呼び出しと、utimes の列。
+    const TIMES: &str = include_str!("macos/times.txt");
+    /// 列の始まりの秒。`tick` で一秒進む。記録の `old` はこれより前。
+    const EPOCH: i64 = 1_000_000_000;
+    /// 穴のあるファイルの塊の列。
+    const SPACE: &str = include_str!("macos/space.txt");
+    /// 列挙の列のうち、ASCII でない名前に当たるものの数。
+    const NAMES_UNMEASURED: usize = 44;
+    /// ディレクトリの列挙の列。
+    const LISTS: &str = include_str!("macos/lists.txt");
+
     /// 本物の利用者。試験のディレクトリのグループには入っていない。
     const USER: Identity = Identity { user: 501, group: 20 };
 
@@ -29,11 +40,12 @@ mod macos {
     }
 
     fn system<S: Store>(store: S) -> Files<S> {
-        let start = Start { process: Process(2), identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64, now: Time::default() };
+        let start = Start { process: Process(2), identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64, now: Time { seconds: EPOCH - 1, nanos: 0 } };
         let mut files = Files::new(Rules::MACOS, start, store);
         for fd in 0..3 {
             files.attach(fd, 7, Access::ReadWrite).unwrap();
         }
+        files.set_now(Time { seconds: EPOCH, nanos: 0 });
         files
     }
 
@@ -59,6 +71,7 @@ mod macos {
             Refusal::TooManyLinks => 62,
             Refusal::TooLong => 63,
             Refusal::NotEmpty => 66,
+            Refusal::NotSupported => 45,
             Refusal::Overflow => 84,
         }
     }
@@ -144,8 +157,35 @@ mod macos {
             Kind::File => 0o100_000,
             Kind::Directory => 0o040_000,
             Kind::Link => 0o120_000,
+            Kind::Device(_) => 0o020_000,
         };
         format!("0 mode 0{:o} links {} size {}", kind | u32::from(stat.mode), stat.links, stat.size)
+    }
+
+    /// getdirentries64 の答え。d_seekoff は APFS では 0。番号が名前の指すものの番号かも示す。
+    fn list<S: Store>(files: &mut Files<S>, fd: i32, size: usize) -> Answer<String> {
+        let listed = files.read_directory(fd, size)?;
+        let bytes: usize = listed.entries.iter().map(|entry| entry.length).sum();
+        let mut shown = format!("{bytes} at {}", listed.position);
+        for entry in listed.entries {
+            let kind = match entry.kind {
+                Kind::Directory => 4,
+                Kind::File => 8,
+                Kind::Link => 10,
+                Kind::Device(_) => 2,
+            };
+            let name = String::from_utf8(entry.name.into()).unwrap();
+            let same = match files.stat(Path { from: From::Open(fd), name: name.as_bytes() }, false) {
+                Ok(stat) if stat.number == entry.number => "same",
+                Ok(_) => "other",
+                Err(_) => "gone",
+            };
+            write!(shown, " [{} 0 {kind} {name} {same}]", entry.length).unwrap();
+        }
+        if let Some(end) = listed.end {
+            write!(shown, " flags {}", u8::from(end)).unwrap();
+        }
+        Ok(shown)
     }
 
     fn done(answer: Answer<()>) -> Answer<String> {
@@ -157,7 +197,30 @@ mod macos {
         read(&mut out).map(|got| bytes(&out[..got]))
     }
 
-    fn call<S: Store>(files: &mut Files<S>, words: &[&str]) -> Answer<String> {
+    /// 時刻の書き方: この列の `tick` の番号、列より前なら `old`、時計の出しようのない時刻はそのまま。
+    fn shown_times(times: Times, clock: i64) -> String {
+        let shown = |time: Time| {
+            if time.seconds < 978_307_200 || time.seconds > 3_155_760_000_000 || time.seconds > clock {
+                format!("={}.{}", time.seconds, time.nanos)
+            } else if time.seconds < EPOCH {
+                "old".to_owned()
+            } else {
+                time.seconds.saturating_sub(EPOCH).to_string()
+            }
+        };
+        format!("0 a {} m {} c {} b {}", shown(times.accessed), shown(times.modified), shown(times.changed), shown(times.born))
+    }
+
+    /// utimes の四つの数の時刻。マイクロ秒はどの数でもよく、ナノ秒の 64 ビットに収まる所で止まる。
+    fn touched([a, au, m, mu]: [&str; 4]) -> Touch {
+        let at = |seconds: &str, micros: &str| {
+            let nanos = number(seconds).saturating_mul(1_000_000_000).saturating_add(number(micros).saturating_mul(1000));
+            Stamp::At(Time { seconds: nanos.div_euclid(1_000_000_000), nanos: u32::try_from(nanos.rem_euclid(1_000_000_000)).unwrap() })
+        };
+        Touch { accessed: at(a, au), modified: at(m, mu) }
+    }
+
+    fn call<S: Store>(files: &mut Files<S>, words: &[&str], clock: i64) -> Answer<String> {
         match *words {
             ["read", fd, count] => fill(count, |out| files.read(small(fd), out)),
             ["pread", fd, count, at] => fill(count, |out| files.read_at(small(fd), out, number(at))),
@@ -197,6 +260,18 @@ mod macos {
                 Shown::Pipe { waiting, .. } => format!("0 mode 010660 links 0 size {waiting}"),
                 Shown::Outside(number) => format!("outside {number}"),
             }),
+            ["times", path] => files.stat(here(path), false).map(|stat| shown_times(stat.times, clock)),
+            ["space", path] => files.stat(here(path), false).map(|stat| format!("0 size {} blocks {} of 4096 flags 0", stat.size, stat.held / 512)),
+            ["ftimes", fd] => files.times_open(small(fd)).map(|times| shown_times(times, clock)),
+            ["utimes", path, a, au, m, mu] => done(files.touch(here(path), true, touched([a, au, m, mu]))),
+            ["futimes", fd, a, au, m, mu] => done(files.touch_open(small(fd), touched([a, au, m, mu]))),
+            ["touch", path] => done(files.touch(here(path), true, Touch::NOW)),
+            ["fsync", fd] => match files.stat_open(small(fd))? {
+                Shown::Node(_) => Ok("0".to_owned()),
+                Shown::Pipe { .. } => Err(Refusal::Invalid.into()),
+                Shown::Outside(number) => Ok(format!("outside {number}")),
+            },
+            ["list", fd, size] => list(files, small(fd), small(size)),
             _ => panic!("知らない操作 {words:?}"),
         }
     }
@@ -204,19 +279,56 @@ mod macos {
     /// 全ての列の全ての操作に macOS と同じに答え、どの操作の後でも内部の表が合っている。
     #[test]
     fn every_case_answers_as_macos_did() {
-        let mut cases = 0;
+        assert_eq!(compare(&SUITES), (14_509, 0, Vec::new()));
+    }
+
+    /// ディレクトリの列挙の順・位置・終わりは macOS と同じ。ASCII でない名前の列は、比べ方を確かめていないので、そこで止める。
+    #[test]
+    fn every_listing_is_as_on_macos() {
+        assert_eq!(compare(&[LISTS]), (247, NAMES_UNMEASURED, Vec::new()));
+    }
+
+    /// 四つの時刻は macOS と同じ。
+    #[test]
+    fn every_time_is_as_on_macos() {
+        assert_eq!(compare(&[TIMES]), (1730, 0, Vec::new()));
+    }
+
+    /// ファイルの取る場所は macOS と同じ。
+    #[test]
+    fn every_file_takes_room_as_on_macos() {
+        assert_eq!(compare(&[SPACE]), (89, 0, Vec::new()));
+    }
+
+    /// 列の数と、macOS と違う答え。
+    fn compare(suites: &[&str]) -> (usize, usize, Vec<String>) {
+        let (mut cases, mut stopped) = (0_usize, 0_usize);
         let mut wrong = Vec::new();
-        for suite in SUITES {
-            let (mut files, mut case) = (system(room()), "");
+        for suite in suites {
+            let (mut files, mut case, mut ended, mut ticks, mut calls) = (system(room()), "", false, 0_i64, 0_u32);
             for line in suite.lines() {
                 if let Some(name) = line.strip_prefix("case ") {
-                    (files, case) = (system(room()), name);
-                    cases += 1;
+                    (files, case, ended, ticks, calls) = (system(room()), name, false, 0, 0);
+                    cases = cases.checked_add(1).unwrap();
+                    continue;
+                }
+                if ended {
                     continue;
                 }
                 let (operation, expected) = line.split_once(" = ").unwrap();
+                if operation == "tick" {
+                    (ticks, calls) = (ticks.saturating_add(1), 0);
+                    continue;
+                }
+                // (本物の時計と同じに、同じ一秒の中でも呼び出しごとに進む)
+                calls = calls.saturating_add(1);
+                files.set_now(Time { seconds: EPOCH.saturating_add(ticks), nanos: calls });
                 let words: Vec<&str> = operation.split_ascii_whitespace().collect();
-                let answer = match call(&mut files, &words) {
+                let answer = match call(&mut files, &words, EPOCH.saturating_add(ticks)) {
+                    Err(Failure::Unmeasured(sake_files::Case::NameBytes)) => {
+                        (ended, stopped) = (true, stopped.saturating_add(1));
+                        continue;
+                    }
                     Ok(answer) => answer,
                     Err(Failure::Refused(refusal)) => format!("errno {}", errno(refusal)),
                     // (知らない fcntl の命令は、置き場所が ENOTTY で断る。番号は OS の層が持つ)
@@ -231,8 +343,8 @@ mod macos {
                 }
             }
         }
-        assert_eq!(cases, 14_509);
-        assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
+        wrong.truncate(20);
+        (cases, stopped, wrong)
     }
 
     #[test]
@@ -500,7 +612,9 @@ mod macos {
                 }
                 let words: Vec<&str> = line.split_once(" = ").unwrap().0.split_ascii_whitespace().collect();
                 let before = files.clone();
-                if call(&mut files, &words).is_err() {
+                let Err(error) = call(&mut files, &words, EPOCH) else { continue };
+                // (空でないと断る rmdir は、調べるのに読んでいる)
+                if !(words[0] == "rmdir" && error == Refusal::NotEmpty.into()) {
                     refused += 1;
                     assert!(files == before, "{words:?}: {before:#?} から {files:#?}");
                 }
@@ -516,7 +630,7 @@ mod macos {
             let mut files = system(Failing { inner: room(), left });
             for words in operations {
                 let words: Vec<&str> = words.iter().map(String::as_str).collect();
-                let answer = call(&mut files, &words);
+                let answer = call(&mut files, &words, EPOCH);
                 prop_assert!(!matches!(answer, Err(Failure::Broken(_))), "{:?}: {:?}", words, answer);
                 prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
                 for path in ["a", "b", "a/b", "b/a"] {
@@ -531,7 +645,7 @@ mod macos {
             let mut files = system(room());
             for words in operations {
                 let words: Vec<&str> = words.iter().map(String::as_str).collect();
-                if let Err(Failure::Broken(what)) = call(&mut files, &words) {
+                if let Err(Failure::Broken(what)) = call(&mut files, &words, EPOCH) {
                     return Err(TestCaseError::fail(format!("{words:?}: {what}")));
                 }
                 prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
@@ -547,7 +661,7 @@ mod macos {
             let (mut live, mut ended, mut now) = (BTreeSet::from([2]), BTreeSet::new(), 2);
             for (words, name, step) in turns.into_iter().filter(|_| ready.is_ok()) {
                 let words: Vec<&str> = words.iter().map(String::as_str).collect();
-                let changed = call(&mut files, &words).map(|_| ());
+                let changed = call(&mut files, &words, EPOCH).map(|_| ());
                 let run = name.map_or(Ok(()), |name| {
                     let program = files.executable(here(name), LastLink::Follow)?;
                     files.code(&program)?;

@@ -52,16 +52,12 @@ pub enum Case {
     Flags,
     /// 知らない命令 (fcntl)。
     Command,
-    /// 標準入力から読む。
-    StandardInput,
     /// 引数で番号を渡す形 (syscall) の、レジスタに入らない六つめの引数。
     SixthArgument,
     /// 使えない最初の番地 (page zero) への操作。
     PageZero,
     /// 4 GiB より下の番地の対応づけ。
     LowAddress,
-    /// ファイルと内容を共有する対応づけ。
-    SharedFile,
     /// ページにコードの署名を付ける権限の旗。
     Signing,
     /// 実行ファイルとスタックの、ファイルの決めた上限に依る権限の変更。
@@ -112,5 +108,9 @@ impl From<Abort> for End {
 
 /// 内部の状態の誤り `what` で実行を止める `End`。
 pub(crate) const fn state(what: &'static str) -> End {
-    End::Aborted(Abort::Broken(Broken::State(what)))
+    End::Aborted(fault(what))
+}
+
+pub(crate) const fn fault(what: &'static str) -> Abort {
+    Abort::Broken(Broken::State(what))
 }

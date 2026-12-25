@@ -23,6 +23,7 @@
 #define CSPN wcscspn
 #define PBRK wcspbrk
 #define TOK wcstok
+#define ARGV_SPLIT split_units
 #define LWR _wcslwr
 #define UPR _wcsupr
 #define DUP _wcsdup
@@ -80,3 +81,14 @@
 #define ULTO_S _ultow_s
 #define I64TO_S _i64tow_s
 #define UI64TO_S _ui64tow_s
+#define SPLIT _wsplitpath
+#define SPLIT_S _wsplitpath_s
+#define MAKE _wmakepath
+#define MAKE_S _wmakepath_s
+#define LEADS(c) 0
+#define TAKE take_units
+#define TRIM trim_units
+#define APPEND_UNIT append_unit
+#define APPEND_TEXT append_unit_text
+#define ENDS_APART units_end_apart
+#define COMPOSE compose_units

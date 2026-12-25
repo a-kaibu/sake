@@ -6,7 +6,6 @@
 
 mod adapter;
 mod bind;
-mod bits;
 mod block;
 mod buffer;
 pub mod cases;
@@ -17,6 +16,7 @@ use sake_save::Save;
 use sake_shader::validate as code;
 mod constants;
 mod copy;
+mod cube;
 mod declaration;
 mod depth;
 mod device;
@@ -52,7 +52,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
-use sake_ddraw::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 
 /// d3d9.dll の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -77,7 +77,7 @@ pub struct D3d9 {
 sake::win::leaf::leaf!(D3d9, D3d9, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d9/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 3] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &factory::APIS,
     &perf::APIS,
     &validator::APIS,

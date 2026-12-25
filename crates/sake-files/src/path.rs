@@ -102,6 +102,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     pub fn stat(&mut self, path: Path<'_>, follow: bool) -> Answer<Stat> {
         let id = self.existing(path, follow)?;
+        self.tree.look(id)?;
         self.show(id)
     }
 
@@ -267,7 +268,7 @@ impl<S: Store> Files<S> {
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(Cow::Borrowed(to)),
             Body::Magic(magic) => Ok(Cow::Owned(self.tree.pointed(*magic)?)),
-            Body::File | Body::Directory(_) => Err(Refusal::Invalid.into()),
+            Body::File | Body::Directory(_) | Body::Device(_) => Err(Refusal::Invalid.into()),
         }
     }
 
@@ -318,7 +319,7 @@ impl<S: Store> Files<S> {
             }
             Manner::Linux => self.unlinked_by_linux(path)?,
         };
-        let freed = self.tree.unname(parent, &name)?;
+        let freed = self.tree.unname(parent, &name, self.rules.reading)?;
         self.discard(freed)
     }
 
@@ -328,7 +329,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 無いか、ディレクトリでないか、空でないか、消す権限が無ければ `Refusal`
     /// - 後: 名前は無い。使っているものがあれば、名前の無いまま残る @test(every_case_answers_as_macos_did)
     /// - 変える: self.store, self.tree
-    /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
+    /// - 失敗: 変えうる self.store, self.tree — 置き場所の失敗か、内部の食い違いのときと、macOS で、空でないと断った時の読んだ印だけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn remove_directory(&mut self, path: Path<'_>) -> Answer<()> {
         let (parent, name) = match self.rules.manner {
             Manner::Xnu => {
@@ -340,15 +341,18 @@ impl<S: Store> Files<S> {
                 }
                 self.tree.permit(found.parent, self.own.identity, WRITE)?;
                 // (`..` の指すディレクトリには、たどってきたディレクトリが入っている)
-                let name = named(found.last, Refusal::NotEmpty)?;
-                if !empty {
-                    return Err(Refusal::NotEmpty.into());
+                match named(found.last, Refusal::NotEmpty) {
+                    Ok(name) if empty => (found.parent, name),
+                    Ok(_) | Err(_) => {
+                        // (空かを調べるのに読んでいる)
+                        self.tree.accessed(id, self.rules.reading)?;
+                        return Err(Refusal::NotEmpty.into());
+                    }
                 }
-                (found.parent, name)
             }
             Manner::Linux => self.removed_by_linux(path)?,
         };
-        let freed = self.tree.unname(parent, &name)?;
+        let freed = self.tree.unname(parent, &name, self.rules.reading)?;
         self.discard(freed)
     }
 
@@ -394,7 +398,7 @@ impl<S: Store> Files<S> {
         self.replaceable(directory, over)?;
         // (Linux は、置き換えた名前の位置を引き継ぐ)
         let place = self.tree.directory(to.0)?.place(&to.1);
-        let freed = if over.is_some() { self.tree.unname(to.0, &to.1)? } else { None };
+        let freed = if over.is_some() { self.tree.unname(to.0, &to.1, self.rules.reading)? } else { None };
         self.tree.rename((from.0, &from.1), to, place)?;
         self.discard(freed)
     }
@@ -442,10 +446,12 @@ impl<S: Store> Files<S> {
         if directory && self.tree.within(target.parent, id)? {
             return Err(Refusal::Invalid.into());
         }
-        if target.node == Some(id) {
+        // 同じものの名前どうしなら何もしない。ただし、大文字と小文字だけが違う綴りに変えるなら、綴りを変える。
+        let respelled = source.parent == target.parent && old == new && old.spelled() != new.spelled();
+        if target.node == Some(id) && !respelled {
             return Ok(None);
         }
-        Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node }))
+        Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node.filter(|_| !respelled) }))
     }
 
     /// 根から今のディレクトリまでの名前。`/` で始まる。

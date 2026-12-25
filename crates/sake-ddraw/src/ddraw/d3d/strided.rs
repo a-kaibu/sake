@@ -1,10 +1,10 @@
 //! D3DDRAWPRIMITIVESTRIDEDDATA から、FVF の並びにした平らな頂点のバイト列を組み立てる。
 
+use sake_raster::fixed3d::fvf_stride;
 use sake_num::Clamped;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::read_in;
 use super::vb::vertex_slots;
-use super::fvf_stride;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;

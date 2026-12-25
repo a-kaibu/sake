@@ -153,11 +153,11 @@ fn get_file_attributes_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, level, out):
 }
 
 /// 開いているファイルの情報。
-struct Opened {
+pub(super) struct Opened {
     /// BY_HANDLE_FILE_INFORMATION の欄。
     fields: [u32; 13],
     /// 作った・触れた・書いた時刻。
-    times: [u64; 3],
+    pub(super) times: [u64; 3],
 }
 
 /// ハンドル `handle` の指すファイルの情報。`no_device` は NUL に無い情報を聞かれた関数の答える誤り。
@@ -170,12 +170,15 @@ struct Opened {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, WinError) -> Result<Result<Opened, WinError>, End>)]
-fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
+pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_device: WinError) -> Result<Result<Opened, WinError>, End> {
     let key = match target(ctx, api, handle)? {
         Target::File(key) => key,
         Target::Pipe(end) => {
             let pipes = &ctx.dll().pipes;
-            let (_, len) = pipes.extent(end).ok_or(state("ハンドルの指すパイプが無い"))?;
+            let len = match pipes.extent(end).ok_or(state("ハンドルの指すパイプが無い"))? {
+                (_, Ok(len)) => len,
+                (_, Err(error)) => return Ok(Err(error)),
+            };
             let number = pipes.number(end).ok_or(state("ハンドルの指すパイプが無い"))?;
             return Ok(Ok(Opened { fields: pipe_information(len, number), times: [0; 3] }));
         }
@@ -254,7 +257,7 @@ const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
 ///
 /// # 契約
 /// - 拒む: [`target`] と [`wish`] の拒むもの、パイプの端と NUL、ディレクトリの変化の通知があること (伝わる変化を測っていない)
-/// - 後: 書くために開いたファイルなら、NULL でも 0 でもない時刻を決めて TRUE (最後のエラーは変えない)。決めた触れた時刻と書いた時刻は、そのハンドルで書いても動かない。書けないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests timekeep::the_default_host_matches_windows)
+/// - 後: 属性を変えられるように開いたファイルなら、NULL でも 0 でもない時刻を決めて TRUE (最後のエラーは変えない)。決めた触れた時刻と書いた時刻は、そのハンドルで書いても動かない。属性を変えられないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests timekeep::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -277,7 +280,7 @@ fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
         Target::Pipe(_) | Target::Null => return Err(unsupported(API, Kernel32Case::SetTimeOtherHandle)),
         Target::Fail(error) => return ctx.fail(error, FALSE),
     };
-    if !ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable() {
+    if !ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.stampable() {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     refuse_watched(ctx, API, Kernel32Case::SetTimeWatched)?;

@@ -11,6 +11,8 @@ mod sixteen;
 mod stroke;
 mod trace;
 
+use std::ops::Range;
+
 use sake_cpu::exec::MemFault;
 
 use sake::end::End;
@@ -32,11 +34,12 @@ use crate::paint::area::{Reach, reach};
 use crate::paint::cover::{Cover, Strip};
 use crate::paint::ink::{Ink, shared_color};
 use crate::paint::mix::{Deep, Mixer, deep};
+use crate::paint::print::within;
 use crate::paint::sixteen::scatter_row;
 use crate::paint::stroke::stroke;
 use crate::pen::Pen;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 塗りと線の関数。
 pub static APIS: [Api; 3] = [
@@ -58,6 +61,8 @@ struct Fill<'a> {
     gamma: bool,
     /// 粗い色を散らす表の原点。
     scatter: [u32; 2],
+    /// 塗ってよい画素の [列, 行] の範囲。
+    clip: [Range<u32>; 2],
 }
 
 impl Fill<'_> {
@@ -97,7 +102,11 @@ impl Fill<'_> {
         let whole = matches!(depth, Deep::Indexed | Deep::Wide);
         let (full, lines) = self.cover.as_ref().map_or((1, 0..0), |cover| (cover.full(), cover.lines(self.plane.height)));
         for y in if whole { 0..self.plane.height } else { lines } {
-            let strip = self.cover.as_ref().map_or_else(Strip::default, |cover| cover.strip(y, self.plane.width));
+            let [across, down] = &self.clip;
+            let strip = match &self.cover {
+                Some(cover) if down.contains(&y) => cover.strip(y, self.plane.width).trimmed(across),
+                Some(_) | None => Strip::default(),
+            };
             let columns = strip.columns();
             let touched = if whole { 0..self.plane.width } else { columns.clone() };
             if touched.is_empty() {
@@ -148,12 +157,17 @@ struct Canvas {
     image: u32,
     /// 絵の幅と高さ。
     size: (u32, u32),
+    /// 描く画素の [列, 行] の範囲。
+    clip: Clip,
 }
+
+/// 描く画素の [列, 行] の範囲。無い向きは絞らない。
+pub(super) type Clip = [Option<(i64, i64)>; 2];
 
 /// 描く先 `held` の絵。
 fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics) -> Result<Result<Canvas, Status>, End> {
     let Target::Image(image) = held.target else { return Err(unsupported(api, GdiplusCase::PaintedDevice)) };
-    Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| Canvas { held, image, size: (sheet.plane.width, sheet.plane.height) }))
+    Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| Canvas { held, image, size: (sheet.plane.width, sheet.plane.height), clip: [None; 2] }))
 }
 
 /// 描く先 `canvas` の `reach` の所を、筆 `brush` で塗る。
@@ -165,25 +179,37 @@ fn canvas_of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics) -> R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Canvas, &Brush, Reach) -> Result<Reply, End>)]
 fn paint(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, brush: &Brush, reach: Reach) -> Result<Reply, End> {
+    Ok(cover_with(ctx, api, canvas, brush, reach)?.map_or_else(|raised| raised, Status::reply))
+}
+
+/// 描く先 `canvas` の `reach` の所を、筆 `brush` で塗った状態。
+///
+/// # 契約
+/// - 拒む: [`sheet::open_sheet`] と [`Ink::of`] の拒むもの、kome の失敗なら `End`
+/// - 後: [`paint`] の状態。絵を貸し出しているか画素に触れられなければその答え @test(sake::guests gdipfill::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, brush: &Brush, reach: Reach) -> Result<Result<Status, Reply>, End> {
     let cover = match reach {
-        Reach::TooLarge => return Ok(Status::ValueOverflow.reply()),
-        Reach::Outside => return Ok(Status::Ok.reply()),
+        Reach::TooLarge => return Ok(Ok(Status::ValueOverflow)),
+        Reach::Outside => return Ok(Ok(Status::Ok)),
         Reach::Touches(cover) => cover,
     };
-    let Canvas { held, image, .. } = *canvas;
+    let Canvas { held, image, size: (width, height), clip: [columns, lines] } = *canvas;
     let gamma = matches!(held.quality, 2 | 3);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
     let (plane, palette) = match sheet::open_sheet(ctx, api, image)? {
         Ok(open) => open,
-        Err(reply) => return Ok(reply),
+        Err(reply) => return Ok(Err(reply)),
     };
     let flat = matches!(ink, Ink::Even(_)) && !matches!(cover, Some(Cover::Shape(_)));
     let scatter = if flat { [0, 0] } else { held.origin };
     let (cover, done) = if matches!(ink, Ink::Void) { (None, Status::GenericError) } else { (cover, Status::Ok) };
-    let fill = Fill { plane, cover, ink: &ink, gamma, scatter };
+    let clip = [within(0, u64::from(width), columns, width), within(0, u64::from(height), lines, height)];
+    let fill = Fill { plane, cover, ink: &ink, gamma, scatter, clip };
     let mut mixer = Mixer::new(plane.format, gamma, &palette);
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| fill.run(memory, &mut mixer))?;
-    Ok(ctx.or_raise(painted).err().unwrap_or(done.reply()))
+    Ok(ctx.or_raise(painted).map(|()| done))
 }
 
 /// 筆 `brush` で、描く先 `graphics` の長方形 (x, y, 幅, 高さ) を塗る。

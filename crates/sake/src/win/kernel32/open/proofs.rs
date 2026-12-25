@@ -1,15 +1,18 @@
 //! CreateFile の扱う属性と旗 (`plain_attributes`) と、無いと測ったデバイスの名前 (`absent_device`) の性質。開いた答えと Windows 実機との照合は guest/sysmisc.c の
 //! hint.*・guest/devopen.c・guest/widefiles.c の縦断試験。
 
-use super::{plain_attributes, rights};
+use super::{obstacle_error, plain_attributes, rights, undeletable};
 use crate::svc::attributes::{Attributes, Marks};
+use crate::svc::files::Obstacle;
+use crate::win::args::AccessMask;
+use crate::win::error::WinError;
 
-/// 扱うのは 0 と、測った属性・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH だけを組み合わせた旗。
+/// 扱うのは 0 と、測った属性・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_DELETE_ON_CLOSE だけを組み合わせた旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_hint_flags() {
     let flags: u32 = kani::any();
-    assert_eq!(plain_attributes(flags), flags & !(0x39F7 | 0x0800_0000 | 0x1000_0000 | 0x4000_0000 | 0x8000_0000) == 0);
+    assert_eq!(plain_attributes(flags), flags & !(0x39F7 | 0x0800_0000 | 0x1000_0000 | 0x4000_0000 | 0x8000_0000 | 0x0400_0000 | 0x0200_0000) == 0);
     assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000) && plain_attributes(0x120) && plain_attributes(0x180) && plain_attributes(0x7) && plain_attributes(0x8000_0080) && plain_attributes(0x4000_0080));
     assert!(!plain_attributes(0x4000) && !plain_attributes(0x8) && !plain_attributes(0x200) && !plain_attributes(0x400));
 }
@@ -80,16 +83,41 @@ fn create_file_refuses_marked_files() {
     assert!(!super::refused(Some(Marks::Directory(marks)), write, how, flags));
 }
 
-/// 受け取る権利は 0x120089 (読むだけ)・0x120116 (書くだけ)・0x12019F (両方) と、GENERIC_READ・GENERIC_WRITE の 0 でない組だけ。
+/// 受け取る権利は、測った権利だけを組み合わせ、追記の権利に書く権利が付くもの。閉じると消えるなら、いつも消す権利を持つ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_rights() {
     let access: u32 = kani::any();
-    let expected = match access {
-        0x0012_0089 | 0x8000_0000 => Some((true, false)),
-        0x0012_0116 | 0x4000_0000 => Some((false, true)),
-        0xC000_0000 | 0x0012_019F => Some((true, true)),
-        _ => None,
-    };
-    assert_eq!(rights(access), expected);
+    let vanishes: bool = kani::any();
+    let has = |bits: u32| access & bits != 0;
+    let all = has(0x1000_0000);
+    let write = all || has(0x4000_0000) || has(0x2);
+    let given = rights(AccessMask(access), vanishes);
+    assert_eq!(given.is_none(), access & !0xD013_019F != 0 || (has(0x4) && !write));
+    if let Some(given) = given {
+        assert_eq!((given.read, given.write), (all || has(0x8000_0000) || has(0x1), write));
+        assert_eq!((given.delete, given.attributes), (vanishes || all || has(0x1_0000), all || has(0x4000_0000) || has(0x100)));
+    }
+}
+
+/// 開けない訳の最後のエラー。
+#[kani::proof]
+#[kani::unwind(1)]
+fn create_file_obstacles() {
+    assert!(obstacle_error(Obstacle::Sharing) == WinError::SHARING_VIOLATION);
+    assert!(obstacle_error(Obstacle::Vanishing) == WinError::ACCESS_DENIED);
+}
+
+/// 閉じると消えるファイルを読み取り専用のために拒むのは、在る読み取り専用のファイルを CREATE_NEW (1) の他で開くか、読み取り専用の属性を
+/// 渡して、無いファイルを作る (1・2・4) とき。
+#[kani::proof]
+#[kani::unwind(1)]
+fn create_file_vanishing_readonly() {
+    let (bits, flags): (u32, u32) = (kani::any(), kani::any());
+    let missing: bool = kani::any();
+    let how: u32 = kani::any();
+    kani::assume(1 <= how && how <= 5);
+    let makes = missing && (how == 1 || how == 2 || how == 4);
+    let expected = (!missing && how != 1 && bits & 1 != 0) || (makes && flags & 1 != 0);
+    assert_eq!(undeletable(Some(Marks::File(Attributes::set(bits))), missing, how, flags), expected);
 }

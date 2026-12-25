@@ -7,6 +7,7 @@
 //! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
 use sake_save::{Input, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 use std::borrow::Cow;
 
 use super::*;
@@ -145,6 +146,10 @@ impl Save for Embedded {
 
     fn load(input: Input<'_>) -> Result<Embedded, LoadError> {
         Save::load(input).map(Embedded::Loaded)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <std::rc::Rc<[u8]>>::shape(shapes)
     }
 }
 
@@ -619,7 +624,7 @@ impl Windows {
         if reason == TlsReason::ThreadAttach {
             dlls.sort_by_key(|(_, base, _)| self.core.modules.iter().find(|loaded| loaded.base == *base).map(|loaded| loaded.placed));
         }
-        let tls: Vec<(u32, u32, u32)> = match self.core.tls {
+        let tls: Vec<(u32, u32, u32)> = match self.exe_tls() {
             Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.core.image_base, 0)).collect(),
             None => Vec::new(),
         };
@@ -627,6 +632,14 @@ impl Windows {
             TlsReason::ProcessAttach | TlsReason::ThreadAttach => dlls.into_iter().chain(tls).collect(),
             TlsReason::ProcessDetach | TlsReason::ThreadDetach => dlls.into_iter().rev().chain(tls).collect(),
         })
+    }
+
+    /// 実行ファイルの TLS のディレクトリ。x64 の実行ファイルの分は、32 ビットのスレッドが写さないように x64 の側が持つ。
+    ///
+    /// # 契約
+    /// - 後: 動いている実行ファイルの TLS のディレクトリ @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests x64tls::the_default_host_matches_windows)
+    pub(in crate::win) fn exe_tls(&self) -> Option<crate::pe::Tls> {
+        self.core.tls.or(self.win64.tls)
     }
 
     /// 知らせる関数の `index` 番目が DLL の初期化の関数なら、その DLL の名前。

@@ -12,7 +12,7 @@ use crate::directory::Directory;
 use crate::name::{Name, Part, Step, parts};
 use crate::processes::Process;
 use crate::program::Program;
-use crate::shown::{Kind, Stat};
+use crate::shown::{Device, Kind, Stat};
 use crate::store::PAGE;
 use crate::times::{Time, Times, Touch};
 use crate::{Answer, Case, DirectoryLinks, Failure, Identity, Manner, NewGroup, Reading, Refusal, Rules};
@@ -61,6 +61,8 @@ pub(crate) enum Body {
     Link(Box<[u8]>),
     /// 指す先が、動いているプロセスで決まるリンク。
     Magic(Magic),
+    /// 文字の装置。
+    Device(Device),
 }
 
 /// 動いているプロセスで指す先の決まるリンク。
@@ -85,6 +87,8 @@ pub(crate) struct Node {
     holds: u64,
     /// カーネルがプロセスを見せるために作ったもの (`/proc` の下) か。知っている名前だけがあり、大きさと時刻は持たない。
     system: bool,
+    /// 読んだ時刻をまだ残していない (macOS)。
+    unnoted: bool,
 }
 
 /// たどった名前の最後の区切り。
@@ -152,7 +156,7 @@ impl Tree {
     /// 空の根のディレクトリだけの木。
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Directory::new(Tree::ROOT));
-        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, system: false };
+        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, system: false, unnoted: false };
         Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, programs: BTreeMap::new() }
     }
 
@@ -185,12 +189,31 @@ impl Tree {
     pub(crate) fn accessed(&mut self, id: NodeId, reading: Reading) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
-        node.times.note_read(now, reading);
+        match reading {
+            Reading::Deferred => node.unnoted |= Times::stored(node.times.accessed) < Times::stored(node.times.modified),
+            Reading::Relative | Reading::Always => node.times.note_read(now, reading),
+        }
+        Ok(())
+    }
+
+    /// ものの時刻。
+    pub(crate) fn times(&self, id: NodeId) -> Answer<Times> {
+        Ok(self.node(id)?.times)
+    }
+
+    /// 残していない読んだ時刻を、今の時刻で残す。
+    pub(crate) fn look(&mut self, id: NodeId) -> Answer<()> {
+        let now = self.now;
+        let node = self.node_mut(id)?;
+        if std::mem::take(&mut node.unnoted) {
+            node.times.accessed = now;
+        }
         Ok(())
     }
 
     /// 内容を変えたことを残す。
     pub(crate) fn written(&mut self, id: NodeId) -> Answer<()> {
+        self.look(id)?;
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
         node.times.note_write(now);
@@ -199,16 +222,22 @@ impl Tree {
 
     /// 状態を変えたことを残す。
     fn altered(&mut self, id: NodeId) -> Answer<()> {
+        self.look(id)?;
         let now = self.now;
         self.node_mut(id)?.times.changed = now;
         Ok(())
     }
 
     /// 時刻を頼まれた値にする。
-    pub(crate) fn touch(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
+    pub(crate) fn touch(&mut self, id: NodeId, touch: Touch, reading: Reading) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
+        node.unnoted = false;
         node.times.touch(touch, now);
+        // (macOS は、作る前に変えたことになるものを、その時に作ったことにする)
+        if reading == Reading::Deferred && Times::stored(node.times.modified) < Times::stored(node.times.born) {
+            node.times.born = node.times.modified;
+        }
         Ok(())
     }
 
@@ -216,15 +245,15 @@ impl Tree {
     pub(crate) fn directory(&self, id: NodeId) -> Answer<&Directory> {
         match &self.node(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) => Err(Refusal::NotDirectory.into()),
         }
     }
 
     /// 番号のディレクトリの中身を変えるために借りる。
-    fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
+    pub(crate) fn directory_mut(&mut self, id: NodeId) -> Answer<&mut Directory> {
         match &mut self.node_mut(id)?.body {
             Body::Directory(directory) => Ok(directory),
-            Body::File | Body::Link(_) | Body::Magic(_) => Err(Refusal::NotDirectory.into()),
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) => Err(Refusal::NotDirectory.into()),
         }
     }
 
@@ -239,6 +268,7 @@ impl Tree {
             Body::File => Kind::File,
             Body::Directory(_) => Kind::Directory,
             Body::Link(_) | Body::Magic(_) => Kind::Link,
+            Body::Device(device) => Kind::Device(device),
         })
     }
 
@@ -306,7 +336,7 @@ impl Tree {
                         // (指すのは、いつも普通のファイル)
                         return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
-                    Body::File | Body::Directory(_) => None,
+                    Body::File | Body::Directory(_) | Body::Device(_) => None,
                 }
             } else {
                 None
@@ -356,7 +386,7 @@ impl Tree {
             NewGroup::OfCreator => (parent.owner.group, match body {
                 NewBody::Directory => mode | SET_GROUP,
                 NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.group => mode & !SET_GROUP,
-                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) => mode,
+                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) => mode,
             }),
         };
         self.permit(at.parent, who, WRITE)?;
@@ -374,12 +404,13 @@ impl Tree {
             NewBody::File => Body::File,
             NewBody::Link(to) => Body::Link(to),
             NewBody::Magic(magic) => Body::Magic(magic),
+            NewBody::Device(device) => Body::Device(device),
             NewBody::Directory => {
                 self.hold(at);
                 Body::Directory(Directory::new(at))
             }
         };
-        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, system: false });
+        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, system: false, unnoted: false });
         self.written(at)?;
         let parent = self.directory_mut(at)?;
         parent.insert(name, id, None);
@@ -438,7 +469,7 @@ impl Tree {
         }
         let collected = match &node.body {
             Body::File => Collected::File,
-            Body::Link(_) | Body::Magic(_) => Collected::Nothing,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) => Collected::Nothing,
             Body::Directory(directory) => Collected::Directory { parent: directory.parent },
         };
         self.nodes.remove(&id);
@@ -473,7 +504,7 @@ impl Tree {
         let node = self.node(id)?;
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
-            Body::File | Body::Magic(_) => (node.names, content),
+            Body::File | Body::Magic(_) | Body::Device(_) => (node.names, content),
             Body::Link(to) => {
                 if to.len() > rules.link_inline {
                     held = LINK_PAGE;
@@ -550,6 +581,8 @@ pub(crate) enum NewBody {
     Link(Box<[u8]>),
     /// 指す先が、動いているプロセスで決まるリンク。
     Magic(Magic),
+    /// 文字の装置。
+    Device(Device),
 }
 
 /// 放したもの。

@@ -3,6 +3,7 @@
 //! 土台は、どの DLL の続きかだけを知っていて、中身は gdi32 だけが読む ([`sake::win::leaf`])。
 
 use sake_save::Save;
+use sake_save::shape::{Shape, Shapes};
 
 use super::Gdi;
 use sake::end::End;
@@ -16,7 +17,7 @@ use sake::win::leaf::{Continues, Continuing, Hooks, Leaf, Proceed, Reads, enter,
 /// 続きとファイルの読み込みを gdi32 に渡す定め。
 pub static LEAF: Leaf = Leaf {
     dll: Dll::Gdi32,
-    tables: &super::TABLES,
+    tables: super::TABLES,
     entries: &[],
     reads: Some(Reads {
         settled: |loans, process, at, finished| super::text::fontfile::settled(&mut enter(loans, process, at)?, finished.io, finished.file, finished.outcome, finished.data),
@@ -31,6 +32,12 @@ pub static LEAF: Leaf = Leaf {
     hooks: Hooks::NONE,
     continues: Some(Proceed::of::<Gdi>()),
 };
+
+/// 書いた続きの形。
+#[must_use]
+pub fn next_shape(shapes: &Shapes) -> Option<Shape> {
+    sake::win::leaf::next_shape::<Gdi>(shapes)
+}
 
 impl Continuing for Gdi {
     const DLL: Dll = Dll::Gdi32;

@@ -130,6 +130,40 @@ impl Decimal {
         Some(Decimal { negative: sign != 0, scale, value: (u128::from(high) << 64) | (u128::from(middle) << 32) | u128::from(low) })
     }
 
+    /// 比べるために読んだ、VARIANT の四語の DECIMAL。
+    ///
+    /// # 契約
+    /// - 拒む: 桁の数が 28 を超えれば `None`
+    /// - 後: 符号は印のバイトの一番上のビットだけで決まり、他は [`Decimal::read`] と同じ @kani(oleaut_decimal_words)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (欄を読むだけ)
+    #[must_use]
+    pub fn compared([head, high, low, middle]: [u32; 4]) -> Option<Decimal> {
+        Decimal::read([head & 0x80FF_FFFF, high, low, middle])
+    }
+
+    /// 値の順。
+    ///
+    /// # 契約
+    /// - 後: 桁の数によらず値で比べ、0 は符号が違っても等しい @test(sake::guests varcmp::the_default_host_matches_windows) @test(sake::guests varcmpedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[must_use]
+    pub fn order(&self, other: &Decimal) -> core::cmp::Ordering {
+        let parts = |of: &Decimal| {
+            let by = ten(of.scale);
+            let rest = of.value.checked_rem(by).unwrap_or(0).saturating_mul(ten(PLACES.saturating_sub(of.scale)));
+            (of.value.checked_div(by).unwrap_or(0), rest)
+        };
+        let size = parts(self).cmp(&parts(other));
+        match (self.negative && self.value != 0, other.negative && other.value != 0) {
+            (false, false) => size,
+            (true, true) => size.reverse(),
+            (true, false) => core::cmp::Ordering::Less,
+            (false, true) => core::cmp::Ordering::Greater,
+        }
+    }
+
     /// VARIANT の四語。下の 16 ビットは種類 `kind`。
     ///
     /// # 契約

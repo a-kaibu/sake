@@ -301,6 +301,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-gdi32",
+ "sake-num",
  "sake-save",
  "sake-user32",
 ]
@@ -355,13 +356,24 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
- "sake-ddraw",
+ "sake-d3d9-core",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shader",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-d3d9-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
+ "sake-raster",
+ "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -483,10 +495,21 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-gdiplus-rules",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-vector",
+]
+
+[[package]]
+name = "sake-gdiplus-rules"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
+ "sake-save",
  "sake-vector",
 ]
 
@@ -565,6 +588,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-save",
+ "sake-xaudio2-core",
 ]
 
 [[package]]
@@ -642,6 +666,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-ordered"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
 name = "sake-pe"
 version = "0.1.0"
 dependencies = [
@@ -683,6 +714,7 @@ version = "0.1.0"
 dependencies = [
  "kome",
  "sake-num",
+ "sake-ordered",
  "sake-save-macros",
 ]
 
@@ -876,6 +908,15 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+ "sake-save",
+]
+
+[[package]]
+name = "sake-xaudio2-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
  "sake-save",
 ]
 

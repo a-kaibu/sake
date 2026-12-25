@@ -45,7 +45,7 @@ process_globals = []
 
 [component.sake-save]
 about = "どこでも保存の形式。状態の型を、ホストにも sake の版にも依らないバイト列にして読み戻す。何の状態かは知らない"
-dependencies = ["sake-num", "sake-save-macros"]
+dependencies = ["sake-num", "sake-ordered", "sake-save-macros"]
 optional = ["kome"]
 unsafe = false
 host_io = []
@@ -66,6 +66,16 @@ process_globals = []
 
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-ordered]
+about = "鍵の順に並ぶ対応表と集合。標準の BTreeMap・BTreeSet と同じ答えで、型ごとに作られる Wasm のコードが小さい"
 dependencies = ["flux-rs"]
 unsafe = false
 host_io = []
@@ -306,7 +316,7 @@ process_globals = []
 
 [component.sake-xaudio2-core]
 about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・行列の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-raster", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -340,7 +350,17 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-gdiplus-rules]
+about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
+dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-vector"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -349,8 +369,19 @@ thread_locals = []
 process_globals = []
 
 [component.sake-ddraw]
-about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) と、Direct3D 8・9 と共通の決まり"
+about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
 dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "sake-save", "zerocopy", "sake-user32", "sake-gdi32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-d3d9-core]
+about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-tablegen"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -360,7 +391,7 @@ process_globals = []
 
 [component.sake-d3d9]
 about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
-dependencies = ["flux-rs", "kome", "sake", "sake-ddraw", "sake-raster", "sake-shader", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-d3d9-core", "sake-raster", "sake-shader", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -400,7 +431,7 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -460,7 +491,7 @@ process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -580,7 +611,7 @@ process_globals = []
 
 [component.sake-unit-macros]
 about = "sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う"
-dependencies = []
+dependencies = ["syn3"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -612,9 +643,9 @@ process_globals = []
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
 dependencies = ["flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof", "sake-windows"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/linux/input.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
-real_time = ["src/linux/input.rs"]
+real_time = ["src/input.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
@@ -725,7 +756,7 @@ process_globals = []
 
 [component.sake-ci]
 about = "検査を選んで走らせる開発の道具: 変更に関わる試験・証明・篩型・実機の照合と CI のジョブの選び方、性能のゲート、kikizake の記録との照合、配る wasm、機械のフォント、試験の通る関数の表、ビルドの途中結果の引き継ぎ"
-dependencies = ["sake-guestbuild", "serde", "serde_json", "sha2", "toml"]
+dependencies = ["sake-guestbuild", "sake-save", "serde", "serde_json", "sha2", "toml"]
 unsafe = false
 host_io = ["src/bench.rs", "src/build.rs", "src/fonts.rs", "src/git.rs", "src/kikizake.rs", "src/main.rs", "src/run.rs", "src/scope.rs", "src/ship.rs", "src/trace.rs"]
 io_paths = []

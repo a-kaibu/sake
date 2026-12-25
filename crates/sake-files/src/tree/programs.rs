@@ -130,8 +130,8 @@ impl Tree {
         let (shown, number, program) = (name(b"proc")?, name(&process.name())?, name(b"exe")?);
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
-        self.unname(own, &program)?;
-        self.unname(all, &number)?;
+        self.unname(own, &program, rules.reading)?;
+        self.unname(all, &number, rules.reading)?;
         Ok(())
     }
 }

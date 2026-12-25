@@ -12,7 +12,7 @@ use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdiplus;
-use crate::font::Font;
+use crate::font::{BOLD, Font, ITALIC, STRIKEOUT, UNDERLINE};
 use crate::font::family::{Family, installed_collection, machine_family, machine_of};
 use crate::font::machine::{Found, Machine, Selected};
 use crate::graphics::Graphics;
@@ -20,18 +20,10 @@ use crate::graphics::page::DOTS;
 use crate::needs;
 use crate::objects;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 use sake::win::kernel32::codepage::wide;
 use sake::win::kernel32::path::encode_units;
 
-/// 太字 (FontStyleBold)。
-const BOLD: u32 = 1;
-/// 斜体 (FontStyleItalic)。
-const ITALIC: u32 = 2;
-/// 下線 (FontStyleUnderline)。
-const UNDERLINE: u32 = 4;
-/// 取り消し線 (FontStyleStrikeout)。
-const STRIKEOUT: u32 = 8;
 /// 普通の太さ (FW_NORMAL)。
 const NORMAL_WEIGHT: u32 = 400;
 /// 太字の太さ (FW_BOLD)。

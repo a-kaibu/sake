@@ -18,10 +18,14 @@ pub enum Kind {
     Unreserved,
     /// 下へ伸びるスタック。
     Stack,
-    /// 一度に置いたもの (実行ファイルの区画、共有のマッピング)。番号の同じ所だけが続きになる。
+    /// 一度に置いたもの (実行ファイルの区画)。番号の同じ所だけが続きになる。
     Object(u32),
+    /// 写したプロセス (fork) と同じ内容を分け合う所。番号の同じ所だけが続きになる。
+    Shared(u32),
     /// 使われているが、触れても内容の無い所 (終わりより先に対応づけたファイルのページ)。番号の同じ所だけが続きになる。
     Absent(u32),
+    /// 触れたときに OS の層が内容を置く所 (共有するファイルのページ)。番号の同じ所だけが続きになる。
+    Shown(u32),
 }
 
 /// 使われている範囲 (終わりは含まない)。
@@ -53,7 +57,7 @@ impl Area {
     pub const fn guarded_start(&self, gap: u64) -> u64 {
         match self.kind {
             Kind::Stack => self.start.saturating_sub(gap),
-            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) => self.start,
+            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) => self.start,
         }
     }
 }

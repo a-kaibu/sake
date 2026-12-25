@@ -3,7 +3,7 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
-use kome::{Access, Prot, Resource};
+use kome::{Instant, Access, Prot, Resource};
 use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
@@ -73,6 +73,17 @@ pub enum Direction {
     Write,
     /// 中身のあるファイルかディレクトリか、ゲストの作ったパイプ。
     File,
+    /// 装置 (`/dev` の下)。`zero` なら、無名の対応づけと同じものになる。
+    Device {
+        /// `/dev/zero` か。
+        zero: bool,
+        /// 読めるように開いたか。
+        reads: bool,
+        /// 書けるように開いたか。
+        writes: bool,
+        /// 始めの位置が 0 でないか。
+        shifted: bool,
+    },
 }
 
 /// ゲストへ返る失敗か、実行を止める理由。
@@ -86,6 +97,21 @@ pub enum Failure {
     End(End),
     /// システムコールの送ったシグナルで終わる。
     Killed(Signal),
+    /// 他のプロセスが進むまで、システムコールは終わらない。
+    Waits(Waits),
+}
+
+/// 途中で待つシステムコール。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waits {
+    /// どのプロセスも進めず、時刻も入力も待たないときに、実行を止める扱わない使い方。
+    pub case: Case,
+    /// 待つ前に写し終えた長さ。続きはここから。
+    pub done: u64,
+    /// この時刻になれば、呼び出しは終わる。
+    pub until: Option<Instant>,
+    /// 標準入力に届くのを待っている。
+    pub input: bool,
 }
 
 impl From<Errno> for Failure {
@@ -121,7 +147,7 @@ pub struct Layout {
     abi: Abi,
     /// 使われている所。
     areas: Areas,
-    /// 次に置くものの番号 ([`Kind::Object`])。
+    /// 次に置くものの番号 ([`Kind::Object`] と [`Kind::Shared`])。
     objects: u32,
     /// 使われている範囲の数の上限 (vm.max_map_count)。
     area_limit: usize,
@@ -186,6 +212,11 @@ impl Growth for Stretch {
         areas.extend_down(area.start, to);
         true
     }
+
+    /// 内容を置く所は無い。
+    fn fill<R: Region>(&mut self, _: &mut Space<R>, _: Area, _: u64, _: Access) -> Result<bool, Abort> {
+        Ok(false)
+    }
 }
 
 impl Layout {
@@ -206,14 +237,33 @@ impl Layout {
     }
 
     /// 新しく置くものの番号。
-    const fn object(&mut self) -> Kind {
-        let object = self.objects;
-        self.objects = object.wrapping_add(1);
-        Kind::Object(object)
+    const fn number(&mut self) -> u32 {
+        let number = self.objects;
+        self.objects = number.wrapping_add(1);
+        number
+    }
+
+    /// `at` が、写したプロセスと内容を分け合う所にあるか。
+    pub(crate) fn is_shared(&self, at: u64) -> bool {
+        self.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Shared(_)))
     }
 }
 
 impl<R: Region> ProcessMemory<'_, R> {
+    /// 分け合う所の全てに内容を置く。写す前に呼べば、写した後に初めて触れるページも同じ内容になる。
+    ///
+    /// # 契約
+    /// - 拒む: 資源の上限と kome の失敗なら `End`
+    /// - 後: 分け合う所の全てに内容がある @test(processes_behave_like_linux)
+    /// - 変える: self.space
+    /// - 失敗: 変えうる self.space — 前の部分を置いた後で止まる
+    pub(crate) fn fill_shared(&mut self) -> Result<(), End> {
+        for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(_))) {
+            self.space.fill(area.start, area.end, area.prot)?;
+        }
+        Ok(())
+    }
+
     /// 空のアドレス空間に、イメージの区画 `segments` を置く。
     ///
     /// # 契約
@@ -234,7 +284,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let prot = if self.layout.read_executes && segment.prot.allows(Access::Read) { segment.prot.with(Access::Execute) } else { segment.prot };
         if start < middle {
             self.space.place(start, middle, prot, &segment.contents)?.map_err(Abort::Limit)?;
-            let kind = self.layout.object();
+            let kind = Kind::Object(self.layout.number());
             self.layout.areas.insert(Area { start, end: middle, prot, kind });
         }
         if middle < end {
@@ -421,7 +471,21 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u32, u32, Option<Direction>) -> Result<u64, Failure>)]
     pub fn map(&mut self, hint: u64, len: u64, bits: u32, flags: u32, file: Option<Direction>) -> Result<u64, Failure> {
-        let anonymous = flags & MAP_ANONYMOUS != 0;
+        let mut anonymous = flags & MAP_ANONYMOUS != 0;
+        if let Some(Direction::Device { zero, reads, writes, shifted }) = file && !anonymous {
+            if !reads || (flags & MAP_TYPE == MAP_SHARED && bits & PROT_WRITE != 0 && !writes) {
+                return Err(Errno::Access.into());
+            }
+            if !zero {
+                return Err(Errno::NoDevice.into());
+            }
+            // (実行できる対応づけは、装置の置かれた所の設定による)
+            // (分け合う対応づけは、指した位置から先が無いと読めないので、位置を指すものは扱わない)
+            if bits & PROT_EXEC != 0 || (shifted && flags & MAP_TYPE == MAP_SHARED) {
+                return Err(Failure::Unsupported(Case::FileMapping));
+            }
+            anonymous = true;
+        }
         if !anonymous && file.is_none() {
             return Err(Errno::BadDescriptor.into());
         }
@@ -471,7 +535,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.remove(start, end)?;
         }
         let kind = match kind {
-            MAP_SHARED => self.layout.object(),
+            MAP_SHARED => Kind::Shared(self.layout.number()),
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };
@@ -560,7 +624,7 @@ impl<R: Region> ProcessMemory<'_, R> {
                 Ok(()) => {}
                 Err(Failure::Errno(_)) => return Ok(now),
                 Err(Failure::End(end)) => return Err(end),
-                Err(Failure::Unsupported(_) | Failure::Killed(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
+                Err(Failure::Unsupported(_) | Failure::Killed(_) | Failure::Waits(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
             }
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);
@@ -590,7 +654,8 @@ const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
             Direction::Write => Failure::Errno(Errno::Access),
             Direction::Read if kind == MAP_SHARED && bits & PROT_WRITE != 0 => Failure::Errno(Errno::Access),
             Direction::Read => Failure::Errno(Errno::NoDevice),
-            Direction::File => Failure::Unsupported(Case::FileMapping),
+            // (装置は、呼ぶ前に分けてある)
+            Direction::File | Direction::Device { .. } => Failure::Unsupported(Case::FileMapping),
         },
         _ => Failure::Errno(Errno::Invalid),
     }

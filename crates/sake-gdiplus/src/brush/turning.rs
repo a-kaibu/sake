@@ -8,7 +8,7 @@ use crate::Gdiplus;
 use crate::brush::kind::{Kind, change_kind, held_kind};
 use crate::matrix::{Matrix, Order};
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 行列を持つ筆の種類。
 pub(super) trait Turning: Kind {

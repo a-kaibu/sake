@@ -219,9 +219,15 @@ impl Windows {
         if dir.callbacks == 0 {
             return Ok(found);
         }
+        let word = self.word();
         for index in 0..MAX_TLS_CALLBACKS {
-            let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(4));
-            let callback = abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map_err(|_| state("TLS の関数の表を読めない"))?;
+            let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(word.len()));
+            // 表の欄は番地の幅の語。x64 のイメージも 4 GiB より下に置くので、番地は 32 ビットに収まる。
+            let callback = match word {
+                Word::Narrow => abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map(u64::from),
+                Word::Wide => abi::read_value::<u64>(self.core.process, env, at).or_fault()?,
+            };
+            let callback = u32::try_from(callback.map_err(|_| state("TLS の関数の表を読めない"))?).map_err(|_| state("4 GiB より上の TLS の関数"))?;
             if callback == 0 {
                 return Ok(found);
             }
@@ -273,7 +279,7 @@ impl Windows {
         match (after, reason) {
             (After::Start, TlsReason::ProcessAttach | TlsReason::ThreadAttach) => {
                 self.loader_leave(env, thread)?;
-                Ok(super::kernel32::apc::started(&mut self.own.kernel32.apcs, thread))
+                Ok(super::kernel32::apc::started((&mut self.own.kernel32, &mut self.core, env), thread))
             }
             (After::Exit(code), TlsReason::ProcessDetach) => {
                 env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;

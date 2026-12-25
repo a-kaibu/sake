@@ -4,6 +4,7 @@
 //! 借りる道 ([`DllState`]) ができる。
 
 use sake_save::{Input, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 
 use super::api::Api;
 use super::ctx::{Borrowed, DllState, Within};
@@ -40,7 +41,7 @@ macro_rules! dlls {
             /// 本体の DLL の関数の表 (`win/<DLL>/mod.rs` の `TABLES`)。葉の DLL なら `None`。どちらの表も [`super::leaf::Shelf`] で引く。
             pub(in crate::win) fn within(self) -> Option<&'static [&'static [Api]]> {
                 match self {
-                    $(Dll::$own => Some(&$own_at::TABLES),)*
+                    $(Dll::$own => Some($own_at::TABLES),)*
                     $(Dll::$leaf => None,)*
                 }
             }
@@ -93,6 +94,10 @@ impl Save for Dll {
     fn load(input: Input<'_>) -> Result<Dll, LoadError> {
         let name = String::load(input)?;
         Dll::ALL.iter().copied().find(|dll| dll.name() == name).ok_or(LoadError::Newer)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        String::shape(shapes)
     }
 }
 

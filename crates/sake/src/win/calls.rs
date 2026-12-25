@@ -28,7 +28,8 @@ pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
 /// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる
-pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
+#[must_use]
+pub const fn time_stamp_count(now: kome::Instant) -> u64 {
     now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
 }
 
@@ -197,7 +198,7 @@ impl Windows {
         let at = api::At { thread, eip: frame.ret };
         let entered = api::At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
         match pending {
-            Pending::Wait | Pending::Sleep | Pending::Mutex { .. } | Pending::Many | Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::FileLock { .. } => {
+            Pending::Wait | Pending::Sleep | Pending::Mutex { .. } | Pending::Many | Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
                 let reply = super::kernel32::wait::resumed(&mut ctx::Ctx::new(self, env, at), thread, pending, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
@@ -380,10 +381,11 @@ impl Windows {
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
             super::kernel32::mutex::left_waiting(&mut self.own.kernel32, key)?;
         }
+        let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::waitmany::forget(&mut self.own.kernel32, thread)?;
         self.own.kernel32.apcs.forget(thread);
+        self.own.kernel32.waitables.thread_ended(&mut self.core.cycles, env.kernel, thread, (self.core.process, alive))?;
         let parked = self.own.kernel32.parking.forget(thread);
-        let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         self.wide_exited(env, thread, alive)?;
         super::kernel32::pipe::thread_exited(&mut self.own.kernel32, env, thread)?;
         super::kernel32::lockex::thread_exited(&mut self.own.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
@@ -516,6 +518,9 @@ impl Windows {
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.close_shared_at_exit(env)?;
         self.core.handles.clear();
+        for path in self.core.files.exit(env.host) {
+            kernel32::notify::removed(&mut self.core, env, &path, kernel32::look::Kind::File)?;
+        }
         self.release_host(loans, env);
         self.core.records.clear();
         self.own.kernel32.allocations.clear();

@@ -4,19 +4,12 @@
  */
 #include "out.h"
 
-typedef struct {
-    SIZE_T internal[2];
-    DWORD offset[2];
-    HANDLE event;
-} OVERLAPPED;
-
 IMPORT int WINAPI lstrlenA(LPCSTR text);
 IMPORT void WINAPI GetNativeSystemInfo(LPVOID info);
 
 void entry(void) {
     const char *command = GetCommandLineA();
     volatile DWORD none = 0;
-    DWORD done = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     switch (command[length(command) - 1]) {
     case 'u': {
@@ -27,16 +20,11 @@ void entry(void) {
     case 'l':
         VirtualAlloc(NULL, 0x140000000ull, MEM_RESERVE, PAGE_READWRITE);
         break;
-    case 'k': {
-        OVERLAPPED request = {{0, 0}, {0, 0}, NULL};
-        WriteFile(out, "x", 1, &done, &request);
-        break;
-    }
     case 'r':
-        done = *(volatile DWORD *)0x10;
+        (void)*(volatile DWORD *)0x10;
         break;
     case 'h':
-        done = *(volatile DWORD *)0x100000010ull;
+        (void)*(volatile DWORD *)0x100000010ull;
         break;
     case 's':
         __asm__("syscall" : : : "rcx", "r11");

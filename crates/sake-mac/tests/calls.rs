@@ -17,6 +17,7 @@ mod calls {
     use sake_guestmem::region::VecRegion;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_mac::calls::Service;
+    use sake_mac::input::Whole;
     use sake_mac::end::{Case, End, Unsupported};
     use sake_mac::mman::{Layout, ProcessMemory};
     use sake_process::abort::Abort;
@@ -34,7 +35,7 @@ mod calls {
     ];
 
     /// 操作の名前・番号・引数の種類 (i 数、s 名前、b 書くバイト列、o 読む場所)。
-    const CALLS: [(&str, u32, &str); 25] = [
+    const CALLS: [(&str, u32, &str); 26] = [
         ("read", 3, "io"),
         ("write", 4, "ib"),
         ("open", 5, "sii"),
@@ -51,6 +52,7 @@ mod calls {
         ("umask", 60, "i"),
         ("dup2", 90, "ii"),
         ("fcntl", 92, "iii"),
+        ("fsync", 95, "i"),
         ("rename", 128, "ss"),
         ("mkdir", 136, "si"),
         ("rmdir", 137, "s"),
@@ -89,22 +91,23 @@ mod calls {
         memory: Empty,
         files: Files<InMemory>,
         host: FakeHost,
+        input: Whole<'static>,
     }
 
     impl Guest {
         fn new() -> Guest {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT), files: files(), host: FakeHost::new(Behavior::default()), input: Whole(b"abcdef") };
             assert_eq!(guest.call(197, &[DATA, SIZE, 3, 0x1012, u64::MAX, 0]), Ok(Ok((DATA, 0))));
             guest
         }
 
         fn put(&mut self, at: u64, data: &[u8]) {
-            assert_eq!(self.memory.view().copy_out(at, data), Ok(data.len()));
+            assert_eq!(self.memory.view().copy_out(&mut self.files, at, data), Ok(data.len()));
         }
 
         fn get(&mut self, at: u64, size: usize) -> Vec<u8> {
             let mut out = vec![0; size];
-            assert_eq!(self.memory.view().copy_in(at, &mut out), Ok(size));
+            assert_eq!(self.memory.view().copy_in(&mut self.files, at, &mut out), Ok(size));
             out
         }
 
@@ -115,10 +118,20 @@ mod calls {
             for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].into_iter().zip(arguments) {
                 cpu.set_reg(reg, *value);
             }
-            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host }.call(&mut cpu)?;
+            let outcome = Service { memory: self.memory.view(), files: &mut self.files, host: &mut self.host, input: &mut self.input }.call(&mut cpu)?;
             assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
             let (first, second) = (cpu.reg(Reg::Rax), cpu.reg(Reg::Rdx));
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
+        }
+
+        /// ファイル `name` (一文字) を作り、"hello" を書いた客。記述子は 3。"hello" は `DATA + 0x100` にも残る。
+        fn with_hello(name: u8, mode: u64) -> Guest {
+            let mut guest = Guest::new();
+            guest.put(DATA, &[name, 0]);
+            guest.put(DATA + 0x100, b"hello");
+            assert_eq!(guest.call(5, &[DATA, 0x202, mode]), Ok(Ok((3, 0))));
+            assert_eq!(guest.call(4, &[3, DATA + 0x100, 5]), Ok(Ok((5, 0))));
+            guest
         }
 
         /// 列の一行を行い、macOS の答えの書き方にする。
@@ -231,11 +244,11 @@ mod calls {
         /// ページの見え方: 読めるか、書けるかと、先頭のバイト。書けるページには最後のバイトを書いて戻す。
         fn page(&mut self, at: u64) -> String {
             let (mut first, mut last, end) = ([0], [0], at | 0xFFF);
-            if self.memory.view().copy_in(at, &mut first) != Ok(1) {
+            if self.memory.view().copy_in(&mut self.files, at, &mut first) != Ok(1) {
                 return "-".to_owned();
             }
-            assert_eq!(self.memory.view().copy_in(end, &mut last), Ok(1));
-            let kind = if self.memory.view().copy_out(end, &last) == Ok(1) { 'w' } else { 'r' };
+            assert_eq!(self.memory.view().copy_in(&mut self.files, end, &mut last), Ok(1));
+            let kind = if self.memory.view().copy_out(&mut self.files, end, &last) == Ok(1) { 'w' } else { 'r' };
             format!("{kind}{}", first[0])
         }
     }
@@ -265,8 +278,8 @@ mod calls {
             }
         }
         assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
-        // 他は、ファイルとの共有かコードの署名に当たる所まで比べた
-        assert_eq!((whole, stopped), (1397, BTreeMap::from([("Use(197, SharedFile)".to_owned(), 1043), ("Use(74, Signing)".to_owned(), 4)])));
+        // 他は、コードの署名に当たる所まで比べた
+        assert_eq!((whole, stopped), (2438, BTreeMap::from([("Use(74, Signing)".to_owned(), 6)])));
     }
 
     #[test]
@@ -277,13 +290,12 @@ mod calls {
         // 引数で番号を渡す形でも同じ番号
         assert_eq!(guest.call(0, &[999]), Err(End::Unsupported(Unsupported::Call(0x200_03E7))));
         assert_eq!(guest.call(0, &[60, 0o77]), Ok(Ok((0o22, 0))));
-        assert_eq!(guest.call(3, &[0, OUT, 1]), Err(End::Unsupported(Unsupported::Use(3, Case::StandardInput))));
         assert_eq!(guest.call(5, &[DATA, 0x10]), Err(End::Unsupported(Unsupported::Use(5, Case::Flags))));
         assert_eq!(guest.call(12, &[0]), Err(End::Unsupported(Unsupported::Use(12, Case::Address))));
         // 種類の違う呼び出し (Mach)
         let mut cpu = Cpu::new(0);
         cpu.set_reg(Reg::Rax, 0x100_001A);
-        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu);
+        let end = Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input }.call(&mut cpu);
         assert_eq!(end, Err(End::Unsupported(Unsupported::Call(0x100_001A))));
     }
 
@@ -314,7 +326,7 @@ mod calls {
             cpu.set_reg(Reg::Rax, number);
             cpu.set_reg(Reg::Rdi, 60);
             cpu.flags = Flags::from_bits(Flags::DF | Flags::ZF | Flags::CF);
-            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host }.call(&mut cpu).unwrap();
+            Service { memory: guest.memory.view(), files: &mut guest.files, host: &mut guest.host, input: &mut guest.input }.call(&mut cpu).unwrap();
             assert_eq!(cpu.flags, Flags::from_bits(Flags::DF | Flags::ZF | carry));
         }
     }
@@ -354,16 +366,16 @@ mod calls {
     fn memory_out_of_resources_stops() {
         let stopped = End::Aborted(Abort::Limit(Resource::Mappings));
         for limit in 1..6 {
-            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()) };
+            let mut guest = Guest { memory: Empty::new(Limits::DEFAULT.with_mappings(limit)), files: files(), host: FakeHost::new(Behavior::default()), input: Whole(b"abcdef") };
             let fixed = |at: u64, size: u64, fd: u64, flags: u64| [at, size, 3, flags, fd, 0];
             assert_eq!(guest.call(197, &fixed(DATA, 1 << 20, u64::MAX, 0x1012)), Ok(Ok((DATA, 0))));
             guest.put(DATA, b"f\0");
             assert_eq!(guest.call(5, &[DATA, 0x202, 0o600]), Ok(Ok((3, 0))));
             // 離れた所に触れるか、途中を外すか、ファイルを置くたびに、対応が一つずつ増える
             let mut ends = Vec::new();
-            ends.push(guest.memory.view().copy_out(DATA + 0x8_0000, b"x").map_err(End::from).map(|_| ()));
-            ends.push(guest.memory.view().copy_in(DATA + 0xC_0000, &mut [0]).map_err(End::from).map(|_| ()));
-            ends.push(guest.memory.view().touch(DATA + 0x4_0000, Access::Read).map(|signal| assert_eq!(signal, None)));
+            ends.push(guest.memory.view().copy_out(&mut guest.files, DATA + 0x8_0000, b"x").map_err(End::from).map(|_| ()));
+            ends.push(guest.memory.view().copy_in(&mut guest.files, DATA + 0xC_0000, &mut [0]).map_err(End::from).map(|_| ()));
+            ends.push(guest.memory.view().touch(&mut guest.files, DATA + 0x4_0000, Access::Read).map(|signal| assert_eq!(signal, None)));
             ends.push(guest.call(73, &[DATA + 0x1000, 0x1000]).map(|answer| assert_eq!(answer, Ok((0, 0)))));
             ends.push(guest.call(197, &fixed(REGION, 0x1000, 3, 0x12)).map(|answer| assert_eq!(answer, Ok((REGION, 0)))));
             // (ファイルはまだ空で、書いたときに内容を置く)
@@ -381,7 +393,7 @@ mod calls {
     fn a_protected_mapping_only_reads() {
         let mut guest = Guest::new();
         assert_eq!(guest.call(197, &[REGION, 0x1000, 3, 0x8_1012, u64::MAX, 0]), Ok(Ok((REGION, 0))));
-        assert_eq!(guest.memory.view().copy_out(REGION, b"x"), Ok(0));
+        assert_eq!(guest.memory.view().copy_out(&mut guest.files, REGION, b"x"), Ok(0));
         assert_eq!(guest.get(REGION, 1), [0]);
     }
 
@@ -396,7 +408,6 @@ mod calls {
             (197, anonymous(0x1000, 0x1002), Case::LowAddress),
             (197, anonymous(0, 0x1012), Case::LowAddress),
             (197, anonymous(0, 0x9002), Case::LowAddress),
-            (197, [0, 0x1000, 3, 1, 3, 0], Case::SharedFile),
             (73, [0, 0x1000, 0, 0, 0, 0], Case::PageZero),
             (74, [0, 0x1000, 1, 0, 0, 0], Case::PageZero),
             (65, [0, 0x1000, 0, 0, 0, 0], Case::PageZero),
@@ -407,5 +418,106 @@ mod calls {
         assert_eq!(guest.call(0, &[197, 0, 0x1000, 3, 0x1002, u64::MAX]), Err(End::Unsupported(Unsupported::Use(197, Case::SixthArgument))));
         // 番地を選ばなければ、page zero のすぐ上の空き
         assert_eq!(guest.call(197, &anonymous(0, 0x1002)), Ok(Ok((DATA + SIZE, 0))));
+    }
+
+    /// 共有する対応づけとファイルは、どちらから書いても同じ内容。記述子と名前が無くなっても対応づけは残り、終わるときに
+    /// 書いたものはファイルにある。
+    #[test]
+    fn shared_mappings_follow_the_file() {
+        const AT: u64 = DATA + 0x2_0000;
+        let mut guest = Guest::with_hello(b'f', 0o600);
+        assert_eq!(guest.call(197, &[AT, 0x1000, 3, 0x11, 3, 0]), Ok(Ok((AT, 0))));
+        assert_eq!(guest.get(AT, 6), b"hello\0");
+        // 対応づけへ書いたものは、次の読み出しが見る
+        guest.put(AT, b"HE");
+        assert_eq!(guest.call(153, &[3, OUT, 5, 0]), Ok(Ok((5, 0))));
+        assert_eq!(guest.get(OUT, 5), b"HEllo");
+        // ファイルへ書いたものは、対応づけが見る
+        assert_eq!(guest.call(154, &[3, DATA + 0x100, 5, 5]), Ok(Ok((5, 0))));
+        assert_eq!(guest.get(AT, 10), b"HEllohello");
+        assert_eq!(guest.call(6, &[3]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(10, &[DATA]), Ok(Ok((0, 0))));
+        guest.put(AT + 1, b"i");
+        assert_eq!(guest.get(AT, 3), b"Hil");
+        // 名前の無いファイルも、対応づけが終わるまで内容がある
+        assert_eq!(guest.memory.view().leave(&mut guest.files), Ok(()));
+        assert_eq!(guest.files.audit(), Ok(()));
+        assert_eq!(guest.memory.view().copy_in(&mut guest.files, AT, &mut [0]), Ok(0));
+    }
+
+    /// ディレクトリの列挙は、struct dirent の並びと、読み始めた位置と、終わりの旗を書く。
+    #[test]
+    fn a_directory_is_listed_as_dirents() {
+        let mut guest = Guest::new();
+        guest.put(DATA, b"Ab\0");
+        guest.put(DATA + 0x10, b".\0");
+        assert_eq!(guest.call(5, &[DATA, 0x201, 0o600]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(5, &[DATA + 0x10, 0, 0]), Ok(Ok((4, 0))));
+        assert_eq!(guest.call(344, &[4, OUT, 1024, OUT + 0x1000]), Ok(Ok((96, 0))));
+        // 三つ目は名前 "Ab" の普通のファイル: 番号の後に、d_seekoff 0、長さ 32、名前の長さ 2、種類 8
+        let third = guest.get(OUT + 64, 32);
+        assert_eq!(third[8..24], [0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 2, 0, 8, b'A', b'b', 0]);
+        assert_eq!(guest.get(OUT + 1020, 4), [1, 0, 0, 0]);
+        assert_eq!(guest.get(OUT + 0x1000, 8), [0; 8]);
+        assert_eq!(guest.call(344, &[3, OUT, 1024, OUT + 0x1000]), Ok(Err(22)));
+    }
+
+    /// 8 バイトの数を読む。
+    fn long(data: &[u8], at: usize) -> i64 {
+        i64::from_le_bytes(data.get(at..).unwrap().first_chunk().copied().unwrap())
+    }
+
+    /// stat64 の系は XNU の並びの struct stat を書き、utimes の系は struct timeval を読む。
+    #[test]
+    fn stat_and_times_reach_the_guest() {
+        let mut guest = Guest::with_hello(b'a', 0o640);
+        assert_eq!(guest.call(338, &[DATA, OUT]), Ok(Ok((0, 0))));
+        let stat = guest.get(OUT, 144);
+        // st_mode, st_nlink, st_uid, st_size, st_blocks, st_blksize
+        assert_eq!(stat[4..8], [0xA0, 0x81, 1, 0]);
+        assert_eq!(stat[16..20], 501_u32.to_le_bytes());
+        assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 8, 4096));
+        assert!(long(&stat, 80) > 0, "作った時刻はホストの壁時計");
+        // 読んだ時刻 -5 秒、変えた時刻 7 秒と 150 万マイクロ秒
+        let timevals: Vec<u8> = [-5_i64, 0, 7, 1_500_000].iter().flat_map(|value| value.to_le_bytes()).collect();
+        guest.put(DATA + 0x200, &timevals);
+        assert_eq!(guest.call(138, &[DATA, DATA + 0x200]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(340, &[DATA, OUT]), Ok(Ok((0, 0))));
+        let stat = guest.get(OUT, 144);
+        assert_eq!((long(&stat, 32), long(&stat, 40), long(&stat, 48), long(&stat, 56)), (-5, 0, 8, 500_000_000));
+        // 番地が 0 なら今の時刻
+        assert_eq!(guest.call(139, &[3, 0]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(339, &[3, OUT]), Ok(Ok((0, 0))));
+        assert!(long(&guest.get(OUT, 144), 48) > 8);
+        assert_eq!(guest.call(138, &[DATA, 1]), Ok(Err(14)));
+        assert_eq!(guest.call(338, &[DATA, 1]), Ok(Err(14)));
+        // パイプ: 大きさは待っている長さ、塊は PIPE_SIZE
+        assert_eq!(guest.call(42, &[]), Ok(Ok((4, 5))));
+        assert_eq!(guest.call(4, &[5, DATA + 0x100, 5]), Ok(Ok((5, 0))));
+        assert_eq!(guest.call(339, &[4, OUT]), Ok(Ok((0, 0))));
+        let stat = guest.get(OUT, 144);
+        assert_eq!(stat[4..8], [0xB0, 0x11, 0, 0]);
+        assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 1, 16384));
+        assert_eq!(guest.call(139, &[4, 0]), Ok(Err(22)));
+        assert!(guest.call(339, &[1, OUT]).is_err(), "外の口の struct stat は確かめていない");
+    }
+
+    /// 標準入力は、頼んだ長さまで、届いた順に渡す。終わりなら 0。
+    #[test]
+    fn standard_input_is_read_in_order() {
+        let mut guest = Guest::new();
+        assert_eq!(guest.call(3, &[0, OUT, 0]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(3, &[0, OUT, 4]), Ok(Ok((4, 0))));
+        assert_eq!(guest.get(OUT, 5), b"abcd\0");
+        // 写しても同じ標準入力
+        assert_eq!(guest.call(41, &[0]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(3, &[3, OUT, 16]), Ok(Ok((2, 0))));
+        assert_eq!(guest.get(OUT, 2), b"ef");
+        assert_eq!(guest.call(3, &[0, OUT, 16]), Ok(Ok((0, 0))));
+        // 読めない番地は確かめていない
+        let mut guest = Guest::new();
+        assert_eq!(guest.call(3, &[0, 1, 4]), Err(End::Unsupported(Unsupported::Use(3, Case::Address))));
+        // 書くだけの口は読めない
+        assert_eq!(guest.call(3, &[1, OUT, 4]), Ok(Err(9)));
     }
 }

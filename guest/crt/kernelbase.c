@@ -770,3 +770,11 @@ BOOL WINAPI InitOnceExecuteOnce(volatile UINT_PTR *once, ONCE_FUNCTION function,
     }
     return made;
 }
+
+#ifdef _WIN64
+/* x64 の SLIST_HEADER は 16 バイトで、32 ビットの版 (8 バイト) と形が違う。 */
+void WINAPI InitializeSListHead(unsigned long long header[2]) {
+    header[0] = 0;
+    header[1] = 0;
+}
+#endif
