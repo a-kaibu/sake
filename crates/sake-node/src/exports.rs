@@ -11,8 +11,9 @@ use std::ffi::CString;
 use sake::end::End;
 use sake::host::Clock as _;
 use sake::host::scenes::Scenes;
-use sake::run::{CodePage, ExeName, Executor, Library, MachineFont, Metered, Options, Outcome, Program, Reference, Screen, Speakers};
-use sake_windows::{run_program, run_with};
+use sake::run::{CodePage, ExeName, Executor, Library, MachineFont, Metered, Options, Outcome, Pause, Program, Reference, Screen, Slice, Speakers, Wait};
+use sake::session::{Advanced, Ended, Flow, Started};
+use sake_windows::{All, Session, run_program, run_with};
 use sake_isa::Addr64;
 use sake_jit::WideJit;
 use sake_linux::abi::Abi;
@@ -403,41 +404,138 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page
     MEMORY_CALLS.with(|calls| calls.set(0));
     HELPER_CALLS.with(|calls| calls.set(0));
     let mut host = if bench != 0 { JsHost::with_bench() } else { JsHost::default() };
-    let speakers = match speakers {
-        0 => Speakers::Virtual,
-        1 => Speakers::None,
-        _ => {
-            set_output(&format!("error speakers {speakers}\n"));
-            return u32::MAX;
-        }
-    };
-    let Some(code_page) = CodePage::from_name(&code_page.to_string()) else {
-        set_output(&format!("error codepage {code_page}\n"));
-        return u32::MAX;
-    };
-    let profile = match translate {
-        0 => None,
-        1 => Some(TargetProfile::OPTIMIZING),
-        2 => Some(TargetProfile::BASELINE),
-        _ => {
-            set_output(&format!("error translate {translate}\n"));
-            return u32::MAX;
-        }
-    };
-    let options = Options { step_limit, speakers, code_page, ..Options::default() };
+    let chosen = options(step_limit, speakers, code_page).and_then(|options| Ok((options, target(translate)?)));
+    let Some((options, profile)) = settled(chosen) else { return u32::MAX };
     let (outcome, stats) = if let Some(profile) = profile {
-        let mut translator = sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT));
+        let mut translator = translator(profile);
         let outcome = measured(&mut host, &mut translator, &exe, options, record);
         (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
     } else {
         (measured(&mut host, Reference, &exe, options, record), None)
     };
-    set_output(&report(&outcome, stats));
+    // ベンチは台本の終わり (`BENCH-END`) でホストが止める。それは成功。
+    if bench != 0 && matches!(outcome.end, End::Halted) {
+        set_output(&report(&outcome, stats));
+        return 0;
+    }
+    reported(&outcome, stats)
+}
+
+/// 結果 `outcome` の報告を出力の領域へ書き、終了コード (終了しなかったら u32::MAX) を返す。
+fn reported(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> u32 {
+    set_output(&report(outcome, stats));
     match outcome.end {
         End::Exited { code, .. } => code,
-        // ベンチは台本の終わり (`BENCH-END`) でホストが止める。それは成功。
-        End::Halted if bench != 0 => 0,
         End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Broken(_) | End::Limit(_) | End::Host(_) => u32::MAX,
+    }
+}
+
+/// 番号 `speakers` の音の装置 (0 なら仮想の装置が一つ、1 なら無い) と、番号 `code_page` の ANSI コードページの設定。
+fn options(step_limit: u64, speakers: u32, code_page: u32) -> Result<Options, String> {
+    let speakers = match speakers {
+        0 => Speakers::Virtual,
+        1 => Speakers::None,
+        _ => return Err(format!("error speakers {speakers}\n")),
+    };
+    let code_page = CodePage::from_name(&code_page.to_string()).ok_or_else(|| format!("error codepage {code_page}\n"))?;
+    Ok(Options { step_limit, speakers, code_page, ..Options::default() })
+}
+
+/// 番号 `translate` の、32 ビットの翻訳の形 (参照実行器なら `None`)。
+fn target(translate: u32) -> Result<Option<TargetProfile>, String> {
+    match translate {
+        0 => Ok(None),
+        1 => Ok(Some(TargetProfile::OPTIMIZING)),
+        2 => Ok(Some(TargetProfile::BASELINE)),
+        _ => Err(format!("error translate {translate}\n")),
+    }
+}
+
+/// 32 ビットの翻訳を、V8 で `profile` の形で動かす実行器。
+fn translator(profile: TargetProfile) -> sake_jit::Jit<JsEngine<u32>> {
+    sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT))
+}
+
+/// `session` を、命令の数が `at` に達する (その後の、最初の実行権の切れ目) まで進める。画面と音は [`JsHost`] が捨てるものなので、取り出して捨てる。
+fn advanced<X: Executor>(mut session: Session<JsHost, X>, at: u64) -> Advanced<JsHost, X, All> {
+    loop {
+        while session.output().is_some() {}
+        let steps = at.saturating_sub(session.status().steps);
+        match session.advance(Slice { steps, wait: Wait::Sleep }) {
+            Advanced::Ended(ended) => return Advanced::Ended(ended),
+            Advanced::Paused(mut paused, Pause::Budget) => {
+                while paused.output().is_some() {}
+                return Advanced::Paused(paused, Pause::Budget);
+            }
+            Advanced::Paused(paused, Pause::Backlog | Pause::Idle { .. }) => session = paused,
+        }
+    }
+}
+
+/// 入力の領域の実行ファイルを [`sake_run`] と同じく始め、`at` 個の命令を実行した所で実行の全体を保存し ([`Session::save`])、そこで止める。
+///
+/// # 契約
+/// - 後: 保存を出力の領域へ書いて 0 を返す。保存する前に終わるか、保存できないか、番号が使えなければ、理由を書いて u32::MAX を返す。入力の領域は空になる @test(a_run_saved_on_node_goes_on_in_another_process) @test(a_run_that_ends_before_the_save_is_refused_on_node)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+pub extern "C" fn sake_save(translate: u32, step_limit: u64, speakers: u32, code_page: u32, at: u64) -> u32 {
+    let exe = INPUT.with(taken);
+    let saved = options(step_limit, speakers, code_page).and_then(|options| match target(translate)? {
+        Some(profile) => saved_at(&mut translator(profile), &exe, options, at),
+        None => saved_at(Reference, &exe, options, at),
+    });
+    let Some(saved) = settled(saved) else { return u32::MAX };
+    set_output_bytes(&saved);
+    0
+}
+
+/// `exe` を `executor` で始め、`at` 個の命令を実行した所の保存。
+fn saved_at<X: Executor>(executor: X, exe: &[u8], options: Options, at: u64) -> Result<Vec<u8>, String> {
+    let ended = |ended: Ended<JsHost>| format!("error ended {:?}\n", ended.outcome.end);
+    let session = match Session::start(JsHost::default(), executor, exe, options, Flow::default()) {
+        Started::Running(session) => session,
+        Started::Ended(early) => return Err(ended(early)),
+    };
+    let mut session = match advanced(session, at) {
+        Advanced::Paused(session, _) => session,
+        Advanced::Ended(early) => return Err(ended(early)),
+    };
+    let saved = session.save().map_err(|error| format!("error save {error:?}\n"));
+    // 止めて、開いたファイルをホストへ返す。
+    drop(session.cancel());
+    saved
+}
+
+/// 入力の領域の保存 ([`sake_save`] か、他のホストの [`Session::save`]) の続きを、終わるまで動かす。`translate` は [`sake_run`] と同じ。
+///
+/// # 契約
+/// - 後: 続きを終わるまで動かし、sake_run と同じ報告 (命令の数は初めからの数) を出力の領域へ書いて終了コードを返す。開けない保存か、使えない番号なら、理由を書いて u32::MAX を返す。入力の領域は空になる @test(a_run_saved_on_node_goes_on_in_another_process) @test(a_run_that_ends_before_the_save_is_refused_on_node)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+pub extern "C" fn sake_open(translate: u32) -> u32 {
+    let saved = INPUT.with(taken);
+    MEMORY_CALLS.with(|calls| calls.set(0));
+    HELPER_CALLS.with(|calls| calls.set(0));
+    let ran = target(translate).and_then(|profile| {
+        let Some(profile) = profile else { return Ok((resumed(Reference, &saved)?, None)) };
+        let mut translator = translator(profile);
+        let outcome = resumed(&mut translator, &saved)?;
+        Ok((outcome, Some((translator.stats(), translator.blocks(), translator.bytes()))))
+    });
+    let Some((outcome, stats)) = settled(ran) else { return u32::MAX };
+    reported(&outcome, stats)
+}
+
+/// 保存 `saved` の続きを `executor` で終わるまで動かした結果。
+fn resumed<X: Executor>(executor: X, saved: &[u8]) -> Result<Outcome, String> {
+    let mut session = Session::open(JsHost::default(), executor, saved, &[], Flow::default()).map_err(|(error, _)| format!("error open {error:?}\n"))?;
+    loop {
+        match advanced(session, u64::MAX) {
+            Advanced::Paused(paused, _) => session = paused,
+            Advanced::Ended(ended) => return Ok(ended.outcome),
+        }
     }
 }
 
@@ -526,7 +624,7 @@ fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Resul
     }
     let program = Program::exe(exe).with_libraries(&libraries).with_fonts(&fonts).named(name);
     let mut host = JsHost::with_scenes(scenes);
-    let mut translator = sake_jit::Jit(Translator::new(JsEngine::new(), TargetProfile::OPTIMIZING, Limits::DEFAULT));
+    let mut translator = translator(TargetProfile::OPTIMIZING);
     let outcome = run_program(&mut host, &mut translator, program, Options { step_limit, code_page, screen, ..Options::default() });
     host.scenes().map(|scenes| scenes.report(&outcome.end, outcome.steps)).ok_or_else(|| "場面の台本が無い".to_owned())
 }

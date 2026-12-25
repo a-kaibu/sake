@@ -108,6 +108,7 @@ needless_pass_by_value = "allow"
 large_types_passed_by_value = "allow"
 
 [dev-dependencies]
+kome.workspace = true
 sake.workspace = true
 sake-windows.workspace = true
 sake-host-native.workspace = true
