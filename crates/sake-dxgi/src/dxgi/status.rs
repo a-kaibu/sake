@@ -4,9 +4,7 @@
 //! メッセージが wParam・lParam とも 0 で積まれる)。登録の番号は工場と知らせの種類ごとに 1 からの空いた一番小さい数。
 //! 同じ窓か同じイベントの二度目の登録は DXGI_ERROR_INVALID_CALL。
 
-use std::collections::BTreeMap;
-
-use sake_save::Save;
+use sake_d3d11_core::watches::{Target, Watch, Watches};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -20,78 +18,12 @@ use sake::win::state;
 
 use super::cases::DxgiCase;
 use super::needs::{self, Named};
-use super::object::{Id, Kind, put, put_words};
+use super::object::{Kind, put, put_words};
+use sake_d3d11_core::lives::Id;
 use super::{Dxgi, INVALID_CALL};
 
 /// GetSharedResourceAdapterLuid が、共有のハンドルでない値に答える値。
 const NOT_SHARED: u32 = 0x8876_0873;
-
-/// 知らせの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Watch {
-    /// 立体表示の状態。
-    Stereo,
-    /// 画面が隠れた状態。
-    Occlusion,
-}
-
-/// 知らせの届け先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Target {
-    /// 窓へメッセージを積む。
-    #[save(1)]
-    Window(#[save(1)] u32),
-    /// イベントを立てる。
-    #[save(2)]
-    Event(#[save(1)] u32),
-}
-
-/// 一つの工場の、番号ごとの届け先。
-#[derive(Debug, Default, PartialEq, Eq, Save)]
-pub(crate) struct Watches {
-    /// 立体表示の知らせ。
-    #[save(1)]
-    stereo: BTreeMap<u32, Target>,
-    /// 隠れの知らせ。
-    #[save(2)]
-    occlusion: BTreeMap<u32, Target>,
-}
-
-impl Watches {
-    const fn of(&mut self, watch: Watch) -> &mut BTreeMap<u32, Target> {
-        match watch {
-            Watch::Stereo => &mut self.stereo,
-            Watch::Occlusion => &mut self.occlusion,
-        }
-    }
-
-    /// `target` を登録して番号を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 同じ届け先が登録済みなら `None`
-    /// - 後: 1 からの使っていない一番小さい番号で覚えた @test(sake::guests dxginotify::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    fn add(&mut self, watch: Watch, target: Target) -> Option<u32> {
-        let registered = self.of(watch);
-        if registered.values().any(|held| *held == target) {
-            return None;
-        }
-        let cookie = (1..=u32::MAX).find(|cookie| !registered.contains_key(cookie))?;
-        registered.insert(cookie, target);
-        Some(cookie)
-    }
-
-    /// 番号 `cookie` の登録を消す (無い番号は何もしない)。
-    ///
-    /// # 契約
-    /// - 後: 番号の登録が無い @test(sake::guests dxginotify::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    fn remove(&mut self, watch: Watch, cookie: u32) {
-        self.of(watch).remove(&cookie);
-    }
-}
 
 impl Dxgi {
     fn watches(&mut self, id: Id) -> Result<&mut Watches, End> {
@@ -321,33 +253,4 @@ pub(super) fn create_software_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, module
 pub(super) fn shared_resource_adapter_luid(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, out): (ComObject, Handle, Va)) -> Result<Reply, End> {
     factory(ctx, "IDXGIFactory2::GetSharedResourceAdapterLuid", this.0)?;
     Ok(Reply::Return(if resource.0 == 0 || out.get() == 0 { INVALID_CALL } else { NOT_SHARED }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Target, Watch, Watches};
-    use proptest::prelude::*;
-    use std::collections::BTreeSet;
-
-    proptest! {
-        /// 登録の番号は使っていない一番小さい数で、同じ届け先は二度登録できない。
-        #[test]
-        fn cookies_are_the_smallest_free(steps in proptest::collection::vec((any::<bool>(), 1u32..6), 0..64)) {
-            let mut watches = Watches::default();
-            let mut used = BTreeSet::new();
-            for (add, value) in steps {
-                if add {
-                    let free = (1..=u32::MAX).find(|cookie| !used.contains(cookie));
-                    let held = watches.stereo.values().any(|target| *target == Target::Event(value));
-                    let made = watches.add(Watch::Stereo, Target::Event(value));
-                    prop_assert_eq!(made, if held { None } else { free });
-                    used.extend(made);
-                } else {
-                    watches.remove(Watch::Stereo, value);
-                    used.remove(&value);
-                }
-                prop_assert!(watches.occlusion.is_empty());
-            }
-        }
-    }
 }

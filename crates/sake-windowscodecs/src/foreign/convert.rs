@@ -30,7 +30,10 @@ use crate::factory::format_at;
 use crate::format::guid_of;
 use crate::needs;
 use crate::objects::{Halt, Object, drop_reference, given, made, object, object_mut, palette_at, write};
-use crate::rules::{self, Kind, Refusal};
+use sake_windowscodecs_core::buffer::{long_enough, wide_enough};
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::rect::extent;
+use sake_windowscodecs_core::refusal::Refusal;
 use crate::source::{self, Buffer};
 use sake::win::api::unsupported;
 
@@ -424,12 +427,12 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
 fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buffer, out): (Va, Buffer, u32)) -> Result<Reply, Halt> {
     given(Va::new(out))?;
     let words = source::words_at(ctx, rect, size)?;
-    let extent = rules::extent(words)?;
+    let extent = extent(words)?;
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, this)? else { return Err(state("画素の形式の変換器").into()) };
     let (from, to) = (ready.conversion.from(), ready.conversion.to());
     let written = plan::bounded(to, extent, buffer.stride)?;
-    rules::wide_enough(written, buffer.stride)?;
-    rules::long_enough(written, buffer.stride, extent.height, buffer.size)?;
+    wide_enough(written, buffer.stride)?;
+    long_enough(written, buffer.stride, extent.height, buffer.size)?;
     if extent.height == 0 {
         return Ok(Reply::Return(S_OK));
     }

@@ -15,7 +15,7 @@ use super::cases::WindowscodecsCase;
 use super::decoder;
 use super::flow::{self, Flow, Held};
 use super::needs;
-use super::rules::of_windows;
+use super::hresult::of_windows;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Dll, unsupported};

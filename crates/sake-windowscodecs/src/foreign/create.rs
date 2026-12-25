@@ -25,7 +25,10 @@ use crate::bitmap::{self, Bitmap, Held, Pixels};
 use crate::cases::WindowscodecsCase;
 use crate::needs;
 use crate::objects::{Halt, Object, drop_reference, hand_out, made, palette_at};
-use crate::rules::{self, Locks, Refusal};
+use sake_windowscodecs_core::buffer::aligned;
+use sake_windowscodecs_core::lock::Locks;
+use sake_windowscodecs_core::rect::cut;
+use sake_windowscodecs_core::refusal::Refusal;
 
 /// 呼んでいる方法の名前。
 const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
@@ -172,12 +175,12 @@ fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> R
 ///
 /// # 契約
 /// - 拒む: 源の外か空の矩形は `InvalidArgument`
-/// - 後: 全体の作り方は源の全体、矩形の作り方は [`rules::cut`]。終わりが大きすぎる矩形は `None` @test(sake::guests wicguestbmp::the_default_host_matches_windows)
+/// - 後: 全体の作り方は源の全体、矩形の作り方は [`sake_windowscodecs_core::rect::cut`]。終わりが大きすぎる矩形は `None` @test(sake::guests wicguestbmp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn chosen(part: Part, under: Size) -> Result<Option<Rect>, Refusal> {
     let Part::Cut { x, y, width, height } = part else { return Ok(Some(under.full())) };
-    match (rules::cut(x, width, under.width), rules::cut(y, height, under.height)) {
+    match (cut(x, width, under.width), cut(y, height, under.height)) {
         (Err(Refusal::InvalidArgument), _) | (_, Err(Refusal::InvalidArgument)) => Err(Refusal::InvalidArgument),
         (Ok((x, width)), Ok((y, height))) => Ok(Some(Rect { x, y, size: Size { width, height } })),
         _ => Ok(None),
@@ -238,7 +241,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             }
             let format = format_in(API, contents)?;
             let rect = chosen.rect.ok_or(Refusal::ValueOverflow)?;
-            let stride = rules::aligned(format.row_bytes(rect.size.width))?;
+            let stride = aligned(format.row_bytes(rect.size.width))?;
             plan::bounded(format, rect.size, stride)?;
             let args = vec![Arg::Block(vec![0; 8]), Arg::Block(vec![0; 8])];
             asked(ctx, chosen.start.source, GET_RESOLUTION, args, super::Step::Create(Step::Resolution(chosen, format)))

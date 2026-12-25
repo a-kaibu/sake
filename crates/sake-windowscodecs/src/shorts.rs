@@ -10,7 +10,7 @@ use super::cases::WindowscodecsCase;
 use super::factory::looked_up;
 use super::info::{NAMES, SCHEMAS};
 use super::objects::{Halt, given, read, settled, write};
-use super::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::{Listed, needs};
 use sake::end::End;
 use sake::guest::{Va, host_len, len32};
