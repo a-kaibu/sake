@@ -205,7 +205,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Ok(image) => image,
             Err(ElfError::Unsupported(feature)) => return Err(Failure::End(End::Unsupported(Unsupported::Image(feature)))),
             Err(ElfError::Malformed(Malformed::Magic | Malformed::Machine | Malformed::ProgramHeaders)) => return Err(Errno::NotExecutable.into()),
-            Err(ElfError::Malformed(Malformed::Segment)) => return Ok(Outcome::Killed(Signal::Segmentation)),
+            Err(ElfError::Malformed(Malformed::Segment)) => return Ok(Outcome::Killed(Signal::SEGMENTATION)),
             Err(ElfError::Malformed(Malformed::Overlap)) => return Err(Failure::End(End::BadImage(Malformed::Overlap))),
         };
         self.disk.files.run(program).map_err(failure)?;
