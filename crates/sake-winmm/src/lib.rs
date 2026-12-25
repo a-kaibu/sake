@@ -234,8 +234,8 @@ const READS: Reads = Reads {
         let ctx = &mut enter::<Winmm>(loans, process, at)?;
         if ctx.dll().decks.loading(io) { mciwave::resumed(ctx, io).map(Some) } else { Ok(None) }
     }),
-    forget: |loans, process, io| {
-        let winmm = borrowed(loans, process)?;
+    forget: |loans, win, io| {
+        let winmm = borrowed(loans, win.process())?;
         winmm.decks.forget_read(io);
         winmm.movies.forget_read(io);
         Ok(())
@@ -248,9 +248,9 @@ const HOOKS: Hooks = Hooks {
     release_host: Some(release_host),
     starved: Some(|loans, process| Winmm::lend(loans, process).map_or_else(Vec::new, |(winmm, _)| winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect())),
     waits: Some(Waits {
-        woken: |loans, process, at| mciwave::woken(&mut enter(loans, process, at)?),
-        forget: |loans, process, thread| {
-            borrowed(loans, process)?.decks.forget_wait(thread);
+        woken: |loans, process, at, _| mciwave::woken(&mut enter(loans, process, at)?),
+        forget: |loans, win, thread| {
+            borrowed(loans, win.process())?.decks.forget_wait(thread);
             Ok(())
         },
     }),

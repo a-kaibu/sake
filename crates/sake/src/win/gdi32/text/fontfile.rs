@@ -10,7 +10,7 @@
 //! - 外すのは登録の数だけ TRUE、残りが無ければ 0 で、どちらも最後のエラーは ERROR_FILE_NOT_FOUND (remove・remove.again)。
 //! - A 版は名前を既定の ANSI コードページから読むだけで同じ (Windows の A 版は名前を UTF-16 にして W 版に渡す)。
 //!
-//! 登録はファイル全体を読み終えてから答える ([`crate::win::Whole::FontFile`])。
+//! 登録はファイル全体を読み終えてから答える ([`crate::win::leaf::Reads`])。
 
 #[cfg(kani)]
 mod proofs;
@@ -92,7 +92,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
         Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Started::Reading(io, file)) if flags == FR_PRIVATE => {
             ctx.dll_mut().font_reads.insert(io, FontRead { api: Shelf::BASE.own(Dll::Gdi32, api)?, path: path.folded() });
-            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::FontFile, answer: None }))
+            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Gdi32), answer: None }))
         }
         Ok(Started::Reading(..)) => Err(unsupported(api, Gdi32Case::PublicFileFont)),
         Ok(Started::Empty) => Err(unsupported(api, Gdi32Case::EmptyFontFile)),

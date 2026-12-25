@@ -44,7 +44,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::leaf::Shelf;
 use crate::win::api::{Api, Dll, FALSE, TRUE, unsupported};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::{Arg, Callback};
 use crate::win::kernel32::codepage::{cp932::Invalid, widen};
 use crate::win::{Reply, state};
 
@@ -94,7 +95,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumerat
         let args = vec![Arg::Value(hwnd.0), Arg::Value(enumeration.data)];
         let target = enumeration.proc_addr;
         ctx.dll_mut().enumerations.entry(thread).or_default().push(enumeration);
-        return Ok(Reply::Call(Callback { target, args, then: Then::Enumerate }));
+        return Ok(Reply::Call(Callback { target, args, then: UserThen::Enumerate.then() }));
     }
     match enumeration.beyond {
         Some(api) => Err(unsupported(api.name, User32Case::EnumUnmeasuredOrder)),

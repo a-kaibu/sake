@@ -83,6 +83,8 @@ pub(crate) mod wintext;
 pub mod syscolor;
 mod syscommand;
 pub(crate) mod text;
+mod then;
+pub use then::LEAF;
 pub(in crate::win) mod printf;
 pub mod retrieve;
 pub mod seq;
@@ -379,7 +381,7 @@ pub struct Local {
 
 /// user32 の状態。
 #[derive(Debug, Save)]
-#[save(retired(19, 35))]
+#[save(retired(6, 19, 35))]
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
     #[save(1)]
@@ -396,9 +398,12 @@ pub struct User {
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     #[save(5)]
     pub queues: Queues,
-    /// MsgWaitForMultipleObjects か WaitMessage で待っているスレッドの続き ([`msgwait`])。
-    #[save(6)]
-    pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
+    /// 関数の中で待っているスレッドの続き ([`then::Wait`])。
+    #[save(40)]
+    waits: BTreeMap<ThreadId, then::Wait>,
+    /// EM_STREAMIN の呼び返しから読んでいる途中の文書 (始めた順の番号ごとに、読むスレッドと中身)。
+    #[save(41)]
+    documents: BTreeMap<u32, (ThreadId, Vec<u8>)>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     #[save(7)]
     pub sending: BTreeMap<ThreadId, sent::Sending>,
@@ -647,8 +652,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
-    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
+    /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -668,7 +673,7 @@ impl User {
         self.openings.remove(&thread);
         self.ime.exited(thread);
         self.timers.retain(|timer| timer.thread != thread);
-        self.msgwaits.remove(&thread);
+        self.documents.retain(|_, (reader, _)| *reader != thread);
         self.carets.remove(&thread);
         self.blinks.remove(&thread);
         self.raws.remove(&thread);

@@ -63,8 +63,8 @@ pub struct Gdiplus {
 const READS: Reads = Reads {
     settled: |loans, process, at, read| font::add::settled(&mut enter(loans, process, at)?, read),
     resumed: None,
-    forget: |loans, process, io| {
-        if let Some((gdiplus, _)) = <Gdiplus as sake::win::ctx::DllState>::lend(loans, process) {
+    forget: |loans, win, io| {
+        if let Some((gdiplus, _)) = <Gdiplus as sake::win::ctx::DllState>::lend(loans, win.process()) {
             gdiplus.font_reads.remove(&io);
         }
         Ok(())

@@ -279,12 +279,12 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     }
 
     /// 実行を終える。終わり方に依らず、ホストの資源 (開いたファイル・音の流れ) を返し
-    /// ([`Windows::release_host`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
+    /// ([`Windows::release_hosts`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
     /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
     pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
         let open = self.enter(Frame::Phase(Phase::Finish));
         let (mut env, mut loans) = self.lent_env();
-        win.release_host(&mut loans, &mut env);
+        win.release_hosts(&mut loans, &mut env);
         self.leave(open);
         self.note_end(win, &end);
         if let Some(meter) = self.executor.meter() {

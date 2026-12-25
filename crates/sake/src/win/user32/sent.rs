@@ -28,8 +28,9 @@ use super::{Hwnd, Queue, User};
 use crate::end::{End, or_limit};
 use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
+use crate::win::user32::then::Wait;
 use crate::win::ctx::Ctx;
-use crate::win::{Env, Pending, Reply, state};
+use crate::win::{Env, Reply, state};
 
 /// 送ったメッセージの関数。
 pub static APIS: [Api; 3] = [
@@ -138,7 +139,7 @@ fn refuse_unmeasured(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: T
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    send_waiting(ctx, api, receiver, Send::values(hwnd, message, wparam, lparam), Pending::Reply)
+    send_waiting(ctx, api, receiver, Send::values(hwnd, message, wparam, lparam), Wait::Reply)
 }
 
 /// 列の段の `send` を、宛先のウィンドウを持つ別のスレッド `receiver` へ送り、呼び出したスレッドを答えまで止める。
@@ -154,10 +155,10 @@ pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static st
 /// - 失敗: 変えうる ctx — 資源を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send) -> Result<Reply, End>)]
 pub(super) fn send_step(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send) -> Result<Reply, End> {
-    send_waiting(ctx, api, receiver, send, Pending::StepReply)
+    send_waiting(ctx, api, receiver, send, Wait::StepReply)
 }
 
-/// `send` を別のスレッド `receiver` へ積み、呼び出したスレッドを `pending` で答えまで止める。
+/// `send` を別のスレッド `receiver` へ積み、呼び出したスレッドを `wait` で答えまで止める。
 ///
 /// # 契約
 /// - 拒む: 別のプロセスへのシステムのメッセージ、答えを待っているスレッドへの送り (どちらも測っていない) は `Unsupported`。
@@ -167,8 +168,8 @@ pub(super) fn send_step(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 資源を作った後で止まる
 /// - 順序: 待つ資源を作ってから段を積む
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send, Pending) -> Result<Reply, End>)]
-pub(super) fn send_waiting(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send, pending: Pending) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send, Wait) -> Result<Reply, End>)]
+pub(super) fn send_waiting(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send, wait: Wait) -> Result<Reply, End> {
     let (sender, process) = (ctx.thread(), ctx.process());
     refuse_unmeasured(ctx, api, receiver, send.message)?;
     let spec = SignalSpec::new(SignalMode::Consume, 1);
@@ -179,7 +180,7 @@ pub(super) fn send_waiting(ctx: &mut Ctx<'_, '_, User>, api: &'static str, recei
     let (user, _, env) = ctx.parts();
     super::input::deliver(user, env, hwnd, vec![Step::Send(send)])?;
     match or_limit(ctx.env().kernel.wait(sender, &[object], WaitMode::Any, Deadline::Never, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(pending)),
+        Ok(WaitStart::Blocked) => Ok(wait.block(ctx)),
         Ok(WaitStart::Done(_)) => Err(state("答えを書く前に送り手の待ちが解けた")),
         Err(resource) => Err(End::Limit(resource)),
     }

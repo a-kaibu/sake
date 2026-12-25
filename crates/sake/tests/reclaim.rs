@@ -10,7 +10,7 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake::host::{Sound, SoundStream, StorageError};
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
-use sake::run::{Options, Reference};
+use sake::run::{ExeName, Options, Program, Reference};
 use sake::run::{Slice, Wait};
 use sake::session::{Advanced, Flow, Started};
 use sake_windows::{Run, Session};
@@ -96,6 +96,25 @@ fn cancelling_anywhere_returns_every_host_file() {
         };
         prop_assert_eq!(ended.host.open_files(), 0);
     });
+}
+
+/// 親と子の二つのプロセスのどちらが動いていてどちらが休んでいるときに止めても、両方の開いたファイルを閉じる。
+/// guest/runas.c の子は、親が待つ間に結果のファイルを開いて書く。
+#[test]
+fn a_child_process_left_running_returns_its_files() {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "runas").unwrap();
+    let stopped = |step_limit: u64| {
+        let mut host = FakeHost::new(Behavior::default());
+        host.add_file(guest.file, guest.exe);
+        let program = Program::exe(guest.exe).named(ExeName::new(guest.file).unwrap());
+        let outcome = host.run(program, Options { step_limit, ..Options::default() });
+        (outcome, host.open_files())
+    };
+    let (whole, _) = stopped(u64::MAX);
+    assert_eq!(whole.end, End::Exited { code: guest.exit, exception: None });
+    let parts = 64;
+    let left: Vec<usize> = (1..=parts).map(|at| stopped(1u64.max(whole.steps.wrapping_mul(at).wrapping_div(parts))).1).collect();
+    assert_eq!(left, vec![0; left.len()]);
 }
 
 /// 開いた音の流れのうち、閉じていないもの。

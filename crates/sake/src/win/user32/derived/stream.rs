@@ -12,7 +12,8 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::api::unsupported;
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::{Arg, Callback};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -78,8 +79,38 @@ impl Format {
     }
 }
 
+/// 読んでいる途中の文書の番号 ([`User::documents`])。中身は呼び返しのたびに長くなるので、呼び返しのたびに書く続きには番号だけを入れる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
+struct Document(u32);
+
+impl Document {
+    /// 空の文書を読み始める。
+    fn open(ctx: &mut Ctx<'_, '_, User>) -> Result<Document, End> {
+        let thread = ctx.thread();
+        let documents = &mut ctx.dll_mut().documents;
+        let next = documents.last_key_value().map_or(Some(0), |(last, _)| last.checked_add(1)).ok_or(End::Limit(kome::Resource::Objects))?;
+        documents.insert(next, (thread, Vec::new()));
+        Ok(Document(next))
+    }
+
+    /// `given` を続きに足す。
+    #[flux_rs::spec(fn(Self, &mut Ctx<User>, &[u8]) -> Result<(), End>)]
+    fn read(self, ctx: &mut Ctx<'_, '_, User>, given: &[u8]) -> Result<(), End> {
+        let (_, text) = ctx.dll_mut().documents.get_mut(&self.0).ok_or(state("読んでいる途中の文書が無い"))?;
+        text.extend_from_slice(given);
+        Ok(())
+    }
+
+    /// 読み終えた中身。
+    fn close(self, ctx: &mut Ctx<'_, '_, User>) -> Result<Vec<u8>, End> {
+        let (_, text) = ctx.dll_mut().documents.remove(&self.0).ok_or(state("読んでいる途中の文書が無い"))?;
+        Ok(text)
+    }
+}
+
 /// 途中の EM_STREAMIN。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Streaming {
     /// 読み込むウィンドウ。
     #[save(1)]
@@ -96,9 +127,9 @@ pub struct Streaming {
     /// 形式。
     #[save(5)]
     format: Format,
-    /// 読んだ文書。
+    /// 読んだ文書 ([`User::documents`])。
     #[save(6)]
-    text: Vec<u8>,
+    text: Document,
 }
 
 /// 文書のバイトが、読み戻すと同じになると測ったものだけか: ASCII の字とタブと改行と、932 の字のうち UTF-16 から同じバイトに戻るもの。
@@ -158,7 +189,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, stream
     if format == Format::Rtf && !core::mem::replace(&mut ctx.dll_mut().local.rich_read, true) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(ask(Streaming { hwnd, stream, cookie, callback, format, text: Vec::new() }))
+    Ok(ask(Streaming { hwnd, stream, cookie, callback, format, text: Document::open(ctx)? }))
 }
 
 /// 呼び返しを一度呼ぶ答え。
@@ -176,7 +207,7 @@ fn ask(streaming: Streaming) -> Reply {
         Arg::Value(size),
         Arg::Block(UNWRITTEN.to_le_bytes().to_vec()),
     ];
-    Reply::Call(Callback { target: streaming.callback, args, then: Then::Stream(Box::new(streaming)) })
+    Reply::Call(Callback { target: streaming.callback, args, then: UserThen::Stream(streaming).then() })
 }
 
 /// 呼び返しが戻った。
@@ -189,14 +220,14 @@ fn ask(streaming: Streaming) -> Reply {
 ///
 /// 篩型で絞らない: ゲストの手続きの答えはどの値でも (受け取って確かめるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Streaming, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, mut streaming: Streaming, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, streaming: Streaming, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let unmeasured = unsupported(API, User32Case::UnmeasuredStream);
     let [buffer, count] = contents else { return Err(state("EM_STREAMIN の呼び返しの中身")) };
     let count = u32::from_le_bytes(count.as_slice().try_into().map_err(|_| state("EM_STREAMIN のバイト数の欄"))?);
     let Some(given) = usize::try_from(count).ok().and_then(|count| buffer.get(..count)).filter(|_| result == 0) else {
         return Err(unmeasured);
     };
-    streaming.text.extend_from_slice(given);
+    streaming.text.read(ctx, given)?;
     let Streaming { hwnd, stream, format, .. } = streaming;
     match format {
         Format::Text if !given.is_empty() => {
@@ -204,9 +235,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, mut streaming: Streaming, re
             if plain(ctx.core().code_page, given) { Ok(ask(streaming)) } else { Err(unsupported(API, User32Case::UnmeasuredRichCharacters)) }
         }
         Format::Text => {
-            let read = u32::try_from(streaming.text.len()).map_err(|_| state("読んだ文書の長さ"))?;
-            let japanese = !streaming.text.is_ascii();
-            let rich = super::rich::replace(ctx, hwnd, Change::Read { japanese }, &streaming.text)?;
+            let text = streaming.text.close(ctx)?;
+            let read = u32::try_from(text.len()).map_err(|_| state("読んだ文書の長さ"))?;
+            let japanese = !text.is_ascii();
+            let rich = super::rich::replace(ctx, hwnd, Change::Read { japanese }, &text)?;
             match rich.edition() {
                 Edition::One => ctx.fail(WinError::INVALID_HANDLE, read),
                 Edition::Two => super::view::read(ctx, hwnd, rich, read),
@@ -216,6 +248,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, mut streaming: Streaming, re
             if given.len() < RTF_START.len() || given.starts_with(RTF_START) {
                 return Err(unsupported(API, User32Case::RtfDocument));
             }
+            streaming.text.close(ctx)?;
             super::rich::replace(ctx, hwnd, Change::Refused, &[])?;
             if let Err(reply) = ctx.write_or_raise(Va::new(stream.wrapping_add(ERROR_OFFSET)), &NOT_RTF.to_le_bytes())? {
                 return Ok(reply);

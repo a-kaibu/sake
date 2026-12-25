@@ -4,7 +4,8 @@ use kome::ThreadId;
 
 use super::{API, Fixed, Lent, Param, Send, Sent, WindowPos};
 use crate::end::End;
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::{Arg, Callback};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::Region;
@@ -146,7 +147,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     sequence.sent = Some(Sent { check: send.check, fixed, lent });
     let args = vec![Arg::Value(send.hwnd.0), Arg::Value(send.message), wparam, lparam];
-    Ok(Some(Reply::Call(Callback { target, args, then: Then::Sequence })))
+    Ok(Some(Reply::Call(Callback { target, args, then: UserThen::Sequence.then() })))
 }
 
 /// NCCALCSIZE_PARAMS の lppos の位置 (三つの RECT の後)。

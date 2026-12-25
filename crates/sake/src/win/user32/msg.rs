@@ -19,6 +19,7 @@ use crate::end::{End, or_limit};
 
 use crate::guest::Va;
 use crate::win::api::{FALSE, TRUE, unsupported};
+use crate::win::user32::then::UserThen;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::{Env, Reply, access_violation, state};
 
@@ -391,10 +392,10 @@ impl Dispatcher {
     ///
     /// # 契約
     /// - 後: DispatchMessage は手続きの結果を返し、ダイアログの輪は次のメッセージへ進む @test(sake::guests dxmenu::the_default_host_matches_windows)
-    pub(super) const fn then(self) -> Then {
+    pub(super) fn then(self) -> Then {
         match self {
             Dispatcher::Guest(_) => Then::Result,
-            Dispatcher::Dialog(hwnd) => Then::Dialog { hwnd, step: DialogStep::Dispatched },
+            Dispatcher::Dialog(hwnd) => UserThen::Dialog { hwnd, step: DialogStep::Dispatched }.then(),
         }
     }
 
@@ -449,7 +450,7 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
     if (message, wparam) == (super::defproc::WM_DWMNCRENDERINGCHANGED, 0) {
         return super::menu::set::rendering_lost(ctx, api, Hwnd(hwnd), caller);
     }
-    let then = if message == super::retrieve::WM_PAINT { Then::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) } } else { caller.then() };
+    let then = if message == super::retrieve::WM_PAINT { UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then() } else { caller.then() };
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }
 

@@ -21,7 +21,8 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::seq::Send;
 use crate::win::user32::{Hwnd, User, needs, sent};
-use crate::win::{Pending, Reply};
+use crate::win::Reply;
+use crate::win::user32::then::Wait;
 
 const API: &str = "GetWindowTextA";
 
@@ -87,7 +88,7 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd: Hwnd, buf
     }
     let (block, shared) = needs::alloc_global(ctx, API, len)?.ok_or(End::Limit(kome::Resource::HostMemory))?;
     let send = Send::values(hwnd, WM_GETTEXT, size.0, shared);
-    sent::send_waiting(ctx, API, owner, send, Pending::Text(Text { block, shared: Va::new(shared), buffer, size }))
+    sent::send_waiting(ctx, API, owner, send, Wait::Text(Text { block, shared: Va::new(shared), buffer, size }))
 }
 
 /// 受け手が `answer` を答えた後の、呼ぶ側の入れ物への写しと答え。

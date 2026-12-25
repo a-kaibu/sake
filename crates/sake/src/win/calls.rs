@@ -220,33 +220,8 @@ impl Windows {
                 let reply = self.serve(loans, env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Reply => {
-                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
-                self.resume(env, thread, frame, value)
-            }
-            Pending::StepReply => {
-                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
-                let reply = user32::seq::returned(&mut ctx::Ctx::new(self, env, entered), thread, value, &[])?;
-                self.reply(env, thread, frame, reply)
-            }
-            Pending::Text(text) => {
-                let value = user32::sent::answered(&mut self.shared.user32, env, thread)?;
-                let reply = user32::wintext::other::answered(&mut ctx::Ctx::new(self, env, entered), text, value)?;
-                self.reply(env, thread, frame, reply)
-            }
-            Pending::MsgWait => {
-                let reply = user32::msgwait::woken(&mut ctx::Ctx::new(self, env, entered), thread, outcome)?;
-                self.reply(env, thread, frame, reply)
-            }
             Pending::Leaf(dll) => {
-                let reply = (self.leaf_waits(dll)?.woken)(loans, (&mut *self, &mut *env), entered)?;
-                self.reply(env, thread, frame, reply)
-            }
-            Pending::Message { out, filter } => {
-                if matches!(outcome, WaitOutcome::Interrupted) {
-                    return Err(state("中断を受け付けない待機が中断された"));
-                }
-                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, entered), thread, out, filter)?;
+                let reply = (self.leaf_waits(dll)?.woken)(loans, (&mut *self, &mut *env), entered, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Transfer { io, progress: Progress { done, report }, error, fault, settled, file: _, direction: _ } => {
@@ -314,9 +289,7 @@ impl Windows {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
-                Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -405,7 +378,7 @@ impl Windows {
             }
         }
         if let Some((Pending::Leaf(dll), _)) = entry.pending {
-            (self.leaf_waits(dll)?.forget)(loans, self.core.process, thread)?;
+            (self.leaf_waits(dll)?.forget)(loans, self, thread)?;
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
             super::kernel32::sync::abandon(&mut self.own.kernel32, cs)?;
@@ -464,19 +437,15 @@ impl Windows {
                 self.own.kernel32.profile_reads.remove(&io);
                 true
             }
-            Whole::FontFile => {
-                self.shared.gdi32.font_reads.remove(&io);
-                true
-            }
             Whole::Leaf(dll) => {
-                (self.leaf_reads(dll)?.forget)(loans, self.core.process, io)?;
+                (self.leaf_reads(dll)?.forget)(loans, self, io)?;
                 true
             }
             Whole::Section => {
                 self.own.kernel32.section_reads.remove(&io);
                 false
             }
-            Whole::CursorFile | Whole::Library => true,
+            Whole::Library => true,
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true
@@ -511,13 +480,30 @@ impl Windows {
         Ok(())
     }
 
-    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れと、開いたままの HTML の部品を閉じる。終わり方に
-    /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
+    /// 全てのプロセスの、ホストの資源を返す ([`Windows::release_host`])。終わり方に依らず、実行を終えるときに必ず通る
+    /// ([`crate::run`] の `stop`)。休んでいるプロセスは一度ずつ動いているものと入れ替えて返す。二度目は何もしない。
     ///
     /// # 契約
-    /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
+    /// - 後: どのプロセスの開いたファイルも全て閉じ、閉じていない音の流れと HTML の部品を閉じる知らせを出す。動いているプロセスは元のまま @test(a_step_limit_anywhere_returns_every_host_file) @test(sake::reclaim a_child_process_left_running_returns_its_files)
     /// - 変える: env, self
-    pub fn release_host(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
+    pub(crate) fn release_hosts(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
+        self.release_host(loans, env);
+        let mut resting = std::mem::take(&mut self.procs.parked);
+        for parked in resting.values_mut() {
+            self.exchange(parked);
+            self.release_host(loans, env);
+            self.exchange(parked);
+        }
+        self.procs.parked = resting;
+    }
+
+    /// 動いているプロセスのホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れと、開いたままの HTML の部品を閉じる。
+    /// 二度目は何もしない。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
+    /// - 変える: env, self
+    fn release_host(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
         self.pages_closed(env);
         for release in self.core.leaves.hooks().filter_map(|hooks| hooks.release_host) {
@@ -540,9 +526,8 @@ impl Windows {
         self.release_host(loans, env);
         self.core.records.clear();
         self.own.kernel32.allocations.clear();
-        // ファイルのフォントの登録と、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
+        // 読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
-            self.shared.gdi32.font_reads.remove(io);
             self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
