@@ -10,6 +10,7 @@ description = "システムの小さな仕事を受け持つ葉の DLL"
 # 依存は architecture.toml の表だけ。
 [dependencies]
 sake-crypt32-core.workspace = true
+sake-imagehlp-core.workspace = true
 sake-shell32-core.workspace = true
 sake-version-core.workspace = true
 flux-rs.workspace = true
