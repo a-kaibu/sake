@@ -28,6 +28,7 @@ sake-d3d12 = { path = "crates/sake-d3d12" }
 sake-d3d12-core = { path = "crates/sake-d3d12-core" }
 sake-d3d9 = { path = "crates/sake-d3d9" }
 sake-d3d9-core = { path = "crates/sake-d3d9-core" }
+sake-d3dx9-core = { path = "crates/sake-d3dx9-core" }
 sake-ddraw = { path = "crates/sake-ddraw" }
 sake-ddraw-core = { path = "crates/sake-ddraw-core" }
 sake-display = { path = "crates/sake-display" }
@@ -104,6 +105,7 @@ sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winmm = { path = "crates/sake-winmm" }
+sake-winmm-core = { path = "crates/sake-winmm-core" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 # JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。

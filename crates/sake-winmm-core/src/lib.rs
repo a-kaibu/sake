@@ -1,0 +1,12 @@
+//! winmm の MCI の計算: 文字列の命令の読み方 ([`words`])、時の単位と位置 ([`unit`])、失敗の番号 ([`code`])。
+//! ゲストのメモリもスレッドもホストも持たない (`sake` に依らないので、文脈の型を書けない)。
+
+#![forbid(unsafe_code)]
+
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod code;
+pub mod unit;
+pub mod words;

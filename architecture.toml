@@ -187,7 +187,7 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float", "sake-d3dx9-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -219,6 +219,17 @@ process_globals = []
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-tablegen"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-d3dx9-core]
+about = "d3dx9 の行列・ベクトル・平面・四元数・色の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-cpu", "sake-float", "sake-mem"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -508,7 +519,7 @@ process_globals = []
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -664,7 +675,7 @@ process_globals = []
 
 [component.sake-ole32-core]
 about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-ordered", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1050,7 +1061,18 @@ process_globals = []
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
-dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-user32", "sake-winmm-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-winmm-core]
+about = "winmm の MCI の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

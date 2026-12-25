@@ -423,6 +423,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-d3d12-core",
+ "sake-d3dx9-core",
  "sake-float",
  "sake-hlsl",
  "sake-save",
@@ -464,6 +465,16 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+]
+
+[[package]]
+name = "sake-d3dx9-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-cpu",
+ "sake-float",
+ "sake-mem",
 ]
 
 [[package]]
@@ -736,7 +747,10 @@ name = "sake-kernel32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
+ "sake-ordered",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
@@ -1146,6 +1160,15 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-winmm-core",
+]
+
+[[package]]
+name = "sake-winmm-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-save",
 ]
 
 [[package]]
