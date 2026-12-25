@@ -10076,3 +10076,8 @@ about = "GDI+ の DrawString で作る太字の字の画素を、書体の大き
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "dlgindirect"
+about = "ゲストのメモリのテンプレートから開く DialogBoxIndirectParamA の答えとダイアログの状態を問うゲスト (`guest/dlgindirect.c`)。"
+golden = true
