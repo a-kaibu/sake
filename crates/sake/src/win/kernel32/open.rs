@@ -188,9 +188,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     if template.0 != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));
     }
-    if chars == Chars::Ansi
-        && let Some(reply) = crate::win::kernel32::pipe::named::open(ctx, api, (name.get(), access.0, inherit, how.0, flags.0))?
-    {
+    if let Some(reply) = crate::win::kernel32::pipe::named::open(ctx, api, chars, (name, access, inherit, how, flags))? {
         return Ok(reply);
     }
     if !plain_attributes(flags.0) {

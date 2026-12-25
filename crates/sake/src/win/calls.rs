@@ -198,7 +198,7 @@ impl Windows {
         match pending {
             Pending::Wait => self.resume(env, thread, frame, super::kernel32::wait::wait_value(outcome)?),
             Pending::Sleep => self.resume(env, thread, frame, 0),
-            Pending::Mutex { .. } | Pending::Many | Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::FileLock { .. } => {
+            Pending::Mutex { .. } | Pending::Many | Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
                 let reply = super::kernel32::wait::resumed(&mut ctx::Ctx::new(self, env, at), thread, pending, outcome)?;
                 self.reply(env, thread, frame, reply)
             }

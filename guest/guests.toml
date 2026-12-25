@@ -7362,6 +7362,11 @@ about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): �
 golden = true
 
 [[guest]]
+name = "npopen"
+about = "名前付きのパイプの開き方と、空きを待つことと、ファイルの関数の答えのゲスト (`guest/npopen.c`)。"
+golden = true
+
+[[guest]]
 name = "npstate"
 about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
 golden = true

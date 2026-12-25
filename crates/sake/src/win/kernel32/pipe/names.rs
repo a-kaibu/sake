@@ -17,8 +17,8 @@ pub(super) enum Place {
     Pipe(FoldedPath),
     /// `\\localhost\pipe\` の下の名前。開くことはできるが、作ることはできない。
     Host(FoldedPath),
-    /// パイプの入れ物そのもの (`\\.\pipe`・`\\.\pipe\`)。
-    Root,
+    /// パイプの入れ物そのもの (`\\.\pipe`・`\\.\pipe\`)。区切りで終わるか。
+    Root(bool),
     /// パイプでない装置。後ろに続く名前があるか。
     Device(bool),
     /// 装置の名前空間の外の名前。
@@ -49,7 +49,7 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
             Ok(match parts.split_first() {
                 Some((host, rest)) if ascii_eq(host, b"localhost") => match device(rest)? {
                     Place::Pipe(name) => Place::Host(name),
-                    Place::Host(_) | Place::Root | Place::Device(_) | Place::Elsewhere => Place::Elsewhere,
+                    Place::Host(_) | Place::Root(_) | Place::Device(_) | Place::Elsewhere => Place::Elsewhere,
                 },
                 Some(_) | None => Place::Elsewhere,
             })
@@ -114,13 +114,13 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
 ///
 /// # 契約
 /// - 拒む: コロンを含むか DOS の装置の名前で始まる、パイプでない装置は測っていない
-/// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`]。他は [`Place::Device`] @test(pipe_names_read_like_windows)
+/// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`] (区切りで終わるかを添える)。他は [`Place::Device`] @test(pipe_names_read_like_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 fn device(parts: &[Vec<u16>]) -> Result<Place, PathError> {
     let Some((first, rest)) = parts.split_first() else { return Ok(Place::Device(false)) };
     if ascii_eq(first, b"pipe") {
-        return Ok(if rest.iter().all(Vec::is_empty) { Place::Root } else { Place::Pipe(HostPath::new(rest.iter().map(|part| Wtf8::from_units(part)).collect()).folded()) });
+        return Ok(if rest.iter().all(Vec::is_empty) { Place::Root(!rest.is_empty()) } else { Place::Pipe(HostPath::new(rest.iter().map(|part| Wtf8::from_units(part)).collect()).folded()) });
     }
     if first.contains(&COLON) || is_device(first) {
         return Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace));
@@ -150,8 +150,8 @@ mod tests {
             assert_eq!(at(text), pipe(parts), "{text}");
         }
         assert!(matches!(at(r"\\localhost\pipe\sake"), Place::Host(_)));
-        for text in [r"\\.\pipe", r"\\.\pipe\"] {
-            assert_eq!(at(text), Place::Root, "{text}");
+        for (text, tail) in [(r"\\.\pipe", false), (r"\\.\pipe\", true)] {
+            assert_eq!(at(text), Place::Root(tail), "{text}");
         }
         assert_eq!(at(r"\\.\sake\two"), Place::Device(true));
         assert_eq!(at(r"\\.\pipes\sake"), Place::Device(true));
