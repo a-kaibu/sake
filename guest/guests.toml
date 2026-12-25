@@ -9474,3 +9474,9 @@ name = "varparseedge"
 about = "oleaut32 の VarParseNumFromStr の境の値のゲスト (`guest/varparseedge.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crtmbs"
+about = "msvcrt の多バイトと 16 ビットの文字の変換のゲスト (`guest/crtmbs.c`)。"
+golden = true
+codepage = 1252

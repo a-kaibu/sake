@@ -286,3 +286,9 @@ _putenv
 _putenv_s
 _wputenv
 _wputenv_s
+mbtowc
+mbstowcs
+_mbstowcs_l
+wctomb
+wcstombs
+_wcstombs_l
