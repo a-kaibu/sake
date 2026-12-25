@@ -103,9 +103,10 @@ proptest! {
         prop_assert_eq!(usize::try_from(covered).expect("画素の数"), count(&painted(drawn)));
     }
 
-    /// 辺を分け合う二つの三角形は、どの画素も二度塗らず、間を空けない: 平行四辺形を分ける対角線の選び方で、塗る画素は変わらない。
+    /// 描く先に収まる、辺を分け合う二つの三角形は、どの画素も二度塗らず、間を空けない: 平行四辺形を分ける対角線の選び方で、塗る画素は変わらない。
+    /// 端を越える三角形は、実機と同じに一つずつ端で切り直して位置を丸めるので、分け合う辺が互いにずれうる。
     #[test]
-    fn a_shared_edge_is_painted_exactly_once((x, y) in (0i16..100, 0i16..100), (w, h) in (1i16..700, 1i16..700), skew in 0i16..100) {
+    fn a_shared_edge_is_painted_exactly_once((x, y) in (0i16..100, 0i16..100), (w, h) in (1i16..=568, 1i16..=668), skew in 0i16..=100) {
         let moved = |by: &[i16]| by.iter().fold(x, |at, by| at.saturating_add(*by));
         let below = y.saturating_add(h);
         let [a, b, c, d] = [(x, y), (moved(&[w]), y), (moved(&[skew]), below), (moved(&[w, skew]), below)];
