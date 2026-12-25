@@ -121,7 +121,7 @@ pub struct Layout {
     abi: Abi,
     /// 使われている所。
     areas: Areas,
-    /// 次に置くものの番号 ([`Kind::Object`])。
+    /// 次に置くものの番号 ([`Kind::Object`] と [`Kind::Shared`])。
     objects: u32,
     /// 使われている範囲の数の上限 (vm.max_map_count)。
     area_limit: usize,
@@ -211,14 +211,33 @@ impl Layout {
     }
 
     /// 新しく置くものの番号。
-    const fn object(&mut self) -> Kind {
-        let object = self.objects;
-        self.objects = object.wrapping_add(1);
-        Kind::Object(object)
+    const fn number(&mut self) -> u32 {
+        let number = self.objects;
+        self.objects = number.wrapping_add(1);
+        number
+    }
+
+    /// `at` が、写したプロセスと内容を分け合う所にあるか。
+    pub(crate) fn is_shared(&self, at: u64) -> bool {
+        self.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Shared(_)))
     }
 }
 
 impl<R: Region> ProcessMemory<'_, R> {
+    /// 分け合う所の全てに内容を置く。写す前に呼べば、写した後に初めて触れるページも同じ内容になる。
+    ///
+    /// # 契約
+    /// - 拒む: 資源の上限と kome の失敗なら `End`
+    /// - 後: 分け合う所の全てに内容がある @test(processes_behave_like_linux)
+    /// - 変える: self.space
+    /// - 失敗: 変えうる self.space — 前の部分を置いた後で止まる
+    pub(crate) fn fill_shared(&mut self) -> Result<(), End> {
+        for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(_))) {
+            self.space.fill(area.start, area.end, area.prot)?;
+        }
+        Ok(())
+    }
+
     /// 空のアドレス空間に、イメージの区画 `segments` を置く。
     ///
     /// # 契約
@@ -239,7 +258,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let prot = if self.layout.read_executes && segment.prot.allows(Access::Read) { segment.prot.with(Access::Execute) } else { segment.prot };
         if start < middle {
             self.space.place(start, middle, prot, &segment.contents)?.map_err(Abort::Limit)?;
-            let kind = self.layout.object();
+            let kind = Kind::Object(self.layout.number());
             self.layout.areas.insert(Area { start, end: middle, prot, kind });
         }
         if middle < end {
@@ -476,7 +495,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.remove(start, end)?;
         }
         let kind = match kind {
-            MAP_SHARED => self.layout.object(),
+            MAP_SHARED => Kind::Shared(self.layout.number()),
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };

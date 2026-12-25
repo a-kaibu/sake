@@ -119,3 +119,5 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 参照を受け取って `impl Iterator` を返す関数の注釈で、戻り値を `_` と書く (`fn(&Self) -> _` — struct_compat.rs の index out of bounds。参照を受け取らなければ通る) | スライスか集めた `Vec` を返す |
 | for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`error jumping to join point`) | `Option::take` で先に取り出し、貸した後で条件なしに戻す |
 | 特性の関数の戻り値に `impl Iterator` (`unexpected opaque type found in desugaring`) | 関連型にして、実装が名前のある型を書く (`type Operands: Iterator<Item = Value>`) |
+| 関連型を持つ列挙型 (`Entry<M::Cpu>`) の列挙子に、中身の箱 (`Box<Task<C>>`) を持たせて表へ入れる (infer.rs で incompatible base types) | 箱に入れずに持つ |
+| 値が総称の列挙型の表を `for (key, value) in &mut map` で辿る (fixpoint_encoding.rs の unexpected expr: `*`) | 番号を先に集め、`get_mut` で一つずつ読む |
