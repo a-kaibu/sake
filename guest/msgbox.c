@@ -137,6 +137,7 @@ static void describe(HWND box) {
 
 static HWND found;
 static int ticks;
+static int nudges;
 
 static BOOL WINAPI look(HWND hwnd, LPARAM unused) {
     char name[64];
@@ -172,7 +173,11 @@ static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
         command = 0;
     } else {
         put("still open\r\n");
-        PostMessageA(found, WM_CLOSE, 0, 0);
+        if (nudges++ == 0) {
+            PostMessageA(found, WM_CLOSE, 0, 0);
+        } else {
+            PostMessageA(found, WM_COMMAND, (WPARAM)(SendMessageA(found, DM_GETDEFID, 0, 0) & 0xffff), 0);
+        }
     }
 }
 
@@ -183,6 +188,7 @@ static void show(const char *name, HWND owner, LPCSTR text, LPCSTR caption, UINT
     put(":\r\n");
     command = answer;
     ticks = 0;
+    nudges = 0;
     timer = SetTimer(NULL, 0, 500, tick);
     SetLastError(1234);
     got = MessageBoxA(owner, text, caption, type);
