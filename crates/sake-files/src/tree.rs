@@ -85,6 +85,8 @@ pub(crate) struct Node {
     holds: u64,
     /// カーネルがプロセスを見せるために作ったもの (`/proc` の下) か。知っている名前だけがあり、大きさと時刻は持たない。
     system: bool,
+    /// 読んだ時刻をまだ残していない (macOS)。
+    unnoted: bool,
 }
 
 /// たどった名前の最後の区切り。
@@ -152,7 +154,7 @@ impl Tree {
     /// 空の根のディレクトリだけの木。
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Directory::new(Tree::ROOT));
-        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, system: false };
+        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, system: false, unnoted: false };
         Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, programs: BTreeMap::new() }
     }
 
@@ -185,12 +187,31 @@ impl Tree {
     pub(crate) fn accessed(&mut self, id: NodeId, reading: Reading) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
-        node.times.note_read(now, reading);
+        match reading {
+            Reading::Deferred => node.unnoted |= Times::stored(node.times.accessed) < Times::stored(node.times.modified),
+            Reading::Relative | Reading::Always => node.times.note_read(now, reading),
+        }
+        Ok(())
+    }
+
+    /// ものの時刻。
+    pub(crate) fn times(&self, id: NodeId) -> Answer<Times> {
+        Ok(self.node(id)?.times)
+    }
+
+    /// 残していない読んだ時刻を、今の時刻で残す。
+    pub(crate) fn look(&mut self, id: NodeId) -> Answer<()> {
+        let now = self.now;
+        let node = self.node_mut(id)?;
+        if std::mem::take(&mut node.unnoted) {
+            node.times.accessed = now;
+        }
         Ok(())
     }
 
     /// 内容を変えたことを残す。
     pub(crate) fn written(&mut self, id: NodeId) -> Answer<()> {
+        self.look(id)?;
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
         node.times.note_write(now);
@@ -199,16 +220,22 @@ impl Tree {
 
     /// 状態を変えたことを残す。
     fn altered(&mut self, id: NodeId) -> Answer<()> {
+        self.look(id)?;
         let now = self.now;
         self.node_mut(id)?.times.changed = now;
         Ok(())
     }
 
     /// 時刻を頼まれた値にする。
-    pub(crate) fn touch(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
+    pub(crate) fn touch(&mut self, id: NodeId, touch: Touch, reading: Reading) -> Answer<()> {
         let now = self.now;
         let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
+        node.unnoted = false;
         node.times.touch(touch, now);
+        // (macOS は、作る前に変えたことになるものを、その時に作ったことにする)
+        if reading == Reading::Deferred && Times::stored(node.times.modified) < Times::stored(node.times.born) {
+            node.times.born = node.times.modified;
+        }
         Ok(())
     }
 
@@ -379,7 +406,7 @@ impl Tree {
                 Body::Directory(Directory::new(at))
             }
         };
-        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, system: false });
+        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, system: false, unnoted: false });
         self.written(at)?;
         let parent = self.directory_mut(at)?;
         parent.insert(name, id, None);
