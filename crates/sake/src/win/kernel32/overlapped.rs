@@ -21,6 +21,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{Side, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::pipe::later;
 use crate::win::kernel32::needs;
 use crate::win::word::Word;
 use crate::win::kernel32::file::{issue, writing};
@@ -171,13 +172,13 @@ impl Status {
 
 /// SetFileCompletionNotificationModes で消した知らせ (一度消すと戻らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-struct Quiet {
+pub(super) struct Quiet {
     /// すぐに成功した転送を完了ポートへ知らせない。
     #[save(1)]
-    port: bool,
+    pub(super) port: bool,
     /// ファイルの合図を立てない。
     #[save(2)]
-    handle: bool,
+    pub(super) handle: bool,
 }
 
 /// FILE_FLAG_OVERLAPPED で開いたファイル。
@@ -713,7 +714,7 @@ pub(super) fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u3
 /// - 後: 前に消したものは残し、旗の消すものを足す @kani(overlapped_notification_modes) @test(sake::guests asyncio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> {
+pub(super) const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> {
     if flags & !(SKIP_PORT | SKIP_HANDLE) != 0 {
         return None;
     }
@@ -735,6 +736,9 @@ const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags)) -> Result<Reply, End>)]
 fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags): (Handle, Flags)) -> Result<Reply, End> {
+    if let Some(Object::Pipe(end)) = ctx.core().handles.get(handle) {
+        return later::quieten(ctx, end, flags.0 & 0xFF);
+    }
     let Some(key) = file_of(ctx, "SetFileCompletionNotificationModes", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let known = ctx.core().asyncs.get(&key).map(|file| file.quiet);
     let Some(quiet) = quieter(known, flags.0 & 0xFF) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };

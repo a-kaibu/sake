@@ -387,7 +387,7 @@ impl Windows {
         self.own.kernel32.waitables.thread_ended(&mut self.core.cycles, env.kernel, thread, (self.core.process, alive))?;
         let parked = self.own.kernel32.parking.forget(thread);
         self.wide_exited(env, thread, alive)?;
-        super::kernel32::pipe::thread_exited(&mut self.own.kernel32, env, thread)?;
+        super::kernel32::pipe::thread_exited(&mut self.own.kernel32, self.core.process, env, thread)?;
         super::kernel32::lockex::thread_exited(&mut self.own.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
         if let Some((Pending::Overlapped { io }, _)) = entry.pending {
             super::kernel32::overlapped::abandon(self, env, io, alive)?;

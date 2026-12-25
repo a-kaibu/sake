@@ -26,6 +26,8 @@ use crate::win::error::{Side as Touch, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::kernel32::overlapped::Quiet;
+use crate::win::kernel32::ports::Binding;
 use crate::win::kernel32::notice::{self, Area, Notice};
 use crate::win::kernel32::overlapped::Status;
 use crate::win::kernel32::park::signal_of;
@@ -212,6 +214,12 @@ struct Open {
     /// 端の合図 (名前の無いパイプの端には無い)。
     #[save(6, absent = None)]
     lamp: Option<Lamp>,
+    /// 結んだ完了ポート。
+    #[save(7, absent = None)]
+    bound: Option<Binding>,
+    /// SetFileCompletionNotificationModes で消した知らせ。
+    #[save(8, absent = Quiet::default())]
+    quiet: Quiet,
 }
 
 /// 一つのパイプ。
@@ -321,7 +329,7 @@ impl Pipes {
     /// - 変える: self.ends, self.next
     fn open(&mut self, link: LinkKey, side: Side, rights: Rights, lamp: Option<Lamp>) -> EndKey {
         let end = EndKey(self.fresh());
-        self.ends.insert(end, Open { link, side, rights, handles: 1, at: 0, lamp });
+        self.ends.insert(end, Open { link, side, rights, handles: 1, at: 0, lamp, bound: None, quiet: Quiet::default() });
         end
     }
 
@@ -539,7 +547,7 @@ impl Pipes {
         short(self.links.values().filter(|pipe| pipe.served && pipe.family.number == family.number).count())
     }
 
-    /// `thread` の非同期の要求がある端と、頼んだプロセス。
+    /// `thread` の、完了ポートに結んでいない非同期の要求がある端と、頼んだプロセス。
     ///
     /// # 契約
     /// - 後: 端ごとに一つ @test(sake::guests npasync::the_default_host_matches_windows)
@@ -548,6 +556,7 @@ impl Pipes {
         for asker in self.askers.values() {
             if asker.thread == thread
                 && let Some(later) = asker.later
+                && self.ends.get(&later.end).is_some_and(|open| open.bound.is_none())
             {
                 ends.insert((later.end, asker.process));
             }
@@ -565,11 +574,11 @@ impl Pipes {
         self.waiters.forget(thread);
         let mut gone = Vec::new();
         for (ticket, asker) in &self.askers {
-            if asker.thread == thread {
+            if asker.thread == thread && asker.later.is_none() {
                 gone.push(*ticket);
             }
         }
-        self.askers.retain(|_, asker| asker.thread != thread);
+        self.askers.retain(|_, asker| asker.thread != thread || asker.later.is_some());
         let mut keys = Vec::new();
         for (key, pipe) in &mut self.links {
             // 前のものが消えると、並んでいた呼び出しが進む。
@@ -601,13 +610,12 @@ const WRITE_END: Rights = Rights::WRITE.with(Rights::READ_ATTRIBUTES).with(Right
 /// - 後: 進められる呼び出しを全て済ませ、`me` の他のスレッドを済んだ順に起こす。終わったプロセスのスレッドは起こさない。サーバーが切ればクライアントの端は外れ、両方の端が無くなればつながりを忘れる @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
 /// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 答えを覚えた後で起こす途中で止まる
-fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, me: Option<ThreadId>) -> Result<(), End> {
-    let pipes = &mut dll.pipes;
-    let Some(pipe) = pipes.links.get_mut(&key) else { return Ok(()) };
+fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, (current, me): (ProcessId, Option<ThreadId>)) -> Result<(), End> {
+    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(()) };
     for (ticket, done) in pipe.link.settle() {
-        let Some(asker) = pipes.askers.remove(&ticket) else { continue };
+        let Some(asker) = dll.pipes.askers.remove(&ticket) else { continue };
         if let Some(request) = asker.later {
-            later::finished(env, asker.process, &request, done)?;
+            later::finished(dll, env, (current, asker.process), &request, done)?;
             continue;
         }
         if env.kernel.process_phase(asker.process) != Ok(ProcessPhase::Alive) {
@@ -616,12 +624,14 @@ fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, me: Option<Threa
         if let Some(after) = asker.after {
             after.apply(env, &done)?;
         }
-        pipes.done.insert(asker.thread, done);
+        dll.pipes.done.insert(asker.thread, done);
         if Some(asker.thread) != me {
             let signal = asker.signal.ok_or(state("待っているスレッドを起こす合図が無い"))?;
             env.kernel.signal(asker.process, signal, SignalOp::Set(1))?;
         }
     }
+    let pipes = &mut dll.pipes;
+    let Some(pipe) = pipes.links.get_mut(&key) else { return Ok(()) };
     match pipe.link.stage() {
         Stage::Listening | Stage::Disconnected => pipe.client = None,
         Stage::Connected | Stage::Closing => {}
@@ -643,12 +653,12 @@ fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, me: Option<Threa
 /// - 後: `thread` の呼び出しも答えも残らず、その呼び出しの後ろに並んでいた呼び出しを進める @test(sake::guests pipe::the_default_host_matches_windows)
 /// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 呼び出しを捨てた後で起こす途中で止まる
-pub(in crate::win) fn thread_exited(dll: &mut Kernel32, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
+pub(in crate::win) fn thread_exited(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
     for (end, process) in dll.pipes.requested(thread) {
-        later::cancel(dll, env, end, process, later::Which::Thread(thread))?;
+        later::cancel(dll, env, end, (current, process), later::Which::Thread(thread))?;
     }
     for key in dll.pipes.forget(thread) {
-        advance(dll, env, key, None)?;
+        advance(dll, env, key, (current, None))?;
     }
     Ok(())
 }
@@ -679,14 +689,15 @@ fn start(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, work: Work, outs: Outs, n
             return answer(ctx, done, outs, None);
         }
     };
-    advance(dll, env, key, Some(thread))?;
+    advance(dll, env, key, (process, Some(thread)))?;
     let request = request.map(|(lamp, notice)| {
         let (buffer, count) = match outs {
             Outs::Read { buffer, count } => (buffer, count),
             Outs::Write { count } => (Va::new(0), count),
             Outs::Nothing | Outs::Peek(_) | Outs::Asked { .. } => (Va::new(0), Va::new(0)),
         };
-        (Later { end, link: key, notice, buffer, lamp, width }, count)
+        let (bound, quiet) = dll.pipes.noticed(end);
+        (Later { end, link: key, notice, buffer, lamp, width, port: bound.filter(|_| !notice.silent), quiet }, count)
     });
     if let Some(done) = dll.pipes.done.remove(&thread) {
         // すぐに断られた呼び出しは OVERLAPPED に結果を書かない。
@@ -948,10 +959,10 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey) -> Result<Repl
 /// - 後: 最後のハンドルなら端を閉じ、相手の端で待つ呼び出しを済ませ、両方の端が無くなればつながりを忘れる @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
 /// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — 端を閉じた後で起こす途中で止まる
-pub(in crate::win) fn close(dll: &mut Kernel32, env: &mut Env<'_>, end: EndKey) -> Result<(), End> {
+pub(in crate::win) fn close(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, end: EndKey) -> Result<(), End> {
     let (key, lamp) = dll.pipes.closed(end)?;
     if let Some(key) = key {
-        advance(dll, env, key, None)?;
+        advance(dll, env, key, (current, None))?;
     }
     match lamp {
         Some(lamp) => lamp.release(env),

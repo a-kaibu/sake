@@ -405,9 +405,10 @@ pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
     match ctx.dll().pipes.free(&name, rights) {
         Ok(key) => {
             let lamp = super::later::lamp(ctx, overlapped)?;
+            let process = ctx.process();
             let (dll, _, env) = ctx.parts();
             let end = dll.pipes.join(key, rights, Some(lamp)).ok_or(state("待っているパイプが無い"))?;
-            super::advance(dll, env, key, None)?;
+            super::advance(dll, env, key, (process, None))?;
             given(ctx, end, inherit, error).map(Some)
         }
         Err(error) => ctx.fail(error, INVALID_HANDLE_VALUE).map(Some),
@@ -434,12 +435,13 @@ pub(in crate::win::kernel32) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Ok(Some(Err(error))) => return Ok(Some(Err(error))),
         Ok(None) | Err(_) => return Ok(None),
     };
+    let process = ctx.process();
     let (dll, _, env) = ctx.parts();
     match dll.pipes.free(&name, Rights::READ_ATTRIBUTES) {
         Ok(key) => {
             let end = dll.pipes.join(key, Rights::READ_ATTRIBUTES, None).ok_or(state("待っているパイプが無い"))?;
-            super::advance(dll, env, key, None)?;
-            super::close(dll, env, end)?;
+            super::advance(dll, env, key, (process, None))?;
+            super::close(dll, process, env, end)?;
             Ok(Some(Ok(NORMAL)))
         }
         Err(error) => Ok(Some(Err(error))),
