@@ -543,7 +543,8 @@ const fn high(value: u128) -> u64 {
 }
 
 /// 下位 64 ビット。
-pub(crate) const fn low(value: u128) -> u64 {
+#[must_use]
+pub const fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
 }
