@@ -114,13 +114,15 @@ fn get_computer_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (Va, Va)
 }
 
 /// ホストの名前を尋ねる COMPUTER_NAME_FORMAT (NetBIOS・DNS のホスト名と、それぞれの Physical)。ドメインを含む形は測っていない。
-const HOST_FORMATS: [u32; 4] = [0, 1, 4, 5];
+const HOST_FORMATS: [u32; 4] = [0, 1, PHYSICAL, 5];
+/// ComputerNamePhysicalNetBIOS。これより前の形は、クラスタの仮の名前も答える形。
+const PHYSICAL: u32 = 4;
 
-/// `GetComputerNameExW`。`GetComputerNameW` と違い、成功では最後のエラーを変えず、足りなければ ERROR_MORE_DATA。
+/// `GetComputerNameExW`。`GetComputerNameW` と違い、足りなければ ERROR_MORE_DATA。
 ///
 /// # 契約
 /// - 拒む: ホストの名前でない形は扱わない。大きさを読めないか、書けなければ例外
-/// - 後: 名前と 0 が収まれば書いて長さを `size` へ書き TRUE。収まらないか入れ物が NULL なら、0 を含めた大きさを `size` へ書いて FALSE と ERROR_MORE_DATA @test(sake::guests computernameex::the_default_host_matches_windows) @test(sake::guests x64computernameex::the_default_host_matches_windows)
+/// - 後: 名前と 0 が収まれば書いて長さを `size` へ書き TRUE (Physical でない形は最後のエラーを ERROR_ENVVAR_NOT_FOUND にする)。収まらないか入れ物が NULL なら、0 を含めた大きさを `size` へ書いて FALSE と ERROR_MORE_DATA @test(sake::guests computernameex::the_default_host_matches_windows) @test(sake::guests x64computernameex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
@@ -146,5 +148,12 @@ fn get_computer_name_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (format, buffer, size
     if let Err(reply) = ctx.write_or_raise(size, &told.to_le_bytes())? {
         return Ok(reply);
     }
-    if fits { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MORE_DATA, FALSE) }
+    if !fits {
+        ctx.fail(WinError::MORE_DATA, FALSE)
+    } else if format.0 < PHYSICAL {
+        // Physical でない形は、GetComputerNameW と同じに成功でも最後のエラーを置く (guest/computernameex.golden)。
+        ctx.fail(WinError::ENVVAR_NOT_FOUND, TRUE)
+    } else {
+        Ok(Reply::Return(TRUE))
+    }
 }
