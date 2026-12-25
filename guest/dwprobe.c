@@ -24,6 +24,7 @@ static HRESULT WINAPI q_line(void *self, void *context, DWORD x, DWORD y, const 
 }
 static const void *const QUIET[] = {(const void *)q_query, (const void *)on_add_ref, (const void *)on_release, (const void *)q_snapping, (const void *)q_transform, (const void *)q_pixels, (const void *)q_run, (const void *)q_line, (const void *)q_line, (const void *)on_inline};
 
+IMPORT HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share, void *security, DWORD disposition, DWORD flags, HANDLE template_file);
 static DWORD coded(void) {
     DWORD error = GetLastError();
     return error == MARK ? 3u : error == 0 ? 0u : error == 2 ? 1u : 2u;
@@ -41,12 +42,26 @@ static void probe_child(const char *kinds) {
         ExitProcess(0xffff);
     }
     renderer = QUIET;
+    if (kinds[0] == 'L') {
+        out = CreateFileA("NUL", 0x40000000u, 3, NULL, 3, 0, NULL);
+        renderer = LINED;
+        kinds++;
+    }
     for (i = 0; kinds[i]; i++) {
         if (kinds[i] >= '0' && kinds[i] <= '3') {
             layout = lined_layout(&SAMPLES[13], 0x447a0000u, 0, 9);
             for (k = 0; k < 3; k++) {
                 SLOT(layout, 35, RANGEDFN)(layout, SIZES[kinds[i] - '0'][k], k * 3, 3);
             }
+            measured_draw(layout);
+            release(layout);
+        }
+        if (kinds[i] == 'E') {
+            layout = lined_layout(&SAMPLES[13], 0x447a0000u, 0, 12);
+            SLOT(layout, 38, EFFECTFN)(layout, (void *)&effects[0], 2, 3);
+            SLOT(layout, 38, EFFECTFN)(layout, (void *)&effects[1], 5, 3);
+            measured_draw(layout);
+            SLOT(layout, 36, RANGEDFN)(layout, 0, 6, 1);
             measured_draw(layout);
             release(layout);
         }
@@ -75,7 +90,7 @@ static void probe_child(const char *kinds) {
 }
 
 void entry(void) {
-    static const char *const ROWS[] = {"-", "0123eh", "0123", "eh", "e", "h", "0", "1", "2", "3", "01", "23"};
+    static const char *const ROWS[] = {"-", "0123E", "E", "012E", "0E", "L-", "L0123E", "LE", "L0123eh", "L0123", "Leh", "L0"};
     static const char *const NAMES[] = {"0", "2", "other", "-"};
     const char *kinds = self_argument();
     DWORD i, k, code, round;
