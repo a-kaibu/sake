@@ -6,7 +6,7 @@ use super::super::api::{DD_OK, surface};
 use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
 use sake_raster::surface::plane::{Plane, Rect};
-use super::super::raster::{self, vertex};
+use sake_ddraw_core::vertices::{picked, twice_area, vertices};
 use sake_raster::soft3d::output::{Deep, Depth};
 use sake_raster::soft3d::paint::{Fill, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};
 use sake_raster::soft3d::vertex::Vertex;
@@ -41,23 +41,12 @@ pub(super) fn remap_by_indices<T: Copy>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'sta
         return Ok(verts);
     };
     let idx_bytes = super::super::api::read_in(ctx, api, indices, index_count.checked_mul(2).ok_or(state("索引の大きさ"))?)?;
-    let mut remapped = Vec::new();
-    for pair in idx_bytes.as_chunks::<2>().0 {
-        let pick = usize::from(u16::from_le_bytes(*pair));
-        remapped.push(*verts.get(pick).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))?);
-    }
-    Ok(remapped)
+    picked(&verts, &idx_bytes).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))
 }
 
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
 pub(super) fn parse_vertices(bytes: &[u8], count: u32) -> Result<Vec<Vertex>, End> {
-    let mut verts = Vec::new();
-    for index in 0..usize::clamped(count) {
-        let at = index.checked_mul(32).ok_or(state("頂点の番号"))?;
-        let slice = bytes.get(at..at.checked_add(32).ok_or(state("頂点の大きさ"))?).ok_or(state("頂点の読み"))?;
-        verts.push(vertex(slice).ok_or(state("頂点の読み"))?);
-    }
-    Ok(verts)
+    vertices(bytes, usize::clamped(count)).ok_or(state("頂点の読み"))
 }
 
 /// 変換済み頂点を直接使うときだけ、装置が最後のバッファを保持する。
@@ -89,19 +78,6 @@ pub(super) enum Drawing {
     Screen(Figures<Vertex>, Option<u32>),
     /// 投影する前の図形。
     Projected(Figures<ClipVertex>),
-}
-
-/// 多角形の符号付きの面積の二倍 (2^64 倍)。
-fn area_of(sides: &[Side]) -> Option<i128> {
-    let Some((hub, rest)) = sides.split_first() else { return Some(0) };
-    let ([x, y], mut area) = (hub.vertex.at, 0i128);
-    let away = |to: f32, from: f32| raster::fixed(to.to_bits())?.checked_sub(raster::fixed(from.to_bits())?);
-    for [from, to] in rest.array_windows::<2>() {
-        let ([x0, y0], [x1, y1]) = (from.vertex.at, to.vertex.at);
-        let turned = away(x0, x)?.checked_mul(away(y1, y)?)?.checked_sub(away(x1, x)?.checked_mul(away(y0, y)?)?)?;
-        area = area.checked_add(turned)?;
-    }
-    Some(area)
 }
 
 /// 図形の塗り方。
@@ -139,7 +115,8 @@ fn paint<T: Corner>(bytes: &mut [u8], plane: Plane, (figures, style): (Figures<T
         let parts = if cut { range::cut_triangle(&corners) } else { None };
         let whole = range::whole_triangle(&corners);
         let Some(sides) = parts.as_deref().unwrap_or(&whole).iter().map(|side| side.placed(&screen)).collect::<Option<Vec<Side>>>() else { continue };
-        let Some(area) = area_of(&sides) else { continue };
+        let points: Vec<[f32; 2]> = sides.iter().map(|side| side.vertex.at).collect();
+        let Some(area) = twice_area(&points) else { continue };
         // 列挙の外のカリングは、ソフトウェアラスタライザではカリングしない (kikizake D3D7.STATES.OTHER)。
         let culled = match cull {
             2 => area > 0,
