@@ -684,6 +684,11 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halfstretch"
+about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
+
+[[guest]]
 name = "gdiline"
 about = "GDI の LineTo と Rectangle のゲスト (`guest/gdiline.c`)。"
 golden = true

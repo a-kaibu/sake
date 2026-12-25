@@ -17,14 +17,11 @@ fn scaled_spans_cover_rounding_boundaries() {
     assert_eq!(spans(3, 4, 3, false), [0..1, 1..2, 1..2, 2..3]);
     assert_eq!(spans(4, 3, 3, true), [0..1, 1..2, 2..3]);
     assert_eq!(spans(4, 3, 3, false), [0..1, 2..3, 3..4]);
-    assert_eq!(spans(4, 2, 4, true), [0..1, 3..4]);
-    assert_eq!(scaled_span(0, 4, 1, 4, true), Ok(0..1));
-    assert_eq!(spans(0, 2, 4, true), [0..1, -1..0]);
     assert!(scaled_span(1, i64::MAX, 2, 3, false).is_err());
 }
 
 // 行スライスや単一点の近道を使わず、各座標を一次元の添字に戻して畳む。
-// 空の元画像でも HALFTONE の負の添字は拒み、非負の範囲外は黒を返す。
+// 空の元画像は黒を返す。
 fn pointwise(job: &ScaledBlit<'_>, xs: Range<i64>, ys: Range<i64>) -> Option<u32> {
     let mut result = if job.mode == 1 { u32::MAX } else { 0 };
     for y in ys {
@@ -61,9 +58,9 @@ fn scaled_pixels_match_pointwise_reduction() {
         let (sw, sh) = (i64::from(sw), i64::from(sh));
         for (dw, dh) in sizes(1) {
             let area = Area { left: 3, top: 5, right: i64::from(dw).saturating_add(3), bottom: i64::from(dh).saturating_add(5) };
-            for mode in 1..=4 {
+            for mode in 1..=3 {
                 let job = ScaledBlit {
-                    target: &target, area, pat: &Pattern::Solid(0), pixels: &pixels, sw, sh,
+                    api: "StretchBlt", source: Depth::Rgb32, target: &target, area, pat: &Pattern::Solid(0), pixels: &pixels, sw, sh,
                     dw: i64::from(dw), dh: i64::from(dh), mode, code: SRCCOPY,
                 };
                 for y in 0..dh {
@@ -90,9 +87,9 @@ fn scaled_rows_match_pointwise() {
     for (sw, sh, dw, dh) in small.chain([(12, 10, 96, 80)]) {
         let pixels: Vec<_> = (1..=sw.saturating_mul(sh)).map(|i| i.wrapping_mul(0x9e37_79b9)).collect();
         let (sw, sh, dw, dh) = (i64::from(sw), i64::from(sh), i64::from(dw), i64::from(dh));
-        for mode in 1..=4 {
+        for mode in 1..=3 {
             let area = Area::at(3, 4, dw, dh);
-            let job = ScaledBlit { target: &target, area, pat: &Pattern::Solid(0), pixels: &pixels, sw, sh, dw, dh, mode, code: SRCCOPY };
+            let job = ScaledBlit { api: "StretchBlt", source: Depth::Rgb32, target: &target, area, pat: &Pattern::Solid(0), pixels: &pixels, sw, sh, dw, dh, mode, code: SRCCOPY };
             let one = |span: Range<i64>| span.start >= 0 && span.end - span.start == 1;
             for part in [area, Area { left: area.right - 1, top: area.top + dh / 2, ..area }] {
                 let folds = (part.left..part.right).any(|x| !one(scaled_span(x - 3, sw, dw, mode, sh == dh).unwrap()))
@@ -109,7 +106,7 @@ fn scaled_rows_match_pointwise() {
                 assert_eq!(rows.row(usize::try_from(part.bottom - part.top).unwrap()), None);
                 if dw == sw {
                     assert_eq!(rows.built(), 0);
-                } else if dw == 96 && part == area && mode != 4 {
+                } else if dw == 96 && part == area {
                     assert_eq!(rows.built(), 960);
                 }
             }
