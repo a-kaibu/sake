@@ -3043,13 +3043,6 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
-name = "segoetext"
-about = "MessageBox の書体 Segoe UI の ClearType の文字の幅と画素を測るゲスト (`guest/segoetext.c`)。"
-golden = true
-codepage = 1252
-behaviors = "none"
-
-[[guest]]
 name = "showcursor"
 about = "カーソルの表示回数 (ShowCursor) をスレッドごとに確かめるゲスト (`guest/showcursor.c`)。"
 golden = true

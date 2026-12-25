@@ -81,9 +81,10 @@ static int logging;
 /* 持ち主が箱の間に受けるメッセージ。 */
 static LRESULT WINAPI owner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     /* WM_TIMER と WM_ENTERIDLE、ほかのプロセス (タスクバーなど) から来る WM_GETICON・WM_DWMNCRENDERINGCHANGED・登録したメッセージは書かない。 */
-    if (logging && msg != 0x113 && msg != 0x121 && msg != 0x7f && msg != 0x31f && msg < 0xc000) {
+    /* マウスの位置しだいの WM_SETCURSOR・WM_NCHITTEST・WM_MOUSEMOVE も書かない。WM_SETFOCUS の wParam は窓のハンドルなので有無だけを書く。 */
+    if (logging && msg != 0x113 && msg != 0x121 && msg != 0x7f && msg != 0x31f && msg != 0x20 && msg != 0x84 && msg != 0x200 && msg < 0xc000) {
         number(" m=", (long)msg);
-        number(" w=", (long)wparam);
+        number(" w=", msg == 0x07 ? wparam != 0 : (long)wparam);
         number(" enabled=", IsWindowEnabled(hwnd));
         put("\r\n");
     }
