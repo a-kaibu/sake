@@ -109,12 +109,11 @@ fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, Coor
 /// 矩形の領域を作ってハンドルを返す。NULL なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "CreateRectRgnIndirect";
-    if rect.get() == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let Ok([l, t, r, b]) = read_rect_16(ctx.core().process, ctx.env(), at, rect.get())? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
+    let [l, t, r, b] = match super::draw::read_rect_bottom_first(ctx, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
     let area = ordered_box([l, t, r, b]);
     let handle = insert_region(ctx, API, Region::rect(area))?;
     Ok(Reply::Return(handle))
@@ -285,7 +284,8 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (Va, Da
     let mut verts = Vec::new();
     for i in 0..count.0 {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(addr)? else { return Err(unsupported(API, Gdi32Case::UnreadablePoint)) };
+        // 読めない点はエラーを変えずに 0 (guest/gdibadptr.golden の cprgn)。
+        let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(addr)? else { return Ok(Reply::Return(0)) };
         verts.push((crate::win::api::le_i32_at(&bytes, 0), crate::win::api::le_i32_at(&bytes, 1)));
     }
     let handle = insert_region(ctx, API, polygon::region(&verts, winding))?;
@@ -314,7 +314,14 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (Va, Data
         }
     }
     
-    let Ok(header) = ctx.read_or_raise::<[u8; 32]>(data)? else { return Err(unsupported(API, Gdi32Case::UnreadableData)) };
+    // 読めないデータは access violation で、ヘッダは +8 の語から読む (guest/gdibadptr.golden の extrgn)。
+    if let Err(reply) = ctx.read_or_raise::<[u8; 4]>(data.wrapping_add(8))? {
+        return Ok(reply);
+    }
+    let header = match ctx.read_or_raise::<[u8; 32]>(data)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     let nrects = dword(&header, 2);
     let need = 32u32.saturating_add(nrects.saturating_mul(16));

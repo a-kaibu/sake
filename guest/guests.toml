@@ -680,6 +680,12 @@ about = "GDI の切り抜きと領域まわりのゲスト (`guest/gdiclip.c`)�
 golden = true
 
 [[guest]]
+name = "gdibadptr"
+about = "矩形・点の入力に悪いポインタを渡したときの GDI の挙動のゲスト (`guest/gdibadptr.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "gdifont"
 about = "GDI のフォントとテキストの計測のゲスト (`guest/gdifont.c`)。"
 golden = true

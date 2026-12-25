@@ -355,14 +355,14 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
 /// DC `dc` のペンで、ゲストの点の列 (番地 `points` の `count` 個) を順に結ぶ。`onward` なら今の位置から始める。
 ///
 /// # 契約
-/// - 拒む: DC でないか、読めない点の列か、測っていないペンか、線を引けない面なら `End`
-/// - 後: 隣り合う点の間に終点を含まない線を引く。PS_NULL でない太いペンなら、つながった一つの形として塗る @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: DC でないか、測っていないペンか、線を引けない面なら `End`
+/// - 後: 読めない点の列なら何も引かず偽。他は隣り合う点の間に終点を含まない線を引いて真。PS_NULL でない太いペンなら、つながった一つの形として塗る @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の線まで描いたところで止まる
 ///
 /// 篩型で絞らない: 点の列はどの長さでも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32), bool) -> Result<(), End>)]
-fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32, u32, u32), onward: bool) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32), bool) -> Result<bool, End>)]
+fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32, u32, u32), onward: bool) -> Result<bool, End> {
     let target = draw_target(ctx, api, dc)?;
     let pen = pen_draw(ctx, api, &target)?;
     let mut spots = Vec::new();
@@ -370,8 +370,10 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32
         let [x, y] = target.dc.attributes.position;
         spots.push(target.dc.shift(api)?.point(x, y));
     }
-    spots.extend(read_points(ctx, api, &target, points, count)?);
-    connect(ctx, api, (dc, &target), &pen, &spots)
+    let Some(read) = read_readable_points(ctx, api, &target, points, count)? else { return Ok(false) };
+    spots.extend(read);
+    connect(ctx, api, (dc, &target), &pen, &spots)?;
+    Ok(true)
 }
 
 /// gdi32 の Polyline: 点の列をペンで結ぶ。各セグメントは終点を含まず、現在の位置は動かない (実機で測った規則)。
@@ -384,7 +386,10 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
     if count.0 < 2 {
         return Ok(Reply::Return(FALSE));
     }
-    join(ctx, API, (dc.0, points.get(), count.0), false)?;
+    // Polyline の読めない点の列は測っていない。
+    if !join(ctx, API, (dc.0, points.get(), count.0), false)? {
+        return Err(unsupported(API, Gdi32Case::UnreadablePoint));
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -482,7 +487,10 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     if count.0 < 1 {
         return Ok(Reply::Return(FALSE));
     }
-    join(ctx, API, (dc.0, points.get(), count.0), true)?;
+    // 読めない点の列はエラーを変えずに FALSE で、位置も動かない (guest/gdibadptr.golden の plto)。
+    if !join(ctx, API, (dc.0, points.get(), count.0), true)? {
+        return Ok(Reply::Return(FALSE));
+    }
     // 位置は最後の点の論理の座標。
     let last_index = count.0.checked_sub(1).ok_or(state("点の列"))?;
     set_position_to_point(ctx, API, dc.0, points.get(), last_index)?;

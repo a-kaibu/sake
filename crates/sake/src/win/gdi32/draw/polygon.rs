@@ -66,7 +66,8 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     }
     let target = draw_target(ctx, API, dc.0)?;
     // 頂点を読んで装置の座標にする。
-    let verts = read_points(ctx, API, &target, points.get(), count.0)?;
+    // 読めない点の列はエラーを変えずに FALSE (guest/gdibadptr.golden の poly)。
+    let Some(verts) = read_readable_points(ctx, API, &target, points.get(), count.0)? else { return Ok(Reply::Return(FALSE)) };
     let frame = pen_frame(ctx, API, &target)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
