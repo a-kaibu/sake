@@ -1,0 +1,19 @@
+[package]
+name = "sake-save-macros"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "状態の型の欄に番号を付けて、保存の書き方と読み方を作る `#[derive(Save)]`"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = { workspace = true, features = ["proc-macro"] }
+quote = { workspace = true, features = ["proc-macro"] }
+syn = { workspace = true, features = ["derive", "proc-macro"] }
+
+[lints]
+workspace = true
