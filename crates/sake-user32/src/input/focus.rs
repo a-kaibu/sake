@@ -64,6 +64,9 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     if way != Way::Kept && disabled {
         return Err(unsupported(API, User32Case::FocusDisabled));
     }
+    if way != Way::Kept {
+        ctx.dll().refuse_minimized(API, top)?;
+    }
     match way {
         Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),

@@ -35,6 +35,7 @@ extern crate flux_core;
 
 pub mod cases;
 mod accesskeys;
+mod iconic;
 mod across;
 pub mod api;
 mod class;
@@ -491,6 +492,9 @@ pub struct User {
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     #[save(34)]
     quiet: peek::Quiet,
+    /// 最小化したことのあるウィンドウ。
+    #[save(42, absent = iconic::Iconics::default())]
+    pub(crate) iconics: iconic::Iconics,
     #[save(36)]
     next_atom: u16,
     #[save(37)]
@@ -634,6 +638,7 @@ impl User {
             Family::Top | Family::Child { .. } => None,
         });
         self.dcs.forget(hwnd);
+        self.iconics.forget(hwnd);
         self.touches.remove(&hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
@@ -721,11 +726,12 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
 }
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 71] = [
+pub(crate) static TABLES: [&[sake::win::api::Api]; 72] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
     &hung::APIS,
+    &iconic::APIS,
     &threadinfo::APIS,
     &wininfo::APIS,
     &words::APIS,

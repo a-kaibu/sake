@@ -27,3 +27,4 @@ shaped	crates/sake-d3d9/src/d3d8/object.rs#unpin crates/sake-d3d9/src/d3d9/objec
 exact	crates/sake-arm64/src/exec.rs#Cpu::interpret crates/sake-x64/src/exec.rs#Cpu::interpret	CPU の型ごとに、自分の crate の参照実行器 run を呼ぶだけの入口。孤児の規則で実装は CPU の crate に一つずつ要る
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::lift crates/sake-wasm/src/wide/x64.rs#X64::lift	CPU ごとの持ち上げ (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。ブロックの型が違う
 renamed	crates/sake-image/src/file/tests.rs#bytes crates/sake-linux/tests/files/settle.rs#unhex	試験の記録の 16 進をバイト列へ戻す一行。絵の計算だけの crate と Linux の crate の試験は互いに依存しない (architecture.toml)。意図した写し
+exact	crates/sake-linux/src/mman/tests.rs#Empty::memory crates/sake-mac/tests/calls.rs#Empty::view	試験の持ち主が、自分のメモリの見方を組み立てる一行だけが同じ。ProcessMemory と Layout は OS ごとに別の型。意図した写し
