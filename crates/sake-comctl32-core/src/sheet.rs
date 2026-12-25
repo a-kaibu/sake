@@ -1,0 +1,127 @@
+//! プロパティシートのページの欄の形。
+
+use sake_save::Save;
+
+/// PROPSHEETPAGE の初めの版の大きさ。
+pub const SMALLEST: u32 = 40;
+
+/// PROPSHEETPAGE の受け取る最大の大きさ。
+const LARGEST: u32 = 4096;
+
+/// 受け取る旗。
+pub const FLAGS_KNOWN: u32 = 0x0007_FFFF;
+
+/// ひな型を番地で渡す (PSP_DLGINDIRECT)。
+pub const PSP_DLGINDIRECT: u32 = 0x0001;
+
+/// アイコンの欄を使う (PSP_USEICONID)。
+pub const PSP_USEICONID: u32 = 0x0004;
+
+/// 題名の欄を使う (PSP_USETITLE)。
+pub const PSP_USETITLE: u32 = 0x0008;
+
+/// 親の数を足し引きする (PSP_USEREFPARENT)。
+pub const PSP_USEREFPARENT: u32 = 0x0040;
+
+/// 呼び返しを呼ぶ (PSP_USECALLBACK)。
+pub const PSP_USECALLBACK: u32 = 0x0080;
+
+/// 見出しの欄を使う (PSP_USEHEADERTITLE)。
+pub const PSP_USEHEADERTITLE: u32 = 0x1000;
+
+/// 小見出しの欄を使う (PSP_USEHEADERSUBTITLE)。
+pub const PSP_USEHEADERSUBTITLE: u32 = 0x2000;
+
+/// 欄の位置: dwFlags。
+pub const AT_FLAGS: u32 = 4;
+
+/// 欄の位置: pszTemplate。
+pub const AT_TEMPLATE: u32 = 12;
+
+/// 欄の位置: pszIcon。
+pub const AT_ICON: u32 = 16;
+
+/// 欄の位置: pszTitle。
+pub const AT_TITLE: u32 = 20;
+
+/// 欄の位置: pfnCallback (次の語が pcRefParent)。
+pub const AT_CALLBACK: u32 = 32;
+
+/// 欄の位置: pszHeaderTitle。
+pub const AT_HEADING: u32 = 40;
+
+/// 欄の位置: pszHeaderSubTitle。
+pub const AT_SUBHEADING: u32 = 44;
+
+/// 壊すときに使う欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Duties {
+    /// dwFlags。
+    #[save(1)]
+    pub flags: u32,
+    /// pfnCallback。
+    #[save(2)]
+    pub callback: u32,
+    /// pcRefParent。
+    #[save(3)]
+    pub references: u32,
+}
+
+impl Duties {
+    /// 呼び返しを呼ぶなら、その番地。
+    ///
+    /// # 契約
+    /// - 拒む: PSP_USECALLBACK の旗が無いか、番地が 0 なら `None`
+    /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの値はどれでも
+    #[must_use]
+    pub const fn call(&self) -> Option<u32> {
+        if self.flags & PSP_USECALLBACK != 0 && self.callback != 0 { Some(self.callback) } else { None }
+    }
+
+    /// 親の数を足し引きするなら、その番地。
+    ///
+    /// # 契約
+    /// - 拒む: PSP_USEREFPARENT の旗が無いか、番地が 0 なら `None`
+    /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの値はどれでも
+    #[must_use]
+    pub const fn counted(&self) -> Option<u32> {
+        if self.flags & PSP_USEREFPARENT != 0 && self.references != 0 { Some(self.references) } else { None }
+    }
+}
+
+/// 渡された大きさ `size` と旗 `flags` でページを作るか。
+///
+/// # 契約
+/// - 後: 大きさが 40 から 4096 で、旗が下の 19 ビットに収まれば真 @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの値はどれでも
+#[must_use]
+pub const fn acceptable(size: u32, flags: u32) -> bool {
+    SMALLEST <= size && size <= LARGEST && flags & !FLAGS_KNOWN == 0
+}
+
+/// 旗 `flags` で写す文字列の欄の位置 (使わない所は `None`)。
+///
+/// # 契約
+/// - 後: ひな型は PSP_DLGINDIRECT が無ければ、アイコン・題名・見出し・小見出しは旗があれば。欄は大きさ 48 までに収まる @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの値はどれでも
+#[must_use]
+pub const fn text_fields(flags: u32) -> [Option<u32>; 5] {
+    [
+        if flags & PSP_DLGINDIRECT == 0 { Some(AT_TEMPLATE) } else { None },
+        if flags & PSP_USEICONID != 0 { Some(AT_ICON) } else { None },
+        if flags & PSP_USETITLE != 0 { Some(AT_TITLE) } else { None },
+        if flags & PSP_USEHEADERTITLE != 0 { Some(AT_HEADING) } else { None },
+        if flags & PSP_USEHEADERSUBTITLE != 0 { Some(AT_SUBHEADING) } else { None },
+    ]
+}
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;

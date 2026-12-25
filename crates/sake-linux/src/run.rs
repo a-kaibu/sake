@@ -5,7 +5,6 @@
 
 use sake_ordered::BTreeMap;
 use std::ffi::CString;
-use std::ops::Bound;
 
 use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::host::{Clock, Console, Control};
@@ -20,8 +19,9 @@ use crate::calls::{self, smallest_stack, Interruption, Await, JobCall, Loaded, R
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
+use sake_linux_core::schedule::{self, Exit, Idle, Reap};
 use crate::stack::Identity;
-use crate::end::{Case, DefaultAction, End, Signal, Unsupported, state};
+use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::input::{Input, Span};
 use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Layout, ProcessMemory, Waits};
@@ -134,25 +134,13 @@ enum Refused {
     Signal(Signal),
 }
 
-/// 宛先の設定 `signals` に、シグナルを残す。`suspended` は、宛先が子を待って止まっているか。
-///
-/// # 契約
-/// - 拒む: 止める既定の動作と、止まっている宛先を終わらせるシグナルは扱わない使い方
-/// - 後: 答えは 0。スレッドを指した実時間シグナルが一杯なら EAGAIN @test(signals_are_sent_like_linux)
-/// - 変える: signals
-#[flux_rs::spec(fn(&mut Signals, bool, Signal, Cause, Queue) -> Result<u64, Refused>)]
-fn post(signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
-    let by_default = signals.defaults(signal);
-    if by_default && signal.default_action() == DefaultAction::Stops {
-        return Err(Refused::Signal(signal));
+impl From<schedule::Refused> for Refused {
+    fn from(refused: schedule::Refused) -> Refused {
+        match refused {
+            schedule::Refused::KillWaiter => Refused::Call(Case::KillWaiter),
+            schedule::Refused::Stop(signal) => Refused::Signal(signal),
+        }
     }
-    if by_default && suspended && signal.default_action() == DefaultAction::Ends {
-        return Err(Refused::Call(Case::KillWaiter));
-    }
-    Ok(match signals.post(signal, cause, queue) {
-        Sent::Full if queue == Queue::Thread => failure(Errno::Again),
-        Sent::Full | Sent::Ends | Sent::Passed => 0,
-    })
 }
 
 /// 途中で待っているシステムコール。
@@ -161,11 +149,6 @@ struct Pending {
     request: Request,
     waits: Waits,
 }
-
-/// SIGCHLD の si_code: 子が自分で終わった (CLD_EXITED)。
-const CHILD_EXITED: u32 = 1;
-/// SIGCHLD の si_code: 子がシグナルで終わった (CLD_KILLED)。
-const CHILD_KILLED: u32 = 2;
 
 /// 順番を替えるまでに、一つのプロセスが実行する命令の数。
 const SLICE: u64 = 100_000;
@@ -564,13 +547,13 @@ impl<M: Machine> Processes<M> {
         let mut answer = 0;
         for recipient in recipients {
             if recipient == sender.process {
-                answer = post(&mut task.signals, false, signal, cause, queue)?;
+                answer = schedule::post(&mut task.signals, false, signal, cause, queue)?;
                 continue;
             }
             let Some(entry) = self.tasks.get_mut(&recipient) else { continue };
             let suspended = matches!(entry, Entry::Suspended(_));
             if let Some(signals) = entry.signals() {
-                answer = post(signals, suspended, signal, cause, queue)?;
+                answer = schedule::post(signals, suspended, signal, cause, queue)?;
             }
         }
         Ok(answer)
@@ -689,6 +672,11 @@ impl<M: Machine> Processes<M> {
         })
     }
 
+    /// 番号 `pid` (グループ `own_group`) のプロセスの、`wanted` への今の答え。
+    fn reap(&self, pid: u32, own_group: u32, wanted: Await) -> Reap {
+        schedule::reap(self.children(pid, own_group, wanted).map(|(child, end)| (child, end.is_some())), wanted.at_once)
+    }
+
     /// `wanted` の答えが決まれば、終わった子を一つ受け取って答える。まだ待つなら `None`。
     ///
     /// # 契約
@@ -697,12 +685,14 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる self, disk, task — 子を除いた後で止まる
     fn collect<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, wanted: Await) -> Result<Option<u64>, End> {
         let Identity { process: pid, process_group: own, .. } = task.own.identity();
-        let ended = self.children(pid, own, wanted).find_map(|(child, end)| end.map(|end| (child, status(end))));
-        let Some((child, word)) = ended else {
-            let none = self.children(pid, own, wanted).next().is_none();
-            return Ok(if none { Some(failure(Errno::NoChild)) } else { wanted.at_once.then_some(0) });
+        let child = match self.reap(pid, own, wanted) {
+            Reap::Take(child) => child,
+            Reap::NoChild => return Ok(Some(failure(Errno::NoChild))),
+            Reap::Nothing => return Ok(Some(0)),
+            Reap::Wait => return Ok(None),
         };
-        let word = word?;
+        let Some(Entry::Ended { end, .. }) = self.tasks.get(&child) else { return Err(state("終わった子が無い")) };
+        let word = exit(end)?.word();
         let usage = match self.tasks.remove(&child) {
             Some(Entry::Ended { usage, .. }) => usage,
             Some(Entry::Ready(_) | Entry::Waiting(..) | Entry::Blocked(..) | Entry::Suspended(_)) | None => return Err(state("終わった子が無い")),
@@ -747,10 +737,7 @@ impl<M: Machine> Processes<M> {
         let member = task.own.member();
         let kept = match self.tasks.get_mut(&parent) {
             Some(Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Blocked(other, _) | Entry::Suspended(other)) => {
-                let (code, value) = match &end {
-                    End::Signaled(signal) => (CHILD_KILLED, u32::from(signal.number())),
-                    End::Exited(_) | End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => (CHILD_EXITED, status(&end)? >> 8),
-                };
+                let (code, value) = exit(&end)?.child();
                 let ticks = low32(task.own.account.own.ticks());
                 // (SIGCHLD の既定は無視なので、送って終わることは無い)
                 match other.signals.send(Signal::CHILD, Cause::Child { code, process: pid, user: identity.user, status: value, ticks }, Queue::Process) {
@@ -810,8 +797,7 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる self, host, input, disk — 途中まで進めて止まる (実行は終わる)
     fn schedule<H: Clock + Console + Control, I: Input, S: Store>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, after: u32) -> Result<Option<End>, End> {
         loop {
-            let later = self.tasks.range((Bound::Excluded(after), Bound::Unbounded));
-            let order: Vec<u32> = later.chain(self.tasks.range(..=after)).map(|(pid, _)| *pid).collect();
+            let order = schedule::turns(self.tasks.keys().copied(), after);
             // 順番を渡せなくても、何かが進んだか。
             let mut moved = false;
             for pid in order {
@@ -820,7 +806,7 @@ impl<M: Machine> Processes<M> {
                     Some(Entry::Waiting(task, wanted)) => {
                         let (wanted, signalled) = (*wanted, task.signals.interrupting().is_some());
                         let own = task.own.identity().process_group;
-                        signalled || self.children(pid, own, wanted).any(|(_, end)| end.is_some()) || self.children(pid, own, wanted).next().is_none()
+                        signalled || self.reap(pid, own, wanted) != Reap::Wait
                     }
                     Some(Entry::Suspended(_) | Entry::Ended { .. }) | None => false,
                 };
@@ -887,24 +873,17 @@ impl<M: Machine> Processes<M> {
     /// - 変える: host, input
     /// - 失敗: 変えうる host, input — ホストの読み込みが途中で止まる
     fn idle<H: Clock, I: Input>(&self, host: &mut H, input: &mut I) -> Result<bool, End> {
-        let mut earliest = None;
-        let mut reads = false;
-        for entry in self.tasks.values() {
-            if let Entry::Blocked(_, pending) = entry {
-                reads |= pending.waits.input;
-                earliest = match (earliest, pending.waits.until) {
-                    (Some(now), Some(other)) => Some(std::cmp::min::<Instant>(now, other)),
-                    (now, other) => now.or(other),
-                };
+        let waits = self.tasks.values().filter_map(|entry| match entry {
+            Entry::Blocked(_, pending) => Some((pending.waits.until, pending.waits.input)),
+            Entry::Ready(_) | Entry::Waiting(..) | Entry::Suspended(_) | Entry::Ended { .. } => None,
+        });
+        match schedule::idle::<Instant>(waits) {
+            Idle::Input(until) => {
+                let limit = until.map(|until| Span::from_nanos(until.nanos().saturating_sub(host.now().nanos())));
+                input.wait(limit).map_err(End::Host)?;
             }
-        }
-        if reads {
-            let limit = earliest.map(|until: Instant| Span::from_nanos(until.nanos().saturating_sub(host.now().nanos())));
-            input.wait(limit).map_err(End::Host)?;
-        } else if let Some(until) = earliest {
-            host.sleep_until(until);
-        } else {
-            return Ok(false);
+            Idle::Until(until) => host.sleep_until(until),
+            Idle::Never => return Ok(false),
         }
         Ok(true)
     }
@@ -928,15 +907,15 @@ impl<M: Machine> Processes<M> {
     }
 }
 
-/// wait4 の書く、終わり方の語。
+/// 親に伝わる終わり方。
 ///
 /// # 契約
 /// - 拒む: プロセスの終わりでなければ内部の状態の誤り
-/// - 後: 終了コードは上の 8 ビット、シグナルは番号 @test(processes_behave_like_linux)
-fn status(end: &End) -> Result<u32, End> {
+/// - 後: 終了コードかシグナル @test(processes_behave_like_linux)
+const fn exit(end: &End) -> Result<Exit, End> {
     match end {
-        End::Exited(code) => Ok(u32::from(*code) << 8),
-        End::Signaled(signal) => Ok(signal.number().into()),
+        End::Exited(code) => Ok(Exit::Code(*code)),
+        End::Signaled(signal) => Ok(Exit::Signal(*signal)),
         End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => Err(state("プロセスの終わりでない終わり方")),
     }
 }

@@ -7,8 +7,6 @@
 //! - 呼び返しは PSPCB_ADDREF と PSPCB_RELEASE で、写しを渡す。ADDREF は dwSize が 40 より大きいときだけ。答えは使わない。
 //! - W の写しの旗は下の 14 ビットだけになり、壊すときは写しの欄に従う。A の写しは渡したままの旗を見せ、壊すときは作ったときの欄に従う。
 
-#[cfg(kani)]
-mod proofs;
 
 use sake_save::Save;
 use sake::win::args::PropertyPage;
@@ -19,6 +17,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::callback::{Arg, Callback, Then};
 use crate::Next;
+use sake_comctl32_core::sheet::{AT_CALLBACK, AT_FLAGS, Duties, SMALLEST, acceptable, text_fields};
 use sake::win::leaf;
 use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
@@ -35,71 +34,13 @@ pub static APIS: [Api; 4] = [
 
 /// 写しの前の、ページの見出しの長さ (ハンドルは見出しの番地)。
 const PAGE_HEAD: u32 = 8;
-/// PROPSHEETPAGE の初めの版の大きさと、受け取る最大。
-const SMALLEST: u32 = 40;
-const LARGEST: u32 = 4096;
-/// 受け取る旗と、W の写しに残る旗。
-const FLAGS_KNOWN: u32 = 0x0007_FFFF;
+/// W の写しに残る旗。
 const FLAGS_WIDE: u32 = 0x0000_3FFF;
-/// PSP_DLGINDIRECT・PSP_USEICONID・PSP_USETITLE・PSP_USEREFPARENT・PSP_USECALLBACK・PSP_USEHEADERTITLE・PSP_USEHEADERSUBTITLE。
-const PSP_DLGINDIRECT: u32 = 0x0001;
-const PSP_USEICONID: u32 = 0x0004;
-const PSP_USETITLE: u32 = 0x0008;
-const PSP_USEREFPARENT: u32 = 0x0040;
-const PSP_USECALLBACK: u32 = 0x0080;
-const PSP_USEHEADERTITLE: u32 = 0x1000;
-const PSP_USEHEADERSUBTITLE: u32 = 0x2000;
 /// PSPCB_ADDREF・PSPCB_RELEASE。
 const PSPCB_ADDREF: u32 = 0;
 const PSPCB_RELEASE: u32 = 1;
-/// 欄の位置: dwFlags・pszTemplate・pszIcon・pszTitle・pfnCallback (次の語が pcRefParent)・pszHeaderTitle・pszHeaderSubTitle。
-const AT_FLAGS: u32 = 4;
-const AT_TEMPLATE: u32 = 12;
-const AT_ICON: u32 = 16;
-const AT_TITLE: u32 = 20;
-const AT_CALLBACK: u32 = 32;
-const AT_HEADING: u32 = 40;
-const AT_SUBHEADING: u32 = 44;
 /// 資源の番号の最大 (IS_INTRESOURCE)。
 const LARGEST_NUMBER: u32 = 0xFFFF;
-
-/// 壊すときに使う欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Duties {
-    /// dwFlags。
-    #[save(1)]
-    flags: u32,
-    /// pfnCallback。
-    #[save(2)]
-    callback: u32,
-    /// pcRefParent。
-    #[save(3)]
-    references: u32,
-}
-
-impl Duties {
-    /// 呼び返しを呼ぶなら、その番地。
-    ///
-    /// # 契約
-    /// - 拒む: PSP_USECALLBACK の旗が無いか、番地が 0 なら `None`
-    /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも
-    const fn call(&self) -> Option<u32> {
-        if self.flags & PSP_USECALLBACK != 0 && self.callback != 0 { Some(self.callback) } else { None }
-    }
-
-    /// 親の数を足し引きするなら、その番地。
-    ///
-    /// # 契約
-    /// - 拒む: PSP_USEREFPARENT の旗が無いか、番地が 0 なら `None`
-    /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも
-    const fn counted(&self) -> Option<u32> {
-        if self.flags & PSP_USEREFPARENT != 0 && self.references != 0 { Some(self.references) } else { None }
-    }
-}
 
 /// 作ったページ一つの覚え。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -110,32 +51,6 @@ pub(crate) struct SheetPage {
     /// A で作ったページの、作ったときの欄 (W は壊すときに写しから読む)。
     #[save(2)]
     kept: Option<Duties>,
-}
-
-/// 渡された大きさ `size` と旗 `flags` でページを作るか。
-///
-/// # 契約
-/// - 後: 大きさが 40 から 4096 で、旗が下の 19 ビットに収まれば真 @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも
-const fn acceptable(size: u32, flags: u32) -> bool {
-    SMALLEST <= size && size <= LARGEST && flags & !FLAGS_KNOWN == 0
-}
-
-/// 旗 `flags` で写す文字列の欄の位置 (使わない所は `None`)。
-///
-/// # 契約
-/// - 後: ひな型は PSP_DLGINDIRECT が無ければ、アイコン・題名・見出し・小見出しは旗があれば。欄は大きさ 48 までに収まる @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも
-const fn text_fields(flags: u32) -> [Option<u32>; 5] {
-    [
-        if flags & PSP_DLGINDIRECT == 0 { Some(AT_TEMPLATE) } else { None },
-        if flags & PSP_USEICONID != 0 { Some(AT_ICON) } else { None },
-        if flags & PSP_USETITLE != 0 { Some(AT_TITLE) } else { None },
-        if flags & PSP_USEHEADERTITLE != 0 { Some(AT_HEADING) } else { None },
-        if flags & PSP_USEHEADERSUBTITLE != 0 { Some(AT_SUBHEADING) } else { None },
-    ]
 }
 
 /// CreatePropertySheetPage (A と同じ働きの、別の番地の関数)。

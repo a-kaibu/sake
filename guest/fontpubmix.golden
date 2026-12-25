@@ -1,0 +1,18 @@
+private=0x00000002 error=0x00000002
+remove.public.of.private=0x00000000 error=0x00000002
+ face own
+public=0x00000002 error=0x0000007a
+other=0x00000002 error=0x00000002
+public.again=0x00000002 error=0x00000002
+remove.private.of.public=0x00000000 error=0x00000002
+remove.other=0x00000001 error=0x00000002
+remove.other.again=0x00000000 error=0x00000002
+remove.first=0x00000001 error=0x00000002
+remove.first.again=0x00000001 error=0x00000002
+remove.first.third=0x00000000 error=0x00000002
+ face own
+remove.private=0x00000001 error=0x00000002
+null.private=0x00000000 error=0x000004d2
+null.remove.private=0x00000000 error=0x000004d2
+empty.private=0x00000000 error=0x00000057
+empty.remove.private=0x00000000 error=0x00000057

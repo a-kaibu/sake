@@ -560,7 +560,7 @@ impl Builder {
         {
             return found;
         }
-        self.packed(Op::MOV, &[vec![cell]]).first().and_then(|cell| cell.lane()).unwrap_or((0, 0))
+        self.packed(Op::MOV, &[vec![cell]]).first().and_then(|cell| cell.lane()).unwrap_or(crate::lower::allocate::NOWHERE)
     }
 
     /// 書かれた表に `rows` を置き、最初のレジスタを返す。

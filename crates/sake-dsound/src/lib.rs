@@ -10,18 +10,13 @@ extern crate flux_core;
 pub mod cases;
 pub mod api;
 pub mod buffer;
-mod frame;
-mod gain;
 mod device;
 mod endpoint;
-mod lock;
 mod needs;
 pub mod notify;
 mod playback;
 #[cfg(kani)]
 mod proofs;
-#[cfg(test)]
-mod cursor_tests;
 mod stage;
 pub mod vtables;
 mod version;
@@ -34,6 +29,7 @@ use sake_ordered::BTreeMap;
 use kome::{Instant, ObjectId, ThreadId};
 
 use self::stage::Stage;
+use sake_dsound_core::{cursor, frame};
 use sake::win::companions::Deed;
 use sake::win::leaf::{Aggregation, Class, Hooks, Maker, enter};
 use sake::win::ole32::com::guid;
@@ -215,18 +211,6 @@ pub(crate) struct Buffer {
     pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
 }
 
-/// 再生位置と通知の走査で同じ終端の規則を使う。
-///
-/// # 契約
-/// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn cursor(size: u32, total: u64, looping: bool) -> u32 {
-    let end = u64::from(size);
-    let position = if looping { total.checked_rem(end).unwrap_or(0) } else { total.min(end) };
-    u32::clamped(position)
-}
-
 impl Buffer {
     /// 再生中の設定にループの指定があるか。
     fn is_looping(&self) -> bool {
@@ -256,7 +240,7 @@ impl Buffer {
         match self.playing {
             Some(play) => {
                 let pos = u64::from(play.base).saturating_add(self.advanced(play, now));
-                cursor(self.bytes.get(), pos, play.looping)
+                cursor::position(self.bytes.get(), pos, play.looping)
             }
             None => self.pos,
         }

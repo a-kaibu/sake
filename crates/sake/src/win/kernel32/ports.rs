@@ -696,7 +696,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, want: Want, packet: P
                     return Ok(reply);
                 }
             }
-            packet.status.error()
+            overlapped::last_error(packet.status)
         }
         Want::Many { entries, room, removed } => {
             let mut taken = vec![packet];

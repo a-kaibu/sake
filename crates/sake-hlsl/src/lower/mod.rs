@@ -105,7 +105,7 @@ pub(super) struct Lower<'a> {
     /// 隣の画素との差を使う所。
     slopes: Vec<Place>,
     /// 補間しない入力のレジスタ。
-    flats: Vec<u8>,
+    flats: Vec<u32>,
     /// 繰り返しの頭の成分に写す値。
     copied: BTreeMap<(usize, u8), Vec<Cell>>,
     /// 決まっていない値の出所。

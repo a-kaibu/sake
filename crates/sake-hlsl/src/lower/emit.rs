@@ -197,7 +197,7 @@ impl Writer<'_> {
             }
             (Base::Table(slot, _, index), None) => (kind::TABLE, vec![(slot, moved(index))]),
             (Base::Lane(value, lane), _) => (kind::TEMP, vec![(self.seat((value, lane)).0, None)]),
-            (Base::Input(register, _), _) => (kind::INPUT, vec![(u32::from(register), None)]),
+            (Base::Input(register, _), _) => (kind::INPUT, vec![(register, None)]),
             (Base::Constant(block, slot, _, index), _) => (kind::CONSTANT, vec![(self.blocks.get(&block).copied().unwrap_or(0), None), (slot, moved(index))]),
             (Base::Special(own), _) => (own, Vec::new()),
             (Base::Word(_) | Base::Thing(..) | Base::Unset(_), _) => (kind::NULL, Vec::new()),
@@ -224,7 +224,7 @@ impl Writer<'_> {
                 let lanes = out.lanes.iter().map(|&(lane, from)| (self.seat((*value, lane)).1, from)).collect();
                 (kind::TEMP, vec![(register, None)], lanes)
             }
-            Target::Output(register) => (kind::OUTPUT, vec![(u32::from(*register), None)], out.lanes.clone()),
+            Target::Output(register) => (kind::OUTPUT, vec![(*register, None)], out.lanes.clone()),
             Target::Special(own) => {
                 self.words.push((own << 12) | 1);
                 return out.lanes.iter().take(1).copied().collect();

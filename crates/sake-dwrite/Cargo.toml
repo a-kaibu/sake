@@ -18,6 +18,7 @@ sake-user32.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-shape.workspace = true
+sake-dwrite-core.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true

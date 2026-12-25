@@ -180,7 +180,7 @@ process_globals = []
 
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
-dependencies = ["flux-rs", "sake-guestmem"]
+dependencies = ["flux-rs", "sake-guestmem", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -201,6 +201,7 @@ process_globals = []
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
 dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -340,7 +341,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-ordered"]
+dependencies = ["sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-ordered"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -381,7 +382,7 @@ process_globals = []
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-ordered"]
+dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -432,9 +433,42 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-kernel32-core]
+about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-shell32-core]
+about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-shader", "sake-ordered"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dwrite-core]
+about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -465,7 +499,7 @@ process_globals = []
 
 [component.sake-dwrite]
 about = "葉の DLL の dwrite (DirectWrite)"
-dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen", "sake-user32", "sake-gdi32", "sake-dwrite-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -576,6 +610,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-ole32-core]
+about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-ordered", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
 dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32"]
@@ -598,7 +643,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-ordered"]
+dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -616,9 +661,31 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-shlwapi-core]
+about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = []
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dsound-core]
+about = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-num", "sake-save", "sake-ordered"]
+optional = ["libm", "proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -628,7 +695,7 @@ process_globals = []
 
 [component.sake-dsound]
 about = "葉の DLL の dsound (DirectSound)"
-dependencies = ["flux-rs", "kome", "sake", "sake-winmm", "sake-num", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-dsound-core", "sake-winmm", "sake-num", "sake-save", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -772,6 +839,16 @@ process_globals = []
 [component.sake-runner]
 about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
 dependencies = ["sake", "sake-host-fake", "sake-jit", "sake-wasmi"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dst]
+about = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする。製品のコードは依存しない"
+dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-num", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []

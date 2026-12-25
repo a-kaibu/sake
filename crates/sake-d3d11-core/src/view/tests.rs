@@ -36,7 +36,7 @@ fn desc() -> impl Strategy<Value = [u32; 6]> {
 
 /// 書いた説明を、渡すときの 6 語にする。
 fn asked<R: PartialEq>(view: &View<R>) -> [u32; 6] {
-    let mut words = view.described();
+    let mut words = view.described().unwrap();
     words.resize(6, 0);
     words.try_into().expect("6 語より短い説明")
 }

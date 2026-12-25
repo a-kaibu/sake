@@ -4,9 +4,13 @@ use sake_shader::preprocess::Place;
 use crate::declare::{Marks, Offset};
 use crate::expression::Start;
 use crate::kinds::Type;
-use crate::reader::{Halt, span};
+use crate::Refusal;
+use crate::reader::{Cut, Halt, span};
 use crate::tree::Register;
 use crate::Compiler;
+
+/// 番号が 32 ビットに収まらない置き場所を断る。
+const LARGE: Halt = Halt::Cut(Cut::Refused(Refusal::LargeNumber));
 
 /// 文字と番号に分ける。
 ///
@@ -95,14 +99,15 @@ impl Compiler {
             }
         }
         let name = self.read.text(&own).to_vec();
-        let (letter, number) = split(&name).unwrap_or((b' ', None));
+        let (letter, number) = split(&name).ok_or(LARGE)?;
         let exact = name.first() == Some(&b'c') && (number.is_some() || index.is_some());
         let base = number.unwrap_or(0);
+        let number = base.checked_add(index.unwrap_or(0)).ok_or(LARGE)?;
         let whole = span(profile.map_or(own.place, |profile| profile.place), own.place);
         let made = Register {
             letter,
             written: name.first().copied().unwrap_or(letter),
-            number: base.saturating_add(index.unwrap_or(0)),
+            number,
             base,
             exact,
             space,
@@ -132,11 +137,11 @@ impl Compiler {
         let value = self.expression(Start::Tight)?;
         self.expect(b"]")?;
         let place: Place = span(from, self.read.last);
-        let count = value.and_then(|value| self.constant(&value));
-        if count.is_none() {
+        let Some(count) = value.and_then(|value| self.constant(&value)) else {
             self.wrong(place, "X3058", &[b"register offset must be a literal scalar expression"]);
-        }
-        Ok(count.and_then(|count| u32::try_from(count).ok()))
+            return Ok(None);
+        };
+        u32::try_from(count).map(Some).map_err(|_| LARGE)
     }
 
     /// `packoffset ( c番号 [.成分] )`

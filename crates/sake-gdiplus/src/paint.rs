@@ -1,15 +1,9 @@
 //! GDI+ の長方形の塗りと線の 3 個の関数。どれも最後のエラーを変えない (guest/gdipfill.golden、guest/gdipdraw.golden)。
 
-mod area;
-mod cover;
 mod ink;
-mod mix;
 pub(super) mod print;
 mod ramp;
-mod shape;
-mod sixteen;
 mod stroke;
-mod trace;
 
 use std::ops::Range;
 
@@ -28,14 +22,14 @@ use crate::brush::Brush;
 use crate::graphics::{Graphics, Target};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
-use crate::image::turn::{pixel, set_pixel};
+use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::{self, Point};
-use crate::paint::area::{Reach, reach};
-use crate::paint::cover::{Cover, Strip};
+use sake_gdiplus_rules::paint::area::{Reach, reach};
+use sake_gdiplus_rules::paint::cover::{Cover, Strip};
 use crate::paint::ink::{Ink, shared_color};
-use crate::paint::mix::{Deep, Mixer, deep};
+use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
 use crate::paint::print::within;
-use crate::paint::sixteen::scatter_row;
+use sake_gdiplus_rules::paint::sixteen::scatter_row;
 use crate::paint::stroke::stroke;
 use crate::pen::Pen;
 use sake_vector::real::Real;

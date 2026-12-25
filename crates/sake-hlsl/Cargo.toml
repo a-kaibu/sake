@@ -18,6 +18,7 @@ stacker.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-mem.workspace = true
 
 [lints]
 workspace = true

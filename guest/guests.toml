@@ -1285,6 +1285,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "crtmath"
+about = "逆三角関数と常用対数 (msvcrt の acos・asin・atan・log10) のゲスト (`guest/crtmath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "tangent"
 about = "正接 (msvcrt の tan) のゲスト (`guest/tangent.c`)。"
 golden = true
@@ -1690,6 +1696,12 @@ codepage = 1252
 [[guest]]
 name = "defer"
 about = "まとめて窓を動かす関数のゲスト (`guest/defer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "scrollbar"
+about = "スクロールバーの範囲と位置の関数のゲスト (`guest/scrollbar.c`)。"
 golden = true
 codepage = 1252
 
@@ -3661,6 +3673,11 @@ about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を�
 golden = true
 
 [[guest]]
+name = "childpipe"
+about = "子プロセスへのハンドルの継承 (CreateProcessA のアプリケーションの名前・継承・STARTUPINFO の標準ハンドル) のゲスト (`guest/childpipe.c`)。"
+golden = true
+
+[[guest]]
 name = "childproc"
 about = "子プロセスのゲスト (`guest/childproc.c`、体験版 c02c): CreateProcessA で自分を子として起こし、GetExitCodeProcess・プロセスとスレッドのハンドルの待機・終了コード、子から親のウィンドウへの SendMessageA (InSendMessage) と PostMessageA、無い実行ファイルを確かめる。"
 golden = true
@@ -3952,6 +3969,11 @@ name = "copyex"
 about = "CopyFileExA・CopyFileExW の、進みの手続きの値と呼ばれた時点の写し先・写し元の様子、手続きの答えと取り消しの印が残すもののゲスト (`guest/copyex.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "shmkdir"
+about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
+golden = true
 
 [[guest]]
 name = "movecopyw"
@@ -4507,6 +4529,11 @@ golden = true
 [[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8depth"
+about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
 
 [[guest]]
@@ -6086,6 +6113,11 @@ about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`�
 golden = true
 
 [[guest]]
+name = "dxgilegacy"
+about = "古い形の説明の鎖 (IDXGIFactory::CreateSwapChain と D3D11CreateDeviceAndSwapChain) と、省ける引数のゲスト (`guest/dxgilegacy.c`)。"
+golden = true
+
+[[guest]]
 name = "findex"
 about = "FindFirstFileExA・FindFirstFileExW と SetFileAttributesW を確かめるゲスト (`guest/findex.c`、体験版 35b2)。"
 golden = true
@@ -6098,6 +6130,16 @@ golden = true
 [[guest]]
 name = "ntio"
 about = "ntdll の読み書き (NtReadFile・NtWriteFile・RtlNtStatusToDosError) のゲスト (`guest/ntio.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "reparse"
+about = "再解析点を追わずに開く旗と、標準出力の GetFileInformationByHandle のゲスト (`guest/reparse.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "verbatim"
+about = "`\\\\?\\` で始まる名前のゲスト (`guest/verbatim.c`、rg.exe)。"
 golden = true
 
 [[guest]]
@@ -6888,6 +6930,11 @@ golden = true
 [[guest]]
 name = "d2dpaint"
 about = "Direct2D のウィンドウの描画先へ描いた長方形・ビットマップ・グラデーション・切り抜きの画素のゲスト (`guest/d2dpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dwic"
+about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
 golden = true
 
 [[guest]]
@@ -8090,6 +8137,12 @@ machine = "x64"
 [[guest]]
 name = "x64ntio"
 about = "x64 の ntdll の読み書きのゲスト (`guest/x64ntio.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64mapping"
+about = "x64 の環境変数 (W 版)・性能カウンタの周波数・ファイルの写像のゲスト (`guest/x64mapping.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -9935,3 +9988,32 @@ about = "msvcrt の整数の読み書きを標準入力の行で呼ぶゲスト 
 golden = true
 codepage = 1252
 stdin = "s a 0\ns a -0\ns a +17xyz\ns a    \t-42 \ns a 2147483647\ns a 2147483648\ns a -2147483648\ns a -2147483649\ns a 4294967295\ns a 4294967296\ns a -4294967295\ns a -4294967296\ns a 9223372036854775807\ns a 9223372036854775808\ns a -9223372036854775808\ns a -9223372036854775809\ns 10 0x1F\ns 10 0x\ns 0 0x\ns 0 -0x10\ns 0 010\ns 0 08\ns 2 1012\ns 24 Zz9\ns a \ns a -\ns a + 5\nw a 0 0\nw a ffffffff ffffffff\nw 10 ffffffff ffffffff\nw 2 0 80000000\nw a 80000000 0\nw 24 7fffffff ffffffff\nw 8 1 ffffffff\n"
+
+[[guest]]
+name = "d3d6make"
+about = "Direct3D 2・5・6 の装置を作る答えと、問い合わせと参照の数"
+golden = true
+
+[[guest]]
+name = "objectw"
+about = "GetObjectA と GetObjectW の答えと書いた語を、種類ごとに幾つかの大きさで読むゲスト (`guest/objectw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontpub"
+about = "旗の無いファイルのフォントの登録と外し方を読むゲスト (`guest/fontpub.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontpubmix"
+about = "旗の無い登録の順と、登録と外し方の旗の組み合わせを読むゲスト (`guest/fontpubmix.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cocls"
+about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
+golden = true
+codepage = 1252

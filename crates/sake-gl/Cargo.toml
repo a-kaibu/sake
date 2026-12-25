@@ -15,6 +15,9 @@ flux-rs.workspace = true
 libm.workspace = true
 sake-save.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true
 
