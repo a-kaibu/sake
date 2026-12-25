@@ -1,0 +1,11 @@
+crttmpnam: start
+t_first \s|=|.=1!2
+t_second \s|=|.1=1!2
+t_null \s|=|.3=1!2
+w_first \s|=|.=1!2
+w_null \s|=|.2=1!2
+t_third \s|=|.4=1!2
+t_skip \s|=|.7=1!2
+t_after \s|=|.8=1!2
+t_apart \s|=|.9=1!2
+crttmpnam: end

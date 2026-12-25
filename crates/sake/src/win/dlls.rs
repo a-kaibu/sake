@@ -129,6 +129,8 @@ dlls! {
         Ws2_32 = "ws2_32";
         /// レジストリ。
         Advapi32 = "advapi32";
+        /// プロセスの乱数 (ProcessPrng)。
+        Bcryptprimitives = "bcryptprimitives";
         /// アプリのモデル (kernel.appcore)。
         Appcore = "kernel.appcore";
         /// 時間を守る仕事のスレッドの優先度。

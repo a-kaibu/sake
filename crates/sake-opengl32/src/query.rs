@@ -72,7 +72,7 @@ pub(super) fn ask_both<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut
 fn read(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Option<Vec<Value>> {
     let thread = ctx.thread();
     fitted(ctx)?;
-    let look = ctx.dll_mut().stage(thread)?.1.look();
+    let look = ctx.dll_mut().stage(thread)?.frame.look();
     ask(ctx, |state| state.get(name, look))
 }
 

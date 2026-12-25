@@ -20,8 +20,9 @@ use super::needs::{self, Named};
 use super::object::{Face, Id, Kind, face, put, put_words};
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
 use crate::d3d11::Kind as Child;
-use crate::d3d11::create::{plane, settle};
-use crate::d3d11::resource::{BIND_SHADER, BIND_TARGET, BIND_UNORDERED};
+use crate::d3d11::create::{code, settle};
+use sake_d3d11_core::describe::plane;
+use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET, BIND_UNORDERED};
 
 /// DXGI_USAGE_SHADER_INPUT。
 const USE_SHADER: u32 = 0x10;
@@ -88,7 +89,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, count, us
     };
     let words = [width, height, 1, 1, format, samples, quality, 0, bind, 0, 0];
     if let Err(refused) = plane(words) {
-        return Ok(Reply::Return(refused.code(API)?));
+        return Ok(Reply::Return(code(API, refused)?));
     }
     for slot in 0..count.0 {
         let resource = plane(words).map_err(|_| state("確かめた面の説明が拒まれた"))?;

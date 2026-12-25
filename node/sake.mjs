@@ -545,12 +545,13 @@ export class Sake {
     return { dir, last, found: find(dir, last, this.fold) };
   }
 
-  // 移し方の番号: 1 写す (無ければ移す)、2 先に在るファイルを置き換える (host.rs の relocation_bits)。確かめる順と
+  // 移し方の番号: 1 写す (無ければ移す)、2 先に在るファイルを置き換える、4 中身を 0 にして写す (host.rs の relocation_bits)。確かめる順と
   // 失敗は Namespace::relocate の契約と同じ。`to` のファイルの長さ (ディレクトリは 0) か、負の失敗の番号を返す。
   relocate(fromParts, toParts, how) {
     try {
       const copy = (how & 1) !== 0;
       const replace = (how & 2) !== 0;
+      const reserve = (how & 4) !== 0;
       if (fromParts[fromParts.length - 1]?.length === 0 || toParts[toParts.length - 1]?.length === 0) return -BigInt(ACCESS_DENIED);
       const from = this.place(fromParts);
       if (typeof from === "number") return -BigInt(from);
@@ -579,7 +580,13 @@ export class Sake {
       if (targetDirectory) return -BigInt(replace || copy ? IS_DIRECTORY : ALREADY_EXISTS);
       if (to.found !== null && !replace) return -BigInt(ALREADY_EXISTS);
       const target = to.found ?? join(to.dir, to.last);
-      if (copy) {
+      if (reserve) {
+        // 在る写し先は同じファイルのまま (開いている識別を保つ) 長さだけを作り直す。
+        const size = fs.statSync(from.found).size;
+        const file = fs.openSync(target, "w");
+        fs.ftruncateSync(file, size);
+        fs.closeSync(file);
+      } else if (copy) {
         fs.copyFileSync(from.found, target);
       } else {
         // ディレクトリでファイルを置き換える (MoveFileExA の REPLACE_EXISTING)。OS の rename はしないので先に消す。

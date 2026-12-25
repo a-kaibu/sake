@@ -2,6 +2,7 @@
 //! (guest/gdipbmp.golden)。
 
 pub(crate) mod codecs;
+pub(crate) mod load;
 pub(super) mod convert;
 pub(super) mod format;
 pub(super) mod lock;
@@ -234,7 +235,7 @@ fn get_dimension(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, width, height): (GpImag
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
 fn get_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
-    tell_sheet(ctx, "GdipGetImageFlags", (image.0, out), |sheet| sheet.plane.format.image_flags())
+    tell_sheet(ctx, "GdipGetImageFlags", (image.0, out), |sheet| sheet.source.map_or(sheet.plane.format.image_flags(), |source| source.flags))
 }
 
 /// `GdipGetImageHeight(絵, 出力先)`。

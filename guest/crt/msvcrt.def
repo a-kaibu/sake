@@ -260,6 +260,9 @@ _vscwprintf
 swprintf
 _swprintf
 vswprintf
+vfwprintf
+wprintf
+fwprintf
 _except_handler3
 _XcptFilter
 _CxxThrowException
@@ -308,3 +311,5 @@ _nextafter
 _time32
 _fsopen
 _wfsopen
+tmpnam
+_wtmpnam

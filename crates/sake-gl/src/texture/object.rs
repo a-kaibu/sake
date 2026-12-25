@@ -1,11 +1,12 @@
-//! 一つのテクスチャの、見つけ方の値 (kikizake の opengl の tex-open-0・tex-open-state・tex-open-errors、
+//! 一つのテクスチャ: 見つけ方の値と、段ごとの画像 (kikizake の opengl の tex-open-0・tex-open-state・tex-open-errors、
 //! Windows 実機)。
 
 use sake_save::Save;
 use crate::command::Given;
 use crate::error::GlError;
 use crate::names::gl_enum;
-use crate::texture::{Target, chosen};
+use crate::texture::level::Level;
+use crate::texture::{LEVELS, Target, chosen};
 use crate::value::Value;
 
 gl_enum! {
@@ -139,6 +140,9 @@ pub struct Object {
     /// 画像を渡したことがあるか (glAreTexturesResident)。
     #[save(3)]
     pub resident: bool,
+    /// 段ごとの画像。
+    #[save(4, absent = [const { None }; LEVELS])]
+    levels: [Option<Level>; LEVELS],
 }
 
 impl Object {
@@ -148,6 +152,38 @@ impl Object {
     /// - 後: 値は [`Params::START`] @test(sake-gl texture::tests::parameters_are_read_back)
     #[must_use]
     pub const fn new(target: Target) -> Object {
-        Object { target, params: Params::START, resident: false }
+        Object { target, params: Params::START, resident: false, levels: [const { None }; LEVELS] }
+    }
+
+    /// 段 `at` の画像。
+    ///
+    /// # 契約
+    /// - 拒む: 画像の無い段は `None`
+    /// - 後: 最後に渡した画像 @test(sake-gl texture::upload::tests::images_are_kept_as_their_format)
+    #[must_use]
+    pub fn level(&self, at: usize) -> Option<&Level> {
+        self.levels.get(at)?.as_ref()
+    }
+
+    /// 段 `at` の画像を変えるもの。
+    ///
+    /// # 契約
+    /// - 拒む: 画像の無い段は `None`
+    /// - 後: 最後に渡した画像 @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
+    #[flux_rs::spec(fn(&mut Self, usize) -> Option<&mut Level>)]
+    pub fn level_mut(&mut self, at: usize) -> Option<&mut Level> {
+        self.levels.get_mut(at)?.as_mut()
+    }
+
+    /// 段 `at` の画像を `level` にする。
+    ///
+    /// # 契約
+    /// - 後: その段だけが変わる @test(sake-gl texture::upload::tests::images_are_kept_as_their_format)
+    #[flux_rs::spec(fn(&mut Self, usize, Level))]
+    pub fn load(&mut self, at: usize, level: Level) {
+        if let Some(slot) = self.levels.get_mut(at) {
+            *slot = Some(level);
+            self.resident = true;
+        }
     }
 }

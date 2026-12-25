@@ -126,7 +126,7 @@ impl Depth {
     ///
     /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
-    pub(crate) const fn mask(self) -> u8 {
+    pub const fn mask(self) -> u8 {
         match self {
             Depth::One => 1,
             Depth::Two => 3,

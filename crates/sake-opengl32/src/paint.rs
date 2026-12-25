@@ -17,6 +17,7 @@ use crate::cases::Opengl32Case;
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
+use super::contexts::Stage;
 use super::formats::{Aim, Answer, Target};
 use super::query::ask;
 use super::seen::Seen;
@@ -80,8 +81,7 @@ pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> 
         ctx.dll_mut().fit(target, number, size);
     }
     let cells = needs::cells(ctx, dc, number.format());
-    let (_, frame) = ctx.dll_mut().stage(thread)?;
-    frame.dress(cells);
+    ctx.dll_mut().stage(thread)?.frame.dress(cells);
     Some((dc, target))
 }
 
@@ -92,22 +92,22 @@ pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> 
 /// - 後: 前の面の画素を描く先から読んで `draw` を行い、書いた行を描く先へ戻した、`draw` の答え @test(sake::guests gldib::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
-pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, touch: Touch, draw: impl FnOnce(&mut Context, &mut Frame) -> R) -> Result<Option<R>, End> {
+pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, touch: Touch, draw: impl FnOnce(Stage<'_>) -> R) -> Result<Option<R>, End> {
     let thread = ctx.thread();
     let Some((dc, target)) = fitted(ctx) else { return Ok(None) };
-    let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
+    let Some(Stage { context, frame, .. }) = ctx.dll_mut().stage(thread) else { return Ok(None) };
     let (read, written) = rows(context, frame, touch);
     let held = if read.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, read.clone())? };
-    let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
+    let Some(stage) = ctx.dll_mut().stage(thread) else { return Ok(None) };
     // 描く先に無い行 (見えていないウィンドウ) は 0 と読める。
     for (y, row) in read.zip(held.into_iter().map(Some).chain(core::iter::repeat(None))) {
-        let line = frame.line_mut(Plane::Front, y);
+        let line = stage.frame.line_mut(Plane::Front, y);
         match row {
             Some(row) => line.iter_mut().zip(row).for_each(|(to, from)| *to = from),
             None => line.fill(0),
         }
     }
-    let done = draw(context, frame);
+    let done = draw(stage);
     show(ctx, api, (dc, target, Plane::Front), &written)?;
     Ok(Some(done))
 }
@@ -157,9 +157,9 @@ pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, plan
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlBits,)) -> Result<Reply, End>)]
-fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (bits,): (GlBits,)) -> Result<Reply, End> {
-    if let Some(buffers) = checked(ctx, |_| Buffers::new(bits.0)) {
-        on_surface(ctx, "glClear", Touch::Draw, |context, frame| frame.clear(&context.groups, buffers))?;
+fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (GlBits(bits),): (GlBits,)) -> Result<Reply, End> {
+    if let Some(buffers) = checked(ctx, |_| Buffers::new(bits)) {
+        on_surface(ctx, "glClear", Touch::Draw, |Stage { context, frame, .. }| frame.clear(&context.groups, buffers))?;
     }
     Ok(Reply::Return(0))
 }
@@ -174,7 +174,7 @@ fn gl_clear(ctx: &mut Ctx<'_, '_, Opengl32>, (bits,): (GlBits,)) -> Result<Reply
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, f32)) -> Result<Reply, End>)]
 fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (GlEnum, f32)) -> Result<Reply, End> {
     if checked(ctx, |_| Ok(())).is_some() {
-        on_surface(ctx, "glAccum", Touch::Both, |context, frame| {
+        on_surface(ctx, "glAccum", Touch::Both, |Stage { context, frame, .. }| {
             if let Err(error) = frame.accumulate(&context.groups, operation.0, value) {
                 context.record(error);
             }
@@ -191,9 +191,12 @@ fn gl_accum(ctx: &mut Ctx<'_, '_, Opengl32>, (operation, value): (GlEnum, f32)) 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End>)]
-fn gl_copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, source): (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End> {
-    if let Some(copy) = checked(ctx, |_| Copy::new([x.0, y.0, width.0, height.0], source.0)) {
-        on_surface(ctx, "glCopyPixels", Touch::Both, |context, frame| copy.run(frame, &context.groups, &context.maps))?;
+fn gl_copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), Extent(width), Extent(height), GlEnum(source)): (Coord, Coord, Extent, Extent, GlEnum)) -> Result<Reply, End> {
+    if let Some(copy) = checked(ctx, |_| Copy::new([x, y, width, height], source)) {
+        on_surface(ctx, "glCopyPixels", Touch::Both, |Stage { context, frame, .. }| {
+            context.settle_transfer();
+            copy.run(frame, &context.groups, &context.maps);
+        })?;
     }
     Ok(Reply::Return(0))
 }

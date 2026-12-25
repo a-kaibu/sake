@@ -134,6 +134,9 @@ typedef __builtin_va_list va_list;
 IMPORT int printf(const char *format, ...);
 IMPORT int fprintf(FILE *stream, const char *format, ...);
 IMPORT int vfprintf(FILE *stream, const char *format, va_list args);
+IMPORT int vfwprintf(FILE *stream, const unsigned short *format, va_list args);
+IMPORT int wprintf(const unsigned short *format, ...);
+IMPORT int fwprintf(FILE *stream, const unsigned short *format, ...);
 
 
 /* スレッド。 */

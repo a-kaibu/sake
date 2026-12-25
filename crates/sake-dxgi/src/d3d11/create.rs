@@ -39,93 +39,7 @@ pub(crate) fn code(api: &'static str, refused: Refused) -> Result<u32, End> {
         Refused::Unmeasured(Unmeasured::ForcedSamples) => D3d11Case::ForcedSamples,
         Refused::Unmeasured(Unmeasured::LayoutElements) => D3d11Case::LayoutElements,
     };
-<<<<<<< next
-    [(BIND_SHADER, SHADER), (BIND_TARGET, TARGET), (BIND_DEPTH, DEPTH), (BIND_UNORDERED, UNORDERED)]
-        .iter()
-        .all(|(flag, bits)| bind & flag == 0 || serves(format, *bits) || spare & flag != 0)
-}
-
-/// 共通の欄を確かめ、資源を組む。
-///
-/// # 契約
-/// - 拒む: 実機の拒む組は E_INVALIDARG、測っていない組は `Unmeasured`、大きさがあふれれば E_OUTOFMEMORY
-/// - 後: 段の数を数え直した資源 (中身は空) @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused> {
-    let Texels { size, mips: asked, array, format, samples, access, misc } = texels;
-    if support(format) & room == 0 {
-        return Err(BAD);
-    }
-    let unit = unit(format).ok_or(Refused::Unmeasured(D3d11Case::VideoFormat))?;
-    let usage = access.usage().ok_or(BAD)?;
-    let Access { bind, cpu, .. } = access;
-    let count = mips(size, asked).ok_or(BAD)?;
-    let [width, height, _] = size;
-    let [wide, high] = unit.block.edges();
-    let known = BIND_SHADER | BIND_TARGET | BIND_DEPTH | BIND_UNORDERED;
-    let odd = size.contains(&0)
-        || array == 0
-        || bind & (BIND_VERTEX | BIND_INDEX | BIND_CONSTANT | BIND_STREAM) != 0
-        || (bind & BIND_DEPTH != 0 && bind & (BIND_TARGET | BIND_UNORDERED) != 0)
-        || !bound(shape, format, bind)
-        || !width.is_multiple_of(wide)
-        || !height.is_multiple_of(high)
-        || (usage == Usage::Dynamic && (count != 1 || array != 1))
-        || (samples > 1 && (count != 1 || usage != Usage::Default || cpu != 0));
-    if odd {
-        return Err(BAD);
-    }
-    if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP) != 0 {
-        return Err(Refused::Unmeasured(D3d11Case::TextureFlags));
-    }
-    if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || !serves(format, TARGET)) {
-        return Err(BAD);
-    }
-    let (levels, _) = layout(unit, size, count, array).ok_or(Refused::Answer(E_OUTOFMEMORY))?;
-    Ok(Resource { shape, desc: Vec::new(), format, unit, mips: count, array, samples, usage, bind, cpu, misc, priority: NORMAL, floor: 0, levels, memory: Memory::Host(Contents::default()) })
-}
-
-/// D3D11_TEXTURE1D_DESC から資源を組む。
-///
-/// # 契約
-/// - 拒む: 実機の拒む組は E_INVALIDARG、測っていない組は `Unmeasured`、大きさがあふれれば E_OUTOFMEMORY
-/// - 後: 幅は 16384、枚は 2048 まで。立方体にはならない @test(sake::guests d3d11lines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-fn linear(desc: [u32; 8]) -> Result<Resource, Refused> {
-    let [width, asked, array, format, usage, bind, cpu, misc] = desc;
-    if width >= LONGEST || array > MOST_SLICES || misc & MISC_CUBE != 0 {
-        return Err(BAD);
-    }
-    let texels = Texels { size: [width, 1, 1], mips: asked, array, format, samples: 1, access: Access { usage, bind, cpu }, misc };
-    let made = texture(Shape::Line, texels, TEXTURE_1D)?;
-    Ok(Resource { desc: vec![width, made.mips, array, format, usage, bind, cpu, misc], ..made })
-}
-
-/// D3D11_TEXTURE2D_DESC から資源を組む。
-///
-/// # 契約
-/// - 拒む: 実機の拒む組は E_INVALIDARG、測っていない組は `Unmeasured`、大きさがあふれれば E_OUTOFMEMORY
-/// - 後: 立方体は正方形で枚が 6 の倍数、標本の数は形が受けて質が 0 @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-pub(crate) fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
-    let [width, height, asked, array, format, samples, grade, usage, bind, cpu, misc] = desc;
-    if width > LONGEST || height > LONGEST {
-        return Err(Refused::Unmeasured(D3d11Case::HugeTexture));
-    }
-    let cube = misc & MISC_CUBE != 0 && (width != height || !array.is_multiple_of(6));
-    let sampled = samples.is_power_of_two() && samples <= 16 && quality(table(format), samples).is_ok_and(|levels| grade < levels);
-    if cube || !sampled || array > MOST_SLICES {
-        return Err(BAD);
-    }
-    let texels = Texels { size: [width, height, 1], mips: asked, array, format, samples, access: Access { usage, bind, cpu }, misc };
-    let made = texture(Shape::Plane, texels, TEXTURE_2D)?;
-    Ok(Resource { desc: vec![width, height, made.mips, array, format, samples, grade, usage, bind, cpu, misc], ..made })
-=======
     Err(unsupported(api, case))
->>>>>>> origin/main
 }
 
 /// 画面へ出す鎖の裏の面 (2D のテクスチャ) の、中身が 0 の資源。
@@ -151,15 +65,9 @@ pub(crate) fn back_buffer([width, height]: [u32; 2], format: u32) -> Result<Reso
 /// - 失敗: 変えうる ctx — 確保した後で止まる
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-<<<<<<< next
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Resource) -> Result<Option<u32>, End>)]
-pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, mut resource: Resource) -> Result<Option<u32>, End> {
-    let Some(len) = total(&resource).filter(|len| *len <= i32::MAX.unsigned_abs()) else {
-=======
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Resource<()>) -> Result<Option<u32>, End>)]
-fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, resource: Resource<()>) -> Result<Option<u32>, End> {
+pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, resource: Resource<()>) -> Result<Option<u32>, End> {
     let Some(len) = resource.allocation() else {
->>>>>>> origin/main
         return Ok(None);
     };
     let memory = if matches!(resource.usage, Usage::Dynamic | Usage::Staging) {

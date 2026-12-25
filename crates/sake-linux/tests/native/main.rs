@@ -99,6 +99,12 @@ fn handlers_run_like_linux() {
 }
 
 #[test]
+fn signals_are_sent_like_linux() {
+    let end = place(linux::CAUGHT).unwrap().compare(&["sent"], &[]).unwrap().end;
+    assert_eq!(end, Finish::Signaled(16));
+}
+
+#[test]
 fn usage_is_counted_like_linux() {
     place(linux::CAUGHT).unwrap().compare(&["counted"], &[]).unwrap();
 }
