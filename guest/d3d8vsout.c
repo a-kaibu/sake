@@ -120,6 +120,29 @@ static void formats(void) {
     convert("skip", 8, skipped, one, COORDINATE_FVF, 4 * (4 + 2 + 4));
 }
 
+/* 書くレジスターと行き先の形の組み合わせ。行き先の一頂点は OUTPUT_WORDS 語以下。 */
+static void mixtures(const DWORD *declaration) {
+    static const DWORD diffuse[] = {VERSION, MOV, TO_POSITION, V(0), MOV, TO_COLOR, V(1), END};
+    static const DWORD specular[] = {VERSION, MOV, TO_POSITION, V(0), MOV, TO_SPECULAR, V(1), END};
+    static const DWORD both[] = {VERSION, MOV, TO_POSITION, V(0), MOV, TO_COLOR, V(1), MOV, TO_SPECULAR, V(2), END};
+    static const DWORD flat[] = {VERSION, MOV, TO_POSITION, V(0), MOV, 0xE0030000u, V(1), END};
+    static const DWORD wide[] = {VERSION, MOV, TO_POSITION, V(0), MOV, TO_COORDINATE, V(1), END};
+    static const DWORD narrow[] = {VERSION, MOV, TO_POSITION, V(0), MOV, 0xE0010000u, V(1), END};
+    static const DWORD sized[] = {VERSION, MOV, TO_POSITION, V(0), MOV, 0xC00F0002u, 0x90000001u, END};
+    static const DWORD fogged[] = {VERSION, MOV, TO_POSITION, V(0), MOV, 0xC00F0001u, 0x90000001u, END};
+    static const DWORD *const codes[] = {diffuse, specular, both, flat, wide, narrow, sized, fogged};
+    /* XYZRHW に、DIFFUSE、DIFFUSE|SPECULAR、TEX1 (float2)、PSIZE、DIFFUSE|TEX1。 */
+    static const DWORD forms[] = {0x44u, 0xC4u, 0x104u, 0x24u, 0x144u, 0x1C4u};
+    DWORD i, k;
+    for (k = 0; k < sizeof forms / sizeof forms[0]; k++) {
+        buffer(forms[k]);
+        for (i = 0; i < sizeof codes / sizeof codes[0]; i++) {
+            d3d_words("form", forms[k], &i, 1);
+            convert("mix", i, declaration, codes[i], COLOR_FVF, 4 * INPUT_WORDS);
+        }
+    }
+}
+
 static void outputs(void) {
     static const DWORD declaration[] = {STREAM, REG(0, 3), REG(1, 3), REG(2, 3), REG(3, 3), CLOSE};
     static const DWORD position[] = {VERSION, MOV, TO_POSITION, V(1), MOV, TO_COORDINATE, V(2), END};
@@ -137,6 +160,8 @@ static void outputs(void) {
     convert("partly", 13, declaration, partly, COLOR_FVF, 4 * INPUT_WORDS);
     buffer(COORDINATE_FVF);
     convert("bare.coordinates", 14, declaration, bare, COORDINATE_FVF, 4 * INPUT_WORDS);
+    fill_inputs(1);
+    mixtures(declaration);
 }
 
 /* 受けるかだけを見るコード。 */
