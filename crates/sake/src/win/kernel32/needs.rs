@@ -478,7 +478,7 @@ pub(super) fn clear_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, inde
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
-/// - 後: スタックの確保の先頭と、スレッド環境の StackBase @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: スタックの確保の先頭と、スレッド環境の StackBase。x64 のスレッドでは x64 のスタックのもの @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests x64stack::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読めない理由を覚える
 ///
@@ -488,6 +488,9 @@ pub(super) fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), 
     let thread = ctx.thread();
     let low = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.stack.get();
     let (win, env) = ctx.whole();
+    if win.is_wide() {
+        return win.wide_stack_span(env, thread);
+    }
     let (_, high) = win.stack_limits(env, thread)?;
     Ok((low, high))
 }

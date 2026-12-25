@@ -3,7 +3,37 @@
 //! 色の端は 5・6・5 ビットを上の桁の繰り返しで 8 ビットへ広げ、間の色は 256 分の 171 と 85 (DXT1 の三色では半分) で混ぜて切り捨てる。DXT4・DXT5 の
 //! アルファは七等分か五等分の、最も近い値。
 
+use sake_save::Save;
 use super::color::Rgba;
+
+/// 4 × 4 画素の塊の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub enum Block {
+    /// 色だけで、透ける色を番号で選べる塊 (DXT1)。
+    #[save(1)]
+    Cut,
+    /// 画素ごとに 4 ビットのアルファを持つ塊 (DXT2・DXT3)。
+    #[save(2)]
+    Listed,
+    /// アルファも端の値の間で混ぜる塊 (DXT4・DXT5)。
+    #[save(3)]
+    Mixed,
+}
+
+impl Block {
+    /// 一つの塊のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 色の 8 バイトと、あればアルファの 8 バイト @kani(fixed3d_block_texels)
+    #[must_use]
+    pub(crate) const fn size(self) -> usize {
+        match self {
+            Block::Cut => 8,
+            Block::Listed | Block::Mixed => 16,
+        }
+    }
+}
 
 /// 5・6・5 ビットの色 `word` の 8 ビットの赤・緑・青。
 ///
@@ -56,24 +86,24 @@ pub(super) fn mixed_alpha(index: u32, a: u32, b: u32) -> u32 {
     }
 }
 
-/// DXT`kind` の塊 `raw` の `at` 番目 (行ごとに 0 から 15) の画素。
+/// 種類 `kind` の塊 `raw` の `at` 番目 (行ごとに 0 から 15) の画素。
 ///
 /// # 契約
 /// - 拒む: 塊のバイトが足りなければ `None`
 /// - 後: 赤・緑・青・アルファ @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_block_texels)
 ///
 /// 篩型で絞らない: 塊はどの値でも (桁を取り出すだけ)
-pub(super) fn texel(kind: u32, raw: &[u8], at: u32) -> Option<Rgba<u8>> {
-    let (alphas, colors) = if kind == 1 { (None, raw.first_chunk::<8>()?) } else { (Some(raw.first_chunk::<8>()?), raw.get(8..)?.first_chunk::<8>()?) };
+pub(crate) fn texel(kind: Block, raw: &[u8], at: u32) -> Option<Rgba<u8>> {
+    let (alphas, colors) = if kind == Block::Cut { (None, raw.first_chunk::<8>()?) } else { (Some(raw.first_chunk::<8>()?), raw.get(8..)?.first_chunk::<8>()?) };
     let [a0, a1, b0, b1, i0, i1, i2, i3] = *colors;
     let (first, second) = (u16::from_le_bytes([a0, a1]), u16::from_le_bytes([b0, b1]));
     let index = u32::from_le_bytes([i0, i1, i2, i3]).checked_shr(at.saturating_mul(2)).unwrap_or(0) & 3;
-    let four = kind != 1 || first > second;
+    let four = kind != Block::Cut || first > second;
     let ([r0, g0, b0], [r1, g1, b1]) = (widened(first), widened(second));
     let alpha = match alphas {
         None if !four && index == 3 => 0,
         None => 255,
-        Some(bytes) if kind <= 3 => u64::from_le_bytes(*bytes).checked_shr(at.saturating_mul(4)).unwrap_or(0).to_le_bytes().first().map_or(0, |low| u32::from(low & 15)).saturating_mul(17),
+        Some(bytes) if kind == Block::Listed => u64::from_le_bytes(*bytes).checked_shr(at.saturating_mul(4)).unwrap_or(0).to_le_bytes().first().map_or(0, |low| u32::from(low & 15)).saturating_mul(17),
         Some(bytes) => {
             let [a, b, c0, c1, c2, c3, c4, c5] = *bytes;
             let codes = u64::from_le_bytes([c0, c1, c2, c3, c4, c5, 0, 0]).checked_shr(at.saturating_mul(3)).unwrap_or(0);

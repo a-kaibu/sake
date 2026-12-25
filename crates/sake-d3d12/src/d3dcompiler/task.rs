@@ -7,6 +7,7 @@ use sake::win::Reply;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 
+use super::compiling::FromFile;
 use super::files::{Loading, Saving};
 use super::preprocessing::Preprocessing;
 use super::{D3dcompiler, needs};
@@ -20,9 +21,12 @@ pub enum Task {
     /// D3DWriteBlobToFile。
     #[save(2)]
     Save(#[save(1)] Saving),
-    /// D3DPreprocess。
+    /// ソースを読む関数。
     #[save(3)]
     Preprocess(#[save(1)] Box<Preprocessing>),
+    /// D3DCompileFromFile の、ソースを読み終えるまで。
+    #[save(4)]
+    Compile(#[save(1)] Box<FromFile>),
 }
 
 /// 途中の仕事を持ってゲストの関数を呼ぶところ。
@@ -67,5 +71,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, D3dcompiler>, task: Task, result: u
         Task::Load(loading) => loading.returned(ctx, result, contents),
         Task::Save(saving) => saving.returned(ctx, result),
         Task::Preprocess(preprocessing) => preprocessing.returned(ctx, result, contents),
+        Task::Compile(filing) => filing.returned(ctx, result, contents),
     }
 }

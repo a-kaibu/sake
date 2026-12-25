@@ -187,7 +187,7 @@ impl Expander {
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Token, Stop>)]
     fn source(&mut self, state: &mut State) -> Result<Token, Stop> {
         self.made = false;
-        let token = match state.next() {
+        let token = match state.token() {
             Ok(token) => token,
             Err(stop) => {
                 if matches!(stop, Stop::Failed) {

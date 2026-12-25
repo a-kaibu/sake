@@ -118,7 +118,7 @@ impl Family {
             Object::Dc(_) => Family::Dc,
             Object::Bitmap(..) => Family::Bitmap,
             Object::Brush(_) => Family::Brush,
-            Object::Palette(_) => Family::Palette,
+            Object::Palette(..) => Family::Palette,
             Object::Region(_) => Family::Region,
             Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) => Family::Other,
         }

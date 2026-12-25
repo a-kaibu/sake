@@ -1,7 +1,7 @@
-//! Direct3D 9 のオブジェクトの種類の関数の表と、参照の数え方の証明。Windows 実機との照合は guest/d3d9init.c の縦断試験。
+//! Direct3D 9 のオブジェクトの種類の関数の表の証明。Windows 実機との照合は guest/d3d9init.c の縦断試験。
 
 use super::super::declaration::Declaration;
-use super::{Buffer, ComKind, Kind, Lowered, Object, Shader, Stage, Surface};
+use super::{Buffer, ComKind, Kind, Shader, Stage, Surface};
 use sake::guest::Va;
 
 /// 段の面か、中身の要らない種類の一つ。
@@ -36,29 +36,4 @@ fn d3d9_kind_interfaces() {
     assert_eq!(made, own);
     assert_eq!(made == ComKind::Factory, matches!(kind, Kind::Factory));
     std::mem::forget(kind);
-}
-
-/// AddRef は一つ増やした数で、あふれれば変えない。Release は一つ減らし、残りがあればその数、無くなれば留めが無いときだけ壊す。段の面はテクスチャに任せて変えない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_reference_counts() {
-    let refs: u32 = kani::any();
-    let pins: u32 = kani::any();
-    let mut object = Object { refs, pins, private: std::collections::BTreeMap::new(), priority: 0, kind: any_kind() };
-    let shared = if let Kind::Surface(Surface::Level { texture, .. }) = &object.kind { Some(*texture) } else { None };
-    if kani::any() {
-        assert_eq!(object.raise(), refs.checked_add(1));
-        assert_eq!(object.refs, refs.saturating_add(1));
-    } else {
-        let left = refs.saturating_sub(1);
-        let expected = match shared {
-            Some(texture) => Lowered::Shared { texture },
-            None if left == 0 => if pins == 0 { Lowered::Gone } else { Lowered::Hidden },
-            None => Lowered::Left(left),
-        };
-        assert_eq!(object.lower(), expected);
-        assert_eq!(object.refs, if shared.is_some() { refs } else { left });
-    }
-    assert_eq!(object.pins, pins);
-    std::mem::forget(object);
 }

@@ -25,6 +25,57 @@ const ON_STACK: u32 = 1;
 const DISABLED: u32 = 2;
 /// 別のスタックの旗: 配るときに外す (SS_AUTODISARM)。
 const AUTO_DISARM: u32 = 1 << 31;
+/// 別のスタックへ移って処理する旗 (SA_ONSTACK)。
+const ALTERNATE: u64 = 0x0800_0000;
+/// siginfo と ucontext を渡す旗 (SA_SIGINFO)。
+const DETAILED: u64 = 4;
+/// 戻る関数を持つ旗 (SA_RESTORER)。
+const RESTORER: u64 = 0x0400_0000;
+/// 処理の間に同じシグナルを止めない旗 (SA_NODEFER)。
+const NOT_DEFERRED: u64 = 0x4000_0000;
+/// 配るときに動作を既定へ戻す旗 (SA_RESETHAND)。
+const ONCE: u64 = 0x8000_0000;
+
+/// シグナルの原因 (siginfo に書くもの)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// プロセスが送った (SI_USER)。
+    Sent {
+        /// 送ったプロセス。
+        process: u32,
+        /// 送った利用者。
+        user: u32,
+    },
+    /// 命令の失敗。
+    Fault {
+        /// si_code。
+        code: u32,
+        /// si_addr。
+        address: u64,
+    },
+}
+
+/// ゲストの関数へ配るシグナル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Caught {
+    /// 番号。
+    pub number: u8,
+    /// 処理する関数。
+    pub handler: u64,
+    /// 戻る関数 (`SA_RESTORER` の無い動作は `None`)。
+    pub restorer: Option<u64>,
+    /// siginfo と ucontext を渡すか。
+    pub detailed: bool,
+    /// 別のスタックへ移るか。
+    pub alternate: bool,
+    /// 配る前に止めていたシグナル。
+    pub blocked: u64,
+    /// 配る前の別のスタック。
+    pub stack: AltStack,
+    /// 処理の間に足して止めるシグナル。
+    during: u64,
+}
+
 /// 子が終わったときの、親の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Children {
@@ -140,14 +191,44 @@ impl AltStack {
         abi.encode(&[self.start, u64::from(self.flags), self.size])
     }
 
+    /// 先頭。
+    pub(crate) const fn start(self) -> u64 {
+        self.start
+    }
+
+    /// 旗。
+    pub(crate) const fn flags(self) -> u32 {
+        self.flags
+    }
+
+    /// バイト数。
+    pub(crate) const fn size(self) -> u64 {
+        self.size
+    }
+
+    /// 末尾の次の番地。
+    pub(crate) const fn end(self) -> u64 {
+        self.start.wrapping_add(self.size)
+    }
+
+    /// 使うスタックがあるか。
+    pub(crate) const fn enabled(self) -> bool {
+        self.size != 0
+    }
+
+    /// `pointer` が先頭より上でバイト数以内にあるか。
+    pub(crate) const fn covers(self, pointer: u64) -> bool {
+        pointer > self.start && pointer.wrapping_sub(self.start) <= self.size
+    }
+
     /// スタックポインタ `pointer` がこのスタックの上にあるか。
     ///
     /// # 契約
     /// - 後: 配るときに外す旗が無く、`pointer` が先頭より上でバイト数以内なら `true` @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    const fn holds(self, pointer: u64) -> bool {
-        self.flags & AUTO_DISARM == 0 && pointer > self.start && pointer.wrapping_sub(self.start) <= self.size
+    pub(crate) const fn holds(self, pointer: u64) -> bool {
+        self.flags & AUTO_DISARM == 0 && self.covers(pointer)
     }
 }
 
@@ -227,12 +308,14 @@ pub struct Signals {
     blocked: u64,
     /// 別のスタック。
     stack: AltStack,
+    /// システムコールが送り、まだ配っていないシグナル。
+    raised: Option<(Signal, Cause)>,
 }
 
 impl Default for Signals {
     /// 全て既定の動作で、何も止めず、別のスタックは無い。
     fn default() -> Signals {
-        Signals { actions: [Action::default(); COUNT], blocked: 0, stack: AltStack::default() }
+        Signals { actions: [Action::default(); COUNT], blocked: 0, stack: AltStack::default(), raised: None }
     }
 }
 
@@ -377,6 +460,76 @@ impl Signals {
         let index = number(signal).wrapping_sub(1);
         let handler = self.actions.get(usize::from(index)).map_or(DEFAULT, |action| action.handler);
         if handler == DEFAULT || handler == IGNORE || self.blocked >> index & 1 != 0 { Fate::Ends } else { Fate::Handled }
+    }
+
+    /// システムコールが、ゲストの関数の受けるシグナル `signal` を送った。呼び出しから戻るときに配る。
+    ///
+    /// # 契約
+    /// - 後: [`Signals::take`] が一度だけ返す @test(handlers_run_like_linux)
+    /// - 変える: self
+    pub(crate) const fn raise(&mut self, signal: Signal, cause: Cause) {
+        self.raised = Some((signal, cause));
+    }
+
+    /// 配るのを待っているシグナルを取り出す。
+    ///
+    /// # 契約
+    /// - 後: 送られて配っていないものがあれば、それ @test(handlers_run_like_linux)
+    /// - 変える: self
+    pub(crate) const fn take(&mut self) -> Option<(Signal, Cause)> {
+        self.raised.take()
+    }
+
+    /// シグナル `signal` をゲストの関数へ配る。関数が受けないなら `None`。
+    ///
+    /// # 契約
+    /// - 後: 関数と、配る前の状態。`SA_RESETHAND` なら動作は既定に戻る @test(handlers_run_like_linux)
+    /// - 変える: self
+    pub(crate) fn catch(&mut self, signal: Signal) -> Option<Caught> {
+        if self.fate(signal) == Fate::Ends {
+            return None;
+        }
+        let number = number(signal);
+        let bit = 1_u64.wrapping_shl(u32::from(number.wrapping_sub(1)));
+        let (blocked, stack) = (self.blocked, self.stack);
+        let action = self.actions.get_mut(usize::from(number.wrapping_sub(1)))?;
+        let caught = Caught {
+            number,
+            handler: action.handler,
+            restorer: (action.flags & RESTORER != 0).then_some(action.restorer),
+            detailed: action.flags & DETAILED != 0,
+            alternate: action.flags & ALTERNATE != 0,
+            blocked,
+            stack,
+            during: action.mask | if action.flags & NOT_DEFERRED == 0 { bit } else { 0 },
+        };
+        if action.flags & ONCE != 0 {
+            action.handler = DEFAULT;
+        }
+        Some(caught)
+    }
+
+    /// `caught` の枠を置き終えた。
+    ///
+    /// # 契約
+    /// - 後: 動作の止めるシグナルを足して止め、配るときに外す旗の別のスタックは無くなる @test(handlers_run_like_linux)
+    /// - 変える: self
+    pub(crate) const fn entered(&mut self, caught: &Caught) {
+        self.block(Change::Block, caught.during);
+        if self.stack.flags & AUTO_DISARM != 0 {
+            self.stack = AltStack { start: 0, size: 0, flags: DISABLED };
+        }
+    }
+
+    /// シグナル `signal` の動作を既定に戻し、止めるのをやめる (枠を置けなかったとき)。
+    ///
+    /// # 契約
+    /// - 後: `signal` は次に配ると終わらせる @test(handlers_run_like_linux)
+    /// - 変える: self
+    pub(crate) fn surrender(&mut self, signal: Signal) {
+        if let Some(action) = self.actions.get_mut(usize::from(number(signal).wrapping_sub(1))) {
+            action.handler = DEFAULT;
+        }
     }
 
     /// 子が終わったときの扱い。無視するか SA_NOCLDWAIT なら、子は残さない。
