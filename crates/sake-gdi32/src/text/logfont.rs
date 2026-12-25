@@ -121,7 +121,9 @@ pub(super) fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
 /// 篩型で絞らない: 大きさはどの値でも (分けるだけ)
 pub(super) fn narrow_writes(header: [u32; 7], face: &[u8], written: &Written, size: u32, code_page: CodePage) -> Result<(Writes, u32), Gdi32Case> {
     let head = || header.iter().flat_map(|word| word.to_le_bytes());
-    let to_nul = || face.iter().copied().take_while(|&byte| byte != 0).chain([0]).take(face.len());
+    // 名前と NUL (欄を埋めた名前は欄の長さで切る)。
+    let shown = face.iter().position(|&byte| byte == 0).map_or(face.len(), |end| end.saturating_add(1));
+    let to_nul = || face.get(..shown).unwrap_or(face).iter().copied();
     match size {
         NARROW_LEN | WIDE_LEN => Ok((vec![(0, head().chain(to_nul()).collect())], NARROW_LEN)),
         NARROW_EXTENDED_LEN | NARROW_RECORD_LEN => {
@@ -171,7 +173,7 @@ mod tests {
         fn narrow_writes_stay_inside(size in 1u32.., header: [u32; 7], face in proptest::collection::vec(any::<u8>(), 32)) {
             let written = narrow_made(&face, CodePage::Western);
             let (writes, answer) = narrow_writes(header, &face, &written, size, CodePage::Western).unwrap();
-            let end = writes.iter().map(|(at, bytes)| *at + u32::try_from(bytes.len()).unwrap()).max().unwrap();
+            let end = writes.iter().map(|(at, bytes)| at.saturating_add(u32::try_from(bytes.len()).unwrap())).max().unwrap();
             prop_assert!(end <= answer.max(size.min(answer)));
             prop_assert!(answer <= NARROW_RECORD_LEN);
         }
@@ -181,9 +183,9 @@ mod tests {
         fn a_record_keeps_what_was_written(header: [u32; 7], units in proptest::collection::vec(any::<u16>(), 0..=NAME_UNITS), stamp: u32) {
             let record = Written::new(units.iter().copied(), stamp).record(header);
             prop_assert_eq!(record.len(), sake::guest::host_len(WIDE_RECORD_LEN));
-            let words: Vec<u32> = record.chunks_exact(4).map(|word| u32::from_le_bytes(word.try_into().unwrap())).collect();
+            let words: Vec<u32> = record.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
             prop_assert_eq!(&words[..7], &header);
-            let kept: Vec<u16> = record[28..348].chunks_exact(2).map(|unit| u16::from_le_bytes(unit.try_into().unwrap())).collect();
+            let kept: Vec<u16> = record[28..348].as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
             prop_assert_eq!(&kept[..units.len()], &units[..]);
             prop_assert!(kept[units.len()..].iter().all(|&unit| unit == 0));
             prop_assert_eq!(&words[87..], &[stamp, 0]);
