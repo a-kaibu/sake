@@ -12,7 +12,8 @@ use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Id, Kind, put};
+use crate::dxgi::object::{Kind, put};
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
 

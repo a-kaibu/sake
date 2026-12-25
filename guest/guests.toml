@@ -3971,6 +3971,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "shmkdir"
+about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -6128,6 +6133,11 @@ about = "ntdll の読み書き (NtReadFile・NtWriteFile・RtlNtStatusToDosError
 golden = true
 
 [[guest]]
+name = "reparse"
+about = "再解析点を追わずに開く旗と、標準出力の GetFileInformationByHandle のゲスト (`guest/reparse.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "verbatim"
 about = "`\\\\?\\` で始まる名前のゲスト (`guest/verbatim.c`、rg.exe)。"
 golden = true
@@ -6920,6 +6930,11 @@ golden = true
 [[guest]]
 name = "d2dpaint"
 about = "Direct2D のウィンドウの描画先へ描いた長方形・ビットマップ・グラデーション・切り抜きの画素のゲスト (`guest/d2dpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dwic"
+about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
 golden = true
 
 [[guest]]

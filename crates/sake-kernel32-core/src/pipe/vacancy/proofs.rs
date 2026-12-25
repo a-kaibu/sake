@@ -1,8 +1,7 @@
-//! 名前の空きの決め方 ([`judged`]) の性質。Windows 実機との照合は guest/npopen.c の縦断試験。
+//! 名前の空きの決め方の性質。
 
-use super::judged;
-use crate::win::error::WinError;
-use sake_kernel32_core::pipe::link::Stage;
+use super::{Vacancy, judged};
+use crate::pipe::link::Stage;
 
 /// 他の名前のパイプか、名前のパイプの段階のどれか。
 fn any_stage() -> Option<Stage> {
@@ -24,8 +23,8 @@ fn pipe_vacancy() {
     let listening = one == Some(Stage::Listening) || two == Some(Stage::Listening) || three == Some(Stage::Listening);
     let nothing = one.is_none() && two.is_none() && three.is_none();
     match judged(stages.into_iter()) {
-        Some(Ok(())) => assert!(listening),
-        Some(Err(error)) => assert!(nothing && error == WinError::FILE_NOT_FOUND),
+        Some(Vacancy::Free) => assert!(listening),
+        Some(Vacancy::Missing) => assert!(nothing),
         None => assert!(!listening && !nothing),
     }
 }

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use kome::{Interruptible, ObjectId, ProcessId, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use super::Pipes;
-use sake_kernel32_core::pipe::link::Stage;
+use sake_kernel32_core::pipe::vacancy::{Vacancy, judged};
 use super::named::read;
 use super::names::{Waited, waited};
 use crate::guest::Va;
@@ -76,22 +76,6 @@ impl Waiters {
     }
 }
 
-/// 段階の並び `stages` の空き (名前の違うパイプと、サーバーの端が閉じたパイプは `None`)。
-///
-/// # 契約
-/// - 拒む: 名前のパイプがあっても空きが無ければ `None`
-/// - 後: 相手を待っている段階があれば `Ok`、一つも段階が無ければ ERROR_FILE_NOT_FOUND @kani(pipe_vacancy)
-fn judged(stages: impl Iterator<Item = Option<Stage>>) -> Option<Result<(), WinError>> {
-    let mut served = false;
-    for stage in stages.flatten() {
-        if stage == Stage::Listening {
-            return Some(Ok(()));
-        }
-        served = true;
-    }
-    if served { None } else { Some(Err(WinError::FILE_NOT_FOUND)) }
-}
-
 impl Pipes {
     /// `name` の名前の空き。
     ///
@@ -99,7 +83,10 @@ impl Pipes {
     /// - 拒む: 空きが無ければ `None`
     /// - 後: 相手を待っているパイプがあれば `Ok`、サーバーの端の開いているパイプが無ければ ERROR_FILE_NOT_FOUND @test(sake::guests npopen::the_default_host_matches_windows)
     fn vacancy(&self, name: &FoldedPath) -> Option<Result<(), WinError>> {
-        judged(self.links.values().map(|pipe| (pipe.served && pipe.name.as_ref() == Some(name)).then(|| pipe.link.stage())))
+        judged(self.links.values().map(|pipe| (pipe.served && pipe.name.as_ref() == Some(name)).then(|| pipe.link.stage()))).map(|vacancy| match vacancy {
+            Vacancy::Free => Ok(()),
+            Vacancy::Missing => Err(WinError::FILE_NOT_FOUND),
+        })
     }
 
     /// `name` の最初のパイプの決めた、空きを待つミリ秒。
@@ -225,6 +212,3 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, outcome: WaitOutcom
         (None | Some(_), WaitOutcome::Signaled { .. } | WaitOutcome::AllSignaled | WaitOutcome::TimedOut | WaitOutcome::Interrupted) => Err(state("空きの待ちの答えと解け方が合わない")),
     }
 }
-
-#[cfg(kani)]
-mod proofs;

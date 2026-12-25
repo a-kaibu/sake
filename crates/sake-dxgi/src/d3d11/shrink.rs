@@ -12,7 +12,7 @@ use sake_d3d11_core::mips::{grid, steps};
 use sake_d3d11_core::view::{Dimension, Role};
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;

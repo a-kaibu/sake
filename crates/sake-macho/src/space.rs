@@ -183,3 +183,6 @@ pub(crate) fn commands<'a>(file: &'a [u8], slice: &Slice, from: u64, size: u64) 
 pub(crate) const fn closed(lowest: u64) -> bool {
     lowest >= PAGE
 }
+
+#[cfg(test)]
+mod tests;

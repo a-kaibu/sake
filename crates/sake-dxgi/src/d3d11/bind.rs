@@ -16,7 +16,9 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Face, Id, Kind, face, let_go, put};
+use crate::dxgi::object::{Kind, face, let_go, put};
+use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::lives::Id;
 use sake::win::state;
 
 /// 今の描く先か見え方を残す数 (D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL・D3D11_KEEP_UNORDERED_ACCESS_VIEWS)。
