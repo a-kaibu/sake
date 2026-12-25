@@ -13,7 +13,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake_ddraw::ddraw::d3d::fvf_stride;
+use sake_raster::fixed3d::fvf_stride;
 
 /// D3DFMT_VERTEXDATA。
 const VERTEXDATA: u32 = 100;
