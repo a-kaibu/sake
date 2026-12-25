@@ -14,7 +14,7 @@ mod saves {
     use sake::run::{CodePage, ExeName, MachineFont, Options, Outcome, Pause, Program, Reference, Slice, Speakers, Wait};
     use sake::session::{Advanced, Ended, Flow, Started, Unopened, Unsaved};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{Guest, DSOUND, DSOUND_EXIT, DSOUND_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+    use sake_testkit::{Guest, DSOUND, DSOUND_EXIT, DSOUND_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, X64FLS, X64FLS_GOLDEN, X64LOCKS, X64LOCKS_GOLDEN, X64PROC, X64PROC_GOLDEN};
     use sake_windows::Session;
 
     use super::machine_fonts::with_machine_fonts;
@@ -121,6 +121,19 @@ mod saves {
         assert_eq!(moved, whole);
     }
 
+    /// x64 のプログラムも、32 ビットの関数の中と、そこから呼ばれた x64 の手続きの中を含む、細かく区切った所で保存しても同じ実行になる。
+    #[test]
+    fn a_wide_program_goes_on_in_another_host() {
+        for (exe, golden) in [(X64FLS, X64FLS_GOLDEN), (X64LOCKS, X64LOCKS_GOLDEN), (X64PROC, X64PROC_GOLDEN)] {
+            let (whole, _) = moving(Program::exe(exe), FakeHost::new(Behavior::default()), Behavior::default(), None);
+            assert_eq!(whole.outcome.end, End::Exited { code: EXIT, exception: None });
+            assert_eq!(whole.stdout, String::from_utf8_lossy(golden));
+            let (moved, saves) = moving(Program::exe(exe), FakeHost::new(Behavior::default()), Behavior::default(), Some(whole.outcome.steps / 120));
+            assert!(saves.0 > 40, "{saves:?} 回");
+            assert_eq!(moved, whole);
+        }
+    }
+
     /// `ready` になる所まで進めて、そこまでの出力とともに返す。
     fn until(mut session: Run, steps: u64, ready: impl Fn(&[Output]) -> bool) -> (Run, Vec<Output>) {
         let mut outputs = Vec::new();
@@ -213,9 +226,9 @@ mod saves {
     }
 
     /// 見本にするゲスト。DLL の状態の種類ごとに一つ以上選ぶ。どれも機械のフォントを添えず、`EXIT` で終わり、途中までに書いたファイルが無くても続けられる。
-    const GUESTS: [&str; 31] = [
+    const GUESTS: [&str; 33] = [
         "headless", "gui", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
-        "d3d9query", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait",
+        "d3d9query", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks",
     ];
 
     /// `GUESTS` のどれもが終わるときの終了コード。
@@ -244,7 +257,8 @@ mod saves {
         "1": "headless" "gui" "dialog" "menu" "richedit" "clipboard" "audio" "dsound8" "wasapirender" "acmstream" "dinput8" "critsec" "fiber" "tptimer" "childproc" "pipe" "cxx" "gdibits" "gdippath" "ddflip" "d3d7light"
             "d3d9query" "d3d11state" "d3d12dev" "d2dgeom" "dwtypo" "wicstream" "olestream" "webhost" "wmi";
         "2": "apcwait";
-        "3": "headless";
+        "3": "x64fls" "x64locks";
+        "4": "headless";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。

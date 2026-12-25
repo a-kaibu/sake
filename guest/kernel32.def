@@ -438,6 +438,7 @@ SetThreadpoolWaitEx@16
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
 SizeofResource@8
+SignalObjectAndWait@16
 Sleep@4
 SleepConditionVariableCS@12
 SleepConditionVariableSRW@16
