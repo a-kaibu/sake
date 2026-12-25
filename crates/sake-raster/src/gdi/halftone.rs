@@ -1,7 +1,7 @@
 //! HALFTONE の伸縮 (StretchBlt・StretchDIBits) の計算。色は B・G・R の 3 バイトで、状態も OS も持たない。
 //!
 //! 実機で測った規則 (kikizake GDI.STRETCH.HALFTONE):
-//! - 元の 2×2 の市松 (対角が同じで、二つの対角が違う) は、どの軸の縮小も急でなければ先にならす (下の [`despeckle`])。
+//! - 元の 2×2 の市松 (対角が同じで、二つの対角が違う) は、元が 2304 画素以下でどの軸の縮小も急でなければ先にならす (下の [`despeckle`])。
 //! - 縮む軸は、重みの和が軸ごとに 8192 になる箱の平均に、隣の出力との差の鋭さを足す。伸びる軸と同じ大きさの軸は中央の一画素。
 //! - 一方が伸びて他方が縮むときは、縮む軸を先に畳んでから両軸を鋭くし、そのあとで伸ばす。
 
@@ -10,7 +10,7 @@ use sake_num::Clamped;
 /// 一軸の重みの和。
 const QUANTUM: i64 = 8192;
 
-/// 伸びる軸のある伸縮を確かめた、元の画素の数の上限。
+/// 市松のならしと、伸びる軸のある伸縮が働く、元の画素の数の上限。
 const SMALL: usize = 2304;
 
 /// 一つの出力の位置に重なる、元の位置と重み。
@@ -99,7 +99,7 @@ pub fn stretched(source: &Picture, width: usize, height: usize) -> Option<Pictur
     if (width > sw && sh > height) || (height > sh && sw > width) {
         return Some(mixed(source, width, height));
     }
-    let soft = if steep(width, sw) || steep(height, sh) { source.clone() } else { despeckle(source) };
+    let soft = if steep(width, sw) || steep(height, sh) || sw.saturating_mul(sh) > SMALL { source.clone() } else { despeckle(source) };
     let (across, down) = (axis(sw, width), axis(sh, height));
     let (narrow, short) = (sw > width, sh > height);
     let pixels = if narrow && short { shrunk_both(&soft, &across, &down) } else { shrunk_one(&soft, &across, &down, narrow, short) };
@@ -109,7 +109,7 @@ pub fn stretched(source: &Picture, width: usize, height: usize) -> Option<Pictur
 /// 軸の元 `source` 個から先 `to` 個への重み。
 ///
 /// # 契約
-/// - 後: 出力の位置ごとに重みの和は 8192 @kani(axis_weights_sum_to_the_quantum)
+/// - 後: 出力の位置ごとに重みの和は 8192 @test(axis_weights_sum_to_the_quantum)
 /// - 後: 元の位置はどれも `source` より小さい @test(taps_stay_inside_the_source)
 fn axis(source: usize, to: usize) -> Vec<Taps> {
     if source <= to {
@@ -119,6 +119,9 @@ fn axis(source: usize, to: usize) -> Vec<Taps> {
 }
 
 /// 拡大と同じ大きさの軸で、出力 `o` が写す元の位置: ((2o+1)×元−1) ÷ (2×先)。
+///
+/// # 契約
+/// - 後: `source` ≦ `to` で `o` < `to` なら `source` より小さい @kani(expanding_centres_stay_in_the_source)
 fn centre(o: usize, source: usize, to: usize) -> usize {
     o.saturating_mul(2).saturating_add(1).saturating_mul(source).saturating_sub(1).checked_div(to.saturating_mul(2)).unwrap_or_default()
 }
@@ -310,7 +313,7 @@ fn boxed(source: &Picture, across: &[Taps], down: &[Taps]) -> Vec<Sum> {
 }
 
 /// 軸の縮小が 2/3 以下に近い (3×先+2 ≦ 2×元) か。こうなる軸のある伸縮は、市松をならさない。
-fn steep(to: usize, from: usize) -> bool {
+const fn steep(to: usize, from: usize) -> bool {
     to < from && to.saturating_mul(3).saturating_add(2) <= from.saturating_mul(2)
 }
 
@@ -406,6 +409,9 @@ fn enlarge(source: usize, to: usize) -> Vec<Taps> {
 }
 
 /// ちょうど 2 倍の線形補間の重み (中央の位置を使い、半分は上に丸める)。
+///
+/// # 契約
+/// - 後: 元の中の二つの位置に、和が 8192 の重み @kani(doubled_weights_sum_to_the_quantum)
 fn doubled(i: usize, source: usize, to: usize) -> Taps {
     let den = i64::clamped(to).saturating_mul(2);
     let num = i64::clamped(i).saturating_mul(2).saturating_add(1).saturating_mul(i64::clamped(source)).saturating_sub(i64::clamped(to));

@@ -23,6 +23,15 @@ fn pictures_refuse_uneven_rows() {
 }
 
 #[test]
+fn axis_weights_sum_to_the_quantum() {
+    for (source, to) in (1..=64).flat_map(|s| (1..=64).map(move |t| (s, t))) {
+        for taps in axis(source, to) {
+            assert_eq!(taps.iter().map(|&(_, w)| w).sum::<i64>(), QUANTUM, "{source} → {to}");
+        }
+    }
+}
+
+#[test]
 fn large_sources_are_refused_only_when_enlarging() {
     let big = picture(64, 48, 1);
     assert!(stretched(&big, 65, 48).is_none() && stretched(&big, 30, 96).is_none());
@@ -48,7 +57,7 @@ proptest! {
 
     #[test]
     fn uniform_pictures_stay_uniform(sw in 1_usize..12, sh in 1_usize..12, w in 1_usize..20, h in 1_usize..20, colour in any::<[u8; 3]>()) {
-        let source = Picture::new(sw, vec![colour; sw * sh]).unwrap();
+        let source = Picture::new(sw, vec![colour; sw.saturating_mul(sh)]).unwrap();
         let out = stretched(&source, w, h).unwrap();
         prop_assert!(out.pixels().iter().all(|p| *p == colour), "{:?}", out.pixels());
     }
