@@ -17,7 +17,7 @@ use crate::work::{Called, Op, Errand, start};
 use crate::{Oleaut32, bstr, variant};
 
 use super::elements::text;
-use super::layout::{Owned, place, vartype};
+use sake_oleaut32_core::layout::{Owned, place, vartype};
 use super::{Array, BOUND, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_UNEXPECTED, HEAD, S_OK, Stop, after, bounds_at, bytes_at, failed, indices_at, put, settled};
 
 /// 範囲・錠・要素の関数。

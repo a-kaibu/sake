@@ -5174,7 +5174,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
 };
 `sake_oleaut32::safearray::elements::Elements` = {
-  1 `sake_oleaut32::safearray::layout::Owned`,
+  1 `sake_oleaut32_core::layout::Owned`,
   2 u32,
   3 u32,
   4 u32,
@@ -5184,18 +5184,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 u32, },
 >;
-`sake_oleaut32::safearray::layout::Bound` = {
-  1 u32,
-  2 i32,
-};
-`sake_oleaut32::safearray::layout::Owned` = <
-  1 {},
-  2 {},
-  3 {},
->;
 `sake_oleaut32::safearray::redim::Change` = {
   1 `sake_oleaut32::safearray::Array`,
-  2 `sake_oleaut32::safearray::layout::Bound`,
+  2 `sake_oleaut32_core::layout::Bound`,
   3 u32,
   4 u32,
 };
@@ -5242,6 +5233,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 { 1 u32, 2 u32, },
   16 { 1 u32, 2 u32, },
   17 { 1 u32, },
+>;
+`sake_oleaut32_core::layout::Bound` = {
+  1 u32,
+  2 i32,
+};
+`sake_oleaut32_core::layout::Owned` = <
+  1 {},
+  2 {},
+  3 {},
 >;
 `sake_opengl32::Opengl32` = {
   1 list { 1 `sake_opengl32::formats::Target`, 2 u32, },
