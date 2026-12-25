@@ -16,8 +16,8 @@ use crate::calls::time::Shape;
 use crate::disk::Port;
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
-use crate::input::Input;
-use crate::mman::{Direction, Failure};
+use crate::input::{Arrival, Input, Span};
+use crate::mman::{Direction, Failure, Waits};
 use crate::signals::Sent;
 
 /// readv・writev の並びの数の上限 (UIO_MAXIOV)。
@@ -167,6 +167,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if wanted == 0 {
             return Ok(0);
         }
+        // (まだ届いていなければ、他のプロセスを進めてから続ける)
+        if self.others && self.input.wait(Some(Span::from_nanos(0))).map_err(|error| Failure::End(End::Host(error)))? == Arrival::Nothing {
+            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true }));
+        }
         let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
         let data = arrived.get(..wanted).unwrap_or(arrived);
         let mut done = 0usize;
@@ -251,7 +255,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let got = match self.disk.files.look(fd, page.get_mut(..wanted).unwrap_or(&mut [])) {
                 // (始めのページの後では待たない)
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if done > 0 => return Ok(done),
-                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd)?),
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
                 other => other.map_err(failure)?,
             };
             if got == 0 {
@@ -277,10 +281,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
     }
 
-    /// 待つ必要があるときの答え。相手は自分だけなので、待つ印なら限りなく待つ。
-    fn blocked(&self, fd: i32) -> Result<Failure, Failure> {
+    /// パイプが使えないときの答え。`done` は写し終えた長さ。
+    ///
+    /// # 契約
+    /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
+    fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
-        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Unsupported(Case::EndlessPipe) })
+        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false }) })
     }
 
     /// `pieces` の内容を、`limit` バイトまで順に集める。
@@ -344,12 +351,22 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
         let Gathered { mut data, whole } = self.gather(pieces)?;
         let asked = transfer(asked(pieces));
+        // (待っていた書き込みは、写し終えた分の後ろから)
+        let written = host_len(u32::try_from(self.done()).map_err(|_| state("写し終えた長さ"))?);
+        data.drain(..written.min(data.len()));
+        let asked = asked.saturating_sub(written);
         if sink == Sink::File && asked > 0 {
             self.tick();
             match self.disk.files.vacancy(descriptor.cast_signed(), asked) {
                 Ok(Some(room)) => return self.write_pipe(descriptor.cast_signed(), &data, asked, room),
                 Ok(None) => {}
-                Err(sake_files::Failure::Refused(Refusal::NoReader)) => return Err(self.unread()),
+                // (待つ前に写した分があれば、SIGPIPE が既定のままでない限りその長さが答え)
+                Err(sake_files::Failure::Refused(Refusal::NoReader)) => {
+                    return match self.unread() {
+                        Failure::Errno(_) if self.done() > 0 => Ok(self.done()),
+                        refused @ (Failure::Errno(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_) | Failure::Waits(_)) => Err(refused),
+                    };
+                }
                 Err(other) => return Err(failure(other)),
             }
         }
@@ -372,26 +389,28 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `asked` バイトのうち触れられた `data` を、空きが `room` のパイプへ書く。
     ///
     /// # 契約
-    /// - 拒む: 一杯で待たない印があれば EAGAIN、一つ目の塊も読めなければ EFAULT。入り切るまで待つ書き方で入り切らなければ扱わない使い方
-    /// - 後: 書いた長さ @test(pipes_match_linux)
+    /// - 拒む: 一杯で待たない印があれば EAGAIN、一つ目の塊も読めなければ EFAULT
+    /// - 後: 書いた長さ (待つ前の分を足す)。待つ印で入り切らなければ、入る分を書いて残りを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
     /// - 変える: self.disk
-    /// - 失敗: 変えうる self.disk — 置き場所の失敗のときだけ
+    /// - 失敗: 変えうる self.disk — 置き場所の失敗のときと、残りを待つとき
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[u8], usize, Room) -> Result<u64, Failure>)]
     fn write_pipe(&mut self, fd: i32, data: &[u8], asked: usize, room: Room) -> Result<u64, Failure> {
         let len = if data.len() < asked { room.whole(data.len()) } else { room.total };
-        if len == room.total && len < asked {
-            let full = self.blocked(fd)?;
-            if len == 0 || matches!(full, Failure::Unsupported(_)) {
-                return Err(full);
+        let done = self.done().saturating_add(len64(len));
+        let short = len == room.total && len < asked;
+        if len > 0 {
+            self.disk.files.write_part(fd, data.get(..len).unwrap_or(data), asked).map_err(failure)?;
+        }
+        if short {
+            match self.blocked(fd, done)? {
+                Failure::Waits(waits) => return Err(Failure::Waits(waits)),
+                full if done == 0 => return Err(full),
+                Failure::Errno(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_) => {}
             }
         }
-        if len == 0 {
-            return Err(Errno::BadAddress.into());
-        }
-        self.disk.files.write_part(fd, data.get(..len).unwrap_or(data), asked).map_err(failure)?;
-        Ok(len64(len))
+        if done == 0 { Err(Errno::BadAddress.into()) } else { Ok(done) }
     }
 
     /// `data` を `sink` へ書く。
@@ -563,7 +582,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Err(self.unread());
             }
             if !ready.write {
-                return Err(self.blocked(to.cast_signed())?);
+                return Err(self.blocked(to.cast_signed(), 0)?);
             }
             if count == 0 && given.is_none() {
                 return Ok(0);

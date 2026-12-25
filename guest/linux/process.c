@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -315,6 +315,133 @@ static void virtual_fork(void) {
 }
 #endif
 
+// 長さ `len` を、返るまで何度も読み、読めた合計と中身の和を書く。
+static void drain(int fd) {
+    static u8 room[3000];
+    word total = 0, sum = 0;
+    sword got;
+    while ((got = call3(SYS_read, (word)fd, (word)room, sizeof room)) > 0) {
+        for (sword i = 0; i < got; i++) sum += room[i];
+        total += (word)got;
+    }
+    number("total", (sword)total);
+    number("sum", (sword)sum);
+    number("end", got);
+}
+
+static u8 large[200000];
+
+// 一杯になるパイプと空のパイプを、別のプロセスが進むまで待つ。
+static void piped(void) {
+    for (word i = 0; i < sizeof large; i++) large[i] = (u8)(i % 251);
+    int out[2] = {-1, -1}, back[2] = {-1, -1};
+    call3(CALL_PIPE, (word)out, 0, 0);
+    call3(CALL_PIPE, (word)back, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        call3(CALL_CLOSE, (word)out[1], 0, 0);
+        call3(CALL_CLOSE, (word)back[0], 0, 0);
+        drain(out[0]);
+        call3(SYS_write, (word)back[1], (word)"done", 4);
+        leave(0);
+    }
+    call3(CALL_CLOSE, (word)out[0], 0, 0);
+    call3(CALL_CLOSE, (word)back[1], 0, 0);
+    number("wrote", call3(SYS_write, (word)out[1], (word)large, sizeof large));
+    call3(CALL_CLOSE, (word)out[1], 0, 0);
+    char answer[4] = {0};
+    number("answer", call3(SYS_read, (word)back[0], (word)answer, sizeof answer));
+    put(answer, sizeof answer);
+    text("\n");
+    number("closed", call3(SYS_read, (word)back[0], (word)answer, sizeof answer));
+    reap(pid);
+}
+
+// 読む側が無くなるまで書く子は SIGPIPE で終わる。
+static void broken(void) {
+    int ends[2] = {-1, -1};
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        call3(CALL_CLOSE, (word)ends[0], 0, 0);
+        for (;;) call3(SYS_write, (word)ends[1], (word)large, 1000);
+    }
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    u8 room[100];
+    number("first", call3(SYS_read, (word)ends[0], (word)room, sizeof room));
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    int status = 0;
+    wait_for(pid, &status, 0);
+    number("signal", status & 0x7F);
+}
+
+static void pause_for(long milliseconds) {
+    long time[2] = {milliseconds / 1000, milliseconds % 1000 * 1000000};
+    call3(CALL_NANOSLEEP, (word)time, 0, 0);
+}
+
+// 記述子が読めるようになるのを `milliseconds` まで待つ。答えは起きた記述子の数。
+static sword readable(int fd, long milliseconds) {
+    struct {
+        int fd;
+        short events, returned;
+    } watched = {fd, 1, 0};
+#ifdef __aarch64__
+    long time[2] = {milliseconds / 1000, milliseconds % 1000 * 1000000};
+    return call5(CALL_PPOLL, (word)&watched, 1, (word)time, 0, 8);
+#else
+    return call3(CALL_POLL, (word)&watched, 1, (word)milliseconds);
+#endif
+}
+
+// 眠っている間に他のプロセスが進み、早く起きるものから書く。
+static void sleepers(void) {
+    sword slow = fork_process();
+    if (slow == 0) {
+        pause_for(300);
+        text("slow\n");
+        leave(1);
+    }
+    sword quick = fork_process();
+    if (quick == 0) {
+        pause_for(100);
+        text("quick\n");
+        leave(2);
+    }
+    reap(slow);
+    reap(quick);
+}
+
+// 時間つきの poll は、他のプロセスが書けば時間の前に終わり、書かなければ時間で終わる。
+static void timed(void) {
+    int ends[2] = {-1, -1};
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        pause_for(100);
+        call3(SYS_write, (word)ends[1], (word)"x", 1);
+        pause_for(400);
+        leave(0);
+    }
+    number("early", readable(ends[0], 20));
+    number("written", readable(ends[0], 5000));
+    char byte;
+    call3(SYS_read, (word)ends[0], (word)&byte, 1);
+    number("silent", readable(ends[0], 20));
+    reap(pid);
+}
+
+// 子が標準入力を終わりまで読み、親は待つ。
+static void fed(void) {
+    sword pid = fork_process();
+    if (pid == 0) {
+        number("arrived", readable(0, 5000));
+        drain(0);
+        leave(0);
+    }
+    reap(pid);
+}
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -332,6 +459,11 @@ int start(word *stack) {
     else if (same(scene, "executed")) text("executed\n");
     else if (same(scene, "borrowed")) borrowed(words + count + 1);
     else if (same(scene, "held")) held();
+    else if (same(scene, "piped")) piped();
+    else if (same(scene, "broken")) broken();
+    else if (same(scene, "sleepers")) sleepers();
+    else if (same(scene, "timed")) timed();
+    else if (same(scene, "fed")) fed();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

@@ -10,6 +10,8 @@ use crate::light::Lighting;
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Shade, Side, SourceFactor, StencilOp, Winding};
 use crate::pixel::Transfer;
 use crate::raster::Raster;
+use crate::texture::blend::Env;
+use crate::texture::coords::Gens;
 
 /// 今の値 (GL_CURRENT_BIT)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -306,6 +308,12 @@ pub struct Groups {
     /// 多角形の模様 (GL_POLYGON_STIPPLE_BIT)。下からの行ごとに、左の画素が下のビット。
     #[save(20)]
     pub stipple: [u32; 32],
+    /// テクスチャの色との合わせ方 (GL_TEXTURE_BIT)。
+    #[save(21, absent = Env::START)]
+    pub env: Env,
+    /// テクスチャの座標の作り方 (GL_TEXTURE_BIT)。
+    #[save(22, absent = Gens::START)]
+    pub gens: Gens,
 }
 
 impl Groups {
@@ -329,6 +337,8 @@ impl Groups {
             point_size: 1.0,
             line: Line { width: 1.0, factor: 1, pattern: 0xffff },
             polygon: Polygon { cull: Face::Back, front: Winding::Ccw, modes: [PolygonMode::Fill; 2], offset_factor: 0.0, offset_units: 0.0 },
+            env: Env::START,
+            gens: Gens::START,
             shade: Shade::Smooth,
             lighting: Lighting::new(format),
             fog: Fog::START,
@@ -363,7 +373,7 @@ impl Groups {
     /// - 変える: self
     pub fn restore(&mut self, saved: &Groups, mask: Mask) {
         // 全ての欄を名前で受け取るので、欄を足して組を書かなければコンパイルできない。
-        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple } = *saved;
+        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens } = *saved;
         self.enables.restore(enables, mask);
         back(mask, Group::Current, &mut self.current, current);
         back(mask, Group::Point, &mut self.point_size, point_size);
@@ -383,6 +393,8 @@ impl Groups {
         back(mask, Group::ColorBuffer, &mut self.color, color);
         back(mask, Group::Hint, &mut self.hints, hints);
         back(mask, Group::Scissor, &mut self.scissor, scissor);
+        back(mask, Group::Texture, &mut self.env, env);
+        back(mask, Group::Texture, &mut self.gens, gens);
         back(mask, Group::PolygonStipple, &mut self.stipple, stipple);
     }
 }
@@ -404,6 +416,7 @@ mod tests {
     use crate::enable::Mask;
     use crate::error::GlError;
     use crate::format::Number;
+    use crate::texture::blend::Blend;
     use crate::names::{HintMode, HintTarget, MatrixMode, PolygonMode, Shade};
 
     fn groups(number: u32) -> Groups {
@@ -444,6 +457,7 @@ mod tests {
         changed.hints.set(HintTarget::Fog, HintMode::Nicest);
         changed.scissor.x = 5;
         changed.stipple = [5; 32];
+        changed.env.mode = Blend::Replace;
         let mut all = changed;
         all.restore(&saved, Mask(u32::MAX));
         assert_eq!(all, saved);
@@ -452,6 +466,6 @@ mod tests {
             one.restore(&saved, Mask(1 << bit));
             one != changed
         });
-        assert_eq!(restored.collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 19]);
+        assert_eq!(restored.collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 18, 19]);
     }
 }

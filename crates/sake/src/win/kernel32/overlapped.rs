@@ -21,6 +21,8 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{Side, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
+use crate::win::word::Word;
 use crate::win::kernel32::file::{issue, writing};
 use crate::win::kernel32::ports::{self, Binding, Packet};
 use crate::win::{Outgoing, Pending, Reply, state};
@@ -429,10 +431,11 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     {
         return Ok(reply);
     }
-    if let Err(reply) = ctx.write_or_raise(overlapped, &STATUS_PENDING.to_le_bytes())? {
+    let width = needs::word(ctx);
+    if let Err(reply) = ctx.write_or_raise(overlapped, &pending(width))? {
         return Ok(reply);
     }
-    let [low, high, signal] = match ctx.read_or_raise::<[u32; 3]>(overlapped.wrapping_add(8))? {
+    let [low, high, signal] = match ctx.read_or_raise::<[u32; 3]>(offset_of(width, overlapped))? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
@@ -578,16 +581,47 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId) -> Result
     Ok(reply)
 }
 
-/// Internal と InternalHigh のバイト列。
+/// Internal と InternalHigh のバイト列。どちらも番地の幅 `word` の語 (x64 の OVERLAPPED は 8 バイトずつ)。
 ///
 /// # 契約
-/// - 後: 下の 4 バイトが `status`、上の 4 バイトが `count` @test(sake::guests asyncio::the_default_host_matches_windows)
+/// - 後: 先の語が `status`、次の語が `count` @test(sake::guests asyncio::the_default_host_matches_windows) @test(sake::guests x64overlap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
-pub(super) const fn words(status: u32, count: u32) -> [u8; 8] {
-    let [a, b, c, d] = status.to_le_bytes();
-    let [e, f, g, h] = count.to_le_bytes();
-    [a, b, c, d, e, f, g, h]
+pub(super) fn words(word: Word, status: u32, count: u32) -> Vec<u8> {
+    [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
+}
+
+/// 番地の幅の語のバイト数。
+///
+/// # 契約
+/// - 後: 4 か 8 @test(sake::guests x64overlap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 二つの値のどちらか
+const fn low_len(word: Word) -> usize {
+    match word {
+        Word::Narrow => 4,
+        Word::Wide => 8,
+    }
+}
+
+/// STATUS_PENDING の Internal のバイト列。
+///
+/// # 契約
+/// - 後: 語の幅の STATUS_PENDING @test(sake::guests x64overlap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 二つの値のどちらか
+pub(super) fn pending(word: Word) -> Vec<u8> {
+    u64::from(STATUS_PENDING).to_le_bytes().into_iter().take(low_len(word)).collect()
+}
+
+/// OVERLAPPED の中の位置 (Offset) の欄の番地。Internal と InternalHigh の二語の後ろで、その 8 バイト後が hEvent。
+///
+/// # 契約
+/// - 後: `base` の二語の後ろ @test(sake::guests x64overlap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はゲストが決める
+pub(super) const fn offset_of(word: Word, base: Va) -> Va {
+    base.wrapping_add(word.len()).wrapping_add(word.len())
 }
 
 /// 済んだ転送をゲストへ見せて、関数の答えを決める。
@@ -603,7 +637,8 @@ pub(super) const fn words(status: u32, count: u32) -> [u8; 8] {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Overlap, Status, u32) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: &Overlap, status: Status, done: u32) -> Result<Reply, End> {
     let process = ctx.process();
-    if abi::write_bytes(process, ctx.env(), overlap.overlapped, &words(status.code(), done)).or_fault()?.is_err() {
+    let filled = words(needs::word(ctx), status.code(), done);
+    if abi::write_bytes(process, ctx.env(), overlap.overlapped, &filled).or_fault()?.is_err() {
         let api = if overlap.reading { "ReadFile" } else { "WriteFile" };
         return Err(unsupported(api, Kernel32Case::OverlappedLost));
     }
