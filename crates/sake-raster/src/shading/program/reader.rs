@@ -177,7 +177,7 @@ impl Operand {
     /// # 契約
     /// - 拒む: レジスタを足さない一つの番号でなければ `None`
     /// - 後: その番号 @test(the_used_shaders_are_read)
-    fn slot(&self) -> Option<usize> {
+    const fn slot(&self) -> Option<usize> {
         match (self.moved, self.indexes.as_slice()) {
             (None, [slot]) => Some(*slot),
             _ => None,
