@@ -11,6 +11,7 @@
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "dwlined.h"
+#include "dwwarm.h"
 
 static void sizes(void) {
     static const DWORD SIZES[][3] = {{0x41c00000u, 0x41800000u, 0x41800000u}, {0x41000000u, 0x41c00000u, 0x41800000u}, {0x41c00000u, 0x41000000u, 0x42000000u}, {0x41d00000u, 0x41500000u, 0x41980000u}};
@@ -122,7 +123,12 @@ static void halves(void) {
 }
 
 void entry(void) {
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    /* 起こされた側は、何も書かずに同じことをする。 */
+    DWORD code = 0;
+    if (self_argument() == NULL) {
+        run_self("warm", &code);
+        out = GetStdHandle(STD_OUTPUT_HANDLE);
+    }
     begin_fonts("dwunder");
     renderer = LINED;
     sizes();

@@ -7,6 +7,7 @@
  * - g・p・u: MS ゴシック・MS P ゴシック・MS UI Gothic の字だけの文。b: 太字。k: 仮名。m: 二つの書体。z: 二つの大きさ。
  * - n・q: 改行のある文 (MS ゴシック・MS P ゴシック)。t: タブ。s・w: 字の間隔 (MS ゴシック・MS P ゴシック)。j: 両端揃え。r: 右から読む。
  * - e: 結合する記号。
+ * - i・o: h から地域を除いた文と、太字を除いた文。
  * - f: 日本語の地域と MS P ゴシックの範囲。
  * - 1〜4: 一つの下線と取り消し線の文に、地域 (1)、書体 (2)、太さ (3)、字の間隔 (4) を順に足したもの (guest/dwunder.c の split と同じ)。
  * - l: 日本語の地域の範囲。h: 地域・MS P ゴシック・太字の範囲を重ねた文。v: h に字の間隔を足した文 (guest/dwunder.c の spaced と同じ範囲)。
@@ -14,18 +15,7 @@
  * 書体の字を読む準備は Windows のプロセスの外に残るので、同じ列を一度流してから表にする。
  */
 #include "dwrender.h"
-
-typedef struct {
-    DWORD size;
-    DWORD unused[16];
-} STARTUPINFOA;
-typedef struct {
-    HANDLE process, thread;
-    DWORD process_id, thread_id;
-} PROCESS_INFORMATION;
-IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
-IMPORT BOOL WINAPI CreateProcessA(LPCSTR image, char *command, void *process, void *thread, BOOL inherit, DWORD flags, void *environment, LPCSTR directory, STARTUPINFOA *startup, PROCESS_INFORMATION *made);
-IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
+#include "dwwarm.h"
 
 static const WCHAR PROPORTIONAL[] = {'M', 'S', ' ', 'P', 'G', 'o', 't', 'h', 'i', 'c', 0};
 static const WCHAR INTERFACE[] = {'M', 'S', ' ', 'U', 'I', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0};
@@ -38,11 +28,15 @@ static const WCHAR ACCENTED[] = {'e', 0x0301};
 static const WCHAR NIHON[] = {'j', 'a', '-', 'j', 'p', 0};
 
 /* 地域・書体・太さの範囲を重ねた 12 字の文。spaced なら字の間隔も足す。 */
-static void *stacked(BOOL spaced) {
+static void *stacked(BOOL spaced, BOOL located, BOOL bold) {
     void *layout = laid(&SAMPLES[13], 0x447a0000u, 0x41800000u);
-    SLOT(layout, 41, NAMEDFN)(layout, NIHON, 0, 4);
+    if (located) {
+        SLOT(layout, 41, NAMEDFN)(layout, NIHON, 0, 4);
+    }
     SLOT(layout, 31, NAMEDFN)(layout, PROPORTIONAL, 2, 5);
-    SLOT(layout, 32, RANGEDFN)(layout, 700, 5, 4);
+    if (bold) {
+        SLOT(layout, 32, RANGEDFN)(layout, 700, 5, 4);
+    }
     if (spaced) {
         SLOT(layout, 69, SPACEDFN)(layout, F_ONE, 0x40000000u, 0, 3, 5);
     }
@@ -88,8 +82,10 @@ static void *kind(char letter) {
     case '2':
     case '3':
     case '4': return grown(letter);
-    case 'h': return stacked(FALSE);
-    case 'v': return stacked(TRUE);
+    case 'h': return stacked(FALSE, TRUE, TRUE);
+    case 'i': return stacked(FALSE, FALSE, TRUE);
+    case 'o': return stacked(FALSE, TRUE, FALSE);
+    case 'v': return stacked(TRUE, TRUE, TRUE);
     default: break;
     }
     SLOT(factory, 15, FORMATFN)(factory, family, NULL, letter == 'b' ? 700 : 400, 0, 5, 0x41800000u, ENGLISH, &format);
@@ -162,28 +158,11 @@ static void child(const char *kinds) {
 
 static void row_of(const char *kinds, BOOL shown) {
     static const char *const NAMES[] = {"0", "2", "other", "-"};
-    static char command[0x400];
-    STARTUPINFOA startup = {0};
-    PROCESS_INFORMATION made;
-    DWORD code = 0, i, length;
-    command[0] = '"';
-    length = 1 + GetModuleFileNameA(NULL, command + 1, sizeof command - 32);
-    command[length++] = '"';
-    command[length++] = ' ';
-    command[length++] = '#';
-    for (i = 0; kinds[i]; i++) {
-        command[length++] = kinds[i];
-    }
-    command[length] = 0;
-    startup.size = sizeof startup;
-    if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &made)) {
+    DWORD code = 0, i;
+    if (!run_self(kinds, &code)) {
         result("CreateProcessA", (HRESULT)GetLastError());
         return;
     }
-    WaitForSingleObject(made.process, INFINITE);
-    GetExitCodeProcess(made.process, &code);
-    CloseHandle(made.thread);
-    CloseHandle(made.process);
     if (!shown) {
         return;
     }
@@ -205,13 +184,12 @@ void entry(void) {
         "pn", "pq", "ps", "pw", "pe", "pj", "pr", "pm", "up", "mn", "mw", "np", "nq", "sp", "sn", "ns", "ew", "wn", "pwn",
         "!gg", "!pp", "!nn", "!ww", "!pw", "ll", "hh", "vv", "hv", "sv", "!ll", "!hh", "!vv", "!hv",
         "ff", "bf", "fb", "1234", "!1234", "234", "34", "4", "!4", "24",
+        "ii", "oo", "ih", "oh", "hi", "bh",
     };
-    const char *command = GetCommandLineA();
+    const char *kinds = self_argument();
     DWORD i;
-    for (i = 0; command[i]; i++) {
-        if (command[i] == ' ' && command[i + 1] == '#') {
-            child(command + i + 2);
-        }
+    if (kinds != NULL) {
+        child(kinds);
     }
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dwfirstdraw: start\r\n");
