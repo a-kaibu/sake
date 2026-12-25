@@ -6,11 +6,11 @@ mod needs;
 mod proofs;
 mod script;
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
-use sake::win::gdi32::text::measured::MeasuredFont;
+use sake_gdi32::text::measured::MeasuredFont;
 
 /// usp10 の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
 #[derive(Debug, Default, Save)]

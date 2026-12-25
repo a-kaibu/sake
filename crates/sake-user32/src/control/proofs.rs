@@ -221,7 +221,7 @@ use super::{Kind, SystemClass, clamp, created_size, plan};
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_look_nested() {
-    use sake::win::gdi32::surface::Area;
+    use sake_gdi32::surface::Area;
     let at: [i32; 4] = kani::any();
     let by: u16 = kani::any();
     let [left, top, right, bottom] = at.map(i64::from);

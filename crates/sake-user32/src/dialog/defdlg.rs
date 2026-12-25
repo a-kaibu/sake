@@ -122,7 +122,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
         // どちらも sake が送る番号 で、答えは DefWindowProcA のもの。
         WM_CHANGEUISTATE | WM_NCDESTROY => {
             if message == WM_NCDESTROY {
-                crate::needs::delete_font(ctx, sake::win::gdi32::Hgdi(modal.font));
+                crate::needs::delete_font(ctx, sake_gdi32::Hgdi(modal.font));
             }
             crate::defproc::def_window_proc_a(ctx, (hwnd, MessageNumber(message), Wparam(wparam), Lparam(lparam)))
         }

@@ -7,7 +7,7 @@ use super::fonts::Look;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::text::sysface::FontFile;
+use sake_gdi32::text::sysface::FontFile;
 
 /// `handle` が画面の HMONITOR か (user32 の画面)。
 ///

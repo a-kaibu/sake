@@ -10,8 +10,8 @@ use sake_save::Save;
 use super::api::WS_VISIBLE;
 use super::family::Family;
 use super::{Hwnd, Rect, User, Window};
-use sake::win::gdi32::surface::{Area, Region};
-use sake::win::gdi32::windowed::{Reach, WindowSurfaces};
+use sake_gdi32::surface::{Area, Region};
+use sake_gdi32::windowed::{Reach, WindowSurfaces};
 
 /// クライアントの場所と、見えるか。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]

@@ -2,8 +2,8 @@
 
 use super::{capture, mouse_move, show};
 use sake::end::End;
-use sake::win::gdi32::surface::Region;
-use sake::win::gdi32::windowed::{Reach, WindowSurfaces};
+use sake_gdi32::surface::Region;
+use sake_gdi32::windowed::{Reach, WindowSurfaces};
 use crate::seq::Effect;
 use crate::{Hwnd, Role, User, child, control, exposure, family, grow, msg, moving, place};
 use sake::win::{Env, state};

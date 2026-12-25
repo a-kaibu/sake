@@ -12,7 +12,7 @@ use sake::win::api::unsupported;
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::text::sysface::{Face, FontFile};
+use sake_gdi32::text::sysface::{Face, FontFile};
 use crate::Gdiplus;
 use crate::font::cells::{Cells, Measured};
 use crate::font::machine::{Found, Listed, Machine, same_name};

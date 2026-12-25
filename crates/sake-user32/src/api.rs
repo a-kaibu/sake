@@ -22,7 +22,7 @@ use super::{Encoding, Hwnd, Window, class_key};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, At, FALSE, TRUE, unsupported};
-use sake::win::gdi32::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
+use sake_gdi32::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::error::WinError;
 use sake::win::{Env, Reply, state};

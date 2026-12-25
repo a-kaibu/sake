@@ -124,7 +124,8 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: PE32+ を置いたプロセスなら真 @test(sake::win64 an_exception_in_x64_code_is_named)
-    pub(in crate::win) const fn is_wide(&self) -> bool {
+    #[must_use]
+    pub const fn is_wide(&self) -> bool {
         self.win64.tasks.is_some()
     }
 }

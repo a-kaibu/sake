@@ -10,7 +10,7 @@ pub(crate) mod switch;
 
 use sake::win::args::Index;
 use crate::cases::User32Case;
-use sake::win::gdi32::windowed::refresh::FREQUENCY;
+use sake_gdi32::windowed::refresh::FREQUENCY;
 use sake::win::ctx::Ctx;
 use sake::run::Screen;
 use crate::User;

@@ -6,7 +6,7 @@ use kome::Resource;
 use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::{Dib, Hgdi, Lent};
+use sake_gdi32::{Dib, Hgdi, Lent};
 use sake::win::kernel32::vm::Origin;
 use sake::win::args::Hwnd;
 use sake_user32::Window;
@@ -61,7 +61,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
     ctx.under().user.window(hwnd.0)
 }
 
-/// ウィンドウ `hwnd` の面を `draw` で書き換えてホストへ見せる ([`sake::win::gdi32::windowed::WindowSurfaces::draw_over`])。
+/// ウィンドウ `hwnd` の面を `draw` で書き換えてホストへ見せる ([`sake_gdi32::windowed::WindowSurfaces::draw_over`])。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
@@ -77,13 +77,13 @@ pub(super) fn draw_on_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &m
     desk.gdi.windows.draw_over(env, hwnd, draw)
 }
 
-/// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`sake::win::gdi32::Gdi::lend`])。
+/// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`sake_gdi32::Gdi::lend`])。
 ///
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: DIB のビットマップを選んだ DC @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`sake::win::gdi32::Gdi::lend`] が途中で止まる
+/// - 失敗: 変えうる ctx — [`sake_gdi32::Gdi::lend`] が途中で止まる
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Lent, End> {
     let desk = ctx.under_mut();
     desk.gdi.lend(dib).ok_or(End::Limit(Resource::Objects))

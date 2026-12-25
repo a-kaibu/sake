@@ -11,7 +11,7 @@
 
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::surface::Region;
+use sake_gdi32::surface::Region;
 use crate::User;
 use sake::win::{Reply, state};
 use super::super::super::seq::{self, Check, Effect, Param, Send, Step};

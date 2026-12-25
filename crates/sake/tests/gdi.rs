@@ -1,4 +1,4 @@
-//! GDI と DIB (guest/gdi.c と sake::win::gdi32::surface)。
+//! GDI と DIB (guest/gdi.c と sake_gdi32::surface)。
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/gdi.golden`) と同じ。
 //! - 画素の規則の性質試験: 行の帯の位置は単純な模型 (向き・行の幅) と同じ、色の変換は表せる
@@ -16,7 +16,7 @@ mod gdi {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake::win::leaf::{Leaves, Loans};
-    use sake::win::gdi32::surface::{Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+    use sake_gdi32::surface::{Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
     use sake_windows::Run;
 
@@ -38,7 +38,7 @@ mod gdi {
         use sake::mem::Backings;
         use sake::run::Program;
 use sake::win::api::{Call, Dll};
-use sake::win::cases::Gdi32Case;
+use sake_gdi32::cases::Gdi32Case;
 use sake::win::{Env, Reply, Windows};
         use sake_guestmem::region::VecRegion;
         use std::collections::BTreeMap;
@@ -93,7 +93,7 @@ use sake::win::{Env, Reply, Windows};
     fn machine_font_traces_match_windows_until_kana_is_drawn() {
         use sake::end::Unsupported;
         use sake::run::{CodePage, Program};
-        use sake::win::cases::Gdi32Case;
+        use sake_gdi32::cases::Gdi32Case;
         use sake_testkit::{TEXTFADE, TEXTFADE_GOLDEN};
         use sake_windows::Run;
 

@@ -154,7 +154,7 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 ## テキスト計測 (gditext.golden で確定)
 
 - 既定フォント (SYSTEM_FONT) の計測: 高さ 18・上がり 16・下がり 2・内行間 0・外行間 2・平均幅 8・最大幅 16・太さ 400。TEXTMETRICA は実機では 53 バイトだけ書く (56 バイト構造体の末尾 padding は残る)。残りの LONG は overhang 0・digitized aspect 96/96、BYTE は first 0x20・last 0xff・default 0x80・break 0x20・italic/underline/strike 0・pitch 1・charset 0x80
-- GetTextExtentPoint32A: 幅は ASCII 95 文字の実測表 (crates/sake/src/win/gdi32/text/metrics.rs WIDTHS) の和、高さは空でなければ 18。ASCII 外と既定外フォントは unsupported — 日本語ゲームの文字列はここで止まるので、cp932 の幅の測定が次の課題
+- GetTextExtentPoint32A: 幅は ASCII 95 文字の実測表 (crates/sake-gdi32/src/text/metrics.rs WIDTHS) の和、高さは空でなければ 18。ASCII 外と既定外フォントは unsupported — 日本語ゲームの文字列はここで止まるので、cp932 の幅の測定が次の課題
 - GetTextExtentExPointA: fit/lpDx は ANSI 版ではバイト単位。cp932 の 2 バイト文字は両バイトに同じ累積幅。fit NULL なら maxwidth を無視する。lead byte に続くバイトは trail byte の範囲外でも 2 バイト目として消費する (実機プローブ済み)
 - 実機では NULL の文字列を渡すとクラッシュする (プローブから外した)
 - SetTextAlign は値を確かめず覚えて前の値を返す。GetCurrentObject は選べない種類 (領域 8 など) に 0 を返す (unsupported ではない)
@@ -200,7 +200,7 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 罠: LOGFONT の負の高さは u32 のビット列 — `i32::from_le_bytes(v.to_le_bytes())` でビットキャストする (try_from は失敗する)。
 - 罠: sake-testkit のビルドのハッシュのディレクトリはソースが変わると変わる。決め打ちのパスで exe を写すと古いバイナリで測定してしまう。mtime で最新を選ぶこと。
 - memfont の文字は ASCII (0x20-0x7E) と SHIFTJIS_CHARSET の cp932 に対応。cp932 は cmap の advance を使い、不正な単位は置き換え文字の幅、GetCharWidth32A の 16 bit 番号は lead byte が上位バイト。ExtentEx の累積幅はバイト番号で 2 バイト文字の両方に同じ幅が入る。cp932 のカバレッジを持つフォントの AddFontMemResourceEx の数は 2。
-- 不正な cp932 単位は Windows の cp932 変換で U+30FB になり、TextExtent 幅は glyph 0 ではなく font linking 側の hinted な幅。正負の高さ 1..256 と太さ 400/700 を実機で測り、crates/sake/src/win/gdi32/text/metrics.rs の表にした。太字は常に +1、高さ 0 は -18 と同じ。257 以上は未測定で 256 の幅の比による近似。生の実測は target/memfont-link-sweep-256.txt / target/memfont-link-sweep-neg256.txt。
+- 不正な cp932 単位は Windows の cp932 変換で U+30FB になり、TextExtent 幅は glyph 0 ではなく font linking 側の hinted な幅。正負の高さ 1..256 と太さ 400/700 を実機で測り、crates/sake-gdi32/src/text/metrics.rs の表にした。太字は常に +1、高さ 0 は -18 と同じ。257 以上は未測定で 256 の幅の比による近似。生の実測は target/memfont-link-sweep-256.txt / target/memfont-link-sweep-neg256.txt。
 
 ## 上の 8 ビットに印のある COLORREF (guest/palrgb.golden、808、2026-12-21、体験版 b502)
 
@@ -340,7 +340,7 @@ Arc/Chord/Pie/ArcTo は guest/gdiarc.golden の実機測定と三者一致する
 CreateEllipticRgn・CreateRoundRectRgn の行ごとの区間と、枠のペンの無い Ellipse・RoundRect の塗る画素は、同じ一つの計算になる。
 
 - 四つのベジェで作った楕円 (丸い角) を平坦化し、28.4 固定小数点の多角形として走査線で塗った行。ベジェの箱だけがペンのある図形と違う: ペンのある図形は 16l から 16r - 16、領域と枠の無い塗りは 16l - 4 から 16r - 28 (16 分の 1 画素)。
-- 幅と高さが 1 から 40 の全ての組の行の表 (`crates/sake/src/win/gdi32/regions/elliptic/measured40.hex`、実機の掃引) と、900x1000 までの大きな楕円、132 通りの丸い角の矩形の全てで一致する。
+- 幅と高さが 1 から 40 の全ての組の行の表 (`crates/sake-gdi32/src/regions/elliptic/measured40.hex`、実機の掃引) と、900x1000 までの大きな楕円、132 通りの丸い角の矩形の全てで一致する。
 - CreateRoundRectRgn は角を並べ直し、角の楕円の大きさは絶対値を取って矩形の大きさまでに切る。
 - FrameRgn は、領域の点のうち、左右に幅、上下に高さだけ動かした領域の全てには入らない点を塗る。
 - MaskBlt のマスクが NULL なら、全ての画素を前景の ROP だけで写す (模様の読み方も、その ROP の PatBlt と同じ)。

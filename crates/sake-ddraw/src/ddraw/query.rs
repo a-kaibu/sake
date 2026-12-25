@@ -12,7 +12,7 @@ use super::faces::{DrawVersion, SurfaceVersion};
 use super::refs::{draw_version, lend, new_object, surface_face};
 use super::modes::MODES;
 use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind};
-use sake::win::gdi32::Lent;
+use sake_gdi32::Lent;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;

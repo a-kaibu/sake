@@ -3,7 +3,7 @@
 //! AlphaBlend・TransparentBlt・GradientFill は、gdi32 の GdiAlphaBlend・GdiTransparentBlt・GdiGradientFill と同じ答えを返す
 //! (Windows 実機 guest/msimg.golden は同じ引数の二つを並べて測った)。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake_save::Save;
 
 mod blend;

@@ -16,9 +16,9 @@ use sake::win::Reply;
 use sake::win::api::{read_rect_16, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::look::Op;
-use sake::win::gdi32::surface::Area;
+use sake_gdi32::Hgdi;
+use sake_gdi32::look::Op;
+use sake_gdi32::surface::Area;
 use sake::win::kernel32::codepage;
 
 /// DT_WORDBREAK | DT_NOCLIP | DT_WORD_ELLIPSIS。

@@ -10,7 +10,7 @@ use sake::end::End;
 use sake::win::api::Api;
 use sake::win::error::WinError;
 use sake::win::Reply;
-use sake::win::gdi32::surface::Rgb;
+use sake_gdi32::surface::Rgb;
 
 include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 
@@ -144,8 +144,8 @@ pub fn rgb(color: Color) -> Rgb {
 /// - 後: システムの色の番号 + 1 (1 から色の表の長さまで) ならその色、他はブラシのハンドル @kani(user_class_brush) @test(sake::guests othershow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-pub(super) fn class_brush(background: u32) -> sake::win::gdi32::ClassBrush {
-    use sake::win::gdi32::ClassBrush;
+pub(super) fn class_brush(background: u32) -> sake_gdi32::ClassBrush {
+    use sake_gdi32::ClassBrush;
     let index = background.checked_sub(1).and_then(|index| u8::try_from(index).ok()).filter(|index| usize::from(*index) < SYSTEM_COLORS.len());
     index.map_or(ClassBrush::Handle(background), |index| ClassBrush::Color(system_color(index)))
 }

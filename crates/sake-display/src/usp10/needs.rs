@@ -4,7 +4,7 @@
 use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::text::measured::MeasuredFont;
+use sake_gdi32::text::measured::MeasuredFont;
 use sake::win::kernel32::vm::Origin;
 
 use super::Usp10;

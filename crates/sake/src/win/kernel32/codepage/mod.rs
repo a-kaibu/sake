@@ -749,7 +749,8 @@ pub fn widen(bytes: &[u8], code_page: CodePage, invalid: Invalid) -> Option<Vec<
 /// - 後: 932 の旗の無い MultiByteToWideChar と同じ文字 (文字の無い組は U+30FB) @test(sake::guests strikes::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
+#[must_use]
+pub fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
     cp932::decode(bytes, Invalid::Replace).ok()
 }
 

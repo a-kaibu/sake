@@ -149,7 +149,7 @@ pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake::win::encoding::Encoding;
 
-use sake::win::gdi32::windowed::WindowSurfaces;
+use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -447,7 +447,7 @@ pub struct User {
     pub station: station::Handed,
     /// 見えるまま動かしている途中のウィンドウの、次の WM_NCPAINT に渡す枠の描き直しの領域 (画面の座標。[`reshape`])。
     #[save(20)]
-    pub exposed: BTreeMap<Hwnd, sake::win::gdi32::surface::Region>,
+    pub exposed: BTreeMap<Hwnd, sake_gdi32::surface::Region>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
     #[save(21)]
     pub cursors: cursor::Cursors,

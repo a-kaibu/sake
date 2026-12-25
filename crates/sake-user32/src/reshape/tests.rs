@@ -3,7 +3,7 @@
 use proptest::prelude::{Strategy, prop_assert_eq, proptest};
 
 use super::{moved, resized};
-use sake::win::gdi32::surface::{Area, Region};
+use sake_gdi32::surface::{Area, Region};
 use crate::Rect;
 use crate::seat::tests::rect;
 

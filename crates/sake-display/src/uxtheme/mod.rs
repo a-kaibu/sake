@@ -1,6 +1,6 @@
 //! uxtheme (視覚のテーマ) の関数と、その状態。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake_save::Save;
 
 pub(super) mod button;

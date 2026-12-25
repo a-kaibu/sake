@@ -7,7 +7,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::{DataLength, Index};
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 
 use super::formats::{self, Aim, Answer};
 use super::paint::flip;

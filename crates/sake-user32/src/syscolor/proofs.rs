@@ -1,7 +1,7 @@
 //! クラスのブラシの意味 (`class_brush`) の性質。塗った色と Windows 実機との照合は guest/othershow.c の縦断試験。
 
 use super::{SYSTEM_COLORS, class_brush, known};
-use sake::win::gdi32::ClassBrush;
+use sake_gdi32::ClassBrush;
 
 /// 1 から色の表の長さまでは一つ前の番号の色、他は値そのままのハンドル。
 #[kani::proof]

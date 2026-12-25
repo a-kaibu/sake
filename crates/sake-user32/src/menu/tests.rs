@@ -5,7 +5,7 @@ use super::marks::radio_items;
 use super::system::insert_system_menu;
 use super::{Bar, Item, Menu, Menus, WindowMenu};
 use crate::cases::User32Case;
-use sake::win::gdi32::windowed::WindowSurfaces;
+use sake_gdi32::windowed::WindowSurfaces;
 use crate::seat::tests::{rect, window};
 use crate::{Family, Hwnd, User, Window};
 

@@ -1,13 +1,13 @@
 //! msimg32 が gdi32 に頼むこと。msimg32 の処理の関数が自分の状態 ([`super::Msimg32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{Blend, Color, Coord, DataLength, Extent, Hdc, Number};
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::draw;
+use sake_gdi32::draw;
 
 use super::Msimg32;
 

@@ -3,8 +3,8 @@
 //! 外側の 1 画素は親の背景のまま、その中に、四隅 4 × 4 の決まった画素と、その間の幅 1 の辺と、中の一色を置く。四隅の画素は親の背景
 //! COLOR_3DFACE (0xF0F0F0) と混ざった色。既定の押しボタンはフォーカスが無くても青い枠のまま。
 
-use sake::win::gdi32::look::Op;
-use sake::win::gdi32::surface::{Area, Rgb};
+use sake_gdi32::look::Op;
+use sake_gdi32::surface::{Area, Rgb};
 
 /// 測ったボタンの幅 (guest/wizpaint と、guest/wizlong の「参照」のボタン)。
 const WIDTHS: [u32; 2] = [97, 88];

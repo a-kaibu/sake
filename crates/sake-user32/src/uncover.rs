@@ -1,6 +1,6 @@
 //! 重なるウィンドウの出入りで変わる、下のウィンドウの更新の領域。
 
-use sake::win::gdi32::surface::{Area, Region};
+use sake_gdi32::surface::{Area, Region};
 
 use super::{Rect, Window};
 

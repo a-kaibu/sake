@@ -79,7 +79,7 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     if super::super::family::shown(ctx.dll(), hwnd) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
-    let Some((cx, cy)) = super::super::needs::bitmap_size(ctx, sake::win::gdi32::Hgdi(lparam)) else {
+    let Some((cx, cy)) = super::super::needs::bitmap_size(ctx, sake_gdi32::Hgdi(lparam)) else {
         return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
     };
     let left = window.window.left;

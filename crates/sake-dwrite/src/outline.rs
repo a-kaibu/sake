@@ -23,8 +23,8 @@ use sake::win::api::unsupported;
 use sake::win::args::{Bool32, ComObject, DataLength, SingleBits};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::text::design::Extent;
-use sake::win::gdi32::text::ttf::OutlinePoint;
+use sake_gdi32::text::design::Extent;
+use sake_gdi32::text::ttf::OutlinePoint;
 use sake::win::ole32::com::S_OK;
 
 /// 単精度の点 (語のまま)。

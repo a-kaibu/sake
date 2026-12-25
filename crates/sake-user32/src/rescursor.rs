@@ -23,7 +23,7 @@ use sake::win::kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_k
 use sake::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor, Xor};
 use sake::guest::host_len;
-use sake::win::gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
+use sake_gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
 use sake::end::End;
 use sake::guest::Va;
 use sake::pe::{Data, Key};

@@ -37,6 +37,12 @@ pub fn read(golden: &Path) -> Result<String, Box<dyn Error>> {
     fs::read_to_string(golden).map_err(|error| format!("{}: {error}", golden.display()).into())
 }
 
+/// UTF-8 でない golden の中身。[`read`] と同じに、変われば作り直すよう cargo に伝える。
+pub fn read_bytes(golden: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
+    println!("cargo:rerun-if-changed={}", golden.display());
+    fs::read(golden).map_err(|error| format!("{}: {error}", golden.display()).into())
+}
+
 /// golden `golden` を `generate` で表にして `OUT_DIR/<name>` に書く。
 pub fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result<String, String>) -> Done {
     let table = generate(&read(golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;

@@ -19,7 +19,7 @@ use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use crate::User;
 use super::{Hwnd, Point};
 

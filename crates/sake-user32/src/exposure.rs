@@ -11,7 +11,7 @@
 
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::surface::{Area, Region};
+use sake_gdi32::surface::{Area, Region};
 use sake::win::state;
 use super::seq::{self, Param};
 use super::uncover::local;

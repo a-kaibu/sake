@@ -3,7 +3,7 @@
 //! 計算は全て単精度の小数で、Windows 実機 (guest/dwface.golden・dwmode.golden・dwedge.golden) に一致する。
 
 use super::real::positive;
-use sake::win::gdi32::text::design::{Extent, behavior};
+use sake_gdi32::text::design::{Extent, behavior};
 use sake_raster::single::trunc_i32;
 
 /// 輪郭のまま描く大きさ (画素)。これ以上は DWRITE_RENDERING_MODE_OUTLINE。

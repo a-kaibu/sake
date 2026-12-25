@@ -5,7 +5,7 @@
 #[kani::unwind(1)]
 fn cursor_image_parts() {
     use super::{INFO_LEN, image_parts};
-    use sake::win::gdi32::surface::{Depth, Layout};
+    use sake_gdi32::surface::{Depth, Layout};
     let (width, height): (u8, u8) = (kani::any(), kani::any());
     let depths = [Depth::Indexed1, Depth::Indexed4, Depth::Indexed8];
     let which: usize = kani::any();

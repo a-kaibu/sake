@@ -1,12 +1,12 @@
 //! uxtheme が他の DLL に頼むこと。uxtheme の処理の関数が自分の状態 ([`super::Uxtheme`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::buffer::{self, Buffer};
-use sake::win::gdi32::sprite::{self, Sprite};
-use sake::win::gdi32::surface::Depth;
+use sake_gdi32::buffer::{self, Buffer};
+use sake_gdi32::sprite::{self, Sprite};
+use sake_gdi32::surface::Depth;
 use sake::win::geom::Rect;
 
 use super::Uxtheme;
@@ -58,7 +58,7 @@ pub(super) fn close_buffer(ctx: &mut Ctx<'_, '_, Uxtheme>, closed: Buffer) -> Re
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn is_dc(ctx: &Ctx<'_, '_, Uxtheme>, dc: u32) -> bool {
-    ctx.under().dc_ref(sake::win::gdi32::Hgdi(dc)).is_some()
+    ctx.under().dc_ref(sake_gdi32::Hgdi(dc)).is_some()
 }
 
 /// DC `dc` の論理の点 `at` から、論理の矩形 `clip` があればその中だけに絵を重ねる ([`sprite::draw`])。

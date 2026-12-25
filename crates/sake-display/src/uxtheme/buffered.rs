@@ -20,7 +20,7 @@ use sake::win::api::{Api, api, unsupported};
 use crate::uxtheme::cases::UxthemeCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::gdi32::buffer::Buffer;
+use sake_gdi32::buffer::Buffer;
 use sake::win::geom::Rect;
 use sake::win::state;
 use crate::uxtheme::{Uxtheme, needs};

@@ -12,8 +12,8 @@ use super::create::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBL
 use super::faces::SurfaceVersion;
 use super::desc::{Caps2, ColorKey, Layout, SurfaceDesc};
 use super::{Backing, Chain, ClipList, DDSCAPS_PRIMARYSURFACE, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Entries, Held, Kind, Palette, Surface};
-use sake::win::gdi32::surface::{Depth, Layout as GdiLayout, Quad};
-use sake::win::gdi32::{Dib, Lent};
+use sake_gdi32::surface::{Depth, Layout as GdiLayout, Quad};
+use sake_gdi32::{Dib, Lent};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;

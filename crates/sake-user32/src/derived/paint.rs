@@ -23,9 +23,9 @@ use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::text::Wide;
 use sake::win::ctx::Ctx;
-use sake::win::gdi32::Hgdi;
-use sake::win::gdi32::look::{Op, Smoothing};
-use sake::win::gdi32::surface::{Area, Region, Rgb};
+use sake_gdi32::Hgdi;
+use sake_gdi32::look::{Op, Smoothing};
+use sake_gdi32::surface::{Area, Region, Rgb};
 use sake::win::kernel32::codepage;
 use crate::User;
 use sake::win::{Reply, state};
@@ -557,7 +557,7 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
 /// 描いた画素をホストへ見せる。
 ///
 /// # 契約
-/// - 後: [`sake::win::gdi32::windowed::WindowSurfaces::present`] と同じ @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: [`sake_gdi32::windowed::WindowSurfaces::present`] と同じ @test(sake::wizard wizpaint_matches_japanese_windows)
 /// - 変える: ctx
 pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     super::super::needs::present(ctx, hwnd);

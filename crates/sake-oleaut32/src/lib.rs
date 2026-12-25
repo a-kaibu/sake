@@ -1,6 +1,6 @@
 //! oleaut32 の関数と、その状態。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake_save::Save;
 use sake::end::End;
 use sake::win::Reply;

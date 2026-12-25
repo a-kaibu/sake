@@ -1,7 +1,7 @@
 //! msvfw32 が他の DLL に頼むこと。msvfw32 の処理の関数が自分の状態 ([`super::Msvfw32`]) とプロセスの核の外へ手を伸ばすのは、
 //! ここの関数を通すときだけ。
 
-use sake::win::gdi32::Gdi;
+use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -21,7 +21,7 @@ use super::Msvfw32;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End>)]
 pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End> {
-    sake::win::gdi32::draw::stretch_di_bits(&mut ctx.on::<Gdi>(), args)
+    sake_gdi32::draw::stretch_di_bits(&mut ctx.on::<Gdi>(), args)
 }
 
 /// DC `dc` の伸縮のモードを `mode` にする (gdi32 の SetStretchBltMode)。
@@ -35,6 +35,6 @@ pub(super) fn stretch(ctx: &mut Ctx<'_, '_, Msvfw32>, args: (Hdc, Coord, Coord, 
 /// 篩型で絞らない: 番号や語はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, Hdc, Number) -> Result<(), End>)]
 pub(super) fn set_stretch_mode(ctx: &mut Ctx<'_, '_, Msvfw32>, dc: Hdc, mode: Number) -> Result<(), End> {
-    sake::win::gdi32::attrs::set_stretch_blt_mode(&mut ctx.on::<Gdi>(), (dc, mode))?;
+    sake_gdi32::attrs::set_stretch_blt_mode(&mut ctx.on::<Gdi>(), (dc, mode))?;
     Ok(())
 }

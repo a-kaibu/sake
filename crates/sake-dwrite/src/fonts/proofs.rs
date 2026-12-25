@@ -10,7 +10,7 @@ use super::super::measure::{design_metrics, nearest, recommended, rounded};
 use super::super::object::{Lent, Model};
 use super::super::sorting::{inserted, split};
 use sake::guest::le_bytes;
-use sake::win::gdi32::text::design::Extent;
+use sake_gdi32::text::design::Extent;
 
 /// 任意の形。
 fn any_shape() -> Shape {

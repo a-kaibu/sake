@@ -12,6 +12,7 @@ description = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-gdi32.workspace = true
 sake-user32.workspace = true
 sake-ddraw.workspace = true
 sake-raster.workspace = true

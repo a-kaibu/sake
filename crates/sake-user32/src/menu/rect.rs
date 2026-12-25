@@ -18,7 +18,7 @@ use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::{BAR_EXTRA, ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, WRAP_ROOM, widths};
 use sake::end::End;
 use sake::win::api::{Api, At, unsupported};
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::Reply;
 
 /// メニューの行の長方形の関数。

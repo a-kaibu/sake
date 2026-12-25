@@ -12,8 +12,8 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::gdi32::look::Op;
-use sake::win::gdi32::surface::{Area, Rgb};
+use sake_gdi32::look::Op;
+use sake_gdi32::surface::{Area, Rgb};
 use super::super::control::SM_CXVSCROLL;
 use super::super::control::look::sunken;
 use super::super::syscolor::{Color, rgb};

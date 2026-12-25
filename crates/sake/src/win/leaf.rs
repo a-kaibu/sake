@@ -288,7 +288,7 @@ impl<'a, 'l> Requests<'a, 'l> {
     /// - 失敗: 変えうる ctx, self — 入口の途中で止まる
     ///
     /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
-    pub(in crate::win) fn entry<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, (dll, name): (Dll, &str), args: &[u32]) -> Result<Reply, End> {
+    pub fn entry<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, (dll, name): (Dll, &str), args: &[u32]) -> Result<Reply, End> {
         let spec = ctx.core().leaves.entry(dll, name).ok_or(state("求めた入口が葉の DLL に無い"))?;
         let At { thread, eip } = ctx.at();
         let (win, env) = ctx.whole();

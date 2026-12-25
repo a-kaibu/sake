@@ -13,7 +13,7 @@ use sake::win::args::{DataLength, Index};
 use crate::cases::Opengl32Case;
 use sake::win::ctx::{Ctx, SetsLastError};
 use sake::win::error::WinError;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 

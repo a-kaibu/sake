@@ -16,7 +16,7 @@ use super::needs::{self, text_cell, text_letter};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::gdi32::Hgdi;
+use sake_gdi32::Hgdi;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, read_rect_16, unsupported};
 use sake::win::args::{DataLength, Flags, Hdc};

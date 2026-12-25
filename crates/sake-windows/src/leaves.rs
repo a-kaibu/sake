@@ -164,7 +164,7 @@ leaves! {
     }
     borrowing {
         Sakequartz = sake_quartz::host;
-        Gdi32 = sake::win::gdi32;
+        Gdi32 = sake_gdi32;
         User32 = sake_user32;
         Sakeuser32 = sake_user32::host;
         D3d11 = sake_dxgi::d3d11;

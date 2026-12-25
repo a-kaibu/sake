@@ -12,6 +12,7 @@ description = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-gdi32.workspace = true
 sake-user32.workspace = true
 sake-cpu.workspace = true
 sake-raster.workspace = true

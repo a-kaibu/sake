@@ -6,20 +6,20 @@ use kome::Resource;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
-use sake::win::gdi32::{Dib, Lent};
+use sake_gdi32::{Dib, Lent};
 use sake_raster::drawing::Drawing;
 use sake::win::state;
 use sake::win::args::Hwnd;
 
 use super::D3d9;
 
-/// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`sake::win::gdi32::Gdi::lend`])。
+/// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`sake_gdi32::Gdi::lend`])。
 ///
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: 面の画素のビットマップを選んだ DC @test(sake::guests d3d9tex::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`sake::win::gdi32::Gdi::lend`] が途中で止まる
+/// - 失敗: 変えうる ctx — [`sake_gdi32::Gdi::lend`] が途中で止まる
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, End> {
     let desk = ctx.under_mut();
     desk.gdi.lend(dib).ok_or(End::Limit(Resource::Objects))

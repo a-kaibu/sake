@@ -300,6 +300,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-gdi32",
  "sake-save",
  "sake-user32",
 ]
@@ -355,6 +356,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-ddraw",
+ "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shader",
@@ -370,6 +372,7 @@ dependencies = [
  "kome",
  "libm",
  "sake",
+ "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -384,6 +387,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-gdi32",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
@@ -408,6 +412,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shape",
@@ -423,6 +428,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shader",
@@ -453,6 +459,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-gdi32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-font",
+ "sake-num",
+ "sake-raster",
+ "sake-save",
+ "sake-tablegen",
+ "sake-win16",
+]
+
+[[package]]
 name = "sake-gdiplus"
 version = "0.1.0"
 dependencies = [
@@ -461,6 +482,7 @@ dependencies = [
  "libm",
  "sake",
  "sake-cpu",
+ "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
@@ -541,6 +563,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-gdi32",
  "sake-save",
 ]
 
@@ -598,6 +621,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-gdi32",
  "sake-image",
  "sake-save",
  "sake-variant",
@@ -611,6 +635,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-gdi32",
  "sake-gl",
  "sake-save",
  "sake-user32",
@@ -737,6 +762,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-font",
+ "sake-gdi32",
  "sake-guestmem",
  "sake-mpeg1",
  "sake-num",
@@ -799,6 +825,7 @@ dependencies = [
  "sake-dsound",
  "sake-dwrite",
  "sake-dxgi",
+ "sake-gdi32",
  "sake-gdiplus",
  "sake-input",
  "sake-media",

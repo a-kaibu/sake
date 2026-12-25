@@ -1,7 +1,7 @@
 //! アイコンの画素の規則の証明 (docs/proofs.tsv)。
 
 use super::{BLACK, Part, WHITE, folder_pixel, mono_pixel, part_of};
-use sake::win::gdi32::surface::Rgb;
+use sake_gdi32::surface::Rgb;
 
 /// 受ける旗は 1・2・3 だけ。
 #[kani::proof]

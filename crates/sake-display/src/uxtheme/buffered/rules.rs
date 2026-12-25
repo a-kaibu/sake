@@ -1,7 +1,7 @@
 //! 描画のバッファの純な規則: 画素の形、大きさ、写す四角、画素の変え方。
 
 use sake_save::Save;
-use sake::win::gdi32::surface::Depth;
+use sake_gdi32::surface::Depth;
 use sake::win::geom::Rect;
 
 /// BP_PAINTPARAMS の大きさ。
