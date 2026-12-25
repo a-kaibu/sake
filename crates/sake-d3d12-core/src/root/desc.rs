@@ -3,11 +3,11 @@
 use super::{Asked, Body, DESCRIPTOR_UNFLAGGED, Descriptor, Parameter, Range, Root, Sampler, Version};
 
 /// 版の欄の大きさ (その後に D3D12_ROOT_SIGNATURE_DESC)。
-pub(in crate::d3d12) const VERSION_LEN: u32 = 4;
+pub const VERSION_LEN: u32 = 4;
 /// 版と D3D12_ROOT_SIGNATURE_DESC の大きさ。
 const HEAD_LEN: u32 = 24;
 /// D3D12_ROOT_PARAMETER の大きさ (どの版も同じ)。
-pub(in crate::d3d12) const PARAMETER_LEN: u32 = 20;
+pub const PARAMETER_LEN: u32 = 20;
 /// D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE。
 const TABLE: u32 = 0;
 /// D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS。
@@ -20,7 +20,8 @@ impl Version {
     /// - 後: 旗のある版は 24、無い版は 20 @test(sake::guests d3d12back::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(in crate::d3d12) const fn range_len(self) -> u32 {
+    #[must_use]
+    pub const fn range_len(self) -> u32 {
         if self.flagged() { 24 } else { 20 }
     }
 
@@ -30,14 +31,15 @@ impl Version {
     /// - 後: 旗のある版は 56、無い版は 52 @test(sake::guests d3d12back::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(in crate::d3d12) const fn sampler_len(self) -> u32 {
+    #[must_use]
+    pub const fn sampler_len(self) -> u32 {
         if self.sampler_flagged() { 56 } else { 52 }
     }
 }
 
 /// ゲストの渡したパラメーターの頭。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::d3d12) enum Head {
+pub enum Head {
     /// 表: 範囲の数と番地 (中身は別に読む)。
     Table {
         /// NumDescriptorRanges。
@@ -55,7 +57,8 @@ pub(in crate::d3d12) enum Head {
 /// - 後: 旗の無い版の記述子には 1.1 の意味の旗を付ける。知らない種類はその番号 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの構造体はどの値でも
-pub(in crate::d3d12) const fn head(words: [u32; 5], version: Version) -> (u32, Head) {
+#[must_use]
+pub const fn head(words: [u32; 5], version: Version) -> (u32, Head) {
     let [kind, first, second, third, visibility] = words;
     let head = match (kind, Descriptor::of(kind)) {
         (TABLE, _) => Head::Table { count: first, at: second },
@@ -72,9 +75,10 @@ pub(in crate::d3d12) const fn head(words: [u32; 5], version: Version) -> (u32, H
 /// - 後: 旗の無い版の範囲には 1.1 の意味の旗を付ける @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの構造体はどの値でも
-pub(in crate::d3d12) fn ranges(bytes: &[u8], version: Version) -> Vec<Range> {
+#[must_use]
+pub fn ranges(bytes: &[u8], version: Version) -> Vec<Range> {
     let mut found = Vec::new();
-    for row in bytes.chunks_exact(sake::guest::host_len(version.range_len())) {
+    for row in bytes.chunks_exact(sake_num::host_len(version.range_len())) {
         let [kind, count, base, space, fifth, sixth] = words(row);
         let (flags, offset) = if version.flagged() { (fifth, sixth) } else { (Range::unflagged(kind), fifth) };
         found.push(Range { kind, count, base, space, flags, offset });
@@ -88,9 +92,10 @@ pub(in crate::d3d12) fn ranges(bytes: &[u8], version: Version) -> Vec<Range> {
 /// - 後: 旗の無い版のサンプラーの旗は 0 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの構造体はどの値でも
-pub(in crate::d3d12) fn samplers(bytes: &[u8], version: Version) -> Vec<Sampler> {
+#[must_use]
+pub fn samplers(bytes: &[u8], version: Version) -> Vec<Sampler> {
     let mut found = Vec::new();
-    for row in bytes.chunks_exact(sake::guest::host_len(version.sampler_len())) {
+    for row in bytes.chunks_exact(sake_num::host_len(version.sampler_len())) {
         let [flags] = words(row.get(52..).unwrap_or(&[]));
         found.push(Sampler::of(words(row), flags));
     }
@@ -103,7 +108,8 @@ pub(in crate::d3d12) fn samplers(bytes: &[u8], version: Version) -> Vec<Sampler>
 /// - 後: 小さい桁からの語 @test(sake::guests d3d12root::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも
-pub(in crate::d3d12) fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
+#[must_use]
+pub fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
     let mut words = [0; N];
     for (word, four) in words.iter_mut().zip(bytes.as_chunks().0) {
         *word = u32::from_le_bytes(*four);
@@ -118,7 +124,8 @@ pub(in crate::d3d12) fn words<const N: usize>(bytes: &[u8]) -> [u32; N] {
 /// - 後: 大きさは `base` によらない。0 個の並びの番地は NULL。版に無い旗は書かない @test(sake::guests d3d12back::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (確かめるだけ)
-pub(in crate::d3d12) fn laid(root: &Root<Body>, version: Version, base: u32) -> Option<Vec<u8>> {
+#[must_use]
+pub fn laid(root: &Root<Body>, version: Version, base: u32) -> Option<Vec<u8>> {
     let count = u32::try_from(root.parameters.len()).ok()?;
     let sampler_count = u32::try_from(root.samplers.len()).ok()?;
     let parameters = base.checked_add(HEAD_LEN)?;

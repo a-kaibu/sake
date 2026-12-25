@@ -1,8 +1,6 @@
 //! WindowFromPoint が手続きに尋ねる点と、枠の既定の当たりの、任意の点についての性質。
 
-use super::{Frame, asks, frame_hit, measured_frame};
-use crate::frame::FrameEra;
-
+use super::{Bounds, Frame, asks, frame_hit, measured_frame};
 
 /// 尋ねない点は題名の欄の内側だけで (大きさを変える枠では右へ 1 画素広い)、題名の欄より下では必ず尋ねる。一番上の行を尋ねるのは大きさを
 /// 変えられない枠だけ、題名の欄の左右を尋ねるのは大きさを変える枠だけ。枠の当たりは外側だけに決まる。任意の様式・大きさ・点と、二つの枠の太さ。
@@ -17,10 +15,10 @@ fn user_from_point_frame() {
     assert!(kind.is_none_or(|kind| matches!(kind, Frame::Sizing) == sizing));
     let (width, height, x, y): (i32, i32, i32, i32) = (kani::any(), kani::any(), kani::any(), kani::any());
     kani::assume((0..=0x7fff).contains(&width));
-    let era = if kani::any() { FrameEra::Thin } else { FrameEra::Padded };
+    let thin: bool = kani::any();
     let Some(kind) = kind else { return };
-    let (edge, caption) = if !sizing && matches!(era, FrameEra::Thin) { (3, 26) } else { (8, 31) };
-    let frame = kind.insets(era);
+    let (edge, caption) = if !sizing && thin { (3, 26) } else { (8, 31) };
+    let frame = Bounds { border: edge, top: caption };
     let inside = (edge..caption).contains(&y) && x >= edge && x < width - edge + i32::from(sizing);
     let asked = y >= caption || if sizing { y >= edge } else { y == 0 };
     assert_eq!(asks(kind, frame, width, x, y), if inside { Some(false) } else if asked { Some(true) } else { None });

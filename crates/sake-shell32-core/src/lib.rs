@@ -7,4 +7,5 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod argv;
 pub mod mkdir;

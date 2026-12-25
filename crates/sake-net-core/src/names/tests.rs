@@ -1,6 +1,7 @@
 //! 名前の確かめ方を Windows 実機の golden (guest/dnsname.golden・guest/dnsmore.golden) の全ての行と照らす。
 
-use super::{Status, validated};
+use super::*;
+use proptest::prelude::*;
 
 /// 答えの字の並び (書き方は guest/dnsname.c)。
 fn letters(name: &[u16], formats: core::ops::Range<u32>) -> String {
@@ -31,7 +32,7 @@ fn grid(units: &[u16], most: usize) -> Vec<Vec<u16>> {
 fn names_match_the_windows_grid() {
     let mut checked = 0usize;
     let ends = grid(&[0x61, 0x5F, 0x2E], 4);
-    for line in include_str!("../../../../../guest/dnsname.golden").lines().chain(include_str!("../../../../../guest/dnsmore.golden").lines()) {
+    for line in include_str!("../../../../guest/dnsname.golden").lines().chain(include_str!("../../../../guest/dnsmore.golden").lines()) {
         let Some((label, answer)) = line.rsplit_once('=') else { continue };
         let hex = |text: &str| usize::from_str_radix(text, 16).unwrap();
         let (kind, rest) = label.split_once('.').unwrap();
@@ -77,4 +78,63 @@ fn names_match_the_windows_grid() {
         checked += 1;
     }
     assert!(checked > 70_000, "確かめた答えが {checked}");
+}
+
+/// ASCII の大文字の写し。
+fn upper(unit: u16) -> u16 {
+    u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_uppercase()))
+}
+
+/// 比べ方を、終わりの `.` を除いた写しを作って比べる形で書いたもの。
+fn compared(left: &[u16], right: &[u16]) -> Option<bool> {
+    let trim = |name: &[u16], other: &[u16]| {
+        let mut name: Vec<u16> = name.to_vec();
+        if name.len() == other.len().wrapping_add(1) && name.last() == Some(&DOT) {
+            name.pop();
+        }
+        name
+    };
+    let (one, other) = (trim(left, right), trim(right, left));
+    let same = one.iter().map(|unit| upper(*unit)).eq(other.iter().map(|unit| upper(*unit)));
+    let ascii = one.iter().chain(&other).all(|unit| *unit < 0x80);
+    (same || ascii).then_some(same)
+}
+
+/// 確かめ方の名前 (書式 0) を、文字列を `.` で切って、長さ、名札、字の順に見る形で書いたもの。
+fn checked(name: &str) -> Status {
+    let inner = name.strip_suffix('.').unwrap_or(name);
+    let labels: Vec<&str> = inner.split('.').collect();
+    if name != "." && (inner.len() > 253 || labels.iter().any(|label| label.is_empty() || label.len() > 63)) {
+        return Status::BadName;
+    }
+    let odd = |letter: char| letter.is_ascii() && !letter.is_ascii_alphanumeric() && letter != '-' && letter != '_' && letter != '.';
+    if name != "." && inner.chars().any(odd) {
+        Status::BadUnit
+    } else if inner.contains('_') {
+        Status::NonRfc
+    } else {
+        Status::Valid
+    }
+}
+
+/// 短い字の列 (同じ名前になりやすい字だけ)。
+fn units() -> impl Strategy<Value = Vec<u16>> {
+    let unit = prop_oneof![Just(0x61u16), Just(0x41), Just(0x62), Just(DOT), Just(0xE9)];
+    proptest::collection::vec(unit, 0..6)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn comparing_agrees_with_a_model(left in units(), right in units()) {
+        prop_assert_eq!(same_name(&left, &right, upper), compared(&left, &right));
+    }
+
+    #[test]
+    fn names_agree_with_a_model(name in "(([a-zA-Z0-9_é𠮷 \\-]{0,4}|[a-z]{62,65}|é{31,33}|𠮷{15,17})\\.?){0,6}") {
+        let units: Vec<u16> = name.encode_utf16().collect();
+        prop_assert_eq!(validated(&units, 0), Some(checked(&name)));
+        prop_assert_eq!(validated(&units, 2), validated(&units, 0));
+    }
 }
