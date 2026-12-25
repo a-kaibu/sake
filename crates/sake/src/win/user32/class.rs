@@ -5,7 +5,6 @@ use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
-use super::winicon::SmallIcon;
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
 use super::usage::Usage;
 use super::{Class, Encoding, User};
@@ -137,16 +136,16 @@ const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option
 }
 
 /// # 契約
-/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、CS_OWNDC と CS_CLASSDC の両方、65536 バイトを超えるクラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスの追加のバイト数が負なら ERROR_INVALID_PARAMETER で 0 (guest/classlong.golden)。A 版の空の名前なら ERROR_INVALID_NAME で 0 (Windows 実機 guest/ownedpop.golden)。同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式、CS_OWNDC と CS_CLASSDC の両方、65536 バイトを超えるクラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、[`super::rescursor::menu_name`]・[`super::rescursor::wide_menu_name`] の拒むメニューの名前、[`icon::registrable`] の拒むアイコン、アトムで指定した名前、[`class_name`] の拒む名前、W 版の空の名前とシステムのクラスの名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスの追加のバイト数が負なら ERROR_INVALID_PARAMETER で 0 (guest/classlong.golden)。A 版の空の名前なら ERROR_INVALID_NAME で 0 (Windows 実機 guest/ownedpop.golden)。アイコンでない hIcon は ERROR_INVALID_PARAMETER で 0 @test(sake::guests iconclass::the_default_host_matches_windows)。同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す (バイトの境に揃える様式はウィンドウの長方形を、CS_SAVEBITS は作る間と壊す間のメッセージも変えない。メニューの名前は資源の名前か ASCII でない名前のバイトとして覚える) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows) @test(sake::guests savebits::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューの名前・名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 /// - 順序: メニューの名前と名前を確かめてからアトムを取り、クラスを登録する
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, [u32; 10], u32) -> Result<Reply, End>)]
-fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, fields: [u32; 10], icon_small: u32) -> Result<Reply, End> {
-    let [style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name] = fields;
+fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, fields: [u32; 10], small: u32) -> Result<Reply, End> {
+    let [style, proc_addr, class_extra, window_extra, instance, big, cursor, background, menu_name, class_name] = fields;
     if style & !CS_KNOWN != 0 {
         return Err(unsupported(api, User32Case::OtherClassStyle));
     }
@@ -183,13 +182,16 @@ fn register_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
     if encoding == Encoding::Ansi && text.is_empty() {
         return ctx.fail(WinError::INVALID_NAME, 0);
     }
+    if !icon::registrable(ctx.dll(), big, small).map_err(|case| unsupported(api, case))? {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
     let key = class_key(text.clone());
     if encoding == Encoding::Wide && (key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice())) {
         return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
     }
     let class = Class {
         encoding, key: key.into_boxed_slice(), name: text, atom: 0, instance, proc_addr, style, window_extra,
-        icon, icon_small: SmallIcon::registered(icon_small), icon_replaced: false, background, cursor, menu_name, windows: Usage::default(),
+        icons: icon::ClassIcons::registered(big, small), background, cursor, menu_name, windows: Usage::default(),
     };
     register(ctx, api, class, class_extra)
 }
@@ -242,7 +244,7 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> 
 const fn wide_info(class: &Class, extra: u32, name: u32) -> [u32; 12] {
     [
         WNDCLASSEX_LEN, class.style, class.proc_addr, extra, class.window_extra, class.instance,
-        class.icon, class.cursor, class.background, 0, name, 0,
+        class.icons.big, class.cursor, class.background, 0, name, 0,
     ]
 }
 
@@ -251,7 +253,7 @@ const fn wide_info(class: &Class, extra: u32, name: u32) -> [u32; 12] {
 /// # 契約
 /// - 後: W で登録し、アイコンもメニューの名前も無ければ真 @test(sake::classexw wide_query_checks_descriptor_bounds_and_class_scope)
 const fn wide_info_measured(class: &Class) -> bool {
-    matches!(class.encoding, Encoding::Wide) && class.icon == 0 && matches!(class.icon_small, SmallIcon::Absent) && class.menu_name.is_none()
+    matches!(class.encoding, Encoding::Wide) && matches!(class.icons, icon::ClassIcons { big: 0, small: icon::Small::Missing, replaced: false }) && class.menu_name.is_none()
 }
 
 /// # 契約
@@ -350,6 +352,8 @@ pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Enc
         (Encoding::Wide, Encoding::Ansi) => Err(unsupported(api, User32Case::OtherEncodingClass)),
     }
 }
+
+pub(in crate::win) mod icon;
 
 /// クラスの追加のバイト (cbClsExtra)。長さは登録したときの数のまま。
 #[derive(Clone, Debug, Default)]
@@ -474,7 +478,7 @@ mod tests {
         let key = class_key(b"SakeObserveWideClass".to_vec());
         let class = |encoding, proc_addr| Class {
             encoding, key: key.clone().into_boxed_slice(), name: b"SakeObserveWideClass".to_vec(), atom: 0, instance: owner, proc_addr,
-            style: 0, window_extra: 0, icon: 0, icon_small: SmallIcon::Absent, icon_replaced: false, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
+            style: 0, window_extra: 0, icons: icon::ClassIcons::NONE, background: 0, cursor: 0, menu_name: None, windows: Usage::default(),
         };
         let atom = install(&mut user, "RegisterClassExW", class(Encoding::Wide, proc_addr)).unwrap().unwrap();
         assert_eq!(user.find_class(&class_key(b"sakeobservewideclass".to_vec()), owner), Some(atom));

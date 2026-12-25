@@ -76,6 +76,8 @@ impl WinError {
     pub const SUCCESS: WinError = WinError(0);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
     pub const SXS_KEY_NOT_FOUND: WinError = WinError(14007);
+    /// HRESULT_FROM_WIN32 (ERROR_NOT_FOUND) (テーマに無いクラスの OpenThemeData、guest/themebtn.ja-golden)
+    pub const THEME_CLASS_NOT_FOUND: WinError = WinError(0x8007_0490);
     /// ERROR_SEM_NOT_FOUND (x64 の新しいスレッドの初めの最後のエラー、guest/x64locks.golden)
     pub const SEM_NOT_FOUND: WinError = WinError(187);
     /// ERROR_FILE_NOT_FOUND
@@ -86,6 +88,8 @@ impl WinError {
     pub const ACCESS_DENIED: WinError = WinError(5);
     /// ERROR_INVALID_HANDLE
     pub const INVALID_HANDLE: WinError = WinError(6);
+    /// ERROR_NO_SCROLLBARS (範囲の無いウィンドウの SetScrollInfo・GetScrollInfo、guest/scrollbars.golden)
+    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_FUNCTION (標準のパレットを SelectObject で選ぶ)。
     pub const INVALID_FUNCTION: WinError = WinError(1);
     /// ERROR_NOT_ENOUGH_MEMORY
@@ -272,8 +276,6 @@ impl WinError {
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
-    /// ERROR_NO_SCROLLBARS
-    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU

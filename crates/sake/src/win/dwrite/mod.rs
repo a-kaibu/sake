@@ -44,6 +44,10 @@ mod textlayout;
 mod typeset;
 pub mod vtables;
 
+use crate::win::leaf::{Continues, Nexts};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::end::End;
 use crate::win::ole32::shared::SharedObjects;
 
 /// dwrite.dll の状態。
@@ -59,10 +63,26 @@ pub struct Dwrite {
     first: first::First,
     /// 前に受けた地域の名前。
     names: locale::Names,
+    /// 手続きが戻るのを待つ続き。
+    nexts: Nexts<Box<mapchars::Mapping>>,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Dwrite`] の [`crate::win::api::Dll::tables`])。win/dwrite/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Dwrite, Dwrite);
+
+impl Continues for Dwrite {
+    type Next = Box<mapchars::Mapping>;
+
+    fn nexts(&mut self) -> &mut Nexts<Box<mapchars::Mapping>> {
+        &mut self.nexts
+    }
+
+    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: Box<mapchars::Mapping>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+        mapchars::source_answered(ctx, next, result, contents)
+    }
+}
+
+/// この DLL の関数の表。win/dwrite/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];
 

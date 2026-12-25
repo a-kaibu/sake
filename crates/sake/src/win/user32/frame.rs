@@ -55,6 +55,10 @@ pub(super) const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 pub(super) const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
 const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+/// WS_VSCROLL。
+pub(in crate::win::user32) const WS_VSCROLL: u32 = 0x0020_0000;
+/// WS_HSCROLL。
+pub(in crate::win::user32) const WS_HSCROLL: u32 = 0x0010_0000;
 /// WS_EX_WINDOWEDGE。
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
@@ -157,7 +161,7 @@ pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu:
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
     let tool = if style & (WS_CAPTION | WS_THICKFRAME) == 0 { WS_EX_TOOLWINDOW } else { 0 };
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(style, ex_style) {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
@@ -203,11 +207,11 @@ pub fn era(api: &'static str, core: &crate::win::Core) -> Result<FrameEra, End> 
 /// ウィンドウ `window` の、枠の太さの決まり方 `era` での枠 (メニューは無い)。
 ///
 /// # 契約
-/// - 拒む: [`insets`] の拒む様式は `api` の `End`
-/// - 後: その様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: スクロールバーの様式を除いて [`insets`] の拒む様式は `api` の `End`
+/// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
-    insets(api, era, window.style, window.ex_style, false)
+    insets(api, era, window.style & !(WS_VSCROLL | WS_HSCROLL), window.ex_style, false)
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
@@ -418,7 +422,7 @@ pub struct Placement {
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と WS_EX_WINDOWEDGE と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの WS_EX_WINDOWEDGE [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
 /// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式 (渡したものは残す。guest/bgiwin.golden) と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
@@ -426,7 +430,7 @@ pub struct Placement {
 pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
-    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && overlapped && !tool_window(style, ex_style) {
+    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && overlapped && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
         return Err(unsupported(api, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
@@ -499,6 +503,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
 
+pub(super) mod bars;
 mod era;
 pub use self::era::FrameEra;
 mod once;
@@ -506,7 +511,7 @@ mod screen;
 pub use self::screen::{min_max, tracked};
 pub(super) use self::screen::on_screen;
 mod tool;
-pub use self::tool::tool_window;
+pub use self::tool::{modal_window, tool_window};
 mod styles;
 pub(in crate::win::user32) use self::styles::popup_frame;
 pub use self::styles::{is_captioned_popup, overlapped_style, visible_popup_measured};

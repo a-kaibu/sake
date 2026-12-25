@@ -10,8 +10,10 @@ pub struct Avrt {
     tasks: tasks::Tasks,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Avrt`] の [`crate::win::api::Dll::tables`])。win/avrt/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Avrt, Avrt);
+
+/// この DLL の関数の表。win/avrt/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &tasks::APIS,
 ];
 

@@ -4,6 +4,7 @@
 //! 描画の関数は、DC の写像が平行移動だけなら [`Shift`] で装置の座標にする。点を写すだけで写像の下の描画になる
 //! LineTo・Rectangle・PatBlt は、[`Lay`] で他の写像でも描く。どちらも作れない写像の描画は `Unsupported`。
 
+use super::draw::written_origin;
 use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Scaled, Side, combine};
 
 use crate::end::End;
@@ -306,13 +307,11 @@ fn offset_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Coord, Coord, Va
     move_origin(ctx, "OffsetWindowOrgEx", Mapping::offset_origin, Side::Window, args)
 }
 
-/// 原点を POINT に書いて TRUE。NULL の DC か NULL の POINT なら何も書かず FALSE (どれも最後のエラーは変えない。
+/// 原点を POINT に書いて TRUE。DC でないか NULL の POINT なら何も書かず FALSE (どれも最後のエラーは変えない。
 /// guest/formstay.golden)。
 fn get_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, point): (Hdc, Va)) -> Result<Reply, End> {
-    if dc.0 == 0 || point.get() == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let origin = dc_ref_of(ctx.dll(), api, dc.0)?.map.origin(side);
+    let origin = ctx.dll().dc_ref(Hgdi(dc.0)).map(|current| current.map.origin(side));
+    let Some(origin) = written_origin(origin, point.get()) else { return Ok(Reply::Return(FALSE)) };
     told(ctx, api, point, &origin_bytes(origin))?;
     Ok(Reply::Return(TRUE))
 }

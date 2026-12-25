@@ -1,7 +1,13 @@
 //! user32 のコントロールの描画のために gdi32 がすること: システムの色のブラシ、コントロールの DC の書体と色。
 
+use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::state;
+use crate::win::cases::Gdi32Case;
+use crate::win::ctx::Ctx;
+use super::draw::{draw_target, paint};
 use super::colorref::ColorRef;
-use super::surface::Rgb;
+use super::surface::{Area, Depth, Rgb, from_raw, to_raw};
 use super::{Brush, Gdi, Hgdi, Object, system_brush_handle};
 
 impl Gdi {
@@ -45,6 +51,35 @@ impl Gdi {
         self.dc_ref(dc).map(|state| (state.attributes.text, state.attributes.background))
     }
 
+    /// 左上を基準に描く DC `dc` の、文字の色と、背景を塗る (OPAQUE) ならその色。
+    ///
+    /// # 契約
+    /// - 拒む: DC でないか、TA_* の印のある DC、番号の色は `None`
+    /// - 後: 文字の色と背景の色 @test(sake::wizard drawpanel_matches_japanese_windows) @test(sake::wizard wizlist_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)>)]
+    pub(crate) fn text_colors(&self, dc: Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)> {
+        let attributes = &self.dc_ref(dc)?.attributes;
+        let text = attributes.text.plain().filter(|_| attributes.align == 0)?;
+        let back = if attributes.mode == super::OPAQUE { Some(attributes.background.plain()?) } else { None };
+        Some((text, back))
+    }
+
+    /// DC `dc` が文字の背景を塗らないようにする。
+    ///
+    /// # 契約
+    /// - 後: DC があれば背景の塗り方が TRANSPARENT @test(sake::wizard wizlist_matches_japanese_windows)
+    /// - 変える: self.objects
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hgdi))]
+    pub(crate) fn leave_background(&mut self, dc: Hgdi) {
+        if let Some(state) = self.dc_state_mut(dc) {
+            state.attributes.mode = super::TRANSPARENT;
+        }
+    }
+
     /// DC `dc` の文字の色と背景の色を替える (COLORREF)。
     ///
     /// # 契約
@@ -59,6 +94,34 @@ impl Gdi {
             state.attributes.background = background;
         }
     }
+}
+
+/// DC `dc` の論理の左上から幅と高さの長方形の画素を、その中の位置と今の色から `pixel` の決める色に替える (DrawIconEx)。
+///
+/// # 契約
+/// - 拒む: 描けない面、色の番号の面 (近い色への丸めを Windows で測っていない)、`pixel` が `None` を返す位置なら `End`
+/// - 後: 面と切り抜きの中の長方形の画素が `pixel` の色、外は前のまま @test(sake::guests seldir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
+///
+/// 篩型で絞らない: 位置と大きさはどの値でも (面の外は切る)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
+pub(crate) fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, ((x, y), (width, height)): ((i32, i32), (u32, u32)), mut pixel: F) -> Result<(), End> {
+    let target = draw_target(ctx, api, dc.0)?;
+    let (left, top) = target.dc.shift(api)?.point(x, y);
+    let depth = target.pixels.layout().depth();
+    if !matches!(depth, Depth::Rgb24 | Depth::Rgb32) {
+        return Err(unsupported(api, Gdi32Case::IconOnIndexedSurface));
+    }
+    for part in target.clip.intersect(Area::at(left, top, i64::from(width), i64::from(height))).areas() {
+        paint(ctx, &target.pixels, *part, |px, py, old| {
+            let inside = |at: u32, from: i64| u32::try_from(i64::from(at).wrapping_sub(from)).ok();
+            let place = inside(px, left).zip(inside(py, top));
+            let color = place.zip(from_raw(old, depth, &[])).and_then(|(place, old)| pixel(place, old));
+            color.and_then(|color| to_raw(color, depth, &[])).ok_or(state("長方形の中の画素に色が無い"))
+        })?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

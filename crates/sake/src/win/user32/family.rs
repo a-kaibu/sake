@@ -41,12 +41,47 @@ pub enum Family {
 pub enum Role {
     /// ゲストが登録したクラスのウィンドウ。
     Guest,
+    /// システムのクラスの手続きを受け継いだゲストのクラスのウィンドウ (元の手続きが WM_NCCREATE を受けた後、[`super::derived`])。
+    Derived(Box<super::derived::Derived>),
     /// システムのコントロール (手続きはホストの [`super::control`])。
     Control(super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
     Dialog(super::dialog::Modal),
     /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
     Screen,
+}
+
+impl Role {
+    /// ゲストが登録したクラスのウィンドウか (システムのクラスの手続きを受け継いだものも)。
+    ///
+    /// # 契約
+    /// - 後: `Guest` と `Derived` なら真 @test(sake::guests richview::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub const fn guest_class(&self) -> bool {
+        match self {
+            Role::Guest | Role::Derived(_) => true,
+            Role::Control(_) | Role::Dialog(_) | Role::Screen => false,
+        }
+    }
+
+    /// Windows ではコンボボックスの開く一覧 (クラス ComboLBox) を親の無いウィンドウで持つもの。
+    ///
+    /// # 契約
+    /// - 後: 一覧をウィンドウにしないシステムのコンボボックスと、COMBOBOX を受け継いだ欄の一覧のウィンドウなら真 @test(sake win::user32::family::tests::combo_lists_are_told_apart)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub fn combo_list(&self) -> bool {
+        match self {
+            Role::Control(control) => matches!(control.kind, super::control::Kind::ComboBox { .. }),
+            Role::Derived(derived) => matches!(**derived, super::derived::Derived::DropList),
+            Role::Guest | Role::Dialog(_) | Role::Screen => false,
+        }
+    }
 }
 
 // どのウィンドウもこの大きさを持つ (ウィンドウの表の節は十一個分をまとめて取る)。大きな中身の種類は Box に置く。
@@ -246,7 +281,7 @@ pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option
 pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
     let Some(window) = user.windows.get(&hwnd) else { return false };
     for child in &window.children {
-        if user.windows.get(child).is_some_and(|child| child.visible && child.role == Role::Guest) {
+        if user.windows.get(child).is_some_and(|child| child.visible && child.role.guest_class()) {
             return true;
         }
     }
@@ -525,7 +560,7 @@ fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va, DataLength)) -
 }
 
 /// # 契約
-/// - 拒む: 大きさが 0 か、関数と文字種の違うクラスなら `End`
+/// - 拒む: 大きさが 0、関数と文字種の違うクラス、コンボボックスの開く一覧なら `End`
 /// - 後: クラスの名前 (登録した綴り) を大きさ -1 単位 (A 版はバイト、W 版は UTF-16 の単位) までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。書けなければ access violation @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか名前を書く途中で止まる
@@ -541,6 +576,9 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
             Err(reply) => return Ok(reply),
         };
         let atom = window.atom;
+        if atom == 0 && window.role.combo_list() {
+            return Err(unsupported(api, User32Case::ComboListWindow));
+        }
         let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
         if class.encoding != encoding {
             return Err(unsupported(api, User32Case::WideClassName));
@@ -612,13 +650,16 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (Hw
 
 /// # 契約
 /// - 拒む: 最後のエラーを書く kome の失敗なら `End`
-/// - 後: WS_DISABLED が無ければ TRUE、あれば FALSE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: WS_DISABLED が無ければ TRUE、あれば (IME のウィンドウも) FALSE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if ctx.dll().ime_windows.owner(hwnd.0).is_some() {
+        return Ok(Reply::Return(FALSE));
+    }
     match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => Ok(Reply::Return(enabled_answer(window.style))),
         Err(reply) => Ok(reply),

@@ -37,8 +37,8 @@ fn deepest<'w, F: Fn(Hwnd) -> Option<Pane<'w>>>(order: &[Hwnd], pane: F) -> Opti
     loop {
         let inner = pane(at)?.children.iter().copied().find_map(|child| match pane(child)?.role {
             // 止めた子は飛ばす (Windows 実機 guest/formstay.golden の point.disabled)。
-            Role::Guest if pane(child)?.style & WS_DISABLED != 0 => None,
-            Role::Guest => Some(Under::Takes(child)),
+            Role::Guest | Role::Derived(_) if pane(child)?.style & WS_DISABLED != 0 => None,
+            Role::Guest | Role::Derived(_) => Some(Under::Takes(child)),
             Role::Screen => Some(Under::Screen),
             Role::Dialog(_) => Some(Under::Unmeasured),
             Role::Control(control) => match control.kind.mouse(pane(child)?.style) {

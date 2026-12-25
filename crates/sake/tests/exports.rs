@@ -21,6 +21,7 @@ const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exportsetc.golden", kit::EXPORTSETC_GOLDEN),
     ("guest/exportsgl.golden", kit::EXPORTSGL_GOLDEN),
     ("guest/exportsnet.golden", kit::EXPORTSNET_GOLDEN),
+    ("guest/exportssfc.golden", kit::EXPORTSSFC_GOLDEN),
     ("guest/exportsux.golden", kit::EXPORTSUX_GOLDEN),
     ("guest/exportsvfw.golden", kit::EXPORTSVFW_GOLDEN),
     ("guest/exportswic.golden", kit::EXPORTSWIC_GOLDEN),
@@ -68,12 +69,12 @@ fn add_dlls(by_dll: &mut BTreeMap<String, BTreeSet<String>>, text: &str) -> Resu
 #[test]
 fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     let by_dll = exported()?;
-    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "ws2_32.dll", "xinput1_4.dll", "d3d12.dll", "d3dcompiler_47.dll", "d3dx9_35.dll", "d2d1.dll", "opengl32.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
+    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "sfc.dll", "ws2_32.dll", "xinput1_4.dll", "d3d12.dll", "d3dcompiler_47.dll", "d3dx9_35.dll", "d2d1.dll", "opengl32.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
         return Err(format!("golden に {missing} が無い"));
     }
     for &dll in Dll::ALL {
         let Some(names) = by_dll.get(&format!("{}.dll", dll.name())) else { continue };
-        for table in dll.tables() {
+        for table in sake::leaves::SHELF.tables(dll) {
             for api in *table {
                 // 名前の無い序数の関数の名前は、互換層の中だけのもの (序数は crates/sake/tests/ordinals.rs が確かめる)。
                 let nameless = ORDINALS.iter().any(|(owner, _, name)| *owner == dll && *name == api.name);

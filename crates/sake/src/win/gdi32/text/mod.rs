@@ -17,7 +17,11 @@ pub(crate) mod draw;
 pub(crate) mod truetype;
 mod substitute;
 pub mod system;
+pub(in crate::win) mod extent;
 pub(in crate::win) mod raster;
+mod sansserif;
+mod control;
+mod linked;
 pub(crate) mod outline;
 pub(crate) mod widths;
 pub(crate) mod extents;
@@ -51,10 +55,9 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 6] = [
     api!(Gdi32, "GetTextMetricsA", get_text_metrics_a),
     api!(Gdi32, "GetTextMetricsW", get_text_metrics_w),
-    api!(Gdi32, "GetTextExtentPoint32A", get_text_extent_point32_a),
     api!(Gdi32, "GetTextExtentExPointA", get_text_extent_ex_point_a),
     api!(Gdi32, "GetTextFaceA", get_text_face_a),
     api!(Gdi32, "GetGlyphOutlineA", get_glyph_outline_a),
@@ -152,7 +155,25 @@ pub(super) fn sysfont_of(gdi: &Gdi, dc: TextDc) -> Option<(system::SystemFace, &
     };
     match logical.bound {
         font::Bound::System(face) => Some((face, logical)),
-        font::Bound::Nothing | font::Bound::Memory(_) => None,
+        font::Bound::Nothing | font::Bound::Raster | font::Bound::Memory(_) => None,
+    }
+}
+
+/// DC に選んだフォントがビットマップの書体 ([`sansserif`]) に結ぶなら、その論理フォント。
+///
+/// # 契約
+/// - 拒む: 結ばないフォント (NULL の DC も) は `None`
+/// - 後: [`sansserif`] の書体に結ぶ生きたフォントの論理フォント @test(sake::wizard wizfont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Gdi, u32) -> Option<&font::Font>)]
+fn sans_serif_of(gdi: &Gdi, dc: u32) -> Option<&font::Font> {
+    if dc == 0 {
+        return None;
+    }
+    match gdi.get(gdi.dc_ref(Hgdi(dc))?.font.handle())? {
+        super::Object::Font(logical, super::Life::Live) if logical.bound == font::Bound::Raster => Some(logical),
+        super::Object::Dc(_) | super::Object::Bitmap(..) | super::Object::Brush(_) | super::Object::Palette(_) | super::Object::Pen(..) | super::Object::Font(..) | super::Object::ColorSpace(..) | super::Object::Region(_) => None,
     }
 }
 
@@ -188,6 +209,24 @@ pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End
         system::SystemError::Strike(strike::StrikeError::Unreadable) => unsupported(api, Gdi32Case::UnreadableStrike),
         system::SystemError::Linked => unsupported(api, Gdi32Case::LinkedFontGlyph),
         system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
+    }
+}
+
+/// 機械のフォントで文字のバイト `byte` の送り幅 (ASCII の印字できる文字 0x20-0x7E だけ測った)。
+///
+/// # 契約
+/// - 拒む: 制御文字 (0x00-0x1F・0x7F) は ControlCharacter、0x80 以上は NonAsciiCharacter、[`system::advance`] の拒むもの
+/// - 後: その文字の送り幅 (Windows 実機 guest/sysfont.golden の widths・letters) @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 文字の番号はどの値でも (範囲で分けるだけ)
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &font::Font, u32) -> Result<i32, End>)]
+fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &font::Font, code: u32) -> Result<i32, End> {
+    match code {
+        0x20..=0x7E => system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error)),
+        0x00..=0x1F | 0x7F => Err(unsupported(api, Gdi32Case::ControlCharacter)),
+        _ => Err(unsupported(api, Gdi32Case::NonAsciiCharacter)),
     }
 }
 
@@ -287,6 +326,12 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Resul
         ctx.dll_mut().font_used(dc.0);
         return written_true(ctx, API, out.get(), &bytes);
     }
+    if let Some(logical) = sans_serif_of(ctx.dll(), dc.0) {
+        if !sansserif::is_measured(logical) {
+            return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
+        }
+        return written_true(ctx, API, out.get(), &sansserif::METRICS);
+    }
     if let Some(reply) = refuse_null_dc(ctx, dc.0)? {
         return Ok(reply);
     }
@@ -373,81 +418,6 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Resul
     }
     default_font(ctx.dll(), API, TextDc::new(ctx.dll(), API, dc.0)?)?;
     Err(unmeasured())
-}
-
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、既定でもメモリのフォントでも機械のフォントでもないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、
-///   機械のフォントの [`system_codes`] の拒む文字と文字の間隔 (測っていない)、書けない出力先なら `End`
-/// - 後: 機械のフォントは各々の文字の [`system::advance`] の和と、空でなければ em の画素の数 (Windows 実機 guest/sysfont.golden の letters・guest/textstrike.golden)。
-///   NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。空でない文字列なら最後のエラーを 0 にする @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests westfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va)) -> Result<Reply, End>)]
-fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (Hdc, Va, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "GetTextExtentPoint32A";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    let bytes = read_text(ctx, API, text.get(), len.0)?;
-    if !bytes.is_empty() {
-        ctx.dll_mut().text_used(dc.0, smooth::bytes_trace(&bytes));
-    }
-    let (width, height) = text_extent(ctx.dll(), API, dc.0, &bytes)?;
-    let height = if len.0 == 0 { 0 } else { height };
-    abi::write_bytes(ctx.core().process, ctx.env(), out, &wire::size_bytes(width, height)).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-    if !bytes.is_empty() {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    Ok(Reply::Return(1))
-}
-
-/// DC `dc` の選んだフォントでの文字列 `bytes` の幅と、文字の高さ (TEXTMETRICA の tmHeight)。
-///
-/// # 契約
-/// - 拒む: DC でないハンドル、既定でもメモリのフォントでも機械のフォントでもないフォント、制御文字 (0x00-0x1F・0x7F)、
-///   機械のフォントの [`system_codes`] の拒む文字と文字の間隔 (測っていない) なら `End`
-/// - 後: 幅は、機械のフォントは各々の文字の [`system::advance`] の和 (Windows 実機 guest/sysfont.golden の letters)、既定のフォントは ASCII の幅の表の和
-///   (cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す)。空の文字列は 0。高さは文字列に依らない @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests drawtext::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub(in crate::win) fn text_extent(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
-    let too_wide = |_| unsupported(api, Gdi32Case::TooWide);
-    if let Some((ttf, logical)) = memfont_of(gdi, TextDc::new(gdi, api, dc)?) {
-        let extra = i64::from(dc_ref_of(gdi, api, dc)?.attributes.extra);
-        let width = if bytes.is_empty() { 0 } else {
-            metrics::measure_memfont(ttf, logical, bytes, extra, false).map_err(|error| memfont_error(api, error))?.width
-        };
-        let measured = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
-        let height = measured.first().copied().unwrap_or(0);
-        return Ok((i32::try_from(width).map_err(too_wide)?, i32::try_from(height).map_err(too_wide)?));
-    }
-    if let Some((face, logical)) = sysfont_of(gdi, TextDc::new(gdi, api, dc)?) {
-        if dc_ref_of(gdi, api, dc)?.attributes.extra != 0 {
-            return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
-        }
-        let mut width = 0i32;
-        for code in system_codes(api, face, logical, bytes)? {
-            let advance = system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error))?;
-            width = width.checked_add(advance).ok_or(unsupported(api, Gdi32Case::TooWide))?;
-        }
-        return Ok((width, system::height(&gdi.system, face, logical).map_err(|error| system_error(api, error))?));
-    }
-    let extra = dc_ref_of(gdi, api, dc)?.attributes.extra;
-    if let Some(font) = raster_of(gdi, TextDc::new(gdi, api, dc)?) {
-        let ends = raster_ends(font, api, bytes, extra)?;
-        let [height, ..] = font.longs;
-        return Ok((ends.last().copied().map_or(Ok(0), i32::try_from).map_err(too_wide)?, i32::try_from(height).map_err(too_wide)?));
-    }
-    default_font(gdi, api, TextDc::new(gdi, api, dc)?)?;
-    let (width, chars) = if bytes.is_empty() { (0, 0) } else {
-        let measured = metrics::measure_system(bytes, false).ok_or(unsupported(api, Gdi32Case::ControlCharacter))?;
-        (measured.width, measured.chars)
-    };
-    let spaced = width.wrapping_add(u32::from_le_bytes(extra.to_le_bytes()).wrapping_mul(chars));
-    Ok((spaced.cast_signed(), metrics::HEIGHT.cast_signed()))
 }
 
 /// 点の文字のフォントで並べた文字列の、バイトごとの終わりの位置 (2 バイトの字は両方のバイトに同じ値)。
@@ -591,6 +561,12 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength
         ascii_face(&ttf.family).ok_or(unsupported(API, Gdi32Case::NonAsciiCharacter))?
     } else if let Some((face, logical)) = sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?) {
         system::text_face(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?
+    } else if let Some(logical) = sans_serif_of(ctx.dll(), dc.0) {
+        // ビットマップの書体も選んだ名前のまま (guest/wizfont.ja-golden の face)。
+        if logical.name() != sansserif::NAME || !sansserif::is_measured(logical) {
+            return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
+        }
+        sansserif::NAME.to_vec()
     } else if let Some(font) = raster_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?) {
         font.face.clone()
     } else {

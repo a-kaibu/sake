@@ -21,9 +21,9 @@ mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(in crate::win) use self::font::add::settled;
+use crate::win::leaf::{Reads, enter, leaf};
 
-/// gdiplus の状態 (プロセスの [`crate::win::Windows`] の一部)。
+/// gdiplus の状態 (プロセスごと。[`crate::leaves`] が持つ)。
 #[derive(Debug, Default)]
 pub struct Gdiplus {
     /// 起動の数から終了の数を引いた数。0 なら GDI+ は起きていない。
@@ -46,8 +46,21 @@ pub struct Gdiplus {
     system_hint: Option<text::Hint>,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 23] = [
+/// 書体の集まりに加えるファイルの読み込みの続き。
+const READS: Reads = Reads {
+    settled: |loans, process, at, read| font::add::settled(&mut enter(loans, process, at)?, read),
+    forget: |loans, process, io| {
+        if let Some((gdiplus, _)) = <Gdiplus as crate::win::ctx::DllState>::lend(loans, process) {
+            gdiplus.font_reads.remove(&io);
+        }
+        Ok(())
+    },
+};
+
+leaf!(Gdiplus, Gdiplus, reads READS);
+
+/// この DLL の関数の表。win/gdiplus/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 23] = [
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,

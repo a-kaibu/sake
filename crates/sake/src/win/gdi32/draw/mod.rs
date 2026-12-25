@@ -37,13 +37,13 @@ pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
 pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
-pub(super) use self::clip::origin_bytes;
+pub(super) use self::clip::{origin_bytes, written_origin};
 use crate::win::gdi32::mapping::Lay;
 pub(crate) use self::pixel::draw_bitmap;
 pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
 pub(super) use self::strip::mixed;
-pub(crate) use self::rect::{fill_rect, frame_rect, invert_rect};
+pub(crate) use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 
 use crate::win::gdi32::colorref::ColorRef;

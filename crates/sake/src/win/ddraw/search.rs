@@ -2,6 +2,7 @@
 //!
 //! 規則は Windows 実機の出力 (guest/ddlisted.golden・guest/ddsearch.golden・guest/ddfound.golden)。
 
+use crate::win::leaf;
 use crate::guest::Va;
 use crate::win::args::{ComObject, Flags, Param};
 use super::api::{DD_OK, DDERR_INVALIDCAPS, DDSD_BACKBUFFERCOUNT, DDSD_CAPS, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_INVALIDARG, read_in, read_word, surface};
@@ -19,7 +20,7 @@ use crate::win::pixels::Masks;
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::Reply;
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 
@@ -273,7 +274,7 @@ pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Box<Walk>) ->
     };
     let Some((face, desc)) = given else { return Ok(Reply::Return(DD_OK)) };
     let args = vec![Arg::Value(face), Arg::Block(desc), Arg::Value(walk.context)];
-    Ok(Reply::Call(Callback { target: walk.target, args, then: Then::DDrawEnumSurfaces(walk) }))
+    Ok(leaf::call(ctx, walk.target, args, walk))
 }
 
 /// # 契約

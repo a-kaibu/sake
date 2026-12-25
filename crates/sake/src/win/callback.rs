@@ -8,6 +8,7 @@
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
 use sake_num::Clamped;
+use crate::win::leaf::Loans;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::user32::Hwnd;
@@ -37,6 +38,14 @@ pub enum Arg {
     /// 呼ぶ関数の自分の枠のバイト数。引数ではなく、手続きに入ったときのスタックポインタをその分だけ下げる
     /// (書かずに残した所を読む手続きがあるので、深さが手続きの結果を変える)。
     Frame(u32),
+    /// 引数ではなく、手続きに入ったときのスタックポインタから `far` バイト下と `near` バイト下の間を 0 で埋める (手続きの前に関数がそこを使って
+    /// 残した 0)。
+    Cleared {
+        /// 遠い端までの距離。
+        far: u32,
+        /// 近い端までの距離。
+        near: u32,
+    },
 }
 
 /// 手続きが戻った後の続き。
@@ -55,12 +64,12 @@ pub enum Then {
         /// 送った者。
         sender: crate::win::user32::paint::PaintSender,
     },
-    /// IDWriteFontFace::GetGlyphRunOutline の受け手の方法の続き ([`crate::win::dwrite::outline`])。
-    Sink(Box<crate::win::dwrite::outline::Sink>),
-    /// IDWriteTextLayout の持つゲストのオブジェクトの参照の数を変える続き ([`crate::win::dwrite::grips`])。
-    Turning(crate::win::dwrite::grips::Turns),
-    /// IDWriteFontFallback::MapCharacters が文字列を渡す側を呼んだ続き ([`crate::win::dwrite::mapchars::source_answered`])。
-    Mapping(Box<crate::win::dwrite::mapchars::Mapping>),
+    /// 同じ手続きへの決まった呼び出しの列の続き ([`crate::win::series`])。
+    Calls(Box<crate::win::series::Calls>),
+    /// ゲストのオブジェクトの方法の決まった呼び出しの列の続き ([`crate::win::series`])。
+    Methods(Box<crate::win::series::Methods>),
+    /// 葉の DLL の続き ([`crate::win::leaf::call`])。
+    Leaf(crate::win::leaf::Resume),
     /// 音の出力装置の通知のスレッドの続き (次の通知か待ち)。
     Wave,
     /// マルチメディアの時計のスレッドの続き (次の手続きか待ち)。
@@ -98,75 +107,12 @@ pub enum Then {
     },
     /// アプリが足した音の圧縮の駆動部へ知らせた続き ([`crate::win::msacm32::own::run::returned`])。
     Acm(Box<crate::win::msacm32::own::run::Job>),
-    /// DirectSoundEnumerateA の続き。
-    DsoundEnum {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        context: u32,
-        /// 次に呼ぶ装置の番号。
-        next: usize,
-    },
-    /// IDirect3D7::EnumDevices の続き。
-    D3dEnum {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        context: u32,
-        /// 次に呼ぶ装置の番号。
-        next: usize,
-    },
-    /// EnumSurfaces・EnumAttachedSurfaces の続き (残りの面は、呼び返しの後に照らし直す)。
-    DDrawEnumSurfaces(Box<crate::win::ddraw::search::Walk>),
-    /// DirectDrawEnumerateExA の最初の装置の続き ([`crate::win::ddraw::drivers`])。
-    DDrawAttached {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        context: u32,
-    },
-    /// IDirectDraw7::EnumDisplayModes の続き。
-    DDrawEnumModes {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        context: u32,
-        /// 次に調べる番号。
-        next: usize,
-        /// 渡し方。
-        listing: crate::win::ddraw::modes::Listing,
-    },
-    /// IDirect3DDevice7::EnumTextureFormats の続き。
-    D3dEnumFormats {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 呼び返しに渡すデータ。
-        context: u32,
-        /// 次に呼ぶ形式の番号。
-        next: usize,
-    },
-    /// EnumCalendarInfoA・EnumSystemLocalesA・EnumSystemLocalesEx の次の文字列 ([`crate::win::kernel32::text_calls`])。
-    Texts {
-        /// 呼び返しのアドレス。
-        target: u32,
-        /// 残りの呼び出しの引数 (文字列は終わりの 0 を含むバイトの中身)。
-        rest: Vec<Vec<Arg>>,
-    },
-    /// シェーダーの検査の、同じ命令の次の報告 ([`crate::win::d3d9`])。
-    Reports {
-        /// 報告の関数のアドレス。
-        target: u32,
-        /// 残りの報告の引数。
-        rest: Vec<Vec<Arg>>,
-        /// 報告し終えたときの関数の結果。
-        value: u32,
-    },
-    /// Direct3D 11 のオブジェクトに付けたゲストのオブジェクトの、次の AddRef か Release ([`crate::win::dxgi::private`])。
-    Visits(crate::win::dxgi::private::Visits),
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
+    /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`crate::win::user32::derived::stream::returned`])。
+    Stream(Box<crate::win::user32::derived::stream::Streaming>),
     /// IWICPalette_GetColorCount_Proxy が GetColorCount を呼んだ続き ([`crate::win::windowscodecs::proxies::counted`])。
     PaletteCount {
         /// 色の数の出力先。
@@ -176,8 +122,6 @@ pub enum Then {
     SheetPage(u32),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
-    /// d3dcompiler_47 の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::d3dcompiler::task::returned`])。
-    Shader(crate::win::d3dcompiler::task::Task),
     /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
     FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
@@ -232,7 +176,7 @@ pub enum Then {
 }
 
 /// 続き一つの大きさの上限 (バイト)。手続きを呼ぶたびに続きを一つ積むので、一つの腕の欄が増えると全ての呼び出しの確保が増える
-/// (画面のモードの並べ方の 56 バイトが最も大きい)。これより大きい続きは箱に入れる。
+/// (今の最も大きいものに合わせる)。これより大きい続きは箱に入れる。
 const THEN_BYTES: usize = 56;
 const _: () = assert!(core::mem::size_of::<Then>() <= THEN_BYTES, "手続きが戻った後の続きが大きすぎる (大きい腕を箱に入れる)");
 
@@ -325,22 +269,6 @@ pub struct Callback {
     pub then: Then,
 }
 
-impl Then {
-    /// ゲストの関数を呼ぶ前に、入口の ESP の下で 0 に消す所 (ESP からの下への距離の、遠い端と近い端)。
-    ///
-    /// EnumDisplayModes の呼び返しだけが持つ: Windows 実機 (808 の guest/ddstack.c、2026-12-22) の ddraw は、モードを読む大きな構造を
-    /// スタックで消してから呼び返すので、入口の下の 0x30 から 0xD4 に 0 が残る。体験版 4025 の呼び返しは、そこに置いた DEVMODEA の
-    /// dmSize を書かずに ChangeDisplaySettingsA へ渡す。
-    ///
-    /// # 契約
-    /// - 拒む: EnumDisplayModes の呼び返しでなければ `None`
-    /// - 後: 遠い端 0xD4 と近い端 0x2C @test(sake::guests ddstack::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Option<(u32{v: v == 0xD4}, u32{v: v == 0x2C})>)]
-    const fn cleared(&self) -> Option<(u32, u32)> {
-        if matches!(self, Self::DDrawEnumModes { .. }) { Some((0xD4, 0x2C)) } else { None }
-    }
-}
-
 /// 呼び出し中の手続きの記録。
 #[derive(Clone, Debug)]
 pub(super) struct Saved {
@@ -418,6 +346,7 @@ impl Windows {
                 Arg::Value(value) => values.push(*value),
                 Arg::Pointer(value) => values.push(crate::win::calls::return_words_64(*value).0),
                 Arg::Frame(bytes) => top = top.wrapping_add(bytes.wrapping_neg()),
+                Arg::Cleared { .. } => {}
                 Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
                     top = top.wrapping_add(padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))?.wrapping_neg());
                     blocks.push((top, bytes.len()));
@@ -429,7 +358,7 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Pointer(_) | Arg::Frame(_) => continue,
+                Arg::Value(_) | Arg::Pointer(_) | Arg::Frame(_) | Arg::Cleared { .. } => continue,
                 Arg::Block(bytes) => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };
@@ -444,9 +373,11 @@ impl Windows {
         let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::clamped(CALLBACK_RETURN)));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
-        if let Some((far, near)) = callback.then.cleared() {
-            let len = usize::try_from(far.saturating_sub(near)).map_err(|_| state("消す所の長さ"))?;
-            placed.push((entry.wrapping_add(far.wrapping_neg()), vec![0; len]));
+        for arg in &callback.args {
+            if let Arg::Cleared { far, near } = arg {
+                let len = usize::try_from(far.saturating_sub(*near)).map_err(|_| state("消す所の長さ"))?;
+                placed.push((entry.wrapping_add(far.wrapping_neg()), vec![0; len]));
+            }
         }
         let written = abi::batch(self.core.process, env, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
         if let Err(fault) = written {
@@ -461,7 +392,7 @@ impl Windows {
     }
 
     /// ゲストの手続きが境界の入口 [`CALLBACK_RETURN`] へ戻ってきた。
-    pub(super) fn callback_returned(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
+    pub(super) fn callback_returned(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let Some(saved) = entry.callbacks.pop() else {
             // 呼んでいない所へ戻ってきた。そこに命令は無い。
@@ -480,7 +411,7 @@ impl Windows {
             }
             contents.push(bytes);
         }
-        let reply = user32::api::then(self, env, thread, saved.then, result, &contents)?;
+        let reply = user32::api::then(loans, (&mut *self, &mut *env), thread, saved.then, result, &contents)?;
         self.reply(env, thread, saved.frame, reply)
     }
 }

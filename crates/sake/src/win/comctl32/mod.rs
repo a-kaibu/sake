@@ -27,7 +27,7 @@ pub struct Comctl32 {
     bench: (i32, i32),
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Comctl32`] の [`crate::win::api::Dll::tables`])。win/comctl32/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/comctl32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &flat::APIS,
     &imagelist::APIS,

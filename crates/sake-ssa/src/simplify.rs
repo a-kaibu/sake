@@ -510,7 +510,23 @@ fn fold<M: Isa>(block: &Block<M>) -> Option<(Vec<NodeOf<M>>, Vec<Value>)> {
     let mut map: Vec<Value> = Vec::with_capacity(block.nodes.len());
     for node in &block.nodes {
         let value = match *node {
-            Node::Const(_) | Node::Input(_) | Node::Load(_) => table.add(*node),
+            Node::Const(_) | Node::Input(_) => table.add(*node),
+            Node::Load(effect) => {
+                let value = table.add(*node);
+                // 作用が返す値は Action::loaded_bits の幅から 0 で広げられる (SMT の読み出しも同じ)。
+                let bits = block.effects.get(effect.index()).map_or(M::Word::BITS, |effect| effect.loaded_bits());
+                let mask = if bits == 0 {
+                    M::Word::from(0)
+                } else if bits < M::Word::BITS {
+                    M::Word::MAX.wrapping_shr(M::Word::BITS.saturating_sub(bits))
+                } else {
+                    M::Word::MAX
+                };
+                if let Some(reached) = table.reached.get_mut(value.index()) {
+                    *reached = mask;
+                }
+                value
+            }
             Node::Bin(op, a, b) => table.bin(op, mapped(&map, a), mapped(&map, b)),
             Node::Un(op, a) => table.un(op, mapped(&map, a)),
             Node::Select(c, a, b) => table.select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),

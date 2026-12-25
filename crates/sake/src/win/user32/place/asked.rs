@@ -1,6 +1,6 @@
 //! ウィンドウを動かす前に WM_WINDOWPOSCHANGING で手続きに尋ね、手続きの残した WINDOWPOS に従う段。
 
-use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, placed, relocation, sending, spanned};
+use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, placed, relocation, sending, spanned};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
@@ -8,7 +8,8 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::family::Family;
 use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::win::user32::seq::{self, Check, Effect, Param, Step, WindowPos};
-use crate::win::user32::{Hwnd, User};
+use crate::win::user32::derived::Derived;
+use crate::win::user32::{Hwnd, Role, User};
 
 /// 手続きが WINDOWPOS の旗 (`sent` から `asked`) に足した、長方形の変え方。
 ///
@@ -44,6 +45,18 @@ pub(in crate::win::user32) struct Kept {
 /// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
 pub(in crate::win::user32) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: HWND_TOP, rect: given, flags }), Check::Requested(hwnd))
+}
+
+/// ウィンドウ `hwnd` が、大きさの変わったときに前の画素を写さない (SWP_NOCOPYBITS) ものか。同じ様式 (CS_VREDRAW | CS_HREDRAW) の
+/// クラスでも、COMBOBOX を受け継いだ欄だけが付け、EDIT を受け継いだ欄は付けない (guest/wizmemo.ja-golden)。
+///
+/// # 契約
+/// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+fn discards(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_))))
 }
 
 /// 隠れたウィンドウか見える子を動かす WM_WINDOWPOSCHANGING (中身 `sent`) に手続きが `asked` を残した後の段。
@@ -86,6 +99,8 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
         Relocation::Same => return Ok(vec![Step::Effect(Effect::Unplace(hwnd))]),
         Relocation::Moved { placed: flags } => vec![Step::Effect(Effect::Slide(hwnd)), placed(hwnd, flags)],
         Relocation::Sized { calc, placed: flags } => {
+            let copied = if discards(ctx.dll(), hwnd) { SWP_NOCOPYBITS } else { 0 };
+            let (calc, flags) = (calc | copied, flags | copied);
             let check = if shown { Check::Resize(hwnd) } else { Check::CalcSize(hwnd) };
             let mut steps = vec![sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: calc }, check)];
             if shown {

@@ -2,6 +2,7 @@
 
 use crate::pe::Symbol;
 use crate::win::api::{Api, Dll};
+use crate::win::leaf::Shelf;
 use crate::win::exports::{Exported, by_ordinal};
 
 use super::Lookup;
@@ -26,8 +27,8 @@ pub(super) fn named_ordinal(stem: &str, symbol: Symbol) -> Symbol {
 /// - 後: 互換層の関数があれば `Api`、Windows に入口があるだけなら `Missing`、入口が無ければ `Absent`、序数を測っていない DLL は `Unmeasured` @test(sake::guests xinput::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 序数はどの値でも (表を引くだけ)
-pub(super) fn nameless_symbol(stem: &str, ordinal: u16) -> Lookup<&'static Api> {
-    let spec = Dll::named(stem).and_then(|dll| dll.find_symbol(&Symbol::Ordinal(ordinal)));
+pub(super) fn nameless_symbol(leaves: Shelf, stem: &str, ordinal: u16) -> Lookup<&'static Api> {
+    let spec = Dll::named(stem).and_then(|dll| leaves.find_symbol(dll, &Symbol::Ordinal(ordinal)));
     if let Some(spec) = spec {
         return Lookup::Api(spec);
     }

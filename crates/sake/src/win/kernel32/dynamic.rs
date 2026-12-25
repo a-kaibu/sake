@@ -239,7 +239,7 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     if fresh && let Some(class) = CLASS_DLLS.iter().find(|class| class.name == stem) {
         measured_set = paths::matching_set(class, &kernel32.unmeasured_loads());
         let extra = measured_set.and_then(|index| index.of(class)).map_or(&[][..], |set| set.extra);
-        for &companion in class.loads.iter().chain(extra) {
+        for &companion in class.loads.iter().copied().flatten().chain(extra) {
             let (_, companion_loads) = load_state(&kernel32.table_modules, companion);
             companions.push((companion, companion_loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?));
         }
@@ -558,7 +558,7 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hinstance,)) -> Res
 /// 篩型で絞らない: 整数を受け取らず返さない
 fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
     let loaded = |name: &str| modules.get(name).is_some_and(|module| module.imported || module.loads != 0);
-    CLASS_DLLS.iter().any(|class| (class.loads.contains(&stem) || class.sets.iter().any(|set| set.extra.contains(&stem))) && loaded(class.name) && loaded(stem))
+    CLASS_DLLS.iter().any(|class| (class.always_loads(stem) || class.sets.iter().any(|set| set.extra.contains(&stem))) && loaded(class.name) && loaded(stem))
 }
 
 /// 表の DLL `stem` を一つ放すと、測っていない [`CLASS_DLLS`] の手放し (クラスだけの DLL を全て放すか、それが一緒に
@@ -569,10 +569,11 @@ fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
-    CLASS_DLLS.iter().any(|&ClassDll { name: dll, loads: companions, sets, .. }| {
+    CLASS_DLLS.iter().any(|class| {
+        let dll = class.name;
         let loaded = modules.get(dll).is_some_and(|module| module.imported || module.loads != 0);
         let last = modules.get(dll).is_some_and(|module| !module.imported && module.loads == 1);
-        let counted = companions.contains(&stem) || sets.iter().any(|set| set.extra.contains(&stem));
+        let counted = class.always_loads(stem) || class.sets.iter().any(|set| set.extra.contains(&stem));
         let imported = modules.get(stem).is_some_and(|module| module.imported);
         Release { class_last: dll == stem && last, counted, class_loaded: loaded, imported }.refused()
     })
@@ -629,9 +630,10 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
         return Ok(Reply::Return(addr));
     }
     let symbol = named_ordinal(&stem, symbol);
+    let leaves = ctx.core().leaves;
     let (found, text, unmeasured) = match &symbol {
-        Symbol::Name(text) => (table_symbol(&stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
-        Symbol::Ordinal(ordinal) => (nameless_symbol(&stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
+        Symbol::Name(text) => (table_symbol(leaves, &stem, text), text.clone(), unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Symbol::Ordinal(ordinal) => (nameless_symbol(leaves, &stem, *ordinal), format!("#{ordinal}"), unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };
     let target = match found {
         Lookup::Api(spec) => GateTarget::Api(spec),
@@ -666,11 +668,11 @@ enum Lookup<S> {
 /// # 契約
 /// - 後: Windows が export し互換層の表に在れば `Api`、互換層に無ければ `Missing`、Windows が export しなければ `Absent`、
 ///   export を測っていない DLL は `Unmeasured` @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-fn table_symbol(stem: &str, name: &str) -> Lookup<&'static Api> {
+fn table_symbol(leaves: Shelf, stem: &str, name: &str) -> Lookup<&'static Api> {
     let symbol = Symbol::Name(name.to_owned());
     let own = crate::win::api::Dll::named(stem);
     let served = if stem == "kernelbase" { Some(crate::win::api::Dll::Kernel32) } else { own };
-    let spec = served.and_then(|dll| dll.find_symbol(&symbol));
+    let spec = served.and_then(|dll| leaves.find_symbol(dll, &symbol));
     // sake の DLL は Windows に無く、互換層の表がそのまま export。
     let exported = match own {
         Some(crate::win::api::Dll::Sake) => Some(spec.is_some()),
@@ -774,13 +776,14 @@ pub(in crate::win) use self::paths::{PathSource, TablePath, path_source};
 use self::paths::{APISET_PATHS, KEPT, RESIDENT, brings_user32, keep_user32, named_path};
 #[cfg(test)]
 pub(in crate::win) use self::paths::NAMED_DLLS;
-pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll, named_dll, resident};
+pub(in crate::win) use self::paths::{CLASS_DLLS, named_dll, resident};
 use self::paths::Release;
 use self::fullname::load_full_name;
 mod absent;
 mod routes;
 use self::routes::{First, first_load, measured_flags, route_of};
 use self::ordinal::{named_ordinal, nameless_symbol};
+use crate::win::leaf::Shelf;
 mod fullname;
 
 #[cfg(kani)]

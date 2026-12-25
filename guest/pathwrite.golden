@@ -1,0 +1,10 @@
+pathwrite: start
+missing=0x80070003 error=0x00000000 exists=0x00000000
+missing.again=0x80070003 error=0x00000003 exists=0x00000000
+missing.slash=0x80070003 error=0x00000003 exists=0x00000000
+missing.one=0x80070003 error=0x00000003 exists=0x00000000
+root=0x00000000 error=0x00000057 exists=0x00000001
+windows=0x00000000 error=0x00000057 exists=0x00000001
+windows.slash=0x00000000 error=0x00000057 exists=0x00000001
+lower=0x80070003 error=0x00000003 exists=0x00000000
+pathwrite: end

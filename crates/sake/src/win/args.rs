@@ -294,6 +294,8 @@ word_args! {
     Lresult,
     /// ウィンドウかクラスの LONG・WORD の置き場へ書く値。
     WindowWord,
+    /// 見た目の部品の組のハンドル (HTHEME)。
+    Htheme,
     /// メニューのハンドル (HMENU)。
     Hmenu,
     /// メニューの項目の番号か位置 (子のメニューのハンドルのこともある)。
@@ -302,6 +304,8 @@ word_args! {
     Haccel,
     /// アイコンかカーソルのハンドル (HICON・HCURSOR)。
     Hicon,
+    /// ファイルの属性のビット (FILE_ATTRIBUTE_)。
+    FileAttributes,
     /// ヒープのハンドル。
     HeapHandle,
     /// 開いたファイルの番号 (HFILE)。

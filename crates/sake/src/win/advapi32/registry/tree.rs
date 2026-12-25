@@ -35,6 +35,9 @@ pub(super) enum Known {
     Names,
     /// 並べた子があることだけ。他の子・持つ値の他の値・並びは知らない (根と会社のキー)。
     Partial,
+    /// 入れたアプリの鍵の親 (Uninstall)。在るかも中身も入れたアプリで変わるので、このキー自身と他の子は知らない。Inno Setup の鍵
+    /// (名前が `_is1` で終わる) は、ゲストが作った (並べた) 子の他は無い (guest/unins.golden)。
+    Installed,
 }
 
 /// 文字列の値の種類。
@@ -139,12 +142,18 @@ impl Registry {
                 let software = self.add_root(id, name, Known::Names);
                 for vendor in vendors {
                     let key = self.add(software, &units(vendor), Known::Partial);
+                    if id == USER_ROOT && *vendor == "Microsoft" {
+                        let windows = self.add(key, &units("Windows"), Known::Partial);
+                        let current = self.add(windows, &units("CurrentVersion"), Known::Partial);
+                        self.add(current, &units("Uninstall"), Known::Installed);
+                    }
                     if id == MACHINE_ROOT && *vendor == "Microsoft" {
                         self.add_direct3d(key);
                         windows::add(self, key, &windows::VALUES_32);
                     }
                 }
             }
+            windows::add_system(self, MACHINE_ROOT);
             let software = self.add_root(MACHINE_ROOT_64, "HKEY_LOCAL_MACHINE", Known::Partial);
             let microsoft = self.add(software, &units("Microsoft"), Known::Partial);
             windows::add(self, microsoft, &windows::VALUES_64);
@@ -234,7 +243,7 @@ impl Node {
     pub(super) fn known_absent(&self, name: &[u16]) -> bool {
         match self.known {
             Known::All | Known::Values => true,
-            Known::Names | Known::Partial => {
+            Known::Names | Known::Partial | Known::Installed => {
                 let wanted = folded(name);
                 self.absent.iter().any(|absent| folded(&units(absent)) == wanted)
             }

@@ -3,7 +3,10 @@
 cases! {
     /// uxtheme の、扱わない使い方。
     UxthemeCase {
+        ClosedTheme = "開いていないテーマのハンドル",
         FirstAppThemedAfterOthers = "uxtheme の他の関数の後の、プロセスで最初の IsAppThemed",
+        UnmeasuredThemeClass = "Button の他のクラスの OpenThemeData",
+        UnmeasuredThemePart = "13 × 13 のラジオとチェックの他の DrawThemeBackground",
         UnknownPaintBuffer = "BeginBufferedPaint が返したのでない (か、もう終えた) 描画のバッファのハンドル",
         UnknownPaintTarget = "DC でないハンドルへの描画のバッファ",
         PaintAreaTooLarge = "大きすぎる描画のバッファ",

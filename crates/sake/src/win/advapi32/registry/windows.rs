@@ -39,6 +39,9 @@ pub(super) const VALUES_32: [Row; 11] = [
 /// Windows NT\CurrentVersion に無いと測った値の名前 (Windows を入れた人と会社)。
 const NO_OWNER: [&str; 2] = ["RegisteredOwner", "RegisteredOrganization"];
 
+/// Session Manager に無いと測った値の名前 (再起動を待つファイルの置き換え)。
+const NOTHING_PENDING: [&str; 2] = ["PendingFileRenameOperations", "PendingFileRenameOperations2"];
+
 /// キーに値を足す。
 #[flux_rs::spec(fn(&mut Registry, KeyId, &[Row]))]
 fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
@@ -53,7 +56,7 @@ fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
 ///
 /// # 契約
 /// - 前: `microsoft` に Windows の子は無い @caller
-/// - 後: 子を知らない Windows の下に、値 `values` の全てを知っている CurrentVersion と、無い値 [`NO_OWNER`] だけを知っている Windows NT の CurrentVersion を足す @test(sake::guests wincurver::the_default_host_matches_windows)
+/// - 後: 子を知らない Windows の下に、値 `values` の全てを知っている CurrentVersion (と、入れたアプリの鍵の親 Uninstall) と、無い値 [`NO_OWNER`] だけを知っている Windows NT の CurrentVersion を足す @test(sake::guests wincurver::the_default_host_matches_windows)
 /// - 変える: registry
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
@@ -62,9 +65,29 @@ pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     let windows = registry.add(microsoft, &units("Windows"), Known::Partial);
     let current = registry.add(windows, &units("CurrentVersion"), Known::Values);
     fill(registry, current, values);
+    registry.add(current, &units("Uninstall"), Known::Installed);
     let nt = registry.add(microsoft, &units("Windows NT"), Known::Partial);
     let current = registry.add(nt, &units("CurrentVersion"), Known::Partial);
     if let Some(node) = registry.node_mut(current) {
         node.absent = &NO_OWNER;
+    }
+}
+
+/// HKEY_LOCAL_MACHINE に SYSTEM\CurrentControlSet\Control\Session Manager のキーを足す。
+///
+/// # 契約
+/// - 前: `machine` に SYSTEM の子は無い @caller
+/// - 後: 無い値 [`NOTHING_PENDING`] だけを知っている Session Manager と、その子だけを知っている上のキーを足す @test(sake::guests instcalls::the_default_host_matches_windows)
+/// - 変える: registry
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Registry, KeyId))]
+pub(super) fn add_system(registry: &mut Registry, machine: KeyId) {
+    let mut key = machine;
+    for name in ["SYSTEM", "CurrentControlSet", "Control", "Session Manager"] {
+        key = registry.add(key, &units(name), Known::Partial);
+    }
+    if let Some(node) = registry.node_mut(key) {
+        node.absent = &NOTHING_PENDING;
     }
 }

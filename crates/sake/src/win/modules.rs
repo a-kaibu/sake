@@ -208,22 +208,22 @@ impl Windows {
         KNOWN_DLLS.contains(&name) && runtime(name).is_none()
     }
 
-    /// 名前 (小文字、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに無いなら、その証。
+    /// 名前 (拡張子つき、大文字と小文字を区別しない) の DLL が Windows 実機のシステムのディレクトリに無いなら、その証。
     ///
     /// # 契約
     /// - 拒む: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前 (Windows では読める DLL) と、一覧を測っていない拡張子の名前は `None`
     /// - 後: 拡張子が無いか [`LISTED_EXTENSIONS`] で、どちらの行にも無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
     pub(in crate::win) fn absent_dll(name: &str) -> Option<AbsentDll> {
-        let listed = name.rsplit_once('.').is_none_or(|(_, extension)| LISTED_EXTENSIONS.contains(&extension));
+        let listed = name.rsplit_once('.').is_none_or(|(_, extension)| LISTED_EXTENSIONS.iter().any(|listed| listed.eq_ignore_ascii_case(extension)));
         (listed && !Self::present_dll(name)).then_some(AbsentDll(()))
     }
 
-    /// 名前 (小文字、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに在ると測ったか。
+    /// 名前 (大文字と小文字を区別しない、拡張子つき) の DLL が Windows 実機のシステムのディレクトリに在ると測ったか。
     ///
     /// # 契約
     /// - 後: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前だけ真 (一覧を測っていない拡張子の名前は偽) @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
     pub(in crate::win) fn present_dll(name: &str) -> bool {
-        SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line == name)
+        SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line.eq_ignore_ascii_case(name))
     }
 
     /// ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか。

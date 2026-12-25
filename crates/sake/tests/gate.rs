@@ -8,7 +8,6 @@ use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome};
 use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
-use sake::win::api::module;
 use sake_testkit::HEADLESS_DATA;
 
 #[path = "common/signatures.rs"]
@@ -48,7 +47,7 @@ fn a_built_program_passes_addresses_in_its_data() {
 
 #[test]
 fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
-    for api in module(sake::win::api::Dll::Kernel32) {
+    for api in sake::leaves::SHELF.tables(sake::win::api::Dll::Kernel32).iter().copied().flatten() {
         let args = vec![Arg::Value(0); usize::from(api.args)];
         let outcome = execute(&program(&[Call { dll: Dll::Kernel32, function: api.name, args }], &[]));
         assert!(!matches!(outcome.end, End::Broken(_)), "{}: {:?}", api.name, outcome.end);

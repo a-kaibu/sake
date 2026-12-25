@@ -3,6 +3,8 @@
 use super::super::{FrameEra, SM_CXFRAME, SM_CXPADDEDBORDER};
 use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
 use super::dialog::Prepares;
+use crate::win::user32::frame::bars::without_bars;
+use crate::win::user32::Rect;
 use crate::pe::SubsystemVersion;
 
 fn history(number: u8) -> History {
@@ -110,6 +112,27 @@ fn user_tracked_floor() {
     let (least_right, least_bottom) = (left.saturating_add(crate::win::user32::frame::MIN_TRACK.0), top.saturating_add(crate::win::user32::frame::MIN_TRACK.1));
     assert_eq!(got.right, if right < least_right { least_right } else { right });
     assert_eq!(got.bottom, if bottom < least_bottom { least_bottom } else { bottom });
+}
+
+/// スクロールバーを除いたクライアントは、任意の様式と長方形で、左上を変えず、WS_VSCROLL (0x200000) と WS_HSCROLL (0x100000) の
+/// ある側だけを 17 縮め、縮めた後も幅と高さが残る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_frame_without_bars() {
+    let client = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
+    let style: u32 = kani::any();
+    let (vertical, horizontal) = (style & 0x0020_0000 != 0, style & 0x0010_0000 != 0);
+    let wide = i64::from(client.right) - 17 > i64::from(client.left) && client.right.checked_sub(17).is_some();
+    let tall = i64::from(client.bottom) - 17 > i64::from(client.top) && client.bottom.checked_sub(17).is_some();
+    let fits = (!vertical || wide) && (!horizontal || tall);
+    match without_bars(client, style) {
+        Some(inner) => {
+            assert!(fits && (inner.left, inner.top) == (client.left, client.top));
+            assert!(client.right.checked_sub(inner.right) == Some(if vertical { 17 } else { 0 }));
+            assert!(client.bottom.checked_sub(inner.bottom) == Some(if horizontal { 17 } else { 0 }));
+        }
+        None => assert!(!fits),
+    }
 }
 
 /// 枠の太さは、上の番号だけで決まる: 4 と 5 は細く、6 からは太い枠と同じ。4 より古い版は拒む。

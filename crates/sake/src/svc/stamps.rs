@@ -8,6 +8,8 @@
 //! - 書く・置き換える・上に写す、は作った時刻と番号を残す。写したファイルの書いた時刻は元のもの。移したものは時刻も番号もそのまま。
 //! - 消すか移して空いた名前に、[`TUNNEL`] の間に作るか移したファイルは、前のファイルの作った時刻を継ぐ (NTFS のトンネリング)。番号は
 //!   継がない。消したディレクトリの時刻は継がない。
+//! - SetFileTime で決めた (か、動かさないと決めた) 書いた時刻と触れた時刻は、そのハンドルで後から書いても動かない。他のハンドルで書けば動く
+//!   (guest/timekeep.golden)。
 //! - 中の名前を作る・消す・移すと、そのディレクトリの書いた時刻が動く。中のファイルに書いても動かない。
 
 use std::collections::BTreeMap;
@@ -21,22 +23,111 @@ use crate::host::FoldedPath;
 pub struct Stamp {
     /// 作った時刻。
     pub created: u64,
+    /// 最後に触れた時刻。
+    pub accessed: u64,
     /// 最後に書いた時刻。
     pub written: u64,
     /// 実行の間、名前ごとに違う番号 (移しても変わらない)。
     pub number: u64,
 }
 
-impl Stamp {
-    /// 最後に触れた時刻: 作った時刻と書いた時刻の遅い方。
+/// 開いたファイルが、そのハンドルでの書き込みで動かさない時刻 (SetFileTime で決めたもの)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pinned {
+    /// 触れた時刻。
+    pub accessed: bool,
+    /// 書いた時刻。
+    pub written: bool,
+}
+
+/// 一つの時刻への SetFileTime の求め。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wish {
+    /// 何もしない。
+    Leave,
+    /// 値は変えず、そのハンドルでの書き込みでも動かさない。
+    Pin,
+    /// この時刻にし、そのハンドルでの書き込みで動かさない。
+    Set(u64),
+}
+
+impl Wish {
+    /// 時刻 `time` への求めの答え。
     ///
     /// # 契約
-    /// - 後: `created` と `written` の大きい方 @kani(stamp_access_time)
+    /// - 後: [`Wish::Set`] ならその時刻、他は `time` @kani(stamp_set_times)
     ///
-    /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
+    /// 篩型で絞らない: 時刻はどの値でも (選ぶだけ)
     #[must_use]
-    pub const fn accessed(self) -> u64 {
-        if self.created > self.written { self.created } else { self.written }
+    #[flux_rs::spec(fn(Self, u64) -> u64)]
+    const fn over(self, time: u64) -> u64 {
+        match self {
+            Wish::Leave | Wish::Pin => time,
+            Wish::Set(wanted) => wanted,
+        }
+    }
+}
+
+/// 三つの時刻への SetFileTime の求め。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wishes {
+    /// 作った時刻。
+    pub created: Wish,
+    /// 触れた時刻。
+    pub accessed: Wish,
+    /// 書いた時刻。
+    pub written: Wish,
+}
+
+impl Pinned {
+    /// `wishes` の後の、動かさない時刻。
+    ///
+    /// # 契約
+    /// - 後: 求めのある触れた時刻と書いた時刻が加わる (一度加わったものは残る、guest/timekeep.golden の undone) @kani(stamp_set_times) @test(sake::guests timekeep::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 印はどの組でも (足すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, Wishes) -> Self)]
+    pub const fn after(self, wishes: Wishes) -> Pinned {
+        Pinned {
+            accessed: self.accessed || !matches!(wishes.accessed, Wish::Leave),
+            written: self.written || !matches!(wishes.written, Wish::Leave),
+        }
+    }
+}
+
+impl Stamp {
+    /// 時刻 `now` に、`pinned` を動かさないハンドルで書いた後の時刻。
+    ///
+    /// # 契約
+    /// - 後: 触れた時刻と書いた時刻のうち、動かさないもの以外が `now` になる (作った時刻と番号はそのまま) @kani(stamp_access_time) @test(sake::guests timekeep::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (選ぶだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, u64, Pinned) -> Self)]
+    const fn at_write(self, now: u64, pinned: Pinned) -> Stamp {
+        Stamp {
+            accessed: if pinned.accessed { self.accessed } else { now },
+            written: if pinned.written { self.written } else { now },
+            ..self
+        }
+    }
+
+    /// 三つの時刻を `wishes` で決めた後の時刻。
+    ///
+    /// # 契約
+    /// - 後: 求めのある時刻がその値になる (番号はそのまま) @kani(stamp_set_times) @test(sake::guests instcalls::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (選ぶだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, Wishes) -> Self)]
+    const fn set(self, wishes: Wishes) -> Stamp {
+        Stamp {
+            created: wishes.created.over(self.created),
+            accessed: wishes.accessed.over(self.accessed),
+            written: wishes.written.over(self.written),
+            number: self.number,
+        }
     }
 }
 
@@ -109,7 +200,7 @@ impl Stamps {
     /// 道筋 `path` の時刻と番号。覚えていなければ `now` に作ったものとして覚える。
     ///
     /// # 契約
-    /// - 後: 覚えている時刻と番号、無ければ新しい番号と、作った時刻も書いた時刻も `now` のもの @test(open_files_follow_the_model)
+    /// - 後: 覚えている時刻と番号、無ければ新しい番号と、三つの時刻が `now` のもの @test(open_files_follow_the_model)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
@@ -124,14 +215,14 @@ impl Stamps {
     /// 道筋 `path` を新しい番号で覚える。
     ///
     /// # 契約
-    /// - 後: `path` は新しい番号で、作った時刻が `created`、書いた時刻が `now` のものになり、それを返す @test(open_files_follow_the_model)
+    /// - 後: `path` は新しい番号で、作った時刻が `created`、触れた時刻と書いた時刻が `now` のものになり、それを返す @test(open_files_follow_the_model)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, FoldedPath, u64, u64) -> Stamp)]
     fn enroll(&mut self, path: FoldedPath, created: u64, now: u64) -> Stamp {
         self.last = self.last.wrapping_add(1);
-        let stamp = Stamp { created, written: now, number: self.last };
+        let stamp = Stamp { created, accessed: now, written: now, number: self.last };
         self.known.insert(path, stamp);
         stamp
     }
@@ -139,14 +230,14 @@ impl Stamps {
     /// 道筋 `path` のあるディレクトリの中の名前が時刻 `now` に変わった。
     ///
     /// # 契約
-    /// - 後: 根でなければ、`path` のあるディレクトリの書いた時刻が `now` になる @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 後: 根でなければ、`path` のあるディレクトリの触れた時刻と書いた時刻が `now` になる @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64))]
     fn touch_above(&mut self, path: &FoldedPath, now: u64) {
         if let Some(above) = path.parent() {
-            self.wrote(&above, now);
+            self.wrote(&above, now, Pinned::default());
         }
     }
 
@@ -180,27 +271,40 @@ impl Stamps {
         self.enroll(path, created, now)
     }
 
-    /// 道筋 `path` のファイルを時刻 `now` に書いた。
+    /// 道筋 `path` のファイルを時刻 `now` に、`pinned` を動かさないハンドルで書いた。
     ///
     /// # 契約
-    /// - 後: 書いた時刻を `now` にする (作った時刻と番号はそのまま、覚えていなければ `now` に作ったもの) @test(open_files_follow_the_model)
+    /// - 後: [`Stamp::at_write`] の時刻にする (覚えていなければ `now` に作ったもの) @test(open_files_follow_the_model)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64))]
-    pub fn wrote(&mut self, path: &FoldedPath, now: u64) {
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64, Pinned))]
+    pub fn wrote(&mut self, path: &FoldedPath, now: u64, pinned: Pinned) {
         match self.known.get_mut(path) {
-            Some(stamp) => stamp.written = now,
+            Some(stamp) => *stamp = stamp.at_write(now, pinned),
             None => {
                 self.enroll(path.clone(), now, now);
             }
         }
     }
 
+    /// 道筋 `path` の三つの時刻を、時刻 `now` に `wishes` で決めた。
+    ///
+    /// # 契約
+    /// - 後: [`Stamp::set`] の時刻にする (覚えていなければ `now` に作ったものから) @test(open_files_follow_the_model)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, Wishes, u64))]
+    pub fn set(&mut self, path: &FoldedPath, wishes: Wishes, now: u64) {
+        let stamp = self.of(path, now).set(wishes);
+        self.known.insert(path.clone(), stamp);
+    }
+
     /// `from` のファイルを時刻 `now` に `to` へ写した (CopyFile)。`over` は `to` が前から在ったか。
     ///
     /// # 契約
-    /// - 後: `to` の書いた時刻は `from` の書いた時刻になる (作った時刻と番号は、前から在ればそのまま、無ければ [`Stamps::born`] のもの) @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
+    /// - 後: `to` の書いた時刻は `from` の書いた時刻、触れた時刻は `now` になる (作った時刻と番号は、前から在ればそのまま、無ければ [`Stamps::born`] のもの) @test(open_files_follow_the_model) @test(sake::guests filetimes::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
@@ -208,7 +312,7 @@ impl Stamps {
     pub fn wrote_copy(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
         let written = self.of(from, now).written;
         let stamp = if over { self.of(to, now) } else { self.born(to.clone(), Entry::File, now) };
-        self.known.insert(to.clone(), Stamp { written, ..stamp });
+        self.known.insert(to.clone(), Stamp { accessed: now, written, ..stamp });
     }
 
     /// 道筋 `path` の `entry` を時刻 `now` に消した。

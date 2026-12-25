@@ -17,7 +17,6 @@ pub mod api;
 mod class;
 mod classlong;
 mod defproc;
-pub mod winicon;
 mod needs;
 pub mod frame;
 pub mod input;
@@ -33,6 +32,7 @@ mod reshape;
 mod frompoint;
 mod grow;
 pub(crate) mod display;
+pub(crate) mod picture;
 pub(super) mod desktop;
 pub(crate) mod cursor;
 pub(crate) mod curfile;
@@ -89,7 +89,7 @@ mod rawinput;
 mod touch;
 pub(super) mod charstep;
 pub(super) mod chartype;
-pub(super) mod derived;
+pub(super) mod inherited;
 pub(super) mod drawtext;
 pub(super) mod sysclass;
 pub(in crate::win) mod caption;
@@ -104,6 +104,7 @@ pub(in crate::win) mod clipboard;
 pub(in crate::win) mod screen;
 pub mod child;
 mod form;
+mod group;
 mod canvas;
 pub(crate) mod border;
 pub(crate) mod caret;
@@ -112,8 +113,8 @@ mod usage;
 mod message;
 mod postable;
 mod richedit;
+pub mod derived;
 pub(in crate::win) mod page;
-mod title_icons;
 mod stacking;
 mod uncover;
 mod validate;
@@ -162,12 +163,8 @@ pub struct Class {
     pub style: u32,
     /// ウィンドウごとの追加のバイト数。
     pub window_extra: u32,
-    /// クラスのアイコン (hIcon)。
-    pub icon: u32,
-    /// 小さいアイコン (hIconSm)。
-    pub icon_small: winicon::SmallIcon,
-    /// SetClassLongA (GCL_HICON) でアイコンを替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
-    pub icon_replaced: bool,
+    /// クラスのアイコン (hIcon・hIconSm)。
+    pub icons: class::icon::ClassIcons,
     /// 背景のブラシ。
     pub background: u32,
     /// クラスのカーソル (hCursor)。
@@ -231,29 +228,28 @@ pub struct Window {
     pub size_pending: bool,
     /// 枠の用意の段階。
     pub border: Border,
-    /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
-    /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
-    /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
-    pub caption_icons_asked: bool,
     /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
     /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
     pub ime_status_open: bool,
     /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
     /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
     /// メッセージが届くまでは失わない。
-    pub deactivations: u64,
+    pub deactivations: u32,
+    /// フォーカスの点線と下線を隠すか (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
+    pub cues_hidden: bool,
     /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
     pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     pub menu: Option<menu::WindowMenu>,
-    /// 題名の欄のアイコン (WM_SETICON)。
-    pub title_icons: title_icons::TitleIcons,
+    /// WM_SETICON で替えたアイコンと、題名の欄のために尋ねたか。
+    pub icons: caption::Icons,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<core::num::NonZeroU32>,
-    /// 標準のスクロールバーの範囲の入れ物 (一度も置いていないか、両方が空になったら無い。持つウィンドウが少ないので箱に置く)。
-    pub scroll: Option<Box<scroll::Bars>>,
+    /// スクロールバーの範囲の覚え。
+    /// 範囲をまだ置いていなければ `None` (ほとんどのウィンドウは持たないので、ウィンドウの大きさを増やさないよう別に置く)。
+    pub scroll: Option<Box<scroll::Scroll>>,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -314,6 +310,10 @@ pub struct Local {
     pub class_bytes: BTreeMap<u16, class::ClassExtra>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
+    /// Common-Controls 6 のクラスを GetClassInfoA で問うた覚え (guest/clsinit.golden)。
+    pub class_queries: derived::Queries,
+    /// RICHEDIT が SF_RTF の文書を一度でも読もうとしたか (最初の一度だけが最後のエラーを 0 にする。guest/richview.golden)。
+    pub rich_read: bool,
     /// ウィンドウを一度でも見せたか (初めて見せるときに読み込まれる DLL がある。[`crate::win::companions`])。
     pub(in crate::win) ever_shown: bool,
     /// 装置の知らせの登録。
@@ -369,7 +369,7 @@ pub struct User {
     /// タッチの入力を受けるウィンドウと、登録の旗 (RegisterTouchWindow)。
     pub touches: BTreeMap<Hwnd, u32>,
     /// システムのクラスを引き継いだゲストのクラスのウィンドウの、元の手続きの状態。
-    pub derived: BTreeMap<Hwnd, derived::Derived>,
+    pub inherited: BTreeMap<Hwnd, inherited::Inherited>,
     /// アクセラレータの表。
     pub accels: accel::Accels,
     /// スレッドごとの文字の挿入点。
@@ -585,8 +585,8 @@ impl User {
     }
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
+/// この DLL の関数の表。win/user32/ の下の `static APIS` を全て並べる。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -646,12 +646,13 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
     &place::APIS,
     &printf::APIS,
     &rects::APIS,
+    &scroll::APIS,
     &resource::APIS,
     &bitmap::APIS,
-    &scroll::APIS,
     &spi::APIS,
     &syscolor::APIS,
     &wintext::APIS,
+    &picture::APIS,
     &notices::APIS,
     &rawinput::APIS,
     &touch::APIS,

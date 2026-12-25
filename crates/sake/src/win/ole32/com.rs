@@ -66,223 +66,22 @@ pub struct Interface {
     pub slots: &'static [Slot],
 }
 
-/// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-/// 数を書かない: 表を足す PR どうしが、いつも同じ行でぶつかる。
-pub static INTERFACES: &[&Interface] = &[
-    &crate::win::dsound::vtables::IDIRECTSOUND,
-    &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
-    &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
-    &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
-    &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY,
-    &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
-    &crate::win::dsound::vtables::IDIRECTSOUND8,
-    &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER8,
-    &crate::win::ddraw::vtables::IDIRECTDRAW7,
-    &crate::win::ddraw::vtables::IDIRECT3D7,
-    &crate::win::ddraw::vtables::IDIRECT3DDEVICE7,
-    &crate::win::ddraw::vtables::IDIRECT3DVERTEXBUFFER7,
-    &crate::win::ddraw::vtables::IDIRECTDRAW,
-    &crate::win::ddraw::vtables::IDIRECTDRAW4,
-    &crate::win::ddraw::vtables::IDIRECTDRAW2,
-    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE1,
-    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE2,
-    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE3,
-    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE4,
-    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
-    &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
-    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
-    &crate::win::ddraw::vtables::IDIRECT3D,
-    &crate::win::ddraw::vtables::IDIRECT3D2,
-    &crate::win::ddraw::vtables::IDIRECT3D3,
-    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE,
-    &crate::win::ddraw::vtables::IDIRECT3DTEXTURE2,
-    &crate::win::ddraw::vtables::IDIRECTDRAWGAMMACONTROL,
-    &crate::win::dxgi::vtables::IDXGIFACTORY2,
-    &crate::win::dxgi::vtables::IDXGIADAPTER2,
-    &crate::win::dxgi::vtables::IDXGIOUTPUT,
-    &crate::win::dxgi::vtables::IDXGISWAPCHAIN3,
-    &crate::win::dxgi::vtables::IDXGIDEVICE3,
-    &crate::win::dxgi::vtables::IDXGIRESOURCE1,
-    &crate::win::dxgi::vtables::IDXGISURFACE2,
-    &crate::win::d3d11::vtables::ID3D11DEVICECONTEXT2,
-    &crate::win::d3d11::vtables::IUNKNOWN,
-    &crate::win::d3d11::vtables::ID3D11DEVICE3,
-    &crate::win::d3d11::vtables::ID3D11BUFFER,
-    &crate::win::d3d11::vtables::ID3D11TEXTURE1D,
-    &crate::win::d3d11::vtables::ID3D11TEXTURE2D,
-    &crate::win::d3d11::vtables::ID3D11TEXTURE3D,
-    &crate::win::d3d11::vtables::ID3D11SHADERRESOURCEVIEW,
-    &crate::win::d3d11::vtables::ID3D11RENDERTARGETVIEW,
-    &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILVIEW,
-    &crate::win::d3d11::vtables::ID3D11UNORDEREDACCESSVIEW,
-    &crate::win::d3d11::vtables::ID3D11BLENDSTATE1,
-    &crate::win::d3d11::vtables::ID3D11RASTERIZERSTATE1,
-    &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILSTATE,
-    &crate::win::d3d11::vtables::ID3D11SAMPLERSTATE,
-    &crate::win::d3d11::vtables::ID3D11QUERY,
-    &crate::win::d3d11::vtables::ID3D11INPUTLAYOUT,
-    &crate::win::d3d11::vtables::ID3D11VERTEXSHADER,
-    &crate::win::d3d11::vtables::ID3D11PIXELSHADER,
-    &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
-    &crate::win::d3d11::vtables::ID3D10BUFFER,
-    &crate::win::ole32::stream::ISTREAM,
-    &crate::win::shlwapi::memstream::MEMORY_STREAM,
-    &crate::win::ole32::malloc::IMALLOC,
-    &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
-    &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
-    &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
-    &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
-    &crate::win::winmm::wasapi::vtables::IMMDEVICEENUMERATOR,
-    &crate::win::winmm::wasapi::vtables::IMMDEVICECOLLECTION,
-    &crate::win::winmm::wasapi::vtables::IMMDEVICE,
-    &crate::win::winmm::wasapi::vtables::IMMENDPOINT,
-    &crate::win::winmm::wasapi::vtables::IPROPERTYSTORE,
-    &crate::win::winmm::wasapi::vtables::IAUDIOCLIENT,
-    &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
-    &crate::win::winmm::wasapi::vtables::IUNKNOWN,
-    &crate::win::oleaut32::picture::IPICTURE,
-    &crate::win::d3d8::vtables::IDIRECT3D8,
-    &crate::win::d3d8::vtables::IDIRECT3DDEVICE8,
-    &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,
-    &crate::win::d3d8::vtables::IDIRECT3DTEXTURE8,
-    &crate::win::d3d8::vtables::IDIRECT3DVOLUMETEXTURE8,
-    &crate::win::d3d8::vtables::IDIRECT3DCUBETEXTURE8,
-    &crate::win::d3d8::vtables::IDIRECT3DVERTEXBUFFER8,
-    &crate::win::d3d8::vtables::IDIRECT3DINDEXBUFFER8,
-    &crate::win::d3d8::vtables::IDIRECT3DSURFACE8,
-    &crate::win::d3d8::vtables::IDIRECT3DVOLUME8,
-    &crate::win::d3d9::vtables::IDIRECT3D9,
-    &crate::win::d3d9::vtables::IDIRECT3DDEVICE9,
-    &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
-    &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
-    &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
-    &crate::win::d3d9::vtables::IDIRECT3DINDEXBUFFER9,
-    &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
-    &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
-    &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
-    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
-    &crate::win::d3d9::vtables::IDIRECT3DSWAPCHAIN9,
-    &crate::win::d3d9::vtables::IDIRECT3DQUERY9,
-    &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
-    &crate::win::d2d1::vtables::ID2D1FACTORY2,
-    &crate::win::d2d1::vtables::ID2D1MULTITHREAD,
-    &crate::win::d2d1::vtables::ID2D1RECTANGLEGEOMETRY,
-    &crate::win::d2d1::vtables::ID2D1ROUNDEDRECTANGLEGEOMETRY,
-    &crate::win::d2d1::vtables::ID2D1ELLIPSEGEOMETRY,
-    &crate::win::d2d1::vtables::ID2D1GEOMETRYGROUP,
-    &crate::win::d2d1::vtables::ID2D1TRANSFORMEDGEOMETRY,
-    &crate::win::d2d1::vtables::ID2D1PATHGEOMETRY1,
-    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,
-    &crate::win::d2d1::vtables::ID2D1STROKESTYLE1,
-    &crate::win::d2d1::vtables::ID2D1DRAWINGSTATEBLOCK1,
-    &crate::win::d2d1::vtables::ID2D1HWNDRENDERTARGET,
-    &crate::win::d2d1::vtables::ID2D1BITMAPRENDERTARGET,
-    &crate::win::d2d1::vtables::ID2D1BITMAP,
-    &crate::win::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
-    &crate::win::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
-    &crate::win::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
-    &crate::win::d2d1::vtables::ID2D1DEVICECONTEXT,
-    &crate::win::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
-    &crate::win::d2d1::vtables::ID2D1DEVICE,
-    &crate::win::dinput8::vtables::IDIRECTINPUT8A,
-    &crate::win::dinput8::vtables::IDIRECTINPUT8W,
-    &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
-    &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8A,
-    &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8W,
-    &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8_UNKNOWN,
-    &crate::win::dinput::vtables::IDIRECTINPUTA,
-    &crate::win::dinput::vtables::IDIRECTINPUTW,
-    &crate::win::dinput::vtables::IDIRECTINPUT_UNKNOWN,
-    &crate::win::dinput::vtables::IDIRECTINPUTDEVICEA,
-    &crate::win::dinput::vtables::IDIRECTINPUTDEVICEW,
-    &crate::win::dinput::vtables::IDIRECTINPUTDEVICE_UNKNOWN,
-    &crate::win::quartz::graph::IGRAPHBUILDER,
-    &crate::win::quartz::graph::IMEDIACONTROL,
-    &crate::win::quartz::graph::IMEDIAEVENT,
-    &crate::win::quartz::graph::IBASICAUDIO,
-    &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
-    &crate::win::d3d12::vtables::ID3D12DEBUG,
-    &crate::win::d3d12::vtables::ID3D12DEBUG1,
-    &crate::win::d3d12::vtables::ID3D12DEBUG2,
-    &crate::win::d3d12::vtables::ID3D12TOOLS,
-    &crate::win::d3d12::vtables::ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
-    &crate::win::d3d12::vtables::ID3D12SDKCONFIGURATION,
-    &crate::win::d3d12::vtables::ID3D12DEVICEFACTORY,
-    &crate::win::d3d12::vtables::ID3D12DEVICECONFIGURATION,
-    &crate::win::d3d12::vtables::ID3D12DEVICE_UNKNOWN,
-    &crate::win::d3d12::vtables::ID3D12DEVICE,
-    &crate::win::d3d12::vtables::ID3D12ROOTSIGNATUREDESERIALIZER,
-    &crate::win::d3d12::vtables::ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
-    &crate::win::d3dcompiler::vtables::ID3DBLOB,
-    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTION,
-    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
-    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
-    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
-    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
-    &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
-    &crate::win::windowscodecs::factory::WIC_UNKNOWN,
-    &crate::win::windowscodecs::palette::IWICPALETTE,
-    &crate::win::windowscodecs::bitmap::IWICBITMAP,
-    &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
-    &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
-    &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
-    &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
-    &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
-    &crate::win::windowscodecs::stream::IWICSTREAM,
-    &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
-    &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
-    &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
-    &crate::win::windowscodecs::names::IENUMSTRING,
-    &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
-    &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
-    &crate::win::dwrite::vtables::IDWRITEFACTORY7,
-    &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
-    &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
-    &crate::win::dwrite::vtables::IDWRITENUMBERSUBSTITUTION,
-    &crate::win::dwrite::vtables::IDWRITEFACTORY_UNKNOWN,
-    &crate::win::dwrite::vtables::IDWRITETEXTFORMAT_UNKNOWN,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTCOLLECTION3,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY2,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTLIST2,
-    &crate::win::dwrite::fontvtables::IDWRITEFONT3,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTFACE7,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTFACEREFERENCE,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTFILE,
-    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER,
-    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
-    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
-    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
-    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT4,
-    &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK1,
-    &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
-];
-
-/// インターフェイスの番号。
-///
-/// # 契約
-/// - 拒む: 表に無いインターフェイスなら `None`
-/// - 後: インターフェイスの表の中の番号 (同じ静的な値かで比べる) @test(the_ddraw_scenario_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn index_of(interface: &'static Interface) -> Option<usize> {
-    INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
+/// 同じ静的な表か。
+impl PartialEq for Interface {
+    fn eq(&self, other: &Self) -> bool {
+        core::ptr::eq(self, other)
+    }
 }
 
-/// 実装した方法。
-///
-/// # 契約
-/// - 拒む: 番号か欄が表の外、または実装していない欄なら `None`
-/// - 後: インターフェイス `interface` の欄 `slot` の実装 @test(the_ddraw_scenario_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
-    match INTERFACES.get(interface)?.slots.get(slot)? {
-        Slot::Api(api) => Some(api),
-        Slot::Missing(_) => None,
+impl Eq for Interface {}
+
+impl Interface {
+    /// 欄 `slot` の実装。欄が表の外か、実装していない欄なら `None`。
+    pub(in crate::win) fn method(&'static self, slot: usize) -> Option<&'static Api> {
+        match self.slots.get(slot)? {
+            Slot::Api(api) => Some(api),
+            Slot::Missing(_) => None,
+        }
     }
 }
 
@@ -292,8 +91,8 @@ const OBJECT: u32 = 16;
 /// ゲストのメモリの COM の領域。
 #[derive(Debug, Default)]
 pub struct Com {
-    /// インターフェイスの番号から、ゲストに置いた仮想関数の表へ。
-    vtables: BTreeMap<usize, u32>,
+    /// ゲストに仮想関数の表を置いたインターフェイスと、その番地。
+    vtables: Vec<(&'static Interface, u32)>,
     /// 空いた区画。
     free: Vec<u32>,
     /// 今の確保の領域の次に使う番地と終わり。
@@ -335,17 +134,16 @@ impl Windows {
     }
 
     /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
-    #[flux_rs::spec(fn(&mut Self, &mut Env, usize) -> Result<Result<u32, Resource>, End>)]
-    fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
-        if let Some(addr) = self.own.ole32.com.vtables.get(&interface) {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, &Interface) -> Result<Result<u32, Resource>, End>)]
+    fn vtable(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
+        if let Some((_, addr)) = self.own.ole32.com.vtables.iter().find(|(placed, _)| *placed == interface) {
             return Ok(Ok(*addr));
         }
-        let spec = INTERFACES.get(interface).ok_or(state("無いインターフェイス"))?;
-        let mut words = Vec::with_capacity(spec.slots.len().saturating_mul(4));
-        for (at, slot) in spec.slots.iter().enumerate() {
+        let mut words = Vec::with_capacity(interface.slots.len().saturating_mul(4));
+        for (at, slot) in interface.slots.iter().enumerate() {
             let target = match slot {
                 Slot::Api(_) => GateTarget::Method(interface, at),
-                Slot::Missing(name) => GateTarget::Missing { module: format!("{}.dll", spec.module.name()), symbol: (*name).to_owned() },
+                Slot::Missing(name) => GateTarget::Missing { module: format!("{}.dll", interface.module.name()), symbol: (*name).to_owned() },
             };
             let gate = self.gate_address(target).ok_or(End::Limit(Resource::Objects))?;
             words.extend_from_slice(&gate.to_le_bytes());
@@ -358,15 +156,14 @@ impl Windows {
         if abi::write_bytes(self.core.process, env, Va::new(addr), &words).or_fault()?.is_err() {
             return Err(state("仮想関数の表を書けない"));
         }
-        self.own.ole32.com.vtables.insert(interface, addr);
+        self.own.ole32.com.vtables.push((interface, addr));
         Ok(Ok(addr))
     }
 
     /// `interface` のオブジェクトの区画を作り、その番地 (ゲストに渡すポインタ) を返す。
     #[flux_rs::spec(fn(&mut Self, &mut Env, &Interface) -> Result<Result<u32, Resource>, End>)]
     pub(crate) fn com_new(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
-        let index = index_of(interface).ok_or(state("表に無いインターフェイス"))?;
-        let vtable = match self.vtable(env, index)? {
+        let vtable = match self.vtable(env, interface)? {
             Ok(vtable) => vtable,
             Err(resource) => return Ok(Err(resource)),
         };
@@ -542,7 +339,200 @@ pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: 
 
 #[cfg(test)]
 mod tests {
-    use super::{INTERFACES, Slot, fits_in};
+    use super::{Interface, Slot, fits_in};
+
+    /// 実装しているインターフェイス。
+    const INTERFACES: &[&Interface] = &[
+        &crate::win::dsound::vtables::IDIRECTSOUND,
+        &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
+        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
+        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
+        &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY,
+        &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
+        &crate::win::dsound::vtables::IDIRECTSOUND8,
+        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER8,
+        &crate::win::ddraw::vtables::IDIRECTDRAW7,
+        &crate::win::ddraw::vtables::IDIRECT3D7,
+        &crate::win::ddraw::vtables::IDIRECT3DDEVICE7,
+        &crate::win::ddraw::vtables::IDIRECT3DVERTEXBUFFER7,
+        &crate::win::ddraw::vtables::IDIRECTDRAW,
+        &crate::win::ddraw::vtables::IDIRECTDRAW4,
+        &crate::win::ddraw::vtables::IDIRECTDRAW2,
+        &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE1,
+        &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE2,
+        &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE3,
+        &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE4,
+        &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
+        &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
+        &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
+        &crate::win::ddraw::vtables::IDIRECT3D,
+        &crate::win::ddraw::vtables::IDIRECT3D2,
+        &crate::win::ddraw::vtables::IDIRECT3D3,
+        &crate::win::ddraw::vtables::IDIRECT3DTEXTURE,
+        &crate::win::ddraw::vtables::IDIRECT3DTEXTURE2,
+        &crate::win::ddraw::vtables::IDIRECTDRAWGAMMACONTROL,
+        &crate::win::dxgi::vtables::IDXGIFACTORY2,
+        &crate::win::dxgi::vtables::IDXGIADAPTER2,
+        &crate::win::dxgi::vtables::IDXGIOUTPUT,
+        &crate::win::dxgi::vtables::IDXGISWAPCHAIN3,
+        &crate::win::dxgi::vtables::IDXGIDEVICE3,
+        &crate::win::dxgi::vtables::IDXGIRESOURCE1,
+        &crate::win::dxgi::vtables::IDXGISURFACE2,
+        &crate::win::d3d11::vtables::ID3D11DEVICECONTEXT2,
+        &crate::win::d3d11::vtables::IUNKNOWN,
+        &crate::win::d3d11::vtables::ID3D11DEVICE3,
+        &crate::win::d3d11::vtables::ID3D11BUFFER,
+        &crate::win::d3d11::vtables::ID3D11TEXTURE1D,
+        &crate::win::d3d11::vtables::ID3D11TEXTURE2D,
+        &crate::win::d3d11::vtables::ID3D11TEXTURE3D,
+        &crate::win::d3d11::vtables::ID3D11SHADERRESOURCEVIEW,
+        &crate::win::d3d11::vtables::ID3D11RENDERTARGETVIEW,
+        &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILVIEW,
+        &crate::win::d3d11::vtables::ID3D11UNORDEREDACCESSVIEW,
+        &crate::win::d3d11::vtables::ID3D11BLENDSTATE1,
+        &crate::win::d3d11::vtables::ID3D11RASTERIZERSTATE1,
+        &crate::win::d3d11::vtables::ID3D11DEPTHSTENCILSTATE,
+        &crate::win::d3d11::vtables::ID3D11SAMPLERSTATE,
+        &crate::win::d3d11::vtables::ID3D11QUERY,
+        &crate::win::d3d11::vtables::ID3D11INPUTLAYOUT,
+        &crate::win::d3d11::vtables::ID3D11VERTEXSHADER,
+        &crate::win::d3d11::vtables::ID3D11PIXELSHADER,
+        &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
+        &crate::win::d3d11::vtables::ID3D10BUFFER,
+        &crate::win::ole32::stream::ISTREAM,
+        &crate::win::shlwapi::memstream::MEMORY_STREAM,
+        &crate::win::ole32::malloc::IMALLOC,
+        &crate::win::ole32::taskbar::ITASKBARLIST4,
+        &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
+        &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
+        &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
+        &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
+        &crate::win::winmm::wasapi::vtables::IMMDEVICEENUMERATOR,
+        &crate::win::winmm::wasapi::vtables::IMMDEVICECOLLECTION,
+        &crate::win::winmm::wasapi::vtables::IMMDEVICE,
+        &crate::win::winmm::wasapi::vtables::IMMENDPOINT,
+        &crate::win::winmm::wasapi::vtables::IPROPERTYSTORE,
+        &crate::win::winmm::wasapi::vtables::IAUDIOCLIENT,
+        &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
+        &crate::win::winmm::wasapi::vtables::IUNKNOWN,
+        &crate::win::oleaut32::picture::IPICTURE,
+        &crate::win::d3d8::vtables::IDIRECT3D8,
+        &crate::win::d3d8::vtables::IDIRECT3DDEVICE8,
+        &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,
+        &crate::win::d3d8::vtables::IDIRECT3DTEXTURE8,
+        &crate::win::d3d8::vtables::IDIRECT3DVOLUMETEXTURE8,
+        &crate::win::d3d8::vtables::IDIRECT3DCUBETEXTURE8,
+        &crate::win::d3d8::vtables::IDIRECT3DVERTEXBUFFER8,
+        &crate::win::d3d8::vtables::IDIRECT3DINDEXBUFFER8,
+        &crate::win::d3d8::vtables::IDIRECT3DSURFACE8,
+        &crate::win::d3d8::vtables::IDIRECT3DVOLUME8,
+        &crate::win::d3d9::vtables::IDIRECT3D9,
+        &crate::win::d3d9::vtables::IDIRECT3DDEVICE9,
+        &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
+        &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
+        &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+        &crate::win::d3d9::vtables::IDIRECT3DINDEXBUFFER9,
+        &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
+        &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
+        &crate::win::d3d9::vtables::IDIRECT3DVERTEXSHADER9,
+        &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
+        &crate::win::d3d9::vtables::IDIRECT3DSWAPCHAIN9,
+        &crate::win::d3d9::vtables::IDIRECT3DQUERY9,
+        &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
+        &crate::win::d2d1::vtables::ID2D1FACTORY2,
+        &crate::win::d2d1::vtables::ID2D1MULTITHREAD,
+        &crate::win::d2d1::vtables::ID2D1RECTANGLEGEOMETRY,
+        &crate::win::d2d1::vtables::ID2D1ROUNDEDRECTANGLEGEOMETRY,
+        &crate::win::d2d1::vtables::ID2D1ELLIPSEGEOMETRY,
+        &crate::win::d2d1::vtables::ID2D1GEOMETRYGROUP,
+        &crate::win::d2d1::vtables::ID2D1TRANSFORMEDGEOMETRY,
+        &crate::win::d2d1::vtables::ID2D1PATHGEOMETRY1,
+        &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,
+        &crate::win::d2d1::vtables::ID2D1STROKESTYLE1,
+        &crate::win::d2d1::vtables::ID2D1DRAWINGSTATEBLOCK1,
+        &crate::win::d2d1::vtables::ID2D1HWNDRENDERTARGET,
+        &crate::win::d2d1::vtables::ID2D1BITMAPRENDERTARGET,
+        &crate::win::d2d1::vtables::ID2D1BITMAP,
+        &crate::win::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
+        &crate::win::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
+        &crate::win::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
+        &crate::win::d2d1::vtables::ID2D1DEVICECONTEXT,
+        &crate::win::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
+        &crate::win::d2d1::vtables::ID2D1DEVICE,
+        &crate::win::dinput8::vtables::IDIRECTINPUT8A,
+        &crate::win::dinput8::vtables::IDIRECTINPUT8W,
+        &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
+        &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8A,
+        &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8W,
+        &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8_UNKNOWN,
+        &crate::win::dinput::vtables::IDIRECTINPUTA,
+        &crate::win::dinput::vtables::IDIRECTINPUTW,
+        &crate::win::dinput::vtables::IDIRECTINPUT_UNKNOWN,
+        &crate::win::dinput::vtables::IDIRECTINPUTDEVICEA,
+        &crate::win::dinput::vtables::IDIRECTINPUTDEVICEW,
+        &crate::win::dinput::vtables::IDIRECTINPUTDEVICE_UNKNOWN,
+        &crate::win::quartz::graph::IGRAPHBUILDER,
+        &crate::win::quartz::graph::IMEDIACONTROL,
+        &crate::win::quartz::graph::IMEDIAEVENT,
+        &crate::win::quartz::graph::IBASICAUDIO,
+        &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
+        &crate::win::d3d12::vtables::ID3D12DEBUG,
+        &crate::win::d3d12::vtables::ID3D12DEBUG1,
+        &crate::win::d3d12::vtables::ID3D12DEBUG2,
+        &crate::win::d3d12::vtables::ID3D12TOOLS,
+        &crate::win::d3d12::vtables::ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
+        &crate::win::d3d12::vtables::ID3D12SDKCONFIGURATION,
+        &crate::win::d3d12::vtables::ID3D12DEVICEFACTORY,
+        &crate::win::d3d12::vtables::ID3D12DEVICECONFIGURATION,
+        &crate::win::d3d12::vtables::ID3D12DEVICE_UNKNOWN,
+        &crate::win::d3d12::vtables::ID3D12DEVICE,
+        &crate::win::d3d12::vtables::ID3D12ROOTSIGNATUREDESERIALIZER,
+        &crate::win::d3d12::vtables::ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
+        &crate::win::d3dcompiler::vtables::ID3DBLOB,
+        &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTION,
+        &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
+        &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
+        &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
+        &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
+        &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
+        &crate::win::windowscodecs::factory::WIC_UNKNOWN,
+        &crate::win::windowscodecs::palette::IWICPALETTE,
+        &crate::win::windowscodecs::bitmap::IWICBITMAP,
+        &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
+        &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
+        &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
+        &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
+        &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
+        &crate::win::windowscodecs::stream::IWICSTREAM,
+        &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
+        &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
+        &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
+        &crate::win::windowscodecs::names::IENUMSTRING,
+        &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
+        &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
+        &crate::win::dwrite::vtables::IDWRITEFACTORY7,
+        &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
+        &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
+        &crate::win::dwrite::vtables::IDWRITENUMBERSUBSTITUTION,
+        &crate::win::dwrite::vtables::IDWRITEFACTORY_UNKNOWN,
+        &crate::win::dwrite::vtables::IDWRITETEXTFORMAT_UNKNOWN,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTCOLLECTION3,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY2,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTLIST2,
+        &crate::win::dwrite::fontvtables::IDWRITEFONT3,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTFACE7,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTFACEREFERENCE,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTFILE,
+        &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER,
+        &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
+        &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
+        &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
+        &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT4,
+        &crate::win::dwrite::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK1,
+        &crate::win::dwrite::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
+    ];
 
     /// 収まるのは、区画があり、次の位置に足しても表せて、終わりを超えないときだけ (ちょうど終わりまでは収まる)。
     #[test]
@@ -552,6 +542,14 @@ mod tests {
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x10), Some((0x100, 0x110, 0x200)));
         assert_eq!(fits_in(Some((0x100, 0x200)), 0x101), None);
         assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 16), None);
+    }
+
+    #[test]
+    fn every_dll_has_functions_or_interfaces() {
+        for &dll in crate::win::api::Dll::ALL {
+            let interfaces = INTERFACES.iter().any(|interface| interface.module == dll);
+            assert!(!crate::leaves::SHELF.tables(dll).is_empty() || interfaces, "{} の関数もインターフェイスも表に無い", dll.name());
+        }
     }
 
     /// インターフェイスと方法の宣言を SDK の順に写したゲストのヘッダ。
@@ -587,7 +585,7 @@ mod tests {
     /// 仮想関数の表の並びは SDK の宣言の順と同じ。ずれると、ゲストの呼んだ方法と違う方法が動く。
     #[test]
     fn com_vtables() {
-        let slots = |interface: &super::Interface| -> Vec<String> {
+        let slots = |interface: &Interface| -> Vec<String> {
             interface.slots.iter().map(|slot| match slot { Slot::Api(api) => api.name, Slot::Missing(name) => name }).map(|name| normal(name.split_once("::").unwrap().1)).collect()
         };
         let tables: Vec<(&str, Vec<String>)> = INTERFACES.iter().map(|interface| (interface.name, slots(interface))).collect();

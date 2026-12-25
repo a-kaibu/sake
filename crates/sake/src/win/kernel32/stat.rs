@@ -1,4 +1,4 @@
-//! ファイルの情報 (kernel32 の `GetFileAttributesExW`・`GetFileInformationByHandle`・`GetFileTime`)。
+//! ファイルの情報 (kernel32 の `GetFileAttributesExW`・`GetFileInformationByHandle`・`GetFileTime`・`SetFileTime`)。
 //!
 //! 時刻とファイルの番号は [`crate::svc::stamps`] が実行の間だけ覚える。属性は GetFileAttributes と同じ
 //! ([`crate::win::kernel32::folders`])、長さは開いたハンドルの全てで共有する長さ。成功は最後のエラーを変えず、失敗は何も書かない
@@ -6,8 +6,9 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::svc::stamps::Stamp;
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::svc::stamps::{Stamp, Wish, Wishes};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::Kernel32Case;
 use crate::win::args::Number;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -15,14 +16,16 @@ use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::{Chars, file_bits};
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
+use crate::win::kernel32::notify::refuse_watched;
 use crate::win::kernel32::seek::{Target, split, target};
 use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetFileAttributesExW", get_file_attributes_ex_w),
     api!(Kernel32, "GetFileInformationByHandle", get_file_information_by_handle),
     api!(Kernel32, "GetFileTime", get_file_time),
+    api!(Kernel32, "SetFileTime", set_file_time),
 ];
 
 /// GetFileExInfoStandard。
@@ -68,7 +71,7 @@ pub(super) fn file_time(ctx: &mut Ctx<'_, '_, Kernel32>) -> u64 {
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
 fn times(stamp: Stamp) -> [u32; 6] {
-    let [(a, b), (c, d), (e, f)] = [stamp.created, stamp.accessed(), stamp.written].map(split);
+    let [(a, b), (c, d), (e, f)] = [stamp.created, stamp.accessed, stamp.written].map(split);
     [a, b, c, d, e, f]
 }
 
@@ -185,7 +188,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, no_de
     let attributes = file_bits(files.marks(&path));
     let now = file_time(ctx);
     let stamp = ctx.parts().1.files.stamps().of(&path, now);
-    Ok(Ok(Opened { fields: handle_information(attributes, stamp, len), times: [stamp.created, stamp.accessed(), stamp.written] }))
+    Ok(Ok(Opened { fields: handle_information(attributes, stamp, len), times: [stamp.created, stamp.accessed, stamp.written] }))
 }
 
 /// # 契約
@@ -227,6 +230,59 @@ fn get_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, wr
             return Ok(reply);
         }
     }
+    Ok(Reply::Return(TRUE))
+}
+
+/// SetFileTime に渡した時刻 `time` の求め。
+///
+/// # 契約
+/// - 拒む: 全てのビットが立つ値を除く負の値 (Windows で測っていない) は `UnmeasuredFileTime`
+/// - 後: 0 は何もしない、全てのビットが立つ値は動かさない、他はその時刻にする @kani(file_time_wishes) @test(sake::guests timekeep::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 時刻はどの値でも (分けるだけ)
+#[flux_rs::spec(fn(u64) -> Result<Wish, Kernel32Case>)]
+const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
+    match time {
+        0 => Ok(Wish::Leave),
+        u64::MAX => Ok(Wish::Pin),
+        _ if time >> 63 != 0 => Err(Kernel32Case::UnmeasuredFileTime),
+        _ => Ok(Wish::Set(time)),
+    }
+}
+
+/// `SetFileTime(ハンドル, 作った時刻, 触れた時刻, 書いた時刻)`。
+///
+/// # 契約
+/// - 拒む: [`target`] と [`wish`] の拒むもの、パイプの端と NUL、ディレクトリの変化の通知があること (伝わる変化を測っていない)
+/// - 後: 書くために開いたファイルなら、NULL でも 0 でもない時刻を決めて TRUE (最後のエラーは変えない)。決めた触れた時刻と書いた時刻は、そのハンドルで書いても動かない。書けないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests timekeep::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va)) -> Result<Reply, End>)]
+fn set_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, created, accessed, written): (Handle, Va, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "SetFileTime";
+    let mut asked = [Wish::Leave; 3];
+    for (wanted, at) in asked.iter_mut().zip([created, accessed, written]) {
+        if at.get() != 0 {
+            match ctx.read_or_raise::<[u8; 8]>(at)? {
+                Ok(time) => *wanted = wish(u64::from_le_bytes(time)).map_err(|case| unsupported(API, case))?,
+                Err(reply) => return Ok(reply),
+            }
+        }
+    }
+    let [created, accessed, written] = asked;
+    let key = match target(ctx, API, handle.0)? {
+        Target::File(key) => key,
+        Target::Pipe(_) | Target::Null => return Err(unsupported(API, Kernel32Case::SetTimeOtherHandle)),
+        Target::Fail(error) => return ctx.fail(error, FALSE),
+    };
+    if !ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.writable() {
+        return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+    }
+    refuse_watched(ctx, API, Kernel32Case::SetTimeWatched)?;
+    let now = file_time(ctx);
+    ctx.parts().1.files.set_times(key, Wishes { created, accessed, written }, now);
     Ok(Reply::Return(TRUE))
 }
 

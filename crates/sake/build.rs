@@ -29,6 +29,8 @@
 //! GDI+ の行を区切る文字の種類の表 (`OUT_DIR/runs_table.rs`) は guest/gdiprun.golden から作る (build/runs.rs)。
 //! GDI+ の文字の濃さの表 (`OUT_DIR/shading_table.rs`) はコントラストから計算する (build/shading.rs)。重なる字の三色の濃さの組の表 (`OUT_DIR/joined_table.rs`) は標本の組から数える (build/joined.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
+//! 系のビットマップ OBM_CHECKBOXES の表 (`OUT_DIR/checkboxes_table.rs`) も guest/wizfont.ja-golden から、ビットマップの書体の寸法の表 (`OUT_DIR/raster_table.rs`)
+//! と DrawTextW の制御文字の幅の表 (`OUT_DIR/control_table.rs`) も guest/wiztext.ja-golden から作る (build/wizfont.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
@@ -116,6 +118,8 @@ mod joined;
 mod shading;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/wizfont.rs"]
+mod wizfont;
 #[path = "build/wic.rs"]
 mod wic;
 #[path = "build/stretch.rs"]
@@ -348,6 +352,38 @@ fn locale_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 6], Box<dyn Error
     Ok([localesex, localealt, localedef, numbered, ids, forms])
 }
 
+/// 書体のつなぎの表を guest/linkdraw.ja-golden とコードページの golden `measured` から書き、golden のパスを返す。
+fn linked_table(guest: &Path, out: &Path, measured: &str) -> Result<PathBuf, Box<dyn Error>> {
+    let golden = guest.join("linkdraw.ja-golden");
+    println!("cargo:rerun-if-changed={}", golden.display());
+    let linked = wizfont::linked(&fs::read_to_string(&golden)?, measured).map_err(|error| format!("{}: {error}", golden.display()))?;
+    fs::write(out.join("linked_table.rs"), literal::readable(&linked))?;
+    Ok(golden)
+}
+
+/// 読んだファイル `files` の (`root` からの名前, パス) の一覧を名前の順に返し、中身の印 (環境変数 `SAKE_BUILD`) と一覧 (`OUT_DIR/build-files.txt`) を書く。
+fn stamp(root: &Path, out: &Path, files: Vec<PathBuf>) -> Result<Vec<(String, PathBuf)>, Box<dyn Error>> {
+    let mut named = Vec::with_capacity(files.len());
+    for path in files {
+        let relative = path.strip_prefix(root)?.to_str().ok_or("UTF-8 でないパス")?.replace('\\', "/");
+        named.push((relative, path));
+    }
+    named.sort();
+    let mut hash = Sha256::new();
+    for (relative, path) in &named {
+        let bytes = fs::read(path)?;
+        hash.update(relative.as_bytes());
+        hash.update([0]);
+        hash.update(u64::try_from(bytes.len())?.to_le_bytes());
+        hash.update(&bytes);
+    }
+    let hex: String = hash.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
+    println!("cargo:rustc-env=SAKE_BUILD={hex}");
+    let listed: String = named.iter().flat_map(|(relative, _)| [relative.as_str(), "\n"]).collect();
+    fs::write(out.join("build-files.txt"), listed)?;
+    Ok(named)
+}
+
 /// Direct3D 9 の能力の表と、状態のブロックの覚える番号の表。読んだ golden を返す
 fn d3d9_tables(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     let blocks = guest.join("d3d9block.golden");
@@ -384,15 +420,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::device_caps(&fs::read_to_string(&devcaps)?, &fs::read_to_string(&dibcaps)?).map_err(|error| format!("{}: {error}", devcaps.display()))?;
     fs::write(out.join("devcaps_table.rs"), literal::readable(&table))?;
     let palette = guest.join("palette.golden");
-    let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
-    fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
+    emit(&out, &palette, "palette_table.rs", indexed::default_palette)?;
     letter_tables(&guest, &out)?;
     let stock = guest.join("stock.golden");
-    let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
-    fs::write(out.join("stock_table.rs"), literal::readable(&table))?;
+    emit(&out, &stock, "stock_table.rs", indexed::stock_objects)?;
     let icons = guest.join("icons.golden");
-    let table = indexed::system_icons(&fs::read_to_string(&icons)?).map_err(|error| format!("{}: {error}", icons.display()))?;
-    fs::write(out.join("icons_table.rs"), literal::readable(&table))?;
+    emit(&out, &icons, "icons_table.rs", indexed::system_icons)?;
     let parameters = guest.join("spi.golden");
     spi_table(&guest, &out, &parameters)?;
     let ctype = guest.join("ctype.golden");
@@ -403,8 +436,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let oemchar = guest.join("oemchar.golden");
     emit(&out, &oemchar, "oem_table.rs", oem::generate)?;
     let dcstate = guest.join("dcstate.golden");
-    let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
-    fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
+    emit(&out, &dcstate, "syscolor_table.rs", indexed::system_colors)?;
     let [fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw] = fontlist_tables(&guest, &out)?;
     let gdiplist = guest.join("gdiplist.golden");
     emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, &families::WESTERN))?;
@@ -412,6 +444,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dwfonts = dwfonts_table(&guest, &out)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
+    let wizfont_golden = guest.join("wizfont.ja-golden");
+    emit(&out, &wizfont_golden, "checkboxes_table.rs", wizfont::check_boxes)?;
+    let wiztext_golden = guest.join("wiztext.ja-golden");
+    emit(&out, &wiztext_golden, "raster_table.rs", wizfont::raster)?;
+    emit(&out, &wiztext_golden, "control_table.rs", wizfont::controls)?;
+    let linkdraw_golden = linked_table(&guest, &out, &measured)?;
     let dxsound = guest.join("dxsound.golden");
     emit(&out, &dxsound, "acm_table.rs", acm::generate)?;
     let dxfont = dxfont_tables(&guest, &out)?;
@@ -420,7 +458,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
     let d3d9state = guest.join("d3d9state.golden");
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
-    let mut files = vec![d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), guest.join("bestfit.golden")];
+    let mut files = vec![wizfont_golden, wiztext_golden, linkdraw_golden, d3d8state, d3d9state, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, fontfamw, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(keyboard_tables(&guest, &out)?);
     files.extend(locale_tables(&guest, &out)?);
@@ -448,24 +486,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         walk(&dir.join("src"), &mut files)?;
         walk(&dir.join("build"), &mut files)?;
     }
-    let mut named = Vec::with_capacity(files.len());
-    for path in files {
-        let relative = path.strip_prefix(root)?.to_str().ok_or("UTF-8 でないパス")?.replace('\\', "/");
-        named.push((relative, path));
-    }
-    named.sort();
-    let mut hash = Sha256::new();
-    for (relative, path) in &named {
-        let bytes = fs::read(path)?;
-        hash.update(relative.as_bytes());
-        hash.update([0]);
-        hash.update(u64::try_from(bytes.len())?.to_le_bytes());
-        hash.update(&bytes);
-    }
-    let hex: String = hash.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
-    println!("cargo:rustc-env=SAKE_BUILD={hex}");
-    let listed: String = named.iter().flat_map(|(relative, _)| [relative.as_str(), "\n"]).collect();
-    fs::write(out.join("build-files.txt"), listed)?;
+    let named = stamp(root, &out, files)?;
     // 読んだファイルが変われば作り直す (ディレクトリは足したファイルも見る)。
     for dir in [&crates, &guest.join("crt")] {
         println!("cargo:rerun-if-changed={}", dir.display());

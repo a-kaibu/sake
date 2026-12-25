@@ -174,7 +174,7 @@ fn is_sized_popup(window: &Window) -> bool {
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(super) fn revealable(screen: Rect, window: &Window, kept: u32) -> bool {
-    !window.visible && window.caption_icons_asked && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::win::user32::api::WS_VISIBLE
+    !window.visible && window.icons.asked() && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::win::user32::api::WS_VISIBLE
 }
 
 /// SetWindowPos の形 `shape` の列を始める (`rect` は渡した左、上、幅、高さ)。
@@ -198,7 +198,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
         _ => Activity::Other,
     };
     let window = ctx.dll().window(handle.0).ok_or(crate::win::state("置くウィンドウが無い"))?;
-    let asked = window.caption_icons_asked;
+    let asked = window.icons.asked();
     let (now, client) = (window.window, window.client);
     let [left, top, cx, cy] = rect;
     let (dx, dy) = (left.wrapping_sub(now.left), top.wrapping_sub(now.top));

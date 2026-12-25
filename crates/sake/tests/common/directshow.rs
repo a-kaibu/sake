@@ -1,6 +1,6 @@
 //! DirectShow (quartz.dll) のゲストを、日本語版 Windows 実機の出力と比べる試験。
 
-use super::listed::matches_japanese_windows;
+use super::japanese::matches_japanese_windows;
 
 /// `guest/dsalloc.c` (DirectShow のメモリの割り当て役と、RenderFile の名前) は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]

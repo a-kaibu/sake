@@ -22,7 +22,7 @@ use crate::end::End;
 use crate::host::{Create, OpenHow, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::Share;
-use crate::svc::stamps::Entry;
+use crate::svc::stamps::{Entry, Pinned};
 use crate::win::ctx::Ctx;
 use crate::svc::watches::Kinds;
 use crate::win::kernel32::{Kernel32, notify};
@@ -274,7 +274,7 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
         let now = file_time(ctx);
         let stamps = ctx.parts().1.files.stamps();
         if opened.existed {
-            stamps.wrote(&folded, now);
+            stamps.wrote(&folded, now, Pinned::default());
         } else {
             stamps.born(folded.clone(), Entry::File, now);
         }

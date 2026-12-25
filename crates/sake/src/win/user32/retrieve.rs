@@ -285,7 +285,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 ///
 /// # 契約
 /// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
-/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
+/// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::wizard wizpaint_matches_japanese_windows)
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let user = ctx.dll();
     let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {

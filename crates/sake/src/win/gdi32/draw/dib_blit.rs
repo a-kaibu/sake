@@ -9,6 +9,7 @@ use super::*;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+use crate::win::gdi32::surface::Band;
 use crate::win::gdi32::api::{BI_RGB, header_word};
 
 /// DIB のメモリ `bits` の `row` 行目から `count` 行 (一行は `row_bytes` バイト) を一度に読む。
@@ -32,7 +33,7 @@ pub(super) fn dib_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32,
 /// 上から並ぶ DIB は画像の上)。
 ///
 /// # 契約
-/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、[`Conversion::row`] と `pattern` の拒むものは `End`
+/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、[`read_source`] の拒む形、読めない画素、転送元の行の外の画素、白黒と色の混ざった転送、4 より大きい伸縮の形、[`Conversion::row`] と `pattern` の拒むものは `End`
 /// - 後: 画素を転送先の形式の値 ([`Conversion`]) にしてから写し、転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功 @test(sake::guests gdistretch::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
@@ -48,9 +49,8 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
         return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
     }
-    // 見出しを読む。
-    let (src_width, src_height) = read_dib_header(ctx, API, info.get(), usage.0)?;
-    let image_height = src_height.unsigned_abs();
+    let source = read_source(ctx, API, info.get(), usage.0)?;
+    let image_height = source.layout.height();
     let success = image_height;
     // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
     if width.0 <= 0 || height.0 <= 0 {
@@ -64,38 +64,27 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     if mode > 4 {
         return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }
-    // 転送元の画素を上の行から並べて読む (走査線はメモリの先頭の行から数える)。
-    // 大きさも位置もゲストの渡す値なので、32 ビットのメモリに収まらない組は読めない画素になる。
-    let unreadable = || unsupported(API, Gdi32Case::UnreadablePixels);
-    let row_bytes = src_width.checked_mul(4).ok_or_else(unreadable)?;
-    let first = i64::from(ys.0);
-    // 上から並ぶ DIB は、ys も上から数える (guest/ddbtops.golden の dibits)。
-    let top_down = src_height < 0;
-    let place = |value: i64| u32::try_from(value).map_err(|_| unreadable());
-    let bytes = dib_rows(ctx, API, bits.get(), place(first)?, (place(sh)?, row_bytes))?;
-    let column = |value: Option<i64>| value.and_then(|value| usize::try_from(value).ok()).ok_or_else(unreadable);
-    let left = i64::from(xs.0);
-    let columns = column(Some(left))?..column(left.checked_add(sw))?;
-    if columns.end > crate::guest::host_len(src_width) {
-        return Err(unreadable());
-    }
     let placing = Placing::between((width.0.cast_unsigned(), height.0.cast_unsigned()), (swidth.0.cast_unsigned(), sheight.0.cast_unsigned()));
-    let mut conversion = Conversion::of_memory(API, (Depth::Rgb32, &[]), (target.pixels.layout().depth(), target.pixels.palette()), placing);
-    let mut row = Vec::with_capacity(columns.len());
-    let mut pixels = Vec::with_capacity(columns.len().saturating_mul(column(Some(sh))?));
+    let (xs, ys, swidth, sheight) = (xs.0.cast_unsigned(), ys.0.cast_unsigned(), swidth.0.cast_unsigned(), sheight.0.cast_unsigned());
+    // 転送元の画素を上の行から並べて読む (走査線はメモリの先頭の行から数えるので、上から並ぶ DIB は ys も上から数える。guest/ddbtops.golden の dibits)。
+    let (span, mut conversion) = source.reader(API, &target.pixels, placing)?;
+    let columns = xs.checked_add(swidth).map(|end| xs..end).ok_or(unsupported(API, Gdi32Case::BltOutsideSourceBitmap))?;
+    if ys.checked_add(sheight).is_none_or(|end| end > image_height) {
+        return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
+    }
+    let row_bytes = source.layout.stride();
+    let bytes = dib_rows(ctx, API, bits.get(), ys, (sheight, row_bytes))?;
+    let (mut raws, mut pixels) = (Vec::new(), Vec::new());
     let mut add = |line: &[u8]| -> Result<(), End> {
-        let quads = line.as_chunks::<4>().0.get(columns.clone()).ok_or_else(unreadable)?;
-        let raws = quads.iter().map(|quad| u32::from_le_bytes(*quad));
+        span.read_row(line, 0, columns.clone(), &mut raws).ok_or(unsupported(API, Gdi32Case::BltOutsideSourceBitmap))?;
         if conversion.keeps(Mix::Same) {
-            pixels.extend(raws);
+            pixels.extend_from_slice(&raws);
             return Ok(());
         }
-        row.clear();
-        row.extend(raws);
-        conversion.row(&row, &mut pixels)
+        conversion.row(&raws, &mut pixels)
     };
     let lines = bytes.chunks_exact(crate::guest::host_len(row_bytes).max(1));
-    if top_down { lines.into_iter().try_for_each(&mut add)? } else { lines.rev().try_for_each(&mut add)? }
+    if source.layout.top_down() { lines.into_iter().try_for_each(&mut add)? } else { lines.rev().try_for_each(&mut add)? }
     // 転送先の矩形とパターン。
     let code = rop_code(rop.0);
     let (dx, dy) = target.dc.shift(API)?.point(x.0, y.0);
@@ -138,8 +127,7 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
     if width.0 == 0 || height.0 == 0 {
         return Ok(Reply::Return(scan.answer));
     }
-    let span = source.layout.span(0, 0, source.layout.width()).ok_or(state("転送元の行"))?;
-    let mut conversion = Conversion::of_memory(API, (source.layout.depth(), &source.palette), (target.pixels.layout().depth(), target.pixels.palette()), Placing::Copied);
+    let (span, mut conversion) = source.reader(API, &target.pixels, Placing::Copied)?;
     let (mut raws, mut values) = (Vec::new(), Vec::new());
     let (dx, dy) = target.dc.shift(API)?.point(x.0, y.0);
     let flipped = source.layout.top_down();
@@ -206,7 +194,7 @@ pub(super) fn buffer_row(scanline: u32, (start, lines): (u32, u32), flipped: boo
     if flipped { lines.checked_sub(1)?.checked_sub(row) } else { Some(row) }
 }
 
-/// メモリの DIB (SetDIBitsToDevice の転送元) の並びと色表。
+/// メモリの DIB (SetDIBitsToDevice と StretchDIBits の転送元) の並びと色表。
 struct SourceDib {
     /// 幅・高さ・形式と行の幅。
     layout: Layout,
@@ -214,7 +202,20 @@ struct SourceDib {
     palette: Vec<Quad>,
 }
 
-/// SetDIBitsToDevice の転送元の見出しと色表を読む。
+impl SourceDib {
+    /// 転送元の一行の全体を読む帯と、転送先 `target` の値への変換。
+    ///
+    /// # 契約
+    /// - 拒む: 幅 0 の転送元なら内部の不変条件の違反
+    /// - 後: 行の全体の帯と、色表の外の番号を黒にする変換 @test(sake::guests dibdevice::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &str, &Pixels, Placing) -> Result<(Band, Conversion), End>)]
+    fn reader<'a>(&'a self, api: &'static str, target: &'a Pixels, placing: Placing) -> Result<(Band, Conversion<'a>), End> {
+        let span = self.layout.span(0, 0, self.layout.width()).ok_or(state("転送元の行"))?;
+        Ok((span, Conversion::of_memory(api, (self.layout.depth(), &self.palette), (target.layout().depth(), target.palette()), placing)))
+    }
+}
+
+/// SetDIBitsToDevice と StretchDIBits の転送元の見出しと色表を読む。
 ///
 /// # 契約
 /// - 拒む: 読めない、BITMAPINFOHEADER 以外、BI_RGB 以外の圧縮、8・24・32 以外のビット数、DIB_PAL_COLORS、並びを作れない大きさ、ビット数より多い色なら `End`
@@ -259,22 +260,3 @@ fn read_source(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: 
 const INFO_HEADER: usize = 40;
 /// 8 ビットの DIB の色表の色の数。
 const FULL_TABLE: u32 = 256;
-
-/// DIB の見出しを読んで検査する (32 ビットの BI_RGB の BITMAPINFOHEADER)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<(u32, i32), End>)]
-pub(super) fn read_dib_header(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), 40).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-    let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
-    if usize::try_from(word(0)) != Ok(40) {
-        return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
-    }
-    let depth = word(12) >> 16;
-    let compression = word(16);
-    if depth != 32 || compression != 0 {
-        return Err(unsupported(api, Gdi32Case::Other32BitCompression));
-    }
-    if usage != 0 {
-        return Err(unsupported(api, Gdi32Case::DibPalColors));
-    }
-    Ok((word(4), word(8).cast_signed()))
-}

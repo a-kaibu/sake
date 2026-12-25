@@ -26,8 +26,9 @@ pub(in crate::win::user32) fn window(window: Rect, ex_style: u32, family: Family
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: crate::text::Wide::default(), user_data: 0,
         extra: Box::default(), life: Life::Alive, visible: false, update: crate::win::user32::update::Update::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
-        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, scroll: None, title_icons: crate::win::user32::title_icons::TitleIcons::default(), system_menu: None,
-        shutdown_reason: false, family, children, role: Role::Guest,
+        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, icons: super::super::caption::Icons::default(), ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, scroll: None, system_menu: None,
+        shutdown_reason: false,
+        cues_hidden: false, family, children, role: Role::Guest,
     }
 }
 
@@ -273,9 +274,9 @@ fn a_made_icon_is_known_while_its_window_lives() {
     let mut user = User::new(crate::run::Screen::Xga);
     let made = user.cursors.make_icon().unwrap();
     let mut owner = window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new());
-    owner.title_icons = owner.title_icons.with_made(made.0);
+    owner.icons = owner.icons.made(core::num::NonZeroU32::new(made.0).unwrap());
     user.windows.insert(Hwnd(2), owner);
-    let known = |user: &User, handle| crate::win::user32::title_icons::made(user, handle);
+    let known = |user: &User, handle| crate::win::user32::caption::made(user, handle);
     assert!(known(&user, made) && !known(&user, crate::win::user32::cursor::Hcursor(0)));
     user.windows.remove(&Hwnd(2));
     assert!(!known(&user, made));

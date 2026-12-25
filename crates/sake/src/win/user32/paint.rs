@@ -667,7 +667,7 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
     }
     let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     let rect = window.window;
-    if own && let super::Family::Child { parent, .. } = window.family && window.role == super::Role::Guest {
+    if own && let super::Family::Child { parent, .. } = window.family && window.role.guest_class() {
         let under = ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?;
         if !under.release(rect) {
             return Err(unsupported(API, User32Case::UpdateChildOverParent));

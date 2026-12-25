@@ -46,7 +46,7 @@ impl Focus {
 ///
 /// # 契約
 /// - 拒む: 入力文脈を外したウィンドウへの別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT (最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前、他のアプリが前面なら後に 0 にする。guest/childnest.ja-golden・dlgspy.golden と childnest.golden・ctlpaint.golden)、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、見えていれば入力文脈の状態の窓を開いたことにし ([`crate::win::user32::Window::ime_status_open`])、最初のダイアログの準備を済ませ ([`crate::win::user32::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`crate::win::user32::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT (最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前、他のアプリが前面なら後に 0 にする。guest/childnest.ja-golden・dlgspy.golden と childnest.golden・ctlpaint.golden)、次のウィンドウへ WM_IME_SETCONTEXT と、受け継いだ入力欄なら [`crate::win::user32::derived::asked`] の問いと、WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、版 6 のクラスの問いにフォーカスを覚えさせ ([`crate::win::user32::derived::Queries::focus`])、見えていれば入力文脈の状態の窓を開いたことにし ([`crate::win::user32::Window::ime_status_open`])、最初のダイアログの準備を済ませ ([`crate::win::user32::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`crate::win::user32::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -66,18 +66,22 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             let left = Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0));
             // 最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前に、他のアプリが前面なら後に 0 になる。
             let [first, second] = if ctx.dll().desktop.activation.behind() { [left, Step::Succeed] } else { [Step::Succeed, left] };
-            Ok(vec![
+            let mut steps = vec![
                 first,
                 second,
                 Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
                 Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
-                Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)),
-            ])
+            ];
+            steps.extend(crate::win::user32::derived::asked(ctx.dll(), hwnd));
+            steps.push(Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)));
+            Ok(steps)
         }
         None => {
             let queue = super::super::msg::queue(ctx.dll_mut(), thread)?;
             queue.focus = Focus(Some(hwnd));
             queue.ime_started = true;
+            let queries = &mut ctx.dll_mut().local.class_queries;
+            *queries = queries.focus();
             ctx.dll_mut().local.metrics.focused();
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.ime_status_open = window.visible;

@@ -20,6 +20,19 @@ pub(in crate::win::gdi32) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
     [a, b, c, d, e, f, g, h]
 }
 
+/// GetWindowOrgEx の書く原点: DC の原点 `origin` (DC でなければ `None`) と、POINT の番地 `out` から。
+///
+/// # 契約
+/// - 拒む: DC でないか番地が NULL なら `None`
+/// - 後: 他はその原点 @kani(gdi_window_origin)
+///
+/// 篩型で絞らない: 番地はどの値でも (NULL かを見るだけ)
+#[must_use]
+#[flux_rs::spec(fn(Option<(i32, i32)>, u32) -> Option<(i32, i32)>)]
+pub(in crate::win::gdi32) const fn written_origin(origin: Option<(i32, i32)>, out: u32) -> Option<(i32, i32)> {
+    if out == 0 { None } else { origin }
+}
+
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
 pub(super) fn clip_rect(shift: Shift, [x0, y0, x1, y1]: [i32; 4]) -> Area {
     let [(x0, y0), (x1, y1)] = shift.points([(x0, y0), (x1, y1)]);
@@ -122,7 +135,7 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
     Ok(Reply::Return(code))
 }
 
-/// gdi32 の GetClipBox: clip の領域と面の全体の重なりを囲む矩形を返す (実機で測った規則)。
+/// gdi32 の GetClipBox: clip の領域と面の全体の重なりを囲む矩形を、DC の論理の座標で返す (実機で測った規則)。
 ///
 /// # 契約
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`

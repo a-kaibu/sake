@@ -1,6 +1,6 @@
 //! 子のウィンドウの純粋な規則の証明。
 
-use super::{Drawing, Edge, insets, notify, placed, reorder_edge, told};
+use super::{Drawing, insets, notify, placed, told};
 use crate::win::user32::{Family, Hwnd};
 use crate::win::cases::User32Case;
 use crate::win::user32::frame::Insets;
@@ -10,7 +10,7 @@ use crate::win::user32::frame::Insets;
 #[kani::unwind(1)]
 fn user_child_insets() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
-    let measured = style & 0xE1FE_0000 == 0x4000_0000 && ex_style & 0xFFFE_FDDB == 0;
+    let measured = style & 0xE1CE_0000 == 0x4000_0000 && (style & 0x1000_0000 == 0 || style & 0x0030_0000 == 0) && ex_style & 0xFFFE_FDDB == 0;
     match insets(style, ex_style) {
         Ok(Insets { border, top, edge }) => {
             assert!(measured);
@@ -55,18 +55,6 @@ fn user_child_notify() {
     let word = notify(event, id);
     assert_eq!(word & 0xFFFF, event & 0xFFFF);
     assert_eq!(word >> 16, id & 0xFFFF);
-}
-
-/// 端へ動かすのは、旗が 0x13 で後ろの窓が HWND_TOP か HWND_BOTTOM のときだけ。任意の後ろの窓と旗。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_child_reorder_edge() {
-    let (after, flags): (u32, u32) = (kani::any(), kani::any());
-    match reorder_edge(after, flags) {
-        Some(Edge::Top) => assert!(after == 0 && flags == 0x13),
-        Some(Edge::Bottom) => assert!(after == 1 && flags == 0x13),
-        None => assert!(flags != 0x13 || after > 1),
-    }
 }
 
 /// 作成と破棄の知らせは子の親だけに届き、親の無いウィンドウと WS_EX_NOPARENTNOTIFY の子は知らせない。任意の番号と拡張の様式。

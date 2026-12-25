@@ -10,6 +10,7 @@ mod propvariant;
 pub(in crate::win) mod shared;
 pub(in crate::win) mod flow;
 pub(super) mod stream;
+pub(super) mod taskbar;
 pub(super) mod guidtext;
 mod needs;
 pub mod wmi;
@@ -24,6 +25,8 @@ pub struct Ole32 {
     pub(in crate::win) co_init: coinit::Com,
     /// HGLOBAL の上の流れ。
     pub(in crate::win) streams: flow::Streams,
+    /// 作ったタスクバーの一覧。
+    taskbars: taskbar::Lists,
     /// COM のオブジェクトの領域。
     pub(in crate::win) com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。
@@ -34,7 +37,7 @@ pub struct Ole32 {
     classes_opened: bool,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Ole32`] の [`crate::win::api::Dll::tables`])。win/ole32/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &activate::APIS,
     &clsid::APIS,

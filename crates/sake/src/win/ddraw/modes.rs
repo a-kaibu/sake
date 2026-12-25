@@ -1,11 +1,12 @@
 //! 参照機の表示モードの表と、IDirectDraw の EnumDisplayModes の列挙。
 
+use crate::win::series::{self, OnZero};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::args::{ComObject, Flags, Param};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::Arg;
 use crate::win::cases::DdrawCase;
 use crate::win::ctx::Ctx;
 use super::Ddraw;
@@ -88,17 +89,6 @@ impl Refresh {
     }
 }
 
-/// 列挙の全ての呼び返しに同じもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Listing {
-    /// リフレッシュレートの渡し方。
-    refresh: Refresh,
-    /// 絞り込む幅と高さ (絞り込まなければ `None`)。
-    size: Option<(u32, u32)>,
-    /// 記述の形。
-    form: DescForm,
-}
-
 /// `next` 番目に渡すモードの幅・高さ・深さとレート。
 ///
 /// # 契約
@@ -131,23 +121,26 @@ pub(super) fn next_mode(refresh: Refresh, size: Option<(u32, u32)>, from: usize)
     }
 }
 
-/// モードをひとつ列挙して呼び返しを呼ぶ。
+/// 呼び返しに渡すモードの列: 絞り込み `size` に合うモードの、形 `form` の記述を、[`DescForm::frame`] の分だけ深い所で渡す。
+///
+/// Windows 実機 (808 の guest/ddstack.c、2026-12-22) の ddraw は、モードを読む大きな構造をスタックで消してから呼び返すので、入口の下の 0x30 から
+/// 0xD4 に 0 が残る。体験版 4025 の呼び返しは、そこに置いた DEVMODEA の dmSize を書かずに ChangeDisplaySettingsA へ渡す。
 ///
 /// # 契約
 /// - 拒む: 記述を組めなければ `End`
-/// - 後: 番号から先の、絞り込みに合う最初のモードの記述で、[`DescForm::frame`] の分だけ深い所の呼び返しを呼び、続きは次の番号。無ければ DD_OK @test(sake::guests ddvideo::the_default_host_matches_windows) @test(sake::guests ddenum::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 後: 番号の順の、絞り込みに合うモードごとの引数 @test(sake::guests ddvideo::the_default_host_matches_windows) @test(sake::guests ddenum::the_default_host_matches_windows) @test(sake::guests ddstack::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-fn call_mode(next: usize, listing: Listing, target: u32, context: u32) -> Result<Reply, End> {
-    let Some((at, (mode, rate))) = next_mode(listing.refresh, listing.size, next) else {
-        return Ok(Reply::Return(DD_OK));
-    };
-    // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。レートがあれば旗は同じまま欄だけが入る。
-    let desc = mode_desc(mode, rate, listing.form)?;
-    let args = vec![Arg::Frame(listing.form.frame()), Arg::Block(desc), Arg::Value(context)];
-    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, context, next: at.wrapping_add(1), listing } }))
+fn mode_calls(refresh: Refresh, size: Option<(u32, u32)>, form: DescForm, context: u32) -> Result<Vec<Vec<Arg>>, End> {
+    let mut calls = Vec::new();
+    let mut from = 0usize;
+    while let Some((at, (mode, rate))) = next_mode(refresh, size, from) {
+        // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。レートがあれば旗は同じまま欄だけが入る。
+        let desc = mode_desc(mode, rate, form)?;
+        calls.push(vec![Arg::Frame(form.frame()), Arg::Cleared { far: 0xD4, near: 0x2C }, Arg::Block(desc), Arg::Value(context)]);
+        from = at.wrapping_add(1);
+    }
+    Ok(calls)
 }
 
 /// 絞り込みの記述 `desc` (0 なら無し) の幅と高さ。
@@ -196,22 +189,10 @@ pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, des
         return Err(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter));
     }
     match mode_filter(ctx, desc.get())? {
-        Ok(size) => call_mode(0, Listing { refresh, size, form: version.surface().form() }, target.get(), context.0),
+        // 実機は呼び返しの答えに関わらず最後まで列挙する。
+        Ok(size) => Ok(series::each(target, mode_calls(refresh, size, version.surface().form(), context.0)?, OnZero::Continue, DD_OK)),
         Err(reply) => Ok(reply),
     }
-}
-
-/// 呼び返しが戻った後。実機は結果に関わらず最後まで列挙する。
-///
-/// # 契約
-/// - 拒む: [`call_mode`] の失敗
-/// - 後: 結果に関わらず次の合うモードを呼び、無ければ DD_OK @test(sake::guests ddenum::the_default_host_matches_windows) @test(sake::guests ddvideo::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::guests ddenum::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn enum_modes_returned(target: u32, context: u32, next: usize, listing: Listing, _result: u32) -> Result<Reply, End> {
-    call_mode(next, listing, target, context)
 }
 
 #[cfg(kani)]

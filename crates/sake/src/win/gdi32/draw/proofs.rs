@@ -118,6 +118,19 @@ fn gdi_point_counts() {
     }
 }
 
+/// GetWindowOrgEx は、DC と書き先のどちらも在るときだけ、その原点を書く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_window_origin() {
+    let origin: Option<(i32, i32)> = kani::any();
+    let out: u32 = kani::any();
+    let written = super::clip::written_origin(origin, out);
+    assert!(written.is_some() == (origin.is_some() && out != 0));
+    if written.is_some() {
+        assert!(written == origin);
+    }
+}
+
 /// 伸縮する転送 (StretchBlt・PlgBlt) の始めの答え: 任意の DC と大きさで、NULL の DC は FALSE、0 か負の大きさは TRUE、他は転送する。
 #[kani::proof]
 #[kani::unwind(1)]

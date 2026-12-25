@@ -29,9 +29,7 @@ pub(super) fn put_buffer(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, bytes: &[u8]) ->
     if out.get() == 0 {
         return Ok(Ok(()));
     }
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    blob::put(&mut Ctx::new(win, env, at), out, bytes)
+    blob::put(&mut ctx.beside(), out, bytes)
 }
 
 /// 呼んだスレッドの浮動小数点の計算の環境 (MXCSR の丸め方と x87 の制御語)。

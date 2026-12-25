@@ -30,13 +30,13 @@ use super::{Control, Kind};
 /// EM_GETSEL。
 pub(in crate::win::user32) const EM_GETSEL: u32 = 0x00B0;
 /// EM_GETLIMITTEXT。
-pub(super) const EM_GETLIMITTEXT: u32 = 0x00D5;
+pub(in crate::win::user32) const EM_GETLIMITTEXT: u32 = 0x00D5;
 /// ES_PASSWORD。
 const ES_PASSWORD: u32 = 0x0020;
 /// EN_CHANGE。
-const EN_CHANGE: u32 = 0x0300;
+pub(in crate::win::user32) const EN_CHANGE: u32 = 0x0300;
 /// EN_UPDATE。
-const EN_UPDATE: u32 = 0x0400;
+pub(in crate::win::user32) const EN_UPDATE: u32 = 0x0400;
 /// 作ったばかりの Edit が受け取る文字の数の上限。
 const LIMIT: u32 = 30000;
 /// 関数の名前 (扱わない使い方の報告)。

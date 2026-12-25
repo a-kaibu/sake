@@ -53,7 +53,7 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
-use super::defproc::{UIS_INITIALIZE, WM_CHANGEUISTATE};
+use super::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
 use self::end::end_dialog;
 use self::owner::Opening;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
@@ -165,7 +165,7 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
         Some(Role::Dialog(modal)) => Some(modal),
-        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => None,
+        Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => None,
     }
 }
 
@@ -173,7 +173,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
-        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
+        Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
 }
 
@@ -274,13 +274,13 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         drawn: crate::win::user32::canvas::Drawn::default(),
         size_pending: false,
         border: super::Border::Raw,
-        caption_icons_asked: false,
+        icons: super::caption::Icons::default(),
         ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
+        cues_hidden: false,
         props: Vec::new(),
         menu: None,
-        title_icons: super::title_icons::TitleIcons::default(),
         system_menu: None,
         scroll: None,
         family: shape.family,

@@ -1,27 +1,40 @@
-//! DrawTextA の測る形の決まりの、全ての値についての性質。
+//! 並びの区切りとタブの位置の証明 (docs/proofs.tsv)。
 
-use super::{measured, plain};
+use super::{Piece, piece, tab_stop};
 
-/// 左上はそのままで、右下との差が文字の大きさ。任意の座標と大きさ。
+/// 行の終わりは CR と LF だけ、二文字を取るのは違う二つの行の終わりか、印を読むときの `&&` だけ。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_measured_text_rect() {
-    let (left, top): (i32, i32) = (kani::any(), kani::any());
-    let size: (i32, i32) = (kani::any(), kani::any());
-    let [l, t, r, b] = measured(left, top, size);
-    assert!((l, t) == (left, top));
-    assert!((r.wrapping_sub(l), b.wrapping_sub(t)) == size);
+fn user_draw_text_piece() {
+    let (first, second, marks): (u16, Option<u16>, bool) = kani::any();
+    let (found, taken) = piece(first, second, marks);
+    let ends = |unit: u16| unit == 13 || unit == 10;
+    assert_eq!(found == Piece::Break, ends(first));
+    assert_eq!(found == Piece::Tab, first == 9);
+    assert_eq!(found == Piece::Mark, marks && first == 38 && second != Some(38));
+    let pair = ends(first) && second.is_some_and(|second| ends(second) && second != first) || marks && first == 38 && second == Some(38);
+    assert_eq!(taken, if pair { 2 } else { 1 });
+    if let Piece::Letter(letter) = found {
+        assert_eq!(letter, first);
+    }
+    kani::cover!(pair && marks);
+    kani::cover!(found == Piece::Mark);
 }
 
-/// 測れる文字は、空でなく、改行・タブ・終わりの 0・`&` のどれも含まない。長さ 3 までの全てのバイト。
+/// タブの行き先は今より右の一番近い倍数 (測った書体の幅の 40・48・56)。
 #[kani::proof]
-#[kani::unwind(5)]
-fn user_measured_text_plain() {
-    let bytes: [u8; 3] = kani::any();
-    let len: usize = kani::any();
-    kani::assume(len <= bytes.len());
-    let text = &bytes[..len];
-    let special = |byte: u8| byte < 0x20 || byte == 0x7F || byte == 0x26;
-    let expected = len != 0 && !(len > 0 && special(bytes[0])) && !(len > 1 && special(bytes[1])) && !(len > 2 && special(bytes[2]));
-    assert!(plain(text) == expected);
+#[kani::unwind(4)]
+fn user_draw_text_tab() {
+    let at: i32 = kani::any();
+    for step in [40, 48, 56] {
+        match tab_stop(at, step) {
+            Some(next) => {
+                assert!(at >= 0 && next > at && next % step == 0);
+                assert!(next - at <= step);
+            }
+            None => assert!(at < 0 || at > i32::MAX - step),
+        }
+    }
+    kani::cover!(tab_stop(at, 40).is_some());
+    assert!(tab_stop(at, 0).is_none());
 }

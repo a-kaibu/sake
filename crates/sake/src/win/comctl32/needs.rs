@@ -19,7 +19,7 @@ use super::Comctl32;
 /// user32 にウィンドウの標準のスクロールバーの範囲を置かせる (SetScrollInfo の処理。`api` は呼ばれた関数の名前)。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::user32::scroll::set_scroll_info`] の拒むもの
+/// - 拒む: [`crate::win::user32::scroll::place_range`] の拒むもの
 /// - 後: 範囲を置いて最後のエラーを決める列を始める答え @test(sake::guests flatsb::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
@@ -29,13 +29,13 @@ use super::Comctl32;
 pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::user32::scroll::set_scroll_info(&mut Ctx::new(win, env, at), api, (hwnd, bar, info, redraw))
+    crate::win::user32::scroll::place_range(&mut Ctx::new(win, env, at), api, (hwnd, bar, info, redraw))
 }
 
 /// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::user32::scroll::scroll_pos`] の拒むもの
+/// - 拒む: [`crate::win::user32::scroll::position`] の拒むもの
 /// - 後: 位置と最後のエラーを決めた答え @test(sake::guests qlieform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -45,7 +45,7 @@ pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str
 pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::user32::scroll::scroll_pos(&mut Ctx::new(win, env, at), api, args)
+    crate::win::user32::scroll::position(&mut Ctx::new(win, env, at), api, args)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る。
@@ -167,7 +167,7 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Comctl32>, start: u32) -> bool {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, Hwnd) -> Result<Option<u32>, End>)]
 pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<u32>, End> {
-    let spec = crate::win::api::find(crate::win::api::Dll::Sake, "FlatProc").ok_or(crate::win::state("表に無い平らなスクロールバーの手続き"))?;
+    let spec = ctx.core().leaves.find(crate::win::api::Dll::Sake, "FlatProc").ok_or(crate::win::state("表に無い平らなスクロールバーの手続き"))?;
     let (win, _) = ctx.whole();
     let gate = win.gate_address(crate::win::GateTarget::Api(spec)).ok_or(crate::win::state("境界の入口が尽きた"))?;
     Ok(win.shared.user32.windows.get_mut(&hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))

@@ -228,6 +228,11 @@ fn gdi_colorref_kinds() {
         Kind::Palette(got) => assert!(word >> 24 & 1 == 1 && u32::from(got) == index),
         Kind::Rgb(rgb) => assert!(word >> 24 & 1 == 0 && word & 0x10FF_0000 != 0x10FF_0000 && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
     }
+    match (color.plain(), color.kind()) {
+        (Some(plain), Kind::Rgb(rgb)) => assert!(plain == rgb),
+        (None, Kind::Palette(_) | Kind::Table(..)) => {}
+        _ => panic!("赤・緑・青の色だけを答える"),
+    }
 }
 
 /// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。

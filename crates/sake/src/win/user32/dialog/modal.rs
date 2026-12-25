@@ -94,7 +94,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
     }
     let default_of = |button: Hwnd| match user.window(button.0).map(|window| &window.role) {
         Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
-        Some(Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
+        Some(Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
     };
     let mut steps = Vec::new();
     let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Default { hwnd: button, default: value }), Step::Effect(Effect::Invalidate(button))];

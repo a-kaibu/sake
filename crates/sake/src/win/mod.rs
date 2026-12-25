@@ -25,10 +25,10 @@ pub mod quartz;
 pub mod dsound;
 pub mod d3d11;
 pub mod dxgi;
-mod hid;
-mod winhttp;
+pub(crate) mod hid;
+pub(crate) mod winhttp;
 mod companions;
-mod psapi;
+pub(crate) mod psapi;
 pub mod dwrite;
 pub mod encoding;
 mod env;
@@ -49,29 +49,30 @@ mod gates;
 pub use sake_raster::drawing;
 pub use sake_raster::pixels;
 use sake_raster::fixed3d;
-mod gdiplus;
-mod mpr;
-mod comdlg32;
-mod msimg32;
-mod msvfw32;
+pub mod gdiplus;
+pub(crate) mod mpr;
+pub(crate) mod comdlg32;
+pub(crate) mod msimg32;
+pub(crate) mod msvfw32;
 mod ws2_32;
 mod imm32;
 mod d3d;
-mod d3d8;
-mod d3d9;
-mod d3d12;
+pub(crate) mod d3d8;
+pub(crate) mod d3d9;
+pub(crate) mod d3d12;
 mod msacm32;
-mod usp10;
+pub(crate) mod usp10;
 mod wtsapi32;
-mod x3daudio1_7;
-mod xaudio2_8;
-mod xaudio2_9;
-mod avrt;
-mod xinput1_3;
-mod xinput1_4;
-mod xinput9_1_0;
-mod uxtheme;
+pub(crate) mod x3daudio1_7;
+pub(crate) mod xaudio2_8;
+pub(crate) mod xaudio2_9;
+pub(crate) mod avrt;
+pub(crate) mod xinput1_3;
+pub(crate) mod xinput1_4;
+pub(crate) mod xinput9_1_0;
+pub(crate) mod uxtheme;
 mod shlwapi;
+pub(crate) mod sfc;
 pub mod shell32;
 pub mod version;
 pub mod combase;
@@ -85,11 +86,13 @@ mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
-mod appcore;
+pub(crate) mod appcore;
 pub mod kernel32;
 pub mod handles;
 mod modules;
 mod launch;
+pub mod leaf;
+pub mod series;
 mod peb;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
@@ -296,8 +299,12 @@ pub struct Core {
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
     pub(in crate::win) start: Rights,
+    /// このプロセスが字の並びを測ったか。
+    pub(in crate::win) texts: gdi32::text::extent::Measured,
     /// した、DLL を読み込む動作。
     pub(in crate::win) deeds: companions::Deeds,
+    /// 実行に入れた葉の DLL の一覧。
+    pub(in crate::win) leaves: leaf::Shelf,
 }
 
 /// プロセスが起こされ方で持つ権利。
@@ -327,14 +334,14 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, image: Executable, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Executable, program: crate::run::Program<'_>, (options, leaves): (crate::run::Options, leaf::Shelf)) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, (libraries, leaves), Rights::default()),
             own: dlls::Own { winmm: winmm::Winmm::new(options.speakers), ..dlls::Own::default() },
             shared: dlls::Shared { user32: user32::User::new(options.screen), ..dlls::Shared::default() },
             win16: win16::Win16::default(),

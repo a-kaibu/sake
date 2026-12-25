@@ -5,7 +5,7 @@
 use crate::win::args::{DataLength, Extent, Hdc};
 use super::smooth::text_trace;
 use super::widths::{Fonted, fonted, is_no_dc};
-use super::{draw, metrics, wire, written_true};
+use super::{control, draw, metrics, sysfont_of, system, wire, written_true};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -63,10 +63,21 @@ pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
     count
 }
 
+/// `dc` のフォントで幅の無いタブ・CR・LF か ([`control::is_flat`])。
+///
+/// # 契約
+/// - 後: 幅を測った日本語の書体の、幅の無いタブ・CR・LF なら真 @test(sake::wizard wraptext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 番号と文字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Gdi, u32, u16) -> bool)]
+fn flat(gdi: &Gdi, dc: u32, unit: u16) -> bool {
+    super::TextDc::new(gdi, "GetTextExtent", dc).ok().and_then(|dc| sysfont_of(gdi, dc)).and_then(|(face, logical)| system::japanese::japanese_scale(&gdi.system, face, logical).ok()).is_some_and(|(ppem, bold)| control::is_flat(ppem, bold, unit))
+}
+
 /// `dc` のフォントで測った文字列 `text`。
 ///
 /// # 契約
-/// - 拒む: [`fonted`] の拒むもの、制御文字とサロゲート、面に無い字 (Windows は機械につないだ別のフォントの字を使う)、[`Fonted::height`] の拒む SYSTEM_FONT、点の文字のフォントの [`Raster::unit_step`](super::raster::Raster::unit_step) の拒む文字、機械のフォントの負の間隔、溢れる幅なら `End`
+/// - 拒む: [`fonted`] の拒むもの、[`flat`] でない制御文字とサロゲート、面に無い字 (Windows は機械につないだ別のフォントの字を使う)、[`Fonted::height`] の拒む SYSTEM_FONT、点の文字のフォントの [`Raster::unit_step`](super::raster::Raster::unit_step) の拒む文字、機械のフォントの負の間隔、溢れる幅なら `End`
 /// - 後: 字ごとの終わりの幅と行の高さ @test(sake::guests westfont::the_default_host_matches_windows) @test(sake::guests textspan::the_default_host_matches_windows) @test(sake::guests fonttrial::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
@@ -90,6 +101,10 @@ fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) ->
     let (mut end, mut ends) = (0i32, Vec::with_capacity(text.len()));
     for unit in text {
         match unit {
+            0..=0x1F | 0x7F if extra == 0 && flat(ctx.dll(), dc, *unit) => {
+                ends.push(end);
+                continue;
+            }
             0..=0x1F | 0x7F => return Err(unsupported(api, Gdi32Case::ControlCharacter)),
             0xD800..=0xDFFF => return Err(unsupported(api, Gdi32Case::UnmeasuredCharacter)),
             _ => {}

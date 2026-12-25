@@ -187,8 +187,8 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
 /// 親の無いウィンドウを家族の位置 `family` (持ち主の無いものか、あるもの) に作る。
 ///
 /// # 契約
-/// - 拒む: 関数と文字種の違うクラス、W 版の Static、[`super::frame::placement`] の拒む様式・位置・大きさ、[`super::winicon::entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`super::winicon::entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: 関数と文字種の違うクラス、W 版の Static、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
@@ -222,9 +222,8 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         Err(reply) => return Ok(reply),
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
-    let used = class.windows.ever();
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
-    let entry_error = super::winicon::entry_error(ctx, api, atom, used)?;
+    let entry_error = entry_error(ctx, api, atom)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
     // Windows 実機 guest/classmenu.golden)。
     // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
@@ -260,15 +259,15 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         drawn: super::canvas::Drawn::default(),
         size_pending: placement.overlapped,
         border: super::Border::Raw,
-        caption_icons_asked: false,
+        icons: super::caption::Icons::default(),
         ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
+        cues_hidden: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Box::default() }),
-        scroll: None,
-        title_icons: super::title_icons::TitleIcons::default(),
         system_menu: None,
+        scroll: None,
         family,
         children: Vec::new(),
         role: super::Role::Guest,
@@ -285,6 +284,25 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
+}
+
+/// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconclass・iconfirst・
+/// iconadjust・oncepopup・onceadjust・oncemetrics・ownedpop.golden)。クラスの小さいアイコンを作るときの最後のエラーにし
+/// ([`super::class::icon::window_begins`])、続けてプロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。
+///
+/// # 契約
+/// - 拒む: [`super::class::icon::window_begins`] と [`super::frame::MetricsOnce::first`] の拒むものなら `End`
+/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — クラスの小さいアイコンを作った後で準備が拒む
+/// - 順序: クラスの小さいアイコンを作ってから準備を共にする
+///
+/// 篩型で絞らない: アトムはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u16) -> Result<Option<WinError>, End>)]
+fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Result<Option<WinError>, End> {
+    let error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
+    let first = ctx.dll_mut().local.metrics.first(api)?;
+    Ok(if first { Some(WinError::SUCCESS) } else { error })
 }
 
 /// CreateWindowExA の続き: 戻ってきたメッセージ `step` の結果 `result` を受け、次を送る。

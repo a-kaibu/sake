@@ -17,6 +17,8 @@ mod dcattr;
 mod deletion;
 mod family;
 pub mod display;
+
+pub(in crate::win) mod drawnbuffer;
 pub(crate) mod attrs;
 pub mod device;
 mod entry;
@@ -41,8 +43,9 @@ pub(crate) mod text;
 pub(crate) mod wide;
 pub(in crate::win) mod look;
 mod needs;
+pub(in crate::win) mod sprite;
 
-pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
+pub(crate) use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(crate) use self::draw::draw_bitmap;
 
 use crate::win::gdi32::colorref::ColorRef;
@@ -56,6 +59,7 @@ use crate::win::user32::Hwnd;
 use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::family::{Family, Handles};
+pub use self::pen::Life;
 use self::text::smooth::ChosenFont;
 use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
@@ -263,6 +267,9 @@ pub struct Attributes {
 /// OPAQUE。
 const OPAQUE: u32 = 2;
 
+/// TRANSPARENT。
+const TRANSPARENT: u32 = 1;
+
 impl Attributes {
     /// 作ったときの属性。
     pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
@@ -334,27 +341,12 @@ pub enum Object {
     Palette(Vec<u32>),
     /// ペンと、DC に選んだまま消したか。
     Pen(Pen, Life),
-    /// 論理フォント。
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
     Font(Font, Life),
     /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
     ColorSpace(colorspace::ColorSpace, Life),
     /// 領域。常に正規の形 (走査線の分解) で持つ。
     Region(Held),
-}
-
-/// ペンかフォントか色空間が消されたか。
-///
-/// DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
-/// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。DeleteObject したフォントは選んで
-/// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。消した色空間も GetObjectType が 14 のまま残る
-/// (guest/colorsp.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Life {
-    /// 使える。
-    Live,
-    /// 消した (ペンは DC に選んだまま消したときだけ)。
-    Deleted,
 }
 
 /// GDI の全てのオブジェクト。
@@ -808,8 +800,8 @@ mod proofs;
 #[cfg(test)]
 mod state_tests;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 27] = [
+/// この DLL の関数の表。win/gdi32/ の下の `static APIS` を全て並べる。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 28] = [
     &api::APIS,
     &attrs::APIS,
     &charset::APIS,
@@ -827,6 +819,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 27] = [
     &syspalette::APIS,
     &tile::APIS,
     &text::APIS,
+    &text::extent::APIS,
     &text::draw::APIS,
     &text::font::APIS,
     &text::outline::APIS,

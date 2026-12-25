@@ -56,7 +56,5 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3d12>, start: u32) -> Result<(), 
 /// 篩型で絞らない: 番地と中身はどの値でも (作って書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
 pub(super) fn put_blob(ctx: &mut Ctx<'_, '_, D3d12>, out: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    blob::put(&mut Ctx::new(win, env, at), out, bytes)
+    blob::put(&mut ctx.beside(), out, bytes)
 }

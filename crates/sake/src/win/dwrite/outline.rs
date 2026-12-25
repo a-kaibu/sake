@@ -6,8 +6,8 @@
 //! - 輪郭の初めの点が制御点なら、終わりの点から始める。初めの点へ戻る直線は渡さず、戻る曲線は渡す。
 //! - 右から左の並びは、送りの分だけ左へ進んでから字を置く。横に寝かせた字は、縦の原点と送り幅の半分を原点に、時計回りに回す。
 
-use core::iter;
 
+use crate::win::series::{Method, methods};
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::face::read_glyphs;
@@ -21,7 +21,7 @@ use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::args::{Bool32, ComObject, DataLength, SingleBits};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::text::design::Extent;
 use crate::win::gdi32::text::ttf::OutlinePoint;
@@ -43,15 +43,6 @@ pub enum Stroke {
     Curve([Point; 3]),
     /// EndFigure (D2D1_FIGURE_END_CLOSED)。
     End,
-}
-
-/// 輪郭を渡す途中。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Sink {
-    /// 受け手 (ID2D1SimplifiedGeometrySink)。
-    sink: u32,
-    /// 残りの呼び出し (次が終わり)。
-    rest: Vec<Stroke>,
 }
 
 /// 字を置く所: 倍率と原点。
@@ -202,32 +193,22 @@ fn read_reals<const N: usize>(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, count: u32)
     }))
 }
 
-/// 受け手の次の方法を呼ぶ。残りが無ければ S_OK で戻る。
+/// 受け手 `sink` の、輪郭の線 `stroke` を渡す方法の呼び出し。
 ///
 /// # 契約
-/// - 拒む: スレッドが無ければ `End`。受け手の仮想関数の表を読めなければ access violation
-/// - 後: 残りの初めの呼び出し。続きは、その残り @test(sake::guests dwoutline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる
+/// - 後: 塗り方・図形の始め・直線・曲線・図形の終わりの方法。点は中身で渡す @test(sake::guests dwoutline::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 受け手の番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Box<Sink>) -> Result<Reply, End>)]
-pub(in crate::win) fn next_stroke(ctx: &mut Ctx<'_, '_, Dwrite>, mut sink: Box<Sink>) -> Result<Reply, End> {
-    let Some(stroke) = sink.rest.pop() else { return Ok(Reply::Return(S_OK)) };
+/// 篩型で絞らない: 受け手の番地はどの値でも (渡すだけ)
+fn told(sink: u32, stroke: &Stroke) -> Method {
     let points = |points: &[Point]| Arg::Block(le_bytes(&points.concat()));
     let (slot, args) = match stroke {
-        Stroke::Fill => (3u32, vec![Arg::Value(1)]),
-        Stroke::Begin([x, y]) => (5, vec![Arg::Value(x), Arg::Value(y), Arg::Value(0)]),
-        Stroke::Line(point) => (6, vec![points(&[point]), Arg::Value(1)]),
-        Stroke::Curve(curve) => (7, vec![points(&curve), Arg::Value(1)]),
+        Stroke::Fill => (3, vec![Arg::Value(1)]),
+        Stroke::Begin([x, y]) => (5, vec![Arg::Value(*x), Arg::Value(*y), Arg::Value(0)]),
+        Stroke::Line(point) => (6, vec![points(&[*point]), Arg::Value(1)]),
+        Stroke::Curve(curve) => (7, vec![points(curve), Arg::Value(1)]),
         Stroke::End => (8, vec![Arg::Value(1)]),
     };
-    let target = match ctx.method_at(sink.sink, slot)? {
-        Ok(target) => target,
-        Err(reply) => return Ok(reply),
-    };
-    let args = iter::once(Arg::Value(sink.sink)).chain(args).collect();
-    Ok(Reply::Call(Callback { target, args, then: Then::Sink(sink) }))
+    Method::new(sink, slot, args)
 }
 
 /// IDWriteFontFace::GetGlyphRunOutline。
@@ -272,9 +253,8 @@ pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, gl
             figure(&contour, spot, &mut strokes).ok_or(unsupported(API, DwriteCase::LooseContour))?;
         }
     }
-    strokes.reverse();
     works(ctx, Work::Table)?;
-    next_stroke(ctx, Box::new(Sink { sink: sink.0, rest: strokes }))
+    methods(ctx, strokes.iter().map(|stroke| told(sink.0, stroke)).collect(), S_OK)
 }
 
 #[cfg(test)]

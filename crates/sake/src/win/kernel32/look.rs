@@ -118,6 +118,24 @@ fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32
     }
 }
 
+/// ANSI の名前 `name` のものの種類 (GetFileAttributesA と同じ見方)。
+///
+/// # 契約
+/// - 拒む: [`look`] の拒むものと読めない名前なら `End`
+/// - 後: 根とディレクトリは `Directory`、ファイルは `File`。無いか名前が誤っていればそのエラー @test(sake::guests shdir::the_default_host_matches_windows) @test(sake::guests pathwrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Kind, WinError>, End>)]
+pub(in crate::win) fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Kind, WinError>, End> {
+    match look(ctx, api, name, Chars::Ansi)? {
+        Looked::There(seen) => Ok(Ok(seen.kind)),
+        Looked::Fail(error) => Ok(Err(error)),
+        Looked::Raise(_) => Err(crate::win::state("読めた名前が読めない")),
+    }
+}
+
 /// 名前の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Kind {

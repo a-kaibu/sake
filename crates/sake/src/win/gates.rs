@@ -18,10 +18,10 @@ pub(super) enum GateTarget {
     TimerService,
     /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
     Attach,
-    /// 実装している関数 (その DLL の表 [`super::api::Dll::tables`] の行)。
+    /// 実装している関数 (その DLL の表 [`super::leaf::Shelf::tables`] の行)。
     Api(&'static Api),
-    /// 実装している COM の方法 ([`super::ole32::com::INTERFACES`] の番号と仮想関数の表の位置)。
-    Method(usize, usize),
+    /// 実装している COM の方法 (インターフェイスと、仮想関数の表の位置)。
+    Method(&'static super::ole32::com::Interface, usize),
     /// 実装していない関数。
     Missing { module: String, symbol: String },
     /// 例外ハンドラか未処理の例外の関数からの復帰 ([`super::kernel32::seh`])。
@@ -86,7 +86,7 @@ impl Windows {
     /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
     #[flux_rs::spec(fn(&mut Self, &Import) -> Option<u32>)]
     pub(super) fn host_gate(&mut self, import: &Import) -> Option<u32> {
-        let target = match api::Dll::named(&import.module).and_then(|dll| dll.find_symbol(&import.symbol)) {
+        let target = match api::Dll::named(&import.module).and_then(|dll| self.core.leaves.find_symbol(dll, &import.symbol)) {
             Some(spec) => GateTarget::Api(spec),
             None => GateTarget::Missing {
                 module: import.module.as_ref().to_owned(),

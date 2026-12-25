@@ -1,5 +1,6 @@
 //! uxtheme (視覚のテーマ) の関数と、その状態。
 
+pub(super) mod button;
 pub(super) mod buffered;
 pub mod cases;
 mod needs;
@@ -12,12 +13,17 @@ pub struct Uxtheme {
     pub(in crate::win) app_asked: bool,
     /// プロセスで IsAppThemed より前に uxtheme の他の関数を呼んだか (その後の最初の IsAppThemed は測っていない)。
     pub(in crate::win) other_asked: bool,
+    /// "Button" の OpenThemeData を CloseThemeData より多く呼んだ数。
+    pub(in crate::win) buttons: u32,
     /// 描画のバッファ。
     buffered: buffered::Buffered,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Uxtheme`] の [`crate::win::api::Dll::tables`])。win/uxtheme/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+crate::win::leaf::leaf!(Uxtheme, Uxtheme);
+
+/// この DLL の関数の表。win/uxtheme/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 3] = [
+    &button::APIS,
     &buffered::APIS,
     &themes::APIS,
 ];

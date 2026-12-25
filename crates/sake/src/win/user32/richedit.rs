@@ -78,29 +78,31 @@ pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 /// 大文字にしたクラスの名前 `key` の RichEdit のクラス。
 ///
 /// # 契約
-/// - 拒む: RICHEDIT と RICHEDIT20A でない名前は `None`
-/// - 後: RICHEDIT と RICHEDIT20A はそのクラス @test(rich_classes_are_named_like_windows)
+/// - 拒む: RICHEDIT・RICHEDIT20A・RICHEDIT20W でない名前は `None`
+/// - 後: その三つはそのクラス @test(rich_classes_are_named_like_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[must_use]
 pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
-    [SystemClass::RichEdit, SystemClass::RichEdit20A].into_iter().find(|class| class_key(class.name().to_vec()) == key)
+    [SystemClass::RichEdit, SystemClass::RichEdit20A, SystemClass::RichEdit20W].into_iter().find(|class| class_key(class.name().to_vec()) == key)
 }
 
-/// 名前 `key` の RichEdit のクラスが今在るか (riched32 を読み込んだか)。
+/// 名前 `key` の RichEdit のクラスが今在るか (RICHEDIT は riched32 を、RichEdit20A と RichEdit20W は riched20 を読み込んだか)。
 ///
 /// # 契約
-/// - 拒む: RichEdit のクラスの名前でないか、riched32 を読み込んでいなければ `None`
-/// - 後: RichEdit のクラスの名前で、riched32 を読み込んでいればそのクラス @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 拒む: RichEdit のクラスの名前でないか、そのクラスを作る DLL を読み込んでいなければ `None`
+/// - 後: 他はそのクラス @test(sake::guests richedit::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass> {
-    class_named(key).filter(|_| super::needs::table_loaded(ctx, "riched32"))
+    let class = class_named(key)?;
+    let maker = if class == SystemClass::RichEdit { "riched32" } else { "riched20" };
+    super::needs::table_loaded(ctx, maker).then_some(class)
 }
 
 /// # 契約
-/// - 拒む: NULL でないモジュール、アトム、RichEdit のクラスと RICHEDIT50W でない名前、ゲストが同じ名前のクラスを登録したとき、
+/// - 拒む: NULL でないモジュール、アトム、RICHEDIT・RichEdit20A・RICHEDIT50W でない名前、ゲストが同じ名前のクラスを登録したとき、
 ///   読み込んだ msftedit、読めないか 48 でない cbSize、書けない WNDCLASSEXA は `End`。名前を読めなければ access violation
 /// - 後: riched32 を読み込んでいれば RICHEDIT・RichEdit20A の WNDCLASSEXA (cbSize はそのまま、様式・手続き・追加のバイト・
 ///   背景・照会した名前のポインタ、他は 0) を書いてアトムを返し、最後のエラーは変えない。読み込む前の RichEdit のクラスと
@@ -124,7 +126,7 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     if ctx.dll().local.classes.values().any(|class| *class.key == *key && class.instance != 0) {
         return Err(unsupported(API, User32Case::GlobalClassShadowed));
     }
-    let Some(class) = class_named(&key) else {
+    let Some(class) = class_named(&key).filter(|class| *class != SystemClass::RichEdit20W) else {
         // msftedit は互換層が作らない DLL で、読み込めない (Windows 実機では読み込むまで RICHEDIT50W が無い)。
         if key.as_slice() == RICHEDIT50W && !super::needs::table_loaded(ctx, "msftedit") {
             return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
@@ -297,6 +299,7 @@ mod tests {
     fn rich_classes_are_named_like_windows() {
         assert_eq!(class_named(b"RICHEDIT"), Some(SystemClass::RichEdit));
         assert_eq!(class_named(b"RICHEDIT20A"), Some(SystemClass::RichEdit20A));
+        assert_eq!(class_named(b"RICHEDIT20W"), Some(SystemClass::RichEdit20W));
         assert_eq!(class_named(b"RICHEDIT50W"), None);
         assert_eq!(class_named(b"RichEdit"), None);
         assert_eq!(class_named(b"EDIT"), None);

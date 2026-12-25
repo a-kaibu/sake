@@ -58,7 +58,7 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3dcompiler>, start: u32) -> Resul
 /// 篩型で絞らない: 名前はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str) -> Result<u32, End>)]
 pub(super) fn kernel(ctx: &mut Ctx<'_, '_, D3dcompiler>, name: &'static str) -> Result<u32, End> {
-    let target = GateTarget::Api(api::find(api::Dll::Kernel32, name).ok_or(state("kernel32 の関数が無い"))?);
+    let target = GateTarget::Api(ctx.core().leaves.find(api::Dll::Kernel32, name).ok_or(state("kernel32 の関数が無い"))?);
     ctx.whole().0.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
 }
 

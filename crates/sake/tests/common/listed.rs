@@ -1,5 +1,7 @@
 //! 一覧 (guest/guests.toml) のゲストを、実機と同じ実行ファイルの名前と機械のフォントで動かし、実機の出力と比べる。
 
+use super::japanese::japanese;
+
 /// 一覧の `index` 番目のゲストを `behavior` のホストで、CI の Windows 実機と同じ実行ファイルの名前と機械のフォント
 /// (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) で動かす。
 pub fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(), String> {
@@ -23,25 +25,11 @@ pub fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) 
     })
 }
 
-/// 一覧の `name` のゲストを、CI の Windows 実機と同じ実行ファイルの名前と機械のフォントと既定の ANSI コードページ 932 で動かし、日本語版
-/// Windows 実機の標準出力 (guest/<名前>.ja-golden) と比べる。
-pub fn matches_japanese_windows(name: &str) -> Result<(), String> {
-    japanese(name, |program, golden, guest| super::scenario::matches_windows(program, golden, guest.exit, sake_host_fake::Behavior::default()))
-}
-
-/// [`matches_japanese_windows`] を、記憶域の根にも実行ファイルを置いて確かめる (自分を子として起こすゲスト)。
+/// [`super::japanese::matches_japanese_windows`] を、記憶域の根にも実行ファイルを置いて確かめる (自分を子として起こすゲスト)。
 pub fn restarting_matches_japanese_windows(name: &str) -> Result<(), String> {
     japanese(name, |program, golden, guest| {
         super::scenario::matches_windows_with_files(program, golden, b"", guest.exit, sake_host_fake::Behavior::default(), &[(guest.file, guest.exe)])
     })
-}
-
-/// 一覧の `name` のゲストのプログラムと日本語版 Windows 実機の出力を `compare` に渡す。
-fn japanese(name: &str, compare: impl Fn(sake::run::Program<'_>, sake_testkit::JapaneseGolden, &sake_testkit::Guest) -> Result<(), String>) -> Result<(), String> {
-    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
-    let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
-    let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    super::machine_fonts::with_machine_fonts(|fonts| compare(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest))
 }
 
 /// 振る舞いの性質試験 (8 回動かす) を作るゲストの、一回の命令の数の上限。参照実行器は一命令に 0.2 マイクロ秒ほどかかり、

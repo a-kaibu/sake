@@ -84,6 +84,21 @@ impl ColorRef {
         }
     }
 
+    /// 赤・緑・青の印の色。
+    ///
+    /// # 契約
+    /// - 拒む: 番号の色 (パレットと色表) は `None`
+    /// - 後: その色 @kani(gdi_colorref_kinds)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> Option<Rgb>)]
+    pub(in crate::win) const fn plain(self) -> Option<Rgb> {
+        match self.kind() {
+            Kind::Rgb(color) => Some(color),
+            Kind::Palette(_) | Kind::Table(..) => None,
+        }
+    }
+
     /// 描く色。`entries` は DC の論理パレットの項目、`table` は描く先の DIB の色表 (色表の無い形式は空)。
     ///
     /// # 契約

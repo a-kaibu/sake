@@ -9,6 +9,8 @@ use crate::win::state;
 
 /// 名前の区切り `\`。
 pub(super) const BACKSLASH: u16 = 0x5C;
+/// Inno Setup の作るアンインストールの鍵の名前の終わり (`_is1`)。
+const INNO_KEY: [u16; 4] = [0x5F, 0x69, 0x73, 0x31];
 
 /// 名前の区切りの読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +67,8 @@ pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name:
         (Some(id), _) => Ok(Some(*id)),
         (None, Known::Partial) if node.missing.iter().any(|missing| folded(&units(missing)) == folded(name)) => Ok(None),
         (None, Known::All | Known::Names) => Ok(None),
-        (None, Known::Values | Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
+        (None, Known::Installed) if name.ends_with(&INNO_KEY) => Ok(None),
+        (None, Known::Values | Known::Partial | Known::Installed) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
     }
 }
 
@@ -81,5 +84,8 @@ pub(super) fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &[
             None => return Ok(None),
         }
     }
-    Ok(Some(at))
+    match registry.node(at).ok_or(state("レジストリのキー"))?.known {
+        Known::Installed => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
+        Known::All | Known::Values | Known::Names | Known::Partial => Ok(Some(at)),
+    }
 }

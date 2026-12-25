@@ -49,7 +49,7 @@ pub(crate) struct Front {
     /// このプロセスの前面のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
     /// 協調レベルのウィンドウに WM_ACTIVATE (WA_INACTIVE) が届いた回数。協調レベルにウィンドウが無いか、もう無ければ `None`。
-    pub(crate) losses: Option<u64>,
+    pub(crate) losses: Option<u32>,
 }
 
 /// 取得。
@@ -62,7 +62,7 @@ enum Hold {
         /// 取得したときまでに届いたキーの出来事の数 (これより後の出来事だけが状態に出る)。
         since: u64,
         /// 前面に結び付いた取得なら、取得したときまでに協調レベルのウィンドウが活性でなくなった回数。
-        losses: Option<u64>,
+        losses: Option<u32>,
     },
 }
 

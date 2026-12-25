@@ -2772,6 +2772,143 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "richwiz"
+about = "体験版 c02c と同じ DLL を import したプロセスが riched20.dll と riched32.dll を続けて読み込んだ後の、読み込まれている DLL を書くゲスト (`guest/richwiz.c`、資源は `guest/richwiz.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "richview"
+about = "RICHEDIT の手続きを受け継いだクラスの子を作り、文書を EM_STREAMIN で読むゲスト (`guest/richview.c`、体験版 c02c の TRichEditViewer)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rtfja"
+about = "コードページ 932 で、RICHEDIT の手続きを受け継いだ子に日本語の文書を EM_STREAMIN で読むゲスト (`guest/rtfja.c`、期待は guest/rtfja.ja-golden、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "richbare"
+about = "kernel32・user32・gdi32 だけを import したプロセスが riched20.dll と riched32.dll を続けて読み込んだ後の、読み込まれている DLL を書くゲスト (`guest/richbare.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rich20"
+about = "riched20.dll の RichEdit20A の手続きを受け継いだクラスの子を作り、文書を EM_STREAMIN で読むゲスト (`guest/rich20.c`、体験版 c02c の TRichEditViewer)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rich20ja"
+about = "コードページ 932 で、RichEdit20A の手続きを受け継いだ子に日本語の文書を EM_STREAMIN で読むゲスト (`guest/rich20ja.c`、期待は guest/rich20ja.ja-golden、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "stdctl"
+about = "Common-Controls 6 の manifest のあるプロセスで、LISTBOX・BUTTON・STATIC の手続きを受け継いだクラスの子を作るゲスト (`guest/stdctl.c`、資源は `guest/stdctl.rc`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ctltwo"
+about = "システムのクラスの手続きを受け継いだ子の二つ目以降と、孫のボタンと、子の MoveWindow のゲスト (`guest/ctltwo.c`、資源は `guest/ctltwo.rc`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wizshow"
+about = "前面でない活性の見えるポップアップの下の、隠れた持ち主を持つフォームを見せて前へ出すゲスト (`guest/wizshow.c`、体験版 c02c のウィザード)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "themebtn"
+about = "視覚スタイルのボタンの部品 (ラジオとチェック) の絵を日本語版 Windows (932) と比べるゲスト (`guest/themebtn.c`、資源は `guest/themebtn.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizlist"
+about = "見えるウィザードの、アプリが行を描く LISTBOX の作成・行の追加・描画・選択・フォーカスと、見えるウィンドウのある EnumWindows を日本語版 Windows (932) と比べるゲスト (`guest/wizlist.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizlist.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizlong"
+about = "欄より長い文字の入力欄の横の送り・挿入点・フォーカスの移りと、EnumThreadWindows と EnableWindow を日本語版 Windows (932) と比べるゲスト (`guest/wizlong.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizlong.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizpaint"
+about = "見えるウィザードの、BUTTON と STATIC を受け継いだクラスのコントロールのフォーカスと描き方を日本語版 Windows (932) と比べるゲスト (`guest/wizpaint.c`、中身は `guest/wizpaint.h`、資源は `guest/wizpaint.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizcues"
+about = "見えるウィザードの、点線と下線を隠す状態を、最後の入力がキーボードのときに作ったボタンが戻すのを日本語版 Windows (932) と比べるゲスト (`guest/wizcues.c`、部品は `guest/wizpaint.h` と `guest/lastkey.h`、資源は `guest/wizcues.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wiznext"
+about = "見えるウィザードのページを替える (隠れた子を上へ置く・見せる・隠す、見えるフォームの中のボタンの作成) のを日本語版 Windows (932) と比べるゲスト (`guest/wiznext.c`、部品は `guest/wizpaint.h`、資源は `guest/wiznext.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizedit"
+about = "見えるウィザードのフォルダのページの入力欄 (EDIT を元にしたクラス) の作成・描き方・選び・フォーカスと、見えるフォームのシステムメニューを日本語版 Windows (932) と比べるゲスト (`guest/wizedit.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizedit.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizmemo"
+about = "見えるウィザードの、読むだけの複数行の入力欄 (EDIT を元にしたクラス、縦と横のスクロールバー付き) の作成・行の差し込み・描き方・フォーカスと、見えるボタンの名前の変更を日本語版 Windows (932) と比べるゲスト (`guest/wizmemo.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/scrollinfo.h`・`guest/lastkey.h`、資源は `guest/wizmemo.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizlines"
+about = "RichEdit20A の行の分け方 (禁則) と縦の棒の範囲と、リンクと棒の描き方を日本語版 Windows (932) と比べるゲスト (`guest/wizlines.c`、部品は `guest/wizpaint.h`・`guest/lastkey.h`・`guest/richtext.h`、資源は `guest/wizlines.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizrich"
+about = "見えるウィザードの、日本語の文書を流し込んだ RichEdit20A の欄の描き方と、欄からボタンへフォーカスを移すのを日本語版 Windows (932) と比べるゲスト (`guest/wizrich.c`、部品は `guest/wizpaint.h`・`guest/lastkey.h`・`guest/richtext.h`、資源は `guest/wizrich.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizja"
+about = "見えるウィザードの、二バイトの文字の BUTTON と STATIC の描き方を日本語版 Windows (932) と比べるゲスト (`guest/wizja.c`、中身は `guest/wizpaint.h`、資源は `guest/wizja.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizart"
+about = "24 ビットと 8 ビットの DIB の StretchDIBits と GetWindowOrgEx を Windows と比べるゲスト (`guest/wizart.c`、体験版 c02c)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "wizbar"
+about = "見える枠つきのウィンドウに、足りるページの範囲を置き直す SetScrollInfo を Windows と比べるゲスト (`guest/wizbar.c`、体験版 c02c)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "frompoint"
+about = "画面の点の下のウィンドウを尋ねる WindowFromPoint を Windows と比べるゲスト (`guest/frompoint.c`、資源は `guest/frompoint.rc`、体験版 c02c)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "clsrich"
+about = "riched20 を読み込んだプロセスで、版 6 のクラスを初めて問う GetClassInfoA の最後のエラーを測るゲスト (`guest/clsrich.c`、資源は `guest/clsrich.rc`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clsinit"
+about = "InitCommonControls と無いクラスの後の、システムのクラスの GetClassInfoA の最後のエラーを測るゲスト (`guest/clsinit.c`、資源は `guest/clsinit.rc`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "comboedit"
 about = "CBS_DROPDOWN の ComboBox の中の Edit を FindWindowExA で探し、shlwapi の SHAutoComplete を COM を初期化せずに呼ぶゲスト (`guest/comboedit.c`、資源は `guest/comboedit.rc`、体験版 206195984562 の手順)。"
 golden = true
@@ -2883,6 +3020,14 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "exportssfc"
+about = "sfc.dll が export する名前を全て書くゲスト (`guest/exportssfc.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "nativeinfo"
 about = "GetNativeSystemInfo の欄を GetSystemInfo と比べるゲスト (`guest/nativeinfo.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
@@ -2899,6 +3044,41 @@ name = "spianim"
 about = "SystemParametersInfoA(SPI_GETANIMATION) の uiParam と cbSize の組を確かめるゲスト (`guest/spianim.c`、体験版 c02c の Delphi の VCL)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "drawcalc"
+about = "大きさだけを測る DrawTextW が長方形をどう書き換えるかを日本語版 Windows (932) と比べるゲスト (`guest/drawcalc.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "drawpanel"
+about = "DrawTextA が VCL のパネルの見出しの旗で描く文字を日本語版 Windows (932) と比べるゲスト (`guest/drawpanel.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "linkdraw"
+about = "日本語の文字の幅を答える DrawTextW を日本語版 Windows (932) と比べるゲスト (`guest/linkdraw.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "extfirst"
+about = "字の並びを測る関数が最後のエラーを 0 にするのはいつかを日本語版 Windows (932) と比べるゲスト (`guest/extfirst.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizfont"
+about = "MS Sans Serif と ＭＳ Ｐゴシック の寸法と、LoadBitmapA の OBM_CHECKBOXES を日本語版 Windows (932) と比べるゲスト (`guest/wizfont.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wiztext"
+about = "字の並びの大きさ (GetTextExtentPointA・GetTextExtentPoint32A・DrawTextW) と CP932 の全ての文字の幅を日本語版 Windows (932) と比べるゲスト (`guest/wiztext.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wraptext"
+about = "長方形の幅で折り返す字の並びの大きさ (DrawTextW の DT_WORDBREAK) を日本語版 Windows (932) と比べるゲスト (`guest/wraptext.c`、体験版 c02c)。"
+exit = 42
 
 [[guest]]
 name = "fontsa"
@@ -3564,6 +3744,11 @@ name = "wow64dir"
 about = "32 ビットのシステムのディレクトリ (GetSystemWow64DirectoryA) を確かめるゲスト (`guest/wow64dir.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "unins"
+about = "入れていないアプリの Inno Setup のアンインストールの鍵を RegOpenKeyExA で開くゲスト (`guest/unins.c`、体験版 c02c)。"
+golden = true
 
 [[guest]]
 name = "wincurver"
@@ -4326,6 +4511,8 @@ codepage = 1252
 [[guest]]
 name = "loadpath"
 about = "完全な名前で指した DLL を後から読み込むゲスト (`guest/loadpath.c`、体験版 c02c の Inno Setup の子): DLL にした自分の写しを新しいディレクトリへ書いて LoadLibraryA で読み込み、DllMain の知らせ・数・放した後・断る DllMain・DLL でないファイルを確かめる。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "childsnap"
@@ -4697,6 +4884,11 @@ golden = true
 [[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
+golden = true
+
+[[guest]]
+name = "nestchild"
+about = "隠れたウィンドウの中に子のウィンドウを四段作り、断られた作成と途中の段からの破棄をするゲスト (`guest/nestchild.c`、体験版 c02c)。"
 golden = true
 
 [[guest]]
@@ -5483,6 +5675,16 @@ golden = true
 [[guest]]
 name = "oncefolderx"
 about = "プロセスで初めの特別なフォルダーの問い合わせ (版の資源の無い実行ファイルの問い合わせの後) の最後のエラーのゲスト (`guest/oncefolderx.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "oncepairs"
+about = "特別なフォルダーの二つの問い合わせの全ての組を一組ずつ新しいプロセスで尋ね、後の問い合わせの最後のエラーを表にするゲスト (`guest/oncepairs.c`、体験版 c02c)。"
+golden = true
+
+[[guest]]
+name = "oncemarks"
+about = "作る指定・既定の道筋・アイコンの問い合わせが、後の特別なフォルダーの問い合わせの最後のエラーに残す印を表にするゲスト (`guest/oncemarks.c`、体験版 c02c)。"
 golden = true
 
 [[guest]]
@@ -7772,6 +7974,104 @@ codepage = 1252
 name = "childback"
 about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替えるゲスト (`guest/childback.c`、体験版 9ecf)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "ownedwin"
+about = "持ち主のある重なるウィンドウを隠したまま作って壊すゲスト (`guest/ownedwin.c`、体験版 c02c の Inno Setup の子): 作る間と壊す間のメッセージ、GetParent・GetWindow・GetWindowLongA・IsIconic の答え、持ち主を壊すと持たれたウィンドウも壊れることを確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "wizpop"
+about = "Delphi のダイアログの形のフォーム (WS_EX_DLGMODALFRAME と持ち主) を隠したまま作り、大きさとシステムメニューを変えて壊すゲスト (`guest/wizpop.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "wizscroll"
+about = "ダイアログの形の枠 (WS_EX_DLGMODALFRAME) のスクロールバーの範囲を置くたびに届く WM_GETICON と GetScrollPos を、普通の枠と比べるゲスト (`guest/wizscroll.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "pathwrite"
+about = "固定のドライブの道筋を書く前に用意する SHPathPrepareForWriteA (`guest/pathwrite.c`、体験版 c02c の Inno Setup の子)。"
+exit = 42
+golden = true
+same = [["lower=", "error=0x00000003 exists=0x00000000", "error=0x000000ea exists=0x00000000"]]
+
+[[guest]]
+name = "shdir"
+about = "フォルダーのアイコンの場所と特別なフォルダーの道筋と、番地に書けるか (`guest/shdir.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "seldir"
+about = "フォルダーを選ぶ画面の絵 (ExtractIconA・DrawIconEx・DestroyIcon) と在るディレクトリのアイコンの場所 (`guest/seldir.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "scrollbars"
+about = "縦横のスクロールバーの覚えの一生のゲスト (`guest/scrollbars.c`、体験版 c02c の Inno Setup の子): 隠れた重なるウィンドウに 69 通りの順で SetScrollInfo・GetScrollInfo・SetWindowPos を呼び、答え・最後のエラー・様式・届くメッセージを確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconown"
+about = "大きいアイコンに置くハンドルの種類のゲスト (`guest/iconown.c`、体験版 c02c の Inno Setup の子): 資源・標準・CreateIcon・壊したハンドルごとに、WM_SETICON・WM_GETICON の答えと最後のエラーを確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "seticon"
+about = "ウィンドウのアイコンの覚えの一生のゲスト (`guest/seticon.c`、体験版 c02c の Inno Setup の子): 大きいアイコンと小さいアイコンを 51 通りの順で置き、答え・最後のエラー・枠の変化の WM_GETICON を確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "wizform"
+about = "隠れたフォームのウィンドウのゲスト (`guest/wizform.c`、体験版 c02c の Inno Setup の子): WM_SETFONT・WM_SETICON・SetScrollInfo・隠れたまま動かす SetWindowPos の答えと、届くメッセージを確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "oncecreateicon"
+about = "CreateIcon・DestroyIcon が一度だけの GetSystemMetrics の準備を済ませないかを確かめるゲスト (`guest/oncecreateicon.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "iconclass"
+about = "クラスのアイコンのゲスト (`guest/iconclass.c`、体験版 c02c の Inno Setup の子): アイコンの種類ごとに、ウィンドウを作る間・SetClassLongA・DestroyIcon の答えと最後のエラーを確かめる。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "wizrun"
+about = "見えるウィザードの「インストール中」のページ (フォーカスのあるボタンを隠す・隠れたボタンの既定の枠・隠れた COMBOBOX を元にしたクラス・何も無い文字の STATIC) を日本語版 Windows (932) と比べるゲスト (`guest/wizrun.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizrun.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "instcalls"
+about = "インストーラがファイルを写す前後の関数 (再起動を待つ置き換えのレジストリ・根の GetFullPathNameA・sfc.dll・SetFileTime) を Windows と比べるゲスト (`guest/instcalls.c`、体験版 c02c)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "timekeep"
+about = "SetFileTime で決めた時刻が、同じハンドルか別のハンドルの後の書き込み・閉じること・移すこと・写すことで動くかを Windows と比べるゲスト (`guest/timekeep.c`、体験版 c02c)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "taskbar"
+about = "タスクバーの一覧 (ITaskbarList3) の作成・照会・進み具合の答えを Windows と比べるゲスト (`guest/taskbar.c`、体験版 c02c)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]

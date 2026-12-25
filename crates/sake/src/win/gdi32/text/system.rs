@@ -468,11 +468,11 @@ impl Sized<'_> {
     /// 大きさに比例しないグリフ `glyph` の送り幅: 埋め込みビットマップの像の送り幅、像が無ければ字の命令 (TrueType の hinting) の決める送り幅。
     ///
     /// Windows 実機 (guest/kanawidth.ja-golden の MS PGothic): 10 から 22 画素は像の送り幅、像の無い 23 画素からは命令の送り幅。
-    /// 太字の合成は像のある大きさでも 1 画素広い (guest/glyphforms.golden の 24 画素の太さ 700、guest/widedbcs.golden)。
+    /// 太字の合成は像のある大きさでも 1 画素広い (guest/glyphforms.golden の 24 画素の太さ 700、guest/widedbcs.golden、guest/wiztext.ja-golden の 12 と 16 画素の像)。
     ///
     /// # 契約
     /// - 拒む: 読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`
-    /// - 後: 像か命令の送り幅に、太字なら 1 を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows)
+    /// - 後: 像か命令の送り幅に、太字なら 1 を足したもの @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests widedbcs::the_default_host_matches_windows) @test(sake::wizard wiztext_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn designed(&self, glyph: u16) -> Result<i32, SystemError> {
@@ -693,8 +693,8 @@ pub(super) const fn draws_strike(quality: u8, gray: Option<bool>) -> bool {
 /// ビットマップの寸法でなく hmtx の [`scaled`]。`paletted` は描く先が 8 ビットの画素かで、他の大きさはそこへ [`bilevel::line`] で描く。
 ///
 /// # 契約
-/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字があれば、[`Sized::lettered`]・[`bilevel::line`] の拒むもの、埋め込みのビットマップの大きさで太字か [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、横と縦の違う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
-/// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像か [`bilevel::line`] の画素 (文字が無ければどの品質でも画素も無い @test(sake::guests textkeep::the_default_host_matches_windows))。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
+/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字があれば、[`Sized::lettered`]・[`bilevel::line`] の拒むもの、埋め込みのビットマップの大きさで [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、横と縦の違う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
+/// - 後: 文字の順の送り幅と、埋め込みのビットマップ (太字は [`Dots::struck_twice`]) か [`cleartype::image`] の像か [`bilevel::line`] の画素 (文字が無ければどの品質でも画素も無い @test(sake::guests textkeep::the_default_host_matches_windows))。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows) @test(sake::wizard wizpaint_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter], paletted: bool) -> Result<Line, SystemError> {
@@ -708,15 +708,16 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters
         return bilevel::line(files, face, logical, letters);
     }
     if found.face.has_strike(ppem) {
-        if found.bold || !draws_strike(logical.quality(), found.face.grays(ppem)) {
+        if !draws_strike(logical.quality(), found.face.grays(ppem)) {
             return Err(SystemError::Unmeasured);
         }
         let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index)).ok_or(SystemError::Strike(StrikeError::NoStrike))?;
         let (mut steps, mut dots) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
         for &letter in letters {
             let (glyph, step) = found.lettered(letter)?;
+            let plain = strikes.dots(ppem, glyph).map_err(SystemError::Strike)?;
             steps.push(step);
-            dots.push(strikes.dots(ppem, glyph).map_err(SystemError::Strike)?);
+            dots.push(if found.bold { plain.struck_twice().ok_or(SystemError::Unsized)? } else { plain });
         }
         return Ok(Line { ascent: metrics.ascent, height: metrics.height, steps, letters: Letters::Dots(dots) });
     }
@@ -889,6 +890,7 @@ pub(super) const fn dialog_pitch(choice: Choice, code_page: CodePage, extended: 
 
 pub(super) mod bilevel;
 mod chars;
+pub(super) mod japanese;
 mod letter;
 mod shell;
 

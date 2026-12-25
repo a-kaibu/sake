@@ -1,5 +1,6 @@
 //! スレッドの優先度の語 ([`Priority`]) と、ハンドルの指すもののスレッドの番号 (`thread_object`) の性質。Windows 実機との照合は guest/waitmany.c・
 //! guest/suspended.c・guest/headless.c の縦断試験。
+//! 子のプロセスのスレッドを断る腕は、規則 child-handles と `match` の網羅が守る (kome のプロセス ID は kome だけが作る)。
 
 use super::{Kernel32Case, Object, Priority, ThreadRef, switched, thread_object};
 use crate::host::Stream;
