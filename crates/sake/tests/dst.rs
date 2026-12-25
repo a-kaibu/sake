@@ -50,6 +50,9 @@ subjects!(apcwait, asyncio, critsec, d3d12dev, d3d12given, d3d12root, d3dcompile
 // Direct3D 9: テクスチャ・問い合わせ・交換の列の状態は、保存と実行の区切りを挟んでも変わらない。
 subjects!(d3d9chain, d3d9cube, d3d9query, d3d9tex, d3d9volume);
 
+// GDI+: 絵・ストリーム・ファイルから読んだ絵・画素を貸した状態は、保存と実行の区切りを挟んでも変わらない。
+subjects!(gdipbuf, gdipfile, gdiplay, gdipload, gdiplock, gdipshare, gdipstart);
+
 #[test]
 fn headless() {
     assert_eq!(holds("headless", &[("data.txt", sake_testkit::HEADLESS_DATA)]), Ok(()));
