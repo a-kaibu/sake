@@ -17,4 +17,4 @@ pub mod units;
 pub mod wrap;
 
 #[cfg(kani)]
-mod proofs;
+pub mod proofs;

@@ -2,8 +2,9 @@
 
 use sake::guest::Va;
 use sake_dwrite_core::levels::{Side, side_of};
+use sake_dwrite_core::proofs::any_cluster;
 use sake_dwrite_core::units::is_selector;
-use sake_dwrite_core::wrap::{Cluster, Role, Wrapping};
+use sake_dwrite_core::wrap::{Role, Wrapping};
 
 use super::super::compose::{cluster_flags, is_backward, wrapping_of};
 use super::super::drawing::{Asking, Step, step};
@@ -21,14 +22,6 @@ fn dwrite_layout_extents() {
     let (first, length): (u32, u32) = (kani::any(), kani::any());
     let sum = u64::from(first) + u64::from(length);
     assert_eq!(Extent::new(first, length).is_some(), sum <= u64::from(u32::MAX));
-}
-
-/// 任意のまとまりと、その役目の番号。
-fn any_cluster() -> (usize, Cluster) {
-    let roles = [Role::Plain, Role::SoftHyphen, Role::Space, Role::Tab, Role::Return, Role::Newline];
-    let index: usize = kani::any();
-    kani::assume(index < roles.len());
-    (index, Cluster { width: kani::any(), length: kani::any(), role: roles[index], wraps: kani::any(), forced: kani::any() })
 }
 
 /// まとまりの語は、長さと印を別のビットに持つ。改行とハイフンは同時に付かず、改行は空白でもある。

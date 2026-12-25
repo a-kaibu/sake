@@ -17,6 +17,7 @@ pub struct Script(pub u32);
 /// - 後: 同じ用字系の文字どうしは等しい @test(scripts_come_from_the_table) @test(sake::guests dwcluster::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
+#[must_use]
 pub fn script_of(point: u32) -> Option<Script> {
     let (words, _) = SCRIPTS.as_chunks::<4>();
     let after = words.partition_point(|word| u32::from_le_bytes(*word) >> SCRIPT_BITS <= point);
@@ -30,6 +31,7 @@ pub fn script_of(point: u32) -> Option<Script> {
 /// - 後: 両方が決まっていて違うときだけ真 @kani(dwrite_scripts_part)
 ///
 /// 篩型で絞らない: 用字系はどの組でも (比べるだけ)
+#[must_use]
 pub const fn parted(run: Option<Script>, own: Option<Script>) -> bool {
     match (run, own) {
         (Some(run), Some(own)) => run.0 != own.0,

@@ -57,6 +57,7 @@ impl<'a> Part<'a> {
 /// - 後: グリフの組 (GlyphClassDef) が 3 なら真。組の表が無いか、どの組にも無いグリフは偽 @test(marks_are_read_from_their_table) @test(sake::guests dwcluster::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 表もグリフもどの値でも (範囲を確かめる)
+#[must_use]
 pub fn is_mark(table: &[u8], glyph: u16) -> Option<bool> {
     const MARK: u16 = 3;
     if Part(table).word(4)? == 0 {

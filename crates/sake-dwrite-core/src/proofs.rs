@@ -61,7 +61,7 @@ fn dwrite_break_mandatory() {
 }
 
 /// 任意のまとまりと、その役目の番号。
-fn any_cluster() -> (usize, Cluster) {
+pub fn any_cluster() -> (usize, Cluster) {
     let roles = [Role::Plain, Role::SoftHyphen, Role::Space, Role::Tab, Role::Return, Role::Newline];
     let index: usize = kani::any();
     kani::assume(index < roles.len());

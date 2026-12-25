@@ -51,14 +51,14 @@ proptest! {
         }
         let points: Vec<u32> = made.iter().flat_map(|grain| grain.points.iter().copied()).collect();
         prop_assert_eq!(points, expected);
-        let mut at = 0;
+        let mut at = 0_usize;
         for grain in &made {
-            let end = at + usize::from(grain.length);
+            let end = at.saturating_add(usize::from(grain.length));
             prop_assert!(!grain.points.is_empty());
             // 二つ目からの文字の始まりに、書体の替わる位置は無い。
             let mut within = at;
-            for point in &grain.points[..grain.points.len() - 1] {
-                within += char::from_u32(*point).map_or(1, char::len_utf16);
+            for point in grain.points.iter().take(grain.points.len().saturating_sub(1)) {
+                within = within.saturating_add(char::from_u32(*point).map_or(1, char::len_utf16));
                 prop_assert!(!parts.contains(&within), "{:?} {:?}", text, parts);
             }
             at = end;

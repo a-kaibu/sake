@@ -76,6 +76,7 @@ impl Cluster {
     ///
     /// # 契約
     /// - 後: 空白・タブ・CR・改行なら真 @kani(dwrite_line_roles)
+    #[must_use]
     pub const fn is_white(self) -> bool {
         matches!(self.role, Role::Space | Role::Tab | Role::Return | Role::Newline)
     }
@@ -86,6 +87,7 @@ impl Cluster {
     /// - 後: タブなら次の止まり、他は幅だけ進んだ所 @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
+    #[must_use]
     pub fn after(self, across: f32, tab: f32) -> f32 {
         if self.role == Role::Tab { ((across / tab).floor() + 1.0) * tab } else { across + self.width }
     }

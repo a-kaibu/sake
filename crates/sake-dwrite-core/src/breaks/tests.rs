@@ -39,7 +39,7 @@ proptest! {
         let after = breaks(&classes);
         prop_assert_eq!(after.len(), classes.len());
         for (index, (class, after)) in classes.iter().zip(&after).enumerate() {
-            let next = classes.get(index + 1);
+            let next = classes.get(index.saturating_add(1));
             let joined_pair = *class == Class::Cr && next == Some(&Class::Lf);
             prop_assert_eq!(*after == After::Must, mandatory(*class) && !joined_pair, "{:?} {}", classes, index);
             if *after == After::Can && !mandatory(*class) {

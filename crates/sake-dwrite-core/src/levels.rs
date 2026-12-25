@@ -25,6 +25,7 @@ pub enum Side {
 /// - 後: ラテン・ギリシャ・キリル文字、かな、漢字、ハングルは [`Side::Letter`]、ASCII の数字は [`Side::Digit`] @kani(dwrite_levels_sides) @test(sake::guests dwturn::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (場合を分けるだけ)
+#[must_use]
 pub const fn side_of(point: u32, role: Role) -> Option<Side> {
     match point {
         0x09..=0x0B | 0x0D | 0x85 | 0x2029 => return Some(Side::Cut),
@@ -46,6 +47,7 @@ pub const fn side_of(point: u32, role: Role) -> Option<Side> {
 /// - 後: まとまりごとの向き @test(blanks_turn_outside_the_letters) @test(sake::guests dwturn::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: まとまりの数の和は [`super::wrap::lines`] が決める (足りない行は見ない)
+#[must_use]
 pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
     let mut turned = vec![true; clusters.len()];
     let mut before = None;
@@ -82,6 +84,7 @@ pub fn turned(clusters: &[(u32, Role)], lines: &[usize]) -> Option<Vec<bool>> {
 /// - 後: 一つの行の、同じ向きの続く並びの数の、最も大きいもの (1 以上) @test(blanks_turn_outside_the_letters) @test(sake::guests dwturn::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: まとまりの数の和は [`super::wrap::lines`] が決める (足りない行は見ない)
+#[must_use]
 pub fn depth(turned: &[bool], lines: &[usize]) -> u32 {
     let (mut deepest, mut rest) = (1_u32, turned);
     for count in lines {

@@ -34,11 +34,11 @@ proptest! {
     /// 範囲の形の表は、置いた範囲を読み戻す。
     #[test]
     fn ranged_classes_are_read_back(ranges in prop::collection::vec((0u16..4, 0u16..4, 0u16..5), 0..5), glyph in 0u16..40) {
-        let mut at = 0;
+        let mut at = 0_u16;
         let ranges: Vec<(u16, u16, u16)> = ranges.into_iter().map(|(gap, length, class)| {
-            let first = at + gap;
-            at = first + length + 1;
-            (first, first + length, class)
+            let first = at.saturating_add(gap);
+            at = first.saturating_add(length).saturating_add(1);
+            (first, first.saturating_add(length), class)
         }).collect();
         let mut words = vec![2, u16::try_from(ranges.len()).unwrap()];
         words.extend(ranges.iter().flat_map(|(first, last, class)| [*first, *last, *class]));
@@ -49,6 +49,6 @@ proptest! {
     /// 切れた表や乱れた表でも止まらない。
     #[test]
     fn broken_tables_are_refused_or_answered(table in prop::collection::vec(any::<u8>(), 0..40), glyph in any::<u16>()) {
-        let _ = is_mark(&table, glyph);
+        std::hint::black_box(is_mark(&table, glyph));
     }
 }

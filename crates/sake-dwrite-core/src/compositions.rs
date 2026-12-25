@@ -15,6 +15,7 @@ static COMPOSITIONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwcomposi
 /// - 後: 字と記号の同じ組の、合成した字 @kani(dwrite_compositions)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
+#[must_use]
 pub fn made_of(rows: &[[u8; 6]], base: u32, mark: u32) -> Option<u32> {
     let halves = |[a, b, c, d, e, f]: [u8; 6]| (u32::from(u16::from_le_bytes([a, b])), u32::from(u16::from_le_bytes([c, d])), u32::from(u16::from_le_bytes([e, f])));
     let place = rows.partition_point(|row| {
@@ -32,6 +33,7 @@ pub fn made_of(rows: &[[u8; 6]], base: u32, mark: u32) -> Option<u32> {
 /// - 後: 記号を書いた順に全て合成した字 @test(marks_are_composed_in_order) @test(sake::guests dwcluster::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの並びでも (合成できなければ `None`)
+#[must_use]
 pub fn composed(points: &[u32]) -> Option<u32> {
     let (first, marks) = points.split_first()?;
     let (mut whole, mut any) = (*first, false);

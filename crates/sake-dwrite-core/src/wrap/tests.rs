@@ -83,17 +83,17 @@ fn wrappings() -> impl Strategy<Value = Wrapping> {
 
 /// 行のまとまりの範囲。空の行は含めない。
 fn ranges(made: &[Line]) -> Vec<(usize, usize)> {
-    let mut at = 0;
+    let mut at = 0_usize;
     made.iter().filter(|line| line.clusters > 0).map(|line| {
         let first = at;
-        at += line.clusters;
+        at = at.saturating_add(line.clusters);
         (first, at)
     }).collect()
 }
 
 /// 後ろの空白を除いた幅。
 fn inked(line: &[Cluster]) -> f32 {
-    let end = line.iter().rposition(|cluster| !cluster.is_white()).map_or(0, |last| last + 1);
+    let end = line.iter().rposition(|cluster| !cluster.is_white()).map_or(0, |last| last.saturating_add(1));
     line[..end].iter().map(|cluster| cluster.width).sum()
 }
 
@@ -107,7 +107,7 @@ proptest! {
         prop_assert_eq!(made.iter().map(|line| line.clusters).sum::<usize>(), clusters.len());
         for (first, end) in ranges(&made) {
             let line = &clusters[first..end];
-            prop_assert!(line[..line.len() - 1].iter().all(|cluster| cluster.role != Role::Newline && !cluster.forced));
+            prop_assert!(line.iter().take(line.len().saturating_sub(1)).all(|cluster| cluster.role != Role::Newline && !cluster.forced));
         }
         for (line, (first, end)) in made.iter().filter(|line| line.clusters > 0).zip(ranges(&made)) {
             let taken = &clusters[first..end];
@@ -132,7 +132,7 @@ proptest! {
             let last_ink = line.iter().rposition(|cluster| !cluster.is_white()).unwrap_or(0);
             match wrapping {
                 Wrapping::Character => prop_assert_eq!(last_ink, 0, "{:?} {}", clusters, width),
-                Wrapping::Word => prop_assert!(last_ink == 0 || line[..last_ink].iter().enumerate().all(|(index, cluster)| !cluster.wraps || inked(&line[..=index + 1]) > width || index + 1 > last_ink), "{:?} {}", clusters, width),
+                Wrapping::Word => prop_assert!(last_ink == 0 || line[..last_ink].iter().enumerate().all(|(index, cluster)| !cluster.wraps || inked(&line[..=index.saturating_add(1)]) > width || index.saturating_add(1) > last_ink), "{:?} {}", clusters, width),
                 Wrapping::Whole => prop_assert!(line[..last_ink].iter().enumerate().all(|(index, cluster)| !cluster.wraps || inked(&line[..=index]) > width), "{:?} {}", clusters, width),
                 Wrapping::Never => {}
             }
@@ -145,9 +145,9 @@ proptest! {
         let width = f32::from(width);
         let made = lines(&clusters, width, if whole { Wrapping::Whole } else { Wrapping::Word }, 64.0, |_| false);
         for (first, end) in ranges(&made) {
-            for later in end + 1..=clusters.len() {
+            for later in end.saturating_add(1)..=clusters.len() {
                 let line = &clusters[first..later];
-                let open = line[..line.len() - 1].iter().all(|cluster| cluster.role != Role::Newline && !cluster.forced);
+                let open = line.iter().take(line.len().saturating_sub(1)).all(|cluster| cluster.role != Role::Newline && !cluster.forced);
                 prop_assert!(!(open && line.last().is_some_and(|last| last.wraps) && inked(line) <= width), "{:?} {} {}", clusters, width, later);
             }
         }
@@ -160,7 +160,7 @@ proptest! {
         let made = lines(&clusters, width, Wrapping::Character, 64.0, |_| false);
         for (first, end) in ranges(&made) {
             let Some(next) = clusters.get(end) else { continue };
-            let last = &clusters[end - 1];
+            let last = &clusters[end.saturating_sub(1)];
             if last.role == Role::Newline || last.forced {
                 continue;
             }

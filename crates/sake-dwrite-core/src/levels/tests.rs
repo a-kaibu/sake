@@ -33,7 +33,7 @@ proptest! {
         for count in &cuts {
             let (line, after) = rest.split_at((*count).min(rest.len()));
             rest = after;
-            most = most.max(line.chunk_by(|a, b| a == b).count() as u32);
+            most = most.max(u32::try_from(line.chunk_by(|a, b| a == b).count()).unwrap_or(u32::MAX));
         }
         prop_assert_eq!(depth(&sides, &cuts), most);
     }

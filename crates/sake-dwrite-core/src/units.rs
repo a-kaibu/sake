@@ -23,6 +23,7 @@ pub fn character(units: &[u16]) -> Option<(u32, usize)> {
 /// - 後: 異体字の選択なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
+#[must_use]
 pub const fn is_selector(point: u32) -> bool {
     matches!(point, 0xFE00..=0xFE0F | 0xE_0100..=0xE_01EF)
 }

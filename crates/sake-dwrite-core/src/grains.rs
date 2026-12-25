@@ -68,6 +68,7 @@ fn settle(grains: &mut [Grain], first: usize, settled: bool) {
 /// - 後: 長さの和が文字列の長さの、初めからの順のまとまり。`parts` の位置を跨ぐまとまりは無い @test(grains_join_marks_to_their_base) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの並びでも (順に見るだけ)
+#[must_use]
 pub fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
     let mut points = Vec::new();
     let mut rest = text;
