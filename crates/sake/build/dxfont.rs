@@ -1,15 +1,13 @@
-//! Windows 実機で測った文字の種類の表とフォントごとの値 (guest/dxfont.golden と日本語版の guest/dxfont.ja-golden、書き方は
-//! guest/dxfont.c) から、sake の表 (`OUT_DIR/scripts_table.rs` と `OUT_DIR/measured_fonts_table.rs`) を作る。
+//! Windows 実機で測ったフォントごとの値 (guest/dxfont.golden と日本語版の guest/dxfont.ja-golden、書き方は
+//! guest/dxfont.c) から、本体の表 (`OUT_DIR/measured_fonts_table.rs`) を作る。
 //! フォントの表の形は crates/sake/src/win/gdi32/text/measured.rs の `MeasuredFont` と同じ。
 //!
 //! 行の書き方 (語は全て 16 進):
-//! - `scripts.count=N` と、その後の N 個の ` W0,W1` (SCRIPT_PROPERTIES の二語)。
 //! - 節の名前 (`arial14` など) の後の ` language=V` (GetFontLanguageInfo)、` metrics.w=TRUE error=E W0,..,W14` (TEXTMETRICW の
 //!   60 バイト)、` metrics.a=TRUE error=E W0,..,W13` (TEXTMETRICA の 53 バイト、残りの三バイトは書かれなかった 0xCC)、
 //!   ` properties=0x0 error=0x0 0x10,W1,W2,W3` (SCRIPT_FONTPROPERTIES)。
 
-use crate::emit::{Lines, table};
-use crate::indexed::hex;
+use sake_tablegen::{Lines, hex, table};
 
 /// guest/dxfont.c が測った節の名前と、論理フォントの頭の七語 (高さ・幅・傾き・向き・太さ・文字集合など・品質など) と名前。
 const SECTIONS: [(&str, [u32; 7], &str); 3] = [
@@ -58,21 +56,6 @@ fn font(golden: &str, (name, header, face): (&str, [u32; 7], &str)) -> Result<St
         return Err(format!("{name} の TEXTMETRICA の終わりの三バイトを書いている"));
     }
     Ok(format!("MeasuredFont {{ header: {header:?}, face: b{face:?}, language: {:#x}, wide: {wide:?}, tail: {tail:?}, properties: {:?} }}", hex(language)?, [a, b, c]))
-}
-
-/// guest/dxfont.golden から文字の種類の表 `SCRIPTS`。
-pub fn scripts(golden: &str) -> Result<String, String> {
-    let mut lines = golden.lines().skip_while(|line| !line.starts_with("scripts.count="));
-    let count = hex(lines.next().and_then(|line| line.strip_prefix("scripts.count=")).ok_or("scripts.count の行が無い")?)?;
-    let mut items = Vec::new();
-    for _ in 0..count {
-        let line = lines.next().unwrap_or("");
-        let (first, second) = line.strip_prefix(' ').and_then(|rest| rest.split_once(',')).ok_or_else(|| format!("二語でない行: {line}"))?;
-        items.push(format!("[{:#x}, {:#x}]", hex(first)?, hex(second)?));
-    }
-    let mut out = format!("/// 文字の種類の数。\npub(super) const SCRIPT_COUNT: u32 = {count};\n");
-    out.push_str(&table("文字の種類ごとの SCRIPT_PROPERTIES の二語。", "pub(super) static SCRIPTS", "[u32; 2]", &items));
-    Ok(out)
 }
 
 /// guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) からフォントの表 `WESTERN_FONTS` と `JAPANESE_FONTS`。

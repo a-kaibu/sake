@@ -7,8 +7,7 @@
 //!   `  short=`・`  long=`・`  copyright=`・`  licensing=`・`  features=` の文字列 (ASCII の外は `\xNN`)。
 //! - `  tag 0x00000000 E I,T,B,S,C NAME`: その駆動部の I 番目の形式。
 
-use crate::emit::{Lines, table};
-use crate::indexed::hex;
+use sake_tablegen::{Lines, hex, table};
 
 /// 測った文字列のバイト。
 fn bytes(text: &str) -> Result<Vec<u8>, String> {

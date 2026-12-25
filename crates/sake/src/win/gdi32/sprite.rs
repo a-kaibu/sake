@@ -18,7 +18,7 @@ use super::surface::{Area, Depth};
 /// 絵の一辺。
 pub(in crate::win) const SIDE: usize = 13;
 /// 上の行から、先に不透明度を掛けた 0xAARRGGBB の画素。
-pub(in crate::win) type Sprite = [[u32; SIDE]; SIDE];
+pub type Sprite = [[u32; SIDE]; SIDE];
 
 /// 先に不透明度を掛けた画素 `source` を、地の画素 `ground` に重ねた画素 (どちらも 8 ビットの四つの成分)。
 ///
@@ -59,7 +59,7 @@ const fn component(source: u8, ground: u8, alpha: u8) -> u8 {
 ///
 /// 篩型で絞らない: 座標はどの値でも (切り抜く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), Option<[i32; 4]>, &Sprite) -> Result<(), End>)]
-pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (left, top): (i32, i32), clip: Option<[i32; 4]>, sprite: &Sprite) -> Result<(), End> {
+pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (left, top): (i32, i32), clip: Option<[i32; 4]>, sprite: &Sprite) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
     if target.pixels.layout().depth() != Depth::Rgb32 {
         return Err(unsupported(api, Gdi32Case::SpriteDepth));

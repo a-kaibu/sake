@@ -347,7 +347,7 @@ pub(super) fn ramp(from: u16, to: u16, at: i64, span: i64) -> u8 {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End>)]
-pub(in crate::win) fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertices, nvertices, elements, nelements, mode): (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End> {
+pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertices, nvertices, elements, nelements, mode): (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End> {
     if dc.0 == 0 || vertices.get() == 0 || elements.get() == 0 || nvertices.0 == 0 || nelements.0 == 0 || mode.0 > TRIANGLES {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }

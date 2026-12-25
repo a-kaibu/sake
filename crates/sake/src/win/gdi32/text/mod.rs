@@ -27,7 +27,7 @@ pub(crate) mod widths;
 pub(crate) mod extents;
 pub(crate) mod tables;
 pub(crate) mod glyphform;
-pub(in crate::win) mod letter;
+pub mod letter;
 
 use crate::run::CodePage;
 use crate::win::cases::Gdi32Case;
@@ -41,7 +41,7 @@ use crate::win::kernel32::codepage::drawn_japanese;
 
 mod wire;
 mod encoding;
-pub(in crate::win) mod measured;
+pub mod measured;
 pub(super) mod metrics;
 pub mod smooth;
 mod language;

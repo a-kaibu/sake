@@ -3,7 +3,7 @@
 //! IUnknown の三つの方法はどのオブジェクトも同じ処理 ([`super::object`]) で、台帳の名前は ID3D12Object を使う。実装していない方法は、
 //! 呼ばれたら実装していない import として止まる。
 
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 use super::api::{get_root_signature_desc, get_root_signature_desc_at_version, get_unconverted_root_signature_desc};

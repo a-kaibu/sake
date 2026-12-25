@@ -1,7 +1,8 @@
 //! 中間調のパレット (CreateHalftonePalette) の表を Windows 実機の出力 guest/halftone.golden から作る。
 
 
-use crate::indexed::{MARK, hex, value_error};
+use sake_tablegen::hex;
+use crate::indexed::{MARK, value_error};
 
 /// guest/halftone.golden の `entry=I rgbf=0xRRGGBBFF` の行を、節の見出し `NAME made=` ごとに PALETTEENTRY の 4 バイト
 /// (小さい方から赤・緑・青・旗) の値にして読む。番号が 0 から順でなければ失敗。
@@ -39,6 +40,6 @@ pub fn generate(golden: &str) -> Result<String, String> {
     if error != MARK || usize::try_from(count).map_err(|error| error.to_string())? != screen.len() {
         return Err(format!("項目の数 {count} と読んだ項目 {} が違うか、最後のエラーを変える", screen.len()));
     }
-    Ok(crate::emit::u32_table("Windows 実機で測った中間調のパレット (CreateHalftonePalette) の項目 (guest/halftone.golden から build.rs が作る。画面の DC と NULL の DC で同じ)。", "HALFTONE_ENTRIES", &screen))
+    Ok(sake_tablegen::u32_table("Windows 実機で測った中間調のパレット (CreateHalftonePalette) の項目 (guest/halftone.golden から build.rs が作る。画面の DC と NULL の DC で同じ)。", "HALFTONE_ENTRIES", &screen))
 }
 

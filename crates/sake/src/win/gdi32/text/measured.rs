@@ -27,7 +27,7 @@ mod proofs;
 
 /// 測ったフォント一つ: 論理フォントと、その答え。
 #[derive(Debug, PartialEq, Eq)]
-pub(in crate::win) struct MeasuredFont {
+pub struct MeasuredFont {
     /// 論理フォント (LOGFONTA) の頭の七語。
     header: [u32; 7],
     /// 論理フォントの名前。
@@ -39,7 +39,7 @@ pub(in crate::win) struct MeasuredFont {
     /// TEXTMETRICA の 11 語の後の 9 バイト。
     pub(super) tail: [u8; 9],
     /// SCRIPT_FONTPROPERTIES の cBytes の後の三語。
-    pub(in crate::win) properties: [u32; 3],
+    pub properties: [u32; 3],
 }
 
 include!(concat!(env!("OUT_DIR"), "/measured_fonts_table.rs"));
@@ -80,7 +80,8 @@ impl Gdi {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    pub(in crate::win) fn measured_font(&self, dc: u32, page: CodePage) -> Option<&'static MeasuredFont> {
+    #[must_use]
+    pub fn measured_font(&self, dc: u32, page: CodePage) -> Option<&'static MeasuredFont> {
         if dc == 0 {
             return None;
         }

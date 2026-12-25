@@ -34,7 +34,7 @@ const LISTED_EXTENSIONS: [&str; 8] = ["dll", "ax", "acm", "cpl", "drv", "ocx", "
 /// 名前の DLL が Windows 実機のシステムのディレクトリに無いことの証。[`Windows::absent_dll`] だけが作り、
 /// LoadLibrary の ERROR_MOD_NOT_FOUND はこれを受け取る関数だけが返す (実在する DLL を「無い」と答えない)。
 #[derive(Debug)]
-pub(in crate::win) struct AbsentDll(());
+pub struct AbsentDll(());
 
 /// 読み込んだ DLL。
 #[derive(Debug)]
@@ -213,7 +213,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前 (Windows では読める DLL) と、一覧を測っていない拡張子の名前は `None`
     /// - 後: 拡張子が無いか [`LISTED_EXTENSIONS`] で、どちらの行にも無い名前だけ証を返す @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
-    pub(in crate::win) fn absent_dll(name: &str) -> Option<AbsentDll> {
+    #[must_use]
+    pub fn absent_dll(name: &str) -> Option<AbsentDll> {
         let listed = name.rsplit_once('.').is_none_or(|(_, extension)| LISTED_EXTENSIONS.iter().any(|listed| listed.eq_ignore_ascii_case(extension)));
         (listed && !Self::present_dll(name)).then_some(AbsentDll(()))
     }
@@ -557,7 +558,7 @@ impl Windows {
     /// 初期化の順に (スレッドの初めは置いた順に、終わるときは初期化の逆の順に) 並べ、実行ファイルの TLS の関数はどちらでも DLL の後に
     /// 並べる (Windows 実機の順)。
     #[flux_rs::spec(fn(&Self, &mut Env, TlsReason) -> Result<Vec<(u32, u32, u32)>, End>)]
-    pub(super) fn notices(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<Vec<(u32, u32, u32)>, End> {
+    pub fn notices(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<Vec<(u32, u32, u32)>, End> {
         // 静的に読み込んだ DLL の初めと、プロセスの終わりでは、三つ目の引数は NULL でない。
         let reserved = match reason {
             TlsReason::ProcessAttach | TlsReason::ProcessDetach => 1,
@@ -621,7 +622,8 @@ impl crate::win::Core {
     /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(sake::guests sehunhandled::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    pub(in crate::win) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
+    #[must_use]
+    pub fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
         let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
         let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));
         containing_image(at, exe.chain(dlls))

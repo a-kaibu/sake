@@ -40,7 +40,7 @@
 //! guest/icons.golden の `icon.I=` と `cursor.I=` の行からは、LoadIconA・LoadCursorA(NULL, I) の結果の表を作る。
 
 use std::collections::BTreeMap;
-use crate::emit::Lines;
+use sake_tablegen::{Lines, hex};
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
 pub const MARK: u32 = 1234;
@@ -56,12 +56,6 @@ const SCANNED: (i32, i32) = (-0x100, 0x2710);
 const SCANNED_CAPS: (i32, i32) = (-0x100, 0x200);
 /// GetDeviceCaps の表の番号の数 (0x00-0x7F)。
 const CAPS: usize = 0x80;
-
-/// `0x` の 16 進の 32 ビット。
-pub fn hex(text: &str) -> Result<u32, String> {
-    let digits = text.strip_prefix("0x").ok_or_else(|| format!("16 進でない: {text}"))?;
-    u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
-}
 
 /// `0x` の 16 進の 32 ビットを符号付きで。
 pub fn signed(text: &str) -> Result<i32, String> {
@@ -181,9 +175,9 @@ pub fn metrics(golden: &str, first_golden: &str, every_golden: &str) -> Result<S
         out.line(format_args!("/// {name} (番号 {index:#x}) の測った値。"));
         out.line(format_args!("const {name}: i32 = {value};"));
     }
-    out.push_str(&crate::emit::debug_table("実行ごとに値が変わる番号 (guest/metrics.c が呼ばない)。", "const VARYING_METRICS", "i32", &varying));
-    out.push_str(&crate::emit::debug_table("プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号 (guest/metrics.golden と guest/metricfirst.golden)。", "const ONCE_TRIGGERS", "i32", &triggers));
-    out.push_str(&crate::emit::debug_table("その準備を共にしないと分かった番号の続き (両端を含む)。他の番号は分からない。", "const ONCE_CLEAN", "(i32, i32)", &clean));
+    out.push_str(&sake_tablegen::debug_table("実行ごとに値が変わる番号 (guest/metrics.c が呼ばない)。", "const VARYING_METRICS", "i32", &varying));
+    out.push_str(&sake_tablegen::debug_table("プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号 (guest/metrics.golden と guest/metricfirst.golden)。", "const ONCE_TRIGGERS", "i32", &triggers));
+    out.push_str(&sake_tablegen::debug_table("その準備を共にしないと分かった番号の続き (両端を含む)。他の番号は分からない。", "const ONCE_CLEAN", "(i32, i32)", &clean));
     out.push_str(&crate::firstcalls::tables(&firsts));
     Ok(out)
 }
@@ -409,7 +403,7 @@ pub fn default_palette(golden: &str) -> Result<String, String> {
     if !ended || usize::try_from(count).map_err(|error| error.to_string())? != entries.len() {
         return Err(format!("項目の数 {count} と読んだ項目 {} が違う", entries.len()));
     }
-    Ok(crate::emit::u32_table("Windows 実機で測った標準のパレット (DEFAULT_PALETTE) の項目 (guest/palette.golden の `default:` の行から build.rs が作る)。", "DEFAULT_ENTRIES", &entries))
+    Ok(sake_tablegen::u32_table("Windows 実機で測った標準のパレット (DEFAULT_PALETTE) の項目 (guest/palette.golden の `default:` の行から build.rs が作る)。", "DEFAULT_ENTRIES", &entries))
 }
 
 /// guest/stock.golden の一つの番号の節: 在るか、GetObjectType、GetObjectA の中身 (4 バイトずつ) と名前 (フォント)。

@@ -10,10 +10,10 @@
 //! - 出力 (画面と音) は取り出されるまで持つ。上限 ([`Flow::outputs`]) まで溜まると、実行を
 //!   進めずに [`Pause::Backlog`] で返す (背圧)。
 //! - 実行は区切って進め ([`Slice`])、次の出来事を待つときは、待つか時刻を返すかを選べる ([`Wait`])。
-//!   区切りは実行権の切れ目だけに置くので、どう区切っても [`crate::run::run`] と同じ実行になる。
+//!   区切りは実行権の切れ目だけに置くので、どう区切っても [`crate::run::run_program`] と同じ実行になる。
 //! - ホストは借りずに持つ (`H: 'static`)。止めずに手放した `Session` はホストごと落ちるので、
 //!   ホストの資源 (開いたファイルなど) はホストと一緒に返る。借りたホストで手放すと、互換層が
-//!   開いたファイルを閉じないまま、ホストだけが残る。借りて使うなら [`crate::run::run`]
+//!   開いたファイルを閉じないまま、ホストだけが残る。借りて使うなら [`crate::run::run_program`]
 //!   (必ず最後まで動かして返す) を使い、`Session` からは [`Ended::host`] でホストを受け取る。
 
 use std::num::NonZeroUsize;
@@ -22,6 +22,7 @@ use kome::Instant;
 
 use crate::end::End;
 use crate::host::{Host, InputEvent, Output};
+use crate::win::leaf::Leaves;
 use crate::run::{Delivery, Executor, Next, Options, Outcome, Pause, Runtime, Slice, Stopped};
 use crate::win::Windows;
 
@@ -86,18 +87,18 @@ impl<H> From<Stopped<H>> for Ended<H> {
 
 /// 起動の結果。
 #[derive(Debug)]
-pub enum Started<H: Host + 'static, X: Executor> {
+pub enum Started<H: Host + 'static, X: Executor, L: Leaves> {
     /// 動いている。
-    Running(Session<H, X>),
+    Running(Session<H, X, L>),
     /// 起動の途中で終わった (壊れた実行ファイル、扱わない import など)。
     Ended(Ended<H>),
 }
 
 /// 区切った実行の結果。
 #[derive(Debug)]
-pub enum Advanced<H: Host + 'static, X: Executor> {
+pub enum Advanced<H: Host + 'static, X: Executor, L: Leaves> {
     /// まだ終わっていない。
-    Paused(Session<H, X>, Pause),
+    Paused(Session<H, X, L>, Pause),
     /// 終わった。
     Ended(Ended<H>),
 }
@@ -112,7 +113,7 @@ pub enum Advanced<H: Host + 'static, X: Executor> {
 /// use sake::run::{Slice, Wait};
 /// use sake::session::{Flow, Session, Started};
 ///
-/// let Started::Running(session) = Session::start(FakeHost::new(Behavior::default()), Reference, &[][..], Options::default(), Flow::default()) else { return };
+/// let Started::Running(session) = Session::<_, _, sake_windows::All>::start(FakeHost::new(Behavior::default()), Reference, &[][..], Options::default(), Flow::default()) else { return };
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// ```
@@ -125,32 +126,32 @@ pub enum Advanced<H: Host + 'static, X: Executor> {
 /// use sake::session::{Flow, Session};
 ///
 /// let mut host = FakeHost::new(Behavior::default());
-/// let _ = Session::start(&mut host, Reference, &[][..], Options::default(), Flow::default());
+/// let _ = Session::<_, _, sake_windows::All>::start(&mut host, Reference, &[][..], Options::default(), Flow::default());
 /// ```
-pub struct Session<H: Host + 'static, X: Executor> {
+pub struct Session<H: Host + 'static, X: Executor, L: Leaves> {
     /// 実行統括と互換層 (進めるたびに `Session` を動かすので、中身は箱に置く)。
-    inner: Box<Inner<H, X>>,
+    inner: Box<Inner<H, X, L>>,
     flow: Flow,
 }
 
-struct Inner<H: Host + 'static, X: Executor> {
-    runtime: Runtime<H, X>,
+struct Inner<H: Host + 'static, X: Executor, L: Leaves> {
+    runtime: Runtime<H, X, L>,
     win: Windows,
 }
 
-impl<H: Host + 'static, X: Executor> core::fmt::Debug for Session<H, X> {
+impl<H: Host + 'static, X: Executor, L: Leaves> core::fmt::Debug for Session<H, X, L> {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter.debug_struct("Session").field("status", &self.status()).field("flow", &self.flow).finish_non_exhaustive()
     }
 }
 
-impl<H: Host + 'static, X: Executor> Session<H, X> {
+impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     /// プログラム `program` (実行ファイルと、並べる DLL・実行名・引数。[`crate::run::run_program`] と同じ)
     /// を `host` の上で起動する。命令は `executor` で実行する。
     ///
     /// # 契約
     /// - 後: 起動できれば動いている対話。起動で止まれば、その終わり方とホスト @test(the_headless_scenario_through_a_session_matches_windows) @test(a_program_with_dlls_through_a_session_matches_run_program)
-    pub fn start<'p>(host: H, executor: X, program: impl Into<crate::run::Program<'p>>, options: Options, flow: Flow) -> Started<H, X> {
+    pub fn start<'p>(host: H, executor: X, program: impl Into<crate::run::Program<'p>>, options: Options, flow: Flow) -> Started<H, X, L> {
         match Runtime::launch(host, executor, program.into(), options, Delivery::Hold(flow.outputs)) {
             Ok((runtime, win)) => Started::Running(Session { inner: Box::new(Inner { runtime, win }), flow }),
             Err(stopped) => Started::Ended(stopped.into()),
@@ -163,7 +164,7 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     /// - 後: `slice` の区切りまで進め、区切りで止まれば対話を返し、終われば止めて (出している要求を取り消して) その終わり方 @test(any_slicing_runs_the_same)
     /// - 順序: 終わったときは、止める処理 (取消と回収) をしてから終わり方を返す @test(a_step_limit_anywhere_returns_every_host_file)
     #[must_use]
-    pub fn advance(mut self, slice: Slice) -> Advanced<H, X> {
+    pub fn advance(mut self, slice: Slice) -> Advanced<H, X, L> {
         let Inner { runtime, win } = &mut *self.inner;
         match runtime.pump(win, slice) {
             Ok(Next::Paused(pause)) => Advanced::Paused(self, pause),

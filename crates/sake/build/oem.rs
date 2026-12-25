@@ -11,7 +11,7 @@
 //!
 //! 表は実機の出力だけから作る。行が欠けたり形が違ったりすれば、ビルドを失敗させる。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// `0x` で始まる 16 進の 32 ビット。
 pub fn word(text: &str) -> Result<u32, String> {

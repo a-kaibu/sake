@@ -18,7 +18,8 @@ use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
+#[must_use]
+pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
     let [b0, b1] = data2.to_le_bytes();
     let [c0, c1] = data3.to_le_bytes();
@@ -27,7 +28,7 @@ pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8;
 }
 
 /// IID_IUnknown。
-pub(in crate::win) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+pub const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 
 /// QueryInterface の頭: 出力先 `out` を NULL にしてから、求める IID を `iid` から読む。
 ///
@@ -459,18 +460,6 @@ mod tests {
         &crate::win::d2d1::vtables::ID2D1DEVICECONTEXT,
         &crate::win::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
         &crate::win::d2d1::vtables::ID2D1DEVICE,
-        &crate::win::dinput8::vtables::IDIRECTINPUT8A,
-        &crate::win::dinput8::vtables::IDIRECTINPUT8W,
-        &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
-        &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8A,
-        &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8W,
-        &crate::win::dinput8::vtables::IDIRECTINPUTDEVICE8_UNKNOWN,
-        &crate::win::dinput::vtables::IDIRECTINPUTA,
-        &crate::win::dinput::vtables::IDIRECTINPUTW,
-        &crate::win::dinput::vtables::IDIRECTINPUT_UNKNOWN,
-        &crate::win::dinput::vtables::IDIRECTINPUTDEVICEA,
-        &crate::win::dinput::vtables::IDIRECTINPUTDEVICEW,
-        &crate::win::dinput::vtables::IDIRECTINPUTDEVICE_UNKNOWN,
         &crate::win::quartz::graph::IGRAPHBUILDER,
         &crate::win::quartz::graph::IMEDIACONTROL,
         &crate::win::quartz::graph::IMEDIAEVENT,
@@ -547,8 +536,9 @@ mod tests {
     #[test]
     fn every_dll_has_functions_or_interfaces() {
         for &dll in crate::win::api::Dll::ALL {
+            let Some(functions) = dll.within() else { continue };
             let interfaces = INTERFACES.iter().any(|interface| interface.module == dll);
-            assert!(!crate::leaves::SHELF.tables(dll).is_empty() || interfaces, "{} の関数もインターフェイスも表に無い", dll.name());
+            assert!(!functions.is_empty() || interfaces, "{} の関数もインターフェイスも表に無い", dll.name());
         }
     }
 

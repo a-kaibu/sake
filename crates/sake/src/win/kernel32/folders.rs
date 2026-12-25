@@ -167,7 +167,7 @@ const fn guest_error(change: Change, error: StorageError) -> Option<WinError> {
 }
 
 /// ゲストの名前を読んで記憶域の道筋にした結果。
-pub(crate) enum Named {
+pub enum Named {
     /// 記憶域の根からの道筋。
     Path(HostPath),
     /// ゲストへ返すエラー。
@@ -178,7 +178,7 @@ pub(crate) enum Named {
 
 /// 名前の文字の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Chars {
+pub enum Chars {
     /// 既定の ANSI コードページのバイト (A 版の関数)。
     Ansi,
     /// UTF-16 (W 版の関数)。
@@ -195,7 +195,7 @@ pub(crate) enum Chars {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Named, End>)]
-pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
+pub fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
     Ok(read_path_ending(ctx, api, name, chars)?.0)
 }
 
@@ -271,7 +271,7 @@ pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static st
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+pub fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
         return Err(unsupported(api, Kernel32Case::NullName));
     }

@@ -18,6 +18,7 @@ sake-meter.workspace = true
 sake-wasm.workspace = true
 
 [dev-dependencies]
+sake-windows.workspace = true
 sake-host-fake.workspace = true
 sake-testkit.workspace = true
 sake-wasmi.workspace = true

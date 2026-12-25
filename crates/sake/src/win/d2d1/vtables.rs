@@ -16,7 +16,7 @@ use super::object::{add_ref, query_interface, release};
 use super::sink::{add_arc, add_bezier, add_beziers, add_line, add_lines, add_quadratic_bezier, add_quadratic_beziers, begin_figure, close, end_figure, get_figure_count, get_segment_count, open, set_fill_mode, set_segment_flags};
 use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_description, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_text_rendering_params, set_description};
 use super::target::create_hwnd_render_target;
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// 工場 (ID2D1Factory の 17 個の方法の後に ID2D1Factory1 と ID2D1Factory2 の方法が並ぶ)。

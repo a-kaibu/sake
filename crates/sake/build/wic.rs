@@ -7,8 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::emit::table;
-use crate::indexed::hex;
+use sake_tablegen::{hex, table};
 
 /// 画素の形式の部品の種類 (WICPixelFormat)。
 const PIXEL_FORMAT: u32 = 0x20;

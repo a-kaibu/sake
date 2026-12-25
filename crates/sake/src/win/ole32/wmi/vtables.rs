@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::{add_ref, connect_server, create_instance_enum, get, next, query_interface, release};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IWbemLocator。

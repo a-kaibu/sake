@@ -164,7 +164,8 @@ pub(in crate::win) fn lower(unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った LCMAP_UPPERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests namecase::the_default_host_matches_windows)
-pub(crate) fn upper(unit: u16) -> u16 {
+#[must_use]
+pub fn upper(unit: u16) -> u16 {
     map(Case::Upper, unit)
 }
 

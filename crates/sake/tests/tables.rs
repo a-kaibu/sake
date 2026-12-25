@@ -3,10 +3,6 @@
 //! GetDeviceCaps が画面の DC と違う) はビルドを失敗させる。
 
 #[cfg(test)]
-#[path = "../build/emit.rs"]
-pub mod emit;
-
-#[cfg(test)]
 #[path = "../build/oem.rs"]
 pub mod oem;
 

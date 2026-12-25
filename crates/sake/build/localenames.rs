@@ -14,7 +14,7 @@
 //!
 //! 表は実機の出力だけから作る。旗が 0x11・0x21 でないか、値が 9 つでないか、値が誤り (`!`) なら、ビルドを失敗させる。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// `\uXXXX` を戻した文字列。
 pub fn unescape(text: &str) -> Result<String, String> {

@@ -11,7 +11,7 @@ use super::font::{create_font_face, get_face_names, get_font_family_of, get_info
 use super::outline::get_glyph_run_outline;
 use super::mapchars::map_characters;
 use super::strings::{find_locale_name, get_count, get_locale_name, get_locale_name_length, get_string, get_string_length};
-use crate::win::api::{Api, Dll, api};
+use crate::win::api::{Dll, api};
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IDWriteFontCollection から IDWriteFontCollection3。

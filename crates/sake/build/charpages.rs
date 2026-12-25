@@ -5,7 +5,7 @@
 //! - `始め>終わり:進む数,進む数,エラー`: コードページの範囲。エラーが 04d2 (変えない) なら使えるコードページ。
 //! - `lead.<コードページ>=始め>終わり ...`: 先頭のバイトの範囲。
 
-use crate::emit::table;
+use sake_tablegen::table;
 
 /// 最後のエラーを変えなかった印 (guest/charpages.c の MARK)。
 const UNCHANGED: &str = "04d2";

@@ -14,7 +14,7 @@ use super::objects::{Halt, add_ref, given, query_interface, release, settled, wr
 use super::rules::Refusal;
 use crate::end::End;
 use crate::guest::{Va, len32};
-use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::api::{Dll, api, unsupported};
 use crate::win::args::{AccessMask, ComObject, DataLength, Flags, Offset, SeekOrigin};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::flow::Spot;

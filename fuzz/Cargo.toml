@@ -15,6 +15,7 @@ libfuzzer-sys = "0.4"
 sake = { path = "../crates/sake" }
 sake-cpu = { path = "../crates/sake-cpu" }
 sake-host-fake = { path = "../crates/sake-host-fake" }
+sake-windows = { path = "../crates/sake-windows" }
 sake-testkit = { path = "../crates/sake-testkit" }
 sake-win16 = { path = "../crates/sake-win16" }
 

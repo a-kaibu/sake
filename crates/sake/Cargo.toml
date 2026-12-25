@@ -47,15 +47,15 @@ sake-unit-macros = { workspace = true, optional = true }
 [features]
 unit = ["dep:linkme", "dep:proptest", "dep:sake-testkit", "dep:sake-unit-macros"]
 
-# ビルドの識別 (build.rs) のハッシュ。
 [build-dependencies]
-libm.workspace = true
-sha2.workspace = true
+sake-tablegen.workspace = true
 
 [dev-dependencies]
 allocation-counter.workspace = true
 encoding_rs.workspace = true
 object.workspace = true
+sake-tablegen.workspace = true
+sake-windows.workspace = true
 proptest.workspace = true
 sake-harness.workspace = true
 sake-testkit.workspace = true

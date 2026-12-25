@@ -17,7 +17,8 @@ mod node {
 
     use super::common::{Ran, WESTERN, number, repository, run_args, url, wasm};
     use sake::host::scenes::Scenes;
-    use sake::run::{CodePage, Options, Reference, Screen, run_program};
+    use sake::run::{CodePage, Options, Reference, Screen};
+    use sake_windows::run_program;
     use sake_host_native::NativeHost;
     use sake_meter::event::Mark;
     use sake_meter::profile::Profile;

@@ -13,7 +13,7 @@
 
 use crate::menu::field as words;
 use crate::oem::word;
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// `N` 語の欄。
 fn fixed<const N: usize>(line: &str, name: &str) -> Result<[u32; N], String> {

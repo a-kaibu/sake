@@ -8,7 +8,7 @@
 //!
 //! 表は実機の出力だけから作る。0x01 から 0x7F の行が欠けるか、三つの形のどれでもなければ、ビルドを失敗させる。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 
 /// 一文字のキーを表の項目の式にする。
 fn entry(case: &[u8], nocase: &[u8]) -> Result<String, String> {

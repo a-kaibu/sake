@@ -1,7 +1,7 @@
 //! 葉の DLL: 本体の DLL (kernel32・user32・gdi32・ole32 など) から参照されず、本体を使うだけの DLL の口。
 //!
 //! 本体は葉の DLL の型を知らない。知るのは、関数の表と読み込みの続き ([`Leaf`]) と、状態を貸す相手 ([`Leaves`]) だけで、どちらも実行を組み立てる側
-//! ([`crate::leaves`]) が渡す。葉の DLL を直しても本体を作り直さず、本体から葉の DLL を直に呼ぶことは書けない。
+//! (`sake_windows::leaves`) が渡す。葉の DLL を直しても本体を作り直さず、本体から葉の DLL を直に呼ぶことは書けない。
 //!
 //! 葉の DLL の状態は、処理の関数を呼ぶときに組み立てる側から借りて文脈 ([`Ctx`]) に入れる。本体の処理の関数には貸さないので、本体の処理が葉の
 //! DLL の状態を動かすこともできない。
@@ -21,9 +21,11 @@ use crate::pe::Symbol;
 use crate::svc::files::FileKey;
 
 /// 葉の DLL の状態を持つもの (実行を組み立てる側)。
-pub trait Leaves: Default {
+pub trait Leaves: Lender + Default {
     /// 実行に入れる葉の DLL。
     const ALL: &'static [&'static Leaf];
+    /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る ([`crate::trace::runtime`])。
+    const BUILD: &'static str;
 }
 
 /// 葉の DLL の状態を貸すもの。
@@ -48,7 +50,7 @@ impl<'a> Loans<'a> {
     }
 
     /// プロセス `process` の葉の DLL `dll` の状態。
-    pub(in crate::win) fn state(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
+    pub fn state(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
         self.0.lend(process, dll)
     }
 
@@ -78,13 +80,13 @@ pub struct Leaf {
 #[derive(Clone, Copy, Debug)]
 pub struct Finished<'a> {
     /// 要求の番号。
-    pub(in crate::win) io: IoId,
+    pub io: IoId,
     /// 読んだファイル。
-    pub(in crate::win) file: FileKey,
+    pub file: FileKey,
     /// 終端の仕方。
-    pub(in crate::win) outcome: IoOutcome,
+    pub outcome: IoOutcome,
     /// 読んだ中身。
-    pub(in crate::win) data: &'a [u8],
+    pub data: &'a [u8],
 }
 
 /// 読み終えた後の答えを決める関数。
@@ -94,9 +96,9 @@ type Settled = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, Finished<'_>
 #[derive(Clone, Copy, Debug)]
 pub struct Reads {
     /// 読み終えた後の答えを決める。
-    pub(in crate::win) settled: Settled,
+    pub settled: Settled,
     /// 待っていたスレッドが終わった読み込みを忘れる。
-    pub(in crate::win) forget: fn(&mut Loans<'_>, ProcessId, IoId) -> Result<(), End>,
+    pub forget: fn(&mut Loans<'_>, ProcessId, IoId) -> Result<(), End>,
 }
 
 /// 実行に入れた葉の DLL の一覧。
@@ -104,8 +106,12 @@ pub struct Reads {
 pub struct Shelf(&'static [&'static Leaf]);
 
 impl Shelf {
+    /// 葉の DLL を一つも入れない一覧 (本体の DLL だけ)。
+    pub const BASE: Shelf = Shelf(&[]);
+
     /// `L` の葉の DLL の一覧。
-    pub(crate) const fn of<L: Leaves>() -> Shelf {
+    #[must_use]
+    pub const fn of<L: Leaves>() -> Shelf {
         Shelf(L::ALL)
     }
 
@@ -149,7 +155,7 @@ impl Shelf {
 }
 
 /// 葉の DLL `D` の処理の文脈を、`loans` の状態を借りて作る。
-pub(in crate::win) fn enter<'w, 'e, D: DllState>(loans: &'w mut Loans<'_>, (win, env): (&'w mut Windows, &'w mut Env<'e>), at: At) -> Result<Ctx<'w, 'e, D>, End> {
+pub fn enter<'w, 'e, D: DllState>(loans: &'w mut Loans<'_>, (win, env): (&'w mut Windows, &'w mut Env<'e>), at: At) -> Result<Ctx<'w, 'e, D>, End> {
     let lent = D::lend(loans, win.core.process).ok_or(state("状態を渡されていない葉の DLL"))?;
     Ok(Ctx::lent(win, lent, env, at))
 }
@@ -246,6 +252,7 @@ pub(in crate::win) fn call<D: Continues>(ctx: &mut Ctx<'_, '_, D>, target: u32, 
 
 /// 葉の DLL `$dll` を定める: 処理の関数が状態 `$state` を借りられるようにして、関数の表 `TABLES` を持つ [`Leaf`] を `LEAF` に置く。状態を書かないのは、
 /// 他の葉の DLL の状態で動く DLL。`beside` は処理の関数が一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が戻った後の後始末、`reads` はファイル全体の読み込みの続き。
+#[macro_export]
 macro_rules! leaf {
     ($dll:ident) => {
         /// 実行に入れる葉の DLL。
@@ -258,6 +265,9 @@ macro_rules! leaf {
             tables: &TABLES,
             reads: $crate::win::leaf::leaf!(@reads $($reads)?),
         };
+
+        /// 葉の DLL の状態。
+        pub type State = $state;
 
         impl $crate::win::ctx::DllState for $state {
             type Lent = $state;
@@ -291,4 +301,4 @@ macro_rules! leaf {
     (@reads) => { None };
     (@reads $reads:expr) => { Some($reads) };
 }
-pub(in crate::win) use leaf;
+pub use leaf;

@@ -1,7 +1,7 @@
 //! 文字セットの組 (TranslateCharsetInfo) の表を Windows 実機の出力 guest/charset.golden から作る。
 
-use crate::emit::Lines;
-use crate::indexed::{MARK, hex, value_error};
+use sake_tablegen::{Lines, hex};
+use crate::indexed::{MARK, value_error};
 
 /// `info: ` の語の並び。
 fn words(text: &str) -> Result<Vec<u32>, String> {

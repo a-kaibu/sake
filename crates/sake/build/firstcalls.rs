@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::indexed::{hex, signed};
+use sake_tablegen::hex;
+use crate::indexed::signed;
 
 /// 小さい順の番号を、続き (両端を含む) にまとめる。
 pub fn spans(indices: impl Iterator<Item = i32>) -> Vec<(i32, i32)> {
@@ -54,7 +55,7 @@ pub fn tables(firsts: &BTreeMap<i32, First>) -> String {
     for (&index, first) in firsts {
         if first.prepares { prepares.push(index) } else { leaves.push(index) }
     }
-    let mut out = crate::emit::debug_table("プロセスで最初の呼び出しが一般の準備を済ませる番号の続き (両端を含む、guest/oncemetricall.golden)。", "const FIRST_PREPARES", "(i32, i32)", &spans(prepares.into_iter()));
-    out.push_str(&crate::emit::debug_table("プロセスで最初の呼び出しが一般の準備を残す番号の続き (両端を含む、guest/oncemetricall.golden)。", "const FIRST_LEAVES", "(i32, i32)", &spans(leaves.into_iter())));
+    let mut out = sake_tablegen::debug_table("プロセスで最初の呼び出しが一般の準備を済ませる番号の続き (両端を含む、guest/oncemetricall.golden)。", "const FIRST_PREPARES", "(i32, i32)", &spans(prepares.into_iter()));
+    out.push_str(&sake_tablegen::debug_table("プロセスで最初の呼び出しが一般の準備を残す番号の続き (両端を含む、guest/oncemetricall.golden)。", "const FIRST_LEAVES", "(i32, i32)", &spans(leaves.into_iter())));
     out
 }

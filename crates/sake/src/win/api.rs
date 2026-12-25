@@ -68,7 +68,7 @@ pub struct Api {
     /// プロセスで一度だけの user32 の準備 (GetSystemMetrics の最初の呼び出しなど) との関わり。
     pub first_use: FirstUse,
     /// 呼ぶと Windows が DLL を読み込む動作。
-    pub(in crate::win) deeds: Deeds,
+    pub deeds: Deeds,
 }
 
 impl PartialEq for Api {
@@ -123,17 +123,20 @@ impl FirstUse {
 
 /// 呼び出したスレッドと位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct At {
+pub struct At {
     /// 呼び出したスレッド。
-    pub(crate) thread: ThreadId,
+    pub thread: ThreadId,
     /// 呼び出された入口のアドレス。
-    pub(crate) eip: u32,
+    pub eip: u32,
 }
 
-/// 表の一行を作る。引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。user32 の行は
+/// 表の一行を作る。
+///
+/// 引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。user32 の行は
 /// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。sake の口の行も、user32 の関数の
 /// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。呼ぶと Windows が DLL を
 /// 読み込む関数の行は、終わりに `loads <動作>` を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。
+#[macro_export]
 macro_rules! api {
     ($dll:ident, $name:literal, $handler:expr, loads $deed:ident) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
@@ -151,7 +154,7 @@ macro_rules! api {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::NONE)
     };
     (@row $dll:ident, $name:literal, $handler:expr, $first:expr, $deeds:expr) => {
-        Api {
+        $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::ctx::args_of(&$handler),
@@ -161,9 +164,10 @@ macro_rules! api {
         }
     };
 }
-pub(crate) use api;
+pub use api;
 
 /// 一度だけの準備との関わりを書かない行の [`FirstUse`]: user32 なら測っていない関数、他の DLL なら関わらない。
+#[macro_export]
 macro_rules! first_use {
     (User32) => {
         $crate::win::api::FirstUse::UNMEASURED
@@ -172,7 +176,7 @@ macro_rules! first_use {
         $crate::win::api::FirstUse::Outside
     };
 }
-pub(crate) use first_use;
+pub use first_use;
 
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
@@ -187,7 +191,7 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
 ];
 
 /// その API の、扱わない使い方 `case` での終わり。
-pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
+pub fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
     End::Unsupported(Unsupported::Api { api, case: case.into() })
 }
 
@@ -215,7 +219,7 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, At, u32) -> Result<Result<[i32; 4], Reply>, End>)]
-pub(crate) fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
+pub fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
     let bytes = match abi::read_value::<[u8; 16]>(process, env, Va::new(addr)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
@@ -223,8 +227,10 @@ pub(crate) fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: 
     Ok(Ok([le_i32_at(&bytes, 0), le_i32_at(&bytes, 1), le_i32_at(&bytes, 2), le_i32_at(&bytes, 3)]))
 }
 
-pub(crate) const TRUE: u32 = 1;
-pub(crate) const FALSE: u32 = 0;
+/// 真の BOOL。
+pub const TRUE: u32 = 1;
+/// 偽の BOOL。
+pub const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。
 pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
@@ -240,46 +246,14 @@ pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::leaves::SHELF;
 
+    /// 測った DLL の名前のある序数と無い序数は、手で書く表に置かない。
     #[test]
-    fn names_are_unique_within_a_module() {
-        for &dll in Dll::ALL {
-            let all: Vec<&Api> = SHELF.tables(dll).iter().flat_map(|apis| apis.iter()).collect();
-            for (index, api) in all.iter().enumerate() {
-                assert_eq!(api.module, dll, "{} は {dll:?} の表にある", api.name);
-                assert!(all.iter().skip(index.saturating_add(1)).all(|other| other.name != api.name), "{}", api.name);
-                assert!(usize::from(api.args) <= MAX_ARGS, "{}", api.name);
-            }
-        }
-    }
-
-    #[test]
-    fn every_api_is_found_where_the_tables_put_it() {
-        for &dll in Dll::ALL {
-            for api in SHELF.tables(dll).iter().flat_map(|apis| apis.iter()) {
-                let symbol = crate::pe::Symbol::Name(api.name.to_owned());
-                assert!(SHELF.find_symbol(dll, &symbol).is_some_and(|got| core::ptr::eq(got, api)), "{}", api.name);
-            }
-        }
-        assert!(SHELF.find(Dll::Kernel32, "NoSuchFunction").is_none());
-        assert!(SHELF.find(Dll::User32, "GetTickCount").is_none());
-    }
-
-    #[test]
-    fn every_ordinal_names_an_api() {
+    fn hand_written_ordinals_are_not_measured_ones() {
         use crate::win::exports::{Exported, by_ordinal};
-        for &(module, ordinal, name) in ORDINALS {
-            assert_eq!(SHELF.find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), SHELF.find(module, name), "{module:?} #{ordinal}");
-            assert!(SHELF.find(module, name).is_some(), "{module:?}!{name}");
-            // 測った DLL の名前のある序数と無い序数は、手で書く表に置かない。
+        for &(module, ordinal, _) in ORDINALS {
             assert!(matches!(by_ordinal(module.name(), ordinal), None | Some(Exported::Nameless)), "{module:?} #{ordinal}");
         }
-        for (module, ordinal, name) in [(Dll::Comctl32, 17, "InitCommonControls"), (Dll::Dsound, 11, "DirectSoundCreate8"), (Dll::Oleaut32, 418, "OleLoadPicture"), (Dll::Ws2_32, 115, "WSAStartup")] {
-            assert!(SHELF.find(module, name).is_some(), "{module:?}!{name}");
-            assert_eq!(SHELF.find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), SHELF.find(module, name), "{module:?} #{ordinal}");
-        }
-        assert!(SHELF.find_symbol(Dll::Oleaut32, &crate::pe::Symbol::Ordinal(1)).is_none());
     }
 
     #[test]

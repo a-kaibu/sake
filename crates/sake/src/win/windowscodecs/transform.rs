@@ -12,7 +12,7 @@ use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resol
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::api::{Dll, api, unsupported};
 use crate::win::args::{ComObject, EnumNumber};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::{Interface, Slot};

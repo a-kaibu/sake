@@ -8,7 +8,7 @@ pub mod cases;
 pub mod colorref;
 pub mod api;
 mod brushorigin;
-pub(in crate::win) mod buffer;
+pub mod buffer;
 mod charset;
 mod colorspace;
 mod dash;
@@ -20,12 +20,12 @@ mod family;
 pub mod display;
 
 pub(in crate::win) mod drawnbuffer;
-pub(crate) mod attrs;
+pub mod attrs;
 pub mod device;
 mod entry;
 mod halftone;
 pub(crate) mod control;
-pub(in crate::win) mod draw;
+pub mod draw;
 pub(crate) use self::draw::{ClassBrush, erase_background};
 mod making;
 pub mod object;
@@ -42,11 +42,11 @@ pub use self::spare::Spare;
 pub mod surface;
 mod syspalette;
 mod tile;
-pub(crate) mod text;
+pub mod text;
 pub(crate) mod wide;
 pub(in crate::win) mod look;
 mod needs;
-pub(in crate::win) mod sprite;
+pub mod sprite;
 
 pub(crate) use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(crate) use self::draw::draw_bitmap;
@@ -391,7 +391,7 @@ pub struct Gdi {
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::Whole::FontFile`])。
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
-    pub(crate) system: Vec<text::sysface::FontFile>,
+    pub system: Vec<text::sysface::FontFile>,
     /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
     pub(in crate::win) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
@@ -405,7 +405,7 @@ pub struct Gdi {
     /// ビットマップの模様のブラシの模様 (ブラシのハンドルごと)。
     tiles: BTreeMap<Hgdi, tile::Tile>,
     /// 書体の列挙が一覧に出す書体。
-    pub(crate) font_list: crate::run::FontList,
+    pub font_list: crate::run::FontList,
 }
 
 impl Default for Gdi {

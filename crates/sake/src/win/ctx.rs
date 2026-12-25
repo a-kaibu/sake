@@ -11,12 +11,13 @@
 //! `Windows` 全体を取る処理の関数は書けない。
 
 use crate::win::args::Scalar;
-pub(crate) use crate::win::args::{Capacity, FromArg};
+pub use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
 
 use kome::ThreadId;
 
 use super::api::{At, Call, MAX_ARGS};
+use super::companions::Deed;
 use super::error::WinError;
 use super::leaf::Loans;
 use super::ole32::com::Interface;
@@ -30,7 +31,7 @@ use crate::guest::{PageLen, Va};
 pub(crate) type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
 
 /// 処理の関数が自分の状態として借りられる DLL の状態。
-pub(crate) trait DllState: Sized {
+pub trait DllState: Sized {
     /// 処理の関数を呼ぶときに、実行を組み立てる側 ([`Loans`]) から借りるもの。本体の DLL の状態は `Windows` の中にあるので [`Within`]、葉の DLL
     /// ([`super::leaf`]) では状態そのもの。
     type Lent: 'static;
@@ -52,10 +53,10 @@ pub(crate) trait DllState: Sized {
 }
 
 /// 状態が `Windows` の中にある DLL が借りるもの (何も無い)。
-pub(crate) type Within = [(); 0];
+pub type Within = [(); 0];
 
 /// 処理の関数の文脈: 自分の DLL の状態、プロセスの核、ゲストのメモリ、呼び出した位置。
-pub(crate) struct Ctx<'w, 'e, D: DllState> {
+pub struct Ctx<'w, 'e, D: DllState> {
     /// プロセス全体。DLL の状態と核は [`Ctx::parts`]、他の DLL は `needs.rs` の [`Ctx::whole`] だけが借りる。
     win: &'w mut Windows,
     /// 葉の DLL の状態。
@@ -72,7 +73,7 @@ pub(crate) struct Ctx<'w, 'e, D: DllState> {
 
 impl<'w, 'e, D: DllState<Lent = Within, Side = Within>> Ctx<'w, 'e, D> {
     /// プロセスと呼び出しから、本体の DLL の文脈を作る。
-    pub(crate) fn new(win: &'w mut Windows, env: &'w mut Env<'e>, at: At) -> Self {
+    pub fn new(win: &'w mut Windows, env: &'w mut Env<'e>, at: At) -> Self {
         Ctx { win, lent: &mut [], side: &mut [], env, at, dll: PhantomData }
     }
 }
@@ -92,43 +93,57 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 呼び出したスレッドと位置。
-    pub(crate) const fn at(&self) -> At {
+    #[must_use]
+    pub const fn at(&self) -> At {
         self.at
     }
 
     /// 呼び出したスレッド。
-    pub(crate) const fn thread(&self) -> ThreadId {
+    #[must_use]
+    pub const fn thread(&self) -> ThreadId {
         self.at.thread
     }
 
     /// 自分の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
-    pub(crate) fn parts(&mut self) -> (&mut D, &mut Core, &mut Env<'e>) {
+    pub fn parts(&mut self) -> (&mut D, &mut Core, &mut Env<'e>) {
         let (dll, core) = D::split(self.win, self.lent);
         (dll, core, self.env)
     }
 
     /// 自分の DLL の状態を変えるために借りる。
-    pub(crate) fn dll_mut(&mut self) -> &mut D {
+    pub fn dll_mut(&mut self) -> &mut D {
         D::split(self.win, self.lent).0
     }
 
+    /// 呼ぶと Windows が DLL を読み込む動作 `deed` をしたことにする。
+    ///
+    /// # 契約
+    /// - 後: `deed` をしたことになり、他は変わらない @test(sake::guests filetitle::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn mark(&mut self, deed: Deed) {
+        self.win.core.deeds.mark(deed);
+    }
+
     /// 自分の DLL の状態を読む。
-    pub(crate) fn dll(&self) -> &D {
+    #[must_use]
+    pub fn dll(&self) -> &D {
         D::of(self.win, self.lent)
     }
 
     /// プロセスの核を読む。
-    pub(crate) const fn core(&self) -> &Core {
+    #[must_use]
+    pub const fn core(&self) -> &Core {
         &self.win.core
     }
 
     /// ゲストのメモリと kome の入口。
-    pub(crate) const fn env(&mut self) -> &mut Env<'e> {
+    pub const fn env(&mut self) -> &mut Env<'e> {
         self.env
     }
 
     /// プロセス (kome の ProcessId)。
-    pub(crate) const fn process(&self) -> kome::ProcessId {
+    #[must_use]
+    pub const fn process(&self) -> kome::ProcessId {
         self.win.core.process
     }
 
@@ -187,19 +202,19 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// ゲストの `addr` から `T` を読む。触れられなければ、呼んだ位置の access violation の答え。
-    pub(crate) fn read_or_raise<T: super::abi::Layout>(&mut self, addr: Va) -> Result<Result<T, Reply>, End> {
+    pub fn read_or_raise<T: super::abi::Layout>(&mut self, addr: Va) -> Result<Result<T, Reply>, End> {
         super::abi::Guest::or_raise(super::abi::read_value::<T>(self.win.core.process, self.env, addr), self.at)
     }
 
     /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
     #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Result<Vec<u8>, Reply>, End>)]
-    pub(crate) fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
+    pub fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
         super::abi::Guest::or_raise(super::abi::read_vec(self.win.core.process, self.env, addr, len), self.at)
     }
 
     /// ゲストの `addr` へ `bytes` を書く。触れられなければ、呼んだ位置の access violation の答え。
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
-    pub(crate) fn write_or_raise(&mut self, addr: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
+    pub fn write_or_raise(&mut self, addr: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
         super::abi::Guest::or_raise(super::abi::write_bytes(self.win.core.process, self.env, addr, bytes), self.at)
     }
 
@@ -213,7 +228,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 語の数と積まれた語はどの値でも (読むだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Result<[u32; N], Reply>, End>)]
-    pub(crate) fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
+    pub fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
         let first = self.stack_args()?;
         self.read_or_raise(first)
     }
@@ -243,7 +258,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 続けた読み書き ([`super::abi::batch`]) の結果 `result` の、触れられなかった番地を、呼び出したスレッドのアクセス違反の例外の答えにする。
-    pub(crate) fn or_raise<T>(&self, result: Result<T, sake_cpu::exec::MemFault>) -> Result<T, Reply> {
+    pub fn or_raise<T>(&self, result: Result<T, sake_cpu::exec::MemFault>) -> Result<T, Reply> {
         result.map_err(|fault| Reply::Raise(super::access_violation(self.at.eip, fault)))
     }
 
@@ -262,7 +277,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
     #[flux_rs::spec(fn(&mut Self, &Interface) -> Result<u32, End>)]
-    pub(crate) fn com_object(&mut self, interface: &'static Interface) -> Result<u32, End> {
+    pub fn com_object(&mut self, interface: &'static Interface) -> Result<u32, End> {
         self.win.com_new(self.env, interface)?.map_err(End::Limit)
     }
 
@@ -277,7 +292,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
-    pub(crate) fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
+    pub fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
         self.win.com_free(self.env, addr)
     }
 
@@ -310,12 +325,13 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う。
-    pub(in crate::win) const fn whole(&mut self) -> (&mut Windows, &mut Env<'e>) {
+    pub const fn whole(&mut self) -> (&mut Windows, &mut Env<'e>) {
         (self.win, self.env)
     }
 
     /// プロセス全体を読む。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う。
-    pub(in crate::win) const fn view(&self) -> &Windows {
+    #[must_use]
+    pub const fn view(&self) -> &Windows {
         self.win
     }
 }
@@ -324,17 +340,17 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
 /// (guest/registry.golden)、エラーの番号を関数の値で返すので、[`Advapi32`](crate::win::advapi32::Advapi32) には実装しない:
 /// レジストリの処理から最後のエラーを書く道は型の上で無い (振る舞いは registry の縦断シナリオが守る)。
 ///
-pub(crate) trait SetsLastError: DllState {}
+pub trait SetsLastError: DllState {}
 
 impl<D: SetsLastError> Ctx<'_, '_, D> {
     /// 呼び出したスレッドの最後のエラーを `error` にする (SetLastError)。
-    pub(crate) fn set_last_error(&mut self, error: WinError) -> Result<(), End> {
+    pub fn set_last_error(&mut self, error: WinError) -> Result<(), End> {
         self.win.set_last_error(self.env, self.at.thread, error)
     }
 
     /// 呼び出したスレッドの最後のエラーを `error` にして、`value` を返す答え。
     #[flux_rs::spec(fn(&mut Self, WinError, u32) -> Result<Reply, End>)]
-    pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
+    pub fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
         self.set_last_error(error)?;
         Ok(Reply::Return(value))
     }
@@ -425,10 +441,10 @@ pub(crate) const fn arg_byte(count: usize) -> u8 {
 }
 
 /// 文脈の形の処理の関数 (`fn(&mut Ctx<D>, A)`) の印。
-pub(crate) struct Typed<D, A>(PhantomData<fn() -> (D, A)>);
+pub struct Typed<D, A>(PhantomData<fn() -> (D, A)>);
 
 /// 表の行に置ける処理の関数。印 `M` は形を区別するだけで、関数の型から一つに決まる。
-pub(crate) trait Handle<M>: Copy {
+pub trait Handle<M>: Copy {
     /// 引数の数 (stdcall で捨てる語の数)。
     const ARGS: u8;
 
@@ -457,11 +473,12 @@ where
 }
 
 /// 処理の関数の引数の数 (表の行の `args`)。
-pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
+#[must_use]
+pub const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
     H::ARGS
 }
 
 /// 表の行の処理を呼ぶ。
-pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+pub fn dispatch<M, H: Handle<M>>(handler: H, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
     handler.handle(loans, process, call)
 }

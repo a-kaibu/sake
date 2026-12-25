@@ -14,7 +14,6 @@ pub use super::user32::cases::User32Case;
 pub use super::user32::input::cases::InputCase;
 pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
-pub use super::gdiplus::cases::GdiplusCase;
 pub use super::ddraw::cases::DdrawCase;
 pub use super::dsound::cases::DsoundCase;
 pub use super::d3d11::cases::D3d11Case;
@@ -29,16 +28,13 @@ pub use super::version::cases::VersionCase;
 pub use super::sfc::cases::SfcCase;
 pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
-pub use super::comdlg32::cases::Comdlg32Case;
 pub use super::msvfw32::cases::Msvfw32Case;
 pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
 pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::avrt::cases::AvrtCase;
-pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
-pub use super::shcore::cases::ShcoreCase;
 pub use super::psapi::cases::PsapiCase;
 pub use super::winhttp::cases::WinhttpCase;
 pub use super::comctl32::cases::Comctl32Case;
@@ -51,12 +47,10 @@ pub use super::d3d12::cases::D3d12Case;
 pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
-pub use super::usp10::cases::Usp10Case;
 pub use super::d3dcompiler::cases::D3dcompilerCase;
 pub use super::d3dx9::cases::D3dx9Case;
 pub use super::x3daudio1_7::cases::X3daudioCase;
 pub use super::d2d1::cases::D2d1Case;
-pub use super::dinput8::cases::Dinput8Case;
 pub use super::opengl32::cases::Opengl32Case;
 pub use super::quartz::cases::QuartzCase;
 pub use super::windowscodecs::cases::WindowscodecsCase;
@@ -64,6 +58,7 @@ pub use super::dwrite::cases::DwriteCase;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
+#[macro_export]
 macro_rules! cases {
     ($(#[$meta:meta])* $name:ident { $($variant:ident = $text:literal,)* }) => {
         $(#[$meta])*
@@ -99,7 +94,7 @@ macro_rules! cases {
             }
         }
 
-        impl From<$name> for crate::win::cases::Case {
+        impl From<$name> for $crate::win::cases::Case {
             fn from(case: $name) -> Self {
                 Self::new(stringify!($name), case.name(), case.text())
             }
