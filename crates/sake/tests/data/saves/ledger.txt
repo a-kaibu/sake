@@ -1286,15 +1286,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake::win::ole32::flow::Spot<u32>`,
 };
+`sake::win::ole32::shared::Body<sake_d2d1_core::interfaces::Face, sake_dxgi::d2d1::object::Object>` = {
+  1 u32,
+  2 list { 1 `sake_d2d1_core::interfaces::Face`, 2 u32, },
+  3 `sake_dxgi::d2d1::object::Object`,
+};
 `sake::win::ole32::shared::Body<sake_dwrite::object::Face, sake_dwrite::object::Kind>` = {
   1 u32,
   2 list { 1 `sake_dwrite::object::Face`, 2 u32, },
   3 `sake_dwrite::object::Kind`,
-};
-`sake::win::ole32::shared::Body<sake_dxgi::d2d1::ids::Face, sake_dxgi::d2d1::object::Object>` = {
-  1 u32,
-  2 list { 1 `sake_dxgi::d2d1::ids::Face`, 2 u32, },
-  3 `sake_dxgi::d2d1::object::Object`,
 };
 `sake::win::ole32::shared::Body<sake_input::dinput8::object::Face, sake_input::dinput8::object::Kind>` = {
   1 u32,
@@ -1311,13 +1311,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list { 1 `sake_windowscodecs::objects::Face`, 2 u32, },
   3 `sake_windowscodecs::objects::Object`,
 };
-`sake::win::ole32::shared::SharedObjects<sake_dwrite::object::Face, sake_dwrite::object::Kind>` = {
-  1 list { 1 u64, 2 `sake::win::ole32::shared::Body<sake_dwrite::object::Face, sake_dwrite::object::Kind>`, },
+`sake::win::ole32::shared::SharedObjects<sake_d2d1_core::interfaces::Face, sake_dxgi::d2d1::object::Object>` = {
+  1 list { 1 u64, 2 `sake::win::ole32::shared::Body<sake_d2d1_core::interfaces::Face, sake_dxgi::d2d1::object::Object>`, },
   2 list { 1 u32, 2 u64, },
   3 u64,
 };
-`sake::win::ole32::shared::SharedObjects<sake_dxgi::d2d1::ids::Face, sake_dxgi::d2d1::object::Object>` = {
-  1 list { 1 u64, 2 `sake::win::ole32::shared::Body<sake_dxgi::d2d1::ids::Face, sake_dxgi::d2d1::object::Object>`, },
+`sake::win::ole32::shared::SharedObjects<sake_dwrite::object::Face, sake_dwrite::object::Kind>` = {
+  1 list { 1 u64, 2 `sake::win::ole32::shared::Body<sake_dwrite::object::Face, sake_dwrite::object::Kind>`, },
   2 list { 1 u32, 2 u64, },
   3 u64,
 };
@@ -1794,6 +1794,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 u32,
   12 u32,
 };
+`sake_d2d1_core::interfaces::Face` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_d2d1_core::state::Modes` = {
   1 u32,
   2 u32,
@@ -3228,7 +3234,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
 };
 `sake_dxgi::d2d1::D2d1` = {
-  1 `sake::win::ole32::shared::SharedObjects<sake_dxgi::d2d1::ids::Face, sake_dxgi::d2d1::object::Object>`,
+  1 `sake::win::ole32::shared::SharedObjects<sake_d2d1_core::interfaces::Face, sake_dxgi::d2d1::object::Object>`,
   2 bool,
 };
 `sake_dxgi::d2d1::Next` = <
@@ -3259,12 +3265,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1? u32, },
   3 u64,
 };
-`sake_dxgi::d2d1::ids::Face` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
 `sake_dxgi::d2d1::object::Body` = <
   1 { 1 array 4 list u32, },
   2 { 1 array 6 list u32, },
