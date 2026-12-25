@@ -89,3 +89,15 @@ Node のホストでは、`node/run.mjs` の `--save <ファイル> <命令の�
 1. 足した状態を使うゲストを、`saves.rs` の `GUESTS` に入れる。
 2. `cargo test -p sake --test saves this_build_makes_samples` で、今のビルドの保存を `target/tmp/saves/` に作る。
 3. それを次の番号の組に置き、`SAMPLES` に一行足す。
+
+## 型の台帳
+
+`crates/sake/tests/data/saves/ledger.txt` は、保存に入りうる全ての型の、番号と並べ方の一覧である。見本のゲストが使わない型も載る。形は型から作る
+(`Save::shape`) ので、手で書かない。型の名前は比べないので、型を別の crate へ移したり名前を変えたりしても、直さなくてよい。
+
+- `saves.rs` の `every_saved_type_keeps_its_numbers` は、今の型が台帳の形の保存を全て読めることを確かめる。番号の振り直し、狭めた数、`retired` や `absent`
+  の忘れは、ここで失敗する。型の方を直す。
+- 欄や種類を足したときも、台帳に足すまで失敗する。試験が今の形を `target/tmp/saves/ledger.txt` に置くので、それを写す。
+- CI は、台帳を変えた PR で、変える前の台帳の保存も読めることを確かめる (`crates/sake-ci/src/suite.rs` の `kept`)。
+
+`Save` を手で書く型は、`shape` に書き方と同じ形を書く。見本と今のビルドの保存がその形をしているかを、`saves.rs` が確かめる。

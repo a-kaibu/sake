@@ -4,6 +4,7 @@
 
 use kome::{ThreadId, WaitOutcome};
 use sake_save::Save;
+use sake_save::shape::{Shape, Shapes};
 
 use super::clipboard::ClipStep;
 use super::create::CreateStep;
@@ -52,6 +53,12 @@ pub static LEAF: Leaf = Leaf {
     },
     continues: Some(Proceed::of::<User>()),
 };
+
+/// 書いた続きの形。
+#[must_use]
+pub fn next_shape(shapes: &Shapes) -> Option<Shape> {
+    sake::win::leaf::next_shape::<User>(shapes)
+}
 
 impl Continuing for User {
     const DLL: Dll = Dll::User32;

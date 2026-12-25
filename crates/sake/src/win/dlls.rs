@@ -4,6 +4,7 @@
 //! 借りる道 ([`DllState`]) ができる。
 
 use sake_save::{Input, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 
 use super::api::Api;
 use super::ctx::{Borrowed, DllState, Within};
@@ -93,6 +94,10 @@ impl Save for Dll {
     fn load(input: Input<'_>) -> Result<Dll, LoadError> {
         let name = String::load(input)?;
         Dll::ALL.iter().copied().find(|dll| dll.name() == name).ok_or(LoadError::Newer)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        String::shape(shapes)
     }
 }
 
