@@ -1,4 +1,4 @@
-//! 字と結合する記号を一つの字に合成する表 (win/dwrite/layout/compositions.rs) を、Unicode の正準分解 (guest/ucd/Compositions.txt) から作る。
+//! 字と結合する記号を一つの字に合成する表 (crates/sake-dwrite-core/src/compositions.rs) を、Unicode の正準分解 (guest/ucd/Compositions.txt) から作る。
 
 /// 16 進の符号位置。基本多言語面の外は表の語に入らない。
 fn unit(text: &str) -> Result<u16, String> {

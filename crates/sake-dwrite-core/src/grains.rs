@@ -2,7 +2,7 @@
 //!
 //! 結合する文字は基底の文字と一つのまとまりになり、後ろで折り返せるかはまとまりの最後の文字が決める ([`super::breaks`])。
 
-use super::super::fallback::character;
+use super::units::character;
 use super::breaks::{After, Class, breaks, class_of, mandatory, unit};
 use super::scripts::{parted, script_of};
 use super::wrap::Role;
@@ -12,17 +12,17 @@ const JOINER: u32 = 0x200D;
 
 /// 一つのまとまり。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Grain {
+pub struct Grain {
     /// 文字 (初めが基底)。
-    pub(crate) points: Vec<u32>,
+    pub points: Vec<u32>,
     /// 単位の数。
-    pub(crate) length: u16,
+    pub length: u16,
     /// 行分けでの役割。
-    pub(crate) role: Role,
+    pub role: Role,
     /// 後ろで折り返せるか。
-    pub(crate) wraps: bool,
+    pub wraps: bool,
     /// 改行までの文字の中に、用字系の決まった文字が在るか。
-    pub(crate) settled: bool,
+    pub settled: bool,
 }
 
 /// 分類 `class` の文字 `point` の、行分けでの役割。`next` は次の文字の分類。
@@ -68,7 +68,8 @@ fn settle(grains: &mut [Grain], first: usize, settled: bool) {
 /// - 後: 長さの和が文字列の長さの、初めからの順のまとまり。`parts` の位置を跨ぐまとまりは無い @test(grains_join_marks_to_their_base) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 単位はどの並びでも (順に見るだけ)
-pub(crate) fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
+#[must_use]
+pub fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
     let mut points = Vec::new();
     let mut rest = text;
     while let Some((point, width)) = character(rest) {
@@ -106,3 +107,6 @@ pub(crate) fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
     settle(&mut grains, opened, script.is_some());
     grains
 }
+
+#[cfg(test)]
+mod tests;

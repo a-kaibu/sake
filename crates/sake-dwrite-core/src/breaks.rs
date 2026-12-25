@@ -10,7 +10,7 @@ use Class::{Al, B2, Ba, Bb, Bk, Cb, Cl, Cm, Cp, Cr, Ex, Gl, Hy, Id, In, Is, Jl, 
 
 /// 行分割の分類。同じ扱いの分類はビルドでまとめる (build/linebreak.rs)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Class {
+pub enum Class {
     /// 普通の文字。
     Al,
     /// 前後の両方で折り返せるダッシュ。
@@ -79,7 +79,7 @@ pub(crate) enum Class {
 
 /// 文字の後ろの折り返し (DWRITE_BREAK_CONDITION のうち、並びの中で決まる三つ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum After {
+pub enum After {
     /// 折り返せる。
     Can,
     /// 折り返さない。
@@ -90,20 +90,21 @@ pub(crate) enum After {
 
 /// 並びの中の一つの文字。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Unit {
+pub struct Unit {
     /// もとの分類。
-    pub(crate) own: Class,
+    pub own: Class,
     /// 結合する文字を基底と同じに、ハングルの字母を表意文字にした分類。
-    pub(crate) class: Class,
+    pub class: Class,
     /// 基底に付いた結合する文字か。
-    pub(crate) attached: bool,
+    pub attached: bool,
 }
 
 /// 改行の分類か。
 ///
 /// # 契約
 /// - 後: BK・CR・LF・NL なら真 @kani(dwrite_break_mandatory)
-pub(crate) const fn mandatory(class: Class) -> bool {
+#[must_use]
+pub const fn mandatory(class: Class) -> bool {
     matches!(class, Bk | Cr | Lf | Nl)
 }
 
@@ -111,7 +112,8 @@ pub(crate) const fn mandatory(class: Class) -> bool {
 ///
 /// # 契約
 /// - 後: 結合しない分類はそのまま (ハングルの字母は表意文字)。結合する文字は、改行・空白・ZW でない前の文字に付いて同じ分類になり、付く相手が無ければ AL @kani(dwrite_break_mandatory)
-pub(crate) fn unit(own: Class, before: Option<Unit>) -> Unit {
+#[must_use]
+pub fn unit(own: Class, before: Option<Unit>) -> Unit {
     if own != Cm {
         return Unit { own, class: if matches!(own, Jl | Jv | Jt) { Id } else { own }, attached: false };
     }
@@ -125,7 +127,8 @@ pub(crate) fn unit(own: Class, before: Option<Unit>) -> Unit {
 ///
 /// # 契約
 /// - 後: 規則の順に当たる組なら真。物の前後は、引用符と閉じる約物の規則に当たらなければ折り返せる @kani(dwrite_break_mandatory) @test(sake::guests dwlines::the_default_host_matches_windows)
-pub(crate) const fn joined(a: Class, b: Class, base: Option<Class>) -> bool {
+#[must_use]
+pub const fn joined(a: Class, b: Class, base: Option<Class>) -> bool {
     if matches!(a, Wj) || matches!(b, Wj) || matches!(a, Gl) || (matches!(b, Gl) && !matches!(a, Sp | Ba | Hy)) || matches!(b, Cl | Cp | Ex | Is | Sy) {
         return true;
     }
@@ -185,7 +188,8 @@ fn between(before: &[Unit], next: Unit) -> After {
 /// - 後: 隣り合う文字の間は [`between`]。終わりは改行なら必ず、他は折り返せる @test(breaks_follow_the_measured_lines) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 分類はどの並びでも (場合を分けるだけ)
-pub(super) fn breaks(classes: &[Class]) -> Vec<After> {
+#[must_use]
+pub fn breaks(classes: &[Class]) -> Vec<After> {
     let mut units: Vec<Unit> = Vec::new();
     let mut after = Vec::new();
     for class in classes {
@@ -209,10 +213,14 @@ include!(concat!(env!("OUT_DIR"), "/linebreak_table.rs"));
 /// - 後: 表の範囲の分類。無ければ AL @test(classes_come_from_the_table) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-pub(super) fn class_of(point: u32) -> Class {
+#[must_use]
+pub fn class_of(point: u32) -> Class {
     let after = CLASSES.partition_point(|(_, last, _)| *last < point);
     match CLASSES.get(after) {
         Some((first, _, class)) if *first <= point => *class,
         Some(_) | None => Al,
     }
 }
+
+#[cfg(test)]
+mod tests;
