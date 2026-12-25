@@ -4,6 +4,7 @@
 use super::answers::{Answer, answer_of};
 use super::names::{Spelling, walk};
 use super::tree::{Data, Node, Registry, TextKind, Value};
+use super::values::put_contents;
 use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, INVALID_PARAMETER, MORE_DATA, Opened, SUCCESS, create_path, known_key, len32, now, put, put_bytes, read_arg, read_name, resolve};
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
@@ -39,14 +40,14 @@ struct Totals {
 }
 
 /// `node` の子と値を数える。
-fn totals(registry: &Registry, api: &'static str, chars: Chars, node: &Node) -> Result<Totals, End> {
+fn totals(registry: &Registry, api: &'static str, node: &Node) -> Result<Totals, End> {
     let mut longest_key = 0;
     for child in node.children.values() {
         longest_key = longest_key.max(registry.node(*child).ok_or(state("レジストリの子のキー"))?.name.len());
     }
     let mut longest_data = 0;
     for value in &node.values {
-        longest_data = longest_data.max(answer_of(api, chars, &value.data)?.bytes.len());
+        longest_data = longest_data.max(answer_of(api, Chars::Wide, &value.data)?.bytes.len());
     }
     let longest_value = node.values.iter().map(|value| value.name.len()).max().unwrap_or(0);
     Ok(Totals { keys: len32(node.children.len())?, longest_key: len32(longest_key)?, values: len32(node.values.len())?, longest_value: len32(longest_value)?, longest_data: len32(longest_data)? })
@@ -55,7 +56,8 @@ fn totals(registry: &Registry, api: &'static str, chars: Chars, node: &Node) -> 
 /// RegQueryInfoKeyA と RegQueryInfoKeyW の引数。
 type InfoArgs = (Hkey, Va, Va, Reserved, Va, Va, Va, Va, Va, Va, Va, Va);
 
-/// RegQueryInfoKeyA と RegQueryInfoKeyW。クラスは空 (クラスのあるキーは作れない)。
+/// RegQueryInfoKeyA と RegQueryInfoKeyW。クラスは空 (クラスのあるキーは作れない)。値の中身の最大は、どちらの版も
+/// UTF-16 で持つ大きさ。キーでないハンドルは、受け取り先の全てを 0 にする (guest/reginfo.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, InfoArgs) -> Result<Reply, End>)]
 fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, class, class_len, reserved, keys, longest_key, longest_class, values, longest_value, longest_data, security, time): InfoArgs) -> Result<Reply, End> {
     if reserved.0 != 0 || (class.get() != 0 && class_len.get() == 0) {
@@ -64,20 +66,25 @@ fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
     if security.get() != 0 {
         return Err(unsupported(api, Advapi32Case::SecurityDescriptorSize));
     }
-    let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let counted = [keys, longest_key, longest_class, values, longest_value, longest_data];
+    let Some(Opened { id, rights }) = known_key(ctx, api, key)? else {
+        for receiver in std::iter::once(class_len).chain(counted) {
+            put(ctx, api, receiver, 0)?;
+        }
+        if time.get() != 0 {
+            put_bytes(ctx, api, time, &[0; 8])?;
+        }
+        return Ok(Reply::Return(INVALID_HANDLE));
+    };
     if !rights.query() {
         return Ok(Reply::Return(ACCESS_DENIED));
     }
     let registry = &ctx.dll().registry;
     let node = registry.node(id).ok_or(state("レジストリのキー"))?;
     let written = node.written;
-    let totals = totals(registry, api, chars, node)?;
+    let totals = totals(registry, api, node)?;
     if class_len.get() != 0 {
-        let room = read_arg(ctx, api, class_len)?;
-        if class.get() != 0 {
-            if room == 0 {
-                return Ok(Reply::Return(MORE_DATA));
-            }
+        if class.get() != 0 && read_arg(ctx, api, class_len)? > 0 {
             let terminator: &[u8] = match chars {
                 Chars::Ansi => &[0],
                 Chars::Wide => &[0, 0],
@@ -86,7 +93,7 @@ fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
         }
         put(ctx, api, class_len, 0)?;
     }
-    for (receiver, count) in [(keys, totals.keys), (longest_key, totals.longest_key), (longest_class, 0), (values, totals.values), (longest_value, totals.longest_value), (longest_data, totals.longest_data)] {
+    for (receiver, count) in counted.into_iter().zip([totals.keys, totals.longest_key, 0, totals.values, totals.longest_value, totals.longest_data]) {
         put(ctx, api, receiver, count)?;
     }
     if time.get() != 0 {
@@ -106,7 +113,8 @@ fn reg_query_info_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: InfoArgs) -> Resu
     query_info(ctx, "RegQueryInfoKeyW", Chars::Wide, args)
 }
 
-/// `RegQueryValueA(キー, 副キー, 中身, 大きさ)`: 副キー (空か NULL ならキー自身) の既定の値の文字列。
+/// `RegQueryValueA(キー, 副キー, 中身, 大きさ)`: 副キー (空か NULL ならキー自身) の既定の値の文字列。文字列でなくても中身と
+/// 大きさは書いて、ERROR_INVALID_DATA (guest/reginfo.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va, Va)) -> Result<Reply, End>)]
 fn reg_query_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, data, size): (Hkey, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "RegQueryValueA";
@@ -114,23 +122,24 @@ fn reg_query_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, data, size): (
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let name = read_name(ctx, API, Chars::Ansi, name)?;
-    let Some(Opened { id: from, rights }) = resolve(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let Some(Opened { id: from, rights }) = resolve(ctx, API, key)? else {
+        if data.get() == 0 {
+            put(ctx, API, size, 0)?;
+        }
+        return Ok(Reply::Return(INVALID_HANDLE));
+    };
     if name.is_empty() && !rights.query() {
         return Ok(Reply::Return(ACCESS_DENIED));
     }
     let Some(id) = walk(&ctx.dll().registry, API, from, &name, Spelling::Open)? else { return Ok(Reply::Return(FILE_NOT_FOUND)) };
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
-    let bytes = match node.named(&[]) {
-        Some(Value { data: value @ Data::Text(..), .. }) => {
-            let Answer { bytes, .. } = answer_of(API, Chars::Ansi, value)?;
-            bytes
-        }
-        Some(Value { data: Data::Bytes(..), .. }) => return Ok(Reply::Return(INVALID_DATA)),
-        None if node.known_absent(&[]) => vec![0],
+    let (Answer { bytes, under, .. }, answer) = match node.named(&[]) {
+        Some(Value { data: value, .. }) => (answer_of(API, Chars::Ansi, value)?, if matches!(value, Data::Text(..)) { SUCCESS } else { INVALID_DATA }),
+        None if node.known_absent(&[]) => (Answer { kind: REG_SZ, bytes: vec![0], under: None }, SUCCESS),
         None => return Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)),
     };
     if size.get() == 0 {
-        return Ok(Reply::Return(SUCCESS));
+        return Ok(Reply::Return(answer));
     }
     let needed = len32(bytes.len())?;
     let room = if data.get() == 0 { needed } else { read_arg(ctx, API, size)? };
@@ -139,9 +148,9 @@ fn reg_query_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, data, size): (
         return Ok(Reply::Return(MORE_DATA));
     }
     if data.get() != 0 {
-        put_bytes(ctx, API, data, &bytes)?;
+        put_contents(ctx, API, data, room, under, &bytes)?;
     }
-    Ok(Reply::Return(SUCCESS))
+    Ok(Reply::Return(answer))
 }
 
 /// `RegSetValueA(キー, 副キー, 種類, 文字列, 大きさ)`: 副キーを (無ければ作って) 開き、既定の値に文字列を書く。大きさの
