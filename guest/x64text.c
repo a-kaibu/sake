@@ -1,0 +1,148 @@
+/*
+ * x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオ。どれも引数の番地と大きさの幅が違うだけで、構造の形は 32 ビットと同じ。
+ *
+ * 標準出力はファイルへつないであるので、コンソールの関数は失敗と最後のエラーを書く。機械の設定で変わる値 (地域、コードページ、時間帯) は、
+ * 互いの関係か、決めた地域の値だけを書く。
+ */
+#include "out.h"
+
+typedef unsigned short WCHAR;
+typedef unsigned long long QWORD;
+
+typedef struct {
+    DWORD max_size;
+    unsigned char default_char[2];
+    unsigned char lead[12];
+} CPINFO;
+
+IMPORT BOOL WINAPI GetConsoleMode(HANDLE console, DWORD *mode);
+IMPORT BOOL WINAPI SetConsoleMode(HANDLE console, DWORD mode);
+IMPORT BOOL WINAPI GetConsoleScreenBufferInfo(HANDLE console, void *info);
+IMPORT BOOL WINAPI WriteConsoleW(HANDLE console, const WCHAR *text, DWORD count, DWORD *written, void *reserved);
+IMPORT BOOL WINAPI ReadConsoleW(HANDLE console, WCHAR *text, DWORD count, DWORD *read, void *control);
+IMPORT BOOL WINAPI SetConsoleCtrlHandler(void *handler, BOOL add);
+IMPORT BOOL WINAPI SetStdHandle(DWORD which, HANDLE handle);
+IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
+IMPORT void WINAPI OutputDebugStringA(const char *text);
+IMPORT void WINAPI OutputDebugStringW(const WCHAR *text);
+IMPORT int WINAPI LCMapStringW(DWORD locale, DWORD flags, const WCHAR *from, int count, WCHAR *to, int size);
+IMPORT BOOL WINAPI GetStringTypeW(DWORD type, const WCHAR *text, int count, unsigned short *types);
+IMPORT BOOL WINAPI GetCPInfo(DWORD page, CPINFO *info);
+IMPORT BOOL WINAPI IsValidCodePage(DWORD page);
+IMPORT BOOL WINAPI IsValidLocale(DWORD locale, DWORD flags);
+IMPORT int WINAPI GetLocaleInfoW(DWORD locale, DWORD type, WCHAR *text, int size);
+IMPORT int WINAPI GetDateFormatW(DWORD locale, DWORD flags, const SYSTEMTIME *time, const WCHAR *format, WCHAR *text, int size);
+IMPORT int WINAPI GetTimeFormatW(DWORD locale, DWORD flags, const SYSTEMTIME *time, const WCHAR *format, WCHAR *text, int size);
+IMPORT DWORD WINAPI FormatMessageW(DWORD flags, const void *source, DWORD message, DWORD language, void *buffer, DWORD size, void *arguments);
+IMPORT HANDLE WINAPI LocalFree(HANDLE memory);
+IMPORT WCHAR *WINAPI GetEnvironmentStringsW(void);
+IMPORT BOOL WINAPI FreeEnvironmentStringsW(WCHAR *block);
+IMPORT BOOL WINAPI IsProcessorFeaturePresent(DWORD feature);
+
+#define MARK 1234u
+#define ENGLISH 0x409u
+
+static void put_wide(const WCHAR *text) {
+    char narrow[128];
+    DWORD i;
+    for (i = 0; text[i] != 0 && i + 1 < sizeof narrow; i++) {
+        narrow[i] = text[i] < 0x80 ? (char)text[i] : '?';
+    }
+    narrow[i] = 0;
+    put(narrow);
+}
+
+/* 呼んだ直後の答えと最後のエラー。 */
+static void answer(const char *name, DWORD value) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(value);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+    SetLastError(MARK);
+}
+
+static void text_answer(const char *name, int count, const WCHAR *text) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex((DWORD)count);
+    put(" error=");
+    put_hex(error);
+    put(" [");
+    if (count > 0) {
+        put_wide(text);
+    }
+    put("]\r\n");
+    SetLastError(MARK);
+}
+
+static void console(void) {
+    static WCHAR text[8];
+    static unsigned char info[32];
+    DWORD mode = 0, count = 0;
+    SetLastError(MARK);
+    answer("console.mode", (DWORD)GetConsoleMode(out, &mode));
+    answer("console.setmode", (DWORD)SetConsoleMode(out, 3));
+    answer("console.screen", (DWORD)GetConsoleScreenBufferInfo(out, info));
+    answer("console.write", (DWORD)WriteConsoleW(out, L"x", 1, &count, NULL));
+    answer("console.read", (DWORD)ReadConsoleW(out, text, 8, &count, NULL));
+    answer("console.ctrl", (DWORD)SetConsoleCtrlHandler(NULL, TRUE));
+    answer("std.set", (DWORD)SetStdHandle(STD_ERROR_HANDLE, out));
+    answer("std.same", GetStdHandle(STD_ERROR_HANDLE) == out);
+    SetErrorMode(1);
+    answer("errormode", SetErrorMode(0));
+    OutputDebugStringA("x64text");
+    OutputDebugStringW(L"x64text");
+    answer("feature.sse2", (DWORD)IsProcessorFeaturePresent(10));
+}
+
+static void strings(void) {
+    static WCHAR text[128];
+    static unsigned short types[8];
+    static CPINFO info;
+    static const SYSTEMTIME time = {2026, 3, 0, 9, 13, 5, 7, 0};
+    int count, i;
+    count = LCMapStringW(ENGLISH, 0x200, L"MixEd 1x", -1, text, 128);
+    text_answer("map.upper", count, text);
+    answer("types", (DWORD)GetStringTypeW(1, L"aA1 ", 4, types));
+    for (i = 0; i < 4; i++) {
+        line("type", types[i]);
+    }
+    answer("cp.valid", (DWORD)IsValidCodePage(65001));
+    answer("cp.invalid", (DWORD)IsValidCodePage(12345));
+    answer("cp.info", (DWORD)GetCPInfo(1252, &info));
+    line("cp.max", info.max_size);
+    answer("locale.valid", (DWORD)IsValidLocale(ENGLISH, 1));
+    count = GetLocaleInfoW(ENGLISH, 0x1001, text, 128);
+    text_answer("locale.language", count, text);
+    count = GetDateFormatW(ENGLISH, 0, &time, L"yyyy-MM-dd dddd", text, 128);
+    text_answer("date", count, text);
+    count = GetTimeFormatW(ENGLISH, 0, &time, L"HH:mm:ss", text, 128);
+    text_answer("time", count, text);
+    count = (int)FormatMessageW(0x1200, NULL, 2, ENGLISH, text, 128, NULL);
+    text_answer("message", count, text);
+}
+
+static void environment(void) {
+    WCHAR *block, *allocated = NULL;
+    DWORD count;
+    block = GetEnvironmentStringsW();
+    answer("environment", block != NULL);
+    answer("environment.free", (DWORD)FreeEnvironmentStringsW(block));
+    count = FormatMessageW(0x1300, NULL, 5, ENGLISH, &allocated, 0, NULL);
+    text_answer("message.allocated", (int)count, allocated);
+    answer("local.free", LocalFree(allocated) == NULL);
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("x64text: start\r\n");
+    console();
+    strings();
+    environment();
+    put("x64text: end\r\n");
+    ExitProcess(42);
+}
