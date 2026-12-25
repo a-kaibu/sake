@@ -1649,14 +1649,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
-`sake_comctl32::sheet::Duties` = {
+`sake_comctl32::sheet::SheetPage` = {
+  1 packed u32,
+  2 { 1? `sake_comctl32_core::sheet::Duties`, },
+};
+`sake_comctl32_core::sheet::Duties` = {
   1 u32,
   2 u32,
   3 u32,
-};
-`sake_comctl32::sheet::SheetPage` = {
-  1 packed u32,
-  2 { 1? `sake_comctl32::sheet::Duties`, },
 };
 `sake_comctl32_core::stream::Head` = {
   1 u32,
@@ -4214,6 +4214,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::state::Area`,
   2 array 2 list f32,
 };
+`sake_gl::surface::Target` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+  3 {},
+>;
 `sake_gl::texture::Held` = {
   1 u32,
   2 `sake_gl::texture::object::Params`,
@@ -5264,8 +5269,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
 >;
 `sake_opengl32::Opengl32` = {
-  1 list { 1 `sake_opengl32::formats::Target`, 2 u32, },
-  2 list { 1 `sake_opengl32::formats::Target`, 2 `sake_gl::frame::Frame`, },
+  1 list { 1 `sake_gl::surface::Target`, 2 u32, },
+  2 list { 1 `sake_gl::surface::Target`, 2 `sake_gl::frame::Frame`, },
   3 list { 1 u32, 2 `sake_opengl32::contexts::Held`, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_opengl32::contexts::Current`, },
   5 u32,
@@ -5277,7 +5282,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_opengl32::contexts::Current` = {
   1 u32,
   2 u32,
-  3 `sake_opengl32::formats::Target`,
+  3 `sake_gl::surface::Target`,
 };
 `sake_opengl32::contexts::Held` = {
   1 u32,
@@ -5285,11 +5290,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 { 1? `sake_gl::context::Context`, },
 };
-`sake_opengl32::formats::Target` = <
-  1 { 1 u32, },
-  2 { 1 u32, },
-  3 {},
->;
 `sake_pe::StackSizes` = {
   1 u32,
   2 u32,
@@ -5350,7 +5350,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 {},
 >;
 `sake_quartz::movie::Movies` = {
-  1 list { 1 u32, 2 `sake_quartz::stream::Stream`, },
+  1 list { 1 u32, 2 `sake_quartz_core::stream::Stream`, },
   2 u32,
 };
 `sake_quartz::music::Graph` = {
@@ -5376,29 +5376,29 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u64,
   2 `sake_quartz::playback::Motion`,
 };
-`sake_quartz::stream::Facts` = {
-  1 { 1? `sake_quartz::stream::Pictures`, },
-  2 { 1? `sake_quartz::stream::Sounds`, },
+`sake_quartz_core::stream::Facts` = {
+  1 { 1? `sake_quartz_core::stream::Pictures`, },
+  2 { 1? `sake_quartz_core::stream::Sounds`, },
   3 u32,
   4 i64,
   5 u64,
 };
-`sake_quartz::stream::Going` = {
+`sake_quartz_core::stream::Going` = {
   1 `sake_mpeg1::system::Splitter`,
-  2 `sake_quartz::stream::Track<sake_mpeg1::video::Video>`,
-  3 `sake_quartz::stream::Track<sake_mpeg1::audio::Audio>`,
+  2 `sake_quartz_core::stream::Track<sake_mpeg1::video::Video>`,
+  3 `sake_quartz_core::stream::Track<sake_mpeg1::audio::Audio>`,
   4 bool,
   5 bool,
-  6 { 1? `sake_quartz::stream::Shown`, },
+  6 { 1? `sake_quartz_core::stream::Shown`, },
   7 packed u8,
   8 { 1? u64, },
 };
-`sake_quartz::stream::Heads` = {
+`sake_quartz_core::stream::Heads` = {
   1 { 1? u64, },
   2 { 1? u64, },
   3 { 1? `sake_mpeg1::system::Splitter`, },
 };
-`sake_quartz::stream::Pictures` = {
+`sake_quartz_core::stream::Pictures` = {
   1 u16,
   2 u16,
   3 u32,
@@ -5406,27 +5406,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 i64,
   6 packed u8,
 };
-`sake_quartz::stream::Shown` = {
+`sake_quartz_core::stream::Shown` = {
   1 `sake_mpeg1::frame::Frame`,
   2 i64,
 };
-`sake_quartz::stream::Sounds` = {
+`sake_quartz_core::stream::Sounds` = {
   1 u32,
   2 u16,
 };
-`sake_quartz::stream::Stage` = <
-  1 { 1 `sake_quartz::stream::Heads`, },
-  2 { 1 `sake_quartz::stream::Facts`, },
+`sake_quartz_core::stream::Stage` = <
+  1 { 1 `sake_quartz_core::stream::Heads`, },
+  2 { 1 `sake_quartz_core::stream::Facts`, },
 >;
-`sake_quartz::stream::Stream` = {
-  1 `sake_quartz::stream::Stage`,
-  2 `sake_quartz::stream::Going`,
+`sake_quartz_core::stream::Stream` = {
+  1 `sake_quartz_core::stream::Stage`,
+  2 `sake_quartz_core::stream::Going`,
 };
-`sake_quartz::stream::Track<sake_mpeg1::audio::Audio>` = <
+`sake_quartz_core::stream::Track<sake_mpeg1::audio::Audio>` = <
   1 { 1 list `sake_mpeg1::system::Payload`, },
   2 { 1 `sake_mpeg1::audio::Audio`, },
 >;
-`sake_quartz::stream::Track<sake_mpeg1::video::Video>` = <
+`sake_quartz_core::stream::Track<sake_mpeg1::video::Video>` = <
   1 { 1 list `sake_mpeg1::system::Payload`, },
   2 { 1 `sake_mpeg1::video::Video`, },
 >;
