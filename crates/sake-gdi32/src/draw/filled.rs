@@ -11,7 +11,7 @@ use sake::win::args::{Hdc, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
-use crate::dash::Phase;
+use sake_gdi32_core::dash::Phase;
 use crate::regions::insert_region;
 
 /// DC `dc` の記録を終えたパスを取り出す。

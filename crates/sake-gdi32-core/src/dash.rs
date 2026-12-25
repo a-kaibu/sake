@@ -1,11 +1,13 @@
 //! DC に選んだペンと破線の位相 (guest/gdidash.golden と kikizake の GDI.PEN.STYLE)。
 
 use sake_save::Save;
-use super::Hgdi;
+
+#[cfg(test)]
+mod tests;
 
 /// 描画が破線の位相 (引いた画素の数) をどこから数え、数え直しの印をどうするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Phase {
+pub enum Phase {
     /// 0 から数え直す: Polyline・PolyBezier・Polygon・Ellipse・RoundRect。
     Afresh,
     /// 0 から数え直すが、数え直しの印は残す: Rectangle・Arc・Chord・Pie。
@@ -14,15 +16,15 @@ pub(super) enum Phase {
     Onward,
 }
 
-/// DC に選んだペンと破線の位相。位相は選んだだけでは変わらず、別のペンを描画に使ったときに 0 へ戻る。
+/// DC に選んだペンと破線の位相。`H` はペンを見分ける値。位相は選んだだけでは変わらず、別のペンを描画に使ったときに 0 へ戻る。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct ChosenPen {
+pub struct ChosenPen<H> {
     /// 選んでいるペン。
     #[save(1)]
-    handle: Hgdi,
+    handle: H,
     /// 最後に描画に使ったペン。
     #[save(2)]
-    used: Hgdi,
+    used: H,
     /// `used` のペンで、前の描画の始まりから引いた画素の数。
     #[save(3)]
     drawn: u32,
@@ -31,12 +33,13 @@ pub struct ChosenPen {
     moved: bool,
 }
 
-impl ChosenPen {
+impl<H: Copy + PartialEq> ChosenPen<H> {
     /// 選んだばかりのペン。
     ///
     /// # 契約
     /// - 後: 位相が 0 の `handle` @test(sake::guests gdidash::the_default_host_matches_windows)
-    pub const fn new(handle: Hgdi) -> ChosenPen {
+    #[must_use]
+    pub const fn new(handle: H) -> ChosenPen<H> {
         ChosenPen { handle, used: handle, drawn: 0, moved: false }
     }
 
@@ -45,7 +48,7 @@ impl ChosenPen {
     /// # 契約
     /// - 後: 最後に選んだハンドル @test(sake::guests gdiline::the_default_host_matches_windows)
     #[must_use]
-    pub const fn handle(self) -> Hgdi {
+    pub const fn handle(self) -> H {
         self.handle
     }
 
@@ -54,7 +57,7 @@ impl ChosenPen {
     /// # 契約
     /// - 後: 描画に使うまで、前のペンの位相は残る @test(sake::guests gdidash::the_default_host_matches_windows)
     #[must_use]
-    pub const fn chosen(self, handle: Hgdi) -> ChosenPen {
+    pub const fn chosen(self, handle: H) -> ChosenPen<H> {
         ChosenPen { handle, ..self }
     }
 
@@ -62,7 +65,7 @@ impl ChosenPen {
     ///
     /// # 契約
     /// - 後: 前に使ったペンと違えば位相は 0 @test(sake::guests gdidash::the_default_host_matches_windows)
-    pub(super) fn apply(&mut self) {
+    pub fn apply(&mut self) {
         if self.used != self.handle {
             self.used = self.handle;
             self.drawn = 0;
@@ -73,7 +76,7 @@ impl ChosenPen {
     ///
     /// # 契約
     /// - 後: 次に続けて引く線は位相 0 から始まる @test(sake::guests gdidash::the_default_host_matches_windows)
-    pub(super) const fn restart(&mut self) {
+    pub const fn restart(&mut self) {
         self.moved = true;
     }
 
@@ -81,7 +84,7 @@ impl ChosenPen {
     ///
     /// # 契約
     /// - 後: [`Phase::Framed`] を挟んでも、MoveToEx の後に続ける線は 0 から始まる @test(sake::guests gdidash::the_default_host_matches_windows)
-    pub(super) const fn advance(&mut self, phase: Phase, count: u32) -> u32 {
+    pub const fn advance(&mut self, phase: Phase, count: u32) -> u32 {
         let start = match phase {
             Phase::Onward if !self.moved => self.drawn,
             Phase::Onward | Phase::Afresh | Phase::Framed => 0,
@@ -93,7 +96,8 @@ impl ChosenPen {
 }
 
 /// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
-pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
+#[must_use]
+pub const fn dash_pattern(style: u32) -> &'static [u32] {
     match style {
         1 => &[18, 6],
         2 => &[3, 3],
@@ -105,7 +109,8 @@ pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
 }
 
 /// 破線の位相 `phase` (進んだ画素数) で画素が灯くか。点灯と消灯の帯を繰り返す。
-pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
+#[must_use]
+pub fn dash_lit(pattern: &[u32], phase: u32) -> bool {
     let period: u32 = pattern.iter().sum();
     if period == 0 {
         return true;
