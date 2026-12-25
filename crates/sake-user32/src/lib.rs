@@ -508,6 +508,9 @@ pub struct User {
     /// BeginDeferWindowPos の、まだ終えていない束。
     #[save(43, absent = defer::Batches::default())]
     pub(crate) batches: defer::Batches,
+    /// ShowScrollBar がバーを出したことがあるか (プロセスで初めての呼び出しは最後のエラーが 0)。
+    #[save(44, absent = false)]
+    pub(crate) scroll_shown: bool,
 }
 
 impl Default for User {
