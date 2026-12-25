@@ -9,6 +9,7 @@ use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_rectangle};
 use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
+use crate::d2d1::surface::{create_from_surface, get_options, get_surface};
 use crate::d2d1::target::{begin_draw, check_window_state, create_compatible_render_target, end_draw, flush, get_bitmap, get_hwnd, resize};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -164,8 +165,8 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromRenderTarget", copy_from_render_target)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::CopyFromMemory", copy_from_memory)),
         Slot::Missing("ID2D1Bitmap::GetColorContext"),
-        Slot::Missing("ID2D1Bitmap::GetOptions"),
-        Slot::Missing("ID2D1Bitmap::GetSurface"),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", get_options)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSurface", get_surface)),
         Slot::Missing("ID2D1Bitmap::Map"),
         Slot::Missing("ID2D1Bitmap::Unmap"),
     ],
@@ -293,7 +294,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Missing("ID2D1DeviceContext::CreateColorContext"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromFilename"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromWicColorContext"),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapFromDxgiSurface"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromDxgiSurface", create_from_surface)),
         Slot::Missing("ID2D1DeviceContext::CreateEffect"),
         Slot::Missing("ID2D1DeviceContext::CreateGradientStopCollection"),
         Slot::Missing("ID2D1DeviceContext::CreateImageBrush"),
