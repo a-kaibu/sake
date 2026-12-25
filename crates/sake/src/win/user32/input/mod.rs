@@ -192,6 +192,11 @@ pub struct Desktop {
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
     pub partner: Option<Hwnd>,
+    /// 前面でない組の中で見せて、隠れた持ち主の下に置いたままの、持たれるフォーム。次に前へ出すときに並びが変わる
+    /// (Windows 実機 guest/wizshow.golden: show の後ろの窓が main で、top が描き直し、top.again は描き直さない)。
+    pub under_owner: Option<Hwnd>,
+    /// 最後の入力がキーボードか (UIS_INITIALIZE の答えが変わる。Windows 実機 guest/wizcues.ja-golden)。
+    pub keyboard_last: bool,
     /// SendInput で最後の入力を受けたプロセス。隠れたウィンドウを活性にすると前面へ来られる。
     pub sender: Option<kome::ProcessId>,
     /// まだ積んでいないマウスの動き ([`late`])。
@@ -244,6 +249,8 @@ impl Desktop {
             capture: None,
             leaving: None,
             partner: None,
+            under_owner: None,
+            keyboard_last: false,
             sender: None,
             moved: None,
             serial: 0,
@@ -263,13 +270,25 @@ impl Desktop {
         }
     }
 
+    /// 前面から降りた (隠れたか、壊れた) ウィンドウの隠れた持ち主の下に置いた印を下ろす。重なりの順は変えない。
+    ///
+    /// # 契約
+    /// - 後: 隠れた持ち主の下に置いた印が無い @test(sake::guests wizshow::the_default_host_matches_windows)
+    /// - 変える: self.under_owner
+    pub fn lower(&mut self, hwnd: Hwnd) {
+        if self.under_owner == Some(hwnd) {
+            self.under_owner = None;
+        }
+    }
+
     /// ウィンドウを忘れる。
     ///
     /// # 契約
-    /// - 後: Z 順と重なりの先頭から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.activation, self.last_active, self.stack, self.front, self.tracking, self.leaving, self.capture
+    /// - 後: Z 順と重なりの先頭から外し、隠れた持ち主の下に置いた印か前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.activation, self.last_active, self.stack, self.under_owner, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.stack.remove(hwnd);
+        self.lower(hwnd);
         if self.front == Some(hwnd) {
             self.front = None;
         }
@@ -480,6 +499,19 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
     inject_event(&mut win.shared.user32, env, event, Origin::Device)
 }
 
+/// 出来事 `event` が、最後の入力をキーボードにするか。マウスの動きがキーボードでなくすのは Windows 実機 guest/wizcues.ja-golden。
+///
+/// # 契約
+/// - 拒む: 入力の機器の出来事でなければ `None`
+/// - 後: キーと文字は真、マウスは偽 @test(sake::wizard wizcues_matches_japanese_windows)
+const fn from_keyboard(event: &InputEvent) -> Option<bool> {
+    match event {
+        InputEvent::Key { .. } | InputEvent::Text { .. } => Some(true),
+        InputEvent::Move { .. } | InputEvent::Button { .. } | InputEvent::Wheel { .. } => Some(false),
+        InputEvent::Focus { .. } | InputEvent::Ime(_) => None,
+    }
+}
+
 /// 入力の機器の出来事一つを処理する。
 ///
 /// # 契約
@@ -489,6 +521,7 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// - 失敗: 変えうる env, user — 非同期のキーの状態を変えた後で拒むか、積む途中で止まる @test(the_input_scenario_matches_windows)
 /// - 順序: 非同期の状態を変えてからメッセージを積む @test(asynchronous_key_state_reports_presses_once)
 pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent, origin: Origin) -> Result<(), End> {
+    user.desktop.keyboard_last = from_keyboard(&event).unwrap_or(user.desktop.keyboard_last);
     if !matches!(event, InputEvent::Move { .. }) {
         late::overdue(user, env)?;
     }
@@ -590,6 +623,7 @@ struct KeyEvent {
 #[flux_rs::spec(fn(&mut User, &mut Env, Point, Origin) -> Result<(), End>)]
 pub(super) fn move_to(user: &mut User, env: &mut Env<'_>, to: Point, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
+    user.desktop.keyboard_last = false;
     user.desktop.pointer.carried(from, to);
     move_cursor(user, env, to.x, to.y, origin)
 }

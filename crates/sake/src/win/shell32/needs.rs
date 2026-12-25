@@ -100,7 +100,7 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
         first = first.or(Some(name));
     }
     let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
-    win.shared.user32.cursors.extract_icon(module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+    crate::win::user32::picture::extract_resource(&mut win.shared.user32, module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
 }
 
 /// 実行ファイルのパスの ANSI のバイト。
@@ -129,6 +129,36 @@ pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Optio
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::kernel32::child::shell_launch(&mut Ctx::new(win, env, at), file, command, info, elevated)
+}
+
+/// kernel32 に、ANSI の名前 `name` のものの種類を見させる (SHPathPrepareForWriteA)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::kernel32::look::path_kind`] の拒むもの
+/// - 後: 在れば種類、無ければそのエラー @test(sake::guests pathwrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Result<crate::win::kernel32::look::Kind, crate::win::error::WinError>, End>)]
+pub(super) fn path_kind(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Result<crate::win::kernel32::look::Kind, crate::win::error::WinError>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::look::path_kind(&mut Ctx::new(win, env, at), api, name)
+}
+
+/// user32 に、シェルのフォルダーの共有でない新しいアイコンを作らせる (ExtractIconA)。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: 新しいアイコンのハンドル @test(sake::guests seldir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず、返すハンドルはどの値でも (載せるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Option<u32>)]
+pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
+    crate::win::user32::picture::extract_folder(&mut ctx.whole().0.shared.user32).map(|icon| icon.0)
 }
 
 /// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。

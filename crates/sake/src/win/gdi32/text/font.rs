@@ -79,6 +79,8 @@ pub enum Bound {
     Memory(u32),
     /// 機械のフォントの面 (Gdi の system の添字)。
     System(super::system::SystemFace),
+    /// 日本語版 Windows のビットマップの書体 "MS Sans Serif" ([`super::raster`])。
+    Raster,
 }
 
 impl Font {
@@ -116,7 +118,7 @@ impl Font {
     pub const fn bound_memfont_id(&self) -> Option<u32> {
         match self.bound {
             Bound::Memory(id) => Some(id),
-            Bound::Nothing | Bound::System(_) => None,
+            Bound::Nothing | Bound::Raster | Bound::System(_) => None,
         }
     }
 
@@ -290,7 +292,7 @@ impl Font {
 /// 区別しない) の一致する登録したメモリのフォント、無ければ機械のフォントの面 ([`super::system::find`]、機械に無い名前の代わりの面も)。
 ///
 /// # 契約
-/// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、どちらも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
+/// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、無ければ名前の一致するビットマップの書体、どれも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
@@ -300,6 +302,9 @@ fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
         if !have.is_empty() && have == want {
             return Bound::Memory(registered.id);
         }
+    }
+    if super::sansserif::is_named(&font.face, code_page) {
+        return Bound::Raster;
     }
     super::system::find(&gdi.system, &font.face, font.asked(), code_page).map_or(Bound::Nothing, Bound::System)
 }
@@ -625,7 +630,7 @@ impl Gdi {
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
             Bound::System(face) if face.choice == Choice::Mapped => Bound::Nothing,
-            bound @ (Bound::System(_) | Bound::Memory(_) | Bound::Nothing) => bound,
+            bound @ (Bound::System(_) | Bound::Memory(_) | Bound::Raster | Bound::Nothing) => bound,
         };
         if let Bound::System(face) = font.bound {
             let fixed = self.system.get(face.file)?.faces.get(face.face)?.fixed_pitch;
@@ -661,7 +666,7 @@ impl Gdi {
     pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i32, i32), BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (width, height) = match logical.bound {
-            Bound::Nothing => return Err(BaseUnitsError::Unbound),
+            Bound::Nothing | Bound::Raster => return Err(BaseUnitsError::Unbound),
             Bound::Memory(id) => {
                 let ttf = self.registered(id).ok_or(BaseUnitsError::Unbound)?;
                 let height = super::truetype::metrics(ttf, logical).and_then(|metrics| metrics.first().copied()).ok_or(BaseUnitsError::Unsized)?;
@@ -694,7 +699,7 @@ impl Gdi {
     pub(in crate::win) fn edit_margin(&self, font: Hgdi) -> Result<i32, BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (bearing, upm) = match logical.bound {
-            Bound::Nothing => return Err(BaseUnitsError::Unbound),
+            Bound::Nothing | Bound::Raster => return Err(BaseUnitsError::Unbound),
             Bound::Memory(id) => {
                 let ttf = self.registered(id).ok_or(BaseUnitsError::Unbound)?;
                 (ttf.left_bearing.ok_or(BaseUnitsError::Unsized)?, ttf.upm)

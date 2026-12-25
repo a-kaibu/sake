@@ -120,7 +120,7 @@ pub(super) fn reveal_unpainted(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     Ok(())
 }
 
-/// 最上位のウィンドウ `hwnd` を見えるものにする (メッセージは送らない)。
+/// 見えるゲストのクラスの子の無い、最上位のウィンドウ `hwnd` を見えるものにする ([`reveal_family`])。
 ///
 /// # 契約
 /// - 拒む: WS_VISIBLE のゲストのクラスの子があるか、WS_CLIPCHILDREN で WS_VISIBLE の子があれば `End`。[`reveal_family`] の拒むもの
@@ -186,6 +186,7 @@ pub(super) fn put_out(window: &mut Window) {
 pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     put_out(user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?);
     user.style_hidden.forget(hwnd);
+    user.desktop.lower(hwnd);
     Ok(())
 }
 

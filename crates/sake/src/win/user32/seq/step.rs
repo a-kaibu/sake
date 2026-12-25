@@ -1,6 +1,7 @@
 //! メッセージの列の段と、送り終えたときの続き。
 
 use super::{Effect, Send};
+use crate::win::gdi32::Hgdi;
 use crate::win::user32::Hwnd;
 use crate::win::user32::retrieve::Retrieve;
 
@@ -27,6 +28,10 @@ pub enum Step {
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
     /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
     DropFocus,
+    /// 前の WM_SETICON からまだなら、題名の欄のアイコンを尋ねる ([`crate::win::user32::caption::ask_icons`])。
+    AskIcons(Hwnd),
+    /// プロセスで最初に題名の欄を用意するなら、最後のエラーを 0 にする ([`crate::win::user32::caption::load_caption`])。
+    LoadCaption,
     /// 見えるウィンドウを、覚えた移す先へ大きさを変えずに運び、要れば枠と背景を描き直す ([`crate::win::user32::reshape::carry_shown`])。
     CarryShown(Hwnd),
     /// WM_NCCALCSIZE の答えがクライアントを `client` から変えていれば扱わない ([`crate::win::user32::place::reframe::same_client`])。
@@ -36,16 +41,21 @@ pub enum Step {
         /// 枠を変える前のクライアントの長方形 (画面の座標)。
         client: crate::win::user32::Rect,
     },
-    /// 題名の欄のアイコンを、まだ尋ねていなければ尋ねる ([`crate::win::user32::caption::ask_icons`])。
-    AskIcons(Hwnd),
-    /// プロセスで最初に枠を変えるなら最後のエラーを 0 にする ([`crate::win::user32::caption::load_icons`])。
-    LoadIcons,
     /// コントロールが見えていれば、全体をその場で描き直す。
     Repaint(Hwnd),
     /// ウィンドウが見えていて更新の領域があれば、WM_PAINT を送る。
     Paint(Hwnd),
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::win::user32::paint::erase_step`])。
     Painted(Hwnd),
+    /// システムのクラスの手続きを受け継いだコントロールを描く列の、メッセージの間の段 ([`crate::win::user32::derived::paint::advance`])。
+    Derived {
+        /// コントロール。
+        hwnd: Hwnd,
+        /// 描く DC。
+        dc: Hgdi,
+        /// 段。
+        stage: crate::win::user32::derived::paint::Stage,
+    },
     /// アクセラレータの、WM_INITMENU の後の段 ([`crate::win::user32::accel::stage_steps`])。
     Accelerate(crate::win::user32::accel::Route, crate::win::user32::accel::Stage),
     /// IsDialogMessageA の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`crate::win::user32::dialog::navigate`])。

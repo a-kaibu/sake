@@ -97,6 +97,13 @@
 - RoInitialize の 0 は一本、1 は複数。他の値は初期化していないスレッドで E_INVALIDARG。
 - 余分な CoUninitialize・RoUninitialize は何もしない。
 
+## タスクバーの一覧 ITaskbarList3 (guest/taskbar.golden、2026-12-22、808、体験版 c02c)
+
+- COM を初期化していないスレッドの CoCreateInstance は CO_E_NOTINITIALIZED (0x800401F0) で、出力先に NULL を書く。
+- オブジェクトは IUnknown・ITaskbarList・ITaskbarList2・ITaskbarList3・ITaskbarList4 に答え、IGraphBuilder には E_NOINTERFACE と NULL。
+- HrInit は何度でも S_OK。SetProgressValue と SetProgressState は、HrInit の前でも、どのウィンドウ (在るもの、NULL、無いハンドル) でも、量が全体を超えても S_OK。
+- どのメソッドも最後のエラーを変えない。
+
 ## 文字列からクラスを引く CLSIDFromString (clsidprog・clsidole.golden、808、2026-12-21、体験版 2061)
 
 - NULL は 0 の GUID を書いて S_OK。空の文字列は何も書かず CO_E_CLASSSTRING (0x800401F3)

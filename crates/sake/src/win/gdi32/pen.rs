@@ -12,13 +12,27 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use kome::Resource;
 
-use super::{Life, Object};
+use super::Object;
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+
+/// ペンかフォントか色空間が消されたか。
+///
+/// DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
+/// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。DeleteObject したフォントは選んで
+/// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。消した色空間も GetObjectType が 14 のまま残る
+/// (guest/colorsp.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Life {
+    /// 使える。
+    Live,
+    /// 消した (ペンは DC に選んだまま消したときだけ)。
+    Deleted,
+}
 
 /// ペンの関数。
 pub static APIS: [Api; 3] = [

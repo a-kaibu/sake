@@ -77,7 +77,7 @@ pub(in crate::win::user32) fn set_default(user: &mut User, hwnd: Hwnd, default: 
 fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool, Option<Hold>), End> {
     match user.window(hwnd.0).map(|window| &window.role) {
         Some(Role::Control(Control { kind, pressed, hold, .. })) => Ok((kind.clone(), *pressed, *hold)),
-        Some(Role::Guest | Role::Dialog(_) | Role::Screen) | None => Err(state("ボタンのコントロールが無い")),
+        Some(Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen) | None => Err(state("ボタンのコントロールが無い")),
     }
 }
 

@@ -153,7 +153,7 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (Hwnd, Va, Kernel
 fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GetPropA";
     // コンボボックスの開く一覧は本当のウィンドウで、ゲストの付けたプロパティを持たない。
-    let props = if super::derived::is_list(ctx.dll(), hwnd) { Vec::new() } else {
+    let props = if super::inherited::is_list(ctx.dll(), hwnd) { Vec::new() } else {
         match window_or_fail(ctx, hwnd.0, 0)? {
             Ok(window) => window.props.clone(),
             Err(reply) => return Ok(reply),

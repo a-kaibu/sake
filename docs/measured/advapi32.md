@@ -62,6 +62,10 @@
 - GetSecurityDescriptorLength は制御の旗 (+2) から読み、版を確かめない。SID と一覧の大きさはそれぞれの頭だけから読み、4 の倍数に切り上げて足す。
 - IsValidSecurityDescriptor は NULL も読めない番地も ERROR_INVALID_SECURITY_DESCR で FALSE にし、例外を起こさない。
 
+## 再起動の後のファイルの置き換え (guest/instcalls.golden、2026-12-22、808、体験版 c02c)
+
+- HKEY_LOCAL_MACHINE の SYSTEM\CurrentControlSet\Control\Session Manager は読むために開け、最後のエラーは変えない。置き換えの予定が無ければ、値 PendingFileRenameOperations2 は ERROR_FILE_NOT_FOUND (2) で、大きさを 0 にする。
+
 ## 利用者の名前 (GetUserNameA、guest/username.golden、808、2026-12-21、体験版 0b71)
 
 - 成功すると大きさへ終わりの 0 を含む長さを書き、最後のエラーを変えない。ちょうどの大きさで成功する。

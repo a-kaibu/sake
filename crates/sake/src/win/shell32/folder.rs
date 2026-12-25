@@ -5,7 +5,8 @@
 //! - 成功した後の最後のエラーは [`Lookups::after`] (guest/oncefolder*.golden)。フォルダーの組ごとに、プロセスの初めの問い合わせ
 //!   だけが 0 で、以後は ERROR_NO_TOKEN になる。
 //! - 知らない GUID は ERROR_FILE_NOT_FOUND の HRESULT で、道筋に NULL を書いて最後のエラーを 0 にする。知らない CSIDL は
-//!   E_INVALIDARG で、入れ物にも最後のエラーにも触れない。
+//!   E_INVALIDARG で、入れ物にも最後のエラーにも触れない。道筋の無い CSIDL_DRIVES は E_FAIL と最後のエラー 0 (guest/shdir.golden)。
+//! - どの問い合わせがどの組を覚えさせるかは、全ての組を新しいプロセスで測った (guest/oncepairs.golden・guest/oncemarks.golden)。
 
 use crate::win::handles::Handle as KernelHandle;
 use crate::win::user32::Hwnd;
@@ -39,7 +40,11 @@ const TYPE_MOST: u32 = 2;
 /// CSIDL の番号の部分 (他は旗)。
 const NUMBER: u32 = 0xFF;
 /// Windows に無い、測った CSIDL の番号。
-const UNKNOWN_NUMBER: u32 = 0x7F;
+const UNKNOWN_NUMBERS: [u32; 2] = [0x3F, 0x7F];
+/// 道筋の無いフォルダー (CSIDL_DRIVES)。
+const DRIVES: u32 = 0x11;
+/// 道筋の無いフォルダーの答え (E_FAIL)。
+const E_FAIL: u32 = 0x8000_4005;
 /// Windows に無い、測った GUID。
 const UNKNOWN_ID: [u32; 4] = [1, 2, 3, 4];
 /// 成功 (S_OK)。
@@ -64,6 +69,36 @@ pub(super) enum Folder {
     Windows,
     /// Windows のシステムのフォルダー。
     System,
+    /// Windows の 32 ビットのシステムのフォルダー。
+    SystemX86,
+    /// フォント。
+    Fonts,
+    /// 利用者のスタート メニュー。
+    StartMenu,
+    /// 利用者のスタート メニューのプログラム。
+    Programs,
+    /// 利用者のデスクトップ。
+    Desktop,
+    /// 全員のスタート メニュー。
+    CommonStartMenu,
+    /// 全員のスタート メニューのプログラム。
+    CommonPrograms,
+    /// 全員のスタートアップ。
+    CommonStartup,
+    /// 全員のデスクトップ。
+    CommonDesktop,
+    /// 全員のひな形。
+    CommonTemplates,
+    /// 全員の文書。
+    CommonDocuments,
+    /// アプリを入れる所 (このプロセスのビット数)。
+    ProgramFiles,
+    /// 32 ビットのアプリを入れる所。
+    ProgramFilesX86,
+    /// アプリが分け合うファイルの所 (このプロセスのビット数)。
+    CommonFiles,
+    /// 32 ビットのアプリが分け合うファイルの所。
+    CommonFilesX86,
 }
 
 impl Folder {
@@ -77,13 +112,28 @@ impl Folder {
     #[must_use]
     pub(super) const fn of_csidl(csidl: u32) -> Option<Folder> {
         match csidl {
+            0x02 => Some(Folder::Programs),
             0x05 => Some(Folder::Documents),
+            0x0B => Some(Folder::StartMenu),
+            0x10 => Some(Folder::Desktop),
+            0x14 => Some(Folder::Fonts),
+            0x16 => Some(Folder::CommonStartMenu),
+            0x17 => Some(Folder::CommonPrograms),
+            0x18 => Some(Folder::CommonStartup),
+            0x19 => Some(Folder::CommonDesktop),
             0x1A => Some(Folder::Roaming),
             0x1C => Some(Folder::Local),
             0x23 => Some(Folder::ProgramData),
             0x24 => Some(Folder::Windows),
             0x25 => Some(Folder::System),
+            0x26 => Some(Folder::ProgramFiles),
             0x28 => Some(Folder::Profile),
+            0x29 => Some(Folder::SystemX86),
+            0x2A => Some(Folder::ProgramFilesX86),
+            0x2B => Some(Folder::CommonFiles),
+            0x2C => Some(Folder::CommonFilesX86),
+            0x2D => Some(Folder::CommonTemplates),
+            0x2E => Some(Folder::CommonDocuments),
             _ => None,
         }
     }
@@ -121,6 +171,19 @@ impl Folder {
             Folder::ProgramData => &["ProgramData"],
             Folder::Windows => &["Windows"],
             Folder::System => &["Windows", "system32"],
+            Folder::SystemX86 => &["Windows", "SysWOW64"],
+            Folder::Fonts => &["Windows", "Fonts"],
+            Folder::StartMenu => &["Users", "sake", "AppData", "Roaming", "Microsoft", "Windows", "Start Menu"],
+            Folder::Programs => &["Users", "sake", "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs"],
+            Folder::Desktop => &["Users", "sake", "Desktop"],
+            Folder::CommonStartMenu => &["ProgramData", "Microsoft", "Windows", "Start Menu"],
+            Folder::CommonPrograms => &["ProgramData", "Microsoft", "Windows", "Start Menu", "Programs"],
+            Folder::CommonStartup => &["ProgramData", "Microsoft", "Windows", "Start Menu", "Programs", "Startup"],
+            Folder::CommonDesktop => &["Users", "Public", "Desktop"],
+            Folder::CommonTemplates => &["ProgramData", "Microsoft", "Windows", "Templates"],
+            Folder::CommonDocuments => &["Users", "Public", "Documents"],
+            Folder::ProgramFiles | Folder::ProgramFilesX86 => &["Program Files (x86)"],
+            Folder::CommonFiles | Folder::CommonFilesX86 => &["Program Files (x86)", "Common Files"],
         }
     }
 
@@ -138,37 +201,57 @@ impl Folder {
         path
     }
 
-    /// 尋ねると覚えるフォルダーの組: 自分の組 (初めかどうかを決める) と、一緒に覚える組。
+    /// 自分の組: 初めて尋ねたかを一緒に決めるフォルダーの印。
     ///
     /// # 契約
-    /// - 後: 一つ目は自分の組だけの印。二つ目はそれを含む (文書とデータは利用者の組も、LocalLow はその両方も) @kani(shell32_folder_errors) @test(sake::guests oncefolderd::the_default_host_matches_windows)
+    /// - 後: 利用者のフォルダーと、全員のスタート メニューから文書までは [`PERSONAL`]。他はフォルダーごとの、一つの印 @kani(shell32_folder_errors) @test(sake::guests oncepairs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 組の印は型ごとに決まる値 (証明は shell32_folder_errors)
     #[must_use]
-    const fn groups(self) -> (u8, u8) {
+    #[flux_rs::spec(fn(Self) -> u16)]
+    const fn group(self) -> u16 {
         match self {
-            Folder::ProgramData => (COMMON, COMMON),
-            Folder::Windows => (WINDOWS, WINDOWS),
-            Folder::System => (SYSTEM, SYSTEM),
-            Folder::Profile => (PROFILE, PROFILE),
-            Folder::Documents | Folder::Roaming | Folder::Local => (PERSONAL, PERSONAL | PROFILE),
-            Folder::LocalLow => (LOW, LOW | PERSONAL | PROFILE),
+            Folder::ProgramData => 1,
+            Folder::Windows => 1 << 1,
+            Folder::System => 1 << 2,
+            Folder::Profile => PROFILE,
+            Folder::Documents | Folder::Roaming | Folder::Local | Folder::StartMenu | Folder::Programs | Folder::Desktop
+            | Folder::CommonStartMenu | Folder::CommonPrograms | Folder::CommonStartup | Folder::CommonDesktop | Folder::CommonTemplates | Folder::CommonDocuments => PERSONAL,
+            Folder::LocalLow => 1 << 5,
+            Folder::SystemX86 => 1 << 6,
+            Folder::Fonts => 1 << 7,
+            Folder::ProgramFiles => 1 << 8,
+            Folder::ProgramFilesX86 => 1 << 9,
+            Folder::CommonFiles => 1 << 10,
+            Folder::CommonFilesX86 => 1 << 11,
+        }
+    }
+
+    /// 作る指定が、自分の組の他に覚えさせる組: 道筋の始まりのフォルダーのもの。
+    ///
+    /// # 契約
+    /// - 後: 利用者のフォルダーは [`Folder::Profile`]、全員のスタート メニューとひな形は [`Folder::ProgramData`]、フォントは [`Folder::Windows`] の組。他は無い (0) @kani(shell32_folder_errors) @test(sake::guests oncemarks::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 組の印は型ごとに決まる値 (証明は shell32_folder_errors)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u16)]
+    const fn base(self) -> u16 {
+        match self {
+            Folder::Documents | Folder::Roaming | Folder::Local | Folder::LocalLow | Folder::StartMenu | Folder::Programs | Folder::Desktop => PROFILE,
+            Folder::CommonStartMenu | Folder::CommonPrograms | Folder::CommonStartup | Folder::CommonTemplates => Folder::ProgramData.group(),
+            Folder::Fonts => Folder::Windows.group(),
+            Folder::ProgramData | Folder::Windows | Folder::System | Folder::Profile | Folder::SystemX86 | Folder::CommonDesktop | Folder::CommonDocuments
+            | Folder::ProgramFiles | Folder::ProgramFilesX86 | Folder::CommonFiles | Folder::CommonFilesX86 => 0,
         }
     }
 }
 
-/// 全員のデータの組。
-const COMMON: u8 = 1;
-/// Windows のフォルダーの組。
-const WINDOWS: u8 = 2;
-/// Windows のシステムのフォルダーの組。
-const SYSTEM: u8 = 4;
 /// 利用者のフォルダーの組。
-const PROFILE: u8 = 8;
-/// 文書と利用者のデータの組。
-const PERSONAL: u8 = 16;
-/// LocalLow の組。
-const LOW: u8 = 32;
+const PROFILE: u16 = 1 << 3;
+/// 文書などの、利用者と全員の置き換えられるフォルダーの組。
+const PERSONAL: u16 = 1 << 4;
+/// 全ての組。
+const EVERY: u16 = 0x0FFF;
 
 /// 道筋の尋ね方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,9 +264,20 @@ pub(super) enum Asked {
     Default,
 }
 
-/// プロセスがこれまでに尋ねたフォルダーの組 ([`Folder::groups`])。
+/// 道筋を尋ねないのに、フォルダーの組を覚えさせる動作。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// アイコンの在る所か、アイコンか、無い道筋の用意。
+    Icon,
+    /// 空の名前のアイコンの在る所。
+    EmptyName,
+    /// 見える名前を持つフォルダー (Program Files とスタート メニュー) のアイコンの在る所。
+    Localized,
+}
+
+/// プロセスがこれまでに尋ねたフォルダーの組 ([`Folder::group`])。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::win) struct Lookups(u8);
+pub(in crate::win) struct Lookups(u16);
 
 impl Lookups {
     /// VerQueryValueA・W が、名前を版の情報の子の名前と比べた (guest/krkrpaths.golden。比べる子が無ければ変わらない、
@@ -197,16 +291,34 @@ impl Lookups {
         self.0 |= PERSONAL;
     }
 
+    /// 動作 `shown` をした。
+    ///
+    /// # 契約
+    /// - 後: 文書などの組、空の名前なら利用者のフォルダーの組も、見える名前を持つフォルダーなら全ての組を尋ねたことになる @kani(shell32_folder_errors) @test(sake::guests oncemarks::the_default_host_matches_windows)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Lookups, Shown))]
+    pub(super) const fn shown(&mut self, shown: Shown) {
+        self.0 |= match shown {
+            Shown::Icon => PERSONAL,
+            Shown::EmptyName => PERSONAL | PROFILE,
+            Shown::Localized => EVERY,
+        };
+    }
+
     /// フォルダー `folder` を `asked` で尋ねて、成功した後の最後のエラー。
     ///
     /// # 契約
-    /// - 後: 作る指定なら ERROR_ALREADY_EXISTS、既定の道筋は 0。他は、フォルダーの組の初めの問い合わせなら 0、以後は ERROR_NO_TOKEN。尋ねた組を覚える @kani(shell32_folder_errors) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests oncefolderd::the_default_host_matches_windows)
+    /// - 後: 作る指定なら ERROR_ALREADY_EXISTS、既定の道筋は 0。他は、フォルダーの組の初めの問い合わせなら 0、以後は ERROR_NO_TOKEN。尋ねた組 (LocalLow は文書の組も、作る指定なら [`Folder::base`] も) を覚える。既定の道筋で覚えるのは文書の組だけ @kani(shell32_folder_errors) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests oncefolderd::the_default_host_matches_windows) @test(sake::guests oncepairs::the_default_host_matches_windows) @test(sake::guests oncemarks::the_default_host_matches_windows)
     /// - 変える: self
     #[flux_rs::spec(fn(&mut Lookups, Folder, Asked) -> WinError)]
     pub(super) const fn after(&mut self, folder: Folder, asked: Asked) -> WinError {
-        let (own, all) = folder.groups();
-        let first = self.0 & own == 0;
-        self.0 |= all;
+        let first = self.0 & folder.group() == 0;
+        let own = folder.group() | if matches!(folder, Folder::LocalLow) { PERSONAL } else { 0 };
+        self.0 |= match asked {
+            Asked::Current => own,
+            Asked::Create => own | folder.base(),
+            Asked::Default => own & PERSONAL,
+        };
         match asked {
             Asked::Create => WinError::ALREADY_EXISTS,
             Asked::Current if !first => WinError::NO_TOKEN,
@@ -275,7 +387,7 @@ fn sh_get_known_folder_path(ctx: &mut Ctx<'_, '_, Shell32>, (id, flags, token, o
 ///
 /// # 契約
 /// - 拒む: 測っていない番号、CSIDL_FLAG_CREATE の他の旗、2 を超える道筋の種類、NULL でないトークン、書けない入れ物は `End`
-/// - 後: 道筋と終わりの 0 を入れ物に書いて S_OK。知らない番号は入れ物にも最後のエラーにも触れずに E_INVALIDARG @test(sake::guests folderw::the_default_host_matches_windows)
+/// - 後: 道筋と終わりの 0 を入れ物に書いて S_OK。CSIDL_DRIVES は E_FAIL と最後のエラー 0、知らない番号は E_INVALIDARG で、どちらも入れ物に触れない (知らない番号は最後のエラーにも) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests shdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 ///
@@ -291,7 +403,11 @@ fn sh_get_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, csidl, token, k
         return Err(unsupported(API, Shell32Case::FolderFlags));
     }
     let Some(folder) = Folder::of_csidl(csidl.0 & NUMBER) else {
-        return if csidl.0 & NUMBER == UNKNOWN_NUMBER { Ok(Reply::Return(E_INVALIDARG)) } else { Err(unsupported(API, Shell32Case::UnmeasuredFolder)) };
+        return match csidl.0 {
+            DRIVES if kind.0 == 0 => ctx.fail(WinError::SUCCESS, E_FAIL),
+            number if UNKNOWN_NUMBERS.contains(&(number & NUMBER)) => Ok(Reply::Return(E_INVALIDARG)),
+            _ => Err(unsupported(API, Shell32Case::UnmeasuredFolder)),
+        };
     };
     abi::write_bytes(ctx.process(), ctx.env(), path, &wide(folder)).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
     let asked = if flags == CREATE { Asked::Create } else if kind.0 == TYPE_DEFAULT { Asked::Default } else { Asked::Current };

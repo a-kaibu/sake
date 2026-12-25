@@ -169,8 +169,9 @@ fn user_measured_system_menu_style() {
     let style: u32 = kani::any();
     let hidden = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
     let popup = style & !0x1200_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
+    let form = style & !0x0200_0000 == 0x14CA_0000;
     let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
-    assert!(system_menu(style) == (hidden || popup).then_some(expected));
+    assert!(system_menu(style) == (hidden || popup || form).then_some(expected));
 }
 
 /// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の
@@ -368,8 +369,6 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-
-
 /// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -400,21 +399,13 @@ fn user_cursor_shown_after() {
     assert_eq!(crate::win::user32::cursor::shown_after(after, !show), count);
 }
 
-/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送り、ポップアップと子には送らず、両方のものは拒む。任意の旗と様式。
+/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送る。任意の旗と様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_changing_sizes() {
     let flags: u32 = kani::any();
     let style: u32 = kani::any();
-    let expected = if flags & 1 != 0 {
-        Ok(false)
-    } else if style & 0xC000_0000 == 0 {
-        Ok(true)
-    } else if style & 0xC000_0000 != 0xC000_0000 {
-        Ok(false)
-    } else {
-        Err(User32Case::WindowPosSizeOtherStyle)
-    };
+    let expected = flags & 1 == 0 && style & 0xC000_0000 == 0;
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
 

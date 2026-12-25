@@ -21,6 +21,9 @@ use crate::win::kernel32::settings::granted;
 use crate::win::kernel32::sync::caller;
 use crate::win::kernel32::wait::alerts;
 
+#[cfg(kani)]
+mod proofs;
+
 /// スレッドの疑似ハンドルと優先度の関数。
 pub static APIS: [Api; 7] = [
     api!(Kernel32, "ResumeThread", resume_thread),
@@ -122,7 +125,7 @@ pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: 
     }
     let object = ctx.core().handles.get(Handle(handle));
     if matches!(object, Some(Object::ChildThread(_))) {
-        return Err(unsupported(api, Kernel32Case::ChildThreadPriority));
+        return Err(unsupported(api, Kernel32Case::ChildThreadHandle));
     }
     // レジストリのキーのハンドルは測ってある: スレッドでないハンドルと同じ。
     if matches!(object, Some(Object::Key(..))) {
@@ -263,15 +266,16 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
 /// ハンドルの指すもの `object` のスレッドの番号と権利。
 ///
 /// # 契約
-/// - 拒む: kernel32 の他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
+/// - 拒む: 子のプロセスのスレッドと、kernel32 の他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
 /// - 後: スレッドならその番号と権利、他のものと無いハンドルは `None` @kani(thread_objects)
 ///
 /// 篩型で絞らない: 番号はどの値でも (取り出すだけ)
 pub(super) const fn thread_object(object: Option<Object>) -> Result<Option<ThreadRef>, Kernel32Case> {
     match object {
         Some(Object::Thread(thread)) => Ok(Some(thread)),
+        Some(Object::ChildThread(_)) => Err(Kernel32Case::ChildThreadHandle),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
-        Some(Object::Event(_) | Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(None),
+        Some(Object::Event(_) | Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(None),
     }
 }
 
@@ -295,6 +299,3 @@ fn resume_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Resul
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, u32::MAX),
     }
 }
-
-#[cfg(kani)]
-mod proofs;

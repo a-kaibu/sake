@@ -1,0 +1,530 @@
+wizpaint: start
+SakeForm=0x00000001
+SakePage=0x00000001
+BUTTON found=0x00000001 error=0x0000007e style=0x0000408b proc=0x00000001 class_extra=0x00000000 window_extra=0x00000004 instance=0x00000000 icon=0x00000000 cursor=0x00000001 background=0x00000000 menu=0x00000000 same_name=0x00000001
+class=0x00000001
+cancel.call
+  proc=cancel msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x000001d7,0x0000012e,0x00000061,0x00000015 style=0x44010000 ex_style=0x00000000 parent=form menu=0x00000000 param=0x00000000
+  ret=cancel msg=0x00000081 result=0x00000001
+  proc=cancel msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x000002b5,0x000001fb,0x00000316,0x00000210
+  ret=cancel msg=0x00000083 result=0x00000000 after=0x000002b5,0x000001fb,0x00000316,0x00000210
+  proc=cancel msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x000001d7,0x0000012e,0x00000061,0x00000015 style=0x44010000 ex_style=0x00000000 parent=form menu=0x00000000 param=0x00000000
+    proc=form msg=0x00000055 error=0x00000000 window=cancel lparam=0x00000003
+    ret=form msg=0x00000055 result=0x00000001
+    proc=form msg=0x00000129 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+    ret=form msg=0x00000129 result=0x00000000
+    proc=cancel msg=0x00000127 error=0x00000000 wparam=0x00000003 lparam=0x00000000
+      proc=form msg=0x00000127 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+        proc=form msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+          proc=page msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+          ret=page msg=0x00000128 result=0x00000000
+          proc=cancel msg=0x00000128 error=0x00000000 wparam=0x00030001 lparam=0x00000000
+          ret=cancel msg=0x00000128 result=0x00000000
+        ret=form msg=0x00000128 result=0x00000000
+      ret=form msg=0x00000127 result=0x00000000
+    ret=cancel msg=0x00000127 result=0x00000000
+  ret=cancel msg=0x00000001 result=0x00000000
+  proc=cancel msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x00150061
+  ret=cancel msg=0x00000005 result=0x00000000
+  proc=cancel msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x012e01d7
+  ret=cancel msg=0x00000003 result=0x00000000
+  proc=form msg=0x00000210 error=0x00000000 wparam=0x00000001 window=cancel
+  ret=form msg=0x00000210 result=0x00000000
+cancel result=0x00000001 error=0x00000000
+proc=cancel msg=0x00000030 error=0x00000000
+ret=cancel msg=0x00000030 result=0x00000000
+reveal.call
+  proc=cancel msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=cancel msg=0x00000046 result=0x00000000
+  proc=cancel msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x000001d7,0x0000012e,0x00000061,0x00000015 flags=0x0000185f after=0x00000000
+  ret=cancel msg=0x00000047 result=0x00000000
+reveal result=0x00000001 error=0x000004d2
+next.call
+  proc=next msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x0000016a,0x0000012e,0x00000061,0x00000015 style=0x44010001 ex_style=0x00000000 parent=form menu=0x00000000 param=0x00000000
+  ret=next msg=0x00000081 result=0x00000001
+  proc=next msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x00000248,0x000001fb,0x000002a9,0x00000210
+  ret=next msg=0x00000083 result=0x00000000 after=0x00000248,0x000001fb,0x000002a9,0x00000210
+  proc=next msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x0000016a,0x0000012e,0x00000061,0x00000015 style=0x44010001 ex_style=0x00000000 parent=form menu=0x00000000 param=0x00000000
+    proc=form msg=0x00000055 error=0x00000000 window=next lparam=0x00000003
+    ret=form msg=0x00000055 result=0x00000001
+    proc=form msg=0x00000129 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+    ret=form msg=0x00000129 result=0x00000003
+    proc=next msg=0x00000127 error=0x00000000 wparam=0x00000003 lparam=0x00000000
+    ret=next msg=0x00000127 result=0x00000000
+  ret=next msg=0x00000001 result=0x00000000
+  proc=next msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x00150061
+  ret=next msg=0x00000005 result=0x00000000
+  proc=next msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x012e016a
+  ret=next msg=0x00000003 result=0x00000000
+  proc=form msg=0x00000210 error=0x00000000 wparam=0x00000001 window=next
+  ret=form msg=0x00000210 result=0x00000000
+next result=0x00000001 error=0x00000000
+proc=next msg=0x00000030 error=0x00000000
+ret=next msg=0x00000030 result=0x00000000
+reveal.call
+  proc=next msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=next msg=0x00000046 result=0x00000000
+  proc=next msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x0000016a,0x0000012e,0x00000061,0x00000015 flags=0x0000185f after=0x00000000
+  ret=next msg=0x00000047 result=0x00000000
+reveal result=0x00000001 error=0x000004d2
+STATIC found=0x00000001 error=0x00000583 style=0x00004088 proc=0x00000001 class_extra=0x00000000 window_extra=0x00000004 instance=0x00000000 icon=0x00000000 cursor=0x00000001 background=0x00000000 menu=0x00000000 same_name=0x00000001
+class=0x00000001
+text.call
+  proc=text msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x000000cd,0x00000040,0x0000015f,0x000000de style=0x44000180 ex_style=0x00000000 parent=page menu=0x00000000 param=0x00000000
+  ret=text msg=0x00000081 result=0x00000001
+  proc=text msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x000001ab,0x0000010d,0x0000030a,0x000001eb
+  ret=text msg=0x00000083 result=0x00000000 after=0x000001ab,0x0000010d,0x0000030a,0x000001eb
+  proc=text msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x000000cd,0x00000040,0x0000015f,0x000000de style=0x44000180 ex_style=0x00000000 parent=page menu=0x00000000 param=0x00000000
+  ret=text msg=0x00000001 result=0x00000000
+  proc=text msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x00de015f
+  ret=text msg=0x00000005 result=0x00000000
+  proc=text msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x004000cd
+  ret=text msg=0x00000003 result=0x00000000
+  proc=page msg=0x00000210 error=0x00000000 wparam=0x00000001 window=text
+  ret=page msg=0x00000210 result=0x00000000
+text result=0x00000001 error=0x00000000
+proc=text msg=0x00000030 error=0x00000000
+ret=text msg=0x00000030 result=0x00000000
+reveal.call
+  proc=text msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=text msg=0x00000046 result=0x00000000
+  proc=text msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x000000cd,0x00000040,0x0000015f,0x000000de flags=0x0000185f after=0x00000000
+  ret=text msg=0x00000047 result=0x00000000
+reveal result=0x00000001 error=0x000004d2
+title.call
+  proc=title msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x000000cd,0x0000000f,0x0000015f,0x00000031 style=0x44000180 ex_style=0x00000000 parent=page menu=0x00000000 param=0x00000000
+  ret=title msg=0x00000081 result=0x00000001
+  proc=title msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x000001ab,0x000000dc,0x0000030a,0x0000010d
+  ret=title msg=0x00000083 result=0x00000000 after=0x000001ab,0x000000dc,0x0000030a,0x0000010d
+  proc=title msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x000000cd,0x0000000f,0x0000015f,0x00000031 style=0x44000180 ex_style=0x00000000 parent=page menu=0x00000000 param=0x00000000
+  ret=title msg=0x00000001 result=0x00000000
+  proc=title msg=0x00000005 error=0x00000000 wparam=0x00000000 lparam=0x0031015f
+  ret=title msg=0x00000005 result=0x00000000
+  proc=title msg=0x00000003 error=0x00000000 wparam=0x00000000 lparam=0x000f00cd
+  ret=title msg=0x00000003 result=0x00000000
+  proc=page msg=0x00000210 error=0x00000000 wparam=0x00000001 window=title
+  ret=page msg=0x00000210 result=0x00000000
+title result=0x00000001 error=0x00000000
+proc=title msg=0x00000030 error=0x00000000
+ret=title msg=0x00000030 result=0x00000000
+reveal.call
+  proc=title msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=title msg=0x00000046 result=0x00000000
+  proc=title msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x000000cd,0x0000000f,0x0000015f,0x00000031 flags=0x0000185f after=0x00000000
+  ret=title msg=0x00000047 result=0x00000000
+reveal result=0x00000001 error=0x000004d2
+reveal.call
+  proc=page msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=page msg=0x00000046 result=0x00000000
+  proc=page msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000244,0x00000121 flags=0x0000185f after=0x00000000
+  ret=page msg=0x00000047 result=0x00000000
+reveal result=0x00000001 error=0x000004d2
+uistate.call
+  proc=form msg=0x00000127 error=0x000004d2 wparam=0x00000003 lparam=0x00000000
+  ret=form msg=0x00000127 result=0x00000000
+uistate result=0x00000000 error=0x000004d2
+show.call
+  proc=form msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000018 result=0x00000000
+  proc=form msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=app msg=0x00000086 error=0x000004d2 wparam=0x00000000 lparam=form
+  ret=app msg=0x00000086 result=0x00000001
+  proc=app msg=0x00000006 error=0x000004d2 wparam=0x00000000 window=form
+  ret=app msg=0x00000006 result=0x00000000
+  proc=form msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=form msg=0x00000086 error=0x000004d2 wparam=0x00000000 lparam=app
+    proc=form msg=0x0000007f error=0x000004d2 wparam=0x00000002 lparam=0x00000000
+    ret=form msg=0x0000007f found=0x00000000
+    proc=form msg=0x0000007f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+    ret=form msg=0x0000007f found=0x00000000
+    proc=form msg=0x0000007f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+    ret=form msg=0x0000007f found=0x00000000
+  ret=form msg=0x00000086 result=0x00000001
+  proc=form msg=0x00000006 error=0x000004d2 wparam=0x00000001 window=app
+    setfocus.call
+      proc=app msg=0x00000008 error=0x000004d2 window=next lparam=0x00000000
+      ret=app msg=0x00000008 result=0x00000000
+      proc=app msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+      ret=app msg=0x00000281 result=0x00000000
+      proc=next msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+      ret=next msg=0x00000281 result=0x00000000
+      proc=next msg=0x00000007 window=app lparam=0x00000000
+      ret=next msg=0x00000007 result=0x00000000
+    setfocus result=0x00000001 error=0x000004d2
+  ret=form msg=0x00000006 result=0x00000000
+  proc=form msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=form msg=0x00000085 result=0x00000000
+  on clip=0x00000003 box=0x00000000,0x00000121,0x00000244,0x0000014c font=other
+  proc=form msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  proc=page msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=page msg=0x00000085 result=0x00000000
+  on clip=0x00000003 box=0x00000000,0x00000000,0x00000244,0x00000121 font=other
+  proc=page msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=page msg=0x00000014 result=0x00000001
+  proc=text msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=text msg=0x00000085 result=0x00000000
+  proc=text msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=text msg=0x00000014 result=0x00000001
+  proc=title msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=title msg=0x00000085 result=0x00000000
+  proc=title msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=title msg=0x00000014 result=0x00000001
+  proc=cancel msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=cancel msg=0x00000085 result=0x00000000
+  proc=cancel msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=cancel msg=0x00000014 result=0x00000001
+  proc=next msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=next msg=0x00000085 result=0x00000000
+  proc=next msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=next msg=0x00000014 result=0x00000001
+  proc=form msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x000000d6,0x000000ae,0x00000254,0x00000173 flags=0x10001847 after=other
+  ret=form msg=0x00000047 result=0x00000000
+  proc=form msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x014c0244
+  ret=form msg=0x00000005 result=0x00000000
+  proc=form msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x00cd00de
+  ret=form msg=0x00000003 result=0x00000000
+show result=0x00000000 error=0x000004d2
+shown active=form focus=next
+proc=other msg=0x0000031f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+ret=other msg=0x0000031f result=0x00000000
+peek=form msg=0x0000031f wparam=0x00000001 lparam=0x00000000
+proc=form msg=0x0000031f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+ret=form msg=0x0000031f result=0x00000000
+peek=form msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=form msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=form msg=0x0000000f result=0x00000000
+peek=page msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=page msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=page msg=0x0000000f result=0x00000000
+peek=text msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=text msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  color=page msg=0x00000138 error=0x000004d2 window=text clip=0x00000002 box=0x00000000,0x00000000,0x0000015f,0x000000de font=small
+  proc=text msg=0x0000000e error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=text msg=0x0000000e result=0x00000084
+  proc=text msg=0x0000000d error=0x000004d2 size=0x00000085
+  ret=text msg=0x0000000d result=0x00000084
+  proc=text msg=0x0000000e error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=text msg=0x0000000e result=0x00000084
+  proc=text msg=0x0000000d error=0x000004d2 size=0x00000085
+  ret=text msg=0x0000000d result=0x00000084
+  proc=text msg=0x0000000d error=0x000004d2 size=0x0000010a
+  ret=text msg=0x0000000d result=0x00000084
+ret=text msg=0x0000000f result=0x00000000
+peek=title msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=title msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  color=page msg=0x00000138 error=0x000004d2 window=title clip=0x00000002 box=0x00000000,0x00000000,0x0000015f,0x00000031 font=large
+  proc=title msg=0x0000000e error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=title msg=0x0000000e result=0x0000001b
+  proc=title msg=0x0000000d error=0x000004d2 size=0x0000001c
+  ret=title msg=0x0000000d result=0x0000001b
+  proc=title msg=0x0000000e error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=title msg=0x0000000e result=0x0000001b
+  proc=title msg=0x0000000d error=0x000004d2 size=0x0000001c
+  ret=title msg=0x0000000d result=0x0000001b
+  proc=title msg=0x0000000d error=0x000004d2 size=0x00000038
+  ret=title msg=0x0000000d result=0x0000001b
+ret=title msg=0x0000000f result=0x00000000
+peek=cancel msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=cancel msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  on clip=0x00000002 box=0x000001d7,0x0000012e,0x00000238,0x00000143 font=other
+  proc=form msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  on clip=0x00000002 box=0x000001d7,0x0000012e,0x00000238,0x00000143 font=other
+  proc=form msg=0x00000318 error=0x00000000 dc=0x00000001 lparam=0x00000004
+  ret=form msg=0x00000318 result=0x00000000
+  color=form msg=0x00000135 error=0x00000000 window=cancel clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=other
+  draw stage=0x00000003 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000000 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  draw stage=0x00000001 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000000 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  proc=cancel msg=0x0000000e error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=cancel msg=0x0000000e result=0x00000006
+  proc=cancel msg=0x0000000d error=0x00000000 size=0x00000007
+  ret=cancel msg=0x0000000d result=0x00000006
+  proc=cancel msg=0x0000000d error=0x00000000 size=0x0000000e
+  ret=cancel msg=0x0000000d result=0x00000006
+ret=cancel msg=0x0000000f result=0x00000000
+peek=next msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=next msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  on clip=0x00000002 box=0x0000016a,0x0000012e,0x000001cb,0x00000143 font=other
+  proc=form msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  on clip=0x00000002 box=0x0000016a,0x0000012e,0x000001cb,0x00000143 font=other
+  proc=form msg=0x00000318 error=0x00000000 dc=0x00000001 lparam=0x00000004
+  ret=form msg=0x00000318 result=0x00000000
+  color=form msg=0x00000135 error=0x00000000 window=next clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=other
+  draw stage=0x00000003 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000010 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  draw stage=0x00000001 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000010 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  proc=next msg=0x0000000e error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=next msg=0x0000000e result=0x00000007
+  proc=next msg=0x0000000d error=0x00000000 size=0x00000008
+  ret=next msg=0x0000000d result=0x00000007
+  proc=next msg=0x0000000d error=0x00000000 size=0x00000010
+  ret=next msg=0x0000000d result=0x00000007
+ret=next msg=0x0000000f result=0x00000000
+delivered_all=0x00000001
+drained active=form focus=next
+picture next
+.97 
+.2 ?0x00d2e1ed1 ?0x003c96db1 ?0x000f80d61 ?0x000078d488 ?0x004b9ddd1 ?0x00d2e1ed1 .2 
+.1 ?0x00d2e1ed1 ?0x000f80d61 ?0x007fbbe91 ?0x00edf5fb1 ?0x00fdfdfd87 ?0x00edf5fb1 ?0x008ec3eb1 ?0x000f7fd61 ?0x00d2e1ed1 .1 
+.1 ?0x004b9edd1 ?0x008fc3ec1 ?0x00fdfdfd91 ?0x007ebae81 ?0x003c96db1 .1 
+.1 ?0x000078d41 ?0x00edf5fb1 ?0x00fdfdfd91 ?0x00edf5fa1 ?0x000f7fd61 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd21 #1 ?0x00fdfdfd35 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #2 ?0x00fdfdfd3 #1 ?0x00fdfdfd14 #1 ?0x00fdfdfd7 #1 ?0x00fdfdfd34 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #2 ?0x00fdfdfd3 #1 ?0x00fdfdfd14 #1 ?0x00fdfdfd8 #1 ?0x00fdfdfd33 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd2 #3 ?0x00fdfdfd2 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #3 ?0x00fdfdfd8 #1 ?0x00fdfdfd32 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd10 #1 ?0x00fdfdfd31 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd1 #5 ?0x00fdfdfd3 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd9 #1 ?0x00fdfdfd32 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #2 ?0x00fdfdfd1 #1 ?0x00fdfdfd7 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd8 #1 ?0x00fdfdfd33 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #2 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd7 #1 ?0x00fdfdfd34 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd2 #3 ?0x00fdfdfd2 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd35 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd93 ?0x000078d41 .1 
+=
+.1 ?0x000f80d61 ?0x00edf5fb1 ?0x00fdfdfd91 ?0x00edf5fa1 ?0x000078d41 .1 
+.1 ?0x003c96db1 ?0x007ebae91 ?0x00fdfdfd91 ?0x008ec2eb1 ?0x004b9ddd1 .1 
+.1 ?0x00d2e1ec1 ?0x000f80d61 ?0x008ec3eb1 ?0x00edf5fb1 ?0x00fdfdfd87 ?0x00edf5fb1 ?0x007ebae81 ?0x000f80d61 ?0x00d2e1ec1 .1 
+.2 ?0x00d2e1ec1 ?0x004b96d01 ?0x00006cbf1 ?0x00006bbe87 ?0x000f73c11 ?0x003c8fcf1 ?0x00d2e1ec1 .2 
+.97 
+picture cancel
+.97 
+.2 ?0x00ececec1 ?0x00d8d8d81 ?0x00d2d2d21 ?0x00d0d0d088 ?0x00dadada1 ?0x00ececec1 .2 
+.1 ?0x00ececec1 ?0x00d2d2d21 ?0x00e7e7e71 ?0x00fbfbfb1 ?0x00fdfdfd87 ?0x00fbfbfb1 ?0x00e9e9e91 ?0x00d2d2d21 ?0x00ececec1 .1 
+.1 ?0x00dadada1 ?0x00eaeaea1 ?0x00fdfdfd91 ?0x00e6e6e61 ?0x00d8d8d81 .1 
+.1 ?0x00d0d0d01 ?0x00fafafa1 ?0x00fdfdfd91 ?0x00fafafa1 ?0x00d2d2d21 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd31 #3 ?0x00fdfdfd28 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd27 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd26 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd8 #3 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #2 ?0x00fdfdfd3 #3 ?0x00fdfdfd3 #3 ?0x00fdfdfd3 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd11 #1 ?0x00fdfdfd1 #2 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd2 #4 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd5 #5 ?0x00fdfdfd2 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd6 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd31 #3 ?0x00fdfdfd4 #4 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #3 ?0x00fdfdfd3 #3 ?0x00fdfdfd3 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd93 ?0x00d0d0d01 .1 
+=
+.1 ?0x00d2d2d21 ?0x00fafafa1 ?0x00fdfdfd91 ?0x00fafafa1 ?0x00d0d0d01 .1 
+.1 ?0x00d8d8d81 ?0x00e6e6e61 ?0x00fdfdfd91 ?0x00e9e9e91 ?0x00dadada1 .1 
+.1 ?0x00ececec1 ?0x00d2d2d21 ?0x00e9e9e91 ?0x00fafafa1 ?0x00fdfdfd87 ?0x00fafafa1 ?0x00e6e6e61 ?0x00d2d2d21 ?0x00ececec1 .1 
+.2 ?0x00ececec1 ?0x00cdcdcd1 ?0x00bbbbbb1 ?0x00bababa87 ?0x00bdbdbd1 ?0x00cccccc1 ?0x00ececec1 .2 
+.97 
+picture title
+W351 
+=
+=
+#2 W3 #3 W3 #2 W10 #2 W77 #2 W24 #5 W43 #2 W3 #3 W3 #2 W1 #2 W30 #2 W127 
+#2 W3 #3 W3 #2 W10 #2 W77 #2 W23 #2 W3 #2 W42 #2 W3 #3 W3 #2 W1 #2 W30 #2 W127 
+#2 W3 #3 W3 #2 W10 #2 W49 #2 W20 #2 W4 #2 W22 #2 W5 #2 W12 #2 W27 #2 W3 #3 W3 #2 W33 #2 W127 
+W1 #2 W1 #2 W1 #2 W1 #2 W11 #2 W49 #2 W20 #2 W4 #2 W22 #2 W19 #2 W28 #2 W1 #2 W1 #2 W1 #2 W34 #2 W127 
+W1 #2 W1 #2 W1 #2 W1 #2 W3 #4 W4 #2 W3 #5 W4 #4 W4 #5 W1 #3 W5 #4 W9 #6 W3 #4 W9 #6 W2 #6 W4 #4 W11 #3 W8 #4 W3 #6 W2 #2 W3 #2 W2 #6 W9 #2 W1 #2 W1 #2 W1 #2 W2 #2 W1 #7 W2 #5 W4 #2 W1 #3 W1 #6 W127 
+W1 #2 W1 #2 W1 #2 W1 #2 W2 #2 W2 #2 W3 #2 W2 #2 W3 #2 W2 #2 W2 #2 W3 #3 W1 #3 W1 #2 W3 #2 W2 #2 W10 #2 W4 #2 W2 #2 W10 #2 W4 #3 W2 #2 W2 #2 W2 #2 W12 #4 W4 #2 W2 #2 W4 #2 W4 #2 W3 #2 W2 #3 W2 #2 W8 #2 W1 #2 W1 #2 W1 #2 W2 #2 W5 #2 W2 #2 W3 #2 W3 #4 W2 #2 W2 #3 W127 
+W1 #4 W3 #4 W1 #2 W4 #2 W2 #2 W1 #2 W7 #2 W4 #2 W2 #2 W2 #2 W2 #2 W2 #2 W4 #2 W9 #2 W3 #2 W4 #2 W9 #2 W4 #2 W3 #2 W1 #2 W4 #2 W14 #2 W2 #2 W4 #2 W3 #2 W4 #2 W3 #2 W2 #2 W3 #2 W8 #4 W3 #4 W2 #2 W4 #2 W8 #2 W3 #2 W4 #2 W3 #2 W127 
+W1 #4 W3 #4 W1 #8 W2 #2 W1 #2 W7 #2 W4 #2 W2 #2 W2 #2 W2 #2 W2 #8 W9 #2 W3 #2 W4 #2 W9 #2 W4 #2 W3 #2 W1 #8 W8 #2 W5 #2 W1 #8 W3 #2 W4 #2 W3 #2 W2 #2 W3 #2 W8 #4 W3 #4 W2 #2 W3 #2 W5 #6 W3 #2 W4 #2 W3 #2 W127 
+W1 #4 W3 #4 W1 #2 W8 #2 W1 #2 W7 #2 W4 #2 W2 #2 W2 #2 W2 #2 W2 #2 W15 #2 W3 #2 W4 #2 W9 #2 W4 #2 W3 #2 W1 #2 W14 #2 W5 #2 W1 #2 W9 #2 W4 #2 W3 #2 W2 #2 W3 #2 W8 #4 W3 #4 W2 #2 W2 #2 W5 #2 W3 #2 W3 #2 W4 #2 W3 #2 W127 
+W2 #2 W5 #2 W3 #2 W3 #2 W2 #2 W2 #2 W3 #2 W2 #2 W2 #2 W3 #2 W2 #2 W2 #2 W3 #2 W3 #2 W9 #2 W4 #2 W2 #2 W10 #2 W4 #2 W3 #2 W2 #2 W3 #2 W9 #2 W3 #2 W3 #2 W3 #2 W3 #2 W4 #2 W2 #3 W2 #3 W2 #2 W9 #2 W5 #2 W3 #2 W1 #2 W6 #2 W2 #3 W3 #2 W4 #2 W2 #3 W127 
+W2 #2 W5 #2 W4 #5 W3 #2 W3 #5 W4 #4 W4 #2 W2 #2 W2 #2 W4 #5 W11 #3 W3 #4 W12 #3 W2 #2 W3 #2 W3 #5 W11 #5 W5 #5 W5 #3 W3 #6 W2 #6 W10 #2 W5 #2 W3 #2 W1 #7 W2 #6 W3 #2 W5 #6 W127 
+W162 #2 W187 
+=
+W351 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+picture text
+W351 
+#8 W6 #1 W20 #1 W2 #1 W2 #1 W6 #1 W24 #1 W2 #1 W9 #1 W62 #2 W200 
+W3 #1 W3 #1 W30 #1 W2 #1 W21 #1 W9 #1 W2 #1 W6 #1 W2 #1 W61 #1 W2 #1 W111 #1 W87 
+=
+W3 #1 W3 #1 W1 #2 W3 #1 W2 #3 W6 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W6 #1 W1 #1 W1 #2 W3 #3 W2 #3 W2 #3 W3 #1 W2 #1 W5 #3 W1 #1 W1 #2 W3 #3 W6 #4 W2 #1 W1 #1 W2 #3 W3 #4 W1 #1 W1 #1 W2 #3 W3 #1 W1 #2 W1 #1 W8 #2 W8 #1 W1 #2 W1 #1 W3 #3 W2 #1 W1 #1 W2 #3 W7 #3 W2 #1 W1 #2 W6 #1 W3 #1 W2 #3 W2 #1 W3 #1 W1 #1 W1 #1 W6 #3 W3 #3 W3 #1 W1 #2 W1 #1 W2 #4 W2 #1 W3 #1 W1 #3 W2 #3 W2 #1 W1 #1 W76 
+W3 #1 W3 #2 W2 #1 W2 #1 W1 #1 W3 #1 W5 #1 W1 #1 W1 #1 W1 #1 W2 #1 W2 #1 W2 #1 W6 #1 W1 #2 W2 #1 W1 #1 W3 #1 W2 #1 W6 #1 W2 #1 W2 #1 W6 #1 W2 #2 W2 #1 W1 #1 W3 #1 W5 #1 W3 #1 W1 #2 W2 #1 W3 #1 W1 #1 W2 #1 W2 #2 W6 #1 W2 #2 W1 #2 W1 #1 W6 #2 W9 #2 W1 #2 W1 #1 W1 #1 W3 #1 W1 #2 W2 #1 W3 #1 W5 #1 W3 #1 W1 #2 W2 #1 W5 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #2 W6 #1 W3 #1 W1 #1 W3 #1 W2 #2 W1 #2 W1 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W3 #1 W1 #2 W77 
+W3 #1 W3 #1 W3 #1 W2 #1 W2 #1 W8 #1 W1 #1 W1 #1 W1 #1 W2 #1 W2 #1 W2 #1 W6 #1 W1 #1 W3 #1 W2 #1 W5 #1 W3 #4 W2 #1 W2 #1 W6 #1 W2 #1 W3 #1 W1 #5 W5 #1 W3 #1 W1 #1 W3 #1 W3 #1 W1 #4 W2 #1 W4 #4 W2 #1 W2 #1 W2 #1 W5 #1 W2 #1 W1 #1 W6 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #5 W5 #1 W3 #1 W1 #1 W3 #1 W6 #1 W1 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W7 #1 W5 #1 W3 #1 W2 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #5 W1 #1 W78 
+W3 #1 W3 #1 W3 #1 W2 #1 W3 #2 W6 #1 W1 #1 W1 #1 W1 #1 W2 #1 W2 #1 W2 #1 W6 #1 W1 #1 W3 #1 W3 #2 W3 #1 W2 #1 W3 #1 W2 #1 W2 #1 W6 #1 W2 #1 W3 #1 W1 #1 W9 #1 W3 #1 W1 #1 W3 #1 W3 #1 W1 #1 W5 #1 W3 #1 W3 #1 W2 #1 W2 #1 W2 #1 W5 #1 W3 #1 W7 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W9 #1 W3 #1 W1 #1 W3 #1 W6 #1 W1 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W7 #1 W5 #1 W3 #1 W2 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W5 #1 W78 
+W3 #1 W3 #1 W3 #1 W2 #1 W1 #1 W3 #1 W6 #1 W3 #1 W3 #1 W2 #1 W2 #1 W6 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W3 #1 W2 #1 W2 #1 W6 #1 W2 #1 W3 #1 W1 #1 W3 #1 W5 #1 W3 #1 W1 #1 W3 #1 W3 #1 W1 #4 W2 #1 W3 #1 W3 #1 W2 #1 W2 #1 W2 #1 W5 #1 W3 #1 W7 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W3 #1 W5 #1 W3 #1 W1 #1 W3 #1 W7 #1 W3 #1 W3 #1 W1 #1 W2 #2 W1 #1 W7 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W2 #2 W2 #1 W2 #1 W3 #1 W1 #1 W78 
+W3 #1 W3 #1 W3 #1 W2 #1 W2 #3 W7 #1 W3 #1 W3 #1 W2 #1 W2 #1 W6 #1 W1 #1 W3 #1 W2 #3 W4 #1 W2 #4 W2 #1 W2 #1 W7 #1 W1 #1 W3 #1 W2 #3 W6 #4 W2 #1 W4 #3 W2 #1 W3 #1 W1 #1 W4 #4 W2 #1 W2 #1 W2 #1 W6 #3 W1 #1 W6 #1 W2 #1 W2 #1 W2 #3 W2 #1 W4 #3 W7 #3 W2 #1 W3 #1 W7 #1 W4 #3 W3 #2 W1 #1 W1 #1 W8 #3 W3 #3 W3 #1 W2 #1 W2 #1 W1 #4 W3 #2 W1 #1 W3 #1 W2 #3 W2 #1 W4 #1 W73 
+W102 #1 W16 #3 W82 #1 W45 #1 W100 
+W102 #1 W100 #1 W46 #1 W100 
+W351 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+#3 W9 #1 W67 #1 W11 #1 W9 #1 W48 #1 W30 #1 W2 #1 W15 #1 W38 #1 W2 #1 W18 #1 W23 #1 W13 #1 W50 
+W1 #1 W2 #1 W75 #1 W11 #1 W6 #1 W2 #1 W12 #1 W35 #1 W30 #1 W2 #1 W12 #1 W2 #1 W38 #1 W17 #1 W27 #1 W12 #1 W51 
+=
+W1 #1 W1 #3 W6 #1 W2 #3 W6 #1 W1 #1 W2 #3 W3 #3 W3 #3 W3 #1 W1 #2 W1 #1 W3 #1 W1 #2 W1 #1 W3 #3 W2 #1 W1 #2 W3 #4 W2 #3 W3 #4 W5 #3 W1 #1 W1 #2 W3 #3 W2 #3 W5 #1 W3 #1 W2 #3 W2 #1 W3 #1 W6 #3 W3 #1 W2 #3 W3 #3 W3 #3 W7 #3 W3 #1 W2 #1 W6 #3 W2 #3 W1 #1 W1 #2 W3 #3 W2 #1 W1 #1 W6 #3 W2 #4 W2 #4 W3 #1 W2 #1 W2 #3 W3 #3 W2 #3 W2 #1 W2 #3 W2 #1 W1 #2 W3 #3 W6 #4 W3 #3 W2 #3 W2 #3 W2 #1 W1 #1 W2 #3 W35 
+W1 #1 W2 #1 W7 #1 W1 #1 W3 #1 W5 #2 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #2 W1 #2 W1 #1 W2 #2 W1 #2 W1 #1 W1 #1 W3 #1 W1 #2 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W6 #1 W2 #2 W2 #1 W5 #1 W2 #1 W6 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W5 #1 W3 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W9 #1 W2 #1 W2 #1 W5 #1 W3 #1 W2 #1 W2 #2 W2 #1 W1 #1 W3 #1 W1 #2 W10 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W1 #1 W3 #1 W5 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #2 W2 #1 W1 #1 W3 #1 W5 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W3 #1 W1 #2 W2 #1 W3 #1 W34 
+W1 #1 W2 #1 W7 #1 W2 #1 W8 #1 W3 #5 W1 #1 W5 #1 W3 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W1 #5 W1 #1 W3 #1 W1 #1 W3 #1 W1 #5 W1 #1 W3 #1 W6 #1 W2 #1 W3 #1 W2 #4 W2 #1 W7 #1 W1 #1 W2 #1 W3 #1 W1 #1 W3 #1 W5 #1 W6 #1 W1 #1 W3 #1 W2 #1 W4 #5 W6 #4 W2 #1 W2 #1 W5 #1 W3 #1 W2 #1 W2 #1 W3 #1 W1 #5 W1 #1 W8 #4 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W1 #1 W6 #4 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W8 #1 W3 #1 W1 #5 W2 #1 W2 #1 W3 #1 W1 #1 W3 #5 W34 
+W1 #1 W2 #1 W7 #1 W3 #2 W6 #1 W3 #1 W5 #1 W5 #1 W3 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W1 #1 W5 #1 W3 #1 W1 #1 W3 #1 W1 #1 W5 #1 W3 #1 W6 #1 W2 #1 W3 #1 W1 #1 W3 #1 W2 #1 W7 #1 W1 #1 W2 #1 W3 #1 W1 #1 W3 #1 W5 #1 W6 #1 W1 #1 W3 #1 W3 #2 W2 #1 W9 #1 W3 #1 W2 #1 W2 #1 W5 #1 W3 #1 W2 #1 W2 #1 W3 #1 W1 #1 W5 #1 W7 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W1 #1 W5 #1 W3 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W3 #2 W6 #1 W3 #1 W1 #1 W6 #1 W2 #1 W3 #1 W1 #1 W3 #1 W38 
+W1 #1 W2 #1 W7 #1 W1 #1 W3 #1 W5 #1 W3 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W6 #1 W2 #1 W3 #1 W1 #1 W3 #1 W2 #1 W8 #1 W3 #1 W3 #1 W1 #1 W2 #2 W5 #1 W3 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W5 #1 W3 #1 W2 #1 W2 #1 W5 #1 W3 #1 W2 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W7 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W5 #1 W3 #1 W1 #1 W3 #1 W2 #1 W2 #1 W3 #1 W1 #1 W3 #1 W3 #1 W34 
+#3 W2 #1 W6 #1 W2 #3 W6 #1 W4 #3 W3 #3 W3 #3 W3 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #1 W2 #3 W2 #1 W3 #1 W2 #4 W2 #3 W3 #4 W7 #1 W1 #1 W3 #1 W2 #4 W3 #1 W7 #1 W4 #3 W3 #2 W1 #1 W6 #3 W3 #1 W2 #3 W3 #3 W3 #3 W7 #4 W2 #1 W2 #1 W6 #3 W4 #1 W1 #1 W3 #1 W2 #3 W2 #1 W8 #4 W1 #4 W2 #4 W3 #1 W2 #1 W2 #3 W3 #4 W3 #1 W2 #1 W2 #3 W2 #1 W3 #1 W2 #3 W6 #4 W3 #3 W3 #1 W3 #3 W2 #1 W4 #3 W35 
+W123 #1 W103 #1 W5 #1 W117 
+W122 #1 W104 #1 W5 #1 W117 
+W351 
+W23 #1 W14 #1 W312 
+W19 #1 W331 
+=
+W1 #3 W3 #3 W2 #1 W1 #2 W2 #3 W2 #1 W1 #1 W1 #2 W2 #1 W3 #1 W2 #1 W1 #1 W1 #2 W3 #4 W300 
+#1 W3 #1 W1 #1 W3 #1 W1 #2 W2 #1 W2 #1 W3 #1 W1 #2 W2 #1 W1 #1 W3 #1 W2 #1 W1 #2 W2 #1 W1 #1 W2 #1 W301 
+#1 W5 #1 W3 #1 W1 #1 W3 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W1 #1 W3 #1 W1 #4 W301 
+#1 W5 #1 W3 #1 W1 #1 W3 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W1 #1 W3 #1 W1 #1 W304 
+#1 W3 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W3 #1 W1 #1 W3 #1 W1 #1 W2 #2 W2 #1 W1 #1 W3 #1 W1 #4 W301 
+W1 #3 W3 #3 W2 #1 W3 #1 W3 #1 W2 #1 W1 #1 W3 #1 W2 #2 W1 #1 W2 #1 W1 #1 W3 #1 W1 #1 W3 #1 W2 #1 W297 
+W47 #3 W301 
+W351 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+focus.cancel.call
+  proc=next msg=0x00000008 error=0x000004d2 window=cancel lparam=0x00000000
+  ret=next msg=0x00000008 result=0x00000000
+  proc=next msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=next msg=0x00000281 result=0x00000000
+  proc=cancel msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=cancel msg=0x00000281 result=0x00000000
+  proc=cancel msg=0x00000007 window=next lparam=0x00000000
+  ret=cancel msg=0x00000007 result=0x00000000
+focus.cancel result=0x00000001 error=0x000004d2
+peek=cancel msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=cancel msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  on clip=0x00000002 box=0x000001d7,0x0000012e,0x00000238,0x00000143 font=other
+  proc=form msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  on clip=0x00000002 box=0x000001d7,0x0000012e,0x00000238,0x00000143 font=other
+  proc=form msg=0x00000318 error=0x00000000 dc=0x00000001 lparam=0x00000004
+  ret=form msg=0x00000318 result=0x00000000
+  color=form msg=0x00000135 error=0x00000000 window=cancel clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=other
+  draw stage=0x00000003 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000010 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  draw stage=0x00000001 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000010 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  proc=cancel msg=0x0000000e error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=cancel msg=0x0000000e result=0x00000006
+  proc=cancel msg=0x0000000d error=0x00000000 size=0x00000007
+  ret=cancel msg=0x0000000d result=0x00000006
+  proc=cancel msg=0x0000000d error=0x00000000 size=0x0000000e
+  ret=cancel msg=0x0000000d result=0x00000006
+ret=cancel msg=0x0000000f result=0x00000000
+peek=next msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=next msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  on clip=0x00000002 box=0x0000016a,0x0000012e,0x000001cb,0x00000143 font=other
+  proc=form msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  on clip=0x00000002 box=0x0000016a,0x0000012e,0x000001cb,0x00000143 font=other
+  proc=form msg=0x00000318 error=0x00000000 dc=0x00000001 lparam=0x00000004
+  ret=form msg=0x00000318 result=0x00000000
+  color=form msg=0x00000135 error=0x00000000 window=next clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=other
+  draw stage=0x00000003 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000000 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  draw stage=0x00000001 rect=0x00000000,0x00000000,0x00000061,0x00000015 item=0x00000000 state=0x00000000 clip=0x00000002 box=0x00000000,0x00000000,0x00000061,0x00000015 font=small
+  proc=form msg=0x0000004e error=0x00000000 code=0xfffffff4
+  ret=form msg=0x0000004e result=0x00000000
+  proc=next msg=0x0000000e error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=next msg=0x0000000e result=0x00000007
+  proc=next msg=0x0000000d error=0x00000000 size=0x00000008
+  ret=next msg=0x0000000d result=0x00000007
+  proc=next msg=0x0000000d error=0x00000000 size=0x00000010
+  ret=next msg=0x0000000d result=0x00000007
+ret=next msg=0x0000000f result=0x00000000
+delivered_all=0x00000001
+picture next.unfocused
+.97 
+.2 ?0x00d2e1ed1 ?0x003c96db1 ?0x000f80d61 ?0x000078d488 ?0x004b9ddd1 ?0x00d2e1ed1 .2 
+.1 ?0x00d2e1ed1 ?0x000f80d61 ?0x007fbbe91 ?0x00edf5fb1 ?0x00fdfdfd87 ?0x00edf5fb1 ?0x008ec3eb1 ?0x000f7fd61 ?0x00d2e1ed1 .1 
+.1 ?0x004b9edd1 ?0x008fc3ec1 ?0x00fdfdfd91 ?0x007ebae81 ?0x003c96db1 .1 
+.1 ?0x000078d41 ?0x00edf5fb1 ?0x00fdfdfd91 ?0x00edf5fa1 ?0x000f7fd61 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd21 #1 ?0x00fdfdfd35 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #2 ?0x00fdfdfd3 #1 ?0x00fdfdfd14 #1 ?0x00fdfdfd7 #1 ?0x00fdfdfd34 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #2 ?0x00fdfdfd3 #1 ?0x00fdfdfd14 #1 ?0x00fdfdfd8 #1 ?0x00fdfdfd33 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd2 #3 ?0x00fdfdfd2 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #3 ?0x00fdfdfd8 #1 ?0x00fdfdfd32 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd10 #1 ?0x00fdfdfd31 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd1 #5 ?0x00fdfdfd3 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd9 #1 ?0x00fdfdfd32 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #2 ?0x00fdfdfd1 #1 ?0x00fdfdfd7 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd8 #1 ?0x00fdfdfd33 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #2 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd7 #1 ?0x00fdfdfd34 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd30 #1 ?0x00fdfdfd4 #1 ?0x00fdfdfd2 #3 ?0x00fdfdfd2 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd35 ?0x000078d41 .1 
+.1 ?0x000078d41 ?0x00fdfdfd93 ?0x000078d41 .1 
+=
+.1 ?0x000f80d61 ?0x00edf5fb1 ?0x00fdfdfd91 ?0x00edf5fa1 ?0x000078d41 .1 
+.1 ?0x003c96db1 ?0x007ebae91 ?0x00fdfdfd91 ?0x008ec2eb1 ?0x004b9ddd1 .1 
+.1 ?0x00d2e1ec1 ?0x000f80d61 ?0x008ec3eb1 ?0x00edf5fb1 ?0x00fdfdfd87 ?0x00edf5fb1 ?0x007ebae81 ?0x000f80d61 ?0x00d2e1ec1 .1 
+.2 ?0x00d2e1ec1 ?0x004b96d01 ?0x00006cbf1 ?0x00006bbe87 ?0x000f73c11 ?0x003c8fcf1 ?0x00d2e1ec1 .2 
+.97 
+picture cancel.focused
+.97 
+.2 ?0x00ececec1 ?0x00d8d8d81 ?0x00d2d2d21 ?0x00d0d0d088 ?0x00dadada1 ?0x00ececec1 .2 
+.1 ?0x00ececec1 ?0x00d2d2d21 ?0x00e7e7e71 ?0x00fbfbfb1 ?0x00fdfdfd87 ?0x00fbfbfb1 ?0x00e9e9e91 ?0x00d2d2d21 ?0x00ececec1 .1 
+.1 ?0x00dadada1 ?0x00eaeaea1 ?0x00fdfdfd91 ?0x00e6e6e61 ?0x00d8d8d81 .1 
+.1 ?0x00d0d0d01 ?0x00fafafa1 ?0x00fdfdfd91 ?0x00fafafa1 ?0x00d2d2d21 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd31 #3 ?0x00fdfdfd28 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd27 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd26 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd8 #3 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #2 ?0x00fdfdfd3 #3 ?0x00fdfdfd3 #3 ?0x00fdfdfd3 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd11 #1 ?0x00fdfdfd1 #2 ?0x00fdfdfd2 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd2 #4 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd5 #5 ?0x00fdfdfd2 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd29 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd5 #1 ?0x00fdfdfd6 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd30 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd31 #3 ?0x00fdfdfd4 #4 ?0x00fdfdfd1 #1 ?0x00fdfdfd3 #1 ?0x00fdfdfd2 #3 ?0x00fdfdfd3 #3 ?0x00fdfdfd3 #1 ?0x00fdfdfd30 ?0x00d0d0d01 .1 
+.1 ?0x00d0d0d01 ?0x00fdfdfd93 ?0x00d0d0d01 .1 
+=
+.1 ?0x00d2d2d21 ?0x00fafafa1 ?0x00fdfdfd91 ?0x00fafafa1 ?0x00d0d0d01 .1 
+.1 ?0x00d8d8d81 ?0x00e6e6e61 ?0x00fdfdfd91 ?0x00e9e9e91 ?0x00dadada1 .1 
+.1 ?0x00ececec1 ?0x00d2d2d21 ?0x00e9e9e91 ?0x00fafafa1 ?0x00fdfdfd87 ?0x00fafafa1 ?0x00e6e6e61 ?0x00d2d2d21 ?0x00ececec1 .1 
+.2 ?0x00ececec1 ?0x00cdcdcd1 ?0x00bbbbbb1 ?0x00bababa87 ?0x00bdbdbd1 ?0x00cccccc1 ?0x00ececec1 .2 
+.97 
+wizpaint: end

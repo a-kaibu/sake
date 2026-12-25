@@ -287,6 +287,19 @@ pub(super) fn title(ctx: &Ctx<'_, '_, User>, bytes: &[u8]) -> Result<Wide, End> 
     codepage::widen(bytes, ctx.core().code_page, Invalid::Replace).map(Wide::new).ok_or(state("置き換える変換の失敗"))
 }
 
+/// 題名 `text` の、既定の ANSI コードページのバイト (終わりの 0 を含めない)。
+///
+/// # 契約
+/// - 拒む: 既定の ANSI コードページにできない題名なら `api` の `Unsupported`
+/// - 後: 変えたバイト @test(sake::guests wintext::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 単位はどの値でも (変えられなければ断る)
+#[flux_rs::spec(fn(&Ctx<User>, &str, &Wide) -> Result<Vec<u8>, End>)]
+pub(super) fn ansi(ctx: &Ctx<'_, '_, User>, api: &'static str, text: &Wide) -> Result<Vec<u8>, End> {
+    codepage::ansi(text.units(), ctx.core().code_page).ok_or(unsupported(api, User32Case::TitleNotAnsi))
+}
+
 /// 題名をゲストへ渡す単位の並び (終わりの 0 を含めない)。
 ///
 /// # 契約
@@ -296,7 +309,7 @@ pub(super) fn title(ctx: &Ctx<'_, '_, User>, bytes: &[u8]) -> Result<Wide, End> 
 fn held(ctx: &Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd) -> Result<Held, End> {
     let Some(window) = ctx.dll().window(handle.0) else { return Ok(Held::Wide(Vec::new())) };
     Ok(match encoding {
-        Encoding::Ansi => Held::Ansi(codepage::ansi(window.text.units(), ctx.core().code_page).ok_or(unsupported(encoding.def_proc(), User32Case::TitleNotAnsi))?),
+        Encoding::Ansi => Held::Ansi(ansi(ctx, encoding.def_proc(), &window.text)?),
         Encoding::Wide => Held::Wide(window.text.units().to_vec()),
     })
 }

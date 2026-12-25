@@ -86,6 +86,7 @@ leaves! {
         Msvfw32 = msvfw32: crate::win::msvfw32::Msvfw32;
         Psapi = psapi: crate::win::psapi::Psapi;
         Rpcrt4 = rpcrt4: crate::win::rpcrt4::Rpcrt4;
+        Sfc = sfc: crate::win::sfc::Sfc;
         Shcore = shcore: crate::win::shcore::Shcore;
         Usp10 = usp10: crate::win::usp10::Usp10;
         Uxtheme = uxtheme: crate::win::uxtheme::Uxtheme;

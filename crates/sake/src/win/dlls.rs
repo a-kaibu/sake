@@ -192,6 +192,8 @@ dlls! {
         Psapi = "psapi";
         /// RPC の UUID と文字列。
         Rpcrt4 = "rpcrt4";
+        /// システムのファイルの保護。
+        Sfc = "sfc";
         /// 画面の DPI。
         Shcore = "shcore";
         /// 文字の種類とグリフ (Uniscribe)。

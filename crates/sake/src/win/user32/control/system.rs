@@ -27,6 +27,8 @@ pub enum SystemClass {
     RichEdit,
     /// RichEdit20A (riched32 が一緒に読み込む riched20、[`crate::win::user32::richedit`])。
     RichEdit20A,
+    /// RichEdit20W (riched20 の W 版のクラス)。
+    RichEdit20W,
     /// VideoRenderer (動画を映す quartz のウィンドウ、[`crate::win::user32::screen`])。
     Screen,
 }
@@ -49,6 +51,7 @@ impl SystemClass {
             Self::Progress => b"msctls_progress32",
             Self::RichEdit => b"RICHEDIT",
             Self::RichEdit20A => b"RichEdit20A",
+            Self::RichEdit20W => b"RichEdit20W",
             Self::Screen => b"VideoRenderer",
         }
     }
@@ -70,7 +73,7 @@ impl SystemClass {
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
             Self::Progress => Some(0x80A0),
-            Self::RichEdit | Self::RichEdit20A | Self::Screen => None,
+            Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
         }
     }
 
@@ -84,7 +87,7 @@ impl SystemClass {
     pub const fn window_extra(self) -> u32 {
         match self {
             Self::Dialog => 30,
-            Self::RichEdit | Self::RichEdit20A => 4,
+            Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
             Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
         }
     }
@@ -113,21 +116,24 @@ pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: S
     let proc_addr = match class {
         SystemClass::Dialog => crate::win::user32::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
         SystemClass::ComboBox => crate::win::user32::needs::api_gate(ctx, Dll::Sake, COMBO_PROC)?,
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
-            crate::win::user32::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
-        }
+        SystemClass::RichEdit => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::RICH_EDIT_PROC)?,
+        SystemClass::RichEdit20A => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::RICH_EDIT_20_PROC)?,
+        SystemClass::Button => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::BUTTON_PROC)?,
+        SystemClass::Static => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::STATIC_PROC)?,
+        SystemClass::Edit => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::EDIT_PROC)?,
+        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen => crate::win::user32::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,
         None => ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?,
     };
     let (style, background) = match class {
-        SystemClass::RichEdit | SystemClass::RichEdit20A => (crate::win::user32::richedit::CLASS_STYLE, crate::win::user32::richedit::CLASS_BACKGROUND),
+        SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::RichEdit20W => (crate::win::user32::richedit::CLASS_STYLE, crate::win::user32::richedit::CLASS_BACKGROUND),
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
         encoding: Encoding::Ansi, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: crate::win::user32::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
+        style, window_extra: class.window_extra(), icons: crate::win::user32::class::icon::ClassIcons::NONE, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))

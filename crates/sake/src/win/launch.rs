@@ -59,6 +59,7 @@ impl Core {
             periods: winmm::timer::Periods::default(),
             clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
+            texts: super::gdi32::text::extent::Measured::default(),
             start,
             deeds: super::companions::Deeds::default(),
         }

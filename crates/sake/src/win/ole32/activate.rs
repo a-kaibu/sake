@@ -3,7 +3,7 @@
 //! sake が作れるクラスは [`Class::of`] の表に並び、作り手は [`super::needs`] が持ち主の DLL から借りる。Windows に
 //! どのクラスが登録されているかは機械ごとに違うので、表に無いクラスは「登録が無い」と答えずに止まる。
 //!
-//! 全て Windows 実機 (guest/comdsound.golden・guest/comgraph.golden) で測った。
+//! 全て Windows 実機 (guest/comdsound.golden・guest/comgraph.golden・guest/taskbar.golden) で測った。
 //! - COM を初期化していないスレッドは、クラスに関わらず CO_E_NOTINITIALIZED で出力先を NULL にする。プロセスで最初の
 //!   CoCreateInstance のときだけ最後のエラーを 0 にし、他は変えない。
 //! - 出力先の NULL は E_INVALIDARG で、最後のエラーは変えない。
@@ -60,6 +60,8 @@ pub(in crate::win) enum Class {
     WbemLocator,
     /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
     MMDeviceEnumerator,
+    /// CLSID_TaskbarList {56FDF344-FD6D-11D0-958A-006097C9A090}。
+    TaskbarList,
     /// quartz.dll のクラス。
     Quartz(QuartzClass),
     /// CLSID_WICImagingFactory1 {CACAF262-9370-4615-A13B-9F5539DA4C0A} と CLSID_WICImagingFactory2 {317D06E8-5F24-433D-BDF7-79CE68D8ABC2}。
@@ -100,6 +102,8 @@ const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
 /// CLSID_FilterGraph の 16 バイト。
 const CLSID_FILTER_GRAPH: [u8; 16] = [0xB3, 0xEB, 0x36, 0xE4, 0x4F, 0x52, 0xCE, 0x11, 0x9F, 0x53, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
+/// CLSID_TaskbarList の 16 バイト。
+const CLSID_TASKBAR_LIST: [u8; 16] = [0x44, 0xF3, 0xFD, 0x56, 0x6D, 0xFD, 0xD0, 0x11, 0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90];
 /// CLSID_MemoryAllocator の 16 バイト。
 const CLSID_MEMORY_ALLOCATOR: [u8; 16] = [0xC0, 0x1C, 0x65, 0x1E, 0x99, 0xB1, 0xD0, 0x11, 0x82, 0x12, 0x00, 0xC0, 0x4F, 0xC3, 0x2C, 0x45];
 /// CLSID_WICImagingFactory1 の 16 バイト。
@@ -125,6 +129,7 @@ impl Class {
             CLSID_FILTER_GRAPH => Some(Class::Quartz(QuartzClass::FilterGraph)),
             CLSID_MEMORY_ALLOCATOR => Some(Class::Quartz(QuartzClass::MemoryAllocator)),
             CLSID_IMAGING_FACTORY1 | CLSID_IMAGING_FACTORY2 => Some(Class::ImagingFactory),
+            CLSID_TASKBAR_LIST => Some(Class::TaskbarList),
             _ => None,
         }
     }
@@ -132,13 +137,13 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WIC の工場は [`Deed::ImagingClass`]、WebBrowser は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、DirectSound と DirectSound8 は [`Deed::SoundClass`]、フィルタグラフは [`Deed::GraphClass`]、標本の入れ物は [`Deed::Unmeasured`]、WIC の工場は [`Deed::ImagingClass`]、WebBrowser とタスクバーの一覧は (載る DLL を測っていないので) [`Deed::Unmeasured`] @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests commods::the_default_host_matches_windows) @test(sake::guests wmimods::the_default_host_matches_windows)
     const fn deed(self) -> Deed {
         match self {
             Class::DirectSound | Class::DirectSound8 => Deed::SoundClass,
             Class::Quartz(QuartzClass::FilterGraph) => Deed::GraphClass,
-            // 標本の入れ物だけか、WebBrowser の部品を作ったときに読み込まれる DLL は測っていない。
-            Class::Quartz(QuartzClass::MemoryAllocator) | Class::WebBrowser => Deed::Unmeasured,
+            // 標本の入れ物だけか、WebBrowser の部品か、タスクバーの一覧を作ったときに読み込まれる DLL は測っていない。
+            Class::Quartz(QuartzClass::MemoryAllocator) | Class::WebBrowser | Class::TaskbarList => Deed::Unmeasured,
             Class::ImagingFactory => Deed::ImagingClass,
             Class::WbemLocator => Deed::WmiLocator,
             Class::MMDeviceEnumerator => Deed::SoundEnumerator,
@@ -152,7 +157,7 @@ impl Class {
     const fn aggregation(self) -> Aggregation {
         match self {
             Class::DirectSound | Class::DirectSound8 => Aggregation::Refused,
-            Class::Quartz(_) | Class::WbemLocator | Class::MMDeviceEnumerator | Class::WebBrowser => Aggregation::Unmeasured,
+            Class::Quartz(_) | Class::TaskbarList | Class::WbemLocator | Class::MMDeviceEnumerator | Class::WebBrowser => Aggregation::Unmeasured,
             Class::ImagingFactory => Aggregation::Ignored,
         }
     }
@@ -338,6 +343,7 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                         Class::WebBrowser => return web_browser(ctx, iid.get(), out.get()),
                         Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
                         Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
+                        Class::TaskbarList => super::taskbar::activate(ctx, API, wanted)?,
                         // 答えも出力先も最後のエラーも、quartz.dll が書く。
                         Class::Quartz(quartz) => {
                             let target = super::needs::quartz_export(ctx, "CreateObject")?;

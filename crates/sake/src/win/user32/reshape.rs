@@ -100,7 +100,7 @@ pub(super) const fn style_case(foreground: bool, style: u32, menu: bool) -> Resu
     if !foreground {
         return Err(User32Case::ReshapeInactive);
     }
-    if !super::frame::captioned(style) || style & (super::frame::WS_POPUP | super::family::WS_CHILD | super::scroll::WS_SCROLLS) != 0 || menu {
+    if !super::frame::captioned(style) || style & (super::frame::WS_POPUP | super::family::WS_CHILD | super::frame::WS_HSCROLL | super::frame::WS_VSCROLL) != 0 || menu {
         return Err(User32Case::ReshapeOtherStyle);
     }
     Ok(())
@@ -134,7 +134,7 @@ pub(super) const fn around_case(children: bool, asked: bool, covers: bool) -> Re
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formmove::the_default_host_matches_windows)
 pub(super) fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
     style_case(in_front(user, handle), window.style, window.menu.is_some())?;
-    around_case(!window.children.is_empty(), window.caption_icons_asked, covers(user, handle, window))
+    around_case(!window.children.is_empty(), window.icons.asked(), covers(user, handle, window))
 }
 
 /// 見えるウィンドウを `given` (左、上、幅、高さ) に置く (`flags` は [`MOVE_FLAGS`] か、左と上を見ない [`SIZE_FLAGS`] か、どれも見ない [`STAY_FLAGS`])。
@@ -283,7 +283,7 @@ fn children_case(user: &User, window: &Window, update: &Region) -> Result<(), Us
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formbare::the_default_host_matches_windows)
 pub(super) fn reframe_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
     style_case(in_front(user, handle), window.style, false)?;
-    around_case(false, window.caption_icons_asked, covers(user, handle, window))
+    around_case(false, window.icons.asked(), covers(user, handle, window))
 }
 
 /// ウィンドウ `handle` が前面で活性か。

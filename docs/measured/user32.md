@@ -59,6 +59,16 @@
 
 - 二度続けて呼んでも、どちらも最後のエラーを変えない (呼ぶ前の 1234 のまま)。3 回とも同じ (sha256 2B219D1D…、78 バイト)。
 
+## EDIT を受け継いだ見える入力欄 (guest/wizedit.ja-golden、808、2026-12-22、体験版 c02c)
+
+版 6 の manifest のあるプロセスで、様式 0x440100C0・拡張の様式 0x200 の欄。COLOR_HIGHLIGHT は配色で違う (808 は 0078D7) ので、絵では `H` と書く。
+
+- WM_CREATE は親へ EN_UPDATE・EN_CHANGE の WM_COMMAND、WM_NOTIFYFORMAT、WM_QUERYUISTATE を送って 1。
+- 作ったばかりの欄はシステムの書体で余白が無く、WM_SETFONT が左右の余白を 1 にする。アプリの最初の欄の最初の WM_SETFONT だけが最後のエラーを 0 にする。
+- 書式の長方形は、クライアントの左右の 1 の内側から余白を除いた幅で、高さは文字の升。升の上下に 1 が空くときだけ上端が 1。
+- EM_GETSEL は文字で数える (バイトでない)。全てを選ぶと挿入点は文字の右の端で、選びの背景はその 1 ピクセル先まで。
+- 見えるフォームの SC_CLOSE を EnableMenuItem (MF_ENABLED) で選べるようにすると、元から選べるので 0 を返し、フォームへ何も送らない。
+
 ## GetIconInfo (guest/iconinfo.golden、808、2026-12-22、体験版 9ecf)
 
 - 白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の 1 ビットの hbmMask だけで、hbmColor は NULL。色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。呼ぶたびに別のビットマップ。
@@ -223,6 +233,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - 書式は wsprintfA と同じで、引数を渡した番地から 4 バイトずつ読む。最後のエラーは変えない。
 
+## アイコンを描く DrawIconEx (guest/seldir.golden、808、2026-12-22、体験版 c02c)
+
+- 画面と互換の 40x40 のビットマップへ描く。DI_NORMAL は (元の色 AND 一つ目の面) XOR 二つ目の面、DI_MASK は一つ目の面を、DI_IMAGE は二つ目の面を白黒で写す。面の外は切る。幅と高さの 0 は 32 と同じ。答えは TRUE で最後のエラーは変わらない。
+- NULL の DC は 0 と 6 (アイコンが壊れていても)、NULL と壊したアイコンは 0 と 0x57A で何も描かない。
+
 ## アクセラレータの合い方と知らせ (guest/accelkeys.golden・accelansi.golden・accelinit.golden、CI と 808、2026-12-22、masu からの移植)
 
 - 引数の確かめの順は、メッセージの種類、NULL のウィンドウ、無いウィンドウ (1400)、表 (1403)。
@@ -245,6 +260,26 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   (guest/bestfit.golden の 580 個) に替え、無ければ `?`。
 - 入れ物が NULL の写す関数は、数が負でも行の数を返す。
 - 資源の表の DestroyAcceleratorTable は、読んだ回数に達するまで FALSE を返して最後のエラーを変えない。
+
+## アプリが行を描く見える一覧 (guest/wizlist.ja-golden、808、2026-12-22、体験版 c02c)
+
+- LISTBOX を受け継いだ欄 (様式 0x44310161) へ行を足すと、親へ WM_MEASUREITEM を送って高さを尋ねる。消すと WM_DELETEITEM を送る。描くときは、見える行ごとに WM_DRAWITEM を送る。
+- フォーカスと選びが替わると、前の行と次の行だけを、WM_PAINT を待たずに描き直させる。
+
+## インストール中のページ (guest/wizrun.ja-golden、808、2026-12-22、体験版 c02c)
+
+- 見える親の中の隠れたボタンへの BM_SETSTYLE は、様式を替えて 0 を返し、描かない。WM_SETTEXT は最後のエラーを 0 にする。
+- COMBOBOX を受け継いだ欄 (様式 0x44210243、CBS_DROPDOWNLIST) は、作るときに開く一覧のウィンドウを別に作り、自分の高さを書体の高さに 8 を足した値に直す。WM_SETFONT の後もそうする。空の一覧の CB_GETCURSEL・CB_SETCURSEL・CB_LIMITTEXT は -1 (CB_ERR)。
+- COMBOBOX を受け継いだ欄の大きさを替えると、WM_WINDOWPOSCHANGING の後の旗に SWP_NOCOPYBITS が付く。同じ様式 (0xB) のクラスでも、EDIT を受け継いだ欄 (guest/wizmemo.ja-golden) には付かない。
+- 空の文字の STATIC は、描くときに WM_GETTEXTLENGTH だけを尋ねて文字は尋ねない。文字を空に替えても最後のエラーは変わらず、空でない文字に替えると 0 になる。
+
+## ウィンドウのアイコンと CreateIcon・DestroyIcon (guest/seticon・iconown・wizform.golden、808、2026-12-22、3 回同じ、体験版 c02c)
+
+- WM_SETICON は種類 (ICON_SMALL・ICON_BIG) ごとの前のアイコンを返す。小さいアイコンを置いていないウィンドウの大きいアイコンが替わると、大きいアイコンから小さいアイコンを作り、WM_GETICON は ICON_SMALL2 だけがそれを答える。
+- 作るときの最後のエラーは、標準のアイコンが 6、資源のアイコンが 0、CreateIcon のアイコンは変えない。アイコンでない値と壊したアイコンからは作らず、変えない。同じ大きいアイコンの置き直しは作り直さない。
+- 枠の変化が送る WM_GETICON は、WM_SETICON の後にもう一度送られ、0 でない答えで止まる。
+- CreateIcon は幅か高さが 0 なら 0x57、負の幅 (-16) は最後のエラーを変えずに NULL。DestroyIcon は作ったアイコンに TRUE、壊したものとでたらめな値に FALSE と 0x57A。
+- CreateIcon はプロセスで最初の GetSystemMetrics の準備を共にしない (guest/oncecreateicon.golden)。
 
 ## ウィンドウのタイマの番号 0 (guest/timerzero.golden、808、2026-12-21)
 
@@ -274,6 +309,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの ShowWindow(SW_SHOWDEFAULT) は、メニューの行のあるウィンドウ (guest/showframed.golden) と同じ列から WM_UAHINITMENU を除いたもの。WM_NCACTIVATE の既定の処理が WM_GETICON を三つ送る (ウィンドウで最初の尋ね)。答えは 0、最後のエラーは 0。
 - 808 の IME の振る舞い (WM_IME_SETCONTEXT が WM_IME_NOTIFY を送らず、WM_SETFOCUS・WM_NCPAINT・WM_ERASEBKGND で最後のエラーが 2) は CI の Windows と違うので、golden は CI の振る舞い (他の golden と同じ) に合わせた。
 - MoveWindow(0x1234, ..) は 808 の他のプロセスのウィンドウを指したかもしれない (Windows は HWND の下の 16 ビットで引く) ので golden に入れていない。
+
+## クラスのアイコン (guest/iconclass.golden、808、2026-12-22、3 回同じ (sha256 aafd9446…、25229 バイト)、体験版 c02c)
+
+- 小さいアイコンを渡さなかったクラスは、最初のウィンドウ (重なるウィンドウもポップアップも) を作るときに一度だけ小さいアイコンを作る。最後のエラーは WM_SETICON と同じ (標準の七つは 6、資源は 0、CreateIcon は変えない)。二つ目からのウィンドウと、hIconSm を渡したクラスは変えない。
+- 登録の後、ウィンドウを作る前に壊したアイコン (DestroyIcon は 0、最後のエラーは変えない) のクラスは、どのウィンドウも 0x57A で始まる。小さいアイコンを作った後に壊した (同じく 0) クラスは変わらず作れ、その後の二度目の DestroyIcon は 1。
+- 壊したアイコンと 0x1234 の hIcon の RegisterClassExA は 0 と 0x57。
+- SetClassLongA(GCL_HICON) はその場で小さいアイコンを作り直す (標準は 6、資源は 0、CreateIcon と NULL は変えない)。同じアイコンは変えない。後のウィンドウは作り直さない。
 
 ## クラスのメニュー (guest/classmenu.golden は CI の Windows、guest/popmenu.golden、guest/classnomenu.golden は 808、2026-12-20)
 
@@ -333,17 +375,31 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   送る。
 - WS_EX_CLIENTEDGE のクライアントは四辺で 2 だけ内。
 
+## ゲストのクラスの子の中の子 (guest/nestchild・ctltwo・childlate.golden、808、2026-12-22、体験版 c02c)
+
+- 子の中の子も、作成の列は子と同じ。作成と破棄の WM_PARENTNOTIFY は、測ったゲストのクラスではすぐ上の親だけに届いた。
+- 見える親の中の隠れた子の SetWindowPos (旗 0x13) は、並びだけを替える。
+
 ## コントロールでないウィンドウの EnableWindow (guest/enabletop.golden、CI、2026-12-22)
 
 - 止めるときは、もう止まっていても WM_CANCELMODE を送る。WM_CANCELMODE の間はまだ WS_DISABLED が替わっておらず、WM_ENABLE の前に替わる。
 - 動いているウィンドウを動かしても何も送らない。子のウィンドウでも同じ。
+
+## システムのクラスの手続きを受け継いだクラス (guest/richview・rtfja・rich20・rich20ja・stdctl・ctltwo.golden、808、2026-12-22、体験版 c02c)
+
+Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替えて RegisterClassA で登録し、元の手続きを CallWindowProcA で呼ぶ。
+
+- 要らない縦の棒を外すのは、RICHEDIT (riched32) は WM_NCCREATE の中、RichEdit20A (riched20) は WM_CREATE の中。
+- WM_SETTEXT の後の EM_GETMODIFY は、RICHEDIT は -1、RichEdit20A は 0。RTF でない SF_RTF の後は、RICHEDIT は -1、RichEdit20A は前のまま。
+- 一つだけの CR と LF を WM_GETTEXTLENGTH は、RICHEDIT は 1 バイト、RichEdit20A は CR LF の 2 バイトに数える。
+- EM_STREAMIN の SF_TEXT は 0xFFE バイトずつ、呼び返しが 0 バイトを渡すまで呼ぶ。SF_RTF は 0xFFC バイトを一度呼び、RTF でなければ文書を空にして dwError を -16、戻りを 0 にする。
+- 作ったばかりのボタンは、親へ WM_QUERYUISTATE を、自分へ WM_CHANGEUISTATE (UIS_INITIALIZE) を送る。
 
 ## コンボボックスの開くボタンの三角 (guest/comboface.golden、CI の Windows、2026-12-22、体験版 4907)
 
 - 三角の位置はボタン (幅 17、高さはコンボボックスより 4 低い) の左上から数えて、高さ 16 は (5, 4)、17 は (6, 5)、19 は (6, 7) の幅 5 の 3 行、20 は (4, 6) の幅 7 の 4 行。
 - 高さ 21 からは幅 7 の 4 行のまま、左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和。21・23・24・25・27・28・29・32・35・37・41 で確かめた。
 - 使えないコンボボックスの三角も同じ位置で、影を右下に 1 ずらして重ねる。
-
 ## システムのクラスの登録の中身と、引き継いだウィンドウ (guest/sysclass・qlieconf.golden、808、2026-12-22、体験版 b502)
 
 - user32 のクラスはいつも在り、comctl32 のクラスは InitCommonControlsEx で種類を登録した後に在る。どのモジュール (NULL も) で問うても見つかり、WNDCLASSA のモジュールは問うたもの、名前は問うた番地。名前は大文字と小文字を区別しない。アイコン・メニュー・クラスの追加のバイトは無く、最後のエラーは変えない。
@@ -378,6 +434,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - SystemParametersInfoA(SPI_GETSCREENSAVEACTIVE) は fWinIni 0 から 3 のどれでも TRUE で 0 を書く。最後のエラーは、プロセスで最初の呼び出しだけ 0、後は前のまま。受け手が NULL なら FALSE と ERROR_NOACCESS。
 - SPI_SETSCREENSAVEACTIVE (uiParam 0・1、fWinIni 0・SPIF_SENDCHANGE) は TRUE で最後のエラーを変えず、読む値は 0 のまま (1 を渡しても変わらない)。このスレッドの隠れたトップレベルのウィンドウには何も届かない。
 
+## スクロールバーの範囲と隠れたウィンドウの SetWindowPos (guest/scrollbars・wizform.golden、808、2026-12-22、体験版 c02c)
+
+- ページが最大と最小の差以下のバーが様式 (WS_HSCROLL・WS_VSCROLL) に現れ、クライアントを 17 縮める。様式が変われば枠を変える列 (0x46・0x83・0x47・0x05) を送る。
+- どちらのバーも動かせなければ 0x5A7 (ERROR_NO_SCROLLBARS)。覚えの無い GetScrollInfo は何も書かずに FALSE と 0x5A7。
+- バーの見えないまま枠を変えなかった SetScrollInfo の次の SetScrollInfo と、最後のバーを消した SetScrollInfo は最後のエラーを 0 にする。他は変えない。
+- 隠れた題名の欄のあるウィンドウの SetWindowPos (0x14) は、大きさだけが変われば WM_WINDOWPOSCHANGED の旗に SWP_NOMOVE と SWP_NOCLIENTMOVE が付く。
+
 ## ダイアログと最後のエラー・像の Static (guest/oncedialog.golden・guest/dialog.golden の image、CI の Windows、2026-12-20)
 
 - プロセスで最初のダイアログを作ると、GetSystemMetrics の初めての準備 (最後のエラーを 0 にする) と SM_CXSIZE の準備の両方が済む。後の GetSystemMetrics(0) と SM_CXSIZE は最後のエラーを変えない。
@@ -390,6 +453,15 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - WM_CHANGEUISTATE の前に最後のエラーを 0 にするのは、プロセスで初めてのダイアログだけ。先に comctl32 の棒 (msctls_progress32) を作って
   いれば、初めてのダイアログでもしない。
 - SM_CXSIZE の準備を済ませるのは、棒か、WS_VSCROLL のある Edit・ComboBox を作るときだけ (どのダイアログでもではない)。
+
+## ダイアログの枠 (WS_EX_DLGMODALFRAME) の隠れたウィンドウ (guest/wizpop.golden・wizscroll.golden、808、2026-12-22、体験版 c02c)
+
+- 枠の幅は題名の欄のあるウィンドウと同じ。拡張の様式には WS_EX_WINDOWEDGE が足される (0x001 も 0x101 も 0x101)。題名の欄だけ・題名の欄とシステムメニューだけのポップアップも同じ枠で、WM_GETMINMAXINFO は来ない (重なるウィンドウには来る)。
+- 題名の欄のアイコン (WM_GETICON の 2・0・1) を、普通の枠はウィンドウごとに一度だけ尋ねるが、ダイアログの枠は枠を描き直すたびに尋ねる。0 でない答えを受けた後 (アイコンを置いたウィンドウ) は、普通の枠と同じく尋ねない。
+- SetScrollInfo (SIF_ALL) の描き直しの数: 様式が変われば枠の変化の後に 1 度 (最後のエラーを書く前)、その後に、範囲を動かせれば 3 度、動かせなければ 1 度。前の跡が最後のエラーを 0 にする側で、覚えが残るなら後の数は倍 (6 度・2 度)。
+- GetScrollPos: 範囲を置いた後は位置で、最後のエラーは変えない。範囲が無ければ 0 と 0x5A7。枠を変えて最後のバーを消した直後は、GetScrollInfo は既定の範囲 (0..100) を答えるのに GetScrollPos は 0 と 0x5A7。壊したウィンドウと NULL は 0x578、番号 7 のバーは 0x57。
+- 位置だけの SetWindowPos (0x14): WM_NCCALCSIZE は来ず、WM_WINDOWPOSCHANGED の旗は 0x081D、その既定の処理が WM_MOVE だけを送り、アイコンを尋ねる。大きさだけは 0x101E と WM_SIZE。同じ長方形は WM_WINDOWPOSCHANGING だけ。
+- 隠れたウィンドウの InvalidateRect は TRUE で、最後のエラーもメッセージも更新の領域も変えない。
 
 ## デスクトップのウィンドウの DC (guest/deskdc.golden、808、2026-12-20)
 
@@ -563,6 +635,25 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - 子のプロセスが親のウィンドウへ SendMessageA(WM_APP+1) で送ってから PostMessageA(WM_APP) で投函すると、親の PeekMessageA の繰り返しでは送ったものが先に手続きへ渡り (InSendMessage は TRUE)、手続きの戻り値 (0x55) が子の SendMessageA の答え。投函したものはその後で DispatchMessageA から手続きへ渡り、InSendMessage は FALSE。
 
+## 前面でない組の中で見せる・前へ出す・活性を移す・壊す (guest/wizshow.golden、CI の Windows と 808、2026-12-22、体験版 c02c)
+
+Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main を持ち、main がフォーム form (0x06CA0000) を持ち、form の中に page、page の中に inner。
+前面は他のアプリで、app は前面でない活性。
+
+- SW_SHOWNORMAL(form): WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (0x43、後ろの窓は main)、app へ WM_NCACTIVATE (0)・WM_ACTIVATE (0)、form へ
+  WM_WINDOWPOSCHANGING (3)・WM_NCACTIVATE (0)・WM_ACTIVATE (1)、form・page・inner の WM_NCPAINT と WM_ERASEBKGND、WM_WINDOWPOSCHANGED
+  (0x10001847)、WM_SIZE、WM_MOVE。WM_ACTIVATEAPP は送らない。
+- フォーカスの移り (一番上の親が違う): 失う側へ WM_KILLFOCUS (エラーは前のまま)、次に最後のエラーを 0 にして WM_IME_SETCONTEXT (0)、得る側へ
+  WM_IME_SETCONTEXT (1)・WM_SETFOCUS。
+- 見せた form は隠れた main の下に置かれたままで、初めの SetWindowPos(form, HWND_TOP, 3) は最後のエラーを 0 にし、form・main・app の順に
+  WM_WINDOWPOSCHANGING (自身は 3、他は 0x13) を送り、form・page・inner を描き直し、WM_WINDOWPOSCHANGED (0x1803) を送る。二度目は並びが変わらない
+  ので WM_WINDOWPOSCHANGING だけ。0x13 (SWP_NOACTIVATE) なら旗は全て 0x13。
+- 活性でないものを SetWindowPos(HWND_TOP, 3) で前へ出すと、前へ出す WM_WINDOWPOSCHANGING の後に SetActiveWindow と同じ列を送る。組の一番上の form
+  なら自身への WM_WINDOWPOSCHANGING だけで最後のエラーを変えず、下の app なら 0 にして組の全てへ送る。
+- 活性の form の破棄は、app が見えていても活性を渡さない (直の持ち主 main は隠れている)。WM_IME_SETCONTEXT (0) だけを送り、活性もフォーカスも無くなる。
+- 前面でない間は、ポインタの下にあってもマウスのメッセージは来ない。
+- 808 は WM_SETFOCUS の後の最後のエラーが 2 (日本語の IME) の他は同じ。
+
 ## 前面にいないプロセスの重なりの順 (guest/raiseback.golden、CI の Windows、2026-12-22、体験版 9ecf)
 
 - 前面にいるプロセスの SetWindowPos(HWND_TOP、0x33・0x233) と作成は、ウィンドウを本当の先頭へ動かす (0x33 は組ごと)。
@@ -605,6 +696,16 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 題名の欄のある見えるウィンドウでは、最後のエラーを替えた後で WM_NCUAHDRAWCAPTION (wParam 0x200C、lParam 0) が一度届く。大きさが 0 かどうか、前面かどうかによらない (別のウィンドウを見せて活性でなくしたものも、808 で同じ)。隠れたウィンドウと題名の欄の無いウィンドウには届かない。
 - 替えた後の WM_NCACTIVATE の既定の処理は、題名の欄のアイコンを尋ね直す。大きいアイコンがあるので ICON_SMALL2 の一度で終わる。
 
+## 大きさだけを測る DrawTextW (guest/drawcalc・wiztext・linkdraw の .ja-golden、808、2026-12-22、体験版 c02c)
+
+- 旗 0x540 (DT_CALCRECT | DT_NOCLIP | DT_EXPANDTABS) と、それに DT_NOPREFIX を足した 0xD40。
+- CR・LF・CR LF・LF CR はどれも一つの行の終わり。終わりの空の行も数える。答えは行の数 × tmHeight。
+- タブは tmAveCharWidth × 8 の倍数のうち、今より右の次の位置。
+- `&` は幅の無い印、`&&` は一つの `&` (DT_NOPREFIX では普通の文字)。
+- 長さ 0 は 1 を返し長方形を変えない。長さ -1 の空の文字列は 1 を返し、右と下を左と上にする。どちらも最後のエラーは変えない。
+- 右と下だけが変わり、左と上は渡したまま。行の終わりの他の文字が一つでもあれば最後のエラーは 0。
+- 制御文字にも幅がある (書体と大きさごとに違い、0x1C-0x1F は 0)。
+
 ## 大きさのある題名つきのポップアップの ShowWindow(SW_SHOW) (guest/showpoparea.golden、808、2026-12-21)
 
 - 前に出る隠れたウィンドウを SW_SHOW で見せる順は、WM_SHOWWINDOW (1, 0)、WM_WINDOWPOSCHANGING (旗 0x43、続けて 0x3)、WM_ACTIVATEAPP、WM_NCACTIVATE (1)、WM_ACTIVATE (1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10001843)。大きさと位置は作ったときに送ったので WM_SIZE と WM_MOVE は来ない。答えは 0、最後のエラーは 0。
@@ -640,6 +741,16 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - ダイアログの中の見える子と隠れた子 (Edit) への SetMenu は、何も送らずに FALSE。メニューでない値 (0x1234) なら ERROR_INVALID_MENU_HANDLE (0x579)、NULL と正しいメニューなら ERROR_CHILD_WINDOW_MENU (0x59c)。メニューの確かめが子の確かめより先。
 - 子の GetMenu は子の番号 (ダイアログの項目の番号、見える子 0x67・隠れた子 0x6a) を返す。
 
+## 幅で折り返す DrawTextW (guest/wraptext.ja-golden、808、2026-12-22、体験版 c02c)
+
+- 旗 0x550 と 0xD50 (上の二つに DT_WORDBREAK)。22 の文を MS PGothic の 12 (普通) と 16 (太字) で、幅 0 から 500 まで測った。
+- 長方形の幅が 0 以下か長さが 0 なら 1 を返し、長方形も最後のエラーも変えない。他は最後のエラーが 0、答えは行の数 × tmHeight、右と下は一番長い行の幅と高さ。
+- 折り返せるのは塊の境だけ。空白とタブは一文字で一つ。全角の文字は一文字で一つで、行の頭に来られない文字が続けば一つだけ取り込む (二つ続けば二つ目は次の行の頭に来る)。ASCII と半角カナは空白か全角の文字まで続けて一つ (`-` や `(` の所では折らない)。
+- 行の頭に来られない文字: 、。，．：；？！゛゜々‘’”）〕］｝〉》」』】°′″℃％￥￡～ と ASCII の , . ! ? ) ] } : ; %。
+- 行の頭に来られる文字: ・ー ヽヾゝゞ、小さいかな、開く括弧、＄、全角の空白、ASCII の ( [ { $ \ ' "。 “ はこの文ではどちらとしても同じ結果になる (開く括弧と同じに扱う)。
+- 使う幅は、長方形の幅と、空白を除いた一番広い塊の広い方。行の終わりの空白は入れば幅に数える。折り返した所の空白かタブは一つだけ消え、残りは次の行の頭に来る。
+- GetTextExtentPoint32W はタブ・CR・LF を幅 0 で測る。
+
 ## 持ち主つきのフォームと道具のウィンドウ (guest/ownedform・ownedtool・formsys.golden、808、2026-12-21)
 
 - 隠れた持ち主のあるフォームの SW_SHOWNORMAL: フォームへ WM_SHOWWINDOW・WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、最後のエラーを 0 に、持ち主へ
@@ -661,6 +772,14 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   WM_GETICON を送らず、最後のエラーも変えない。
 - IsIconic は最小化していないウィンドウで 0 (最後のエラーは変えない)、NULL と壊したウィンドウで 0 と ERROR_INVALID_WINDOW_HANDLE。
 - 名前が空の文字列のクラスの登録は 0 と ERROR_INVALID_NAME (0x7b)。
+
+## 持ち主のある重なるウィンドウ・IsIconic (guest/ownedwin.golden、808、2026-12-21、3 回同じ、体験版 c02c)
+
+- 見える大きさ 0 のポップアップ (0x94CA0000) を持ち主に、隠れた重なるウィンドウ (0x06CF0000) を作る列と壊す列は、持ち主の無いときと同じ (最後のエラーも)。CREATESTRUCTA の hwndParent は持ち主。
+- GetParent は NULL、GetWindow(GW_OWNER) と GetWindowLongA(GWL_HWNDPARENT) は持ち主。どれも最後のエラーを変えない。
+- 持ち主を壊すと、持ち主の WM_UAHDESTROYWINDOW・隠す段の後で、持たれるウィンドウの WM_UAHDESTROYWINDOW・WM_DESTROY・WM_NCDESTROY、最後に持ち主の WM_DESTROY・WM_NCDESTROY。
+- IsIconic は最小化していないウィンドウで 0 (最後のエラーは変えない)、NULL と無いハンドルは 0 と 1400。
+- sha256 FFAA16CC…、4278 バイト、終了コード 42。
 
 ## 文字の挿入点 (guest/caret.golden、808、2026-12-21、体験版 9ecf)
 
@@ -747,6 +866,19 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
 - SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。
 
+## 欄より長い文字の入力欄と、見えるウィンドウの列挙・停止 (guest/wizlong.ja-golden、808、2026-12-22、体験版 c02c)
+
+wizedit と同じ欄に、幅が書式の長方形の前後の文字を入れて全てを選ぶ。3 回とも同じ、終了コード 42。
+
+- EM_SETSEL (0, -1) は、文字の右の端が書式の右の端を越えれば、越えた分だけ文字を左へ送る。送る量が替わったときだけ、最後のエラーを 0 にして
+  WM_CTLCOLOREDIT を送り、その場で描き直す。挿入点の x は書式の右の端の 1 内側まで。EM_POSFROMCHAR は送った分を引いた 16 ビットの値。
+- HideCaret と ShowCaret は挿入点の持ち主へは TRUE、他の欄へは FALSE で、どちらも最後のエラーを変えない。
+- EnumThreadWindows は Z 順で、隠れた持ち主はフォームのすぐ後ろ (見せただけで前へ出していないフォームならすぐ前)、一番後ろに IME のための
+  隠れた止まったウィンドウが二つ。無いスレッドの番号は TRUE で ERROR_INVALID_PARAMETER、呼び返しが 0 なら FALSE。
+- 見える最上位のウィンドウの EnableWindow (FALSE) は WM_CANCELMODE と WM_ENABLE (0) を送り、活性もフォーカスも変えない。
+- 描き終えたフォームを SetWindowPos (HWND_TOP, 3) で隠れた持ち主の下から前へ出すと、WM_WINDOWPOSCHANGING の列の後は
+  WM_WINDOWPOSCHANGED (0x1803) だけで、何も描き直さない (wizshow はまだ描いていないフォームなので描き直した)。
+
 ## 求める版が 4.0 の実行ファイルの、大きさ 0 で作ったウィンドウ (guest/widewin400.golden、CI の Windows、2026-12-22、体験版 9e38)
 
 - 題名の欄のあるウィンドウの最小の大きさは 136x39 のままで枠だけが細いので、クライアントは 130x10 になる (6.0 からは 120x0)。
@@ -757,10 +889,21 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - SetWindowPos が隠れたウィンドウを活性にすると、スレッドの IME のウィンドウ (クラス "IME"、持ち主はそのウィンドウ) と "MSCTFIME UI" ができて、前から "IME"・"MSCTFIME UI"・ウィンドウの順に並ぶ。
 - 次に Z 順を渡す SetWindowPos か ShowWindow は "IME" を持ち主のすぐ前へ移すので、WM_WINDOWPOSCHANGED に SWP_NOZORDER が付かない (0x809・0x100a・0x10001843)。その後は付く (0x80d・0x100e・0x10001847)。
 - 長方形が変わらない SetWindowPos (旗 0 か 0x13) は WM_WINDOWPOSCHANGING だけを送るが、並べ直しは済む。
-
 ## 灰色と無効の最上段の項目 (guest/graybar.golden、CI、2026-12-22)
 
 - 資源の GRAYED は 1、INACTIVE は 2、両方は 3 として GetMenuState に現れる。WM_UAHMEASUREMENUITEM の語と並べた長方形は、印の無い項目と同じ。
+
+## 版 6 のクラスを初めて問う GetClassInfoA の最後のエラー (guest/clsinit・clsrich・ctltwo.golden、808、2026-12-22、体験版 c02c)
+
+Common-Controls 6 の manifest のあるプロセスだけの規則。同じクラスを二度目に問うときは変えない。
+
+- プロセスで最初に問うクラスは 0、他のクラスは ERROR_CLASS_DOES_NOT_EXIST (0x583)。どちらも在ると答える。InitCommonControls の後でも、無いクラスを先に問うても同じ。
+- riched20.dll を読み込んでいれば、最初のクラスは ERROR_MOD_NOT_FOUND (0x7E)。RichEdit20A を問うこと、棒の無い RichEdit20A を作ること、題名の欄のあるウィンドウを作ること、PeekMessageA では変わらない (clsrich の 12 通りの組)。
+- 縦の棒のある RichEdit20A (様式 0x44200844、拡張様式 0 と、様式 0x44210844、拡張様式 0x200) を作った後は、最初のクラスから 0x583。様式 0x44010000、拡張様式 0x200 では 0x7E のまま。
+
+## 版 6 のクラスを初めて問うときの最後のエラー (808、2026-12-22)
+
+- プロセスで最初に問うた版 6 のクラスの GetClassInfoA の最後のエラーは、見えるウィンドウが前に活性になってフォーカスを受けていれば ERROR_MOD_NOT_FOUND (0x7e)、フォーカスを受けたことが無ければ 0。隠れたウィンドウ・SW_SHOWNOACTIVATE・フォントやブラシを作っただけでは 0 のまま。
 
 ## 生の入力の配達 (guest/rawmsg.golden、808、2026-12-22、体験版 35b2)
 
@@ -812,6 +955,13 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 
 - ウィンドウの無いプロセスの ChangeDisplaySettingsA は最後のエラーを変えない。一覧に無い大きさは -2。大きさが変わるとカーソルは新しい画面の中央へ動く。
 - GetSystemMetrics・GetDeviceCaps・SPI_GETWORKAREA・画面の長方形は大きさの差だけ動く。他の番号は 1024x768 と同じ。
+
+## 画面の点の下のウィンドウ WindowFromPoint と、子の EnableWindow (guest/frompoint.golden、808、2026-12-22、体験版 c02c)
+
+- 点を含む、見えて止めていないウィンドウを、奥の子から、兄弟は手前から順に WM_NCHITTEST (wParam 0、lParam は画面の点) で尋ねる。隠れた子と止めた (WS_DISABLED) 子は尋ねず、その下のウィンドウを尋ねる。
+- HTTRANSPARENT (-1) の答えなら、下の兄弟、次に親を尋ねる。他の答えなら、そのウィンドウを返す。STATIC は SS_NOTIFY があれば HTCLIENT、無ければ HTTRANSPARENT。BUTTON は HTCLIENT。
+- どのモニターにも無い点は、何も尋ねずに NULL。どの呼び出しも最後のエラーを変えない。
+- 子の EnableWindow (FALSE) は WM_CANCELMODE・WM_ENABLE (0)。もう止まっている子に同じ呼び出しをすると WM_CANCELMODE だけを送って TRUE。EnableWindow (TRUE) は WM_ENABLE (1) だけで、もう動いていれば何も送らない。
 
 ## 画面の装置の列挙 (guest/enumdev.golden、CI の windows-2025、2026-12-22、体験版 113f)
 
@@ -887,6 +1037,20 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - EnableWindow は、ゲストのクラスの子にもコントロールと同じ列 (止めるときは WM_CANCELMODE と WM_ENABLE、動かすときは WM_ENABLE) を送る。
 - GetUpdateRect は、待ちの領域を囲む長方形をクライアントの座標で書いて TRUE、待ちが無ければ四つの 0 を書いて FALSE を返し、最後のエラーは変えない。
 
+## 見えるウィザードのページを替える (guest/wiznext・wizcues.ja-golden、808、2026-12-22、体験版 c02c)
+
+- 隠れた子の SetWindowPos (NULL、SWP_NOSIZE | SWP_NOMOVE) は、WM_WINDOWPOSCHANGING の後に WM_CHILDACTIVATE (0, 0) を送り、並びが替わったときだけ WM_WINDOWPOSCHANGED (0x180b) を送る。
+- WS_CLIPCHILDREN の見えるフォームの中で子を見せる (0x57) と、子と、中の見える子孫へ、親から順に WM_NCPAINT (1) と WM_ERASEBKGND を送ってから、子へ WM_WINDOWPOSCHANGED (0x1857)。全てを覆われた子孫にも送り、その DC の切り取りは空。フォームは描き直さない。
+- 上の兄弟に全て覆われた子を隠す (0x97) と、WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED (0x1897) だけ。
+- 見えている STATIC の WM_SETTEXT は、その場で全体を描く。更新の領域は変えず、最後のエラーは 0。SS_LEFTNOWORDWRAP は折り返さず、改行だけで行を分ける。
+- UIS_INITIALIZE は、最後の入力がキーボードなら点線と下線を現し (0x30002)、他は隠す (0x30001)。もうその状態なら何も送らない。マウスを動かすと、最後の入力はキーボードでなくなる。
+- 現す WM_UPDATEUISTATE を受けた見えるボタンは、WM_CTLCOLORBTN を二度 (フォントを選ぶ前と後) 送り、背景も面も描かずに、知らせと文字の後、点線を排他的論理和で引く。前の点線が残っていれば消える。隠す WM_UPDATEUISTATE は何も描かない。
+- 点線と下線を隠していないボタンの NM_CUSTOMDRAW の状態には 0x200 (CDIS_SHOWKEYBOARDCUES) が立つ。
+
+## 見えるウィンドウの SetScrollInfo (guest/wizbar.golden、808、2026-12-22、体験版 c02c)
+
+- 見える、バーの無いウィンドウに SIF_ALL でバーの要らない範囲を置くと、隠れたウィンドウと同じ値を返し、何も送らず、描き直しも求めない。
+
 ## 見えるウィンドウの枠を変える SetWindowPos と重なりの先頭 (guest/reframeshown.golden、CI の windows-2025、2026-12-22、体験版 113f)
 
 - 見えて活性のウィンドウの 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (画面に見える枠と、描き直しを待つ領域) と WM_ERASEBKGND (DC は待つ領域だけに描ける。待つ領域が無くても送る) を送る。InvalidateRect が消去を求めていなくても、待つ領域は背景で消える。クライアントの他の画素は残り、WM_PAINT は後で来る。最後のエラーは変えない。
@@ -924,6 +1088,30 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。
 - 808 の出力 (sha256 424FE81E…、3982 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showrestore と同じ形。
 
+## 見える文章の欄 (guest/wizrich・wizlines.ja-golden、808、2026-12-22、体験版 c02c)
+
+RichEdit20A (版 6 の manifest、MS PGothic の 12 ピクセル) を受け継いだ、読むだけの欄。3 回とも同じ、終了コード 42。
+
+- 行の幅は、クライアントの左右を 1 ずつ除いた幅。行の終わりの空白は幅に数えない。段落の終わりは CR LF か、一つだけの CR か LF で、最後の終わりの後にも空の行が一つある。
+- 行の高さは 12。ASCII でない文字のある最初の行からは 16 (文字は 2 だけ下) で、最後の空の行は 12 のまま。日本語の文書を読んだ欄にまた読ませると、全ての行が 16。
+- 文書の高さがクライアントの高さ以上なら縦の棒が出る。範囲は 0 から高さ、ページはクライアントの高さ - 1。棒の左の端の一列は COLOR_WINDOW、残りは F0F0F0 で、つまみは 2 ピクセルの細い線。
+- 行の分け方 (212 通り) は wizlines の表の通り: 空白とハイフンの後と、かなと漢字の前後で分ける。読点・句点・閉じ括弧・小さなかな・長音・° ℃ ％ は行の頭に来ず、開き括弧は行の終わりに来ない。`)` と `!` の後の英数字は分け、`; , . / :` の後は分けない。タブは後ろのかなと漢字と離れない。
+- WM_SETFOCUS と WM_KILLFOCUS は欄を描き直さない。WM_GETDLGCODE は 0x8F、Enter の WM_KEYUP は 0。
+- ボタンの BM_SETSTYLE (種類、1) は、WM_STYLECHANGING・WM_STYLECHANGED を送って 0 を返し、全体を描き直す。WM_GETDLGCODE は既定のボタンが 0x2010、他は 0x2020。
+
+## 見える版 6 のボタンと文字を受け継いだコントロールを描く (guest/wizpaint・wizja.ja-golden、808、2026-12-22、体験版 c02c)
+
+- WM_PAINT は、同じ組では親を子より、手前の子とその子孫を後ろの子より先に取り出す。
+- ボタン: 描きためる DC に親の WM_ERASEBKGND と WM_PRINTCLIENT で背景を描かせ、WM_CTLCOLORBTN を送り、NM_CUSTOMDRAW (描く前の消去・描く前) を WM_NOTIFY で送り、WM_GETTEXTLENGTH・WM_GETTEXT で文字を尋ねて真ん中に書き、一度に写す。
+- 文字: 親へ WM_CTLCOLORSTATIC を送り、返ったブラシで塗り、尋ねた文字を幅で折り返して書く。
+- フォーカスが移ると、受けたボタンも失ったボタンも全体を描き直す (消去は求めない)。
+
+## 見える複数行のメモ (guest/wizmemo.ja-golden、808、2026-12-22、体験版 c02c)
+
+- 縦と横のスクロールバーのある読むだけの EDIT (ES_MULTILINE) は、文字が入り切る間は、棒を薄い色で描いて動かせなくする。
+- EM_REPLACESEL は、挿入点の所へ文字を足して棒の範囲を置き直す。行は CR LF の組で分ける (一つだけの CR と LF は測っていない)。
+- フォーカスを得ると縁の色が替わり、文字の地の色は、読むだけの欄なので WM_CTLCOLORSTATIC で尋ねる。
+
 ## 見えるメニューつきのポップアップの DrawMenuBar (guest/drawbar.golden、CI の Windows、2026-12-22、体験版 4025)
 
 - WM_WINDOWPOSCHANGING (0x37)・WM_NCCALCSIZE (旗 0x1837)・WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x1837)・WM_UAHINITMENU の順で、TRUE。最後のエラーは WM_NCPAINT の初めの WM_UAHDRAWMENUITEM が 0 にする。
@@ -938,7 +1126,6 @@ golden には入れていない (他のプロセスに最後のエラーを書�
   WM_PAINT の中で WM_NCPAINT (1) と WM_ERASEBKGND が来る。UpdateWindow(子) は親の更新の領域から子の下を除く。
 - 隠すとき: WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897)。0x18 を返し、親に WM_PAINT が来る。
 - WS_VISIBLE の作成は WM_PARENTNOTIFY の後に見せる順、見える子の破棄は WM_PARENTNOTIFY の後に隠す順、その後に WM_DESTROY・WM_NCDESTROY。
-
 ## 見える親の中の子を見せる・隠す・壊す順 (guest/childshow・mcivideo.golden、2026-12-21)
 
 最後のエラーは他のプロセスに書き換えられることがあるので golden では書かない。
@@ -950,13 +1137,20 @@ golden には入れていない (他のプロセスに最後のエラーを書�
   (guest/windows-2025/childshow.diff・childlate.diff。ownedform・ownedtool も同じ理由の差)。
 - WS_VISIBLE の作成は WM_PARENTNOTIFY の後に見せる順、見える子の破棄は WM_PARENTNOTIFY の後に隠す順、その後に WM_DESTROY・WM_NCDESTROY。
 
+## 見出しを描く DrawTextA (guest/drawpanel.ja-golden、808、2026-12-22、体験版 c02c)
+
+VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左・中央・右)。3 回とも同じ、終了コード 42。
+
+- 答えは行の数 × tmHeight で、長方形は変えない。描けば最後のエラーは 0。長さ 0 は 0、長さ -1 の空の文字列は 1 を返して何も変えない。
+- DT_SINGLELINE が無いので DT_VCENTER は働かず、上端から描く。中央は残りの幅の半分 (負でも小さい方へ丸める) から始める。
+- `&` の次の文字の下線は、基線から 1 行空けた 1 行で、文字の進みの幅。
+
 ## 送られたメッセージだけの待ちと GetQueueStatus (guest/sendwait.golden、808、2026-12-22、3 回同じ、体験版 47d8)
 
 - MsgWaitForMultipleObjects の待つ種類 QS_SENDMESSAGE (0x40) と、QS_POSTMESSAGE を足した 0x48 は、別のスレッドから送られたメッセージで解ける。投函では
   QS_POSTMESSAGE を含むときだけ解け、待つ種類に無い描き直しとタイマでは解けない。
 - GetQueueStatus の上の語は、尋ねた種類のうち今あるもの、下の語は最後に尋ねた後に入ったもの。
 - 無いスレッドへの PostThreadMessageA は FALSE で、最後のエラーは 0x5A4。
-
 ## 道具のポップアップと有効にせずに見せる SetWindowPos (guest/toolpopup.golden、808、2026-12-21、体験版 b502)
 
 - 隠れた大きさ 0 のポップアップ (様式 0x80000000、拡張 WS_EX_TOOLWINDOW) は枠が無く、作る間に届くのは WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE。読み返す様式は 0x84000000 (WS_CLIPSIBLINGS が付く)、拡張は 0x80 のまま。

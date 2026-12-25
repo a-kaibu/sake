@@ -23,7 +23,7 @@ use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, Wind
 use crate::win::user32::{Hwnd, Role, family};
 
 use super::DM_GETDEFID;
-use crate::win::user32::defproc::{UIS_INITIALIZE, WM_CHANGEUISTATE};
+use crate::win::user32::derived::{UIS_INITIALIZE, WM_CHANGEUISTATE};
 
 /// WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE・SWP_SHOWWINDOW)。
 const SWP_SHOWING: u32 = 0x0057;

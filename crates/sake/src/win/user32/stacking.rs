@@ -163,6 +163,26 @@ impl User {
         }
     }
 
+    /// 列挙が渡す最上位のウィンドウの並び (前から)。
+    ///
+    /// # 契約
+    /// - 後: 重なりの順。隠れた持ち主の下に置いたままのフォーム ([`super::input::Desktop::under_owner`]) だけは、その隠れた持ち主を辿ったもののすぐ後ろ @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::wizard wizlong_matches_japanese_windows)
+    #[must_use]
+    pub(in crate::win::user32) fn listing(&self) -> Vec<Hwnd> {
+        let mut order = self.desktop.stack.front_first().to_vec();
+        let Some(form) = self.desktop.under_owner else { return order };
+        let mut above = Vec::new();
+        let mut at = form;
+        while let Some(owner) = self.windows.get(&at).and_then(|window| super::family::owner(window.family)).filter(|owner| self.windows.get(owner).is_some_and(|window| !window.visible)) {
+            above.push(owner);
+            at = owner;
+        }
+        order.retain(|hwnd| !above.contains(hwnd));
+        let place = order.iter().position(|hwnd| *hwnd == form).unwrap_or(order.len());
+        order.splice(place..place, above);
+        order
+    }
+
     /// 最も前の見えるウィンドウ。
     ///
     /// # 契約
@@ -176,13 +196,29 @@ impl User {
     /// ウィンドウ `hwnd` を組ごと重なりの先頭へ動かす。
     ///
     /// # 契約
-    /// - 後: [`User::fronted`] の [`Lift::Group`] @test(sake::guests enumthread::the_default_host_matches_windows)
+    /// - 後: [`User::fronted`] の [`Lift::Group`] で、隠れた持ち主の下に置いた印は消える @test(sake::guests enumthread::the_default_host_matches_windows)
     /// - 変える: self.desktop
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(in crate::win::user32) fn raise(&mut self, hwnd: Hwnd) {
+        if self.desktop.under_owner == Some(hwnd) {
+            self.desktop.under_owner = None;
+        }
         self.fronted(hwnd, Lift::Group);
+    }
+
+    /// 見せたばかりのウィンドウ `hwnd` を組ごと前へ動かし、隠れた持ち主の下に置いた印を付ける。
+    ///
+    /// # 契約
+    /// - 後: [`User::raise`] の後、次に前へ出すまで [`User::listing`] は隠れた持ち主の下に置く @test(sake::wizard wizlong_matches_japanese_windows)
+    /// - 変える: self.desktop
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut User, Hwnd))]
+    pub(in crate::win::user32) fn raise_shown(&mut self, hwnd: Hwnd) {
+        self.raise(hwnd);
+        self.desktop.under_owner = Some(hwnd);
     }
 
     /// ウィンドウ `hwnd` の重なりの立場。

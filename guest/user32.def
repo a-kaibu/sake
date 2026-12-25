@@ -43,6 +43,7 @@ CreateAcceleratorTableA@8
 CreateAcceleratorTableW@8
 CreateCaret@16
 CreateCursor@28
+CreateIcon@28
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
@@ -61,8 +62,11 @@ DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
+DrawFocusRect@8
+DrawIconEx@36
 DrawMenuBar@4
 DrawTextA@20
+DrawTextW@20
 EmptyClipboard@0
 EnableMenuItem@12
 EnableWindow@8
@@ -154,6 +158,7 @@ GetRawInputData@20
 GetRawInputDeviceList@12
 GetRegisteredRawInputDevices@12
 GetScrollInfo@12
+GetScrollPos@8
 GetSubMenu@8
 GetSysColor@4
 GetSysColorBrush@4
@@ -176,6 +181,7 @@ GetWindowTextLengthA@4
 GetWindowTextW@12
 GetWindowThreadProcessId@8
 GetWindowWord@8
+HideCaret@4
 InSendMessage@0
 InSendMessageEx@4
 InflateRect@12
@@ -274,6 +280,7 @@ SendInput@12
 SendMessageA@16
 SendMessageW@16
 SendNotifyMessageA@16
+SetActiveWindow@4
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
@@ -297,6 +304,7 @@ SetMessageExtraInfo@4
 SetPropA@12
 SetRect@20
 SetRectEmpty@4
+SetScrollInfo@16
 SetTimer@16
 SetWindowLongA@12
 SetWindowLongW@12
@@ -304,6 +312,7 @@ SetWindowPos@28
 SetWindowTextA@8
 SetWindowTextW@8
 SetWindowWord@12
+ShowCaret@4
 ShowCursor@4
 ShowWindow@8
 ShutdownBlockReasonCreate@8

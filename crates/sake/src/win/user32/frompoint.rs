@@ -4,7 +4,7 @@
 //! - 点の下の、見えて使えるウィンドウを前から、子を親より先に探す。隠れた子と使えない子は飛ばす。
 //! - 見つけたウィンドウが呼んだスレッドのものなら、画面の点を lParam にした WM_NCHITTEST を送る。答えが HTTRANSPARENT なら次の
 //!   ウィンドウへ移り、他の答え (HTNOWHERE・HTERROR も) ならそのウィンドウを返す。別のスレッドのウィンドウには何も送らずに返す。
-//!   透かした子の次は、下に兄弟が無ければ親 (guest/formstay.golden、CI の Windows Server 2025)。
+//!   透かした子の次は、点の下の次の兄弟 (guest/frompoint.golden)、無ければ親 (guest/formstay.golden、CI の Windows Server 2025)。
 //! - 子の枠の点も手続きに尋ねる (guest/formstay.golden の point.panel.edge)。
 //! - 題名の欄の内側 (左右と上から縁の幅より内) では手続きに尋ねずにそのウィンドウ。上の縁の残りは、アイコンとボタンと題名の
 //!   並びで変わる ([`asks`]、guest/formmove.golden。題名の欄がある大きさを変えられないウィンドウ)。
@@ -190,8 +190,8 @@ fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(
 /// 点 `pt` を、`passed` (透かしたウィンドウ) の後から確かめる。
 ///
 /// # 契約
-/// - 拒む: [`gather`] と [`window_asks`] の拒むもの。透かしたのが、点の下に見える兄弟のある子か、手続きの中で壊されていれば (Windows で測っていない) `End`
-/// - 後: 画面の外の点は NULL (guest/rawinput.golden の from.outside)。次のウィンドウが呼んだスレッドのものなら [`window_asks`] に従い WM_NCHITTEST を送る答えかそのハンドル、別のスレッドのものならそのハンドル、無ければデスクトップ @test(sake::guests frompt::the_default_host_matches_windows)
+/// - 拒む: [`gather`] と [`window_asks`] の拒むもの。透かしたウィンドウが、手続きの中で点の下から無くなっていれば (Windows で測っていない) `End`
+/// - 後: 画面の外の点は NULL (guest/rawinput.golden の from.outside)。次のウィンドウが呼んだスレッドのものなら [`window_asks`] に従い WM_NCHITTEST を送る答えかそのハンドル、別のスレッドのものならそのハンドル、無ければデスクトップ @test(sake::guests frompt::the_default_host_matches_windows) @test(sake::guests frompoint::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply, End> {
     if !super::desktop::desktop_rect(ctx.dll().desktop.screen).contains(pt.x, pt.y) {
@@ -203,9 +203,8 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
         gather(user, *hwnd, pt, &mut found).map_err(|case| unsupported(API, case))?;
     }
     let mut rest = found.into_iter();
-    let beside = |a: Hwnd, b: Hwnd| matches!((user.window(a.0).map(|window| window.family), user.window(b.0).map(|window| window.family)), (Some(Family::Child { parent, .. }), Some(Family::Child { parent: other, .. })) if parent == other);
     if let Some(passed) = passed
-        && (!rest.any(|hwnd| hwnd == passed) || rest.clone().any(|hwnd| beside(passed, hwnd)))
+        && !rest.any(|hwnd| hwnd == passed)
     {
         return Err(unsupported(API, User32Case::HitTransparent));
     }

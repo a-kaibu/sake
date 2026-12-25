@@ -31,7 +31,7 @@ use super::api::WM_NCCALCSIZE;
 use super::input::WM_WINDOWPOSCHANGED;
 use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, asking, positioning, relocation, spanned};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use super::{Family, Hwnd, Rect, Role, User, Window};
+use super::{Family, Hwnd, Rect, User, Window};
 
 /// 描き直さずに位置だけを変える SetWindowPos の旗 ([`MOVE_FLAGS`] に SWP_NOSIZE と SWP_NOREDRAW)。
 pub(super) const SLIDE_FLAGS: u32 = MOVE_FLAGS | SWP_NOSIZE | SWP_NOREDRAW;
@@ -158,7 +158,7 @@ pub(super) fn slide(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (足すだけ)
 fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> Result<Rect, End> {
-    move_window_case(window.family, window.role != Role::Guest, window.style).map_err(|case| unsupported(api, case))?;
+    move_window_case(window.family, !window.role.guest_class(), window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
         Family::Child { .. } => super::child::placed(origin(user, window.family)?, given.map(i32::cast_unsigned)).map_err(|case| unsupported(api, case)),
         Family::Top | Family::Owned { .. } => Ok(spanned(given)),

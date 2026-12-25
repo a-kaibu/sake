@@ -239,5 +239,5 @@ fn enum_child_windows(ctx: &mut Ctx<'_, '_, User>, (parent, proc_addr, data): (H
     }
     let mut rest = family::descendants(ctx.dll(), parent);
     rest.reverse();
-    Ok(super::enumerate::begin(ctx, (proc_addr, data), rest, FALSE))
+    super::enumerate::begin(ctx, (proc_addr, data), (rest, None), FALSE)
 }

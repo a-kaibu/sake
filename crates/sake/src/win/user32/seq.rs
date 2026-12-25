@@ -12,14 +12,18 @@
 //! 移す)、フォーカスを移すと WM_IME_SETCONTEXT・WM_SETFOCUS を、外すと WM_KILLFOCUS・
 //! WM_IME_SETCONTEXT を送る。
 
+mod coords;
 mod answers;
 mod effect;
 mod focus;
 mod outgoing;
+mod place;
 mod step;
 
+pub(super) use self::coords::{needs_paint, window_bounds};
 pub(super) use self::focus::refocus;
 pub use self::effect::{Effect, Hold};
+pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use self::focus::Focus;
 pub use self::step::{Done, Step};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
@@ -39,7 +43,6 @@ use super::control::OwnControl;
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::gdi32::Hgdi;
-use crate::win::gdi32::surface::Area;
 use crate::win::{Reply, state};
 
 /// WM_SETFOCUS。
@@ -52,38 +55,6 @@ pub const WM_IME_NOTIFY: u32 = 0x0282;
 pub const WM_IME_SETCONTEXT: u32 = 0x0281;
 /// WM_IME_SETCONTEXT の lParam (ISC_SHOWUIALL)。
 pub const ISC_SHOWUIALL: u32 = 0xC000_000F;
-
-/// SWP_NOCLIENTSIZE (WINDOWPOS の flags の、クライアントの大きさが変わらない印)。
-pub const SWP_NOCLIENTSIZE: u32 = 0x0800;
-/// SWP_NOCLIENTMOVE (WINDOWPOS の flags の、クライアントの位置が変わらない印)。
-pub const SWP_NOCLIENTMOVE: u32 = 0x1000;
-
-/// WINDOWPOS。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WindowPos {
-    /// ウィンドウ。
-    pub hwnd: Hwnd,
-    /// Z 順で前に置くウィンドウ (0 なら HWND_TOP)。
-    pub after: u32,
-    /// 位置と大きさ。
-    pub rect: [i32; 4],
-    /// SWP_* の組。
-    pub flags: u32,
-}
-
-impl WindowPos {
-    /// 28 バイトの形。
-    ///
-    /// # 契約
-    /// - 後: WINDOWPOS の 28 バイトの形 (hwnd、後ろの窓、x、y、cx、cy、flags) @test(the_window_scenario_translated_matches_windows)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    pub fn bytes(self) -> Vec<u8> {
-        let [x, y, cx, cy] = self.rect.map(i32::cast_unsigned);
-        crate::guest::le_bytes(&[self.hwnd.0, self.after, x, y, cx, cy, self.flags])
-    }
-}
 
 /// 引数の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,6 +107,8 @@ pub enum Param {
     },
     /// WM_STYLECHANGING・WM_STYLECHANGED の STYLESTRUCT (前と後の様式)。手続きが中身を変えたら扱わない。
     Style([u32; 2]),
+    /// 一覧の項目の知らせの構造体 ([`super::derived::list::note_bytes`])。
+    Item(super::derived::list::Note),
     /// メニューの行を計るメッセージの中身。WM_UAHMEASUREMENUITEM は、戻った中身が既定の処理の書くものと違えば扱わない。
     Measure(super::menu::Measure),
     /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHINITMENU の中身 (枠を変えた後に
@@ -159,6 +132,22 @@ pub enum Param {
         /// 更新の領域を取り出してそこだけに描くか (偽ならクライアントの全体)。
         update: bool,
     },
+    /// ボタンの NM_CUSTOMDRAW の NMCUSTOMDRAW ([`super::derived::paint::custom_draw`])。
+    CustomDraw {
+        /// ボタン。
+        button: Hwnd,
+        /// 描く DC。
+        dc: Hgdi,
+        /// CDDS_* の段。
+        stage: u32,
+    },
+    /// WM_GETTEXT の `room` バイトの入れ物。戻った中身がウィンドウの文字でなければ扱わない。
+    Text {
+        /// 文字のウィンドウ。
+        hwnd: Hwnd,
+        /// 入れ物の大きさ。
+        room: u32,
+    },
 }
 
 // 列の段はどれも二つの引数を持ち、列を作るたびに確保される。一番大きい形 (WINDOWPOS の中身) より大きい形を足さない。
@@ -180,6 +169,8 @@ pub enum Check {
     ZeroUnsupported(User32Case),
     /// WM_GETMINMAXINFO の答えの追う大きさの範囲に、移す先の長方形を収める。
     Track(Hwnd),
+    /// 一覧の項目の高さの答えを覚える ([`super::derived::list::measured`])。
+    Measured(Hwnd),
     /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。初めて見せるときの
     /// WM_SIZE と WM_MOVE ([`super::Window::size_pending`]) は、動かしても枠を変えても送っていないまま (Windows 実機
     /// guest/showmoved.golden・guest/setmenu.golden)。
@@ -194,6 +185,13 @@ pub enum Check {
         /// 描く部分。
         part: super::control::paint::Part,
     },
+    /// WM_CTLCOLORBTN・WM_CTLCOLORSTATIC の、システムのクラスの手続きを受け継いだコントロールの答え ([`super::derived::paint::colored`])。
+    Colored {
+        /// コントロール。
+        hwnd: Hwnd,
+        /// 渡した DC。
+        dc: Hgdi,
+    },
     /// 答えを、次の [`Step::Dialog`] へ渡す。
     Answer,
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
@@ -203,9 +201,6 @@ pub enum Check {
         /// WM_ERASEBKGND の DC。
         dc: u32,
     },
-    /// WM_GETICON の答え: 0 でなければアイコンが見つかったので、すぐ後に続く WM_GETICON の段を送らずに捨てる (Windows 実機
-    /// guest/bgiwin.golden・qlieform.golden: アイコンを替えたウィンドウには ICON_SMALL2 だけを尋ねる)。
-    IconFound,
     /// 隠れたウィンドウを動かす SetWindowPos・MoveWindow の WM_WINDOWPOSCHANGING の後: 手続きが WINDOWPOS の旗に足した
     /// SWP_NOMOVE・SWP_NOSIZE に従って残りの段を決める ([`super::place::requested`])。
     Requested(Hwnd),
@@ -213,6 +208,13 @@ pub enum Check {
     MenuInit(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
+    /// 題名の欄のための WM_GETICON: 0 なら次の種類を尋ねる ([`super::caption::answered`])。
+    Icon {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 尋ねた種類。
+        kind: super::caption::Kind,
+    },
     /// 別のスレッドから送られたメッセージ: 手続きの戻り値を送り手へ答える ([`super::sent`])。
     Reply(kome::ThreadId),
     /// 別のスレッドから SendNotifyMessageA で送られたメッセージ: 手続きの間だけ送られた最中にし、答えは返さない ([`super::sent`])。
@@ -289,6 +291,8 @@ enum Fixed {
     Style,
     /// 既定の処理が書いた後の UAHMEASUREMENUITEM。
     Measure,
+    /// WM_GETTEXT が書いた後の入れ物。
+    Text,
 }
 
 /// 送っている途中の列。
@@ -352,7 +356,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 *answer = result;
             }
         }
-        Check::FramePainted(hwnd) => settle(ctx, hwnd)?,
+        Check::FramePainted(hwnd) => {
+            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
+                window.border.painted();
+            }
+            settle(ctx, hwnd)?;
+        }
         Check::Fill { hwnd, dc } => {
             if ctx.dll().window(hwnd.0).is_some() {
                 let area = window_bounds(ctx, hwnd)?;
@@ -360,6 +369,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 super::needs::erase_background(ctx, dc, crate::win::gdi32::ClassBrush::Handle(result), side(area.right)?, side(area.bottom)?)?;
             }
         }
+        Check::Measured(list) => super::derived::list::measured(ctx, list, first.ok_or(state("MEASUREITEMSTRUCT"))?)?,
+        Check::Colored { hwnd, dc } => super::derived::paint::colored(ctx, hwnd, dc, result)?,
         Check::Track(hwnd) => {
             let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
             let tracked = first.and_then(|info| super::frame::tracked(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
@@ -378,12 +389,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 return Err(unsupported(API, case));
             }
         }
-        Check::IconFound => {
-            if result != 0 {
-                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
-                sequence.skip(super::defproc::WM_GETICON);
-            }
-        }
         Check::Requested(hwnd) => {
             let asked = first.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
             let (sent, _) = sent.fixed.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
@@ -398,6 +403,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::Equals(expected) => {
             if result != expected {
                 return Err(unsupported(API, User32Case::NonDefaultAnswer));
+            }
+        }
+        Check::Icon { hwnd, kind } => {
+            if let Some(step) = super::caption::answered(ctx.dll_mut(), hwnd, kind, result) {
+                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+                sequence.steps.push_front(step);
             }
         }
         Check::Reply(sender) => {
@@ -435,6 +446,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             Fixed::Pos => unsupported(API, User32Case::WindowPosRewritten),
             Fixed::Style => unsupported(API, User32Case::StyleStructRewritten),
             Fixed::Measure => unsupported(API, User32Case::UahMeasureChanged),
+            Fixed::Text => unsupported(API, User32Case::NonDefaultAnswer),
         });
     }
     next(ctx, thread)
@@ -468,7 +480,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 if send.message == input::WM_ACTIVATE && send.wparam == Param::Value(input::WA_INACTIVE)
                     && let Some(window) = ctx.dll_mut().windows.get_mut(&send.hwnd)
                 {
-                    window.deactivations = window.deactivations.wrapping_add(1);
+                    window.deactivations = window.deactivations.checked_add(1).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
                 }
                 let sender = send.check.sender();
                 if let Some(sender) = sender {
@@ -496,6 +508,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 let steps = focus_if_none(ctx, thread, hwnd)?;
                 settled(ctx, hwnd, steps)
             }
+            Step::AskIcons(hwnd) => super::caption::ask_icons(ctx.dll_mut(), hwnd),
+            Step::LoadCaption => if super::caption::load_caption(ctx.dll_mut()) { vec![Step::Succeed] } else { Vec::new() },
             Step::FocusActivated(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusBeforePaint(hwnd) => focus_if_none(ctx, thread, hwnd)?,
             Step::Repaint(hwnd) => super::control::paint::repaint_steps(ctx.dll(), hwnd)?,
@@ -506,13 +520,15 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Accelerate(route, stage) => super::accel::stage_steps(ctx.dll(), route, stage)?,
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
+            Step::Derived { hwnd, dc, stage } => {
+                super::derived::paint::advance(ctx, hwnd, dc, stage)?;
+                Vec::new()
+            }
             Step::CarryShown(hwnd) => super::reshape::carry_shown(ctx, hwnd)?,
             Step::SameClient { hwnd, client } => {
                 super::place::reframe::same_client(ctx.dll(), hwnd, client)?;
                 Vec::new()
             }
-            Step::AskIcons(hwnd) => super::caption::ask_icons(ctx.dll_mut(), hwnd),
-            Step::LoadIcons => super::caption::load_icons(ctx.dll_mut()),
             Step::Effect(effect) => {
                 let (user, _, env) = ctx.parts();
                 input::apply(user, env, effect)?;
@@ -547,8 +563,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer | Check::MenuInit(_) => {}
-        Check::Requested(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer | Check::Icon { .. } | Check::MenuInit(_) => {}
+        Check::Requested(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }
@@ -556,22 +572,6 @@ fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId
     // 引数の中身と DC は受け手が作って確かめる。
     sequence.sent = Some(Sent { check: send.check, fixed: None, lent: None });
     super::sent::send_step(ctx, API, receiver, send)
-}
-
-/// ウィンドウのクライアントの全体 (クライアントの座標)。
-pub(super) fn window_bounds(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area, End> {
-    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
-    Ok(Area::at(0, 0, i64::from(width), i64::from(height)))
-}
-
-/// WM_PAINT を送るウィンドウか: 見えていて、更新の領域がある。
-///
-/// # 契約
-/// - 拒む: 無いか隠れたウィンドウは偽
-/// - 後: 見えて更新の領域が空でなければ真 @test(sake::guests bootdlg::the_default_host_matches_windows)
-#[must_use]
-pub(super) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
-    super::family::shown(user, hwnd) && user.window(hwnd.0).is_some_and(|window| !window.update.is_empty())
 }
 
 /// 列を送り終えた。

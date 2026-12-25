@@ -41,7 +41,7 @@ fn user_family_points_moved() {
     assert_eq!(got_y, y.wrapping_add(dy));
 }
 
-/// 親と番号の語: 子は親の番号と子の番号、持ち主のあるウィンドウは持ち主の番号と 0、他は 0 と 0。列挙に現れるのは親の無いウィンドウだけ。
+/// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。持ち主のあるウィンドウは GWL_HWNDPARENT が持ち主。列挙に現れるのは親の無いウィンドウだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_family_long_words() {

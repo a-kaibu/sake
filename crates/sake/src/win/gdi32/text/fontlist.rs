@@ -389,7 +389,7 @@ pub(crate) const fn name_matches(known: Option<&[u8]>, asked: Option<&[u8]>) -> 
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u16]> {
     match page {
-        CodePage::Japanese => FAMILY_LISTS_932.iter().find(|(known, _)| name_matches(known.map(str::as_bytes), family)).map(|(_, rows)| *rows),
+        CodePage::Japanese => FAMILY_LISTS_932.iter().find(|(known, _)| name_matches(*known, family)).map(|(_, rows)| *rows),
         CodePage::Western => None,
     }
 }

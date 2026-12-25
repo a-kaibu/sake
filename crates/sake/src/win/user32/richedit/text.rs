@@ -179,7 +179,7 @@ fn content(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Vec<u8>, bool), End> 
     let window = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
     let whole = match &window.role {
         Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. }) => *whole,
-        Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen => return Err(state("RICHEDIT でない")),
+        Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen => return Err(state("RICHEDIT でない")),
     };
     let text = ansi(window.text.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))?;
     Ok((text, whole))

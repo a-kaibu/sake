@@ -14,7 +14,7 @@ fn user_caret_keeps_its_place() {
     let (window, to) = (Hwnd(kani::any()), Point { x: kani::any(), y: kani::any() });
     let mut created = before;
     created.create(window, size);
-    assert_eq!(created, Caret { owner: Some(window), at: before.at, size });
+    assert_eq!(created, Caret { owner: Some(window), at: before.at, size: Some(size) });
     let mut placed = before;
     assert_eq!(placed.place(to), owner.is_some());
     assert_eq!(placed, Caret { owner: before.owner, at: if owner.is_some() { Some(to) } else { before.at }, size: before.size });
@@ -23,7 +23,7 @@ fn user_caret_keeps_its_place() {
     assert_eq!(destroyed, Caret { owner: None, at: before.at, size: before.size });
     let mut yielded = before;
     yielded.yield_to_control();
-    assert_eq!(yielded, Caret { owner: None, at: None, size: (0, 0) });
+    assert_eq!(yielded, Caret { owner: None, at: None, size: None });
     let mut forgotten = before;
     forgotten.forget(window);
     assert_eq!(forgotten, if before.owner == Some(window) { Caret { owner: None, at: before.at, size: before.size } } else { before });
@@ -35,10 +35,10 @@ fn user_caret_keeps_its_place() {
 fn user_caret_bounds() {
     let owner: Option<u32> = kani::any();
     let (x, y, size): (i32, i32, (u32, u32)) = (kani::any(), kani::any(), kani::any());
-    let placed: bool = kani::any();
-    let caret = Caret { owner: owner.map(Hwnd), at: placed.then_some(Point { x, y }), size };
+    let (placed, sized): (bool, bool) = (kani::any(), kani::any());
+    let caret = Caret { owner: owner.map(Hwnd), at: placed.then_some(Point { x, y }), size: sized.then_some(size) };
     match caret.bounds() {
-        Err(case) => assert!(case == User32Case::ControlCaret && owner.is_some() && !placed),
+        Err(case) => assert!(case == User32Case::ControlCaret && owner.is_some() && !(placed && sized)),
         Ok(None) => assert!(owner.is_none()),
         Ok(Some((window, [left, top, right, bottom]))) => {
             assert_eq!(Some(window.0), owner);
@@ -47,4 +47,14 @@ fn user_caret_bounds() {
             assert!(grown(left, right, size.0) && grown(top, bottom, size.1));
         }
     }
+}
+
+/// HideCaret・ShowCaret の答え: 任意の挿入点とウィンドウで、挿入点が無ければ拒み、在れば持つウィンドウだけが真。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_caret_held() {
+    let owner: Option<u32> = kani::any();
+    let caret = Caret { owner: owner.map(Hwnd), at: Some(Point { x: kani::any(), y: kani::any() }), size: None };
+    let hwnd: u32 = kani::any();
+    assert_eq!(caret.held(Hwnd(hwnd)), owner.map(|owner| owner == hwnd));
 }

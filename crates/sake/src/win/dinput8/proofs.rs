@@ -53,7 +53,7 @@ fn dinput_device_steps() {
     let mut format: Option<Layout> = None;
     let mut level = Level::Unset;
     // 取得したときの数と、前面に結び付いていればそのときの回数。
-    let mut held: Option<(u64, Option<u64>)> = None;
+    let mut held: Option<(u64, Option<u32>)> = None;
     for _ in 0..4 {
         let front = any_front();
         let lost = matches!(held, Some((_, Some(losses))) if front.losses != Some(losses));

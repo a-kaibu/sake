@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use super::super::Hwnd;
-use super::{NotSibling, moved_points, sibling};
+use super::{NotSibling, Role, moved_points, sibling};
 
 #[test]
 fn sibling_steps_follow_the_child_order() {
@@ -32,4 +32,15 @@ proptest! {
         }
         prop_assert_eq!(moved_points(&moved, dx.wrapping_neg(), dy.wrapping_neg()), bytes);
     }
+}
+
+/// 開く一覧を持つのは、システムのコンボボックスと、COMBOBOX を受け継いだ欄の一覧のウィンドウだけ。
+#[test]
+fn combo_lists_are_told_apart() {
+    use crate::win::user32::derived::Derived;
+    let derived = |derived| Role::Derived(Box::new(derived)).combo_list();
+    assert!(derived(Derived::DropList));
+    assert!(!derived(Derived::Button { font: 0 }));
+    assert!(!Role::Guest.combo_list());
+    assert!(!Role::Screen.combo_list());
 }

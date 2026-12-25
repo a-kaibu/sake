@@ -182,7 +182,7 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(u32::clamped);
     let mut bytes = Vec::with_capacity(name.len().saturating_add(4 + 24 + 16));
     bytes.extend_from_slice(&found.attributes.to_le_bytes());
-    for time in [found.stamp.created, found.stamp.accessed(), found.stamp.written] {
+    for time in [found.stamp.created, found.stamp.accessed, found.stamp.written] {
         bytes.extend_from_slice(&time.to_le_bytes());
     }
     for word in [high, low] {

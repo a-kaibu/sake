@@ -68,7 +68,7 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     if owner.thread != ctx.at().thread {
         return Err(unsupported(API, User32Case::OtherThreadParent));
     }
-    if owner.role != Role::Guest || (owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0) {
+    if !owner.role.guest_class() || (owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0) {
         return Err(unsupported(API, User32Case::ControlParent));
     }
     let origin = (owner.client.left, owner.client.top);

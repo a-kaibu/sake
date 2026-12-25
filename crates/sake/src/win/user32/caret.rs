@@ -1,4 +1,4 @@
-//! 文字の挿入点 (user32 の `CreateCaret`・`SetCaretPos`・`GetCaretPos`・`DestroyCaret`)。
+//! 文字の挿入点 (user32 の `CreateCaret`・`SetCaretPos`・`GetCaretPos`・`HideCaret`・`ShowCaret`・`DestroyCaret`)。
 //!
 //! 挿入点はメッセージの列 (スレッド) に一つで、作り直すと前のものに替わる。位置はスレッドが覚え、壊しても作り直しても変わらない (Windows 実機
 //! guest/caret.golden の destroy.hidden と create の後の位置)。見せる ShowCaret は無いので、画面には何も描かない。
@@ -23,10 +23,12 @@ use crate::win::user32::User;
 use super::{Hwnd, Point};
 
 /// 挿入点の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 6] = [
     api!(User32, "CreateCaret", create_caret),
     api!(User32, "SetCaretPos", set_caret_pos),
     api!(User32, "GetCaretPos", get_caret_pos),
+    api!(User32, "HideCaret", hide_caret),
+    api!(User32, "ShowCaret", show_caret),
     api!(User32, "DestroyCaret", destroy_caret),
 ];
 
@@ -41,8 +43,8 @@ pub struct Caret {
     /// 最後に置いた位置 (ウィンドウのクライアントの左上から)。挿入点が無くても残る。コントロール (Edit) が自分のキャレットを
     /// 置いてからゲストが置き直すまでは、ゲストに見える位置が決まっていないので `None`。
     pub at: Option<Point>,
-    /// 作ったときの幅と高さ (挿入点が無ければ使わない)。
-    size: (u32, u32),
+    /// CreateCaret の幅と高さ。システムのコントロールの置いた挿入点は、大きさを測っていないので `None` (挿入点が無ければ使わない)。
+    size: Option<(u32, u32)>,
 }
 
 impl Default for Caret {
@@ -51,7 +53,7 @@ impl Default for Caret {
     /// # 契約
     /// - 後: 持つウィンドウは無く、位置は (0, 0) @test(sake::guests caret::the_default_host_matches_windows)
     fn default() -> Caret {
-        Caret { owner: None, at: Some(Point { x: 0, y: 0 }), size: (0, 0) }
+        Caret { owner: None, at: Some(Point { x: 0, y: 0 }), size: None }
     }
 }
 
@@ -65,7 +67,7 @@ impl Caret {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     pub const fn yield_to_control(&mut self) {
-        *self = Caret { owner: None, at: None, size: (0, 0) };
+        *self = Caret { owner: None, at: None, size: None };
     }
 
     /// 挿入点を、幅と高さが `size` の `owner` のものに作り直す。
@@ -78,21 +80,21 @@ impl Caret {
     #[flux_rs::spec(fn(&mut Self, Hwnd, (u32, u32)))]
     const fn create(&mut self, owner: Hwnd, size: (u32, u32)) {
         self.owner = Some(owner);
-        self.size = size;
+        self.size = Some(size);
     }
 
     /// 挿入点の長方形 (左・上・右・下、持つウィンドウのクライアントの左上から) の語。
     ///
     /// # 契約
-    /// - 拒む: 挿入点があって、コントロールが置いてから置き直していなければ `ControlCaret`
+    /// - 拒む: 挿入点があって、コントロールの置いたものか、コントロールが置いてから置き直していないものなら `ControlCaret`
     /// - 後: 挿入点が無ければ `None`。あれば位置と、位置に大きさを足した右下。0 の幅と高さは 1 とする @kani(user_caret_bounds) @test(sake::guests guiinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 引数が無い
     pub fn bounds(&self) -> Result<Option<(Hwnd, [u32; 4])>, User32Case> {
         let Some(owner) = self.owner else { return Ok(None) };
-        let at = self.at.ok_or(User32Case::ControlCaret)?;
+        let (Some(at), Some((width, height))) = (self.at, self.size) else { return Err(User32Case::ControlCaret) };
         let (x, y) = (at.x.cast_unsigned(), at.y.cast_unsigned());
-        let (cx, cy) = (self.size.0.max(1), self.size.1.max(1));
+        let (cx, cy) = (width.max(1), height.max(1));
         Ok(Some((owner, [x, y, x.wrapping_add(cx), y.wrapping_add(cy)])))
     }
 
@@ -110,6 +112,33 @@ impl Caret {
         }
         self.at = Some(at);
         true
+    }
+
+    /// 挿入点を、システムのコントロール `owner` のものに作り直して `at` に置く。
+    ///
+    /// # 契約
+    /// - 後: 持つウィンドウは `owner`、位置は `at` で、大きさは測っていないもの @kani(user_caret_keeps_its_place)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ハンドルと位置はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Hwnd, Point))]
+    pub(super) const fn show(&mut self, owner: Hwnd, at: Point) {
+        *self = Caret { owner: Some(owner), at: Some(at), size: None };
+    }
+
+    /// HideCaret と ShowCaret の答え: ウィンドウ `hwnd` の挿入点か。
+    ///
+    /// # 契約
+    /// - 拒む: 挿入点が無ければ `None` (Windows で測っていない) @kani(user_caret_held)
+    /// - 後: 持つウィンドウが `hwnd` なら真 @kani(user_caret_held) @test(sake::wizard wizlong_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, Hwnd) -> Option<bool>)]
+    const fn held(self, hwnd: Hwnd) -> Option<bool> {
+        match self.owner {
+            Some(owner) => Some(owner.0 == hwnd.0),
+            None => None,
+        }
     }
 
     /// 挿入点を壊す。
@@ -213,6 +242,52 @@ fn get_caret_pos(ctx: &mut Ctx<'_, '_, User>, (out,): (Va,)) -> Result<Reply, En
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
+}
+
+/// `HideCaret(hwnd)`。sake は挿入点を画素に描かないので、画面は変わらない。
+///
+/// # 契約
+/// - 拒む: [`held_by`] の拒むもの
+/// - 後: [`held_by`] の答え @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn hide_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    let hwnd = hwnd.0;
+    held_by(ctx, "HideCaret", hwnd)
+}
+
+/// `ShowCaret(hwnd)`。sake は挿入点を画素に描かないので、画面は変わらない。
+///
+/// # 契約
+/// - 拒む: [`held_by`] の拒むもの
+/// - 後: [`held_by`] の答え @test(sake::wizard wizlong_matches_japanese_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn show_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    let hwnd = hwnd.0;
+    held_by(ctx, "ShowCaret", hwnd)
+}
+
+/// 呼んだスレッドの挿入点がウィンドウ `hwnd` のものかの答え。
+///
+/// # 契約
+/// - 拒む: NULL と、無いウィンドウか別のスレッドのウィンドウ、挿入点の無いスレッドなら `End`
+/// - 後: `hwnd` のものなら TRUE、他は FALSE。どちらも最後のエラーを変えない @test(sake::wizard wizlong_matches_japanese_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<Reply, End>)]
+fn held_by(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
+    if window.thread != thread {
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
+    }
+    let held = ctx.dll().carets.get(&thread).and_then(|caret| caret.held(Hwnd(hwnd))).ok_or(unsupported(api, User32Case::NoCaretToHide))?;
+    Ok(Reply::Return(if held { TRUE } else { FALSE }))
 }
 
 /// # 契約

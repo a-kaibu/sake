@@ -49,12 +49,12 @@ pub enum Effect {
         /// 新しいカーソル。
         cursor: crate::win::user32::cursor::Hcursor,
     },
-    /// 子を兄弟の並びの端へ動かす。
+    /// 子を兄弟の並びの中で動かす。
     Reorder {
         /// 子。
         hwnd: Hwnd,
-        /// 並びのどちらの端か。
-        end: crate::win::user32::child::Edge,
+        /// 並びの中の行き先。
+        slot: crate::win::user32::child::arrange::Slot,
     },
     /// ボタンの押した形を替える。
     Press {
@@ -78,6 +78,8 @@ pub enum Effect {
     Activate(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。
     ActivateBehind(Hwnd),
+    /// 前面にしないまま活性のウィンドウにし、Z 順は変えない (同じ組の間の活性の移り)。
+    ActivateInPlace(Hwnd),
     /// 隠れたまま活性のウィンドウにし、前面にも Z 順の先頭にもしない (SetWindowPos で置いた。Windows 実機 guest/widewin.golden)。
     ActivateHidden(Hwnd),
     /// 前面でなかった活性のウィンドウを前面にする。
@@ -117,7 +119,7 @@ pub enum Effect {
         /// 前のクライアントの幅と高さ。
         before: (u32, u32),
     },
-    /// 様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。SetWindowLongA)。
+    /// 様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。SetWindowLongA と、システムのクラスの手続きが自分で棒を外す [`crate::win::user32::derived`])。
     Style {
         /// ウィンドウ。
         hwnd: Hwnd,

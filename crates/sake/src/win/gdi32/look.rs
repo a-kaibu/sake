@@ -27,6 +27,8 @@ pub(in crate::win) enum Op {
     Bitmap((i64, i64), Hgdi),
     /// 左上の点と、文字のバイトと、色と、画素の決め方。背景は塗らない。
     Text((i64, i64), Vec<u8>, Rgb, Smoothing),
+    /// これより後の全てを、矩形の中だけに描く。
+    Within(Area),
 }
 
 /// 文字列の寸法。
@@ -56,6 +58,24 @@ pub(in crate::win) fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextS
     Ok(TextSize { width, height, ascent })
 }
 
+/// DC `dc` の描く面の、矩形 `within` があればその中だけを切り抜いたもの。
+///
+/// # 契約
+/// - 拒む: [`draw_target`] の拒むものなら `End`
+/// - 後: 切り抜きが、DC のものと矩形の重なり @test(sake::wizard drawpanel_matches_japanese_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, u32, Option<Area>) -> Result<Target, End>)]
+fn target(ctx: &Ctx<'_, '_, Gdi>, dc: u32, within: Option<Area>) -> Result<Target, End> {
+    let mut target = draw_target(ctx, API, dc)?;
+    if let Some(within) = within {
+        target.clip = target.clip.intersect_region(&Region::rect(within));
+    }
+    Ok(target)
+}
+
 /// DC `dc` に `ops` を順に描く。
 ///
 /// # 契約
@@ -68,19 +88,21 @@ pub(in crate::win) fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextS
 /// 篩型で絞らない: 番地や語はどの値でも (切り抜くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, &[Op]) -> Result<(), End>)]
 pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> Result<(), End> {
+    let mut within = None;
     for op in ops {
         match op {
+            Op::Within(area) => within = Some(*area),
             Op::Fill(area, color) => {
-                let target = draw_target(ctx, API, dc)?;
+                let target = target(ctx, dc, within)?;
                 fill(ctx, API, &target, *area, Brush::Solid(ColorRef::of(*color)), PATCOPY)?;
             }
             Op::Brush(area, brush) => {
-                let target = draw_target(ctx, API, dc)?;
+                let target = target(ctx, dc, within)?;
                 let brush = ctx.dll().brush_on(&target.dc, *brush).ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
                 fill(ctx, API, &target, *area, brush, PATCOPY)?;
             }
             Op::Dots(area, mask) => {
-                let target = draw_target(ctx, API, dc)?;
+                let target = target(ctx, dc, within)?;
                 dots(ctx, &target, *area, *mask)?;
             }
             Op::Invert(area) => {
@@ -90,7 +112,10 @@ pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> R
                 }
             }
             Op::Bitmap(at, bitmap) => copy_bitmap(ctx, API, dc, *at, *bitmap)?,
-            Op::Text(at, text, color, smoothing) => label(ctx, API, dc, *at, text, *color, *smoothing)?,
+            Op::Text(at, text, color, smoothing) => {
+                let target = target(ctx, dc, within)?;
+                label(ctx, API, dc, &target, *at, text, (*color, *smoothing))?;
+            }
         }
     }
     Ok(())
@@ -103,7 +128,7 @@ pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> R
 /// - 後: 枠の奇数の画素の色だけが `mask` との排他的論理和になり、他は変わらない @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の辺を書いた後で止まる
-fn dots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, mask: Rgb) -> Result<(), End> {
+pub(super) fn dots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, mask: Rgb) -> Result<(), End> {
     for edge in edges(area) {
         for part in target.clip.intersect_region(&Region::rect(edge)).areas() {
             exclusive_or(ctx, target, *part, mask, |x, y| x.wrapping_add(y) & 1 != 0)?;
