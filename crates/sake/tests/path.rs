@@ -11,6 +11,7 @@ mod path {
     use sake::run::CodePage;
     use sake::host::HostPath;
     use sake::win::kernel32::names::NamePage;
+    use sake::win::kernel32::fullpath::full_units;
     use sake::win::kernel32::path::{PathError, Search, matches, ntfs_order, resolve, resolve_wide, search};
     use sake::text::{Wide, Wtf8};
 
@@ -252,6 +253,42 @@ mod path {
         assert_eq!(found, Ok(Search { dir: HostPath::new(vec![Wtf8::from("work"), Wtf8::from("ffdir")]), pattern: Wtf8::from("*.txt") }));
         assert_eq!(split("C:\\krkr.cf"), Ok(Search { dir: root(), pattern: Wtf8::from("krkr.cf") }));
         assert_eq!(split("x.txt"), Ok(Search { dir: current.clone(), pattern: Wtf8::from("x.txt") }));
+    }
+
+    proptest! {
+        /// GetFullPathName の畳み方は、ファイルを開くときの畳み方と同じ部分の並びになり、畳んだ名前をもう一度畳んでも
+        /// 変わらない。
+        #[test]
+        fn a_full_name_folds_dots_like_opening_and_is_stable(pieces in prop::collection::vec(piece(), 1..8), current in prop::collection::vec(plain_part(), 0..3)) {
+            let mut model = current.clone();
+            let mut texts = Vec::new();
+            for piece in &pieces {
+                match piece {
+                    Piece::Plain(part) => {
+                        texts.push(part.clone());
+                        model.push(part.clone());
+                    }
+                    Piece::Here => texts.push(String::from(".")),
+                    Piece::Up => {
+                        texts.push(String::from(".."));
+                        model.pop();
+                    }
+                    Piece::Empty => texts.push(String::new()),
+                }
+            }
+            let text = texts.join("\\");
+            prop_assume!(!text.is_empty() && !text.starts_with('\\'));
+            let ends_with_separator = text.ends_with('\\');
+            let here = path_of(&current);
+            let full = full_units(&text.encode_utf16().collect::<Vec<_>>(), &here).unwrap();
+            let mut expected = format!("C:\\{}", model.join("\\"));
+            if ends_with_separator && !model.is_empty() {
+                expected.push('\\');
+            }
+            prop_assert_eq!(String::from_utf16(&full.bytes).unwrap(), expected, "{}", text);
+            let again = full_units(&full.bytes, &here).unwrap();
+            prop_assert_eq!(&again.bytes, &full.bytes);
+        }
     }
 
     proptest! {
