@@ -54,7 +54,7 @@ static void make(const char *name, DWORD size) {
 static void create2(void) {
     static const char *const NAMES[] = {"more\\two.txt", "more\\new.txt", "none\\new.txt", "more\\sub", ""};
     static const DWORD SIZES[] = {0, 4, 23, 24, 25, 32};
-    static const DWORD FLAGS[] = {0, 0x80000000u, 0x10000000, 0x08000000};
+    static const DWORD FLAGS[] = {0, 0x04000000, 0x80000000u, 0x10000000, 0x08000000};
     EXTENDED extended;
     DWORD i;
     DWORD k;
