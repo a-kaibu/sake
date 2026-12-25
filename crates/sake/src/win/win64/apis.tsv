@@ -89,7 +89,7 @@ kernel32	ReadFile	-	4	-
 kernel32	RemoveDirectoryW	-	-	-
 kernel32	ResetEvent	-	-	-
 kernel32	ResumeThread	-	-	-
-kernel32	SetConsoleCtrlHandler	-	-	-
+kernel32	SetConsoleCtrlHandler	-	-	0
 kernel32	SetConsoleMode	-	-	-
 kernel32	SetCurrentDirectoryW	-	-	-
 kernel32	SetEndOfFile	-	-	-

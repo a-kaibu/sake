@@ -2,8 +2,8 @@ x64text: start
 console.mode=0x00000000 error=0x00000006
 console.setmode=0x00000000 error=0x00000006
 console.screen=0x00000000 error=0x00000006
-console.write=0x00000000 error=0x00000001
-console.read=0x00000000 error=0x00000001
+console.write=0x00000000 error=0x00000006
+console.read=0x00000000 error=0x00000006
 console.ctrl=0x00000001 error=0x000004d2
 std.set=0x00000001 error=0x000004d2
 std.same=0x00000001 error=0x000004d2

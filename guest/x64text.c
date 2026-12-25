@@ -1,7 +1,8 @@
 /*
  * x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオ。どれも引数の番地と大きさの幅が違うだけで、構造の形は 32 ビットと同じ。
  *
- * 標準出力はファイルへつないであるので、コンソールの関数は失敗と最後のエラーを書く。機械の設定で変わる値 (地域、コードページ、時間帯) は、
+ * コンソールの関数は失敗と最後のエラーを書く。読み書きの失敗の理由は標準出力のつなぎ先 (ファイルかパイプか) で変わるので、読み書きは
+ * NULL のハンドルで呼ぶ (guest/conhandle.golden)。機械の設定で変わる値 (地域、コードページ、時間帯) は、
  * 互いの関係か、決めた地域の値だけを書く。
  */
 #include "out.h"
@@ -87,8 +88,8 @@ static void console(void) {
     answer("console.mode", (DWORD)GetConsoleMode(out, &mode));
     answer("console.setmode", (DWORD)SetConsoleMode(out, 3));
     answer("console.screen", (DWORD)GetConsoleScreenBufferInfo(out, info));
-    answer("console.write", (DWORD)WriteConsoleW(out, L"x", 1, &count, NULL));
-    answer("console.read", (DWORD)ReadConsoleW(out, text, 8, &count, NULL));
+    answer("console.write", (DWORD)WriteConsoleW(NULL, L"x", 1, &count, NULL));
+    answer("console.read", (DWORD)ReadConsoleW(NULL, text, 8, &count, NULL));
     answer("console.ctrl", (DWORD)SetConsoleCtrlHandler(NULL, TRUE));
     answer("std.set", (DWORD)SetStdHandle(STD_ERROR_HANDLE, out));
     answer("std.same", GetStdHandle(STD_ERROR_HANDLE) == out);
