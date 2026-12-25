@@ -6,10 +6,10 @@ use sake::win::ctx::DllState;
 use sake_float::{Raised, Single};
 use sake_float::x87::HugeAngle;
 
-use super::build::{Build, HALF, dot};
+use sake_media_core::x3daudio::build::{Build, HALF, dot};
 use super::calculate::ZERO_CENTER;
-use super::layout::{EPSILON, PI, QUARTER, Speakers, TURN, row, sides, speakers, spread_rows, spreads};
-use super::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
+use sake_media_core::x3daudio::layout::{EPSILON, PI, QUARTER, Speakers, TURN, row, sides, speakers, spread_rows, spreads};
+use sake_media_core::x3daudio::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
 use super::work::{Step, Work};
 
 /// 均して鳴らし始める距離の下限 (3 × FLT_EPSILON)。

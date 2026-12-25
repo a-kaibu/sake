@@ -32,6 +32,7 @@ pub(super) const fn code(refusal: Refusal) -> u32 {
         Refusal::NotInitialized => 0x8898_2F0C,
         Refusal::AlreadyLocked => 0x8898_2F0D,
         Refusal::PaletteUnavailable => 0x8898_2F45,
+        Refusal::UnsupportedPixelFormat => 0x8898_2F80,
         Refusal::ComponentNotFound => 0x8898_2F50,
         Refusal::InsufficientBuffer => 0x8898_2F8C,
         Refusal::ValueOutOfRange => 0x8898_2F05,

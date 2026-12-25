@@ -3,7 +3,7 @@
 //! 一つの実行は、一つの `Kernel` と、スレッドが一つずつの幾つかのプロセスを持つ。順番は番号の順に回し、同じ入力なら同じ順に進む。
 //! システムコールの割り込みは [`crate::calls`]、伸びるスタックは [`crate::mman`] に渡し、プロセスを写す・待つ・終える所だけを受け持つ。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::ffi::CString;
 
 use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};

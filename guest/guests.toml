@@ -1700,6 +1700,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scrollwin"
+about = "ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showbar"
 about = "ShowScrollBar と EnableScrollBar のゲスト (`guest/showbar.c`)。"
 golden = true
@@ -9420,6 +9426,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguestpal"
+about = "ゲストの作った源の色からパレットを作る測定: 形式ごとの呼ぶ順と読み方、選ぶ色、途中の失敗の答えを書くゲスト (`guest/wicguestpal.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguestfail"
 about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
 golden = true
@@ -10058,3 +10070,15 @@ name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d6state"
+about = "Direct3D 5・6 の装置の能力と、レンダーステート・光の状態・テクスチャの段の状態の読み書き"
+golden = true
+
+[[guest]]
+name = "gdipsynth"
+about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"

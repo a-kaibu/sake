@@ -16,7 +16,7 @@
 
 extern crate alloc;
 
-use alloc::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use iced_x86::{Decoder, DecoderError, DecoderOptions, Instruction, OpKind, Register};
 use proptest::prelude::*;
