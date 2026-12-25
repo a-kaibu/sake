@@ -3,11 +3,11 @@
 use sake_save::Save;
 use std::rc::Rc;
 
-use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, lock_part};
+use sake_d3d9_core::d3d9::bits::{A1R5G5B5, A8R8G8B8, R5G6B5, X1R5G5B5, X8R8G8B8, lock_part};
 use super::texture::Place;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
-use sake::guest::Va;
+use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
@@ -15,6 +15,7 @@ use sake::win::ctx::Ctx;
 use sake::win::abi::{self, Guest};
 use sake_gdi32::surface::{Depth, Layout};
 use sake_gdi32::{Dib, Lent};
+use sake_raster::fixed3d::Format;
 use sake_raster::geom::Rect;
 use sake_raster::drawing::Drawing;
 use sake::win::state;
@@ -28,9 +29,6 @@ pub(super) const POOL_MANAGED: u32 = 1;
 pub(super) const POOL_SYSTEMMEM: u32 = 2;
 /// D3DPOOL_SCRATCH。
 pub(super) const POOL_SCRATCH: u32 = 3;
-
-/// 1 画素が 4 バイトの形式 (測った形式はどれも行の幅が画素の数の 4 倍) の 1 画素のバイト数。
-const PIXEL: u32 = 4;
 
 /// D3DLOCK_READONLY。
 const LOCK_READONLY: u32 = 0x10;
@@ -73,29 +71,79 @@ impl Pixels {
     }
 }
 
-/// 1 画素が 4 バイトの面の、ゲストのメモリでの大きさ。
+/// 面の画素の並びの、ゲストのメモリでの大きさと 32 ビットの色への直し。
 pub(super) trait Extent: Sized {
+    /// 幅 `width` 画素の一行の塊のバイト数 (詰め物の無い長さ)。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `End`
+    /// - 後: 塊の数と塊のバイト数の積 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
+    fn line(self, width: u32) -> Result<u32, End>;
+
     /// 画素の行の幅 (バイト)。
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `End`
-    /// - 後: 幅の 4 倍 @test(sake::guests d3d9init::the_default_host_matches_windows)
+    /// - 後: [`Self::line`] を 4 の倍数に切り上げた値 @test(sake::guests d3d9format::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
     fn pitch(self) -> Result<u32, End>;
 
     /// 画素の全てのバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `End`
+    /// - 後: 行の幅と塊の行の数の積 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     fn bytes(self) -> Result<u32, End>;
+
+    /// [`Shape::converted`] の形式の画素 `raw` の矩形 `part` を、幅が面と同じ 32 ビットの画素 `into` の同じ所に書く。
+    ///
+    /// # 契約
+    /// - 拒む: 行の幅が収まらなければ `End`
+    /// - 後: [`Shape::unpack_part`] の画素 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 変える: into
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 矩形はどの値でも (収まらない画素は書かない)
+    fn unpack(self, format: Format, raw: &[u8], part: Rect<u32>, into: &mut [u8]) -> Result<(), End>;
+
+    /// 画素 `raw` の全てを 32 ビットの色にしたもの。32 ビットの色の形式はそのまま。
+    ///
+    /// # 契約
+    /// - 拒む: 大きさが収まらなければ `End`
+    /// - 後: [`Shape::expanded`] の画素 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 画素はどの値でも (読むだけ)
+    fn unpacked(self, raw: Rc<Vec<u8>>) -> Result<Rc<Vec<u8>>, End>;
 }
 
 impl Extent for Shape {
+    fn line(self, width: u32) -> Result<u32, End> {
+        self.line_bytes(width).ok_or(state("面の行の幅"))
+    }
+
     fn pitch(self) -> Result<u32, End> {
-        self.width.checked_mul(PIXEL).ok_or(state("面の行の幅"))
+        self.row_bytes().ok_or(state("面の行の幅"))
     }
 
     fn bytes(self) -> Result<u32, End> {
-        self.pitch()?.checked_mul(self.height).ok_or(state("面のバイト数"))
+        self.total_bytes().ok_or(state("面のバイト数"))
+    }
+
+    fn unpack(self, format: Format, raw: &[u8], part: Rect<u32>, into: &mut [u8]) -> Result<(), End> {
+        self.unpack_part(format, raw, part, into).ok_or(state("面の行の幅"))
+    }
+
+    fn unpacked(self, raw: Rc<Vec<u8>>) -> Result<Rc<Vec<u8>>, End> {
+        self.expanded(raw).ok_or(state("面のバイト数"))
     }
 }
 
@@ -175,7 +223,13 @@ impl Image {
         let (Ok(width), Ok(height)) = (u16::try_from(shape.width), u16::try_from(shape.height)) else {
             return Err(state("CPU が Lock できない面の大きさ"));
         };
-        Ok(Image::new(shape, Pixels::Host(Drawing::new(width, height, shape.format == A8R8G8B8))))
+        let mut drawing = Drawing::new(width, height, shape.has_alpha());
+        if let Some(format) = shape.converted() {
+            // 0 の画素の塊も、色にすると 0 とは限らない (アルファの無い形式と DXT1 は不透明の黒)。
+            let zeros = vec![0; host_len(shape.bytes()?)];
+            drawing.write(|pixels| shape.unpack(format, &zeros, shape.bounds(), pixels))?;
+        }
+        Ok(Image::new(shape, Pixels::Host(drawing)))
     }
 
     /// 単独の面が持つゲストのメモリの領域の先頭。
@@ -241,7 +295,7 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
     } else {
         let part: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(rect)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
         let inside = lock_part(&part, shape.width, shape.height).ok_or(unsupported(api, D3d9Case::LockOutside))?;
-        (corner_offset(inside, pitch).ok_or(state("Lock の左上の画素の位置"))?, inside)
+        (shape.offset(inside, pitch).ok_or(state("Lock の左上の画素の位置"))?, inside)
     };
     let bits = base.get().checked_add(corner).ok_or(state("Lock の左上の画素の番地"))?;
     if let Err(raised) = put_or_raise(ctx, out, &[pitch, bits])? {
@@ -252,17 +306,6 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
         spot.soil(ctx.dll_mut(), api, part)?;
     }
     Ok(Reply::Return(D3D_OK))
-}
-
-/// 矩形の左上の画素の、面の先頭からのバイト数。
-///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ `None`
-/// - 後: 上の行の数と行の幅の積と、左の画素の数の 4 倍の和 @test(sake::guests d3d9init::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (収まらなければ拒む)
-pub(super) fn corner_offset(rect: Rect<u32>, pitch: u32) -> Option<u32> {
-    rect.top.checked_mul(pitch)?.checked_add(rect.left.checked_mul(PIXEL)?)
 }
 
 /// 面の Lock を解く。Lock していなくても D3D_OK。貸した DC は変わらない。
@@ -305,7 +348,14 @@ pub(super) fn lend_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32,
         return Ok(INVALIDCALL);
     };
     let shape = image.shape;
-    let layout = Layout::borrowed(shape.width, shape.height, Depth::Rgb32, shape.pitch()?).ok_or(state("面の DC の並び"))?;
+    // 16 ビットの色は R5G6B5・X1R5G5B5・A1R5G5B5 だけが DC を貸す (guest/d3d9format.golden)。
+    let depth = match shape.format {
+        R5G6B5 => Depth::Rgb565,
+        X1R5G5B5 | A1R5G5B5 => Depth::Rgb555,
+        _ if shape.converted().is_some() => return Ok(INVALIDCALL),
+        _ => Depth::Rgb32,
+    };
+    let layout = Layout::borrowed(shape.width, shape.height, depth, shape.pitch()?).ok_or(state("面の DC の並び"))?;
     let lent = super::needs::surface_dc(ctx, Dib { bits, mapped: shape.bytes()?, layout, palette: Vec::new() })?;
     let handle = lent.handle();
     ctx.dll_mut().image_mut(api, this)?.hold = Hold::Dc(lent);

@@ -16,7 +16,7 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_raster::fixed3d::fvf_stride;
 use sake::win::state;
-use sake_d3d9_core::d3d9::indices::Width;
+use sake_d3d9_core::common::indices::Width;
 
 /// D3DUSAGE_WRITEONLY。
 const USAGE_WRITEONLY: u32 = 8;

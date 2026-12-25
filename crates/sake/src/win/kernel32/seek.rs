@@ -17,6 +17,7 @@ use crate::guest::Va;
 use crate::svc::files::FileKey;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::pipe::later;
 use crate::win::kernel32::pipe::EndKey;
 
 /// ファイルの位置と長さの関数。
@@ -269,11 +270,17 @@ fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out,
 ///
 /// # 契約
 /// - 拒む: [`target`] の拒むもの
-/// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(sake::guests seek::the_default_host_matches_windows)
+/// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)`。パイプの端は合図がシグナルになる @test(sake::guests seek::the_default_host_matches_windows) @test(sake::guests npasync::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を送る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
-    Ok(extent(ctx, target(ctx, api, handle)?)?.and_then(|(_, length)| length))
+fn length(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
+    let target = target(ctx, api, handle)?;
+    if let Target::Pipe(end) = target {
+        later::sized(ctx, end)?;
+    }
+    Ok(extent(ctx, target)?.and_then(|(_, length)| length))
 }
 
 /// 長さの下の半分を返し、上の半分を書く。

@@ -561,6 +561,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipcodec"
+about = "GdipGetImageDecoders と GdipGetImageEncoders の答えの並びと、数やバイト数が違う呼び出しの状態を測るゲスト (`guest/gdipcodec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -4556,6 +4563,13 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9format"
+about = "Direct3D 9 の 16 ビットと DXT のテクスチャの大きさ・並び・色の広げ方と復号・更新のゲスト (`guest/d3d9format.c`)。 16 ビットの全ての値を描いて読み返すので一度の実行が重く (約 3900 万命令、性質試験の上限は 1000 万)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+safeseh = false
+
+[[guest]]
 name = "d3d9cube"
 about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
 golden = true
@@ -7784,6 +7798,11 @@ about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): �
 golden = true
 
 [[guest]]
+name = "npasync"
+about = "名前付きのパイプの非同期 (FILE_FLAG_OVERLAPPED) の端の要求と取り消し、端の合図のゲスト (`guest/npasync.c`)。"
+golden = true
+
+[[guest]]
 name = "npcall"
 about = "名前付きのパイプの一まとめの往復 (CallNamedPipe) のゲスト (`guest/npcall.c`)。"
 golden = true
@@ -9666,5 +9685,11 @@ codepage = 1252
 [[guest]]
 name = "crtcoll"
 about = "msvcrt の照合と変形と _strtod_l のゲスト (`guest/crtcoll.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtnext"
+about = "msvcrt の _nextafter と _time32 のゲスト (`guest/crtnext.c`)。"
 golden = true
 codepage = 1252

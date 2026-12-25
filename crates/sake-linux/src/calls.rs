@@ -29,6 +29,7 @@ pub mod numbers;
 mod poll;
 mod runtime;
 mod signal;
+mod usage;
 mod sleep;
 mod stat;
 mod time;
@@ -109,6 +110,10 @@ pub enum Call {
     Pause,
     /// rt_sigpending。
     SignalPending,
+    /// getrusage。
+    Usage,
+    /// times。
+    Times,
     /// setuid (16 ビット)。
     SetUser16,
     /// setgid (16 ビット)。
@@ -232,6 +237,8 @@ pub struct Await {
     pub child: Option<u32>,
     /// 終わり方を書く番地。0 なら書かない。
     pub status_at: u64,
+    /// 子の使った資源を書く番地。0 なら書かない。
+    pub usage_at: u64,
     /// 終わった子が無ければ、待たずに 0 を答える。
     pub at_once: bool,
     /// 終了のシグナルが SIGCHLD でない子だけを待つ (そのような子は作れないので、どの子も当たらない)。
@@ -289,7 +296,7 @@ const ALL: u32 = 0x4000_0000;
 /// wait4(2) と waitpid(2)。
 ///
 /// # 契約
-/// - 拒む: 知らない旗なら EINVAL。プロセスの組を指す番号と、使った資源を受け取る番地は扱わない使い方
+/// - 拒む: 知らない旗なら EINVAL。プロセスの組を指す番号は扱わない使い方
 /// - 後: 番号と旗の頼み @test(processes_behave_like_linux)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
@@ -297,15 +304,12 @@ const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> R
     if options & !WAIT_FLAGS != 0 {
         return Err(Failure::Errno(Errno::Invalid));
     }
-    if usage_at != 0 {
-        return Err(Failure::Unsupported(Case::Wait));
-    }
     let child = match who.cast_signed() {
         -1 | 0 => None,
         number if number > 0 => Some(who),
         _ => return Err(Failure::Unsupported(Case::Wait)),
     };
-    Ok(Await { child, status_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
+    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })
 }
 
 /// レジスタへ戻す答え。
@@ -456,6 +460,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // 番地・長さ・位置は 64 ビットのまま、C の int・unsigned int の引数は下の 32 ビットだけを見る。
         let [first, second, third, fourth, fifth, sixth] = request.arguments;
         let [first32, second32, third32, fourth32, fifth32, _] = request.arguments.map(low32);
+        // (内容を減らしうる呼び出しの前に、置いてある量を最大に数える)
+        if matches!(call, Call::Break | Call::Map | Call::MapBytes | Call::Unmap | Call::Execute | Call::ExecuteAt) {
+            self.observe()?;
+        }
         match call {
             Call::Exit => {
                 let [code, ..] = first32.to_le_bytes();
@@ -505,6 +513,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::OldSignalSuspend => Err(self.suspend_until_signal(u64::from(third32))),
             Call::Pause => Err(self.suspend_until_signal(self.signals.blocked())),
             Call::SignalPending => self.signal_pending(first, second),
+            Call::Usage => self.usage(first32, second),
+            Call::Times => self.times(first),
             Call::SetUser16 => self.thread.set_user(widen(first32)).map_err(Failure::from),
             Call::SetGroup16 => self.thread.set_group(widen(first32)).map_err(Failure::from),
             Call::SetUser => self.thread.set_user(first32).map_err(Failure::from),

@@ -27,6 +27,7 @@ use crate::errno::Errno;
 use crate::signals::{Cause, Change, Due, Sent, Signals, number};
 use crate::stack::{self, Contents, Room};
 use crate::thread::Thread;
+use crate::usage::Usage;
 
 /// 実行の設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,8 +72,6 @@ struct Task<C> {
     own: Thread,
     signals: Signals,
     lease: Lease,
-    /// 利用者の命令を実行した時間 (ナノ秒)。
-    used_time: u64,
 }
 
 /// 親を止めて作ったプロセスが、メモリを手放すときに親へ返すもの。
@@ -97,7 +96,7 @@ enum Entry<C> {
     /// 子がメモリを手放すのを待っている (vfork)。
     Suspended(Task<C>),
     /// 終わって、親が受け取るのを待っている。
-    Ended { parent: u32, end: End },
+    Ended { parent: u32, end: End, usage: Usage },
 }
 
 /// 一回の実行権で進めた結果。
@@ -125,8 +124,6 @@ struct Pending {
 const CHILD_EXITED: u32 = 1;
 /// SIGCHLD の si_code: 子がシグナルで終わった (CLD_KILLED)。
 const CHILD_KILLED: u32 = 2;
-/// clock_t の一刻み (USER_HZ = 100) のナノ秒。
-const TICK_NANOS: u64 = 10_000_000;
 
 /// 順番を替えるまでに、一つのプロセスが実行する命令の数。
 const SLICE: u64 = 100_000;
@@ -183,7 +180,7 @@ fn load<H: Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I,
     let mut spaces = Spaces::new(kernel, machine.begin())?;
     let placed = place(&mut spaces, input, &machine, &image, contents, options)?;
     let first = contents.identity.process;
-    let task = Task { placed, own: Thread::new(contents.path, contents.identity), signals: Signals::default(), lease: Lease::Own, used_time: 0 };
+    let task = Task { placed, own: Thread::new(contents.path, contents.identity), signals: Signals::default(), lease: Lease::Own };
     let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
     Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, next: first.saturating_add(1), ended: None, steps: 0 })
 }
@@ -221,18 +218,24 @@ impl<M: Machine> Processes<M> {
         let left = remaining(host, self.steps, options.step_limit)?.min(SLICE.saturating_sub(self.used).max(1));
         match self.step(&mut task, host, input, disk, options, left)? {
             Step::Again => {
+                if self.used >= SLICE && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
+                    task.own.account.own.involuntary = task.own.account.own.involuntary.saturating_add(1);
+                }
                 self.tasks.insert(pid, Entry::Ready(task));
                 if self.used < SLICE {
                     return Ok(None);
                 }
             }
             Step::Wait(wanted) => {
+                task.own.account.own.voluntary = task.own.account.own.voluntary.saturating_add(1);
                 self.tasks.insert(pid, Entry::Waiting(task, wanted));
             }
             Step::Suspend => {
+                task.own.account.own.voluntary = task.own.account.own.voluntary.saturating_add(1);
                 self.tasks.insert(pid, Entry::Suspended(task));
             }
             Step::Block(pending) => {
+                task.own.account.own.voluntary = task.own.account.own.voluntary.saturating_add(1);
                 self.tasks.insert(pid, Entry::Blocked(task, pending));
             }
             Step::Over(end) => self.over(disk, pid, task, end)?,
@@ -256,7 +259,8 @@ impl<M: Machine> Processes<M> {
         let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
         let before = host.now().nanos();
         let (stop, steps) = self.machine.turn(&mut task.placed.cpu, &mut memory, task.placed.thread, host, left)?;
-        task.used_time = task.used_time.saturating_add(host.now().nanos().saturating_sub(before));
+        let ran = host.now().nanos().saturating_sub(before);
+        task.own.account.own.time = task.own.account.own.time.saturating_add(ran);
         self.steps = self.steps.saturating_add(steps);
         self.used = self.used.saturating_add(steps);
         match stop {
@@ -265,6 +269,7 @@ impl<M: Machine> Processes<M> {
             Stop::Call(request) => self.call(task, host, input, disk, options, (request, None)),
             Stop::Fault { at, access } => {
                 if memory.touch(at, access)? {
+                    task.own.account.own.faults = task.own.account.own.faults.saturating_add(1);
                     M::returned(&mut task.placed.cpu);
                     return self.resume(task);
                 }
@@ -464,7 +469,7 @@ impl<M: Machine> Processes<M> {
             // (同じメモリの子には、届けたやり直せる区間は引き継がれない)
             own.unregister();
         }
-        let mut child = Task { placed, own, signals: parent.signals.forked(), lease, used_time: 0 };
+        let mut child = Task { placed, own, signals: parent.signals.forked(), lease };
         if let Some(at) = spawn.child_id_at {
             ProcessMemory { space: self.spaces.of(process), layout: &mut child.placed.layout }.copy_out(at, &number)?;
         }
@@ -481,6 +486,8 @@ impl<M: Machine> Processes<M> {
     /// - 変える: self, task
     /// - 失敗: 変えうる self, task — 途中まで放して止まる (実行は終わる)
     fn release(&mut self, task: &mut Task<M::Cpu>) -> Result<(), End> {
+        let resident = self.spaces.of(task.placed.process).resident()?;
+        task.own.account.own.peak = task.own.account.own.peak.max(resident);
         let cleared_at = task.own.release();
         let parent = match std::mem::replace(&mut task.lease, Lease::Own) {
             Lease::Own => return Ok(self.spaces.of(task.placed.process).finish()?),
@@ -512,7 +519,7 @@ impl<M: Machine> Processes<M> {
         self.tasks.iter().filter_map(move |(child, entry)| {
             let (parent, end) = match entry {
                 Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => (task.own.identity().parent, None),
-                Entry::Ended { parent, end } => (*parent, Some(end)),
+                Entry::Ended { parent, end, .. } => (*parent, Some(end)),
             };
             let chosen = parent == pid && wanted.child.is_none_or(|only| only == *child) && !wanted.cloned_only;
             chosen.then_some((*child, end))
@@ -533,11 +540,22 @@ impl<M: Machine> Processes<M> {
             return Ok(if none { Some(failure(Errno::NoChild)) } else { wanted.at_once.then_some(0) });
         };
         let word = word?;
-        self.tasks.remove(&child);
+        let usage = match self.tasks.remove(&child) {
+            Some(Entry::Ended { usage, .. }) => usage,
+            Some(Entry::Ready(_) | Entry::Waiting(..) | Entry::Blocked(..) | Entry::Suspended(_)) | None => return Err(state("終わった子が無い")),
+        };
+        task.own.account.children = task.own.account.children.joined(usage);
         disk.files.forget(sake_files::Process(child)).map_err(broken)?;
         if wanted.status_at != 0 {
             let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
             if memory.copy_out(wanted.status_at, &word.to_le_bytes())? < 4 {
+                return Ok(Some(failure(Errno::BadAddress)));
+            }
+        }
+        if wanted.usage_at != 0 {
+            let bytes = usage.rusage(M::ABI);
+            let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+            if memory.copy_out(wanted.usage_at, &bytes)? < bytes.len() {
                 return Ok(Some(failure(Errno::BadAddress)));
             }
         }
@@ -569,7 +587,7 @@ impl<M: Machine> Processes<M> {
                     End::Signaled(signal) => (CHILD_KILLED, u32::from(number(*signal))),
                     End::Exited(_) | End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => (CHILD_EXITED, status(&end)? >> 8),
                 };
-                let ticks = low32(task.used_time / TICK_NANOS);
+                let ticks = low32(task.own.account.own.ticks());
                 // (SIGCHLD の既定は無視なので、送って終わることは無い)
                 match other.signals.send(Signal::Child, Cause::Child { code, process: pid, user: identity.user, status: value, ticks }) {
                     Sent::Ends | Sent::Passed => {}
@@ -579,7 +597,7 @@ impl<M: Machine> Processes<M> {
             Some(Entry::Ended { .. }) | None => false,
         };
         if kept {
-            self.tasks.insert(pid, Entry::Ended { parent, end });
+            self.tasks.insert(pid, Entry::Ended { parent, end, usage: task.own.account.whole() });
         } else if alive.is_some() {
             disk.files.forget(sake_files::Process(pid)).map_err(broken)?;
         }
