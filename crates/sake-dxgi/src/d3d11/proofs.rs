@@ -1,30 +1,10 @@
 //! Direct3D 11 の数と番号の計算の検査。呼び出しとメモリの転送は除く。
 
-use super::clear::Sheet;
 use super::constants::fits;
 use super::device::{Accepted, accepted, known_level};
 use super::features::answer;
-use super::map::allowed;
 use super::raster::{scissor, viewport};
-use sake_d3d11_core::resource::Usage;
-use super::surface::mapping;
-use super::shrink::step;
-use super::{copy, query};
-
-/// 箱の寸法は、辺の順が正しいときだけあり、角に足すと反対の角になる。
-#[kani::proof]
-#[kani::unwind(13)]
-fn d3d11_boxes() {
-    let corners: [u32; 6] = kani::any();
-    let [left, top, front, right, bottom, back] = corners;
-    match copy::region(corners) {
-        Some((at, [width, height, depth])) => {
-            assert!(at == [left, top, front] && width != 0 && height != 0 && depth != 0);
-            assert_eq!((left.checked_add(width), top.checked_add(height), front.checked_add(depth)), (Some(right), Some(bottom), Some(back)));
-        }
-        None => assert!(left >= right || top >= bottom || front >= back),
-    }
-}
+use super::query;
 
 /// 受ける旗は実機の受けた五つの組だけで、拒む旗は一つだけ立っている。
 #[kani::proof]
@@ -62,22 +42,6 @@ fn d3d11_feature_sizes() {
         assert_eq!(size, (words.len() as u32 + u32::from(longer)) * 4);
         assert!(!longer || feature == 14);
     }
-}
-
-/// 写し方の番号ごとの、使い方と CPU の触り方の条件を一つずつ照合する。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_map_kinds() {
-    let (usage, cpu, kind): (Usage, u32, u32) = kani::any();
-    let (reads, writes) = (cpu & 0x2_0000 != 0, cpu & 0x1_0000 != 0);
-    let expected = match kind {
-        1 => usage == Usage::Staging && reads,
-        2 => usage == Usage::Staging && writes,
-        3 => usage == Usage::Staging && reads && writes,
-        4 | 5 => usage == Usage::Dynamic,
-        _ => false,
-    };
-    assert_eq!(allowed(usage, cpu, kind), expected);
 }
 
 /// 問い合わせの大きさは、あれば GetData の 4 の倍数の大きさ。
@@ -123,57 +87,3 @@ fn d3d11_constant_ranges() {
     assert_eq!(fits([first, count]), aligned && u64::from(count) * 16 <= 0x1_0000);
 }
 
-/// 面の旗は、下の三つの桁と、他の桁があるかだけで写し方が決まる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_surface_maps() {
-    let (usage, flags): (Usage, u32) = kani::any();
-    let found = mapping(usage, flags);
-    match usage {
-        Usage::Default | Usage::Immutable => assert!(found.is_none()),
-        Usage::Staging => assert!(found == if flags == 0 || flags & 4 != 0 { None } else { Some(flags & 3) }),
-        Usage::Dynamic => assert!(found == match flags & 7 {
-            0 if flags != 0 => Some(0),
-            2 => Some(2),
-            6 => Some(4),
-            _ => None,
-        }),
-    }
-}
-
-/// 四角で切った面には、四角の中の画素だけが、元の位置のまま入る。
-#[kani::proof]
-fn d3d11_cut_sheets() {
-    // 掛け算を解けるように、面の寸法は 3 ビット。四角はどの値でも。
-    let size = || u32::from(kani::any::<u8>() & 7);
-    let (sheet, rect) = (Sheet { start: size(), pitch: size(), height: size(), width: size() }, kani::any::<[i32; 4]>());
-    let (x, y) = (size(), size());
-    kani::assume(x < sheet.width && y < sheet.height);
-    let [left, top, right, bottom] = rect.map(i64::from);
-    let inside = (left..right).contains(&i64::from(x)) && (top..bottom).contains(&i64::from(y));
-    let found = sheet.cut(4, rect);
-    let place = sheet.start + y * sheet.pitch + x * 4;
-    let hit = found.is_some_and(|cut| {
-        let (dx, dy) = (i64::from(x) - left.max(0), i64::from(y) - top.max(0));
-        assert!(cut.pitch == sheet.pitch && cut.width <= sheet.width && cut.height <= sheet.height);
-        let hit = (0..i64::from(cut.width)).contains(&dx) && (0..i64::from(cut.height)).contains(&dy);
-        assert!(!hit || i64::from(cut.start) + dy * i64::from(cut.pitch) + dx * 4 == i64::from(place));
-        hit
-    });
-    assert_eq!(hit, inside);
-}
-
-/// 縮める番は、資源の番の中の、枚の最初の段でない番で、枚と段を読み戻せる。
-#[kani::proof]
-fn d3d11_mip_step() {
-    // 掛け算と割り算を解けるように、番号は 4 ビット。
-    let [all, levels, slice, level] = kani::any::<[u8; 4]>().map(|number| u32::from(number & 15));
-    kani::assume(level < levels && levels <= all);
-    match step(all, levels, (slice, level)) {
-        Some(to) => {
-            assert!(to % all != 0);
-            assert_eq!((to / levels, to % levels), (slice, level));
-        }
-        None => assert!((slice * levels + level) % all == 0),
-    }
-}

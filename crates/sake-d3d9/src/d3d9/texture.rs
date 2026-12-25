@@ -14,7 +14,7 @@ use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
 use super::object::counts::retain;
 use super::device::USAGE_RENDERTARGET;
 use super::image::{Extent, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
-use super::object::{Kind, Surface, give_child, new_object};
+use super::object::{Kind, Surface, VolumeLevel, give_child, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -23,6 +23,7 @@ use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::Dirty;
+use sake_d3d9_core::d3d9::surface::Cuboid;
 use sake_raster::geom::Rect;
 use sake::win::state;
 
@@ -47,6 +48,10 @@ const TYPE_TEXTURE: u32 = 3;
 const TYPE_CUBE: u32 = 5;
 /// D3DUSAGE_DEPTHSTENCIL。
 const USAGE_DEPTH: u32 = 2;
+/// D3DRTYPE_VOLUMETEXTURE。
+const TYPE_VOLUME: u32 = 4;
+/// D3DFMT_D16。
+const D16: u32 = 80;
 /// 立方体の面の領域の境。
 const FACE_ALIGN: u32 = 32;
 
@@ -59,6 +64,9 @@ pub(super) enum Form {
     /// IDirect3DCubeTexture9。
     #[save(2)]
     Cube,
+    /// IDirect3DVolumeTexture9。
+    #[save(3)]
+    Volume,
 }
 
 impl Form {
@@ -69,7 +77,7 @@ impl Form {
     #[flux_rs::spec(fn(Self) -> u32{v: v == 1 || v == 6})]
     pub(super) const fn faces(self) -> u32 {
         match self {
-            Form::Flat => 1,
+            Form::Flat | Form::Volume => 1,
             Form::Cube => 6,
         }
     }
@@ -141,6 +149,9 @@ pub(super) struct Texture {
     /// 初めの面の後の面の、[`Self::dirty`] と同じ記録。
     #[save(9, absent = Vec::new())]
     sides: Vec<Dirty<Rect<u32>>>,
+    /// 立体のテクスチャの、一番大きい段の書き換えた所。他の形は空。
+    #[save(10, absent = Dirty::none())]
+    boxes: Dirty<Cuboid>,
 }
 
 impl Texture {
@@ -154,7 +165,8 @@ impl Texture {
     fn new((device, memory): (u32, Option<Va>), Request { form, shape, .. }: Request, images: Vec<Image>) -> Self {
         let whole = || Dirty::all(shape.bounds());
         let levels = images.into_iter().map(|image| Level { image, surface: None }).collect();
-        Texture { device, memory, levels, dirty: whole(), lod: 0, filter: LINEAR, shown: Rc::default(), form, sides: (1..form.faces()).map(|_| whole()).collect() }
+        let boxes = if form == Form::Volume { Dirty::all(shape.whole()) } else { Dirty::none() };
+        Texture { device, memory, levels, dirty: whole(), lod: 0, filter: LINEAR, shown: Rc::default(), form, sides: (1..form.faces()).map(|_| whole()).collect(), boxes }
     }
 
     /// 場所 `place` の段の、[`Self::levels`] の中の番号。
@@ -224,6 +236,32 @@ impl Texture {
         std::iter::once(&self.dirty).chain(&self.sides).zip(0..).flat_map(|(kept, face)| kept.parts().iter().map(move |part| (face, *part))).collect()
     }
 
+    /// 立体の一番大きい段の直方体 `part` を汚す。
+    ///
+    /// # 契約
+    /// - 拒む: 段が無ければ `None`
+    /// - 後: `part` が書き換えた所に加わる @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, Cuboid) -> Option<()>)]
+    pub(super) fn soil_box(&mut self, part: Cuboid) -> Option<()> {
+        let bounds = self.image(Place::FIRST)?.shape.whole();
+        self.boxes.add(bounds, part);
+        Some(())
+    }
+
+    /// 立体の書き換えた所を取り出して、記録を空にする。
+    ///
+    /// # 契約
+    /// - 後: 足した順の直方体。記録に書き換えた所は無い @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self) -> Vec<Cuboid>)]
+    pub(super) fn take_boxes(&mut self) -> Vec<Cuboid> {
+        self.boxes.take()
+    }
+
     /// 全ての面の全ての段の中身。
     pub(super) fn images(&self) -> Vec<&Image> {
         self.levels.iter().map(|level| &level.image).collect()
@@ -245,13 +283,13 @@ impl Texture {
 
 /// CreateTexture と CreateCubeTexture の引数の形。
 #[derive(Clone, Copy, Debug)]
-struct Request {
+pub(super) struct Request {
     /// テクスチャの形。
-    form: Form,
+    pub(super) form: Form,
     /// 最も大きい段の形。
-    shape: Shape,
+    pub(super) shape: Shape,
     /// 求めた段の数 (0 は全て)。
-    levels: u32,
+    pub(super) levels: u32,
 }
 
 /// 作る段の形。拒む引数なら `None`。
@@ -265,8 +303,8 @@ struct Request {
 #[flux_rs::spec(fn(&str, Request) -> Result<Option<Vec<Shape>>, End>)]
 fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, End> {
     let shape = request.shape;
-    let chain = full_chain(shape.width, shape.height);
-    let sized = shape.width != 0 && shape.height != 0 && shape.width <= LARGEST && shape.height <= LARGEST;
+    let chain = full_chain(shape.width, shape.height).max(full_chain(shape.depth, 1));
+    let sized = [shape.width, shape.height, shape.depth].iter().all(|edge| (1..=LARGEST).contains(edge));
     let refused = matches!((shape.usage, shape.pool), (USAGE_DYNAMIC, POOL_MANAGED) | (USAGE_RENDERTARGET, POOL_MANAGED | POOL_SYSTEMMEM) | (DYNAMIC_TARGET, POOL_DEFAULT));
     // 自動で作る段は見えず、一段だけのテクスチャになる。
     let auto = shape.usage & USAGE_AUTOGEN != 0;
@@ -278,7 +316,13 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
     if request.form == Form::Cube && cube_refused {
         return Ok(None);
     }
-    if !matches!((shape.usage, shape.pool), (0, POOL_DEFAULT | POOL_MANAGED | POOL_SYSTEMMEM) | (USAGE_DYNAMIC | USAGE_RENDERTARGET | AUTOGEN_TARGET, POOL_DEFAULT) | (USAGE_DYNAMIC, POOL_SYSTEMMEM) | (USAGE_AUTOGEN, POOL_DEFAULT | POOL_MANAGED)) {
+    // 立体のテクスチャは、動的でない使い道を持たず、深度の形式と SCRATCH の後の置き場所も持たない (guest/d3d9volume.golden)。
+    let volume_refused = shape.format == 0 || shape.format == D16 || !matches!(shape.usage, 0 | USAGE_DYNAMIC) || shape.pool > POOL_SCRATCH;
+    if request.form == Form::Volume && volume_refused {
+        return Ok(None);
+    }
+    let scratch = request.form == Form::Volume && (shape.usage, shape.pool) == (0, POOL_SCRATCH);
+    if !scratch && !matches!((shape.usage, shape.pool), (0, POOL_DEFAULT | POOL_MANAGED | POOL_SYSTEMMEM) | (USAGE_DYNAMIC | USAGE_RENDERTARGET | AUTOGEN_TARGET, POOL_DEFAULT) | (USAGE_DYNAMIC, POOL_SYSTEMMEM) | (USAGE_AUTOGEN, POOL_DEFAULT | POOL_MANAGED)) {
         return Err(unsupported(api, D3d9Case::TextureUsage));
     }
     match super::adapter::texture_format(shape.format) {
@@ -298,7 +342,7 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
         return Err(unsupported(api, D3d9Case::TextureUsage));
     }
     let levels = if request.levels == 0 { most } else { request.levels };
-    Ok(Some((0..levels).map(|level| Shape { width: level_size(shape.width, level), height: level_size(shape.height, level), ..shape }).collect()))
+    Ok(Some((0..levels).map(|level| Shape { width: level_size(shape.width, level), height: level_size(shape.height, level), depth: level_size(shape.depth, level), ..shape }).collect()))
 }
 
 /// 一つの領域に置く全ての段の、領域の先頭からのバイト数と、領域のバイト数。
@@ -333,7 +377,8 @@ fn starts(form: Form, sizes: &[u32]) -> Option<(Vec<u32>, u32)> {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, Form, &[Shape]) -> Result<(Option<Va>, Vec<Image>), End>)]
 fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, form: Form, shapes: &[Shape]) -> Result<(Option<Va>, Vec<Image>), End> {
     let all = (0..form.faces()).flat_map(|_| shapes);
-    let hidden = shapes.iter().any(|shape| matches!((shape.usage, shape.pool), (0 | USAGE_RENDERTARGET | USAGE_AUTOGEN | AUTOGEN_TARGET, POOL_DEFAULT)));
+    // 立体の段は、Lock できなくても UpdateTexture が写す先なので、ゲストのメモリに置く。
+    let hidden = form != Form::Volume && shapes.iter().any(|shape| matches!((shape.usage, shape.pool), (0 | USAGE_RENDERTARGET | USAGE_AUTOGEN | AUTOGEN_TARGET, POOL_DEFAULT)));
     if hidden {
         return Ok((None, all.map(|shape| Image::hosted(*shape)).collect::<Result<_, End>>()?));
     }
@@ -357,7 +402,7 @@ fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, form: Form, shapes: &[Shape]) -> Re
 ///
 /// 篩型で絞らない: 引数はどの値でも (測っていない値は拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Request, [u32; 2]) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, request: Request, [out, shared]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn create(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, request: Request, [out, shared]: [u32; 2]) -> Result<Reply, End> {
     ctx.dll().device(api, this)?;
     if shared != 0 {
         return Err(unsupported(api, D3d9Case::SharedHandle));
@@ -381,7 +426,7 @@ fn create(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, request: Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, levels, usage, format, pool, out, shared): (ComObject, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
-    let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: width.0, height: height.0 };
+    let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: width.0, height: height.0, depth: 1 };
     create(ctx, "IDirect3DDevice9::CreateTexture", this.0, Request { form: Form::Flat, shape, levels: levels.0 }, [out.get(), shared.get()])
 }
 
@@ -396,7 +441,7 @@ pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, edge, levels, usage, format, pool, out, shared): (ComObject, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
-    let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: edge.0, height: edge.0 };
+    let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: edge.0, height: edge.0, depth: 1 };
     create(ctx, "IDirect3DDevice9::CreateCubeTexture", this.0, Request { form: Form::Cube, shape, levels: levels.0 }, [out.get(), shared.get()])
 }
 
@@ -404,7 +449,7 @@ pub(super) fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, edge, leve
 ///
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
-/// - 後: D3DRTYPE_TEXTURE か、立方体なら D3DRTYPE_CUBETEXTURE @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows)
+/// - 後: 形の D3DRESOURCETYPE @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9cube::the_default_host_matches_windows) @test(sake::guests d3d9volume::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -414,6 +459,7 @@ pub(super) fn texture_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -
     Ok(Reply::Return(match ctx.dll().texture("IDirect3DBaseTexture9::GetType", this.0)?.form {
         Form::Flat => TYPE_TEXTURE,
         Form::Cube => TYPE_CUBE,
+        Form::Volume => TYPE_VOLUME,
     }))
 }
 
@@ -444,10 +490,22 @@ pub(super) fn get_level_count(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_level_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::GetLevelDesc";
-    let Some(desc) = ctx.dll().texture(API, this.0)?.image(Place::of(0, level.0)).map(Image::desc) else {
+    let texture = ctx.dll().texture(API, this.0)?;
+    let (form, image) = (texture.form, texture.image(Place::of(0, level.0)));
+    let Some(image) = image else {
         return Ok(Reply::Return(INVALIDCALL));
     };
-    Ok(put_or_raise(ctx, out.get(), &desc)?.err().unwrap_or(Reply::Return(D3D_OK)))
+    let written = match form {
+        Form::Flat | Form::Cube => {
+            let desc = image.desc();
+            put_or_raise(ctx, out.get(), &desc)?
+        }
+        Form::Volume => {
+            let desc = image.shape.volume_desc();
+            put_or_raise(ctx, out.get(), &desc)?
+        }
+    };
+    Ok(written.err().unwrap_or(Reply::Return(D3D_OK)))
 }
 
 /// 場所 `place` の段の面を `out` に書く。同じ段はいつも同じ面で、面の参照はテクスチャの参照。
@@ -471,7 +529,11 @@ pub(super) fn give_level(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u
     let surface = if let Some(surface) = known {
         surface
     } else {
-        let made = new_object(ctx, 0, Kind::Surface(Surface::Level { texture: this, level: place.level, face: place.face }))?;
+        let kind = match ctx.dll().texture(api, this)?.form {
+            Form::Flat | Form::Cube => Kind::Surface(Surface::Level { texture: this, level: place.level, face: place.face }),
+            Form::Volume => Kind::Volume(VolumeLevel { texture: this, level: place.level }),
+        };
+        let made = new_object(ctx, 0, kind)?;
         let texture = ctx.dll_mut().texture_mut(api, this)?;
         if let Some(level) = texture.index(place).and_then(|index| texture.levels.get_mut(index)) {
             level.surface = Some(made);

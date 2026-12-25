@@ -70,7 +70,7 @@ mod arm64 {
 
     /// 記録の中の一つの実行の形。
     fn entry(limit: usize, name: &str, identity: Identity, end: &str, out: &[u8], err: &[u8]) -> String {
-        let Identity { user, group, process, parent } = identity;
+        let Identity { user, group, process, parent, .. } = identity;
         format!("case {name}\nidentity {user} {group} {process} {parent}\nend {end}\nout {}\nerr {}\n", shown(out, limit), shown(err, limit))
     }
 
@@ -112,7 +112,7 @@ mod arm64 {
     #[test]
     fn arm64_processes_behave_like_the_i386_ones() {
         for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "exec", "held", "borrowed", "piped", "broken", "sleepers", "timed", "devices"] {
-            let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+            let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
             let (end, out, err) = sake(&case("process", guests::PROCESS, &[scene], &[]), identity);
             let mut host = FakeHost::new(Behavior::default());
             let path = c"/tmp/sake-arm64/process";
@@ -259,7 +259,7 @@ mod arm64 {
             let name = lines.next().and_then(|line| line.strip_prefix("case ")).unwrap();
             let identity: Vec<u32> = lines.next().and_then(|line| line.strip_prefix("identity ")).unwrap().split(' ').map(|text| text.parse().unwrap()).collect();
             let [user, group, process, parent] = identity[..] else { panic!("識別が四つでない: {name}") };
-            (name, Identity { user, group, process, parent }, block)
+            (name, Identity { user, group, process, parent, process_group: parent, session: parent }, block)
         }).collect()
     }
 
@@ -294,7 +294,7 @@ mod arm64 {
     /// 出力は参照実行器と同じ (参照実行器の答えは Linux の記録と同じ)。
     #[test]
     fn translated_arm64_programs_end_as_the_reference() {
-        let identity = Identity { user: 1000, group: 1000, process: 7, parent: 1 };
+        let identity = Identity { user: 1000, group: 1000, process: 7, parent: 1, process_group: 1, session: 1 };
         let mut runs = [translated(0), translated(Profile::OPTIMIZING.translate_after)];
         for case in cases() {
             let expected = on(&mut Reference, &case, identity);

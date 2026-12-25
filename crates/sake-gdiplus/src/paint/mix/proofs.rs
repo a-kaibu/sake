@@ -1,7 +1,7 @@
 //! 色を重ねる式の、全ての値についての性質。
 
 use super::{Deep, deep, laid_carrying, laid_over, scaled};
-use crate::image::format::PixelFormat;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 
 /// 描ける並びはどれも、画素の大きさのとおりの持ち方で混ぜる。
 #[kani::proof]
