@@ -58,9 +58,14 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                     }
                 }
             }
+            Param::Inactive(hwnd) => {
+                let minimized = if ctx.dll().iconics.minimized(hwnd) { ACTIVATE_MINIMIZED } else { 0 };
+                Arg::Value(crate::input::WA_INACTIVE | minimized)
+            }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                Arg::Block(crate::frame::min_max(ctx.dll().desktop.screen(), crate::frame::window_insets(API, crate::frame::era(API, ctx.core())?, window)?))
+                let insets = if ctx.dll().iconics.minimized(hwnd) { crate::frame::restored_insets } else { crate::frame::window_insets };
+                Arg::Block(crate::frame::min_max(ctx.dll().desktop.screen(), insets(API, crate::frame::era(API, ctx.core())?, window)?))
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -150,6 +155,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
     Ok(Some(Reply::Call(Callback { target, args, then: UserThen::Sequence.then() })))
 }
 
+/// WM_ACTIVATE の wParam の、最小化したウィンドウの印 (Windows 実機 guest/minimize.golden)。
+const ACTIVATE_MINIMIZED: u32 = 0x0020_0000;
 /// NCCALCSIZE_PARAMS の lppos の位置 (三つの RECT の後)。
 const CALC_POS: usize = 48;
 

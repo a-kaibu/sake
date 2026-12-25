@@ -93,6 +93,8 @@ const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 const HTNOWHERE: u32 = 0;
 /// SIZE_RESTORED。
 pub(super) const SIZE_RESTORED: u32 = 0;
+/// SIZE_MINIMIZED。
+const SIZE_MINIMIZED: u32 = 1;
 /// WM_STYLECHANGING・WM_STYLECHANGED。
 pub(super) const WM_STYLECHANGING: u32 = 0x007C;
 /// WM_NOTIFYFORMAT と、問う lParam NF_QUERY、答え NFR_ANSI。
@@ -183,7 +185,9 @@ fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -
     if !changing_sizes(flags, style) {
         return Ok(Reply::Return(0));
     }
-    seq::run(ctx, at.thread, vec![Step::Send(Send { hwnd: handle, message: WM_GETMINMAXINFO, wparam: Param::Value(0), lparam: Param::MinMax(handle), check: Check::Track(handle) })], Done::Value(0))
+    // 最小化するウィンドウも WM_GETMINMAXINFO を受けるが、長方形は追う大きさの範囲に収めない (guest/minimize.golden)。
+    let check = if ctx.dll().iconics.minimized(handle) { Check::Nothing } else { Check::Track(handle) };
+    seq::run(ctx, at.thread, vec![Step::Send(Send { hwnd: handle, message: WM_GETMINMAXINFO, wparam: Param::Value(0), lparam: Param::MinMax(handle), check })], Done::Value(0))
 }
 
 /// WM_NCCREATE の既定の処理: CREATESTRUCTA (`lparam`) の題名を覚える。
@@ -236,6 +240,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lpara
 /// クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
 /// 変われば WM_MOVE (クライアントの左上の画面の座標。子は親のクライアントの座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
 /// 付け外しした SetMenu)。位置だけなら WM_MOVE だけ (guest/swpmenu.golden・flatsb.golden)。
+/// 最小化したウィンドウの WM_SIZE は SIZE_MINIMIZED (guest/minimize.golden)。
 ///
 /// # 契約
 /// - 拒む: 送る列を始められなければ `End`
@@ -252,7 +257,8 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, cl
         Err(raise) => return Ok(raise),
     };
     let (width, height) = client_rect.size();
-    let size = Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF));
+    let kind = if ctx.dll().iconics.minimized(handle) { SIZE_MINIMIZED } else { SIZE_RESTORED };
+    let size = Send::values(handle, WM_SIZE, kind, (height & 0xFFFF) << 16 | (width & 0xFFFF));
     let family = ctx.dll().window(handle.0).ok_or(state("位置の変わったウィンドウが無い"))?.family;
     let corner = super::family::relative(ctx.dll(), family, client_rect).ok_or(state("子の親が無い"))?;
     let origin = Send::values(handle, WM_MOVE, 0, point_lparam(corner));
@@ -309,6 +315,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // 大きさの変わりうる (SWP_NOSIZE の無い) 重なるウィンドウには WM_GETMINMAXINFO を送り、答えの範囲に移す先の
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
         WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam.0),
+        super::iconic::WM_QUERYOPEN => Ok(Reply::Return(TRUE)),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),
         WM_NCPAINT if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible() && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam.0),
         WM_ACTIVATE if wparam.0 & 0xFFFF != 0 => {
@@ -529,6 +536,15 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
         return Err(unsupported(api, User32Case::NcCalcSizeOtherWparam));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
+    // 最小化したウィンドウのクライアントは、左上の空の長方形 (guest/minimize.golden)。
+    if ctx.dll().iconics.minimized(hwnd) {
+        let rect = match ctx.read_or_raise::<super::Rect>(Va::new(lparam))? {
+            Ok(rect) => rect,
+            Err(reply) => return Ok(reply),
+        };
+        let at = ctx.at();
+        return super::frame::write_rect(ctx, at, lparam, Rect { right: rect.left, bottom: rect.top, ..rect }, 0);
+    }
     // 項目の無いメニューのウィンドウには、メニューの行が無い (Windows 実機 guest/vclform.golden の nccreate.setmenu.empty)。
     // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden。枠を変える間の wParam 1 は guest/richview.golden)。
     let insets = if matches!(window.family, super::Family::Child { .. }) {
