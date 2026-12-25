@@ -10,7 +10,7 @@ use super::super::Device7 as Device7State;
 use sake_raster::soft3d::clip::ClipVertex;
 use sake_raster::soft3d::light::{Bare, Camera, Light, Material, OtherKind, Rig, Source, Sources};
 use sake_raster::soft3d::vertex::Vertex;
-use super::figures::{Figures, Reading};
+use sake_ddraw_core::figures::{Figures, Reading};
 use super::render::{Drawing, render};
 use super::{any_device7, device7, device7_mut};
 use sake::end::End;

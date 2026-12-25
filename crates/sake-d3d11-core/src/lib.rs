@@ -7,16 +7,25 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod clear;
+pub mod copy;
 pub mod describe;
+pub mod device;
 pub mod draw;
 pub mod dxbc;
+pub mod features;
 pub mod formats;
 #[cfg(test)]
 mod inputs;
 pub mod layout;
+pub mod map;
+pub mod mips;
 #[cfg(kani)]
 mod proofs;
+pub mod query;
+pub mod raster;
 pub mod resource;
 pub mod states;
 pub mod unit;
+pub mod vertices;
 pub mod view;
