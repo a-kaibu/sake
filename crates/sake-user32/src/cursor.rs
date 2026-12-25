@@ -11,7 +11,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use super::class::icon::Usage;
 use sake::win::abi::{self, Guest};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 

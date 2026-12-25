@@ -37,7 +37,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use core::num::NonZeroU32;
 
 pub use self::bar::Bar;

@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod host {
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
 
     use kome::{HostError, InstanceId};
     use proptest::prelude::*;

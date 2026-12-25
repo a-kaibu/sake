@@ -1,6 +1,6 @@
 //! DLL の export の名前を並べた golden (guest/exports*.golden の後から測ったもの) の形を読む。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 /// 行の並び `golden` の、見出しの行 (DLL か始めと終わり) ごとの、違う名前の数と名前の行の数。
 pub fn counted(golden: &[u8]) -> Result<Vec<(&str, usize, usize)>, String> {

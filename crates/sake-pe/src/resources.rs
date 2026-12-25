@@ -6,7 +6,7 @@
 //! ディレクトリの先頭からのバイト数。三段目の項目は葉、それより上は次の段のディレクトリでなければならない。
 
 use sake_save::Save;
-use std::collections::{BTreeMap, btree_map};
+use sake_ordered::{BTreeMap};
 
 use super::{Defect, PeError, u16_at, u32_at};
 use sake_mem::guest::host_len;
@@ -108,7 +108,7 @@ impl Resources {
     /// - 後: (種類、名前) の順の全ての資源 @test(every_guest_image_reads_the_same_as_object)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    pub fn all(&self) -> btree_map::Iter<'_, (Key, Key), Vec<Data>> {
+    pub fn all(&self) -> sake_ordered::Iter<'_, (Key, Key), Vec<Data>> {
         self.entries.iter()
     }
 }

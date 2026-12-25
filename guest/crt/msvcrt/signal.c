@@ -150,7 +150,7 @@ static void write_message(int number) {
         CrtUnsupported("_amsg_exit", "コンソールでないアプリケーションの実行時のエラーの窓");
         return;
     }
-    WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, strlen(text), &written, NULL);
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, (DWORD)strlen(text), &written, NULL);
 }
 
 /* Windows の msvcrt の abort は文を書かない (guest/abort.stderr は空)。 */

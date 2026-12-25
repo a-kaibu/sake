@@ -16,6 +16,7 @@ sake-save.workspace = true
 sake-x64.workspace = true
 
 [dev-dependencies]
+sake-ordered.workspace = true
 object.workspace = true
 proptest.workspace = true
 sake-harness.workspace = true

@@ -67,6 +67,9 @@ impl Linked {
     /// 篩型で絞らない: 番地はどの値でも (書けなければ拒む)
     pub(crate) fn apply<R: Region, S: Store>(&self, memory: &mut ProcessMemory<'_, R>, files: &mut Files<S>, image: &Image<'_>, contents: &Contents<'_>, arguments: u64) -> Result<(Registers, u64), End> {
         memory.library(LIBRARY, &self.library.code)?;
+        if memory.copy_out(files, LIBRARY.saturating_add(len64(libsystem::PAGE)), &self.library.data)? < self.library.data.len() {
+            return Err(outside(Linkage::Unwritable));
+        }
         for write in &self.writes {
             let bytes = write.value.to_le_bytes();
             if memory.copy_out(files, write.at, &bytes)? < bytes.len() {

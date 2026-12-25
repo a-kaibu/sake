@@ -10,6 +10,10 @@ sake::cases! {
         ExtractIconNone = "アイコンの組の無い実行ファイルの ExtractIconA",
         FolderFlags = "測った旗 (CREATE) と道筋の種類 (0 から 2) でないフォルダーの問い合わせ",
         FolderToken = "NULL でないトークンのフォルダーの問い合わせ",
+        FileOperationFlags = "窓を出す (NOCONFIRMATION・NOCONFIRMMKDIR・NOERRORUI の揃わない) か、測っていない旗の SHFileOperation",
+        FileOperationShape = "測っていない形の元と行き先の SHFileOperation",
+        FileOperationRefused = "ファイルの操作が断られた SHFileOperation (Windows で測っていない)",
+        UnreadableFileOperation = "読めない SHFILEOPSTRUCT",
         ForeignItemList = "sake が作っていない ITEMIDLIST",
         HeapExhausted = "答えのブロックを取れないヒープ",
         IconHandlesExhausted = "尽きたアイコンのハンドル",
@@ -30,6 +34,7 @@ sake::cases! {
         UnreadableIconFile = "読めないか 260 バイトを超えるファイルの名前",
         UnreadableItemList = "読めない ITEMIDLIST",
         UnwritableBuffer = "書けない入れ物",
+        UnwritableFileOperation = "書けない SHFILEOPSTRUCT",
         UnwritableFileInfo = "書けない SHFILEINFOA",
         UnwritableOut = "書けない出力先",
     }
