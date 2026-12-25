@@ -199,7 +199,7 @@ pub const S_OK: u32 = 0;
 /// CLASS_E_NOAGGREGATION: 集約できないクラス。
 pub const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 /// S_FALSE。
-pub(in crate::win) const S_FALSE: u32 = 1;
+pub const S_FALSE: u32 = 1;
 
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
 #[derive(Debug)]
@@ -244,7 +244,7 @@ impl<T: Copy> Counted<T> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T) -> Result<(), End>)]
-    pub(in crate::win) fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
+    pub fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
         let (_, old) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         *old = value;
         Ok(())

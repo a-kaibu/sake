@@ -1,4 +1,4 @@
-//! 計算の試験 (crates/sake-image) と部品の表 (crates/sake/build/wic.rs) が読む、Windows 実機の測定 (guest/wicorder.golden と
+//! 計算の試験 (crates/sake-image) と部品の表 (crates/sake-windowscodecs/build/wic.rs) が読む、Windows 実機の測定 (guest/wicorder.golden と
 //! guest/wiccomponents.golden) の形を確かめる。
 
 use sake_testkit::{WICCOMPONENTS_GOLDEN, WICORDER_GOLDEN};

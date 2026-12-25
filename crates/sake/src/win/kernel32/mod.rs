@@ -44,7 +44,7 @@ mod lock;
 pub(in crate::win) mod notice;
 pub(super) mod lstr;
 mod machine;
-pub(in crate::win) mod mapping;
+pub mod mapping;
 mod relocate;
 mod marks;
 mod volume;

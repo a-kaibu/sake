@@ -15,7 +15,7 @@
 
 use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, identifiers, numbered, put_subjects, put_tables, types};
 use sake_tablegen::{Lines, table};
-use crate::indexed::hex;
+use sake_tablegen::hex;
 
 /// guest/d3d8caps.c の `display` の形式。
 const DISPLAY: [u32; 7] = [22, 21, 23, 24, 25, 26, 20];

@@ -563,7 +563,20 @@ dependencies = [
  "sake-dsound",
  "sake-gdiplus",
  "sake-shlwapi",
+ "sake-windowscodecs",
  "sha2",
+]
+
+[[package]]
+name = "sake-windowscodecs"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-image",
+ "sake-num",
+ "sake-tablegen",
 ]
 
 [[package]]

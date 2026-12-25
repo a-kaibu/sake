@@ -2,7 +2,8 @@
 //! (guest/wizfont.ja-golden) と、ビットマップの書体 "MS Sans Serif" の寸法 (guest/wiztext.ja-golden) と、その書体が借りる記号とかなの幅 (guest/linkdraw.ja-golden)。
 
 use sake_tablegen::{debug_table, u32_table};
-use crate::indexed::{MARK, hex, value_error};
+use crate::indexed::{MARK, value_error};
+use sake_tablegen::hex;
 
 /// `name=VALUE` の欄の値 (行は空白で分けた欄の並び)。
 fn field(line: &str, name: &str) -> Result<u32, String> {

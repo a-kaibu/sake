@@ -93,7 +93,7 @@ leaves! {
         Shlwapi = shlwapi: sake_shlwapi;
         Usp10 = usp10: sake::win::usp10;
         Uxtheme = uxtheme: sake::win::uxtheme;
-        Windowscodecs = windowscodecs: sake::win::windowscodecs;
+        Windowscodecs = windowscodecs: sake_windowscodecs;
         Winhttp = winhttp: sake::win::winhttp;
         X3daudio1_7 = x3daudio1_7: sake::win::x3daudio1_7;
         Xinput1_4 = xinput1_4: sake::win::xinput1_4;

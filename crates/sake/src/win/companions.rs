@@ -388,7 +388,7 @@ impl Deeds {
     /// # 契約
     /// - 後: `deed` をしたことになり、他は変わらない @kani(companion_deeds)
     /// - 変える: self
-    pub(in crate::win) const fn mark(&mut self, deed: Deed) {
+    pub const fn mark(&mut self, deed: Deed) {
         self.join(Deeds::of(deed));
     }
 
@@ -428,7 +428,7 @@ impl Deeds {
     /// - 後: 工場を作っていて、`named` でなく、windowscodecs に頼る DLL を読み込んでもいないときだけ真で、工場と GIF のデコーダーをしていないことに
     ///   なる。他は変わらない @kani(companion_codecs) @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests wicthread::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) const fn unload_codecs(&mut self, named: bool) -> bool {
+    pub const fn unload_codecs(&mut self, named: bool) -> bool {
         let held = named || self.done(Deed::ImagingExtension) || self.done(Deed::ImagingPhoto) || self.done(Deed::ImagingInk);
         let leaves = self.done(Deed::ImagingClass) && !held;
         if leaves {
@@ -450,7 +450,8 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: 覚えていれば真 @kani(companion_deeds)
-    pub(in crate::win) const fn done(self, deed: Deed) -> bool {
+    #[must_use]
+    pub const fn done(self, deed: Deed) -> bool {
         self.0 & deed.bit() != 0
     }
 }
@@ -536,7 +537,8 @@ impl Windows {
     /// - 後: [`Windows::table_loaded`] か [`Windows::companion`] なら真 @test(sake::guests dwmods::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    pub(in crate::win) fn table_present(&self, stem: &str) -> bool {
+    #[must_use]
+    pub fn table_present(&self, stem: &str) -> bool {
         self.table_loaded(stem) || self.companion(stem)
     }
 

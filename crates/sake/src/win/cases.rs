@@ -56,7 +56,6 @@ pub use super::d2d1::cases::D2d1Case;
 pub use super::dinput8::cases::Dinput8Case;
 pub use super::opengl32::cases::Opengl32Case;
 pub use super::quartz::cases::QuartzCase;
-pub use super::windowscodecs::cases::WindowscodecsCase;
 pub use super::dwrite::cases::DwriteCase;
 pub use super::win16::cases::Win16Case;
 

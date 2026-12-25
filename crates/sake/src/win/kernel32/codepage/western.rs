@@ -33,7 +33,8 @@ include!(concat!(env!("OUT_DIR"), "/bestfit_table.rs"));
 /// - 後: ASCII はそのまま、他は測ったバイト、測って `?` だったものは `?` (guest/bestfit.golden) @test(western_fit_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows) @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(crate) fn western_fit(unit: u16) -> u8 {
+#[must_use]
+pub fn western_fit(unit: u16) -> u8 {
     match u8::try_from(unit) {
         Ok(byte) if byte.is_ascii() => byte,
         _ => WESTERN_BEST_FIT.binary_search_by_key(&unit, |(wide, _)| *wide).ok().and_then(|at| WESTERN_BEST_FIT.get(at)).map_or(b'?', |(_, byte)| *byte),

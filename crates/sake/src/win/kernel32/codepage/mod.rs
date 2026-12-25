@@ -33,8 +33,8 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
 pub(crate) use self::oem437::oem437_unit;
-pub(in crate::win) use self::western::{western, western_fit};
-pub use self::western::western_unit;
+pub(in crate::win) use self::western::western;
+pub use self::western::{western_fit, western_unit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 

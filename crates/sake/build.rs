@@ -91,8 +91,6 @@ mod joined;
 mod spi;
 #[path = "build/wizfont.rs"]
 mod wizfont;
-#[path = "build/wic.rs"]
-mod wic;
 #[path = "build/stretch.rs"]
 mod stretch;
 #[path = "build/ucd.rs"]
@@ -277,6 +275,5 @@ fn main() -> Done {
     emit(out, &guest.join("mixer.golden"), "mixer_table.rs", mixer::generate)?;
     emit(out, &guest.join("dxsound.golden"), "acm_table.rs", acm::generate)?;
     pair(guest, out, ["shelldlg.ja-golden", "shelllink.golden"], "shell_font_table.rs", shellfont::fonts)?;
-    pair(guest, out, ["wicinfo.golden", "wiccomponents.golden"], "wic_table.rs", wic::components)?;
     write(out, "joined_table.rs", &joined::generate()?)
 }

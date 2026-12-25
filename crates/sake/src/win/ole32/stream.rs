@@ -64,9 +64,9 @@ const STGTY_STREAM: u32 = 2;
 const STATSTG: usize = 72;
 
 /// IID_IStream
-pub(in crate::win) const IID_ISTREAM: [u8; 16] = guid(0x0000_000C, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+pub const IID_ISTREAM: [u8; 16] = guid(0x0000_000C, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 /// IID_ISequentialStream
-pub(in crate::win) const IID_ISEQUENTIAL_STREAM: [u8; 16] = guid(0x0C73_3A30, 0x2A1C, 0x11CE, [0xAD, 0xE5, 0x00, 0xAA, 0x00, 0x44, 0x77, 0x3D]);
+pub const IID_ISEQUENTIAL_STREAM: [u8; 16] = guid(0x0C73_3A30, 0x2A1C, 0x11CE, [0xAD, 0xE5, 0x00, 0xAA, 0x00, 0x44, 0x77, 0x3D]);
 /// IID_IMarshal
 const IID_IMARSHAL: [u8; 16] = guid(0x0000_0003, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 /// IID_IAgileObject
@@ -393,7 +393,8 @@ fn unlock_region(ctx: &mut Ctx<'_, '_, Ole32>, (this, ..): (ComObject, Offset, O
 /// - 後: 種類が STGTY_STREAM、大きさが `size`、名前・時刻・旗・CLSID は全て 0 @kani(ole_stream_status) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (並べるだけ)
-pub(in crate::win) const fn status(size: u32) -> [u8; STATSTG] {
+#[must_use]
+pub const fn status(size: u32) -> [u8; STATSTG] {
     let [k0, k1, k2, k3] = STGTY_STREAM.to_le_bytes();
     let [s0, s1, s2, s3] = size.to_le_bytes();
     let mut out = [0; STATSTG];

@@ -7,7 +7,7 @@
 //! - 大きさの `row`: 太さ 400 の lfHeight の値 asked と、同じ画素になる MS UI Gothic の em の画素の数 size。太さ 700 も同じ大きさ。
 
 use sake_tablegen::{Lines, table};
-use crate::indexed::hex;
+use sake_tablegen::hex;
 
 /// 行 `line` の欄 `name` の字句。
 fn field<'a>(line: &'a str, name: &str) -> Result<&'a str, String> {

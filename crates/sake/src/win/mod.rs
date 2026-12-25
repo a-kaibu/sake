@@ -106,7 +106,6 @@ mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 pub mod user32;
 mod userland;
-pub mod windowscodecs;
 pub mod winmm;
 pub(crate) mod win16;
 mod win64;
@@ -300,7 +299,7 @@ pub struct Core {
     /// このプロセスが字の並びを測ったか。
     pub(in crate::win) texts: gdi32::text::extent::Measured,
     /// した、DLL を読み込む動作。
-    pub(in crate::win) deeds: companions::Deeds,
+    pub deeds: companions::Deeds,
     /// 実行に入れた葉の DLL の一覧。
     pub(in crate::win) leaves: leaf::Shelf,
 }

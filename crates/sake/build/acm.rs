@@ -8,7 +8,7 @@
 //! - `  tag 0x00000000 E I,T,B,S,C NAME`: その駆動部の I 番目の形式。
 
 use sake_tablegen::{Lines, table};
-use crate::indexed::hex;
+use sake_tablegen::hex;
 
 /// 測った文字列のバイト。
 fn bytes(text: &str) -> Result<Vec<u8>, String> {
