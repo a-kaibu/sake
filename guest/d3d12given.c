@@ -30,14 +30,15 @@ static void *adapters[2];
 static DWORD luids[2][2];
 
 /* ゲストの書いたアダプター。 */
-enum { HONEST, REFUSES, SILENT, ELSEWHERE, DELEGATES, MODES };
+enum { HONEST, REFUSES, SILENT, ELSEWHERE, DELEGATES, ALTERNATES, MODES };
 typedef struct FAKE {
     void *const *table;
-    /* 照会に答えるもの (DELEGATES だけ自分と別)。 */
+    /* 照会に答えるもの (DELEGATES と ALTERNATES だけ自分と別)。 */
     struct FAKE *answering;
     void *real;
     DWORD refs;
     DWORD mode;
+    DWORD turn;
 } FAKE;
 
 static void called(const FAKE *self, const char *name) {
@@ -62,8 +63,11 @@ static HRESULT WINAPI fake_query(FAKE *self, const GUID *iid, void **found) {
         *found = NULL;
         return (HRESULT)0x80004002u;
     }
-    self->answering->refs++;
-    *found = self->answering;
+    /* ALTERNATES は、自分と別のものを代わる代わる答える。 */
+    self->turn = self->mode == ALTERNATES && self->turn == 0;
+    self = self->turn ? self : self->answering;
+    self->refs++;
+    *found = self;
     return 0;
 }
 
@@ -263,16 +267,16 @@ static void both(void) {
 }
 
 static void written(void) {
-    static const char *const names[] = {"honest", "refuses", "silent", "elsewhere", "delegates"};
+    static const char *const names[] = {"honest", "refuses", "silent", "elsewhere", "delegates", "alternates"};
     DWORD index, mode;
     for (index = 0; index < 2; index++) {
         for (mode = 0; mode < MODES; mode++) {
-            FAKE fake = {FAKE_TABLE, NULL, NULL, 1, 0}, behind = {FAKE_TABLE, NULL, NULL, 1, 0};
+            FAKE fake = {FAKE_TABLE, NULL, NULL, 1, 0, 0}, behind = {FAKE_TABLE, NULL, NULL, 1, 0, 0};
             void *device;
             fake.real = behind.real = adapters[index];
             fake.mode = behind.mode = mode;
             behind.answering = &behind;
-            fake.answering = mode == DELEGATES ? &behind : &fake;
+            fake.answering = mode >= DELEGATES ? &behind : &fake;
             put("fake.");
             put(names[mode]);
             field(" index=", index);

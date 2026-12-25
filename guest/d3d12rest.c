@@ -4,9 +4,11 @@
  * 例外を起こすかもしれない呼び出しは guard.h の中で行い、例外の番号を書く。
  */
 #include "d3d12.h"
+#include "dxgi.h"
 #include "guard.h"
 
-static const GUID IID_UNKNOWN = {0, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
+IMPORT DWORD WINAPI CreateDXGIFactory1(const IID *iid, void **out);
+
 static const GUID IID_NOBODY = {0x12345678, 1, 2, {3, 4, 5, 6, 7, 8, 9, 10}};
 static const GUID IID_DEVICE = {0x189819F1, 0x1DB6, 0x4B57, {0xBE, 0x54, 0x18, 0x21, 0x33, 0x9B, 0x85, 0xF7}};
 /* 実験の機能: TiledResourceTier4 (WARP で入れられる), ShaderModels */
@@ -30,14 +32,14 @@ static const GUID READERS[2] = {
 };
 
 /* guard.h の中で行う呼び出し。 */
-static DWORD count, feature;
+static DWORD many, feature;
 static void *configs, *object;
 static DWORD *sizes;
 static const GUID *wanted;
 static HRESULT told;
 
 static void enables(void) {
-    told = D3D12EnableExperimentalFeatures(count, &FEATURES[feature], configs, sizes);
+    told = D3D12EnableExperimentalFeatures(many, &FEATURES[feature], configs, sizes);
 }
 
 static void asks(void) {
@@ -65,22 +67,21 @@ static void guarded(const char *name, DWORD index, void (*body)(void)) {
 static void configured(const char *name) {
     static DWORD value[4] = {1, 0, 0, 0};
     static DWORD lengths[3][2] = {{0, 0}, {4, 0}, {4, 4}};
-    DWORD i, first, many;
+    DWORD i, first;
     for (many = 1; many < 3; many++) {
         for (first = 0; first < 2; first++) {
             if (many + first > 2) {
                 continue;
             }
             for (i = 0; i < 8; i++) {
-                count = many;
-                feature = first;
+                    feature = first;
                 configs = i % 2 == 0 ? NULL : value;
                 sizes = i / 2 == 0 ? NULL : lengths[i / 2 - 1];
                 guarded(name, (many << 8) | (first << 4) | i, enables);
             }
         }
     }
-    count = 0;
+    many = 0;
     configs = value;
     sizes = lengths[1];
     guarded(name, 0, enables);
@@ -168,7 +169,7 @@ static void switched(void) {
     configs = NULL;
     sizes = NULL;
     for (i = 0; i < 6 && held != NULL; i++) {
-        count = steps[i] >> 8;
+        many = steps[i] >> 8;
         feature = (steps[i] >> 4) & 1;
         guarded("switch", i, enables);
         removed("switch", held);
@@ -187,9 +188,73 @@ static void switched(void) {
         removed("later", held);
         line("later.left", release(held));
     }
-    count = 1;
+    many = 1;
     feature = 0;
     guarded("later", 0, enables);
+}
+
+static void *given(const char *name, DWORD index, void *adapter, DWORD level, const GUID *iid, BOOL wants) {
+    void *made = UNSET;
+    HRESULT hr;
+    DWORD last;
+    SetLastError(1234);
+    hr = D3D12CreateDevice(adapter, level, iid, wants ? &made : NULL);
+    last = GetLastError();
+    put(name);
+    put(".");
+    put_hex(index);
+    field("=", (DWORD)hr);
+    field(" out=", shown(made));
+    field(" last=", last);
+    put("\r\n");
+    return shown(made) == 1 ? made : NULL;
+}
+
+/* 二つのアダプターの装置がある間に切り替えた後の作成。 */
+static void across(void) {
+    void *factory = NULL, *adapters[2] = {NULL, NULL}, *held[2], *again;
+    DWORD i;
+    line("factory", CreateDXGIFactory1(&IID_DXGI_FACTORY1, &factory));
+    for (i = 0; i < 2; i++) {
+        line("adapter", SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapters[i]));
+        held[i] = given("held", i, adapters[i], 0xB000, &IID_DEVICE, 1);
+    }
+    many = 1;
+    feature = 0;
+    guarded("across", 0, enables);
+    for (i = 0; i < 2; i++) {
+        removed("across", held[i]);
+        given("reset", i, adapters[i], 0xB000, &IID_DEVICE, 1);
+        given("reset.check", i, adapters[i], 0xB000, &IID_DEVICE, 0);
+        given("reset.nobody", i, adapters[i], 0xB000, &IID_NOBODY, 1);
+        given("reset.high", i, adapters[i], 0xC200, &IID_DEVICE, 1);
+        given("reset.high.check", i, adapters[i], 0xC200, &IID_DEVICE, 0);
+        given("reset.bad", i, adapters[i], 0xA000, &IID_DEVICE, 1);
+    }
+    /* 外れた装置への照会 */
+    line("reset.query", (DWORD)SLOT(CALL2, held[0], 0)(held[0], (DWORD)&IID_UNKNOWN, (DWORD)&again));
+    line("reset.query.left", release(again));
+    line("across.left", release(held[0]));
+    /* 片方の外れた装置だけが生きている */
+    held[0] = given("fresh", 0, adapters[0], 0xB000, &IID_DEVICE, 1);
+    if (held[0] != NULL) {
+        removed("fresh", held[0]);
+    }
+    removed("stale", held[1]);
+    SetLastError(1234);
+    line("stale.left", release(held[1]));
+    line("stale.last", GetLastError());
+    again = given("fresh", 1, adapters[1], 0xB000, &IID_DEVICE, 1);
+    if (again != NULL) {
+        removed("fresh", again);
+        line("fresh.left", release(again));
+    }
+    if (held[0] != NULL) {
+        line("fresh.left", release(held[0]));
+    }
+    line("adapter.left", release(adapters[0]));
+    line("adapter.left", release(adapters[1]));
+    line("factory.left", release(factory));
 }
 
 void entry(void) {
@@ -199,6 +264,7 @@ void entry(void) {
     null_outs();
     configured("config");
     switched();
+    across();
     put("d3d12rest: end\r\n");
     ExitProcess(42);
 }
