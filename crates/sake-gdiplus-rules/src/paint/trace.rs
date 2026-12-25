@@ -8,7 +8,7 @@ mod proofs;
 
 use std::ops::Range;
 
-use sake::guest::host_len;
+use sake_num::host_len;
 use crate::paint::shape::Spot;
 use sake_vector::real::Real;
 
@@ -219,7 +219,8 @@ const fn with(row: &Range<u32>, x: u32) -> Range<u32> {
 /// - 後: 絵の行の数だけの並び @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はゲストの値でどの値でも
-pub(super) fn trace(from: Spot, to: Spot, size: (u32, u32)) -> Option<Vec<Range<u32>>> {
+#[must_use]
+pub fn trace(from: Spot, to: Spot, size: (u32, u32)) -> Option<Vec<Range<u32>>> {
     if from == to {
         return None;
     }

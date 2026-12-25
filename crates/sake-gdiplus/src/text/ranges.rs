@@ -11,7 +11,7 @@ use sake_vector::real::Real;
 
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
-use crate::graphics::page::first_pixel;
+use sake_gdiplus_rules::grid::first_pixel;
 use crate::format::counted;
 use crate::objects;
 use crate::region::Region;

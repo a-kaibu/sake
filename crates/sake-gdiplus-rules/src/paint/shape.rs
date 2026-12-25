@@ -5,14 +5,14 @@ mod proofs;
 
 use std::ops::Range;
 
-use sake_cpu::alu::low32;
+use crate::paint::mix::low_word;
 
 use sake_raster::division::ceil_div;
 use crate::paint::area::{Samples, density, sample_place};
 use crate::paint::cover::Strip;
 
 /// 装置の 1/16 画素の位置。
-pub(super) type Spot = (i32, i32);
+pub type Spot = (i32, i32);
 
 /// 上から下へ向けた辺。位置は 1/16 標本。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,13 +48,13 @@ impl Edge {
         let slant = i64::from(self.bottom.0).wrapping_sub(i64::from(self.top.0));
         let reached = i64::from(self.top.0).wrapping_mul(tall).wrapping_add(place.wrapping_sub(top).wrapping_mul(slant));
         let sample = ceil_div(reached, tall.wrapping_mul(16));
-        Some(low32(sample.cast_unsigned()).cast_signed())
+        Some(low_word(sample.cast_unsigned()).cast_signed())
     }
 }
 
 /// 辺で囲んだ形。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Shape {
+pub struct Shape {
     /// 辺。
     edges: Vec<Edge>,
     /// 画素の横と縦の標本の数。
@@ -68,7 +68,8 @@ impl Shape {
     /// - 後: 角が無ければ辺も無い @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はゲストの値でどの値でも
-    pub(super) fn of(corners: &[Spot], smoothing: u32) -> Shape {
+    #[must_use]
+    pub fn of(corners: &[Spot], smoothing: u32) -> Shape {
         let per = density(smoothing);
         let placed: Vec<Spot> = corners.iter().map(|(x, y)| (sample_place(*x, per.0), sample_place(*y, per.1))).collect();
         let next = placed.iter().skip(1).chain(placed.first());
@@ -81,7 +82,8 @@ impl Shape {
     /// - 後: 横に長い線 (同じ長さも) は上下に、縦に長い線は左右に半画素ずつ太り、両端は菱形の角で尖る @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はゲストの値でどの値でも
-    pub(super) fn swept(from: Spot, to: Spot, smoothing: u32) -> Shape {
+    #[must_use]
+    pub fn swept(from: Spot, to: Spot, smoothing: u32) -> Shape {
         const HALF: i32 = 8;
         let (across, down) = (to.0.wrapping_sub(from.0), to.1.wrapping_sub(from.1));
         let side = if across.unsigned_abs() < down.unsigned_abs() {
@@ -97,7 +99,8 @@ impl Shape {
     }
 
     /// 一画素の標本の数。
-    pub(super) const fn full(&self) -> u32 {
+    #[must_use]
+    pub const fn full(&self) -> u32 {
         self.per.0.unsigned_abs().wrapping_mul(self.per.1.unsigned_abs())
     }
 
@@ -107,7 +110,8 @@ impl Shape {
     /// - 後: 標本の行に辺のある画素の行を全て含む @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 高さはどの値でも
-    pub(super) fn lines(&self, height: u32) -> Range<u32> {
+    #[must_use]
+    pub fn lines(&self, height: u32) -> Range<u32> {
         let top = self.edges.iter().map(|edge| ceil_div(edge.top.1, 16)).min();
         let bottom = self.edges.iter().map(|edge| ceil_div(edge.bottom.1, 16)).max();
         match (top, bottom) {
@@ -145,7 +149,8 @@ impl Shape {
     /// - 後: 画素の中の標本の行ごとの、形の中の標本の数の和 @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    pub(super) fn strip(&self, y: u32, width: u32) -> Strip {
+    #[must_use]
+    pub fn strip(&self, y: u32, width: u32) -> Strip {
         let first = y.cast_signed().wrapping_mul(self.per.1);
         let mut spans = Vec::new();
         for row in 0..self.per.1 {

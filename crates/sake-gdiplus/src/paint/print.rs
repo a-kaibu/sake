@@ -26,7 +26,7 @@ use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::Point;
-use crate::paint::area::ROUGH;
+use sake_gdiplus_rules::paint::area::ROUGH;
 use crate::paint::stroke::stroke;
 use crate::paint::{Canvas, Clip, canvas_of, cover_with};
 use crate::pen::{PIXEL, Pen};
