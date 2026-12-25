@@ -631,6 +631,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-net-core]
+about = "通信の DLL の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
 dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-num", "sake-ssa", "sake-wasm", "sake-windows"]
@@ -799,7 +810,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32"]
+dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core"]
 unsafe = false
 host_io = []
 io_paths = []

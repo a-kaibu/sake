@@ -806,6 +806,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-net-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
 name = "sake-num"
 version = "0.1.0"
 
@@ -935,6 +942,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-net-core",
  "sake-num",
  "sake-save",
  "sake-shell32-core",
