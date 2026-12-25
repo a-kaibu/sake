@@ -5,7 +5,7 @@ use kome::IoId;
 
 use super::error::WinError;
 use super::kernel32::notice::Notice;
-use super::{kernel32, user32};
+use super::kernel32;
 use crate::end::Exception;
 use crate::guest::Va;
 use crate::svc::files::FileKey;
@@ -123,32 +123,9 @@ pub enum Pending {
     /// 葉の DLL の裏のスレッド (音の出力装置の通知・マルチメディアの時計) の待機 (続きは [`super::leaf::Hooks::serve`])。起こす印か次の期限で解ける。
     #[save(12)]
     Service,
-    /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
-    #[save(13)]
-    Reply,
-    /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
-    /// 次の段へ進む。
-    #[save(14)]
-    StepReply,
-    /// 別のスレッドのウィンドウの題名を読む GetWindowTextA の答えの待機 ([`user32::wintext::other`])。解けると題名を呼ぶ側の入れ物へ写す。
-    #[save(15)]
-    Text(#[save(1)] user32::wintext::other::Text),
-    /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
-    #[save(16)]
-    MsgWait,
-    /// 葉の DLL の待機 (続きは [`super::leaf::Waits`])。
+    /// DLL の待機 (続きは [`super::leaf::Waits`])。
     #[save(17)]
     Leaf(#[save(1)] super::api::Dll),
-    /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
-    #[save(18)]
-    Message {
-        /// 取り出したメッセージの渡し先。
-        #[save(1)]
-        out: user32::retrieve::Out,
-        /// 取り出すメッセージの選び方。
-        #[save(2)]
-        filter: user32::Filter,
-    },
     /// 同期の読み書き。
     #[save(19)]
     Transfer {
@@ -212,12 +189,7 @@ impl Pending {
             | Pending::Overlapped { .. }
             | Pending::Loader { .. }
             | Pending::Service
-            | Pending::Reply
-            | Pending::StepReply
-            | Pending::Text(_)
-            | Pending::MsgWait
             | Pending::Leaf(_)
-            | Pending::Message { .. }
             | Pending::Transfer { .. }
             | Pending::Whole { .. } => None,
         }
@@ -241,15 +213,9 @@ pub enum Whole {
     /// ファイルを裏にする写像の中身 (CreateFileMappingA・CreateFileMappingW、kernel32 の section_reads)。ファイルはゲストのもの。
     #[save(2)]
     Section,
-    /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
-    #[save(3)]
-    FontFile,
-    /// 葉の DLL のファイル (GdipPrivateAddFontFile など、続きは [`super::leaf::Reads`])。
+    /// DLL の読むファイル (AddFontResourceExA・LoadCursorFromFileA・GdipPrivateAddFontFile など、続きは [`super::leaf::Reads`])。
     #[save(4)]
     Leaf(#[save(1)] super::api::Dll),
-    /// ファイルのカーソル (LoadCursorFromFileA)。
-    #[save(5)]
-    CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     #[save(6)]
     Library,

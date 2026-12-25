@@ -19,7 +19,8 @@ use super::{Hwnd, Rect};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{FALSE, TRUE, unsupported};
-use crate::win::callback::{Arg, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::Arg;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::display::Release;
 use crate::win::error::WinError;
@@ -640,7 +641,7 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
         return seq::run(ctx, ctx.at().thread, steps, Done::Value(TRUE));
     }
     // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
-    let then = Then::Painted { hwnd, sender: PaintSender::Update };
+    let then = UserThen::Painted { hwnd, sender: PaintSender::Update }.then();
     super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), then)
 }
 

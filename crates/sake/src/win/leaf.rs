@@ -8,7 +8,7 @@
 
 use core::any::Any;
 
-use kome::{IoId, IoOutcome, ProcessId, ThreadId};
+use kome::{IoId, IoOutcome, ProcessId, ThreadId, WaitOutcome};
 use sake_save::{Input, LoadError, Save, Writer};
 
 use super::api::{Api, At, Call, Dll, ORDINALS};
@@ -154,13 +154,16 @@ type ThreadEnded = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) ->
 /// 音の出力装置ごとの、止まった回数。
 type Starved = fn(&mut Loans<'_>, ProcessId) -> Vec<(u32, u64)>;
 
+/// 解け方を受けて、止めた関数の処理を続ける。
+type Woken = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, WaitOutcome) -> Result<Reply, End>;
+
 /// [`super::Pending::Leaf`] で止めたスレッドの続き。
 #[derive(Clone, Copy, Debug)]
 pub struct Waits {
     /// 待ちが解けた。関数の処理を続ける。
-    pub woken: fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At) -> Result<Reply, End>,
+    pub woken: Woken,
     /// 待っていたスレッドが終わった待ちを忘れる。
-    pub forget: fn(&mut Loans<'_>, ProcessId, ThreadId) -> Result<(), End>,
+    pub forget: fn(&mut Loans<'_>, &mut Windows, ThreadId) -> Result<(), End>,
 }
 
 /// 終わるプロセスの、葉の DLL の片付けの後の続き: DLL への次の知らせと、終了コード。
@@ -335,7 +338,7 @@ pub struct Reads {
     /// 待ちが解けた後も処理を続ける DLL の続き。
     pub resumed: Option<Resumed>,
     /// 待っていたスレッドが終わった読み込みを忘れる。
-    pub forget: fn(&mut Loans<'_>, ProcessId, IoId) -> Result<(), End>,
+    pub forget: fn(&mut Loans<'_>, &mut Windows, IoId) -> Result<(), End>,
 }
 
 /// 実行に入れた葉の DLL の一覧。

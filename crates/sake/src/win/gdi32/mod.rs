@@ -45,6 +45,8 @@ mod tile;
 pub mod text;
 pub(in crate::win) mod look;
 mod needs;
+mod then;
+pub use then::LEAF;
 pub mod sprite;
 pub mod windowed;
 
@@ -458,7 +460,7 @@ pub struct Gdi {
     /// 登録の番号の次の値 (1 始まりで減らない。メモリのフォントはこれをハンドルにする)。
     #[save(7)]
     pub(crate) next_memfont: u32,
-    /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::Whole::FontFile`])。
+    /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::leaf::Reads`])。
     #[save(8)]
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。

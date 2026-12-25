@@ -19,7 +19,8 @@ use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, unsupported};
 use crate::win::args::Coord;
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::{Arg, Callback};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::hit::Hit;
@@ -217,7 +218,7 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
         return Ok(Reply::Return(hwnd.0));
     }
     let args = [hwnd.0, WM_NCHITTEST, 0, point_lparam(pt)].map(Arg::Value).to_vec();
-    Ok(Reply::Call(Callback { target: window.proc_addr, args, then: Then::FromPoint { hwnd, pt } }))
+    Ok(Reply::Call(Callback { target: window.proc_addr, args, then: UserThen::FromPoint { hwnd, pt }.then() }))
 }
 
 /// `WindowFromPoint(点)`。

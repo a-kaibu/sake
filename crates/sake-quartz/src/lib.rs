@@ -50,17 +50,17 @@ sake::win::leaf::leaf!(Quartz, Quartz, reads READS, interfaces &graph::INTERFACE
 const READS: Reads = Reads {
     settled: |loans, process, at, finished| music::settled(&mut enter(loans, process, at)?, finished),
     resumed: None,
-    forget: |loans, process, io| {
-        borrowed(loans, process)?.forget_read(io);
+    forget: |loans, win, io| {
+        borrowed(loans, win.process())?.forget_read(io);
         Ok(())
     },
 };
 
 /// 音楽の終わりの待ちの続き。
 const WAITS: Waits = Waits {
-    woken: |loans, process, at| music::woken(&mut enter(loans, process, at)?),
-    forget: |loans, process, thread| {
-        borrowed(loans, process)?.waiting.remove(&thread);
+    woken: |loans, process, at, _| music::woken(&mut enter(loans, process, at)?),
+    forget: |loans, win, thread| {
+        borrowed(loans, win.process())?.waiting.remove(&thread);
         Ok(())
     },
 };

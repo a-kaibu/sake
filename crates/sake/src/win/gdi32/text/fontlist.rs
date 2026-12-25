@@ -39,7 +39,8 @@ use crate::win::kernel32::ctype::upper;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::{Arg, Callback};
+use crate::win::gdi32::then::GdiThen;
 use crate::win::{Reply, state};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -282,7 +283,7 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: FontWalk, las
     let (target, data) = walk.call();
     let args = vec![Arg::Block(font), Arg::Block(metrics), Arg::Value(kind), Arg::Value(data)];
     gdi.fonts_walking.entry(thread).or_default().push(walk);
-    Ok(Reply::Call(Callback { target, args, then: Then::Fonts }))
+    Ok(Reply::Call(Callback { target, args, then: GdiThen::Fonts.then() }))
 }
 
 /// 呼び戻しが戻った後。

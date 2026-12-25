@@ -1,7 +1,7 @@
 //! ファイルのカーソル (user32 の `LoadCursorFromFileA`)。
 //!
 //! Windows 実機 (guest/curfile.golden) で測った規則はそれぞれの関数の契約に書く。カーソルはファイル全体を読み終えてから
-//! 作る ([`crate::win::Whole::CursorFile`])。読んだ後のファイルは要らない (体験版 a3fd は読んだ直後に消す)。
+//! 作る ([`crate::win::leaf::Reads`])。読んだ後のファイルは要らない (体験版 a3fd は読んだ直後に消す)。
 
 use crate::guest::Va;
 use kome::IoOutcome;
@@ -13,7 +13,7 @@ use super::User;
 use crate::end::End;
 use crate::guest::host_len;
 use crate::svc::files::FileKey;
-use crate::win::api::{Api, unsupported};
+use crate::win::api::{Dll, Api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -84,7 +84,7 @@ fn load_cursor_from_file_a(ctx: &mut Ctx<'_, '_, User>, (name,): (Va,)) -> Resul
     };
     match read_cursor_file(ctx, &path)? {
         Ok(Started::Missing) | Err(Unstarted::NoDirectory) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
-        Ok(Started::Reading(io, file)) => Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::CursorFile, answer: None })),
+        Ok(Started::Reading(io, file)) => Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::User32), answer: None })),
         Ok(Started::Empty) => ctx.fail(WinError::FILE_INVALID, 0),
         Err(Unstarted::Shared) => ctx.fail(WinError::SHARING_VIOLATION, 0),
         Err(Unstarted::Unopenable | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, User32Case::UnopenableCursorFile)),

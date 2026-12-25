@@ -10,6 +10,7 @@
 use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::cases::User32Case;
+use crate::win::user32::then::Wait;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -27,9 +28,10 @@ use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::host::{Button, Vk};
 use crate::win::api::{TRUE, unsupported};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::{Arg, Callback};
 use crate::win::error::WinError;
-use crate::win::{Pending, Reply, access_violation, state};
+use crate::win::{Reply, access_violation, state};
 
 /// WM_PAINT。
 pub const WM_PAINT: u32 = 0x000F;
@@ -221,7 +223,7 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
 fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     let args = [hwnd.0, message, wparam, lparam].map(Arg::Value).to_vec();
-    Ok(Reply::Call(Callback { target: window.proc_addr, args, then: Then::Retrieve(then) }))
+    Ok(Reply::Call(Callback { target: window.proc_addr, args, then: UserThen::Retrieve(then).then() }))
 }
 
 /// 取り出す。
@@ -289,7 +291,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
                 queue.read.wait();
                 // 待つと、MsgWaitForMultipleObjects の残した列の合図は取られる (guest/msgwaitall.golden の stale.get)。
                 queue.lit = false;
-                return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter }));
+                return Ok(Wait::Message { out: fresh.out, filter: fresh.filter }.block(ctx));
             }
             Ok(WaitStart::Done(_)) => {}
             Err(resource) => return Err(End::Limit(resource)),

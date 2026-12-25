@@ -11,8 +11,9 @@ use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::leaf::Loans;
 use crate::win::abi::{self, Guest};
+use crate::win::api::At;
+use crate::win::ctx::Ctx;
 use super::*;
-use crate::win::args::Hwnd;
 
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
 pub const CALLBACK_RETURN: usize = 1;
@@ -72,69 +73,21 @@ pub enum Then {
     /// UnhandledExceptionFilter の呼んだ未処理の例外の関数の答え ([`crate::win::kernel32::exception`])。
     #[save(3)]
     Unhandled,
-    /// DispatchMessageA と UpdateWindow が送った WM_PAINT の続き ([`crate::win::user32::paint`])。
-    #[save(4)]
-    Painted {
-        /// 描き直すウィンドウ。
-        #[save(1)]
-        hwnd: Hwnd,
-        /// 送った者。
-        #[save(2)]
-        sender: crate::win::user32::paint::PaintSender,
-    },
     /// 同じ手続きへの決まった呼び出しの列の続き ([`crate::win::series`])。
     #[save(5)]
     Calls(#[save(1)] Box<crate::win::series::Calls>),
     /// ゲストのオブジェクトの方法の決まった呼び出しの列の続き ([`crate::win::series`])。
     #[save(6)]
     Methods(#[save(1)] Box<crate::win::series::Methods>),
-    /// 葉の DLL の続き ([`crate::win::leaf::call`])。
+    /// DLL の書いた続き ([`crate::win::leaf::call`])。
     #[save(7)]
     Leaf(#[save(1)] crate::win::leaf::Resume),
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
     #[save(8)]
     Service,
-    /// CreateWindowExA の続き。
-    #[save(9)]
-    Create {
-        /// 作っているウィンドウ。
-        #[save(1)]
-        hwnd: Hwnd,
-        /// 戻ってきたメッセージ。
-        #[save(2)]
-        step: CreateStep,
-    },
-    /// WindowFromPoint の送った WM_NCHITTEST の答え ([`crate::win::user32::frompoint`])。
-    #[save(10)]
-    FromPoint {
-        /// 尋ねたウィンドウ。
-        #[save(1)]
-        hwnd: Hwnd,
-        /// 画面の点。
-        #[save(2)]
-        pt: crate::win::user32::Point,
-    },
-    /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
-    #[save(11)]
-    Clipboard(#[save(1)] Box<crate::win::user32::clipboard::ClipStep>),
     /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::ole32::errinfo::returned`])。
     #[save(12)]
     ErrorInfo(#[save(1)] crate::win::ole32::errinfo::Step),
-    /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
-    #[save(13)]
-    Enumerate,
-    /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
-    #[save(14)]
-    Fonts,
-    /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`crate::win::user32::derived::stream::returned`])。
-    #[save(15)]
-    Stream(#[save(1)] Box<crate::win::user32::derived::stream::Streaming>),
-    /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
-    #[save(16)]
-    Sequence,
-    /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
-    #[save(17)]
-    Retrieve(#[save(1)] crate::win::user32::retrieve::Retrieve),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
     #[save(18)]
     Notify {
@@ -161,40 +114,11 @@ pub enum Then {
         #[save(2)]
         done: FlsDone,
     },
-    /// DialogBoxParamA の続き ([`crate::win::user32::dialog::step`])。
-    #[save(21)]
-    Dialog {
-        /// 作っているダイアログ。
-        #[save(1)]
-        hwnd: Hwnd,
-        /// 戻ってきたメッセージ。
-        #[save(2)]
-        step: crate::win::user32::dialog::DialogStep,
-    },
-    /// DefDlgProcA がダイアログの手続きを呼んだ続き ([`crate::win::user32::dialog::def_dlg_returned`])。
-    #[save(22)]
-    DefDlg {
-        /// ダイアログ。
-        #[save(1)]
-        hwnd: Hwnd,
-        /// メッセージ。
-        #[save(2)]
-        message: u32,
-        /// 引数。
-        #[save(3)]
-        wparam: u32,
-        /// 引数。
-        #[save(4)]
-        lparam: u32,
-    },
-    /// DestroyWindow の続き。
-    #[save(23)]
-    Destroy(#[save(1)] Box<crate::win::user32::Destruction>),
 }
 
 /// 続き一つの大きさの上限 (バイト)。手続きを呼ぶたびに続きを一つ積むので、一つの腕の欄が増えると全ての呼び出しの確保が増える
 /// (今の最も大きいものに合わせる)。これより大きい続きは箱に入れる。
-const THEN_BYTES: usize = 56;
+const THEN_BYTES: usize = 40;
 const _: () = assert!(core::mem::size_of::<Then>() <= THEN_BYTES, "手続きが戻った後の続きが大きすぎる (大きい腕を箱に入れる)");
 
 /// FLS の後始末の関数の呼び出し一つ。
@@ -242,29 +166,6 @@ pub enum After {
     /// スレッド (DLL_THREAD_DETACH) かプロセス (DLL_PROCESS_DETACH) をこの終了コードで終わらせる。
     #[save(2)]
     Exit(#[save(1)] u32),
-}
-
-/// CreateWindowExA が送るメッセージ (送る順)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum CreateStep {
-    /// WM_GETMINMAXINFO (重なるウィンドウだけ。WM_NCCREATE の前に送る)。
-    #[save(1)]
-    MinMax,
-    /// WM_NCCREATE。
-    #[save(2)]
-    NcCreate,
-    /// WM_NCCALCSIZE。
-    #[save(3)]
-    NcCalcSize,
-    /// WM_CREATE。
-    #[save(4)]
-    Create,
-    /// WM_SIZE。
-    #[save(5)]
-    Size,
-    /// WM_MOVE。
-    #[save(6)]
-    Move,
 }
 
 /// ゲストの関数の呼び出し。
@@ -424,7 +325,26 @@ impl Windows {
             }
             contents.push(bytes);
         }
-        let reply = user32::api::then(loans, (&mut *self, &mut *env), thread, saved.then, result, &contents)?;
+        let reply = self.then(loans, env, thread, saved.then, (result, &contents))?;
         self.reply(env, thread, saved.frame, reply)
+    }
+
+    /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。
+    fn then(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, then: Then, returned: (u32, &[Vec<u8>])) -> Result<Reply, End> {
+        let at = At { thread, eip: self.cpu(thread).map_or(0, |cpu| cpu.eip) };
+        let (result, _) = returned;
+        match then {
+            Then::Result => Ok(Reply::Return(result)),
+            Then::Unhandled => Ok(Reply::Return(kernel32::exception::unhandled(result))),
+            Then::Value(value) => Ok(Reply::Return(value)),
+            Then::Calls(calls) => Ok(calls.returned(result)),
+            Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
+            Then::Leaf(resume) => resume.run(loans, (self, env), at, returned),
+            Then::Service => self.serve(loans, env, thread),
+            Then::ErrorInfo(step) => ole32::errinfo::returned(&mut Ctx::new(self, env, at), step, result),
+            Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
+            Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
+            Then::Fls { pending, done } => kernel32::fls::returned(loans, (self, env), thread, pending, done),
+        }
     }
 }

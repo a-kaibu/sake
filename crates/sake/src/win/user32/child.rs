@@ -15,7 +15,9 @@
 
 use crate::end::End;
 use crate::win::api::unsupported;
-use crate::win::callback::{Arg, CreateStep, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::Arg;
+use crate::win::user32::create::CreateStep;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -242,7 +244,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     if let Some(error) = entry_error {
         ctx.set_last_error(error)?;
     }
-    send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
+    send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), UserThen::Create { hwnd, step: CreateStep::NcCreate }.then())
 }
 
 /// 子の WM_MOVE が戻った後: 子を生かし、親へ知らせ、WS_VISIBLE で作った子を見せる。

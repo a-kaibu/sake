@@ -46,7 +46,7 @@ use crate::pe::Key;
 use crate::run::CodePage;
 use crate::text::Wide;
 use crate::win::api::{Api, unsupported};
-use crate::win::callback::Then;
+use crate::win::user32::then::UserThen;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -459,7 +459,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     // SM_CXSIZE の準備は、それを済ませる子 ([`Kind::prepares`]) を作るときに済む (guest/dlgfirst.golden)。
     ctx.dll_mut().local.metrics.done(false);
     ctx.set_last_error(WinError::SUCCESS)?;
-    control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
+    control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, UserThen::Dialog { hwnd, step: DialogStep::Font }.then())
 }
 
 /// テンプレートの項目の子を全て作る (WM_SETFONT はフォントを覚えるだけと同じ)。
@@ -555,7 +555,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
             let param = modal(ctx.dll(), hwnd).map_or(0, |modal| modal.param);
             let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
-            control::send_dialog(ctx, own, WM_INITDIALOG, first.0, param, Then::Dialog { hwnd, step: DialogStep::Init })
+            control::send_dialog(ctx, own, WM_INITDIALOG, first.0, param, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
         }
         DialogStep::Init => {
             if result != 0 {
@@ -572,7 +572,7 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
                 return show::start(ctx, thread, hwnd);
             }
             let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
-            control::send_dialog(ctx, own, WM_CHANGEUISTATE, UIS_INITIALIZE, 0, Then::Dialog { hwnd, step: DialogStep::UiState })
+            control::send_dialog(ctx, own, WM_CHANGEUISTATE, UIS_INITIALIZE, 0, UserThen::Dialog { hwnd, step: DialogStep::UiState }.then())
         }
         DialogStep::Dispatched => modal::next(ctx, thread, hwnd),
         DialogStep::UiState => {

@@ -14,7 +14,8 @@ use super::seq::Done;
 use super::{Hwnd, User};
 use crate::end::End;
 use crate::win::api::{FALSE, unsupported};
-use crate::win::callback::{Arg, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::Arg;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -142,7 +143,7 @@ fn perform(ctx: &mut Ctx<'_, '_, User>, turn: Turn) -> Result<Reply, End> {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     match next {
-        Next::Send { to, message, then } => send(ctx, to, message, Arg::Value(0), Arg::Value(0), Then::Destroy(then)),
+        Next::Send { to, message, then } => send(ctx, to, message, Arg::Value(0), Arg::Value(0), UserThen::Destroy(then).then()),
         Next::Sequence { steps, then } => {
             let thread = ctx.thread();
             super::seq::run(ctx, thread, steps, Done::Destroy(then))

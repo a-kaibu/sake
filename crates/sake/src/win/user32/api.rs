@@ -1,7 +1,6 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
 use sake_num::Clamped;
-use crate::win::leaf::Loans;
 use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -26,8 +25,8 @@ use crate::win::api::{Api, At, FALSE, TRUE, unsupported};
 use crate::win::gdi32::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, state};
-use kome::{ProcessId, ThreadId};
+use crate::win::{Env, Reply, state};
+use kome::ProcessId;
 
 /// 実装している user32 の関数。
 pub static APIS: [Api; 50] = [
@@ -253,37 +252,6 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
         return Err(unsupported("GetClassInfoA", User32Case::UnwritableWndClassA));
     }
     Ok(Reply::Return(u32::from(atom)))
-}
-
-/// 手続きが戻った後の続き ([`crate::win::callback`] から)。
-#[flux_rs::spec(fn(&mut Loans, (&mut Windows, &mut Env), ThreadId, Then, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(crate) fn then(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    let at = At { thread, eip: win.cpu(thread).map_or(0, |cpu| cpu.eip) };
-    match then {
-        Then::Result => Ok(Reply::Return(result)),
-        Then::Unhandled => Ok(Reply::Return(crate::win::kernel32::exception::unhandled(result))),
-        Then::Value(value) => Ok(Reply::Return(value)),
-        Then::Painted { hwnd, sender } => super::paint::painted(&mut Ctx::new(win, env, at), hwnd, sender, result),
-        Then::Calls(calls) => Ok(calls.returned(result)),
-        Then::Methods(methods) => methods.next(&mut Ctx::<User>::new(win, env, at)),
-        Then::Leaf(resume) => resume.run(loans, (win, env), at, (result, contents)),
-        Then::Service => win.serve(loans, env, thread),
-        Then::Create { hwnd, step } => super::create::create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
-        Then::Clipboard(step) => super::clipboard::returned(&mut Ctx::new(win, env, at), *step),
-        Then::Destroy(it) => super::destroy::resume(&mut Ctx::new(win, env, at), it),
-        Then::FromPoint { hwnd, pt } => super::frompoint::answered(&Ctx::new(win, env, at), hwnd, pt, result),
-        Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
-        Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),
-        Then::Sequence => super::seq::returned(&mut Ctx::new(win, env, at), thread, result, contents),
-        Then::Enumerate => super::enumerate::returned(&mut Ctx::new(win, env, at), thread, result),
-        Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.shared.gdi32, win.core.code_page, thread, result),
-        Then::Stream(streaming) => super::derived::stream::returned(&mut Ctx::new(win, env, at), *streaming, result, contents),
-        Then::ErrorInfo(step) => crate::win::ole32::errinfo::returned(&mut Ctx::new(win, env, at), step, result),
-        Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
-        Then::Notify { reason, next, after } => win.notified(loans, env, thread, (reason, next, after), result),
-        Then::Library => crate::win::kernel32::dynamic::returned(&mut Ctx::new(win, env, at), result),
-        Then::Fls { pending, done } => crate::win::kernel32::fls::returned(loans, (win, env), thread, pending, done),
-    }
 }
 
 /// 壊し始め、壊し終えたら TRUE を返す。

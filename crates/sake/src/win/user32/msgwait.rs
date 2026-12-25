@@ -32,10 +32,11 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, TRUE, unsupported};
 use crate::win::cases::User32Case;
+use crate::win::user32::then::Wait;
 use crate::win::ctx::Ctx;
 use crate::win::error::{WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use crate::win::kernel32::wait::{Unwaitable, Waitable, deadline_after, waitable};
-use crate::win::{Pending, Reply, state};
+use crate::win::{Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -163,15 +164,14 @@ fn wait_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// 待ちが解けた。
 ///
 /// # 契約
-/// - 拒む: 続きが無い、中断されたか、続きを扱えなければ `End`
+/// - 拒む: 中断されたか、続きを扱えなければ `End`
 /// - 後: 対象の一つがシグナルなら WAIT_OBJECT_0 + その位置、全ての対象を待って全てがシグナルなら WAIT_OBJECT_0。列の合図か期限なら [`evaluate`] で確かめ直す @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests msgwaitall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始め直す途中で止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (対象の数と比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, WaitOutcome) -> Result<Reply, End>)]
-pub(crate) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, outcome: WaitOutcome) -> Result<Reply, End> {
-    let wait = ctx.dll_mut().msgwaits.remove(&thread).ok_or(state("列の待ちの続きが無い"))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, MsgWait, WaitOutcome) -> Result<Reply, End>)]
+pub(super) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait, outcome: WaitOutcome) -> Result<Reply, End> {
     let now = ctx.now();
     super::msg::queue(ctx.dll_mut(), thread)?.read = super::hung::Read::at(now);
     let watched = wait.watched()?;
@@ -243,9 +243,8 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
             }
             Ok(WaitStart::Done(WaitOutcome::AllSignaled | WaitOutcome::Interrupted)) => return Err(state("「どれか」の待ちが他の答えで解けた")),
             Ok(WaitStart::Blocked) => {
-                ctx.dll_mut().msgwaits.insert(thread, wait);
                 super::msg::queue(ctx.dll_mut(), thread)?.read.wait();
-                return Ok(Reply::Block(Pending::MsgWait));
+                return Ok(Wait::Queue(wait).block(ctx));
             }
             Err(resource) => return Err(End::Limit(resource)),
         }
@@ -285,9 +284,8 @@ fn all_objects(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> 
         Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
         Ok(WaitStart::Done(WaitOutcome::Signaled { .. } | WaitOutcome::Interrupted)) => Err(state("「すべて」の待ちが他の答えで解けた")),
         Ok(WaitStart::Blocked) => {
-            ctx.dll_mut().msgwaits.insert(thread, wait);
             super::msg::queue(ctx.dll_mut(), thread)?.read.wait();
-            Ok(Reply::Block(Pending::MsgWait))
+            Ok(Wait::Queue(wait).block(ctx))
         }
         Err(resource) => Err(End::Limit(resource)),
     }

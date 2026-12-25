@@ -8,13 +8,38 @@ use super::class::{self, require_encoding};
 use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::win::api::unsupported;
-use crate::win::callback::{Arg, CreateStep, Then};
+use crate::win::user32::then::UserThen;
+use crate::win::callback::Arg;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
+use sake_save::Save;
+
+/// CreateWindowExA が送るメッセージ (送る順)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum CreateStep {
+    /// WM_GETMINMAXINFO (重なるウィンドウだけ。WM_NCCREATE の前に送る)。
+    #[save(1)]
+    MinMax,
+    /// WM_NCCREATE。
+    #[save(2)]
+    NcCreate,
+    /// WM_NCCALCSIZE。
+    #[save(3)]
+    NcCalcSize,
+    /// WM_CREATE。
+    #[save(4)]
+    Create,
+    /// WM_SIZE。
+    #[save(5)]
+    Size,
+    /// WM_MOVE。
+    #[save(6)]
+    Move,
+}
 
 /// CreateWindowExA・CreateWindowExW の引数 (拡張の様式・クラス・題名・様式・x・y・幅・高さ・親・メニュー・モジュール・渡す値)。
 type Creation = (Flags, Va, Va, Flags, Coord, Coord, Coord, Coord, Hwnd, Hmenu, Hinstance, Param);
@@ -278,9 +303,9 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     if placement.min_max {
         let insets = super::frame::insets(api, super::frame::era(api, ctx.core())?, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(ctx.dll().desktop.screen(), insets);
-        return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
+        return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), UserThen::Create { hwnd, step: CreateStep::MinMax }.then());
     }
-    send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
+    send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), UserThen::Create { hwnd, step: CreateStep::NcCreate }.then())
 }
 
 /// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconclass・iconfirst・
@@ -316,7 +341,7 @@ fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Res
 pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let args = *ctx.dll().creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
-    let next = |step| Then::Create { hwnd, step };
+    let next = |step| UserThen::Create { hwnd, step }.then();
     match step {
         CreateStep::MinMax => {
             let rect = contents.first().and_then(|info| super::frame::track(window.window, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
