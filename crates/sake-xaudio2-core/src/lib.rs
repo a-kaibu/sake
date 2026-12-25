@@ -13,6 +13,7 @@ extern crate flux_core;
 
 mod blend;
 pub mod engine;
+pub mod filter;
 pub mod format;
 pub mod levels;
 pub mod mix;

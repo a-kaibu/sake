@@ -1,0 +1,14 @@
+xaudiofiltail: start
+sent passes=0x00000007
+both passes=0x00000007
+tail passes=0x00000007
+change passes=0x00000007
+paused passes=0x00000007
+starve passes=0x00000007
+default.between passes=0x00000007
+pole.between passes=0x00000007
+ring passes=0x00000007
+sent.ring passes=0x00000007
+fresh.band passes=0x00000007
+release=0x00000000
+xaudiofiltail: end
