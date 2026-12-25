@@ -133,11 +133,102 @@ static void others(void) {
     }
 }
 
+/* 枚の並び・段・奥行き・バッファの見え方。中身は全て読み出しの面で書く。 */
+static void shapes(void) {
+    static DWORD noise[256];
+    static const LONG RECT[8] = {1, 0, 3, 1, 0, 1, 1, 2}, WIDE[4] = {3, 0, 9, 1}, LOW[4] = {3, 1, 9, 2};
+    static const struct {
+        const char *name;
+        DWORD create, desc[12], view_create, view[5];
+        const LONG *rects;
+        DWORD count, subs;
+    } CASES[] = {
+        {"array", DEVICE3_CREATE_TEXTURE_2D, {4, 2, 1, 3, 28, 1, 0, USAGE_DEFAULT, BIND_RTV, 0, 0}, DEVICE3_CREATE_RENDER_TARGET_VIEW, {28, 5, 0, 1, 2}, RECT, 2, 3},
+        {"level", DEVICE3_CREATE_TEXTURE_2D, {8, 4, 2, 1, 28, 1, 0, USAGE_DEFAULT, BIND_RTV, 0, 0}, DEVICE3_CREATE_RENDER_TARGET_VIEW, {28, 4, 1, 0, 0}, RECT, 2, 2},
+        {"volume", DEVICE3_CREATE_TEXTURE_3D, {4, 2, 3, 1, 28, USAGE_DEFAULT, BIND_RTV, 0, 0}, DEVICE3_CREATE_RENDER_TARGET_VIEW, {28, 8, 0, 1, 2}, RECT, 2, 1},
+        {"line", DEVICE3_CREATE_TEXTURE_1D, {4, 1, 2, 28, USAGE_DEFAULT, BIND_RTV, 0, 0}, DEVICE3_CREATE_RENDER_TARGET_VIEW, {28, 3, 0, 0, 2}, RECT, 2, 2},
+        {"buffer.rtv", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_RTV, 0, 0, 0}, DEVICE3_CREATE_RENDER_TARGET_VIEW, {42, 1, 2, 8, 0}, WIDE, 1, 1},
+        {"buffer.uav", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 1, 2, 8, 0}, WIDE, 1, 1},
+        {"buffer.below", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 1, 2, 8, 0}, LOW, 1, 1},
+        {"buffer.all", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 1, 2, 8, 0}, NULL, 0, 1},
+        {"raw", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {39, 1, 2, 8, 1}, WIDE, 1, 1},
+        {"raw.all", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {39, 1, 2, 8, 1}, NULL, 0, 1},
+        {"structured", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x40, 8}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {0, 1, 1, 6, 0}, WIDE, 1, 1},
+        {"structured.all", DEVICE3_CREATE_BUFFER, {64, USAGE_DEFAULT, BIND_UAV, 0, 0x40, 8}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {0, 1, 1, 6, 0}, NULL, 0, 1},
+        {"cube.uav", DEVICE3_CREATE_TEXTURE_2D, {4, 2, 1, 3, 42, 1, 0, USAGE_DEFAULT, BIND_UAV, 0, 0}, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, {42, 5, 0, 1, 2}, RECT, 2, 3},
+    };
+    DWORD i, sub, k;
+    for (i = 0; i < 256; i++) {
+        noise[i] = 0x5A5A5A5A;
+    }
+    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        const INITIAL data[3] = {{noise, 32, 128}, {noise, 32, 128}, {noise, 32, 128}};
+        DWORD copy[12];
+        void *made = NULL, *view = NULL, *staging = NULL;
+        put(CASES[i].name);
+        put_value("make", SLOT(MAKE_DATA, device, CASES[i].create)(device, CASES[i].desc, data, &made));
+        put_value("view", SLOT(MAKE_VIEW, device, CASES[i].view_create)(device, made, CASES[i].view, &view));
+        CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, WHOLE, CASES[i].rects, CASES[i].count);
+        for (k = 0; k < 12; k++) {
+            copy[k] = CASES[i].desc[k];
+        }
+        k = CASES[i].create == DEVICE3_CREATE_BUFFER ? 1 : CASES[i].create == DEVICE3_CREATE_TEXTURE_1D ? 4 : CASES[i].create == DEVICE3_CREATE_TEXTURE_3D ? 5 : 7;
+        copy[k] = USAGE_STAGING;
+        copy[k + 1] = 0;
+        copy[k + 2] = CPU_READ;
+        if (k == 1) {
+            copy[4] = 0;
+            copy[5] = 0;
+        }
+        SLOT(MAKE_DATA, device, CASES[i].create)(device, copy, NULL, &staging);
+        CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, made);
+        for (sub = 0; sub < CASES[i].subs; sub++) {
+            MAPPED got = {0};
+            if (CTX(MAP, CONTEXT2_MAP)(context, staging, sub, 1, 0, &got) == 0) {
+                put_words(got.data, k == 1 ? 16 : k == 5 ? 24 : k == 4 ? 4 : 8);
+                CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, sub);
+            }
+        }
+        put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+        done();
+        drop(staging);
+        drop(view);
+        drop(made);
+    }
+}
+
+/* 深さの外の値と、書くのを止めた深さの見え方。 */
+static void deep(void) {
+    static const LONG RECT[4] = {1, 1, 3, 3};
+    static const DWORD COLORS[][4] = {{0x40A00000, 0, 0, 0}, {0xBF800000, 0, 0, 0}, {0x7FC00000, 0, 0, 0}, {0x3F000000, 0x42FE0000, 0, 0}};
+    DWORD i, only;
+    for (only = 0; only < 3; only++) {
+        for (i = 0; i < 4; i++) {
+            const DWORD desc[4] = {45, 3, only, 0};
+            void *made = plane(45, USAGE_DEFAULT, BIND_DSV, 0), *view = NULL;
+            put("depth");
+            put_value("only", only);
+            put_value("view", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, made, desc, &view));
+            if (view != NULL) {
+                CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, HALF, NULL, 0);
+                CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, COLORS[i], RECT, 1);
+                show(made, 45, 4);
+            }
+            put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+            done();
+            drop(view);
+            drop(made);
+        }
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_device();
     rects();
     kinds();
     others();
+    shapes();
+    deep();
     ExitProcess(42);
 }
