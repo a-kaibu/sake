@@ -85,6 +85,26 @@ impl Thread {
         self.identity
     }
 
+    /// このスレッドのプロセスを写した、番号 `child` のプロセスのスレッド。
+    ///
+    /// # 契約
+    /// - 後: 番号が `child` で親がこのプロセスの、他は同じスレッド @test(processes_behave_like_linux)
+    pub(crate) const fn forked(&self, child: u32) -> Thread {
+        let mut thread = *self;
+        thread.identity.parent = self.identity.process;
+        thread.identity.process = child;
+        thread
+    }
+
+    /// 親が先に終わったので、番号 1 のプロセスの子になる。
+    ///
+    /// # 契約
+    /// - 後: 親の番号は 1 @test(processes_behave_like_linux)
+    /// - 変える: self
+    pub(crate) const fn adopted(&mut self) {
+        self.identity.parent = 1;
+    }
+
     /// 名前と、残りの 0。
     pub(crate) const fn name(&self) -> [u8; NAME] {
         self.name

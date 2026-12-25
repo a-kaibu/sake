@@ -166,11 +166,11 @@ fn only_touched_pages_take_room() {
 
 #[test]
 fn unknown_calls_stop_with_their_number() {
-    // mov eax, 2; int 0x80 (fork)
-    let code = [0xB8, 2, 0, 0, 0, 0xCD, 0x80];
+    // mov eax, 26; int 0x80 (ptrace)
+    let code = [0xB8, 26, 0, 0, 0, 0xCD, 0x80];
     let exe = image(&code);
     let (outcome, _) = start(&exe, &mut Whole(&[]), Options::default());
-    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(2)));
+    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(26)));
     assert_eq!(outcome.steps, 2);
 }
 

@@ -347,6 +347,29 @@ impl<R: Region> Space<'_, R> {
         }
         self.place(start, end, prot, &[])?.map_err(Abort::Limit)
     }
+
+    /// `start` から `end` までの、まだ内容を置いていない所に、権限 `prot` の 0 のページを置く。
+    ///
+    /// # 契約
+    /// - 前: 範囲はページの境で、空でない @caller
+    /// - 拒む: 資源の上限なら `Abort::Limit`、kome の失敗なら `Abort`
+    /// - 後: 範囲の全てに内容があり、置いてあった内容は変わらない @test(filling_places_only_the_holes)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 前の部分を置いた後で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
+    #[flux_rs::spec(fn(&mut Self, u64, u64, Prot) -> Result<(), Abort>)]
+    pub fn fill(&mut self, start: u64, end: u64, prot: Prot) -> Result<(), Abort> {
+        let mut from = start;
+        while from < end {
+            let (first, last) = self.placed_from(from)?.map_or((end, end), |(first, last)| (first.min(end), last));
+            if from < first {
+                self.place(from, first, prot, &[])?.map_err(Abort::Limit)?;
+            }
+            from = last.max(first);
+        }
+        Ok(())
+    }
 }
 
 /// メモリの経路に障害が無いことを確かめる。
