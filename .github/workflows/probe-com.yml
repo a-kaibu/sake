@@ -1,0 +1,51 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: crtnext
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > crtnext.exe
+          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
+          PoZP4FP4Q/wRPo/78QC+jL+J2/9vORI6tgAYAAA=
+          B64
+          set +e
+          timeout 60 ./crtnext.exe < /dev/null > crtnext.txt
+          echo "exit=$?"
+          sha256sum crtnext.txt
+          echo BEGIN-crtnext
+          gzip -9c crtnext.txt | base64 -w 4000
+          echo END-crtnext
