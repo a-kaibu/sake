@@ -40,8 +40,9 @@
 
 [[guest]]
 name = "d3d7jump"
-about = "奥行きの割り算の、隣の画素で rhw が何倍にも変わる帯と、図形ごとの rhw の揃え方のゲスト (`guest/d3d7jump.c`)。"
+about = "奥行きの割り算の、隣の画素で rhw が何倍にも変わる帯と、図形ごとの rhw の揃え方のゲスト (`guest/d3d7jump.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
+behaviors = "none"
 
 [[guest]]
 name = "d3d7long"
@@ -55,13 +56,15 @@ golden = true
 
 [[guest]]
 name = "d3d7near"
-about = "奥行きの割り算つきのテクスチャの、画素ごとの逆数のゲスト (`guest/d3d7near.c`)。"
+about = "奥行きの割り算つきのテクスチャの、画素ごとの逆数のゲスト (`guest/d3d7near.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
+behaviors = "none"
 
 [[guest]]
 name = "d3d7place"
-about = "変換つきの頂点の画面の座標、図形にならない数の頂点、手前と奥で切れる図形、画面の外へ出る図形のゲスト (`guest/d3d7place.c`)。"
+about = "変換つきの頂点の画面の座標、図形にならない数の頂点、手前と奥で切れる図形、画面の外へ出る図形のゲスト (`guest/d3d7place.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
+behaviors = "none"
 
 [[guest]]
 name = "d3d7prims"
