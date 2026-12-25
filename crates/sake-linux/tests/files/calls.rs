@@ -275,7 +275,7 @@ fn sleeping_matches_linux() {
 fn sleeping_takes_the_asked_time() {
     // (試験のホストの壁時計は 2026 年 1 月 1 日から始まる)
     let lines = format!("162 <{} 0\n265 1 >8\n267 1 1 <{} 0\n265 1 >8\n267 0 1 <{} 0\n265 0 >8\n", [10, 5].map(words).concat(), [70, 0].map(words).concat(), [1_767_225_700u32, 9].map(words).concat());
-    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
     for abi in [Abi::I386, Abi::Arm64] {
         let seen = sake(abi, identity, Reading::Relative, &spoken(abi, &lines)).unwrap();
         let seconds: Vec<u32> = seen.out.lines().skip(1).step_by(2).filter_map(|line| Some(u32::from_le_bytes(unhex(line.split_once(' ')?.1)[..4].try_into().unwrap()))).collect();

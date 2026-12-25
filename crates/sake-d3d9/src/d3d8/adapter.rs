@@ -27,6 +27,14 @@ include!(concat!(env!("OUT_DIR"), "/d3d8_table.rs"));
 /// X8R8G8B8 と、その後に同じ順で並ぶ R5G6B5。
 const MODE_FORMATS: [u32; 2] = [22, 23];
 
+/// 表示の形の幅と高さの全て。
+///
+/// # 契約
+/// - 後: EnumAdapterModes の形の大きさ @test(sake::guests d3d8full::the_default_host_matches_windows)
+pub(super) fn mode_sizes() -> impl Iterator<Item = (u32, u32)> {
+    MODES.iter().map(|[width, height, _]| (*width, *height))
+}
+
 /// EnumAdapterModes の番号の全ての数。
 ///
 /// # 契約

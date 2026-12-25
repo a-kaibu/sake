@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc faf3d783d2f119d519f9b67332fadb5ef2e9c0feb2c814a147ac4be361e984f2 # shrinks to format = 2, alpha = 1, options = 1
+cc b7998f42433f4ab4d2b31f85c66b125556026b1255320282b086aff04527a198 # shrinks to format = 28, bind = 8, asked = Some(Asked { format: 0, alpha: 1, options: 1 })

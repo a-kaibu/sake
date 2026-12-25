@@ -48,6 +48,7 @@ mod surface;
 mod texture;
 mod update;
 pub(crate) mod validator;
+mod volume;
 pub mod vtables;
 
 use std::collections::BTreeMap;
