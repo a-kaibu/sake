@@ -3,7 +3,7 @@
 //! 欄は隠し、変えるのはここの方法だけにする。どの変え方でも、活性のウィンドウが無いのに前面でない印だけが残ることも、
 //! 活性のウィンドウがあるのに前面へ来る途中のウィンドウが残ることも無い。
 
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::user32::threadinfo::Noted;
 
 /// 前面と活性のウィンドウ。

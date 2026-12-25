@@ -13,7 +13,7 @@ use sake::win::args::Flags;
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 use super::Shlwapi;
 use super::needs;

@@ -19,7 +19,7 @@ use std::num::NonZeroU32;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::user32::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
 use crate::win::user32::menu::state::{HIGH_FLAGS, MF_BYPOSITION, find};
 use crate::win::user32::menu::item::{Fields, Item, Kind};

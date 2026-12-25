@@ -2,7 +2,7 @@
 
 use crate::win::gdi32::colorref::ColorRef;
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::gdi32::surface::{Region, Rgb};
 
 /// 黒い 1 画素の白黒のビットマップ。

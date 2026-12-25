@@ -16,7 +16,7 @@
 use crate::win::args::{Coord, Flags, Hdc, Hmonitor, Param};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};

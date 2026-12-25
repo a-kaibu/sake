@@ -3,7 +3,7 @@
 use super::{Status, answers, held, notices};
 use sake::run::CodePage;
 use crate::imm32::cases::Imm32Case;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 /// 変わった欄だけを、開け閉め・変換の方式・文の方式の決まった番号で知らせる。任意の二つの状態。
 #[kani::proof]

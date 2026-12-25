@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 use crate::dxgi::object::{self, Id};
 use crate::dxgi::private;
 use sake::win::state;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
 ///

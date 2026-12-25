@@ -2,7 +2,7 @@
 
 use super::{Effect, Send};
 use crate::win::gdi32::Hgdi;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::user32::retrieve::Retrieve;
 
 /// 列の段。

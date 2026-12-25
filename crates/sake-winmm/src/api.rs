@@ -18,7 +18,7 @@ use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::{Env, Reply, state};
 
 /// 実装している winmm の関数。

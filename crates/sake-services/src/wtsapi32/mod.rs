@@ -6,7 +6,7 @@ mod session;
 
 use std::collections::BTreeMap;
 
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 /// wtsapi32 の状態。
 #[derive(Debug, Default)]

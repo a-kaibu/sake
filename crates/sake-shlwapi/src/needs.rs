@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::folders::Chars;
 use sake::win::kernel32::look::{Looked, look};
 use sake::win::kernel32::{compare, heap};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 use super::Shlwapi;
 

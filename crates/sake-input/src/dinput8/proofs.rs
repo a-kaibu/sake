@@ -7,7 +7,8 @@ use super::keyboard::{Header, header, is_key};
 use super::layout::{Axis, Layout, Place};
 use super::mouse::{Single, is_mouse, is_part, is_single, late, single, state};
 use super::object::{Edition, Face, Gear, Kind};
-use sake::win::user32::{Hwnd, Travel};
+use sake::win::args::Hwnd;
+use sake::win::user32::Travel;
 
 /// 旗の全ての値: 排他と前面のそれぞれちょうど一つと DISCL_NOWINKEY の有無だけの組の他は失敗で、据わるのは非排他の三つの組だけ。
 #[kani::proof]

@@ -15,7 +15,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::args::{Csidl};
 use crate::shell32::cases::Shell32Case;
 use sake::win::abi::{self, Guest};

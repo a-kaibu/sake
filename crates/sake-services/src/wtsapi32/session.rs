@@ -18,7 +18,7 @@ use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::wtsapi32::cases::Wtsapi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use crate::wtsapi32::Wtsapi32;
 
 /// セッションの通知の登録の関数。

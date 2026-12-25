@@ -2,7 +2,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use super::image::{Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;

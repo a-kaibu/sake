@@ -45,7 +45,7 @@ use sake::win::companions::Deed;
 use sake::win::ctx::{Ctx, DllState};
 use sake::win::leaf::{Aggregation, Class, Continues, Hooks, Loans, Maker, Reads, Waits, enter};
 use sake::win::ole32::com::guid;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::{Env, Reply, Windows, state};
 use self::device::Device;
 use self::needs::Service;

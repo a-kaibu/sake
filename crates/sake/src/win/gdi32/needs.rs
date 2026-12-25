@@ -18,7 +18,7 @@ use crate::win::opengl32::formats::{Aim, Answer};
 use crate::win::opengl32::paint::flip;
 use crate::win::opengl32::seen::MAIN_PLANE;
 use crate::win::state;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 use super::Gdi;
 use super::surface::{Area, Layout};

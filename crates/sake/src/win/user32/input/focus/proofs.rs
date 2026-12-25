@@ -1,7 +1,7 @@
 //! SetFocus の道の証明 (cargo kani)。
 
 use super::{Way, way};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// もうフォーカスのあるウィンドウは、活性に依らず何もしない。他は、親を辿った先が活性のときだけその中で移す。任意の番号。
 #[kani::proof]

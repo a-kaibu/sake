@@ -56,7 +56,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kome::ThreadId;
 
 use crate::guest::Va;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::family::{Family, Handles};

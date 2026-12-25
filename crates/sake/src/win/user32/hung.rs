@@ -10,7 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use kome::Instant;
 
 use crate::end::End;

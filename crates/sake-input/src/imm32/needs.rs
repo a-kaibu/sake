@@ -6,7 +6,8 @@ use kome::ThreadId;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
-use sake::win::user32::{self, Hwnd};
+use sake::win::args::Hwnd;
+use sake::win::user32;
 
 use super::Imm32;
 

@@ -11,7 +11,7 @@ use sake::win::args::DataLength;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::folders::Chars;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::Reply;
 
 use super::Winmm;

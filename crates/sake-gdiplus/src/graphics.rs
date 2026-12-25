@@ -18,7 +18,7 @@ use crate::needs;
 use crate::objects;
 use sake_vector::real::Real;
 use crate::status::Status;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 /// 描く先の関数。
 pub static APIS: [Api; 21] = [

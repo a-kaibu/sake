@@ -143,6 +143,11 @@ macro_rules! word_args {
     )+};
 }
 
+/// ウィンドウのハンドル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, sake_save::Save)]
+#[save(transparent)]
+pub struct Hwnd(pub u32);
+
 word_args! {
     i32, u32::cast_signed;
     /// 画面か画像の上の、一つの向きの位置 (符号つき)。
@@ -450,7 +455,7 @@ moved_words! {
     sake_vector::real::Real = sake_vector::real::Real::from_bits,
     Va = Va::new,
     Capacity = Capacity,
-    crate::win::user32::Hwnd = crate::win::user32::Hwnd,
+    Hwnd = Hwnd,
     crate::win::gdi32::Hgdi = crate::win::gdi32::Hgdi,
     crate::win::handles::Handle = crate::win::handles::Handle,
 }

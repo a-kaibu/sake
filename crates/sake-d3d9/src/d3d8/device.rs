@@ -5,7 +5,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use std::collections::BTreeMap;
 
 use super::adapter::{DISPLAY_MODE, device_caps};

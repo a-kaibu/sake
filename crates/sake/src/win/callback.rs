@@ -11,7 +11,7 @@ use sake_num::Clamped;
 use crate::win::leaf::Loans;
 use crate::win::abi::{self, Guest};
 use super::*;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
 pub const CALLBACK_RETURN: usize = 1;

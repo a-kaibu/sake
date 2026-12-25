@@ -20,7 +20,7 @@ use crate::win::cases::Ole32Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::Ole32;
 use crate::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, S_OK, Slot, guid};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;

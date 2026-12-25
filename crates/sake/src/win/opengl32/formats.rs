@@ -13,7 +13,7 @@ use crate::win::cases::Opengl32Case;
 use crate::win::ctx::{Ctx, SetsLastError};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::{Reply, state};
 
 use super::paint::flip;

@@ -16,7 +16,7 @@ use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::user32::User;
 use super::super::caption::GWL_STYLE;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};

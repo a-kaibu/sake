@@ -23,7 +23,7 @@ use crate::d3d11::create::back_buffer;
 use crate::d3d11::formats::support;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 /// D3D11_FORMAT_SUPPORT_DISPLAY。
 const DISPLAY: u32 = 0x8_0000;

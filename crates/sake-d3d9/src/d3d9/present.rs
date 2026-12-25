@@ -2,7 +2,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use super::adapter::DISPLAY_MODE;
 use super::image::{Pixels, put_words};
 use super::settle::FLIP;

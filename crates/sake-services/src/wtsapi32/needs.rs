@@ -4,7 +4,7 @@
 use kome::ThreadId;
 
 use sake::win::ctx::Ctx;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 use super::Wtsapi32;
 

@@ -12,7 +12,8 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::vm::Origin;
 use sake::win::state;
 use sake::win::user32::desktop::desktop_rect;
-use sake::win::user32::{Hwnd, Rect, paint, place};
+use sake::win::args::Hwnd;
+use sake::win::user32::{Rect, paint, place};
 
 use super::Dxgi;
 

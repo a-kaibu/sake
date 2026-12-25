@@ -22,7 +22,7 @@ pub struct Comctl32 {
     /// 作ったプロパティシートのページ (ハンドルごと)。
     pages: std::collections::BTreeMap<u32, sheet::SheetPage>,
     /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。
-    pub(super) flat: std::collections::BTreeMap<crate::win::user32::Hwnd, flat::Flat>,
+    pub(super) flat: std::collections::BTreeMap<crate::win::args::Hwnd, flat::Flat>,
     /// 全ての並びが分け合う、混ぜるための作業用のビットマップの大きさ (最後の並びを消すと無くなる)。
     bench: (i32, i32),
 }

@@ -3,7 +3,7 @@
 use kome::ThreadId;
 
 use super::text::{Source, TextFormat};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// クリップボードの形式の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

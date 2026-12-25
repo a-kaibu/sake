@@ -8,7 +8,8 @@ use sake_mpeg1::Frame;
 
 use sake::end::{End, or_limit};
 use sake::win::ctx::Ctx;
-use sake::win::user32::{Hwnd, Message, TickCount};
+use sake::win::args::Hwnd;
+use sake::win::user32::{Message, TickCount};
 use sake::guest::{PageLen, Va};
 use sake::host::HostPath;
 use sake::text::{Wide, Wtf8};

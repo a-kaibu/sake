@@ -22,7 +22,7 @@ use crate::imm32::cases::Imm32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::imm32::Imm32;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::Reply;
 
 /// 入力文脈の関数。

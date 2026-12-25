@@ -12,7 +12,7 @@ use crate::win::gdi32::draw::{self, Grain, Place, Share, Side, Stamp};
 use crate::win::gdi32::surface::Rgb;
 use crate::win::gdi32::packed::Pixels;
 use crate::win::kernel32::heap;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 use super::Comctl32;
 

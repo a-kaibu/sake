@@ -3,7 +3,7 @@
 //! Windows 実機 (guest/krkrpaths.golden) で測った: CSIDL_PERSONAL は `C:\Users\<利用者>\Documents`、CSIDL_APPDATA は
 //! `C:\Users\<利用者>\AppData\Roaming` を書いて TRUE。最後のエラーは [`super::folder`] の規則。
 
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::args::{Bool32, Csidl};
 use crate::shell32::cases::Shell32Case;
 use sake::win::abi::{self, Guest};

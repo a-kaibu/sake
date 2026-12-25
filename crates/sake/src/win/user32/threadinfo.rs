@@ -47,7 +47,7 @@ pub struct Popups(BTreeMap<Hwnd, Hwnd>);
 /// `Activation::activate` と `Activation::activate_behind` はこれしか受けないので、覚えずに活性にする所は書けない。
 ///
 /// ```compile_fail,E0423
-/// let _ = sake::win::user32::threadinfo::Noted(sake::win::user32::Hwnd(1));
+/// let _ = sake::win::user32::threadinfo::Noted(sake::win::args::Hwnd(1));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Noted(Hwnd);

@@ -22,7 +22,7 @@ use crate::uxtheme::cases::UxthemeCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::gdi32::sprite::Sprite;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use crate::uxtheme::{Uxtheme, needs};
 
 /// 視覚スタイルの部品の関数。

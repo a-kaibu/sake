@@ -2,7 +2,7 @@
 
 use kome::{Duration, Instant, ObjectId, ThreadId};
 
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use super::super::device::Pcm;
 use super::super::mcicode::Code;
 use super::super::mciwords::{Goal, Reach};
