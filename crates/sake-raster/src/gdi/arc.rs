@@ -300,7 +300,7 @@ pub const fn wrap_i32(value: i64) -> i32 {
 }
 
 /// 32 ビットで折り返した値。
-const fn wrap(value: i64) -> i64 {
+pub(super) const fn wrap(value: i64) -> i64 {
     let wrapped = wrap_i32(value);
     // i64::from は const でない。負なら上の 32 ビットを 1 で埋める。
     let high = if wrapped < 0 { 0xFF } else { 0 };

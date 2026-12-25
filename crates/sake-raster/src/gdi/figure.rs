@@ -11,10 +11,10 @@ use super::bezier;
 /// 28.4 固定小数点の点。
 pub type Spot = (i64, i64);
 
-/// 画素の点の 28.4 固定小数点。
+/// 画素の点の 28.4 固定小数点。GDI と同じく 32 ビットで折り返す (guest/mapbig.golden)。
 #[must_use]
 pub const fn whole(at: (i64, i64)) -> Spot {
-    (at.0.saturating_mul(16), at.1.saturating_mul(16))
+    (arc::wrap(at.0.wrapping_mul(16)), arc::wrap(at.1.wrapping_mul(16)))
 }
 
 /// 前の点から続く一筆。
