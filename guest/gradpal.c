@@ -149,6 +149,19 @@ static void on_plane(HDC view, const DWORD *seen, DWORD start, DWORD from, DWORD
     }
 }
 
+static void triangle_on_plane(HDC view, const DWORD *seen, DWORD start) {
+    static const VERTEX v[3] = {{0, 0, 0xFF00, 0xFF00, 0xFF00, 0}, {WIDE, 0, 0, 0, 0, 0}, {0, HIGH, 0xFF00, 0, 0, 0}};
+    int y;
+    line("triangle.start", start == WHITENESS);
+    PatBlt(target, 0, 0, WIDE, HIGH, start);
+    ANSWER(" fill", GradientFill(target, v, 3, whole, 1, 2));
+    ANSWER(" copy", BitBlt(view, 0, 0, WIDE, HIGH, target, 0, 0, SRCCOPY));
+    GdiFlush();
+    for (y = 0; y < HIGH; y += 5) {
+        words("  row", seen + y, 1);
+    }
+}
+
 static void mono(void) {
     static const DWORD colors[] = {0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0x808080, 0xC0C0C0, 0xFEFEFE};
     static INDEXED info;
@@ -173,6 +186,8 @@ static void mono(void) {
     on_plane(view, seen, BLACKNESS, 0x000000, 0xFFFFFF);
     on_plane(view, seen, WHITENESS, 0x000000, 0xFFFFFF);
     on_plane(view, seen, BLACKNESS, 0xFF0000, 0x00FF00);
+    triangle_on_plane(view, seen, BLACKNESS);
+    triangle_on_plane(view, seen, WHITENESS);
 }
 
 void entry(void) {
