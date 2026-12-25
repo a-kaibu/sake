@@ -13,11 +13,13 @@ use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::converted;
+use super::foreign;
 use super::frame;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::rules::{self, Refusal, Words};
 use super::scaler::State;
+use super::transform::Turning;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -35,6 +37,10 @@ use sake::win::state;
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
+    // 上の物が読む源をたどって、ゲストの作った物に着くこともある。
+    if ctx.dll().objects.kind_ref(this).is_none() {
+        return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
+    }
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => {
             let resolution = match bitmap.pixels {
@@ -63,6 +69,7 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             Ok(Facts { size: scaling.scaler.size(), format: scaling.scaler.format(), ..facts(ctx, api, scaling.source)? })
         }
         Object::Decoder(_) => Ok(frame::facts_of(frame::shot(ctx, api, this)?)),
+        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -131,6 +138,7 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
         Object::Turner(turner) => turner.ready()?.source,
         Object::Decoder(_) => return frame::shot(ctx, api, this)?.palette.clone().ok_or(Refusal::PaletteUnavailable.into()),
         Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
+        Object::GuestClipper(_) | Object::GuestTurner(_) => return Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     };
     palette(ctx, api, next)
@@ -229,6 +237,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             Ok(Rows { bytes: part.pixels(&mut scaling.held, read), whole: false })
         }
         Object::Decoder(_) => frame::rows(ctx, api, this, rect, Shrink::Whole),
+        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -293,6 +302,7 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
             Ok(rules::clipped(words, scaling.scaler.size())?)
         }
         Object::Decoder(_) => Ok(rules::clipped(words, frame::shot(ctx, api, this)?.size)?),
+        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -348,6 +358,7 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             }
             Ok(Some(rect))
         }
+        Object::GuestClipper(_) | Object::GuestTurner(_) => Err(unsupported(api, WindowscodecsCase::ForeignSource).into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -408,6 +419,24 @@ pub(super) fn words_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, rect: Va, whole: Si
     Ok([x.cast_signed(), y.cast_signed(), width.cast_signed(), height.cast_signed()])
 }
 
+/// `this` がゲストの作った源の上の物なら、方法 `call` の答え。
+///
+/// # 契約
+/// - 拒む: 実行を止める訳はその `End`
+/// - 後: [`foreign::answered`] の答え。他の物なら `None` @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 行を書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, foreign::Call) -> Result<Option<Reply>, End>)]
+fn guest(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: foreign::Call) -> Result<Option<Reply>, End> {
+    match foreign::answered(ctx, this, call) {
+        Ok(reply) => Ok(reply),
+        Err(Halt::Answer(reply)) => Ok(Some(reply)),
+        Err(Halt::End(end)) => Err(end),
+    }
+}
+
 /// IWICBitmapSource::GetSize。
 ///
 /// # 契約
@@ -420,6 +449,9 @@ pub(super) fn words_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, rect: Va, whole: Si
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::GetSize";
+    if let Some(reply) = guest(ctx, this.0, foreign::Call::Size(width, height))? {
+        return Ok(reply);
+    }
     if frame::is_jpeg(ctx, this.0) && (width.get() == 0 || height.get() == 0) {
         frame::shot(ctx, API, this.0)?;
         return Ok(Reply::Return(S_OK));
@@ -442,6 +474,9 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, heigh
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::GetPixelFormat";
+    if let Some(reply) = guest(ctx, this.0, foreign::Call::PixelFormat(out))? {
+        return Ok(reply);
+    }
     if let (true, Object::Scaler(state)) = (out.get() != 0, object(ctx, API, this.0)?) {
         let guid = state.format().map_or(DONT_CARE, guid_of);
         return settled(write(ctx, out, &guid));
@@ -460,6 +495,9 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
+    if let Some(reply) = guest(ctx, this.0, foreign::Call::Resolution(across, down))? {
+        return Ok(reply);
+    }
     settled(given(across).and(given(down)).and_then(|()| facts(ctx, "IWICBitmapSource::GetResolution", this.0)).and_then(|facts| {
         let [x0, x1, y0, y1] = facts.resolution;
         write(ctx, across, &double(x0, x1))?;
@@ -490,6 +528,13 @@ const fn double(low: u32, high: u32) -> [u8; 8] {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::CopyPalette";
+    if let Some(reply) = guest(ctx, this.0, foreign::Call::Palette(out.get()))? {
+        return Ok(reply);
+    }
+    // 初期化していない切り抜きと向きの変換は、出力先が NULL でも NOTINITIALIZED。
+    if matches!(object(ctx, API, this.0)?, Object::Clipper(None) | Object::Turner(Turning::New | Turning::Refused(_))) {
+        return Ok(Reply::Return(Refusal::NotInitialized.code()));
+    }
     settled(given(out).and_then(|()| palette(ctx, API, this.0)).and_then(|palette| set_palette_at(ctx, API, out.get(), palette)))
 }
 
@@ -504,5 +549,8 @@ pub(super) fn copy_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (C
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, rect, stride, size, out): (ComObject, Va, DataLength, DataLength, Va)) -> Result<Reply, End> {
+    if let Some(reply) = guest(ctx, this.0, foreign::Call::Pixels(rect, stride.0, size.0, out.get()))? {
+        return Ok(reply);
+    }
     settled(copied(ctx, this.0, rect, Buffer { stride: stride.0, size: size.0 }, out))
 }

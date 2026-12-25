@@ -627,6 +627,7 @@ name = "sake-ci"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "sake-save",
  "serde",
  "serde_json",
  "sha2",
@@ -663,6 +664,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-gdi32",
+ "sake-num",
  "sake-save",
  "sake-user32",
 ]
@@ -862,10 +864,22 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-gdi32",
+ "sake-gdiplus-rules",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-vector",
+]
+
+[[package]]
+name = "sake-gdiplus-rules"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
+ "sake-save",
  "sake-vector",
 ]
 
@@ -1063,6 +1077,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-save",
+ "sake-xaudio2-core",
 ]
 
 [[package]]
@@ -1171,6 +1186,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-ordered"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+]
+
+[[package]]
 name = "sake-pe"
 version = "0.1.0"
 dependencies = [
@@ -1257,6 +1280,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-save-macros",
 ]
 
@@ -1368,6 +1392,9 @@ dependencies = [
 [[package]]
 name = "sake-unit-macros"
 version = "0.1.0"
+dependencies = [
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "sake-user32"

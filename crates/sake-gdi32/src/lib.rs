@@ -49,7 +49,7 @@ pub mod text;
 pub mod look;
 mod needs;
 mod then;
-pub use then::LEAF;
+pub use then::{LEAF, next_shape};
 pub mod sprite;
 pub mod windowed;
 
@@ -986,7 +986,7 @@ mod proofs;
 mod state_tests;
 
 /// この DLL の関数の表。この crate の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 29] = [
+pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &attrs::APIS,
     &charset::APIS,

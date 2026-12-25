@@ -3,17 +3,26 @@
 //! `usize` は、並びの中の位置と数に使うものとして、64 ビットの数で書く。読むホストの幅に入らなければ拒む。
 
 use alloc::boxed::Box;
-use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::collections::VecDeque;
 use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
 
+use crate::shape::{Field, Number, Shape, Shapes};
 use crate::{Input, LoadError, Save, Writer, fields, number, variant};
 
 /// 数の並び。その幅のリトルエンディアンで詰めて書く。
 macro_rules! packed {
-    ($type:ty) => {
+    ($type:ty, $number:expr) => {
+        fn shape(_: &Shapes) -> Shape {
+            Shape::Number($number)
+        }
+
+        fn shape_all(_: &Shapes) -> Shape {
+            Shape::Packed($number)
+        }
+
         fn save_all<'a>(items: impl Iterator<Item = &'a $type>, out: &mut Writer) {
             for item in items {
                 out.raw(&item.to_le_bytes());
@@ -37,12 +46,12 @@ impl Save for u64 {
         if rest.is_empty() { Ok(value) } else { Err(LoadError::Malformed) }
     }
 
-    packed!(u64);
+    packed!(u64, Number::Unsigned(64));
 }
 
 /// 他の幅の数。一つなら `$wide` と同じ形で書くので、欄の幅は後で広げられる。
 macro_rules! numbers {
-    ($($type:ty as $wide:ty),* $(,)?) => {$(
+    ($($type:ty as $wide:ty: $sign:ident),* $(,)?) => {$(
         impl Save for $type {
             fn save(&self, out: &mut Writer) {
                 <$wide>::from(*self).save(out);
@@ -52,12 +61,12 @@ macro_rules! numbers {
                 <$type>::try_from(<$wide>::load(input)?).map_err(|_| LoadError::Malformed)
             }
 
-            packed!($type);
+            packed!($type, Number::$sign(<$type>::BITS));
         }
     )*};
 }
 
-numbers!(u8 as u64, u16 as u64, u32 as u64, i8 as i64, i16 as i64, i32 as i64);
+numbers!(u8 as u64: Unsigned, u16 as u64: Unsigned, u32 as u64: Unsigned, i8 as i64: Signed, i16 as i64: Signed, i32 as i64: Signed);
 
 /// 符号のある数は、0 に近いほど短くなるように符号を最下位に置く。
 impl Save for i64 {
@@ -70,7 +79,7 @@ impl Save for i64 {
         Ok((folded >> 1).cast_signed() ^ (folded & 1).cast_signed().wrapping_neg())
     }
 
-    packed!(i64);
+    packed!(i64, Number::Signed(64));
 }
 
 /// 可変長の数は 64 ビットまでなので、いつも 16 バイトで書く (XMM のレジスタなど、ビットの並びとして使う値)。
@@ -83,7 +92,7 @@ impl Save for u128 {
         input.bytes().try_into().map(u128::from_le_bytes).map_err(|_| LoadError::Malformed)
     }
 
-    packed!(u128);
+    packed!(u128, Number::Unsigned(128));
 }
 
 /// ビットの並びをそのまま書く浮動小数点の数。NaN の中身も変わらない。
@@ -96,6 +105,10 @@ macro_rules! floats {
 
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 <$bits>::load(input).map(<$type>::from_bits)
+            }
+
+            fn shape(_: &Shapes) -> Shape {
+                Shape::Number(Number::Float(<$bits>::BITS))
             }
         }
     )*};
@@ -115,6 +128,10 @@ impl Save for bool {
             2..=u64::MAX => Err(LoadError::Malformed),
         }
     }
+
+    fn shape(_: &Shapes) -> Shape {
+        Shape::Number(Number::Bool)
+    }
 }
 
 /// 中身の無い値。
@@ -123,6 +140,10 @@ impl Save for () {
 
     fn load(input: Input<'_>) -> Result<(), LoadError> {
         if input.bytes().is_empty() { Ok(()) } else { Err(LoadError::Malformed) }
+    }
+
+    fn shape(_: &Shapes) -> Shape {
+        Shape::tuple([])
     }
 }
 
@@ -133,6 +154,10 @@ impl Save for usize {
 
     fn load(input: Input<'_>) -> Result<usize, LoadError> {
         usize::try_from(u64::load(input)?).map_err(|_| LoadError::Malformed)
+    }
+
+    fn shape(_: &Shapes) -> Shape {
+        Shape::Number(Number::Size)
     }
 }
 
@@ -146,6 +171,10 @@ macro_rules! nonzero {
 
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 <$type>::new(<$inner>::load(input)?).ok_or(LoadError::Malformed)
+            }
+
+            fn shape(_: &Shapes) -> Shape {
+                Shape::NonZero(Number::Unsigned(<$inner>::BITS))
             }
         }
     )*};
@@ -161,6 +190,10 @@ impl Save for String {
     fn load(input: Input<'_>) -> Result<String, LoadError> {
         core::str::from_utf8(input.bytes()).map(String::from).map_err(|_| LoadError::Malformed)
     }
+
+    fn shape(_: &Shapes) -> Shape {
+        Shape::Text
+    }
 }
 
 impl<T: Save> Save for Option<T> {
@@ -173,6 +206,10 @@ impl<T: Save> Save for Option<T> {
     fn load(input: Input<'_>) -> Result<Option<T>, LoadError> {
         let [value] = fields(input, [1], &[])?;
         value.map(T::load).transpose()
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        Shape::fields([(1, Field::Optional(T::shape(shapes)))], &[])
     }
 }
 
@@ -195,6 +232,10 @@ impl<T: Save, E: Save> Save for Result<T, E> {
             0 | 3..=u64::MAX => Err(LoadError::Newer),
         }
     }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        Shape::kinds([(1, Shape::tuple([T::shape(shapes)])), (2, Shape::tuple([E::shape(shapes)]))])
+    }
 }
 
 /// 中身をそのまま書く入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。
@@ -207,6 +248,10 @@ macro_rules! holders {
 
             fn load(input: Input<'_>) -> Result<$holder<T>, LoadError> {
                 T::load(input).map($holder::new)
+            }
+
+            fn shape(shapes: &Shapes) -> Shape {
+                T::shape(shapes)
             }
         }
     )*};
@@ -222,6 +267,10 @@ impl<T: Save, const N: usize> Save for [T; N] {
     fn load(input: Input<'_>) -> Result<[T; N], LoadError> {
         T::load_all(input)?.try_into().map_err(|_| LoadError::Malformed)
     }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        Shape::Array(N, Box::new(T::shape_all(shapes)))
+    }
 }
 
 /// 順のある入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。
@@ -234,6 +283,10 @@ macro_rules! lists {
 
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 T::load_all(input).map(<$type>::from)
+            }
+
+            fn shape(shapes: &Shapes) -> Shape {
+                T::shape_all(shapes)
             }
         }
     )*};
@@ -253,32 +306,48 @@ fn ascending<'a, T: Ord + 'a>(mut items: impl Iterator<Item = &'a T>) -> bool {
     true
 }
 
-impl<T: Save + Ord> Save for BTreeSet<T> {
-    fn save(&self, out: &mut Writer) {
-        T::save_all(self.iter(), out);
-    }
+/// 標準の対応表・集合と、同じ名前の `sake_ordered` の型を、同じバイト列にする。
+macro_rules! tables {
+    ($($set:ident)::+, $($map:ident)::+) => {
+        impl<T: Save + Ord> Save for $($set)::+<T> {
+            fn save(&self, out: &mut Writer) {
+                T::save_all(self.iter(), out);
+            }
 
-    fn load(input: Input<'_>) -> Result<BTreeSet<T>, LoadError> {
-        let items = T::load_all(input)?;
-        if ascending(items.iter()) { Ok(items.into_iter().collect()) } else { Err(LoadError::Malformed) }
-    }
-}
+            fn load(input: Input<'_>) -> Result<Self, LoadError> {
+                let items = T::load_all(input)?;
+                if ascending(items.iter()) { Ok(items.into_iter().collect()) } else { Err(LoadError::Malformed) }
+            }
 
-impl<K: Save + Ord, V: Save> Save for BTreeMap<K, V> {
-    fn save(&self, out: &mut Writer) {
-        for (key, value) in self {
-            out.chunk(|out| {
-                out.field(1, key);
-                out.field(2, value);
-            });
+            fn shape(shapes: &Shapes) -> Shape {
+                T::shape_all(shapes)
+            }
         }
-    }
 
-    fn load(input: Input<'_>) -> Result<BTreeMap<K, V>, LoadError> {
-        let entries = <(K, V)>::load_all(input)?;
-        if ascending(entries.iter().map(|(key, _)| key)) { Ok(entries.into_iter().collect()) } else { Err(LoadError::Malformed) }
-    }
+        impl<K: Save + Ord, V: Save> Save for $($map)::+<K, V> {
+            fn save(&self, out: &mut Writer) {
+                for (key, value) in self {
+                    out.chunk(|out| {
+                        out.field(1, key);
+                        out.field(2, value);
+                    });
+                }
+            }
+
+            fn load(input: Input<'_>) -> Result<Self, LoadError> {
+                let entries = <(K, V)>::load_all(input)?;
+                if ascending(entries.iter().map(|(key, _)| key)) { Ok(entries.into_iter().collect()) } else { Err(LoadError::Malformed) }
+            }
+
+            fn shape(shapes: &Shapes) -> Shape {
+                <(K, V)>::shape_all(shapes)
+            }
+        }
+    };
 }
+
+tables!(alloc::collections::BTreeSet, alloc::collections::BTreeMap);
+tables!(sake_ordered::BTreeSet, sake_ordered::BTreeMap);
 
 /// 範囲は、初めと終わりの二つ組で書く。
 impl<T: Save> Save for core::ops::Range<T> {
@@ -290,6 +359,10 @@ impl<T: Save> Save for core::ops::Range<T> {
     fn load(input: Input<'_>) -> Result<core::ops::Range<T>, LoadError> {
         let (start, end) = <(T, T)>::load(input)?;
         Ok(start..end)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <(T, T)>::shape(shapes)
     }
 }
 
@@ -305,6 +378,10 @@ macro_rules! tuples {
             fn load(input: Input<'_>) -> Result<Self, LoadError> {
                 let [$($bind),+] = fields(input, [$($number),+], &[])?;
                 Ok(($($type::load($bind.ok_or(LoadError::Malformed)?)?,)+))
+            }
+
+            fn shape(shapes: &Shapes) -> Shape {
+                Shape::tuple([$($type::shape(shapes)),+])
             }
         }
     )*};

@@ -93,6 +93,19 @@ fn polling_waits_for_the_input() {
     assert_eq!(polled(0, u32::MAX, &[b"abc"]), End::Unsupported(Unsupported::Use { call: 168, case: Case::EndlessPoll }));
 }
 
+/// 子が標準入力を読むあいだ親が待つと、届くまで全体が待ち、届いた分から子が進む。
+#[test]
+fn a_process_waits_for_input_that_arrives_late() {
+    let mut host = FakeHost::new(Behavior::default());
+    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+    let contents = Contents { path: c"guest", arguments: &[c"guest", c"fed"], environment: &[], identity };
+    let mut disk = home(identity, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
+    let mut input = Pieces { left: [&b""[..], b"abc", b"", b"de"].iter().map(|piece| piece.to_vec()).collect(), fails: false };
+    let outcome = run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, Options::default());
+    assert_eq!(outcome.end, End::Exited(0));
+    assert_eq!(String::from_utf8_lossy(host.stdout()), "arrived 1\ntotal 5\nsum 495\nend 0\nwaited 1\nstatus 0\n");
+}
+
 #[test]
 fn a_failing_input_stops_the_run() {
     let (outcome, out) = start(linux::CAT, &mut Pieces { left: vec![b"abc".to_vec()], fails: true }, Options::default());
@@ -166,11 +179,11 @@ fn only_touched_pages_take_room() {
 
 #[test]
 fn unknown_calls_stop_with_their_number() {
-    // mov eax, 2; int 0x80 (fork)
-    let code = [0xB8, 2, 0, 0, 0, 0xCD, 0x80];
+    // mov eax, 26; int 0x80 (ptrace)
+    let code = [0xB8, 26, 0, 0, 0, 0xCD, 0x80];
     let exe = image(&code);
     let (outcome, _) = start(&exe, &mut Whole(&[]), Options::default());
-    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(2)));
+    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(26)));
     assert_eq!(outcome.steps, 2);
 }
 

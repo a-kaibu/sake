@@ -9,6 +9,7 @@ use sake::win::args::{Bool32, Coord, Extent, Hicon, Hinstance};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
+use super::class::icon::Usage;
 use sake::win::abi::{self, Guest};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,6 +57,9 @@ pub struct Cursor {
     /// XOR の面。
     #[save(4)]
     pub xor: Xor,
+    /// XOR の面に、高さの後の一行が続くか (CreateIconIndirect の、高さが奇数の白黒の面。GetIconInfo だけが見せる)。
+    #[save(5, absent = false)]
+    pub odd: bool,
 }
 
 /// カーソルの XOR の面。
@@ -67,7 +71,7 @@ pub enum Xor {
     /// 色 (0x00RRGGBB、上の行から)。
     #[save(2)]
     Color(#[save(1)] Vec<u32>),
-    /// アルファを持つ色 (見える画素は 0xFFRRGGBB、他は 0。上の行から)。
+    /// アルファを持つ色 (0xAARRGGBB、上の行から)。
     #[save(3)]
     Solid(#[save(1)] Vec<u32>),
 }
@@ -75,7 +79,7 @@ pub enum Xor {
 /// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Cursor {
     fn clone(&self) -> Cursor {
-        Cursor { hot: self.hot, size: self.size, and: self.and.clone(), xor: self.xor.clone() }
+        Cursor { hot: self.hot, size: self.size, and: self.and.clone(), xor: self.xor.clone(), odd: self.odd }
     }
 }
 
@@ -189,7 +193,7 @@ impl Cursors {
         self.cursors.get(&handle)
     }
 
-    /// `handle` が、カーソルの面を持たないアイコンのハンドルか。
+    /// `handle` が、[`Cursor`] の面を持たないアイコンのハンドルか。
     ///
     /// # 契約
     /// - 後: 資源のアイコンの共有のハンドルか、CreateIcon か ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
@@ -232,6 +236,14 @@ impl Cursors {
         }
         self.cursors.remove(&handle);
         true
+    }
+
+    /// 作ったカーソルで、どのスレッドも選んでいず、資源の共有のものでもないか。
+    ///
+    /// # 契約
+    /// - 後: すぐに消してよいカーソルなら真 @test(sake::guests iconmade::the_default_host_matches_windows)
+    pub(super) fn removable(&self, handle: Hcursor) -> bool {
+        self.cursors.contains_key(&handle) && !self.is_current(handle) && !self.loaded.values().any(|shared| *shared == handle)
     }
 
     /// カーソルを新しいハンドルで置く。
@@ -467,19 +479,27 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
         Ok(planes) => planes,
         Err(reply) => return Ok(reply),
     };
-    let cursor = Cursor { hot: (x.0, y.0), size: (width.0.cast_unsigned(), height.0.cast_unsigned()), and, xor: Xor::Mono(xor) };
+    let cursor = Cursor { hot: (x.0, y.0), size: (width.0.cast_unsigned(), height.0.cast_unsigned()), and, xor: Xor::Mono(xor), odd: false };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }
 
-/// LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE。
+/// LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。クラスの使わない作ったアイコンも消して TRUE (guest/iconmade.golden)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
 fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (Hicon,)) -> Result<Reply, End> {
+    const API: &str = "DestroyCursor";
     let handle = Hcursor(cursor.0);
     if handle == ARROW {
-        return Err(unsupported("DestroyCursor", User32Case::SystemCursor));
+        return Err(unsupported(API, User32Case::SystemCursor));
     }
     if super::icons::is_shared_cursor(handle) || super::rescursor::is_loaded(ctx.dll(), handle) {
+        return Ok(Reply::Return(TRUE));
+    }
+    if ctx.dll().cursors.picture(handle).is_some() {
+        if super::class::icon::icon_usage(ctx.dll(), handle).map_err(|case| unsupported(API, case))? != Usage::Free {
+            return Err(unsupported(API, User32Case::DestroyedClassIcon));
+        }
+        ctx.dll_mut().cursors.release(handle);
         return Ok(Reply::Return(TRUE));
     }
     let cursors = &mut ctx.dll_mut().cursors;

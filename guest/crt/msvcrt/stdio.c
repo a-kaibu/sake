@@ -172,6 +172,14 @@ int ferror(FILE *stream) {
     return stream->_flag & IOERR;
 }
 
+int feof(FILE *stream) {
+    if (stream == NULL) {
+        invalid_parameter();
+        return 0;
+    }
+    return stream->_flag & IOEOF;
+}
+
 static int get_char(FILE *stream) {
     return --stream->_cnt >= 0 ? 0xFF & *stream->_ptr++ : _filbuf(stream);
 }
@@ -210,6 +218,14 @@ int fputc(int c, FILE *stream) {
     result = put_char(c, stream);
     unlock_stream(stream);
     return result;
+}
+
+int putc(int c, FILE *stream) {
+    return fputc(c, stream);
+}
+
+int putchar(int c) {
+    return fputc(c, &_iob[1]);
 }
 
 int ungetc(int c, FILE *stream) {
@@ -418,6 +434,29 @@ int fputs(const char *text, FILE *stream) {
     return done == length ? 0 : EOF;
 }
 
+/* 文と改行を、標準出力への一回の書き込みにまとめる。 */
+int puts(const char *text) {
+    FILE *stream = &_iob[1];
+    size_t length;
+    size_t done;
+    int lent;
+    if (text == NULL) {
+        invalid_parameter();
+        return EOF;
+    }
+    length = strlen(text);
+    lock_stream(stream);
+    lent = lend_buffer(stream);
+    done = write_locked(text, 1, length, stream);
+    if (done == length && put_char('\n', stream) == EOF) {
+        done = 0;
+        length = 1;
+    }
+    return_buffer(lent, stream);
+    unlock_stream(stream);
+    return done == length ? 0 : EOF;
+}
+
 int fflush(FILE *stream) {
     int result;
     if (stream == NULL) {
@@ -459,6 +498,18 @@ int fseek(FILE *stream, long offset, int origin) {
     result = lseek_fd(stream->_file, offset, origin) == -1 ? -1 : 0;
     unlock_stream(stream);
     return result;
+}
+
+/* 初めの位置へ戻し、終わりと誤りの印を消す。 */
+void rewind(FILE *stream) {
+    if (stream == NULL) {
+        invalid_parameter();
+        return;
+    }
+    lock_stream(stream);
+    fseek(stream, 0, 0);
+    stream->_flag &= ~(IOEOF | IOERR);
+    unlock_stream(stream);
 }
 
 long ftell(FILE *stream) {

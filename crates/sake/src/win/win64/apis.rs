@@ -1,18 +1,17 @@
 //! 幅を変えて呼べることを確かめた関数の表 (`apis.tsv`)。
 //!
-//! 引数と答えの形は型の表 ([`sake_win64::types`]) にあるが、型からは決まらないこと (失敗したときに出力の構造体を書くか、戻った後も
-//! 構造体を使うか、幅で変わる振る舞いが無いか) は関数ごとに確かめる。表に無い関数は、32 ビットの実装があっても呼ばない。
+//! 引数と答えの形は型の表 ([`sake_win64::types`]) にあるが、型からは決まらないこと (失敗したときに出力の構造体を書くか、幅で変わる振る舞いが無いか) は関数ごとに確かめる。表に無い関数は、32 ビットの実装があっても呼ばない。
 
 use sake_win64::types::{self, Function, Kind, Value};
 
 use crate::win::leaf::by_row;
 
-/// 表。列は DLL、名前、出力の構造体を書いたと分かる答え、戻った後も使われるので 0 だけを受け取る引数、32 ビットの関数が x64 の形のまま扱う
+/// 表。列は DLL、名前、出力の構造体を書いたと分かる答え、32 ビットの関数が x64 の形のまま扱う
 /// 引数 (x64 のコードの番地か、x64 の形で読み書きする構造体の番地)。
 const TABLE: &str = include_str!("apis.tsv");
 
 /// 番地の幅の値を受け取るか返すので、x64 からは 64 ビットの値を扱う別の関数 (sake の口) を呼ぶ関数。DLL と名前、口の名前。
-const WIDER: [(&str, &str, &str); 2] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsSetValue", "FlsStore")];
+const WIDER: [(&str, &str, &str); 3] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsGetValue2", "FlsPeek"), ("kernel32", "FlsSetValue", "FlsStore")];
 
 /// 出力の構造体を書いたと分かる答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,8 +37,6 @@ pub(in crate::win) struct Wide {
     pub(super) function: Function,
     /// 出力の構造体を書いたと分かる答え。
     pub(super) written: Written,
-    /// 0 だけを受け取る引数。
-    pub(super) kept: Vec<usize>,
 }
 
 /// 引数の番号の並び `text` (`-` は無し)。
@@ -70,12 +67,13 @@ fn row(line: &'static str) -> Option<Wide> {
         "zero" => Written::Zero,
         _ => return None,
     };
-    let kept = listed(columns.next()?)?;
-    let mut function = types::function(module, name)?;
+    // 型の表 (win32metadata) は、kernel.appcore の関数を kernel32 に載せる。
+    let typed = if module == "kernel.appcore" { "kernel32" } else { module };
+    let mut function = types::function(typed, name)?;
     for at in listed(columns.next()?)? {
         *function.params.get_mut(at)? = Value::Plain(Kind::Pointer);
     }
-    Some(Wide { module, name, function, written, kept })
+    Some(Wide { module, name, function, written })
 }
 
 impl Wide {
@@ -119,10 +117,6 @@ mod tests {
             assert_eq!(sake_save::read(&sake_save::write(&wide)).as_ref(), Ok(&wide), "{line}: 保存");
             let mut writes = false;
             for (at, param) in wide.function.params.iter().enumerate() {
-                if wide.kept.contains(&at) {
-                    assert!(matches!(param, Value::Pointed(_)), "{line}: 形の変わらない引数 {at} は断らなくてよい");
-                    continue;
-                }
                 match param {
                     Value::Pointed(to) => writes |= to.direction != Direction::Read,
                     Value::Plain(kind) => assert!(!matches!(kind, Kind::Function | Kind::Interface | Kind::Union | Kind::Struct(_) | Kind::To(_)), "{line}: 写せない引数 {at}"),
@@ -130,9 +124,8 @@ mod tests {
                 }
             }
             assert_eq!(writes, wide.written != Written::Nothing, "{line}: 出力の構造体");
-            assert!(wide.kept.iter().all(|at| *at < wide.function.params.len()), "{line}: 無い引数");
         }
-        for broken in ["", "kernel32", "kernel32\tWriteFile\tsometimes\t-\t-", "kernel32\tWriteFile\t-\tx\t-", "kernel32\tWriteFile\t-\t4", "kernel32\tWriteFile\t-\t4\t5", "kernel32\tNoSuchFunction\t-\t-\t-"] {
+        for broken in ["", "kernel32", "kernel32\tWriteFile\tsometimes\t-", "kernel32\tWriteFile\t-\tx", "kernel32\tWriteFile\t-", "kernel32\tWriteFile\t-\t5", "kernel32\tNoSuchFunction\t-\t-"] {
             assert_eq!(row(broken), None, "{broken}");
         }
     }

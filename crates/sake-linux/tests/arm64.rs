@@ -26,7 +26,7 @@ mod arm64 {
     use sake_arm64::Cpu;
     use sake_arm64::exec::Exit;
     use sake_jit::WideJit;
-    use sake_linux::machine::Arm64;
+    use sake_linux::machine::{Arm64, I386};
     use sake_linux::run::{Options, run};
     use sake_linux::signals::number;
     use sake_linux::stack::{Contents, Identity};
@@ -106,6 +106,23 @@ mod arm64 {
             End::Exited(code) => format!("exit {code}"),
             End::Signaled(signal) => format!("signal {}", number(*signal)),
             End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => format!("{end:x?}"),
+        }
+    }
+
+    /// fork・wait4 の場面は、本物の Linux と照合している i386 の実行 (tests/native) と同じ出力と終わり方になる。
+    #[test]
+    fn arm64_processes_behave_like_the_i386_ones() {
+        for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "exec", "held", "borrowed", "piped", "broken", "sleepers", "timed"] {
+            let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+            let (end, out, err) = sake(&case("process", guests::PROCESS, &[scene], &[]), identity);
+            let mut host = FakeHost::new(Behavior::default());
+            let path = c"/tmp/sake-arm64/process";
+            let argument = CString::new(scene).unwrap();
+            let contents = Contents { path, arguments: &[path, &argument], environment: &[], identity };
+            let mut disk = home(identity, host.wall(), Executable { name: path, contents: sake_testkit::linux::PROCESS }).unwrap();
+            let other = run(&mut host, &mut Whole(&[]), &mut disk, I386::new(&mut Reference), contents, Options { step_limit: STEPS, ..Options::default() });
+            assert_eq!((ending(&end), &out, &err), (ending(&other.end), &host.stdout().to_vec(), &host.stderr().to_vec()), "{scene}: {}", String::from_utf8_lossy(&out));
+            assert!(!out.is_empty(), "{scene}");
         }
     }
 

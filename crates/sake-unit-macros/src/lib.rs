@@ -4,6 +4,8 @@
 //! (`sake::unit::UNITS`) に足すので、試験のために crate をもう一度コンパイルしない。
 
 use proc_macro::{Delimiter, Group, Ident, Literal, Punct, Spacing, Span, TokenStream, TokenTree};
+// 使わないが、feature をそろえるために依存する (Cargo.toml)。
+use syn3 as _;
 
 /// 関数の宣言の名前。
 fn name(item: &TokenStream) -> Option<Ident> {

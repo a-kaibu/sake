@@ -9,6 +9,7 @@ use crate::matrix::Matrix;
 use crate::names::Primitive;
 use crate::shape::corner::{Corner, inner};
 use crate::shine::{Spot, unit};
+use crate::texture::coords::Source;
 
 /// 頂点。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -33,24 +34,53 @@ pub struct Camera {
     /// 法線を目の座標へ (光を計算するときだけ使う)。
     #[save(3)]
     normals: Matrix,
+    /// テクスチャの座標の行列。
+    #[save(4, absent = Matrix::IDENTITY)]
+    texture: Matrix,
+    /// 法線をそのまま使う (GL_NORMALIZE も掛けない)。
+    #[save(5, absent = false)]
+    raw: bool,
 }
 
 impl Camera {
     /// 動かさないもの。
-    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY };
+    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: Matrix::IDENTITY, raw: false };
 }
 
 impl Context {
     /// 今の行列で頂点を動かすもの。
     ///
     /// # 契約
-    /// - 後: 投影と物の座標の行列の積と、光を計算するときだけ作る法線の行列 @test(vertices_take_the_current_values)
-    /// - 変える: self
+    /// - 後: 投影と物の座標の行列の積と、光の計算か球の写像があるときに作る法線の行列 @test(vertices_take_the_current_values)
     #[must_use]
     pub fn camera(&mut self) -> Camera {
+        let needed = self.groups.enables.has(Cap::Lighting) || self.sphere_mapped();
+        self.woken |= needed;
+        self.camera_with(needed, false)
+    }
+
+    /// glRasterPos の動かすもの。光の計算が無ければ法線の行列を作らないので、球の写像は、まだ一度も作っていなければ法線をそのまま使う。
+    ///
+    /// # 契約
+    /// - 後: [`Context::camera`] と同じ行列か、法線をそのまま使うもの @test(sake::guests gltexenv::the_default_host_matches_windows)
+    #[must_use]
+    pub fn raster_camera(&mut self) -> Camera {
+        if self.groups.enables.has(Cap::Lighting) || self.woken {
+            self.camera()
+        } else {
+            self.camera_with(false, true)
+        }
+    }
+
+    /// 球の写像で座標を作るか。
+    fn sphere_mapped(&self) -> bool {
+        self.groups.gens.spheres([Cap::TextureGenS, Cap::TextureGenT].map(|cap| self.groups.enables.has(cap)))
+    }
+
+    fn camera_with(&mut self, turned: bool, raw: bool) -> Camera {
         let modelview = self.matrices.modelview.top();
-        let normals = if self.groups.enables.has(Cap::Lighting) { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
-        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals }
+        let normals = if turned { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
+        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: self.matrices.texture.top(), raw }
     }
 
     /// 頂点の色 (番号の形式では初めの値が番号)。
@@ -64,6 +94,16 @@ impl Context {
         if indexed(self.format) { [self.groups.current.index, 0.0, 0.0, 0.0] } else { self.groups.current.color }
     }
 
+    /// 今の法線を目の座標にしたもの。
+    ///
+    /// # 契約
+    /// - 後: GL_NORMALIZE が入っていれば長さ 1 @test(vertices_take_the_current_values)
+    fn turned(&self, camera: &Camera) -> [f32; 3] {
+        let [x, y, z] = self.groups.current.normal;
+        let [x, y, z, _] = camera.normals.apply([x, y, z, 0.0]);
+        if self.groups.enables.has(Cap::Normalize) && !camera.raw { unit([x, y, z]).0 } else { [x, y, z] }
+    }
+
     /// 目の座標 `eye` の点の、材質の面 `side` (0 が表、1 が裏) の色。
     ///
     /// # 契約
@@ -75,9 +115,7 @@ impl Context {
         if !groups.enables.has(Cap::Lighting) {
             return self.color();
         }
-        let [x, y, z] = groups.current.normal;
-        let [x, y, z, _] = camera.normals.apply([x, y, z, 0.0]);
-        let normal = if groups.enables.has(Cap::Normalize) { unit([x, y, z]).0 } else { [x, y, z] };
+        let normal = self.turned(camera);
         let spot = Spot { eye, normal: if back { normal.map(|part| -part) } else { normal } };
         let [front, rear] = &groups.lighting.materials;
         let material = if back { rear } else { front };
@@ -97,7 +135,9 @@ impl Context {
         let [_, _, depth, _] = eye;
         let both = groups.lighting.two_sided && groups.enables.has(Cap::Lighting);
         let edge = groups.current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
-        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, inner: inner(groups.enables, &groups.planes, eye), edge };
+        let on = [Cap::TextureGenS, Cap::TextureGenT, Cap::TextureGenR, Cap::TextureGenQ].map(|cap| groups.enables.has(cap));
+        let coords = camera.texture.apply(groups.gens.made(groups.current.coords, on, &Source { place, eye, normal: self.turned(camera) }));
+        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, coords, inner: inner(groups.enables, &groups.planes, eye), edge };
         Vertex { corner, back: both.then(|| self.lit(camera, eye, true)) }
     }
 
@@ -120,6 +160,7 @@ mod tests {
     use crate::enable::Cap;
     use crate::format::Number;
     use crate::names::Primitive;
+    use crate::command::Given;
 
     fn context(number: u32) -> Context {
         Context::new(Number::new(number).unwrap().format(), 4, 4)
@@ -161,5 +202,20 @@ mod tests {
         indexes.groups.current.index = 3.0;
         indexes.settle_color();
         assert_eq!((indexes.color(), indexes.groups.current.color), ([3.0, 0.0, 0.0, 0.0], [1.0; 4]));
+    }
+
+    #[test]
+    fn raster_maps_the_raw_normal_until_a_normal_matrix_is_made() {
+        let mut context = context(1);
+        for command in [Command::Normal([0.3, -0.2, 0.9]), Command::Scale([2.0; 3]), Command::TexGen(0x2000, 0x2500, Given::One(9218.0)), Command::Enable(Cap::TextureGenS.word(), true)] {
+            context.apply(&command).unwrap();
+        }
+        let across = |context: &mut Context| {
+            let camera = context.raster_camera();
+            context.vertex(&camera, [0.0, 0.0, 1.0, 1.0], Primitive::Points).corner.coords[0]
+        };
+        let raw = across(&mut context);
+        assert_ne!(context.camera(), super::Camera::START);
+        assert_ne!(across(&mut context).to_bits(), raw.to_bits());
     }
 }

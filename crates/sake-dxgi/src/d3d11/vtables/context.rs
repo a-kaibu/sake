@@ -1,7 +1,9 @@
 //! 直ちの文脈の仮想関数の表。
 
 use crate::d3d11::bind::{clear_state, cs_get_shader_resources, cs_get_unordered_access_views, cs_set_shader_resources, cs_set_unordered_access_views, ds_get_shader_resources, ds_set_shader_resources, flush, gs_get_shader_resources, gs_set_shader_resources, hs_get_shader_resources, hs_set_shader_resources, om_get_both, om_get_render_targets, om_set_both, om_set_render_targets, ps_get_shader_resources, ps_set_shader_resources, vs_get_shader_resources, vs_set_shader_resources};
-use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view, clear_unordered_access_view_float, clear_unordered_access_view_uint};
+use crate::d3d11::resolve::resolve_subresource;
+use crate::d3d11::shrink::generate_mips;
+use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view, clear_unordered_access_view_float, clear_unordered_access_view_uint, clear_view};
 use crate::d3d11::context::{annotation_status, context_end_event, get_context_flags, get_device, get_type, mark_with_number};
 use crate::d3d11::constants::{cs_get_constant_buffers, cs_get_constant_buffers1, cs_get_samplers, cs_set_constant_buffers, cs_set_constant_buffers1, cs_set_samplers, ds_get_constant_buffers, ds_get_constant_buffers1, ds_get_samplers, ds_set_constant_buffers, ds_set_constant_buffers1, ds_set_samplers, gs_get_constant_buffers, gs_get_constant_buffers1, gs_get_samplers, gs_set_constant_buffers, gs_set_constant_buffers1, gs_set_samplers, hs_get_constant_buffers, hs_get_constant_buffers1, hs_get_samplers, hs_set_constant_buffers, hs_set_constant_buffers1, hs_set_samplers, ps_get_constant_buffers, ps_get_constant_buffers1, ps_get_samplers, ps_set_constant_buffers, ps_set_constant_buffers1, ps_set_samplers, vs_get_constant_buffers, vs_get_constant_buffers1, vs_get_samplers, vs_set_constant_buffers, vs_set_constant_buffers1, vs_set_samplers};
 use crate::d3d11::draw::{draw_indexed, draw_vertices};
@@ -76,10 +78,10 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ClearUnorderedAccessViewUint", clear_unordered_access_view_uint)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ClearUnorderedAccessViewFloat", clear_unordered_access_view_float)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ClearDepthStencilView", clear_depth_stencil_view)),
-        Slot::Missing("ID3D11DeviceContext2::GenerateMips"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GenerateMips", generate_mips)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SetResourceMinLOD", set_resource_min_lod)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GetResourceMinLOD", get_resource_min_lod)),
-        Slot::Missing("ID3D11DeviceContext2::ResolveSubresource"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ResolveSubresource", resolve_subresource)),
         Slot::Missing("ID3D11DeviceContext2::ExecuteCommandList"),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::HSSetShaderResources", hs_set_shader_resources)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::HSSetShader", hs_set_shader)),
@@ -154,7 +156,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::PSGetConstantBuffers1", ps_get_constant_buffers1)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetConstantBuffers1", cs_get_constant_buffers1)),
         Slot::Missing("ID3D11DeviceContext2::SwapDeviceContextState"),
-        Slot::Missing("ID3D11DeviceContext2::ClearView"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::ClearView", clear_view)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DiscardView1", discard_view1)),
         Slot::Missing("ID3D11DeviceContext2::UpdateTileMappings"),
         Slot::Missing("ID3D11DeviceContext2::CopyTileMappings"),

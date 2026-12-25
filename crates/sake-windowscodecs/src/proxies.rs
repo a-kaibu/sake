@@ -214,7 +214,7 @@ fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
         return Ok(refused());
     }
     match method(ctx, GET_COLOR_COUNT, this.0)? {
-        Ok(target) => Ok(leaf::call(ctx, target, vec![Arg::Value(this.0), Arg::Block(vec![0; 4])], &Counting { out })),
+        Ok(target) => Ok(leaf::call(ctx, target, vec![Arg::Value(this.0), Arg::Block(vec![0; 4])], &super::Next::Counting(Counting { out }))),
         Err(reply) => Ok(reply),
     }
 }
@@ -225,6 +225,18 @@ pub struct Counting {
     /// 色の数の出力先。
     #[save(1)]
     out: Va,
+}
+
+impl Counting {
+    /// 色の数を `out` へ書く続き。
+    pub(super) const fn new(out: Va) -> Self {
+        Counting { out }
+    }
+
+    /// 色の数の出力先。
+    pub(super) const fn out(self) -> Va {
+        self.out
+    }
 }
 
 /// IWICPalette_GetColorCount_Proxy の、メソッドが戻った続き。

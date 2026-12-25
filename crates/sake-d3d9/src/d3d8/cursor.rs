@@ -57,7 +57,7 @@ fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> O
         and.extend(line.to_be_bytes());
     }
     let hot = (scaled(x, SIDE, width)?.cast_signed(), scaled(y, SIDE, height)?.cast_signed());
-    Some(Cursor { hot, size: (SIDE, SIDE), and, xor: Xor::Solid(colors) })
+    Some(Cursor { hot, size: (SIDE, SIDE), and, xor: Xor::Solid(colors), odd: false })
 }
 
 /// 装置 `this` に渡した面 `surface` の形。

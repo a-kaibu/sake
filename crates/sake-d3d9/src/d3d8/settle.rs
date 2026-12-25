@@ -67,7 +67,7 @@ pub struct Frame {
     #[save(8)]
     pub(super) depth: Option<u32>,
     /// 全画面か。
-    #[save(9)]
+    #[save(9, absent = false)]
     pub(super) full: bool,
 }
 

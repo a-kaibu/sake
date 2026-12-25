@@ -10,6 +10,7 @@ use core::any::Any;
 
 use kome::{IoId, IoOutcome, ProcessId, ThreadId, WaitOutcome};
 use sake_save::{Input, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 
 use super::api::{Api, At, Call, Dll, ORDINALS};
 use super::ctx::{Ctx, DllState};
@@ -465,6 +466,10 @@ impl Save for Shelf {
         <()>::load(input)?;
         input.tables::<Shelf>().copied()
     }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <()>::shape(shapes)
+    }
 }
 
 /// DLL と名前で書く (export しない入口も)。読む側の一覧に無い関数は、この版が知らない関数。
@@ -478,6 +483,10 @@ impl Save for &'static Api {
         let shelf = input.tables::<Shelf>()?;
         shelf.find(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
     }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <(Dll, String)>::shape(shapes)
+    }
 }
 
 /// DLL と名前で書く。
@@ -489,6 +498,10 @@ impl Save for &'static Interface {
     fn load(input: Input<'_>) -> Result<&'static Interface, LoadError> {
         let (dll, name) = <(Dll, String)>::load(input)?;
         input.tables::<Shelf>()?.interface(dll, &name).ok_or(LoadError::Newer)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <(Dll, String)>::shape(shapes)
     }
 }
 
@@ -506,6 +519,12 @@ pub trait Continuing {
 
     /// 手続きが戻った後の続き。呼び出しの記録 ([`Then`]) に、書いた形で入れて待つ。
     type Next: Save;
+}
+
+/// DLL `D` の、書いた続きの形。
+#[must_use]
+pub fn next_shape<D: Continuing>(shapes: &Shapes) -> Option<Shape> {
+    Some(D::Next::shape(shapes))
 }
 
 /// 続きの進め方。
@@ -568,17 +587,35 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
 /// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`continues` は呼んだ手続きの続きの型 ([`Continues`])、`over` は処理の関数が一緒に借りる下の画面の DLL の状態 ([`Ctx::on`])、`beside` は一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
 /// 戻った後の後始末、`entries` は export しない入口、`reads` はファイル全体の読み込みの続き、`interfaces` は COM のインターフェイスの全て、`classes` は CoCreateInstance で作れるクラス ([`Class`])、`hooks` は本体の出来事を受ける
 /// 関数 ([`Hooks`])。
+///
+/// `TABLES` は長さの無い切れ端で書く。長さを書いた配列は通らないので、別々の変更で一行ずつ足しても、長さの行はぶつからない。
+///
+/// ```
+/// static TABLES: &[&[sake::win::api::Api]] = &[];
+/// sake::win::leaf::leaf!(Shlwapi);
+/// ```
+///
+/// ```compile_fail,E0308
+/// static TABLES: [&[sake::win::api::Api]; 0] = [];
+/// sake::win::leaf::leaf!(Shlwapi);
+/// ```
 #[macro_export]
 macro_rules! leaf {
     ($dll:ident $(, interfaces $interfaces:expr)?) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
+
+        /// 書いた続きの形。
+        #[must_use]
+        pub fn next_shape(_: &sake_save::shape::Shapes) -> Option<sake_save::shape::Shape> {
+            None
+        }
     };
     ($dll:ident, $state:ident $(, continues $next:ty)? $(, over $under:ident)? $(, beside $side:ident)? $(, settles $settle:expr)? $(, entries $entries:expr)? $(, reads $reads:expr)? $(, interfaces $interfaces:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
         /// 実行に入れる葉の DLL。
         pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf {
             dll: $crate::win::api::Dll::$dll,
-            tables: &TABLES,
+            tables: TABLES,
             entries: $crate::win::leaf::leaf!(@entries $($entries)?),
             reads: $crate::win::leaf::leaf!(@reads $($reads)?),
             interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?),
@@ -592,6 +629,12 @@ macro_rules! leaf {
 
             type Next = $next;
         })?
+
+        /// 書いた続きの形。
+        #[must_use]
+        pub fn next_shape(shapes: &sake_save::shape::Shapes) -> Option<sake_save::shape::Shape> {
+            $crate::win::leaf::leaf!(@next shapes, $state $(, $next)?)
+        }
 
         /// 葉の DLL の状態。
         pub type State = $state;
@@ -637,6 +680,11 @@ macro_rules! leaf {
     (@classes $classes:expr) => { $classes };
     (@hooks) => { $crate::win::leaf::Hooks::NONE };
     (@hooks $hooks:expr) => { $hooks };
+    (@next $shapes:ident, $state:ident) => {{
+        let _ = $shapes;
+        None
+    }};
+    (@next $shapes:ident, $state:ident, $next:ty) => { $crate::win::leaf::next_shape::<$state>($shapes) };
     (@continues $state:ident) => { None };
     (@continues $state:ident, $next:ty) => { Some($crate::win::leaf::Proceed::of::<$state>()) };
     (@reads) => { None };
@@ -673,6 +721,10 @@ macro_rules! by_name {
                 }
                 Ok(states)
             }
+
+            fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
+                sake_save::shape::Shape::named([$(($crate::win::api::Dll::$dll.name(), shapes.of(|states: &$states| &states.$at)),)*])
+            }
         }
     };
 }
@@ -689,6 +741,10 @@ macro_rules! by_row {
             fn load(input: sake_save::Input<'_>) -> Result<$row, sake_save::LoadError> {
                 let (module, name) = <(String, String) as sake_save::Save>::load(input)?;
                 $find(&module, &name).ok_or(sake_save::LoadError::Newer)
+            }
+
+            fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
+                <(String, String) as sake_save::Save>::shape(shapes)
             }
         }
     };

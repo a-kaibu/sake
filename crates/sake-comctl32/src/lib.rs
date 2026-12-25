@@ -67,10 +67,11 @@ impl Continues for Comctl32 {
 sake::win::leaf::leaf!(Comctl32, Comctl32, continues Next, over Desk, entries &flat::ENTRIES);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 7] = [
+pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &flat::APIS,
     &imagelist::APIS,
     &imagelist::drawing::APIS,
+    &imagelist::icons::APIS,
     &imagelist::making::APIS,
     &init::APIS,
     &mouse::APIS,

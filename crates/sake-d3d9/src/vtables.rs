@@ -18,6 +18,7 @@ fn com_vtables() {
         &crate::d3d9::vtables::IDIRECT3D9,
         &crate::d3d9::vtables::IDIRECT3DDEVICE9,
         &crate::d3d9::vtables::IDIRECT3DTEXTURE9,
+        &crate::d3d9::vtables::IDIRECT3DCUBETEXTURE9,
         &crate::d3d9::vtables::IDIRECT3DSURFACE9,
         &crate::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
         &crate::d3d9::vtables::IDIRECT3DINDEXBUFFER9,

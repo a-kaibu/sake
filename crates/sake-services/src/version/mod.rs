@@ -47,7 +47,7 @@ const READS: Reads = Reads {
 };
 
 /// この DLL の関数の表。src/version/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &fileversion::APIS,
 ];
 

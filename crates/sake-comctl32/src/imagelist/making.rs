@@ -32,7 +32,7 @@ pub static APIS: [Api; 5] = [
 /// 背景の色が無い印。
 pub(super) const CLR_NONE: u32 = 0xFFFF_FFFF;
 /// 画像を足せなかった答え。
-const NOT_ADDED: u32 = u32::MAX;
+pub(super) const NOT_ADDED: u32 = u32::MAX;
 /// 作った帯の、持てる数の他の枠の数 (混ぜた画像を作る所)。
 const SPARE: u32 = 1;
 /// マスクのある並びの印。
@@ -294,7 +294,7 @@ pub(super) fn solid_width(api: &'static str, list: &List) -> Result<u32, End> {
 ///
 /// 篩型で絞らない: 数はどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &mut List, u32) -> Result<(), End>)]
-fn make_room(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List, more: u32) -> Result<(), End> {
+pub(super) fn make_room(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List, more: u32) -> Result<(), End> {
     let grow = list.grow.ok_or(unsupported(api, Comctl32Case::ReadListGrowth))?;
     let capacity = room(list.capacity, list.count, more, grow);
     if capacity == list.capacity { Ok(()) } else { stretch(ctx, api, list, capacity) }
@@ -341,7 +341,7 @@ fn image_list_remove(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index): (ImageLis
 ///
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの、読み書きできない帯は `End`
-/// - 後: 前の背景の色 (並びが NULL なら 0)。透ける画素は新しい色 (CLR_NONE なら 0) になる。最後のエラーは変えない @test(sake::guests imageops::the_default_host_matches_windows)
+/// - 後: 前の背景の色 (並びが NULL なら 0)。透ける画素は新しい色になり、CLR_NONE なら色だけが 0 で上の 8 ビットは残る。最後のエラーは変えない @test(sake::guests imageops::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を書く途中で止まる
 ///
@@ -357,7 +357,13 @@ fn image_list_set_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, color): (Im
             touch_corner(ctx, API, &list)?;
         }
         for index in 0..list.count {
-            tint(ctx, API, &list, index, under(color.0))?;
+            match list.mask {
+                Some(mask) if color.0 == CLR_NONE => {
+                    let (at, size) = frame(index, list.size);
+                    needs::stamp_strip(ctx, API, Side::Bitmap(list.image), Side::Bitmap(mask), Place { to: at, size, from: at }, Stamp::Without)?;
+                }
+                Some(_) | None => tint(ctx, API, &list, index, under(color.0))?,
+            }
         }
     }
     ctx.dll_mut().lists.insert(handle.0, list);

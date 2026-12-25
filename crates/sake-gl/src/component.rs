@@ -5,7 +5,7 @@ use crate::number::narrow;
 /// 単精度の 1/65535。
 const SHORT_SCALE: f32 = 1.0 / 65535.0;
 /// 32 ビットの整数の倍率 (2 の -32 乗より 4 ulp 大きい)。
-const INT_SCALE: f32 = f32::from_bits(0x2f80_0004);
+pub(crate) const INT_SCALE: f32 = f32::from_bits(0x2f80_0004);
 
 /// ゲストの渡す成分の型。
 pub trait Component: Copy {
@@ -76,7 +76,7 @@ impl Component for u16 {
 
 impl Component for i32 {
     fn color(self) -> f32 {
-        narrow(2.0 * f64::from(self) + 1.0) * INT_SCALE
+        narrow(2.0 * f64::from(self.number()) + 1.0) * INT_SCALE
     }
 
     fn number(self) -> f32 {
@@ -125,7 +125,7 @@ mod tests {
     fn components_are_scaled_as_measured() {
         assert_eq!([0i8.color(), 127i8.color(), (-128i8).color(), 3u8.color()], [1.0 / 255.0, 1.0, -1.0, f32::from_bits(0x3c40_c0c1)]);
         assert_eq!([i16::MIN.color(), i16::MIN.normal(), 1i16.normal(), u16::MAX.color()], [-1.0, -1.0, (3.0f64 / 65535.0).normal(), 1.0]);
-        assert_eq!([u32::MAX.color().to_bits(), 0i32.color().to_bits(), i32::MIN.color().to_bits()], [0x3f80_0004, 0x2f80_0004, 0xbf80_0004]);
+        assert_eq!([u32::MAX.color().to_bits(), 0i32.color().to_bits(), i32::MIN.color().to_bits(), 0x0100_0001i32.color().to_bits()], [0x3f80_0004, 0x2f80_0004, 0xbf80_0004, 0x3c00_0004]);
         assert_eq!([(-3i8).number(), 200u8.number(), (-300i16).number(), 40_000u16.number(), i32::MAX.number(), u32::MAX.number()], [-3.0, 200.0, -300.0, 40_000.0, 2_147_483_648.0, 4_294_967_296.0]);
         assert_eq!([0.1f64.color(), 0.1f32.color(), 0.1f64.number(), 0.1f32.number(), 0.1f32.normal()], [0.1; 5]);
     }

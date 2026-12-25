@@ -197,6 +197,8 @@ impl WinError {
     pub const IO_COMPLETION: WinError = WinError(192);
     /// ERROR_ABANDONED_WAIT_0 (待つ間に完了ポートが閉じた、guest/iocp.golden の closed)
     pub const ABANDONED_WAIT: WinError = WinError(735);
+    /// ERROR_NOT_SUPPORTED
+    pub const NOT_SUPPORTED: WinError = WinError(50);
     /// ERROR_IO_PENDING
     pub const IO_PENDING: WinError = WinError(997);
     /// ERROR_NOT_FOUND (取り消す読み書きが無い、guest/asyncio.golden の cancel.none)
@@ -207,6 +209,9 @@ impl WinError {
     /// 直に使えるのはこの模様だけ (触れられなかったバッファは [`WinError::of_buffer`]、それ以外の場面は
     /// 名前の付いた値)
     const NOACCESS: WinError = WinError(998);
+    /// 奇数の番地の理由の文字列を断る SetWaitableTimerEx の ERROR_NOACCESS (guest/timerapc.golden の reason simple odd)。
+    /// 番地に触れる前に揃えで断る。
+    pub const MISALIGNED_REASON: WinError = WinError::NOACCESS;
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;

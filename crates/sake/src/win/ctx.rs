@@ -412,6 +412,11 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
         self.win.set_last_error(self.env, self.at.thread, error)
     }
 
+    /// 呼び出し元のスレッドの最後のエラーコード。
+    pub(in crate::win) fn last_error(&mut self) -> Result<u32, End> {
+        self.win.last_error(self.env, self.at.thread)
+    }
+
     /// 呼び出したスレッドの最後のエラーを `error` にして、`value` を返す答え。
     #[flux_rs::spec(fn(&mut Self, WinError, u32) -> Result<Reply, End>)]
     pub fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
@@ -461,6 +466,19 @@ impl<const N: usize> Args for [f64; N] {
         let (pairs, []) = words.as_chunks::<2>() else { return None };
         let pairs: [[u32; 2]; N] = pairs.try_into().ok()?;
         Some(pairs.map(|[low, high]| f64::from_bits(u64::from(high) << 32 | u64::from(low))))
+    }
+}
+
+/// 組 `A` の後に組 `B` の続く引数。語の幅の違う引数の混ざる関数が使う (glTexGend の語二つと倍精度の数)。
+#[derive(Clone, Copy, Debug)]
+pub struct Then<A, B>(pub A, pub B);
+
+impl<A: Args, B: Args> Args for Then<A, B> {
+    const COUNT: usize = A::COUNT + B::COUNT;
+
+    fn from_words(words: &[u32]) -> Option<Self> {
+        let (first, second) = words.split_at_checked(A::COUNT)?;
+        Some(Then(A::from_words(first)?, B::from_words(second)?))
     }
 }
 

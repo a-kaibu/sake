@@ -1,5 +1,8 @@
 //! 塗る画素と、画素ごとの塗る標本の数。
 
+#[cfg(kani)]
+mod proofs;
+
 use std::ops::Range;
 
 use sake::guest::{host_len, len64};
@@ -20,6 +23,18 @@ impl Strip {
     /// 塗る画素。
     pub(super) fn columns(&self) -> Range<u32> {
         self.first..self.first.wrapping_add(low32(len64(self.counts.len())))
+    }
+
+    /// 範囲 `columns` の外を塗らない並び。
+    ///
+    /// # 契約
+    /// - 後: 範囲の中の画素の数は変わらず、外は 0 @kani(gdiplus_clipped_strips)
+    pub(super) fn trimmed(mut self, columns: &Range<u32>) -> Strip {
+        let head = host_len(columns.start.saturating_sub(self.first)).min(self.counts.len());
+        let tail = host_len(columns.end.saturating_sub(self.first)).min(self.counts.len());
+        self.counts.iter_mut().take(head).for_each(|count| *count = 0);
+        self.counts.iter_mut().skip(tail).for_each(|count| *count = 0);
+        self
     }
 }
 

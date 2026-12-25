@@ -31,6 +31,11 @@ IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI LeaveCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI DeleteCriticalSection(CRITICAL_SECTION *section);
 IMPORT void *WINAPI EncodePointer(void *pointer);
+IMPORT WCHAR *WINAPI GetCommandLineW(void);
+IMPORT WCHAR *WINAPI GetEnvironmentStringsW(void);
+IMPORT BOOL WINAPI FreeEnvironmentStringsW(WCHAR *block);
+IMPORT DWORD WINAPI GetModuleFileNameW(HANDLE module, WCHAR *name, DWORD size);
+IMPORT DWORD WINAPI GetCurrentProcessId(void);
 
 /* 確保 (heap.c)。 */
 extern CRITICAL_SECTION heap_lock;

@@ -2,7 +2,7 @@
 //! guest/d3d9init.c・d3d9caps.c・d3d9pure.c の縦断試験。
 
 use super::bind::takes_frequency;
-use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lockable, single_control};
+use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
 use super::buffer::Width;
 use super::clear::clipped;
 use super::copy::{extent, placed};
@@ -13,6 +13,7 @@ use super::factory::known_version;
 use super::image::Shape;
 use super::query::Asked;
 use super::settle::Present;
+use super::texture::{Form, Place};
 use super::state::{Key, Layout};
 use sake_ddraw::d3d::is_transform;
 use sake_raster::geom::Rect;
@@ -73,7 +74,7 @@ fn d3d9_depth_formats() {
     }
 }
 
-/// Lock できる矩形は、面の中の空でない矩形だけで、同じ座標のまま返す。
+/// AddDirtyRect の矩形は、面の中の空でない矩形だけで、同じ座標のまま返す。Lock の矩形は左上が面の中なら、右と下を面の端までにする。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_lock_rects() {
@@ -88,6 +89,27 @@ fn d3d9_lock_rects() {
         }
         None => assert!(!inside),
     }
+    let cornered = left >= 0 && top >= 0 && left < right && top < bottom && left < i64::from(width) && top < i64::from(height);
+    match lock_part(&rect, width, height) {
+        Some(part) => {
+            assert!(cornered);
+            let kept = (right.min(i64::from(width)), bottom.min(i64::from(height)));
+            assert!((i64::from(part.left), i64::from(part.top), i64::from(part.right), i64::from(part.bottom)) == (left, top, kept.0, kept.1));
+        }
+        None => assert!(!cornered),
+    }
+}
+
+/// 面と段の番号はゲストの渡したままで、立方体の面は六つ、他は一つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_cube_places() {
+    let (face, level): (u32, u32) = (kani::any(), kani::any());
+    let place = Place::of(face, level);
+    assert!(u32::try_from(place.face) == Ok(face) && u32::try_from(place.level) == Ok(level));
+    let form = if kani::any() { Form::Cube } else { Form::Flat };
+    assert_eq!(form.faces() == 6, form == Form::Cube);
+    assert!(form.faces() == 6 || form.faces() == 1);
 }
 
 /// Clear の矩形は、両方に入る点だけを持つ。

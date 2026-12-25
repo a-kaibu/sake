@@ -54,14 +54,14 @@ pub struct D3d8 {
     /// Direct3DCreate8 を呼んだことがあるか。初めの呼び出しだけが最後のエラーを 0 にする。
     #[save(2)]
     created: bool,
-    #[save(3)]
+    #[save(3, absent = BTreeMap::new())]
     full: BTreeMap<u32, screen::Full>,
 }
 
 sake::win::leaf::leaf!(D3d8, D3d8, continues screen::Next, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d8/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &factory::APIS,
 ];
 
