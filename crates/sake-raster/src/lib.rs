@@ -15,3 +15,4 @@ pub mod pixels;
 pub mod shading;
 pub mod single;
 pub mod surface;
+pub mod texel;

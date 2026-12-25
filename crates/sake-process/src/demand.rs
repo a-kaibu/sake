@@ -66,7 +66,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
         match found.kind {
             Kind::Absent(_) => return Ok(false),
             Kind::Shown(_) => return self.grow.fill(&mut self.space, found, page, access),
-            Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) => {}
+            Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Shared(_) => {}
         }
         let window = page.saturating_sub(page % WINDOW);
         self.space.populate(page, window.max(found.start.min(page)), window.saturating_add(WINDOW).min(found.end), found.prot)?;

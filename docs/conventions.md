@@ -23,7 +23,7 @@
 
 ## DLL を足す
 
-1. 分野の合う DLL の crate (`crates/sake-<分野>/src/<DLL>/`。無ければ新しい crate) に、状態の型と関数の表 `TABLES` を置き、`leaf!` で定める。
+1. 分野の合う DLL の crate (`crates/sake-<分野>/src/<DLL>/`。無ければ新しい crate) に、状態の型と関数の表 `TABLES` (長さの無い切れ端) を置き、`leaf!` で定める。
 2. `crates/sake/src/win/dlls.rs` の `leaf` に名前を、`crates/sake-windows/src/leaves.rs` に状態と表を足す。
 
 状態は、プロセスごとに持つ `own` か、全てのプロセスで一つの `shared` のどちらかに書く。他の DLL の状態で動くものは `borrowing` に書く。

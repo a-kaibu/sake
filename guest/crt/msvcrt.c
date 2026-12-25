@@ -40,6 +40,7 @@ int _fltused = 0;
 #include "msvcrt/folder.c"
 #include "msvcrt/files.c"
 #include "msvcrt/mbctype.c"
+#include "msvcrt/path.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 

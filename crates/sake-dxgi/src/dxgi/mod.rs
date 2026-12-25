@@ -56,7 +56,7 @@ const MORE_DATA: u32 = 0x887A_0003;
 sake::win::leaf::leaf!(Dxgi, Dxgi, over Desk, settles private::settle, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/dxgi/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &factory::APIS,
 ];
 

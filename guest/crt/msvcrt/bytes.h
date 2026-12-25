@@ -81,3 +81,14 @@
 #define ULTO_S _ultoa_s
 #define I64TO_S _i64toa_s
 #define UI64TO_S _ui64toa_s
+#define SPLIT _splitpath
+#define SPLIT_S _splitpath_s
+#define MAKE _makepath
+#define MAKE_S _makepath_s
+#define LEADS(c) mb_lead[(unsigned char)(c)]
+#define TAKE take_bytes
+#define TRIM trim_bytes
+#define APPEND_UNIT append_byte
+#define APPEND_TEXT append_byte_text
+#define ENDS_APART bytes_end_apart
+#define COMPOSE compose_bytes
