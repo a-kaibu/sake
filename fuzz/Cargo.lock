@@ -286,6 +286,7 @@ dependencies = [
  "sake-raster",
  "sake-shader",
  "sake-shape",
+ "sake-tablegen",
  "sake-variant",
  "sake-vector",
  "sake-win16",
@@ -343,6 +344,19 @@ dependencies = [
  "sake-host-fake",
  "sake-testkit",
  "sake-win16",
+ "sake-windows",
+]
+
+[[package]]
+name = "sake-gdiplus"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "libm",
+ "sake",
+ "sake-cpu",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -378,6 +392,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-num",
+ "sake-windows",
 ]
 
 [[package]]
@@ -469,11 +484,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-tablegen"
+version = "0.1.0"
+
+[[package]]
 name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
  "sake-num",
+ "sake-tablegen",
  "sha2",
 ]
 
@@ -511,6 +531,17 @@ dependencies = [
  "flux-rs",
  "sake-isa",
  "sake-x64",
+]
+
+[[package]]
+name = "sake-windows"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-gdiplus",
+ "sha2",
 ]
 
 [[package]]
