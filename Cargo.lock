@@ -890,22 +890,12 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
- "sake-dwrite-core",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shape",
  "sake-tablegen",
  "sake-user32",
-]
-
-[[package]]
-name = "sake-dwrite-core"
-version = "0.1.0"
-dependencies = [
- "flux-rs",
- "proptest",
- "sake-tablegen",
 ]
 
 [[package]]
@@ -1306,8 +1296,18 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-image",
+ "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
+]
+
+[[package]]
+name = "sake-oleaut32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]
@@ -1553,6 +1553,17 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32-core",
+]
+
+[[package]]
+name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
