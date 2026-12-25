@@ -283,16 +283,27 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(())
     }
 
-    /// 共有の無名の対応づけごとの、番号と置いてある量。写したプロセスは同じ番号を持つ。
+    /// 約束した量のうち、写したプロセスと分け合わない所 (書ける対応づけ) の大きさ。
+    pub(crate) fn committed(&self) -> u64 {
+        let mut committed = 0_u64;
+        for area in self.layout.areas.as_slice() {
+            if !matches!(area.kind, Kind::Shared(_)) && area.prot.allows(Access::Write) {
+                committed = committed.saturating_add(area.end.saturating_sub(area.start));
+            }
+        }
+        committed
+    }
+
+    /// 共有の無名の対応づけごとの、番号と大きさと置いてある量。写したプロセスは同じ番号を持つ。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 共有の所それぞれの置いてある量 @test(processes_behave_like_linux)
-    pub(crate) fn shared_resident(&self) -> Result<Vec<(u32, u64)>, End> {
+    pub(crate) fn shared_resident(&self) -> Result<Vec<(u32, u64, u64)>, End> {
         let mut found = Vec::new();
         for area in self.layout.areas.as_slice() {
             if let Kind::Shared(number) = area.kind {
-                found.push((number, self.space.resident_between(area.start, area.end)?));
+                found.push((number, area.end.saturating_sub(area.start), self.space.resident_between(area.start, area.end)?));
             }
         }
         Ok(found)
