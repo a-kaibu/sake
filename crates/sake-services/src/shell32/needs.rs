@@ -221,3 +221,17 @@ pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str
     let (win, env) = ctx.whole();
     sake::win::kernel32::folders::tree::create_directory_units(&mut Ctx::new(win, env, at), api, units)
 }
+
+/// kernel32 の仕事を、このスレッドの呼び出しとして行う。
+///
+/// # 契約
+/// - 後: `work` の答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `work` の失敗
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+pub(super) fn on_kernel32<T>(ctx: &mut Ctx<'_, '_, Shell32>, work: impl FnOnce(&mut Ctx<'_, '_, sake::win::kernel32::Kernel32>) -> T) -> T {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    work(&mut Ctx::new(win, env, at))
+}
