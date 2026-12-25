@@ -24,13 +24,13 @@ use crate::graphics::Graphics;
 use sake_gdiplus_rules::pixel::convert::premultiplied;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
-use crate::image::turn::{pixel, set_pixel};
+use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::Point;
 use crate::paint::area::ROUGH;
 use crate::paint::stroke::stroke;
 use crate::paint::{Canvas, Clip, canvas_of, cover_with};
 use crate::pen::{PIXEL, Pen};
-use crate::paint::mix::{Mixer, low_word, recast};
+use sake_gdiplus_rules::paint::mix::{Mixer, low_word, recast};
 use crate::status::{Answer, Status};
 use sake_vector::real::Real;
 
