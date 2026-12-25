@@ -147,7 +147,7 @@ impl Run for Rectangle {
     fn run(self, ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
         let Rectangle([from, to]) = self;
         if checked(ctx, |_| Ok(())).is_some() {
-            on_surface(ctx, "glRect", Touch::Draw, |Stage { context, frame, .. }| context.rectangle(frame, from, to))?;
+            on_surface(ctx, "glRect", Touch::Draw, |Stage { context, shared, frame }| context.rectangle(shared, frame, from, to))?;
         }
         Ok(Reply::Return(0))
     }
@@ -187,7 +187,7 @@ where
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn gl_end(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     if let Some((primitive, vertices)) = ask(ctx, Context::end) {
-        on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, frame, .. }| context.draw(frame, primitive, &vertices))?;
+        on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
     }
     Ok(Reply::Return(0))
 }

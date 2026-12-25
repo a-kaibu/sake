@@ -3,7 +3,10 @@
 use sake_save::Save;
 use crate::command::Given;
 use crate::error::GlError;
+use crate::light::Scales;
 use crate::names::gl_enum;
+use crate::shape::corner::zip;
+use crate::texture::level::Base;
 use crate::texture::{INVERSE, chosen};
 use crate::value::Value;
 
@@ -77,4 +80,51 @@ impl Env {
             _ => Err(GlError::InvalidEnum),
         }
     }
+
+    /// 倍率を掛けた色 `color` と、成分 `base` のテクスチャの 0 から 1 の色 `texel` を合わせる。
+    ///
+    /// # 契約
+    /// - 後: OpenGL 1.1 の表 3.17 の、倍率を掛けた色。明るさと強さは赤の値を使う @test(sake-gl texture::cloth::tests::environments_follow_the_table)
+    #[must_use]
+    pub fn over(&self, base: Base, color: [f32; 4], texel: [f32; 4], scales: Scales) -> [f32; 4] {
+        let ([red, green, blue, alpha], scales) = (texel, scales.get());
+        let parts = match base {
+            Base::Alpha => [None, None, None, Some(alpha)],
+            Base::Luminance => [Some(red), Some(red), Some(red), None],
+            Base::LuminanceAlpha => [Some(red), Some(red), Some(red), Some(alpha)],
+            Base::Intensity => [Some(red); 4],
+            Base::Rgb => [Some(red), Some(green), Some(blue), None],
+            Base::Rgba => [Some(red), Some(green), Some(blue), Some(alpha)],
+            Base::Index => [None; 4],
+        };
+        match self.mode {
+            Blend::Modulate => each(parts, color, scales, |own, texel, _| own * texel),
+            Blend::Replace => each(parts, color, scales, |_, texel, scale| scale * texel),
+            Blend::Decal => match base {
+                Base::Rgb => each(parts, color, scales, |_, texel, scale| scale * texel),
+                Base::Rgba => {
+                    let [.., held] = color;
+                    let [red, green, blue, _] = each(parts, color, scales, |own, texel, scale| (alpha * texel) * scale + (1.0 - alpha) * own);
+                    [red, green, blue, held]
+                }
+                Base::Alpha | Base::Luminance | Base::LuminanceAlpha | Base::Intensity | Base::Index => color,
+            },
+            Blend::Mix => {
+                let other = zip(self.color, scales, |part, scale| part * (scale / 255.0));
+                let mixed = |own: f32, texel: f32, other: f32| (1.0 - texel) * own + texel * other;
+                let ([red, green, blue, strong], [.., own], [.., cover]) = (each(parts, color, other, mixed), color, parts);
+                [red, green, blue, if base == Base::Intensity { strong } else { cover.map_or(own, |cover| own * cover) }]
+            }
+        }
+    }
+}
+
+/// 色 `own` の、テクスチャの値のある成分だけを `make` で作り直す。
+///
+/// # 契約
+/// - 後: 値の無い成分は `own` のまま @test(sake-gl texture::cloth::tests::environments_follow_the_table)
+fn each<F: Fn(f32, f32, f32) -> f32>(parts: [Option<f32>; 4], own: [f32; 4], with: [f32; 4], make: F) -> [f32; 4] {
+    let ([a, b, c, d], [red, green, blue, alpha], [e, f, g, h]) = (parts, own, with);
+    let one = |part: Option<f32>, own: f32, with: f32| part.map_or(own, |part| make(own, part, with));
+    [one(a, red, e), one(b, green, f), one(c, blue, g), one(d, alpha, h)]
 }

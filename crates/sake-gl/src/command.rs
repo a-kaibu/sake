@@ -313,7 +313,7 @@ impl Context {
             Command::Begin(primitive) => {
                 self.drawing = Some(known(Primitive::new(primitive))?);
                 self.batch = Batch { camera: self.camera(), vertices: Vec::new() };
-                self.settle_transfer();
+                self.settle(shared);
             }
             Command::Vertex(place) => {
                 if let Some(drawing) = self.drawing {
