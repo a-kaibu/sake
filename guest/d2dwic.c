@@ -156,13 +156,93 @@ static HRESULT WINAPI my_copy(void *this, const int *rect, DWORD stride, DWORD s
     return answered(COPIED);
 }
 
-static HRESULT WINAPI my_lock(void *this, const int *rect, DWORD flags, void **lock) {
+/* IWICBitmapLock。失敗させる方法を lock_fail で選ぶ: 1 = GetSize、2 = GetStride、3 = GetDataPointer、4 = GetPixelFormat。 */
+static struct {
+    const void *const *table;
+    DWORD refs, fail;
+} held;
+static BYTE held_pixels[64];
+
+static HRESULT WINAPI lock_query(void *this, const DWORD *iid, void **got) {
+    DWORD i;
     (void)this;
-    (void)rect;
-    put(" lock flags=");
+    put(" lock.query:");
+    for (i = 0; i < 4; i++) {
+        put_hex(iid[i]);
+    }
+    *got = NULL;
+    return (HRESULT)0x80004002u;
+}
+
+static DWORD WINAPI lock_add(void *this) {
+    (void)this;
+    put(" lock.addref");
+    return ++held.refs;
+}
+
+static DWORD WINAPI lock_release(void *this) {
+    (void)this;
+    put(" lock.release");
+    return --held.refs;
+}
+
+static HRESULT WINAPI lock_size(void *this, DWORD *wide, DWORD *high) {
+    (void)this;
+    put(" lock.size");
+    *wide = source.wide;
+    *high = source.high;
+    return held.fail == 1 ? (HRESULT)ODD : 0;
+}
+
+static HRESULT WINAPI lock_stride(void *this, DWORD *stride) {
+    (void)this;
+    put(" lock.stride");
+    *stride = 24;
+    return held.fail == 2 ? (HRESULT)ODD : 0;
+}
+
+static HRESULT WINAPI lock_data(void *this, DWORD *size, BYTE **data) {
+    (void)this;
+    put(" lock.data");
+    *size = 40;
+    *data = held_pixels;
+    return held.fail == 3 ? (HRESULT)ODD : 0;
+}
+
+static HRESULT WINAPI lock_format(void *this, FORMAT *format) {
+    (void)this;
+    put(" lock.format");
+    *format = formats[source.format];
+    return held.fail == 4 ? (HRESULT)ODD : 0;
+}
+
+static const void *const lock_table[7] = {lock_query, lock_add, lock_release, lock_size, lock_stride, lock_data, lock_format};
+
+/* 0 なら Lock は断る。 */
+static DWORD lends;
+
+static HRESULT WINAPI my_lock(void *this, const int *rect, DWORD flags, void **lock) {
+    DWORD k;
+    (void)this;
+    put(" lock");
+    if (rect == NULL) {
+        put(" all");
+    } else {
+        for (k = 0; k < 4; k++) {
+            put(" ");
+            put_hex((DWORD)rect[k]);
+        }
+    }
+    put(" flags=");
     put_hex(flags);
-    *lock = NULL;
-    return (HRESULT)ODD;
+    if (!lends) {
+        *lock = NULL;
+        return (HRESULT)ODD;
+    }
+    held.table = lock_table;
+    held.refs = 1;
+    *lock = &held;
+    return 0;
 }
 
 static HRESULT WINAPI my_set_palette(void *this, void *palette) {
@@ -320,6 +400,34 @@ static void answering(void) {
     created("answering", &source, NULL, 1);
     source_new(BGR24);
     created("answering.24", &source, NULL, 0);
+    lends = 1;
+    {
+        DWORD i, k;
+        for (i = 0; i < sizeof held_pixels; i++) {
+            held_pixels[i] = (BYTE)(i * 3 + 1);
+        }
+        for (k = 0; k < 8; k++) {
+            held_pixels[(k / 4) * 24 + (k % 4) * 4 + 3] = 255;
+        }
+    }
+    source_new(PBGRA);
+    created("lent", &source, NULL, 1);
+    line("  lock.refs", held.refs);
+    {
+        DWORD i;
+        for (i = 1; i <= 4; i++) {
+            line("lock.fail", i);
+            held.fail = i;
+            source_new(PBGRA);
+            created("lent.failing", &source, NULL, 0);
+            line("  lock.refs", held.refs);
+        }
+        held.fail = 0;
+    }
+    source_new(PBGRA);
+    source.wide = 0;
+    created("lent.empty", &source, NULL, 0);
+    lends = 0;
     answers_bitmap = 0;
 }
 
