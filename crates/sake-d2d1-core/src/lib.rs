@@ -4,6 +4,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod interfaces;
 pub mod state;
 pub mod straight;
 pub mod surface;
@@ -31,4 +32,6 @@ pub enum Unmeasured {
     Format,
     /// 種類・使い方・選択肢。
     Options,
+    /// オブジェクトが答えるか分からない IID。
+    Interface,
 }

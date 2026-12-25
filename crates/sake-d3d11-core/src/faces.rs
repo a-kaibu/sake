@@ -103,6 +103,8 @@ pub enum Iid {
     RasterizerState,
     /// ID3D11RasterizerState1。
     RasterizerState1,
+    /// ID3D11RasterizerState2。
+    RasterizerState2,
     /// ID3D11DepthStencilState。
     DepthStencilState,
     /// ID3D11SamplerState。
@@ -111,6 +113,8 @@ pub enum Iid {
     Asynchronous,
     /// ID3D11Query。
     Query,
+    /// ID3D11Query1。
+    Query1,
     /// ID3D11Predicate。
     Predicate,
     /// ID3D11InputLayout。
@@ -157,6 +161,9 @@ pub enum Face {
     /// バッファの ID3D10Buffer。
     #[save(7)]
     D3d10Buffer,
+    /// 条件にも使える問い合わせの ID3D11Query1 (主な面は ID3D11Predicate)。
+    #[save(8)]
+    Query1,
 }
 
 /// QueryInterface の答えを決める、オブジェクトの形。
@@ -228,6 +235,7 @@ impl Shape {
             | (Shape::Device, Iid::Device | Iid::Device1 | Iid::Device2 | Iid::Device3)
             | (Shape::Context, Iid::DeviceContext | Iid::DeviceContext1 | Iid::DeviceContext2 | Iid::DeviceChild)
             | (Shape::Query { .. }, Iid::Asynchronous | Iid::Query)
+            | (Shape::Query { predicate: false }, Iid::Query1)
             | (Shape::Query { predicate: true }, Iid::Predicate)
             | (Shape::Shader(Stage::Vertex), Iid::VertexShader)
             | (Shape::Shader(Stage::Pixel), Iid::PixelShader)
@@ -238,6 +246,7 @@ impl Shape {
             | (Shape::Layout, Iid::InputLayout) => Some(Face::Main),
             (Shape::Device, Iid::DxgiObject | Iid::DxgiDevice | Iid::DxgiDevice1 | Iid::DxgiDevice2 | Iid::DxgiDevice3) => Some(Face::DxgiDevice),
             (Shape::Context, Iid::Annotation) => Some(Face::Annotation),
+            (Shape::Query { predicate: true }, Iid::Query1) => Some(Face::Query1),
             (Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain | Shape::Device | Shape::Context, _) => None,
             (_, Iid::DeviceChild) => Some(Face::Main),
             (Shape::Buffer | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
@@ -253,7 +262,7 @@ impl Shape {
             (Shape::State(class), _) => match (class, iid) {
                 (Class::Blend, Iid::BlendState | Iid::BlendState1)
                 | (Class::Depth, Iid::DepthStencilState)
-                | (Class::Raster, Iid::RasterizerState | Iid::RasterizerState1)
+                | (Class::Raster, Iid::RasterizerState | Iid::RasterizerState1 | Iid::RasterizerState2)
                 | (Class::Sampler, Iid::SamplerState) => Some(Face::Main),
                 _ => None,
             },

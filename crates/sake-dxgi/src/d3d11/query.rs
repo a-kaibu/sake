@@ -9,13 +9,14 @@ use sake_d3d11_core::pipeline::Slot;
 use super::bind::{attach, hand};
 use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
-use sake_d3d11_core::query::{Data, Progress, Query, size};
+use sake_d3d11_core::query::{Data, Progress, Query, creatable, size};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Kind, make, put, put_words};
+use crate::dxgi::object::{Kind, face, make, put, put_words};
+use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, S_FALSE};
 use sake::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
@@ -71,6 +72,49 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComO
         return Err(unsupported(API, D3d11Case::QueryFlags));
     }
     asked(ctx, API, device, [kind, misc], out.get())
+}
+
+/// ID3D11Device3::CreateQuery1。
+///
+/// # 契約
+/// - 拒む: 装置でないか、読み書きできない番地なら `End`
+/// - 後: 作れる説明なら参照 1 の問い合わせ (条件にも使える種類は ID3D11Query1 の面) で S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら E_INVALIDARG @test(sake::guests d3d11later::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_query1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device3::CreateQuery1";
+    let device = ctx.dll().device(API, this.0)?.0;
+    let desc = words::<3>(ctx, API, desc.get())?.filter(|[kind, misc, context]| creatable(*kind, *misc, *context));
+    let Some([kind, misc, context]) = desc.filter(|_| out.get() != 0) else {
+        return failed(ctx, API, out.get(), Refused::Bad);
+    };
+    let query = Query::new(kind, misc).on(context);
+    let face_kind = if query.predicate() { Face::Query1 } else { Face::Main };
+    let made = make(ctx, Kind::Child(Child::Query(query)), vec![device], Vec::new())?;
+    let id = ctx.dll().id(API, made)?;
+    let address = face(ctx, id, face_kind)?;
+    put(ctx, API, out.get(), &address.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// ID3D11Query1::GetDesc1。
+///
+/// # 契約
+/// - 拒む: 問い合わせでないか、書けない出力先なら `End`
+/// - 後: 種類・旗・文脈の種類を書く @test(sake::guests d3d11later::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn query_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Query1::GetDesc1";
+    let (_, query) = ctx.dll().query(API, this.0)?;
+    put_words(ctx, API, out, [query.kind, query.misc, query.context])?;
+    Ok(Reply::Return(S_OK))
 }
 
 /// ID3D11Asynchronous::GetDataSize。

@@ -4,6 +4,7 @@
 //! (guest/syncex.golden)。確かめる順は、作るときは、セマフォの数、監査の権利、
 //! 名前の誤り、種類の違い、他の権利で、開くときは、名前の誤り、無い名前、種類の違い、監査の権利、他の権利である。
 
+use sake_kernel32_core::wait::semaphore::countable;
 use kome::{ObjectId, Resource, SignalMode, SignalSpec};
 
 use crate::end::{End, or_limit};
@@ -17,7 +18,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::cycles::Grid;
 use crate::win::kernel32::objects::{self, Closed, NameIn, Shared};
 use crate::win::kernel32::rights::{Kind, Rights};
-use crate::win::kernel32::{mutex, semaphore, waitable};
+use crate::win::kernel32::{mutex, waitable};
 
 /// 新しく作るオブジェクトの種類と初めの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,7 +73,7 @@ impl Recipe {
     const fn makeable(self) -> Result<(), WinError> {
         match self {
             Recipe::Semaphore { first, most } => {
-                if semaphore::countable(first, most) { Ok(()) } else { Err(WinError::INVALID_PARAMETER) }
+                if countable(first, most) { Ok(()) } else { Err(WinError::INVALID_PARAMETER) }
             }
             Recipe::Event { .. } | Recipe::Mutex { .. } | Recipe::Timer { .. } => Ok(()),
         }

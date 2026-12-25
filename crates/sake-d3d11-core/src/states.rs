@@ -122,7 +122,7 @@ pub fn depth(desc: [u32; 13]) -> Result<Vec<u32>, Refused> {
 /// 塗り方の説明 (版 1 の 11 語) を直す。
 ///
 /// # 契約
-/// - 拒む: 誤った塗り方か裏の消し方は `Bad`、標本の数を決める説明は `Unmeasured`
+/// - 拒む: 誤った塗り方か裏の消し方か、0・1・4・8・16 でない強いる標本の数は `Bad`
 /// - 後: 真偽の欄は 0 か 1 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
@@ -134,11 +134,32 @@ pub fn raster(desc: [u32; 11]) -> Result<Vec<u32>, Refused> {
     if !matches!(fill, 2 | 3) || !matches!(cull, 1..=3) {
         return Err(Refused::Bad);
     }
-    if forced != 0 {
-        return Err(Refused::Unmeasured(Unmeasured::ForcedSamples));
+    if !matches!(forced, 0 | 1 | 4 | 8 | 16) {
+        return Err(Refused::Bad);
     }
     let flag = |value: u32| u32::from(value != 0);
-    Ok(vec![fill, cull, flag(front), bias, clamp, slope, flag(clip), flag(scissor), flag(multisample), flag(line), 0])
+    Ok(vec![fill, cull, flag(front), bias, clamp, slope, flag(clip), flag(scissor), flag(multisample), flag(line), forced])
+}
+
+/// 塗り方の説明の 12 語 (版 2) を直す。保守的な塗り方 (最後の語) は 0 か 1 で、1 のときだけ後ろに持つ
+/// (持たない状態は版 0・版 1 で作った物と同じ)。
+///
+/// # 契約
+/// - 拒む: [`raster`] の拒むものと、0 か 1 でない保守的な塗り方
+/// - 後: 直した 11 語で、保守的なら 12 語目が 1 @test(sake::guests d3d11later::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+///
+/// # Errors
+/// 実機が拒むか、答えを測っていない説明。
+pub fn raster2([fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced, conservative]: [u32; 12]) -> Result<Vec<u32>, Refused> {
+    let mut desc = raster([fill, cull, front, bias, clamp, slope, clip, scissor, multisample, line, forced])?;
+    match conservative {
+        0 => {}
+        1 => desc.push(1),
+        _ => return Err(Refused::Bad),
+    }
+    Ok(desc)
 }
 
 /// D3D11_FILTER の番号か。

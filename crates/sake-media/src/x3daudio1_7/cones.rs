@@ -1,7 +1,7 @@
 //! 音源と聴き手の円錐: 向きから外れた音を弱める。
 
 use sake::win::ctx::DllState;
-use sake::win::float::Single;
+use sake_float::Single;
 
 use super::build::Opening;
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REVERB};
@@ -111,7 +111,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
             if flags & flag != 0 {
                 let at = settings.at.wrapping_add(field);
                 let left = self.value(at)? - factors.muffle;
-                let left = if self.above(zero, left) { zero.after(sake::win::float::Raised::of(&[left])) } else { left };
+                let left = if self.above(zero, left) { zero.after(sake_float::Raised::of(&[left])) } else { left };
                 self.write(at, left)?;
             }
         }

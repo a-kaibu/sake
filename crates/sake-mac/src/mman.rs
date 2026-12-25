@@ -5,7 +5,6 @@
 
 use kome::{Access, Prot};
 use sake_mem::guest::len64;
-use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_files::{FileId, Files, Refusal};
 use sake_guestmem::region::Region;
@@ -16,11 +15,13 @@ use sake_process::demand::Demand;
 use sake_process::space::{PAGE_BYTES, Space, granting, page_down};
 
 use crate::end::{Case, End, Signal, Unsupported};
+use self::request::SEARCH_LOWEST;
 use crate::shares::{Shares, Touching, unused};
 use crate::stack::Taken;
 
 #[cfg(kani)]
 mod proofs;
+mod request;
 
 /// 権限の旗。
 const PROT_READ: u32 = 1;
@@ -34,26 +35,11 @@ const PROT_REFUSED: u32 = 0x80;
 const PROT_SIGNS: u32 = 0x20;
 
 const MAP_SHARED: u32 = 1;
-const MAP_FIXED: u32 = 0x10;
-const MAP_ANONYMOUS: u32 = 0x1000;
-/// 4 GiB より下に置く。
-const MAP_LOW: u32 = 0x8000;
 /// 書けないようにして置く (MAP_TPRO)。
 const MAP_TPRO: u32 = 0x8_0000;
-/// 断らない旗の全て。ファイルの無い対応づけでは、`MAP_OF_FILES` も断る。
-const MAP_TAKEN: u32 = 0xE_F7F3;
-const MAP_OF_FILES: u32 = 0x6000;
-/// ファイルの無い対応づけの記述子は、-1 か、この中のビット (VM_MAKE_TAG の印と、[`TAG_LARGE`] を含む三つの旗)。
-const TAGS: u32 = 0xFF01_0006;
-/// 大きなページで置く。この範囲では置けない。
-const TAG_LARGE: u32 = 0x1_0000;
-const NO_FILE: u32 = u32::MAX;
 
 const MS_ASYNC: u32 = 1;
 const MS_SYNC: u32 = 0x10;
-
-/// 番地を選ばない対応づけを探し始める、最も低い番地。x86-64 の実行ファイルの page zero は、普通はここまで。
-const SEARCH_LOWEST: u64 = 1 << 32;
 
 /// ゲストへ返る失敗か、答えにならない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -387,24 +373,10 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn<S>(&mut Self, &mut Files<S>, Request) -> Result<u64, Failure>)]
     pub fn map<S: Store>(&mut self, files: &mut Files<S>, request: Request) -> Result<u64, Failure> {
-        let Request { at, size, protection: bits, flags, fd, offset } = request;
-        let within = offset % PAGE_BYTES;
-        let from = offset.saturating_sub(within);
-        // (ファイルの中の終わりも、符号の無い数として回らないこと)
-        let bytes = size.checked_add(within).and_then(|size| size.checked_next_multiple_of(PAGE_BYTES)).filter(|bytes| size == 0 || from.checked_add(*bytes).is_some()).ok_or(Refusal::Invalid)?;
-        let (anonymous, fixed) = (flags & MAP_ANONYMOUS != 0, flags & MAP_FIXED != 0);
-        if flags & !MAP_TAKEN != 0 || anonymous && flags & MAP_OF_FILES != 0 {
-            return Err(Refusal::Invalid.into());
-        }
-        let start = at.wrapping_sub(within);
-        if fixed && (page_down(start) != start || start.checked_add(bytes).is_none()) {
-            return Err(Refusal::Invalid.into());
-        }
-        let tag = low32(u64::from(fd.cast_unsigned()));
+        let shape = request::shape(&request).ok_or(Refusal::Invalid)?;
+        let request::Shape { within, from, bytes, anonymous, .. } = shape;
+        let Request { protection: bits, flags, fd, .. } = request;
         let file = if anonymous {
-            if tag != NO_FILE && tag & !TAGS != 0 {
-                return Err(Refusal::Invalid.into());
-            }
             None
         } else {
             let file = files.file(fd)?.ok_or(Refusal::Invalid)?;
@@ -415,21 +387,16 @@ impl<R: Region> ProcessMemory<'_, R> {
             }
             Some((file, shared.then_some(access.writes())))
         };
-        if size == 0 {
-            return Ok(0);
-        }
-        if anonymous && tag != NO_FILE && tag & TAG_LARGE != 0 {
-            return Err(Failure::NoMemory);
-        }
-        let wish = if fixed { start } else { at };
-        if wish < SEARCH_LOWEST && (fixed || wish != 0 || flags & MAP_LOW != 0) {
-            return Err(Failure::Unmeasured(Case::LowAddress));
-        }
-        self.above_page_zero(if fixed { start } else { u64::MAX })?;
-        if flags & MAP_LOW != 0 {
-            return Err(Failure::NoMemory);
-        }
-        let start = if fixed { start } else { self.room(at, bytes).ok_or(Failure::NoMemory)? };
+        let placement = request::placement(&request, &shape, self.layout.lowest).map_err(|unplaceable| match unplaceable {
+            request::Unplaceable::NoMemory => Failure::NoMemory,
+            request::Unplaceable::LowAddress => Failure::Unmeasured(Case::LowAddress),
+            request::Unplaceable::PageZero => Failure::Unmeasured(Case::PageZero),
+        })?;
+        let start = match placement {
+            request::Placement::Nothing => return Ok(0),
+            request::Placement::Fixed(start) => start,
+            request::Placement::Above(wish) => self.room(wish, bytes).ok_or(Failure::NoMemory)?,
+        };
         let end = start.checked_add(bytes).filter(|end| *end <= USER_END).ok_or(Failure::NoMemory)?;
         self.clear(start, end)?;
         let prot = protection(if flags & MAP_TPRO != 0 { bits & !PROT_WRITE } else { bits });

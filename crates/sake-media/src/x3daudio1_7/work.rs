@@ -9,8 +9,8 @@ use sake::win::abi::Layout;
 use sake::win::api::unsupported;
 use crate::x3daudio1_7::cases::X3daudioCase;
 use sake::win::ctx::{Ctx, DllState};
-use sake::win::float::x87::HugeAngle;
-use sake::win::float::{Floats, Raised, Single};
+use sake_float::x87::HugeAngle;
+use sake_float::{Floats, Raised, Single};
 
 use super::build::Build;
 
