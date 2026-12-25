@@ -88,6 +88,9 @@ pub enum Then {
     /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::ole32::errinfo::returned`])。
     #[save(12)]
     ErrorInfo(#[save(1)] crate::win::ole32::errinfo::Step),
+    /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
+    #[save(21)]
+    Apcs(#[save(1)] crate::win::kernel32::apc::Delivered),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
     #[save(18)]
     Notify {
@@ -335,6 +338,7 @@ impl Windows {
         match then {
             Then::Result => Ok(Reply::Return(result)),
             Then::Unhandled => Ok(Reply::Return(kernel32::exception::unhandled(result))),
+            Then::Apcs(delivered) => kernel32::apc::returned(&mut Ctx::new(self, env, at), delivered),
             Then::Value(value) => Ok(Reply::Return(value)),
             Then::Calls(calls) => Ok(calls.returned(result)),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),

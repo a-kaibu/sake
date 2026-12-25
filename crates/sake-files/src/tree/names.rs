@@ -16,8 +16,10 @@ impl Tree {
             self.count_out(parent)?;
             self.directory_mut(id)?.lost = Some(name.clone());
         }
-        if let Some(program) = self.program.as_mut().filter(|program| program.is(parent, name)) {
-            program.gone = true;
+        for program in self.programs.values_mut() {
+            if program.is(parent, name) {
+                program.gone = true;
+            }
         }
         match self.collect(id)? {
             Collected::Directory { parent } => self.release(parent),
@@ -47,8 +49,14 @@ impl Tree {
     pub(crate) fn rename(&mut self, from: (NodeId, &Name), to: (NodeId, Name), place: Option<i64>) -> Answer<()> {
         let id = self.directory_mut(from.0)?.remove(from.1).ok_or(Failure::Broken("付け替える名前が無い"))?;
         self.directory_mut(to.0)?.insert(to.1.clone(), id, place);
-        if let Some(program) = self.program.as_mut().filter(|program| program.is(from.0, from.1)) {
-            (program.parent, program.name) = (to.0, to.1);
+        let mut moved = 0_usize;
+        for program in self.programs.values_mut() {
+            if program.is(from.0, from.1) {
+                (program.parent, program.name) = (to.0, to.1.clone());
+                moved = moved.saturating_add(1);
+            }
+        }
+        for _ in 0..moved {
             self.hold(to.0);
             self.release(from.0)?;
         }
