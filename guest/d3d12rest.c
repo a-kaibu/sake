@@ -11,10 +11,12 @@ IMPORT DWORD WINAPI CreateDXGIFactory1(const IID *iid, void **out);
 
 static const GUID IID_NOBODY = {0x12345678, 1, 2, {3, 4, 5, 6, 7, 8, 9, 10}};
 static const GUID IID_DEVICE = {0x189819F1, 0x1DB6, 0x4B57, {0xBE, 0x54, 0x18, 0x21, 0x33, 0x9B, 0x85, 0xF7}};
-/* 実験の機能: TiledResourceTier4 (WARP で入れられる), ShaderModels */
-static const GUID FEATURES[2] = {
+/* 実験の機能: TiledResourceTier4 (WARP で入れられる), ShaderModels と、TiledResourceTier4 を二つ並べたもの */
+static const GUID FEATURES[4] = {
     {0xC9C4725F, 0xA81A, 0x4F56, {0x8C, 0x5B, 0xC5, 0x10, 0x39, 0xD6, 0x94, 0xFB}},
     {0x76F5573E, 0xF13A, 0x40F5, {0xB2, 0x97, 0x81, 0xCE, 0x9E, 0x18, 0x93, 0x3F}},
+    {0xC9C4725F, 0xA81A, 0x4F56, {0x8C, 0x5B, 0xC5, 0x10, 0x39, 0xD6, 0x94, 0xFB}},
+    {0xC9C4725F, 0xA81A, 0x4F56, {0x8C, 0x5B, 0xC5, 0x10, 0x39, 0xD6, 0x94, 0xFB}},
 };
 /* 入口が返すオブジェクトのクラスと IID: Debug, Tools, DRED の設定, SDKConfiguration, DeviceFactory */
 static const GUID CLASSES[5][2] = {
@@ -213,6 +215,22 @@ static void *given(const char *name, DWORD index, void *adapter, DWORD level, co
     return shown(made) == 1 ? made : NULL;
 }
 
+/* 機能を入れた後に作った装置がある間に、同じ機能・入れられない機能・同じ機能を二つ、の順で頼む。 */
+static void repeated(void) {
+    static const DWORD steps[] = {0x100, 0x110, 0x100, 0x220, 0x100};
+    void *held = device("repeat");
+    DWORD i;
+    for (i = 0; i < 5 && held != NULL; i++) {
+        many = steps[i] >> 8;
+        feature = (steps[i] >> 4) & 3;
+        guarded("repeat", i, enables);
+        removed("repeat", held);
+    }
+    if (held != NULL) {
+        line("repeat.left", release(held));
+    }
+}
+
 /* 二つのアダプターの装置がある間に切り替えた後の作成。 */
 static void across(void) {
     void *factory = NULL, *adapters[2] = {NULL, NULL}, *held[2], *again;
@@ -222,8 +240,7 @@ static void across(void) {
         line("adapter", SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapters[i]));
         held[i] = given("held", i, adapters[i], 0xB000, &IID_DEVICE, 1);
     }
-    many = 1;
-    feature = 0;
+    many = 0;
     guarded("across", 0, enables);
     for (i = 0; i < 2; i++) {
         removed("across", held[i]);
@@ -267,6 +284,7 @@ void entry(void) {
     null_outs();
     configured("config");
     switched();
+    repeated();
     across();
     put("d3d12rest: end\r\n");
     ExitProcess(42);
