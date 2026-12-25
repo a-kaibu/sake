@@ -10,7 +10,7 @@ use super::thunk::{Outcome, Param, signed};
 use super::outside;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::Dll::{self, Kernel32, User32};
+use crate::win::api::Dll::{self, Gdi32, Kernel32, User32};
 use crate::win::api::unsupported;
 use crate::win::cases::Win16Case;
 use crate::win::env::abi::{self, Guest};
@@ -72,7 +72,35 @@ pub(super) static USER: &[Api16] = &[
     thunk("SETWINDOWPOS", &[Handle, Handle, Int, Int, Int, Int, Word], "SetWindowPos", Outcome::Plain),
     thunk("MESSAGEBOX", &[Handle, Far, Far, Word], "MessageBoxA", Outcome::Plain),
     own!("_WSPRINTF", &[], wsprintf),
+    from(Gdi32, "SELECTPALETTE", &[Handle, Handle, Int], "SelectPalette", Outcome::Handle),
+    from(Gdi32, "REALIZEPALETTE", &[Handle], "RealizePalette", Outcome::Plain),
+    thunk("GETSYSTEMMETRICS", &[Int], "GetSystemMetrics", Outcome::Plain),
+    thunk("GETSYSCOLOR", &[Int], "GetSysColor", Outcome::Plain),
+    thunk("GETASYNCKEYSTATE", &[Int], "GetAsyncKeyState", Outcome::Plain),
+    thunk("ISZOOMED", &[Handle], "IsZoomed", Outcome::Plain),
+    thunk("GETWINDOWRECT", &[Handle, Out(RECT)], "GetWindowRect", Outcome::Plain),
+    thunk("KILLTIMER", &[Handle, Word], "KillTimer", Outcome::Plain),
+    own!("SETTIMER", &[Handle, Word, Word, Long], set_timer),
+    from(Kernel32, "GETCURRENTTIME", &[], "GetTickCount", Outcome::Plain),
 ];
+
+/// 手続きの無いタイマー (WM_TIMER を送る) を置く。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、タイマーの手続きがあれば `End`
+/// - 後: SetTimer の答え @test(sake::win16gui a_timer_sends_its_message_until_killed)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn set_timer(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    let [hwnd, id, elapse, procedure] = call.args[..] else { return Err(state("引数の数")) };
+    if procedure != 0 {
+        return Err(unsupported("SetTimer", Win16Case::TimerProcedure));
+    }
+    let args = [win.wide_handle(hwnd), id, elapse, 0];
+    Ok(Reply16::Flat(Flat { dll: User32, name: "SetTimer", args: args.map(Arg::Value).to_vec(), back: AfterFlat::Plain, keep: Vec::new() }))
+}
 
 /// `CW_USEDEFAULT` の 16 ビットの値。
 const USE_DEFAULT: u32 = 0x8000;

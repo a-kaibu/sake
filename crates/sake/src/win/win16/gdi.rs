@@ -5,6 +5,7 @@ use super::gate::{Api16, Arg, AfterFlat, Call, Call16, Flat, Handler16, Reply16,
 use super::thunk::{Outcome, Param};
 use super::outside;
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::api::Dll::Gdi32;
 use crate::win::api::unsupported;
 use crate::win::env::abi::{self, Guest};
@@ -30,10 +31,79 @@ pub(super) static GDI: &[Api16] = &[
     thunk("DELETEOBJECT", &[Handle], "DeleteObject", Outcome::Frees(0)),
     thunk("GETDEVICECAPS", &[Handle, Int], "GetDeviceCaps", Outcome::Plain),
     thunk("GETSTOCKOBJECT", &[Word], "GetStockObject", Outcome::Handle),
+    thunk("CREATEIC", &[Far, Far, Far, Far], "CreateICA", Outcome::Handle),
+    thunk("SETMAPMODE", &[Handle, Int], "SetMapMode", Outcome::Plain),
+    thunk("LINETO", &[Handle, Int, Int], "LineTo", Outcome::Plain),
+    thunk("SETPIXEL", &[Handle, Int, Int, Long], "SetPixel", Outcome::Plain),
+    thunk("INTERSECTCLIPRECT", &[Handle, Int, Int, Int, Int], "IntersectClipRect", Outcome::Plain),
+    thunk("CREATEPEN", &[Int, Int, Long], "CreatePen", Outcome::Handle),
+    thunk("CREATESOLIDBRUSH", &[Long], "CreateSolidBrush", Outcome::Handle),
+    thunk("CREATEPALETTE", &[Far], "CreatePalette", Outcome::Handle),
+    Api16 { module: "GDI", name: "MOVETO", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "MoveToEx"))) },
+    Api16 { module: "GDI", name: "SETWINDOWEXT", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "SetWindowExtEx"))) },
+    Api16 { module: "GDI", name: "SETVIEWPORTEXT", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "SetViewportExtEx"))) },
+    Api16 { module: "GDI", name: "SETVIEWPORTORG", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "SetViewportOrgEx"))) },
+    Api16 { module: "GDI", name: "SETBRUSHORG", params: &[Handle, Int, Int], call: Call::Own(Handler16(|win, _, call| previous(win, call, "SetBrushOrgEx"))) },
+    Api16 { module: "GDI", name: "POLYLINE", params: &[Handle, Long, Int], call: Call::Own(Handler16(polyline)) },
+    Api16 { module: "GDI", name: "MULDIV", params: &[Int, Int, Int], call: Call::Own(Handler16(mul_div)) },
     Api16 { module: "GDI", name: "GETOBJECT", params: &[Handle, Int, Long], call: Call::Own(Handler16(get_object)) },
     Api16 { module: "GDI", name: "GETTEXTEXTENT", params: &[Handle, Long, Int], call: Call::Own(Handler16(get_text_extent)) },
     Api16 { module: "GDI", name: "GETTEXTMETRICS", params: &[Handle, Long], call: Call::Own(Handler16(get_text_metrics)) },
 ];
+
+/// 前の値 (SIZE か POINT) を DX:AX に詰めて返す `to` (`…Ex` の関数) を呼ぶ。
+///
+/// # 契約
+/// - 拒む: 引数の数が違えば `End`
+/// - 後: 下位が前の横、上位が前の縦 ([`extent_back`]) @test(sake::win16gui lines_and_coordinates_are_those_of_gdi)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&Windows, &Call16, &str) -> Result<Reply16, End>)]
+fn previous(win: &Windows, call: &Call16, to: &'static str) -> Result<Reply16, End> {
+    let [dc, x, y] = call.args[..] else { return Err(state("引数の数")) };
+    let args = vec![Arg::Value(win.wide_handle(dc)), Arg::Value(super::thunk::signed(x)), Arg::Value(super::thunk::signed(y)), Arg::Bytes(vec![0; 8])];
+    Ok(Reply16::Flat(Flat { dll: Gdi32, name: to, args, back: AfterFlat::Extent, keep: Vec::new() }))
+}
+
+/// 16 ビットの POINT の並びを広げて Polyline を呼ぶ。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、点の並びを読めなければ `End`
+/// - 後: 広げた点で Polyline の答え @test(sake::win16gui lines_and_coordinates_are_those_of_gdi)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読む途中で止まる
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (数が負なら Polyline が断る)
+#[flux_rs::spec(fn(&Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn polyline(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    let [dc, far, count] = call.args[..] else { return Err(state("引数の数")) };
+    let count = super::thunk::signed(count);
+    let points = usize::try_from(count.cast_signed()).unwrap_or(0);
+    let bytes = if points == 0 { Vec::new() } else { super::layout::bytes16(win, env, Va::new(win.far(far)?), points.saturating_mul(4))? };
+    let wide: Vec<u8> = bytes.as_chunks::<2>().0.iter().flat_map(|pair| sake_win16::layout::signed(u16::from_le_bytes(*pair)).to_le_bytes()).collect();
+    let args = vec![Arg::Value(win.wide_handle(dc)), Arg::Bytes(wide), Arg::Value(count)];
+    Ok(Reply16::Flat(Flat { dll: Gdi32, name: "Polyline", args, back: AfterFlat::Plain, keep: Vec::new() }))
+}
+
+/// 16 ビットの MulDiv ([`sake_win16::math::mul_div`])。
+///
+/// # 契約
+/// - 拒む: 引数の数が違えば `End`
+/// - 後: [`sake_win16::math::mul_div`] の値 @test(sake::win16gui lines_and_coordinates_are_those_of_gdi)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 引数はプログラムが積んだまま (どの値でも答えがある)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
+fn mul_div(_: &mut Windows, _: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+    let [number, numerator, denominator] = call.args[..] else { return Err(state("引数の数")) };
+    let [number, numerator, denominator] = [number, numerator, denominator].map(|value| {
+        let [low, high, _, _] = value.to_le_bytes();
+        i16::from_le_bytes([low, high])
+    });
+    let found = sake_win16::math::mul_div(number, numerator, denominator);
+    Ok(Reply16::Return(u32::from(found.cast_unsigned())))
+}
 
 /// 4 バイトごとの値 (余りは落とす)。
 ///

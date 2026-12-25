@@ -646,3 +646,140 @@ fn a_message_box_of_a_16_bit_program_answers_the_button_of_the_key() {
     let end = machine_fonts::with_machine_fonts(|fonts| Ok(host.run(sake::run::Program::exe(&exe).with_fonts(fonts), Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end)).expect("機械のフォント");
     assert_eq!(end, End::Exited { code: 0, exception: None });
 }
+
+#[test]
+fn lines_and_coordinates_are_those_of_gdi() {
+    let mut program = Program::new();
+    let display = program.data(b"DISPLAY\0");
+    let [ic, dc, bitmap, points, pen] = program.rooms([2, 2, 2, 8, 2]);
+    program.push_far(display);
+    for _ in 0..3 {
+        program.push_long(0);
+    }
+    program.call("GDI", "CREATEIC");
+    program.store(Word::Ax, ic);
+    program.push_at(ic);
+    program.push(8);
+    program.call("GDI", "GETDEVICECAPS");
+    program.expect(Word::Ax, 1024);
+    program.push(0);
+    program.call("GDI", "CREATECOMPATIBLEDC");
+    program.store(Word::Ax, dc);
+    for side in [16, 16, 1, 1] {
+        program.push(side);
+    }
+    program.push_long(0);
+    program.call("GDI", "CREATEBITMAP");
+    program.store(Word::Ax, bitmap);
+    program.push_at(dc);
+    program.push_at(bitmap);
+    program.call("GDI", "SELECTOBJECT");
+    // MoveTo と座標の設定は前の値を DX:AX で返す。
+    for (name, first, second, [low, high]) in [("MOVETO", 1, 2, [0, 0]), ("MOVETO", 3, 4, [1, 2]), ("SETBRUSHORG", 1, 2, [0, 0]), ("SETBRUSHORG", 0, 0, [1, 2])] {
+        program.push_at(dc);
+        program.push(first);
+        program.push(second);
+        program.call("GDI", name);
+        program.expect(Word::Ax, low);
+        program.expect(Word::Dx, high);
+    }
+    // MulDiv は 0 から遠い方へ丸め、0 で割れば -32768。
+    for (number, numerator, denominator, want) in [(100_u16, 3, 2, 150), (0xFFFF, 1, 2, 0xFFFF), (1, 1, 0, 0x8000)] {
+        program.push(number);
+        program.push(numerator);
+        program.push(denominator);
+        program.call("GDI", "MULDIV");
+        program.expect(Word::Ax, want);
+    }
+    program.push(0);
+    program.push(1);
+    program.push_long(0);
+    program.call("GDI", "CREATEPEN");
+    program.store(Word::Ax, pen);
+    program.push_at(dc);
+    program.push_at(pen);
+    program.call("GDI", "SELECTOBJECT");
+    program.push_at(dc);
+    program.push(10);
+    program.push(4);
+    program.call("GDI", "LINETO");
+    program.expect(Word::Ax, 1);
+    // MOV [points..], 0,0 / 5,5
+    for (at, value) in (0..).zip([0_u16, 0, 5, 5]) {
+        program.put(points + at * 2, value);
+    }
+    program.push_at(dc);
+    program.push_far(points);
+    program.push(2);
+    program.call("GDI", "POLYLINE");
+    program.expect(Word::Ax, 1);
+    // 映し方を変えると、窓とビューポートの大きさと原点が効く。前の値は 1,1 と 0,0。
+    program.push_at(dc);
+    program.push(8);
+    program.call("GDI", "SETMAPMODE");
+    program.expect(Word::Ax, 1);
+    for (name, x, y, [low, high]) in [("SETWINDOWEXT", 100, 100, [1, 1]), ("SETVIEWPORTEXT", 200, 0xFF9C, [1, 1]), ("SETVIEWPORTORG", 3, 4, [0, 0])] {
+        program.push_at(dc);
+        program.push(x);
+        program.push(y);
+        program.call("GDI", name);
+        program.expect(Word::Ax, low);
+        program.expect(Word::Dx, high);
+    }
+    program.exit(0);
+    passes(program);
+}
+
+#[test]
+fn a_timer_sends_its_message_until_killed() {
+    let mut program = Program::new();
+    let [id, message] = program.rooms([2, 18]);
+    // 画面の幅 (SM_CXSCREEN)。
+    program.push(0);
+    program.call("USER", "GETSYSTEMMETRICS");
+    program.expect(Word::Ax, 1024);
+    // SetTimer(NULL, 0, 10, NULL)
+    program.push(0);
+    program.push(0);
+    program.push(10);
+    program.push_long(0);
+    program.call("USER", "SETTIMER");
+    program.store(Word::Ax, id);
+    program.push_far(message);
+    for _ in 0..3 {
+        program.push(0);
+    }
+    program.call("USER", "GETMESSAGE");
+    program.expect(Word::Ax, 1);
+    // MSG: ウィンドウ、メッセージ。WM_TIMER。
+    program.expect_data(message + 2, &words(&[0x0113]));
+    program.push(0);
+    program.push_at(id);
+    program.call("USER", "KILLTIMER");
+    program.expect(Word::Ax, 1);
+    // 時刻は読める。
+    program.call("USER", "GETCURRENTTIME");
+    program.exit(0);
+    passes(program);
+}
+
+#[test]
+fn the_instance_of_a_procedure_is_the_procedure_and_a_missing_setting_is_the_default() {
+    let mut program = Program::new();
+    let [section, key, file] = [program.data(b"Hyperoid\0"), program.data(b"Nothing\0"), program.data(b"none.ini\0")];
+    program.push_long(0x0012_0034);
+    program.push(0);
+    program.call("KERNEL", "MAKEPROCINSTANCE");
+    program.expect(Word::Ax, 0x34);
+    program.expect(Word::Dx, 0x12);
+    program.push_long(0x0012_0034);
+    program.call("KERNEL", "FREEPROCINSTANCE");
+    program.push_far(section);
+    program.push_far(key);
+    program.push(0x8000);
+    program.push_far(file);
+    program.call("KERNEL", "GETPRIVATEPROFILEINT");
+    program.expect(Word::Ax, 0x8000);
+    program.exit(0);
+    passes(program);
+}
