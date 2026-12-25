@@ -345,6 +345,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 { 1 `sake::win::tls::TlsReason`, 2 u32, 3 `sake::win::callback::After`, },
   19 {},
   20 { 1 list `sake::win::callback::FlsCleanup`, 2 `sake::win::callback::FlsDone`, },
+  21 { 1 `sake::win::kernel32::apc::Delivered`, },
 >;
 `sake::win::crt::Crt` = {};
 `sake::win::encoding::Encoding` = <
@@ -461,11 +462,24 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   44 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::Query`, },
   45 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::mapping::backed::SectionRead`, },
   46 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::child::Launch`, },
+  47? `sake::win::kernel32::apc::Apcs`,
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
   2 u8,
 };
+`sake::win::kernel32::apc::Apc` = {
+  1 u32,
+  2 u32,
+};
+`sake::win::kernel32::apc::Apcs` = {
+  1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake::win::kernel32::apc::Apc`, },
+};
+`sake::win::kernel32::apc::Delivered` = <
+  1 {},
+  2 {},
+  3 { 1 `sake::win::kernel32::ports::Want`, },
+>;
 `sake::win::kernel32::atoms::Atoms` = {
   1 list { 1? `sake::win::kernel32::atoms::Entry`, },
   2 list usize,
