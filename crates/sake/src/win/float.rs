@@ -57,7 +57,7 @@ impl Raised {
     /// - 後: SSE の旗が `exceptions` で、x87 の旗は無い @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
-    pub(in crate::win) const fn sse(exceptions: Exceptions) -> Raised {
+    pub const fn sse(exceptions: Exceptions) -> Raised {
         Raised { sse: exceptions, x87: Exceptions::NONE, popped: [false; 2] }
     }
 
@@ -67,7 +67,7 @@ impl Raised {
     /// - 後: x87 の旗が `exceptions` で、SSE の旗は無い @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
-    pub(in crate::win) const fn x87(exceptions: Exceptions) -> Raised {
+    pub const fn x87(exceptions: Exceptions) -> Raised {
         Raised { sse: Exceptions::NONE, x87: exceptions, popped: [false; 2] }
     }
 
@@ -100,7 +100,7 @@ impl Raised {
     /// - 後: SSE の旗と、x87 の例外に積み重ねの誤りを足した状態語のビット @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (並べるだけ)
-    pub(in crate::win) const fn registers(self) -> (Exceptions, u16) {
+    pub const fn registers(self) -> (Exceptions, u16) {
         (self.sse, self.x87.bits() | if self.popped() == 0 { 0 } else { STACK_FAULT })
     }
 
@@ -110,7 +110,7 @@ impl Raised {
     /// - 後: 範囲の外だった角の数 @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 整数を受け取らない (返す数は 0 から 2)
-    pub(in crate::win) const fn popped(self) -> u32 {
+    pub const fn popped(self) -> u32 {
         match self.popped {
             [false, false] => 0,
             [true, false] | [false, true] => 1,
@@ -137,7 +137,7 @@ impl Floats {
     /// - 後: 精度と丸めは制御語の欄のもの @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 制御語はどの値でも (欄を読むだけ)
-    pub(in crate::win) const fn new(mode: Mode, control: u16) -> Floats {
+    pub const fn new(mode: Mode, control: u16) -> Floats {
         Floats { mode, precision: Precision::from_control(control), rounding: Rounding::from_control(control) }
     }
 
