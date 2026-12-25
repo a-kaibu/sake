@@ -228,7 +228,7 @@ static void found_entry(const FindData *data, FindEntry *entry) {
     strcpy(entry->name, data->name);
 }
 
-long _findfirst(const char *pattern, FindEntry *entry) {
+intptr_t _findfirst(const char *pattern, FindEntry *entry) {
     FindData data;
     HANDLE find;
     if (entry == NULL || pattern == NULL) {
@@ -241,10 +241,10 @@ long _findfirst(const char *pattern, FindEntry *entry) {
         return -1;
     }
     found_entry(&data, entry);
-    return (long)find;
+    return (intptr_t)find;
 }
 
-int _findnext(long find, FindEntry *entry) {
+int _findnext(intptr_t find, FindEntry *entry) {
     FindData data;
     if ((HANDLE)find == INVALID_HANDLE_VALUE || entry == NULL) {
         invalid_parameter();
@@ -258,7 +258,7 @@ int _findnext(long find, FindEntry *entry) {
     return 0;
 }
 
-int _findclose(long find) {
+int _findclose(intptr_t find) {
     if (!FindClose((HANDLE)find)) {
         set_errno(EINVAL);
         return -1;

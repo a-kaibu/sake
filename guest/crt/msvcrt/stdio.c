@@ -335,25 +335,31 @@ char *fgets(char *text, int count, FILE *stream) {
     return result;
 }
 
+/* 緩衝を通さずに一度に運ぶ長さ: count のうち緩衝の倍数 (緩衝が無ければ全て)。一度の読み書きは 32 ビットの長さまで。 */
+static unsigned int whole_buffers(size_t count, unsigned int buffer_size) {
+    unsigned int most = count > INT_MAX ? INT_MAX : (unsigned int)count;
+    return buffer_size != 0 ? most - most % buffer_size : most;
+}
+
 /* msvcrt の _fread_lk: 緩衝にある分を写し、大きな残りは緩衝を通さずに読む。 */
 static size_t read_locked(void *buffer, size_t size, size_t num, FILE *stream) {
     char *data = (char *)buffer;
-    unsigned int total = size * num;
-    unsigned int count = total;
+    size_t total = size * num;
+    size_t count = total;
     unsigned int buffer_size = any_buffer(stream) ? (unsigned int)stream->_bufsiz : INTERNAL_BUFSIZ;
     if (count == 0) {
         return 0;
     }
     while (count != 0) {
         if (any_buffer(stream) && stream->_cnt != 0) {
-            unsigned int n = count < (unsigned int)stream->_cnt ? count : (unsigned int)stream->_cnt;
+            unsigned int n = count < (unsigned int)stream->_cnt ? (unsigned int)count : (unsigned int)stream->_cnt;
             memcpy(data, stream->_ptr, n);
             count -= n;
             stream->_cnt -= (int)n;
             stream->_ptr += n;
             data += n;
         } else if (count >= buffer_size) {
-            unsigned int n = buffer_size != 0 ? count - count % buffer_size : count;
+            unsigned int n = whole_buffers(count, buffer_size);
             int got = read_fd(stream->_file, data, n);
             if (got == 0) {
                 stream->_flag |= IOEOF;
@@ -383,7 +389,7 @@ size_t fread(void *buffer, size_t size, size_t num, FILE *stream) {
     if (size == 0 || num == 0) {
         return 0;
     }
-    if (buffer == NULL || stream == NULL || num > 0xFFFFFFFFu / size) {
+    if (buffer == NULL || stream == NULL || num > (size_t)-1 / size) {
         invalid_parameter();
         return 0;
     }
@@ -396,15 +402,15 @@ size_t fread(void *buffer, size_t size, size_t num, FILE *stream) {
 /* msvcrt の _fwrite_lk: 緩衝の空きに写し、大きな残りは緩衝を通さずに書く。 */
 static size_t write_locked(const void *buffer, size_t size, size_t num, FILE *stream) {
     const char *data = (const char *)buffer;
-    unsigned int total = size * num;
-    unsigned int count = total;
+    size_t total = size * num;
+    size_t count = total;
     unsigned int buffer_size = any_buffer(stream) ? (unsigned int)stream->_bufsiz : INTERNAL_BUFSIZ;
     if (count == 0) {
         return 0;
     }
     while (count != 0) {
         if (big_buffer(stream) && stream->_cnt != 0) {
-            unsigned int n = count < (unsigned int)stream->_cnt ? count : (unsigned int)stream->_cnt;
+            unsigned int n = count < (unsigned int)stream->_cnt ? (unsigned int)count : (unsigned int)stream->_cnt;
             memcpy(stream->_ptr, data, n);
             count -= n;
             stream->_cnt -= (int)n;
@@ -416,7 +422,7 @@ static size_t write_locked(const void *buffer, size_t size, size_t num, FILE *st
             if (big_buffer(stream) && flush_stream(stream) != 0) {
                 return (total - count) / size;
             }
-            n = buffer_size != 0 ? count - count % buffer_size : count;
+            n = whole_buffers(count, buffer_size);
             wrote = write_fd(stream->_file, data, n);
             if (wrote == -1) {
                 stream->_flag |= IOERR;
@@ -445,7 +451,7 @@ size_t fwrite(const void *buffer, size_t size, size_t num, FILE *stream) {
     if (size == 0 || num == 0) {
         return 0;
     }
-    if (buffer == NULL || stream == NULL || num > 0xFFFFFFFFu / size) {
+    if (buffer == NULL || stream == NULL || num > (size_t)-1 / size) {
         invalid_parameter();
         return 0;
     }

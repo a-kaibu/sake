@@ -7,9 +7,11 @@
 
 #include "../../win.h"
 
-typedef unsigned int size_t;
+typedef __SIZE_TYPE__ size_t;
 typedef unsigned short WCHAR;
 typedef unsigned long long u64;
+/* 番地の幅の符号つきの整数 (ハンドルを番号として返す関数の戻り値)。 */
+typedef __INTPTR_TYPE__ intptr_t;
 
 /* 大きさの上限と、「限らない」・「入るだけ」(_TRUNCATE) を表す大きさ。 */
 #define INT_MAX 0x7FFFFFFFu
