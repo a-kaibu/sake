@@ -3,8 +3,8 @@
 //! 手順 ([`Script`]) はゲストのメモリにも手続きにも触れず、要ることを [`Want`] として頼む。頼んだことの答えを順に覚えて
 //! ([`Answer`])、同じ手順を初めから進め直すと、答えのある所は通り過ぎて次に要ることを頼む (winmm の mmio と同じ作り)。
 
-use crate::guest::le_bytes;
-use crate::win::cases::Msacm32Case;
+use sake::guest::le_bytes;
+use crate::cases::Msacm32Case;
 
 /// DRV_LOAD・DRV_ENABLE・DRV_OPEN・DRV_CLOSE・DRV_DISABLE・DRV_FREE。
 pub(super) const LOAD: u32 = 1;

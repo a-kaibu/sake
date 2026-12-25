@@ -2,20 +2,20 @@
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
-use crate::win::args::{AcmHandle, DataLength, Flags};
+use sake::win::args::{AcmHandle, DataLength, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
 use super::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
 use super::own::Asked;
 use super::pcm::{Bits, Channels, Pcm};
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 
 #[cfg(kani)]
 mod proofs;

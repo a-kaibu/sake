@@ -2,17 +2,17 @@
 //!
 //! ANSI と UTF-16 の構造体は、語と HICON の後ろに同じ数の文字の欄が並ぶ。呼び手が cbStruct に書いた大きさまでを写す。
 
-use crate::win::args::{AcmHandle, Flags};
+use sake::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, touch};
 use super::needs::{Text, driver_icon, narrowed, text};
-use crate::end::End;
-use crate::guest::{Va, host_len, le_bytes};
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::{Va, host_len, le_bytes};
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
 
 #[cfg(kani)]
 mod proofs;

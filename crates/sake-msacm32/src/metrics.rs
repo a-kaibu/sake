@@ -1,14 +1,14 @@
 //! 管理の数 (acmMetrics)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
-use crate::guest::Va;
-use crate::win::args::{AcmHandle, InfoClass};
+use sake::guest::Va;
+use sake::win::args::{AcmHandle, InfoClass};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, SUPPORT_CODEC, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, put};
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::api::{Api, api};
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::{Api, api};
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 
 #[cfg(kani)]
 mod proofs;

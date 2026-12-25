@@ -3,7 +3,7 @@
 use std::num::NonZeroU32;
 
 use super::{Adpcm, Codec, bits, channels};
-use crate::win::msacm32::pcm::{Channels, Pcm};
+use crate::pcm::{Channels, Pcm};
 
 /// 一フレームのバイト数はチャンネルの数とビット数の積で、WAVEFORMATEX の数からは 1・2 チャンネルと 8・16 ビットだけを受け取る。
 #[kani::proof]

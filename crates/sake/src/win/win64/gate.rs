@@ -180,7 +180,7 @@ impl Windows {
                 self.leave_wide(thread);
                 let (code, _) = crate::win::calls::return_words_64(cpu.reg(Reg::Rax));
                 let esp = self.flat_stack(thread)?;
-                let reply = self.end_thread(env, thread, code)?;
+                let reply = self.end_thread(loans, env, thread, code)?;
                 self.reply(env, thread, Frame { ret: addr, esp }, reply)
             }
             Some(GateTarget::CallbackReturn) if self.left_callback(env, thread, cpu)? => self.callback_returned(loans, env, thread),

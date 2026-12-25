@@ -14,9 +14,9 @@ use kome::{IoId, IoOutcome, ProcessId, ThreadId};
 use super::api::{Api, At, Dll, ORDINALS};
 use super::ctx::{Ctx, DllState};
 use super::companions::Deed;
-use super::callback::{Arg, Callback, Then};
+use super::callback::{After, Arg, Callback, Then};
 use super::exports::{Exported, by_ordinal};
-use super::{Answered, Env, Reply, Windows, state};
+use super::{Answered, Env, Reply, TlsReason, Windows, state};
 use crate::end::End;
 use crate::pe::Symbol;
 use crate::svc::files::FileKey;
@@ -124,6 +124,47 @@ pub struct Waits {
     pub forget: fn(&mut Loans<'_>, ProcessId, ThreadId) -> Result<(), End>,
 }
 
+/// 終わるプロセスの、葉の DLL の片付けの後の続き: DLL への次の知らせと、終了コード。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Departure {
+    /// 次の知らせの番号。
+    next: u32,
+    /// プロセスの終了コード。
+    code: u32,
+}
+
+impl Departure {
+    /// `next` 番目の知らせから続け、`code` で終わる。
+    pub(in crate::win) const fn new(next: u32, code: u32) -> Self {
+        Departure { next, code }
+    }
+
+    /// 片付けを終えたので、残りの知らせを続けて、プロセスを終える。
+    ///
+    /// # 契約
+    /// - 拒む: 知らせる関数を読めないか、プロセスを終えられなければ `End`
+    /// - 後: 次の知らせから続ける @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 変える: ctx
+    /// - 失敗: 変えうる ctx — 終える途中で止まる
+    pub fn resume<D: DllState>(self, ctx: &mut Ctx<'_, '_, D>) -> Result<Reply, End> {
+        let thread = ctx.thread();
+        let (win, env) = ctx.whole();
+        win.notify_on(env, thread, (TlsReason::ProcessDetach, self.next, After::Exit(self.code)))
+    }
+}
+
+/// 終わるプロセスの片付けを始める関数。
+pub(in crate::win) type Leave = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, Departure) -> Result<Reply, End>;
+
+/// 終わるプロセスで、ゲストの手続きを呼んで片付ける葉の DLL の関数。
+#[derive(Clone, Copy, Debug)]
+pub struct Departing {
+    /// 片付けるものが残っているか。
+    pub keeps: fn(&mut Loans<'_>, ProcessId) -> Result<bool, End>,
+    /// 片付けを始める。終えたら [`Departure::resume`] で続ける (そのとき、片付けるものは残っていない)。
+    pub leave: Leave,
+}
+
 /// 本体の出来事を受ける、葉の DLL の関数。受けないものは `None`。
 #[derive(Debug)]
 pub struct Hooks {
@@ -135,11 +176,13 @@ pub struct Hooks {
     pub release_host: Option<fn(&mut Loans<'_>, ProcessId, &mut Env<'_>)>,
     /// 止めたスレッドの続き。
     pub waits: Option<Waits>,
+    /// 終わるプロセスの片付け (ゲストの DLL への知らせの後)。
+    pub departing: Option<Departing>,
 }
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, release_host: None, waits: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, release_host: None, waits: None, departing: None };
 }
 
 /// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。
@@ -175,6 +218,16 @@ impl<'a, 'l> Requests<'a, 'l> {
             ended(self.0, ctx.whole(), at)?;
         }
         Ok(())
+    }
+
+    /// ExitProcess ([`Windows::exit_process`])。
+    pub(in crate::win) fn exit_process(self, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, code: u32) -> Result<Reply, End> {
+        win.exit_process(self.0, env, thread, code)
+    }
+
+    /// ExitThread ([`Windows::end_thread`])。
+    pub(in crate::win) fn end_thread(self, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, code: u32) -> Result<Reply, End> {
+        win.end_thread(self.0, env, thread, code)
     }
 }
 

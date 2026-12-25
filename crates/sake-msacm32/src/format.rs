@@ -4,12 +4,12 @@ use std::num::NonZeroU32;
 
 use super::adpcm::{self, Care, PAIRS, Strides};
 use super::pcm::{self, Bits, Channels, Converted, Pcm};
-use crate::end::End;
-use crate::guest::{Va, host_len};
-use crate::win::abi::{self, Guest};
-use crate::win::api::unsupported;
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::{Va, host_len};
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::unsupported;
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
 
 #[cfg(kani)]
 mod proofs;

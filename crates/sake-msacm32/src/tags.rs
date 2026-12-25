@@ -1,18 +1,18 @@
 //! 形式の種類の説明 (acmFormatTagDetailsA/W)。決まりは Windows 実機 (guest/dxsound.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
-use crate::win::args::{AcmHandle, Flags};
+use sake::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, every, load, searched, touch};
 use super::format::TAG_PCM;
 use super::needs::{Text, narrowed, text};
-use crate::end::End;
-use crate::guest::{Va, host_len, le_bytes};
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::guest::{Va, host_len, le_bytes};
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 
 #[cfg(kani)]
 mod proofs;

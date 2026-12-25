@@ -38,7 +38,7 @@ pub mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
 mod iconinfo;
-pub(crate) mod icons;
+pub mod icons;
 pub(crate) mod ime;
 pub mod imewnd;
 pub(crate) mod rescursor;

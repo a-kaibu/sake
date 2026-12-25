@@ -1,4 +1,4 @@
-//! 足した駆動部の流れの関数: 大きさ、頭の用意と下ろすこと、変換、閉じること。引数の検めは [`crate::win::msacm32::stream`] が済ませている。
+//! 足した駆動部の流れの関数: 大きさ、頭の用意と下ろすこと、変換、閉じること。引数の検めは [`crate::stream`] が済ませている。
 
 use super::flow::Head;
 use super::run::{Operation, start};
@@ -9,7 +9,7 @@ impl OwnFlow {
     ///
     /// # 契約
     /// - 後: 一つでもあれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate::win::msacm32) fn holds(&self) -> bool {
+    pub(in crate) fn holds(&self) -> bool {
         !self.prepared.is_empty()
     }
 
@@ -20,7 +20,7 @@ impl OwnFlow {
     /// - 後: 用意したときの元と先 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表に無ければ拒む)
-    pub(in crate::win::msacm32) fn head(&self, at: u32) -> Option<Buffers> {
+    pub(in crate) fn head(&self, at: u32) -> Option<Buffers> {
         self.prepared.get(&at).copied()
     }
 }
@@ -61,7 +61,7 @@ fn on<F: FnOnce(Begun) -> Operation>(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'stat
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表に無ければ `None`)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32) -> Result<Option<Reply>, End>)]
-pub(in crate::win::msacm32) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
+pub(in crate) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
     on(ctx, api, handle, |begun| Operation::End { handle, begun })
 }
 
@@ -75,7 +75,7 @@ pub(in crate::win::msacm32) fn end(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, bool, u32) -> Result<Option<Reply>, End>)]
-pub(in crate::win::msacm32) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, bytes: u32, back: bool, out: u32) -> Result<Option<Reply>, End> {
+pub(in crate) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, bytes: u32, back: bool, out: u32) -> Result<Option<Reply>, End> {
     on(ctx, api, handle, |begun| Operation::Size { begun, bytes, back, out })
 }
 
@@ -89,7 +89,7 @@ pub(in crate::win::msacm32) fn size(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'stati
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, (u32, Buffers)) -> Result<Option<Reply>, End>)]
-pub(in crate::win::msacm32) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers)) -> Result<Option<Reply>, End> {
+pub(in crate) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers)) -> Result<Option<Reply>, End> {
     on(ctx, api, handle, |begun| Operation::Prepare { handle, begun, head: Head { at, status, buffers } })
 }
 
@@ -103,7 +103,7 @@ pub(in crate::win::msacm32) fn prepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'st
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, (u32, Buffers), Buffers) -> Result<Option<Reply>, End>)]
-pub(in crate::win::msacm32) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers), before: Buffers) -> Result<Option<Reply>, End> {
+pub(in crate) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers), before: Buffers) -> Result<Option<Reply>, End> {
     on(ctx, api, handle, |begun| Operation::Unprepare { handle, begun, head: Head { at, status, buffers }, before })
 }
 
@@ -117,6 +117,6 @@ pub(in crate::win::msacm32) fn unprepare(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'
 ///
 /// 篩型で絞らない: 引数はどの値でも (駆動部が決める)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, u32, (u32, Buffers), u32) -> Result<Option<Reply>, End>)]
-pub(in crate::win::msacm32) fn convert(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers), flags: u32) -> Result<Option<Reply>, End> {
+pub(in crate) fn convert(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, handle: u32, at: u32, (status, buffers): (u32, Buffers), flags: u32) -> Result<Option<Reply>, End> {
     on(ctx, api, handle, |begun| Operation::Convert { begun, head: Head { at, status, buffers }, flags })
 }

@@ -83,6 +83,7 @@ leaves! {
         Hid = hid: sake_input::hid;
         Imagehlp = imagehlp: sake::win::imagehlp;
         Mpr = mpr: sake::win::mpr;
+        Msacm32 = msacm32: sake_msacm32;
         Msdmo = msdmo: sake::win::msdmo;
         Msimg32 = msimg32: sake_display::msimg32;
         Msvfw32 = msvfw32: sake::win::msvfw32;

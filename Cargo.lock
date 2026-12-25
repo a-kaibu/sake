@@ -1011,6 +1011,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-msacm32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-tablegen",
+]
+
+[[package]]
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
@@ -1292,6 +1302,7 @@ dependencies = [
  "sake-dxgi",
  "sake-gdiplus",
  "sake-input",
+ "sake-msacm32",
  "sake-quartz",
  "sake-shlwapi",
  "sake-windowscodecs",

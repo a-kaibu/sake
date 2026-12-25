@@ -2,9 +2,9 @@
 
 use super::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
 use super::{Added, LOCAL, Tag};
-use crate::guest::le_bytes;
-use crate::win::cases::Msacm32Case;
-use crate::win::msacm32::driver::{INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, SUPPORT_CODEC};
+use sake::guest::le_bytes;
+use crate::cases::Msacm32Case;
+use crate::driver::{INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, SUPPORT_CODEC};
 
 /// ACMDRIVERDETAILSW のバイト数。
 pub(super) const DETAILS_SIZE: u32 = 0x708;
@@ -63,7 +63,7 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
         return Ok(Err(NODRIVER));
     }
     let whom = Whom { instance, ..whom };
-    let told = script.show(whom, DETAILS, block(&[DETAILS_SIZE], crate::guest::host_len(DETAILS_SIZE)), 0)?;
+    let told = script.show(whom, DETAILS, block(&[DETAILS_SIZE], sake::guest::host_len(DETAILS_SIZE)), 0)?;
     if told.value != NOERROR {
         farewell(script, whom)?;
         return Ok(Err(told.value));
@@ -73,7 +73,7 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
         return Err(Stop::Refuse(Msacm32Case::OwnSupport));
     }
     let mut tags = Vec::new();
-    let mut asked = block(&[TAG_SIZE], crate::guest::host_len(TAG_SIZE));
+    let mut asked = block(&[TAG_SIZE], sake::guest::host_len(TAG_SIZE));
     for index in 0..word(&told.block, TAGS_AT) {
         let told = script.show(whom, TAG_DETAILS, with_word(asked, 1, index), 0)?;
         if told.value != NOERROR {
@@ -218,7 +218,7 @@ pub(super) fn suggest(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> 
 #[flux_rs::spec(fn(&mut Script, &Suggestion) -> Result<u32, _>)]
 fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
     if let Some((whom, tag)) = asked.sizer {
-        let told = script.show(whom, TAG_DETAILS, block(&[TAG_SIZE, 0, tag], crate::guest::host_len(TAG_SIZE)), 1)?;
+        let told = script.show(whom, TAG_DETAILS, block(&[TAG_SIZE, 0, tag], sake::guest::host_len(TAG_SIZE)), 1)?;
         if told.value != NOERROR {
             return Ok(told.value);
         }

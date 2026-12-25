@@ -11,10 +11,11 @@ use super::world::loaded;
 use super::{ENTRY_SLOT, Task, outside};
 use crate::end::{End, Exception, Touch, Unsupported};
 use crate::guest::Va;
+use crate::win::leaf::Loans;
 use crate::win::api::Dll;
 use crate::win::env::abi::{self, Guest};
 use crate::win::error::{STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO};
-use crate::win::{Env, Frame, GateTarget, Reply, Windows, access_violation, state, violation};
+use crate::win::{Env, Frame, GateTarget, Windows, access_violation, state, violation};
 
 /// 一つの呼び出し。
 #[derive(Debug)]
@@ -49,8 +50,8 @@ pub(super) enum Reply16 {
     Keep,
     /// 32 ビットの関数を呼ぶ。
     Flat(Flat),
-    /// 32 ビットの側の答え (終わる・例外)。
-    Other(Reply),
+    /// スレッドをこの終了コードで終える。
+    End(u32),
 }
 
 /// 32 ビットの関数への引数の一つ。
@@ -194,8 +195,8 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 処理の途中で止まる
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Stop) -> Result<(), End>)]
-    pub(crate) fn stopped16(&mut self, env: &mut Env<'_>, thread: ThreadId, stop: Stop) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Stop) -> Result<(), End>)]
+    pub(crate) fn stopped16(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, stop: Stop) -> Result<(), End> {
         self.quiet_ended(env)?;
         if stop == Stop::Gate(PROCEDURE_RETURN) {
             return self.procedure_returned(env, thread);
@@ -203,10 +204,10 @@ impl Windows {
         let cpu = self.task(thread)?.cpu;
         let eip = cpu.segments.cs.base.wrapping_add(cpu.cpu.eip);
         match stop {
-            Stop::Gate(offset) => self.entered16(env, thread, offset),
+            Stop::Gate(offset) => self.entered16(loans, env, thread, offset),
             Stop::Interrupt(0x21) => {
-                let reply = super::kernel::dos(self, env, thread)?;
-                self.reply16(env, thread, reply)
+                let reply = super::kernel::dos(self, thread)?;
+                self.reply16(loans, env, thread, reply)
             }
             Stop::Interrupt(vector) => Err(End::Unsupported(Unsupported::Interrupt(vector))),
             Stop::Memory(fault) => self.fault16(env, thread, access_violation(eip, fault)),
@@ -248,8 +249,8 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 処理の途中で止まる
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
-    fn entered16(&mut self, env: &mut Env<'_>, thread: ThreadId, offset: u32) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    fn entered16(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, offset: u32) -> Result<(), End> {
         let slot = u32::from(ENTRY_SLOT);
         let entry = if offset.is_multiple_of(slot) { offset.checked_div(slot).and_then(|index| usize::try_from(index).ok()) } else { None };
         let system = self.win16.running()?;
@@ -293,7 +294,7 @@ impl Windows {
             Call::Own(handler) => (handler.0)(self, env, &call)?,
             Call::Thunk { dll, name, .. } => super::thunk::call(self, env, api, dll, name, &call)?,
         };
-        self.reply16(env, thread, reply)
+        self.reply16(loans, env, thread, reply)
     }
 
     /// 関数の答えを反映して、スレッドを実行待ちへ戻す。
@@ -305,13 +306,14 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 途中で止まる
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Reply16) -> Result<(), End>)]
-    fn reply16(&mut self, env: &mut Env<'_>, thread: ThreadId, reply: Reply16) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Reply16) -> Result<(), End>)]
+    fn reply16(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, reply: Reply16) -> Result<(), End> {
         match reply {
             Reply16::Return(value) => self.returned16(env, thread, value),
             Reply16::Keep => Ok(env.kernel.continue_thread(thread)?),
             Reply16::Flat(flat) => self.call_flat(env, thread, flat),
-            Reply16::Other(reply) => {
+            Reply16::End(code) => {
+                let reply = self.end_thread(loans, env, thread, code)?;
                 self.task(thread)?.levels.push(Level::Leaving);
                 let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
                 self.reply(env, thread, Frame { ret: 0, esp }, reply)

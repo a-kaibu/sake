@@ -4,17 +4,18 @@
 //! 実機の最後のエラー: msacm32.dll の中にある PCM の変換は変えない。別のファイルにある他の五つは、説明を聞く・開く・形式を聞く・
 //! 閉じる度に 0 にする。列挙が終わると 0 になる。
 
-use crate::win::args::{AcmHandle, Flags, Param};
-use super::{Msacm32, own};
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::callback::{Arg, Callback, Then};
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::win::args::{AcmHandle, Flags, Param};
+use super::{Msacm32, Next, own};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::callback::Arg;
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::leaf;
 
 #[cfg(kani)]
 mod proofs;
@@ -388,7 +389,7 @@ pub(super) fn listed(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32,
     let state = ctx.dll();
     let mut rest = if flags & ENUM_NO_LOCAL == 0 { state.own_ids(false) } else { Vec::new() };
     for (place, driver) in every() {
-        rest.push((Object::Driver.handle(place.0).ok_or(crate::win::state("駆動部の番号"))?, driver.support()));
+        rest.push((Object::Driver.handle(place.0).ok_or(sake::win::state("駆動部の番号"))?, driver.support()));
     }
     rest.extend(state.own_ids(true));
     enumerate(ctx, target, instance, rest)
@@ -411,7 +412,7 @@ fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, mut res
     }
     let (id, support) = rest.remove(0);
     let args = vec![Arg::Value(id), Arg::Value(instance), Arg::Value(support)];
-    Ok(Reply::Call(Callback { target, args, then: Then::AcmEnum { target, instance, rest } }))
+    Ok(leaf::call(ctx, target, args, Next::Enum { target, instance, rest }))
 }
 
 /// acmDriverEnum の呼び返しが `result` を返した。

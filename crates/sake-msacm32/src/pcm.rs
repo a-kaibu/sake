@@ -6,7 +6,7 @@
 
 use std::num::NonZeroU32;
 
-use crate::guest::long;
+use sake::guest::long;
 
 #[cfg(kani)]
 mod proofs;
@@ -252,7 +252,7 @@ pub(super) fn fitting(from: Pcm, to: Pcm, room: u32) -> u64 {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (全てのフレームだけを読む)
 pub(super) fn convert(from: Pcm, to: Pcm, source: &[u8], room: u32) -> Option<Converted> {
-    let frame = crate::guest::host_len(from.frame());
+    let frame = sake::guest::host_len(from.frame());
     let mut left_over = fitting(from, to, room);
     let mut pace = Pace::new(from.rate, to.rate);
     let mut used = 0u32;

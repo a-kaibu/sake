@@ -1,5 +1,5 @@
 //! Windows 実機で測った音の圧縮の駆動部 (guest/dxsound.golden) から、sake の表 (`OUT_DIR/acm_table.rs`) を作る。
-//! 表の形は crates/sake/src/win/msacm32/driver.rs の `AcmDriver` と同じ。
+//! 表の形は crates/sake-msacm32/src/driver.rs の `AcmDriver` と同じ。
 //!
 //! guest/dxsound.golden の行:
 //! - `version=V error=..`: acmGetVersion。

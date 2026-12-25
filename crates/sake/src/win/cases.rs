@@ -38,7 +38,6 @@ pub use super::dnsapi::cases::DnsapiCase;
 pub use super::imagehlp::cases::ImagehlpCase;
 pub use super::msdmo::cases::MsdmoCase;
 pub use super::rpcrt4::cases::Rpcrt4Case;
-pub use super::msacm32::cases::Msacm32Case;
 pub use super::x3daudio1_7::cases::X3daudioCase;
 pub use super::opengl32::cases::Opengl32Case;
 pub use super::win16::cases::Win16Case;

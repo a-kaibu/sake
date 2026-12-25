@@ -2,9 +2,9 @@
 
 use super::manage;
 use super::script::{CLOSE, Param, STREAM_CLOSE, STREAM_CONVERT, STREAM_OPEN, STREAM_PREPARE, STREAM_SIZE, STREAM_UNPREPARE, Script, Step, TAG_DETAILS, Want, Whom, block, word};
-use crate::guest::{host_len, le_bytes};
-use crate::win::msacm32::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
-use crate::win::msacm32::stream::{Buffers, DONE, OPEN_QUERY, PREPARED};
+use sake::guest::{host_len, le_bytes};
+use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED};
+use crate::stream::{Buffers, DONE, OPEN_QUERY, PREPARED};
 
 /// ACMDRVSTREAMINSTANCE と ACMDRVSTREAMSIZE のバイト数。
 const INSTANCE: u32 = 0x28;
@@ -230,12 +230,12 @@ pub(super) fn prepare(script: &mut Script<'_>, begun: &Begun, handle: u32, head:
 }
 
 /// ACMSTREAMHEADER の中の、管理が旗を置く語と、流れと元と先を覚える語の位置。
-pub(in crate::win::msacm32) const FLAGS: u32 = 44;
-pub(in crate::win::msacm32) const KEPT: u32 = 64;
+pub(in crate) const FLAGS: u32 = 44;
+pub(in crate) const KEPT: u32 = 64;
 
 /// ACMSTREAMHEADER の cbSrcLength と cbDstLength の位置。
-pub(in crate::win::msacm32) const GIVEN: u32 = 16;
-pub(in crate::win::msacm32) const ROOM: u32 = 32;
+pub(in crate) const GIVEN: u32 = 16;
+pub(in crate) const ROOM: u32 = 32;
 
 /// 変換する。使った数と書いた数は呼び手が 0 にしてある。
 ///

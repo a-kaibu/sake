@@ -106,8 +106,6 @@ dlls! {
         Sake = "sake", crt: crt::Crt;
         /// プロセス・スレッド・メモリ・ファイル。
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
-        /// 音の圧縮の管理。
-        Msacm32 = "msacm32", msacm32: msacm32::Msacm32;
         /// COM の初期化とストリーム。
         Ole32 = "ole32", ole32: ole32::Ole32;
         /// OLE の画像。
@@ -176,6 +174,8 @@ dlls! {
         Imagehlp = "imagehlp";
         /// ネットワークの資源。
         Mpr = "mpr";
+        /// 音の圧縮の管理。
+        Msacm32 = "msacm32";
         /// DirectX Media Object のメディアの型。
         Msdmo = "msdmo";
         /// アルファとグラデーションの転送。

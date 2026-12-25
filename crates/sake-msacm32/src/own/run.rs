@@ -4,24 +4,25 @@ use super::flow::{self, Beginning, Begun, Head, Start};
 use super::manage::{self, SUPPORT_AT, Suggestion};
 use super::script::{Answer, Param, Script, Step, Stop, Want, Whom, with_word, word};
 use super::{Added, Buffers, OwnFlow, OpenOwn};
-use crate::end::End;
-use crate::guest::{Va, host_len};
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::unsupported;
-use crate::win::callback::{Arg, Callback, Then};
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::msacm32::Msacm32;
-use crate::win::msacm32::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
-use crate::win::msacm32::needs::{self, Text};
-use crate::win::msacm32::{details, driver, metrics, stream, tags};
-use crate::win::state;
+use sake::end::End;
+use sake::guest::{Va, host_len};
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::unsupported;
+use sake::win::callback::Arg;
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::leaf::{self, Departure};
+use crate::{Msacm32, Next};
+use crate::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
+use crate::needs::{self, Text};
+use crate::{details, driver, metrics, stream, tags};
+use sake::win::state;
 
 /// 並びを確かめて知らせた後の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::msacm32) enum Refreshed {
+pub(in crate) enum Refreshed {
     /// acmDriverEnum の列挙。
     Enum {
         /// 呼び返しと、その値と、旗。
@@ -71,9 +72,8 @@ pub(super) enum Operation {
     Leave {
         /// 全ての駆動部。並びの順。
         everyone: Vec<Whom>,
-        /// 続ける、DLL への知らせの番号と、プロセスの終了コード。
-        next: u32,
-        code: u32,
+        /// 片付けた後の続き。
+        departure: Departure,
     },
     /// acmDriverOpen。
     Open {
@@ -180,8 +180,8 @@ enum Done {
     Sized(u32),
     /// 並びを知らせ終えた。
     Refreshed(Refreshed),
-    /// 片付け終えた。DLL への知らせの番号と、プロセスの終了コード。
-    Left(u32, u32),
+    /// 片付け終えた。片付けた後の続き。
+    Left(Departure),
 }
 
 /// 進めている関数。
@@ -222,9 +222,9 @@ fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
             manage::announce(script, everyone)?;
             Done::Refreshed(*then)
         }
-        Operation::Leave { everyone, next, code } => {
+        Operation::Leave { everyone, departure } => {
             manage::leave(script, everyone)?;
-            Done::Left(*next, *code)
+            Done::Left(*departure)
         }
         Operation::Open { whom, .. } => match manage::open(script, *whom)? {
             Ok(whom) => Done::Opened(whom),
@@ -287,7 +287,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
             Err(Stop::Want(Want::Send { whom, message, first, second })) => {
                 job.lent = matches!(first, Param::Block(_)) || matches!(second, Param::Block(_));
                 let args = vec![Arg::Value(whom.instance), Arg::Value(whom.module), Arg::Value(message), arg(first), arg(second)];
-                return Ok(Reply::Call(Callback { target: whom.procedure, args, then: Then::Acm(Box::new(job)) }));
+                return Ok(leaf::call(ctx, whom.procedure, args, Next::Own(Box::new(job))));
             }
             Err(Stop::Want(Want::Place(size))) => {
                 let at = needs::heap_alloc(ctx, size)?.ok_or(unsupported(api, Msacm32Case::OwnMemory))?;
@@ -333,7 +333,7 @@ fn arg(param: Param) -> Arg {
 ///
 /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let block = if job.lent { contents.first().cloned().ok_or(state("駆動部へ渡した中身"))? } else { Vec::new() };
     job.past.push(Answer { value: result, block });
     advance(ctx, job)
@@ -389,9 +389,9 @@ fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply,
         }
         Done::Refreshed(Refreshed::Enum { target, instance, flags }) => return driver::listed(ctx, target, instance, flags),
         Done::Refreshed(Refreshed::Priority { object, out }) => return metrics::priority(ctx, object, out),
-        Done::Left(next, code) => {
+        Done::Left(departure) => {
             ctx.dll_mut().added.clear();
-            return needs::leave_on(ctx, next, code);
+            return departure.resume(ctx);
         }
         Done::Started(Start::Answer(answer)) => answer,
         Done::Started(Start::BuiltIn) => {

@@ -4,6 +4,7 @@
 //! 切り替えで替わるのは、レジスタ、スタックの範囲と例外の登録 (スレッド環境の欄)、FLS の欄と、互換層がゲストの関数を呼んで
 //! いる途中の続き。最後のエラーと TLS はスレッドに残る。測った決まりは docs/measured/kernel32.md のファイバーの章。
 
+use crate::win::leaf::Requests;
 use crate::win::args::{DataLength, Flags};
 use std::collections::BTreeMap;
 
@@ -408,13 +409,13 @@ fn create_fiber_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (commit, reserve, flags, sta
 /// - 失敗: 変えうる ctx — 放す途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、表に無ければ止める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, (record,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Va,)) -> Result<Reply, End>)]
+fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (record,): (Va,)) -> Result<Reply, End> {
     const API: &str = "DeleteFiber";
     let thread = ctx.thread();
     let place = &ctx.dll().fibers.known.get(&record.get()).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
     match deleting(place.standing(thread)) {
-        Act::Myself => return needs::end_thread(ctx, thread, 1),
+        Act::Myself => return needs::end_thread(ctx, requests, 1),
         Act::Refuse => return Err(unsupported(API, Kernel32Case::FiberElsewhere)),
         Act::Go => {}
     }

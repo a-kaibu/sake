@@ -3,8 +3,8 @@
 use std::num::NonZeroU32;
 
 use super::{Filled, Refusal, Source, Wish, compare, gsm_fields, law_fields, search};
-use crate::win::msacm32::format::Fields;
-use crate::win::msacm32::pcm::{Bits, Channels, Pcm};
+use crate::format::Fields;
+use crate::pcm::{Bits, Channels, Pcm};
 
 /// どれかの 1・2 チャンネルと 8・16 ビットの PCM。
 fn any_pcm() -> Option<Pcm> {

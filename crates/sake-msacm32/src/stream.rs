@@ -3,7 +3,7 @@
 //! 決まりは Windows 実機 (guest/acmstream.golden) で測った。流れの関数は最後のエラーを変えない。駆動部を探す acmStreamOpen と
 //! acmFormatSuggest は、引数を確かめた後で最後のエラーを 0 にする。
 
-use crate::win::args::{AcmHandle, DataLength, Flags, Param};
+use sake::win::args::{AcmHandle, DataLength, Flags, Param};
 use std::collections::BTreeMap;
 
 use super::Msacm32;
@@ -11,15 +11,15 @@ use super::adpcm::{Care, Strides};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Object, Place, load, put, searched};
 use super::format::{Conversion, Format, Manner};
 use super::own::{self, FLAGS, KEPT, OwnFlow};
-use crate::end::End;
-use crate::guest::{Va, host_len};
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::state;
+use sake::end::End;
+use sake::guest::{Va, host_len};
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::state;
 
 #[cfg(kani)]
 mod proofs;
@@ -496,7 +496,7 @@ fn handed(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (handle, addr, flag
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, Option<(u32, Buffers)>) -> Result<(), End>)]
 fn keep(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, kept: Option<(u32, Buffers)>) -> Result<(), End> {
     let words = kept.map_or([0; 5], |(handle, now)| [handle, now.source, now.given, now.target, now.room]);
-    let bytes = crate::guest::le_bytes(&words);
+    let bytes = sake::guest::le_bytes(&words);
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr.wrapping_add(KEPT)), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)
 }
 

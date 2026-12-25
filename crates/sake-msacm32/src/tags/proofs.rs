@@ -1,7 +1,7 @@
 //! 形式の種類の聞き方の証明。Windows 実機との照合は guest/acmadmin.c の縦断試験。
 
 use super::{Query, full, query};
-use crate::win::msacm32::needs::Text;
+use crate::needs::Text;
 
 /// 旗は 0・1・2 だけが聞き方で、ACM_FORMATTAGDETAILSF_QUERYMASK の外にビットがあれば MMSYSERR_INVALFLAG、中の他の値は MMSYSERR_NOTSUPPORTED。
 #[kani::proof]

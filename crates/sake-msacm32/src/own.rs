@@ -11,7 +11,7 @@ mod manage;
 pub mod run;
 mod script;
 
-use crate::win::args::{AcmHandle, Flags, Param};
+use sake::win::args::{AcmHandle, Flags, Param};
 use std::collections::BTreeMap;
 
 use super::Msacm32;
@@ -19,14 +19,15 @@ use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, O
 use super::format::TAG_PCM;
 use super::needs::Text;
 use super::stream::{Buffers, OPEN_ASYNC, OpenArgs};
-use crate::end::End;
-use crate::guest::{Va, host_len};
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Msacm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::guest::{Va, host_len};
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::Msacm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::leaf::Departure;
 
 use self::flow::{Beginning, Begun, Candidate};
 pub(super) use self::flow::{FLAGS, GIVEN, KEPT, ROOM};
@@ -225,7 +226,7 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 後: 足して外していない駆動部があれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate::win) fn keeps_drivers(&self) -> bool {
+    pub(crate) fn keeps_drivers(&self) -> bool {
         !self.added.is_empty()
     }
 
@@ -486,7 +487,7 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, then: R
     start(ctx, api, Operation::Refresh { everyone, then }).map(Some)
 }
 
-/// 終了コード `code` で終わるプロセスの、残った駆動部を片付ける。片付けた後は DLL への `next` 番目の知らせから続ける。
+/// 終わるプロセスの、残った駆動部を片付ける。片付けた後は `departure` を続ける。
 ///
 /// # 契約
 /// - 拒む: [`start`] の拒むもの
@@ -495,12 +496,12 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, then: R
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 ///
 /// 篩型で絞らない: 番号と終了コードはどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Reply, End>)]
-pub(in crate::win) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, next: u32, code: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, Departure) -> Result<Reply, End>)]
+pub(crate) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, departure: Departure) -> Result<Reply, End> {
     let state = ctx.dll();
     let globals = if state.globals.len() < MOST_GLOBALS { state.roster(true) } else { Vec::new() };
     let everyone = state.roster(false).into_iter().chain(globals).map(|(_, added)| added.whom).collect();
-    start(ctx, "ExitProcess", Operation::Leave { everyone, next, code })
+    start(ctx, "ExitProcess", Operation::Leave { everyone, departure })
 }
 
 /// acmDriverAddA。手続きで足す駆動部には文字列の引数が無い。

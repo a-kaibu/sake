@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use crate::win::leaf::Requests;
 use crate::win::args::{DataLength, ExitNumber, Hinstance};
 use crate::win::cases::Kernel32Case;
 use crate::guest::Va;
@@ -175,7 +176,8 @@ impl Windows {
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
-    pub(in crate::win) fn module_path(&self, module: u32) -> Option<&[u8]> {
+    #[must_use]
+    pub fn module_path(&self, module: u32) -> Option<&[u8]> {
         if module == 0 || module == self.core.image_base {
             return Some(&self.own.kernel32.process_text.exe_ansi);
         }
@@ -416,9 +418,9 @@ const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Re
 }
 
 /// プロセスを `code` で終わらせる答え。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ExitNumber,)) -> Result<Reply, End>)]
-fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (ExitNumber,)) -> Result<Reply, End> {
-    needs::exit_process(ctx, ctx.thread(), code.0)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (ExitNumber,)) -> Result<Reply, End>)]
+fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (code,): (ExitNumber,)) -> Result<Reply, End> {
+    needs::exit_process(ctx, requests, code.0)
 }
 
 #[cfg(kani)]

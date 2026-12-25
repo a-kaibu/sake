@@ -79,7 +79,7 @@ impl Windows {
                 // スレッドがあればそのスレッドだけが終わる (guest/entryret.golden)。
                 let code = cpu.reg(Reg::Eax);
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                let reply = self.end_thread(env, thread, code)?;
+                let reply = self.end_thread(loans, env, thread, code)?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::Attach => {
@@ -90,7 +90,7 @@ impl Windows {
                 }
                 let (start, reason) = self.core.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
                 let frame = Frame { ret: start, esp: cpu.reg(Reg::Esp) };
-                let reply = self.notify(env, thread, reason, 0, After::Start)?;
+                let reply = self.notify(loans, env, thread, (reason, 0, After::Start))?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::CallbackReturn => return self.callback_returned(loans, env, thread),
@@ -221,7 +221,7 @@ impl Windows {
                     // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
                     LoaderResume::Entry => Ok(env.kernel.continue_thread(thread)?),
                     LoaderResume::EndThread(code) => {
-                        let reply = self.end_cleaned(env, thread, code)?;
+                        let reply = self.end_cleaned(loans, env, thread, code)?;
                         self.reply(env, thread, frame, reply)
                     }
                 }

@@ -1,6 +1,6 @@
 //! msacm32 の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// msacm32 の、扱わない使い方。
     Msacm32Case {
         CrowdedGlobals = "全てのプロセスの駆動部を三つ足すか、二つあるときに外す (Windows 実機では呼び手のプロセスが異常終了する)",

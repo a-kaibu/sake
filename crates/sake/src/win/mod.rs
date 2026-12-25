@@ -39,7 +39,6 @@ pub mod mpr;
 pub mod msvfw32;
 mod ws2_32;
 mod imm32;
-mod msacm32;
 mod wtsapi32;
 pub mod x3daudio1_7;
 pub mod xaudio2_8;
