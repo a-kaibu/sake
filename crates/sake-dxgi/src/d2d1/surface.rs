@@ -21,7 +21,7 @@ use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength, Span};
 use sake::win::ctx::Ctx;
 use sake_d2d1_core::surface::{Asked, PREMULTIPLIED, TARGET, judge};
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
 
