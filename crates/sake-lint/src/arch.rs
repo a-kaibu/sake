@@ -127,9 +127,29 @@ fn touches(repo: &Repo, path: &str, patterns: &[&str], macros: &[&str], methods:
     found
 }
 
+/// 並び `entries` (行と名前) で、前より名前の順で早いもの。
+fn misplaced(entries: &[(usize, String)]) -> impl Iterator<Item = &(usize, String)> {
+    entries.windows(2).filter_map(|pair| match pair {
+        [before, after] if after.1 < before.1 => Some(after),
+        _ => None,
+    })
+}
+
+/// crate を足すたびに一行を足す表は、名前の順。末尾に足すと、並行する PR が同じ所でぶつかる。
+fn ordered(repo: &Repo, components: &[Component], report: &mut Report) {
+    let tables: Vec<(usize, String)> = components.iter().map(|component| (component.line, component.name.clone())).collect();
+    let shared: Vec<(usize, String)> = crate::manifest::entries(repo.text("Cargo.toml"), "workspace.dependencies").into_iter().filter(|(_, name)| name == "sake" || name.starts_with("sake-")).collect();
+    for (path, entries) in [(ARCHITECTURE, tables), ("Cargo.toml", shared)] {
+        for (line, name) in misplaced(&entries) {
+            report.add(path, *line, format!("{name} は名前の順の所に書く (末尾に足すと、並行する PR がぶつかる)"));
+        }
+    }
+}
+
 /// 依存は表に書いたものだけ。どの crate も表にあり、表の component は全て実在する。
 pub(crate) fn dependencies(repo: &Repo, report: &mut Report) {
     let components = components(repo, report);
+    ordered(repo, &components, report);
     for (path, text) in repo.under("crates/", "/Cargo.toml") {
         let Some(name) = path.strip_prefix("crates/").and_then(|rest| rest.strip_suffix("/Cargo.toml")) else { continue };
         if name.contains('/') {
@@ -272,6 +292,14 @@ mod tests {
     /// `a` の `src/lib.rs` に `text` を書いて、規則 `id` を当てる。
     fn in_lib(id: &str, rows: &str, text: &str) -> Vec<String> {
         found(id, &[("architecture.toml", &table(rows)), ("crates/a/Cargo.toml", "[package]\n"), ("crates/a/src/lib.rs", text)])
+    }
+
+    #[test]
+    fn a_table_out_of_order_is_found() {
+        let both = format!("{}{}", table("").replace("component.a", "component.z"), table(""));
+        let root = "[workspace.dependencies]\nzip = \"1\"\nsake-z = { path = \"z\" }\nsake = { path = \"s\" }\n";
+        let files = [("architecture.toml", &*both), ("Cargo.toml", root), ("crates/a/Cargo.toml", "[package]\n"), ("crates/z/Cargo.toml", "[package]\n")];
+        assert_eq!(found("dependencies", &files), ["architecture.toml:10", "Cargo.toml:4"]);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! 距離の曲線: 音量・低音・減衰・残響の値。
 
 use sake::win::ctx::DllState;
-use sake::win::float::{ONE, Single};
+use sake_float::{ONE, Single};
 
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REDIRECT_TO_LFE, REVERB};
 use super::layout::TURN;

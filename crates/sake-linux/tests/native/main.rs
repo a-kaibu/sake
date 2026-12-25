@@ -140,6 +140,8 @@ fn processes_behave_like_linux() {
         for scene in ["exec", "borrowed"] {
             process.compare(&[scene], &[]).unwrap();
         }
+        process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
+        process.compare(&["processes"], &[]).unwrap();
     }
 }
 

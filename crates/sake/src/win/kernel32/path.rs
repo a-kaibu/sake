@@ -13,6 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
+pub(super) use sake_kernel32_core::files::name::{BACKSLASH, SLASH, separator};
 use crate::win::cases::Kernel32Case;
 use crate::host::{HostPath, fold_code_point};
 use crate::text::{CodePoint, Wide, Wtf8};
@@ -36,9 +37,6 @@ const fn forbidden(unit: u16) -> bool {
     matches!(unit, 0..=0x1F | LESS | GREATER | QUOTE | BAR | QUESTION | STAR)
 }
 
-/// 名前の中で意味を持つ ASCII の文字の UTF-16 の単位。
-pub(super) const BACKSLASH: u16 = 0x5C;
-const SLASH: u16 = 0x2F;
 pub(super) const COLON: u16 = 0x3A;
 pub(super) const DOT: u16 = 0x2E;
 pub(super) const SPACE: u16 = 0x20;
@@ -48,16 +46,6 @@ const QUOTE: u16 = 0x22;
 const BAR: u16 = 0x7C;
 pub(super) const QUESTION: u16 = 0x3F;
 const STAR: u16 = 0x2A;
-
-/// 区切り (`\` か `/`) の単位か。
-///
-/// # 契約
-/// - 後: 0x5C か 0x2F なら真 @test(names_fold_dots_like_the_model)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
-pub(super) const fn separator(unit: u16) -> bool {
-    unit == BACKSLASH || unit == SLASH
-}
 
 /// ASCII の文字の単位の並び。
 ///
@@ -248,6 +236,39 @@ const fn joined_fits(rest: usize, rooted: bool, place: usize) -> bool {
     rest.saturating_add(before) <= MAX_PATH_CHARS
 }
 
+/// `\\?\X:\` で始まる名前 (正規化を省かせる名前) が、正規化しても変わらない形なら、接頭辞を除いた `X:\…`。
+///
+/// # 契約
+/// - 拒む: 他の名前は `None`: UNC とデバイス、`/`、空か `.`・`..` の部分、点か空白で終わる部分、DOS のデバイスの名前を含むもの (どれも正規化を省くと違う名前になる)。末尾の区切り一つは除かない
+/// - 後: 返す切れ端は、そのまま解釈しても同じ部分の並びになる @test(sake::path path::a_verbatim_name_is_the_plain_name) @test(sake::guests verbatim::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+fn plain_verbatim(text: &[u16]) -> Option<&[u16]> {
+    let rest = text.strip_prefix(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])?;
+    let (&[drive, colon, root], tail) = rest.split_first_chunk()?;
+    let lettered = u8::try_from(drive).is_ok_and(|drive| drive.is_ascii_alphabetic());
+    if !lettered || colon != COLON || root != BACKSLASH || tail.contains(&SLASH) {
+        return None;
+    }
+    let tail = tail.strip_suffix(&[BACKSLASH]).unwrap_or(tail);
+    (tail.is_empty() || kept_by_folding(tail)).then_some(rest)
+}
+
+/// 区切り (`\`) で分けた全ての部分が、正規化で変わらないか。
+///
+/// # 契約
+/// - 後: 空の部分、点か空白で終わる部分 (`.`・`..` を含む)、DOS のデバイスの名前が無ければ真 @test(sake::path path::a_verbatim_name_is_the_plain_name)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+fn kept_by_folding(tail: &[u16]) -> bool {
+    for part in tail.split(|unit| *unit == BACKSLASH) {
+        if part.is_empty() || matches!(part.last(), Some(&(DOT | SPACE))) || is_device(part) {
+            return false;
+        }
+    }
+    true
+}
+
 /// 空でない名前 (UTF-16 の単位の並び) `text` を、現在のディレクトリ `current` から解釈する。区切りと意味を持つ
 /// 文字は ASCII なので、単位の並びのまま分ける (サロゲートの対を分けない)。
 ///
@@ -258,6 +279,7 @@ const fn joined_fits(rest: usize, rooted: bool, place: usize) -> bool {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError> {
+    let text = plain_verbatim(text).unwrap_or(text);
     if text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator) {
         return Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace));
     }

@@ -11,6 +11,9 @@
 mod api;
 use sake_user32::desk::Desk;
 use sake_save::Save;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::ctx::Ctx;
 use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
 mod brush;
@@ -21,7 +24,6 @@ mod draw;
 mod drawn;
 mod factory;
 mod geometry;
-mod ids;
 pub(crate) mod needs;
 mod object;
 #[cfg(kani)]
@@ -33,10 +35,11 @@ mod style;
 mod surface;
 mod target;
 pub mod vtables;
+mod wic;
 
 use crate::dxgi::Dxgi;
 use sake::win::ole32::shared::SharedObjects;
-use self::ids::Face;
+use sake_d2d1_core::interfaces::Face;
 use self::object::Object;
 
 /// d2d1.dll の状態。
@@ -52,7 +55,23 @@ pub struct D2d1 {
 
 impl sake::win::ctx::SetsLastError for D2d1 {}
 
-sake::win::leaf::leaf!(D2d1, D2d1, over Desk, beside Dxgi, settles needs::settle, interfaces &vtables::INTERFACES);
+/// ゲストの方法を呼んだ後の続き。
+#[derive(Clone, Debug, Save)]
+pub enum Next {
+    /// WIC の源の方法。
+    #[save(1)]
+    Wic(#[save(1)] wic::Step),
+}
+
+impl sake::win::leaf::Continues for D2d1 {
+    fn returned(ctx: &mut Ctx<'_, '_, D2d1>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+        match next {
+            Next::Wic(step) => wic::returned(ctx, step, result, contents),
+        }
+    }
+}
+
+sake::win::leaf::leaf!(D2d1, D2d1, continues Next, over Desk, beside Dxgi, settles needs::settle, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d2d1/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -81,6 +100,7 @@ impl From<sake_d2d1_core::Unmeasured> for cases::D2d1Case {
             sake_d2d1_core::Unmeasured::Surface => cases::D2d1Case::UnmeasuredSurface,
             sake_d2d1_core::Unmeasured::Format => cases::D2d1Case::UnmeasuredFormat,
             sake_d2d1_core::Unmeasured::Options => cases::D2d1Case::UnmeasuredOptions,
+            sake_d2d1_core::Unmeasured::Interface => cases::D2d1Case::UnmeasuredInterface,
         }
     }
 }

@@ -13,7 +13,8 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::needs;
-use crate::dxgi::object::{Id, Kind, make, put};
+use crate::dxgi::object::{Kind, make, put};
+use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, E_INVALIDARG, E_OUTOFMEMORY, S_FALSE};
 use sake::win::ole32::com::S_OK;
 use sake_raster::shading::contents::Contents;
@@ -36,7 +37,6 @@ pub(crate) fn code(api: &'static str, refused: Refused) -> Result<u32, End> {
         Refused::Unmeasured(Unmeasured::HugeTexture) => D3d11Case::HugeTexture,
         Refused::Unmeasured(Unmeasured::SharedExponent) => D3d11Case::SharedExponent,
         Refused::Unmeasured(Unmeasured::LogicOp) => D3d11Case::LogicOp,
-        Refused::Unmeasured(Unmeasured::ForcedSamples) => D3d11Case::ForcedSamples,
         Refused::Unmeasured(Unmeasured::LayoutElements) => D3d11Case::LayoutElements,
     };
     Err(unsupported(api, case))

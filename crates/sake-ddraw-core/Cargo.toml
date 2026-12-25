@@ -10,7 +10,9 @@ description = "DirectDraw と Direct3D 1〜7 の、ゲストにも実行にも�
 # 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
 [dependencies]
 flux-rs.workspace = true
+sake-num.workspace = true
 sake-raster.workspace = true
+sake-save.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

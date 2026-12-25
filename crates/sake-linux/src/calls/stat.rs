@@ -17,6 +17,8 @@ use crate::mman::Failure;
 
 /// 一つの塊の大きさ (st_blksize)。
 const BLOCK: u32 = 4096;
+/// `/proc` の下の塊の大きさ。
+const PROC_BLOCK: u32 = 1024;
 /// 木の置き場所の番号 (st_dev)。0 の組の 32 番。
 const DEVICE: u32 = 32;
 /// パイプの置き場所の番号。0 の組の 14 番。
@@ -69,6 +71,8 @@ struct Shape {
     links: u32,
     owner: Identity,
     size: u64,
+    /// 一つの塊の大きさ (st_blksize)。
+    block: u32,
     /// 512 バイトを一つとする、置いている所の数。
     blocks: u64,
     /// 時刻。作った時刻は、答えないもの (パイプ) もある。
@@ -102,6 +106,7 @@ impl Shape {
             links: u32::try_from(stat.links).map_err(|_| state("リンク数"))?,
             owner: stat.owner,
             size: stat.size,
+            block: if stat.kernel { PROC_BLOCK } else { BLOCK },
             blocks: stat.held / 512,
             times: stat.times,
             born: true,
@@ -147,7 +152,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
     fn shape_open(&self, fd: i32) -> Result<Shape, Failure> {
         let identity = self.thread.identity();
-        let pipe = |number, mode: u16, times| Shape { device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false, special: 0 };
+        let pipe = |number, mode: u16, times| Shape { block: BLOCK, device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false, special: 0 };
         let now = self.disk.started;
         Ok(match self.disk.files.stat_open(fd).map_err(failure)? {
             Shown::Node(stat) => Shape::of(stat)?,
@@ -227,7 +232,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Layout::Long => {
                 let mut bytes = [u64::from(shape.device), shape.number].map(u64::to_le_bytes).concat();
                 bytes.extend([shape.mode, shape.links, shape.owner.user, shape.owner.group].map(u32::to_le_bytes).concat());
-                bytes.extend([shape.special.into(), 0, shape.size, BLOCK.into(), shape.blocks].map(u64::to_le_bytes).concat());
+                bytes.extend([shape.special.into(), 0, shape.size, shape.block.into(), shape.blocks].map(u64::to_le_bytes).concat());
                 bytes.extend(times.iter().flat_map(|time| [time.seconds.cast_unsigned(), time.nanos.into()]).flat_map(u64::to_le_bytes));
                 bytes.extend([0; 8]);
                 put(0, &bytes)?;
@@ -236,7 +241,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 put(0, &u64::from(shape.device).to_le_bytes())?;
                 put(12, &[low(shape.number), shape.mode.to_le_bytes(), shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), shape.special.to_le_bytes(), [0; 4]].concat())?;
                 put(44, &shape.size.to_le_bytes())?;
-                put(52, &BLOCK.to_le_bytes())?;
+                put(52, &shape.block.to_le_bytes())?;
                 put(56, &shape.blocks.to_le_bytes())?;
                 put(64, &halves)?;
                 put(88, &shape.number.to_le_bytes())?;
@@ -246,7 +251,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     return Err(Errno::Overflow.into());
                 }
                 let words = [shape.mode, shape.links, narrow(shape.owner.user), narrow(shape.owner.group)].map(half).concat();
-                put(0, &[&shape.device.to_le_bytes()[..], &low(shape.number), &words, &shape.special.to_le_bytes(), &low(shape.size), &BLOCK.to_le_bytes(), &low(shape.blocks), &halves, &[0; 8]].concat())?;
+                put(0, &[&shape.device.to_le_bytes()[..], &low(shape.number), &words, &shape.special.to_le_bytes(), &low(shape.size), &shape.block.to_le_bytes(), &low(shape.blocks), &halves, &[0; 8]].concat())?;
             }
         }
         Ok(0)
@@ -271,7 +276,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let field = |time: Time| [time.seconds.to_le_bytes(), u64::from(time.nanos).to_le_bytes()].concat();
         // (作った時刻は、頼まれたときだけ、持つものだけが答える)
         let (known, born) = if shape.born && mask & BORN != 0 { (BASIC | BORN, shape.times.born) } else { (BASIC, Time::default()) };
-        let mut bytes = [known.to_le_bytes(), BLOCK.to_le_bytes(), [0; 4], [0; 4], shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), shape.mode.to_le_bytes()].concat();
+        let mut bytes = [known.to_le_bytes(), shape.block.to_le_bytes(), [0; 4], [0; 4], shape.links.to_le_bytes(), shape.owner.user.to_le_bytes(), shape.owner.group.to_le_bytes(), shape.mode.to_le_bytes()].concat();
         bytes.extend([shape.number, shape.size, shape.blocks, 0].map(u64::to_le_bytes).concat());
         bytes.extend([shape.times.accessed, born, shape.times.changed, shape.times.modified].map(field).concat());
         bytes.extend([shape.special >> 8, shape.special & 0xFF, 0, shape.device].map(u32::to_le_bytes).concat());

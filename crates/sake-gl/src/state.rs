@@ -317,6 +317,20 @@ pub struct Groups {
 }
 
 impl Groups {
+    /// 見える範囲と切り取る範囲を、幅 `width` 高さ `height` の面いっぱいにする。
+    ///
+    /// # 契約
+    /// - 後: 2 つの範囲だけが変わる。奥行きの範囲は残る @test(placing_keeps_the_depth_range)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, u32, u32))]
+    pub fn place(&mut self, width: u32, height: u32) {
+        let area = Area { x: 0, y: 0, width, height };
+        self.viewport.area = area.held();
+        self.scissor = area;
+    }
+
     /// 形式 `format` の、幅 `width`・高さ `height` の面に初めて付けた文脈の状態。
     ///
     /// # 契約
@@ -421,6 +435,14 @@ mod tests {
 
     fn groups(number: u32) -> Groups {
         Groups::new(Number::new(number).unwrap().format(), 16, 16)
+    }
+
+    #[test]
+    fn placing_keeps_the_depth_range() {
+        let mut placed = groups(1);
+        placed.viewport.depth = [1.0, 0.0];
+        placed.place(8, 4);
+        assert_eq!((placed.viewport.area.width, placed.scissor.height, placed.viewport.depth), (8, 4, [1.0, 0.0]));
     }
 
     #[test]

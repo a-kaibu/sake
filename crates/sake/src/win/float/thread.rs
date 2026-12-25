@@ -2,12 +2,11 @@
 
 use sake_cpu::f80::Exceptions;
 use sake_cpu::sse::Mxcsr;
+use sake_float::{Floats, Raised};
 
 use crate::end::End;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::state;
-
-use super::{Floats, Raised};
 
 /// 呼んだスレッドの CPU の状態。
 pub fn cpu<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Result<&'a mut sake_cpu::Cpu, End> {

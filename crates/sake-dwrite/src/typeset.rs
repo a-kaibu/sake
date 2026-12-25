@@ -6,16 +6,18 @@
 use super::Dwrite;
 use super::cases::DwriteCase;
 use super::collection::{families, usual_families};
-use super::fallback::{Halt, character};
+use super::compatible::Fit;
+use super::fallback::Halt;
+use sake_dwrite_core::units::{character, is_selector};
 use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::format::Choice;
-use super::layout::compositions::composed;
-use super::layout::grains::{Grain, grains};
+use sake_dwrite_core::compositions::composed;
+use sake_dwrite_core::grains::{Grain, grains};
 use super::layout::measured::{Measured, conditioned};
-use super::layout::marks::is_mark;
+use sake_dwrite_core::marks::is_mark;
 use super::layout::place::Rise;
-use super::layout::state::{Layout, Style};
-use super::layout::wrap::{Cluster, Role};
+use super::layout::state::{Compatible, Layout, Style};
+use sake_dwrite_core::wrap::{Cluster, Role};
 use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of};
 use super::matching::{Shape, first_match};
 use super::needs;
@@ -84,16 +86,6 @@ pub(super) const fn is_bare(point: u32) -> bool {
     matches!(point, 0x09..=0x0D | 0x85 | 0xAD | 0x200B | 0x2028 | 0x2029)
 }
 
-/// 異体字の選択か。
-///
-/// # 契約
-/// - 後: 異体字の選択なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-pub(super) const fn is_selector(point: u32) -> bool {
-    matches!(point, 0xFE00..=0xFE0F | 0xE_0100..=0xE_01EF)
-}
-
 /// 書体 `look` の、大きさ `size` での上がり (行の間を含む) と下がり。
 ///
 /// # 契約
@@ -105,6 +97,19 @@ fn rise_of(look: Look, size: f32, gap: bool) -> Rise {
     let scaled = |units: f32| units * size / f32::from(unit);
     let between = if gap { f32::from(between.cast_signed()) } else { 0.0 };
     Rise { ascent: scaled(f32::from(ascent) + between), descent: scaled(f32::from(descent)) }
+}
+
+/// 書体 `look` の大きさ `size` の行の寸法と、GDI に合わせるなら送り幅の元。
+///
+/// # 契約
+/// - 拒む: [`Fit::new`] と [`Fit::rise`] の `End`
+/// - 後: 合わせないレイアウトは [`rise_of`]、合わせるレイアウトは画素に合わせた寸法 @test(sake::guests dwgdilay::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn risen<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, compatible: Option<Compatible>, (look, size): (Look, f32), gap: bool) -> Result<(Rise, Option<Fit<'a>>), End> {
+    let Some(compatible) = compatible else { return Ok((rise_of(look, size, gap), None)) };
+    let fit = Fit::new(ctx, api, compatible, look, size, gap)?;
+    let [_, ascent, descent, ..] = look.row.metrics;
+    Ok((fit.rise(api, [ascent, descent])?, Some(fit)))
 }
 
 /// 範囲の書式 `style` の家族と、頼まれた形に最も合う書体。
@@ -186,7 +191,7 @@ fn strips<'a>(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &'a Layout) 
 /// - 拒む: 機械に無いか読めない書体のファイル、用字系の決まる文字の無い段落の、書体が結合する記号とするグリフ、[`substituted`] の組み立てられない並びなら `End`
 /// - 後: 記号を全て合成できる字は合成した字のグリフ、異体字の選択は前のグリフに入る。ZWJ は幅 0 の空白のグリフ。書体が結合する記号とするグリフは幅 0。太く模倣した書体の送り幅は em の 1/50 の単位だけ広い @test(sake::guests dwlines::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, grains: &[Grain]) -> Result<Vec<(Drawn, usize)>, End> {
+fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<(Drawn, usize)>, End> {
     const SPACE: u32 = 0x20;
     let broken = || unsupported(api, DwriteCase::BrokenFontFile);
     let (file, face) = needs::font_file(ctx, api, strip.look)?;
@@ -242,7 +247,11 @@ fn drawn(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, strip: &Strip<'_>, grains
             return Err(unsupported(api, DwriteCase::UnsettledMark));
         }
         let width = file.extent(face, glyph).ok_or_else(broken)?.width;
-        let advance = if marks || first == Some(0x200D) && glyph == joiner { 0.0 } else { (f32::from(width) + bolder) * strip.style.size / unit };
+        let advance = match fit {
+            _ if marks || first == Some(0x200D) && glyph == joiner => 0.0,
+            Some(fit) => fit.advance(api, width)?,
+            None => (f32::from(width) + bolder) * strip.style.size / unit,
+        };
         made.push((Drawn { glyph, advance }, count));
     }
     Ok(made)
@@ -267,9 +276,9 @@ pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
 /// - 拒む: [`drawn`] の `End`
 /// - 後: 字を描かない並びは幅 0。他は字の送り幅の和 (間隔の最小より小さければ最小) に前と後ろの間隔を足した幅。合字のまとまりの役目は初めの、折り返しの印は終わりのもの @test(sake::guests dwlines::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward): (&Strip<'_>, Rise, bool), grains: &[Grain]) -> Result<Vec<Piece>, End> {
+fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward): (&Strip<'_>, Rise, bool), fit: Option<&Fit<'_>>, grains: &[Grain]) -> Result<Vec<Piece>, End> {
     let size = strip.style.size;
-    let run = if strip.bare { Vec::new() } else { drawn(ctx, api, strip, grains)? };
+    let run = if strip.bare { Vec::new() } else { drawn(ctx, api, strip, fit, grains)? };
     let mut run = run.into_iter().peekable();
     let (mut taken, mut covered) = (0_usize, 0_usize);
     let mut pieces: Vec<Piece> = Vec::new();
@@ -374,12 +383,14 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
         let (own, after) = rest.split_at_checked(count).unwrap_or((rest, &[]));
         rest = after;
         if strip.object == 0 {
-            pieces.extend(joined(ctx, api, (strip, rise_of(strip.look, strip.style.size, gap), backward), own)?);
+            let (rise, fit) = risen(ctx, api, layout.compatible, (strip.look, strip.style.size), gap)?;
+            pieces.extend(joined(ctx, api, (strip, rise, backward), fit.as_ref(), own)?);
         } else {
             pieces.push(object_piece(measured_objects, (strip, backward), own)?);
         }
     }
     preceded(&mut pieces, measured_objects)?;
     let last = layout.styles.at(measured(layout.text.len())?).value;
-    Ok((pieces, rise_of(base_of(ctx, api, layout.factory, last)?.1, last.size, gap)))
+    let (empty, _) = risen(ctx, api, layout.compatible, (base_of(ctx, api, layout.factory, last)?.1, last.size), gap)?;
+    Ok((pieces, empty))
 }

@@ -2,7 +2,7 @@
 
 use core::cmp::Ordering;
 
-use sake::win::float::{Floats, Raised, Single};
+use sake_float::{Floats, Raised, Single};
 
 /// π。
 pub(super) const PI: u32 = 0x4049_0FDB;

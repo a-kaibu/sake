@@ -10,7 +10,9 @@ pub mod cap;
 pub mod loaded;
 pub mod codecs;
 pub mod decoration;
+pub mod font;
 pub mod format;
+pub mod grid;
 pub mod line;
 pub mod matrix;
 pub mod paint;
@@ -19,6 +21,7 @@ pub mod path;
 pub mod path_gradient;
 pub mod ranges;
 pub mod status;
+pub mod text;
 
 use sake_raster::geom;
 use sake_vector::real::Real;

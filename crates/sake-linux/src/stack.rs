@@ -47,6 +47,10 @@ pub struct Stack {
     pub pointer: u64,
     /// 文字列の最も低い番地 (最初に対応づける大きさはここから決まる)。
     pub strings: u64,
+    /// 引数の文字列の並びのバイト数 (終わりの 0 を含む)。`strings` から始まる。
+    pub arguments: u64,
+    /// 引数のすぐ上に続く、環境の文字列の並びのバイト数。
+    pub environment: u64,
     /// 内容。
     pub bytes: Vec<u8>,
 }
@@ -256,7 +260,8 @@ pub fn initial(abi: Abi, image: &Image, contents: Contents<'_>, features: u64, r
     down.push(&table)?;
     let mut bytes = down.reversed;
     bytes.reverse();
-    Some(Stack { pointer, strings, bytes })
+    let length = |texts: &[&CStr]| texts.iter().fold(0_u64, |sum, text| sum.saturating_add(len64(text.to_bytes_with_nul().len())));
+    Some(Stack { pointer, strings, arguments: length(arguments), environment: length(environment), bytes })
 }
 
 #[cfg(test)]

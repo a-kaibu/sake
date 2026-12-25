@@ -8,6 +8,8 @@
 //! - [`calls`][]: システムコールの番号・旗・errno と、ゲストのメモリとの受け渡し。Mac の番号と errno を知るのはここだけ。
 //! - [`mman`][]: 利用者の番地と、その上のシステムコール (mmap など)。権限と対応づけの旗を知るのはここだけ。
 //! - `shares`: ファイルと内容を共有する対応づけの写しを、ファイルの層と同じに保つ。
+//! - `flags`: `open` と `fcntl` の旗の読み書き (副作用の無い計算)。
+//! - `transfer`: `write` の行き先と `lseek` の基点 (副作用の無い計算)。
 //! - [`home`][]: 始めのファイルの層。
 //! - [`run`][]: 実行の統括。
 //!
@@ -19,10 +21,12 @@ extern crate flux_core;
 
 pub mod calls;
 pub mod end;
+mod flags;
 pub mod home;
 pub use sake_process::input;
 pub mod mman;
 pub mod run;
 mod shares;
 mod stat;
+mod transfer;
 pub mod stack;

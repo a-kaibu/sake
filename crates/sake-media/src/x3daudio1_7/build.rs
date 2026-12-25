@@ -4,8 +4,8 @@ use core::cmp::Ordering;
 
 use sake_cpu::f80::Function;
 
-use sake::win::float::x87::HugeAngle;
-use sake::win::float::{Raised, Single, Wide};
+use sake_float::x87::HugeAngle;
+use sake_float::{Raised, Single, Wide};
 
 use super::layout::QUARTER;
 use super::scene::Vector;

@@ -3,7 +3,7 @@
 use sake_image::{Format, Rect, Size, Turn};
 
 use super::{Piece, Plan, Way, holds};
-use crate::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 
 /// 13×19 の源。
 const UNDER: Size = Size { width: 13, height: 19 };
