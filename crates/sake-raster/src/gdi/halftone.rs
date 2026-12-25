@@ -10,7 +10,7 @@ use sake_num::Clamped;
 /// 一軸の重みの和。
 const QUANTUM: i64 = 8192;
 
-/// 市松のならしと混在の伸縮が働く、元の画素の数の上限。
+/// 伸びる軸のある伸縮を確かめた、元の画素の数の上限。
 const SMALL: usize = 2304;
 
 /// 一つの出力の位置に重なる、元の位置と重み。
@@ -79,10 +79,10 @@ impl Picture {
     }
 }
 
-/// 伸縮した画像。元と先の大きさが混在で、元の画素が 2304 を超えれば `None` (その選び方は測っていない)。
+/// 伸縮した画像。元の画素が 2304 を超え、伸びる軸があれば `None` (Windows は元の色の数などで別の手順を選び、その規則は測れていない)。
 ///
 /// # 契約
-/// - 拒む: 先の幅か高さが 0、または上の混在の大きい元なら `None`
+/// - 拒む: 先の幅か高さが 0、または上の大きい元の伸びる伸縮なら `None` @test(large_sources_are_refused_only_when_enlarging)
 /// - 後: 大きさは `width`×`height` @test(stretched_pictures_have_the_asked_size)
 /// - 後: 一色の元は一色のまま @test(uniform_pictures_stay_uniform)
 ///
@@ -93,8 +93,11 @@ pub fn stretched(source: &Picture, width: usize, height: usize) -> Option<Pictur
         return None;
     }
     let (sw, sh) = (source.width, source.height());
+    if (width > sw || height > sh) && sw.saturating_mul(sh) > SMALL {
+        return None;
+    }
     if (width > sw && sh > height) || (height > sh && sw > width) {
-        return mixed(source, width, height);
+        return Some(mixed(source, width, height));
     }
     let soft = if steep(width, sw) || steep(height, sh) { source.clone() } else { despeckle(source) };
     let (across, down) = (axis(sw, width), axis(sh, height));
@@ -312,16 +315,13 @@ fn steep(to: usize, from: usize) -> bool {
 }
 
 /// 一方の軸が伸びて他方が縮む伸縮。
-fn mixed(source: &Picture, width: usize, height: usize) -> Option<Picture> {
+fn mixed(source: &Picture, width: usize, height: usize) -> Picture {
     let (sw, sh) = (source.width, source.height());
-    if sw.saturating_mul(sh) > SMALL {
-        return None;
-    }
     // 半分より強い縮小だけ、ならしを省いて縮む軸を畳む。
     let halved = (width > sw && height.saturating_mul(2) < sh) || (height > sh && width.saturating_mul(2) < sw);
     let cap = steep(height, sh) || steep(width, sw);
     if !(halved || cap || width.saturating_mul(height) < sw.saturating_mul(sh)) {
-        return Some(picked(&despeckle(source), width, height));
+        return picked(&despeckle(source), width, height);
     }
     let sampled_width = sw.min(width);
     let sampled_height = sh.min(height);
@@ -347,7 +347,7 @@ fn mixed(source: &Picture, width: usize, height: usize) -> Option<Picture> {
             })
         })
         .collect();
-    Some(Picture { width, pixels })
+    Picture { width, pixels }
 }
 
 /// 一軸の鋭さ (端は自分を隣とする): (6v−左−右) ÷ 4 をバイトに丸め、次の段のために 8192² 倍に戻す。

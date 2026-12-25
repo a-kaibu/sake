@@ -23,6 +23,14 @@ fn pictures_refuse_uneven_rows() {
 }
 
 #[test]
+fn large_sources_are_refused_only_when_enlarging() {
+    let big = picture(64, 48, 1);
+    assert!(stretched(&big, 65, 48).is_none() && stretched(&big, 30, 96).is_none());
+    assert!(stretched(&big, 64, 48).is_some() && stretched(&big, 32, 24).is_some());
+    assert!(stretched(&picture(48, 48, 1), 72, 64).is_some());
+}
+
+#[test]
 fn flipped_pictures_turn_over_each_axis() {
     let p = Picture::new(2, vec![[1; 3], [2; 3], [3; 3], [4; 3]]).unwrap();
     let values = |p: Picture| p.pixels().iter().map(|x| x.first().copied().unwrap()).collect::<Vec<_>>();

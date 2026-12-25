@@ -83,8 +83,8 @@ static void fill(DWORD *pixels, int count, int kind) {
 }
 
 static const DWORD rops[] = { NOTSRCCOPY, SRCPAINT, SRCAND };
-/* 元が 64×48 の大きさ: 縮小、拡大、ちょうど 2 倍。元の画素は 3072 で、混在でない。 */
-static const int large_to[][2] = { { 32, 24 }, { 21, 17 }, { 60, 40 }, { 96, 64 }, { 64, 48 }, { 63, 47 }, { 48, 16 } };
+/* 元が 64×48 の大きさ (3072 画素): 両軸の縮小と等倍。 */
+static const int large_to[][2] = { { 32, 24 }, { 21, 17 }, { 60, 40 }, { 64, 48 }, { 63, 47 }, { 48, 16 } };
 static DWORD *bp, *wp;
 static HDC bigdc, widedc;
 

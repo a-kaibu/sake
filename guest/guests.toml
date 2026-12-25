@@ -613,11 +613,8 @@ golden = true
 
 [[guest]]
 name = "halfstretch"
-about = "HALFTONE の伸縮を大きさの組ごとに測るゲスト (`guest/halfstretch.c`)。"
-
-[[guest]]
-name = "halfbig"
-about = "一時的な測定 (`guest/halfbig.c`)。"
+about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
 
 [[guest]]
 name = "gdiline"

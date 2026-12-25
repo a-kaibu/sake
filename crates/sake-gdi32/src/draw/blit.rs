@@ -443,7 +443,7 @@ const HALFTONE_PIXELS: usize = 1 << 24;
 /// 転送元の矩形の画素 `job.pixels` を HALFTONE で `job.dw`×`job.dh` に伸縮した画素。規則は [`halftone`]。
 ///
 /// # 契約
-/// - 拒む: 24・32 ビットでない面、大きすぎる先、測っていない大きな混在の伸縮は Unsupported
+/// - 拒む: 24・32 ビットでない面、大きすぎる先、大きな元の拡大は Unsupported
 /// - 後: 画素の上の 8 ビットは 0 @test(sake::guests halftone::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 注文はどの値でも (扱えなければ止める)
@@ -465,7 +465,7 @@ fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
         [blue, green, red]
     });
     let source = halftone::Picture::new(size(job.sw)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
-    let stretched = halftone::stretched(&source, dw, dh).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeMixed))?;
+    let stretched = halftone::stretched(&source, dw, dh).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeSource))?;
     Ok(stretched.pixels().iter().map(|&[blue, green, red]| u32::from_le_bytes([blue, green, red, 0])).collect())
 }
 
