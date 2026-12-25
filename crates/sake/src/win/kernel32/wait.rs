@@ -1,22 +1,22 @@
 //! 待機 (kernel32 の WaitForSingleObject・WaitForSingleObjectEx)。
 //!
-//! sake にはスレッドへ APC (非同期の手続きの呼び出し) を積む API が無い (QueueUserAPC・ReadFileEx・WriteFileEx を
-//! 持たず、SetWaitableTimer は完了の手続きを拒む)。積まれた APC が無い警告可能な待ちは、
-//! 警告可能でない待ちと同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
+//! 警告可能な待ちは、積まれた APC を [`super::apc::listen`] が配ってから始める。積まれた APC が無ければ、警告可能でない待ちと
+//! 同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
 
 use crate::win::args::{Bool32, Millis};
 use crate::win::cases::Kernel32Case;
-use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
+use kome::{Deadline, Instant, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use crate::win::ticks::Periods;
 
 use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use crate::win::handles::{Handle, MutexRef, Object, Signal};
-use crate::win::api::{Api, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, api, pseudo, unsupported};
 use crate::win::{Core, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::apc::{Delivered, interrupted, listen};
 use crate::win::kernel32::mutex::MutexKey;
 
 /// SYNCHRONIZE (待つ権利)。
@@ -61,35 +61,22 @@ impl crate::win::Core {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis)) -> Result<Reply, End>)]
 fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (Handle, Millis)) -> Result<Reply, End> {
-    wait_one(ctx, "WaitForSingleObject", handle.0, millis.0, Interruptible::No)
-}
-
-/// 警告可能な待ち (`alertable` が 0 でない) が kome の待ちで割り込みを受けるか。sake にはスレッドへ APC を積む
-/// API が無く、待ちを解く APC は来ないので、どの値でも割り込みを受けない。
-///
-/// # 契約
-/// - 後: いつも `Interruptible::No` @test(sake::guests waittimer::the_default_host_matches_windows) @kani(wait_alertable_without_apcs)
-///
-/// 篩型で絞らない: BOOL はどの値でも (APC が無いので答えは同じ)
-pub(super) const fn alerts(alertable: u32) -> Interruptible {
-    match alertable {
-        0 | 1..=u32::MAX => Interruptible::No,
-    }
+    wait_one(ctx, "WaitForSingleObject", handle.0, millis.0, Bool32(FALSE))
 }
 
 /// # 契約
 /// - 拒む: [`wait_one`] の拒むもの
-/// - 後: [`wait_one`] を [`alerts`] の割り込みの受け方で待つ。積まれた APC はいつも無い (sake に APC を積む API が無い) ので、`alertable` は答えを変えない @test(sake::guests waittimer::the_default_host_matches_windows)
+/// - 後: [`wait_one`] と同じ @test(sake::guests waittimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`wait_one`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Millis, Bool32)) -> Result<Reply, End>)]
 fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, alertable): (Handle, Millis, Bool32)) -> Result<Reply, End> {
-    wait_one(ctx, "WaitForSingleObjectEx", handle.0, millis.0, alerts(alertable.0))
+    wait_one(ctx, "WaitForSingleObjectEx", handle.0, millis.0, alertable)
 }
 
-/// 一つのハンドルを `millis` ミリ秒まで、割り込みの受け方 `interruptible` で待つ (`api` は拒むときの名前)。
+/// 一つのハンドルを `millis` ミリ秒まで、`alertable` が 0 でなければ警告可能に待つ (`api` は拒むときの名前)。
 ///
 /// # 契約
 /// - 拒む: 疑似ハンドル、ファイルとコンソールとレジストリのキーのハンドルの待機、自分のプロセスのハンドルを 0 ミリ秒の他で待つことなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
@@ -98,25 +85,29 @@ fn wait_for_single_object_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis, a
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Interruptible) -> Result<Reply, End>)]
-fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, millis: u32, interruptible: Interruptible) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Bool32) -> Result<Reply, End>)]
+fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, millis: u32, alertable: Bool32) -> Result<Reply, End> {
     let thread = ctx.thread();
     pseudo(api, handle)?;
     let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
-    if let Some(Object::Process(access)) = ctx.core().handles.get(Handle(handle))
-        && access & SYNCHRONIZE != 0
-        && millis == 0
-    {
+    let ourselves = matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Process(access)) if access & SYNCHRONIZE != 0);
+    let target = match waitable(ctx.core(), handle)? {
         // 自分のプロセスは動いている間は合図されない。
-        return Ok(Reply::Return(WAIT_TIMEOUT));
-    }
-    let object = match waitable(ctx.core(), handle)? {
-        Waitable::Object(object) => object,
-        Waitable::Mutex(key) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
+        Waitable::Refused(_) if ourselves && millis == 0 => None,
         Waitable::Refused(case) => return Err(unsupported(api, case)),
         Waitable::Failed(handle) => return ctx.fail(unwaitable(handle), WAIT_FAILED),
+        target @ (Waitable::Object(_) | Waitable::Mutex(_)) => Some(target),
     };
-    match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, interruptible))? {
+    let alert = match listen(ctx, alertable, Delivered::Waited) {
+        Ok(alert) => alert,
+        Err(reply) => return Ok(reply),
+    };
+    let object = match target {
+        Some(Waitable::Object(object)) => object,
+        Some(Waitable::Mutex(key)) => return crate::win::kernel32::mutex::wait(ctx, key, deadline, alert),
+        Some(Waitable::Refused(_) | Waitable::Failed(_)) | None => return Ok(Reply::Return(WAIT_TIMEOUT)),
+    };
+    match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, alert.interruptible()))? {
         Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(wait_value(outcome)?)),
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
@@ -144,7 +135,12 @@ pub enum Waitable {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — それぞれの待ちの続きの失敗
 pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, pending: Pending, outcome: WaitOutcome) -> Result<Reply, End> {
+    if matches!(outcome, WaitOutcome::Interrupted) {
+        return interrupted(ctx, pending);
+    }
     match pending {
+        Pending::Wait => wait_value(outcome).map(Reply::Return),
+        Pending::Sleep => Ok(Reply::Return(0)),
         Pending::Mutex { key } => super::mutex::woken(ctx, thread, key, outcome).map(Reply::Return),
         Pending::Many => super::waitmany::woken(ctx, thread, outcome).map(Reply::Return),
         Pending::Section { .. } => super::sync::woken(outcome),
@@ -153,7 +149,7 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
         Pending::Overlapped { io } => super::overlapped::woken(ctx, io),
         Pending::Pipe { outs, notice } => super::pipe::woken(ctx, outs, notice, outcome),
         Pending::FileLock { notice } => super::lockex::woken(ctx, notice, outcome),
-        Pending::Wait | Pending::Sleep | Pending::Loader { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
+        Pending::Loader { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
     }
 }
 

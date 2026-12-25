@@ -1,19 +1,9 @@
-//! 警告可能な待ちの割り込みの受け方 (`alerts`) の性質。Windows 実機との照合は guest/waittimer.c の縦断試験。
+//! 待てないハンドルの答えの性質。Windows 実機との照合は guest/waittimer.c の縦断試験。
 
-use kome::Interruptible;
-
-use super::{STATUS_ACCESS_DENIED, STATUS_INVALID_HANDLE, Unwaitable, Waitable, alerts, refusal, refused, unwaitable};
+use super::{STATUS_ACCESS_DENIED, STATUS_INVALID_HANDLE, Unwaitable, Waitable, refusal, refused, unwaitable};
 use crate::win::cases::Kernel32Case;
 use crate::win::error::WinError;
 use crate::win::handles::{Object, ThreadRef};
-
-/// APC を積む API が無いので、警告可能かによらず待ちは割り込みを受けない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn wait_alertable_without_apcs() {
-    let alertable: u32 = kani::any();
-    assert!(matches!(alerts(alertable), Interruptible::No));
-}
 
 /// 自分のプロセス・トークン・コンソールのハンドルは、どの権利でも待ちを扱わない使い方になる。
 #[kani::proof]
