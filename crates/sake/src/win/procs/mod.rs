@@ -11,7 +11,7 @@
 use sake_save::Save;
 use std::collections::BTreeMap;
 
-use kome::{Kernel, ProcessId, ThreadId};
+use kome::{Kernel, ProcessId, ProcessPhase, ThreadId};
 
 use super::{Core, Windows, dlls, state, win16, win64};
 use crate::end::End;
@@ -113,6 +113,23 @@ impl Windows {
         core::mem::swap(&mut kernel32.section_reads, &mut rested.section_reads);
         core::mem::swap(&mut self.win16, &mut parked.win16);
         core::mem::swap(&mut self.win64, &mut parked.win64);
+    }
+
+    /// 休んでいるプロセスの完了ポートへの知らせを届ける。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 生きているプロセスのポートに積み、待つスレッドを起こす。終わったプロセスの知らせは捨てる @test(sake::guests npchild::the_default_host_matches_windows)
+    /// - 変える: self, env
+    /// - 失敗: 変えうる self, env — 途中まで届けて止まる
+    pub(super) fn deliver_packets(&mut self, env: &mut Env<'_>) -> Result<(), End> {
+        for (process, port, packet) in self.own.kernel32.pipes.take_outbox() {
+            let Some(parked) = self.procs.parked.get_mut(&process) else { continue };
+            if env.kernel.process_phase(process) == Ok(ProcessPhase::Alive) {
+                super::kernel32::ports::post_in(&mut parked.own.kernel32, process, env, port, packet)?;
+            }
+        }
+        Ok(())
     }
 
     /// `process` を動いているプロセスにする。
@@ -268,7 +285,7 @@ impl Windows {
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
             if let Object::Pipe(end) = object {
-                super::kernel32::pipe::close(&mut self.own.kernel32, env, end)?;
+                super::kernel32::pipe::close(&mut self.own.kernel32, self.core.process, env, end)?;
             }
             match exit_count(&object) {
                 Some(Shared::Mutex(key)) => match self.own.kernel32.objects.closed(Shared::Mutex(key))? {

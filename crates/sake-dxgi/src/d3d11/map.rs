@@ -2,7 +2,8 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
-use super::resource::{CPU_READ, CPU_WRITE, Usage};
+use sake_d3d11_core::map::allowed;
+use sake_d3d11_core::resource::Usage;
 use super::store::Memory;
 use sake::end::End;
 use sake::win::Reply;
@@ -12,22 +13,6 @@ use sake::win::ctx::Ctx;
 use crate::dxgi::object::{put, put_words};
 use crate::dxgi::{Dxgi, E_INVALIDARG};
 use sake::win::ole32::com::S_OK;
-
-/// 使い方 `usage`・CPU の触り方 `cpu` の資源を、写し方 `kind` (D3D11_MAP) で写せるか。
-///
-/// # 契約
-/// - 後: DYNAMIC は WRITE_DISCARD と WRITE_NO_OVERWRITE、STAGING は READ・WRITE・READ_WRITE のうち CPU の触り方が許すもの、他はどれも写せない @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_map_kinds)
-///
-/// 篩型で絞らない: 写し方はどの値でも (全ての語で定まる)
-pub(super) const fn allowed(usage: Usage, cpu: u32, kind: u32) -> bool {
-    match (usage, kind) {
-        (Usage::Dynamic, 4 | 5) => true,
-        (Usage::Staging, 1) => cpu & CPU_READ != 0,
-        (Usage::Staging, 2) => cpu & CPU_WRITE != 0,
-        (Usage::Staging, 3) => cpu & (CPU_READ | CPU_WRITE) == CPU_READ | CPU_WRITE,
-        _ => false,
-    }
-}
 
 /// ID3D11DeviceContext::Map。
 ///

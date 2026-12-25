@@ -3,7 +3,6 @@
 //! Windows 実機: guest/ownedtool.golden (並びの端)、guest/stdctl.golden (兄弟の後ろ、SWP_SHOWWINDOW、同じ置き場所)、
 //! guest/wiznext.ja-golden (SWP_NOACTIVATE の無い並べ替えの WM_CHILDACTIVATE、見えるフォームの中で見せること、他の子に覆われた子を隠すこと)。
 
-use sake_save::Save;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
@@ -13,118 +12,28 @@ use sake::win::{Reply, state};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::super::{Family, Hwnd, Rect};
+pub(crate) use sake_user32_core::order::Arrangement;
+use sake_user32_core::order::{self, apart, covers, move_to, there};
 use super::shift::WM_CHILDACTIVATE;
 use super::{Spot, spot};
 
-/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
-const REORDER_FLAGS: u32 = 0x0013;
-/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW。
-const REVEAL_FLAGS: u32 = 0x0057;
-/// SWP_NOSIZE | SWP_NOMOVE。
-const RAISE_FLAGS: u32 = 0x0003;
-/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW。
-const CONCEAL_FLAGS: u32 = 0x0097;
 /// WS_CLIPCHILDREN。
 const WS_CLIPCHILDREN: u32 = 0x0200_0000;
-/// SWP_NOZORDER | SWP_NOACTIVATE (MoveWindow も同じ)。
-pub(crate) const PLACE_FLAGS: u32 = 0x0014;
-/// SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE。
-pub(crate) const SIZE_FLAGS: u32 = 0x0016;
 /// 隠れた親の中の、位置も大きさも変わらない WM_WINDOWPOSCHANGED に足される旗 (SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE)。
 const UNMOVED: u32 = 0x0008 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 
 /// 兄弟の並びの中の行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Slot {
-    /// 上 (HWND_TOP)。
-    #[save(1)]
-    Top,
-    /// 下 (HWND_BOTTOM)。
-    #[save(2)]
-    Bottom,
-    /// 兄弟のすぐ下。
-    #[save(3)]
-    Under(#[save(1)] Hwnd),
-}
+pub type Slot = order::Slot<Hwnd>;
 
-/// 子の SetWindowPos の測った形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Arrangement {
-    /// 並びを替える。
-    Reorder(Slot),
-    /// 並びの上に置き、WM_CHILDACTIVATE を送る。
-    Raise,
-    /// もう並びの下にいる子を下に置き、WM_CHILDACTIVATE を送る。
-    Sink,
-    /// 見せる。
-    Reveal,
-    /// 隠す。
-    Conceal,
-    /// 渡した位置と大きさに置く。
-    Place,
-    /// 渡した大きさにする。
-    Size,
-}
-
-/// SetWindowPos の後ろの窓 `after` と旗 `flags` の形。
+/// SetWindowPos の後ろの窓 `after` と旗 `flags` の形 ([`order::arrangement`])。
 ///
 /// # 契約
-/// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL で SWP_NOSIZE | SWP_NOMOVE か、SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE に SWP_NOZORDER と SWP_SHOWWINDOW か SWP_HIDEWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
-/// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_reorder_edge)
+/// - 拒む: [`order::arrangement`] の拒む形は `None`
+/// - 後: 後ろの窓の語はウィンドウのハンドル @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(u32, u32) -> Option<Arrangement>)]
-pub(crate) const fn arrangement(after: u32, flags: u32) -> Option<Arrangement> {
-    match (after, flags) {
-        (0, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Top)),
-        (1, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Bottom)),
-        (sibling, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Under(Hwnd(sibling)))),
-        (0, RAISE_FLAGS) => Some(Arrangement::Raise),
-        (1, RAISE_FLAGS) => Some(Arrangement::Sink),
-        (0, REVEAL_FLAGS) => Some(Arrangement::Reveal),
-        (0, CONCEAL_FLAGS) => Some(Arrangement::Conceal),
-        (_, PLACE_FLAGS) => Some(Arrangement::Place),
-        (0, SIZE_FLAGS) => Some(Arrangement::Size),
-        _ => None,
-    }
-}
-
-/// 並び `siblings` の中の `hwnd` が、もう行き先 `slot` にいるか。
-///
-/// # 契約
-/// - 拒む: すぐ下に置く相手が並びに無いか `hwnd` 自身なら `None`
-/// - 後: いれば真 @test(a_child_goes_to_its_slot_once)
-///
-/// 篩型で絞らない: 並びはどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[Hwnd], Hwnd, Slot) -> Option<bool>)]
-fn there(siblings: &[Hwnd], hwnd: Hwnd, slot: Slot) -> Option<bool> {
-    Some(match slot {
-        Slot::Top => siblings.first() == Some(&hwnd),
-        Slot::Bottom => siblings.last() == Some(&hwnd),
-        Slot::Under(above) if above == hwnd => return None,
-        Slot::Under(above) if !siblings.contains(&above) => return None,
-        Slot::Under(above) => siblings.windows(2).any(|pair| *pair == [above, hwnd]),
-    })
-}
-
-/// 並び `siblings` の中の `hwnd` を行き先 `slot` へ動かす。
-///
-/// # 契約
-/// - 拒む: すぐ下に置く相手が並びに無ければ、`hwnd` を並びの上に置く ([`there`] が先に拒む形)
-/// - 後: 他の兄弟の順はそのままで、`hwnd` だけが行き先に移る @test(a_child_goes_to_its_slot_once)
-/// - 変える: siblings
-///
-/// 篩型で絞らない: 並びはどの長さでも (並べ替えるだけ)
-#[flux_rs::spec(fn(&mut Vec<Hwnd>, Hwnd, Slot))]
-fn move_to(siblings: &mut Vec<Hwnd>, hwnd: Hwnd, slot: Slot) {
-    siblings.retain(|sibling| *sibling != hwnd);
-    let index = match slot {
-        Slot::Top => 0,
-        Slot::Bottom => siblings.len(),
-        Slot::Under(above) => siblings.iter().position(|sibling| *sibling == above).map_or(0, |index| index.saturating_add(1)),
-    };
-    siblings.insert(index, hwnd);
+pub(crate) fn arrangement(after: u32, flags: u32) -> Option<Arrangement<Hwnd>> {
+    order::arrangement(after, flags, Hwnd)
 }
 
 /// 並び `siblings` の中の `hwnd` を行き先 `slot` へ動かす段。
@@ -136,7 +45,7 @@ fn move_to(siblings: &mut Vec<Hwnd>, hwnd: Hwnd, slot: Slot) {
 /// 篩型で絞らない: 並びはどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[Hwnd], Hwnd, Slot) -> Result<Option<Effect>, User32Case>)]
 fn reordering(siblings: &[Hwnd], hwnd: Hwnd, slot: Slot) -> Result<Option<Effect>, User32Case> {
-    match there(siblings, hwnd, slot) {
+    match there(siblings, &hwnd, &slot) {
         None => Err(User32Case::ChildWindowPos),
         Some(true) => Ok(None),
         Some(false) => Ok(Some(Effect::Reorder { hwnd, slot })),
@@ -180,30 +89,6 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
     bare.then_some(true)
 }
 
-/// 二つの長方形が重ならないか。
-///
-/// # 契約
-/// - 後: 片方が他方の左・上・右・下のどれかへ外れていれば真 @kani(user_child_covers)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(Rect, Rect) -> bool)]
-const fn apart(one: Rect, other: Rect) -> bool {
-    one.right <= other.left || other.right <= one.left || one.bottom <= other.top || other.bottom <= one.top
-}
-
-/// 長方形 `over` が長方形 `under` の全てを含むか。
-///
-/// # 契約
-/// - 後: 四辺のどれも `under` が `over` の外へ出なければ真 @kani(user_child_covers)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
-#[must_use]
-#[flux_rs::spec(fn(Rect, Rect) -> bool)]
-const fn covers(over: Rect, under: Rect) -> bool {
-    over.left <= under.left && over.top <= under.top && over.right >= under.right && over.bottom >= under.bottom
-}
-
 /// 親 `parent` の子 `hwnd` の SetWindowPos。`request` は後ろの窓・x・y・cx・cy・旗。
 ///
 /// # 契約
@@ -216,6 +101,22 @@ const fn covers(over: Rect, under: Rect) -> bool {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
 pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
+    let steps = arranged(ctx, hwnd, parent, request)?;
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
+}
+
+/// [`arrange`] の送る段。移す形は、移す先を覚えてから WM_WINDOWPOSCHANGING で尋ねる段になる。
+///
+/// # 契約
+/// - 拒む: [`arrangement`] に無い形、ゲストのクラスでないウィンドウ、見える親の中の測っていない形なら `End`
+/// - 後: 送る段 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests defer::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (形を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Vec<Step>, End>)]
+pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Vec<Step>, End> {
     const API: &str = "SetWindowPos";
     let refuse = |case| unsupported(API, case);
     let [after, x, y, cx, cy, flags] = request;
@@ -240,7 +141,7 @@ pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, req
             reordering(siblings, hwnd, Slot::Top).map_err(refuse)?
         }
         Arrangement::Sink => {
-            if !there(siblings, hwnd, Slot::Bottom).unwrap_or(false) {
+            if !there(siblings, &hwnd, &Slot::Bottom).unwrap_or(false) {
                 return Err(refuse(User32Case::ChildWindowPos));
             }
             steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));
@@ -275,8 +176,7 @@ pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, req
         }
         steps.push(pos(WM_WINDOWPOSCHANGED, place, done));
     }
-    let thread = ctx.thread();
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
+    Ok(steps)
 }
 
 /// 子 `hwnd` を兄弟の並びの行き先 `slot` へ動かす。
@@ -293,36 +193,6 @@ pub(crate) fn place(user: &mut User, hwnd: Hwnd, slot: Slot) -> Result<(), End> 
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("並べ替える子が無い"));
     };
-    move_to(&mut user.windows.get_mut(parent).ok_or(state("子の親が無い"))?.children, hwnd, slot);
+    move_to(&mut user.windows.get_mut(parent).ok_or(state("子の親が無い"))?.children, hwnd, &slot);
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Hwnd, Slot, move_to, there};
-
-    /// 動かした後は行き先にいて、他の兄弟の順は変わらない。
-    #[test]
-    fn a_child_goes_to_its_slot_once() {
-        let [a, b, c] = [Hwnd(16), Hwnd(17), Hwnd(18)];
-        for hwnd in [a, b, c] {
-            for slot in [Slot::Top, Slot::Bottom, Slot::Under(a), Slot::Under(b), Slot::Under(c)] {
-                let mut siblings = vec![a, b, c];
-                let Some(before) = there(&siblings, hwnd, slot) else {
-                    assert_eq!(slot, Slot::Under(hwnd));
-                    continue;
-                };
-                let old = siblings.clone();
-                move_to(&mut siblings, hwnd, slot);
-                assert_eq!(there(&siblings, hwnd, slot), Some(true), "{hwnd:?} {slot:?}");
-                assert_eq!(before, siblings == old, "{hwnd:?} {slot:?}");
-                let others = |list: &[Hwnd]| list.iter().copied().filter(|other| *other != hwnd).collect::<Vec<_>>();
-                assert_eq!(others(&siblings), others(&old));
-            }
-        }
-        assert_eq!(there(&[a, b], a, Slot::Under(c)), None);
-    }
-}
-
-#[cfg(kani)]
-mod proofs;

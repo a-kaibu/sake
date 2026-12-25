@@ -12,7 +12,6 @@ use sake_linux::end::End;
 use sake_linux::input::Whole;
 use sake_linux::machine::Machine;
 use sake_linux::run::{Options, run};
-use sake_linux::signals::number;
 use sake_linux::stack::{Contents, Identity};
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::Wasmi;
@@ -79,7 +78,7 @@ pub(crate) fn on<M: Machine>(machine: M, start: &Start<'_>, reading: Reading, st
     let outcome = run(&mut host, &mut Whole(start.input), &mut disk, machine, contents, Options { lowest, step_limit, ..Options::default() });
     let end = match outcome.end {
         End::Exited(code) => Finish::Exited(i32::from(code)),
-        End::Signaled(signal) => Finish::Signaled(i32::from(number(signal))),
+        End::Signaled(signal) => Finish::Signaled(i32::from(signal.number())),
         other @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => Finish::Other(format!("{other:?}")),
     };
     Ok(Seen { end, out: String::from_utf8_lossy(host.stdout()).into_owned(), err: host.stderr().to_vec() })

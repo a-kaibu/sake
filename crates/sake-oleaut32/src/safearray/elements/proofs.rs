@@ -1,7 +1,7 @@
 //! 要素の順の進み方の性質。Windows 実機との照合は guest/saown.c の縦断試験。
 
 use super::{Array, Elements, Job};
-use super::super::layout::Owned;
+use sake_oleaut32_core::layout::Owned;
 
 /// 任意の配列と範囲で、三つまで進めても、要素は範囲の中に収まり、元の番地も同じだけ進む。残りは一つずつ減り、0 で終わる。
 #[kani::proof]

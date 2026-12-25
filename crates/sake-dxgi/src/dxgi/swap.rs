@@ -12,6 +12,7 @@ use sake::win::args::{ComObject, Flags, Index};
 use super::needs;
 use super::object::{Face, Id, Kind, face, hand_out, place, put};
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
+use sake_raster::shown::Order;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -20,7 +21,7 @@ use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::Kind as Child;
-use crate::d3d11::create::back_buffer;
+use crate::d3d11::create::{back_buffer, code};
 use sake_d3d11_core::formats::support;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
@@ -50,16 +51,6 @@ pub(crate) struct Chain {
     /// 出した数。
     #[save(4)]
     presents: u32,
-}
-
-/// 裏の面の画素の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Order {
-    /// 赤・緑・青・透け。
-    Rgba,
-    /// 青・緑・赤・透け。
-    Bgra,
 }
 
 /// 鎖の説明の誤り。
@@ -162,7 +153,7 @@ impl Dxgi {
 fn back(dxgi: &mut Dxgi, api: &'static str, chain: Id, size: [u32; 2], format: u32) -> Result<Result<Id, u32>, End> {
     match back_buffer(size, format) {
         Ok(resource) => place(dxgi, Kind::Child(Child::Resource(Box::new(resource))), vec![chain], Vec::new()).map(Ok),
-        Err(refused) => refused.code(api).map(Err),
+        Err(refused) => code(api, refused).map(Err),
     }
 }
 

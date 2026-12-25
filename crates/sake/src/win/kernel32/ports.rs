@@ -22,6 +22,8 @@ use crate::win::kernel32::apc::{Delivered, listen};
 use crate::win::kernel32::affinity::PROCESSORS;
 use crate::win::kernel32::overlapped::{self, Status, Unbound};
 use crate::win::kernel32::park;
+use crate::win::kernel32::pipe::{EndKey, later};
+use crate::svc::files::FileKey;
 use crate::win::kernel32::wait::deadline_after;
 use crate::win::{Env, Pending, Reply, state};
 
@@ -387,10 +389,21 @@ fn announce(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, port: Po
 pub(super) fn post(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, packet: Packet) -> Result<(), End> {
     let process = ctx.process();
     let (dll, _, env) = ctx.parts();
-    let Some(entry) = dll.ports.ports.get_mut(&port) else { return Ok(()) };
+    post_in(dll, process, env, port, packet)
+}
+
+/// プロセス `process` のポート `port` に知らせ `packet` を積む。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: [`post`] と同じ @test(sake::guests npport::the_default_host_matches_windows)
+/// - 変える: kernel32, env
+/// - 失敗: 変えうる kernel32, env — 積んだ後で起こせずに止まる
+pub(in crate::win) fn post_in(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, packet: Packet) -> Result<(), End> {
+    let Some(entry) = kernel32.ports.ports.get_mut(&port) else { return Ok(()) };
     entry.packets.push_back(packet);
-    let woken = dll.ports.release(port);
-    announce(dll, process, env, port, &woken)
+    let woken = kernel32.ports.release(port);
+    announce(kernel32, process, env, port, &woken)
 }
 
 /// ゲストがポート `port` のハンドルを閉じた。
@@ -442,8 +455,18 @@ fn create_io_completion_port(ctx: &mut Ctx<'_, '_, Kernel32>, (file, port, key, 
         let (handle, _) = create(ctx, threads.0)?;
         return Ok(Reply::Return(handle.0));
     }
-    let Some(file) = overlapped::file_of(ctx, "CreateIoCompletionPort", file.0)? else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
-    match overlapped::bindable(ctx, file) {
+    let bound = match ctx.core().handles.get(file) {
+        Some(Object::Pipe(end)) => Bindee::Pipe(end),
+        _ => match overlapped::file_of(ctx, "CreateIoCompletionPort", file.0)? {
+            Some(key) => Bindee::File(key),
+            None => return ctx.fail(WinError::INVALID_HANDLE, 0),
+        },
+    };
+    let able = match bound {
+        Bindee::Pipe(end) => later::bindable(ctx, end)?,
+        Bindee::File(key) => overlapped::bindable(ctx, key),
+    };
+    match able {
         Ok(()) => {}
         Err(Unbound::Synchronous | Unbound::Bound) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     }
@@ -453,8 +476,19 @@ fn create_io_completion_port(ctx: &mut Ctx<'_, '_, Kernel32>, (file, port, key, 
         let Some(known) = port_of(ctx, port.0) else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
         (port, known)
     };
-    overlapped::bind(ctx, file, Binding { port, key: key.0 });
+    let binding = Binding { port, key: key.0 };
+    match bound {
+        Bindee::Pipe(end) => later::bind(ctx, end, binding),
+        Bindee::File(file) => overlapped::bind(ctx, file, binding),
+    }
     Ok(Reply::Return(handle.0))
+}
+
+/// ポートに結ぶもの。
+#[derive(Clone, Copy)]
+enum Bindee {
+    File(FileKey),
+    Pipe(EndKey),
 }
 
 /// 新しいポートとそのハンドルを作る。

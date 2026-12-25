@@ -69,6 +69,16 @@ pub(super) struct Held {
     state: Option<Box<Context>>,
 }
 
+/// 今の文脈と、描く先。
+pub(super) struct Stage<'a> {
+    /// 文脈の状態。
+    pub context: &'a mut Context,
+    /// 組の文脈どうしが共にするもの。
+    pub shared: &'a mut Shared,
+    /// 描く先の面。
+    pub frame: &'a mut Frame,
+}
+
 /// スレッドの今の文脈と DC。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Current {
@@ -211,11 +221,11 @@ impl Opengl32 {
     /// # 契約
     /// - 拒む: 今の文脈が無ければ `None`
     /// - 後: 最後に今のものにした文脈の状態と、その DC の描く先の面 @test(sake::guests gldib::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(super) fn stage(&mut self, thread: ThreadId) -> Option<(&mut Context, &mut Frame)> {
+    /// - 変える: なし
+    pub(super) fn stage(&mut self, thread: ThreadId) -> Option<Stage<'_>> {
         let current = self.current.get(&thread)?;
         let held = self.contexts.get_mut(&current.context)?;
-        Some((held.state.as_deref_mut()?, self.surfaces.get_mut(&current.target)?))
+        Some(Stage { context: held.state.as_deref_mut()?, shared: self.shared.entry(held.group).or_default(), frame: self.surfaces.get_mut(&current.target)? })
     }
 
     /// 描く先 `target` の面。

@@ -37,6 +37,9 @@ pub struct Notice {
     /// 済めばシグナルになるイベント。
     #[save(2)]
     pub event: Option<ObjectId>,
+    /// イベントのハンドルの下位のビットが立っていて、完了ポートに知らせない。
+    #[save(3, absent = false)]
+    pub silent: bool,
 }
 
 /// OVERLAPPED を読む。
@@ -164,6 +167,7 @@ pub(super) fn left(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice) -> Result<()
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Option<Area>, bool) -> Result<Result<Option<Notice>, WinError>, End>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, area: Option<Area>, reading: bool) -> Result<Result<Option<Notice>, WinError>, End> {
     let Some(Area { base, offset: [low, high], event }) = area else { return Ok(Ok(None)) };
+    let silent = event & 1 != 0;
     let event = match event_of(ctx, event) {
         Ok(event) => event,
         Err(error) => return Ok(Err(error)),
@@ -174,7 +178,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, area: Option<Area>, readin
     }
     // パイプと NUL は位置を使わないので、渡された位置の正しさだけを見る。
     Ok(match start_of(u64::from(low) | u64::from(high) << 32, reading, false, 0, 0) {
-        Some(_) => Ok(Some(Notice { base, event })),
+        Some(_) => Ok(Some(Notice { base, event, silent })),
         None => Err(WinError::INVALID_PARAMETER),
     })
 }

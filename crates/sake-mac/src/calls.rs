@@ -35,6 +35,10 @@ const BAD_ADDRESS: u8 = 14;
 const NO_MEMORY: u8 = 12;
 /// 端末でない、または知らない命令の errno (ENOTTY)。
 const NOT_TERMINAL: u8 = 25;
+/// 始めたプロセスの親の番号 (launchd)。
+const PARENT: u32 = 1;
+/// 端末の設定を聞く ioctl の命令 (TIOCGETA)。`isatty` はこれで端末かどうかを知る。
+const TERMINAL_ATTRIBUTES: u64 = 0x4048_7413;
 /// fcntl の命令のありうる番号。これより大きい番号は、どの版にも無い。
 const COMMANDS: i32 = 200;
 
@@ -335,12 +339,22 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             12 => self.named(a, Files::enter),
             13 => Ok(self.files.enter_open(int(a)).map(|()| DONE)?),
             15 => self.named(a, |files, path| files.set_mode(path, mode(b))),
+            // getpid(2)・getppid(2)・getuid(2)・geteuid(2)・getgid(2)・getegid(2)
+            20 => Ok((self.files.process().0.into(), 0)),
+            39 => Ok((PARENT.into(), 0)),
+            24 | 25 => Ok((self.files.identity().user.into(), 0)),
+            43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
             41 => Ok(signed(self.files.duplicate(int(a), 0, false)?.into())),
             42 => {
                 let (read, write) = self.files.pipe()?;
                 Ok((signed(read.into()).0, signed(write.into()).0))
             }
+            // ioctl(2): どの記述子も端末ではない
+            54 => match (self.files.stat_open(int(a))?, b) {
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_), _) => Err(Stop::Unmeasured(Case::Command)),
+            },
             57 => self.pair(a, b, |files, to, path| files.make_link(to, Path::here(path))),
             58 => {
                 let path = self.text(a)?;

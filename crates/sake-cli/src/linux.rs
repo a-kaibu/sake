@@ -14,7 +14,6 @@ use sake_linux::elf::machine;
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386};
 use sake_linux::run::{Options, Outcome, run};
-use sake_linux::signals::number;
 use sake_linux::stack::{Contents, Identity};
 
 
@@ -63,7 +62,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
         End::Exited(code) => ExitCode::from(*code),
         End::Signaled(signal) => {
             eprintln!("sake: {signal:?}");
-            ExitCode::from(number(*signal).saturating_add(128))
+            ExitCode::from(signal.number().saturating_add(128))
         }
         end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => {
             eprintln!("sake: {end:?} ({} 命令)", outcome.steps);
@@ -91,7 +90,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let Some(name) = invocation.arguments.first() else { return ExitCode::from(crate::USAGE) };
     let arguments: Vec<_> = invocation.arguments.iter().map(CString::as_c_str).collect();
     let environment: Vec<_> = invocation.environment.iter().map(CString::as_c_str).collect();
-    let identity = Identity { user: 1000, group: 1000, process, parent: 1 };
+    let identity = Identity { user: 1000, group: 1000, process, parent: 1, process_group: 1, session: 1 };
     let contents = Contents { path: name, arguments: &arguments, environment: &environment, identity };
     let mut options = Options::default();
     if let Some(steps) = invocation.steps {

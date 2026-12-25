@@ -19,8 +19,8 @@ use sake::win::env::abi;
 use sake::win::error::WinError;
 use crate::Gdiplus;
 use crate::image::Image;
-use crate::image::format::PixelFormat;
-use crate::image::palette::Palette;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
+use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::needs;
 use crate::objects;
 use crate::status::{Answer, Status};
@@ -101,6 +101,20 @@ pub(crate) struct Loan {
     pub(crate) height: u32,
 }
 
+/// ファイルか流れから読んだ絵の、画素の他の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(crate) struct Source {
+    /// `GdipGetImageFlags` の答え。
+    #[save(1)]
+    pub(crate) flags: u32,
+    /// 絵が参照を持つ流れ。
+    #[save(2)]
+    pub(crate) stream: u32,
+    /// 持っている参照の数。
+    #[save(3)]
+    pub(crate) holds: u32,
+}
+
 /// 絵が分け合う画素とパレット。
 #[derive(Debug, Save)]
 pub(crate) struct Sheet {
@@ -122,6 +136,9 @@ pub(crate) struct Sheet {
     /// GDI+ が確保した画素か。
     #[save(6)]
     owned: bool,
+    /// ファイルか流れから読んだ絵の値。
+    #[save(7, absent = None)]
+    pub(crate) source: Option<Source>,
 }
 
 /// 番号ごとの [`Sheet`]。
@@ -205,7 +222,7 @@ pub(crate) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plan
     let key = sheets.made;
     let Some(next) = key.checked_add(1) else { return Err(unsupported(api, GdiplusCase::ObjectsRunOut)) };
     sheets.made = next;
-    sheets.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned });
+    sheets.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, source: None });
     Ok(key)
 }
 
@@ -243,7 +260,12 @@ pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
         return Ok(());
     }
     let block = if sheet.owned { Some(sheet.plane.scan0) } else { None };
-    ctx.dll_mut().sheets.held.remove(&key);
+    let source = ctx.dll_mut().sheets.held.remove(&key).and_then(|sheet| sheet.source);
+    if let Some(source) = source {
+        for _ in 0..source.holds {
+            needs::count_stream(ctx, "GdipDisposeImage", source.stream, false)?;
+        }
+    }
     match block {
         Some(block) => {
             needs::heap_free(ctx, block)?;

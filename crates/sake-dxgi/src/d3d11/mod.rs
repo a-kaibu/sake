@@ -30,16 +30,20 @@ pub(crate) mod surface;
 pub(crate) mod view;
 pub mod vtables;
 
+use sake_d3d11_core::resource::Shape as Dimensions;
+use sake_d3d11_core::states::Class;
+use sake_d3d11_core::view::Role;
 use sake_save::Save;
 use std::rc::Rc;
 
 use self::bind::Pipeline;
 use sake_d3d11_core::dxbc::Stage;
-use self::query::Query;
+use sake_d3d11_core::query::Query;
 use self::resource::Resource;
-use self::shader::{Place, Shader};
-use self::states::{Class, State};
-use self::view::{Role, View};
+use self::shader::Shader;
+use sake_d3d11_core::vertices::Place;
+use self::states::State;
+use self::view::View;
 
 use crate::dxgi::object::{Id, Shape};
 use sake::win::ole32::com::Interface;
@@ -79,12 +83,12 @@ impl Kind {
         match self {
             Kind::Context(_) => Shape::Context,
             Kind::Resource(resource) => match resource.shape {
-                resource::Shape::Buffer => Shape::Buffer,
-                resource::Shape::Line if resource.subs() == 1 => Shape::Line,
-                resource::Shape::Line => Shape::Lines,
-                resource::Shape::Plane if resource.subs() == 1 => Shape::Plane,
-                resource::Shape::Plane => Shape::Planes,
-                resource::Shape::Volume => Shape::Volume,
+                Dimensions::Buffer => Shape::Buffer,
+                Dimensions::Line if resource.subs() == 1 => Shape::Line,
+                Dimensions::Line => Shape::Lines,
+                Dimensions::Plane if resource.subs() == 1 => Shape::Plane,
+                Dimensions::Plane => Shape::Planes,
+                Dimensions::Volume => Shape::Volume,
             },
             Kind::View(view) => Shape::View(view.role),
             Kind::State(state) => Shape::State(state.class),
@@ -102,10 +106,10 @@ impl Kind {
         match self {
             Kind::Context(_) => &vtables::ID3D11DEVICECONTEXT2,
             Kind::Resource(resource) => match resource.shape {
-                resource::Shape::Buffer => &vtables::ID3D11BUFFER,
-                resource::Shape::Line => &vtables::ID3D11TEXTURE1D,
-                resource::Shape::Plane => &vtables::ID3D11TEXTURE2D,
-                resource::Shape::Volume => &vtables::ID3D11TEXTURE3D,
+                Dimensions::Buffer => &vtables::ID3D11BUFFER,
+                Dimensions::Line => &vtables::ID3D11TEXTURE1D,
+                Dimensions::Plane => &vtables::ID3D11TEXTURE2D,
+                Dimensions::Volume => &vtables::ID3D11TEXTURE3D,
             },
             Kind::View(view) => match view.role {
                 Role::Shader => &vtables::ID3D11SHADERRESOURCEVIEW,

@@ -6,11 +6,11 @@
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::device::{Device, turned_down};
-use super::factory::{DPI, E_INVALIDARG, factory, reals, refuse};
-use super::form::{self, BGRA, Format, IGNORED, PREMULTIPLIED, RGBA};
+use super::factory::{DPI, E_INVALIDARG, factory, reals, refuse, refused};
+use super::form::{self, BGRA, Format, RGBA};
 use super::needs::{self, Surface};
 use super::object::{Object, Thing, create, given, release};
-use super::surface::{self, INVALID_TARGET, SURFACE_REFS, Shared, UNSUPPORTED_FORMAT};
+use super::surface::{INVALID_TARGET, SURFACE_REFS, Shared};
 use super::target::{Place, Target, render_properties};
 use sake::end::End;
 use sake::guest::Va;
@@ -19,75 +19,15 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use crate::dxgi::object::Id;
-use crate::d3d11::resource::BIND_SHADER;
+use sake_d2d1_core::straight::{BGRX, Described, judge};
+use sake_d2d1_core::surface;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
-
-/// D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE。
-const GDI_COMPATIBLE: u32 = 2;
-/// DXGI_FORMAT_B8G8R8X8_UNORM: 描画先にも文脈にもできない面の形式。
-const BGRX: u32 = 88;
 
 /// 文脈を作る関数。
 pub static APIS: [Api; 1] = [
     api!(D2d1, "D2D1CreateDeviceContext", create_context_alone, loads Unmeasured),
 ];
-
-/// 描画先の記述 (D2D1_RENDER_TARGET_PROPERTIES) の、種類・形式・透けの扱い・使い方・機能の度合い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) struct Described {
-    /// D2D1_RENDER_TARGET_TYPE。
-    pub(super) kind: u32,
-    /// DXGI_FORMAT (0 は面の形式)。
-    pub(super) code: u32,
-    /// D2D1_ALPHA_MODE。
-    pub(super) alpha: u32,
-    /// D2D1_RENDER_TARGET_USAGE。
-    pub(super) usage: u32,
-    /// D2D1_FEATURE_LEVEL。
-    pub(super) level: u32,
-}
-
-/// 形式 `format`・結び付け `bind` の面へ、記述 `wanted` で直に描く描画先を作る答え。`dots` は記述の点の数が正しければその数。
-///
-/// # 契約
-/// - 拒む: 測っていない種類・透けの扱い・使い方・面の形式は `Err`
-/// - 後: ソフトウェアの描画の種類、誤った点の数、知らない機能の度合いと使い方、面と違う形式は E_INVALIDARG。その後で、B8G8R8X8 の面と、
-///   透けの扱いが掛けた色でも見ないでもない記述は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT、次に GDI に合わせる使い方と
-///   シェーダーから読めるだけの面は E_INVALIDARG。作れれば面の形式と記述の透けの扱いと点の数 @kani(d2d_straight_targets) @test(sake::guests d2dstraight::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub(super) const fn judge(wanted: Described, dots: Option<[Real; 2]>, format: u32, bind: u32) -> Result<Result<(Format, [Real; 2]), u32>, D2d1Case> {
-    let Described { kind, code, alpha, usage, level } = wanted;
-    if kind > 3 {
-        return Err(D2d1Case::UnmeasuredOptions);
-    }
-    if !matches!(format, BGRA | RGBA | BGRX) {
-        return Err(D2d1Case::UnmeasuredFormat);
-    }
-    let (false, Some(dots), true) = (matches!(kind, 1 | 3), dots, matches!(level, 0 | 0x9100 | 0xA000)) else {
-        return Ok(Err(E_INVALIDARG));
-    };
-    match usage {
-        0..=2 => {}
-        4 => return Ok(Err(E_INVALIDARG)),
-        _ => return Err(D2d1Case::UnmeasuredOptions),
-    }
-    if code != 0 && code != format {
-        return Ok(Err(E_INVALIDARG));
-    }
-    if format == BGRX || matches!(alpha, 0 | 2) {
-        return Ok(Err(UNSUPPORTED_FORMAT));
-    }
-    if !matches!(alpha, PREMULTIPLIED | IGNORED) {
-        return Err(D2d1Case::UnmeasuredFormat);
-    }
-    if usage == GDI_COMPATIBLE || bind == BIND_SHADER {
-        return Ok(Err(E_INVALIDARG));
-    }
-    Ok(Ok((Format { code: format, alpha }, dots)))
-}
 
 /// 面 `found` の装置 `source` を元にした装置の、工場 `maker` の文脈を作る。`shown` があれば、その形式・選択肢・点の数の面のビットマップを
 /// 描く先にする。無ければ描く先の無い文脈で、D2DERR_INVALID_TARGET を覚える。
@@ -167,13 +107,13 @@ pub(super) fn create_surface_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface,
     };
     let dots = form::dots(reals([across, down]), [DPI; 2]);
     let wanted = Described { kind, code, alpha, usage, level };
-    let (format, dots) = match judge(wanted, dots, found.format, found.bind).map_err(|case| unsupported(API, case))? {
+    let (format, dots) = match judge(wanted, dots, found.format, found.bind) {
         Ok(made) => made,
-        Err(failure) => return refuse(ctx, API, out, failure),
+        Err(why) => return refused(ctx, API, out, why),
     };
-    let options = match surface::judge(found.format, found.bind, None).map_err(|case| unsupported(API, case))? {
+    let options = match surface::judge(found.format, found.bind, None) {
         Ok((_, options)) => options,
-        Err(failure) => return refuse(ctx, API, out, failure),
+        Err(why) => return refused(ctx, API, out, why),
     };
     let addr = build(ctx, API, this.0, source, found, Some((format, options)), dots)?;
     Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
@@ -203,9 +143,9 @@ fn create_context_alone(ctx: &mut Ctx<'_, '_, D2d1>, (surface, properties, out):
     if !matches!(found.format, BGRA | RGBA | BGRX) {
         return Err(unsupported(API, D2d1Case::UnmeasuredFormat));
     }
-    let shown = match surface::judge(found.format, found.bind, None).map_err(|case| unsupported(API, case))? {
+    let shown = match surface::judge(found.format, found.bind, None) {
         Ok((format, options)) => (options != 0).then_some((format, options)),
-        Err(failure) => return refuse(ctx, API, out, failure),
+        Err(why) => return refused(ctx, API, out, why),
     };
     let maker = create(ctx, API, Object::Factory)?;
     let addr = build(ctx, API, maker, source, found, shown, [DPI; 2])?;

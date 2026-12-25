@@ -82,6 +82,18 @@ about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの�
 golden = true
 
 [[guest]]
+name = "d3d7shine"
+about = "Direct3D 7 の光と材質のゲスト (`guest/d3d7shine.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7text"
+about = "Direct3D 7 のテクスチャと光の残りのゲスト (`guest/d3d7text.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d7level"
 about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
@@ -574,6 +586,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipload"
+about = "流れから絵を読む関数の、画素の形式・旗・パレット・画素と、読めないファイルの状態を測るゲスト (`guest/gdipload.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -700,6 +719,18 @@ golden = true
 name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
 golden = true
+
+[[guest]]
+name = "imageicon"
+about = "同じ大きさ・倍の大きさ・半分の幅のアイコンを ImageList_ReplaceIcon で足し、帯と最後のエラーを問うゲスト (`guest/imageicon.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "iconsize"
+about = "大きさの違うアイコンを ImageList_ReplaceIcon で足したときの色とマスクを問うゲスト (`guest/iconsize.c`)。"
+golden = true
+behaviors = "none"
 
 [[guest]]
 name = "gdiline"
@@ -976,6 +1007,11 @@ golden = true
 [[guest]]
 name = "crtfiles"
 about = "C のランタイムのファイルの属性・名前・一覧の関数のゲスト (`guest/crtfiles.c`)。"
+golden = true
+
+[[guest]]
+name = "crtwprint"
+about = "C のランタイムの広い字の書式つき書き出しのゲスト (`guest/crtwprint.c`)。"
 golden = true
 
 [[guest]]
@@ -1530,13 +1566,28 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gltexel"
+about = "テクスチャの画像の形式・要素の型・画素の変え方の組を確かめるゲスト (`guest/gltexel.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexenv"
 about = "テクスチャの合わせ方・座標の作り方・今の座標のゲスト (`guest/gltexenv.c`)。"
 golden = true
 
 [[guest]]
+name = "gltexlev"
+about = "段の値を読む関数と、画像の有るテクスチャの印のゲスト (`guest/gltexlev.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexname"
 about = "テクスチャの名前と見つけ方の値と、文脈どうしの分け合い方のゲスト (`guest/gltexname.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexread"
+about = "glGetTexImage と画素の変え方の、決めた時と確かめる命令の順を確かめるゲスト (`guest/gltexread.c`)。"
 golden = true
 
 [[guest]]
@@ -1626,6 +1677,12 @@ codepage = 1252
 [[guest]]
 name = "dlgitem"
 about = "ダイアログの項目の数とチェックのゲスト (`guest/dlgitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "defer"
+about = "まとめて窓を動かす関数のゲスト (`guest/defer.c`)。"
 golden = true
 codepage = 1252
 
@@ -3890,6 +3947,12 @@ about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) �
 golden = true
 
 [[guest]]
+name = "copyex"
+about = "CopyFileExA・CopyFileExW の、進みの手続きの値と呼ばれた時点の写し先・写し元の様子、手続きの答えと取り消しの印が残すもののゲスト (`guest/copyex.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -4456,6 +4519,16 @@ about = "Direct3D 8 の点と線で塗る三角形を描いて画素を読むゲ
 golden = true
 
 [[guest]]
+name = "d3d8full"
+about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来するゲスト (`guest/d3d8full.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8target"
+about = "描く先にしたテクスチャへ描いて貼る Direct3D 8 のゲスト (`guest/d3d8target.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -4595,6 +4668,12 @@ safeseh = false
 [[guest]]
 name = "d3d9cube"
 about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9volume"
+about = "Direct3D 9 の立体のテクスチャの段の並び・箱の Lock・UpdateTexture のゲスト (`guest/d3d9volume.c`)。"
 golden = true
 safeseh = false
 
@@ -6016,6 +6095,16 @@ about = "スレッドの説明 (SetThreadDescription・GetThreadDescription) の
 golden = true
 
 [[guest]]
+name = "ntio"
+about = "ntdll の読み書き (NtReadFile・NtWriteFile・RtlNtStatusToDosError) のゲスト (`guest/ntio.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "prng"
+about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
@@ -6821,6 +6910,11 @@ about = "Direct2D の文脈の描く先の付け替えと、面に描いた画�
 golden = true
 
 [[guest]]
+name = "d2dchain"
+about = "DXGI の鎖の裏の面に描く Direct2D のゲスト (`guest/d2dchain.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dstraight"
 about = "DXGI の面へ直に描く Direct2D の描画先と文脈の作り方のゲスト (`guest/d2dstraight.c`)。"
 golden = true
@@ -7322,6 +7416,24 @@ codepage = 1252
 [[guest]]
 name = "xaudio2"
 about = "XAudio2 2.9 の、作る・確かめる・鳴らす・知らせる縦断シナリオ (`guest/xaudio2.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudioadpcm"
+about = "XAudio2 が guest/xaudioadpcm.h の ADPCM の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudioadpcm.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
+name = "xaudioadplay"
+about = "XAudio2 の ADPCM の形式とバッファの受け付け方を書き、guest/xaudioadpcm.h の場面を順に鳴らすゲスト (`guest/xaudioadplay.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudioadpcmcb"
+about = "XAudio2 の ADPCM の声の知らせの順と、拍ごとの必要なバイト数・消費した標本の数を確かめるゲスト (`guest/xaudioadpcmcb.c`)。"
 golden = true
 
 [[guest]]
@@ -7846,6 +7958,16 @@ about = "名前付きのパイプの開き方と、空きを待つことと、�
 golden = true
 
 [[guest]]
+name = "npport"
+about = "名前付きのパイプの非同期の端を完了ポートに結んだ時の知らせのゲスト (`guest/npport.c`)。"
+golden = true
+
+[[guest]]
+name = "npchild"
+about = "別のプロセスとつなぐ名前付きのパイプのゲスト (`guest/npchild.c`)。"
+golden = true
+
+[[guest]]
 name = "npstate"
 about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
 golden = true
@@ -7900,6 +8022,14 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64exportsrt"
+about = "x64 の bcryptprimitives.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+golden = true
+own = true
+measured_only = true
+machine = "x64"
+
+[[guest]]
 name = "x64exports"
 about = "x64 の DLL が export する名前を全て書くゲスト (`guest/x64exports.c`)。x64 のプログラムの GetProcAddress の在る名前の表。"
 golden = true
@@ -7939,6 +8069,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64prng"
+about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stack"
 about = "x64 のスレッドのスタックの範囲と保証の大きさのゲスト (`guest/x64stack.c`、rg.exe)。"
 golden = true
@@ -7947,6 +8083,12 @@ machine = "x64"
 [[guest]]
 name = "x64threadname"
 about = "x64 のスレッドの説明のゲスト (`guest/x64threadname.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64ntio"
+about = "x64 の ntdll の読み書きのゲスト (`guest/x64ntio.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -8843,6 +8985,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwinline"
+about = "DirectWrite の行の中のオブジェクトと切り詰めの印のゲスト (`guest/dwinline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwruled"
 about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
 golden = true
@@ -9227,6 +9377,12 @@ codepage = 1252
 [[guest]]
 name = "wiccuts"
 about = "絵の後の区画を一バイトずつ短く切った GIF の測定: 無い番目の絵の答えを、数える前と後と、間の絵を通って探すときで書くゲスト (`guest/wiccuts.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgifcut"
+about = "小さい塊の途中で切れた GIF の測定: 組み込みの順と塊の大きさを変え、切る長さごとに画素の行を書くゲスト (`guest/wicgifcut.c`)。"
 golden = true
 codepage = 1252
 
@@ -9635,6 +9791,21 @@ about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`gue
 golden = true
 
 [[guest]]
+name = "dxgimore"
+about = "IDXGIFactory と IDXGIAdapter の残りの方法のゲスト (`guest/dxgimore.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgiwork"
+about = "IDXGIDevice の面を作る方法と、資源の居場所・手放し・取り戻し・知らせのゲスト (`guest/dxgiwork.c`)。"
+golden = true
+
+[[guest]]
+name = "dxginotify"
+about = "画面の状態の知らせと、資源の手放しの組み合わせのゲスト (`guest/dxginotify.c`)。"
+golden = true
+
+[[guest]]
 name = "crtpath"
 about = "道を分ける関数 (msvcrt の _splitpath・_splitpath_s) のゲスト (`guest/crtpath.c`)。"
 golden = true
@@ -9738,3 +9909,22 @@ name = "crtfsopen"
 about = "msvcrt の _fsopen と _wfsopen のゲスト (`guest/crtfsopen.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crttmpnam"
+about = "msvcrt の tmpnam と _wtmpnam のゲスト (`guest/crttmpnam.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtgetwc"
+about = "msvcrt の fgetwc・fputwc の仲間のゲスト (`guest/crtgetwc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprop"
+about = "msvcrt の整数の読み書きを標準入力の行で呼ぶゲスト (`guest/crtprop.c`)。"
+golden = true
+codepage = 1252
+stdin = "s a 0\ns a -0\ns a +17xyz\ns a    \t-42 \ns a 2147483647\ns a 2147483648\ns a -2147483648\ns a -2147483649\ns a 4294967295\ns a 4294967296\ns a -4294967295\ns a -4294967296\ns a 9223372036854775807\ns a 9223372036854775808\ns a -9223372036854775808\ns a -9223372036854775809\ns 10 0x1F\ns 10 0x\ns 0 0x\ns 0 -0x10\ns 0 010\ns 0 08\ns 2 1012\ns 24 Zz9\ns a \ns a -\ns a + 5\nw a 0 0\nw a ffffffff ffffffff\nw 10 ffffffff ffffffff\nw 2 0 80000000\nw a 80000000 0\nw 24 7fffffff ffffffff\nw 8 1 ffffffff\n"

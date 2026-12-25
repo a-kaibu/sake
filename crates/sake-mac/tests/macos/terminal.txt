@@ -1,0 +1,17 @@
+case file
+open a 0x202 0644 = 3
+isatty 3 = errno 25
+close 3 = 0
+isatty 3 = errno 9
+case directory
+mkdir a 0755 = 0
+open a 0 0 = 3
+isatty 3 = errno 25
+case pipe
+pipe = 3 4
+isatty 3 = errno 25
+isatty 4 = errno 25
+case closed
+isatty 3 = errno 9
+isatty -1 = errno 9
+isatty 1000 = errno 9

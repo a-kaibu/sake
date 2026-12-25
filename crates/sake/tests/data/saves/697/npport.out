@@ -1,0 +1,57 @@
+ high=8738 event=0 handle=0 [........]
+port.skip other: ok=1 error=kept count=3
+port.skip waits done: internal=0x00000000 high=3 event=1 handle=0 [ghi.....]
+port.skip waits packet: ok=1 error=kept count=3 key=7 ask=2
+plain.write of a bound end: ok=1 error=kept
+port.own: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [........]
+port.own packet: ok=0 error=109 count=0 key=7 ask=2
+== bound
+bound.sync: ok=0 error=87
+bound.twice: ok=0 error=87
+bound.write: ok=1 error=kept count=3
+bound.write packet: ok=0 error=258 count=kept key=kept
+ handle handle=1
+bound.other end writes: ok=1 error=kept count=6
+bound.read: ok=1 error=kept count=2 [ab]
+bound.read packet: ok=0 error=258 count=kept key=kept
+ handle handle=1
+bound.read without event: ok=1 error=kept
+ handle handle=1
+bound.read without event packet: ok=1 error=kept count=2 key=7 ask=1
+bound.skip handle: ok=1 error=0
+bound.read quiet: ok=1 error=kept
+ handle handle=0
+bound.read quiet packet: ok=1 error=kept count=1 key=7 ask=1
+bound.connect: ok=0 error=535
+bound.disconnect: ok=1 error=kept
+bound.connect waits: waits
+bound.nothing: ok=0 error=258 count=kept key=kept
+bound.plain connect: ok=0 error=258 count=kept key=kept
+bound.message: ok=1 error=kept count=6
+bound.short: ok=0 error=997 count=0
+ at once: internal=0x80000005 high=4 event=1 handle=0 [abcd]
+bound.short packet: ok=0 error=234 count=4 key=7 ask=2
+bound.shorter: ok=0 error=997 count=0
+ at once: internal=0x80000005 high=1 event=1 handle=0 [e]
+bound.shorter packet: ok=0 error=234 count=1 key=7 ask=2
+bound.rest: ok=1 error=kept count=1
+ at once: internal=0x00000000 high=1 event=1 handle=0 [f]
+bound.rest packet: ok=0 error=258 count=kept key=kept
+bound.trade: ok=0 error=997 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+bound.trade read: ok=1 error=kept count=1 [q...]
+bound.trade write: ok=1 error=kept count=1
+bound.trade packet: ok=1 error=kept count=1 key=7 ask=3
+bound.trade unread: ok=1 error=kept count=1
+bound.trade busy: ok=0 error=997 count=kept
+ at once: internal=0xc00000ae high=0 event=1 handle=0 [....]
+bound.trade busy packet: ok=0 error=231 count=0 key=7 ask=3
+== threads
+thread.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+thread.gone packet: ok=0 error=995 count=0 key=7 ask=5
+thread.gone: internal=0xc0000120 high=0 event=1 handle=0 [....]
+thread.other end writes: ok=1 error=kept count=3
+thread.later packet: ok=0 error=258 count=kept key=kept
+thread.later: internal=0xc0000120 high=0 event=1 handle=0 [....]

@@ -1,7 +1,7 @@
 //! 長方形が画素に収まるかの、全ての値についての性質。
 
 use super::inside;
-use crate::image::format::PixelFormat;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::Plane;
 
 /// 受け取るのは、空でなく、64 ビットで数えても画素の中に収まる長方形だけで、値は変えない。

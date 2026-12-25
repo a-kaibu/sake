@@ -220,7 +220,7 @@ process_globals = []
 
 [component.sake-win64]
 about = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない"
-dependencies = ["flux-rs", "sake-isa", "sake-x64", "sake-save"]
+dependencies = ["flux-rs", "sake-cpu", "sake-isa", "sake-x64", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -371,7 +371,18 @@ process_globals = []
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
-dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-vector"]
+dependencies = ["flux-rs", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-vector"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-ddraw-core]
+about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-raster"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -381,7 +392,18 @@ process_globals = []
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "sake-save", "zerocopy", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "sake-save", "zerocopy", "sake-user32", "sake-gdi32", "sake-ddraw-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-d2d1-core]
+about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-d3d11-core", "sake-save", "sake-vector"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -423,7 +445,7 @@ process_globals = []
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -493,7 +515,18 @@ process_globals = []
 
 [component.sake-user32]
 about = "user32 (ウィンドウ・メッセージ・入力・資源) と、画面と入力の状態の置き場"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-font", "sake-guestmem", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen", "sake-gdi32", "sake-user32-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-user32-core]
+about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -511,9 +544,31 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-comctl32-core]
+about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-oleaut32-core]
+about = "oleaut32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -523,7 +578,7 @@ process_globals = []
 
 [component.sake-oleaut32]
 about = "葉の DLL の oleaut32 (BSTR・VARIANT・SAFEARRAY・画像)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-save", "sake-variant", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-image", "sake-oleaut32-core", "sake-save", "sake-variant", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -601,9 +656,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-msacm32-core]
+about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-num", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-tablegen", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-msacm32-core", "sake-save", "sake-tablegen", "sake-user32"]
 unsafe = false
 host_io = []
 io_paths = []

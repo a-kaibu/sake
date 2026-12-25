@@ -62,3 +62,26 @@ guest/crtfsopen.golden。
 
 - shflag は 0x10 (どちらも拒む)・0x20 (書きを拒む)・0x30 (読みを拒む)・0x40 (拒まない)・0x80 (読むだけで開く時は読みを許し、他は拒む)。他の値は引数の誤りの知らせと EINVAL で、ファイルに触れない。
 - 誤りを見る順は、名前の NULL (知らせ無しで EINVAL)、mode の NULL と空 (知らせ)、空の名前 (知らせ無し)、mode の字、shflag。`fopen` も同じ。
+
+## `tmpnam` と `_wtmpnam`
+
+guest/crttmpnam.golden。
+
+- 名前は `\s<プロセスの番号の 32 進>.<番号の 32 進>`。番号 0 は何も書かないので、初めの名前は `.` で終わる。
+- 番号は `tmpnam` と `_wtmpnam` で別に数える。同じ名前のファイルがあれば次の番号へ進む。errno は変えない。
+- `NULL` を渡した時の入れ物はスレッドごと。
+- 番号は 32766 まで (Windows で測った)。使い切ると、渡した入れ物には何も書かずにそれを返し、`NULL` を渡していれば `NULL` を返す。errno は変えない。ゲストの命令の上限では呼び切れないので、この境目は guest/crt/proofs/tmpnam.c が示す。
+
+## `fgetwc`・`fputwc`・`getwc`・`putwc`
+
+guest/crtgetwc.golden。
+
+- 文字の形の流れは 1 バイトずつ扱う。255 を超える単位の `fputwc` は WEOF と errno EILSEQ で、流れのエラーの印は立てない。
+- バイトの形の流れは 2 バイトをそのまま扱う。緩衝を読み直して 1 バイトしか読めなければ WEOF を返してエラーの印を立て、そのバイトは捨てる。緩衝に 1 バイトだけ残っていても、読み直す時に捨てる。
+
+## 整数の読み書き
+
+guest/crtprop.golden。任意の文字列と数では、crates/sake/tests/msvcrtprop.rs が Rust の計算と照らす。
+
+- `strtoul` は大きさが 32 ビットに収まらなければ 0xFFFFFFFF を `-` の時に 2 の補数にする。`-4294967296` は 1 で errno ERANGE。
+- `strtol` と `_strtoi64` は、収まらなければ符号の側の端で errno ERANGE。

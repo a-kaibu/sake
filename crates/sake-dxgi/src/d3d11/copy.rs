@@ -4,9 +4,11 @@
 //! 写し先か写し元の外へ出る箱は装置を外すので、ここでは止める。同じ資源の重なる範囲は、写す前の中身を写す。
 
 use sake::win::args::{ComObject, DataLength, Flags, Index, Number};
-use super::resource::{Part, Resource, Usage};
+use super::resource::Resource;
+use sake_d3d11_core::copy::{Region, alike, constants, copies, inside, lines, region, rows, starts, twins, updates};
+use sake_d3d11_core::resource::{Part, Usage};
 use super::store;
-use sake_d3d11_core::unit::{Block, Unit, family};
+use sake_d3d11_core::unit::Unit;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -17,85 +19,6 @@ use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::Id;
 use sake::win::state;
-
-/// 画素の範囲: 先頭と寸法。
-type Region = ([u32; 3], [u32; 3]);
-
-/// 箱 (D3D11_BOX の語) の範囲。
-///
-/// # 契約
-/// - 拒む: 空か逆さなら `None`
-/// - 後: 左上手前の角と、右下奥までの寸法 @test(sake::guests d3d11use::the_default_host_matches_windows) @kani(d3d11_boxes)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn region(corners: [u32; 6]) -> Option<Region> {
-    let [left, top, front, right, bottom, back] = corners;
-    if left < right && top < bottom && front < back {
-        Some(([left, top, front], [right.wrapping_sub(left), bottom.wrapping_sub(top), back.wrapping_sub(front)]))
-    } else {
-        None
-    }
-}
-
-/// 範囲 `region` が寸法 `size` の中にあり、単位の境に揃うか (右と下の端は、寸法の端でも良い)。
-///
-/// # 契約
-/// - 後: どの辺も寸法を超えず、先頭が単位の倍数で、終わりが単位の倍数か寸法の端なら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 寸法はどの値でも (あふれは偽)
-fn inside((from, extent): Region, size: [u32; 3], block: Block) -> bool {
-    let [_, _, deep] = size;
-    let [wide, high] = block.edges();
-    let steps = [wide, high, 1];
-    let fits = from.iter().zip(extent).zip(size.iter().zip(steps)).all(|((from, extent), (size, step))| {
-        // 単位より小さい段は単位の区画で数える。
-        let whole = size.next_multiple_of(step);
-        from.checked_add(extent).is_some_and(|end| end <= whole && (end.is_multiple_of(step) || end == *size)) && from.is_multiple_of(step)
-    });
-    fits && deep > 0
-}
-
-/// 旗 D3D11_COPY_NO_OVERWRITE。
-const NO_OVERWRITE: u32 = 1;
-/// 旗 D3D11_COPY_DISCARD。
-const DISCARD: u32 = 2;
-/// 旗 D3D11_COPY_TILEABLE。
-const TILEABLE: u32 = 4;
-
-/// CopySubresourceRegion1 が旗 `flags` を受けるか。
-///
-/// # 契約
-/// - 後: NO_OVERWRITE と DISCARD の両方でなく、TILEABLE の他の旗も無ければ真 @test(sake::guests d3d11copies::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-const fn copies(flags: u32) -> bool {
-    flags & !(NO_OVERWRITE | DISCARD | TILEABLE) == 0 && flags & (NO_OVERWRITE | DISCARD) != NO_OVERWRITE | DISCARD
-}
-
-/// UpdateSubresource1 が旗 `flags` を受けるか。
-///
-/// # 契約
-/// - 後: 旗が無いか、NO_OVERWRITE か DISCARD の一つだけなら真 @test(sake::guests d3d11copies::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-const fn updates(flags: u32) -> bool {
-    matches!(flags, 0 | NO_OVERWRITE | DISCARD)
-}
-
-/// 定数のバッファの、箱の範囲 `region` を旗 `flags` で書き換えられるか。
-///
-/// # 契約
-/// - 後: 旗があり、箱の両端が定数一つ (16 バイト) の境に揃うなら真 @test(sake::guests d3d11copies::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲と旗はどの値でも (全ての語で定まる)
-const fn constants(([left, _, _], [width, _, _]): Region, flags: u32) -> bool {
-    flags != 0 && left.is_multiple_of(16) && width.is_multiple_of(16)
-}
-
-/// 範囲の一行のバイト数・行の数・面の数。
-fn rows(unit: Unit, [width, height, depth]: [u32; 3]) -> Option<(u32, u32, u32)> {
-    Some((unit.across(width).checked_mul(unit.bytes)?, unit.down(height), depth))
-}
 
 /// ゲストの `memory` から、行の歩幅 `row`・面の歩幅 `slice` で寸法 `size` の画素を、詰めた行の並びに読む。
 ///
@@ -112,33 +35,11 @@ pub(super) fn gather(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, unit: Unit,
     let (len, high, deep) = rows(unit, size).ok_or_else(bad)?;
     let len = usize::try_from(len).map_err(|_| bad())?;
     let mut all = Vec::new();
-    for z in 0..deep {
-        for y in 0..high {
-            let place = z.checked_mul(slice).zip(y.checked_mul(row)).and_then(|(z, y)| memory.checked_add(z)?.checked_add(y)).ok_or_else(bad)?;
-            let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(place), len).or_unsupported(api, D3d11Case::BadPointer)?;
-            all.extend_from_slice(&bytes);
-        }
+    for place in starts(memory, (row, slice), (high, deep)).ok_or_else(bad)? {
+        let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(place), len).or_unsupported(api, D3d11Case::BadPointer)?;
+        all.extend_from_slice(&bytes);
     }
     Ok(all)
-}
-
-/// 番 `part` の中の範囲の、行ごとの位置と長さ。
-fn lines(unit: Unit, part: Part, (from, extent): Region) -> Result<(Vec<u32>, u32), End> {
-    let outside = || state("資源の範囲の位置");
-    let [x, y, z] = from;
-    let (len, high, deep) = rows(unit, extent).ok_or_else(outside)?;
-    let (first, top) = (unit.across(x).checked_mul(unit.bytes).ok_or_else(outside)?, unit.down(y));
-    let mut starts = Vec::new();
-    for plane in 0..deep {
-        for line in 0..high {
-            let start = z.checked_add(plane).and_then(|z| z.checked_mul(part.level.slice))
-                .and_then(|z| part.offset.checked_add(z))
-                .zip(top.checked_add(line).and_then(|y| y.checked_mul(part.level.row)))
-                .and_then(|(z, y)| z.checked_add(y)?.checked_add(first));
-            starts.push(start.ok_or_else(outside)?);
-        }
-    }
-    Ok((starts, len))
 }
 
 /// 資源 `id` の番 `part` の範囲を、詰めた行の並びに読む。
@@ -153,7 +54,7 @@ fn lines(unit: Unit, part: Part, (from, extent): Region) -> Result<(Vec<u32>, u3
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Part, Region) -> Result<Vec<u8>, End>)]
 fn extract(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: Region) -> Result<Vec<u8>, End> {
-    let (starts, len) = lines(ctx.dll().resource_of(id)?.unit, part, region)?;
+    let (starts, len) = lines(ctx.dll().resource_of(id)?.unit, part, region).ok_or(state("資源の範囲の位置"))?;
     let mut all = Vec::new();
     for start in starts {
         all.extend_from_slice(&store::read(ctx, id, start, len)?);
@@ -173,7 +74,7 @@ fn extract(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: Region) -> R
 /// 篩型で絞らない: 位置はどの値でも (中身の外は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Part, Region, &[u8]) -> Result<(), End>)]
 pub(super) fn scatter(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, part: Part, region: Region, bytes: &[u8]) -> Result<(), End> {
-    let (starts, len) = lines(ctx.dll().resource_of(id)?.unit, part, region)?;
+    let (starts, len) = lines(ctx.dll().resource_of(id)?.unit, part, region).ok_or(state("資源の範囲の位置"))?;
     let len = usize::try_from(len).map_err(|_| state("資源の行の長さ"))?;
     for (start, row) in starts.into_iter().zip(bytes.chunks(len.max(1))) {
         store::write(ctx, id, start, row)?;
@@ -214,7 +115,7 @@ fn update(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, resource, sub, 
     if found.usage != Usage::Default || found.samples != 1 {
         return Err(unsupported(api, D3d11Case::UpdateTarget));
     }
-    let boxed = found.bind & super::resource::BIND_CONSTANT != 0 && corners.get() != 0;
+    let boxed = found.bind & sake_d3d11_core::resource::BIND_CONSTANT != 0 && corners.get() != 0;
     let unit = found.unit;
     let Some(part) = found.part(sub.0).filter(|_| updates(flags)) else {
         return Ok(Reply::Return(0));
@@ -259,14 +160,6 @@ pub(super) fn update_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, s
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, Va, Va, DataLength, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn update_subresource1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, sub, corners, data, row, slice, flags): (ComObject, ComObject, Index, Va, Va, DataLength, DataLength, Flags)) -> Result<Reply, End> {
     update(ctx, "ID3D11DeviceContext1::UpdateSubresource1", (this, resource, sub, corners), (data, row, slice), flags.0)
-}
-
-/// 二つの資源の画素を写せるか (同じ次元で、同じ仲間の形)。
-///
-/// # 契約
-/// - 後: 次元と仲間が同じなら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
-fn alike(to: &Resource, from: &Resource) -> bool {
-    to.shape == from.shape && family(to.format) == family(from.format)
 }
 
 /// 文脈 `this` の写す命令の、写し先と写し元。
@@ -352,9 +245,7 @@ pub(super) fn copy_subresource_region1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, t
 pub(super) fn copy_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, from): (ComObject, ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::CopyResource";
     let [(to, target), (from, source)] = ends(ctx.dll(), API, (this.0, to.0, from.0))?;
-    let sizes = |resource: &Resource| resource.levels.iter().map(|level| level.size).collect::<Vec<_>>();
-    let same = alike(target, source) && target.array == source.array && target.samples == source.samples && sizes(target) == sizes(source);
-    if !same || to == from {
+    if !twins(target, source) || to == from {
         return Ok(Reply::Return(0));
     }
     for sub in 0..target.subs() {

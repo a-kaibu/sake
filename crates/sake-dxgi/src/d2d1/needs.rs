@@ -3,11 +3,13 @@
 
 use super::D2d1;
 use sake::end::End;
+use sake::host::Shown;
 use sake::win::Reply;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use crate::d2d1::cases::D2d1Case;
-use crate::d3d11::resource::{Resource, Shape, Usage};
+use crate::d3d11::resource::Resource;
+use sake_d3d11_core::resource::{Shape, Usage};
 use crate::d3d11::{create::back_buffer, store};
 use crate::d2d1::surface::SURFACE_REFS;
 use crate::dxgi::object::place;
@@ -48,7 +50,7 @@ pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 見えていれば面は `pixels`。見えていなければ何も変わらない @test(sake::guests d2dpaint::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を書き換えた後でホストへ見せる途中で止まる
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Vec<u8>) -> Result<(), End>)]
@@ -57,10 +59,7 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec
         return Ok(());
     }
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.draw_over(env, Hwnd(hwnd), |surface| {
-        *surface = pixels;
-        Ok(())
-    })
+    desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Pixels(pixels))
 }
 
 /// Direct2D と分け合える Direct3D 11 の装置 `device` の番号 (dxgi のオブジェクトの表)。
@@ -129,9 +128,9 @@ pub(super) struct Surface {
 /// IDXGISurface のポインタ `surface` の資源。`source` は Direct2D の装置の元の Direct3D 11 の装置。
 ///
 /// # 契約
-/// - 拒む: 資源の IDXGISurface でないポインタ、鎖の裏の面、`source` でない装置の面、1 段 1 枚で標本 1 つの DEFAULT の
+/// - 拒む: 資源の IDXGISurface でないポインタ、`source` でない装置の面、1 段 1 枚で標本 1 つの DEFAULT の
 ///   CPU の触れない 2D のテクスチャでない資源は `End`
-/// - 後: 資源の番号と大きさと形式と結び付け @test(sake::guests d2dsurface::the_default_host_matches_windows)
+/// - 後: 資源の番号と大きさと形式と結び付け。鎖の裏の面も他の面と同じ @test(sake::guests d2dsurface::the_default_host_matches_windows) @test(sake::guests d2dchain::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
@@ -145,9 +144,6 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: C
         return Err(unsupported(api, D2d1Case::NotSurface));
     }
     let resource = dxgi.resource(api, surface.0)?.1;
-    if matches!(dxgi.object(dxgi.parent(id)?)?.kind, Kind::SwapChain(_)) {
-        return Err(unsupported(api, D2d1Case::ChainSurface));
-    }
     if source != Some(dxgi.device_of(id)?) {
         return Err(unsupported(api, D2d1Case::ForeignSurface));
     }
