@@ -5,9 +5,9 @@ mod fileversion;
 mod needs;
 mod otherfile;
 
-use crate::win::ctx::DllState as _;
-use crate::win::leaf::{Reads, enter};
-use crate::win::state;
+use sake::win::ctx::DllState as _;
+use sake::win::leaf::{Reads, enter};
+use sake::win::state;
 
 /// 読み込み中のファイルの版の情報の問い合わせ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,7 +25,7 @@ pub struct Version {
     reads: std::collections::BTreeMap<kome::IoId, VersionRead>,
 }
 
-crate::win::leaf::leaf!(Version, Version, reads READS);
+sake::win::leaf::leaf!(Version, Version, reads READS);
 
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {
@@ -37,9 +37,9 @@ const READS: Reads = Reads {
     },
 };
 
-/// この DLL の関数の表。win/version/ の下の `static APIS` を全て並べる。
-static TABLES: [&[crate::win::api::Api]; 1] = [
+/// この DLL の関数の表。src/version/ の下の `static APIS` を全て並べる。
+static TABLES: [&[sake::win::api::Api]; 1] = [
     &fileversion::APIS,
 ];
 
-impl crate::win::ctx::SetsLastError for Version {}
+impl sake::win::ctx::SetsLastError for Version {}

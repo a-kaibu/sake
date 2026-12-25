@@ -15,15 +15,15 @@ mod proofs;
 
 use kome::ThreadId;
 
-use crate::win::args::{Himc};
-use crate::end::End;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Imm32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::imm32::Imm32;
-use crate::win::user32::Hwnd;
-use crate::win::Reply;
+use sake::win::args::{Himc};
+use sake::end::End;
+use sake::win::api::{Api, api, unsupported};
+use crate::imm32::cases::Imm32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use crate::imm32::Imm32;
+use sake::win::user32::Hwnd;
+use sake::win::Reply;
 
 /// 入力文脈の関数。
 pub static APIS: [Api; 3] = [

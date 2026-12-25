@@ -1,6 +1,6 @@
 //! wtsapi32 の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// wtsapi32 の、扱わない使い方。
     Wtsapi32Case {
         OtherThreadsWindow = "他のスレッドのウィンドウ",

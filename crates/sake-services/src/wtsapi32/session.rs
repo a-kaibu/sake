@@ -11,15 +11,15 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::args::{Flags};
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::cases::Wtsapi32Case;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::user32::Hwnd;
-use crate::win::wtsapi32::Wtsapi32;
+use sake::win::args::{Flags};
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::wtsapi32::cases::Wtsapi32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::user32::Hwnd;
+use crate::wtsapi32::Wtsapi32;
 
 /// セッションの通知の登録の関数。
 pub static APIS: [Api; 2] = [

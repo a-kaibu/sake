@@ -146,7 +146,8 @@ impl Windows {
     }
 
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
-    pub(in crate::win) fn exe_file_name(&self) -> &str {
+    #[must_use]
+    pub fn exe_file_name(&self) -> &str {
         self.own.kernel32.process_text.exe_file_name()
     }
 

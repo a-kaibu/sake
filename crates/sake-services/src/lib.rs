@@ -12,4 +12,6 @@ pub mod mpr;
 pub mod psapi;
 pub mod rpcrt4;
 pub mod sfc;
+pub mod version;
 pub mod winhttp;
+pub mod wtsapi32;

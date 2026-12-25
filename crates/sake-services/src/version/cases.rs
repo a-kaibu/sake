@@ -1,6 +1,6 @@
 //! version の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// version の、扱わない使い方。
     VersionCase {
         BrokenVersionInfo = "壊れた版の情報",

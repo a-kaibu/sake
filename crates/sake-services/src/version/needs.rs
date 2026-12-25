@@ -1,9 +1,9 @@
 //! version が他の DLL とプロセス全体に頼むこと。version の処理の関数がプロセスの核の外へ手を伸ばすのは、
 //! ここの関数を通すときだけ。
 
-use crate::end::End;
-use crate::win::ctx::Ctx;
-use crate::win::kernel32::folders::{Chars, Named};
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::kernel32::folders::{Chars, Named};
 
 use super::Version;
 
@@ -20,7 +20,7 @@ use super::Version;
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, chars)
+    sake::win::kernel32::folders::read_path_in(&mut Ctx::new(win, env, at), api, name, chars)
 }
 
 /// kernel32 の覚えている実行ファイルのファイルの名前 (パスの最後の部分)。
@@ -43,5 +43,5 @@ pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {
 #[flux_rs::spec(fn(&mut Ctx<Version>))]
 pub(super) const fn names_compared(ctx: &mut Ctx<'_, '_, Version>) {
     let (win, _) = ctx.whole();
-    win.own.shell32.lookups.names_compared();
+    win.version_names_compared();
 }
