@@ -58,6 +58,42 @@ impl<A> Selection<A> {
     }
 }
 
+impl<A: PartialEq> Selection<A> {
+    /// 直接の分岐でたどれるブロックの先頭 (検査して戻る継続先の他)。継続先へ移る道を書かない module のためのもの。
+    pub(crate) fn direct_starts(self) -> Vec<A> {
+        let Selection { mut starts, continuation } = self;
+        starts.retain(|start| continuation.as_ref().is_none_or(|plan| plan.target != *start));
+        starts
+    }
+}
+
+/// [`chosen`] の領域のうち、入口を回るループのブロックの先頭: 入口と、直接の分岐で入口へ戻れるもの。
+///
+/// 戻らないブロックまで一つの module にすると、入口ごとに同じ命令を何度も翻訳する。出口は領域のどれかのブロックが変える欄の全てを
+/// 書くので、ループの外へ出る所も遅くなる。
+///
+/// # 契約
+/// - 後: 先頭はアドレスの順に並び、`entry` から始まる。どれも領域の中の分岐で `entry` へ戻れる @test(a_wide_loop_of_many_blocks_is_one_module) @test(a_wide_region_leaves_out_blocks_off_the_loop)
+pub(crate) fn loop_starts<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, mut outline: F) -> Vec<A> {
+    let mut seen: Vec<Outline<A>> = Vec::new();
+    let starts = chosen::<A, P, _>(entry, gate, |at| {
+        let part = outline(at)?;
+        seen.push(part);
+        Some(part)
+    })
+    .direct_starts();
+    let mut back = vec![entry];
+    // 一回で一つ以上増えなければ、もう戻れるブロックは無い。
+    for _ in 0..starts.len() {
+        for part in &seen {
+            if starts.contains(&part.start) && !back.contains(&part.start) && part.targets().any(|target| back.contains(&target)) {
+                back.push(part.start);
+            }
+        }
+    }
+    starts.into_iter().filter(|start| back.contains(start)).collect()
+}
+
 /// 32 ビットの、入口 `eip` の領域。引数は [`sake_ssa::lift::lift`] と同じ。
 ///
 /// # 契約
@@ -72,9 +108,7 @@ pub(crate) fn selection<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty
 
 /// [`selection`] のブロックのうち、直接の分岐でたどれるものの先頭 (検査した継続先の他)。
 pub fn starts<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> Vec<u32> {
-    let Selection { mut starts, continuation } = selection(bus, eip, gate, empty, limit);
-    starts.retain(|start| continuation.as_ref().is_none_or(|plan| plan.target != *start));
-    starts
+    selection(bus, eip, gate, empty, limit).direct_starts()
 }
 
 /// 入口 `entry` の領域のブロックの先頭と、検査した継続先。`outline` は番地からのブロックの外形で、領域に入れられないブロックなら `None`。
