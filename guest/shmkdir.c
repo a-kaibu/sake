@@ -99,11 +99,11 @@ void entry(void) {
     static const char *const NAMES[] = {
         "sf\\a\\b\\c", "sf\\a\\b\\c", "sf\\a\\b", "sf\\file", "sf\\file\\under", "sf\\file\\under\\deeper", "sf\\trail\\",
         "sf\\bad*name", "sf\\made\\bad*name\\x", "sf\\dots\\..\\up", "sf\\double\\\\\\slash",
-        "sf/forward/slash",
+        "sf/forward/slash", "sf/slashed", "sf\\a/b2", "sf\\m\\..\\n\\o",
     };
     static const char *const MADE[] = {
         "sf\\a\\b\\c", "sf\\trail", "sf\\made", "sf\\dots", "sf\\up", "sf\\double\\slash",
-        "sf\\forward\\slash",
+        "sf\\forward\\slash", "sf\\slashed", "sf\\a\\b2", "sf\\m", "sf\\n\\o",
     };
     static const DWORD LENGTHS[] = {200, 247, 248, 255, 259};
     static char long_name[600];
@@ -129,7 +129,12 @@ void entry(void) {
     put("\r\n");
     make("relative", "sf\\relative");
     make("dot relative", ".\\sf\\relative");
-    make("drive relative", "C:sf\\relative");
+    {
+        /* 今のドライブの今のディレクトリからの名前 (ドライブごとの今のディレクトリは、ドライブを変えると分からない)。 */
+        static char drive[] = "?:sf\\relative";
+        drive[0] = here[0];
+        make("drive relative", drive);
+    }
     make("rooted", full("sf\\rooted\\x") + 2);
     make("empty", "");
     make("null", NULL);
@@ -148,6 +153,10 @@ void entry(void) {
         SetLastError(MARK);
         answer(" a", (DWORD)SHCreateDirectoryExA(NULL, long_name, NULL));
         put(GetFileAttributesA(long_name) == 0xFFFFFFFFu ? " made=0" : " made=1");
+        while (long_name[--at] != '\\') {
+        }
+        long_name[at] = 0;
+        put(GetFileAttributesA(long_name) == 0xFFFFFFFFu ? " above=0" : " above=1");
         put("\r\n");
     }
     {

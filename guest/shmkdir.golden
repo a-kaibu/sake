@@ -10,8 +10,11 @@ make [sf\bad*name] a=0x0000007b error=0x0000007b w=0x0000007b error=0x0000007b p
 make [sf\made\bad*name\x] a=0x0000007b error=0x0000007b w=0x0000007b error=0x0000007b plain=0x0000007b error=0x0000007b
 make [sf\dots\..\up] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b7 plain=0x000000b7 error=0x000000b7
 make [sf\double\\\slash] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b7 plain=0x000000b7 error=0x000000b7
-make [sf/forward/slash] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b7 plain=0x000000b7 error=0x000000b7
-there sf\a\b\c:d sf\trail:d sf\made:- sf\dots:- sf\up:d sf\double\slash:d sf\forward\slash:d
+make [sf/forward/slash] a=0x00000003 error=0x00000003 w=0x00000003 error=0x00000003 plain=0x00000003 error=0x00000003
+make [sf/slashed] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b7 plain=0x000000b7 error=0x000000b7
+make [sf\a/b2] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b7 plain=0x000000b7 error=0x000000b7
+make [sf\m\..\n\o] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b7 plain=0x000000b7 error=0x000000b7
+there sf\a\b\c:d sf\trail:d sf\made:d sf\dots:- sf\up:d sf\double\slash:d sf\forward\slash:- sf\slashed:d sf\a\b2:d sf\m:- sf\n\o:d
 security=0x00000000 error=0x00000000 sf\secured\x:d
 make [relative] a=0x000000a1 error=0x000000a1 w=0x000000a1 error=0x000000a1 plain=0x000000a1 error=0x000000a1
 make [dot relative] a=0x000000a1 error=0x000000a1 w=0x000000a1 error=0x000000a1 plain=0x000000a1 error=0x000000a1
@@ -19,10 +22,10 @@ make [drive relative] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b
 make [rooted] a=0x00000000 error=0x00000000 w=0x000000b7 error=0x000000b7 plain=0x000000b7 error=0x000000b7
 make [empty] a=0x000000a1 error=0x000000a1 w=0x000000a1 error=0x000000a1 plain=0x000000a1 error=0x000000a1
 make [null] a=0x000000a1 error=0x000000a1 w=0x000000a1 error=0x000000a1 plain=0x000000a1 error=0x000000a1
-length=0x000000c8 a=0x00000000 error=0x00000000 made=1
-length=0x000000f7 a=0x00000000 error=0x00000000 made=1
-length=0x000000f8 a=0x00000000 error=0x00000000 made=1
-length=0x000000ff a=0x00000000 error=0x00000000 made=1
-length=0x00000103 a=0x00000000 error=0x00000000 made=1
+length=0x000000c8 a=0x00000000 error=0x00000000 made=1 above=1
+length=0x000000f7 a=0x00000000 error=0x00000000 made=1 above=1
+length=0x000000f8 a=0x000000ce error=0x000000ce made=0 above=1
+length=0x000000ff a=0x000000ce error=0x000000ce made=0 above=0
+length=0x00000103 a=0x000000ce error=0x000000ce made=0 above=0
 there sf\relative:d sf\rooted\x:d
 shmkdir: end
