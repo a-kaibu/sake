@@ -6,6 +6,7 @@ use crate::win::division::floor_div;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+use crate::win::gdi32::dash::Phase;
 
 /// 28.4 固定小数点の化粧線の画素。線が画素の菱形を横切るとき灯し、終点の菱形では灯さない。
 /// 並びは `a` から `b` への向き。
@@ -85,17 +86,11 @@ fn giq_crossed(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
     Ok(out)
 }
 
-/// GDI の PolyBezier・PolyBezierTo の共通部。3 点ごとに区間を進め、分けた折れ線を一つの描画としてなぞる。
+/// GDI の PolyBezier・PolyBezierTo の共通部。最初の点から 3 点ごとに区間を進め、分けた折れ線を一つの描画としてなぞる。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &[(i64, i64)], Phase) -> Result<(), End>)]
 pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), spots: &[(i64, i64)], phase: Phase) -> Result<(), End> {
     let mut iter = spots.iter();
-    let mut cur = match phase {
-        Phase::Onward => {
-            let start = target.dc.attributes.position;
-            target.dc.shift(api)?.point(start[0], start[1])
-        }
-        Phase::Afresh => *iter.next().ok_or(state("点の列"))?,
-    };
+    let mut cur = *iter.next().ok_or(state("点の列"))?;
     let Some(pen) = pen_frame(ctx, api, target)? else { return Ok(()) };
     let mut line = Vec::new();
     while let (Some(&c1), Some(&c2), Some(&end)) = (iter.next(), iter.next(), iter.next()) {
@@ -140,7 +135,9 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let spots = read_points(ctx, API, &target, points.get(), count.0)?;
+    let [x, y] = target.dc.attributes.position;
+    let mut spots = vec![target.dc.shift(API)?.point(x, y)];
+    spots.extend(read_points(ctx, API, &target, points.get(), count.0)?);
     draw_bezier(ctx, API, (dc.0, &target), &spots, Phase::Onward)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
     let used = count.0.checked_div(3).unwrap_or(0).saturating_mul(3);

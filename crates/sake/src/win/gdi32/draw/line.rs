@@ -8,6 +8,7 @@ use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::gdi32::dash::{Phase, dash_lit, dash_pattern};
 use crate::win::gdi32::{Gdi, OPAQUE};
 
 /// 図形の枠を引く、太さ 1 のペン。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
@@ -117,34 +118,6 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
     Ok(spots)
 }
 
-
-/// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
-pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
-    match style {
-        1 => &[18, 6],
-        2 => &[3, 3],
-        3 => &[9, 6, 3, 6],
-        4 => &[9, 3, 3, 3, 3, 3],
-        8 => &[1, 1],
-        _ => &[],
-    }
-}
-
-/// 破線の位相 `phase` (進んだ画素数) で画素が灯くか。点灯と消灯の帯を繰り返す。
-pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
-    let period: u32 = pattern.iter().sum();
-    if period == 0 {
-        return true;
-    }
-    let mut rest = phase.checked_rem(period).unwrap_or(0);
-    for (index, run) in pattern.iter().enumerate() {
-        if rest < *run {
-            return index % 2 == 0;
-        }
-        rest = rest.saturating_sub(*run);
-    }
-    true
-}
 
 /// 太いペンの幅とキャップとジョイン。細い化粧ペンなら `None`。
 pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End> {
@@ -273,32 +246,19 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     Ok(())
 }
 
-/// 破線の位相 (進んだ画素の数) を、一つの描画がどこから数えるか。
-#[derive(Clone, Copy)]
-pub(super) enum Phase {
-    /// 0 から数え直す: Polyline・PolyBezier と図形。
-    Afresh,
-    /// DC が持つ所から続ける: LineTo・PolylineTo・PolyBezierTo。
-    Onward,
-}
-
 /// 一つの描画の画素の並びを、太さ 1 のペンの線の種類で書く。
 ///
 /// # 契約
 /// - 前: `spots` は描画の全ての画素を引く順に並べたもの (面の外の画素も含む)、`target` は DC `dc` の描く先
 /// - 拒む: 背景の色を決められないか、画素を読み書きできなければ `End`
-/// - 後: 灯る画素をペンの色で、消える画素を背景が OPAQUE で CreatePen のペンのときだけ背景の色で書く。DC の位相は `phase` の始まりから画素の数だけ進む。PS_NULL なら何も書かない @test(sake::guests gdidash::the_default_host_matches_windows)
+/// - 後: 灯る画素をペンの色で、消える画素を背景が OPAQUE で CreatePen のペンのときだけ背景の色で書く。DC の位相は `phase` に従って画素の数だけ進む。PS_NULL なら何も書かない @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
 ///
 /// 篩型で絞らない: ハンドルと画素はどの値でも (描く先は呼び出し側が確かめた)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
 pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
-    let start = match phase {
-        Phase::Afresh => 0,
-        Phase::Onward => target.dc.attributes.dash,
-    };
-    let steps = if pen.style == 5 { 0 } else { u32::clamped(spots.len()) };
+    let start = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
     if pen.style != 5 {
         let pattern = dash_pattern(pen.style);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
@@ -314,9 +274,6 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target)
                 paint_pixel(ctx, target, x, y, color)?;
             }
         }
-    }
-    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
-        current.attributes.dash = start.wrapping_add(steps);
     }
     Ok(())
 }

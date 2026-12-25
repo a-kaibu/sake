@@ -7,28 +7,38 @@ use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
-
-/// 多角形の走査線の塗り。全ての loop の辺を X11 型の整数走査で進め、偶奇 (ALTERNATE) か
-/// 向きの数 (WINDING) で対にして、間を左端を含み右端を含まず塗る。
-///
-/// # 契約
-/// - 前: `loops` の頂点は装置の座標
-/// - 拒む: `paint` の拒むものは `End`
-/// - 後: 測った規則で loop を塗る @test(sake::guests gdipoly::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `paint` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], bool, &Pattern) -> Result<(), End>)]
-pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern) -> Result<(), End> {
-    let rows = raster::rows(loops, winding, 0..i64::from(target.pixels.layout().height()));
-    fill_fixed_rows_pattern(ctx, target, &rows, pat)
-}
+use crate::win::gdi32::dash::Phase;
 
 /// 最初の頂点から閉じる辺まで、loop の辺の画素を順に並べたもの。
 fn loop_spots(verts: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
     let closed: Vec<(i64, i64)> = verts.iter().chain(verts.first()).copied().collect();
     path_spots(&closed)
+}
+
+/// loop の中を選んだブラシで一度に塗り、それぞれの辺を選んだペンで引く。
+///
+/// # 契約
+/// - 前: `loops` の頂点は装置の座標、`target` は DC `dc` の描く先
+/// - 拒む: `pen_frame`・`pattern`・`stroke` の拒むものは `End`
+/// - 後: 中空のブラシなら塗らず、PS_NULL なら辺を引かない。辺の破線は loop ごとに位相 0 から始まる @test(sake::guests gdipoly::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &[Vec<(i64, i64)>]) -> Result<(), End>)]
+fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), loops: &[Vec<(i64, i64)>]) -> Result<(), End> {
+    let frame = pen_frame(ctx, api, target)?;
+    let brush = selected_brush(ctx, &target.dc)?;
+    if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
+        let rows = raster::rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+        fill_fixed_rows_pattern(ctx, target, &rows, &pat)?;
+    }
+    if let Some(pen) = frame {
+        for verts in loops {
+            stroke(ctx, api, (dc, target), &pen, Phase::Afresh, &loop_spots(verts)?)?;
+        }
+    }
+    Ok(())
 }
 
 /// GDI の Polygon: 多角形の中をブラシで塗り、辺をペンで引く。
@@ -40,25 +50,14 @@ fn loop_spots(verts: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "Polygon";
-    if dc.0 == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    if count.0 < 2 {
+    if dc.0 == 0 || count.0 < 2 {
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc.0)?;
     // 頂点を読んで装置の座標にする。
     // 読めない点の列はエラーを変えずに FALSE (guest/gdibadptr.golden の poly)。
     let Some(verts) = read_readable_points(ctx, API, &target, points.get(), count.0)? else { return Ok(Reply::Return(FALSE)) };
-    let frame = pen_frame(ctx, API, &target)?;
-    let brush = selected_brush(ctx, &target.dc)?;
-    let winding = target.dc.attributes.polyfill == 2;
-    if let Some(pat) = pattern(ctx.dll(), API, brush, &target)? {
-        scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat)?;
-    }
-    if let Some(pen) = frame {
-        stroke(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &loop_spots(&verts)?)?;
-    }
+    draw_loops(ctx, API, (dc.0, &target), &[verts])?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -75,10 +74,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Number)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (Hdc, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "PolyPolygon";
-    if dc.0 == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    if npoly.0 < 1 {
+    if dc.0 == 0 || npoly.0 < 1 {
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc.0)?;
@@ -104,16 +100,6 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let frame = pen_frame(ctx, API, &target)?;
-    let brush = selected_brush(ctx, &target.dc)?;
-    let winding = target.dc.attributes.polyfill == 2;
-    if let Some(pat) = pattern(ctx.dll(), API, brush, &target)? {
-        scan_fill(ctx, &target, &loops, winding, &pat)?;
-    }
-    if let Some(pen) = frame {
-        for verts in &loops {
-            stroke(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &loop_spots(verts)?)?;
-        }
-    }
+    draw_loops(ctx, API, (dc.0, &target), &loops)?;
     Ok(Reply::Return(TRUE))
 }

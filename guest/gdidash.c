@@ -49,7 +49,7 @@ static HBITMAP dib32(LONG width, LONG height, BYTE **out) {
     return CreateDIBSection(NULL, &info, 0, (void **)out, NULL, 0);
 }
 
-/* 面の画素を x/. で写す。64x64 の面で、行は下から上 (DIB の並び)。 */
+/* 面の画素を、白なら . 、黒なら x 、他の色なら o で写す。64x64 の面で、行は下から上 (DIB の並び)。 */
 static void dump(DWORD *dp, int x0, int y0, int x1, int y1, const char *tag) {
     int x;
     int y;
@@ -59,7 +59,8 @@ static void dump(DWORD *dp, int x0, int y0, int x1, int y1, const char *tag) {
         put_hex((DWORD)y);
         put(" ");
         for (x = x0; x <= x1; x++) {
-            put(dp[(63 - y) * 64 + x] != 0x00FFFFFFu ? "x" : ".");
+            DWORD at = dp[(63 - y) * 64 + x];
+            put(at == 0x00FFFFFFu ? "." : at == 0 ? "x" : "o");
         }
         put("\r\n");
     }
@@ -77,6 +78,14 @@ static void lead(HDC dc, DWORD *dp) {
     clear(dp);
     MoveToEx(dc, 2, 2, NULL);
     LineTo(dc, 6, 2);
+}
+
+/* 面を消し、位置を (6,2) へ動かしただけにする。 */
+static void moved(HDC dc, DWORD *dp) {
+    clear(dp);
+    MoveToEx(dc, 2, 2, NULL);
+    LineTo(dc, 6, 2);
+    MoveToEx(dc, 6, 2, NULL);
 }
 
 /* 直前の描画が残した位相を、続きの 48 画素の線で写す。 */
@@ -140,6 +149,58 @@ static void shapes(HDC dc, DWORD *dp) {
     lead(dc, dp);
     PolyBezierTo(dc, curve + 2, 3);
     dump(dp, 4, 2, 60, 40, "bezierto.px");
+}
+
+/* 位置を動かした直後の図形が残した位相。 */
+static void after_move(HDC dc, DWORD *dp) {
+    static LONG quad[8] = {4, 20, 30, 20, 30, 40, 8, 40};
+    static LONG curve[8] = {4, 40, 20, 10, 40, 60, 60, 20};
+    static DWORD lines[1] = {4};
+    static int loops[1] = {4};
+    moved(dc, dp);
+    Rectangle(dc, 4, 20, 30, 31);
+    follow(dc, dp, "moved.rect");
+    moved(dc, dp);
+    Rectangle(dc, 4, 20, 30, 31);
+    Rectangle(dc, 4, 20, 14, 25);
+    follow(dc, dp, "moved.rects");
+    moved(dc, dp);
+    Rectangle(dc, 4, 20, 30, 31);
+    Ellipse(dc, 4, 20, 50, 45);
+    follow(dc, dp, "moved.rectellipse");
+    moved(dc, dp);
+    Polyline(dc, quad, 4);
+    follow(dc, dp, "moved.polyline");
+    moved(dc, dp);
+    Polygon(dc, quad, 4);
+    follow(dc, dp, "moved.polygon");
+    moved(dc, dp);
+    PolyPolyline(dc, quad, lines, 1);
+    follow(dc, dp, "moved.polypolyline");
+    moved(dc, dp);
+    PolyPolygon(dc, quad, loops, 1);
+    follow(dc, dp, "moved.polypolygon");
+    moved(dc, dp);
+    Ellipse(dc, 4, 20, 50, 45);
+    follow(dc, dp, "moved.ellipse");
+    moved(dc, dp);
+    RoundRect(dc, 4, 20, 50, 45, 14, 10);
+    follow(dc, dp, "moved.round");
+    moved(dc, dp);
+    RoundRect(dc, 4, 20, 30, 31, 0, 0);
+    follow(dc, dp, "moved.roundflat");
+    moved(dc, dp);
+    Arc(dc, 4, 20, 50, 45, 50, 20, 4, 30);
+    follow(dc, dp, "moved.arc");
+    moved(dc, dp);
+    Chord(dc, 4, 20, 50, 45, 50, 20, 4, 30);
+    follow(dc, dp, "moved.chord");
+    moved(dc, dp);
+    Pie(dc, 4, 20, 50, 45, 50, 20, 4, 30);
+    follow(dc, dp, "moved.pie");
+    moved(dc, dp);
+    PolyBezier(dc, curve, 4);
+    follow(dc, dp, "moved.bezier");
 }
 
 void entry(void) {
@@ -291,14 +352,29 @@ void entry(void) {
     {
         HGDIOBJ filled = SelectObject(dc, GetStockObject(5)); /* NULL_BRUSH */
         shapes(dc, dp);
+        after_move(dc, dp);
         SelectObject(dc, filled);
         shapes(dc, dp);
+        after_move(dc, dp);
     }
 
     /* ペンを選び直した後、PS_NULL の描画の後、SaveDC と RestoreDC の後の位相。 */
     lead(dc, dp);
     SelectObject(dc, CreatePen(1, 1, 0));
-    follow(dc, dp, "reselect");
+    follow(dc, dp, "otherpen");
+    SelectObject(dc, pen);
+    lead(dc, dp);
+    SelectObject(dc, pen);
+    follow(dc, dp, "samepen");
+    lead(dc, dp);
+    SelectObject(dc, CreatePen(1, 1, 0));
+    SelectObject(dc, pen);
+    follow(dc, dp, "backpen");
+    lead(dc, dp);
+    SelectObject(dc, CreatePen(1, 1, 0));
+    Rectangle(dc, 4, 20, 30, 31);
+    follow(dc, dp, "otherpen.rect");
+    SelectObject(dc, pen);
     lead(dc, dp);
     SelectObject(dc, GetStockObject(8)); /* NULL_PEN */
     LineTo(dc, 13, 2);
@@ -319,6 +395,18 @@ void entry(void) {
     LineTo(dc, 13, 2);
     RestoreDC(dc, -1);
     follow(dc, dp, "restore");
+    lead(dc, dp);
+    SaveDC(dc);
+    SelectObject(dc, CreatePen(2, 1, 0));
+    LineTo(dc, 13, 2);
+    RestoreDC(dc, -1);
+    follow(dc, dp, "restorepen");
+    clear(dp);
+    MoveToEx(dc, 6, 2, NULL);
+    SaveDC(dc);
+    Ellipse(dc, 4, 20, 50, 45);
+    RestoreDC(dc, -1);
+    follow(dc, dp, "restoremoved");
 
     /* 背景が OPAQUE なら、図形の枠の消灯の画素も背景の色。 */
     SetBkMode(dc, 2);

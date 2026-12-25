@@ -5,6 +5,7 @@ use super::*;
 use crate::win::gdi32::mapping::{Lay, Shift};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+use crate::win::gdi32::dash::Phase;
 
 /// DC `dc` の描く先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何も描かず TRUE が図形の答え。
 fn boxed(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&Ctx<'_, '_, Gdi>, &Target) -> Result<Lay, End>) -> Result<Result<(Target, Area), Reply>, End> {
@@ -49,7 +50,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         let right_edge = r.saturating_sub(1);
         let bottom_edge = b.saturating_sub(1);
         let corners = [(right_edge, t), (l, t), (l, bottom_edge), (right_edge, bottom_edge), (right_edge, t)];
-        stroke(ctx, API, (dc.0, &target), &pen, Phase::Afresh, &path_spots(&corners)?)?;
+        stroke(ctx, API, (dc.0, &target), &pen, Phase::Framed, &path_spots(&corners)?)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -97,10 +98,7 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: 
         if let Some(&first) = geometry.flattened.first() {
             outline.push(first);
         }
-        if !matches!(brush, Brush::Hollow) {
-            let rows = scan::polygon_rows(std::slice::from_ref(&outline), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-            fill_fixed_rows(ctx, api, &target, &rows, brush)?;
-        }
+        fill_inside(ctx, api, &target, &outline, brush)?;
     }
     if let Some(pen) = frame {
         stroke(ctx, api, (dc.0, &target), &pen, Phase::Afresh, &fixed_path_spots(&outline)?)?;
@@ -133,7 +131,7 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
         let (px, py) = target0.dc.shift(API)?.point(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
         line.extend(geometry.flattened.iter().copied());
-        stroke(ctx, API, (dc.0, &target0), &pen, Phase::Afresh, &fixed_path_spots(&line)?)?;
+        stroke(ctx, API, (dc.0, &target0), &pen, Phase::Onward, &fixed_path_spots(&line)?)?;
     }
     let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
     if let Some(&(xfix, yfix)) = end_fixed {
@@ -170,11 +168,12 @@ pub(super) const fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: 
     rop2(mode, pattern, old)
 }
 
-/// 28.4 の走査で得た行の区間をブラシで塗る。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, Vec<(i64, i64)>)], Brush) -> Result<(), End>)]
-pub(super) fn fill_fixed_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], brush: Brush) -> Result<(), End> {
+/// 28.4 の折れ線で囲んだ中を、DC の塗り方でブラシで塗る。中空のブラシなら塗らない。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], Brush) -> Result<(), End>)]
+fn fill_inside(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, line: &[(i64, i64)], brush: Brush) -> Result<(), End> {
     let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
-    fill_fixed_rows_pattern(ctx, target, rows, &pat)
+    let rows = scan::polygon_rows(&[line], target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+    fill_fixed_rows_pattern(ctx, target, &rows, &pat)
 }
 
 /// 28.4 の走査で得た行の区間を、用意済みの模様で塗る。
@@ -209,10 +208,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
     let brush = selected_brush(ctx, &target.dc)?;
     if let Some(pen) = frame {
         if let Some(line) = line([area.left, area.top, area.right, area.bottom]) {
-            if !matches!(brush, Brush::Hollow) {
-                let rows = scan::polygon_rows(std::slice::from_ref(&line), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-                fill_fixed_rows(ctx, api, &target, &rows, brush)?;
-            }
+            fill_inside(ctx, api, &target, &line, brush)?;
             stroke(ctx, api, (dc.0, &target), &pen, Phase::Afresh, &fixed_path_spots(&line)?)?;
         }
     } else if let Some(pat) = pattern(ctx.dll(), api, brush, &target)? {

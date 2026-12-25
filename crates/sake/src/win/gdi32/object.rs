@@ -110,7 +110,7 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (Hdc, ValueType)) 
     }
     let state = super::api::dc_ref_of(ctx.dll(), API, dc.0)?;
     let handle = match kind.0 {
-        OBJ_PEN => state.pen.0,
+        OBJ_PEN => state.pen.handle().0,
         OBJ_BRUSH => state.brush.0,
         OBJ_PAL => state.palette.0,
         OBJ_FONT => state.font.handle().0,

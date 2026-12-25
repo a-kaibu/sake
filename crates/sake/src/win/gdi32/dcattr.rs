@@ -153,8 +153,8 @@ impl Gdi {
     /// - 拒む: ペンが無ければ `None`
     /// - 後: DC_PEN なら `dc` のペンの色のペン、他のペンはそのまま @test(sake::guests dcattr::the_default_host_matches_windows)
     pub(super) fn pen_on(&self, dc: &DcState) -> Option<Pen> {
-        let mut pen = self.pen(dc.pen)?;
-        if dc.pen == stock(DC_PEN) {
+        let mut pen = self.pen(dc.pen.handle())?;
+        if dc.pen.handle() == stock(DC_PEN) {
             pen.color = dc.attributes.pen_color;
         }
         Some(pen)

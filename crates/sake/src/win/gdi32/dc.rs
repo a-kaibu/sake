@@ -65,7 +65,7 @@ impl Gdi {
         let Some(index) = restore_index(dc.saved.len(), level) else { return Some(false) };
         let snapshot = dc.saved.get(index)?;
         if snapshot.bitmap().is_some_and(|b| !self.is_stock(b) && self.owner(b) != Some(handle))
-            || !matches!(self.get(snapshot.brush), Some(Object::Brush(_))) || !matches!(self.get(snapshot.pen), Some(Object::Pen(..)))
+            || !matches!(self.get(snapshot.brush), Some(Object::Brush(_))) || !matches!(self.get(snapshot.pen.handle()), Some(Object::Pen(..)))
             || self.palette(snapshot.palette).is_none()
             || !matches!(self.get(snapshot.font.handle()), Some(Object::Font(..)))
         {
