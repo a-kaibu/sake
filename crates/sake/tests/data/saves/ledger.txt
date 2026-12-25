@@ -1542,6 +1542,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake::win::win64::gate::After`, 2 u32, },
   2 { 1 u64, 2 u64, },
   3 {},
+  4 { 1 u32, 2 u64, 3 `sake::end::Exception`, },
 >;
 `sake_advapi32::Advapi32` = {
   1 `sake_advapi32::registry::tree::Registry`,
