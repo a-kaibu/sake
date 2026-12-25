@@ -64,8 +64,9 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let insets = if ctx.dll().iconics.minimized(hwnd) { crate::frame::restored_insets } else { crate::frame::window_insets };
-                Arg::Block(crate::frame::min_max(ctx.dll().desktop.screen(), insets(API, crate::frame::era(API, ctx.core())?, window)?))
+                let era = crate::frame::era(API, ctx.core())?;
+                let insets = if ctx.dll().iconics.minimized(hwnd) { crate::frame::restored_insets(API, era, window)? } else { crate::frame::window_insets(API, era, window)? };
+                Arg::Block(crate::frame::min_max(ctx.dll().desktop.screen(), insets))
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
