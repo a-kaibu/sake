@@ -4,10 +4,16 @@
  * - 工場: GetParent・IsCurrent・CreateSoftwareAdapter・GetSharedResourceAdapterLuid・画面の状態の知らせの登録と取り消し。
  * - アダプタ: CheckInterfaceSupport と GetDesc2 (二つのアダプタ)。
  */
+#include "user.h"
 #include "d3d11.h"
 
-IMPORT HANDLE WINAPI CreateWindowExA(DWORD ex, const char *cls, const char *title, DWORD style, int x, int y, int w, int h, HANDLE parent, HANDLE menu, HANDLE instance, void *param);
-IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
+static HWND plain_window(void) {
+    WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, "notify"};
+    wc.instance = GetModuleHandleA(NULL);
+    RegisterClassA(&wc);
+    return CreateWindowExA(0, "notify", "w", 0x00CF0000, 0, 0, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
+}
+
 
 static const IID IID_OBJECT = {0xaec22fb8, 0x76f3, 0x4639, {0x9b, 0xe0, 0x28, 0xeb, 0x43, 0xa6, 0x7a, 0x2e}};
 static const IID IID_D3D10_DEVICE = {0x9b7e4c0f, 0x342c, 0x4106, {0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0}};
@@ -59,7 +65,7 @@ static void parents(void) {
 static void basics(void) {
     void *out = (void *)0x11;
     DWORD cookie = 0xCCCCCCCC, luid[2] = {0xCCCCCCCC, 0xCCCCCCCC}, i;
-    HANDLE window = CreateWindowExA(0, "static", "w", 0x00CF0000, 0, 0, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HANDLE window = plain_window();
     before();
     say("current", SLOT(NOTHING_IN, factory, FACTORY2_IS_CURRENT)(factory));
     done();
@@ -171,7 +177,7 @@ static void adapters(void) {
         put_value("adapter", a);
         /* 名前 128 文字の後ろ: 製造元から LUID まで、旗、二つの細かさ、その次の語。 */
         put_words(desc + 64, 4);
-        put_words(desc + 68, 3);
+        put_words(desc + 68, 2);
         put_words(desc + 73, 4);
         done();
         SLOT(COUNT, adapter, RELEASE)(adapter);

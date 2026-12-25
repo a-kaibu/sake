@@ -69,6 +69,8 @@ pub enum Errno {
     NotSupported,
     /// ENOSYS: その番号のシステムコールは無い。
     NoCall,
+    /// EINTR: シグナルが呼び出しを中断した。
+    Interrupted,
 }
 
 impl Errno {
@@ -113,6 +115,7 @@ impl Errno {
             Errno::Overflow => 75,
             Errno::NotSupported => 95,
             Errno::NoCall => 38,
+            Errno::Interrupted => 4,
         }
     }
 }

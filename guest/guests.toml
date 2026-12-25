@@ -684,6 +684,11 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halfstretch"
+about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
+
+[[guest]]
 name = "gdiline"
 about = "GDI の LineTo と Rectangle のゲスト (`guest/gdiline.c`)。"
 golden = true
@@ -1509,6 +1514,11 @@ golden = true
 [[guest]]
 name = "gltexenv"
 about = "テクスチャの合わせ方・座標の作り方・今の座標のゲスト (`guest/gltexenv.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexname"
+about = "テクスチャの名前と見つけ方の値と、文脈どうしの分け合い方のゲスト (`guest/gltexname.c`)。"
 golden = true
 
 [[guest]]
@@ -9644,5 +9654,11 @@ codepage = 1252
 [[guest]]
 name = "crtctypel"
 about = "msvcrt の文字の種類と大文字小文字の _l の関数のゲスト (`guest/crtctypel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtcoll"
+about = "msvcrt の照合と変形と _strtod_l のゲスト (`guest/crtcoll.c`)。"
 golden = true
 codepage = 1252

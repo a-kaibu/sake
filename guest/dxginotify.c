@@ -1,23 +1,20 @@
 /*
  * IDXGIFactory2 の画面の状態の知らせ (窓とイベントの登録・取り消し・知らせ方) と、IDXGIDevice の資源の手放しと取り戻しの組み合わせ。
  */
+#include "user.h"
 #include "d3d11.h"
 
-IMPORT HANDLE WINAPI CreateWindowExA(DWORD ex, const char *cls, const char *title, DWORD style, int x, int y, int w, int h, HANDLE parent, HANDLE menu, HANDLE instance, void *param);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
-IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
-
-typedef struct {
-    HANDLE hwnd;
-    DWORD message;
-    DWORD wParam;
-    LONG lParam;
-    DWORD time;
-    LONG x, y;
-} MSG;
-IMPORT BOOL WINAPI PeekMessageA(MSG *msg, HANDLE hwnd, DWORD first, DWORD last, DWORD remove);
-IMPORT LONG WINAPI DispatchMessageA(const MSG *msg);
 IMPORT void WINAPI Sleep(DWORD ms);
+
+static HWND plain_window(void) {
+    WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, "notify"};
+    wc.instance = GetModuleHandleA(NULL);
+    RegisterClassA(&wc);
+    return CreateWindowExA(0, "notify", "w", 0x00CF0000, 0, 0, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
+}
+
+
 
 static const IID IID_DEVICE_ = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
 static const IID IID_RES = {0x035f3ab4, 0x482e, 0x4e50, {0xb4, 0x1f, 0x8a, 0x7f, 0x8b, 0xd8, 0x96, 0x0b}};
@@ -34,7 +31,6 @@ static void say(const char *name, DWORD answer) {
     put_value("hr", answer);
 }
 
-static void *factory;
 
 static void *fresh(void) {
     void *made = NULL;
@@ -60,7 +56,7 @@ static void event_status(const char *name, void *object, DWORD slot, HANDLE even
 }
 
 static void status(void) {
-    HANDLE window = CreateWindowExA(0, "static", "w", 0x00CF0000, 0, 0, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HANDLE window = plain_window();
     HANDLE event = CreateEventA(NULL, 1, 0, NULL), other = CreateEventA(NULL, 1, 0, NULL);
     DWORD i;
     static const DWORD SLOTS[2][3] = {
@@ -97,7 +93,7 @@ static void status(void) {
 }
 
 static void messages(void) {
-    HANDLE window = CreateWindowExA(0, "static", "m", 0x00CF0000, 0, 0, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HANDLE window = plain_window();
     HANDLE event = CreateEventA(NULL, 1, 0, NULL);
     DWORD i, cookie;
     MSG msg;
@@ -115,8 +111,8 @@ static void messages(void) {
                 put("  posted");
                 put_value("msg", msg.message);
                 put_value("own", msg.hwnd == window);
-                put_value("wparam", msg.wParam);
-                put_value("lparam", (DWORD)msg.lParam);
+                put_value("wparam", msg.wparam);
+                put_value("lparam", (DWORD)msg.lparam);
                 done();
             }
             DispatchMessageA(&msg);
