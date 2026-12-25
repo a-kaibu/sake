@@ -2701,6 +2701,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "profwrite"
+about = "初期化ファイルへ書くゲスト (`guest/profwrite.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "rdtsc"
 about = "RDTSC と CPUID の拡張の範囲の縦断シナリオのゲスト (`guest/rdtsc.c`)。"
 golden = true

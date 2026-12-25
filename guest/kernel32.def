@@ -521,3 +521,4 @@ lstrcpyW@8
 lstrcpynA@12
 lstrlenA@4
 lstrlenW@4
+WritePrivateProfileStringA@16
