@@ -23,19 +23,19 @@ use crate::win::abi::{self, Guest};
 use super::desktop::desktop_rect;
 use super::{Encoding, Rect, rects};
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// 画面の関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::win::api::FirstUse::BOTH),
-    api!(User32, "GetMonitorInfoA", get_monitor_info_a),
-    api!(User32, "GetMonitorInfoW", get_monitor_info_w),
-    api!(User32, "MonitorFromPoint", monitor_from_point),
-    api!(User32, "MonitorFromRect", monitor_from_rect),
-    api!(User32, "MonitorFromWindow", monitor_from_window),
+    row!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::win::user32::frame::FirstUse::BOTH),
+    row!(User32, "GetMonitorInfoA", get_monitor_info_a),
+    row!(User32, "GetMonitorInfoW", get_monitor_info_w),
+    row!(User32, "MonitorFromPoint", monitor_from_point),
+    row!(User32, "MonitorFromRect", monitor_from_rect),
+    row!(User32, "MonitorFromWindow", monitor_from_window),
 ];
 
 /// 唯一の画面の値 (Windows 実機の HMONITOR)。

@@ -7,7 +7,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, api};
+use crate::win::api::Api;
 use crate::win::args::{Flags, Lparam, MessageNumber, ThreadNumber, Wparam};
 use crate::win::ctx::Ctx;
 
@@ -17,12 +17,12 @@ use super::{Encoding, User};
 
 /// W 版のメッセージの関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "SendMessageW", send_message_w),
-    api!(User32, "PostMessageW", post_message_w),
-    api!(User32, "PostThreadMessageW", post_thread_message_w),
-    api!(User32, "PeekMessageW", peek_message_w),
-    api!(User32, "GetMessageW", get_message_w),
-    api!(User32, "DispatchMessageW", dispatch_message_w),
+    row!(User32, "SendMessageW", send_message_w),
+    row!(User32, "PostMessageW", post_message_w),
+    row!(User32, "PostThreadMessageW", post_thread_message_w),
+    row!(User32, "PeekMessageW", peek_message_w),
+    row!(User32, "GetMessageW", get_message_w),
+    row!(User32, "DispatchMessageW", dispatch_message_w),
 ];
 
 /// # 契約

@@ -9,7 +9,7 @@ use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{Bool32, DataLength, Number};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -102,13 +102,13 @@ const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 
 /// 家族の関数。
 pub static APIS: [Api; 7] = [
-    api!(User32, "GetWindow", get_window),
-    api!(User32, "GetDlgCtrlID", get_dlg_ctrl_id),
-    api!(User32, "GetClassNameA", get_class_name_a),
-    api!(User32, "GetClassNameW", get_class_name_w),
-    api!(User32, "MapWindowPoints", map_window_points),
-    api!(User32, "IsWindowEnabled", is_window_enabled),
-    api!(User32, "EnableWindow", enable_window),
+    row!(User32, "GetWindow", get_window),
+    row!(User32, "GetDlgCtrlID", get_dlg_ctrl_id),
+    row!(User32, "GetClassNameA", get_class_name_a),
+    row!(User32, "GetClassNameW", get_class_name_w),
+    row!(User32, "MapWindowPoints", map_window_points),
+    row!(User32, "IsWindowEnabled", is_window_enabled),
+    row!(User32, "EnableWindow", enable_window),
 ];
 
 /// WS_DISABLED。

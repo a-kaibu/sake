@@ -1,6 +1,6 @@
 /*
  * sake の ieframe.dll (guest/crt/sakeweb.def): IE の WebBrowser の部品 (CLSID Shell.Explorer) の COM の口を、ゲストの中で動く C で作る。
- * HTML は解釈も描画もせず、部品のウィンドウと文書のバイト列を互換層 (モジュール sake の PageOpen・PageLoad・PageClose) へ
+ * HTML は解釈も描画もせず、部品のウィンドウと文書のバイト列を互換層 (モジュール sakeuser32 の PageOpen・PageLoad・PageClose) へ
  * 渡す。描くのはランタイムの側 (ブラウザなど、crates/sake/src/host/page.rs) である。
  *
  * サイト (埋め込む側) の呼び出しの順・部品のウィンドウの様式と大きさ・答えは、Windows 実機 (guest/webhost.golden・guest/webclose.golden) で測った

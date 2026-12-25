@@ -14,21 +14,21 @@ use super::api::window_or_fail;
 use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, At, TRUE, unsupported};
 use crate::win::user32::desktop;
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    api!(User32, "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics, loads Metrics),
-    api!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
-    api!(User32, "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetWindowRect", get_window_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetClientRect", get_client_rect),
-    api!(User32, "ClientToScreen", client_to_screen),
-    api!(User32, "ScreenToClient", screen_to_client),
-    api!(User32, "GetMenu", get_menu),
+    row!(User32, "GetSystemMetrics", get_system_metrics, FirstUse::Metrics, loads Metrics),
+    row!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, FirstUse::CALLED),
+    row!(User32, "AdjustWindowRect", adjust_window_rect, FirstUse::CALLED),
+    row!(User32, "GetWindowRect", get_window_rect, FirstUse::CALLED),
+    row!(User32, "GetClientRect", get_client_rect),
+    row!(User32, "ClientToScreen", client_to_screen),
+    row!(User32, "ScreenToClient", screen_to_client),
+    row!(User32, "GetMenu", get_menu),
 ];
 
 /// WS_POPUP。
@@ -85,7 +85,7 @@ struct Metric {
 include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
 
 use self::once::get_system_metrics;
-pub use self::once::{MetricsOnce, Once, dialog};
+pub use self::once::{FirstUse, MetricsOnce, Once, dialog};
 
 /// SM_CYCAPTION。
 const CAPTION: i32 = SM_CYCAPTION;

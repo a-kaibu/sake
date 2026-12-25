@@ -45,7 +45,7 @@ use crate::end::End;
 use crate::pe::Key;
 use crate::run::CodePage;
 use crate::text::Wide;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::callback::Then;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -63,9 +63,9 @@ use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::api::FirstUse::BOTH, loads Unmeasured),
-    api!(User32, "EndDialog", end_dialog, crate::win::api::FirstUse::BOTH),
-    api!(User32, "DefDlgProcA", def_dlg_proc_a, crate::win::api::FirstUse::BOTH),
+    row!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::user32::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "EndDialog", end_dialog, crate::win::user32::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::win::user32::frame::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。

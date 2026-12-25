@@ -17,7 +17,7 @@ use super::changes::{QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
 use super::input::late;
 use super::queue::Last;
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -28,13 +28,13 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 7] = [
-    api!(User32, "GetDoubleClickTime", get_double_click_time),
-    api!(User32, "GetInputState", get_input_state),
-    api!(User32, "GetMessageExtraInfo", get_message_extra_info),
-    api!(User32, "GetMessagePos", get_message_pos),
-    api!(User32, "GetMessageTime", get_message_time),
-    api!(User32, "GetQueueStatus", get_queue_status),
-    api!(User32, "SetMessageExtraInfo", set_message_extra_info),
+    row!(User32, "GetDoubleClickTime", get_double_click_time),
+    row!(User32, "GetInputState", get_input_state),
+    row!(User32, "GetMessageExtraInfo", get_message_extra_info),
+    row!(User32, "GetMessagePos", get_message_pos),
+    row!(User32, "GetMessageTime", get_message_time),
+    row!(User32, "GetQueueStatus", get_queue_status),
+    row!(User32, "SetMessageExtraInfo", set_message_extra_info),
 ];
 
 /// GetQueueStatus の知っている種類。

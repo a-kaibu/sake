@@ -15,7 +15,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::args::{DataLength, Flags, Hkl, Number};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -26,14 +26,14 @@ use crate::win::user32::layout::{key_name, typed_by};
 
 /// 字を打つキーとキーの名前の関数。
 pub static APIS: [Api; 8] = [
-    api!(User32, "VkKeyScanA", vk_key_scan_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanW", vk_key_scan_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanExA", vk_key_scan_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "VkKeyScanExW", vk_key_scan_ex_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyNameTextA", get_key_name_text_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyNameTextW", get_key_name_text_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyboardLayoutList", get_keyboard_layout_list, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ActivateKeyboardLayout", activate_keyboard_layout, crate::win::api::FirstUse::CALLED),
+    row!(User32, "VkKeyScanA", vk_key_scan_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "VkKeyScanW", vk_key_scan_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "VkKeyScanExA", vk_key_scan_ex_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "VkKeyScanExW", vk_key_scan_ex_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "GetKeyNameTextA", get_key_name_text_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "GetKeyNameTextW", get_key_name_text_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "GetKeyboardLayoutList", get_keyboard_layout_list, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "ActivateKeyboardLayout", activate_keyboard_layout, crate::win::user32::frame::FirstUse::CALLED),
 ];
 
 /// 打てない字の VkKeyScan の答え (SHORT の -1 を符号拡張した 32 ビット)。

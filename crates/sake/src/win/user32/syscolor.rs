@@ -7,7 +7,7 @@ use crate::win::args::Index;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::end::End;
-use crate::win::api::{Api, api};
+use crate::win::api::Api;
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::gdi32::surface::Rgb;
@@ -28,8 +28,8 @@ pub fn system_color(index: u8) -> Rgb {
 
 /// システムの色の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetSysColor", get_sys_color),
-    api!(User32, "GetSysColorBrush", get_sys_color_brush),
+    row!(User32, "GetSysColor", get_sys_color),
+    row!(User32, "GetSysColorBrush", get_sys_color_brush),
 ];
 
 /// # 契約

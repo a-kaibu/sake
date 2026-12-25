@@ -18,7 +18,7 @@ use super::api::{WM_CREATE, WM_NCCREATE, name, send, window_or_fail};
 use super::defproc::WM_SETTEXT;
 use crate::end::End;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::kernel32::codepage::{self, cp932::Invalid};
 use crate::win::{Reply, state};
@@ -29,12 +29,12 @@ mod proofs;
 
 /// 題名を読み書きする関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "GetWindowTextA", get_window_text_a),
-    api!(User32, "GetWindowTextW", get_window_text_w),
-    api!(User32, "GetWindowTextLengthA", get_window_text_length_a),
-    api!(User32, "SetWindowTextA", set_window_text_a),
-    api!(User32, "SetWindowTextW", set_window_text_w),
-    api!(User32, "IsWindowUnicode", is_window_unicode),
+    row!(User32, "GetWindowTextA", get_window_text_a),
+    row!(User32, "GetWindowTextW", get_window_text_w),
+    row!(User32, "GetWindowTextLengthA", get_window_text_length_a),
+    row!(User32, "SetWindowTextA", set_window_text_a),
+    row!(User32, "SetWindowTextW", set_window_text_w),
+    row!(User32, "IsWindowUnicode", is_window_unicode),
 ];
 
 /// WM_GETTEXT。

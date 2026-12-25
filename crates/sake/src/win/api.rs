@@ -57,7 +57,7 @@ impl Dll {
     /// Windows に無く、sake のゲストの DLL だけが呼ぶ DLL か。
     #[must_use]
     pub const fn is_hosted(self) -> bool {
-        matches!(self, Dll::Sake | Dll::Sakequartz)
+        matches!(self, Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32)
     }
 }
 
@@ -72,8 +72,6 @@ pub struct Api {
     pub args: u8,
     /// 処理。
     pub call: Handler,
-    /// プロセスで一度だけの user32 の準備 (GetSystemMetrics の最初の呼び出しなど) との関わり。
-    pub first_use: FirstUse,
     /// 呼ぶと Windows が DLL を読み込む動作。
     pub deeds: Deeds,
 }
@@ -85,48 +83,6 @@ impl PartialEq for Api {
 }
 
 impl Eq for Api {}
-
-/// user32 の関数を前に呼んだことが、プロセスで一度だけの準備 ([`crate::win::user32::frame::MetricsOnce`]) の
-/// 観測をどう変えるか。表の行が持ち、関数の名前を比べない。user32 でない行は [`FirstUse::Outside`]。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FirstUse {
-    /// user32 の関数ではない (準備に関わらない)。
-    Outside,
-    /// GetSystemMetrics: 準備そのもの (呼んだ後の状態は自分で決める)。
-    Metrics,
-    /// SystemParametersInfoA: GetSystemMetrics と準備を共にする (guest/spifirst.c)。
-    SharesMetrics,
-    /// LoadStringW: GetSystemMetrics だけで使える観測 (guest/metricwide)。
-    WideString,
-    /// 他の user32 の関数。前に呼んでも最初の GetSystemMetrics (`called`) と最初の SM_CXSIZE (`sized`) が
-    /// 最後のエラーを 0 にすることを測ったかどうか。
-    Prefix {
-        /// 最初の GetSystemMetrics の前置きとして測った (guest/metricfirst.c など)。
-        called: Measured,
-        /// 最初の SM_CXSIZE・SPI_GETNONCLIENTMETRICS の前置きとして測った (guest/spi.c・spikrkr.c)。
-        sized: Measured,
-    },
-}
-
-/// 前置きとして Windows 実機で測ったか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Measured {
-    /// 測った。
-    Yes,
-    /// 測っていない (先に呼ぶと準備の状態が分からなくなる)。
-    No,
-}
-
-impl FirstUse {
-    /// 測っていない user32 の関数 (表の行の既定)。
-    pub const UNMEASURED: FirstUse = FirstUse::Prefix { called: Measured::No, sized: Measured::No };
-    /// 最初の GetSystemMetrics の前置きとしてだけ測った。
-    pub const CALLED: FirstUse = FirstUse::Prefix { called: Measured::Yes, sized: Measured::No };
-    /// 最初の SM_CXSIZE の前置きとしてだけ測った。
-    pub const SIZED: FirstUse = FirstUse::Prefix { called: Measured::No, sized: Measured::Yes };
-    /// 両方の前置きとして測った。
-    pub const BOTH: FirstUse = FirstUse::Prefix { called: Measured::Yes, sized: Measured::Yes };
-}
 
 /// 呼び出したスレッドと位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -141,54 +97,21 @@ pub struct At {
 
 /// 表の一行を作る。
 ///
-/// 引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。user32 の行は
-/// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。sake の口の行も、user32 の関数の
-/// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。呼ぶと Windows が DLL を
-/// 読み込む関数の行は、終わりに `loads <動作>` を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。
+/// 引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。呼ぶと Windows が DLL を読み込む関数の行は、終わりに `loads <動作>`
+/// を書く ([`crate::win::companions::Deed`]。docs/measured/psapi.md)。user32 の行は [`crate::win::user32::row`] で作る。
 #[macro_export]
 macro_rules! api {
-    ($dll:ident, $name:literal, $handler:expr, loads $deed:ident) => {
-        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
-    };
-    (User32, $name:literal, $handler:expr, $first:expr, loads $deed:ident) => {
-        $crate::win::api::api!(@row User32, $name, $handler, $first, $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed))
-    };
-    (User32, $name:literal, $handler:expr, $first:expr) => {
-        $crate::win::api::api!(@row User32, $name, $handler, $first, $crate::win::companions::Deeds::NONE)
-    };
-    (Sake, $name:literal, $handler:expr, $first:expr) => {
-        $crate::win::api::api!(@row Sake, $name, $handler, $first, $crate::win::companions::Deeds::NONE)
-    };
-    ($dll:ident, $name:literal, $handler:expr, entry) => {
-        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::FirstUse::UNMEASURED, $crate::win::companions::Deeds::NONE)
-    };
-    ($dll:ident, $name:literal, $handler:expr) => {
-        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::first_use!($dll), $crate::win::companions::Deeds::NONE)
-    };
-    (@row $dll:ident, $name:literal, $handler:expr, $first:expr, $deeds:expr) => {
+    ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| $crate::win::ctx::dispatch($handler, loans, (win, env), call)),
-            first_use: $first,
-            deeds: $deeds,
+            deeds: $crate::win::companions::deeds!($($deed)?),
         }
     };
 }
 pub use api;
-
-/// 一度だけの準備との関わりを書かない行の [`FirstUse`]: user32 なら測っていない関数、他の DLL なら関わらない。
-#[macro_export]
-macro_rules! first_use {
-    (User32) => {
-        $crate::win::api::FirstUse::UNMEASURED
-    };
-    ($dll:ident) => {
-        $crate::win::api::FirstUse::Outside
-    };
-}
-pub use first_use;
 
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。

@@ -20,7 +20,7 @@ use kome::ThreadId;
 use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -30,8 +30,8 @@ use super::{Family, Hwnd};
 
 /// スレッドの欄の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetGUIThreadInfo", get_gui_thread_info),
-    api!(User32, "GetLastActivePopup", get_last_active_popup),
+    row!(User32, "GetGUIThreadInfo", get_gui_thread_info),
+    row!(User32, "GetLastActivePopup", get_last_active_popup),
 ];
 
 /// 拒む使い方を伝えるときの名前。

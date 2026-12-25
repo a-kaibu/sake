@@ -17,7 +17,7 @@ mod proofs;
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::args::Coord;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
@@ -30,7 +30,7 @@ use crate::win::user32::{Family, Hwnd, Point, User, Window, desktop, family, fra
 
 /// 点のウィンドウの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "WindowFromPoint", window_from_point),
+    row!(User32, "WindowFromPoint", window_from_point),
 ];
 
 /// 関数の名前 (扱わない使い方の報告に使う)。

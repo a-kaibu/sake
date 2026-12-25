@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, api};
+use crate::win::api::Api;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::run::Screen;
@@ -23,7 +23,7 @@ use crate::win::user32::Rect;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetDesktopWindow", get_desktop_window, crate::win::api::FirstUse::CALLED),
+    row!(User32, "GetDesktopWindow", get_desktop_window, crate::win::user32::frame::FirstUse::CALLED),
 ];
 
 /// デスクトップのウィンドウのハンドル (CI の Windows 実機の値)。

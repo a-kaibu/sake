@@ -26,15 +26,15 @@ use crate::win::user32::menu::state::{HIGH_FLAGS, MF_BYPOSITION, find};
 use crate::win::user32::menu::item::{Fields, Item, Kind};
 use crate::win::user32::menu::{Menu, Menus};
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// システムメニューの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetSystemMenu", get_system_menu),
-    api!(User32, "DeleteMenu", delete_menu),
-    api!(User32, "RemoveMenu", remove_menu),
+    row!(User32, "GetSystemMenu", get_system_menu),
+    row!(User32, "DeleteMenu", delete_menu),
+    row!(User32, "RemoveMenu", remove_menu),
 ];
 
 /// ウィンドウのシステムメニュー。

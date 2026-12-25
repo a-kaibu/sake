@@ -4,11 +4,6 @@ CrtUnsupported@8
 SectionWait@4
 SectionWake@4
 TlsExpand@0
-PeekMessageHost@20
-ControlProc@16
-PageOpen@4
-PageLoad@8
-PageClose@4
 ParkEnter@16
 ParkMatching@12
 ParkWait@12

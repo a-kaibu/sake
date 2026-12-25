@@ -13,7 +13,7 @@
 mod proofs;
 
 use crate::end::End;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::args::{Coord, Flags};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -26,9 +26,9 @@ use super::{desktop, Hwnd, Point, Role};
 
 /// 点の下の子の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "ChildWindowFromPoint", child_window_from_point),
-    api!(User32, "ChildWindowFromPointEx", child_window_from_point_ex),
-    api!(User32, "RealChildWindowFromPoint", real_child_window_from_point),
+    row!(User32, "ChildWindowFromPoint", child_window_from_point),
+    row!(User32, "ChildWindowFromPointEx", child_window_from_point_ex),
+    row!(User32, "RealChildWindowFromPoint", real_child_window_from_point),
 ];
 
 /// CWP_SKIPINVISIBLE。

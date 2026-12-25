@@ -5,7 +5,7 @@
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -17,7 +17,7 @@ use super::navigate;
 
 /// ダイアログのメッセージの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "IsDialogMessageA", is_dialog_message_a),
+    row!(User32, "IsDialogMessageA", is_dialog_message_a),
 ];
 
 /// IsDialogMessageA の、メッセージの番号ごとの扱い。

@@ -14,7 +14,7 @@ use crate::win::abi::{self, Guest};
 use std::num::NonZeroU32;
 
 
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::kernel32::codepage::ansi;
 use crate::win::error::WinError;
 use crate::win::Reply;
@@ -28,9 +28,9 @@ mod proofs;
 
 /// 資源の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "LoadImageA", load_image_a, loads Unmeasured),
-    api!(User32, "LoadStringA", load_string_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "LoadStringW", load_string_w, crate::win::api::FirstUse::WideString),
+    row!(User32, "LoadImageA", load_image_a, loads Unmeasured),
+    row!(User32, "LoadStringA", load_string_a, crate::win::user32::frame::FirstUse::BOTH),
+    row!(User32, "LoadStringW", load_string_w, crate::win::user32::frame::FirstUse::WideString),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。

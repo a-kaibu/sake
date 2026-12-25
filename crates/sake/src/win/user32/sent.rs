@@ -26,16 +26,16 @@ use super::api::WM_USER;
 use super::seq::{Check, Send, Step};
 use super::{Hwnd, Queue, User};
 use crate::end::{End, or_limit};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::{Env, Pending, Reply, state};
 
 /// 送ったメッセージの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "InSendMessage", in_send_message),
-    api!(User32, "InSendMessageEx", in_send_message_ex),
-    api!(User32, "ReplyMessage", reply_message),
+    row!(User32, "InSendMessage", in_send_message),
+    row!(User32, "InSendMessageEx", in_send_message_ex),
+    row!(User32, "ReplyMessage", reply_message),
 ];
 
 /// ISMEX_SEND (SendMessageA で送られた)。

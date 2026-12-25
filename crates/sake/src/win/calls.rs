@@ -122,7 +122,6 @@ impl Windows {
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
-        self.shared.user32.local.metrics.saw(spec.first_use);
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
         self.reply(env, thread, frame, reply)

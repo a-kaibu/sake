@@ -11,7 +11,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::control::CONTROL_PROC;
 
-/// タブの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
+/// タブの手続きの名前 (sakeuser32.dll の表の行、win/user32/host.rs)。
 const TAB_PROC: &str = "TabProc";
 /// IDC_ARROW・IDC_IBEAM。
 pub(super) const IDC_ARROW: u32 = 32512;
@@ -36,7 +36,7 @@ pub(super) struct SystemInfo {
     cursor: u32,
     /// 背景のブラシ。
     background: u32,
-    /// 手続きの名前 (sake.dll の表の行)。
+    /// 手続きの名前 (sakeuser32.dll の表の行)。
     proc: &'static str,
     /// クラスを登録する InitCommonControlsEx の種類。
     control: u32,
@@ -83,7 +83,7 @@ pub(super) fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: &[u8],
     if info.control & ctx.dll().local.common_controls != info.control {
         return Err(unsupported(api, User32Case::UnmeasuredSystemClassInfo));
     }
-    let proc_addr = super::needs::api_gate(ctx, Dll::Sake, info.proc)?;
+    let proc_addr = super::needs::api_gate(ctx, Dll::Sakeuser32, info.proc)?;
     Ok(Some(([info.style, proc_addr, 0, info.window_extra, instance, 0, super::icons::system_cursor(info.cursor), info.background, 0, name], info.atom)))
 }
 

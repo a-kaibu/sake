@@ -15,7 +15,7 @@ mod proofs;
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{Flags, Param};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -29,10 +29,10 @@ use super::{Hwnd, desktop};
 
 /// 木を辿る関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetAncestor", get_ancestor),
-    api!(User32, "IsChild", is_child),
-    api!(User32, "GetTopWindow", get_top_window),
-    api!(User32, "EnumChildWindows", enum_child_windows),
+    row!(User32, "GetAncestor", get_ancestor),
+    row!(User32, "IsChild", is_child),
+    row!(User32, "GetTopWindow", get_top_window),
+    row!(User32, "EnumChildWindows", enum_child_windows),
 ];
 
 /// GetAncestor の番号の指す先祖。

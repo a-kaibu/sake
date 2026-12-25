@@ -17,7 +17,7 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::codepage::{ansi, cp932::{Invalid, is_lead}, widen};
@@ -28,9 +28,9 @@ use kome::ProcessId;
 
 /// 書式で文字を書く関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "wsprintfA", wsprintf_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "wsprintfW", wsprintf_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "wvsprintfA", wvsprintf_a),
+    row!(User32, "wsprintfA", wsprintf_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "wsprintfW", wsprintf_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "wvsprintfA", wvsprintf_a),
 ];
 
 /// 出力の文字の数の上限 (終わりの 0 を含めない)。

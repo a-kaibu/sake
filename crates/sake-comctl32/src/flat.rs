@@ -40,7 +40,7 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// ウィンドウの手続きに差し替える入口。
-pub static ENTRIES: [Api; 1] = [api!(Comctl32, "FlatProc", flat_proc, entry)];
+pub static ENTRIES: [Api; 1] = [api!(Comctl32, "FlatProc", flat_proc)];
 
 #[cfg(kani)]
 mod proofs;
@@ -158,6 +158,7 @@ pub(super) const fn forward(message: u32, wparam: u32, adjusted: bool) -> Option
 /// 篩型で絞らない: メッセージと引数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn flat_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    super::needs::procedure_called(ctx);
     let Flat { old, adjusted } = ctx.dll().flat.get(&hwnd).copied().ok_or(sake::win::state("平らなスクロールバーの元の手続きが無い"))?;
     let args = vec![Arg::Value(hwnd.0), Arg::Value(message.0), Arg::Value(wparam.0), Arg::Value(lparam.0)];
     let then = match forward(message.0, wparam.0, adjusted).ok_or(unsupported("FlatProc", Comctl32Case::FlatMessage))? {

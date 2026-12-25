@@ -30,7 +30,7 @@ use super::User;
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::{WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
@@ -39,8 +39,8 @@ use crate::win::{Pending, Reply, state};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(User32, "MsgWaitForMultipleObjects", msg_wait_for_multiple_objects),
-    api!(User32, "WaitMessage", wait_message),
+    row!(User32, "MsgWaitForMultipleObjects", msg_wait_for_multiple_objects),
+    row!(User32, "WaitMessage", wait_message),
 ];
 
 /// 名前 (拒むとき)。

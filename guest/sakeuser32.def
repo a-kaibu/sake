@@ -1,0 +1,6 @@
+LIBRARY sakeuser32.dll
+EXPORTS
+PeekMessageHost@20
+PageOpen@4
+PageLoad@8
+PageClose@4

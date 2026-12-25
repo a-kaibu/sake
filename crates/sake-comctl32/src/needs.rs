@@ -12,9 +12,19 @@ use sake::win::gdi32::draw::{self, Grain, Place, Share, Side, Stamp};
 use sake::win::gdi32::surface::Rgb;
 use sake::win::gdi32::packed::Pixels;
 use sake::win::kernel32::heap;
+use sake::win::user32::frame::FirstUse;
 use sake::win::args::Hwnd;
 
 use super::Comctl32;
+
+/// user32 に、プロセスで一度だけの準備の前置きとして測っていないウィンドウの手続きを呼んだと伝える。
+///
+/// # 契約
+/// - 後: まだの準備は分からなくなる ([`FirstUse::UNMEASURED`]) @test(sake::guests flatform::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) const fn procedure_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
+    ctx.whole().0.shared.user32.local.metrics.saw(FirstUse::UNMEASURED);
+}
 
 /// user32 にウィンドウの標準のスクロールバーの範囲を置かせる (SetScrollInfo の処理。`api` は呼ばれた関数の名前)。
 ///

@@ -8,7 +8,7 @@
 mod proofs;
 
 use crate::end::End;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::args::Bool32;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -17,7 +17,7 @@ use crate::win::Reply;
 
 /// マウスのボタンの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "SwapMouseButton", swap_mouse_button, crate::win::api::FirstUse::CALLED),
+    row!(User32, "SwapMouseButton", swap_mouse_button, crate::win::user32::frame::FirstUse::CALLED),
 ];
 
 /// SwapMouseButton の引数 `swap` の答え (前に入れ替えていたか)。

@@ -15,7 +15,7 @@ use kome::ThreadId;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -25,12 +25,12 @@ use super::{Hwnd, Point};
 
 /// 挿入点の関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "CreateCaret", create_caret),
-    api!(User32, "SetCaretPos", set_caret_pos),
-    api!(User32, "GetCaretPos", get_caret_pos),
-    api!(User32, "HideCaret", hide_caret),
-    api!(User32, "ShowCaret", show_caret),
-    api!(User32, "DestroyCaret", destroy_caret),
+    row!(User32, "CreateCaret", create_caret),
+    row!(User32, "SetCaretPos", set_caret_pos),
+    row!(User32, "GetCaretPos", get_caret_pos),
+    row!(User32, "HideCaret", hide_caret),
+    row!(User32, "ShowCaret", show_caret),
+    row!(User32, "DestroyCaret", destroy_caret),
 ];
 
 /// 灰色の挿入点を選ぶ hBitmap。

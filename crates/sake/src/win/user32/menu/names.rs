@@ -11,7 +11,8 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, FirstUse, api, unsupported};
+use crate::win::api::{Api, unsupported};
+use crate::win::user32::frame::FirstUse;
 use crate::win::args::{DataLength, Flags, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -22,8 +23,8 @@ use crate::win::user32::text::Text;
 
 /// 名前を読む関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetMenuStringA", get_menu_string_a, FirstUse::CALLED),
-    api!(User32, "GetMenuStringW", get_menu_string_w, FirstUse::CALLED),
+    row!(User32, "GetMenuStringA", get_menu_string_a, FirstUse::CALLED),
+    row!(User32, "GetMenuStringW", get_menu_string_w, FirstUse::CALLED),
 ];
 
 /// # 契約

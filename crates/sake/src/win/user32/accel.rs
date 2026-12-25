@@ -44,7 +44,7 @@ use super::seq::{self, Done, Send, Step};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::codepage::cp932::{self, Invalid};
 use crate::win::kernel32::codepage::western_unit;
@@ -52,15 +52,15 @@ use crate::win::{Reply, state};
 
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 9] = [
-    api!(User32, "CreateAcceleratorTableA", create_accelerator_table_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CreateAcceleratorTableW", create_accelerator_table_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "LoadAcceleratorsA", load_accelerators_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "LoadAcceleratorsW", load_accelerators_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CopyAcceleratorTableW", copy_accelerator_table_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "DestroyAcceleratorTable", destroy_accelerator_table, crate::win::api::FirstUse::CALLED),
-    api!(User32, "TranslateAcceleratorA", translate_accelerator_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "TranslateAcceleratorW", translate_accelerator_w, crate::win::api::FirstUse::CALLED),
+    row!(User32, "CreateAcceleratorTableA", create_accelerator_table_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "CreateAcceleratorTableW", create_accelerator_table_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsA", load_accelerators_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsW", load_accelerators_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "CopyAcceleratorTableW", copy_accelerator_table_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "DestroyAcceleratorTable", destroy_accelerator_table, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "TranslateAcceleratorA", translate_accelerator_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "TranslateAcceleratorW", translate_accelerator_w, crate::win::user32::frame::FirstUse::CALLED),
 ];
 
 /// 行の印: 仮想キー (FVIRTKEY)。

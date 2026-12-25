@@ -10,7 +10,7 @@ mod proofs;
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
@@ -20,8 +20,8 @@ use crate::win::Reply;
 
 /// 終了を止める理由の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "ShutdownBlockReasonCreate", shutdown_block_reason_create),
-    api!(User32, "ShutdownBlockReasonDestroy", shutdown_block_reason_destroy),
+    row!(User32, "ShutdownBlockReasonCreate", shutdown_block_reason_create),
+    row!(User32, "ShutdownBlockReasonDestroy", shutdown_block_reason_destroy),
 ];
 
 /// 理由の文字列の長さの上限 (終わりの 0 を含む、MAX_STR_BLOCKREASON)。

@@ -49,7 +49,7 @@ typedef struct {
 #define IMPORT
 #endif
 
-/* 互換層の口 (guest/sake.def)。 */
+/* 互換層の口 (guest/sake.def。PeekMessageHost は guest/sakeuser32.def)。 */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 IMPORT void WINAPI SectionWait(CRITICAL_SECTION *section);
 IMPORT void WINAPI SectionWake(CRITICAL_SECTION *section);

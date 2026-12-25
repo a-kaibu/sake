@@ -7,7 +7,7 @@ use crate::win::args::Index;
 use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{FirstUse, Measured, unsupported};
+use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -89,6 +89,46 @@ impl History {
     }
 }
 
+/// user32 の関数を前に呼んだことが、プロセスで一度だけの準備 ([`MetricsOnce`]) の
+/// 観測をどう変えるか。表の行が持ち、関数の名前を比べない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FirstUse {
+    /// GetSystemMetrics: 準備そのもの (呼んだ後の状態は自分で決める)。
+    Metrics,
+    /// SystemParametersInfoA: GetSystemMetrics と準備を共にする (guest/spifirst.c)。
+    SharesMetrics,
+    /// LoadStringW: GetSystemMetrics だけで使える観測 (guest/metricwide)。
+    WideString,
+    /// 他の user32 の関数。前に呼んでも最初の GetSystemMetrics (`called`) と最初の SM_CXSIZE (`sized`) が
+    /// 最後のエラーを 0 にすることを測ったかどうか。
+    Prefix {
+        /// 最初の GetSystemMetrics の前置きとして測った (guest/metricfirst.c など)。
+        called: Measured,
+        /// 最初の SM_CXSIZE・SPI_GETNONCLIENTMETRICS の前置きとして測った (guest/spi.c・spikrkr.c)。
+        sized: Measured,
+    },
+}
+
+/// 前置きとして Windows 実機で測ったか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Measured {
+    /// 測った。
+    Yes,
+    /// 測っていない (先に呼ぶと準備の状態が分からなくなる)。
+    No,
+}
+
+impl FirstUse {
+    /// 測っていない user32 の関数 (表の行の既定)。
+    pub const UNMEASURED: FirstUse = FirstUse::Prefix { called: Measured::No, sized: Measured::No };
+    /// 最初の GetSystemMetrics の前置きとしてだけ測った。
+    pub const CALLED: FirstUse = FirstUse::Prefix { called: Measured::Yes, sized: Measured::No };
+    /// 最初の SM_CXSIZE の前置きとしてだけ測った。
+    pub const SIZED: FirstUse = FirstUse::Prefix { called: Measured::No, sized: Measured::Yes };
+    /// 両方の前置きとして測った。
+    pub const BOTH: FirstUse = FirstUse::Prefix { called: Measured::Yes, sized: Measured::Yes };
+}
+
 /// GetSystemMetrics の、プロセスで一度だけの準備。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct MetricsOnce {
@@ -141,14 +181,14 @@ impl MetricsOnce {
     /// oncemetrics.c・oncepopup.c・frame.c。最初の SM_CXSIZE は guest/spi.c と spikrkr.c。
     ///
     /// # 契約
-    /// - 後: user32 でない関数と GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
+    /// - 後: GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
     /// - 変える: self
     pub const fn saw(&mut self, first_use: FirstUse) {
         if !self.called.awaiting() && !self.sized.awaiting() {
             return;
         }
         match first_use {
-            FirstUse::Outside | FirstUse::Metrics => {}
+            FirstUse::Metrics => {}
             FirstUse::SharesMetrics => {
                 self.called = self.called.after_shared_prefix();
                 self.sized = self.sized.after_shared_prefix();

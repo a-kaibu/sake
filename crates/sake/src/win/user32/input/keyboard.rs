@@ -18,26 +18,26 @@ use crate::win::user32::layout::{Mapping, map};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::Vk;
-use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// キーボードの配列の関数。
 pub static APIS: [Api; 14] = [
-    api!(User32, "GetKeyboardLayout", get_keyboard_layout, crate::win::api::FirstUse::BOTH),
-    api!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
-    api!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
-    api!(User32, "GetKeyboardState", get_keyboard_state),
-    api!(User32, "SetKeyboardState", set_keyboard_state),
-    api!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "MapVirtualKeyA", map_virtual_key_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "MapVirtualKeyW", map_virtual_key_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "MapVirtualKeyExW", map_virtual_key_ex_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToAscii", to_ascii, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToAsciiEx", to_ascii_ex, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToUnicode", to_unicode, crate::win::api::FirstUse::CALLED),
-    api!(User32, "ToUnicodeEx", to_unicode_ex, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetKeyboardType", get_keyboard_type, crate::win::api::FirstUse::BOTH),
+    row!(User32, "GetKeyboardLayout", get_keyboard_layout, crate::win::user32::frame::FirstUse::BOTH),
+    row!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
+    row!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
+    row!(User32, "GetKeyboardState", get_keyboard_state),
+    row!(User32, "SetKeyboardState", set_keyboard_state),
+    row!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "MapVirtualKeyA", map_virtual_key_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "MapVirtualKeyW", map_virtual_key_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "MapVirtualKeyExW", map_virtual_key_ex_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "ToAscii", to_ascii, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "ToAsciiEx", to_ascii_ex, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "ToUnicode", to_unicode, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "ToUnicodeEx", to_unicode_ex, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "GetKeyboardType", get_keyboard_type, crate::win::user32::frame::FirstUse::BOTH),
 ];
 
 /// 米国の配列の HKL。

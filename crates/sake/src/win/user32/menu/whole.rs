@@ -13,7 +13,7 @@ use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{Bool32, Flags, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -28,10 +28,10 @@ mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(User32, "SetMenuDefaultItem", set_menu_default_item),
-    api!(User32, "GetMenuDefaultItem", get_menu_default_item),
-    api!(User32, "GetMenuInfo", get_menu_info),
-    api!(User32, "SetMenuInfo", set_menu_info),
+    row!(User32, "SetMenuDefaultItem", set_menu_default_item),
+    row!(User32, "GetMenuDefaultItem", get_menu_default_item),
+    row!(User32, "GetMenuInfo", get_menu_info),
+    row!(User32, "SetMenuInfo", set_menu_info),
 ];
 
 /// 項目が無いか、外すことを表す番号。

@@ -232,3 +232,13 @@ pub enum Effect {
         old: crate::win::user32::Rect,
     },
 }
+
+impl Effect {
+    /// 最上位のウィンドウを、消去と描き直しを求めて見せる段か。Windows は初めて見せるときに DLL を読み込む ([`crate::win::companions::Deed::Show`])。
+    ///
+    /// # 契約
+    /// - 後: [`Effect::Show`]・[`Effect::ShowInPlace`]・[`Effect::ShowFamily`] なら真 @test(sake::guests procmods::the_default_host_matches_windows)
+    pub(in crate::win::user32) const fn shows_top(&self) -> bool {
+        matches!(self, Effect::Show(_) | Effect::ShowInPlace(_) | Effect::ShowFamily(_))
+    }
+}

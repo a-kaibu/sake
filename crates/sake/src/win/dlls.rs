@@ -216,6 +216,8 @@ dlls! {
         Rpcrt4 = "rpcrt4";
         /// ゲストの quartz.dll (guest/crt/quartz.c) が呼ぶ、動画の復号と音楽の口。
         Sakequartz = "sakequartz";
+        /// ゲストの kernelbase.dll と sakeweb.dll が user32 に頼む口と、システムのコントロールの手続き。
+        Sakeuser32 = "sakeuser32";
         /// システムのファイルの保護。
         Sfc = "sfc";
         /// 画面の DPI。

@@ -13,7 +13,7 @@ use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -22,7 +22,7 @@ use crate::win::gdi32::surface::Rgb;
 
 /// カーソルの面を読む関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetIconInfo", get_icon_info),
+    row!(User32, "GetIconInfo", get_icon_info),
 ];
 
 /// IDC_ARROW。

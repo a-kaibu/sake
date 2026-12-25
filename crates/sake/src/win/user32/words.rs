@@ -7,7 +7,7 @@
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::args::{Index, Number};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -23,8 +23,8 @@ mod proofs;
 
 /// 語の関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "GetWindowWord", get_window_word),
-    api!(User32, "SetWindowWord", set_window_word),
+    row!(User32, "GetWindowWord", get_window_word),
+    row!(User32, "SetWindowWord", set_window_word),
 ];
 
 /// 32 ビットの値 `word` の下の語と、`value` があればそれに下の語を替えた値。

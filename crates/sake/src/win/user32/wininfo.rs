@@ -16,7 +16,7 @@ mod proofs;
 use crate::end::End;
 use crate::guest::{Va, host_len, le_bytes, len32};
 use crate::run::CodePage;
-use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, unsupported};
 use crate::win::args::DataLength;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -31,9 +31,9 @@ use super::{desktop, Encoding, Family, Hwnd, Rect};
 
 /// 欄の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetWindowInfo", get_window_info),
-    api!(User32, "RealGetWindowClassA", real_get_window_class_a),
-    api!(User32, "RealGetWindowClassW", real_get_window_class_w),
+    row!(User32, "GetWindowInfo", get_window_info),
+    row!(User32, "RealGetWindowClassA", real_get_window_class_a),
+    row!(User32, "RealGetWindowClassW", real_get_window_class_w),
 ];
 
 /// WINDOWINFO の cbSize。
