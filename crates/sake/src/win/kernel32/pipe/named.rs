@@ -16,18 +16,18 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::Object;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, read_name_units};
+use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::names::name_page;
 use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, decode, separator};
-use crate::win::{Reply, state};
+use crate::win::{Reply, access_violation, state};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [api!(Kernel32, "CreateNamedPipeA", create_named_pipe_a), api!(Kernel32, "CreateNamedPipeW", create_named_pipe_w)];
 
 /// ERROR_PRIVILEGE_NOT_HELD: 監査の記録を変える権利が無い。
 const PRIVILEGE_NOT_HELD: WinError = WinError::code::<1314>();
-/// 名前の長さの上限を超えると分かった名前を読む長さ (guest/npname.golden の name.long は 270 まで測った)。
-const LONGEST_MEASURED: usize = 270;
+/// 名前の長さの上限を超えると分かった名前を読む長さ (guest/npopen.golden の long.* は 300 まで測った)。
+const LONGEST_MEASURED: usize = 300;
 
 /// 待つ時間を決めずに作ったパイプの空きを待つミリ秒。
 pub(super) const DEFAULT_PATIENCE: u32 = 50;
@@ -203,7 +203,7 @@ fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags,
 /// A 版か W 版の CreateNamedPipe。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::security::attributes`] の拒む SECURITY_ATTRIBUTES、FILE_FLAG_OVERLAPPED の端、270 より長い名前、[`place`] と文字にできない名前は `Unsupported`。ハンドルが尽きれば `End`
+/// - 拒む: [`crate::win::security::attributes`] の拒む SECURITY_ATTRIBUTES、FILE_FLAG_OVERLAPPED の端、300 より長い名前、[`place`] と文字にできない名前は `Unsupported`。ハンドルが尽きれば `End`
 /// - 後: 相手を待つパイプを作ってサーバーの端のハンドルを返す。最後のエラーは、新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS (向きの他の作りと数は最初のパイプのまま)。[`refused`] の引数と [`Pipes::room_for`] の断る名前はそのエラー、NULL・空・259 より長い名前と装置の下の名前は ERROR_PATH_NOT_FOUND、無い装置は ERROR_FILE_NOT_FOUND、他の名前は ERROR_INVALID_NAME で INVALID_HANDLE_VALUE @test(sake::guests npname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — パイプを作った後でハンドルが尽きるか、最後のエラーを書く途中で止まる
@@ -260,7 +260,7 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
 /// A 版か W 版の関数 `api` の、パイプを指す名前の引数 `name` を UTF-16 の単位で読む。
 ///
 /// # 契約
-/// - 拒む: 測った長さ (A 版は 270、W 版は 259) を超える名前と、文字にできない名前は `Unsupported`
+/// - 拒む: NULL の名前と、測った長さ (300) を超える名前と、文字にできない名前は `Unsupported`
 /// - 後: 名前の単位。読めなければ access violation の答え @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
@@ -268,8 +268,16 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Result<Vec<u16>, Reply>, End> {
+    if name.get() == 0 {
+        return Err(unsupported(api, Kernel32Case::NullName));
+    }
     if chars == Chars::Wide {
-        return Ok(read_name_units(ctx, api, name.get())?.map(|text| text.units().to_vec()));
+        let eip = ctx.at().eip;
+        return match abi::read_wide(ctx.process(), ctx.env(), name, LONGEST_MEASURED.saturating_add(1)).or_fault()? {
+            Ok(Some(text)) => Ok(Ok(text.units().to_vec())),
+            Ok(None) => Err(unsupported(api, Kernel32Case::NameOverMaxPath)),
+            Err(fault) => Ok(Err(Reply::Raise(access_violation(eip, fault)))),
+        };
     }
     let at = ctx.at();
     let bytes = match abi::read_name(ctx.process(), ctx.env(), name, LONGEST_MEASURED, unsupported(api, Kernel32Case::NameOverMaxPath)).or_raise(at)? {
@@ -324,13 +332,13 @@ fn doubled(ctx: &mut Ctx<'_, '_, Kernel32>, name: Va, chars: Chars) -> Result<bo
 ///
 /// # 契約
 /// - 拒む: [`read`] の拒む名前
-/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の下ならその名前、他は `None`。読めなければ access violation の答え @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
+/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の下ならその名前 (259 より長ければ ERROR_PATH_NOT_FOUND)、他は `None`。読めなければ access violation の答え @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Result<Option<FoldedPath>, Reply>, End>)]
-fn piped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Result<Option<FoldedPath>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Result<Option<Result<FoldedPath, WinError>>, Reply>, End>)]
+fn piped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Result<Option<Result<FoldedPath, WinError>>, Reply>, End> {
     if !doubled(ctx, name, chars)? {
         return Ok(Ok(None));
     }
@@ -339,7 +347,8 @@ fn piped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Ch
         Err(reply) => return Ok(Err(reply)),
     };
     Ok(Ok(match placed(&units) {
-        Ok(Place::Pipe(name) | Place::Host(name)) => Some(name),
+        Ok(Place::Pipe(_) | Place::Host(_)) if units.len() > MAX_PATH_CHARS => Some(Err(WinError::PATH_NOT_FOUND)),
+        Ok(Place::Pipe(name) | Place::Host(name)) => Some(Ok(name)),
         Ok(Place::Root(_) | Place::Device(_) | Place::Elsewhere) | Err(_) => None,
     }))
 }
@@ -373,7 +382,8 @@ const MEASURED_FLAGS: u32 = 0x0200_0000 | 0x001F_0000 | 0x80;
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, AccessMask, bool, Number, Flags)) -> Result<Option<Reply>, End>)]
 pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, inherit, how, flags): (Va, AccessMask, bool, Number, Flags)) -> Result<Option<Reply>, End> {
     let name = match piped(ctx, api, name, chars)? {
-        Ok(Some(name)) => name,
+        Ok(Some(Ok(name))) => name,
+        Ok(Some(Err(error))) => return ctx.fail(error, INVALID_HANDLE_VALUE).map(Some),
         Ok(None) => return Ok(None),
         Err(reply) => return Ok(Some(reply)),
     };
@@ -411,7 +421,11 @@ const NORMAL: u32 = 0x80;
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va, Chars) -> Result<Option<Result<u32, WinError>>, End>)]
 pub(in crate::win::kernel32) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Option<Result<u32, WinError>>, End> {
     // 読めない名前の答えは、ファイルの名前として読むときに出す。
-    let Ok(Some(name)) = piped(ctx, api, name, chars)? else { return Ok(None) };
+    let name = match piped(ctx, api, name, chars)? {
+        Ok(Some(Ok(name))) => name,
+        Ok(Some(Err(error))) => return Ok(Some(Err(error))),
+        Ok(None) | Err(_) => return Ok(None),
+    };
     let (dll, _, env) = ctx.parts();
     match dll.pipes.free(&name, Rights::READ_ATTRIBUTES) {
         Ok(key) => {

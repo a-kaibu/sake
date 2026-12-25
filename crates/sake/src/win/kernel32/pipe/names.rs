@@ -57,6 +57,37 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     }
 }
 
+/// WaitNamedPipe の名前の指す所。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Waited {
+    /// パイプの名前。
+    Pipe(FoldedPath),
+    /// `\\.\pipe\` で終わる、名前の空いたもの。
+    Nameless,
+    /// パイプの下でない名前。
+    Elsewhere,
+}
+
+/// WaitNamedPipe の名前 `text` の指す所。CreateFile と違い、`/` を `\` と読む他は書いたまま比べる。
+///
+/// # 契約
+/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の後ろの、`.` も `..` も終わりの点と空白も残した名前 @test(waited_names_read_as_written) @test(sake::guests npopen::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
+pub(super) fn waited(text: &[u16]) -> Waited {
+    let parts = spread(text, false);
+    let [before, slash, host, pipes, rest @ ..] = parts.as_slice() else { return Waited::Elsewhere };
+    let here = host.as_slice() == [DOT] || ascii_eq(host, b"localhost");
+    if !before.is_empty() || !slash.is_empty() || !here || !ascii_eq(pipes, b"pipe") {
+        return Waited::Elsewhere;
+    }
+    match rest {
+        [] => Waited::Elsewhere,
+        [only] if only.is_empty() => Waited::Nameless,
+        names => Waited::Pipe(HostPath::new(names.iter().map(|part| Wtf8::from_units(part)).collect()).folded()),
+    }
+}
+
 /// `text` を区切りで分ける。`exact` なら `/` は区切りでない。
 ///
 /// # 契約
@@ -138,6 +169,15 @@ mod tests {
 
     fn pipe(parts: &[&str]) -> Place {
         Place::Pipe(HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect()).folded())
+    }
+
+    #[test]
+    fn waited_names_read_as_written() {
+        let read = |text: &str| waited(&text.encode_utf16().collect::<Vec<u16>>());
+        let text = [r"\\.\pipe\SaKe", "//./pipe/sake", r"\\localhost\pipe\sake", r"\\.\pipe\x\..\sake", r"\\.\pipe\sake. ", r"\\.\pipe\a/b", r"\\.\pipe\", r"\\localhost\pipe\", r"\\?\pipe\sake", r"\\.\pipe", r"\\.\sake\two", r"C:\pipe\sake", ""];
+        let named = |joined: &str| Waited::Pipe(HostPath::new(joined.split('|').map(Wtf8::from).collect()).folded());
+        let expected = [named("sake"), named("sake"), named("sake"), named("x|..|sake"), named("sake. "), named("a|b"), Waited::Nameless, Waited::Nameless, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere];
+        assert_eq!(text.map(read), expected);
     }
 
     #[test]

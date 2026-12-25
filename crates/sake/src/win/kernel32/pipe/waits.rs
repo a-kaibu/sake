@@ -10,8 +10,8 @@ use kome::{Interruptible, ObjectId, ProcessId, SignalOp, ThreadId, WaitMode, Wai
 
 use super::Pipes;
 use super::link::Stage;
-use super::named::{placed, read};
-use super::names::Place;
+use super::named::read;
+use super::names::{Waited, waited};
 use crate::guest::Va;
 use crate::win::args::Millis;
 use crate::end::{End, or_limit};
@@ -173,8 +173,8 @@ fn wait_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Millis)) -> Res
 /// A 版か W 版の WaitNamedPipe。
 ///
 /// # 契約
-/// - 拒む: NULL の名前と、[`read`]・[`placed`] の拒む名前は `Unsupported`。待ちを始められなければ `End`
-/// - 後: 空きがあれば TRUE (最後のエラーは変えない)。無ければ `millis` ミリ秒 (0 なら最初のパイプの決めた時間、INFINITE ならいつまでも) まで待ち、空けば TRUE、時間が過ぎれば ERROR_SEM_TIMEOUT、名前が無いか無くなれば ERROR_FILE_NOT_FOUND で FALSE。`\\.\pipe\` は ERROR_INVALID_PARAMETER、パイプの下でない名前は ERROR_BAD_PATHNAME で FALSE @test(sake::guests npopen::the_default_host_matches_windows)
+/// - 拒む: NULL の名前と、[`read`] の拒む名前は `Unsupported`。待ちを始められなければ `End`
+/// - 後: 空きがあれば TRUE (最後のエラーは変えない)。無ければ `millis` ミリ秒 (0 なら最初のパイプの決めた時間、INFINITE ならいつまでも) まで待ち、空けば TRUE、時間が過ぎれば ERROR_SEM_TIMEOUT、名前が無いか無くなれば ERROR_FILE_NOT_FOUND で FALSE。`\\.\pipe\` と `\\localhost\pipe\` は ERROR_INVALID_PARAMETER、パイプの下でない名前は ERROR_BAD_PATHNAME で FALSE @test(sake::guests npopen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始めた後で止まる
 ///
@@ -185,10 +185,10 @@ fn wait_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Ch
         Ok(units) => units,
         Err(reply) => return Ok(reply),
     };
-    let name = match placed(&units).map_err(|case| unsupported(api, case))? {
-        Place::Pipe(name) | Place::Host(name) => name,
-        Place::Root(true) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
-        Place::Root(false) | Place::Device(_) | Place::Elsewhere => return ctx.fail(BAD_PATHNAME, FALSE),
+    let name = match waited(&units) {
+        Waited::Pipe(name) => name,
+        Waited::Nameless => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+        Waited::Elsewhere => return ctx.fail(BAD_PATHNAME, FALSE),
     };
     match ctx.dll().pipes.vacancy(&name) {
         Some(Ok(())) => return Ok(Reply::Return(TRUE)),
