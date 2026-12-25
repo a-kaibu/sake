@@ -3,7 +3,7 @@
 use sake::win::args::{AcmHandle, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, every, load, searched, touch};
-use super::format::TAG_PCM;
+use sake_msacm32_core::format::TAG_PCM;
 use super::needs::{Text, narrowed, text};
 use sake::end::End;
 use sake::guest::{Va, host_len, le_bytes};
