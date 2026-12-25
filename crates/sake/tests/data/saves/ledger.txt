@@ -2023,22 +2023,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3d12::opening::Opening` = {
   1 u32,
   2 `sake_d3d12::d3d12::opening::Request`,
-  3 `sake_d3d12::d3d12::opening::Step`,
+  3 `sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>`,
 };
 `sake_d3d12::d3d12::opening::Request` = {
   1 u32,
   2 u32,
   3 u32,
 };
-`sake_d3d12::d3d12::opening::Step` = <
-  1 {},
-  2 { 1 { 1? u32, }, },
-  3 { 1 u32, },
-  4 { 1 u32, },
-  5 { 1 u32, 2 u32, },
-  6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
-  7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
->;
 `sake_d3d12::d3dcompiler::D3dcompiler` = {
   1 `sake::win::ole32::com::Counted<sake_d3d12::d3dcompiler::blob::Blob>`,
   2 `sake_d3d12::d3dcompiler::reflect::Reflections`,
@@ -2174,6 +2165,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
 };
+`sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>` = <
+  1 {},
+  2 { 1 { 1? u32, }, },
+  3 { 1 u32, },
+  4 { 1 u32, },
+  5 { 1 u32, 2 u32, },
+  6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+  7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+>;
 `sake_d3d12_core::root::Version` = <
   1 {},
   2 {},
@@ -6312,6 +6312,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   42? list { 1 u32, 2 `sake_user32::iconic::Parked`, },
   43? `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>`,
   44? bool,
+  45? list { 1 u32, 2 u32, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -6487,6 +6488,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 `sake_user32::control::combo::List`, 2 i32, },
   10 { 1 i32, 2 i32, 3 i32, },
   11 { 1 u32, 2 bool, },
+  12 {},
 >;
 `sake_user32::control::caret::Blink` = {
   1 u32,
