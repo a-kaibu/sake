@@ -252,10 +252,11 @@ impl Opengl32 {
             let format = held.format.format();
             // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
             let (across, before) = self.surfaces.get(&target).map_or((width, height), Frame::size);
-            let state = held.state.get_or_insert_with(|| Box::new(Context::new(format, across, before)));
-            if core::mem::replace(&mut held.unplaced, false) {
-                state.groups.place(across, before);
+            let unplaced = core::mem::take(&mut held.unplaced);
+            if let Some(copied) = held.state.as_mut().filter(|_| unplaced) {
+                copied.groups.place(across, before);
             }
+            let state = held.state.get_or_insert_with(|| Box::new(Context::new(format, across, before)));
             state.groups.current.raster.lower(before);
         }
         if let Some(number) = chosen {

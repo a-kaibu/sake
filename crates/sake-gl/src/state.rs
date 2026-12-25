@@ -322,6 +322,9 @@ impl Groups {
     /// # 契約
     /// - 後: 2 つの範囲だけが変わる。奥行きの範囲は残る @test(placing_keeps_the_depth_range)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, u32, u32))]
     pub fn place(&mut self, width: u32, height: u32) {
         let area = Area { x: 0, y: 0, width, height };
         self.viewport.area = area.held();
