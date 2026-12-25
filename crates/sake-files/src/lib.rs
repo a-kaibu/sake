@@ -7,6 +7,7 @@
 //! | `table` | 開いたファイルとパイプと記述子の表 |
 //! | `open` | 開いたものへの操作 (open・read・write・lseek・dup など) |
 //! | `contents` | 記述子に依らずに内容を見る口 (メモリへの対応づけ) |
+//! | `watched` | 見張っているファイル: 見張り終えるまで保ち、変わった所を覚える |
 //! | `path` | 名前への操作 (stat・mkdir・link・unlink・rename など) |
 //! | `program` | プログラムを実行するためにファイルを引く、動いているプログラム、`/proc` |
 //! | `processes` | 木と開いたものを分け合う、幾つかのプロセス |
@@ -41,6 +42,7 @@ mod table;
 mod times;
 mod touch;
 mod tree;
+mod watched;
 
 pub use crate::contents::FileId;
 pub use crate::listing::Listed;
@@ -53,6 +55,7 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Kind, Shown, Stat};
+pub use crate::watched::Watched;
 
 use std::collections::BTreeMap;
 
@@ -60,6 +63,7 @@ use crate::processes::Own;
 use crate::store::Store;
 use crate::table::{Descriptors, Table};
 use crate::tree::{RIGHTS, Tree};
+use crate::watched::Kept;
 
 /// 呼び出しを OS が断る理由。番号は OS の層が付ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -300,7 +304,7 @@ pub struct Files<S> {
     /// どのプロセスが今かも、木が持つ。
     tree: Tree,
     table: Table,
-    store: S,
+    store: Kept<S>,
 }
 
 impl<S: Store> Files<S> {
@@ -312,7 +316,7 @@ impl<S: Store> Files<S> {
     pub fn new(rules: Rules, start: Start, store: S) -> Files<S> {
         let mut tree = Tree::new(start.root, start.mode, start.now, start.process);
         tree.hold(Tree::ROOT);
-        Files { rules, own: Own { identity: start.identity, mask: start.mask, current: Tree::ROOT }, others: BTreeMap::new(), tree, table: Table::new(start.descriptors), store }
+        Files { rules, own: Own { identity: start.identity, mask: start.mask, current: Tree::ROOT }, others: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
     }
 
     /// この後の操作の時刻を決める。
@@ -354,6 +358,7 @@ impl<S: Store> Files<S> {
         }
         holds.extend(self.table.audit(&descriptors)?);
         holds.extend(self.tree.running());
+        holds.extend(self.store.watched());
         self.tree.audit(&holds)
     }
 }

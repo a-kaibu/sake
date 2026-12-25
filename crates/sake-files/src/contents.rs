@@ -8,7 +8,7 @@ use crate::{Answer, Case, Failure, Files};
 
 /// 一つの普通のファイル。閉じても名前が無くなっても、他のファイルを指すことは無い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FileId(NodeId);
+pub struct FileId(pub(crate) NodeId);
 
 impl<S: Store> Files<S> {
     /// 記述子が開いている普通のファイル。
@@ -41,13 +41,9 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 置き場所が読めなければ `Refusal::Io`
-    /// - 後: 読んだ長さ。`out` の先頭がその内容で、終わりより先か、もう無いファイルなら 0 @test(a_file_shows_its_contents_without_a_descriptor)
-    /// - 変える: self.store, out
-    /// - 失敗: 変えうる self.store, out — 途中まで読むことがある @test(a_file_shows_its_contents_without_a_descriptor)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (終わりより先なら 0)
+    /// - 後: 読んだ長さ。`out` の先頭がその内容で、終わりより先か、もう無いファイルなら 0。写しが終わりの先に書いたもの ([`Files::put_back`]) があれば、内容の後に続く @test(a_file_shows_its_contents_without_a_descriptor) @test(what_is_past_the_end_stays_in_the_page)
     #[flux_rs::spec(fn(&mut Self, FileId, u64, &mut [u8]) -> Result<usize, Failure>)]
     pub fn contents(&mut self, FileId(id): FileId, at: u64, out: &mut [u8]) -> Answer<usize> {
-        if self.tree.has(id) { self.store.read(id.get(), at, out).map_err(stored) } else { Ok(0) }
+        if self.tree.has(id) { self.store.shown(id.get(), at, out).map_err(stored) } else { Ok(0) }
     }
 }

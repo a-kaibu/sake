@@ -3,7 +3,7 @@
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::api::{DD_OK, DDERR_NOCOOPERATIVELEVELSET, DDERR_PRIMARYSURFACEALREADYEXISTS, E_INVALIDARG, device, device_mut, read_in, read_word, surface_mut, write_out};
-use super::plane::{Cell, Format, Plane};
+use sake_raster::surface::plane::{Cell, Format, Plane};
 use super::create::{Body, DDSCAPS2_CUBEMAP, DDSCAPS2_FACES, DDSCAPS2_MIPMAPSUBLEVEL, Group, Pixels, Plan, faces_below, first_face, plan};
 use super::desc::{Caps2, DESC_LEN, Layout, SurfaceDesc};
 use super::faces::{Direct3dVersion, Maker, SurfaceVersion};

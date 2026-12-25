@@ -7,10 +7,10 @@ use sake_cpu::inst::{Op, Target};
 use sake_cpu::{Cpu, Reg};
 use sake_harness::{Code, DATA, Rng, instruction_bytes, mmx_program, sse_program, x87_program};
 use sake_ssa::ir::{Block, Node, Stop};
-use sake_ssa::lift::{Extent, Outline, Reach, lift, outline};
+use sake_ssa::lift::{Extent, Reach, lift, outline};
 use sake_ssa::support::{Support, Unlifted, support};
 
-use super::harness::{CODE, Case, Ram, compare};
+use super::harness::{CODE, Case, Ram, compare, some_limit};
 
 /// 解読できる無作為な命令一つのバイト列 (解読できない列を引いたら空)。
 fn decodable(rng: &mut Rng) -> Vec<u8> {
@@ -160,9 +160,9 @@ fn the_extent_ends_where_the_lifter_does() {
     assert!(branch > 200 && unlifted > 200 && shared > 200 && long > 500, "分岐 {branch}、持ち上げない {unlifted}、逆の組 {shared}、長い {long} (偏っている)");
 }
 
-/// 持ち上げたブロックから読んだ外形。
-fn outline_of(block: &Block) -> Outline {
-    let targets = block.steps.last().map_or([None; 2], |last| {
+/// 持ち上げたブロックの行き先。
+fn targets_of(block: &Block) -> Vec<u32> {
+    let targets: [Option<u32>; 2] = block.steps.last().map_or([None; 2], |last| {
         let eip = last.after().eip;
         match block.node(eip) {
             Some(Node::Const(k)) => [Some(k), None],
@@ -173,7 +173,7 @@ fn outline_of(block: &Block) -> Outline {
             _ => [None; 2],
         }
     });
-    Outline { start: block.start(), end: block.end(), insts: block.steps.len(), targets }
+    targets.into_iter().flatten().collect()
 }
 
 /// `bytes` の `count` 個目の命令が、飛び先を命令の中に持つ分岐か。
@@ -213,19 +213,18 @@ fn an_outline_agrees_with_the_lifted_block() {
             let at = CODE + u32::try_from(rng.below(12)).unwrap();
             Gate { first: at, last: at }
         });
-        let limit = if rng.below(4) == 0 { BlockLimit::new(1 + usize::try_from(rng.below(4)).unwrap()).unwrap() } else { BlockLimit::MAX };
+        let limit = some_limit(&mut rng);
         let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
         let got = outline(&mut Code { base: CODE, bytes: &bytes }, CODE, gate, limit);
-        let mut expected = outline_of(&block);
-        if block.stop == Stop::Branch && !direct(&bytes, block.steps.len()) {
-            // 前の命令が決めたレジスタの値で飛び先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
-            expected.targets = [None; 2];
-        }
-        assert_eq!(got, expected, "{round}: {bytes:02X?} {gate:?}");
-        match (block.stop, got.targets) {
-            (Stop::Branch, [Some(_), Some(_)]) => forks += 1,
-            (Stop::Branch, [Some(_), None]) => jumps += 1,
-            (Stop::Branch, [None, _]) => anywhere += 1,
+        // 前の命令が決めたレジスタの値で飛び先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
+        let known = block.stop != Stop::Branch || direct(&bytes, block.steps.len());
+        let expected = if known { targets_of(&block) } else { Vec::new() };
+        assert_eq!((got.start, got.end, got.insts), (block.start(), block.end(), block.steps.len()), "{round}: {bytes:02X?} {gate:?}");
+        assert_eq!(got.targets().collect::<Vec<_>>(), expected, "{round}: {bytes:02X?} {gate:?}");
+        match (block.stop, got.targets().count()) {
+            (Stop::Branch, 2) => forks += 1,
+            (Stop::Branch, 1) => jumps += 1,
+            (Stop::Branch, _) => anywhere += 1,
             (Stop::Gate, _) => gated += 1,
             _ => {}
         }

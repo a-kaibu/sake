@@ -7,7 +7,7 @@ use sake::win::handles::Handle as KernelHandle;
 use super::api::*;
 use super::query::DescForm;
 use super::refs::{core_of, drop_ref, lend, retain, surface_version};
-use super::plane::{Cell, Format, Plane, Rect};
+use sake_raster::surface::plane::{Cell, Format, Plane, Rect};
 use super::create::{DDSCAPS_EXECUTEBUFFER, DDSCAPS2_MIPMAPSUBLEVEL, DDSD_CKSRCBLT, DDSD_MIPMAPCOUNT, DDSD_TEXTURESTAGE, DDSD_ZBUFFERBITDEPTH};
 use super::faces::SurfaceVersion;
 use super::desc::{Caps2, ColorKey, Layout, SurfaceDesc};
@@ -141,7 +141,7 @@ const fn overlaps(a: Rect, b: Rect) -> bool {
 }
 
 /// 面いっぱいの矩形。
-fn full_rect(plane: &super::plane::Plane) -> Result<Rect, End> {
+fn full_rect(plane: &Plane) -> Result<Rect, End> {
     Ok(Rect { left: 0, top: 0, right: i32::try_from(plane.width()).map_err(|_| state("面の幅"))?, bottom: i32::try_from(plane.height()).map_err(|_| state("面の高さ"))? })
 }
 

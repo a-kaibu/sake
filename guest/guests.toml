@@ -4259,6 +4259,11 @@ about = "Direct3D 8 の光・霧・切り取りの面・座標の巻き・行列
 golden = true
 
 [[guest]]
+name = "d3d8log"
+about = "Direct3D 8 の段の位置の対数の値を読むゲスト (`guest/d3d8log.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8mip"
 about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
 golden = true
@@ -5622,6 +5627,11 @@ about = "Direct3D 11 の物に付ける札 (ゲストのオブジェクト・優
 golden = true
 
 [[guest]]
+name = "d3d11copies"
+about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSubresource1) と、中身を捨てる方法のゲスト (`guest/d3d11copies.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -5669,6 +5679,21 @@ golden = true
 [[guest]]
 name = "cpukey"
 about = "レジストリの一つ目の CPU の説明を、CPUID の答えと比べるゲスト (`guest/cpukey.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "closedel"
+about = "閉じると消えるファイル (FILE_FLAG_DELETE_ON_CLOSE) の共有の決まりと、他のハンドルが残る間の名前のゲスト (`guest/closedel.c`)。"
+golden = true
+
+[[guest]]
+name = "closeexit"
+about = "閉じると消えるファイルを閉じずに終わるプロセスのゲスト (`guest/closeexit.c`)。"
+golden = true
+
+[[guest]]
+name = "filerights"
+about = "CreateFile の求める権利と共有の条件のゲスト (`guest/filerights.c`)。"
 golden = true
 
 [[guest]]
@@ -7684,6 +7709,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "varcmp"
+about = "oleaut32 の VarCmp の、63 個の値の全ての組のゲスト (`guest/varcmp.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmpkind"
+about = "oleaut32 の VarCmp の種類の組と端の値、VarBstrCmp の旗とロケールのゲスト (`guest/varcmpkind.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmpedge"
+about = "oleaut32 の VarCmp の丸めの端の値と、VarBstrCmp の旗ごとの文字列の順のゲスト (`guest/varcmpedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmphard"
+about = "oleaut32 の VarCmp の、VT_HARDTYPE の付いた数と文字列の組のゲスト (`guest/varcmphard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmprun"
+about = "oleaut32 の VarBstrCmp の、長い数字の並びと一バイトの BSTR のゲスト (`guest/varcmprun.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "varadd"
 about = "oleaut32 の二つの値の和の、63 個の値の全ての組のゲスト (`guest/varadd.c`、書き方は guest/varvalue.h)。"
 golden = true
@@ -8345,6 +8400,12 @@ golden = true
 [[guest]]
 name = "clipmove"
 about = "見えるウィンドウの中の隠れた子を MoveWindow で動かし、SW_SHOWNORMAL などで見せるゲスト (`guest/clipmove.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "minimize"
+about = "枠つきのウィンドウを最小化して戻すゲスト (`guest/minimize.c`、16 ビットの SkiFree)。"
 golden = true
 codepage = 1252
 
