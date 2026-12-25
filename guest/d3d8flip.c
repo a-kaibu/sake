@@ -321,6 +321,41 @@ static void fresh(void) {
     dev = old;
 }
 
+/* 全部はみ出る矩形、両方がはみ出る矩形と、裏の面の数と出し方ごとの矩形。 */
+static void edges(void) {
+    static const RECT right = {400, 0, 500, 100};
+    static const RECT below_all = {0, 300, 100, 400};
+    static const RECT touching = {-50, -50, 0, 0};
+    static const RECT sliver = {-1000, 0, 1, 240};
+    static const RECT from = {-37, -29, 251, 199};
+    static const RECT to = {-19, -41, 300, 260};
+    static const RECT wide = {-91, -13, 391, 271};
+    static const RECT part = {0, 0, 100, 100};
+    static const RECT *const sources[] = {&right, NULL, &below_all, NULL, &touching, &sliver, &from, &wide, NULL};
+    static const RECT *const targets[] = {NULL, &right, NULL, &below_all, NULL, NULL, &to, &from, &sliver};
+    static const DWORD forms[][2] = {{2, 1}, {3, 1}, {1, 4}, {2, 3}};
+    void *back;
+    DWORD i;
+    line("edges", 3);
+    line(" reset", reset(1, 3));
+    back = back_of(0);
+    for (i = 0; i < sizeof sources / sizeof sources[0]; i++) {
+        fill(back, 0xFF101010u);
+        present(NULL, NULL, NULL);
+        noise(back);
+        line(" case", present(sources[i], targets[i], NULL));
+        sampled(" edge", 0, 0, 320, 240);
+        sampled(" edge", 250, 180, 60, 60);
+    }
+    SLOT(CALL0, back, SURFACE8_RELEASE)(back);
+    for (i = 0; i < sizeof forms / sizeof forms[0]; i++) {
+        line("form", forms[i][0] * 16 + forms[i][1]);
+        line(" reset", reset(forms[i][0], forms[i][1]));
+        line(" rect", present(&part, NULL, NULL));
+        line(" whole", present(NULL, NULL, NULL));
+    }
+}
+
 void entry(void) {
     DWORD count;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -338,6 +373,7 @@ void entry(void) {
     unlocked(3);
     clipped();
     fresh();
+    edges();
     put("d3d8flip: end\r\n");
     ExitProcess(42);
 }
