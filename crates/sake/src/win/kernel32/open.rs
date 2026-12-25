@@ -63,6 +63,8 @@ const OVERLAPPED: u32 = 0x4000_0000;
 /// FILE_FLAG_BACKUP_SEMANTICS: ディレクトリを開くための旗。ディレクトリでないファイルの開き方と読み書きの答えは変えない
 /// (guest/backupsem.golden)。
 const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+/// 再解析点そのものを開く旗。sake のファイルに再解析点は無いので、開く先は変わらない (guest/reparse.golden)。
+const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 /// FILE_FLAG_DELETE_ON_CLOSE: 最後のハンドルを閉じるとファイルが消える (guest/closedel.golden)。
 const DELETE_ON_CLOSE: u32 = 0x0400_0000;
 const CREATE_NEW: u32 = 1;
@@ -140,7 +142,7 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, 
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 const fn plain_attributes(flags: u32) -> bool {
-    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED | BACKUP_SEMANTICS | DELETE_ON_CLOSE) == 0
+    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED | BACKUP_SEMANTICS | DELETE_ON_CLOSE | OPEN_REPARSE_POINT) == 0
 }
 
 /// 求めた権利 `access` のアクセス。`vanishes` (FILE_FLAG_DELETE_ON_CLOSE) なら消す権利を足す。
