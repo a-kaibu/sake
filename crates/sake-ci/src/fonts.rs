@@ -79,10 +79,10 @@ const SEGOE: Sliced = Sliced {
 
 /// `url` の `at` からの `len` バイト。
 fn range(url: &str, at: u64, len: u64, to: &Path) -> Result<Vec<u8>, String> {
-    let last = at + len - 1;
+    let last = at.checked_add(len).and_then(|end| end.checked_sub(1)).ok_or_else(|| format!("範囲が大きすぎる ({url} の {at} から {len} バイト)"))?;
     output(Command::new("curl").args(["-fsSL", "--retry", "4", "--max-filesize"]).arg(len.to_string()).args(["-r"]).arg(format!("{at}-{last}")).arg("-o").arg(to).arg(url))?;
     let got = fs::read(to).map_err(self::at(to))?;
-    if got.len() as u64 != len {
+    if u64::try_from(got.len()) != Ok(len) {
         return Err(format!("取り寄せた範囲の長さが違う ({url} の {at} から {len} バイトを求めて {} バイト)", got.len()));
     }
     Ok(got)

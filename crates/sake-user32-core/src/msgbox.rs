@@ -96,7 +96,7 @@ pub fn kind(flags: u32) -> Option<Kind> {
 impl Kind {
     /// ボタンの数。
     #[must_use]
-    pub fn count(&self) -> Count {
+    pub const fn count(&self) -> Count {
         match self.buttons.len() {
             0 | 1 => Count::One,
             2 => Count::Two,
@@ -192,10 +192,13 @@ mod tests {
     use super::{Count, Layout, WRAP, layout};
     use proptest::prelude::*;
 
+    /// (本文の幅, 行, 題名の幅, ボタン, クライアントの大きさ, Static の大きさ, ボタンの左端)。
+    type Case = (i32, i32, i32, Count, (i32, i32), (i32, i32), &'static [i32]);
+
     /// (本文の幅, 行, 題名の幅, ボタン) → (クライアントの幅と高さ, Static の幅と高さ, ボタンの左端)。guest/msgbox.golden の値。
     #[test]
     fn measured_boxes_are_reproduced() {
-        let cases: [(i32, i32, i32, Count, (i32, i32), (i32, i32), &[i32]); 16] = [
+        let cases: [Case; 16] = [
             (5, 1, 7, Count::One, (117, 101), (77, 15), &[27]),
             (106, 2, 63, Count::One, (149, 114), (108, 28), &[59]),
             (0, 0, 0, Count::One, (117, 89), (77, 3), &[27]),
@@ -240,14 +243,14 @@ mod tests {
     }
 
     fn holds(found: Layout) -> Result<(), TestCaseError> {
-        prop_assert!(found.text.x + found.text.width <= found.width);
+        prop_assert!(found.text.x.saturating_add(found.text.width) <= found.width);
         let buttons: Vec<_> = found.buttons.iter().flatten().collect();
         for button in &buttons {
-            prop_assert!(button.x >= 0 && button.x + button.width <= found.width);
-            prop_assert!(button.y >= found.text.y + found.text.height && button.y + button.height <= found.height);
+            prop_assert!(button.x >= 0 && button.x.saturating_add(button.width) <= found.width);
+            prop_assert!(button.y >= found.text.y.saturating_add(found.text.height) && button.y.saturating_add(button.height) <= found.height);
         }
-        for pair in buttons.windows(2) {
-            prop_assert!(pair[0].x + pair[0].width < pair[1].x);
+        for (left, right) in buttons.iter().zip(buttons.iter().skip(1)) {
+            prop_assert!(left.x.saturating_add(left.width) < right.x);
         }
         Ok(())
     }
@@ -260,7 +263,7 @@ mod tests {
 
         #[test]
         fn a_wider_text_never_narrows_the_box(text in 0..WRAP, caption in 0..600i32, count in counts()) {
-            let (narrow, wide) = (layout(text, 1, caption, count).unwrap(), layout(text + 1, 1, caption, count).unwrap());
+            let (narrow, wide) = (layout(text, 1, caption, count).unwrap(), layout(text.saturating_add(1), 1, caption, count).unwrap());
             prop_assert!(wide.width >= narrow.width);
         }
 
