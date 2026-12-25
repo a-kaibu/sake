@@ -84,7 +84,7 @@ static DWORD shrunk(DWORD i) {
 }
 
 void entry(void) {
-    static const DWORD unsettled[] = {33, 43, 59, 75, 85, 105, 211, 213, 217, 235};
+    static const DWORD unsettled[] = {33, 59, 75, 211, 213, 217, 235};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("d3d8mip");

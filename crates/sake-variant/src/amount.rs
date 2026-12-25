@@ -422,7 +422,7 @@ impl Amount {
     /// - 後: 一番近い値 (真ん中なら偶数)。32 ビットを超える十六進の文字列は符号の無い値 @test(sake::guests vardec::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    fn money(&self) -> Result<i64, Refused> {
+    pub fn money(&self) -> Result<i64, Refused> {
         let units = |value: i128| value.saturating_mul(10_000);
         let value = match self {
             Amount::Whole(kind, value) => {

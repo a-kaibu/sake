@@ -62,6 +62,10 @@ impl crate::divide::Stack for Tier<'_> {
     fn op(&mut self, instruction: Instruction<'static>) {
         Tier::op(self, instruction);
     }
+
+    fn depth(&self) -> u32 {
+        self.code.depth()
+    }
 }
 
 struct Tier<'a> {
