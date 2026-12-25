@@ -6,7 +6,7 @@
 //! [`super::Windows`] の権限と確保の口だけが [`Marks::changed`] と [`Marks::forget`] で知らせる。
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use kome::Prot;
 

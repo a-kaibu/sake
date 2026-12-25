@@ -42,7 +42,10 @@ msdmo
 uxtheme
 opengl32
 xaudio2_9
+bcrypt
 bcryptprimitives
 ntdll
 userenv
+d3d10
+d3d10_1
 usp10

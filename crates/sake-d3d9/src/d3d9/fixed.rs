@@ -5,7 +5,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Index, SingleBits};
-use super::image::{get_words, put_words};
+use super::image::{get_or_raise, get_words, put_words};
 use sake_d3d9_core::d3d9::surface::Viewport;
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -14,6 +14,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
+use sake::win::state;
 use sake_d3d9_core::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON, is_transform};
 use sake_raster::fixed3d::mat_mul;
 
@@ -432,8 +433,8 @@ pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, ent
 /// IDirect3DDevice9::GetPaletteEntries。
 ///
 /// # 契約
-/// - 拒む: 装置でない、色を決めていない番号、書けない出力先なら `End`
-/// - 後: 番号のパレットの 256 色 @test(sake::guests d3d9param::the_default_host_matches_windows)
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 据えた 256 色を書いて D3D_OK。色を据えていない番号ならアクセス違反の例外 @test(sake::guests d3d9reset::the_default_host_matches_windows) @test(sake::guests d3d9param::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -441,7 +442,10 @@ pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, ent
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetPaletteEntries";
-    let colors = ctx.dll().device(API, this.0)?.palettes.get(&index.0).cloned().ok_or(unsupported(API, D3d9Case::PaletteUnset))?;
+    let Some(colors) = ctx.dll().device(API, this.0)?.palettes.get(&index.0).cloned() else {
+        // 実機の d3d9.dll は、色を据えていない番号の表を読むとアクセス違反を起こす。
+        return get_or_raise::<1>(ctx, 0)?.err().ok_or(state("番地 0 が読めた"));
+    };
     put_words(ctx, API, out.get(), colors.as_slice())?;
     Ok(Reply::Return(D3D_OK))
 }

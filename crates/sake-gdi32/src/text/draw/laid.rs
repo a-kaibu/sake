@@ -17,7 +17,7 @@ use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::Gdi32Case;
 use crate::surface::Area;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 文字ごとのペンの進みの決め方 (dx の列)。
 #[derive(Clone, Debug, PartialEq, Eq)]

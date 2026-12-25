@@ -11,7 +11,7 @@ use sake_save::Save;
 use sake_kernel32_core::pipe::info::{self, DEFAULT_ROOM, message_left, room};
 pub(super) use sake_kernel32_core::pipe::rights::Rights;
 use crate::win::args::DataLength;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{Deadline, Interruptible, ObjectId, ProcessId, ProcessPhase, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
 use sake_cpu::exec::Access;

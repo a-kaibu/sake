@@ -1,6 +1,6 @@
 //! 試験のメモリと、呼び出しの前後の状態の比べ方。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_harness::Rng;
 use sake_isa::{Addr64, Bus, MemFault};

@@ -10,7 +10,7 @@
 
 use sake_save::Save;
 use crate::win::cases::Kernel32Case;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::abi::{self, Guest};
 

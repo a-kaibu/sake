@@ -1,0 +1,147 @@
+//! 文字の並び (DrawGlyphRun) の置き場所と、埋め込みビットマップで描くかの判定。
+//!
+//! 全て Windows 実機 (guest/d2dtext.golden、MS Gothic) で測った。
+//! - 描く先の画素の大きさ (ppem) は、em に変換と一インチの点の数の倍率を掛けて、半分は上へ丸める。
+//! - その大きさの gasp の行が滑らかにする印を持たず、埋め込みビットマップがあれば、ビットマップの点をそのまま塗る。
+//! - 字の置き場所は、送り幅を丸めずに足してから、字ごとに画素へ丸める (半分は大きい方)。
+//! - 右から左の並びは、送り幅を引いてから字を置き、横のずらしも向きが逆になる。縦のずらしは上が正。
+
+use sake_vector::real::Real;
+
+use crate::{Refused, Unmeasured};
+
+#[cfg(test)]
+mod tests;
+
+/// gasp の、灰色で滑らかにする印 (GASP_DOGRAY) と、縦も滑らかにする印 (GASP_SYMMETRIC_SMOOTHING)。
+const SMOOTHED: u16 = 0x0002 | 0x0008;
+
+/// 画素の格子に揃う置き方: DIP に `scale` を掛けて `shift` を足すと画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Grid {
+    /// 一つの DIP の画素の数。
+    pub scale: Real,
+    /// DIP の原点の画素。
+    pub shift: [Real; 2],
+}
+
+impl Grid {
+    /// DIP から画素への行列 `matrix` の置き方。
+    ///
+    /// # 契約
+    /// - 拒む: 回し・傾け・裏返し・縦横で違う倍率の行列と、有限でない行列は、測っていないので [`Unmeasured::Text`]
+    /// - 後: 同じ置き方 @test(sake-d2d1-core text::tests)
+    ///
+    /// 篩型で絞らない: 行列はどの値でも (比べるだけ)
+    pub fn of([xx, xy, yx, yy, x, y]: [Real; 6]) -> Result<Grid, Refused> {
+        let upright = xy.is_zero() && yx.is_zero() && Real::ZERO.below(xx) && xx.equals(yy);
+        if upright && [xx, x, y].iter().all(|value| value.is_finite()) { Ok(Grid { scale: xx, shift: [x, y] }) } else { Err(Refused::Unmeasured(Unmeasured::Text)) }
+    }
+
+    /// DIP の大きさ `em` の字の、画素の大きさ。
+    ///
+    /// # 契約
+    /// - 後: `em` に倍率を掛けて半分は上へ丸めた数。負と数でない大きさは 0 @test(sake-d2d1-core text::tests)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (丸めるだけ)
+    #[must_use]
+    pub fn ppem(&self, em: Real) -> u32 {
+        (em * self.scale + Real::HALF).floored().max(0).cast_unsigned()
+    }
+
+    /// DIP の点 `point` に一番近い画素の角 (ちょうど半分は大きい方)。
+    ///
+    /// # 契約
+    /// - 後: 画素の座標に 0.5 を足して切り下げた数 @test(sake-d2d1-core text::tests)
+    ///
+    /// 篩型で絞らない: 点はどの値でも (丸めるだけ)
+    #[must_use]
+    pub fn pixel(&self, [x, y]: [Real; 2]) -> [i32; 2] {
+        let [across, down] = self.shift;
+        [(x * self.scale + across + Real::HALF).floored(), (y * self.scale + down + Real::HALF).floored()]
+    }
+}
+
+/// 大きさの gasp の印が `behavior` で、埋め込みビットマップがある (`strike`) 字は、ビットマップで描くか。
+///
+/// # 契約
+/// - 後: ビットマップがあり、滑らかにする印が無いときだけ `true` @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: 印はどの値でも (比べるだけ)
+#[must_use]
+pub const fn bitmapped(behavior: Option<u16>, strike: bool) -> bool {
+    matches!(behavior, Some(flags) if flags & SMOOTHED == 0) && strike
+}
+
+/// 字ごとの送り幅とずらし。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Advanced {
+    /// 次の字までの送り幅 (DIP)。
+    pub advance: Real,
+    /// 進む向きへのずらし。
+    pub along: Real,
+    /// 上へのずらし。
+    pub up: Real,
+}
+
+/// 設計の単位の送り幅 `units` の、大きさ `em` の字の送り幅 (DIP)。`per_em` は em の単位の数。
+///
+/// # 契約
+/// - 後: `units` × `em` ÷ `per_em` @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: 数はどの値でも (掛けて割るだけ)
+#[must_use]
+pub fn designed(units: u16, per_em: u16, em: Real) -> Real {
+    Real::from_int(i32::from(units)) * em / Real::from_int(i32::from(per_em))
+}
+
+/// 基線の原点 `origin` から並べた字の、それぞれの置き場所の画素。
+///
+/// # 契約
+/// - 後: 左から右の字は、前の字の送り幅の和だけ右。右から左の字は、その字までの送り幅の和だけ左。ずらしを足してから画素に丸める @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: 数はどの値でも (足して丸めるだけ)
+#[must_use]
+pub fn pens(grid: Grid, [x, y]: [Real; 2], right_to_left: bool, glyphs: &[Advanced]) -> Vec<[i32; 2]> {
+    let mut run = Real::ZERO;
+    glyphs
+        .iter()
+        .map(|glyph| {
+            let across = if right_to_left {
+                run = run + glyph.advance;
+                x - run - glyph.along
+            } else {
+                let across = x + run + glyph.along;
+                run = run + glyph.advance;
+                across
+            };
+            grid.pixel([across, y - glyph.up])
+        })
+        .collect()
+}
+
+/// 幅 `width`、高さ `height` の点の像の、横に続く点の長方形を、左上が `[x, y]` の画素に置く。
+///
+/// # 契約
+/// - 後: 長方形は重ならず、合わせるとちょうど `lit` の点。画素が 32 ビットに収まらない点は除く @test(sake-d2d1-core text::tests)
+///
+/// 篩型で絞らない: 大きさと置き場所はどの値でも (点を調べるだけ)
+pub fn runs<F: Fn(u8, u8) -> bool>([width, height]: [u8; 2], [x, y]: [i32; 2], lit: F) -> Vec<[i32; 4]> {
+    let mut found = Vec::new();
+    for row in 0..height {
+        let mut start: Option<u8> = None;
+        for column in 0..=width {
+            let on = column < width && lit(column, row);
+            match (start, on) {
+                (None, true) => start = Some(column),
+                (Some(from), false) => {
+                    let edges = x.checked_add(i32::from(from)).zip(y.checked_add(i32::from(row))).zip(x.checked_add(i32::from(column)).zip(y.checked_add(i32::from(row)).and_then(|at| at.checked_add(1))));
+                    found.extend(edges.map(|((left, top), (right, bottom))| [left, top, right, bottom]));
+                    start = None;
+                }
+                (None, false) | (Some(_), true) => {}
+            }
+        }
+    }
+    found
+}

@@ -118,7 +118,7 @@ fn the_basic_instructions_outside_the_scope_are_these() {
         "FPU", "FPU287", "FPU387", "MMX", "FXSR", "SSE", "SSE2", "CLFSH",
         "INTEL8086", "INTEL8086_ONLY", "INTEL186", "INTEL286", "INTEL386", "INTEL486", "X64", "CMOV", "CX8", "CMPXCHG16B", "POPCNT", "MULTIBYTENOP", "PAUSE",
     ];
-    let mut found = alloc::collections::BTreeSet::new();
+    let mut found = sake_ordered::BTreeSet::new();
     for prefix in [&[][..], &[0x66], &[0xF3], &[0xF2], &[0x48]] {
         for map in [&[][..], &[0x0F]] {
             for (opcode, modrm) in (0..=u8::MAX).flat_map(|opcode| (0..=u8::MAX).map(move |modrm| (opcode, modrm))) {

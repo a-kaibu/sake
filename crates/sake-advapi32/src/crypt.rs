@@ -5,7 +5,7 @@
 //! 使い方 (閉じた後の値も) は Windows の答えが決まらないので止める。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::win::ctx::Capacity;
 use sake::win::args::{AlgorithmId, Flags, Hcrypt, InfoClass};

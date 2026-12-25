@@ -6,7 +6,7 @@ pub mod fold;
 
 #[cfg(test)]
 mod tables {
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     use sake_testkit::{
         STRFOLD0_GOLDEN, STRFOLD1_GOLDEN, STRFOLD2_GOLDEN, STRFOLD3_GOLDEN, STRFOLD4_GOLDEN, STRFOLD5_GOLDEN, STRFOLD6_GOLDEN, STRFOLD7_GOLDEN, STRKIND_GOLDEN, STRMARKC_GOLDEN, STRMARK_GOLDEN,
