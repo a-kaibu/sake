@@ -27,7 +27,7 @@ use sake::win::{Pending, Reply, state};
 /// 続きと待ちとファイルの読み込みを user32 に渡す定め。
 pub static LEAF: Leaf = Leaf {
     dll: Dll::User32,
-    tables: &super::TABLES,
+    tables: super::TABLES,
     entries: &[],
     reads: Some(Reads {
         settled: |loans, process, at, finished| super::curfile::settled(&mut enter(loans, process, at)?, finished.file, finished.outcome, finished.data),

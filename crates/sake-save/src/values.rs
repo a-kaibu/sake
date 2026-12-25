@@ -3,7 +3,7 @@
 //! `usize` は、並びの中の位置と数に使うものとして、64 ビットの数で書く。読むホストの幅に入らなければ拒む。
 
 use alloc::boxed::Box;
-use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::collections::VecDeque;
 use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -306,40 +306,48 @@ fn ascending<'a, T: Ord + 'a>(mut items: impl Iterator<Item = &'a T>) -> bool {
     true
 }
 
-impl<T: Save + Ord> Save for BTreeSet<T> {
-    fn save(&self, out: &mut Writer) {
-        T::save_all(self.iter(), out);
-    }
+/// 標準の対応表・集合と、同じ名前の `sake_ordered` の型を、同じバイト列にする。
+macro_rules! tables {
+    ($($set:ident)::+, $($map:ident)::+) => {
+        impl<T: Save + Ord> Save for $($set)::+<T> {
+            fn save(&self, out: &mut Writer) {
+                T::save_all(self.iter(), out);
+            }
 
-    fn load(input: Input<'_>) -> Result<BTreeSet<T>, LoadError> {
-        let items = T::load_all(input)?;
-        if ascending(items.iter()) { Ok(items.into_iter().collect()) } else { Err(LoadError::Malformed) }
-    }
+            fn load(input: Input<'_>) -> Result<Self, LoadError> {
+                let items = T::load_all(input)?;
+                if ascending(items.iter()) { Ok(items.into_iter().collect()) } else { Err(LoadError::Malformed) }
+            }
 
-    fn shape(shapes: &Shapes) -> Shape {
-        T::shape_all(shapes)
-    }
-}
-
-impl<K: Save + Ord, V: Save> Save for BTreeMap<K, V> {
-    fn save(&self, out: &mut Writer) {
-        for (key, value) in self {
-            out.chunk(|out| {
-                out.field(1, key);
-                out.field(2, value);
-            });
+            fn shape(shapes: &Shapes) -> Shape {
+                T::shape_all(shapes)
+            }
         }
-    }
 
-    fn load(input: Input<'_>) -> Result<BTreeMap<K, V>, LoadError> {
-        let entries = <(K, V)>::load_all(input)?;
-        if ascending(entries.iter().map(|(key, _)| key)) { Ok(entries.into_iter().collect()) } else { Err(LoadError::Malformed) }
-    }
+        impl<K: Save + Ord, V: Save> Save for $($map)::+<K, V> {
+            fn save(&self, out: &mut Writer) {
+                for (key, value) in self {
+                    out.chunk(|out| {
+                        out.field(1, key);
+                        out.field(2, value);
+                    });
+                }
+            }
 
-    fn shape(shapes: &Shapes) -> Shape {
-        <(K, V)>::shape_all(shapes)
-    }
+            fn load(input: Input<'_>) -> Result<Self, LoadError> {
+                let entries = <(K, V)>::load_all(input)?;
+                if ascending(entries.iter().map(|(key, _)| key)) { Ok(entries.into_iter().collect()) } else { Err(LoadError::Malformed) }
+            }
+
+            fn shape(shapes: &Shapes) -> Shape {
+                <(K, V)>::shape_all(shapes)
+            }
+        }
+    };
 }
+
+tables!(alloc::collections::BTreeSet, alloc::collections::BTreeMap);
+tables!(sake_ordered::BTreeSet, sake_ordered::BTreeMap);
 
 /// 範囲は、初めと終わりの二つ組で書く。
 impl<T: Save> Save for core::ops::Range<T> {

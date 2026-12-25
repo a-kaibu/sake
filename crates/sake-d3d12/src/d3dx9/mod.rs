@@ -23,7 +23,7 @@ pub struct D3dx9 {
 sake::win::leaf::leaf!(D3dx9, D3dx9, beside D3dcompiler);
 
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 2] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &math::api::APIS,
 ];

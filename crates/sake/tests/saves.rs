@@ -227,9 +227,9 @@ mod saves {
     }
 
     /// 見本にするゲスト。DLL の状態の種類ごとに一つ以上選ぶ。どれも機械のフォントを添えず、`EXIT` で終わり、途中までに書いたファイルが無くても続けられる。
-    const GUESTS: [&str; 35] = [
+    const GUESTS: [&str; 36] = [
         "headless", "gui", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
-        "d3d9query", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "timerapc",
+        "d3d9query", "d3d9cube", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "timerapc",
     ];
 
     /// `GUESTS` のどれもが終わるときの終了コード。
@@ -262,6 +262,7 @@ mod saves {
         "4": "minimize";
         "5": "headless";
         "6": "timerapc";
+        "7": "d3d9cube";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。

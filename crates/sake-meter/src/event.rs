@@ -25,11 +25,13 @@ pub enum InputKind {
     Focus,
     /// IME の入力。
     Ime,
+    /// 利用者が最小化したウィンドウを元に戻すよう求めた。
+    Restore,
 }
 
 impl InputKind {
     /// 全ての種類。
-    pub const ALL: [InputKind; 8] = [InputKind::Move, InputKind::ButtonDown, InputKind::ButtonUp, InputKind::Wheel, InputKind::KeyDown, InputKind::KeyUp, InputKind::Focus, InputKind::Ime];
+    pub const ALL: [InputKind; 9] = [InputKind::Move, InputKind::ButtonDown, InputKind::ButtonUp, InputKind::Wheel, InputKind::KeyDown, InputKind::KeyUp, InputKind::Focus, InputKind::Ime, InputKind::Restore];
 
     /// 書き出しに使う名前。
     ///
@@ -46,6 +48,7 @@ impl InputKind {
             InputKind::KeyUp => "keyup",
             InputKind::Focus => "focus",
             InputKind::Ime => "ime",
+            InputKind::Restore => "restore",
         }
     }
 
@@ -56,7 +59,7 @@ impl InputKind {
     #[must_use]
     pub const fn answered(self) -> bool {
         match self {
-            InputKind::ButtonDown | InputKind::Wheel | InputKind::KeyDown => true,
+            InputKind::ButtonDown | InputKind::Wheel | InputKind::KeyDown | InputKind::Restore => true,
             InputKind::Move | InputKind::ButtonUp | InputKind::KeyUp | InputKind::Focus | InputKind::Ime => false,
         }
     }

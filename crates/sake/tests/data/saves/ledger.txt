@@ -69,6 +69,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 u16, 2 bool, },
   6 { 1 bool, },
   7 { 1 `sake::host::input::Ime`, },
+  8 {},
 >;
 `sake::host::input::Scan` = {
   1 u8,
@@ -2116,7 +2117,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u32, },
 >;
 `sake_d3d9::d3d9::object::Surface` = <
-  1 { 1 u32, 2 usize, },
+  1 { 1 u32, 2 usize, 3? usize, },
   2 { 1 { 1? u32, }, 2 u32, 3 `sake_d3d9::d3d9::image::Image`, },
   3 { 1 u32, 2 `sake_d3d9::d3d9::image::Image`, },
 >;
@@ -2196,6 +2197,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, },
   2 { 1 packed u32, },
 >;
+`sake_d3d9::d3d9::texture::Form` = <
+  1 {},
+  2 {},
+>;
 `sake_d3d9::d3d9::texture::Level` = {
   1 `sake_d3d9::d3d9::image::Image`,
   2 { 1? u32, },
@@ -2208,6 +2213,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u32,
   6 u32,
   7 packed u8,
+  8? `sake_d3d9::d3d9::texture::Form`,
+  9? list `sake_ddraw::d3d::Dirty<sake_raster::geom::Rect<u32>>`,
 };
 `sake_d3d9::d3d9::validator::Phase` = <
   1 {},

@@ -136,7 +136,20 @@ pub(super) const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Optio
     if paintable && (read.target || read.depth || stencil) { Some(read) } else { None }
 }
 
-/// 面 (幅 `width`、高さ `height`) に収まる、空でない矩形 (Lock と AddDirtyRect)。
+/// 左上が負でなく、空でない矩形。
+///
+/// # 契約
+/// - 拒む: 座標のどれかが負か、幅か高さが正でなければ `None`
+/// - 後: 同じ座標の矩形 @kani(d3d9_lock_rects)
+///
+/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
+fn filled(rect: &Rect<i32>) -> Option<Rect<u32>> {
+    let side = |value: i32| u32::try_from(value).ok();
+    let given = Rect { left: side(rect.left)?, top: side(rect.top)?, right: side(rect.right)?, bottom: side(rect.bottom)? };
+    (!given.is_empty()).then_some(given)
+}
+
+/// 面 (幅 `width`、高さ `height`) に収まる、空でない矩形 (AddDirtyRect)。
 ///
 /// # 契約
 /// - 拒む: 左上が負か、右下が面の外か、幅か高さが正でなければ `None`
@@ -144,9 +157,18 @@ pub(super) const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Optio
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 pub(super) fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
-    let side = |value: i32| u32::try_from(value).ok();
-    let inside = Rect { left: side(rect.left)?, top: side(rect.top)?, right: side(rect.right)?, bottom: side(rect.bottom)? };
-    (!inside.is_empty() && inside.right <= width && inside.bottom <= height).then_some(inside)
+    filled(rect).filter(|given| given.right <= width && given.bottom <= height)
+}
+
+/// 左上が面 (幅 `width`、高さ `height`) の中にある空でない矩形の、面の中の所 (Lock)。右と下は面の端を越えてよい。
+///
+/// # 契約
+/// - 拒む: 左上が負か面の外か、幅か高さが正でなければ `None`
+/// - 後: 右と下を面の端までにした矩形。面に収まる矩形なら [`lockable`] と同じ @test(sake::guests d3d9cube::the_default_host_matches_windows) @kani(d3d9_lock_rects)
+///
+/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
+pub(super) fn lock_part(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
+    filled(rect)?.overlap(Rect { left: 0, top: 0, right: width, bottom: height })
 }
 
 /// x87 の制御語 `control` の精度の欄 (8 と 9 の桁) を単精度の 0 にした語。

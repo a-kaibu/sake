@@ -41,7 +41,7 @@ macro_rules! dlls {
             /// 本体の DLL の関数の表 (`win/<DLL>/mod.rs` の `TABLES`)。葉の DLL なら `None`。どちらの表も [`super::leaf::Shelf`] で引く。
             pub(in crate::win) fn within(self) -> Option<&'static [&'static [Api]]> {
                 match self {
-                    $(Dll::$own => Some(&$own_at::TABLES),)*
+                    $(Dll::$own => Some($own_at::TABLES),)*
                     $(Dll::$leaf => None,)*
                 }
             }
