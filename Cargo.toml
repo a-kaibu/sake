@@ -55,6 +55,7 @@ sake-hlsl = { path = "crates/sake-hlsl" }
 sake-host-fake = { path = "crates/sake-host-fake" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-image = { path = "crates/sake-image" }
+sake-imagehlp-core = { path = "crates/sake-imagehlp-core" }
 sake-input = { path = "crates/sake-input" }
 sake-input-core = { path = "crates/sake-input-core" }
 sake-isa = { path = "crates/sake-isa" }
