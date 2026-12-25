@@ -164,6 +164,8 @@ impl WinError {
     pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
+    /// ERROR_NO_WORK_DONE (空になった文の FormatMessageW、guest/fmtinsert.golden の empty)
+    pub const NO_WORK_DONE: WinError = WinError(235);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
     pub const CANNOT_COPY: WinError = WinError(266);
     /// ERROR_DIRECTORY
@@ -338,6 +340,8 @@ impl WinError {
     pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
+    /// WSAHOST_NOT_FOUND (誰も答えない名前の getaddrinfo、guest/netname.golden)
+    pub const WSA_HOST_NOT_FOUND: WinError = WinError(11001);
 }
 
 /// STATUS_ACCESS_VIOLATION

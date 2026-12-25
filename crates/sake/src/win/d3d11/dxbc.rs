@@ -34,6 +34,21 @@ pub(in crate::win) enum Stage {
     Compute,
 }
 
+impl Stage {
+    /// 三角形を塗るときに動かす段。
+    ///
+    /// # 契約
+    /// - 拒む: 頂点と画素の他の段は `None`
+    /// - 後: 同じ段 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    pub(super) const fn drawn(self) -> Option<sake_raster::shading::program::Stage> {
+        match self {
+            Stage::Vertex => Some(sake_raster::shading::program::Stage::Vertex),
+            Stage::Pixel => Some(sake_raster::shading::program::Stage::Pixel),
+            Stage::Hull | Stage::Domain | Stage::Geometry | Stage::Compute => None,
+        }
+    }
+}
+
 /// 入力の並びの一つ。
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Input {
@@ -43,6 +58,8 @@ pub(super) struct Input {
     pub(super) index: u32,
     /// システムの値の種類 (0 は頂点バッファから来る)。
     pub(super) system: u32,
+    /// 入力のレジスタ。
+    pub(super) register: usize,
 }
 
 /// 読んだシェーダ。
@@ -54,6 +71,8 @@ pub(super) struct Program {
     pub(super) model: (u32, u32),
     /// 入力の並び。
     pub(super) inputs: Vec<Input>,
+    /// 命令の区画の語。
+    pub(super) words: Vec<u32>,
 }
 
 /// `bytes` の `at` からの 4 バイトの語。
@@ -99,7 +118,7 @@ fn inputs(chunk: &[u8]) -> Option<Vec<Input>> {
     for at in 0..many {
         let entry = at.checked_mul(24)?.checked_add(8)?;
         let name = chunk.get(place(chunk, entry)?..)?.split(|byte| *byte == 0).next()?.to_vec();
-        found.push(Input { name, index: word(chunk, entry.checked_add(4)?)?, system: word(chunk, entry.checked_add(8)?)? });
+        found.push(Input { name, index: word(chunk, entry.checked_add(4)?)?, system: word(chunk, entry.checked_add(8)?)?, register: place(chunk, entry.checked_add(16)?)? });
     }
     Some(found)
 }
@@ -164,7 +183,7 @@ fn sealed(bytes: &[u8]) -> Option<bool> {
 ///
 /// # 契約
 /// - 拒む: 印・検査和・大きさが違うか、命令の区画が無ければ `None`
-/// - 後: 段と版と入力の並び (同じ印の区画が並べば最後のもの) @test(sake::guests d3d11shader::the_default_host_matches_windows)
+/// - 後: 段と版と入力の並びと命令の語 (同じ印の区画が並べば最後のもの) @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
@@ -172,12 +191,13 @@ pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
         return None;
     }
     let chunks = chunks(bytes)?;
-    let version = word(section(&chunks, (PROGRAM, PROGRAM_5))?, 0)?;
+    let code = section(&chunks, (PROGRAM, PROGRAM_5))?;
+    let version = word(code, 0)?;
     let inputs = match section(&chunks, (INPUTS, INPUTS)) {
         Some(found) => inputs(found)?,
         None => Vec::new(),
     };
-    Some(Program { stage: stage(version >> 16)?, model: ((version >> 4) & 0xF, version & 0xF), inputs })
+    Some(Program { stage: stage(version >> 16)?, model: ((version >> 4) & 0xF, version & 0xF), inputs, words: code.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect() })
 }
 
 #[cfg(test)]

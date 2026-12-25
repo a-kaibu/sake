@@ -23,7 +23,9 @@ use crate::geom::Rect;
 
 pub use self::pipeline::{Pipeline, DrawWords};
 pub use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Triangle};
+pub(crate) use self::raster::Outline;
 pub use self::sample::{Address, Filter, Sheet};
+pub(crate) use self::sample::{Plane, mixed_share};
 
 /// 溜める命令の数の限り。超えたら塗る (画面を塗りつぶさずに描き続けるアプリで、列が伸び続けないように)。
 const MOST: usize = 4096;

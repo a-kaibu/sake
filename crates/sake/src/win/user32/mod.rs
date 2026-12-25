@@ -268,6 +268,14 @@ pub struct Window {
 const _: () = assert!(core::mem::size_of::<Window>() <= 344, "Window が大きくなった (ウィンドウを作る実行の確保が増える)");
 
 impl Window {
+    /// 題名の欄があり、親もメニューの行も無い、重なるウィンドウか。
+    ///
+    /// # 契約
+    /// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
+    pub(in crate::win::user32) const fn plainly_captioned(&self) -> bool {
+        frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && self.menu.is_none()
+    }
+
     /// クライアントの面の並び (32 ビット、上から下への行)。大きさが 0 なら `None`。
     ///
     /// # 契約

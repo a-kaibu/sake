@@ -3,6 +3,7 @@
 //! 並びは SDK の dxgi1_2.h・dxgi1_3.h の宣言の順で、guest/dxgi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+use super::modes::get_display_mode_list;
 use super::adapter::{enum_adapters, enum_outputs, get_adapter, get_desc, get_desc1, output_desc};
 use super::object::{add_ref, drop_reference, get_owner, get_parent, query_interface};
 use super::private::{get_private_data, set_private_data};
@@ -76,7 +77,7 @@ pub static IDXGIOUTPUT: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetPrivateData", get_private_data)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetParent", get_parent)),
         Slot::Api(api!(Dxgi, "IDXGIOutput::GetDesc", output_desc)),
-        Slot::Missing("IDXGIOutput::GetDisplayModeList"),
+        Slot::Api(api!(Dxgi, "IDXGIOutput::GetDisplayModeList", get_display_mode_list)),
         Slot::Missing("IDXGIOutput::FindClosestMatchingMode"),
         Slot::Missing("IDXGIOutput::WaitForVBlank"),
         Slot::Missing("IDXGIOutput::TakeOwnership"),

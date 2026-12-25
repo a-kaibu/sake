@@ -102,7 +102,7 @@ pub(super) struct Texture<'a> {
 
 /// 値 `values` を位置 `places` に持つ三頂点の平面。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Plane {
+pub(crate) struct Plane {
     /// 位置 0 の値。
     constant: f32,
     /// 右へ 1 画素の変化。
@@ -119,7 +119,7 @@ impl Plane {
     /// - 後: 冒頭の規則の順に単精度で求めた平面 @test(sake::guests d3d9coord::the_default_host_matches_windows) @test(sake::guests d3d9turn::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置と値はどの値でも (掛けて足すだけ)
-    pub(super) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
+    pub(crate) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
         let [[px, py], [qx, qy], [rx, ry]] = places;
         let [p, q, r] = values;
         let (dx1, dy1, dx2, dy2) = (qx - px, qy - py, rx - px, ry - py);
@@ -136,7 +136,7 @@ impl Plane {
     /// - 後: 画素の中心の 0.5 を足した位置の値 @test(sake::guests d3d9coord::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素の位置はどの値でも (平面は全ての位置で定まる)
-    pub(super) fn at(&self, x: u16, y: u16) -> f32 {
+    pub(crate) fn at(&self, x: u16, y: u16) -> f32 {
         (self.constant + (f32::from(y) + 0.5) * self.down) + (f32::from(x) + 0.5) * self.across
     }
 }
@@ -181,7 +181,7 @@ fn floor(value: f32) -> i32 {
 /// - 後: 端数の無い値 (128 の倍数) は [`shares`] と同じ @test(whole_texels_have_the_share_of_their_byte) @test(sake::guests d3d9alpha::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きい値も 1 を超える割合になるだけ
-fn mixed_share(value: u16) -> f32 {
+pub(crate) fn mixed_share(value: u16) -> f32 {
     let value = f32::from(value);
     (value + value * (1.0 / 255.0)) / 32_768.0
 }

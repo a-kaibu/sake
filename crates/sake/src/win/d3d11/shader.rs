@@ -1,5 +1,7 @@
 //! シェーダと頂点の並び (ID3D11InputLayout) を作り、文脈に結び付ける方法。
 
+use std::rc::Rc;
+
 use crate::win::args::{ComObject, DataLength};
 use super::Kind as Child;
 use super::bind::{Slot, attach};
@@ -16,6 +18,8 @@ use crate::win::ctx::Ctx;
 use crate::win::dxgi::object::{Kind, make, put};
 use crate::win::dxgi::{Dxgi, S_FALSE};
 use crate::win::ole32::com::S_OK;
+use sake_raster::shading::program::Recipe;
+use sake_raster::shading::program::reader;
 
 /// D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER。
 const VERTEX: u32 = 2;
@@ -28,6 +32,30 @@ const MOST_ELEMENTS: u32 = 32;
 
 /// 読む意味の名前の長さの上限。
 const LONGEST_NAME: usize = 256;
+
+/// 作ったシェーダ。
+#[derive(Debug)]
+pub(in crate::win) struct Shader {
+    /// 段。
+    pub(in crate::win) stage: Stage,
+    /// 実行できる命令。答えを確かめていない命令があれば `None` (描くときに止まる)。
+    pub(super) code: Option<Rc<Recipe>>,
+}
+
+/// 頂点の並びの、入力のレジスタに写す一つの要素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct Place {
+    /// 入力のレジスタ。
+    pub(super) register: usize,
+    /// DXGI_FORMAT。
+    pub(super) format: u32,
+    /// 頂点バッファの口。
+    pub(super) slot: u32,
+    /// 頂点の中の位置。
+    pub(super) offset: u32,
+    /// D3D11_INPUT_CLASSIFICATION。
+    pub(super) class: u32,
+}
 
 /// ゲストの DXBC を読む。
 ///
@@ -72,7 +100,8 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, c
     if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let made = make(ctx, Kind::Child(Child::Shader(stage)), vec![device], Vec::new())?;
+    let code = stage.drawn().and_then(|stage| reader::parse(stage, &found.words)).map(Rc::new);
+    let made = make(ctx, Kind::Child(Child::Shader(Shader { stage, code })), vec![device], Vec::new())?;
     put(ctx, api, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
@@ -263,6 +292,31 @@ fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, 
     Ok(found)
 }
 
+/// 要素 `elements` のうち、シェーダの入力に写すもの。
+///
+/// # 契約
+/// - 前: `matching` が受けた並び @caller
+/// - 後: 入力ごとの要素。位置の決まっていない要素は、同じ口の前の要素の後ろの、4 と形の大きさの小さい方の倍数 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどれでも (写すだけ)
+#[flux_rs::spec(fn(&Program, &[Element]) -> Vec<Place>)]
+fn places(program: &Program, elements: &[Element]) -> Vec<Place> {
+    let mut ends = std::collections::BTreeMap::new();
+    let mut found = Vec::new();
+    for element in elements {
+        let size = super::unit::unit(element.format).map_or(4, |unit| unit.bytes);
+        let end = ends.entry(element.slot).or_insert(0u32);
+        let offset = if element.offset == APPEND { end.next_multiple_of(size.clamp(1, 4)) } else { element.offset };
+        *end = offset.saturating_add(size);
+        for input in &program.inputs {
+            if input.system == 0 && element.means(&input.name, input.index) {
+                found.push(Place { register: input.register, format: element.format, slot: element.slot, offset, class: element.class });
+            }
+        }
+    }
+    found
+}
+
 /// ID3D11Device::CreateInputLayout。
 ///
 /// # 契約
@@ -277,14 +331,15 @@ pub(super) fn create_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, elements, 
     const API: &str = "ID3D11Device::CreateInputLayout";
     let device = ctx.dll().device(API, this.0)?.0;
     let elements = read_elements(ctx, API, elements.get(), many.0)?;
-    let checked = program(ctx, API, (code, size))?.ok_or(BAD).and_then(|program| matching(&program, &elements));
-    if let Err(refused) = checked {
-        return failed(ctx, API, out.get(), refused);
-    }
+    let checked = program(ctx, API, (code, size))?.ok_or(BAD).and_then(|program| matching(&program, &elements).map(|()| places(&program, &elements)));
+    let places = match checked {
+        Ok(places) => places,
+        Err(refused) => return failed(ctx, API, out.get(), refused),
+    };
     if out.get() == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let made = make(ctx, Kind::Child(Child::Layout), vec![device], Vec::new())?;
+    let made = make(ctx, Kind::Child(Child::Layout(Rc::new(places))), vec![device], Vec::new())?;
     put(ctx, API, out.get(), &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
@@ -308,7 +363,7 @@ fn set(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, shad
         None
     } else {
         let id = ctx.dll().id(api, shader.0)?;
-        if !matches!(ctx.dll().object(id)?.kind, Kind::Child(Child::Shader(of)) if of == stage) {
+        if !matches!(ctx.dll().object(id)?.kind, Kind::Child(Child::Shader(ref of)) if of.stage == stage) {
             return Err(unsupported(api, D3d11Case::NotShader));
         }
         Some(id)
@@ -519,7 +574,7 @@ pub(super) fn ia_set_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, layout): (
     let context = ctx.dll().context(API, this.0)?;
     let new = if layout.0 == 0 { None } else { Some(ctx.dll().id(API, layout.0)?) };
     if let Some(id) = new
-        && !matches!(ctx.dll().object(id)?.kind, Kind::Child(Child::Layout))
+        && !matches!(ctx.dll().object(id)?.kind, Kind::Child(Child::Layout(_)))
     {
         return Err(unsupported(API, D3d11Case::NotShader));
     }

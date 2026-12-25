@@ -13,6 +13,7 @@
 //!   SWP_NOCLIENTMOVE を足す。既定の処理が、変わったものの WM_MOVE と WM_SIZE を送る)。ここまでは [`super::place::asked::requested`]。
 //! - 親の無いウィンドウは、まだなら題名の欄を用意する ([`super::caption::ask_icons`])。
 //! - 隠れたウィンドウの後の列の旗は、描き直しを求めても求めなくても同じ。
+//! - 大きさを変えない SetWindowPos ([`SLIDE_FLAGS`]。Unity 5.6 が作った直後に呼ぶ) も、渡した幅と高さを写して同じ列を送る (guest/unitywin.golden)。
 //!
 //! 見える親の中の見える子の大きさを変えるとき (guest/childseen.golden) は、WM_NCCALCSIZE の後に描き直し ([`super::exposure`]) を入れ、
 //! WM_WINDOWPOSCHANGED の旗に SWP_NOREDRAW を立てない。
@@ -28,10 +29,12 @@ use crate::win::ctx::Ctx;
 use crate::win::{Reply, state};
 use super::api::WM_NCCALCSIZE;
 use super::input::WM_WINDOWPOSCHANGED;
-use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOREDRAW, asking, positioning, relocation, spanned};
+use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, asking, positioning, relocation, spanned};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Family, Hwnd, Rect, Role, User, Window};
 
+/// 描き直さずに位置だけを変える SetWindowPos の旗 ([`MOVE_FLAGS`] に SWP_NOSIZE と SWP_NOREDRAW)。
+pub(super) const SLIDE_FLAGS: u32 = MOVE_FLAGS | SWP_NOSIZE | SWP_NOREDRAW;
 /// CS_VREDRAW | CS_HREDRAW。
 const CS_REDRAW: u32 = 0x0003;
 
@@ -179,14 +182,14 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     }
     let given = [x.0, y.0, cx.0.max(0), cy.0.max(0)];
     if !super::family::shown(ctx.dll(), handle) {
-        return move_hidden(ctx, API, handle, given, repaint.0 != 0);
+        return move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0));
     }
     match window.family {
         Family::Child { parent, .. } => resize_shown(ctx, API, handle, parent, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } => {
             stay_case(window.menu.is_some(), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
-            move_hidden(ctx, API, handle, given, repaint.0 != 0)
+            move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0))
         }
     }
 }
@@ -206,24 +209,24 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
     }
 }
 
-/// 見えない親の中のものも含めて画面に出ていないウィンドウか、[`stay_case`] の通す見えるウィンドウ `handle` を `given` (左、上、幅、高さ) に置く (MoveWindow と、いつも描き直しを
-/// 求める SetWindowPos([`MOVE_FLAGS`]) の `api`)。
+/// 見えない親の中のものも含めて画面に出ていないウィンドウか、[`stay_case`] の通す見えるウィンドウ `handle` を `given` (左、上、幅、高さ) に置く (MoveWindow と、[`MOVE_FLAGS`] か
+/// [`SLIDE_FLAGS`] の SetWindowPos の `api`。`flags` は渡した旗で、SWP_NOSIZE なら幅と高さは今のまま)。
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウ、[`target`] の拒む形なら `End`
-/// - 後: 移す先の長方形を覚えて、[`asking`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 後: 移す先の長方形を覚えて、[`asking`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests unitywin::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
 ///
 /// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
-pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
+pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(unsupported(api, User32Case::MissingWindow))?;
     let target = target(ctx.dll(), api, window, given)?;
     ctx.dll_mut().placing.insert(handle, target);
     let thread = ctx.thread();
-    seq::run(ctx, thread, vec![asking(handle, given, move_flags(repaint))], Done::Value(TRUE))
+    seq::run(ctx, thread, vec![asking(handle, given, flags)], Done::Value(TRUE))
 }
 
 /// 見える親 `parent` の中の見える子 `handle` の大きさを変える (MoveWindow の `api`)。

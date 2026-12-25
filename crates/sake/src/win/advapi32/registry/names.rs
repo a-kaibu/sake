@@ -1,7 +1,7 @@
 //! レジストリのキーの名前を `\\` で区切ってたどる (RegOpenKeyA・RegOpenKeyExA・RegCreateKeyExA・RegDeleteKeyA)。
 //! 開くときの区切りの読み方は Windows 実機 (808、guest/regslash.golden) で測った。
 
-use super::tree::{KeyId, Known, Registry, folded};
+use super::tree::{KeyId, Known, Registry, folded, units};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Advapi32Case;
@@ -63,6 +63,7 @@ pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name:
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
+        (None, Known::Partial) if node.missing.iter().any(|missing| folded(&units(missing)) == folded(name)) => Ok(None),
         (None, Known::All | Known::Names) => Ok(None),
         (None, Known::Values | Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
     }

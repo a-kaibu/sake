@@ -4,7 +4,7 @@
 //! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
 
 use crate::win::args::{ComObject, DataLength, Index};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::Kind as Child;
 use super::dxbc::Stage;
@@ -110,6 +110,8 @@ pub(in crate::win) struct Pipeline {
     pub(super) topology: u32,
     /// 条件がこの値なら描かない。
     pub(super) expected: u32,
+    /// 始めて終えていない、描いた数を数える問い合わせ。
+    pub(super) counting: BTreeSet<Id>,
 }
 
 impl Default for Pipeline {
@@ -126,11 +128,29 @@ impl Default for Pipeline {
             index: [0; 2],
             topology: 0,
             expected: 0,
+            counting: BTreeSet::new(),
         }
     }
 }
 
 impl Pipeline {
+    /// 口 `slot` に結び付いた物。
+    ///
+    /// # 契約
+    /// - 拒む: 空なら `None`
+    /// - 後: 結び付いた物の番号 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    pub(super) fn at(&self, slot: Slot) -> Option<Id> {
+        self.bound.get(&slot).copied()
+    }
+
+    /// 0 番の描く先の他に、書く先が結び付いているか。
+    ///
+    /// # 契約
+    /// - 後: 1 番より後の描く先か、順番の無い見え方があれば真 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    pub(super) fn several_outputs(&self) -> bool {
+        self.bound.keys().any(|slot| matches!(slot, Slot::Target(1..) | Slot::OutputView(_)))
+    }
+
     /// 結び付けた全ての物。
     pub(in crate::win) fn all(&self) -> Vec<Id> {
         self.bound.values().copied().collect()

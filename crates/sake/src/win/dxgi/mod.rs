@@ -10,6 +10,7 @@ pub(in crate::win) mod iid;
 pub(in crate::win) mod needs;
 pub(in crate::win) mod object;
 pub(in crate::win) mod private;
+mod modes;
 #[cfg(kani)]
 mod proofs;
 mod swap;

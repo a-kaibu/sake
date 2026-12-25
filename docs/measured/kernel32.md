@@ -643,6 +643,10 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - EBP - ESP は 0x20。ECX はハンドラ、EDX は入れ子の登録のハンドラ、EAX・EBX・ESI・EDI は 0、方向のフラグは消えている。
 - 保った EBP は、配送なら CONTEXT より下、巻き戻しなら CONTEXT より上の番地。
 
+## 個別の権利で開くファイル (filegeneric)
+
+- FILE_GENERIC_READ と FILE_GENERIC_WRITE の個別の権利で開いたハンドルは、GENERIC_READ と GENERIC_WRITE と同じに読み書きでき、共有の衝突も同じ。
+
 ## 写像 (CreateFileMappingA・MapViewOfFile)
 
 guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
@@ -839,6 +843,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 文字列は地域の ANSI コードページ。CAL_USE_CP_ACP と CAL_RETURN_NUMBER は既定の ANSI コードページ (英語版では漢字が `?`)
 - 呼び戻しが 0 を返すと残りの暦も止まり TRUE。呼び戻しの後に最後のエラーを書き換えない
 - 和暦の元号をプロセスで初めて読む問い合わせは最後のエラーを 0 にする (呼び戻しの前)
+
+## 渡した文への差し込み (fmtinsert)
+
+- FORMAT_MESSAGE_FROM_STRING は `%番号` と `%番号!書式!` へ、1 からの位置の引数を差し込む。`%%` は `%`、`%0` はそこで文を終える。va_list の引数は使った最も後ろの番号まで進む。
+- 答えが空なら 0 を返し、最後のエラーは 0xEB で、入れ物は変えない。
 
 ## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
 

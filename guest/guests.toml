@@ -5321,6 +5321,11 @@ about = "Direct3D 11 の形・外殻・領域・計算の段のシェーダの�
 golden = true
 
 [[guest]]
+name = "d3d11draw"
+about = "Direct3D 11 の描画の画素を確かめるゲスト (`guest/d3d11draw.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
 name = "d3d11state"
 about = "Direct3D 11.1 の状態の物と、外殻・領域・形のシェーダの口を確かめるゲスト (`guest/d3d11state.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -5328,6 +5333,41 @@ golden = true
 [[guest]]
 name = "d3d11output"
 about = "出力のある最初のアダプタの画面へ出す鎖のゲスト (`guest/d3d11output.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "unitywin"
+about = "Unity のプレイヤーがウィンドウを作って前面にするゲスト (`guest/unitywin.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "unityswap"
+about = "Unity のプレイヤーが前面のウィンドウの鎖を毎枚合わせ直すゲスト (`guest/unityswap.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "netname"
+about = "答える者のいない名前の getaddrinfo のゲスト (`guest/netname.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "cpukey"
+about = "レジストリの一つ目の CPU の説明を、CPUID の答えと比べるゲスト (`guest/cpukey.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "filegeneric"
+about = "FILE_GENERIC_READ と FILE_GENERIC_WRITE の両方で開くファイルのゲスト (`guest/filegeneric.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "fmtinsert"
+about = "渡した文へ差し込む FormatMessageW のゲスト (`guest/fmtinsert.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "dxgimodes"
+about = "IDXGIOutput の画面の設定の一覧のゲスト (`guest/dxgimodes.c`、体験版 35b2 の Unity)。"
 golden = true
 
 [[guest]]

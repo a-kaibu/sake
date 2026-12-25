@@ -167,8 +167,12 @@ pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, V
 /// 問い合わせの進み方を変える。
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (ComObject, ComObject), Progress) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, query): (ComObject, ComObject), progress: Progress) -> Result<Reply, End> {
-    ctx.dll().context(api, this.0)?;
-    let (id, _) = ctx.dll().query(api, query.0)?;
+    let context = ctx.dll().context(api, this.0)?;
+    let (id, found) = ctx.dll().query(api, query.0)?;
+    if !matches!(found.kind, 0 | 2 | 3) {
+        let counting = &mut ctx.dll_mut().pipeline_mut(context)?.counting;
+        if progress == Progress::Open { counting.insert(id) } else { counting.remove(&id) };
+    }
     if let Kind::Child(Child::Query(query)) = &mut ctx.dll_mut().object_mut(id)?.kind {
         query.progress = progress;
     }
@@ -181,7 +185,7 @@ fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, query): (ComOb
 /// - 拒む: 文脈と問い合わせでなければ `End`
 /// - 後: End まで答えが無くなる @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 問い合わせを引く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
@@ -195,7 +199,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject)) -
 /// - 拒む: 文脈と問い合わせでなければ `End`
 /// - 後: 答えが出来る。時刻の答えは今の時計 @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 問い合わせを引く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]

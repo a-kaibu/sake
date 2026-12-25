@@ -554,7 +554,7 @@ fn part_with(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, held: Vec<Id>) -> Result<(
             Memory::Guest(base) => super::needs::release_surface(ctx, base),
             Memory::Host(_) => Ok(()),
         },
-        Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout => Ok(()),
+        Child::Context(_) | Child::View(_) | Child::State(_) | Child::Query(_) | Child::Shader(_) | Child::Layout(_) => Ok(()),
     }
 }
 

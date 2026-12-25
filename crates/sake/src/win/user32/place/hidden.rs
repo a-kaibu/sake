@@ -117,6 +117,17 @@ impl HiddenMove {
     }
 }
 
+/// 長方形 `from` から `to` への、左上と大きさの変わり方。
+///
+/// # 契約
+/// - 後: 左上が違うか、大きさが違うか @kani(user_reveal_shape)
+///
+/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
+pub(super) const fn changes(from: Rect, to: Rect) -> (bool, bool) {
+    let sized = from.right.wrapping_sub(from.left) != to.right.wrapping_sub(to.left) || from.bottom.wrapping_sub(from.top) != to.bottom.wrapping_sub(to.top);
+    (from.left != to.left || from.top != to.top, sized)
+}
+
 /// 長方形 `from` のウィンドウを `to` へ動かす形。測ったのは、題名の欄とメニューの行 (`menu`) のある隠れた (`visible` が偽)
 /// ポップアップを、活性にしながら位置と大きさの両方を変えるか、活性のまま置く形と、題名の欄の無い活性の隠れたポップアップの
 /// 位置と大きさの両方を変えて最前面 (`order`) にする形。
@@ -134,8 +145,7 @@ pub(in crate::win::user32) const fn hidden_move(visible: bool, style: u32, menu:
     if !menu || style & (WS_POPUP | WS_CHILD) != WS_POPUP || captioned != matches!(order, Order::NoTopmost) {
         return Err(User32Case::ReplaceOtherStyle);
     }
-    let moved = from.left != to.left || from.top != to.top;
-    let sized = from.right.wrapping_sub(from.left) != to.right.wrapping_sub(to.left) || from.bottom.wrapping_sub(from.top) != to.bottom.wrapping_sub(to.top);
+    let (moved, sized) = changes(from, to);
     if matches!(order, Order::Topmost) {
         return if matches!(standing, Standing::Active { .. }) && moved && sized { Ok(HiddenMove::Placed { moved, sized, stacking: Stacking::Topmost }) } else { Err(User32Case::TopmostOtherForm) };
     }

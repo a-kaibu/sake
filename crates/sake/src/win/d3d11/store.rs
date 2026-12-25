@@ -10,6 +10,7 @@ use crate::win::ctx::Ctx;
 use crate::win::dxgi::Dxgi;
 use crate::win::dxgi::needs;
 use crate::win::dxgi::object::Id;
+use sake_raster::shading::contents::Contents;
 
 /// 一つの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +29,7 @@ pub(in crate::win) struct Level {
 #[derive(Debug)]
 pub(in crate::win) enum Memory {
     /// ゲストから見えない資源。
-    Host(Vec<u8>),
+    Host(Contents),
     /// 写像できる資源 (ゲストのメモリの領域)。
     Guest(Va),
 }
@@ -82,8 +83,12 @@ pub(in crate::win) fn layout(unit: Unit, size: [u32; 3], mips: u32, array: u32) 
 /// 資源 `id` の中身の `offset` から `len` バイト。
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, u32) -> Result<Vec<u8>, End>)]
 pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len: u32) -> Result<Vec<u8>, End> {
-    let base = match &ctx.dll().resource_of(id)?.memory {
-        Memory::Host(bytes) => return cut(bytes, offset, len).map(<[u8]>::to_vec).ok_or(outside()),
+    // 塗った中身は資源が持ち続けるので、続けて読んでも塗るのは一度。
+    let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
+        Memory::Host(contents) => {
+            contents.settle();
+            return cut(&contents.bytes(), offset, len).map(<[u8]>::to_vec).ok_or(outside());
+        }
         Memory::Guest(base) => *base,
     };
     needs::read_surface(ctx, base, offset, len)
@@ -93,14 +98,47 @@ pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, len
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, &[u8]) -> Result<(), End>)]
 pub(in crate::win) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u8]) -> Result<(), End> {
     let base = match &mut ctx.dll_mut().resource_mut(id)?.memory {
-        Memory::Host(all) => {
-            let place = usize::try_from(offset).ok().and_then(|start| all.get_mut(start..start.checked_add(bytes.len())?));
-            place.ok_or(outside())?.copy_from_slice(bytes);
-            return Ok(());
+        Memory::Host(contents) => {
+            return contents.change(|all| {
+                let place = usize::try_from(offset).ok().and_then(|start| all.get_mut(start..start.checked_add(bytes.len())?));
+                place.ok_or(outside())?.copy_from_slice(bytes);
+                Ok(())
+            });
         }
         Memory::Guest(base) => *base,
     };
     needs::write_surface(ctx, base, offset, bytes)
+}
+
+/// 資源 `id` の全体の、今の中身。
+///
+/// # 契約
+/// - 拒む: 資源でなければ内部の不変条件の違反
+/// - 後: 後で資源が変わっても変わらない中身
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id) -> Result<Contents, End>)]
+pub(super) fn contents(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<Contents, End> {
+    let resource = ctx.dll().resource_of(id)?;
+    let (base, len) = match &resource.memory {
+        Memory::Host(contents) => return Ok(contents.clone()),
+        Memory::Guest(base) => (*base, super::create::total(resource).ok_or(outside())?),
+    };
+    needs::read_surface(ctx, base, 0, len).map(Contents::of)
+}
+
+/// 資源 `id` の中身を `new` にする。
+///
+/// # 契約
+/// - 拒む: 中身をホストが持つ資源でなければ内部の不変条件の違反
+/// - 後: 中身は `new`
+/// - 変える: dxgi
+/// - 失敗: 何も変えない
+#[flux_rs::spec(fn(&mut Dxgi, Id, Contents) -> Result<(), End>)]
+pub(super) fn replace(dxgi: &mut Dxgi, id: Id, new: Contents) -> Result<(), End> {
+    let Memory::Host(old) = &mut dxgi.resource_mut(id)?.memory else { return Err(outside()) };
+    *old = new;
+    Ok(())
 }
 
 /// 中身の外を触った。

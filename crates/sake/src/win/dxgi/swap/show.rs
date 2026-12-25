@@ -29,7 +29,7 @@ const TEST: u32 = 1;
 /// 待つ垂直の帰線の数の上限。
 const MOST_INTERVAL: u32 = 4;
 /// DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH。
-const MODE_SWITCH: u32 = 2;
+pub(super) const MODE_SWITCH: u32 = 2;
 
 /// 画素の並び `order` の 1 画素を、ウィンドウの面の並び (青・緑・赤・0) にする。
 ///

@@ -6,7 +6,7 @@ use crate::win::cases::Advapi32Case;
 use crate::win::kernel32::folders::Chars;
 
 use super::tree::Data;
-use super::{HKEY_LOCAL_MACHINE, PREDEFINED_FIRST};
+use super::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, PREDEFINED_FIRST};
 
 /// KEY_WOW64_64KEY
 pub(super) const KEY_WOW64_64KEY: u32 = 0x100;
@@ -27,8 +27,8 @@ pub(super) enum View {
 /// `access` の選ぶ、キー `key` の見え方。
 ///
 /// # 契約
-/// - 拒む: HKEY_LOCAL_MACHINE 以外のキーへの印なら `None` (Windows で測っていない)
-/// - 後: 印が無いか KEY_WOW64_32KEY なら渡したキーのまま、KEY_WOW64_64KEY なら 64 ビットの見え方、両方なら選べない @kani(registry_open_answers) @test(sake::guests wincurver::the_default_host_matches_windows)
+/// - 拒む: HKEY_CURRENT_USER と HKEY_LOCAL_MACHINE の他のキーへの印なら `None` (Windows で測っていない)
+/// - 後: 印が無いか KEY_WOW64_32KEY なら渡したキーのまま、KEY_WOW64_64KEY なら HKEY_LOCAL_MACHINE だけが 64 ビットの見え方、両方なら選べない @test(sake::guests cpukey::the_default_host_matches_windows) @kani(registry_open_answers) @test(sake::guests wincurver::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (比べるだけ)
 pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
@@ -36,8 +36,9 @@ pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
     let narrow = access & KEY_WOW64_32KEY != 0;
     match (wide, narrow) {
         (false, false) => Some(View::Own),
-        _ if key != HKEY_LOCAL_MACHINE => None,
+        _ if !matches!(key, HKEY_CURRENT_USER | HKEY_LOCAL_MACHINE) => None,
         (true, true) => Some(View::Both),
+        (true, false) if key == HKEY_CURRENT_USER => Some(View::Own),
         (true, false) => Some(View::Machine64),
         (false, true) => Some(View::Own),
     }
