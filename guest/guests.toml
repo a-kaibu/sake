@@ -4518,6 +4518,11 @@ about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来す
 golden = true
 
 [[guest]]
+name = "d3d8target"
+about = "描く先にしたテクスチャへ描いて貼る Direct3D 8 のゲスト (`guest/d3d8target.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
