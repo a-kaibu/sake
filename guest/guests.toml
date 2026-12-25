@@ -3873,6 +3873,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "apcwait"
+about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な待ち (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx・GetQueuedCompletionStatusEx) が呼ぶ順と答えを確かめるゲスト (`guest/apcwait.c`)。"
+golden = true
+
+[[guest]]
 name = "timershare"
 about = "子のプロセスが作って動かした名前つきの待機可能タイマと、持ったままの mutex が、子の終わった後も親で使えるかを確かめるゲスト (`guest/timershare.c`)。"
 golden = true
@@ -7663,6 +7668,12 @@ codepage = 1252
 [[guest]]
 name = "varjapan"
 about = "oleaut32 の VariantChangeTypeEx の、日本語のロケールの数と日時の文字列のゲスト (`guest/varjapan.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varbstr"
+about = "oleaut32 の BSTR を作る関数 (VarBstrCat・VarBstrFromBool・VarBstrFromR8) のゲスト (`guest/varbstr.c`)。"
 golden = true
 codepage = 1252
 
