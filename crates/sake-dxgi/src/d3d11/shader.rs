@@ -6,7 +6,8 @@ use std::rc::Rc;
 use sake::win::args::{ComObject, DataLength};
 use super::Kind as Child;
 use super::bind::{Slot, attach};
-use super::create::{BAD, Refused, failed};
+use super::create::failed;
+use sake_d3d11_core::describe::{Refused, Unmeasured};
 use sake_d3d11_core::dxbc::{Program, Stage, parse};
 use sake_d3d11_core::formats::support;
 use sake::end::End;
@@ -100,7 +101,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, c
         return Err(unsupported(api, D3d11Case::ClassLinkage));
     }
     let Some(found) = program(ctx, api, (code, size))?.filter(|found| found.stage == stage) else {
-        return failed(ctx, api, out.get(), BAD);
+        return failed(ctx, api, out.get(), Refused::Bad);
     };
     if found.model > (5, 0) {
         return Err(unsupported(api, D3d11Case::ShaderModel));
@@ -259,15 +260,15 @@ impl Element {
 fn matching(program: &Program, elements: &[Element]) -> Result<(), Refused> {
     let filled = program.inputs.iter().all(|input| input.system != 0 || elements.iter().any(|element| element.means(&input.name, input.index)));
     if program.stage != Stage::Vertex || !elements.iter().all(Element::sound) || !filled {
-        return Err(BAD);
+        return Err(Refused::Bad);
     }
     for (at, element) in elements.iter().enumerate() {
         for other in elements.iter().take(at) {
             if !element.agrees(other) && element.class != other.class {
-                return Err(BAD);
+                return Err(Refused::Bad);
             }
             if !element.agrees(other) || element.means(&other.name, other.index) {
-                return Err(Refused::Unmeasured(D3d11Case::LayoutElements));
+                return Err(Refused::Unmeasured(Unmeasured::LayoutElements));
             }
         }
     }
@@ -339,7 +340,7 @@ pub(super) fn create_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, elements, 
     const API: &str = "ID3D11Device::CreateInputLayout";
     let device = ctx.dll().device(API, this.0)?.0;
     let elements = read_elements(ctx, API, elements.get(), many.0)?;
-    let checked = program(ctx, API, (code, size))?.ok_or(BAD).and_then(|program| matching(&program, &elements).map(|()| places(&program, &elements)));
+    let checked = program(ctx, API, (code, size))?.ok_or(Refused::Bad).and_then(|program| matching(&program, &elements).map(|()| places(&program, &elements)));
     let places = match checked {
         Ok(places) => places,
         Err(refused) => return failed(ctx, API, out.get(), refused),
