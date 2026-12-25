@@ -67,9 +67,9 @@ const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
 const SETTINGS: [&str; 4] = ["Cargo.toml", "Cargo.lock", ".config/nextest.toml", "crates/sake-ci/src/run.rs"];
 
-/// 保存する型か、保存の形式を変えうる変更か。型の欄を変える行に番号の印があるとは限らないので、印のあるファイルの変更を全て数える。
+/// 保存する型か、台帳か、保存の形式を変えうる変更か。型の欄を変える行に番号の印があるとは限らないので、印のあるファイルの変更を全て数える。
 fn saved(file: &File, package: &str) -> bool {
-    package.starts_with("sake-save") || [&file.old, &file.new].into_iter().flatten().any(|text| text.contains("#[save(") || text.contains("Save for "))
+    file.path == LEDGER || package.starts_with("sake-save") || [&file.old, &file.new].into_iter().flatten().any(|text| text.contains("#[save(") || text.contains("Save for "))
 }
 
 /// 変えた後の台帳の型が、変える前の台帳の保存を全て読めること。台帳は今の型に合わせて書き直せるので、試験だけでは、番号を変えて台帳も書き直した変更を見つけられない。
@@ -237,11 +237,11 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
     let mut selection = Selection { map, repo, chosen: Picked::default(), groups: Vec::new() };
     for file in &change.files {
         let Some((package, inside)) = file.path.strip_prefix("crates/").and_then(|path| path.split_once('/')).filter(|(package, _)| *package != LINT) else { continue };
+        if saved(file, package) {
+            selection.chosen.fresh.extend(SAVES.1.map(|test| (SAVES.0.to_owned(), Part::Function(test.to_owned()))));
+        }
         if inside.starts_with("src/") {
             selection.source(file, package)?;
-            if saved(file, package) {
-                selection.chosen.fresh.extend(SAVES.1.map(|test| (SAVES.0.to_owned(), Part::Function(test.to_owned()))));
-            }
         } else if inside.starts_with("tests/") {
             selection.integration(file);
         } else if inside == "Cargo.toml" || inside == "build.rs" || inside.starts_with("build/") {
@@ -452,6 +452,7 @@ mod tests {
         assert!(changed("crates/sake-dsound/src/lib.rs", state, ""));
         assert!(changed("crates/sake-gl/src/names.rs", "impl Save for Name {}\n", "impl Save for Name { }\n"));
         assert!(changed("crates/sake-save/src/values.rs", "a\n", "b\n"));
+        assert!(changed(LEDGER, "save = u32;\n", "save = u32;\nnext.gl = u8;\n"));
         assert!(!changed("crates/sake-dsound/src/lib.rs", "a\n", "b\n"));
         // 試験の名前を変えたら、ここも変える。
         assert!(SAVES.1.iter().all(|test| include_str!("../../sake/tests/saves.rs").contains(&format!("fn {test}()"))));

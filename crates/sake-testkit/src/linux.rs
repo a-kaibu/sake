@@ -28,6 +28,8 @@ pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-signal
 pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-runtime.elf"));
 /// 引数の名前の fork・wait4 の場面を動かす (guest/linux/process.c)。
 pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-process.elf"));
+/// 引数の名前の、シグナルを関数で受ける場面を動かす (guest/linux/caught.c)。
+pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-caught.elf"));
 /// 標準入力の一行ずつのシステムコールを呼び、答えを書く (guest/linux/calls.c)。
 pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-calls.elf"));
 

@@ -338,7 +338,7 @@ impl Voice {
         let settled = self.next_filter.is_none() && self.sends.iter().all(|send| send.next_filter.is_none());
         // 鳴らす標本の無くなった声は、次の拍でフィルタの状態を初めに戻す。
         let forgotten = self.memory.is_empty() && self.sends.iter().all(|send| send.memory.is_empty());
-        self.source().map_or(settled, |source| source.next_ratio.is_none() && (!source.running || (settled && forgotten && source.listener.is_none() && source.queue.starved())))
+        self.source().map_or(settled && forgotten, |source| source.next_ratio.is_none() && (!source.running || (settled && forgotten && source.listener.is_none() && source.queue.starved())))
     }
 
     /// 声の番を終える: 止まったソース声の他は、頼まれたフィルタと、置いてあった音量を使い始める。GetFilterParameters に新しい値が

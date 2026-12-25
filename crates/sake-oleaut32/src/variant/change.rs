@@ -302,7 +302,7 @@ fn value(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, k
             return Ok(words(TEXT, u64::from(bstr::made(ctx, api, contents)?)));
         }
         let units: Vec<u16> = contents.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
-        let locale = locale(ctx, api, asked)?;
+        let locale = locale(ctx, api, asked.locale)?;
         if asked.kind == DATE || !number::bare(&units, asked.kind == TRUTH) {
             ctx.set_last_error(WinError::SUCCESS)?;
         }
@@ -318,7 +318,7 @@ fn value(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, content: Content, k
     };
     if asked.kind == TEXT {
         ctx.set_last_error(WinError::SUCCESS)?;
-        let locale = locale(ctx, api, asked)?;
+        let locale = locale(ctx, api, asked.locale)?;
         let text = spelled(&amount, kind, asked.flags, locale).map_err(|refused| refused.stop(api))?;
         let bytes: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
         return Ok(words(TEXT, u64::from(bstr::made(ctx, api, bytes)?)));
@@ -403,12 +403,12 @@ fn spelled(amount: &Amount, kind: u16, flags: u16, locale: Locale) -> Result<Str
 /// - 後: 既定は、コードページが日本語なら日本語、西欧なら英語 @test(sake::guests varflag::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
-fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, asked: Asked) -> Result<Locale, End> {
+pub(crate) fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, id: u32) -> Result<Locale, End> {
     let default = match ctx.core().code_page {
         CodePage::Japanese => Locale::Japanese,
         CodePage::Western => Locale::English,
     };
-    Locale::of(asked.locale, default).ok_or(unsupported(api, Oleaut32Case::ChangeLocale))
+    Locale::of(id, default).ok_or(unsupported(api, Oleaut32Case::ChangeLocale))
 }
 
 /// 地方時の今年。

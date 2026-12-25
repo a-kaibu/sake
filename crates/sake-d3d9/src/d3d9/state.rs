@@ -9,7 +9,7 @@ use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_d3d9_core::d3d9::state::objects_in;
-pub(super) use sake_d3d9_core::d3d9::state::{Key, Layout, STREAMS, State, Values, Words, Z_ENABLE};
+pub(super) use sake_d3d9_core::d3d9::state::{Key, Layout, State, Values, Words};
 
 /// 状態 `now` に据えた頂点の並び。
 ///

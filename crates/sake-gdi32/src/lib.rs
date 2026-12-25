@@ -50,6 +50,7 @@ pub mod look;
 mod needs;
 mod then;
 pub use then::{LEAF, next_shape};
+pub mod progress;
 pub mod sprite;
 pub mod windowed;
 
@@ -441,6 +442,17 @@ impl Clone for Dc {
     }
 }
 
+/// 論理パレットを作った方法。8 ビットの面への網かけの段数が変わる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum PaletteOrigin {
+    /// 項目を並べて作った (CreatePalette と標準のパレット)。
+    #[save(1)]
+    Listed,
+    /// CreateHalftonePalette で作った中間調のパレット。
+    #[save(2)]
+    Halftone,
+}
+
 /// GDI のオブジェクト。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Object {
@@ -455,7 +467,7 @@ pub enum Object {
     Brush(#[save(1)] Brush),
     /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
     #[save(4)]
-    Palette(#[save(1)] Vec<u32>),
+    Palette(#[save(1)] Vec<u32>, #[save(2, absent = PaletteOrigin::Listed)] PaletteOrigin),
     /// ペンと、DC に選んだまま消したか。
     #[save(5)]
     Pen(#[save(1)] Pen, #[save(2)] Life),
@@ -914,7 +926,7 @@ impl Gdi {
     pub fn dc_ref(&self, handle: Hgdi) -> Option<&DcState> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(&dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -927,7 +939,7 @@ impl Gdi {
     fn dc_object_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -940,7 +952,7 @@ impl Gdi {
     pub fn dc_state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(&mut dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -968,7 +980,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -981,7 +993,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 

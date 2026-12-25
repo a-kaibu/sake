@@ -91,6 +91,14 @@ fn programs_run_under_the_same_limits_on_every_machine() {
 }
 
 #[test]
+fn handlers_run_like_linux() {
+    let placed = place(linux::CAUGHT).unwrap();
+    for scene in ["segmentation", "arithmetic", "state", "nested", "pipe", "overflow", "broken"] {
+        placed.compare(&[scene], &[]).unwrap();
+    }
+}
+
+#[test]
 fn devices_match_linux() {
     // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。
     if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {

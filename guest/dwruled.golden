@@ -1,0 +1,325 @@
+dwruled: start
+factory=0x00000000
+collection=0x00000000
+draw averaged
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41a80000 position=0 length=3 offsets=0
+  run at=42100000,41a80000 position=3 length=3 offsets=0
+  run at=42700000,41a80000 position=6 length=3 offsets=0
+  run at=42900000,41a80000 position=9 length=3 offsets=0
+  run at=42c00000,41a80000 position=12 length=6 offsets=0
+  under context=7 at=00000000,41a80000 42c00000,3fab0000,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41a50000 42100000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42100000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42700000,41a50000 41400000,3ed00000,c0040000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42900000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=8
+draw averaged effect
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41a80000 position=0 length=3 offsets=0
+  run at=42100000,41a80000 position=3 length=3 offsets=0
+  run at=42700000,41a80000 position=6 length=2 offsets=0
+  run at=42880000,41a80000 position=8 length=1 offsets=0
+  run at=42900000,41a80000 position=9 length=3 offsets=0
+  run at=42c00000,41a80000 position=12 length=6 offsets=0
+  under context=7 at=00000000,41a80000 42100000,3fab0000,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  under context=7 at=42100000,41a80000 42000000,3fab0000,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=1
+  under context=7 at=42880000,41a80000 41e00000,3fab0000,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41a50000 42100000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42100000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=1
+  strike context=7 at=42700000,41a50000 41000000,3ed00000,c0040000,00000000,00000000 locale="00000000" measuring=0 effect=1
+  strike context=7 at=42880000,41a50000 40800000,3ed00000,c0040000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42900000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=11
+draw averaged locale
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41a80000 position=0 length=2 offsets=0
+  run at=41c00000,41a80000 position=2 length=1 offsets=0
+  run at=42100000,41a80000 position=3 length=3 offsets=0
+  run at=42700000,41a80000 position=6 length=1 offsets=0
+  run at=42800000,41a80000 position=7 length=2 offsets=0
+  run at=42900000,41a80000 position=9 length=3 offsets=0
+  run at=42c00000,41a80000 position=12 length=6 offsets=0
+  under context=7 at=00000000,41a80000 41c00000,3fab0000,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  under context=7 at=41c00000,41a80000 42200000,3fab0000,3f800000,41828000,00000000,00000000 locale="ja-jp" measuring=0 effect=0
+  under context=7 at=42800000,41a80000 42000000,3fab0000,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41a50000 41c00000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=41c00000,41a50000 41400000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42100000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42700000,41a50000 40800000,3ed00000,c0040000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42800000,41a50000 41000000,3ed00000,c0040000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42900000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=12
+draw averaged gap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41a80000 position=0 length=3 offsets=0
+  run at=42100000,41a80000 position=3 length=1 offsets=0
+  run at=42300000,41a80000 position=4 length=1 offsets=0
+  run at=42500000,41a80000 position=5 length=1 offsets=0
+  run at=42700000,41a80000 position=6 length=3 offsets=0
+  run at=42900000,41a80000 position=9 length=3 offsets=0
+  run at=42c00000,41a80000 position=12 length=6 offsets=0
+  under context=7 at=00000000,41a80000 42300000,3fd62e8c,3f800000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  under context=7 at=42500000,41a80000 42300000,3f8345d1,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41a50000 42100000,3f9c0000,c0c60000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42100000,41a50000 41000000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42300000,41a50000 41000000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42500000,41a50000 41000000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42700000,41a50000 41400000,3ed00000,c0040000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=42900000,41a50000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=11
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,40000000 position=0 length=5 offsets=0
+  run at=40a00000,40000000 position=5 length=10 offsets=0
+  under context=7 at=00000000,40000000 40a00000,3e180000,3f800000,3fae0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,40400000 position=0 length=5 offsets=0
+  run at=40f00000,40400000 position=5 length=10 offsets=0
+  under context=7 at=00000000,40400000 40f00000,3e640000,3f800000,40028000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,40400000 position=0 length=5 offsets=0
+  run at=41200000,40400000 position=5 length=10 offsets=0
+  under context=7 at=00000000,40400000 41200000,3e980000,3f800000,402e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,40800000 position=0 length=5 offsets=0
+  run at=41480000,40800000 position=5 length=10 offsets=0
+  under context=7 at=00000000,40800000 41480000,3ebe0000,3f800000,40598000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,40a00000 position=0 length=5 offsets=0
+  run at=41700000,40a00000 position=5 length=10 offsets=0
+  under context=7 at=00000000,40a00000 41700000,3ee40000,3f800000,40828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,40c00000 position=0 length=5 offsets=0
+  run at=418c0000,40c00000 position=5 length=10 offsets=0
+  under context=7 at=00000000,40c00000 418c0000,3f050000,3f800000,40984000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41980000 position=0 length=5 offsets=0
+  run at=425c0000,41980000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41980000 425c0000,3fd10000,3f800000,416f4000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw small
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41a80000 position=0 length=5 offsets=0
+  run at=42700000,41a80000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41a80000 42700000,3fe40000,40000000,41828000,00000000,00000000 locale="en-us" measuring=0 effect=0
+ hr=00000000 error=4660 calls=4
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41600000 position=0 length=5 offsets=0
+  run at=42200000,41600000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41600000 42200000,3f980000,40000000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41666667 position=0 length=5 offsets=0
+  run at=42200000,41666667 position=5 length=10 offsets=0
+  under context=7 at=00000000,41666667 42200000,3f980000,3f4ccccd,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,416aaaab position=0 length=5 offsets=0
+  run at=42200000,416aaaab position=5 length=10 offsets=0
+  under context=7 at=00000000,416aaaab 42200000,3f980000,3faaaaab,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41680000 position=0 length=5 offsets=0
+  run at=42200000,41680000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41680000 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41673333 position=0 length=5 offsets=0
+  run at=42200000,41673333 position=5 length=10 offsets=0
+  under context=7 at=00000000,41673333 42200000,3f980000,3f880000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw scaled
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41673333 position=0 length=5 offsets=0
+  run at=42200000,41673333 position=5 length=10 offsets=0
+  under context=7 at=00000000,41673333 42200000,3f980000,3f880000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41640000 position=0 length=5 offsets=0
+  run at=42200000,41640000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41640000 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,4164cccd position=0 length=5 offsets=0
+  run at=42200000,4164cccd position=5 length=10 offsets=0
+  under context=7 at=00000000,4164cccd 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41640000 position=0 length=5 offsets=0
+  run at=42200000,41640000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41640000 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41695556 position=0 length=5 offsets=0
+  run at=42200000,41695556 position=5 length=10 offsets=0
+  under context=7 at=00000000,41695556 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41600000 position=0 length=5 offsets=0
+  run at=42200000,41600000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41600000 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41673333 position=0 length=5 offsets=0
+  run at=42200000,41673333 position=5 length=10 offsets=0
+  under context=7 at=00000000,41673333 42200000,3f980000,3f880000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41673333 position=0 length=5 offsets=0
+  run at=42200000,41673333 position=5 length=10 offsets=0
+  under context=7 at=00000000,41673333 42200000,3f980000,3f880000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41600000 position=0 length=5 offsets=0
+  run at=42200000,41600000 position=5 length=10 offsets=0
+  under context=7 at=00000000,41600000 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41673333 position=0 length=5 offsets=0
+  run at=42200000,41673333 position=5 length=10 offsets=0
+  under context=7 at=00000000,41673333 42200000,3f980000,3f880000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw moved
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,4162aaaa position=0 length=5 offsets=0
+  run at=42200000,4162aaaa position=5 length=10 offsets=0
+  under context=7 at=00000000,4162aaaa 42200000,3f980000,3f555555,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,41673333 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=5
+draw justified
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run at=00000000,41600000 position=0 length=5 offsets=1
+  run at=42200000,41600000 position=5 length=10 offsets=1
+  under context=7 at=00000000,41600000 42200000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,415c0000 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=0 calls=5
+dwruled: done

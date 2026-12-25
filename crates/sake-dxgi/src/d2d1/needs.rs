@@ -7,7 +7,12 @@ use sake::win::Reply;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use crate::d2d1::cases::D2d1Case;
-use crate::d3d11::resource::{Shape, Usage};
+use crate::d3d11::resource::{Resource, Shape, Usage};
+use crate::d3d11::{create::back_buffer, store};
+use crate::d2d1::surface::SURFACE_REFS;
+use crate::dxgi::object::place;
+use sake_vector::image::Image;
+use crate::d3d11::Kind as Child;
 use crate::dxgi::object::{self, Face, Id, Kind};
 use sake::win::api::unsupported;
 use crate::dxgi::private;
@@ -168,4 +173,74 @@ pub(super) fn hand_surface(ctx: &mut Ctx<'_, '_, D2d1>, id: Id) -> Result<u32, E
     let mut beside = ctx.beside();
     beside.dll_mut().retain(id)?;
     object::face(&mut beside, id, Face::DxgiSurface)
+}
+
+/// Direct3D 11 の装置 `device` に、中身が 0 の `pixels` の大きさの面を作り、ビットマップの持つ参照を付ける。
+///
+/// # 契約
+/// - 拒む: 作れない大きさか形式、数があふれれば `End`
+/// - 後: 参照 [`SURFACE_REFS`] の新しい資源の番号 @test(sake::guests d2dswitch::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置いた後で参照を増やせずに止まる
+///
+/// 篩型で絞らない: 寸法と形はどの値でも (資源の作り方が確かめる)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Id, [u32; _], u32) -> Result<Id, End>)]
+pub(super) fn own_surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, device: Id, pixels: [u32; 2], format: u32) -> Result<Id, End> {
+    let resource = back_buffer(pixels, format).map_err(|_| unsupported(api, D2d1Case::HugeImage))?;
+    let mut beside = ctx.beside();
+    let id = place(beside.dll_mut(), Kind::Child(Child::Resource(Box::new(resource))), vec![device], Vec::new())?;
+    for _ in 0..SURFACE_REFS {
+        beside.dll_mut().retain(id)?;
+    }
+    Ok(id)
+}
+
+/// 面の資源の、行の歩幅。
+fn pitch(resource: &Resource) -> Result<u32, End> {
+    resource.part(0).map(|part| part.level.row).ok_or(state("面の段"))
+}
+
+/// 面の資源 `id` の画素を `image` (同じ大きさの 4 バイトの形式) に写す。
+///
+/// # 契約
+/// - 前: `image` は面の大きさと形式 @caller
+/// - 拒む: 読めなければ `End`
+/// - 後: `image` は面の今の画素 @test(sake::guests d2dswitch::the_default_host_matches_windows)
+/// - 変える: ctx, image
+/// - 失敗: 変えうる ctx, image — 行の途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Id, &mut Image) -> Result<(), End>)]
+pub(super) fn load_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &mut Image) -> Result<(), End> {
+    let mut beside = ctx.beside();
+    let row = pitch(beside.dll().resource_of(id)?)?;
+    let [width, height] = image.pixels();
+    let wide = width.saturating_mul(4);
+    for y in 0..height {
+        let bytes = store::read(&mut beside, id, row.saturating_mul(y), wide)?;
+        image.put_row(0, y, &bytes);
+    }
+    Ok(())
+}
+
+/// [`load_pixels`] の逆。
+///
+/// # 契約
+/// - 前: `image` は面の大きさと形式 @caller
+/// - 拒む: 書けなければ `End`
+/// - 後: 面の画素は `image` @test(sake::guests d2dswitch::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 行の途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Id, &Image) -> Result<(), End>)]
+pub(super) fn store_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &Image) -> Result<(), End> {
+    let mut beside = ctx.beside();
+    let row = pitch(beside.dll().resource_of(id)?)?;
+    let [width, height] = image.pixels();
+    for y in 0..height {
+        let bytes = image.row(0, y, width).ok_or(state("面の画素の行"))?;
+        store::write(&mut beside, id, row.saturating_mul(y), bytes)?;
+    }
+    Ok(())
 }

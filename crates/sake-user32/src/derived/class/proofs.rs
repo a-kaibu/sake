@@ -3,7 +3,7 @@
 use super::{Known, Queries, Shape};
 use sake::win::error::WinError;
 
-const ALL: [Known; 6] = [Known::Edit, Known::ListBox, Known::Button, Known::Static, Known::ComboBox, Known::ScrollBar];
+const ALL: [Known; 7] = [Known::Edit, Known::ListBox, Known::Button, Known::Static, Known::ComboBox, Known::ScrollBar, Known::Progress];
 
 fn any() -> Known {
     let at: usize = kani::any();
@@ -23,11 +23,22 @@ fn user_known_class_bits() {
 #[kani::unwind(1)]
 fn user_known_class_shapes() {
     let class = any();
-    let Shape { style, window_extra, background } = class.shape(false);
-    let themed = class.shape(true);
-    assert!(style & 0x4000 == 0 && themed.style & 0x4000 != 0 && background == 0);
-    assert_eq!(themed.background, if class == Known::ListBox { 6 } else { 0 });
-    assert_eq!((window_extra, themed.window_extra), if class == Known::ScrollBar { (0x50, 0x160) } else { (8, 4) });
+    let Some(themed) = class.shape(true) else { unreachable!() };
+    assert!(themed.style & 0x4000 != 0);
+    assert_eq!(themed.background, match class {
+        Known::ListBox => 6,
+        Known::Progress => 16,
+        Known::Edit | Known::Button | Known::Static | Known::ComboBox | Known::ScrollBar => 0,
+    });
+    let bar = class == Known::ScrollBar;
+    assert_eq!(themed.window_extra, if bar { 0x160 } else { 4 });
+    match class.shape(false) {
+        None => assert!(class == Known::Progress),
+        Some(Shape { style, window_extra, background }) => {
+            assert!(class != Known::Progress && style & 0x4000 == 0 && background == 0);
+            assert_eq!(window_extra, if bar { 0x50 } else { 8 });
+        }
+    }
 }
 
 #[kani::proof]
