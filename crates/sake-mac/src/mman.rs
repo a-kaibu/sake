@@ -116,8 +116,16 @@ struct Source {
 }
 
 /// 一つのプロセスのメモリ。
-pub struct ProcessMemory<R> {
-    space: Space<R>,
+pub struct ProcessMemory<'a, R> {
+    /// 内容を置いてある所。
+    pub space: Space<'a, R>,
+    /// 使われている所。
+    pub layout: &'a mut Layout,
+}
+
+/// 一つのプロセスの番地の使い方。内容は [`Space`] が持つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Layout {
     areas: Areas,
     /// これより下は page zero で、何も置けない。
     lowest: u64,
@@ -183,7 +191,15 @@ impl Growth for Settled {
     }
 }
 
-impl<R: Region> ProcessMemory<R> {
+impl Layout {
+    /// 何も置いていない番地。`lowest` より下は page zero。
+    #[must_use]
+    pub fn new(lowest: u64) -> Layout {
+        Layout { areas: Areas::default(), lowest, sources: Vec::new() }
+    }
+}
+
+impl<R: Region> ProcessMemory<'_, R> {
     /// 実行ファイルの範囲を置く。スタックの上端をファイルが決めていなければ、`stack` のスタックを `stack_top` まで置く。
     ///
     /// # 契約
@@ -191,41 +207,31 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 範囲の内容と続く 0 のページ、塞いだ所の下と 0 のスタック @test(every_file_ends_as_on_macos)
     ///
     /// 篩型で絞らない: 番地はどの値でも (重なれば止まる)
-    pub fn new(space: Space<R>, image: &Image<'_>, stack: Taken, stack_top: u64) -> Result<ProcessMemory<R>, End> {
-        let mut memory = ProcessMemory { space, areas: Areas::default(), lowest: image.lowest, sources: Vec::new() };
+    pub fn place(&mut self, image: &Image<'_>, stack: Taken, stack_top: u64) -> Result<(), End> {
         for region in &image.regions {
             let end = region.start.saturating_add(region.size);
             let area = Area { start: region.start, end, prot: granted(region.rights), kind: Kind::Object(0) };
             let filled = range_end(region.start, len64(region.bytes.len())).unwrap_or(end).min(end);
             if region.start < filled {
-                memory.space.place(region.start, filled, area.prot, region.bytes)?.map_err(Abort::Limit)?;
+                self.space.place(region.start, filled, area.prot, region.bytes)?.map_err(Abort::Limit)?;
             }
-            memory.areas.insert(area);
+            self.layout.areas.insert(area);
         }
         if image.stack.is_none() {
-            if memory.areas.overlaps(stack.start, stack_top) {
+            if self.layout.areas.overlaps(stack.start, stack_top) {
                 return Err(End::Unsupported(Unsupported::StackTaken));
             }
             let usable = stack_top.saturating_sub(stack.size);
-            memory.areas.insert(Area { start: stack.start, end: usable, prot: Prot::NONE, kind: Kind::Object(0) });
-            memory.areas.insert(Area { start: usable, end: stack_top, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
+            self.layout.areas.insert(Area { start: stack.start, end: usable, prot: Prot::NONE, kind: Kind::Object(0) });
+            self.layout.areas.insert(Area { start: usable, end: stack_top, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
         }
-        Ok(memory)
+        Ok(())
     }
 
     /// 触れるまで内容を置かないメモリとして見る。
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Settled>)]
     const fn demand(&mut self) -> Demand<'_, R, Settled> {
-        Demand { space: &mut self.space, areas: &mut self.areas, grow: Settled }
-    }
-
-    /// 内容を置いてある所。スレッドを進めるために借りる。
-    ///
-    /// # 契約
-    /// - 後: 内容を置いてある所を貸す @test(every_file_ends_as_on_macos)
-    /// - 変える: self.space
-    pub const fn space(&mut self) -> &mut Space<R> {
-        &mut self.space
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Settled }
     }
 
     /// 失敗したアクセスを、できるなら許されるようにする。許されなければ終わらせるシグナル。
@@ -243,7 +249,7 @@ impl<R: Region> ProcessMemory<R> {
         if self.demand().touch(at, access)? {
             return Ok(None);
         }
-        let taken = self.areas.at_or_above(at).is_some_and(|area| area.start <= at);
+        let taken = self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at);
         Ok(Some(if taken { Signal::Bus } else { Signal::Segmentation }))
     }
 
@@ -277,7 +283,7 @@ impl<R: Region> ProcessMemory<R> {
 
     /// page zero の番地を求める使い方は、本物で確かめていない。
     const fn above_page_zero(&self, at: u64) -> Result<(), Failure> {
-        if at < self.lowest { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) }
+        if at < self.layout.lowest { Err(Failure::Unmeasured(Case::PageZero)) } else { Ok(()) }
     }
 
     /// `start` から `end` までの使われている所を、隙間なく並んでいれば番地の昇順に。
@@ -291,7 +297,7 @@ impl<R: Region> ProcessMemory<R> {
         let mut at = start;
         let mut found = Vec::new();
         while at < end {
-            let area = self.areas.at_or_above(at).filter(|area| area.start <= at).ok_or(Failure::NoMemory)?;
+            let area = self.layout.areas.at_or_above(at).filter(|area| area.start <= at).ok_or(Failure::NoMemory)?;
             at = area.end;
             found.push(area);
         }
@@ -302,11 +308,11 @@ impl<R: Region> ProcessMemory<R> {
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     fn clear(&mut self, start: u64, end: u64) -> Result<(), Failure> {
         let end = end.min(USER_END);
-        if self.areas.overlaps(start, end) {
+        if self.layout.areas.overlaps(start, end) {
             self.space.unmap(start, end)?.map_err(Abort::Limit)?;
-            self.areas.remove(start, end);
-            let areas = self.areas.as_slice();
-            self.sources.retain(|source| areas.iter().any(|area| area.kind == Kind::Absent(source.number)));
+            self.layout.areas.remove(start, end);
+            let areas = self.layout.areas.as_slice();
+            self.layout.sources.retain(|source| areas.iter().any(|area| area.kind == Kind::Absent(source.number)));
         }
         Ok(())
     }
@@ -357,7 +363,7 @@ impl<R: Region> ProcessMemory<R> {
             return Err(Failure::Unmeasured(Case::MaximumProtection));
         }
         self.space.protect(at, end, prot)?.map_err(Abort::Limit)?;
-        self.areas.protect(at, end, prot);
+        self.layout.areas.protect(at, end, prot);
         Ok(())
     }
 
@@ -438,12 +444,12 @@ impl<R: Region> ProcessMemory<R> {
         self.clear(start, end)?;
         let prot = protection(if flags & MAP_TPRO != 0 { bits & !PROT_WRITE } else { bits });
         let Some(file) = file else {
-            self.areas.insert(Area { start, end, prot, kind: Kind::Private });
+            self.layout.areas.insert(Area { start, end, prot, kind: Kind::Private });
             return Ok(start);
         };
-        let number = (0..=u32::MAX).find(|number| self.sources.iter().all(|source| source.number != *number)).unwrap_or(u32::MAX);
-        self.areas.insert(Area { start, end, prot, kind: Kind::Absent(number) });
-        self.sources.push(Source { number, file, origin: start.wrapping_sub(from) });
+        let number = (0..=u32::MAX).find(|number| self.layout.sources.iter().all(|source| source.number != *number)).unwrap_or(u32::MAX);
+        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Absent(number) });
+        self.layout.sources.push(Source { number, file, origin: start.wrapping_sub(from) });
         self.follow(files)?;
         Ok(start.saturating_add(within))
     }
@@ -456,8 +462,8 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// 篩型で絞らない: 番地と長さはどの値でも (比べるだけ)
     fn room(&self, wish: u64, bytes: u64) -> Option<u64> {
-        let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.lowest);
-        lowest_gap(self.areas.as_slice(), 0, low, USER_END, bytes)
+        let low = wish.checked_next_multiple_of(PAGE_BYTES)?.max(SEARCH_LOWEST).max(self.layout.lowest);
+        lowest_gap(self.layout.areas.as_slice(), 0, low, USER_END, bytes)
     }
 
     /// 対応づけたファイルに新しく内容のできたページを、その内容で置く。ファイルの内容を変えた後に必ず呼ぶ。
@@ -468,10 +474,10 @@ impl<R: Region> ProcessMemory<R> {
     /// - 変える: self, files
     /// - 失敗: 変えうる self, files — 前のページを置いた後で止まる @test(memory_out_of_resources_stops)
     pub fn follow<S: Store>(&mut self, files: &mut Files<S>) -> Result<(), Failure> {
-        if self.sources.is_empty() {
+        if self.layout.sources.is_empty() {
             return Ok(());
         }
-        let absent: Vec<(Area, Source)> = self.areas.as_slice().iter().filter_map(|area| Some((*area, *self.sources.iter().find(|source| area.kind == Kind::Absent(source.number))?))).collect();
+        let absent: Vec<(Area, Source)> = self.layout.areas.as_slice().iter().filter_map(|area| Some((*area, *self.layout.sources.iter().find(|source| area.kind == Kind::Absent(source.number))?))).collect();
         for (area, source) in absent {
             let from = area.start.wrapping_sub(source.origin);
             let left = files.length(source.file)?.saturating_sub(from).min(area.end.saturating_sub(area.start));
@@ -483,8 +489,8 @@ impl<R: Region> ProcessMemory<R> {
             files.contents(source.file, from, &mut contents)?;
             let end = area.start.saturating_add(left).checked_next_multiple_of(PAGE_BYTES).unwrap_or(area.end).min(area.end);
             self.space.place(area.start, end, area.prot, &contents)?.map_err(Abort::Limit)?;
-            self.areas.remove(area.start, end);
-            self.areas.insert(Area { end, kind: Kind::Private, ..area });
+            self.layout.areas.remove(area.start, end);
+            self.layout.areas.insert(Area { end, kind: Kind::Private, ..area });
         }
         Ok(())
     }
@@ -502,8 +508,9 @@ pub(crate) fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Abort> {
 mod tests {
     use kome::{AddrWidth, InstanceId, Kernel, Limits};
     use sake_files::store::InMemory;
-    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Rules, Start, Status, Time};
+    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Process, Rules, Start, Status, Time};
     use sake_guestmem::region::VecRegion;
+    use sake_process::space::Spaces;
 
     use super::*;
 
@@ -511,14 +518,14 @@ mod tests {
     #[test]
     fn sources_last_as_long_as_their_pages() {
         let identity = Identity { user: 501, group: 20 };
-        let mut files = Files::new(Rules::MACOS, Start { identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
+        let mut files = Files::new(Rules::MACOS, Start { process: Process(2), identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
         let how = Open { access: Access::ReadWrite, status: Status::NONE, create: Create::New(0o600), link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
         let fd = files.open(Path::here(b"f"), how).unwrap();
-        let space = Space::new(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap();
-        let mut memory = ProcessMemory { space, areas: Areas::default(), lowest: SEARCH_LOWEST, sources: Vec::new() };
+        let (mut spaces, process) = Spaces::alone(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap();
+        let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut Layout::new(SEARCH_LOWEST) };
         let request = Request { at: 0, size: 2 * PAGE_BYTES, protection: PROT_READ, flags: 2, fd, offset: 0 };
         let (first, second) = (memory.map(&mut files, request).unwrap(), memory.map(&mut files, request).unwrap());
-        let numbers = |memory: &ProcessMemory<VecRegion>| memory.sources.iter().map(|source| source.number).collect::<Vec<_>>();
+        let numbers = |memory: &ProcessMemory<'_, VecRegion>| memory.layout.sources.iter().map(|source| source.number).collect::<Vec<_>>();
         assert_eq!(numbers(&memory), [0, 1]);
         // 半分だけ外しても、残りのページが内容を待つ
         memory.unmap(first, PAGE_BYTES).unwrap();

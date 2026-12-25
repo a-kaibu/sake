@@ -1,5 +1,6 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
+use kome::ThreadId;
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Work};
 use sake_mem::mem::wanted;
@@ -90,10 +91,10 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
+    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let Arm64 { executor, cpu } = self;
-        let ran = memory.space.turn(left, X::base, |memory, budget| {
+        let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
             let why = match exit {
                 Exit::Budget => Why::Budget,
@@ -125,7 +126,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(&mut self, _: &mut ProcessMemory<X::Region>, _: &Request) -> Result<Option<u64>, Failure> {
+    fn own_call(&mut self, _: &mut ProcessMemory<'_, X::Region>, _: &Request) -> Result<Option<u64>, Failure> {
         Ok(None)
     }
 
