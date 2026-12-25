@@ -23,6 +23,8 @@ impl Check {
             | Check::ZeroUnsupported
             | Check::Opens
             | Check::Requested(_)
+            | Check::Batched(_)
+            | Check::BatchCalc(_)
             | Check::Track(_)
             | Check::CalcSize(_)
             | Check::Resize(_)

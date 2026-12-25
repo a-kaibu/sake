@@ -212,5 +212,5 @@ void entry(void) {
     batch = deferred(batch, a, 28, 29, 26, 27, MOVE);
     case_of("end");
     ended(batch);
-    ExitProcess(0);
+    ExitProcess(42);
 }
