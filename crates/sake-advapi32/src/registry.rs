@@ -554,7 +554,8 @@ fn delete_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
 }
 
 /// RegDeleteTreeA と RegDeleteTreeW: 名前があればそのキーを下ごと消し、空か NULL なら `key` の下のキーと値を消す。
-/// ハンドルに値を読む権利と書く権利が揃っていなければ、下のキーだけを消して ERROR_ACCESS_DENIED (guest/regops.golden)。
+/// ハンドルに値を読む権利が無いか、値があるのに書く権利が無ければ、下のキーだけを消して ERROR_ACCESS_DENIED
+/// (guest/regops.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va)) -> Result<Reply, End>)]
 fn delete_tree(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name): (Hkey, Va)) -> Result<Reply, End> {
     let name = read_name(ctx, api, chars, name)?;
@@ -574,7 +575,8 @@ fn delete_tree(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     }
     if name.is_empty() {
         let values = &mut registry.node_mut(top).ok_or(state("レジストリのキー"))?.values;
-        if !(values.is_empty() || rights.query() && rights.set()) {
+        let allowed = rights.query() && (values.is_empty() || rights.set());
+        if !allowed {
             return Ok(Reply::Return(ACCESS_DENIED));
         }
         values.clear();
