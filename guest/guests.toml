@@ -6103,6 +6103,11 @@ about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`�
 golden = true
 
 [[guest]]
+name = "dxgilegacy"
+about = "古い形の説明の鎖 (IDXGIFactory::CreateSwapChain と D3D11CreateDeviceAndSwapChain) と、省ける引数のゲスト (`guest/dxgilegacy.c`)。"
+golden = true
+
+[[guest]]
 name = "findex"
 about = "FindFirstFileExA・FindFirstFileExW と SetFileAttributesW を確かめるゲスト (`guest/findex.c`、体験版 35b2)。"
 golden = true

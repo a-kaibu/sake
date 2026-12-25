@@ -450,6 +450,7 @@ impl From<sake_hlsl::Refusal> for super::cases::D3dcompilerCase {
             sake_hlsl::Refusal::TextureBuffer => Self::TextureBuffer,
             sake_hlsl::Refusal::GroupShared => Self::GroupShared,
             sake_hlsl::Refusal::ManyRegisters => Self::ManyRegisters,
+            sake_hlsl::Refusal::LargeNumber => Self::LargeNumber,
             sake_hlsl::Refusal::SmallOrLargeNumber => Self::SmallOrLargeNumber,
             sake_hlsl::Refusal::RootSignature => Self::RootSignature,
             sake_hlsl::Refusal::ClipPlanes => Self::ClipPlanes,

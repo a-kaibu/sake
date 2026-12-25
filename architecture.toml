@@ -455,6 +455,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-dwrite-core]
+about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-tablegen"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
 dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
@@ -477,7 +488,7 @@ process_globals = []
 
 [component.sake-dwrite]
 about = "葉の DLL の dwrite (DirectWrite)"
-dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen", "sake-user32", "sake-gdi32", "sake-dwrite-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -639,9 +650,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-shlwapi-core]
+about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = []
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core"]
 unsafe = false
 host_io = []
 io_paths = []

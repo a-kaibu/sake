@@ -10,12 +10,12 @@ use super::api::works;
 use super::cases::DwriteCase;
 use super::first::Work;
 use super::format::{Choice, Spacing, Trimming};
-use super::layout::grains::{Grain, grains};
+use sake_dwrite_core::grains::{Grain, grains};
 use super::layout::justify::{Edges, Seat, justified, stretch_of};
-use super::layout::levels::{depth, turned};
+use sake_dwrite_core::levels::{depth, turned};
 use super::layout::place::{Across, Rise, Row, bounds, left_of, rows, spaced, top_of};
 use super::layout::state::Layout;
-use super::layout::wrap::{Cluster, Line, Role, Wrapping, lines};
+use sake_dwrite_core::wrap::{Cluster, Line, Role, Wrapping, lines};
 use super::measuring::{Asked, answer};
 use super::drawing::painted_layout;
 use super::textlayout::layout_at;
@@ -358,7 +358,7 @@ impl Composed {
     /// # 契約
     /// - 後: 行の順のまとまりの数 @test(sake::guests dwturn::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 数の和は [`super::layout::wrap::lines`] が決める
+    /// 篩型で絞らない: 数の和は [`sake_dwrite_core::wrap::lines`] が決める
     fn counts(&self) -> Vec<usize> {
         self.lines.iter().map(|line| line.line.clusters).collect()
     }
