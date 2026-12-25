@@ -27,7 +27,7 @@
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy"]
+dependencies = ["sake-ole32-core", "sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy", "sake-float"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -187,7 +187,7 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d3d12-core", "sake-save", "sake-shader", "sake-hlsl", "sake-float"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -323,6 +323,17 @@ process_globals = []
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
 dependencies = ["flux-rs", "sake-guestmem", "sake-num"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-float]
+about = "互換層の DLL の計算の数 (SSE の単精度と倍精度、x87 の登録の値)。環境は値で受け、実行の文脈もゲストのメモリも知らない"
+dependencies = ["flux-rs", "sake-cpu"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -560,7 +571,7 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core"]
+dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float"]
 unsafe = false
 host_io = []
 io_paths = []

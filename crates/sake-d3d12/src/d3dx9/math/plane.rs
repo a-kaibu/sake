@@ -2,7 +2,7 @@
 
 use core::cmp::Ordering;
 
-pub use sake::win::float::{Floats, Raised, Single, Wide};
+pub use sake_float::{Floats, Raised, Single, Wide};
 use super::vector::{over_length, reciprocal_length, refined};
 
 /// 0.5。

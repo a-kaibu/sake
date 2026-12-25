@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -519,6 +519,72 @@ static void devices(void) {
     number("shared", shared[0]);
 }
 
+// `/proc/<pid>/cmdline` を開く。
+static int cmdline_of(sword pid) {
+    static char path[40];
+    word used = 0;
+    for (const char *head = "/proc/"; *head; head++) path[used++] = *head;
+    char digits[24];
+    int count = 0;
+    word left = (word)pid;
+    do digits[count++] = (char)('0' + left % 10); while (left /= 10);
+    while (count) path[used++] = digits[--count];
+    for (const char *tail = "/cmdline"; *tail; tail++) path[used++] = *tail;
+    path[used] = 0;
+    return (int)call4(CALL_OPENAT, (word)-100, (word)path, 0, 0);
+}
+
+// `fd` を `piece` バイトずつ読み切り、始めの引数 (実行ファイルの名前) の後を、0 を `|` にして書く。
+static void shown(const char *name, int fd, word piece, int skip) {
+    char all[256];
+    word used = 0;
+    sword got;
+    number(name, fd >= 0);
+    while (used + piece < sizeof all && (got = call3(CALL_READ, (word)fd, (word)(all + used), piece)) > 0) used += (word)got;
+    word start = 0;
+    if (skip) {
+        while (start < used && all[start]) start++;
+        number("has name", start < used);
+        if (start < used) start++;
+    }
+    for (word at = start; at < used; at++)
+        if (!all[at]) all[at] = '|';
+    put(all + start, used - start);
+    number("\nend", call3(CALL_READ, (word)fd, (word)all, piece));
+}
+
+static void arguments(word count, char **words) {
+    int own = cmdline_of(call3(CALL_GETPID, 0, 0, 0));
+    number("bad", call3(CALL_READ, (word)own, 16, 8));
+    number("nothing", call3(CALL_READ, (word)own, (word)words, 0));
+    shown("own", own, 5, 1);
+    call3(CALL_CLOSE, (word)own, 0, 0);
+    number("write", call4(CALL_OPENAT, (word)-100, (word)"/proc/self/cmdline", 1, 0));
+    sword parent = call3(CALL_GETPID, 0, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        shown("parent", cmdline_of(parent), 100, 1);
+        // 引数を題に書き換える: 最後の 0 を消し、始めを "T" にする。
+        char *last = words[count - 1];
+        while (*last) last++;
+        *last = 'x';
+        words[0][0] = 'T';
+        words[0][1] = 0;
+        shown("title", cmdline_of(call3(CALL_GETPID, 0, 0, 0)), 100, 0);
+        leave(0);
+    }
+    reap(pid);
+    pid = fork_process();
+    if (pid == 0) leave(0);
+    int ended = cmdline_of(pid);
+    pause_for(50);
+    shown("ended", ended, 8, 0);
+    int reaped = cmdline_of(pid);
+    reap(pid);
+    char one[8];
+    number("reaped", call3(CALL_READ, (word)reaped, (word)one, 8));
+}
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -542,6 +608,7 @@ int start(word *stack) {
     else if (same(scene, "timed")) timed();
     else if (same(scene, "fed")) fed();
     else if (same(scene, "devices")) devices();
+    else if (same(scene, "arguments")) arguments(count, words);
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

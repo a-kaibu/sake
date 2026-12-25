@@ -280,3 +280,19 @@ fn bad_counts_are_refused() {
     objects.next = u32::MAX;
     assert_eq!(objects.place(Thing::default(), Vec::new(), Vec::new()), Err(Refused::Full));
 }
+
+/// 手放しと取り戻しは、全ての物が受けられるときだけ行う。
+#[test]
+fn resources_are_offered_together() {
+    let mut objects = Objects::default();
+    let [one, two, three] = [1, 2, 3].map(|name| thing(&mut objects, name, Vec::new(), Vec::new()));
+    let offered = |objects: &Objects<Thing>| [one, two, three].map(|id| objects.get(id).map(|object| object.offered));
+    assert_eq!((objects.offer(&[one, two], true), offered(&objects)), (Ok(true), [Some(true), Some(true), Some(false)]));
+    assert_eq!((objects.offer(&[three, two], true), offered(&objects)), (Ok(false), [Some(true), Some(true), Some(false)]));
+    assert_eq!((objects.offer(&[two, three], true), offered(&objects)), (Ok(false), [Some(true), Some(true), Some(false)]));
+    assert_eq!((objects.offer(&[one, three], false), offered(&objects)), (Ok(false), [Some(true), Some(true), Some(false)]));
+    assert_eq!((objects.offer(&[one], false), offered(&objects)), (Ok(true), [Some(false), Some(true), Some(false)]));
+    objects.retain(one).expect("在る物");
+    assert!(objects.release(one).is_ok_and(|(left, _)| left == 0));
+    assert_eq!((objects.offer(&[two, one], false), objects.get(two).map(|object| object.offered)), (Err(Refused::Missing), Some(true)));
+}

@@ -9,7 +9,8 @@ use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
 use crate::d3dx9::{D3dx9, needs};
 
-pub use sake::win::float::{Floats, Single, thread};
+pub use sake_float::{Floats, Single};
+pub use sake::win::float::thread;
 use super::super::matrix;
 use super::super::plane;
 use super::super::projection::{self, Irreversible, Placed, Viewport};

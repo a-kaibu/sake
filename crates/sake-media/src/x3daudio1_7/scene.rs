@@ -1,6 +1,6 @@
 //! X3DAudio の構造体 (詰めて並べた 4 バイトの欄) を読んだもの。
 
-use sake::win::float::Single;
+use sake_float::Single;
 
 /// 方向か位置 (x・y・z)。
 pub(super) type Vector = [Single; 3];

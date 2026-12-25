@@ -12,7 +12,7 @@ use sake::win::api::{Api, api, unsupported};
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use crate::dxgi::status::Watches;
+use sake_d3d11_core::watches::Watches;
 use crate::dxgi::object::{Kind, face, place, put};
 use sake_d3d11_core::faces::Face;
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, SDK_COMPONENT_MISSING, SOFTWARE_ADAPTER, S_FALSE, UNSUPPORTED};
