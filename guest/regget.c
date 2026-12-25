@@ -232,6 +232,33 @@ static void edge_rows(void) {
     put("\r\n");
 }
 
+/* RRF_RT_DWORD (0x18) と RRF_RT_QWORD (0x48) が、REG_BINARY などの長さをどう見るか。 */
+static void width_rows(void) {
+    static const DWORD LENGTHS[] = {0, 3, 4, 5, 7, 8, 9};
+    static const DWORD KINDS[] = {3, 4, 11};
+    static const DWORD FLAGS[] = {0x08, 0x10, 0x18, 0x40, 0x48, 0x58, 0xFFFF, 0x20000018u};
+    static const unsigned char CONTENTS[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    DWORD kind;
+    DWORD length;
+    DWORD flag;
+    for (kind = 0; kind < COUNT(KINDS); kind++) {
+        for (length = 0; length < COUNT(LENGTHS); length++) {
+            RegSetValueExA(home, "width", 0, KINDS[kind], CONTENTS, LENGTHS[length]);
+            SetLastError(MARK);
+            for (flag = 0; flag < COUNT(FLAGS); flag++) {
+                put("width");
+                number("type", KINDS[kind]);
+                number("length", LENGTHS[length]);
+                number("flags", FLAGS[flag]);
+                get(home, NULL, "width", FLAGS[flag], data, 0x40, 0);
+                get(home, NULL, "width", FLAGS[flag], data, 2, 0);
+                get(home, NULL, "width", FLAGS[flag], NULL, 0, 0);
+                put("\r\n");
+            }
+        }
+    }
+}
+
 static void places(void) {
     DWORD size = 0x40;
     DWORD wide;
@@ -264,6 +291,7 @@ void entry(void) {
     places();
     prepare_edges();
     edge_rows();
+    width_rows();
     RegCloseKey(home);
     RegDeleteTreeA(USER, HOME);
     put("regget: end\r\n");
