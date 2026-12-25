@@ -14,7 +14,7 @@ use sake_x64::{Bank, Reg, Width, XmmReg, canonical};
 use crate::build::Builder;
 use crate::exact::{Rounding, Settled};
 use crate::flags::Status;
-use crate::lift::{Reach, walk};
+use crate::lift::{Ending, Outline, Reach, outlined, walk};
 use crate::ir::{Lazy, LazyOp, Node, Step, Stop, Value, V128};
 
 use super::exec::Exec;
@@ -151,4 +151,25 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
         if lifter.instruction(inst, next) { Ok((Addr64::new(next), last)) } else { Err(Stop::Unlifted) }
     });
     Block { start, end: end.get(), nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
+}
+
+/// `start` からのブロックの外形。引数は [`lift`] と同じ (不正確の印の仮定は外形を変えない)。
+///
+/// # 契約
+/// - 後: 同じ引数の lift のブロックと、先頭・終わり・命令の数が等しく、targets はその最後の RIP の取りうる番地を全て含む (間接の分岐と復帰なら空) @test(an_x64_outline_agrees_with_the_lifted_block)
+/// - 変える: bus
+pub fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64> {
+    outlined(start, gate, limit, |rip| {
+        let inst = fetch_decode(bus, rip.get()).map_err(|_| Stop::Undecodable)?;
+        let ending = match (reach(inst.op), inst.op) {
+            (Reach::Before(stop), _) => return Err(stop),
+            (Reach::Inside, _) => None,
+            (Reach::Last, Op::Jmp { target: Target::Direct(to) }) => Some(Ending::Jump(Addr64::new(to))),
+            (Reach::Last, Op::Call { target: Target::Direct(to) }) => Some(Ending::Call(Addr64::new(to))),
+            (Reach::Last, Op::Jcc { target, .. } | Op::Loop { target, .. }) => Some(Ending::Fork(Addr64::new(target))),
+            (Reach::Last, Op::Ret { .. }) => Some(Ending::Return),
+            (Reach::Last, _) => Some(Ending::Elsewhere),
+        };
+        Ok((rip.wrapping_add(u64::from(inst.len)), ending))
+    })
 }
