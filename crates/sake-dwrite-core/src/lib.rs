@@ -1,0 +1,20 @@
+//! DirectWrite の計算: 文字の分類、文字のまとまり、行分け、右から読む並び。
+//!
+//! この crate は `sake` を引かない。ゲストのメモリも書体のファイルも名指せず、受けた値から答えを作るだけなので、試験はゲストを
+//! 動かさずに済む。ゲストの引数を読み、答えを書き戻すのは `sake-dwrite` である。
+
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod breaks;
+pub mod compositions;
+pub mod grains;
+pub mod levels;
+pub mod marks;
+pub mod scripts;
+pub mod units;
+pub mod wrap;
+
+#[cfg(kani)]
+pub mod proofs;

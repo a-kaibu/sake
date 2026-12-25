@@ -1,8 +1,8 @@
-//! 文字の用字系の表 (win/dwrite/layout/scripts.rs) を、Unicode の Scripts.txt (guest/ucd/Scripts.txt) から作る。
+//! 文字の用字系の表 (crates/sake-dwrite-core/src/scripts.rs) を、Unicode の Scripts.txt (guest/ucd/Scripts.txt) から作る。
 
 use crate::ucd;
 
-/// 用字系の番号のビットの数。上に範囲の初めの文字が入る (win/dwrite/layout/scripts.rs の `SCRIPT_BITS`)。
+/// 用字系の番号のビットの数。上に範囲の初めの文字が入る (crates/sake-dwrite-core/src/scripts.rs の `SCRIPT_BITS`)。
 const SCRIPT_BITS: u32 = 8;
 /// 用字系の決まらない文字の番号: どの用字系とも使う文字 (Common)、前の文字に従う文字 (Inherited)、表に無い文字。
 const OPEN: u32 = 0;
