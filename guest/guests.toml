@@ -1694,6 +1694,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scrollbar"
+about = "スクロールバーの範囲と位置の関数のゲスト (`guest/scrollbar.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "propwide"
 about = "ウィンドウのプロパティの UTF-16 の入口と列挙のゲスト (`guest/propwide.c`)。"
 golden = true
@@ -4507,6 +4513,11 @@ golden = true
 [[guest]]
 name = "d3d8cursor"
 about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8depth"
+about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
 
 [[guest]]
@@ -9331,6 +9342,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguestbmp"
+about = "ゲストの作った源からのビットマップの測定: 呼ぶ順、失敗の答え、聞くたびに変わる形式と大きさ、矩形の切り方を書くゲスト (`guest/wicguestbmp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguestfail"
 about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
 golden = true
@@ -9929,3 +9946,21 @@ about = "msvcrt の整数の読み書きを標準入力の行で呼ぶゲスト 
 golden = true
 codepage = 1252
 stdin = "s a 0\ns a -0\ns a +17xyz\ns a    \t-42 \ns a 2147483647\ns a 2147483648\ns a -2147483648\ns a -2147483649\ns a 4294967295\ns a 4294967296\ns a -4294967295\ns a -4294967296\ns a 9223372036854775807\ns a 9223372036854775808\ns a -9223372036854775808\ns a -9223372036854775809\ns 10 0x1F\ns 10 0x\ns 0 0x\ns 0 -0x10\ns 0 010\ns 0 08\ns 2 1012\ns 24 Zz9\ns a \ns a -\ns a + 5\nw a 0 0\nw a ffffffff ffffffff\nw 10 ffffffff ffffffff\nw 2 0 80000000\nw a 80000000 0\nw 24 7fffffff ffffffff\nw 8 1 ffffffff\n"
+
+[[guest]]
+name = "objectw"
+about = "GetObjectA と GetObjectW の答えと書いた語を、種類ごとに幾つかの大きさで読むゲスト (`guest/objectw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontpub"
+about = "旗の無いファイルのフォントの登録と外し方を読むゲスト (`guest/fontpub.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontpubmix"
+about = "旗の無い登録の順と、登録と外し方の旗の組み合わせを読むゲスト (`guest/fontpubmix.c`)。"
+golden = true
+codepage = 1252

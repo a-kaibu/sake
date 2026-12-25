@@ -1,7 +1,8 @@
 //! 頂点と番号の並びからの描画: DrawPrimitive・DrawIndexedPrimitive と、それぞれの UP。
 
 use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
-use super::image::{Image, Place, Spot, load, store};
+use super::image::{D16_LOCKABLE, Image, Place, Spot, load, store};
+use sake_d3d9_core::d3d8::depth::{narrow, widened};
 use super::texture::Layout as Kind;
 use super::state::{Key, set_value};
 use sake_d3d9_core::common::indices;
@@ -103,19 +104,54 @@ fn lift(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, target: u32) -> Result<V
     load(ctx, api, Spot::Object(target))
 }
 
-/// 深度の面 `depth` の画素の置き場。
+/// 深度の面 `depth` の画素を、描くときの置き場として取り出す。[`put_depths`] で戻すまで面の置き場は空である。
 ///
 /// # 契約
-/// - 拒む: 面でない、CPU が Lock できる深度の面なら `api` の `End`
-/// - 後: 画素の置き場 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-/// - 変える: d3d
+/// - 拒む: 深度の面でなければ `api` の `End`
+/// - 後: 画素ごとの深度とステンシル。CPU が Lock できる面はゲストのメモリの画素から作る @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8depth::the_default_host_matches_windows)
+/// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut D3d8, &str, u32) -> Result<&mut Vec<u32>, End>)]
-pub(super) fn buried<'a>(d3d: &'a mut D3d8, api: &'static str, depth: u32) -> Result<&'a mut Vec<u32>, End> {
-    match &mut d3d.image_mut(api, depth)?.place {
-        Place::Depth(pixels) => Ok(pixels),
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Vec<u32>, End>)]
+pub(super) fn take_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: u32) -> Result<Vec<u32>, End> {
+    let image = ctx.dll_mut().image_mut(api, depth)?;
+    let (shape, format) = (image.shape, image.shape.format);
+    match &mut image.place {
+        Place::Depth(pixels) => Ok(std::mem::take(pixels)),
+        Place::Guest(_) if format == D16_LOCKABLE => {
+            let pixels = load(ctx, api, Spot::Object(depth))?;
+            let (pitch, _) = shape.rows()?;
+            Ok(widened(&pixels, host_len(pitch), host_len(shape.width)))
+        }
+        Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
+    }
+}
+
+/// [`take_depths`] で取り出した置き場 `depths` を深度の面 `depth` へ戻す。
+///
+/// # 契約
+/// - 拒む: 深度の面でなければ `api` の `End`
+/// - 後: 面の深度が `depths` @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8depth::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ゲストのメモリへ書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Vec<u32>) -> Result<(), End>)]
+pub(super) fn put_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: u32, depths: Vec<u32>) -> Result<(), End> {
+    let image = ctx.dll_mut().image_mut(api, depth)?;
+    let shape = image.shape;
+    match &mut image.place {
+        Place::Depth(pixels) => {
+            *pixels = depths;
+            Ok(())
+        }
+        Place::Guest(_) if shape.format == D16_LOCKABLE => {
+            let mut pixels = load(ctx, api, Spot::Object(depth))?;
+            let (pitch, _) = shape.rows()?;
+            narrow(&depths, &mut pixels, host_len(pitch), host_len(shape.width));
+            store(ctx, api, Spot::Object(depth), pixels)
+        }
         Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
     }
 }
@@ -124,13 +160,13 @@ pub(super) fn buried<'a>(d3d: &'a mut D3d8, api: &'static str, depth: u32) -> Re
 ///
 /// # 契約
 /// - 拒む: 測っていない形式なら `None`
-/// - 後: D24S8 と D24X8 は 24 ビット、D16 は 16 ビット @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: D24S8 と D24X8 は 24 ビット、D16 と D16_LOCKABLE は 16 ビット @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) const fn grain(format: u32) -> Option<Grain> {
     match format {
         75 | 77 => Some(Grain::TwentyFour),
-        80 => Some(Grain::Sixteen),
+        D16_LOCKABLE | 80 => Some(Grain::Sixteen),
         _ => None,
     }
 }
@@ -243,7 +279,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, mesh: &Mesh<'
         None => None,
     };
     let mut depths = match depth {
-        Some(depth) => std::mem::take(buried(ctx.dll_mut(), api, depth)?),
+        Some(depth) => take_depths(ctx, api, depth)?,
         None => Vec::new(),
     };
     let mut pixels = lift(ctx, api, target)?;
@@ -251,7 +287,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, mesh: &Mesh<'
     let done = paint(ctx.dll(), api, this, &mut Target { width, height, pitch, format, pixels: &mut pixels, depths: under }, form.map(|form| form.format), mesh);
     store(ctx, api, Spot::Object(target), pixels)?;
     if let Some(depth) = depth {
-        *buried(ctx.dll_mut(), api, depth)? = depths;
+        put_depths(ctx, api, depth, depths)?;
     }
     done
 }

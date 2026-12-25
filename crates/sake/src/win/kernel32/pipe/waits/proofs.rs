@@ -2,7 +2,7 @@
 
 use super::judged;
 use crate::win::error::WinError;
-use crate::win::kernel32::pipe::link::Stage;
+use sake_kernel32_core::pipe::link::Stage;
 
 /// 他の名前のパイプか、名前のパイプの段階のどれか。
 fn any_stage() -> Option<Stage> {
