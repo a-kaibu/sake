@@ -5,7 +5,6 @@ use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, l
 use super::draw::Primitive;
 use super::state::{Key, Layout};
 use crate::common::indices::width;
-use sake_raster::shading::indices::Width;
 use crate::common::is_transform;
 use sake_raster::geom::Rect;
 
