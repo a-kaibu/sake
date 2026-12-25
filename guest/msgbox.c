@@ -53,6 +53,10 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 #define WM_GETFONT 0x0031u
 #define WM_COMMAND 0x0111u
 #define WM_CLOSE 0x0010u
+#define GW_OWNER 4
+
+IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
+IMPORT HWND WINAPI CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent, void *menu, void *instance, void *param);
 
 typedef struct {
     long cx, cy;
@@ -73,6 +77,8 @@ static void number(const char *name, long value) {
     put_hex((DWORD)value);
 }
 
+static HWND owned_by;
+
 static void describe(HWND box) {
     RECT window, client, rect;
     POINT origin = {0, 0};
@@ -80,8 +86,7 @@ static void describe(HWND box) {
     GetWindowRect(box, &window);
     GetClientRect(box, &client);
     ClientToScreen(box, &origin);
-    number("box at=", window.left);
-    number(",", window.top);
+    put("box");
     number(" size=", window.right - window.left);
     number(",", window.bottom - window.top);
     number(" client=", client.right);
@@ -91,6 +96,10 @@ static void describe(HWND box) {
     number(" style=", GetWindowLongA(box, -16));
     number(" ex=", GetWindowLongA(box, -20));
     number(" def=", SendMessageA(box, DM_GETDEFID, 0, 0));
+    if (owned_by != NULL) {
+        number(" owner=", GetWindow(box, GW_OWNER) == owned_by);
+        number(" enabled=", IsWindowEnabled(owned_by));
+    }
     put("\r\n");
     for (kid = GetWindow(box, GW_CHILD); kid != NULL; kid = GetWindow(kid, GW_HWNDNEXT)) {
         char name[64], text[512];
@@ -311,7 +320,18 @@ static void repeated(const char *name, const char *word, int count, const char *
     show(name, NULL, caption != NULL ? "a" : text, caption != NULL ? text : "R", 0, 2);
 }
 
+static void repeated_three(const char *name, int count) {
+    static char text[128];
+    int i;
+    for (i = 0; i < count; i++) {
+        text[i] = 'e';
+    }
+    text[count] = 0;
+    show(name, NULL, text, "R", 3, 6);
+}
+
 void entry(void) {
+    int count;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("msgbox: start\r\n");
     number("screen=", GetSystemMetrics(0));
@@ -363,6 +383,15 @@ void entry(void) {
     show("second", NULL, "a", "S", 0x103, 7);
     show("third", NULL, "a", "S", 0x203, 7);
     show("topmost", NULL, "a", "M", 0x40000, 2);
+    for (count = 0; count < 6; count++) {
+        static const char *const names[] = {"three_45", "three_46", "three_47", "three_48", "three_49", "three_50"};
+        repeated_three(names[count], 45 + count);
+    }
+    owned_by = CreateWindowExA(0, "STATIC", "Owner", 0x10cf0000, 10, 10, 300, 200, NULL, NULL, NULL, NULL);
+    show("owned", owned_by, "a", "O", 0, 2);
+    number("after enabled=", IsWindowEnabled(owned_by));
+    number(" front=", GetActiveWindow() == owned_by);
+    put("\r\n");
     put("msgbox: exit\r\n");
     ExitProcess(42);
 }
