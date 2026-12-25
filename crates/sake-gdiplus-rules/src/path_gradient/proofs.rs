@@ -1,9 +1,9 @@
 //! 道のグラデーションの塗り方の番号と囲む色の、全ての値についての性質。
 
-use super::rules::PathGradient;
-use crate::brush::blend::Blend;
+use super::PathGradient;
+use crate::blend::Blend;
 use crate::matrix::Matrix;
-use crate::objects::Point;
+use crate::Point;
 use sake_vector::real::Real;
 
 /// 塗り方が `wrap` で、囲む色が `surround` の筆。
