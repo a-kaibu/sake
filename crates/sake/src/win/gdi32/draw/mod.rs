@@ -51,11 +51,11 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
-use super::arc::{self, Reach};
+use sake_raster::gdi::{arc, bezier, polygon as raster, round, scan};
 use super::dcattr::undrawable;
-use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity, elliptic_rows, rounded_rows};
+use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::entry::{hatch_raw, solid_raw};
-use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
+use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::tile::{self, Reading};
 use super::wide;
 use self::inks::{Inks, tile_cells};
@@ -188,7 +188,7 @@ fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
 /// - 後: `bounds` とシステムの clip と DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows)
 fn clipped(dc: &DcState, bounds: Area) -> Region {
     let mut clip = Region::rect(bounds);
-    for limit in [&dc.system, &dc.clip].into_iter().flatten() {
+    for limit in dc.system.iter().chain(dc.clip.as_ref().map(Held::points)) {
         clip = clip.intersect_region(limit);
     }
     clip

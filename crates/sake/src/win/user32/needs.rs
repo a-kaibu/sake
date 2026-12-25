@@ -76,7 +76,7 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りた後で止まる
 pub(super) fn region_object(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result<Hgdi, End> {
     let (win, _) = ctx.whole();
-    win.shared.gdi32.insert(crate::win::gdi32::Object::Region(region)).ok_or(End::Limit(kome::Resource::Objects))
+    win.shared.gdi32.insert(crate::win::gdi32::Object::Region(region.into())).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// 領域のオブジェクト `region` を消す (手続きが既に消していれば何もしない)。
@@ -99,7 +99,7 @@ pub(super) fn discard_region(ctx: &mut Ctx<'_, '_, User>, region: Hgdi) {
 pub(super) fn set_region(ctx: &mut Ctx<'_, '_, User>, handle: Hgdi, region: Region) {
     let (win, _) = ctx.whole();
     if let Some(crate::win::gdi32::Object::Region(slot)) = win.shared.gdi32.get_mut(handle) {
-        *slot = region;
+        *slot = region.into();
     }
 }
 
@@ -122,7 +122,7 @@ pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn region_areas(ctx: &Ctx<'_, '_, User>, handle: u32) -> Option<Vec<Area>> {
     let region = ctx.view().shared.gdi32.region(Hgdi(handle))?;
-    Some(region.areas().to_vec())
+    Some(region.points().areas().to_vec())
 }
 
 /// 画面の DC を gdi32 に作る。

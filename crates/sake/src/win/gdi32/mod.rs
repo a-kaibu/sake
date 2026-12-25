@@ -7,7 +7,6 @@
 pub mod cases;
 pub mod colorref;
 pub mod api;
-mod arc;
 mod brushorigin;
 pub(in crate::win) mod buffer;
 mod charset;
@@ -57,7 +56,7 @@ use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::family::{Family, Handles};
 use self::pen::Pen;
-use self::surface::{Layout, Quad, Region};
+use self::surface::{Held, Layout, Quad, Region};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 
@@ -209,7 +208,7 @@ pub struct DcState {
     /// ウィンドウの原点。
     pub window: (i32, i32),
     /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
-    pub clip: Option<Region>,
+    pub clip: Option<Held>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
     pub system: Option<Region>,
     /// 選んでいる論理パレット (作ったときは DEFAULT_PALETTE)。
@@ -363,7 +362,7 @@ pub enum Object {
     /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
     ColorSpace(colorspace::ColorSpace, Life),
     /// 領域。常に正規の形 (走査線の分解) で持つ。
-    Region(Region),
+    Region(Held),
 }
 
 /// ペンかフォントか色空間が消されたか。
@@ -769,7 +768,7 @@ impl Gdi {
     /// - 変える: なし
     /// - 失敗: 何も変えない @test(sake::guests gdirgn::the_default_host_matches_windows)
     #[must_use]
-    pub fn region(&self, handle: Hgdi) -> Option<&Region> {
+    pub fn region(&self, handle: Hgdi) -> Option<&Held> {
         match self.objects.get(&handle) {
             Some(Object::Region(region)) => Some(region),
             _ => None,

@@ -1,8 +1,6 @@
 //! GDI の領域のオブジェクトとその演算 (guest/gdirgn.golden で測った規則)。
 //!
-//! 領域は走査線の分解で正規に持つ: 全ての矩形の上下の辺の位置で帯に分け、帯の中では x の区間を
-//! 重なりも接しも無いように併合し、同じ区間の並びが続く帯は縦に繋げる。矩形は上から下へ、同じ上なら
-//! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
+//! 領域の持ち方と演算は [`sake_raster::gdi`] にある。GetRegionData の並びがその正規の形。
 
 use sake_num::Clamped;
 use crate::win::args::{Coord, DataLength, Extent, Hrgn, Number};
@@ -10,23 +8,22 @@ use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::end::End;
 use crate::win::api::{Api, api, read_rect_16, unsupported};
-use crate::win::gdi32::surface::{Area, Region};
+use crate::win::gdi32::surface::{Area, Held, Region};
 use crate::win::gdi32::{Hgdi, Object};
 use crate::win::Reply;
+use crate::win::error::WinError;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
-mod elliptic;
-mod scanline;
-pub(crate) use self::elliptic::{rounded_rows, rows as elliptic_rows};
-pub(crate) use self::scanline::{Mode, combine_scanline};
-use self::scanline::polygon_rows;
+pub(crate) use sake_raster::gdi::region::{Mode, combine_scanline};
+use sake_raster::gdi::{polygon, round};
 
 /// 領域の関数。
-pub static APIS: [Api; 13] = [
+pub static APIS: [Api; 14] = [
     api!(Gdi32, "CreateEllipticRgn", create_elliptic_rgn),
     api!(Gdi32, "CreateRectRgn", create_rect_rgn),
     api!(Gdi32, "CreateRoundRectRgn", create_round_rect_rgn),
+    api!(Gdi32, "SetRectRgn", set_rect_rgn),
     api!(Gdi32, "CreateRectRgnIndirect", create_rect_rgn_indirect),
     api!(Gdi32, "CombineRgn", combine_rgn),
     api!(Gdi32, "PtInRegion", pt_in_region),
@@ -59,34 +56,15 @@ fn clamp32(v: i64) -> i32 {
 }
 
 /// 領域のオブジェクトを登録する。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Region) -> Result<u32, End>)]
-fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) -> Result<u32, End> {
-    Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
-}
-
-/// 行ごとの区間 `rows` を (`dx`, `dy`) ずらした領域。
-///
-/// # 契約
-/// - 後: 全ての区間の点をずらした、正規の並びの領域 @test(sake::guests roundrgn::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ずれはどの値でも
-fn region_of_rows(rows: &[(i64, Vec<(i64, i64)>)], dx: i64, dy: i64) -> Region {
-    let mut areas = Vec::new();
-    for (row, spans) in rows {
-        let top = dy.saturating_add(*row);
-        for (left, right) in spans {
-            areas.push(Area { left: dx.saturating_add(*left), top, right: dx.saturating_add(*right), bottom: top.saturating_add(1) });
-        }
-    }
-    combine_scanline(&areas, &[], Mode::Or)
+fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: impl Into<Held>) -> Result<u32, End> {
+    Ok(ctx.dll_mut().insert(Object::Region(region.into())).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
 }
 
 /// 楕円の領域を作る。
 ///
 /// # 契約
-/// - 拒む: ハンドルの番号が尽きるか、平坦化器の届かない大きさなら `End`
-/// - 後: 楕円の領域 ([`elliptic::rows`]) を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる) @test(sake::guests gdiellrgn::the_default_host_matches_windows) @test(sake::guests roundrgn::the_default_host_matches_windows)
+/// - 拒む: ハンドルの番号が尽きれば `End`
+/// - 後: 楕円の領域 ([`round::elliptic`]) を作ってハンドルを返す @test(sake::guests gdiellrgn::the_default_host_matches_windows) @test(sake::guests roundrgn::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -94,17 +72,15 @@ fn region_of_rows(rows: &[(i64, Vec<(i64, i64)>)], dx: i64, dy: i64) -> Region {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "CreateEllipticRgn";
-    let Area { left, top, right, bottom } = ordered_box([l.0, t.0, r.0, b.0]);
-    let rows = elliptic::rows(API, right.saturating_sub(left), bottom.saturating_sub(top))?;
-    let handle = insert_region(ctx, API, region_of_rows(&rows, left, top))?;
+    let handle = insert_region(ctx, API, round::elliptic(ordered_box([l.0, t.0, r.0, b.0])))?;
     Ok(Reply::Return(handle))
 }
 
 /// 丸い角の矩形の領域を作る。
 ///
 /// # 契約
-/// - 拒む: ハンドルの番号が尽きるか、平坦化器の届かない大きさなら `End`
-/// - 後: 角の楕円の幅が `width`、高さが `height` の丸い角の矩形の領域 ([`rounded_rows`]) を作ってハンドルを返す。矩形の対角と直径の符号はどちらでもよい。最後のエラーは変えない @test(sake::guests roundrgn::the_default_host_matches_windows)
+/// - 拒む: ハンドルの番号が尽きれば `End`
+/// - 後: 角の楕円の幅が `width`、高さが `height` の丸い角の矩形の領域 ([`round::round_rect`]) を作ってハンドルを返す。矩形の対角と直径の符号はどちらでもよい。最後のエラーは変えない @test(sake::guests roundrgn::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -112,9 +88,7 @@ fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, width, height): (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateRoundRectRgn";
-    let Area { left, top, right, bottom } = ordered_box([l.0, t.0, r.0, b.0]);
-    let rows = rounded_rows(API, [left, top, right, bottom], (width.0, height.0))?;
-    let handle = insert_region(ctx, API, region_of_rows(&rows, 0, 0))?;
+    let handle = insert_region(ctx, API, round::round_rect(ordered_box([l.0, t.0, r.0, b.0]), (width.0, height.0)))?;
     Ok(Reply::Return(handle))
 }
 
@@ -146,6 +120,17 @@ fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (Va,)) -> Resul
     Ok(Reply::Return(handle))
 }
 
+/// 領域の中身を矩形に替えて 1 を返す。対角の二点の順は任意で、幅か高さが 0 なら空の領域。NULL なら 0。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hrgn, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
+fn set_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, l, t, r, b): (Hrgn, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
+    if rgn.0 == 0 {
+        return Ok(Reply::Return(0));
+    }
+    let Some(Object::Region(region)) = ctx.dll_mut().get_mut(Hgdi(rgn.0)) else { return Err(unsupported("SetRectRgn", Gdi32Case::NotRegion)) };
+    *region = Region::rect(ordered_box([l.0, t.0, r.0, b.0])).into();
+    Ok(Reply::Return(1))
+}
+
 /// 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hrgn, Hrgn, Hrgn, Number)) -> Result<Reply, End>)]
 fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (Hrgn, Hrgn, Hrgn, Number)) -> Result<Reply, End> {
@@ -159,9 +144,9 @@ fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (Hrgn, Hrgn, Hrgn,
         ra.clone()
     } else {
         let rb = ctx.dll().region(Hgdi(b.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
-        combine_scanline(ra.areas(), rb.areas(), mode)
+        combine_scanline(ra.points().areas(), rb.points().areas(), mode).into()
     };
-    let complexity = complexity(&combined);
+    let complexity = complexity(combined.points());
     match ctx.dll_mut().get_mut(Hgdi(dst.0)) {
         Some(Object::Region(region)) => *region = combined,
         _ => return Err(unsupported(API, Gdi32Case::NotRegion)),
@@ -176,7 +161,7 @@ fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (Hrgn, Coord, Coord)) -
         return Ok(Reply::Return(0));
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported("PtInRegion", Gdi32Case::NotRegion))?;
-    let inside = region.contains(i64::from(x.0), i64::from(y.0));
+    let inside = region.points().contains(i64::from(x.0), i64::from(y.0));
     Ok(Reply::Return(u32::from(inside)))
 }
 
@@ -194,7 +179,7 @@ fn rect_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (Hrgn, Va)) -> Result
         Ok(words) => ordered_box(words),
         Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRect)),
     };
-    Ok(Reply::Return(u32::from(region.overlaps_rect(area))))
+    Ok(Reply::Return(u32::from(region.points().overlaps_rect(area))))
 }
 
 /// 領域をずらして複雑さを返す。NULL なら 0。
@@ -208,7 +193,7 @@ fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (Hrgn, Coord, Coord)) -
     match ctx.dll_mut().get_mut(Hgdi(rgn.0)) {
         Some(Object::Region(region)) => {
             *region = region.offset(dx, dy);
-            Ok(Reply::Return(complexity(region)))
+            Ok(Reply::Return(complexity(region.points())))
         }
         _ => Err(unsupported(API, Gdi32Case::NotRegion)),
     }
@@ -223,8 +208,8 @@ fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (Hrgn, Hrgn)) -> Result<Reply, 
     }
     let ra = ctx.dll().region(Hgdi(a.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
     let rb = ctx.dll().region(Hgdi(b.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
-    // 領域は常に正規の形で持つので、並びの比較で点の一致になる。
-    Ok(Reply::Return(u32::from(ra == rb)))
+    // 領域は常に正規の形で持つので、並びの比較で点の一致になる。囲む矩形の下端は比べない。
+    Ok(Reply::Return(u32::from(ra.points() == rb.points())))
 }
 
 /// RGNDATAHEADER の大きさ。
@@ -238,7 +223,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (Hrgn, DataLe
         return Ok(Reply::Return(0));
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
-    let rects = u32::clamped(region.areas().len());
+    let rects = u32::clamped(region.points().areas().len());
     let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
     if count.0 == 0 || data.get() == 0 {
         return Ok(Reply::Return(size));
@@ -255,7 +240,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (Hrgn, DataLe
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
     }
-    for area in region.areas() {
+    for area in region.points().areas() {
         for word in [area.left, area.top, area.right, area.bottom] {
             bytes.extend_from_slice(&clamp32(word).to_le_bytes());
         }
@@ -282,10 +267,10 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (Hrgn, Va)) -> Result<Re
     if ctx.write_or_raise(rect, &bytes)?.is_err() {
         return Err(unsupported(API, Gdi32Case::UnwritableRect));
     }
-    Ok(Reply::Return(complexity(&region)))
+    Ok(Reply::Return(complexity(region.points())))
 }
 
-/// 多角形の領域を作ってハンドルを返す。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0。
+/// 多角形の領域を作ってハンドルを返す。NULL や頂数が 2 より小さいか知らない形なら 0。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, DataLength, Number)) -> Result<Reply, End>)]
 fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (Va, DataLength, Number)) -> Result<Reply, End> {
     const API: &str = "CreatePolygonRgn";
@@ -301,26 +286,22 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (Va, Da
     for i in 0..count.0 {
         let addr = points.wrapping_add(i.wrapping_mul(8));
         let Ok(bytes) = ctx.read_or_raise::<[u8; 8]>(addr)? else { return Err(unsupported(API, Gdi32Case::UnreadablePoint)) };
-        verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
+        verts.push((crate::win::api::le_i32_at(&bytes, 0), crate::win::api::le_i32_at(&bytes, 1)));
     }
-    let region = Region::of_sorted(polygon_rows(&verts, winding));
-    let handle = insert_region(ctx, API, region)?;
+    let handle = insert_region(ctx, API, polygon::region(&verts, winding))?;
     Ok(Reply::Return(handle))
 }
 
 /// gdi32 の ExtCreateRegion: RGNDATA のバイト列から領域を作る。
 ///
-/// 実機で測った規則 (guest/gdiclip.golden): ヘッダ (32 バイト) と矩形の並びを読む。数が足りなければ失敗、
-/// 0 や NULL なら NULL。xform は単位行列なら通る。
+/// 実機で測った規則 (guest/gdiclip.golden): ヘッダ (32 バイト) と矩形の並びを読む。数が足りないか NULL なら、
+/// ERROR_INVALID_PARAMETER で 0。xform は単位行列なら通る。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, DataLength, Va)) -> Result<Reply, End>)]
 fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (Va, DataLength, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ExtCreateRegion";
-    if data.get() == 0 || count.0 == 0 {
-        return Ok(Reply::Return(0));
-    }
-    if count.0 < 32 {
-        return Ok(Reply::Return(0));
+    if data.get() == 0 || count.0 < 32 {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if xform.get() != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
@@ -338,7 +319,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (Va, Data
     let nrects = dword(&header, 2);
     let need = 32u32.saturating_add(nrects.saturating_mul(16));
     if count.0 < need {
-        return Ok(Reply::Return(0));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let mut rows = Vec::new();
     let mut i = 0u32;

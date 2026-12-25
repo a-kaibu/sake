@@ -8,6 +8,7 @@ pub mod color;
 pub mod division;
 pub mod drawing;
 pub mod fixed3d;
+pub mod gdi;
 pub mod geom;
 pub mod grid;
 pub mod pixels;

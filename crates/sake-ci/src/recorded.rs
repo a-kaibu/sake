@@ -51,10 +51,6 @@ fn lines(name: &str) -> bool {
     !(name.strip_prefix("dash-").is_some_and(dashed) || ["broad-7", "broad-8", "broad-12"].contains(&name) || name.starts_with("geodash-"))
 }
 
-fn region(name: &str) -> bool {
-    starts(name, &["combine-", "draw-", "query-", "clip-", "selclip-"])
-}
-
 /// 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い `GL_NEVER` の画素が記録に出るもの
 /// (accum-undefined・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
 fn opengl(name: &str) -> bool {
@@ -83,7 +79,7 @@ const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&
 pub const SUITES: [Suite; 17] = [
     suite("pixel", &["gdi"], pixel, 48),
     suite("lines", &["gdi", "gdiline"], lines, 676),
-    suite("region", &["gdi", "gdirgn"], region, 421),
+    suite("region", &["gdi", "gdirgn"], every, 658),
     suite("stretch", &["gdi"], |name| ["scale-x", "scale-y"].contains(&name), 2),
     suite("ddraw", &["ddraw"], every, 354),
     suite("ddclip", &["ddraw"], every, 251),
@@ -153,7 +149,9 @@ fn video(line: &str) -> Option<String> {
     (shaped && caps & 0x4000 != 0).then(|| fields.join(" "))
 }
 
-/// 表示のドライバーで変わる欄を除いた出力。
+/// 表示のドライバーとケースの分け方で変わる欄を除いた出力。
+///
+/// 読めない行の `bad line <番号>` の番号は、一つの実行ファイルに入れた入力の中の行の番号なので比べない。
 ///
 /// ビデオメモリの面の行の幅は表示のドライバーが決める (kikizake の DDRAW.VID: 計測機は 4 か 8 の倍数、RTX 2080 Ti の Windows は 128 の倍数)。sake は
 /// 128 の倍数の方 (guest/ddver.golden) に合わせるので、記述とその直後の Lock のこの欄だけを比べない。
@@ -165,7 +163,8 @@ pub fn comparable(output: &str) -> String {
         let locked = line.strip_prefix("lock ").filter(|_| described).map(|rest| rest.trim_start_matches(|c: char| c.is_ascii_digit()));
         let free = video(line);
         described = free.is_some();
-        kept.push_str(&free.or_else(|| locked.map(|rest| format!("lock driver{rest}"))).unwrap_or_else(|| line.to_owned()));
+        let refused = line.starts_with("bad line ").then(|| "bad line\n".to_owned());
+        kept.push_str(&free.or(refused).or_else(|| locked.map(|rest| format!("lock driver{rest}"))).unwrap_or_else(|| line.to_owned()));
     }
     kept
 }
@@ -208,5 +207,7 @@ mod tests {
         assert_ne!(row(SYSTEM, 36, 36, 1), row(SYSTEM, 128, 36, 1));
         assert_ne!(row(SYSTEM, 36, 36, 1), row(SYSTEM, 36, 128, 1));
         assert_ne!(row(VIDEO, 36, 36, 1), row(VIDEO, 36, 36, 1).replace("17 3", "17 4"));
+        assert_eq!(comparable("bad line 7780\nret 1\n"), comparable("bad line 768\nret 1\n"));
+        assert_ne!(comparable("bad line 7780\nret 1\n"), comparable("ret 1\n"));
     }
 }

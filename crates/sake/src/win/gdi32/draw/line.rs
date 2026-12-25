@@ -197,7 +197,7 @@ pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, targ
     let Some(figures) = wide::widen_open_fixed(&fixed, width, cap, join) else {
         return Err(unsupported(api, Gdi32Case::PenWiderThan6_5));
     };
-    let rows = fixed_polygon_rows(&figures, true, 0..i64::from(target.pixels.layout().height()));
+    let rows = scan::polygon_rows(&figures, true, 0..i64::from(target.pixels.layout().height()));
     fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))?;
     Ok(true)
 }
@@ -205,7 +205,7 @@ pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, targ
 /// 太いペンの widened outline をペンの色で塗る。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], &PenDraw) -> Result<(), End>)]
 pub(super) fn fill_wide_figures(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, figures: &[Vec<(i64, i64)>], pen: &PenDraw) -> Result<(), End> {
-    let rows = fixed_polygon_rows(figures, true, 0..i64::from(target.pixels.layout().height()));
+    let rows = scan::polygon_rows(figures, true, 0..i64::from(target.pixels.layout().height()));
     fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))
 }
 

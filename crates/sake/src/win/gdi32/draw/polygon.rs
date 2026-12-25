@@ -8,70 +8,6 @@ use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
-/// X11 型の整数の走査変換で進める多角形の辺。GDI は有理数の交点を毎行求めるのではなく、
-/// 辺の x をこの増分規則で進める (kikizake lines-32 の polygon 60 件と random-34 で実測)。
-pub(super) struct ScanEdge {
-    ymax: i64,
-    x: i64,
-    m: i64,
-    m1: i64,
-    incr1: i64,
-    incr2: i64,
-    d: i64,
-    down: bool,
-}
-
-impl ScanEdge {
-    /// 上端から下端までの辺を作る。
-    fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
-        let dy = bottom.1.saturating_sub(top.1);
-        let dx = bottom.0.saturating_sub(top.0);
-        // Rust の `/` は C と同じく 0 へ切り捨てる。
-        let m = if dy == 0 { 0 } else { dx.checked_div(dy).unwrap_or(0) };
-        let (m1, incr1, incr2, d) = if dx < 0 {
-            let m1 = m.saturating_sub(1);
-            (m1, dx.saturating_neg().saturating_mul(2).saturating_add(dy.saturating_mul(2).saturating_mul(m1)), dx.saturating_neg().saturating_mul(2).saturating_add(dy.saturating_mul(2).saturating_mul(m)), m.saturating_mul(2).saturating_mul(dy).saturating_sub(dx.saturating_mul(2)).saturating_sub(dy.saturating_mul(2)))
-        } else {
-            let m1 = m.saturating_add(1);
-            (m1, dx.saturating_mul(2).saturating_sub(dy.saturating_mul(2).saturating_mul(m1)), dx.saturating_mul(2).saturating_sub(dy.saturating_mul(2).saturating_mul(m)), m.saturating_neg().saturating_mul(2).saturating_mul(dy).saturating_add(dx.saturating_mul(2)))
-        };
-        ScanEdge { ymax: bottom.1.saturating_sub(1), x: top.0, m, m1, incr1, incr2, d, down }
-    }
-
-    /// 次の走査線へ進める。
-    const fn step(&mut self) {
-        let up = if self.m1 > 0 { self.d > 0 } else { self.d >= 0 };
-        if up {
-            self.x = self.x.saturating_add(self.m1);
-            self.d = self.d.saturating_add(self.incr1);
-        } else {
-            self.x = self.x.saturating_add(self.m);
-            self.d = self.d.saturating_add(self.incr2);
-        }
-    }
-}
-
-/// x 順の active edge table へ入れる。同じ x では後から来た辺を先にする。
-pub(super) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
-    let at = active.iter().position(|other| other.x >= edge.x).unwrap_or(active.len());
-    active.insert(at, edge);
-}
-
-/// 走査線の区間を整える: 空を落とし、重なるか接する区間を畳む。
-#[flux_rs::spec(fn(&mut Vec<(i64, i64)>))]
-pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
-    spans.retain(|&(l, r)| l < r);
-    spans.sort_unstable();
-    let mut out: Vec<(i64, i64)> = Vec::new();
-    for (l, r) in spans.iter().copied() {
-        match out.last_mut() {
-            Some(last) if l <= last.1 => last.1 = last.1.max(r),
-            _ => out.push((l, r)),
-        }
-    }
-    *spans = out;
-}
-
 /// 多角形の走査線の塗り。全ての loop の辺を X11 型の整数走査で進め、偶奇 (ALTERNATE) か
 /// 向きの数 (WINDING) で対にして、間を左端を含み右端を含まず塗る。
 ///
@@ -85,81 +21,11 @@ pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], bool, &Pattern, bool) -> Result<(), End>)]
 pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
-    let mut buckets: std::collections::BTreeMap<i64, Vec<ScanEdge>> = std::collections::BTreeMap::new();
-    let mut ymax = i64::MIN;
-    for verts in loops.iter().filter(|verts| verts.len() >= 2) {
-        for (i, current) in verts.iter().copied().enumerate() {
-            let previous = if i == 0 { verts.last().copied().unwrap_or(current) } else { verts.get(i.saturating_sub(1)).copied().unwrap_or(current) };
-            if previous.1 == current.1 {
-                continue;
-            }
-            let (top, bottom, down) = if previous.1 > current.1 { (current, previous, false) } else { (previous, current, true) };
-            let edge = ScanEdge::new(top, bottom, down);
-            ymax = ymax.max(edge.ymax.saturating_add(1));
-            let bucket = buckets.entry(top.1).or_default();
-            let at = bucket.iter().position(|other| other.x >= edge.x).unwrap_or(bucket.len());
-            bucket.insert(at, edge);
-        }
-    }
-    let Some(ymin) = buckets.keys().next().copied() else { return Ok(()) };
-    if ymax == i64::MIN {
+    if hollow {
         return Ok(());
     }
-    let mut active: Vec<ScanEdge> = Vec::new();
-    let mut y = ymin;
-    while y < ymax {
-        if let Some(bucket) = buckets.remove(&y) {
-            for edge in bucket {
-                insert_scan_edge(&mut active, edge);
-            }
-        }
-        let mut spans: Vec<(i64, i64)> = Vec::new();
-        if winding {
-            let mut depth: i64 = 0;
-            let mut start: Option<i64> = None;
-            for edge in &active {
-                let was = depth != 0;
-                depth = depth.saturating_add(if edge.down { 1 } else { -1 });
-                match (was, depth != 0) {
-                    (false, true) => start = Some(edge.x),
-                    (true, false) => {
-                        if let Some(lo) = start.take() {
-                            spans.push((lo, edge.x));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        } else {
-            for pair in active.chunks(2) {
-                if let [lo, hi] = pair {
-                    spans.push((lo.x, hi.x));
-                }
-            }
-        }
-        normalize_spans(&mut spans);
-        if !hollow {
-            for (left, right) in spans {
-                let area = Area { left, top: y, right, bottom: y.saturating_add(1) };
-                for part in target.clip.intersect(area).areas() {
-                    let part = *part;
-                    let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2))?;
-                    paint(ctx, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
-                }
-            }
-        }
-        active.retain_mut(|edge| {
-            if edge.ymax == y {
-                return false;
-            }
-            edge.step();
-            true
-        });
-        // x が入れ替わった分だけ安定な整列で戻す。
-        active.sort_by_key(|edge| edge.x);
-        y = y.saturating_add(1);
-    }
-    Ok(())
+    let rows = raster::rows(loops, winding, 0..i64::from(target.pixels.layout().height()));
+    fill_fixed_rows_pattern(ctx, target, &rows, pat)
 }
 
 /// loop の辺をペンで引く (閉じる辺も)。

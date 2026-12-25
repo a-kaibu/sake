@@ -12,7 +12,7 @@ fn region_target<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn:
         return Ok(None);
     }
     let target = draw_target(ctx, api, dc)?;
-    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(api, Gdi32Case::NotRegion))?;
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(api, Gdi32Case::NotRegion))?.points();
     Ok(Some((target, region)))
 }
 
