@@ -87,5 +87,11 @@ proptest! {
             prop_assert_eq!(whole.len(), joined.len());
             prop_assert_eq!(&whole[..units.len()], front.as_slice());
         }
+        // 二文字目からの答えは、直前の文字との二文字だけを渡したときと同じ。
+        if let Some(whole) = breaks(&joined) {
+            for (pair, answer) in joined.windows(2).zip(whole.iter().skip(1)) {
+                prop_assert_eq!(breaks(pair).and_then(|two| two.get(1).copied()), Some(*answer));
+            }
+        }
     }
 }

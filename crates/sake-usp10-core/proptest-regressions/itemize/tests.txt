@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc ae8a32cf3e0233692858d330d3768c2fd0d8b20cf5e6fb97f837b6e239a38123 # shrinks to units = [36, 178], mode = Directed { contextual: false }
+cc fced5830e0e2b3f70dd193ee696ddf64b1b8d7354ac0edf51c862df85f5fe04e # shrinks to units = [0, 32, 0], more = []
