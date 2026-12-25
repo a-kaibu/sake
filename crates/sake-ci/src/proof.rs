@@ -3,6 +3,7 @@
 //! Rust の証明は、変えた関数の名前を書いてあるものを選ぶ。変えた関数を間接にだけ通る証明は、毎朝の全件が確かめる。
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use crate::change::Change;
 use crate::code::{functions, in_name, module, touched};
@@ -29,12 +30,17 @@ pub struct CProof {
     pub unwind: usize,
 }
 
-/// 証明と、その本文と、書いてあるファイルの道と中身。
+/// 証明と、その本文の語と、書いてあるファイルの道と語。変えた関数の一つごとに全ての証明へ問うので、語に分けるのは一度だけにする。
 struct Written<'a> {
     proof: Proof,
-    body: String,
+    body: BTreeSet<&'a str>,
     path: &'a str,
-    file: &'a str,
+    file: Rc<BTreeSet<&'a str>>,
+}
+
+/// `text` の語。
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !in_name(c))
 }
 
 /// Rust の全ての証明。
@@ -43,11 +49,12 @@ fn written(repo: &Repo) -> Vec<Written<'_>> {
     for (path, file) in repo.under("crates/", "/proofs.rs") {
         let Some((package, module)) = module(path) else { continue };
         let lines: Vec<&str> = file.lines().collect();
+        let used = Rc::new(words(file).collect());
         found.extend(functions(file).into_iter().filter(|function| function.marks.contains(&"#[kani::proof]")).map(|function| Written {
             proof: Proof { package: package.to_owned(), name: format!("{module}::{}", function.name) },
-            body: lines.iter().take(*function.lines.end()).skip(function.lines.start().saturating_sub(1)).copied().collect::<Vec<_>>().join("\n"),
+            body: lines.iter().take(*function.lines.end()).skip(function.lines.start().saturating_sub(1)).flat_map(|line| words(line)).collect(),
             path,
-            file,
+            file: Rc::clone(&used),
         }));
     }
     found
@@ -57,11 +64,6 @@ fn written(repo: &Repo) -> Vec<Written<'_>> {
 #[must_use]
 pub fn proofs(repo: &Repo) -> BTreeSet<Proof> {
     written(repo).into_iter().map(|written| written.proof).collect()
-}
-
-/// `text` に、語 `name` があるか。
-fn names(text: &str, name: &str) -> bool {
-    text.split(|c: char| !in_name(c)).any(|word| word == name)
 }
 
 /// 変更 `change` で解く Rust の証明。
@@ -81,7 +83,7 @@ pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
             for name in &touched.functions {
                 let own = pick(&|written| written.path == file.path && written.proof.name.rsplit("::").next() == Some(name));
                 if own.is_empty() {
-                    groups.push(pick(&|written| written.path == file.path && names(&written.body, name)));
+                    groups.push(pick(&|written| written.path == file.path && written.body.contains(name.as_str())));
                 }
                 chosen.extend(own);
             }
@@ -91,7 +93,7 @@ pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
             continue;
         }
         let imported = package.replace('-', "_");
-        groups.extend(touched.functions.iter().map(|name| pick(&|written| (written.proof.package == package || names(written.file, &imported)) && names(&written.body, name))));
+        groups.extend(touched.functions.iter().map(|name| pick(&|written| (written.proof.package == package || written.file.contains(imported.as_str())) && written.body.contains(name.as_str()))));
         if touched.outside {
             let stem = file.path.trim_end_matches(".rs").trim_end_matches("/mod").trim_end_matches("/lib");
             groups.push(pick(&|written| written.path.strip_suffix("/proofs.rs") == Some(stem)));

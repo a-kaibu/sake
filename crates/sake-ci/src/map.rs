@@ -64,7 +64,9 @@ impl Map {
 
     /// 番号の範囲 `wanted` の関数のどれかを通る試験。
     fn reaching(&self, wanted: std::ops::Range<usize>) -> BTreeSet<Test> {
-        self.reached.iter().filter(|(_, functions)| functions.iter().any(|at| usize::try_from(*at).is_ok_and(|at| wanted.contains(&at)))).map(|(test, _)| test.clone()).collect()
+        let below = |at: &Function, end: usize| usize::try_from(*at).is_ok_and(|at| at < end);
+        let count = |functions: &[Function], end: usize| functions.partition_point(|at| below(at, end));
+        self.reached.iter().filter(|(_, functions)| count(functions, wanted.start) < count(functions, wanted.end)).map(|(test, _)| test.clone()).collect()
     }
 
     /// 名前が `start` で始まる関数のどれかを通る試験。
