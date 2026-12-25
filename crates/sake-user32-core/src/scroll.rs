@@ -439,9 +439,12 @@ impl Scroll {
             (false, true) => 2,
             (false, false) => 1,
         };
+        // 同じ範囲を置き直すだけの SetScrollRange は、隠れたバーの跡を変えない
+        let repeated = matches!(how, How::Range) && self.wanted.get(side) && range.same(before.get(side));
         let trail = match how {
             How::Info if changed || seen => Trail::Keeps,
             How::Range | How::Position if seen => Trail::Keeps,
+            How::Range if repeated => self.trail,
             How::Info | How::Range | How::Position => Trail::Clears,
         };
         Ok(Settled { scroll: Scroll { memory, trail, wanted, arrows: self.arrows, toggled: self.toggled }, style: after, error, draws })
