@@ -21,6 +21,7 @@ mod map;
 mod proofs;
 mod query;
 mod raster;
+mod resolve;
 pub(crate) mod resource;
 mod shader;
 mod shrink;

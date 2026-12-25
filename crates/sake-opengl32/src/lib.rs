@@ -20,6 +20,7 @@ mod paint;
 mod query;
 mod seen;
 mod shapes;
+mod textures;
 mod transform;
 mod vertex;
 
@@ -124,6 +125,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &paint::APIS,
     &query::APIS,
     &shapes::APIS,
+    &textures::APIS,
     &transform::APIS,
     &vertex::APIS,
 ];

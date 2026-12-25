@@ -21,6 +21,8 @@ use super::{D3d12, needs, vtables};
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 /// E_POINTER。
 const E_POINTER: u32 = 0x8000_4003;
+/// E_FAIL。
+const E_FAIL: u32 = 0x8000_4005;
 /// IID を、メモリの 16 バイトを小さい桁から読んだ一つの数にする (表を引くときに一度の比較で済む)。
 ///
 /// # 契約
@@ -211,6 +213,20 @@ impl Kind {
     pub(super) const fn clears_refused(self) -> bool {
         !matches!(self, Kind::Factory)
     }
+
+    /// NULL の出力先への照会を、IID を見ずに断る答え。
+    ///
+    /// # 契約
+    /// - 後: 読み手は E_FAIL、他は E_POINTER。工場だけは確かめずに進む (`None`) @test(sake::guests d3d12rest::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙子を写すだけ
+    const fn refuses_null_out(self) -> Option<u32> {
+        match self {
+            Kind::Debug | Kind::Tools | Kind::Removed | Kind::Sdk | Kind::Device => Some(E_POINTER),
+            Kind::Reader | Kind::VersionedReader => Some(E_FAIL),
+            Kind::Factory => None,
+        }
+    }
 }
 
 /// 読み手の持つ記述。
@@ -239,6 +255,16 @@ pub(super) struct Object {
     /// 読み手の持つ記述 (他の種類は `None`)。
     #[save(3)]
     pub(super) described: Option<Described>,
+    /// 外れた装置か (実験の機能の切り替えで外れる)。
+    #[save(4, absent = false)]
+    pub(super) removed: bool,
+}
+
+impl Object {
+    /// 外れた装置にしたもの。
+    pub(super) const fn reset(self) -> Object {
+        Object { removed: true, ..self }
+    }
 }
 
 /// 参照 1 の `kind` のオブジェクトを作る。
@@ -262,7 +288,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, D3d12>, kind: Kind, described: Option
             ctx.dll_mut().faces.insert(at, first);
         }
     }
-    ctx.dll_mut().objects.counted_insert(first, Object { kind, faces, described });
+    ctx.dll_mut().objects.counted_insert(first, Object { kind, faces, described, removed: false });
     Ok(first)
 }
 
@@ -313,7 +339,7 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, D3d12>, first: u32, object: &Object, ii
 /// # 契約
 /// - 前: `first` は生きているオブジェクトの始めのポインタ @caller
 /// - 拒む: 区画かブロックを空けられなければ `End`
-/// - 後: 残りの数。0 なら全てのポインタの区画と読み手の記述を空け、装置なら無くなったと覚えて最後のエラーは ERROR_NOT_LOCKED、他の種類は最後のエラーを変えない @test(sake::guests d3d12dev::the_default_host_matches_windows) @test(sake::guests d3d12back::the_default_host_matches_windows)
+/// - 後: 残りの数。0 なら全てのポインタの区画と読み手の記述を空け、最後の装置なら最後のエラーは ERROR_NOT_LOCKED、他の装置が生きているか他の種類なら最後のエラーを変えない @test(sake::guests d3d12given::the_default_host_matches_windows) @test(sake::guests d3d12back::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
 ///
@@ -322,9 +348,11 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, D3d12>, first: u32, object: &Object, ii
 pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, End> {
     let (left, last) = ctx.dll_mut().objects.counted_release(first)?;
     let Some(object) = last else { return Ok(left) };
-    if object.kind == Kind::Device {
-        ctx.dll_mut().device = None;
-        ctx.set_last_error(WinError::NOT_LOCKED)?;
+    if let Some(adapter) = ctx.dll().adapter_of(first) {
+        *ctx.dll_mut().device_mut(adapter) = None;
+        if ctx.dll().devices().iter().all(Option::is_none) {
+            ctx.set_last_error(WinError::NOT_LOCKED)?;
+        }
     }
     if let Some(described) = object.described {
         needs::heap_free(ctx, described.block)?;
@@ -341,8 +369,8 @@ pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, 
 /// ID3D12Object::QueryInterface — d3d12.dll のどのオブジェクトの照会も。
 ///
 /// # 契約
-/// - 拒む: オブジェクトでないポインタ、装置の他の NULL の出力先なら `End`。IID を読めないか出力先に書けなければ access violation
-/// - 後: [`hand`] の答え。装置の NULL の出力先は E_POINTER。最後のエラーは変えない @test(sake::guests d3d12dev::the_default_host_matches_windows) @test(sake::guests d3d12back::the_default_host_matches_windows)
+/// - 拒む: オブジェクトでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
+/// - 後: [`hand`] の答え。NULL の出力先は [`Kind::refuses_null_out`] の答え。最後のエラーは変えない @test(sake::guests d3d12dev::the_default_host_matches_windows) @test(sake::guests d3d12back::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
 ///
@@ -351,8 +379,10 @@ pub(super) fn drop_one(ctx: &mut Ctx<'_, '_, D3d12>, first: u32) -> Result<u32, 
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d12>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D12Object::QueryInterface";
     let (first, object) = owner(ctx, API, this.0)?;
-    if out.get() == 0 {
-        return if object.kind == Kind::Device { Ok(Reply::Return(E_POINTER)) } else { Err(unsupported(API, D3d12Case::NullInterfaceOut)) };
+    if out.get() == 0
+        && let Some(refused) = object.kind.refuses_null_out()
+    {
+        return Ok(Reply::Return(refused));
     }
     match ctx.read_or_raise::<[u8; 16]>(iid)? {
         Ok(wanted) => hand(ctx, first, &object, &wanted, out),

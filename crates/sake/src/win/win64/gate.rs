@@ -245,9 +245,6 @@ impl Windows {
                 (None, _) => rest.get(index.saturating_sub(first.len())).copied().map(u64::from_le_bytes).ok_or(state("引数の数"))?,
             });
         }
-        if wide.kept.iter().any(|kept| values.get(*kept).is_some_and(|value| *value != 0)) {
-            return Err(stop(Lost::Kept));
-        }
         let args = call::lower(&wide.function, &values).map_err(stop)?;
 
         let import = Import { module: format!("{}.dll", wide.module).into(), symbol: Symbol::Name(api.to_owned()), slot: 0 };

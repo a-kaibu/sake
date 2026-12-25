@@ -13,7 +13,10 @@ use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, Mat
 use crate::number::narrow;
 use crate::pixel::{Amount, StoreValue, TransferValue};
 use crate::shape::Batch;
+use crate::texture::coords::GenChange;
 use crate::state::{Area, Current};
+
+pub mod layout;
 
 /// 数の渡し方。値が四つの名前 (色・位置・向き) は、番地で渡す呼び出しだけが受け付ける。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -41,89 +44,10 @@ impl Given {
     /// # 契約
     /// - 拒む: 一つの数で渡されたら [`GlError::InvalidEnum`]
     /// - 後: 並びの四つの数 @test(vector_names_need_a_vector)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    const fn many(self) -> Result<[f32; 4], GlError> {
+    pub(crate) const fn many(self) -> Result<[f32; 4], GlError> {
         match self {
             Given::Many(values) => Ok(values),
             Given::One(_) => Err(GlError::InvalidEnum),
-        }
-    }
-}
-
-/// 名前ごとの、番地の先の数の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shape {
-    /// 名前を知らない (何も読まない)。
-    Unknown,
-    /// 一つの数。
-    One,
-    /// 三つの数。
-    Three,
-    /// 四つの数。
-    Four,
-    /// 色の四つの成分 (整数なら倍率を掛ける)。
-    Color,
-}
-
-impl Shape {
-    /// glLight の名前の並び。
-    ///
-    /// # 契約
-    /// - 後: 色は四つの成分、位置は四つ、向きは三つ、他の知っている名前は一つ @test(vectors_have_the_length_of_their_name)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも
-    #[must_use]
-    pub fn of_light(name: u32) -> Shape {
-        match LightVector::new(name) {
-            Some(LightVector::Ambient | LightVector::Diffuse | LightVector::Specular) => Shape::Color,
-            Some(LightVector::Position) => Shape::Four,
-            Some(LightVector::SpotDirection) => Shape::Three,
-            None => LightScalar::new(name).map_or(Shape::Unknown, |_| Shape::One),
-        }
-    }
-
-    /// glMaterial の名前の並び。
-    ///
-    /// # 契約
-    /// - 後: 色は四つの成分、色の番号は三つ、鋭さは一つ @test(vectors_have_the_length_of_their_name)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも
-    #[must_use]
-    pub fn of_material(name: u32) -> Shape {
-        match name {
-            SHININESS => Shape::One,
-            COLOR_INDEXES => Shape::Three,
-            _ => Tracked::new(name).map_or(Shape::Unknown, |_| Shape::Color),
-        }
-    }
-
-    /// glLightModel の名前の並び。
-    ///
-    /// # 契約
-    /// - 後: 環境光は四つの成分、他の知っている名前は一つ @test(vectors_have_the_length_of_their_name)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも
-    #[must_use]
-    pub const fn of_scene(name: u32) -> Shape {
-        match name {
-            LOCAL_VIEWER | TWO_SIDE => Shape::One,
-            SCENE_AMBIENT => Shape::Color,
-            _ => Shape::Unknown,
-        }
-    }
-
-    /// glFog の名前の並び。
-    ///
-    /// # 契約
-    /// - 後: 色は四つの成分、他の知っている名前は一つ @test(vectors_have_the_length_of_their_name)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも
-    #[must_use]
-    pub fn of_fog(name: u32) -> Shape {
-        match name {
-            FOG_COLOR => Shape::Color,
-            _ => FogScalar::new(name).map_or(Shape::Unknown, |_| Shape::One),
         }
     }
 }
@@ -244,6 +168,8 @@ pub enum Command {
     StencilMask(u32),
     /// glColor。
     Color([f32; 4]),
+    /// glTexCoord。
+    TexCoord([f32; 4]),
     /// glNormal。
     Normal([f32; 3]),
     /// glIndex。
@@ -272,6 +198,10 @@ pub enum Command {
     ReadBuffer(u32),
     /// glPixelZoom。
     PixelZoom([f32; 2]),
+    /// glTexEnv (先、名前、値)。
+    TexEnv(u32, u32, Given),
+    /// glTexGen (座標、名前、値)。
+    TexGen(u32, u32, Given),
     /// glPushAttrib。
     PushAttrib(u32),
     /// glPopAttrib。
@@ -285,7 +215,7 @@ impl Command {
     /// - 後: 頂点を渡すもの、今の値と材質を変えるもの、glFlush、glFinish だけが真 @test(only_vertex_values_change_between_begin_and_end)
     #[must_use]
     pub const fn inside(&self) -> bool {
-        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
+        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::TexCoord(_) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
     }
 }
 
@@ -456,6 +386,7 @@ impl Context {
                 groups.current.color = color;
                 self.track_color();
             }
+            Command::TexCoord(coords) => groups.current.coords = coords,
             Command::Normal(normal) => groups.current.normal = normal,
             Command::Index(index) => groups.current.index = index,
             Command::Edge(edge) => groups.current.edge = edge,
@@ -481,8 +412,19 @@ impl Context {
             Command::PixelZoom(zoom) => groups.transfer.zoom = zoom,
             Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
             Command::PopAttrib => self.pop_attributes()?,
+            Command::TexEnv(target, name, value) => groups.env.set(target, name, value)?,
+            Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(axis, name, value)?),
         }
         Ok(())
+    }
+
+    /// テクスチャの座標の作り方を変える (glTexGen)。目の座標の面は今の行列の逆行列の転置で写す。
+    ///
+    /// # 契約
+    /// - 後: その座標のその値だけが変わる。逆行列は目の座標の面でだけ作る @test(sake::guests gltexenv::the_default_host_matches_windows)
+    fn set_gen(&mut self, change: GenChange) {
+        let change = change.seen(|| self.matrices.modelview.inverse_transposed());
+        self.groups.gens.set(change);
     }
 
     /// 望みを変える (glHint)。
@@ -615,8 +557,10 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::component::Component;
     use crate::light::Glow;
-    use super::{Command, Given, Shape};
+    use super::layout::Shape;
+    use super::{Command, Given};
     use crate::context::Context;
     use crate::error::GlError;
     use crate::format::Number;
@@ -661,6 +605,9 @@ mod tests {
         assert_eq!(shapes(Shape::of_light, 0x1200..=0x120a), [&[Shape::Color; 3][..], &[Shape::Four, Shape::Three], &[Shape::One; 5], &[Shape::Unknown]].concat());
         assert_eq!(shapes(Shape::of_material, 0x1600..=0x1604), [Shape::Color, Shape::One, Shape::Color, Shape::Three, Shape::Unknown]);
         assert_eq!(shapes(Shape::of_scene, 0xb51..=0xb54), [Shape::One, Shape::One, Shape::Color, Shape::Unknown]);
+        assert_eq!(shapes(Shape::of_env, 0x21ff..=0x2202), [Shape::Unknown, Shape::One, Shape::Color, Shape::Unknown]);
+        assert_eq!(shapes(Shape::of_gen, 0x24ff..=0x2503), [Shape::Unknown, Shape::One, Shape::Four, Shape::Four, Shape::Unknown]);
+        assert_eq!([Shape::Color, Shape::One].map(|shape| shape.number(i32::MAX)), [i32::MAX.color(), 2_147_483_648.0]);
         assert_eq!(shapes(Shape::of_fog, 0xb61..=0xb67), [&[Shape::One; 5][..], &[Shape::Color, Shape::Unknown]].concat());
     }
 
