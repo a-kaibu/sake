@@ -734,10 +734,6 @@ fn lines_and_coordinates_are_those_of_gdi() {
 fn a_timer_sends_its_message_until_killed() {
     let mut program = Program::new();
     let [id, message] = program.rooms([2, 18]);
-    // 画面の幅 (SM_CXSCREEN)。
-    program.push(0);
-    program.call("USER", "GETSYSTEMMETRICS");
-    program.expect(Word::Ax, 1024);
     // SetTimer(NULL, 0, 10, NULL)
     program.push(0);
     program.push(0);
@@ -757,6 +753,10 @@ fn a_timer_sends_its_message_until_killed() {
     program.push_at(id);
     program.call("USER", "KILLTIMER");
     program.expect(Word::Ax, 1);
+    // 画面の幅 (SM_CXSCREEN) は他の user32 の関数の後でも読める。
+    program.push(0);
+    program.call("USER", "GETSYSTEMMETRICS");
+    program.expect(Word::Ax, 1024);
     // 時刻は読める。
     program.call("USER", "GETCURRENTTIME");
     program.exit(0);
