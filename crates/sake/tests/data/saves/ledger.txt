@@ -1419,6 +1419,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 `sake::win::kernel32::settings::Habits`,
   8 `sake::win::records::Lifespan`,
   9 { 1? `sake::win::kernel32::priority::Priority`, },
+  10? packed u16,
 };
 `sake::win::records::Records<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>` = {
   1 list { 1 u32, 2 `sake::win::records::Record<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>`, },
