@@ -312,6 +312,8 @@ static void shares(HDC dc) {
     glBindTexture(TWO, 0);
     seen("share.copied.seen", 7);
     wglMakeCurrent(NULL, NULL);
+    wglDeleteContext(second);
+    wglDeleteContext(third);
 }
 
 /* 全ての関数を一度ずつ。文脈が無いときと、glBegin と glEnd の間のとき。 */
@@ -367,7 +369,11 @@ void entry(void) {
     params();
     names();
     attribs();
-    shares(dc);
+    {
+        HGLRC held = wglGetCurrentContext();
+        shares(dc);
+        wglDeleteContext(held);
+    }
     put("gltexname: exit\r\n");
     ExitProcess(42);
 }
