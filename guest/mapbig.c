@@ -48,9 +48,9 @@ void entry(void) {
     out = GetStdHandle((DWORD)-11);
     for (i = 0; i < (LONG)(sizeof(picked) / sizeof(picked[0])); i++) {
         LONG map = picked[i];
+        HDC dc = canvas(32);
         for (k = 0; k < (LONG)(sizeof(values) / sizeof(values[0])); k++) {
             for (turn = 0; turn < 2; turn++) {
-                HDC dc = canvas(32);
                 POINT at;
                 BOOL ok;
                 LONG x = turn ? -values[k] : values[k];
@@ -64,9 +64,6 @@ void entry(void) {
                 at.y = y;
                 ok = DPtoLP(dc, &at, 1);
                 told("dp", map, k, turn, ok, &at);
-                DeleteDC(dc);
-                dc = canvas(32);
-                place(dc, map);
                 BeginPath(dc);
                 MoveToEx(dc, x, y, NULL);
                 ok = LineTo(dc, y, x);
@@ -80,7 +77,6 @@ void entry(void) {
                 num(ok);
                 ch(' ');
                 list(sixteenths(dc));
-                DeleteDC(dc);
             }
         }
     }
