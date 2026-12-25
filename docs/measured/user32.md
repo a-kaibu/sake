@@ -1244,3 +1244,13 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - WM_NCDESTROY を送る前に、ウィンドウは親の子の並びから外れる。外れたウィンドウを親にした CreateWindowEx は、新しいウィンドウへ WM_NCDESTROY だけを
   送り、WM_NCCREATE を送らずに ERROR_INVALID_PARAMETER で NULL を返す (`t/tz/create t`)。外れる前なら、WM_DESTROY の中でも子を作れる。
 - WM_DESTROY を送り始めた DestroyWindow のウィンドウと、外れたウィンドウの SetWindowPos は、ERROR_INVALID_PARAMETER で FALSE。
+
+## ウィンドウのプロパティ (guest/propwide.golden)
+
+- SetProp・GetProp・RemoveProp の A 版と W 版は名前の表 (グローバルのアトム) を共にする。大文字と小文字を区別しない。
+- 無いウィンドウは 0x578 (EnumProps* の答えは -1)。名前の NULL は Set なら 0x57、Get と Remove なら最後のエラーを変えずに 0。空の名前は 0x7B、
+  256 文字以上と "#0" は 0x57、表に無い名前の Get は 2。"#4660" は番号 4660。
+- 番号は 0xC000 以上の、表に無いものでも受ける。そのプロパティの列挙は呼び返しを呼ばず、最後のエラーを 6 にする。
+- 参照の数は名前で指した付けと外しだけが動かす。名前で付けて番号で外すと減らず、番号で付けて名前で外すと一つ減る。
+- 外した所には並びの最後のプロパティが入る。列挙は始めの並びを順に渡し、呼び返しが外したものも名前が残っていれば渡す。呼び返しが 0 なら止まり、
+  答えは最後の呼び返しの答え (一度も呼ばなければ -1)。A 版の名前はコードページのバイトで、無い字は `?`。
