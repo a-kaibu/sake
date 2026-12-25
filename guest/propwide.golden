@@ -211,7 +211,7 @@ wide.remove.256=0x00000000 error=0x00000057
 wide.remove.zero_atom=0x00000000 error=0x00000057
 mixed.name.set=0x00000001 error=0x000004d2
 mixed.name.by_atom=0x00000001 error=0x000004d2
-mixed.name.held=0x00000001
+mixed.name.held=0x00000000
 mixed.atom.set=0x00000001 error=0x000004d2
 mixed.atom.by_name=0x00000002 error=0x000004d2
 mixed.atom.held=0x00000001

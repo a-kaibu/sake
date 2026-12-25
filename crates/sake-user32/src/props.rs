@@ -2,9 +2,9 @@
 //! `EnumPropsA`・`EnumPropsW`・`EnumPropsExA`・`EnumPropsExW`)。
 //!
 //! Windows 実機 (guest/atoms.golden・guest/propwide.golden) で測った規則。A 版と W 版は、名前の文字の形のほかは同じ:
-//! - プロパティはグローバルのアトム (kernel32 の表) で区別する。名前で付けると名前のアトムを足し (呼ぶたびに参照の数が増える)、名前で
-//!   外すと (在ったときだけ) 一つ減らす。名前で付けたプロパティのあるウィンドウを壊すと、プロパティごとに一つ減らす。アトム
-//!   (MAKEINTATOM。表に無い番号でもよい) で付けても外しても参照の数は変えない。"#4660" の形の名前は、その数のアトムと同じ。
+//! - プロパティはグローバルのアトム (kernel32 の表) で区別する。名前で付けると名前のアトムを足し (呼ぶたびに参照の数が増える)、外すときは、名前で
+//!   指したか、名前で付けたプロパティなら一つ減らす (在ったときだけ)。名前で付けたプロパティのあるウィンドウを壊すと、プロパティごとに
+//!   一つ減らす。アトム (MAKEINTATOM。表に無い番号でもよい) で付けても参照の数は変えない。"#4660" の形の名前は、その数のアトムと同じ。
 //! - 名前は大文字と小文字を区別しない。データの無いプロパティは 0 で、0 のデータと区別できない。どちらも最後のエラーを変えない。
 //! - 表に無い名前を読むと ERROR_FILE_NOT_FOUND、空の名前は ERROR_INVALID_NAME、255 文字を超える名前と "#0" の形は ERROR_INVALID_PARAMETER で 0。
 //! - NULL の名前は、付けると ERROR_INVALID_PARAMETER で 0、読むか外すと最後のエラーを変えずに 0。
@@ -217,7 +217,7 @@ fn found(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, nam
 ///
 /// # 契約
 /// - 拒む: [`key`] の拒む名前なら `End`
-/// - 後: そのアトムのプロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外したなら、グローバルのアトムの参照の数を一つ減らす。無いウィンドウ、表に無い名前、誤った名前はモジュールの説明のエラーで 0 @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests propwide::the_default_host_matches_windows)
+/// - 後: そのアトムのプロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で指したか、名前で付けたプロパティなら、グローバルのアトムの参照の数を一つ減らす。無いウィンドウ、表に無い名前、誤った名前はモジュールの説明のエラーで 0 @test(the_atoms_scenario_translated_matches_windows) @test(sake::guests propwide::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
@@ -236,7 +236,7 @@ fn remove_prop(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, name): (H
     let Some(removed) = taken(&mut window.props, atom) else {
         return Ok(Reply::Return(0));
     };
-    if by_name {
+    if by_name || removed.named {
         super::needs::delete_atom(ctx, atom);
     }
     Ok(Reply::Return(removed.data))
