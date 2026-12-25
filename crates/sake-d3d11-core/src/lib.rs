@@ -20,6 +20,7 @@ mod inputs;
 pub mod layout;
 pub mod map;
 pub mod mips;
+pub mod pipeline;
 #[cfg(kani)]
 mod proofs;
 pub mod query;
