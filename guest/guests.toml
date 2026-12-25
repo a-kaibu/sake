@@ -10030,6 +10030,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "glcopied"
+about = "今のものにしていない文脈へ写した GL の状態を、初めて今のものにして読むゲスト (`guest/glcopied.c`)。"
+golden = true
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
