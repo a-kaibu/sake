@@ -1,7 +1,7 @@
 //! ハンドルの番号に入れる、オブジェクトの種類。消したオブジェクトへの答えを、消した記録を残さずに決める。
 
 use sake_save::Save;
-use super::{FIRST_HANDLE, Gdi, Hgdi, Object};
+use super::{FIRST_HANDLE, Gdi, Hgdi, Life, Object};
 
 /// ハンドルの番号に入れる、オブジェクトの種類。Windows のハンドルも種類を持ち、消した後の答えを種類が決める (guest/gdigone.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,6 +138,18 @@ impl Gdi {
             return None;
         }
         Family::from_handle(handle)
+    }
+
+    /// DeleteObject で消し、もう無いオブジェクトのハンドルか。選んだまま消したものは、まだ在る。
+    ///
+    /// # 契約
+    /// - 後: 前に作って消した、DC でないオブジェクトか、どの DC にも選んでいない消したフォントなら `true` @test(sake::guests gdirandom::the_default_host_matches_windows)
+    pub(super) fn is_deleted(&self, handle: Hgdi) -> bool {
+        match self.get(handle) {
+            Some(Object::Font(_, Life::Deleted)) => !self.in_use(handle),
+            Some(_) => false,
+            None => self.gone(handle).is_some_and(|family| family != Family::Dc),
+        }
     }
 
     /// DeleteDC で消した DC のハンドルか。

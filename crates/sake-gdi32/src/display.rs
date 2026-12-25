@@ -158,9 +158,9 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC が無く、CreateDCA で作った DC なら段階が `Deleted` @test(sake::guests createdc::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.displays
+    /// - 変える: self
     pub fn delete_display(&mut self, handle: Hgdi) {
-        self.objects.remove(&handle);
+        self.remove(handle);
         if let Some(display) = self.displays.get_mut(&handle) {
             *display = Display::Deleted;
         }
