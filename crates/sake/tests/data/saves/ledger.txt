@@ -456,8 +456,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   22 `sake::win::kernel32::toolhelp::Snapshots`,
   23 list { 1 text, 2 `sake::win::kernel32::dynamic::TableModule`, },
   24 `sake::win::kernel32::dynamic::plug::Loader`,
-  25 `sake::win::kernel32::slots::Slots`,
-  26 `sake::win::kernel32::fls::Fls`,
+  25 `sake_kernel32_core::thread::tls::Slots`,
+  26 `sake_kernel32_core::thread::fls::Fls<kome::id::Id<kome::id::kind::Thread>>`,
   27 `sake::win::kernel32::fiber::Fibers`,
   28 packed u32,
   29 list packed u16,
@@ -684,16 +684,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u64,
   4 `sake::svc::stamps::Stamp`,
-};
-`sake::win::kernel32::fls::Fls` = {
-  1 list { 1 u32, 2 u32, },
-  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::fls::Slots`, },
-  3 list { 1 u32, 2 `sake::win::kernel32::fls::Slots`, },
-  4 u64,
-};
-`sake::win::kernel32::fls::Slots` = {
-  1 u64,
-  2 list { 1 u32, 2 u64, },
 };
 `sake::win::kernel32::folders::Chars` = <
   1 {},
@@ -1020,9 +1010,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 `sake::win::kernel32::class::Class`,
   4 bool,
-};
-`sake::win::kernel32::slots::Slots` = {
-  1 packed u32,
 };
 `sake::win::kernel32::sync::Records` = {
   1 { 1? u32, },
@@ -2014,22 +2001,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3d12::opening::Opening` = {
   1 u32,
   2 `sake_d3d12::d3d12::opening::Request`,
-  3 `sake_d3d12::d3d12::opening::Step`,
+  3 `sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>`,
 };
 `sake_d3d12::d3d12::opening::Request` = {
   1 u32,
   2 u32,
   3 u32,
 };
-`sake_d3d12::d3d12::opening::Step` = <
-  1 {},
-  2 { 1 { 1? u32, }, },
-  3 { 1 u32, },
-  4 { 1 u32, },
-  5 { 1 u32, 2 u32, },
-  6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
-  7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
->;
 `sake_d3d12::d3dcompiler::D3dcompiler` = {
   1 `sake::win::ole32::com::Counted<sake_d3d12::d3dcompiler::blob::Blob>`,
   2 `sake_d3d12::d3dcompiler::reflect::Reflections`,
@@ -2165,6 +2143,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
 };
+`sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>` = <
+  1 {},
+  2 { 1 { 1? u32, }, },
+  3 { 1 u32, },
+  4 { 1 u32, },
+  5 { 1 u32, 2 u32, },
+  6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+  7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+>;
 `sake_d3d12_core::root::Version` = <
   1 {},
   2 {},
@@ -4906,6 +4893,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 {},
   20 {},
 >;
+`sake_kernel32_core::thread::fls::Fls<kome::id::Id<kome::id::kind::Thread>>` = {
+  1 list { 1 u32, 2 u32, },
+  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_kernel32_core::thread::fls::Slots`, },
+  3 list { 1 u32, 2 `sake_kernel32_core::thread::fls::Slots`, },
+  4 u64,
+};
+`sake_kernel32_core::thread::fls::Slots` = {
+  1 u64,
+  2 list { 1 u32, 2 u64, },
+};
+`sake_kernel32_core::thread::tls::Slots` = {
+  1 packed u32,
+};
 `sake_kernel32_core::wait::line::Parked<kome::id::Id<kome::id::kind::Thread>>` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 bool,

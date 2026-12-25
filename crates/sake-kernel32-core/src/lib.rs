@@ -11,4 +11,5 @@ pub mod files;
 pub mod memory;
 pub mod pipe;
 pub mod status;
+pub mod thread;
 pub mod wait;
