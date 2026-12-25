@@ -1,4 +1,5 @@
 next.comctl32 = `sake_comctl32::Next`;
+next.d2d1 = `sake_dxgi::d2d1::Next`;
 next.d3d12 = `sake_d3d12::d3d12::opening::Opening`;
 next.d3d8 = `sake_d3d9::d3d8::screen::Next`;
 next.d3dcompiler_47 = `sake_d3d12::d3dcompiler::task::Task`;
@@ -1856,6 +1857,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 array 4 packed u32,
   4 array 6 packed u32,
 };
+`sake_d2d1_core::wic::Source` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+>;
 `sake_d3d11_core::dxbc::Stage` = <
   1 {},
   2 {},
@@ -3186,6 +3197,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake::win::ole32::shared::SharedObjects<sake_dxgi::d2d1::ids::Face, sake_dxgi::d2d1::object::Object>`,
   2 bool,
 };
+`sake_dxgi::d2d1::Next` = <
+  1 { 1 `sake_dxgi::d2d1::wic::Step`, },
+>;
 `sake_dxgi::d2d1::bitmap::Bitmap` = {
   1 `sake_vector::image::Image`,
   2 array 2 list u32,
@@ -3271,6 +3285,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_d2d1_core::state::Modes`,
   10? u32,
 };
+`sake_dxgi::d2d1::wic::Job` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 array 2 packed u32,
+  5 array 2 list u32,
+};
+`sake_dxgi::d2d1::wic::Made` = {
+  1 `sake_d2d1_core::wic::Source`,
+  2 `sake_vector::form::Format`,
+};
+`sake_dxgi::d2d1::wic::Step` = <
+  1 { 1 `sake_dxgi::d2d1::wic::Job`, },
+  2 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 u32, },
+  3 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, },
+  4 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 array 2 packed u32, 4 u32, 5 u32, },
+>;
 `sake_dxgi::d3d11::Kind` = <
   1 { 1 `sake_dxgi::d3d11::bind::Pipeline`, },
   2 { 1 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>`, },

@@ -335,7 +335,7 @@ static void formats_and_properties(void) {
     for (f = 0; f < FORMATS; f++) {
         line("source format", f);
         source_new(f);
-        created("null", &source, NULL, 1);
+        created("null", &source, NULL, f <= RGB32);
         for (i = 0; i < sizeof made / sizeof made[0]; i++) {
             properties[0] = made[i][0];
             properties[1] = made[i][1];
