@@ -102,6 +102,7 @@ macro_rules! leaves {
                 }
             }
 
+            #[flux_rs::trusted(reason = "Flux が Box の値を持つ対応表の entry で落ちる")]
             fn lend_two(&mut self, process: ProcessId, (first, second): (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
                 let own = self.own.entry(process).or_default();
                 let (mut one, mut two): (Option<&mut dyn Any>, Option<&mut dyn Any>) = (None, None);
