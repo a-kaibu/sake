@@ -27,9 +27,23 @@ fn put(file: &mut [u8], at: usize, hex: &str) -> Result<(), String> {
 /// # Errors
 /// 記録の形が崩れていれば、その理由。
 pub fn files() -> Result<Vec<(&'static str, Vec<u8>, &'static str)>, String> {
-    let mut answers = ANSWERS.lines().filter_map(|line| line.strip_prefix("run "));
+    recorded(FILES, ANSWERS)
+}
+
+/// macOS 26 が答えを出した、動的リンクの実行ファイルの名前・中身・答え (crates/sake-mac/tests/macos、kikizake の組
+/// dynamic)。
+///
+/// # Errors
+/// 記録の形が崩れていれば、その理由。
+pub fn dynamic_files() -> Result<Vec<(&'static str, Vec<u8>, &'static str)>, String> {
+    recorded(include_str!("../../sake-mac/tests/macos/dynamic.txt"), include_str!("../../sake-mac/tests/macos/dynamic.answers.txt"))
+}
+
+/// 実行ファイルの列 `files` と、その答え `answers` を読む。
+fn recorded(files: &'static str, answers: &'static str) -> Result<Vec<(&'static str, Vec<u8>, &'static str)>, String> {
+    let mut answers = answers.lines().filter_map(|line| line.strip_prefix("run "));
     let mut all = Vec::new();
-    for line in FILES.lines() {
+    for line in files.lines() {
         let words: Vec<&str> = line.split_ascii_whitespace().collect();
         if let ["case", name] = *words.as_slice() {
             all.push((name, Vec::new(), answers.next().ok_or("答えが足りない")?));

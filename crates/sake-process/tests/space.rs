@@ -184,10 +184,14 @@ mod space {
         space.place(0x2000, 0x3000, Prot::READ_WRITE, b"a").unwrap().unwrap();
         space.place(0x5000, 0x6000, Prot::READ_WRITE, b"b").unwrap().unwrap();
         assert_eq!(space.resident().unwrap(), 0x2000);
+        assert_eq!(space.resident_between(0x2000, 0x5000).unwrap(), 0x1000);
         space.fill(0x1000, 0x7000, Prot::READ_WRITE).unwrap();
         space.fill(0x2000, 0x3000, Prot::READ_WRITE).unwrap();
         let mut bytes = vec![9; 0x6000];
         assert_eq!(space.resident().unwrap(), 0x6000);
+        assert_eq!(space.resident_between(0x1800, 0x2800).unwrap(), 0x1000);
+        assert_eq!(spaces.held_bytes(), 0x6000);
+        let mut space = spaces.of(process);
         assert!(space.read(0x1000, &mut bytes).unwrap());
         let filled: Vec<(usize, u8)> = bytes.iter().copied().enumerate().filter(|(_, byte)| *byte != 0).collect();
         assert_eq!(filled, [(0x1000, b'a'), (0x4000, b'b')]);

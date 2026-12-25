@@ -58,7 +58,8 @@ use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::handles::Handle;
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};

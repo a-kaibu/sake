@@ -109,4 +109,42 @@ mod dynamic {
         assert_eq!(end, End::Unsupported(Unsupported::Linking(Linkage::Symbol(Name::new(b"_printf")))));
         assert_eq!(format!("{end:?}"), "Unsupported(Linking(Symbol(\"_printf\")))");
     }
+
+    /// 番人の値は 0 でなく、`__stack_chk_fail` と `abort` は SIGABRT で終わる。
+    #[test]
+    fn the_guard_is_set_and_abort_ends_the_process() {
+        let mut main = Main::default();
+        // mov rax, [rip+欄 0] ; cmp qword [rax], 0 ; je (ret へ) ; call [rip+欄 1] ; ret
+        main.at_slot(&[0x48, 0x8B, 0x05], 0, &[]);
+        main.put(&[0x48, 0x83, 0x38, 0x00, 0x74, 0x06]);
+        main.call(1);
+        main.put(&[0xC3]);
+        let names = [b"___stack_chk_fail".as_slice(), b"_abort"];
+        for name in names {
+            let name = std::str::from_utf8(name).unwrap();
+            let file = dynamic(&main.0, &[Slot::Import("___stack_chk_guard"), Slot::Import(name)]).unwrap();
+            assert_eq!(execute(&file, &[b"a"]).0, End::Signaled(Signal::Abort), "{name}");
+        }
+    }
+
+    /// 本物の macOS 26 が答えた実行ファイル (kikizake の組 dynamic) は、出力も終わり方も同じ。記録のときと同じ道で動かす。
+    #[test]
+    fn every_dynamic_file_ends_as_on_macos() {
+        let recorded = sake_testkit::mac::dynamic_files().unwrap();
+        assert_eq!(recorded.len(), 17);
+        for (number, (name, file, expected)) in recorded.into_iter().enumerate() {
+            let path = format!("/private/tmp/kikizake-loads/{number}");
+            let mut host = FakeHost::new(Behavior::default());
+            let arguments: &[&[u8]] = &[path.as_bytes()];
+            let contents = Contents { path: path.as_bytes(), arguments, environment: &[] };
+            let outcome = run(&mut host, &mut Whole(&[]), &mut Reference, &mut files(), &file, contents, Options { step_limit: 10_000, ..Options::default() });
+            let end = match outcome.end {
+                End::Exited(code) => format!("exit {code}"),
+                End::Signaled(signal) => format!("signal {}", signal.number()),
+                end @ (End::Refused(_) | End::ArgumentsTooLong | End::Unsupported(_) | End::Aborted(_) | End::Host(_)) => format!("{end:?}"),
+            };
+            let line = format!("{end} {}", hex(host.stdout()));
+            assert_eq!(line.trim_end(), expected, "{name}");
+        }
+    }
 }

@@ -3,7 +3,7 @@
 //! 規則は Windows 実機 guest/destroynest.golden の全ての行と同じ順を作る (sake::guests の destroynest が sake の順を実機と比べる)。
 //! ここでは、もっと大きい木の、手続きが何度も割り込む破棄で、二つの順が同じことを確かめる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
@@ -278,7 +278,7 @@ proptest! {
         let got = destroyed(&mut real, &parents, &acts);
         let want = destroyed(&mut rule, &parents, &acts);
         prop_assert_eq!(got, want);
-        prop_assert!(real.user.windows.is_empty(), "残った: {:?}", real.user.windows.keys());
+        prop_assert!(real.user.windows.is_empty(), "残った: {:?}", real.user.windows.keys().collect::<Vec<_>>());
     }
 }
 

@@ -133,7 +133,7 @@ mod messages {
             // 作った順と番号の順が違っても並びを確かめられるよう、逆の順に使う。
             threads.reverse();
             let mut queues = Queues::new();
-            let mut model: std::collections::BTreeMap<ThreadId, kome::ObjectId> = std::collections::BTreeMap::new();
+            let mut model: sake_ordered::BTreeMap<ThreadId, kome::ObjectId> = sake_ordered::BTreeMap::new();
             for op in ops {
                 match op {
                     TableOp::Insert(thread, wake) => {

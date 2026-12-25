@@ -1,7 +1,7 @@
 //! 時計の割り込みの格子: GetTickCount・timeGetTime・待ち・待機可能タイマが分け合う、割り込みの時刻の計算と、分解能の要求。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use kome::Instant;

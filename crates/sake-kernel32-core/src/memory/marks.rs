@@ -3,22 +3,19 @@
 //! x86 のページは実行だけを許すことができないので、PAGE_EXECUTE のページは PAGE_EXECUTE_READ と同じに読めて走り、
 //! `VirtualQuery` の答えだけが違う (guest/othermem.golden の page protection=0x00000010)。`VirtualLock` で留めたことは
 //! `VirtualUnlock` の答えにだけ現れる (同 lock・unlock)。どちらもページの権限を変えるか返すと変わるので、
-//! [`super::Windows`] の権限と確保の口だけが [`Marks::changed`] と [`Marks::forget`] で知らせる。
+//! kernel32 の権限と確保の口だけが [`Marks::changed`] と [`Marks::forget`] で知らせる。
 
+use sake_ordered::BTreeSet;
 use sake_save::Save;
-use std::collections::BTreeSet;
 
-use kome::Prot;
-
-use super::Pages;
-use crate::guest::PAGE;
+use super::pages::{PAGE, Pages};
 
 /// 一つのプロセスが一度に留められるページの数 (初めの作業集合の大きさで決まる。guest/othermem.golden の lock limit)。
 const LOCKED_LIMIT: usize = 44;
 
 /// ページごとの印。中の番地はページの先頭。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Marks {
+pub struct Marks {
     /// PAGE_EXECUTE のページ。
     #[save(1)]
     execute: BTreeSet<u32>,
@@ -28,18 +25,19 @@ pub(in crate::win) struct Marks {
 }
 
 impl Marks {
-    /// `pages` の権限を `prot` にした (`execute` なら PAGE_EXECUTE)。
+    /// `pages` の権限を変えた。`execute` なら PAGE_EXECUTE に、`faults` なら触ると例外になる権限 (PAGE_NOACCESS か
+    /// 見張りあり) にした。
     ///
     /// # 契約
-    /// - 後: `pages` の実行だけの印は `execute` のときだけ付く。触れない権限か見張りのある権限なら、留めたページではなくなる (guest/othermem.golden の unlock_protected・unlock_noaccess) @test(marks_follow_the_protection)
+    /// - 後: `pages` の実行だけの印は `execute` のときだけ付く。`faults` なら、留めたページではなくなる (guest/othermem.golden の unlock_protected・unlock_noaccess) @test(marks_follow_the_protection)
     /// - 変える: self
-    #[flux_rs::spec(fn(&mut Self, Pages, Prot, bool))]
-    pub(super) fn changed(&mut self, pages: Pages, prot: Prot, execute: bool) {
+    #[flux_rs::spec(fn(&mut Self, Pages, bool, bool))]
+    pub fn changed(&mut self, pages: Pages, execute: bool, faults: bool) {
         clear(&mut self.execute, pages);
         if execute {
             fill(&mut self.execute, pages);
         }
-        if prot == Prot::NONE || prot.is_guarded() {
+        if faults {
             clear(&mut self.locked, pages);
         }
     }
@@ -50,7 +48,7 @@ impl Marks {
     /// - 後: `pages` には印が無い (guest/othermem.golden の unlock_decommitted・unlock_again) @test(marks_follow_the_protection)
     /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Pages))]
-    pub(super) fn forget(&mut self, pages: Pages) {
+    pub fn forget(&mut self, pages: Pages) {
         clear(&mut self.execute, pages);
         clear(&mut self.locked, pages);
     }
@@ -62,7 +60,8 @@ impl Marks {
     /// - 後: `at` の印と、印の有無が `at` と違う最初のページの先頭と `end` の小さい方 @test(marks_follow_the_protection)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    pub(super) fn execute_run(&self, at: u32, end: u32) -> (bool, u32) {
+    #[must_use]
+    pub fn execute_run(&self, at: u32, end: u32) -> (bool, u32) {
         let mut next = at;
         for &marked in self.execute.range(at..end) {
             if marked != next {
@@ -80,9 +79,9 @@ impl Marks {
     /// - 後: `pages` は全て留めたページ。二度留めても一度と同じ (guest/othermem.golden の lock・unlock) @test(locks_are_counted_by_page)
     /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Pages) -> bool)]
-    pub(super) fn lock(&mut self, pages: Pages) -> bool {
+    pub fn lock(&mut self, pages: Pages) -> bool {
         let held = self.locked.range(pages.first..pages.end).count();
-        let asked = crate::guest::host_len(pages.len() / PAGE);
+        let asked = sake_num::host_len(pages.len() / PAGE);
         if self.locked.len().saturating_sub(held).saturating_add(asked) > LOCKED_LIMIT {
             return false;
         }
@@ -97,8 +96,8 @@ impl Marks {
     /// - 後: `pages` は全て留めたページではない @test(locks_are_counted_by_page)
     /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Pages) -> bool)]
-    pub(super) fn unlock(&mut self, pages: Pages) -> bool {
-        if self.locked.range(pages.first..pages.end).count() != crate::guest::host_len(pages.len() / PAGE) {
+    pub fn unlock(&mut self, pages: Pages) -> bool {
+        if self.locked.range(pages.first..pages.end).count() != sake_num::host_len(pages.len() / PAGE) {
             return false;
         }
         clear(&mut self.locked, pages);
@@ -136,40 +135,4 @@ fn clear(set: &mut BTreeSet<u32>, pages: Pages) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{LOCKED_LIMIT, Marks, Pages};
-    use kome::Prot;
-
-    /// 始めの番地とページの数から。
-    fn pages(first: u32, count: u32) -> Pages {
-        Pages { first, end: first.saturating_add(count.saturating_mul(0x1000)) }
-    }
-
-    #[test]
-    fn marks_follow_the_protection() {
-        let mut marks = Marks::default();
-        marks.changed(pages(0x2000, 2), Prot::READ_EXECUTE, true);
-        assert_eq!([marks.execute_run(0x1000, 0x9000), marks.execute_run(0x2000, 0x9000), marks.execute_run(0x3000, 0x4000), marks.execute_run(0x4000, 0x9000)], [(false, 0x2000), (true, 0x4000), (true, 0x4000), (false, 0x9000)]);
-        assert!(marks.lock(pages(0x2000, 3)));
-        marks.changed(pages(0x2000, 1), Prot::READ_EXECUTE, false);
-        assert_eq!(marks.execute_run(0x2000, 0x9000), (false, 0x3000));
-        marks.changed(pages(0x3000, 1), Prot::READ_WRITE.guarded(), false);
-        assert!(!marks.unlock(pages(0x2000, 3)));
-        marks.forget(pages(0x4000, 1));
-        assert_eq!([marks.unlock(pages(0x2000, 1)), marks.unlock(pages(0x3000, 1)), marks.unlock(pages(0x4000, 1))], [true, false, false]);
-    }
-
-    #[test]
-    fn locks_are_counted_by_page() {
-        let mut marks = Marks::default();
-        let limit = u32::try_from(LOCKED_LIMIT).expect("小さい数");
-        assert!(!marks.lock(pages(0x1000, limit + 1)));
-        assert!(marks.lock(pages(0x1000, limit)));
-        assert!(marks.lock(pages(0x1000, limit)));
-        assert!(!marks.lock(pages(0x100_0000, 1)));
-        assert!(!marks.unlock(pages(0x1000, limit + 1)));
-        assert!(marks.unlock(pages(0x1000, 1)));
-        assert!(!marks.unlock(pages(0x1000, 1)));
-        assert!(marks.lock(pages(0x100_0000, 1)));
-    }
-}
+mod tests;

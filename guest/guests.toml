@@ -3983,6 +3983,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "shfileop"
+about = "SHFileOperationA・SHFileOperationW の写す・移す・消す・名前を変える、の答えと残るファイルのゲスト (`guest/shfileop.c`)。"
+golden = true
+
+[[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
 golden = true
@@ -4730,6 +4735,12 @@ safeseh = false
 [[guest]]
 name = "d3d9query"
 about = "Direct3D 9 のクエリの種類ごとの答えと、隠れた面を数える値のゲスト (`guest/d3d9query.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9reset"
+about = "Direct3D 9 の装置の Reset と、失われた装置の方法の答えのゲスト (`guest/d3d9reset.c`)。"
 golden = true
 safeseh = false
 
@@ -9489,6 +9500,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicguestscale"
+about = "ゲストの作った源の上の大きさの変換の測定: 形式と補間と大きさごとの呼ぶ順と読み方、途中の失敗、引数の拒みを書くゲスト (`guest/wicguestscale.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestscaledepth"
+about = "ゲストの作った源の上の大きさの変換の測定: 索引と白黒の源の読み方を書くゲスト (`guest/wicguestscaledepth.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestscalemodes"
+about = "ゲストの作った源の上の大きさの変換の測定: 補間と大きさごとの読み方と、写しの途中の失敗を書くゲスト (`guest/wicguestscalemodes.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguestpal"
 about = "ゲストの作った源の色からパレットを作る測定: 形式ごとの呼ぶ順と読み方、選ぶ色、途中の失敗の答えを書くゲスト (`guest/wicguestpal.c`)。"
 golden = true
@@ -10134,6 +10163,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bcryptrng"
+about = "bcrypt の乱数の関数のゲスト (`guest/bcryptrng.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
@@ -10151,7 +10186,7 @@ golden = true
 
 [[guest]]
 name = "gdipsynth"
-about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -10160,6 +10195,12 @@ behaviors = "none"
 name = "dlgindirect"
 about = "ゲストのメモリのテンプレートから開く DialogBoxIndirectParamA の答えとダイアログの状態を問うゲスト (`guest/dlgindirect.c`)。"
 golden = true
+
+[[guest]]
+name = "wclass"
+about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "d3d6draw"

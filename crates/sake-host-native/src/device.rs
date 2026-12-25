@@ -15,7 +15,7 @@ pub(crate) enum Device {
     /// 時刻を決めた入力の台本 (`sake prof run --input`)。
     Script(Pending),
     /// 体験版の場面の台本の駆動 (`sake prof run --scenes`)。
-    Scenes(Scenes),
+    Scenes(Box<Scenes>),
 }
 
 impl Device {
@@ -63,7 +63,7 @@ impl NativeHost {
     /// - 変える: なし
     #[must_use]
     pub fn with_scenes(mut self, scenes: Scenes) -> NativeHost {
-        self.device = Device::Scenes(scenes);
+        self.device = Device::Scenes(Box::new(scenes));
         self
     }
 

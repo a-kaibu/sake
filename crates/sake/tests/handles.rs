@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod handles {
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     use proptest::prelude::*;
     use sake::win::handles::{Handle, Handles, Object, ThreadRef};

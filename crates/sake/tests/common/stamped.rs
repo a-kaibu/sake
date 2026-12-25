@@ -1,6 +1,6 @@
 //! ファイルの時刻と番号の模型 (`svc::stamps::Stamps` と比べる)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::svc::stamps::Wish;
 

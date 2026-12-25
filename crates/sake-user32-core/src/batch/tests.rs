@@ -1,6 +1,6 @@
 //! 束の性質の試験。呼び出しの列を、素直な表の模型に同じ順に当てて比べる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
@@ -52,7 +52,7 @@ proptest! {
 
     #[test]
     fn siblings_share_one_parent(parents in proptest::collection::vec(proptest::option::of(0u8..3), 0..6)) {
-        let distinct: std::collections::BTreeSet<_> = parents.iter().collect();
+        let distinct: sake_ordered::BTreeSet<_> = parents.iter().collect();
         prop_assert_eq!(one_parent(parents.iter()), distinct.len() <= 1);
     }
 }

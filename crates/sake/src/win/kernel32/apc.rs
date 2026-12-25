@@ -9,7 +9,8 @@
 //! 警告可能な待ちは [`listen`] の返す [`Alert`] でしか始められず、[`listen`] は積まれた手続きを先に配るので、手続きを残したまま
 //! 警告可能に待つことは書けない。
 
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use kome::{Instant, Interruptible, Kernel, Refusal, ThreadId};
 use sake_num::Clamped;
