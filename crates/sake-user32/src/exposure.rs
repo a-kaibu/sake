@@ -113,3 +113,43 @@ pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Reg
     let region = update.offset(i64::from(client.left), i64::from(client.top));
     super::needs::region_object(ctx, region).map(Param::Region)
 }
+
+/// 大きさを変えずに `old` から動かした子 `hwnd` の、親の前か今だけの長方形の所を描き直しの要るものにする。前の長方形が親のクライアントの外
+/// だった子は、写す画素が無いので子とその見える子孫も描き直す (Windows 実機 guest/minimize.golden の child.shown・child.back)。
+///
+/// # 契約
+/// - 拒む: 子か親が無ければ内部の不変条件の違反
+/// - 後: 上のとおり @test(sake::guests minimize::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
+pub(super) fn slid(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
+    let (new, parent) = place(user, hwnd)?;
+    let old_area = local(old, (0, 0));
+    renew(user, parent, &Region::rect(old_area).without(new))?;
+    renew(user, parent, &Region::rect(new).without(old_area))?;
+    if outside(user, parent, old)? {
+        renew_tree(user, hwnd, &Region::rect(new))?;
+    }
+    Ok(())
+}
+
+/// 画面の座標の長方形 `rect` が、ウィンドウ `parent` のクライアントに全く重ならないか。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 重ならなければ真 @test(sake::guests minimize::the_default_host_matches_windows)
+pub(super) fn outside(user: &User, parent: Hwnd, rect: Rect) -> Result<bool, End> {
+    let client = user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client();
+    Ok(local(rect, (0, 0)).intersect(local(client, (0, 0))).is_empty())
+}
+
+/// 画面の座標の長方形 `rect` が、ウィンドウ `parent` のクライアントに収まるか。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 収まれば真 @test(sake::guests minimize::the_default_host_matches_windows)
+pub(super) fn inside(user: &User, parent: Hwnd, rect: Rect) -> Result<bool, End> {
+    let client = user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client();
+    let area = local(rect, (0, 0));
+    Ok(area.intersect(local(client, (0, 0))) == area)
+}

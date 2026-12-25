@@ -1,5 +1,6 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use sake_raster::fixed3d::{fvf_stride, mat_mul};
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags, Index};
@@ -11,7 +12,7 @@ use sake_raster::soft3d::clip::ClipVertex;
 use sake_raster::soft3d::vertex::Vertex;
 use super::figures::{Figures, Reading};
 use super::render::{Drawing, render};
-use super::{any_device7, device7, device7_mut, fvf_stride, mat_mul};
+use super::{any_device7, device7, device7_mut};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
