@@ -18,11 +18,11 @@ pub struct Text {
 }
 
 /// ソースの名前の番号。同じ中身の名前は同じ番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Name(u32);
 
 /// 字句の位置。行も桁も 1 から数える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
     /// ソースの名前。
     pub name: Name,
@@ -112,6 +112,7 @@ impl Name {
 
 impl Place {
     /// 1 字分の位置。
+    #[must_use]
     pub const fn point(name: Name, line: u32, column: u32) -> Self {
         Self { name, line, first: column, last_line: line, last: column }
     }
@@ -139,7 +140,7 @@ impl Sources {
     ///
     /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Name)]
-    pub fn name(&mut self, name: &[u8]) -> Name {
+    pub fn enrolled(&mut self, name: &[u8]) -> Name {
         let number = sake_mem::guest::len32(self.names.len()).unwrap_or(u32::MAX);
         self.names.push(name.to_vec());
         Name(number)
@@ -157,7 +158,7 @@ impl Sources {
         if let Some(&known) = self.renamed.get(&name) {
             return known;
         }
-        let number = self.name(&name);
+        let number = self.enrolled(&name);
         self.renamed.insert(name, number);
         number
     }

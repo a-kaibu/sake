@@ -1,0 +1,385 @@
+wizbar: start
+sent=0x00000001
+sent=0x00000001
+SakeForm=0x00000001
+SakePage=0x00000001
+SakeButton=0x00000001
+SakeField=0x00000001
+inner.call
+inner result=0x00000001 error=0x000004d2
+next.call
+next result=0x00000001 error=0x00000000
+reveal.call
+reveal result=0x00000001 error=0x000004d2
+reveal.call
+reveal result=0x00000001 error=0x000004d2
+proc=form msg=0x00000006 wparam=0x00000001 window=app
+  setfocus.call
+  setfocus result=0x00000001 error=0x000004d2
+ret=form msg=0x00000006 result=0x00000000
+delivered_all=0x00000001
+bar.own found=0x00000001 error=0x00000583 style=0x00004003 proc=0x00000001 class_extra=0x00000000 window_extra=0x00000004 instance=0x00000001 icon=0x00000000 cursor=0x00000001 background=0x00000010 menu=0x00000000 same_name=0x00000001
+bar.null found=0x00000001 error=0x000004d2 style=0x00004003 proc=0x00000001 class_extra=0x00000000 window_extra=0x00000004 instance=0x00000000 icon=0x00000000 cursor=0x00000001 background=0x00000010 menu=0x00000000 same_name=0x00000001
+SakeBar=0x00000001
+page.call
+  proc=page msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x0000002f,0x00000042,0x000001e7,0x000000db style=0x46000000 ex_style=0x00000000 parent=inner menu=0x00000000 param=0x00000000
+  ret=page msg=0x00000081 result=0x00000001
+  proc=page msg=0x00000083 error=0x000004d2 wparam=0x00000000 rect=0x0000010d,0x0000010f,0x000002f4,0x000001ea
+  ret=page msg=0x00000083 result=0x00000000 after=0x0000010d,0x0000010f,0x000002f4,0x000001ea
+  proc=page msg=0x00000001 error=0x000004d2 wparam=0x00000000 pos=0x0000002f,0x00000042,0x000001e7,0x000000db style=0x46000000 ex_style=0x00000000 parent=inner menu=0x00000000 param=0x00000000
+  ret=page msg=0x00000001 result=0x00000000
+  proc=page msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x00db01e7
+  ret=page msg=0x00000005 result=0x00000000
+  proc=page msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x0042002f
+  ret=page msg=0x00000003 result=0x00000000
+  proc=inner msg=0x00000210 error=0x000004d2 wparam=0x00000001 window=page
+  ret=inner msg=0x00000210 result=0x00000000
+page result=0x00000001 error=0x000004d2
+bar.call
+  proc=bar msg=0x00000081 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000027,0x000001e7,0x00000013 style=0x44000001 ex_style=0x00000000 parent=page menu=0x00000000 param=0x00000000
+    proc=bar msg=0x0000007c error=0x00000000 wparam=0xffffffec old=0x00000000 new=0x00000000
+    ret=bar msg=0x0000007c result=0x00000000
+    proc=bar msg=0x0000007d error=0x00000006 wparam=0xffffffec old=0x00000000 new=0x00000000
+    ret=bar msg=0x0000007d result=0x00000000
+  ret=bar msg=0x00000081 result=0x00000001
+  proc=bar msg=0x00000083 error=0x00000006 wparam=0x00000000 rect=0x0000010d,0x00000136,0x000002f4,0x00000149
+  ret=bar msg=0x00000083 result=0x00000000 after=0x0000010d,0x00000136,0x000002f4,0x00000149
+  proc=bar msg=0x00000001 error=0x00000006 wparam=0x00000000 pos=0x00000000,0x00000027,0x000001e7,0x00000013 style=0x44000001 ex_style=0x00000000 parent=page menu=0x00000000 param=0x00000000
+  ret=bar msg=0x00000001 result=0x00000000
+  proc=bar msg=0x00000005 error=0x00000006 wparam=0x00000000 lparam=0x001301e7
+  ret=bar msg=0x00000005 result=0x00000000
+  proc=bar msg=0x00000003 error=0x00000006 wparam=0x00000000 lparam=0x00270000
+  ret=bar msg=0x00000003 result=0x00000000
+  proc=page msg=0x00000210 error=0x00000006 wparam=0x00000001 window=bar
+  ret=page msg=0x00000210 result=0x00000000
+bar result=0x00000001 error=0x00000006
+bar client=0x00000000,0x00000000,0x000001e7,0x00000013
+range.first.call
+  proc=bar msg=0x00000407 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000407 result=0x00000064
+range.first result=0x00000064 error=0x000004d2
+range.call
+  proc=bar msg=0x00000401 error=0x000004d2 wparam=0x00000000 lparam=0xffff0000
+  ret=bar msg=0x00000401 result=0x00640000
+range result=0x00640000 error=0x000004d2
+range.again.call
+  proc=bar msg=0x00000401 error=0x000004d2 wparam=0x00000000 lparam=0xffff0000
+  ret=bar msg=0x00000401 result=0xffff0000
+range.again result=0xffff0000 error=0x000004d2
+range.low.call
+  proc=bar msg=0x00000407 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=bar msg=0x00000407 result=0x00000000
+range.low result=0x00000000 error=0x000004d2
+range.high.call
+  proc=bar msg=0x00000407 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000407 result=0x0000ffff
+range.high result=0x0000ffff error=0x000004d2
+state.call
+  proc=bar msg=0x00000411 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000411 result=0x00000001
+state result=0x00000001 error=0x000004d2
+code.call
+  proc=bar msg=0x00000087 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000087 result=0x00000000
+code result=0x00000000 error=0x000004d2
+text.call
+  proc=bar msg=0x0000000e error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x0000000e result=0x00000000
+text result=0x00000000 error=0x000004d2
+font.none.call
+  proc=bar msg=0x00000031 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000031 result=0x00000000
+font.none result=0x00000000 error=0x000004d2
+app.call
+  proc=bar msg=0x0000be10 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=bar msg=0x0000be10 result=0x00000000
+app result=0x00000000 error=0x000004d2
+hidden.call
+  proc=bar msg=0x00000402 error=0x000004d2 wparam=0x00003000 lparam=0x00000000
+  ret=bar msg=0x00000402 result=0x00000000
+hidden result=0x00000000 error=0x000004d2
+hidden.rest moves=0x00000001 rests=0x00000001
+reveal.call
+  proc=bar msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=bar msg=0x00000046 result=0x00000000
+  proc=bar msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000027,0x000001e7,0x00000013 flags=0x0000185f after=0x00000000
+  ret=bar msg=0x00000047 result=0x00000000
+reveal result=0x00000001 error=0x000004d2
+reveal.call
+  proc=page msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=page msg=0x00000046 result=0x00000000
+  proc=page msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=page msg=0x00000085 result=0x00000000
+  on clip=0x00000003 box=0x00000000,0x00000000,0x000001e7,0x000000db font=other
+  proc=page msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=page msg=0x00000014 result=0x00000001
+  proc=bar msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=bar msg=0x00000085 result=0x00000000
+  proc=bar msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=bar msg=0x00000014 result=0x00000001
+  proc=page msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x0000002f,0x00000042,0x000001e7,0x000000db flags=0x00001857 after=0x00000000
+  ret=page msg=0x00000047 result=0x00000000
+reveal result=0x00000001 error=0x000004d2
+peek=page msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=page msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=page msg=0x0000000f result=0x00000000
+peek=bar msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=bar msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=bar msg=0x0000000f result=0x00000000
+delivered_all=0x00000001
+shown filled=0x00000000 digest=0x43fba0c1
+ 0x00bcbcbc*1 0x00e6e6e6*485 0x00bcbcbc*1
+shown.rest moves=0x00000001 rests=0x00000001
+dirty=0x00000000 shown.move filled=0x0000005a digest=0x4e7cac1c
+dirty=0x00000000 shown.move filled=0x0000005a digest=0x4e7cac1c
+dirty=0x00000000 shown.light filled=0x0000005a digest=0x4e7cac1c
+dirty=0x00000001 shown.light.move filled=0x0000005a digest=0xda76e52d
+dirty=0x00000001 shown.light.move filled=0x0000005a digest=0x8b0d7805
+less.call
+less result=0x00003000 error=0x000004d2
+dirty=0x00000001 less filled=0x0000001e digest=0x7c036358
+ 0x00a1bfa1*1 0x001e8d1e*1 0x001c8c1c*1 0x001b8a1b*1 0x001a891a*1 0x00198819*2 0x00188718*1 0x00178617*1 0x00168416*2 0x00158215*2 0x00158115*1 0x00148114*1 0x00138013*2 0x00127f12*2 0x00117f11*1 0x00117e11*2 0x00117d11*1 0x00117e11*1 0x00117d11*3 0x00107c10*2 0x00e5e6e5*1 0x00e6e6e6*456 0x00bcbcbc*1
+zero.call
+zero result=0x00001000 error=0x000004d2
+dirty=0x00000001 zero filled=0x00000000 digest=0x43fba0c1
+zero.rest moves=0x00000001 rests=0x00000000
+dirty=0x00000000 zero.light filled=0x00000000 digest=0x43fba0c1
+dirty=0x00000001 zero.move filled=0x00000000 digest=0x43fba0c1
+dirty=0x00000001 zero.move filled=0x00000000 digest=0x43fba0c1
+dirty=0x00000001 zero.move filled=0x00000000 digest=0x43fba0c1
+first.call
+  proc=bar msg=0x00000402 error=0x000004d2 wparam=0x00004000 lparam=0x00000000
+  ret=bar msg=0x00000402 result=0x00000000
+first result=0x00000000 error=0x000004d2
+dirty=0x00000001proc=bar msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  proc=bar msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=bar msg=0x00000014 result=0x00000001
+ret=bar msg=0x0000000f result=0x00000000
+ first filled=0x00000000 digest=0x43fba0c1
+proc=bar msg=0x00000113 error=0x00000000 wparam=0x00000002 lparam=0x00000000
+ret=bar msg=0x00000113 result=0x00000000
+proc=bar msg=0x0000000f error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  proc=bar msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=bar msg=0x00000014 result=0x00000001
+ret=bar msg=0x0000000f result=0x00000000
+first.grow fits=0x00000001
+dirty=0x00000000 first.end filled=0x0000007a digest=0xf63de8d2
+dirty=0x00000001 first.end filled=0x0000007a digest=0x31d229a3
+first.after moves=0x00000001 rests=0x00000000
+first.rest moves=0x00000001 rests=0x00000000
+dirty=0x00000000 first.light filled=0x0000007a digest=0x31d229a3
+first.lit moves=0x00000001 rests=0x00000000
+dirty=0x00000001 first.move filled=0x0000007a digest=0x9b861e6c
+dirty=0x00000001 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+ 0x00bcbcbc*1 0x000f7b0f*120 0x00e6e6e6*365 0x00bcbcbc*1
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+ 0x00bcbcbc*1 0x000f7b0f*120 0x00e6e6e6*365 0x00bcbcbc*1
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+ 0x00bcbcbc*1 0x000f7b0f*120 0x00e6e6e6*365 0x00bcbcbc*1
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000000 first.move filled=0x00000079 digest=0x3b6e16f9
+first.gone moves=0x00000000 rests=0x00000000
+first.again moves=0x00000000 rests=0x00000001
+dirty=0x00000000 second.light filled=0x00000079 digest=0x3b6e16f9
+dirty=0x00000001 second.move filled=0x00000079 digest=0x4b2c084f
+dirty=0x00000001 second.move filled=0x00000079 digest=0x1e57cbff
+dirty=0x00000001 second.move filled=0x00000079 digest=0x56d7a69d
+dirty=0x00000001 second.move filled=0x00000079 digest=0xd053a87b
+dirty=0x00000001 second.move filled=0x00000079 digest=0xd4ea19a1
+dirty=0x00000001 second.move filled=0x00000079 digest=0x5048118e
+dirty=0x00000001 second.move filled=0x00000079 digest=0x61e698fd
+dirty=0x00000001 second.move filled=0x00000079 digest=0x2551c780
+second.call
+second result=0x00004000 error=0x000004d2
+dirty=0x00000001 second filled=0x00000079 digest=0x2d310b32
+dirty=0x00000000 second.move filled=0x000000f3 digest=0xa573cae8
+dirty=0x00000001 second.move filled=0x000000f3 digest=0xb93a53fc
+dirty=0x00000001 second.move filled=0x000000f3 digest=0xd227f059
+second.less.call
+second.less result=0x00008000 error=0x000004d2
+dirty=0x00000001 second.less filled=0x000000b6 digest=0x920fc851
+dirty=0x00000001 second.move filled=0x000000b6 digest=0x08880639
+dirty=0x00000001 second.move filled=0x000000b6 digest=0x3914facb
+second.same.call
+second.same result=0x00006000 error=0x00000000
+dirty=0x00000000 second.same filled=0x000000b7 digest=0x742f15e0
+dirty=0x00000001 second.move filled=0x000000b7 digest=0x4601605c
+dirty=0x00000001 second.move filled=0x000000b7 digest=0x218ba0a9
+dirty=0x00000001 second.move filled=0x000000b7 digest=0xa54b70df
+dirty=0x00000001 second.move filled=0x000000b7 digest=0xc2b241a9
+dirty=0x00000001 second.move filled=0x000000b7 digest=0x3fdb9428
+dirty=0x00000001 second.move filled=0x000000b7 digest=0xe30259dd
+dirty=0x00000001 second.move filled=0x000000b7 digest=0x7ee69510
+dirty=0x00000001 second.move filled=0x000000b7 digest=0x94927267
+dirty=0x00000001 second.move filled=0x000000b7 digest=0xe5f85dd8
+dirty=0x00000001 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+dirty=0x00000000 second.move filled=0x000000b6 digest=0xc89ee518
+second.gone moves=0x00000000 rests=0x00000000
+third.rest moves=0x00000001 rests=0x00000000
+third.rest moves=0x00000001 rests=0x00000000
+third.rest moves=0x00000001 rests=0x00000001
+third.rest moves=0x00000001 rests=0x00000000
+third.rest moves=0x00000001 rests=0x00000000
+third.rest moves=0x00000001 rests=0x00000001
+dirty=0x00000000 third.end filled=0x000000c1 digest=0x81f5ed01
+dirty=0x00000000 third.end filled=0x000000c1 digest=0x81f5ed01
+dirty=0x00000000 third.light filled=0x000000c1 digest=0x81f5ed01
+dirty=0x00000001 third.move filled=0x000000c1 digest=0xc4420cee
+dirty=0x00000001 third.move filled=0x000000c1 digest=0xee7a4dee
+dirty=0x00000001 third.move filled=0x000000c1 digest=0x2d87a6a3
+dirty=0x00000001 third.move filled=0x000000c1 digest=0xb2b0cfe7
+full.call
+full result=0x00006600 error=0x000004d2
+dirty=0x00000001 full filled=0x000000c1 digest=0xe0dd1bd4
+dirty=0x00000000 full.move filled=0x000001e6 digest=0xf9cc084d
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x8331a658
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xedd4c0d9
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xd8321929
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x89a66726
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x7a2dc6ea
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xa4a7e14c
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x0ca6fe77
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xaa32eb75
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x126ff119
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x0db59dee
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xa5c6fe4e
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xe8f45f59
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x0d46c5e9
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xe3e99fce
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xdffdd44a
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x6649a614
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x4f9e4547
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xe1be00ef
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x41763bdd
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xa2e9e0af
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xa30c8f50
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x3ad3f486
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xb4c3ef60
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x49908ca7
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x97db5ac3
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x4f869cd9
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x4e474bf1
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x63efdc5f
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x9c2c24c9
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xd1a8ac7d
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x1a107dc3
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x95d994e9
+dirty=0x00000001 full.move filled=0x000001e6 digest=0xf5ffe6d3
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x6bac9bf2
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x5dc23591
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x6ea43398
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x23fc57a2
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x2ba7f9a2
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x7dc44966
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x0a856559
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x6d3f0324
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x7173754b
+dirty=0x00000001 full.move filled=0x000001e7 digest=0xb0a26ff1
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x62ec160a
+dirty=0x00000001 full.move filled=0x000001e7 digest=0x47e42d53
+dirty=0x00000001 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.move filled=0x000001e6 digest=0x10354a88
+full.rest moves=0x00000000 rests=0x00000000
+dirty=0x00000000 full.light filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.light.move filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 full.light.move filled=0x000001e6 digest=0x10354a88
+over.call
+over result=0x0000ffff error=0x00000000
+dirty=0x00000000 over filled=0x000001e6 digest=0x10354a88
+under.call
+under result=0x0000ffff error=0x00000000
+dirty=0x00000000 under filled=0x00000000 digest=0x43fba0c1
+under.get.call
+under.get result=0x00000000 error=0x000004d2
+small.call
+small result=0x00000000 error=0x000004d2
+dirty=0x00000000 small filled=0x00000000 digest=0x43fba0c1
+small.rest moves=0x00000001 rests=0x00000001
+dirty=0x00000000 small.light filled=0x00000000 digest=0x43fba0c1
+dirty=0x00000000 small.move filled=0x0000001d digest=0x9193e4a8
+dirty=0x00000001 small.move filled=0x0000001d digest=0x78714521
+dirty=0x00000001 small.move filled=0x0000001e digest=0x7c036358
+dirty=0x00000001 small.move filled=0x0000001e digest=0xa5689e64
+dirty=0x00000001 small.move filled=0x0000001e digest=0xd51de862
+dirty=0x00000001 small.move filled=0x0000001e digest=0x8d356f52
+dirty=0x00000001 small.move filled=0x0000001e digest=0xb85a71f9
+dirty=0x00000001 small.move filled=0x0000001e digest=0x2057c552
+dirty=0x00000001 small.move filled=0x0000001e digest=0x7b773bbc
+dirty=0x00000001 small.move filled=0x0000001e digest=0x6b90989b
+dirty=0x00000001 small.move filled=0x0000001e digest=0xa8d86e7a
+dirty=0x00000001 small.move filled=0x0000001e digest=0x2cb6f10c
+dirty=0x00000001 small.move filled=0x0000001e digest=0xaf273058
+dirty=0x00000001 small.move filled=0x0000001d digest=0xe810da4d
+dirty=0x00000000 small.move filled=0x0000001d digest=0xe810da4d
+dirty=0x00000000 small.move filled=0x0000001d digest=0xe810da4d
+last.call
+last result=0x00001000 error=0x000004d2
+dirty=0x00000000 last filled=0x0000001d digest=0xe810da4d
+last.grow fits=0x00000001
+dirty=0x00000000 last.end filled=0x000001e6 digest=0x10354a88
+dirty=0x00000000 last.end filled=0x000001e6 digest=0x10354a88
+last.rest moves=0x00000000 rests=0x00000000
+reset.call
+reset result=0x0000ffff error=0x00000000
+dirty=0x00000000 reset filled=0x00000000 digest=0x43fba0c1
+destroy.call
+  proc=bar msg=0x00000090 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000090 result=0x00000000
+  proc=page msg=0x00000210 error=0x000004d2 wparam=0x00000002 window=bar
+  ret=page msg=0x00000210 result=0x00000000
+  proc=bar msg=0x00000018 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000018 result=0x00000000
+  proc=bar msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+  ret=bar msg=0x00000046 result=0x00000000
+  on clip=0x00000002 box=0x00000000,0x00000027,0x000001e7,0x0000003a font=other
+  proc=page msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=page msg=0x00000014 result=0x00000001
+  proc=bar msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000027,0x000001e7,0x00000013 flags=0x00001897 after=0x00000000
+  ret=bar msg=0x00000047 result=0x00000000
+  proc=bar msg=0x00000002 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000002 result=0x00000000
+  proc=bar msg=0x00000082 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=bar msg=0x00000082 result=0x00000000
+destroy result=0x00000001 error=0x000004d2
+wizbar: end

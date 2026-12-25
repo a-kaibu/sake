@@ -657,6 +657,11 @@ about = "GDI の GradientFill のゲスト (`guest/gdigrad.c`)。"
 golden = true
 
 [[guest]]
+name = "gradpal"
+about = "GradientFill の色表の DIB と白黒のビットマップのゲスト (`guest/gradpal.c`)。"
+golden = true
+
+[[guest]]
 name = "gradrect"
 about = "GradientFill の矩形と、16・24・32 ビットの DIB のゲスト (`guest/gradrect.c`)。"
 golden = true
@@ -3033,6 +3038,26 @@ about = "視覚スタイルのボタンの部品 (ラジオとチェック) の�
 exit = 42
 
 [[guest]]
+name = "themebar"
+about = "視覚スタイルの進み具合の棒の部品 (枠・塗り・流れる光) の絵を日本語版 Windows (932) と比べるゲスト (`guest/themebar.c`、資源は `guest/themebar.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizprog"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウの作成・範囲と位置・伸び方・流れる光を日本語版 Windows (932) と比べるゲスト (`guest/wizprog.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizprog.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizbeat"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウが、伸びる途中のタイマーと PBM_SETPOS でその場で描き直すかを日本語版 Windows (932) と比べるゲスト (`guest/wizbeat.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizbeat.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizrange"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウの範囲と状態の替え方と、いろいろな幅の塗りを光が明るくする絵を日本語版 Windows (932) と比べるゲスト (`guest/wizrange.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizrange.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
 name = "wizlist"
 about = "見えるウィザードの、アプリが行を描く LISTBOX の作成・行の追加・描画・選択・フォーカスと、見えるウィンドウのある EnumWindows を日本語版 Windows (932) と比べるゲスト (`guest/wizlist.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizlist.rc`、体験版 c02c)。"
 exit = 42
@@ -4328,6 +4353,11 @@ about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFi
 golden = true
 
 [[guest]]
+name = "loadsfc"
+about = "sfc.dll を完全な名前と裸の名前で読み込んだときのエラー・路と、SfcIsFileProtected を引くゲスト (`guest/loadsfc.c`、体験版 c02c)。"
+golden = true
+
+[[guest]]
 name = "loadusp"
 about = "usp10.dll を裸の名前と全路で読み込んだときのエラー・路・消し方と、名前で引く窓口のゲスト (`guest/loadusp.c`、体験版 4907)。"
 golden = true
@@ -4720,6 +4750,34 @@ golden = true
 name = "deskname"
 about = "画面の装置 (EnumDisplayDevicesA)、デスクトップとウィンドウステーションの名前 (GetThreadDesktop・GetProcessWindowStation・GetUserObjectInformationA・W)、画面の DPI (GetDpiForMonitor) のゲスト (`guest/deskname.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "d3dcompile"
+about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCompile のゲスト (`guest/d3dcompile.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompilebad"
+about = "誤りのあるソース 900 個への D3DCompile の答えのゲスト (`guest/d3dcompilebad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompilehole"
+about = "値を入れていない変数・並びの要素・出力のあるソース 221 個への D3DCompile の答えのゲスト (`guest/d3dcompilehole.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompargs"
+about = "D3DCompile・D3DCompile2・D3DCompileFromFile の引数の扱いのゲスト (`guest/d3dcompargs.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "western"
+about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "d3dasm"
@@ -7787,6 +7845,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64stack"
+about = "x64 のスレッドのスタックの範囲と保証の大きさのゲスト (`guest/x64stack.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64locks"
 about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
 golden = true
@@ -8575,12 +8639,6 @@ name = "taskbar"
 about = "タスクバーの一覧 (ITaskbarList3) の作成・照会・進み具合の答えを Windows と比べるゲスト (`guest/taskbar.c`、体験版 c02c)。"
 golden = true
 exit = 42
-codepage = 1252
-
-[[guest]]
-name = "western"
-about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
-golden = true
 codepage = 1252
 
 [[guest]]
@@ -9548,5 +9606,11 @@ codepage = 1252
 [[guest]]
 name = "varparseedge"
 about = "oleaut32 の VarParseNumFromStr の境の値のゲスト (`guest/varparseedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtmbs"
+about = "msvcrt の多バイトと 16 ビットの文字の変換のゲスト (`guest/crtmbs.c`)。"
 golden = true
 codepage = 1252

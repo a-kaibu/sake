@@ -12,7 +12,7 @@ use crate::geom::Rect;
 mod ink;
 mod rect;
 
-pub use ink::Ink;
+pub use ink::{Dither, Ink};
 pub use rect::{Ramp, rectangle};
 
 /// 頂点。位置は装置の座標で、色は青・緑・赤・アルファの順 (書く 32 ビットの画素のバイトの順)。

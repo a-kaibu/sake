@@ -208,6 +208,13 @@ impl<T: Ord> BTreeSet<T> {
     }
 
     /// # 契約
+    /// - 後: 両方にある要素が無いか @test(set_operations_match_the_standard_set)
+    #[must_use]
+    pub fn is_disjoint(&self, other: &Self) -> bool {
+        self.intersection(other).next().is_none()
+    }
+
+    /// # 契約
     /// - 後: `key` 以上の要素を外して別の集合にし、それを返す @test(random_operations_match_the_standard_set)
     /// - 変える: self
     #[must_use]
@@ -258,6 +265,16 @@ impl<T: Ord> Extend<T> for BTreeSet<T> {
     /// - 変える: self
     fn extend<I: IntoIterator<Item = T>>(&mut self, keys: I) {
         self.rows.extend(keys.into_iter().map(|key| (key, ())));
+    }
+}
+
+impl<'a, T: 'a + Ord + Copy> Extend<&'a T> for BTreeSet<T> {
+    /// # 契約
+    /// - 後: 写した値を足した集合 @test(set_operations_match_the_standard_set)
+    fn extend<I: IntoIterator<Item = &'a T>>(&mut self, keys: I) {
+        for key in keys {
+            self.insert(*key);
+        }
     }
 }
 

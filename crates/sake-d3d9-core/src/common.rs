@@ -3,6 +3,7 @@
 //! どちらの DLL も CI の Windows の同じ描画装置 (Microsoft Basic Render Driver) で測った。答えの表は DLL ごとに持つ。UpdateTexture が写す所の記録も同じ。
 
 pub mod beam;
+pub mod lives;
 
 use sake_save::Save;
 

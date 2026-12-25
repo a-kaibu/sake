@@ -109,3 +109,21 @@ pub(super) fn c_text(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Resu
     let read = abi::read_c_string(ctx.process(), ctx.env(), Va::new(at), usize::MAX).or_raise(ctx.at())?;
     Ok(read.map(Option::unwrap_or_default))
 }
+
+/// 0 で終わるゲストの UTF-16 の文字列 `at` を終わりまで読めるかを確かめる。NULL は読まない。
+///
+/// # 契約
+/// - 拒む: 読めなければ access violation の答え
+/// - 後: NULL か、0 の終わりまで読める @test(sake::guests d3dcompargs::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Result<(), Reply>, End>)]
+pub(super) fn wide_ends(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<(), Reply>, End> {
+    if at == 0 {
+        return Ok(Ok(()));
+    }
+    let read = abi::read_wide(ctx.process(), ctx.env(), Va::new(at), usize::MAX).or_raise(ctx.at())?;
+    Ok(read.map(|_| ()))
+}

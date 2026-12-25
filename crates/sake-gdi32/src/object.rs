@@ -135,7 +135,7 @@ const fn kind_of(object: &Object) -> Option<u32> {
     match object {
         Object::Pen(..) => Some(OBJ_PEN),
         Object::Brush(_) => Some(OBJ_BRUSH),
-        Object::Palette(_) => Some(OBJ_PAL),
+        Object::Palette(..) => Some(OBJ_PAL),
         Object::Font(..) => Some(OBJ_FONT),
         Object::Bitmap(..) => Some(OBJ_BITMAP),
         Object::ColorSpace(..) => Some(OBJ_COLORSPACE),
@@ -301,7 +301,7 @@ fn shape_of(object: &Object) -> Shape {
         Object::Pen(pen, Life::Live) => Shape::Pen(*pen),
         Object::Font(font, Life::Live) => Shape::Font(*font),
         Object::Font(_, Life::Deleted) => Shape::DeletedFont,
-        Object::Palette(entries) => Shape::Palette(entries.clone()),
+        Object::Palette(entries, _) => Shape::Palette(entries.clone()),
         Object::Brush(brush) => Shape::Brush(*brush),
         Object::ColorSpace(_, Life::Live) => Shape::ColorSpace,
         Object::Bitmap(Bitmap::Default, _) => Shape::DefaultBitmap,

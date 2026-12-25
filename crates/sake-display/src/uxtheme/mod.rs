@@ -21,6 +21,9 @@ pub struct Uxtheme {
     /// "Button" の OpenThemeData を CloseThemeData より多く呼んだ数。
     #[save(3)]
     pub(crate) buttons: u32,
+    /// "Progress" の OpenThemeData を CloseThemeData より多く呼んだ数。
+    #[save(5, absent = 0)]
+    pub(crate) bars: u32,
     /// 描画のバッファ。
     #[save(4)]
     buffered: buffered::Buffered,

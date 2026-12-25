@@ -146,6 +146,11 @@ proptest! {
         prop_assert!(a.difference(&b).eq(x.difference(&y)));
         prop_assert!(a.intersection(&b).eq(x.intersection(&y)));
         prop_assert!(a.union(&b).eq(x.union(&y)));
+        prop_assert_eq!(a.is_disjoint(&b), x.is_disjoint(&y));
+        let (mut a, mut x) = (a, x);
+        a.extend(&b);
+        x.extend(&y);
+        prop_assert!(a.iter().eq(x.iter()));
     }
 
     #[test]

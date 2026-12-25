@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-num", "crates/sake-ordered", "crates/sake-save", "crates/sake-save-macros", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-xaudio2-core", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-windows", "crates/sake-gdiplus", "crates/sake-gdiplus-rules", "crates/sake-gdi32", "crates/sake-user32", "crates/sake-opengl32", "crates/sake-oleaut32", "crates/sake-comctl32", "crates/sake-winmm", "crates/sake-advapi32", "crates/sake-input", "crates/sake-services", "crates/sake-display", "crates/sake-shlwapi", "crates/sake-msacm32", "crates/sake-quartz", "crates/sake-windowscodecs", "crates/sake-dsound", "crates/sake-dwrite", "crates/sake-d3d12", "crates/sake-dxgi", "crates/sake-d3d9-core", "crates/sake-d3d9", "crates/sake-ddraw", "crates/sake-media", "crates/sake-tablegen", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials", "crates/sake-ci"]
+members = ["crates/sake-num", "crates/sake-ordered", "crates/sake-save", "crates/sake-save-macros", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-xaudio2-core", "crates/sake-pe", "crates/sake-shader", "crates/sake-hlsl", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-windows", "crates/sake-gdiplus", "crates/sake-gdiplus-rules", "crates/sake-gdi32", "crates/sake-user32", "crates/sake-opengl32", "crates/sake-oleaut32", "crates/sake-comctl32", "crates/sake-winmm", "crates/sake-advapi32", "crates/sake-input", "crates/sake-services", "crates/sake-display", "crates/sake-shlwapi", "crates/sake-msacm32", "crates/sake-quartz", "crates/sake-windowscodecs", "crates/sake-dsound", "crates/sake-dwrite", "crates/sake-d3d12", "crates/sake-dxgi", "crates/sake-d3d9-core", "crates/sake-d3d9", "crates/sake-ddraw", "crates/sake-media", "crates/sake-tablegen", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials", "crates/sake-ci"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -34,6 +34,7 @@ sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 sake-d3d9-core = { path = "crates/sake-d3d9-core" }
 sake-pe = { path = "crates/sake-pe" }
 sake-shader = { path = "crates/sake-shader" }
+sake-hlsl = { path = "crates/sake-hlsl" }
 sake-font = { path = "crates/sake-font" }
 sake-shape = { path = "crates/sake-shape" }
 # 書体の GSUB の表で文字を組み立てる (HarfBuzz の Rust への移植)。版を固定する。更新は Windows 実機の golden (guest/dwlines・dwcluster) を通す。
@@ -104,6 +105,7 @@ sake-shlwapi = { path = "crates/sake-shlwapi" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
+stacker = "0.1"
 flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7c57e2f55e4399adfbc56" }
 # OS の乱数 (sake-cli が、ゲストの getrandom の元にする)。
 getrandom = { version = "0.4", default-features = false }

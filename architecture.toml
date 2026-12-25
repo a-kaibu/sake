@@ -292,6 +292,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-hlsl]
+about = "HLSL を DXBC へ翻訳する。ソースの字句だけを見る"
+dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-shader", "stacker", "sake-ordered"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-pe]
 about = "PE (exe・DLL の形式) の解析。バイト列だけを見る"
 dependencies = ["flux-rs", "kome", "sake-mem", "sake-num", "sake-win64", "sake-save", "sake-ordered"]
@@ -411,7 +422,7 @@ process_globals = []
 
 [component.sake-d3d12]
 about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-save", "sake-shader", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-save", "sake-shader", "sake-hlsl", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
