@@ -61,7 +61,12 @@ impl Placement {
         match self.position {
             Position::Logical(logical) | Position::Landed { logical: Some(logical), .. } => logical,
             Position::Landed { at: (x, y), logical: None, .. } => {
-                let pixel = (i32::clamped(floor_div(x, 16)), i32::clamped(floor_div(y, 16)));
+                let (x, y) = (floor_div(x, 16), floor_div(y, 16));
+                // 原点を動かすだけの写像では、単精度に入らない大きい点もそのまま戻る (guest/anglearc.golden の below)。
+                if let Some((across, down)) = self.map.shift() {
+                    return [i32::clamped(x.saturating_sub(across)), i32::clamped(y.saturating_sub(down))];
+                }
+                let pixel = (i32::clamped(x), i32::clamped(y));
                 let (x, y) = self.map.to_logical(pixel).unwrap_or(pixel);
                 [x, y]
             }
