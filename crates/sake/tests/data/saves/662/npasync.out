@@ -1,0 +1,274 @@
+error=0 count=3
+ fields: internal=0x00000000 high=3 event=1 handle=0 []
+write.over more done: ok=1 error=0 count=3
+ fields: internal=0x00000000 high=3 event=1 handle=0 []
+cancel.second: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+cancel.one: ok=1 error=kept
+cancel.first left: ok=0 error=996 count=kept
+ fields: internal=0x00000103 high=8738 event=0 handle=0 [............]
+cancel.second done: ok=0 error=995 count=0
+ fields: internal=0xc0000120 high=0 event=1 handle=0 [....]
+cancel.all: ok=1 error=kept
+cancel.first done: ok=0 error=995 count=0
+ fields: internal=0xc0000120 high=0 event=1 handle=0 [............]
+cancel.none: ok=0 error=1168
+cancel.none: ok=1 error=kept
+cancel.big: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+cancel.write: ok=1 error=kept
+cancel.big done: ok=0 error=995 count=0
+ fields: internal=0xc0000120 high=0 event=1 handle=0 []
+cancel.left: ok=1 error=kept count=0 available=0 left=0 [............]
+cancel.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [............]
+cancel.big: ok=1 error=kept count=36
+ at once: internal=0x00000000 high=36 event=1 handle=0 []
+cancel.read some: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [.....]
+cancel.write: ok=1 error=kept
+cancel.big done: ok=1 error=0 count=36
+ fields: internal=0x00000000 high=36 event=1 handle=0 []
+cancel.left: ok=1 error=kept count=0 available=0 left=0 [............]
+cancel.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [............]
+part.big: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+part.read: ok=0 error=234 count=0
+ at once: internal=0x80000005 high=5 event=1 handle=0 [01234]
+part.cancel: ok=1 error=kept
+part.big done: ok=0 error=995 count=0
+ fields: internal=0xc0000120 high=0 event=1 handle=0 []
+part.left: ok=1 error=kept count=0 available=0 left=0 [............]
+none.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+none.write: ok=1 error=kept count=0
+ at once: internal=0x00000000 high=0 event=1 handle=0 []
+none.read done: ok=1 error=0 count=0
+ fields: internal=0x00000000 high=0 event=1 handle=0 []
+none.write some: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 []
+none.read done: ok=1 error=0 count=0
+ fields: internal=0x00000000 high=0 event=1 handle=0 []
+none.rest: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 [xyz.....]
+gone.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+gone.write: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+gone.read done: ok=0 error=109 count=0
+ fields: internal=0xc000014b high=0 event=1 handle=0 [....]
+gone.write done: ok=0 error=109 count=0
+ fields: internal=0xc000014b high=0 event=1 handle=0 []
+gone.read again: ok=0 error=109 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+gone.write again: ok=0 error=232 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+gone.disconnect: ok=1 error=kept
+cut.read alone: ok=0 error=233 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+cut.connect: ok=0 error=997 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+cut.connected: ok=1 error=0 count=0
+ fields: internal=0x00000000 high=0 event=1 handle=0 []
+cut.server read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+cut.server write: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+cut.client read: ok=1 error=kept count=36
+ at once: internal=0x00000000 high=36 event=1 handle=0 [0123456789ab]
+cut.client read more: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+cut.disconnect: ok=1 error=kept
+cut.server read done: ok=0 error=233 count=0
+ fields: internal=0xc00000b0 high=0 event=1 handle=0 [....]
+cut.server write done: ok=1 error=0 count=36
+ fields: internal=0x00000000 high=36 event=1 handle=0 []
+cut.client read done: ok=1 error=0 count=36
+ fields: internal=0x00000000 high=36 event=1 handle=0 [0123456789ab]
+cut.client read more done: ok=0 error=233 count=0
+ fields: internal=0xc00000b0 high=0 event=1 handle=0 [....]
+own.connect: ok=0 error=997 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+own.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+own.write: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+own.read done: internal=0xc000014b high=0 event=1 handle=0 [....]
+own.write done: internal=0x00000103 high=8738 event=0 handle=0 []
+own.other end reads: ok=1 error=kept count=36 [0123456789ab]
+own.write after read: internal=0x00000000 high=36 event=1 handle=0 []
+own.other end reads: ok=0 error=109 count=0 [............]
+== edges
+offset.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+offset.negative: ok=0 error=87 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+event.bad read: ok=0 error=6
+event.bad connect: ok=0 error=6
+event.none: ok=0 error=997
+ at once: internal=0x00000103 high=8738 handle=0 [....]
+event.none write: ok=1 error=kept count=6
+event.none done: internal=0x00000000 high=4 handle=1 [abcd]
+event.none result: ok=1 error=0 count=4
+buffer.read: ok=0 error=998 count=kept
+ at once: internal=0x00000103 high=8738 event=1 handle=1 []
+buffer.write: ok=0 error=998 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+buffer.left: ok=1 error=kept count=2 available=2 left=-2 [ef......]
+sync.connect: ok=0 error=535 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+sync.other end writes: ok=1 error=kept count=3
+sync.read: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 [abc.....]
+sync.write: ok=1 error=kept count=2
+ at once: internal=0x00000000 high=2 event=1 handle=0 []
+sync.handle: internal=0x11111111 high=8738 event=1 handle=0 []
+sync.closed read: ok=0 error=109 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [........]
+sync.closed write: ok=0 error=232 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 []
+sync.disconnect: ok=1 error=kept
+sync.cut read: ok=0 error=233 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [........]
+== threads
+thread.read: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+thread.gone: ok=0 error=995 count=0
+ fields: internal=0xc0000120 high=0 event=1 handle=0 [....]
+thread.other end writes: ok=1 error=kept count=3
+thread.left: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 [abc.....]
+== trades
+trade.messages: ok=1 error=kept
+trade: ok=0 error=997 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [........]
+trade.server read: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 [abc.....]
+trade.server write: ok=1 error=kept count=6
+ at once: internal=0x00000000 high=6 event=1 handle=0 []
+trade.done: ok=1 error=0 count=6
+ fields: internal=0x00000000 high=6 event=1 handle=0 [answer..]
+trade.short: ok=0 error=997 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [..]
+trade.server read: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 [abc.....]
+trade.server write: ok=1 error=kept count=6
+ at once: internal=0x00000000 high=6 event=1 handle=0 []
+trade.short done: ok=0 error=234 count=2
+ fields: internal=0x80000005 high=2 event=1 handle=0 [an]
+trade.unread: ok=0 error=997 count=kept
+ at once: internal=0xc00000ae high=0 event=1 handle=0 [........]
+trade.rest: ok=1 error=kept count=4
+ at once: internal=0x00000000 high=4 event=1 handle=0 [swer....]
+trade.server waits: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [........]
+trade.with a waiting read: ok=0 error=997 count=kept
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [........]
+trade.server got: ok=1 error=0 count=3
+ fields: internal=0x00000000 high=3 event=1 handle=0 [abc.....]
+trade.two reads: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [........]
+trade.second: ok=0 error=997 count=kept
+ at once: internal=0xc00000ae high=0 event=1 handle=0 [........]
+trade.server write: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 []
+trade.server write: ok=1 error=kept count=3
+ at once: internal=0x00000000 high=3 event=1 handle=0 []
+trade.first done: ok=1 error=0 count=3
+ fields: internal=0x00000000 high=3 event=1 handle=0 [one.....]
+trade.read done: ok=1 error=0 count=3
+ fields: internal=0x00000000 high=3 event=1 handle=0 [two.....]
+trade.second done: ok=0 error=231 count=0
+ fields: internal=0xc00000ae high=0 event=1 handle=0 [........]
+trade.closed: ok=0 error=231 count=0
+ fields: internal=0xc00000ae high=0 event=1 handle=0 [........]
+== signals sync
+made handle=1
+lit.read listening: ok=0 error=536 count=0 [....]
+ after handle=0
+lit.flush: ok=1 error=kept
+ after handle=1
+lit.state: ok=1 error=kept flags=1 out=16 in=16 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ after handle=1
+lit.mode: ok=1 error=kept
+ after handle=1
+lit.client opened handle=1
+lit.connect: ok=0 error=535
+ after handle=0
+lit.write: ok=1 error=kept count=3
+ after handle=0
+lit.other end writes: ok=1 error=kept count=6
+ after handle=0
+lit.read: ok=1 error=kept count=2 [de]
+ after handle=0
+lit.peek: ok=1 error=kept count=4 available=4 left=-4 [fghi]
+ after handle=1
+lit.size: ok=4 error=kept
+ after handle=1
+lit.bad buffer: ok=0 error=998
+ after handle=1
+lit.read with event: ok=1 error=kept count=1
+ at once: internal=0x00000000 high=1 event=1 handle=1 [f]
+ after handle=1
+lit.write without event: ok=1 error=kept
+ after handle=1
+lit.rest: ok=1 error=kept count=3 [ghi.....]
+ after handle=1
+lit.closed handle=1
+lit.read closed: ok=0 error=109 count=0 [........]
+ after handle=0
+lit.disconnect: ok=1 error=kept
+ after handle=1
+== signals async
+made handle=0
+lit.read listening: ok=0 error=536 count=0 [....]
+ after handle=0
+lit.flush: ok=1 error=kept
+ after handle=0
+lit.state: ok=1 error=kept flags=1 out=16 in=16 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ after handle=1
+lit.mode: ok=1 error=kept
+ after handle=1
+lit.client opened handle=1
+lit.connect: ok=0 error=535
+ after handle=0
+lit.write: ok=1 error=kept count=3
+ after handle=1
+lit.other end writes: ok=1 error=kept count=6
+ after handle=1
+lit.read: ok=1 error=kept count=2 [de]
+ after handle=1
+lit.peek: ok=1 error=kept count=4 available=4 left=-4 [fghi]
+ after handle=0
+lit.size: ok=4 error=kept
+ after handle=1
+lit.bad buffer: ok=0 error=998
+ after handle=1
+lit.read with event: ok=1 error=kept count=1
+ at once: internal=0x00000000 high=1 event=1 handle=0 [f]
+ after handle=0
+lit.write without event: ok=1 error=kept
+ after handle=1
+lit.rest: ok=1 error=kept count=3 [ghi.....]
+ after handle=1
+lit.closed handle=1
+lit.read closed: ok=0 error=109 count=0 [........]
+ after handle=0
+lit.disconnect: ok=1 error=kept
+ after handle=0
+lit.connect waits: ok=0 error=997
+ after handle=0
+lit.connected handle=1
+lit.read waits: ok=0 error=997 count=0
+ at once: internal=0x00000103 high=8738 event=0 handle=0 [....]
+ after handle=0
+lit.other end writes: ok=1 error=kept count=8
+ after handle=0
+lit.read ready: ok=1 error=kept
+ after handle=1
+lit.read waits: ok=0 error=997
+ after handle=0
+lit.cancelled handle=1

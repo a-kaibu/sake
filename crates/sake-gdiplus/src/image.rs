@@ -1,6 +1,7 @@
 //! GDI+ の絵 (GpImage・GpBitmap) を作る関数と、その値を読む関数。確保に失敗したときの他は、どの関数も最後のエラーを変えない
 //! (guest/gdipbmp.golden)。
 
+pub(crate) mod codecs;
 pub(super) mod convert;
 pub(super) mod format;
 pub(super) mod lock;

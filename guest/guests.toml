@@ -561,6 +561,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipcodec"
+about = "GdipGetImageDecoders と GdipGetImageEncoders の答えの並びと、数やバイト数が違う呼び出しの状態を測るゲスト (`guest/gdipcodec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -1517,6 +1524,11 @@ about = "テクスチャの合わせ方・座標の作り方・今の座標の�
 golden = true
 
 [[guest]]
+name = "gltexname"
+about = "テクスチャの名前と見つけ方の値と、文脈どうしの分け合い方のゲスト (`guest/gltexname.c`)。"
+golden = true
+
+[[guest]]
 name = "gldither"
 about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
 golden = true
@@ -1597,6 +1609,12 @@ codepage = 1252
 [[guest]]
 name = "atoms"
 about = "アトムと窓のプロパティのゲスト (`guest/atoms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgitem"
+about = "ダイアログの項目の数とチェックのゲスト (`guest/dlgitem.c`)。"
 golden = true
 codepage = 1252
 
@@ -4548,6 +4566,13 @@ safeseh = false
 name = "d3d9chain"
 about = "Direct3D 9 のスワップチェーンと深度の面の答えと、参照の数のゲスト (`guest/d3d9chain.c`)。"
 golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9format"
+about = "Direct3D 9 の 16 ビットと DXT のテクスチャの大きさ・並び・色の広げ方と復号・更新のゲスト (`guest/d3d9format.c`)。 16 ビットの全ての値を描いて読み返すので一度の実行が重く (約 3900 万命令、性質試験の上限は 1000 万)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
 safeseh = false
 
 [[guest]]
@@ -7779,6 +7804,11 @@ about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): �
 golden = true
 
 [[guest]]
+name = "npasync"
+about = "名前付きのパイプの非同期 (FILE_FLAG_OVERLAPPED) の端の要求と取り消し、端の合図のゲスト (`guest/npasync.c`)。"
+golden = true
+
+[[guest]]
 name = "npcall"
 about = "名前付きのパイプの一まとめの往復 (CallNamedPipe) のゲスト (`guest/npcall.c`)。"
 golden = true
@@ -9655,5 +9685,17 @@ codepage = 1252
 [[guest]]
 name = "crtctypel"
 about = "msvcrt の文字の種類と大文字小文字の _l の関数のゲスト (`guest/crtctypel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtcoll"
+about = "msvcrt の照合と変形と _strtod_l のゲスト (`guest/crtcoll.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtnext"
+about = "msvcrt の _nextafter と _time32 のゲスト (`guest/crtnext.c`)。"
 golden = true
 codepage = 1252

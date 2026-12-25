@@ -133,7 +133,7 @@ fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, a
     let mut objects = Vec::new();
     for word in bytes.as_chunks::<4>().0 {
         let handle = u32::from_le_bytes(*word);
-        let object = match waitable(ctx.core(), handle)? {
+        let object = match waitable(ctx, handle)? {
             Waitable::Object(object) => object,
             Waitable::Mutex(_) => return Err(unsupported(API, User32Case::MsgWaitMutex)),
             Waitable::Ourselves => return Err(unsupported(API, Kernel32Case::WaitProcess)),
