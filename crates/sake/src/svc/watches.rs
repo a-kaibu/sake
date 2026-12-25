@@ -6,7 +6,7 @@
 //! 伝わる (guest/chgchild.golden)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{ObjectId, ProcessId};
 
@@ -178,7 +178,7 @@ impl Watches {
     /// # 契約
     /// - 後: 表が空なら真 @test(watches_follow_the_measured_requests)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.list.is_empty()
     }
 

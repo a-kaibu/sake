@@ -1,6 +1,6 @@
 //! 保存の形の台帳が、前の保存を読めなくする変更を全て見つけること。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 use sake_save::shape::{Field, Ledger, Number, Shape, Shapes};
@@ -163,9 +163,9 @@ fn shape() -> impl Strategy<Value = Shape> {
             inner.clone().prop_map(Shape::list),
             (any::<usize>(), inner.clone()).prop_map(|(count, item)| Shape::Array(count, Box::new(item))),
             inner.clone().prop_map(|item| Shape::Nested(Box::new(item))),
-            prop::collection::btree_map(any::<u64>(), field(inner.clone()), 0..4).prop_map(Shape::Fields),
-            prop::collection::btree_map(any::<u64>(), inner.clone(), 0..4).prop_map(Shape::Kinds),
-            prop::collection::btree_map("[a-z0-9_-]{1,8}", inner, 0..4).prop_map(Shape::Named),
+            prop::collection::btree_map(any::<u64>(), field(inner.clone()), 0..4).prop_map(|rows| Shape::Fields(rows.into_iter().collect())),
+            prop::collection::btree_map(any::<u64>(), inner.clone(), 0..4).prop_map(|rows| Shape::Kinds(rows.into_iter().collect())),
+            prop::collection::btree_map("[a-z0-9_-]{1,8}", inner, 0..4).prop_map(|rows| Shape::Named(rows.into_iter().collect())),
         ]
     })
 }
@@ -185,8 +185,9 @@ proptest! {
 
     /// 書いた値は、その型の形をしている。
     #[test]
-    fn values_fit_their_shape(id: u16, list: Vec<u8>, map: BTreeMap<u32, (String, Option<i64>)>, answer: Result<[u16; 3], bool>, wide: Vec<u128>, sizes: Vec<usize>, flags: [bool; 2], range in 0u32..9) {
+    fn values_fit_their_shape(id: u16, list: Vec<u8>, rows: Vec<(u32, (String, Option<i64>))>, answer: Result<[u16; 3], bool>, wide: Vec<u128>, sizes: Vec<usize>, flags: [bool; 2], range in 0u32..9) {
         type All = (First, (BTreeMap<u32, (String, Option<i64>)>, Result<[u16; 3], bool>), (Vec<u128>, Vec<usize>), ([bool; 2], core::ops::Range<u32>));
+        let map: BTreeMap<_, _> = rows.into_iter().collect();
         let value: All = (First { id, list }, (map, answer), (wide, sizes), (flags, 0..range));
         prop_assert_eq!(ledger::<All>().fits("save", &write(&value)), Ok(()));
     }

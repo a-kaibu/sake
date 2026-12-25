@@ -11,6 +11,7 @@ sake::cases! {
         FloatScaler = "答えが単精度の小数の形式になる大きさの変換 (16 ビットの灰色と 64 ビットの色の Fant)",
         HugeScaler = "一辺が 2^24 画素を超える大きさの変換",
         ForeignStream = "ゲストが自分で作った IStream",
+        BrokenScaler = "ゲストの作った源が行の途中で断った大きさの変換の、次の写し",
         AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",
         ChangedFile = "デコーダーを作った後で中身か位置の変わった流れ",
         UnmeasuredFile = "Windows の読み方を測っていない作りの絵のファイルと、読んでいない入れ物 (TIFF・ICO など)",

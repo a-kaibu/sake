@@ -1,6 +1,6 @@
 //! プロセスの xaudio2_9 の状態。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 use sake::end::End;

@@ -346,7 +346,7 @@ fn dxgi_every_object_is_an_unknown() {
     let dxgi = matches!(shape, Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain);
     assert_eq!(shape.answer(Iid::Unknown), Some(if dxgi { Face::Main } else { Face::Unknown }));
     // 装置の子は、どれも主な面で ID3D11DeviceChild に答える。
-    assert_eq!(shape.answer(Iid::DeviceChild) == Some(Face::Main), !dxgi && shape != Shape::Device);
+    assert_eq!(shape.answer(Iid::DeviceChild) == Some(Face::Main), !dxgi && !matches!(shape, Shape::Device { .. }));
     // 別の IUnknown の面に答えるのは IUnknown だけ。
     let iid: Iid = kani::any();
     assert!(shape.answer(iid) != Some(Face::Unknown) || iid == Iid::Unknown);

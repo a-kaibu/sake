@@ -24,6 +24,7 @@ use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::Guid;
 use sake_d3d9_core::common::lives::{self, Link};
+use sake_d3d9_core::d3d9::reset::Held;
 use sake::win::ole32::com::Interface;
 use sake::win::state;
 use self::counts::retain;
@@ -315,6 +316,23 @@ impl Kind {
         }
     }
 
+    /// 装置の作った物としての、Reset から見た種類。装置の作った物でなければ `None`。
+    fn held(&self, implicit: bool) -> Option<Held> {
+        let resource = |pool: u32| Held::Resource { default_pool: pool == POOL_DEFAULT };
+        match self {
+            Kind::Factory | Kind::Validator(_) | Kind::Device(_) | Kind::Volume(_) | Kind::Surface(Surface::Level { .. }) => None,
+            Kind::Surface(Surface::Back { .. }) => Some(Held::DeviceSurface),
+            Kind::Surface(Surface::Own { image, .. }) => Some(resource(image.shape.pool)),
+            Kind::Texture(texture) => Some(Held::Resource { default_pool: texture.images().iter().any(|image| image.shape.pool == POOL_DEFAULT) }),
+            Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Some(resource(buffer.pool)),
+            Kind::SwapChain(_) => Some(if implicit { Held::ImplicitChain } else { Held::AdditionalChain }),
+            Kind::StateBlock(_) => Some(Held::StateBlock),
+            Kind::Query(_) => Some(Held::Query),
+            Kind::Shader(_) => Some(Held::Shader),
+            Kind::Declaration(_) => Some(Held::Declaration),
+        }
+    }
+
     /// 参照を数えるときの、他のオブジェクトとのつながり。
     const fn link(&self) -> Link {
         match (self, self.owner()) {
@@ -358,6 +376,43 @@ impl D3d9 {
             }
         }
         Ok(total)
+    }
+
+    /// オブジェクト `this` の装置が失われているか。装置を持たないオブジェクトは偽。
+    ///
+    /// # 契約
+    /// - 後: `this` が装置ならその装置の、他は作った装置の状態 @test(sake::guests d3d9reset::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    pub(super) fn lost(&self, this: u32) -> bool {
+        let kind = |at: u32| self.objects.get(&at).map(|object| &object.kind);
+        let device = match kind(self.keeper(this)) {
+            Some(Kind::Device(device)) => Some(&**device),
+            Some(other) => match other.owner().and_then(kind) {
+                Some(Kind::Device(device)) => Some(&**device),
+                _ => None,
+            },
+            None => None,
+        };
+        device.is_some_and(|device| device.lost)
+    }
+
+    /// 装置 `device` の作った物のうち、アプリが参照を持ったままだと Reset を失敗させるものがあるか。`implicit` は 0 番のスワップチェーン。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: 参照のある物のうち [`Held::blocks_reset`] が真のものがあれば真 @test(sake::guests d3d9reset::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    pub(super) fn blocks_reset(&self, device: u32, implicit: u32) -> bool {
+        for (at, object) in &self.objects {
+            if object.refs != 0 && object.kind.owner() == Some(device) && object.kind.held(*at == implicit).is_some_and(Held::blocks_reset) {
+                return true;
+            }
+        }
+        false
     }
 
     /// 面 `surface` の中身を持つオブジェクト。

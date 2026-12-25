@@ -5,7 +5,7 @@
 //! Windows 実機: guest/avrtset.golden、docs/measured/avrt.md。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::win::abi::{self, Guest};
@@ -289,7 +289,7 @@ mod tests {
         fn handles_follow_a_model(steps in proptest::collection::vec((0u32..4, proptest::bool::ANY, 0usize..8), 0..64)) {
             let mut tasks = Tasks::default();
             let mut given: Vec<u32> = Vec::new();
-            let mut live = std::collections::BTreeMap::new();
+            let mut live = sake_ordered::BTreeMap::new();
             for (thread, enter, pick) in steps {
                 if enter {
                     let entry = tasks.entry(thread, Name::Known(Task::ProAudio), 0, |_| true);

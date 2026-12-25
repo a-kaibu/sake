@@ -216,9 +216,9 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
             continue;
         }
         let object = match (section.kind, section.words.as_slice(), &section.face) {
-            (OBJ_BRUSH, [0, color, 0], None) => format!("Object::Brush(Brush::Solid(ColorRef({color:#x})))"),
+            (OBJ_BRUSH, [0, color, 0], None) => format!("Object::Brush(Brush::Solid(ColorRef::new({color:#x})))"),
             (OBJ_BRUSH, [1, 0, 0], None) => "Object::Brush(Brush::Hollow)".to_owned(),
-            (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: ColorRef({color:#x}), ext: false }}, Life::Live)"),
+            (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: ColorRef::new({color:#x}), ext: false }}, Life::Live)"),
             (OBJ_FONT, [a, b, c, d, e, f, g], Some(face)) if face.is_ascii() && face.len() < 32 => font_object([*a, *b, *c, *d, *e, *f, *g], face),
             (OBJ_PAL, _, None) => "Object::Palette(palette::DEFAULT_ENTRIES.to_vec(), PaletteOrigin::Listed)".to_owned(),
             (OBJ_COLORSPACE, [], None) => "Object::ColorSpace(colorspace::ColorSpace::STANDARD, Life::Live)".to_owned(),

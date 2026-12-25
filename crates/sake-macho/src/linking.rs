@@ -1,4 +1,4 @@
-//! 動的リンカが読むもの: 読み込むライブラリ、取り込む名前、番地の書き換え (chained fixups)。
+//! 動的リンカが読むもの: 読み込むライブラリ、取り込む名前、番地の書き換え (chained fixups か、古い形の命令の列)。
 //!
 //! 形は公開ヘッダの `<mach-o/loader.h>` と `<mach-o/fixup-chains.h>`。ファイルを読むだけの計算で、書き換えるのは呼ぶ側。
 
@@ -6,6 +6,8 @@ use crate::bytes::{long, word};
 use crate::commands::head;
 use crate::space::commands;
 use crate::{Head, Refusal, fat};
+
+mod opcodes;
 
 /// 読み込むライブラリ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,8 +89,8 @@ pub enum Unlinkable {
     Chain,
     /// 知らない版の表か、番地の形。
     Format(u32),
-    /// 古い形の表 (`LC_DYLD_INFO`) で書かれている。
-    Opcodes,
+    /// 動的リンカが入口の前後で関数を呼ぶか、スレッドごとの変数を作るセクションがある (値は種類)。
+    Section(u8),
 }
 
 /// 一つのセグメントの、番地とファイルの中の位置。
@@ -97,6 +99,8 @@ struct Segment {
     address: u64,
     offset: u64,
     bytes: u64,
+    /// メモリの大きさ。
+    size: u64,
 }
 
 /// ロードコマンドから集めたもの。
@@ -106,13 +110,23 @@ struct Found<'a> {
     segments: Vec<Segment>,
     /// 表の、ファイルの中の位置と大きさ。
     chains: Option<(u32, u32)>,
-    opcodes: bool,
+    /// 古い形の表 (`LC_DYLD_INFO`) のコマンドの中身。
+    opcodes: Option<&'a [u8]>,
+    /// 動的リンカの働きが要るセクションの種類。
+    section: Option<u8>,
 }
 
 /// `LC_LOAD_DYLIB`・`LC_LOAD_WEAK_DYLIB`・`LC_REEXPORT_DYLIB`・`LC_LAZY_LOAD_DYLIB`・`LC_LOAD_UPWARD_DYLIB`。
 const LOADS: [u32; 5] = [0xC, WEAK_LOAD, 0x8000_001F, 0x20, 0x8000_0023];
 const WEAK_LOAD: u32 = 0x8000_0018;
 const SEGMENT: u32 = 0x19;
+/// `section_64` の大きさと、その中の旗の位置。
+const SECTION: usize = 80;
+const SECTION_FLAGS: usize = 64;
+/// 動的リンカの働きが要るセクションの種類: 始めと終わりに呼ぶ関数 (`S_MOD_INIT_FUNC_POINTERS`・
+/// `S_MOD_TERM_FUNC_POINTERS`・`S_INIT_FUNC_OFFSETS`) と、スレッドごとの変数 (`S_THREAD_LOCAL_VARIABLES`・
+/// `S_THREAD_LOCAL_INIT_FUNCTION_POINTERS`)。
+const WORKING_SECTIONS: [u8; 5] = [0x9, 0xA, 0x16, 0x13, 0x15];
 const CHAINED: u32 = 0x8000_0034;
 const DYLD_INFO: [u32; 2] = [0x22, 0x8000_0022];
 
@@ -149,14 +163,26 @@ fn collect(mut rest: &[u8], count: u32) -> Option<Found<'_>> {
             let at = usize::try_from(word(body, 0)?).ok()?.checked_sub(8)?;
             found.libraries.push(Library { name: text(body, at)?, weak: id == WEAK_LOAD });
         } else if id == SEGMENT {
-            found.segments.push(Segment { address: long(body, 16)?, offset: long(body, 32)?, bytes: long(body, 40)? });
+            found.segments.push(Segment { address: long(body, 16)?, offset: long(body, 32)?, bytes: long(body, 40)?, size: long(body, 24)? });
+            found.section = found.section.or(kinds(body)?.into_iter().find(|kind| WORKING_SECTIONS.contains(kind)));
         } else if id == CHAINED {
             found.chains = Some((word(body, 0)?, word(body, 4)?));
         } else if DYLD_INFO.contains(&id) {
-            found.opcodes = true;
+            found.opcodes = Some(body);
         }
     }
     Some(found)
+}
+
+/// セグメントのコマンド `body` の、セクションの種類。欄が足りなければ `None`。
+fn kinds(body: &[u8]) -> Option<Vec<u8>> {
+    let count = usize::try_from(word(body, 56)?).ok()?;
+    let sections = body.get(64..)?;
+    let kind = |number: usize| {
+        let [kind, ..] = word(sections, number.checked_mul(SECTION)?.checked_add(SECTION_FLAGS)?)?.to_le_bytes();
+        Some(kind)
+    };
+    (0..count).map(kind).collect()
 }
 
 /// 取り込む名前の表の番号 `ordinal` (`bits` ビット) の指す場所。
@@ -263,7 +289,7 @@ fn chains(program: &[u8], blob: &[u8], at: usize, base: u64, segments: &[Segment
 /// `file` を動かすときに動的リンカがする事を読む。表の無いファイルは、ライブラリの他は空。
 ///
 /// # 契約
-/// - 拒む: 実行ファイルでなければ `File`、コマンドが欄に足りなければ `Commands`、表が壊れていれば `Chain`、知らない版や形なら `Format`、古い形の表なら `Opcodes` @test(sake-macho linking::tests::a_broken_table_is_refused)
+/// - 拒む: 実行ファイルでなければ `File`、コマンドが欄に足りなければ `Commands`、表が壊れていれば `Chain`、知らない版や形なら `Format`、動的リンカの働きが要るセクションがあれば `Section` @test(sake-macho linking::tests::a_broken_table_is_refused)
 /// - 後: 指定の順のライブラリと、表の書き換えの全て @test(sake-macho linking::tests::a_table_reads_back_as_built)
 ///
 /// 篩型で絞らない: どのバイトの並びでも
@@ -274,8 +300,15 @@ pub fn linking(file: &[u8]) -> Result<Linking<'_>, Unlinkable> {
     let program = usize::try_from(slice.size).ok().and_then(|size| program.get(..size)).ok_or(Unlinkable::Commands)?;
     let list = commands(file, &slice, header.size, header.bytes).ok_or(Unlinkable::Commands)?;
     let found = collect(list, header.count).ok_or(Unlinkable::Commands)?;
+    if let Some(kind) = found.section {
+        return Err(Unlinkable::Section(kind));
+    }
     let Some((offset, size)) = found.chains else {
-        return if found.opcodes { Err(Unlinkable::Opcodes) } else { Ok(Linking { libraries: found.libraries, ..Linking::default() }) };
+        let (imports, fixups) = match found.opcodes {
+            Some(command) => opcodes::read(program, command, &found.segments, found.libraries.len())?,
+            None => (Vec::new(), Vec::new()),
+        };
+        return Ok(Linking { libraries: found.libraries, imports, fixups });
     };
     // ファイルの先頭を持つセグメントが、実行ファイルの番地
     let base = found.segments.iter().find(|segment| segment.offset == 0 && segment.bytes != 0).ok_or(Unlinkable::Commands)?.address;

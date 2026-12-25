@@ -80,15 +80,15 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類の形 @test(sake::guests d3d11device::the_default_host_matches_windows)
-    const fn shape(&self) -> Shape {
+    const fn shape(&self, multithread: bool) -> Shape {
         match self {
             Kind::Factory { first: false, .. } => Shape::Factory,
             Kind::Factory { first: true, .. } => Shape::Factory1,
             Kind::Adapter { .. } => Shape::Adapter,
             Kind::Output => Shape::Output,
             Kind::SwapChain(_) => Shape::SwapChain,
-            Kind::Device(_) => Shape::Device,
-            Kind::Child(child) => child.shape(),
+            Kind::Device(device) => device.shape(),
+            Kind::Child(child) => child.shape(multithread),
         }
     }
 
@@ -105,6 +105,8 @@ impl Kind {
             Face::Annotation => &d3d11::ID3DUSERDEFINEDANNOTATION,
             Face::D3d10Buffer => &d3d11::ID3D10BUFFER,
             Face::Query1 => &d3d11::ID3D11QUERY1,
+            Face::Device10 => &d3d11::ID3D10DEVICE1,
+            Face::Multithread => &d3d11::ID3D10MULTITHREAD,
             Face::Main => match self {
                 Kind::Factory { .. } => &vtables::IDXGIFACTORY2,
                 Kind::Adapter { .. } => &vtables::IDXGIADAPTER2,
@@ -172,6 +174,20 @@ impl Dxgi {
             return Err(unsupported(api, DxgiCase::NotAdapter));
         };
         Ok((id, index))
+    }
+
+    /// オブジェクト `id` の QueryInterface の形。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトが無ければ `End`
+    /// - 後: 装置の子は、装置が SINGLETHREADED でなければ multithread @test(sake::guests d3d10make::the_default_host_matches_windows)
+    pub(crate) fn shape(&self, id: Id) -> Result<Shape, End> {
+        let kind = &self.object(id)?.kind;
+        let guarded = matches!(kind, Kind::Child(_)) && {
+            let device = self.device_of(id)?;
+            matches!(&self.object(device)?.kind, Kind::Device(device) if device.multithread())
+        };
+        Ok(kind.shape(guarded))
     }
 
     /// 装置が生きている間ずっと持つ、最初の相手 (直ちの文脈)。
@@ -371,7 +387,7 @@ pub(crate) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, iid: u32)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (Va, Va)) -> Result<Reply, End> {
     let name = read_iid(ctx, api, iid.get())?;
-    let answered = name.and_then(|name| ctx.dll().object(id).map(|object| object.kind.shape().answer(name)).transpose()).transpose()?;
+    let answered = name.and_then(|name| ctx.dll().shape(id).map(|shape| shape.answer(name)).transpose()).transpose()?;
     let addr = match answered {
         Some(answered) => {
             ctx.dll_mut().retain(id)?;

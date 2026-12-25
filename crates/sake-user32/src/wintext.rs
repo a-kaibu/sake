@@ -28,10 +28,11 @@ pub mod other;
 mod proofs;
 
 /// 題名を読み書きする関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     row!(User32, "GetWindowTextA", get_window_text_a),
     row!(User32, "GetWindowTextW", get_window_text_w),
     row!(User32, "GetWindowTextLengthA", get_window_text_length_a),
+    row!(User32, "GetWindowTextLengthW", get_window_text_length_w),
     row!(User32, "SetWindowTextA", set_window_text_a),
     row!(User32, "SetWindowTextW", set_window_text_w),
     row!(User32, "IsWindowUnicode", is_window_unicode),
@@ -173,17 +174,40 @@ fn get_window_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
 }
 
 /// # 契約
+/// - 拒む: [`get_window_text_length`] の拒むもの
+/// - 後: [`get_window_text_length`] の A 版 @test(sake::guests wintext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    get_window_text_length(ctx, "GetWindowTextLengthA", Encoding::Ansi, hwnd)
+}
+
+/// # 契約
+/// - 拒む: [`get_window_text_length`] の拒むもの
+/// - 後: [`get_window_text_length`] の W 版 @test(sake::guests wclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn get_window_text_length_w(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    get_window_text_length(ctx, "GetWindowTextLengthW", Encoding::Wide, hwnd)
+}
+
+/// # 契約
 /// - 拒む: [`text_window_or_fail`] の拒むウィンドウなら `Unsupported`
-/// - 後: WM_GETTEXTLENGTH を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows)
+/// - 後: WM_GETTEXTLENGTH を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows) @test(sake::guests wclass::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "GetWindowTextLengthA";
-    match text_window_or_fail(ctx, API, Encoding::Ansi, hwnd.0)? {
-        Ok(owner) => send_text(ctx, API, owner, hwnd, WM_GETTEXTLENGTH, (Wparam(0), Lparam(0))),
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, Hwnd) -> Result<Reply, End>)]
+fn get_window_text_length(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, hwnd: Hwnd) -> Result<Reply, End> {
+    match text_window_or_fail(ctx, api, encoding, hwnd.0)? {
+        Ok(owner) => send_text(ctx, api, owner, hwnd, WM_GETTEXTLENGTH, (Wparam(0), Lparam(0))),
         Err(reply) => Ok(reply),
     }
 }

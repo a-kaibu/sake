@@ -26,7 +26,7 @@ struct Plan {
     pages: Vec<Vec<(usize, Word)>>,
 }
 
-fn put(out: &mut [u8], at: usize, bytes: &[u8]) {
+pub(crate) fn put(out: &mut [u8], at: usize, bytes: &[u8]) {
     out.get_mut(at..at.saturating_add(bytes.len())).unwrap().copy_from_slice(bytes);
 }
 
@@ -37,9 +37,21 @@ pub(crate) fn command(id: u32, body: &[u8]) -> Vec<u8> {
     out
 }
 
-fn segment(address: u64, offset: u64, bytes: u64) -> Vec<u8> {
+/// セクション一つ (種類 `kind`) を持つセグメントのコマンド。
+fn sectioned(address: u64, offset: u64, bytes: u64, kind: u8) -> Vec<u8> {
+    let mut body = segment(address, offset, bytes).get(8..).unwrap().to_vec();
+    put(&mut body, 56, &1_u32.to_le_bytes());
+    let mut section = vec![0; 80];
+    // (旗の下の 8 ビットが種類で、上は性質)
+    put(&mut section, 64, &(0x8000_0000 | u32::from(kind)).to_le_bytes());
+    body.extend_from_slice(&section);
+    command(0x19, &body)
+}
+
+pub(crate) fn segment(address: u64, offset: u64, bytes: u64) -> Vec<u8> {
     let mut body = vec![0; 64];
     put(&mut body, 16, &address.to_le_bytes());
+    put(&mut body, 24, &bytes.to_le_bytes());
     put(&mut body, 32, &offset.to_le_bytes());
     put(&mut body, 40, &bytes.to_le_bytes());
     command(0x19, &body)
@@ -269,8 +281,6 @@ fn a_file_without_a_table_needs_nothing() {
     put(&mut file, at, &0x1B_u32.to_le_bytes());
     let read = linking(&file).unwrap();
     assert_eq!((read.libraries.len(), read.imports.len(), read.fixups.len()), (1, 0, 0));
-    put(&mut file, at, &0x8000_0022_u32.to_le_bytes());
-    assert_eq!(linking(&file), Err(Unlinkable::Opcodes));
 }
 
 /// 次の要素がページの外になる鎖は、次のページがあっても辿らない。
@@ -283,4 +293,18 @@ fn a_chain_stays_in_its_page() {
     // 次まで 8 バイト: 二つ目のページの先頭
     put(&mut file, DATA.saturating_add(511 * 8), &(16_u64 | 2 << 51).to_le_bytes());
     assert_eq!(linking(&file), Err(Unlinkable::Chain));
+}
+
+/// 動的リンカが何かをするセクションは、その種類で断る。何もしない種類 (文字列の定数や遅い束縛の番地) は読む。
+#[test]
+fn a_section_that_needs_work_is_refused() {
+    for (kind, refused) in [(0x2, false), (0x7, false), (0x9, true), (0xA, true), (0x13, true), (0x15, true), (0x16, true)] {
+        let commands = sectioned(BASE, 0, u64::try_from(PAGE).unwrap(), kind);
+        let mut file = vec![0; PAGE];
+        for (at, value) in [0xFEED_FACF, 0x0100_0007, 3, 2, 1, short(commands.len()), 4].into_iter().enumerate() {
+            put(&mut file, at.saturating_mul(4), &value.to_le_bytes());
+        }
+        put(&mut file, 32, &commands);
+        assert_eq!(linking(&file).err(), refused.then_some(Unlinkable::Section(kind)), "{kind}");
+    }
 }

@@ -15,3 +15,5 @@ ShellExecuteExA@4
 SHCreateDirectory@8
 SHCreateDirectoryExA@12
 SHCreateDirectoryExW@12
+SHFileOperationA@4
+SHFileOperationW@4

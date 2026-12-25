@@ -1,0 +1,10 @@
+//! Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算。
+//!
+//! 動的リンクのコマンドは `/usr/lib/libSystem.B.dylib` の関数を呼ぶ。Apple のファイルは使わず、同じ名前の関数を
+//! 自前の機械語で作り ([`libsystem`])、実行ファイルの書き換えの表の番地をそこへ向ける ([`bind`])。
+
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod bind;
+pub mod libsystem;

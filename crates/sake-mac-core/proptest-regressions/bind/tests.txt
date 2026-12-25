@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d105da92957803e08fbc2975db3c6d654a8e085a041e0d494f8d0bae3a904deb # shrinks to linking = Linking { libraries: [Library { name: [47, 117, 115, 114, 47, 108, 105, 98, 47, 108, 105, 98, 83, 121, 115, 116, 101, 109, 46, 66, 46, 100, 121, 108, 105, 98], weak: false }], imports: [Import { source: Library(0), weak: false, name: [95, 97] }], fixups: [] }, slide = 0
+cc 500e5884de7718a6f9168d905da976434992efd8cc5a4cd200d7c50301d4c356 # shrinks to linking = Linking { libraries: [], imports: [Import { source: Library(0), weak: false, name: [95, 97] }], fixups: [Fixup { at: 0, value: Rebase(0) }] }, slide = 1

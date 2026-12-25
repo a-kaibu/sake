@@ -17,7 +17,7 @@ mod proofs;
 
 use sake_save::Save;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 

@@ -14,6 +14,7 @@ sake::cases! {
         DepthFit = "標本を重ねるか、描く先より小さい深度の面を据えた装置の、色の塗りと描画",
         DepthShape = "測っていない標本の数と質の組か、測っていない大きさの深度の面",
         DeviceBehavior = "測っていない装置の振る舞いの旗",
+        DeviceLost = "失われた装置の、振る舞いを測っていない方法",
         DeviceType = "D3DDEVTYPE_HAL でない装置、または 0 番でないアダプター",
         DrawPrimitiveKind = "点と線と、使われない形の DrawPrimitive",
         DrawState = "画素を測っていない組の描画の状態の DrawPrimitive",

@@ -1,6 +1,6 @@
 //! BeginDeferWindowPos の束: ハンドルごとに覚えた置き場所。`E` は覚える一つの置き場所。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 

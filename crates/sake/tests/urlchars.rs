@@ -3,7 +3,7 @@
 
 #[cfg(test)]
 mod shape {
-    use std::collections::{BTreeMap, BTreeSet};
+    use sake_ordered::{BTreeMap, BTreeSet};
 
     use sake_testkit::URLCHARSW_GOLDEN;
 

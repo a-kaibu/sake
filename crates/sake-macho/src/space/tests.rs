@@ -47,6 +47,7 @@ struct Memory {
     pages: BTreeMap<u64, Page>,
     started: bool,
     header: bool,
+    sealed: Option<(u64, u64)>,
 }
 
 /// `number` 枚目の頁の位置。
@@ -81,7 +82,6 @@ fn up(at: u64) -> u64 {
 /// 列を置いたメモリ。
 fn model(segments: &[Fields], slice: &Slice, slide: u64, entry: u64) -> Result<Memory, Fault> {
     let mut memory = Memory::default();
-    let mut read_only = false;
     for segment in segments {
         let in_file = segment.offset.checked_add(segment.bytes).is_some_and(|end| end <= slice.size);
         let at = slice.at.checked_add(segment.offset).ok_or(Fault::Segment)?;
@@ -96,14 +96,14 @@ fn model(segments: &[Fields], slice: &Slice, slide: u64, entry: u64) -> Result<M
             }
             memory.lowest = lowest;
         } else if segment.size != 0 {
-            if segment.flags & 0x10 != 0 {
-                if read_only {
-                    return Err(Fault::Segment);
-                }
-                read_only = true;
-            }
             let end = start.wrapping_add(segment.size);
             let (first, after) = (down(start), up(end));
+            if segment.flags & 0x10 != 0 {
+                if memory.sealed.is_some() {
+                    return Err(Fault::Segment);
+                }
+                memory.sealed = Some((first, after.max(first)));
+            }
             let size = after.checked_sub(first).ok_or(Fault::Space)?;
             if size != 0 {
                 let filled = up(at.saturating_add(segment.bytes)).saturating_sub(at);
@@ -140,7 +140,7 @@ fn placed(file: &[u8], segments: &[Fields], slice: Slice, slide: u64, entry: u64
     for body in &bodies {
         space.segment(body)?;
     }
-    let mut memory = Memory { lowest: space.lowest, pages: BTreeMap::new(), started: space.started, header: space.header };
+    let mut memory = Memory { lowest: space.lowest, pages: BTreeMap::new(), started: space.started, header: space.header, sealed: space.sealed };
     for region in &space.regions {
         // (内容は、ファイルの中の位置で比べる)
         let from = (!region.bytes.is_empty()).then(|| u64::try_from(region.bytes.as_ptr().addr().saturating_sub(file.as_ptr().addr())).unwrap());
