@@ -9,7 +9,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Change, FoldedPath, HostPath, Relocate, Relocation, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
-use crate::svc::files::{Share, Span, Usage};
+use crate::svc::files::{Access, Opening, Share, Span, Usage};
 use crate::svc::stamps::Entry;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -18,7 +18,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::{Kernel32, notify};
-use crate::win::kernel32::folders::{Chars, Named, read_path_in};
+use crate::win::kernel32::folders::{Chars, NAME_ONLY, Named, read_path_in};
+use crate::win::kernel32::open::obstacle_error;
 use crate::win::kernel32::look::{Kind, kind_of, length_of};
 use crate::win::kernel32::mapping::{USER_MAPPED_FILE, follow_move, held, held_below};
 use crate::win::kernel32::path::Ending;
@@ -229,8 +230,8 @@ fn move_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Res
 fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
     let files = &ctx.core().files;
-    if files.shares(folded_from).iter().any(|share| !share.delete) {
-        return ctx.fail(WinError::SHARING_VIOLATION, FALSE);
+    if let Some(obstacle) = files.obstacle(folded_from, NAME_ONLY) {
+        return ctx.fail(obstacle_error(obstacle), FALSE);
     }
     // 中のファイルを開いていれば、FILE_SHARE_DELETE でも移さない (move.dir_open_inside・move.dir_open_inside_shared_delete)。
     if files.held_below(folded_from) {
@@ -244,7 +245,7 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
     }
     if replace && folded_from != folded_to {
         // FILE_SHARE_DELETE で開いていても置き換えない (guest/movecopy.golden の ex.replace_open_target_shared_delete)。
-        if !files.shares(folded_to).is_empty() {
+        if files.held_at(folded_to) {
             return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
         if files.in_table(folded_to) {
@@ -308,9 +309,9 @@ fn copy_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, (from, to, fail): (Va, Va, Bool3
 }
 
 /// CopyFileA が元を開くときに許す共有 (書いている他のハンドルがあっても読む、guest/movecopy.golden の copy.open_source_read_share)。
-const SOURCE_SHARE: Share = Share { read: true, write: true, delete: false };
+const SOURCE: Opening = Opening { access: Access::READ, share: Share { read: true, write: true, delete: false }, vanishes: false };
 /// CopyFileA が先を開くときに許す共有 (読んでいる他のハンドルがあっても書く、copy.open_target_shared)。
-const TARGET_SHARE: Share = Share { read: true, write: true, delete: false };
+const TARGET: Opening = Opening { access: Access::WRITE, share: Share { read: true, write: true, delete: false }, vanishes: false };
 
 /// 道筋 `pair.from` のファイルの中身を `pair.to` へ写す (`fail` なら先が在れば写さない)。
 ///
@@ -327,8 +328,8 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);
     }
     let files = &ctx.core().files;
-    if files.conflicts(folded_from, true, false, SOURCE_SHARE) || files.conflicts(folded_to, false, true, TARGET_SHARE) {
-        return ctx.fail(WinError::SHARING_VIOLATION, FALSE);
+    if let Some(obstacle) = files.obstacle(folded_from, SOURCE).or_else(|| files.obstacle(folded_to, TARGET)) {
+        return ctx.fail(obstacle_error(obstacle), FALSE);
     }
     let (source, target) = (files.marks(folded_from), files.marks(folded_to));
     // 読み取り専用・隠し・システムのファイルへは写さない (attr.readonly.copy_onto・target.copy_onto_hidden・target.copy_onto_system)。

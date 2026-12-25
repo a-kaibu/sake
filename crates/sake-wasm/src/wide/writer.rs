@@ -83,6 +83,10 @@ impl<M: Target> Stack for Writer<'_, M> {
     fn op(&mut self, instruction: Instruction<'static>) {
         Writer::op(self, instruction);
     }
+
+    fn depth(&self) -> u32 {
+        self.code.depth()
+    }
 }
 
 impl<M: Target> Writer<'_, M> {

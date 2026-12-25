@@ -75,7 +75,7 @@ struct Process<R> {
 /// - 変える: executor, files, host
 #[flux_rs::spec(fn<H, X, S>(&mut H, &mut X, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
 pub fn run<H: Clock + Console + Control, X: WideExecutor<Cpu, Exit = Exit>, S: Store>(host: &mut H, executor: &mut X, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
-    let mut process = match load(host, executor.start(), exe, contents, options) {
+    let mut process = match load(host, files, executor.start(), exe, contents, options) {
         Ok(process) => process,
         Err(end) => return Outcome { end, steps: 0 },
     };
@@ -107,8 +107,16 @@ fn start(registers: Registers, entry: u64, pointer: u64) -> Cpu {
 }
 
 /// 実行ファイルを置き、最初のスレッドを実行待ちにする。
-#[flux_rs::spec(fn<H, R>(&mut H, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
-fn load<H: Control, R: Region>(host: &mut H, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
+///
+/// # 契約
+/// - 拒む: macOS が始めない実行ファイル、動的リンカの要る実行ファイル、大きすぎる引数、kome の失敗と資源の上限なら `End`
+/// - 後: セグメントと始めのスタックを置き、入口から始まるスレッドを持つプロセス
+/// - 変える: host, files
+/// - 失敗: 変えうる host, files — 実行の識別を取った後で止まる
+///
+/// 篩型で絞らない: ずらす量はどの値でも (置けなければ kome が拒む)
+#[flux_rs::spec(fn<H, R, S>(&mut H, &mut Files<S>, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
+fn load<H: Control, R: Region, S: Store>(host: &mut H, files: &mut Files<S>, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
     let image = sake_macho::load(exe, options.slide).map_err(|refusal| match refusal {
         Refusal::Killed(_) => End::Signaled(Signal::Kill),
         Refusal::NotExecutable | Refusal::OtherProcessor | Refusal::BadTable => End::Refused(refusal),
@@ -125,7 +133,7 @@ fn load<H: Control, R: Region>(host: &mut H, region: R, exe: &[u8], contents: Co
     let (top, taken) = image.stack.map_or((STACK_TOP, Some(whole)), |top| (top, None));
     let stack = stack::initial(top, taken, contents).ok_or(End::ArgumentsTooLong)?;
     // 引数を置けないか、正準でない番地から始まるプログラムは、始まる前に終わらせられる。
-    if !canonical(image.entry) || memory.copy_out(stack.pointer, &stack.bytes)? < stack.bytes.len() {
+    if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
         return Err(End::Signaled(Signal::Kill));
     }
     let thread = memory.space.thread()?;
@@ -166,7 +174,7 @@ impl<R: Region> Process<R> {
                 }
             }
             Exit::Fault(at) => {
-                match self.memory().touch(at.addr.get(), wanted(at.access))? {
+                match self.memory().touch(files, at.addr.get(), wanted(at.access))? {
                     None => return self.resume(),
                     Some(signal) => End::Signaled(signal),
                 }
@@ -182,6 +190,7 @@ impl<R: Region> Process<R> {
             Exit::Unsupported(unsupported) => return Err(End::Unsupported(Unsupported::Instruction(unsupported))),
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
         };
+        self.memory().leave(files)?;
         self.spaces.of(self.process).finish()?;
         Ok(Some(end))
     }
