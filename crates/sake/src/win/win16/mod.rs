@@ -11,6 +11,7 @@
 //! | [`gate`] | 16 ビットの入口・割り込み・例外で止まった後の処理 |
 //! | [`kernel`] | KERNEL の関数 |
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -46,29 +47,38 @@ use crate::guest::Va;
 const ENTRY_SLOT: u16 = 4;
 
 /// 16 ビットのプログラムの状態 (32 ビットのプロセスなら空)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Win16 {
+    #[save(1)]
     system: Option<System>,
 }
 
 /// 16 ビットのプログラムから見たシステム。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct System {
     /// セレクターの表。
+    #[save(1)]
     selectors: Selectors,
     /// API の入口を並べたセグメント。
+    #[save(2)]
     gate: Selector,
     /// 入口の並び (位置は [`ENTRY_SLOT`] ごと)。
+    #[save(3)]
     entries: Vec<Entry>,
     /// タスク。
+    #[save(4)]
     tasks: BTreeMap<ThreadId, Task>,
     /// 32 ビットのハンドルの 16 ビットの番号。
+    #[save(5)]
     handles: Handles,
     /// プログラムが置いた割り込みの番地 (far)。
+    #[save(6)]
     vectors: BTreeMap<u8, u32>,
     /// 最初のタスクの自動データのセレクター (モジュールの実体の番号)。
+    #[save(7)]
     instance: u16,
     /// 大域ヒープ。
+    #[save(8)]
     global: heap::Global,
 }
 
@@ -92,19 +102,25 @@ impl Win16 {
 }
 
 /// 一つのタスク (一つのスレッド)。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Task {
     /// 16 ビットの CPU の状態。
+    #[save(1)]
     cpu: SegCpu,
     /// 16 ビットと 32 ビットの呼び合いの段 (後の段ほど内側)。
+    #[save(2)]
     levels: Vec<gate::Level>,
     /// 自動データのセレクター (実体の番号でもある)。
+    #[save(3)]
     data: u16,
     /// プログラムの前置き (PSP) のセレクター。
+    #[save(4)]
     psp: u16,
     /// 局所ヒープを作れる、自動データの中の範囲。
+    #[save(5)]
     heap: sake_win16::heap::Local,
     /// スタックの上と下 (自動データの中の位置)。
+    #[save(6)]
     stack: (u16, u16),
 }
 

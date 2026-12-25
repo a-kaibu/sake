@@ -3,6 +3,7 @@
 //! セレクターは、下の 2 ビットが特権の要求、次の 1 ビットが表の種類 (LDT は 1)、上の 13 ビットが表の中の位置である。
 //! メモリの塊は 64 KiB ごとに続きの位置のセレクターを持つので、プログラムは `__AHINCR` (8) を足して次の 64 KiB へ進める。
 
+use sake_save::Save;
 use core::num::NonZeroU32;
 
 /// 一つのセレクターで届く大きさ。塊はこの大きさごとに次のセレクターを持つ。
@@ -18,11 +19,13 @@ const CAPACITY: usize = 0x2000;
 const FIRST: usize = 4;
 
 /// メモリの塊の使い道。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Usage {
     /// 読んで実行できる。書けない。
+    #[save(1)]
     Code,
     /// 読み書きできる。実行できない。
+    #[save(2)]
     Data,
 }
 
@@ -68,18 +71,22 @@ impl Block {
 }
 
 /// 一つのセレクターが指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Descriptor {
     /// 位置 0 の番地。
+    #[save(1)]
     pub base: u32,
     /// 届く最後の位置。
+    #[save(2)]
     pub last: u32,
     /// 使い道。
+    #[save(3)]
     pub usage: Usage,
 }
 
 /// 表が配ったセレクター。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Selector(u16);
 
 impl Selector {
@@ -122,14 +129,17 @@ fn place_of(value: u16) -> Option<usize> {
 }
 
 /// 表の一つの欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Slot {
     /// 空き。
+    #[save(1)]
     Free,
     /// 塊の頭。
-    Head(Descriptor),
+    #[save(2)]
+    Head(#[save(1)] Descriptor),
     /// 前の欄と同じ塊の続き。
-    Rest(Descriptor),
+    #[save(3)]
+    Rest(#[save(1)] Descriptor),
 }
 
 /// 続きの空きが足りない。
@@ -141,8 +151,9 @@ pub struct Full;
 pub struct NotHead;
 
 /// セレクターの表。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Selectors {
+    #[save(1)]
     slots: Vec<Slot>,
 }
 

@@ -1,8 +1,9 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
-use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
+use super::{CharRange, FontFile, MachineFonts, OutlineUnits, Panose, ScanControl};
 use crate::bytecode::Ppem;
 use crate::cleartype::Dropout;
+use sake_save::{LoadError, read, read_with, write};
 
 /// msgothic.ttc を読む (`sake-ci fonts` が target/fonts に置く)。
 #[must_use]
@@ -181,4 +182,21 @@ fn the_last_character_comes_from_the_map_beyond_the_plane() {
     assert_eq!(super::char_range(written(0xFFFF), &map[2..]), written(0xFFFF));
     assert_eq!(super::char_range(written(0xFFFF), &[]), written(0xFFFF));
     assert_eq!(super::char_range(written(0xFFEE), &map[..1]), written(0xFFEE));
+}
+
+#[test]
+fn a_machine_font_is_saved_by_its_name() {
+    let font = FontFile { machine: Some("msgothic.ttc".to_owned()), ..gothic() };
+    let saved = write(&font);
+    assert!(saved.len() < 32, "{} バイト", saved.len());
+    assert_eq!(read::<FontFile>(&saved), Err(LoadError::Unlinked), "フォントを渡していない");
+    let other = FontFile { machine: Some("meiryo.ttc".to_owned()), ..gothic() };
+    assert_eq!(read_with::<FontFile>(&saved, &[&MachineFonts(vec![other.clone()])]), Err(LoadError::Unlinked), "その名前のフォントが無い");
+    assert!(read_with::<FontFile>(&saved, &[&MachineFonts(vec![other, font.clone()])]).is_ok_and(|back| back == font));
+}
+
+#[test]
+fn a_font_of_the_guest_is_saved_with_its_contents() {
+    let font = gothic();
+    assert!(read::<FontFile>(&write(&font)).is_ok_and(|back| back == font));
 }

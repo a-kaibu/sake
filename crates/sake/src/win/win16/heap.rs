@@ -1,5 +1,6 @@
 //! 大域ヒープ: 一つの塊が一つ (64 KiB を超えれば続き) のセグメント。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use core::num::NonZeroU32;
@@ -13,17 +14,22 @@ use crate::win::kernel32::vm::Origin;
 use crate::win::{Env, Windows, state};
 
 /// 塊。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Piece {
+    #[save(1)]
     pub(super) base: Va,
+    #[save(2)]
     pub(super) size: u32,
     /// 動かせる (ハンドルはセレクターの最下位を落とした値)。
+    #[save(3)]
     pub(super) movable: bool,
+    #[save(4)]
     pub(super) locks: u8,
 }
 
 /// 大域ヒープの塊 (鍵は頭のセレクター)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(super) struct Global(BTreeMap<u16, Piece>);
 
 impl Global {

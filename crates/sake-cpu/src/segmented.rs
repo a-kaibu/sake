@@ -13,6 +13,7 @@
 //! セレクターが指すもの (実モードなら値 × 16、16 ビットの Windows なら記述子の表) と、入出力の口の向こうは、
 //! [`World`] として外から渡す。
 
+use sake_save::Save;
 use crate::exec::Bus;
 use crate::inst::AddrSize;
 use crate::state::{Cpu, Width};
@@ -63,21 +64,27 @@ impl SegReg {
 }
 
 /// セグメントに許された使い方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Rights {
     /// 読め、`writable` なら書ける。実モードのセグメントは CS も含めて全てこの形 (読み書きできる) で持つ。
+    #[save(1)]
     Data {
         /// 書けるか。
+        #[save(1)]
         writable: bool,
         /// 下へ伸びる (上限より後ろが使える)。スタックのための形。
+        #[save(2)]
         down: bool,
     },
     /// コード。書けず、`readable` でなければ命令としてしか読めない。
+    #[save(2)]
     Code {
         /// 読めるか。
+        #[save(1)]
         readable: bool,
     },
     /// 使えない (保護モードの空のセレクターを入れた DS など)。どのアクセスも拒む。
+    #[save(3)]
     Unusable,
 }
 
@@ -93,17 +100,22 @@ pub enum Touch {
 }
 
 /// セグメントのレジスタの中身: セレクターと、読み込んだときに決まった基底・上限・権利。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Segment {
     /// セレクター。
+    #[save(1)]
     pub selector: u16,
     /// 線形番地の基底。
+    #[save(2)]
     pub base: u32,
     /// 使える最後の位置 (下へ伸びるセグメントでは、使えない最後の位置)。
+    #[save(3)]
     pub limit: u32,
     /// 既定の幅。CS では番地とオペランド、SS ではスタックの位置 (SP か ESP)、下へ伸びるセグメントでは上の端を決める。
+    #[save(4)]
     pub size: AddrSize,
     /// 使い方。
+    #[save(5)]
     pub rights: Rights,
 }
 
@@ -149,19 +161,25 @@ impl Segment {
 }
 
 /// 六つのセグメントのレジスタ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Segments {
     /// ES。
+    #[save(1)]
     pub es: Segment,
     /// CS。
+    #[save(2)]
     pub cs: Segment,
     /// SS。
+    #[save(3)]
     pub ss: Segment,
     /// DS。
+    #[save(4)]
     pub ds: Segment,
     /// FS。
+    #[save(5)]
     pub fs: Segment,
     /// GS。
+    #[save(6)]
     pub gs: Segment,
 }
 
@@ -209,14 +227,17 @@ impl Segments {
 }
 
 /// セグメントのある CPU の状態。EIP は CS の中の位置 (線形番地ではない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct SegCpu {
     /// 平らな実行器と共通の状態 (整数のレジスタ、x87、SSE)。FS・GS の基底とセレクターの欄は使わない。
+    #[save(1)]
     pub cpu: Cpu,
     /// セグメントのレジスタ。
+    #[save(2)]
     pub segments: Segments,
     /// 直前の命令が SS を書いたか、STI で割り込みを許した。次の一命令が終わるまで、外からの割り込みを届けない
     /// (SS と SP を続けて変える間に割り込みが入ると、スタックが壊れるため)。
+    #[save(3)]
     pub holds_interrupts: bool,
 }
 

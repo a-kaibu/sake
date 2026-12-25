@@ -3,21 +3,26 @@
 //! 引数は [`types`](crate::types) の表の種類の通りに狭め、形の変わる値を指す番地には写しを作る。どこを読み書きするかだけを答え、メモリには
 //! 触れない (読み書きは呼ぶ側が行う)。
 
+use sake_save::Save;
 use crate::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, narrow_word, widen_word};
 
 /// 写しの一つの長さの上限 (バイト)。写しは 32 ビットのスタックに置く。
 const MAX_COPY: usize = 0x1_0000;
 
 /// 形の変わる値の並びの写し。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Copy {
     /// 64 ビットの形の値がある番地。
+    #[save(1)]
     pub at: u32,
     /// 値の種類。
+    #[save(2)]
     pub kind: Kind,
     /// 数。
+    #[save(3)]
     pub count: usize,
     /// 関数の使い方。
+    #[save(4)]
     pub direction: Direction,
 }
 

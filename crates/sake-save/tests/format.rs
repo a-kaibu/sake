@@ -198,11 +198,11 @@ fn a_row_of_a_table_is_found_in_the_readers_table() {
     // 入れ物の中の値にも、同じ表が届く。
     let state = write(&(BTreeMap::from([(1u32, vec![Some(first)])]), [second]));
     let [_, moved, kept] = &NEW;
-    let loaded = read_with::<(BTreeMap<u32, Vec<Option<&'static Row>>>, [&'static Row; 1])>(&state, &Table(&NEW));
+    let loaded = read_with::<(BTreeMap<u32, Vec<Option<&'static Row>>>, [&'static Row; 1])>(&state, &[&Table(&NEW)]);
     let Ok((map, [last])) = loaded else { panic!("{loaded:?}") };
     assert!(map.get(&1).is_some_and(|rows| matches!(rows[..], [Some(row)] if core::ptr::eq(row, kept))));
     assert!(core::ptr::eq(last, moved));
-    assert_eq!(read_with::<&'static Row>(&write(&second), &Table(&OLD[..1])), Err(LoadError::Newer), "表に無い行");
+    assert_eq!(read_with::<&'static Row>(&write(&second), &[&Table(&OLD[..1])]), Err(LoadError::Newer), "表に無い行");
     assert_eq!(read::<&'static Row>(&write(&second)), Err(LoadError::Unlinked), "表を渡していない");
 }
 

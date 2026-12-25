@@ -4,6 +4,7 @@
 //! 32 ビットの関数が受け取る形へ、その答えを 64 ビットの形へ写す。写すと値が変わるもの (32 ビットに収まらない番地など) は
 //! [`Lost`] で断り、切り詰めた値は渡さない。
 
+use sake_save::{Input, LoadError, Save, Writer};
 use core::str::Split;
 
 /// 表。関数の行は「DLL、名前」の順、その後ろに構造体の行が名前の順に並ぶ。
@@ -12,13 +13,16 @@ const TABLE: &str = include_str!("types/win32.tsv");
 const SAKE: &str = include_str!("types/sake.tsv");
 
 /// 番地の先を、関数がどう使うか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Direction {
     /// 読むだけ。
+    #[save(1)]
     Read,
     /// 書くだけ。
+    #[save(2)]
     Write,
     /// 読んで書くか、分からない。
+    #[save(3)]
     Both,
 }
 
@@ -165,7 +169,54 @@ fn row(table: &'static str, kind: &str, key: &str) -> Option<Split<'static, char
     None
 }
 
+/// 種類の字句で書く。名前は、読む側の表の中の同じ字句を指す。
+impl Save for Kind {
+    fn save(&self, out: &mut Writer) {
+        self.code().save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<Kind, LoadError> {
+        let code = String::load(input)?;
+        let kind = if let Some(to) = code.strip_prefix('*') {
+            in_table(to).map(Kind::To)
+        } else if let Some(name) = code.strip_prefix('=') {
+            in_table(name).map(Kind::Struct)
+        } else if let Some(bytes) = code.strip_prefix('b') {
+            bytes.parse().ok().map(Kind::Same)
+        } else {
+            in_table(&code).and_then(Kind::parse)
+        };
+        kind.ok_or(LoadError::Newer)
+    }
+}
+
+/// 表の中の、`text` と同じ字句。
+fn in_table(text: &str) -> Option<&'static str> {
+    [TABLE, SAKE].into_iter().find_map(|table| table.get(table.find(text)?..)?.get(..text.len()))
+}
+
 impl Kind {
+    /// [`Kind::parse`] が読む字句。
+    ///
+    /// # 契約
+    /// - 後: 読むと同じ種類になる字句 @test(sake-win64::types tests::every_kind_comes_back_from_a_save)
+    fn code(self) -> String {
+        match self {
+            Self::Same(bytes) => format!("b{bytes}"),
+            Self::OwnSize => "s".to_owned(),
+            Self::Handle => "H".to_owned(),
+            Self::Pointer => "p".to_owned(),
+            Self::Opaque => "v".to_owned(),
+            Self::Function => "c".to_owned(),
+            Self::Interface => "I".to_owned(),
+            Self::Signed => "z".to_owned(),
+            Self::Unsigned => "Z".to_owned(),
+            Self::Union => "u".to_owned(),
+            Self::Struct(name) => format!("={name}"),
+            Self::To(to) => format!("*{to}"),
+        }
+    }
+
     /// 種類の字句 `code`。
     ///
     /// # 契約

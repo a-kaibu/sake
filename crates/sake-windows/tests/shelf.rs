@@ -66,10 +66,10 @@ fn every_interface_is_found_where_the_lists_put_it() {
 fn every_api_and_interface_comes_back_from_a_save() {
     for &dll in Dll::ALL {
         for api in every_api(dll) {
-            assert!(read_with::<&'static Api>(&write(&api), &SHELF).is_ok_and(|back| core::ptr::eq(back, api)), "{}", api.name);
+            assert!(read_with::<&'static Api>(&write(&api), &[&SHELF]).is_ok_and(|back| core::ptr::eq(back, api)), "{}", api.name);
         }
         for &interface in SHELF.interfaces(dll) {
-            assert_eq!(read_with::<&'static Interface>(&write(&interface), &SHELF), Ok(interface), "{}", interface.name);
+            assert_eq!(read_with::<&'static Interface>(&write(&interface), &[&SHELF]), Ok(interface), "{}", interface.name);
         }
     }
 }
@@ -79,10 +79,10 @@ fn every_api_and_interface_comes_back_from_a_save() {
 fn an_api_is_written_by_its_names() {
     let api = SHELF.find(Dll::Avrt, "AvSetMmThreadCharacteristicsA");
     let bytes = b"sake\x01\x01\x04avrt\x02\x1dAvSetMmThreadCharacteristicsA";
-    assert_eq!(read_with::<Option<&'static Api>>(&write(&api), &SHELF), Ok(api));
+    assert_eq!(read_with::<Option<&'static Api>>(&write(&api), &[&SHELF]), Ok(api));
     assert_eq!(api.map(|api| write(&api)).as_deref(), Some(&bytes[..]));
-    assert_eq!(read_with::<&'static Api>(bytes, &Shelf::BASE), Err(LoadError::Newer), "葉の DLL を入れていないビルド");
-    assert_eq!(read_with::<&'static Api>(bytes, &()), Err(LoadError::Unlinked), "一覧を渡していない");
+    assert_eq!(read_with::<&'static Api>(bytes, &[&Shelf::BASE]), Err(LoadError::Newer), "葉の DLL を入れていないビルド");
+    assert_eq!(read_with::<&'static Api>(bytes, &[]), Err(LoadError::Unlinked), "一覧を渡していない");
 }
 
 #[test]

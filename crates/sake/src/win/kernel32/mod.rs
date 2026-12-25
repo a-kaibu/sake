@@ -105,103 +105,150 @@ mod zone;
 pub mod codepage;
 pub(super) mod seh;
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use crate::win::handles::Handle;
 
 /// kernel32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Kernel32 {
     /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
+    #[save(1)]
     pub(in crate::win) allocations: BTreeMap<u32, vm::Allocation>,
     /// 確定したページの、kome の権限で表せない印 (実行だけの権限・留めたページ)。
+    #[save(2)]
     pub(in crate::win) page_marks: vm::pagemarks::Marks,
+    #[save(3)]
     pub(in crate::win) std_handles: [Handle; 3],
     /// 実行ファイルの manifest の求めるコモンコントロール (初めて問われるまで `None`)。
+    #[save(4)]
     pub(in crate::win) common_controls: Option<manifest::CommonControls>,
     /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
+    #[save(5)]
     pub(in crate::win) sorting: compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
+    #[save(6)]
     pub(in crate::win) current_dir: crate::host::HostPath,
     /// プロセスの、覚えて答えるだけの設定 (エラーモード・優先度の種類)。
+    #[save(7)]
     pub(in crate::win) settings: settings::Settings,
     /// ファイルの検索のハンドル。
+    #[save(8)]
     pub(in crate::win) finds: find::Finds,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
+    #[save(9)]
     pub(in crate::win) sections: BTreeMap<u32, sync::Section>,
     /// 待たせたセクションの記録の置き場の使い方。
+    #[save(10)]
     pub(in crate::win) section_records: sync::Records,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
+    #[save(11)]
     pub(in crate::win) parking: park::Parking,
     /// パイプ (システム全体)。
+    #[save(12)]
     pub(in crate::win) pipes: pipe::Pipes,
     /// NUL の装置を指す標準入力の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
+    #[save(13)]
     pub(in crate::win) null_position: u64,
     /// ファイルの範囲の錠が外れるのを待つスレッドの列。
+    #[save(14)]
     pub(in crate::win) lock_waits: lockex::LockWaits,
     /// イベントと mutex の名前空間とハンドルの数。
+    #[save(15)]
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
+    #[save(16)]
     pub(in crate::win) mutexes: mutex::Mutexes,
     /// 待機可能タイマ。
+    #[save(17)]
     pub(in crate::win) waitables: waitable::Waitables,
     /// WaitForMultipleObjects で待っているスレッドの続き。
+    #[save(18)]
     pub(in crate::win) many_waits: BTreeMap<kome::ThreadId, waitmany::ManyWait>,
     /// 完了ポート。
+    #[save(19)]
     pub(in crate::win) ports: ports::Ports,
     /// 進んでいる位置を渡す読み書き (kome の要求から)。
+    #[save(20)]
     pub(in crate::win) overlaps: BTreeMap<kome::IoId, overlapped::Overlap>,
     /// 写像 (CreateFileMappingA)。
+    #[save(21)]
     pub(in crate::win) mappings: mapping::Mappings,
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
+    #[save(22)]
     pub(in crate::win) snapshots: toolhelp::Snapshots,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
+    #[save(23)]
     pub(in crate::win) table_modules: dynamic::TableModules,
     /// 途中の、実行中のゲストの DLL の読み込みと解放。
+    #[save(24)]
     pub(in crate::win) loader: dynamic::Loader,
     /// `TlsAlloc` の番号。
+    #[save(25)]
     pub(in crate::win) slots: slots::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
+    #[save(26)]
     pub(in crate::win) fls: fls::Fls,
     /// ファイバー。
+    #[save(27)]
     pub(in crate::win) fibers: fiber::Fibers,
     /// FormatMessage が一度引いた、Windows に資源の無い言語。
+    #[save(28)]
     pub(in crate::win) missing_languages: message::MissingLanguages,
     /// LocaleNameToLCID が正しいと答えた、番号の無い地域の名前。
+    #[save(29)]
     pub(in crate::win) accepted_names: localeid::Accepted,
     /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
+    #[save(30)]
     pub(in crate::win) eras_read: bool,
     /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
+    #[save(31)]
     pub(in crate::win) zones_used: bool,
     /// GetTimeZoneInformationForYear が最後に読んだ地域の鍵の名前 (同じ地域は読み直さない)。
+    #[save(32)]
     pub(in crate::win) last_zone: Option<String>,
     /// 実行ファイルのパスとコマンド行。
+    #[save(33)]
     pub(in crate::win) process_text: process::Process,
     /// 受け取るファイルの名前のコードページの種類。
+    #[save(34)]
     pub(in crate::win) name_kind: names::NameKind,
     /// 環境変数。
+    #[save(35)]
     pub(in crate::win) environment: environ::Environment,
     /// コンソールの制御の知らせと、付いているコンソール。
+    #[save(36)]
     pub(in crate::win) console: console::Console,
     /// 全てのプロセスの使うコンソール。
+    #[save(37)]
     pub(in crate::win) consoles: console::Consoles,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
+    #[save(38)]
     pub(in crate::win) top_filter: u32,
     /// ベクタ化された例外のハンドラと続ける時のハンドラ。
+    #[save(39)]
     pub(in crate::win) vectored: seh::vectored::Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
+    #[save(40)]
     pub(in crate::win) heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
+    #[save(41)]
     pub(in crate::win) globals: global::Globals,
     /// グローバルのアトムの表。
+    #[save(42)]
     pub(in crate::win) atoms: atoms::Atoms,
     /// プロセスのアトムの表。
+    #[save(43)]
     pub(in crate::win) local_atoms: atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
+    #[save(44)]
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
     /// 中身を読んでいるファイルの写像 (kome の要求から)。
+    #[save(45)]
     pub(in crate::win) section_reads: mapping::SectionReads,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
+    #[save(46)]
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
 }
 

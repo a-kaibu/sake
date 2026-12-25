@@ -4,44 +4,13 @@
 //! (`shared`) のどちらかに書く。
 
 use core::any::Any;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use kome::ProcessId;
 
 use sake::win::api::Dll;
-use sake::win::leaf::{Leaf, Leaves, Lender, Shelf};
-use sake_save::{Input, LoadError, Save, Writer};
-
-/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にする。
-macro_rules! by_name {
-    ($states:ident { $($dll:ident = $at:ident;)* }) => {
-        impl Save for $states {
-            fn save(&self, out: &mut Writer) {
-                $(
-                    out.chunk(|out| Dll::$dll.save(out));
-                    out.chunk(|out| Save::save(&self.$at, out));
-                )*
-            }
-
-            fn load(mut input: Input<'_>) -> Result<$states, LoadError> {
-                let mut states = $states::default();
-                let mut read = BTreeSet::new();
-                while let Some(name) = input.take()? {
-                    let dll = Dll::load(name)?;
-                    let state = input.take()?.ok_or(LoadError::Malformed)?;
-                    if !read.insert(dll) {
-                        return Err(LoadError::Malformed);
-                    }
-                    match dll {
-                        $(Dll::$dll => states.$at = Save::load(state)?,)*
-                        _ => return Err(LoadError::Newer),
-                    }
-                }
-                Ok(states)
-            }
-        }
-    };
-}
+use sake::win::leaf::{Leaf, Leaves, Lender, Shelf, by_name};
+use sake_save::Save;
 
 /// 一覧の一行は `名前 = 欄: モジュール;`。モジュールは、葉の DLL の定め ([`sake::win::leaf::leaf`]) の作る `LEAF` と `State` を持つ。`borrowing` は、他の葉の DLL の状態で動く DLL。
 macro_rules! leaves {
@@ -228,8 +197,8 @@ mod tests {
     #[test]
     fn every_dll_comes_back() {
         let saved = write(&Own::default());
-        assert_eq!(read_with::<Own>(&saved, &SHELF).map(|back| write(&back)), Ok(saved));
+        assert_eq!(read_with::<Own>(&saved, &[&SHELF]).map(|back| write(&back)), Ok(saved));
         let saved = write(&All::default());
-        assert_eq!(read_with::<All>(&saved, &SHELF).map(|back| write(&back)), Ok(saved));
+        assert_eq!(read_with::<All>(&saved, &[&SHELF]).map(|back| write(&back)), Ok(saved));
     }
 }

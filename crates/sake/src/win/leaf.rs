@@ -637,3 +637,54 @@ macro_rules! leaf {
     (@reads $reads:expr) => { Some($reads) };
 }
 pub use leaf;
+
+/// 状態の集まりを、DLL の名前と状態の二つの区切りを並べて書く。保存に無い DLL (後の版で足したもの) は初めの状態にする。
+#[doc(hidden)]
+#[macro_export]
+macro_rules! by_name {
+    ($states:ident { $($dll:ident = $at:ident;)* }) => {
+        impl sake_save::Save for $states {
+            fn save(&self, out: &mut sake_save::Writer) {
+                $(
+                    out.chunk(|out| sake_save::Save::save(&$crate::win::api::Dll::$dll, out));
+                    out.chunk(|out| sake_save::Save::save(&self.$at, out));
+                )*
+            }
+
+            fn load(mut input: sake_save::Input<'_>) -> Result<$states, sake_save::LoadError> {
+                let mut states = $states::default();
+                let mut read = std::collections::BTreeSet::new();
+                while let Some(name) = input.take()? {
+                    let dll = <$crate::win::api::Dll as sake_save::Save>::load(name)?;
+                    let state = input.take()?.ok_or(sake_save::LoadError::Malformed)?;
+                    if !read.insert(dll) {
+                        return Err(sake_save::LoadError::Malformed);
+                    }
+                    match dll {
+                        $($crate::win::api::Dll::$dll => states.$at = sake_save::Save::load(state)?,)*
+                        _ => return Err(sake_save::LoadError::Newer),
+                    }
+                }
+                Ok(states)
+            }
+        }
+    };
+}
+pub use by_name;
+
+/// 表の行 `$row` を、モジュールと関数の名前で書く。中身は、読む側の表から `$find` で引き直す。
+macro_rules! by_row {
+    ($row:ty, $find:path) => {
+        impl sake_save::Save for $row {
+            fn save(&self, out: &mut sake_save::Writer) {
+                sake_save::Save::save(&(String::from(self.module), String::from(self.name)), out);
+            }
+
+            fn load(input: sake_save::Input<'_>) -> Result<$row, sake_save::LoadError> {
+                let (module, name) = <(String, String) as sake_save::Save>::load(input)?;
+                $find(&module, &name).ok_or(sake_save::LoadError::Newer)
+            }
+        }
+    };
+}
+pub(in crate::win) use by_row;

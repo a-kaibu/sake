@@ -12,6 +12,7 @@ description = "x86-64 (64 ビットモード) の命令の意味定義と参照�
 flux-rs.workspace = true
 sake-cpu.workspace = true
 sake-isa.workspace = true
+sake-save.workspace = true
 
 [lints]
 workspace = true

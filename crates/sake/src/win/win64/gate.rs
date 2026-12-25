@@ -1,5 +1,6 @@
 //! x64 の入口・例外で止まった後の処理と、32 ビットの関数の呼び出し。
 
+use sake_save::Save;
 use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
 use sake_win64::call::{self, Arg, Copy};
@@ -22,36 +23,47 @@ use crate::win::{Env, Frame, GateTarget, TEB_LAST_ERROR, Windows, access_violati
 const STACK_ARGS: u64 = 40;
 
 /// 呼び合いの段。一つの段は、内側の関数が戻るまで外側の状態を持つ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Level {
     /// 32 ビットの関数の中。`esp` は呼ぶ前の 32 ビットのスタック。
+    #[save(1)]
     Flat {
         /// 戻ったときの続き。
+        #[save(1)]
         after: After,
         /// 呼ぶ前の 32 ビットのスタック。
+        #[save(2)]
         esp: u32,
     },
     /// 32 ビットの関数が呼んだ x64 の手続きの中。戻るまで、外側の x64 のコードの止まった所を持つ。
+    #[save(2)]
     Called {
         /// 止まった番地。
+        #[save(1)]
         rip: u64,
         /// 止まったときのスタック。
+        #[save(2)]
         rsp: u64,
     },
     /// 例外か終わり。x64 のコードへは戻らない。
+    #[save(3)]
     Leaving,
 }
 
 /// 32 ビットの関数が戻ったときの続き。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum After {
     /// スレッドの初めの、32 ビットの仕事が済んだ。
+    #[save(1)]
     Start,
     /// API が戻った。答えと写しを広げて返す。
+    #[save(2)]
     Api {
         /// 関数。
+        #[save(1)]
         wide: Box<Wide>,
         /// 写しと、その 32 ビットのスタックでの番地。
+        #[save(2)]
         copies: Vec<(Copy, Va)>,
     },
 }

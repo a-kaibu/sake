@@ -4,7 +4,7 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
-use sake_save::Save;
+use sake_save::{Input, LoadError, Save, Writer, variant};
 use super::bytecode::{Machine, Ppem, Program};
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
@@ -39,151 +39,108 @@ pub struct CharRange {
 }
 
 /// GetOutlineTextMetricsA の寸法の欄 (em の単位のまま)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OutlineUnits {
     /// OS/2 の PANOSE の 10 バイト。
-    #[save(1)]
     pub panose: [u8; 10],
     /// OS/2 の fsType。
-    #[save(2)]
     pub embedding: u16,
     /// OS/2 の fsSelection。
-    #[save(3)]
     pub selection: u16,
     /// hhea の caretSlopeRise・caretSlopeRun。
-    #[save(4)]
     pub slope: [i16; 2],
     /// post の italicAngle (16.16 の度)。
-    #[save(5)]
     pub italic_angle: u32,
     /// OS/2 の sTypoAscender・sTypoDescender・sTypoLineGap。
-    #[save(6)]
     pub typo: [i16; 3],
     /// head の xMin・yMin・xMax・yMax。
-    #[save(7)]
     pub bounds: [i16; 4],
     /// hhea の ascender・descender・lineGap。
-    #[save(8)]
     pub mac: [i16; 3],
     /// head の lowestRecPPEM。
-    #[save(9)]
     pub lowest_ppem: u16,
     /// OS/2 の下付き (大きさの x・y、ずれの x・y)。
-    #[save(10)]
     pub subscript: [i16; 4],
     /// OS/2 の上付き (大きさの x・y、ずれの x・y)。
-    #[save(11)]
     pub superscript: [i16; 4],
     /// OS/2 の取り消し線の太さと位置。
-    #[save(12)]
     pub strikeout: [i16; 2],
     /// post の下線の位置と太さ。
-    #[save(13)]
     pub underline: [i16; 2],
 }
 
 /// 名前表の (3, 1) の綴り一つ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spelling {
     /// 言語。
-    #[save(1)]
     pub language: u16,
     /// 名前の番号 (1 はファミリ、2 は形、3 は識別、4 は全体)。
-    #[save(2)]
     pub id: u16,
     /// 綴り。
-    #[save(3)]
     pub units: Vec<u16>,
 }
 
 /// 一つの面。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Face {
     /// 名前 1 (ファミリ) の (3, 1) の全ての言語の綴り (名前表の順、重なりは一つ)。
-    #[save(1)]
     pub names: Vec<Vec<u16>>,
     /// 英語 (0x409) の名前 1。無ければ空。
-    #[save(2)]
     pub english: Vec<u16>,
     /// 日本語 (0x411) の名前 1。無ければ英語と同じ。
-    #[save(3)]
     pub japanese: Vec<u16>,
     /// 文字の対応 (Unicode の符号位置からグリフの番号、符号位置の順)。
-    #[save(4)]
     pub cmap: Vec<(u32, u16)>,
     /// em の単位 (head の unitsPerEm)。
-    #[save(5)]
     pub upm: u16,
     /// 行の高さ (OS/2 の usWinAscent + usWinDescent)。
-    #[save(6)]
     pub win_line: u32,
     /// 行の上の高さ (OS/2 の usWinAscent)。
-    #[save(7)]
     pub win_ascent: u16,
     /// 平均の幅 (OS/2 の xAvgCharWidth)。
-    #[save(8)]
     pub average_width: i16,
     /// 全てのグリフの外枠の幅 (head の xMax - xMin)。
-    #[save(9)]
     pub box_width: i32,
     /// 太さ (OS/2 の usWeightClass)。
-    #[save(10)]
     pub weight: u16,
     /// PANOSE の bFamilyType と bSerifStyle。
-    #[save(11)]
     pub panose: Panose,
     /// 等幅 (post の isFixedPitch が 0 でない) か。
-    #[save(12)]
     pub fixed_pitch: bool,
     /// 文字の範囲 ([`char_range`])。
-    #[save(13)]
     pub char_range: CharRange,
     /// hhea の minLeftSideBearing。
-    #[save(14)]
     pub left_bearing: i16,
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
-    #[save(15)]
     pub advances: Vec<u16>,
     /// グリフの数 (maxp の numGlyphs)。
-    #[save(16)]
     pub glyph_count: u16,
     /// 埋め込みビットマップの表 ([`FontFile::strikes`]) の添字。無い面は `None`。
-    #[save(17)]
     pub bitmaps: Option<usize>,
     /// GetOutlineTextMetricsA の寸法の欄。
-    #[save(18)]
     pub outline: OutlineUnits,
     /// 名前表の (3, 1) の番号 1 から 4 の綴り。
-    #[save(19)]
     pub spellings: Vec<Spelling>,
     /// 目録の位置 (ファイルの頭から)。
-    #[save(20)]
     pub directory: usize,
     /// グリフの位置の表 (loca) が 4 バイトの形 (head の indexToLocFormat が 1) か。
-    #[save(21)]
     pub long_offsets: bool,
     /// 大きさごとの描き方 (gasp の (rangeMaxPPEM, rangeGaspBehavior)、表の順)。無ければ空。
-    #[save(22)]
     pub behaviors: Vec<(u16, u16)>,
     /// 埋め込みのビットマップの em の画素の数 (EBLC の ppemY)。無ければ空。
-    #[save(23)]
     pub strikes: Vec<u8>,
     /// 送り幅が大きさに比例し始める大きさの表 (LTSH) の、ファイルの頭からの位置。無い面は `None`。
-    #[save(24)]
     pub linear: Option<usize>,
     /// 細い所の標本の補い方の決まり (prep の頭)。測った形の prep でなければ `None`。
-    #[save(25)]
     pub scan_control: Option<ScanControl>,
 }
 
 /// 大きさごとの標本の補い方の決まり: prep の頭の命令が SCANCTRL と SCANTYPE に渡す値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScanControl {
     /// 補う大きさの上限 (em の画素の数)。
-    #[save(1)]
     filled: u16,
     /// そのうち、輪郭の先端も補う (SCANTYPE 0) 大きさの上限。
-    #[save(2)]
     stubs: u16,
 }
 
@@ -373,20 +330,42 @@ struct Written<'a> {
 }
 
 /// 一つのフォントのファイル: 中身と面。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFile {
     /// 機械のフォントなら、ファイルの名前。ゲストが渡した中身なら無い。
-    #[save(1)]
     pub machine: Option<String>,
     /// 面 (TTC の目録の順)。
-    #[save(2)]
     pub faces: Vec<Face>,
     /// 埋め込みビットマップの表 (同じ表を指す面は一つを分け合う)。
-    #[save(3)]
     pub strikes: Vec<Strikes>,
     /// 中身 (グリフの輪郭は使うときに読む)。
-    #[save(4)]
     pub bytes: Rc<[u8]>,
+}
+
+/// 実行に添えた機械のフォント。状態ではないので、保存には入れず、読む側が渡す ([`sake_save::read_with`])。
+#[derive(Debug, Default)]
+pub struct MachineFonts(pub Vec<FontFile>);
+
+/// 機械のフォントは名前で、ゲストが渡したものは中身で書く。面は中身から読み直す。
+impl Save for FontFile {
+    fn save(&self, out: &mut Writer) {
+        match &self.machine {
+            Some(name) => out.variant(1, |out| name.save(out)),
+            None => out.variant(2, |out| self.bytes.save(out)),
+        }
+    }
+
+    fn load(input: Input<'_>) -> Result<FontFile, LoadError> {
+        match variant(input)? {
+            (1, input) => {
+                let name = String::load(input)?;
+                let MachineFonts(fonts) = input.tables()?;
+                fonts.iter().find(|font| font.machine.as_ref() == Some(&name)).cloned().ok_or(LoadError::Unlinked)
+            }
+            (2, input) => FontFile::parse(input.bytes()).ok_or(LoadError::Malformed),
+            _ => Err(LoadError::Newer),
+        }
+    }
 }
 
 /// 横に書く字の形も幅も、頼まれなければ替えない特徴 (GSUB・GPOS の FeatureTag)。

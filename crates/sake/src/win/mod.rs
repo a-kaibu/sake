@@ -133,24 +133,35 @@ struct Frame {
 }
 
 /// 生きているスレッドの状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct ThreadState {
+    #[save(1)]
     cpu: Cpu,
+    #[save(2)]
     id: u32,
     /// 開始関数 (プロファイラーがスタックの底の関数に名前を付けるのに使う)。
+    #[save(3)]
     start: u32,
+    #[save(4)]
     teb: Va,
+    #[save(5)]
     stack: Va,
     /// TLS の内容と指し先の表を置いた領域 (先頭と長さ)。
+    #[save(6)]
     tls: Option<(Va, u32)>,
     /// `TlsSetValue` が番号 64 からの値のために取った欄 (一ページ)。
+    #[save(7)]
     expansion: Option<Va>,
     /// 知らせの入口から始まるスレッドの、知らせた後に移る開始関数と、知らせる理由。
+    #[save(8)]
     attach: Option<(u32, TlsReason)>,
     /// 同期の読み書きの終端を知らせる資源。
+    #[save(9)]
     io_done: ObjectId,
+    #[save(10)]
     pending: Option<(Pending, Frame)>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
+    #[save(11)]
     callbacks: Vec<callback::Saved>,
 }
 
@@ -178,84 +189,123 @@ pub enum Reply {
 }
 
 /// 一つの Windows プロセス。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Windows {
     /// プロセスの核 (スレッド・ハンドル・記録・モジュール・イメージ)。
+    #[save(1)]
     pub core: Core,
     /// プロセスごとに持つ DLL の状態。
+    #[save(2)]
     own: dlls::Own,
     /// 全てのプロセスで一つの DLL の状態。
+    #[save(3)]
     pub shared: dlls::Shared,
     /// 16 ビットのプログラムの状態。
+    #[save(4)]
     win16: win16::Win16,
     /// x64 のプログラムの状態。
+    #[save(5)]
     win64: win64::Win64,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
+    #[save(6)]
     procs: procs::Procs,
 }
 
 /// プロセスの核: どの DLL にも属さない、スレッド・ハンドル・記録・モジュール・イメージの状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Core {
     /// kome のプロセス。
+    #[save(1)]
     pub process: ProcessId,
     /// ゲストに見せるプロセス ID (GetCurrentProcessId)。最初のスレッドの ID はこの 4 後。
+    #[save(2)]
     pub pid: u32,
     /// 起こしたプロセスのプロセス ID。
+    #[save(3)]
     pub(in crate::win) parent_pid: u32,
+    #[save(4)]
     pub(in crate::win) gates: Vec<GateTarget>,
     /// ハンドルの表。
+    #[save(5)]
     pub handles: Handles,
     /// 開いたファイルと、その読み書き。
+    #[save(6)]
     pub files: Files,
     /// FILE_FLAG_OVERLAPPED で開いたファイル。
+    #[save(7)]
     pub(in crate::win) asyncs: BTreeMap<crate::svc::files::FileKey, kernel32::overlapped::AsyncFile>,
     /// ディレクトリの変化の通知。
+    #[save(8)]
     pub(in crate::win) watches: crate::svc::watches::Watches,
     /// 動いている周期の待機可能タイマ (全てのプロセスの)。
+    #[save(9)]
     pub(in crate::win) cycles: kernel32::cycles::Cycles,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
+    #[save(10)]
     pub(in crate::win) patched_pages: BTreeSet<u32>,
+    #[save(11)]
     pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
     /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
+    #[save(12)]
     pub(in crate::win) records: records::Records<ThreadId, ObjectId>,
     /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
+    #[save(13)]
     pub(in crate::win) transfers: BTreeMap<IoId, ThreadId>,
+    #[save(14)]
     pub(in crate::win) peb: Va,
     /// 実行ファイルのヘッダのスタックの大きさ。
+    #[save(15)]
     pub(in crate::win) stack: crate::pe::StackSizes,
+    #[save(16)]
     pub(in crate::win) exit: Option<u32>,
+    #[save(17)]
     pub(in crate::win) exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
+    #[save(18)]
     pub image_base: u32,
     /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
+    #[save(19)]
     pub(in crate::win) image_size: u32,
     /// 実行ファイルの求める Windows の版 (枠の太さなどを決める。[`user32::frame::FrameEra`])。
+    #[save(20)]
     pub(in crate::win) subsystem_version: crate::pe::SubsystemVersion,
+    #[save(21)]
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
+    #[save(22)]
     pub(in crate::win) image_resources: crate::win::resources::ModuleResources,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
+    #[save(23)]
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
+    #[save(24)]
     pub code_page: crate::run::CodePage,
     /// ゲストから見える音の出力装置。
+    #[save(25)]
     pub speakers: crate::run::Speakers,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
+    #[save(26)]
     pub(in crate::win) tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
+    #[save(27)]
     pub(in crate::win) libraries: modules::Libraries,
     /// 読み込んだ DLL (初期化の順)。
+    #[save(28)]
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
+    #[save(29)]
     pub(in crate::win) periods: ticks::Periods,
     /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
+    #[save(30)]
     pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
+    #[save(31)]
     pub start: Rights,
     /// した、DLL を読み込む動作。
+    #[save(32)]
     pub deeds: companions::Deeds,
     /// 実行に入れた葉の DLL の一覧。
+    #[save(33)]
     pub(in crate::win) leaves: leaf::Shelf,
 }
 

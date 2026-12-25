@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
+    use sake_save::{LoadError, read, write};
     use sake_win64::types::{Count, Direction, Kind, Lost, Pointed, Structure, Value, function, narrow_word, structure, widen_word};
 
     const TABLE: &str = include_str!("../src/types/win32.tsv");
@@ -44,6 +45,28 @@ mod tests {
                 assert!(ranges.windows(2).all(|pair| pair[0].1 <= pair[1].0) && ranges.last().is_some_and(|last| last.1 <= size), "{row:?}");
             }
         }
+    }
+
+    /// 種類は字句で書き、読む側の表の字句を指す。
+    #[test]
+    fn every_kind_comes_back_from_a_save() {
+        let functions = rows("fn");
+        let params = functions.iter().filter_map(|row| function(row[1], row[2])).flat_map(|found| found.params);
+        let pointed = params.filter_map(|value| match value {
+            Value::Pointed(Pointed { to, .. }) | Value::Plain(to) => Some(to),
+            Value::Word | Value::Single | Value::Double => None,
+        });
+        let fields = rows("struct").iter().filter_map(|row| structure(row[1])).flat_map(|found| found.fields).map(|field| field.kind).collect::<Vec<_>>();
+        let kinds: Vec<Kind> = fields.into_iter().chain(pointed).fold(Vec::new(), |mut kinds, kind| {
+            if !kinds.contains(&kind) {
+                kinds.push(kind);
+            }
+            kinds
+        });
+        for kind in kinds.iter().copied().chain([Kind::OwnSize, Kind::Same(3)]) {
+            assert_eq!(read(&write(&kind)), Ok(kind));
+        }
+        assert_eq!(read::<Kind>(&write(&"=NO_SUCH_STRUCT".to_owned())), Err(LoadError::Newer));
     }
 
     #[test]
