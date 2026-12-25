@@ -1,8 +1,8 @@
 //! 射影と視点の行列、画面の座標への射影とその逆。
 
-pub use sake_float::{Angle, Floats, Raised, Single, Wide};
-use super::matrix::{Inverse, Matrix, identity, inverse, multiply};
-use super::vector::{Route, coord3, normalize3};
+use sake_float::{Angle, Floats, Raised, Single, Wide};
+use crate::matrix::{Inverse, Matrix, identity, inverse, multiply};
+use crate::vector::{Route, coord3, normalize3};
 
 /// 0.5。
 const HALF: u32 = 0x3F00_0000;
@@ -11,7 +11,7 @@ const TWO: u32 = 0x4000_0000;
 
 /// 座標系の向き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Hand {
+pub enum Hand {
     /// 左手系 (奥が +z)。
     Left,
     /// 右手系 (奥が -z)。
@@ -58,11 +58,11 @@ impl Hand {
 
 /// 奥行きの範囲 (近い面と遠い面)。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Depth {
+pub struct Depth {
     /// 近い面。
-    pub(super) near: Single,
+    pub near: Single,
     /// 遠い面。
-    pub(super) far: Single,
+    pub far: Single,
 }
 
 impl Depth {
@@ -98,11 +98,11 @@ impl Depth {
 
 /// 近い面の、一つの軸の端から端まで。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Span {
+pub struct Span {
     /// 左か下の端。
-    pub(super) low: Single,
+    pub low: Single,
     /// 右か上の端。
-    pub(super) high: Single,
+    pub high: Single,
 }
 
 /// 透視の射影の行列 (`x`・`y` は軸の倍率、`skew` は中心のずれ)。
@@ -123,7 +123,7 @@ fn perspective_axes(floats: Floats, hand: Hand, [x, y]: [Single; 2], [skew_x, sk
 /// - 後: 幅と高さで決める透視の射影の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn perspective_sized(floats: Floats, hand: Hand, [width, height]: [Single; 2], depth: Depth) -> Matrix {
+pub fn perspective_sized(floats: Floats, hand: Hand, [width, height]: [Single; 2], depth: Depth) -> Matrix {
     let near = depth.near.wide();
     let twice = near + near;
     let axes = [(twice / width.wide()).single(), (twice / height.wide()).single()];
@@ -136,7 +136,7 @@ pub(super) fn perspective_sized(floats: Floats, hand: Hand, [width, height]: [Si
 /// - 後: 縦の視野の角と縦横の比で決める透視の射影の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn perspective_fov(floats: Floats, hand: Hand, fov: Single, aspect: Single, depth: Depth) -> Matrix {
+pub fn perspective_fov(floats: Floats, hand: Hand, fov: Single, aspect: Single, depth: Depth) -> Matrix {
     let (sin, cos) = (fov.wide() * floats.single(HALF).wide()).sin_cos(Angle::First);
     let cos = cos.stored();
     let y = (cos / sin.stored()).stored();
@@ -150,7 +150,7 @@ pub(super) fn perspective_fov(floats: Floats, hand: Hand, fov: Single, aspect: S
 /// - 後: 横と縦の範囲で決める透視の射影の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn perspective_sides(floats: Floats, hand: Hand, [across, upward]: [Span; 2], depth: Depth) -> Matrix {
+pub fn perspective_sides(floats: Floats, hand: Hand, [across, upward]: [Span; 2], depth: Depth) -> Matrix {
     let near = depth.near.wide();
     let twice = near + near;
     let one = floats.one().wide();
@@ -170,7 +170,7 @@ pub(super) fn perspective_sides(floats: Floats, hand: Hand, [across, upward]: [S
 /// - 後: 幅と高さで決める平行な射影の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn parallel_sized(floats: Floats, hand: Hand, [width, height]: [Single; 2], depth: Depth) -> Matrix {
+pub fn parallel_sized(floats: Floats, hand: Hand, [width, height]: [Single; 2], depth: Depth) -> Matrix {
     let two = floats.single(TWO).wide();
     let (x, y) = ((two / width).single(), (two / height).single());
     let (scale, shift) = depth.parallel(hand);
@@ -184,7 +184,7 @@ pub(super) fn parallel_sized(floats: Floats, hand: Hand, [width, height]: [Singl
 /// - 後: 横と縦の範囲で決める平行な射影の行列 @test(sake::guests dxmath::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn parallel_sides(floats: Floats, hand: Hand, [across, upward]: [Span; 2], depth: Depth) -> Matrix {
+pub fn parallel_sides(floats: Floats, hand: Hand, [across, upward]: [Span; 2], depth: Depth) -> Matrix {
     let (one, two) = (floats.one().wide(), floats.single(TWO).wide());
     let axis = |Span { low, high }: Span| {
         let size = (one / (high.wide() - low)).stored();
@@ -218,7 +218,7 @@ fn cross(a: [Single; 3], b: [Single; 3]) -> [Single; 3] {
 /// - 後: 視点を原点に、見る向きを z 軸に置く行列 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn look_at(floats: Floats, hand: Hand, eye: [Single; 3], at: [Single; 3], up: [Single; 3]) -> Matrix {
+pub fn look_at(floats: Floats, hand: Hand, eye: [Single; 3], at: [Single; 3], up: [Single; 3]) -> Matrix {
     let ([ex, ey, ez], [ax, ay, az]) = (eye, at);
     let forward = match hand {
         Hand::Left => [ax.wide() - ex, ay.wide() - ey, az.wide() - ez],
@@ -241,13 +241,13 @@ pub(super) fn look_at(floats: Floats, hand: Hand, eye: [Single; 3], at: [Single;
 
 /// D3DVIEWPORT9。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Viewport {
+pub struct Viewport {
     /// 左上 (画素)。
-    pub(super) origin: [u32; 2],
+    pub origin: [u32; 2],
     /// 幅と高さ (画素)。
-    pub(super) size: [u32; 2],
+    pub size: [u32; 2],
     /// 奥行きの範囲。
-    pub(super) depth: Depth,
+    pub depth: Depth,
 }
 
 impl Viewport {
@@ -257,7 +257,8 @@ impl Viewport {
     /// - 後: 左・上・幅・高さは整数、奥行きの範囲は単精度のビューポート @test(sake::guests dxnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 語はどの値でも (載せるだけ)
-    pub(super) const fn read(floats: Floats, [left, top, width, height, near, far]: [u32; 6]) -> Viewport {
+    #[must_use]
+    pub const fn read(floats: Floats, [left, top, width, height, near, far]: [u32; 6]) -> Viewport {
         Viewport { origin: [left, top], size: [width, height], depth: Depth { near: floats.single(near), far: floats.single(far) } }
     }
 
@@ -330,11 +331,11 @@ struct Loaded {
 
 /// 行列と、それで一つの点を変換する計算の順。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Placed {
+pub struct Placed {
     /// 行列。
-    pub(super) matrix: Matrix,
+    pub matrix: Matrix,
     /// ゲストの行列なら番地で決まる順、計算した行列なら [`Route::Aligned`]。
-    pub(super) route: Route,
+    pub route: Route,
 }
 
 /// 与えられた行列を順に掛けた積。一つも無ければ `None`。
@@ -356,7 +357,7 @@ fn chained(matrices: [Option<Placed>; 3]) -> Option<Placed> {
 /// - 後: 画面の座標。ビューポートが無ければ射影した座標 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn project(floats: Floats, point: [Single; 3], viewport: Option<Viewport>, matrices: [Option<Placed>; 3]) -> [Single; 3] {
+pub fn project(floats: Floats, point: [Single; 3], viewport: Option<Viewport>, matrices: [Option<Placed>; 3]) -> [Single; 3] {
     let Placed { matrix, route } = chained(matrices).unwrap_or(Placed { matrix: identity(floats), route: Route::Aligned });
     let moved = coord3(point, &matrix, route);
     viewport.map_or(moved, |viewport| viewport.screen(floats, moved))
@@ -364,7 +365,7 @@ pub(super) fn project(floats: Floats, point: [Single; 3], viewport: Option<Viewp
 
 /// 画面の座標を世界の座標へ戻せない (行列が一つだけで逆にできない)。実機は初期化しない記憶の行列で変換する。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Irreversible;
+pub struct Irreversible;
 
 /// 画面の座標を世界の座標へ戻す。行列の積が逆にできなければ、積のまま変換する (実機と同じ)。
 ///
@@ -373,7 +374,7 @@ pub(super) struct Irreversible;
 /// - 後: 世界の座標。行列が二つ以上で積が逆にできなければ、積のまま変換した座標 @test(sake::guests dxnear::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
-pub(super) fn unproject(floats: Floats, point: [Single; 3], viewport: Option<Viewport>, matrices: [Option<Placed>; 3]) -> Result<[Single; 3], Irreversible> {
+pub fn unproject(floats: Floats, point: [Single; 3], viewport: Option<Viewport>, matrices: [Option<Placed>; 3]) -> Result<[Single; 3], Irreversible> {
     let several = matrices.iter().flatten().count() > 1;
     let (matrix, raised) = match chained(matrices) {
         None => (identity(floats), Raised::default()),
@@ -389,3 +390,6 @@ pub(super) fn unproject(floats: Floats, point: [Single; 3], viewport: Option<Vie
     let point = viewport.map_or(point, |viewport| viewport.flattened(floats, point));
     Ok(coord3(point, &matrix, Route::Aligned).map(|value| value.after(raised)))
 }
+
+#[cfg(test)]
+mod tests;

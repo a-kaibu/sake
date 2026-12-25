@@ -1,0 +1,222 @@
+/*
+ * Direct3D 11.3 の版1の作成を確かめるゲスト: CreateTexture2D1・CreateTexture3D1・CreateShaderResourceView1・
+ * CreateRenderTargetView1 と、その物の GetDesc1・QueryInterface。
+ */
+#include "d3d11.h"
+
+enum { TEXTURE_DESC = RESOURCE_DESC, TEXTURE_DESC1, VIEW_DESC1 = VIEW_DESC + 1 };
+
+typedef DWORD(WINAPI *MAKE_VIEW1)(void *device, void *resource, const void *desc, void **out);
+
+static DWORD device_before;
+
+static const IID TEXTURE2 = {0x6f15aaf2, 0xd208, 0x4e89, {0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c}};
+static const IID TEXTURE2_1 = {0x51218251, 0x1e33, 0x4617, {0x9c, 0xcb, 0x4d, 0x3a, 0x43, 0x67, 0xe7, 0xbb}};
+static const IID TEXTURE3_1 = {0x0c711683, 0x2853, 0x4846, {0x9b, 0xb0, 0xf3, 0xe6, 0x06, 0x39, 0xe4, 0x6a}};
+static const IID SRV1 = {0x91308b87, 0x9040, 0x411d, {0x8c, 0x67, 0xc3, 0x92, 0x53, 0xce, 0x38, 0x02}};
+static const IID RTV1 = {0xffbe2e23, 0xf011, 0x418a, {0xac, 0x56, 0x5c, 0xee, 0xd7, 0xc5, 0xb9, 0x4b}};
+
+static void counts(void *made) {
+    put_value("count", count(made));
+    put_value("device", count(device) - device_before);
+}
+
+static void drop(void *made) {
+    put_value("release", SLOT(COUNT, made, RELEASE)(made));
+    put_value("device", count(device) - device_before);
+}
+
+static void describe(void *made, DWORD slot, DWORD words) {
+    DWORD desc[16];
+    fill(desc, sizeof desc, 0xCC);
+    SLOT(DESC, made, slot)(made, desc);
+    put_words(desc, words + 1);
+}
+
+static void queried(const char *name, void *made, const IID *iid) {
+    void *got = (void *)0x11;
+    DWORD answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, iid, &got);
+    put(" ");
+    put(name);
+    put_value("hr", answer);
+    if (answer == 0) {
+        put_value("same", got == made);
+        SLOT(COUNT, got, RELEASE)(got);
+    } else {
+        put_value("null", got == NULL);
+    }
+}
+
+static void *plane(const char *name, const DWORD *desc, DWORD words) {
+    static INITIAL data[96];
+    static unsigned char zeros[0x4000];
+    void *made = (void *)0x11;
+    DWORD i, answer;
+    for (i = 0; i < 96; i++) {
+        data[i].memory = zeros;
+        data[i].pitch = 64;
+        data[i].slice = 0;
+    }
+    SetLastError(1234u);
+    answer = SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, desc, desc[words - 4] == USAGE_DEFAULT ? NULL : data, &made);
+    put(name);
+    put_value("hr", answer);
+    put_value("error", GetLastError());
+    if (answer != 0) {
+        put_value("out", (DWORD)made);
+        done();
+        return NULL;
+    }
+    counts(made);
+    describe(made, TEXTURE_DESC, 11);
+    describe(made, TEXTURE_DESC1, 12);
+    queried("texture2d", made, &TEXTURE2);
+    queried("texture2d1", made, &TEXTURE2_1);
+    return made;
+}
+
+static void planes(void) {
+    static const DWORD USAGES[3][2] = {{USAGE_DEFAULT, 0}, {USAGE_DYNAMIC, CPU_WRITE}, {USAGE_STAGING, CPU_READ}};
+    DWORD desc[12] = {8, 8, 1, 1, 0x1C, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0, 0}, layout, u;
+    void *made;
+    for (u = 0; u < 3; u++) {
+        for (layout = 0; layout < 4; layout++) {
+            desc[7] = USAGES[u][0];
+            desc[8] = desc[7] == USAGE_STAGING ? 0 : BIND_SRV;
+            desc[9] = USAGES[u][1];
+            desc[11] = layout;
+            put_value("usage", u);
+            put_value("layout", layout);
+            made = plane(" texture2d1", desc, 12);
+            if (made != NULL) {
+                drop(made);
+                done();
+            }
+        }
+    }
+    desc[7] = USAGE_DEFAULT;
+    desc[8] = BIND_SRV;
+    desc[9] = 0;
+    desc[11] = 0;
+    desc[0] = 0;
+    plane("texture2d1.zero", desc, 12);
+    put("texture2d1.null");
+    desc[0] = 8;
+    put_value("out", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, desc, NULL, NULL));
+    made = (void *)0x11;
+    put_value("desc", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, NULL, NULL, &made));
+    put_value("made", (DWORD)made);
+    done();
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, desc, NULL, &made);
+    put("texture2d.older");
+    queried("texture2d1", made, &TEXTURE2_1);
+    describe(made, TEXTURE_DESC1, 12);
+    drop(made);
+    done();
+}
+
+static void volumes(void) {
+    DWORD desc[10] = {4, 4, 4, 1, 0x1C, USAGE_DEFAULT, BIND_SRV, 0, 0, 0}, layout;
+    for (layout = 0; layout < 4; layout++) {
+        void *made = (void *)0x11;
+        DWORD answer;
+        desc[9] = layout;
+        answer = SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_3D1)(device, desc, NULL, &made);
+        put("texture3d1");
+        put_value("layout", layout);
+        put_value("hr", answer);
+        if (answer == 0) {
+            counts(made);
+            describe(made, TEXTURE_DESC, 9);
+            describe(made, TEXTURE_DESC1, 10);
+            queried("texture3d1", made, &TEXTURE3_1);
+            drop(made);
+        }
+        done();
+    }
+}
+
+static void view(const char *name, DWORD maker, void *texture, const DWORD *desc, DWORD words) {
+    const IID *later = maker == DEVICE3_CREATE_SHADER_RESOURCE_VIEW1 ? &SRV1 : &RTV1;
+    void *made = (void *)0x11;
+    DWORD answer;
+    SetLastError(1234u);
+    answer = SLOT(MAKE_VIEW1, device, maker)(device, texture, desc, &made);
+    put(name);
+    put_value("hr", answer);
+    put_value("error", GetLastError());
+    if (answer != 0) {
+        put_value("out", (DWORD)made);
+        done();
+        return;
+    }
+    counts(made);
+    describe(made, VIEW_DESC, words - 1);
+    describe(made, VIEW_DESC1, words);
+    queried("later", made, later);
+    drop(made);
+    done();
+}
+
+static void views(void) {
+    static const DWORD SINGLE[12] = {8, 8, 1, 1, 0x1C, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0, 0};
+    static const DWORD LAYERS[12] = {8, 8, 4, 3, 0x1C, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0, 0};
+    void *single = NULL, *layers = NULL;
+    DWORD slot, dimension, value;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, SINGLE, NULL, &single);
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, LAYERS, NULL, &layers);
+    for (slot = DEVICE3_CREATE_SHADER_RESOURCE_VIEW1; slot <= DEVICE3_CREATE_RENDER_TARGET_VIEW1; slot += 2) {
+        DWORD srv = slot == DEVICE3_CREATE_SHADER_RESOURCE_VIEW1;
+        DWORD words = srv ? 7 : 6;
+        put_value("maker", srv);
+        done();
+        view("view.null", slot, single, NULL, words);
+        view("view.null.layers", slot, layers, NULL, words);
+        for (value = 0; value < 3; value++) {
+            /* 2D: SRV は 形・次元・最も細かい段・段の数・面、RTV は 形・次元・段・面。 */
+            DWORD flat[7] = {0x1C, 4, 0, 1, value, 0, 0};
+            DWORD target[6] = {0x1C, 4, 0, value, 0, 0};
+            DWORD array[7] = {0x1C, 5, 0, 2, 1, 2, value};
+            DWORD span[6] = {0x1C, 5, 1, 1, 2, value};
+            put_value("plane", value);
+            put(" ");
+            view("view.flat", slot, single, srv ? flat : target, words);
+            put_value("plane", value);
+            put(" ");
+            view("view.array", slot, layers, srv ? array : span, words);
+        }
+        for (dimension = 0; dimension < 12; dimension++) {
+            DWORD desc[7] = {0x1C, dimension, 0, 1, 0, 1, 0};
+            put_value("dimension", dimension);
+            put(" ");
+            view("view.any", slot, single, desc, words);
+        }
+        put("view.out");
+        put_value("out", SLOT(MAKE_VIEW1, device, slot)(device, single, NULL, NULL));
+        put_value("resource", SLOT(MAKE_VIEW1, device, slot)(device, NULL, NULL, NULL));
+        done();
+        {
+            void *older = NULL;
+            SLOT(MAKE_VIEW, device, srv ? DEVICE3_CREATE_SHADER_RESOURCE_VIEW : DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, layers, NULL, &older);
+            put("view.older");
+            queried("later", older, srv ? &SRV1 : &RTV1);
+            describe(older, VIEW_DESC1, words);
+            drop(older);
+            done();
+        }
+    }
+    SLOT(COUNT, single, RELEASE)(single);
+    SLOT(COUNT, layers, RELEASE)(layers);
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("d3d11planes: start\r\n");
+    open_device();
+    device_before = count(device);
+    planes();
+    volumes();
+    views();
+    put("d3d11planes: end\r\n");
+    ExitProcess(42);
+}
