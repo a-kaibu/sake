@@ -85,7 +85,8 @@ pub(super) enum Waited {
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 pub(super) fn waited(text: &[u16]) -> Waited {
     let parts = spread(text, false);
-    let [before, slash, host, pipes, rest @ ..] = parts.as_slice() else { return Waited::Elsewhere };
+    let Some((head, rest)) = parts.split_at_checked(4) else { return Waited::Elsewhere };
+    let [before, slash, host, pipes] = head else { return Waited::Elsewhere };
     let here = host.as_slice() == [DOT] || ascii_eq(host, b"localhost");
     if !before.is_empty() || !slash.is_empty() || !here || !ascii_eq(pipes, b"pipe") {
         return Waited::Elsewhere;
@@ -95,9 +96,9 @@ pub(super) fn waited(text: &[u16]) -> Waited {
         [only] if only.is_empty() => Waited::Nameless,
         names => {
             // `pipe\` の直後の区切りを一つ重ねた名前は、重ねない名前と同じ。
-            let names = match names {
-                [first, more @ ..] if first.is_empty() => more,
-                all => all,
+            let names = match names.split_first() {
+                Some((first, more)) if first.is_empty() => more,
+                Some(_) | None => names,
             };
             Waited::Pipe(HostPath::new(names.iter().map(|part| Wtf8::from_units(part)).collect()).folded())
         }
