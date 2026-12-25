@@ -1285,6 +1285,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "crtmath"
+about = "逆三角関数と常用対数 (msvcrt の acos・asin・atan・log10) のゲスト (`guest/crtmath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "tangent"
 about = "正接 (msvcrt の tan) のゲスト (`guest/tangent.c`)。"
 golden = true
@@ -6097,6 +6103,11 @@ about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`�
 golden = true
 
 [[guest]]
+name = "dxgilegacy"
+about = "古い形の説明の鎖 (IDXGIFactory::CreateSwapChain と D3D11CreateDeviceAndSwapChain) と、省ける引数のゲスト (`guest/dxgilegacy.c`)。"
+golden = true
+
+[[guest]]
 name = "findex"
 about = "FindFirstFileExA・FindFirstFileExW と SetFileAttributesW を確かめるゲスト (`guest/findex.c`、体験版 35b2)。"
 golden = true
@@ -8101,6 +8112,12 @@ machine = "x64"
 [[guest]]
 name = "x64ntio"
 about = "x64 の ntdll の読み書きのゲスト (`guest/x64ntio.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64mapping"
+about = "x64 の環境変数 (W 版)・性能カウンタの周波数・ファイルの写像のゲスト (`guest/x64mapping.c`、rg.exe)。"
 golden = true
 machine = "x64"
 

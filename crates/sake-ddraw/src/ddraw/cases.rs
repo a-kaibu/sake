@@ -64,6 +64,7 @@ sake::cases! {
         UnreadableArgs = "読めない引数",
         UnwritableOut = "書けない出力先",
         VertexBufferTooLarge = "大きすぎる頂点バッファ",
+        VertexWithoutDepth = "視点の面にあるか、奥行きの決まらない頂点の ProcessVertices",
         VertexBufferWithoutPosition = "位置の形のない頂点バッファ",
     }
 }

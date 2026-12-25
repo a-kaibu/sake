@@ -7,6 +7,8 @@
 //! - 一つの変更に関わる試験が多ければ標本にする ([`sample`])。
 //! - 変えたファイルに書いた試験のうち、足したものと表にまだ無いものは、いつも走らせる。
 //! - 保存する型 (`Save`) のあるファイルを変えたら、前のビルドの保存を開く試験と、型を台帳と比べる試験 ([`SAVES`]) を、標本にせずいつも走らせる。
+//!   型のある所で前の版の保存を読む試験 (名前の終わりが [`OPENS`]) も、同じく全て走らせる。
+//! - ソースでないファイル (`include_str!` する表) を変えたら、読み込むソースに書いた試験を、標本にせず全て走らせる。
 //! - 台帳 ([`LEDGER`]) を変えたら、変える前の台帳の保存を読めることを、ここで確かめる ([`kept`])。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
@@ -17,7 +19,7 @@ use crate::code::{self, Touched, enclosing, functions, idle, in_name};
 use crate::guests;
 use crate::map::{Map, Test};
 use crate::pick::{Choice, sample};
-use crate::repo::{Repo, Targets, ends};
+use crate::repo::{Repo, Targets, ends, resolved};
 use sake_save::shape::Ledger;
 
 /// 表に無い試験の指し方。
@@ -62,6 +64,8 @@ pub const NODE: &str = "sake-node";
 const GUESTS: &str = "sake::guests";
 /// 前のビルドの保存を今のビルドで開く試験と、保存する型を台帳と比べる試験 (実行ファイルと関数)。
 const SAVES: (&str, [&str; 3]) = ("sake::saves", ["saves_of_earlier_builds_go_on_in_this_build", "every_saved_type_keeps_its_numbers", "saves_have_the_shape_of_the_ledger"]);
+/// 前の版の保存の見本を、型のあるモジュールで読む試験の名前の終わり。
+const OPENS: &str = "_still_opens";
 /// 保存する型の番号の台帳。
 const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
@@ -125,6 +129,34 @@ impl Selection<'_> {
                 self.chosen.fresh.extend(binaries.iter().map(|binary| (binary.clone(), Part::Function(function.name.to_owned()))));
             } else if touched.functions.contains(function.name) {
                 self.chosen.known.extend(known);
+            }
+        }
+    }
+
+    /// 前の版の保存を読む試験を、書いてある crate の全てから選ぶ。見本は型と別の場所にあるので、型を変えたファイルからは辿れない。
+    fn openers(&mut self) {
+        for (path, text) in self.repo.under("crates/", ".rs").filter(|(_, text)| text.contains(OPENS)) {
+            let Some((package, _)) = code::module(path) else { continue };
+            let found = functions(text).into_iter().filter(|function| is_test(function) && function.name.ends_with(OPENS));
+            self.chosen.fresh.extend(found.map(|function| (package.to_owned(), Part::Function(function.name.to_owned()))));
+        }
+    }
+
+    /// ソースでないファイル `data` を読み込むソース (とその下のモジュール) に書いた試験を全て選ぶ。表の行を調べる試験は、表を読む関数を通るだけなので、
+    /// 通った関数からの標本では落ちる。
+    fn readers(&mut self, data: &str) {
+        let name = data.rsplit('/').next().unwrap_or(data);
+        let reads = |path: &str, text: &str| {
+            let included = text.split("include_str!(\"").skip(1).chain(text.split("include_bytes!(\"").skip(1));
+            included.filter_map(|rest| rest.split_once('"')).any(|(to, _)| resolved(path, to) == data)
+        };
+        let owners: Vec<&str> = self.repo.under("crates/", ".rs").filter(|(path, text)| text.contains(name) && reads(path, text)).map(|(path, _)| path).collect();
+        for owner in owners {
+            let below = format!("{}/", owner.strip_suffix(".rs").unwrap_or(owner));
+            for (path, text) in self.repo.under("crates/", ".rs").filter(|(path, _)| *path == owner || path.starts_with(&below)) {
+                let Some((package, _)) = code::module(path) else { continue };
+                let tests = functions(text).into_iter().filter(is_test);
+                self.chosen.fresh.extend(tests.map(|function| (package.to_owned(), Part::Function(function.name.to_owned()))));
             }
         }
     }
@@ -241,6 +273,9 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
             selection.chosen.fresh.extend(SAVES.1.map(|test| (SAVES.0.to_owned(), Part::Function(test.to_owned()))));
         }
         if inside.starts_with("src/") {
+            if !ends(&file.path, &["rs"]) {
+                selection.readers(&file.path);
+            }
             selection.source(file, package)?;
         } else if inside.starts_with("tests/") {
             selection.integration(file);
@@ -254,6 +289,9 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
     }
     if change.touches(&guests::TOOLS) {
         selection.groups.push(map.tests().filter(|test| test.binary.starts_with("sake::")).cloned().collect());
+    }
+    if change.files.iter().any(|file| file.path.strip_prefix("crates/").and_then(|path| path.split_once('/')).is_some_and(|(package, _)| package != LINT && saved(file, package))) {
+        selection.openers();
     }
     let changed = guests::changed(change, repo)?;
     for (name, tests) in selection.guests(&changed.own) {
@@ -457,6 +495,21 @@ mod tests {
         // 試験の名前を変えたら、ここも変える。
         assert!(SAVES.1.iter().all(|test| include_str!("../../sake/tests/saves.rs").contains(&format!("fn {test}()"))));
         assert!(include_str!("../../sake/tests/saves.rs").contains(LEDGER.trim_start_matches("crates/sake/tests/")));
+    }
+
+    #[test]
+    fn a_changed_saved_type_runs_the_samples_beside_other_types() {
+        let samples = "#[test]\nfn an_older_save_still_opens() {}\n";
+        let state = "#[derive(Save)]\nstruct State {\n    #[save(1)]\n    refs: u32,\n}\n";
+        let found = |text: &str| picked(vec![edit("crates/sake/src/win/pipe.rs", Some(text), Some(&text.replace("u32", "u64"))), edit("crates/sake/src/win/pending/tests.rs", None, Some(samples))], &table()).is_ok_and(|picked| picked.contains(&"sake Function(\"an_older_save_still_opens\")".to_owned()));
+        assert!(found(state));
+    }
+
+    #[test]
+    fn a_changed_table_runs_the_tests_beside_its_reader() {
+        let reader = "const TABLE: &str = include_str!(\"apis.tsv\");\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn every_row_is_whole() {}\n}\n";
+        let files = vec![edit("crates/sake/src/win/apis.tsv", Some("a"), Some("b")), edit("crates/sake/src/win/apis.rs", None, Some(reader))];
+        assert!(picked(files, &table()).is_ok_and(|picked| picked.contains(&"sake Function(\"every_row_is_whole\")".to_owned())));
     }
 
     #[test]
