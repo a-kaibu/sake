@@ -2,7 +2,7 @@
 //! `kana_extra`) の性質。キーの組み立てと重みの値の Windows 実機との照合は guest/sortkey.c・guest/sortkeyja.c・guest/trialmisc.c の
 //! 縦断試験 (CompareStringA・lstrcmpiA・LCMapStringA は同じキーを使う)。
 
-use super::{EXTRA_END, EXTRA_MARK, HIRAGANA, NORMAL_KANA, Part, Trailing, char_weight, part, Kana, KanaSize, MARKED_KANA, Rules, Script, Voicing, Weight, kana_extra, script_weight, size_weight, weight};
+use super::{EXTRA_END, number, EXTRA_MARK, HIRAGANA, NORMAL_KANA, Part, Trailing, char_weight, part, Kana, KanaSize, MARKED_KANA, Rules, Script, Voicing, Weight, kana_extra, script_weight, size_weight, weight};
 use crate::run::CodePage;
 
 fn any_code_page() -> CodePage {
@@ -10,7 +10,7 @@ fn any_code_page() -> CodePage {
 }
 
 fn any_rules() -> Rules {
-    Rules { ignore_case: kani::any(), string_sort: kani::any(), code_page: any_code_page() }
+    Rules { ignore_case: kani::any(), string_sort: kani::any(), numbers: kani::any(), ignore_symbols: kani::any(), code_page: any_code_page() }
 }
 
 /// 旗 NORM_IGNORECASE・SORT_STRINGSORT だけを受け、一つずつ決まりにする。任意の旗。
@@ -24,6 +24,39 @@ fn sort_rules_of_flags() {
     }
 }
 
+/// UTF-16 の列を比べる旗は、決まっていないビットと、同じことを二つの旗で頼む組だけを断る。任意の旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn linguistic_rules_of_flags() {
+    let flags: u32 = kani::any();
+    match Rules::linguistic(flags, any_code_page()) {
+        Some(rules) => {
+            assert_eq!(rules.ignore_case, flags & 0x11 != 0);
+            assert_eq!((rules.string_sort, rules.numbers, rules.ignore_symbols), (flags & 0x1000 != 0, flags & 8 != 0, flags & 4 != 0));
+            assert!(flags & !0x5803_103F == 0 && flags & 0x11 != 0x11 && flags & 0x22 != 0x22);
+        }
+        None => assert!(flags & !0x5803_103F != 0 || flags & 0x11 == 0x11 || flags & 0x22 == 0x22),
+    }
+}
+
+/// 二桁までの数字の並びの重みは、数の順、同じ数なら短い方が後に並ぶ。区切りの 01 を含まない。
+#[kani::proof]
+#[kani::unwind(18)]
+fn digit_runs_order() {
+    let run = |digits: [u8; 2], short: bool| {
+        let (weight, len) = number(if short { &digits[1..] } else { &digits }).unwrap();
+        assert_eq!(len, if short { 1 } else { 2 });
+        assert!(weight.len() % 2 == 0 && weight.iter().all(|byte| *byte != 1));
+        weight
+    };
+    let digits: [[u8; 2]; 2] = kani::any();
+    kani::assume(digits.iter().flatten().all(u8::is_ascii_digit));
+    let short: [bool; 2] = kani::any();
+    let value = |at: usize| (if short[at] { 0 } else { digits[at][0] - b'0' }) * 10 + (digits[at][1] - b'0');
+    let expected = value(0).cmp(&value(1)).then(short[0].cmp(&short[1]));
+    assert_eq!(run(digits[0], short[0]).cmp(&run(digits[1], short[1])), expected);
+}
+
 /// SORT_STRINGSORT では、どの一バイトの文字も特別の重みを持たず、持っていた (w, 12) は主の重み (06, w) になる。他の文字の重みは
 /// 変わらない (guest/stringsort.ja-golden の char)。
 #[kani::proof]
@@ -32,8 +65,8 @@ fn string_sort_weights() {
     let byte: u8 = kani::any();
     let code_page = any_code_page();
     let ignore_case = kani::any();
-    let plain = weight(byte & 0x7F, Rules { ignore_case, string_sort: false, code_page });
-    let string = weight(byte & 0x7F, Rules { ignore_case, string_sort: true, code_page });
+    let plain = weight(byte & 0x7F, Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page });
+    let string = weight(byte & 0x7F, Rules { ignore_case, string_sort: true, numbers: false, ignore_symbols: false, code_page });
     match plain {
         Weight::Special([value, kind]) => {
             assert_eq!(kind, 0x12);

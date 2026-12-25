@@ -27,6 +27,7 @@ use sake::guest::Va;
 use super::kind::{ARRAY, BYREF, DECIMAL, Target, held, target};
 use super::{DATA, Reference, Stored};
 
+pub(crate) mod compare;
 pub(crate) mod math;
 pub(crate) mod string;
 use sake_variant::{DATE, Refused, amount, date, locale, number, show};

@@ -108,6 +108,25 @@
   決まっていない文字が付く
 - VariantChangeTypeEx は、同じ旗を渡しても小数点が変わらない
 
+## VarCmp・VarBstrCmp (varcmp・varcmpkind・varcmpedge の golden、windows-2025)
+
+- 種類の一番上のビット (0x8000) は見ない。右が配列かレコードなら、左が何でも DISP_E_TYPEMISMATCH。左だけがそうなら、右が 0-11・14 のときだけ DISP_E_TYPEMISMATCH で、
+  他は DISP_E_BADVARTYPE。VT_INT は左に置いたときだけ VT_I4 として比べ、右なら DISP_E_BADVARTYPE。参照は比べない
+- 種類の検査は VT_NULL より先。VT_ERROR どうしは符号の付いた 32 ビットの順
+- 数の種類は DECIMAL、CY、浮動小数点、整数の順に勝つ。NaN は、DECIMAL とは (符号が在っても) 大きく、他のどの数とも等しい。
+  範囲の外の浮動小数点の数は符号の側に在るとし、CY に入らない VT_I8 だけが DISP_E_OVERFLOW。R4 と R8 か DATE は単精度に、R4 と整数は倍精度にして比べる
+- VT_UI1 と VT_BOOL は、VT_BOOL の下の 8 ビットだけを比べる (0x100 の BOOL は 0 と等しい)
+- DECIMAL の符号は印のバイトの一番上のビットだけで決まる
+- 文字列はどの数よりも大きい。VT_EMPTY は長さが 0 か 1 バイトの BSTR と等しい
+- ロケール 0 の VarBstrCmp は旗 (正しくない旗も) を見ない、16 ビットの単位の値の順。他のロケールは、どちらかが 0 バイトなら単位の数の順で、他はロケール (最後のエラー 57)、旗 (最後のエラー 3EC) の順に確かめる。
+  1 バイトの BSTR は単位の無い文字列で、0 バイトと等しい
+- 旗 8 (SORT_DIGITSASNUMBERS) は数字の並びを長さによらず数として比べ、同じ数なら前の 0 の多い方が小さい。旗 4 は ASCII の記号を無いものとするが、記号は数字の並びを切る
+- 旗 8 の数字の並びは、前から 19 字ずつの数に区切って比べる
+- 数と文字列の組で VT_HARDTYPE (0x8000) が片側だけに在ると、比べ方が変わる (varcmphard.golden)。数の側だけなら、文字列を数の種類に読む (VT_BOOL は真偽の値の綴りか数、
+  VT_DATE は日時の書き方か数。DECIMAL と CY は文字列を直に読み、R4 は倍精度で比べる)。読めなければ数が小さい。文字列の側だけなら、数を VariantChangeType と同じに綴り
+  (VT_BOOL は True か False) VarBstrCmp で比べ、最後のエラーは 0 (綴った文字列を放す)。数が右のときは答えが 2 から引いた値で、失敗の HRESULT も同じ (80070057 は 7FF8FFAB)。
+  両側に在ると、VT_DATE は文字列を数に読んで比べ、他の数は文字列が負の数なら数が大きく、他は数が小さい
+
 ## スレッドのエラーの情報 (errinfo.golden・errgive.golden・errtouch.golden・errorder.golden、windows-2025)
 
 - 情報はスレッドごとに一つ。SetErrorInfo は前の情報を Release してから新しい情報を AddRef する (同じ情報でも)。GetErrorInfo は IErrorInfo を QueryInterface で頼み、断られればその答えと NULL で情報は残り、受け取れば情報を Release して手放す。

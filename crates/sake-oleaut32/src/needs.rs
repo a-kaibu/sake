@@ -9,10 +9,23 @@ use sake::win::args::Reserved;
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Layout;
-use sake::win::kernel32::heap;
+use sake::win::kernel32::{compare, heap};
 use sake::win::ole32::{errinfo, flow};
 
 use super::Oleaut32;
+
+/// プロセスで初めて字を比べるなら、最後のエラーを 0 にする (kernel32 の並べ方の準備)。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 並べ方が準備済みになる。準備していなかったなら最後のエラーは 0 @test(sake::guests varcmp::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 準備済みにした後、最後のエラーを書く途中で止まる
+pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Oleaut32>) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    compare::first_compare(&mut Ctx::new(win, env, at)).map(|_| ())
+}
 
 /// ole32 の流れ `stream` の、位置から終わりまでを読む。
 ///
