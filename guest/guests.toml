@@ -7520,6 +7520,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rgnpoly"
+about = "矩形の番地で渡す楕円の領域と、多角形の集まりの領域を二つの塗り方で測るゲスト (`guest/rgnpoly.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "textkeep"
 about = "字の前後の隙間の測り方が、書体を選んだ後に選んだ面の順で残ることを読むゲスト (`guest/textkeep.c`)。"
 golden = true
