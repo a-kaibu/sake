@@ -10060,6 +10060,11 @@ about = "今のものにしていない文脈へ写した GL の状態を、初�
 golden = true
 
 [[guest]]
+name = "d3d6view"
+about = "Direct3D 5・6 のビューポート・材料・光のオブジェクトの参照の数、記述の往復、付け外しの答え"
+golden = true
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
