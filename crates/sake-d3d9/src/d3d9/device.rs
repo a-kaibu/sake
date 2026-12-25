@@ -19,6 +19,7 @@ use super::object::Kind;
 use super::settle::{FLIP, Present};
 use super::state::State;
 use super::{D3D_OK, D3d9, INVALIDCALL, NOTFOUND};
+use sake_d3d9_core::d3d9::reset::used_interval_one;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -74,6 +75,9 @@ pub(super) struct Device {
     /// Reset に失敗して、次の Reset が通るまで失われているか。
     #[save(12, absent = false)]
     pub(super) lost: bool,
+    /// D3DPRESENT_INTERVAL_ONE を使ったことがあるか ([`used_interval_one`])。
+    #[save(13, absent = false)]
+    pub(super) used_interval_one: bool,
 }
 
 impl Device {
@@ -135,7 +139,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     let first = ctx.dll().chain(API, chain)?.backs.first;
     let depth = automatic_depth(ctx, made, settled)?;
     let state = State::new(depth.is_some(), settled.width, settled.height);
-    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, behavior.0], chain, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: first_ramp(), implied: BTreeMap::new(), counting: BTreeMap::new(), state, lost: false };
+    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, behavior.0], chain, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: first_ramp(), implied: BTreeMap::new(), counting: BTreeMap::new(), state, lost: false, used_interval_one: used_interval_one(false, settled.interval) };
     let kept = device.pinned();
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));
     for object in kept {

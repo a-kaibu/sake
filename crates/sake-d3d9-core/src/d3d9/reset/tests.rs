@@ -1,6 +1,6 @@
 //! Reset の規則の試験。拒む設定は、実機の記録 (guest/d3d9reset.golden) で一語ずつ変えた設定と組を並べた表と比べる。
 
-use super::{Held, REFUSED, REFUSED_OTHERS, RUNS, WhileLost, ZERO, clears_last_error, cooperative_level, failed_words, refuses, while_lost};
+use super::{Held, REFUSED, REFUSED_OTHERS, RUNS, WhileLost, ZERO, clears_last_error, cooperative_level, failed_words, refuses, used_interval_one, while_lost};
 use crate::common::{D3D_OK, INVALIDCALL};
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
@@ -95,9 +95,20 @@ proptest! {
         prop_assert_eq!(restored, words);
     }
 
+    /// 間隔の並びに沿って Reset すると、失われていない装置の最後のエラーは、初めて間隔 1 にする一度だけ 0 になる。
     #[test]
-    fn the_last_error_is_cleared_after_a_loss_or_on_the_way_to_interval_one(lost in any::<bool>(), before in 0..3u32, after in 0..3u32) {
-        prop_assert_eq!(clears_last_error(lost, before, after), lost || (before, after) == (0, 1));
+    fn the_last_error_is_cleared_once_on_the_way_to_interval_one(intervals in proptest::collection::vec(0..3u32, 0..20), created in 0..3u32) {
+        let mut used = used_interval_one(false, created);
+        let mut cleared = Vec::new();
+        for interval in &intervals {
+            prop_assert!(clears_last_error(true, used, *interval));
+            if clears_last_error(false, used, *interval) {
+                cleared.push(*interval);
+            }
+            used = used_interval_one(used, *interval);
+        }
+        let once: &[u32] = if created != 1 && intervals.contains(&1) { &[1] } else { &[] };
+        prop_assert_eq!(cleared.as_slice(), once);
     }
 
     #[test]

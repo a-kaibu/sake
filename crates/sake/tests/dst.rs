@@ -48,7 +48,7 @@ macro_rules! subjects {
 subjects!(apcwait, asyncio, critsec, fileinfo, filelock, iocp, mutex, overlap, pipe, threadexit);
 
 // Direct3D 9: テクスチャ・問い合わせ・交換の列の状態は、保存と実行の区切りを挟んでも変わらない。
-subjects!(d3d9chain, d3d9cube, d3d9query, d3d9tex, d3d9volume);
+subjects!(d3d9chain, d3d9cube, d3d9query, d3d9reset, d3d9tex, d3d9volume);
 
 #[test]
 fn headless() {

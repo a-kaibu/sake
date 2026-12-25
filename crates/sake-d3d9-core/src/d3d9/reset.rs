@@ -40,7 +40,7 @@ const INTERVAL_IMMEDIATE: u32 = 0x8000_0000;
 /// 窓の装置の Reset が、D3DPRESENT_PARAMETERS の十四語 `words` を D3DERR_INVALIDCALL で拒むか。
 ///
 /// # 契約
-/// - 後: 窓に描く (Windowed が 1) 設定のうち、実機が拒んだ形式・裏の面の数・出し方・標本・旗・更新の速さ・間隔なら真。全画面の設定は偽 (呼ぶ側が測っていない設定として扱う) @test(sake::guests d3d9reset::the_default_host_matches_windows)
+/// - 後: 窓に描く (Windowed が 1) 設定のうち、実機が拒んだ形式・裏の面の数・出し方・標本・旗・更新の速さ・間隔なら真。全画面の設定は偽 (呼ぶ側が測っていない設定として扱う) @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[must_use]
@@ -59,7 +59,7 @@ pub const fn refuses(words: &[u32; 14]) -> bool {
 /// 失敗した窓の装置の Reset が書き戻す十四語。`display` は今の表示の形式。
 ///
 /// # 契約
-/// - 後: 裏の面の形式が 0 なら `display`。他の語は `words` のまま @test(sake::guests d3d9reset::the_default_host_matches_windows)
+/// - 後: 裏の面の形式が 0 なら `display`。他の語は `words` のまま @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[must_use]
@@ -71,13 +71,22 @@ pub const fn failed_words(mut words: [u32; 14], display: u32) -> [u32; 14] {
     words
 }
 
-/// 通った Reset が、最後のエラーを 0 にするか。`before` は Reset の前の間隔、`after` は決めた間隔。
+/// 装置が D3DPRESENT_INTERVAL_ONE を使ったことがあるか。`before` はそれまで、`interval` は今決めた間隔。
 ///
 /// # 契約
-/// - 後: 失われた装置を戻したか、間隔が D3DPRESENT_INTERVAL_DEFAULT から D3DPRESENT_INTERVAL_ONE に変わるなら真。他は最後のエラーは変わらない @test(sake::guests d3d9reset::the_default_host_matches_windows)
+/// - 後: それまで使ったことがあるか、`interval` が D3DPRESENT_INTERVAL_ONE なら真 @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
 #[must_use]
-pub const fn clears_last_error(was_lost: bool, before: u32, after: u32) -> bool {
-    was_lost || (before == INTERVAL_DEFAULT && after == INTERVAL_ONE)
+pub const fn used_interval_one(before: bool, interval: u32) -> bool {
+    before || interval == INTERVAL_ONE
+}
+
+/// 通った Reset が、最後のエラーを 0 にするか。`used` は Reset の前の [`used_interval_one`]、`interval` は決めた間隔。
+///
+/// # 契約
+/// - 後: 失われた装置を戻したか、装置が初めて D3DPRESENT_INTERVAL_ONE を使うなら真。他は最後のエラーは変わらない @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
+#[must_use]
+pub const fn clears_last_error(was_lost: bool, used: bool, interval: u32) -> bool {
+    was_lost || (!used && interval == INTERVAL_ONE)
 }
 
 /// 装置の作った、アプリが参照を持ちうる物。

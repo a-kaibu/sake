@@ -12,7 +12,7 @@ use sake::win::ctx::{Ctx, DllState};
 use sake::win::error::WinError;
 use sake::win::leaf::Loans;
 use sake::win::state;
-use sake_d3d9_core::d3d9::reset::{WhileLost, clears_last_error, cooperative_level, failed_words, refuses, while_lost};
+use sake_d3d9_core::d3d9::reset::{WhileLost, clears_last_error, cooperative_level, failed_words, refuses, used_interval_one, while_lost};
 
 use super::adapter::DISPLAY_MODE;
 use super::cases::D3d9Case;
@@ -71,7 +71,7 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComO
 pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d9>, (this, present): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Reset";
     let device = ctx.dll().device(API, this.0)?;
-    let (chain, focus, was_lost) = (device.chain, device.focus(), device.lost);
+    let (chain, focus, was_lost, used) = (device.chain, device.focus(), device.lost, device.used_interval_one);
     let words = match get_or_raise(ctx, present.get())? {
         Ok(words) => words,
         Err(raised) => return Ok(raised),
@@ -84,9 +84,9 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d9>, (this, present): (ComObject, Va
     }
     let asked = Present::from_words(words).filter(|asked| asked.swap != FLIP).ok_or(unsupported(API, D3d9Case::PresentParameters))?;
     let (window, settled) = settle(ctx, API, asked, focus)?;
-    let before = ctx.dll().chain(API, chain)?.settled.interval;
     rebuild(ctx, API, (this.0, chain), settled, window)?;
-    if clears_last_error(was_lost, before, settled.interval) {
+    ctx.dll_mut().device_mut(API, this.0)?.used_interval_one = used_interval_one(used, settled.interval);
+    if clears_last_error(was_lost, used, settled.interval) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     put_words(ctx, API, present.get(), &settled.words())?;
