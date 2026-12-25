@@ -26,7 +26,7 @@
 //! (`OUT_DIR/locale_alias_table.rs`) は guest/localeform.golden から作る (build/localeids.rs)。
 //!
 //! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
-//! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
+//! 寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) は
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //! 日本語のシェルのダイアログの書体の寸法の表 (`OUT_DIR/shell_font_table.rs`) は guest/shelldlg.ja-golden と guest/shelllink.golden から作る (build/shellfont.rs)。
 //!
@@ -188,9 +188,8 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Done {
     write(out, "fontlist_table.rs", &table)
 }
 
-/// 文字の種類の表と、フォントごとの測った値 (1252 と 932)。
+/// フォントごとの測った値 (1252 と 932)。
 fn dxfont_tables(guest: &Path, out: &Path) -> Done {
-    emit(out, &guest.join("dxfont.golden"), "scripts_table.rs", dxfont::scripts)?;
     pair(guest, out, ["dxfont.golden", "dxfont.ja-golden"], "measured_fonts_table.rs", dxfont::fonts)
 }
 

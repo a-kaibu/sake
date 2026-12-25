@@ -11,12 +11,13 @@
 //! `Windows` 全体を取る処理の関数は書けない。
 
 use crate::win::args::Scalar;
-pub(crate) use crate::win::args::{Capacity, FromArg};
+pub use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
 
 use kome::ThreadId;
 
 use super::api::{At, Call, MAX_ARGS};
+use super::companions::Deed;
 use super::error::WinError;
 use super::leaf::{Loans, Requests};
 use super::ole32::com::Interface;
@@ -114,6 +115,15 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         D::split(self.win, self.lent).0
     }
 
+    /// 呼ぶと Windows が DLL を読み込む動作 `deed` をしたことにする。
+    ///
+    /// # 契約
+    /// - 後: `deed` をしたことになり、他は変わらない @test(sake::guests filetitle::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn mark(&mut self, deed: Deed) {
+        self.win.core.deeds.mark(deed);
+    }
+
     /// 自分の DLL の状態を読む。
     #[must_use]
     pub fn dll(&self) -> &D {
@@ -198,7 +208,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
 
     /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
     #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Result<Vec<u8>, Reply>, End>)]
-    pub(crate) fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
+    pub fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
         super::abi::Guest::or_raise(super::abi::read_vec(self.win.core.process, self.env, addr, len), self.at)
     }
 
@@ -218,7 +228,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 語の数と積まれた語はどの値でも (読むだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Result<[u32; N], Reply>, End>)]
-    pub(crate) fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
+    pub fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
         let first = self.stack_args()?;
         self.read_or_raise(first)
     }

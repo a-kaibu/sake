@@ -14,8 +14,7 @@
 //! - 二つ目からの `block.apply` の後の `block.kept I..` と `block.stage.kept I..`: 塊の種類 1 から 3 が戻さない番号。
 
 use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, identifiers, numbered, put_subjects, put_tables, types};
-use sake_tablegen::{Lines, table};
-use sake_tablegen::hex;
+use sake_tablegen::{Lines, hex, table};
 
 /// guest/d3d8caps.c の `display` の形式。
 const DISPLAY: [u32; 7] = [22, 21, 23, 24, 25, 26, 20];

@@ -572,7 +572,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Vec<u32>, End>)]
-    pub(in crate::win) fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
+    pub fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
         let present = self.present_modules(api)?;
         let mut bases = vec![self.core.image_base];
         for stem in FIRST {

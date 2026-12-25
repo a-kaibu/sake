@@ -8,8 +8,7 @@
 //! - `scan.w=字:答え ...`: VkKeyScanW の 0xFFFF でない答え。
 //! - `name.<ビット>.<走査コード>=名前 length=..`: GetKeyNameTextA の名前 (ビットは 1 拡張キー・2 左右を区別しない印)。
 
-use sake_tablegen::{Lines, table};
-use sake_tablegen::hex;
+use sake_tablegen::{Lines, hex, table};
 
 /// 前置き E1 の走査コード (Pause) の上位のバイト。種類 0 の答えは 0。
 const PAUSE_PREFIX: u8 = 0xE1;

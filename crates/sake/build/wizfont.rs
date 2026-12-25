@@ -1,9 +1,8 @@
 //! Delphi のフォームが使う絵と書体の表を、日本語版 Windows 実機の出力から作る: 系のビットマップ OBM_CHECKBOXES
 //! (guest/wizfont.ja-golden) と、ビットマップの書体 "MS Sans Serif" の寸法 (guest/wiztext.ja-golden) と、その書体が借りる記号とかなの幅 (guest/linkdraw.ja-golden)。
 
-use sake_tablegen::{debug_table, u32_table};
+use sake_tablegen::{debug_table, hex, u32_table};
 use crate::indexed::{MARK, value_error};
-use sake_tablegen::hex;
 
 /// `name=VALUE` の欄の値 (行は空白で分けた欄の並び)。
 fn field(line: &str, name: &str) -> Result<u32, String> {

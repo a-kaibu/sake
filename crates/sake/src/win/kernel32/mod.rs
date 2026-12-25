@@ -68,7 +68,7 @@ pub(in crate::win) mod ports;
 pub(in crate::win) mod lookup;
 pub mod path;
 pub(super) mod pointer;
-pub(super) mod priority;
+pub mod priority;
 mod suspend;
 mod whom;
 mod terminate;

@@ -327,6 +327,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-display"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-tablegen",
+]
+
+[[package]]
 name = "sake-dsound"
 version = "0.1.0"
 dependencies = [
@@ -413,6 +423,15 @@ dependencies = [
  "weezl",
  "zlib-rs",
  "zune-jpeg",
+]
+
+[[package]]
+name = "sake-input"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
 ]
 
 [[package]]
@@ -560,8 +579,10 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-display",
  "sake-dsound",
  "sake-gdiplus",
+ "sake-input",
  "sake-shlwapi",
  "sake-windowscodecs",
  "sha2",

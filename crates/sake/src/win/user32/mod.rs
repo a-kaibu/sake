@@ -48,7 +48,7 @@ pub(crate) mod hit;
 pub(crate) mod menu;
 pub(crate) mod scroll;
 pub(crate) mod spi;
-pub(crate) mod monitors;
+pub mod monitors;
 pub(super) mod station;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;

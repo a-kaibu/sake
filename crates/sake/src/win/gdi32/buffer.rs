@@ -22,7 +22,7 @@ const MONO: [Quad; 2] = [Quad { blue: 0xFF, green: 0xFF, red: 0xFF, reserved: 0 
 
 /// 描画のバッファ。写せないので、返せるのは一度だけ。
 #[derive(Debug, PartialEq, Eq)]
-pub(in crate::win) struct Buffer {
+pub struct Buffer {
     /// 画素のメモリの先頭 (返すときに要る)。
     bits: Va,
     /// 画素の並び。
@@ -38,7 +38,8 @@ impl Buffer {
     /// - 後: ゲストへ渡すハンドル @test(sake::guests bufpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
-    pub(in crate::win) const fn dc(&self) -> u32 {
+    #[must_use]
+    pub const fn dc(&self) -> u32 {
         self.lent.handle()
     }
 
@@ -46,7 +47,8 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: 並びの初めの行の番地 @test(sake::guests bufpaint::the_default_host_matches_windows)
-    pub(in crate::win) const fn bits(&self) -> Va {
+    #[must_use]
+    pub const fn bits(&self) -> Va {
         self.bits
     }
 
@@ -54,7 +56,8 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: 幅・高さ・行の順・ビット数 @test(sake::guests bufpaint::the_default_host_matches_windows)
-    pub(in crate::win) const fn layout(&self) -> Layout {
+    #[must_use]
+    pub const fn layout(&self) -> Layout {
         self.layout
     }
 }
@@ -70,7 +73,7 @@ impl Buffer {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (i32, i32), (i32, i32), Depth) -> Result<Buffer, End>)]
-pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin: (i32, i32), (width, height): (i32, i32), depth: Depth) -> Result<Buffer, End> {
+pub fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin: (i32, i32), (width, height): (i32, i32), depth: Depth) -> Result<Buffer, End> {
     let layout = Layout::new(width, height, depth).ok_or(unsupported(api, Gdi32Case::DibBadSize))?;
     let bits = dib_bits(ctx, layout)?;
     let palette = if depth == Depth::Indexed1 { MONO.to_vec() } else { Vec::new() };
@@ -90,7 +93,7 @@ pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin
 ///
 /// 篩型で絞らない: 座標はどの値でも (描く側が切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Buffer, u32, Rect<i32>, Option<u32>) -> Result<(), End>)]
-pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer: &Buffer, target: u32, area: Rect<i32>, blend: Option<u32>) -> Result<(), End> {
+pub fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer: &Buffer, target: u32, area: Rect<i32>, blend: Option<u32>) -> Result<(), End> {
     let (x, y) = (area.left, area.top);
     let (width, height) = area.size();
     let (width, height) = (width.cast_signed(), height.cast_signed());
@@ -114,7 +117,7 @@ pub(in crate::win) fn show(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, buffer
 /// - 後: バッファの全てが無い @test(sake::guests bufpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC とビットマップを消した後で止まる
-pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, Gdi>, buffer: Buffer) -> Result<(), End> {
+pub fn close(ctx: &mut Ctx<'_, '_, Gdi>, buffer: Buffer) -> Result<(), End> {
     let Buffer { bits, layout: _, lent } = buffer;
     ctx.dll_mut().take_back(&lent);
     super::needs::release_dib_bits(ctx, bits)
