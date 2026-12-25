@@ -49,6 +49,25 @@ impl Screen {
     /// 測った全ての大きさ。
     pub const ALL: [Screen; 4] = [Screen::Xga, Screen::Svga, Screen::Hd, Screen::Vga];
 
+    /// 幅と高さが `width`・`height` の測った大きさ。
+    ///
+    /// # 契約
+    /// - 後: [`Screen::size`] がその幅と高さになる大きさ、無ければ `None` @test(sake::guests d3d8full::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 幅と高さはどの値でも (表と比べるだけ)
+    #[must_use]
+    pub const fn sized(width: u32, height: u32) -> Option<Screen> {
+        let mut rest: &[Screen] = &Screen::ALL;
+        while let [screen, more @ ..] = rest {
+            let (wide, high) = screen.size();
+            if wide.cast_unsigned() == width && high.cast_unsigned() == height {
+                return Some(*screen);
+            }
+            rest = more;
+        }
+        None
+    }
+
     /// 幅と高さ (画素)。
     ///
     /// # 契約

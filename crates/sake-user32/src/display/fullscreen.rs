@@ -57,8 +57,13 @@ const MEASURED: u32 = REMOVED | frame::WS_VISIBLE | frame::WS_CLIPSIBLINGS;
 fn screen_mode(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Result<Reply, End> {
     const API: &str = "sake::ScreenMode";
     let thread = ctx.thread();
-    let screen = Screen::ALL.into_iter().find(|screen| (screen.size().0.cast_unsigned(), screen.size().1.cast_unsigned()) == (width.0, height.0)).ok_or(unsupported(API, User32Case::UnmeasuredDisplaySize))?;
-    let tops: Vec<Hwnd> = ctx.dll().windows.iter().filter(|(_, window)| listed(window.family)).map(|(hwnd, _)| *hwnd).collect();
+    let screen = Screen::sized(width.0, height.0).ok_or(unsupported(API, User32Case::UnmeasuredDisplaySize))?;
+    let mut tops = Vec::new();
+    for (hwnd, window) in &ctx.dll().windows {
+        if listed(window.family) {
+            tops.push(*hwnd);
+        }
+    }
     if tops.iter().any(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread != thread)) {
         return Err(unsupported(API, User32Case::DisplayChangeOtherWindows));
     }
