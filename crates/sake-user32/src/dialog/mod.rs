@@ -139,6 +139,7 @@ pub struct Modal {
 
 /// ダイアログの開き方。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Mode {
     /// DialogBoxParamA・DialogBoxIndirectParamA: EndDialog まで戻らない。
     #[default]
