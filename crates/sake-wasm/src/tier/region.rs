@@ -205,19 +205,19 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
     let form = x87::Form::of(head, native);
     let ways: Vec<Way> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
     let through = flags_through(blocks, &ways, continuation);
-    let mut sketches: Vec<Sketch<'_>> = blocks
-        .iter()
-        .zip(&ways)
-        .zip(&through)
-        .map(|((block, way), (need, full))| {
-            let leaves = match *way {
-                Way::To(_) => None,
-                Way::Fork(value, _, _) | Way::Anywhere(value) => Some(value),
-            };
-            Sketch::within(block, form, *need, *full, leaves)
-        })
-        .collect::<Option<_>>()?;
-    let room = sketches.iter().map(Room::of).collect::<Option<Vec<_>>>()?.into_iter().reduce(Room::with)?;
+    // 成功すればブロックごとに一つの見通しを使う。Option の collect で大きな Sketch の列を何度も伸ばさない。
+    let mut sketches = Vec::with_capacity(blocks.len());
+    for ((block, way), (need, full)) in blocks.iter().zip(&ways).zip(&through) {
+        let leaves = match *way {
+            Way::To(_) => None,
+            Way::Fork(value, _, _) | Way::Anywhere(value) => Some(value),
+        };
+        sketches.push(Sketch::within(block, form, *need, *full, leaves)?);
+    }
+    // 見通しの全てを作った後、必要な広さの最大だけを持つ。
+    let mut rooms = sketches.iter().map(Room::of);
+    let first_room = rooms.next()??;
+    let room = rooms.try_fold(first_room, |room, other| Some(room.with(other?)))?;
     let first = room.extra();
     let at = |n: u32| first.saturating_add(n);
     let resume_at = continuation.and_then(|plan| blocks.binary_search_by_key(&plan.target, Block::start).ok()).filter(|at| *at != 0);
