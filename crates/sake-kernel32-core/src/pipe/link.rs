@@ -8,12 +8,12 @@
 use sake_save::Save;
 use std::collections::VecDeque;
 
-use crate::win::kernel32::overlapped::Status;
+use crate::status::Status;
 
 /// 頼んだ呼び出しの印。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[save(transparent)]
-pub(in crate::win) struct Ticket(pub u64);
+pub struct Ticket(pub u64);
 
 /// パイプの二つの端。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -39,7 +39,7 @@ pub struct Mode {
 
 /// 端への呼び出し。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(in crate::win) enum Work {
+pub enum Work {
     /// 相手のつながるのを待つ。
     #[save(1)]
     Connect,
@@ -71,7 +71,7 @@ pub(in crate::win) enum Work {
 
 /// 済んだ呼び出しの答え。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(in crate::win) enum Done {
+pub enum Done {
     /// 済んだ (返すものは無い)。
     #[save(1)]
     Fine,
@@ -107,7 +107,7 @@ pub(in crate::win) enum Done {
 
 /// つながりの段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::win) enum Stage {
+pub enum Stage {
     /// 相手を待っている。
     #[save(1)]
     Listening,
@@ -169,7 +169,7 @@ struct Post {
 
 /// 一つのパイプ。
 #[derive(Debug, Save)]
-pub(in crate::win) struct Link {
+pub struct Link {
     /// 書いた区切りを残すパイプか。
     #[save(1)]
     message: bool,
@@ -366,7 +366,7 @@ impl Conduit {
 /// # 契約
 /// - 後: つなぐのは ERROR_INVALID_FUNCTION、他は ERROR_PIPE_NOT_CONNECTED @test(sake::guests npstate::the_default_host_matches_windows)
 #[must_use]
-pub(in crate::win) const fn cut(work: &Work) -> Done {
+pub const fn cut(work: &Work) -> Done {
     match work {
         Work::Connect => Done::Refused(Status::InvalidRequest),
         Work::Disconnect | Work::Read(_) | Work::Write(_) | Work::Trade(..) | Work::Peek(_) | Work::Flush | Work::Reshape(_) | Work::Look => Done::Refused(Status::PipeDisconnected),
@@ -381,7 +381,7 @@ impl Link {
     ///
     /// 篩型で絞らない: 置ける量はどの値でも (覚えるだけ)
     #[must_use]
-    pub(in crate::win) fn new(message: bool, rooms: [usize; 2], mode: Mode, serial: bool) -> Self {
+    pub fn new(message: bool, rooms: [usize; 2], mode: Mode, serial: bool) -> Self {
         let [inward, outward] = rooms;
         Self {
             message,
@@ -402,7 +402,7 @@ impl Link {
     ///
     /// 篩型で絞らない: 読ませるバイトはどの長さでも (写すだけ)
     #[must_use]
-    pub(in crate::win) fn ended(bytes: &[u8]) -> Self {
+    pub fn ended(bytes: &[u8]) -> Self {
         let mut link = Self::new(false, [bytes.len(), 0], Mode::default(), true);
         link.inward.put(None, bytes, (false, false, false), &mut link.done);
         link.stage = Stage::Closing;
@@ -414,7 +414,7 @@ impl Link {
     /// # 契約
     /// - 後: `stage` @test(a_model_agrees)
     #[must_use]
-    pub(in crate::win) const fn stage(&self) -> Stage {
+    pub const fn stage(&self) -> Stage {
         self.stage
     }
 
@@ -423,7 +423,7 @@ impl Link {
     /// # 契約
     /// - 後: その端の `mode` @test(sake::guests npmessage::the_default_host_matches_windows)
     #[must_use]
-    pub(in crate::win) const fn mode(&self, side: Side) -> Mode {
+    pub const fn mode(&self, side: Side) -> Mode {
         match side {
             Side::Server => self.server.mode,
             Side::Client => self.client.mode,
@@ -472,7 +472,7 @@ impl Link {
     ///
     /// 篩型で絞らない: 大きさと数はどの値でも (数えるだけ)
     #[must_use]
-    pub(in crate::win) fn held(&self, side: Side) -> usize {
+    pub fn held(&self, side: Side) -> usize {
         self.incoming(side).held()
     }
 
@@ -481,7 +481,7 @@ impl Link {
     /// # 契約
     /// - 後: 済んでいない呼び出しがあるか (非同期の端は偽) @test(a_model_agrees)
     #[must_use]
-    pub(in crate::win) const fn busy(&self, side: Side) -> bool {
+    pub const fn busy(&self, side: Side) -> bool {
         match side {
             Side::Server => self.server.running.is_some(),
             Side::Client => self.client.running.is_some(),
@@ -494,7 +494,7 @@ impl Link {
     /// - 前: 段階は [`Stage::Listening`] @caller
     /// - 後: つながった段階になり、つながるのを待つ呼び出しが全て済む。クライアントの端はバイトを読み、待つ @test(sake::guests npstate::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) fn join(&mut self, serial: bool) {
+    pub fn join(&mut self, serial: bool) {
         self.stage = Stage::Connected;
         self.client = Post { serial, ..Post::default() };
         self.done.extend(self.listeners.drain(..).map(|ticket| (ticket, Done::Fine)));
@@ -505,7 +505,7 @@ impl Link {
     /// # 契約
     /// - 後: 非同期の端ならすぐに始め、同期の端なら並べる @test(a_model_agrees)
     /// - 変える: self
-    pub(in crate::win) fn submit(&mut self, side: Side, ticket: Ticket, work: Work) {
+    pub fn submit(&mut self, side: Side, ticket: Ticket, work: Work) {
         if self.post(side).serial {
             self.post(side).line.push_back((ticket, work));
         } else {
@@ -518,7 +518,7 @@ impl Link {
     /// # 契約
     /// - 後: 残る呼び出しは、相手の端か先に並んだものが進むのを待つものだけ @test(a_model_agrees)
     /// - 変える: self
-    pub(in crate::win) fn settle(&mut self) -> Vec<(Ticket, Done)> {
+    pub fn settle(&mut self) -> Vec<(Ticket, Done)> {
         loop {
             let mut moved = false;
             for side in [Side::Server, Side::Client] {
@@ -769,7 +769,7 @@ impl Link {
     /// # 契約
     /// - 後: その端の待つ読みと、その端へ書いて待つ呼び出しと、その端から読むのを待つ呼び出しは ERROR_BROKEN_PIPE で済む。その端の書いたものは残り、その端へ書かれたものは捨てる。相手がつながっていれば片方が閉じた段階になって偽、相手がいなければ真 @test(a_model_agrees) @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) fn close(&mut self, side: Side) -> bool {
+    pub fn close(&mut self, side: Side) -> bool {
         self.done.extend(self.listeners.drain(..).map(|ticket| (ticket, Done::Refused(Status::PipeBroken))));
         let (incoming, outgoing, done) = self.flows(side);
         incoming.drop_all(Status::PipeBroken, done);
@@ -786,7 +786,7 @@ impl Link {
     /// # 契約
     /// - 後: 済んでいなければ取り消して真。書き込みの読まれていないバイトは捨てる @test(sake::guests npstate::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) fn cancel(&mut self, ticket: Ticket) -> bool {
+    pub fn cancel(&mut self, ticket: Ticket) -> bool {
         let before = self.listeners.len();
         self.listeners.retain(|other| *other != ticket);
         let mut found = self.listeners.len() != before;

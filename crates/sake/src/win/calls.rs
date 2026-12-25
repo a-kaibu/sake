@@ -304,7 +304,7 @@ impl Windows {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
         let (mut done, status) = super::kernel32::overlapped::ended(outcome)?;
-        let failure = status.error();
+        let failure = super::kernel32::overlapped::last_error(status);
         if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.own.kernel32.mappings.largest_on(open.path()).is_some()) {
             // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
             return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));

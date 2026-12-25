@@ -44,129 +44,29 @@ const SKIP_PORT: u32 = 1;
 /// FILE_SKIP_SET_EVENT_ON_HANDLE。
 const SKIP_HANDLE: u32 = 2;
 
-/// 済んだ読み書きの結果 (OVERLAPPED の Internal に書く番号と、関数の最後のエラー)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::win) enum Status {
-    /// 済んだ。
-    #[save(1)]
-    Success,
-    /// ファイルの終わりからの読み込み。
-    #[save(2)]
-    EndOfFile,
-    /// 他のハンドルの錠とぶつかる範囲の読み込み。
-    #[save(3)]
-    Locked,
-    /// 記憶域が拒んだ。
-    #[save(4)]
-    Denied,
-    /// 取り消した。
-    #[save(5)]
-    Cancelled,
-    /// 読んでいる間に受け取り先へ書けなくなった。
-    #[save(6)]
-    BadBuffer,
-    /// 終わりが符号つきの 64 ビットに収まらない読み出し。
-    #[save(7)]
-    InvalidParameter,
-    /// 掛けられない錠。
-    #[save(8)]
-    LockNotGranted,
-    /// 外す錠が無い。
-    #[save(9)]
-    RangeNotLocked,
-    /// 待つ間に相手の端が閉じた。
-    #[save(10)]
-    PipeBroken,
-    /// 64 ビットをあふれる錠の範囲。
-    #[save(11)]
-    InvalidLockRange,
-    /// その端ではできない頼み。
-    #[save(12)]
-    InvalidRequest,
-    /// サーバーが切ったパイプ。
-    #[save(13)]
-    PipeDisconnected,
-    /// もうつながっているパイプ。
-    #[save(14)]
-    PipeConnected,
-    /// 相手の端が閉じたパイプ。
-    #[save(15)]
-    PipeClosing,
-    /// 相手を待っているパイプ。
-    #[save(16)]
-    PipeListening,
-    /// 読むものの無い、待たない端。
-    #[save(17)]
-    PipeEmpty,
-    /// 済んでいない読み書きのあるパイプ。
-    #[save(18)]
-    PipeBusy,
-    /// 頼みに合わない段階か読み方のパイプ。
-    #[save(19)]
-    InvalidPipeState,
-    /// 読み残しのあるメッセージ。
-    #[save(20)]
-    MoreData,
-}
+pub(in crate::win) use sake_kernel32_core::status::Status;
 
-impl Status {
-    /// NTSTATUS の番号。
-    ///
-    /// # 契約
-    /// - 後: STATUS_SUCCESS・STATUS_END_OF_FILE・STATUS_FILE_LOCK_CONFLICT・STATUS_ACCESS_DENIED・STATUS_CANCELLED・STATUS_ACCESS_VIOLATION・STATUS_INVALID_PARAMETER・STATUS_LOCK_NOT_GRANTED・STATUS_RANGE_NOT_LOCKED・STATUS_PIPE_BROKEN・STATUS_INVALID_LOCK_RANGE・STATUS_INVALID_DEVICE_REQUEST・STATUS_PIPE_DISCONNECTED・STATUS_PIPE_CONNECTED・STATUS_PIPE_CLOSING・STATUS_PIPE_LISTENING・STATUS_PIPE_EMPTY・STATUS_PIPE_BUSY・STATUS_INVALID_PIPE_STATE・STATUS_BUFFER_OVERFLOW @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号は変種ごとの定数で、範囲に意味が無い
-    pub(in crate::win) const fn code(self) -> u32 {
-        match self {
-            Status::Success => 0,
-            Status::EndOfFile => 0xC000_0011,
-            Status::Locked => 0xC000_0054,
-            Status::Denied => 0xC000_0022,
-            Status::Cancelled => 0xC000_0120,
-            Status::BadBuffer => 0xC000_0005,
-            Status::InvalidParameter => 0xC000_000D,
-            Status::LockNotGranted => 0xC000_0055,
-            Status::RangeNotLocked => 0xC000_007E,
-            Status::PipeBroken => 0xC000_014B,
-            Status::InvalidLockRange => 0xC000_01A1,
-            Status::InvalidRequest => 0xC000_0010,
-            Status::PipeDisconnected => 0xC000_00B0,
-            Status::PipeConnected => 0xC000_00B2,
-            Status::PipeClosing => 0xC000_00B1,
-            Status::PipeListening => 0xC000_00B3,
-            Status::PipeEmpty => 0xC000_00D9,
-            Status::PipeBusy => 0xC000_00AE,
-            Status::InvalidPipeState => 0xC000_00AD,
-            Status::MoreData => 0x8000_0005,
-        }
-    }
-
-    /// 失敗の最後のエラー。
-    ///
-    /// # 契約
-    /// - 拒む: 済んだなら `None`
-    /// - 後: ERROR_HANDLE_EOF・ERROR_LOCK_VIOLATION・ERROR_ACCESS_DENIED・ERROR_OPERATION_ABORTED・ERROR_NOACCESS・ERROR_INVALID_PARAMETER・ERROR_NOT_LOCKED・ERROR_BROKEN_PIPE・ERROR_INVALID_LOCK_RANGE・ERROR_INVALID_FUNCTION・ERROR_PIPE_NOT_CONNECTED・ERROR_PIPE_CONNECTED・ERROR_NO_DATA・ERROR_PIPE_LISTENING・ERROR_PIPE_BUSY・ERROR_BAD_PIPE・ERROR_MORE_DATA (掛けられない錠も ERROR_LOCK_VIOLATION) @kani(overlapped_statuses) @test(sake::guests asyncio::the_default_host_matches_windows)
-    pub(in crate::win) const fn error(self) -> Option<WinError> {
-        match self {
-            Status::Success => None,
-            Status::EndOfFile => Some(WinError::HANDLE_EOF),
-            Status::Locked | Status::LockNotGranted => Some(WinError::LOCK_VIOLATION),
-            Status::Denied => Some(WinError::ACCESS_DENIED),
-            Status::Cancelled => Some(WinError::OPERATION_ABORTED),
-            Status::BadBuffer => Some(WinError::BUFFER_LOST),
-            Status::InvalidParameter => Some(WinError::INVALID_PARAMETER),
-            Status::RangeNotLocked => Some(WinError::NOT_LOCKED),
-            Status::PipeBroken => Some(super::pipe::BROKEN_PIPE),
-            Status::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
-            Status::InvalidRequest => Some(WinError::INVALID_FUNCTION),
-            Status::PipeDisconnected => Some(super::pipe::PIPE_NOT_CONNECTED),
-            Status::PipeConnected => Some(super::pipe::PIPE_CONNECTED),
-            Status::PipeClosing | Status::PipeEmpty => Some(super::pipe::NO_DATA),
-            Status::PipeListening => Some(super::pipe::PIPE_LISTENING),
-            Status::PipeBusy => Some(super::pipe::PIPE_BUSY),
-            Status::InvalidPipeState => Some(super::pipe::BAD_PIPE),
-            Status::MoreData => Some(super::pipe::MORE_DATA),
-        }
+/// 済んだ読み書きの結果の、最後のエラー。
+pub(in crate::win) const fn last_error(status: Status) -> Option<WinError> {
+    match status {
+        Status::Success => None,
+        Status::EndOfFile => Some(WinError::HANDLE_EOF),
+        Status::Locked | Status::LockNotGranted => Some(WinError::LOCK_VIOLATION),
+        Status::Denied => Some(WinError::ACCESS_DENIED),
+        Status::Cancelled => Some(WinError::OPERATION_ABORTED),
+        Status::BadBuffer => Some(WinError::BUFFER_LOST),
+        Status::InvalidParameter => Some(WinError::INVALID_PARAMETER),
+        Status::RangeNotLocked => Some(WinError::NOT_LOCKED),
+        Status::PipeBroken => Some(super::pipe::BROKEN_PIPE),
+        Status::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
+        Status::InvalidRequest => Some(WinError::INVALID_FUNCTION),
+        Status::PipeDisconnected => Some(super::pipe::PIPE_NOT_CONNECTED),
+        Status::PipeConnected => Some(super::pipe::PIPE_CONNECTED),
+        Status::PipeClosing | Status::PipeEmpty => Some(super::pipe::NO_DATA),
+        Status::PipeListening => Some(super::pipe::PIPE_LISTENING),
+        Status::PipeBusy => Some(super::pipe::PIPE_BUSY),
+        Status::InvalidPipeState => Some(super::pipe::BAD_PIPE),
+        Status::MoreData => Some(super::pipe::MORE_DATA),
     }
 }
 
@@ -263,9 +163,9 @@ fn fits(at: u64, len: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: 成功なら `None`
-/// - 後: FILE_FLAG_OVERLAPPED のファイルの読み込みは結果によらず ERROR_IO_PENDING、他は結果の [`Status::error`] @kani(overlapped_answers) @test(sake::guests asyncio::the_default_host_matches_windows)
+/// - 後: FILE_FLAG_OVERLAPPED のファイルの読み込みは結果によらず ERROR_IO_PENDING、他は結果の [`last_error`] @kani(overlapped_answers) @test(sake::guests asyncio::the_default_host_matches_windows)
 const fn answer(asynchronous: bool, reading: bool, status: Status) -> Option<WinError> {
-    if asynchronous && reading { Some(WinError::IO_PENDING) } else { status.error() }
+    if asynchronous && reading { Some(WinError::IO_PENDING) } else { last_error(status) }
 }
 
 /// 結んだファイルの済んだ転送を完了ポートへ知らせるか。
