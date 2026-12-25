@@ -79,11 +79,13 @@ const BLACKNESS: u8 = 0x00;
 const SYSTEM_COLORS: u32 = 0x1F;
 
 /// 画素の置き場所: ゲストのメモリの DIB か、ウィンドウのクライアントの面 (sake の中の 32 ビットの
-/// 上から下への行) か、装置のビットマップ (32 ビットの上から下への行として読み書きする)。
+/// 上から下への行) か、装置のビットマップ (32 ビットの上から下への行として読み書きする) か、描いても何も残らない
+/// 既定の 1x1 のビットマップ (並びは 1x1 の 32 ビット)。
 pub(super) enum Pixels {
     Guest(Dib),
     Window { hwnd: Hwnd, layout: Layout },
     Device { bitmap: Hgdi, layout: Layout, format: Format },
+    Nowhere { layout: Layout },
 }
 
 impl Pixels {
@@ -91,7 +93,7 @@ impl Pixels {
     pub(super) const fn layout(&self) -> Layout {
         match self {
             Pixels::Guest(dib) => dib.layout,
-            Pixels::Window { layout, .. } | Pixels::Device { layout, .. } => *layout,
+            Pixels::Window { layout, .. } | Pixels::Device { layout, .. } | Pixels::Nowhere { layout } => *layout,
         }
     }
 
@@ -99,7 +101,7 @@ impl Pixels {
     pub(super) fn palette(&self) -> &[Quad] {
         match self {
             Pixels::Guest(dib) => &dib.palette,
-            Pixels::Window { .. } | Pixels::Device { .. } => &[],
+            Pixels::Window { .. } | Pixels::Device { .. } | Pixels::Nowhere { .. } => &[],
         }
     }
 }
@@ -133,8 +135,8 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// 状態 `current` の DC と、その DC が描く画素。
 ///
 /// # 契約
-/// - 拒む: [`undrawable`] の設定の DC、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
-/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体 (ウィンドウなら画面に入る所) をシステムの clip と DC の clip で切った領域 @test(the_gdi_scenario_matches_windows)
+/// - 拒む: [`undrawable`] の設定の DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
+/// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体 (ウィンドウなら画面に入る所) をシステムの clip と DC の clip で切った領域。既定の 1x1 のビットマップを選んだ DC なら領域は空 @test(the_gdi_scenario_matches_windows) @test(sake::guests defdraw::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
     if let Some(case) = undrawable(current) {
@@ -143,17 +145,39 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
-            _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap))?.clone()),
+            _ => match ctx.dll().dib_of(current) {
+                Some(dib) => Pixels::Guest(dib.clone()),
+                None => Pixels::Nowhere { layout: Layout::new(1, -1, Depth::Rgb32).ok_or(state("既定のビットマップの並び"))? },
+            },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
         Surface::Window(hwnd) => Pixels::Window { hwnd, layout: super::needs::window_layout(ctx, hwnd)? },
     };
     let bounds = match &pixels {
         Pixels::Window { hwnd, .. } => super::needs::window_area(ctx, *hwnd)?,
+        // 既定のビットマップへ描く関数は成功し、画素は変わらない (guest/defdraw.golden)。
+        Pixels::Nowhere { .. } => Area { left: 0, top: 0, right: 0, bottom: 0 },
         Pixels::Guest(_) | Pixels::Device { .. } => pixels.layout().bounds(),
     };
     let clip = clipped(current, bounds);
     Ok(Target { dc: current.without_clips(), pixels, clip })
+}
+
+/// 転送元の DC と、その DC から読む画素。
+///
+/// # 契約
+/// - 拒む: [`draw_target`] の拒む DC、既定の 1x1 のビットマップを選んだ DC なら `End`
+/// - 後: [`draw_target`] の答え
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (`draw_target` が確かめる)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<Target, End>)]
+pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
+    let source = draw_target(ctx, api, handle)?;
+    match source.pixels {
+        Pixels::Nowhere { .. } => Err(unsupported(api, Gdi32Case::DefaultMonoBitmapSource)),
+        Pixels::Guest(_) | Pixels::Window { .. } | Pixels::Device { .. } => Ok(source),
+    }
 }
 
 /// DC が、作ったばかりの DC の既定の 1x1 のビットマップを選んでいるか。
@@ -403,6 +427,7 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             bytes.extend(raws.iter().flat_map(|raw| raw.to_le_bytes()));
             Ok(bytes)
         }
+        Pixels::Nowhere { .. } => Err(state("既定のビットマップの帯の読み込み")),
     }
 }
 
@@ -442,6 +467,7 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
             device.write_spare(range.start / 4, bytes);
             Ok(())
         }
+        Pixels::Nowhere { .. } => Err(state("既定のビットマップの帯への書き込み")),
     }
 }
 

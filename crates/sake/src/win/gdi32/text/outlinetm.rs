@@ -277,6 +277,7 @@ const fn fit(total: usize, room: usize) -> Fit {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
 fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetOutlineTextMetricsA";
+    ctx.dll_mut().font_used(dc.0);
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }

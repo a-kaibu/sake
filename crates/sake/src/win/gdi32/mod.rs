@@ -55,6 +55,7 @@ use crate::win::user32::Hwnd;
 use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::family::{Family, Handles};
+use self::text::smooth::ChosenFont;
 use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
 
@@ -218,7 +219,7 @@ pub struct DcState {
     /// 背景の色と形、文字の色、ブラシの原点、ペンの位置。
     pub attributes: Attributes,
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
-    pub font: Hgdi,
+    pub font: ChosenFont,
 }
 
 /// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
@@ -584,7 +585,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() }
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。

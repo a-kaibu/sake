@@ -5,11 +5,16 @@
 //! する。ここでは、上限まで動かす間の答えがどれも成功で、出力が実機と食い違わないことを確かめる。
 
 #[cfg(test)]
+#[path = "common/machine_fonts.rs"]
+mod machine_fonts;
+
+#[cfg(test)]
 mod dwfallmap {
+    use super::machine_fonts::with_machine_fonts;
     use sake::end::End;
-    use sake::run::{CodePage, MachineFont, Options, Program};
+    use sake::run::{CodePage, Options, Program};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, JAPANESE_GOLDENS, machine_fonts};
+    use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, JAPANESE_GOLDENS};
 
     /// `program` を `limit` 命令まで動かし、出力が実機の出力 `golden` の初めの部分かを確かめて、終わり方を返す。
     fn begins(program: Program<'_>, limit: u64, code_page: CodePage, golden: &[u8]) -> End {
@@ -21,10 +26,8 @@ mod dwfallmap {
 
     /// `program` を [`begins`] で、日本語版 Windows 実機の書体のある機械で動かし、ゲスト `name` の日本語版の出力と比べる。
     fn matches_japanese_windows(name: &str, program: Program<'_>, limit: u64) -> End {
-        let files = machine_fonts().unwrap();
-        let fonts: Vec<MachineFont<'_>> = files.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
         let (_, golden) = JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).unwrap();
-        begins(program.with_fonts(&fonts), limit, CodePage::Japanese, golden.0)
+        with_machine_fonts(|fonts| Ok(begins(program.with_fonts(fonts), limit, CodePage::Japanese, golden.0))).unwrap()
     }
 
     #[test]

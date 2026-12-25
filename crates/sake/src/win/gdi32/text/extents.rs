@@ -3,8 +3,9 @@
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textspan.golden、docs/measured/gdi32.md)。
 
 use crate::win::args::{DataLength, Extent, Hdc};
+use super::smooth::text_trace;
 use super::widths::{Fonted, fonted, is_no_dc};
-use super::{metrics, system_error, truetype, wire, written_true};
+use super::{draw, metrics, wire, written_true};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -29,6 +30,8 @@ struct Measured {
     ends: Vec<i32>,
     /// 行の高さ。
     height: i32,
+    /// 負の最大の幅を、限りの無い幅と読むか (1252 の SYSTEM_FONT)。
+    endless: bool,
 }
 
 /// 字の幅 `width` に、文字の間隔 `extra` を足した幅を、それまでの幅 `end` に足す。
@@ -63,21 +66,24 @@ pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
 /// `dc` のフォントで測った文字列 `text`。
 ///
 /// # 契約
-/// - 拒む: [`fonted`] の拒むもの、制御文字とサロゲート、面に無い字 (Windows は機械につないだ別のフォントの字を使う)、SYSTEM_FONT、機械のフォントの負の間隔、溢れる幅なら `End`
-/// - 後: 字ごとの終わりの幅と行の高さ @test(sake::guests textspan::the_default_host_matches_windows) @test(sake::guests fonttrial::the_default_host_matches_windows)
+/// - 拒む: [`fonted`] の拒むもの、制御文字とサロゲート、面に無い字 (Windows は機械につないだ別のフォントの字を使う)、[`Fonted::height`] の拒む SYSTEM_FONT、点の文字のフォントの [`Raster::unit_step`](super::raster::Raster::unit_step) の拒む文字、機械のフォントの負の間隔、溢れる幅なら `End`
+/// - 後: 字ごとの終わりの幅と行の高さ @test(sake::guests westfont::the_default_host_matches_windows) @test(sake::guests textspan::the_default_host_matches_windows) @test(sake::guests fonttrial::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) -> Result<Measured, End> {
     let extra = dc_ref_of(ctx.dll(), api, dc)?.attributes.extra;
     let font = fonted(ctx, api, dc)?;
-    let height = match &font {
-        Fonted::Memory(ttf, logical) => {
-            let [height, ..] = truetype::metrics(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
-            i32::try_from(height).map_err(|_| unsupported(api, Gdi32Case::TooWide))?
+    let height = font.height(api)?;
+    if let Fonted::Raster(raster) = font {
+        let mut ends = Vec::with_capacity(text.len());
+        let mut end = 0i64;
+        for unit in text {
+            let step = raster.unit_step(*unit, extra != 0).map_err(|case| unsupported(api, case))?;
+            end = end.saturating_add(draw::spaced(step, i64::from(extra)));
+            ends.push(i32::try_from(end).map_err(|_| unsupported(api, Gdi32Case::TooWide))?);
         }
-        Fonted::Machine(found, _) => found.height().map_err(|error| system_error(api, error))?,
-        Fonted::Raster(_) | Fonted::Stock => return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont)),
-    };
+        return Ok(Measured { ends, height, endless: true });
+    }
     if extra < 0 && matches!(font, Fonted::Machine(..)) {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
@@ -92,7 +98,7 @@ fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) ->
         end = stepped(end, width, extra).ok_or(unsupported(api, Gdi32Case::TooWide))?;
         ends.push(end);
     }
-    Ok(Measured { ends, height })
+    Ok(Measured { ends, height, endless: false })
 }
 
 /// ゲストの文字列。
@@ -141,6 +147,7 @@ fn spanned(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, text, len, out]: 
             (false, _) => ctx.fail(WinError::INVALID_HANDLE, 0),
         };
     }
+    ctx.dll_mut().text_used(dc, text_trace(&units));
     let found = measured(ctx, api, dc, &units)?;
     let width = found.ends.last().copied().unwrap_or(0);
     let reply = written_true(ctx, api, out, &wire::size_bytes(width, found.height))?;
@@ -181,7 +188,7 @@ fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 /// # 契約
 /// - 拒む: [`read_units`]・[`measured`] の拒むもの、書けない出力先なら `End`
 /// - 後: NULL の DC は最後のエラーを変えずに FALSE。空の文字列は (DC でない生きたオブジェクトでも) 収まる数 0 と (0, 0) を書いて TRUE。DC でない生きたオブジェクトは ERROR_INVALID_HANDLE で FALSE。
-///   他は最後のエラーを 0 にし、最大の幅が負なら (収まる数の出力先があれば) 何も書かずに FALSE、負でなければ収まる数・そこまでの幅・全体の寸法を書いて TRUE。
+///   他は最後のエラーを 0 にし、最大の幅が負なら (1252 の SYSTEM_FONT は限りの無い幅と読み、他は) (収まる数の出力先があれば) 何も書かずに FALSE、負でなければ収まる数・そこまでの幅・全体の寸法を書いて TRUE。
 ///   収まる数の出力先が NULL なら最大の幅は見ず、全ての字の幅を書く @test(sake::guests textspan::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -203,12 +210,13 @@ fn get_text_extent_ex_point_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, most, 
     if is_no_dc(ctx.dll(), dc.0) {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
+    ctx.dll_mut().text_used(dc.0, text_trace(&units));
     let found = measured(ctx, API, dc.0, &units)?;
     let most = most.0;
-    if fit.get() != 0 && most < 0 {
+    if fit.get() != 0 && most < 0 && !found.endless {
         return ctx.fail(WinError::SUCCESS, 0);
     }
-    let count = if fit.get() == 0 { found.ends.len() } else { fitting(&found.ends, most) };
+    let count = if fit.get() == 0 || most < 0 { found.ends.len() } else { fitting(&found.ends, most) };
     if fit.get() != 0 {
         let count = u32::try_from(count).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
         written_true(ctx, API, fit.get(), &count.to_le_bytes())?;

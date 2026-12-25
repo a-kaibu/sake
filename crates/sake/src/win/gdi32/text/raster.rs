@@ -9,6 +9,8 @@
 //!   無い先のバイトは U+30FB。
 //! - 1252 に文字の無いバイト (0x81・0x8D・0x8F・0x90・0x9D) は、描くと幅も点も無いが、GetCharWidth32A は表の幅を答える。
 //! - 日本語の SYSTEM_FONT と SYSTEM_FIXED_FONT の 0 と 0x0D は、GetCharWidth32A も 0。
+//! - 1252 の SYSTEM_FONT は、文字の間隔が 0 でなければ、フォントの持たない字も表の幅で測る。0 なら、つないだ別のフォントの字で測る。
+//!   UTF-16 の単位は 255 までが同じ番号のバイトの字で、先は既定の字 (guest/westfont.golden)。
 
 use sake_win16::ne::{Id, parse as parse_module};
 
@@ -311,6 +313,55 @@ impl Raster {
         charset == SHIFTJIS_CHARSET
     }
 
+    /// 1252 の SYSTEM_FONT か。
+    ///
+    /// # 契約
+    /// - 後: 西欧の文字集合で、書体の名前が System なら真 @test(sake::guests westfont::the_default_host_matches_windows)
+    pub(super) fn is_western_system(&self) -> bool {
+        let [.., charset] = self.tail;
+        charset == ANSI_CHARSET && self.face == b"System"
+    }
+
+    /// 長さを測る文字列 `text` の、字ごとの (送り幅、バイト数)。`apart` は文字の間隔が 0 でないか。
+    ///
+    /// # 契約
+    /// - 拒む: [`cells`](Self::cells) の拒む字。1252 の SYSTEM_FONT で間隔が 0 でなければ拒まない
+    /// - 後: 1252 の SYSTEM_FONT で間隔が 0 でなければ、全てのバイトの表の幅。他は [`Cell::step`] @test(sake::guests westfont::the_default_host_matches_windows) @test(sake::guests stockfont::the_default_host_matches_windows)
+    pub(super) fn steps(&self, text: &[u8], apart: bool) -> Result<Vec<(i64, usize)>, Gdi32Case> {
+        if apart && self.is_western_system() {
+            return text.iter().map(|byte| Ok((i64::from(self.letter(*byte).ok_or(Gdi32Case::UnmeasuredCharacter)?.width), 1))).collect();
+        }
+        Ok(self.cells(text)?.into_iter().map(|(cell, bytes)| (cell.step(), bytes)).collect())
+    }
+
+    /// 長さを測る UTF-16 の文字列の単位 `unit` の送り幅。`apart` は文字の間隔が 0 でないか。
+    ///
+    /// # 契約
+    /// - 拒む: 1252 の SYSTEM_FONT の他は `UnmeasuredSystemFont`、255 より先の単位と、間隔が 0 のときのフォントに無い単位 (0x00-0x1F・0x80-0x9F) は `UnmeasuredCharacter`
+    /// - 後: 同じ番号のバイトの表の幅 @test(sake::guests westfont::the_default_host_matches_windows)
+    pub(super) fn unit_step(&self, unit: u16, apart: bool) -> Result<i64, Gdi32Case> {
+        if !self.is_western_system() {
+            return Err(Gdi32Case::UnmeasuredSystemFont);
+        }
+        let byte = u8::try_from(unit).ok().filter(|byte| apart || matches!(byte, 0x20..=0x7F | 0xA0..=0xFF)).ok_or(Gdi32Case::UnmeasuredCharacter)?;
+        self.letter(byte).map(|letter| i64::from(letter.width)).ok_or(Gdi32Case::UnmeasuredCharacter)
+    }
+
+    /// GetCharWidth32W の答える、UTF-16 の単位 `unit` の送り幅。
+    ///
+    /// # 契約
+    /// - 拒む: 既定の字がフォントに無いか、1252 の SYSTEM_FONT の他の 0x20 から 0x7E の外の単位なら `None`
+    /// - 後: 255 までは同じ番号のバイトの字、先は既定の字の表の幅 @test(sake::guests westfont::the_default_host_matches_windows) @test(sake::guests stockfont::the_default_host_matches_windows)
+    pub(super) fn unit_width(&self, unit: u16) -> Option<u16> {
+        let [_, _, default, ..] = self.tail;
+        let known = self.is_western_system() || matches!(unit, 0x20..=0x7E);
+        let byte = match unit.to_le_bytes() {
+            [byte, 0] => byte,
+            _ => default,
+        };
+        self.letter(byte).filter(|_| known).map(|letter| letter.width)
+    }
+
     /// 文字集合の番号 `code` (0xFF を超えれば 2 バイトの字) の、GetCharWidth32A の答える送り幅。
     ///
     /// # 契約
@@ -411,7 +462,7 @@ impl Rasters {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn raster_of(gdi: &Gdi, dc: u32) -> Option<&Raster> {
-    let font = gdi.dc_ref(Hgdi(dc))?.font;
+    let font = gdi.dc_ref(Hgdi(dc))?.font.handle();
     let chosen = StockRaster::ALL.iter().zip(&gdi.rasters.0).find(|(stock, _)| gdi.stock(stock.index()) == Some(font));
     chosen.and_then(|(_, raster)| raster.as_ref())
 }

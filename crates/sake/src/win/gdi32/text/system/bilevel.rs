@@ -4,7 +4,6 @@
 //! 品質 PROOF の「ＭＳ ゴシック」の画素と一つも違わない。ClearType を使う設定でも、8 ビットの DIB の画素は文字の色と背景の色の二つだけになる。
 
 use super::{Letter, Letters, Line, Sized, SystemError, SystemFace, sized};
-use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::text::cleartype;
 use crate::win::gdi32::text::font::Font;
 use crate::win::gdi32::text::sysface::{FontFile, Hinted};
@@ -66,19 +65,3 @@ pub(in crate::win::gdi32::text) fn line(files: &[FontFile], face: SystemFace, lo
     }
     Ok(Line { ascent, height, steps, letters: Letters::Lit(pixels) })
 }
-
-/// 1/64 画素の輪郭の左端 `least` と右端 `most` の、画素の境。
-///
-/// # 契約
-/// - 拒む: 溢れれば `None`
-/// - 後: 一番近い画素の境で、半分なら輪郭の外の側 (左端は左、右端は右) @kani(gdi_glyph_edges) @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (溢れは断る)
-pub(in crate::win::gdi32::text) fn edges(least: i64, most: i64) -> Option<(i32, i32)> {
-    let left = ceil_div(least.checked_sub(32)?, 64);
-    let right = floor_div(most.checked_add(32)?, 64);
-    Some((i32::try_from(left).ok()?, i32::try_from(right).ok()?))
-}
-
-#[cfg(kani)]
-mod proofs;

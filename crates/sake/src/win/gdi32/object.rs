@@ -113,7 +113,7 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (Hdc, ValueType)) 
         OBJ_PEN => state.pen.0,
         OBJ_BRUSH => state.brush.0,
         OBJ_PAL => state.palette.0,
-        OBJ_FONT => state.font.0,
+        OBJ_FONT => state.font.handle().0,
         OBJ_COLORSPACE => state.attributes.color_space.0,
         OBJ_BITMAP => match state.bitmap() {
             Some(bitmap) => bitmap.0,
@@ -203,7 +203,7 @@ fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (Hgdi, DataLeng
         Shape::NotObject => return gone_object(ctx, Hgdi(object.0), size.0, out.get()),
         Shape::DeletedPen => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
         // どの DC にも選んでいない消したフォントは 0 (Windows 実機 guest/dialog.golden の font.after: ダイアログが消した書体)。
-        Shape::DeletedFont => return deleted_font(ctx.dll().selected(Hgdi(object.0), |state| state.font)).map(Reply::Return).map_err(|case| unsupported(API, case)),
+        Shape::DeletedFont => return deleted_font(ctx.dll().selected(Hgdi(object.0), |state| state.font.handle())).map(Reply::Return).map_err(|case| unsupported(API, case)),
         Shape::Pen(pen) => return pen::pen_object(ctx, pen, size.0, out.get()),
         Shape::Font(font) => return font::font_object(ctx, &font, size.0, out.get()),
         Shape::Palette(entries) => return palette::palette_object(ctx, &entries, size.0, out.get()),

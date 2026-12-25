@@ -686,7 +686,7 @@ pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, b
 ///
 /// # 契約
 /// - 拒む: 寸法の決まらないフォントなら [`super::dialog::font_case`] の `End`
-/// - 後: 既定のフォントは文字の高さの定数、他は [`base_units`] の高さ @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 後: 既定のフォントは [`crate::win::gdi32::text::default_height`]、他は [`base_units`] の高さ @test(sake::guests qlieconf::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -694,7 +694,7 @@ pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, b
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<i32, End>)]
 pub(super) fn font_height(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: u32) -> Result<i32, End> {
     if font == 0 {
-        return Ok(crate::win::gdi32::text::DEFAULT_HEIGHT);
+        return Ok(crate::win::gdi32::text::default_height(ctx.core().code_page));
     }
     let (_, height) = base_units(ctx, Hgdi(font)).map_err(|error| crate::win::api::unsupported(api, super::dialog::font_case(error)))?;
     Ok(height)

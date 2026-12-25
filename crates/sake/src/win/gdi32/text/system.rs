@@ -693,17 +693,20 @@ pub(super) const fn draws_strike(quality: u8, gray: Option<bool>) -> bool {
 /// ビットマップの寸法でなく hmtx の [`scaled`]。`paletted` は描く先が 8 ビットの画素かで、他の大きさはそこへ [`bilevel::line`] で描く。
 ///
 /// # 契約
-/// - 拒む: [`sized`]・[`metrics`] の拒むもの、[`Sized::lettered`]・[`bilevel::line`] の拒むもの、埋め込みのビットマップの大きさで太字か [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、横と縦の違う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
-/// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像か [`bilevel::line`] の画素。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
+/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字があれば、[`Sized::lettered`]・[`bilevel::line`] の拒むもの、埋め込みのビットマップの大きさで太字か [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、横と縦の違う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
+/// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像か [`bilevel::line`] の画素 (文字が無ければどの品質でも画素も無い @test(sake::guests textkeep::the_default_host_matches_windows))。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter], paletted: bool) -> Result<Line, SystemError> {
     let found = sized(files, face, logical)?;
     let ppem = found.size.square().ok_or(SystemError::Unmeasured)?;
+    let metrics = metrics(files, face, logical)?;
+    if letters.is_empty() {
+        return Ok(Line { ascent: metrics.ascent, height: metrics.height, steps: Vec::new(), letters: Letters::Images(Vec::new()) });
+    }
     if paletted && !found.face.has_strike(ppem) {
         return bilevel::line(files, face, logical, letters);
     }
-    let metrics = metrics(files, face, logical)?;
     if found.face.has_strike(ppem) {
         if found.bold || !draws_strike(logical.quality(), found.face.grays(ppem)) {
             return Err(SystemError::Unmeasured);

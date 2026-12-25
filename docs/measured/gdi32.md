@@ -77,6 +77,11 @@
 - 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
 - 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
 
+## GetFontLanguageInfo (guest/fontlang.golden、CI の Windows、2026-12-22)
+
+- DC でないハンドルは 0x8000、ビットマップのフォントは 0、輪郭のフォントは 0x40000。面の大きさ・太さ・文字集合・品質では変わらない。
+- 詰め幅の表 (kern) の、形 0 の最初の副表に組があれば 8 を足す。縦・最小・交差の印は見ない。形 0 の最初の副表が空なら、次の副表に組があっても足さない。
+
 ## GetGlyphOutlineA の文字の読み方 (guest/glyphchar.ja-golden、808 の日本語版 Windows、2026-12-22、体験版 7766)
 
 - 文字の引数の上の 16 ビットは見ない。フォントの文字集合が SHIFTJIS_CHARSET (932 の既定の DEFAULT_CHARSET も) なら、上のバイトが 932 の先のバイトのときだけ 2 バイトの字で、他は下のバイトだけを読む (char を符号付きのまま広げた 0xFFBA は 0xBA の「ｺ」)。ANSI_CHARSET ではいつも下のバイトだけを 1252 で読む。
@@ -234,6 +239,15 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - U+FF65 (半角の中点) だけは、面のファイルのグリフ (四角) でなく丸い点が返る。808 (932) では MS Gothic・MS PGothic・MS UI Gothic のどれでも、CI の Windows (1252) では MS PGothic は自分の四角 (guest/glyphhash.golden)。Windows が別のフォントの字を使うので、sake は形を答えずに止める。
 - 太さ 700 と 900 は同じ形で、GetTextMetricsA の太さはどちらも 700。
 
+## 字の前後の隙間と平滑化の形 (guest/textink.golden・textkeep.golden、CI の Windows、2026-12-22)
+
+- GetCharABCWidths の仲間の前後の隙間は、字をどう描くかで変わる。画素の列に、白黒は真ん中の 1 点、灰色 (ANTIALIASED_QUALITY) は 4 つに分けた真ん中、ClearType は 6 つに分けた真ん中の、どれかが輪郭に入れば数える。
+- 灰色と ClearType は、選んでいる面が 16 ビット以上のときだけ。浅い面では白黒になる。
+- ただし ClearType の品質のフォントは、深い面で一度使うと、浅い面へ替えても他のフォントを選ぶまで ClearType のまま。同じフォントを選び直しても残る。灰色のフォントは残らない。
+- ASCII だけの GetTextExtentPoint32W は、幅を一度読んだ後は、プロセスの中に覚えた幅で答えて最後のエラーを変えずにフォントを使わない回と、フォントを使って最後のエラーを 0 にする回がある。同じ exe を 30 回ずつ動かした 3 組 (2026-12-25) では、どの組も初めの 1 回だけがフォントを使い、ClearType が残るかは最後のエラーが 0 になるかと全ての回で一致した。DIB のハンドルの最上位のビットには依らない。sake はいつもフォントを使う。golden では、二度目からの寸法は ASCII でない字で読む (30 回とも同じ答え)。
+- MS PGothic と MS Gothic (文字集合 128、高さ 26) を 32 ビットの面で使ってから 1 ビットの既定の面へ戻し、前後の隙間を読んだ (guest/textfade.golden、30 回とも同じ答え、2026-12-25)。GetCharWidth32W・GetCharABCWidthsW・GetGlyphIndicesW は、プロセスの中で初めて使う仮名と漢字でも ClearType が残る。GetTextExtentPoint32W・GetTextExtentExPointW・ExtTextOutW は、U+00B1・U+0391・U+0410・U+2026 などでは残る。U+3001・U+3042・U+30A2・U+4E9C・U+FF21・U+FF71 が混じると、ExtTextOutW では残らず、二つの寸法の関数では、同じ字を他の関数で前に使っていなければ残らないことがあり、使っていれば残る。sake は U+2026 を超える字を描くか寸法を読んだ後の、浅い面の前後の隙間を `UnsettledSmoothing` で断る (送り幅は変わらないので答える)。登録したフォントは、自分の持つ仮名でも残る (guest/textkeep.golden)。
+- 埋め込みのビットマップのある大きさでは、ビットマップの無い字を白黒の列で測る。
+
 ## 文字の幅と文字列の寸法と、フォントの表 (guest/textwide.golden・textspan.golden・texttable.golden、CI の Windows、2026-12-22)
 
 メモリのフォントと、MS Gothic・MS PGothic・MS UI Gothic (太字も) を 32 ビットの DIB に選んで測った。
@@ -276,6 +290,12 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 ほぼ一致 (target/gditalic-measure.txt)。既知の未解明は 1 件だけ: i24.B の垂直ドロップアウトで
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
+
+## 既定の 1x1 のビットマップ (guest/defdraw.golden、CI の Windows、2026-12-22)
+
+- 作ったばかりのメモリの DC に描く関数は、線・矩形・転送・文字のどれも成功を返し、画素を変えない。GetPixel と SetPixel は 0xFFFFFFFF。
+- 位置は進む。TA_UPDATECP の文字と LineTo は、描けるビットマップのときと同じ所へ移す。
+- 文字のある TextOut は最後のエラーを 0 にする。矩形だけの ExtTextOut とグリフの番号の並びは変えない。
 
 ## 日本語版の MS Shell Dlg 2 (guest/shelldlg.ja-golden、808、2026-12-22、体験版 4907)
 
@@ -367,6 +387,14 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 英語版の 0x81・0x8D・0x8F・0x90・0x9D は何も描かず幅 0。GetCharWidth32A だけは既定の字の幅を答える。
 - 日本語版の 0 と 0x0D は GetCharWidth32A で 0。OEM_FIXED_FONT と SYSTEM_FONT の 0x80 は、つないだ別のフォントの字で、幅は 5。
 - TEXTMETRICW の最後の字は、英語版では表の字の一番大きい番号、日本語版では 0xFFFF。
+
+英語版の SYSTEM_FONT の W の関数と文字の間隔 (guest/westfont.golden、CI の Windows、2026-12-22):
+
+- GetCharWidth32W の 255 までの答えは同じ番号のバイトの幅で、先は全て既定の字の幅 4。
+- 文字の間隔は、足した幅が正の文字だけに足す。足して 0 以下になる文字は元の幅のまま。登録したフォントが 1 画素を残すのと違う。
+- 文字の間隔が 0 のとき、文字列の長さの中の字の無い番号は、機械につないだ別のフォントの字の幅になる。0 でなければ表の幅 4 を使う。
+- GetTextExtentExPointA/W の負の最大の幅は、限りの無い幅。登録したフォントと機械のフォントの W の関数は FALSE を返す。
+- GetTextCharset は 0 で、FONTSIGNATURE は全て 0。
 
 ## 白黒と色の間の転送 (guest/monoblt.golden、CI の Windows、2026-12-22)
 

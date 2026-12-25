@@ -16,7 +16,7 @@ use crate::guest::Va;
 use crate::win::args::{Coord, DataLength, Hdc};
 use crate::win::cases::Gdi32Case;
 use crate::win::gdi32::api::dc_ref_of;
-use crate::win::gdi32::draw::{Pixels, fill, paint, draw_target};
+use crate::win::gdi32::draw::{Pixels, fill, paint, draw_target, selects_default_bitmap};
 use crate::win::gdi32::entry::solid_raw;
 use crate::win::gdi32::surface::{Area, Depth, Region, Rgb, from_raw, to_raw};
 use super::cleartype::{self, Levels};
@@ -25,6 +25,7 @@ use super::extents::read_units;
 use super::ttf::{self, Ttf};
 use super::widths::is_no_dc;
 use super::raster::raster_of;
+use super::smooth::{Trace, bytes_trace, text_trace};
 use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
@@ -46,6 +47,7 @@ pub static APIS: [Api; 4] = [
 
 mod ext;
 mod laid;
+mod unseen;
 
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。
 fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
@@ -112,6 +114,31 @@ enum Text {
     Wide(Vec<u16>),
     /// 面のグリフの番号 (ETO_GLYPH_INDEX)。
     Glyphs(Vec<u16>),
+}
+
+impl Text {
+    /// 描く文字が無いか。
+    ///
+    /// # 契約
+    /// - 後: 切れ端が空なら真 @test(sake::guests textkeep::the_default_host_matches_windows)
+    const fn is_empty(&self) -> bool {
+        match self {
+            Text::Ansi(bytes) => bytes.is_empty(),
+            Text::Wide(units) | Text::Glyphs(units) => units.is_empty(),
+        }
+    }
+
+    /// 機械のフォントで描くと残る跡。
+    ///
+    /// # 契約
+    /// - 後: 文字は [`text_trace`]、バイトは [`bytes_trace`]。グリフの番号は文字が分からないので [`Trace::Unsettled`] @test(sake::guests textkeep::the_default_host_matches_windows)
+    fn trace(&self) -> Trace {
+        match self {
+            Text::Ansi(bytes) => bytes_trace(bytes),
+            Text::Wide(units) => text_trace(units),
+            Text::Glyphs(_) => Trace::Unsettled,
+        }
+    }
 }
 
 /// メモリのフォントで描く文字列のグリフの番号。
@@ -242,7 +269,7 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
 ///
 /// # 契約
 /// - 拒む: 画素を読み書きできない、色が表せない、拡大のある装置、[`laid`]・[`blended`] の拒むものなら `End`
-/// - 後: 渡した矩形があれば背景の色で塗り、不透明なら文字の範囲も切る矩形の中で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら左揃えは終わりのペンへ・右揃えは始まりのペンへ位置を移す @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
+/// - 後: 渡した矩形があれば背景の色で塗り、不透明なら文字の範囲も切る矩形の中で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら [`advance`] で位置を移す。既定の 1x1 のビットマップなら [`unseen::pass`] @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗った後で止まる
 ///
@@ -256,8 +283,14 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         (state.attributes, dx0, dy0, dx1, dy1)
     };
     let mut target = draw_target(ctx, api, dc_handle)?;
+    if matches!(target.pixels, Pixels::Nowhere { .. }) {
+        return unseen::pass(ctx, api, dc_handle, text, &opts.pace);
+    }
     let depth = target.pixels.layout().depth();
     let Laid { end, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, (attributes.extra, &opts.pace), depth, Smoothing::Font)?;
+    if !text.is_empty() {
+        ctx.dll_mut().text_used(dc_handle, text.trace());
+    }
     let align = attributes.align;
 
     // TA_UPDATECP: 現在の位置から描いて進める (guest/textsys.golden)。
@@ -297,19 +330,29 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 
     ink(ctx, api, &target.pixels, &target.clip, &marks, (ox, oy), color)?;
 
-    // TA_UPDATECP なら位置を進める (論理の座標)。
     if align & 1 != 0 {
-        // 左揃えは右端へ、右揃えは左端へ、中央は動かない。
-        let nx = match align & 6 {
+        advance(ctx.dll_mut(), api, dc_handle, (x, line), end)?;
+    }
+    Ok(())
+}
+
+/// TA_UPDATECP の DC の現在の位置を、描いた文字列の後へ移す (論理の座標)。
+///
+/// # 契約
+/// - 拒む: 移した位置が 32 ビットに収まらなければ `PositionOutOfRange`
+/// - 前: `(x, line)` は揃えた後の文字列の左端と、揃える前の縦の位置
+/// - 後: 左揃えは終わりのペンへ、右揃えは始まりのペンへ移し、中央は動かさない @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests defdraw::the_default_host_matches_windows)
+/// - 変える: gdi
+/// - 失敗: 何も変えない
+fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end: (i64, i64)) -> Result<(), End> {
+    let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
+    if let Some(state) = gdi.dc_state_mut(Hgdi(dc)) {
+        let nx = match state.attributes.align & 6 {
             0 => x.wrapping_add(end.0),
             2 => x,
-            _ => i64::from(attributes.position[0]),
+            _ => i64::from(state.attributes.position[0]),
         };
-        let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
-        let position = [long(nx)?, long(line.wrapping_add(end.1))?];
-        if let Some(state) = ctx.dll_mut().dc_state_mut(Hgdi(dc_handle)) {
-            state.attributes.position = position;
-        }
+        state.attributes.position = [long(nx)?, long(line.wrapping_add(end.1))?];
     }
     Ok(())
 }
@@ -346,7 +389,7 @@ pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str
 /// 描く文字列のバイト。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u8>, End>)]
 fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u8>, End> {
-    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() && raster_of(ctx.dll(), dc).is_none() {
+    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() && raster_of(ctx.dll(), dc).is_none() && !selects_default_bitmap(ctx.dll(), dc) {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
     super::read_text(ctx, api, text, len)
@@ -403,7 +446,7 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Co
     const DEFAULT_GUI_FONT: u32 = 17;
     let gdi = ctx.dll();
     let stock_memory_dc = gdi.dc_ref(Hgdi(dc.0)).is_some_and(|state| {
-        state.bitmap().is_some() && (gdi.stock(SYSTEM_FONT) == Some(state.font) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font))
+        state.bitmap().is_some() && (gdi.stock(SYSTEM_FONT) == Some(state.font.handle()) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font.handle()))
     });
     match text_length(len.0, stock_memory_dc) {
         TextLength::Negative => return Err(unsupported(API, Gdi32Case::NegativeLength)),

@@ -7198,6 +7198,46 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "textink"
+about = "字の前後の隙間が、選んだ面の画素の深さとフォントの品質で変わることを読むゲスト (`guest/textink.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textkeep"
+about = "字の前後の隙間の測り方が、書体を選んだ後に選んだ面の順で残ることを読むゲスト (`guest/textkeep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "textfade"
+about = "機械の書体を深い面で使った跡が、使い方と字のどの組で浅い面に残るかを読むゲスト (`guest/textfade.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "gdi"
+
+[[guest]]
+name = "defdraw"
+about = "既定の 1x1 のビットマップを選んだままの DC へ描く関数の答えと、後の画素と現在の位置を読むゲスト (`guest/defdraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "westfont"
+about = "標準のフォント SYSTEM_FONT の寸法・文字の幅・描いた後の位置を、1252 のプロセスで読むゲスト (`guest/westfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontlang"
+about = "GetFontLanguageInfo の答えを、面・大きさ・文字集合と、足した詰め幅の表の形ごとに読むゲスト (`guest/fontlang.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cryptdec"
 about = "crypt32: CryptStringToBinaryA・W に、手で選んだ文字列と書いた文字列を全ての書式で読ませるゲスト (`guest/cryptdec.c`)。"
 golden = true
