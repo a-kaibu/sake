@@ -504,6 +504,7 @@ name = "sake-ddraw-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]
@@ -639,7 +640,9 @@ name = "sake-gdi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -972,6 +975,7 @@ dependencies = [
  "sake",
  "sake-net-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-save",
  "sake-shell32-core",
  "sake-user32",

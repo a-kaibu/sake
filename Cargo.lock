@@ -897,6 +897,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]
@@ -1054,7 +1055,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -1603,6 +1606,7 @@ dependencies = [
  "sake",
  "sake-net-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-save",
  "sake-shell32-core",
  "sake-testkit",

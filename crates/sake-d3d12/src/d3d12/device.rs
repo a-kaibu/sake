@@ -12,6 +12,7 @@ use sake::win::args::{ComObject, DataLength, ValueType};
 use crate::d3d12::cases::D3d12Case;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{S_OK, guid};
+use sake_d3d12_core::device::{enableable, increment};
 
 use super::D3d12;
 use super::api::fresh;
@@ -20,8 +21,6 @@ use super::opening::DXGI_ERROR_DEVICE_RESET;
 
 /// S_FALSE。
 const S_FALSE: u32 = 1;
-/// 実験の機能のうち、WARP で入れられるただ一つのもの (D3D12TiledResourceTier4)。
-const TILED_RESOURCE_TIER_4: [u8; 16] = guid(0xC9C4_725F, 0xA81A, 0x4F56, [0x8C, 0x5B, 0xC5, 0x10, 0x39, 0xD6, 0x94, 0xFB]);
 
 /// D3D12GetInterface のクラスと、作るオブジェクト。
 static CLASSES: [([u8; 16], Kind); 5] = [
@@ -120,16 +119,6 @@ pub(super) fn get_debug_interface(ctx: &mut Ctx<'_, '_, D3d12>, (iid, out): (Va,
     fresh(ctx, debug_kind(&wanted), None, &wanted, out)
 }
 
-/// 実験の機能 `feature` を WARP で入れられるか。
-///
-/// # 契約
-/// - 後: D3D12TiledResourceTier4 だけ真 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_one_feature_is_enableable)
-///
-/// 篩型で絞らない: IID はどの値でも (比べるだけ)
-pub(super) fn enableable(feature: &[u8; 16]) -> bool {
-    *feature == TILED_RESOURCE_TIER_4
-}
-
 /// D3D12EnableExperimentalFeatures — 実験の機能を、頼まれた列のものだけにする。
 ///
 /// # 契約
@@ -181,21 +170,6 @@ pub(super) fn get_node_count(ctx: &mut Ctx<'_, '_, D3d12>, (this,): (ComObject,)
 pub(super) fn get_descriptor_handle_increment_size(ctx: &mut Ctx<'_, '_, D3d12>, (this, kind): (ComObject, ValueType)) -> Result<Reply, End> {
     on_device(ctx, "ID3D12Device::GetDescriptorHandleIncrementSize", this.0)?;
     Ok(Reply::Return(increment(kind.0)))
-}
-
-/// 種類 `kind` (D3D12_DESCRIPTOR_HEAP_TYPE) の記述子の間隔。
-///
-/// # 契約
-/// - 後: 資源とサンプラーは 64、描画先は 16、奥行きは 4、知らない種類は 0 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_increments_are_the_four)
-///
-/// 篩型で絞らない: ゲストの渡す番号はどの値でも
-pub(super) const fn increment(kind: u32) -> u32 {
-    match kind {
-        0 | 1 => 64,
-        2 => 16,
-        3 => 4,
-        _ => 0,
-    }
 }
 
 /// ID3D12Device::GetDeviceRemovedReason。

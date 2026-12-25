@@ -9,8 +9,8 @@ use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::division::floor_div;
 use sake::win::error::WinError;
-use crate::dash::{Phase, dash_lit, dash_pattern};
-use crate::placement::Start;
+use sake_gdi32_core::dash::{Phase, dash_lit, dash_pattern};
+use sake_gdi32_core::placement::Start;
 use crate::{Gdi, OPAQUE};
 use sake_raster::gdi::figure::{Figure, Segment, Spot, whole};
 

@@ -191,6 +191,12 @@ pub(crate) struct Early {
     /// 作ったときに渡したものの他の、渡したインターフェイス。
     #[save(2)]
     pub(crate) faces: Known<DeviceFace>,
+    /// SetLightState の値 (種類 1 から 8。0 は使わない)。
+    #[save(3, absent = sake_ddraw_core::legacy::LIGHT_STATES)]
+    pub(crate) light_states: [u32; 9],
+    /// SetRenderState で置いた、Direct3D 7 から在る番号 ([`sake_ddraw_core::legacy::LATER`] から) の値。
+    #[save(4, absent = [u32::MAX; 120])]
+    pub(crate) later: [u32; 120],
 }
 
 /// IDirect3DDevice7 の状態。
