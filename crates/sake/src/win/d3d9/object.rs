@@ -9,6 +9,7 @@ use super::code::Stage;
 use super::declaration::Declaration;
 use super::device::{Device, USAGE_RENDERTARGET};
 use super::image::{Image, POOL_DEFAULT, Pixels};
+use super::query::Query;
 use super::shader::Shader;
 use super::texture::Texture;
 use super::validator::Validator;
@@ -138,6 +139,8 @@ pub(super) enum Kind {
     StateBlock(Block),
     /// IDirect3DSwapChain9。
     SwapChain(Chain),
+    /// IDirect3DQuery9。
+    Query(Query),
 }
 
 /// COM のインターフェイス。
@@ -167,6 +170,8 @@ pub(super) enum ComKind {
     StateBlock,
     /// IDirect3DSwapChain9。
     SwapChain,
+    /// IDirect3DQuery9。
+    Query,
 }
 
 impl ComKind {
@@ -188,6 +193,7 @@ impl ComKind {
             ComKind::Validator => &vtables::IDIRECT3DSHADERVALIDATOR9,
             ComKind::StateBlock => &vtables::IDIRECT3DSTATEBLOCK9,
             ComKind::SwapChain => &vtables::IDIRECT3DSWAPCHAIN9,
+            ComKind::Query => &vtables::IDIRECT3DQUERY9,
         }
     }
 }
@@ -213,6 +219,7 @@ impl Kind {
             Kind::Validator(_) => ComKind::Validator,
             Kind::StateBlock(_) => ComKind::StateBlock,
             Kind::SwapChain(_) => ComKind::SwapChain,
+            Kind::Query(_) => ComKind::Query,
         }
     }
 
@@ -227,6 +234,7 @@ impl Kind {
             Kind::Declaration(declaration) => Some(declaration.device),
             Kind::StateBlock(block) => Some(block.device),
             Kind::SwapChain(chain) => Some(chain.device),
+            Kind::Query(query) => Some(query.device),
             Kind::Shader(shader) => Some(shader.device),
         }
     }
@@ -307,7 +315,7 @@ impl D3d9 {
                     }
                     Vec::new()
                 }
-                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) => Vec::new(),
+                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Vec::new(),
             };
             for image in images {
                 if image.shape.pool == POOL_DEFAULT {
@@ -464,6 +472,39 @@ impl D3d9 {
         Ok(chain)
     }
 
+    /// クエリ `this`。
+    ///
+    /// # 契約
+    /// - 拒む: クエリでなければ `api` の `End`
+    /// - 後: 読み出しの借用
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Query, End>)]
+    pub(super) fn query(&self, api: &'static str, this: u32) -> Result<&Query, End> {
+        let Kind::Query(query) = self.kind(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotQuery));
+        };
+        Ok(query)
+    }
+
+    /// 書き換えられるクエリ `this`。
+    ///
+    /// # 契約
+    /// - 拒む: クエリでなければ `api` の `End`
+    /// - 後: 書き換えの借用
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Query, End>)]
+    pub(super) fn query_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Query, End> {
+        let Kind::Query(query) = self.kind_mut(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotQuery));
+        };
+        Ok(query)
+    }
+
     /// 頂点の宣言 `this`。
     pub(super) fn declaration(&self, api: &'static str, this: u32) -> Result<&Declaration, End> {
         let Kind::Declaration(declaration) = self.kind(api, this)? else {
@@ -483,7 +524,7 @@ impl D3d9 {
     pub(super) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
         match self.kind(api, self.keeper(this))? {
             Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
-            kind @ (Kind::Factory | Kind::Surface(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_)) => kind.owner().ok_or(unsupported(api, D3d9Case::NotDirect3dObject)),
+            kind @ (Kind::Factory | Kind::Surface(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_)) => kind.owner().ok_or(unsupported(api, D3d9Case::NotDirect3dObject)),
         }
     }
 
@@ -516,7 +557,7 @@ impl D3d9 {
         match self.kind(api, this)? {
             Kind::Surface(Surface::Level { texture, level: 0 }) => Ok(Some(*texture)),
             Kind::Surface(Surface::Level { .. } | Surface::Back { .. } | Surface::Own { .. }) => Ok(None),
-            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) => Err(unsupported(api, D3d9Case::NotSurface)),
+            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Err(unsupported(api, D3d9Case::NotSurface)),
         }
     }
 

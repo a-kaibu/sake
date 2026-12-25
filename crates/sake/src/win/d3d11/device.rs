@@ -32,8 +32,10 @@ const WARP: u32 = 5;
 /// 段の並びを渡さないときの能力の段。
 const DEFAULT_LEVEL: u32 = 0xB000;
 
+/// D3D11_CREATE_DEVICE_BGRA_SUPPORT。
+const BGRA_SUPPORT: u32 = 0x20;
 /// そのまま受ける旗 (SINGLETHREADED・PREVENT_INTERNAL_THREADING_OPTIMIZATIONS・BGRA_SUPPORT・PREVENT_ALTERING_LAYER_SETTINGS・DISABLE_GPU_TIMEOUT)。
-const PLAIN_FLAGS: u32 = 0x1 | 0x8 | 0x20 | 0x80 | 0x100;
+const PLAIN_FLAGS: u32 = 0x1 | 0x8 | BGRA_SUPPORT | 0x80 | 0x100;
 
 /// 装置の状態。
 #[derive(Debug)]
@@ -53,6 +55,13 @@ pub(super) enum Accepted {
     Made,
     /// 拒む (HRESULT)。
     Refused(u32),
+}
+
+impl Device {
+    /// 青が先の形式で描けるか (D3D11_CREATE_DEVICE_BGRA_SUPPORT)。
+    pub(in crate::win) const fn draws_bgra(&self) -> bool {
+        self.flags & BGRA_SUPPORT != 0
+    }
 }
 
 /// 装置の旗 `flags` を受けるか。

@@ -131,7 +131,7 @@ pub(super) fn get_swap_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, out): (C
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
-fn lend(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
+pub(super) fn lend(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     if let Err(raised) = put_or_raise(ctx, out, &[object])? {
         return Ok(raised);
     }

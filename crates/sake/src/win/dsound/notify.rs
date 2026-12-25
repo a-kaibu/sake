@@ -238,8 +238,8 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
         buffer.notify_looping = looping;
     }
     for handle in fire {
-        if let Some(Object::Event(object)) = ctx.core().handles.get(Handle(handle)) {
-            ctx.raise_signal(object)?;
+        if let Some(Object::Event(event)) = ctx.core().handles.get(Handle(handle)) {
+            ctx.raise_signal(event.object)?;
         }
     }
     Ok(())

@@ -150,6 +150,10 @@ word_args! {
     Span,
     /// 画像の中の、一つの向きの位置 (符号なし)。
     Pixel,
+    /// x64 のプログラムの 64 ビットの値の、下の 32 ビット。
+    WideLow,
+    /// x64 のプログラムの 64 ビットの値の、上の 32 ビット。
+    WideHigh,
     /// バイトの並びを替える 32 ビットの値 (htonl・ntohl)。
     HostLong,
     /// バイトの並びを替える 16 ビットの値 (htons・ntohs)。
@@ -260,6 +264,10 @@ word_args! {
     Offset,
     /// 位置をどこから数えるか (STREAM_SEEK・FILE_BEGIN など)。
     SeekOrigin,
+    /// 値で渡した 64 ビットの数の下の語。
+    LowHalf,
+    /// 値で渡した 64 ビットの数の上の語。
+    HighHalf,
     /// 待つ時間 (ミリ秒)。
     Millis,
     /// 音の出口のハンドルか番号 (HWAVEOUT)。

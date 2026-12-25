@@ -30,6 +30,13 @@ pub(super) enum Level {
         /// 呼ぶ前の 32 ビットのスタック。
         esp: u32,
     },
+    /// 32 ビットの関数が呼んだ x64 の手続きの中。戻るまで、外側の x64 のコードの止まった所を持つ。
+    Called {
+        /// 止まった番地。
+        rip: u64,
+        /// 止まったときのスタック。
+        rsp: u64,
+    },
     /// 例外か終わり。x64 のコードへは戻らない。
     Leaving,
 }
@@ -54,7 +61,7 @@ pub(super) enum After {
 /// - 後: 関数の名前と理由 @test(sake::win64 what_does_not_fit_is_named)
 ///
 /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-const fn lost(api: &'static str, lost: Lost) -> End {
+pub(super) const fn lost(api: &'static str, lost: Lost) -> End {
     End::Unsupported(Unsupported::Wide { api, lost })
 }
 
@@ -65,7 +72,7 @@ const fn lost(api: &'static str, lost: Lost) -> End {
 /// - 後: 同じ番地
 ///
 /// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
-fn near(rip: u64, addr: u64) -> Result<u32, End> {
+pub(super) fn near(rip: u64, addr: u64) -> Result<u32, End> {
     u32::try_from(addr).map_err(|_| End::Unsupported(Unsupported::WideAddress { rip, addr }))
 }
 
@@ -97,7 +104,7 @@ impl Windows {
     /// - 変える: self
     /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, ThreadId) -> Result<&mut WideTask, End>)]
-    fn task_wide(&mut self, thread: ThreadId) -> Result<&mut WideTask, End> {
+    pub(super) fn task_wide(&mut self, thread: ThreadId) -> Result<&mut WideTask, End> {
         self.win64.tasks.as_mut().and_then(|tasks| tasks.get_mut(&thread)).ok_or(state("x64 のスレッドの状態が無い"))
     }
 
@@ -158,7 +165,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 表に無い関数、写せない引数、呼べない 32 ビットの関数なら `End`
-    /// - 後: 関数なら呼び、スレッドの戻り先なら終え、入口でない番地なら access violation @test(sake::win64 every_listed_function_is_called) @test(sake::win64 what_is_not_listed_is_named)
+    /// - 後: 関数なら呼び、手続きの戻り先なら呼んだ関数の続きへ、スレッドの戻り先なら終え、入口でない番地なら access violation @test(sake::win64 every_listed_function_is_called) @test(sake::win64 what_is_not_listed_is_named)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 関数を呼ぶ途中で止まる
     ///
@@ -175,6 +182,7 @@ impl Windows {
                 let reply = self.end_thread(env, thread, code)?;
                 self.reply(env, thread, Frame { ret: addr, esp }, reply)
             }
+            Some(GateTarget::CallbackReturn) if self.left_callback(env, thread, cpu)? => self.callback_returned(env, thread),
             Some(
                 GateTarget::CallbackReturn
                 | GateTarget::WaveService
@@ -332,7 +340,7 @@ impl Windows {
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, Va) -> Result<(), End>)]
-fn copy_word(process: ProcessId, env: &mut Env<'_>, from: Va, to: Va) -> Result<(), End> {
+pub(super) fn copy_word(process: ProcessId, env: &mut Env<'_>, from: Va, to: Va) -> Result<(), End> {
     abi::batch(process, env, |memory| {
         let value = memory.read_u32(from)?;
         memory.write_u32(to, value)

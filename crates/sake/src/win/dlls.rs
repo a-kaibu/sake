@@ -102,7 +102,7 @@ dlls! {
         /// 証明書と暗号の文字列。
         Crypt32 = "crypt32", crypt32: crypt32::Crypt32;
         /// Direct2D。
-        D2d1 = "d2d1", d2d1: d2d1::D2d1;
+        D2d1 = "d2d1", d2d1: d2d1::D2d1, settles d2d1::needs::settle;
         /// Direct3D 12。
         D3d12 = "d3d12", d3d12: d3d12::D3d12;
         /// d3d8.dll。

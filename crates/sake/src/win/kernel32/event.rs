@@ -1,301 +1,226 @@
-//! イベント (kernel32 の CreateEventA・CreateEventW・OpenEventA・OpenEventW・SetEvent・ResetEvent)。名前は [`crate::win::objects`] の名前空間にある。
+//! イベント (kernel32 の `CreateEvent*`・`OpenEvent*`・`SetEvent`・`ResetEvent`・`PulseEvent`)。作る・開く・閉じる規則は
+//! [`crate::win::kernel32::named`] にある。
 
+use kome::SignalOp;
+
+use crate::end::End;
 use crate::guest::Va;
-use crate::win::args::{AccessMask, Bool32};
+use crate::win::Reply;
+use crate::win::args::{AccessMask, Ansi, Bool32, Flags, TextIn, Wide};
+use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
-use kome::{
-    Resource, SignalMode, SignalOp, SignalSpec,
-};
-
+use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
-use crate::win::kernel32::objects::{self, Name, Shared};
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
-use crate::win::Reply;
-use crate::end::{End, or_limit};
-use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::named::{self, Recipe, mode};
+use crate::win::kernel32::rights::Kind;
 
 /// 関数の表。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "CreateEventA", create_event_a),
     api!(Kernel32, "CreateEventW", create_event_w),
+    api!(Kernel32, "CreateEventExA", create_event_ex_a),
+    api!(Kernel32, "CreateEventExW", create_event_ex_w),
     api!(Kernel32, "OpenEventA", open_event_a),
     api!(Kernel32, "OpenEventW", open_event_w),
     api!(Kernel32, "SetEvent", set_event),
     api!(Kernel32, "ResetEvent", reset_event),
+    api!(Kernel32, "PulseEvent", pulse_event),
 ];
-
-/// 名前 `name` の、手動か (`manual`)・初めに立つか (`initial`) のイベントを作るか開く (CreateEventA・CreateEventW)。
-///
-/// # 契約
-/// - 拒む: セキュリティ属性の指定なら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
-/// - 後: 無いディレクトリの下の名前は ERROR_PATH_NOT_FOUND で 0。同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。同じ名前の mutex かセマフォがあれば ERROR_INVALID_HANDLE で 0 @test(sake::guests namedmutex::the_default_host_matches_windows)。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0) @test(sake::guests syncw::the_default_host_matches_windows) @test(sake::guests eventw::the_default_host_matches_windows)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32, u32), Name) -> Result<Reply, End>)]
-fn create_event(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, manual, initial): (u32, u32, u32), name: Name) -> Result<Reply, End> {
-    if security != 0 {
-        return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
-    }
-    if matches!(name, Name::MissingDirectory) {
-        return ctx.fail(WinError::PATH_NOT_FOUND, 0);
-    }
-    let name = name.given(api)?;
-    match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
-        Some(Shared::Event(object)) => {
-            let Some(handle) = another_signal_handle(ctx, object, Object::Event, Shared::Event)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
-            ctx.set_last_error(WinError::ALREADY_EXISTS)?;
-            return Ok(Reply::Return(handle.0));
-        }
-        Some(Shared::Mutex(_) | Shared::Semaphore(_) | Shared::Section(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        None => {}
-    }
-    let mode = if manual != 0 { SignalMode::Keep } else { SignalMode::Consume };
-    let spec = SignalSpec::new(mode, 1).starting_at(u64::from(initial != 0));
-    named_signal_handle(ctx, spec, Object::Event, Shared::Event, name)
-}
 
 /// `CreateEventA`。
 ///
 /// # 契約
-/// - 拒む: `read_name` の拒む名前と [`create_event`] の拒むもの
-/// - 後: 既定の ANSI コードページの名前の [`create_event`] の答え @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 拒む: [`named::create_whole`] の拒むもの
+/// - 後: 手動か (`manual`)・初めに立つか (`initial`) のイベントの [`named::create_whole`] の答え (名前は既定の ANSI コードページ) @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`create_event`] の失敗
+/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, Va)) -> Result<Reply, End>)]
-fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, Va)) -> Result<Reply, End> {
-    const API: &str = "CreateEventA";
-    let name = objects::read_name(ctx, API, name.get())?;
-    create_event(ctx, API, (security.get(), manual.0, initial.0), name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
+    named::create_whole(ctx, "CreateEventA", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
 }
 
 /// `CreateEventW`。
 ///
 /// # 契約
-/// - 拒む: `read_name_wide` の拒む名前と [`create_event`] の拒むもの
-/// - 後: UTF-16 の名前の [`create_event`] の答え (A 版の同じ名前と同じイベント) @test(sake::guests eventw::the_default_host_matches_windows)
+/// - 拒む: [`named::create_whole`] の拒むもの
+/// - 後: 手動か (`manual`)・初めに立つか (`initial`) のイベントの [`named::create_whole`] の答え (名前は UTF-16) @test(sake::guests eventw::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`create_event`] の失敗
+/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, Va)) -> Result<Reply, End>)]
-fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, Va)) -> Result<Reply, End> {
-    const API: &str = "CreateEventW";
-    let name = objects::read_name_wide(ctx, API, name.get())?;
-    create_event(ctx, API, (security.get(), manual.0, initial.0), name)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
+fn create_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (Va, Bool32, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
+    named::create_whole(ctx, "CreateEventW", (security, name.into()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
 }
 
-/// 合図 `object` (名前空間では `shared`) の新しいハンドルを `wrap` で包んで作る (同じ名前で作るか開くとき)。
+/// CreateEventEx の旗 `flags` の、初めの状態。
 ///
 /// # 契約
-/// - 前: `object` は名前空間に登録した合図 @caller
-/// - 拒む: ハンドルが尽きれば (保持を放してから) `Limit`、登録が無ければ `state` の失敗
-/// - 後: 合図をもう一つ保持して新しいハンドルを返し、名前空間のハンドルの数を一つ増やす。kome の資源が尽きて保持できなければ None (何も変えない) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルが尽きれば保持を放してから止まる
-pub(super) fn another_signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, object: kome::ObjectId, wrap: fn(kome::ObjectId) -> Object, shared: fn(kome::ObjectId) -> Shared) -> Result<Option<Handle>, End> {
-    let process = ctx.process();
-    match or_limit(ctx.env().kernel.retain_object(process, object))? {
-        Ok(()) => {}
-        Err(_) => return Ok(None),
-    }
-    let handle = held_handle(ctx, object, wrap)?;
-    ctx.dll_mut().objects.opened(shared(object))?;
-    Ok(Some(handle))
+/// - 拒む: CREATE_EVENT_MANUAL_RESET (1) と CREATE_EVENT_INITIAL_SET (2) の外のビットがあれば None
+/// - 後: 1 があれば手動、2 があれば初めから立つイベント @kani(event_flags) @test(sake::guests syncex::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
+const fn flagged(flags: u32) -> Option<Recipe> {
+    if flags & !3 != 0 { None } else { Some(Recipe::Event { mode: mode(flags & 1 != 0), set: flags & 2 != 0 }) }
 }
 
-/// [`signal_handle`] で合図を作り、名前 `name` (名前の無い合図は None) とともに名前空間に `shared` で登録する。
+/// `CreateEventExA`。
 ///
 /// # 契約
-/// - 前: `name` は名前空間に無い @caller
-/// - 拒む: [`signal_handle`] の拒むもの、登録の矛盾は `state` の失敗
-/// - 後: [`signal_handle`] の答え。作れたら名前空間のハンドルの数は 1 @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests semname::the_default_host_matches_windows)
+/// - 拒む: [`named::create`] の拒むもの
+/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] のイベントの [`named::create`] の答え (名前は既定の ANSI コードページ) @test(sake::guests syncex::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`signal_handle`] の失敗
-pub(super) fn named_signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, wrap: fn(kome::ObjectId) -> Object, shared: fn(kome::ObjectId) -> Shared, name: Option<objects::ObjectName>) -> Result<Reply, End> {
-    let made = signal_handle(ctx, spec, wrap)?;
-    if let Reply::Return(handle) = made
-        && let Some(Object::Event(object) | Object::Semaphore(object)) = ctx.core().handles.get(Handle(handle))
-    {
-        ctx.dll_mut().objects.insert(shared(object), name)?;
-    }
-    Ok(made)
+/// - 失敗: 変えうる ctx — [`named::create`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_event_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
+    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    named::create(ctx, "CreateEventExA", (security, name.into()), recipe, access)
 }
 
-/// 保持した合図 `object` を `wrap` で包んでハンドルの表に入れる。
+/// `CreateEventExW`。
 ///
 /// # 契約
-/// - 前: `object` はこのハンドルの分を保持している @caller
-/// - 拒む: ハンドルが尽きれば保持を放してから `Limit`
-/// - 後: 新しいハンドル @test(sake::guests semname::the_default_host_matches_windows)
+/// - 拒む: [`named::create`] の拒むもの
+/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] のイベントの [`named::create`] の答え (名前は UTF-16) @test(sake::guests syncex::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 保持を放してから止まる
-fn held_handle(ctx: &mut Ctx<'_, '_, Kernel32>, object: kome::ObjectId, wrap: fn(kome::ObjectId) -> Object) -> Result<Handle, End> {
-    let process = ctx.process();
-    let Some(handle) = ctx.parts().1.handles.insert(wrap(object)) else {
-        ctx.env().kernel.release_object(process, object)?;
-        return Err(End::Limit(Resource::HostMemory));
-    };
-    Ok(handle)
+/// - 失敗: 変えうる ctx — [`named::create`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
+fn create_event_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
+    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
+    named::create(ctx, "CreateEventExW", (security, name.into()), recipe, access)
 }
 
-/// kome の合図を作り、`wrap` で包んだハンドルを返す (イベントとセマフォ)。
-fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, wrap: fn(kome::ObjectId) -> Object) -> Result<Reply, End> {
-    let process = ctx.process();
-    let Ok(object) = or_limit(ctx.env().kernel.create_object(process, spec))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
-    let handle = held_handle(ctx, object, wrap)?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(handle.0))
-}
-
+/// `OpenEventA`。
+///
 /// # 契約
-/// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
-/// - 後: イベントなら印を立てて TRUE (最後のエラーは変えない) @test(sake::guests resetevent::the_default_host_matches_windows)。他は ERROR_INVALID_HANDLE で FALSE
+/// - 拒む: [`named::open`] の拒むもの
+/// - 後: イベントの [`named::open`] の答え (名前は既定の ANSI コードページ) @test(sake::guests childproc::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を立てるか最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — [`named::open`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
+fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
+    named::open(ctx, "OpenEventA", Kind::Event, (access, inherit, name.into()))
+}
+
+/// `OpenEventW`。
+///
+/// # 契約
+/// - 拒む: [`named::open`] の拒むもの
+/// - 後: イベントの [`named::open`] の答え (名前は UTF-16) @test(sake::guests syncex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`named::open`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
+fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
+    named::open(ctx, "OpenEventW", Kind::Event, (access, inherit, name.into()))
+}
+
+/// `SetEvent`。
+///
+/// # 契約
+/// - 拒む: [`mark`] の拒むもの
+/// - 後: イベントなら印を立てて TRUE で、最後のエラーを変えない。他は [`mark`] の誤り @test(sake::guests resetevent::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`mark`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    mark("SetEvent", ctx, handle.0, Mark::Set)
+    mark(ctx, "SetEvent", handle.0, Mark::Set)
 }
 
+/// `ResetEvent`。
+///
 /// # 契約
-/// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
-/// - 後: イベントなら印を下ろして TRUE (最後のエラーは変えない) @test(sake::guests resetevent::the_default_host_matches_windows)。他は ERROR_INVALID_HANDLE で FALSE
+/// - 拒む: [`mark`] の拒むもの
+/// - 後: イベントなら印を下ろして TRUE で、最後のエラーを変えない。他は [`mark`] の誤り @test(sake::guests resetevent::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を下ろすか最後のエラーを書く途中で止まる
+/// - 失敗: 変えうる ctx — [`mark`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn reset_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    mark("ResetEvent", ctx, handle.0, Mark::Reset)
+    mark(ctx, "ResetEvent", handle.0, Mark::Reset)
+}
+
+/// `PulseEvent`。
+///
+/// # 契約
+/// - 拒む: [`mark`] の拒むもの
+/// - 後: イベントなら今待っているスレッドを (手動なら全て、自動なら一つ) 起こし、印を下ろして TRUE で、最後のエラーを変えない。他は [`mark`] の誤り @test(sake::guests syncex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`mark`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn pulse_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    mark(ctx, "PulseEvent", handle.0, Mark::Pulse)
 }
 
 /// イベントの印の変え方。
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mark {
     /// 立てる (SetEvent)。
     Set,
     /// 下ろす (ResetEvent)。
     Reset,
+    /// 立てて、待っているスレッドを起こしてから下ろす (PulseEvent)。
+    Pulse,
 }
 
 impl Mark {
-    /// kome の合図に置く数。
-    const fn count(self) -> u64 {
+    /// kome の合図に順に置く数。
+    ///
+    /// # 契約
+    /// - 後: 立てるなら 1、下ろすなら 0、起こすなら 1 の後に 0 @kani(event_mark_counts) @test(sake::guests syncex::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数の列は表のとおりで、kome はどの数の印も受け取る
+    const fn counts(self) -> &'static [u64] {
         match self {
-            Mark::Set => 1,
-            Mark::Reset => 0,
+            Mark::Set => &[1],
+            Mark::Reset => &[0],
+            Mark::Pulse => &[1, 0],
         }
     }
 }
 
-/// イベント `handle` の印を `how` にする (SetEvent と ResetEvent)。
-#[flux_rs::spec(fn(&str, &mut Ctx<Kernel32>, u32, Mark) -> Result<Reply, End>)]
-fn mark(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, how: Mark) -> Result<Reply, End> {
+/// イベント `handle` の印を `how` にする (`api` は拒むときの名前)。
+///
+/// # 契約
+/// - 拒む: 疑似ハンドルか、レジストリのキーのハンドルか、kome の失敗なら `End`
+/// - 後: 状態を変える権利のあるイベントなら印を `how` の数に順に置いて TRUE (最後のエラーは変えない)。権利が無ければ ERROR_ACCESS_DENIED、イベントでなければ ERROR_INVALID_HANDLE で FALSE @test(sake::guests syncex::the_default_host_matches_windows) @test(sake::guests resetevent::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 印を変えるか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Mark) -> Result<Reply, End>)]
+fn mark(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, how: Mark) -> Result<Reply, End> {
     let process = ctx.process();
     pseudo(api, handle)?;
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Event(object)) => {
-            ctx.env().kernel.signal(process, object, SignalOp::Set(how.count()))?;
-            Ok(Reply::Return(TRUE))
-        }
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => {
-            ctx.fail(WinError::INVALID_HANDLE, FALSE)
-        }
+    let event = match ctx.core().handles.get(Handle(handle)) {
+        Some(Object::Event(event)) => event,
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+    };
+    if let Err(error) = event.rights.changes() {
+        return ctx.fail(error, FALSE);
     }
+    for count in how.counts() {
+        ctx.env().kernel.signal(process, event.object, SignalOp::Set(*count))?;
+    }
+    Ok(Reply::Return(TRUE))
 }
 
 #[cfg(kani)]
 mod proofs;
-
-/// イベントとセマフォを開く権利 (EVENT_ALL_ACCESS と SEMAPHORE_ALL_ACCESS は同じ値。Windows で測った開く権利)。
-const ALL_ACCESS: u32 = 0x001F_0003;
-
-/// 名前で開く合図の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Signal {
-    /// イベント。
-    Event,
-    /// セマフォ。
-    Semaphore,
-}
-
-/// 名前つきのイベントかセマフォ (`kind`) を開く (`OpenEventA`・`OpenEventW`・`OpenSemaphoreA`)。
-///
-/// # 契約
-/// - 拒む: ALL_ACCESS の他の権利と継ぐ印 (Windows で測っていない) は `Unsupported`
-/// - 後: 名前の合図 (別のプロセスが作ったものも) をもう一つ保持した新しいハンドル (最後のエラーは変えない)、無い名前は
-///   ERROR_FILE_NOT_FOUND で NULL (guest/semname.golden、guest/childproc.golden の子の `OpenEventA`)、NULL の名前は ERROR_INVALID_PARAMETER、空の名前と別の種類の名前は ERROR_INVALID_HANDLE で NULL (guest/openw.golden)。kome の資源が尽きれば
-///   ERROR_NO_SYSTEM_RESOURCES で NULL @test(sake::guests semname::the_default_host_matches_windows) @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests openw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (u32, u32), Name, Signal) -> Result<Reply, End>)]
-pub(super) fn open_signal(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inherit): (u32, u32), name: Name, kind: Signal) -> Result<Reply, End> {
-    if access != ALL_ACCESS {
-        return Err(unsupported(api, Kernel32Case::UnmeasuredRights));
-    }
-    if inherit != 0 {
-        return Err(unsupported(api, Kernel32Case::UnmeasuredInherit));
-    }
-    let text = match name {
-        Name::Null => return ctx.fail(WinError::INVALID_PARAMETER, 0),
-        Name::Empty => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        Name::MissingDirectory => return Err(unsupported(api, Kernel32Case::NameWithBackslash)),
-        Name::Text(text) => text,
-    };
-    let found = ctx.dll().objects.find(&text);
-    let opened = match (found, kind) {
-        (None, Signal::Event | Signal::Semaphore) => return ctx.fail(WinError::FILE_NOT_FOUND, 0),
-        (Some(Shared::Event(object)), Signal::Event) => another_signal_handle(ctx, object, Object::Event, Shared::Event)?,
-        (Some(Shared::Semaphore(object)), Signal::Semaphore) => another_signal_handle(ctx, object, Object::Semaphore, Shared::Semaphore)?,
-        (Some(Shared::Event(_) | Shared::Semaphore(_) | Shared::Mutex(_) | Shared::Section(_)), Signal::Event | Signal::Semaphore) => {
-            return ctx.fail(WinError::INVALID_HANDLE, 0);
-        }
-    };
-    match opened {
-        Some(handle) => Ok(Reply::Return(handle.0)),
-        None => ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0),
-    }
-}
-
-/// `OpenEventA(権利, 継承, 名前)`。
-///
-/// # 契約
-/// - 拒む: `read_name` の拒む名前と [`open_signal`] の拒むもの
-/// - 後: 既定の ANSI コードページの名前のイベントの [`open_signal`] の答え @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`open_signal`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
-fn open_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
-    const API: &str = "OpenEventA";
-    let name = objects::read_name(ctx, API, name.get())?;
-    open_signal(ctx, API, (access.0, inherit.0), name, Signal::Event)
-}
-
-/// `OpenEventW(権利, 継承, 名前)`。
-///
-/// # 契約
-/// - 拒む: `read_name_wide` の拒む名前と [`open_signal`] の拒むもの
-/// - 後: UTF-16 の名前のイベントの [`open_signal`] の答え (A 版の同じ名前と同じイベント) @test(sake::guests openw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`open_signal`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, Va)) -> Result<Reply, End>)]
-fn open_event_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, Va)) -> Result<Reply, End> {
-    const API: &str = "OpenEventW";
-    let name = objects::read_name_wide(ctx, API, name.get())?;
-    open_signal(ctx, API, (access.0, inherit.0), name, Signal::Event)
-}

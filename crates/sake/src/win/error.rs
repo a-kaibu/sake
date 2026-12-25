@@ -128,6 +128,10 @@ impl WinError {
     pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
     /// ERROR_CALL_NOT_IMPLEMENTED
     pub const CALL_NOT_IMPLEMENTED: WinError = WinError(120);
+    /// ERROR_BAD_PATHNAME
+    pub const BAD_PATHNAME: WinError = WinError(161);
+    /// ERROR_PRIVILEGE_NOT_HELD
+    pub const PRIVILEGE_NOT_HELD: WinError = WinError(1314);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
