@@ -5,7 +5,7 @@ use std::ffi::CStr;
 use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::{InMemory, Store};
-use sake_files::{Access, Answer, Files, Reading, Rules, Start, Time};
+use sake_files::{Access, Answer, Files, Process, Reading, Rules, Start, Time};
 
 use crate::stack::Identity;
 
@@ -104,9 +104,9 @@ impl<S: Store> Disk<S> {
     pub fn new(identity: Identity, mode: u16, reading: Reading, store: S, wall: WallClock, program: Executable<'_>) -> Answer<Disk<S>> {
         let now = stamp(wall);
         let own = sake_files::Identity { user: identity.user, group: identity.group };
-        let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
+        let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { process: Process(identity.process), identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
         files.settle(HOME, SYSTEM, own, mode)?;
-        files.show_process(identity.process, SYSTEM)?;
+        files.show_processes(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
         let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
