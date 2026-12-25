@@ -9808,3 +9808,8 @@ golden = true
 name = "glalpha"
 about = "テクスチャの後に読むアルファを確かめるゲスト (`guest/glalpha.c`)。"
 golden = true
+
+[[guest]]
+name = "glcopied"
+about = "今のものにしていない文脈へ写した GL の状態を、初めて今のものにして読むゲスト (`guest/glcopied.c`)。"
+golden = true

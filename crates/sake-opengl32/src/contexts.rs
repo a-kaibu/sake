@@ -67,6 +67,9 @@ pub(super) struct Held {
     /// 状態。初めて今のものにしたときに、その描く先の大きさで作る。
     #[save(4)]
     state: Option<Box<Context>>,
+    /// 状態が、今のものにする前の wglCopyContext で作ったものか。範囲は初めて今のものにしたときに決まる。
+    #[save(5, absent = false)]
+    unplaced: bool,
 }
 
 /// 今の文脈と、描く先。
@@ -308,7 +311,7 @@ impl Opengl32 {
         };
         let handle = Hglrc(self.next);
         self.next = self.next.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-        self.contexts.insert(handle, Held { format, memory: matches!(target, Target::Memory(_)), group: handle, state: None });
+        self.contexts.insert(handle, Held { format, memory: matches!(target, Target::Memory(_)), group: handle, state: None, unplaced: false });
         Ok(Answer::quiet(handle.0))
     }
 
@@ -343,7 +346,11 @@ impl Opengl32 {
             let format = held.format.format();
             // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
             let (across, before) = self.surfaces.get(&target).map_or((width, height), Frame::size);
-            held.state.get_or_insert_with(|| Box::new(Context::new(format, across, before))).groups.current.raster.lower(before);
+            let state = held.state.get_or_insert_with(|| Box::new(Context::new(format, across, before)));
+            if core::mem::replace(&mut held.unplaced, false) {
+                state.groups.place(across, before);
+            }
+            state.groups.current.raster.lower(before);
         }
         if let Some(number) = chosen {
             self.fit(target, number, (width, height));
@@ -387,6 +394,7 @@ impl Opengl32 {
         let (groups, held) = self.contexts.get(&from).and_then(|source| source.state.as_ref()).map(|state| (state.groups, state.textures.held)).ok_or(unsupported(COPY, Opengl32Case::CopyFromUnusedContext))?;
         if let Some(target) = self.contexts.get_mut(&to) {
             let format = target.format.format();
+            target.unplaced |= target.state.is_none();
             let state = target.state.get_or_insert_with(|| Box::new(Context::new(format, 0, 0)));
             state.groups.restore(&groups, mask);
             if mask.has(Group::Texture) {
