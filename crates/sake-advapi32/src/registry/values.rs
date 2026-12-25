@@ -29,10 +29,10 @@ pub static APIS: [Api; 6] = [
 pub(super) const REG_SZ: u32 = 1;
 /// REG_EXPAND_SZ
 pub(super) const REG_EXPAND_SZ: u32 = 2;
-/// REG_BINARY
-const REG_BINARY: u32 = 3;
 /// REG_DWORD
 pub(super) const REG_DWORD: u32 = 4;
+/// REG_MULTI_SZ
+pub(super) const REG_MULTI_SZ: u32 = 7;
 
 /// 値を読む (RegQueryValueExA と RegQueryValueExW)。
 ///
@@ -151,14 +151,19 @@ fn wide_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
 /// 書く値の中身。
 fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
     match kind {
-        REG_SZ | REG_EXPAND_SZ => match chars {
+        REG_SZ | REG_EXPAND_SZ | REG_MULTI_SZ => match chars {
             Chars::Ansi => ansi_text(api, &bytes),
             Chars::Wide => wide_text(api, &bytes),
         }
-        .map(|units| Data::Text(if kind == REG_SZ { TextKind::Plain } else { TextKind::Expand }, units)),
-        REG_DWORD if bytes.len() != 4 => Err(unsupported(api, Advapi32Case::RegDwordNotFourBytes)),
-        REG_DWORD | REG_BINARY => Ok(Data::Bytes(kind, bytes)),
-        _ => Err(unsupported(api, Advapi32Case::OtherValueType)),
+        .map(|units| {
+            let text = match kind {
+                REG_SZ => TextKind::Plain,
+                REG_EXPAND_SZ => TextKind::Expand,
+                _ => TextKind::Multi,
+            };
+            Data::Text(text, units)
+        }),
+        _ => Ok(Data::Bytes(kind, bytes)),
     }
 }
 

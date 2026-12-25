@@ -684,6 +684,11 @@ about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
 
 [[guest]]
+name = "halfstretch"
+about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
+golden = true
+
+[[guest]]
 name = "gdiline"
 about = "GDI の LineTo と Rectangle のゲスト (`guest/gdiline.c`)。"
 golden = true
@@ -1399,6 +1404,11 @@ exit = 3221225477
 [[guest]]
 name = "globalmem"
 about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
+golden = true
+
+[[guest]]
+name = "regget"
+about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
 golden = true
 
 [[guest]]
@@ -5231,6 +5241,12 @@ codepage = 1252
 [[guest]]
 name = "lonebyte"
 about = "932 の一つだけのバイトの並べ方を問うゲスト (`guest/lonebyte.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "dcclip"
+about = "子より先に取った親の DC の描ける範囲のゲスト (`guest/dcclip.c`、16 ビットの SkiFree)。"
+golden = true
 codepage = 1252
 
 [[guest]]

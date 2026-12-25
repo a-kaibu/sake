@@ -171,11 +171,14 @@ pub(super) struct Frame {
 
 /// siginfo の並び。
 fn info(number: u8, cause: Cause) -> Vec<u8> {
-    let (code, first, second) = match cause {
-        Cause::Sent { process, user } => (0, process, user),
-        Cause::Fault { code, address } => (code, low32(address), 0),
+    // (kill の形は番号と利用者、子の形はそれに終了の値と使った時間、命令の失敗の形は番地)
+    let (code, fields) = match cause {
+        Cause::Sent { process, user } => (0, [process, user, 0, 0, 0]),
+        Cause::Child { code, process, user, status, ticks } => (code, [process, user, status, ticks, 0]),
+        Cause::Fault { code, address } => (code, [low32(address), 0, 0, 0, 0]),
     };
-    let mut out = bytes(&[number.into(), 0, code, first, second]);
+    let mut out = bytes(&[number.into(), 0, code]);
+    out.extend(bytes(&fields));
     out.resize(INFO, 0);
     out
 }
