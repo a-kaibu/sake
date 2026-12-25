@@ -9,6 +9,8 @@
  */
 #include "dwrender.h"
 
+IMPORT void *WINAPI VirtualAlloc(void *address, DWORD size, DWORD type, DWORD protect);
+
 typedef HRESULT(WINAPI *WRAPFN)(void *self, DWORD wrapping);
 typedef HRESULT(WINAPI *TRIMFN)(void *self, const DWORD *trimming, void *sign);
 typedef HRESULT(WINAPI *INLINEFN)(void *self, void *object, DWORD start, DWORD length);
@@ -248,62 +250,63 @@ typedef HRESULT(WINAPI *RANGEGAPFN)(void *self, DWORD leading, DWORD trailing, D
 typedef HRESULT(WINAPI *OBJECTAT)(void *self, DWORD position, void **object, DWORD *range);
 /* 隣り合う範囲、線と字の間隔と描画の効果の掛かるオブジェクト。 */
 static void styled_over(void) {
-    /* 描画の効果は番地が描き手に渡るので、静的な場所に置く。 */
-    static Object first, second, effect;
+    static Object first, second;
+    /* 描画の効果は番地が描き手に渡って書かれるので、決まった番地に置く。 */
+    Object *effect = VirtualAlloc((void *)0x20000000, 0x1000, 0x3000, 4);
     first = object_of(9, 0x41a00000u, 0x41800000u, 0x41400000u);
     second = object_of(10, 0x41a00000u, 0x41800000u, 0x41400000u);
-    effect = object_of(11, 0, 0, 0);
+    *effect = object_of(11, 0, 0, 0);
     void *layout = words(0x447a0000u);
     set_object(layout, &first, 3, 1);
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     set_object(layout, &first, 4, 1);
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     shown("adjacent same", layout);
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     set_object(layout, &second, 4, 1);
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     shown("adjacent other", layout);
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     release(layout);
     layout = words(0x447a0000u);
     set_object(layout, &first, 3, 2);
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     result("under", SLOT(layout, 36, FLAGFN)(layout, 1, 0, 11));
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     result("strike", SLOT(layout, 37, FLAGFN)(layout, 1, 0, 11));
     counted(&first);
     counted(&second);
-    counted(&effect);
-    result("effect", SLOT(layout, 38, INLINEFN)(layout, &effect, 3, 2));
+    counted(effect);
+    result("effect", SLOT(layout, 38, INLINEFN)(layout, effect, 3, 2));
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     result("gap", SLOT(layout, 69, SPACEDFN)(layout, 0x40000000u, 0x40400000u, 0, 3, 2));
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     shown("lined", layout);
     counted(&first);
     counted(&second);
-    counted(&effect);
+    counted(effect);
     release(layout);
     add_field("references ", first.references);
     add_field("/", second.references);
-    add_field("/", effect.references);
+    add_field("/", effect->references);
     flush();
 }
 /* 区切りの文字と高さで切り詰めた行、揃えた行の印と、印の失敗。 */
