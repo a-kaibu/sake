@@ -9049,3 +9049,27 @@ golden = true
 name = "dxgitags"
 about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`guest/dxgitags.c`)。"
 golden = true
+
+[[guest]]
+name = "crtpath"
+about = "道を分ける関数 (msvcrt の _splitpath・_splitpath_s) のゲスト (`guest/crtpath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcspath"
+about = "道を分ける関数の 16 ビットの単位の版のゲスト (`guest/wcspath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtmake"
+about = "道を組み立てる関数 (msvcrt の _makepath・_makepath_s) のゲスト (`guest/crtmake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsmake"
+about = "道を組み立てる関数の 16 ビットの単位の版のゲスト (`guest/wcsmake.c`)。"
+golden = true
+codepage = 1252
