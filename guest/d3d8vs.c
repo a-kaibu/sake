@@ -4,6 +4,9 @@
 #define VERTICES 48u
 /* 端の値を順に並べる先頭の頂点の数。 */
 #define EDGES 20u
+/* 出力の試験の行き先の頂点の語の数。XYZRHW | PSIZE | DIFFUSE | SPECULAR | TEX2。 */
+#define ALL_WORDS 11u
+#define ALL_FVF 0x2E4u
 /* 位置と三つの入力の、四要素の頂点の語の数。 */
 #define INPUT_WORDS 16u
 /* 位置と四要素の座標の、行き先の頂点の語の数。 */
@@ -18,6 +21,12 @@ static void *wanted;
 static const DWORD edges[EDGES] = {0x00000000u, 0x80000000u, 0x3F800000u, 0xBF800000u, 0x3F000000u, 0x40000000u, 0x3EAAAAABu, 0xC0200000u,
                                    0x1E3CE508u, 0x60AD78ECu, 0x43000000u, 0xC3010000u, 0x3F7FFFFFu, 0x40490FDBu, 0x42C80000u, 0x000116C2u,
                                    0x7F800000u, 0xFF800000u, 0x7FC00000u, 0x80000001u};
+
+/* 仮数部の全部の桁が乱れた、大きさが 1/8 から 16 の値。 */
+static DWORD full(void) {
+    DWORD low = word();
+    return (low & 0x007FFFFFu) | (low & 0x80000000u) | ((124u + below(7)) << 23);
+}
 
 static DWORD *open_buffer(void *of) {
     DWORD *locked = NULL;
@@ -35,7 +44,7 @@ static void fill_inputs(DWORD edged) {
         to[2] = bits(0.5f);
         to[3] = ONE;
         for (k = 4; k < INPUT_WORDS; k++) {
-            to[k] = v < edged ? edges[(v * (k / 4 * 2 - 1) + k) % EDGES] : bits(real(8));
+            to[k] = v < edged ? edges[(v * (k / 4 * 2 - 1) + k) % EDGES] : v % 2 == 0 ? bits(real(8)) : full();
         }
         d3d_words("input", v, to + 4, INPUT_WORDS - 4);
         to += INPUT_WORDS;
@@ -92,10 +101,54 @@ static void run(const char *name, DWORD number, const DWORD *body, DWORD count) 
 #define V1 0x90E40001u
 #define V2 0x90E40002u
 #define V3 0x90E40003u
+#define TO_POSITION 0xC00F0000u
 #define R1 0x80E40001u
 #define R2 0x80E40002u
 #define TO_R1 0x800F0001u
 #define TO_R2 0x800F0002u
+
+static void *all;
+
+/* 全部の出力レジスターを書くシェーダー。`position` は oPos の元。行き先の頂点の語をそのまま書く。 */
+static void outputs(DWORD number, DWORD position) {
+    static const DWORD declaration[] = {0x20000000u, 0x40030000u, 0x40030001u, 0x40030002u, 0x40030003u, 0xFFFFFFFFu};
+    DWORD code[24];
+    DWORD got[VERTICES * ALL_WORDS];
+    DWORD handle = 0;
+    DWORD i, hr;
+    const DWORD *result;
+    DWORD length = 0;
+    static const DWORD body[] = {
+        0x01, 0xD00F0000u, 0x90E40001u, /* oD0 = v1 */
+        0x01, 0xD00F0001u, 0x90E40002u, /* oD1 = v2 */
+        0x01, 0xC00F0002u, 0x90000001u, /* oPts = v1.x */
+        0x01, 0xE0030000u, 0x90E40002u, /* oT0.xy = v2 */
+        0x01, 0xE00F0001u, 0x90E40003u, /* oT1 = v3 */
+    };
+    code[length++] = 0xFFFE0101u;
+    code[length++] = 0x01;
+    code[length++] = TO_POSITION;
+    code[length++] = 0x90E40000u | position;
+    for (i = 0; i < sizeof body / sizeof body[0]; i++) {
+        code[length++] = body[i];
+    }
+    code[length++] = 0xFFFFu;
+    hr = SLOT(CALL4, dev, DEVICE8_CREATE_VERTEX_SHADER)(dev, (DWORD)declaration, (DWORD)code, (DWORD)&handle, 0);
+    d3d_words("outputs", hr, &number, 1);
+    if (hr != 0) {
+        return;
+    }
+    call1(DEVICE8_SET_VERTEX_SHADER, handle);
+    call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)source, 4 * INPUT_WORDS);
+    hr = SLOT(CALL5, dev, DEVICE8_PROCESS_VERTICES)(dev, 0, 0, VERTICES, (DWORD)all, 0);
+    result = open_buffer(all);
+    for (i = 0; i < VERTICES * ALL_WORDS; i++) {
+        got[i] = result[i];
+    }
+    SLOT(CALL0, all, VERTEXBUFFER8_UNLOCK)(all);
+    d3d_words(" got", hr, got, VERTICES * ALL_WORDS);
+    call1(DEVICE8_DELETE_VERTEX_SHADER, handle);
+}
 
 void entry(void) {
     /* 引数の数が一つと二つの命令。 */
@@ -115,6 +168,15 @@ void entry(void) {
     for (i = 0; i < 96 * 4; i++) {
         constants[i] = i < 32 ? bits(real(2)) : i < 36 ? bits((float)(i - 31)) : bits((float)(i / 4) + (float)(i % 4) / 8);
     }
+    /* c20 と c21 は lit の指数の限りを見る値。 */
+    constants[80] = bits(1.0f);
+    constants[81] = 0x3F800347u;
+    constants[82] = 0;
+    constants[83] = bits(200.0f);
+    constants[84] = bits(1.0f);
+    constants[85] = 0x3F7FFCB9u;
+    constants[86] = 0;
+    constants[87] = bits(-200.0f);
     d3d_words("constants", 0, constants, 36);
     call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 0, (DWORD)constants, 96);
     fill_inputs(EDGES);
@@ -125,6 +187,12 @@ void entry(void) {
         run("unary", unary[i], body, 3);
         body[2] = 0x90000001u;
         run("unary.x", unary[i], body, 3);
+    }
+    for (i = 0; i < 2; i++) {
+        body[0] = 16;
+        body[1] = R0;
+        body[2] = 0xA0E40014u + i;
+        run("litpower", i, body, 3);
     }
     /* frc は y か xy だけに書ける。 */
     for (i = 0; i < 2; i++) {
@@ -191,6 +259,12 @@ void entry(void) {
     body[4] = R0;
     body[5] = 0xA0E42028u;
     run("address", 0, body, 6);
+    SLOT(CALL5, dev, DEVICE8_CREATE_VERTEX_BUFFER)(dev, VERTICES * 4 * ALL_WORDS, 0, ALL_FVF, 2, (DWORD)&all);
+    fill_inputs(EDGES);
+    outputs(0, 0);
+    outputs(1, 1);
+    fill_inputs(0);
+    outputs(2, 1);
     put("d3d8vs: end\r\n");
     ExitProcess(42);
 }
