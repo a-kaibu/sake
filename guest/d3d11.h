@@ -1,5 +1,5 @@
 /* Direct3D 11 の表の番号 (SDK の d3d11.h・d3d11_1.h・d3d11_2.h・d3d11_3.h の宣言の順で、crates/sake/src/win/d3d11/vtables.rs と
- * 同じ。sake-lint の com-vtables が確かめる)・構造と、「Microsoft Basic Render Driver」の装置を作る手順。 */
+ * 同じ。試験 com_vtables が確かめる)・構造と、「Microsoft Basic Render Driver」の装置を作る手順。 */
 #ifndef SAKE_GUEST_D3D11_H
 #define SAKE_GUEST_D3D11_H
 
