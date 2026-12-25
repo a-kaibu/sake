@@ -132,7 +132,7 @@ impl Thing {
     /// 属する装置の参照を幾つ持つか。
     ///
     /// # 契約
-    /// - 後: 描画先は持っている数、他は 1 @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dunset::the_default_host_matches_windows)
+    /// - 後: 描画先は持っている数、他は 1 @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
     fn device_refs(&self) -> usize {
         match self {
             Thing::Target(target) => sake::guest::host_len(target.device_refs),
@@ -143,7 +143,7 @@ impl Thing {
     /// 装置の他に、参照を一つずつ持つオブジェクトのポインタ。
     ///
     /// # 契約
-    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ。線形グラデーションは色の並び @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ。線形グラデーションは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     fn holds(&self) -> Vec<u32> {
@@ -219,7 +219,7 @@ impl Object {
     /// 参照を持つ、元にした Direct3D 11 の装置。
     ///
     /// # 契約
-    /// - 後: 装置の元にした装置。他の物は `None` @kani(d2d_objects_hold_their_parts) @test(sake::guests d2ddevice::the_default_host_matches_windows)
+    /// - 後: 装置の元にした装置。他の物は `None` @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2ddevice::the_default_host_matches_windows)
     pub(super) const fn source(&self) -> Option<Id> {
         match self {
             Object::Device(device) => device.source,

@@ -243,6 +243,14 @@ fn d2d_objects_hold_their_parts() {
     assert!(held(Object::Made(factory, Body::Path(Path::New, Outline::empty()))) == [factory]);
     assert!(held(Object::Made(factory, Body::Transformed(source, matrix))) == [factory, source]);
     assert!(held(Object::Made(factory, group)) == [factory, source, source]);
+}
+
+/// 全ての番地: 装置は工場を持ち、装置の物は装置と、ブラシは色の並びを持つ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn d2d_device_objects_hold_their_parts() {
+    let [factory, source, path]: [u32; 3] = kani::any();
+    let matrix = reals::<6>(kani::any());
     assert!(held(Object::Device(Device::new(factory, None))) == [factory]);
     assert!(core::mem::ManuallyDrop::new(Object::Device(Device::new(factory, None))).source().is_none());
     let look = Look { opacity: Real::ONE, matrix };
