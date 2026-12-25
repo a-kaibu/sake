@@ -9882,3 +9882,9 @@ name = "crttmpnam"
 about = "msvcrt の tmpnam と _wtmpnam のゲスト (`guest/crttmpnam.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crtgetwc"
+about = "msvcrt の fgetwc・fputwc の仲間のゲスト (`guest/crtgetwc.c`)。"
+golden = true
+codepage = 1252
