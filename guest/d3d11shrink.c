@@ -266,7 +266,7 @@ static void run(const OP *op) {
     }
 }
 
-/* 見え方が指す番の印: 資源 2 つ × 段 2 × 枚 2。見え方の記述から読む。 */
+/* 見え方が指す番の印: 資源 2 つ × 段 2 × 枚 3。見え方の記述から読む。 */
 static DWORD covers(void *view, DWORD kind) {
     DWORD desc[6] = {0, 0, 0, 0, 0, 0}, at, bits = 0, res;
     void *owner = NULL;
@@ -276,7 +276,7 @@ static DWORD covers(void *view, DWORD kind) {
     SLOT(COUNT, owner, RELEASE)(owner);
     (void)kind;
     for (at = desc[3]; at < desc[3] + desc[4]; at++) {
-        bits |= 1u << (res * 4 + desc[2] * 2 + at);
+        bits |= 1u << (res * 6 + desc[2] * 3 + at);
     }
     SLOT(COUNT, view, RELEASE)(view);
     return bits;
@@ -385,11 +385,11 @@ void entry(void) {
         plan(&ops[i]);
     }
     /* 初めから 40 手ずつ窓をずらし、窓の中で初めて重なりが残る所までを縮める。 */
-    for (start = 0; start + 60 <= STEPS && count < 14; start += 20) {
+    for (start = 0; start + 100 <= STEPS && count < 14; start += 20) {
         for (j = 0; j < STEPS; j++) { kept[j] = 1; }
         found = 0;
         fresh();
-        for (i = start; i < start + 60; i++) {
+        for (i = start; i < start + 100; i++) {
             run(&ops[i]);
             if (clashes()) { found = i + 1; break; }
         }
