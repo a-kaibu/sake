@@ -72,6 +72,6 @@ fn borrowed<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut 
 }
 
 /// この DLL の関数の表。Windows の関数はゲストの quartz.dll が持つ。
-static TABLES: [&[sake::win::api::Api]; 0] = [];
+static TABLES: &[&[sake::win::api::Api]] = &[];
 
 impl sake::win::ctx::SetsLastError for Quartz {}

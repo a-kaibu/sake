@@ -15,6 +15,7 @@ use kome::{Instant, Kernel, ObjectId, ProcessId, SignalOp, TimerId};
 
 use crate::end::End;
 use crate::win::{Core, Windows};
+use crate::win::kernel32::waitable::Reached;
 use crate::win::ticks::{Periods, expiry_nanos, passed_nanos};
 
 /// 動いている周期のタイマ。
@@ -141,6 +142,11 @@ impl Cycles {
         }
     }
 
+    /// 周期のタイマ `timer` の、予約した割り込みの時刻。周期が無ければ `None`。
+    pub(super) fn expiry(&self, timer: TimerId) -> Option<Instant> {
+        self.running.get(&timer).map(|cycle| Instant::from_nanos(cycle.pace.expiry()))
+    }
+
     /// `timer` の周期を外す。
     ///
     /// # 契約
@@ -224,15 +230,17 @@ impl Core {
 }
 
 impl Windows {
-    /// 予約した割り込みが過ぎた周期のタイマの、次の割り込みを予約する ([`Cycles::renew`])。
+    /// 予約した割り込みが過ぎた周期のタイマの、次の割り込みを予約し ([`Cycles::renew`])、完了の手続きを積むタイマを返す。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: [`Cycles::renew`] の後 @test(sake::guests waitcycle::the_default_host_matches_windows)
     /// - 変える: self.core, kernel
     /// - 失敗: 変えうる self.core, kernel — 幾つか予約し直した後で止まる
-    pub(crate) fn renew_timers(&mut self, kernel: &mut Kernel) -> Result<(), End> {
-        self.core.cycles.renew(kernel)
+    pub(crate) fn renew_timers(&mut self, kernel: &mut Kernel) -> Result<Vec<Reached>, End> {
+        let reached = self.own.kernel32.waitables.reached(&self.core.cycles, kernel.now());
+        self.core.cycles.renew(kernel)?;
+        Ok(reached)
     }
 }
 

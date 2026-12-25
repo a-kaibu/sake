@@ -37,6 +37,7 @@ CreateEventA@16
 CreateEventExA@16
 CreateEventExW@16
 CreateEventW@16
+CreateFile2@20
 CreateFiber@12
 CreateFiberEx@20
 CreateFileA@28
@@ -437,6 +438,7 @@ SetThreadpoolWait@12
 SetThreadpoolWaitEx@16
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
+SetWaitableTimerEx@28
 SizeofResource@8
 SignalObjectAndWait@16
 Sleep@4

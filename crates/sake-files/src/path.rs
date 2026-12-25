@@ -442,10 +442,12 @@ impl<S: Store> Files<S> {
         if directory && self.tree.within(target.parent, id)? {
             return Err(Refusal::Invalid.into());
         }
-        if target.node == Some(id) {
+        // 同じものの名前どうしなら何もしない。ただし、大文字と小文字だけが違う綴りに変えるなら、綴りを変える。
+        let respelled = source.parent == target.parent && old == new && old.spelled() != new.spelled();
+        if target.node == Some(id) && !respelled {
             return Ok(None);
         }
-        Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node }))
+        Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node.filter(|_| !respelled) }))
     }
 
     /// 根から今のディレクトリまでの名前。`/` で始まる。

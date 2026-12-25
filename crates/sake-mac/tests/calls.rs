@@ -437,4 +437,21 @@ mod calls {
         assert_eq!(guest.files.audit(), Ok(()));
         assert_eq!(guest.memory.view().copy_in(&mut guest.files, AT, &mut [0]), Ok(0));
     }
+
+    /// ディレクトリの列挙は、struct dirent の並びと、読み始めた位置と、終わりの旗を書く。
+    #[test]
+    fn a_directory_is_listed_as_dirents() {
+        let mut guest = Guest::new();
+        guest.put(DATA, b"Ab\0");
+        guest.put(DATA + 0x10, b".\0");
+        assert_eq!(guest.call(5, &[DATA, 0x201, 0o600]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(5, &[DATA + 0x10, 0, 0]), Ok(Ok((4, 0))));
+        assert_eq!(guest.call(344, &[4, OUT, 1024, OUT + 0x1000]), Ok(Ok((96, 0))));
+        // 三つ目は名前 "Ab" の普通のファイル: 番号の後に、d_seekoff 0、長さ 32、名前の長さ 2、種類 8
+        let third = guest.get(OUT + 64, 32);
+        assert_eq!(third[8..24], [0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 2, 0, 8, b'A', b'b', 0]);
+        assert_eq!(guest.get(OUT + 1020, 4), [1, 0, 0, 0]);
+        assert_eq!(guest.get(OUT + 0x1000, 8), [0; 8]);
+        assert_eq!(guest.call(344, &[3, OUT, 1024, OUT + 0x1000]), Ok(Err(22)));
+    }
 }

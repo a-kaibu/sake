@@ -511,6 +511,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipdeco"
+about = "GdipDrawString の下線と打ち消し線の画素を、書体・大きさ・滑らかさ・そろえ方・空白・切り取りの組で測るゲスト (`guest/gdipdeco.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipstr"
 about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
 golden = true
@@ -3878,8 +3885,19 @@ about = "合図してから待つ関数 (SignalObjectAndWait) の、合図する
 golden = true
 
 [[guest]]
+name = "timerapc"
+safeseh = false
+about = "待機可能タイマの完了の手続き (SetWaitableTimer・SetWaitableTimerEx) の呼ばれる時・順・引数と、SetWaitableTimerEx の理由の形ごとの答えを確かめるゲスト (`guest/timerapc.c`)。"
+golden = true
+
+[[guest]]
 name = "apcwait"
 about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な待ち (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx・GetQueuedCompletionStatusEx) が呼ぶ順と答えを確かめるゲスト (`guest/apcwait.c`)。"
+golden = true
+
+[[guest]]
+name = "create2"
+about = "CreateFile2 の作り方と余分の引数ごとの答えを確かめるゲスト (`guest/create2.c`)。"
 golden = true
 
 [[guest]]
@@ -4365,6 +4383,12 @@ safeseh = false
 [[guest]]
 name = "d3d9chain"
 about = "Direct3D 9 のスワップチェーンと深度の面の答えと、参照の数のゲスト (`guest/d3d9chain.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9cube"
+about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
 golden = true
 safeseh = false
 
@@ -5627,6 +5651,11 @@ about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSu
 golden = true
 
 [[guest]]
+name = "d3d11rects"
+about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -6415,6 +6444,16 @@ safeseh = false
 [[guest]]
 name = "d2ddevice"
 about = "Direct2D の装置の作り方、照会、参照の数、テクスチャのメモリの上限のゲスト (`guest/d2ddevice.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dcontext"
+about = "Direct2D の描く先の無い文脈の作り方、照会、参照の数、初めの状態、混ぜ方と長さの単位、描いたときの答えのゲスト (`guest/d2dcontext.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dunset"
+about = "Direct2D の描く先の無い文脈で描く、写す、合わせた描画先を作る答えと、ウィンドウの描画先を ID2D1DeviceContext で見た答えのゲスト (`guest/d2dunset.c`)。"
 golden = true
 
 [[guest]]

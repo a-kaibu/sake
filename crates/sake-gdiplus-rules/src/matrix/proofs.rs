@@ -1,7 +1,7 @@
 //! 順の番号 (`Order::of`)・要素の並びの、全ての値についての性質。計算のビットは
 //! guest/gdipmat.golden の全ての行と `tests` が照らす。
 
-use super::rules::{Matrix, Order};
+use super::{Matrix, Order};
 use sake_vector::real::Real;
 
 /// 順として受け付けるのは 0 と 1 だけ。
