@@ -6112,6 +6112,11 @@ about = "ntdll の読み書き (NtReadFile・NtWriteFile・RtlNtStatusToDosError
 golden = true
 
 [[guest]]
+name = "verbatim"
+about = "`\\\\?\\` で始まる名前のゲスト (`guest/verbatim.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "prng"
 about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
 golden = true
