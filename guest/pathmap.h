@@ -27,7 +27,7 @@ static const float worlds[][6] = {
     {2.7f, 0.3f, -0.4f, 1.9f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f},
 };
 
-static BOOL recorded(HDC dc, LONG kind) {
+static inline BOOL recorded(HDC dc, LONG kind) {
     LONG s[8];
     LONG i;
     BOOL ok;
@@ -70,7 +70,7 @@ static BOOL recorded(HDC dc, LONG kind) {
     return ok;
 }
 
-static void traced(HDC dc, const char *tag, LONG map, LONG kind, LONG turn) {
+static inline void traced(HDC dc, const char *tag, LONG map, LONG kind, LONG turn) {
     BOOL ok;
     if (map == 16) {
         SetMapMode(dc, 1);
@@ -89,8 +89,10 @@ static void traced(HDC dc, const char *tag, LONG map, LONG kind, LONG turn) {
     BeginPath(dc);
     ok = recorded(dc, kind);
     EndPath(dc);
-    SetWorldTransform(dc, worlds[7]);
-    SetGraphicsMode(dc, 1);
+    if (map >= 8 && map < 16) {
+        SetWorldTransform(dc, worlds[7]);
+        SetGraphicsMode(dc, 1);
+    }
     SetWindowOrgEx(dc, 0, 0, NULL);
     SetViewportOrgEx(dc, 0, 0, NULL);
     name(tag, map, kind, turn);
