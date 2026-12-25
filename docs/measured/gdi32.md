@@ -573,3 +573,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 一方が伸びて他方が縮むときは、弱い伸縮 (半分より強い縮小も急な縮小も無く、先の面積が元より小さくない) なら一画素を選ぶ (縮む軸は覆う範囲の右端の手前の中央)。それ以外は縮む軸を畳み、両軸を (6v−左−右)÷4 で鋭くし (縮んだ軸が先)、伸ばす軸は、ちょうど 2 倍なら線形補間、他は覆う面積で先の解像度にしてから、中央からの距離 u の核 (x=1−u を半画素の内側は 1/√2 乗、外側は √2 乗) で均して 8192 の分け前にする。
 - SRCCOPY でない ROP では HALFTONE の平均をせず、中央の一画素を選ぶ。COLORONCOLOR の「1 画素だけ伸縮するときは末尾を繰り返すか落とす」特例も無い。
 - 元が 2304 画素を超える拡大は、Windows が元の内容で別の手順を選ぶ (64×48 の乱数は補間し、49×48 は一画素を選んだ)。その規則はまだ測れていないので、sake は呼び出しを扱わないとして止める。
+
+## GetObjectA・W と旗の無いフォントの登録 (objectw.golden・fontpub.golden・fontpubmix.golden、CI の Windows、2026-12-25)
+
+- 論理フォントの実体は ENUMLOGFONTEXDVW の 356 バイト。GetObjectW はそれを大きさの分まで (356 まで) 書き、書いた大きさを返す。出力先が NULL なら大きさによらず 92。CreateFontIndirectW と CreateFontIndirectExW は名前の欄を NUL の後ろまで覚える。DESIGNVECTOR は印を覚え、軸の数は 0。
+- GetObjectA の大きさ 60 と 92 は名前を NUL まで書いて 60。188 は 4 つの名前を NUL まで (全体の名前の欄の最後のバイトも 0)、260 は DESIGNVECTOR の 8 バイトも書く。他は 260 まで LOGFONTA とその後ろを書く。出力先が NULL なら 60。
+- 名前の NUL の後ろなどは、Windows では回ごとに違うスタックの残りになる範囲がある。sake は 0 にする。
+- 消したフォントは、出力先が NULL なら LOGFONT の大きさ、他は 0。領域と DC は ERROR_INVALID_HANDLE。GDI のオブジェクトでない値は最後のエラーを変えずに 0。
+- 色空間は、足りる大きさなら A も LOGCOLORSPACEA を書くが 0 を返す。ペンに大きさ 0 の出力先を渡すと ERROR_NOACCESS。
+- 旗の無い登録は、NULL の名前は 0 で最後のエラーを変えず、空の名前は ERROR_INVALID_PARAMETER。プロセスで初めて成功した旗の無い登録だけ、最後のエラーが ERROR_INSUFFICIENT_BUFFER (他は ERROR_FILE_NOT_FOUND)。外すのは旗の同じ登録だけ。

@@ -39,3 +39,13 @@ CI のランナーとの違いは `guest/windows-2025/<名前>.diff` に置く�
 - QueryResourceResidency はいつも 2 (共有のメモリ)。
 - OfferResources は順 1 から 3。手放したままの資源が一つでもあれば E_INVALIDARG で何も手放さない (一度の呼び出しの中の重複はよい)。ReclaimResources も全てが手放されているときだけ行い、捨てたかは FALSE。出力先は NULL でもよい。
 - EnqueueSetEvent は NULL と開いていないハンドルに E_INVALIDARG。イベントはすぐに立つ。
+
+## 古い形の説明の鎖 (guest/dxgilegacy.golden)
+
+- `IDXGIFactory::CreateSwapChain` と `CreateSwapChainForHwnd` の鎖の工場は、装置のアダプタの工場。尋ねた工場ではない。鎖は装置の参照を一つ、その工場の参照を二つ持つ。
+- 古い形の説明の鎖の `GetDesc1` は、透けの扱いが DXGI_ALPHA_MODE_IGNORE。`GetFullscreenDesc` は説明の刷新の速さ・走査・伸ばし方・窓の中の写し。
+- 裏の面の結び先は、使い道の SHADER_INPUT・RENDER_TARGET_OUTPUT・UNORDERED_ACCESS の和で、SHARED は足さない。
+- 幅が 0 の鎖は、幅と高さの両方がウィンドウの中の寸法になる。
+- 出し方 0・1・3・4 と、標本 1・4 の裏の面を受ける。順に入れ替える出し方は裏の面が 2 以上。プロセスで最初の順に入れ替える出し方の鎖を作ると、最後のエラーが 0 になる。
+- `D3D11CreateDevice` と `D3D11CreateDeviceAndSwapChain` は、装置も文脈も鎖も頼まなければ S_FALSE で、最後のエラーは ERROR_MOD_NOT_FOUND (段は書く)。文脈を頼まなければ、装置の参照は一つ。
+- 鎖の説明が拒まれた `D3D11CreateDeviceAndSwapChain` は、渡した出力先の全てに 0 を書く。

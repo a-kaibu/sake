@@ -460,9 +460,8 @@ pub(in crate::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, sr
         let words: [u32; 2] = read_words(ctx, API, point.get())?;
         (i32::from_le_bytes(words[0].to_le_bytes()), i32::from_le_bytes(words[1].to_le_bytes()))
     };
-    let Ok(width) = i32::try_from(from.width().unwrap_or(0)) else { return Ok(Reply::Return(DDERR_INVALIDPARAMS)) };
-    let Ok(height) = i32::try_from(from.height().unwrap_or(0)) else { return Ok(Reply::Return(DDERR_INVALIDPARAMS)) };
-    let (Some(right), Some(bottom)) = (x.checked_add(width), y.checked_add(height)) else {
+    let end = |start: i32, size: Option<u32>| start.checked_add(i32::try_from(size?).ok()?);
+    let (Some(right), Some(bottom)) = (end(x, from.width()), end(y, from.height())) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
     let to = Rect { left: x, top: y, right, bottom };
@@ -564,12 +563,7 @@ pub(in crate::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr
 pub(in crate::ddraw) fn set_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, ptr): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetClipPlane";
     let _ = device7(ctx.dll(), API, this.0)?;
-    let bytes = read_in(ctx, API, ptr.get(), 16)?;
-    let mut plane = [0u32; 4];
-    for (at, slot) in plane.iter_mut().enumerate() {
-        let byte = at.checked_mul(4).unwrap_or(0);
-        *slot = u32::from_le_bytes(bytes.get(byte..byte.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
-    }
+    let plane: [u32; 4] = read_words(ctx, API, ptr.get())?;
     let dev = device7_mut(ctx.dll_mut(), API, this.0)?;
     if let Some(entry) = dev.clip_planes.iter_mut().find(|(at, _)| *at == index.0) {
         entry.1 = plane;

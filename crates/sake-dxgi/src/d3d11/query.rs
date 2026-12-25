@@ -5,7 +5,8 @@
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags};
 use super::Kind as Child;
-use super::bind::{Slot, attach, hand};
+use sake_d3d11_core::pipeline::Slot;
+use super::bind::{attach, hand};
 use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
 use sake_d3d11_core::query::{Data, Progress, Query, size};

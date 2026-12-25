@@ -298,6 +298,7 @@ dependencies = [
  "sake-font",
  "sake-guestmem",
  "sake-isa",
+ "sake-kernel32-core",
  "sake-mem",
  "sake-meter",
  "sake-num",
@@ -672,6 +673,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-kernel32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-media"
 version = "0.1.0"
 dependencies = [
@@ -878,9 +887,14 @@ dependencies = [
  "kome",
  "sake",
  "sake-save",
+ "sake-shlwapi-core",
  "sake-tablegen",
  "sake-user32",
 ]
+
+[[package]]
+name = "sake-shlwapi-core"
+version = "0.1.0"
 
 [[package]]
 name = "sake-tablegen"
