@@ -50,6 +50,7 @@ CreateMutexExA@16
 CreateMutexExW@16
 CreateMutexW@12
 CreateNamedPipeA@32
+CreateNamedPipeW@32
 CreatePipe@16
 CreateProcessA@40
 CreateSemaphoreA@16
@@ -190,6 +191,7 @@ GetModuleHandleA@4
 GetModuleHandleExW@12
 GetModuleHandleW@4
 GetNamedPipeHandleStateA@28
+GetNamedPipeHandleStateW@28
 GetNamedPipeInfo@20
 GetNativeSystemInfo@4
 GetNumberOfConsoleInputEvents@8
@@ -351,6 +353,7 @@ MultiByteToWideChar@24
 NeedCurrentDirectoryForExePathA@4
 NeedCurrentDirectoryForExePathW@4
 OpenEventA@12
+OpenFile@12
 OpenEventW@12
 OpenFileMappingA@12
 OpenFileMappingW@12
@@ -405,6 +408,7 @@ SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
 SetEndOfFile@4
 SetEnvironmentVariableA@8
+SetEnvironmentVariableW@8
 SetErrorMode@4
 SetEvent@4
 SetEventWhenCallbackReturns@8
@@ -488,6 +492,8 @@ WaitForSingleObjectEx@12
 WaitForThreadpoolTimerCallbacks@8
 WaitForThreadpoolWaitCallbacks@8
 WaitForThreadpoolWorkCallbacks@8
+WaitNamedPipeA@8
+WaitNamedPipeW@8
 WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32

@@ -154,8 +154,6 @@ sake::cases! {
         TopDownScanLines = "高さが負の画像の一部の走査線の転送",
         UnsettledSmoothing = "ClearType の機械のフォントで仮名や漢字を描くか寸法を読んだ後に、浅い面へ替えて読む前後の隙間 (Windows の答えが前の使い方で変わる)",
         WindowAlpha = "ウィンドウの画素ごとのアルファ",
-        GradientIndexBeyond = "二つ以上の要素の中の、頂点の数を超える番号",
-        TriangleMesh = "三角形の要素",
         TrueColorTo8BitPalette = "真の色から 8 ビット色表への変換",
         UnmeasuredCap = "測っていないキャップの値",
         UnmeasuredCharacter = "測っていない文字の番号",

@@ -74,6 +74,10 @@ impl Save for &'static Listed {
         let machine = Machine::of(page.ok_or(LoadError::Newer)?);
         machine.families.iter().find(|listed| listed.names.first().map(|called| called.units) == name.as_deref()).ok_or(LoadError::Newer)
     }
+
+    fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
+        <(Option<CodePage>, Option<Vec<u16>>)>::shape(shapes)
+    }
 }
 
 /// 族でない名前。

@@ -10,6 +10,7 @@ use super::map::allowed;
 use super::raster::{scissor, viewport};
 use super::resource::{Usage, level_floor, purpose};
 use super::surface::mapping;
+use super::shrink::step;
 use super::states::{comparison, factor, filter};
 use super::unit::{Unit, family, typeless, unit};
 use super::view::{Dimension, Role, part};
@@ -167,7 +168,7 @@ fn d3d11_map_kinds() {
 
 /// 番号の次元は次元の番号の逆。
 #[kani::proof]
-#[kani::unwind(11)]
+#[kani::unwind(12)]
 fn d3d11_view_dimensions() {
     let (role, number, dimension): (Role, u32, Dimension) = kani::any();
     if let Some(found) = role.dimension(number) {
@@ -315,4 +316,19 @@ fn d3d11_cut_sheets() {
         hit
     });
     assert_eq!(hit, inside);
+}
+
+/// 縮める番は、資源の番の中の、枚の最初の段でない番で、枚と段を読み戻せる。
+#[kani::proof]
+fn d3d11_mip_step() {
+    // 掛け算と割り算を解けるように、番号は 4 ビット。
+    let [all, levels, slice, level] = kani::any::<[u8; 4]>().map(|number| u32::from(number & 15));
+    kani::assume(level < levels && levels <= all);
+    match step(all, levels, (slice, level)) {
+        Some(to) => {
+            assert!(to % all != 0);
+            assert_eq!((to / levels, to % levels), (slice, level));
+        }
+        None => assert!((slice * levels + level) % all == 0),
+    }
 }

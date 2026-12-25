@@ -607,6 +607,11 @@ about = "GDI の GradientFill のゲスト (`guest/gdigrad.c`)。"
 golden = true
 
 [[guest]]
+name = "gradtri"
+about = "GradientFill の三角形のゲスト (`guest/gradtri.c`)。"
+golden = true
+
+[[guest]]
 name = "gdistr"
 about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
@@ -1335,6 +1340,11 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regops"
+about = "レジストリのキーを開く・作る・消すゲスト (`guest/regops.c`)。"
+golden = true
+
+[[guest]]
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
@@ -1418,6 +1428,11 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gltexenv"
+about = "テクスチャの合わせ方・座標の作り方・今の座標のゲスト (`guest/gltexenv.c`)。"
+golden = true
+
+[[guest]]
 name = "gldither"
 about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
 golden = true
@@ -1498,6 +1513,12 @@ codepage = 1252
 [[guest]]
 name = "atoms"
 about = "アトムと窓のプロパティのゲスト (`guest/atoms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "propwide"
+about = "ウィンドウのプロパティの UTF-16 の入口と列挙のゲスト (`guest/propwide.c`)。"
 golden = true
 codepage = 1252
 
@@ -3294,6 +3315,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "backupsem"
+about = "ディレクトリではないファイルを FILE_FLAG_BACKUP_SEMANTICS で開くゲスト (`guest/backupsem.c`、SQLite)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "writethru"
 about = "CreateFileA の FILE_FLAG_WRITE_THROUGH で作り、書き、読み直すゲスト (`guest/writethru.c`、体験版 4025)。"
 golden = true
@@ -3913,6 +3941,12 @@ golden = true
 [[guest]]
 name = "create2"
 about = "CreateFile2 の作り方と余分の引数ごとの答えを確かめるゲスト (`guest/create2.c`)。"
+golden = true
+
+[[guest]]
+name = "openfile"
+behaviors = "none"
+about = "OpenFile の旗ごとの答えと OFSTRUCT を確かめるゲスト (`guest/openfile.c`)。"
 golden = true
 
 [[guest]]
@@ -5666,6 +5700,16 @@ about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSu
 golden = true
 
 [[guest]]
+name = "d3d11mips"
+about = "Direct3D 11 の縮小した段の生成 (GenerateMips) のゲスト (`guest/d3d11mips.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11resolve"
+about = "Direct3D 11 の標本の多い面をまとめる方法 (ResolveSubresource) のゲスト (`guest/d3d11resolve.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11rects"
 about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
 golden = true
@@ -7055,6 +7099,64 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "xaudio2"
+about = "XAudio2 2.9 の、作る・確かめる・鳴らす・知らせる縦断シナリオ (`guest/xaudio2.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiocb"
+about = "XAudio2 の鳴らすスレッドが知らせる順と、拍ごとに使う標本の数を確かめるゲスト (`guest/xaudiocb.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudioset"
+about = "XAudio2 (2.9 と 2.8) の、声の繋ぎ方・既定の行列・まとめて行う変更・壊す順・エンジンの止め方・作る関数の引数の答えを確かめるゲスト (`guest/xaudioset.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiogap"
+about = "XAudio2 の、端数のある声の続き・鳴らす範囲の組・サンプリング周波数ごとの拍の標本の数・送り先を替えた後の行列・参照の数を確かめるゲスト (`guest/xaudiogap.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudioend"
+about = "XAudio2 の、知らせの中の操作・止めたエンジンでの掃き出し・1024 標本の拍・主の声を壊した後を確かめるゲスト (`guest/xaudioend.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiofilt"
+about = "XAudio2 の声と送りのフィルタが、頼んだ後のいつ見えるかを、声の様子ごとに確かめるゲスト (`guest/xaudiofilt.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiocross"
+about = "XAudio2 の、ある声の知らせの中で行った他の声への操作が、どの拍から効くかを確かめるゲスト (`guest/xaudiocross.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiosleep"
+about = "XAudio2 の主の声がある間だけ時計の割り込みの間隔が 1 ミリ秒になるかを、Sleep(1) の長さで確かめるゲスト (`guest/xaudiosleep.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiotail"
+about = "xaudiotone の続きの場面を順に鳴らすゲスト (`guest/xaudiotail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiotone"
+about = "XAudio2 で、音量・行列・混ぜる声・音量の変化の場面を順に鳴らすゲスト (`guest/xaudiotone.c`、場面は guest/xaudiomix.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiomix"
+about = "XAudio2 が guest/xaudiomix.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiomix.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
@@ -7421,6 +7523,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "d3d12given"
+about = "アダプターを渡す Direct3D 12 の装置の作成 (列挙したもの・ゲストの書いたもの・アダプターでないもの) のゲスト (`guest/d3d12given.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d12rest"
+about = "Direct3D 12 の実験の機能の設定と装置がある間の切り替え、NULL の出力先への照会のゲスト (`guest/d3d12rest.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "loadd3d12"
 about = "loaddx43 を d3d12.dll から先に行うゲスト (`guest/loadd3d12.c`)。"
 golden = true
@@ -7448,6 +7563,11 @@ golden = true
 [[guest]]
 name = "npname"
 about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): 名前の綴り、引数、同じ名前の二つ目以降。"
+golden = true
+
+[[guest]]
+name = "npopen"
+about = "名前付きのパイプの開き方と、空きを待つことと、ファイルの関数の答えのゲスト (`guest/npopen.c`)。"
 golden = true
 
 [[guest]]
@@ -7522,6 +7642,12 @@ machine = "x64"
 [[guest]]
 name = "x64fls"
 about = "x64 のファイバーごとの記憶域と、関数が呼び返す x64 の手続きの縦断シナリオのゲスト (`guest/x64fls.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64overlap"
+about = "x64 の OVERLAPPED を渡す読み書きと錠の縦断シナリオのゲスト (`guest/x64overlap.c`、SQLite)。"
 golden = true
 machine = "x64"
 
@@ -9171,3 +9297,19 @@ codepage = 1252
 name = "iconmade"
 about = "CreateIconIndirect で作ったアイコンとカーソルを GetIconInfo で読み戻すゲスト (`guest/iconmade.c`)。"
 golden = true
+
+[[guest]]
+name = "iconlist"
+about = "アイコンを画像の並びへ足して読み戻すゲスト (`guest/iconlist.c`)。"
+golden = true
+
+[[guest]]
+name = "iconback"
+about = "背景の色のある画像の並びへ、上の 8 ビットのあるアイコンを足すゲスト (`guest/iconback.c`)。"
+golden = true
+
+[[guest]]
+name = "envset"
+about = "環境変数を入れる関数 (kernel32 の SetEnvironmentVariableA・W) のゲスト (`guest/envset.c`)。"
+golden = true
+codepage = 1252

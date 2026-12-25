@@ -565,6 +565,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-save",
+ "sake-xaudio2-core",
 ]
 
 [[package]]
@@ -876,6 +877,15 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+ "sake-save",
+]
+
+[[package]]
+name = "sake-xaudio2-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
  "sake-save",
 ]
 

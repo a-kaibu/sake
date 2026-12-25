@@ -460,7 +460,7 @@ mod tests {
         assert_eq!(within([end(0.0), end(0.5)]), Some(([end(0.0), end(0.5)], [false, false])));
         assert_eq!(within([end(-3.0), end(1.0)]), Some(([end(-1.0), end(1.0)], [true, false])));
         assert_eq!((within([end(0.0), end(2.0)]).map(|(ends, cut)| (ends[1].clip[0], cut)), within([end(2.0), end(3.0)])), (Some((1.0, [false, true])), None));
-        let corner = crate::shape::corner::Corner { clip: [1.0; 4], color: [0.5; 4], eye: 0.0, inner: [0.0; 6], edge: true };
+        let corner = crate::shape::corner::Corner { clip: [1.0; 4], color: [0.5; 4], eye: 0.0, coords: [0.0; 4], inner: [0.0; 6], edge: true };
         assert_eq!(End::new(&corner, [2.0, 4.0, 6.0, 8.0]).color, [1.0, 2.0, 3.0, 4.0]);
     }
 

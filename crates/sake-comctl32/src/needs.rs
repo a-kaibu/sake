@@ -3,6 +3,9 @@
 
 use sake_gdi32::Gdi;
 use sake_user32::User;
+use sake_user32::cursor::Hcursor;
+use sake_user32::iconinfo::Planes;
+use sake::win::api::unsupported;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -18,6 +21,18 @@ use sake_user32::frame::FirstUse;
 use sake::win::args::Hwnd;
 
 use super::Comctl32;
+
+/// user32 のアイコンかカーソル `icon` の面の写し。
+///
+/// # 契約
+/// - 拒む: [`sake_user32::iconinfo::copied`] の拒むハンドルは `api` の `Unsupported`
+/// - 後: 面。無いハンドルなら `None` @test(sake::guests iconlist::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn icon_planes(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, icon: Hcursor) -> Result<Option<Planes>, End> {
+    sake_user32::iconinfo::copied(&ctx.under().user, icon).map_err(|case| unsupported(api, case))
+}
 
 /// user32 に、プロセスで一度だけの準備の前置きとして測っていないウィンドウの手続きを呼んだと伝える。
 ///

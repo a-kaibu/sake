@@ -1,39 +1,37 @@
-//! 環境変数の値を UTF-16 で読む関数 (kernel32 の `GetEnvironmentVariableW`)。
+//! 環境変数の値を UTF-16 で読み書きする関数 (kernel32 の `GetEnvironmentVariableW`・`SetEnvironmentVariableW`)。
 //!
 //! Windows 実機 (guest/wideenv.golden の env.*) で測った規則は `GetEnvironmentVariableA` と同じで、大きさと長さを単位で
-//! 数える。足りない入れ物の先頭に 0 を書くところだけが違う (ANSI の関数は何も書かない)。環境は ANSI のバイトで持つ: 変数を入れる関数は ANSI だけなので、既定の ANSI コードページのバイトへ
-//! 往復しない名前の変数は無い。
+//! 数える。足りない入れ物の先頭に 0 を書くところだけが違う (ANSI の関数は何も書かない)。
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::codepage::{ansi, wide};
 use crate::win::{access_violation, state};
 
-use super::{MAX_TEXT, widen};
+use super::{MAX_TEXT, Text, bad_name};
 
 /// UTF-16 で環境を読む関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetEnvironmentVariableW", get_environment_variable_w),
+    api!(Kernel32, "SetEnvironmentVariableW", set_environment_variable_w),
 ];
 
-/// UTF-16 の名前 `name` の、環境を引くための ANSI のバイト。
-///
-/// # 契約
-/// - 拒む: ANSI のコードページのバイトにして戻すと違う文字になる名前は `None` (そういう名前の変数は無い)
-/// - 後: 既定の ANSI コードページのバイト @test(sake::guests wideenv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-fn stored_name(name: &[u16], code_page: crate::run::CodePage) -> Option<Vec<u8>> {
-    let bytes = ansi(name, code_page)?;
-    (wide(&bytes, code_page).as_deref() == Some(name)).then_some(bytes)
+/// 変数の名前を UTF-16 で読む。読めなければ例外の答え、長すぎれば `api` の `Unsupported`。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Va) -> Result<Result<Vec<u16>, Reply>, End>)]
+fn read_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<Vec<u16>, Reply>, End> {
+    let at = ctx.at();
+    Ok(match abi::read_wide(ctx.process(), ctx.env(), name, MAX_TEXT.saturating_add(1)).or_fault()? {
+        Ok(Some(name)) => Ok(name.into_units()),
+        Ok(None) => return Err(unsupported(api, Kernel32Case::NameOver32767Chars)),
+        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
+    })
 }
 
 /// 入れ物へ書くもの。
@@ -71,17 +69,15 @@ const fn answer(whole: u32, size: u32) -> (Written, u32) {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetEnvironmentVariableW";
-    let at = ctx.at();
-    let name = match abi::read_wide(ctx.process(), ctx.env(), name, MAX_TEXT.saturating_add(1)).or_fault()? {
-        Ok(Some(name)) => name.into_units(),
-        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver32767Chars)),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+    let name = match read_name_w(ctx, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
     };
     let code_page = ctx.core().code_page;
-    let Some(value) = stored_name(&name, code_page).and_then(|name| ctx.dll().environment.value(&name).map(<[u8]>::to_vec)) else {
+    let Some(found) = ctx.dll().environment.find(&name, code_page)? else {
         return ctx.fail(WinError::ENVVAR_NOT_FOUND, 0);
     };
-    let bytes = widen(&[value.as_slice(), &[0]].concat(), code_page)?;
+    let bytes = crate::guest::le_bytes(&[found.value.units.as_slice(), &[0]].concat());
     let whole = u32::try_from(bytes.as_chunks::<2>().0.len()).map_err(|_| state("値の長さ"))?;
     let (written, returned) = answer(whole, size.0);
     let text = match written {
@@ -90,6 +86,36 @@ fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
         Written::Nothing => return Ok(Reply::Return(returned)),
     };
     Ok(ctx.write_or_raise(buffer, text)?.err().unwrap_or(Reply::Return(returned)))
+}
+
+/// 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (長さは限らない)。
+/// 読めなければ例外。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
+fn set_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (Va, Va)) -> Result<Reply, End> {
+    const API: &str = "SetEnvironmentVariableW";
+    let at = ctx.at();
+    let name = match read_name_w(ctx, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
+    if bad_name(&name, u16::from(b'=')) {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
+    let value = if value.get() == 0 {
+        None
+    } else {
+        match abi::read_wide(ctx.process(), ctx.env(), value, usize::MAX).or_fault()? {
+            Ok(Some(value)) => Some(value.into_units()),
+            Ok(None) => return Err(state("終わりの 0 まで読んだ値が無い")),
+            Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        }
+    };
+    let code_page = ctx.core().code_page;
+    let text = |units| Text::from_units(units, code_page).ok_or_else(|| unsupported(API, Kernel32Case::ValueNotAnsi));
+    let name = text(name)?;
+    let value = value.map(text).transpose()?;
+    ctx.dll_mut().environment.set(name, value, code_page)?;
+    Ok(Reply::Return(TRUE))
 }
 
 #[cfg(kani)]
