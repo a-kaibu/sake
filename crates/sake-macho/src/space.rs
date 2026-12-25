@@ -56,6 +56,8 @@ pub(crate) struct Space<'a> {
     pub started: bool,
     /// ファイルの先頭を持つセグメントがあったか。
     pub header: bool,
+    /// そのセグメントを置いた番地。
+    pub base: u64,
     /// 印 `READ_ONLY` のセグメントがあったか。
     read_only: bool,
 }
@@ -63,7 +65,7 @@ pub(crate) struct Space<'a> {
 impl<'a> Space<'a> {
     /// 何も無いメモリ。`entry` は `slide` だけずらした後の番地。
     pub(crate) const fn new(file: &'a [u8], slice: Slice, slide: u64, entry: u64) -> Self {
-        Self { file, slice, slide, entry, lowest: 0, regions: Vec::new(), started: false, header: false, read_only: false }
+        Self { file, slice, slide, entry, lowest: 0, regions: Vec::new(), started: false, header: false, base: 0, read_only: false }
     }
 
     /// 一つのセグメントを置く。
@@ -94,6 +96,7 @@ impl<'a> Space<'a> {
                 return Err(Fault::Header);
             }
             self.header = true;
+            self.base = start;
         }
         Ok(())
     }

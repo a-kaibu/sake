@@ -301,4 +301,4 @@ pub fn linking(file: &[u8]) -> Result<Linking<'_>, Unlinkable> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
