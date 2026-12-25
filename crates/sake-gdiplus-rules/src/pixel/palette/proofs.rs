@@ -1,7 +1,7 @@
 //! 最も近い色の選び方の、全ての値についての性質。
 
 use super::{Palette, distance};
-use crate::image::format::PixelFormat;
+use crate::pixel::format::PixelFormat;
 
 /// 三色のパレットのどれより遠くなく、同じ遠さなら前の番号を選ぶ。1 ビットの番号には多すぎて選べない。
 #[kani::proof]

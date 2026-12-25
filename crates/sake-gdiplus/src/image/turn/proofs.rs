@@ -1,7 +1,7 @@
 //! 行の中の画素の、全ての値についての性質。
 
 use super::{pixel, set_pixel};
-use crate::image::format::PixelFormat;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 
 /// 書いた画素だけが、書いた値の下のビットに変わる。
 #[kani::proof]
