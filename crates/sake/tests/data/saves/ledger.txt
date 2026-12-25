@@ -2509,6 +2509,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 u32,
   4 `sake_display::uxtheme::buffered::Buffered`,
+  5? u32,
 };
 `sake_display::uxtheme::buffered::Buffered` = {
   1 u32,
@@ -6078,6 +6079,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 `sake_user32::derived::field::Field`, },
   6 { 1 `sake_user32::derived::choice::Choice`, },
   7 {},
+  8 { 1 `sake_user32::derived::progress::Bar`, },
 >;
 `sake_user32::derived::choice::Choice` = {
   1 { 1? u32, },
@@ -6127,7 +6129,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 {},
+  11 {},
 >;
+`sake_user32::derived::progress::Bar` = {
+  1 i32,
+  2 i32,
+  3 i32,
+  4 i32,
+  5 { 1? { 1 i32, 2 u32, }, },
+  6 { 1? i32, },
+  7 bool,
+  8 bool,
+  9 { 1? u32, },
+  10 u32,
+};
 `sake_user32::derived::rich::Edition` = <
   1 {},
   2 {},
