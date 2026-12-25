@@ -265,9 +265,13 @@ static void borrowing(int action, word flags) {
     doing = action;
     tid = -1;
     sword pid = borrow(SIGCHLD | SAME_MEMORY | PARENT_WAITS | flags, stacks[0] + sizeof stacks[0]);
+    // 子が execve すると、親は子の新しいプログラムと並んで走る。子の出力の後に書くため、先に待つ。
+    int status = -1;
+    sword got = wait_for(pid, &status, 0);
     number("value", value);
     number("tid", tid == pid ? 1 : tid);
-    reap(pid);
+    number("waited", got == pid);
+    number("status", status);
 }
 
 static void borrowed(char **environment) {
