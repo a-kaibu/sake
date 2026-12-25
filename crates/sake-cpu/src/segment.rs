@@ -5,13 +5,19 @@ use crate::segmented::SegReg;
 use crate::state::{Cpu, Flags};
 
 /// 六つのセグメントレジスタのセレクタ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Selectors {
+    #[save(1)]
     es: u16,
+    #[save(2)]
     cs: u16,
+    #[save(3)]
     ss: u16,
+    #[save(4)]
     ds: u16,
+    #[save(5)]
     fs: u16,
+    #[save(6)]
     gs: u16,
 }
 

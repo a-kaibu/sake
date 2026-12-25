@@ -208,11 +208,13 @@ impl Integer {
 }
 
 /// 80 ビットの値。メモリでは仮数 (8 バイト) の後に符号と指数 (2 バイト) が並ぶ。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, sake_save::Save)]
 pub struct F80 {
     /// 仮数 (ビット 63 が整数ビット)。
+    #[save(1)]
     pub significand: u64,
     /// 符号 (ビット 15) と指数 (ビット 0 から 14、偏り 0x3FFF)。
+    #[save(2)]
     pub sign_exponent: u16,
 }
 
