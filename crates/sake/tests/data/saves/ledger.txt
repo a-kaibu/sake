@@ -5099,6 +5099,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 bool,
   4 packed u8,
 };
+`sake_raster::fixed3d::block::Block` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_raster::gdi::figure::Figure` = {
   1 { 1 i64, 2 i64, },
   2 list `sake_raster::gdi::figure::Segment`,
@@ -5209,6 +5214,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 {},
 >;
+`sake_raster::shading::output::Depths` = <
+  1 {},
+  2 {},
+>;
 `sake_raster::shading::output::Join` = <
   1 {},
   2 {},
@@ -5250,6 +5259,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_raster::shading::output::Test` = {
   1 { 1? { 1 `sake_raster::shading::output::Compare`, 2 bool, }, },
   2 { 1? `sake_raster::shading::output::Stencil`, },
+  3? `sake_raster::shading::output::Depths`,
 };
 `sake_raster::shading::output::Weight` = <
   1 {},
@@ -5302,6 +5312,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
   4 {},
+  5 {},
 >;
 `sake_raster::shading::paint::Program` = {
   1 `sake_raster::shading::program::Recipe`,
@@ -5462,6 +5473,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 { 1 `sake_raster::fixed3d::block::Block`, },
 >;
 `sake_raster::shading::texture::Texture` = {
   1 `sake_raster::shading::contents::Contents`,

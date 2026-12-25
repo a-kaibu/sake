@@ -9,6 +9,7 @@
 
 use sake_save::Save;
 use super::math::unit;
+use crate::texel::encode::{Tie, drawn_half, unorm};
 use super::paint::Pixels;
 
 /// 四つの値 (赤・緑・青・アルファ)。
@@ -198,10 +199,34 @@ pub struct Test {
     /// ステンシル。試さなければ `None`。
     #[save(2)]
     pub stencil: Option<Stencil>,
+    /// 試す面の並び。
+    #[save(3, absent = Depths::Single)]
+    pub depths: Depths,
 }
 
-/// 深さとステンシルの一画素 (D32_FLOAT_S8X24_UINT)。
-pub(super) type Deep = [u8; 8];
+/// 深さの面の並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Depths {
+    /// 単精度の深さと、8 ビットのステンシル (D32_FLOAT_S8X24_UINT)。
+    #[save(1)]
+    Single,
+    /// 0 から 1 の 16 ビットの深さだけ (D16_UNORM)。
+    #[save(2)]
+    Short,
+}
+
+impl Depths {
+    /// 一画素のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 並びの一画素の大きさ @test(short_depths_are_rounded_before_the_test)
+    pub(super) const fn size(self) -> usize {
+        match self {
+            Depths::Single => 8,
+            Depths::Short => 2,
+        }
+    }
+}
 
 impl Test {
     /// どの画素も描いてよいか。
@@ -213,14 +238,45 @@ impl Test {
         self.depth.is_none_or(|(compare, _)| compare == Compare::Always) && self.stencil.is_none_or(|stencil| stencil.sides.iter().all(|side| side.compare == Compare::Always))
     }
 
-    /// 深さ `depth` の、表なら `front` の画素を、在る画素 `pixel` と試して書く。
+    /// 深さ `depth` の、表なら `front` の画素を、在る画素 `line` と試して書く。
+    ///
+    /// # 契約
+    /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる。16 ビットの深さは丸めてから比べ、ステンシルは無い @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11half::the_default_host_matches_windows)
+    /// - 変える: line
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    pub(super) fn draw(&self, depth: f32, front: bool, line: &mut [u8]) -> bool {
+        match self.depths {
+            Depths::Single => line.first_chunk_mut().is_some_and(|pixel| self.single(depth, front, pixel)),
+            Depths::Short => line.first_chunk_mut().is_some_and(|pixel| self.short(depth, pixel)),
+        }
+    }
+
+    /// 16 ビットの深さの画素を試して書く。
+    ///
+    /// # 契約
+    /// - 後: 描いてよければ真。丸めた深さで比べ、描いて書くなら丸めた深さになる @test(short_depths_are_rounded_before_the_test) @test(sake::guests d3d11half::the_default_host_matches_windows)
+    /// - 変える: pixel
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    fn short(&self, depth: f32, pixel: &mut [u8; 2]) -> bool {
+        let [low, high, ..] = unorm(depth.to_bits(), 0xFFFF, Tie::Even).to_le_bytes();
+        let (new, old) = (u16::from_le_bytes([low, high]), u16::from_le_bytes(*pixel));
+        let drawn = self.depth.is_none_or(|(compare, _)| compare.holds(new, old));
+        if drawn && self.depth.is_some_and(|(_, writes)| writes) {
+            *pixel = [low, high];
+        }
+        drawn
+    }
+
+    /// 単精度の深さとステンシルの画素を試して書く。
     ///
     /// # 契約
     /// - 後: 描いてよければ真。画素は D3D11 の決まりの通りの深さとステンシルになる @test(sake::guests d3d11draw::the_default_host_matches_windows)
     /// - 変える: pixel
     ///
     /// 篩型で絞らない: 値はどの値でも
-    pub(super) fn draw(&self, depth: f32, front: bool, pixel: &mut Deep) -> bool {
+    fn single(&self, depth: f32, front: bool, pixel: &mut [u8; 8]) -> bool {
         let [a, b, c, d, stencil, e, f, g] = *pixel;
         let old = f32::from_le_bytes([a, b, c, d]);
         let near = self.depth.is_none_or(|(compare, _)| compare.holds(depth, old));
@@ -469,7 +525,7 @@ impl Merge {
     /// 元の色の語 `source` を、並び `pixels` の画素 `line` に混ぜる。
     ///
     /// # 契約
-    /// - 後: 8 ビットの並びは [`Merge::bytes`]、単精度の並びは書く要素の語がそのまま @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 後: 8 ビットの並びは [`Merge::bytes`]、単精度の並びは書く要素の語がそのまま、半精度の並びは [`drawn_half`] の語 @test(half_targets_keep_the_masked_parts) @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     /// - 変える: line
     ///
     /// 篩型で絞らない: 値はどの値でも
@@ -485,6 +541,14 @@ impl Merge {
                 for ((old, new), wanted) in line.chunks_mut(4).zip(source).zip(self.mask) {
                     if wanted {
                         old.iter_mut().zip(new.to_le_bytes()).for_each(|(old, new)| *old = new);
+                    }
+                }
+                return;
+            }
+            (Pixels::Halves, _) => {
+                for ((old, new), wanted) in line.chunks_mut(2).zip(source).zip(self.mask) {
+                    if wanted {
+                        old.iter_mut().zip(drawn_half(new).to_le_bytes()).for_each(|(old, new)| *old = new);
                     }
                 }
                 return;
@@ -565,7 +629,7 @@ const fn nearest(value: u16) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Join, Merge, Mix, Weight, byte};
+    use super::{Compare, Depths, Join, Merge, Mix, Pixels, Test, Weight, byte};
 
     /// よく使う混ぜ方の、透けない色と透明な色。
     #[test]
@@ -596,5 +660,36 @@ mod tests {
         assert!(!plain.replaces() && Merge { mask: [true; 4], ..plain }.replaces() && !over.replaces());
         assert_eq!([Weight::of(0), Weight::of(12), Weight::of(16), Weight::of(20)], [None; 4]);
         assert_eq!([0.0, 0.5 / 255.0, 1.5 / 255.0, 2.0].map(byte), [0, 0, 2, 255]);
+    }
+
+    /// 16 ビットの深さは、丸めた値どうしで比べて、丸めた値を書く。書かない試しと落ちる画素は変えない。
+    #[test]
+    fn short_depths_are_rounded_before_the_test() {
+        assert_eq!([Depths::Single, Depths::Short].map(Depths::size), [8, 2]);
+        let draw = |compare: Compare, writes: bool, depth: f32, old: u16| {
+            let mut pixel = old.to_le_bytes();
+            let drawn = Test { depth: Some((compare, writes)), stencil: None, depths: Depths::Short }.draw(depth, true, &mut pixel);
+            (drawn, u16::from_le_bytes(pixel))
+        };
+        assert_eq!(draw(Compare::Less, true, 0.5, 0xFFFF), (true, 0x8000));
+        // 0.5 と、0.5 に 1/65535 の三分の一を足した値は、同じ 0x8000 になる。
+        assert_eq!(draw(Compare::Greater, true, 0.500_005, 0x8000), (false, 0x8000));
+        assert_eq!(draw(Compare::Equal, true, 0.500_005, 0x8000), (true, 0x8000));
+        assert_eq!(draw(Compare::Always, false, 0.0, 0x1234), (true, 0x1234));
+        assert_eq!([-1.0, 1.0, 2.0].map(|depth| draw(Compare::Always, true, depth, 7).1), [0, 0xFFFF, 0xFFFF]);
+        let mut short = [9];
+        assert!(!Test { depth: None, stencil: None, depths: Depths::Short }.draw(0.0, true, &mut short));
+    }
+
+    /// 半精度の描く先は、書く要素だけを切り捨てた語にする。
+    #[test]
+    fn half_targets_keep_the_masked_parts() {
+        let mut line = [0x11; 8];
+        let source = [1.0, 0.1, -2.0, 1.0e9].map(f32::to_bits);
+        Merge { mixes: None, factor: [0.0; 4], mask: [true, false, true, true] }.pixel(Pixels::Halves, source, &mut line);
+        assert_eq!(line, [0x00, 0x3C, 0x11, 0x11, 0x00, 0xC0, 0xFF, 0x7B]);
+        let source = [0x7FC0_0000, 0xFFC0_0000, 0x7F80_0001, 0xFF80_0001];
+        Merge { mixes: None, factor: [0.0; 4], mask: [true; 4] }.pixel(Pixels::Halves, source, &mut line);
+        assert_eq!(line, [0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF]);
     }
 }

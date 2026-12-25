@@ -5797,6 +5797,16 @@ about = "Direct3D 11 の描画の画素を確かめるゲスト (`guest/d3d11dra
 golden = true
 
 [[guest]]
+name = "d3d11half"
+about = "Direct3D 11 の半精度の描く先と 16 ビットの深さのゲスト (`guest/d3d11half.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "d3d11packed"
+about = "Direct3D 11 の塊に縮めたテクスチャの標本のゲスト (`guest/d3d11packed.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
 name = "d3d11state"
 about = "Direct3D 11.1 の状態の物と、外殻・領域・形のシェーダの口を確かめるゲスト (`guest/d3d11state.c`、体験版 35b2 の Unity)。"
 golden = true
