@@ -1,0 +1,58 @@
+//! 入れ物の確かめと HRESULT の Kani の証明。
+
+use super::{blob_refused, chunk_end, failure, head, head_fits};
+
+/// 全ての頭: 受ける頭は DXBC・版 1・言われた大きさのもので、位置の表は (32 ビットの計算のまま) 入れ物に収まる。
+#[kani::proof]
+#[kani::unwind(5)]
+fn d3dcompiler_heads() {
+    let words: [u32; 8] = kani::any();
+    let size: u32 = kani::any();
+    let good = words[0].to_le_bytes() == *b"DXBC" && words[5] == 1 && words[6] == size;
+    match head(&words, size) {
+        Some((count, first)) => {
+            assert!(good && count == words[7] && first <= size);
+            assert!(count >= 0x3FFF_FFF8 || u64::from(first) == 32 + 4 * u64::from(count));
+        }
+        None => assert!(!good || 32u32.wrapping_add(words[7].wrapping_mul(4)) > size),
+    }
+}
+
+/// 全ての位置と大きさ: あふれない区画は、終わりが全体の大きさ + 1 までのときだけ受ける。あふれる区画は、終わりが自分の頭の中に
+/// 戻るときだけ受け、その中身の大きさは必ず入れ物より大きい (写すときに見分けられる)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dcompiler_chunk_ends() {
+    let (at, size, total): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    kani::assume(at >= 32 && total < 0xFFFF_FFF0);
+    assert_eq!(head_fits(at, total), u64::from(at) + 8 <= u64::from(total));
+    if head_fits(at, total) {
+        let whole = u64::from(at) + 8 + u64::from(size);
+        match chunk_end(at, size, total) {
+            Some(end) if whole <= u64::from(u32::MAX) => assert!(u64::from(end) == whole && whole <= u64::from(total) + 1),
+            Some(end) => assert!(end >= at && end < at + 8 && size > total),
+            None => assert!(whole > u64::from(total) + 1),
+        }
+    }
+}
+
+/// 全ての大きさと出力先: NULL の出力先が先で、頭の 0x1F バイトを足して 32 ビットをあふれる大きさだけを、他に断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dcompiler_blob_refusals() {
+    let (size, out): (u32, u32) = (kani::any(), kani::any());
+    match blob_refused(size, out) {
+        Some(0x8876_086C) => assert!(out == 0),
+        Some(answer) => assert!(answer == 0x8007_000E && out != 0 && size >= 0xFFFF_FFE1),
+        None => assert!(out != 0 && size < 0xFFFF_FFE1),
+    }
+}
+
+/// 全ての番号: Win32 のエラーの HRESULT は失敗で、下の 16 ビットが番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dcompiler_error_results() {
+    let error: u32 = kani::any();
+    let result = failure(error);
+    assert!(result.cast_signed() < 0 && result & 0xFFFF == error & 0xFFFF && result >> 16 == 0x8007);
+}

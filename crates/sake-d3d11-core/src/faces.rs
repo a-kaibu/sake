@@ -83,14 +83,22 @@ pub enum Iid {
     Texture1D,
     /// ID3D11Texture2D。
     Texture2D,
+    /// ID3D11Texture2D1。
+    Texture2D1,
     /// ID3D11Texture3D。
     Texture3D,
+    /// ID3D11Texture3D1。
+    Texture3D1,
     /// ID3D11View。
     View,
     /// ID3D11ShaderResourceView。
     ShaderResourceView,
+    /// ID3D11ShaderResourceView1。
+    ShaderResourceView1,
     /// ID3D11RenderTargetView。
     RenderTargetView,
+    /// ID3D11RenderTargetView1。
+    RenderTargetView1,
     /// ID3D11DepthStencilView。
     DepthStencilView,
     /// ID3D11UnorderedAccessView。
@@ -252,8 +260,8 @@ impl Shape {
             (Shape::Buffer | Shape::Line | Shape::Lines | Shape::Plane | Shape::Planes | Shape::Volume, _) => self.resource_answer(iid),
             (Shape::View(role), _) => match (role, iid) {
                 (_, Iid::View)
-                | (Role::Shader, Iid::ShaderResourceView)
-                | (Role::Target, Iid::RenderTargetView)
+                | (Role::Shader, Iid::ShaderResourceView | Iid::ShaderResourceView1)
+                | (Role::Target, Iid::RenderTargetView | Iid::RenderTargetView1)
                 | (Role::Depth, Iid::DepthStencilView)
                 | (Role::Unordered, Iid::UnorderedAccessView) => Some(Face::Main),
                 (Role::Shader, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiSurface) => Some(Face::DxgiSurface),
@@ -281,8 +289,8 @@ impl Shape {
             (_, Iid::Resource)
             | (Shape::Buffer, Iid::Buffer)
             | (Shape::Line | Shape::Lines, Iid::Texture1D)
-            | (Shape::Plane | Shape::Planes, Iid::Texture2D)
-            | (Shape::Volume, Iid::Texture3D) => Some(Face::Main),
+            | (Shape::Plane | Shape::Planes, Iid::Texture2D | Iid::Texture2D1)
+            | (Shape::Volume, Iid::Texture3D | Iid::Texture3D1) => Some(Face::Main),
             (_, Iid::DxgiObject | Iid::DxgiDeviceSubObject | Iid::DxgiResource | Iid::DxgiResource1) => Some(Face::DxgiResource),
             (Shape::Buffer | Shape::Line | Shape::Plane, Iid::DxgiSurface | Iid::DxgiSurface1 | Iid::DxgiSurface2) => Some(Face::DxgiSurface),
             (Shape::Buffer, Iid::D3d10Buffer) => Some(Face::D3d10Buffer),

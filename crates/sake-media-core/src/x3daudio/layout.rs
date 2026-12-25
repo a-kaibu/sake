@@ -5,13 +5,13 @@ use core::cmp::Ordering;
 use sake_float::{Floats, Raised, Single};
 
 /// π。
-pub(super) const PI: u32 = 0x4049_0FDB;
+pub const PI: u32 = 0x4049_0FDB;
 /// 2π。方位がこの値のチャンネルは低音 (LFE)。
-pub(super) const TURN: u32 = 0x40C9_0FDB;
+pub const TURN: u32 = 0x40C9_0FDB;
 /// π/2。
-pub(super) const QUARTER: u32 = 0x3FC9_0FDB;
+pub const QUARTER: u32 = 0x3FC9_0FDB;
 /// FLT_EPSILON。これ以下の長さと角は 0 とみなす。
-pub(super) const EPSILON: u32 = 0x3400_0000;
+pub const EPSILON: u32 = 0x3400_0000;
 
 /// π/8、π/4、3π/4 と、それぞれの反対側。
 const E8: u32 = 0x3EC9_0FDB;
@@ -24,7 +24,7 @@ const W2: u32 = 0xBFC9_0FDB;
 
 /// 話者の配置 (SPEAKER_* の組) `mask` の話者の方位。低音の話者は入らず、`centerless` なら正面の中央も入らない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Speakers {
+pub enum Speakers {
     /// 正面の中央だけ。音は振り分けずに一つ目の欄へ足す。
     Center,
     /// 方位の並び。知らない配置では空。
@@ -37,7 +37,8 @@ pub(super) enum Speakers {
 /// - 後: 知っている配置は、チャンネルの順の方位。知らない配置は空の並び @kani(x3d_speakers) @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 配置はどの値でも (知らない配置は空の並び)
-pub(super) const fn speakers(mask: u32, centerless: bool) -> Speakers {
+#[must_use]
+pub const fn speakers(mask: u32, centerless: bool) -> Speakers {
     Speakers::Around(match (mask, centerless) {
         (0x4, _) => return Speakers::Center,
         (0x3 | 0xB, _) => &[W2, QUARTER],
@@ -57,11 +58,11 @@ pub(super) const fn speakers(mask: u32, centerless: bool) -> Speakers {
 
 /// 音の来る方の両側の話者。
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Sides {
+pub struct Sides {
     /// 左の話者の欄の番号と、そこまでの角。
-    pub(super) left: (u32, Single),
+    pub left: (u32, Single),
     /// 右の話者の欄の番号と、そこまでの角。
-    pub(super) right: (u32, Single),
+    pub right: (u32, Single),
 }
 
 /// 話者の番号 `index` を、中央 (`centerless` のとき) と低音 (`mask` に在れば) の欄を飛ばした行列の行にする。
@@ -70,7 +71,8 @@ pub(super) struct Sides {
 /// - 後: `centerless` なら 1 より大きい番号を一つ、低音の欄があれば中央の話者の在る配置で 2、無い配置で 1 より大きい番号を一つずらした行 @kani(x3d_rows) @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (話者は 7 つまでなので飽和しない)
-pub(super) const fn row(index: u32, mask: u32, centerless: bool, lfe: bool) -> u32 {
+#[must_use]
+pub const fn row(index: u32, mask: u32, centerless: bool, lfe: bool) -> u32 {
     let row = if centerless && index > 1 { index.saturating_add(1) } else { index };
     let before = if mask & 0x4 != 0 { 2 } else { 1 };
     if lfe && row > before { row.saturating_add(1) } else { row }
@@ -84,7 +86,8 @@ pub(super) const fn row(index: u32, mask: u32, centerless: bool, lfe: bool) -> u
 /// - 後: 左は方位を越えない側で最も近い話者、右は反対側で最も近い話者。角は 0 以上 @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 方位はどの値でも (NaN なら両側とも一つ目の話者)
-pub(super) fn sides(floats: Floats, around: &[u32], azimuth: Single) -> (Sides, Raised) {
+#[must_use]
+pub fn sides(floats: Floats, around: &[u32], azimuth: Single) -> (Sides, Raised) {
     let mut seen = Raised::default();
     let mut above = |one: Single, other: Single| {
         let (order, raised) = one.order(other);
@@ -121,7 +124,8 @@ pub(super) fn sides(floats: Floats, around: &[u32], azimuth: Single) -> (Sides, 
 /// - 後: 低音の行と、中央を使わないときの 2 行目でなければ真 @kani(x3d_spread_rows)
 ///
 /// 篩型で絞らない: 行はどの値でも (比べるだけ)
-pub(super) const fn spreads(lfe: u32, centerless: bool, row: u32) -> bool {
+#[must_use]
+pub const fn spreads(lfe: u32, centerless: bool, row: u32) -> bool {
     row != lfe && !(row == 2 && centerless)
 }
 
@@ -131,7 +135,28 @@ pub(super) const fn spreads(lfe: u32, centerless: bool, row: u32) -> bool {
 /// - 後: 行の数から、低音の行と使わない中央の行を除いた数 (32 ビットで回る) @kani(x3d_spread_rows)
 ///
 /// 篩型で絞らない: 行の数はどの値でも (実機と同じく 32 ビットで回る)
-pub(super) const fn spread_rows(rows: u32, lfe: u32, centerless: bool) -> u32 {
+#[must_use]
+pub const fn spread_rows(rows: u32, lfe: u32, centerless: bool) -> u32 {
     let rows = if lfe == u32::MAX { rows } else { rows.wrapping_sub(1) };
     if centerless { rows.wrapping_sub(1) } else { rows }
 }
+
+/// SPEAKER_LOW_FREQUENCY。
+const LOW_FREQUENCY: u32 = 0x8;
+
+/// 配置 `mask` の、低音の話者の欄の番号 (無ければ 0xFFFFFFFF)。
+///
+/// # 契約
+/// - 後: 低音の話者があれば、それより前の (左前・右前・中央の) 話者の数 @kani(x3d_low_channel) @test(sake::guests x3dplace::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 配置はどの値でも (ビットを数えるだけ)
+#[must_use]
+pub const fn low_channel(mask: u32) -> u32 {
+    if mask & LOW_FREQUENCY == 0 { u32::MAX } else { (mask & (LOW_FREQUENCY - 1)).count_ones() }
+}
+
+#[cfg(kani)]
+mod proofs;
+
+#[cfg(test)]
+mod tests;

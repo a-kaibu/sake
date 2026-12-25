@@ -59,7 +59,7 @@ process_globals = []
 
 [component.sake-arm64]
 about = "Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない"
-dependencies = ["flux-rs", "sake-isa"]
+dependencies = ["flux-rs", "sake-isa", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -142,7 +142,7 @@ process_globals = []
 
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
-dependencies = ["flux-rs", "sake-isa", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "sake-isa", "sake-num", "sake-save", "sake-ordered"]
 unsafe = false
 # 整数の演算そのものを定義する crate で、x86 の演算を Rust の演算でそのまま書く。止まらないことは Kani の証明 (src/proofs.rs) が
 # 全ての入力について確かめる。
@@ -448,7 +448,7 @@ process_globals = []
 
 [component.sake-hlsl]
 about = "HLSL を DXBC へ翻訳する。ソースの字句だけを見る"
-dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-shader", "stacker"]
+dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-shader", "stacker", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -541,7 +541,7 @@ executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-linux-core", "sake-mem", "sake-process"]
+dependencies = ["flux-rs", "kome", "sake-arm64", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-isa", "sake-linux-core", "sake-mem", "sake-process", "sake-ordered"]
 unsafe = false
 host_io = ["tests/files/bench.rs", "tests/native/main.rs"]
 io_paths = []
@@ -551,7 +551,7 @@ process_globals = []
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -562,7 +562,7 @@ process_globals = []
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-macho", "sake-mem", "sake-process", "sake-x64"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -572,7 +572,7 @@ process_globals = []
 
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
-dependencies = ["flux-rs", "sake-guestmem"]
+dependencies = ["flux-rs", "sake-guestmem", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -582,7 +582,18 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float"]
+dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-media-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-media-core]
+about = "音と動画の補助の DLL の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-cpu", "sake-float"]
+optional = ["libm", "proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -592,7 +603,7 @@ process_globals = []
 
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
-dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-save", "sake-x64"]
+dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-save", "sake-x64", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -603,7 +614,7 @@ process_globals = []
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
-dependencies = ["flux-rs", "sake-num"]
+dependencies = ["flux-rs", "sake-num", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -821,7 +832,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core"]
+dependencies = ["sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -831,7 +842,7 @@ process_globals = []
 
 [component.sake-shader]
 about = "シェーダーのバイトコードの解析と HLSL の前処理。バイト列だけを見る"
-dependencies = ["flux-rs", "sake-cpu", "sake-mem", "sake-save"]
+dependencies = ["flux-rs", "sake-cpu", "sake-mem", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -884,7 +895,7 @@ process_globals = []
 
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
-dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-num", "sake-x64"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-num", "sake-x64", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -988,9 +999,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-version-core]
+about = "version の版の情報の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
-dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder"]
+dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

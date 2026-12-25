@@ -103,7 +103,7 @@ fn x64_accesses_take_the_fast_path() {
 #[test]
 fn far_codes_round_trip() {
     let known: Vec<Far> = [Far::MulHigh, Far::MulHighU].into_iter().chain(Wide::ALL.into_iter().map(Far::Wide)).chain((1..=24).map(Far::Flags)).collect();
-    let codes: std::collections::BTreeSet<u32> = known.iter().map(|far| far.code()).collect();
+    let codes: sake_ordered::BTreeSet<u32> = known.iter().map(|far| far.code()).collect();
     assert_eq!(codes.len(), known.len());
     for far in known {
         assert_eq!(Far::from_code(far.code()), Some(far));
