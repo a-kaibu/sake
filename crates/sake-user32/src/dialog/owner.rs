@@ -84,15 +84,27 @@ pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwn
     }
     let thread = ctx.at().thread;
     let refused = || unsupported("DialogBoxParamA", User32Case::DialogOwner);
-    let mut top = Hwnd(owner);
-    while let Some(Family::Child { parent, .. }) = ctx.dll().window(top.0).map(|window| window.family) {
-        top = parent;
-    }
+    let top = top_of(ctx, Hwnd(owner));
     let window = ctx.dll().window(top.0).ok_or_else(refused)?;
     if window.thread != thread || window.visible() || window.style & family::WS_DISABLED != 0 {
         return Err(refused());
     }
     Ok(Some(top))
+}
+
+/// ウィンドウ `hwnd` の一番上の親 (子でなければそのもの)。モーダルの箱の持ち主になる。
+///
+/// # 契約
+/// - 後: 子でなくなるまで親をたどったウィンドウ @test(sake::guests dlgowner::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(crate) fn top_of(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Hwnd {
+    let mut top = hwnd;
+    while let Some(Family::Child { parent, .. }) = ctx.dll().window(top.0).map(|window| window.family) {
+        top = parent;
+    }
+    top
 }
 
 /// 持ち主を止め終えたダイアログを作る。

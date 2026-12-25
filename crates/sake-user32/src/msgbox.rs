@@ -22,8 +22,6 @@ use crate::cases::User32Case;
 use crate::control::{self, Control, SystemClass};
 use crate::dialog::{self, Modal, Shape};
 use crate::input::{SWP_ZORDER, WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGING};
-use crate::input::api::WM_NCPAINT;
-use crate::retrieve::WM_PAINT;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::syscolor::{Color, system_color};
 use crate::wintext::title;
@@ -110,12 +108,26 @@ fn measured<T>(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, measure: impl FnOnce(&mu
 /// 篩型で絞らない: 切れ端はどの長さでも (測るだけ)
 fn lines_of(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, text: &[u8]) -> Result<(Vec<Glyph>, Vec<Line>), End> {
     measured(ctx, font, |ctx, dc| {
-        let glyphs = glyphs(ctx, dc, text)?;
-        let average = needs::text_cell(ctx, API, dc.0)?.1;
-        let tab = average.checked_mul(8).ok_or(state("タブの幅"))?;
-        let lines = core::wrap(&glyphs, tab).ok_or(unsupported(API, User32Case::ControlTextLargerThanControl))?;
+        let (glyphs, lines, _) = folded(ctx, dc, text)?;
         Ok((glyphs, lines))
     })
+}
+
+/// DC `dc` の書体で本文を折り返した、字の幅と行とタブの間隔。
+///
+/// # 契約
+/// - 拒む: 幅を測れない字、折り返せない本文
+/// - 後: [`core::wrap`] の行。タブの間隔は平均の幅の 8 倍 @test(sake::guests msgbox::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 幅を測る途中で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (測るだけ)
+fn folded(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<(Vec<Glyph>, Vec<Line>, i32), End> {
+    let glyphs = glyphs(ctx, dc, text)?;
+    let average = needs::text_cell(ctx, API, dc.0)?.1;
+    let tab = average.checked_mul(8).ok_or(state("タブの幅"))?;
+    let lines = core::wrap(&glyphs, tab).ok_or(unsupported(API, User32Case::ControlTextLargerThanControl))?;
+    Ok((glyphs, lines, tab))
 }
 
 /// ANSI の文字列の引数 `addr` を読む。
@@ -138,10 +150,7 @@ fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
         return Ok(None);
     }
     let refused = || unsupported(API, User32Case::DialogOwner);
-    let mut top = Hwnd(owner);
-    while let Some(Family::Child { parent, .. }) = ctx.dll().window(top.0).map(|window| window.family) {
-        top = parent;
-    }
+    let top = dialog::owner::top_of(ctx, Hwnd(owner));
     let window = ctx.dll().window(top.0).ok_or_else(refused)?;
     if window.thread != ctx.at().thread || window.style & family::WS_DISABLED != 0 {
         return Err(refused());
@@ -278,11 +287,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
     steps.push(tell(hwnd, WM_NCACTIVATE, Param::Value(u32::from(!behind)), Param::Value(0), Check::Nothing));
     steps.push(tell(hwnd, WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing));
     steps.push(Step::Focus(focus));
-    steps.push(tell(hwnd, WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing));
-    steps.push(tell(hwnd, crate::defproc::WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(hwnd)));
-    steps.push(Step::Send(Send::values(hwnd, WM_PAINT, 0, 0)));
-    steps.extend(children.iter().map(|child| Step::Send(Send::values(*child, WM_PAINT, 0, 0))));
-    steps.push(Step::Effect(Effect::Present(hwnd)));
+    steps.extend(dialog::painted(hwnd, &children, None));
     seq::run(ctx, thread, steps, Done::ModalBegin(hwnd))
 }
 
@@ -435,10 +440,7 @@ const WM_CTLCOLORSTATIC: u32 = 0x0138;
 pub(crate) fn paint_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, text: &[u8], brush: u32) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("本文の Static が無い"))?;
     let (width, height) = window.client().size();
-    let glyphs = glyphs(ctx, dc, text)?;
-    let average = needs::text_cell(ctx, API, dc.0)?.1;
-    let tab = average.checked_mul(8).ok_or(state("タブの幅"))?;
-    let lines = core::wrap(&glyphs, tab).ok_or(unsupported(API, User32Case::ControlTextLargerThanControl))?;
+    let (_, lines, tab) = folded(ctx, dc, text)?;
     // [`glyphs`] は CR LF の CR を捨てるので、描く字の並びからも捨てる。
     let letters: Vec<u8> = text.iter().enumerate().filter(|&(at, &byte)| !(byte == b'\r' && text.get(at.saturating_add(1)) == Some(&b'\n'))).map(|(_, &byte)| byte).collect();
     let mut ops = vec![Op::Brush(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) }, Hgdi(brush))];

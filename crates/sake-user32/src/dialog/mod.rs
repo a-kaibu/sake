@@ -29,6 +29,7 @@ pub(super) mod items;
 pub(crate) mod modal;
 mod end;
 mod show;
+pub(crate) use self::show::painted;
 mod units;
 pub use self::units::{centered, to_pixels};
 use sake::win::kernel32::codepage::ansi;
