@@ -268,6 +268,7 @@ mod saves {
         "7": "d3d9cube";
         "8": "xaudio2";
         "9": "npopen";
+        "611": "minimize";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。

@@ -279,3 +279,10 @@ _wsplitpath
 _wsplitpath_s
 _wmakepath
 _wmakepath_s
+getenv_s
+_wgetenv
+_wgetenv_s
+_putenv
+_putenv_s
+_wputenv
+_wputenv_s

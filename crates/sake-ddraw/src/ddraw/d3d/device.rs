@@ -1,5 +1,6 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
+use sake_raster::fixed3d::mat_mul;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Index, Number, ValueType};
@@ -9,7 +10,7 @@ use super::super::refs::{draw_version, drop_ref, lend, new_object, owned, retain
 use super::super::transfer::load as load_surface;
 use super::super::tables::{GUID_HAL, GUID_MMX, GUID_NULL, GUID_REF, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS, state_default};
 use super::super::{Device7 as Device7State, Kind, Rasterizer, Surface};
-use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut, d3d7_owner, device7, device7_mut, mat_mul, measured7};
+use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut, d3d7_owner, device7, device7_mut, measured7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;

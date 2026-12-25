@@ -13,8 +13,8 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::{DEFAULT_LIGHT, LIGHT, LIGHT_ON, is_transform};
-use sake_ddraw::ddraw::d3d::mat_mul;
+use sake_d3d9_core::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON, is_transform};
+use sake_raster::fixed3d::mat_mul;
 
 /// 切り取りの面の数 (実機が受けた番号)。
 const PLANES: u32 = 7;

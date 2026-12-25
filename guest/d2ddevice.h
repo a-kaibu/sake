@@ -13,6 +13,12 @@ IMPORT DWORD WINAPI D2D1CreateDevice(void *dxgi, const DWORD *properties, void *
 /* ID2D1Factory1::CreateDevice の番号。 */
 #define FACTORY1_CREATE_DEVICE 17
 
+/* ID3D11Device::CreateTexture2D と、ID2D1Bitmap1::GetOptions・GetSurface の番号。 */
+#define D3D_CREATE_TEXTURE_2D 5
+#define BITMAP1_GET_OPTIONS 12
+#define BITMAP1_GET_SURFACE 13
+
+static const DWORD iid_dxgi_surface[4] = {0xCAFCB56Cu, 0x48896AC3u, 0x239E47BFu, 0xEC60D2BBu};
 static const DWORD iid_dxgi_device[4] = {0x54EC77FAu, 0x44E61377u, 0xFD88328Cu, 0x4CC8445Fu};
 
 static void *d3d, *immediate, *dxgi;
@@ -113,6 +119,54 @@ static inline void *device_new(void) {
     void *made = NULL;
     SLOT(CALL2, factory, FACTORY1_CREATE_DEVICE)(factory, (DWORD)dxgi, (DWORD)&made);
     return made;
+}
+
+/* 形式 `format`、使い方 `usage`、結び付け `bind`、CPU の読み書き `cpu` のテクスチャ。 */
+static inline void *texture_new(DWORD width, DWORD height, DWORD format, DWORD usage, DWORD bind, DWORD cpu) {
+    DWORD desc[11];
+    void *made = NULL;
+    desc[0] = width;
+    desc[1] = height;
+    desc[2] = 1;
+    desc[3] = 1;
+    desc[4] = format;
+    desc[5] = 1;
+    desc[6] = 0;
+    desc[7] = usage;
+    desc[8] = bind;
+    desc[9] = cpu;
+    desc[10] = 0;
+    if (SLOT(CALL3, d3d, D3D_CREATE_TEXTURE_2D)(d3d, (DWORD)desc, 0, (DWORD)&made) != 0) {
+        put("texture: failed\r\n");
+    }
+    return made;
+}
+
+static inline void *surface_of(void *texture) {
+    void *made = NULL;
+    SLOT(CALL2, texture, D3D9_QUERY_INTERFACE)(texture, (DWORD)iid_dxgi_surface, (DWORD)&made);
+    return made;
+}
+
+static inline void bitmap_state(const char *name, void *bitmap) {
+    DWORD got[4];
+    put(name);
+    put("\r\n");
+    structure("  size", bitmap, BITMAP_GET_SIZE, 2);
+    structure("  pixels", bitmap, BITMAP_GET_PIXEL_SIZE, 2);
+    structure("  format", bitmap, BITMAP_GET_PIXEL_FORMAT, 2);
+    fill(got, 4);
+    SLOT(CALL2, bitmap, BITMAP_GET_DPI)(bitmap, (DWORD)&got[0], (DWORD)&got[1]);
+    words("  dpi", got, 3);
+    line("  options", SLOT(CALL0, bitmap, BITMAP1_GET_OPTIONS)(bitmap));
+}
+
+/* 面から作るビットマップの答え。properties は D2D1_BITMAP_PROPERTIES1。 */
+static inline void *shared(const char *name, void *context, void *surface, const DWORD *properties) {
+    void *made = UNTOUCHED;
+    DWORD hr = SLOT(CALL3, context, CONTEXT_CREATE_BITMAP_FROM_DXGI_SURFACE)(context, (DWORD)surface, (DWORD)properties, (DWORD)&made);
+    made_line(name, hr, &made);
+    return hr == 0 ? made : NULL;
 }
 
 #endif

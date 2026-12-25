@@ -1,4 +1,5 @@
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
+kernel32	AddVectoredExceptionHandler	-	1
 kernel32	AreFileApisANSI	-	-
 kernel32	CloseHandle	-	-
 kernel32	CompareFileTime	-	-
@@ -93,6 +94,7 @@ kernel32	QueryPerformanceCounter	-	-
 kernel32	ReadConsoleW	-	-
 kernel32	ReadFile	-	4
 kernel32	RemoveDirectoryW	-	-
+kernel32	RemoveVectoredExceptionHandler	-	-
 kernel32	ResetEvent	-	-
 kernel32	ResumeThread	-	-
 kernel32	SetConsoleCtrlHandler	-	0

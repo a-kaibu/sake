@@ -244,6 +244,16 @@ pub enum Effect {
     /// 元に戻したものにし、最小化する前の長方形を移す先にする ([`crate::iconic::unpark`])。
     #[save(42)]
     Unpark(#[save(1)] Hwnd),
+    /// 大きさを変えずに動かした見える子の、親の変わった所を描き直しの要るものにする ([`crate::exposure::slid`])。
+    #[save(43)]
+    Slid {
+        /// 子。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// 動かす前の長方形。
+        #[save(2)]
+        old: crate::Rect,
+    },
 }
 
 impl Effect {

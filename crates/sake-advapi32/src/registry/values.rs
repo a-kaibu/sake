@@ -1,12 +1,12 @@
 //! レジストリの値の関数 (advapi32 の `RegQueryValueExA`・`RegQueryValueExW`・`RegSetValueExA`・`RegSetValueExW`・`RegEnumValueA`・
 //! `RegDeleteValueA`)。規則は [`super`] の頭にある。
 
-use super::answers::{Answer, Delivery, Listing, answer_of, delivery, value_listing};
-use super::tree::{Data, Known, Node, TextKind, Value};
-use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, NO_MORE_ITEMS, Opened, SUCCESS, known_key, ansi_name, len32, put, put_bytes, read_arg, read_name, readable_key, resolve};
+use super::answers::{Answer, Delivery, answer_of, delivery};
+use super::tree::{Data, TextKind, Value, folded};
+use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, Opened, SUCCESS, known_key, len32, put, put_bytes, read_arg, read_name, resolve};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::args::{Hkey, Index, Reserved, ValueType};
+use sake::win::args::{Hkey, Reserved, ValueType};
 use sake::win::abi::{self, Guest};
 use crate::Advapi32;
 use sake::win::api::{Api, api, unsupported};
@@ -16,8 +16,7 @@ use sake::win::kernel32::folders::Chars;
 use sake::win::{Reply, state};
 
 /// レジストリの値の関数。
-pub static APIS: [Api; 7] = [
-    api!(Advapi32, "RegEnumValueA", reg_enum_value_a),
+pub static APIS: [Api; 6] = [
     api!(Advapi32, "RegQueryValueExA", reg_query_value_ex_a),
     api!(Advapi32, "RegQueryValueExW", reg_query_value_ex_w),
     api!(Advapi32, "RegSetValueExA", reg_set_value_ex_a),
@@ -37,6 +36,24 @@ pub(super) const REG_DWORD: u32 = 4;
 
 /// 値を読む (RegQueryValueExA と RegQueryValueExW)。
 ///
+/// 名前の値を `data` にする。無ければ足す。
+pub(super) fn store(values: &mut Vec<Value>, name: Vec<u16>, data: Data) {
+    let wanted = folded(&name);
+    match values.iter_mut().find(|value| folded(&value.name) == wanted) {
+        Some(value) => value.data = data,
+        None => values.push(Value { name, data }),
+    }
+}
+
+/// 中身の受け取り先 `data` へ書く。`under` は大きさ `capacity` の入れ物に入るときだけ、`bytes` の下に残る。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va, u32, Option<Vec<u8>>, &[u8]) -> Result<(), End>)]
+pub(super) fn put_contents(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, data: Va, capacity: u32, under: Option<Vec<u8>>, bytes: &[u8]) -> Result<(), End> {
+    if let Some(under) = under.filter(|under| len32(under.len()).is_ok_and(|len| len <= capacity)) {
+        put_bytes(ctx, api, data, &under)?;
+    }
+    put_bytes(ctx, api, data, bytes)
+}
+
 /// # 契約
 /// - 拒む: reserved、大きさの無い受け取り先、[`resolve`] の拒むハンドル、値の全てを知らない (Windows の持つ) キーの測っていない値、KEY_QUERY_VALUE の無いハンドル、[`answer_of`] の拒む値、読めない・書けない引数なら `End`
 /// - 後: 無い値は `*type` を 0 にして (受け取り先が NULL なら `*size` も 0 にして) ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 ([`Answer::under`] が入れ物に入るならその上に) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
@@ -85,10 +102,7 @@ fn query_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         }
         Delivery::Contents => {}
     }
-    if let Some(under) = under.filter(|under| len32(under.len()).is_ok_and(|len| len <= capacity)) {
-        put_bytes(ctx, api, data, &under)?;
-    }
-    put_bytes(ctx, api, data, &bytes)?;
+    put_contents(ctx, api, data, capacity, under, &bytes)?;
     put(ctx, api, size, needed)?;
     Ok(Reply::Return(SUCCESS))
 }
@@ -137,11 +151,11 @@ fn wide_text(api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
 /// 書く値の中身。
 fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
     match kind {
-        REG_SZ => match chars {
+        REG_SZ | REG_EXPAND_SZ => match chars {
             Chars::Ansi => ansi_text(api, &bytes),
             Chars::Wide => wide_text(api, &bytes),
         }
-        .map(|units| Data::Text(TextKind::Plain, units)),
+        .map(|units| Data::Text(if kind == REG_SZ { TextKind::Plain } else { TextKind::Expand }, units)),
         REG_DWORD if bytes.len() != 4 => Err(unsupported(api, Advapi32Case::RegDwordNotFourBytes)),
         REG_DWORD | REG_BINARY => Ok(Data::Bytes(kind, bytes)),
         _ => Err(unsupported(api, Advapi32Case::OtherValueType)),
@@ -150,14 +164,21 @@ fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Resu
 
 /// 値を書く (RegSetValueExA と RegSetValueExW)。
 ///
-/// 値を書き換えるキー。キーでないハンドルと KEY_SET_VALUE の無いハンドルは、内側の `Err` に答えを持つ。
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hkey) -> Result<Result<&mut Node, u32>, End>)]
-fn writable<'c>(ctx: &'c mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey) -> Result<Result<&'c mut Node, u32>, End> {
-    let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Err(INVALID_HANDLE)) };
+/// キーの値を `change` で書き換える。キーでないハンドルと KEY_SET_VALUE の無いハンドルは書き換えない。`change` の答えが
+/// 成功なら、キーを今の時刻に書いたことにする。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hkey, _) -> Result<Reply, End>)]
+fn change_values(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey, change: impl FnOnce(&mut Vec<Value>) -> u32) -> Result<Reply, End> {
+    let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if !rights.set() {
-        return Ok(Err(ACCESS_DENIED));
+        return Ok(Reply::Return(ACCESS_DENIED));
     }
-    Ok(Ok(ctx.dll_mut().registry.node_mut(id).ok_or(state("レジストリのキー"))?))
+    let now = ctx.env().host.wall().utc;
+    let registry = &mut ctx.dll_mut().registry;
+    let answer = change(&mut registry.node_mut(id).ok_or(state("レジストリのキー"))?.values);
+    if answer == SUCCESS {
+        registry.touch(id, now);
+    }
+    Ok(Reply::Return(answer))
 }
 
 /// # 契約
@@ -175,19 +196,10 @@ fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     let name = read_name(ctx, api, chars, name)?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), data, usize::try_from(size.0).map_err(|_| state("値の長さ"))?).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(api, chars, kind.0, bytes)?;
-    let node = match writable(ctx, api, key)? {
-        Ok(node) => node,
-        Err(refused) => return Ok(Reply::Return(refused)),
-    };
-    match node.value_index(&name) {
-        Some(index) => {
-            if let Some(value) = node.values.get_mut(index) {
-                value.data = stored;
-            }
-        }
-        None => node.values.push(Value { name, data: stored }),
-    }
-    Ok(Reply::Return(SUCCESS))
+    change_values(ctx, api, key, |values| {
+        store(values, name, stored);
+        SUCCESS
+    })
 }
 
 /// # 契約
@@ -214,66 +226,16 @@ fn reg_set_value_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserved
     store_value(ctx, "RegSetValueExW", Chars::Wide, args)
 }
 
-/// # 契約
-/// - 拒む: reserved、[`readable_key`] の拒むキー、KEY_QUERY_VALUE の無いハンドル、並びを測っていない (ゲストの作った) 値のあるキー、名前か中身の入らない入れ物、ASCII でない文字列の値、読めない・書けない引数なら `End`
-/// - 後: 値が無いか番号が値の数以上なら ERROR_NO_MORE_ITEMS で何も書かない (guest/regopen.golden の d3d.values_end)。あれば名前と 0、`*len` に名前の長さ、種類、中身 (RegQueryValueExA と同じ) とその大きさを書いて 0。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests regopen::the_default_host_matches_windows) @test(sake::guests wincurver::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Index, Va, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
-fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, kind, data, size): (Hkey, Index, Va, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "RegEnumValueA";
-    if reserved.0 != 0 {
-        return Err(unsupported(API, Advapi32Case::Reserved));
-    }
-    let Some(Opened { id, rights }) = readable_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    if !rights.query() {
-        return Err(unsupported(API, Advapi32Case::UnmeasuredKeyRights));
-    }
-    let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
-    let ordered = node.known == Known::Values;
-    match value_listing(len32(node.values.len())?, index.0, ordered) {
-        Listing::Value => {}
-        Listing::End => return Ok(Reply::Return(NO_MORE_ITEMS)),
-        Listing::Unordered => return Err(unsupported(API, Advapi32Case::UnmeasuredValueOrder)),
-    }
-    let value = node.values.get(usize::try_from(index.0).map_err(|_| state("値の番号"))?).ok_or(state("値の番号"))?;
-    let Answer { kind: type_code, bytes, under } = answer_of(API, Chars::Ansi, &value.data)?;
-    let mut text = ansi_name(API, &value.name)?;
-    let length = len32(text.len())?;
-    text.push(0);
-    if name.get() == 0 || len.get() == 0 || data.get() == 0 || size.get() == 0 {
-        return Err(unsupported(API, Advapi32Case::EnumValueReceivers));
-    }
-    let needed = len32(under.as_ref().map_or(bytes.len(), Vec::len))?;
-    if read_arg(ctx, API, len)? <= length || read_arg(ctx, API, size)? < needed {
-        return Err(unsupported(API, Advapi32Case::EnumValueReceivers));
-    }
-    put_bytes(ctx, API, name, &text)?;
-    put(ctx, API, len, length)?;
-    put(ctx, API, kind, type_code)?;
-    if let Some(under) = under {
-        put_bytes(ctx, API, data, &under)?;
-    }
-    put_bytes(ctx, API, data, &bytes)?;
-    put(ctx, API, size, len32(bytes.len())?)?;
-    Ok(Reply::Return(SUCCESS))
-}
-
 /// RegDeleteValueA と RegDeleteValueW。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va)) -> Result<Reply, End>)]
 fn delete_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name): (Hkey, Va)) -> Result<Reply, End> {
     let name = read_name(ctx, api, chars, name)?;
-    let node = match writable(ctx, api, key)? {
-        Ok(node) => node,
-        Err(refused) => return Ok(Reply::Return(refused)),
-    };
-    let Some(index) = node.value_index(&name) else {
-        return Ok(Reply::Return(FILE_NOT_FOUND));
-    };
-    node.values.remove(index);
-    Ok(Reply::Return(SUCCESS))
+    change_values(ctx, api, key, |values| {
+        let wanted = folded(&name);
+        let Some(index) = values.iter().position(|value| folded(&value.name) == wanted) else { return FILE_NOT_FOUND };
+        values.remove(index);
+        SUCCESS
+    })
 }
 
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va)) -> Result<Reply, End>)]
