@@ -3,7 +3,7 @@
 use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
-use super::leaf::{Departure, Leave, Loans};
+use super::leaf::{Departing, Departure, Loans};
 use crate::win::word::Word;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 
@@ -216,28 +216,28 @@ impl Windows {
     pub(crate) fn notify(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, (reason, next, after): (TlsReason, u32, After)) -> Result<Reply, End> {
         // 片付けのある葉の DLL はゲストの DLL より先に初期化しているので、ゲストの DLL の後、実行ファイルの TLS の関数の前に片付ける。
         if let (TlsReason::ProcessDetach, After::Exit(code)) = (reason, after)
-            && let Some(leave) = self.departing(loans)?
+            && let Some(departing) = self.departing(loans)?
         {
             let notices = self.notices(env, reason)?;
             let upcoming = usize::try_from(next).ok().and_then(|at| notices.get(at));
             if upcoming.is_none_or(|(_, base, _)| *base == self.core.image_base) {
-                return leave(loans, (self, env), super::api::At { thread, eip: 0 }, Departure::new(next, code));
+                return (departing.leave)(loans, (self, env), super::api::At { thread, eip: 0 }, Departure::new(next, code));
             }
         }
         self.notify_on(env, thread, (reason, next, after))
     }
 
-    /// プロセスの終わりに片付けるものを持つ葉の DLL の、片付ける関数。
+    /// プロセスの終わりに片付けるものを持つ葉の DLL の、片付けの関数。
     ///
     /// # 契約
     /// - 拒む: 組み立てる側が状態を持たない葉の DLL なら `End`
     /// - 後: [`super::leaf::Departing::keeps`] が真の葉の DLL の関数。無ければ `None` @test(sake::guests acmuser::the_default_host_matches_windows)
     /// - 変える: loans
     /// - 失敗: 変えうる loans — 状態を借りるだけで、中身は変えない
-    fn departing(&self, loans: &mut Loans<'_>) -> Result<Option<Leave>, End> {
-        for departing in self.core.leaves.hooks().filter_map(|hooks| hooks.departing) {
+    fn departing(&self, loans: &mut Loans<'_>) -> Result<Option<&'static Departing>, End> {
+        for departing in self.core.leaves.hooks().filter_map(|hooks| hooks.departing.as_ref()) {
             if (departing.keeps)(loans, self.core.process)? {
-                return Ok(Some(departing.leave));
+                return Ok(Some(departing));
             }
         }
         Ok(None)

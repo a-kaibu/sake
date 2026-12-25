@@ -21,7 +21,7 @@ use crate::win::ctx::Capacity;
 use crate::win::args::{Reserved};
 use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::{Chars, Named, read_name};
 use crate::win::ctx::Ctx;
@@ -161,7 +161,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, found: Target, quer
         Target::Raise(reply) => return Ok(reply),
         Target::Reading(io, file) => {
             ctx.dll_mut().reads.insert(io, VersionRead { api, query });
-            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::VersionInfo, answer: None }));
+            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Version), answer: None }));
         }
     };
     let Answered { value, error } = answer(ctx, api, info, query)?;

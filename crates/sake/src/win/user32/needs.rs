@@ -469,16 +469,6 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
     win.shared.gdi32.keep_deleted(font);
 }
 
-/// ウィンドウ `hwnd` の IME の入力文脈を imm32 の ImmAssociateContext で外したか。
-///
-/// # 契約
-/// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
-    ctx.view().shared.imm32.detached(hwnd)
-}
-
 /// 流れ `stream` の、位置から終わりまでのバイト (ole32 の流れの表)。
 ///
 /// # 契約

@@ -170,7 +170,7 @@ fn replace(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, before: Status, after: St
 /// 篩型で絞らない: 入力文脈の番号と知らせはどの値でも (比べて送るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, u32, [Option<u32>; 3]) -> Result<Reply, End>)]
 fn tell(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, notices: [Option<u32>; 3]) -> Result<Reply, End> {
-    let focus = needs::focus(ctx).filter(|focus| ctx.dll().associations.get(focus).is_none_or(|own| *own == context));
+    let focus = needs::focus(ctx).filter(|focus| needs::association(ctx, *focus).is_none_or(|own| own == context));
     match focus {
         Some(focus) if notices != [None; 3] => needs::notify(ctx, focus, notices),
         Some(_) | None => ctx.fail(WinError::SUCCESS, TRUE),

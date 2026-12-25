@@ -335,7 +335,6 @@ impl Windows {
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
-                Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -508,10 +507,6 @@ impl Windows {
                 self.own.winmm.movies.forget_read(io);
                 true
             }
-            Whole::VersionInfo => {
-                self.shared.version.reads.remove(&io);
-                true
-            }
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true
@@ -584,10 +579,9 @@ impl Windows {
         self.release_host(loans, env);
         self.core.records.clear();
         self.own.kernel32.allocations.clear();
-        // ファイルのフォントの登録と版の情報の問い合わせと、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
+        // ファイルのフォントの登録と、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
             self.shared.gdi32.font_reads.remove(io);
-            self.shared.version.reads.remove(io);
             self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();

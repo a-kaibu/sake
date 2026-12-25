@@ -2,13 +2,13 @@
 
 pub mod cases;
 mod needs;
-pub(super) mod session;
+mod session;
 
 use std::collections::BTreeMap;
 
 use crate::win::user32::Hwnd;
 
-/// wtsapi32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
+/// wtsapi32 の状態。
 #[derive(Debug, Default)]
 pub struct Wtsapi32 {
     /// セッションの通知を受けるウィンドウの登録。登録の無いウィンドウは入れない。ハンドルは使い回さないので、壊した
@@ -16,8 +16,10 @@ pub struct Wtsapi32 {
     registered: BTreeMap<Hwnd, session::Registration>,
 }
 
+crate::win::leaf::leaf!(Wtsapi32, Wtsapi32);
+
 /// この DLL の関数の表。win/wtsapi32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &session::APIS,
 ];
 

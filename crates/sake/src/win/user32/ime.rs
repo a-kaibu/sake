@@ -172,3 +172,17 @@ pub(in crate::win) fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices:
     steps.push(Step::Succeed);
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
+
+impl User {
+    /// ウィンドウ `hwnd` の入力文脈を ImmAssociateContext(ウィンドウ, NULL) で外したか (WM_IME_SETCONTEXT の既定の処理は、外したウィンドウには
+    /// WM_IME_NOTIFY を送らない。Windows 実機 guest/showpopcap.golden)。
+    ///
+    /// # 契約
+    /// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[must_use]
+    pub(super) fn ime_detached(&self, hwnd: Hwnd) -> bool {
+        self.ime_contexts.get(&hwnd) == Some(&0)
+    }
+}

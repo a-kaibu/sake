@@ -154,7 +154,7 @@ impl Departure {
 }
 
 /// 終わるプロセスの片付けを始める関数。
-pub(in crate::win) type Leave = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, Departure) -> Result<Reply, End>;
+type Leave = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, Departure) -> Result<Reply, End>;
 
 /// 終わるプロセスで、ゲストの手続きを呼んで片付ける葉の DLL の関数。
 #[derive(Clone, Copy, Debug)]

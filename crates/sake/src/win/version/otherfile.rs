@@ -1,15 +1,13 @@
-//! 実行ファイル自身でないファイルの版の情報: ファイルの全体を読み ([`Whole::VersionInfo`](crate::win::Whole::VersionInfo))、
+//! 実行ファイル自身でないファイルの版の情報: ファイルの全体を読み ([`crate::win::Whole::Leaf`])、
 //! PE の資源から版の情報を取り出して答える。Windows 実機 (guest/verother.golden) で測った。
-
-use kome::{IoId, IoOutcome};
 
 use crate::end::End;
 use crate::pe;
-use crate::svc::files::FileKey;
 use crate::win::api::unsupported;
 use crate::win::cases::VersionCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::leaf::Finished;
 use crate::win::{Answered, state};
 
 use super::Version;
@@ -32,8 +30,8 @@ pub(super) const NO_RESOURCES: WinError = WinError::RESOURCE_TYPE_NOT_FOUND;
 /// - 順序: 答えてからファイルを閉じる
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Version>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
-pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Version>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
+#[flux_rs::spec(fn(&mut Ctx<Version>, Finished) -> Result<Answered, End>)]
+pub(super) fn settled(ctx: &mut Ctx<'_, '_, Version>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let read = ctx.dll_mut().reads.remove(&io).ok_or(state("登録の無い版の情報の読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("版の情報を読んでいるファイルが表に無い"))?;
     let Some(bytes) = crate::win::kernel32::file::whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, VersionCase::UnopenableFile)) };

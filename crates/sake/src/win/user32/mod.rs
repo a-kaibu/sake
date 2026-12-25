@@ -376,6 +376,8 @@ pub struct User {
     pub carets: caret::Carets,
     /// スレッドごとの IME の状態。
     pub ime: ime::Switches,
+    /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
+    pub ime_contexts: BTreeMap<Hwnd, u32>,
     /// メニュー。
     pub menus: menu::Menus,
     /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。

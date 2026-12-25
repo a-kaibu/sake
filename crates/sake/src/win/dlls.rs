@@ -124,14 +124,8 @@ dlls! {
         Advapi32 = "advapi32", advapi32: advapi32::Advapi32;
         /// GDI。
         Gdi32 = "gdi32", gdi32: gdi32::Gdi;
-        /// IME の入力文脈。
-        Imm32 = "imm32", imm32: imm32::Imm32;
         /// ウィンドウ・メッセージ・入力・資源。
         User32 = "user32", user32: user32::User;
-        /// ファイルの版の情報。
-        Version = "version", version: version::Version;
-        /// 端末のセッション。
-        Wtsapi32 = "wtsapi32", wtsapi32: wtsapi32::Wtsapi32;
     }
     leaf {
         /// アプリのモデル (kernel.appcore)。
@@ -146,6 +140,8 @@ dlls! {
         Crypt32 = "crypt32";
         /// Direct2D。
         D2d1 = "d2d1";
+        /// Direct3D 11。
+        D3d11 = "d3d11";
         /// Direct3D 12。
         D3d12 = "d3d12";
         /// d3d8.dll。
@@ -158,6 +154,8 @@ dlls! {
         D3dx9 = "d3dx9_35";
         /// DirectDraw と Direct3D 7。
         Ddraw = "ddraw";
+        /// DirectInput の 7 までの版。
+        Dinput = "dinput";
         /// DirectInput 8。
         Dinput8 = "dinput8";
         /// DNS の名前。
@@ -168,10 +166,14 @@ dlls! {
         Dwrite = "dwrite";
         /// 画面のアダプタと、画面へ出す鎖。
         Dxgi = "dxgi";
+        /// GDI+。
+        Gdiplus = "gdiplus";
         /// 人が触る装置。
         Hid = "hid";
         /// 実行ファイルの像の検査和。
         Imagehlp = "imagehlp";
+        /// IME の入力文脈。
+        Imm32 = "imm32";
         /// ネットワークの資源。
         Mpr = "mpr";
         /// 音の圧縮の管理。
@@ -200,27 +202,25 @@ dlls! {
         Usp10 = "usp10";
         /// 視覚のテーマ。
         Uxtheme = "uxtheme";
+        /// ファイルの版の情報。
+        Version = "version";
         /// 画像の読み書きと変換 (WIC)。
         Windowscodecs = "windowscodecs";
         /// HTTP。
         Winhttp = "winhttp";
+        /// 端末のセッション。
+        Wtsapi32 = "wtsapi32";
         /// X3DAudio 1.7。
         X3daudio1_7 = "x3daudio1_7";
-        /// XInput 1.4。
-        Xinput1_4 = "xinput1_4";
-        /// Direct3D 11。
-        D3d11 = "d3d11";
-        /// DirectInput の 7 までの版。
-        Dinput = "dinput";
         /// XAudio2 2.8。
         Xaudio2_8 = "xaudio2_8";
         /// XAudio2 2.9。
         Xaudio2_9 = "xaudio2_9";
         /// XInput 1.3。
         Xinput1_3 = "xinput1_3";
+        /// XInput 1.4。
+        Xinput1_4 = "xinput1_4";
         /// XInput 9.1.0。
         Xinput9_1_0 = "xinput9_1_0";
-        /// GDI+。
-        Gdiplus = "gdiplus";
     }
 }

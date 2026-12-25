@@ -15,6 +15,7 @@ use sake::win::leaf::{Leaf, Leaves, Lender, Shelf};
 macro_rules! leaves {
     (
         own { $($own:ident = $own_at:ident: $($own_in:ident)::+;)* }
+        shared { $($shared:ident = $shared_at:ident: $($shared_in:ident)::+;)* }
         borrowing { $($other:ident = $($other_in:ident)::+;)* }
     ) => {
         /// プロセスごとに持つ状態。
@@ -23,14 +24,21 @@ macro_rules! leaves {
             $($own_at: $($own_in)::+::State,)*
         }
 
+        /// 全てのプロセスで一つの状態。
+        #[derive(Debug, Default)]
+        struct Shared {
+            $($shared_at: $($shared_in)::+::State,)*
+        }
+
         /// 全ての葉の DLL の状態。
         #[derive(Debug, Default)]
         pub struct All {
             own: BTreeMap<ProcessId, Own>,
+            shared: Shared,
         }
 
         impl Leaves for All {
-            const ALL: &'static [&'static Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
+            const ALL: &'static [&'static Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
             const BUILD: &'static str = crate::trace::BUILD;
         }
 
@@ -38,6 +46,7 @@ macro_rules! leaves {
             fn lend(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
                 match dll {
                     $(Dll::$own => Some(&mut self.own.entry(process).or_default().$own_at),)*
+                    $(Dll::$shared => Some(&mut self.shared.$shared_at),)*
                     _ => None,
                 }
             }
@@ -49,6 +58,11 @@ macro_rules! leaves {
                     one = Some(&mut own.$own_at);
                 } else if second == Dll::$own {
                     two = Some(&mut own.$own_at);
+                })*
+                $(if first == Dll::$shared {
+                    one = Some(&mut self.shared.$shared_at);
+                } else if second == Dll::$shared {
+                    two = Some(&mut self.shared.$shared_at);
                 })*
                 one.zip(two)
             }
@@ -95,10 +109,15 @@ leaves! {
         Usp10 = usp10: sake_display::usp10;
         Uxtheme = uxtheme: sake_display::uxtheme;
         Shlwapi = shlwapi: sake_shlwapi;
+        Version = version: sake::win::version;
         Windowscodecs = windowscodecs: sake_windowscodecs;
         Winhttp = winhttp: sake::win::winhttp;
         X3daudio1_7 = x3daudio1_7: sake::win::x3daudio1_7;
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
+    }
+    shared {
+        Imm32 = imm32: sake::win::imm32;
+        Wtsapi32 = wtsapi32: sake::win::wtsapi32;
     }
     borrowing {
         Sakequartz = sake_quartz::host;
