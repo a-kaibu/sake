@@ -181,6 +181,48 @@ fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, st
     }
 }
 
+/// 番地 `base` から並んだ `count` 個の 16 ビットの数。
+///
+/// # 契約
+/// - 拒む: 触れられない番地があれば access violation の答え
+/// - 後: 並びの順の数 @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32) -> Result<Result<Vec<u16>, Reply>, End>)]
+fn shorts(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Vec<u16>, Reply>, End> {
+    let mut read = Vec::new();
+    for at in 0..count {
+        match ctx.read_or_raise::<u16>(Va::new(base.wrapping_add(at.wrapping_mul(2))))? {
+            Ok(value) => read.push(value),
+            Err(raised) => return Ok(Err(raised)),
+        }
+    }
+    Ok(Ok(read))
+}
+
+/// 番地 `base` から並んだ `count` 語。
+///
+/// # 契約
+/// - 拒む: 触れられない番地があれば access violation の答え
+/// - 後: 並びの順の語 @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32) -> Result<Result<Vec<u32>, Reply>, End>)]
+fn words(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Vec<u32>, Reply>, End> {
+    let mut read = Vec::new();
+    for at in 0..count {
+        match ctx.read_or_raise::<u32>(Va::new(base.wrapping_add(at.wrapping_mul(4))))? {
+            Ok(value) => read.push(value),
+            Err(raised) => return Ok(Err(raised)),
+        }
+    }
+    Ok(Ok(read))
+}
+
 /// ID2D1RenderTarget::DrawGlyphRun。
 ///
 /// # 契約
@@ -203,27 +245,20 @@ pub(super) fn draw_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, brus
     if sideways != 0 || count > MOST_GLYPHS || face == 0 {
         return Err(unmeasured());
     }
-    let mut glyphs = Vec::new();
-    let mut spaced = (advances != 0).then(Vec::new);
-    let mut moved = (offsets != 0).then(Vec::new);
-    for at in 0..count {
-        match ctx.read_or_raise::<u16>(Va::new(indices.wrapping_add(at.wrapping_mul(2))))? {
-            Ok(glyph) => glyphs.push(glyph),
-            Err(raised) => return Ok(raised),
-        }
-        if let Some(spaced) = &mut spaced {
-            match ctx.read_or_raise::<u32>(Va::new(advances.wrapping_add(at.wrapping_mul(4))))? {
-                Ok(advance) => spaced.push(Real::from_bits(advance)),
-                Err(raised) => return Ok(raised),
-            }
-        }
-        if let Some(moved) = &mut moved {
-            match ctx.read_or_raise::<[u32; 2]>(Va::new(offsets.wrapping_add(at.wrapping_mul(8))))? {
-                Ok(offset) => moved.push(reals(offset)),
-                Err(raised) => return Ok(raised),
-            }
-        }
-    }
+    let glyphs = match shorts(ctx, indices, count)? {
+        Ok(glyphs) => glyphs,
+        Err(raised) => return Ok(raised),
+    };
+    let spaced = match (advances != 0).then(|| words(ctx, advances, count)).transpose()? {
+        Some(Err(raised)) => return Ok(raised),
+        Some(Ok(words)) => Some(words.into_iter().map(Real::from_bits).collect()),
+        None => None,
+    };
+    let moved = match (offsets != 0).then(|| words(ctx, offsets, count.wrapping_mul(2))).transpose()? {
+        Some(Err(raised)) => return Ok(raised),
+        Some(Ok(words)) => Some(words.as_chunks::<2>().0.iter().map(|offset| reals(*offset)).collect()),
+        None => None,
+    };
     let run = Run { target: this.0, brush: brush.0, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: level % 2 == 1, measuring: measuring.0 };
     asked(ctx, run.face, GET_SIMULATIONS, Vec::new(), Step::Simulated(run))
 }
