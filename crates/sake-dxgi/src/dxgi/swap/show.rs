@@ -4,6 +4,7 @@
 //! 変わらない。文脈に結び付いただけの見え方は外れる。
 
 use sake::win::args::{Bool32, ComObject, DxgiFormat, Flags, Number, Span};
+use super::spec::MODE_SWITCH;
 use super::{DISPLAY, answer, back, order};
 use sake::end::End;
 use sake::guest::Va;
@@ -29,8 +30,6 @@ use sake::win::state;
 const TEST: u32 = 1;
 /// 待つ垂直の帰線の数の上限。
 const MOST_INTERVAL: u32 = 4;
-/// DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH。
-pub(super) const MODE_SWITCH: u32 = 2;
 
 /// IDXGISwapChain::Present。
 ///
@@ -129,7 +128,7 @@ pub(in crate::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count,
     if count.0 != 0 {
         desc[7] = count.0;
     }
-    let new = match back(ctx.dll_mut(), API, id, size, desc[2])? {
+    let new = match back(ctx.dll_mut(), API, id, &desc)? {
         Ok(new) => new,
         Err(code) => return Ok(Reply::Return(code)),
     };

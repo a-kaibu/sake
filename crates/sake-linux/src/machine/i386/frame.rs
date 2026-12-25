@@ -196,7 +196,7 @@ pub(super) fn body(shape: Shape, frame: u32, written: Frame) -> Vec<(u32, Vec<u8
             let (info_at, context_at) = shape.info_and_context(frame);
             let mut out = bytes(&[written.restorer, written.number.into(), info_at, context_at]);
             out.extend(info(written.number, written.cause));
-            out.extend(bytes(&[0, 0, low32(written.stack.start()), written.stack.flags(), low32(written.stack.size())]));
+            out.extend(bytes(&[0, 0, low32(written.stack.start), written.stack.flags, low32(written.stack.size)]));
             out.extend(bytes(&written.context));
             out.extend(bytes(&[low, high]));
             // mov $173, %eax; int $0x80 (戻る命令の目印)

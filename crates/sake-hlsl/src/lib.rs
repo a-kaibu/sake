@@ -61,6 +61,8 @@ pub enum Refusal {
     GroupShared,
     /// レジスタか容器の大きさの上限を超えるソースの翻訳
     ManyRegisters,
+    /// 32 ビットに収まらない番号を、意味の名前かレジスタに付けたソースの翻訳
+    LargeNumber,
     /// 倍精度の小数か、精度の下限だけを決めた数を使うソースの翻訳
     SmallOrLargeNumber,
     /// 根の署名を書いたソースの翻訳
