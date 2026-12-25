@@ -38,12 +38,13 @@ proptest! {
         let (rows, line) = shape.box_rows(part).unwrap();
         let (side, bytes) = shape.cell();
         let (pitch, slice) = (shape.row_bytes().unwrap(), shape.slice_bytes().unwrap());
-        let touched: Vec<u32> = rows.iter().flat_map(|start| *start..start + line).collect();
+        let touched: Vec<u32> = rows.iter().flat_map(|start| *start..start.saturating_add(line)).collect();
         let wanted: Vec<u32> = (0..shape.total_bytes().unwrap())
             .filter(|at| {
-                let (z, in_slice) = (at / slice, at % slice);
-                let (x, y) = (in_slice % pitch / bytes * side, in_slice / pitch * side);
-                z >= part.front && z < part.back && in_slice % pitch < shape.line_bytes(shape.width).unwrap() && x >= part.area.left && x < part.area.right && y >= part.area.top && y < part.area.bottom
+                let (z, in_slice) = (at.checked_div(slice).unwrap(), at.checked_rem(slice).unwrap());
+                let (down, across) = (in_slice.checked_div(pitch).unwrap(), in_slice.checked_rem(pitch).unwrap());
+                let (x, y) = (across.checked_div(bytes).unwrap().saturating_mul(side), down.saturating_mul(side));
+                z >= part.front && z < part.back && across < shape.line_bytes(shape.width).unwrap() && x >= part.area.left && x < part.area.right && y >= part.area.top && y < part.area.bottom
             })
             .collect();
         prop_assert_eq!(touched, wanted);
