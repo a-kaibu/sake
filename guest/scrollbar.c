@@ -25,6 +25,7 @@ IMPORT int WINAPI GetScrollPos(HWND hwnd, int bar);
 IMPORT int WINAPI SetScrollInfo(HWND hwnd, int bar, const INFO *info, BOOL redraw);
 IMPORT BOOL WINAPI GetScrollInfo(HWND hwnd, int bar, INFO *info);
 IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
+IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 
 static int listening;
 
@@ -34,6 +35,35 @@ static LRESULT WINAPI proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         put_hex(msg);
         put(" wparam=");
         put_hex((DWORD)wparam);
+        if (msg == 0x0046 || msg == 0x0047) {
+            const DWORD *pos = (const DWORD *)lparam;
+            put(" after=");
+            put_hex(pos[1]);
+            put(" x=");
+            put_hex(pos[2]);
+            put(" y=");
+            put_hex(pos[3]);
+            put(" cx=");
+            put_hex(pos[4]);
+            put(" cy=");
+            put_hex(pos[5]);
+            put(" flags=");
+            put_hex(pos[6]);
+        }
+        if (msg == 0x0083 || msg == 0x0047) {
+            RECT rect;
+            GetClientRect(hwnd, &rect);
+            put(" client=");
+            put_hex((DWORD)rect.right);
+            put(",");
+            put_hex((DWORD)rect.bottom);
+            put(" style=");
+            put_hex((DWORD)GetWindowLongA(hwnd, -16) & (WS_HSCROLL | WS_VSCROLL));
+        }
+        if (msg == 0x0005) {
+            put(" lparam=");
+            put_hex((DWORD)lparam);
+        }
         put("\r\n");
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -183,6 +213,37 @@ void entry(void) {
     hwnd = made(0);
     listening = 1;
     script(hwnd, 0);
+    listening = 0;
+    case_of("last error by mask");
+    hwnd = made(WS_VSCROLL);
+    {
+        UINT mask;
+        int turn;
+        for (turn = 0; turn < 2; turn++) {
+            for (mask = 0; mask < 8; mask++) {
+                set_info(hwnd, 1, mask, 0, 50, 5, 7);
+            }
+        }
+        state(hwnd, 1);
+        state(hwnd, 1);
+    }
+    case_of("both bars");
+    hwnd = made(0);
+    listening = 1;
+    set_range(hwnd, 3, 0, 9);
+    state(hwnd, 0);
+    state(hwnd, 1);
+    set_range(hwnd, 0, 0, 0);
+    state(hwnd, 0);
+    state(hwnd, 1);
+    listening = 0;
+    case_of("child");
+    hwnd = CreateWindowExA(0, "SakeScrollClass", "", 0x40000000u, 3, 4, 90, 60, made(0), NULL, GetModuleHandleA(NULL), NULL);
+    listening = 1;
+    set_range(hwnd, 1, 0, 9);
+    state(hwnd, 1);
+    set_info(hwnd, 1, 0x2, 0, 0, 100, 0);
+    state(hwnd, 1);
     listening = 0;
     case_of("bad arguments");
     hwnd = made(0);
