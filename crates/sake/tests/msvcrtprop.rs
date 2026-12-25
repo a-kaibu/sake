@@ -23,7 +23,7 @@ mod msvcrtprop {
         let digits = proptest::collection::vec((0u32..36, any::<bool>()), 0..24);
         let sign = prop_oneof![Just(""), Just("+"), Just("-")];
         (base, "[ \t]{0,3}", sign, digits, "([,.;!_][0-9a-z ]{0,3})?").prop_map(|((radix, base, prefix), space, sign, digits, rest)| {
-            let mut number: String = digits.iter().filter_map(|&(digit, upper)| std::char::from_digit(digit % base, base).map(|c| if upper { c.to_ascii_uppercase() } else { c })).collect();
+            let mut number: String = digits.iter().filter_map(|&(digit, upper)| std::char::from_digit(digit.checked_rem(base).unwrap_or_default(), base).map(|c| if upper { c.to_ascii_uppercase() } else { c })).collect();
             // 基数 0 で 10 進を読ませる数は、8 進にならないように 0 で始めない。
             if radix == 0 && base == 10 {
                 number = number.trim_start_matches('0').to_owned();
@@ -69,9 +69,9 @@ mod msvcrtprop {
     fn in_radix(mut value: u64, radix: u32) -> String {
         let mut digits = Vec::new();
         loop {
-            let digit = u32::try_from(value % u64::from(radix)).unwrap_or_default();
+            let digit = u32::try_from(value.checked_rem(u64::from(radix)).unwrap_or_default()).unwrap_or_default();
             digits.extend(std::char::from_digit(digit, radix));
-            value /= u64::from(radix);
+            value = value.checked_div(u64::from(radix)).unwrap_or_default();
             if value == 0 {
                 break;
             }
@@ -106,13 +106,13 @@ mod msvcrtprop {
 
         #[test]
         fn integers_are_read_like_rust_reads_them(cases in proptest::collection::vec(parsed(), 40)) {
-            let input: String = cases.iter().map(|case| format!("s {:x} {}\n", case.radix, case.line)).collect();
+            let input: String = cases.iter().map(|case| ["s ", &format!("{:x}", case.radix), " ", &case.line, "\n"].concat()).collect();
             prop_assert_eq!(answers(&input)?, cases.iter().map(parsed_answer).collect::<Vec<_>>());
         }
 
         #[test]
         fn integers_are_written_like_rust_writes_them(cases in proptest::collection::vec((value(), 2u32..=36), 40)) {
-            let input: String = cases.iter().map(|&(value, radix)| format!("w {radix:x} {:x} {:x}\n", value >> 32, value & 0xFFFF_FFFF)).collect();
+            let input = cases.iter().map(|&(value, radix)| format!("w {radix:x} {:x} {:x}", value >> 32, value & 0xFFFF_FFFF)).collect::<Vec<_>>().join("\n");
             prop_assert_eq!(answers(&input)?, cases.iter().map(|&(value, radix)| written_answer(value, radix)).collect::<Vec<_>>());
         }
     }
