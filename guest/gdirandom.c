@@ -2,7 +2,9 @@
  * GDI の選択とオブジェクトの寿命へ、乱数の呼び出しの列を当てる。
  *
  * メモリの DC・ビットマップ・ペン・ブラシ・フォントを作り、選び、選んだまま消し、消したハンドルを使い、DC の状態を積んで戻す。
- * 一手ごとに、答えと最後のエラーと、どの DC が何を選んでいるかと、全てのハンドルの種類と、GetObjectA で読めるかを書く。
+ * 一手ごとに、答えと最後のエラーと、どの DC が何を選んでいるかと、消していない物の種類を書く。
+ * 消した物の種類は書かない。消した後の GetObjectType の答えは、ハンドルの表の同じ場所を別の物が使うまで変わらず、いつ使われるかは
+ * ほかのプロセスにもよる。
  * 終わりに、消したのに DC が選び続けている場面を、一番短い列に縮めて書く。
  */
 #define OUT_HELD 4096
@@ -15,7 +17,7 @@ typedef struct {
     int level;
 } OP;
 
-enum { STEPS = 40, ROUNDS = 16 };
+enum { STEPS = 40, ROUNDS = 24 };
 
 #include "sequence.h"
 
@@ -36,7 +38,7 @@ static const char LETTERS[KINDS] = {'a', 'd', 'g', 'j'};
 
 static HDC dcs[DCS];
 static HGDIOBJ things[KINDS][EACH], before[KINDS][EACH], stock[KINDS];
-/* 消す呼び出しが TRUE を返したか。消した後も、GetObjectType は種類を返すことがある。 */
+/* 消す呼び出しが TRUE を返したか。 */
 static BOOL gone[KINDS][EACH], gone_dc[DCS];
 
 static void letter(DWORD code) {
@@ -73,11 +75,16 @@ static void shown(HGDIOBJ object) {
     put("?");
 }
 
+/* 種類の番号の一の位。消した物は -。 */
+static void kind_of(HGDIOBJ object, BOOL deleted) {
+    letter(deleted ? '-' : '0' + GetObjectType(object) % 10);
+}
+
 static void all(void) {
     DWORD dc, kind, at;
     for (dc = 0; dc < DCS; dc++) {
         put(" ");
-        letter('0' + GetObjectType(dcs[dc]) % 10);
+        kind_of(dcs[dc], gone_dc[dc]);
         put(":");
         for (kind = 0; kind < KINDS; kind++) {
             shown(GetCurrentObject(dcs[dc], TYPES[kind]));
@@ -86,8 +93,7 @@ static void all(void) {
     for (kind = 0; kind < KINDS; kind++) {
         put(" ");
         for (at = 0; at < EACH; at++) {
-            letter('0' + GetObjectType(things[kind][at]));
-            put(GetObjectA(things[kind][at], 0, NULL) != 0 ? "+" : "-");
+            kind_of(things[kind][at], gone[kind][at]);
         }
     }
     put("\r\n");
@@ -165,8 +171,9 @@ static void run(const OP *op) {
     } else if (op->act < 11) {
         /* 消した物は、五回に四回は作り直し、残りはもう一度消す。 */
         if (gone[op->kind][op->at] && op->level != 0) {
-            put("make");
+            put("make ");
             remake(op->kind, op->at);
+            shown(*thing);
         } else {
             BOOL deleted;
             put("delete ");
@@ -227,26 +234,25 @@ static void drop(void) {
     for (kind = 0; kind < KINDS; kind++) {
         put(" ");
         for (i = 0; i < EACH; i++) {
-            letter('0' + GetObjectType(things[kind][i]));
             letter('0' + (DWORD)DeleteObject(things[kind][i]));
         }
     }
     put("\r\n");
 }
 
-/* 消す呼び出しが TRUE を返した物を、DC がまだ選んでいる。 */
+/* 消す呼び出しが TRUE を返した物を、DC がまだ選んでいる。選んでいる物は `all` と同じ順に読む。 */
 static BOOL dangling(void) {
     DWORD dc, kind, at;
+    BOOL found = FALSE;
     for (dc = 0; dc < DCS; dc++) {
         for (kind = 0; kind < KINDS; kind++) {
+            HGDIOBJ now = GetCurrentObject(dcs[dc], TYPES[kind]);
             for (at = 0; at < EACH; at++) {
-                if (!gone_dc[dc] && gone[kind][at] && GetCurrentObject(dcs[dc], TYPES[kind]) == things[kind][at]) {
-                    return TRUE;
-                }
+                found = found || (!gone_dc[dc] && gone[kind][at] && now == things[kind][at]);
             }
         }
     }
-    return FALSE;
+    return found;
 }
 
 void entry(void) {
