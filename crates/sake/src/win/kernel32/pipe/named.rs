@@ -14,7 +14,6 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::handles::Object;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::Chars;
 use crate::win::kernel32::names::name_page;
@@ -370,8 +369,7 @@ fn piped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Ch
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で最後のエラーを書く途中で止まる
 fn given(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, inherit: bool, error: WinError) -> Result<Reply, End> {
-    let handle = ctx.parts().1.handles.insert(Object::Pipe(end)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.parts().1.handles.set_inherited(handle, inherit);
+    let handle = super::end_handle(ctx, end, inherit)?;
     ctx.set_last_error(error)?;
     Ok(Reply::Return(handle.0))
 }

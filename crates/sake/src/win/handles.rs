@@ -212,6 +212,31 @@ impl Handles {
         self.slots.get(Handles::index(handle)?).copied().flatten()
     }
 
+    /// 子のプロセスに継ぐ表: 継承の印のある欄と、`also` の欄だけを、同じ数値で持つ。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていない数値の `also` は持たない
+    /// - 後: 継承の印のある欄と `also` の欄を同じ添字に持ち (継承の印はそのまま)、他の欄は空き @test(sake::guests childpipe::the_default_host_matches_windows)
+    pub(in crate::win) fn handed_down(&self, also: &[Handle]) -> Handles {
+        let mut table = Handles::default();
+        for (index, slot) in self.slots.iter().enumerate() {
+            let kept = self.inherited.contains(&index) || also.iter().any(|&handle| Handles::index(handle) == Some(index));
+            table.slots.push(slot.filter(|_| kept));
+        }
+        for (index, slot) in table.slots.iter().enumerate().rev() {
+            if slot.is_none() {
+                table.free.push(index);
+            }
+        }
+        table.inherited.clone_from(&self.inherited);
+        table
+    }
+
+    /// 開いているハンドルの指すもの。
+    pub(in crate::win) fn objects(&self) -> impl Iterator<Item = Object> {
+        self.slots.iter().flatten().copied()
+    }
+
     /// 開いているハンドルの継承の印を `inherit` にする。
     ///
     /// # 契約
