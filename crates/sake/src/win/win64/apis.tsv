@@ -130,8 +130,8 @@ kernel32	WideCharToMultiByte	-	-
 kernel32	WriteConsoleW	-	-
 kernel32	WriteFile	-	4
 kernel32	lstrlenA	-	-
-ntdll	NtReadFile	-	4
-ntdll	NtWriteFile	-	4
+ntdll	NtReadFile	-	2,4
+ntdll	NtWriteFile	-	2,4
 ntdll	RtlNtStatusToDosError	-	-
 sake	CrtUnsupported	-	-
 sake	FlsLoad	-	-
