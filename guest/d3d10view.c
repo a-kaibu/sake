@@ -56,6 +56,20 @@ static void queried(void *made) {
     }
 }
 
+/* GetDesc が書く共用体の、使わない語は実機では未初期化なので、次元ごとに意味のある語だけを出す。kind は 0 が SRV、1 が RTV、2 が DSV。 */
+static DWORD used(DWORD kind, DWORD dimension) {
+    static const DWORD WORDS[3][12] = {
+        {0, 4, 4, 6, 4, 6, 2, 4, 4, 4, 6, 0},
+        {0, 4, 3, 5, 3, 5, 2, 4, 5, 0, 0, 0},
+        {0, 0, 3, 5, 3, 5, 2, 4, 0, 0, 0, 0},
+    };
+    return dimension < 12 && WORDS[kind][dimension] != 0 ? WORDS[kind][dimension] : 2;
+}
+
+static DWORD view_kind(DWORD slot) {
+    return slot == CREATE_RTV10 ? 1 : slot == CREATE_DSV10 ? 2 : 0;
+}
+
 static void viewed(DWORD slot, void *resource, const DWORD *desc, int names) {
     void *made = (void *)0x11, *owner = NULL, *back = NULL;
     DWORD words[10], answer;
@@ -69,11 +83,11 @@ static void viewed(DWORD slot, void *resource, const DWORD *desc, int names) {
     }
     fill(words, sizeof words, 0xCC);
     SLOT(OUT1, made, VIEW_DESC10)(made, words);
-    put_words(words, 7);
+    put_words(words, used(view_kind(slot), words[1]));
     if (slot == CREATE_SRV101) {
         fill(words, sizeof words, 0xCC);
         SLOT(OUT1, made, VIEW_DESC101)(made, words);
-        put_words(words, 7);
+        put_words(words, used(0, words[1]));
     }
     SLOT(TAKE10, made, GET_RESOURCE10)(made, &back);
     put_value("resource", back == resource);
@@ -114,6 +128,8 @@ static void views(void) {
     static const DWORD PLANE[11] = {8, 8, 0, 2, 0x1B, 1, 0, 0, 0x28, 0, 0};
     static const DWORD DEPTH[11] = {8, 8, 1, 1, 0x2D, 1, 0, 0, 0x40, 0, 0};
     static const DWORD CUBE[11] = {8, 8, 1, 6, 0x1C, 1, 0, 0, 8, 0, 4};
+    static const DWORD CUBES[11] = {8, 8, 1, 12, 0x1C, 1, 0, 0, 8, 0, 4};
+    static const DWORD CUBEVIEWS[][6] = {{0x1C, 10, 0, 1, 0, 2}, {0x1C, 9, 0, 1, 0, 0}, {0x1C, 5, 0, 1, 0, 12}};
     static const DWORD SAMPLED[11] = {8, 8, 1, 1, 0x1C, 4, 0, 0, 0x28, 0, 0};
     static const DWORD LINE[8] = {8, 1, 1, 0x1C, 0, 0x28, 0, 0};
     static const DWORD VOLUME[9] = {4, 4, 4, 0, 0x1C, 0, 0x28, 0, 0};
@@ -144,6 +160,9 @@ static void views(void) {
     cube = texture(CREATE_TEXTURE_2D10, CUBE);
     each("cube", cube, CREATE_SRV10, SRVS + 5, 1, 0);
     each("cubesrv101", cube, CREATE_SRV101, SRVS + 5, 1, 0);
+    cube = texture(CREATE_TEXTURE_2D10, CUBES);
+    each("cubes", cube, CREATE_SRV10, CUBEVIEWS, 3, 0);
+    each("cubes101", cube, CREATE_SRV101, CUBEVIEWS, 3, 0);
     sampled = texture(CREATE_TEXTURE_2D10, SAMPLED);
     each("mssrv", sampled, CREATE_SRV10, MSVIEWS, 1, 0);
     each("msrtv", sampled, CREATE_RTV10, MSVIEWS, 1, 0);
@@ -165,19 +184,21 @@ static void from11(void) {
     static const DWORD PLANE[11] = {8, 8, 1, 1, 0x1B, 1, 0, 0, 0xA8, 0, 0};
     static const DWORD DEPTH[11] = {8, 8, 1, 1, 0x2D, 1, 0, 0, 0x40, 0, 0};
     static const DWORD RAW[6] = {64, 0, 8, 0, 0x20, 0};
+    static const DWORD STRUCTURED[6] = {64, 0, 8, 0, 0x40, 4};
     static const struct { DWORD slot, desc[6]; } VIEWS[] = {
-        {7, {0x1C, 4, 0, 1, 0, 0}}, {9, {0x1C, 4, 0, 0, 0, 0}}, {10, {0x2D, 3, 3, 0, 0, 0}}, {10, {0x2D, 3, 0, 0, 0, 0}}, {8, {0x1C, 4, 0, 0, 0, 0}}, {7, {0x27, 11, 0, 4, 1, 0}},
+        {7, {0x1C, 4, 0, 1, 0, 0}}, {9, {0x1C, 4, 0, 0, 0, 0}}, {10, {0x2D, 3, 3, 0, 0, 0}}, {10, {0x2D, 3, 0, 0, 0, 0}}, {8, {0x1C, 4, 0, 0, 0, 0}}, {7, {0x27, 11, 0, 4, 1, 0}}, {7, {0, 1, 0, 16, 0, 0}}, {7, {0x27, 1, 0, 16, 0, 0}},
     };
-    void *resources[3];
+    void *resources[4];
     DWORD i;
     open_device();
     SLOT(CREATE11, device, 5)(device, PLANE, NULL, &resources[0]);
     SLOT(CREATE11, device, 5)(device, DEPTH, NULL, &resources[1]);
     SLOT(CREATE11, device, 3)(device, RAW, NULL, &resources[2]);
-    for (i = 0; i < 6; i++) {
+    SLOT(CREATE11, device, 3)(device, STRUCTURED, NULL, &resources[3]);
+    for (i = 0; i < 8; i++) {
         void *made = NULL, *face = (void *)0x11, *back = NULL, *owner = (void *)0x11;
         DWORD words[10], answer;
-        void *resource = resources[VIEWS[i].slot == 10 ? 1 : i == 5 ? 2 : 0];
+        void *resource = resources[VIEWS[i].slot == 10 ? 1 : i == 5 || i == 7 ? 2 : i == 6 ? 3 : 0];
         answer = SLOT(VIEW11, device, VIEWS[i].slot)(device, resource, VIEWS[i].desc, &made);
         put_value("from", i);
         put_value("make", answer);
@@ -187,7 +208,7 @@ static void from11(void) {
             if (answer == 0) {
                 fill(words, sizeof words, 0xCC);
                 SLOT(OUT1, face, VIEW_DESC10)(face, words);
-                put_words(words, 7);
+                put_words(words, used(VIEWS[i].slot == 9 ? 1 : VIEWS[i].slot == 10 ? 2 : 0, words[1]));
                 SLOT(TAKE10, face, GET_RESOURCE10)(face, &back);
                 put_value("resource", back != NULL);
                 put_value("same", back == resource);
