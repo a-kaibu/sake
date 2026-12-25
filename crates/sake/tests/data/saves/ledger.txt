@@ -7753,6 +7753,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_xaudio2_core::engine::Change`,
 };
+`sake_xaudio2_core::filter::Memory` = {
+  1 f32,
+  2 f32,
+};
 `sake_xaudio2_core::format::Format` = {
   1 u32,
   2 u16,
@@ -7856,6 +7860,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_xaudio2_core::voice::Filter`,
   5 { 1? `sake_xaudio2_core::voice::Filter`, },
   6 `sake_xaudio2_core::blend::Blend`,
+  7? list `sake_xaudio2_core::filter::Memory`,
 };
 `sake_xaudio2_core::voice::SendFiltering` = <
   1 {},
@@ -7881,4 +7886,5 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 `sake_xaudio2_core::voice::Filter`,
   8 { 1? `sake_xaudio2_core::voice::Filter`, },
   9 `sake_xaudio2_core::voice::Kind`,
+  10? list `sake_xaudio2_core::filter::Memory`,
 };
