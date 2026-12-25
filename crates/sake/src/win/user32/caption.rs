@@ -47,7 +47,7 @@ pub(super) const fn shows_icon(style: u32) -> bool {
 /// - 後: 見えていて題名の枠 (WS_CAPTION の両方のビット) があれば真 @test(sake::guests sdlwindow::the_default_host_matches_windows) @test(sake::guests iconvis::the_default_host_matches_windows)
 #[must_use]
 pub(super) const fn shown(window: &super::Window) -> bool {
-    window.visible && super::frame::captioned(window.style)
+    window.visible() && super::frame::captioned(window.style)
 }
 
 /// ウィンドウの小さいアイコン。
@@ -285,7 +285,7 @@ pub(super) fn made(user: &User, handle: super::cursor::Hcursor) -> bool {
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
     let loaded = user.local.caption_icons_loaded;
-    let Some(window) = user.windows.get_mut(&handle).filter(|window| super::frame::captioned(window.style)) else { return Vec::new() };
+    let Some(window) = user.windows.get_mut(handle).filter(|window| super::frame::captioned(window.style)) else { return Vec::new() };
     if window.icons.asked || !shows_icon(window.style) || super::frame::tool_window(window.style, window.ex_style) {
         // 二度目からは何も送らないので、列を始めない。
         return if loaded { Vec::new() } else { vec![Step::LoadCaption] };
@@ -317,7 +317,7 @@ const fn ask(hwnd: Hwnd, kind: Kind) -> Step {
 #[flux_rs::spec(fn(&mut User, Hwnd, Kind, u32) -> Option<Step>)]
 pub(super) fn answered(user: &mut User, hwnd: Hwnd, kind: Kind, answer: u32) -> Option<Step> {
     if answer != 0 {
-        if let Some(window) = user.windows.get_mut(&hwnd) {
+        if let Some(window) = user.windows.get_mut(hwnd) {
             window.icons.asked = true;
         }
         return None;
@@ -369,7 +369,7 @@ pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: H
         Some(Kind::SmallOrMade) | None => return Err(unsupported(api, User32Case::OtherSetIcon)),
     };
     let window = ctx.dll().window(handle.0).ok_or(state("アイコンを置くウィンドウが無い"))?;
-    let (before, visible, captioned) = (window.icons, window.visible, shown(window));
+    let (before, visible, captioned) = (window.icons, window.visible(), shown(window));
     let changed = before.get(kind) != lparam;
     if visible && changed {
         match kind {
@@ -389,7 +389,7 @@ pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: H
             }
         },
     };
-    ctx.dll_mut().windows.get_mut(&handle).ok_or(state("アイコンを置くウィンドウが無い"))?.icons = icons;
+    ctx.dll_mut().windows.get_mut(handle).ok_or(state("アイコンを置くウィンドウが無い"))?.icons = icons;
     let mut steps: Vec<Step> = error.map(Step::Error).into_iter().collect();
     if captioned && changed {
         steps.push(Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, ICON_CAPTION, 0)));

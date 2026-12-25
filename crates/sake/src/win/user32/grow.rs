@@ -9,30 +9,6 @@ use crate::win::gdi32::regions::{Mode, combine_scanline};
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::user32::Rect;
 
-/// 面の 1 画素のバイト数。
-const PIXEL: usize = 4;
-
-/// 幅 `before` 画素の行の並び `old` を、幅 `width`・高さ `height` の並びへ左上をそろえて写す。写す元の無い画素は 0。
-///
-/// # 契約
-/// - 後: 両方にある画素は同じ位置の `old` の値 (`old` の足りない所も 0)、他は 0 @kani(user_relaid_rows) @test(sake::guests fullwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (足りない所を 0 にする)
-#[must_use]
-pub(in crate::win::user32) fn relaid(old: &[u8], before: usize, width: usize, height: usize) -> Vec<u8> {
-    let (from, to) = (before.saturating_mul(PIXEL), width.saturating_mul(PIXEL));
-    let kept = from.min(to);
-    let mut new = vec![0; to.saturating_mul(height)];
-    if kept > 0 {
-        for (target, source) in new.chunks_mut(to).zip(old.chunks(from)) {
-            for (pixel, value) in target.iter_mut().zip(source.iter().take(kept)) {
-                *pixel = *value;
-            }
-        }
-    }
-    new
-}
-
 /// 前のクライアントの大きさ `before` から広がった所の領域 (クライアントの座標、正規の並び)。
 ///
 /// # 契約
@@ -46,17 +22,16 @@ fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
     combine_scanline(all.areas(), &area(now), Mode::And)
 }
 
-/// ウィンドウ `window` のクライアントが、前の大きさ `before` から今の大きさへ広がったことを面と更新の領域へ写す。
+/// ウィンドウ `window` のクライアントが、前の大きさ `before` から今の大きさへ広がったことを更新の領域へ写す。
 ///
 /// # 契約
-/// - 後: 面があれば画素を今の行の幅へ並べ直し ([`relaid`])、広がった所を更新の領域に足して消去を求める @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 後: 広がった所を更新の領域に足して消去を求める @test(sake::guests fullwin::the_default_host_matches_windows)
 /// - 変える: window
 ///
 /// 篩型で絞らない: 大きさはどの値でも (足りない所を 0 にする)
 #[flux_rs::spec(fn(&mut Window, (u32, u32)))]
 pub(in crate::win::user32) fn grown(window: &mut Window, before: (u32, u32)) {
-    let now = window.client.size();
-    window.canvas.reflow(before, now);
+    let now = window.client().size();
     window.update.replace(exposed(&window.update, before, now));
     window.erase = true;
 }
@@ -99,7 +74,7 @@ fn frame_outside(outer: Rect, client: Rect, screen: Rect) -> bool {
 /// - 後: 枠の点が画面に一つも無ければ真 ([`frame_outside`]) @test(sake::guests fullwin::the_default_host_matches_windows)
 #[must_use]
 pub(in crate::win::user32) fn frame_hidden(window: &Window, screen: Screen) -> bool {
-    frame_outside(window.window, window.client, super::desktop::desktop_rect(screen))
+    frame_outside(window.window, window.client(), super::desktop::desktop_rect(screen))
 }
 
 /// ウィンドウの描き直す領域。
@@ -117,9 +92,9 @@ pub(in crate::win::user32) enum Repaint {
 #[must_use]
 pub(in crate::win::user32) fn repaint(window: &Window, screen: Screen) -> Repaint {
     let screen = super::desktop::desktop_rect(screen);
-    let update = window.update.offset(i64::from(window.client.left), i64::from(window.client.top));
+    let update = window.update.offset(i64::from(window.client().left), i64::from(window.client().top));
     let shown = combine_scanline(update.areas(), &[area(screen)], Mode::And);
-    let region = combine_scanline(shown.areas(), frame_on_screen(window.window, window.client, screen).areas(), Mode::Or);
+    let region = combine_scanline(shown.areas(), frame_on_screen(window.window, window.client(), screen).areas(), Mode::Or);
     if region.areas() == [area(window.window)] { Repaint::Whole } else { Repaint::Part(region) }
 }
 

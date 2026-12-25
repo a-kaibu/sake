@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::win::state;
 use crate::win::args::{Color, Extent, Hbitmap, Hdc, Number};
 use super::colorspace::Transform;
 use super::pen::Pen;
@@ -440,7 +441,7 @@ fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Rep
     }
     let origin = match asked_window(surface) {
         None => (0, 0),
-        Some(hwnd) => super::needs::client_origin(ctx, hwnd)?,
+        Some(hwnd) => ctx.dll().windows.origin(hwnd).ok_or(state("DC のウィンドウが無い"))?,
     };
     write_pair(ctx, API, out.get(), [origin.0, origin.1])?;
     Ok(Reply::Return(TRUE))

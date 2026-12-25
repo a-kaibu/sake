@@ -5,7 +5,7 @@ use super::{PERIOD, Refresh};
 /// [`Refresh::pass`] は [`Refresh::next`] の時刻から真で、次の書き換えはその一周期の後。その前は偽で何も変えない。任意の時刻二つ。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_refresh_pass() {
+fn gdi_refresh_pass() {
     let before = Refresh(kani::any());
     let nanos: u64 = kani::any();
     let mut after = before;

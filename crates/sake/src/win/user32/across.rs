@@ -84,7 +84,7 @@ pub(super) fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
     let desktop = &ctx.dll().desktop;
     let alone = desktop.activation.other_app_front();
     let window = ctx.dll().window(hwnd.0).ok_or(state("動かすウィンドウが無い"))?;
-    let presence = match (window.visible, desktop.activation.active() == Some(hwnd) && !desktop.activation.behind()) {
+    let presence = match (window.visible(), desktop.activation.active() == Some(hwnd) && !desktop.activation.behind()) {
         (false, _) => Presence::Hidden,
         (true, false) => Presence::Inactive,
         (true, true) => Presence::Active,
@@ -140,7 +140,7 @@ pub(super) fn set_foreground(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
     const API: &str = "SetForegroundWindow";
     same_process(ctx, API, owner)?;
     let window = ctx.dll().window(hwnd.0).ok_or(state("前面にするウィンドウが無い"))?;
-    if !window.visible {
+    if !window.visible() {
         return Err(unsupported(API, User32Case::HiddenWindow));
     }
     let desktop = &ctx.dll().desktop;

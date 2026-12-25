@@ -147,7 +147,7 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (H
     if dc.0 != 0 {
         return Err(unsupported(API, User32Case::EnumWithDc));
     }
-    let screen = desktop_rect(ctx.dll().desktop.screen);
+    let screen = desktop_rect(ctx.dll().desktop.screen());
     let rect = if clip.get() == 0 {
         screen
     } else {
@@ -207,7 +207,7 @@ fn get_monitor_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: En
     let Some(form) = info_form(encoding, size) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let screen = ctx.dll().desktop.screen;
+    let screen = ctx.dll().desktop.screen();
     let work = super::spi::work_area(screen).ok_or(unsupported(api, User32Case::UnmeasuredWorkArea))?;
     let mut bytes = Vec::with_capacity(100);
     bytes.extend_from_slice(&desktop_rect(screen).bytes());
@@ -250,7 +250,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Coord, Coord, Flags)) -> Result<Reply, End>)]
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (Coord, Coord, Flags)) -> Result<Reply, End> {
-    let found = desktop_rect(ctx.dll().desktop.screen).contains(x.0, y.0);
+    let found = desktop_rect(ctx.dll().desktop.screen()).contains(x.0, y.0);
     answer(ctx, found, flags.0)
 }
 
@@ -268,7 +268,7 @@ fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (Va, Flags)) ->
     }
     match ctx.read_or_raise::<Rect>(rect)? {
         Ok(rect) => {
-            let found = on_screen(desktop_rect(ctx.dll().desktop.screen), rect);
+            let found = on_screen(desktop_rect(ctx.dll().desktop.screen()), rect);
             answer(ctx, found, flags.0)
         }
         Err(reply) => Ok(reply),
@@ -293,7 +293,7 @@ fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)
     let Some(window) = ctx.dll().window(hwnd.0) else {
         return super::imewnd::missing(ctx, hwnd.0, 0);
     };
-    let found = on_screen(desktop_rect(ctx.dll().desktop.screen), window.window);
+    let found = on_screen(desktop_rect(ctx.dll().desktop.screen()), window.window);
     answer(ctx, found, flags.0)
 }
 

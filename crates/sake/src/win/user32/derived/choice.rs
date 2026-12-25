@@ -14,7 +14,6 @@ use crate::win::error::WinError;
 use crate::win::state;
 use crate::win::user32::User;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
-use super::super::canvas::{Canvas, Drawn};
 use super::super::caption::{GWL_EXSTYLE, GWL_STYLE, Icons};
 use super::super::child::{WM_PARENTNOTIFY, notify};
 use super::super::control::{COMBO_EXTRA_HEIGHT, WM_SETFONT};
@@ -138,9 +137,9 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Hwnd, End>)]
 fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
     let proc_addr = needs::api_gate(ctx, Dll::Sake, LIST_BOX_PROC)?;
-    let user = ctx.dll_mut();
+    let (user, surfaces, _) = needs::surfaces(ctx);
     let list = user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    let combo = user.windows.get_mut(&hwnd).ok_or(state("一覧を作る欄が無い"))?;
+    let combo = user.windows.get_mut(hwnd).ok_or(state("一覧を作る欄が無い"))?;
     let window = Window {
         atom: 0,
         thread: combo.thread,
@@ -149,17 +148,14 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         ex_style: 0,
         instance: combo.instance,
         window: Rect::default(),
-        client: Rect::default(),
+        seat: super::super::seat::Seat::default(),
         text: crate::text::Wide::default(),
         user_data: 0,
         extra: Box::default(),
         life: Life::Alive,
-        visible: false,
         update: super::super::update::Update::default(),
         erase: false,
         unerased: false,
-        canvas: Canvas::default(),
-        drawn: Drawn::default(),
         size_pending: false,
         border: Border::Raw,
         icons: Icons::default(),
@@ -176,7 +172,7 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         role: Role::Derived(Box::new(Derived::DropList)),
     };
     combo.role = Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) })));
-    user.windows.insert(list, window);
+    user.open(surfaces, list, window);
     Ok(list)
 }
 
@@ -234,7 +230,10 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, choice: Choice, [
         }
         WM_WINDOWPOSCHANGING => Ok(Reply::Return(TRUE)),
         WM_NCDESTROY => {
-            if let Some(window) = choice.list.and_then(|list| ctx.dll_mut().forget(list)) {
+            if let Some(window) = choice.list.and_then(|list| {
+                let (user, surfaces, _) = needs::surfaces(ctx);
+                user.forget(surfaces, list)
+            }) {
                 needs::release_props(ctx, &window.props);
             }
             ctx.fail(WinError::SUCCESS, TRUE)

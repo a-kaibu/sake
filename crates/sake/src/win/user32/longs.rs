@@ -154,7 +154,7 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
         return Ok(reply);
     }
     require_same_proc(ctx, api, encoding, hwnd, index.0)?;
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("ウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
     let old = match index.0 {
         GWL_WNDPROC => core::mem::replace(&mut window.proc_addr, value.0),
         GWL_USERDATA => core::mem::replace(&mut window.user_data, value.0),

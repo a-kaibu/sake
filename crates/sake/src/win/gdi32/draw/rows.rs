@@ -189,11 +189,11 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
             row(at)?;
         }
         let (top, left) = (host_len(top), host_len(left));
-        return crate::win::gdi32::needs::cover_window(ctx, *hwnd, |y, from, line| {
+        return ctx.dll_mut().windows.cover(*hwnd, |y, from, line| {
             if let Some(row) = y.checked_sub(top).and_then(|at| rows.row(at)) {
                 overlay(line.as_chunks_mut::<4>().0, from, row, left);
             }
-        });
+        }).ok_or(state("DC のウィンドウが無い"));
     }
     if let Pixels::Device { bitmap, format: Format::Screen, .. } = pixels {
         return replace_color_device(ctx.dll_mut(), pixels, *bitmap, area, rows);

@@ -62,7 +62,7 @@ const fn answer(held: bool, action: Action) -> Result<bool, WinError> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Action) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Action) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) else { return super::imewnd::missing(ctx, hwnd, FALSE) };
+    let Some(window) = ctx.dll_mut().windows.get_mut(Hwnd(hwnd)) else { return super::imewnd::missing(ctx, hwnd, FALSE) };
     if window.thread != thread {
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }

@@ -1,6 +1,6 @@
 //! 画面の設定の切り替え: ChangeDisplaySettingsA。
 //!
-//! 試し (CDS_TEST) は画面を変えずに、番号の順の設定 ([`super::SIZES`] と [`super::DEPTHS`]、周波数 [`super::FREQUENCY`]) にあるかだけを
+//! 試し (CDS_TEST) は画面を変えずに、番号の順の設定 ([`super::SIZES`] と [`super::DEPTHS`]、周波数 [`FREQUENCY`]) にあるかだけを
 //! 答える (guest/cdstest.golden の Windows 実機)。dmFields に無い縦横は今の設定、無い深さと周波数はどれでもよい。24 ビットは 32 ビットの
 //! 設定を指す。Windows は dmSize の分だけ DEVMODEA を読む: dmFields まで届かなければ何も求めないので成功、届いて縦横の全てに
 //! 届かなければ求めた縦横が 0 になって DISP_CHANGE_BADMODE。周波数の 1 (装置の既定) は今の周波数と同じ。8・16 ビットを求めた試しは
@@ -18,7 +18,8 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::display::{DEPTHS, DM_BITS, DM_SIZE, FREQUENCY, SIZES};
+use crate::win::user32::display::{DEPTHS, DM_BITS, DM_SIZE, SIZES};
+use crate::win::gdi32::windowed::refresh::FREQUENCY;
 
 /// CDS_TEST。
 const CDS_TEST: u32 = 2;
@@ -123,7 +124,7 @@ pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, f
         Err(reply) => return Ok(reply),
     };
     let asked = Asked { size: sizes & 0xFFFF, fields, bits, place: (width, height), flags: display, frequency };
-    let (width, height) = ctx.dll().desktop.screen.size();
+    let (width, height) = ctx.dll().desktop.screen().size();
     let now = (width.cast_unsigned(), height.cast_unsigned());
     let there = available(asked, now).map_err(|case| unsupported(API, case))?;
     let result = if there { SUCCESSFUL } else { BAD_MODE };

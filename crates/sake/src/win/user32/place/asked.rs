@@ -79,7 +79,7 @@ pub(in crate::win::user32) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd,
         ctx.dll_mut().placing.remove(&hwnd);
         return Ok(Vec::new());
     };
-    let (now, client, child) = (window.window, window.client, matches!(window.family, Family::Child { .. }));
+    let (now, client, child) = (window.window, window.client(), matches!(window.family, Family::Child { .. }));
     let row = crate::win::user32::menu::init::has_row(ctx.dll(), window);
     let given = ctx.dll().placing.get(&hwnd).copied().ok_or(crate::win::state("移す先の長方形が無い"))?;
     let (left, top) = if kept.origin { (now.left, now.top) } else { (given.left, given.top) };

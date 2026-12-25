@@ -199,7 +199,7 @@ fn tail(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u8>, End> {
 /// - 変える: user.windows
 /// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
 fn choose_whole(user: &mut User, hwnd: Hwnd, value: bool) -> Result<(), End> {
-    let Some(Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. })) = user.windows.get_mut(&hwnd).map(|window| &mut window.role) else {
+    let Some(Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. })) = user.windows.get_mut(hwnd).map(|window| &mut window.role) else {
         return Err(state("RICHEDIT でない"));
     };
     *whole = value;
@@ -263,7 +263,7 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
     }
     choose_whole(ctx.dll_mut(), hwnd, false)?;
     let wide = title(ctx, &added)?;
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("RICHEDIT が無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("RICHEDIT が無い"))?;
     window.text = Wide::new([window.text.units(), wide.units()].concat());
     let shown = super::super::family::shown(ctx.dll(), hwnd);
     let steps = if shown && !added.is_empty() { vec![Step::Effect(Effect::Invalidate(hwnd))] } else { Vec::new() };
@@ -384,7 +384,7 @@ struct Page {
 /// - 失敗: 何も変えない
 fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
     let text = tail(ctx, hwnd)?;
-    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client.size();
+    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client().size();
     let charset = *logfont(ctx, hwnd)?.get(CHARSET_AT).ok_or(state("LOGFONTA の文字の組"))?;
     let rows = rows(charset, needs::text_size(ctx, dc, b"")?.height);
     let mut placed = Vec::new();

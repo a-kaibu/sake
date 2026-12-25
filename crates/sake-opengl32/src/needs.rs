@@ -33,7 +33,7 @@ pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
     };
     match held.surface() {
         Surface::Window(hwnd) => match win.shared.user32.window(hwnd.0) {
-            Some(window) => Aim::Live { target: Target::Window(hwnd), depth: 32, size: window.client.size() },
+            Some(window) => Aim::Live { target: Target::Window(hwnd), depth: 32, size: window.client().size() },
             None => Aim::Ended,
         },
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(win) },
@@ -99,7 +99,7 @@ pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
 const fn screen_size(win: &Windows) -> (u32, u32) {
-    let (width, height) = win.shared.user32.desktop.screen.size();
+    let (width, height) = win.shared.gdi32.windows.screen().size();
     (width.unsigned_abs(), height.unsigned_abs())
 }
 

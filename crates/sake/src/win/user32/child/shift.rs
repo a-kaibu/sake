@@ -62,10 +62,10 @@ pub(in crate::win::user32) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) 
     let window = user.window(hwnd.0).ok_or(User32Case::ChildInShownParent)?;
     let family::Family::Child { parent, .. } = window.family else { return Err(User32Case::ChildInShownParent) };
     let above = user.window(parent.0).ok_or(User32Case::ChildInShownParent)?;
-    let alone = above.children.iter().all(|child| *child == hwnd || user.window(child.0).is_none_or(|child| !child.visible));
+    let alone = above.children.iter().all(|child| *child == hwnd || user.window(child.0).is_none_or(|child| !child.visible()));
     let now = window.window;
     let left = combine_scanline(&[area(now)], &[area(target)], Mode::Diff);
-    if (now.left, now.top) != (target.left, target.top) || !alone || !left.intersect(area(above.client)).is_empty() {
+    if (now.left, now.top) != (target.left, target.top) || !alone || !left.intersect(area(above.client())).is_empty() {
         return Err(User32Case::ShrinkShownChild);
     }
     Ok(())

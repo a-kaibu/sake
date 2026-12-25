@@ -177,7 +177,7 @@ fn matrix_bytes(matrix: Matrix) -> [u8; XFORM_LEN] {
 
 /// 前のモードを返す。範囲の外の番号は 0 (最後のエラーは変えない)。
 fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
-    let size = super::needs::screen(ctx).size();
+    let size = ctx.dll().windows.screen().size();
     let before = changed(ctx, "SetMapMode", dc, NullDc::Parameter, |map| Mode::new(mode.0).map_or(0, |mode| map.set_mode(mode, size).number()))?;
     Ok(Reply::Return(before.unwrap_or(0)))
 }

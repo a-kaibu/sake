@@ -81,9 +81,9 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
     let at = ctx.at();
     let active = ctx.dll().desktop.activation.active() == Some(handle);
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    hidden_place_case(window.visible, window.style, window.menu.is_some()).map_err(|case| unsupported(API, case))?;
+    hidden_place_case(window.visible(), window.style, window.menu.is_some()).map_err(|case| unsupported(API, case))?;
     let to = spanned(rect);
-    let (from, client) = (window.window, window.client);
+    let (from, client) = (window.window, window.client());
     let (moved, sized) = ((from.left, from.top) != (to.left, to.top), from.size() != to.size());
     let flags = framed_flags(moved, sized);
     if !active && !ctx.dll().desktop.activation.other_app_front() {

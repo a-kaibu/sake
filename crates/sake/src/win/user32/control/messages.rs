@@ -38,7 +38,7 @@ pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
     let (old, new) = (*old, clamp(wparam.cast_signed(), *low, *high));
     // 見える棒は、位置を替えるとすぐに描き直す (Windows 実機 guest/dlgstart.golden)。
     let steps = if message == PBM_SETPOS { super::paint::repaint_steps(ctx.dll(), hwnd)? } else { Vec::new() };
-    if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
+    if message == PBM_SETPOS && let Some(Role::Control(Control { kind: Kind::Progress { pos, .. }, .. })) = ctx.dll_mut().windows.get_mut(hwnd).map(|window| &mut window.role) {
         *pos = new;
     }
     let thread = ctx.at().thread;
@@ -73,7 +73,7 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     if message == STM_GETIMAGE {
         return Ok(Reply::Return(old));
     }
-    if lparam == 0 || window.style & SS_CENTERIMAGE != 0 || window.window != window.client {
+    if lparam == 0 || window.style & SS_CENTERIMAGE != 0 || window.window != window.client() {
         return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
     }
     if super::super::family::shown(ctx.dll(), hwnd) {
@@ -86,9 +86,10 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     let top = window.window.top;
     let right = i32::try_from(cx).ok().and_then(|cx| left.checked_add(cx)).ok_or(state("像の Static の右端が 32 ビットを超えた"))?;
     let bottom = i32::try_from(cy).ok().and_then(|cy| top.checked_add(cy)).ok_or(state("像の Static の下端が 32 ビットを超えた"))?;
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("像の Static が無い"))?;
-    window.window = super::super::Rect { left, top, right, bottom };
-    window.client = window.window;
+    let rect = super::super::Rect { left, top, right, bottom };
+    let (user, surfaces, _) = super::super::needs::surfaces(ctx);
+    user.place(surfaces, hwnd, rect, rect).ok_or(state("像の Static が無い"))?;
+    let window = user.windows.get_mut(hwnd).ok_or(state("像の Static が無い"))?;
     if let Role::Control(Control { kind: Kind::ImageStatic { image }, .. }) = &mut window.role {
         *image = lparam;
     }

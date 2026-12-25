@@ -357,7 +357,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
                 };
                 return Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: Some(error) });
             }
-            let words = if action == WORK_AREA { work_words(ctx.dll().desktop.screen).unwrap_or(simple.words) } else { simple.words };
+            let words = if action == WORK_AREA { work_words(ctx.dll().desktop.screen()).unwrap_or(simple.words) } else { simple.words };
             Ok(Answer { offset: 0, words: Cow::Borrowed(words), ok: simple.ok, error: simple.error })
         }
     }

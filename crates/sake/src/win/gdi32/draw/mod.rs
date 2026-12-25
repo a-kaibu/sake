@@ -161,10 +161,10 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
             },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
-        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: super::needs::window_layout(ctx, hwnd)? },
+        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: ctx.dll().windows.layout(hwnd) },
     };
     let bounds = match &pixels {
-        Pixels::Window { hwnd, .. } => super::needs::window_area(ctx, *hwnd)?,
+        Pixels::Window { hwnd, .. } => ctx.dll().windows.area(*hwnd),
         // 既定のビットマップへ描く関数は成功し、画素は変わらない (guest/defdraw.golden)。
         Pixels::Nowhere { .. } => Area { left: 0, top: 0, right: 0, bottom: 0 },
         Pixels::Guest(_) | Pixels::Device { .. } => pixels.layout().bounds(),
@@ -247,7 +247,7 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::ScreenDc)),
-        Surface::Window(hwnd) => super::needs::window_area(ctx, hwnd)?,
+        Surface::Window(hwnd) => ctx.dll().windows.area(hwnd),
     };
     Ok(bounds)
 }
@@ -467,7 +467,7 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
             abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
         }
         Pixels::Window { hwnd, .. } => {
-            super::needs::read_window(ctx, *hwnd, band_range(band)?)
+            ctx.dll_mut().windows.pixels_in(*hwnd, band_range(band)?).ok_or(state("DC のウィンドウが無い"))
         }
         Pixels::Device { bitmap, .. } => {
             let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
@@ -498,10 +498,10 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
         }
         Pixels::Window { hwnd, .. } => {
             let range = band_range(band)?;
-            super::needs::draw_window(ctx, *hwnd, |surface| {
+            ctx.dll_mut().windows.draw(*hwnd, |surface| {
                 surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
                 Ok(())
-            })
+            }).ok_or(state("DC のウィンドウが無い"))?
         }
         Pixels::Device { bitmap, format, .. } => {
             let range = band_range(band)?;

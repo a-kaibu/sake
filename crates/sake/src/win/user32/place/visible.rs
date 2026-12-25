@@ -94,12 +94,12 @@ pub(in crate::win::user32) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u3
     let mut insets = crate::win::user32::frame::window_insets(API, crate::win::user32::frame::era(API, ctx.core())?, window)?;
     if window.menu.is_some() {
         // 前の行の高さ (幅が広がれば行は増えない)。
-        insets.top = window.client.top.saturating_sub(window.window.top);
+        insets.top = window.client().top.saturating_sub(window.window.top);
     }
     let presence = if ctx.dll().desktop.activation.active() == Some(handle) { Presence::Active } else { Presence::Inactive };
     let change = if target == window.window {
         Target::Same
-    } else if client_grows(window.client, insets.client(target)) {
+    } else if client_grows(window.client(), insets.client(target)) {
         Target::Grows
     } else {
         Target::Other
@@ -109,7 +109,7 @@ pub(in crate::win::user32) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u3
     if redrawn || !window.children.is_empty() {
         return Err(unsupported(API, User32Case::MoveVisibleOtherWindow));
     }
-    let before = window.client.size();
+    let before = window.client().size();
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let changing = positioning(handle, HWND_TOP, rect, MOVE_FLAGS);

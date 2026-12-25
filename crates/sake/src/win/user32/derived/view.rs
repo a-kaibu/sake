@@ -114,7 +114,7 @@ const fn page(rich: RichText, width: i32) -> Page {
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<(i32, i32, bool), End>)]
 fn room(user: &User, hwnd: Hwnd) -> Result<(i32, i32, bool), End> {
     let window = user.window(hwnd.0).ok_or(state("並べる欄が無い"))?;
-    let (width, height) = window.client.size();
+    let (width, height) = window.client().size();
     let (width, height) = i32::try_from(width).ok().zip(i32::try_from(height).ok()).ok_or(state("欄の大きさ"))?;
     let barred = window.style & WS_VSCROLL != 0;
     Ok((if barred { width.saturating_add(BAR) } else { width }, height, barred))

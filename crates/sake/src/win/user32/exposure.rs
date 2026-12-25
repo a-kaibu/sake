@@ -25,9 +25,9 @@ use super::{Hwnd, Rect, Role, User};
 /// - 変える: user
 /// - 失敗: 何も変えない
 fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?;
-    let (width, height) = window.client.size();
-    let seen = region.offset(i64::from(window.client.left).saturating_neg(), i64::from(window.client.top).saturating_neg()).intersect(Area::at(0, 0, i64::from(width), i64::from(height)));
+    let window = user.windows.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+    let (width, height) = window.client().size();
+    let seen = region.offset(i64::from(window.client().left).saturating_neg(), i64::from(window.client().top).saturating_neg()).intersect(Area::at(0, 0, i64::from(width), i64::from(height)));
     for area in seen.areas() {
         window.update.add(*area);
     }
@@ -45,7 +45,7 @@ fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
 fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
-        if renew(user, hwnd, region)? && let Some(window) = user.windows.get_mut(&hwnd) {
+        if renew(user, hwnd, region)? && let Some(window) = user.windows.get_mut(hwnd) {
             window.border.shown(window.role == Role::Guest);
         }
     }
@@ -74,7 +74,7 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
     let inner = super::family::visible_descendants(user, hwnd);
     for hwnd in core::iter::once(hwnd).chain(inner) {
-        if let Some(window) = user.windows.get_mut(&hwnd) {
+        if let Some(window) = user.windows.get_mut(hwnd) {
             window.border.shown(window.role == Role::Guest && !window.update.is_empty());
         }
     }
@@ -109,7 +109,7 @@ pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Reg
     if Region::rect(whole).areas().iter().all(|area| update.areas().iter().fold(Region::rect(*area), |left, part| left.without(*part)).is_empty()) {
         return Ok(Param::Value(1));
     }
-    let client = ctx.dll().window(hwnd.0).ok_or(state("描くウィンドウが無い"))?.client;
+    let client = ctx.dll().window(hwnd.0).ok_or(state("描くウィンドウが無い"))?.client();
     let region = update.offset(i64::from(client.left), i64::from(client.top));
     super::needs::region_object(ctx, region).map(Param::Region)
 }

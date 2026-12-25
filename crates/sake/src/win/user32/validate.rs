@@ -88,17 +88,17 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
     }
     let bounds = seq::window_bounds(ctx, hwnd)?;
     let user = ctx.dll();
-    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
+    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client();
     let mut children = Vec::new();
     for child in family::overdrawn(user, hwnd) {
         let (Some(room), Some(entry)) = (user.child_area(child), user.window(child.0)) else { return Err(state("子のウィンドウが無い")) };
-        let shift = (i64::from(client.left).saturating_sub(i64::from(entry.client.left)), i64::from(client.top).saturating_sub(i64::from(entry.client.top)));
+        let shift = (i64::from(client.left).saturating_sub(i64::from(entry.client().left)), i64::from(client.top).saturating_sub(i64::from(entry.client().top)));
         children.push((child, shift, room));
     }
     let windows = &mut ctx.dll_mut().windows;
-    apply(windows.get_mut(&hwnd).ok_or(state("ウィンドウが無い"))?, areas, (0, 0), bounds, change);
+    apply(windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?, areas, (0, 0), bounds, change);
     for (child, shift, room) in children {
-        let window = windows.get_mut(&child).ok_or(state("ウィンドウが無い"))?;
+        let window = windows.get_mut(child).ok_or(state("ウィンドウが無い"))?;
         if apply(window, areas, shift, room, change) && matches!(change, Change::Add { .. }) {
             window.erase = true;
             window.border = Border::Unpainted;

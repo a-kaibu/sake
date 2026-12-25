@@ -41,7 +41,7 @@ pub(in crate::win::user32) fn reorderable(user: &User, control: OwnControl, afte
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, OwnControl, OwnControl) -> Result<(), End>)]
 pub(in crate::win::user32) fn reorder(ctx: &mut Ctx<'_, '_, User>, parent: Hwnd, control: OwnControl, after: OwnControl) -> Result<(), End> {
-    let children = &mut ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children;
+    let children = &mut ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?.children;
     placed_after(children, control.hwnd(), after.hwnd()).ok_or(state("子が親の並びに無い"))
 }
 

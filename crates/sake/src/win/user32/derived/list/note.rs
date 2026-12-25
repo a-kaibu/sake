@@ -116,7 +116,7 @@ pub(in crate::win::user32) fn bytes(user: &User, note: Note) -> Result<Vec<u8>, 
         Note::Draw { list, item, action, state: flags, dc } => {
             let window = user.window(list.0).ok_or(state("一覧のウィンドウが無い"))?;
             let (top, bottom) = items(user, list)?.span(item).ok_or(state("描く項目が無い"))?;
-            le_bytes(&[ODT_LISTBOX, family(user, list)?.1, item, u32::from(action), u32::from(flags), list.0, dc.0, 0, top.cast_unsigned(), window.client.size().0, bottom.cast_unsigned(), 0])
+            le_bytes(&[ODT_LISTBOX, family(user, list)?.1, item, u32::from(action), u32::from(flags), list.0, dc.0, 0, top.cast_unsigned(), window.client().size().0, bottom.cast_unsigned(), 0])
         }
     })
 }

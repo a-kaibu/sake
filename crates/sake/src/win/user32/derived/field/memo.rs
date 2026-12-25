@@ -199,7 +199,7 @@ fn current(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Shee
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Area, End>)]
 pub(in crate::win::user32::derived) fn inside(user: &User, hwnd: Hwnd) -> Result<Area, End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("描く入力欄が無い"))?.client.size();
+    let (width, height) = user.window(hwnd.0).ok_or(state("描く入力欄が無い"))?.client().size();
     Ok(Area { left: 1, top: 1, right: i64::from(width).saturating_sub(1), bottom: i64::from(height).saturating_sub(1) })
 }
 
@@ -228,7 +228,7 @@ const fn format((width, height): (i32, i32), margins: u32) -> Option<[i32; 4]> {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd, Field) -> Result<[i32; 4], End>)]
 fn room(user: &User, hwnd: Hwnd, field: Field) -> Result<[i32; 4], End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("並べる入力欄が無い"))?.client.size();
+    let (width, height) = user.window(hwnd.0).ok_or(state("並べる入力欄が無い"))?.client().size();
     let size = i32::try_from(width).ok().zip(i32::try_from(height).ok()).ok_or_else(unmeasured)?;
     format(size, field.margins).ok_or_else(unmeasured)
 }
@@ -252,7 +252,7 @@ fn rewrite(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, text: Wide) ->
         return Err(unmeasured());
     }
     scroll::hold(ctx, hwnd, vertical, Some(horizontal))?;
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("替える入力欄が無い"))?.text = text;
+    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("替える入力欄が無い"))?.text = text;
     super::super::adopt(ctx, hwnd, Derived::Edit(field))
 }
 
@@ -478,7 +478,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
             placed(&sheet, field, message, wparam).map(Reply::Return).ok_or(refused)
         }
         WM_NCHITTEST => {
-            let client = ctx.dll().window(hwnd.0).ok_or(state("当たりを尋ねる入力欄が無い"))?.client;
+            let client = ctx.dll().window(hwnd.0).ok_or(state("当たりを尋ねる入力欄が無い"))?.client();
             hit(point(lparam), client).map(Reply::Return).ok_or(refused)
         }
         WM_NCPAINT if wparam == 1 => ink::frame(ctx, hwnd, field),
@@ -513,7 +513,7 @@ pub(in crate::win::user32::derived) fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: 
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
 /// - 後: [`bar::faded`] の並び @test(sake::wizard wizmemo_matches_japanese_windows)
 pub(in crate::win::user32::derived) fn bars(user: &User, hwnd: Hwnd, whole: Area) -> Result<Vec<Op>, End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("棒を描く入力欄が無い"))?.client.size();
+    let (width, height) = user.window(hwnd.0).ok_or(state("棒を描く入力欄が無い"))?.client().size();
     Ok(bar::faded(Area::at(whole.left.saturating_add(EDGE), whole.top.saturating_add(EDGE), i64::from(width), i64::from(height))))
 }
 

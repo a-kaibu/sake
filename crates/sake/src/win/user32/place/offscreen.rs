@@ -158,7 +158,7 @@ pub(in crate::win::user32) const fn measured(shape: Shape, stage: Stage) -> Resu
 /// # 契約
 /// - 後: 上の答え @test(sake::guests bgiwin::the_default_host_matches_windows)
 fn is_sized_popup(window: &Window) -> bool {
-    let (width, height) = window.client.size();
+    let (width, height) = window.client().size();
     window.style & frame::WS_CAPTION == frame::WS_CAPTION
         && window.style & (frame::WS_POPUP | WS_CHILD) == frame::WS_POPUP
         && window.menu.is_none()
@@ -174,7 +174,7 @@ fn is_sized_popup(window: &Window) -> bool {
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(super) fn revealable(screen: Rect, window: &Window, kept: u32) -> bool {
-    !window.visible && window.icons.asked() && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::win::user32::api::WS_VISIBLE
+    !window.visible() && window.icons.asked() && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::win::user32::api::WS_VISIBLE
 }
 
 /// SetWindowPos の形 `shape` の列を始める (`rect` は渡した左、上、幅、高さ)。
@@ -199,14 +199,14 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     };
     let window = ctx.dll().window(handle.0).ok_or(crate::win::state("置くウィンドウが無い"))?;
     let asked = window.icons.asked();
-    let (now, client) = (window.window, window.client);
+    let (now, client) = (window.window, window.client());
     let [left, top, cx, cy] = rect;
     let (dx, dy) = (left.wrapping_sub(now.left), top.wrapping_sub(now.top));
     let target = shifted(now, dx, dy);
     let stage = Stage {
         popup: is_sized_popup(window),
-        visible: window.visible,
-        away: !monitors::on_screen(desktop_rect(ctx.dll().desktop.screen), if shape == Shape::ShowAway { target } else { now }),
+        visible: window.visible(),
+        away: !monitors::on_screen(desktop_rect(ctx.dll().desktop.screen()), if shape == Shape::ShowAway { target } else { now }),
         sizing: if shape == Shape::Front { sizing(now.size(), client.size(), (cx, cy)) } else { Sizing::Same },
         activity,
     };
@@ -217,7 +217,8 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     let mut steps = vec![Step::Succeed];
     match shape {
         Shape::ShowAway => {
-            ctx.dll_mut().place(handle, target, shifted(client, dx, dy)).ok_or(crate::win::state("置く先が 32 ビットを超えた"))?;
+            let (user, surfaces, _) = crate::win::user32::needs::surfaces(ctx);
+            user.place(surfaces, handle, target, shifted(client, dx, dy)).ok_or(crate::win::state("置く先が 32 ビットを超えた"))?;
             steps.extend([Step::Effect(Effect::Reveal(handle)), changed(OTHER_APP_WINDOW, SHOWN_AWAY)]);
             if !asked {
                 steps.extend(crate::win::user32::caption::ask_icons(ctx.dll_mut(), handle));

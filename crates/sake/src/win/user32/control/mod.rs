@@ -592,7 +592,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if let Kind::Edit { in_combo, .. } = kind {
                 return edit::set_text(ctx, handle, title, in_combo);
             }
-            ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = title;
+            ctx.dll_mut().windows.get_mut(text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = title;
             // 見える押しボタンは、すぐに二度描く (Windows 実機 guest/dlgstart.golden)。
             let mut steps = paint::repaint_steps(ctx.dll(), handle)?;
             steps.extend(steps.clone());

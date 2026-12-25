@@ -50,7 +50,7 @@ pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End
     let lone_top = family::parent_word(window.family) == 0 && window.children.is_empty() && family::owned(ctx.dll(), hwnd).is_none();
     let desktop = &ctx.dll().desktop;
     let active_behind = desktop.activation.active() == Some(hwnd) && desktop.activation.behind();
-    let case = hide_case(lone_top, window.visible, active_behind).map_err(|case| unsupported("SetWindowPos", case))?;
+    let case = hide_case(lone_top, window.visible(), active_behind).map_err(|case| unsupported("SetWindowPos", case))?;
     let steps = match case {
         Hiding::Shown => {
             let [changing, hidden, changed] = destroy::hiding_steps(hwnd, window.window, false);

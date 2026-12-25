@@ -4,19 +4,13 @@
 //! gdi32 は面を「ウィンドウのクライアントの左上から並んだ画素」として読み書きする。子にはその並びの写しを [`Shared::lift`] で
 //! 作り、書いた後で [`Shared::lower`] で親の面へ戻す。親のクライアントからはみ出した所は写しでは 0 で、書いても残らない。
 
-use super::family::Family;
-use super::{Hwnd, Rect, User};
+use super::PIXEL;
 use crate::guest::host_len;
-use crate::win::gdi32::surface::{Area, Region};
-
-/// 32 ビットの画素のバイト数。
-const PIXEL: usize = 4;
+use crate::win::geom::Rect;
 
 /// いちばん上の親の面の中の、子のクライアントの場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Shared {
-    /// いちばん上の親。
-    pub(super) root: Hwnd,
     /// 親のクライアントの左上から子のクライアントの左上まで (横、縦)。
     offset: (i64, i64),
     /// 子のクライアントの大きさ (幅、高さ)。
@@ -40,7 +34,7 @@ pub(super) struct Run {
 ///
 /// # 契約
 /// - 拒む: 行が子か親の外か、親の面の中に画素が無ければ `None`
-/// - 後: 子の (x, y) が親の (offset.0 + x, offset.1 + y) に当たる、両方の中の全ての x の並び @test(a_child_row_maps_pixel_by_pixel) @kani(user_shared_run)
+/// - 後: 子の (x, y) が親の (offset.0 + x, offset.1 + y) に当たる、両方の中の全ての x の並び @test(a_child_row_maps_pixel_by_pixel) @kani(gdi_shared_run)
 ///
 /// 篩型で絞らない: 大きさと位置はどの値でも (外は拒む)
 #[must_use]
@@ -74,14 +68,23 @@ fn bytes_of(start: i64, len: i64) -> Option<core::ops::Range<usize>> {
 }
 
 impl Shared {
-    /// 親を持たないウィンドウ `root` (クライアントの大きさ `size`) の、自分の面の全体。
+    /// 親を持たないウィンドウ (クライアントの大きさ `size`) の、自分の面の全体。
     ///
     /// # 契約
     /// - 後: 面と同じ大きさで、ずれの無い場所 @test(a_child_draws_on_the_surface_the_host_sees)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (面の長さは u64 で計算する)
-    pub(super) const fn whole(root: Hwnd, size: (u32, u32)) -> Shared {
-        Shared { root, offset: (0, 0), size, root_size: size }
+    pub(super) const fn whole(size: (u32, u32)) -> Shared {
+        Shared { offset: (0, 0), size, root_size: size }
+    }
+
+    /// いちばん上の親 (クライアントの長方形 `parent`) の面の中の、クライアントの長方形 `child` の子の場所 (どちらも画面の座標)。
+    ///
+    /// # 契約
+    /// - 後: 両方の長方形から求めた場所 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+    pub(super) fn within(parent: Rect<i32>, child: Rect<i32>) -> Shared {
+        let offset = (i64::from(child.left).saturating_sub(i64::from(parent.left)), i64::from(child.top).saturating_sub(i64::from(parent.top)));
+        Shared { offset, size: child.size(), root_size: parent.size() }
     }
 
     /// 面のバイト数 (幅 × 高さ × 4)。
@@ -172,134 +175,7 @@ impl Shared {
     }
 }
 
-impl User {
-    /// ウィンドウ `hwnd` の長方形とクライアントを替え、子孫を同じだけクライアントの左上と共に動かす (子の長方形も画面の座標で持つ)。
-    ///
-    /// # 契約
-    /// - 拒む: ウィンドウが無いか、動かした座標が 32 ビットを超えれば `None` で何も変えない
-    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、様式で隠したウィンドウの前に得た DC の描ける範囲は空になる @test(placing_a_window_carries_its_children)
-    /// - 変える: self.windows, self.style_hidden
-    pub(super) fn place(&mut self, hwnd: Hwnd, window: Rect, client: Rect) -> Option<()> {
-        let old = self.windows.get(&hwnd)?.client;
-        let (across, down) = (client.left.checked_sub(old.left)?, client.top.checked_sub(old.top)?);
-        let mut places = vec![(hwnd, window, client)];
-        for child in super::family::descendants(self, hwnd) {
-            let entry = self.windows.get(&child)?;
-            places.push((child, entry.window.moved(across, down)?, entry.client.moved(across, down)?));
-        }
-        for (target, window, client) in places {
-            if let Some(entry) = self.windows.get_mut(&target) {
-                entry.window = window;
-                entry.client = client;
-                self.style_hidden.settle(target);
-            }
-        }
-        Some(())
-    }
-
-    /// ウィンドウ `hwnd` のクライアントの全体と、見える子孫の見える所を更新の領域にして消去を求める。
-    ///
-    /// # 契約
-    /// - 拒む: ウィンドウが無ければ `None` で何も変えない
-    /// - 後: ウィンドウと見える子孫の全てが描き直しを待つ @test(sake::guests bootdlg::the_default_host_matches_windows)
-    /// - 変える: self.windows
-    pub(super) fn invalidate_family(&mut self, hwnd: Hwnd) -> Option<()> {
-        self.windows.get_mut(&hwnd)?.renew();
-        for child in super::family::descendants(self, hwnd) {
-            if let Some(area) = self.child_area(child).filter(|area| !area.is_empty())
-                && let Some(entry) = self.windows.get_mut(&child)
-            {
-                entry.update.replace(Region::rect(area));
-                entry.erase = true;
-            }
-        }
-        Some(())
-    }
-
-    /// ウィンドウ `hwnd` のいちばん上の親 (親の無いウィンドウは自分)。
-    ///
-    /// # 契約
-    /// - 拒む: ウィンドウか、先祖のどれかが無ければ `None`
-    /// - 後: 親を辿った先の、親の無いウィンドウ @test(sake::guests ctlpaint::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win) fn root(&self, hwnd: Hwnd) -> Option<Hwnd> {
-        let mut at = hwnd;
-        loop {
-            match self.windows.get(&at)?.family {
-                Family::Top | Family::Owned { .. } => return Some(at),
-                Family::Child { parent, .. } => at = parent,
-            }
-        }
-    }
-
-    /// 子のウィンドウ `hwnd` が描く、いちばん上の親の面の中の場所。
-    ///
-    /// # 契約
-    /// - 拒む: 無いウィンドウか、親の無いウィンドウ (自分の面へ描く) なら `None`
-    /// - 後: 両方のクライアントの画面の長方形から求めた場所 @test(sake::guests ctlpaint::the_default_host_matches_windows)
-    #[must_use]
-    pub(super) fn shared(&self, hwnd: Hwnd) -> Option<Shared> {
-        let root = self.root(hwnd)?;
-        if root == hwnd {
-            return None;
-        }
-        let (child, parent) = (self.windows.get(&hwnd)?.client, self.windows.get(&root)?.client);
-        let offset = (i64::from(child.left).saturating_sub(i64::from(parent.left)), i64::from(child.top).saturating_sub(i64::from(parent.top)));
-        Some(Shared { root, offset, size: child.size(), root_size: parent.size() })
-    }
-
-    /// 画面の全体を、ウィンドウ `hwnd` のクライアントの座標にしたもの。
-    ///
-    /// # 契約
-    /// - 拒む: ウィンドウが無ければ `None`
-    /// - 後: 左上がクライアントの左上の負、大きさが画面の大きさの矩形 @test(sake::guests fulldraw::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win) fn screen_area(&self, hwnd: Hwnd) -> Option<Area> {
-        let window = self.windows.get(&hwnd)?;
-        let (width, height) = self.desktop.screen.size();
-        Some(Area::at(0i64.saturating_sub(i64::from(window.client.left)), 0i64.saturating_sub(i64::from(window.client.top)), i64::from(width), i64::from(height)))
-    }
-
-    /// 領域 `region` (ウィンドウ `hwnd` のクライアントの座標) の、画面に入る所。ウィンドウの DC も BeginPaint の更新の矩形も画面から
-    /// はみ出さない (Windows 実機 guest/fulldraw.golden の dc・paint)。
-    ///
-    /// # 契約
-    /// - 後: `region` と、画面をクライアントの座標にしたものの重なり。無いウィンドウは `region` のまま @test(sake::guests fulldraw::the_default_host_matches_windows)
-    #[must_use]
-    pub(super) fn on_screen(&self, hwnd: Hwnd, region: &Region) -> Region {
-        self.screen_area(hwnd).map_or_else(|| region.clone(), |screen| region.intersect(screen))
-    }
-
-    /// 子のウィンドウ `hwnd` のクライアントのうち描ける所 (子のクライアントの座標): 全ての先祖のクライアントの中。隠れた子は空。
-    ///
-    /// # 契約
-    /// - 拒む: 無いウィンドウか、親の無いウィンドウ (描ける範囲を狭めない) なら `None`
-    /// - 後: 自分か先祖のどれかが隠れていれば空、他は子のクライアントと全ての先祖のクライアントの重なり @test(sake::guests ctlpaint::the_default_host_matches_windows)
-    #[must_use]
-    pub(super) fn child_area(&self, hwnd: Hwnd) -> Option<Area> {
-        let window = self.windows.get(&hwnd)?;
-        let Family::Child { parent, .. } = window.family else { return None };
-        if !super::family::shown(self, hwnd) {
-            return Some(Area::at(0, 0, 0, 0));
-        }
-        let (left, top) = (i64::from(window.client.left), i64::from(window.client.top));
-        let (width, height) = window.client.size();
-        let mut area = Area::at(0, 0, i64::from(width), i64::from(height));
-        let mut above = Some(parent);
-        while let Some(entry) = above.and_then(|next| self.windows.get(&next)) {
-            let (width, height) = entry.client.size();
-            let origin = (i64::from(entry.client.left).saturating_sub(left), i64::from(entry.client.top).saturating_sub(top));
-            area = area.intersect(Area::at(origin.0, origin.1, i64::from(width), i64::from(height)));
-            above = match entry.family {
-                Family::Child { parent, .. } => Some(parent),
-                Family::Top | Family::Owned { .. } => None,
-            };
-        }
-        Some(area)
-    }
-}
-
 #[cfg(test)]
-pub(super) mod tests;
+mod tests;
 #[cfg(kani)]
 mod proofs;

@@ -186,8 +186,7 @@ pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> 
         None => None,
     };
     ctx.dll_mut().blinks.insert(thread, Blink { lit, ..caret });
-    let (user, _, env) = ctx.parts();
-    crate::win::user32::paint::present(user, env, edit);
+    super::super::needs::present(ctx, edit);
     Ok(())
 }
 

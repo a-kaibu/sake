@@ -325,7 +325,7 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (Hdc, Index)) -> Res
     if index < MEASURED_CAPS.0 || index > MEASURED_CAPS.1 {
         return Err(unsupported(API, Gdi32Case::IndexOutsideMeasured));
     }
-    Ok(Reply::Return(told_cap(super::needs::screen(ctx), index).cast_unsigned()))
+    Ok(Reply::Return(told_cap(ctx.dll().windows.screen(), index).cast_unsigned()))
 }
 
 /// 白黒のビットマップのビット列: 行は 16 ビットへ揃えたバイト数、ビットは MSB 先で 1 は白。

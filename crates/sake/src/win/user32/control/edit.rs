@@ -91,7 +91,7 @@ impl Selection {
 /// - 変える: user.windows
 /// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
 fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), End> {
-    let Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) = user.windows.get_mut(&hwnd).map(|window| &mut window.role) else {
+    let Some(Role::Control(Control { kind: Kind::Edit { selection, .. }, .. })) = user.windows.get_mut(hwnd).map(|window| &mut window.role) else {
         return Err(state("選択を持つ Edit が無い"));
     };
     *selection = new;
@@ -111,7 +111,7 @@ fn select(user: &mut User, hwnd: Hwnd, new: Selection) -> Result<(), End> {
 pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, text: Wide, in_combo: bool) -> Result<Reply, End> {
     let empty = text.is_empty();
     select(ctx.dll_mut(), edit, Selection::default())?;
-    ctx.dll_mut().windows.get_mut(&edit).ok_or(state("文字を持つ Edit が無い"))?.text = text;
+    ctx.dll_mut().windows.get_mut(edit).ok_or(state("文字を持つ Edit が無い"))?.text = text;
     // 見える Edit は後で描き直す (キャレットは描き直すと点く)。
     let mut steps = if crate::win::user32::family::shown(ctx.dll(), edit) { vec![Step::Effect(Effect::Invalidate(edit))] } else { Vec::new() };
     if !empty {

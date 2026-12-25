@@ -588,13 +588,13 @@ fn shown(ctx: &Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>,
     let Kind::Clipper(Clipper { hwnd, owner: _, list: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
     let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
-    if !window.visible {
+    if !window.visible() {
         return Ok(None);
     }
-    let client = window.client;
-    let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
+    let client = window.client();
     let Some(part) = to.overlap(client) else { return Ok(None) };
-    let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
+    let (width, height) = client.size();
+    let face = Plane::packed(width, height, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
     let part = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
     Ok(Some(Shown { hwnd, face, corner: Point { x: client.left, y: client.top }, part }))
 }

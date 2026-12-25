@@ -71,7 +71,7 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
     let window = own_window(ctx, API, hwnd.0)?;
     let handle = hwnd;
     let activation = &ctx.dll().desktop.activation;
-    match bring_case(window.visible, activation.focused(), activation.behind(), activation.active(), handle).map_err(|case| unsupported(API, case))? {
+    match bring_case(window.visible(), activation.focused(), activation.behind(), activation.active(), handle).map_err(|case| unsupported(API, case))? {
         Bring::Foreground => return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE)),
         Bring::Already => return Ok(Reply::Return(TRUE)),
         Bring::Claim => {

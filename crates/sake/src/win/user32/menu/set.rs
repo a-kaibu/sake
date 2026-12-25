@@ -58,7 +58,7 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 /// 枠を変える列を始めるウィンドウを確かめる。
 pub(in crate::win::user32) fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
     let window = own_frame(ctx, api, at, hwnd)?;
-    if window.visible {
+    if window.visible() {
         super::super::reshape::reframe_case(ctx.dll(), Hwnd(hwnd), window).map_err(|case| unsupported(api, case))?;
     }
     Ok(())
@@ -133,7 +133,7 @@ pub(in crate::win::user32) const MENU_REFRAME: Reframe = Reframe::unordered(0);
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe) -> Result<Vec<Step>, End>)]
 pub(in crate::win::user32) fn frame_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe) -> Result<Vec<Step>, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
-    let (rect, client) = (window.window, window.client);
+    let (rect, client) = (window.window, window.client());
     ctx.dll_mut().placing.insert(hwnd, rect);
     Ok(steps(hwnd, client, reframe, None))
 }
@@ -167,8 +167,8 @@ fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     let user = ctx.dll();
     user.window(hwnd).is_some_and(|window| {
         let form = window.style & (WS_CHILD | WS_POPUP) == WS_POPUP && captioned(window.style) && super::init::has_row(user, window);
-        let settled = window.visible && window.icons.asked() && user.desktop.activation.active() == Some(Hwnd(hwnd));
-        window.thread == at.thread && form && settled && !window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.visible))
+        let settled = window.visible() && window.icons.asked() && user.desktop.activation.active() == Some(Hwnd(hwnd));
+        window.thread == at.thread && form && settled && !window.children.iter().any(|child| user.window(child.0).is_some_and(super::super::Window::visible))
     })
 }
 
@@ -183,7 +183,7 @@ fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
 fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     ctx.dll().window(hwnd).is_some_and(|window| {
         let measured = if window.menu.is_some() { window.icons.asked() } else { !captioned(window.style) };
-        window.thread == at.thread && window.visible && measured && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen)
+        window.thread == at.thread && window.visible() && measured && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen())
     })
 }
 
@@ -221,11 +221,11 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
     // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
     // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
     // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
-    let visible = window.visible;
-    let painted = (visible && !super::super::grow::frame_hidden(window, ctx.dll().desktop.screen)).then(|| super::super::reshape::repaint(hwnd, menu));
-    let (rect, client) = (window.window, window.client);
+    let visible = window.visible();
+    let painted = (visible && !super::super::grow::frame_hidden(window, ctx.dll().desktop.screen())).then(|| super::super::reshape::repaint(hwnd, menu));
+    let (rect, client) = (window.window, window.client());
     ctx.dll_mut().placing.insert(hwnd, rect);
-    let prepares = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare()) && captioned;
+    let prepares = ctx.dll_mut().windows.get_mut(hwnd).is_some_and(|window| window.border.prepare()) && captioned;
     // 見えるウィンドウの枠は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden・guest/fullwin.golden の widebar)。
     let shape = if visible { reframe.shown() } else { reframe };
     let mut steps = steps(hwnd, client, Reframe { cleared: shape.cleared || prepares, ..shape }, painted);
@@ -271,7 +271,7 @@ pub(in crate::win::user32) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, api: &
 pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, reframe: Reframe) -> Result<Reply, End> {
     let at = ctx.at();
     framable(ctx, api, at, hwnd)?;
-    if ctx.dll().window(hwnd).is_some_and(|window| window.visible) {
+    if ctx.dll().window(hwnd).is_some_and(super::super::Window::visible) {
         return Err(unsupported(api, User32Case::VisibleWindow));
     }
     if reframe.requested & SWP_NOZORDER == 0 && ctx.dll().local.unsorted == Some(Hwnd(hwnd)) {
@@ -320,7 +320,7 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (Hwnd, Hmenu)) -> Result<
     }
     let handle = hwnd;
     let placed = (menu.0 != 0).then(|| WindowMenu { handle: menu.0, items: Box::default() });
-    let before = ctx.dll_mut().windows.get_mut(&handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
+    let before = ctx.dll_mut().windows.get_mut(handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
     if let Some(before) = before {
         ctx.dll_mut().menus.release(before.handle);
     }

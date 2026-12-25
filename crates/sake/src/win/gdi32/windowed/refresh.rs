@@ -9,8 +9,10 @@ use kome::Instant;
 
 use crate::win::{Env, Windows};
 
-use super::display::FREQUENCY;
-use super::{Hwnd, User};
+use crate::win::args::Hwnd;
+
+/// 画面の書き換えの周波数 (Hz)。
+pub const FREQUENCY: u32 = 64;
 
 /// 画面を一度書き換える間 (ナノ秒)。
 const PERIOD: u64 = 15_625_000;
@@ -26,8 +28,8 @@ impl Refresh {
     /// 時刻 `nanos` に、来ている書き換えを済ませる。
     ///
     /// # 契約
-    /// - 拒む: 書き換えの時刻が来ていなければ偽で、何も変えない @kani(user_refresh_pass)
-    /// - 後: 来ていれば真で、次の書き換えは `nanos` の一周期の後 (64 ビットに収まらなければその最大) @kani(user_refresh_pass)
+    /// - 拒む: 書き換えの時刻が来ていなければ偽で、何も変えない @kani(gdi_refresh_pass)
+    /// - 後: 来ていれば真で、次の書き換えは `nanos` の一周期の後 (64 ビットに収まらなければその最大) @kani(gdi_refresh_pass)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (溢れれば最大にする)
@@ -43,7 +45,7 @@ impl Refresh {
     /// 次の書き換えの時刻 (ナノ秒)。
     ///
     /// # 契約
-    /// - 後: [`Refresh::pass`] が真になる最も早い時刻 @kani(user_refresh_pass)
+    /// - 後: [`Refresh::pass`] が真になる最も早い時刻 @kani(gdi_refresh_pass)
     ///
     /// 篩型で絞らない: 時刻はどの値でも
     pub(super) const fn next(self) -> u64 {
@@ -56,16 +58,6 @@ impl Refresh {
 #[must_use = "書き換えを確かめた証は next_refresh に渡す"]
 pub(crate) struct Refreshed(());
 
-impl User {
-    /// 前に見せてから描いた面を持つウィンドウ。
-    ///
-    /// # 契約
-    /// - 後: 前に見せてから描いた面を持つ、いちばん上のウィンドウの全て (番号の順) @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
-    fn unshown(&self) -> impl Iterator<Item = Hwnd> {
-        self.windows.iter().filter_map(|(&hwnd, window)| window.drawn.unshown().then_some(hwnd))
-    }
-}
-
 impl Windows {
     /// kome の今の時刻までに画面の書き換えの時刻が来ていれば、前に見せてから描いた面を全てホストへ見せる。
     ///
@@ -73,13 +65,13 @@ impl Windows {
     /// - 後: 前に呼んでから書き換えの時刻が来ていれば、DC を返していないウィンドウの面も、描いたものは全てホストへの出力に足した。来ていなければ何もしない @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
     /// - 変える: self, env
     pub(crate) fn refresh(&mut self, env: &mut Env<'_>) -> Refreshed {
-        let user = &mut self.shared.user32;
-        if !user.refresh.pass(env.kernel.now().nanos()) {
+        let surfaces = &mut self.shared.gdi32.windows;
+        if !surfaces.refresh.pass(env.kernel.now().nanos()) {
             return Refreshed(());
         }
-        let drawn: Vec<Hwnd> = user.unshown().collect();
+        let drawn: Vec<Hwnd> = surfaces.unshown().collect();
         for hwnd in drawn {
-            super::paint::present(user, env, hwnd);
+            surfaces.present(env, hwnd);
         }
         Refreshed(())
     }
@@ -90,7 +82,8 @@ impl Windows {
     /// - 拒む: 前に見せてから描いた面が無ければ `None`
     /// - 後: 次の画面の書き換えの時刻 @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
     pub(crate) fn next_refresh(&self, Refreshed(()): Refreshed) -> Option<Instant> {
-        self.shared.user32.unshown().next().map(|_| Instant::from_nanos(self.shared.user32.refresh.next()))
+        let surfaces = &self.shared.gdi32.windows;
+        surfaces.unshown().next().map(|_| Instant::from_nanos(surfaces.refresh.next()))
     }
 }
 

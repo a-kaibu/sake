@@ -92,7 +92,7 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd
     if let Err(reply) = super::api::window_or_fail(ctx, hwnd.0, 0)? {
         return Ok(reply);
     }
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("ウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
     if index.0 == GWL_USERDATA {
         let (old, new) = low_exchanged(window.user_data, value);
         window.user_data = new;

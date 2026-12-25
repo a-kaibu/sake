@@ -170,7 +170,7 @@ const fn question(field: Field) -> u32 {
 fn shown_size(user: &User, hwnd: Hwnd) -> Result<(u32, u32), End> {
     let whole = super::outline(user, hwnd)?;
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else { return Err(state("子でない入力欄")) };
-    let (width, height) = user.window(parent.0).ok_or(state("入力欄の親が無い"))?.client.size();
+    let (width, height) = user.window(parent.0).ok_or(state("入力欄の親が無い"))?.client().size();
     let side = |from: i64, to: i64, room: u32| u32::try_from(to.min(i64::from(room)).saturating_sub(from)).ok().filter(|side| *side != 0 && from >= 0);
     side(whole.left, whole.right, width).zip(side(whole.top, whole.bottom, height)).ok_or_else(unmeasured)
 }
@@ -297,7 +297,7 @@ pub(super) fn gain(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
     ctx.dll_mut().carets.entry(thread).or_default().show(hwnd, at);
     super::adopt(ctx, hwnd, Derived::Edit(field.focus(true)))?;
     super::paint::focus_moved(ctx, hwnd)?;
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("フォーカスを得た入力欄が無い"))?.erase = true;
+    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("フォーカスを得た入力欄が無い"))?.erase = true;
     let mut steps = vec![Step::Succeed];
     if field.marks() {
         steps.extend(redraw(ctx, hwnd, field, room)?);

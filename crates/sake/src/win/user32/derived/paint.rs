@@ -196,7 +196,7 @@ pub(super) fn renamed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, 
 fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("描くボタンが無い"))?;
     let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
-    let size = window.client.size();
+    let size = window.client().size();
     if !face::measured(size) {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
@@ -231,10 +231,10 @@ fn face_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
 pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("描くボタンが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("描くボタンが無い"))?;
     window.cues_hidden = false;
     let Family::Child { parent, id } = window.family else { return Err(state("子でないボタン")) };
-    if !face::measured(window.client.size()) {
+    if !face::measured(window.client().size()) {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
     let text = window.text.clone();
@@ -335,7 +335,7 @@ fn write_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, area: Region)
 pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     if super::super::family::shown(ctx.dll(), hwnd) {
-        ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
+        ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
     }
     Ok(())
 }
@@ -351,7 +351,7 @@ pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(),
 pub(in crate::win::user32) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Result<Vec<u8>, End> {
     let window = user.window(hwnd.0).ok_or(state("描くボタンが無い"))?;
     let Family::Child { id, .. } = window.family else { return Err(state("子でないボタン")) };
-    let (width, height) = window.client.size();
+    let (width, height) = window.client().size();
     let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     Ok(crate::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, window.cues_hidden), 0]))
 }
@@ -419,7 +419,7 @@ pub(in crate::win::user32) fn colored(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, d
             if back != fill {
                 return Err(unsupported(API, User32Case::ControlColorChanged));
             }
-            let (width, height) = window.client.size();
+            let (width, height) = window.client().size();
             write(ctx, hwnd, dc, (Hgdi(brush), text), (width, height))
         }
         // 複数行の欄は、VCL の読むだけの欄の COLOR_BTNFACE も測った (guest/wizmemo.ja-golden の face)。
@@ -463,7 +463,7 @@ fn write(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, (brush, text): (Hgdi
 /// - 失敗: 変えうる ctx — 描く途中で止まる
 fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("描くボタンが無い"))?;
-    let (width, height) = window.client.size();
+    let (width, height) = window.client().size();
     let (width, height) = (i64::from(width), i64::from(height));
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let words = super::super::wintext::ansi(ctx, API, &window.text)?;
@@ -487,7 +487,7 @@ fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End>
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く途中で止まる
 pub(in crate::win::user32) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: Stage) -> Result<(), End> {
-    let found = painted(ctx.dll(), hwnd).map(|(window, derived)| (window.client, (window.family, window.window), derived.clone()));
+    let found = painted(ctx.dll(), hwnd).map(|(window, derived)| (window.client(), (window.family, window.window), derived.clone()));
     match (stage, found) {
         (Stage::Behind, Some((_, (family, outer), derived))) => {
             if let Derived::Edit(field) = derived {
@@ -557,11 +557,10 @@ pub(in crate::win::user32) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, d
 /// 描いた画素をホストへ見せる。
 ///
 /// # 契約
-/// - 後: [`super::super::paint::present`] と同じ @test(sake::wizard wizpaint_matches_japanese_windows)
+/// - 後: [`crate::win::gdi32::windowed::WindowSurfaces::present`] と同じ @test(sake::wizard wizpaint_matches_japanese_windows)
 /// - 変える: ctx
 pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
-    let (user, _, env) = ctx.parts();
-    super::super::paint::present(user, env, hwnd);
+    super::super::needs::present(ctx, hwnd);
 }
 
 #[cfg(kani)]

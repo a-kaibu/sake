@@ -33,7 +33,7 @@ pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     if modal(ctx.dll(), handle).is_none() {
         return own_class::default(ctx, handle, message.0, wparam.0, lparam.0);
     }
-    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ダイアログが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("ダイアログが無い"))?;
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
     let dlgproc = extra_word(&window.extra, DWLP_DLGPROC);
     if dlgproc == 0 {

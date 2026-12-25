@@ -366,7 +366,7 @@ fn unbar(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, measured: Option<WinError>) ->
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd, RichText) -> Result<(), End>)]
 fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?;
+    let window = user.windows.get_mut(hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?;
     let Role::Derived(derived) = &mut window.role else {
         return Err(state("RICHEDIT の状態が無い"));
     };
@@ -387,7 +387,7 @@ fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, text: &[u8]) -> Result<RichText, End> {
     const API: &str = "EM_STREAMIN";
     let title = super::super::wintext::title(ctx, text)?;
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
     let Role::Derived(derived) = &mut window.role else {
         return Err(state("RICHEDIT の状態が無い"));
     };

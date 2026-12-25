@@ -125,7 +125,7 @@ pub(in crate::win::user32) fn update(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [w
     if !matches!(wparam, HIDE_ALL | SHOW_ALL) || lparam != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredUiState));
     }
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
     window.cues_hidden = wparam == HIDE_ALL;
     let steps = window.children.iter().map(|child| Step::Send(Send::values(*child, WM_UPDATEUISTATE, wparam, lparam))).collect();
     let thread = ctx.thread();

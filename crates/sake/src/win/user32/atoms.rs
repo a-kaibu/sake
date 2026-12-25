@@ -135,7 +135,7 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (Hwnd, Va, Kernel
         Key::Text(text) => (super::needs::add_atom(ctx, &text).ok_or(unsupported(API, User32Case::AtomsExhausted))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     match window.props.iter_mut().find(|prop| prop.atom == atom) {
         Some(prop) => {
             prop.data = data.0;
@@ -197,7 +197,7 @@ fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (Hwnd, Va)) -> Resul
         Key::Text(text) => (super::needs::find_atom(ctx, &text).ok_or(unsupported(API, User32Case::NameNotInTable))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let Some(index) = window.props.iter().position(|prop| prop.atom == atom) else {
         return Ok(Reply::Return(0));
     };

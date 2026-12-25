@@ -6,7 +6,6 @@ use sake::win::api::unsupported;
 use sake::win::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
-use sake::win::state;
 use sake::win::args::Hwnd;
 use sake::win::user32::cursor::{Cursor, Hcursor};
 
@@ -21,7 +20,7 @@ use super::D3d8;
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u32)> {
-    ctx.view().shared.user32.window(hwnd).map(|window| window.client.size())
+    ctx.view().shared.user32.window(hwnd).map(|window| window.client().size())
 }
 
 /// ウィンドウ `hwnd` が見えているか。
@@ -33,7 +32,7 @@ pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u3
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
-    ctx.view().shared.user32.window(hwnd).map(|window| window.visible)
+    ctx.view().shared.user32.window(hwnd).map(sake::win::user32::Window::visible)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
@@ -44,9 +43,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> R
         *surface = pixels;
         Ok::<(), End>(())
     };
-    win.shared.user32.draw(Hwnd(hwnd), replace).ok_or(state("表へ出すウィンドウが無い"))??;
-    sake::win::user32::paint::present(&mut win.shared.user32, env, Hwnd(hwnd));
-    Ok(())
+    win.shared.gdi32.windows.draw_over(env, Hwnd(hwnd), replace)
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。
@@ -133,5 +130,6 @@ pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Resul
 /// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Vec<u8>)]
 pub(super) fn screen(ctx: &mut Ctx<'_, '_, D3d8>, size: (u32, u32)) -> Vec<u8> {
-    ctx.whole().0.shared.user32.screen_pixels(size)
+    let shared = &mut ctx.whole().0.shared;
+    shared.gdi32.windows.screen_pixels(size, shared.user32.desktop.front_first())
 }

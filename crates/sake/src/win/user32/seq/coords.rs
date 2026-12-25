@@ -11,7 +11,7 @@ use crate::win::user32::{Hwnd, User};
 /// - 後: クライアントの全体 (クライアントの座標)
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn window_bounds(ctx: &crate::win::ctx::Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<crate::win::gdi32::surface::Area, End> {
-    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
+    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client().size();
     Ok(crate::win::gdi32::surface::Area::at(0, 0, i64::from(width), i64::from(height)))
 }
 

@@ -68,5 +68,6 @@ mod proofs;
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, OwnControl) -> Result<(), End>)]
 pub(in crate::win::user32) fn remove(ctx: &mut Ctx<'_, '_, User>, control: OwnControl) -> Result<(), End> {
-    ctx.dll_mut().forget(control.hwnd()).map(|_| ()).ok_or(state("壊すコントロールが無い"))
+    let (user, surfaces, _) = super::super::needs::surfaces(ctx);
+    user.forget(surfaces, control.hwnd()).map(|_| ()).ok_or(state("壊すコントロールが無い"))
 }

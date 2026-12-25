@@ -21,6 +21,7 @@
 //! 子の WINDOWPOS と NCCALCSIZE_PARAMS の長方形は、親のクライアントの左上からの座標である。子孫は、親のクライアントの左上が動いた
 //! だけ、何も受け取らずに動く。
 
+use crate::win::gdi32::windowed::WindowSurfaces;
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::args::{Bool32, Coord, Extent};
@@ -129,7 +130,7 @@ pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Resul
 ///
 /// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End> {
-    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
+    let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client();
     let size = if since.size() == client.size() { seq::SWP_NOCLIENTSIZE } else { 0 };
     let corner = if (since.left, since.top) == (client.left, client.top) { seq::SWP_NOCLIENTMOVE } else { 0 };
     Ok(size | corner)
@@ -142,12 +143,12 @@ pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End
 /// - 後: ウィンドウとクライアントと子孫が同じだけ動き、移す先を忘れる @test(sake::guests childmove::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — 移す先を取り出した後でウィンドウが無いと分かる
-#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
-pub(super) fn slide(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
+pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     let rect = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
     let window = user.window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
-    let client = window.client.wrapped(rect.left.wrapping_sub(window.window.left), rect.top.wrapping_sub(window.window.top));
-    user.place(hwnd, rect, client).ok_or(state("動かす先が 32 ビットを超えた"))
+    let client = window.client().wrapped(rect.left.wrapping_sub(window.window.left), rect.top.wrapping_sub(window.window.top));
+    user.place(surfaces, hwnd, rect, client).ok_or(state("動かす先が 32 ビットを超えた"))
 }
 
 /// 関数 `api` の移す先 `given` (x、y、cx、cy) の、画面の座標の長方形。
@@ -243,7 +244,7 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 fn resize_shown(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, parent: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(state("大きさを変える子が無い"))?;
     let target = target(ctx.dll(), api, window, given)?;
-    let (old, client) = (window.window, window.client);
+    let (old, client) = (window.window, window.client());
     let change = relocation(MOVE_FLAGS, (old.left, old.top) != (target.left, target.top), old.size() != target.size());
     let class_style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     let plain = window.children.is_empty() && !super::family::holds_focus(ctx.dll(), handle) && !super::child::clips_children(ctx.dll(), parent);

@@ -88,7 +88,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (H
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
 fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Result<Reply, End> {
     const API: &str = "SetFocus";
-    if ctx.dll().windows.values().any(|window| crate::win::user32::family::listed(window.family) && window.visible) {
+    if ctx.dll().windows.values().any(|window| crate::win::user32::family::listed(window.family) && window.visible()) {
         return Err(unsupported(API, User32Case::InactiveAmongShown));
     }
     if !ctx.dll().desktop.activation.focused() {

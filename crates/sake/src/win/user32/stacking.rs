@@ -175,7 +175,7 @@ impl User {
         let Some(form) = self.desktop.under_owner else { return order };
         let mut above = Vec::new();
         let mut at = form;
-        while let Some(owner) = self.windows.get(&at).and_then(|window| super::family::owner(window.family)).filter(|owner| self.windows.get(owner).is_some_and(|window| !window.visible)) {
+        while let Some(owner) = self.windows.get(&at).and_then(|window| super::family::owner(window.family)).filter(|owner| self.windows.get(owner).is_some_and(|window| !window.visible())) {
             above.push(owner);
             at = owner;
         }
@@ -192,7 +192,7 @@ impl User {
     /// - 後: 重なりの順で最初の見えるウィンドウ @test(sake::guests otherwin::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::user32) fn frontmost(&self) -> Option<Hwnd> {
-        self.desktop.stack.front_first().iter().copied().find(|hwnd| self.windows.get(hwnd).is_some_and(|window| window.visible))
+        self.desktop.stack.front_first().iter().copied().find(|hwnd| self.windows.get(hwnd).is_some_and(super::Window::visible))
     }
 
     /// ウィンドウ `hwnd` を組ごと重なりの先頭へ動かす。
@@ -282,7 +282,7 @@ impl User {
         let owner = super::family::owner(window.family);
         let Stack(mut stack) = core::mem::take(&mut self.desktop.stack);
         let place = stack.iter().position(|other| *other == hwnd);
-        let shown = stack.iter().position(|other| self.windows.get(other).is_some_and(|window| window.visible && window.ex_style & super::frame::WS_EX_TOPMOST == 0));
+        let shown = stack.iter().position(|other| self.windows.get(other).is_some_and(|window| window.visible() && window.ex_style & super::frame::WS_EX_TOPMOST == 0));
         if place.is_none() || place.zip(shown).is_some_and(|(place, shown)| place > shown) {
             if place.is_none() {
                 stack.push(hwnd);
@@ -325,7 +325,8 @@ impl User {
 /// 篩型で絞らない: ハンドルはどの値でも (表に入れるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Window))]
 pub(in crate::win::user32) fn enter(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, window: Window) {
-    ctx.dll_mut().windows.insert(hwnd, window);
+    let (user, surfaces, _) = super::needs::surfaces(ctx);
+    user.open(surfaces, hwnd, window);
     ctx.parts().1.deeds.mark(Deed::Window);
     ctx.dll_mut().lifted(hwnd, Lift::Created);
 }

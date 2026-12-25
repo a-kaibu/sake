@@ -11,7 +11,7 @@ impl Window {
     /// - 後: 更新の領域はクライアントの全体、消去を求める @test(sake::guests bootdlg::the_default_host_matches_windows)
     /// - 変える: self.erase, self.update
     pub(super) fn renew(&mut self) {
-        let (width, height) = self.client.size();
+        let (width, height) = self.client().size();
         self.update.replace(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))));
         self.erase = true;
     }
@@ -22,7 +22,7 @@ impl Window {
     /// - 後: `rect` のクライアントの中の部分を更新の領域に足し、空でなければ消去を求める @test(sake::guests mcivideo::the_default_host_matches_windows)
     /// - 変える: self.erase, self.update
     pub(super) fn uncover(&mut self, rect: Rect) {
-        let area = self.local(rect).intersect(self.local(self.client));
+        let area = self.local(rect).intersect(self.local(self.client()));
         self.update.add(area);
         self.erase |= !area.is_empty();
     }
@@ -48,7 +48,7 @@ impl Window {
     /// # 契約
     /// - 後: [`local`] にクライアントの左上を渡した範囲 @test(sake::guests childshow::the_default_host_matches_windows)
     fn local(&self, rect: Rect) -> Area {
-        local(rect, (self.client.left, self.client.top))
+        local(rect, (self.client().left, self.client().top))
     }
 }
 

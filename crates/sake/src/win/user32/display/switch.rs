@@ -91,7 +91,7 @@ pub(super) fn switch(ctx: &mut Ctx<'_, '_, User>, (mode, flags): (u32, u32)) -> 
     if flags != if mode == 0 { 0 } else { CDS_FULLSCREEN } {
         return Err(unsupported(API, User32Case::DisplayChangeFlags));
     }
-    let now = ctx.dll().desktop.screen;
+    let now = ctx.dll().desktop.screen();
     let asked = if mode == 0 {
         let home = ctx.dll().desktop.home;
         if home == now {
@@ -108,7 +108,7 @@ pub(super) fn switch(ctx: &mut Ctx<'_, '_, User>, (mode, flags): (u32, u32)) -> 
         Request::Switch(screen) => screen,
     };
     let mut tops = ctx.dll().windows.iter().filter(|(_, window)| listed(window.family));
-    let top = tops.next().map(|(hwnd, window)| (*hwnd, window.thread, window.visible));
+    let top = tops.next().map(|(hwnd, window)| (*hwnd, window.thread, window.visible()));
     if tops.next().is_some() || top.is_some_and(|(_, thread, _)| thread != at.thread) {
         return Err(unsupported(API, User32Case::DisplayChangeOtherWindows));
     }
@@ -116,7 +116,8 @@ pub(super) fn switch(ctx: &mut Ctx<'_, '_, User>, (mode, flags): (u32, u32)) -> 
         if top.is_some_and(|(_, _, visible)| visible || mode == 0) {
             return Err(unsupported(API, User32Case::DisplaySizeWithWindows));
         }
-        ctx.dll_mut().desktop.switch(screen);
+        let (user, surfaces, _) = super::super::needs::surfaces(ctx);
+        user.desktop.switch(surfaces, screen);
     }
     let Some((hwnd, ..)) = top else { return Ok(Reply::Return(DISP_CHANGE_SUCCESSFUL)) };
     let (width, height) = screen.size();

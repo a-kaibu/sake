@@ -385,7 +385,7 @@ pub(super) fn held(user: &User, hwnd: Hwnd) -> Result<Field, End> {
 pub(super) fn line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Line, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredField);
     let window = ctx.dll().window(hwnd.0).ok_or(state("並べる入力欄が無い"))?;
-    let (width, height) = window.client.size();
+    let (width, height) = window.client().size();
     let letters = window.text.units().to_vec();
     let (cell, widths) = if field.font() == 0 { needs::stock_text(ctx, &letters).ok_or_else(refuse)? } else { super::widths(ctx, API, field.font(), &letters)? };
     let size = i32::try_from(width).ok().zip(i32::try_from(height).ok()).ok_or_else(refuse)?;
