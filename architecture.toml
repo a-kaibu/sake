@@ -963,7 +963,18 @@ process_globals = []
 
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
-dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-windowscodecs-core]
+about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-image", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
