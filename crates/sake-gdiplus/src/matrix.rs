@@ -1,14 +1,8 @@
 //! GDI+ の行列 (GpMatrix) の 21 個の関数。
 //!
-//! 計算は [`rules`] にある。ここはゲストの引数を確かめて、行列の表 ([`objects`]) とゲストのメモリを読み書きする。
+//! 計算は [`sake_gdiplus_rules::matrix`] にある。ここはゲストの引数を確かめて、行列の表 ([`objects`]) とゲストのメモリを読み書きする。
 //! 起きていないことを確かめるのは新しく作る四つの形 (GdipCreateMatrix・2・3・3I) だけで、終了は全ての行列を消す (残ったポインタを使うと
 //! Windows では落ちる)。どの関数も最後のエラーを変えない (guest/gdipmat.golden)。
-
-mod rules;
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -22,8 +16,7 @@ use crate::objects::{self, Point, held_for_output, held_object, whole};
 use sake_vector::real::Real;
 use crate::status::Status;
 
-pub(crate) use self::rules::Matrix;
-pub(super) use self::rules::Order;
+pub(crate) use sake_gdiplus_rules::matrix::{Matrix, Order};
 
 /// 行列の関数。
 pub static APIS: [Api; 21] = [
