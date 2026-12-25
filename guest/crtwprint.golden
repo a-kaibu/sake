@@ -4,7 +4,7 @@ wprintf.errno=0x00000000
 -12 0000ff 7    |-1234567890123 1.500 %
 fwprintf=0x00000028
 fwprintf.errno=0x00000000
-aï¿½ï¿½
+aéÿ
 high=0x00000004
 high.errno=0x00000000
 abc
