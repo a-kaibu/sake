@@ -100,25 +100,74 @@ static void formats(void) {
     }
 }
 
+/* 画素ごとに違う色で塗った、4 標本の面の全ての段と枚。 */
+static void *graded(DWORD format, DWORD seen) {
+    void *made = plane(4, 2, 2, format, 4, USAGE_DEFAULT, BIND_RTV | BIND_SRV, 0, FALSE);
+    DWORD at;
+    for (at = 0; at < 16; at++) {
+        const DWORD desc[4] = {seen, 7, at >> 3, 1}, value = 0x3E000000 + at * 0x80000, color[4] = {value, value + 0x20000, value + 0x40000, 0x3F800000};
+        const LONG rect[4] = {(LONG)(at & 3), (LONG)(at >> 2 & 1), (LONG)(at & 3) + 1, (LONG)(at >> 2 & 1) + 1};
+        void *view = NULL;
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, made, desc, &view);
+        CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, color, rect, 1);
+        drop(view);
+    }
+    return made;
+}
+
+/* 全ての番の全ての行を書く。 */
+static void show_all(void *resource, DWORD width, DWORD height, DWORD slices, DWORD format) {
+    void *staging = plane(width, height, slices, format, 1, USAGE_STAGING, 0, CPU_READ, FALSE);
+    DWORD at;
+    CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, resource);
+    for (at = 0; at < slices * height; at++) {
+        MAPPED got = {0};
+        if (CTX(MAP, CONTEXT2_MAP)(context, staging, at / height, 1, 0, &got) == 0) {
+            put_words((const DWORD *)got.data + at % height * (got.row / 4), width);
+            CTX(UNMAP, CONTEXT2_UNMAP)(context, staging, at / height);
+        }
+    }
+    drop(staging);
+}
+
 /* 型の無い形・番・寸法の合わない組。 */
 static void pairs(void) {
     static const struct {
         const char *name;
-        DWORD from, seen, to, format, width, height, to_sub, from_sub, usage;
+        DWORD from, seen, to, format, width, height, to_sub, from_sub;
     } CASES[] = {
-        {"typeless", 27, 28, 27, 28, 4, 2, 0, 0, 0},     {"typeless.srgb", 27, 28, 27, 29, 4, 2, 0, 0, 0}, {"typeless.to", 28, 28, 27, 28, 4, 2, 0, 0, 0},
-        {"typeless.from", 27, 28, 28, 28, 4, 2, 0, 0, 0}, {"slices", 28, 28, 28, 28, 4, 2, 1, 0, 0},        {"slices.from", 28, 28, 28, 28, 4, 2, 0, 1, 0},
-        {"sub.to", 28, 28, 28, 28, 4, 2, 2, 0, 0},        {"sub.from", 28, 28, 28, 28, 4, 2, 0, 2, 0},      {"other", 28, 28, 87, 28, 4, 2, 0, 0, 0},
-        {"wrong", 28, 28, 28, 87, 4, 2, 0, 0, 0},         {"typeless.format", 27, 28, 27, 27, 4, 2, 0, 0, 0}, {"larger", 28, 28, 28, 28, 8, 4, 0, 0, 0},
-        {"smaller", 28, 28, 28, 28, 2, 2, 0, 0, 0},       {"srgb", 29, 29, 29, 29, 4, 2, 0, 0, 0},          {"srgb.unorm", 29, 29, 29, 28, 4, 2, 0, 0, 0},
-        {"unorm.srgb", 28, 28, 29, 28, 4, 2, 0, 0, 0},    {"nothing", 28, 28, 28, 0, 4, 2, 0, 0, 0},
+        {"typeless", 27, 28, 27, 28, 4, 2, 0, 0},      {"typeless.srgb", 27, 28, 27, 29, 4, 2, 0, 0},   {"typeless.to", 28, 28, 27, 28, 4, 2, 0, 0},   {"typeless.from", 27, 28, 28, 28, 4, 2, 0, 0},
+        {"slices", 28, 28, 28, 28, 4, 2, 1, 0},        {"slices.from", 28, 28, 28, 28, 4, 2, 0, 1},     {"sub.to", 28, 28, 28, 28, 4, 2, 2, 0},        {"sub.from", 28, 28, 28, 28, 4, 2, 0, 2},
+        {"other", 28, 28, 87, 28, 4, 2, 0, 0},         {"wrong", 28, 28, 28, 87, 4, 2, 0, 0},           {"typeless.format", 27, 28, 27, 27, 4, 2, 0, 0}, {"larger", 28, 28, 28, 28, 8, 4, 0, 0},
+        {"smaller", 28, 28, 28, 28, 2, 2, 0, 0},       {"flat", 28, 28, 28, 28, 4, 1, 1, 1},            {"crossed", 28, 28, 28, 28, 2, 4, 0, 0},       {"srgb", 29, 29, 29, 29, 4, 2, 0, 0},
+        {"srgb.unorm", 29, 29, 29, 28, 4, 2, 0, 0},    {"unorm.srgb", 28, 28, 29, 28, 4, 2, 0, 0},      {"unorm.as.srgb", 28, 28, 28, 29, 4, 2, 0, 0}, {"nothing", 28, 28, 28, 0, 4, 2, 0, 0},
+        {"unorm.uint", 28, 28, 28, 30, 4, 2, 0, 0},    {"unorm.snorm", 28, 28, 28, 31, 4, 2, 0, 0},     {"typeless.uint", 27, 28, 27, 30, 4, 2, 0, 0}, {"typeless.snorm", 27, 28, 27, 31, 4, 2, 0, 0},
+        {"to.snorm", 28, 28, 31, 28, 4, 2, 0, 0},      {"to.uint", 28, 28, 30, 28, 4, 2, 0, 0},         {"snorm.unorm", 31, 31, 31, 28, 4, 2, 0, 0},   {"uint", 30, 30, 30, 30, 4, 2, 0, 0},
+        {"uint.unorm", 30, 30, 30, 28, 4, 2, 0, 0},    {"float.uint", 41, 41, 41, 42, 4, 2, 0, 0},      {"typeless.float", 39, 41, 39, 41, 4, 2, 0, 0}, {"typeless.sint", 39, 41, 39, 43, 4, 2, 0, 0},
+        {"bgra", 87, 87, 87, 87, 4, 2, 0, 0},          {"bgra.typeless", 90, 87, 90, 91, 4, 2, 0, 0},   {"bgra.bgrx", 87, 87, 88, 87, 4, 2, 0, 0},     {"unknown", 28, 28, 28, 200, 4, 2, 0, 0},
     };
     DWORD i;
     for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
-        void *many = painted(4, 2, 2, CASES[i].from, CASES[i].seen, COLORS[0]), *one = plane(CASES[i].width, CASES[i].height, 2, CASES[i].to, 1, USAGE_DEFAULT, BIND_SRV, 0, TRUE);
+        void *many = graded(CASES[i].from, CASES[i].seen), *one = plane(CASES[i].width, CASES[i].height, 2, CASES[i].to, 1, USAGE_DEFAULT, BIND_SRV, 0, TRUE);
         CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, CASES[i].to_sub, many, CASES[i].from_sub, CASES[i].format);
         put(CASES[i].name);
-        show(one, CASES[i].width, CASES[i].height, 2, CASES[i].to, 2);
+        show_all(one, CASES[i].width, CASES[i].height, 2, CASES[i].to);
+        put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+        done();
+        drop(one);
+        drop(many);
+    }
+}
+
+/* 使い方の違う写し先と、深さの形。 */
+static void targets(void) {
+    static const DWORD USAGES[][3] = {{USAGE_STAGING, 0, CPU_READ}, {USAGE_DYNAMIC, BIND_SRV, 0x10000}, {USAGE_DEFAULT, BIND_RTV, 0}};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        void *many = graded(28, 28), *one = plane(4, 2, i == 1 ? 1 : 2, 28, 1, USAGES[i][0], USAGES[i][1], USAGES[i][2], TRUE);
+        put_value("usage", USAGES[i][0]);
+        CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, many, 0, 28);
+        show_all(one, 4, 2, i == 1 ? 1 : 2, 28);
         put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
         done();
         drop(one);
@@ -236,6 +285,7 @@ void entry(void) {
     formats();
     pairs();
     copies();
+    targets();
     sweeps();
     ExitProcess(42);
 }
