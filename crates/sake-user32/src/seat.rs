@@ -94,6 +94,7 @@ impl User {
         };
         surfaces.open(hwnd, parent, window.client(), if window.visible() { Reach::Shown } else { Reach::Hidden });
         self.windows.0.insert(hwnd, window);
+        self.see_family(surfaces, hwnd);
     }
 
     /// ウィンドウ `hwnd` を、面と一緒に表から外す。
@@ -105,7 +106,11 @@ impl User {
     #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd) -> Option<Window>)]
     pub(super) fn close(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
         surfaces.close(hwnd);
-        self.windows.0.remove(&hwnd)
+        let closed = self.windows.0.remove(&hwnd)?;
+        if let Family::Child { parent, .. } = closed.family {
+            self.see_family(surfaces, parent);
+        }
+        Some(closed)
     }
 
     /// ウィンドウ `hwnd` が見えるかと、様式の WS_VISIBLE と、gdi32 の面が描けるかを一緒に替え、そのウィンドウを返す。
@@ -124,7 +129,8 @@ impl User {
         } else {
             window.style &= !WS_VISIBLE;
         }
-        Some(window)
+        self.see_family(surfaces, hwnd);
+        self.windows.get_mut(hwnd)
     }
 
     /// ウィンドウ `hwnd` の長方形とクライアントを替え、子孫を同じだけクライアントの左上と共に動かす (子の長方形も画面の座標で持つ)。
@@ -149,7 +155,20 @@ impl User {
                 surfaces.place(target, client);
             }
         }
+        self.see_family(surfaces, hwnd);
         Some(())
+    }
+
+    /// ウィンドウ `hwnd` の席の変化が描ける所を変えうるウィンドウ (子なら親とその子孫、他は自分と子孫) の描ける所を、面の表へ書き直す。
+    /// 前に得た DC も、これで後から変わる子を切り抜く (Windows 実機 guest/dcclip.golden)。
+    fn see_family(&self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) {
+        let top = match self.windows.get(&hwnd).map(|window| window.family) {
+            Some(Family::Child { parent, .. }) => parent,
+            _ => hwnd,
+        };
+        for at in std::iter::once(top).chain(super::family::descendants(self, top)) {
+            surfaces.see(at, super::needs::visible_part(self, at));
+        }
     }
 
     /// ウィンドウ `hwnd` のクライアントの全体と、見える子孫の見える所を更新の領域にして消去を求める。

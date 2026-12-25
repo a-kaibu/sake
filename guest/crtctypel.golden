@@ -1,0 +1,26 @@
+crtctypel: start
+_isblank_l=0
+_iswblank_l=0
+isblank=0
+iswblank=0
+_strtof_l=0
+_strftime_l=0
+_putc_nolock=0
+_fputwc_nolock=0
+nearbyint=0
+isctype=0
+ctype.1=0
+ctype.2=0
+ctype.4=0
+ctype.8=0
+ctype.10=0
+ctype.20=0
+ctype.40=0
+ctype.80=0
+ctype.100=0
+ctype.103=0
+ctype.157=0
+ctype.ffff=0
+lower 41>61 42>62 43>63=1a
+upper 61>41 62>42 63>43=1a
+crtctypel: end
