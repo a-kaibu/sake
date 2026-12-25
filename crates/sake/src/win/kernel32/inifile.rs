@@ -24,6 +24,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::{DataLength, Number};
 use kome::IoOutcome;
 
@@ -33,7 +34,8 @@ use crate::host::HostPath;
 use crate::run::CodePage;
 use crate::svc::files::FileKey;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
+use crate::win::leaf::Shelf;
+use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -79,40 +81,53 @@ pub struct Pair {
 }
 
 /// 問い合わせの種類。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Ask {
     /// GetPrivateProfileStringA。
+    #[save(1)]
     Text {
         /// 節の名前 (NULL なら節の名前の一覧)。
+        #[save(1)]
         section: Option<Vec<u16>>,
         /// 鍵 (NULL なら節の鍵の一覧)。
+        #[save(2)]
         key: Option<Vec<u16>>,
         /// 既定の値 (後ろの空白を除いたもの)。
+        #[save(3)]
         default: Vec<u16>,
         /// 入れ物の大きさ (1 以上)。
+        #[save(4)]
         size: u32,
     },
     /// GetPrivateProfileIntA。
+    #[save(2)]
     Number {
         /// 節の名前。
+        #[save(1)]
         section: Vec<u16>,
         /// 鍵。
+        #[save(2)]
         key: Vec<u16>,
         /// 既定の値。
+        #[save(3)]
         default: u32,
     },
 }
 
 /// 読み込み中のファイルへの問い合わせ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Query {
     /// 関数の名前。
-    api: &'static str,
+    #[save(1)]
+    api: &'static Api,
     /// 問い合わせ。
+    #[save(2)]
     ask: Ask,
     /// 答えを書く入れ物 (GetPrivateProfileIntA は 0)。
+    #[save(3)]
     out: Va,
     /// ファイルと答えのコードページ。
+    #[save(4)]
     code_page: CodePage,
 }
 
@@ -514,11 +529,11 @@ fn deliver(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: Va, answer: 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Query, Option<&[u8]>) -> Result<Answered, End>)]
 fn respond(ctx: &mut Ctx<'_, '_, Kernel32>, query: &Query, data: Option<&[u8]>) -> Result<Answered, End> {
     let sections = match data {
-        Some(data) => Some(sections_of(data, query.code_page).map_err(|case| unsupported(query.api, case))?),
+        Some(data) => Some(sections_of(data, query.code_page).map_err(|case| unsupported(query.api.name, case))?),
         None => None,
     };
-    let reply = answer(sections.as_deref(), &query.ask, query.code_page).map_err(|case| unsupported(query.api, case))?;
-    deliver(ctx, query.api, query.out, reply)
+    let reply = answer(sections.as_deref(), &query.ask, query.code_page).map_err(|case| unsupported(query.api.name, case))?;
+    deliver(ctx, query.api.name, query.out, reply)
 }
 
 /// 問い合わせ `ask` のファイル `name` を開き、空でなければ読み込みを出して待ち、無いか空ならすぐ答える。
@@ -534,7 +549,7 @@ fn respond(ctx: &mut Ctx<'_, '_, Kernel32>, query: &Query, data: Option<&[u8]>) 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Ask, Va) -> Result<Reply, End>)]
 fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask, out: Va) -> Result<Reply, End> {
     let path = file_path(ctx, api, name)?;
-    let query = Query { api, ask, out, code_page: ctx.core().code_page };
+    let query = Query { api: Shelf::BASE.own(Dll::Kernel32, api)?, ask, out, code_page: ctx.core().code_page };
     let data: &[u8] = match read_whole(ctx, &path, Writers::Allowed)? {
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().profile_reads.insert(io, query);
@@ -571,9 +586,9 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId, f
     let query = ctx.dll_mut().profile_reads.remove(&io).ok_or(state("問い合わせの無い初期化ファイルの読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる初期化ファイルが表に無い"))?;
     if !matches!(outcome, IoOutcome::Done { .. }) {
-        return Err(unsupported(query.api, Kernel32Case::ProfileReadFailed));
+        return Err(unsupported(query.api.name, Kernel32Case::ProfileReadFailed));
     }
-    let Some(whole) = whole_bytes(outcome, expected, data)? else { return Err(unsupported(query.api, Kernel32Case::ProfileFileChanged)) };
+    let Some(whole) = whole_bytes(outcome, expected, data)? else { return Err(unsupported(query.api.name, Kernel32Case::ProfileFileChanged)) };
     let transferred = expected;
     let answered = respond(ctx, &query, Some(whole))?;
     let (_, core, env) = ctx.parts();

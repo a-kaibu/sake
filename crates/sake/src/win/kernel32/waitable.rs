@@ -6,6 +6,7 @@
 //! 合図を 0 に戻す。古い体験版 (BGI) は、相対の期限で手動のタイマを設定し、警告可能な
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
@@ -41,21 +42,26 @@ pub static APIS: [Api; 8] = [
 ];
 
 /// 待機可能タイマの状態。待つ合図 ([`crate::win::handles::Signal`]) で引く。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 struct Waitable {
     /// 合図へ通知する kome のタイマ。
+    #[save(1)]
     timer: TimerId,
     /// kome のタイマを作り、合図をタイマの分として一つ保持しているプロセス。終われば、ハンドルを持つ他のプロセスへ移す ([`owner_ended`])。
+    #[save(2)]
     owner: ProcessId,
     /// SetWaitableTimer が合わせた、最初に通知する時刻 (合わせた時より後)。止めたか、一度も合わせていなければ `None`。
+    #[save(3)]
     at: Option<Instant>,
     /// 期限を合わせる時計。
+    #[save(4)]
     grid: Grid,
 }
 
 /// システム全体の待機可能タイマ。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Waitables {
+    #[save(1)]
     table: BTreeMap<ObjectId, Waitable>,
 }
 

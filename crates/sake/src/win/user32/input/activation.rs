@@ -3,20 +3,25 @@
 //! 欄は隠し、変えるのはここの方法だけにする。どの変え方でも、活性のウィンドウが無いのに前面でない印だけが残ることも、
 //! 活性のウィンドウがあるのに前面へ来る途中のウィンドウが残ることも無い。
 
+use sake_save::Save;
 use crate::win::args::Hwnd;
 use crate::win::user32::threadinfo::Noted;
 
 /// 前面と活性のウィンドウ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Activation {
     /// ホストのウィンドウがフォーカスを持つ (このアプリが前面になれる)。
+    #[save(1)]
     focused: bool,
     /// 活性のウィンドウ (このプロセスの)。
+    #[save(2)]
     active: Option<Hwnd>,
     /// 活性のウィンドウが前面でない (他のアプリが前面のまま。Windows 実機: SetWindowPos で見せた
     /// ウィンドウは、SetForegroundWindow まで前面にならない)。
+    #[save(3)]
     behind: bool,
     /// 別のスレッドの SetForegroundWindow で前面になり、持ち主のスレッドがまだ活性にしていないウィンドウ。
+    #[save(4)]
     coming: Option<Hwnd>,
 }
 

@@ -19,6 +19,7 @@
 //! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
 //! `HeapDestroy` は全ての領域を返す。
 
+use sake_save::Save;
 use crate::win::args::{DataLength, Flags, HeapHandle};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -80,11 +81,13 @@ const GROWABLE_RESERVE: u32 = 0x1_0000;
 const GRANULE: u32 = 0x1_0000;
 
 /// ゲストが頼んだブロックの大きさ (バイト)。`HeapSize` が返し、HEAP_ZERO_MEMORY の伸長が 0 にする範囲を決める。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 struct Requested(u32);
 
 /// ブロックの確保容量 ([`align`] の倍数、1 以上)。値は [`Capacity::of`] からだけ作る。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent, valid = |capacity: &Capacity| capacity.0 > 0 && capacity.0.is_multiple_of(align(Word::Narrow)))]
 struct Capacity(u32);
 
 impl Capacity {
@@ -104,50 +107,64 @@ impl Capacity {
 }
 
 /// 使っているブロックの覚え。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Save)]
 struct Block {
     /// ゲストが最後に頼んだ大きさ。
+    #[save(1)]
     size: Requested,
     /// 確保容量 (`size` 以上)。
+    #[save(2)]
     capacity: Capacity,
 }
 
 /// 一つのヒープの覚え: 空いた範囲 (先頭から長さへ) と使っているブロック (先頭からブロックへ)、足した領域の先頭。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 struct Heap {
+    #[save(1)]
     free: BTreeMap<u32, u32>,
+    #[save(2)]
     used: BTreeMap<u32, Block>,
+    #[save(3)]
     regions: BTreeSet<u32>,
 }
 
 /// `HeapCreate` で作ったヒープの初めの区画の、確定した範囲の終わりと予約の終わり。
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Save)]
 struct Reserved {
     /// 確定した範囲の終わり (ページの境)。
+    #[save(1)]
     committed: u32,
     /// 区画の終わり。
+    #[save(2)]
     end: u32,
 }
 
 /// `HeapCreate` で作ったヒープの一つ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Made {
     /// ブロックの覚え。
+    #[save(1)]
     heap: Heap,
     /// 確保した領域の先頭 (初めの区画が先頭、ハンドル)。
+    #[save(2)]
     regions: Vec<u32>,
     /// 伸びるか (最大の大きさが 0)。
+    #[save(3)]
     growable: bool,
     /// HEAP_GENERATE_EXCEPTIONS で作ったか (確保の失敗を NULL でなく例外で知らせる)。
+    #[save(4)]
     raises: bool,
     /// 初めの区画の確定と予約。
+    #[save(5)]
     reserved: Reserved,
 }
 
 /// プロセスのヒープと、`HeapCreate` で作ったヒープ (ハンドル、初めの区画の先頭からヒープへ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Heaps {
+    #[save(1)]
     process: Heap,
+    #[save(2)]
     made: BTreeMap<u32, Made>,
 }
 

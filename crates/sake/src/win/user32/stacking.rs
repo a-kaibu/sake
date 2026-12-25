@@ -14,6 +14,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use super::{Family, Hwnd, User, Window};
 use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
@@ -88,7 +89,8 @@ const fn layer(topmost: bool, kin: Kin) -> u8 {
 /// 最上位のウィンドウの全ての重なりの順 (前から。隠れたものも含む)。
 ///
 /// 並べるのはこのモジュールだけで、他は [`Stack::front_first`] で読む (中身を外へ書かせないので、順を他の決まりで変えられない)。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub(in crate::win::user32) struct Stack(Vec<Hwnd>);
 
 impl Stack {

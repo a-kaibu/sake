@@ -11,6 +11,7 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
+use sake_save::Save;
 use crate::win::cases::Kernel32Case;
 use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, Resource};
 
@@ -371,36 +372,50 @@ pub enum Side {
 
 /// 利用者の範囲の確保の出どころ。`VirtualQuery` が Windows と同じ形で答えられるか、`VirtualFree` が
 /// 外してよいかを決める。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Origin {
     /// `VirtualAlloc` の領域。
+    #[save(1)]
     Virtual,
     /// 実行ファイルか DLL のイメージ。
+    #[save(2)]
     Image,
     /// スレッドのスタック。
+    #[save(3)]
     Stack,
     /// プロセスのヒープと、伸びるヒープが後から足した区画 (Windows と形が違う)。
+    #[save(4)]
     Heap,
     /// `HeapCreate` のヒープの初めの区画 (予約して、確定は初めの大きさから使う分だけ伸ばす。Windows と同じ形)。
+    #[save(5)]
     CreatedHeap,
     /// `GetEnvironmentStringsA` の写し。
+    #[save(6)]
     Environment,
     /// スレッドの TLS の区画。
+    #[save(7)]
     ThreadTls,
     /// COM の物の区画。
+    #[save(8)]
     Com,
     /// DIB セクションの画素。
+    #[save(9)]
     DibBits,
     /// DirectDraw の面の画素。
+    #[save(10)]
     Surface,
     /// usp10 の文字の種類の表と SCRIPT_CACHE。
+    #[save(11)]
     ScriptTables,
     /// opengl32 の文字列 (glGetString。Windows では DLL のイメージの中)。
+    #[save(12)]
     GlTexts,
     /// DirectSound が所有する二次バッファの PCM。
+    #[save(13)]
     SoundBuffer,
     /// 写像の見え方 (MapViewOfFile)。
-    View(View),
+    #[save(14)]
+    View(#[save(1)] View),
 }
 
 impl Allocation {
@@ -454,13 +469,16 @@ enum Shape {
 }
 
 /// 利用者の範囲の一つの確保。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Allocation {
     /// 長さ (ページの倍数)。
+    #[save(1)]
     len: u32,
     /// 確保の時の権限 (`PAGE_*` の値、VirtualQuery の `AllocationProtect`)。
+    #[save(2)]
     protect: u32,
     /// 出どころ。
+    #[save(3)]
     origin: Origin,
 }
 

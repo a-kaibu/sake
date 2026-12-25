@@ -8,6 +8,7 @@
 //! - SetClassLongA(GCL_HICON) は、前と違うアイコンなら、その時に小さいアイコンを作り直す。NULL と同じアイコンは最後のエラーを変えない。
 //!   渡した小さいアイコンがあれば作り直さない。GCL_HICONSM を NULL にすると大きいアイコンから作り直す (guest/classicon・classlong.golden)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
@@ -17,13 +18,16 @@ use crate::win::user32::cursor::Hcursor;
 use crate::win::user32::icons::{self, Copied};
 
 /// クラスの小さいアイコン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Small {
     /// 渡されず、まだ作っていない。
+    #[save(1)]
     Missing,
     /// 登録で渡されたハンドル (hIconSm)。
-    Given(u32),
+    #[save(2)]
+    Given(#[save(1)] u32),
     /// 大きいアイコンから作った。
+    #[save(3)]
     Made,
 }
 
@@ -44,13 +48,16 @@ impl Small {
 }
 
 /// クラスのアイコンの組。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ClassIcons {
     /// 大きいアイコン (hIcon。無ければ 0)。
+    #[save(1)]
     pub big: u32,
     /// 小さいアイコン。
+    #[save(2)]
     pub small: Small,
     /// SetClassLongA (GCL_HICON) で替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
+    #[save(3)]
     pub replaced: bool,
 }
 

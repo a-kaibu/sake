@@ -8,6 +8,7 @@
 //! - 作った表は作るたびに別のハンドルで、一度の DestroyAcceleratorTable で消える。資源の表は (モジュール, 名前) ごとに一つのハンドルで、
 //!   読んだ回数だけ消して初めて消え (それまでは FALSE で、最後のエラーは変わらない)、その後に読むと新しいハンドルになる。
 
+use sake_save::Save;
 use crate::win::args::{DataLength, Haccel, Hinstance};
 use std::collections::BTreeMap;
 
@@ -47,44 +48,56 @@ const FIRST_ACCEL: u32 = 0x0005_0003;
 const STEP: u32 = 4;
 
 /// アクセラレータの一行。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Row {
     /// FVIRTKEY・FNOINVERT・FSHIFT・FCONTROL・FALT の組 (終わりの印を除く)。
+    #[save(1)]
     pub flags: u8,
     /// 仮想キーか UTF-16 の文字。
+    #[save(2)]
     pub key: u16,
     /// WM_COMMAND の番号。
+    #[save(3)]
     pub cmd: u16,
 }
 
 /// 一つの表。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct AccelTable {
+    #[save(1)]
     rows: Vec<Row>,
+    #[save(2)]
     owner: Owner,
 }
 
 /// 表の持ち主: 消し方が違う。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 enum Owner {
     /// CreateAcceleratorTableA・W で作った (一度で消える)。
+    #[save(1)]
     Made,
     /// 資源の表。
+    #[save(2)]
     Resource {
         /// モジュールと名前。
+        #[save(1)]
         name: (u32, Key),
         /// 初めの一回の後に読んだ回数 (0 のときに消すと、表が消える)。
+        #[save(2)]
         again: u32,
     },
 }
 
 /// アクセラレータの表の集まり。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Accels {
     /// ハンドルから表へ。
+    #[save(1)]
     tables: BTreeMap<u32, AccelTable>,
     /// (モジュール, 名前) から共有のハンドルへ。
+    #[save(2)]
     loaded: BTreeMap<(u32, Key), u32>,
+    #[save(3)]
     next: u32,
 }
 

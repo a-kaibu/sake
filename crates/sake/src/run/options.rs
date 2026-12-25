@@ -1,5 +1,6 @@
 //! 実行の設定と結果。
 
+use sake_save::Save;
 use kome::{Instant, Limits};
 
 use crate::end::End;
@@ -20,14 +21,17 @@ pub struct Options {
 }
 
 /// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden・screen800.golden)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Screen {
     /// 1024x768 (CI の Windows 実機と同じ)。
     #[default]
+    #[save(1)]
     Xga,
     /// 800x600。始めに全画面にする古い作品 (体験版 4025 など) が替える大きさ。
+    #[save(2)]
     Svga,
     /// 1280x720。横に長い画面を要る作品のため。
+    #[save(3)]
     Hd,
 }
 
@@ -82,12 +86,14 @@ impl Screen {
 }
 
 /// ゲストから見える既定の ANSI コードページ (機械の地域の設定)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum CodePage {
     /// 932 (日本語、Shift_JIS)。日本語の作品のため既定にする。
     #[default]
+    #[save(1)]
     Japanese,
     /// 1252 (西欧。CI の Windows 実機と同じ)。
+    #[save(2)]
     Western,
 }
 
@@ -144,12 +150,14 @@ impl CodePage {
 }
 
 /// ゲストから見える音の出力装置。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Speakers {
     /// 仮想の装置が一つ (鳴らした音はホストの Speaker へ渡す)。
     #[default]
+    #[save(1)]
     Virtual,
     /// 装置が無い (音の装置の無い機械。CI の Windows 実機と同じ)。
+    #[save(2)]
     None,
 }
 
@@ -206,13 +214,15 @@ pub struct MachineFont<'a> {
 }
 
 /// 書体の列挙 (EnumFontFamiliesExA など) が一覧に出す書体。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum FontList {
     /// 受け取ったフォントのファイル ([`Program::fonts`]) の面だけ。機械に有るフォントは受け取ったファイルが全てで、一覧に出た書体は
     /// どれも選んで描ける。
     #[default]
+    #[save(1)]
     Supplied,
     /// Windows 実機で測った一覧の全て。その機械の出力と比べるときに使う (ファイルを受け取っていない書体も一覧に出るので、選べば止まる)。
+    #[save(2)]
     Measured,
 }
 

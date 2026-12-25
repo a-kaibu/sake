@@ -3,18 +3,21 @@
 //! 子のウィンドウは自分の面を持たず、いちばん上の親の面に描く ([`super::shared`])。面の欄はこのファイルの外から見えないので、GDI も
 //! DirectDraw も動画も [`User::draw`] か [`User::cover`] を通り、子の面だけに書いて画面に出ないことは起こらない。
 
+use sake_save::Save;
 use super::shared::Shared;
 use super::{Hwnd, User};
 use crate::host::Shown;
 use crate::win::drawing::Drawing;
 
 /// ウィンドウのクライアントの画素 (32 ビット、上から下への行)。最初に描くまでは空。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Canvas {
     /// 塗った画素。
-    Painted(Vec<u8>),
+    #[save(1)]
+    Painted(#[save(1)] Vec<u8>),
     /// Direct3D の見せた面。画素は、誰かが読むか書くときに塗る。
-    Hung(Box<Drawing>),
+    #[save(2)]
+    Hung(#[save(1)] Box<Drawing>),
 }
 
 impl Default for Canvas {
@@ -75,7 +78,8 @@ impl Canvas {
 }
 
 /// 前にホストへ見せてから面へ描いたか (画素と分けて、ウィンドウの状態の隙間に収める)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Drawn(bool);
 
 impl Drawn {

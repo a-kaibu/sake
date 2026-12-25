@@ -3,7 +3,6 @@
 use super::api::OTHER_APP_WINDOW;
 use super::{OTHER_APP_THREAD, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::end::End;
-use crate::win::cases::User32Case;
 use crate::win::state;
 use crate::win::user32::seq::{Check, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
@@ -108,7 +107,7 @@ pub(in crate::win::user32) fn activated_steps(hwnd: Hwnd, place: Place, focused:
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
-        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) }),
+        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
         Step::Send(Send::values(hwnd, WM_ACTIVATE, 0, 0)),
         Step::Send(Send::values(hwnd, WM_ACTIVATEAPP, 0, next_thread)),
         Step::Unfocus,

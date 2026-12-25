@@ -16,13 +16,16 @@ pub use self::hold::{Hold, Usage};
 pub use self::span::Span;
 
 /// 掛かっている錠。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Lock {
     /// 掛けたハンドル。
+    #[save(1)]
     owner: FileKey,
     /// 掛けた範囲。
+    #[save(2)]
     span: Span,
     /// 掛け方。
+    #[save(3)]
     hold: Hold,
 }
 
@@ -40,13 +43,16 @@ impl FileKey {
 }
 
 /// 同じファイルを他が開くときに許すアクセス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Share {
     /// 読み出しを許す。
+    #[save(1)]
     pub read: bool,
     /// 書き込みを許す。
+    #[save(2)]
     pub write: bool,
     /// 消すことを許す (FILE_SHARE_DELETE)。
+    #[save(3)]
     pub delete: bool,
 }
 
@@ -63,32 +69,45 @@ pub struct Written {
 }
 
 /// 開いているファイル。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct OpenFile {
+    #[save(1)]
     token: FileToken,
+    #[save(2)]
     path: FoldedPath,
+    #[save(3)]
     read: bool,
+    #[save(4)]
     write: bool,
+    #[save(5)]
     share: Share,
+    #[save(6)]
     position: u64,
     /// ゲストがまだ閉じていないハンドルの数。
+    #[save(7)]
     handles: u32,
     /// 終端していない要求の数。
+    #[save(8)]
     in_flight: u32,
     /// このハンドルで書いて、まだ伝えていない変化。
+    #[save(9)]
     unsent: Unsent,
     /// このハンドルで書いても動かさない時刻。
+    #[save(10)]
     pinned: Pinned,
 }
 
 /// 開いたファイルに書いて、まだ伝えていない変化 (ゲストが閉じたときに伝える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Unsent {
     /// 書いていない。
+    #[save(1)]
     Nothing,
     /// 書いたが伸ばしていない (閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
+    #[save(2)]
     Written,
     /// 書いてファイルを伸ばした (閉じたときに大きさの変化も伝える。guest/chgkinds.golden の close.written)。
+    #[save(3)]
     Grown,
 }
 
@@ -185,17 +204,23 @@ impl OpenFile {
 }
 
 /// 開いているファイルの表。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Files {
+    #[save(1)]
     open: BTreeMap<FileKey, OpenFile>,
+    #[save(2)]
     next: u32,
     /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
+    #[save(3)]
     lengths: BTreeMap<FoldedPath, u64>,
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
+    #[save(4)]
     marks: BTreeMap<FoldedPath, Marks>,
     /// 名前の時刻と番号 (同じく実行の間だけ覚える)。
+    #[save(5)]
     stamps: Stamps,
     /// 範囲の錠と、掛けたハンドル (掛けた順)。ゲストが閉じたハンドルの錠は無い。掛けるゲストは稀なので、開いたファイルごとの欄にしない。
+    #[save(6)]
     locks: Vec<Lock>,
 }
 

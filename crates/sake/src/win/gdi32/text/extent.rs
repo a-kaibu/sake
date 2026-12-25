@@ -8,6 +8,7 @@
 //!   (docs/measured/gdi32.md)。sake は覚えていたときの答えを選ぶ。
 //! - 日本語版 Windows の ＭＳ Ｐゴシック は CP932 の文字の幅の和。対応の無い二バイトと、終わりの第一バイトだけは U+30FB の幅。
 
+use sake_save::Save;
 use crate::win::gdi32::text::TextDc;
 use crate::end::End;
 use crate::guest::Va;
@@ -40,7 +41,8 @@ pub static APIS: [Api; 2] = [
 const REPLACEMENT: u16 = 0x30FB;
 
 /// プロセスが字の並びを測ったか。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub(in crate::win) struct Measured(bool);
 
 impl Measured {

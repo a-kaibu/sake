@@ -354,8 +354,8 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
             return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
         }
         let (bias, known) = named_bias(&key).ok_or_else(|| unsupported("GetTimeZoneInformationForYear", Kernel32Case::UnnamedTimeZone))?;
-        if ctx.dll().last_zone != Some(known) {
-            ctx.dll_mut().last_zone = Some(known);
+        if ctx.dll().last_zone.as_deref() != Some(known) {
+            ctx.dll_mut().last_zone = Some(known.to_owned());
             ctx.set_last_error(WinError::SUCCESS)?;
         }
         bias

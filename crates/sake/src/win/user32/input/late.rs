@@ -5,6 +5,7 @@
 //! MK_* は、届くときの捕まえとボタンで決まる (quit.down の wParam は 1)。そこで、動いたことだけを覚え、刻み一つが過ぎるか、
 //! 取り出すものが他に無くなったときに、今の状態で積む。
 
+use sake_save::Save;
 use kome::{Instant, ThreadId};
 
 use crate::end::End;
@@ -17,11 +18,13 @@ use super::{mouse_move, mouse_target, on_screen};
 const TICK: u64 = 15_625_000;
 
 /// まだ積んでいない動き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win::user32) struct Moved {
     /// 動いたときの宛先のスレッド。
+    #[save(1)]
     thread: ThreadId,
     /// 他の入力より先に積む時刻。
+    #[save(2)]
     due: Instant,
 }
 

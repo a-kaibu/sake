@@ -4,6 +4,7 @@
 //! 切り替えで替わるのは、レジスタ、スタックの範囲と例外の登録 (スレッド環境の欄)、FLS の欄と、互換層がゲストの関数を呼んで
 //! いる途中の続き。最後のエラーと TLS はスレッドに残る。測った決まりは docs/measured/kernel32.md のファイバーの章。
 
+use sake_save::Save;
 use crate::win::leaf::Requests;
 use crate::win::args::{DataLength, Flags};
 use std::collections::BTreeMap;
@@ -65,20 +66,25 @@ struct StackWords {
 }
 
 /// ファイバーのスタック。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 struct Stack {
     /// 確保の先頭 (放すときに使う)。
+    #[save(1)]
     allocation: Va,
     /// スレッド環境の StackBase (上の端)。
+    #[save(2)]
     top: u32,
     /// スレッド環境の StackLimit (下の端)。
+    #[save(3)]
     limit: u32,
 }
 
 /// x87 の制御の語と MXCSR。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Floats {
+    #[save(1)]
     x87: u16,
+    #[save(2)]
     sse: u16,
 }
 

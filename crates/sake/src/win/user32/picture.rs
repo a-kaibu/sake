@@ -8,6 +8,7 @@
 //!
 //! フォルダーのアイコンの絵は Windows の版ごとに違うので、sake の絵 ([`folder_pixel`]) を持つ。
 
+use sake_save::Save;
 use super::User;
 use super::cursor::{Hcursor, Mono, plane_bit};
 use super::icons::{Standing, standing};
@@ -37,14 +38,17 @@ const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 
 /// 共有でないアイコンの絵。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Picture {
     /// CreateIcon の白黒の面。
-    Mono(Mono),
+    #[save(1)]
+    Mono(#[save(1)] Mono),
     /// シェルのフォルダーの絵。
+    #[save(2)]
     Folder,
     /// モジュールの資源のアイコンの組 (モジュールの番地と名前)。
-    Resource(u32, crate::pe::Key),
+    #[save(3)]
+    Resource(#[save(1)] u32, #[save(2)] crate::pe::Key),
 }
 
 impl Picture {

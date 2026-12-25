@@ -171,7 +171,7 @@ pub struct Kernel32 {
     /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
     pub(in crate::win) zones_used: bool,
     /// GetTimeZoneInformationForYear が最後に読んだ地域の鍵の名前 (同じ地域は読み直さない)。
-    pub(in crate::win) last_zone: Option<&'static str>,
+    pub(in crate::win) last_zone: Option<String>,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 受け取るファイルの名前のコードページの種類。

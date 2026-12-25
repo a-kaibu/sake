@@ -37,6 +37,7 @@ pub use self::field::Field;
 pub(super) use self::field::asked;
 pub(super) use self::uistate::{UIS_INITIALIZE, WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE, change as change_ui_state, query as query_ui_state, update as update_ui_state};
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::unsupported;
@@ -81,27 +82,36 @@ const fn application(message: u32) -> bool {
 }
 
 /// 受け継いだシステムのクラスの手続きの状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Derived {
     /// RICHEDIT。
-    RichEdit(RichText),
+    #[save(1)]
+    RichEdit(#[save(1)] RichText),
     /// LISTBOX。
-    ListBox(Items),
+    #[save(2)]
+    ListBox(#[save(1)] Items),
     /// BUTTON (押しボタン)。
+    #[save(3)]
     Button {
         /// WM_SETFONT のフォント。
+        #[save(1)]
         font: u32,
     },
     /// STATIC (文字)。
+    #[save(4)]
     Static {
         /// WM_SETFONT のフォント。
+        #[save(1)]
         font: u32,
     },
     /// EDIT (一行の入力欄)。
-    Edit(Field),
+    #[save(5)]
+    Edit(#[save(1)] Field),
     /// COMBOBOX (CBS_DROPDOWNLIST)。
-    ComboBox(Choice),
+    #[save(6)]
+    ComboBox(#[save(1)] Choice),
     /// COMBOBOX の開く一覧。
+    #[save(7)]
     DropList,
 }
 

@@ -3,6 +3,7 @@
 //! Windows 実機: guest/ownedtool.golden (並びの端)、guest/stdctl.golden (兄弟の後ろ、SWP_SHOWWINDOW、同じ置き場所)、
 //! guest/wiznext.ja-golden (SWP_NOACTIVATE の無い並べ替えの WM_CHILDACTIVATE、見えるフォームの中で見せること、他の子に覆われた子を隠すこと)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::User32Case;
@@ -33,14 +34,17 @@ pub(in crate::win::user32) const SIZE_FLAGS: u32 = 0x0016;
 const UNMOVED: u32 = 0x0008 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 
 /// 兄弟の並びの中の行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Slot {
     /// 上 (HWND_TOP)。
+    #[save(1)]
     Top,
     /// 下 (HWND_BOTTOM)。
+    #[save(2)]
     Bottom,
     /// 兄弟のすぐ下。
-    Under(Hwnd),
+    #[save(3)]
+    Under(#[save(1)] Hwnd),
 }
 
 /// 子の SetWindowPos の測った形。

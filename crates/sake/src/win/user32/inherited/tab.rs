@@ -7,6 +7,7 @@
 //! - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 //! - TCM_ADJUSTRECT は、左右と下を 4、上を見出しの行の高さ (tmHeight + 9) だけ縮める。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -52,24 +53,30 @@ const EDGE: i32 = 4;
 const ROW_EXTRA: i32 = 9;
 
 /// 見出し一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Item {
     /// 文字。
+    #[save(1)]
     text: Vec<u8>,
     /// 像の番号。
+    #[save(2)]
     image: u32,
     /// 利用者の値。
+    #[save(3)]
     param: u32,
 }
 
 /// タブの状態。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Tab {
     /// 見出し (並びの順)。
+    #[save(1)]
     items: Vec<Item>,
     /// 選んだ見出しの位置。
+    #[save(2)]
     selected: u32,
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
+    #[save(3)]
     font: u32,
 }
 

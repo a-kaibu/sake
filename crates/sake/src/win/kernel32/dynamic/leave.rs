@@ -1,5 +1,6 @@
 //! 放して外す DLL と、その終わりの知らせの順 (guest/loadplug.golden)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
@@ -92,7 +93,8 @@ fn edges(modules: &[Module]) -> Vec<(bool, Vec<usize>)> {
 }
 
 /// 終わりの知らせを送って外す DLL の名前 (送る順)。作れるのは [`leaving`] だけなので、順は必ず [`detach_order`]。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
+#[save(transparent)]
 pub(super) struct Leaving(Vec<String>);
 
 impl Leaving {

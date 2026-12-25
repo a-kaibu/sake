@@ -20,7 +20,7 @@ impl Check {
             | Check::Answer
             | Check::Erase(_)
             | Check::FramePainted(_)
-            | Check::ZeroUnsupported(_)
+            | Check::ZeroUnsupported
             | Check::Requested(_)
             | Check::Track(_)
             | Check::CalcSize(_)

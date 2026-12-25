@@ -1,9 +1,14 @@
 //! ファイルの中の範囲 (LockFile の錠と、読み書きする所)。
 
+use sake_save::Save;
+
 /// ファイルの中の範囲。長さは 0 でもよく、終わりは 2 の 64 乗まで。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(valid = |span: &Span| Span::new(span.start, span.len).is_some())]
 pub struct Span {
+    #[save(1)]
     start: u64,
+    #[save(2)]
     len: u64,
 }
 

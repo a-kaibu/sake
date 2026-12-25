@@ -1,5 +1,7 @@
 //! ole32 の関数と、その状態。
 
+use sake_save::Save;
+
 pub(super) mod activate;
 pub mod cases;
 pub(super) mod clsid;
@@ -19,21 +21,28 @@ pub mod wmi;
 mod proofs;
 
 /// ole32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Ole32 {
     /// スレッドごとの COM の初期化の回数。
+    #[save(1)]
     pub(in crate::win) co_init: coinit::Com,
     /// HGLOBAL の上の流れ。
+    #[save(2)]
     pub(in crate::win) streams: flow::Streams,
     /// 作ったタスクバーの一覧。
+    #[save(3)]
     taskbars: taskbar::Lists,
     /// COM のオブジェクトの領域。
+    #[save(4)]
     pub(in crate::win) com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。
+    #[save(5)]
     pub(in crate::win) malloc: Option<u32>,
     /// WMI のオブジェクト。
+    #[save(6)]
     wmi: wmi::Wmi,
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
+    #[save(7)]
     classes_opened: bool,
 }
 

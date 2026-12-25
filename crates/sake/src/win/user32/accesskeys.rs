@@ -3,6 +3,7 @@
 //! 始めの値と、cbSize の合わないときの書き方は Windows 実機 (guest/dxutwin.golden) で測り、build.rs が表にする (build/spi.rs の
 //! `access_keys`)。設定は書き換えた値を覚え、後の読む操作が返す。
 
+use sake_save::Save;
 use super::spi::Answer;
 
 #[cfg(kani)]
@@ -50,10 +51,13 @@ pub(super) const fn action(number: u32) -> Option<Access> {
 }
 
 /// 今の設定 (各々の構造の cbSize の後の語)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct AccessKeys {
+    #[save(1)]
     sticky: [u32; 1],
+    #[save(2)]
     toggle: [u32; 1],
+    #[save(3)]
     filter: [u32; 5],
 }
 

@@ -1,5 +1,6 @@
 //! 時計の割り込みの格子: GetTickCount・timeGetTime・待ち・待機可能タイマが分け合う、割り込みの時刻の計算と、分解能の要求。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 
@@ -10,7 +11,8 @@ mod proofs;
 
 /// プロセスの時計の分解能の要求 (`timeBeginPeriod` の数から `timeEndPeriod` の数を引いた数、分解能ごと)。
 /// 待ち (Sleep・WaitForSingleObject) が解ける時計の割り込みの間隔を決めるので、DLL に属さずプロセスの核に置く。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub struct Periods(BTreeMap<NonZeroU32, u32>);
 
 impl Periods {

@@ -4,6 +4,7 @@
 //! Windows 実機 (guest/sysfont.golden、msgothic.ttc の MS Gothic・MS PGothic・MS UI Gothic) で測った寸法に従う。
 //! 太字の合成の寸法と画素は CI の Windows (guest/textsys.golden) で測った。斜体の合成と、測っていない形の面は `SystemError` で断る。
 
+use sake_save::Save;
 use super::bytecode::Ppem;
 pub(in crate::win::gdi32) use self::chars::{Chars, wide_chars};
 pub(super) use self::letter::Letter;
@@ -19,28 +20,36 @@ use crate::win::kernel32::codepage::{ansi, drawn_japanese, western_unit, wide};
 use crate::win::kernel32::ctype::upper;
 
 /// 機械のフォントの面 (Gdi の system のファイルの添字と、その中の面の添字)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct SystemFace {
     /// ファイルの添字。
+    #[save(1)]
     pub file: usize,
     /// ファイルの中の面の添字。
+    #[save(2)]
     pub face: usize,
     /// 面を選んだ機械の既定の ANSI コードページ (文字集合と TEXTMETRIC の文字と形を決める)。
+    #[save(3)]
     pub code_page: CodePage,
     /// 面を選んだ訳。
+    #[save(4)]
     pub choice: Choice,
 }
 
 /// 機械のフォントの面を選んだ訳。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Choice {
     /// 頼んだ名前が面の名前。
+    #[save(1)]
     Named,
     /// 頼んだ名前がレジストリの FontSubstitutes の別名。
+    #[save(2)]
     Substituted,
     /// 頼んだ名前が、寸法は Tahoma で日本語の字をこの面につなぐ別名 MS Shell Dlg 2 ([`shell::ShellFont`])。
+    #[save(3)]
     Shell,
     /// 頼んだ名前の面が無く、文字集合で選んだ。
+    #[save(4)]
     Mapped,
 }
 

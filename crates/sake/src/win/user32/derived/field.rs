@@ -9,6 +9,7 @@
 
 pub(super) mod memo;
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::args::{Lparam, MessageNumber, Wparam};
@@ -70,29 +71,40 @@ const MEMO_MARGINS: u32 = 0x0001_0003;
 pub(super) const CELL: i32 = 12;
 
 /// 入力欄の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Field {
     /// WM_SETFONT のフォント。
+    #[save(1)]
     font: u32,
     /// 文字の数の上限。
+    #[save(2)]
     limit: u32,
     /// 左 (下の語) と右 (上の語) の余白。
+    #[save(3)]
     margins: u32,
     /// 選んだ文字の終わり (挿入点) の位置。
+    #[save(4)]
     selected: u16,
     /// 選んだ文字の始めの位置。一行の欄では 0。
+    #[save(5)]
     from: u16,
     /// 複数行の欄 ([`memo`]) か。
+    #[save(6)]
     many: bool,
     /// 文字を左へ送った画素の数。
+    #[save(7)]
     sent: u16,
     /// EM_GETMODIFY の答え。
+    #[save(8)]
     modified: bool,
     /// 手続きが WM_SETFOCUS を受けて、WM_KILLFOCUS をまだ受けていないか。
+    #[save(9)]
     active: bool,
     /// 最後に描いた縁がフォーカスのある色か。
+    #[save(10)]
     lit: bool,
     /// フォーカスが移ってから縁を描いていないか。
+    #[save(11)]
     stale: bool,
 }
 

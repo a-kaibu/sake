@@ -1,6 +1,7 @@
 //! ゲストのクラスの登録と W の照会。A と W は同じ名前とアトムの表を使う。
 //! 手続きは登録した文字種でだけ返す。文字種をまたぐ手続きや CREATESTRUCT は作らない。
 
+use sake_save::Save;
 use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -356,11 +357,13 @@ pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Enc
 pub(in crate::win) mod icon;
 
 /// クラスの追加のバイト (cbClsExtra)。長さは登録したときの数のまま。
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Save)]
 pub struct ClassExtra {
     /// 登録した数。
+    #[save(1)]
     length: u32,
     /// 中身。
+    #[save(2)]
     bytes: Box<[u8]>,
 }
 

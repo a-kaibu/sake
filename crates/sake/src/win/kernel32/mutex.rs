@@ -46,17 +46,22 @@ pub static APIS: [Api; 7] = [
 pub struct MutexKey(u32);
 
 /// 一つの mutex。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct Mutex {
     /// 持ち主が無いときだけ 1 の合図。
+    #[save(1)]
     signal: ObjectId,
     /// 持ち主のスレッド ID。
+    #[save(2)]
     owner: Option<u32>,
     /// 持ち主が持った回数。
+    #[save(3)]
     recursion: u32,
     /// 持ち主が持ったまま終わり、まだ誰も持っていない。
+    #[save(4)]
     abandoned: bool,
     /// 合図を待っているスレッドの数。
+    #[save(5)]
     waiters: u32,
 }
 
@@ -79,11 +84,14 @@ impl Mutex {
 }
 
 /// プロセスの mutex。名前とハンドルの数は [`Objects`](crate::win::kernel32::objects::Objects) が持つ。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Mutexes {
+    #[save(1)]
     pub(in crate::win) table: BTreeMap<MutexKey, Mutex>,
+    #[save(2)]
     next: u32,
     /// プロセスと共に終わったスレッドが捨て、まだ合図を 1 にしていないもの。
+    #[save(3)]
     orphans: Vec<MutexKey>,
 }
 

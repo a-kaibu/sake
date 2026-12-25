@@ -7,16 +7,20 @@ use sake_save::Save;
 use sake_num::Clamped;
 
 /// 長方形 (left, top, right, bottom)。左と上の辺を含み、右と下の辺を含まない。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Rect<T> {
     /// 左。
+    #[save(1)]
     pub left: T,
     /// 上。
+    #[save(2)]
     pub top: T,
     /// 右。
+    #[save(3)]
     pub right: T,
     /// 下。
+    #[save(4)]
     pub bottom: T,
 }
 

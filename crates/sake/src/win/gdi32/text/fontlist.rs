@@ -26,6 +26,7 @@
 //! `EnumFontsA` (体験版 c02c の Inno Setup の子 trial.tmp。808 の guest/fontsa.c): どの名前と DC でも同じ引数の
 //! `EnumFontFamiliesA` と同じ書体を同じ順に同じ引数で渡し、答えと最後のエラーも同じ。
 
+use sake_save::Save;
 use crate::win::args::{Flags, Hdc, Param};
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
@@ -186,15 +187,19 @@ impl Family {
 }
 
 /// 列挙の表の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Table {
     /// EnumFontFamiliesExA の `FONT_ROWS`。
+    #[save(1)]
     Fonts,
     /// EnumFontFamiliesA の `FAMILY_ROWS_932`。
+    #[save(2)]
     Families,
     /// EnumFontFamiliesExW の `WIDE_LISTS_932` の、この番号の列挙。
-    Wide(usize),
+    #[save(3)]
+    Wide(#[save(1)] usize),
     /// EnumFontFamiliesW と EnumFontsW の `WIDE_FAMILY_ROWS`。
+    #[save(4)]
     WideFamilies,
 }
 

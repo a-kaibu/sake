@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::Hwnd;
 use kome::Instant;
 
@@ -30,11 +31,13 @@ const PATIENCE: u64 = 5_000_000_000;
 const FOREVER: Instant = Instant::from_nanos(u64::MAX);
 
 /// スレッドが列を最後に読んだ時。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Read {
     /// 最後に読んだと分かっている時刻。
+    #[save(1)]
     from: Instant,
     /// 境界を出ずに答える PeekMessageA ([`super::peek`]) が、まだ読んでいたかもしれない終わりの時刻 (無ければ `from` と同じ)。
+    #[save(2)]
     to: Instant,
 }
 

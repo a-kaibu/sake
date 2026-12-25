@@ -197,15 +197,22 @@ impl<T: Save, E: Save> Save for Result<T, E> {
     }
 }
 
-impl<T: Save> Save for Box<T> {
-    fn save(&self, out: &mut Writer) {
-        T::save(self, out);
-    }
+/// 中身をそのまま書く入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。
+macro_rules! holders {
+    ($($holder:ident),*) => {$(
+        impl<T: Save> Save for $holder<T> {
+            fn save(&self, out: &mut Writer) {
+                T::save(self, out);
+            }
 
-    fn load(input: Input<'_>) -> Result<Box<T>, LoadError> {
-        T::load(input).map(Box::new)
-    }
+            fn load(input: Input<'_>) -> Result<$holder<T>, LoadError> {
+                T::load(input).map($holder::new)
+            }
+        }
+    )*};
 }
+
+holders!(Box, Rc);
 
 impl<T: Save, const N: usize> Save for [T; N] {
     fn save(&self, out: &mut Writer) {

@@ -3,12 +3,16 @@
 //! Windows 実機 (guest/filelockex.golden) で測った規則: 共有の錠は、掛けたハンドルのものも含めて全ての書き込みと、重なる排他の錠を
 //! 拒む。排他の錠は、他のハンドルの読み書きと共有の錠、全ての排他の錠を拒む。
 
+use sake_save::Save;
+
 /// 錠の掛け方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Hold {
     /// 共有 (LockFileEx の LOCKFILE_EXCLUSIVE_LOCK 無し)。
+    #[save(1)]
     Shared,
     /// 排他 (LockFile と、LOCKFILE_EXCLUSIVE_LOCK)。
+    #[save(2)]
     Exclusive,
 }
 

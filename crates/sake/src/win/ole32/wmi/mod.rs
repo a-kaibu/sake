@@ -12,6 +12,7 @@ mod machine;
 mod proofs;
 pub mod vtables;
 
+use sake_save::Save;
 use crate::win::args::{ComObject, Flags, Millis, Number};
 use self::machine::Class;
 use crate::end::End;
@@ -39,30 +40,38 @@ const FORWARD: u32 = 0x30;
 const NAME_LIMIT: usize = 256;
 
 /// WMI のオブジェクト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 enum Thing {
     /// 場所を探す物。
+    #[save(1)]
     Locator,
     /// root\cimv2 への接続。
+    #[save(2)]
     Services,
     /// クラスのインスタンスの列挙。
+    #[save(3)]
     Rows {
         /// クラス。
+        #[save(1)]
         class: Class,
         /// 一つだけのインスタンスを渡したか。
+        #[save(2)]
         passed: bool,
     },
     /// インスタンス。
-    Row(Class),
+    #[save(4)]
+    Row(#[save(1)] Class),
 }
 
 /// WMI のオブジェクトの全て。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(super) struct Wmi {
     /// 区画の番地からオブジェクトへ。
+    #[save(1)]
     things: Counted<Thing>,
     /// インスタンスを渡したことがあるか。
+    #[save(2)]
     passed_any: bool,
 }
 

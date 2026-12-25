@@ -5,6 +5,7 @@
 //! 資源のディレクトリのあるモジュールからは、共有の (LR_SHARED) 16x16 のアイコンだけを読む (guest/bgiwin.golden)。その他の像、
 //! 系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::args::{DataLength, Extent, Flags, Hinstance, Number, ValueType};
 use crate::win::cases::User32Case;
@@ -47,7 +48,8 @@ const LR_LOADFROMFILE: u32 = 0x0010;
 /// モジュール (実行ファイルかゲストの DLL) の資源のディレクトリ。中身を引けるのは [`crate::win::Core::resources_of`]
 /// だけ (欄はこの module の外から見えない)。資源の関数がそれぞれ実行ファイルと DLL の資源を引き分けると、
 /// hInstance の扱い (NULL は実行ファイル、どのモジュールでもないハンドル) が関数ごとにずれる。
-#[derive(Debug)]
+#[derive(Debug, Save)]
+#[save(transparent)]
 pub(in crate::win) struct ModuleResources(Option<crate::pe::Resources>);
 
 impl ModuleResources {

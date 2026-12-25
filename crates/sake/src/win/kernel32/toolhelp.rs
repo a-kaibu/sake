@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::{Flags, ProcessNumber};
 use std::collections::BTreeMap;
 
@@ -46,39 +47,49 @@ const REGISTRY_ID: u32 = 0x64;
 const NORMAL_PRIORITY: u32 = 8;
 
 /// 写しの鍵。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct SnapshotKey(u32);
 
 /// 一覧の一つのプロセス。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Running {
     /// 番号。
+    #[save(1)]
     id: u32,
     /// スレッドの数。
+    #[save(2)]
     threads: u32,
     /// 親の番号。
+    #[save(3)]
     parent: u32,
     /// スレッドの基本の優先度。
+    #[save(4)]
     priority: u32,
     /// 実行ファイルの名前 (ANSI、終わりの 0 を含めない)。
+    #[save(5)]
     name: Vec<u8>,
 }
 
 /// 一つの写し。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Snapshot {
     /// 作ったときの一覧。
+    #[save(1)]
     processes: Vec<Running>,
     /// 次に返す位置。
+    #[save(2)]
     next: usize,
 }
 
 /// 開いている写し。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Snapshots {
     /// 鍵から写しへ。
+    #[save(1)]
     open: BTreeMap<SnapshotKey, Snapshot>,
     /// 次の鍵の番号。
+    #[save(2)]
     next: u32,
 }
 

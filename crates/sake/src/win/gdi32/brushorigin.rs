@@ -2,10 +2,14 @@
 //!
 //! 二つは普段は同じだが、DC へ別のビットマップを選ぶと並べる原点だけが (0, 0) に戻る (guest/brushorg.golden)。
 
+use sake_save::Save;
+
 /// DC のブラシの原点。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct BrushOrigin {
+    #[save(1)]
     told: [i32; 2],
+    #[save(2)]
     used: [i32; 2],
 }
 

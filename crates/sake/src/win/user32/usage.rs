@@ -2,8 +2,11 @@
 //!
 //! 一つの語に持つ: クラスの登録ごとの確保を増やさず、数だけを足して「作ったか」を書き忘れることもできない。
 
+use sake_save::Save;
+
 /// クラスのウィンドウの数。0 は一度も作っていない、n は作ったことがあって n - 1 個が生きている。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Usage(u32);
 
 impl Usage {

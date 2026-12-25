@@ -1,5 +1,6 @@
 //! ホストの口のうち、OS に依らないもの: 時計、コンソール、実行の継続、記憶域の失敗。
 
+use sake_save::Save;
 use kome::{HostError, Instant, InstanceId};
 
 /// 記憶域の失敗。
@@ -116,11 +117,13 @@ pub trait Clock {
 }
 
 /// コンソールの出力先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stream {
     /// 標準出力。
+    #[save(1)]
     Out,
     /// 標準エラー出力。
+    #[save(2)]
     Err,
 }
 

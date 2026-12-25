@@ -1,5 +1,6 @@
 //! 16 ビットの入口・割り込み・例外で止まった後の処理。
 
+use sake_save::Save;
 use kome::ThreadId;
 use sake_cpu::Reg;
 use sake_cpu::segmented::exec::Stop;
@@ -493,16 +494,19 @@ impl Windows {
 }
 
 /// 32 ビットの側から呼べる 16 ビットの手続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Procedure {
+    #[save(1)]
     pub(super) kind: ProcedureKind,
     /// far の番地。
+    #[save(2)]
     pub(super) far: u32,
 }
 
 /// 手続きの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum ProcedureKind {
     /// ウィンドウの手続き。
+    #[save(1)]
     Window,
 }

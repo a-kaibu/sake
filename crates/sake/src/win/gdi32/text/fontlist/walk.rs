@@ -3,6 +3,7 @@
 //! 列挙は [`FontWalk::begin`] だけが始める。測った一覧の書体は、機械に有るフォント ([`crate::run::FontList`]) に絞ってから渡すので、
 //! 絞らない一覧を呼び戻しへ渡す道は無い。
 
+use sake_save::Save;
 use super::{FAMILY_ROWS_932, Table, WIDE_FAMILY_ROWS, rows_of, wide};
 use crate::run::CodePage;
 use crate::win::gdi32::Gdi;
@@ -11,11 +12,15 @@ use crate::win::kernel32::codepage;
 use crate::win::kernel32::ctype::upper;
 
 /// 途中の列挙: 呼び戻し、lParam、表、まだ渡していない書体の表の番号 (次に渡すものが最後)。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct FontWalk {
+    #[save(1)]
     proc_addr: u32,
+    #[save(2)]
     data: u32,
+    #[save(3)]
     table: Table,
+    #[save(4)]
     rest: Vec<u16>,
 }
 

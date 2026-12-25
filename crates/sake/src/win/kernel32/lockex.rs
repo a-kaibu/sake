@@ -5,6 +5,7 @@
 //! ぶつかる錠が外れるまでスレッドが待つ。待っている錠は、どの錠が外れたときも並んだ順に確かめ、掛けられるものを全て掛ける
 //! (Windows 実機 guest/overlap.golden と guest/overlapedge.golden)。
 
+use sake_save::Save;
 use crate::guest::Va;
 use crate::win::args::{DataLength, Flags, Reserved};
 use crate::win::handles::Handle;
@@ -38,20 +39,25 @@ const LOCKFILE_FAIL_IMMEDIATELY: u32 = 1;
 const LOCKFILE_EXCLUSIVE_LOCK: u32 = 2;
 
 /// 錠が外れるのを待つスレッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Waiting {
     /// 待っているスレッド。
+    #[save(1)]
     thread: ThreadId,
     /// 掛けるハンドル。
+    #[save(2)]
     key: FileKey,
     /// 掛ける範囲。
+    #[save(3)]
     span: Span,
     /// 掛け方。
+    #[save(4)]
     hold: Hold,
 }
 
 /// 錠を待つスレッドの列 (並んだ順)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(in crate::win) struct LockWaits(VecDeque<Waiting>);
 
 impl LockWaits {

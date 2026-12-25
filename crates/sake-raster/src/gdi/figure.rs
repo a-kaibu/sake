@@ -2,6 +2,7 @@
 //!
 //! 図形の API は、パスの記録の間はこの輪郭をパスへ足し、他では同じ輪郭を塗ってなぞる (kikizake の GDI.PATH と GDI.SHAPE)。
 
+use sake_save::Save;
 use sake_num::Clamped;
 
 use super::arc::{self, Reach, Turn};
@@ -18,12 +19,14 @@ pub const fn whole(at: (i64, i64)) -> Spot {
 }
 
 /// 前の点から続く一筆。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Segment {
     /// 点までの直線。
-    Line(Spot),
+    #[save(1)]
+    Line(#[save(1)] Spot),
     /// 3 次のベジェの、制御点 2 つと終点。
-    Curve([Spot; 3]),
+    #[save(2)]
+    Curve(#[save(1)] [Spot; 3]),
 }
 
 impl Segment {
@@ -37,13 +40,16 @@ impl Segment {
 }
 
 /// 一続きの輪郭。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub struct Figure {
     /// 始まりの点。
+    #[save(1)]
     pub start: Spot,
     /// 続く線と曲線。空なら点だけ。
+    #[save(2)]
     pub segments: Vec<Segment>,
     /// 終わりから始まりへ戻る線があるか。
+    #[save(3)]
     pub closed: bool,
 }
 

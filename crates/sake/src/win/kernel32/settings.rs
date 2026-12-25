@@ -9,6 +9,7 @@
 //!
 //! sake のスレッドの進め方と画面はこれらで変わらないので、設定は覚えて答えるだけ。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -58,28 +59,36 @@ pub(super) const SET_INFORMATION: u32 = 0x200;
 pub(super) const QUERY_ANY: u32 = 0x1400;
 
 /// プロセスの設定。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Settings {
     /// エラーモード (SetErrorMode)。
+    #[save(1)]
     error_mode: u32,
     /// 待ちの明けたスレッドの優先度を上げない (SetProcessPriorityBoost)。
+    #[save(2)]
     boost_disabled: bool,
     /// 優先度の種類 (SetPriorityClass)。
+    #[save(3)]
     pub(super) class: Class,
     /// 背景の処理の最中か (SetPriorityClass の PROCESS_MODE_BACKGROUND_BEGIN から END まで)。
+    #[save(4)]
     pub(super) background: bool,
 }
 
 /// スレッドの設定。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Habits {
     /// 待ちの明けたときに優先度を上げない (SetThreadPriorityBoost)。
+    #[save(1)]
     boost_disabled: bool,
     /// エラーモード (SetThreadErrorMode、[`THREAD_MODES`] の中の値)。
+    #[save(2)]
     error_mode: u32,
     /// 電源の要求 (SetThreadExecutionState、いつも [`CONTINUOUS`] を含む)。
+    #[save(3)]
     execution: u32,
     /// スタックの溢れの例外の処理に残す大きさ (SetThreadStackGuarantee、ページの倍数)。
+    #[save(4)]
     guarantee: u32,
 }
 
