@@ -490,9 +490,19 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-dsound-core",
  "sake-num",
  "sake-save",
  "sake-winmm",
+]
+
+[[package]]
+name = "sake-dsound-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]

@@ -86,21 +86,28 @@ fn wide(text: &str, units: usize) -> Vec<u8> {
     text.encode_utf16().chain(core::iter::repeat(0)).take(units).flat_map(u16::to_le_bytes).collect()
 }
 
+/// 面 `this` のアダプタの、表の行。
+///
+/// # 契約
+/// - 拒む: アダプタでないか、表に無い番号なら `End`
+/// - 後: 列挙の番号の行 @test(sake::guests dxgifirst::the_default_host_matches_windows)
+fn listed(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject) -> Result<&'static Adapter, End> {
+    ADAPTERS.get(ctx.dll().adapter(api, this.0)?.1).ok_or(state("アダプタの番号"))
+}
+
 /// DXGI_ADAPTER_DESC の 0x124 バイト。
 ///
 /// # 契約
-/// - 拒む: 番号が表の外なら `None`
 /// - 後: 名前、番号の欄、専用のメモリ 0、共有のメモリは物理メモリの半分、LUID @test(sake::guests dxgifirst::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-fn description(index: usize) -> Option<Vec<u8>> {
-    let adapter = ADAPTERS.get(index)?;
+/// 篩型で絞らない: アダプタはどれでも (並べるだけ)
+fn description(adapter: &Adapter) -> Vec<u8> {
     let mut bytes = wide(adapter.description, DESCRIPTION);
     for word in [adapter.vendor, adapter.device, 0, 0, 0, 0, SHARED] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     bytes.extend_from_slice(&adapter.which.luid().bytes());
-    Some(bytes)
+    bytes
 }
 
 /// 番号 `id` のアダプタに画面の出力があるか。
@@ -153,7 +160,7 @@ pub(super) fn enum_adapters(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (Co
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter::GetDesc";
-    let bytes = description(ctx.dll().adapter(API, this.0)?.1).unwrap_or_default();
+    let bytes = description(listed(ctx, API, this)?);
     put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }
@@ -170,9 +177,9 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter1::GetDesc1";
-    let (_, index) = ctx.dll().adapter(API, this.0)?;
-    let mut bytes = description(index).unwrap_or_default();
-    bytes.extend(ADAPTERS.get(index).map(|adapter| adapter.flags.to_le_bytes()).into_iter().flatten());
+    let adapter = listed(ctx, API, this)?;
+    let mut bytes = description(adapter);
+    bytes.extend(adapter.flags.to_le_bytes());
     put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }
@@ -189,12 +196,10 @@ pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter2::GetDesc2";
-    let (_, index) = ctx.dll().adapter(API, this.0)?;
-    let mut bytes = description(index).unwrap_or_default();
-    if let Some(adapter) = ADAPTERS.get(index) {
-        for word in [adapter.flags, adapter.preemption, adapter.preemption] {
-            bytes.extend_from_slice(&word.to_le_bytes());
-        }
+    let adapter = listed(ctx, API, this)?;
+    let mut bytes = description(adapter);
+    for word in [adapter.flags, adapter.preemption, adapter.preemption] {
+        bytes.extend_from_slice(&word.to_le_bytes());
     }
     put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))

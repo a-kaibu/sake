@@ -1,5 +1,7 @@
 //! 左右を入れ替えても同じ命令の、引数の並び。
 
+use sake_num::host_len;
+
 use crate::lower::allocate::Seats;
 use crate::lower::clean::lists;
 use crate::lower::code::{Base, Cell, Inst, Op, Step};
@@ -55,7 +57,7 @@ pub(super) fn arrange(steps: &mut Vec<Step>, seats: &Seats, blocks: &[usize]) {
     let rank = |cell: &Cell| -> Rank {
         match cell.base {
             Base::Lane(value, lane) => (0, 0, seats.get(&(value, lane)).map_or(0, |own| own.0)),
-            Base::Input(register, _) => (1, usize::from(register), 0),
+            Base::Input(register, _) => (1, host_len(register), 0),
             Base::Special(kind) => (2, 0, kind),
             Base::Constant(block, slot, _, _) => (3, blocks.iter().position(|own| *own == block).unwrap_or(0), slot),
             Base::Table(slot, _, _) => (4, 0, slot),
