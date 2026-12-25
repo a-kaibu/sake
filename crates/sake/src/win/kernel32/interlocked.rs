@@ -11,7 +11,6 @@ use crate::guest::Va;
 use crate::win::api::{Api, api};
 use crate::win::Reply;
 use crate::end::End;
-use crate::win::args::Number;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -45,6 +44,7 @@ impl Change {
     /// - 後: `Add` は 32 ビットで回る和、`Set` はその値、`Compare` は前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values) @kani(interlocked_compared)
     ///
     /// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
+    #[flux_rs::sig(fn(Change, u32) -> u32)]
     const fn after(self, old: u32) -> u32 {
         match self {
             Change::Add(amount) => old.wrapping_add(amount),
@@ -92,9 +92,9 @@ fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: Change, answer
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> Result<Reply, End> {
-    exchange(ctx, target.get(), Change::Add(1), Answer::New)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
+    exchange(ctx, target, Change::Add(1), Answer::New)
 }
 
 /// # 契約
@@ -104,9 +104,9 @@ fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> R
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> Result<Reply, End> {
-    exchange(ctx, target.get(), Change::Add(1u32.wrapping_neg()), Answer::New)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
+    exchange(ctx, target, Change::Add(1u32.wrapping_neg()), Answer::New)
 }
 
 /// # 契約
@@ -116,9 +116,9 @@ fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (Va,)) -> R
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number)) -> Result<Reply, End>)]
-fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (Va, Number)) -> Result<Reply, End> {
-    exchange(ctx, target.get(), Change::Set(value.0), Answer::Old)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, u32)) -> Result<Reply, End> {
+    exchange(ctx, target, Change::Set(value), Answer::Old)
 }
 
 /// # 契約
@@ -128,9 +128,9 @@ fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (Va, N
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number)) -> Result<Reply, End>)]
-fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (Va, Number)) -> Result<Reply, End> {
-    exchange(ctx, target.get(), Change::Add(value.0), Answer::Old)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, u32)) -> Result<Reply, End> {
+    exchange(ctx, target, Change::Add(value), Answer::Old)
 }
 
 /// # 契約
@@ -140,9 +140,9 @@ fn interlocked_exchange_add(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (V
 /// - 失敗: 変えうる ctx — [`exchange`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number)) -> Result<Reply, End>)]
-fn interlocked_compare_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value, comparand): (Va, Number, Number)) -> Result<Reply, End> {
-    exchange(ctx, target.get(), Change::Compare { value: value.0, comparand: comparand.0 }, Answer::Old)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn interlocked_compare_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value, comparand): (u32, u32, u32)) -> Result<Reply, End> {
+    exchange(ctx, target, Change::Compare { value, comparand }, Answer::Old)
 }
 
 /// SLIST_HEADER の大きさ (x86 は次の項目の 4 バイトと深さの 2 バイトと数の 2 バイト)。
@@ -152,6 +152,7 @@ const SLIST_HEADER: usize = 8;
 ///
 /// # 契約
 /// - 後: 次の項目・深さ・数が全て 0 の 8 バイト (guest/sysmisc.golden の slist.*) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(slist_empty_header)
+#[flux_rs::sig(fn() -> [u8; _])]
 const fn empty_slist_header() -> [u8; SLIST_HEADER] {
     let next = 0u32.to_le_bytes();
     let [depth_low, depth_high] = 0u16.to_le_bytes();
@@ -169,9 +170,9 @@ const fn empty_slist_header() -> [u8; SLIST_HEADER] {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn initialize_slist_head(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (Va,)) -> Result<Reply, End> {
-    if let Err(reply) = ctx.write_or_raise(head, &empty_slist_header())? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn initialize_slist_head(ctx: &mut Ctx<'_, '_, Kernel32>, (head,): (u32,)) -> Result<Reply, End> {
+    if let Err(reply) = ctx.write_or_raise(Va::new(head), &empty_slist_header())? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

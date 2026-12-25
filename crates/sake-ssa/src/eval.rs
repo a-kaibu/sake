@@ -79,7 +79,9 @@ pub(crate) struct Machine<'a, M: Isa> {
 }
 
 impl<M: Isa> Machine<'_, M> {
-    /// まだ何も計算していない機械。
+    /// # 契約
+    /// - 拒む: 約束の成り立たないブロックなら `Malformed`
+    /// - 後: まだ何も計算していない機械
     pub(crate) fn new(block: &Block<M>) -> Result<Machine<'_, M>, Refused> {
         if !block.well_formed() {
             return Err(Refused::Malformed);
@@ -90,13 +92,23 @@ impl<M: Isa> Machine<'_, M> {
     }
 
     /// 作用 `at` が返した値を覚える。
+    ///
+    /// # 契約
+    /// - 拒む: 作用の番号がブロックの外なら `Broken`
+    /// - 後: 作用 `at` の読み出しの値が `value`
+    /// - 変える: self.loaded
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と値はどの値でも (外なら拒む)
     #[flux_rs::spec(fn(&mut Self, u32, _) -> Result<(), Refused>)]
     pub(crate) fn loaded(&mut self, at: u32, value: Datum<M::Word>) -> Result<(), Refused> {
         *self.loaded.get_mut(crate::ir::position(at)).ok_or(BROKEN)? = value;
         Ok(())
     }
 
-    /// 値 `value` の計算した値 (まだ計算していなければ 0)。
+    /// # 契約
+    /// - 拒む: 値の番号がブロックの外なら `Broken` (new が先に確かめた約束の後なので、内部の不変条件の違反)
+    /// - 後: 値 `value` の計算した値 (まだ計算していなければ 0)
     pub(crate) fn value(&self, value: Value) -> Result<M::Word, Refused> {
         match self.values.get(value.index()) {
             Some(Datum::Word(word)) => Ok(*word),
@@ -111,6 +123,7 @@ impl<M: Isa> Machine<'_, M> {
     /// - 後: 計算してある値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn(&Self, V128) -> Result<u128, Refused>)]
     pub(crate) fn vector(&self, value: V128) -> Result<u128, Refused> {
         match self.values.get(value.0.index()) {
             Some(Datum::Vector(vector)) => Ok(*vector),
@@ -119,6 +132,14 @@ impl<M: Isa> Machine<'_, M> {
     }
 
     /// 時 `time` までに決まる値を計算する。入口の状態の値は `input` が答える。
+    ///
+    /// # 契約
+    /// - 拒む: 値の番号か作用の番号がブロックの外なら `Broken` (new が先に確かめた約束の後なので、内部の不変条件の違反)
+    /// - 後: 決まる時が `time` 以下の値を、並べた順に計算する
+    /// - 変える: self.cursor, self.values
+    /// - 失敗: 変えうる self.cursor, self.values — 途中まで計算した値。呼び出し側は Broken を返すとき機械を捨てる
+    ///
+    /// 篩型で絞らない: 時はどの値でも (その時までに決まる値を計算するだけ)
     #[flux_rs::spec(fn<F>(&mut Self, u32, F) -> Result<(), Refused>)]
     pub(crate) fn compute<F: Fn(M::Input) -> Datum<M::Word>>(&mut self, time: u32, input: F) -> Result<(), Refused> {
         while let Some(&at) = self.order.get(self.cursor) {
@@ -155,13 +176,24 @@ impl<M: Isa> Machine<'_, M> {
 }
 
 impl Machine<'_, X86> {
-    /// 四つの値を下位の欄から並べた 128 ビット。
+    /// # 契約
+    /// - 拒む: 値の番号がブロックの外なら `Broken`
+    /// - 後: 四つの値を下位の欄から並べた 128 ビット
+    ///
+    /// 篩型で絞らない: 計算した値はどの値でも (ブロックの意味そのもの)
+    #[flux_rs::spec(fn(&Self, [Value; 4]) -> Result<u128, Refused>)]
     fn whole(&self, [a, b, c, d]: [Value; 4]) -> Result<u128, Refused> {
         Ok(u128::from(quad(self.value(a)?, self.value(b)?)) | (u128::from(quad(self.value(c)?, self.value(d)?)) << 64))
     }
 }
 
 /// 32 ビットの x86 の入口の状態 `cpu` の値。
+///
+/// # 契約
+/// - 後: `input` の `cpu` での値
+///
+/// 篩型で絞らない: 状態の値はどの値でも
+#[flux_rs::spec(fn(&Cpu, Input) -> u32)]
 fn entry(cpu: &Cpu, input: Input) -> u32 {
     match input {
         Input::Reg(reg) => cpu.reg(reg),
@@ -171,7 +203,9 @@ fn entry(cpu: &Cpu, input: Input) -> u32 {
     }
 }
 
-/// 入口の状態のレジスタ・EFLAGS・EIP を `state` の値に、SSE の状態を `sse`、x87 の状態を `fpu` にした状態。
+/// # 契約
+/// - 拒む: 値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
+/// - 後: 入口の状態のレジスタ・EFLAGS・EIP を `state` の値に、SSE の状態を `sse`、x87 の状態を `fpu` にした状態
 fn cpu_after(machine: &Machine<'_, X86>, entry: &Cpu, state: State, sse: Sse, fpu: Fpu) -> Result<Cpu, Refused> {
     let mut cpu = *entry;
     cpu.sse = sse;
@@ -184,7 +218,8 @@ fn cpu_after(machine: &Machine<'_, X86>, entry: &Cpu, state: State, sse: Sse, fp
     Ok(cpu)
 }
 
-/// 幅 `width` のバイト数。
+/// # 契約
+/// - 後: 幅 `width` のバイト数 @flux
 #[flux_rs::spec(fn(Width[@w]) -> usize[if w == Width::W8 { 1 } else if w == Width::W16 { 2 } else { 4 }])]
 const fn bytes(width: Width) -> usize {
     match width {
@@ -195,6 +230,12 @@ const fn bytes(width: Width) -> usize {
 }
 
 /// 書き込み `addr`・`len` がブロックの命令の範囲 `start..end` に重なるか。
+///
+/// # 契約
+/// - 後: `addr` から `len` バイトの書き込みがブロックの命令の範囲に重なるか
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (saturating の足し算で桁あふれを防いであり、全ての値で意味を持つ)
+#[flux_rs::spec(fn(&Block, u32, usize) -> bool)]
 fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     let (start, end) = (u64::from(block.start), u64::from(block.end));
     let first = u64::from(addr);
@@ -204,6 +245,12 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
 }
 
 /// 二つの 32 ビットの値を下位・上位とした 64 ビット。
+///
+/// # 契約
+/// - 後: (`high` << 32) | `low`
+///
+/// 篩型で絞らない: 値の並びはどの値でも (ビットの連結は全ての組で定義できる)
+#[flux_rs::spec(fn(u32, u32) -> u64)]
 fn quad(low: u32, high: u32) -> u64 {
     (u64::from(high) << 32) | u64::from(low)
 }
@@ -219,6 +266,14 @@ struct X87State {
 }
 
 /// 作用を行う。読み出しなら読んだ値。
+///
+/// # 契約
+/// - 拒む: 番地か値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
+/// - 後: 作用 `effect` を `bus` と SSE の状態 `sse`・x87 の状態 `x87` で行った結果 (読み出し・XMM の欄・整数への変換・値を返す x87 の命令なら値、他の成功は 0、Bus の失敗か起きた例外)
+/// - 変える: bus, sse, wide, x87
+/// - 失敗: 変えうる sse, wide, x87.now — 広い読み出しの途中で失敗すると読めたバイトが残る。#XM では MXCSR の例外のフラグが立つ (参照実行器と同じ)。メモリへ書けなかった MMX の命令は TOP を 0 にする。他は何も変えない
+///
+/// 篩型で絞らない: 作用はどの値でも (約束を外で確かめた後で、読み書きは Bus が拒む)
 #[flux_rs::spec(fn<B>(&Machine<X86>, &Cpu, &mut B, &mut Sse, &mut X87State, &mut [u8; 16], Effect) -> Result<Result<u32, Fault>, Refused>)]
 fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &mut Sse, x87: &mut X87State, wide: &mut [u8; 16], effect: Effect) -> Result<Result<u32, Fault>, Refused> {
     let mut four = [0u8; 4];

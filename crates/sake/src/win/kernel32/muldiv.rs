@@ -8,7 +8,6 @@
 use crate::end::End;
 use crate::win::api::{Api, api};
 use crate::win::Reply;
-use crate::win::args::Number;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -27,6 +26,7 @@ const FAILED: i32 = -1;
 #[must_use]
 ///
 /// 篩型で絞らない: 整数はどの値でも (積と商を計算するだけ — 商の範囲は入力に依存する)
+#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
 pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
     let divisor = u64::from(c.unsigned_abs());
     let half = u64::from((c.unsigned_abs().cast_signed() >> 1).cast_unsigned());
@@ -47,7 +47,7 @@ pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Number)) -> Result<Reply, End>)]
-fn mul_div_api(_: &mut Ctx<'_, '_, Kernel32>, (a, b, c): (Number, Number, Number)) -> Result<Reply, End> {
-    Ok(Reply::Return(mul_div(a.0.cast_signed(), b.0.cast_signed(), c.0.cast_signed()).cast_unsigned()))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn mul_div_api(_: &mut Ctx<'_, '_, Kernel32>, (a, b, c): (u32, u32, u32)) -> Result<Reply, End> {
+    Ok(Reply::Return(mul_div(a.cast_signed(), b.cast_signed(), c.cast_signed()).cast_unsigned()))
 }

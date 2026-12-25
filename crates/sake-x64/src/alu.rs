@@ -9,40 +9,70 @@ pub use sake_cpu::alu::{Cond, DivideError, Shift, Update, bit_test};
 
 use crate::state::{Width, narrow};
 
-/// `condition` なら `bit`、でなければ 0。
+/// # 契約
+/// - 後: `condition` なら `bit`、でなければ 0
+///
+/// 篩型で絞らない: フラグのビットの印で、数としての範囲に意味は無い
+#[flux_rs::spec(fn(bool, u32) -> u32)]
 const fn when(condition: bool, bit: u32) -> u32 {
     if condition { bit } else { 0 }
 }
 
-/// 64 ビットの `value` の最上位のビット。
+/// # 契約
+/// - 後: 64 ビットの `value` の最上位のビット
+///
+/// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(u64) -> bool)]
 const fn msb(value: u64) -> bool {
     value >> 63 != 0
 }
 
-/// 64 ビットの `result` から決まる SF・ZF・PF。
+/// # 契約
+/// - 後: 64 ビットの `result` から決まる SF・ZF・PF
+///
+/// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(u64) -> u32)]
 const fn szp(result: u64) -> u32 {
     when(msb(result), Flags::SF) | when(result == 0, Flags::ZF) | when((result & 0xFF).count_ones() & 1 == 0, Flags::PF)
 }
 
-/// 32 ビットまでの式の答えを 64 ビットに広げたもの。
+/// # 契約
+/// - 後: 32 ビットまでの式の答えを 64 ビットに広げたもの
+///
+/// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn((u32, Update)) -> (u64, Update))]
 const fn widened(answer: (u32, Update)) -> (u64, Update) {
     (wide(answer.0), answer.1)
 }
 
-/// `value` と同じ値。
+/// # 契約
+/// - 後: `value` と同じ値
+///
+/// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(u32) -> u64)]
 const fn wide(value: u32) -> u64 {
     let [b0, b1, b2, b3] = value.to_le_bytes();
     u64::from_le_bytes([b0, b1, b2, b3, 0, 0, 0, 0])
 }
 
 /// 下と上の 64 ビットをつないだ値。
+///
+/// # 契約
+/// - 後: 下の 64 ビットが `low`、上が `high`
+///
+/// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(u64, u64) -> u128)]
 const fn join(low: u64, high: u64) -> u128 {
     let [a, b, c, d, e, f, g, h] = low.to_le_bytes();
     let [i, j, k, l, m, n, o, p] = high.to_le_bytes();
     u128::from_le_bytes([a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p])
 }
 
-/// 下と上の 64 ビット。
+/// # 契約
+/// - 後: 下と上の 64 ビット
+///
+/// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(u128) -> Pair)]
 pub(crate) const fn split(value: u128) -> Pair {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = value.to_le_bytes();
     Pair { low: u64::from_le_bytes([a, b, c, d, e, f, g, h]), high: u64::from_le_bytes([i, j, k, l, m, n, o, p]) }
@@ -55,6 +85,7 @@ pub(crate) const fn split(value: u128) -> Pair {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64, u64, bool) -> (u64, Update))]
 pub const fn add(width: Width, a: u64, b: u64, carry: bool) -> (u64, Update) {
     if let Some(width) = narrow(width) {
         return widened(legacy::add(width, low32(a), low32(b), carry));
@@ -75,6 +106,7 @@ pub const fn add(width: Width, a: u64, b: u64, carry: bool) -> (u64, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64, u64, bool) -> (u64, Update))]
 pub const fn sub(width: Width, a: u64, b: u64, borrow: bool) -> (u64, Update) {
     if let Some(width) = narrow(width) {
         return widened(legacy::sub(width, low32(a), low32(b), borrow));
@@ -95,6 +127,7 @@ pub const fn sub(width: Width, a: u64, b: u64, borrow: bool) -> (u64, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64) -> (u64, Update))]
 pub const fn logic(width: Width, result: u64) -> (u64, Update) {
     if let Some(width) = narrow(width) {
         return widened(legacy::logic(width, low32(result)));
@@ -109,6 +142,7 @@ pub const fn logic(width: Width, result: u64) -> (u64, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64) -> (u64, Update))]
 pub const fn inc(width: Width, a: u64) -> (u64, Update) {
     let (result, update) = add(width, a, 1, false);
     (result, update.within(!Flags::CF))
@@ -121,6 +155,7 @@ pub const fn inc(width: Width, a: u64) -> (u64, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64) -> (u64, Update))]
 pub const fn dec(width: Width, a: u64) -> (u64, Update) {
     let (result, update) = sub(width, a, 1, false);
     (result, update.within(!Flags::CF))
@@ -133,6 +168,7 @@ pub const fn dec(width: Width, a: u64) -> (u64, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並びで、回数は剰余で取る
 #[must_use]
+#[flux_rs::spec(fn(Shift, Width, u64, u32, Flags) -> (u64, Update))]
 pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) -> (u64, Update) {
     if let Some(width) = narrow(width) {
         return widened(legacy::shift(op, width, low32(a), count, flags));
@@ -191,6 +227,7 @@ pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) ->
 ///
 /// 篩型で絞らない: 値は全てのビットの並びで、回数は剰余で取る
 #[must_use]
+#[flux_rs::spec(fn(bool, Width, u64, u64, u32) -> (u64, Update))]
 pub const fn double_shift(left: bool, width: Width, a: u64, b: u64, count: u32) -> (u64, Update) {
     if let Some(width) = narrow(width) {
         return widened(legacy::double_shift(left, width, low32(a), low32(b), count));
@@ -217,12 +254,16 @@ pub struct Pair {
     pub high: u64,
 }
 
-/// 32 ビットまでの組を 64 ビットに広げたもの。
+/// # 契約
+/// - 後: 32 ビットまでの組を 64 ビットに広げたもの
 const fn widened_pair(pair: legacy::Pair) -> Pair {
     Pair { low: wide(pair.low), high: wide(pair.high) }
 }
 
 /// 掛け算が書くフラグ: CF と OF が `overflow`、他は未定義。
+///
+/// # 契約
+/// - 後: CF と OF が `overflow`、SF・ZF・AF・PF が未定義の更新
 const fn multiplied(overflow: bool) -> Update {
     Update::new(Flags::STATUS, when(overflow, Flags::CF | Flags::OF), Flags::SF | Flags::ZF | Flags::AF | Flags::PF)
 }
@@ -234,6 +275,7 @@ const fn multiplied(overflow: bool) -> Update {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64, u64) -> (Pair, Update))]
 pub const fn mul(width: Width, a: u64, b: u64) -> (Pair, Update) {
     if let Some(width) = narrow(width) {
         let (pair, update) = legacy::mul(width, low32(a), low32(b));
@@ -250,6 +292,7 @@ pub const fn mul(width: Width, a: u64, b: u64) -> (Pair, Update) {
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64, u64) -> (Pair, Update))]
 pub const fn imul(width: Width, a: u64, b: u64) -> (Pair, Update) {
     if let Some(width) = narrow(width) {
         let (pair, update) = legacy::imul(width, low32(a), low32(b));
@@ -260,6 +303,12 @@ pub const fn imul(width: Width, a: u64, b: u64) -> (Pair, Update) {
 }
 
 /// 64 ビットの値を符号拡張したときの上の 64 ビット。
+///
+/// # 契約
+/// - 後: 最上位のビットが 1 なら全て 1、でなければ 0
+///
+/// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(u64) -> u64)]
 const fn sign_fill(value: u64) -> u64 {
     if msb(value) { u64::MAX } else { 0 }
 }
@@ -271,6 +320,7 @@ const fn sign_fill(value: u64) -> u64 {
 /// - 後: 商 (`low`) と余り (`high`) と、六つの状態のフラグが未定義の更新 @test(random_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(Width, u64, u64, u64) -> Result<(Pair, Update), DivideError>)]
 pub const fn div(width: Width, low: u64, high: u64, divisor: u64) -> Result<(Pair, Update), DivideError> {
     if let Some(width) = narrow(width) {
         return match legacy::div(width, low32(low), low32(high), low32(divisor)) {
@@ -296,6 +346,7 @@ pub const fn div(width: Width, low: u64, high: u64, divisor: u64) -> Result<(Pai
 /// - 後: 商 (`low`) と余り (`high`) と、六つの状態のフラグが未定義の更新 @test(random_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
+#[flux_rs::spec(fn(Width, u64, u64, u64) -> Result<(Pair, Update), DivideError>)]
 pub const fn idiv(width: Width, low: u64, high: u64, divisor: u64) -> Result<(Pair, Update), DivideError> {
     if let Some(width) = narrow(width) {
         return match legacy::idiv(width, low32(low), low32(high), low32(divisor)) {
@@ -325,6 +376,7 @@ pub const fn idiv(width: Width, low: u64, high: u64, divisor: u64) -> Result<(Pa
 ///
 /// 篩型で絞らない: 値は全てのビットの並びで、番号は読むだけ
 #[must_use]
+#[flux_rs::spec(fn(bool, Width, u64) -> (Option<u64>, Update))]
 pub const fn bit_scan(reverse: bool, width: Width, a: u64) -> (Option<u64>, Update) {
     let a = a & width.mask();
     let found = if a == 0 {
@@ -344,6 +396,7 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u64) -> (Option<u64>, Upda
 ///
 /// 篩型で絞らない: 値は全てのビットの並び
 #[must_use]
+#[flux_rs::spec(fn(Width, u64) -> (u64, Update))]
 pub const fn population(width: Width, a: u64) -> (u64, Update) {
     let a = a & width.mask();
     (wide(a.count_ones()), Update::new(Flags::STATUS, when(a == 0, Flags::ZF), 0))

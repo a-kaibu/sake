@@ -21,13 +21,13 @@
 //! x86 の命令の意味の定義は二つある。baseline の生成コードは演算を import で sake-cpu の同じ関数に
 //! 任せるので、参照実行器と意味を共有する。最適化の段 ([`tier`]) は Guest SSA (sake-ssa) の演算を
 //! Wasm でその場で計算する二つ目の定義で、参照実行器との一致を差分試験 (縦断シナリオと無作為な命令の列) と
-//! 簡約の規則の z3 の証明で確かめる。三つ目の定義は作らない: 新しい段や実行器は
+//! 簡約の規則の z3 の証明 (lint rewrites-proved) で確かめる。三つ目の定義は作らない: 新しい段や実行器は
 //! この二つのどちらかを使う。
 //!
 //! Wasm を動かすのはホストである ([`dispatch::Engine`])。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
 #[cfg(flux)]
 extern crate flux_core;
 

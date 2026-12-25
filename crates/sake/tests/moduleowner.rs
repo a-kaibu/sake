@@ -5,7 +5,6 @@ use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Arguments, Library, Options, Program};
 use sake_runner::Runner;
 use sake_testkit::{CAPTURE_OWNER_IMAGE, MODULEOWNER, MODULEOWNER_GOLDEN};
-use sake_windows::Run;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::{Failure, Wasmi};
 
@@ -26,7 +25,7 @@ fn measured_owner_results_match_windows() -> Result<(), Failure> {
         for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE] {
             let mut translated = FakeHost::new(Behavior::default());
             let mut translator = sake_jit::Jit(Translator::new(Wasmi::new()?, profile, Limits::DEFAULT));
-            assert_eq!(translator.run_on(&mut translated, &mut sake_windows::All::default(), program, Options::default()), reference, "{arguments:?} {profile:?}");
+            assert_eq!(translator.run_on(&mut translated, program, Options::default()), reference, "{arguments:?} {profile:?}");
             assert_eq!(translated.seen(), host.seen(), "{arguments:?} {profile:?}");
             let stats = translator.stats();
             assert!(stats.compiled > 0, "{stats:?}");

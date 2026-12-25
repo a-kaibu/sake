@@ -14,6 +14,9 @@ pub(super) const MXCSRS: [u32; 5] = [0x1FA0, 0x1F80, 0x7F80, 0x9FC0, 0x0000];
 const PLAIN: [f32; 7] = [1.5, -2.25, 0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY, f32::MAX];
 
 /// 二つの値を同じ精度の欄に並べた 128 ビットの値 (下位の欄が `low`、残りの欄が `high`)。
+///
+/// # 契約
+/// - 後: `double` なら倍精度二つ、でなければ単精度四つのビットの並び
 fn lanes(double: bool, low: f32, high: f32) -> u128 {
     if double {
         return u128::from(f64::from(low).to_bits()) | (u128::from(f64::from(high).to_bits()) << 64);
@@ -24,6 +27,9 @@ fn lanes(double: bool, low: f32, high: f32) -> u128 {
 
 /// `code` と先頭への分岐の周を CODE に、`data` を [`SLOT`] に置き、XMM0 と XMM1 と MXCSR から二度、参照実行器と
 /// `make` の統括で走らせて等しいことを確かめ、統括を返す。
+///
+/// # 契約
+/// - 後: 参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
 pub(super) fn matches(code: &[u8], data: u128, xmm: [u128; 2], mxcsr: u32, make: fn() -> Jit) -> Jit {
     let mut ram = Ram::new(false);
     ram.bytes[..code.len()].copy_from_slice(code);
@@ -43,6 +49,9 @@ pub(super) fn matches(code: &[u8], data: u128, xmm: [u128; 2], mxcsr: u32, make:
 pub(super) const FORMS: [u8; 3] = [0xC1, 0xC0, 0x03];
 
 /// 比較の命令の、接頭辞と 2 バイト目と即値、比べる値が倍精度か。
+///
+/// # 契約
+/// - 後: CMP の四つの欄の並びと八つの述語、COMIS・UCOMIS の二つの精度の全て
 fn comparisons() -> Vec<(Option<u8>, u8, Option<u8>, bool)> {
     let mut all = Vec::new();
     for (prefix, double) in [(None, false), (Some(0x66), true), (Some(0xF3), false), (Some(0xF2), true)] {
@@ -55,6 +64,9 @@ fn comparisons() -> Vec<(Option<u8>, u8, Option<u8>, bool)> {
 }
 
 /// 比較の命令一つと、結果を見る命令 (LAHF か MOVD で欄を整数へ移す) の周。XMM0 はマスクで壊れるので、毎周 XMM2 へ写してから比べる。
+///
+/// # 契約
+/// - 後: movaps xmm2, xmm0; 比較 xmm2, 二つ目 (XMM0 自身の形は XMM2 自身); lahf; movd ecx, xmm2
 fn compared((prefix, opcode, imm, _): (Option<u8>, u8, Option<u8>, bool), form: u8) -> Vec<u8> {
     let modrm = if form == 0xC0 { 0xD2 } else { form | (2 << 3) };
     let mut code = vec![0x0F, 0x28, 0xD0];

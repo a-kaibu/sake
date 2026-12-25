@@ -1,7 +1,0 @@
---- guest/seldir.golden
-+++ windows-2025/seldir
-@@ -276,2 +276,2 @@
--where.root=0x00000001 error=0x00000000
-- handle=0x00000000 index=0xfffffbf7 attributes=0x00000000 type=0x00000000 display=C:\Windows\system32\imageres.dll
-+where.root=0x00000001 error=0x00000002
-+ handle=0x00000000 index=0xffffffdc attributes=0x00000000 type=0x00000000 display=C:\Windows\system32\imageres.dll

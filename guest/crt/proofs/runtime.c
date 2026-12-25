@@ -22,14 +22,6 @@ void set_errno(int value) {
     data.error = value;
 }
 
-/* 引数の誤りの知らせの数。 */
-static int told;
-
-void refuse(int error) {
-    data.error = error;
-    told++;
-}
-
 static int held;
 
 void lock_number(int number) {
@@ -62,7 +54,7 @@ void *realloc(void *p, size_t n) {
 }
 
 /* 三つまでの登録のある表と、確保の成否。 */
-/* cbmc::proof unwind(5) */
+/* cbmc::proof */
 void crt_dllonexit_appends(void) {
     OnExit function = (OnExit)nondet_dword();
     OnExit *begin = first;
@@ -89,8 +81,7 @@ void crt_dllonexit_appends(void) {
     }
 }
 
-/* 範囲: msvcrt の __p___initenv (CBMC)。任意の番地。 */
-/* cbmc::proof unwind(5) */
+/* cbmc::proof */
 void crt_initenv_place(void) {
     char **block = (char **)nondet_dword();
     *__p___initenv() = block;
@@ -110,11 +101,9 @@ static int any_descriptor(int fd, unsigned char flags, HANDLE handle) {
 
 static void check_error(int refused) {
     __CPROVER_assert(data.error == (refused ? EBADF : 0) && data.os_error == (DWORD)!refused, "断るときだけ EBADF");
-    __CPROVER_assert(told == refused, "断るときだけ一度知らせる");
 }
 
-/* 範囲: msvcrt の _isatty (CBMC)。全ての番号と、その番号の任意の印。 */
-/* cbmc::proof unwind(5) */
+/* cbmc::proof */
 void crt_isatty_reads_the_mark(void) {
     int fd = nondet_int();
     unsigned char flags = nondet_byte();
@@ -123,8 +112,7 @@ void crt_isatty_reads_the_mark(void) {
     check_error(!open);
 }
 
-/* 範囲: msvcrt の _get_osfhandle (CBMC)。全ての番号と、その番号の任意の印とハンドル。 */
-/* cbmc::proof unwind(5) */
+/* cbmc::proof */
 void crt_osfhandle_reads_the_handle(void) {
     int fd = nondet_int();
     HANDLE handle = (HANDLE)nondet_dword();

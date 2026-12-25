@@ -1,15 +1,14 @@
-//! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間。
+//! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間、パイプの間の sendfile。
 
-use sake_mem::guest::len64;
-use sake_core::host::{Clock, Console, Control};
-use sake_files::store::Store;
+use sake::guest::len64;
+use sake::host::{Clock, Console, Control};
 use sake_guestmem::region::Region;
 
-use crate::calls::{Outcome, Service, TRANSFER_LIMIT, transfer};
+use crate::calls::{Outcome, Service, TRANSFER_LIMIT, direction, output, transfer};
 use crate::end::{Case, End, Signal};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::Failure;
+use crate::mman::{Direction, Failure};
 use crate::thread::NAME;
 
 /// 一度に作る乱数の長さ。
@@ -36,6 +35,7 @@ const NODE_AT: u64 = 20;
 /// - 後: 版 [`crate::calls::RELEASE`] の、メモリが 4 GiB の機械の既定の値 @test(runtime_calls_match_linux)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
+#[flux_rs::spec(fn(u32) -> Option<(u64, u64)>)]
 const fn limit(resource: u32) -> Option<(u64, u64)> {
     match resource {
         // CPU の時間、ファイルの大きさ、データ、置いている大きさ、番地の範囲、ファイルの鍵、実時間の CPU の時間。
@@ -58,7 +58,7 @@ const fn limit(resource: u32) -> Option<(u64, u64)> {
     }
 }
 
-impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
+impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// getrandom(2)。
     ///
     /// # 契約
@@ -210,5 +210,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn number(&mut self, at: u64, cpu: u32) -> Result<bool, Failure> {
         let cpus = u64::from(cpu).wrapping_shl(32).to_le_bytes();
         Ok(self.memory.copy_out(at.wrapping_add(CPU_AT), &cpus)? == 8 && self.memory.copy_out(at.wrapping_add(NODE_AT), &[0; 8])? == 8)
+    }
+
+    /// sendfile(2)・sendfile64(2)。`offset` は読み始める位置の番地で、`wide` ならその欄は 64 ビット。
+    ///
+    /// # 契約
+    /// - 拒む: 位置を読めなければ EFAULT、読めない記述子から・書けない記述子へなら EBADF、位置があれば ESPIPE (パイプに位置は無い)、パイプからなら EINVAL
+    /// - 後: 標準入力はパイプなので、いつも断る @test(runtime_calls_match_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u64, bool) -> Result<u64, Failure>)]
+    pub(super) fn send_file(&mut self, to: u32, from: u32, offset: u64, wide: bool) -> Result<u64, Failure> {
+        self.given(offset, if wide { 8 } else { self.abi.word() })?;
+        if !matches!(direction(from), Some(Direction::Read)) {
+            return Err(Errno::BadDescriptor.into());
+        }
+        if offset != 0 {
+            return Err(Errno::NotSeekable.into());
+        }
+        output(to)?;
+        Err(Errno::Invalid.into())
     }
 }

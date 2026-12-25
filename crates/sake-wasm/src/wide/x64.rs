@@ -45,6 +45,7 @@ impl Target for X64 {
 
     ///
     /// 篩型で絞らない: 欄の番号の表の値
+    #[flux_rs::spec(fn(Input) -> u32)]
     fn slot(input: Input) -> u32 {
         match input {
             Input::Reg(reg) => u32::from(reg.number()),
@@ -128,6 +129,7 @@ impl Arch for X64 {
 
     ///
     /// 篩型で絞らない: 記憶の長さは定数 (docs/flux.md)
+    #[flux_rs::spec(fn(&Cpu, Bases) -> [u8; _])]
     fn encode(cpu: &Cpu, bases: Bases) -> [u8; STATE_LEN] {
         let mut bytes = [0u8; STATE_LEN];
         abi::begin(&mut bytes, cpu.rip, bases);
@@ -163,6 +165,9 @@ impl Arch for X64 {
 }
 
 /// 幅の大きさ。
+///
+/// # 契約
+/// - 後: 幅のバイト数の [`Size`]
 const fn size(width: Width) -> Size {
     match width {
         Width::W8 => Size::B1,

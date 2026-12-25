@@ -36,6 +36,7 @@ pub struct Resource {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 欄はどの値でも (届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8], usize, u16) -> Result<Id, NeError>)]
 fn id(file: &[u8], table: usize, value: u16) -> Result<Id, NeError> {
     if value & 0x8000 != 0 {
         return Ok(Id::Number(value & 0x7FFF));
@@ -54,6 +55,7 @@ fn id(file: &[u8], table: usize, value: u16) -> Result<Id, NeError> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8], usize) -> Result<Vec<Resource>, NeError>)]
 pub(super) fn read(file: &[u8], table: usize) -> Result<Vec<Resource>, NeError> {
     let short = NeError::Truncated(Part::Resources);
     let Some(mut at) = Cursor::at(file, table) else { return Err(short) };
@@ -107,6 +109,7 @@ fn row(at: &mut Cursor<'_>) -> Option<Row> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号と幅はどの値でも (外なら Err で返す)
+#[flux_rs::spec(fn(usize, u16, u16, u16) -> Result<(usize, usize), NeError>)]
 pub(super) fn span(file: usize, sector: u16, sectors: u16, shift: u16) -> Result<(usize, usize), NeError> {
     let bad = NeError::Malformed(Defect::Resource);
     let Some(start) = sector_at(sector, shift) else { return Err(bad) };

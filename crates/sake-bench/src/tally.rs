@@ -5,8 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Browser, Page, Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, Work};
-use sake_num::Clamped;
+use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock};
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,8 +48,6 @@ pub struct Crossings {
     pub sound: u64,
     /// `Screen::frame`
     pub frame: u64,
-    /// `Browser::page`
-    pub page: u64,
     /// `Input::input`
     pub input: u64,
     /// `Input::next_input`
@@ -67,8 +64,6 @@ pub struct Crossings {
     pub frame_bytes: u64,
     /// 鳴らした PCM のバイト。
     pub sound_bytes: u64,
-    /// HTML の部品へ渡した文書のバイト。
-    pub page_bytes: u64,
 }
 
 impl Crossings {
@@ -77,8 +72,8 @@ impl Crossings {
     /// # 契約
     /// - 後: 全ての欄を一つずつ、違う名前で並べた組 @test(every_crossing_has_its_own_row)
     #[must_use]
-    pub const fn rows(self) -> [(&'static str, u64); 29] {
-        let Crossings { open, change, relocate, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, page, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes, page_bytes } = self;
+    pub const fn rows(self) -> [(&'static str, u64); 27] {
+        let Crossings { open, change, relocate, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
         [
             ("host.open", open),
             ("host.change", change),
@@ -99,7 +94,6 @@ impl Crossings {
             ("host.halted", halted),
             ("host.sound", sound),
             ("host.frame", frame),
-            ("host.page", page),
             ("host.input", input),
             ("host.next_input", next_input),
             ("host.write_bytes", write_bytes),
@@ -108,7 +102,6 @@ impl Crossings {
             ("host.console_bytes", console_bytes),
             ("host.frame_bytes", frame_bytes),
             ("host.sound_bytes", sound_bytes),
-            ("host.page_bytes", page_bytes),
         ]
     }
 }
@@ -128,7 +121,7 @@ const fn bump(count: &mut u64) {
 /// - 後: `count` を `bytes` だけ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
 /// - 変える: count
 fn add(count: &mut u64, bytes: usize) {
-    *count = count.saturating_add(u64::clamped(bytes));
+    *count = count.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
 }
 
 /// 境界を数えるホスト。
@@ -181,7 +174,7 @@ impl<H: Transfers> Transfers for Tally<H> {
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         bump(&mut self.crossings.submit);
         match &transfer {
-            Transfer::Read { len, .. } => add(&mut self.crossings.read_bytes, usize::clamped(*len)),
+            Transfer::Read { len, .. } => add(&mut self.crossings.read_bytes, usize::try_from(*len).unwrap_or(usize::MAX)),
             Transfer::Write { data, .. } => add(&mut self.crossings.write_bytes, data.bytes().len()),
             Transfer::Resize { .. } => {}
         }
@@ -229,9 +222,9 @@ impl<H: Clock> Clock for Tally<H> {
         self.inner.sleep_until(at);
     }
 
-    fn ran(&mut self, work: Work) {
+    fn ran(&mut self, steps: u64) {
         bump(&mut self.crossings.ran);
-        self.inner.ran(work);
+        self.inner.ran(steps);
     }
 }
 
@@ -261,7 +254,7 @@ impl<H: Speaker> Speaker for Tally<H> {
         match &sound {
             Sound::Play { bytes, .. } => add(&mut self.crossings.sound_bytes, bytes.len()),
             Sound::Music { file, .. } => add(&mut self.crossings.sound_bytes, file.len()),
-            Sound::Open { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
+            Sound::Open { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
         }
         self.inner.sound(sound);
     }
@@ -272,17 +265,6 @@ impl<H: Screen> Screen for Tally<H> {
         bump(&mut self.crossings.frame);
         add(&mut self.crossings.frame_bytes, frame.shown.bytes());
         self.inner.frame(frame);
-    }
-}
-
-impl<H: Browser> Browser for Tally<H> {
-    fn page(&mut self, page: Page) {
-        bump(&mut self.crossings.page);
-        match &page {
-            Page::Load { html, .. } => add(&mut self.crossings.page_bytes, html.len()),
-            Page::Open { .. } | Page::Place { .. } | Page::Close { .. } => {}
-        }
-        self.inner.page(page);
     }
 }
 

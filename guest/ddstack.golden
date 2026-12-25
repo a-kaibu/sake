@@ -4,13 +4,13 @@ level=0x00000000
 first
   result=0x00000000
   modes=0x00000001
-  slot.steady=0x00000001
+  slot.large=0x00000000
 again
   result=0x00000000
   modes=0x00000001
-  slot.steady=0x00000001
+  slot.large=0x00000000
 plain
   result=0x00000000
   modes=0x00000001
-  slot.steady=0x00000001
+  slot.large=0x00000000
 ddstack: exit

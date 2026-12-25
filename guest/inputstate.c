@@ -101,9 +101,8 @@ static void make(int kind) {
             send(INPUT_MOUSE, 0, MOUSEEVENTF_LEFTDOWN);
             break;
         case TIMER:
-            /* 一度だけ鳴った後で問う (短い間隔だと、取り出してから印を問うまでに次が鳴ることがある)。 */
-            SetTimer(win, 5, 200, NULL);
-            Sleep(260);
+            SetTimer(win, 5, 10, NULL);
+            Sleep(60);
             break;
         default:
             InvalidateRect(win, NULL, 0);

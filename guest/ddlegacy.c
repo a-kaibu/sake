@@ -11,8 +11,7 @@ IMPORT HRESULT WINAPI DirectDrawCreate(GUID *driver, void **dd, void *outer);
 /* IID のビット (little endian のバイト列)。 */
 static const BYTE IID_V1[16] = {0x80, 0xdb, 0x14, 0x6c, 0x33, 0xa7, 0xce, 0x11, 0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60};
 static const BYTE IID_V7[16] = {0xc0, 0x5e, 0xe6, 0x15, 0x9c, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
-static const BYTE IID_SURF7[16] = {0x80, 0x5a, 0x67, 0x06, 0x9b, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
-static const BYTE IID_BOGUS[16] = {0x75, 0x7a, 0x67, 0x06, 0x63, 0x79, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
+static const BYTE IID_SURF7[16] = {0x75, 0x7a, 0x67, 0x06, 0x63, 0x79, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
 
 typedef HRESULT(WINAPI *QI)(void *self, const void *iid, void **out);
 typedef DWORD(WINAPI *REL)(void *self);
@@ -100,17 +99,12 @@ void entry(void) {
 
     if (surf != NULL) {
         void **svt = *(void ***)surf;
-        /* v1 の面に版 7 の面と、知らない IID を問い合わせる。 */
+        /* v1 面の QI — 自分の IID (v7 の面 IID を渡すと?) */
         qi_out = NULL;
         line("surf-qi-v7", (DWORD)((QI)svt[0])(surf, IID_SURF7, &qi_out));
         put("surf-qi-v7-out=");
         put_hex((DWORD)(qi_out != NULL));
         put("\r\n");
-        if (qi_out != NULL) {
-            line("surf-qi-v7-rel", ((REL)(*(void ***)qi_out)[2])(qi_out));
-        }
-        qi_out = NULL;
-        line("surf-qi-bogus", (DWORD)((QI)svt[0])(surf, IID_BOGUS, &qi_out));
         /* GetSurfaceDesc — slot 22。v1 の小さい desc が返るはず */
         zero_bytes(desc, sizeof desc);
         poke32(desc, 0, sizeof desc);

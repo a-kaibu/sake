@@ -13,7 +13,6 @@
 //! セレクターが指すもの (実モードなら値 × 16、16 ビットの Windows なら記述子の表) と、入出力の口の向こうは、
 //! [`World`] として外から渡す。
 
-use sake_save::Save;
 use crate::exec::Bus;
 use crate::inst::AddrSize;
 use crate::state::{Cpu, Width};
@@ -50,6 +49,7 @@ impl SegReg {
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
+    #[flux_rs::spec(fn(u8) -> Option<SegReg>)]
     pub const fn from_bits(bits: u8) -> Option<SegReg> {
         match bits % 8 {
             0 => Some(SegReg::Es),
@@ -64,27 +64,21 @@ impl SegReg {
 }
 
 /// セグメントに許された使い方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rights {
     /// 読め、`writable` なら書ける。実モードのセグメントは CS も含めて全てこの形 (読み書きできる) で持つ。
-    #[save(1)]
     Data {
         /// 書けるか。
-        #[save(1)]
         writable: bool,
         /// 下へ伸びる (上限より後ろが使える)。スタックのための形。
-        #[save(2)]
         down: bool,
     },
     /// コード。書けず、`readable` でなければ命令としてしか読めない。
-    #[save(2)]
     Code {
         /// 読めるか。
-        #[save(1)]
         readable: bool,
     },
     /// 使えない (保護モードの空のセレクターを入れた DS など)。どのアクセスも拒む。
-    #[save(3)]
     Unusable,
 }
 
@@ -100,22 +94,17 @@ pub enum Touch {
 }
 
 /// セグメントのレジスタの中身: セレクターと、読み込んだときに決まった基底・上限・権利。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Segment {
     /// セレクター。
-    #[save(1)]
     pub selector: u16,
     /// 線形番地の基底。
-    #[save(2)]
     pub base: u32,
     /// 使える最後の位置 (下へ伸びるセグメントでは、使えない最後の位置)。
-    #[save(3)]
     pub limit: u32,
     /// 既定の幅。CS では番地とオペランド、SS ではスタックの位置 (SP か ESP)、下へ伸びるセグメントでは上の端を決める。
-    #[save(4)]
     pub size: AddrSize,
     /// 使い方。
-    #[save(5)]
     pub rights: Rights,
 }
 
@@ -127,6 +116,7 @@ impl Segment {
     ///
     /// 篩型で絞らない: セレクターは 16 ビットの全ての値
     #[must_use]
+    #[flux_rs::spec(fn(selector: u16) -> Segment)]
     pub fn real(selector: u16) -> Segment {
         Segment {
             selector,
@@ -145,6 +135,7 @@ impl Segment {
     ///
     /// 篩型で絞らない: 番地は基底を足して 2^32 で回る値で、添字には使わない
     #[must_use]
+    #[flux_rs::spec(fn(&Self, offset: u32, len: u32, touch: Touch) -> Option<u32>)]
     pub const fn linear(&self, offset: u32, len: u32, touch: Touch) -> Option<u32> {
         let down = match (self.rights, touch) {
             (Rights::Data { down, .. }, Touch::Read | Touch::Execute) | (Rights::Data { writable: true, down }, Touch::Write) => down,
@@ -161,25 +152,19 @@ impl Segment {
 }
 
 /// 六つのセグメントのレジスタ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Segments {
     /// ES。
-    #[save(1)]
     pub es: Segment,
     /// CS。
-    #[save(2)]
     pub cs: Segment,
     /// SS。
-    #[save(3)]
     pub ss: Segment,
     /// DS。
-    #[save(4)]
     pub ds: Segment,
     /// FS。
-    #[save(5)]
     pub fs: Segment,
     /// GS。
-    #[save(6)]
     pub gs: Segment,
 }
 
@@ -227,17 +212,14 @@ impl Segments {
 }
 
 /// セグメントのある CPU の状態。EIP は CS の中の位置 (線形番地ではない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SegCpu {
     /// 平らな実行器と共通の状態 (整数のレジスタ、x87、SSE)。FS・GS の基底とセレクターの欄は使わない。
-    #[save(1)]
     pub cpu: Cpu,
     /// セグメントのレジスタ。
-    #[save(2)]
     pub segments: Segments,
     /// 直前の命令が SS を書いたか、STI で割り込みを許した。次の一命令が終わるまで、外からの割り込みを届けない
     /// (SS と SP を続けて変える間に割り込みが入ると、スタックが壊れるため)。
-    #[save(3)]
     pub holds_interrupts: bool,
 }
 
@@ -249,6 +231,7 @@ impl SegCpu {
     ///
     /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
+    #[flux_rs::spec(fn(selector: u16, ip: u16) -> SegCpu)]
     pub fn real(selector: u16, ip: u16) -> SegCpu {
         SegCpu { cpu: Cpu::new(crate::u16_to_u32(ip)), segments: Segments::all(Segment::real(selector)), holds_interrupts: false }
     }
@@ -292,6 +275,7 @@ impl Exception {
     ///
     /// 篩型で絞らない: 番号は腕ごとの定数で、割り込みの表の 256 の番号のどれか
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u8)]
     pub const fn vector(self) -> u8 {
         match self {
             Exception::Divide(_) => 0,
@@ -309,17 +293,40 @@ impl Exception {
 /// CPU の外: 線形番地のメモリ ([`Bus`])、セレクターの指すもの、入出力の口。
 pub trait World: Bus {
     /// CPU の動く形。
+    ///
+    /// # 契約
+    /// - 後: 今の形。一つの命令の間は同じ値を返す
     fn mode(&self) -> Mode;
 
     /// セレクターをセグメントのレジスタへ読み込んだときの中身。`now` は今の中身 (実モードは基底だけを変える)。
+    ///
+    /// # 契約
+    /// - 拒む: 読み込めないセレクターなら、CPU の起こす例外
+    /// - 後: `reg` へ `selector` を読み込んだ後の中身
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 実装は失敗の理由を控えてよい。CPU とゲストのメモリは変えない
+    ///
+    /// 篩型で絞らない: セレクターは 16 ビットの全ての値を受け付ける
     #[flux_rs::spec(fn(&mut Self, SegReg, u16, Segment) -> Result<Segment, Exception>)]
     fn select(&mut self, reg: SegReg, selector: u16, now: Segment) -> Result<Segment, Exception>;
 
     /// 口 `port` から幅 `width` の値を読む。[`Mode::Real`] のときだけ呼ばれる。
+    ///
+    /// # 契約
+    /// - 後: 口の値 (幅を超える上位のビットは捨てられる)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 口の番号と値は全ての値
     #[flux_rs::spec(fn(&mut Self, u16, Width) -> u32)]
     fn input(&mut self, port: u16, width: Width) -> u32;
 
     /// 口 `port` へ幅 `width` の値を書く。[`Mode::Real`] のときだけ呼ばれる。
+    ///
+    /// # 契約
+    /// - 後: 口へ `value` (幅の外のビットは 0) を渡した
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 口の番号と値は全ての値
     #[flux_rs::spec(fn(&mut Self, u16, Width, u32))]
     fn output(&mut self, port: u16, width: Width, value: u32);
 }
@@ -332,6 +339,7 @@ pub trait World: Bus {
 ///
 /// 篩型で絞らない: セレクターは 16 ビットの全ての値
 #[must_use]
+#[flux_rs::spec(fn(selector: u16, now: Segment) -> Segment)]
 pub fn select_real(selector: u16, now: Segment) -> Segment {
     Segment { selector, base: crate::u16_to_u32(selector) * 16, ..now }
 }

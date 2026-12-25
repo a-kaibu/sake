@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。前段 (sake-node・sake-prof・sake-bench) がこれを実行統括へ注入する"
 
-# 依存は architecture.toml の表 (sake、sake-wasm、sake-cpu、sake-guestmem、sake-isa、sake-meter) だけ。
+# 依存は architecture.toml の表 (sake、sake-wasm、sake-cpu、sake-guestmem、sake-isa、sake-meter) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 sake.workspace = true
@@ -18,7 +18,6 @@ sake-meter.workspace = true
 sake-wasm.workspace = true
 
 [dev-dependencies]
-sake-windows.workspace = true
 sake-host-fake.workspace = true
 sake-testkit.workspace = true
 sake-wasmi.workspace = true

@@ -7,12 +7,11 @@ rust-version.workspace = true
 repository.workspace = true
 description = "Mac Personality: 静的な x86-64 のコマンドを kome の上で動かす"
 
-# 依存は architecture.toml の表だけ。
+# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 kome.workspace = true
-sake-core.workspace = true
-sake-mem.workspace = true
+sake.workspace = true
 sake-files.workspace = true
 sake-guestmem.workspace = true
 sake-macho.workspace = true

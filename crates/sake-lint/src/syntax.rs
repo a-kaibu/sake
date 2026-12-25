@@ -1,9 +1,9 @@
-//! 構文木と字句の列で見る、ファイルの事実。
+//! 構文木と字句の列で見る、ファイルの事実 (レビュー c874c9f §2)。
 //!
 //! 行の文字列で探すと、コメントの中の語を書いた事として数え、別名 (`use std as platform`)、
 //! マクロ (`println!`)、行をまたぐ宣言 (型を次の行に書いた static)、条件付きの属性
 //! (`cfg_attr(.., allow(..))`) を見落とす。ここでは syn の構文木と proc-macro2 の字句の列から、
-//! 別名を解いた道筋・呼んだマクロ・可変な大域の状態・lint を黙らせる属性 を集める。
+//! 別名を解いた道筋・呼んだマクロ・可変な大域の状態・lint を黙らせる属性・語 (識別子) を集める。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
@@ -13,14 +13,14 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
-use crate::{Report, Unreadable};
+use crate::Report;
 
 /// 内部可変の型の名前 (`Atomic` で始まる名前も)。
 const INTERIOR: [&str; 9] = ["Mutex", "RwLock", "Cell", "RefCell", "UnsafeCell", "OnceLock", "LazyLock", "OnceCell", "LazyCell"];
 
 /// 可変な大域の状態の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Global {
+pub enum Global {
     /// プロセスの全てのスレッドが共有する (static mut、内部可変の型の static)。並べて走る試験が互いに見る。
     Process,
     /// スレッドごと (thread_local!)。
@@ -28,38 +28,50 @@ pub(crate) enum Global {
 }
 
 /// 一つのファイルの事実。行は 1 始まり。
-#[derive(Debug, Default)]
-pub(crate) struct Facts {
+#[derive(Default)]
+pub struct Facts {
     /// 別名を解いた道筋 (`platform::fs::read` は `use std as platform` の下で `std::fs::read`)。
     /// use の木の葉と、glob (`std::io::*`) も含む。
-    pub(crate) paths: Vec<(usize, String)>,
+    pub paths: Vec<(usize, String)>,
     /// 呼んだマクロの、別名を解いた道筋。
-    pub(crate) macros: Vec<(usize, String)>,
+    pub macros: Vec<(usize, String)>,
     /// 可変な大域の状態 (static mut、内部可変の型の static、thread_local!) の行と種類。
-    pub(crate) globals: Vec<(usize, Global)>,
+    pub globals: Vec<(usize, Global)>,
+    /// 呼んだ関数とメソッドの名前 (最後の区切り)。
+    pub calls: BTreeSet<String>,
     /// 呼んだメソッドの行と名前。
-    pub(crate) methods: Vec<(usize, String)>,
+    pub methods: Vec<(usize, String)>,
     /// 外の関数の宣言 (`extern "C" { .. }`) の行。
-    pub(crate) foreign: Vec<usize>,
+    pub foreign: Vec<usize>,
 }
 
 impl Facts {
-    /// `text` の事実。
-    pub(crate) fn read(text: &str) -> Result<Self, Unreadable> {
-        let file = syn::parse_file(text).map_err(|error| Unreadable { line: error.span().start().line, why: error.to_string() })?;
+    /// 構文木 `file` の事実。
+    pub(crate) fn of(file: &syn::File) -> Facts {
         let mut names = Names::default();
-        names.visit_file(&file);
+        names.visit_file(file);
         let aliases = names.resolved();
         let interior = interior_types(&names.types, &aliases);
-        let mut collect = Collect { aliases: &aliases, interior: &interior, facts: Self::default() };
+        let mut collect = Collect { aliases: &aliases, interior: &interior, facts: Facts::default() };
         collect.facts.paths.extend(names.leaves.iter().map(|(line, path)| (*line, resolve(&aliases, path))));
-        collect.visit_file(&file);
-        Ok(collect.facts)
+        collect.visit_file(file);
+        collect.facts
+    }
+}
+
+/// `text` の事実。読めなければ報告して `None`。
+pub fn facts(path: &str, text: &str, report: &mut Report) -> Option<std::rc::Rc<Facts>> {
+    match report.facts(text) {
+        Ok(facts) => Some(facts),
+        Err(error) => {
+            report.add(path, error.span().start().line, format!("構文木に読めない: {error}"));
+            None
+        }
     }
 }
 
 /// 道筋 `path` が `pattern` (区切りごと) の下にあるか。glob (`std::io::*`) は、`pattern` をその中に持てば下にある。
-pub(crate) fn reaches(path: &str, pattern: &str) -> bool {
+pub fn reaches(path: &str, pattern: &str) -> bool {
     let under = |path: &str, pattern: &str| path == pattern || path.strip_prefix(pattern).is_some_and(|rest| rest.starts_with("::"));
     under(path, pattern) || path.strip_suffix("::*").is_some_and(|glob| glob.is_empty() || under(pattern, glob))
 }
@@ -231,19 +243,29 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         syn::visit::visit_macro(self, node);
     }
 
+    fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
+        if let syn::Expr::Path(path) = &*node.func
+            && let Some(last) = path.path.segments.last()
+        {
+            self.facts.calls.insert(last.ident.to_string());
+        }
+        syn::visit::visit_expr_call(self, node);
+    }
+
     fn visit_item_foreign_mod(&mut self, node: &'ast syn::ItemForeignMod) {
         self.facts.foreign.push(node.span().start().line);
         syn::visit::visit_item_foreign_mod(self, node);
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        self.facts.calls.insert(node.method.to_string());
         self.facts.methods.push((node.method.span().start().line, node.method.to_string()));
         syn::visit::visit_expr_method_call(self, node);
     }
 }
 
 /// `text` の字句の列。読めなければ報告して `None`。
-pub(crate) fn tokens(path: &str, text: &str, report: &mut Report) -> Option<TokenStream> {
+pub fn tokens(path: &str, text: &str, report: &mut Report) -> Option<TokenStream> {
     match TokenStream::from_str(text) {
         Ok(stream) => Some(stream),
         Err(error) => {
@@ -253,9 +275,20 @@ pub(crate) fn tokens(path: &str, text: &str, report: &mut Report) -> Option<Toke
     }
 }
 
+/// 字句の列の識別子 (コメントと文字列の中身は含まない) と行。
+pub fn words(stream: TokenStream, out: &mut Vec<(usize, String)>) {
+    for tree in stream {
+        match tree {
+            TokenTree::Ident(ident) => out.push((ident.span().start().line, ident.to_string())),
+            TokenTree::Group(group) => words(group.stream(), out),
+            TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+        }
+    }
+}
+
 /// lint を黙らせる属性 (`#[allow(..)]`・`#![expect(..)]`・`#[cfg_attr(.., allow(..))]`) の行。
 /// マクロの中の属性も見る。
-pub(crate) fn silencing_attributes(stream: TokenStream, out: &mut Vec<usize>) {
+pub fn silencing_attributes(stream: TokenStream, out: &mut Vec<usize>) {
     let trees: Vec<TokenTree> = stream.into_iter().collect();
     for (at, tree) in trees.iter().enumerate() {
         match tree {
@@ -294,17 +327,66 @@ fn silences(stream: TokenStream) -> bool {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::Facts;
+/// 関数 (自由関数・impl の中・trait の宣言と既定の本体) の、引数の型と、本体が呼ぶ関数とメソッドの名前。
+pub struct Function {
+    /// 引数の型 (字句を空白でつないだ形、`& mut Windows`)。`self` は含まない。
+    pub inputs: Vec<String>,
+    /// 返す型 (字句を空白でつないだ形。返さなければ空)。
+    pub output: String,
+    /// 本体が呼ぶ関数とメソッドの名前 (コメントの中の語は含まない)。
+    pub calls: BTreeSet<String>,
+}
 
-    /// 別名・マクロの引数・glob を通した道筋を解く。
-    #[test]
-    fn paths_are_resolved_through_aliases_macros_and_globs() {
-        let read = |text: &str| Facts::read(text).unwrap().paths.into_iter().map(|(_, path)| path).collect::<Vec<_>>();
-        assert!(read("use std as p; fn f() { p::fs::read(1); }").contains(&"std::fs::read".to_owned()));
-        assert!(read("extern crate std as p; fn f() { p::env::args(); }").contains(&"std::env::args".to_owned()));
-        assert!(read("fn f() { vec![std::fs::read(1)]; }").contains(&"std::fs::read".to_owned()));
-        assert!(read("use std::{io::*, time::{Instant as I}};").contains(&"std::io::*".to_owned()));
+/// `text` の、名前 `name` の関数 (同じ名前が複数あれば全て)。読めなければ報告して空。
+pub fn functions(path: &str, text: &str, name: &str, report: &mut Report) -> Vec<Function> {
+    let file = match report.parsed(text) {
+        Ok(file) => file,
+        Err(error) => {
+            report.add(path, error.span().start().line, format!("構文木に読めない: {error}"));
+            return Vec::new();
+        }
+    };
+    let mut find = Functions { name, found: Vec::new() };
+    find.visit_file(&file);
+    find.found
+}
+
+/// 名前で関数を探す。
+struct Functions<'a> {
+    name: &'a str,
+    found: Vec<Function>,
+}
+
+impl Functions<'_> {
+    fn add(&mut self, sig: &syn::Signature, body: Option<&syn::Block>) {
+        if sig.ident != self.name {
+            return;
+        }
+        let inputs = sig.inputs.iter().filter_map(|input| if let syn::FnArg::Typed(typed) = input { Some(quote::ToTokens::to_token_stream(&*typed.ty).to_string()) } else { None }).collect();
+        let empty = BTreeMap::new();
+        let interior = BTreeSet::new();
+        let mut collect = Collect { aliases: &empty, interior: &interior, facts: Facts::default() };
+        if let Some(body) = body {
+            collect.visit_block(body);
+        }
+        let output = if let syn::ReturnType::Type(_, ty) = &sig.output { quote::ToTokens::to_token_stream(&**ty).to_string() } else { String::new() };
+        self.found.push(Function { inputs, output, calls: collect.facts.calls });
+    }
+}
+
+impl<'ast> Visit<'ast> for Functions<'_> {
+    fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        self.add(&node.sig, Some(&node.block));
+        syn::visit::visit_item_fn(self, node);
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        self.add(&node.sig, Some(&node.block));
+        syn::visit::visit_impl_item_fn(self, node);
+    }
+
+    fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {
+        self.add(&node.sig, node.default.as_ref());
+        syn::visit::visit_trait_item_fn(self, node);
     }
 }

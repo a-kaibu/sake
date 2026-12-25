@@ -4,7 +4,7 @@
 //! 確かめる。
 //!
 //! sake_node.wasm は試験が今のソースから作り直す (`cargo build -p sake-node --target wasm32-unknown-unknown --release`。
-//! `sake-ci test` が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
+//! scripts/ci/test.sh が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
 //! 試験が作らないと変異を入れる前の wasm を動かしてしまい、sake-node の変異を捕まえられない。
 
 #[cfg(test)]
@@ -16,14 +16,6 @@ mod node {
     use std::process::Command;
 
     use super::common::{Ran, WESTERN, number, repository, run_args, url, wasm};
-    use kome::Instant;
-    use sake::end::End;
-    use sake::host::Clock;
-    use sake::host::scenes::Scenes;
-    use sake::run::{CodePage, Options, Outcome, Reference, Screen, Slice, Wait};
-    use sake::session::{Advanced, Flow, Started};
-    use sake_windows::{Session, run_program};
-    use sake_host_native::NativeHost;
     use sake_meter::event::Mark;
     use sake_meter::profile::Profile;
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN};
@@ -61,80 +53,6 @@ mod node {
         assert!(number(&translated.metrics, "translated") > 0);
         // 読み込んだ module はどれも、読み込みの中で一度 (TF を立てて) 呼び、V8 の遅延コンパイルを済ませた。
         assert_eq!(number(&translated.metrics, "first_calls"), number(&translated.metrics, "translated"));
-    }
-
-    /// `exe` を Node で `at` 命令まで動かして保存したときの、標準出力と保存のファイル。`save` は保存する実行の指定。
-    fn saved_on_node(dir: &Path, exe: &str, at: u64, save: &[&str]) -> (Vec<u8>, PathBuf) {
-        let file = dir.join("node.save");
-        let output = Command::new("node").arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(exe)).arg(dir).args(save).arg("--save").arg(&file).arg(at.to_string()).output().unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        (output.stdout, file)
-    }
-
-    /// Node で途中まで動かした実行の全体を保存し、別のプロセスの Node (実行器を替える) とネイティブのホストで続けても、出力、終了コード、命令の数は
-    /// 続けて動かした実行と同じ。
-    #[test]
-    fn a_run_saved_on_node_goes_on_in_another_process() {
-        let dir = guests("saved");
-        let whole = run(&dir, "headless.exe", false);
-        let steps = number(&whole.metrics, "steps");
-        let exit = i32::try_from(HEADLESS_EXIT).unwrap();
-        for (save, reference) in [(&[][..], true), (&["--reference"][..], false)] {
-            let (before, _) = saved_on_node(&dir, "headless.exe", steps / 2, save);
-            let after = run_args(&dir, "node.save", reference, &["--open"]);
-            assert_eq!(after.code, Some(exit));
-            assert!(!before.is_empty() && !after.stdout.is_empty());
-            assert_eq!(String::from_utf8_lossy(&[before, after.stdout].concat()), String::from_utf8_lossy(HEADLESS_GOLDEN));
-            assert_eq!(number(&after.metrics, "steps"), steps);
-        }
-        let (_, file) = saved_on_node(&dir, "headless.exe", steps / 2, &[]);
-        let native = Session::open(NativeHost::new(dir.clone()), Reference, &std::fs::read(file).unwrap(), &[], Flow::default()).map_err(|(error, _)| error).unwrap();
-        let outcome = finished(native);
-        assert_eq!((outcome.end, outcome.steps), (End::Exited { code: HEADLESS_EXIT, exception: None }, steps));
-    }
-
-    /// `session` を終わるまで動かした結果。
-    fn finished(mut session: Session<NativeHost, Reference>) -> Outcome {
-        loop {
-            while session.output().is_some() {}
-            match session.advance(Slice { steps: u64::MAX, wait: Wait::Sleep }) {
-                Advanced::Paused(paused, _) => session = paused,
-                Advanced::Ended(ended) => return ended.outcome,
-            }
-        }
-    }
-
-    /// ネイティブのホストの一時間目に保存した実行を Node で続けると、時計は一時間目から進む (戻らず、そこまで眠りもしない)。
-    #[test]
-    fn a_native_run_goes_on_on_node_from_its_saved_time() {
-        let dir = guests("saved-native");
-        let hour = Instant::from_nanos(3_600_000_000_000);
-        let mut host = NativeHost::new(dir.clone()).with_virtual_clock();
-        host.sleep_until(hour);
-        let Started::Running(session) = Session::start(host, Reference, HEADLESS, Options::default(), Flow::default()) else { panic!("起動で終わった") };
-        let Advanced::Paused(mut session, _) = session.advance(Slice { steps: 50_000, wait: Wait::Sleep }) else { panic!("保存する前に終わった") };
-        while session.output().is_some() {}
-        std::fs::write(dir.join("native.save"), session.save().unwrap()).unwrap();
-        let steps = finished(session).steps;
-        let after = run_args(&dir, "native.save", false, &["--open"]);
-        assert_eq!(after.code, Some(i32::try_from(HEADLESS_EXIT).unwrap()));
-        assert_eq!(number(&after.metrics, "steps"), steps);
-        let time = number(&after.metrics, "time_ns");
-        assert!((hour.nanos()..2 * hour.nanos()).contains(&time), "{time}");
-    }
-
-    /// 保存する所より前に終わる実行と、保存でないファイルは、理由を告げて断る。
-    #[test]
-    fn a_run_that_ends_before_the_save_is_refused_on_node() {
-        let dir = guests("unsaved");
-        let run = |arguments: &[&str]| Command::new("node").arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join("headless.exe")).arg(&dir).args(arguments).output().unwrap();
-        let file = dir.join("never.save");
-        let early = run(&["--save", file.to_str().unwrap(), "1000000000000", "--steps", "5000000000"]);
-        assert!(!early.status.success() && !file.exists());
-        assert!(String::from_utf8_lossy(&early.stderr).contains("error ended Exited"), "{}", String::from_utf8_lossy(&early.stderr));
-        let other = run(&["--open"]);
-        assert!(!other.status.success());
-        assert!(String::from_utf8_lossy(&other.stderr).contains("error open State"), "{}", String::from_utf8_lossy(&other.stderr));
     }
 
     /// node/prof.mjs で計測した V8 の実行は、計測しない実行と同じ出力・終了コード・命令の数になり、
@@ -564,75 +482,6 @@ process.stdout.write(`${seen.size}
                 "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\nBENCH-END\n"
             );
             assert_eq!(ran.code, Some(0));
-        }
-    }
-
-    /// 場面の台本 `program` で `dir` の `exe` を node/stage.mjs に動かさせた、終了コードと標準エラー。報告は `dir` の report.txt。
-    fn stage(dir: &Path, exe: &str, codepage: &str, program: &str) -> (Option<i32>, String) {
-        let script = dir.join("program.txt");
-        std::fs::write(&script, program).unwrap();
-        let output = Command::new("node")
-            .arg(repository().join("node/stage.mjs"))
-            .arg(wasm())
-            .arg(dir.join(exe))
-            .arg(repository().join("target/fonts"))
-            .arg(&script)
-            .args([codepage, "1024x768"])
-            .arg(dir.join("report.txt"))
-            .output()
-            .unwrap();
-        (output.status.code(), String::from_utf8_lossy(&output.stderr).into_owned())
-    }
-
-    /// 同じものをネイティブのホストの仮想の時計と参照実行器で動かした報告。
-    fn native_report(dir: &Path, exe: &str, program: &str) -> String {
-        let mut files = sake_host_native::read_program(&dir.join(exe)).unwrap();
-        files.fonts = sake_host_native::read_fonts(&repository().join("target/fonts")).unwrap();
-        let mut host = NativeHost::new(dir.to_path_buf()).with_virtual_clock().with_scenes(Scenes::read(program).unwrap());
-        let options = Options { step_limit: u64::MAX, code_page: CodePage::Western, screen: Screen::Xga, ..Options::default() };
-        let outcome = files.with(|program| run_program(&mut host, &mut Reference, program, options)).unwrap();
-        host.scenes().unwrap().report(&outcome.end, outcome.steps)
-    }
-
-    /// 場面の台本は、V8 の翻訳と JavaScript のホストでも、ネイティブのホストと同じ仮想の時刻に同じ画面へ着き、同じ命令の数で終わる。
-    /// 隣の DLL と機械のフォントも同じものを使う。
-    #[test]
-    fn a_scene_program_on_node_reports_the_same_as_the_native_host() {
-        let dir = guests("stage");
-        for (name, bytes) in [("dll.exe", sake_testkit::DLL), ("dllbase.dll", sake_testkit::DLLBASE), ("dllmod.dll", sake_testkit::DLLMOD), ("textoutg.exe", sake_testkit::GUESTS.iter().find(|guest| guest.name == "textoutg").unwrap().exe)] {
-            std::fs::write(dir.join(name), bytes).unwrap();
-        }
-        let screen = |name: &str, size: &str, within: u64| format!("{name} {size} 20 {within} {}", "20".repeat(2304));
-        // 着くのを待たずにクリックする台本。ゲストが進んで台本が終わる。
-        let click = "same 0 0 0\nwait 100\ndo click 640 600\nwait 50\n".to_owned();
-        // クリックで描き変わった画面にもう一度着く台本と、着けない台本 (画面の違いの大きさが報告に出る)。
-        let twice = format!("same 255 768 9999999\narrive {}\ndo click 30 30\nwait 200\narrive {}\n", screen("first", "160x120", 3000), screen("second", "160x120", 500));
-        let strict = format!("same 0 0 0\nuntil {} 100 click 30 30\n", screen("never", "160x120", 900));
-        let idle = "same 0 0 0\nwait 600000\n".to_owned();
-        for (exe, program, ends) in [
-            ("benchclick.exe", &click, "done\nstopped "),
-            ("gui.exe", &twice, "\ndone\nstopped "),
-            ("gui.exe", &strict, "late arrive never 違う升 "),
-            ("dll.exe", &idle, "waiting wait\nexited\n"),
-            ("textoutg.exe", &idle, "waiting wait\nexited\n"),
-        ] {
-            assert_eq!(stage(&dir, exe, "1252", program), (Some(0), String::new()), "{exe}");
-            let report = std::fs::read_to_string(dir.join("report.txt")).unwrap();
-            assert_eq!(report, native_report(&dir, exe, program), "{exe}");
-            assert!(report.contains(ends), "{exe}: {report}");
-        }
-    }
-
-    /// 台本・コードページ・画面の大きさのどれかが使えなければ、理由を書いて失敗し、報告を書かない。
-    #[test]
-    fn a_scene_program_that_is_not_one_is_refused_on_node() {
-        let dir = guests("stage-refused");
-        assert!(!dir.join("report.txt").exists());
-        for (codepage, program, why) in [("1252", "arrive", "Error: "), ("437", "same 0 0 0\nwait 1\n", "コードページ 437")] {
-            let (code, stderr) = stage(&dir, "headless.exe", codepage, program);
-            assert_eq!(code, Some(1), "{stderr}");
-            assert!(stderr.contains(why), "{stderr}");
-            assert!(!dir.join("report.txt").exists());
         }
     }
 }

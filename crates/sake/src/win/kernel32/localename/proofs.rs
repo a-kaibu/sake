@@ -4,7 +4,6 @@
 use super::default_locale_name;
 use crate::run::CodePage;
 
-/// 範囲: 利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)。
 #[kani::proof]
 #[kani::unwind(7)]
 fn default_locale_names() {
@@ -15,7 +14,6 @@ fn default_locale_names() {
     assert_eq!(default_locale_name(CodePage::Western).len() + 1, 6);
 }
 
-/// 範囲: EnumSystemLocalesEx の地域の種類の旗は 0x11 と 0x21。
 #[kani::proof]
 #[kani::unwind(1)]
 fn locale_kind_flags() {
@@ -24,7 +22,6 @@ fn locale_kind_flags() {
     assert_eq!(super::kind_flags(super::Kind::Specific), 0x01 | 0x20);
 }
 
-/// 範囲: GetLocaleInfoEx の種類の問いは表の種類・数の組・誤りと測っていないものに分かれる。
 #[kani::proof]
 #[kani::unwind(11)]
 fn locale_info_requests() {

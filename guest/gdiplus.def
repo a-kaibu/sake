@@ -71,7 +71,6 @@ GdipDeleteRegion@4
 GdipDeleteStringFormat@4
 GdipDisposeImage@4
 GdipDrawLineI@24
-GdipDrawString@28
 GdipFillRectangle@24
 GdipFillRectangleI@24
 GdipFlush@8
@@ -164,7 +163,6 @@ GdipGetStringFormatMeasurableCharacterRangeCount@8
 GdipGetStringFormatTabStopCount@8
 GdipGetStringFormatTabStops@16
 GdipGetStringFormatTrimming@8
-GdipGetTextContrast@8
 GdipGetTextRenderingHint@8
 GdipGetTextureImage@8
 GdipGetTextureTransform@8
@@ -242,7 +240,6 @@ GdipSetStringFormatLineAlign@8
 GdipSetStringFormatMeasurableCharacterRanges@12
 GdipSetStringFormatTabStops@16
 GdipSetStringFormatTrimming@8
-GdipSetTextContrast@8
 GdipSetTextRenderingHint@8
 GdipSetTextureTransform@8
 GdipSetTextureWrapMode@8

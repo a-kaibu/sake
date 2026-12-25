@@ -10,7 +10,6 @@
 //! (checks/testfloat、8086-SSE の規則)。
 
 use core::cmp::Ordering;
-use sake_num::Clamped;
 
 use crate::f80::{Exceptions, Rounding, jam, shift_round};
 
@@ -84,6 +83,12 @@ pub(crate) const DOUBLE: Format = Format {
 
 /// 形の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と合う (コンパイルのときにだけ
 /// 評価する。桁あふれは比べる値を変え、比べ方が失敗する)。
+///
+/// # 契約
+/// - 後: 形 `format` の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と全て合うとき `true`
+///
+/// 篩型で絞らない: 戻り値は真偽で、形の定数の照合はビット演算を含む
+#[flux_rs::spec(fn(&Format, u32) -> bool)]
 const fn consistent(format: &Format, width: u32) -> bool {
     format.sign == format.fraction.wrapping_add(width)
         && format.top == (1u64 << width).wrapping_sub(1)
@@ -114,6 +119,9 @@ pub enum Size {
 
 impl Size {
     /// もう一方の大きさ。
+    ///
+    /// # 契約
+    /// - 後: 単精度なら倍精度、倍精度なら単精度 @flux
     #[must_use]
     #[flux_rs::spec(fn(Size[@s]) -> Size[if s == Size::Single { Size::Double } else { Size::Single }])]
     pub const fn other(self) -> Size {
@@ -170,6 +178,7 @@ impl Ieee {
     #[must_use]
     ///
     /// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(u64, Exceptions) -> Ieee)]
     pub const fn exact(bits: u64, raised: Exceptions) -> Ieee {
         Ieee { bits, raised, tiny: false, rounded: false }
     }
@@ -196,6 +205,7 @@ pub(crate) struct Packed {
 /// - 後: 正しく丸めたビット、起きた例外 (不正確・下位桁あふれ・上位桁あふれ)、絶対値を切り上げたか、丸めた後で小さすぎたか @test(ieee_arithmetic_matches_the_reference_cases)
 ///
 /// 篩型で絞らない: 丸めはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(&Format, bool, i32, u64, Rounding) -> Packed)]
 pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand: u64, rounding: Rounding) -> Packed {
     let sign = u64::from(negative) << format.sign;
     let infinity = format.top << format.fraction;
@@ -207,7 +217,7 @@ pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand:
     let mut raised = Exceptions::NONE;
     if field <= 0 {
         let tiny = field < 0 || sig.checked_add(increment).is_none_or(|sum| sum < (1u64 << 63));
-        sig = jam(sig, u32::clamped(1i64 - crate::i32_to_i64(field)));
+        sig = jam(sig, u32::try_from(1i64 - crate::i32_to_i64(field)).unwrap_or(u32::MAX));
         let (rounded, inexact, up) = shift_round(sig, format.round, rounding, negative);
         if inexact {
             raised = raised.with(Exceptions::PRECISION);
@@ -218,7 +228,7 @@ pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand:
         // 繰り上がって最小の正規化数になれば、指数の欄が 1 になる (足すだけで表せる)。
         return Packed { bits: sign | rounded, raised, up, tiny };
     }
-    let last = i32::clamped(format.top).saturating_sub(1);
+    let last = i32::try_from(format.top).unwrap_or(0) - 1;
     if field >= last && (field > last || sig.checked_add(increment).is_none_or(|sum| sum >= (1u64 << 63))) {
         raised = raised.with(Exceptions::OVERFLOW).with(Exceptions::PRECISION);
         return if nearest || rounding.away(negative) {
@@ -233,7 +243,7 @@ pub(crate) fn round_to(format: &Format, negative: bool, field: i32, significand:
     }
     // rounded は整数ビットを含む (繰り上がれば次の指数): 指数の欄へ (field - 1) を足すと整数ビットが
     // 欄の 1 を足す。
-    let packed = (u64::clamped(field - 1) << format.fraction).wrapping_add(rounded);
+    let packed = (u64::try_from(field - 1).unwrap_or(0) << format.fraction).wrapping_add(rounded);
     Packed { bits: sign | packed, raised, up, tiny: false }
 }
 
@@ -267,6 +277,7 @@ struct Unpacked {
 /// - 後: 符号と値の種類と値 (有限なら正規化した仮数と偏らない指数)、非正規化数を値として読んだか。DAZ なら非正規化数は同じ符号の 0 @test(ieee_arithmetic_matches_the_reference_cases)
 ///
 /// 篩型で絞らない: 取り出しはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(&Format, u64, bool) -> Unpacked)]
 fn unpack(format: &Format, bits: u64, daz: bool) -> Unpacked {
     let negative = (bits >> format.sign) & 1 != 0;
     let field = (bits >> format.fraction) & format.top;
@@ -280,10 +291,10 @@ fn unpack(format: &Format, bits: u64, daz: bool) -> Unpacked {
             return plain(Operand::Zero);
         }
         let shift = mantissa.leading_zeros();
-        let exponent = 63i32.wrapping_sub(crate::count_to_i32(shift)).wrapping_add(1).wrapping_sub(format.bias).wrapping_sub(i32::clamped(format.fraction));
+        let exponent = 63i32.wrapping_sub(crate::count_to_i32(shift)).wrapping_add(1).wrapping_sub(format.bias).wrapping_sub(i32::try_from(format.fraction).unwrap_or(0));
         return Unpacked { negative, operand: Operand::Finite(exponent, mantissa << (shift & 63)), denormal: true };
     }
-    let exponent = i32::clamped(field).wrapping_sub(format.bias);
+    let exponent = i32::try_from(field).unwrap_or(0).wrapping_sub(format.bias);
     plain(Operand::Finite(exponent, (1u64 << 63) | (mantissa << format.widen)))
 }
 
@@ -293,11 +304,18 @@ fn unpack(format: &Format, bits: u64, daz: bool) -> Unpacked {
 /// - 後: 符号が 1、指数が全て 1、仮数が静かな NaN の印だけのビット @test(ieee_arithmetic_matches_the_reference_cases)
 ///
 /// 篩型で絞らない: 不定値は決まったビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(&Format) -> u64)]
 const fn indefinite(format: &Format) -> u64 {
     (1u64 << format.sign) | (format.top << format.fraction) | format.quiet
 }
 
 /// 形式 `format` の、符号 `negative` の無限大。
+///
+/// # 契約
+/// - 後: 符号 `negative`、指数が全て 1、仮数が 0 のビット
+///
+/// 篩型で絞らない: 無限大は決まったビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(&Format, bool) -> u64)]
 const fn infinity(format: &Format, negative: bool) -> u64 {
     (if negative { 1u64 << format.sign } else { 0 }) | (format.top << format.fraction)
 }
@@ -310,13 +328,14 @@ const fn infinity(format: &Format, negative: bool) -> u64 {
 /// - 後: 値を正しく丸めたビットと例外と小ささ。FTZ (mode.flush) で小さすぎれば同じ符号の 0 と、下位桁あふれと不正確 @test(ieee_arithmetic_matches_the_reference_cases)
 ///
 /// 篩型で絞らない: 詰め込みはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(&Format, Mode, bool, i32, u128) -> Ieee)]
 fn finish(format: &Format, mode: Mode, negative: bool, exponent: i32, significand: u128) -> Ieee {
     let shift = significand.leading_zeros();
     let normal = significand << (shift & 127);
-    let high = u64::clamped(normal >> 64);
-    let low = u64::clamped(normal & u128::from(u64::MAX));
+    let high = u64::try_from(normal >> 64).unwrap_or(u64::MAX);
+    let low = u64::try_from(normal & u128::from(u64::MAX)).unwrap_or(0);
     let sig = high | u64::from(low != 0);
-    let field = exponent.saturating_sub(i32::clamped(shift)).saturating_add(format.bias);
+    let field = exponent.saturating_sub(i32::try_from(shift).unwrap_or(0)).saturating_add(format.bias);
     let packed = round_to(format, negative, field, sig, mode.rounding);
     // 精度の下のビット (整数ビットの下の format.fraction ビットより下)。
     let rounded = sig & format.beyond != 0;
@@ -335,6 +354,7 @@ fn finish(format: &Format, mode: Mode, negative: bool, exponent: i32, significan
 /// - 後: 一つ目が NaN なら一つ目、そうでなければ二つ目を静かにしたビットと、信号を出す NaN があれば無効な演算 @test(ieee_arithmetic_matches_the_reference_cases)
 ///
 /// 篩型で絞らない: NaN の伝播はビットの並びで、値は篩型に載らない
+#[flux_rs::spec(fn(&Format, u64, Unpacked, u64, Unpacked) -> Option<Ieee>)]
 const fn nans(format: &Format, a: u64, x: Unpacked, b: u64, y: Unpacked) -> Option<Ieee> {
     let signaling = matches!(x.operand, Operand::Nan(true)) || matches!(y.operand, Operand::Nan(true));
     let raised = if signaling { Exceptions::INVALID } else { Exceptions::NONE };
@@ -346,6 +366,9 @@ const fn nans(format: &Format, a: u64, x: Unpacked, b: u64, y: Unpacked) -> Opti
 }
 
 /// 二つのオペランドのどちらかを非正規化数として読んだら DE。
+///
+/// # 契約
+/// - 後: どちらかを非正規化数として読んだなら DE、そうでなければ例外なし
 const fn denormals(x: Unpacked, y: Unpacked) -> Exceptions {
     if x.denormal || y.denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
 }
@@ -357,6 +380,7 @@ const fn denormals(x: Unpacked, y: Unpacked) -> Exceptions {
 /// - 後: どちらかが NaN なら [`nans`] の結果、そうでなければ `body` の結果に、無効な演算・0 による除算でなく非正規化数を読んでいれば DE を足したもの @test(ieee_arithmetic_matches_the_reference_cases)
 ///
 /// 篩型で絞らない: 演算はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, u64, Mode, bool, F) -> Ieee)]
 fn pair<F: FnOnce(&Format, Unpacked, Unpacked) -> Ieee>(size: Size, a: u64, b: u64, mode: Mode, flip: bool, body: F) -> Ieee {
     let format = size.format();
     let x = unpack(format, a, mode.daz);
@@ -371,6 +395,9 @@ fn pair<F: FnOnce(&Format, Unpacked, Unpacked) -> Ieee>(size: Size, a: u64, b: u
 }
 
 /// 結果に DE を足す (無効な演算と 0 による除算なら足さない)。
+///
+/// # 契約
+/// - 後: `result` が無効な演算か 0 による除算を含めば `result`、そうでなければ例外に `denormal` を足したもの
 const fn with_denormals(result: Ieee, denormal: Exceptions) -> Ieee {
     if result.raised.contains(Exceptions::INVALID) || result.raised.contains(Exceptions::ZERO_DIVIDE) {
         result
@@ -386,6 +413,7 @@ const fn with_denormals(result: Ieee, denormal: Exceptions) -> Ieee {
 #[must_use]
 ///
 /// 篩型で絞らない: 加算はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, u64, bool, Mode) -> Ieee)]
 pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
     pair(size, a, b, mode, subtract, |format, x, y| match (x.operand, y.operand) {
         (Operand::Infinity, Operand::Infinity) if x.negative != y.negative => Ieee::exact(indefinite(format), Exceptions::INVALID),
@@ -402,7 +430,7 @@ pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
             let ((ea, sa, na), (eb, sb, nb)) = if (ea, sa) >= (eb, sb) { ((ea, sa, x.negative), (eb, sb, y.negative)) } else { ((eb, sb, y.negative), (ea, sa, x.negative)) };
             // 整数ビットを 125 番目に置き (繰り上がりの 2 ビットを空ける)、小さい方を揃えて外へ出たビットを寄せる。
             let big = u128::from(sa) << 62;
-            let gap = u32::clamped(ea.saturating_sub(eb));
+            let gap = u32::try_from(ea.saturating_sub(eb)).unwrap_or(u32::MAX);
             let small = jam128(u128::from(sb) << 62, gap);
             let sum = if na == nb { big.saturating_add(small) } else { big.saturating_sub(small) };
             let down = mode.rounding == Rounding::Down;
@@ -418,6 +446,12 @@ pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
 }
 
 /// `value >> count` で、外へ出たビットを最下位へ寄せる (128 ビット)。
+///
+/// # 契約
+/// - 後: `value >> count` に、外へ出たビットが一つでも 1 なら最下位を 1 にした値。`count` が 128 以上なら `value` が 0 でないかだけ
+///
+/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない。回数は全ての値を受け付ける
+#[flux_rs::spec(fn(u128, u32) -> u128)]
 const fn jam128(value: u128, count: u32) -> u128 {
     if count == 0 {
         value
@@ -437,6 +471,7 @@ const fn jam128(value: u128, count: u32) -> u128 {
 #[must_use]
 ///
 /// 篩型で絞らない: 乗算はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, u64, Mode) -> Ieee)]
 pub fn mul(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
     pair(size, a, b, mode, false, |format, x, y| {
         let negative = x.negative != y.negative;
@@ -458,6 +493,7 @@ pub fn mul(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 #[must_use]
 ///
 /// 篩型で絞らない: 除算はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, u64, Mode) -> Ieee)]
 pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
     pair(size, a, b, mode, false, |format, x, y| {
         let negative = x.negative != y.negative;
@@ -475,7 +511,7 @@ pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
                 // 商を左へ寄せてから、余りがあれば最下位を立てる (寄せた商の下のビットは 0)。
                 let shift = quotient.leading_zeros().saturating_sub(1);
                 let sig = (quotient << (shift & 127)) | u128::from(rest != 0);
-                let exponent = ea.saturating_sub(eb).saturating_add(63).saturating_sub(i32::clamped(shift));
+                let exponent = ea.saturating_sub(eb).saturating_add(63).saturating_sub(i32::try_from(shift).unwrap_or(0));
                 finish(format, mode, negative, exponent, sig)
             }
             (Operand::Nan(_), _) | (_, Operand::Nan(_)) => Ieee::exact(indefinite(format), Exceptions::INVALID),
@@ -490,6 +526,7 @@ pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 #[must_use]
 ///
 /// 篩型で絞らない: 平方根はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, Mode) -> Ieee)]
 pub fn sqrt(size: Size, a: u64, mode: Mode) -> Ieee {
     let format = size.format();
     let x = unpack(format, a, mode.daz);
@@ -511,7 +548,7 @@ pub fn sqrt(size: Size, a: u64, mode: Mode) -> Ieee {
             let half = ((crate::i32_to_i64(exponent) - 63 - crate::i32_to_i64(crate::count_to_i32(k))) / 2).wrapping_add(127);
             // 根の下に不正確のビットを足す (根を 64 ビット上げたので下位の 64 ビットは空き)。
             let sig = (root << 64).wrapping_add(u128::from(inexact));
-            finish(format, mode, false, i32::clamped(half.wrapping_sub(64)), sig)
+            finish(format, mode, false, i32::try_from(half.wrapping_sub(64)).unwrap_or(0), sig)
         }
     };
     with_denormals(result, raised)
@@ -523,6 +560,7 @@ pub fn sqrt(size: Size, a: u64, mode: Mode) -> Ieee {
 /// - 後: `daz` で `bits` が非正規化数なら同じ符号の 0、それ以外は `bits` @test(ieee_arithmetic_matches_the_reference_cases)
 ///
 /// 篩型で絞らない: 非正規化数を 0 として読むかはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(&Format, u64, bool) -> u64)]
 const fn zeroed(format: &Format, bits: u64, daz: bool) -> u64 {
     if daz && (bits >> format.fraction) & format.top == 0 { bits & (1u64 << format.sign) } else { bits }
 }
@@ -534,6 +572,7 @@ const fn zeroed(format: &Format, bits: u64, daz: bool) -> u64 {
 #[must_use]
 ///
 /// 篩型で絞らない: 比較はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, u64, bool, bool) -> (Option<Ordering>, Exceptions))]
 pub fn compare(size: Size, a: u64, b: u64, signaling: bool, daz: bool) -> (Option<Ordering>, Exceptions) {
     let format = size.format();
     let x = unpack(format, a, daz);
@@ -576,6 +615,7 @@ pub fn compare(size: Size, a: u64, b: u64, signaling: bool, daz: bool) -> (Optio
 #[must_use]
 ///
 /// 篩型で絞らない: 選択はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, u64, bool, bool) -> Ieee)]
 pub fn min_max(size: Size, a: u64, b: u64, max: bool, daz: bool) -> Ieee {
     let format = size.format();
     let (order, raised) = compare(size, a, b, true, daz);
@@ -595,6 +635,7 @@ pub fn min_max(size: Size, a: u64, b: u64, max: bool, daz: bool) -> Ieee {
 #[must_use]
 ///
 /// 篩型で絞らない: 変換はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Size, Size, u64, Mode) -> Ieee)]
 pub fn convert(from: Size, to: Size, bits: u64, mode: Mode) -> Ieee {
     let source = from.format();
     let target = to.format();
@@ -621,6 +662,7 @@ pub fn convert(from: Size, to: Size, bits: u64, mode: Mode) -> Ieee {
 #[must_use]
 ///
 /// 篩型で絞らない: 整数からの変換はビットの並べ替えで、値は篩型に載らない
+#[flux_rs::spec(fn(Size, i64, Mode) -> Ieee)]
 pub fn from_int(size: Size, value: i64, mode: Mode) -> Ieee {
     let format = size.format();
     if value == 0 {
@@ -646,6 +688,7 @@ pub enum IntWidth {
 #[must_use]
 ///
 /// 篩型で絞らない: 整数への変換はビットの並べ替えと丸めで、値は篩型に載らない
+#[flux_rs::spec(fn(Size, u64, Mode, bool, IntWidth) -> (u64, Exceptions))]
 pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool, width: IntWidth) -> (u64, Exceptions) {
     // (値の最上位のビットの位置の上限、符号のビット、幅の全てのビット)
     let (top, sign, mask): (i32, u64, u64) = match width {
@@ -664,7 +707,7 @@ pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool, width: IntWidth
                 return indefinite;
             }
             // 値 = sig × 2^(exponent - 63): 整数の部分は sig >> (63 - exponent)。
-            let shift = u32::clamped(63i64 - crate::i32_to_i64(exponent));
+            let shift = u32::try_from(63i64 - crate::i32_to_i64(exponent)).unwrap_or(u32::MAX);
             let (magnitude, inexact, _) = shift_round(sig, shift, rounding, x.negative);
             // 負の数だけが、絶対値で符号のビットと同じ大きさになれる。
             if magnitude > sign || (magnitude == sign && !x.negative) {

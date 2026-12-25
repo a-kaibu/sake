@@ -1,7 +1,6 @@
 //! 権限と旗の性質。
 
 use crate::open::sought;
-use crate::store::{PAGE, split};
 use crate::{Identity, Refusal, Whence};
 use crate::tree::granted;
 
@@ -51,14 +50,4 @@ fn a_sought_place_is_never_negative() {
         Err(Refusal::Invalid) => assert!(exact < 0),
         Err(refusal) => assert!(refusal == Refusal::NothingThere && matches!(whence, Whence::Hole | Whence::Data)),
     }
-}
-
-/// 位置は、塊の番号と塊の中の場所に一通りに分かれる。
-#[kani::proof]
-#[kani::unwind(9)]
-fn a_position_is_a_page_and_a_place_in_it() {
-    let at: u64 = kani::any();
-    let (page, place) = split(at);
-    let place = u64::try_from(place).unwrap();
-    assert!(place < PAGE && page * PAGE + place == at);
 }

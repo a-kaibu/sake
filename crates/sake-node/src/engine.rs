@@ -16,7 +16,6 @@
 
 use core::cell::{Cell, RefCell};
 use core::marker::PhantomData;
-use sake_num::Clamped;
 use std::collections::BTreeMap;
 use std::thread::LocalKey;
 
@@ -72,6 +71,13 @@ thread_local! {
 }
 
 /// 貸した `bus` (型 `B`) でアクセスする。結果と、`store` の結果の番号 (読み出しなら 0 か 1)。
+///
+/// # 契約
+/// - 前: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しの間だけ使う @caller
+/// - 後: `load` なら `addr` から `data` へ読み、でなければ `data` を書く。速い経路で引く長さ (abi::fills) で答えられたら頁を速い経路の表に載せる。見張った頁を書いたらつなぎを全て外し、外したことを覚える。(結果, 読み出しなら失敗で 1・成功で 0、書き込みなら Stored の番号)
+/// - 変える: bus, data
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<A, P, B>(*mut (), bool, A, &mut [u8], Running<A, P>) -> Accessed<A>)]
 fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), load: bool, addr: A, data: &mut [u8], code: Running<A, P>) -> Accessed<A> {
     // SAFETY: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しが返る前に
@@ -99,7 +105,7 @@ fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), load: bool, 
         if fills && done.is_ok() {
             bus.missed(addr, true);
         }
-        let wide = u32::clamped(data.len());
+        let wide = u32::try_from(data.len()).unwrap_or(u32::MAX);
         let number = Stored::of(&done, addr, wide, code, bus).number();
         (done, number)
     }
@@ -107,6 +113,14 @@ fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), load: bool, 
 
 /// 書いたブロックの先頭 `running` の命令: 入口のブロックか、つないだブロック。どちらでもなければ
 /// `None` (生成したコードか受け口の誤り)。
+///
+/// # 契約
+/// - 前: `lent.chain` は JsEngine::call が受け取った `&Chain` から作り、その呼び出しの間だけ使う @caller
+/// - 拒む: `running` が入口のブロックの先頭でも、つないだブロックの先頭でもなければ `None`
+/// - 後: 先頭が `running` のブロックの命令 (入口のブロックか、つないだブロック)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<A, P>(Lent<A, P>, A) -> Option<Running<A, P>>)]
 fn running<A: Linked, P: PageOf<A>>(lent: Lent<A, P>, running: A) -> Option<Running<A, P>> {
     if running == lent.code.span.start {
         return Some(lent.code);
@@ -118,6 +132,13 @@ fn running<A: Linked, P: PageOf<A>>(lent: Lent<A, P>, running: A) -> Option<Runn
 }
 
 /// 貸したメモリ `lending` で、受け渡しの領域の先頭 `len` バイトを読み書きする。
+///
+/// # 契約
+/// - 拒む: 貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら `None`
+/// - 後: `load` なら `addr` から領域へ読み、でなければ先頭が `running_at` のブロックの書き込みとして領域の内容を書いた、アクセスの結果と番号
+///
+/// 篩型で絞らない: 番地はどの値でも (幅で回る)
+#[flux_rs::spec(fn<A, P>(&LocalKey<Lending<A, P>>, bool, A, u32, A) -> Option<Accessed<A>>)]
 fn transfer<A: Linked, P: PageOf<A>>(lending: &'static LocalKey<Lending<A, P>>, load: bool, addr: A, len: u32, running_at: A) -> Option<Accessed<A>> {
     let lent = lending.with(Cell::get)?;
     let code = if load { lent.code } else { running(lent, running_at)? };
@@ -136,6 +157,7 @@ fn transfer<A: Linked, P: PageOf<A>>(lending: &'static LocalKey<Lending<A, P>>, 
 /// - 後: ブロックのメモリの import: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。失敗は FAULT に残す。貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn(bool, u32, u32, u32) -> i32)]
 pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some((done, number)) = transfer(&LENT, load, addr, len, running_at) else { return -1 };
     if let Err(fault) = done {
@@ -151,6 +173,7 @@ pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 /// - 後: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。約束に合わない呼び出しなら -1 @test(every_mac_program_on_node_ends_as_on_macos)
 ///
 /// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
+#[flux_rs::spec(fn(bool, u64, u32, u64) -> i32)]
 pub fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
     transfer(&WIDE_LENT, load, Addr64::new(addr), len, Addr64::new(running_at)).map_or(-1, |(_, number)| number)
 }
@@ -162,6 +185,7 @@ pub fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
 /// - 後: 動いているブロックの CPU の演算 `code` の答え @test(a_wide_product_on_node_is_computed_by_the_host)
 ///
 /// 篩型で絞らない: 引数はどの値でも (知らない番号は拒む)
+#[flux_rs::spec(fn(u32, u64, u64, u64) -> Option<u64>)]
 pub fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
     (WIDE_LENT.with(Cell::get)?.compute)(code, a, b, c)
 }
@@ -173,6 +197,7 @@ pub fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
 /// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32) -> i64)]
 pub fn load_word(addr: u32, len: u32) -> i64 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
@@ -197,6 +222,7 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
 /// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32, u32, u32) -> i32)]
 pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
@@ -213,6 +239,13 @@ pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
 /// 状態の記憶に書く速い経路の番地。ブロックは sake_node.wasm の記憶を `env.guest` として import
 /// するので、表も領域もこの Wasm の記憶の中の番地のまま渡す。表が無いか項目の数が違えば、何も
 /// 載っていない表 `never`。番地が 32 ビットに収まらない (Wasm の記憶の中でない) なら失敗。
+///
+/// # 契約
+/// - 拒む: 表か領域の番地が 32 ビットに収まらない (sake_node.wasm の記憶の中でない) なら `Err`
+/// - 後: 状態の記憶に書く速い経路の表と領域の番地。表が無いか項目の数が違えば、`never` の答える何も載っていない表の番地と領域 0
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットに収まらなければ拒む)
+#[flux_rs::spec(fn<A, P, B, F>(&B, F) -> Result<abi::Bases, &str>)]
 fn bases<A, P, B: Backing<A, P>, F: FnOnce() -> usize>(bus: &B, never: F) -> Result<abi::Bases, &'static str> {
     let (table, region) = match bus.fast().filter(|fast| fast.table.slots() == TLB_SLOTS) {
         Some(fast) => (fast.table.host_addr(), fast.region),
@@ -222,6 +255,15 @@ fn bases<A, P, B: Backing<A, P>, F: FnOnce() -> usize>(bus: &B, never: F) -> Res
 }
 
 /// ブロックを呼ぶ: 呼び出しの間だけ `lent` を置く。返る理由の番号と、つなぎを外したか。
+///
+/// # 契約
+/// - 前: `lent` の指し先は、この呼び出しが返るまで有効で、他に使う者がいない。`state` はブロックの状態の記憶の長さ @caller
+/// - 拒む: V8 でブロックの実行が失敗すれば `Err`
+/// - 後: `run(budget)` が返った理由の番号と、呼び出しの間につなぎを外したか。`state` は返った後の状態の記憶
+/// - 変える: lending, state
+/// - 失敗: 変えうる lending, state — 貸したメモリは外してある。状態の記憶は 呼べなかったなら前のまま
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
 #[flux_rs::spec(fn<A, P>(&LocalKey<Lending<A, P>>, Lent<A, P>, i32, &mut [u8], u64) -> Result<(i32, bool), &str>)]
 fn enter<A, P>(lending: &'static LocalKey<Lending<A, P>>, lent: Lent<A, P>, module: i32, state: &mut [u8], budget: u64) -> Result<(i32, bool), &'static str> {
     UNLINKED.with(|cell| cell.set(false));
@@ -256,12 +298,17 @@ pub struct JsEngine<A> {
 }
 
 impl<A> JsEngine<A> {
-    /// 何も読み込んでいない実行器。
+    /// # 契約
+    /// - 後: 何も読み込んでいない実行器
     const fn empty() -> JsEngine<A> {
         JsEngine { never: Vec::new(), width: PhantomData, modules: BTreeMap::new(), batches: BTreeMap::new(), next_batch: 0, held: 0, linked: false }
     }
 
     /// 返されていない module を持ったまま、つなぎを全て外す。
+    ///
+    /// # 契約
+    /// - 後: つなぎの表は空
+    /// - 変える: self.linked
     fn cut(&mut self) {
         imports::unlink();
         self.linked = false;
@@ -275,6 +322,7 @@ impl JsEngine<u32> {
     /// - 後: 何も読み込んでいない実行器。JavaScript は 32 ビットの組を使う @test(narrow_and_wide_runs_share_one_host)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn() -> JsEngine<u32>)]
     pub fn new() -> JsEngine<u32> {
         imports::narrow();
         JsEngine::empty()
@@ -290,6 +338,7 @@ impl JsEngine<Addr64> {
     /// - 失敗: 何も変えない @test(narrow_and_wide_runs_share_one_host)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn<I>() -> Result<JsEngine<Addr64>, &str>)]
     pub fn wide<I: Arch>() -> Result<JsEngine<Addr64>, &'static str> {
         const REFUSED: &str = "V8 が 64 ビットのブロックの受け口を読み込めなかった";
         let scratch = u32::try_from(SCRATCH.with(RefCell::as_ptr).addr()).map_err(|_| REFUSED)?;
@@ -324,12 +373,19 @@ impl<A> RegionSource for JsEngine<A> {
 /// 番地の、つなぎの表の欄の印。
 trait Tag: Linked {
     /// 下の 32 ビットと上の 32 ビット (32 ビットの番地なら 0)。
+    ///
+    /// # 契約
+    /// - 後: (下の 32 ビット, 上の 32 ビット)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     fn halves(self) -> (u32, u32);
 }
 
 impl Tag for u32 {
     ///
     /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     fn halves(self) -> (u32, u32) {
         (self, 0)
     }
@@ -338,6 +394,7 @@ impl Tag for u32 {
 impl Tag for Addr64 {
     ///
     /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(Self) -> (u32, u32))]
     fn halves(self) -> (u32, u32) {
         let [a, b, c, d, e, f, g, h] = self.get().to_le_bytes();
         (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]))
@@ -389,6 +446,7 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
 
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize {
         self.held
     }

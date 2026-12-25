@@ -3,12 +3,6 @@
 /// システムコールの失敗。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Errno {
-    /// 引数と環境が長すぎる (E2BIG)。
-    ArgumentsTooLong,
-    /// 実行ファイルの形でない (ENOEXEC)。
-    NotExecutable,
-    /// 動いているプログラムか、書けるように開いたファイル (ETXTBSY)。
-    Running,
     /// EPERM: 許されていない。
     NotPermitted,
     /// ESRCH: 空きが無い (set_thread_area の番号)。
@@ -33,38 +27,6 @@ pub enum Errno {
     NotTerminal,
     /// ESPIPE: 位置を持たない。
     NotSeekable,
-    /// ENOENT: 無い名前。
-    NoEntry,
-    /// EIO: 置き場所の失敗。
-    Io,
-    /// ENXIO: 探す内容も隙間も無い。
-    NothingThere,
-    /// EAGAIN: 待たずにはできない。
-    Again,
-    /// ENOTDIR: ディレクトリでない。
-    NotDirectory,
-    /// EISDIR: ディレクトリである。
-    IsDirectory,
-    /// EMFILE: 記述子が足りない。
-    TooManyOpen,
-    /// EFBIG: 大きすぎるファイル。
-    TooLarge,
-    /// ENOSPC: 置き場所が足りない。
-    NoSpace,
-    /// EPIPE: 読む側の無いパイプ。
-    NoReader,
-    /// ERANGE: 答えが入りきらない。
-    Range,
-    /// ENAMETOOLONG: 長すぎる名前。
-    TooLong,
-    /// ENOTEMPTY: 空でないディレクトリ。
-    NotEmpty,
-    /// ELOOP: シンボリックリンクが多すぎる。
-    TooManyLinks,
-    /// EOVERFLOW: 答えの欄に収まらない。
-    Overflow,
-    /// EOPNOTSUPP: 対象がその操作を持たない。
-    NotSupported,
     /// ENOSYS: その番号のシステムコールは無い。
     NoCall,
 }
@@ -75,12 +37,9 @@ impl Errno {
     /// # 契約
     /// - 後: i386 の Linux の errno の数値 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 95})]
+    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 38})]
     pub const fn number(self) -> u32 {
         match self {
-            Errno::ArgumentsTooLong => 7,
-            Errno::NotExecutable => 8,
-            Errno::Running => 26,
             Errno::NotPermitted => 1,
             Errno::NoProcess => 3,
             Errno::BadDescriptor => 9,
@@ -93,22 +52,6 @@ impl Errno {
             Errno::Invalid => 22,
             Errno::NotTerminal => 25,
             Errno::NotSeekable => 29,
-            Errno::NoEntry => 2,
-            Errno::Io => 5,
-            Errno::NothingThere => 6,
-            Errno::Again => 11,
-            Errno::NotDirectory => 20,
-            Errno::IsDirectory => 21,
-            Errno::TooManyOpen => 24,
-            Errno::TooLarge => 27,
-            Errno::NoSpace => 28,
-            Errno::NoReader => 32,
-            Errno::Range => 34,
-            Errno::TooLong => 36,
-            Errno::NotEmpty => 39,
-            Errno::TooManyLinks => 40,
-            Errno::Overflow => 75,
-            Errno::NotSupported => 95,
             Errno::NoCall => 38,
         }
     }

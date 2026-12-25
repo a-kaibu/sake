@@ -1,3 +1,0 @@
-// guest/dsmovie.c の MPEG-1 のストリーム (guest/mpegdec.rc と同じ、合成した絵と音)。
-LANGUAGE 0, 0
-1 RCDATA "mpegdec/clip.mpg"

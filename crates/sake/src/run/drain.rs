@@ -1,7 +1,6 @@
 //! kome の Effect の処理 (待ちの解け・スレッドとプロセスの終わり・回収・読み書きの要求)。どのプロセスのスレッドの出来事も、
 //! 扱う前にそのプロセスへ入れ替える ([`crate::win::Windows::enter_thread`])。
 
-use crate::win::leaf::Leaves;
 use kome::{BackingId, Effect};
 
 use super::{Executor, Runtime};
@@ -10,7 +9,7 @@ use crate::host::Host;
 use crate::mem::{Reclaimed, UnknownBacking};
 use crate::win::Windows;
 
-impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
+impl<H: Host, X: Executor> Runtime<H, X> {
     /// kome が実体を回収した。内容の台帳に照らし、置いてあった内容を解放するか、置けなかった実体の
     /// 項目を消す (ゲストへ確保の失敗を返した後の、正当な回収)。
     ///
@@ -27,6 +26,12 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     }
 
     /// kome の Effect を全て処理する。プロセスが回収されたら終わり方を返す。
+    ///
+    /// # 契約
+    /// - 拒む: 互換層の失敗か、台帳に無い実体が回収されれば `End`
+    /// - 後: kome の Effect を全て処理する。プロセスが回収されれば終わり方を返し、他は `None`
+    /// - 変える: self, win
+    /// - 失敗: 変えうる self, win — 処理の途中で止まる
     pub(super) fn drain(&mut self, win: &mut Windows) -> Result<Option<End>, End> {
         while let Some(effect) = self.poll_effect() {
             match effect {
@@ -34,20 +39,17 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 Effect::Interrupt { .. } | Effect::ObjectReclaimed { .. } => {}
                 Effect::WaitDone { thread, outcome } => {
                     win.enter_thread(&self.kernel, thread)?;
-                    let (mut env, mut loans) = self.entered(win)?;
-                    win.wait_done(&mut loans, &mut env, thread, outcome)?;
+                    win.wait_done(&mut self.env(), thread, outcome)?;
                 }
                 Effect::ThreadExited { thread, code, process } => {
                     win.switch_to(process)?;
-                    let (mut env, mut loans) = self.entered(win)?;
-                    win.thread_exited(&mut loans, &mut env, thread, code)?;
+                    win.thread_exited(&mut self.env(), thread, code)?;
                 }
                 Effect::ProcessExited { code, process } => {
                     // kome が対応を外した (通知は無い) ので、そのプロセスの速い経路の表を捨てる。
                     self.backings.exited(process);
                     win.switch_to(process)?;
-                    let (mut env, mut loans) = self.entered(win)?;
-                    win.process_exited(&mut loans, &mut env, code)?;
+                    win.process_exited(&mut self.env(), code)?;
                 }
                 // 最初のプロセスが回収されたら実行が終わる。子のプロセスは状態を捨てる。
                 Effect::ProcessReclaimed { process } if process == win.root() => return self.finish(win).map(Some),
@@ -56,7 +58,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 Effect::IoSubmit { io } => self.submit(win, io)?,
                 Effect::IoCancel { io } => {
                     // コンソールへの出力は受け付けた時点で終えているので、取り消すものが無い。
-                    if let Some(entry) = self.state.in_flight.get_mut(&io) {
+                    if let Some(entry) = self.in_flight.get_mut(&io) {
                         entry.cancel = true;
                         let now = self.host.now();
                         self.host.cancel(io, now);

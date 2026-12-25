@@ -12,6 +12,12 @@ use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, VectorBi
 use super::{Extent, Floats, Rounding};
 
 /// 積の誤差が、下に溢れずに表せる積の絶対値の下の端 (単精度は 2^-98、倍精度は 2^-960)。
+///
+/// # 契約
+/// - 後: 大きさ `size` の下の端のビット
+///
+/// 篩型で絞らない: ビットの並びはどの値でも
+#[flux_rs::spec(fn(Size) -> u64)]
 const fn least_product(size: Size) -> u64 {
     match size {
         Size::Single => (127 - 98) << 23,
@@ -20,6 +26,12 @@ const fn least_product(size: Size) -> u64 {
 }
 
 /// 仮数を半分ずつに分ける係数 (単精度は 2^12 + 1、倍精度は 2^27 + 1)。
+///
+/// # 契約
+/// - 後: 大きさ `size` の係数のビット
+///
+/// 篩型で絞らない: ビットの並びはどの値でも
+#[flux_rs::spec(fn(Size) -> u64)]
 const fn splitter(size: Size) -> u64 {
     match size {
         Size::Single => 0x4580_0800,
@@ -28,6 +40,12 @@ const fn splitter(size: Size) -> u64 {
 }
 
 /// 幅 `bits` の整数の値が届かない、2 の冪の指数。
+///
+/// # 契約
+/// - 後: 符号つきなら `bits - 1`、符号なしなら `bits`
+///
+/// 篩型で絞らない: 幅は 32 か 64 の定数
+#[flux_rs::spec(fn(Sign, u32) -> u32)]
 pub(crate) const fn magnitude(signed: Sign, bits: u32) -> u32 {
     match signed {
         Sign::Signed => bits.wrapping_sub(1),
@@ -38,6 +56,12 @@ pub(crate) const fn magnitude(signed: Sign, bits: u32) -> u32 {
 /// 誤差を求める部品。
 pub(crate) trait Lossless: Floats {
     /// 和と、その誤差。
+    ///
+    /// # 契約
+    /// - 後: 丸めた和と、丸める前の和との正確な差 (途中で上に溢れれば NaN)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Size, V128, V128) -> [V128; 2])]
     fn sum(&mut self, size: Size, a: V128, b: V128) -> [V128; 2] {
         let s = self.float(FloatBin::Add, size, a, b);
@@ -48,6 +72,12 @@ pub(crate) trait Lossless: Floats {
     }
 
     /// 積が正確になる二つの半分に分ける。
+    ///
+    /// # 契約
+    /// - 後: 和が `a` の二つの値 (途中で上に溢れれば NaN)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Size, V128) -> [V128; 2])]
     fn halves(&mut self, size: Size, a: V128) -> [V128; 2] {
         let split = self.every(size, splitter(size));
@@ -58,6 +88,13 @@ pub(crate) trait Lossless: Floats {
     }
 
     /// 積と、その誤差。
+    ///
+    /// # 契約
+    /// - 前: 積は 0 か、絶対値が [`least_product`] 以上 ([`Lossless::require_split`]) @caller
+    /// - 後: 丸めた積と、丸める前の積との正確な差 (途中で上に溢れれば NaN)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Size, V128, V128) -> [V128; 2])]
     fn exact_product(&mut self, size: Size, a: V128, b: V128) -> [V128; 2] {
         let product = self.float(FloatBin::Mul, size, a, b);
@@ -72,6 +109,12 @@ pub(crate) trait Lossless: Floats {
     }
 
     /// 積 `product` の誤差が表せる大きさでなければ抜ける。
+    ///
+    /// # 契約
+    /// - 後: `extent` の欄の `product` が [`least_product`] より大きい有限の値でも、`a` か `b` が 0 でもなければ抜ける作用
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, [V128; 2]) -> ())]
     fn require_split(&mut self, size: Size, extent: Extent, product: V128, [a, b]: [V128; 2]) {
         let large = self.finite_above(size, product, least_product(size));
@@ -82,17 +125,31 @@ pub(crate) trait Lossless: Floats {
     }
 
     /// 二つの値が等しくなければ抜ける。
+    ///
+    /// # 契約
+    /// - 後: `extent` の欄の一つでも `a` と `b` が違う (NaN を含む) なら抜ける作用
+    /// - 変える: self
     fn require_same(&mut self, size: Size, extent: Extent, a: V128, b: V128) {
         let same = self.float(FloatBin::Compare(Order::Equal), size, a, b);
         self.require(size, extent, same);
     }
 
     /// 不正確の印がまだ立っていないと仮定するなら真。
+    ///
+    /// # 契約
+    /// - 後: 持ち上げの仮定が [`Rounding::Exact`] なら真
+    /// - 変える: self
     fn unrounded(&mut self) -> bool {
         self.settled().rounding == Rounding::Exact
     }
 
     /// 積 `a × b` が正確に `wanted` でなければ抜ける。
+    ///
+    /// # 契約
+    /// - 後: `extent` の欄の一つでも、丸める前の `a × b` が `wanted` と違うか、違わないと確かめられなければ抜ける作用
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, V128, V128) -> ())]
     fn require_product(&mut self, size: Size, extent: Extent, a: V128, b: V128, wanted: V128) {
         let [product, error] = self.exact_product(size, a, b);

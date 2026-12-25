@@ -1,6 +1,7 @@
 //! どの命令を持ち上げるか。持ち上げない命令の前でブロックは終わり、その命令は呼び出し側の
-//! 実行器 (参照実行器か baseline の Wasm) が実行する。持ち上げない命令は種類 ([`Unlifted`]) を持ち、
-//! 試験 (tests/ssa/support.rs) が全ての種類について、ブロックがその前で正しく終わることを確かめる。
+//! 実行器 (参照実行器か baseline の Wasm) が実行する。持ち上げない命令の種類 ([`Unlifted`]) は
+//! 台帳 docs/ssa-ops.toml に、理由と、そこでブロックが正しく終わることを確かめる試験と一緒に
+//! 並べる (lint ssa-ledger が対応を確かめる)。
 
 use sake_cpu::alu::Shift;
 use sake_cpu::inst::{Op, Rep};

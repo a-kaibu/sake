@@ -15,11 +15,21 @@ use super::lossless::Lossless;
 /// 積和の部品。
 pub(crate) trait Fused: Lossless {
     /// 倍精度の欄ごとの和・差・積。
+    ///
+    /// # 契約
+    /// - 後: `a op b` の値
+    /// - 変える: self
     fn d(&mut self, op: FloatBin, a: V128, b: V128) -> V128 {
         self.float(op, Size::Double, a, b)
     }
 
     /// 奇数へ丸めた倍精度の和: 割り切れなければ、挟む二つの値のうち仮数の最下位のビットが 1 の方。
+    ///
+    /// # 契約
+    /// - 後: 奇数へ丸めた `a + b` と、最も近い値へ丸めたときの誤差 (丸めが要らなければ 0)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, V128, V128) -> [V128; 2])]
     fn odd_sum(&mut self, a: V128, b: V128) -> [V128; 2] {
         let [s, error] = self.sum(Size::Double, a, b);
@@ -38,6 +48,12 @@ pub(crate) trait Fused: Lossless {
     }
 
     /// 倍精度の欄の積和。
+    ///
+    /// # 契約
+    /// - 後: 一度だけ丸めた `a × b + c`。結果か途中の値が不正確の他の印を変えうるなら抜ける作用を足す
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Extent, V128, [V128; 2]) -> V128)]
     fn fused_double(&mut self, extent: Extent, c: V128, [a, b]: [V128; 2]) -> V128 {
         let size = Size::Double;
@@ -56,6 +72,12 @@ pub(crate) trait Fused: Lossless {
     }
 
     /// 単精度の欄の下の二つの積和を、奇数へ丸めた倍精度で求める。
+    ///
+    /// # 契約
+    /// - 後: 倍精度の欄に、奇数へ丸めた `a × b + c`
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, [V128; 3]) -> V128)]
     fn wide_fused(&mut self, values: [V128; 3]) -> V128 {
         let [c, a, b] = values.map(|value| self.vector(Packed::Un(VectorUn::Change(Change::Promote), value)));
@@ -65,6 +87,12 @@ pub(crate) trait Fused: Lossless {
     }
 
     /// 単精度の欄の積和。
+    ///
+    /// # 契約
+    /// - 後: 一度だけ丸めた `a × b + c`。不正確の他の印を変えうるなら抜ける作用を足す
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Extent, [V128; 3]) -> V128)]
     fn fused_single(&mut self, extent: Extent, values: [V128; 3]) -> V128 {
         // 奇数へ丸めた値は、誤差があれば仮数の最下位のビットが 1 で、狭めても必ず誤差が出る。

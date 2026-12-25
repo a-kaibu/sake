@@ -18,8 +18,6 @@ IMPORT int WINAPI SelectClipRgn(HDC dc, HGDIOBJ rgn);
 IMPORT int WINAPI GetClipRgn(HDC dc, HGDIOBJ rgn);
 IMPORT int WINAPI GetRgnBox(HGDIOBJ rgn, void *rect);
 IMPORT int WINAPI GetClipBox(HDC dc, void *rect);
-IMPORT DWORD WINAPI GetLastError(void);
-IMPORT void WINAPI SetLastError(DWORD e);
 
 static void show(const char *tag, LONG *rc) {
     int i;
@@ -67,20 +65,6 @@ void entry(void) {
         xf[3] = 0x3f800000u;
         line("ext.xform", (DWORD)(ExtCreateRegion(xf, need, buf) != 0));
     }
-
-    /* 失敗の呼び出しの最後のエラー — 実機は数の足りない・0・NULL を ERROR_INVALID_PARAMETER で返す */
-    SetLastError(0);
-    ExtCreateRegion(NULL, need - 1, buf);
-    line("err.short", GetLastError());
-    SetLastError(0);
-    ExtCreateRegion(NULL, 0, buf);
-    line("err.zero", GetLastError());
-    SetLastError(0);
-    ExtCreateRegion(NULL, need, NULL);
-    line("err.null", GetLastError());
-    SetLastError(0);
-    ExtCreateRegion(NULL, need, buf);
-    line("err.good", GetLastError());
 
     /* PtVisible / RectVisible: 切り抜きが無ければ全部見える */
     dc = CreateCompatibleDC(NULL);

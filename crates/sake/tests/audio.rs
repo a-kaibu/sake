@@ -1,4 +1,4 @@
-//! 音声: 仮想の出力装置 (sake_winmm::device) とホストへ渡す列 (sake::svc::audio::Ring)。
+//! 音声: 仮想の出力装置 (sake::win::winmm::device) とホストへ渡す列 (sake::svc::audio::Ring)。
 //!
 //! - 装置の性質試験: 無作為な送り出し・時刻の進み・一時停止・再開・リセットの列の上で、位置は
 //!   減らず (リセットを除く)、送った量を超えず、一時停止の間と空の間 (underrun) は止まる。
@@ -16,10 +16,9 @@ mod audio {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_windows::Run;
     use sake::run::Options;
     use sake::svc::audio::Ring;
-    use sake_winmm::device::{Clock, Device, FormatError, Pcm};
+    use sake::win::winmm::device::{Clock, Device, FormatError, Pcm};
 
     /// 音声の縦断シナリオ (問い合わせ、開く・閉じる、準備、送る、一時停止と再開、位置、underrun、
     /// リセット、CALLBACK_EVENT・CALLBACK_WINDOW・CALLBACK_FUNCTION の通知) が、仮想の音声装置を

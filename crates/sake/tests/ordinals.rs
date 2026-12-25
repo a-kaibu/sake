@@ -1,7 +1,6 @@
 //! Windows 実機の DLL の序数 (guest/ordinals.golden) と、互換層の序数の引き方を突き合わせる。
 
-use sake_windows::SHELF;
-use sake::win::api::{Dll, ORDINALS};
+use sake::win::api::{Dll, ORDINALS, find, find_symbol};
 use sake_testkit::ORDINALS_GOLDEN;
 
 /// golden の DLL ごとの、入口のある序数とその名前。
@@ -24,11 +23,11 @@ fn measured() -> Result<Vec<(String, Vec<(u16, Option<String>)>)>, String> {
 #[test]
 fn every_measured_ordinal_is_answered() -> Result<(), String> {
     let dlls = measured()?;
-    if dlls.len() != 9 {
-        return Err(format!("測った DLL が 9 つでない: {}", dlls.len()));
+    if dlls.len() != 8 {
+        return Err(format!("測った DLL が 8 つでない: {}", dlls.len()));
     }
     for (stem, entries) in dlls {
-        let Some(dll) = Dll::ALL.iter().copied().find(|dll| dll.name() == stem) else { continue };
+        let Some(dll) = Dll::ALL.into_iter().find(|dll| dll.name() == stem) else { continue };
         for number in 0..=u16::MAX {
             let entry = entries.iter().find(|(ordinal, _)| *ordinal == number);
             let nameless = ORDINALS.iter().find(|(owner, ordinal, _)| *owner == dll && *ordinal == number);
@@ -38,8 +37,8 @@ fn every_measured_ordinal_is_answered() -> Result<(), String> {
                 None if nameless.is_some() => return Err(format!("{stem}.dll の序数 {number} は実機に無い")),
                 None => None,
             };
-            let expected = name.and_then(|name| SHELF.find(dll, name)).map(|api| api.name);
-            let got = SHELF.find_symbol(dll, &sake::pe::Symbol::Ordinal(number)).map(|api| api.name);
+            let expected = name.and_then(|name| find(dll, name)).map(|api| api.name);
+            let got = find_symbol(dll, &sake::pe::Symbol::Ordinal(number)).map(|api| api.name);
             if got != expected {
                 return Err(format!("{stem}.dll の序数 {number} が {got:?} で、実機の {expected:?} と違う"));
             }

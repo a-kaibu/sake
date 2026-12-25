@@ -1,5 +1,5 @@
 /* ソケットの設定を読む宣言。getsockopt は長さの分だけ書き込みうるので、置き場より長い長さは翻訳できない形で呼ぶ
- * (sake-guestbuild の試験が確かめる)。 */
+ * (sake-lint の guest-option-size と、sake-guestbuild の試験が確かめる)。 */
 #ifndef SAKE_GUEST_SOCK_H
 #define SAKE_GUEST_SOCK_H
 

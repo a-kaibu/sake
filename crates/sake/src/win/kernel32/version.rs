@@ -48,6 +48,7 @@ impl Form {
     /// - 後: OSVERSIONINFO なら後ろの欄が無く `Tail::Absent`、OSVERSIONINFOEX なら場所 @kani(version_structure_sizes) @test(sake::guests wideenv::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
+    #[flux_rs::spec(fn(Self, u32) -> Option<Tail>)]
     const fn tail(self, size: u32) -> Option<Tail> {
         if size == self.plain {
             Some(Tail::Absent)
@@ -77,6 +78,7 @@ const PRODUCT_WORKSTATION: u8 = 1;
 /// - 後: サービスパック 0.0、wSuiteMask 0x300、wProductType 1 (VER_NT_WORKSTATION)、wReserved 0 (guest/versionex.golden の sp・suite・product・reserved) @test(sake::guests versionex::the_default_host_matches_windows) @kani(version_ex_tail)
 ///
 /// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn() -> [u8; 8])]
 const fn ex_tail() -> [u8; 8] {
     let [suite_low, suite_high] = SUITE_MASK.to_le_bytes();
     [0, 0, 0, 0, suite_low, suite_high, PRODUCT_WORKSTATION, 0]
@@ -114,9 +116,9 @@ fn answer_version(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, form: Form
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
-    answer_version(ctx, "GetVersionExA", NARROW, info.get())
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
+    answer_version(ctx, "GetVersionExA", NARROW, info)
 }
 
 /// # 契約
@@ -126,13 +128,19 @@ fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<R
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_version_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
-    answer_version(ctx, "GetVersionExW", WIDE, info.get())
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn get_version_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
+    answer_version(ctx, "GetVersionExW", WIDE, info)
 }
 
 /// GetVersion の値: 下位の語の下位のバイトに major、上位のバイトに minor、上位の語にビルド番号
 /// (VER_PLATFORM_WIN32_NT なので最上位のビットは 0)。
+///
+/// # 契約
+/// - 後: [`VERSION`] の major・minor・build を詰めた値
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn() -> u32)]
 const fn packed_version() -> u32 {
     let [major, minor, build, _] = VERSION;
     (build << 16) | (minor << 8) | major

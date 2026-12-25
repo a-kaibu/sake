@@ -43,6 +43,7 @@ fn sum(precision: Precision, a: Value, b: Value, env: &mut Env) -> u64 {
 /// - 後: 同じ値。0 なら、どの値よりも小さい指数 @test(arithmetic_matches_the_host)
 ///
 /// 篩型で絞らない: 値はビットの並びで、どの値もありうる
+#[flux_rs::spec(fn(Value) -> Value)]
 const fn raised(value: Value) -> Value {
     if value.significand == 0 {
         return Value { exponent: -0x1_0000, ..value };
@@ -59,6 +60,7 @@ const fn raised(value: Value) -> Value {
 /// - 後: 積 (仮数は 2^106 より小さい) @test(arithmetic_matches_the_host)
 ///
 /// 篩型で絞らない: 値はビットの並びで、どの値もありうる
+#[flux_rs::spec(fn(Value, Value) -> Value)]
 const fn product(a: Value, b: Value) -> Value {
     Value {
         negative: a.negative != b.negative,
@@ -155,6 +157,7 @@ fn times(precision: Precision, a: u64, b: u64, extended: bool, env: &mut Env) ->
 /// - 後: `value` の値 @test(special_values_follow_the_rules_of_arm)
 ///
 /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
+#[flux_rs::spec(fn(Precision, u64) -> u64)]
 const fn small_integer(precision: Precision, value: u64) -> u64 {
     let mut env = Env { control: super::Control::START, status: Status::CLEAR };
     round(precision, Value { negative: false, exponent: 0, significand: wide128(value) }, Rounding::Nearest, &mut env)
@@ -326,6 +329,7 @@ pub fn compare(precision: Precision, a: u64, b: u64, signal: bool, env: &mut Env
 /// - 後: 値が大きいほど大きく、どちらの 0 も 0 の番号 @test(comparisons_match_the_host)
 ///
 /// 篩型で絞らない: 値の順だけを表す番号
+#[flux_rs::spec(fn(Precision, Operand) -> i64)]
 const fn order(precision: Precision, x: Operand) -> i64 {
     if x.is_zero() {
         return 0;

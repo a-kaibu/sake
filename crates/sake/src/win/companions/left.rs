@@ -2,12 +2,8 @@
 //!
 //! 一緒に読み込まれる DLL の初期化が残す値なので、先に読み込まれている DLL で変わる。808 で、35 個の DLL の全ての二つの組を、新しい
 //! プロセスで順に読み込んで測った (guest/loadpairs.golden)。後から足した七つも、その 35 個との組を同じに測った
-//! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 (guest/loadd3dc.golden)、d3d12 (guest/loadd12set.golden)、x3daudio1_7・xaudio2_8・
-//! xaudio2_9 (guest/loadaudio.golden)、msimg32 (guest/loadimg.golden)、windowscodecs (guest/loadwic.golden)、crypt32・imagehlp・rpcrt4 (guest/loadnet.golden)、dnsapi
-//! (guest/loaddns.golden)、comdlg32 (guest/loadcdlg.golden)、opengl32 (guest/loadgl.golden) は CI の Windows で同じに測った。
-//!
-//! 遅れて読み込む関数の「初めての呼び出しだけが変える最後のエラー」も、この値で決まる (guest/delaymods.golden): 要る DLL が先に
-//! 読み込まれていれば変わらない ([`Windows::load_late`])。
+//! (guest/loaddx.golden)。d2d1 と dwrite も同じ (guest/loadd2d.golden)。d3dcompiler_47 は CI の Windows で
+//! 同じに測った (guest/loadd3dc.golden)。x3daudio1_7 と xaudio2_8 と xaudio2_9 も同じ (guest/loadaudio.golden)。
 
 use crate::end::End;
 use crate::win::api::{Dll, unsupported};
@@ -31,10 +27,6 @@ enum Left {
     Gdiplus,
     /// olepro32 の三通り: oleaut32 が先に無ければ oleaut32 の初期化の値、有って ole32 が無ければ 0、どちらも有れば変えない。
     Olepro,
-    /// opengl32 の三通り: combase も shell32 も先に無ければ combase の初期化の値、どちらか有って user32 が無ければ user32 の初期化の値、他は変えない。
-    Opengl,
-    /// comdlg32 の三通り: comctl32 が先に無ければその初期化の値、有って combase が無ければ combase の初期化の値、どちらも有れば変えない。
-    Dialog,
     /// 測っていない。
     Unmeasured,
 }
@@ -47,8 +39,6 @@ enum Witness {
     Advapi32,
     /// COM の土台。
     Combase,
-    /// コモンコントロール。
-    Comctl32,
     /// 古い DirectInput。
     Dinput,
     /// DirectInput 8。
@@ -59,10 +49,6 @@ enum Witness {
     Ole32,
     /// OLE の自動化。
     Oleaut32,
-    /// RichEdit 2.0 以後。
-    Riched20,
-    /// シェル。
-    Shell32,
     /// C の実行時の土台 (初期化が最後のエラーを 0 にする)。
     Ucrtbase,
     /// ウィンドウ。
@@ -80,14 +66,11 @@ impl Witness {
         match self {
             Witness::Advapi32 => "advapi32",
             Witness::Combase => "combase",
-            Witness::Comctl32 => "comctl32",
             Witness::Dinput => "dinput",
             Witness::Dinput8 => "dinput8",
             Witness::Dxgi => "dxgi",
             Witness::Ole32 => "ole32",
             Witness::Oleaut32 => "oleaut32",
-            Witness::Riched20 => "riched20",
-            Witness::Shell32 => "shell32",
             Witness::Ucrtbase => "ucrtbase",
             Witness::User32 => "user32",
             Witness::Winmm => "winmm",
@@ -95,96 +78,43 @@ impl Witness {
     }
 }
 
-impl Witness {
-    /// 名前で読み込んだとき (か、それを使う riched32 を読み込んだとき) だけ有る DLL か。動作と一緒には読み込まれない。
-    ///
-    /// # 契約
-    /// - 後: riched20 だけが真。InitCommonControlsEx の全ての種類の後も無い (guest/richctl.golden の load.riched32 の最後のエラーは 0) @test(sake::guests richctl::the_default_host_matches_windows) @test(sake::guests comboedit::the_default_host_matches_windows)
-    const fn by_name_only(self) -> bool {
-        matches!(self, Witness::Riched20)
-    }
-}
-
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない。sfc も変えない @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
-        Dll::Advapi32
-        | Dll::Appcore
-        | Dll::Avrt
-        | Dll::Hid
-        | Dll::Kernel32
-        | Dll::Psapi
-        | Dll::Rpcrt4
-        | Dll::Sfc
-        | Dll::Usp10
-        | Dll::Version
-        | Dll::Xaudio2_8
-        | Dll::Xinput9_1_0 => Left::Kept,
-        Dll::Combase
-        | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
+        Dll::Advapi32 | Dll::Appcore | Dll::Avrt | Dll::Hid | Dll::Kernel32 | Dll::Psapi | Dll::Usp10 | Dll::Version | Dll::Xaudio2_8 | Dll::Xinput9_1_0 => Left::Kept,
+        Dll::Combase | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
-        Dll::D2d1
-        | Dll::D3d11
-        | Dll::D3d12
-        | Dll::D3d8
-        | Dll::D3d9
-        | Dll::Dinput8
-        | Dll::Dnsapi
-        | Dll::Dsound
-        | Dll::Dxgi
-        | Dll::Mpr
-        | Dll::Msacm32
-        | Dll::Quartz
-        | Dll::Uxtheme
-        | Dll::Windowscodecs
-        | Dll::Winmm
-        | Dll::Xaudio2_9
-        | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
-        Dll::D3dx9
-        | Dll::Msimg32
-        | Dll::X3daudio1_7 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),
+        Dll::D2d1 | Dll::D3d11 | Dll::D3d8 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm | Dll::Xaudio2_9 | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
+        Dll::D3dx9 | Dll::X3daudio1_7 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),
         Dll::Ddraw => Left::Without(Witness::Dxgi, WinError::SUCCESS, None),
-        Dll::Gdi32
-        | Dll::Imm32
-        | Dll::User32
-        | Dll::Xinput1_4 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
+        Dll::Gdi32 | Dll::Imm32 | Dll::User32 | Dll::Xinput1_4 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
         Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
         Dll::Ole32 => Left::Without(Witness::Oleaut32, WinError::MOD_NOT_FOUND, Some(WinError::SUCCESS)),
         Dll::Oleaut32 => Left::Always(WinError::ENVVAR_NOT_FOUND),
-        Dll::Crypt32
-        | Dll::D3dcompiler
-        | Dll::Imagehlp
-        | Dll::Shcore
-        | Dll::Shlwapi
-        | Dll::Winhttp
-        | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
+        Dll::D3dcompiler | Dll::Shcore | Dll::Shlwapi | Dll::Winhttp | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
-        Dll::Opengl32 => Left::Opengl,
-        Dll::Msdmo
-        | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
-        Dll::Comdlg32 => Left::Dialog,
+        Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         // sake の表は互換層だけの関数。
-        Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32 => Left::Unmeasured,
+        Dll::Sake => Left::Unmeasured,
     }
 }
 
-/// 関数を作らない DLL ([`crate::win::kernel32::dynamic::NAMED_DLLS`] と、クラスだけを作る riched20・riched32) `stem` を読み込んだ後の最後のエラーの決まり方。
+/// 関数を作らない DLL ([`crate::win::kernel32::dynamic::NAMED_DLLS`]) `stem` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
 /// - 拒む: 上に無い名前なら `None`
-/// - 後: 808 で測った決まり方。riched32 は riched20 が先に無ければ 0、有れば変えない (guest/richbare.golden・guest/richwiz.golden) @test(sake::guests richwiz::the_default_host_matches_windows) @test(sake::guests loaddx::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(every_named_dll_has_a_rule_and_a_closure)
+/// - 後: 808 で測った決まり方 @test(sake::guests loaddx::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(every_named_dll_has_a_rule_and_a_closure)
 fn named_rule(stem: &str) -> Option<Left> {
     match stem {
-        "ksproxy.ax" | "riched20" => Some(Left::Always(WinError::SUCCESS)),
-        "ksuser" => Some(Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None)),
+        "ksproxy.ax" => Some(Left::Always(WinError::SUCCESS)),
+        "ksuser" | "msdmo" => Some(Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None)),
         "d3dx9_43" => Some(Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None)),
         "olepro32" => Some(Left::Olepro),
-        "riched32" => Some(Left::Without(Witness::Riched20, WinError::SUCCESS, None)),
         _ => None,
     }
 }
@@ -215,16 +145,6 @@ fn answer(left: Left, loaded: impl Fn(Witness) -> Option<bool>) -> Result<Option
             (true, false) => Some(WinError::SUCCESS),
             (true, true) => None,
         }),
-        Left::Opengl => Ok(match (known(Witness::Combase)? || known(Witness::Shell32)?, known(Witness::User32)?) {
-            (false, _) => Some(WinError::FILE_NOT_FOUND),
-            (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
-            (true, true) => None,
-        }),
-        Left::Dialog => Ok(match (known(Witness::Comctl32)?, known(Witness::Combase)?) {
-            (false, _) => Some(WinError::MOD_NOT_FOUND),
-            (true, false) => Some(WinError::FILE_NOT_FOUND),
-            (true, true) => None,
-        }),
         Left::Unmeasured => Err(Kernel32Case::ModuleSetUnmeasured),
     }
 }
@@ -235,32 +155,19 @@ impl Windows {
     /// # 契約
     /// - 拒む: 値を測っていない DLL と、値を分ける DLL が読み込まれているか分からないプロセスは `api` の `Unsupported`
     /// - 後: 書く値、変えないなら `None`。もう読み込まれている DLL は変えない @test(sake::guests loadpairs::the_default_host_matches_windows)。表の無いクラスだけの DLL は 0 @test(sake::guests richedit::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &str, &str) -> Result<Option<WinError>, End>)]
     pub(in crate::win) fn left_by_load(&self, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
-        let present = |stem: &str| self.companion(stem) || self.own.kernel32.loaded_stems().contains(&stem);
+        let present = |stem: &str| self.companion(stem) || self.kernel32.loaded_stems().contains(&stem);
         if present(stem) {
             return Ok(None);
         }
         let Some(rule) = Dll::named(stem).map(rule).or_else(|| named_rule(stem)) else { return Ok(Some(WinError::SUCCESS)) };
         let loaded = |witness: Witness| match present(witness.stem()) {
             true => Some(true),
-            false if self.core.deeds.done(Deed::Unmeasured) && !witness.by_name_only() => None,
+            false if self.core.deeds.done(Deed::Unmeasured) => None,
             false => Some(false),
         };
         answer(rule, loaded).map_err(|case| unsupported(api, case))
-    }
-
-    /// 関数 `api` が動作 `deed` で遅れて DLL を読み込む。答えは、そのうち `stem` の初期化が最後のエラーに書く値。
-    ///
-    /// # 契約
-    /// - 拒む: [`Windows::left_by_load`] の拒むもの
-    /// - 後: `stem` が先に読み込まれていれば `None`、他は [`Windows::left_by_load`] の値。`deed` をしたことになり、次からは `None` @test(sake::guests delaymods::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    #[flux_rs::spec(fn(&mut Self, &str, &str, Deed) -> Result<Option<WinError>, End>)]
-    pub fn load_late(&mut self, api: &'static str, stem: &str, deed: Deed) -> Result<Option<WinError>, End> {
-        let left = self.left_by_load(api, stem)?;
-        self.core.deeds.mark(deed);
-        Ok(left)
     }
 }
 

@@ -2,7 +2,6 @@
 
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake_windows::Run;
 use sake::run::{Options, Program};
 
 /// `program` を既定の設定 (既定の ANSI コードページは 932) で動かし、終了コード `exit` で終われば

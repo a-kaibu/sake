@@ -16,7 +16,7 @@ pub fn jit(profile: TargetProfile, limits: CacheLimits) -> Jit {
 pub fn execute<X: Runner>(program: Program<'_>, behavior: Behavior, options: Options, executor: &mut X) -> (Outcome, Seen) {
     let mut host = FakeHost::new(behavior);
     host.add_file("data.txt", HEADLESS_DATA);
-    let outcome = executor.run_on(&mut host, &mut sake_windows::All::default(), program, options);
+    let outcome = executor.run_on(&mut host, program, options);
     (outcome, host.seen())
 }
 

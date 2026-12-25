@@ -47,6 +47,7 @@ pub struct Driver {
 /// - 後: `count` ミリ秒 (u64 のナノ秒の上限で止まる) @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
+#[flux_rs::spec(fn(u64) -> Duration)]
 const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }

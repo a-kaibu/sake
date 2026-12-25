@@ -16,12 +16,14 @@ impl Guest for Arm64 {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(&Cpu, u64) -> Result<(), Refused>)]
     fn admit(cpu: &Cpu, start: u64) -> Result<(), Refused> {
         if cpu.pc == start { Ok(()) } else { Err(Refused::Elsewhere) }
     }
 
     ///
     /// 篩型で絞らない: 状態の値はどの値でも
+    #[flux_rs::spec(fn(&Cpu, Input) -> Datum<u64>)]
     fn input(cpu: &Cpu, input: Input) -> Datum<u64> {
         input.read(cpu)
     }
@@ -82,6 +84,7 @@ impl Guest for Arm64 {
 
     ///
     /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn<V>(&Cpu, State, &V) -> Result<Cpu, Refused>)]
     fn after<V: Values>(entry: &Cpu, state: State, values: &V) -> Result<Cpu, Refused> {
         let mut cpu = with_values(entry, |input| state.of(input).and_then(|new| match input.kind() {
             Kind::Word => values.word(new).ok().map(Datum::Word),
@@ -93,6 +96,7 @@ impl Guest for Arm64 {
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn(&Cpu) -> u64)]
     fn flags(cpu: &Cpu) -> u64 {
         cpu.nzcv.register()
     }

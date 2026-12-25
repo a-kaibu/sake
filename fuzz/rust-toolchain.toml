@@ -2,5 +2,5 @@
 [toolchain]
 channel = "nightly-2026-11-23"
 profile = "minimal"
-# CI の lint のジョブが clippy で disallowed-types などを確かめる。
+# CI の lint のジョブが clippy で disallowed-types などを確かめる (sake-lint clippy-disallowed)。
 components = ["clippy"]

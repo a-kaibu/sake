@@ -14,7 +14,22 @@
 //!
 //! 表は実機の出力だけから作る。旗が 0x11・0x21 でないか、値が 9 つでないか、値が誤り (`!`) なら、ビルドを失敗させる。
 
-use sake_tablegen::{Lines, unescape};
+use crate::emit::Lines;
+
+/// `\uXXXX` を戻した文字列。
+pub fn unescape(text: &str) -> Result<String, String> {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("\\u") {
+        out.push_str(rest.get(..at).ok_or("切れ目")?);
+        let hex = rest.get(at.saturating_add(2)..at.saturating_add(6)).ok_or_else(|| format!("短い \\u: {text}"))?;
+        let unit = u32::from_str_radix(hex, 16).map_err(|error| format!("{text}: {error}"))?;
+        out.push(char::from_u32(unit).ok_or_else(|| format!("文字でない \\u{hex}"))?);
+        rest = rest.get(at.saturating_add(6)..).ok_or("切れ目")?;
+    }
+    out.push_str(rest);
+    Ok(out)
+}
 
 /// guest/localesex.golden から `NAMED` (列挙の順の地域の名前・種類・値) を作る。
 pub fn generate(golden: &str) -> Result<String, String> {

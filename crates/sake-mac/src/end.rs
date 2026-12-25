@@ -1,7 +1,7 @@
 //! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の障害を一つの値へ潰さない。
 
-use sake_core::end::Broken;
-use sake_core::host::StorageError;
+use sake::end::Broken;
+use sake::host::StorageError;
 use sake_macho::Refusal;
 use sake_process::abort::Abort;
 
@@ -54,18 +54,6 @@ pub enum Case {
     Command,
     /// 標準入力から読む。
     StandardInput,
-    /// 引数で番号を渡す形 (syscall) の、レジスタに入らない六つめの引数。
-    SixthArgument,
-    /// 使えない最初の番地 (page zero) への操作。
-    PageZero,
-    /// 4 GiB より下の番地の対応づけ。
-    LowAddress,
-    /// ファイルと内容を共有する対応づけ。
-    SharedFile,
-    /// ページにコードの署名を付ける権限の旗。
-    Signing,
-    /// 実行ファイルとスタックの、ファイルの決めた上限に依る権限の変更。
-    MaximumProtection,
 }
 
 /// このランタイムの対応範囲に無いもの。ゲストの誤りではない。
@@ -81,8 +69,6 @@ pub enum Unsupported {
     Interrupt(u8),
     /// 動的リンカで始まる実行ファイル。
     Linker,
-    /// スタックの場所に範囲を持つ実行ファイル。
-    StackTaken,
 }
 
 /// 実行の終わり方。
@@ -110,7 +96,8 @@ impl From<Abort> for End {
     }
 }
 
-/// 内部の状態の誤り `what` で実行を止める `End`。
+/// # 契約
+/// - 後: 内部の状態の誤り `what` で実行を止める `End`
 pub(crate) const fn state(what: &'static str) -> End {
     End::Aborted(Abort::Broken(Broken::State(what)))
 }

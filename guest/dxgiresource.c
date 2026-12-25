@@ -17,7 +17,8 @@ typedef struct {
 
 static const WAY WAYS[] = {
     {USAGE_DEFAULT, BIND_SRV, 0, 0}, {USAGE_DEFAULT, BIND_RTV, 0, 0}, {USAGE_DEFAULT, BIND_UAV, 0, 0}, {USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0},
-    {USAGE_DEFAULT, BIND_SRV | BIND_RTV | BIND_UAV, 0, 0}, {USAGE_DEFAULT, 0, 0, 0}, {USAGE_DYNAMIC, BIND_SRV, CPU_WRITE, 0}, {USAGE_STAGING, 0, CPU_READ, 0},
+    {USAGE_DEFAULT, BIND_SRV | BIND_RTV | BIND_UAV, 0, 0}, {USAGE_DEFAULT, 0, 0, 0}, {USAGE_DEFAULT, BIND_SRV, 0, MISC_SHARED},
+    {USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, MISC_SHARED}, {USAGE_DYNAMIC, BIND_SRV, CPU_WRITE, 0}, {USAGE_STAGING, 0, CPU_READ, 0},
     {USAGE_STAGING, 0, CPU_WRITE, 0}, {USAGE_STAGING, 0, CPU_READ | CPU_WRITE, 0}, {USAGE_IMMUTABLE, BIND_SRV, 0, 0},
     {USAGE_DEFAULT, BIND_VB, 0, 0}, {USAGE_DEFAULT, BIND_IB, 0, 0}, {USAGE_DEFAULT, BIND_CB, 0, 0}, {USAGE_DEFAULT, BIND_SO, 0, 0},
     {USAGE_DEFAULT, BIND_VB | BIND_SRV, 0, 0}, {USAGE_DYNAMIC, BIND_VB, CPU_WRITE, 0}, {USAGE_IMMUTABLE, BIND_CB, 0, 0},
@@ -122,7 +123,7 @@ void entry(void) {
     for (k = 0; k < 4; k++) {
         for (i = 0; i < sizeof WAYS / sizeof WAYS[0]; i++) {
             const WAY *way = &WAYS[i];
-            if (k != 0 && way->bind & (BIND_VB | BIND_IB | BIND_CB | BIND_SO)) {
+            if (k == 0 ? way->bind & (BIND_SRV | BIND_UAV | BIND_RTV) && way->misc != 0 : way->bind & (BIND_VB | BIND_IB | BIND_CB | BIND_SO)) {
                 continue;
             }
             usage(k, way, 28);
@@ -168,5 +169,6 @@ void entry(void) {
     put("trim");
     put_value("error", GetLastError());
     done();
+
     ExitProcess(42);
 }

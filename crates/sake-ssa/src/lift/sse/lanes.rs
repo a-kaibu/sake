@@ -24,6 +24,10 @@ pub(super) enum Source {
 
 impl Exec<'_> {
     /// 欄を選んで読む相手 `src` を用意する。メモリなら大きさ `span` を一度に読む (`aligned` なら番地が 16 の倍数でなければ #GP)。
+    ///
+    /// # 契約
+    /// - 後: レジスタなら何も足さず、メモリなら mem_lanes の作用を足し、その欄 (`span` の先は 0) を持つ相手を返す
+    /// - 変える: self.b
     pub(super) fn sse_source(&mut self, src: Xmm, span: Span, aligned: bool) -> Source {
         match src {
             Xmm::Reg(reg) => Source::Xmm(reg),
@@ -39,6 +43,12 @@ impl Exec<'_> {
     }
 
     /// 相手 `from` の 32 ビットの欄 `lane` (下位 2 ビット)。
+    ///
+    /// # 契約
+    /// - 後: XMM なら命令の前の欄の読み出しの作用を足してその値、メモリなら読んである欄の値
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 欄は下位 2 ビットだけを読むのでどの値でも
     #[flux_rs::spec(fn(&mut Self, Source, u8) -> Value)]
     pub(super) fn source_lane(&mut self, from: Source, lane: u8) -> Value {
         match from {
@@ -137,6 +147,13 @@ impl Exec<'_> {
     }
 
     /// 64 ビット (下位・上位の 32 ビット) の 16 ビットの欄を `picks` の順に並べた 64 ビット。
+    ///
+    /// # 契約
+    /// - 前: `picks` は 0 から 3 @caller
+    /// - 後: 16 ビットの欄 i が `pair` の欄 `picks[i]` の 64 ビット
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 欄は下位 2 ビットだけを読むのでどの値でも
     #[flux_rs::spec(fn(&mut Self, [Value; 2], [u8; 4]) -> [Value; 2])]
     fn words_picked(&mut self, pair: [Value; 2], picks: [u8; 4]) -> [Value; 2] {
         let [low, high] = pair;
@@ -150,6 +167,10 @@ impl Exec<'_> {
     }
 
     /// XMM `dst` の四つの欄 (命令の前)。
+    ///
+    /// # 契約
+    /// - 後: 欄 0 から 3 の読み出しの作用を足し、その値を下位から返す
+    /// - 変える: self.b
     #[flux_rs::sig(fn(&mut Self, RegBits) -> [Value; 4])]
     fn whole(&mut self, dst: RegBits) -> [Value; 4] {
         [0, 1, 2, 3].map(|lane| self.xmm_load(dst, lane))
@@ -170,6 +191,12 @@ impl Exec<'_> {
     }
 
     /// 32 ビットの欄の並び `lanes` (下位から) を一つの大きな値として `by` ビットずらした値。外から入るビットは 0。
+    ///
+    /// # 契約
+    /// - 後: `left` なら上へ、でなければ下へ `by` ビットずらした同じ長さの並び
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 量はどの値でも (並びの外は 0)
     #[flux_rs::spec(fn(&mut Self, bool, &[Value], u32) -> Vec<Value>)]
     fn shifted(&mut self, left: bool, lanes: &[Value], by: u32) -> Vec<Value> {
         let zero = self.b.c(0);

@@ -1,6 +1,6 @@
 #include "internal.h"
 
-/* ---- "C" のロケール (setlocale・localeconv)、エラーの文 (strerror) ------- */
+/* ---- "C" のロケール (setlocale・localeconv)、エラーの文 (strerror)、広い文字の列 (wcslen) ------- */
 
 /* msvcrt の分類は LC_ALL (0) から LC_TIME (5) まで。どの分類も "C" のまま変わらない。 */
 #define LC_MAX 5
@@ -8,7 +8,6 @@
 char *setlocale(int category, const char *locale) {
     static char c_locale[] = "C";
     if (category < 0 || category > LC_MAX) {
-        invalid_parameter();
         return NULL;
     }
     if (locale != NULL && strcmp(locale, "C") != 0) {
@@ -63,52 +62,18 @@ static const char *const error_texts[] = {
 
 #define ERROR_TEXTS ((int)(sizeof(error_texts) / sizeof(error_texts[0])))
 
-static const char *error_text(int number) {
-    return error_texts[number < 0 || number >= ERROR_TEXTS - 1 ? ERROR_TEXTS - 1 : number];
-}
-
-/* 文をスレッドごとの一つの緩衝に写して返す (次の呼び出しが同じ緩衝に書く)。緩衝を取れなければ決まった文を返す。 */
+/* 文をスレッドごとの一つの緩衝に写して返す (次の呼び出しが同じ緩衝に書く)。 */
 char *strerror(int number) {
-    ThreadData *data = thread_data();
-    if (data->message == NULL && (data->message = (char *)malloc(MESSAGE_ROOM)) == NULL) {
-        static char no_memory[] = "Visual C++ CRT: Not enough memory to complete call to strerror.";
-        return no_memory;
-    }
-    return strcpy(data->message, error_text(number));
+    char *message = thread_data()->message;
+    int index = number < 0 || number >= ERROR_TEXTS - 1 ? ERROR_TEXTS - 1 : number;
+    strcpy(message, error_texts[index]);
+    return message;
 }
 
-/* 狭い字の文 (ASCII) を、size 単位の text に入るだけ写す。 */
-static void widen_text(WCHAR *text, size_t size, const char *from) {
-    size_t at;
-    for (at = 0; at + 1 < size && from[at] != 0; at++) {
-        text[at] = (unsigned char)from[at];
+size_t wcslen(const unsigned short *text) {
+    const unsigned short *end = text;
+    while (*end != 0) {
+        end++;
     }
-    text[at] = 0;
-}
-
-WCHAR *_wcserror(int number) {
-    ThreadData *data = thread_data();
-    if (data->wide_message == NULL && (data->wide_message = (WCHAR *)malloc(MESSAGE_ROOM * sizeof(WCHAR))) == NULL) {
-        return NULL;
-    }
-    widen_text(data->wide_message, MESSAGE_ROOM, error_text(number));
-    return data->wide_message;
-}
-
-/* 入りきらない文は入るだけを残し、誤りとしない。 */
-int strerror_s(char *text, size_t size, int number) {
-    if (text == NULL || size == 0) {
-        invalid_parameter();
-        return EINVAL;
-    }
-    return strncpy_s(text, size, error_text(number), size - 1);
-}
-
-int _wcserror_s(WCHAR *text, size_t size, int number) {
-    if (text == NULL || size == 0) {
-        invalid_parameter();
-        return EINVAL;
-    }
-    widen_text(text, size, error_text(number));
-    return 0;
+    return (size_t)(end - text);
 }

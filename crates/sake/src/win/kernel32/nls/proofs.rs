@@ -1,10 +1,9 @@
 //! 地域の情報 (GetSystemDefaultLCID の既定の地域 `locale_of`・EnumSystemLocalesA・GetLocaleInfoA) の Kani ハーネス。
-//! Windows 実機との照合は guest/lcdump.c・guest/locales.c の縦断試験。
+//! 対象関数と入力範囲は docs/proofs.tsv。Windows 実機との照合は guest/lcdump.c・guest/locales.c の縦断試験。
 
 use super::locale_of;
 use crate::run::CodePage;
 
-/// 範囲: locale_of の両方のコードページの設定。
 #[kani::proof]
 #[kani::unwind(1)]
 fn default_locale_of_code_page() {

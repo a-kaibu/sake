@@ -3,7 +3,6 @@
 //! 808 で、DLL を一つだけ読み込む新しいプロセスと、動作の一つずつの新しいプロセスの EnumProcessModules を測った
 //! (docs/measured/psapi.md)。幾つも読み込んだプロセスの集まりは、それぞれの集まりの和だった。
 
-use sake_save::Save;
 use std::collections::BTreeSet;
 
 use crate::end::End;
@@ -18,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: &[(&str, &[&str])] = &[
+static CLOSURES: [(&str, &[&str]); 77] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -41,7 +40,6 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("cryptsp", &[]),
     ("d2d1", &["msvcrt"]),
     ("d3d11", &["dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
-    ("d3d12", &["msvcp_win", "ucrtbase"]),
     ("d3d8", &[
         "advapi32", "combase", "crypt32", "d3d8thk", "dwmapi", "dxcore", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4",
         "sechost", "ucrtbase", "user32", "win32u",
@@ -73,7 +71,6 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("gdi32", &["gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("gdiplus", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("hid", &["msvcrt"]),
-    ("imagehlp", &["ucrtbase"]),
     ("imm32", &["gdi32", "gdi32full", "msvcp_win", "ucrtbase", "user32", "win32u"]),
     ("iphlpapi", &["ucrtbase"]),
     ("kernel.appcore", &["msvcrt"]),
@@ -105,7 +102,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
         "user32", "win32u",
     ]),
     ("opengl32", &[
-        "advapi32", "combase", "dxcore", "gdi32", "gdi32full", "glu32", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost",
+        "advapi32", "combase", "crypt32", "dxcore", "gdi32", "gdi32full", "glu32", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost",
         "ucrtbase", "user32", "win32u",
     ]),
     ("psapi", &[]),
@@ -121,7 +118,6 @@ static CLOSURES: &[(&str, &[&str])] = &[
         "advapi32", "gdi32", "gdi32full", "imm32", "msls31", "msvcp_win", "msvcrt", "riched20", "rpcrt4", "sechost", "ucrtbase", "user32",
         "usp10", "win32u",
     ]),
-    ("rpcrt4", &[]),
     ("rsaenh", &[]),
     ("setupapi", &["msvcrt"]),
     ("shcore", &["ucrtbase"]),
@@ -136,7 +132,6 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("uxtheme", &["combase", "gdi32", "gdi32full", "imm32", "msvcp_win", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("version", &["msvcrt"]),
     ("wbemcomn", &["msvcrt"]),
-    ("windowscodecs", &["combase", "rpcrt4", "ucrtbase"]),
     ("winhttp", &["sechost", "ucrtbase"]),
     ("wininet", &["ucrtbase"]),
     ("winmm", &["ucrtbase"]),
@@ -155,7 +150,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
 /// DLL を読み込む動作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub enum Deed {
+pub(in crate::win) enum Deed {
     /// ウィンドウを作った。
     Window,
     /// ウィンドウを見せた。
@@ -216,47 +211,26 @@ pub enum Deed {
     GraphClass,
     /// DirectSoundCreate か DirectSoundCreate8 を呼んだ。
     SoundDevice,
-    /// shlwapi の A の関数で文字列の字を歩いた (guest/delaymods.golden)。
-    CharacterWalk,
-    /// SHCreateMemStream を呼んだ (guest/delaymods.golden)。
-    MemoryStream,
-    /// GetFileTitle を空でない道筋で呼んだ (guest/delaymods.golden)。
-    FileTitle,
-    /// COM のクラスで WIC の工場を作った (プロセスの最後の CoUninitialize が降ろす)。
-    ImagingClass,
-    /// WIC で GIF のデコーダーを作った ([`Deed::ImagingClass`] と一緒に降りる)。
-    ImagingGif,
-    /// WIC で覚え書きの塊を渡した (降りない)。
-    ImagingBlock,
-    /// WIC で XMP の塊を渡したか、CMYK と他の形式の変換ができるかを尋ねた (windowscodecs も降りなくなる)。
-    ImagingExtension,
-    /// WIC で、`/` で始まらない名前を絵の覚え書きに尋ねた (windowscodecs も降りなくなる)。
-    ImagingPhoto,
-    /// WIC で CMYK と他の形式の間を変換した。
-    ImagingInk,
-    /// WIC のビットマップの画素を読んだ。
-    ImagingBitmap,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 41] = [
+    const ALL: [Deed; 31] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
-        Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::ImagingClass, Deed::ImagingGif, Deed::ImagingBlock, Deed::ImagingExtension, Deed::ImagingPhoto, Deed::ImagingInk,
-        Deed::ImagingBitmap, Deed::Unmeasured,
+        Deed::SoundDevice, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x10000000000})]
-    const fn bit(self) -> u64 {
+    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x40000000})]
+    const fn bit(self) -> u32 {
         match self {
             Deed::Window => 1,
             Deed::Show => 2,
@@ -289,23 +263,14 @@ impl Deed {
             Deed::SoundClass => 0x1000_0000,
             Deed::GraphClass => 0x2000_0000,
             Deed::SoundDevice => 0x4000_0000,
-            Deed::CharacterWalk => 0x8000_0000,
-            Deed::MemoryStream => 0x1_0000_0000,
-            Deed::FileTitle => 0x2_0000_0000,
-            Deed::ImagingClass => 0x4_0000_0000,
-            Deed::ImagingGif => 0x8_0000_0000,
-            Deed::ImagingBlock => 0x10_0000_0000,
-            Deed::ImagingExtension => 0x20_0000_0000,
-            Deed::ImagingPhoto => 0x40_0000_0000,
-            Deed::ImagingInk => 0x80_0000_0000,
-            Deed::ImagingBitmap => 0x100_0000_0000,
         }
     }
 
     /// 動作の後に読み込まれている DLL。
     ///
     /// # 契約
-    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
+    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> &[&str])]
     const fn loads(self) -> &'static [&'static str] {
         match self {
             Deed::Window => &["combase", "msctf", "msvcrt", "rpcrt4", "ucrtbase", "uxtheme"],
@@ -361,44 +326,25 @@ impl Deed {
                 "imm32", "kernel.appcore", "mmdevapi", "msdmo", "msvcp_win", "msvcrt", "oleaut32", "powrprof", "resampledmo",
                 "resourcepolicyclient", "rpcrt4", "sechost", "shcore", "ucrtbase", "umpdc", "user32", "win32u", "winmmbase",
             ],
-            Deed::CharacterWalk | Deed::ImagingBitmap => &["gdi32", "gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"],
-            Deed::MemoryStream => &["combase", "rpcrt4", "shcore", "ucrtbase"],
-            Deed::FileTitle => &["ole32", "oleaut32", "propsys", "windows.storage"],
-            Deed::ImagingClass => &["combase", "rpcrt4", "ucrtbase", "windowscodecs"],
-            Deed::ImagingGif | Deed::ImagingBlock => &["combase", "msvcp_win", "oleaut32", "rpcrt4", "ucrtbase"],
-            Deed::ImagingExtension => &["combase", "msvcp_win", "oleaut32", "rpcrt4", "ucrtbase", "windowscodecs", "windowscodecsext"],
-            Deed::ImagingPhoto => &["combase", "msvcp_win", "photometadatahandler", "propsys", "rpcrt4", "shcore", "ucrtbase", "windowscodecs"],
-            Deed::ImagingInk => &[
-                "combase", "icm32", "mscms", "msvcp_win", "msvcrt", "oleaut32", "rpcrt4", "ucrtbase", "windowscodecs", "windowscodecsext",
-            ],
             Deed::Unmeasured => &[],
         }
     }
 }
 
 /// プロセスのした動作。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
-pub struct Deeds(u64);
-
-/// 表の行の、終わりに書いた動作の印 (書かなければ何もしていない)。
-#[macro_export]
-macro_rules! deeds {
-    () => { $crate::win::companions::Deeds::NONE };
-    ($deed:ident) => { $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed) };
-}
-pub use deeds;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Deeds(u32);
 
 impl Deeds {
     /// 何もしていない。
-    pub const NONE: Deeds = Deeds(0);
+    pub(in crate::win) const NONE: Deeds = Deeds(0);
 
     /// 動作 `deed` をしたと覚える。
     ///
     /// # 契約
     /// - 後: `deed` をしたことになり、他は変わらない @kani(companion_deeds)
     /// - 変える: self
-    pub const fn mark(&mut self, deed: Deed) {
+    pub(in crate::win) const fn mark(&mut self, deed: Deed) {
         self.join(Deeds::of(deed));
     }
 
@@ -406,8 +352,7 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: `deed` だけをしたことになる @kani(companion_deeds)
-    #[must_use]
-    pub const fn of(deed: Deed) -> Deeds {
+    pub(in crate::win) const fn of(deed: Deed) -> Deeds {
         Deeds(deed.bit())
     }
 
@@ -431,22 +376,6 @@ impl Deeds {
         }
     }
 
-    /// プロセスの最後の CoUninitialize が、COM のクラスで載せた windowscodecs を降ろすか。降ろすなら、その印を外す。`named` は、windowscodecs が
-    /// 名前か import でも読み込まれているか。
-    ///
-    /// # 契約
-    /// - 後: 工場を作っていて、`named` でなく、windowscodecs に頼る DLL を読み込んでもいないときだけ真で、工場と GIF のデコーダーをしていないことに
-    ///   なる。他は変わらない @kani(companion_codecs) @test(sake::guests wicmods::the_default_host_matches_windows) @test(sake::guests wicthread::the_default_host_matches_windows)
-    /// - 変える: self
-    pub const fn unload_codecs(&mut self, named: bool) -> bool {
-        let held = named || self.done(Deed::ImagingExtension) || self.done(Deed::ImagingPhoto) || self.done(Deed::ImagingInk);
-        let leaves = self.done(Deed::ImagingClass) && !held;
-        if leaves {
-            self.0 &= !(Deed::ImagingClass.bit() | Deed::ImagingGif.bit());
-        }
-        leaves
-    }
-
     /// `others` の動作を全てしたと覚える。
     ///
     /// # 契約
@@ -460,8 +389,7 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: 覚えていれば真 @kani(companion_deeds)
-    #[must_use]
-    pub const fn done(self, deed: Deed) -> bool {
+    const fn done(self, deed: Deed) -> bool {
         self.0 & deed.bit() != 0
     }
 }
@@ -471,12 +399,25 @@ impl Deeds {
 /// # 契約
 /// - 拒む: 測っていない DLL は `None`
 /// - 後: 測った集まり @test(the_closures_are_sorted_and_name_real_modules)
+#[flux_rs::spec(fn(&str) -> Option<&[&str]>)]
 pub(in crate::win) fn closure(stem: &str) -> Option<&'static [&'static str]> {
     let at = CLOSURES.binary_search_by_key(&stem, |(name, _)| *name).ok()?;
     CLOSURES.get(at).map(|(_, loads)| *loads)
 }
 
 impl Windows {
+    /// プロセスのした動作 (初めて見せたことは、見せる段を処理する user32 が覚えている)。
+    ///
+    /// # 契約
+    /// - 後: 核の印と、ウィンドウを見せたことの和 @test(sake::guests procmods::the_default_host_matches_windows)
+    const fn done_deeds(&self) -> Deeds {
+        let mut deeds = self.core.deeds;
+        if self.user32.local.ever_shown {
+            deeds.mark(Deed::Show);
+        }
+        deeds
+    }
+
     /// プロセスに読み込まれている、実行ファイルでない DLL の名前 (".dll" を外した小文字)。
     ///
     /// # 契約
@@ -488,13 +429,13 @@ impl Windows {
             return Err(unsupported(api, Kernel32Case::ModuleSetUnmeasured));
         }
         let mut present = BTreeSet::new();
-        let deeds = self.core.deeds;
+        let deeds = self.done_deeds();
         for deed in Deed::ALL {
             if deeds.done(deed) {
                 present.extend(deed.loads().iter().map(|name| (*name).to_owned()));
             }
         }
-        let asked = self.own.kernel32.loaded_stems();
+        let asked = self.kernel32.loaded_stems();
         for stem in &asked {
             match closure(stem) {
                 Some(loads) => present.extend(loads.iter().map(|name| (*name).to_owned())),
@@ -515,13 +456,13 @@ impl Windows {
     /// # 契約
     /// - 後: 測った集まりのどれかに `stem` があれば真 @test(sake::guests procmods::the_default_host_matches_windows)
     pub(in crate::win) fn companion(&self, stem: &str) -> bool {
-        let deeds = self.core.deeds;
+        let deeds = self.done_deeds();
         for deed in Deed::ALL {
             if deeds.done(deed) && deed.loads().contains(&stem) {
                 return true;
             }
         }
-        for loaded in self.own.kernel32.loaded_stems() {
+        for loaded in self.kernel32.loaded_stems() {
             if loaded == stem || closure(loaded).is_some_and(|loads| loads.contains(&stem)) {
                 return true;
             }
@@ -535,8 +476,8 @@ impl Windows {
     /// - 後: [`Windows::table_loaded`] か [`Windows::companion`] なら真 @test(sake::guests dwmods::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[must_use]
-    pub fn table_present(&self, stem: &str) -> bool {
+    #[flux_rs::spec(fn(&Self, &str) -> bool)]
+    pub(in crate::win) fn table_present(&self, stem: &str) -> bool {
         self.table_loaded(stem) || self.companion(stem)
     }
 
@@ -570,7 +511,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Vec<u32>, End>)]
-    pub fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
+    pub(in crate::win) fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
         let present = self.present_modules(api)?;
         let mut bases = vec![self.core.image_base];
         for stem in FIRST {
@@ -598,7 +539,7 @@ mod tests {
     #[test]
     fn the_closures_are_sorted_and_name_real_modules() {
         assert!(CLOSURES.windows(2).all(|pair| matches!(pair, [(before, _), (after, _)] if before < after)));
-        for &(name, loads) in CLOSURES {
+        for (name, loads) in CLOSURES {
             assert!(loads.windows(2).all(|pair| matches!(pair, [before, after] if before < after)), "{name}");
             assert_eq!(closure(name), Some(loads));
         }

@@ -10,15 +10,13 @@
 //!   書く UTF-8 の拡張) で渡す。単位の並みへ損なわずに戻る。サロゲートを含まなければ UTF-8 そのものなので、
 //!   [`Wtf8::as_str`] は写さずに `&str` を返す。含めば `None` で、呼ぶ側はその場合を書かなければならない。
 //!
-//! `String::from_utf16`・`from_utf16_lossy`・`char::decode_utf16` は clippy.toml が禁じる。単位を一つずつ `char::from_u32` で
-//! 文字にすることもしない (対のサロゲートが壊れる)。
+//! `String::from_utf16`・`from_utf16_lossy`・`char::decode_utf16` は clippy.toml が禁じ、単位を一つずつ文字にする
+//! `char::from_u32(u32::from(..))` は sake-lint の `guest-text` が禁じる (W 版の関数を足すときに壊れる道を塞ぐ)。
 
-use sake_save::Save;
 use std::fmt;
 
 /// ゲストの UTF-16 の文字列 (終わりの 0 を含めない)。単位はどの値でもよい (対になっていないサロゲートも)。
-#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
-#[save(transparent)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Wide(Vec<u16>);
 
 impl Wide {
@@ -29,6 +27,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
     #[must_use]
+    #[flux_rs::spec(fn(Vec<u16>) -> Wide)]
     pub const fn new(units: Vec<u16>) -> Wide {
         Wide(units)
     }
@@ -40,6 +39,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> &[u16])]
     pub fn units(&self) -> &[u16] {
         &self.0
     }
@@ -51,6 +51,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> Vec<u16>)]
     pub fn into_units(self) -> Vec<u16> {
         self.0
     }
@@ -60,6 +61,7 @@ impl Wide {
     /// # 契約
     /// - 後: 単位が一つも無ければ真 @test(wide_text_round_trips_through_wtf8)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> bool)]
     pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -69,6 +71,7 @@ impl Wide {
     /// # 契約
     /// - 後: 単位の並びを WTF-8 にした名前。[`Wtf8::to_units`] で同じ並びに戻る @test(wide_text_round_trips_through_wtf8)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Wtf8)]
     pub fn to_wtf8(&self) -> Wtf8 {
         Wtf8::from_units(&self.0)
     }
@@ -81,6 +84,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 単位はゲストの値 (ASCII かを見るだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Option<Vec<u8>>)]
     pub fn ascii(&self) -> Option<Vec<u8>> {
         self.0.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect()
     }
@@ -110,6 +114,7 @@ impl CodePoint {
     ///
     /// 篩型で絞らない: 符号点はどの値でも (ASCII かを見るだけ)
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> Option<u8>)]
     pub fn ascii(self) -> Option<u8> {
         match self {
             CodePoint::Char(c) => u8::try_from(c).ok().filter(u8::is_ascii),
@@ -138,8 +143,7 @@ impl CodePoint {
 
 /// WTF-8 のバイトの並び (<https://simonsapin.github.io/wtf-8/>)。対になったサロゲートは 4 バイトの一つの符号点で、
 /// 対になっていないサロゲートだけを 3 バイトで書く (同じ単位の並びはいつも同じバイトになる)。比べる順は符号点の順。
-#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
-#[save(transparent, valid = |name: &Wtf8| wtf8(&name.0))]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Wtf8(Vec<u8>);
 
 /// サロゲートの範囲。
@@ -149,21 +153,6 @@ const HIGH: std::ops::RangeInclusive<u16> = 0xD800..=0xDBFF;
 /// 下位のサロゲートの範囲。
 const LOW: std::ops::RangeInclusive<u16> = 0xDC00..=0xDFFF;
 
-/// バイトの並びが WTF-8 か。
-fn wtf8(mut rest: &[u8]) -> bool {
-    let mut after_high = false;
-    while !rest.is_empty() {
-        let Some((code, next)) = decode(rest) else { return false };
-        let unit = u16::try_from(code).ok();
-        if after_high && unit.is_some_and(|unit| LOW.contains(&unit)) {
-            return false;
-        }
-        after_high = unit.is_some_and(|unit| HIGH.contains(&unit));
-        rest = next;
-    }
-    true
-}
-
 impl Wtf8 {
     /// UTF-16 の単位の並びを WTF-8 にする (損なわない)。
     ///
@@ -172,6 +161,7 @@ impl Wtf8 {
     ///
     /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
     #[must_use]
+    #[flux_rs::spec(fn(&[u16]) -> Wtf8)]
     pub fn from_units(units: &[u16]) -> Wtf8 {
         let mut out = Joined { bytes: Vec::with_capacity(units.len()), high: None };
         for &unit in units {
@@ -188,8 +178,20 @@ impl Wtf8 {
     ///
     /// 篩型で絞らない: バイトはどの値でも (確かめるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(Vec<u8>) -> Option<Wtf8>)]
     pub fn from_bytes(bytes: Vec<u8>) -> Option<Wtf8> {
-        if wtf8(&bytes) { Some(Wtf8(bytes)) } else { None }
+        let mut rest = bytes.as_slice();
+        let mut after_high = false;
+        while !rest.is_empty() {
+            let (code, next) = decode(rest)?;
+            let unit = u16::try_from(code).ok();
+            if after_high && unit.is_some_and(|unit| LOW.contains(&unit)) {
+                return None;
+            }
+            after_high = unit.is_some_and(|unit| HIGH.contains(&unit));
+            rest = next;
+        }
+        Some(Wtf8(bytes))
     }
 
     /// バイトの並び。
@@ -199,6 +201,7 @@ impl Wtf8 {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
@@ -209,6 +212,7 @@ impl Wtf8 {
     /// - 拒む: 対になっていないサロゲートを含めば `None`
     /// - 後: 同じバイトの文字列 @test(names_without_lone_surrogates_are_strings)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Option<&str>)]
     pub fn as_str(&self) -> Option<&str> {
         std::str::from_utf8(&self.0).ok()
     }
@@ -218,6 +222,7 @@ impl Wtf8 {
     /// # 契約
     /// - 後: バイトが一つも無ければ真 @test(wide_text_round_trips_through_wtf8)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> bool)]
     pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -229,6 +234,7 @@ impl Wtf8 {
     ///
     /// 篩型で絞らない: 並びはどの長さでも (読み分けるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Vec<CodePoint>)]
     pub fn code_points(&self) -> Vec<CodePoint> {
         let mut codes = Vec::with_capacity(self.0.len());
         let mut rest = self.0.as_slice();
@@ -247,6 +253,7 @@ impl Wtf8 {
     ///
     /// 篩型で絞らない: 並びはどの長さでも (写して足すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self, fn(u16) -> u16) -> Wtf8)]
     pub fn map_units(&self, map: fn(u16) -> u16) -> Wtf8 {
         let mut out = Joined { bytes: Vec::with_capacity(self.0.len()), high: None };
         let mut rest = self.0.as_slice();
@@ -272,6 +279,7 @@ impl Wtf8 {
     ///
     /// 篩型で絞らない: 並びはどの長さでも (読み替えるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Vec<u16>)]
     pub fn to_units(&self) -> Vec<u16> {
         let mut units = Vec::with_capacity(self.0.len());
         let mut rest = self.0.as_slice();
@@ -287,6 +295,7 @@ impl Wtf8 {
     /// # 契約
     /// - 後: [`Wtf8::to_units`] の並びの文字列 @test(wide_text_round_trips_through_wtf8)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Wide)]
     pub fn to_wide(&self) -> Wide {
         Wide(self.to_units())
     }
@@ -357,6 +366,7 @@ impl Joined {
     /// - 後: 書いたバイトの名前 @test(wide_text_round_trips_through_wtf8)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Self) -> Wtf8)]
     fn finish(mut self) -> Wtf8 {
         if let Some(high) = self.high {
             push_code(&mut self.bytes, u32::from(high));
@@ -372,6 +382,7 @@ impl Joined {
 /// - 後: 先頭の符号点 (スカラー値か対になっていないサロゲート) と残り @test(code_points_follow_the_units)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<(CodePoint, &[u8])>)]
 fn next_code(bytes: &[u8]) -> Option<(CodePoint, &[u8])> {
     let (code, rest) = decode(bytes)?;
     // 並びは作ったときに WTF-8 と確かめてあるので、0x10FFFF 以下でスカラー値でなければサロゲート (u16 に入る)。
@@ -389,6 +400,7 @@ fn next_code(bytes: &[u8]) -> Option<(CodePoint, &[u8])> {
 /// - 後: 組の表す補助面の符号点 (0x10000..=0x10FFFF) @test(wide_text_round_trips_through_wtf8)
 ///
 /// 篩型で絞らない: 範囲は呼ぶ側が確かめる (外れても桁を落とした値で、壊れない)
+#[flux_rs::spec(fn(u16, u16) -> u32)]
 fn pair(high: u16, low: u16) -> u32 {
     let high = u32::from(high).wrapping_sub(0xD800);
     let low = u32::from(low).wrapping_sub(0xDC00);
@@ -424,6 +436,7 @@ fn push_code(bytes: &mut Vec<u8>, code: u32) {
 /// - 後: 先頭の符号点と残り @test(only_wtf8_bytes_are_names)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<(u32, &[u8])>)]
 fn decode(bytes: &[u8]) -> Option<(u32, &[u8])> {
     let (&first, rest) = bytes.split_first()?;
     let (len, initial, low) = match first {
@@ -451,6 +464,7 @@ fn decode(bytes: &[u8]) -> Option<(u32, &[u8])> {
 ///
 /// 篩型で絞らない: 値はどの u32 でも (範囲を見るだけ)
 #[must_use]
+#[flux_rs::spec(fn(u32) -> bool)]
 pub fn is_surrogate(code: u32) -> bool {
     SURROGATES.contains(&code)
 }

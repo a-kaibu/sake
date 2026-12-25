@@ -173,6 +173,9 @@ const fn change(op: Change) -> Instruction<'static> {
 }
 
 /// 最下位の浮動小数点の欄を取り出す命令。
+///
+/// # 契約
+/// - 後: 欄 0 の f32 か f64 を積む命令
 const fn lowest(size: Size) -> Instruction<'static> {
     match size {
         Size::Single => Instruction::F32x4ExtractLane(0),
@@ -330,6 +333,13 @@ impl<M: Target> Writer<'_, M> {
     }
 
     /// 二つの 128 ビットの値を順に積む。
+    ///
+    /// # 契約
+    /// - 前: 値は計算してある @caller
+    /// - 後: v128 を二つ積む命令を足す
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, [V128; 2]) -> ())]
     fn vectors(&mut self, [V128(a), V128(b)]: [V128; 2]) {
         self.value(a);

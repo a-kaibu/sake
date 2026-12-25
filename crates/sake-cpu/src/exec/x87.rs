@@ -39,12 +39,19 @@ struct Raised {
 }
 
 impl Raised {
-    /// 例外の並びに `raised` の例外を足す (C1 は変えない)。
+    /// # 契約
+    /// - 後: 例外の並びに `raised` の例外を足す (C1 は変えない)
+    /// - 変える: self.flags
     const fn add(&mut self, raised: Exceptions) {
         self.flags |= raised.bits();
     }
 
     /// ST(i) を読む。空きなら下位桁あふれで `None`。
+    ///
+    /// # 契約
+    /// - 拒む: ST(`i`) が空きなら `None` (下位桁あふれ: 無効な演算と SF を足し、C1 = 0)
+    /// - 後: ST(`i`) の値。空きでなければ何も足さない
+    /// - 変える: self.c1, self.flags
     fn st(&mut self, fpu: &Fpu, i: RegBits) -> Option<F80> {
         let value = fpu.st(i);
         if value.is_none() {
@@ -65,6 +72,10 @@ impl Raised {
     }
 
     /// 丸めた結果の例外と C1 を足し、値を返す。
+    ///
+    /// # 契約
+    /// - 後: 丸めた結果の値。その例外を足し、C1 を切り上げたかにする。小さすぎる・大きすぎる結果で下位桁あふれ・上位桁あふれを隠していなければ、指数をずらした値と、その丸めの不正確・切り上げ (小さすぎれば厳密でも下位桁あふれ)
+    /// - 変える: self.c1, self.flags
     fn rounded(&mut self, rounded: Rounded) -> F80 {
         if let Some(wrapped) = unmasked::wrapped(rounded, self.control) {
             self.add(wrapped.raised);
@@ -84,6 +95,7 @@ impl Raised {
 /// - 後: 定数 `constant` の (指数、0 へ向けて丸めた 64 ビットの仮数、最も近い値への丸めで切り上げるか) @test(x87_instructions_match_the_real_cpu)
 ///
 /// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(Constant) -> (u16, u64, bool))]
 const fn constant(constant: Constant) -> (u16, u64, bool) {
     match constant {
         Constant::One => (0x3FFF, 1 << 63, false),
@@ -155,6 +167,9 @@ fn operand_exceptions(exceptions: Exceptions, op: Option<Arith>, a: F80, b: F80)
 }
 
 /// 整数の幅のバイト数。
+///
+/// # 契約
+/// - 後: 整数の幅 `integer` のバイト数 (2・4・8) @flux
 #[flux_rs::spec(fn(Integer[@i]) -> usize[if i == Integer::I16 { 2 } else if i == Integer::I32 { 4 } else { 8 }])]
 const fn int_bytes(integer: Integer) -> usize {
     match integer {
@@ -184,6 +199,10 @@ const fn holds(cond: MoveIf, flags: Flags) -> bool {
 
 impl<B: Bus> Ctx<'_, B> {
     /// この命令が書く x87 の状態 (初めて触れるときに、命令の前の状態から写す)。
+    ///
+    /// # 契約
+    /// - 後: この命令が書く x87 の状態。初めて触れるときは命令の前の状態の写し
+    /// - 変える: self.fpu
     fn fpu(&mut self) -> &mut Fpu {
         let old = self.old;
         self.fpu.get_or_insert(old.fpu)
@@ -216,6 +235,12 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// 相手を読み、80 ビットの値にする。ST(i) が空きなら下位桁あふれ (`raised` に足す) で `None`。メモリの
     /// 値の変換で起きた例外 (SNaN の IE、非正規化数の DE) は返すだけで、足すのは呼び出し側。
+    ///
+    /// # 契約
+    /// - 拒む: メモリを読めなければ `Fault`
+    /// - 後: 相手 `src` の 80 ビットの値 (ST(i) が空きなら `None` で下位桁あふれを `raised` に足す) と、メモリの値の変換で起きた例外 (足すのは呼び出し側)
+    /// - 変える: raised.c1, raised.flags, self.bus
+    /// - 失敗: 変えうる raised.c1, raised.flags, self.bus — 読む前の ST(i) の下位桁あふれと Bus の失敗の理由。step は誤りのとき写しを捨てる
     fn load_operand(&mut self, src: Operand, raised: &mut Raised) -> Result<(Option<F80>, Exceptions), Exit> {
         let converted = |loaded: Rounded| (Some(loaded.value), loaded.raised);
         Ok(match src {

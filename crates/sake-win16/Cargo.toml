@@ -10,7 +10,6 @@ description = "16 ビットの Windows の実行ファイル (NE) の読み取�
 # 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。
 [dependencies]
 flux-rs.workspace = true
-sake-save.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

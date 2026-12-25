@@ -19,7 +19,6 @@ use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -55,6 +54,7 @@ pub(super) enum Fit {
 /// - 後: `size <= units` なら `WideShort(bytes + 1)`、`size < bytes` なら `AnsiShort(bytes)`、他は `Written(bytes)` @kani(expand_fit_rule) @test(sake::guests expandenv_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけで、足すのは checked_add)
+#[flux_rs::spec(fn(u32, u32, u32) -> Option<Fit>)]
 pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
     if size <= units {
         return match bytes.checked_add(1) {
@@ -72,6 +72,7 @@ pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
 /// - 後: 書いた変数の `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Environment, &[u8]) -> Result<Vec<u8>, Kernel32Case>)]
 pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u8>, Kernel32Case> {
     let mut out = Vec::with_capacity(source.len());
     let mut rest = source;
@@ -115,6 +116,7 @@ pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u
 /// - 後: 既定の ANSI コードページ `code_page` で UTF-16 にした単位の数と、それを ANSI に戻したバイト @test(sake::guests expandenv_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (変換するだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Option<(usize, Vec<u8>)>)]
 fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
     let units = wide(text, code_page)?;
     let back = ansi(&units, code_page)?;
@@ -129,13 +131,13 @@ fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
-fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (Va, Va, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
-    if (dest.get() == 0) != (size.0 == 0) {
+    if (dest == 0) != (size == 0) {
         return Err(unsupported(API, Kernel32Case::ExpandUnmeasuredDestination));
     }
-    let source = match read_text(ctx, source.get())? {
+    let source = match read_text(ctx, source)? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
@@ -145,11 +147,11 @@ fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
     let units = u32::try_from(units).ok().and_then(|units| units.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
     let bytes = u32::try_from(back.len()).ok().and_then(|bytes| bytes.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
     let process = ctx.process();
-    let (answer, written): (u32, &[u8]) = match fit(units, bytes, size.0).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))? {
+    let (answer, written): (u32, &[u8]) = match fit(units, bytes, size).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))? {
         Fit::Written(answer) => (answer, &back),
         Fit::AnsiShort(answer) | Fit::WideShort(answer) => (answer, &[]),
     };
-    if size.0 != 0 && let Err(reply) = abi::write_c_string(process, ctx.env(), dest, written).or_raise(at)? {
+    if size != 0 && let Err(reply) = abi::write_c_string(process, ctx.env(), Va::new(dest), written).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(answer))

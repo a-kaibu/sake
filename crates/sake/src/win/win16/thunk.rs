@@ -39,6 +39,7 @@ impl Param {
     /// - 後: 積まれるバイト数 @test(sake::win16gui a_window_procedure_sees_narrow_messages)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(Self) -> usize)]
     pub(super) const fn len(self) -> usize {
         match self {
             Param::Byte | Param::Word | Param::Int | Param::Handle | Param::Instance => 2,
@@ -64,6 +65,7 @@ pub(super) enum Outcome {
 /// - 後: 下位 16 ビットの符号を広げた値 @test(sake::win16gui a_window_procedure_sees_narrow_messages)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) fn signed(value: u32) -> u32 {
     let [low, high, _, _] = value.to_le_bytes();
     layout::signed(u16::from_le_bytes([low, high]))

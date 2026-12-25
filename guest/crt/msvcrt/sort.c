@@ -1,6 +1,6 @@
 #include "internal.h"
 
-/* ---- 並べ替えと二分探索 --------------------------------------------------------------------- */
+/* ---- 並べ替え ------------------------------------------------------------------------------ */
 
 /* Windows の msvcrt の qsort と同じ手順 (比べる関数を呼ぶ順と回数、等しい要素の並びが同じになる):
  * 8 個以下の範囲は最大を末尾へ移す選択で並べ、それより長い範囲は先頭・中央・末尾の三つを並べて
@@ -37,15 +37,6 @@ static void short_sort(char *lo, char *hi, size_t width, Compare compare) {
     }
 }
 
-/* 並べる物が無いか。引数の誤りはここで知らせる。 */
-static int nothing_to_sort(const void *base, size_t count, size_t width, Compare compare) {
-    if ((base == NULL && count != 0) || width == 0 || compare == NULL) {
-        invalid_parameter();
-        return 1;
-    }
-    return count < 2;
-}
-
 void qsort(void *base, size_t count, size_t width, Compare compare) {
     char *lo;
     char *hi;
@@ -56,7 +47,7 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
     char *lo_stack[STACK_SIZE];
     char *hi_stack[STACK_SIZE];
     int top = 0;
-    if (nothing_to_sort(base, count, width, compare)) {
+    if (base == NULL || count < 2 || width == 0 || compare == NULL) {
         return;
     }
     lo = (char *)base;
@@ -140,30 +131,4 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
         lo = lo_stack[top];
         hi = hi_stack[top];
     }
-}
-
-/* Windows の msvcrt の bsearch と同じ手順 (比べる要素の順と、等しい要素が並ぶときに見つける位置が同じになる): 残りが偶数なら
- * 前寄りの中央を見る。要素が無くても、比べる関数と幅は確かめる。 */
-void *bsearch(const void *key, const void *base, size_t count, size_t width, Compare compare) {
-    const char *lo = (const char *)base;
-    if ((base == NULL && count != 0) || width == 0 || compare == NULL) {
-        invalid_parameter();
-        return NULL;
-    }
-    while (count != 0) {
-        size_t half = count / 2;
-        size_t before = count % 2 != 0 ? half : half - 1;
-        const char *middle = lo + before * width;
-        int order = compare(key, middle);
-        if (order == 0) {
-            return (void *)middle;
-        }
-        if (order < 0) {
-            count = before;
-        } else {
-            lo = middle + width;
-            count = half;
-        }
-    }
-    return NULL;
 }

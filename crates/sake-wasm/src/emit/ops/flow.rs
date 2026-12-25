@@ -40,6 +40,9 @@ pub(super) fn pop(e: &mut Emit, eip: u32, dst: Place) {
 }
 
 /// PUSHAD・POPAD (`narrow` なら PUSHA・POPA) の、受け渡しの領域での一つのレジスタの幅。
+///
+/// # 契約
+/// - 後: `narrow` なら 2 バイト、そうでなければ 4 バイト @flux
 #[flux_rs::spec(fn(narrow: bool) -> u32[if narrow { 2 } else { 4 }])]
 const fn slot_bytes(narrow: bool) -> u32 {
     if narrow { 2 } else { 4 }

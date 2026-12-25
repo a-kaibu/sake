@@ -3,7 +3,6 @@
 
 use super::current_pseudo;
 
-/// 範囲: CloseHandle が何もしない疑似ハンドルは 0xFFFFFFFF と 0xFFFFFFFE だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn close_pseudo_handles() {

@@ -20,6 +20,7 @@ use crate::win::{Env, Windows, state};
 /// - 後: セレクターの刻み (`__AHSHIFT`・`__AHINCR`) と CPU の旗 (`__WINFLAGS`) @test(sake::win16 the_global_heap_hands_out_selectors)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&str, &str) -> Option<u16>)]
 pub(super) fn constant(module: &str, name: &str) -> Option<u16> {
     match (module, name) {
         ("KERNEL", "__AHSHIFT") => Some(3),
@@ -38,6 +39,12 @@ macro_rules! own {
 }
 
 /// 引数の幅だけを変えて kernel32 の `to` を呼ぶ行。
+///
+/// # 契約
+/// - 後: 引数の幅だけを変えて kernel32 の `to` を呼ぶ行
+///
+/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&str, &[Param], &str) -> Api16)]
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str) -> Api16 {
     Api16 { module: "KERNEL", name, params, call: Call::Thunk { dll: Kernel32, name: to, answer: Outcome::Plain } }
 }
@@ -65,7 +72,7 @@ static KERNEL: &[Api16] = &[
     own!("LSTRCPY", &[Long, Long], lstrcpy),
     own!("LSTRLEN", &[Long], lstrlen),
     own!("INITTASK", &[], init_task),
-    own!("DOS3CALL", &[], |win, _, call| dos(win, call.thread)),
+    own!("DOS3CALL", &[], |win, env, call| dos(win, env, call.thread)),
     thunk("GETPRIVATEPROFILESTRING", &[Far, Far, Far, Far, Word, Far], "GetPrivateProfileStringA"),
 ];
 
@@ -76,6 +83,7 @@ static KERNEL: &[Api16] = &[
 /// - 後: その関数の行 @test(sake::win16 what_is_not_listed_is_named)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&str, &str) -> Option<&Api16>)]
 pub(super) fn find(module: &str, name: &str) -> Option<&'static Api16> {
     [KERNEL, super::user::USER, super::gdi::GDI].into_iter().flatten().find(|api| api.module == module && api.name == name)
 }
@@ -86,6 +94,7 @@ pub(super) fn find(module: &str, name: &str) -> Option<&'static Api16> {
 /// - 後: 実行ファイルの名前の後の、空白から始まる 126 バイトまで @test(sake::win16 a_task_starts_with_its_registers)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<u8>)]
 pub(super) fn arguments(command: &[u8]) -> Vec<u8> {
     let (body, end, skipped) = command.strip_prefix(b"\"").map_or((command, b' ', 0), |quoted| (quoted, b'"', 1));
     let rest = body.iter().position(|byte| *byte == end).and_then(|at| body.get(at.saturating_add(skipped)..)).unwrap_or(&[]);
@@ -170,15 +179,16 @@ fn lstrcpy(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply1
 /// 終了コードでプロセスを終える。
 ///
 /// # 契約
-/// - 拒む: 引数の数が違えば `End`
-/// - 後: 終了コードで終える答え @test(sake::win16 a_task_starts_with_its_registers)
-/// - 変える: なし
+/// - 拒む: 引数の数が違うか、読み書きできない番地か、kome の失敗なら `End`
+/// - 後: 終了コードでプロセスを終える @test(sake::win16 a_task_starts_with_its_registers)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 途中で止まる
 ///
 /// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
-fn fatal_exit(_: &mut Windows, _: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+fn fatal_exit(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let code = call.only()?;
-    Ok(Reply16::End(code))
+    Ok(Reply16::Other(win.end_thread(env, call.thread, code)?))
 }
 
 /// 動かせる塊 (`LMEM_MOVEABLE`・`GMEM_MOVEABLE`)
@@ -212,6 +222,7 @@ fn near(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, at: u16, bytes: 
 /// - 後: 同じ値 @test(sake::win16 the_local_heap_keeps_its_bytes)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(u32) -> Result<u16, End>)]
 fn half(value: u32) -> Result<u16, End> {
     u16::try_from(value).map_err(|_| state("16 ビットの引数"))
 }
@@ -474,15 +485,18 @@ fn lstrlen(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply1
 /// # 契約
 /// - 拒む: 扱わない機能と kome の失敗なら `End`
 /// - 後: AH = 25h と 35h は割り込みの番地の表、30h は版 5.0、4Ch は終了 @test(sake::win16 a_task_starts_with_its_registers) @test(sake::win16 what_is_not_listed_is_named)
-/// - 変える: win
-/// - 失敗: 変えうる win — 途中で止まる
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 途中で止まる
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&mut Windows, ThreadId) -> Result<Reply16, End>)]
-pub(super) fn dos(win: &mut Windows, thread: ThreadId) -> Result<Reply16, End> {
+#[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId) -> Result<Reply16, End>)]
+pub(super) fn dos(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply16, End> {
     let ax = win.task(thread)?.cpu.cpu.reg(Reg::Eax) & 0xFFFF;
     match ax >> 8 {
-        0x4C => Ok(Reply16::End(ax & 0xFF)),
+        0x4C => {
+            let reply = win.end_thread(env, thread, ax & 0xFF)?;
+            Ok(Reply16::Other(reply))
+        }
         // 割り込みの番地を取る。番地は ES:BX。
         0x35 => {
             let [vector, ..] = ax.to_le_bytes();

@@ -5,6 +5,10 @@ use crate::alu::Update;
 
 impl<W: World> Run<'_, W> {
     /// 特権の要る命令を許すか。
+    ///
+    /// # 契約
+    /// - 拒む: 利用者のコードなら #GP(0)
+    /// - 後: なし
     fn privileged(&self) -> Result<(), Stop> {
         match self.world.mode() {
             Mode::Real => Ok(()),
@@ -13,6 +17,12 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 口の番号。
+    ///
+    /// # 契約
+    /// - 後: 即値か、DX の値
+    ///
+    /// 篩型で絞らない: 口の番号は 16 ビットの全ての値
+    #[flux_rs::spec(fn(&Self, Port) -> u16)]
     const fn port(&self, port: Port) -> u16 {
         match port {
             Port::Imm(port) => u16::from_le_bytes([port, 0]),
@@ -21,6 +31,12 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 口から読む。
+    ///
+    /// # 契約
+    /// - 後: 口 `port` の値
+    /// - 変える: self.world
+    ///
+    /// 篩型で絞らない: 口の値はビットの並びで、添字には使わない
     #[flux_rs::spec(fn(&mut Self, Port, Width) -> u32)]
     fn input(&mut self, port: Port, width: Width) -> u32 {
         let port = self.port(port);
@@ -28,6 +44,12 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 口へ書く。
+    ///
+    /// # 契約
+    /// - 後: 口 `port` へ `value` を渡した
+    /// - 変える: self.world
+    ///
+    /// 篩型で絞らない: 口の値はビットの並びで、添字には使わない
     #[flux_rs::spec(fn(&mut Self, Port, Width, u32))]
     fn output(&mut self, port: Port, width: Width, value: u32) {
         let port = self.port(port);
@@ -35,6 +57,12 @@ impl<W: World> Run<'_, W> {
     }
 
     /// BOUND。
+    ///
+    /// # 契約
+    /// - 拒む: 範囲を読めなければその理由、`index` が符号つきで範囲の外なら #BR
+    /// - 後: なし
+    /// - 変える: self.world
+    /// - 失敗: 変えうる self.world — Bus の実装は失敗の理由を控えてよい
     fn bound(&mut self, width: Width, index: RegRef, mem: MemRef) -> Result<(), Stop> {
         let segment = self.segment;
         let at = offset_of(&self.old.cpu.regs, mem);
@@ -46,23 +74,45 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 比べた結果 (`a` − `b`) のフラグを写しに書く。
+    ///
+    /// # 契約
+    /// - 後: 状態フラグが幅 `width` の `a` − `b` のもの
+    /// - 変える: self.regs
+    ///
+    /// 篩型で絞らない: 値はビットの並びで、添字には使わない
     #[flux_rs::spec(fn(&mut Self, Width, u32, u32))]
     const fn compared(&mut self, width: Width, a: u32, b: u32) {
         self.regs.flags = alu::sub(width, a, b, false).1.apply(self.regs.flags);
     }
 
     /// 同じ命令をもう一度行う。
+    ///
+    /// # 契約
+    /// - 後: EIP が命令の先頭
+    /// - 変える: self.regs
     const fn rewind(&mut self) {
         self.regs.eip = self.old.cpu.regs.eip;
     }
 
     /// レジスタの写しを書く。
+    ///
+    /// # 契約
+    /// - 後: `at` の部分が `value` の下位
+    /// - 変える: self.regs
+    ///
+    /// 篩型で絞らない: 値はビットの並びで、添字には使わない
     #[flux_rs::spec(fn(&mut Self, RegRef, u32))]
     const fn put(&mut self, at: RegRef, value: u32) {
         self.regs.set_part(at, value);
     }
 
     /// 10 進の補正の結果を写しに書く。
+    ///
+    /// # 契約
+    /// - 後: AX が `value`、フラグが `update` のもので、定まらないフラグを覚えた
+    /// - 変える: self.regs, self.undefined
+    ///
+    /// 篩型で絞らない: 値はビットの並びで、添字には使わない
     #[flux_rs::spec(fn(&mut Self, u32, Update))]
     const fn adjusted(&mut self, value: u32, update: Update) {
         self.regs.set_part(RegRef::accumulator(Width::W16), value);
@@ -71,12 +121,25 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 割り込みの許可 (IF) を書く。
+    ///
+    /// # 契約
+    /// - 後: IF が `value` の同じビット
+    /// - 変える: self.regs
+    ///
+    /// 篩型で絞らない: 読むのは一つのビットだけ
     #[flux_rs::spec(fn(&mut Self, u32))]
     const fn allow_interrupts(&mut self, value: u32) {
         self.regs.flags = self.regs.flags.with(Flags::IF, value);
     }
 
     /// 命令 `op` の作用を写しに書く。
+    ///
+    /// # 契約
+    /// - 前: `self.regs` と `self.segments` は命令の前の写しで、EIP は次の命令 @caller
+    /// - 拒む: 例外・メモリの失敗
+    /// - 後: 命令の作用を写しとメモリに書き、命令を終えた後にすること
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中の写しと、失敗の前に積んだ分。step は写しを捨てる
     pub(super) fn execute(&mut self, op: SegOp) -> Result<After, Stop> {
         match op {
             // 平らな命令は step が平らな実行器で動かす。
@@ -242,6 +305,12 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 文字列命令の一回ぶん。
+    ///
+    /// # 契約
+    /// - 拒む: 上限・権利の違反か、メモリの失敗
+    /// - 後: 値を移す・比べる・積み、SI・DI を進め、繰り返しなら CX を減らし、続けるなら EIP を命令の先頭へ戻した
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中の写し。step は写しを捨てる
     fn string(&mut self, op: StrOp, width: Width, rep: Rep, addr: AddrSize) -> Result<(), Stop> {
         let acc = RegRef::accumulator(width);
         self.each(rep != Rep::None, addr, |run, pointers| {
@@ -280,6 +349,12 @@ impl<W: World> Run<'_, W> {
     }
 
     /// 繰り返しの一回ぶん: `once` が一回の作用をして、続けてよいかを返す。
+    ///
+    /// # 契約
+    /// - 拒む: `once` の失敗
+    /// - 後: 繰り返しで CX が 0 なら何もしない。そうでなければ `once` をし、繰り返しなら CX を減らし、CX が残って続けてよければ EIP を命令の先頭へ戻した
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中の写し。step は写しを捨てる
     fn each(&mut self, repeated: bool, addr: AddrSize, once: impl FnOnce(&mut Self, Pointers) -> Result<bool, Stop>) -> Result<(), Stop> {
         let counter = addr.reg(Reg::Ecx);
         let count = self.old.cpu.part(counter);
@@ -306,6 +381,10 @@ struct Pointers {
 
 impl Pointers {
     /// `reg` を DF の向きへ幅 `width` だけ進める。
+    ///
+    /// # 契約
+    /// - 後: `reg` の番地の幅の部分が、DF = 0 なら幅だけ増え、1 なら減った (番地の幅で回る)
+    /// - 変える: run.regs
     fn advance<W>(self, run: &mut Run<'_, W>, reg: Reg, width: Width) {
         let step = if run.old.cpu.flags.any(Flags::DF) { width.bytes().wrapping_neg() } else { width.bytes() };
         let at = self.addr.reg(reg);
@@ -314,6 +393,9 @@ impl Pointers {
 }
 
 /// SS を書いた命令なら、次の命令まで割り込みを待たせる。
+///
+/// # 契約
+/// - 後: `reg` が SS なら `Held`、他は `Next`
 const fn held(reg: SegReg) -> After {
     match reg {
         SegReg::Ss => After::Held,

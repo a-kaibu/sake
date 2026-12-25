@@ -2,8 +2,7 @@
  * 書体の家族の列挙 (gdi32 の EnumFontFamiliesA)。体験版 f5b8 (Crowd) は EnumFontFamiliesA(DC, NULL, 呼び戻し, 0) で、
  * ラスタでもデバイスでもない、名前が @・$・& で始まらない書体の名前を集める。
  *
- * - 名前 NULL (家族ごとに一つ)、名前 "Arial" (その家族の全ての形)、無い名前、体験版 c02c の Inno Setup が書体の有無を
- *   確かめる "ＭＳ Ｐゴシック"・"Microsoft Sans Serif" とラスタの "MS Sans Serif"、途中で 0 を返して止める、0 と 1 の他の答え、
+ * - 名前 NULL (家族ごとに一つ)、名前 "Arial" (その家族の全ての形)、無い名前、途中で 0 を返して止める、0 と 1 の他の答え、
  *   メモリ DC と画面の DC の違い。呼び戻しが受ける ENUMLOGFONTA (LOGFONTA の名前の前の欄と名前・全体の名前・形の名前)、
  *   TEXTMETRICA の欄、TrueType なら NEWTEXTMETRICA の残り、FontType、lParam を書き、関数の答えと最後のエラーと呼んだ数を書く。
  * - 初めの行は GetACP。
@@ -200,9 +199,6 @@ static void enumerate(const char *name, HANDLE dc, const char *family, int stop,
     put("\r\n");
 }
 
-/* "ＭＳ Ｐゴシック" (CP932) */
-static const char PGOTHIC[] = "\x82\x6C\x82\x72 \x82\x6F\x83\x53\x83\x56\x83\x62\x83\x4E";
-
 void entry(void) {
     HANDLE memory;
     HDC screen;
@@ -219,10 +215,6 @@ void entry(void) {
     enumerate("arial", memory, "Arial", -1, 0);
     enumerate("upper", memory, "ARIAL", -1, 1);
     enumerate("missing", memory, "No Such Font", -1, 0);
-    enumerate("pgothic", memory, PGOTHIC, -1, 0);
-    enumerate("microsoft", memory, "Microsoft Sans Serif", -1, 0);
-    enumerate("raster", memory, "MS Sans Serif", -1, 0);
-    enumerate("screen.pgothic", screen, PGOTHIC, -1, 1);
     enumerate("stop.first", memory, NULL, 1, 1);
     enumerate("stop.third", memory, NULL, 3, 1);
     enumerate("screen.all", screen, NULL, -1, 1);

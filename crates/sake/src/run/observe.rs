@@ -4,8 +4,6 @@
 //! どの関数も [`Executor::METERED`] が偽の実行器では何もしない (定数なので、計測しない実行では
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
-use crate::win::leaf::Leaves;
-use sake_num::Clamped;
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -80,23 +78,24 @@ const fn input_kind(event: &InputEvent) -> InputKind {
 /// 出力の出来事と、その仮想の時刻。音楽を鳴らし始めたこと、流れを閉じたこと、大きさは出来事にしない。
 ///
 /// # 契約
-/// - 拒む: 音楽を鳴らし始めたか、音の流れの速さを変えたか閉じたか、大きさを変えた出力か HTML の部品の変化なら `None`
+/// - 拒む: 音楽を鳴らし始めたか、音の流れを閉じたか、大きさを変えた出力なら `None`
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&Output, u64) -> Option<(u64, Event)>)]
 fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
     match output {
         Output::Frame(frame) => Some((frame.at.nanos(), Event::Frame { window: frame.window, width: frame.width, height: frame.height })),
         Output::Sound(Sound::Open { stream, format }) => {
-            let bytes_per_second = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.sample.bytes()));
+            let bytes_per_second = format.rate.saturating_mul(u32::from(format.channels)).saturating_mul(u32::from(format.bits / 8));
             Some((now_ns, Event::SoundOpen { stream: stream.0, rate: format.rate, bytes_per_second }))
         }
-        Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::clamped(bytes.len()) })),
-        Output::Sound(Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. }) | Output::Page(_) => None,
+        Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::try_from(bytes.len()).unwrap_or(u32::MAX) })),
+        Output::Sound(Sound::Music { .. } | Sound::Close { .. } | Sound::Volume { .. }) => None,
     }
 }
 
-impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
+impl<H: Host, X: Executor> Runtime<H, X> {
     /// 仮想の時刻 `at_ns` の出来事 `event` を計測器へ伝える。
     ///
     /// # 契約
@@ -154,8 +153,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             return;
         }
         let now_ns = self.kernel.now().nanos();
-        let starved = win.sound_starved(&mut self.lent_env().1);
-        for (stream, count) in starved {
+        for (stream, count) in win.sound_starved() {
             let seen = self.observed.starved.insert(stream, count).unwrap_or(0);
             for _ in seen..count {
                 self.observed.starved_total = self.observed.starved_total.saturating_add(1);
@@ -168,7 +166,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         self.observed.next_gauge_ns = now_ns.saturating_add(GAUGE_EVERY_NS);
         let census = self.kernel.census();
         let counts = self.executor.counts().unwrap_or_default();
-        let wide = |count: usize| u64::clamped(count);
+        let wide = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
         let gauges = Gauges::default()
             .with(Gauge::Handles, wide(win.open_handles()))
             .with(Gauge::Threads, u64::from(census.threads()))
@@ -285,7 +283,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         }
         let called = if let End::Unsupported(Unsupported::Import { module, symbol }) = end { Some((module.as_str(), symbol.as_str())) } else { None };
         let counts = self.executor.counts();
-        let (steps, peak) = (self.state.steps, self.backings.peak_bytes());
+        let (steps, peak) = (self.steps, self.backings.peak_bytes());
         let Some(meter) = self.executor.meter() else { return };
         for (module, symbol) in win.missing_imports() {
             meter.missing(&module, &symbol, called == Some((module.as_str(), symbol.as_str())));

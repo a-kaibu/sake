@@ -1,0 +1,7 @@
+arrive launcher
+click 320 105
+arrive notice-first still=9000
+click 400 300
+arrive notice-second
+click 400 300
+arrive title still=9000 within=120000

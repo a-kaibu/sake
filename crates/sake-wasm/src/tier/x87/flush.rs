@@ -41,7 +41,8 @@ pub(in crate::tier) struct State {
 }
 
 impl State {
-    /// 周の入口の状態で、新しい局所変数を最初から使う。
+    /// # 契約
+    /// - 後: 周の入口の状態で、新しい局所変数を最初から使う
     pub(in crate::tier) const fn new(plan: Plan, locals: Locals) -> State {
         State { plan, locals, track: Track::START, checked: false, arith_checked: false, single_checked: false, pe_checked: false, next_value: locals.value_first, next_rc: locals.rc_first, singles: Vec::new() }
     }
@@ -55,13 +56,23 @@ impl State {
 #[must_use = "値を書いた欄は x87_mark_written で印を合わせる"]
 struct Written(u8);
 
-/// 状態の記憶の `offset` への揃え `align` の即値。
+/// # 契約
+/// - 後: 状態の記憶の `offset` への揃え `align` の即値
+///
+/// 篩型で絞らない: 位置と揃えはどの値でも (Wasm の命令の引数を作るだけ)
+#[flux_rs::spec(fn(u32, u32) -> wasm_encoder::MemArg)]
 fn state(offset: u32, align: u32) -> wasm_encoder::MemArg {
     at(offset, align)
 }
 
 impl Tier<'_> {
     /// 相対の欄 `slot` の物理的なレジスタの、x87 の部分の初めからの位置 ((入口の TOP + slot) mod 8 × 16) を積む。
+    ///
+    /// # 契約
+    /// - 後: 位置を積む命令を足す
+    /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn x87_reg_at(&mut self, slot: u32) {
         self.op(Instruction::LocalGet(self.x87.locals.top));
@@ -74,6 +85,12 @@ impl Tier<'_> {
     }
 
     /// 相対のビット `mask` を物理的な並びへ回した値 ((mask × 257) << TOP >> 8、下位 8 ビット) を積む。
+    ///
+    /// # 契約
+    /// - 後: 物理的な並びのビット (下位 8 ビット) を積む命令を足す
+    /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u8) -> ())]
     fn x87_rotated(&mut self, mask: u8) {
         self.konst(u32::from(mask).saturating_mul(257));
@@ -217,6 +234,10 @@ impl Tier<'_> {
     }
 
     /// 制御語から、精度 `size` で計算するブロックの arith_ok と single_ok を作る (pe は置いてある)。
+    ///
+    /// # 契約
+    /// - 後: arith_ok = pe かつ (cw & 0xF00) が倍精度なら 0x200、単精度なら 0、single_ok = pe かつ (cw & 0xC00) = 0 を置く命令を足す
+    /// - 変える: self.code
     pub(in crate::tier) fn x87_modes(&mut self, size: Size) {
         let l = self.x87.locals;
         let precision = match size {
@@ -236,6 +257,13 @@ impl Tier<'_> {
     }
 
     /// 相対の欄 `slot` の倍精度のビットを home へ読む。
+    ///
+    /// # 契約
+    /// - 前: 倍精度の形なら、欄が倍精度で置いてあるかを ok が確かめる (置いてなければ値は使わずに抜ける) @caller
+    /// - 後: 倍精度の形なら物理的なレジスタの初めの 8 バイトを f64 として、80 ビットの形なら x87_load_extended の値を home へ置く命令を足す
+    /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> ())]
     fn x87_load_slot(&mut self, slot: u32, home: u32) {
         self.x87_reg_at(slot);
@@ -248,6 +276,13 @@ impl Tier<'_> {
 
     /// 値の局所変数 `value` を相対の欄 `slot` の物理的なレジスタへその形で書き、書いた欄を `written` に足す
     /// ([`abi::X87_F64`] のビットは [`Tier::x87_mark_written`] が合わせる)。
+    ///
+    /// # 契約
+    /// - 前: 倍精度の形なら value は 0 か倍精度の正規化数 @caller
+    /// - 後: 物理的なレジスタの初めの 8 バイトへ value のビットを (80 ビットの形なら続く 2 バイトへ符号と指数も) 書く命令を足し、written に slot を足して返す
+    /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Written) -> Written)]
     fn x87_store_slot(&mut self, slot: u32, value: u32, written: Written) -> Written {
         self.x87_reg_at(slot);
@@ -325,6 +360,12 @@ impl Tier<'_> {
     }
 
     /// 欄 `written` の物理的なレジスタを、書いた形 (倍精度か 80 ビット) で置いたことにする。
+    ///
+    /// # 契約
+    /// - 後: written が空でなければ [`abi::X87_F64`] に written を物理的な並びへ回したビットを、倍精度の形なら足し、80 ビットの形なら除く命令を足す
+    /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 欄の印はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Written) -> ())]
     fn x87_mark_written(&mut self, written: Written) {
         let Written(mask) = written;
@@ -369,6 +410,10 @@ impl Tier<'_> {
     }
 
     /// 分かっていること `track` の位置の x87 の状態を記憶へ書く。
+    ///
+    /// # 契約
+    /// - 後: x87_flush の書くもの (track の位置) を書く命令を足す
+    /// - 変える: self.code
     fn x87_write(&mut self, track: Track) {
         let plan = self.x87.plan;
         let l = self.x87.locals;
@@ -457,6 +502,10 @@ impl Tier<'_> {
     }
 
     /// 遅延した C1 の欄 ([`abi::X87_C1`]・A・B) を書く。
+    ///
+    /// # 契約
+    /// - 後: Zero なら番号 0、Lazy なら演算の番号と二つの値のビット、Entry なら周の入口の局所変数を書く命令を足す
+    /// - 変える: self.code
     fn x87_write_c1(&mut self, c1: C1) {
         let l = self.x87.locals;
         self.konst(0);
@@ -487,6 +536,10 @@ impl Tier<'_> {
     }
 
     /// 遅延した C1 の二つ目の値のビット (i64) を積む。
+    ///
+    /// # 契約
+    /// - 後: 値は f64 のビット、RC は 0 から 3、定数はその値を i64 で積む命令を足す
+    /// - 変える: self.code
     fn x87_second(&mut self, b: Second) {
         match b {
             Second::Value(local) => {
@@ -502,6 +555,11 @@ impl Tier<'_> {
     }
 
     /// 次の周へ移る前に、周をまたぐ x87 の値を写す: C1 と FIP を入口の局所変数へ、周の中で書いた欄の値を home へ。
+    ///
+    /// # 契約
+    /// - 前: 周の終わり (plan.loopable) @caller
+    /// - 後: C1 が Zero なら番号 0 にして状態語の C1 を 0 に、Lazy なら番号と値のビット (home を書き換える前の値) を入口の局所変数へ写し、周の中で書いた欄の値を home へ (全て積んでから逆の順に)、FIP を変えたなら入口の局所変数へ写す命令を足す
+    /// - 変える: self.code
     pub(in crate::tier) fn x87_again(&mut self) {
         if !self.x87.plan.any {
             return;
@@ -529,24 +587,21 @@ impl Tier<'_> {
                 self.op(Instruction::LocalSet(l.c1_b));
             }
         }
-        let extended = self.x87.plan.form.extended();
+        let mut targets = Vec::new();
         for (value, home) in track.value.into_iter().zip(l.home) {
             if let Some(value) = value
                 && value != home
             {
                 self.op(Instruction::LocalGet(value));
-                if extended {
+                targets.push(home);
+                if self.x87.plan.form.extended() {
                     self.op(Instruction::LocalGet(l.exponent(value)));
+                    targets.push(l.exponent(home));
                 }
             }
         }
-        for (value, home) in track.value.into_iter().zip(l.home).rev() {
-            if value.is_some_and(|value| value != home) {
-                if extended {
-                    self.op(Instruction::LocalSet(l.exponent(home)));
-                }
-                self.op(Instruction::LocalSet(home));
-            }
+        for home in targets.into_iter().rev() {
+            self.op(Instruction::LocalSet(home));
         }
         if let Some(ip) = track.ip {
             self.konst(ip);
@@ -555,6 +610,12 @@ impl Tier<'_> {
     }
 
     /// 周の中の最初の x87 の作用の前で、入口の確かめが成り立たなければ命令の前の状態で抜ける。
+    ///
+    /// # 契約
+    /// - 後: 周の中で最初なら ok が 0 のとき `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32) -> ())]
     pub(in crate::tier) fn x87_enter(&mut self, before: Option<Step>, step: u32) {
         if self.x87.checked {

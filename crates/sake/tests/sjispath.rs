@@ -18,14 +18,13 @@ mod sjispath {
     use sake::win::kernel32::codepage::cp932::{Invalid, decode};
     use sake::host::HostPath;
     use sake::win::kernel32::fullpath::full_name;
-    use sake::win::kernel32::names::NamePage;
     use sake::win::kernel32::path::{PathError, encode_units, resolve};
     use sake::text::Wtf8;
     use sake_testkit::{SJISPATH, SJISPATH_EXIT, SJISPATH_GOLDEN};
 
     /// 完全な名前のバイトと、最後の部分の位置。
-    fn whole(name: &[u8], page: NamePage, current: &HostPath) -> Result<Option<(Vec<u8>, Option<usize>)>, PathError> {
-        Ok(full_name(name, page, current)?.map(|full| (full.bytes, full.part)))
+    fn whole(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Option<(Vec<u8>, Option<usize>)>, PathError> {
+        Ok(full_name(name, code_page, current)?.map(|full| (full.bytes, full.part)))
     }
 
     #[test]
@@ -36,7 +35,7 @@ mod sjispath {
     /// 日本語版 Windows 実機で測った名前の読み方。
     #[test]
     fn shift_jis_names_decode_like_windows() {
-        let parts = |name: &[u8]| resolve(name, NamePage::ansi(CodePage::Japanese), &HostPath::new(Vec::new())).map(|path| path.parts().iter().map(|part| part.as_str().map(str::to_owned)).collect::<Vec<_>>());
+        let parts = |name: &[u8]| resolve(name, CodePage::Japanese, &HostPath::new(Vec::new())).map(|path| path.parts().iter().map(|part| part.as_str().map(str::to_owned)).collect::<Vec<_>>());
         // ソフト\表.txt: 2 バイト目の 0x5C (ソ 83 5C・表 95 5C) は区切りでない。
         assert_eq!(parts(b"\x83\x5c\x83\x74\x83\x67\\\x95\x5c.txt"), Ok(vec![Some("ソフト".to_owned()), Some("表.txt".to_owned())]));
         // 終わりの先頭のバイトだけの文字は捨てる。
@@ -46,8 +45,8 @@ mod sjispath {
         assert_eq!(parts(b"\x81\x7f.txt"), parts(b"\x81\x45.txt"));
         assert_eq!(parts(b"\x95\x20x.txt"), parts(b"\x81\x45x.txt"));
         // 完全な名前。
-        assert_eq!(whole(b"\x83\x5c\x83\x74\x83\x67\\..\\\x95\x5c.txt", NamePage::ansi(CodePage::Japanese), &HostPath::new(Vec::new())), Ok(Some((b"C:\\\x95\x5c.txt".to_vec(), Some(3)))));
-        assert_eq!(whole(b"\x83\x5c\x83\x74\x83\x67\\", NamePage::ansi(CodePage::Japanese), &HostPath::new(Vec::new())), Ok(Some((b"C:\\\x83\x5c\x83\x74\x83\x67\\".to_vec(), None))));
+        assert_eq!(whole(b"\x83\x5c\x83\x74\x83\x67\\..\\\x95\x5c.txt", CodePage::Japanese, &HostPath::new(Vec::new())), Ok(Some((b"C:\\\x95\x5c.txt".to_vec(), Some(3)))));
+        assert_eq!(whole(b"\x83\x5c\x83\x74\x83\x67\\", CodePage::Japanese, &HostPath::new(Vec::new())), Ok(Some((b"C:\\\x83\x5c\x83\x74\x83\x67\\".to_vec(), None))));
     }
 
     /// 1252 の名前は MultiByteToWideChar(1252, 0) と WideCharToMultiByte(1252, 0) の表のそのままの対応 (guest/exename の
@@ -55,12 +54,12 @@ mod sjispath {
     #[test]
     fn western_names_follow_the_1252_table() {
         let root = HostPath::new(Vec::new());
-        let parts = |name: &[u8]| resolve(name, NamePage::ansi(CodePage::Western), &root).map(|path| path.parts().iter().map(|part| part.as_str().map(str::to_owned)).collect::<Vec<_>>());
+        let parts = |name: &[u8]| resolve(name, CodePage::Western, &root).map(|path| path.parts().iter().map(|part| part.as_str().map(str::to_owned)).collect::<Vec<_>>());
         assert_eq!(parts(b"na\xefve_\xe9.exe"), Ok(vec![Some("naïve_é.exe".to_owned())]));
         // 0x80 から 0x9F は表の文字 (0x95 は •)、0x5C は区切り。
         assert_eq!(parts(b"\x80\x95\\x.txt"), Ok(vec![Some("€•".to_owned()), Some("x.txt".to_owned())]));
-        assert_eq!(whole(b"na\xefve_\xe9.exe", NamePage::ansi(CodePage::Western), &root), Ok(Some((b"C:\\na\xefve_\xe9.exe".to_vec(), Some(3)))));
-        assert_eq!(whole(b"\x80\x95", NamePage::ansi(CodePage::Western), &root), Ok(Some((b"C:\\\x80\x95".to_vec(), Some(3)))));
+        assert_eq!(whole(b"na\xefve_\xe9.exe", CodePage::Western, &root), Ok(Some((b"C:\\na\xefve_\xe9.exe".to_vec(), Some(3)))));
+        assert_eq!(whole(b"\x80\x95", CodePage::Western, &root), Ok(Some((b"C:\\\x80\x95".to_vec(), Some(3)))));
         assert!(matches!(encode_units(&[0x100], CodePage::Western), Err(PathError::Unsupported(_))));
         assert_eq!(encode_units(&"naïve_é".encode_utf16().collect::<Vec<u16>>(), CodePage::Western), Ok(b"na\xefve_\xe9".to_vec()));
         // 対になっていないサロゲートはどのコードページにも無い。
@@ -85,7 +84,7 @@ mod sjispath {
         /// 文字の列の、区切りを除いた (`.` と `..` を畳む前の) 部分の一つ一つになる。
         #[test]
         fn any_shift_jis_name_is_plain_parts_or_refused(name in proptest::collection::vec(any::<u8>(), 1..24)) {
-            if let Ok(path) = resolve(&name, NamePage::ansi(CodePage::Japanese), &HostPath::new(Vec::new())) {
+            if let Ok(path) = resolve(&name, CodePage::Japanese, &HostPath::new(Vec::new())) {
                 let units = decode(&name, Invalid::Replace).unwrap_or_default();
                 for part in path.parts() {
                     let part = part.to_units();

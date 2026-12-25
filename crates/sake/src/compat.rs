@@ -1,7 +1,8 @@
 //! 作品ごとの互換設定: 対象 (実行ファイルの SHA-256)、回避策の設定、理由、条件、検証結果。
 //!
 //! 互換層とカーネルは作品を知らない。回避策は [`Options`] の値を変えるだけで、実行の途中で作品の
-//! 名前や実行ファイルを見て分岐しない (製品のコードに実行ファイルの名前を書けば sake-lint の no-titles が拒む)。
+//! 名前や実行ファイルを見て分岐しない (sake-lint の compat-titles が、製品のコードに作品の名前・
+//! 実行ファイルの名前・対象の SHA-256 が現れないことを確かめる)。
 //!
 //! 形は TOML の一部 (コメント、`[target]`、`[[workaround]]`、`キー = "文字列"`):
 //!
@@ -66,6 +67,12 @@ impl Setting {
     }
 
     /// 実行の設定へ当てる。
+    ///
+    /// # 契約
+    /// - 後: 実行の設定のその欄を設定の値にする
+    /// - 変える: options.speakers
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(Self, &mut Options))]
     const fn apply(self, options: &mut Options) {
         match self {
@@ -130,6 +137,10 @@ struct Fields {
 }
 
 /// `"..."` の中身 (`\"` と `\\` だけを戻す)。
+///
+/// # 契約
+/// - 拒む: `"` で囲まれていない、中に裸の `"` がある、または `\"` と `\\` の他の `\` があれば `None`
+/// - 後: `"..."` の中身 (`\"` と `\\` を戻す)
 fn string(text: &str) -> Option<String> {
     let inner = text.strip_prefix('"')?.strip_suffix('"')?;
     let mut out = String::new();
@@ -148,6 +159,9 @@ fn string(text: &str) -> Option<String> {
 }
 
 /// 文字列を形の `"..."` にする。
+///
+/// # 契約
+/// - 後: `"` と `\` の前に `\` を置いて `"` で囲んだ形 (`string` で戻る)
 fn quote(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
@@ -160,7 +174,12 @@ fn quote(text: &str) -> String {
     out
 }
 
-/// 32 バイトの値。
+/// # 契約
+/// - 拒む: 小文字の 16 進の 64 文字でなければ `None`
+/// - 後: 32 バイトの値
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&str) -> Option<[u8; 32]>)]
 fn hex(text: &str) -> Option<[u8; 32]> {
     let bytes = text.as_bytes();
     if bytes.len() != 64 || !bytes.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b)) {
@@ -174,7 +193,10 @@ fn hex(text: &str) -> Option<[u8; 32]> {
 }
 
 impl Fields {
-    /// 回避策。
+    /// # 契約
+    /// - 拒む: 欄が足りない、または知らない設定か値なら、その行と理由
+    /// - 後: 回避策
+    /// - 失敗: 何も変えない
     fn finish(self) -> Result<Workaround, CompatError> {
         let missing = CompatError { line: self.line, reason: "回避策に setting・value・reason・condition・verified の全てが要る" };
         let (Some(setting), Some(value), Some(reason), Some(condition), Some(verified)) = (self.setting, self.value, self.reason, self.condition, self.verified) else {
@@ -298,6 +320,7 @@ impl Profile {
     /// - 失敗: 何も変えない @test(other_executables_are_not_targets)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &[u8], Options) -> Result<Options, NotTarget>)]
     pub fn apply(&self, exe: &[u8], options: Options) -> Result<Options, NotTarget> {
         if Sha256::digest(exe).as_slice() != self.sha256 {
             return Err(NotTarget);

@@ -21,7 +21,6 @@ mod deadlines {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, Outcome};
     use sake_testkit::{DEADLINES, HEADLESS, HEADLESS_DATA};
-    use sake_windows::Run;
 
     /// 一度に処理する期限の数を `batch` にして `exe` を動かした結果と標準出力。
     fn ran(exe: &[u8], behavior: Behavior, batch: u32) -> (Outcome, Vec<u8>) {

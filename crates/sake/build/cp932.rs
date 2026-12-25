@@ -378,6 +378,25 @@ fn source(table: &Table) -> Result<String, String> {
     Ok(out)
 }
 
+/// 変換できる符号 (1 バイトか、先頭のバイト × 256 + 続きのバイト) と、その UTF-16。
+pub fn decoded(golden: &str) -> Result<BTreeMap<u16, u16>, String> {
+    let table = read(golden)?;
+    let mut out = BTreeMap::new();
+    for (byte, single) in (0..=u8::MAX).zip(table.single) {
+        if let Single::Char(unit) = single {
+            out.insert(u16::from(byte), unit);
+        }
+    }
+    for (lead, row) in &table.pairs {
+        for (trail, pair) in (0..=u8::MAX).zip(row) {
+            if let Pair::Char(unit) = pair {
+                out.insert(u16::from_be_bytes([*lead, trail]), *unit);
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// guest/cp932.golden の内容から、表の Rust の文を作る。
 pub fn generate(golden: &str) -> Result<String, String> {
     source(&read(golden)?)
@@ -409,7 +428,7 @@ pub fn pages(golden: &str) -> Result<String, String> {
     let mut out = String::from("// guest/cp932.golden から crates/sake/build/cp932.rs が作った表。手で書き換えない。\n\n");
     let fail = |error: std::fmt::Error| error.to_string();
     let cpinfo = golden.lines().find_map(|line| line.strip_prefix("cpinfo=1 ")).ok_or("cpinfo=1 の行が無い")?;
-    writeln!(out, "/// GetCPInfo(932) の CPINFO。\npub static CP932_INFO: PageInfo = {};\n", page_info(cpinfo)?).map_err(fail)?;
+    writeln!(out, "/// GetCPInfo(932) の CPINFO。\npub(crate) static CP932_INFO: PageInfo = {};\n", page_info(cpinfo)?).map_err(fail)?;
     let mut rows = Vec::new();
     for line in golden.lines() {
         let Some(rest) = line.strip_prefix("api.page.") else { continue };

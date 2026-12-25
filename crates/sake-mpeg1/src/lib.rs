@@ -15,11 +15,11 @@ mod motion;
 mod system;
 mod video;
 
-pub use self::audio::{Audio, Channels, FRAME_SAMPLES, Header, sound_end};
+pub use self::audio::{Audio, Channels, FRAME_SAMPLES, Header};
 pub use self::block::ZIGZAG;
 pub use self::frame::{Frame, Size};
-pub use self::system::{Declared, Elementary, Payload, Splitter, Streams, Ticks};
-pub use self::video::{Picture, Rate, Sequence, Video, last_shown};
+pub use self::system::{Elementary, Streams, Ticks};
+pub use self::video::{Rate, Sequence, Video};
 
 /// 復号できないストリームの理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -4,7 +4,6 @@ use super::{completed_read_prefix, time_stamp_count};
 use kome::Instant;
 use crate::end::{Broken, End};
 
-/// 範囲: ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
 #[kani::proof]
 #[kani::unwind(1)]
 fn file_read_completion_selects_only_reported_prefix() {

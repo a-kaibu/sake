@@ -8,7 +8,6 @@ fn word(bytes: &[u8; 68], index: usize) -> u32 {
     u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
 }
 
-/// 範囲: startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
 #[kani::proof]
 #[kani::unwind(18)]
 fn startup_record_layout() {
@@ -31,7 +30,6 @@ fn startup_record_layout() {
     assert_eq!(STARTUP_INFO_LEN as usize, bytes.len());
 }
 
-/// 範囲: append_wide の 0..2 バイトの前の列と 0..2 単位の UTF-16。位置・LE の並び・終端。
 #[kani::proof]
 #[kani::unwind(4)]
 fn wide_append_layout() {
@@ -42,7 +40,7 @@ fn wide_append_layout() {
     let count: usize = kani::any();
     kani::assume(count <= 2);
     let mut text = before[..kept].to_vec();
-    let Ok(at) = append_wide(&mut text, units.into_iter().take(count)) else { panic!("短い列は 32 ビットに収まる") };
+    let Ok(at) = append_wide(&mut text, &units[..count]) else { panic!("短い列は 32 ビットに収まる") };
     // 足す前の長さを返し、元の列は変えず、各単位を LE で並べて 0 の単位で終える。
     assert_eq!(at as usize, kept);
     assert_eq!(text.len(), kept + count * 2 + 2);

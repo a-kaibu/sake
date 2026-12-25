@@ -14,23 +14,6 @@ pub struct Regression {
     pub bias: i32,
 }
 
-impl Regression {
-    /// この振る舞いのホスト。
-    pub const fn behavior(&self) -> sake_host_fake::Behavior {
-        sake_host_fake::Behavior {
-            latency: kome::Duration::from_nanos(self.latency),
-            timing: self.timing,
-            chunk: None,
-            fail: None,
-            cancel: self.cancel,
-            duplicate: self.duplicate,
-            step_cost: kome::Duration::from_nanos(self.step_cost),
-            halt_after: None,
-            wall: sake::host::WallClock { utc: self.utc, bias: self.bias },
-        }
-    }
-}
-
 /// かつて落ちた振る舞い (それぞれのゲストの試験の proptest-regressions から写した)。
 pub const REGRESSIONS: [Regression; 17] = [
     Regression { guest: "capture", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 980, utc: 119_014_471_550_000_000, bias: 555 },

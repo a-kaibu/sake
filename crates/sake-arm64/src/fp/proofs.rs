@@ -5,7 +5,6 @@ use crate::state::Size;
 
 const NEAREST: Env = Env { control: Control::START, status: Status::CLEAR };
 
-/// 範囲: 全ての倍精度の値の組 (NaN も)。
 #[kani::proof]
 #[kani::unwind(4)]
 fn float_comparisons_agree_with_ieee() {
@@ -15,7 +14,6 @@ fn float_comparisons_agree_with_ieee() {
     assert!(compare(Precision::Double, a, b, false, &mut env) == expected);
 }
 
-/// 範囲: 全ての単精度の値から倍精度へ。
 #[kani::proof]
 #[kani::unwind(4)]
 fn float_widening_agrees_with_ieee() {
@@ -26,7 +24,6 @@ fn float_widening_agrees_with_ieee() {
     assert!(if host.is_nan() { f64::from_bits(found).is_nan() } else { found == host.to_bits() });
 }
 
-/// 範囲: 全ての倍精度の値から単精度へ、最も近い偶数への丸め。
 #[kani::proof]
 #[kani::unwind(4)]
 fn float_narrowing_agrees_with_ieee() {
@@ -57,7 +54,6 @@ fn sums_agree(cancels: bool) {
     assert!(found == u64::from(host));
 }
 
-/// 範囲: 符号が同じで、一つ目の大きさが二つ目以上の、全ての単精度の値の組。NaN を除く。最も近い偶数への丸め。
 #[kani::proof]
 #[kani::unwind(4)]
 #[kani::solver(kissat)]
@@ -65,7 +61,6 @@ fn float_sums_of_one_sign_agree_with_ieee() {
     sums_agree(false);
 }
 
-/// 範囲: 符号が違い、一つ目の大きさが二つ目以上の、全ての単精度の値の組。NaN と、無限大どうしを除く。最も近い偶数への丸め。
 #[kani::proof]
 #[kani::unwind(4)]
 #[kani::solver(kissat)]
@@ -73,7 +68,6 @@ fn float_sums_that_cancel_agree_with_ieee() {
     sums_agree(true);
 }
 
-/// 範囲: 全ての倍精度の値の、0 の向きの整数への丸め。
 #[kani::proof]
 #[kani::unwind(4)]
 fn float_rounding_to_integers_agrees_with_ieee() {
@@ -84,7 +78,6 @@ fn float_rounding_to_integers_agrees_with_ieee() {
     assert!(if host.is_nan() { f64::from_bits(found).is_nan() } else { found == host.to_bits() });
 }
 
-/// 範囲: 全ての 64 ビットの整数から、符号つきは倍精度へ、符号なしは単精度へ。
 #[kani::proof]
 #[kani::unwind(4)]
 fn floats_from_integers_agree_with_ieee() {
@@ -95,7 +88,6 @@ fn floats_from_integers_agree_with_ieee() {
     assert!(from_fixed(Precision::Single, value, fixed(false), &mut env) == u64::from((value as f32).to_bits()));
 }
 
-/// 範囲: 全ての単精度の値の組。NaN と、0 と無限大の組を除く。最も近い偶数への丸め。
 #[kani::proof]
 #[kani::unwind(4)]
 #[kani::solver(kissat)]

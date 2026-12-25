@@ -6,7 +6,6 @@ mod volume {
     use sake::run::Options;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{WAVEINFO, WAVEINFO_GOLDEN};
-    use sake_windows::Run;
 
     /// golden の行の `name=0x…` の値。
     fn field(line: &str, name: &str) -> Option<u32> {
@@ -30,7 +29,7 @@ mod volume {
             .iter()
             .filter_map(|sound| match sound {
                 Sound::Volume { left, right } => Some(u32::from(*left) | u32::from(*right) << 16),
-                Sound::Open { .. } | Sound::Play { .. } | Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } => None,
+                Sound::Open { .. } | Sound::Play { .. } | Sound::Music { .. } | Sound::Close { .. } => None,
             })
             .collect();
         assert!(heard.len() > 20);

@@ -1,9 +1,0 @@
-clsrich: start
-load.riched20=0x00000001
-system STATIC found=0x00000001 error=0x0000007e style=0x00004088
-own STATIC found=0x00000001 error=0x000004d2 style=0x00004088
-system LISTBOX found=0x00000001 error=0x00000583 style=0x00004088
-system LISTBOX found=0x00000001 error=0x000004d2 style=0x00004088
-own RichEdit20A found=0x00000001 error=0x000004d2 style=0x00004088
-system BUTTON found=0x00000001 error=0x00000583 style=0x0000408b
-clsrich: end

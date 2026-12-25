@@ -206,6 +206,7 @@ impl Chunk {
     ///
     /// 篩型で絞らない: 並びの長さは種類 (Eight・Sixteen) が決める。長さと種類の対応は構造体の篩型が要り、絞るものがない
     #[must_use]
+    #[flux_rs::spec(fn(&Chunk) -> &[Value])]
     pub const fn lanes(&self) -> &[Value] {
         match self {
             Chunk::Eight(lanes) => lanes,

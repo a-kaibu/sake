@@ -1,4 +1,4 @@
-//! 待つスレッドの列の Kani ハーネス。
+//! 待つスレッドの列の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
 
 use super::woken_count;
 

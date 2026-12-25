@@ -6,7 +6,7 @@
  * which を放した後も書くか RELEASES(which)、終わりの行 ENDING を決めてから読み込む。exe・ntdll・kernel32・kernelbase・psapi (このゲストが取り込む) は NAMES に書かず、count にだけ
  * 数える。段ごとに自分をもう一つ起こす。子は物を作り (released の行なら Release と finish もして)、NAMES の一つが読み込まれているかを
  * 終了コードにする。count は、読み込まれている DLL の全ての数 (実機でも走らせるたびに有ったり無かったりする apphelp は数えない)。
- * made は作る関数の答え。MASKED を決めて読み込めば、NAMES の 31 個ずつをまとめて、読み込まれている印の並びを終了コードにする (物の種類が多いゲスト)。
+ * made は作る関数の答え。
  */
 
 typedef struct {
@@ -42,19 +42,9 @@ static void child(char which, char stage, char asked) {
         ((REFFN)(*(void ***)object)[2])(object);
         finish();
     }
-#ifdef MASKED
-    if (asked != '@') {
-        DWORD i, first = (DWORD)(asked - 'A') * MASKED, set = 0;
-        for (i = 0; i < MASKED && first + i < COUNT_OF(NAMES); i++) {
-            set |= (DWORD)(GetModuleHandleA(NAMES[first + i]) != NULL) << i;
-        }
-        ExitProcess(set);
-    }
-#else
     if (asked != '@') {
         ExitProcess(GetModuleHandleA(NAMES[asked - 'A']) != NULL);
     }
-#endif
     EnumProcessModules(GetCurrentProcess(), modules, sizeof modules, &needed);
     ExitProcess(needed / 4u - (GetModuleHandleA("apphelp.dll") != NULL));
 }
@@ -87,30 +77,15 @@ static DWORD run(char which, char stage, char asked) {
 
 static void modules_of(DWORD which, char stage, const char *name) {
     DWORD i;
-#ifdef MASKED
-    DWORD set = 0;
-#endif
     put(LABELS[which]);
     put(name);
     put("=");
-#ifdef MASKED
-    for (i = 0; i < COUNT_OF(NAMES); i++) {
-        if (i % MASKED == 0) {
-            set = run((char)('A' + which), stage, (char)('A' + i / MASKED));
-        }
-        if (set >> i % MASKED & 1) {
-            put(" ");
-            put(NAMES[i]);
-        }
-    }
-#else
     for (i = 0; i < COUNT_OF(NAMES); i++) {
         if (run((char)('A' + which), stage, (char)('A' + i)) != 0) {
             put(" ");
             put(NAMES[i]);
         }
     }
-#endif
     put(" count ");
     put_hex(run((char)('A' + which), stage, '@'));
     put("\r\n");

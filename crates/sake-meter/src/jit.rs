@@ -180,6 +180,7 @@ impl Stats {
     ///
     /// 篩型で絞らない: 名前に添える数は欄の値そのままで、どの値もありうる
     #[must_use]
+    #[flux_rs::spec(fn(&Stats) -> [(&str, u64); 14])]
     pub const fn named(&self) -> [(&'static str, u64); 14] {
         let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, links, deduped, fallbacks } = *self;
         [

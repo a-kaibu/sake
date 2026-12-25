@@ -1,12 +1,12 @@
 //! 80386 の実モードの記録と、sake-cpu のセグメントのある実行の比較。
 //!
-//! 既定では記録の標本と比べる。`SST_FULL` があれば全ての記録と比べ、`SST_ONLY` で
+//! 記録は build.sh が target/sst へ置く。`SST_RECORDS` で別のディレクトリ (全ての記録) を、`SST_ONLY` で
 //! ファイルの名前 (`F7.6` など、コンマ区切り) を選ぶ。known.tsv は、80386 だけのふるまいと分かっている記録の一覧で、
 //! そこに無い違いも、そこにあるのに同じになった記録も、失敗である。
 
 use sst::run::{Machine, Outcome, check};
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// 80386 の実モードの記録のファイルの数。
 const FILES: usize = 941;
@@ -56,8 +56,9 @@ fn compare(known: &BTreeSet<(String, u32)>, machine: &mut Machine, name: &str, p
 
 #[test]
 fn real_mode_records_match_the_80386() {
-    let dir = sst::records::place(std::env::var_os("SST_FULL").is_some()).unwrap_or_else(|why| panic!("{why}"));
-    let mut files = sst::records::files(&dir).unwrap_or_else(|why| panic!("{why}"));
+    let default = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/sst/sample");
+    let dir = std::env::var_os("SST_RECORDS").map_or(default, PathBuf::from);
+    let mut files = sst::records::files(&dir).unwrap_or_else(|why| panic!("{why} (sh checks/sst/build.sh が記録を置く)"));
     assert_eq!(files.len(), FILES, "{} の記録のファイルの数", dir.display());
     if let Ok(only) = std::env::var("SST_ONLY") {
         files.retain(|(name, _)| only.split(',').any(|wanted| wanted == name));

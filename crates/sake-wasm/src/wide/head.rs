@@ -41,6 +41,7 @@ impl Head {
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

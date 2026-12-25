@@ -23,6 +23,9 @@ use crate::fast::{self, Bases, READ_TAG, WRITE_TAG};
 const LEAST: u32 = 4;
 
 /// 次の番地の要素を読み書きする命令。
+///
+/// # 契約
+/// - 後: 幅 `width` の、ゲストの記憶の読み出しと書き込みの命令 (揃えは問わない)
 fn moves(width: Width) -> (Instruction<'static>, Instruction<'static>) {
     match width {
         Width::W8 => (Instruction::I32Load8U(fast::guest(0, 0)), Instruction::I32Store8(fast::guest(0, 0))),
@@ -33,6 +36,11 @@ fn moves(width: Width) -> (Instruction<'static>, Instruction<'static>) {
 
 impl Emit {
     /// レジスタ `reg` に `by` を足す (影を通さず、命令の前の値を進める)。
+    ///
+    /// # 契約
+    /// - 前: `reg` の影が無い @caller
+    /// - 後: レジスタ `reg` に局所変数 `by` を足す (`down` なら引く) 命令を足す
+    /// - 変える: self.code
     fn advance(&mut self, reg: Reg, by: Local, down: bool) {
         self.old_reg(reg);
         self.get(by);
@@ -41,6 +49,10 @@ impl Emit {
     }
 
     /// 局所変数 `count` を、スタックの上の値との小さい方 (符号なし) にする。
+    ///
+    /// # 契約
+    /// - 後: `count` を、`count` とスタックの上の値の小さい方にする命令を足す
+    /// - 変える: self.code, self.max_temp, self.next_temp
     fn at_most(&mut self, count: Local) {
         let bound = self.keep();
         self.get(count);
@@ -53,6 +65,12 @@ impl Emit {
     }
 
     /// 番地 `addr` の、領域の中の番地。表に載っていなければすぐ外のブロックを抜ける。
+    ///
+    /// # 契約
+    /// - 後: 印 `tag` が合えば `addr` の領域の中の番地を持つ局所変数。合わなければすぐ外のブロックを抜ける命令を足す
+    /// - 変える: self.code, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 印の位置は呼ぶ側の定数
     #[flux_rs::spec(fn(&mut Self, u32, Local) -> Local)]
     fn located(&mut self, tag: u32, addr: Local) -> Local {
         let entry = self.temp();
@@ -205,6 +223,11 @@ fn fill(e: &mut Emit, width: Width, to: Local, len: Local) {
 }
 
 /// `to` から `len` バイトの要素ごとに、`next` が積む値を前から書く。`next` は要素を読む命令を受け取る。
+///
+/// # 契約
+/// - 前: `len` は 0 でない幅の倍数 @caller
+/// - 後: 要素ごとに `next` の値を書き、`to` を `len` だけ進める命令を足す
+/// - 変える: e
 fn each(e: &mut Emit, width: Width, to: Local, len: Local, next: impl FnOnce(&mut Emit, Instruction<'static>)) {
     let (load, store) = moves(width);
     e.get(to);

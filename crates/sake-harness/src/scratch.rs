@@ -5,7 +5,8 @@
 //! `create_dir` (在れば失敗する) で名前を取るので、同時に作っても二つが同じディレクトリを
 //! 得ることは無い。大域の数え (static) は使わない: 名前が埋まっていたら次の番号を試す。
 //! 落ちた試験 (panic) の後でも [`Drop`] が消す。
-//! 試験の一時ディレクトリは必ずここで作る。
+//!
+//! sake-lint の ARCH006-test-isolation が、`std::env::temp_dir` をここ以外で使わないことを確かめる。
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -34,17 +35,15 @@ impl Scratch {
     /// ディレクトリを作れない (`parent` が無い・書けない・名前が全て埋まっている) とき。
     pub fn under(parent: &Path, label: &str) -> io::Result<Scratch> {
         let pid = std::process::id();
-        let mut last = io::ErrorKind::AlreadyExists;
         for n in 0..ATTEMPTS {
             let dir = parent.join(format!("sake-{label}-{pid}-{n}"));
             match std::fs::create_dir(&dir) {
                 Ok(()) => return Ok(Scratch { dir }),
-                // Windows は、消し終わっていないディレクトリの名前に PermissionDenied を返す。親に書けないときも同じなので、最後の失敗を返す。
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists || cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied => last = error.kind(),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(error),
             }
         }
-        Err(io::Error::new(last, format!("{}: sake-{label}-{pid}-* のどれも作れない", parent.display())))
+        Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{}: sake-{label}-{pid}-* が全て埋まっている", parent.display())))
     }
 
     /// ディレクトリの道筋。

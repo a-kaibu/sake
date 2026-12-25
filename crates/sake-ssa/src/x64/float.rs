@@ -52,6 +52,9 @@ impl Floats for Exec<'_> {
 }
 
 /// 計算する欄と大きさ。
+///
+/// # 契約
+/// - 後: SS・SD は最下位の一つ、PS・PD は全ての欄
 const fn extent(lanes: Lanes) -> Extent {
     match lanes {
         Lanes::Ss | Lanes::Sd => Extent::Low,
@@ -60,12 +63,19 @@ const fn extent(lanes: Lanes) -> Extent {
 }
 
 /// 丸めの向き。
+///
+/// # 契約
+/// - 後: 切り捨ての命令なら 0 の方、他は (MXCSR の既定の) 最も近い値
 const fn toward(truncate: bool) -> Toward {
     if truncate { Toward::Zero } else { Toward::Nearest }
 }
 
 impl Exec<'_> {
     /// MXCSR が、そのまま計算してよい形でなければ抜ける。ブロックの中で一度だけ確かめる (MXCSR はブロックの中で変わらない)。
+    ///
+    /// # 契約
+    /// - 後: まだ確かめていなければ、[`WATCHED`] のビットが [`STEADY`] と違うときに抜ける作用。誤差の無い計算だけを残す持ち上げでは、不正確の印は見ない
+    /// - 変える: self.b, self.settled
     fn steady(&mut self) {
         if !self.settled.steady {
             self.settled.steady = true;
@@ -80,6 +90,10 @@ impl Exec<'_> {
     }
 
     /// 最下位の欄だけを使うオペランド (他の欄は意味の無い値)。
+    ///
+    /// # 契約
+    /// - 後: 最下位の欄が、レジスタの最下位の欄か、メモリの 4・8 バイトの値
+    /// - 変える: self.b
     fn scalar(&mut self, size: Size, src: Xmm) -> V128 {
         let (width, lane) = match size {
             Size::Single => (Width::W32, Lane::D),
@@ -95,6 +109,10 @@ impl Exec<'_> {
     }
 
     /// 下の 64 ビットだけを使うオペランド (上は意味の無い値)。
+    ///
+    /// # 契約
+    /// - 後: 下の 64 ビットが、レジスタの下の半分か、メモリの 8 バイトの値
+    /// - 変える: self.b
     fn pair(&mut self, src: Xmm) -> V128 {
         self.scalar(Size::Double, src)
     }
@@ -143,6 +161,12 @@ impl Exec<'_> {
     }
 
     /// 和・差・積・商。
+    ///
+    /// # 契約
+    /// - 後: MXCSR を確かめてからの [`Floats::arithmetic`] と [`Lossless::kept`]
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2]) -> V128)]
     fn computed(&mut self, op: FloatBin, size: Size, extent: Extent, values: [V128; 2]) -> V128 {
         self.steady();
@@ -152,6 +176,10 @@ impl Exec<'_> {
     }
 
     /// 倍精度の欄を単精度へ狭めた値。
+    ///
+    /// # 契約
+    /// - 後: [`Floats::demoted`] と [`Lossless::kept_narrow`]
+    /// - 変える: self
     fn narrowed(&mut self, extent: Extent, b: V128) -> V128 {
         let r = self.demoted(extent, b);
         self.kept_narrow(extent, b, r);
@@ -159,6 +187,12 @@ impl Exec<'_> {
     }
 
     /// 最大か最小。
+    ///
+    /// # 契約
+    /// - 後: 入力に非正規化数か NaN があれば抜け、他は `op` の値 (入力の一つなので、それも非正規化数でも NaN でもない)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2]) -> V128)]
     fn chosen(&mut self, op: FloatBin, size: Size, extent: Extent, [a, b]: [V128; 2]) -> V128 {
         self.require_inputs(size, extent, [a, b]);
@@ -167,6 +201,13 @@ impl Exec<'_> {
     }
 
     /// NaN でない二つの値の比較の覆い。
+    ///
+    /// # 契約
+    /// - 前: `a` と `b` は NaN でない @caller
+    /// - 後: 述語が成り立つ欄が全て 1、他は 0 の値
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, Predicate, Size, [V128; 2]) -> V128)]
     fn predicate(&mut self, predicate: Predicate, size: Size, [a, b]: [V128; 2]) -> V128 {
         let (order, [a, b]) = match predicate {
@@ -248,6 +289,10 @@ impl Exec<'_> {
     }
 
     /// 全ての欄を符号つきの 32 ビットの整数にした値。
+    ///
+    /// # 契約
+    /// - 後: 範囲の外の欄か NaN があれば抜け、他は丸めた整数の欄 (倍精度は下の二つで、上は 0)
+    /// - 変える: self
     fn integers(&mut self, size: Size, truncate: bool, src: Xmm) -> V128 {
         let b = self.whole(src, true);
         self.steady();

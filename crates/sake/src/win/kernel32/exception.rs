@@ -8,10 +8,8 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::Reply;
-use crate::win::args::Number;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::end::End;
 use crate::win::state;
@@ -43,9 +41,9 @@ const CONTINUE_EXECUTION: u32 = 0xFFFF_FFFF;
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (Va,)) -> Result<Reply, End> {
-    let previous = core::mem::replace(&mut ctx.dll_mut().top_filter, filter.get());
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (u32,)) -> Result<Reply, End> {
+    let previous = core::mem::replace(&mut ctx.dll_mut().top_filter, filter);
     Ok(Reply::Return(previous))
 }
 
@@ -58,13 +56,13 @@ fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (V
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (pointers,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (pointers,): (u32,)) -> Result<Reply, End> {
     let filter = ctx.dll().top_filter;
     if filter == 0 {
         return Ok(Reply::Return(EXECUTE_HANDLER));
     }
-    Ok(Reply::Call(Callback { target: filter, args: vec![Arg::Value(pointers.get())], then: Then::Unhandled }))
+    Ok(Reply::Call(Callback { target: filter, args: vec![Arg::Value(pointers)], then: Then::Unhandled }))
 }
 
 /// 未処理の例外の関数の答え `value` への UnhandledExceptionFilter の答え。
@@ -73,6 +71,7 @@ fn unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (pointers,): (Va,
 /// - 後: EXCEPTION_CONTINUE_EXECUTION (-1) はそのまま、他の値は全て EXCEPTION_EXECUTE_HANDLER (0・2・-2 も。guest/uef.golden の search・two・minus_two) @test(sake::guests uef::the_default_host_matches_windows) @kani(unhandled_filter_answer)
 ///
 /// 篩型で絞らない: 答えはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub(in crate::win) const fn unhandled(value: u32) -> u32 {
     match value {
         CONTINUE_EXECUTION => CONTINUE_EXECUTION,
@@ -89,9 +88,9 @@ pub(in crate::win) const fn unhandled(value: u32) -> u32 {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va)) -> Result<Reply, End>)]
-fn add_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (Number, Va)) -> Result<Reply, End> {
-    add(ctx, List::Exceptions, first.0, handler.get())
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn add_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (u32, u32)) -> Result<Reply, End> {
+    add(ctx, List::Exceptions, first, handler)
 }
 
 /// 例外のハンドラの一覧から番号 `number` の登録を外す。
@@ -103,9 +102,9 @@ fn add_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handl
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn remove_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (Va,)) -> Result<Reply, End> {
-    Ok(remove(ctx, List::Exceptions, number.get()))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn remove_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (u32,)) -> Result<Reply, End> {
+    Ok(remove(ctx, List::Exceptions, number))
 }
 
 /// 続ける時のハンドラの一覧へ `handler` を足す。
@@ -117,9 +116,9 @@ fn remove_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va)) -> Result<Reply, End>)]
-fn add_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (Number, Va)) -> Result<Reply, End> {
-    add(ctx, List::Continues, first.0, handler.get())
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn add_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (u32, u32)) -> Result<Reply, End> {
+    add(ctx, List::Continues, first, handler)
 }
 
 /// 続ける時のハンドラの一覧から番号 `number` の登録を外す。
@@ -131,12 +130,20 @@ fn add_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handle
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn remove_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (Va,)) -> Result<Reply, End> {
-    Ok(remove(ctx, List::Continues, number.get()))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn remove_vectored_continue_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (number,): (u32,)) -> Result<Reply, End> {
+    Ok(remove(ctx, List::Continues, number))
 }
 
 /// 一覧 `list` へ `handler` を足し、番号を返す。
+///
+/// # 契約
+/// - 拒む: 登録の番号が尽きれば `End`
+/// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32, u32) -> Result<Reply, End>)]
 fn add(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, first: u32, handler: u32) -> Result<Reply, End> {
     let place = if first == 0 { Place::Last } else { Place::First };
@@ -145,6 +152,12 @@ fn add(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, first: u32, handler: u32) ->
 }
 
 /// 一覧 `list` から番号 `number` の登録を外す。
+///
+/// # 契約
+/// - 後: 一覧にあれば外して TRUE、無ければ FALSE
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, List, u32) -> Reply)]
 fn remove(ctx: &mut Ctx<'_, '_, Kernel32>, list: List, number: u32) -> Reply {
     Reply::Return(if ctx.dll_mut().vectored.remove(list, number) { TRUE } else { FALSE })

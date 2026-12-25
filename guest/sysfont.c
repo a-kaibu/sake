@@ -3,7 +3,7 @@
  * 選び、メモリの DC で GetTextFaceA・GetTextMetricsA・GetTextExtentPoint32A (ダイアログの基準の単位に使う
  * 52 の英字)・GetCharWidth32A (0x20 から 0x7E) を測る。ダイアログのテンプレートの書体
  * (ＭＳ Ｐゴシック 9 ポイント = 高さ -12) を sake が同じに測れることを確かめる。CI の Windows には
- * .github/actions/windows-machine が Windows 実機 (808) と同じ msgothic.ttc を入れる。
+ * scripts/ci/system-fonts.ps1 が Windows 実機 (808) と同じ msgothic.ttc を入れる。
  */
 #include "out.h"
 #include "gdi.h"

@@ -3,35 +3,17 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
-use sake_save::Save;
 use std::collections::BTreeMap;
 
 use crate::host::{FileToken, FoldedPath, Namespace};
 use crate::svc::attributes::Marks;
-use crate::svc::stamps::{Entry, Pinned, Stamps, Wishes};
+use crate::svc::stamps::{Entry, Stamps};
 
-pub mod hold;
 pub mod span;
-pub use self::hold::{Hold, Usage};
 pub use self::span::Span;
 
-/// 掛かっている錠。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Lock {
-    /// 掛けたハンドル。
-    #[save(1)]
-    owner: FileKey,
-    /// 掛けた範囲。
-    #[save(2)]
-    span: Span,
-    /// 掛け方。
-    #[save(3)]
-    hold: Hold,
-}
-
 /// 開いているファイルの識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FileKey(u32);
 
 #[cfg(kani)]
@@ -43,16 +25,13 @@ impl FileKey {
 }
 
 /// 同じファイルを他が開くときに許すアクセス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Share {
     /// 読み出しを許す。
-    #[save(1)]
     pub read: bool,
     /// 書き込みを許す。
-    #[save(2)]
     pub write: bool,
     /// 消すことを許す (FILE_SHARE_DELETE)。
-    #[save(3)]
     pub delete: bool,
 }
 
@@ -69,59 +48,22 @@ pub struct Written {
 }
 
 /// 開いているファイル。
-#[derive(Debug, Save)]
+#[derive(Debug)]
 pub struct OpenFile {
-    #[save(1)]
     token: FileToken,
-    #[save(2)]
     path: FoldedPath,
-    #[save(3)]
     read: bool,
-    #[save(4)]
     write: bool,
-    #[save(5)]
     share: Share,
-    #[save(6)]
     position: u64,
     /// ゲストがまだ閉じていないハンドルの数。
-    #[save(7)]
     handles: u32,
     /// 終端していない要求の数。
-    #[save(8)]
     in_flight: u32,
-    /// このハンドルで書いて、まだ伝えていない変化。
-    #[save(9)]
-    unsent: Unsent,
-    /// このハンドルで書いても動かさない時刻。
-    #[save(10)]
-    pinned: Pinned,
-}
-
-/// 開いたファイルに書いて、まだ伝えていない変化 (ゲストが閉じたときに伝える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Unsent {
-    /// 書いていない。
-    #[save(1)]
-    Nothing,
-    /// 書いたが伸ばしていない (閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
-    #[save(2)]
-    Written,
-    /// 書いてファイルを伸ばした (閉じたときに大きさの変化も伝える。guest/chgkinds.golden の close.written)。
-    #[save(3)]
-    Grown,
-}
-
-impl Unsent {
-    /// `grew` (伸ばしたか) の書き込みの後の変化。
-    ///
-    /// # 契約
-    /// - 後: 一度でも伸ばしていれば [`Unsent::Grown`]、他は [`Unsent::Written`] @test(open_files_follow_the_model)
-    ///
-    /// 篩型で絞らない: 変化はどれでも (選ぶだけ)
-    #[flux_rs::spec(fn(Self, bool) -> Self)]
-    const fn after(self, grew: bool) -> Unsent {
-        if grew || matches!(self, Unsent::Grown) { Unsent::Grown } else { Unsent::Written }
-    }
+    /// このハンドルで書いたか (ゲストが閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
+    wrote: bool,
+    /// 書いてファイルを伸ばしたか (閉じたときに大きさの変化を伝える。guest/chgkinds.golden の close.written)。
+    grew: bool,
 }
 
 impl OpenFile {
@@ -168,6 +110,7 @@ impl OpenFile {
     #[must_use]
     ///
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn position(&self) -> u64 {
         self.position
     }
@@ -204,49 +147,21 @@ impl OpenFile {
 }
 
 /// 開いているファイルの表。
-#[derive(Debug, Default, Save)]
+#[derive(Debug, Default)]
 pub struct Files {
-    #[save(1)]
     open: BTreeMap<FileKey, OpenFile>,
-    #[save(2)]
     next: u32,
     /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
-    #[save(3)]
     lengths: BTreeMap<FoldedPath, u64>,
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
-    #[save(4)]
     marks: BTreeMap<FoldedPath, Marks>,
     /// 名前の時刻と番号 (同じく実行の間だけ覚える)。
-    #[save(5)]
     stamps: Stamps,
     /// 範囲の錠と、掛けたハンドル (掛けた順)。ゲストが閉じたハンドルの錠は無い。掛けるゲストは稀なので、開いたファイルごとの欄にしない。
-    #[save(6)]
-    locks: Vec<Lock>,
-}
-
-/// 開いているファイルの、保存を開いたホストで開き直すのに要るもの。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Held {
-    /// 保存した側のホストの識別。
-    #[save(1)]
-    pub token: u64,
-    /// 道筋。
-    #[save(2)]
-    pub path: FoldedPath,
-    /// 読むか。
-    #[save(3)]
-    pub read: bool,
-    /// 書くか。
-    #[save(4)]
-    pub write: bool,
+    locks: Vec<(FileKey, Span)>,
 }
 
 impl Files {
-    /// ホストで開いている全てのファイル (ハンドルを閉じた後で、未完了の要求を待つものも)。
-    pub fn all_held(&self) -> impl Iterator<Item = Held> {
-        self.open.values().map(|file| Held { token: file.token.0, path: file.path.clone(), read: file.read, write: file.write })
-    }
-
     /// 名前の時刻と番号の表。
     ///
     /// # 契約
@@ -395,65 +310,50 @@ impl Files {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, handles: 1, in_flight: 0, unsent: Unsent::Nothing, pinned: Pinned::default() });
+        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false });
         key
     }
 
-    /// 道筋 `path` のファイルの範囲 `span` に掛かっている錠のうち、`refuses` が真になるものがあるか (`refuses` は、`key` のハンドルのものかと掛け方を受け取る)。
+    /// `key` のハンドルの読み書きする範囲 `span` を、同じファイルを開いた他のハンドルの錠が拒むか。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じていない同じ道筋の、`span` とぶつかる錠のどれかで `refuses` が真か @test(open_files_follow_the_model)
-    fn any_lock(&self, path: &FoldedPath, key: Option<FileKey>, span: Span, refuses: impl Fn(bool, Hold) -> bool) -> bool {
-        self.locks.iter().any(|lock| lock.span.collides(span) && refuses(Some(lock.owner) == key, lock.hold) && self.get(lock.owner).is_some_and(|file| file.path == *path))
+    /// - 後: ゲストが閉じていない `key` 以外の同じ道筋のどれかの錠と `span` がぶつかるか。閉じたか無い鍵なら偽 @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn barred(&self, key: FileKey, span: Span) -> bool {
+        self.get(key).is_some_and(|asker| {
+            self.locks.iter().any(|(owner, lock)| *owner != key && lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == asker.path))
+        })
     }
 
-    /// `key` のハンドルで範囲 `span` を `usage` のように使うのを、同じファイルの錠が拒むか。
+    /// 道筋 `path` のファイルの範囲 `span` に、ゲストが閉じていないハンドルの錠があるか。
     ///
     /// # 契約
-    /// - 後: ぶつかる錠のどれかが使い方を拒むか ([`Hold::refuses_use`])。閉じたか無い鍵なら偽 @test(open_files_follow_the_model)
+    /// - 後: ゲストが閉じていない同じ道筋のどれかの錠と `span` がぶつかるか @test(open_files_follow_the_model)
     #[must_use]
-    pub fn barred(&self, key: FileKey, span: Span, usage: Usage) -> bool {
-        self.get(key).is_some_and(|asker| self.any_lock(&asker.path, Some(key), span, |own, hold| hold.refuses_use(own, usage)))
-    }
-
-    /// 道筋 `path` のファイルの範囲 `span` を、新しく開いて `usage` のように使うのを錠が拒むか。
-    ///
-    /// # 契約
-    /// - 後: ぶつかる錠のどれかが、他のハンドルの使い方として拒むか ([`Hold::refuses_use`]) @test(open_files_follow_the_model)
-    #[must_use]
-    pub fn locked(&self, path: &FoldedPath, span: Span, usage: Usage) -> bool {
-        self.any_lock(path, None, span, |own, hold| hold.refuses_use(own, usage))
+    pub fn locked(&self, path: &FoldedPath, span: Span) -> bool {
+        self.locks.iter().any(|(owner, lock)| lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == *path))
     }
 
     /// `key` のハンドルで範囲 `span` に錠を掛ける (錠は `key` を閉じるまで残る)。
     ///
     /// # 契約
-    /// - 後: 同じファイルのどの錠も拒まなければ ([`Hold::refuses_lock`]) 掛けて真、拒むか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
+    /// - 後: 同じファイルのどの錠 (`key` 自身のものも) ともぶつからなければ掛けて真、ぶつかるか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
     /// - 変える: self.locks
-    pub fn lock(&mut self, key: FileKey, span: Span, hold: Hold) -> bool {
-        let free = self.lockable(key, span, hold);
+    pub fn lock(&mut self, key: FileKey, span: Span) -> bool {
+        let free = self.get(key).is_some_and(|file| !self.locked(&file.path, span));
         if free {
-            self.locks.push(Lock { owner: key, span, hold });
+            self.locks.push((key, span));
         }
         free
     }
 
-    /// `key` のハンドルで範囲 `span` に `hold` の錠を今掛けられるか。
+    /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す。
     ///
     /// # 契約
-    /// - 後: 同じファイルのどの錠も拒まないか ([`Hold::refuses_lock`])。閉じた鍵なら偽 @test(open_files_follow_the_model)
-    fn lockable(&self, key: FileKey, span: Span, hold: Hold) -> bool {
-        self.get(key).is_some_and(|file| !self.any_lock(&file.path, Some(key), span, |own, held| held.refuses_lock(own, hold)))
-    }
-
-    /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す (排他と共有の両方があれば排他を先に外す)。
-    ///
-    /// # 契約
-    /// - 後: 同じ範囲の錠があれば、排他のもの、無ければ共有のものを一つ外して真。無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
+    /// - 後: 同じ範囲の錠があれば一つ外して真、無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
     /// - 変える: self.locks
     pub fn unlock(&mut self, key: FileKey, span: Span) -> bool {
-        let found = [Hold::Exclusive, Hold::Shared].into_iter().find_map(|hold| self.locks.iter().position(|lock| *lock == Lock { owner: key, span, hold }));
-        let Some(at) = found else { return false };
+        let Some(at) = self.locks.iter().position(|lock| *lock == (key, span)) else { return false };
         self.locks.remove(at);
         true
     }
@@ -466,6 +366,7 @@ impl Files {
     #[must_use]
     ///
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(&Self, FileKey) -> Option<u64>)]
     pub fn length(&self, key: FileKey) -> Option<u64> {
         self.get(key).and_then(|file| self.lengths.get(&file.path).copied())
     }
@@ -478,6 +379,7 @@ impl Files {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self, &FoldedPath) -> Option<u64>)]
     pub fn known_length(&self, path: &FoldedPath) -> Option<u64> {
         self.lengths.get(path).copied()
     }
@@ -521,7 +423,7 @@ impl Files {
     /// 閉じられていて他に要求が無ければホストでも閉じる。
     ///
     /// # 契約
-    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを位置まで伸ばし、時刻を [`Stamps::wrote`] で動かす (動かさないと決めた時刻は残す)。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
+    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを位置まで伸ばし、書いた時刻を `wrote` にする。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, self.stamps, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
     ///
@@ -550,9 +452,12 @@ impl Files {
         }
         // 0 バイトの書き込みは、書いた時刻も長さも変えない (guest/chgkinds.golden の write.empty)。
         if let Some(now) = wrote.filter(|_| done > 0) {
-            let grew = self.lengths.get_mut(&file.path).is_some_and(|len| end > std::mem::replace(len, (*len).max(end)));
-            file.unsent = file.unsent.after(grew);
-            self.stamps.wrote(&file.path, now, file.pinned);
+            file.wrote = true;
+            if let Some(len) = self.lengths.get_mut(&file.path) {
+                file.grew |= end > *len;
+                *len = (*len).max(end);
+            }
+            self.stamps.wrote(&file.path, now);
         }
         self.sweep(key, storage);
     }
@@ -561,7 +466,7 @@ impl Files {
     ///
     /// # 契約
     /// - 拒む: 無い鍵なら `None`
-    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足し、時刻を [`Stamps::wrote`] で動かして、変わったものを返す。このハンドルで前に書いた分もこれで伝わり、閉じても伝えない (guest/chgkinds.golden の set_end・close.set_end) @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足し、書いた時刻を `now` にして、変わったものを返す。このハンドルで前に書いた分もこれで伝わり、閉じても伝えない (guest/chgkinds.golden の set_end・close.set_end) @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.lengths, self.marks, self.open, self.stamps
     ///
     /// 篩型で絞らない: 長さと時刻はどの値でも (覚えるだけ)
@@ -569,31 +474,17 @@ impl Files {
     #[flux_rs::spec(fn(&mut Self, FileKey, u64, u64) -> Option<Written>)]
     pub fn resize(&mut self, key: FileKey, len: u64, now: u64) -> Option<Written> {
         let file = self.open.get_mut(&key)?;
-        let mut sized = std::mem::replace(&mut file.unsent, Unsent::Nothing) == Unsent::Grown;
+        let mut sized = std::mem::take(&mut file.grew);
+        file.wrote = false;
         if let Some(known) = self.lengths.get_mut(&file.path) {
             sized |= *known != len;
             *known = len;
         }
         // 長さを変えたファイルはすぐ ARCHIVE を持つ (guest/fileattr.golden の open.set_end)。
         let path = file.path.clone();
-        let pinned = file.pinned;
-        self.stamps.wrote(&path, now, pinned);
+        self.stamps.wrote(&path, now);
         let archived = self.archive(&path);
         Some(Written { path, sized, archived })
-    }
-
-    /// 開いたファイルの三つの時刻を、時刻 `now` に `wishes` で決めた (SetFileTime)。
-    ///
-    /// # 契約
-    /// - 後: 表にあれば、その道筋の時刻を [`Stamps::set`] で決め、このハンドルで動かさない時刻を [`Pinned::after`] にする @test(open_files_follow_the_model) @test(sake::guests timekeep::the_default_host_matches_windows)
-    /// - 変える: self.open, self.stamps
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, FileKey, Wishes, u64))]
-    pub fn set_times(&mut self, key: FileKey, wishes: Wishes, now: u64) {
-        let Some(file) = self.open.get_mut(&key) else { return };
-        file.pinned = file.pinned.after(wishes);
-        self.stamps.set(&file.path, wishes, now);
     }
 
     /// 道筋 `path` のファイルの覚えている印に ARCHIVE を足す (覚えていないファイルは作った直後と同じく ARCHIVE を持つ)。
@@ -625,7 +516,7 @@ impl Files {
     /// - 後: ハンドルの数を 0 にし、掛けた錠を外し、そのファイルを返す @test(open_files_follow_the_model)
     /// - 変える: self.locks, self.open
     fn release(&mut self, key: FileKey) -> Option<&OpenFile> {
-        self.locks.retain(|lock| lock.owner != key);
+        self.locks.retain(|(owner, _)| *owner != key);
         let file = self.open.get_mut(&key)?;
         file.handles = 0;
         Some(file)
@@ -644,7 +535,7 @@ impl Files {
             file.handles = file.handles.saturating_sub(1);
             return None;
         }
-        let mut written = self.release(key).and_then(|file| (file.unsent != Unsent::Nothing).then(|| Written { path: file.path.clone(), sized: file.unsent == Unsent::Grown, archived: false }));
+        let mut written = self.release(key).and_then(|file| file.wrote.then(|| Written { path: file.path.clone(), sized: file.grew, archived: false }));
         // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
         if let Some(written) = &mut written {
             written.archived = self.archive(&written.path);
@@ -691,6 +582,7 @@ impl Files {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.open.len()
     }
@@ -704,7 +596,9 @@ impl Files {
         self.open.is_empty()
     }
 
-    /// 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない。
+    /// # 契約
+    /// - 後: 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない
+    /// - 変える: self.lengths, self.open, storage
     fn sweep<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
         if self.open.get(&key).is_some_and(|file| !file.held() && file.in_flight == 0)
             && let Some(file) = self.open.remove(&key)

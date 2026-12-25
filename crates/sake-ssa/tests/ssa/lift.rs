@@ -4,9 +4,9 @@ use sake_cpu::exec::BlockLimit;
 use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{Block, EffectId, Node, Stop, Value};
-use sake_ssa::lift::{lift, lift_recycling};
+use sake_ssa::lift::lift;
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
-use sake_ssa::simplify::{simplify, simplify_owned, simplify_owned_recycling};
+use sake_ssa::simplify::simplify;
 
 use sake_cpu::{Reg, Width};
 use sake_cpu::ieee::Size;
@@ -19,41 +19,6 @@ fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
     let end = u32::try_from(effects.len()).unwrap();
     let after = State { regs: [Value(0); 8], flags: Value(0), eip: Value(0) };
     Block { start: CODE, end: CODE, nodes, effects, steps: vec![Step { first: 0, end, after, atomicity: sake_cpu::inst::Atomicity::Plain, lazy: None }], stop: Stop::Branch }
-}
-
-/// 前のブロックの節や巨大な確保領域を、次のブロックの値として残さない。
-#[test]
-fn recycled_nodes_do_not_change_lift_or_simplify() {
-    let mut reuse = vec![Node::Const(0xdead_beef); 31];
-    let mut reused = 0;
-    for seed in 0..256u64 {
-        let case = case(seed, length(seed, 24));
-        let expect = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
-        let raw = lift_recycling(&mut case.ram.clone(), CODE, None, BlockLimit::MAX, core::mem::take(&mut reuse));
-        assert_eq!(raw, expect);
-        let capacity = raw.nodes.capacity();
-        assert_eq!(simplify_owned_recycling(raw, Some(&mut reuse)), simplify_owned(expect));
-        assert!(reuse.is_empty());
-        assert!(reuse.capacity() <= 4096);
-        if capacity <= 4096 {
-            assert_eq!(reuse.capacity(), capacity);
-            reused += 1;
-        }
-    }
-    assert!(reused > 0);
-    let sample = case(0, 2);
-    let mut huge = Vec::with_capacity(8192);
-    huge.push(Node::Const(u32::MAX));
-    let raw = lift_recycling(&mut sample.ram.clone(), CODE, None, BlockLimit::MAX, huge);
-    let expect = simplify_owned(raw.clone());
-    let mut scratch = Vec::new();
-    assert_eq!(simplify_owned_recycling(raw, Some(&mut scratch)), expect);
-    assert_eq!(scratch.capacity(), 0);
-    let mut broken = expect;
-    broken.steps[0].after.eip = Value(u32::MAX);
-    scratch.push(Node::Const(123));
-    assert_eq!(simplify_owned_recycling(broken.clone(), Some(&mut scratch)), broken);
-    assert_eq!(scratch, vec![Node::Const(123)]);
 }
 
 /// 無作為な命令の列を持ち上げたブロックと、それを簡約したブロックは、参照実行器と同じに動く。
@@ -86,7 +51,6 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         }
         compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
         let simple = simplify(&block);
-        assert_eq!(simplify_owned(block.clone()), simple, "種 {seed}: 所有版と借用版の簡約");
         assert!(simple.well_formed(), "種 {seed}: 簡約で約束が崩れた");
         assert!(simple.nodes.len() <= block.nodes.len(), "種 {seed}: 簡約で値が増えた");
         lifted = lifted.wrapping_add(block.nodes.len());
@@ -281,7 +245,6 @@ fn malformed_blocks_are_refused() {
     for (at, broken) in breaks.iter().enumerate() {
         assert_eq!(broken.checked_times(), None, "時の表を返した: {at}");
         assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");
-        assert_eq!(simplify_owned(broken.clone()), *broken, "不正なブロックの所有版: {at}");
         assert_eq!(eval(broken, &case.cpu, &mut case.ram.clone()), Err(Refused::Malformed), "{at}");
         assert_eq!(dedupe_loads_changed(broken), None, "不正なブロックを変えた: {at}");
         assert_eq!(dedupe_loads(broken), *broken, "不正なブロックの戻り値: {at}");

@@ -19,6 +19,7 @@ use crate::abi::Code;
 /// - 後: 結果の欄 2i が一つ目の、2i+1 が二つ目の、(上半分なら半分だけ先の) 欄 i になるバイトの並び @test(every_integer_instruction_stays_in_the_module)
 ///
 /// 篩型で絞らない: 並びはビットの組み立てで、0 から 31 に収まることは篩型に載らない
+#[flux_rs::spec(fn(Lane, bool) -> [u8; 16])]
 fn interleaved(lane: Lane, high: bool) -> [u8; 16] {
     // 欄のバイト数の対数。
     let log = match lane {

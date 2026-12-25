@@ -13,6 +13,10 @@ use super::lanes::{Span, bits, int, lane, lanewise, mix, shape, shift, shuffle, 
 use super::{Mxcsr, float};
 
 /// 欄の数 `count` までの結果。
+///
+/// # 契約
+/// - 前: `count` は 4 以下 @flux
+/// - 後: `results` の先頭の `count` 個 @flux
 #[flux_rs::spec(fn(&[Ieee; 4], count: u32{count <= 4}) -> &[Ieee][count])]
 pub(crate) fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
     // `split_at` の篩型は前半の長さを繋ぐ (`get` の篩型は切れ端の長さを繋がない)。
@@ -56,6 +60,14 @@ pub(crate) fn converted(kind: Convert, b: u128, mode: Mode) -> (u128, [Ieee; 4],
 
 impl Mxcsr {
     /// 浮動小数点の欄ごとに `each` (欄の結果) を当てる。
+    ///
+    /// # 契約
+    /// - 拒む: 隠していない例外があれば、その例外 (フラグは立てた後)
+    /// - 後: 計算した欄を `each` の結果のビットに、他の欄を `a` のままにした値
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 起きた例外のフラグは立つ
+    ///
+    /// 篩型で絞らない: 欄の値は生のビットの並びで、添字・長さには使わない
     #[flux_rs::spec(fn(&mut Self, Lanes, u128, u128, F) -> Result<u128, Exceptions>)]
     fn each_lane<F: Fn(u64, u64) -> Ieee>(&mut self, lanes: Lanes, a: u128, b: u128, each: F) -> Result<u128, Exceptions> {
         let (count, bits) = shape(lanes);

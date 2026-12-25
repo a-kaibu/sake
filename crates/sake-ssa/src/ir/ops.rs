@@ -149,11 +149,21 @@ impl Wide {
 }
 
 /// 二語 `hi:lo` の 128 ビットの値。
+///
+/// # 契約
+/// - 後: `hi` を一語だけ左へずらして `lo` と合わせた値
+///
+/// 篩型で絞らない: ビットの連結は全ての組で定義できる
+#[flux_rs::spec(fn(W, W) -> u128)]
 fn join<W: Word>(hi: W, lo: W) -> u128 {
     hi.into().wrapping_shl(W::BITS) | lo.into()
 }
 
 /// 符号なしの `hi:lo / divisor` の商と余り。
+///
+/// # 契約
+/// - 拒む: 除数が 0 なら `ByZero`、商が一語に収まらなければ `Overflow`
+/// - 後: 商と余り
 fn divide_unsigned<W: Word>(hi: W, lo: W, divisor: W) -> Result<(W, W), DivideError> {
     let (dividend, divisor): (u128, u128) = (join(hi, lo), divisor.into());
     let (Some(quotient), Some(remainder)) = (dividend.checked_div(divisor), dividend.checked_rem(divisor)) else { return Err(DivideError::ByZero) };
@@ -162,6 +172,10 @@ fn divide_unsigned<W: Word>(hi: W, lo: W, divisor: W) -> Result<(W, W), DivideEr
 }
 
 /// 符号つきの `hi:lo / divisor` の商 (0 の方向へ丸める) と余り (被除数と同じ符号)。
+///
+/// # 契約
+/// - 拒む: 除数が 0 なら `ByZero`、商が一語に収まらなければ `Overflow`
+/// - 後: 商と余り
 fn divide_signed<W: Word>(hi: W, lo: W, divisor: W) -> Result<(W, W), DivideError> {
     let divisor = divisor.signed();
     if divisor == 0 {

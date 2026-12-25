@@ -51,6 +51,7 @@ impl UserDesc {
     /// # 契約
     /// - 後: 小さい順の四つの語 @test(thread_areas_match_linux)
     #[must_use]
+    #[flux_rs::spec(fn(&[u8; _]) -> UserDesc)]
     pub const fn read(bytes: &[u8; RECORD]) -> UserDesc {
         let [e0, e1, e2, e3, b0, b1, b2, b3, l0, l1, l2, l3, f0, f1, f2, f3] = *bytes;
         UserDesc { entry: u32::from_le_bytes([e0, e1, e2, e3]), base: u32::from_le_bytes([b0, b1, b2, b3]), limit: u32::from_le_bytes([l0, l1, l2, l3]), flags: u32::from_le_bytes([f0, f1, f2, f3]) }
@@ -63,6 +64,7 @@ impl UserDesc {
     ///
     /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub fn bytes(self) -> Vec<u8> {
         [self.entry, self.base, self.limit, self.flags].into_iter().flat_map(u32::to_le_bytes).collect()
     }
@@ -80,6 +82,9 @@ struct Descriptor {
 
 impl Descriptor {
     /// 32 ビットの番地の全てを読み書きできるか。
+    ///
+    /// # 契約
+    /// - 後: 限界が 4 GiB で、上へ伸びる、書けるデータなら `true`
     const fn whole(self) -> bool {
         self.limit == LIMIT && self.flags & PAGES != 0 && self.flags & (CONTENTS | READ_ONLY) == 0
     }
@@ -110,6 +115,10 @@ pub struct Segments {
 }
 
 /// 番号 `entry` の記述子の、表の中の位置。
+///
+/// # 契約
+/// - 拒む: 利用者が書けない番号なら EINVAL
+/// - 後: 番号 12 から 14 の位置 0 から 2
 #[flux_rs::spec(fn(u32) -> Result<usize{v: v < 3}, Errno>)]
 const fn slot(entry: u32) -> Result<usize, Errno> {
     match entry {
@@ -128,6 +137,7 @@ impl Segments {
     /// - 後: 書く番号 (選ばせたなら、空いている最も小さい番号)。利用者の書けない番号もそのまま返す @test(thread_areas_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも ([`Segments::write`] が確かめる)
+    #[flux_rs::spec(fn(&Self, UserDesc) -> Result<u32, Errno>)]
     pub fn choose(&self, desc: UserDesc) -> Result<u32, Errno> {
         let usable = desc.flags & WIDE != 0 && desc.flags & CONTENTS <= 2 && desc.flags & ABSENT == 0;
         if !usable && !clears(desc) {
@@ -179,6 +189,7 @@ impl Segments {
     /// - 後: 番号 `entry` に書いた記述子。空なら、書けず、無い、という旗だけの記述子 @test(thread_areas_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (書けない番号は拒む)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<UserDesc, Errno>)]
     pub fn read(&self, entry: u32) -> Result<UserDesc, Errno> {
         let at = slot(entry)?;
         Ok(match self.entries.get(at).copied().flatten() {
@@ -194,6 +205,7 @@ impl Segments {
     /// - 後: 記述子の基底 (空のセレクタなら 0) @test(thread_areas_match_linux)
     ///
     /// 篩型で絞らない: セレクタはどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&Self, SegReg, u16) -> Result<u32, Refused>)]
     pub fn resolve(&self, sreg: SegReg, selector: u16) -> Result<u32, Refused> {
         let based = matches!(sreg, SegReg::Fs | SegReg::Gs);
         let stack = sreg == SegReg::Ss;

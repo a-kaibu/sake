@@ -7,13 +7,12 @@ rust-version.workspace = true
 repository.workspace = true
 description = "Guest SSA: 基本ブロックのレジスタ・フラグ・メモリの作用を、命令の境界の statepoint つきの SSA にする"
 
-# 依存は architecture.toml の表 (篩型の注釈 flux-rs と CPU の意味の sake-arm64・sake-cpu・sake-isa・sake-x64) だけ。
+# 依存は architecture.toml の表 (篩型の注釈 flux-rs と CPU の意味の sake-arm64・sake-cpu・sake-isa・sake-x64) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 sake-arm64.workspace = true
 sake-cpu.workspace = true
 sake-isa.workspace = true
-sake-num.workspace = true
 sake-x64.workspace = true
 
 [dev-dependencies]

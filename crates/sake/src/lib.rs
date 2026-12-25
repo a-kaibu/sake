@@ -17,7 +17,7 @@
 //! 依存の向きは sake → kome と sake → sake-cpu だけである。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -27,10 +27,13 @@ extern crate flux_core;
 extern crate sake_unit_macros;
 
 pub mod compat;
+pub mod copies;
 pub mod end;
+pub mod guest;
 pub mod host;
 pub mod load;
-pub use sake_pe as pe;
+pub mod mem;
+pub mod pe;
 pub mod run;
 pub mod session;
 pub mod svc;
@@ -39,5 +42,3 @@ pub mod trace;
 #[cfg(feature = "unit")]
 pub mod unit;
 pub mod win;
-
-pub use sake_mem::{copies, guest, mem};

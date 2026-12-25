@@ -7,14 +7,13 @@ rust-version.workspace = true
 repository.workspace = true
 description = "OS の機能を使う sake のホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。前段 (sake-cli・sake-prof) が実行統括へ渡す"
 
-# 依存は architecture.toml の表 (sake、kome、sake-meter、地方時の jiff) だけ。
+# 依存は architecture.toml の表 (sake、kome、sake-meter、地方時の jiff) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 sake.workspace = true
 kome.workspace = true
 sake-meter.workspace = true
 jiff.workspace = true
-sake-num.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

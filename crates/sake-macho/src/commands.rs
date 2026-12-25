@@ -38,6 +38,14 @@ pub(crate) struct Start {
 }
 
 /// 一つのコマンドを読む。`body` は番号と大きさの後のバイト列。
+///
+/// # 契約
+/// - 拒む: 欄が足りない、32 ビットのセグメント、始められないプラットフォーム、暗号化された内容、`/usr/lib/dyld` 以外の動的リンカ、`LC_MAIN` なら `Fault`
+/// - 後: コマンドの種類
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (知らない番号は Other)
+#[flux_rs::spec(fn(u32, &[u8]) -> Result<Command, Fault>)]
 fn command(id: u32, body: &[u8]) -> Result<Command<'_>, Fault> {
     let has = |count: usize| if body.len() < count { Err(Fault::Commands) } else { Ok(()) };
     match id {
@@ -68,6 +76,10 @@ fn command(id: u32, body: &[u8]) -> Result<Command<'_>, Fault> {
 }
 
 /// `LC_LOAD_DYLINKER` の名前が、ただ一つある動的リンカか。名前の位置はコマンドの先頭から数える。
+///
+/// # 契約
+/// - 後: 名前が 0 で終わる `/usr/lib/dyld` なら真
+#[flux_rs::spec(fn(&[u8]) -> bool)]
 fn linker(body: &[u8]) -> bool {
     let name = word(body, 0).and_then(|at| usize::try_from(at).ok()).and_then(|at| body.get(at.checked_sub(8)?..));
     name.is_some_and(|name| name.starts_with(b"/usr/lib/dyld\0"))
@@ -81,6 +93,7 @@ fn linker(body: &[u8]) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 数はどの値でも (収まらなければ Fault)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<Command>, Fault>)]
 pub(crate) fn split(bytes: &[u8], count: u32) -> Result<Vec<Command<'_>>, Fault> {
     let mut rest = bytes;
     let mut all = Vec::new();
@@ -99,6 +112,7 @@ pub(crate) fn split(bytes: &[u8], count: u32) -> Result<Vec<Command<'_>>, Fault>
 /// - 拒む: 状態が無い、途中で終わる、または `x86_THREAD_STATE64` でないものがあれば `Fault::Start`
 /// - 後: 最後の状態の入口とレジスタ @test(every_file_starts_as_on_macos)
 /// - 失敗: 何も変えない
+#[flux_rs::spec(fn(&[u8]) -> Result<Start, Fault>)]
 pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
     let mut rest = body;
     let mut last = None;
@@ -114,6 +128,11 @@ pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
 }
 
 /// `x86_THREAD_STATE64` 一つの入口とレジスタ。欄は rax rbx rcx rdx rdi rsi rbp rsp r8 … r15 rip rflags cs fs gs の順。
+///
+/// # 契約
+/// - 拒む: `state` が短ければ `None`
+/// - 後: 欄の値
+#[flux_rs::spec(fn(&[u8]) -> Option<Start>)]
 fn registers(state: &[u8]) -> Option<Start> {
     let at = |index: usize| long(state, index.saturating_mul(8).saturating_add(8));
     let general = [at(0)?, at(1)?, at(2)?, at(3)?, at(4)?, at(5)?, at(6)?, at(7)?, at(8)?, at(9)?, at(10)?, at(11)?, at(12)?, at(13)?, at(14)?, at(15)?];

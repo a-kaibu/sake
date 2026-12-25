@@ -37,6 +37,7 @@ use crate::isa::{Entry, Isa, Statepoint, X86};
 /// - 後: 作用の形 (スカラーとパックの演算・整数からの変換 (一つと二つ)・整数への変換・COMIS・シフト)、演算、大きさ、切り捨てか、静かな NaN でも無効か、欄の幅を区別する 16 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
 ///
 /// 篩型で絞らない: 16 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
+#[flux_rs::spec(fn(Float) -> u32)]
 pub(crate) fn float_code(float: Float) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
         sake_cpu::ieee::Size::Single => 0,
@@ -72,6 +73,9 @@ pub(crate) fn float_code(float: Float) -> u32 {
 }
 
 /// 欄の幅の番号。
+///
+/// # 契約
+/// - 後: B・W・D・Q の順に 0 から 3 @flux
 #[flux_rs::spec(fn(Lane) -> u32{v: v < 4})]
 const fn lane_code(lane: Lane) -> u32 {
     match lane {
@@ -88,6 +92,7 @@ const fn lane_code(lane: Lane) -> u32 {
 /// - 後: 整数の演算は演算の番号と欄の幅、並べ替え・詰め込みは 0x40 から、変換は 0x60 から @test(vector_codes_tell_every_operation_apart)
 ///
 /// 篩型で絞らない: 8 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
+#[flux_rs::spec(fn(Vector) -> u32)]
 fn vector_code(op: Vector) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
         sake_cpu::ieee::Size::Single => 0,
@@ -137,11 +142,23 @@ const VECTOR_FUNCTIONS: [(&str, &str); 6] = [("vok", "Bool"), ("vl0", "(_ BitVec
 const FLOAT_FUNCTIONS: [(&str, &str); 4] = [("fok", "Bool"), ("flo", "(_ BitVec 32)"), ("fhi", "(_ BitVec 32)"), ("fmx", "(_ BitVec 32)")];
 
 /// XMM の配列の添字 (XMM の番号 × 4 + 欄) の 5 ビットの定数。
+///
+/// # 契約
+/// - 後: `#b` に続く 5 ビットの (`xmm` mod 8) × 4 + (`lane` mod 4)
+///
+/// 篩型で絞らない: 番号と欄はどの値でも (下位のビットだけを読む)
+#[flux_rs::spec(fn(u8, u8) -> String)]
 fn xmm_index(xmm: u8, lane: u8) -> String {
     alloc::format!("#b{:05b}", (u32::from(xmm & 7) << 2) | u32::from(lane & 3))
 }
 
 /// 作用 `effect` が成功する条件の式 (アクセスは種類と幅の述語 `okr8` から `okw32`、例外は条件が 0)。
+///
+/// # 契約
+/// - 後: 作用 `effect` (値の名前の頭 `p`) が成功する条件の式
+///
+/// 篩型で絞らない: 作用の番号はどの値でも (式の文字列に埋めるだけ)
+#[flux_rs::spec(fn(char, usize, Effect) -> String)]
 fn succeeds(p: char, k: usize, effect: Effect) -> String {
     let (kind, addr, bits) = match effect {
         Effect::Load { width, addr } => ('r', addr, width.bits()),
@@ -163,6 +180,12 @@ fn succeeds(p: char, k: usize, effect: Effect) -> String {
 }
 
 /// 失敗した作用の種類の番号。
+///
+/// # 契約
+/// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。広い読み出しは 32、広い書き込みは 64 にバイト数を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す。浮動小数点の作用は 16 に種類の番号を 16 ビット左へずらして足す。x87 の待つ確かめは 128、x87 の命令の計算は 256。欄と XMM の欄の作用は失敗しないので 0)
+///
+/// 篩型で絞らない: 種類の番号は形ごとの定数の組み立てで、範囲は文書の約束
+#[flux_rs::spec(fn(Effect) -> u32)]
 fn access_code(effect: Effect) -> u32 {
     let width = |width: Width| match width {
         Width::W8 => 1,
@@ -183,6 +206,10 @@ fn access_code(effect: Effect) -> u32 {
 }
 
 /// 失敗したときに報せる番地の値 (メモリのアクセスの番地。他は無い)。
+///
+/// # 契約
+/// - 拒む: 番地の無い作用 (トラップ・XMM・浮動小数点・欄) なら `None`
+/// - 後: 読み出し・書き込み・広い読み出し・広い書き込みの番地
 const fn fault_addr(effect: Effect) -> Option<Value> {
     match effect {
         Effect::Load { addr, .. } | Effect::Store { addr, .. } | Effect::LoadWide { addr, .. } | Effect::StoreWide { addr, .. } => Some(addr),
@@ -199,6 +226,12 @@ const fn fault_addr(effect: Effect) -> Option<Value> {
 const X87_FUNCTIONS: [(&str, &str); 7] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)"), ("xl2", "(_ BitVec 32)")];
 
 /// 例外の番号 (違う例外は違う番号)。
+///
+/// # 契約
+/// - 後: 例外 `trap` の 16 ビットに収まる番号 (違う例外は違う番号)
+///
+/// 篩型で絞らない: 番号は例外ごとの定数の組み立てで、16 ビットに収まる約束は文書と試験 (ビットの広がりは widen の連鎖が要る)
+#[flux_rs::spec(fn(Trap) -> u32)]
 fn trap_number(trap: Trap) -> u32 {
     match trap {
         Trap::DivideError(DivideError::ByZero) => 1,
@@ -217,6 +250,9 @@ fn trap_number(trap: Trap) -> u32 {
 }
 
 /// `m` の `addr` から幅 `width` を読む式 (0 拡張した 32 ビット)。
+///
+/// # 契約
+/// - 後: 配列 `m` の実体の番地 phys(`addr` + i) からリトルエンディアンで幅 `width` を読み、32 ビットに 0 で広げた式
 fn read(m: &str, addr: &str, width: Width) -> String {
     let bytes = width.bytes();
     let mut parts = Vec::new();
@@ -231,6 +267,9 @@ fn read(m: &str, addr: &str, width: Width) -> String {
 }
 
 /// `m` の `addr` へ値 `value` の下位 `width` を書いた配列の式。
+///
+/// # 契約
+/// - 後: 配列 `m` の実体の番地 phys(`addr` + i) へ `value` の下位 `width` をリトルエンディアンで書いた配列の式
 fn write(m: &str, addr: &str, value: &str, width: Width) -> String {
     let mut out = String::from(m);
     for at in 0..width.bytes() {
@@ -250,6 +289,15 @@ struct Pending<'a> {
 
 impl Pending<'_> {
     /// 時刻 `time` までに使える値の定義を、予定の順に `cursor` から書き、`cursor` を進める。
+    ///
+    /// # 契約
+    /// - 前: `*cursor` は予定の順のうち書き終えた数 @caller
+    /// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
+    /// - 後: 時刻 `time` までに使える値の定義を予定の順に `cursor` から `out` へ書き、`cursor` を書いた数だけ進める
+    /// - 変える: cursor, out
+    /// - 失敗: 変えうる cursor, out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
+    ///
+    /// 篩型で絞らない: 時と位置はどの値でも (時までの値を順に書くだけ)
     #[flux_rs::spec(fn(&Self, &mut String, u32, &mut usize) -> core::fmt::Result)]
     fn emit_until(&self, out: &mut String, time: u32, cursor: &mut usize) -> core::fmt::Result {
         let p = self.p;
@@ -266,6 +314,12 @@ impl Pending<'_> {
 }
 
 /// ブロック `block` の値・作用・完了・失敗の定義を、名前の頭 `p` で書く。
+///
+/// # 契約
+/// - 拒む: 約束が成り立たないか `out` へ書けなければ `Malformed`
+/// - 後: ブロック `block` の値・作用の成否と読んだ値・各作用の後の配列・命令の完了・最初に失敗したアクセスの定義を、名前の頭 `p` で `out` の末尾へ書く
+/// - 変える: out
+/// - 失敗: 変えうる out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
 fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     let (order, times) = block.schedule().ok_or(Shape::Malformed)?;
     let mut cursor = 0usize;
@@ -378,6 +432,12 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
 }
 
 /// XMM `dst` の最下位の欄 (大きさ `size`) だけを書く作用 `k` の後の (メモリ、XMM、MXCSR) の式 (`m`・`x` は作用の前)。
+///
+/// # 契約
+/// - 後: メモリはそのまま、XMM は単精度なら欄 0、倍精度なら欄 0 と 1 を作用の結果にし、MXCSR は作用の後の値
+///
+/// 篩型で絞らない: 番号はどの値でも (式の文字列に埋めるだけ)
+#[flux_rs::spec(fn(char, usize, (String, &str), u8, sake_cpu::ieee::Size) -> (String, String, String))]
 fn low_written(p: char, k: usize, (m, x): (String, &str), dst: u8, size: sake_cpu::ieee::Size) -> (String, String, String) {
     let low = alloc::format!("(store {x} {} {p}flo{k})", xmm_index(dst, 0));
     let written = match size {

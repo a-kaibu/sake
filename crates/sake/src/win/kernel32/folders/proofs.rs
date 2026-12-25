@@ -1,11 +1,12 @@
-//! GetSystemDirectoryA などの書く・返す長さの決め方 (`directory_answer`) の全ての入力についての性質。ゲストのメモリの読み書きと Windows 実機との照合は guest/windir.c の縦断試験。
+//! GetSystemDirectoryA などの書く・返す長さの決め方 (`directory_answer`) と GetDriveTypeA の名前の形の分け方
+//! (`drive_root`) の全ての入力についての性質。ゲストのメモリの読み書きと Windows 実機との照合は guest/windir.c・
+//! guest/trialmisc.c の縦断試験。
 
-use super::{Change, directory_answer, guest_error, wide_directory_error};
+use super::{Change, Root, directory_answer, drive_root, guest_error, wide_directory_error};
 use crate::host::StorageError;
 use crate::svc::attributes::{Attributes, Marks};
 use crate::win::error::WinError;
 
-/// 範囲: directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn directory_name_answer() {
@@ -18,6 +19,34 @@ fn directory_name_answer() {
     } else {
         assert_eq!(returned, length.saturating_add(1));
         assert!(returned >= size || length == u32::MAX);
+    }
+}
+
+fn separator(byte: u8) -> bool {
+    byte == b'\\' || byte == b'/'
+}
+
+#[kani::proof]
+#[kani::unwind(5)]
+fn drive_root_forms() {
+    let bytes: [u8; 4] = kani::any();
+    let length: usize = kani::any();
+    kani::assume(length <= bytes.len());
+    let text = &bytes[..length];
+    let lettered = length >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let c_drive = lettered && bytes[0].eq_ignore_ascii_case(&b'C');
+    let root_only = lettered && (length == 2 || (length == 3 && separator(bytes[2])));
+    match drive_root(text) {
+        Root::Empty => assert_eq!(length, 0),
+        Root::Fixed => assert!((length == 1 && separator(bytes[0])) || (root_only && c_drive)),
+        Root::OtherDrive => assert!(root_only && !c_drive),
+        Root::UnderC => assert!(c_drive && length >= 4 && separator(bytes[2])),
+        Root::Unmeasured => {
+            assert!(length >= 1);
+            assert!(!(length == 1 && separator(bytes[0])));
+            assert!(!root_only);
+            assert!(!(c_drive && separator(bytes[2])));
+        }
     }
 }
 
@@ -36,6 +65,7 @@ fn directory_security_fields() {
     let bytes: [u8; 4] = kani::any();
     assert_eq!(super::security::plain_descriptor(bytes), bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0);
 }
+
 
 /// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは
 /// そのまま返す。RemoveDirectoryW は A 版と同じく、無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、空でなければ
@@ -109,6 +139,9 @@ fn folders_delete_file_errors() {
 }
 
 /// 任意の記憶域の失敗 (どの種類も選びうる)。
+///
+/// # 契約
+/// - 後: StorageError のどれか一つ
 fn any_storage_error() -> StorageError {
     let all = [
         StorageError::NotFound,

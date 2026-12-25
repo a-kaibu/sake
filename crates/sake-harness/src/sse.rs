@@ -128,6 +128,10 @@ pub const SSE_INTEGER: [u8; 45] = [
 pub const SSE_CONVERSIONS: [(u8, u8); 10] = [(0, 0x5A), (0x66, 0x5A), (0xF3, 0x5A), (0xF2, 0x5A), (0, 0x5B), (0x66, 0x5B), (0xF3, 0x5B), (0xF3, 0xE6), (0x66, 0xE6), (0xF2, 0xE6)];
 
 /// 欄ごとの整数の演算・並べ替え・詰め込みか、二つの XMM の間の変換を一つ `bytes` へ足す。
+///
+/// # 契約
+/// - 後: 一つの命令の符号を `bytes` の末尾へ足す。メモリのオペランドは \[EBX + disp8\]
+/// - 変える: rng, bytes
 fn sse_vector(rng: &mut Rng, bytes: &mut Vec<u8>) {
     let (prefix, opcode) = if rng.below(4) == 0 {
         rng.pick(&SSE_CONVERSIONS).unwrap_or(SSE_CONVERSIONS[0])
@@ -150,6 +154,10 @@ fn sse_vector(rng: &mut Rng, bytes: &mut Vec<u8>) {
 
 /// XMM かメモリの量だけずらす命令 (PSRLW・PSRLD・PSRLQ・PSRAW・PSRAD・PSLLW・PSLLD・PSLLQ) を `bytes` へ足す。量を XMM から
 /// 読むなら、半分は先に PSRLQ で量を小さくする (無作為な 64 ビットの量は、ほとんどが欄の幅より大きい)。
+///
+/// # 契約
+/// - 後: 一つか二つの命令の符号を `bytes` の末尾へ足す。メモリのオペランドは \[EBX + disp8\]
+/// - 変える: rng, bytes
 fn sse_shifted(rng: &mut Rng, bytes: &mut Vec<u8>) {
     let Some(opcode) = rng.pick(&[0xD1u8, 0xD2, 0xD3, 0xE1, 0xE2, 0xF1, 0xF2, 0xF3]) else { return };
     let (reg, count) = (rng.byte() & 7, rng.byte() & 7);
@@ -165,6 +173,10 @@ fn sse_shifted(rng: &mut Rng, bytes: &mut Vec<u8>) {
 }
 
 /// 即値で欄か量を選ぶ命令、レジスタだけの命令、STMXCSR・PREFETCH のどれか一つを `bytes` へ足す。
+///
+/// # 契約
+/// - 後: 一つの命令の符号を `bytes` の末尾へ足す。書く整数のレジスタは EBX・ESP・EBP でなく、メモリのオペランドは \[EBX + disp8\]
+/// - 変える: rng, bytes
 fn sse_selected(rng: &mut Rng, bytes: &mut Vec<u8>) {
     /// reg の欄に置くもの。
     #[derive(Clone, Copy)]

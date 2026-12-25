@@ -1,22 +1,15 @@
 //! ole32 の関数と、その状態。
 
-use sake_save::Save;
-
 pub(super) mod activate;
 pub mod cases;
 pub(super) mod clsid;
-pub mod coinit;
+pub(super) mod coinit;
 pub mod com;
-pub mod malloc;
+pub(in crate::win) mod malloc;
 mod propvariant;
-pub mod shared;
-pub mod bstr;
-pub mod errinfo;
-pub mod object;
-pub mod flow;
-pub mod stream;
-pub(super) mod taskbar;
-pub mod guidtext;
+pub(in crate::win) mod shared;
+pub(super) mod stream;
+pub(super) mod guidtext;
 mod needs;
 pub mod wmi;
 
@@ -24,43 +17,33 @@ pub mod wmi;
 mod proofs;
 
 /// ole32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
-#[derive(Debug, Default, Save)]
+#[derive(Debug, Default)]
 pub struct Ole32 {
     /// スレッドごとの COM の初期化の回数。
-    #[save(1)]
     pub(in crate::win) co_init: coinit::Com,
-    /// スレッドごとのエラーの情報。
-    #[save(8)]
-    pub(in crate::win) errors: errinfo::Errors,
     /// HGLOBAL の上の流れ。
-    #[save(2)]
-    pub(in crate::win) streams: flow::Streams,
-    /// 作ったタスクバーの一覧。
-    #[save(3)]
-    taskbars: taskbar::Lists,
+    pub(in crate::win) streams: stream::Streams,
     /// COM のオブジェクトの領域。
-    #[save(4)]
     pub(in crate::win) com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。
-    #[save(5)]
     pub(in crate::win) malloc: Option<u32>,
     /// WMI のオブジェクト。
-    #[save(6)]
     wmi: wmi::Wmi,
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
-    #[save(7)]
     classes_opened: bool,
 }
 
-impl crate::win::Windows {
-    /// 動いているプロセスの ole32 の状態 (見るだけ)。
-    #[must_use]
-    pub const fn ole32(&self) -> &Ole32 {
-        &self.own.ole32
+impl crate::win::ctx::DllState for Ole32 {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.ole32, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.ole32
     }
 }
 
-/// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表 ([`crate::win::api::Dll::Ole32`] の [`crate::win::api::Dll::tables`])。win/ole32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &activate::APIS,
     &clsid::APIS,

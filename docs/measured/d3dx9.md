@@ -1,6 +1,6 @@
 # D3DX 9 (d3dx9_35.dll・d3dx9_43.dll) の、Windows 実機で測った規則
 
-実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。DLL は Windows に付かないので、CI は .github/actions/windows-machine で Microsoft の再頒布の書庫から、808 と同じ SHA-256 のものを置く。
+実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。DLL は Windows に付かないので、CI は scripts/ci/redist.ps1 で Microsoft の再頒布の書庫から、808 と同じ SHA-256 のものを置く。
 
 ## D3DXAssembleShader のピクセルシェーダー 1.0 (guest/asmps10.golden、体験版 e155)
 

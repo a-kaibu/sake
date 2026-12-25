@@ -1,13 +1,10 @@
 // sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--baseline] [--speakers none] [--codepage 932|1252] [--repeat N] [--steps N] [--bench] [--first <実行ファイル> <命令の数>]
-//      node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--codepage 932|1252] [--steps N] --save <保存のファイル> <命令の数>
-//      node node/run.mjs <sake_node.wasm> <保存のファイル> <記憶域の根> [--reference] --open
 //      node node/run.mjs <sake_node.wasm> <Mac の実行ファイル> <記憶域の根> [--reference] [--eager] [--steps N] --mac [引数…]
 //      node node/run.mjs <sake_node.wasm> <Linux の実行ファイル> <記憶域の根> [--reference] [--eager] [--steps N] --linux [引数…]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // --mac なら Mac のコマンド (静的リンクの x86-64) として、--linux なら Linux のコマンド (静的リンクの i386 か Arm64) として、残りの引数を
 // 渡して動かす。Linux のコマンドの標準入力は、このコマンドの標準入力の全て。--eager は初めて実行するときから訳す。
-// --save F N は、N 命令まで実行した所の実行の全体をファイル F に保存して、そこで止める。--open はその保存の続きを終わるまで動かす。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
 // 記憶の大きさ) を JSON で書く。--repeat N なら同じ実行を同じ Sake で N 回繰り返し (翻訳した
 // module を返し、空いた番号を使い直すことを確かめる)、最後の実行の値を書く。--first E N なら、先に同じ Sake で
@@ -38,15 +35,9 @@ const repeat = rest.includes("--repeat") ? Number(rest[rest.indexOf("--repeat") 
 const stepLimit = rest.includes("--steps") ? BigInt(rest[rest.indexOf("--steps") + 1]) : undefined;
 const bench = rest.includes("--bench");
 const image = fs.readFileSync(exe);
-if (rest.includes("--save")) {
-  const at = rest.indexOf("--save");
-  fs.writeFileSync(rest[at + 1], sake.save(image, BigInt(rest[at + 2]), { translate, speakers, codepage, stepLimit }));
-  process.exit(0);
-}
 const commandOptions = { translate, eager: rest.includes("--eager"), stepLimit };
 if (words[command] === "--linux") commandOptions.input = fs.readFileSync(0);
 const start = () => {
-  if (rest.includes("--open")) return sake.resume(image, { translate });
   if (command === -1) return sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench });
   if (words[command] === "--mac") return sake.runMac(image, [exe, ...guestWords], commandOptions);
   return sake.runLinux(image, [exe, ...guestWords], commandOptions);
@@ -63,7 +54,6 @@ if (process.env.SAKE_METRICS) {
     translate,
     end: result.report.end,
     steps: Number(result.report.steps),
-    time_ns: Number(result.report.time ?? 0),
     load_ms: milliseconds(result.loadNanos),
     run_ms: milliseconds(result.runNanos),
     instantiate_ms: milliseconds(result.instantiateNanos),
@@ -102,7 +92,7 @@ if (bench && result.report.end === "Halted") {
   process.exit(0);
 }
 if (!/^(Exited|Signaled)/.test(result.report.end)) {
-  process.stderr.write(`sake: ${result.report.end ?? `error ${result.report.error}`}\n`);
+  process.stderr.write(`sake: ${result.report.end}\n`);
   process.exit(1);
 }
 process.exit(result.code);

@@ -34,7 +34,7 @@
 //!
 //! import: 記憶 `env.state` (記憶 0、ブロックと同じ状態の記憶)、記憶 `env.guest` (記憶 1、ホストの記憶)、
 //! 表 `env.links` (表 0) と表 `env.blocks` (表 1、ホストが欄を足すたびに伸ばす)。export: `chain`・`flags`・`call`・`warm`。
-//! 表を import するのはこの module だけ。
+//! 表を import するのはこの module だけ (lint link-table-owner)。
 //!
 //! 64 ビットの番地のブロック ([`crate::wide`]) のつなぎの module ([`wide_module`]) は `chain(remaining: i64, pc: i64) -> code`・
 //! `call`・`warm` を export する。欄と印の引き方は同じ形で、番地の幅と式の定数だけが違う ([`Key`])。`call` が写すのは、その CPU の
@@ -137,12 +137,22 @@ pub const fn blocks_table_type() -> TableType {
 }
 
 /// `call` が欄の無いときに返す: [`MISSING`]。
+///
+/// # 契約
+/// - 後: MISSING を返す命令を書く
+/// - 変える: body
 fn missing(body: &mut Function) {
     body.instruction(&Instruction::I32Const(MISSING));
     body.instruction(&Instruction::Return);
 }
 
 /// 表 `env.blocks` の欄 (局所変数 `module`) が表の外か空なら [`MISSING`] を返す命令。
+///
+/// # 契約
+/// - 後: 欄が表の外か空なら MISSING を返し、そうでなければ何もしない命令を書く
+/// - 変える: body
+///
+/// 篩型で絞らない: 局所変数の番号はどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32) -> ())]
 fn refuse_missing(body: &mut Function, module: u32) {
     // 表の外なら呼ばない。
@@ -162,6 +172,12 @@ fn refuse_missing(body: &mut Function, module: u32) {
 }
 
 /// 状態の記憶の 0 からの欄 `offset` に `value` を書く命令。
+///
+/// # 契約
+/// - 後: 状態の記憶の `offset` の語を `value` にする命令を書く
+/// - 変える: body
+///
+/// 篩型で絞らない: 欄と語はどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
 fn store_state_word(body: &mut Function, offset: u32, value: u32) {
     body.instruction(&Instruction::I32Const(0));
@@ -195,6 +211,12 @@ fn warm_body(key: Key) -> Function {
 }
 
 /// 状態の記憶の `bytes` バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
+///
+/// # 契約
+/// - 後: ホストの記憶の `state` と状態の記憶の 0 の間で `bytes` バイトを写す命令を書く
+/// - 変える: body
+///
+/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
 #[flux_rs::spec(fn(&mut Function, u32, bool) -> ())]
 fn copy_state(body: &mut Function, bytes: u32, to_block: bool) {
     if to_block {
@@ -215,6 +237,7 @@ fn copy_state(body: &mut Function, bytes: u32, to_block: bool) {
 /// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体。写すのは `bytes` バイト @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot) @test(the_wide_module_calls_with_the_state_of_its_cpu)
 ///
 /// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(u32) -> Function)]
 fn call_body(bytes: u32) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);
     refuse_missing(&mut body, CALL_MODULE);
@@ -283,6 +306,10 @@ fn tag_differs(body: &mut Function, key: Key) {
 }
 
 /// つながらないときに返す: Next。
+///
+/// # 契約
+/// - 後: Next の番号を返す命令を書く
+/// - 変える: body
 fn give_up(body: &mut Function) {
     body.instruction(&Instruction::I32Const(Code::Next.number()));
     body.instruction(&Instruction::Return);
@@ -337,6 +364,7 @@ fn chain_body(key: Key) -> Function {
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn<I>() -> Option<Vec<u8>>)]
 pub fn wide_module<I: crate::wide::dispatch::Arch>() -> Option<Vec<u8>> {
     Some(assemble(Key::Wide, u32::try_from(I::BLANK.as_ref().len()).ok()?))
 }
@@ -348,11 +376,18 @@ pub fn wide_module<I: crate::wide::dispatch::Arch>() -> Option<Vec<u8>> {
 #[must_use]
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn() -> Vec<u8>)]
 pub fn module() -> Vec<u8> {
     assemble(Key::Narrow, abi::STATE_BYTES)
 }
 
 /// `call` が状態の記憶の `state_bytes` バイトを写す、つなぎの module。
+///
+/// # 契約
+/// - 後: 番地の幅が `key` の、`chain`・`call`・`warm` (32 ビットなら `flags` も) を export する module
+///
+/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(Key, u32) -> Vec<u8>)]
 fn assemble(key: Key, state_bytes: u32) -> Vec<u8> {
     let mut types = TypeSection::new();
     match key {

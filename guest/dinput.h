@@ -29,7 +29,6 @@ static const GUID KEYBOARD = {0x6f1d2b61, 0xd5a0, 0x11cf, {0xbf, 0xc7, 0x44, 0x4
 static const GUID KEY = {0x55728220, 0xd33c, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
 
 IMPORT HRESULT WINAPI DirectInput8Create(HINSTANCE instance, DWORD version, const GUID *iid, void **out, void *outer);
-IMPORT HRESULT WINAPI DirectInputCreateEx(HINSTANCE instance, DWORD version, const GUID *iid, void **out, void *outer);
 
 typedef HRESULT(WINAPI *QIFN)(void *self, const GUID *iid, void **out);
 typedef DWORD(WINAPI *REFFN)(void *self);

@@ -90,6 +90,7 @@ impl Arith {
     ///
     /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
+    #[flux_rs::spec(fn(u8) -> Option<Arith>)]
     pub const fn from_bits(bits: u8) -> Option<Arith> {
         match bits & 7 {
             0 => Some(Arith::Add),
@@ -311,6 +312,7 @@ impl Operand {
     /// # 契約
     /// - 後: メモリの相手なら同じ形で番地が `addr` の相手、ST(i) ならそのまま @test(x87_blocks_match_the_reference)
     #[must_use]
+    #[flux_rs::sig(fn(Operand, u32) -> Operand)]
     pub const fn at_address(self, addr: u32) -> Operand {
         let mem = MemRef::absolute(addr);
         match self {
@@ -331,6 +333,7 @@ impl X87 {
     /// # 契約
     /// - 後: メモリの相手の番地だけを `addr` にした同じ命令 (メモリの相手が無ければそのまま) @test(x87_blocks_match_the_reference)
     #[must_use]
+    #[flux_rs::sig(fn(X87, u32) -> X87)]
     pub const fn at_address(self, addr: u32) -> X87 {
         let mem = MemRef::absolute(addr);
         match self {

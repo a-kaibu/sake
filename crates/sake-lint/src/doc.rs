@@ -1,6 +1,8 @@
 //! 台帳 (docs/*.toml・architecture.toml・compat/*.toml) を型として読む。
 //!
-//! 台帳は行ごとの文字列の処理で読まない。TOML の構文の誤りは「読めない」、型 (欄の欠け・未知の欄・値の型)
+//! 台帳は行ごとの文字列の処理で読まない。台帳の文字を読む道は [`load`] と [`load_under`] だけで、
+//! 他の所が台帳のパスを `Repo::text`・`Repo::under` に渡すことと、ここの外で TOML を読むことは
+//! lint `typed-ledgers` が拒む。TOML の構文の誤りは「読めない」、型 (欄の欠け・未知の欄・値の型)
 //! の誤りは「台帳の形が違う」として、元のファイルの行を指して報告する。項目の行は
 //! [`toml::Spanned`] から取る。
 
@@ -34,6 +36,17 @@ impl<T> Loaded<'_, T> {
 pub(crate) fn load<'a, T: DeserializeOwned>(repo: &'a Repo, path: &str, report: &mut Report) -> Option<Loaded<'a, T>> {
     let text = repo.text(path);
     parse(path, text, report).map(|value| Loaded { value, text })
+}
+
+/// `dir` の下の `.toml` の台帳を一つずつ `T` として読む。読めないものは報告して飛ばす。
+pub(crate) fn load_under<'a, T: DeserializeOwned>(repo: &'a Repo, dir: &'a str, report: &mut Report) -> Vec<(&'a str, Loaded<'a, T>)> {
+    let mut out = Vec::new();
+    for (path, text) in repo.under(dir, ".toml") {
+        if let Some(value) = parse(path, text, report) {
+            out.push((path, Loaded { value, text }));
+        }
+    }
+    out
 }
 
 /// `text` (ファイル `path` の内容) を `T` として読む。読めなければ報告して `None`。
@@ -81,7 +94,7 @@ mod tests {
     #[test]
     fn an_item_points_at_its_own_lines() {
         let mut repo = Repo::default();
-        repo.put("x.toml", "# c\n\n[[item]]\nid = \"a\"\n\n[[item]]\nid = \"b\"\n".to_owned());
+        repo.edit("x.toml", |_| "# c\n\n[[item]]\nid = \"a\"\n\n[[item]]\nid = \"b\"\n".to_owned());
         let mut report = Report::new("t");
         let Some(ledger) = load::<Ledger>(&repo, "x.toml", &mut report) else { panic!("読めない: {:?}", report.findings) };
         let lines: Vec<usize> = ledger.value.item.iter().map(|item| ledger.line(item)).collect();

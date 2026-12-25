@@ -1,0 +1,195 @@
+//! winmm の waveOut: 仮想の出力装置 ([`device`]) と、開いた装置ごとの通知の仕方と通知の
+//! スレッド。関数は [`api`]。
+//!
+//! 開いた装置ごとに、Windows の winmm と同じく通知のためのスレッド (ゲストから見える一つの
+//! スレッド) を作る。そのスレッドは装置の知らせ (送り出し・再開・閉じる) か次のバッファの返る
+//! 時刻まで待ち、起きたら装置を今まで進めて、返ったバッファに印を付けて通知する
+//! (CALLBACK_FUNCTION の手続きはこのスレッドで呼ぶ)。
+
+pub mod cases;
+pub mod api;
+pub mod device;
+pub mod errortext;
+mod mcitext;
+pub mod joystick;
+pub mod mci;
+mod mcicode;
+mod mcicommand;
+pub mod mcimovie;
+mod mcistring;
+pub(in crate::win) mod mciwave;
+mod mciwords;
+pub mod mixer;
+mod movie;
+pub mod mmio;
+mod needs;
+pub mod timer;
+mod volume;
+mod waveinfo;
+pub mod wasapi;
+
+#[cfg(kani)]
+mod proofs;
+
+use std::collections::{BTreeMap, VecDeque};
+
+use kome::{ObjectId, ThreadId};
+
+use crate::win::ctx::DllState;
+use crate::win::user32::Hwnd;
+use crate::win::{Core, Windows};
+use self::device::Device;
+
+/// 通知の仕方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notify {
+    /// 通知しない (CALLBACK_NULL)。
+    Nothing,
+    /// イベントを知らせる (CALLBACK_EVENT)。
+    Event(ObjectId),
+    /// ウィンドウへ投函する (CALLBACK_WINDOW)。
+    Window(Hwnd),
+    /// 手続きを呼ぶ (CALLBACK_FUNCTION)。
+    Function {
+        /// 手続き。
+        proc_addr: u32,
+        /// 手続きへ渡す値。
+        instance: u32,
+    },
+}
+
+/// 開いた装置。
+#[derive(Debug)]
+pub struct Wave {
+    /// 仮想の装置。
+    pub device: Device,
+    /// 開いたときの先 (番号 0 か WAVE_MAPPER)。
+    route: waveinfo::Route,
+    /// 通知の仕方。
+    pub notify: Notify,
+    /// 通知のスレッド。
+    pub service: ThreadId,
+    /// 通知のスレッドを起こす資源。
+    pub wake: ObjectId,
+    /// 通知のスレッドが呼ぶ手続きの引数 (メッセージ、param1)。呼ぶ順。
+    pub calls: VecDeque<(u32, u32)>,
+    /// 閉じた (通知のスレッドは手続きから戻ったら終わる)。
+    pub closed: bool,
+}
+
+/// 開いた装置の全て。
+#[derive(Debug)]
+pub struct Winmm {
+    /// 出力装置。
+    pub speakers: crate::run::Speakers,
+    /// HWAVEOUT から装置へ。
+    pub waves: BTreeMap<u32, Wave>,
+    /// 通知のスレッドから HWAVEOUT へ。
+    pub services: BTreeMap<ThreadId, u32>,
+    /// マルチメディアの時計 ([`timer`])。
+    pub timers: timer::Timers,
+    /// MCI ([`mci`])。
+    pub mci: mci::Mci,
+    /// 動画の装置 ([`mcimovie`])。
+    pub movies: mcimovie::Movies,
+    /// WAVE の装置 ([`mciwave`])。
+    pub(in crate::win) decks: mciwave::WaveDecks,
+    /// ミキサー ([`mixer`])。
+    pub mixers: mixer::Mixers,
+    /// メモリの上の RIFF のファイル ([`mmio`])。
+    pub mmio: mmio::Mmio,
+    /// プロセスの音の大きさ ([`volume`])。
+    loudness: volume::Loudness,
+    /// 音の終端と WASAPI ([`wasapi`])。
+    pub audio: wasapi::Audio,
+    /// 次の HWAVEOUT。
+    next: u32,
+    /// 装置の数を尋ねたか。
+    counted: bool,
+}
+
+/// 最初の HWAVEOUT。
+const FIRST_WAVE: u32 = 0x0000_C001;
+
+/// 装置の数を尋ねる: 数えたことがあるか `counted`、次の HWAVEOUT の番号 `next` (0 なら装置を開いたことが無い)。
+///
+/// # 契約
+/// - 後: 初めの問い合わせで、装置を開いたことが無ければ真。以後は偽 @kani(winmm_first_count) @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: counted
+///
+/// 篩型で絞らない: 番号はどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(&mut bool, u32) -> bool)]
+const fn first_count(counted: &mut bool, next: u32) -> bool {
+    !core::mem::replace(counted, true) && next == 0
+}
+
+impl Winmm {
+    /// 開いた装置の無い状態。
+    ///
+    /// # 契約
+    /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
+    #[must_use]
+    pub fn new(speakers: crate::run::Speakers) -> Winmm {
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), audio: wasapi::Audio::default(), counted: false, decks: mciwave::WaveDecks::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), loudness: volume::Loudness::default(), next: 0 }
+    }
+
+    /// 開いている HWAVEOUT があるか。
+    ///
+    /// # 契約
+    /// - 後: 閉じていない装置が一つでもあれば真 @test(sake::guests waveinfo::the_default_host_matches_windows)
+    fn any_open(&self) -> bool {
+        self.waves.values().any(|wave| !wave.closed)
+    }
+
+    /// 装置の数を尋ねる。装置をまだ数えても開いてもいなかったかを答える。
+    ///
+    /// # 契約
+    /// - 後: [`first_count`] の答え @test(sake::guests oncewavein::the_default_host_matches_windows)
+    /// - 変える: self.counted
+    #[flux_rs::spec(fn(&mut Self) -> bool)]
+    const fn count(&mut self) -> bool {
+        first_count(&mut self.counted, self.next)
+    }
+
+    /// 新しい HWAVEOUT の値。
+    ///
+    /// # 契約
+    /// - 拒む: 値を使い切った (次の値があふれる) なら `None` で何も変えない
+    /// - 後: 新しい HWAVEOUT の値 (初めは FIRST_WAVE、以後 2 ずつ増える) @test(the_audio_scenario_matches_windows)
+    /// - 変える: self.next
+    /// - 失敗: 何も変えない @test(the_audio_scenario_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
+    pub fn take_handle(&mut self) -> Option<u32> {
+        let handle = if self.next == 0 { FIRST_WAVE } else { self.next };
+        self.next = handle.checked_add(2)?;
+        Some(handle)
+    }
+}
+
+impl DllState for Winmm {
+    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
+        (&mut win.winmm, &mut win.core)
+    }
+
+    fn of(win: &Windows) -> &Self {
+        &win.winmm
+    }
+}
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
+    &api::APIS,
+    &errortext::APIS,
+    &joystick::APIS,
+    &mci::APIS,
+    &mcicommand::APIS,
+    &mcistring::APIS,
+    &mixer::APIS,
+    &mmio::APIS,
+    &timer::APIS,
+    &waveinfo::APIS,
+];
+
+impl crate::win::ctx::SetsLastError for Winmm {}

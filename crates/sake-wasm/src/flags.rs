@@ -4,7 +4,6 @@
 //! 簡約する仕事はどのエンジンでも同じなので、build.rs が `#[path]` でこのファイルを使い、ビルドのときに本体の
 //! バイト列を作る。実行の中では作らない (試験が、組み込んだバイト列とこのファイルの作る本体が同じことを確かめる)。
 
-use sake_num::Clamped;
 use sake_ssa::ir::{Block, Node, Value};
 use wasm_encoder::{BlockType, Function, Instruction, ValType};
 
@@ -53,6 +52,7 @@ pub fn formula(op: sake_ssa::ir::LazyOp) -> Option<Formula> {
 /// - 後: EFLAGS の値と、そこから辿れて二度以上使う、定数でも入口の値でもない値に 0 から順に番号を振った置き方 @test(every_lazy_formula_fits_the_flags_locals)
 ///
 /// 篩型で絞らない: 番号は置く値を数えるだけ
+#[flux_rs::spec(fn(&Block) -> Option<(Value, Vec<Option<u32>>)>)]
 fn placement(block: &Block) -> Option<(Value, Vec<Option<u32>>)> {
     let result = block.steps.last()?.after().flags;
     let mut uses = vec![0u32; block.nodes.len()];
@@ -97,7 +97,7 @@ pub fn function() -> Function {
         body.instruction(&Instruction::Block(BlockType::Empty));
     }
     body.instruction(&Instruction::LocalGet(FLAGS_OP));
-    let targets: Vec<u32> = (0..=u32::clamped(ops.len())).collect();
+    let targets: Vec<u32> = (0..=u32::try_from(ops.len()).unwrap_or(0)).collect();
     body.instruction(&Instruction::BrTable(targets.into(), 0));
     body.instruction(&Instruction::End);
     // case 0 (と知らない番号): 遅延していない。
@@ -123,6 +123,10 @@ pub fn function() -> Function {
 
 /// 遅延したフラグの式の値 `value` を積む: 局所変数に置いた値は (`top` で計算するときを除いて) 読み、他は
 /// 式のまま書く。
+///
+/// # 契約
+/// - 後: 値 `value` を積む命令: 入口の A・B・EFLAGS は引数、他のレジスタと基底は 0、局所変数に置いた値 (top でなければ) はその局所変数、他は使う値を積んでから演算
+/// - 変える: body
 fn expression(body: &mut Function, formula: &Formula, value: Value, top: bool) {
     use sake_ssa::ir::{Input, Node, Un};
     if !top && let Some(slot) = formula.slots.get(value.index()).copied().flatten() {

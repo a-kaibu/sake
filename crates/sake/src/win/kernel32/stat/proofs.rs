@@ -1,21 +1,19 @@
 //! ファイルの情報の欄の並び (`times`・`attribute_data`・`handle_information`) の性質。Windows 実機との照合は guest/attrex.c・
 //! guest/fileinfo.c の縦断試験。
 
-use super::{LINKS, VOLUME_SERIAL, attribute_data, handle_information, pipe_information, times, wish};
-use crate::svc::stamps::Wish;
-use crate::win::cases::Kernel32Case;
+use super::{LINKS, VOLUME_SERIAL, attribute_data, handle_information, times};
 use crate::svc::stamps::Stamp;
 
 /// 欄はどれも元の値の半分で、時刻は下の半分が、長さと番号は上の半分が先に並ぶ。
 #[kani::proof]
 #[kani::unwind(53)]
 fn stat_fields() {
-    let stamp = Stamp { created: kani::any(), accessed: kani::any(), written: kani::any(), number: kani::any() };
+    let stamp = Stamp { created: kani::any(), written: kani::any(), number: kani::any() };
     let (attributes, len): (u32, u64) = (kani::any(), kani::any());
     let whole = |low: u32, high: u32| (high as u64) << 32 | low as u64;
     let data = attribute_data(attributes, stamp, len);
     assert_eq!(data[0], attributes);
-    assert_eq!([whole(data[1], data[2]), whole(data[3], data[4]), whole(data[5], data[6])], [stamp.created, stamp.accessed, stamp.written]);
+    assert_eq!([whole(data[1], data[2]), whole(data[3], data[4]), whole(data[5], data[6])], [stamp.created, stamp.accessed(), stamp.written]);
     assert_eq!(whole(data[8], data[7]), len);
     assert_eq!(data[1..7], times(stamp));
     let info = handle_information(attributes, stamp, len);
@@ -23,20 +21,4 @@ fn stat_fields() {
     assert_eq!((info[7], info[10]), (VOLUME_SERIAL, LINKS));
     assert_eq!(whole(info[9], info[8]), len);
     assert_eq!(whole(info[12], info[11]), stamp.number);
-    let pipe = pipe_information(len, stamp.number);
-    assert_eq!(pipe[..8], [0x80, 0, 0, 0, 0, 0, 0, 0]);
-    assert_eq!(pipe[8..], info[8..]);
-}
-
-/// 全ての時刻で: 0 は何もせず、全てのビットが立つ値は動かさず、他の負の値は拒み、残りはその時刻に決める。
-#[kani::proof]
-#[kani::unwind(1)]
-fn file_time_wishes() {
-    let time: u64 = kani::any();
-    match wish(time) {
-        Ok(Wish::Leave) => assert_eq!(time, 0),
-        Ok(Wish::Pin) => assert_eq!(time, u64::MAX),
-        Ok(Wish::Set(set)) => assert!(set == time && time != 0 && time < 1 << 63),
-        Err(case) => assert!(case == Kernel32Case::UnmeasuredFileTime && time >= 1 << 63 && time != u64::MAX),
-    }
 }

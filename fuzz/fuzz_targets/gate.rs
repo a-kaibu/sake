@@ -5,13 +5,12 @@
 use libfuzzer_sys::fuzz_target;
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::Options;
-use sake_windows::{SHELF, run};
-use sake::win::api::Dll;
+use sake::run::{Options, run};
+use sake::win::api::{Dll, module};
 use sake_testkit::synth::{Signature, from_bytes, program};
 
 fuzz_target!(|bytes: &[u8]| {
-    let signatures: Vec<Signature> = SHELF.tables(Dll::Kernel32).iter().flat_map(|apis| apis.iter()).map(|api| (api.name, api.args)).collect();
+    let signatures: Vec<Signature> = module(Dll::Kernel32).into_iter().map(|api| (api.name, api.args)).collect();
     let (calls, data) = from_bytes(bytes, &signatures);
     let mut host = FakeHost::new(Behavior::default());
     host.add_file("data.txt", sake_testkit::HEADLESS_DATA);

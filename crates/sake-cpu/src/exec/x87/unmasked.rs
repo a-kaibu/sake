@@ -35,6 +35,7 @@ pub(super) struct Shifted {
 /// - 後: `rounded` が大きすぎて制御語 `control` が上位桁あふれを隠していないか、小さすぎて下位桁あふれを隠していないとき、指数をずらした値と、例外 (上位桁あふれか下位桁あふれ、ずらした値の丸めが不正確なら不正確、ほかの例外はそのまま) と切り上げ。それ以外は `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
 ///
 /// 篩型で絞らない: 制御語は生のビットの並びで、戻り値は例外と値の入れ物 (添字・長さは無い)
+#[flux_rs::spec(fn(Rounded, u16) -> Option<Shifted>)]
 pub(super) fn wrapped(rounded: Rounded, control: u16) -> Option<Shifted> {
     let wrapped = rounded.wrapped?;
     let range = if rounded.raised.contains(Exceptions::OVERFLOW) { Exceptions::OVERFLOW } else { Exceptions::UNDERFLOW };

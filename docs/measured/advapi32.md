@@ -7,24 +7,13 @@
 - FreeSid: NULL を返し、最後のエラーを変えない。3 回とも同じ (sha256 A6DB7526…、1262 バイト)。
 - CI の windows-2025 は管理者に上げたトークンで動くので Administrators が 1 になる (windows-2025 の差分)。
 
-## CPU の説明のキー (cpukey)
-
-- HKEY_LOCAL_MACHINE の HARDWARE\DESCRIPTION\System\CentralProcessor\0 は読むために開け、VendorIdentifier と ProcessorNameString は CPUID の答えと一致する。
-
 ## OpenProcessToken・GetTokenInformation (guest/token.golden、808、2026-12-21、3 回同じ、体験版 c02c)
 
 - 808 の普段の起動 (管理者に上げていない UAC の分けたトークン): TokenElevationType は 3 (Limited)、TokenElevation は 0。成り立てば最後のエラーは変えない。
 - GetTokenInformation の大きさが 3、NULL で 0 は値を書かずに書いた大きさ 4 と FALSE・ERROR_INSUFFICIENT_BUFFER (0x7A)。大きさ 8 は成功して書いた大きさ 4。閉じたハンドルは値も書いた大きさも書かずに ERROR_INVALID_HANDLE。
 - OpenProcessToken(NULL) は受け取り先に 0 を書いて FALSE と ERROR_INVALID_HANDLE。CloseHandle(トークン) は TRUE で最後のエラーを変えない。
-- CI の Windows は管理者に上げたトークンで動くので値が違いうる (guest/windows-2025/token.diff)。
-- runas の子も CI の Windows では管理者に上げたトークンのまま (種類 1・昇格 1) で、普通の子も同じ (guest/windows-2025/runas.diff)。
-
-## SID の API (guest/sids.golden・sidtext.golden・rawptr.golden、CI の Windows、2026-12-22)
-
-- IsValidSid は版の下の 4 ビットが 1 で部分が 15 個までかだけを見る。CopySid・EqualSid・GetLengthSid は正しいかを見ない。EqualSid・GetLengthSid・IsWellKnownSid と番地を返す三つは成り立つと最後のエラーを 0 にし、他は変えない。
-- GetSidSubAuthority は部分の数を超える番号も断らずに番地 + 8 + 4 × 番号を返す。GetSidLengthRequired は数を BYTE で読み、上限を見ない。
-- 触れる順: InitializeSid と CreateWellKnownSid は部分の数 (+1) から書き、CopySid と GetLengthSid は部分の数から読む。EqualSid は頭 (+0) から読む。CreateWellKnownSid は要る大きさを SID より先に書く。
-- 文字への変換は権限が 32 ビットを超えれば 0x の 16 進。文字からの変換は、読めない文字で ERROR_INVALID_SID だが、部分の後に `)` `,` `;` が続くときだけ受け取り先へ NULL を書く。
+- CI の Windows は管理者に上げたトークンで動くので値が違いうる (scripts/ci/windows-2025/token.diff)。
+- runas の子も CI の Windows では管理者に上げたトークンのまま (種類 1・昇格 1) で、普通の子も同じ (scripts/ci/windows-2025/runas.diff)。
 
 ## UTF-16 の関数と権利 (guest/regw.golden、808)
 
@@ -42,29 +31,11 @@
 - Windows NT\CurrentVersion の RegisteredOwner と RegisteredOrganization は、どちらの見え方にも無い (ERROR_FILE_NOT_FOUND)。
 - KEY_WOW64_64KEY と KEY_WOW64_32KEY の両方は ERROR_INVALID_PARAMETER (0x57) で、受け取り先は NULL。関数の値で返すだけで、最後のエラーはどれも変えない。
 
-## アクセス制御の一覧 (guest/acls.golden・aclforms.golden・rawptr.golden、CI の Windows、2026-12-22)
-
-- InitializeAcl は大きさを 4 の倍数に切り下げ、版は 2〜4 を受ける。頭は大きさ (+2) から書く。
-- 項目を足す四つの API の断りの順: SID (ERROR_INVALID_SID)、一覧の版を読む (読めなければ access violation)、今の版か渡した版が 4 を超える (ERROR_REVISION_MISMATCH)、旗 (ERROR_INVALID_FLAGS)、正しくない一覧 (ERROR_INVALID_ACL)、入る所が無い (ERROR_ALLOTTED_SPACE_EXCEEDED)。足した一覧の版は今の版と渡した版の大きい方。
-- AddAce は読めない一覧でも例外を起こさずに ERROR_INVALID_PARAMETER。項目の並びは一つずつ頭 (+0) から読み、読めなければ access violation。SID は見ない。種類は渡した版だけで決まり (組の 4 は 3 から、5〜8 は 4 から。一覧の今の版は効かない)、9 から先と 0〜3 はどの版でも置ける。
-- GetAce と GetAclInformation は一覧を頭から読み、読めなければ種類や番号によらず access violation。項目が一覧をはみ出すとき、GetAclInformation の使ったバイトは一覧の大きさで、空きは 0。項目の大きさは 4 より小さくても (0 でも) そのまま足して次の項目へ進む。
-- IsValidAcl の項目: 組 (4) は +8 の 16 ビットが 1 で版 3 から、二つの SID を +12 から持つ。0x13 は部分が一つ以上の SID を持つ。0x12 と 0x15 は項目の後の中身まで正しいときだけ正しい。0x16 から先の知らない種類は大きさ 4 から正しく、4 の倍数でなくてもよい。
-
 ## キーの名前の区切り (RegOpenKeyExA、guest/regslash.golden、808)
 
 - 先頭が `\` の名前 (`\` だけ・`\\` も) は HKEY_CURRENT_USER でも HKEY_LOCAL_MACHINE でも ERROR_BAD_PATHNAME (161) で、
   受け取り先を NULL にする。最後のエラーは変えない。
 - 終わりの `\` と途中の続いた `\\` は飛ばして開く (`Software\`・`Software\\Microsoft` は開ける)。
-
-## セキュリティ記述子 (guest/acls.golden・aclforms.golden・rawptr.golden、CI の Windows、2026-12-22)
-
-- GetSecurityDescriptorDacl は、一覧があれば一覧の番地・ある・既定の順に書く。無ければ、ないの後に、制御の旗によらず既定へ 0 を書き、一覧の番地は書かない。
-- GetSecurityDescriptorLength は制御の旗 (+2) から読み、版を確かめない。SID と一覧の大きさはそれぞれの頭だけから読み、4 の倍数に切り上げて足す。
-- IsValidSecurityDescriptor は NULL も読めない番地も ERROR_INVALID_SECURITY_DESCR で FALSE にし、例外を起こさない。
-
-## 再起動の後のファイルの置き換え (guest/instcalls.golden、2026-12-22、808、体験版 c02c)
-
-- HKEY_LOCAL_MACHINE の SYSTEM\CurrentControlSet\Control\Session Manager は読むために開け、最後のエラーは変えない。置き換えの予定が無ければ、値 PendingFileRenameOperations2 は ERROR_FILE_NOT_FOUND (2) で、大きさを 0 にする。
 
 ## 利用者の名前 (GetUserNameA、guest/username.golden、808、2026-12-21、体験版 0b71)
 

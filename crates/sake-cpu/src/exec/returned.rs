@@ -16,6 +16,7 @@ struct Word([u8; 4]);
 /// - 後: 番地 `addr` の、`access` の失敗 (置いていないメモリ) @test(a_returned_float_is_loaded_like_fld)
 ///
 /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+#[flux_rs::spec(fn(u32, Access) -> MemFault)]
 const fn absent(addr: u32, access: Access) -> MemFault {
     MemFault { addr, access, cause: Cause::NotPresent }
 }

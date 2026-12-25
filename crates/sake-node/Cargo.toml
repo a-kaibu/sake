@@ -11,13 +11,12 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-# 依存は architecture.toml の表だけ。
+# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
 # 中身は wasm32 でだけ作るので、依存も wasm32 でだけ使う。
 [target.'cfg(target_family = "wasm")'.dependencies]
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
-sake-windows.workspace = true
 sake-cpu.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
@@ -25,12 +24,11 @@ sake-jit.workspace = true
 sake-linux.workspace = true
 sake-mac.workspace = true
 sake-meter.workspace = true
-sake-num.workspace = true
 sake-ssa.workspace = true
 sake-wasm.workspace = true
 
 # JavaScript から呼ばれる関数 (no_mangle) と、呼び返しの間だけ貸すメモリの指し先に unsafe を
-# 使う。unsafe_code を除いたワークスペースの表 (architecture.toml の unsafe)。
+# 使う。unsafe_code を除いたワークスペースの表 (docs/exceptions.toml)。
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)", "cfg(flux)"] }
 missing_docs = "deny"
@@ -60,13 +58,13 @@ let_underscore_must_use = "deny"
 # 浮動小数の式を融合積和 (mul_add) や近似の関数に書き換えると丸めが変わり、Windows 実機と同じビットにならない。
 suboptimal_flops = "allow"
 imprecise_flops = "allow"
-# 文書は日本語 (`@test(..)` などの印を含む)。英字の語を `` で囲まない。
+# 文書は日本語の契約 (kome-contract が読む `@test(..)` など)。英字の語を `` で囲むと契約の書式が壊れる。
 doc_markdown = "allow"
-# 失敗の文書は、要る所だけ書く (docs/contracts.md)。
+# 失敗の文書は契約の「拒む」「失敗」の行に書き、sake-lint の contracts がそれを確かめる。
 missing_errors_doc = "allow"
 # 文字列への書き足しは write! だと Result を返し、let_underscore_must_use で捨てられない。push_str(&format!(..)) が失敗の無い書き方。
 format_push_string = "allow"
-# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する。
+# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する (dll-layout の形)。
 wildcard_imports = "allow"
 # Option::map_or_else の閉包は Flux が篩型を運べない (docs/flux.md)。match で書く。
 option_if_let_else = "allow"
@@ -76,12 +74,12 @@ or_fun_call = "allow"
 assert_is_empty = "allow"
 # pub(crate) は「crate の中だけ」という意図を書く。非公開のモジュールの中でも pub に縮めない。
 redundant_pub_crate = "allow"
-# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。どの型の話かが、その行だけで読める。
+# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。sake-lint と kome-contract は型の名前で腕・一覧・欄を照らし合わせる。
 use_self = "allow"
 # API のハンドラは api! の表の型 (引数は組、答えは Result<Reply, End>) に揃える。組を配列にして共通の関数へ渡すのも、失敗しないハンドラが Result を返すのもこの形のため。
 tuple_array_conversions = "allow"
 unnecessary_wraps = "allow"
-# 長さで切ると、続けて読む手順が名前だけの関数に分かれる。
+# 関数の長さは sake-lint の function-size が docs/exceptions.toml の理由つきの例外と合わせて決める。
 too_many_lines = "allow"
 # 関数の中の表や小さな関数は、使う文の隣に置く。
 items_after_statements = "allow"
@@ -108,10 +106,6 @@ needless_pass_by_value = "allow"
 large_types_passed_by_value = "allow"
 
 [dev-dependencies]
-kome.workspace = true
-sake.workspace = true
-sake-windows.workspace = true
-sake-host-native.workspace = true
 sake-meter.workspace = true
 sake-testkit.workspace = true
 

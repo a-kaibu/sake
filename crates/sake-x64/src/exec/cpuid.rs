@@ -30,6 +30,7 @@ const ADDRESS_BITS: u32 = 0x3030;
 ///
 /// 篩型で絞らない: 番号は全ての値を受け付け、表は決まった定数のビットの並び
 #[must_use]
+#[flux_rs::spec(fn(u32) -> [u32; 4])]
 pub const fn leaf(eax: u32) -> [u32; 4] {
     match eax {
         0 => sake_cpu::exec::cpuid::leaf(0),

@@ -6,7 +6,7 @@ use sake_harness::wide::{CODE, Case, Guest as Reference, reference};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::eval::wide::{Guest, Ran, eval_watched};
 use sake_ssa::ir::{Block, Stop};
-use sake_ssa::simplify::{simplify, simplify_owned};
+use sake_ssa::simplify::simplify;
 
 use super::harness::length;
 use super::smt::simplify_is_equivalent;
@@ -54,7 +54,6 @@ pub(super) fn rewrites_match<M: Guest<Cpu: Reference>>(lift: Lift<M>, seed: u64,
     assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
     let ran = compare(&format!("種 {seed} (持ち上げ)"), &block, case);
     let simple = simplify(&block);
-    assert_eq!(simplify_owned(block.clone()), simple, "種 {seed}: 所有版と借用版");
     assert!(simple.well_formed(), "種 {seed}: 簡約で約束が崩れた");
     assert!(simplify(&simple) == simple, "種 {seed}: 二度目の簡約でブロックが変わった");
     compare(&format!("種 {seed} (簡約)"), &simple, case);

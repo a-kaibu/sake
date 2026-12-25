@@ -1,17 +1,17 @@
-# 数	値 (sake-trials bench --update が書く。仮想の時計で動かした sake prof summary)
+# 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
 blocks.count	1119
 calls.captured	0
 end	StepLimit
 frame_gap.count	12
-frame_gap.max	2530264310
-frame_gap.p50	192179920
-frame_gap.p95	2530264310
+frame_gap.max	2530784310
+frame_gap.p50	191699920
+frame_gap.p95	2530784310
 frames	13
 growth.backings	43
-growth.compiled	599867368
+growth.compiled	599867389
 growth.guest_bytes	43835392
 growth.handles	0
-growth.interpreted	132632
+growth.interpreted	132611
 growth.invalidated	0
 growth.ios	0
 growth.objects	1
@@ -28,10 +28,10 @@ meta.dropped	0
 meta.unbalanced	0
 missing.called	0
 peak.backings	49
-peak.compiled	599867368
+peak.compiled	599867389
 peak.guest_bytes	57860096
 peak.handles	3
-peak.interpreted	132632
+peak.interpreted	132611
 peak.invalidated	0
 peak.ios	0
 peak.objects	4
@@ -48,15 +48,15 @@ stat.fallback.cold	13445
 stat.fallback.inside	0
 stat.fallback.short	4966
 stat.fallback.unplaced	0
-stat.jit.calls	24756
-stat.jit.compiled	599867368
+stat.jit.calls	24761
+stat.jit.compiled	599867389
 stat.jit.deduped	100
 stat.jit.flushes	0
-stat.jit.interpreted	132632
+stat.jit.interpreted	132611
 stat.jit.invalidated	0
 stat.jit.links	1164
 stat.jit.optimized	1145
-stat.jit.optimized_steps	588178727
+stat.jit.optimized_steps	588178748
 stat.jit.translated	1160
 stat.run.peak_guest_bytes	57860096
 stat.run.steps	600000000

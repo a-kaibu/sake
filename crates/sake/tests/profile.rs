@@ -15,8 +15,7 @@ mod profile {
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake_host_fake::{Behavior, FakeHost, Seen};
-    use sake::run::{Executor, Library, Metered, Options, Outcome, Program, Reference};
-    use sake_windows::run_program;
+    use sake::run::{Executor, Library, Metered, Options, Outcome, Program, Reference, run_program};
     use sake_meter::Meter;
     use sake_meter::capture::Capture;
     use sake_meter::event::{Gauge, Mark, Missing, Returned};

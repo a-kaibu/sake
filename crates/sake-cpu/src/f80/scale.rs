@@ -4,7 +4,6 @@
 //! FPREM・FPREM1 は仮数の整数の割り算の余りを返す (余りは常に厳密)。照らし合わせる相手は実機の x87
 //! (checks/x86-oracle)。
 
-use sake_num::Clamped;
 use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, denormal_operands, nan_operands, round_pack};
 
 /// FSCALE が指数に足す量の上限 (これより大きい量は、どの有限の値も桁あふれか 0 にする)。
@@ -31,7 +30,8 @@ pub struct Extracted {
 }
 
 impl Remainder {
-    /// 値 `value`、商を書かず、簡約は終わった。
+    /// # 契約
+    /// - 後: 値 `value`、商を書かず、簡約は終わった
     const fn special(value: Rounded) -> Remainder {
         Remainder { value, quotient: None, partial: false }
     }
@@ -67,13 +67,19 @@ impl F80 {
         }
         let (exponent, significand) = self.unpack();
         let amount = by.truncated().clamp(-SCALE_LIMIT, SCALE_LIMIT);
-        let exponent = exponent.saturating_add(i32::clamped(amount));
+        let exponent = exponent.saturating_add(i32::try_from(amount).unwrap_or(0));
         let rounded = round_pack(self.negative(), exponent, significand, 0, Precision::Extended, rounding).also(denormal);
         // ±0 でずらすときは、非正規化数でも下位桁あふれにしない (隠していなくても値はそのまま。実機で確かめた)。
         if by.class() == Class::Zero { Rounded { wrapped: None, ..rounded } } else { rounded }
     }
 
     /// 0 でない有限の値を 0 へ向けて丸めた整数 (`SCALE_LIMIT` を超える大きさは `SCALE_LIMIT` に、0 か NaN か無限大は 0)。
+    ///
+    /// # 契約
+    /// - 後: 0 へ向けて丸めた整数。大きさが `SCALE_LIMIT` を超えれば同じ符号の `SCALE_LIMIT`、有限でない値と 0 は 0
+    ///
+    /// 篩型で絞らない: 切り捨てはビットのずらしで、値は篩型に載らない
+    #[flux_rs::spec(fn(Self) -> i64)]
     fn truncated(self) -> i64 {
         if !matches!(self.class(), Class::Normal | Class::Denormal) {
             return 0;
@@ -82,7 +88,7 @@ impl F80 {
         let unbiased = exponent - BIAS;
         let magnitude = match unbiased {
             ..0 => 0,
-            0..=16 => i64::clamped(significand >> (63 - unbiased)),
+            0..=16 => i64::try_from(significand >> (63 - unbiased)).unwrap_or(SCALE_LIMIT),
             _ => SCALE_LIMIT,
         };
         if self.negative() { magnitude.wrapping_neg() } else { magnitude }
@@ -139,14 +145,14 @@ impl F80 {
                 return Rounded::exact(F80::zero(self.negative()));
             }
             let zeros = rest.leading_zeros();
-            let shift = i32::clamped(zeros);
+            let shift = i32::try_from(zeros).unwrap_or(0);
             round_pack(negative, exponent - shift, rest << zeros, 0, Precision::Extended, Rounding::Nearest)
         };
         if difference >= 64 {
             let n = 32i32.wrapping_add(difference & 31);
             let dividend = u128::from(ma) << n;
             let rest = dividend.checked_rem(u128::from(mb)).unwrap_or(0);
-            let value = pack(negative, ea.wrapping_sub(n), u64::clamped(rest)).also(denormal);
+            let value = pack(negative, ea.wrapping_sub(n), u64::try_from(rest).unwrap_or(0)).also(denormal);
             return Remainder { value, quotient: Some(0), partial: true };
         }
         if difference < 0 {
@@ -161,10 +167,10 @@ impl F80 {
             }
             // |by| - |self| は by の指数で表せる。
             let rest = (u128::from(mb) << 1).saturating_sub(u128::from(ma));
-            let value = pack(!negative, eb - 1, u64::clamped(rest)).also(denormal);
+            let value = pack(!negative, eb - 1, u64::try_from(rest).unwrap_or(0)).also(denormal);
             return Remainder { value, quotient: Some(1), partial: false };
         }
-        let shift = u32::clamped(difference);
+        let shift = u32::try_from(difference).unwrap_or(0);
         let dividend = u128::from(ma) << shift;
         let divisor = u128::from(mb);
         let (mut quotient, mut rest) = (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0));
@@ -175,8 +181,8 @@ impl F80 {
             rest = divisor.saturating_sub(rest);
             sign = !sign;
         }
-        let value = pack(sign, eb, u64::clamped(rest)).also(denormal);
-        Remainder { value, quotient: Some(u8::clamped(quotient & 7)), partial: false }
+        let value = pack(sign, eb, u64::try_from(rest).unwrap_or(0)).also(denormal);
+        Remainder { value, quotient: Some(u8::try_from(quotient & 7).unwrap_or(0)), partial: false }
     }
 }
 

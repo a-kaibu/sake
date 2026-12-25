@@ -34,6 +34,12 @@ struct Fields {
 
 impl Fields {
     /// 語から読む。
+    ///
+    /// # 契約
+    /// - 後: 語の欄
+    ///
+    /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+    #[flux_rs::spec(fn(u32) -> Self)]
     const fn new(word: u32) -> Fields {
         let lane = match field(word, 22, 2) {
             0 => Lane::B,
@@ -53,6 +59,11 @@ impl Fields {
     }
 
     /// 幅 `lane` の要素で、レジスタの使う所を埋める形。
+    ///
+    /// # 契約
+    /// - 拒む: 64 ビットの半分のレジスタに D の要素を並べる形なら `None`
+    /// - 後: 一つの形なら 1 個、でなければ 64 ビットか 128 ビットを埋める数の形
+    #[flux_rs::spec(fn(Self, Lane) -> Option<Shape>)]
     const fn shape(self, lane: Lane) -> Option<Shape> {
         if self.scalar {
             return Some(Shape { lane, count: 1 });
@@ -66,22 +77,37 @@ impl Fields {
     }
 
     /// 狭い側の要素が 64 ビットを埋める形 (一つの形なら 1 個)。
+    ///
+    /// # 契約
+    /// - 後: 幅 `lane` の要素の形
+    #[flux_rs::spec(fn(Self, Lane) -> Shape)]
     const fn narrow(self, lane: Lane) -> Shape {
         Shape { lane, count: if self.scalar { 1 } else { in_half(lane) } }
     }
 
     /// 狭い側のレジスタの上半分を使うか。
+    ///
+    /// # 契約
+    /// - 後: 並んだ要素の形で、128 ビットのビットが立っていれば `true`
+    #[flux_rs::spec(fn(Self) -> bool)]
     const fn high(self) -> bool {
         self.full && !self.scalar
     }
 
     /// 要素が D か。
+    ///
+    /// # 契約
+    /// - 後: D なら `true`
+    #[flux_rs::spec(fn(Self) -> bool)]
     const fn is_d(self) -> bool {
         matches!(self.lane, Lane::D)
     }
 }
 
 /// 64 ビットに入る要素の数。
+///
+/// # 契約
+/// - 後: B から順に 8・4・2・1
 #[flux_rs::spec(fn(Lane) -> u32{v: 1 <= v && v <= 8})]
 const fn in_half(lane: Lane) -> u32 {
     match lane {
@@ -93,6 +119,13 @@ const fn in_half(lane: Lane) -> u32 {
 }
 
 /// SIMD の計算の命令。
+///
+/// # 契約
+/// - 拒む: この CPU に無い命令なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     let fields = Fields::new(word);
     if flag(word, 31) || (fields.scalar && !fields.full) {
@@ -140,6 +173,13 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// 要素の並べ替え (ZIP・UZP・TRN)。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Arrange>)]
 const fn permute(word: u32, fields: Fields) -> Option<Arrange> {
     let later = flag(word, 14);
     let op = match field(word, 12, 2) {
@@ -155,6 +195,13 @@ const fn permute(word: u32, fields: Fields) -> Option<Arrange> {
 }
 
 /// つないだバイトの並びからの取り出し (EXT)。
+///
+/// # 契約
+/// - 拒む: 64 ビットの形で、始めが 8 以上なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Arrange>)]
 const fn extract(word: u32, fields: Fields) -> Option<Arrange> {
     let from = field(word, 11, 4);
     if !fields.full && from >= 8 {
@@ -165,6 +212,13 @@ const fn extract(word: u32, fields: Fields) -> Option<Arrange> {
 }
 
 /// 一つの要素の写し (DUP・INS・SMOV・UMOV)。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Arrange>)]
 const fn copy(word: u32, fields: Fields) -> Option<Arrange> {
     let (place, op) = (field(word, 16, 5), field(word, 11, 4));
     // 一番下の 1 のビットが幅を、その上が番号を表す。
@@ -201,6 +255,13 @@ const fn copy(word: u32, fields: Fields) -> Option<Arrange> {
 }
 
 /// 広げた即値の命令 (MOVI・MVNI・FMOV・ORR・BIC)。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn modified(word: u32, fields: Fields) -> Option<Inst> {
     if flag(word, 11) {
         return None;
@@ -231,6 +292,12 @@ const fn modified(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 8 ビットの一つずつを、8 ビットの 0 か全て 1 に広げる。
+///
+/// # 契約
+/// - 後: `bits` の `n` 番目のビットが、`n` 番目のバイトを埋めた値
+///
+/// 篩型で絞らない: ビットの並びで、下位 8 ビットだけを読む
+#[flux_rs::spec(fn(u32) -> u64)]
 const fn spread(bits: u32) -> u64 {
     let (mut value, mut at) = (0, 0);
     while at < 8 {
@@ -243,6 +310,13 @@ const fn spread(bits: u32) -> u64 {
 }
 
 /// 三つのレジスタの、同じ幅の要素の演算。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn three_same(word: u32, fields: Fields) -> Option<Inst> {
     let (code, unsigned, d) = (field(word, 11, 5), fields.second, fields.is_d());
     let Fields { scalar, lane, rd, rn, rm, .. } = fields;
@@ -294,6 +368,12 @@ const fn three_same(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 三つのレジスタのビットごとの演算。
+///
+/// # 契約
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Vector)]
 const fn logic(word: u32, fields: Fields) -> Vector {
     let op = match (fields.second, field(word, 22, 2)) {
         (false, 0) => VectorLogic::And,
@@ -310,6 +390,13 @@ const fn logic(word: u32, fields: Fields) -> Vector {
 }
 
 /// 三つのレジスタの、幅の違う要素の演算。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn three_different(word: u32, fields: Fields) -> Option<Inst> {
     let (code, unsigned) = (field(word, 12, 4), fields.second);
     let (high, lane) = (fields.high(), fields.lane);
@@ -342,6 +429,13 @@ const fn three_different(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 一つのレジスタの要素ごとの演算。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn two_misc(word: u32, fields: Fields) -> Option<Inst> {
     let (code, second, d) = (field(word, 12, 5), fields.second, fields.is_d());
     let Fields { scalar, lane, rd, rn, .. } = fields;
@@ -388,6 +482,13 @@ const fn two_misc(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 塊の中の要素の並びを逆にする命令 (REV16・REV32・REV64)。
+///
+/// # 契約
+/// - 拒む: 要素が塊より小さくなければ `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn reverse(word: u32, fields: Fields) -> Option<Inst> {
     let within = match (flag(word, 12), fields.second) {
         (false, false) => Lane::D,
@@ -404,6 +505,13 @@ const fn reverse(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 狭める命令 (XTN・SQXTN・SQXTUN・UQXTN) と、幅だけずらして広げる命令 (SHLL)。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn narrow_misc(word: u32, fields: Fields) -> Option<Inst> {
     if fields.is_d() {
         return None;
@@ -423,6 +531,13 @@ const fn narrow_misc(word: u32, fields: Fields) -> Option<Inst> {
 }
 
 /// 全ての要素を一つにまとめる命令と、二つの要素を一つにする形。
+///
+/// # 契約
+/// - 拒む: 無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 const fn across(word: u32, fields: Fields) -> Option<Inst> {
     let (code, signed) = (field(word, 12, 5), !fields.second);
     let Fields { scalar, full, lane, rd, rn, .. } = fields;

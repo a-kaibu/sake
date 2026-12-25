@@ -1,0 +1,5 @@
+--- guest/spi.golden
++++ windows-2025/spi
+@@ -33 +33 @@
+-get.0x0000006e=0x00000001 error=0x000004d2 words: 0x00000001
++get.0x0000006e=0x00000001 error=0x000004d2 words: 0x00000000

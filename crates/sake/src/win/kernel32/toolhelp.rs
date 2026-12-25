@@ -8,8 +8,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_save::Save;
-use crate::win::args::{Flags, ProcessNumber};
 use std::collections::BTreeMap;
 
 use crate::end::End;
@@ -47,49 +45,39 @@ const REGISTRY_ID: u32 = 0x64;
 const NORMAL_PRIORITY: u32 = 8;
 
 /// 写しの鍵。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SnapshotKey(u32);
 
 /// 一覧の一つのプロセス。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Running {
     /// 番号。
-    #[save(1)]
     id: u32,
     /// スレッドの数。
-    #[save(2)]
     threads: u32,
     /// 親の番号。
-    #[save(3)]
     parent: u32,
     /// スレッドの基本の優先度。
-    #[save(4)]
     priority: u32,
     /// 実行ファイルの名前 (ANSI、終わりの 0 を含めない)。
-    #[save(5)]
     name: Vec<u8>,
 }
 
 /// 一つの写し。
-#[derive(Debug, Save)]
+#[derive(Debug)]
 struct Snapshot {
     /// 作ったときの一覧。
-    #[save(1)]
     processes: Vec<Running>,
     /// 次に返す位置。
-    #[save(2)]
     next: usize,
 }
 
 /// 開いている写し。
-#[derive(Debug, Default, Save)]
+#[derive(Debug, Default)]
 pub(in crate::win) struct Snapshots {
     /// 鍵から写しへ。
-    #[save(1)]
     open: BTreeMap<SnapshotKey, Snapshot>,
     /// 次の鍵の番号。
-    #[save(2)]
     next: u32,
 }
 
@@ -108,7 +96,7 @@ impl Snapshots {
 ///
 /// # 契約
 /// - 拒む: 実行ファイルの名前を ANSI にできなければ `Unsupported`
-/// - 後: `[System Process]`・`System`・`Registry` と、終わっていない各々のプロセス (スレッドの数は今あるもの、優先度は種類のもの、親は起こしたプロセス) @test(sake::guests childsnap::the_default_host_matches_windows)
+/// - 後: `[System Process]`・`System`・`Registry` と、終わっていない各々のプロセス (スレッドの数は今あるもの、親は起こしたプロセス) @test(sake::guests childsnap::the_default_host_matches_windows)
 /// - 変える: なし
 fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
     let mut processes = vec![
@@ -121,7 +109,7 @@ fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
         let units: Vec<u16> = member.name.encode_utf16().collect();
         let name = ansi(&units, ctx.core().code_page).ok_or(unsupported("CreateToolhelp32Snapshot", Kernel32Case::ExeNameNotInAnsiTable))?;
         let threads = u32::try_from(member.threads).map_err(|_| state("スレッドの数"))?;
-        processes.push(Running { id: member.pid, threads, parent: member.parent, priority: member.priority, name });
+        processes.push(Running { id: member.pid, threads, parent: member.parent, priority: NORMAL_PRIORITY, name });
     }
     Ok(processes)
 }
@@ -132,6 +120,7 @@ fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
 /// - 後: TH32CS_SNAPPROCESS だけか、それに TH32CS_INHERIT を足した旗なら真 @kani(toolhelp_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (印を見るだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
 pub(super) const fn process_snapshot(flags: u32) -> bool {
     flags & !INHERIT == SNAP_PROCESS
 }
@@ -143,9 +132,9 @@ pub(super) const fn process_snapshot(flags: u32) -> bool {
 /// - 失敗: 変えうる ctx — 鍵を進めた後でハンドルが尽きる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ProcessNumber)) -> Result<Reply, End>)]
-fn create_snapshot(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _process): (Flags, ProcessNumber)) -> Result<Reply, End> {
-    if !process_snapshot(flags.0) {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn create_snapshot(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _process): (u32, u32)) -> Result<Reply, End> {
+    if !process_snapshot(flags) {
         return Err(unsupported("CreateToolhelp32Snapshot", Kernel32Case::SnapshotFlags));
     }
     let processes = running(ctx)?;
@@ -172,6 +161,7 @@ pub(super) struct Stepped {
 /// - 後: Process32First は最初の項目、Process32Next は `next` の項目を答え、次はその後。`count` に着いていれば答えは無く、位置は動かない @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_positions)
 ///
 /// 篩型で絞らない: 位置はどの値でも (`count` と比べる)
+#[flux_rs::spec(fn(usize, usize, bool) -> Stepped)]
 pub(super) const fn step(count: usize, next: usize, first: bool) -> Stepped {
     let at = if first { 0 } else { next };
     if at < count { Stepped { shown: Some(at), next: at.saturating_add(1) } } else { Stepped { shown: None, next: at } }
@@ -184,6 +174,7 @@ pub(super) const fn step(count: usize, next: usize, first: bool) -> Stepped {
 /// - 後: 使われない欄は 0 で、番号・スレッドの数・親・優先度と、[`NAME_LEN`] に収まる名前と終わりの 0 @test(sake::guests toolhelp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号と数はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&Running) -> Vec<u8>)]
 fn entry_bytes(process: &Running) -> Vec<u8> {
     let mut bytes = crate::guest::le_bytes(&[0, process.id, 0, 0, process.threads, process.parent, process.priority, 0]);
     bytes.extend(process.name.iter().take(NAME_LEN.saturating_sub(1)));
@@ -208,6 +199,7 @@ pub(super) enum Checked {
 /// - 後: 296 以上の大きさと写しなら `Read`。小さい大きさは ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE、両方は `Unmeasured` @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_entry_checks)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, Option<SnapshotKey>) -> Checked)]
 pub(super) const fn checked(size: u32, key: Option<SnapshotKey>) -> Checked {
     match (size < ENTRY_LEN, key) {
         (true, Some(_)) => Checked::Fail(WinError::BAD_LENGTH),
@@ -231,7 +223,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, en
     };
     let key = match ctx.core().handles.get(handle) {
         Some(Object::Snapshot(key)) => Some(key),
-        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Key(..) | Object::Desktop | Object::Station) | None => None,
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Key(..) | Object::Desktop | Object::Station) | None => None,
     };
     let key = match checked(size, key) {
         Checked::Read(key) => key,

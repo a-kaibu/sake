@@ -66,6 +66,7 @@ pub(crate) fn call_before<B: Bus>(bus: &mut B, ret: u32) -> Option<(u32, Option<
 /// - 後: その `call` の長さ (バイト) と行き先 @test(a_call_before_a_return_address_is_recognised)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&[u8], u32, usize) -> Option<(u32, Target)>)]
 fn call_of(bytes: &[u8], ret: u32, len: usize) -> Option<(u32, Target)> {
     let code = bytes.get(bytes.len().saturating_sub(len)..)?;
     let Ok(width) = u32::try_from(len) else { return None };
@@ -104,6 +105,7 @@ fn entry_of<B: Bus>(bus: &mut B, target: Target) -> Option<u32> {
 /// - 後: `addr` を含む範囲が `images` にあるか @test(a_call_before_a_return_address_is_recognised)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&[(u32, u32)], u32) -> bool)]
 pub(crate) fn in_images(images: &[(u32, u32)], addr: u32) -> bool {
     images.iter().any(|(base, size)| addr.wrapping_sub(*base) < *size)
 }
@@ -204,6 +206,7 @@ fn word_at<B: Bus>(bus: &mut B, addr: u32) -> Option<u32> {
 /// - 後: 開始関数の枠 @test(a_call_before_a_return_address_is_recognised)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(Option<u32>, u32) -> Option<Frame>)]
 fn start_frame(start: Option<u32>, inner: u32) -> Option<Frame> {
     let start = start?;
     (start <= inner && inner.wrapping_sub(start) < MAX_FUNCTION).then_some(Frame::Guest(Guest::Entry(start)))

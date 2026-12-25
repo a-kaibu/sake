@@ -1,30 +1,24 @@
 //! WMI が答える、sake の機械の名前の空間・クラス・項目。
 //!
 //! 項目の値は機械ごとに違う。sake の機械は、Windows に入っている汎用の装置の一台の仮想機械。
-//! 測った機械の値は写さない。どの項目も空でない文字列で、これは
+//! 測った機械の値は写さない (規則 machine-ids)。どの項目も空でない文字列で、これは
 //! 実機 (guest/wmi.golden) と同じ。
 
-use sake_save::Save;
 use crate::text::Wide;
 
 /// インスタンスを一つ持つクラス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(super) enum Class {
     /// Win32_VideoController。
-    #[save(1)]
     VideoController,
     /// Win32_BaseBoard。
-    #[save(2)]
     BaseBoard,
     /// Win32_BIOS。
-    #[save(3)]
     Bios,
     /// Win32_OperatingSystem。
-    #[save(4)]
     OperatingSystem,
     /// Win32_ComputerSystem。
-    #[save(5)]
     ComputerSystem,
 }
 
@@ -48,6 +42,7 @@ const NAMESPACE: &str = r"root\cimv2";
 /// - 後: 前置き `\\.\` が有っても無くても、大文字と小文字を区別せずに root\cimv2 なら真 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
 ///
 /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
+#[flux_rs::spec(fn(&Wide) -> bool)]
 pub(super) fn is_namespace(path: &Wide) -> bool {
     path.ascii().is_some_and(|path| {
         let name = path.strip_prefix(THIS_MACHINE.as_bytes()).unwrap_or(&path);
@@ -63,6 +58,7 @@ impl Class {
     /// - 後: 大文字と小文字を区別せずに同じ名前のクラス @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
     ///
     /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
+    #[flux_rs::spec(fn(&Wide) -> Option<Class>)]
     pub(super) fn named(name: &Wide) -> Option<Class> {
         let name = name.ascii()?;
         for (known, class) in CLASSES {
@@ -77,6 +73,7 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 名前と、空でない値の組 @test(every_value_is_present_and_ascii)
+    #[flux_rs::spec(fn(Self) -> &[(&str, &str)])]
     const fn properties(self) -> &'static [(&'static str, &'static str)] {
         match self {
             Class::VideoController => &[("PNPDeviceID", r"ROOT\BASICDISPLAY\0000"), ("DriverVersion", "10.0.26100.1")],
@@ -94,6 +91,7 @@ impl Class {
     /// - 後: 大文字と小文字を区別せずに同じ名前の項目の値 @test(sake::guests wmi::the_default_host_matches_windows) @test(only_the_measured_names_are_answered)
     ///
     /// 篩型で絞らない: 文字列はどれでも (比べるだけ)
+    #[flux_rs::spec(fn(Self, &Wide) -> Option<&str>)]
     pub(super) fn property(self, name: &Wide) -> Option<&'static str> {
         let name = name.ascii()?;
         for (known, value) in self.properties() {

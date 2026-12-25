@@ -132,31 +132,8 @@ static void free_space(const char *label, LPCSTR root) {
     unsigned long long total = 0xAAAAAAAAAAAAAAAAull;
     unsigned long long free = 0xAAAAAAAAAAAAAAAAull;
     BOOL done;
-    BOOL done_ex;
-    DWORD err, err_ex, attempt;
-    /* 二つの関数の値は同じ瞬間のものではない。書き出しも空きを変えうるので、
-     * 一切書く前に測り、空きクラスタが前後で変わらない一組だけを比べる。 */
-    for (attempt = 0; attempt < 8; attempt++) {
-        DWORD after_sectors, after_bytes, after_free, after_total;
-        SetLastError(MARK);
-        done = GetDiskFreeSpaceA(root, &sectors, &bytes, &free_clusters, &clusters);
-        err = GetLastError();
-        SetLastError(MARK);
-        done_ex = GetDiskFreeSpaceExA(root, &available, &total, &free);
-        err_ex = GetLastError();
-        if (!done || !done_ex) {
-            break;
-        }
-        if (GetDiskFreeSpaceA(root, &after_sectors, &after_bytes, &after_free, &after_total) &&
-            sectors == after_sectors && bytes == after_bytes && free_clusters == after_free && clusters == after_total) {
-            break;
-        }
-    }
-    if (attempt == 8) {
-        put("disk: no stable sample\r\n");
-        ExitProcess(1);
-    }
-    SetLastError(err);
+    SetLastError(MARK);
+    done = GetDiskFreeSpaceA(root, &sectors, &bytes, &free_clusters, &clusters);
     answer(label, (DWORD)done);
     if (done) {
         put(label);
@@ -165,11 +142,12 @@ static void free_space(const char *label, LPCSTR root) {
         put_value(" cluster_power_of_two", sectors != 0 && (sectors & (sectors - 1)) == 0);
         put("\r\n");
     }
+    SetLastError(MARK);
+    done = GetDiskFreeSpaceExA(root, &available, &total, &free);
     put(label);
     put(".ex");
-    SetLastError(err_ex);
-    answer("", (DWORD)done_ex);
-    if (done_ex) {
+    answer("", (DWORD)done);
+    if (done) {
         put(label);
         put_value(".ex.available_within_free", available <= free);
         put_value(" free_within_total", free <= total);

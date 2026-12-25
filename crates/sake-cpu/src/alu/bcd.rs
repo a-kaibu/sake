@@ -22,6 +22,12 @@ pub enum Bcd {
 }
 
 /// 下の桁を直すか (桁が 9 を超えるか AF)。
+///
+/// # 契約
+/// - 後: `al` の下の桁が 9 を超えるか AF が立っていれば `true`
+///
+/// 篩型で絞らない: 桁はビットの切り出しで、戻り値は真偽
+#[flux_rs::spec(fn(u32, Flags) -> bool)]
 const fn low_digit(al: u32, flags: Flags) -> bool {
     al & 0xF > 9 || flags.any(Flags::AF)
 }
@@ -33,6 +39,7 @@ const fn low_digit(al: u32, flags: Flags) -> bool {
 /// - 後: 直した AX の値 (16 ビット) と、6 つの状態フラグの変更。DAA・DAS は OF、AAA・AAS は OF・SF・ZF・PF、AAM・AAD は OF・AF・CF が未定義 @kani(decimal_adjustments_stay_in_sixteen_bits) @test(decimal_adjustments_keep_decimal_arithmetic)
 ///
 /// 篩型で絞らない: 上位を捨てて 16 ビットだけを読み、結果はビットの切り詰めなので、値は篩型に載らない
+#[flux_rs::spec(fn(Bcd, u32, Flags) -> Result<(u32, Update), DivideError>)]
 pub const fn bcd(op: Bcd, ax: u32, flags: Flags) -> Result<(u32, Update), DivideError> {
     let (al, ah) = (ax & 0xFF, (ax >> 8) & 0xFF);
     let low = low_digit(al, flags);

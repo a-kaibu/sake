@@ -40,6 +40,7 @@ impl Entries {
     /// - 後: 序数 `ordinal` の入口 @test(entries_are_numbered_across_bundles)
     ///
     /// 篩型で絞らない: 序数はどの値でも (無ければ None で返す)
+    #[flux_rs::spec(fn(&Self, u16) -> Option<Entry>)]
     #[must_use]
     pub fn get(&self, ordinal: u16) -> Option<Entry> {
         let at = usize::from(ordinal).checked_sub(1)?;
@@ -60,6 +61,7 @@ impl Entries {
     /// - 後: 序数の表の長さ (使っていない序数を含む) @test(entries_are_numbered_across_bundles)
     ///
     /// 篩型で絞らない: 長さは表のまま
+    #[flux_rs::spec(fn(&Self) -> usize)]
     #[must_use]
     pub const fn count(&self) -> usize {
         self.slots.len()
@@ -74,6 +76,7 @@ impl Entries {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置と長さはどの値でも (届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8], usize, u16, u16) -> Result<Entries, NeError>)]
 pub(super) fn read(file: &[u8], table: usize, len: u16, segments: u16) -> Result<Entries, NeError> {
     let short = NeError::Truncated(Part::EntryTable);
     let mut slots = Vec::new();
@@ -140,6 +143,7 @@ fn entry(at: &mut Cursor<'_>, indicator: u8, segments: u16) -> Result<Option<Ent
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 序数はどの値でも (無ければ Err で返す)
+#[flux_rs::spec(fn(&Entries, u16) -> Result<u16, NeError>)]
 pub(super) fn known(entries: &Entries, ordinal: u16) -> Result<u16, NeError> {
     match entries.get(ordinal) {
         Some(_) => Ok(ordinal),

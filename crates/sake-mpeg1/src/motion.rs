@@ -90,7 +90,7 @@ fn read_part(bits: &mut Bits<'_>, codes: &Table, extra: u32, previous: i16) -> R
     } else {
         let rest = i16::try_from(bits.take(extra)?).map_err(|_| Broken::Code)?;
         let size = code.saturating_abs().saturating_sub(1).saturating_mul(unit).saturating_add(rest).saturating_add(1);
-        if code.is_negative() { size.saturating_neg() } else { size }
+        if code < 0 { size.saturating_neg() } else { size }
     };
     let limit = unit.saturating_mul(16);
     let sum = previous.saturating_add(difference);
