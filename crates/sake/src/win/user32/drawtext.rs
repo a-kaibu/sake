@@ -18,13 +18,13 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::gdi32::Hgdi;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, read_rect_16, unsupported};
+use crate::win::api::{Api, read_rect_16, unsupported};
 use crate::win::args::{DataLength, Flags, Hdc};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 
 /// 字の並びの関数。
-pub static APIS: [Api; 2] = [api!(User32, "DrawTextW", draw_text_w), api!(User32, "DrawTextA", draw_text_a)];
+pub static APIS: [Api; 2] = [row!(User32, "DrawTextW", draw_text_w), row!(User32, "DrawTextA", draw_text_a)];
 
 /// 関数の名前。
 const API: &str = "DrawTextW";

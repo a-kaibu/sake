@@ -199,7 +199,7 @@ pub(in crate::win::user32) fn shown_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
     let proc = window.proc_addr;
     let edit = matches!(window.role, Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false, .. }, .. }));
     if edit && super::own_control(ctx.dll(), hwnd).is_some() {
-        return super::super::needs::api_gate(ctx, Dll::Sake, "EditProcA");
+        return super::super::needs::api_gate(ctx, Dll::Sakeuser32, "EditProcA");
     }
     Ok(proc)
 }

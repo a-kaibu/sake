@@ -16,18 +16,18 @@ use kome::ThreadId;
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// カーソルの関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "CreateCursor", create_cursor),
-    api!(User32, "ShowCursor", show_cursor),
-    api!(User32, "DestroyCursor", destroy_cursor),
-    api!(User32, "GetCursor", get_cursor),
-    api!(User32, "SetCursor", set_cursor, crate::win::api::FirstUse::CALLED),
-    api!(User32, "PtInRect", pt_in_rect),
+    row!(User32, "CreateCursor", create_cursor),
+    row!(User32, "ShowCursor", show_cursor),
+    row!(User32, "DestroyCursor", destroy_cursor),
+    row!(User32, "GetCursor", get_cursor),
+    row!(User32, "SetCursor", set_cursor, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "PtInRect", pt_in_rect),
 ];
 
 /// カーソルのハンドル。

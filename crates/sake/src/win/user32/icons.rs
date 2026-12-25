@@ -15,18 +15,18 @@ use super::Encoding;
 use super::class::icon::Usage;
 use super::cursor::{ARROW, Hcursor, Mono};
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// アイコンの関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "LoadIconA", load_icon_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "LoadIconW", load_icon_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "LoadCursorA", load_cursor_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "LoadCursorW", load_cursor_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "CreateIcon", create_icon, crate::win::api::FirstUse::CALLED),
-    api!(User32, "DestroyIcon", destroy_icon, crate::win::api::FirstUse::CALLED),
+    row!(User32, "LoadIconA", load_icon_a, crate::win::user32::frame::FirstUse::BOTH),
+    row!(User32, "LoadIconW", load_icon_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "LoadCursorA", load_cursor_a, crate::win::user32::frame::FirstUse::BOTH),
+    row!(User32, "LoadCursorW", load_cursor_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "CreateIcon", create_icon, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "DestroyIcon", destroy_icon, crate::win::user32::frame::FirstUse::CALLED),
 ];
 
 /// LoadIconA・LoadCursorA(NULL, 番号) の測った結果。

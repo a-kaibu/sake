@@ -11,7 +11,7 @@ mod proofs;
 
 use sake_save::Save;
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{Flags, MessageNumber};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -21,7 +21,7 @@ use crate::win::Reply;
 
 /// メッセージの濾過の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "ChangeWindowMessageFilter", change_window_message_filter),
+    row!(User32, "ChangeWindowMessageFilter", change_window_message_filter),
 ];
 
 /// MSGFLT_ADD。

@@ -140,7 +140,6 @@ pub(super) fn reveal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd)
 pub(super) fn reveal_family(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
     user.set_visible(surfaces, hwnd, Reach::Shown).ok_or(state("見せるウィンドウが無い"))?;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
-    user.local.ever_shown = true;
     Ok(())
 }
 

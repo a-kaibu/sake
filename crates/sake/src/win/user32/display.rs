@@ -17,7 +17,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::Reply;
 use self::change::change_display_settings_a;
 use self::devices::{NAME_ROOM, enum_display_devices_a, enum_display_devices_w};
@@ -27,10 +27,10 @@ mod proofs;
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
-    api!(User32, "EnumDisplayDevicesA", enum_display_devices_a),
-    api!(User32, "EnumDisplayDevicesW", enum_display_devices_w),
-    api!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
+    row!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
+    row!(User32, "EnumDisplayDevicesA", enum_display_devices_a),
+    row!(User32, "EnumDisplayDevicesW", enum_display_devices_w),
+    row!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
 ];
 
 /// ENUM_CURRENT_SETTINGS。

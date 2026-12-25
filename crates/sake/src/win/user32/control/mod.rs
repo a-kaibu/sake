@@ -1,6 +1,6 @@
 //! システムのコントロール (Static・Button・Edit・ComboBox と comctl32 の msctls_progress32) と、ダイアログのクラス #32770。
 //!
-//! コントロールの手続きはホストの [`control_proc`] (sake.dll の ControlProc の入口) で、ダイアログの手続きは user32 の
+//! コントロールの手続きはホストの [`control_proc`] (sakeuser32.dll の ControlProc の入口) で、ダイアログの手続きは user32 の
 //! DefDlgProcA の入口。ゲストはその番地を GetWindowLongA (GWL_WNDPROC) で読んで CallWindowProcA で呼べ、ホストが送る
 //! メッセージも同じ入口を通る。
 //!
@@ -34,7 +34,7 @@ use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::{Encoding, Hwnd, Role};
 use self::combo::List;
 
-/// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
+/// コントロールの手続きの名前 (sakeuser32.dll の表の行、win/user32/host.rs)。
 pub(super) const CONTROL_PROC: &str = "ControlProc";
 /// ComboBox の手続きの名前 (引き継いだクラスのウィンドウも受ける。[`super::derived::combo`])。
 pub(super) const COMBO_PROC: &str = "ComboBoxProc";
@@ -530,7 +530,7 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
     }
 }
 
-/// コントロールの手続き (sake.dll の ControlProc)。
+/// コントロールの手続き (sakeuser32.dll の ControlProc)。
 ///
 /// # 契約
 /// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、ボタンと文字の Static の他への NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、

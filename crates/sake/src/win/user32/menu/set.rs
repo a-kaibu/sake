@@ -31,7 +31,7 @@ use crate::win::user32::msg::Dispatcher;
 use crate::win::user32::frame::captioned;
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, At, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::user32::family::WS_CHILD;
@@ -39,8 +39,8 @@ use crate::win::user32::frame::WS_POPUP;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
-    api!(User32, "SetMenu", set_menu),
-    api!(User32, "DrawMenuBar", draw_menu_bar),
+    row!(User32, "SetMenu", set_menu),
+    row!(User32, "DrawMenuBar", draw_menu_bar),
 ];
 
 /// WM_NCCALCSIZE。

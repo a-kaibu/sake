@@ -17,13 +17,13 @@ use super::super::{Hwnd, Rect};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::{BAR_EXTRA, ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, WRAP_ROOM, widths};
 use crate::end::End;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, At, unsupported};
 use crate::win::gdi32::Hgdi;
 use crate::win::Reply;
 
 /// メニューの行の長方形の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "GetMenuItemRect", get_menu_item_rect),
+    row!(User32, "GetMenuItemRect", get_menu_item_rect),
 ];
 
 /// # 契約

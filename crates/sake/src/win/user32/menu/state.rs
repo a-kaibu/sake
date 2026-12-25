@@ -9,7 +9,8 @@
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, FirstUse, api, unsupported};
+use crate::win::api::{Api, unsupported};
+use crate::win::user32::frame::FirstUse;
 use crate::win::args::{Flags, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -20,9 +21,9 @@ use crate::win::user32::menu::{Menus, is_bar};
 
 /// メニューの項目の状態の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetMenuState", get_menu_state, FirstUse::CALLED),
-    api!(User32, "CheckMenuItem", check_menu_item),
-    api!(User32, "EnableMenuItem", enable_menu_item),
+    row!(User32, "GetMenuState", get_menu_state, FirstUse::CALLED),
+    row!(User32, "CheckMenuItem", check_menu_item),
+    row!(User32, "EnableMenuItem", enable_menu_item),
 ];
 
 /// 位置で項目を探す旗 (MF_BYPOSITION)。

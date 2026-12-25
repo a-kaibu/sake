@@ -499,7 +499,7 @@ mod tests {
     #[test]
     fn unmeasured_first_calls_stop_window_creation() {
         let mut metrics = super::super::frame::MetricsOnce::default();
-        metrics.saw(crate::win::api::FirstUse::UNMEASURED);
+        metrics.saw(super::super::frame::FirstUse::UNMEASURED);
         assert!(metrics.first("CreateWindowExA").is_err());
     }
 }

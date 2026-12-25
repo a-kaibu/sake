@@ -135,7 +135,7 @@ fn count(tab: &Tab) -> Result<u32, End> {
     u32::try_from(tab.items.len()).map_err(|_| crate::win::state("タブの見出しの数が 32 ビットを超えた"))
 }
 
-/// SysTabControl32 の手続き (sake.dll の TabProc)。
+/// SysTabControl32 の手続き (sakeuser32.dll の TabProc)。
 ///
 /// # 契約
 /// - 拒む: [`holder`] の拒むウィンドウ、測っていないメッセージ、測った形でない見出しの欄か位置なら `End`

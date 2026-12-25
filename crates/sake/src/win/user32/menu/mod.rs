@@ -50,16 +50,16 @@ use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, At, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::{Reply, access_violation};
 
 /// メニューの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "GetMenuItemCount", get_menu_item_count, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetSubMenu", get_sub_menu, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetMenuItemID", get_menu_item_id, crate::win::api::FirstUse::CALLED),
+    row!(User32, "GetMenuItemCount", get_menu_item_count, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "GetSubMenu", get_sub_menu, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "GetMenuItemID", get_menu_item_id, crate::win::user32::frame::FirstUse::CALLED),
 ];
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。

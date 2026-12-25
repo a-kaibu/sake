@@ -49,7 +49,7 @@ use super::stacking::{Lift, Standing};
 use super::{Hwnd, Rect};
 use self::framed::{PLACE_FRAMED, place_framed};
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 pub(super) use self::asked::{asking, requested};
@@ -61,12 +61,12 @@ mod proofs;
 
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "SetWindowPos", set_window_pos),
-    api!(User32, "MoveWindow", move_window),
-    api!(User32, "IsWindowVisible", is_window_visible),
-    api!(User32, "IsZoomed", is_zoomed),
-    api!(User32, "IsIconic", is_iconic),
-    api!(User32, "GetParent", get_parent),
+    row!(User32, "SetWindowPos", set_window_pos),
+    row!(User32, "MoveWindow", move_window),
+    row!(User32, "IsWindowVisible", is_window_visible),
+    row!(User32, "IsZoomed", is_zoomed),
+    row!(User32, "IsIconic", is_iconic),
+    row!(User32, "GetParent", get_parent),
 ];
 
 /// WS_EX_TOPMOST。

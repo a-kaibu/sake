@@ -25,7 +25,7 @@ use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{Bool32, ScrollBar};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -39,9 +39,9 @@ use super::seq::{self, Done, Step};
 
 /// スクロールバーの範囲の関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "SetScrollInfo", set_scroll_info),
-    api!(User32, "GetScrollInfo", get_scroll_info),
-    api!(User32, "GetScrollPos", get_scroll_pos),
+    row!(User32, "SetScrollInfo", set_scroll_info),
+    row!(User32, "GetScrollInfo", get_scroll_info),
+    row!(User32, "GetScrollPos", get_scroll_pos),
 ];
 
 /// SCROLLINFO の大きさ。

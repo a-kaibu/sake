@@ -17,7 +17,8 @@ use crate::guest::{PAGE, Va};
 use crate::pe::Key;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FirstUse, api, unsupported};
+use crate::win::api::{Api, unsupported};
+use crate::win::user32::frame::FirstUse;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -26,10 +27,10 @@ use crate::win::user32::rescursor::{MenuName, resource_key, table_bytes, wide_re
 
 /// 雛形からメニューを作る関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "LoadMenuA", load_menu_a, FirstUse::CALLED),
-    api!(User32, "LoadMenuW", load_menu_w, FirstUse::CALLED),
-    api!(User32, "LoadMenuIndirectA", load_menu_indirect_a, FirstUse::CALLED),
-    api!(User32, "LoadMenuIndirectW", load_menu_indirect_w, FirstUse::CALLED),
+    row!(User32, "LoadMenuA", load_menu_a, FirstUse::CALLED),
+    row!(User32, "LoadMenuW", load_menu_w, FirstUse::CALLED),
+    row!(User32, "LoadMenuIndirectA", load_menu_indirect_a, FirstUse::CALLED),
+    row!(User32, "LoadMenuIndirectW", load_menu_indirect_w, FirstUse::CALLED),
 ];
 
 /// メニューの資源の種類 (RT_MENU)。

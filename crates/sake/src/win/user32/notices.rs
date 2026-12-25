@@ -16,7 +16,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::cases::InputCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -24,8 +24,8 @@ use crate::win::user32::User;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(User32, "RegisterDeviceNotificationW", register_device_notification_w, loads Notice),
-    api!(User32, "UnregisterDeviceNotification", unregister_device_notification),
+    row!(User32, "RegisterDeviceNotificationW", register_device_notification_w, loads Notice),
+    row!(User32, "UnregisterDeviceNotification", unregister_device_notification),
 ];
 
 /// 最初の登録のハンドル。

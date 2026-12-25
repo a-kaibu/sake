@@ -8,22 +8,22 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api, read_rect_16, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, read_rect_16, unsupported};
 use crate::win::Reply;
 use super::Rect;
 
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
-    api!(User32, "SetRect", set_rect, crate::win::api::FirstUse::CALLED),
-    api!(User32, "SetRectEmpty", set_rect_empty),
-    api!(User32, "CopyRect", copy_rect),
-    api!(User32, "InflateRect", inflate_rect),
-    api!(User32, "OffsetRect", offset_rect),
-    api!(User32, "IsRectEmpty", is_rect_empty),
-    api!(User32, "UnionRect", union_rect),
-    api!(User32, "IntersectRect", intersect_rect),
-    api!(User32, "SubtractRect", subtract_rect),
-    api!(User32, "EqualRect", equal_rect),
+    row!(User32, "SetRect", set_rect, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "SetRectEmpty", set_rect_empty),
+    row!(User32, "CopyRect", copy_rect),
+    row!(User32, "InflateRect", inflate_rect),
+    row!(User32, "OffsetRect", offset_rect),
+    row!(User32, "IsRectEmpty", is_rect_empty),
+    row!(User32, "UnionRect", union_rect),
+    row!(User32, "IntersectRect", intersect_rect),
+    row!(User32, "SubtractRect", subtract_rect),
+    row!(User32, "EqualRect", equal_rect),
 ];
 
 /// 矩形を読む。

@@ -11,7 +11,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::packed::{self, Header, Pixels};
 use crate::win::gdi32::surface::Rgb;
@@ -22,7 +22,7 @@ use crate::pe::Key;
 
 /// 資源のビットマップの関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "LoadBitmapA", load_bitmap_a),
+    row!(User32, "LoadBitmapA", load_bitmap_a),
 ];
 
 /// RT_BITMAP。

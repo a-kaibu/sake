@@ -14,7 +14,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{DataLength, Index, ThreadNumber};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -26,10 +26,10 @@ use crate::win::user32::User;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetProcessWindowStation", get_process_window_station),
-    api!(User32, "GetThreadDesktop", get_thread_desktop),
-    api!(User32, "GetUserObjectInformationA", get_user_object_information_a),
-    api!(User32, "GetUserObjectInformationW", get_user_object_information_w),
+    row!(User32, "GetProcessWindowStation", get_process_window_station),
+    row!(User32, "GetThreadDesktop", get_thread_desktop),
+    row!(User32, "GetUserObjectInformationA", get_user_object_information_a),
+    row!(User32, "GetUserObjectInformationW", get_user_object_information_w),
 ];
 
 /// UOI_NAME。

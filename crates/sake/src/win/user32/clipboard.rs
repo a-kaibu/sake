@@ -20,7 +20,7 @@ use kome::ThreadId;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::cases::{ClipboardCase, User32Case};
 use crate::win::ctx::Ctx;
@@ -42,24 +42,24 @@ use self::text::TextFormat;
 
 /// クリップボードの関数。
 pub static APIS: [Api; 18] = [
-    api!(User32, "OpenClipboard", open_clipboard),
-    api!(User32, "CloseClipboard", close_clipboard),
-    api!(User32, "EmptyClipboard", empty_clipboard),
-    api!(User32, "SetClipboardData", set_clipboard_data),
-    api!(User32, "GetClipboardData", get_clipboard_data),
-    api!(User32, "IsClipboardFormatAvailable", is_clipboard_format_available),
-    api!(User32, "CountClipboardFormats", count_clipboard_formats),
-    api!(User32, "EnumClipboardFormats", enum_clipboard_formats),
-    api!(User32, "GetPriorityClipboardFormat", get_priority_clipboard_format),
-    api!(User32, "GetClipboardFormatNameA", get_clipboard_format_name_a),
-    api!(User32, "GetClipboardSequenceNumber", get_clipboard_sequence_number),
-    api!(User32, "GetClipboardOwner", get_clipboard_owner),
-    api!(User32, "GetOpenClipboardWindow", get_open_clipboard_window),
-    api!(User32, "SetClipboardViewer", set_clipboard_viewer),
-    api!(User32, "GetClipboardViewer", get_clipboard_viewer),
-    api!(User32, "ChangeClipboardChain", change_clipboard_chain),
-    api!(User32, "AddClipboardFormatListener", add_clipboard_format_listener),
-    api!(User32, "RemoveClipboardFormatListener", remove_clipboard_format_listener),
+    row!(User32, "OpenClipboard", open_clipboard),
+    row!(User32, "CloseClipboard", close_clipboard),
+    row!(User32, "EmptyClipboard", empty_clipboard),
+    row!(User32, "SetClipboardData", set_clipboard_data),
+    row!(User32, "GetClipboardData", get_clipboard_data),
+    row!(User32, "IsClipboardFormatAvailable", is_clipboard_format_available),
+    row!(User32, "CountClipboardFormats", count_clipboard_formats),
+    row!(User32, "EnumClipboardFormats", enum_clipboard_formats),
+    row!(User32, "GetPriorityClipboardFormat", get_priority_clipboard_format),
+    row!(User32, "GetClipboardFormatNameA", get_clipboard_format_name_a),
+    row!(User32, "GetClipboardSequenceNumber", get_clipboard_sequence_number),
+    row!(User32, "GetClipboardOwner", get_clipboard_owner),
+    row!(User32, "GetOpenClipboardWindow", get_open_clipboard_window),
+    row!(User32, "SetClipboardViewer", set_clipboard_viewer),
+    row!(User32, "GetClipboardViewer", get_clipboard_viewer),
+    row!(User32, "ChangeClipboardChain", change_clipboard_chain),
+    row!(User32, "AddClipboardFormatListener", add_clipboard_format_listener),
+    row!(User32, "RemoveClipboardFormatListener", remove_clipboard_format_listener),
 ];
 
 /// ERROR_CLIPBOARD_NOT_OPEN

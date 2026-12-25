@@ -11,7 +11,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{DataLength, Number};
 use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
@@ -22,10 +22,10 @@ use crate::win::user32::{Hwnd, User};
 
 /// 生の入力の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetRawInputDeviceList", get_raw_input_device_list),
-    api!(User32, "RegisterRawInputDevices", register_raw_input_devices),
-    api!(User32, "GetRegisteredRawInputDevices", get_registered_raw_input_devices),
-    api!(User32, "GetRawInputData", get_raw_input_data),
+    row!(User32, "GetRawInputDeviceList", get_raw_input_device_list),
+    row!(User32, "RegisterRawInputDevices", register_raw_input_devices),
+    row!(User32, "GetRegisteredRawInputDevices", get_registered_raw_input_devices),
+    row!(User32, "GetRawInputData", get_raw_input_data),
 ];
 
 /// 失敗の答え ((UINT)-1)。

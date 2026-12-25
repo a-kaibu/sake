@@ -169,7 +169,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,
         // sake の表は互換層だけの関数。
-        Dll::Sake | Dll::Sakequartz => Left::Unmeasured,
+        Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32 => Left::Unmeasured,
     }
 }
 

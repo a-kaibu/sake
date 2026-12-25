@@ -5,14 +5,14 @@
 //! (guest/noghost.golden、808) では何度呼んでも最後のエラーを変えない。
 
 use crate::end::End;
-use crate::win::api::{Api, api};
+use crate::win::api::Api;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::Reply;
 
 /// 幽霊の窓の関数。
 pub static APIS: [Api; 1] = [
-    api!(User32, "DisableProcessWindowsGhosting", disable_process_windows_ghosting),
+    row!(User32, "DisableProcessWindowsGhosting", disable_process_windows_ghosting),
 ];
 
 /// # 契約

@@ -10,6 +10,26 @@
 //! ときに作る。期限を何周期過ぎても一つだけ作り、取り出したら次の期限を周期の倍数だけ先へ
 //! 進める。
 
+/// user32 の関数の表の一行 ([`super::api::api`])。処理の前に、プロセスで一度だけの準備の観測を、その行の [`frame::FirstUse`] で進める。
+/// 四つ目に書かなければ、測っていない関数 ([`frame::FirstUse::UNMEASURED`])。
+macro_rules! row {
+    ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
+        row!($dll, $name, $handler, $crate::win::user32::frame::FirstUse::UNMEASURED $(, loads $deed)?)
+    };
+    ($dll:ident, $name:literal, $handler:expr, $first:expr $(, loads $deed:ident)?) => {
+        $crate::win::api::Api {
+            module: $crate::win::api::Dll::$dll,
+            name: $name,
+            args: $crate::win::ctx::args_of(&$handler),
+            call: $crate::win::api::Handler(|loans, win, env, call| {
+                win.shared.user32.local.metrics.saw($first);
+                $crate::win::ctx::dispatch($handler, loans, (win, env), call)
+            }),
+            deeds: $crate::win::companions::deeds!($($deed)?),
+        }
+    };
+}
+
 pub mod cases;
 mod accesskeys;
 mod across;
@@ -39,6 +59,7 @@ pub(crate) mod curfile;
 mod setcursor;
 mod iconinfo;
 pub mod icons;
+pub mod host;
 pub mod ime;
 pub mod imewnd;
 pub(crate) mod rescursor;
@@ -311,6 +332,7 @@ impl Window {
 /// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときにまとめて入れ替える
 /// ([`crate::win::Windows::exchange`])。
 #[derive(Debug, Default, Save)]
+#[save(retired(10))]
 pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
@@ -344,9 +366,6 @@ pub struct Local {
     /// RICHEDIT が SF_RTF の文書を一度でも読もうとしたか (最初の一度だけが最後のエラーを 0 にする。guest/richview.golden)。
     #[save(9)]
     pub rich_read: bool,
-    /// ウィンドウを一度でも見せたか (初めて見せるときに読み込まれる DLL がある。[`crate::win::companions`])。
-    #[save(10)]
-    pub(in crate::win) ever_shown: bool,
     /// 装置の知らせの登録。
     #[save(11)]
     notices: notices::Notices,

@@ -13,7 +13,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, FirstUse, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
+use crate::win::user32::frame::FirstUse;
 use crate::win::args::{Bool32, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -26,12 +27,12 @@ use crate::win::user32::text::{Copied, Text};
 
 /// MENUITEMINFO の関数。
 pub static APIS: [Api; 6] = [
-    api!(User32, "InsertMenuItemA", insert_menu_item_a, FirstUse::CALLED),
-    api!(User32, "InsertMenuItemW", insert_menu_item_w, FirstUse::CALLED),
-    api!(User32, "SetMenuItemInfoA", set_menu_item_info_a, FirstUse::CALLED),
-    api!(User32, "SetMenuItemInfoW", set_menu_item_info_w, FirstUse::CALLED),
-    api!(User32, "GetMenuItemInfoA", get_menu_item_info_a, FirstUse::CALLED),
-    api!(User32, "GetMenuItemInfoW", get_menu_item_info_w, FirstUse::CALLED),
+    row!(User32, "InsertMenuItemA", insert_menu_item_a, FirstUse::CALLED),
+    row!(User32, "InsertMenuItemW", insert_menu_item_w, FirstUse::CALLED),
+    row!(User32, "SetMenuItemInfoA", set_menu_item_info_a, FirstUse::CALLED),
+    row!(User32, "SetMenuItemInfoW", set_menu_item_info_w, FirstUse::CALLED),
+    row!(User32, "GetMenuItemInfoA", get_menu_item_info_a, FirstUse::CALLED),
+    row!(User32, "GetMenuItemInfoW", get_menu_item_info_w, FirstUse::CALLED),
 ];
 
 /// fMask の欄の旗。

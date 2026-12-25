@@ -14,14 +14,14 @@ use crate::win::args::Hwnd;
 use crate::win::env::Env;
 use crate::win::user32::seq::{self, Done, Hold, Send, Step};
 use crate::end::End;
-use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, unsupported};
 use crate::win::Reply;
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "SetCapture", set_capture),
-    api!(User32, "ReleaseCapture", release_capture),
-    api!(User32, "GetCapture", get_capture),
+    row!(User32, "SetCapture", set_capture),
+    row!(User32, "ReleaseCapture", release_capture),
+    row!(User32, "GetCapture", get_capture),
 ];
 
 /// WM_CAPTURECHANGED。

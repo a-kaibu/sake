@@ -43,7 +43,7 @@ use crate::run::CodePage;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::leaf::Shelf;
-use crate::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, Dll, FALSE, TRUE, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::kernel32::codepage::{cp932::Invalid, widen};
 use crate::win::{Reply, state};
@@ -53,13 +53,13 @@ mod proofs;
 
 /// 最上位のウィンドウの列挙の関数。
 pub static APIS: [Api; 7] = [
-    api!(User32, "EnumWindows", enum_windows),
-    api!(User32, "EnumThreadWindows", enum_thread_windows),
-    api!(User32, "FindWindowA", find_window_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "FindWindowW", find_window_w),
-    api!(User32, "FindWindowExA", find_window_ex_a),
-    api!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
-    api!(User32, "IsWindow", is_window),
+    row!(User32, "EnumWindows", enum_windows),
+    row!(User32, "EnumThreadWindows", enum_thread_windows),
+    row!(User32, "FindWindowA", find_window_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "FindWindowW", find_window_w),
+    row!(User32, "FindWindowExA", find_window_ex_a),
+    row!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
+    row!(User32, "IsWindow", is_window),
 ];
 
 /// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。

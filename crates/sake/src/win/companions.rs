@@ -381,6 +381,14 @@ impl Deed {
 #[save(transparent)]
 pub struct Deeds(u64);
 
+/// 表の行の、終わりに書いた動作の印 (書かなければ何もしていない)。
+#[macro_export]
+macro_rules! deeds {
+    () => { $crate::win::companions::Deeds::NONE };
+    ($deed:ident) => { $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed) };
+}
+pub use deeds;
+
 impl Deeds {
     /// 何もしていない。
     pub const NONE: Deeds = Deeds(0);
@@ -469,18 +477,6 @@ pub(in crate::win) fn closure(stem: &str) -> Option<&'static [&'static str]> {
 }
 
 impl Windows {
-    /// プロセスのした動作 (初めて見せたことは、見せる段を処理する user32 が覚えている)。
-    ///
-    /// # 契約
-    /// - 後: 核の印と、ウィンドウを見せたことの和 @test(sake::guests procmods::the_default_host_matches_windows)
-    const fn done_deeds(&self) -> Deeds {
-        let mut deeds = self.core.deeds;
-        if self.shared.user32.local.ever_shown {
-            deeds.mark(Deed::Show);
-        }
-        deeds
-    }
-
     /// プロセスに読み込まれている、実行ファイルでない DLL の名前 (".dll" を外した小文字)。
     ///
     /// # 契約
@@ -492,7 +488,7 @@ impl Windows {
             return Err(unsupported(api, Kernel32Case::ModuleSetUnmeasured));
         }
         let mut present = BTreeSet::new();
-        let deeds = self.done_deeds();
+        let deeds = self.core.deeds;
         for deed in Deed::ALL {
             if deeds.done(deed) {
                 present.extend(deed.loads().iter().map(|name| (*name).to_owned()));
@@ -519,7 +515,7 @@ impl Windows {
     /// # 契約
     /// - 後: 測った集まりのどれかに `stem` があれば真 @test(sake::guests procmods::the_default_host_matches_windows)
     pub(in crate::win) fn companion(&self, stem: &str) -> bool {
-        let deeds = self.done_deeds();
+        let deeds = self.core.deeds;
         for deed in Deed::ALL {
             if deeds.done(deed) && deed.loads().contains(&stem) {
                 return true;

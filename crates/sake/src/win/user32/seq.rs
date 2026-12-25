@@ -615,6 +615,9 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 Vec::new()
             }
             Step::Effect(effect) => {
+                if effect.shows_top() {
+                    ctx.mark(crate::win::companions::Deed::Show);
+                }
                 let (user, surfaces, env) = super::needs::surfaces(ctx);
                 input::apply(user, surfaces, env, effect)?;
                 Vec::new()

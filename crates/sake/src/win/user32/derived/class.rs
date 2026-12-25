@@ -204,7 +204,7 @@ impl Known {
         }
     }
 
-    /// クラスのアトム (システムのクラスの表の番号) と、手続きの sake.dll の入口の名前。
+    /// クラスのアトム (システムのクラスの表の番号) と、手続きの sakeuser32.dll の入口の名前。
     ///
     /// # 契約
     /// - 後: [`SystemClass::atom`] と重ならないか同じクラスの番号と、入口の名前 @test(known_classes_share_the_system_atoms)
@@ -252,7 +252,7 @@ pub(in crate::win::user32) fn common_controls_6(ctx: &mut Ctx<'_, '_, User>, api
 pub(in crate::win::user32) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Known, instance: u32, name: u32) -> Result<([u32; 10], u16), End> {
     let themed = common_controls_6(ctx, api)?;
     let (atom, gate) = class.identity();
-    let proc_addr = super::super::needs::api_gate(ctx, Dll::Sake, gate)?;
+    let proc_addr = super::super::needs::api_gate(ctx, Dll::Sakeuser32, gate)?;
     let cursor = super::super::icons::system_cursor(class.cursor());
     if themed {
         let rich = super::super::needs::table_loaded(ctx, "riched20");

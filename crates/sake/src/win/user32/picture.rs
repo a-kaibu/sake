@@ -14,7 +14,7 @@ use super::cursor::{Hcursor, Mono, plane_bit};
 use super::icons::{Standing, standing};
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::{Coord, Extent, Flags, Hbrush, Hdc, Hicon, Index};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -26,7 +26,7 @@ use crate::win::gdi32::surface::Rgb;
 mod proofs;
 
 /// アイコンを描く関数。
-pub static APIS: [Api; 1] = [api!(User32, "DrawIconEx", draw_icon_ex)];
+pub static APIS: [Api; 1] = [row!(User32, "DrawIconEx", draw_icon_ex)];
 
 /// 関数の名前。
 const API: &str = "DrawIconEx";

@@ -16,11 +16,11 @@ use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
 /// gdi32 が呼ぶ入口。
 pub static ENTRIES: [Api; 5] = [
-    api!(Opengl32, "ChoosePixelFormat", choose_pixel_format, entry),
-    api!(Opengl32, "DescribePixelFormat", describe_pixel_format, entry),
-    api!(Opengl32, "GetPixelFormat", get_pixel_format, entry),
-    api!(Opengl32, "SetPixelFormat", set_pixel_format, entry),
-    api!(Opengl32, "SwapBuffers", swap_buffers, entry),
+    api!(Opengl32, "ChoosePixelFormat", choose_pixel_format),
+    api!(Opengl32, "DescribePixelFormat", describe_pixel_format),
+    api!(Opengl32, "GetPixelFormat", get_pixel_format),
+    api!(Opengl32, "SetPixelFormat", set_pixel_format),
+    api!(Opengl32, "SwapBuffers", swap_buffers),
 ];
 
 /// opengl32 が載っていなければ、Windows の gdi32 は呼び出しの間だけ読み込んで放すので、`call` の後に読み込んでいる間だけ続く状態を捨てる

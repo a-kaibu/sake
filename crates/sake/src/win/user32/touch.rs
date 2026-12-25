@@ -8,7 +8,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::args::Flags;
 use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
@@ -17,9 +17,9 @@ use crate::win::user32::{Hwnd, User};
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!(User32, "RegisterTouchWindow", register_touch_window, loads Unmeasured),
-    api!(User32, "UnregisterTouchWindow", unregister_touch_window),
-    api!(User32, "IsTouchWindow", is_touch_window),
+    row!(User32, "RegisterTouchWindow", register_touch_window, loads Unmeasured),
+    row!(User32, "UnregisterTouchWindow", unregister_touch_window),
+    row!(User32, "IsTouchWindow", is_touch_window),
 ];
 
 /// 掌を待たずに知らせる (TWF_WANTPALM)。

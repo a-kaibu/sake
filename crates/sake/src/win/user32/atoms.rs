@@ -20,7 +20,7 @@ use crate::win::user32::User;
 use super::api::window_or_fail;
 use super::{Encoding, Hwnd, class_key};
 use crate::end::End;
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, At, TRUE, unsupported};
 use crate::win::kernel32::atoms::{Named, read_atom_name};
 use crate::win::kernel32::folders::Chars;
 use crate::win::error::WinError;
@@ -28,13 +28,13 @@ use crate::win::{Reply, access_violation};
 
 /// プロパティと登録したメッセージ。
 pub static APIS: [Api; 7] = [
-    api!(User32, "SetPropA", set_prop_a),
-    api!(User32, "GetPropA", get_prop_a),
-    api!(User32, "RemovePropA", remove_prop_a),
-    api!(User32, "RegisterWindowMessageA", register_window_message_a, crate::win::api::FirstUse::BOTH),
-    api!(User32, "RegisterWindowMessageW", register_window_message_w),
-    api!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
-    api!(User32, "RegisterClipboardFormatW", register_clipboard_format_w),
+    row!(User32, "SetPropA", set_prop_a),
+    row!(User32, "GetPropA", get_prop_a),
+    row!(User32, "RemovePropA", remove_prop_a),
+    row!(User32, "RegisterWindowMessageA", register_window_message_a, crate::win::user32::frame::FirstUse::BOTH),
+    row!(User32, "RegisterWindowMessageW", register_window_message_w),
+    row!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
+    row!(User32, "RegisterClipboardFormatW", register_clipboard_format_w),
 ];
 
 /// 測った最も長い登録したメッセージの名前。

@@ -2,7 +2,7 @@
 //! TNewStaticText・TEdit)。
 //!
 //! VCL は GetClassInfoA で得た RICHEDIT・LISTBOX・BUTTON・STATIC・EDIT のクラスの手続きだけを自分のものに替えて RegisterClassA で登録し、
-//! 元の手続きを CallWindowProcA で呼ぶ。元の手続き ([`Base`] ごとの sake.dll の入口) は、初めに受ける WM_NCCREATE で、ウィンドウに
+//! 元の手続きを CallWindowProcA で呼ぶ。元の手続き ([`Base`] ごとの sakeuser32.dll の入口) は、初めに受ける WM_NCCREATE で、ウィンドウに
 //! 自分の状態 ([`Derived`]) を持たせる。
 //!
 //! Windows 実機 (808、体験版 c02c と同じ形) で測ったこと: RICHEDIT は guest/richview.golden と guest/rtfja.ja-golden、
@@ -53,19 +53,19 @@ use super::api::WM_NCCREATE;
 use super::control::WM_SETFONT;
 use super::defproc::WM_SETTEXT;
 
-/// RICHEDIT の手続きの、sake.dll の入口の名前。
+/// RICHEDIT の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const RICH_EDIT_PROC: &str = "RichEditProc";
-/// RichEdit20A の手続きの、sake.dll の入口の名前。
+/// RichEdit20A の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const RICH_EDIT_20_PROC: &str = "RichEdit20AProc";
-/// LISTBOX の手続きの、sake.dll の入口の名前。
+/// LISTBOX の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const LIST_BOX_PROC: &str = "ListBoxProc";
-/// BUTTON の手続きの、sake.dll の入口の名前。
+/// BUTTON の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const BUTTON_PROC: &str = "ButtonProc";
-/// STATIC の手続きの、sake.dll の入口の名前。
+/// STATIC の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const STATIC_PROC: &str = "StaticProc";
-/// EDIT の手続きの、sake.dll の入口の名前。
+/// EDIT の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const EDIT_PROC: &str = "EditProc";
-/// COMBOBOX の手続きの、sake.dll の入口の名前。
+/// COMBOBOX の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const COMBO_BOX_PROC: &str = "ComboBoxProc";
 
 /// アプリの番号 (WM_APP から 0xBFFF) か。VCL の CM_* (0xB000 から) と、親に届いた知らせを子へ渡し直す CN_* (0xBC00 から) がこの中にあり、
@@ -136,7 +136,7 @@ impl Base {
     /// 手続きの入口の名前。
     ///
     /// # 契約
-    /// - 後: sake.dll の表の、その手続きの名前 @test(sake::guests stdctl::the_default_host_matches_windows)
+    /// - 後: sakeuser32.dll の表の、その手続きの名前 @test(sake::guests stdctl::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(Self) -> &str)]
@@ -309,7 +309,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, text: u3
     Ok(Reply::Return(crate::win::api::TRUE))
 }
 
-/// RICHEDIT の手続き (sake.dll の RichEditProc)。
+/// RICHEDIT の手続き (sakeuser32.dll の RichEditProc)。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
@@ -323,7 +323,7 @@ pub(in crate::win) fn rich_edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message
     receive(ctx, Base::RichEdit(Edition::One), [hwnd.0, message.0, wparam.0, lparam.0])
 }
 
-/// RichEdit20A の手続き (sake.dll の RichEdit20AProc)。
+/// RichEdit20A の手続き (sakeuser32.dll の RichEdit20AProc)。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
@@ -337,7 +337,7 @@ pub(in crate::win) fn rich_edit_20_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, mess
     receive(ctx, Base::RichEdit(Edition::Two), [hwnd.0, message.0, wparam.0, lparam.0])
 }
 
-/// LISTBOX の手続き (sake.dll の ListBoxProc)。
+/// LISTBOX の手続き (sakeuser32.dll の ListBoxProc)。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
@@ -351,7 +351,7 @@ pub(in crate::win) fn list_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message,
     receive(ctx, Base::ListBox, [hwnd.0, message.0, wparam.0, lparam.0])
 }
 
-/// BUTTON の手続き (sake.dll の ButtonProc)。
+/// BUTTON の手続き (sakeuser32.dll の ButtonProc)。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
@@ -365,7 +365,7 @@ pub(in crate::win) fn button_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, w
     receive(ctx, Base::Button, [hwnd.0, message.0, wparam.0, lparam.0])
 }
 
-/// STATIC の手続き (sake.dll の StaticProc)。
+/// STATIC の手続き (sakeuser32.dll の StaticProc)。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
@@ -379,7 +379,7 @@ pub(in crate::win) fn static_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, w
     receive(ctx, Base::Static, [hwnd.0, message.0, wparam.0, lparam.0])
 }
 
-/// EDIT の手続き (sake.dll の EditProc)。
+/// EDIT の手続き (sakeuser32.dll の EditProc)。
 ///
 /// # 契約
 /// - 拒む: [`receive`] の拒むもの
@@ -393,7 +393,7 @@ pub(in crate::win) fn edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
     receive(ctx, Base::Edit, [hwnd.0, message.0, wparam.0, lparam.0])
 }
 
-/// COMBOBOX の手続き (sake.dll の ComboBoxProc)。
+/// COMBOBOX の手続き (sakeuser32.dll の ComboBoxProc)。
 ///
 /// # 契約
 /// - 拒む: [`receive`] か [`super::inherited::combo::combo_proc`] の拒むもの

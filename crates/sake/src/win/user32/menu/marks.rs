@@ -9,7 +9,8 @@
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, FALSE, FirstUse, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
+use crate::win::user32::frame::FirstUse;
 use crate::win::args::{Flags, Hbitmap, Hmenu, MenuItem};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -22,10 +23,10 @@ use crate::win::user32::menu::{Menus, is_bar};
 
 /// 印とメニューの判定の関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "CheckMenuRadioItem", check_menu_radio_item, FirstUse::CALLED),
-    api!(User32, "GetMenuCheckMarkDimensions", get_menu_check_mark_dimensions, FirstUse::CALLED),
-    api!(User32, "IsMenu", is_menu, FirstUse::CALLED),
-    api!(User32, "SetMenuItemBitmaps", set_menu_item_bitmaps, FirstUse::CALLED),
+    row!(User32, "CheckMenuRadioItem", check_menu_radio_item, FirstUse::CALLED),
+    row!(User32, "GetMenuCheckMarkDimensions", get_menu_check_mark_dimensions, FirstUse::CALLED),
+    row!(User32, "IsMenu", is_menu, FirstUse::CALLED),
+    row!(User32, "SetMenuItemBitmaps", set_menu_item_bitmaps, FirstUse::CALLED),
 ];
 
 /// 印の絵の幅 (下位) と高さ (上位)。96 dpi の Windows の SM_CXMENUCHECK と SM_CYMENUCHECK は、どちらも 15。

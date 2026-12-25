@@ -115,13 +115,13 @@ pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: S
     }
     let proc_addr = match class {
         SystemClass::Dialog => crate::win::user32::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
-        SystemClass::ComboBox => crate::win::user32::needs::api_gate(ctx, Dll::Sake, COMBO_PROC)?,
-        SystemClass::RichEdit => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::RICH_EDIT_PROC)?,
-        SystemClass::RichEdit20A => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::RICH_EDIT_20_PROC)?,
-        SystemClass::Button => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::BUTTON_PROC)?,
-        SystemClass::Static => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::STATIC_PROC)?,
-        SystemClass::Edit => crate::win::user32::needs::api_gate(ctx, Dll::Sake, crate::win::user32::derived::EDIT_PROC)?,
-        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen => crate::win::user32::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?,
+        SystemClass::ComboBox => crate::win::user32::needs::api_gate(ctx, Dll::Sakeuser32, COMBO_PROC)?,
+        SystemClass::RichEdit => crate::win::user32::needs::api_gate(ctx, Dll::Sakeuser32, crate::win::user32::derived::RICH_EDIT_PROC)?,
+        SystemClass::RichEdit20A => crate::win::user32::needs::api_gate(ctx, Dll::Sakeuser32, crate::win::user32::derived::RICH_EDIT_20_PROC)?,
+        SystemClass::Button => crate::win::user32::needs::api_gate(ctx, Dll::Sakeuser32, crate::win::user32::derived::BUTTON_PROC)?,
+        SystemClass::Static => crate::win::user32::needs::api_gate(ctx, Dll::Sakeuser32, crate::win::user32::derived::STATIC_PROC)?,
+        SystemClass::Edit => crate::win::user32::needs::api_gate(ctx, Dll::Sakeuser32, crate::win::user32::derived::EDIT_PROC)?,
+        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen => crate::win::user32::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,

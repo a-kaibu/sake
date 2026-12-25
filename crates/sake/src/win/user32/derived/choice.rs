@@ -136,7 +136,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Hwnd, End>)]
 fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
-    let proc_addr = needs::api_gate(ctx, Dll::Sake, LIST_BOX_PROC)?;
+    let proc_addr = needs::api_gate(ctx, Dll::Sakeuser32, LIST_BOX_PROC)?;
     let (user, surfaces, _) = needs::surfaces(ctx);
     let list = user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     let combo = user.windows.get_mut(hwnd).ok_or(state("一覧を作る欄が無い"))?;

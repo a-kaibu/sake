@@ -4,7 +4,7 @@ use crate::win::args::{Index, WindowWord};
 use super::api::window_or_fail;
 use super::{Encoding, Hwnd, User, desktop};
 use crate::end::End;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -21,10 +21,10 @@ pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 
 /// 実装している関数。
 pub static APIS: [Api; 4] = [
-    api!(User32, "GetWindowLongA", get_window_long_a),
-    api!(User32, "GetWindowLongW", get_window_long_w),
-    api!(User32, "SetWindowLongA", set_window_long_a),
-    api!(User32, "SetWindowLongW", set_window_long_w),
+    row!(User32, "GetWindowLongA", get_window_long_a),
+    row!(User32, "GetWindowLongW", get_window_long_w),
+    row!(User32, "SetWindowLongA", set_window_long_a),
+    row!(User32, "SetWindowLongW", set_window_long_w),
 ];
 
 /// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない

@@ -89,7 +89,7 @@ fn count(combo: &Combo) -> Result<u32, End> {
     u32::try_from(combo.items.len()).map_err(|_| crate::win::state("コンボボックスの項目の数が 32 ビットを超えた"))
 }
 
-/// ComboBox の手続き (sake.dll の ComboBoxProc)。ダイアログの ComboBox は [`control_proc`] が受ける。
+/// ComboBox の手続き (sakeuser32.dll の ComboBoxProc)。ダイアログの ComboBox は [`control_proc`] が受ける。
 ///
 /// # 契約
 /// - 拒む: [`holder`] の拒むウィンドウ、測っていないメッセージ、CB_SETCURSEL の -1 なら `End`

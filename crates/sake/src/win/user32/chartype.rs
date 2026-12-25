@@ -11,7 +11,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::ctype::{C3_HIRAGANA, C3_KATAKANA, ctype1, ctype3};
 use crate::win::user32::User;
@@ -19,11 +19,11 @@ use crate::win::user32::bytemap::ansi_unit;
 
 /// 文字の種類の関数。
 pub static APIS: [Api; 5] = [
-    api!(User32, "IsCharAlphaA", is_char_alpha_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharAlphaW", is_char_alpha_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharAlphaNumericA", is_char_alpha_numeric_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharUpperA", is_char_upper_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "IsCharLowerA", is_char_lower_a, crate::win::api::FirstUse::CALLED),
+    row!(User32, "IsCharAlphaA", is_char_alpha_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "IsCharAlphaW", is_char_alpha_w, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "IsCharAlphaNumericA", is_char_alpha_numeric_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "IsCharUpperA", is_char_upper_a, crate::win::user32::frame::FirstUse::CALLED),
+    row!(User32, "IsCharLowerA", is_char_lower_a, crate::win::user32::frame::FirstUse::CALLED),
 ];
 
 /// CT_CTYPE1 の C1_UPPER。
