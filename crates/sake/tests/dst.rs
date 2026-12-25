@@ -47,6 +47,9 @@ macro_rules! subjects {
 
 subjects!(apcwait, asyncio, critsec, d3d12dev, d3d12given, d3d12root, d3dcompile, d3dfiles, d3dpreinc, d3dreflect, fileinfo, filelock, iocp, mutex, overlap, pipe, threadexit);
 
+// Direct3D 9: テクスチャ・問い合わせ・交換の列の状態は、保存と実行の区切りを挟んでも変わらない。
+subjects!(d3d9chain, d3d9cube, d3d9query, d3d9tex, d3d9volume);
+
 #[test]
 fn headless() {
     assert_eq!(holds("headless", &[("data.txt", sake_testkit::HEADLESS_DATA)]), Ok(()));

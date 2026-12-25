@@ -72,7 +72,7 @@ impl Tree {
         }
         Ok(match &node.body {
             Body::Directory(directory) => directory.parent == Tree::ROOT,
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Cmdline(_) => false,
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Process(..) => false,
         })
     }
 
@@ -180,11 +180,13 @@ impl Tree {
             Some(Step { part: Part::Named(name), .. }) => Ok(name),
             Some(_) | None => Err(absent),
         };
-        let (shown, number, program, arguments) = (name(b"proc")?, name(&process.name())?, name(b"exe")?, name(b"cmdline")?);
+        let (shown, number) = (name(b"proc")?, name(&process.name())?);
+        let files = [name(b"exe")?, name(b"cmdline")?, name(b"stat")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
-        self.unname(own, &program, rules.reading)?;
-        self.unname(own, &arguments, rules.reading)?;
+        for file in &files {
+            self.unname(own, file, rules.reading)?;
+        }
         self.unname(all, &number, rules.reading)?;
         Ok(())
     }

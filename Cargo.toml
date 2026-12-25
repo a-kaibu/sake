@@ -19,6 +19,7 @@ sake-bench = { path = "crates/sake-bench" }
 sake-census = { path = "crates/sake-census" }
 sake-comctl32 = { path = "crates/sake-comctl32" }
 sake-comctl32-core = { path = "crates/sake-comctl32-core" }
+sake-comdlg32-core = { path = "crates/sake-comdlg32-core" }
 sake-core = { path = "crates/sake-core" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-crt = { path = "crates/sake-crt" }
@@ -96,6 +97,7 @@ sake-testkit = { path = "crates/sake-testkit" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 sake-user32 = { path = "crates/sake-user32" }
 sake-user32-core = { path = "crates/sake-user32-core" }
+sake-uxtheme-core = { path = "crates/sake-uxtheme-core" }
 sake-variant = { path = "crates/sake-variant" }
 sake-vector = { path = "crates/sake-vector" }
 sake-version-core = { path = "crates/sake-version-core" }

@@ -21,7 +21,7 @@ struct Empty {
 impl Empty {
     fn new(abi: Abi) -> Empty {
         let (kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
-        let image = Image { entry: 0, headers: 0, header_count: 0, segments: Vec::new(), end: 0x40_0000, stack: StackMark::Data };
+        let image = Image { entry: 0, headers: 0, header_count: 0, segments: Vec::new(), end: 0x40_0000, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() };
         let mut spaces = Spaces::new(kernel, VecRegion::default()).unwrap();
         let process = spaces.create(abi.width()).unwrap();
         Empty { spaces, process, layout: Layout::new(abi, &image, abi.lowest()) }
