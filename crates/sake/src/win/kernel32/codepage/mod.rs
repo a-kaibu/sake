@@ -775,7 +775,8 @@ pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 /// - 後: WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`) @test(sake::guests loadstr_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(in crate::win::kernel32) fn cp932_bytes(units: &[u16]) -> Vec<u8> {
+#[must_use]
+pub fn cp932_bytes(units: &[u16]) -> Vec<u8> {
     let [default, _] = CP932_INFO.default_char;
     encode_into(units, CodePage::Japanese, true, default, None).bytes
 }

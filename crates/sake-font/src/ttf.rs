@@ -313,7 +313,10 @@ pub fn outline(bytes: &[u8]) -> Option<Outline> {
     for i in 0..count {
         ends.push(usize::from(r.u16(10usize.checked_add(i.checked_mul(2)?)?)?));
     }
-    let points = ends.last().map_or(0, |e| e.checked_add(1).unwrap_or(0));
+    let points = match ends.last() {
+        Some(last) => last.checked_add(1)?,
+        None => 0,
+    };
     let mut at = 10usize.checked_add(count.checked_mul(2)?)?;
     // 命令のバイト列を読み飛ばす。
     let instructions = usize::from(r.u16(at)?);
@@ -379,8 +382,9 @@ fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Optio
     for g in 0..metrics {
         widths.push(hmtx.u16(usize::from(g).checked_mul(4)?)?);
     }
-    let last = widths.last().copied().unwrap_or(0);
-    widths.resize(usize::from(count), last);
+    if metrics < count {
+        widths.resize(usize::from(count), *widths.last()?);
+    }
     Some(widths)
 }
 
