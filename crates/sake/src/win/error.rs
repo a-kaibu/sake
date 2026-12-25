@@ -209,6 +209,9 @@ impl WinError {
     /// 直に使えるのはこの模様だけ (触れられなかったバッファは [`WinError::of_buffer`]、それ以外の場面は
     /// 名前の付いた値)
     const NOACCESS: WinError = WinError(998);
+    /// 奇数の番地の理由の文字列を断る SetWaitableTimerEx の ERROR_NOACCESS (guest/timerapc.golden の reason simple odd)。
+    /// 番地に触れる前に揃えで断る。
+    pub const MISALIGNED_REASON: WinError = WinError::NOACCESS;
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;

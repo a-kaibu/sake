@@ -3,11 +3,11 @@
  *
  * - timer: 手続きと引数、周期、取り消し、設定し直し、期限の許し。
  * - mixed: QueueUserAPC で積んだものとの順、二つのタイマの順、閉じたタイマ、設定したスレッドの終わったタイマ。
- * - reason: SetWaitableTimerEx の理由 (REASON_CONTEXT) の形ごとの答え。
+ * - reason: SetWaitableTimerEx の理由 (REASON_CONTEXT) の形ごとの答え。例外になる形は、コードと触れた番地を書く。
  *
  * calls は呼ばれた手続きの引数の並びで、時刻には依らない書き方にする。
  */
-#include "out.h"
+#include "sehseen.h"
 
 typedef void(WINAPI *APC)(DWORD parameter);
 typedef void(WINAPI *TIMED)(LPVOID argument, DWORD low, DWORD high);
@@ -33,14 +33,14 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 1234u
 
-static char calls[64];
+static char notes[64];
 static DWORD called;
 static HANDLE event_auto;
 
 static void note(char what) {
-    if (called < sizeof calls - 1) {
-        calls[called++] = what;
-        calls[called] = 0;
+    if (called < sizeof notes - 1) {
+        notes[called++] = what;
+        notes[called] = 0;
     }
 }
 
@@ -56,10 +56,10 @@ static void row(const char *name, DWORD result) {
     put_value(" result", result);
     put_value(" error", error);
     put(" calls=[");
-    put(calls);
+    put(notes);
     put("]\r\n");
     called = 0;
-    calls[0] = 0;
+    notes[0] = 0;
     SetLastError(MARK);
 }
 
@@ -67,7 +67,7 @@ static void WINAPI plain(DWORD parameter) {
     note((char)parameter);
 }
 
-static unsigned long long seen;
+static unsigned long long last_given;
 
 static void WINAPI timed(LPVOID argument, DWORD low, DWORD high) {
     unsigned long long now;
@@ -76,8 +76,8 @@ static void WINAPI timed(LPVOID argument, DWORD low, DWORD high) {
     GetSystemTimeAsFileTime(&now);
     /* 渡る時刻は、期限から呼ばれた時までの間。 */
     note(given <= now && now - given < 50000000ull ? '+' : '-');
-    note(given >= seen ? '+' : '-');
-    seen = given;
+    note(given >= last_given ? '+' : '-');
+    last_given = given;
 }
 
 static void timers(void) {
@@ -176,7 +176,7 @@ static void mixed(void) {
     QueueUserAPC(plain, GetCurrentThread(), 'r');
     SetLastError(MARK);
     row("mixed queued", SleepEx(0, TRUE));
-    seen = 0;
+    last_given = 0;
     SetWaitableTimer(second, &later, 0, timed, (LPVOID)'b', FALSE);
     SetWaitableTimer(first, &soon, 0, timed, (LPVOID)'a', FALSE);
     Sleep(200);
@@ -203,9 +203,43 @@ static void mixed(void) {
 }
 
 static HANDLE reasoned;
+static HANDLE why_timer;
+static LONG why_period;
+static const void *why_reason;
+static const char *why_name;
+static DWORD fault_code;
+static DWORD fault_address;
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)ctx;
+    (void)dispatcher;
+    fault_code = record->code;
+    fault_address = record->info[1];
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+static void call_why(void) {
+    LONGLONG due = -10000;
+    row(why_name, (DWORD)SetWaitableTimerEx(why_timer, &due, why_period, NULL, NULL, why_reason, 0));
+}
+
+static void tried(const char *name, HANDLE timer, LONG period, const void *reason) {
+    Registration frame;
+    why_name = name;
+    why_timer = timer;
+    why_period = period;
+    why_reason = reason;
+    SetLastError(MARK);
+    if (attempt(&frame, on_fault, call_why) != 0) {
+        put(name);
+        put_value(" raised", fault_code);
+        put_value(" at", fault_address);
+        put("\r\n");
+    }
+}
 
 static void why(const char *name, DWORD version, DWORD flags, const void *first, const void *strings, DWORD count) {
-    LONGLONG due = -10000;
     REASON reason;
     reason.version = version;
     reason.flags = flags;
@@ -213,18 +247,17 @@ static void why(const char *name, DWORD version, DWORD flags, const void *first,
     reason.id = 1;
     reason.count = count;
     reason.strings = strings;
-    row(name, (DWORD)SetWaitableTimerEx(reasoned, &due, 0, NULL, NULL, &reason, 0));
+    tried(name, reasoned, 0, &reason);
 }
 
 static const unsigned short wide[] = {'s', 'a', 'k', 'e', 0, 0};
 static const unsigned short *const list[] = {wide, wide};
 
 static void reasons(void) {
-    LONGLONG due = -10000;
     REASON reason;
     reasoned = CreateWaitableTimerA(NULL, TRUE, NULL);
-    SetLastError(MARK);
     why("reason simple", 0, 1, wide, NULL, 0);
+    SetLastError(MARK);
     row("reason simple wait", WaitForSingleObject(reasoned, 1000));
     why("reason simple empty", 0, 1, wide + 4, NULL, 0);
     why("reason simple null", 0, 1, NULL, NULL, 0);
@@ -240,15 +273,19 @@ static void reasons(void) {
     why("reason not specified", 0, 0x80000000u, wide, NULL, 0);
     why("reason version", 1, 1, wide, NULL, 0);
     why("reason version none", 1, 0, NULL, NULL, 0);
+    tried("reason struct unreadable", reasoned, 0, (const void *)0x10);
     reason.version = 1;
     reason.flags = 1;
     reason.first = wide;
-    row("reason version event", (DWORD)SetWaitableTimerEx(event_auto, &due, 0, NULL, NULL, &reason, 0));
-    row("reason version period", (DWORD)SetWaitableTimerEx(reasoned, &due, -1, NULL, NULL, &reason, 0));
+    reason.id = 1;
+    reason.count = 0;
+    reason.strings = NULL;
+    tried("reason version event", event_auto, 0, &reason);
+    tried("reason version period", reasoned, -1, &reason);
     reason.version = 0;
     reason.first = (const void *)0x10;
-    row("reason unreadable event", (DWORD)SetWaitableTimerEx(event_auto, &due, 0, NULL, NULL, &reason, 0));
-    row("reason unreadable period", (DWORD)SetWaitableTimerEx(reasoned, &due, -1, NULL, NULL, &reason, 0));
+    tried("reason unreadable event", event_auto, 0, &reason);
+    tried("reason unreadable period", reasoned, -1, &reason);
     CloseHandle(reasoned);
 }
 

@@ -7,7 +7,7 @@
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU64;
 
 use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, TimerId};
@@ -20,6 +20,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::{Side, WinError};
+use crate::win::fault::access_violation;
 use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::cycles::{Cycle, Cycles, Grid, Pace};
@@ -132,6 +133,10 @@ pub(in crate::win) struct Waitables {
     /// 完了の手続きを設定した数。積まれた手続きが、止めたか設定し直したタイマのものかを見分ける。
     #[save(2, absent = 0)]
     sets: u64,
+    /// 手続きを積んだまま最後のハンドルを閉じたタイマの設定の番号。積んだ手続きは閉じても呼ばれる (guest/timerapc.golden の
+    /// mixed closed)。
+    #[save(3, absent = BTreeSet::new())]
+    orphans: BTreeSet<u64>,
 }
 
 /// 100 ナノ秒 (FILETIME と期限の単位) のナノ秒。
@@ -243,6 +248,7 @@ impl Waitables {
     pub(in crate::win) fn forget(&mut self, cycles: &mut Cycles, kernel: &mut Kernel, object: ObjectId, ended: Option<ProcessId>) -> Result<(), End> {
         let waitable = self.table.remove(&object).ok_or(state("閉じる待機可能タイマの状態が無い"))?;
         cycles.take(waitable.timer);
+        self.orphans.extend(waitable.routine.filter(|routine| routine.stage == Stage::Queued).map(|routine| routine.set));
         if ended != Some(waitable.owner) {
             kernel.drop_timer(waitable.timer)?;
             kernel.release_object(waitable.owner, object)?;
@@ -265,7 +271,7 @@ impl Waitables {
 
     /// 積まれた `rang` の手続きを呼ぶか。止めたか設定し直したタイマのものなら偽。
     pub(super) fn deliver(&mut self, rang: &Rang, cycles: &Cycles) -> bool {
-        let Some(waitable) = self.table.get_mut(&rang.object) else { return false };
+        let Some(waitable) = self.table.get_mut(&rang.object) else { return self.orphans.remove(&rang.set) };
         let Some(routine) = waitable.routine.as_mut().filter(|routine| routine.set == rang.set) else { return false };
         routine.stage = if cycles.expiry(waitable.timer).is_some() { Stage::Armed } else { Stage::Done };
         true
@@ -470,25 +476,43 @@ const fn reasoned(version: u32, flags: u32) -> Option<Reasoned> {
     }
 }
 
-/// 番地 `reason` の理由 (REASON_CONTEXT、NULL なら無し) を確かめる。理由は省電力の記録に出るだけで、タイマの動きは変わらない。
-fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Result<(), WinError>, End> {
-    if reason.get() == 0 {
-        return Ok(Ok(()));
-    }
-    let process = ctx.process();
-    let refused = |fault| Ok(Err(WinError::of_buffer(fault, Side::Caught)));
-    let [version, flags, first] = match abi::read_value::<[u32; 3]>(process, ctx.env(), reason).or_fault()? {
+/// 番地 `reason` の理由 (REASON_CONTEXT) を確かめる。拒むなら、その答え。理由は省電力の記録に出るだけで、タイマの動きは
+/// 理由の無い復帰の指定と同じ。触れない番地の文字列は、呼び出し元で access violation になる (guest/timerapc.golden の
+/// reason の行)。
+fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Option<Reply>, End> {
+    let [version, flags, first] = match caught::<[u32; 3]>(ctx, reason)? {
         Ok(words) => words,
-        Err(fault) => return refused(fault),
+        Err(error) => return ctx.fail(error, FALSE).map(Some),
     };
-    match reasoned(version, flags) {
-        None => Ok(Err(WinError::INVALID_PARAMETER)),
-        Some(Reasoned::Unspecified | Reasoned::Detailed) => Ok(Ok(())),
-        Some(Reasoned::Simple) => match abi::read_wide(process, ctx.env(), Va::new(first), LONGEST_REASON).or_fault()? {
-            Ok(_) => Ok(Ok(())),
-            Err(fault) => refused(fault),
+    let refused = match reasoned(version, flags) {
+        None => Some(WinError::INVALID_PARAMETER),
+        Some(Reasoned::Unspecified) => None,
+        Some(Reasoned::Simple | Reasoned::Detailed) if first == 0 => Some(WinError::INVALID_PARAMETER),
+        Some(Reasoned::Simple) if first & 1 != 0 => Some(WinError::MISALIGNED_REASON),
+        Some(Reasoned::Simple) => {
+            let eip = ctx.at().eip;
+            match abi::read_wide(ctx.process(), ctx.env(), Va::new(first), LONGEST_REASON).or_fault()? {
+                Ok(Some(text)) if text.is_empty() => Some(WinError::INVALID_PARAMETER),
+                Ok(_) => None,
+                Err(fault) => return Ok(Some(Reply::Raise(access_violation(eip, fault)))),
+            }
+        }
+        Some(Reasoned::Detailed) => match caught::<[u32; 6]>(ctx, reason)? {
+            Ok([.., count, strings]) if count != 0 => caught::<u32>(ctx, Va::new(strings))?.err(),
+            Ok(_) => None,
+            Err(error) => Some(error),
         },
+    };
+    match refused {
+        Some(error) => ctx.fail(error, FALSE).map(Some),
+        None => Ok(None),
     }
+}
+
+/// 番地 `at` の値。読めなければ、例外を自分で受ける関数の最後のエラー。
+fn caught<T: abi::Layout>(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va) -> Result<Result<T, WinError>, End> {
+    let process = ctx.process();
+    Ok(abi::read_value::<T>(process, ctx.env(), at).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Side::Caught)))
 }
 
 /// タイマの設定。
@@ -515,10 +539,11 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
 /// `SetWaitableTimerEx(タイマ, 期限, 周期, 完了の手続き, 渡す値, 理由, 遅れてよいミリ秒)`。遅れてよい時間は、期限の時計の割り込みで合図するので使わない。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End>)]
 fn set_waitable_timer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, argument, reason, _tolerable): (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End> {
-    if let Err(error) = explained(ctx, reason)? {
-        return ctx.fail(error, FALSE);
+    let explaining = reason.get() != 0;
+    if explaining && let Some(reply) = explained(ctx, reason)? {
+        return Ok(reply);
     }
-    set(ctx, "SetWaitableTimerEx", handle, Setting { due, period, routine, argument, resume: Bool32(FALSE) })
+    set(ctx, "SetWaitableTimerEx", handle, Setting { due, period, routine, argument, resume: Bool32(if explaining { TRUE } else { FALSE }) })
 }
 
 /// 待機可能タイマ `handle` を `setting` に合わせる (`api` は拒むときの名前)。
