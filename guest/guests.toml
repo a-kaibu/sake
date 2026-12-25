@@ -9793,3 +9793,13 @@ name = "crttmpnam"
 about = "msvcrt の tmpnam と _wtmpnam のゲスト (`guest/crttmpnam.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gltexdraw"
+about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexown"
+about = "テクスチャの名前と物を分け合う文脈どうしの、消した後を確かめるゲスト (`guest/gltexown.c`)。"
+golden = true

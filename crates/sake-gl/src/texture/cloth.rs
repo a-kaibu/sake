@@ -1,0 +1,197 @@
+//! 描く画素にテクスチャを貼る (kikizake の opengl の tex-draw-*・tex-open-prim-*・tex-open-more-*、Windows 実機)。
+
+use crate::enable::Cap;
+use crate::format::{Depth, Format};
+use crate::frame::indexed;
+use crate::light::Scales;
+use crate::names::{Compare, DestFactor, HintMode, HintTarget, Shade, Side, SourceFactor};
+use crate::number::{narrow, octet, real, unsigned, whole};
+use crate::shape::corner::zip;
+use crate::state::Groups;
+use crate::texture::Target;
+use crate::texture::blend::{Blend, Env};
+use crate::texture::level::{Base, Keep};
+use crate::texture::object::{Grow, Object, Params, Shrink, Wrap};
+use crate::texture::weave::Weave;
+
+/// 画素の座標 (横・縦と、割る数) と、右と上の画素への変わり方。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Coords {
+    /// 座標。
+    pub at: [f32; 3],
+    /// 右の画素への変わり方。
+    pub across: [f32; 3],
+    /// 上の画素への変わり方。
+    pub up: [f32; 3],
+}
+
+/// 画素に貼る所と、合わせた後に残る霧の割合。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Worn {
+    /// 貼る所。
+    pub coords: Coords,
+    /// 霧に残る色の割合 (霧が無ければ `None`)。
+    pub left: Option<f32>,
+}
+
+impl Coords {
+    /// 画素ごとに変わらない座標 `coords`。
+    ///
+    /// # 契約
+    /// - 後: 奥の座標は使わない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[must_use]
+    pub const fn still([s, t, _, q]: [f32; 4]) -> Coords {
+        Coords { at: [s, t, q], across: [0.0; 3], up: [0.0; 3] }
+    }
+
+    /// 大きさ `size` の画像での、一画素あたりの画素の数の二乗。
+    ///
+    /// # 契約
+    /// - 後: 右と左、上と下の差の半分の長さの、大きい方の二乗。割る数が 0 なら 0 @test(sake-gl texture::cloth::tests::shrunk_images_come_from_their_levels)
+    pub(super) fn rate(&self, [wide, high]: [f32; 2]) -> f32 {
+        let [s, t, q] = self.at;
+        if q == 0.0 {
+            return 0.0;
+        }
+        let along = |[ds, dt, dq]: [f32; 3]| {
+            let (before, after) = (1.0 / (q - dq), 1.0 / (q + dq));
+            let across = ((s + ds) * after - (s - ds) * before) * wide;
+            let up = ((t + dt) * after - (t - dt) * before) * high;
+            up * up + across * across
+        };
+        along(self.across).max(along(self.up)) * 0.25
+    }
+}
+
+/// 32 ビットの面の、整数で計算する速い道。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quick {
+    /// 掛ける。滑らかな色は半分を足して丸める。
+    Times {
+        /// 滑らかな色か。
+        smooth: bool,
+    },
+    /// 255 を掛けて 256 で割る (ディザが入っているときの置き換え)。
+    Whole,
+    /// そのまま置き換える。
+    Copy,
+}
+
+impl Quick {
+    /// 倍率を掛けた色 `color` と、テクスチャのバイト `texel` の成分。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットの小数の色のバイトとの積の、上のバイト @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes) @kani(gl_texture_quick)
+    pub(super) fn channel(self, color: f32, texel: u8) -> u8 {
+        let fine = whole((f64::from(color) * 65536.0).trunc());
+        let part = match self {
+            Quick::Times { smooth } => (fine.saturating_add(if smooth { 0x80 } else { 0 }) >> 16) & 0xff,
+            Quick::Whole => 0xff,
+            Quick::Copy => 0x100,
+        };
+        let [_, high, ..] = part.saturating_mul(i64::from(texel)).to_le_bytes();
+        high
+    }
+}
+
+/// 貼るテクスチャと、合わせ方。
+#[derive(Clone, Debug)]
+pub struct Cloth<'a> {
+    /// 段の並び。
+    weave: Weave<'a>,
+    /// 合わせ方。
+    env: Env,
+    /// 成分の倍率。
+    scales: Scales,
+    /// 倍率を掛けた霧の色。
+    fog: [f32; 4],
+}
+
+impl<'a> Cloth<'a> {
+    /// 今の値 `groups` で貼る、面の形式 `format` のもの。`find` は種類ごとの、今のテクスチャと値。
+    ///
+    /// # 契約
+    /// - 拒む: 色の番号の面と、入っているテクスチャの段が揃っていないときは `None`
+    /// - 後: 二次元が入っていれば二次元、一次元だけなら一次元 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    pub fn new(format: Format, groups: &Groups, find: impl Fn(Target) -> (&'a Object, Params)) -> Option<Cloth<'a>> {
+        let is_on = [Cap::Texture2d, Cap::Texture1d].into_iter().any(|cap| groups.enables.has(cap));
+        if indexed(format) || !is_on {
+            return None;
+        }
+        let target = Cloth::target(groups);
+        let (scales, (object, params)) = (Scales::drawn(format), find(target));
+        Some(Cloth { weave: Weave::new(object, params)?, env: groups.env, scales, fog: zip(groups.fog.color, scales.get(), |color, scale| color * scale) })
+    }
+
+    /// 今の値 `groups` で貼る種類。
+    ///
+    /// # 契約
+    /// - 後: 二次元が入っていれば二次元、他は一次元 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[must_use]
+    pub const fn target(groups: &Groups) -> Target {
+        if groups.enables.has(Cap::Texture2d) { Target::Plane } else { Target::Line }
+    }
+
+    /// 倍率を掛けた色 `color` に、`worn` の所のテクスチャを合わせ、残る割合の霧を掛けた色。
+    ///
+    /// # 契約
+    /// - 後: 割る数が 0 の座標は (0, 0) の色。霧はアルファを変えない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    #[must_use]
+    pub fn dressed(&self, color: [f32; 4], &Worn { coords, left }: &Worn) -> [f32; 4] {
+        let looks = self.weave.first().looks();
+        let [s, t, q] = coords.at;
+        let texel = if q == 0.0 {
+            self.weave.sample(0.0, 0.0, 0.0)
+        } else {
+            let inverse = 1.0 / q;
+            let size = looks.inner().map(|length| narrow(real(i64::from(length))));
+            self.weave.sample(s * inverse, t * inverse, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
+        };
+        let color = self.env.over(looks.internal.base, color, texel, self.scales);
+        let Some(left) = left else { return color };
+        let ([red, green, blue, _], [.., alpha]) = (zip(color, self.fog, |color, fog| left * color + (1.0 - left) * fog), color);
+        [red, green, blue, alpha]
+    }
+
+    /// 多角形を描く速い道。
+    ///
+    /// # 契約
+    /// - 拒む: 全ての画素の検査と、混ぜ方・霧・少ないビットの面・アルファのある面・最も近い一つでない見つけ方では `None`
+    /// - 後: 合わせ方とディザで決まる @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes)
+    #[must_use]
+    pub fn quick(&self, format: Format, groups: &Groups) -> Option<Quick> {
+        let (has, looks, params) = (|cap: Cap| groups.enables.has(cap), self.weave.first().looks(), self.weave.params());
+        let tested = [Cap::AlphaTest, Cap::StencilTest, Cap::ColorLogicOp, Cap::PolygonStipple, Cap::Fog].into_iter().any(has);
+        let written = !groups.color.mask.contains(&0) && groups.color.draw != Side::FrontAndBack && (!has(Cap::DepthTest) || groups.depth.write != 0);
+        let [(red, _), (green, _), (blue, _)] = format.channels();
+        let whole = [red, green, blue] == [8; 3] && format.alpha_bits() == 0;
+        let plain = params.shrink == Shrink::Nearest && params.grow == Grow::Nearest && params.wrap == [Wrap::Repeat; 2] && looks.border == 0 && looks.internal.keep == Keep::Bytes;
+        let blended = !has(Cap::Blend) || groups.color.blend == (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha);
+        let deep = !has(Cap::DepthTest) || (matches!(groups.depth.compare, Compare::Less | Compare::Lequal) && format.depth == Depth::Bits16);
+        if tested || !(written && whole && plain && blended) || (!deep && groups.hints.get(HintTarget::PerspectiveCorrection) == HintMode::Nicest) {
+            return None;
+        }
+        match self.env.mode {
+            Blend::Modulate => Some(Quick::Times { smooth: groups.shade != Shade::Flat }),
+            Blend::Decal if looks.internal.base == Base::Rgba => None,
+            Blend::Replace | Blend::Decal => Some(if has(Cap::Dither) { Quick::Whole } else { Quick::Copy }),
+            Blend::Mix => None,
+        }
+    }
+
+    /// 速い道 `quick` の、倍率を掛けた色 `color` と座標 `coords` の画素のバイト。
+    ///
+    /// # 契約
+    /// - 後: 座標は割らずに、最も近い一つの画素を四捨五入したバイトで合わせる @test(sake-gl texture::cloth::tests::quick_spans_multiply_bytes)
+    #[must_use]
+    pub fn rushed(&self, quick: Quick, [red, green, blue, alpha]: [f32; 4], coords: &Coords) -> [u8; 4] {
+        let [s, t, _] = coords.at;
+        let [a, b, c, d] = self.weave.on(self.weave.first(), false, s, t).map(|part| octet(unsigned(part.mul_add(255.0, 0.5))));
+        [quick.channel(red, a), quick.channel(green, b), quick.channel(blue, c), quick.channel(alpha, d)]
+    }
+}
+
+#[cfg(test)]
+mod tests;
+#[cfg(kani)]
+mod proofs;

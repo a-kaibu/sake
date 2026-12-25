@@ -19,7 +19,7 @@ pub struct Post {
 
 /// 上の角・中の角・下の角の順にした三角形。
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Ordered {
+pub(super) struct Ordered {
     /// 最も上 (同じ高さなら先のもの)。
     top: Post,
     /// 残り。
@@ -35,7 +35,7 @@ impl Ordered {
     /// - 後: 上は最も上で先の角、下は残りの最も下で先の角 @test(depths_walk_down_the_left_edge)
     ///
     /// 篩型で絞らない: どの値でも
-    fn new([a, b, c]: [Post; 3]) -> Ordered {
+    pub(super) fn new([a, b, c]: [Post; 3]) -> Ordered {
         let height = |post: &Post| post.spot.y;
         let (top, first, second) = if height(&a) >= height(&b) && height(&a) >= height(&c) {
             (a, b, c)
@@ -61,13 +61,13 @@ impl Ordered {
 
 /// 上から下へ歩く辺。
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Edge {
+pub(super) struct Edge {
     /// 上の端。
-    upper: Post,
+    pub(super) upper: Post,
     /// 下の端の高さ。
     low: Sub,
     /// 一行下がるごとの横の動き (2 の -22 乗画素)。
-    step: i64,
+    pub(super) step: i64,
     /// 上の端より下の、最初の行の中心。
     first: Sub,
     /// そこでの横。
@@ -124,20 +124,20 @@ const fn column(at: i64) -> i64 {
 
 /// 三角形の一行。
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Row {
+pub(super) struct Row {
     /// 行 (下から)。
-    y: i64,
+    pub(super) y: i64,
     /// 最初の列。
-    first: i64,
+    pub(super) first: i64,
     /// 最後の列の次。
     end: i64,
     /// 左の辺。
-    left: Edge,
+    pub(super) left: Edge,
 }
 
 /// 三角形の行を上から並べたもの。
 #[derive(Debug)]
-struct Rows {
+pub(super) struct Rows {
     /// 上から下への辺。
     long: Edge,
     /// 中の角を通る二つの辺。
@@ -154,7 +154,7 @@ impl Rows {
     /// # 契約
     /// - 拒む: 面積が 0 なら `None`
     /// - 後: 上の角より下の、最初の行から始まる @test(centers_right_of_the_left_edge_are_drawn)
-    fn new(shape: &Ordered) -> Option<Rows> {
+    pub(super) fn new(shape: &Ordered) -> Option<Rows> {
         let turn = shape.turn();
         if turn == 0 {
             return None;
@@ -169,7 +169,7 @@ impl Rows {
     /// - 拒む: 下の角を過ぎたら `None`
     /// - 後: 下の角までの行を一つずつ。列は、左の辺より右で、右の辺までに中心のあるもの @test(centers_right_of_the_left_edge_are_drawn)
     /// - 変える: self
-    fn advance(&mut self) -> Option<Row> {
+    pub(super) fn advance(&mut self) -> Option<Row> {
         let y = self.next;
         if y < self.long.low {
             return None;
@@ -206,7 +206,7 @@ impl Tilt {
     ///
     /// # 契約
     /// - 後: [`Tilt::new`] と同じ @test(depths_walk_down_the_left_edge)
-    fn of(shape: &Ordered) -> Tilt {
+    pub(super) fn of(shape: &Ordered) -> Tilt {
         let Ordered { top, middle, bottom } = *shape;
         if top.spot.y == bottom.spot.y {
             return Tilt { across: 0.0, up: 0.0 };

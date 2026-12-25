@@ -12,6 +12,7 @@ use crate::shape::fill::held;
 use crate::shape::grid::Window;
 use crate::shape::thread::Phase;
 use crate::state::Groups;
+use crate::texture::cloth::{Cloth, Coords, Worn};
 
 /// 形を面に描くもの。
 #[derive(Debug)]
@@ -41,10 +42,10 @@ impl<'a> Painter<'a> {
     /// - 後: 窓は今の glViewport のもの @test(sake-gl shape::tests::shapes_join_their_vertices)
     /// - 変える: frame
     #[must_use]
-    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups) -> Painter<'a> {
+    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Painter<'a> {
         let (wide, high) = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
-        Painter { pen: Pen::new(frame, groups), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default() }
+        Painter { pen: Pen::new(frame, groups, cloth), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default() }
     }
 
     /// 機能 `cap` が入っているか。
@@ -53,6 +54,22 @@ impl<'a> Painter<'a> {
     /// - 後: glEnable で入れたものなら真 @test(sake-gl shape::tests::shapes_join_their_vertices)
     pub(super) const fn has(&self, cap: Cap) -> bool {
         self.groups.enables.has(cap)
+    }
+
+    /// テクスチャを貼って描くか。
+    ///
+    /// # 契約
+    /// - 後: 作ったときに貼るものがあれば真 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    pub(super) const fn is_dressed(&self) -> bool {
+        self.pen.cloth().is_some()
+    }
+
+    /// 角 `corner` の、画素ごとに変わらない所。
+    ///
+    /// # 契約
+    /// - 後: 角の座標と、角の霧 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    pub(super) fn worn(&self, corner: &Corner) -> Worn {
+        Worn { coords: Coords::still(corner.coords), left: self.has(Cap::Fog).then_some(corner.fog) }
     }
 
     /// 平らに塗るか。
@@ -66,12 +83,10 @@ impl<'a> Painter<'a> {
     /// 角 `corner` の、霧を掛けた色。
     ///
     /// # 契約
-    /// - 後: 霧が切れていれば同じ色 @test(sake-gl shape::tests::points_are_squares_or_discs)
-    ///
-    /// 篩型で絞らない: どの値でも
+    /// - 後: 貼るテクスチャがあれば (霧は合わせた後に掛けるので) 同じ色。霧が切れていれば同じ色 @test(sake-gl shape::tests::points_are_squares_or_discs)
     pub(super) fn fogged(&self, corner: &Corner) -> [f32; 4] {
         let fog = &self.groups.fog;
-        if self.has(Cap::Fog) { fog.over(corner.color, fog.factor(corner.eye), indexed(self.format)) } else { corner.color }
+        if self.has(Cap::Fog) && !self.is_dressed() { fog.over(corner.color, fog.factor(corner.eye), indexed(self.format)) } else { corner.color }
     }
 
     /// 一色の多角形と線の、色の丸め方。
@@ -154,6 +169,7 @@ impl<'a> Painter<'a> {
     #[flux_rs::spec(fn(&mut Self, &Corner, f32))]
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
         let [_, _, z] = Window::divide(corner.clip);
+        let worn = self.worn(corner);
         let (distance, bounds, size) = (Distance::Window(self.window.depth(z) + lift), self.pen.bounds(), self.groups.point_size);
         let [red, green, blue, alpha] = corner.color;
         if self.has(Cap::PointSmooth) {
@@ -163,7 +179,7 @@ impl<'a> Painter<'a> {
                 for x in held(columns.start, columns.end, bounds.left, bounds.right) {
                     let covered = disc.covered(i64::from(x), i64::from(y));
                     if covered > 0.0 {
-                        self.pen.put(&Fragment { x, y, color: [red, green, blue, alpha * (covered / 16.0)], distance, rounding: Rounding::Image });
+                        self.pen.put_on(&Fragment { x, y, color: [red, green, blue, alpha * (covered / 16.0)], distance, rounding: Rounding::Image }, Some(&worn));
                     }
                 }
             }
@@ -175,7 +191,7 @@ impl<'a> Painter<'a> {
         let Square { corner: [left, bottom], side } = Square::new(self.window.spot(corner.clip), size);
         for y in held(bottom, bottom.saturating_add(side), bounds.bottom, bounds.top) {
             for x in held(left, left.saturating_add(side), bounds.left, bounds.right) {
-                self.pen.put(&Fragment { x, y, color: corner.color, distance, rounding });
+                self.pen.put_on(&Fragment { x, y, color: corner.color, distance, rounding }, Some(&worn));
             }
         }
     }
