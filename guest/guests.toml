@@ -7484,6 +7484,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64text"
+about = "x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオのゲスト (`guest/x64text.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
