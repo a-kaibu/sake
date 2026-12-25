@@ -446,3 +446,161 @@ double log10(double x) {
                      : "m"(x));
     return result;
 }
+
+/* ---- 双曲線関数 (cosh・sinh・tanh) --------------------------------------------------------- */
+
+/* ST(0) の t を取り除き、2^t - 1 を積む。n = rint(t)、u = 2^(t - n) - 1 として u * 2^n + (2^n - 1) (|t| <= 0.5 では
+ * u そのもので、1 を足して引く桁落ちが無い)。 */
+#define EXPM1_OF_ST0                                                                                                     \
+    "fld %%st(0)\n\tfrndint\n\tfsubr %%st(0), %%st(1)\n\tfxch %%st(1)\n\tf2xm1\n\t"                                      \
+    "fxch %%st(1)\n\tfld1\n\tfscale\n\tfstp %%st(1)\n\t"                                                                 \
+    "fmul %%st(0), %%st(1)\n\tfld1\n\tfchs\n\tfaddp\n\tfaddp\n\t"
+
+/* これより大きい |x| は e^-x が e^x の 80 ビットの末尾より小さい。 */
+#define HYPERBOLIC_LARGE 40.0
+
+/* 2^(|x| log2 e - 1) = e^|x| / 2 (途中の 80 ビットの値)。あふれは double へ丸める時に無限大になる。 */
+static double half_exponential(double magnitude) {
+    volatile double result;
+    double one = 1.0;
+    __asm__ volatile("fldl2e\n\t"
+                     "fmull %1\n\t"
+                     "fsubl %2\n\t" EXPM1_OF_ST0
+                     "fld1\n\t"
+                     "faddp\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(magnitude), "m"(one));
+    return result;
+}
+
+/* 制御語の精度を 64 ビットにして、途中の値を 80 ビットで持つ。前の制御語を返す。 */
+static unsigned short extended_precision(void) {
+    unsigned short saved, changed;
+    __asm__ volatile("fnstcw %0" : "=m"(saved));
+    changed = (unsigned short)(saved | 0x0300u);
+    __asm__ volatile("fldcw %0" : : "m"(changed));
+    return saved;
+}
+
+static void restore_precision(unsigned short saved) {
+    __asm__ volatile("fldcw %0" : : "m"(saved));
+}
+
+/* 符号を付けて返し、有限の引数が無限大になれば ERANGE。 */
+static double with_sign(double magnitude, int negative) {
+    unsigned int bits[2];
+    double_bits(magnitude, bits);
+    if (((bits[1] >> 20) & 0x7FFu) == 0x7FFu) {
+        set_errno(ERANGE);
+    }
+    return negative ? -magnitude : magnitude;
+}
+
+double sinh(double x) {
+    unsigned int bits[2];
+    unsigned short saved;
+    volatile double result;
+    double magnitude, half = 0.5;
+    int negative;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return nan_argument(bits);
+    }
+    if (is_infinite_bits(bits) || x == 0.0) {
+        return x;
+    }
+    negative = (bits[1] >> 31) != 0;
+    magnitude = negative ? -x : x;
+    saved = extended_precision();
+    if (magnitude > HYPERBOLIC_LARGE) {
+        result = half_exponential(magnitude);
+    } else {
+        /* e = e^|x| - 1 とすると sinh |x| = (e + e / (e + 1)) / 2。 */
+        __asm__ volatile("fldl2e\n\t"
+                         "fmull %1\n\t" EXPM1_OF_ST0
+                         "fld %%st(0)\n\t"
+                         "fld %%st(0)\n\t"
+                         "fld1\n\t"
+                         "faddp\n\t"
+                         "fdivrp %%st, %%st(1)\n\t"
+                         "faddp\n\t"
+                         "fmull %2\n\t"
+                         "fstpl %0"
+                         : "=m"(result)
+                         : "m"(magnitude), "m"(half));
+    }
+    restore_precision(saved);
+    return with_sign(result, negative);
+}
+
+double cosh(double x) {
+    unsigned int bits[2];
+    unsigned short saved;
+    volatile double result;
+    double magnitude, half = 0.5;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return nan_argument(bits);
+    }
+    if (is_infinite_bits(bits)) {
+        return bits_double(0x7FF00000u, 0);
+    }
+    magnitude = (bits[1] >> 31) != 0 ? -x : x;
+    saved = extended_precision();
+    if (magnitude > HYPERBOLIC_LARGE) {
+        result = half_exponential(magnitude);
+    } else {
+        /* u = e^|x| とすると cosh x = (u + 1 / u) / 2。 */
+        __asm__ volatile("fldl2e\n\t"
+                         "fmull %1\n\t" EXPM1_OF_ST0
+                         "fld1\n\t"
+                         "faddp\n\t"
+                         "fld %%st(0)\n\t"
+                         "fld1\n\t"
+                         "fdivp %%st, %%st(1)\n\t"
+                         "faddp\n\t"
+                         "fmull %2\n\t"
+                         "fstpl %0"
+                         : "=m"(result)
+                         : "m"(magnitude), "m"(half));
+    }
+    restore_precision(saved);
+    return with_sign(result, 0);
+}
+
+double tanh(double x) {
+    unsigned int bits[2];
+    unsigned short saved;
+    volatile double result;
+    double magnitude, twice;
+    int negative;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return nan_argument(bits);
+    }
+    if (x == 0.0) {
+        return x;
+    }
+    negative = (bits[1] >> 31) != 0;
+    magnitude = negative ? -x : x;
+    if (magnitude > HYPERBOLIC_LARGE) {
+        return negative ? -1.0 : 1.0;
+    }
+    twice = magnitude + magnitude;
+    saved = extended_precision();
+    /* e = e^(2|x|) - 1 とすると tanh |x| = e / (e + 2)。 */
+    __asm__ volatile("fldl2e\n\t"
+                     "fmull %1\n\t" EXPM1_OF_ST0
+                     "fld %%st(0)\n\t"
+                     "fld1\n\t"
+                     "faddp\n\t"
+                     "fld1\n\t"
+                     "faddp\n\t"
+                     "fdivrp %%st, %%st(1)\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(twice));
+    restore_precision(saved);
+    return negative ? -result : result;
+}
