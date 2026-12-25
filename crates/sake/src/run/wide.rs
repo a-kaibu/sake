@@ -25,7 +25,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, Cpu) -> Result<u64, End>)]
     pub(super) fn slice64(&mut self, win: &mut Windows, permit: RunPermit, mut cpu: Cpu) -> Result<u64, End> {
         let thread = permit.thread();
-        let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
+        let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
         let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).in_run(&permit);
         let gate = Gate { first: Addr64::new(u64::from(GATE_FIRST)), last: Addr64::new(u64::from(GATE_LAST)) };
         let ran = sake_mem::run::wide(&mut cpu, &mut memory, Some(gate), budget);
@@ -33,8 +33,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             return Err(End::Broken(Broken::Memory(broken)));
         }
         let fault = memory.fault();
-        self.steps = self.steps.saturating_add(ran.steps);
-        self.host.ran(self.drawn.with(ran.steps));
+        self.state.steps = self.state.steps.saturating_add(ran.steps);
+        self.host.ran(self.state.drawn.with(ran.steps));
         win.set_task64(thread, cpu)?;
         let stop = match ran.exit {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,

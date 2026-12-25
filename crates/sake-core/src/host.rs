@@ -151,7 +151,26 @@ pub struct Runs {
     last: u64,
 }
 
+/// 保存した実行の続きを動かせるホスト。
+pub trait Resume: Control {
+    /// 保存した実行を時刻 `at` から続ける。時計 ([`Clock::now`]) は `at` から進む。返すのは、この実行の識別で、保存した側の識別 `after` より大きい
+    /// (保存した側か、その祖先が発行した番号と、これから発行する番号を取り違えないため)。
+    fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId;
+}
+
 impl Runs {
+    /// 識別 `after` の実行の続きの識別。
+    ///
+    /// # 契約
+    /// - 後: `after` より大きく、これまでに返したどの識別よりも大きい識別 (u64 の上限で止まる) @test(a_resumed_run_has_a_later_identity)
+    /// - 変える: self
+    pub const fn after(&mut self, after: InstanceId) -> InstanceId {
+        if self.last < after.get() {
+            self.last = after.get();
+        }
+        self.next()
+    }
+
     /// 次の識別。
     ///
     /// # 契約
@@ -190,6 +209,12 @@ impl<T: Console + ?Sized> Console for &mut T {
     }
 }
 
+impl<T: Resume + ?Sized> Resume for &mut T {
+    fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
+        (**self).resume(after, at)
+    }
+}
+
 impl<T: Control + ?Sized> Control for &mut T {
     fn begin(&mut self) -> InstanceId {
         (**self).begin()
@@ -197,5 +222,19 @@ impl<T: Control + ?Sized> Control for &mut T {
 
     fn halted(&mut self) -> bool {
         (**self).halted()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_resumed_run_has_a_later_identity() {
+        let mut runs = Runs::default();
+        assert_eq!(runs.next(), InstanceId::new(1));
+        assert_eq!(runs.after(InstanceId::new(1)), InstanceId::new(2));
+        assert_eq!(runs.after(InstanceId::new(7)), InstanceId::new(8));
+        assert_eq!(runs.after(InstanceId::new(3)), InstanceId::new(9));
     }
 }
