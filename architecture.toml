@@ -295,7 +295,7 @@ process_globals = []
 
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num"]
+dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

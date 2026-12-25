@@ -12,6 +12,7 @@
 //!
 //! ホストのクリップボードとは繋がっていない (ゲストのプロセスの中だけ)。GDI の手を置く形式は `Unsupported`。
 
+use sake_save::Save;
 use crate::win::args::{ClipboardFormat, DataLength};
 use crate::win::handles::Handle as KernelHandle;
 use kome::ThreadId;
@@ -98,33 +99,42 @@ pub(in crate::win) fn thread_quits(user: &mut User, thread: ThreadId) -> bool {
 }
 
 /// 手続きが戻った後の続き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum ClipStep {
     /// WM_DESTROYCLIPBOARD が戻った。空にする。
+    #[save(1)]
     Emptied,
     /// WM_RENDERFORMAT が戻った。
+    #[save(2)]
     Rendered {
         /// 描くよう頼んだ形式。
+        #[save(1)]
         source: Format,
         /// 取る形式。
+        #[save(2)]
         wanted: Format,
     },
     /// WM_DRAWCLIPBOARD が戻った。知らせる窓へ投函して続ける。
+    #[save(3)]
     Drawn {
         /// 知らせ。
+        #[save(1)]
         notice: Notice,
         /// 知らせた後。
+        #[save(2)]
         after: Announced,
     },
 }
 
 /// 知らせた後にすること。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Announced {
     /// この値を返す。
-    Value(u32),
+    #[save(1)]
+    Value(#[save(1)] u32),
     /// 開いていれば壊した持ち主の代わりに無い文字の形式を足し、窓の破棄を続ける。
-    Disowned(Box<super::Destruction>),
+    #[save(2)]
+    Disowned(#[save(1)] Box<super::Destruction>),
 }
 
 /// 窓の番号 (0 は無し)。

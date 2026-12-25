@@ -3,6 +3,7 @@
 //! 名前の解釈 (パスの書式、大文字と小文字) は Personality と記憶域が行う。ここは、解釈の済んだ
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use crate::host::{FileToken, FoldedPath, Namespace};
@@ -26,7 +27,8 @@ struct Lock {
 }
 
 /// 開いているファイルの識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct FileKey(u32);
 
 #[cfg(kani)]

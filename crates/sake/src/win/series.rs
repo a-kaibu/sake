@@ -2,6 +2,7 @@
 //!
 //! 列は始める前に全て決める。呼び出しの答えで次に呼ぶものが変わる仕事は、DLL ごとの続きにする。
 
+use sake_save::Save;
 use super::Reply;
 use super::callback::{Arg, Callback, Then};
 use super::ctx::{Ctx, DllState};
@@ -9,24 +10,30 @@ use crate::end::End;
 use crate::guest::Va;
 
 /// 呼び返しが 0 を返したとき。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum OnZero {
     /// 残りを呼ばずに終える。
+    #[save(1)]
     Stop,
     /// 答えに関わらず残りを呼ぶ。
+    #[save(2)]
     Continue,
 }
 
 /// 同じ手続きへの呼び出しの列。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Calls {
     /// 呼ぶ手続き。
+    #[save(1)]
     target: Va,
     /// 残りの呼び出しの引数 (後ろから呼ぶ)。
+    #[save(2)]
     rest: Vec<Vec<Arg>>,
     /// 0 が返ったとき。
+    #[save(3)]
     on_zero: OnZero,
     /// 終えたときの関数の結果。
+    #[save(4)]
     value: u32,
 }
 
@@ -61,13 +68,16 @@ pub(in crate::win) fn texts_only(texts: Vec<Vec<u8>>) -> Vec<Vec<Arg>> {
 }
 
 /// ゲストのオブジェクトの方法の呼び出し一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Method {
     /// オブジェクト。
+    #[save(1)]
     object: u32,
     /// 仮想関数の表の番号。
+    #[save(2)]
     slot: u32,
     /// オブジェクトの後の引数。
+    #[save(3)]
     args: Vec<Arg>,
 }
 
@@ -92,11 +102,13 @@ impl Method {
 }
 
 /// ゲストのオブジェクトの方法の呼び出しの列。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Methods {
     /// 残り (後ろから呼ぶ)。
+    #[save(1)]
     rest: Vec<Method>,
     /// 終えたときの関数の結果。
+    #[save(2)]
     value: u32,
 }
 

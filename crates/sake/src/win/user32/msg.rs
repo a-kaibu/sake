@@ -1,5 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
+use sake_save::Save;
 use crate::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -375,12 +376,14 @@ pub(super) fn dispatch_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, 
 }
 
 /// メッセージを配った者。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Dispatcher {
     /// ゲストの DispatchMessageA か DispatchMessageW。
-    Guest(Encoding),
+    #[save(1)]
+    Guest(#[save(1)] Encoding),
     /// モーダルのダイアログのメッセージの輪。
-    Dialog(Hwnd),
+    #[save(2)]
+    Dialog(#[save(1)] Hwnd),
 }
 
 impl Dispatcher {

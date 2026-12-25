@@ -1,6 +1,7 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::args::{Bool32, Flags, Hdc, Hrgn};
 use crate::win::cases::User32Case;
@@ -683,12 +684,14 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
 }
 
 /// WM_PAINT を送った者。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum PaintSender {
     /// UpdateWindow。答えは TRUE。
+    #[save(1)]
     Update,
     /// 取り出したメッセージを配った者。
-    Dispatch(Dispatcher),
+    #[save(2)]
+    Dispatch(#[save(1)] Dispatcher),
 }
 
 /// WM_PAINT の手続きが戻ったウィンドウに、Windows が消去を送るか。

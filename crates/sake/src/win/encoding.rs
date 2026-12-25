@@ -1,12 +1,16 @@
 //! 関数とウィンドウの手続きの文字種 (A 版と W 版)。
 
+use sake_save::Save;
+
 /// ウィンドウの手続きと関数の文字種 (A 版か W 版か)。クラスの文字種は登録した関数の文字種で、呼び出す側の関数の文字種とは
 /// 限らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Encoding {
     /// 既定の ANSI コードページのバイト (A 版)。
+    #[save(1)]
     Ansi,
     /// UTF-16 の単位 (W 版)。
+    #[save(2)]
     Wide,
 }
 

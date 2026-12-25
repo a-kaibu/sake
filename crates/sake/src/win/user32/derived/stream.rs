@@ -6,6 +6,7 @@
 //!   前に最後のエラーを 0 にする。
 //! - 変えた印は [`super::rich::modified_after`]。どちらも終わりに最後のエラーを ERROR_INVALID_HANDLE にする。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -33,11 +34,13 @@ const RTF_START: &[u8] = b"{\\rtf";
 const UNWRITTEN: u32 = u32::MAX;
 
 /// 文書の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Format {
     /// SF_TEXT。
+    #[save(1)]
     Text,
     /// SF_RTF。
+    #[save(2)]
     Rtf,
 }
 
@@ -76,19 +79,25 @@ impl Format {
 }
 
 /// 途中の EM_STREAMIN。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Streaming {
     /// 読み込むウィンドウ。
+    #[save(1)]
     hwnd: Hwnd,
     /// EDITSTREAM の番地。
+    #[save(2)]
     stream: u32,
     /// 呼び返しに渡す値。
+    #[save(3)]
     cookie: u32,
     /// 呼び返し。
+    #[save(4)]
     callback: u32,
     /// 形式。
+    #[save(5)]
     format: Format,
     /// 読んだ文書。
+    #[save(6)]
     text: Vec<u8>,
 }
 

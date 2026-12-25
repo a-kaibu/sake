@@ -1,6 +1,7 @@
 //! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の
 //! 障害を一つの値へ潰さない。
 
+use sake_save::Save;
 use kome::Resource;
 
 use crate::host::StorageError;
@@ -8,48 +9,60 @@ pub use sake_core::end::Broken;
 use crate::pe;
 
 /// ゲストの中で起きた、処理されなかった例外。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Exception {
     /// 例外の番号 (NTSTATUS)。
+    #[save(1)]
     pub code: u32,
     /// 例外が起きた命令のアドレス。
+    #[save(2)]
     pub eip: u32,
     /// 例外の記録の引数に載る中身。
+    #[save(3)]
     pub detail: Detail,
 }
 
 /// 例外の記録の引数に載る中身 (例外の種類ごとに決まる)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Detail {
     /// 引数で表す中身が無い。
+    #[save(1)]
     Plain,
     /// アクセス違反の、触れようとしたアドレスと触れ方 (引数の二つ)。整列していない 16 バイトの読み書きと
     /// MXCSR の予約のビットへの書き込み (#GP) は、アドレス 0xFFFFFFFF の読み (guest/sse.golden)。
-    Access(Violation),
+    #[save(2)]
+    Access(#[save(1)] Violation),
     /// SSE の例外 (#XM) の、例外の時の MXCSR (引数の二つ: 0 と MXCSR、guest/sse.golden)。
+    #[save(3)]
     Simd {
         /// 例外の時の MXCSR (起きた例外のフラグを立てた値)。
+        #[save(1)]
         mxcsr: u32,
     },
 }
 
 /// アクセス違反の中身 (例外の記録の引数の二つ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Violation {
     /// 触れようとしたアドレス。
+    #[save(1)]
     pub addr: u32,
     /// 触れ方。
+    #[save(2)]
     pub access: Touch,
 }
 
 /// アクセス違反の触れ方 (例外の記録の最初の引数)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Touch {
     /// 読み。
+    #[save(1)]
     Read,
     /// 書き。
+    #[save(2)]
     Write,
     /// 命令の読み (実行)。
+    #[save(3)]
     Execute,
 }
 

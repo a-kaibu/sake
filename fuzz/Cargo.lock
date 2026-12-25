@@ -603,6 +603,7 @@ dependencies = [
  "sake-cpu",
  "sake-mem",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]
