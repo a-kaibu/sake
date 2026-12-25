@@ -147,6 +147,56 @@ static void cases(void) {
     }
 }
 
+/* 装置のアダプタの親の工場 (GetParent) から作る時の参照の数。 */
+static void own_factory(void) {
+    static const IID IID_DXGI_DEVICE_ = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
+    static const IID IID_ADAPTER_ = {0x2411e7e1, 0x12ac, 0x4ccf, {0xbd, 0x14, 0x97, 0x98, 0xe8, 0x53, 0x4d, 0xc0}};
+    DWORD words[WORDS], before, devices;
+    void *dxgi = NULL, *adapter = NULL, *own = NULL, *other = factory, *chain, *parent = NULL;
+    SLOT(QUERY, device, QUERY_INTERFACE)(device, &IID_DXGI_DEVICE_, &dxgi);
+    SLOT(GET, dxgi, DXGI_DEVICE3_GET_ADAPTER)(dxgi, &adapter);
+    SLOT(GET_BY, adapter, FACTORY2_GET_PARENT)(adapter, &IID_FACTORY, &own);
+    SLOT(COUNT, adapter, RELEASE)(adapter);
+    SLOT(COUNT, dxgi, RELEASE)(dxgi);
+    before = refs(own);
+    put_value("own.same", own == other);
+    put_value("own.before", before);
+    done();
+    factory = own;
+    describe_words(words);
+    devices = refs(device);
+    chain = make_chain("own", device, words);
+    if (chain != NULL) {
+        put_value("own.after", refs(own));
+        put_value("parent", SLOT(GET_BY, chain, FACTORY2_GET_PARENT)(chain, &IID_FACTORY, &parent));
+        put_value("parent.same", parent == own);
+        if (parent != NULL) {
+            SLOT(COUNT, parent, RELEASE)(parent);
+        }
+        put_value("release", SLOT(COUNT, chain, RELEASE)(chain));
+        put_value("own.released", refs(own));
+        put_value("device.left", refs(device) - devices);
+        done();
+        SLOT(FLUSH_CALL, context, CONTEXT2_FLUSH)(context);
+        put_value("own.flushed", refs(own));
+        done();
+    }
+    factory = other;
+    chain = make_chain("other", device, words);
+    if (chain != NULL) {
+        parent = NULL;
+        put_value("parent", SLOT(GET_BY, chain, FACTORY2_GET_PARENT)(chain, &IID_FACTORY, &parent));
+        put_value("parent.same", parent == other);
+        put_value("parent.own", parent == own);
+        if (parent != NULL) {
+            SLOT(COUNT, parent, RELEASE)(parent);
+        }
+        SLOT(COUNT, chain, RELEASE)(chain);
+        done();
+    }
+    SLOT(COUNT, own, RELEASE)(own);
+}
+
 static void refusals(void) {
     DWORD words[WORDS], answer;
     void *chain = (void *)0x11, *not_device = factory;
@@ -199,7 +249,18 @@ static void together(const char *name, const DWORD *desc, DWORD wants) {
         say_buffer(chain);
         put_value("parent", SLOT(GET_BY, chain, FACTORY2_GET_PARENT)(chain, &IID_FACTORY, &parent));
         if (parent != NULL) {
+            void *dxgi = NULL, *adapter = NULL, *own = NULL;
+            static const IID IID_DXGI_DEVICE_ = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
             put_value("parent.count", refs(parent));
+            if (made != NULL && made != (void *)0x11) {
+                SLOT(QUERY, made, QUERY_INTERFACE)(made, &IID_DXGI_DEVICE_, &dxgi);
+                SLOT(GET, dxgi, DXGI_DEVICE3_GET_ADAPTER)(dxgi, &adapter);
+                SLOT(GET_BY, adapter, FACTORY2_GET_PARENT)(adapter, &IID_FACTORY, &own);
+                put_value("parent.of.adapter", own == parent);
+                SLOT(COUNT, own, RELEASE)(own);
+                SLOT(COUNT, adapter, RELEASE)(adapter);
+                SLOT(COUNT, dxgi, RELEASE)(dxgi);
+            }
             SLOT(COUNT, parent, RELEASE)(parent);
         }
         put_value("release", SLOT(COUNT, chain, RELEASE)(chain));
@@ -242,6 +303,7 @@ void entry(void) {
     open_device();
     CreateDXGIFactory1(&IID_DXGI_FACTORY1, &factory);
     cases();
+    own_factory();
     refusals();
     combined();
     ExitProcess(0);

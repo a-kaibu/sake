@@ -4,7 +4,8 @@ use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
 use super::image::{Image, Place, Spot, load, store};
 use super::texture::Layout as Kind;
 use super::state::{Key, set_value};
-use sake_d3d9_core::common::indices::Width;
+use sake_d3d9_core::common::indices;
+use sake_raster::shading::indices::Width;
 use sake_d3d9_core::d3d8::draw::{Held, Plan, Reach, Refusal, Scene, bound, index_range, is_skipped};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -350,7 +351,7 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _
     let stream = stream(ctx.dll(), API, this.0)?;
     let buffer = ctx.dll().buffer(API, indices)?;
     let (from, length, format) = (buffer.base.get(), buffer.length, buffer.form);
-    let width = Width::from_format(format).ok_or_else(outside)?;
+    let width = indices::width(format).ok_or_else(outside)?;
     let (skip, len) = index_range(width, (start.0, plan.vertices()), length).map_err(|refusal| refused(API, refusal))?;
     let mut order = read_indices(ctx, API, from.checked_add(skip).ok_or_else(outside)?, len, width)?;
     for index in &mut order {
@@ -399,7 +400,7 @@ pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind
     let answer = match planned(ctx.dll(), API, this.0, (kind.0, count.0))?.filter(|_| !skipped) {
         Some(_) if from.get() == 0 || indices.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
         Some(plan) => {
-            let width = Width::from_format(format.0).ok_or(unsupported(API, D3d8Case::DrawVertex))?;
+            let width = indices::width(format.0).ok_or(unsupported(API, D3d8Case::DrawVertex))?;
             let (_, len) = index_range(width, (0, plan.vertices()), u32::MAX).map_err(|refusal| refused(API, refusal))?;
             let order = read_indices(ctx, API, indices.get(), len, width)?;
             draw_stream(ctx, API, this.0, plan, Stream { base: from.get(), stride: stride.0, length: None }, &order)?
