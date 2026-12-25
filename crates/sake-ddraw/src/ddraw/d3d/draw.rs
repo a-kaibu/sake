@@ -5,11 +5,12 @@ use sake::guest::Va;
 use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits, ValueType};
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, surface};
+use sake_raster::soft3d::output::clear_raw;
 use sake_raster::surface::blit;
 use sake_raster::surface::plane::Rect;
-use super::super::raster;
 use super::super::transfer::{read_surface_band, write_band};
-use super::render::{drawn_depth, parse_vertices, remap_by_indices, render};
+use super::figures::{Figures, Reading};
+use super::render::{Drawing, drawn_depth, parse_vertices, remap_by_indices, render, viewport_of};
 use super::xyz::{XyzDrawArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, device7};
 use sake::end::End;
@@ -22,7 +23,7 @@ use sake::win::{Reply, state};
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ、
 ///   ステンシルの消去、対応しない形式の描画先、読めない矩形なら `End`
 /// - 後: フラグ 0 なら E_INVALIDARG、ZBUFFER (z の面は付かない) なら D3DERR_ZBUFFER_NOTPRESENT。
-///   TARGET なら矩形の数だけ色で塗る — 数 0 は描画先の全体。矩形は面で切り詰める
+///   TARGET なら矩形の数だけ色で塗る — 数 0 はビューポートの全体。矩形は面とビューポートで切り詰める
 ///   (d3d7draw.golden) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を読んだり書いたりする途中で止まる
@@ -47,41 +48,34 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
     }
     let dev = device7(ctx.dll(), API, this.0)?;
     let surface_id = dev.surface;
-    let zsurface_id = if flags.0 & D3DCLEAR_ZBUFFER != 0 {
+    let depth = if flags.0 & D3DCLEAR_ZBUFFER != 0 {
         let zsurface = surface(ctx.dll(), API, surface_id)?.zbuf();
         if zsurface.is_none() {
             return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
         }
-        if let Some(depth) = zsurface {
-            drawn_depth(surface(ctx.dll(), API, depth)?, API)?;
+        match zsurface {
+            Some(depth) => Some((depth, drawn_depth(surface(ctx.dll(), API, depth)?, API)?.cleared(f32::from_bits(z.0)), "確かめた深度の塗りつぶしができない")),
+            None => None,
         }
-        zsurface
     } else {
         None
     };
     let target = surface(ctx.dll(), API, surface_id)?;
-    let bounds = target.plane.bounds();
+    // 塗るのはビューポートの中だけ (kikizake D3D7.CLEAR)。
+    let whole = target.plane.bounds();
+    let view = viewport_of(dev.viewport);
+    let bounds = Rect { left: whole.left.max(view.left), top: whole.top.max(view.top), right: whole.right.min(view.right), bottom: whole.bottom.min(view.bottom) };
     let color_raw = if flags.0 & D3DCLEAR_TARGET != 0 {
-        Some(raster::clear_raw(target.format(), color.0).ok_or(unsupported(API, DdrawCase::ClearOtherTargetFormat))?)
+        Some(clear_raw(target.format(), color.0).ok_or(unsupported(API, DdrawCase::ClearOtherTargetFormat))?)
     } else {
         None
-    };
-    // 深度は 0 から 1 を 65536 倍して切り捨て、両端に切り詰める
-    // (実機: d3d7zbuf.golden — 0.5 は 0x8000、1.0 は 0xffff、0.0 は 0)。
-    let zf = f32::from_bits(z.0);
-    let depth_raw = if zf >= 1.0 {
-        0xffff
-    } else if zf > 0.0 {
-        let scaled = (zf * 65536.0).to_bits();
-        let fixed = raster::fixed(scaled).unwrap_or(0).checked_shr(32).unwrap_or(0);
-        u32::clamped(fixed).min(0xffff)
-    } else {
-        0
     };
     let mut areas = Vec::new();
     if count.0 == 0 {
         // 実機: 矩形の数 0 は描画先の全体を塗る (d3d7draw.golden の clear-zero)。
-        areas.push(bounds);
+        if bounds.left < bounds.right && bounds.top < bounds.bottom {
+            areas.push(bounds);
+        }
     } else {
         let bytes = read_in(ctx, API, rects.get(), count.0.checked_mul(16).ok_or(sake::win::state("矩形の大きさ"))?)?;
         for index in 0..usize::clamped(count.0) {
@@ -101,7 +95,6 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
         }
     }
     let target = color_raw.filter(|_| flags.0 & D3DCLEAR_TARGET != 0).map(|raw| (surface_id, raw, "確かめた塗りつぶしができない"));
-    let depth = zsurface_id.map(|zid| (zid, depth_raw, "確かめた深度の塗りつぶしができない"));
     for area in areas {
         for (id, raw, broken) in [target, depth].into_iter().flatten() {
             let mut band = read_surface_band(ctx, API, id, area)?;
@@ -129,23 +122,19 @@ struct TlDrawArgs {
 /// TLVERTEX の頂点を読み、必要なら索引で並べ替えて描く —
 /// DrawPrimitive と DrawIndexedPrimitive で共有。
 fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<Reply, End> {
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
     let TlDrawArgs { api, this, primtype, vertices, count, flags, indices } = args;
     if flags != 0 {
         return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
     let _ = device7(ctx.dll(), api, this)?;
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
+    let Some(Reading { topology, count: _, used, indices }) = Reading::of(primtype, count, indices) else {
         // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
         return Ok(Reply::Return(DD_OK));
-    }
-    let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
+    };
+    let bytes_len = used.checked_mul(32).ok_or(state("頂点の大きさ"))?;
     let bytes = read_in(ctx, api, vertices, bytes_len)?;
-    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, count)?)?;
-    render(ctx, api, this, primtype, &verts, None)
+    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
+    render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), None))
 }
 
 /// 頂点の形 (FVF) で、画面座標の頂点と XYZ 系の頂点の描画に分ける。形が 0 なら E_FAIL。DrawPrimitive と DrawIndexedPrimitive で共有。
@@ -224,8 +213,9 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
+    let Some(reading) = Reading::of(primtype, count, indices) else { return Ok(Reply::Return(DD_OK)) };
     let (bytes, build_fvf) = super::strided::read_strided_vertices(ctx, api, data, count, fvf, lighting)?;
-    draw_xyz_flat_bytes(ctx, super::xyz::XyzFlatArgs { api, this, primtype, fvf: build_fvf, bytes: &bytes, indices })
+    draw_xyz_flat_bytes(ctx, super::xyz::XyzFlatArgs { api, this, reading, fvf: build_fvf, bytes: &bytes })
 }
 
 /// # 契約
