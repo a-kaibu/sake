@@ -2,34 +2,39 @@
 //!
 //! 規則は Windows 実機の格子 (guest/gdipline.golden) から決めた。式の順序は、丸めた後のビットが全ての行で Windows と同じになる形。
 
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 use sake_save::Save;
 use crate::matrix::Matrix;
-use crate::objects::Point;
-use crate::brush::blend::Blend;
+use crate::Point;
+use crate::blend::Blend;
 use sake_vector::real::{Double, Real, heading};
 use crate::status::Status;
 
 /// 線のグラデーションの筆。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Line {
+pub struct Line {
     /// 色の変わる長方形 (x, y, 幅, 高さ)。
     #[save(1)]
-    pub(crate) rect: [Real; 4],
+    pub rect: [Real; 4],
     /// 長方形から塗る面への変換。
     #[save(2)]
-    pub(crate) matrix: Matrix,
+    pub matrix: Matrix,
     /// 始めと終わりの色 (ARGB)。
     #[save(3)]
-    pub(crate) colors: [u32; 2],
+    pub colors: [u32; 2],
     /// GdipSetLineGammaCorrection が渡した BOOL のまま。
     #[save(4)]
-    pub(crate) gamma: u32,
+    pub gamma: u32,
     /// 長方形の外の塗り方 (`GpWrapMode`)。
     #[save(5)]
-    pub(crate) wrap: u32,
+    pub wrap: u32,
     /// 混ぜ方。
     #[save(6)]
-    pub(crate) blend: Blend,
+    pub blend: Blend,
 }
 
 /// 長方形の外を塗らない塗り方 (WrapModeClamp)。線のグラデーションには使えない。
@@ -171,7 +176,8 @@ fn between(from: Point, to: Point) -> Option<([Real; 4], Real)> {
 /// - 後: 4 (WrapModeClamp) だけ偽。列挙に無い番号も受け取る @kani(gdiplus_line_wraps)
 ///
 /// 篩型で絞らない: 番号はゲストの値でどの値でも
-pub(super) const fn wraps(wrap: u32) -> bool {
+#[must_use]
+pub const fn wraps(wrap: u32) -> bool {
     wrap != CLAMP
 }
 
@@ -183,7 +189,8 @@ impl Line {
     /// - 後: 係数が一つ (1) で、ガンマの直しの無い筆 @test(sake::guests gdipline::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも (並べるだけ)
-    pub(super) fn angled(rect: [Real; 4], (angle, scalable): (Real, bool), colors: [u32; 2], wrap: u32) -> Option<Line> {
+    #[must_use]
+    pub fn angled(rect: [Real; 4], (angle, scalable): (Real, bool), colors: [u32; 2], wrap: u32) -> Option<Line> {
         let matrix = slanted(rect, angle, scalable)?;
         Some(Line { rect, matrix, colors, gamma: 0, wrap, blend: Blend::One(Real::ONE) })
     }
@@ -195,7 +202,8 @@ impl Line {
     /// - 後: [`between`] の長方形と角の筆 @test(sake::guests gdipline::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも (並べるだけ)
-    pub(super) fn from_points([from, to]: [Point; 2], colors: [u32; 2], wrap: u32) -> Option<Line> {
+    #[must_use]
+    pub fn from_points([from, to]: [Point; 2], colors: [u32; 2], wrap: u32) -> Option<Line> {
         let (rect, angle) = between(from, to)?;
         Line::angled(rect, (angle, false), colors, wrap)
     }
@@ -210,7 +218,7 @@ impl Line {
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
-    pub(super) const fn rewrap(&mut self, wrap: u32) -> Result<(), Status> {
+    pub const fn rewrap(&mut self, wrap: u32) -> Result<(), Status> {
         if !wraps(wrap) {
             return Err(Status::InvalidParameter);
         }
@@ -228,7 +236,8 @@ impl Line {
 /// - 後: 横は 0 度、縦は 90 度、右下へは 45 度、左下へは 135 度
 ///
 /// 篩型で絞らない: 番号はゲストの値でどの値でも
-pub(super) const fn mode_angle(mode: u32) -> Option<Real> {
+#[must_use]
+pub const fn mode_angle(mode: u32) -> Option<Real> {
     match mode {
         0 => Some(Real::ZERO),
         1 => Some(RIGHT),

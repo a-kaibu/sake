@@ -5,11 +5,14 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod blend;
 pub mod cap;
 pub mod decoration;
 pub mod format;
+pub mod line;
 pub mod matrix;
 pub mod path;
+pub mod path_gradient;
 pub mod status;
 
 use sake_raster::geom;
