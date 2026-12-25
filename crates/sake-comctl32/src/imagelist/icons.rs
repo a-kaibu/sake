@@ -21,7 +21,6 @@ use sake::win::args::{Hicon, ImageList, Index};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
-use sake_num::Clamped;
 use sake_raster::gdi::iconfit::{fitted, masked};
 use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Side, Stamp, over};
@@ -31,7 +30,9 @@ use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::{Colors, Planes};
 
 use super::list_of;
-use super::making::{CLR_NONE, NOT_ADDED, frame, make_room, under};
+use sake_comctl32_core::layout::{frame, slot};
+use sake_comctl32_core::pixels::{CLR_NONE, scaled, under};
+use super::making::{NOT_ADDED, make_room};
 use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 
@@ -42,36 +43,6 @@ pub static APIS: [Api; 1] = [
 
 const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 const WHITE: Rgb = Rgb { red: 255, green: 255, blue: 255 };
-
-/// 画像 `count` 枚の並びの、番号 `index` の求める枠。
-///
-/// # 契約
-/// - 拒む: -1 でなく数の外の番号なら `None`
-/// - 後: -1 なら終わりの次の枠、他は `index` @kani(imagelist_slots) @test(sake::guests iconlist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
-pub(super) const fn slot(index: u32, count: u32) -> Option<u32> {
-    if index == u32::MAX {
-        Some(count)
-    } else if index < count {
-        Some(index)
-    } else {
-        None
-    }
-}
-
-/// 上の 8 ビットを掛けた色の画素。
-///
-/// # 契約
-/// - 後: 上の 8 ビット a に対して各色が `色 * a / 255` (切り捨て)。上の 8 ビットは変えない @kani(imagelist_icon_scaled) @test(sake::guests iconlist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素の値はどれでも (掛けて割るだけ)
-pub(super) fn scaled(color: [u8; 4]) -> [u8; 4] {
-    let [blue, green, red, top] = color;
-    let part = |value: u8| u8::clamped(u32::from(value).saturating_mul(u32::from(top)) / 255);
-    [part(blue), part(green), part(red), top]
-}
 
 /// 背景の色 `back` の上に描いたアイコンの画素 (青・緑・赤・上の 8 ビット)。`clear` はマスクの透ける画素、`covering` は上の 8 ビットのある色の面。
 ///

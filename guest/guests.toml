@@ -6084,6 +6084,11 @@ about = "スレッドの説明 (SetThreadDescription・GetThreadDescription) の
 golden = true
 
 [[guest]]
+name = "ntio"
+about = "ntdll の読み書き (NtReadFile・NtWriteFile・RtlNtStatusToDosError) のゲスト (`guest/ntio.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "prng"
 about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
 golden = true
@@ -8067,6 +8072,12 @@ machine = "x64"
 [[guest]]
 name = "x64threadname"
 about = "x64 のスレッドの説明のゲスト (`guest/x64threadname.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64ntio"
+about = "x64 の ntdll の読み書きのゲスト (`guest/x64ntio.c`、rg.exe)。"
 golden = true
 machine = "x64"
 

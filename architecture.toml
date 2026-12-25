@@ -371,7 +371,18 @@ process_globals = []
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
-dependencies = ["flux-rs", "sake-image", "sake-raster", "sake-save", "sake-vector", "sake-ordered"]
+dependencies = ["flux-rs", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-vector", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-ddraw-core]
+about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-raster", "sake-ordered"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -381,7 +392,7 @@ process_globals = []
 
 [component.sake-ddraw]
 about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) "
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "sake-save", "zerocopy", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "sake-save", "zerocopy", "sake-user32", "sake-gdi32", "sake-ddraw-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -391,7 +402,7 @@ process_globals = []
 
 [component.sake-d2d1-core]
 about = "Direct2D の判定と計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-d3d11-core", "sake-vector"]
+dependencies = ["flux-rs", "sake-d3d11-core", "sake-save", "sake-vector"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -522,9 +533,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-comctl32-core]
+about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

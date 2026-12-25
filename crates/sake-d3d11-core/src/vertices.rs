@@ -1,0 +1,191 @@
+//! 頂点の並び: 要素の並びを、頂点シェーダの入力と照らして写す。
+
+use super::describe::{Refused, Unmeasured};
+use super::dxbc::Input;
+use super::formats::support;
+use super::unit::unit;
+use sake_save::Save;
+use sake_ordered::BTreeMap;
+
+/// D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER。
+const VERTEX: u32 = 2;
+
+/// 前の要素の後ろに続ける位置 (D3D11_APPEND_ALIGNED_ELEMENT)。
+const APPEND: u32 = u32::MAX;
+
+/// 頂点バッファの口の数。
+const SLOTS: u32 = 32;
+
+/// 頂点の並びの、入力のレジスタに写す一つの要素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Place {
+    /// 入力のレジスタ。
+    #[save(1)]
+    pub register: usize,
+    /// DXGI_FORMAT。
+    #[save(2)]
+    pub format: u32,
+    /// 頂点バッファの口。
+    #[save(3)]
+    pub slot: u32,
+    /// 頂点の中の位置。
+    #[save(4)]
+    pub offset: u32,
+    /// D3D11_INPUT_CLASSIFICATION。
+    #[save(5)]
+    pub class: u32,
+}
+
+/// D3D11_INPUT_ELEMENT_DESC。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Element {
+    /// 意味の名前。
+    pub name: Vec<u8>,
+    /// 意味の番号。
+    pub index: u32,
+    /// DXGI_FORMAT。
+    pub format: u32,
+    /// 頂点バッファの口。
+    pub slot: u32,
+    /// 頂点の中の位置。
+    pub offset: u32,
+    /// D3D11_INPUT_CLASSIFICATION。
+    pub class: u32,
+    /// 実体ごとの進み方。
+    pub rate: u32,
+}
+
+impl Element {
+    /// 一つの要素が単独で正しいか。
+    ///
+    /// # 契約
+    /// - 後: 頂点バッファの形で、口が 32 未満、位置が 4 と形の大きさの小さい方の倍数、頂点ごとなら進み方が 0 なら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+    fn sound(&self) -> bool {
+        let step = unit(self.format).map_or(4, |unit| unit.bytes.min(4));
+        support(self.format) & VERTEX != 0
+            && self.slot < SLOTS
+            && (self.offset == APPEND || self.offset.is_multiple_of(step))
+            && matches!((self.class, self.rate), (0, 0) | (1, _))
+    }
+
+    /// 同じ口の要素どうしの進め方が合うか。
+    ///
+    /// # 契約
+    /// - 後: 口が違うか、頂点ごとか実体ごとかと進み方が同じなら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+    const fn agrees(&self, other: &Element) -> bool {
+        self.slot != other.slot || self.class == other.class && self.rate == other.rate
+    }
+
+    /// 同じ意味か。
+    ///
+    /// # 契約
+    /// - 後: 名前が大文字と小文字を区別せずに同じで、番号も同じなら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    fn means(&self, name: &[u8], index: u32) -> bool {
+        self.index == index && self.name.eq_ignore_ascii_case(name)
+    }
+}
+
+/// 頂点の並びがシェーダの入力に合うか。
+///
+/// # 契約
+/// - 拒む: 実機の拒む組は E_INVALIDARG、同じ意味が二つある並びと、同じ口で進み方だけが違う並びは `Unmeasured`
+/// - 後: 頂点シェーダの、頂点バッファから来る入力の全てに要素がある @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどれでも (比べるだけ)
+fn matching(inputs: &[Input], elements: &[Element]) -> Result<(), Refused> {
+    let mut filled = true;
+    for input in inputs {
+        match source(input.system) {
+            Source::Vertex => filled &= elements.iter().any(|element| element.means(&input.name, input.index)),
+            Source::Counter => {}
+            Source::Position => return Err(Refused::Bad),
+            Source::Unmeasured => return Err(Refused::Unmeasured(Unmeasured::LayoutElements)),
+        }
+    }
+    if !elements.iter().all(Element::sound) || !filled {
+        return Err(Refused::Bad);
+    }
+    for (at, element) in elements.iter().enumerate() {
+        for other in elements.iter().take(at) {
+            if !element.agrees(other) && element.class != other.class {
+                return Err(Refused::Bad);
+            }
+            if !element.agrees(other) || element.means(&other.name, other.index) {
+                return Err(Refused::Unmeasured(Unmeasured::LayoutElements));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// 頂点シェーダの入力の値の出どころ。
+enum Source {
+    /// 頂点バッファ (要素が要る)。
+    Vertex,
+    /// 装置が数える番号 (SV_VertexID・SV_PrimitiveID・SV_InstanceID)。
+    Counter,
+    /// SV_Position。画素の段の署名にだけ出て、Windows は並びを作らない (guest/d3d11shader.golden の signature-pixel)。
+    Position,
+    /// ほかのシステムの値。
+    Unmeasured,
+}
+
+/// 入力の並びのシステムの値の番号 `system` (D3D_NAME) の出どころ。
+///
+/// # 契約
+/// - 後: 0 は頂点バッファ、6・7・8 は装置の番号、1 は SV_Position、他は測っていない値 @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (分けるだけ)
+const fn source(system: u32) -> Source {
+    match system {
+        0 => Source::Vertex,
+        6..=8 => Source::Counter,
+        1 => Source::Position,
+        _ => Source::Unmeasured,
+    }
+}
+
+/// 要素 `elements` のうち、シェーダの入力に写すもの。
+///
+/// # 契約
+/// - 前: `matching` が受けた並び @caller
+/// - 後: 入力ごとの要素。位置の決まっていない要素は、同じ口の前の要素の後ろの、4 と形の大きさの小さい方の倍数 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどれでも (写すだけ)
+#[flux_rs::spec(fn(&[Input], &[Element]) -> Vec<Place>)]
+fn places(inputs: &[Input], elements: &[Element]) -> Vec<Place> {
+    let mut ends = BTreeMap::new();
+    let mut found = Vec::new();
+    for element in elements {
+        let size = unit(element.format).map_or(4, |unit| unit.bytes);
+        let end = ends.entry(element.slot).or_insert(0u32);
+        let offset = if element.offset == APPEND { end.next_multiple_of(size.clamp(1, 4)) } else { element.offset };
+        *end = offset.saturating_add(size);
+        for input in inputs {
+            if input.system == 0 && element.means(&input.name, input.index) {
+                found.push(Place { register: input.register, format: element.format, slot: element.slot, offset, class: element.class });
+            }
+        }
+    }
+    found
+}
+
+/// 要素の並び `elements` を、頂点シェーダの入力 `inputs` に写す。
+///
+/// # 契約
+/// - 拒む: 実機の拒む組は `Bad`、同じ意味が二つある並びと、同じ口で進み方だけが違う並びは `Unmeasured`
+/// - 後: 入力ごとの要素 @test(sake::guests d3d11shader::the_default_host_matches_windows) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどれでも (照らして写すだけ)
+///
+/// # Errors
+/// 合わない並び。
+pub fn matched(inputs: &[Input], elements: &[Element]) -> Result<Vec<Place>, Refused> {
+    matching(inputs, elements)?;
+    Ok(places(inputs, elements))
+}
+
+#[cfg(test)]
+mod tests;

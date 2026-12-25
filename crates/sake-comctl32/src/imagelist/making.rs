@@ -18,7 +18,9 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Side, Stamp};
 use sake_gdi32::surface::{Depth, Rgb};
 
-use super::{COLUMNS, List, cell, list_of};
+use sake_comctl32_core::layout::{capacities, expanse, frame, room};
+use sake_comctl32_core::pixels::{CLR_NONE, under};
+use super::{List, list_of};
 
 /// 画像の並びを作って変える関数。
 pub static APIS: [Api; 5] = [
@@ -29,8 +31,6 @@ pub static APIS: [Api; 5] = [
     api!(Comctl32, "ImageList_SetIconSize", image_list_set_icon_size),
 ];
 
-/// 背景の色が無い印。
-pub(super) const CLR_NONE: u32 = 0xFFFF_FFFF;
 /// 画像を足せなかった答え。
 pub(super) const NOT_ADDED: u32 = u32::MAX;
 /// 作った帯の、持てる数の他の枠の数 (混ぜた画像を作る所)。
@@ -59,42 +59,6 @@ pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl
         _ => return Ok(None),
     };
     Ok(Some((grain, flags & ILC_MASK != 0)))
-}
-
-/// 画像 `index` の枠の左上から写す位置と大きさ。
-///
-/// # 契約
-/// - 後: 枠の左上と幅と高さ (符号のある範囲で切る) @kani(imagelist_places) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (掛けて足すだけ)
-pub(super) fn frame(index: u32, size: [u32; 2]) -> ((i32, i32), (i32, i32)) {
-    let near = |value: u32| value.min(i32::MAX.cast_unsigned()).cast_signed();
-    let [left, top, _, _] = cell(index, size);
-    ((near(left), near(top)), (near(size[0]), near(size[1])))
-}
-
-/// 帯の、透ける画素の色 (背景の色。無ければ黒)。
-///
-/// # 契約
-/// - 後: 背景の色の下の 24 ビットの色。CLR_NONE なら黒 @kani(imagelist_flags) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はどの値でも (上のバイトは見ない)
-pub(super) const fn under(background: u32) -> Rgb {
-    if background == CLR_NONE {
-        return Rgb { red: 0, green: 0, blue: 0 };
-    }
-    let [red, green, blue, _] = background.to_le_bytes();
-    Rgb { red, green, blue }
-}
-
-/// 大きさ `size` の画像 `cells` 枚の枠を、横に 4 枚ずつ並べる帯の幅と高さ。
-///
-/// # 契約
-/// - 後: 全ての枠 ([`frame`]) が入る最も低い帯 (あふれは飽和) @kani(imagelist_expanse) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれは飽和)
-pub(super) const fn expanse([width, height]: [u32; 2], cells: u32) -> (u32, u32) {
-    (width.saturating_mul(COLUMNS), height.saturating_mul(cells.div_ceil(COLUMNS)))
 }
 
 /// 形 `grain` で画像 `cells` 枚の枠のある色の帯と、`masked` ならマスクの帯を作る。
@@ -181,17 +145,6 @@ pub(super) fn touch_corner(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, l
     needs::edit_strip(ctx, api, list.image, [0, 0, 1, 1], |_, _, old| old & 0x00FF_FFFF)
 }
 
-/// 画像 `count` 枚に `more` 枚を足すときの、帯が持てる数。
-///
-/// # 契約
-/// - 後: 足りれば今の `capacity`、足りなければ `grow` と `more` の大きい方と 1 を足した数 @kani(imagelist_room) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれは飽和)
-pub(super) const fn room(capacity: u32, count: u32, more: u32, grow: u32) -> u32 {
-    let need = count.saturating_add(more);
-    if need <= capacity { capacity } else { capacity.saturating_add(if more > grow { more } else { grow }).saturating_add(1) }
-}
-
 /// `ImageList_Create(幅, 高さ, 印, 始めの数, 増やす数)`。
 ///
 /// # 契約
@@ -213,18 +166,6 @@ fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, ini
     let (image, mask) = strips(ctx, API, grain, masked, size, capacity.saturating_add(SPARE))?;
     let list = List { size, count: 0, capacity, grow: Some(grow), grain, background: CLR_NONE, image, mask, untouched: grain != Grain::Screen, blend: None };
     Ok(Reply::Return(ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?))
-}
-
-/// ImageList_Create の始めの数と増やす数から、帯が持てる数と、伸ばすときに増やす数。
-///
-/// # 契約
-/// - 後: 始めの数は負なら 0、増やす数は 4 より小さければ (負も) 4、他は 4 の倍数へ切り上げる @kani(imagelist_room) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (切り上げは飽和)
-pub(super) const fn capacities(initial: u32, grow: u32) -> (u32, u32) {
-    let initial = if initial.cast_signed() < 0 { 0 } else { initial };
-    let grow = if grow.cast_signed() < 4 { 4 } else { grow.div_ceil(4).saturating_mul(4) };
-    (initial, grow)
 }
 
 /// `ImageList_Add(並び, 色, マスク)`: ビットマップを横に切って画像を足す。

@@ -101,6 +101,13 @@ fn a_forced_break_leaves_the_blanks_behind() {
     assert_eq!(made.iter().map(|line| line.clusters).collect::<Vec<_>>(), [2, 2]);
 }
 
+/// 幅を超える単語が改行で終わるなら、続く空白は次の行 (guest/dwinline.golden の hard)。
+#[test]
+fn a_newline_leaves_the_blanks_behind() {
+    let made = lines(&clusters("abn_cd"), 8.0, Wrapping::Whole, 64.0, |_| false);
+    assert_eq!(made.iter().map(|line| line.clusters).collect::<Vec<_>>(), [3, 1, 2]);
+}
+
 /// 任意の順の範囲の変更は、位置ごとの配列への変更と同じ。
 #[test]
 fn spans_match_a_plain_array() {

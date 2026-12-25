@@ -21,6 +21,10 @@ pub struct Identity {
     pub process: u32,
     /// 親のプロセスの番号。
     pub parent: u32,
+    /// プロセスグループの番号。
+    pub process_group: u32,
+    /// セッションの番号。
+    pub session: u32,
 }
 
 /// スタックに渡すもの。
@@ -266,7 +270,7 @@ mod tests {
     }
 
     fn contents<'a>(arguments: &'a [&'a CStr], environment: &'a [&'a CStr]) -> Contents<'a> {
-        Contents { path: c"/bin/x", arguments, environment, identity: Identity { user: 1, group: 2, process: 3, parent: 4 } }
+        Contents { path: c"/bin/x", arguments, environment, identity: Identity { user: 1, group: 2, process: 3, parent: 4, process_group: 4, session: 4 } }
     }
 
     /// `at` の語と、`at` の文字列を読む道具。
