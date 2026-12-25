@@ -515,3 +515,44 @@ long.open wide: ok=0 error=3
 long.wait: ok=0 error=2
 long.wait wide: ok=0 error=2
 long.open wide: ok=0 error=3
+last.itself: ok=1 error=kept
+last.slash: ok=1 error=kept
+last.pipe upper: ok=1 error=kept
+last.host upper: ok=1 error=kept
+last.host slashes: ok=1 error=kept
+last.double before: ok=0 error=161
+last.double after: ok=1 error=kept
+last.double inside: ok=0 error=2
+last.dot before: ok=0 error=161
+last.back before: ok=0 error=161
+last.end: ok=0 error=2
+259 exact.make: ok=1 error=0
+exact.open: ok=1 error=0
+exact.make wide: ok=1 error=0
+exact.open wide: ok=1 error=0
+long.open: ok=0 error=2
+long.attributes: ok=4294967295 error=2
+260 exact.make: ok=1 error=0
+exact.open: ok=1 error=0
+exact.make wide: ok=1 error=0
+exact.open wide: ok=1 error=0
+long.open: ok=0 error=3
+long.attributes: ok=4294967295 error=3
+261 exact.make: ok=1 error=0
+exact.open: ok=1 error=0
+exact.make wide: ok=1 error=0
+exact.open wide: ok=1 error=0
+long.open: ok=0 error=3
+long.attributes: ok=4294967295 error=3
+262 exact.make: ok=1 error=0
+exact.open: ok=1 error=0
+exact.make wide: ok=1 error=0
+exact.open wide: ok=1 error=0
+long.open: ok=0 error=3
+long.attributes: ok=4294967295 error=3
+283 exact.make: ok=1 error=0
+exact.open: ok=1 error=0
+exact.make wide: ok=1 error=0
+exact.open wide: ok=1 error=0
+long.open: ok=0 error=3
+long.attributes: ok=4294967295 error=3

@@ -4,7 +4,7 @@
 
 use crate::win::args::{AccessMask, DataLength, Flags, Millis, Number};
 use super::link::{Link, Mode, Stage};
-use super::names::{Place, place};
+use super::names::{Place, exact, place};
 use super::{EndKey, Family, LinkKey, Pipes, Rights};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -169,6 +169,16 @@ impl Pipes {
     }
 }
 
+/// 名前 `units` が MAX_PATH の上限に掛かるか。`\\?\` の名前は掛からない。
+///
+/// # 契約
+/// - 後: 259 より長く、`\\?\` で始まらないか @test(sake::guests npopen::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (長さと頭を比べるだけ)
+fn overlong(units: &[u16]) -> bool {
+    units.len() > MAX_PATH_CHARS && !exact(units)
+}
+
 /// CreateNamedPipe の引数。
 type NewPipe = (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Va);
 
@@ -204,7 +214,7 @@ fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags,
 ///
 /// # 契約
 /// - 拒む: [`crate::win::security::attributes`] の拒む SECURITY_ATTRIBUTES、FILE_FLAG_OVERLAPPED の端、300 より長い名前、[`place`] と文字にできない名前は `Unsupported`。ハンドルが尽きれば `End`
-/// - 後: 相手を待つパイプを作ってサーバーの端のハンドルを返す。最後のエラーは、新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS (向きの他の作りと数は最初のパイプのまま)。[`refused`] の引数と [`Pipes::room_for`] の断る名前はそのエラー、NULL・空・259 より長い名前と装置の下の名前は ERROR_PATH_NOT_FOUND、無い装置は ERROR_FILE_NOT_FOUND、他の名前は ERROR_INVALID_NAME で INVALID_HANDLE_VALUE @test(sake::guests npname::the_default_host_matches_windows)
+/// - 後: 相手を待つパイプを作ってサーバーの端のハンドルを返す。最後のエラーは、新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS (向きの他の作りと数は最初のパイプのまま)。[`refused`] の引数と [`Pipes::room_for`] の断る名前はそのエラー、NULL・空・259 より長い `\\?\` でない名前と装置の下の名前は ERROR_PATH_NOT_FOUND、無い装置は ERROR_FILE_NOT_FOUND、他の名前は ERROR_INVALID_NAME で INVALID_HANDLE_VALUE @test(sake::guests npname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — パイプを作った後でハンドルが尽きるか、最後のエラーを書く途中で止まる
 /// - 順序: 引数 → 名前 → 数 → 向き
@@ -223,7 +233,7 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
         Ok(units) => units,
         Err(reply) => return Ok(reply),
     };
-    if units.is_empty() || units.len() > MAX_PATH_CHARS {
+    if units.is_empty() || overlong(&units) {
         return ctx.fail(WinError::PATH_NOT_FOUND, INVALID_HANDLE_VALUE);
     }
     let name = match placed(&units).map_err(|case| unsupported(api, case))? {
@@ -332,7 +342,7 @@ fn doubled(ctx: &mut Ctx<'_, '_, Kernel32>, name: Va, chars: Chars) -> Result<bo
 ///
 /// # 契約
 /// - 拒む: [`read`] の拒む名前
-/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の下ならその名前 (259 より長ければ ERROR_PATH_NOT_FOUND)、他は `None`。読めなければ access violation の答え @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
+/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の下ならその名前 (259 より長く `\\?\` でなければ ERROR_PATH_NOT_FOUND)、他は `None`。読めなければ access violation の答え @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -347,7 +357,7 @@ fn piped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Ch
         Err(reply) => return Ok(Err(reply)),
     };
     Ok(Ok(match placed(&units) {
-        Ok(Place::Pipe(_) | Place::Host(_)) if units.len() > MAX_PATH_CHARS => Some(Err(WinError::PATH_NOT_FOUND)),
+        Ok(Place::Pipe(_) | Place::Host(_)) if overlong(&units) => Some(Err(WinError::PATH_NOT_FOUND)),
         Ok(Place::Pipe(name) | Place::Host(name)) => Some(Ok(name)),
         Ok(Place::Root(_) | Place::Device(_) | Place::Elsewhere) | Err(_) => None,
     }))

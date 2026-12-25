@@ -38,8 +38,7 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
         return Ok(Place::Elsewhere);
     }
     let marked = text.get(3).copied().is_some_and(separator);
-    let exact = text.get(..4) == Some(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH]);
-    if exact {
+    if exact(text) {
         return device(&spread(text.get(4..).unwrap_or_default(), true));
     }
     match text.get(2) {
@@ -57,6 +56,16 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     }
 }
 
+/// `\\?\` で始まる、書いたまま読む名前か。
+///
+/// # 契約
+/// - 後: 4 文字の頭が区切りも含めて `\\?\` か @test(pipe_names_read_like_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (頭を比べるだけ)
+pub(super) fn exact(text: &[u16]) -> bool {
+    text.get(..4) == Some(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])
+}
+
 /// WaitNamedPipe の名前の指す所。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Waited {
@@ -71,7 +80,7 @@ pub(super) enum Waited {
 /// WaitNamedPipe の名前 `text` の指す所。CreateFile と違い、`/` を `\` と読む他は書いたまま比べる。
 ///
 /// # 契約
-/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の後ろの、`.` も `..` も終わりの点と空白も残した名前 @test(waited_names_read_as_written) @test(sake::guests npopen::the_default_host_matches_windows)
+/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の後ろの、`.` も `..` も終わりの点と空白も残した名前 (直後の重ねた区切りは一つ除く) @test(waited_names_read_as_written) @test(sake::guests npopen::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 pub(super) fn waited(text: &[u16]) -> Waited {
@@ -81,6 +90,11 @@ pub(super) fn waited(text: &[u16]) -> Waited {
     if !before.is_empty() || !slash.is_empty() || !here || !ascii_eq(pipes, b"pipe") {
         return Waited::Elsewhere;
     }
+    // `pipe\` の直後の区切りをもう一つ重ねた名前は、重ねない名前と同じ。
+    let rest = match rest {
+        [first, more @ ..] if first.is_empty() && !more.is_empty() => more,
+        all => all,
+    };
     match rest {
         [] => Waited::Elsewhere,
         [only] if only.is_empty() => Waited::Nameless,

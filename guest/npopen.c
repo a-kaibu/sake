@@ -523,6 +523,8 @@ static void last_names(void) {
     waiting("last.dot before", "\\\\.\\.\\pipe\\sake.i\\x", 10);
     waiting("last.back before", "\\\\.\\x\\..\\pipe\\sake.i\\x", 10);
     waiting("last.end", P "sake.i\\x\\", 10);
+    waiting("last.triple after", P "\\\\sake.i\\x", 10);
+    waiting("last.only double", P "\\", 10);
     shut(one);
     for (i = 0; i < 9u; i++) {
         long_name[i] = head[i];
@@ -559,6 +561,12 @@ static void last_names(void) {
         say("long.attributes", attributes, GetLastError());
         end();
         long_text[2] = '?';
+        one = make("exact.again", long_text, DUPLEX, 0, 1, 0, 0, 0);
+        SetLastError(MARK);
+        attributes = GetFileAttributesA(long_text);
+        say("exact.attributes", attributes, GetLastError());
+        end();
+        shut(one);
     }
 }
 
