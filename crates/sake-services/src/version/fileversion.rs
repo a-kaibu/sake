@@ -165,7 +165,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, found: Target, quer
         Target::Fail(error) => Err(error),
         Target::Raise(reply) => return Ok(reply),
         Target::Reading(io, file) => {
-            ctx.dll_mut().reads.insert(io, VersionRead { api: called(&TABLES, api)?, query });
+            ctx.dll_mut().reads.insert(io, VersionRead { api: called(TABLES, api)?, query });
             return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Version), answer: None }));
         }
     };

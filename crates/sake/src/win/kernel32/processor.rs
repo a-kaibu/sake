@@ -7,6 +7,8 @@
 
 pub(super) mod topology;
 
+use crate::win::kernel32::needs;
+use crate::win::word::Word;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -219,7 +221,32 @@ const fn level_and_revision(signature: u32) -> (u16, u16) {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
-    write_system_info(ctx, info, View::Wow)
+    match needs::word(ctx) {
+        Word::Narrow => write_system_info(ctx, info, View::Wow),
+        Word::Wide => write_wide_system_info(ctx, info),
+    }
+}
+
+/// x64 のプログラムの番地の上限 (guest/x64text.golden の info.maximum)。
+const WIDE_USER_LIMIT: u64 = 0x7FFF_FFFE_FFFF;
+
+/// x64 のプログラムの SYSTEM_INFO (48 バイト) を `info` に書く。番地と親和性のマスクは 8 バイト。
+fn write_wide_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va) -> Result<Reply, End> {
+    let mask = super::affinity::PROCESSORS;
+    let (level, revision) = level_and_revision(leaf(1)[0]);
+    let mut bytes = Vec::with_capacity(48);
+    bytes.extend_from_slice(&ARCHITECTURE_AMD64.to_le_bytes());
+    bytes.extend_from_slice(&[0, 0]);
+    bytes.extend_from_slice(&sake_guestmem::PAGE.to_le_bytes());
+    for address in [u64::from(MINIMUM_ADDRESS), WIDE_USER_LIMIT, u64::from(mask)] {
+        bytes.extend_from_slice(&address.to_le_bytes());
+    }
+    for word in [mask.count_ones(), PROCESSOR_AMD_X8664, GRANULARITY] {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    bytes.extend_from_slice(&level.to_le_bytes());
+    bytes.extend_from_slice(&revision.to_le_bytes());
+    super::process::write_record(ctx, info, &bytes)
 }
 
 /// `GetNativeSystemInfo`: 64 ビットの Windows の 32 ビットのプロセス (WOW64) から、OS そのもののシステムの情報を書く。

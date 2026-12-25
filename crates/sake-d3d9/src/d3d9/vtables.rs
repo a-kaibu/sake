@@ -11,6 +11,7 @@ use super::clear::clear;
 use super::constants::{get_pixel_shader_constant_b, get_pixel_shader_constant_f, get_pixel_shader_constant_i, get_vertex_shader_constant_b, get_vertex_shader_constant_f, get_vertex_shader_constant_i, set_pixel_shader_constant_b, set_pixel_shader_constant_f, set_pixel_shader_constant_i, set_vertex_shader_constant_b, set_vertex_shader_constant_f, set_vertex_shader_constant_i};
 use super::copy::{color_fill, update_surface};
 use super::object::counts::{add_ref, release};
+use super::cube::{add_dirty_cube_rect, get_cube_map_surface, lock_cube, unlock_cube};
 use super::declaration::{create_vertex_declaration, get_declaration, get_fvf, get_vertex_declaration, set_fvf, set_vertex_declaration};
 use super::depth::{create_depth_stencil_surface, get_depth_stencil_surface, set_depth_stencil_surface};
 use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor, test_cooperative_level};
@@ -29,7 +30,7 @@ use super::scene::{begin_scene, end_scene};
 use super::shader::{create_pixel_shader, create_vertex_shader, get_function};
 use super::stretch::stretch_rect;
 use super::surface::{create_offscreen_plain_surface, get_desc, get_render_target_data, get_surface_dc, lock_surface, release_surface_dc, surface_type, unlock_surface};
-use super::texture::{create_texture, get_level_count, get_level_desc, get_surface_level, lock_texture, texture_type, unlock_texture};
+use super::texture::{create_cube_texture, create_texture, get_level_count, get_level_desc, get_surface_level, lock_texture, texture_type, unlock_texture};
 use super::update::{add_dirty_rect, update_texture};
 use super::validator::{begin, end, instruction};
 use sake::win::api::api;
@@ -90,7 +91,7 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetGammaRamp", get_gamma_ramp)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateTexture", create_texture)),
         Slot::Missing("IDirect3DDevice9::CreateVolumeTexture"),
-        Slot::Missing("IDirect3DDevice9::CreateCubeTexture"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateCubeTexture", create_cube_texture)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateVertexBuffer", create_vertex_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateIndexBuffer", create_index_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateRenderTarget", create_render_target)),
@@ -214,6 +215,36 @@ pub static IDIRECT3DTEXTURE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DTexture9::LockRect", lock_texture)),
         Slot::Api(api!(D3d9, "IDirect3DTexture9::UnlockRect", unlock_texture)),
         Slot::Api(api!(D3d9, "IDirect3DTexture9::AddDirtyRect", add_dirty_rect)),
+    ],
+};
+
+/// IDirect3DCubeTexture9。
+pub static IDIRECT3DCUBETEXTURE9: Interface = Interface {
+    module: sake::win::api::Dll::D3d9,
+    name: "IDirect3DCubeTexture9",
+    slots: &[
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::AddRef", add_ref)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::Release", release)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetDevice", get_device)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::FreePrivateData", free_private_data)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetPriority", set_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetPriority", get_priority)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::PreLoad", pre_load)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetType", texture_type)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetLOD", set_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetLOD", get_lod)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetLevelCount", get_level_count)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::SetAutoGenFilterType", set_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetAutoGenFilterType", get_auto_gen_filter_type)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GenerateMipSubLevels", generate_mip_sub_levels)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetLevelDesc", get_level_desc)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::GetCubeMapSurface", get_cube_map_surface)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::LockRect", lock_cube)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::UnlockRect", unlock_cube)),
+        Slot::Api(api!(D3d9, "IDirect3DCubeTexture9::AddDirtyRect", add_dirty_cube_rect)),
     ],
 };
 
@@ -388,10 +419,11 @@ pub static IDIRECT3DQUERY9: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 13] = [
+pub static INTERFACES: [&Interface; 14] = [
     &IDIRECT3D9,
     &IDIRECT3DDEVICE9,
     &IDIRECT3DTEXTURE9,
+    &IDIRECT3DCUBETEXTURE9,
     &IDIRECT3DSURFACE9,
     &IDIRECT3DVERTEXBUFFER9,
     &IDIRECT3DINDEXBUFFER9,

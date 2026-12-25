@@ -30,10 +30,9 @@ use crate::pen::Pen;
 use sake_vector::real::Real;
 use crate::region::Region;
 use crate::status::Status;
-use sake_raster::geom;
 
 /// 平面の点。
-pub(super) type Point = geom::Point<Real>;
+pub(super) use sake_gdiplus_rules::Point;
 
 /// 最初に渡すポインタの番号 (GDI+ のポインタは 8 の倍数)。
 const FIRST: u32 = 0x0200_0000;

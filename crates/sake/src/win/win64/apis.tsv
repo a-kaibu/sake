@@ -1,3 +1,4 @@
+kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-	-
 kernel32	AreFileApisANSI	-	-	-
 kernel32	CloseHandle	-	-	-
 kernel32	CompareFileTime	-	-	-
@@ -7,10 +8,12 @@ kernel32	CreateEventW	-	-	-
 kernel32	CreateFileA	-	-	-
 kernel32	CreateFileW	-	-	-
 kernel32	CreateThread	-	-	2
+kernel32	DecodePointer	-	-	-
 kernel32	DeleteCriticalSection	-	-	0
 kernel32	DeleteFileA	-	-	-
 kernel32	DeleteFileW	-	-	-
 kernel32	DuplicateHandle	nonzero	-	-
+kernel32	EncodePointer	-	-	-
 kernel32	ExitProcess	-	-	-
 kernel32	ExitThread	-	-	-
 kernel32	FileTimeToSystemTime	-	-	-
@@ -54,6 +57,7 @@ kernel32	GetStartupInfoA	always	-	-
 kernel32	GetStartupInfoW	always	-	-
 kernel32	GetStdHandle	-	-	-
 kernel32	GetStringTypeW	-	-	-
+kernel32	GetSystemInfo	-	-	0
 kernel32	GetSystemTime	-	-	-
 kernel32	GetSystemTimeAsFileTime	-	-	-
 kernel32	GetTempPathW	-	-	-
@@ -72,6 +76,7 @@ kernel32	InitializeCriticalSectionEx	-	-	0
 kernel32	IsProcessorFeaturePresent	-	-	-
 kernel32	IsValidCodePage	-	-	-
 kernel32	IsValidLocale	-	-	-
+kernel32	LCMapStringEx	-	-	-
 kernel32	LCMapStringW	-	-	-
 kernel32	LoadLibraryA	-	-	-
 kernel32	LoadLibraryExW	-	-	-
@@ -99,6 +104,7 @@ kernel32	SetFileAttributesW	-	-	-
 kernel32	SetFilePointer	-	-	-
 kernel32	SetFilePointerEx	-	-	-
 kernel32	SetStdHandle	-	-	-
+kernel32	SetUnhandledExceptionFilter	-	-	0
 kernel32	Sleep	-	-	-
 kernel32	SuspendThread	-	-	-
 kernel32	SystemTimeToFileTime	-	-	-
@@ -116,6 +122,7 @@ kernel32	WriteFile	-	4	-
 kernel32	lstrlenA	-	-	-
 sake	CrtUnsupported	-	-	-
 sake	FlsLoad	-	-	-
+sake	FlsPeek	-	-	-
 sake	FlsStore	-	-	-
 sake	ParkEnter	-	-	-
 sake	ParkMatching	-	-	-

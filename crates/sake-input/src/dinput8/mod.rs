@@ -36,7 +36,7 @@ pub struct Dinput8 {
 sake::win::leaf::leaf!(Dinput8, Dinput8, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。src/dinput8/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
 ];
 
