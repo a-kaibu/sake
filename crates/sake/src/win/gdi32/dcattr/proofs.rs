@@ -66,7 +66,7 @@ fn gdi_batch_step() {
 fn gdi_undrawable() {
     let (layout, icm, space): (u32, u32, u32) = kani::any();
     let attributes = Attributes { layout, icm, color_space: Hgdi(space), ..Attributes::INITIAL };
-    let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), viewport: (0, 0), window: (0, 0), clip: None, system: None, palette: Hgdi(0), pen: Hgdi(0), attributes, font: ChosenFont::new(Hgdi(0)) };
+    let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), map: sake_raster::gdi::map::Mapping::INITIAL, clip: None, system: None, palette: Hgdi(0), pen: Hgdi(0), attributes, font: ChosenFont::new(Hgdi(0)) };
     let expected = if layout != 0 && layout != 8 {
         Some(Gdi32Case::MirroredLayout)
     } else if icm == 2 && space != stock(20).0 {

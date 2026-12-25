@@ -199,7 +199,7 @@ mod tests {
         assert_eq!(named(0, ["dibits-8-8", "dibits-16565-8", "other"]), [true, false, false]);
         assert_eq!(named(1, ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [false, false, true]);
         assert_eq!(named(1, ["broad-7", "broad-70", "geodash-1"]), [false, true, false]);
-        assert_eq!(named(12, ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
+        assert_eq!(named(13, ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));
         assert!(!averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 cubic\nwbits gray8 1\nwscale 3 4 fant\n"));
     }
