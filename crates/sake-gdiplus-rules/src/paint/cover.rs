@@ -5,31 +5,33 @@ mod proofs;
 
 use std::ops::Range;
 
-use sake::guest::{host_len, len64};
+use sake_num::{host_len, len64};
 use crate::paint::area::Area;
 use crate::paint::shape::Shape;
-use sake_cpu::alu::low32;
+use crate::paint::mix::low_word;
 
 /// 一つの行の、続く画素の塗り。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Strip {
+pub struct Strip {
     /// 始めの画素。
-    pub(super) first: u32,
+    pub first: u32,
     /// 画素ごとの、塗る標本の数。
-    pub(super) counts: Vec<u32>,
+    pub counts: Vec<u32>,
 }
 
 impl Strip {
     /// 塗る画素。
-    pub(super) fn columns(&self) -> Range<u32> {
-        self.first..self.first.wrapping_add(low32(len64(self.counts.len())))
+    #[must_use]
+    pub fn columns(&self) -> Range<u32> {
+        self.first..self.first.wrapping_add(low_word(len64(self.counts.len())))
     }
 
     /// 範囲 `columns` の外を塗らない並び。
     ///
     /// # 契約
     /// - 後: 範囲の中の画素の数は変わらず、外は 0 @kani(gdiplus_clipped_strips)
-    pub(super) fn trimmed(mut self, columns: &Range<u32>) -> Strip {
+    #[must_use]
+    pub fn trimmed(mut self, columns: &Range<u32>) -> Strip {
         let head = host_len(columns.start.saturating_sub(self.first)).min(self.counts.len());
         let tail = host_len(columns.end.saturating_sub(self.first)).min(self.counts.len());
         self.counts.iter_mut().take(head).for_each(|count| *count = 0);
@@ -40,7 +42,7 @@ impl Strip {
 
 /// 一つの塗りの、塗る画素の決め方。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Cover {
+pub enum Cover {
     /// 長方形。
     Area(Area),
     /// 辺で囲んだ形。
@@ -51,7 +53,8 @@ pub(super) enum Cover {
 
 impl Cover {
     /// 一画素の標本の数。
-    pub(super) const fn full(&self) -> u32 {
+    #[must_use]
+    pub const fn full(&self) -> u32 {
         match self {
             Cover::Area(area) => area.full(),
             Cover::Shape(shape) => shape.full(),
@@ -65,7 +68,8 @@ impl Cover {
     /// - 後: 塗る画素のある行を全て含む、`height` より小さい行 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 高さはどの値でも
-    pub(super) fn lines(&self, height: u32) -> Range<u32> {
+    #[must_use]
+    pub fn lines(&self, height: u32) -> Range<u32> {
         match self {
             Cover::Area(area) => area.down.pixels(height),
             Cover::Shape(shape) => shape.lines(height),
@@ -79,7 +83,8 @@ impl Cover {
     /// - 後: 塗る標本のある画素を全て含む並び。塗る標本の無い行では空 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    pub(super) fn strip(&self, y: u32, width: u32) -> Strip {
+    #[must_use]
+    pub fn strip(&self, y: u32, width: u32) -> Strip {
         match self {
             Cover::Area(area) => {
                 let down = area.down.count(y);
