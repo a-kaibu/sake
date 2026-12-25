@@ -252,7 +252,7 @@ fn asked(ctx: &mut Ctx<'_, '_, D2d1>, source: u32, slot: u32, args: Vec<Arg>, st
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_from_wic(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, properties, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
-    target(ctx.dll(), API, this.0)?;
+    let dots_of_target = target(ctx.dll(), API, this.0)?.dots;
     given(API, &[out])?;
     let [format, alpha, across, down] = if properties.get() == 0 {
         [0; 4]
@@ -262,7 +262,9 @@ pub(super) fn create_from_wic(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, proper
             Err(raised) => return Ok(raised),
         }
     };
-    let Some(dots) = sake_vector::form::dots(reals([across, down]), [DPI; 2]) else {
+    // 記述が無ければ 96、点の数がどちらも 0 の記述は描画先の点の数。
+    let default = if properties.get() == 0 { [DPI; 2] } else { dots_of_target };
+    let Some(dots) = sake_vector::form::dots(reals([across, down]), default) else {
         return refused(ctx, API, out, Refused::Argument);
     };
     let job = Job { target: this.0, source: source.get(), out: out.get(), asked: [format, alpha], dots };
