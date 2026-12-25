@@ -412,11 +412,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
             Call::Map => {
-                let file = self.mappable(fifth32);
+                let file = self.mappable(fifth32, sixth);
                 self.memory.map(first, second, third32, fourth32, file)
             }
             Call::MapBytes => {
-                let file = self.mappable(fifth32);
+                let file = self.mappable(fifth32, sixth);
                 if page_down(sixth) == sixth { self.memory.map(first, second, third32, fourth32, file) } else { Err(Errno::Invalid.into()) }
             }
             Call::Unmap => self.memory.unmap(first, second),
