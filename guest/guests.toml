@@ -5975,6 +5975,11 @@ about = "DXGI の工場・アダプタ・出力の縦断シナリオのゲスト
 golden = true
 
 [[guest]]
+name = "d3d10make"
+about = "Direct3D 10・10.1 の装置を作る答え (ドライバの種類・旗・版・段)、QueryInterface と能力の段のゲスト (`guest/d3d10make.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
 golden = true
@@ -6845,6 +6850,11 @@ golden = true
 [[guest]]
 name = "loadd2d"
 about = "d2d1.dll と dwrite.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd2d.c`)。"
+golden = true
+
+[[guest]]
+name = "loadd3d10"
+about = "d3d10.dll と d3d10_1.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd3d10.c`)。"
 golden = true
 
 [[guest]]
