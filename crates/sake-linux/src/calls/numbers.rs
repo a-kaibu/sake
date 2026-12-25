@@ -286,6 +286,7 @@ const fn i386(number: u32) -> Option<Call> {
     Some(match number {
         1 | 252 => Call::Exit,
         2 => Call::Fork,
+        190 => Call::VirtualFork,
         7 => Call::WaitPid,
         114 => Call::Wait,
         120 => Call::Clone,

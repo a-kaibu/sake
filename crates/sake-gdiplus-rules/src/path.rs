@@ -3,8 +3,13 @@
 //! 規則は Windows 実機の格子 (guest/gdippath.c の出力 guest/gdippath.golden) から決めた。式の順序と括弧は、丸めた後のビットが
 //! 全ての行で Windows と同じになる形で、入れ替えると下の桁が変わる。
 
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 use sake_save::Save;
-use crate::objects::Point;
+use crate::Point;
 use sake_vector::real::Real;
 use crate::status::Status;
 
@@ -26,24 +31,24 @@ const ARM: Real = Real::from_bits(0x3f0d_6288);
 
 /// 道の点。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Node {
+pub struct Node {
     /// 位置。
     #[save(1)]
-    pub(super) at: Point,
+    pub at: Point,
     /// 種類のバイト (`PathPointType`)。
     #[save(2)]
-    pub(super) kind: u8,
+    pub kind: u8,
 }
 
 /// 塗りの決まりと点の並び。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(crate) struct Path {
+pub struct Path {
     /// 塗りの決まりの番号 (`GpFillMode`)。GdipCreatePath と GdipSetPathFillMode は番号を確かめずに持つ。
     #[save(1)]
-    pub(super) fill: u32,
+    pub fill: u32,
     /// 点。
     #[save(2)]
-    pub(super) nodes: Vec<Node>,
+    pub nodes: Vec<Node>,
 }
 
 /// 点の種類の並び `types` を道として受け取るか。
@@ -55,7 +60,8 @@ pub(crate) struct Path {
 /// - 後: 一点だけの道か、全体が図形の並びなら真 @test(the_types_match_the_windows_grid) @kani(gdiplus_path_types)
 ///
 /// 篩型で絞らない: 種類のバイトはゲストの値でどの値でも
-pub(super) fn admits(types: &[u8]) -> bool {
+#[must_use]
+pub fn admits(types: &[u8]) -> bool {
     if types.len() == 1 {
         return true;
     }
@@ -101,7 +107,8 @@ pub(super) fn admits(types: &[u8]) -> bool {
 
 impl Path {
     /// 塗りの決まり `fill` の空の道。
-    pub(super) const fn new(fill: u32) -> Path {
+    #[must_use]
+    pub const fn new(fill: u32) -> Path {
         Path { fill, nodes: Vec::new() }
     }
 
@@ -111,7 +118,8 @@ impl Path {
     /// - 後: 種類の並びが図形の並び ([`admits`]) なら、始めの種類を 0 に直した点を持つ道、他は点の無い道 @test(sake::guests gdippath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と種類はゲストの値でどの値でも
-    pub(super) fn of(fill: u32, points: &[Point], types: &[u8]) -> Path {
+    #[must_use]
+    pub fn of(fill: u32, points: &[Point], types: &[u8]) -> Path {
         let mut path = Path::new(fill);
         if admits(types) {
             for (at, kind) in points.iter().zip(types) {
@@ -125,12 +133,14 @@ impl Path {
     }
 
     /// 点の位置の並び。
-    pub(crate) fn points(&self) -> Vec<Point> {
+    #[must_use]
+    pub fn points(&self) -> Vec<Point> {
         self.nodes.iter().map(|node| node.at).collect()
     }
 
     /// 終わりの点が図形を閉じるか。
-    pub(crate) fn is_closed(&self) -> bool {
+    #[must_use]
+    pub fn is_closed(&self) -> bool {
         self.nodes.last().is_some_and(|node| node.kind & CLOSE != 0)
     }
 
@@ -157,7 +167,8 @@ impl Path {
     /// - 後: 三点より少なければ InvalidParameter で変わらない。他は、四点以上で終わりの点が始めの点と数として等しければ終わりを一つ落とした多角形を足して Ok @test(sake::guests gdippath::the_default_host_matches_windows)
     /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, &[Point]) -> Status)]
-    pub(super) fn add_polygon(&mut self, points: &[Point]) -> Status {
+    #[must_use]
+    pub fn add_polygon(&mut self, points: &[Point]) -> Status {
         let [first, .., last] = points else { return Status::InvalidParameter };
         if points.len() < 3 {
             return Status::InvalidParameter;
@@ -176,7 +187,8 @@ impl Path {
     ///
     /// 篩型で絞らない: 数はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, [Real; 4]) -> Status)]
-    pub(super) fn add_rectangle(&mut self, [x, y, width, height]: [Real; 4]) -> Status {
+    #[must_use]
+    pub fn add_rectangle(&mut self, [x, y, width, height]: [Real; 4]) -> Status {
         if width.at_most(THIN) || height.at_most(THIN) {
             return Status::Ok;
         }
@@ -192,7 +204,8 @@ impl Path {
     ///
     /// 篩型で絞らない: 数はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, [Real; 4]) -> Status)]
-    pub(super) fn add_ellipse(&mut self, [x, y, width, height]: [Real; 4]) -> Status {
+    #[must_use]
+    pub fn add_ellipse(&mut self, [x, y, width, height]: [Real; 4]) -> Status {
         const O: Real = Real::ZERO;
         const I: Real = Real::ONE;
         const UNIT: [(Real, Real); 13] =

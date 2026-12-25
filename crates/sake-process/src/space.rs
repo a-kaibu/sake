@@ -239,6 +239,19 @@ impl<R: Region> Space<'_, R> {
         Ok(())
     }
 
+    /// このプロセスの他のスレッドを残して、スレッド `thread` を終わらせる。
+    ///
+    /// # 契約
+    /// - 前: このプロセスのスレッドが他に残る @caller
+    /// - 拒む: kome が拒むか、プロセスが回収されれば `Abort`
+    /// - 後: スレッドは無く、アドレス空間はそのまま @test(a_thread_ends_without_ending_the_space)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 終わらせた後で知らせの処理に失敗する
+    pub fn end_thread(&mut self, thread: ThreadId) -> Result<(), Abort> {
+        self.all.kernel.terminate_thread(thread, ExitCode::new(0))?;
+        if self.all.drain(self.process)? { Err(state("最後のスレッドを終わらせた")) } else { Ok(()) }
+    }
+
     /// プロセスを終わらせ、資源が残っていないことを確かめる。
     ///
     /// # 契約

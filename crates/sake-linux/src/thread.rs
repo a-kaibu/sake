@@ -28,6 +28,8 @@ pub(crate) struct Thread {
     identity: Identity,
     name: [u8; NAME],
     restartable: Option<Restartable>,
+    /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
+    cleared_at: u64,
 }
 
 /// `text` を名前の欄に収める。
@@ -68,16 +70,16 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
-        Thread { identity, name: field(last), restartable: None }
+        Thread { identity, name: field(last), restartable: None, cleared_at: 0 }
     }
 
     /// 実行ファイル `path` に入れ替わる。
     ///
     /// # 契約
-    /// - 後: 使う人は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux)
+    /// - 後: 使う人と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
     /// - 変える: self
     pub(crate) fn execute(&mut self, path: &CStr) {
-        *self = Thread::new(path, self.identity);
+        *self = Thread { cleared_at: self.cleared_at, ..Thread::new(path, self.identity) };
     }
 
     /// 使う人。
@@ -88,12 +90,31 @@ impl Thread {
     /// このスレッドのプロセスを写した、番号 `child` のプロセスのスレッド。
     ///
     /// # 契約
-    /// - 後: 番号が `child` で親がこのプロセスの、他は同じスレッド @test(processes_behave_like_linux)
-    pub(crate) const fn forked(&self, child: u32) -> Thread {
+    /// - 後: 番号が `child` で親がこのプロセスで、0 を書く番地が `cleared_at` の、他は同じスレッド @test(processes_behave_like_linux)
+    pub(crate) const fn forked(&self, child: u32, cleared_at: u64) -> Thread {
         let mut thread = *self;
+        thread.cleared_at = cleared_at;
         thread.identity.parent = self.identity.process;
         thread.identity.process = child;
         thread
+    }
+
+    /// メモリを手放すときに 0 を書く番地を `at` にする。
+    ///
+    /// # 契約
+    /// - 後: 番地は `at` @test(processes_behave_like_linux)
+    /// - 変える: self.cleared_at
+    pub(crate) const fn clear_at(&mut self, at: u64) {
+        self.cleared_at = at;
+    }
+
+    /// メモリを手放す。0 を書く番地を返し、覚えた番地は無くなる。
+    ///
+    /// # 契約
+    /// - 後: 覚えていた番地 (無ければ 0) @test(processes_behave_like_linux)
+    /// - 変える: self.cleared_at
+    pub(crate) const fn release(&mut self) -> u64 {
+        std::mem::replace(&mut self.cleared_at, 0)
     }
 
     /// 親が先に終わったので、番号 1 のプロセスの子になる。

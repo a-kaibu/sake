@@ -28,7 +28,8 @@ pub const TIME_STAMP_HZ: u64 = 1_000_000_000;
 /// - 後: kome の時刻のナノ秒 ([`TIME_STAMP_HZ`] が 1 GHz なので刻みの数と同じ。時刻とともに減らない) @kani(time_stamp_follows_the_clock) @test(sake::guests rdtsc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる
-pub(super) const fn time_stamp_count(now: kome::Instant) -> u64 {
+#[must_use]
+pub const fn time_stamp_count(now: kome::Instant) -> u64 {
     now.nanos().saturating_mul(TIME_STAMP_HZ / 1_000_000_000)
 }
 

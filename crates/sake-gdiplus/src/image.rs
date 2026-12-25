@@ -24,7 +24,7 @@ use crate::image::format::PixelFormat;
 use crate::image::palette::Palette;
 use crate::image::sheet::{Plane, Sheet};
 use crate::objects::{self, whole};
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 絵の関数。
 pub static APIS: [Api; 12] = [

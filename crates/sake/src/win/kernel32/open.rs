@@ -59,6 +59,9 @@ const ACCESS_HINTS: u32 = 0x0800_0000 | 0x1000_0000;
 const WRITE_THROUGH: u32 = 0x8000_0000;
 /// FILE_FLAG_OVERLAPPED: 読み書きの位置を OVERLAPPED で渡す ([`super::overlapped`])。
 const OVERLAPPED: u32 = 0x4000_0000;
+/// FILE_FLAG_BACKUP_SEMANTICS: ディレクトリを開くための旗。ディレクトリでないファイルの開き方と読み書きの答えは変えない
+/// (guest/backupsem.golden)。
+const BACKUP_SEMANTICS: u32 = 0x0200_0000;
 /// FILE_FLAG_DELETE_ON_CLOSE: 最後のハンドルを閉じるとファイルが消える (guest/closedel.golden)。
 const DELETE_ON_CLOSE: u32 = 0x0400_0000;
 const CREATE_NEW: u32 = 1;
@@ -131,12 +134,12 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, 
 /// CreateFile の属性と旗 `flags` が、測った属性と読み方の手掛かりだけか。
 ///
 /// # 契約
-/// - 後: `CREATE_ATTRIBUTES`・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_DELETE_ON_CLOSE の他のビットが無ければ真 (ENCRYPTED などの属性と他の旗は偽) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests writethru::the_default_host_matches_windows) @kani(create_file_hint_flags)
+/// - 後: `CREATE_ATTRIBUTES`・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH・FILE_FLAG_OVERLAPPED・FILE_FLAG_BACKUP_SEMANTICS・FILE_FLAG_DELETE_ON_CLOSE の他のビットが無ければ真 (ENCRYPTED などの属性と他の旗は偽) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests sysmisc::the_default_host_matches_windows) @test(sake::guests writethru::the_default_host_matches_windows) @kani(create_file_hint_flags)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 const fn plain_attributes(flags: u32) -> bool {
-    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED | DELETE_ON_CLOSE) == 0
+    flags & !(CREATE_ATTRIBUTES | ACCESS_HINTS | WRITE_THROUGH | OVERLAPPED | BACKUP_SEMANTICS | DELETE_ON_CLOSE) == 0
 }
 
 /// 求めた権利 `access` のアクセス。`vanishes` (FILE_FLAG_DELETE_ON_CLOSE) なら消す権利を足す。
@@ -293,6 +296,8 @@ pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
     let length = if truncate { notify::length_before(ctx, &path)? } else { None };
     let opened = match ctx.env().host.open(&path, OpenHow { read: opening.reads_host(), write: access.write, create, truncate }) {
         Ok(opened) => opened,
+        // ディレクトリのハンドルは持たない。旗を渡して開くと Windows は成功するので、拒んだと答えない。
+        Err(StorageError::IsDirectory) if flags.0 & BACKUP_SEMANTICS != 0 => return Err(unsupported(api, Kernel32Case::DirectoryHandle)),
         Err(error) => {
             let error = match error {
                 StorageError::NotFound => WinError::FILE_NOT_FOUND,

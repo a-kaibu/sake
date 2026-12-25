@@ -935,3 +935,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - 開き方ごとの答えと最後のエラーは CreateFileW と同じ。余分の引数の属性と旗は、CreateFileW の属性と旗の組と同じに働く。
 - 余分の引数の dwSize が 24 より小さければ、ファイルに触れずに ERROR_INVALID_PARAMETER。大きい値は通る。
+
+## OpenFile (guest/openfile.golden)
+
+- OFSTRUCT は、失敗では nErrCode と szPathName だけを書く。成功で cBytes は 136。fFixedDisk と Reserved (ファイルの書いた時刻の MS-DOS の日付と時刻) は、ハンドルを返すときと OF_PARSE (時刻は 0) だけで書き、OF_DELETE と OF_EXIST では書かない。
+- OF_DELETE と OF_EXIST の成功は 1。OF_EXIST は途中のディレクトリが無くても ERROR_FILE_NOT_FOUND で、OF_VERIFY を比べない。
+- OF_VERIFY は OFSTRUCT の時刻がファイルと違えば、nErrCode と最後のエラーを 0 にして -1。
+- 空の名前は ERROR_INVALID_DATA、OF_REOPEN の空の道筋は ERROR_PATH_NOT_FOUND、OF_PARSE は ERROR_INVALID_NAME のまま 0 を返す。
+- 成功の nErrCode は最後のエラー (OF_CREATE で在ったファイルを空にすれば 183)。
