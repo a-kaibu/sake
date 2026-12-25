@@ -385,6 +385,11 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
             return refuse(ctx, api, report, WinError::of_buffer(fault, Side::Out));
         }
         if barred {
+            if let Some((at, bytes)) = report.written_on_failure(WinError::LOCK_VIOLATION, true)
+                && let Err(reply) = ctx.write_or_raise(at, &bytes)?
+            {
+                return Ok(reply);
+            }
             return refuse(ctx, api, report, WinError::LOCK_VIOLATION);
         }
         Request::Read { buffer, len }

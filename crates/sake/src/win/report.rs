@@ -65,6 +65,22 @@ impl Report {
         }
     }
 
+    /// 読み (`reading`) か書きがエラー `error` で失敗したときに、ゲストのメモリへ書くものと番地。
+    ///
+    /// # 契約
+    /// - 後: 転送量を番地へ書く形は 0。NTSTATUS の形は、ファイルシステムまで届いた読みの失敗 (ファイルの終わりと他のハンドルの錠) だけ IO_STATUS_BLOCK に NTSTATUS と 0、他は無し (guest/ntio.golden) @test(sake::guests ntio::the_default_host_matches_windows) @test(sake::guests x64ntio::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn written_on_failure(self, error: WinError, reading: bool) -> Option<(Va, Vec<u8>)> {
+        match self {
+            Self::Flag | Self::Returned => None,
+            Self::Counted(_) => self.written(0),
+            Self::Status(block, word) => {
+                let reached = reading && (error == WinError::HANDLE_EOF || error == WinError::LOCK_VIOLATION);
+                status::status_of(error).filter(|_| reached).map(|status| (block, words(word, status, 0)))
+            }
+        }
+    }
+
     /// エラー `error` で転送できないときの伝え方。
     ///
     /// # 契約

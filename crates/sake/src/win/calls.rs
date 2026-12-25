@@ -327,10 +327,13 @@ impl Windows {
         if error.is_some() {
             done = 0;
         }
-        // NTSTATUS の形の失敗は IO_STATUS_BLOCK を書かない。
-        let count_written = match report.written(done) {
-            Some((at, bytes)) if error.is_none() || !matches!(report, Report::Status(..)) => abi::write_bytes(process, env, at, &bytes).or_fault()?,
-            Some(_) | None => Ok(()),
+        let told = match error {
+            Some(error) => report.written_on_failure(error, matches!(direction, Direction::Read { .. })),
+            None => report.written(done),
+        };
+        let count_written = match told {
+            Some((at, bytes)) => abi::write_bytes(process, env, at, &bytes).or_fault()?,
+            None => Ok(()),
         };
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
