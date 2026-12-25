@@ -85,7 +85,7 @@ pub struct Context {
     #[save(13, absent = Textures::START)]
     pub textures: Textures,
     /// 前に確かめた画素の変え方が色を変えるときの、画像の持たない成分の値 ([`Context::settle_transfer`])。
-    #[save(13, absent = None)]
+    #[save(14, absent = None)]
     pub absent: Option<[f32; 4]>,
     /// 積んだ状態 (glPushAttrib)。
     #[save(10)]
