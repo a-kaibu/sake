@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::ffi::CString;
 use std::ops::Bound;
 
-use kome::{Kernel, Limits, ProcessId, ThreadId};
+use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_process::abort::{Abort, remaining};
@@ -18,7 +18,7 @@ use crate::calls::{self, Await, Loaded, Request, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::end::{End, Signal, Unsupported, state};
-use crate::input::Input;
+use crate::input::{Input, Span};
 use crate::machine::{Machine, Stop};
 use crate::mman::{Layout, ProcessMemory, Waits};
 use crate::errno::Errno;
@@ -238,7 +238,7 @@ impl<M: Machine> Processes<M> {
         let end = match stop {
             Stop::Budget => return Ok(Step::Again),
             Stop::Resume => return self.resume(task),
-            Stop::Call(request) => return self.call(task, host, input, disk, options, (request, 0)),
+            Stop::Call(request) => return self.call(task, host, input, disk, options, (request, None)),
             Stop::Fault { at, access } => {
                 if memory.touch(at, access)? {
                     M::returned(&mut task.placed.cpu);
@@ -251,17 +251,19 @@ impl<M: Machine> Processes<M> {
         Ok(Step::Over(end))
     }
 
-    /// `task` のシステムコール `request` を処理する。`done` は、待っていた呼び出しを続けるときの写し終えた長さ。
+    /// `task` のシステムコール `request` を処理する。`resumed` は、待っていた呼び出しを続けるときの、待った理由。
     ///
     /// # 契約
     /// - 拒む: 扱わない使い方、ホストか kome の失敗なら `End`
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 変える: self, task, host, input, disk
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
-    fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, (request, done): (Request, u64)) -> Result<Step, End> {
+    fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, (request, resumed): (Request, Option<Waits>)) -> Result<Step, End> {
+        // (呼んでいるプロセスは、表から外れている)
+        let others = self.alive().is_some();
         let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, signals: &mut task.signals, done }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, thread: &mut task.own, signals: &mut task.signals, resumed, others }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -536,7 +538,7 @@ impl<M: Machine> Processes<M> {
                         self.tasks.insert(pid, Entry::Ready(task));
                         return Ok(None);
                     }
-                    Some(Entry::Blocked(mut task, pending)) => match self.call(&mut task, host, input, disk, options, (pending.request, pending.waits.done))? {
+                    Some(Entry::Blocked(mut task, pending)) => match self.call(&mut task, host, input, disk, options, (pending.request, Some(pending.waits)))? {
                         Step::Again => {
                             self.tasks.insert(pid, Entry::Ready(task));
                             return Ok(None);
@@ -554,7 +556,7 @@ impl<M: Machine> Processes<M> {
                     Some(Entry::Suspended(_) | Entry::Ended { .. }) | None => return Err(state("進められないプロセスを選んだ")),
                 }
             }
-            if !moved {
+            if !moved && !self.idle(host, input)? {
                 break;
             }
         }
@@ -567,6 +569,36 @@ impl<M: Machine> Processes<M> {
             return Err(state("全てのプロセスが待っている"));
         }
         self.ended.take().map(Some).ok_or(state("始めのプロセスの終わり方が無い"))
+    }
+
+    /// どのプロセスも進めないとき、待っている時刻か入力まで待つ。どちらも待っていなければ偽。
+    ///
+    /// # 契約
+    /// - 拒む: ホストが読めなければ `End::Host`
+    /// - 後: 一番早い時刻になったか、入力を待つものがあれば届いた @test(processes_behave_like_linux) @test(polling_waits_for_the_input)
+    /// - 変える: host, input
+    /// - 失敗: 変えうる host, input — ホストの読み込みが途中で止まる
+    fn idle<H: Clock, I: Input>(&self, host: &mut H, input: &mut I) -> Result<bool, End> {
+        let mut earliest = None;
+        let mut reads = false;
+        for entry in self.tasks.values() {
+            if let Entry::Blocked(_, pending) = entry {
+                reads |= pending.waits.input;
+                earliest = match (earliest, pending.waits.until) {
+                    (Some(now), Some(other)) => Some(std::cmp::min::<Instant>(now, other)),
+                    (now, other) => now.or(other),
+                };
+            }
+        }
+        if reads {
+            let limit = earliest.map(|until: Instant| Span::from_nanos(until.nanos().saturating_sub(host.now().nanos())));
+            input.wait(limit).map_err(End::Host)?;
+        } else if let Some(until) = earliest {
+            host.sleep_until(until);
+        } else {
+            return Ok(false);
+        }
+        Ok(true)
     }
 
     /// 実行するファイルを入れ替える。

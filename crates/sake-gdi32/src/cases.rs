@@ -22,6 +22,7 @@ sake::cases! {
         DcWithoutBitmap = "ビットマップの無い DC",
         DeletedFont = "消したフォント",
         DeletedSelectedPen = "選んだまま消したペン",
+        GradientOnPalette = "番号の色の面か白黒のビットマップへのグラデーション",
         PortOrDevmode = "ポート・DEVMODE の指定",
         DibBadSize = "幅が正でないか高さが 0 か大きすぎる DIB",
         DibEmptyColorTable = "色表が空の DIB",

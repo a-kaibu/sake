@@ -106,3 +106,36 @@ fn ddraw_stage_defaults() {
         assert_eq!(value, if state == 0 { 0xffff_ffff } else { 0 });
     }
 }
+
+/// 三角形の並びは (n + 1) / 3 個の三角形の頂点を使い、渡した数より多く使うのは 3 で割って 2 余るときの一つだけ。索引つきの点は描かない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_lists_read_whole_triangles() {
+    use super::figures::Reading;
+    let (kind, count, picks, at): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
+    kani::assume(count < u32::MAX && picks < u32::MAX);
+    let used = |given: u32| if kind == 4 { if given % 3 == 2 { given + 1 } else { given - given % 3 } } else { given };
+    match Reading::of(kind, count, None) {
+        Some(reading) => assert!((1..=6).contains(&kind) && (reading.count, reading.used, reading.indices) == (count, used(count), None)),
+        None => assert!(!(1..=6).contains(&kind)),
+    }
+    match Reading::of(kind, count, Some((at, picks))) {
+        Some(reading) => assert!((2..=6).contains(&kind) && (reading.count, reading.used, reading.indices) == (count, count, Some((at, used(picks))))),
+        None => assert!(!(2..=6).contains(&kind)),
+    }
+}
+
+/// ビューポートの左下の隅は、w の逆数に依らず、左と下の境から 10^-6 を丸めた分より離れない。
+#[kani::proof]
+#[kani::unwind(7)]
+fn ddraw_the_corner_of_a_viewport_is_nudged() {
+    use sake_raster::soft3d::clip::Screen;
+    let (left, top, width, height): (u8, u8, u16, u16) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let rhw: f32 = kani::any();
+    kani::assume(rhw.is_finite() && height <= 4096);
+    let screen = Screen::of(&[left.into(), top.into(), width.into(), height.into(), 0, 0]);
+    let [x, y] = screen.placed([0.0, 0.0], rhw);
+    let (left, bottom) = (f32::from(left), f32::from(u16::from(top) + height));
+    assert!(left <= x && x <= left + 2.0e-6);
+    assert!(bottom <= y && y <= bottom + 2.0e-6);
+}
