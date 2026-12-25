@@ -55,6 +55,7 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Device, Kind, Shown, Stat};
+pub use crate::tree::Told;
 pub use crate::watched::Watched;
 
 use std::collections::BTreeMap;

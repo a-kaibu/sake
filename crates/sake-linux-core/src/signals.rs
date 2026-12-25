@@ -508,6 +508,30 @@ impl Signals {
         set
     }
 
+    /// `/proc/<番号>/stat` の並び: スレッドの列に残るもの、止めているもの、無視するもの、関数へ配るもの。
+    ///
+    /// # 契約
+    /// - 後: 番号 1 を最下位のビットとする四つの並び @test(processes_behave_like_linux) @test(sake-linux-core signals::tests::the_masks_follow_the_actions)
+    #[must_use]
+    pub fn masks(&self) -> [u64; 4] {
+        let (mut pending, mut ignored, mut caught) = (0, 0, 0);
+        for waiting in &self.pending {
+            if waiting.queue == Queue::Thread {
+                pending |= waiting.signal.bit();
+            }
+        }
+        let mut bit = 1u64;
+        for action in &self.actions {
+            if action.handler == IGNORE {
+                ignored |= bit;
+            } else if action.handler != DEFAULT {
+                caught |= bit;
+            }
+            bit = bit.wrapping_shl(1);
+        }
+        [pending, self.blocked, ignored, caught]
+    }
+
     /// 呼び出しの間だけ、止めるシグナルを `set` にする。
     ///
     /// # 契約
