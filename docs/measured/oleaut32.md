@@ -97,6 +97,17 @@
   日本語は全角と半角を同じに読み、年月日・時分秒の字と元号も読む
 - 最後のエラーは、文字列を読むか作るときだけ 0 になる。`&` で始まる数と、真偽の値にする True・False では変わらない
 
+## VarBstrCat・VarBstrFromBool・VarBstrFromR8 (varbstr.golden、windows-2025)
+
+- 置き場所に前に在った BSTR は放さない。NULL の置き場所を E_INVALIDARG で断るのは VarBstrFromBool だけで、他の二つは access violation
+- VarBstrFromBool は、ロケールと旗によらず True か False (VariantChangeType は旗が無ければ -1 か 0)
+- VarBstrFromR8 の旗は、ロケールの文字を引く番号 (LCTYPE) にそのまま足される。小数点は 0xE に、小数点の前の 0 を書くかは 0x12 に足した番号で引き、
+  引けた文字列の始めの文字だけを使う (書くかは `0` でないか)。英語で旗 1 の 0.5 は `,5`、旗 0x40 の 1.5 は `1N5` (11 月の Nov)、日本語で旗 0x20 なら `1金5`。
+  四文字に収まらない文字列 (Friday) と無い番号は旗の無い時と同じ
+- 引く番号に入らない旗は 0x00FF0000 と 0xC0000000、引けなくする旗は 0x2F000000。0x10000000 (LOCALE_RETURN_GENITIVE_NAMES) は綴りの終わりに
+  決まっていない文字が付く
+- VariantChangeTypeEx は、同じ旗を渡しても小数点が変わらない
+
 ## スレッドのエラーの情報 (errinfo.golden・errgive.golden・errtouch.golden・errorder.golden、windows-2025)
 
 - 情報はスレッドごとに一つ。SetErrorInfo は前の情報を Release してから新しい情報を AddRef する (同じ情報でも)。GetErrorInfo は IErrorInfo を QueryInterface で頼み、断られればその答えと NULL で情報は残り、受け取れば情報を Release して手放す。
