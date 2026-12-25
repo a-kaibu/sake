@@ -11,7 +11,7 @@ use sake_ordered::BTreeMap;
 
 use kome::{BackingOffset, MapSource, Prot};
 
-use super::{Allocation, Origin, Pages, RECORDING, USER_FIRST, USER_LAST};
+use super::{Allocation, Origin, Pages, RECORDING, USER_FIRST, USER_LAST, faults};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{PAGE, Va};
 use crate::win::cases::Kernel32Case;
@@ -336,7 +336,7 @@ impl Windows {
         };
         let (Some(old), _) = self.mapping_run(env, pages.first, pages.end)? else { return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)) };
         self.set_pages(env, pages, prot)?;
-        self.own.kernel32.page_marks.changed(pages, prot, false);
+        self.own.kernel32.page_marks.changed(pages, false, faults(prot));
         Ok(Ok(old))
     }
 

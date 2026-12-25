@@ -306,7 +306,7 @@ fn ascending<'a, T: Ord + 'a>(mut items: impl Iterator<Item = &'a T>) -> bool {
     true
 }
 
-/// 標準の対応表・集合と、同じ名前の `sake_ordered` の型を、同じバイト列にする。
+/// `sake_ordered` の対応表と集合を、鍵の順に並べたバイト列にする (標準の型と同じ形)。
 macro_rules! tables {
     ($($set:ident)::+, $($map:ident)::+) => {
         impl<T: Save + Ord> Save for $($set)::+<T> {
@@ -346,7 +346,6 @@ macro_rules! tables {
     };
 }
 
-tables!(alloc::collections::BTreeSet, alloc::collections::BTreeMap);
 tables!(sake_ordered::BTreeSet, sake_ordered::BTreeMap);
 
 /// 範囲は、初めと終わりの二つ組で書く。
