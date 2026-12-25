@@ -7,6 +7,7 @@
  * - g・p・u: MS ゴシック・MS P ゴシック・MS UI Gothic の字だけの文。b: 太字。k: 仮名。m: 二つの書体。z: 二つの大きさ。
  * - n・q: 改行のある文 (MS ゴシック・MS P ゴシック)。t: タブ。s・w: 字の間隔 (MS ゴシック・MS P ゴシック)。j: 両端揃え。r: 右から読む。
  * - e: 結合する記号。
+ * - 5: 大きさの違う範囲を持つ下線と取り消し線の文 (guest/dwunder.c の sizes)。6: 下線の途切れる文 (同 holed)。
  * - i・o: h から地域を除いた文と、太字を除いた文。
  * - f: 日本語の地域と MS P ゴシックの範囲。
  * - 1〜4: 一つの下線と取り消し線の文に、地域 (1)、書体 (2)、太さ (3)、字の間隔 (4) を順に足したもの (guest/dwunder.c の split と同じ)。
@@ -67,6 +68,19 @@ static void *grown(char step) {
     return kept;
 }
 
+/* 大きさを 3 字ずつ変えた、下線と取り消し線の文。holed なら一字の下線を抜く。 */
+static void *lined(DWORD first, DWORD second, BOOL holed) {
+    void *layout = laid(&SAMPLES[13], 0x447a0000u, 0x41800000u);
+    SLOT(layout, 36, RANGEDFN)(layout, 1, 0, 9);
+    SLOT(layout, 37, RANGEDFN)(layout, 1, 0, 9);
+    SLOT(layout, 35, RANGEDFN)(layout, first, 0, 3);
+    SLOT(layout, 35, RANGEDFN)(layout, second, 3, 3);
+    if (holed) {
+        SLOT(layout, 36, RANGEDFN)(layout, 0, 6, 1);
+    }
+    return layout;
+}
+
 static void *kind(char letter) {
     const WCHAR *family = letter == 'p' || letter == 'q' || letter == 'w' ? PROPORTIONAL : letter == 'u' ? INTERFACE : GOTHIC;
     const WCHAR *units = LETTERS;
@@ -78,6 +92,8 @@ static void *kind(char letter) {
     case 'q': units = BROKEN; length = COUNT(BROKEN); break;
     case 't': units = TABBED; length = COUNT(TABBED); break;
     case 'e': units = ACCENTED; length = COUNT(ACCENTED); break;
+    case '5': return lined(0x41c00000u, 0x41800000u, FALSE);
+    case '6': return lined(0x41800000u, 0x41800000u, TRUE);
     case '1':
     case '2':
     case '3':
@@ -185,6 +201,7 @@ void entry(void) {
         "!gg", "!pp", "!nn", "!ww", "!pw", "ll", "hh", "vv", "hv", "sv", "!ll", "!hh", "!vv", "!hv",
         "ff", "bf", "fb", "1234", "!1234", "234", "34", "4", "!4", "24",
         "ii", "oo", "ih", "oh", "hi", "bh",
+        "51234", "61234", "5", "62", "56", "!51234", "!61234", "!562",
     };
     const char *kinds = self_argument();
     DWORD i;
