@@ -2867,12 +2867,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_dxgi::d2d1::brush::Solid`, },
   4 { 1 `sake_dxgi::d2d1::brush::Linear`, },
   5 { 1 `sake_dxgi::d2d1::brush::Stops`, },
+  6 { 1 `sake_dxgi::d2d1::surface::Shared`, },
 >;
 `sake_dxgi::d2d1::state::State` = {
   1 u32,
   2 u32,
   3 array 4 packed u32,
   4 array 6 packed u32,
+};
+`sake_dxgi::d2d1::surface::Shared` = {
+  1 u32,
+  2 array 2 packed u32,
+  3 `sake_vector::form::Format`,
+  4 array 2 list u32,
+  5 u32,
 };
 `sake_dxgi::d2d1::target::Place` = <
   1 { 1 u32, 2 u32, 3 bool, 4? `sake_vector::image::Image`, 5? u32, },
