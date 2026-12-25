@@ -14,7 +14,7 @@ use crate::Gdiplus;
 use crate::graphics::page::{Page, Unit};
 use crate::objects;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// ペンの関数。
 pub static APIS: [Api; 2] = [

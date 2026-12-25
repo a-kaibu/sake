@@ -2,14 +2,14 @@
  * コマンド行を引数に分ける関数を、単位の型ごとに作るひな型。startup.c が bytes.h と units.h の名前で一度ずつ取り込む。
  *
  * - UNIT: 単位の型。
- * - SPLIT: 作る関数の名前。
+ * - ARGV_SPLIT: 作る関数の名前。
  */
 
 /* Windows の msvcrt のコマンド行の分け方。実行ファイルの名前は、引用の外の空白かタブまでで、" は
  * 引用を切り替えるだけで写さない (\ を特別に扱わない。"C:\x"y は C:\xy)。引数は空白とタブで区切り、2n 個の \ と " は n 個の
  * \ と引用の切り替え、2n+1 個の \ と " は n 個の \ と文字の "。引用の中の "" は文字の " を一つ置いて
  * 引用を終える。argv と文字を一つの塊に置き、引数の数を返す。マルチバイトの先頭バイトを区別しない。 */
-static void SPLIT(const UNIT *text, UNIT **argv, UNIT *args, int *count, size_t *chars) {
+static void ARGV_SPLIT(const UNIT *text, UNIT **argv, UNIT *args, int *count, size_t *chars) {
     const UNIT *p = text;
     int inquote;
     int copy;

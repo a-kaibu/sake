@@ -3,11 +3,6 @@
 //! 点と種類の規則は [`rules`] にある。ここはゲストの引数を確かめて、道の表 ([`objects`]) とゲストのメモリを読み書きする。
 //! どの関数も最後のエラーを変えない (guest/gdippath.golden)。
 
-mod rules;
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -20,10 +15,10 @@ use sake::win::env::abi;
 use crate::Gdiplus;
 use crate::objects::{self, whole};
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
-pub(crate) use self::rules::Path;
-use self::rules::Node;
+pub(crate) use sake_gdiplus_rules::path::Path;
+use sake_gdiplus_rules::path::Node;
 
 /// 道の関数。
 pub static APIS: [Api; 17] = [

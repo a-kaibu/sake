@@ -1,6 +1,6 @@
 //! 矢じりを写せるかの規則を Windows 実機の格子 (guest/gdipcap.golden) と照らす。
 
-use super::rules::{Arrow, Cap};
+use super::{Arrow, Cap};
 use sake_vector::real::Real;
 
 const GOLDEN: &str = include_str!("../../../../guest/gdipcap.golden");

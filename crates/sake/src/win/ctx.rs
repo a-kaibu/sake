@@ -412,6 +412,11 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
         self.win.set_last_error(self.env, self.at.thread, error)
     }
 
+    /// 呼び出し元のスレッドの最後のエラーコード。
+    pub(in crate::win) fn last_error(&mut self) -> Result<u32, End> {
+        self.win.last_error(self.env, self.at.thread)
+    }
+
     /// 呼び出したスレッドの最後のエラーを `error` にして、`value` を返す答え。
     #[flux_rs::spec(fn(&mut Self, WinError, u32) -> Result<Reply, End>)]
     pub fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
