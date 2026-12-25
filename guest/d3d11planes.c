@@ -35,8 +35,8 @@ static void describe(void *made, DWORD slot, DWORD words) {
 
 /* 見え方の説明の共用体のうち、次元ごとに使う語 (最初の語からのビット)。`later` は版1の面の番号の語を足す。使わない語を装置は書かないので、書き出さない。 */
 static void described(void *made, DWORD slot, DWORD words, DWORD srv, DWORD later) {
-    static const DWORD SRV[] = {0x3, 0xF, 0xF, 0x3F, 0xF, 0x3F, 0x3, 0x33, 0xF, 0xF, 0x3F};
-    static const DWORD TARGET[] = {0x3, 0xF, 0x7, 0x1F, 0x7, 0x1F, 0x3, 0x1B, 0x1F};
+    static const DWORD SRV[] = {0x3, 0xF, 0xF, 0x3F, 0xF, 0x3F, 0x3, 0xF, 0xF, 0xF, 0x3F, 0x1F};
+    static const DWORD TARGET[] = {0x3, 0xF, 0x7, 0x1F, 0x7, 0x1F, 0x3, 0xF, 0x1F};
     DWORD desc[16], mask, i;
     fill(desc, sizeof desc, 0xCC);
     SLOT(DESC, made, slot)(made, desc);
@@ -231,6 +231,136 @@ static void views(void) {
     SLOT(COUNT, layers, RELEASE)(layers);
 }
 
+static void kinds(void) {
+    /* 2D: 一枚、枚と段の並び、標本 4、標本 4 の並び、型の無い深さ。 */
+    static const DWORD SHAPES[5][12] = {
+        {8, 8, 1, 1, 0x1C, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0, 0},
+        {8, 8, 4, 3, 0x1C, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0, 0},
+        {8, 8, 1, 1, 0x1C, 4, 0, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0, 0},
+        {8, 8, 1, 3, 0x1C, 4, 0, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 0, 0},
+        {8, 8, 1, 1, 0x2C, 1, 0, USAGE_DEFAULT, BIND_SRV | 0x40, 0, 0, 0},
+    };
+    DWORD i, dimension, shot;
+    for (i = 0; i < 5; i++) {
+        void *texture = NULL;
+        DWORD answer = SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D1)(device, SHAPES[i], NULL, &texture);
+        put_value("kind", i);
+        put_value("hr", answer);
+        done();
+        if (answer != 0) {
+            continue;
+        }
+        for (dimension = 4; dimension < 8; dimension++) {
+            for (shot = 0; shot < 2; shot++) {
+                /* 二つの語の組: 一枚目だけと、二枚目から二枚。 */
+                DWORD srv[7] = {0x1C, dimension, 0, 1, 0, 1, 0}, rtv[6] = {0x1C, dimension, 0, 0, 1, 0}, plane_one[7];
+                DWORD k;
+                if (i == 4) {
+                    srv[0] = 0x2E;
+                }
+                if (shot == 1) {
+                    srv[2] = dimension == 7 ? 1 : 0;
+                    srv[3] = dimension == 7 ? 2 : 1;
+                    srv[4] = 1;
+                    srv[5] = 2;
+                    rtv[2] = dimension == 7 ? 1 : 0;
+                    rtv[3] = dimension == 7 ? 2 : 1;
+                    rtv[4] = 2;
+                }
+                put_value("dimension", dimension);
+                put_value("shot", shot);
+                put(" ");
+                view("srv0", DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, texture, srv, 7);
+                if (i < 4) {
+                    put_value("dimension", dimension);
+                    put_value("shot", shot);
+                    put(" ");
+                    view("rtv0", DEVICE3_CREATE_RENDER_TARGET_VIEW1, texture, rtv, 6);
+                }
+                {
+                    void *made = (void *)0x11;
+                    DWORD old[6] = {srv[0], dimension, srv[2], srv[3], srv[4], srv[5]};
+                    put_value("dimension", dimension);
+                    put_value("shot", shot);
+                    put(" srv.old");
+                    put_value("hr", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, texture, old, &made));
+                    if (made != NULL && made != (void *)0x11) {
+                        described(made, VIEW_DESC, 6, 1, 0);
+                        SLOT(COUNT, made, RELEASE)(made);
+                    }
+                    if (i < 4) {
+                        DWORD target[5] = {rtv[0], dimension, rtv[2], rtv[3], rtv[4]};
+                        made = (void *)0x11;
+                        put(" rtv.old");
+                        put_value("hr", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, texture, target, &made));
+                        if (made != NULL && made != (void *)0x11) {
+                            described(made, VIEW_DESC, 5, 0, 0);
+                            SLOT(COUNT, made, RELEASE)(made);
+                        }
+                    }
+                    done();
+                }
+                for (k = 0; k < 7; k++) {
+                    plane_one[k] = srv[k];
+                }
+                if (dimension == 4) {
+                    plane_one[4] = 1;
+                }
+                if (i == 4 && dimension == 4) {
+                    plane_one[0] = 0x2F;
+                    put("stencil");
+                    put(" ");
+                    view("plane1", DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, texture, plane_one, 7);
+                    plane_one[4] = 0;
+                    put("stencil");
+                    put(" ");
+                    view("plane0", DEVICE3_CREATE_SHADER_RESOURCE_VIEW1, texture, plane_one, 7);
+                }
+            }
+        }
+        SLOT(COUNT, texture, RELEASE)(texture);
+    }
+}
+
+static void layouts(void) {
+    static const DWORD LAYOUTS[3] = {4, 5, 0xFFFFFFFF};
+    DWORD desc[12] = {8, 8, 1, 1, 0x1C, 1, 0, USAGE_IMMUTABLE, BIND_SRV, 0, 0, 0}, i;
+    void *made;
+    for (i = 0; i < 4; i++) {
+        desc[11] = i;
+        put_value("immutable", i);
+        made = plane(" texture2d1", desc, 12);
+        if (made != NULL) {
+            drop(made);
+            done();
+        }
+    }
+    desc[7] = USAGE_DYNAMIC;
+    desc[9] = CPU_WRITE;
+    for (i = 0; i < 3; i++) {
+        desc[11] = LAYOUTS[i];
+        put_value("dynamic", LAYOUTS[i]);
+        made = plane(" texture2d1", desc, 12);
+        if (made != NULL) {
+            drop(made);
+            done();
+        }
+    }
+    /* 段の並びと枚の並びの staging、規則の形。 */
+    desc[7] = USAGE_STAGING;
+    desc[8] = 0;
+    desc[9] = CPU_READ;
+    desc[2] = 4;
+    desc[3] = 2;
+    desc[11] = 1;
+    put("staging.many");
+    made = plane(" texture2d1", desc, 12);
+    if (made != NULL) {
+        drop(made);
+        done();
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11planes: start\r\n");
@@ -239,6 +369,8 @@ void entry(void) {
     planes();
     volumes();
     views();
+    layouts();
+    kinds();
     put("d3d11planes: end\r\n");
     ExitProcess(42);
 }

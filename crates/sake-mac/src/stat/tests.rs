@@ -47,7 +47,7 @@ fn stat() -> impl Strategy<Value = Stat> {
     let kind = prop_oneof![Just(Kind::File), Just(Kind::Directory), Just(Kind::Link), Just(Kind::Device(Device::Null))];
     let links = prop_oneof![8 => 0_u64..70_000, 1 => any::<u64>()];
     (any::<u64>(), kind, 0_u16..0o10_000, links, any::<(u32, u32)>(), any::<(u64, u64)>(), times())
-        .prop_map(|(number, kind, mode, links, (user, group), (size, held), times)| Stat { number, kind, mode, links, owner: Identity { user, group }, size, held, times })
+        .prop_map(|(number, kind, mode, links, (user, group), (size, held), times)| Stat { number, kind, mode, links, owner: Identity { user, group }, size, held, times, kernel: false })
 }
 
 proptest! {
