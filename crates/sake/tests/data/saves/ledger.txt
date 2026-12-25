@@ -3293,6 +3293,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 `sake_raster::gdi::path::Bracket`,
   9 `sake_gdi32::Attributes`,
   10 `sake_gdi32::text::smooth::ChosenFont`,
+  11? `sake_gdi32::Narrowing`,
 };
 `sake_gdi32::Device` = {
   1 u32,
@@ -3338,6 +3339,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdi32::Local` = {
   1 bool,
 };
+`sake_gdi32::Narrowing` = <
+  1 {},
+  2 {},
+>;
 `sake_gdi32::Object` = <
   1 { 1 `sake_gdi32::Dc`, },
   2 { 1 `sake_gdi32::Bitmap`, 2 { 1? u32, }, },
@@ -3535,6 +3540,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_gdi32::windowed::Reach`,
   4 `sake_gdi32::windowed::canvas::Canvas`,
   5 bool,
+  6? { 1? list `sake_raster::geom::Rect<i64>`, },
 };
 `sake_gdi32::windowed::WindowSurfaces` = {
   1 `sake::run::options::Screen`,
