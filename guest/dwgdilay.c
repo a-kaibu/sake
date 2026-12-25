@@ -1,7 +1,8 @@
 /*
- * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の寸法。書体は MS ゴシックとメイリオ。
+ * GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の寸法。書体は MS ゴシックと Segoe UI。
  *
  * - <書体> <大きさ> <画素の比> <自然な測り方>: 全体の寸法の語と、行の寸法と、まとまりの幅と印の語。
+ * - each <書体> <大きさ> <自然な測り方>: 画素の比 1 で大きさを 1 画素ずつ変えた、まとまりの幅の語。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -10,7 +11,7 @@
 typedef HRESULT(WINAPI *GDIFN)(void *self, const WCHAR *string, DWORD length, void *format, DWORD width, DWORD height, DWORD pixels_per_dip, const DWORD *transform, DWORD natural, void **layout);
 
 static const WCHAR TEXT[] = {'W', 'i', 'i', ' ', 'a', 'b', 0xe9, ' ', '1', '.', '-', ' ', 0x3042, 0x6f22, 'M', 'l'};
-static const WCHAR MEIRYO[] = {'M', 'e', 'i', 'r', 'y', 'o', 0};
+static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
 
 static void *face_of(const WCHAR *family, DWORD size) {
     void *got = NULL;
@@ -37,6 +38,39 @@ static void shown(const char *name, const WCHAR *family, DWORD size, DWORD pixel
     }
 }
 
+/* 画素の比 1 のまとまりの幅。 */
+static void widths(const char *name, const WCHAR *family, DWORD size, DWORD natural) {
+    void *format = face_of(family, size), *layout = NULL;
+    HRESULT hr = SLOT(factory, 19, GDIFN)(factory, TEXT, COUNT(TEXT), format, 0x43960000u, 0x43480000u, 0x3f800000u, NULL, natural, &layout);
+    release(format);
+    add("each ");
+    add(name);
+    add_field(" ", size);
+    add_field(" natural=", natural);
+    add(" hr=");
+    add_hex((DWORD)hr, 8);
+    flush();
+    if (layout != NULL) {
+        clusters(name, layout);
+        release(layout);
+    }
+}
+
+/* 8 から 40 画素の整数と、その間の端数の大きさ。 */
+static void each(const char *name, const WCHAR *family) {
+    static const DWORD ODD[] = {0x41280000u, 0x41580000u, 0x41840000u, 0x41a20000u};
+    DWORD natural, i;
+    for (natural = 0; natural < 2; natural++) {
+        for (i = 8; i <= 40; i++) {
+            float size = (float)i;
+            widths(name, family, *(DWORD *)&size, natural);
+        }
+        for (i = 0; i < COUNT(ODD); i++) {
+            widths(name, family, ODD[i], natural);
+        }
+    }
+}
+
 void entry(void) {
     static const DWORD SIZES[] = {0x41300000u, 0x41400000u, 0x41500000u, 0x41800000u, 0x418c0000u, 0x41c00000u};
     static const DWORD PIXELS[] = {0x3f800000u, 0x3fa00000u, 0x3fc00000u, 0x40000000u};
@@ -47,8 +81,8 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwgdilay");
     for (f = 0; f < 2; f++) {
-        const WCHAR *family = f == 0 ? GOTHIC : MEIRYO;
-        const char *name = f == 0 ? "gothic" : "meiryo";
+        const WCHAR *family = f == 0 ? GOTHIC : SEGOE;
+        const char *name = f == 0 ? "gothic" : "segoe";
         for (i = 0; i < COUNT(SIZES); i++) {
             for (k = 0; k < COUNT(PIXELS); k++) {
                 for (natural = 0; natural < 2; natural++) {
@@ -64,5 +98,7 @@ void entry(void) {
             }
         }
     }
+    each("gothic", GOTHIC);
+    each("segoe", SEGOE);
     ExitProcess(42);
 }
