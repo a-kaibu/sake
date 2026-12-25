@@ -294,14 +294,21 @@ fn reg_open_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Options, 
     open_key_ex(ctx, "RegOpenKeyExW", Chars::Wide, args)
 }
 
-/// RegOpenKeyA と RegOpenKeyW。空か NULL の名前は、渡されたハンドルをそのまま `*result` に書く。
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Reply, End>)]
-fn open_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Reply, End> {
+/// RegOpenKeyA・RegCreateKeyA とその W 版の引数のキーと名前。キーでないハンドルは `*result` を NULL にして `None`。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Option<(Opened, Vec<u16>)>, End>)]
+fn named_under(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Option<(Opened, Vec<u16>)>, End> {
     let name = read_name(ctx, api, chars, name)?;
     let Some(opened) = resolve(ctx, api, key)? else {
         put(ctx, api, result, 0)?;
-        return Ok(Reply::Return(INVALID_HANDLE));
+        return Ok(None);
     };
+    Ok(Some((opened, name)))
+}
+
+/// RegOpenKeyA と RegOpenKeyW。空か NULL の名前は、渡されたハンドルをそのまま `*result` に書く。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Reply, End>)]
+fn open_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Reply, End> {
+    let Some((opened, name)) = named_under(ctx, api, chars, (key, name, result))? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if name.is_empty() {
         put(ctx, api, result, key.0)?;
         return Ok(Reply::Return(SUCCESS));
@@ -403,11 +410,7 @@ fn reg_create_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Reserve
 /// 開いたキーなら何も書かずに ERROR_BADKEY (guest/regops.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Reply, End>)]
 fn create_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Reply, End> {
-    let name = read_name(ctx, api, chars, name)?;
-    let Some(opened) = resolve(ctx, api, key)? else {
-        put(ctx, api, result, 0)?;
-        return Ok(Reply::Return(INVALID_HANDLE));
-    };
+    let Some((opened, name)) = named_under(ctx, api, chars, (key, name, result))? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if name.is_empty() {
         if key.0 < PREDEFINED_FIRST {
             return Ok(Reply::Return(BAD_KEY));
