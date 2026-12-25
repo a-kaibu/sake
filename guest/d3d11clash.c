@@ -238,6 +238,29 @@ static void samples(void) {
     done();
 }
 
+/* 三つの頂点の口の、空の口とバッファの付いた口の全ての組で、ClearState の後に残る歩幅とずれ。 */
+static void words(void) {
+    DWORD turn, i, strides[3], offsets[3];
+    void *list[3];
+    for (turn = 0; turn < 16; turn++) {
+        /* 組の間では、全ての口にバッファを付けてから空にする。 */
+        DWORD bound = (turn & 1) != 0 ? turn >> 1 : 7;
+        for (i = 0; i < 3; i++) {
+            list[i] = (bound >> i & 1) != 0 ? buffers[i] : NULL;
+            strides[i] = 16 * (i + 1);
+            offsets[i] = 4 * (i + 1);
+        }
+        CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 3, list, strides, offsets);
+        CTX(PLAIN_CALL, CONTEXT2_CLEAR_STATE)(context);
+        CTX(VERTEX_CALL, CONTEXT2_IA_GET_VERTEX_BUFFERS)(context, 0, 3, list, strides, offsets);
+        put_value("bound", bound);
+        row(list, 3);
+        put_words(strides, 3);
+        put_words(offsets, 3);
+        done();
+    }
+}
+
 void entry(void) {
     static const DWORD COLOR[11] = {16, 16, 2, 3, 28, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_UAV | BIND_RTV, 0, 0};
     static const DWORD DEEP[11] = {16, 16, 2, 3, 45, 1, 0, USAGE_DEFAULT, BIND_DSV, 0, 0};
@@ -259,6 +282,7 @@ void entry(void) {
         play(SCENES[i]);
     }
     samples();
+    words();
     put("d3d11clash: end\r\n");
     ExitProcess(42);
 }
