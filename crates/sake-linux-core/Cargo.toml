@@ -9,6 +9,7 @@ description = "Linux Personality の、ゲストにも kome にも触れない�
 
 # 依存は architecture.toml の表だけ。kome を引かないので、ゲストのメモリもプロセスも名指せない。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 
 [dev-dependencies]

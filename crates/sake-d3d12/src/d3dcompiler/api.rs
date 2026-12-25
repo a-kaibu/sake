@@ -16,6 +16,8 @@ use sake::win::ole32::com::S_OK;
 
 use sake_shader::container::{Chunk, Container};
 use super::container::{content, open};
+pub(super) use sake_d3d12_core::compiler::INVALID_CALL;
+use sake_d3d12_core::compiler::blob_refused;
 use super::part::{Part, Tag, part, settable, stripped};
 use super::{D3dcompiler, blob};
 
@@ -31,14 +33,10 @@ pub static APIS: [Api; 8] = [
     api!(D3dcompiler, "D3DStripShader", strip_shader),
 ];
 
-/// D3DERR_INVALIDCALL。
-pub(super) const INVALID_CALL: u32 = 0x8876_086C;
 /// E_FAIL。
 pub(super) const E_FAIL: u32 = 0x8000_4005;
 /// E_OUTOFMEMORY。
 const E_OUTOFMEMORY: u32 = 0x8007_000E;
-/// D3DCreateBlob がヒープに頼む前に足す、オブジェクトの頭の大きさ - 1 (足してあふれる大きさは最後のエラーを変えずに断る)。
-const BLOB_HEAD: u32 = 0x1F;
 
 /// `result` の答えに、`out` へ `bytes` の ID3DBlob を書いた結果を合わせる。
 ///
@@ -116,23 +114,6 @@ fn take_part(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, (data, size,
     }
 }
 
-/// D3DCreateBlob が、ヒープに頼む前に断る答え。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: NULL の出力先は D3DERR_INVALIDCALL、オブジェクトの頭を足して 32 ビットをあふれる大きさは E_OUTOFMEMORY、他は `None` @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_refusals)
-///
-/// 篩型で絞らない: 大きさも出力先もどの値でも
-pub(super) const fn blob_refused(size: u32, out: Va) -> Option<u32> {
-    if out.get() == 0 {
-        return Some(INVALID_CALL);
-    }
-    if size.checked_add(BLOB_HEAD).is_none() {
-        return Some(E_OUTOFMEMORY);
-    }
-    None
-}
-
 /// D3DCreateBlob — `size` バイトの、中身を書いていない ID3DBlob。
 ///
 /// # 契約
@@ -144,7 +125,7 @@ pub(super) const fn blob_refused(size: u32, out: Va) -> Option<u32> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (DataLength, Va)) -> Result<Reply, End>)]
 fn create_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (size, out): (DataLength, Va)) -> Result<Reply, End> {
-    if let Some(refused) = blob_refused(size.0, out) {
+    if let Some(refused) = blob_refused(size.0, out.get()) {
         return Ok(Reply::Return(refused));
     }
     let Some((addr, _)) = blob::create(ctx, size.0)? else {

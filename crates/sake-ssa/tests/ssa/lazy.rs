@@ -32,7 +32,7 @@ fn lazy_codes_round_trip() {
     }
     assert_eq!(LazyOp::from_code(0), None);
     assert_eq!(LazyOp::from_code(19), None);
-    let distinct: std::collections::BTreeSet<u32> = LazyOp::ALL.iter().map(|op| op.code()).collect();
+    let distinct: sake_ordered::BTreeSet<u32> = LazyOp::ALL.iter().map(|op| op.code()).collect();
     assert_eq!(distinct.len(), LazyOp::ALL.len());
     // 翻訳器が CPU の種類によらずに使う番号も一対一で、32 ビットでは上の番号と同じ。
     let known = every_code::<LazyOp>();

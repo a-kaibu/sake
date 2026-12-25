@@ -11,6 +11,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::{Reply, state};
 
+use sake_d3d12_core::compiler::failure;
 use super::task::{Target, Task, call};
 use super::{D3dcompiler, blob, needs};
 
@@ -38,16 +39,6 @@ const OUT_OF_MEMORY: u32 = 14;
 const GET_BUFFER_POINTER: u32 = 3;
 /// ID3DBlob の GetBufferSize の、表の中の番号。
 const GET_BUFFER_SIZE: u32 = 4;
-
-/// Win32 のエラー `error` の HRESULT。
-///
-/// # 契約
-/// - 後: 失敗の印と、Win32 の部類と、下の 16 ビット @kani(d3dcompiler_error_results)
-///
-/// 篩型で絞らない: 番号はどの値でも
-pub(super) const fn failure(error: u32) -> u32 {
-    0x8007_0000 | (error & 0xFFFF)
-}
 
 /// 開くファイルの名前。
 #[derive(Clone, Debug, PartialEq, Eq)]

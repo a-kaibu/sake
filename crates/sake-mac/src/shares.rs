@@ -9,8 +9,7 @@
 //!
 //! 番地に置いたものはいつでも外してよい。使われている範囲の表が残り、次に触れたときに置き直す。
 
-use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use kome::{Access, Resource};
@@ -89,19 +88,17 @@ impl Copy {
     /// `base` からの区切りの写しを、無ければファイルから作る。
     #[flux_rs::spec(fn<R, S>(&mut Self, &mut Space<R>, &mut Files<S>, u64) -> Result<&Shared, Abort>)]
     fn chunk<R: Region, S: Store>(&mut self, space: &mut Space<R>, files: &mut Files<S>, base: u64) -> Result<&Shared, Abort> {
-        match self.chunks.entry(base) {
-            Entry::Occupied(entry) => Ok(entry.into_mut()),
-            Entry::Vacant(entry) => {
-                let shared = space.share(CHUNK)?.map_err(Abort::Limit)?;
-                match read_over(space, files, self.watched.file(), &shared, base, base..base.saturating_add(CHUNK)) {
-                    Ok(()) => Ok(entry.insert(shared)),
-                    Err(abort) => {
-                        space.release(shared)?;
-                        Err(abort)
-                    }
+        let watched = self.watched.file();
+        self.chunks.entry(base).or_try_insert_with(|| {
+            let shared = space.share(CHUNK)?.map_err(Abort::Limit)?;
+            match read_over(space, files, watched, &shared, base, base..base.saturating_add(CHUNK)) {
+                Ok(()) => Ok(shared),
+                Err(abort) => {
+                    space.release(shared)?;
+                    Err(abort)
                 }
             }
-        }
+        }).map(|shared| &*shared)
     }
 
     /// 印のあるページをファイルへ戻す。
@@ -279,7 +276,7 @@ impl<S: Store> Growth for Touching<'_, S> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
 
     use proptest::prelude::*;
 
@@ -289,6 +286,7 @@ mod tests {
         /// 選ぶ番号は使われておらず、それより小さい番号は全て使われている。
         #[test]
         fn numbers_are_the_first_free(taken in prop::collection::btree_set(0..16_u32, 0..16)) {
+            let taken: BTreeSet<u32> = taken.into_iter().collect();
             let number = unused(taken.iter().copied()).unwrap();
             let below: BTreeSet<u32> = (0..number).collect();
             prop_assert!(!taken.contains(&number) && below.is_subset(&taken));

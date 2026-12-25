@@ -24,7 +24,7 @@
 //! - `event`: 時系列の出来事 ([`timeline`])。実時間と仮想の時刻 (ナノ秒) と種類と値。
 
 use core::num::NonZeroU64;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::event::{Missing, Timed};
 use crate::jit::{BlockExit, Tier};

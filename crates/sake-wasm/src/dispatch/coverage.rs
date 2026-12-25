@@ -1,6 +1,6 @@
 //! どの命令をどの段が実行したかの記録 (意味の差分の試験のため。レビュー ada52fb7 §4)。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 命令を実行した段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

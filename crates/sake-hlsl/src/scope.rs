@@ -1,6 +1,6 @@
 //! 名前の表。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::kinds::Type;
 
