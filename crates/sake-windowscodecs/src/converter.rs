@@ -13,6 +13,7 @@ use std::rc::Rc;
 use super::{Listed, Windowscodecs};
 use super::cases::WindowscodecsCase;
 use super::factory::{format_at, known_at, looked_up};
+use super::foreign;
 use super::loads::{self, inked};
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, palette_at, query_interface, release, retain, settled, write};
 use super::palette::{predefined_of, sampled};
@@ -60,6 +61,12 @@ pub(crate) enum Converter {
     /// 初期化した。
     #[save(4)]
     Ready(#[save(1)] Ready),
+    /// ゲストの作った源の、大きさか形式を聞くところで断った後 (源の参照を一つ持つ)。[`Converter::Refused`] と同じように扱う。
+    #[save(5)]
+    RefusedOutside(#[save(1)] u32),
+    /// ゲストの作った源を決めた後で断った (源の参照を二つ持つ)。
+    #[save(6)]
+    BrokenOutside(#[save(1)] u32),
 }
 
 /// CopyPalette の答え。
@@ -79,6 +86,9 @@ pub(super) enum Shown {
     Own(#[save(1)] Palette),
 }
 
+/// 初期化した変換器がゲストの作った源に持つ参照の数。
+pub(super) const OUTSIDE_HOLDS: usize = 3;
+
 /// 初期化した変換器。
 #[derive(Debug, Save)]
 pub(crate) struct Ready {
@@ -87,7 +97,7 @@ pub(crate) struct Ready {
     pub(super) source: u32,
     /// 源の種類。
     #[save(2)]
-    kind: Kind,
+    pub(super) kind: Kind,
     /// 変換。
     #[save(3)]
     pub(super) conversion: Rc<Converting>,
@@ -97,6 +107,9 @@ pub(crate) struct Ready {
     /// CopyPalette の答え。
     #[save(5)]
     pub(super) palette: Shown,
+    /// ゲストの作った源なら、初期化のときにその答えた大きさ。
+    #[save(6, absent = None)]
+    pub(super) outside: Option<Size>,
 }
 
 impl Converter {
@@ -109,8 +122,26 @@ impl Converter {
     /// 篩型で絞らない: 物はどれでも (拒む)
     pub(super) const fn ready(&self) -> Result<&Ready, Refusal> {
         match self {
-            Converter::New | Converter::Refused(_) | Converter::Broken(_) => Err(Refusal::WrongState),
+            Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) => Err(Refusal::WrongState),
             Converter::Ready(ready) => Ok(ready),
+        }
+    }
+
+    /// ゲストの作った源を持っていれば、その番地と持つ参照の数。
+    ///
+    /// # 契約
+    /// - 後: 断った後は一つか二つ、初期化した後は三つ @test(sake::guests wicguestconv::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 物はどれでも (写すだけ)
+    pub(super) const fn outside(&self) -> Option<(u32, usize)> {
+        match self {
+            Converter::New | Converter::Refused(_) | Converter::Broken(_) => None,
+            Converter::RefusedOutside(source) => Some((*source, 1)),
+            Converter::BrokenOutside(source) => Some((*source, 2)),
+            Converter::Ready(ready) => match ready.outside {
+                Some(_) => Some((ready.source, OUTSIDE_HOLDS)),
+                None => None,
+            },
         }
     }
 
@@ -122,12 +153,13 @@ impl Converter {
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
-            Converter::New => Vec::new(),
+            // ゲストの作った源の参照は、消すときにゲストの Release を呼ぶ ([`Converter::outside`])。
+            Converter::New | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) => Vec::new(),
             Converter::Refused(source) => vec![*source],
             Converter::Broken(source) => vec![*source; 2],
             Converter::Ready(ready) => {
                 let converts = ready.conversion.from() != ready.conversion.to();
-                let mut held = vec![ready.source; ready.kind.converter_holds(converts)];
+                let mut held = if ready.outside.is_some() { Vec::new() } else { vec![ready.source; ready.kind.converter_holds(converts)] };
                 if let Shown::Given(palette) = ready.palette {
                     held.push(palette);
                 }
@@ -138,16 +170,20 @@ impl Converter {
 }
 
 /// Initialize の、形式の他の引数。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Asked {
+#[derive(Clone, Copy, Debug, Save)]
+pub struct Asked {
     /// WICBitmapDitherType。
-    dither: u32,
+    #[save(1)]
+    pub(super) dither: u32,
     /// パレットの物 (NULL なら 0)。
-    palette: u32,
+    #[save(2)]
+    pub(super) palette: u32,
     /// 透明度のしきい値。
-    threshold: f64,
+    #[save(3)]
+    pub(super) threshold: f64,
     /// WICBitmapPaletteType。
-    kind: u32,
+    #[save(4)]
+    pub(super) kind: u32,
 }
 
 /// WICConvertBitmapSource の引数: ディザもしきい値も無く、索引の形式へは絵の色から選んだパレットを使う。
@@ -165,7 +201,14 @@ pub(super) const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, 
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End>)]
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End> {
     let threshold = f64::from_bits(u64::from(low.0) | u64::from(high.0).wrapping_shl(32));
-    settled(initialized(ctx, "IWICFormatConverter::Initialize", this.0, under.0, format, Asked { dither: dither.0, palette: palette.0, threshold, kind: kind.0 }))
+    let asked = Asked { dither: dither.0, palette: palette.0, threshold, kind: kind.0 };
+    if under.0 != 0 && ctx.dll().objects.kind_ref(under.0).is_none() {
+        return match foreign::convert::start(ctx, this.0, under.0, format, asked) {
+            Ok(reply) => Ok(reply),
+            Err(halt) => settled(Err(halt)),
+        };
+    }
+    settled(initialized(ctx, "IWICFormatConverter::Initialize", this.0, under.0, format, asked))
 }
 
 /// [`initialize`] の中身。
@@ -180,7 +223,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, Va, Asked) -> Result<(), Halt>)]
 pub(super) fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, under: u32, format: Va, asked: Asked) -> Result<(), Halt> {
     let Object::Converter(state) = object(ctx, api, this)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
-    if matches!(state, Converter::Broken(_) | Converter::Ready(_)) {
+    if matches!(state, Converter::Broken(_) | Converter::Ready(_) | Converter::BrokenOutside(_)) {
         return Err(Refusal::WrongState.into());
     }
     given(Va::new(under))?;
@@ -227,20 +270,74 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32,
     let kind = object(ctx, api, under)?.kind();
     let order = Order { from, source: None, to, target: None, dither: Dither::None, clear: 0 };
     if from == to {
-        return Ok(Ready { source: under, kind, conversion: Rc::new(Converting::new(order).map_err(refusal)?), errors: Errors::default(), palette: Shown::Source(under) });
+        return Ok(Ready { source: under, kind, conversion: Rc::new(Converting::new(order).map_err(refusal)?), errors: Errors::default(), palette: Shown::Source(under), outside: None });
     }
+    let dither = dithered(ctx, from, to, asked)?;
+    let read = source_palette(ctx, api, under, from)?;
+    let (conversion, palette) = converting(ctx, api, under, order_of(order, dither, clear), asked, read.as_ref())?;
+    Ok(Ready { source: under, kind, conversion, errors: Errors::default(), palette, outside: None })
+}
+
+/// ディザを決め、CMYK と他の間なら最後のエラーを [`inked`] にする。
+///
+/// # 契約
+/// - 拒む: 範囲の外のディザかパレットの種類は `InvalidArgument`
+/// - 後: 変換に使うディザ @test(sake::guests wiccmyk::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書くところで止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Format, Format, Asked) -> Result<Dither, Halt>)]
+pub(super) fn dithered(ctx: &mut Ctx<'_, '_, Windowscodecs>, from: Format, to: Format, asked: Asked) -> Result<Dither, Halt> {
     // CMYK の源は bgra32 にしてから、頼まれた形式へ変える。bgra32 が先なら、後の変換が無いのでディザとパレットの種類を見ない。
     if from == Format::Cmyk32 {
         inked(ctx)?;
     }
-    let unseen = from == Format::Cmyk32 && to == Format::Bgra32;
-    let known = if asked.kind <= 12 { Dither::of(asked.dither) } else { None };
-    let dither = known.or(if unseen { Some(Dither::None) } else { None }).ok_or(Refusal::InvalidArgument)?;
+    let dither = chosen_dither(from, to, asked)?;
     if to == Format::Cmyk32 {
         inked(ctx)?;
     }
-    let read = source_palette(ctx, api, under, from)?;
-    let (write, palette) = if let Format::Index(depth) = to {
+    Ok(dither)
+}
+
+/// 頼まれたディザ。CMYK の源を bgra32 にするだけなら、ディザとパレットの種類を見ない。
+///
+/// # 契約
+/// - 拒む: 範囲の外のディザかパレットの種類は `InvalidArgument`
+/// - 後: 変換に使うディザ @test(sake::guests wiccmyk::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (拒む)
+pub(super) const fn chosen_dither(from: Format, to: Format, asked: Asked) -> Result<Dither, Refusal> {
+    let unseen = matches!((from, to), (Format::Cmyk32, Format::Bgra32));
+    match (asked.kind <= 12, Dither::of(asked.dither)) {
+        (true, Some(dither)) => Ok(dither),
+        _ if unseen => Ok(Dither::None),
+        _ => Err(Refusal::InvalidArgument),
+    }
+}
+
+/// [`Order`] のディザとしきい値を決める。
+///
+/// # 契約
+/// - 後: ディザと透明にする値の他は `order` のまま @test(sake::guests wicconvert::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: どの値でも (写すだけ)
+pub(super) const fn order_of(order: Order<'_>, dither: Dither, clear: u8) -> Order<'_> {
+    Order { dither, clear, ..order }
+}
+
+/// 源のパレット `read` を使う変換と、CopyPalette の答え。
+///
+/// # 契約
+/// - 拒む: 索引の形式へのパレットの拒みは [`chosen`]。渡したパレットがパレットでなければ `End`
+/// - 後: 変換と CopyPalette の答え @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicguestconv::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 絵の色を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Order, Asked, Option<&Palette>) -> Result<(Rc<Converting>, Shown), Halt>)]
+pub(super) fn converting(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, order: Order<'_>, asked: Asked, read: Option<&Palette>) -> Result<(Rc<Converting>, Shown), Halt> {
+    let (write, palette) = if let Format::Index(depth) = order.to {
         let (colors, shown) = chosen(ctx, api, under, asked, 1_usize.wrapping_shl(u32::from(depth.bits())))?;
         (Some(colors), shown)
     } else if asked.palette != 0 {
@@ -249,8 +346,8 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32,
     } else {
         (None, Shown::None)
     };
-    let order = Order { source: read.as_ref(), target: write.as_ref(), dither, clear, ..order };
-    Ok(Ready { source: under, kind, conversion: Rc::new(Converting::new(order).map_err(refusal)?), errors: Errors::default(), palette })
+    let order = Order { source: read, target: write.as_ref(), ..order };
+    Ok((Rc::new(Converting::new(order).map_err(refusal)?), palette))
 }
 
 /// 変換を作れない訳の、失敗の答え。

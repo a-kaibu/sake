@@ -1,7 +1,7 @@
 //! 装置とスワップチェーンの D3DPRESENT_PARAMETERS。
 
 use sake_save::Save;
-use super::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};
 
 /// D3DSWAPEFFECT_DISCARD。
 const DISCARD: u32 = 1;

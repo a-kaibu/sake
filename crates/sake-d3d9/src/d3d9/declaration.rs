@@ -10,7 +10,7 @@ use super::object::counts::{pin, retain};
 use super::form::{END, Element, elements_of, form_of};
 use super::image::{get_words, put_words};
 use super::object::{Kind, give_child, new_object};
-use super::state::{Key, Layout, set_value};
+use super::state::{Key, Layout, layout, set_value};
 use super::{D3D_OK, D3d9};
 use sake::end::End;
 use sake::win::Reply;
@@ -146,7 +146,7 @@ fn implied(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, fvf: u32) 
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetVertexDeclaration";
-    let shown = match ctx.dll().device(API, this.0)?.state.layout()? {
+    let shown = match layout(&ctx.dll().device(API, this.0)?.state)? {
         Layout::Unset => 0,
         Layout::Declared { declaration, .. } => declaration,
         Layout::Form(form) => implied(ctx, API, this.0, form)?,
@@ -170,7 +170,7 @@ pub(super) fn get_vertex_declaration(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetFVF";
-    if fvf.0 != 0 || !matches!(ctx.dll().device(API, this.0)?.state.layout()?, Layout::Declared { .. }) {
+    if fvf.0 != 0 || !matches!(layout(&ctx.dll().device(API, this.0)?.state)?, Layout::Declared { .. }) {
         set_value(ctx, API, this.0, Key::Layout, Layout::Form(fvf.0).words().as_slice().into())?;
     }
     Ok(Reply::Return(D3D_OK))
@@ -188,7 +188,7 @@ pub(super) fn set_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, fvf): (ComObject, Flag
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_fvf(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetFVF";
-    let form = ctx.dll().device(API, this.0)?.state.layout()?.form();
+    let form = layout(&ctx.dll().device(API, this.0)?.state)?.form();
     put_words(ctx, API, out.get(), &[form])?;
     Ok(Reply::Return(D3D_OK))
 }
