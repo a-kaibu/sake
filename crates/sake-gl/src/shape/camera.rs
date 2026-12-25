@@ -9,6 +9,7 @@ use crate::matrix::Matrix;
 use crate::names::Primitive;
 use crate::shape::corner::{Corner, inner};
 use crate::shine::{Spot, unit};
+use crate::texture::coords::Source;
 
 /// 頂点。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -33,11 +34,14 @@ pub struct Camera {
     /// 法線を目の座標へ (光を計算するときだけ使う)。
     #[save(3)]
     normals: Matrix,
+    /// テクスチャの座標の行列。
+    #[save(4, absent = Matrix::IDENTITY)]
+    texture: Matrix,
 }
 
 impl Camera {
     /// 動かさないもの。
-    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY };
+    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: Matrix::IDENTITY };
 }
 
 impl Context {
@@ -49,8 +53,9 @@ impl Context {
     #[must_use]
     pub fn camera(&mut self) -> Camera {
         let modelview = self.matrices.modelview.top();
-        let normals = if self.groups.enables.has(Cap::Lighting) { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
-        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals }
+        let turned = [Cap::Lighting, Cap::TextureGenS, Cap::TextureGenT].iter().any(|cap| self.groups.enables.has(*cap));
+        let normals = if turned { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
+        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: self.matrices.texture.top() }
     }
 
     /// 頂点の色 (番号の形式では初めの値が番号)。
@@ -64,6 +69,16 @@ impl Context {
         if indexed(self.format) { [self.groups.current.index, 0.0, 0.0, 0.0] } else { self.groups.current.color }
     }
 
+    /// 今の法線を目の座標にしたもの。
+    ///
+    /// # 契約
+    /// - 後: GL_NORMALIZE が入っていれば長さ 1 @test(vertices_take_the_current_values)
+    fn turned(&self, camera: &Camera) -> [f32; 3] {
+        let [x, y, z] = self.groups.current.normal;
+        let [x, y, z, _] = camera.normals.apply([x, y, z, 0.0]);
+        if self.groups.enables.has(Cap::Normalize) { unit([x, y, z]).0 } else { [x, y, z] }
+    }
+
     /// 目の座標 `eye` の点の、材質の面 `side` (0 が表、1 が裏) の色。
     ///
     /// # 契約
@@ -75,9 +90,7 @@ impl Context {
         if !groups.enables.has(Cap::Lighting) {
             return self.color();
         }
-        let [x, y, z] = groups.current.normal;
-        let [x, y, z, _] = camera.normals.apply([x, y, z, 0.0]);
-        let normal = if groups.enables.has(Cap::Normalize) { unit([x, y, z]).0 } else { [x, y, z] };
+        let normal = self.turned(camera);
         let spot = Spot { eye, normal: if back { normal.map(|part| -part) } else { normal } };
         let [front, rear] = &groups.lighting.materials;
         let material = if back { rear } else { front };
@@ -97,7 +110,9 @@ impl Context {
         let [_, _, depth, _] = eye;
         let both = groups.lighting.two_sided && groups.enables.has(Cap::Lighting);
         let edge = groups.current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
-        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, inner: inner(groups.enables, &groups.planes, eye), edge };
+        let on = [Cap::TextureGenS, Cap::TextureGenT, Cap::TextureGenR, Cap::TextureGenQ].map(|cap| groups.enables.has(cap));
+        let coords = camera.texture.apply(groups.gens.made(groups.current.coords, on, &Source { place, eye, normal: self.turned(camera) }));
+        let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, coords, inner: inner(groups.enables, &groups.planes, eye), edge };
         Vertex { corner, back: both.then(|| self.lit(camera, eye, true)) }
     }
 

@@ -117,7 +117,7 @@ impl Context {
             } else {
                 Scales::new(self.format).round_trip(corner.color.map(|part| part.clamp(0.0, 1.0)))
             };
-            raster.coords = self.matrices.texture.top().apply(self.groups.current.coords);
+            raster.coords = corner.coords;
             raster.eye = corner.eye;
         } else {
             raster.valid = false;

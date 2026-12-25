@@ -464,6 +464,19 @@ impl<const N: usize> Args for [f64; N] {
     }
 }
 
+/// 組 `A` の後に組 `B` の続く引数。語の幅の違う引数の混ざる関数が使う (glTexGend の語二つと倍精度の数)。
+#[derive(Clone, Copy, Debug)]
+pub struct Then<A, B>(pub A, pub B);
+
+impl<A: Args, B: Args> Args for Then<A, B> {
+    const COUNT: usize = A::COUNT + B::COUNT;
+
+    fn from_words(words: &[u32]) -> Option<Self> {
+        let (first, second) = words.split_at_checked(A::COUNT)?;
+        Some(Then(A::from_words(first)?, B::from_words(second)?))
+    }
+}
+
 /// 長さ 1 から [`MAX_ARGS`] の組の [`Args`]。
 macro_rules! tuple_args {
     ($count:literal; $($name:ident $word:ident),+) => {

@@ -20,6 +20,7 @@ mod paint;
 mod query;
 mod seen;
 mod shapes;
+mod textures;
 mod transform;
 mod vertex;
 
@@ -113,7 +114,7 @@ fn lent<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut Open
 sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &borrowed::ENTRIES, hooks HOOKS);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 12] = [
+pub(crate) static TABLES: [&[sake::win::api::Api]; 13] = [
     &contexts::APIS,
     &formats::APIS,
     &fragment::APIS,
@@ -124,6 +125,7 @@ pub(crate) static TABLES: [&[sake::win::api::Api]; 12] = [
     &paint::APIS,
     &query::APIS,
     &shapes::APIS,
+    &textures::APIS,
     &transform::APIS,
     &vertex::APIS,
 ];
