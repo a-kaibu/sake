@@ -82,7 +82,7 @@ impl Repo {
 }
 
 /// `from` に書いた `#include "to"` の指すファイル。
-fn resolved(from: &str, to: &str) -> String {
+pub(crate) fn resolved(from: &str, to: &str) -> String {
     let mut parts: Vec<&str> = from.split('/').collect();
     parts.pop();
     for part in to.split('/') {

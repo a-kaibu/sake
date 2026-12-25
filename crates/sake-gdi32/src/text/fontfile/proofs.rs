@@ -1,12 +1,18 @@
-//! ファイルのフォントの関数の測った旗 (`measured_flags`) の性質。Windows 実機との照合は guest/fontfile.c の縦断試験。
+//! ファイルのフォントの関数の旗の範囲 (`measured_scope`) の性質。Windows 実機との照合は guest/fontfile.c・fontpubmix.c の縦断試験。
 
-use super::measured_flags;
+use super::measured_scope;
+use crate::text::font::Scope;
 
-/// 受けるのは旗 0 か FR_PRIVATE (0x10) と NULL の予約の組だけ。
+/// 受けるのは旗 0 (システム全体) か FR_PRIVATE (0x10、プロセスだけ) と NULL の予約の組だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_font_file_flags() {
     let flags: u32 = kani::any();
     let reserved: u32 = kani::any();
-    assert_eq!(measured_flags(flags, reserved), (flags == 0 || flags == 0x10) && reserved == 0);
+    let expected = match (flags, reserved) {
+        (0, 0) => Some(Scope::Public),
+        (0x10, 0) => Some(Scope::Private),
+        _ => None,
+    };
+    assert_eq!(measured_scope(flags, reserved), expected);
 }

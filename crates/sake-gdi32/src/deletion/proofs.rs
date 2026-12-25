@@ -21,7 +21,7 @@ fn gdi_deletion() {
         2 => Some(Object::Brush(Brush::Solid(ColorRef(kani::any())))),
         3 => Some(Object::Palette(Vec::new(), crate::PaletteOrigin::Listed)),
         4 => Some(Object::Bitmap(Bitmap::Default, held.then_some(Hgdi(kani::any())))),
-        5 => Some(Object::Font(Font::stock_font([0; 7], [0; FACE_LEN]), life)),
+        5 => Some(Object::Font(Box::new(Font::stock_font([0; 7], [0; FACE_LEN])), life)),
         _ => None,
     };
     let answer = deletion(object.as_ref(), stock, in_use);
