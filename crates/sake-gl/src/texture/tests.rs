@@ -17,21 +17,21 @@ use crate::value::Value;
 const TWO: u32 = 0xde1;
 
 /// 文脈と、共にするもの。
-struct Loom {
-    context: Context,
-    shared: Shared,
+pub(super) struct Loom {
+    pub(super) context: Context,
+    pub(super) shared: Shared,
 }
 
 impl Loom {
-    fn new() -> Loom {
+    pub(super) fn new() -> Loom {
         Loom { context: Context::new(Number::new(1).unwrap().format(), 8, 8), shared: Shared::default() }
     }
 
-    fn apply(&mut self, command: &Command) -> Result<(), GlError> {
+    pub(super) fn apply(&mut self, command: &Command) -> Result<(), GlError> {
         self.context.apply(&mut self.shared, command)
     }
 
-    fn with(mut self, commands: &[Command]) -> Loom {
+    pub(super) fn with(mut self, commands: &[Command]) -> Loom {
         for command in commands {
             self.apply(command).unwrap();
         }

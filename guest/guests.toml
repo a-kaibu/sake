@@ -1512,13 +1512,28 @@ about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "gltexel"
+about = "テクスチャの画像の形式・要素の型・画素の変え方の組を確かめるゲスト (`guest/gltexel.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexenv"
 about = "テクスチャの合わせ方・座標の作り方・今の座標のゲスト (`guest/gltexenv.c`)。"
 golden = true
 
 [[guest]]
+name = "gltexlev"
+about = "段の値を読む関数と、画像の有るテクスチャの印のゲスト (`guest/gltexlev.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexname"
 about = "テクスチャの名前と見つけ方の値と、文脈どうしの分け合い方のゲスト (`guest/gltexname.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexread"
+about = "glGetTexImage と画素の変え方の、決めた時と確かめる命令の順を確かめるゲスト (`guest/gltexread.c`)。"
 golden = true
 
 [[guest]]

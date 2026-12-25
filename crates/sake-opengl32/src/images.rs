@@ -20,6 +20,7 @@ use sake::win::args::{Coord, Extent, GlEnum};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
+use super::contexts::Stage;
 use super::paint::{Touch, checked, fitted, on_surface};
 
 /// 画像を出し入れする関数。
@@ -43,9 +44,9 @@ pub(super) fn place(base: Va, piece: &Piece) -> Va {
 /// - 後: `group` の倍数 @test(sake::guests glfault::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの番地でも (32 ビットで回る)
-fn before(fault: MemFault, start: Va, group: u32) -> usize {
+fn before(fault: MemFault, start: Va, group: u32) -> u32 {
     let reached = fault.addr.wrapping_sub(start.get());
-    index(reached.checked_rem(group).map_or(0, |rest| reached.saturating_sub(rest)))
+    reached.checked_rem(group).map_or(0, |rest| reached.saturating_sub(rest))
 }
 
 /// 読めたバイトと、途中で触れられなかったときの access violation の答え。
@@ -66,10 +67,35 @@ pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &Piece,
     match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
         Ok(bytes) => Ok((bytes, None)),
         Err(fault) => {
-            let held = read_vec(process, ctx.env(), start, before(fault, start, group)).or_fault()?.unwrap_or_default();
+            let held = read_vec(process, ctx.env(), start, index(before(fault, start, group))).or_fault()?.unwrap_or_default();
             Ok((held, ctx.or_raise(Err::<(), _>(fault)).err()))
         }
     }
+}
+
+/// 画像の一行の一部 `piece` のバイト。触れられない画素のバイトは `order` の順に読む。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`。読めない番地は、初めに触れられない画素の、`order` で初めに触れられないバイトの access violation の答え
+/// - 後: `piece` の長さのバイト @test(sake::guests glfault::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, &Piece, &[u32]) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &Piece, order: &[u32]) -> Result<Result<Vec<u8>, Reply>, End> {
+    let (process, start) = (ctx.process(), place(base, piece));
+    let mut fault = match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
+        Ok(bytes) => return Ok(Ok(bytes)),
+        Err(fault) => fault,
+    };
+    let size = order.iter().fold(0, |last, offset| offset.saturating_add(1).max(last));
+    let pixel = start.get().wrapping_add(before(fault, start, size));
+    for offset in order {
+        if let Err(first) = read_vec(process, ctx.env(), Va::new(pixel.wrapping_add(*offset)), 1).or_fault()? {
+            fault = first;
+            break;
+        }
+    }
+    Ok(ctx.or_raise(Err(fault)))
 }
 
 /// ゲストの `start` へ `bytes` を、`group` バイトずつ先頭から書く。
@@ -85,7 +111,7 @@ pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &Piece,
 pub(super) fn write_part(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bytes: &[u8], group: u32) -> Result<Option<Reply>, End> {
     let process = ctx.process();
     let Err(fault) = write_bytes(process, ctx.env(), start, bytes).or_fault()? else { return Ok(None) };
-    let reached = bytes.get(..before(fault, start, group)).unwrap_or(&[]);
+    let reached = bytes.get(..index(before(fault, start, group))).unwrap_or(&[]);
     write_bytes(process, ctx.env(), start, reached).or_none()?;
     Ok(ctx.or_raise(Err::<(), _>(fault)).err())
 }
@@ -138,7 +164,7 @@ pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Ope
 fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format, kind, out): (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
     let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width.0, height.0], format.0, kind.0, Direction::Read, context.format.kind)?, context.pack))) else { return done };
-    let made = on_surface(ctx, "glReadPixels", Touch::Read, |context, frame| {
+    let made = on_surface(ctx, "glReadPixels", Touch::Read, |Stage { context, frame, .. }| {
         let (wide, high) = frame.size();
         let (columns, rows) = (Overlap::new(x.0, image.width, wide), Overlap::new(y.0, image.height, high));
         let reader = Reader { frame, side: context.groups.read, change: Change { transfer: &context.groups.transfer, maps: &context.maps } };
@@ -195,7 +221,7 @@ struct Spot {
 fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<Spot> {
     let thread = ctx.thread();
     fitted(ctx)?;
-    let (context, frame) = ctx.dll_mut().stage(thread)?;
+    let Stage { context, frame, .. } = ctx.dll_mut().stage(thread)?;
     let raster = context.groups.current.raster;
     let (_, height) = frame.size();
     raster.valid.then(|| Spot { window: raster.window(height), shown: raster.shown(height), zoom: context.groups.transfer.zoom, bounds: writable(frame, &context.groups) })
@@ -245,9 +271,10 @@ fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind,
     let Some(Spot { window: [x, y, _], zoom, bounds, .. }) = brushed(ctx) else { return done };
     let stamp = Stamp::new([x, y], zoom, image.format == PixelFormat::DepthComponent, bounds);
     let (rows, stopped) = image_rows(ctx, &image, &store, &stamp, from)?;
-    on_surface(ctx, "glDrawPixels", Touch::Draw, |context, frame| {
+    on_surface(ctx, "glDrawPixels", Touch::Draw, |Stage { context, frame, .. }| {
+        context.settle_transfer();
         let columns = stamp.across.reach(image.width);
-        let change = Change { transfer: &context.groups.transfer, maps: &context.maps };
+        let change = context.change();
         let mut brush = Brush::new(frame, &context.groups);
         for (row, bytes, bit) in &rows {
             let paints = change.paints(&image, &store, context.format.kind, bytes, *bit, columns.end.saturating_sub(columns.start));
@@ -275,7 +302,8 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, righ
     if let Some(reply) = stopped {
         return Ok(reply);
     }
-    on_surface(ctx, "glBitmap", Touch::Draw, |context, frame| {
+    on_surface(ctx, "glBitmap", Touch::Draw, |Stage { context, frame, .. }| {
+        context.settle_transfer();
         let mut brush = Brush::new(frame, &context.groups);
         for (row, bytes, bit) in &rows {
             brush.bits(&stamp, &store, stamp.across.reach(image.width), (bytes, *bit), stamp.up.cells(*row));
