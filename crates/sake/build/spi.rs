@@ -20,7 +20,7 @@
 //! - nonclient.size0・size100・null: 失敗して最後のエラーを変えず、cbSize の外を書いてはならない。
 //! - iconfont.60・iconfont.0・iconmetrics・minimized・animation: 構造の中身。
 
-use crate::indexed::hex;
+use sake_tablegen::hex;
 use std::collections::BTreeMap;
 use sake_tablegen::table;
 

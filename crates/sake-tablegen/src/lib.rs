@@ -97,6 +97,12 @@ pub fn u32_table(doc: &str, name: &str, entries: &[u32]) -> String {
     table(doc, &format!("pub const {name}"), "u32", &listed)
 }
 
+/// `0x` の 16 進の 32 ビット。
+pub fn hex(text: &str) -> Result<u32, String> {
+    let digits = text.strip_prefix("0x").ok_or_else(|| format!("16 進でない: {text}"))?;
+    u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
+}
+
 /// 測った出力の数 `text`。
 pub fn number<T: std::str::FromStr>(text: &str) -> Result<T, String> {
     text.parse().map_err(|_| format!("数でない: {text}"))

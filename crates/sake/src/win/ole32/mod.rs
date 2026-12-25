@@ -3,15 +3,15 @@
 pub(super) mod activate;
 pub mod cases;
 pub(super) mod clsid;
-pub(super) mod coinit;
+pub mod coinit;
 pub mod com;
 pub(in crate::win) mod malloc;
 mod propvariant;
-pub(in crate::win) mod shared;
+pub mod shared;
 pub(in crate::win) mod flow;
 pub(super) mod stream;
 pub(super) mod taskbar;
-pub(super) mod guidtext;
+pub mod guidtext;
 mod needs;
 pub mod wmi;
 

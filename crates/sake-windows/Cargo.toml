@@ -13,6 +13,8 @@ flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
 sake-gdiplus.workspace = true
+sake-input.workspace = true
+sake-display.workspace = true
 
 [build-dependencies]
 sha2.workspace = true

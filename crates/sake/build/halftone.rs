@@ -1,7 +1,8 @@
 //! 中間調のパレット (CreateHalftonePalette) の表を Windows 実機の出力 guest/halftone.golden から作る。
 
 
-use crate::indexed::{MARK, hex, value_error};
+use sake_tablegen::hex;
+use crate::indexed::{MARK, value_error};
 
 /// guest/halftone.golden の `entry=I rgbf=0xRRGGBBFF` の行を、節の見出し `NAME made=` ごとに PALETTEENTRY の 4 バイト
 /// (小さい方から赤・緑・青・旗) の値にして読む。番号が 0 から順でなければ失敗。

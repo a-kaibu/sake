@@ -111,13 +111,13 @@ impl Layout for crate::win::geom::Rect<i32> {
 }
 
 /// `addr` にある `T` を読む。
-pub(crate) fn read_value<T: Layout>(process: ProcessId, env: &mut Env<'_>, addr: Va) -> Result<T, GuestError> {
+pub fn read_value<T: Layout>(process: ProcessId, env: &mut Env<'_>, addr: Va) -> Result<T, GuestError> {
     T::read_with(|bytes| read_into(process, env, addr, bytes))
 }
 
 /// `addr` から `out` の長さだけ読む。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &mut [u8]) -> Result<(), GuestError>)]
-pub(crate) fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &mut [u8]) -> Result<(), GuestError> {
+pub fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &mut [u8]) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.read(addr, out))?.map_err(GuestError::Fault)
 }
 
@@ -131,14 +131,14 @@ pub fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> 
 
 /// `addr` へ `bytes` を書く。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
-pub(crate) fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes: &[u8]) -> Result<(), GuestError> {
+pub fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes: &[u8]) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.write(addr, bytes))?.map_err(GuestError::Fault)
 }
 
 
 /// `addr` へ 32 ビットの値 `value` を小さい端の順に書く。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, u32) -> Result<(), GuestError>)]
-pub(crate) fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) -> Result<(), GuestError> {
+pub fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) -> Result<(), GuestError> {
     write_bytes(process, env, addr, &value.to_le_bytes())
 }
 
@@ -168,7 +168,7 @@ pub(crate) fn modify_u32<F: Fn(u32) -> u32>(process: ProcessId, env: &mut Env<'_
 
 /// `addr` から 0 で終わるバイト列を、終わりの 0 を含めずに最大 `limit` バイトまで読む。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Vec<u8>>, GuestError>)]
-pub(crate) fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, GuestError> {
+pub fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, GuestError> {
     env.mem(process, |mem| mem.read_c_string(addr, limit))?.map_err(GuestError::Fault)
 }
 

@@ -8,9 +8,9 @@
 //! ([`Raised`]) を持って運び、答えの値の旗を合わせたものが残る旗になる。答えに入らない計算の旗は [`Single::after`] で
 //! 答えに継ぐ。
 
-pub(in crate::win) mod double;
-pub(in crate::win) mod thread;
-pub(in crate::win) mod x87;
+pub mod double;
+pub mod thread;
+pub mod x87;
 
 use core::cmp::Ordering;
 use core::ops::{Add, Div, Mul, Neg, Sub};
@@ -26,7 +26,7 @@ use sake_cpu::sse;
 /// 符号のビット。
 const SIGN: u32 = 0x8000_0000;
 /// 1。
-pub(in crate::win) const ONE: u32 = 0x3F80_0000;
+pub const ONE: u32 = 0x3F80_0000;
 /// 状態語の、積み重ねの誤りの旗 (SF)。
 const STACK_FAULT: u16 = 0x40;
 
@@ -41,7 +41,7 @@ pub(in crate::win) enum Angle {
 
 /// 計算が起こした例外の旗。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::win) struct Raised {
+pub struct Raised {
     /// SSE の演算が起こした例外 (MXCSR に残る)。
     sse: Exceptions,
     /// x87 の演算が起こした例外 (状態語に残る)。
@@ -77,7 +77,8 @@ impl Raised {
     /// - 後: どちらかに在る旗だけが在る @kani(d3dx_raised_joins)
     ///
     /// 篩型で絞らない: 旗はどの組でも (合わせるだけ)
-    pub(in crate::win) const fn with(self, other: Raised) -> Raised {
+    #[must_use]
+    pub const fn with(self, other: Raised) -> Raised {
         let ([first, second], [other_first, other_second]) = (self.popped, other.popped);
         Raised { sse: self.sse.with(other.sse), x87: self.x87.with(other.x87), popped: [first || other_first, second || other_second] }
     }
@@ -88,7 +89,8 @@ impl Raised {
     /// - 後: 値のどれかに在る旗だけが在る @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどれでも (合わせるだけ)
-    pub(in crate::win) fn of(values: &[Single]) -> Raised {
+    #[must_use]
+    pub fn of(values: &[Single]) -> Raised {
         values.iter().fold(Raised::default(), |raised, value| raised.with(value.raised))
     }
 
@@ -119,7 +121,7 @@ impl Raised {
 
 /// スレッドの計算の環境: MXCSR の丸め方と、x87 の制御語の精度と丸め。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Floats {
+pub struct Floats {
     /// SSE の丸め方。
     mode: Mode,
     /// x87 の精度。
@@ -145,7 +147,7 @@ impl Floats {
     /// - 後: ビットがそのままの、旗の無い値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-    pub(in crate::win) const fn single(self, bits: u32) -> Single {
+    pub const fn single(self, bits: u32) -> Single {
         Single { bits, raised: Raised { sse: Exceptions::NONE, x87: Exceptions::NONE, popped: [false; 2] }, floats: self }
     }
 
@@ -155,7 +157,8 @@ impl Floats {
     /// - 後: 同じ順の、旗の無い値 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-    pub(in crate::win) fn singles<const N: usize>(self, words: [u32; N]) -> [Single; N] {
+    #[must_use]
+    pub fn singles<const N: usize>(self, words: [u32; N]) -> [Single; N] {
         words.map(|bits| self.single(bits))
     }
 
@@ -165,7 +168,7 @@ impl Floats {
     /// - 後: 正の 0 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    pub(in crate::win) const fn zero(self) -> Single {
+    pub const fn zero(self) -> Single {
         self.single(0)
     }
 
@@ -175,7 +178,7 @@ impl Floats {
     /// - 後: 1 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    pub(in crate::win) const fn one(self) -> Single {
+    pub const fn one(self) -> Single {
         self.single(ONE)
     }
 
@@ -185,7 +188,7 @@ impl Floats {
     /// - 後: 最も近い単精度の値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数はどの値でも (丸めるだけ)
-    pub(in crate::win) fn count(self, value: u32) -> Single {
+    pub fn count(self, value: u32) -> Single {
         let counted = ieee::from_int(Size::Single, i64::from(value), self.mode);
         self.single(low32(counted.bits)).after(Raised::sse(counted.raised))
     }
@@ -196,7 +199,7 @@ impl Floats {
     /// - 後: `value` ちょうどの、旗の無い値 @test(sake::guests dxnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数はどの値でも (登録の値に全て収まる)
-    pub(in crate::win) fn integer(self, value: u32) -> Wide {
+    pub fn integer(self, value: u32) -> Wide {
         Wide { value: F80::from_i64(i64::from(value)), raised: Raised::default(), floats: self }
     }
 }
@@ -204,7 +207,7 @@ impl Floats {
 /// 単精度の値。計算は SSE の命令と同じ規則で、演算ごとに単精度へ丸める。
 #[derive(Clone, Copy, Debug)]
 #[must_use]
-pub(in crate::win) struct Single {
+pub struct Single {
     /// IEEE の単精度のビット。
     bits: u32,
     /// この値を求めるまでに起きた旗。
@@ -220,7 +223,8 @@ impl Single {
     /// - 後: IEEE の単精度のビット @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (読むだけ)
-    pub(in crate::win) const fn bits(self) -> u32 {
+    #[must_use]
+    pub const fn bits(self) -> u32 {
         self.bits
     }
 
@@ -230,7 +234,7 @@ impl Single {
     /// - 後: ビットが `bits` の、旗の無い値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
-    pub(in crate::win) const fn like(self, bits: u32) -> Single {
+    pub const fn like(self, bits: u32) -> Single {
         self.floats.single(bits)
     }
 
@@ -240,7 +244,7 @@ impl Single {
     /// - 後: ビットは同じで、旗に `raised` を足した値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: 旗はどの組でも (合わせるだけ)
-    pub(in crate::win) const fn after(self, raised: Raised) -> Single {
+    pub const fn after(self, raised: Raised) -> Single {
         Single { raised: self.raised.with(raised), ..self }
     }
 
@@ -281,7 +285,7 @@ impl Single {
     /// - 後: 同じ値。SNaN は静かになり、非正規化数と SNaN の例外が旗に残る @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (登録の値に全て収まる)
-    pub(in crate::win) fn wide(self) -> Wide {
+    pub fn wide(self) -> Wide {
         let loaded = F80::from_f32_bits(self.bits);
         Wide::kept(loaded, self.raised, self.floats)
     }
@@ -302,7 +306,8 @@ impl Single {
     /// - 後: 大小と、二つの値の旗に比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN は比べられない)
-    pub(in crate::win) fn order(self, other: Single) -> (Option<Ordering>, Raised) {
+    #[must_use]
+    pub fn order(self, other: Single) -> (Option<Ordering>, Raised) {
         let (order, raised) = ieee::compare(Size::Single, u64::from(self.bits), u64::from(other.bits), true, self.floats.mode.daz);
         (order, self.raised.with(other.raised).with(Raised::sse(raised)))
     }
@@ -313,7 +318,7 @@ impl Single {
     /// - 後: `self` の方が大きいときだけ `self` で、二つの値の旗に比較の旗を足した値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN なら `other`)
-    pub(in crate::win) fn max(self, other: Single) -> Single {
+    pub fn max(self, other: Single) -> Single {
         self.apply(Float::Max, other)
     }
 
@@ -345,7 +350,7 @@ impl Single {
     /// - 後: `negative` なら符号のビットだけを変えた値、でなければ同じ値 @kani(d3dx_signs)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを変える)
-    pub(in crate::win) const fn negated_if(self, negative: bool) -> Single {
+    pub const fn negated_if(self, negative: bool) -> Single {
         if negative { Single { bits: self.bits ^ SIGN, ..self } } else { self }
     }
 
@@ -386,7 +391,7 @@ impl Neg for Single {
 /// x87 の登録の値。演算ごとに制御語の精度へ丸め、指数の範囲は 80 ビットのまま。
 #[derive(Clone, Copy, Debug)]
 #[must_use]
-pub(in crate::win) struct Wide {
+pub struct Wide {
     /// 登録の値。
     value: F80,
     /// この値を求めるまでに起きた旗。
@@ -425,7 +430,7 @@ impl Wide {
     /// - 後: 制御語の丸めの方向で単精度へ丸めた値 @test(sake::guests dxmath::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 登録の値はどれでも (収まらなければ無限大か 0 へ丸まる)
-    pub(in crate::win) fn single(self) -> Single {
+    pub fn single(self) -> Single {
         let (bits, raised, _) = self.value.to_f32_bits(self.floats.rounding);
         self.floats.single(bits).after(self.raised.with(Raised::x87(raised)))
     }

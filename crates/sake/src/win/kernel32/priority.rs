@@ -47,7 +47,7 @@ const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
 
 /// スレッドの優先度 (THREAD_PRIORITY_*)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Priority {
+pub enum Priority {
     /// THREAD_PRIORITY_IDLE。
     Idle,
     /// THREAD_PRIORITY_LOWEST。
