@@ -7498,6 +7498,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "d3d12given"
+about = "アダプターを渡す Direct3D 12 の装置の作成 (列挙したもの・ゲストの書いたもの・アダプターでないもの) のゲスト (`guest/d3d12given.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d12rest"
+about = "Direct3D 12 の実験の機能の設定と装置がある間の切り替え、NULL の出力先への照会のゲスト (`guest/d3d12rest.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "loadd3d12"
 about = "loaddx43 を d3d12.dll から先に行うゲスト (`guest/loadd3d12.c`)。"
 golden = true
