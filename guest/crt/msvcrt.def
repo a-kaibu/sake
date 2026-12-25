@@ -132,6 +132,7 @@ _getmbcp
 _ismbblead
 strtok
 strtod
+sscanf
 sprintf
 vsprintf
 floor

@@ -879,6 +879,11 @@ about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
 golden = true
 
 [[guest]]
+name = "crtscanf"
+about = "C のランタイムの sscanf のゲスト (`guest/crtscanf.c`)。"
+golden = true
+
+[[guest]]
 name = "crtfiles"
 about = "C のランタイムのファイルの属性・名前・一覧の関数のゲスト (`guest/crtfiles.c`)。"
 golden = true
