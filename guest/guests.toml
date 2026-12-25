@@ -685,6 +685,11 @@ about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/wi
 golden = true
 
 [[guest]]
+name = "pathbare"
+about = "ペンの有無と DC の使われ方で変わる、パスに記録する図形の箱を測るゲスト (`guest/pathbare.c`)。"
+golden = true
+
+[[guest]]
 name = "pathmap"
 about = "伸縮と世界の変換の下でパスに記録するゲスト (`guest/pathmap.c`)。"
 golden = true
