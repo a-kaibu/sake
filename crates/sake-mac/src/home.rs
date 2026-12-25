@@ -1,7 +1,7 @@
 //! 始めのファイルの層: 普通の利用者の空のディレクトリと、標準の記述子。
 
 use sake_files::store::InMemory;
-use sake_files::{Access, Failure, Files, Identity, Rules, Start, Time};
+use sake_files::{Access, Failure, Files, Identity, Process, Rules, Start, Time};
 
 use crate::calls::{ERROR, INPUT, OUTPUT};
 
@@ -9,7 +9,7 @@ use crate::calls::{ERROR, INPUT, OUTPUT};
 const FILES_MAX: u64 = 1 << 30;
 
 /// 始めの利用者とディレクトリ。macOS の最初の利用者 (501、グループ 20) と、その利用者だけのディレクトリ。
-const HOME: Start = Start { identity: Identity { user: 501, group: 20 }, root: Identity { user: 501, group: 20 }, mode: 0o700, mask: 0o022, descriptors: 256, now: Time { seconds: 0, nanos: 0 } };
+const HOME: Start = Start { process: Process(2), identity: Identity { user: 501, group: 20 }, root: Identity { user: 501, group: 20 }, mode: 0o700, mask: 0o022, descriptors: 256, now: Time { seconds: 0, nanos: 0 } };
 
 /// 標準入力・標準出力・標準エラー出力だけが開いた、空のファイルの層。作ったファイルはメモリの中だけにある。
 ///
