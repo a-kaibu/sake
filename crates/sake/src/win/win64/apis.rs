@@ -3,7 +3,8 @@
 //! 引数と答えの形は型の表 ([`sake_win64::types`]) にあるが、型からは決まらないこと (失敗したときに出力の構造体を書くか、幅で変わる振る舞いが無いか) は関数ごとに確かめる。表に無い関数は、32 ビットの実装があっても呼ばない。
 
 use sake_win64::call::Written;
-use sake_win64::types::{self, Function, Kind, Value};
+use sake_win64::listing;
+use sake_win64::types::Function;
 
 use crate::win::leaf::by_row;
 
@@ -27,40 +28,15 @@ pub(in crate::win) struct Wide {
     pub(super) written: Written,
 }
 
-/// 引数の番号の並び `text` (`-` は無し)。
-///
-/// # 契約
-/// - 拒む: 数でない番号があれば `None` @test(every_row_is_whole)
-/// - 後: 番号 @test(every_row_is_whole)
-///
-/// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
-fn listed(text: &str) -> Option<Vec<usize>> {
-    if text == "-" { Some(Vec::new()) } else { text.split(',').map(|at| at.parse().ok()).collect() }
-}
-
 /// 表の一行。
 ///
 /// # 契約
-/// - 拒む: 列の足りない行か、型の表に無い関数なら `None` @test(every_row_is_whole)
+/// - 拒む: [`listing::row`] が拒む行なら `None` @test(every_row_is_whole)
 /// - 後: その行の関数 @test(every_row_is_whole)
 ///
 /// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
 fn row(line: &'static str) -> Option<Wide> {
-    let mut columns = line.split('\t');
-    let (module, name) = (columns.next()?, columns.next()?);
-    let written = match columns.next()? {
-        "-" => Written::Nothing,
-        "always" => Written::Always,
-        "nonzero" => Written::NonZero,
-        "zero" => Written::Zero,
-        _ => return None,
-    };
-    // 型の表 (win32metadata) は、kernel.appcore の関数を kernel32 に載せる。
-    let typed = if module == "kernel.appcore" { "kernel32" } else { module };
-    let mut function = types::function(typed, name)?;
-    for at in listed(columns.next()?)? {
-        *function.params.get_mut(at)? = Value::Plain(Kind::Pointer);
-    }
+    let listing::Row { module, name, function, written } = listing::row(line)?;
     Some(Wide { module, name, function, written })
 }
 
@@ -85,7 +61,7 @@ by_row!(Wide, Wide::find);
 
 #[cfg(test)]
 mod tests {
-    use sake_win64::types::Direction;
+    use sake_win64::types::{Direction, Kind, Value};
 
     use super::*;
     use crate::pe::Symbol;
@@ -112,9 +88,6 @@ mod tests {
                 }
             }
             assert_eq!(writes, wide.written != Written::Nothing, "{line}: 出力の構造体");
-        }
-        for broken in ["", "kernel32", "kernel32\tWriteFile\tsometimes\t-", "kernel32\tWriteFile\t-\tx", "kernel32\tWriteFile\t-", "kernel32\tWriteFile\t-\t5", "kernel32\tNoSuchFunction\t-\t-"] {
-            assert_eq!(row(broken), None, "{broken}");
         }
     }
 }
