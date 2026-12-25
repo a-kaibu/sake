@@ -93,6 +93,19 @@ fn polling_waits_for_the_input() {
     assert_eq!(polled(0, u32::MAX, &[b"abc"]), End::Unsupported(Unsupported::Use { call: 168, case: Case::EndlessPoll }));
 }
 
+/// 子が標準入力を読むあいだ親が待つと、届くまで全体が待ち、届いた分から子が進む。
+#[test]
+fn a_process_waits_for_input_that_arrives_late() {
+    let mut host = FakeHost::new(Behavior::default());
+    let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
+    let contents = Contents { path: c"guest", arguments: &[c"guest", c"fed"], environment: &[], identity };
+    let mut disk = home(identity, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
+    let mut input = Pieces { left: [&b""[..], b"abc", b"", b"de"].iter().map(|piece| piece.to_vec()).collect(), fails: false };
+    let outcome = run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, Options::default());
+    assert_eq!(outcome.end, End::Exited(0));
+    assert_eq!(String::from_utf8_lossy(host.stdout()), "arrived 1\ntotal 5\nsum 495\nend 0\nwaited 1\nstatus 0\n");
+}
+
 #[test]
 fn a_failing_input_stops_the_run() {
     let (outcome, out) = start(linux::CAT, &mut Pieces { left: vec![b"abc".to_vec()], fails: true }, Options::default());

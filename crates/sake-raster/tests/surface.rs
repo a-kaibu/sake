@@ -473,4 +473,16 @@ mod surface {
             }
         }
     }
+
+    #[test]
+    fn pixels_beyond_the_right_edge_are_the_next_row() {
+        // 幅 3 の 16 ビットの面は一行 8 バイト (1 画素ぶんの余白がある)。右の端の先は、余白と次の行へ続く。
+        let Some(plane) = Plane::surface(3, 2, Format::Rgb565) else { panic!("面を作れる") };
+        let mut bytes = vec![0; 16];
+        assert_eq!(plane.put_beyond_right(&mut bytes, [4, 0], 0x1234), Some(()));
+        assert_eq!(plane.get(&bytes, 0, 1), Some(0x1234));
+        assert_eq!(plane.beyond_right(&bytes, [4, 0]), Some(0x1234));
+        assert_eq!(plane.beyond_right(&bytes, [8, 0]), None);
+        assert_eq!(plane.put_beyond_right(&mut bytes, [8, 0], 1), None);
+    }
 }

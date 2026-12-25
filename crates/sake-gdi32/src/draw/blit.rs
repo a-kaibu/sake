@@ -4,7 +4,7 @@ use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp}
 use sake::win::division::floor_div;
 
 use crate::cases::Gdi32Case;
-use sake_raster::gdi::gradient::{self, Corner, Shade};
+use sake_raster::gdi::gradient::{self, Corner, Ink, Ramp, Shade, Span};
 use crate::mapping::Shift;
 use crate::surface::Region;
 use super::pixel::{Mix, Placing, mix_of};
@@ -337,31 +337,16 @@ impl Vertex {
     }
 }
 
-/// 始めの色 `from` から終わりの色 `to` までの長さ `span` の、`at` 番目の画素の色 (8 ビット)。
-///
-/// # 契約
-/// - 後: `from + floor((to - from) * at / span)` の上の 8 ビット。`at` が 0 なら始めの色で、`at < span` なら二つの色の間 @kani(gdi_gradient_channel) @test(sake::guests gdigrad::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (0 の長さは始めの色)
-pub(super) fn ramp(from: u16, to: u16, at: i64, span: i64) -> u8 {
-    let step = i64::from(to).wrapping_sub(i64::from(from)).wrapping_mul(at);
-    let moved = if span <= 0 { 0 } else { floor_div(step, span) };
-    let value = i64::from(from).wrapping_add(moved).clamp(0, 0xFFFF);
-    let [_, high, ..] = value.to_le_bytes();
-    high
-}
-
 /// GradientFill と GdiGradientFill: 矩形と三角形のグラデーション。
 ///
-/// 実機で測った規則 (guest/gdigrad.golden、guest/msimg.golden、guest/gradtri.golden):
+/// 実機で測った規則 (guest/gdigrad.golden、guest/msimg.golden、guest/gradtri.golden、guest/gradrect.golden):
 /// - 矩形は頂点の番号の組で、頂点の論理の座標が左上を含み右下を含まない矩形を決める。縦 (RECT_V) なら色は y だけで変わる。
 /// - 矩形の番号が頂点の数と等しい要素は何も描かず、超える要素があれば全体が何も描かずに FALSE。三角形は等しい番号でも FALSE。
-/// - 三角形の色は [`gradient`] の規則。
+/// - 色の歩みは [`gradient`]、16 ビットの面の並びは [`Ink`] の規則。
 ///
 /// # 契約
-/// - 拒む: DC でないハンドル、読めない頂点か要素、32 ビットの色でない面なら `End`
-/// - 後: NULL の DC・頂点・要素、0 の数、知らない形は ERROR_INVALID_PARAMETER で FALSE。番号が頂点の数を超える (三角形は以上の) 要素があるか、座標が ±2^27 の外なら最後のエラーを変えずに FALSE。他は clip の中を塗る。矩形は TRUE、三角形は最後に掛かった三角形に面積があれば TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdigrad::the_default_host_matches_windows) @test(sake::guests gradtri::the_default_host_matches_windows)
+/// - 拒む: DC でないハンドル、読めない頂点か要素、番号の色の面か白黒のビットマップなら `End`
+/// - 後: NULL の DC・頂点・要素、0 の数、知らない形は ERROR_INVALID_PARAMETER で FALSE。番号が頂点の数を超える (三角形は以上の) 要素があるか、座標が ±2^27 の外なら最後のエラーを変えずに FALSE。他は clip の中を塗る。矩形は TRUE、三角形は最後に掛かった三角形に面積があれば TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdigrad::the_default_host_matches_windows) @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点を読むために借りるか、前の図形を書いた後で止まる
 ///
@@ -387,44 +372,77 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
     let Some(extent) = gradient::extent(&corners, indices.iter().copied()) else { return Ok(Reply::Return(FALSE)) };
     let clipped = target.clip.intersect(extent);
     let Some(bounds) = clipped.bounds() else { return Ok(Reply::Return(TRUE)) };
-    if target.pixels.layout().depth() != Depth::Rgb32 || matches!(target.pixels, Pixels::Device { format: Format::Mono, .. }) {
-        return Err(unsupported(api, Gdi32Case::SurfaceNot32));
-    }
+    let ink = ink_of(&target.pixels).ok_or(unsupported(api, Gdi32Case::GradientOnPalette))?;
     if mode.0 == TRIANGLES {
         let mesh: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
         let (shades, drawn) = gradient::triangles(corners, &mesh, extent, bounds);
         for shade in &shades {
-            gradient_triangle(ctx, &target, &clipped, shade)?;
+            gradient_triangle(ctx, &target, &clipped, ink, shade)?;
         }
         return Ok(Reply::Return(if drawn { TRUE } else { FALSE }));
     }
     for &[first, second] in indices.as_chunks::<2>().0 {
         let (Some(first), Some(second)) = (corners.get(host_len(first)).copied(), corners.get(host_len(second)).copied()) else { continue };
-        gradient_rect(ctx, &target, &clipped, [first, second], mode.0 == RECT_V)?;
+        gradient_rect(ctx, &target, &clipped, ink, &gradient::rectangle([first, second], mode.0 == RECT_V))?;
     }
     Ok(Reply::Return(TRUE))
 }
 
-/// 三角形の区間の clip の中の画素を塗る。
+/// グラデーションを塗れる面の画素の形式。番号の色の面と白黒のビットマップは `None`。
 ///
 /// # 契約
-/// - 前: `target` は 32 ビットの色の面
+/// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: どの面でも (形式を引くだけ)
+const fn ink_of(pixels: &Pixels) -> Option<Ink> {
+    if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
+        return None;
+    }
+    match pixels.layout().depth() {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => None,
+        Depth::Rgb555 => Some(Ink::Rgb555),
+        Depth::Rgb565 => Some(Ink::Rgb565),
+        Depth::Rgb24 => Some(Ink::Bgr24),
+        Depth::Rgb32 => Some(Ink::Bgra32),
+    }
+}
+
+/// 一行の区間の `part` の中の画素を塗る。
+///
+/// # 契約
 /// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: `clip` の中の区間の画素を [`gradient::Span::at`] の色にする @test(sake::guests gradtri::the_default_host_matches_windows)
+/// - 後: `part` の中の区間の画素を [`gradient::Span::at`] の色にする @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書けない帯の前の画素を書いた後で止まる
+///
+/// 篩型で絞らない: 区間はどの値でも (`part` の外は塗らない)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Ink, i64, &Span) -> Result<(), End>)]
+fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Ink, y: i64, span: &Span) -> Result<(), End> {
+    let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
+    if row.left >= row.right {
+        return Ok(());
+    }
+    paint(ctx, &target.pixels, row, |x, y, _| Ok(ink.encode(span.at(i64::from(x)), i64::from(x), i64::from(y))))
+}
+
+/// 三角形の clip の中の画素を塗る。
+///
+/// # 契約
+/// - 前: `ink` は `target` の面の形式
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: `clip` の中の区間の画素を塗る @test(sake::guests gradtri::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
 ///
 /// 篩型で絞らない: 三角形はどの値でも (面の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, &Shade) -> Result<(), End>)]
-fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, shade: &Shade) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Ink, &Shade) -> Result<(), End>)]
+fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Ink, shade: &Shade) -> Result<(), End> {
     let (top, bottom) = shade.rows();
     for part in clip.areas() {
         for y in top.max(part.top)..bottom.min(part.bottom) {
             let Some(span) = shade.span(y) else { continue };
-            let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
-            if row.left < row.right {
-                paint(ctx, &target.pixels, row, |x, _, _| Ok(span.at(i64::from(x))))?;
-            }
+            gradient_span(ctx, target, *part, ink, y, &span)?;
         }
     }
     Ok(())
@@ -435,32 +453,22 @@ const RECT_V: u32 = 1;
 /// GRADIENT_FILL_TRIANGLE。
 const TRIANGLES: u32 = 2;
 
-/// 二つの頂点の矩形を、横か縦 (`vertical`) のグラデーションで塗る。
+/// 矩形の clip の中の画素を塗る。
 ///
 /// # 契約
-/// - 前: `target` は 32 ビットの色の面
+/// - 前: `ink` は `target` の面の形式
 /// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: clip の中の画素を、座標の小さい方の頂点から大きい方の頂点への [`ramp`] の色にする @test(sake::guests msimg::the_default_host_matches_windows)
+/// - 後: `clip` の中の画素を [`Ramp::span`] の色にする @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
+/// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
 ///
-/// 篩型で絞らない: 頂点はどの値でも (面の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, [Corner; 2], bool) -> Result<(), End>)]
-fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, [first, second]: [Corner; 2], vertical: bool) -> Result<(), End> {
-    let [(x0, y0), (x1, y1)] = [first, second].map(|corner| (i64::from(corner.x), i64::from(corner.y)));
-    let area = Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) };
-    let (start, span, reversed) = if vertical { (area.top, area.bottom.wrapping_sub(area.top), y0 > y1) } else { (area.left, area.right.wrapping_sub(area.left), x0 > x1) };
-    let (from, to) = if reversed { (second.color, first.color) } else { (first.color, second.color) };
-    let clipped = clip.intersect(area);
-    for part in clipped.areas() {
-        paint(ctx, &target.pixels, *part, |x, y, _| {
-            let at = i64::from(if vertical { y } else { x }).wrapping_sub(start);
-            let mut out = [0u8; 4];
-            for (slot, (from, to)) in out.iter_mut().zip(from.iter().zip(to.iter())) {
-                *slot = ramp(*from, *to, at, span);
-            }
-            Ok(u32::from_le_bytes(out))
-        })?;
+/// 篩型で絞らない: 矩形はどの値でも (面の外は塗らない)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Ink, &Ramp) -> Result<(), End>)]
+fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Ink, ramp: &Ramp) -> Result<(), End> {
+    for part in clip.intersect(ramp.area()).areas() {
+        for y in part.top..part.bottom {
+            gradient_span(ctx, target, *part, ink, y, &ramp.span(y))?;
+        }
     }
     Ok(())
 }

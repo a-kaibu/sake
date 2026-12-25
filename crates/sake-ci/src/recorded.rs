@@ -78,12 +78,22 @@ fn averages_wide_channels(case: &str) -> bool {
     })
 }
 
+/// Direct3D 7 のソフトウェアの装置 (RGB と MMX) のほかを作る。
+fn beyond_software_7(case: &str) -> bool {
+    let mut devices = case.lines().filter_map(|line| line.strip_prefix("d3ddev ")?.split_whitespace().next()).peekable();
+    devices.peek().is_none() || !devices.all(|device| ["rgb", "mmx"].contains(&device)) || !case.lines().any(|line| line == "d3d 7")
+}
+
+const fn software_7(name: &'static str, count: usize) -> Suite {
+    Suite { name, modules: &["d3d7"], named: every, beyond: beyond_software_7, count }
+}
+
 const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&str) -> bool, count: usize) -> Suite {
     Suite { name, modules, named, beyond: none, count }
 }
 
 /// 照らすスイート。
-pub const SUITES: [Suite; 19] = [
+pub const SUITES: [Suite; 29] = [
     suite("pixel", &["gdi"], pixel, 48),
     suite("lines", &["gdi", "gdiline"], lines, 689),
     Suite { name: "xform", modules: &["gdi", "gdiline", "gdixform"], named: every, beyond: pens_through_a_mapping, count: 611 },
@@ -97,6 +107,17 @@ pub const SUITES: [Suite; 19] = [
     suite("ddlock", &["ddraw"], every, 101),
     suite("ddflip", &["ddraw"], every, 68),
     suite("dd8", &["ddraw"], every, 67),
+    // Direct3D 7 の三角形・線・点・辺・陰影・深度・はみ出し。
+    software_7("d3d7", 193),
+    software_7("d3d7dev", 160),
+    software_7("d3d7edge", 52),
+    software_7("d3d7rast", 105),
+    software_7("d3d7rowspill", 14),
+    software_7("d3d7shade", 46),
+    software_7("d3d7spill0", 1),
+    software_7("d3d7spill1", 1),
+    software_7("d3d7spill2", 1),
+    software_7("d3d7wide", 257),
     suite("d3d8draw", &["gdi", "d3d9", "d3d9draw", "d3d8draw"], every, 2257),
     suite("opengl", &["gdi", "opengl"], opengl, 1146),
     suite("wic", &["gdi", "wic"], every, 864),
@@ -205,6 +226,13 @@ mod tests {
         assert_eq!(named("path", ["widen-0", "ellipsebig-3", "arcfix-7-1"]), [true, true, true]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));
         assert!(!averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 cubic\nwbits gray8 1\nwscale 3 4 fant\n"));
+    }
+
+    #[test]
+    fn only_software_devices_of_version_7_are_compared() {
+        let case = |version: u32, devices: &str| beyond_software_7(&format!("case a\nd3d {version}\n{devices}d3ddump\n"));
+        assert!(!case(7, "d3ddev rgb 32 2 1\n") && !case(7, "d3ddev mmx 32 2 1\n"));
+        assert!(case(7, "d3ddev hal 32 2 1\n") && case(3, "d3ddev rgb 32 2 1\n") && case(7, "d3ddev rgb 32 2 1\nd3ddev tnl\n") && case(7, ""));
     }
 
     #[test]

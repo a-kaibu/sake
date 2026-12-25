@@ -1,11 +1,12 @@
-//! RegOpenKeyA の空の名前で書くハンドル (`empty_name_handle`) と RegEnumValueA の答え (`value_listing`) の性質。
+//! RegOpenKeyA の空の名前で書くハンドル (`empty_name_handle`) と 列挙の名前の入れ物 (`name_room`) の性質。
 //! Windows 実機との照合は guest/regopen.c の縦断試験。
 
-use super::answers::{Delivery, Listing, View, delivery, empty_name_handle, value_listing, view_of};
+use super::answers::{Delivery, Room, Slot, View, delivery, empty_name_handle, name_room, value_slot, view_of};
+use sake::win::kernel32::folders::Chars;
 use super::names::{Spelling, segment};
 use sake::win::handles::key::KeyRights;
 
-/// 空の名前は予め決まったキーだけがそのハンドルを返し、値の無いキーの列挙は 終わり。
+/// 空の名前は予め決まったキーだけがそのハンドルを返し、名前の入れ物は 0 まで入るときだけ成功する。
 #[kani::proof]
 #[kani::unwind(1)]
 fn registry_open_answers() {
@@ -21,13 +22,13 @@ fn registry_open_answers() {
         Some(View::Both) => assert!(access & 0x300 == 0x300 && matches!(key, 0x8000_0001 | 0x8000_0002)),
         None => assert!(access & 0x300 != 0 && !matches!(key, 0x8000_0001 | 0x8000_0002)),
     }
-    let values: u32 = kani::any();
-    let index: u32 = kani::any();
-    let ordered: bool = kani::any();
-    match value_listing(values, index, ordered) {
-        Listing::End => assert!(values == 0 || (ordered && index >= values)),
-        Listing::Unordered => assert!(values > 0 && !ordered),
-        Listing::Value => assert!(ordered && index < values),
+    let room: u32 = kani::any();
+    let length: u32 = kani::any();
+    let chars = if kani::any() { Chars::Ansi } else { Chars::Wide };
+    match name_room(chars, room, length) {
+        Room::Fits => assert!(room > length),
+        Room::Cut => assert!(chars == Chars::Ansi && room == length && room > 0),
+        Room::Short => assert!(room <= length),
     }
 }
 
@@ -35,6 +36,15 @@ fn registry_open_answers() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn registry_query_delivery() {
+    let named: bool = kani::any();
+    let room: u32 = kani::any();
+    let held: u32 = kani::any();
+    let wanted: u32 = kani::any();
+    match value_slot(named, room, held, wanted) {
+        Slot::More => assert!(!named || (room != 0 && held < wanted)),
+        Slot::Sizes => assert!(named && room == 0),
+        Slot::Contents => assert!(named && room != 0 && held >= wanted),
+    }
     let size: u32 = kani::any();
     let data: u32 = kani::any();
     let capacity: u32 = kani::any();

@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -375,6 +375,150 @@ static void broken(void) {
     number("signal", status & 0x7F);
 }
 
+static void pause_for(long milliseconds) {
+    long time[2] = {milliseconds / 1000, milliseconds % 1000 * 1000000};
+    call3(CALL_NANOSLEEP, (word)time, 0, 0);
+}
+
+// 記述子が読めるようになるのを `milliseconds` まで待つ。答えは起きた記述子の数。
+static sword readable(int fd, long milliseconds) {
+    struct {
+        int fd;
+        short events, returned;
+    } watched = {fd, 1, 0};
+#ifdef __aarch64__
+    long time[2] = {milliseconds / 1000, milliseconds % 1000 * 1000000};
+    return call5(CALL_PPOLL, (word)&watched, 1, (word)time, 0, 8);
+#else
+    return call3(CALL_POLL, (word)&watched, 1, (word)milliseconds);
+#endif
+}
+
+// 眠っている間に他のプロセスが進み、早く起きるものから書く。
+static void sleepers(void) {
+    sword slow = fork_process();
+    if (slow == 0) {
+        pause_for(300);
+        text("slow\n");
+        leave(1);
+    }
+    sword quick = fork_process();
+    if (quick == 0) {
+        pause_for(100);
+        text("quick\n");
+        leave(2);
+    }
+    reap(slow);
+    reap(quick);
+}
+
+// 時間つきの poll は、他のプロセスが書けば時間の前に終わり、書かなければ時間で終わる。
+static void timed(void) {
+    int ends[2] = {-1, -1};
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        pause_for(100);
+        call3(SYS_write, (word)ends[1], (word)"x", 1);
+        pause_for(400);
+        leave(0);
+    }
+    number("early", readable(ends[0], 20));
+    number("written", readable(ends[0], 5000));
+    char byte;
+    call3(SYS_read, (word)ends[0], (word)&byte, 1);
+    number("silent", readable(ends[0], 20));
+    reap(pid);
+}
+
+// 子が標準入力を終わりまで読み、親は待つ。
+static void fed(void) {
+    sword pid = fork_process();
+    if (pid == 0) {
+        number("arrived", readable(0, 5000));
+        drain(0);
+        leave(0);
+    }
+    reap(pid);
+}
+
+// 装置の読み書きの答えを書く。
+static void device(const char *path, int flags) {
+    static u8 room[8192];
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word)path, (word)flags, 0);
+    text(path);
+    text("\n");
+    number("open", fd >= 0 ? 1 : fd);
+    if (fd < 0) return;
+    for (word i = 0; i < sizeof room; i++) room[i] = 3;
+    sword got = call3(SYS_read, (word)fd, (word)room, sizeof room);
+    number("read", got);
+    // 読んだ所が、元のままか、0 か (乱数はどちらでもない)。
+    int kept = 1, zeros = 1;
+    for (word i = 0; i < sizeof room; i++) kept &= room[i] == 3, zeros &= room[i] == 0;
+    number("kept", kept);
+    number("zeros", zeros);
+    number("write", call3(SYS_write, (word)fd, (word)room, 100));
+    number("bad write", call3(SYS_write, (word)fd, 16, 10));
+    number("bad read", call3(SYS_read, (word)fd, 16, 10));
+    number("empty write", call3(SYS_write, (word)fd, (word)room, 0));
+    number("seek", call3(CALL_LSEEK, (word)fd, 1000, 0));
+    number("here", call3(CALL_LSEEK, (word)fd, 0, 1));
+    number("pread", call5(CALL_PREAD, (word)fd, (word)room, 10, 5000, 0));
+    number("pwrite", call5(CALL_PWRITE, (word)fd, (word)room, 10, 5000, 0));
+    number("truncate", call3(CALL_FTRUNCATE, (word)fd, 0, 0));
+    number("tty", call3(SYS_ioctl, (word)fd, 0x5401, (word)room));
+    number("ready", readable(fd, 0));
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    number("send from", call4(CALL_SENDFILE, (word)ends[1], (word)fd, 0, 100));
+    number("after send", call3(CALL_LSEEK, (word)fd, 0, 1));
+    call3(SYS_write, (word)ends[1], (word)"abc", 3);
+    int from = (int)call4(CALL_OPENAT, (word)-100, (word)"/proc/self/exe", 0, 0);
+    number("send to", call4(CALL_SENDFILE, (word)fd, (word)from, 0, 100));
+    call3(CALL_CLOSE, (word)from, 0, 0);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    volatile u8 *mapped = (u8 *)map(0, PAGE, 3, 2, (word)fd);
+    number("mapped", (word)mapped > (word)-4096 ? (sword)mapped : mapped[0]);
+    struct {
+        u64 words[16];
+    } status;
+    number("stat", call3(CALL_FSTAT, (word)fd, (word)&status, 0));
+    const u32 *half = (const u32 *)&status;
+#ifdef __aarch64__
+    number("mode", half[4]);
+    number("links", half[5]);
+    number("number", (sword)status.words[4]);
+    number("size", (sword)status.words[6]);
+#else
+    number("mode", half[4]);
+    number("links", half[5]);
+    number("number", half[8]);
+    number("size", half[11]);
+#endif
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+static void devices(void) {
+    static const char *const paths[] = {"/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom"};
+    for (int i = 0; i < 5; i++) device(paths[i], 2);
+    int null = (int)call4(CALL_OPENAT, (word)-100, (word)"/dev/null", 0, 0);
+    number("read only write", call3(SYS_write, (word)null, (word)"x", 1));
+    number("read only shared", (sword)map(0, PAGE, 3, 1, (word)null));
+    number("write only read", call3(SYS_read, (word)call4(CALL_OPENAT, (word)-100, (word)"/dev/zero", 1, 0), (word)"x", 1));
+    // 子が親と共有する 0 の対応づけ。
+    int zero = (int)call4(CALL_OPENAT, (word)-100, (word)"/dev/zero", 2, 0);
+    volatile u8 *shared = (u8 *)map(0, PAGE, 3, 1, (word)zero);
+    sword pid = fork_process();
+    if (pid == 0) {
+        shared[0] = 9;
+        leave(0);
+    }
+    reap(pid);
+    number("shared", shared[0]);
+}
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -394,6 +538,10 @@ int start(word *stack) {
     else if (same(scene, "held")) held();
     else if (same(scene, "piped")) piped();
     else if (same(scene, "broken")) broken();
+    else if (same(scene, "sleepers")) sleepers();
+    else if (same(scene, "timed")) timed();
+    else if (same(scene, "fed")) fed();
+    else if (same(scene, "devices")) devices();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

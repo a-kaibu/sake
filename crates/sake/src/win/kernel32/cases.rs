@@ -122,6 +122,7 @@ cases! {
         NameOver260Bytes = "260 バイトを超える名前",
         NameOver260Chars = "260 文字を超える名前",
         NameOver32767Chars = "32767 文字を超える名前",
+        ValueNotAnsi = "ANSI にできない名前か値",
         NameOverMaxPath = "MAX_PATH を超える名前",
         ObjectNameTooLong = "UNICODE_STRING に入らない (32767 単位以上の) オブジェクトの名前",
         NameTooLong = "長すぎる名前",
