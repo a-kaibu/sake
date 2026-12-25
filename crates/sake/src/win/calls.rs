@@ -480,13 +480,30 @@ impl Windows {
         Ok(())
     }
 
-    /// ホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れと、開いたままの HTML の部品を閉じる。終わり方に
-    /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
+    /// 全てのプロセスの、ホストの資源を返す ([`Windows::release_host`])。終わり方に依らず、実行を終えるときに必ず通る
+    /// ([`crate::run`] の `stop`)。休んでいるプロセスは一度ずつ動いているものと入れ替えて返す。二度目は何もしない。
     ///
     /// # 契約
-    /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
+    /// - 後: どのプロセスの開いたファイルも全て閉じ、閉じていない音の流れと HTML の部品を閉じる知らせを出す。動いているプロセスは元のまま @test(a_step_limit_anywhere_returns_every_host_file) @test(sake::reclaim a_child_process_left_running_returns_its_files)
     /// - 変える: env, self
-    pub fn release_host(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
+    pub(crate) fn release_hosts(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
+        self.release_host(loans, env);
+        let mut resting = std::mem::take(&mut self.procs.parked);
+        for parked in resting.values_mut() {
+            self.exchange(parked);
+            self.release_host(loans, env);
+            self.exchange(parked);
+        }
+        self.procs.parked = resting;
+    }
+
+    /// 動いているプロセスのホストの資源を返す: 開いたファイルを全て閉じ、閉じていない音の流れと、開いたままの HTML の部品を閉じる。
+    /// 二度目は何もしない。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスの開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
+    /// - 変える: env, self
+    fn release_host(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
         self.pages_closed(env);
         for release in self.core.leaves.hooks().filter_map(|hooks| hooks.release_host) {
