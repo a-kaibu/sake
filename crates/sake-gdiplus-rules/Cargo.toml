@@ -16,6 +16,9 @@ sake-raster.workspace = true
 sake-save.workspace = true
 sake-vector.workspace = true
 
+[build-dependencies]
+sake-tablegen.workspace = true
+
 [dev-dependencies]
 proptest.workspace = true
 

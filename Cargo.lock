@@ -579,6 +579,7 @@ dependencies = [
  "sake-cpu",
  "sake-crt",
  "sake-dst",
+ "sake-float",
  "sake-font",
  "sake-gdi32",
  "sake-guestmem",
@@ -622,10 +623,19 @@ dependencies = [
  "md-5",
  "proptest",
  "sake",
+ "sake-advapi32-core",
  "sake-cpu",
  "sake-save",
  "sha1",
  "sha2",
+]
+
+[[package]]
+name = "sake-advapi32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]
@@ -795,7 +805,21 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-d3d12-core",
+ "sake-d3dx9-core",
+ "sake-float",
  "sake-hlsl",
+ "sake-save",
+ "sake-shader",
+]
+
+[[package]]
+name = "sake-d3d12-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
  "sake-save",
  "sake-shader",
 ]
@@ -828,6 +852,17 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+]
+
+[[package]]
+name = "sake-d3dx9-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-cpu",
+ "sake-float",
+ "sake-mem",
 ]
 
 [[package]]
@@ -967,6 +1002,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-float"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-font"
 version = "0.1.0"
 dependencies = [
@@ -987,12 +1031,22 @@ dependencies = [
  "proptest",
  "sake",
  "sake-font",
+ "sake-gdi32-core",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
  "sake-win16",
+]
+
+[[package]]
+name = "sake-gdi32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
 ]
 
 [[package]]
@@ -1024,6 +1078,7 @@ dependencies = [
  "sake-num",
  "sake-raster",
  "sake-save",
+ "sake-tablegen",
  "sake-vector",
 ]
 
@@ -1160,6 +1215,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
  "sake-save",
 ]
 
@@ -1252,6 +1308,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-float",
  "sake-gdi32",
  "sake-save",
  "sake-xaudio2-core",
@@ -1312,6 +1369,14 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+]
+
+[[package]]
+name = "sake-net-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]
@@ -1454,8 +1519,20 @@ dependencies = [
  "kome",
  "sake",
  "sake-mpeg1",
+ "sake-quartz-core",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-quartz-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-mpeg1",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -1508,6 +1585,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-net-core",
  "sake-num",
  "sake-save",
  "sake-shell32-core",
@@ -1561,6 +1639,7 @@ dependencies = [
 name = "sake-shlwapi-core"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
 ]
 
@@ -1777,6 +1856,17 @@ dependencies = [
  "sake-num",
  "sake-save",
  "sake-tablegen",
+ "sake-windowscodecs-core",
+]
+
+[[package]]
+name = "sake-windowscodecs-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-image",
+ "sake-save",
 ]
 
 [[package]]

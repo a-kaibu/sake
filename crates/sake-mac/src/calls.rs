@@ -1,19 +1,21 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
-use sake_core::host::{Clock, Console, Stream, WallClock};
+use sake_core::host::{Clock, Console, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Time, Times, Touch, Whence};
+use sake_files::{Failure, Files, Path, Refusal, Kind, Replace, Shown, Time, Times, Touch, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
 use sake_process::input::{Arrival, Input, Span};
 use sake_x64::{Cpu, Reg};
 
 use crate::end::{Case, End, Unsupported, state};
+use crate::flags;
 use crate::mman::{self, ProcessMemory, Request, room};
 use crate::stat;
+use crate::transfer::{self, Sink, Unwritable};
 
 /// BSD のシステムコールの種類。
 const BSD: u32 = 2 << 24;
@@ -48,20 +50,6 @@ pub const INPUT: u32 = 0;
 pub const OUTPUT: u32 = 1;
 /// 標準エラー出力の番号。
 pub const ERROR: u32 = 2;
-
-/// 開き方の旗と、記述子に残る状態。
-const STATUS: [(u32, Status); 5] = [(4, Status::NONBLOCK), (8, Status::APPEND), (0x40, Status::ASYNC), (0x80, Status::SYNC), (0x40_0000, Status::DATA_SYNC)];
-const NOFOLLOW: u32 = 0x100;
-const CREATE: u32 = 0x200;
-const TRUNCATE: u32 = 0x400;
-const EXCLUSIVE: u32 = 0x800;
-const DIRECTORY: u32 = 0x10_0000;
-const SYMLINK: u32 = 0x20_0000;
-const CLOSE_ON_EXEC: u32 = 0x100_0000;
-/// 意味を確かめた旗の全て。
-const OPEN: [u32; 13] = [3, 4, 8, 0x40, 0x80, 0x40_0000, NOFOLLOW, CREATE, TRUNCATE, EXCLUSIVE, DIRECTORY, SYMLINK, CLOSE_ON_EXEC];
-/// 書いたことのある記述子に、カーネルが付ける旗 (FWASWRITTEN)。
-const WRITTEN: u32 = 0x1_0000;
 
 /// 失敗の errno。
 ///
@@ -143,6 +131,16 @@ impl From<Refusal> for Stop {
     }
 }
 
+impl From<Unwritable> for Stop {
+    fn from(unwritable: Unwritable) -> Stop {
+        match unwritable {
+            Unwritable::BadDescriptor => Refusal::BadDescriptor.into(),
+            Unwritable::BadAddress => Stop::Errno(BAD_ADDRESS),
+            Unwritable::Unmeasured => Stop::Unmeasured(Case::Address),
+        }
+    }
+}
+
 impl From<Abort> for Stop {
     fn from(abort: Abort) -> Stop {
         Stop::End(End::from(abort))
@@ -176,49 +174,6 @@ const fn int(value: u64) -> i32 {
 const fn mode(value: u64) -> u16 {
     let [a, b, ..] = value.to_le_bytes();
     u16::from_le_bytes([a, b])
-}
-
-/// 旗の中の、記述子に残る状態。
-///
-/// # 契約
-/// - 後: `flags` に立っている状態の全て @test(every_call_answers_as_macos_did)
-///
-/// 篩型で絞らない: 旗はどの値でも (知らないビットは読まない)
-fn status(flags: u32) -> Status {
-    Status::from_bits(flags, &STATUS)
-}
-
-/// `open` の旗と権限から、開き方。
-///
-/// # 契約
-/// - 拒む: 向きが 3 なら EINVAL、意味を確かめていない旗があれば止める
-/// - 後: 開き方 @test(every_call_answers_as_macos_did)
-///
-/// 篩型で絞らない: 旗と権限はどの値でも (知らなければ拒む)
-fn opening(flags: u32, mode: u16) -> Result<Open, Stop> {
-    let access = match flags & 3 {
-        0 => Access::Read,
-        1 => Access::Write,
-        2 => Access::ReadWrite,
-        _ => return Err(Refusal::Invalid.into()),
-    };
-    if OPEN.iter().fold(flags, |rest, known| rest & !known) != 0 {
-        return Err(Stop::Unmeasured(Case::Flags));
-    }
-    let has = |bit: u32| flags & bit != 0;
-    let create = match (has(CREATE), has(EXCLUSIVE)) {
-        (false, _) => Create::No,
-        (true, false) => Create::Missing(mode),
-        (true, true) => Create::New(mode),
-    };
-    let link = if has(NOFOLLOW) {
-        LastLink::Refuse
-    } else if has(SYMLINK) {
-        LastLink::Open
-    } else {
-        LastLink::Follow
-    };
-    Ok(Open { access, status: status(flags), create, link, truncate: has(TRUNCATE), directory: has(DIRECTORY), largest: None, close_on_exec: has(CLOSE_ON_EXEC), kept: 0 })
 }
 
 /// 符号のある答え。
@@ -329,7 +284,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             3 => self.read(int(a), b, c, None),
             4 => self.write(int(a), b, c, None),
             5 => {
-                let how = opening(low32(b), mode(c))?;
+                let how = flags::opening(low32(b), mode(c)).map_err(|refused| match refused {
+                    flags::Refused::Direction => Stop::from(Refusal::Invalid),
+                    flags::Refused::Unmeasured => Stop::Unmeasured(Case::Flags),
+                })?;
                 let path = self.text(a)?;
                 Ok(signed(self.files.open(Path::here(&path), how)?.into()))
             }
@@ -634,17 +592,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (書けない記述子は、番地より先に断る)
         let data = if writes { self.take(at, size)? } else { Vec::new() };
         let cut = writes && data.len() < size;
-        if outside.is_some() && !writes {
-            return Err(Refusal::BadDescriptor.into());
-        }
-        if cut && offset.is_none() {
-            return Err(if outside.is_some() { Stop::Errno(BAD_ADDRESS) } else { Stop::Unmeasured(Case::Address) });
-        }
-        match (outside, offset) {
-            (Some(ERROR), _) => self.host.write(Stream::Err, &data).map_err(End::Host)?,
-            (Some(_), _) => self.host.write(Stream::Out, &data).map_err(End::Host)?,
-            (None, None) => self.files.write(fd, &data)?,
-            (None, Some(offset)) => self.files.write_at(fd, &data, offset)?,
+        match transfer::sink(outside, offset, writes, cut)? {
+            Sink::Host(stream) => self.host.write(stream, &data).map_err(End::Host)?,
+            Sink::Here => self.files.write(fd, &data)?,
+            Sink::At(offset) => self.files.write_at(fd, &data, offset)?,
         }
         if cut {
             return Err(Stop::Errno(BAD_ADDRESS));
@@ -655,14 +606,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// 位置を動かす (`lseek`)。
     #[flux_rs::spec(fn(&mut Self, i32, i64, i32) -> Result<(u64, u64), Stop>)]
     fn seek(&mut self, fd: i32, offset: i64, whence: i32) -> Answer {
-        let whence = match whence {
-            0 => Whence::Start,
-            1 => Whence::Current,
-            2 => Whence::End,
-            3 => Whence::Hole,
-            4 => Whence::Data,
+        let Some(whence) = transfer::whence(whence) else {
             // (位置 0 だけ進めるのは、位置を変えない)
-            _ => return self.files.seek(fd, 0, Whence::Current).map_or_else(|failure| Err(failure.into()), |_| Err(Refusal::Invalid.into())),
+            return self.files.seek(fd, 0, Whence::Current).map_or_else(|failure| Err(failure.into()), |_| Err(Refusal::Invalid.into()));
         };
         Ok(signed(self.files.seek(fd, offset, whence)?))
     }
@@ -674,25 +620,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             0 | 67 => Ok(signed(self.files.duplicate(fd, int(value), command == 67)?.into())),
             1 => Ok((self.files.closes_on_exec(fd)?.into(), 0)),
             2 => Ok(self.files.set_close_on_exec(fd, value & 1 != 0).map(|()| DONE)?),
-            3 => {
-                let opened = self.files.opened(fd)?;
-                let mut flags = match opened.access {
-                    Access::Read => 0,
-                    Access::Write => 1,
-                    Access::ReadWrite => 2,
-                };
-                for (bit, one) in STATUS {
-                    if opened.status.has(one) {
-                        flags |= bit;
-                    }
-                }
-                if opened.written {
-                    flags |= WRITTEN;
-                }
-                Ok((flags.into(), 0))
-            }
-            // (カーネルは、変えられる旗を取り出す前に 1 を足す)
-            4 => Ok(self.files.set_status(fd, status(low32(value).wrapping_add(1))).map(|()| DONE)?),
+            3 => Ok((flags::shown(self.files.opened(fd)?).into(), 0)),
+            4 => Ok(self.files.set_status(fd, flags::set(value)).map(|()| DONE)?),
             _ => match self.files.stat_open(fd)? {
                 Shown::Node(_) if command > COMMANDS => Err(Stop::Errno(NOT_TERMINAL)),
                 Shown::Pipe { .. } if command > COMMANDS => Err(Refusal::BadDescriptor.into()),

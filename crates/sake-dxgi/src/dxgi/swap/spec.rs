@@ -3,37 +3,18 @@
 //! 実機 (guest/dxgilegacy.golden・d3d11swap.golden): 古い形の DXGI_SWAP_CHAIN_DESC は DXGI_SWAP_CHAIN_DESC1 と全画面の説明に
 //! 言い換えて持ち、GetDesc1 の透けの扱いは DXGI_ALPHA_MODE_IGNORE になる。裏の面の結び先は使い道の語で決まる。
 
-use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET, BIND_UNORDERED};
+use sake_d3d11_core::describe::{USE_SHADER, USE_SHARED, USE_TARGET, USE_UNORDERED};
 
 use super::{Flaw, MOST_BUFFERS, order};
 use crate::dxgi::cases::DxgiCase;
 use crate::dxgi::{E_INVALIDARG, INVALID_CALL};
 
-/// DXGI_USAGE_SHADER_INPUT。
-pub(crate) const USE_SHADER: u32 = 0x10;
-/// DXGI_USAGE_RENDER_TARGET_OUTPUT。
-pub(crate) const USE_TARGET: u32 = 0x20;
-/// DXGI_USAGE_SHARED。
-pub(crate) const USE_SHARED: u32 = 0x80;
-/// DXGI_USAGE_UNORDERED_ACCESS。
-pub(crate) const USE_UNORDERED: u32 = 0x400;
 /// DXGI_ALPHA_MODE_UNSPECIFIED (CreateSwapChainForHwnd の説明の値)。
 pub(crate) const ALPHA_UNSPECIFIED: u32 = 0;
 /// DXGI_ALPHA_MODE_IGNORE (古い形の説明の鎖の値)。
 pub(crate) const ALPHA_IGNORE: u32 = 3;
 /// DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH。
 pub(crate) const MODE_SWITCH: u32 = 2;
-
-/// 使い道の語で決まる、D3D11_BIND_FLAG。共有の印は結び先を足さない。
-///
-/// # 契約
-/// - 後: シェーダの入力・描く先・順番の無いアクセスの結び先の和 @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-pub(crate) const fn usage_bind(usage: u32) -> u32 {
-    let shader = if usage & USE_SHADER == 0 { 0 } else { BIND_SHADER };
-    let target = if usage & USE_TARGET == 0 { 0 } else { BIND_TARGET };
-    let unordered = if usage & USE_UNORDERED == 0 { 0 } else { BIND_UNORDERED };
-    shader | target | unordered
-}
 
 /// 古い形の説明の鎖。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

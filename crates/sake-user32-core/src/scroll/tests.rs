@@ -2,7 +2,7 @@
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{How, Memory, Range, Ranges, Scroll, Side, Trail, WS_HSCROLL, WS_VSCROLL};
+use super::{Arrows, How, Memory, Range, Ranges, Scroll, Side, Trail, Wanted, WS_HSCROLL, WS_VSCROLL};
 
 /// 端の値も混ぜた整数。
 fn number() -> impl Strategy<Value = i32> {
@@ -31,7 +31,13 @@ fn scroll() -> impl Strategy<Value = Scroll> {
         Just(Memory::Erased),
         (range(), range()).prop_map(|(horizontal, vertical)| Memory::Held(Ranges { horizontal, vertical })),
     ];
-    (memory, prop_oneof![Just(Trail::Clears), Just(Trail::Keeps)]).prop_map(|(memory, trail)| Scroll { memory, trail })
+    (memory, prop_oneof![Just(Trail::Clears), Just(Trail::Keeps)], any::<bool>(), any::<bool>(), 0u32..4).prop_map(|(memory, trail, horizontal, vertical, disabled)| Scroll {
+        memory,
+        trail,
+        wanted: Wanted::default().with(Side::Horizontal, horizontal).with(Side::Vertical, vertical),
+        arrows: Arrows::default().with(Side::Vertical, disabled),
+        toggled: false,
+    })
 }
 
 /// 様式。
@@ -98,6 +104,37 @@ proptest! {
         if let Ok(first) = scroll.settle(how, side, range, style) {
             let second = first.scroll.settle(how, side, range, first.style);
             prop_assert!(matches!(second, Ok(second) if second.style == first.style && second.scroll.memory == first.scroll.memory));
+        }
+    }
+
+    /// 出し入れの決めは、バーごとに最後の値を読み返せて、もう一方は変わらない。
+    #[test]
+    fn wanting_remembers_each_bar(horizontal in any::<bool>(), vertical in any::<bool>(), side in side(), show in any::<bool>()) {
+        let before = Wanted::default().with(Side::Horizontal, horizontal).with(Side::Vertical, vertical);
+        let after = before.with(side, show);
+        prop_assert_eq!(after.get(side), show);
+        let other = match side {
+            Side::Horizontal => Side::Vertical,
+            Side::Vertical => Side::Horizontal,
+        };
+        prop_assert_eq!(after.get(other), before.get(other));
+    }
+
+    /// 矢印を使えなくする値は、バーごとに下の 2 ビットだけが効き、もう一方を変えない。順も入れ替えられる。
+    #[test]
+    fn disabling_arrows_keeps_the_other_bar(first in any::<u32>(), second in any::<u32>()) {
+        let both = Arrows::default().with(Side::Horizontal, first).with(Side::Vertical, second);
+        prop_assert_eq!(both, Arrows::default().with(Side::Vertical, second).with(Side::Horizontal, first));
+        prop_assert_eq!(both, both.with(Side::Horizontal, first & 3));
+    }
+
+    /// ShowScrollBar は渡したバーの様式のビットだけを決め、覚えた範囲を変えない。
+    #[test]
+    fn showing_changes_only_that_bar(scroll in scroll(), side in side(), show in any::<bool>(), style in style()) {
+        if let Ok((after, got)) = scroll.show(side, show, style) {
+            prop_assert_eq!((got ^ style) & !side.style(), 0);
+            prop_assert_eq!(got & side.style() != 0, show);
+            prop_assert!(scroll.memory == Memory::Absent || after.memory == scroll.memory);
         }
     }
 }

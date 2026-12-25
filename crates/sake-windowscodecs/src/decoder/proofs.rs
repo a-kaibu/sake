@@ -1,5 +1,7 @@
 //! デコーダーの作り方と答え方の性質。Windows 実機との照合は guest/wicdecoder.c と guest/wicrooms.c。
 
+
+use crate::hresult::code;
 use sake_image::{Container, Fault};
 
 use super::{IID_BLOCKS, IID_FRAME, IID_TRANSFORM, Rooms, container_guid, denied, faulted};
@@ -51,7 +53,7 @@ fn wic_faults_are_failures() {
     const FAULTS: [Fault; 10] = [Fault::Unknown, Fault::Header, Fault::Empty, Fault::Short, Fault::Pixels, Fault::Argument, Fault::Overflow, Fault::Memory, Fault::Nothing, Fault::Range];
     let (a, b): (usize, usize) = (kani::any(), kani::any());
     kani::assume(a < FAULTS.len() && b < FAULTS.len());
-    let (one, other) = (faulted(FAULTS[a]).code(), faulted(FAULTS[b]).code());
+    let (one, other) = (code(faulted(FAULTS[a])), code(faulted(FAULTS[b])));
     assert!(one >= 0x8000_0000);
     assert_eq!(one == other, a == b);
 }

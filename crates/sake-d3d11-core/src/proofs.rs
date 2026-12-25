@@ -11,6 +11,7 @@ use super::layout::round;
 use super::lives::{Lowered, lower};
 use super::map::{allowed, mapping};
 use super::mips::step;
+use super::modes::{Listing, Unmeasured, listing};
 use super::pipeline::fits;
 use super::private::{Fetch, fetch};
 use super::query::size;
@@ -373,5 +374,20 @@ fn dxgi_private_data_fits() {
         (Fetch::Short, Some(stored), Some(room)) => assert!(stored > room),
         (Fetch::Size, Some(_), None) | (Fetch::Missing, None, _) => {}
         _ => unreachable!(),
+    }
+}
+
+/// 測った形と旗だけに答え、立体の旗は形に依らず断る。任意の形と旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dxgi_mode_listing() {
+    let (format, flags): (u32, u32) = kani::any();
+    let full = matches!(format, 10 | 24 | 28 | 29 | 87 | 91);
+    match listing(format, flags) {
+        Ok(Listing::Invalid) => assert!(flags == 4),
+        Ok(Listing::Full) => assert!(flags != 4 && flags <= 8 && full),
+        Ok(Listing::Empty) => assert!(flags != 4 && flags <= 8 && !full),
+        Err(Unmeasured::Flags) => assert!(flags > 4 && flags != 8),
+        Err(Unmeasured::Format) => assert!((flags < 4 || flags == 8) && !full),
     }
 }

@@ -1,6 +1,6 @@
 //! 流れの位置の性質。Windows 実機との照合は guest/wicstream.c。
 
-use super::super::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::super::stream::joined;
 use super::{Origin, Part, in_memory, moved, present, within};
 

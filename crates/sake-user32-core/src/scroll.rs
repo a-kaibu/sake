@@ -51,6 +51,8 @@ pub enum Refusal {
     PositionAfterErase,
     /// 最後のバーを消した後の SetScrollRange・SetScrollPos。
     AfterErase,
+    /// ShowScrollBar か EnableScrollBar の後の、隠れたバーへの SetScrollPos (その後の呼び出しの出し入れが測った規則で説明できない)。
+    HiddenPosition,
 }
 
 /// どちらのスクロールバーか。
@@ -92,6 +94,20 @@ impl Side {
         match self {
             Side::Horizontal => WS_HSCROLL,
             Side::Vertical => WS_VSCROLL,
+        }
+    }
+
+    /// [`Wanted`] のビット。
+    ///
+    /// # 契約
+    /// - 後: 横が 1、縦が 2 @test(wanting_remembers_each_bar)
+    ///
+    /// 篩型で絞らない: バーは二つ (表を引くだけ)
+    #[flux_rs::spec(fn(Self) -> u8)]
+    const fn bit(self) -> u8 {
+        match self {
+            Side::Horizontal => 1,
+            Side::Vertical => 2,
         }
     }
 }
@@ -142,6 +158,18 @@ impl Range {
             self.pos
         };
         Some(Range { min: self.min, max: self.max, page, pos })
+    }
+
+    /// 四つの値がどれも同じか。
+    ///
+    /// # 契約
+    /// - 後: `==` と同じ @test(wanting_remembers_each_bar)
+    ///
+    /// 篩型で絞らない: 値はどれでも (比べるだけ)
+    #[flux_rs::spec(fn(Self, Range) -> bool)]
+    #[must_use]
+    const fn same(self, other: Range) -> bool {
+        self.min == other.min && self.max == other.max && self.page == other.page && self.pos == other.pos
     }
 
     /// ページが範囲に足りず、バーを動かせるか。
@@ -266,6 +294,60 @@ impl Memory {
     }
 }
 
+/// バーごとの、範囲を置く呼び出し (SetScrollInfo・SetScrollRange) が最後に決めた出し入れ。もう「出す」と決めたバーに同じ範囲を
+/// 置き直しても様式は足さないので、ShowScrollBar で隠したバーは、範囲を変えるまで出ない (guest/showbar.golden)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Wanted {
+    /// SB_HORZ が 1、SB_VERT が 2 のビットの和。
+    #[save(1)]
+    bits: u8,
+}
+
+impl Wanted {
+    /// `side` の範囲の呼び出しが「出す」と決めたか。
+    ///
+    /// # 契約
+    /// - 後: [`Wanted::with`] で最後に `side` に渡した値 @test(wanting_remembers_each_bar)
+    #[must_use]
+    pub const fn get(self, side: Side) -> bool {
+        self.bits & side.bit() != 0
+    }
+
+    /// `side` だけを `show` にする。
+    ///
+    /// # 契約
+    /// - 後: `side` が `show` で、もう一方は前のまま @test(wanting_remembers_each_bar)
+    #[must_use]
+    pub const fn with(self, side: Side, show: bool) -> Wanted {
+        let bits = if show { self.bits | side.bit() } else { self.bits & !side.bit() };
+        Wanted { bits }
+    }
+}
+
+/// EnableScrollBar で使えなくした矢印。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Arrows {
+    /// 下の 2 ビットが SB_HORZ、次の 2 ビットが SB_VERT の ESB_* の値。
+    #[save(1)]
+    bits: u8,
+}
+
+impl Arrows {
+    /// `side` の矢印を `disabled` (ESB_* の下の 2 ビット) にする。
+    ///
+    /// # 契約
+    /// - 後: `side` の 2 ビットだけが `disabled` の下の 2 ビット @test(disabling_arrows_keeps_the_other_bar)
+    #[must_use]
+    pub const fn with(self, side: Side, disabled: u32) -> Arrows {
+        let two = disabled.to_le_bytes()[0] & 3;
+        let bits = match side {
+            Side::Horizontal => (self.bits & !0b11) | two,
+            Side::Vertical => (self.bits & !0b1100) | (two << 2),
+        };
+        Arrows { bits }
+    }
+}
+
 /// ウィンドウのスクロールバーの覚え。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Scroll {
@@ -275,6 +357,15 @@ pub struct Scroll {
     /// 前の置き方の跡。
     #[save(2)]
     pub trail: Trail,
+    /// 範囲の呼び出しが決めた出し入れ。
+    #[save(3, absent = Wanted::default())]
+    pub wanted: Wanted,
+    /// 使えなくした矢印。
+    #[save(4, absent = Arrows::default())]
+    pub arrows: Arrows,
+    /// ShowScrollBar か EnableScrollBar を呼んだ後か。
+    #[save(5, absent = false)]
+    pub toggled: bool,
 }
 
 /// 範囲を置いた結果。
@@ -314,20 +405,22 @@ impl Scroll {
             None => Ranges::DEFAULT,
         };
         let ranges = before.with(side, range);
-        let after = match how {
-            How::Position => style,
-            How::Info | How::Range if range.movable() => style | side.style(),
-            How::Info | How::Range => style & !side.style(),
+        let (after, wanted) = match how {
+            How::Position => (style, self.wanted),
+            How::Info | How::Range if !range.movable() => (style & !side.style(), self.wanted.with(side, false)),
+            How::Info | How::Range if self.wanted.get(side) && range.same(before.get(side)) => (style, self.wanted),
+            How::Info | How::Range => (style | side.style(), self.wanted.with(side, true)),
         };
+        if matches!(how, How::Position) && self.toggled && after & side.style() == 0 {
+            return Err(Refusal::HiddenPosition);
+        }
         let changed = after != style;
         let seen = after & BARS != 0;
         let kept = ranges.horizontal.movable() || ranges.vertical.movable();
         let discards = matches!(how, How::Info) && !kept;
-        let extra = match how {
-            How::Info => changed && !seen,
-            How::Range => changed && after & side.style() != 0,
-            How::Position => false,
-        };
+        let extra = matches!(how, How::Info) && changed && !seen;
+        // SetScrollPos が最後のエラーを 0 にするのは、そのバーが見えているときだけ
+        let clears = clears && (!matches!(how, How::Position) || after & side.style() != 0);
         let error = if discards {
             Some(LastError::NoScrollBars)
         } else if clears || extra {
@@ -346,8 +439,66 @@ impl Scroll {
             (false, true) => 2,
             (false, false) => 1,
         };
-        let trail = if changed || seen { Trail::Keeps } else { Trail::Clears };
-        Ok(Settled { scroll: Scroll { memory, trail }, style: after, error, draws })
+        // 同じ範囲を置き直すだけの SetScrollRange は、隠れたバーの跡を変えない
+        let repeated = matches!(how, How::Range) && self.wanted.get(side) && range.same(before.get(side));
+        let trail = match how {
+            How::Info if changed || seen => Trail::Keeps,
+            How::Range | How::Position if seen => Trail::Keeps,
+            How::Range if repeated => self.trail,
+            How::Info | How::Range | How::Position => Trail::Clears,
+        };
+        Ok(Settled { scroll: Scroll { memory, trail, wanted, arrows: self.arrows, toggled: self.toggled }, style: after, error, draws })
+    }
+
+    /// ShowScrollBar で `side` を出し入れした後の覚えと様式。
+    ///
+    /// # 契約
+    /// - 拒む: SIF_DISABLENOSCROLL で置いた後と、覚えを捨てた後なら、その場合
+    /// - 後: `side` の様式のビットだけが `show`。出すときに覚えが無ければ既定の範囲を覚える。跡・出し入れの決め・矢印は変えない @test(sake::guests showbar::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 様式はどのビットでも (ビットを足すか引くだけ)
+    #[flux_rs::spec(fn(Self, Side, bool, u32) -> Result<(Scroll, u32), Refusal>)]
+    pub const fn show(self, side: Side, show: bool, style: u32) -> Result<(Scroll, u32), Refusal> {
+        if matches!(self.trail, Trail::Disabled) {
+            return Err(Refusal::AfterDisable);
+        }
+        let memory = match self.memory {
+            Memory::Erased => return Err(Refusal::AfterErase),
+            Memory::Absent if show => Memory::Held(Ranges::DEFAULT),
+            Memory::Absent => Memory::Absent,
+            Memory::Held(ranges) => Memory::Held(ranges),
+        };
+        let style = if show { style | side.style() } else { style & !side.style() };
+        Ok((Scroll { memory, toggled: true, ..self }, style))
+    }
+
+    /// 矢印を `arrows` にした後の覚えと、最後のエラー。変わらなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: SIF_DISABLENOSCROLL で置いた後と、覚えを捨てた後なら、その場合
+    /// - 後: 矢印が同じなら `None`。違えば、覚えが無ければ既定の範囲を覚え、跡が [`Trail::Clears`] で矢印を使えなくするなら最後のエラーは 0 で、跡は [`Trail::Keeps`] @test(sake::guests showbar::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 矢印はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(Self, Arrows) -> Result<Option<(Scroll, Option<LastError>)>, Refusal>)]
+    pub const fn enable(self, arrows: Arrows) -> Result<Option<(Scroll, Option<LastError>)>, Refusal> {
+        if matches!(self.trail, Trail::Disabled) {
+            return Err(Refusal::AfterDisable);
+        }
+        if matches!(self.memory, Memory::Erased) {
+            return Err(Refusal::AfterErase);
+        }
+        if arrows.bits == self.arrows.bits {
+            return Ok(None);
+        }
+        // 使えるようにするだけの呼び出しは、最後のエラーも跡も変えない
+        let disables = arrows.bits & !self.arrows.bits != 0;
+        let error = if disables && matches!(self.trail, Trail::Clears) { Some(LastError::Success) } else { None };
+        let trail = if disables { Trail::Keeps } else { self.trail };
+        let memory = match self.memory {
+            Memory::Held(ranges) => Memory::Held(ranges),
+            Memory::Absent | Memory::Erased => Memory::Held(Ranges::DEFAULT),
+        };
+        Ok(Some((Scroll { memory, trail, arrows, toggled: true, ..self }, error)))
     }
 
     /// `side` に、収めた範囲 `range` を SIF_ALL | SIF_DISABLENOSCROLL で置いた後の覚え。`style` は今の様式。
@@ -360,7 +511,7 @@ impl Scroll {
     #[flux_rs::spec(fn(Self, Side, Range, u32) -> Result<Scroll, Refusal>)]
     pub const fn disable(self, side: Side, range: Range, style: u32) -> Result<Scroll, Refusal> {
         match (self.memory, self.trail) {
-            (Memory::Erased, Trail::Keeps) if style & (WS_HSCROLL | WS_VSCROLL) == 0 && !range.movable() => Ok(Scroll { memory: Memory::Held(Ranges::DEFAULT.with(side, range)), trail: Trail::Disabled }),
+            (Memory::Erased, Trail::Keeps) if style & (WS_HSCROLL | WS_VSCROLL) == 0 && !range.movable() => Ok(Scroll { memory: Memory::Held(Ranges::DEFAULT.with(side, range)), trail: Trail::Disabled, ..self }),
             _ => Err(Refusal::Disable),
         }
     }
@@ -385,7 +536,7 @@ impl Scroll {
         let ranges = before.with(side, range);
         let reset = child && !ranges.horizontal.movable() && !ranges.vertical.movable();
         let ranges = if reset { Ranges::DEFAULT.with(side, range) } else { ranges };
-        Ok(Scroll { memory: Memory::Held(ranges), trail: self.trail })
+        Ok(Scroll { memory: Memory::Held(ranges), ..self })
     }
 
     /// `side` の位置だけを `pos` にした覚えと、収めた位置。
@@ -404,6 +555,6 @@ impl Scroll {
         };
         let old = ranges.get(side);
         let Some(range) = (Range { min: old.min, max: old.max, page: old.page, pos }).fitted() else { return Ok(None) };
-        Ok(Some((Scroll { memory: Memory::Held(ranges.with(side, range)), trail: self.trail }, range.pos)))
+        Ok(Some((Scroll { memory: Memory::Held(ranges.with(side, range)), ..self }, range.pos)))
     }
 }
