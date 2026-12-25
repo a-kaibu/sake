@@ -1,3 +1,0 @@
-# 変異試験 (cargo-mutants) で生き残ってよい変異の台帳。scripts/ci/mutants.py と sake-lint の mutants-ledger が照合する。
-# 一行は `ファイル<TAB>変異` (cargo-mutants の名前から行と桁を除いたもの)。名前の順に並べ、減る一方: 新しい生き残りは
-# 試験を足して捕まえ、捕まえた変異の行は消す。

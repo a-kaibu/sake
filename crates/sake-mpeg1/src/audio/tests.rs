@@ -1,4 +1,100 @@
-use super::{S3, S5, S7, S9, S15, S65535, single};
+use super::{Audio, Channels, Header, Layout, S3, S5, S7, S9, S15, S65535, read_bands, read_samples, single};
+use crate::Broken;
+use crate::bits::Bits;
+use crate::bits::tests::pack;
+
+/// 誤り検査の無い層 II のヘッダ。`mode` はチャンネルの組み方 2 ビットとその続き 2 ビット。
+fn head(bit_rate: u8, rate: u8, padding: u8, mode: &str) -> String {
+    format!("111111111111 1 10 1 {bit_rate:04b} {rate:02b} {padding} 0 {mode} 0000")
+}
+
+fn header(text: &str) -> Result<Header, Broken> {
+    Header::read(&mut Bits::new(&pack(text)))
+}
+
+/// 表 3-B.2 の選び方は、1 チャンネル当たりのビットレートと標本の速さで決まる。大きさは 144 × ビットレート / 速さ。
+#[test]
+fn headers_choose_the_table_of_their_rate() -> Result<(), Broken> {
+    let cases: [(u8, u8, &str, Layout, usize); 12] = [
+        // 1 チャンネル: 48 kbit/s まで C、32 kHz なら D。
+        (2, 0, "1100", Layout::C, 156),
+        (2, 1, "1100", Layout::C, 144),
+        (2, 2, "1100", Layout::D, 216),
+        // 80 kbit/s まで A、それより上は 48 kHz だけ A でほかは B。
+        (3, 0, "1100", Layout::A, 182),
+        (5, 2, "1100", Layout::A, 360),
+        (6, 0, "1100", Layout::B, 313),
+        (6, 1, "1100", Layout::A, 288),
+        (6, 2, "1100", Layout::B, 432),
+        // 二つのチャンネルは半分ずつ。
+        (6, 0, "0000", Layout::C, 313),
+        (6, 2, "0000", Layout::D, 432),
+        (9, 0, "0000", Layout::A, 522),
+        (10, 0, "0000", Layout::B, 626),
+    ];
+    for (bit_rate, rate, mode, layout, size) in cases {
+        for padding in 0..=1 {
+            let read = header(&head(bit_rate, rate, padding, mode))?;
+            assert_eq!((read.layout, read.size), (layout, size + usize::from(padding)), "{bit_rate} {rate} {mode}");
+        }
+    }
+    // 上の副帯域を共にする組み方は、続きの 2 ビットが別々の副帯域の数 (4・8・12・16) を決める。ほかの組み方では見ない。
+    for (mode, channels, separate) in [("0100", Channels::Two, 4), ("0101", Channels::Two, 8), ("0110", Channels::Two, 12), ("0111", Channels::Two, 16), ("0011", Channels::Two, 32), ("1011", Channels::Two, 32), ("1101", Channels::One, 32)] {
+        let read = header(&head(8, 0, 0, mode))?;
+        assert_eq!((read.channels, read.separate), (channels, separate), "{mode}");
+    }
+    for (bit_rate, rate) in [(0, 0), (15, 0), (8, 3)] {
+        assert_eq!(header(&head(bit_rate, rate, 0, "0000")), Err(Broken::Header), "{bit_rate} {rate}");
+    }
+    Ok(())
+}
+
+/// 二つ目のチャンネルの割り当てと標本は、別々の副帯域の分だけ読む。
+#[test]
+fn only_separate_bands_are_read_twice() -> Result<(), Broken> {
+    let read = |head: &str, allocations: &str, scales: usize, samples: &str| {
+        let header = header(head)?;
+        // 倍率は「三つとも同じ」(10) と符号 0 (1 段は 65536 / 3 * 2)。
+        let data = pack(&format!("{allocations} {} {} {}", "10".repeat(scales), "000000".repeat(scales), samples.repeat(12)));
+        let mut bits = Bits::new(&data);
+        let bands = read_bands(&mut bits, &header)?;
+        let [left, right] = read_samples(&mut bits, &header, &bands)?;
+        // 残りはバイトに揃えた 0 だけ。
+        assert!(bits.left() < 8, "{} ビット余る", bits.left());
+        let signs = |times: Vec<[f32; 32]>| {
+            assert!(times.iter().all(|time| Some(time) == times.first()));
+            times.first().into_iter().flatten().map(|value| if *value > 0.0 { '+' } else if *value < 0.0 { '-' } else { '0' }).collect::<String>()
+        };
+        Ok::<_, Broken>((signs(left), signs(right)))
+    };
+    // 3 段の三つ組の符号: 0 は全て負、26 は全て正。
+    let (minus, plus) = ("00000", "11010");
+    let bands = |text: &str| format!("{text:0<32}");
+    // 1 チャンネル、表 C (割り当ては 4・4・3×6 ビット): 二つ目の副帯域だけ。
+    assert_eq!(read(&head(2, 0, 0, "1100"), "0000 0001 000 000 000 000 000 000", 1, plus)?, (bands("0+"), bands("")));
+    // 四つまで別々: 四つ目は右だけ、五つ目は一つの符号を二つのチャンネルが違う倍率で使う。
+    let allocations = "0000 0000 0000 0000 000 000 000 001 001 000 000 000";
+    assert_eq!(read(&head(6, 0, 0, "0100"), allocations, 3, &format!("{minus}{plus}"))?, (bands("0000+"), bands("000-+")));
+    Ok(())
+}
+
+/// 音の無いフレームの、読んでいない長さと足りない続き。
+#[test]
+fn unread_counts_down_by_whole_frames() -> Result<(), Broken> {
+    let mut frame = pack(&head(2, 1, 0, "1100"));
+    frame.resize(144, 0);
+    let mut audio = Audio::open([frame.as_slice(), &frame, &[0; 5]].concat())?;
+    assert_eq!(audio.unread(), 293);
+    for left in [149, 5] {
+        assert_eq!(audio.next_frame()?, Some(vec![0; 1152]));
+        assert_eq!(audio.unread(), left);
+    }
+    // ヘッダに足りない 5 バイトは続きを待ち、6 バイト揃えば読む。
+    assert_eq!(audio.next_frame(), Ok(None));
+    audio.feed(&[0]);
+    assert_eq!((audio.unread(), audio.next_frame()), (6, Err(Broken::Header)));
+    Ok(())
+}
 
 /// 全ての量子化と倍率で、1 段の大きさは 65536 / 段の数 * 2^(1 - 符号/3)。丸めは表の小数 9 桁と単精度の仮数の分だけ。
 #[test]

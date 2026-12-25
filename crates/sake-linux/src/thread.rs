@@ -36,7 +36,6 @@ pub(crate) struct Thread {
 /// - 後: 先頭の 15 バイトまでと、残りの 0 @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ写す)
-#[flux_rs::spec(fn(&[u8]) -> [u8; _])]
 fn field(text: &[u8]) -> [u8; NAME] {
     let mut name = [0; NAME];
     for (to, from) in name.iter_mut().take(NAME.saturating_sub(1)).zip(text) {
@@ -52,7 +51,6 @@ fn field(text: &[u8]) -> [u8; NAME] {
 /// - 後: `wanted` @test(sake-linux thread::tests::only_the_superuser_changes_identity)
 ///
 /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(u32, u32, bool) -> Result<u32, Errno>)]
 const fn changed(now: u32, wanted: u32, privileged: bool) -> Result<u32, Errno> {
     if wanted == NOBODY {
         Err(Errno::Invalid)
@@ -73,15 +71,21 @@ impl Thread {
         Thread { identity, name: field(last), restartable: None }
     }
 
+    /// 実行ファイル `path` に入れ替わる。
+    ///
     /// # 契約
-    /// - 後: 使う人
+    /// - 後: 使う人は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux)
+    /// - 変える: self
+    pub(crate) fn execute(&mut self, path: &CStr) {
+        *self = Thread::new(path, self.identity);
+    }
+
+    /// 使う人。
     pub(crate) const fn identity(&self) -> Identity {
         self.identity
     }
 
-    /// # 契約
-    /// - 後: 名前と、残りの 0
-    #[flux_rs::spec(fn(&Self) -> [u8; _])]
+    /// 名前と、残りの 0。
     pub(crate) const fn name(&self) -> [u8; NAME] {
         self.name
     }
@@ -158,7 +162,6 @@ impl Thread {
     /// - 後: 届けてあるのは `at` の `len` バイトで、印は `signature` @test(runtime_calls_match_linux)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u64, u32, u32) -> Result<(), Errno>)]
     pub(crate) const fn registered(&self, at: u64, len: u32, signature: u32) -> Result<(), Errno> {
         match self.restartable {
             Some(now) if at != 0 && now.at == at && now.len == len => if now.signature == signature { Ok(()) } else { Err(Errno::NotPermitted) },

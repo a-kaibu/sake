@@ -38,7 +38,6 @@ const CALLER_DATA: [u8; 3] = [0x90; 3];
 /// - 後: セグメントの番号のセレクターと、同じ位置 @test(every_kind_of_target_is_written)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (無ければ None で返す)
-#[flux_rs::spec(fn(&[Selector], Far) -> Option<Address>)]
 fn address(selectors: &[Selector], far: Far) -> Option<Address> {
     let selector = selectors.get(far.segment.index())?;
     Some(Address { selector: selector.get(), offset: far.offset })
@@ -51,7 +50,6 @@ fn address(selectors: &[Selector], far: Far) -> Option<Address> {
 /// - 後: 入口の指す場所の番地 @test(every_kind_of_target_is_written)
 ///
 /// 篩型で絞らない: 序数はどの値でも (無ければ None で返す)
-#[flux_rs::spec(fn(&Entries, &[Selector], u16) -> Option<Address>)]
 #[must_use]
 pub fn entry(entries: &Entries, selectors: &[Selector], ordinal: u16) -> Option<Address> {
     match entries.get(ordinal)?.place {
@@ -70,7 +68,6 @@ pub fn entry(entries: &Entries, selectors: &[Selector], ordinal: u16) -> Option<
 /// - 後: 実体ごとの自動データなら `nop` 三つ、分け合う自動データなら `mov ax, data` @test(exported_functions_load_the_right_data)
 ///
 /// 篩型で絞らない: セレクターはどの値でも (書くだけ)
-#[flux_rs::spec(fn(Entry, AutoData, &[Selector]) -> Option<[u8; 3]>)]
 fn head(entry: Entry, auto_data: AutoData, selectors: &[Selector]) -> Option<[u8; 3]> {
     if !entry.exported {
         return None;

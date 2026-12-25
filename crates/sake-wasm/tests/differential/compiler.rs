@@ -187,6 +187,20 @@ fn check_trap_flag_exit_preserves_reused_backing_state(compact_exits: bool) {
 fn compiled_exit_eip_and_steps_match_each_exit_kind() {
     for compact_exits in [false, true] {
         check_compiled_exit_eip_and_steps(compact_exits);
+        // inc eax; jmp +0: a non-repeating two-instruction module must
+        // reject a budget of one without changing the guest or counting.
+        let mut raw = Raw::new(&[0x40, 0xEB, 0], compact_exits);
+        raw.set(sake_wasm::abi::OPTIMIZED_STEPS, &42u64.to_le_bytes());
+        raw.set(sake_wasm::abi::EIP, &0xAABB_CCDD_u32.to_le_bytes());
+        raw.set(sake_wasm::abi::REGS, &17u32.to_le_bytes());
+        assert_eq!(raw.call(1), Code::Short.number());
+        let got = raw.snapshot();
+        let eip = usize::try_from(sake_wasm::abi::EIP).unwrap();
+        let steps = usize::try_from(sake_wasm::abi::OPTIMIZED_STEPS).unwrap();
+        assert_eq!(&got[..4], &17u32.to_le_bytes());
+        assert_eq!(&got[eip..][..4], &CODE.to_le_bytes());
+        assert_eq!(&got[steps..][..8], &42u64.to_le_bytes());
+        assert_eq!(*raw.store.data(), (0, None));
     }
 }
 
@@ -263,5 +277,24 @@ fn sub_predicates_keep_flags_and_fault_boundaries() {
         &[0x3b,0x45,4,0x7c,2], // memory CMP can fault before Jcc
     ] {
         run_case(&mut engine, code);
+    }
+}
+
+/// 0 との等値比較は eqz 一つになる。SSA の簡約を有効か無効かにしても、分岐とフラグは参照実行器と一致する。
+#[test]
+fn equality_to_zero_emits_eqz_and_preserves_the_reference() {
+    // test eax,eax; setz al; jmp +0
+    let bytes = [0x85, 0xc0, 0x0f, 0x94, 0xc0, 0xeb, 0];
+    let (ram, mut cpu) = program(&bytes);
+    let mut engine = Wasmi::new().unwrap();
+    for simplify in [false, true] {
+        let compiler = Compiler::new(Passes { simplify, ..Passes::default() });
+        let block = compiler.compile(CODE, &bytes, None).unwrap().block;
+        super::harness::assert_eqz(&block.wasm, false);
+        let cpus = [0, 1, 0x8000_0000, u32::MAX].map(|value| {
+            cpu.set_reg(Reg::Eax, value);
+            cpu
+        });
+        each_like_the_reference(&mut engine, compiler, &bytes, &ram, None, cpus, "zero comparison");
     }
 }

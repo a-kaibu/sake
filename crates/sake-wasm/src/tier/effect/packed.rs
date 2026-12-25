@@ -24,24 +24,12 @@ use crate::abi;
 use crate::emit::at;
 
 /// 32 ビットの値 `bits` を四つの欄に並べた v128 の定数。
-///
-/// # 契約
-/// - 後: 四つの 32 ビットの欄が全て `bits` の値
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32) -> i128)]
 pub(super) const fn splat32(bits: u32) -> i128 {
     let [a, b, c, d] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, a, b, c, d, a, b, c, d, a, b, c, d])
 }
 
 /// 64 ビットの値 `bits` を二つの欄に並べた v128 の定数。
-///
-/// # 契約
-/// - 後: 二つの 64 ビットの欄が共に `bits` の値
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u64) -> i128)]
 pub(super) const fn splat64(bits: u64) -> i128 {
     let [a, b, c, d, e, f, g, h] = bits.to_le_bytes();
     i128::from_le_bytes([a, b, c, d, e, f, g, h, a, b, c, d, e, f, g, h])
@@ -60,9 +48,6 @@ enum Operation {
 }
 
 /// 演算 `op` の v128 の形。
-///
-/// # 契約
-/// - 後: 大きさ `size` の add・sub・mul・div・sqrt と、MIN は pmin、MAX は pmax (オペランドを入れ替える)、比較は NaN でない欄の間の比べる命令
 const fn operation(op: Arith, size: Size) -> Operation {
     match (op, size) {
         (Arith::Add, Size::Single) => Operation::Binary(Instruction::F32x4Add),
@@ -85,13 +70,6 @@ const fn operation(op: Arith, size: Size) -> Operation {
 
 impl Tier<'_> {
     /// XMM `xmm` の v128 の写しの局所変数。写しが古ければ、二つの半分の局所変数から組み立てて写しへ置く。
-    ///
-    /// # 契約
-    /// - 前: XMM `xmm` はパックの計算が書くか直に読む (写しがある) @caller
-    /// - 後: 写しが古ければ半分から組み立てて置く命令を足して新しいと記し、写しの局所変数の番号を返す (割り当てが無ければ u32::MAX: 検証が module を拒む)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
     #[flux_rs::spec(fn(&mut Self, u8) -> u32)]
     pub(super) fn vector_of(&mut self, xmm: u8) -> u32 {
         let local = self.xmm.vectors.get(usize::from(xmm & 7)).copied().flatten().unwrap_or(u32::MAX);
@@ -108,13 +86,6 @@ impl Tier<'_> {
     }
 
     /// パックの計算の作業用の v128 の局所変数 `index` (0 は二つ目のオペランド、1 は結果)。
-    ///
-    /// # 契約
-    /// - 前: `index` は VECTOR_WORK より小さく、ブロックは v128 の写しを使う @caller
-    /// - 後: 作業用の局所変数の番号
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(super) const fn vector_work(&self, index: u32) -> u32 {
         match self.xmm.work {
             Some(work) => work.saturating_add(index),
@@ -123,13 +94,6 @@ impl Tier<'_> {
     }
 
     /// 作用 `k` の二つ目のオペランド (値 `src`) の v128 の局所変数と、XMM を直に読むならその番号。
-    ///
-    /// # 契約
-    /// - 前: 値 `src` は計算してある (直に読むなら読み出しの作用は値を作らない) @caller
-    /// - 後: XMM を直に読むならその写し、でなければ受け渡しの領域か四つの値から組み立てた作業用の局所変数 0 と、直に読む XMM の番号を返す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, [Value; 4]) -> (u32, Option<u8>))]
     pub(super) fn vector_source(&mut self, k: u32, src: [Value; 4]) -> (u32, Option<u8>) {
         match usize::try_from(k).ok().and_then(|k| self.xmm.vector.get(k).copied()).flatten() {
@@ -199,13 +163,6 @@ impl Tier<'_> {
 
     /// スタックの上の v128 を XMM `dst` の値にする。写しへだけ置き、半分の局所変数へは使う作用の前か周の終わりで戻す
     /// (settle_halves)。抜け道は写しから書く (flush_halves)。`known` は、全ての欄が正規化数か 0 と分かっている精度。
-    ///
-    /// # 契約
-    /// - 前: XMM `dst` は写しがある。`known` があれば、全ての欄はその精度で正規化数か 0 @caller
-    /// - 後: 写しへ置く命令を足し、二つの半分を書いて `known` の範囲と記し、写しを半分より新しいと記す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u8, Option<Size>) -> ())]
     pub(super) fn set_vector(&mut self, dst: u8, known: Option<Size>) {
         self.op(Instruction::LocalSet(self.xmm.vectors.get(usize::from(dst & 7)).copied().flatten().unwrap_or(u32::MAX)));

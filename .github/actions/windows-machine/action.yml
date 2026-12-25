@@ -1,0 +1,92 @@
+# Windows の runner を、測った日本語版 Windows (808) に近い機械にする。取り寄せるものは版と SHA-256 で固定し、リポジトリには入れない。先に tools が要る。
+name: windows-machine
+description: 仮想の音声装置・機械のフォント・DirectX の再頒布の DLL を入れる
+runs:
+  using: composite
+  steps:
+    # CI の Windows には音声の装置が無い。Scream 3.6 は署名つきの WaveRT ドライバ (4.0 は windows-2025 で devcon が確認の窓で止まった)。
+    - name: 仮想の音声装置 (guest/audio.golden のため)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $url = 'https://github.com/duncanthrax/scream/releases/download/3.6/Scream3.6.zip'
+        $sha256 = '25EA5E778B4E6995A98D448B9B5F6D321F681663F1AEEEC69D8E63183D008B19'
+        $dir = Join-Path $env:RUNNER_TEMP 'scream'
+        $zip = Join-Path $env:RUNNER_TEMP 'Scream3.6.zip'
+        Invoke-WebRequest -Uri $url -OutFile $zip
+        $got = (Get-FileHash -Algorithm SHA256 $zip).Hash
+        if ($got -ne $sha256) { throw "Scream3.6.zip の SHA-256 が違う: $got" }
+        Expand-Archive -Path $zip -DestinationPath $dir -Force
+        $driver = Join-Path $dir 'Install\driver'
+        $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
+        $store.Open('ReadWrite')
+        foreach ($file in 'Scream.sys', 'scream.cat') {
+          $cert = (Get-AuthenticodeSignature (Join-Path $driver $file)).SignerCertificate
+          if ($null -eq $cert) { throw "$file に署名が無い" }
+          $store.Add($cert)
+        }
+        $store.Close()
+        Push-Location $driver
+        & (Join-Path $dir 'Install\helpers\devcon.exe') install Scream.inf '*Scream'
+        if ($LASTEXITCODE -ne 0) { throw "devcon が失敗した: $LASTEXITCODE" }
+        Pop-Location
+        Set-Service -Name Audiosrv -StartupType Automatic
+        Start-Service -Name Audiosrv
+        Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+    # msgothic.ttc (MS Gothic・MS UI Gothic・MS PGothic) は、日本語版 Windows の C:\Windows\Fonts と同じファイル。英語版に無ければ置いて登録し、
+    # AddFontResourceW で今の session に読ませる (再起動を待たない)。
+    - name: 機械のフォント (システムのフォントの層の guest のため)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        sake-ci fonts outlines
+        if ($LASTEXITCODE -ne 0) { throw 'sake-ci fonts が失敗した' }
+        $name = 'msgothic.ttc'
+        $source = Join-Path (Get-Location) "target\fonts\$name"
+        $target = Join-Path $env:WINDIR "Fonts\$name"
+        $want = (Get-FileHash -Algorithm SHA256 $source).Hash
+        if (Test-Path $target) {
+          $have = (Get-FileHash -Algorithm SHA256 $target).Hash
+          if ($have -ne $want) { throw "$target は Windows 実機 (808) のものと違う: $have" }
+          Write-Output "$target は既にある (同じ SHA-256)"
+          exit 0
+        }
+        Copy-Item $source $target
+        $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
+        Set-ItemProperty -Path $key -Name 'MS Gothic & MS UI Gothic & MS PGothic (TrueType)' -Value $name
+        Add-Type -Namespace Sake -Name Fonts -MemberDefinition '[DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string file);'
+        $faces = [Sake.Fonts]::AddFontResourceW($target)
+        if ($faces -ne 3) { throw "AddFontResourceW($target) が $faces の面を足した (3 のはず)" }
+        Write-Output "$target を入れた (面 $faces)"
+    # Windows に付かない DirectX の再頒布の DLL (32 ビット)。Microsoft の書庫から取り出し、測った DLL と同じ SHA-256 のものだけを SysWOW64 に置く。
+    - name: DirectX の再頒布の DLL (guest/asmps10・loaddx35・exports*・xinput・x3dplace のため)
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $dlls = @(
+          @('d3dx9_35.dll', '2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26', 'Aug2007_d3dx9_35_x86.cab', '4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC'),
+          @('d3dx9_43.dll', '0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F', 'Jun2010_d3dx9_43_x86.cab', '457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE'),
+          @('xinput1_3.dll', '8D540D484EA41E374FD0107D55D253F87DED4CE780D515D8FD59BBE8C98970A7', 'APR2007_xinput_x86.cab', 'B6C1166C57D91AFEEEAA745238D0D6465FF2084F0606FD29FAF1BFA9E008A6C5'),
+          @('x3daudio1_7.dll', '288C701BDEDF1D45C63DD0B7D424A752F8819F90FEB5088C582F76BC98970BA3', 'Feb2010_X3DAudio_x86.cab', '3CDD51AFCA42C61A7FCF0E7348EE4F2095D1BB9DEBA31F7C09F5694A028B0D35'),
+          @('xaudio2_7.dll', 'D1690B602CB317F7F1E1E13E3FC5819AD8B5B38A92D812078AFB1B408CCC4B69', 'Jun2010_XAudio_x86.cab', 'C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE'),
+          @('xapofx1_5.dll', 'BECFDCD6B16523573CB52DF87AA7D993F1B345BA903D0618C3B36535C3800197', 'Jun2010_XAudio_x86.cab', 'C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE')
+        )
+        foreach ($dll in $dlls) {
+          $name, $want, $cab, $cabSum = $dll
+          $target = Join-Path $env:WINDIR "SysWOW64\$name"
+          if (-not (Test-Path $target)) {
+            $folder = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileNameWithoutExtension($cab))
+            $archive = Join-Path $folder $cab
+            if (-not (Test-Path $archive)) {
+              New-Item -ItemType Directory -Force $folder | Out-Null
+              Invoke-WebRequest -Uri "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/$cab" -OutFile $archive -MaximumRetryCount 4 -RetryIntervalSec 5
+              $sum = (Get-FileHash -Algorithm SHA256 $archive).Hash
+              if ($sum -ne $cabSum) { throw "$cab の SHA-256 が違う: $sum" }
+            }
+            & "$env:WINDIR\System32\expand.exe" $archive "-F:$name" $folder
+            if ($LASTEXITCODE -ne 0) { throw 'expand が失敗した' }
+            Copy-Item (Join-Path $folder $name) $target
+          }
+          $have = (Get-FileHash -Algorithm SHA256 $target).Hash
+          if ($have -ne $want) { throw "$target は測った DLL と違う: $have" }
+        }

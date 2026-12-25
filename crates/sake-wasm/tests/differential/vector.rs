@@ -7,9 +7,6 @@ use super::compare::{FORMS, MXCSRS, matches};
 use super::harness::{direct, eager};
 
 /// 命令一つの周: XMM2 に一つ目を写して計算し、結果の欄を整数へ移す。
-///
-/// # 契約
-/// - 後: movaps xmm2, xmm0; 命令 xmm2, 二つ目 (XMM0 自身の形は XMM2 自身); movd ecx, xmm2
 fn computed(prefix: u8, opcode: u8, form: u8) -> Vec<u8> {
     let modrm = if form == 0xC0 { 0xD2 } else { form | (2 << 3) };
     let mut code = vec![0x0F, 0x28, 0xD0];
@@ -21,9 +18,6 @@ fn computed(prefix: u8, opcode: u8, form: u8) -> Vec<u8> {
 }
 
 /// `code` が参照実行器と等しく、module の中に留まることを確かめる。
-///
-/// # 契約
-/// - 後: 参照実行器と等しく、最適化の段で走り、module から抜けない (違えば落ちる)
 fn stays(code: &[u8], data: u128, xmm: [u128; 2], mxcsr: u32) {
     let stats = matches(code, data, xmm, mxcsr, direct).stats();
     assert!(stats.optimized_steps > 80 && stats.fallbacks.inside == 0, "{code:02x?} {data:#x} {xmm:x?} {mxcsr:#x}: {stats:?}");
@@ -103,9 +97,6 @@ enum Input {
 }
 
 /// 変換の命令 (接頭辞、2 バイト目) の入力の精度。
-///
-/// # 契約
-/// - 後: 5A は接頭辞で精度が決まり、5B は接頭辞が無ければ整数、E6 は F3 なら整数
 const fn input((prefix, opcode): (u8, u8)) -> Input {
     match (prefix, opcode) {
         (0, 0x5B) | (0xF3, 0xE6) => Input::Ints,
@@ -115,9 +106,6 @@ const fn input((prefix, opcode): (u8, u8)) -> Input {
 }
 
 /// 倍精度の値 `a`・`b` を入力の精度の欄に並べた値 (四つの欄なら a・b・b・a)。
-///
-/// # 契約
-/// - 後: 整数と単精度は四つの欄、倍精度は二つの欄
 fn laid(input: Input, a: u64, b: u64) -> u128 {
     match input {
         Input::Doubles => u128::from(a) | (u128::from(b) << 64),
@@ -129,9 +117,6 @@ fn laid(input: Input, a: u64, b: u64) -> u128 {
 }
 
 /// 入力の精度ごとの特別な値: 0、非正規化数、最小の正規化数とその前後、変換の先の範囲の境とその隣、無限大、二種の NaN。
-///
-/// # 契約
-/// - 後: 入力の精度のビットの並び
 fn special(input: Input) -> Vec<u64> {
     let doubles = |values: &[f64]| values.iter().map(|value| value.to_bits()).collect::<Vec<_>>();
     let singles = |values: &[f32]| values.iter().map(|value| u64::from(value.to_bits())).collect::<Vec<_>>();

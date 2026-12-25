@@ -1,0 +1,67 @@
+//! 平滑化しない面 (8 ビットの DIB) へ描く機械のフォント: フォントの命令で升目へ合わせた輪郭を、画素の真ん中で灯す。
+//!
+//! 日本語の Windows (808 の PC、guest/widefont.ja-golden と guest/bigfont.ja-golden) の高さ 64・120・140、幅はその半分、太さ 100・
+//! 品質 PROOF の「ＭＳ ゴシック」の画素と一つも違わない。ClearType を使う設定でも、8 ビットの DIB の画素は文字の色と背景の色の二つだけになる。
+
+use super::{Letter, Letters, Line, Sized, SystemError, SystemFace, sized};
+use crate::text::cleartype;
+use crate::text::font::Font;
+use crate::text::sysface::{FontFile, Hinted};
+
+/// 測った大きさ (em の画素の数)。
+const MEASURED: [u32; 3] = [64, 120, 140];
+/// PROOF_QUALITY。
+const PROOF: u8 = 2;
+
+/// 論理フォント `logical` の、測った形の面と大きさ。
+///
+/// # 契約
+/// - 拒む: [`sized`] の拒むもの、太字か、下線か打ち消し線か、品質が PROOF でないか、em が [`MEASURED`] の大きさでなければ `Unmeasured`
+/// - 後: 面と大きさ @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
+pub(in crate::text) fn measured<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
+    let found = sized(files, face, logical)?;
+    if found.bold || logical.is_decorated() || logical.quality() != PROOF || !found.size.square().is_some_and(|ppem| MEASURED.contains(&ppem)) {
+        return Err(SystemError::Unmeasured);
+    }
+    Ok(found)
+}
+
+impl Sized<'_> {
+    /// グリフ `glyph` の、命令で升目へ合わせた輪郭と標本の補い方。
+    ///
+    /// # 契約
+    /// - 拒む: gasp が命令を使わない大きさでないか埋め込みのビットマップの大きさなら `Unmeasured`、[`FontFile::hinted`] の拒むものなら `Undrawable`
+    /// - 後: 1/64 画素の輪郭 @test(sake::guests widefont_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    fn fitted(&self, glyph: u16) -> Result<Hinted, SystemError> {
+        if !self.size.square().is_some_and(|ppem| self.face.draws_plain_outlines(ppem)) {
+            return Err(SystemError::Unmeasured);
+        }
+        self.file.hinted(self.face, glyph, self.size).ok_or(SystemError::Undrawable)
+    }
+}
+
+/// 文字の列 `letters` を平滑化せずに描く並び。
+///
+/// # 契約
+/// - 拒む: [`measured`] の拒むもの、[`Sized::lettered`] の拒むもの、輪郭を合わせるか走査できなければ `Undrawable`
+/// - 後: 文字の順の送り幅と、[`cleartype::solid`] の画素 @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
+pub(in crate::text) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Letter]) -> Result<Line, SystemError> {
+    let found = measured(files, face, logical)?;
+    let (ascent, descent) = found.rows()?;
+    let height = ascent.checked_add(descent).ok_or(SystemError::Unsized)?;
+    let (mut steps, mut pixels) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
+    for &letter in letters {
+        let (glyph, step) = found.lettered(letter)?;
+        let fitted = found.fitted(glyph)?;
+        let lit = cleartype::solid(&fitted.contours, fitted.dropout).ok_or(SystemError::Undrawable)?;
+        steps.push(step);
+        pixels.push(lit);
+    }
+    Ok(Line { ascent, height, steps, letters: Letters::Lit(pixels) })
+}

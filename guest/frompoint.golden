@@ -1,0 +1,81 @@
+frompoint: start
+SakePlain=0x00000001
+SakeClear=0x00000001
+SakeLabel=0x00000001
+SakeButton=0x00000001
+ex_style=0x00000008
+child=0x00000001
+label=0x00000001
+stopped=0x00000001
+clear=0x00000001
+under=0x00000001
+button=0x00000001
+top.call
+  proc=top msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00cd00cd
+  ret=top msg=0x00000084 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  window=top
+child.call
+  proc=child msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x010800d6
+  ret=child msg=0x00000084 result=0x00000001
+child result=0x00000001 error=0x000004d2
+  window=child
+label.call
+  proc=label msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00dc00dc
+  ret=label msg=0x00000084 result=0x00000001
+label result=0x00000001 error=0x000004d2
+  window=label
+button.call
+  proc=button msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00f500f5
+  ret=button msg=0x00000084 result=0x00000001
+button result=0x00000001 error=0x000004d2
+  window=button
+hidden.call
+  proc=top msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x013600dc
+  ret=top msg=0x00000084 result=0x00000001
+hidden result=0x00000001 error=0x000004d2
+  window=top
+enabled.call
+  proc=stopped msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00dc0168
+  ret=stopped msg=0x00000084 result=0x00000001
+enabled result=0x00000001 error=0x000004d2
+  window=stopped
+proc=stopped msg=0x0000001f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=stopped msg=0x0000001f result=0x00000000
+proc=stopped msg=0x0000000a error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=stopped msg=0x0000000a result=0x00000000
+disable=0x00000000 proc=stopped msg=0x0000001f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=stopped msg=0x0000001f result=0x00000000
+disable.again=0x00000001
+stopped.call
+  proc=top msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00dc0168
+  ret=top msg=0x00000084 result=0x00000001
+stopped result=0x00000001 error=0x000004d2
+  window=top
+proc=stopped msg=0x0000000a error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+ret=stopped msg=0x0000000a result=0x00000000
+enable=0x00000001 enable.again=0x00000000
+under.call
+  proc=under msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x01310163
+  ret=under msg=0x00000084 result=0x00000001
+under result=0x00000001 error=0x000004d2
+  window=under
+clear.call
+  proc=clear msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x013b0177
+  ret=clear msg=0x00000084 result=0xffffffff
+  proc=under msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x013b0177
+  ret=under msg=0x00000084 result=0x00000001
+clear result=0x00000001 error=0x000004d2
+  window=under
+corner.call
+  proc=top msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x018f01f3
+  ret=top msg=0x00000084 result=0x00000001
+corner result=0x00000001 error=0x000004d2
+  window=top
+outside.call
+outside result=0x00000000 error=0x000004d2
+  window=0
+destroyed.call
+destroyed result=0x00000000 error=0x000004d2
+  window=0
+frompoint: end

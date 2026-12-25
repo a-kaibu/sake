@@ -7,12 +7,12 @@ rust-version.workspace = true
 repository.workspace = true
 description = "Arm64 (AArch64、EL0) の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
 
-# 依存は篩型の注釈 (flux-rs、属性だけ) と、番地とメモリアクセスの語彙 (sake-isa) だけ。sake-lint の ARCH001-dependencies が architecture.toml と照合する。
+# 依存は篩型の注釈 (flux-rs、属性だけ) と、番地とメモリアクセスの語彙 (sake-isa) だけ。
 [dependencies]
 flux-rs.workspace = true
 sake-isa.workspace = true
 
-# cargo flux で検査する (scripts/ci/flux.sh)。整数の型の範囲を知り、全ての算術の桁あふれを確かめる。
+# cargo flux で検査する (`sake-ci flux`)。整数の型の範囲を知り、全ての算術の桁あふれを確かめる。
 [package.metadata.flux]
 enabled = true
 check-overflow = "strict"

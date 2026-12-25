@@ -16,12 +16,7 @@ const ACC: RegRef = RegRef::Low(Reg::Rax);
 const DATA: RegRef = RegRef::Low(Reg::Rdx);
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
-    /// # 契約
-    /// - 前: `self.next` は命令の前の状態の写しで、RIP は次の命令 @caller
-    /// - 拒む: メモリを読めなければ `Fault`、命令の先頭を指す例外 (割り算の誤り、特権命令、正準でない番地など) は `Trap`
-    /// - 後: 命令 `op` の作用を写し `self.next` に書き、メモリへの書き込み (一度だけ) と命令の後の止まる理由を返す
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 写しの上の途中の変更と、Bus が控えた失敗の理由。step は失敗した命令の写しを捨てる
+    /// 命令 `op` の作用を写し `self.next` に書き、メモリへの書き込み (一度だけ) と命令の後の止まる理由を返す。
     pub(super) fn execute(&mut self, op: Op) -> Result<Done, Exit> {
         match op {
             Op::Alu { op, width, dst, src } => {
@@ -285,12 +280,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// 累算器との掛け算・割り算。8 ビットの形の上の半分は AH、他は DX・EDX・RDX。
-    ///
-    /// # 契約
-    /// - 拒む: メモリを読めなければ [`Ctx::load_at`] と同じ、割り算の誤りは `Trap(DivideError)`
-    /// - 後: 積か、商と余りを累算器と上の半分に書き、フラグを変える
-    /// - 変える: self
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (写しは割り算が成功した後に変える)
     fn mul_div(&mut self, op: MulDiv, width: Width, src: Place) -> Result<Done, Exit> {
         let value = self.read(width, src)?;
         let high = if width == Width::W8 { RegRef::High(ByteHigh::Ah) } else { DATA };

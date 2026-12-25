@@ -36,12 +36,6 @@ pub struct Stack {
 }
 
 /// `text` を 0 で終わらせて `area` へ足し、その位置を返す。
-///
-/// # 契約
-/// - 後: 足す前の長さ。`area` の終わりは `text` と 0
-/// - 変える: area
-///
-/// 篩型で絞らない: 位置は `area` の元の長さで、篩型は Vec の長さを持たない
 #[flux_rs::spec(fn(&mut Vec<u8>, &[u8]) -> usize)]
 fn add(area: &mut Vec<u8>, text: &[u8]) -> usize {
     let at = area.len();
@@ -51,12 +45,6 @@ fn add(area: &mut Vec<u8>, text: &[u8]) -> usize {
 }
 
 /// 長さを 8 の倍数にする。
-///
-/// # 契約
-/// - 後: 後ろに 0 を足して、長さは 8 の倍数
-/// - 変える: area
-///
-/// 篩型で絞らない: 篩型は Vec の長さを持たない
 #[flux_rs::spec(fn(&mut Vec<u8>))]
 fn align(area: &mut Vec<u8>) {
     area.resize(area.len().next_multiple_of(8), 0);
@@ -70,7 +58,6 @@ fn align(area: &mut Vec<u8>) {
 ///
 /// 篩型で絞らない: 番地はどの値でも (下回れば None)
 #[must_use]
-#[flux_rs::spec(fn(u64, Option<Taken>, Contents) -> Option<Stack>)]
 pub fn initial(top: u64, taken: Option<Taken>, contents: Contents<'_>) -> Option<Stack> {
     let mut area = Vec::new();
     let mut path = b"executable_path=".to_vec();

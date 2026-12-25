@@ -1,6 +1,7 @@
 //! 子のプロセスの純粋な規則 (`name_ends_at`・`quoted_end`・`with_extension`・`measured_arguments`) の性質。Windows 実機との照合は
 //! guest/childproc.c の縦断試験。
 
+use super::shell::{Answer, answer_fields};
 use super::{measured_arguments, name_ends_at, quoted_end, reported_exit_code, with_extension};
 
 /// 測った引数の形は七つがどれも 0 のときだけ。
@@ -76,4 +77,13 @@ fn child_reported_exit_code() {
     let code: u32 = kani::any();
     assert!(reported_exit_code(Some(code)) == code);
     assert!(reported_exit_code(None) == 0x103);
+}
+
+/// 起こせば hInstApp 0x2A とハンドル、無ければ 2 と 0。
+#[kani::proof]
+#[kani::unwind(2)]
+fn shell_execute_answer() {
+    let handle: u32 = kani::any();
+    assert_eq!(answer_fields(Answer::Started(handle)), (0x2A, handle));
+    assert_eq!(answer_fields(Answer::Missing), (2, 0));
 }

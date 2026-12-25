@@ -3,86 +3,180 @@
 //! ハンドルの数値は 4 の倍数で、下位 2 ビットは無視する (Windows と同じ)。閉じた数値は
 //! 再利用する。内部の ID の世代とは別の契約である。
 
+pub mod key;
+
+use sake_save::Save;
 use std::collections::BTreeSet;
 
 use kome::ObjectId;
 
 use crate::host::Stream;
 use crate::svc::files::FileKey;
+use crate::win::kernel32::mutex::MutexKey;
+use crate::win::kernel32::rights::Rights;
 
 /// ゲストから見たハンドルの数値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Handle(pub u32);
 
-/// ハンドルが指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Object {
-    /// コンソールの入力。
-    ConsoleInput,
-    /// コンソールの出力。
-    ConsoleOutput(Stream),
-    /// ファイル。
-    File(FileKey),
-    /// イベント。
-    Event(ObjectId),
-    /// スレッド (スレッド ID で引く)。
-    Thread(u32),
+/// スレッドのハンドルが指すスレッドと、ハンドルの権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct ThreadRef {
+    /// スレッド ID。
+    #[save(1)]
+    pub id: u32,
+    /// 開いたときに得た権利 (THREAD_*)。
+    #[save(2)]
+    pub access: u32,
+}
+
+impl ThreadRef {
+    /// 全ての権利 (THREAD_ALL_ACCESS)。作った者のハンドルが持つ。
+    pub const ALL_ACCESS: u32 = 0x001F_FFFF;
+}
+
+/// イベント・セマフォ・待機可能タイマのハンドルが待つ合図と、ハンドルの権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Signal {
+    /// 合図。
+    #[save(1)]
+    pub object: ObjectId,
+    /// 作るか開いたときに得た権利。
+    #[save(2)]
+    pub rights: Rights,
+}
+
+/// mutex のハンドルが指す mutex と、ハンドルの権利。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct MutexRef {
     /// mutex。
-    Mutex(super::kernel32::mutex::MutexKey),
+    #[save(1)]
+    pub key: MutexKey,
+    /// 作るか開いたときに得た権利。
+    #[save(2)]
+    pub rights: Rights,
+}
+
+/// ソケットの通し番号 (ハンドルの番号は使い回すので、別の番号で引く)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
+pub struct SocketKey(pub u32);
+
+/// ハンドルが指すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Object {
+    /// NUL の装置 (中身を渡されない標準入力)。
+    #[save(1)]
+    Null,
+    /// コンソールの出力。
+    #[save(2)]
+    ConsoleOutput(#[save(1)] Stream),
+    /// 名前の無いパイプの端 (CreatePipe と、中身を渡された標準入力)。
+    #[save(3)]
+    Pipe(#[save(1)] super::kernel32::pipe::EndKey),
+    /// ファイル。
+    #[save(4)]
+    File(#[save(1)] FileKey),
+    /// イベント。
+    #[save(5)]
+    Event(#[save(1)] Signal),
+    /// スレッド (スレッド ID で引く) と、ハンドルの権利。
+    #[save(6)]
+    Thread(#[save(1)] ThreadRef),
+    /// mutex。
+    #[save(7)]
+    Mutex(#[save(1)] MutexRef),
     /// セマフォ (数が残りの数の kome の合図)。
-    Semaphore(ObjectId),
+    #[save(8)]
+    Semaphore(#[save(1)] Signal),
     /// レジストリのキー。
-    Key(super::advapi32::registry::KeyId, super::advapi32::registry::KeyRights),
+    #[save(9)]
+    Key(#[save(1)] key::KeyId, #[save(2)] key::KeyRights),
     /// 自分のプロセス (`OpenProcess` で開いた。中身は求めた権利)。
-    Process(u32),
+    #[save(10)]
+    Process(#[save(1)] u32),
     /// 待機可能タイマ。
-    Timer(super::kernel32::waitable::WaitableTimer),
+    /// 待つ合図で [`super::kernel32::waitable::Waitables`] を引く。
+    #[save(11)]
+    Timer(#[save(1)] Signal),
     /// ディレクトリの変化の通知 (FindFirstChangeNotificationA)。
-    Change(super::kernel32::notify::ChangeWatch),
+    #[save(12)]
+    Change(#[save(1)] super::kernel32::notify::ChangeWatch),
     /// 作った子のプロセス (`CreateProcessA` の PROCESS_INFORMATION)。
-    ChildProcess(super::kernel32::child::ChildProcess),
+    #[save(13)]
+    ChildProcess(#[save(1)] super::kernel32::child::ChildProcess),
     /// 作った子のプロセスの最初のスレッド (`CreateProcessA` の PROCESS_INFORMATION)。
-    ChildThread(super::kernel32::child::ChildThread),
+    #[save(14)]
+    ChildThread(#[save(1)] super::kernel32::child::ChildThread),
     /// 自分のプロセスのトークン (`OpenProcessToken` で開いた。中身は求めた権利)。
-    Token(u32),
+    #[save(15)]
+    Token(#[save(1)] u32),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
-    Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
+    #[save(16)]
+    Section(#[save(1)] super::kernel32::mapping::SectionKey, #[save(2)] super::kernel32::mapping::SectionRights),
     /// 完了ポート (CreateIoCompletionPort)。
-    Port(super::kernel32::ports::PortKey),
+    #[save(17)]
+    Port(#[save(1)] super::kernel32::ports::PortKey),
     /// スレッドのデスクトップ (`GetThreadDesktop`)。
+    #[save(18)]
     Desktop,
     /// プロセスのウィンドウステーション (`GetProcessWindowStation`)。
+    #[save(19)]
     Station,
     /// ソケット (`socket`)。
-    Socket(super::ws2_32::socket::SocketKey),
+    #[save(20)]
+    Socket(#[save(1)] SocketKey),
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
-    Snapshot(super::kernel32::toolhelp::SnapshotKey),
+    #[save(21)]
+    Snapshot(#[save(1)] super::kernel32::toolhelp::SnapshotKey),
+}
+
+impl super::Core {
+    /// ハンドル `handle` のイベントの、kome のオブジェクト。
+    ///
+    /// # 契約
+    /// - 拒む: イベントのハンドルでなければ `None`
+    /// - 後: イベントを立てる kome のオブジェクト @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+    #[must_use]
+    pub fn event(&self, handle: u32) -> Option<ObjectId> {
+        match self.handles.get(Handle(handle)) {
+            Some(Object::Event(event)) => Some(event.object),
+            _ => None,
+        }
+    }
 }
 
 /// ハンドルの表の一つの枠の大きさの上限 (バイト)。プロセスごとに枠を並べて持つので、一つの種類の欄が増えると全ての枠が大きくなり、
-/// 確保が増える (待機可能タイマの 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
+/// 確保が増える (変化の通知の 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
 const SLOT_BYTES: usize = 40;
 const _: () = assert!(core::mem::size_of::<Option<Object>>() <= SLOT_BYTES, "ハンドルの表の枠が大きすぎる (種類の欄を小さくする)");
 
 /// ハンドルの表。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Handles {
+    #[save(1)]
     slots: Vec<Option<Object>>,
     /// 空いている添字。後から空いたものを先に使う。
+    #[save(2)]
     free: Vec<usize>,
     /// 継承の印を付けた添字。
+    #[save(3)]
     inherited: BTreeSet<usize>,
 }
 
 impl Handles {
-    /// # 契約
-    /// - 拒む: 0 から 3 (下位 2 ビットを除いて 0) なら `None`
-    /// - 後: 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Handle) -> Option<usize>)]
+    /// 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字。
     fn index(handle: Handle) -> Option<usize> {
         usize::try_from(handle.0 >> 2).ok()?.checked_sub(1)
+    }
+
+    /// `wanted` の当たるもののハンドルがあるか。
+    ///
+    /// # 契約
+    /// - 後: `wanted` の当たるもののハンドルが開いていれば真 @test(sake::guests timershare::the_default_host_matches_windows)
+    pub(in crate::win) fn holds(&self, wanted: impl Fn(&Object) -> bool) -> bool {
+        self.slots.iter().flatten().any(wanted)
     }
 
     /// 登録して、ハンドルの数値を返す。数値を表せなければ `None`。
@@ -169,7 +263,6 @@ impl Handles {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn slot_count(&self) -> usize {
         self.slots.len()
     }
@@ -182,7 +275,6 @@ impl Handles {
     ///
     /// 篩型で絞らない: 添字はどの値でも (範囲の外は `None`)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, usize) -> Option<Object>)]
     pub fn slot(&self, index: usize) -> Option<Object> {
         self.slots.get(index).copied().flatten()
     }
@@ -205,7 +297,6 @@ impl Handles {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.slots.iter().flatten().count()
     }

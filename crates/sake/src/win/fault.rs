@@ -24,7 +24,6 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, MemFault, Option<kome::MemFault>) -> Result<(), End>)]
     pub fn raise_fault(&mut self, env: &mut Env<'_>, thread: ThreadId, eip: u32, fault: MemFault, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
-        self.quiet_ended(env)?;
         if let Some(repair) = kome_fault.and_then(Repair::of) {
             env.repair(self.core.process, repair)?;
             env.kernel.continue_thread(thread)?;
@@ -46,8 +45,8 @@ impl Windows {
 /// - 後: `eip` で `fault` のアドレスに触れた例外。見張りなら STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, MemFault) -> Exception)]
-pub(in crate::win) const fn access_violation(eip: u32, fault: MemFault) -> Exception {
+#[must_use]
+pub const fn access_violation(eip: u32, fault: MemFault) -> Exception {
     let code = match fault.cause {
         sake_cpu::exec::Cause::Guard => STATUS_GUARD_PAGE_VIOLATION,
         sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => STATUS_ACCESS_VIOLATION,
@@ -56,20 +55,11 @@ pub(in crate::win) const fn access_violation(eip: u32, fault: MemFault) -> Excep
 }
 
 /// `addr` への `access` のアクセス違反 (`eip` で起きた)。
-///
-/// # 契約
-/// - 後: STATUS_ACCESS_VIOLATION で、触れたアドレスと触れ方を持つ例外
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, u32, Touch) -> Exception)]
 pub(in crate::win) const fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
     Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
 }
 
 /// 実行器の触れ方を、例外の記録の触れ方にする。
-///
-/// # 契約
-/// - 後: 読みは読み、書きは書き、命令の読みは実行
 const fn touch(access: sake_cpu::exec::Access) -> Touch {
     match access {
         sake_cpu::exec::Access::Read => Touch::Read,

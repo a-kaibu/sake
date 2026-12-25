@@ -5,6 +5,7 @@
 //! ファイルと食い違うのは WriteFile だけで、書く要求を出すときに同じ内容を実体へも書く ([`written`])。
 //! 読み込みの途中の書き込みは覚えておいて、読み終えた中身の上に書く。
 
+use sake_save::Save;
 use kome::{IoId, IoOutcome};
 
 use super::{SectionProtect, align_up, existing_name, publish};
@@ -12,7 +13,8 @@ use crate::end::End;
 use crate::guest::{PAGE, host_len, len64};
 use crate::host::{FoldedPath, Payload, Transfer};
 use crate::svc::files::FileKey;
-use crate::win::api::{pseudo, unsupported};
+use crate::win::leaf::called;
+use crate::win::api::{Api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -32,18 +34,25 @@ const FILE_INVALID: WinError = WinError::code::<1006>();
 pub(in crate::win) type SectionReads = BTreeMap<IoId, SectionRead>;
 
 /// 中身を読んでいる写像。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct SectionRead {
-    api: &'static str,
+    #[save(1)]
+    api: &'static Api,
     /// 裏のファイルの道筋 (読む間に消えるか置き換わったら None)。
+    #[save(2)]
     path: Option<FoldedPath>,
     /// 写像の大きさ。
+    #[save(3)]
     len: u32,
     /// 読むバイト数。
+    #[save(4)]
     asked: u32,
+    #[save(5)]
     protect: SectionProtect,
+    #[save(6)]
     name: Option<ObjectName>,
     /// 読み始めてから同じファイルへ書いた、位置と内容。
+    #[save(7)]
     writes: Vec<(u64, Payload)>,
 }
 
@@ -64,7 +73,6 @@ enum Extent {
 /// - 後: 空のファイルの全体は ERROR_FILE_INVALID、ファイルより大きければ ERROR_NOT_ENOUGH_MEMORY、4 GiB 以上は扱わない、他は指定の大きさ (0 はファイルの大きさ) @test(sake::guests filemapro::the_default_host_matches_windows) @kani(backed_extents_stay_inside_the_file)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u64, u64) -> Extent)]
 const fn extent(file: u64, asked: u64) -> Extent {
     if file == 0 && asked == 0 {
         return Extent::Refused(FILE_INVALID);
@@ -92,7 +100,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let key = match ctx.core().handles.get(Handle(file)) {
         Some(Object::File(key)) => key,
         None | Some(Object::Event(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Change(_) | Object::Port(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) => {
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Change(_) | Object::Port(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_)) => {
             return Err(unsupported(api, Kernel32Case::MappingOfOtherHandle));
         }
     };
@@ -131,7 +139,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };
-    ctx.dll_mut().section_reads.insert(io, SectionRead { api, path: Some(path), len, asked, protect, name, writes: Vec::new() });
+    ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(&crate::win::kernel32::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
 }
 
@@ -152,7 +160,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, file: F
         core.files.end(file, 0, None, env.host);
     }
     let Some(bytes) = whole_bytes(outcome, u64::from(read.asked), data)? else {
-        return Err(unsupported(read.api, Kernel32Case::FileMappingReadFailed));
+        return Err(unsupported(read.api.name, Kernel32Case::FileMappingReadFailed));
     };
     if let Some(shared) = read.name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         return existing_name(ctx, shared);
@@ -160,7 +168,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, file: F
     let whole = align_up(read.len, PAGE).ok_or(state("写像の大きさ"))?;
     let process = ctx.process();
     let Ok(backing) = ctx.env().create_shared(process, u64::from(whole))? else {
-        return Err(unsupported(read.api, Kernel32Case::FileMappingOutOfResources));
+        return Err(unsupported(read.api.name, Kernel32Case::FileMappingOutOfResources));
     };
     let written = std::iter::once((0, bytes)).chain(read.writes.iter().map(|(offset, data)| (*offset, data.bytes())));
     for (offset, bytes) in written {
@@ -181,7 +189,6 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, io: IoId, file: F
 /// - 後: 実体の終わりまでの `data` の先頭 @test(only_the_bytes_inside_the_section_are_written)
 ///
 /// 篩型で絞らない: 位置と切れ端はどの値でも (切り出すだけ)
-#[flux_rs::spec(fn(u64, u64, &[u8]) -> Option<&[u8]>)]
 fn inside(whole: u64, offset: u64, data: &[u8]) -> Option<&[u8]> {
     let room = whole.checked_sub(offset).filter(|room| *room != 0)?;
     let fits = u32::try_from(len64(data.len()).min(room)).map(host_len).ok()?;
@@ -228,7 +235,6 @@ pub(in crate::win) fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, of
 /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &FoldedPath) -> Option<u32>)]
 pub(in crate::win::kernel32) fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
     let dll = ctx.dll();
     let mut largest = dll.mappings.largest_on(path);
@@ -297,7 +303,6 @@ pub(in crate::win::kernel32) enum Cut {
 /// - 後: 写像が無いか、縮めないなら Free。写像の大きさより短くするなら Refused、写像を残して縮めるなら Unmeasured (guest/filemapro.golden の shrink・same_size・extend・zero) @test(sake::guests filemapro::the_default_host_matches_windows) @kani(mapped_files_are_not_cut)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(Option<u32>, u64, u64) -> Cut)]
 pub(in crate::win::kernel32) const fn cut(held: Option<u32>, file: u64, len: u64) -> Cut {
     let Some(held) = held else { return Cut::Free };
     let [a, b, c, d] = held.to_le_bytes();

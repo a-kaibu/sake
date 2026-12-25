@@ -3,10 +3,7 @@
 32 ビットの Windows の実行ファイルを、[kome](https://github.com/komodaru/kome) の上で動かすランタイム。
 
 - 構成と責務: [docs/architecture.md](docs/architecture.md)
-- 実装している API と契約: [docs/apis.toml](docs/apis.toml)
-- masu の既存コードの扱い: [docs/masu-inventory.md](docs/masu-inventory.md)
-- [拡張前レビューと kikizake の実行方法](docs/review-2026-12-12.md)
-- [倉庫番の全 3 面を Windows の結果と比較する](docs/sokoban.md)
+- 実装している API: `crates/sake/src/win/<DLL>/` の `api!` の表
 - プロファイラー: [docs/profiler.md](docs/profiler.md)
 
 ```sh

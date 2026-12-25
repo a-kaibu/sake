@@ -6,6 +6,7 @@
 //!
 //! 順と答えの扱いは Windows 実機で測った (guest/vectored.golden)。
 
+use sake_save::Save;
 use super::*;
 
 /// ハンドラの一覧。
@@ -32,19 +33,24 @@ const MIDDLE: u32 = 0x4000_0000;
 /// プロセスの二つの一覧。登録の番号 (ゲストへ返す値) の順が呼ぶ順で、番号は二つの一覧を通じて二度使わない。
 /// 配送は呼んでいる番号だけを覚えて次をその番号より後から探すので、呼ばれている間に足しても外しても、
 /// 残りの順は崩れない。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct Vectored {
+    #[save(1)]
     exceptions: BTreeMap<u32, u32>,
+    #[save(2)]
     continues: BTreeMap<u32, u32>,
+    #[save(3)]
     numbers: Numbers,
 }
 
 /// 登録の番号の、使った範囲 (`lowest` 以上 `next` 未満)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Numbers {
     /// 先頭へ最後に足した番号。
+    #[save(1)]
     lowest: u32,
     /// 末尾へ次に足す番号。
+    #[save(2)]
     next: u32,
 }
 
@@ -56,7 +62,6 @@ impl Numbers {
     /// - 後: 番号は 0 でなく、使った範囲の外で、先頭ならその前、末尾ならその後ろ。新しい範囲は前の範囲と番号を含む @kani(vectored_numbers_are_fresh)
     ///
     /// 篩型で絞らない: 範囲はどの値でも (尽きれば `None`)
-    #[flux_rs::spec(fn(Self, Place) -> Option<(u32, Numbers)>)]
     const fn give(self, place: Place) -> Option<(u32, Numbers)> {
         match place {
             Place::First if self.lowest <= 1 => None,
@@ -72,12 +77,6 @@ impl Numbers {
 
 impl Vectored {
     /// 空の一覧。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 二つの一覧が空
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     pub(in crate::win) const fn new() -> Vectored {
         Vectored { exceptions: BTreeMap::new(), continues: BTreeMap::new(), numbers: Numbers { lowest: MIDDLE, next: MIDDLE } }
     }
@@ -118,7 +117,6 @@ impl Vectored {
     /// - 後: `after` より大きい一番小さい番号とそのハンドラ。`after` がもう一覧に無くてもよい @test(numbers_are_never_reused_and_keep_the_order)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, List, Option<u32>) -> Option<(u32, u32)>)]
     pub(in crate::win::kernel32) fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
         let entries = match list {
             List::Exceptions => &self.exceptions,
@@ -129,12 +127,6 @@ impl Vectored {
     }
 
     /// 一覧 `list` の表。
-    ///
-    /// # 契約
-    /// - 後: 一覧 `list` の番号からハンドラへの表
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (表を選ぶだけ)
     #[flux_rs::spec(fn(&mut Self, List) -> &mut BTreeMap<u32, u32>)]
     const fn list_mut(&mut self, list: List) -> &mut BTreeMap<u32, u32> {
         match list {
@@ -150,7 +142,6 @@ impl Vectored {
 /// - 後: 0xFFFFFFFF だけ真 @kani(only_minus_one_continues)
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストの答え)
-#[flux_rs::spec(fn(u32) -> bool)]
 const fn continues(answer: u32) -> bool {
     answer == u32::MAX
 }
@@ -168,7 +159,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Option<u32>) -> Result<(), End>)]
     pub(super) fn vectored_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, after: Option<u32>) -> Result<(), End> {
-        if let Some(entry) = self.kernel32.vectored.following(List::Exceptions, after) {
+        if let Some(entry) = self.own.kernel32.vectored.following(List::Exceptions, after) {
             return self.call_vectored(env, thread, at, block, Stage::Vectored, entry);
         }
         if block.kind == Kind::Fatal {
@@ -247,7 +238,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, Option<u32>) -> Result<(), End>)]
     fn continuing_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, after: Option<u32>) -> Result<(), End> {
-        if let Some(entry) = self.kernel32.vectored.following(List::Continues, after) {
+        if let Some(entry) = self.own.kernel32.vectored.following(List::Continues, after) {
             return self.call_vectored(env, thread, at, block, Stage::Continuing, entry);
         }
         self.text_finished(env, block)?;

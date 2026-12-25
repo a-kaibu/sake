@@ -54,7 +54,6 @@ pub(super) const fn after_exception(block: &mut Block, record: &mut ExceptionRec
 /// - 後: `limit <= reg`、`reg + 8 <= base`、`reg` が 4 の倍数のとき真 @test(each_disposition_leads_where_windows_goes)
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 pub(super) const fn on_stack(reg: u32, limit: u32, base: u32) -> bool {
     reg >= limit && reg.is_multiple_of(4) && match reg.checked_add(8) {
         Some(end) => end <= base,
@@ -63,14 +62,6 @@ pub(super) const fn on_stack(reg: u32, limit: u32, base: u32) -> bool {
 }
 
 /// 入れ子の登録のハンドラの引数から、記録のフラグと登録の三つ目の語 (呼んでいた登録)。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 記録 `record` のフラグと、登録 `frame` の三つ目の語。読めなければ、その fault
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, u32) -> Result<Result<(u32, u32), MemFault>, End>)]
 fn nested_fields(process: ProcessId, env: &mut Env<'_>, record: u32, frame: u32) -> Result<Result<(u32, u32), MemFault>, End> {
     let flags = abi::read_value::<u32>(process, env, Va::new(record).wrapping_add(4));
@@ -87,12 +78,13 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
-        self.quiet_ended(env)?;
         if let Detail::Access(touched) = exception.detail
             && (SHARED_FIRST..=SHARED_LAST).contains(&touched.addr)
         {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
+        // x64 のコードの例外も、間にある 32 ビットの関数のハンドラには 32 ビットの形で配る。
+        self.leave_wide(thread);
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         self.dispatch(env, thread, cpu.reg(Reg::Esp), ExceptionRecord::of(exception), &encode(&cpu, exception.eip))
     }
@@ -151,14 +143,6 @@ impl Windows {
     }
 
     /// スレッド環境の例外ハンドラの連なりの先頭 (FS:[0])。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無いかスレッド環境を読めなければ `End`
-    /// - 後: スレッド環境の ExceptionList の値
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 読めない理由を覚える
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<u32, End>)]
     pub(super) fn exception_list(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
@@ -166,14 +150,6 @@ impl Windows {
     }
 
     /// 例外ハンドラの連なりの先頭 (FS:[0]) を `head` にする。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無いかスレッド環境へ書けなければ `End`
-    /// - 後: スレッド環境の ExceptionList が `head`
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(super) fn set_exception_list(&self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
@@ -181,16 +157,8 @@ impl Windows {
     }
 
     /// スレッドのスタックの範囲 (StackLimit と StackBase)。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無いかスレッド環境を読めなければ `End`
-    /// - 後: スレッド環境の StackLimit と StackBase
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 読めない理由を覚える
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<(u32, u32), End>)]
-    pub(super) fn stack_limits(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
+    pub(in crate::win::kernel32) fn stack_limits(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let read = abi::read_value::<[u8; 8]>(self.core.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
         let [b0, b1, b2, b3, l0, l1, l2, l3] = read;
@@ -253,14 +221,6 @@ impl Windows {
     /// 配送の記録のフラグ `flags` と状態を書き戻す。記録の他の欄は書かない (Windows 実機も配る間に書き換えるのはフラグだけ。
     /// 渡された記録が読めて書けない所なら、書き足す前に access violation にしてある)。記録の全体を書き直せないように、
     /// 記録ではなくフラグだけを受け取る。
-    ///
-    /// # 契約
-    /// - 拒む: 書けなければ `End` (置いた所か、フラグを書けると確かめた記録なので書ける)
-    /// - 後: `flags` を記録のフラグ `block.record + 4` に、状態を `at` に書いた
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, u32, &Block, u32) -> Result<(), End>)]
     pub(super) fn save_block(&self, env: &mut Env<'_>, at: u32, block: &Block, flags: u32) -> Result<(), End> {
         let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &flags.to_le_bytes()), (at, &block.bytes(at))];
@@ -316,15 +276,6 @@ impl Windows {
     }
 
     /// ハンドラの答えの後の、探し続ける以外の行き先。
-    ///
-    /// # 契約
-    /// - 前: `at` は `block` を置いた所 @caller
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 続けるなら CONTEXT で続け、未処理ならプロセスを例外の番号で終え、例外なら元の例外を指す例外を上げ、探し続けるなら次の登録から探す
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Next) -> Result<(), End>)]
     fn finish(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, next: Next) -> Result<(), End> {
         match next {
@@ -354,14 +305,6 @@ impl Windows {
     }
 
     /// 登録のハンドラ (または未処理の例外の関数) を呼ぶ前に、入れ子の登録を連なりへ積む。
-    ///
-    /// # 契約
-    /// - 拒む: スレッド環境を読み書きできなければ `End`
-    /// - 後: `block.frame` が (今の先頭、`nested` の入れ子の登録のハンドラ、`establisher`) で、連なりの先頭がその登録
-    /// - 変える: block.frame, env
-    /// - 失敗: 変えうる env — 書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32, &mut Block, Nested, u32) -> Result<(), End>)]
     pub(super) fn push_nested(&self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &mut Block, nested: Nested, establisher: u32) -> Result<(), End> {
         let head = self.exception_list(env, thread)?;
@@ -403,15 +346,6 @@ impl Windows {
     }
 
     /// 配送の状態を書き、その下に `args` (戻り先と引数) を置き、汎用レジスタを `regs` にして `target` へ移る。
-    ///
-    /// # 契約
-    /// - 前: `at` は `block` を置いた所 @caller
-    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 状態を書き、ESP を置いた戻り先、`regs` の汎用レジスタをその値、EIP を `target` にして方向のフラグを消し、スレッドを続ける。置けなければプロセスを例外の番号で終える
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &Block, u32, (&[u32], &[(Reg, u32)])) -> Result<(), End>)]
     pub(super) fn enter_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, target: u32, (args, regs): (&[u32], &[(Reg, u32)])) -> Result<(), End> {
         let count = u32::try_from(args.len()).map_err(|_| state("引数の数"))?;

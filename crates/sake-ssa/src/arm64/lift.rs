@@ -29,9 +29,6 @@ struct Lifter {
 }
 
 /// 完了すれば続く命令の区切り。
-///
-/// # 契約
-/// - 後: 持ち上げるならブロックの中、持ち上げないならその前で終わる
 const fn inside(lifted: bool) -> Reach {
     if lifted { Reach::Inside } else { Reach::Before(Stop::Unlifted) }
 }

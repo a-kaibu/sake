@@ -25,32 +25,29 @@ fn system32_names_split_like_the_trial() {
     }
 }
 
-/// riched32 の最後の読み込みと、riched32 が読み込まれている間の riched20 を放すのは測っていない。riched32 を二つ
+/// riched32 と riched20 の最後の読み込みと、riched32 が読み込まれている間の riched20 を放すのは測っていない。二つ
 /// 読み込んだ一つ目、読み込んでいない DLL、実行ファイルが import する DLL、他の DLL は放せる。
 #[test]
 fn class_dll_release_is_refused_only_where_unmeasured() {
     let module = |loads| super::TableModule { base: None, imported: false, resolved: false, loads, path: None, measured_set: None };
-    let mut modules = super::TableModules::new();
-    modules.insert("riched32".to_owned(), module(1));
-    modules.insert("riched20".to_owned(), module(1));
-    modules.insert("winmm".to_owned(), module(1));
-    assert!(super::class_dll_release_unmeasured(&modules, "riched32"));
-    assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
-    assert!(!super::class_dll_release_unmeasured(&modules, "winmm"));
-    assert!(super::loaded_companion(&modules, "riched20"));
-    assert!(!super::loaded_companion(&modules, "riched32"));
+    let imported = |loads| super::TableModule { imported: true, ..module(loads) };
+    let check = |riched32: u32, riched20: u32, comctl32: super::TableModule, refused: &[&str], companion: bool| {
+        let mut modules = super::TableModules::new();
+        for (name, state) in [("riched32", module(riched32)), ("riched20", module(riched20)), ("winmm", module(1)), ("comctl32", comctl32)] {
+            modules.insert(name.to_owned(), state);
+        }
+        for stem in ["riched32", "riched20", "winmm", "comctl32"] {
+            assert_eq!(super::class_dll_release_unmeasured(&modules, stem), refused.contains(&stem), "{riched32} {riched20} {stem}");
+        }
+        assert_eq!(super::loaded_companion(&modules, "riched20"), companion);
+        assert!(!super::loaded_companion(&modules, "riched32"));
+    };
+    check(1, 1, module(1), &["riched32", "riched20", "comctl32"], true);
     // 実行ファイルが import する comctl32 は riched32 の後でも放せる (体験版 2061 の FreeLibrary)。
-    modules.insert("comctl32".to_owned(), super::TableModule { imported: true, ..module(2) });
-    assert!(!super::class_dll_release_unmeasured(&modules, "comctl32"));
-    modules.insert("comctl32".to_owned(), module(1));
-    assert!(super::class_dll_release_unmeasured(&modules, "comctl32"));
-    modules.insert("riched32".to_owned(), module(2));
-    assert!(!super::class_dll_release_unmeasured(&modules, "riched32"));
-    assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
-    modules.insert("riched32".to_owned(), module(0));
-    assert!(!super::class_dll_release_unmeasured(&modules, "riched32"));
-    assert!(!super::class_dll_release_unmeasured(&modules, "riched20"));
-    assert!(!super::loaded_companion(&modules, "riched20"));
+    check(1, 1, imported(2), &["riched32", "riched20"], true);
+    check(2, 1, imported(2), &["riched20"], true);
+    check(0, 1, imported(2), &["riched20"], false);
+    check(0, 2, imported(2), &[], false);
 }
 
 #[test]

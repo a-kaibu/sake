@@ -4,16 +4,17 @@
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
 use kome::{Access, Prot, Resource};
-use sake::guest::len64;
+use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind, highest_gap, lowest_gap};
-use sake_process::space::{PAGE_BYTES, Space, is_accessible, page_down, page_up, within_page};
+use sake_process::demand::{Demand, Growth};
+use sake_process::space::{PAGE_BYTES, Space, granting, is_accessible, page_down, page_up};
 
 use crate::abi::Abi;
 use crate::elf::{Image, Malformed, Segment, StackMark};
-use crate::end::{Case, End, state};
+use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::stack::Stack;
 
@@ -33,8 +34,6 @@ const STACK_EXTRA: u64 = 128 * 1024;
 
 /// 使われている範囲の数の上限の既定 (vm.max_map_count)。
 const AREA_LIMIT: usize = 65_530;
-/// 触れた番地の周りに、一度に内容を置く幅 (番地の並びの区切り)。
-const WINDOW: u64 = 64 * PAGE_BYTES;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
@@ -65,13 +64,15 @@ const MAP_NORESERVE: u32 = 0x4000;
 const MAP_HUGETLB: u32 = 0x4_0000;
 const MAP_FIXED_NOREPLACE: u32 = 0x10_0000;
 
-/// 標準の入出力の向き。
+/// 対応づけを頼まれた記述子の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
     /// 読める端 (標準入力)。
     Read,
     /// 書ける端 (標準出力と標準エラー)。
     Write,
+    /// 中身のあるファイルかディレクトリか、ゲストの作ったパイプ。
+    File,
 }
 
 /// ゲストへ返る失敗か、実行を止める理由。
@@ -83,6 +84,8 @@ pub enum Failure {
     Unsupported(Case),
     /// 実行を止める。
     End(End),
+    /// システムコールの送ったシグナルで終わる。
+    Killed(Signal),
 }
 
 impl From<Errno> for Failure {
@@ -127,17 +130,15 @@ pub struct ProcessMemory<R> {
     read_executes: bool,
 }
 
-/// 権限の旗 `bits` の権限。どちらの CPU のページも、書けるか実行できれば読める (Arm64 では、実行だけを許す FEAT_EPAN が CPU に無い)。
+/// 権限の旗 `bits` の権限。
 ///
 /// # 契約
 /// - 後: 読み・書き・実行の旗の権限。書けるか実行できれば読める @kani(linux_page_protection)
 ///
 /// 篩型で絞らない: 旗はどのビットの組でも (他のビットは見ない)
-#[flux_rs::spec(fn(u32) -> Prot)]
 const fn protection(bits: u32) -> Prot {
-    let (write, execute) = (bits & PROT_WRITE != 0, bits & PROT_EXEC != 0);
-    let read = bits & PROT_READ != 0 || write || execute;
-    Prot::NONE.with_if(Access::Read, read).with_if(Access::Write, write).with_if(Access::Execute, execute)
+    // (Arm64 では、実行だけを許す FEAT_EPAN が CPU に無い)
+    granting(bits & PROT_READ != 0, bits & PROT_WRITE != 0, bits & PROT_EXEC != 0)
 }
 
 /// `start` から `unit` だけ余分に空いている所の、`unit` の倍数の最も高い番地。
@@ -147,12 +148,36 @@ const fn protection(bits: u32) -> Prot {
 /// - 後: `start` より上、`unit` 以内で、`unit` の倍数 @kani(linux_huge_page_boundary)
 ///
 /// 篩型で絞らない: 番地はどの値でも (引くだけ)
-#[flux_rs::spec(fn(u64, u64) -> u64)]
 const fn highest_aligned(start: u64, unit: u64) -> u64 {
     let end = start.saturating_add(unit);
     match end.checked_rem(unit) {
         Some(over) => end.saturating_sub(over),
         None => end,
+    }
+}
+
+/// スタックの伸び。
+struct Stretch {
+    /// 伸びられる最も低い番地。
+    raised: u64,
+}
+
+impl Growth for Stretch {
+    /// スタック `area` を、すぐ下の空きの `to` まで伸ばす。伸ばせたかを返す。
+    ///
+    /// # 契約
+    /// - 後: 下へ伸びる範囲で、大きさの上限と下の隙間を守れるなら、`to` まで伸ばして真 @test(faults_end_with_the_same_signal_as_linux)
+    /// - 変える: areas
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
+    #[flux_rs::spec(fn(&Self, &mut Areas, Area, u64) -> bool)]
+    fn grow(&self, areas: &mut Areas, area: Area, to: u64) -> bool {
+        let crowded = areas.below(to).is_some_and(|near| near.kind != Kind::Stack && is_accessible(near.prot) && to.saturating_sub(near.end) < GUARD_GAP);
+        if area.kind != Kind::Stack || to < self.raised || area.end.saturating_sub(to) > STACK_LIMIT || crowded {
+            return false;
+        }
+        areas.extend_down(area.start, to);
+        true
     }
 }
 
@@ -164,7 +189,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 区画の内容と続く 0 のページがあり、brk はイメージの終わりをページへ切り上げた所から始まる @test(sort_orders_like_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Abi, Space<R>, Image, u64) -> Result<ProcessMemory<R>, End>)]
     pub(crate) fn new(abi: Abi, space: Space<R>, image: Image, lowest: u64) -> Result<ProcessMemory<R>, End> {
         let start = page_up(image.end);
         let mut memory = ProcessMemory {
@@ -186,13 +210,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 実行ファイルの区画を置く。
-    ///
-    /// # 契約
-    /// - 前: 区画の範囲は空いている @caller
-    /// - 拒む: kome の失敗と資源の上限なら `End`
-    /// - 後: 区画の内容と、続く 0 のページ
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 内容を置いた後で止まる
     fn place_segment(&mut self, segment: &Segment) -> Result<(), End> {
         let start = segment.start;
         let middle = start.saturating_add(len64(segment.contents.len()));
@@ -210,10 +227,6 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 新しく置くものの番号。
-    ///
-    /// # 契約
-    /// - 後: 前に出した番号と違う番号
-    /// - 変える: self.objects
     const fn object(&mut self) -> Kind {
         let object = self.objects;
         self.objects = object.wrapping_add(1);
@@ -241,14 +254,14 @@ impl<R: Region> ProcessMemory<R> {
     }
 
     /// 引数の権限の旗を、このプロセスの権限にする。
-    ///
-    /// # 契約
-    /// - 後: `bits` の権限。読めるページを実行できるプロセスなら、読む旗は実行も含む
-    ///
-    /// 篩型で絞らない: 旗はどのビットの組でも
-    #[flux_rs::spec(fn(&Self, u32) -> Prot)]
     const fn asked(&self, bits: u32) -> Prot {
         if self.read_executes && bits & PROT_READ != 0 { protection(bits | PROT_EXEC) } else { protection(bits) }
+    }
+
+    /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
+    #[flux_rs::spec(fn(&mut Self) -> Demand<R, Stretch>)]
+    const fn demand(&mut self) -> Demand<'_, R, Stretch> {
+        Demand { space: &mut self.space, areas: &mut self.areas, grow: Stretch { raised: self.raised } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて
@@ -264,34 +277,7 @@ impl<R: Region> ProcessMemory<R> {
     /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, u64, Access) -> Result<bool, End>)]
     pub(crate) fn touch(&mut self, at: u64, access: Access) -> Result<bool, End> {
-        let page = page_down(at);
-        let Some(found) = self.areas.at_or_above(page) else { return Ok(false) };
-        if found.start > page && !self.grow(found, page) {
-            return Ok(false);
-        }
-        if !found.prot.allows(access) {
-            return Ok(false);
-        }
-        let window = page.saturating_sub(page % WINDOW);
-        self.space.populate(page, window.max(found.start.min(page)), window.saturating_add(WINDOW).min(found.end), found.prot)?;
-        Ok(true)
-    }
-
-    /// スタック `area` を、すぐ下の空きの `to` まで伸ばす。伸ばせたかを返す。
-    ///
-    /// # 契約
-    /// - 後: 下へ伸びる範囲で、大きさの上限と下の隙間を守れるなら、`to` まで伸ばして真 @test(faults_end_with_the_same_signal_as_linux)
-    /// - 変える: self.areas
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (範囲を確かめる)
-    #[flux_rs::spec(fn(&mut Self, Area, u64) -> bool)]
-    fn grow(&mut self, area: Area, to: u64) -> bool {
-        let crowded = self.areas.below(to).is_some_and(|near| near.kind != Kind::Stack && is_accessible(near.prot) && to.saturating_sub(near.end) < GUARD_GAP);
-        if area.kind != Kind::Stack || to < self.raised || area.end.saturating_sub(to) > STACK_LIMIT || crowded {
-            return false;
-        }
-        self.areas.extend_down(area.start, to);
-        true
+        Ok(self.demand().touch(at, access)?)
     }
 
     /// ゲストの `at` から `out` の長さだけ読む。触れられない番地に当たれば、その前までの長さを返す。
@@ -305,22 +291,7 @@ impl<R: Region> ProcessMemory<R> {
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, End>)]
     pub(crate) fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, End> {
-        if !self.abi.reaches(at, len64(out.len())) {
-            return Ok(0);
-        }
-        let mut done = 0usize;
-        while done < out.len() {
-            let Some(from) = at.checked_add(len64(done)) else { break };
-            let until = done.saturating_add(within_page(from, out.len().saturating_sub(done)));
-            let Some(piece) = out.get_mut(done..until) else { break };
-            let done_piece = self.space.read(from, piece)?;
-            if done_piece {
-                done = until;
-            } else if !self.touch(from, Access::Read)? {
-                break;
-            }
-        }
-        Ok(done)
+        if self.abi.reaches(at, len64(out.len())) { Ok(self.demand().copy_in(at, out)?) } else { Ok(0) }
     }
 
     /// ゲストの `at` から `data` を書く。触れられない番地に当たれば、その前までの長さを返す。
@@ -334,22 +305,7 @@ impl<R: Region> ProcessMemory<R> {
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<usize, End>)]
     pub(crate) fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, End> {
-        if !self.abi.reaches(at, len64(data.len())) {
-            return Ok(0);
-        }
-        let mut done = 0usize;
-        while done < data.len() {
-            let Some(to) = at.checked_add(len64(done)) else { break };
-            let until = done.saturating_add(within_page(to, data.len().saturating_sub(done)));
-            let Some(piece) = data.get(done..until) else { break };
-            let done_piece = self.space.write(to, piece)?;
-            if done_piece {
-                done = until;
-            } else if !self.touch(to, Access::Write)? {
-                break;
-            }
-        }
-        Ok(done)
+        if self.abi.reaches(at, len64(data.len())) { Ok(self.demand().copy_out(at, data)?) } else { Ok(0) }
     }
 
     /// 端 `edges` のうち、使われている範囲の途中にあるものの数だけ範囲を増やしても、上限に収まるか。
@@ -358,22 +314,12 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 切った後の数が上限以下なら真 @test(sake-linux mman::tests::the_number_of_areas_is_limited)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, [u64; 2]) -> bool)]
     fn can_split(&self, edges: [u64; 2]) -> bool {
         let cuts = edges.into_iter().filter(|edge| self.areas.at_or_above(*edge).is_some_and(|area| area.start < *edge)).count();
         cuts == 0 || self.areas.count().saturating_add(cuts) <= self.area_limit
     }
 
     /// `start` から `end` までを空ける。
-    ///
-    /// # 契約
-    /// - 前: 範囲はページの境で、空でない @caller
-    /// - 拒む: kome の失敗なら `Failure::End`、範囲の数か資源の上限を超えるなら ENOMEM
-    /// - 後: 範囲は使われていない
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 上限を超えるなら何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     fn remove(&mut self, start: u64, end: u64) -> Result<(), Failure> {
         // 途中を抜く (両端が同じ範囲の中) ときだけ、範囲の数が増える。
@@ -529,19 +475,11 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 使われている所にも、スタックの下の隙間にも重ならなければ真 @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64, u64) -> bool)]
     fn is_clear(&self, start: u64, end: u64) -> bool {
         self.areas.at_or_above(start).is_none_or(|area| end <= area.guarded_start(GUARD_GAP))
     }
 
     /// 決まった番地 `start` を確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 利用者の番地を超えれば ENOMEM、ページの境でなければ EINVAL、置ける最も低い番地より低ければ EPERM
-    /// - 後: `start`
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u64, u64) -> Result<u64, Failure>)]
     const fn fixed(&self, start: u64, bytes: u64) -> Result<u64, Failure> {
         if start.saturating_add(bytes) > self.abi.task_end() {
             return Err(Failure::Errno(Errno::NoMemory));
@@ -562,7 +500,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 使われている所にも、スタックの下の隙間にも重ならない先頭 @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64) -> Option<u64>)]
     fn free(&self, bytes: u64) -> Option<u64> {
         let areas = self.areas.as_slice();
         highest_gap(areas, GUARD_GAP, SEARCH_LOWEST, self.abi.mmap_base(), bytes).or_else(|| lowest_gap(areas, GUARD_GAP, self.abi.bottom_up_base(), self.abi.task_end(), bytes))
@@ -575,7 +512,6 @@ impl<R: Region> ProcessMemory<R> {
     /// - 後: 望む番地が空いていればそのページ、そうでなければ最も高い空き。望む番地が無く、大きなページの倍数の長さなら、その境に揃える @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u64, u64, bool) -> Result<u64, Failure>)]
     fn place_for(&self, hint: u64, bytes: u64, private: bool) -> Result<u64, Failure> {
         let limit = self.abi.task_end();
         let hint = page_down(hint);
@@ -614,7 +550,7 @@ impl<R: Region> ProcessMemory<R> {
                 Ok(()) => {}
                 Err(Failure::Errno(_)) => return Ok(now),
                 Err(Failure::End(end)) => return Err(end),
-                Err(Failure::Unsupported(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
+                Err(Failure::Unsupported(_) | Failure::Killed(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
             }
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);
@@ -635,15 +571,16 @@ impl<R: Region> ProcessMemory<R> {
 /// - 後: 向きの合わない権限なら EACCES、種類が正しくなければ EINVAL、他は ENODEV。実行できる対応づけと MAP_SHARED_VALIDATE は扱わない使い方 @test(memory_calls_match_linux)
 ///
 /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-#[flux_rs::spec(fn(Direction, u32, u32) -> Failure)]
 const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
     match kind {
+        MAP_SHARED | MAP_PRIVATE | MAP_SHARED_VALIDATE if matches!(direction, Direction::File) => Failure::Unsupported(Case::FileMapping),
         MAP_SHARED | MAP_PRIVATE if bits & PROT_EXEC != 0 => Failure::Unsupported(Case::PipeMapping),
         MAP_SHARED_VALIDATE => Failure::Unsupported(Case::PipeMapping),
         MAP_SHARED | MAP_PRIVATE => match direction {
             Direction::Write => Failure::Errno(Errno::Access),
             Direction::Read if kind == MAP_SHARED && bits & PROT_WRITE != 0 => Failure::Errno(Errno::Access),
             Direction::Read => Failure::Errno(Errno::NoDevice),
+            Direction::File => Failure::Unsupported(Case::FileMapping),
         },
         _ => Failure::Errno(Errno::Invalid),
     }
@@ -661,9 +598,6 @@ pub(crate) const fn read_executes(abi: Abi, mark: StackMark) -> bool {
 }
 
 /// 資源の上限を ENOMEM にする。
-///
-/// # 契約
-/// - 後: ENOMEM
 const fn no_memory(_: Resource) -> Failure {
     Failure::Errno(Errno::NoMemory)
 }

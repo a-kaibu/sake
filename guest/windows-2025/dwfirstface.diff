@@ -1,0 +1,5 @@
+--- guest/dwfirstface.golden
++++ windows-2025/dwfirstface
+@@ -29 +29 @@
+-design=0x00000000 error=0x00000000
++design=0x00000000 error=0x00001234

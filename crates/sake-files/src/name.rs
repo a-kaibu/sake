@@ -1,6 +1,6 @@
 //! 名前の区切りと比べ方。
 
-use crate::{Answer, Case, Failure, Refusal, Rules};
+use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 
 /// 名前の比べ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +15,13 @@ pub enum Names {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Name(Box<[u8]>);
 
+impl Name {
+    /// 比べるための形のバイト列。
+    pub(crate) const fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 /// 名前の一区切りの指すもの。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Part {
@@ -24,6 +31,8 @@ pub(crate) enum Part {
     Here,
     /// `..`。
     Up,
+    /// 長さの上限を超える名前。
+    Long,
 }
 
 /// 名前の一区切りと、後ろに `/` があったか。
@@ -34,11 +43,6 @@ pub(crate) struct Step {
 }
 
 /// 一区切りの指すもの。
-///
-/// # 契約
-/// - 拒む: 長すぎるか、比べ方を確かめていない文字があれば `Failure::Unmeasured`
-/// - 後: `.` と `..` はその意味、他は比べるための形
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<Part, Failure>)]
 fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
     match bytes {
         b"." => return Ok(Part::Here),
@@ -46,7 +50,10 @@ fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
         _ => {}
     }
     if bytes.len() > rules.name_max {
-        return Err(Failure::Unmeasured(Case::LongName));
+        return match rules.manner {
+            Manner::Xnu => Err(Failure::Unmeasured(Case::LongName)),
+            Manner::Linux => Ok(Part::Long),
+        };
     }
     let name: Box<[u8]> = match rules.names {
         Names::Exact => bytes.into(),
@@ -56,19 +63,23 @@ fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
     Ok(Part::Named(Name(name)))
 }
 
-/// 名前を区切り、後ろから順に並べる (次にたどる区切りが最後)。
-///
-/// # 契約
-/// - 拒む: 空なら `Refusal::NoEntry`、長すぎるか、比べ方を確かめていない文字があれば `Failure::Unmeasured`
-/// - 後: 空でない区切りの全て。`/` だけなら空
-#[flux_rs::spec(fn(&Rules, &[u8]) -> Result<Vec<Step>, Failure>)]
-pub(crate) fn parts(rules: &Rules, path: &[u8]) -> Answer<Vec<Step>> {
+/// 名前の全体の長さを確かめる。
+pub(crate) const fn whole(rules: &Rules, path: &[u8]) -> Answer<()> {
     if path.is_empty() {
-        return Err(Refusal::NoEntry.into());
+        return Err(Failure::Refused(Refusal::NoEntry));
     }
-    if path.len() > rules.path_max {
-        return Err(Failure::Unmeasured(Case::LongName));
+    if path.len() <= rules.path_max {
+        return Ok(());
     }
+    match rules.manner {
+        Manner::Xnu => Err(Failure::Unmeasured(Case::LongName)),
+        Manner::Linux => Err(Failure::Refused(Refusal::TooLong)),
+    }
+}
+
+/// 名前を区切り、後ろから順に並べる (次にたどる区切りが最後)。
+pub(crate) fn parts(rules: &Rules, path: &[u8]) -> Answer<Vec<Step>> {
+    whole(rules, path)?;
     let (mut steps, mut piece) = (Vec::new(), Vec::new());
     for byte in path {
         if *byte != b'/' {

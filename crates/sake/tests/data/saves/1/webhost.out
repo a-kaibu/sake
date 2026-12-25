@@ -1,0 +1,70 @@
+
+tree document
+  SakeWebParent style=0x84c00000 ex=0x00000100
+    RarHtmlClassName style=0x40000000 ex=0x00000000 at 0x00000020,0x0000000e size 0x000001cd,0x000000c6
+      Shell Embedding style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6 focus
+        Shell DocObject View style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6
+stream=0x00000000
+document.persist=0x00000000
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+document.init.new=0x00000000
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+document.load=0x00000000
+tree loaded
+  SakeWebParent style=0x84c00000 ex=0x00000100
+    RarHtmlClassName style=0x40000000 ex=0x00000000 at 0x00000020,0x0000000e size 0x000001cd,0x000000c6
+      Shell Embedding style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6 focus
+        Shell DocObject View style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6
+  message 0x00000005 0x00000000 0x00c601cd
+size.object=0x00000000
+size.rects=0x00000000
+  message 0x00000003 0x00000000 0x000e0020
+child=0x00000001
+tree created
+  SakeWebParent style=0x84c00000 ex=0x00000100
+    RarHtmlClassName style=0x40000000 ex=0x00000000 at 0x00000020,0x0000000e size 0x000001cd,0x000000c6
+      Shell Embedding style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6 focus
+        Shell DocObject View style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6
+  message 0x00000018 0x00000001 0x00000000
+show=0x00000000
+update=0x00000001
+tree child.shown
+  SakeWebParent style=0x84c00000 ex=0x00000100
+    RarHtmlClassName style=0x50000000 ex=0x00000000 at 0x00000020,0x0000000e size 0x000001cd,0x000000c6
+      Shell Embedding style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6 focus
+        Shell DocObject View style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6
+pump hidden
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+    site frame_EnableModeless 0x00000000
+    site frame_EnableModeless 0x00000001
+    site frame_EnableModeless 0x00000000
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+    site frame_EnableModeless 0x00000001
+    site frame_EnableModeless 0x00000000
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+    site frame_EnableModeless 0x00000001
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+    site frame_SetStatusText text
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+tree pumped
+  SakeWebParent style=0x84c00000 ex=0x00000100
+    RarHtmlClassName style=0x50000000 ex=0x00000000 at 0x00000020,0x0000000e size 0x000001cd,0x000000c6
+      Shell Embedding style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6 focus
+        Shell DocObject View style=0x56010000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6
+          Internet Explorer_Server style=0x56000000 ex=0x00000000 at 0x00000000,0x00000000 size 0x000001cd,0x000000c6
+  message 0x00000090 0x00000000 0x00000000
+  message 0x00000018 0x00000000 0x00000000
+  message 0x00000002 0x00000000 0x00000000
+    site QueryInterface 0xb196b289,0x101abab4,0xaa009cb6,0x071d3400
+  message 0x00000281 0x00000001 other
+  message 0x00000007 window 0x00000000
+    site frame_EnableModeless 0x00000000
+    site QueryInterface 0x6d5140c1,0x11ce7436,0xaa003480,0xfa096000
+    site frame_EnableModeless 0x00000001
+  message 0x00000008 window 0x00000000
+  message 0x00000281 0x00000000 other
+  message 0x00000082 0x00000000 0x00000000
+destroyed=0x00000001
+tree destroyed
+  SakeWebParent style=0x84c00000 ex=0x00000100 focus
+webhost: end

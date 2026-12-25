@@ -7,14 +7,10 @@
 //!
 //! 表は実機の出力だけから作る。名前が DLL の行より前にあるか、DLL の名前の数が行の names= と合わなければ、ビルドを失敗させる。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
 use std::path::{Path, PathBuf};
 
 /// `guest` の下の、export の名前の golden (`exports*.golden`) のパス (名前の順)。
-///
-/// # 契約
-/// - 拒む: ディレクトリを読めないか、一つも無ければ `Err`
-/// - 後: 名前が `exports` で始まり `.golden` で終わるファイルのパス
 pub fn goldens(guest: &Path) -> Result<Vec<PathBuf>, String> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(guest).map_err(|error| format!("{}: {error}", guest.display()))? {

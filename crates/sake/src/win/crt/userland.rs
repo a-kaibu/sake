@@ -1,21 +1,17 @@
-//! sake の kernelbase.dll (guest/crt/kernelbase.c、ゲストの中で動くユーザーモードの関数) だけが呼ぶ口と、sake が作るシステムのコントロールの手続きの入口。
-//! 処理はそれぞれの DLL の状態 (クリティカルセクションの合図・TLS の追加の欄・メッセージの列・システムのコントロール) を使うので、
-//! kernel32・user32 の側にある。
+//! sake の kernelbase.dll (guest/crt/kernelbase.c、ゲストの中で動くユーザーモードの関数) だけが呼ぶ口。
+//! 処理は kernel32 の状態 (クリティカルセクションの合図・TLS の追加の欄) を使うので、kernel32 の側にある。user32 に頼む口は
+//! user32 の crate の `host`。
 
 use crate::win::api::{Api, api};
-use crate::win::comctl32::flat::flat_proc;
+use crate::win::kernel32::fls::{fls_load, fls_store};
 use crate::win::kernel32::park::{park_enter, park_matching, park_wait, park_wake};
 use crate::win::kernel32::seh::unwind::{raise_status, report_failure};
 use crate::win::kernel32::slots::tls_expand;
 use crate::win::kernel32::sync::{section_wait, section_wake};
-use crate::win::user32::control::control_proc;
-use crate::win::user32::derived::combo::combo_proc;
-use crate::win::user32::derived::tab::tab_proc;
-use crate::win::user32::msg::peek_message;
+use crate::win::kernel32::wait::wait_refusal;
 
-/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
-/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc)。
-pub static APIS: [Api; 15] = [
+/// kernelbase.dll だけが呼ぶ関数と、x64 のプログラムの FlsGetValue・FlsSetValue (値が 64 ビット)。
+pub static APIS: [Api; 12] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
@@ -25,10 +21,7 @@ pub static APIS: [Api; 15] = [
     api!(Sake, "RaiseStatus", raise_status),
     api!(Sake, "ReportFailure", report_failure),
     api!(Sake, "TlsExpand", tls_expand),
-    api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
-    api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),
-    api!(Sake, "ComboBoxProc", combo_proc, crate::win::api::FirstUse::BOTH),
-    api!(Sake, "FlatProc", flat_proc, crate::win::api::FirstUse::UNMEASURED),
-    api!(Sake, "TabProc", tab_proc, crate::win::api::FirstUse::BOTH),
-    api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),
+    api!(Sake, "FlsLoad", fls_load),
+    api!(Sake, "FlsStore", fls_store),
+    api!(Sake, "WaitRefusal", wait_refusal),
 ];

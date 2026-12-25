@@ -34,6 +34,7 @@ ChildWindowFromPointEx@16
 ClientToScreen@8
 ClipCursor@4
 CloseClipboard@0
+CloseWindow@4
 CopyAcceleratorTableA@12
 CopyAcceleratorTableW@12
 CopyRect@8
@@ -42,6 +43,7 @@ CreateAcceleratorTableA@8
 CreateAcceleratorTableW@8
 CreateCaret@16
 CreateCursor@28
+CreateIcon@28
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
@@ -60,8 +62,11 @@ DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
+DrawFocusRect@8
+DrawIconEx@36
 DrawMenuBar@4
 DrawTextA@20
+DrawTextW@20
 EmptyClipboard@0
 EnableMenuItem@12
 EnableWindow@8
@@ -73,6 +78,7 @@ EnumDisplayDevicesA@16
 EnumDisplayDevicesW@16
 EnumDisplayMonitors@16
 EnumDisplaySettingsA@12
+EnumThreadWindows@12
 EnumWindows@8
 EqualRect@8
 FillRect@12
@@ -89,8 +95,10 @@ GetClassInfoA@12
 GetClassInfoExA@12
 GetClassInfoExW@12
 GetClassLongA@8
+GetClassLongW@8
 GetClassNameA@12
 GetClassNameW@12
+GetClassWord@8
 GetClientRect@8
 GetClipboardData@4
 GetClipboardFormatNameA@12
@@ -110,6 +118,7 @@ GetDoubleClickTime@0
 GetFocus@0
 GetForegroundWindow@0
 GetGUIThreadInfo@8
+GetIconInfo@8
 GetInputState@0
 GetKeyNameTextA@12
 GetKeyNameTextW@12
@@ -149,6 +158,7 @@ GetRawInputData@20
 GetRawInputDeviceList@12
 GetRegisteredRawInputDevices@12
 GetScrollInfo@12
+GetScrollPos@8
 GetSubMenu@8
 GetSysColor@4
 GetSysColorBrush@4
@@ -164,12 +174,14 @@ GetWindow@8
 GetWindowInfo@8
 GetWindowLongA@8
 GetWindowLongW@8
+GetWindowPlacement@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
 GetWindowTextW@12
 GetWindowThreadProcessId@8
 GetWindowWord@8
+HideCaret@4
 InSendMessage@0
 InSendMessageEx@4
 InflateRect@12
@@ -233,6 +245,7 @@ OemToCharA@8
 OemToCharBuffA@12
 OffsetRect@12
 OpenClipboard@4
+OpenIcon@4
 PeekMessageA@20
 PeekMessageW@20
 PostMessageA@16
@@ -267,9 +280,12 @@ SendInput@12
 SendMessageA@16
 SendMessageW@16
 SendNotifyMessageA@16
+SetActiveWindow@4
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
+SetClassLongW@12
+SetClassWord@12
 SetClipboardData@8
 SetClipboardViewer@4
 SetCursor@4
@@ -288,6 +304,7 @@ SetMessageExtraInfo@4
 SetPropA@12
 SetRect@20
 SetRectEmpty@4
+SetScrollInfo@16
 SetTimer@16
 SetWindowLongA@12
 SetWindowLongW@12
@@ -295,6 +312,7 @@ SetWindowPos@28
 SetWindowTextA@8
 SetWindowTextW@8
 SetWindowWord@12
+ShowCaret@4
 ShowCursor@4
 ShowWindow@8
 ShutdownBlockReasonCreate@8

@@ -3,6 +3,7 @@
 
 use super::{COOKIE, decode, encode};
 
+/// 範囲: encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn pointer_encoding_round_trip() {

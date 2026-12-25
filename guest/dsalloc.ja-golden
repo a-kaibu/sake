@@ -1,0 +1,144 @@
+main:
+CoCreateInstance hr=0
+IUnknown hr=0
+IPin hr=80004002
+ out=0
+callbacks hr=80004002
+SetProperties hr=8004020e buffers=0 bytes=0 align=0 prefix=0 now hr=0 buffers=0 bytes=0 align=0 prefix=0
+SetProperties hr=8004020e buffers=0 bytes=0 align=0 prefix=0 now hr=0 buffers=0 bytes=0 align=0 prefix=0
+SetProperties hr=0 buffers=1 bytes=66 align=3 prefix=0 now hr=0 buffers=1 bytes=66 align=3 prefix=0
+SetProperties hr=0 buffers=1 bytes=0 align=1 prefix=0 now hr=0 buffers=1 bytes=0 align=1 prefix=0
+SetProperties hr=0 buffers=0 bytes=64 align=1 prefix=0 now hr=0 buffers=0 bytes=64 align=1 prefix=0
+SetProperties hr=0 buffers=ffffffff bytes=64 align=1 prefix=0 now hr=0 buffers=ffffffff bytes=64 align=1 prefix=0
+SetProperties hr=0 buffers=2 bytes=70 align=10 prefix=0 now hr=0 buffers=2 bytes=70 align=10 prefix=0
+SetProperties hr=0 buffers=2 bytes=66 align=4 prefix=6 now hr=0 buffers=2 bytes=66 align=4 prefix=6
+SetProperties hr=0 buffers=2 bytes=64 align=1 prefix=0 now hr=0 buffers=2 bytes=64 align=1 prefix=0
+before Commit hr=80040211 sample=0
+Decommit hr=0
+Commit hr=0
+Commit hr=0
+SetProperties hr=8004020f buffers=0 bytes=0 align=0 prefix=0 now hr=0 buffers=2 bytes=64 align=1 prefix=0
+first hr=0 sample=1
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=64 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,64,,,,,0,0,1,64
+second hr=0 sample=1
+none left hr=8004022e sample=0
+apart bytes=ffffff9c
+SetTime hr=0
+ GetTime hr=0 from=0:3e8 to=0:7d0 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=64 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,110,64,3e8,0,7d0,0,0,0,1,64
+SetTime end none hr=0
+ GetTime hr=40270 from=0:3e8 to=0:3e9 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=64 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,10,64,3e8,0,7d0,0,0,0,1,64
+SetTime start none hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=64 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,64,3e8,0,7d0,0,0,0,1,64
+SetTime none hr=0
+SetMediaTime hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=0 from=0:3e8 to=0:7d0 now size=64 actual=64 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,64,3e8,0,7d0,0,0,0,1,64
+SetMediaTime none hr=0
+SetSyncPoint hr=0
+SetPreroll hr=0
+SetDiscontinuity hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=64 sync=0 preroll=0 gap=0 type=1 none=1 pointer=0 low=4 props=0,30,0,7,64,3e8,0,7d0,0,0,0,1,64
+SetSyncPoint hr=0
+SetPreroll hr=0
+SetDiscontinuity hr=0
+SetActual 50 hr=0
+SetActual 101 hr=8004020d
+SetActual -1 hr=8004020d
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,32,3e8,0,7d0,0,0,0,1,64
+SetMediaType hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=0 none=0 pointer=0 low=4 props=0,30,0,8,32,3e8,0,7d0,0,0,1,1,64
+SetMediaType same hr=0
+SetMediaType none hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,32,3e8,0,7d0,0,0,0,1,64
+SetProperties other buffer hr=80070057
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,32,3e8,0,7d0,0,0,0,1,64
+SetProperties other room hr=80070057
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,32,3e8,0,7d0,0,0,0,1,64
+SetProperties long hr=80070057
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,32,3e8,0,7d0,0,0,0,1,64
+SetProperties all hr=0
+ GetTime hr=0 from=0:7 to=0:9 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=0 preroll=0 gap=0 type=1 none=1 pointer=0 low=4 props=0,30,5,117,3c,7,0,9,0,3,0,1,64
+SetProperties no buffer hr=80070057
+ GetTime hr=0 from=0:7 to=0:9 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=0 preroll=0 gap=0 type=1 none=1 pointer=0 low=4 props=0,30,5,117,3c,7,0,9,0,3,0,1,64
+SetProperties stop only hr=0
+ GetTime hr=0 from=0:7 to=0:9 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,100,3c,7,0,9,0,3,0,1,64
+SetProperties media time hr=80070057
+ GetTime hr=0 from=0:7 to=0:9 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,100,3c,7,0,9,0,3,0,1,64
+SetProperties unknown flag hr=80070057
+ GetTime hr=0 from=0:7 to=0:9 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,100,3c,7,0,9,0,3,0,1,64
+SetProperties flags alone hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=1 gap=0 type=1 none=1 pointer=0 low=4 props=0,30,5,4,3c,7,0,9,0,3,0,1,64
+SetProperties small inside hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=0 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,2,3c,7,0,9,0,3,0,1,64
+SetProperties start alone hr=80070057
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=0 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,2,3c,7,0,9,0,3,0,1,64
+SetProperties start and stop flags hr=80070057
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=0 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,2,3c,7,0,9,0,3,0,1,64
+SetProperties nothing hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=0 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,2,3c,7,0,9,0,3,0,1,64
+SetProperties too big hr=80070057
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=0 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,2,3c,7,0,9,0,3,0,1,64
+SetProperties too big inside hr=80070057
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=3c sync=1 preroll=0 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,2,3c,7,0,9,0,3,0,1,64
+SetProperties NULL hr=80004003
+SetProperties back hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,5,0,32,7,0,9,0,3,0,1,64
+GetProperties 8 hr=0
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=64 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=0 props=0,30,0,0,64,,,,,0,0,1,64
+AddRef hr=2
+Release hr=1
+ release hr=0
+waited for release hr=0
+again hr=0 sample=1
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=64 actual=32 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=4 props=0,30,0,0,32,7,0,9,0,0,0,1,64
+ Decommit hr=0
+waited for Decommit hr=80040211
+SetProperties hr=80040210 buffers=0 bytes=0 align=0 prefix=0 now hr=0 buffers=2 bytes=64 align=1 prefix=0
+Commit hr=0
+ Decommit hr=0
+Release hr=0
+Release hr=0
+SetProperties hr=0 buffers=1 bytes=28 align=1 prefix=0 now hr=0 buffers=1 bytes=28 align=1 prefix=0
+Commit hr=0
+after hr=0 sample=1
+ GetTime hr=80040249 from=0:55 to=0:55 GetMediaTime hr=80040251 from=0:55 to=0:55 now size=28 actual=28 sync=1 preroll=1 gap=1 type=1 none=1 pointer=0 low=0 props=0,30,0,0,28,,,,,0,0,1,28
+ Decommit hr=0
+allocator Release hr=1
+sample Release hr=0
+CoCreateInstance hr=0
+IMediaFilter hr=0
+GetSyncSource hr=0
+ none=1
+SetDefaultSyncSource hr=0
+GetSyncSource hr=0
+ none=0
+GetTime hr=0
+later more=1 much=0
+past hr=0 cookie=1
+ waited hr=0
+ Unadvise hr=1
+soon hr=0 cookie=1
+ waited hr=0
+ early=0
+ Unadvise hr=1
+far hr=0 cookie=1
+ waited hr=102
+ Unadvise hr=0
+ Unadvise hr=1
+zero hr=80070057 cookie=0
+negative hr=80070057 cookie=0
+endless hr=80070057 cookie=0
+periodic hr=0 cookie=1
+ waited hr=0
+ waited hr=0
+ waited hr=0
+ Unadvise hr=0
+period zero hr=80070057 cookie=0
+period before hr=80070057 cookie=0
+RenderFile file hr=80040216 error=2
+RenderFile empty hr=80040216 error=3
+RenderFile directory hr=80040216 error=3
+RenderFile deep hr=80040216 error=3
+RenderFile star hr=80040216 error=7b
+RenderFile bar hr=80040216 error=7b
+RenderFile kanji hr=80040216 error=2
+graph released hr=0

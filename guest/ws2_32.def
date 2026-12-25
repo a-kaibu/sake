@@ -5,6 +5,7 @@ WSAGetLastError@0
 WSASetLastError@4
 WSAStartup@8
 closesocket@4
+getaddrinfo@16
 getpeername@12
 getsockname@12
 getsockopt@20

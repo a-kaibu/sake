@@ -1,5 +1,6 @@
 //! 16 ビットの入口・割り込み・例外で止まった後の処理。
 
+use sake_save::Save;
 use kome::ThreadId;
 use sake_cpu::Reg;
 use sake_cpu::segmented::exec::Stop;
@@ -11,10 +12,11 @@ use super::world::loaded;
 use super::{ENTRY_SLOT, Task, outside};
 use crate::end::{End, Exception, Touch, Unsupported};
 use crate::guest::Va;
-use crate::win::api::{Dll, find};
+use crate::win::leaf::{Loans, by_row};
+use crate::win::api::Dll;
 use crate::win::env::abi::{self, Guest};
 use crate::win::error::{STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO};
-use crate::win::{Env, Frame, GateTarget, Reply, Windows, access_violation, state, violation};
+use crate::win::{Env, Frame, GateTarget, Windows, access_violation, state, violation};
 
 /// 一つの呼び出し。
 #[derive(Debug)]
@@ -34,7 +36,6 @@ impl Call16 {
     /// - 後: その引数 @test(sake::win16 the_local_heap_keeps_its_bytes)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Result<u32, End>)]
     pub(super) fn only(&self) -> Result<u32, End> {
         let [value] = self.args[..] else { return Err(state("引数の数")) };
         Ok(value)
@@ -50,8 +51,8 @@ pub(super) enum Reply16 {
     Keep,
     /// 32 ビットの関数を呼ぶ。
     Flat(Flat),
-    /// 32 ビットの側の答え (終わる・例外)。
-    Other(Reply),
+    /// スレッドをこの終了コードで終える。
+    End(u32),
 }
 
 /// 32 ビットの関数への引数の一つ。
@@ -87,32 +88,62 @@ pub(super) struct Returned {
 }
 
 /// 32 ビットの関数の戻った値の受け取り方 (答えは DX:AX)。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub(super) enum AfterFlat {
-    /// 専用の関数。
-    Own(fn(&mut Windows, &mut Env<'_>, &Returned) -> Result<u32, End>),
+    /// 値をそのまま返す。
+    #[save(1)]
+    Plain,
     /// 表の関数の引数と答えの種類の通り。
-    Thunk(&'static Api16),
+    #[save(2)]
+    Thunk(#[save(1)] &'static Api16),
+    /// ウィンドウのハンドルを 16 ビットの番号にする (CreateWindow)。
+    #[save(3)]
+    Window,
+    /// 既定の手続きが書いた構造体を写す (DefWindowProc)。
+    #[save(4)]
+    Defaulted,
+    /// 取り出したメッセージを写す (GetMessage・PeekMessage)。
+    #[save(5)]
+    Message,
+    /// 描画の道具の中身を写す (GetObject)。
+    #[save(6)]
+    Object,
+    /// 文字列の大きさを DX:AX に詰める (GetTextExtent)。
+    #[save(7)]
+    Extent,
+    /// 書体の寸法を写す (GetTextMetrics)。
+    #[save(8)]
+    Metrics,
 }
 
-/// 値をそのまま DX:AX に返す。
-pub(super) const PLAIN: AfterFlat = AfterFlat::Own(|_, _, returned| Ok(returned.value));
-
 /// 16 ビットの手続きが戻った後の、32 ビットの呼び出し元への値の返し方 (DX:AX と 16 ビットのスタックの写しの番地)。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Settle(pub(super) fn(&mut Windows, &mut Env<'_>, &Returned) -> Result<u32, End>);
-
-/// DX:AX をそのまま返す。
-pub(super) const UNCHANGED: Settle = Settle(|_, _, returned| Ok(returned.value));
+#[derive(Clone, Copy, Debug, Save)]
+pub(super) enum Settle {
+    /// DX:AX をそのまま返す。
+    #[save(1)]
+    Unchanged,
+    /// 16 ビットの番号のハンドルを 32 ビットにする。
+    #[save(2)]
+    Handle,
+    /// 手続きが写しで変えた欄を、元の構造体へ写す。
+    #[save(3)]
+    Written,
+    /// 手続きが写しに書いた文字列を写す。
+    #[save(4)]
+    Filled,
+}
 
 /// 形の切り替わりの一段。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Level {
     /// 16 ビットから 32 ビットの関数を呼んでいる。
-    Flat { back: AfterFlat, keep: Vec<u32>, scratch: Vec<Va>, esp: u32 },
+    #[save(1)]
+    Flat { #[save(1)] back: AfterFlat, #[save(2)] keep: Vec<u32>, #[save(3)] scratch: Vec<Va>, #[save(4)] esp: u32 },
     /// 32 ビットから 16 ビットの手続きを呼んでいる。
-    Procedure { answer: Settle, keep: Vec<u32>, scratch: Vec<Va>, frame: Frame, cpu: Box<SegCpu> },
+    #[save(2)]
+    Procedure { #[save(1)] answer: Settle, #[save(2)] keep: Vec<u32>, #[save(3)] scratch: Vec<Va>, #[save(4)] frame: Frame, #[save(5)] cpu: Box<SegCpu> },
     /// タスクは終わるか、例外を配っている。
+    #[save(3)]
     Leaving,
 }
 
@@ -129,6 +160,8 @@ pub(super) struct Api16 {
     pub(super) call: Call,
 }
 
+by_row!(&'static Api16, super::kernel::find);
+
 /// 関数の作り。
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Call {
@@ -142,24 +175,18 @@ pub(super) enum Call {
 const PROCEDURE_RETURN: u32 = 0xFFFC;
 
 /// API の入口の一つ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(in crate::win) enum Entry {
     /// 実装している関数。
-    Api(&'static Api16),
+    #[save(1)]
+    Api(#[save(1)] &'static Api16),
     /// 実装していない関数。
-    Missing { module: String, symbol: String },
+    #[save(2)]
+    Missing { #[save(1)] module: String, #[save(2)] symbol: String },
 }
 
 impl Windows {
     /// タスクの状態。
-    ///
-    /// # 契約
-    /// - 拒む: 16 ビットのタスクが無ければ `End`
-    /// - 後: そのスレッドのタスク
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, ThreadId) -> Result<&mut Task, End>)]
     pub(super) fn task(&mut self, thread: ThreadId) -> Result<&mut Task, End> {
         self.win16.system.as_mut().and_then(|system| system.tasks.get_mut(&thread)).ok_or(state("16 ビットのタスクの状態が無い"))
@@ -172,7 +199,6 @@ impl Windows {
     /// - 後: セグメントの基底に位置を足した番地 @test(sake::win16 what_is_not_listed_is_named)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Va>)]
     pub(super) fn linear(&self, far: u32) -> Option<Va> {
         let [low, high, selector_low, selector_high] = far.to_le_bytes();
         let descriptor = self.descriptor(u16::from_le_bytes([selector_low, selector_high]))?;
@@ -204,19 +230,18 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 処理の途中で止まる
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Stop) -> Result<(), End>)]
-    pub(crate) fn stopped16(&mut self, env: &mut Env<'_>, thread: ThreadId, stop: Stop) -> Result<(), End> {
-        self.quiet_ended(env)?;
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Stop) -> Result<(), End>)]
+    pub(crate) fn stopped16(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, stop: Stop) -> Result<(), End> {
         if stop == Stop::Gate(PROCEDURE_RETURN) {
             return self.procedure_returned(env, thread);
         }
         let cpu = self.task(thread)?.cpu;
         let eip = cpu.segments.cs.base.wrapping_add(cpu.cpu.eip);
         match stop {
-            Stop::Gate(offset) => self.entered16(env, thread, offset),
+            Stop::Gate(offset) => self.entered16(loans, env, thread, offset),
             Stop::Interrupt(0x21) => {
-                let reply = super::kernel::dos(self, env, thread)?;
-                self.reply16(env, thread, reply)
+                let reply = super::kernel::dos(self, thread)?;
+                self.reply16(loans, env, thread, reply)
             }
             Stop::Interrupt(vector) => Err(End::Unsupported(Unsupported::Interrupt(vector))),
             Stop::Memory(fault) => self.fault16(env, thread, access_violation(eip, fault)),
@@ -229,10 +254,7 @@ impl Windows {
                 };
                 self.fault16(env, thread, exception)
             }
-            Stop::Unsupported(unsupported) => {
-                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
-                Err(End::Unsupported(Unsupported::Instruction { eip, bytes }))
-            }
+            Stop::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(eip, &unsupported.bytes, unsupported.len))),
             Stop::Budget | Stop::SingleStep | Stop::Halt | Stop::TimeStamp => Err(state("16 ビットの形で起きない止まり方")),
         }
     }
@@ -261,8 +283,8 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 処理の途中で止まる
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
-    fn entered16(&mut self, env: &mut Env<'_>, thread: ThreadId, offset: u32) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    fn entered16(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, offset: u32) -> Result<(), End> {
         let slot = u32::from(ENTRY_SLOT);
         let entry = if offset.is_multiple_of(slot) { offset.checked_div(slot).and_then(|index| usize::try_from(index).ok()) } else { None };
         let system = self.win16.running()?;
@@ -306,7 +328,7 @@ impl Windows {
             Call::Own(handler) => (handler.0)(self, env, &call)?,
             Call::Thunk { dll, name, .. } => super::thunk::call(self, env, api, dll, name, &call)?,
         };
-        self.reply16(env, thread, reply)
+        self.reply16(loans, env, thread, reply)
     }
 
     /// 関数の答えを反映して、スレッドを実行待ちへ戻す。
@@ -318,13 +340,14 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 途中で止まる
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Reply16) -> Result<(), End>)]
-    fn reply16(&mut self, env: &mut Env<'_>, thread: ThreadId, reply: Reply16) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Reply16) -> Result<(), End>)]
+    fn reply16(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, reply: Reply16) -> Result<(), End> {
         match reply {
             Reply16::Return(value) => self.returned16(env, thread, value),
             Reply16::Keep => Ok(env.kernel.continue_thread(thread)?),
             Reply16::Flat(flat) => self.call_flat(env, thread, flat),
-            Reply16::Other(reply) => {
+            Reply16::End(code) => {
+                let reply = self.end_thread(loans, env, thread, code)?;
                 self.task(thread)?.levels.push(Level::Leaving);
                 let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
                 self.reply(env, thread, Frame { ret: 0, esp }, reply)
@@ -346,48 +369,34 @@ impl Windows {
         let Flat { dll, name, args, back, keep } = flat;
         let entry = match self.guest_entry(dll.name(), &crate::pe::Symbol::Name(name.to_owned()))? {
             Some(at) => at,
-            None => match find(dll, name) {
+            None => match self.core.leaves.find(dll, name) {
                 Some(api) => self.gate_address(GateTarget::Api(api)).ok_or(state("32 ビットの関数の入口"))?,
                 None => return Err(End::Unsupported(Unsupported::Import { module: dll.name().to_owned(), symbol: name.to_owned() })),
             },
         };
         let ret = self.gate_address(GateTarget::Segmented).ok_or(state("16 ビットへ戻る入口"))?;
-        let process = self.core.process;
-        let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
+        let esp = self.flat_stack(thread)?;
         let mut top = esp;
-        let mut place = |env: &mut Env<'_>, bytes: &[u8]| -> Result<u32, End> {
-            let len = u32::try_from(bytes.len()).map_err(|_| state("写しの長さ"))?;
-            top = top.wrapping_sub(len) & !7;
-            abi::write_bytes(process, env, Va::new(top), bytes).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
-            Ok(top)
-        };
         let mut scratch = Vec::new();
         let mut words = vec![ret];
         for arg in args {
-            let at = match arg {
+            top = match arg {
                 Arg::Value(value) => {
                     words.push(value);
                     continue;
                 }
-                Arg::Bytes(bytes) => place(env, &bytes)?,
+                Arg::Bytes(bytes) => self.place_flat(env, top, &bytes)?,
                 Arg::Linked { mut bytes, then } => {
-                    bytes.extend_from_slice(&place(env, &then)?.to_le_bytes());
-                    place(env, &bytes)?
+                    let linked = self.place_flat(env, top, &then)?;
+                    bytes.extend_from_slice(&linked.to_le_bytes());
+                    self.place_flat(env, linked, &bytes)?
                 }
             };
-            scratch.push(Va::new(at));
-            words.push(at);
+            scratch.push(Va::new(top));
+            words.push(top);
         }
-        let len = u32::try_from(words.len()).map_err(|_| state("引数の数"))?;
-        top = top.wrapping_sub(len.wrapping_mul(4));
-        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        abi::write_bytes(process, env, Va::new(top), &bytes).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
         self.task(thread)?.levels.push(Level::Flat { back, keep, scratch, esp });
-        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
-        cpu.set_reg(Reg::Esp, top);
-        cpu.eip = entry;
-        env.kernel.continue_thread(thread)?;
-        Ok(())
+        self.enter_flat(env, thread, entry, (top, &words))
     }
 
     /// 32 ビットの関数が `value` を返して、16 ビットへ戻る入口に来た。
@@ -405,7 +414,13 @@ impl Windows {
         self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.set_reg(Reg::Esp, esp);
         let returned = Returned { value, keep, scratch };
         let value = match back {
-            AfterFlat::Own(back) => back(self, env, &returned)?,
+            AfterFlat::Plain => returned.value,
+            AfterFlat::Window => u32::from(self.narrow_handle(returned.value)?),
+            AfterFlat::Defaulted => super::user::defaulted_back(self, env, &returned)?,
+            AfterFlat::Message => super::user::message_back(self, env, &returned)?,
+            AfterFlat::Object => super::gdi::object_back(self, env, &returned)?,
+            AfterFlat::Extent => super::gdi::extent_back(self, env, &returned)?,
+            AfterFlat::Metrics => super::gdi::metrics_back(self, env, &returned)?,
             AfterFlat::Thunk(api) => match api.call {
                 Call::Thunk { answer, .. } => super::thunk::back(self, env, api, answer, &returned)?,
                 Call::Own(_) => return Err(state("表に無い受け取り方")),
@@ -492,7 +507,13 @@ impl Windows {
         let value = task.cpu.cpu.reg(Reg::Eax) & 0xFFFF | task.cpu.cpu.reg(Reg::Edx) << 16;
         let Some(Level::Procedure { answer, keep, scratch, frame, cpu }) = task.levels.pop() else { return Err(state("16 ビットの手続きを呼んでいない")) };
         task.cpu = *cpu;
-        let value = (answer.0)(self, env, &Returned { value, keep, scratch })?;
+        let returned = Returned { value, keep, scratch };
+        let value = match answer {
+            Settle::Unchanged => value,
+            Settle::Handle => self.wide_handle(value),
+            Settle::Written => message::written_back(self, env, &returned)?,
+            Settle::Filled => message::filled_back(self, env, &returned)?,
+        };
         self.resume(env, thread, frame, value)
     }
 
@@ -518,16 +539,19 @@ impl Windows {
 }
 
 /// 32 ビットの側から呼べる 16 ビットの手続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Procedure {
+    #[save(1)]
     pub(super) kind: ProcedureKind,
     /// far の番地。
+    #[save(2)]
     pub(super) far: u32,
 }
 
 /// 手続きの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum ProcedureKind {
     /// ウィンドウの手続き。
+    #[save(1)]
     Window,
 }

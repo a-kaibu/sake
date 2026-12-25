@@ -97,7 +97,6 @@ const fn mix(op: Mix) -> Pair {
 /// - 後: 下の 64 ビットの 16 ビットの欄 i が、元の欄 (order >> 2i) & 3 になるバイトの並び @test(every_mmx_instruction_is_computed_in_the_optimizing_tier)
 ///
 /// 篩型で絞らない: 即値は 8 ビットの全ての値を受け付け、並びは下位 2 ビットずつで決まる
-#[flux_rs::spec(fn(u8) -> [u8; 16])]
 fn words(order: u8) -> [u8; 16] {
     let mut bytes = [0u8; 16];
     for (at, pair) in (0u32..).zip(bytes.as_chunks_mut::<2>().0) {
@@ -109,25 +108,12 @@ fn words(order: u8) -> [u8; 16] {
 
 impl Tier<'_> {
     /// MM レジスタ `reg` の値を積む。
-    ///
-    /// # 契約
-    /// - 後: 局所変数を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, sake_cpu::RegBits) -> ())]
     fn mm(&mut self, reg: sake_cpu::RegBits) {
         self.op(Instruction::LocalGet(self.mmx.register(reg)));
     }
 
     /// 相手 `src` の値を積む: MM レジスタか、作用 `k` の読んだ 64 ビット。
-    ///
-    /// # 契約
-    /// - 前: メモリの相手なら、読んだ欄 (x.src) は計算してあるか、受け渡しの領域にある ([`crate::tier::xmm::Plan::vector`]) @caller
-    /// - 後: v128 (下の 64 ビットが相手の値) を積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, X87Step, Mm) -> ())]
     fn mmx_source(&mut self, k: u32, x: X87Step, src: Mm) {
         let direct = usize::try_from(k).ok().and_then(|k| self.xmm.vector.get(k)).copied().flatten().is_some();
@@ -241,12 +227,6 @@ impl Tier<'_> {
     }
 
     /// `dst` と `src` を積み、命令の列 `sequence` で一つにする。
-    ///
-    /// # 契約
-    /// - 後: 二つの相手をこの順に積んで sequence を続ける命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, X87Step, sake_cpu::RegBits, Mm, &[Instruction]) -> ())]
     fn mmx_pair(&mut self, k: u32, x: X87Step, dst: sake_cpu::RegBits, src: Mm, sequence: &[Instruction<'static>]) {
         self.mm(dst);
@@ -324,12 +304,6 @@ impl Tier<'_> {
     }
 
     /// 積んである二つの値から、シフトの量 (作業用の i64) が `most` 以下なら一つ目、越えれば二つ目を選ぶ。
-    ///
-    /// # 契約
-    /// - 後: 量を `most` と符号なしで比べて選ぶ命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 量の上限はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn select_within(&mut self, most: u32) {
         self.op(Instruction::LocalGet(self.mmx.plan.wide));

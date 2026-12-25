@@ -1,8 +1,9 @@
 //! 本物の Linux と比べる代わりに、決まった答えで確かめる試験 (どの機械でも走る)。
 
-use sake::host::StorageError;
-use sake::run::Reference;
+use sake_core::host::{StorageError, WallClock};
+use sake_core::exec::Reference;
 use sake_host_fake::{Behavior, FakeHost};
+use sake_linux::disk::{Executable, home};
 use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Signal, Unsupported};
 use sake_linux::input::{Arrival, Input, Span, Whole};
@@ -12,11 +13,12 @@ use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
 
 /// 既定のホストの上で、引数の無い `exe` を実行した結果と標準出力。
+#[cfg(test)]
 fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
     let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
-    let outcome = run(&mut host, input, I386::new(&mut Reference), exe, contents, options);
+    let outcome = run(&mut host, input, &mut home(identity, WallClock::FIXED, Executable { name: c"guest", contents: exe }).unwrap(), I386::new(&mut Reference), contents, options);
     (outcome, host.stdout().to_vec())
 }
 
@@ -164,17 +166,17 @@ fn only_touched_pages_take_room() {
 
 #[test]
 fn unknown_calls_stop_with_their_number() {
-    // mov eax, 5; int 0x80 (open)
-    let code = [0xB8, 5, 0, 0, 0, 0xCD, 0x80];
+    // mov eax, 2; int 0x80 (fork)
+    let code = [0xB8, 2, 0, 0, 0, 0xCD, 0x80];
     let exe = image(&code);
     let (outcome, _) = start(&exe, &mut Whole(&[]), Options::default());
-    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(5)));
+    assert_eq!(outcome.end, End::Unsupported(Unsupported::Call(2)));
     assert_eq!(outcome.steps, 2);
 }
 
 /// 命令 `code` だけの実行ファイル (ヘッダの後ろが、ちょうど一ページの終わりまで命令の並びに見える)。
 fn image(code: &[u8]) -> Vec<u8> {
-    const PAGE: u32 = sake::guest::PAGE;
+    const PAGE: u32 = sake_mem::guest::PAGE;
     let mut exe = b"\x7fELF\x01\x01\x01".to_vec();
     exe.resize(16, 0);
     exe.extend([2u16, 3].iter().flat_map(|half| half.to_le_bytes()));
@@ -182,6 +184,6 @@ fn image(code: &[u8]) -> Vec<u8> {
     exe.extend([52u16, 32, 1, 0, 0, 0].iter().flat_map(|half| half.to_le_bytes()));
     exe.extend([1u32, 0, 0x0804_8000, 0x0804_8000, PAGE, PAGE, 5, PAGE].iter().flat_map(|word| word.to_le_bytes()));
     exe.extend(code);
-    exe.resize(sake::guest::host_len(PAGE), 0);
+    exe.resize(sake_mem::guest::host_len(PAGE), 0);
     exe
 }

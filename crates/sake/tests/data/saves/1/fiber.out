@@ -1,0 +1,44 @@
+
+size.30000.20000 inside=0x00000001 reserved=0x00100000
+size.0.200000 returned=0x00000001 error=0x00001234
+size.0.200000 inside=0x00000001 reserved=0x00200000
+size.180000.0 returned=0x00000001 error=0x00001234
+size.180000.0 inside=0x00000001 reserved=0x00200000
+size.0.7fff0000 returned=0x00000000 error=0x000001e7
+size.0.ffffffff returned=0x00000000 error=0x00000057
+flags.2 returned=0x00000000 error=0x00000057
+flags.10000 returned=0x00000000 error=0x00000057
+plain.180000 returned=0x00000001 error=0x00001234
+plain.180000 inside=0x00000001 reserved=0x00200000
+float.none.start x87=0x0000007f sse=0x00003f80
+float.none.home x87=0x00000c7f sse=0x00007f80
+float.none.again x87=0x0000047f sse=0x00005f80
+float.none.home.again x87=0x0000047f sse=0x00005f80
+float.fiber.start x87=0x0000027f sse=0x00001f80
+float.fiber.home x87=0x00000c7f sse=0x00007f80
+float.fiber.again x87=0x00000c7f sse=0x00007f80
+float.fiber.home.again x87=0x00000c7f sse=0x00007f80
+float.home.start x87=0x0000007f sse=0x00003f80
+float.home.home x87=0x0000007f sse=0x00003f80
+float.home.again x87=0x0000047f sse=0x00005f80
+float.home.home.again x87=0x0000047f sse=0x00005f80
+float.both.start x87=0x0000027f sse=0x00001f80
+float.both.home x87=0x0000007f sse=0x00003f80
+float.both.again x87=0x00000c7f sse=0x00007f80
+float.both.home.again x87=0x0000047f sse=0x00005f80
+end.returns waited=0x00000000 code=0x00000000
+end.deletes_itself waited=0x00000000 code=0x00000001
+end.deletes_home waited=0x00000000 code=0x00000001
+end.stays_fiber waited=0x00000000 code=0x00000099
+travel.moved=0x00000001
+travel.fls=0x00004444
+travel.tls=0x00005555
+travel waited=0x00000000 code=0x00000044
+cleanup value=0x00004444 at_home=0x00000001
+thread.switch escaped=0x00000001 code=0xc0000005 kind=0x00000001 address=0x000000b8
+never.switch escaped=0x00000001 code=0xc0000005 kind=0x00000001 address=0x00001eb8
+never waited=0x00000000 code=0x00000055
+cleanup value=0x00007002 at_home=0x00000000
+cleanup value=0x00007001 at_home=0x00000000
+order.free returned=0x00000001 error=0x00001234
+fiber: end

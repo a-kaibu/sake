@@ -1,11 +1,11 @@
 name: weekly
 
-# 週次の長い検査: fuzz (fuzz/ の各対象) と変異試験 (cargo-mutants: 全体を週ごとに回す shard と、docs/guards.toml の守る関数)、Arm の公式のモデルとの突き合わせ。結果は一つの Issue にする
-# (scripts/ci/weekly-report.sh)。sake-lint の weekly-checks が対象と段の揃いを確かめる。
+# 週次の長い検査: fuzz (fuzz/ の各対象)、変異試験 (cargo-mutants。全ての変異を 8 週で一周する)、Arm の公式のモデルとの突き合わせ。
+# 結果は一つの Issue にする。
 on:
   schedule:
-    # 毎週日曜 5:43 JST (他の日の同じ時刻は nightly.yml)。
-    - cron: "43 20 * * 6"
+    # 毎週日曜 1:43 JST (他の日の同じ時刻は nightly.yml。遅れて朝に始まる)。
+    - cron: "43 16 * * 6"
   workflow_dispatch:
 
 permissions:
@@ -32,9 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/apt
       - name: fuzz の道具
         run: |
-          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
           (cd fuzz && rustup show active-toolchain || rustup toolchain install)
           cargo fuzz --version 2>/dev/null | grep -q '0\.13\.2' || cargo install --locked cargo-fuzz --version 0.13.2
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
@@ -45,7 +45,12 @@ jobs:
             fuzz
           cache-on-failure: true
       - name: fuzz
-        run: scripts/ci/fuzz.sh ${{ matrix.target }} 1200
+        # PE の対象には、試験のゲストの実行ファイルと関数を呼ぶ実行ファイルを種として渡す。
+        run: |
+          corpus=corpus/${{ matrix.target }}
+          mkdir -p "fuzz/$corpus"
+          if [ "${{ matrix.target }}" = pe ]; then cargo run -q --locked -p sake-testkit --bin sake-guest -- "fuzz/$corpus" && rm -f "fuzz/$corpus/data.txt"; fi
+          cd fuzz && cargo fuzz run -O "${{ matrix.target }}" "$corpus" -- -max_total_time=1200 -rss_limit_mb=4096 -timeout=30
       - name: 止まった入力
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -64,51 +69,22 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - name: 変異試験の道具
-        run: |
-          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
-          scripts/ci/z3.sh
-          scripts/ci/nextest.sh
-          scripts/ci/cargo-mutants.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: mutants
           cache-on-failure: true
-      - name: mutants
-        run: scripts/ci/mutants.sh ${{ matrix.shard }} 16
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+      - uses: ./.github/actions/test-tools
+      - uses: taiki-e/install-action@682ce6c3c696a4cd5168a05f98e51aa02b877941 # v2.89.1
         with:
-          name: mutants-${{ matrix.shard }}
-          path: |
-            mutants.out/missed.txt
-            mutants.out/stale.txt
-            mutants.out/timeout.txt
-            mutants.out/manifest.txt
-
-  guards:
-    name: guards ${{ matrix.shard }}/8
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: rustup show active-toolchain || rustup toolchain install
-      - name: 変異試験の道具
-        run: |
-          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
-          scripts/ci/z3.sh
-          scripts/ci/nextest.sh
-          scripts/ci/cargo-mutants.sh
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: guards
-          cache-on-failure: true
-      - name: 約束の関数の変異
-        run: python3 scripts/ci/mutants.py guards ${{ matrix.shard }} 8
+          tool: cargo-mutants@27.1.0
+          fallback: none
+      - run: rustup target add i686-unknown-linux-musl
+      - name: 機械のフォント
+        run: cargo run -q --locked -p sake-ci -- fonts
+      - name: 今週の番の変異
+        # 全ての変異を 128 個に分け、週ごとに 16 個を当てる。rust-cache の書く CARGO_INCREMENTAL=0 は、ここで上書きする。
+        # 変異はこの木に直に当てる: 写した木には target のフォントが無く、変異と関係なく試験が落ちる。
+        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_TEST_DEBUG=0 NEXTEST_PROFILE=mutants cargo mutants --in-place --no-shuffle --shard "$(((10#$(date +%V) * 16 + ${{ matrix.shard }}) % 128))/128"
 
   arm64:
     name: arm64
@@ -118,7 +94,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - name: 公式のモデルを作る道具
-        run: scripts/ci/apt.sh /usr/include/z3.h libgmp-dev zlib1g-dev libz3-dev
+        uses: ./.github/actions/apt
+        with:
+          has: /usr/include/z3.h
+          packages: libgmp-dev zlib1g-dev libz3-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: arm64-oracle
@@ -126,29 +105,26 @@ jobs:
             checks/arm64-oracle
           cache-on-failure: true
       - name: 公式のモデルと突き合わせる
-        run: scripts/ci/arm64-oracle.sh ${{ github.run_id }}
+        # 種は実行ごとに変える。後半は、置いてある記録 (model.txt) と Isla の式 (proofs/spec.rs) を作り直し、変わらないことを確かめる。
+        run: |
+          cargo run -q --locked --manifest-path checks/arm64-oracle/Cargo.toml -- compare 4000000 ${{ github.run_id }}
+          cargo run -q --locked --manifest-path checks/arm64-oracle/Cargo.toml -- record
+          cargo run -q --locked --manifest-path checks/arm64-oracle/Cargo.toml -- spec
+          git diff --exit-code -- crates/sake-arm64
 
   report:
     name: report
-    needs: [fuzz, mutants, guards, arm64]
-    if: always()
+    needs: [fuzz, mutants, arm64]
+    if: "!cancelled()"
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
       issues: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: ./.github/actions/report
         with:
-          pattern: mutants-*
-          path: reports
-      - name: Issue にする
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FUZZ_RESULT: ${{ needs.fuzz.result }}
-          MUTANTS_RESULT: ${{ needs.mutants.result }}
-          GUARDS_RESULT: ${{ needs.guards.result }}
-          ARM64_RESULT: ${{ needs.arm64.result }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: scripts/ci/weekly-report.sh reports 16
+          label: weekly
+          failed: ${{ contains(needs.*.result, 'failure') }}

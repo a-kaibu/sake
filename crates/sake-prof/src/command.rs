@@ -13,10 +13,11 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use sake::end::End;
-use sake_host_native::scenes::Scenes;
+use sake::host::scenes::Scenes;
 use sake_host_native::{MeterClock, NativeHost, read_fonts, read_program};
-use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
-use sake::trace::{self, ReplayError, Trace, text};
+use sake::run::{Executor, Metered, Options, Outcome, Program, Reference};
+use sake_windows::run_program;
+use sake::trace::{ReplayError, Trace, text};
 use sake_meter::capture::Capture;
 use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
@@ -42,10 +43,7 @@ const MISMATCH: u8 = 3;
 /// `fetch --list` で並べる行の上限。
 const LIST_ROWS: usize = 50;
 
-/// # 契約
-/// - 後: 引数 `args` (`prof` の後) を読んで実行したコマンドの終了コード。誤りは理由を標準エラーへ書いて USAGE
-/// - 変える: 外のファイル
-/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
+/// 引数 `args` (`prof` の後) を読んで実行したコマンドの終了コード。誤りは理由を標準エラーへ書いて USAGE。
 pub fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let command = match parse(args) {
         Ok(command) => command,
@@ -76,19 +74,13 @@ enum Drive<'t> {
 
 impl Drive<'_> {
     /// `executor` で `program` を進める。
-    ///
-    /// # 契約
-    /// - 拒む: 記録か場面の報告を書けないか、再生が記録と違えば理由 (違いは MISMATCH の印を付ける)
-    /// - 後: 実行の結果
-    /// - 変える: 外のファイル (記録と場面の報告)
-    /// - 失敗: 変えうる 外のファイル — 記録は実行し終えてから書く
     fn go<X: Executor>(self, executor: &mut X, program: Program<'_>) -> Result<Outcome, Failure> {
         match self {
             Drive::Run { mut host, options, record, shots } => {
                 let (outcome, host) = match record {
                     None => (run_program(&mut *host, executor, program, options), host),
                     Some(path) => {
-                        let (outcome, recorded, host) = trace::record(*host, executor, program, options);
+                        let (outcome, recorded, host) = sake_windows::trace::record(*host, executor, program, options);
                         write(path, text::write(&recorded)).map_err(Failure::Usage)?;
                         eprintln!("sake prof: sake の記録を {} に書いた ({} のやり取り)", path.display(), recorded.events.len());
                         (outcome, Box::new(host))
@@ -102,8 +94,8 @@ impl Drive<'_> {
                 }
                 Ok(outcome)
             }
-            Drive::Replay { trace, options } => trace::replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録と違う: {error:?}"))),
-            Drive::Cross { trace, options } => trace::cross_replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録した実行器の実行と違う: {error:?}"))),
+            Drive::Replay { trace, options } => sake_windows::trace::replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録と違う: {error:?}"))),
+            Drive::Cross { trace, options } => sake_windows::trace::cross_replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録した実行器の実行と違う: {error:?}"))),
         }
     }
 }
@@ -117,21 +109,12 @@ enum Failure {
 }
 
 /// 計測の仕方 `measure` の記録するもの。
-///
-/// # 契約
-/// - 後: 標本の間隔と、`--args` の型と回数で引数を記録する記録するもの
 fn recorder(measure: &Measure) -> Recorder<MeterClock, Counting> {
     let capture = measure.args.as_deref().map_or_else(Capture::none, |patterns| Capture::new(patterns, measure.args_limit));
     Recorder::new(MeterClock::new(), Counting, measure.every).with_capture(capture)
 }
 
 /// 計測して進め、記録を書いて表を出す。
-///
-/// # 契約
-/// - 拒む: 実行ファイルか `--fonts` の機械のフォントを読めない、wasmi を作れない、記録を書けない、再生が記録と違えば理由
-/// - 後: 実行の結果 (記録は `measure.out` に書いた)
-/// - 変える: 外のファイル
-/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
 fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, Failure> {
     let mut files = read_program(exe).map_err(Failure::Usage)?;
     if let Some(dir) = &measure.fonts {
@@ -157,11 +140,6 @@ fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, 
 }
 
 /// `inner` を `recorder` で計測して進め、結果と記録を返す。
-///
-/// # 契約
-/// - 拒む: [`Drive::go`] の拒み
-/// - 後: 計測して進めた結果と記録
-/// - 変える: 外のファイル (記録)
 fn with_meter<X: Executor>(inner: X, recorder: Recorder<MeterClock, Counting>, program: Program<'_>, drive: Drive<'_>) -> Result<(Outcome, Profile), Failure> {
     let mut metered = Metered { inner, meter: recorder };
     let outcome = drive.go(&mut metered, program)?;
@@ -169,9 +147,6 @@ fn with_meter<X: Executor>(inner: X, recorder: Recorder<MeterClock, Counting>, p
 }
 
 /// 実行の終わり方を、このコマンドの終了コードにする。
-///
-/// # 契約
-/// - 後: 終了したなら終了コードの下位 8 ビット。台本の終わり (`scripted` で Halted) なら 0。他は終わり方を標準エラーへ書いて NOT_EXITED
 fn finish(outcome: &Outcome, scripted: bool) -> u8 {
     match &outcome.end {
         End::Exited { code, .. } => code.to_le_bytes()[0],
@@ -186,27 +161,19 @@ fn finish(outcome: &Outcome, scripted: bool) -> u8 {
     }
 }
 
-/// # 契約
-/// - 拒む: 読めなければ理由
-/// - 後: 読んだ sake の記録
+/// 読んだ sake の記録。
 fn read_trace(path: &Path) -> Result<Trace, String> {
     read_text(path, text::parse)
 }
 
-/// # 契約
-/// - 拒む: 読めないか、UTF-8 でないか、`parse` が拒めば、道筋と理由
-/// - 後: ファイル `path` のテキストを `parse` で読んだもの
+/// ファイル `path` のテキストを `parse` で読んだもの。
 fn read_text<T>(path: &Path, parse: impl FnOnce(&str) -> Result<T, ReplayError>) -> Result<T, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let parsed = String::from_utf8(bytes).map_err(|_| ReplayError::Format { line: 0, reason: "UTF-8 でない" }).and_then(|text| parse(&text));
     parsed.map_err(|error| format!("{}: {error:?}", path.display()))
 }
 
-/// # 契約
-/// - 拒む: 記録か実行ファイルを読めない、記録の形でない、書けない、体験版を取れなければ、その理由
-/// - 後: コマンドを実行した終了コード
-/// - 変える: 外のファイル
-/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
+/// コマンドを実行した終了コード。
 fn execute(command: Command) -> Result<u8, String> {
     let failure = |result: Result<u8, Failure>| match result {
         Ok(code) => Ok(code),
@@ -316,26 +283,17 @@ fn execute(command: Command) -> Result<u8, String> {
 }
 
 /// パスのファイル名 (題の既定)。
-///
-/// # 契約
-/// - 後: ファイル名の文。無ければ空
 fn file_name(path: &Path) -> String {
     path.file_name().map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
-/// # 契約
-/// - 拒む: 読めない、UTF-8 でない、記録の形でなければ、その理由
-/// - 後: 読んだ記録
+/// 読んだ記録。
 fn read_profile(path: &Path) -> Result<Profile, String> {
     let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     Profile::read(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// # 契約
-/// - 拒む: 書けなければ、その理由
-/// - 後: ファイルの中身を `contents` にする
-/// - 変える: 外のファイル
-/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
+/// ファイルの中身を `contents` にする。
 fn write(path: &Path, contents: impl AsRef<[u8]>) -> Result<(), String> {
     std::fs::write(path, contents).map_err(|error| format!("{}: {error}", path.display()))
 }

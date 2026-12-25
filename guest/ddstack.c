@@ -4,8 +4,9 @@
  *
  * 呼ぶ前に、使う所より下のスタックを 0xA5 で塗る。呼び返しの入口で、手続きが何も積まないうちに ESP の下の 0x100 バイトを写す。
  *
- * - slot.large: 0x90 下の語の下 16 ビット (dmSize) が、dmFields に届く大きさ (0x27 以上) だった呼び返しの数。
- *   語そのものは実行ごとに変わる (808 では exe の最初の実行が 0、次からが 0x20) ので書かない。
+ * - slot.steady: 一度の列挙の間、0x90 下の語がどの呼び返しでも同じだったか。
+ *   語そのものは実行ごとに変わる (808 では exe の最初の実行が 0、次からが 0x20。CI の Windows では五回に一回、dmFields に届く
+ *   0x27 以上になった) ので書かない。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -21,15 +22,17 @@ IMPORT void *WINAPI GetProcAddress(HMODULE mod, const char *name);
 
 static DWORD below[WORDS];
 static DWORD count;
-static DWORD large;
+static DWORD moved;
+static DWORD kept;
 
 static HRESULT WINAPI seen(void *desc, void *context) {
-    DWORD slot = below[WORDS - 0x24] & 0xFFFFu;
+    DWORD slot = below[WORDS - 0x24];
     (void)desc;
     (void)context;
-    if (slot > 0x26u) {
-        large++;
+    if (count != 0 && slot != kept) {
+        moved++;
     }
+    kept = slot;
     count++;
     return 1;
 }
@@ -58,14 +61,14 @@ static __attribute__((noinline)) void paint(void) {
 static __attribute__((noinline)) void ask(const char *name, DD *device, DWORD flags) {
     HRESULT result;
     count = 0;
-    large = 0;
+    moved = 0;
     paint();
     result = device->vtbl->enum_display_modes(device, flags, NULL, NULL, enter);
     put(name);
     put("\r\n");
     line("  result", (DWORD)result);
     line("  modes", count != 0);
-    line("  slot.large", large);
+    line("  slot.steady", moved == 0);
 }
 
 void entry(void) {

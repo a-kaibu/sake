@@ -1,7 +1,7 @@
 /*
  * システムのフォント (MS ゴシック) の TextOutA の画素: 大きさ・太さ・品質・文字ごとの濃さと、不透明の背景の箱・揃え・
  * 位置の更新・色の混ぜ方・重なる文字を測る。画素は 32 ビットの語ごとの FNV-1a の値で出し、小さな見本だけ全ての画素を出す。
- * CI の Windows には scripts/ci/system-fonts.ps1 が Windows 実機 (808) と同じ msgothic.ttc を入れる。
+ * CI の Windows には .github/actions/windows-machine が Windows 実機 (808) と同じ msgothic.ttc を入れる。
  */
 #include "out.h"
 #include "gdi.h"

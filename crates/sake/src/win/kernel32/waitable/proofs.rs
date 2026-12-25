@@ -5,9 +5,10 @@ use core::num::NonZeroU64;
 
 use kome::SignalMode;
 
-use super::{Negative, cancel_reply, cycle_period, due_nanos, timer_signal_mode};
+use super::{Grid, Negative, Recipe, cancel_reply, cycle_period, due_nanos, flagged, other_kind};
 use crate::win::api::TRUE;
-use crate::win::winmm::timer::{TICK_PHASE_NANOS, expiry_nanos};
+use crate::win::error::WinError;
+use crate::win::ticks::{TICK_PHASE_NANOS, expiry_nanos};
 
 /// 負の期限は今からの 100 ナノ秒の数、0 以上の期限は壁時計からの残り (過ぎていれば 0) で、溢れれば飽和する。
 #[kani::proof]
@@ -40,14 +41,20 @@ fn waitable_expiry_on_the_grid() {
     on_the_grid(15_625_000);
 }
 
-/// 0 でない BOOL は手動 (待ちで減らない合図)、0 は自動。
+/// 旗は 0 から 3 だけを受け取り、1 が手動。
 #[kani::proof]
 #[kani::unwind(1)]
-fn waitable_signal_mode() {
-    let manual: u32 = kani::any();
-    let mode = timer_signal_mode(manual);
-    assert_eq!(matches!(mode, SignalMode::Keep), manual != 0);
-    assert_eq!(matches!(mode, SignalMode::Consume), manual == 0);
+fn waitable_flags() {
+    let flags: u32 = kani::any();
+    match flagged(flags) {
+        Some(Recipe::Timer { mode, grid }) => {
+            assert!(flags <= 3);
+            assert_eq!(matches!(mode, SignalMode::Keep), flags % 2 == 1);
+            assert_eq!(grid == Grid::Fine, flags >= 2);
+        }
+        Some(_) => panic!("タイマでない種類"),
+        None => assert!(flags > 3),
+    }
 }
 
 /// CancelWaitableTimer は動いていたタイマにも止まっていたタイマにも TRUE を返す。
@@ -71,4 +78,12 @@ fn waitable_periods() {
             assert_eq!(nanos.get(), u64::from(period) * 1_000_000);
         }
     }
+}
+
+/// タイマでないハンドルは、2 のビットの権利が無いときだけ ERROR_ACCESS_DENIED。
+#[kani::proof]
+#[kani::unwind(1)]
+fn waitable_other_kinds() {
+    let changes: bool = kani::any();
+    assert_eq!(other_kind(changes), if changes { WinError::INVALID_HANDLE } else { WinError::ACCESS_DENIED });
 }

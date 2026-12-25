@@ -3,8 +3,11 @@
 //!
 //! どの操作がどの種類の変化を何回起こすかは Windows 実機 (guest/chgkinds.golden) で測った。記憶域の名前か中身を変える
 //! handler は、変えた後で [`created`]・[`removed`]・[`renamed`]・[`copied`]・[`written`]・[`changed`] のどれかを呼ぶ
-//! (lint の `disk-changes-noted`)。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
+//!。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
 
+use sake_save::Save;
+use crate::guest::Va;
+use crate::win::args::{Bool32, Flags};
 use kome::{ObjectId, SignalMode, SignalOp, SignalSpec};
 
 use crate::end::{End, or_limit};
@@ -29,10 +32,12 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// 変化の通知のハンドルが指すもの。名前を持てないので、ハンドルはいつも一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChangeWatch {
+    #[save(1)]
     key: WatchKey,
     /// 待つ合図 (このハンドルの分を保持している)。
+    #[save(2)]
     pub(in crate::win) signal: ObjectId,
 }
 
@@ -56,7 +61,6 @@ const UNMEASURED: u32 = 0x160;
 /// - 後: 空か、FILE_NOTIFY_CHANGE_* でないビットがあれば `Invalid`、[`UNMEASURED`] があれば `Unmeasured`、他はその種類の組 @kani(change_filter) @test(sake::guests chgnotif::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: フィルタはどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(u32) -> Filter)]
 const fn filter_of(bits: u32) -> Filter {
     match Kinds::of_filter(bits & !UNMEASURED) {
         Some(kinds) if bits & UNMEASURED == 0 => Filter::Kinds(kinds),
@@ -184,7 +188,6 @@ pub(in crate::win) fn copied(core: &mut Core, env: &mut Env<'_>, to: &FoldedPath
 /// - 後: 属性と書いた時刻、`before` が 0 でなければ大きさも (guest/chgkinds.golden の truncate・truncate.empty) @kani(replaced_file_kinds)
 ///
 /// 篩型で絞らない: 長さはどの値でも (0 と比べるだけ)
-#[flux_rs::spec(fn(u64) -> Kinds)]
 pub(in crate::win) const fn emptied(before: u64) -> Kinds {
     Kinds::ATTRIBUTES.with(Kinds::LAST_WRITE).with(Kinds::SIZE.when(before > 0))
 }
@@ -210,7 +213,6 @@ pub(in crate::win) fn written(core: &mut Core, env: &mut Env<'_>, written: Optio
 /// - 後: 通知が一つも無い (伝える相手がいない) @test(sake::guests filelock::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前と場合はどの値でも (返すだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, Kernel32Case) -> Result<(), End>)]
 pub(in crate::win) fn refuse_watched(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, case: Kernel32Case) -> Result<(), End> {
     if ctx.core().watches.is_empty() { Ok(()) } else { Err(unsupported(api, case)) }
 }
@@ -248,15 +250,15 @@ pub(in crate::win) fn length_before(ctx: &mut Ctx<'_, '_, Kernel32>, path: &Host
 /// - 失敗: 変えうる ctx — 合図を作った後で止まれば、放してから止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subtree, filter): (u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, Flags)) -> Result<Reply, End>)]
+fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subtree, filter): (Va, Bool32, Flags)) -> Result<Reply, End> {
     const API: &str = "FindFirstChangeNotificationA";
-    let (path, ending) = match read_path_ending(ctx, API, name, Chars::Ansi)? {
+    let (path, ending) = match read_path_ending(ctx, API, name.get(), Chars::Ansi)? {
         (Named::Path(path), ending) => (path, ending),
         (Named::Fail(error), _) => return ctx.fail(error, INVALID_HANDLE_VALUE),
         (Named::Raise(reply), _) => return Ok(reply),
     };
-    let filter = match filter_of(filter) {
+    let filter = match filter_of(filter.0) {
         Filter::Kinds(kinds) => kinds,
         Filter::Invalid => return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE),
         Filter::Unmeasured => return Err(unsupported(API, Kernel32Case::ChangeFilterUnmeasured)),
@@ -274,7 +276,7 @@ fn find_first_change_notification_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, subt
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, INVALID_HANDLE_VALUE);
     };
     let core = ctx.parts().1;
-    let watch = ChangeWatch { key: core.watches.insert(path.folded(), subtree != 0, filter, Raised { owner: process, signal }), signal };
+    let watch = ChangeWatch { key: core.watches.insert(path.folded(), subtree.0 != 0, filter, Raised { owner: process, signal }), signal };
     let Some(handle) = core.handles.insert(Object::Change(watch)) else {
         release(ctx, watch)?;
         return Err(End::Limit(kome::Resource::HostMemory));
@@ -306,7 +308,6 @@ pub(in crate::win) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, watch: ChangeWatc
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<ChangeWatch>, End>)]
 fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<ChangeWatch>, End> {
     if handle == INVALID_HANDLE_VALUE {
         return Ok(None);
@@ -315,7 +316,7 @@ fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Change(watch)) => Ok(Some(watch)),
         None => Ok(None),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Key(..) | Object::Section(..) | Object::Snapshot(_) | Object::Port(_) | Object::Desktop | Object::Station) => {
+        Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Key(..) | Object::Section(..) | Object::Snapshot(_) | Object::Port(_) | Object::Desktop | Object::Station) => {
             Err(unsupported(api, Kernel32Case::OtherHandleAsChange))
         }
     }
@@ -330,9 +331,9 @@ fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn find_next_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    let Some(watch) = watch_of(ctx, "FindNextChangeNotification", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn find_next_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    let Some(watch) = watch_of(ctx, "FindNextChangeNotification", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let asked = ctx.parts().1.watches.ask(watch.key).ok_or(state("ハンドルのある通知が表に無い"))?;
     if asked == Asked::Ready {
         return Ok(Reply::Return(TRUE));
@@ -351,14 +352,14 @@ fn find_next_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u3
 /// - 失敗: 変えうる ctx — ハンドルを消した後で合図を放す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn find_close_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    if handle == INVALID_HANDLE_VALUE {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
+fn find_close_change_notification(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    if handle.0 == INVALID_HANDLE_VALUE {
         // 現在のプロセスの疑似ハンドルと同じ値で、CloseHandle と同じく成功する (close.invalid)。
         return Ok(Reply::Return(TRUE));
     }
-    let Some(watch) = watch_of(ctx, "FindCloseChangeNotification", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    ctx.parts().1.handles.remove(Handle(handle));
+    let Some(watch) = watch_of(ctx, "FindCloseChangeNotification", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    ctx.parts().1.handles.remove(handle);
     release(ctx, watch)?;
     Ok(Reply::Return(TRUE))
 }

@@ -1,0 +1,103 @@
+=0x00000001
+  aligned=0x00000000
+borrow.twice=0x88890007 error=0x000004d2
+  data=null
+borrow.twice.none=0x88890007 error=0x000004d2
+  data=null
+reset.borrowed=0x8889000b error=0x00000000
+reset.borrowed.again=0x8889000b error=0x000004d2
+return.beyond=0x88890009 error=0x000004d2
+  padding=0x00000000
+return.beyond.flag=0x80070057 error=0x000004d2
+  padding=0x00000000
+return.flag=0x80070057 error=0x000004d2
+  padding=0x00000000
+reset.borrowed.later=0x8889000b error=0x000004d2
+return.part=0x00000000 error=0x000004d2
+  padding=0x00000064
+borrow.next=0x00000000 error=0x000004d2
+  data=set
+  offset=0x00000000
+return.cancel=0x00000000 error=0x000004d2
+  padding=0x00000064
+borrow.cancel=0x00000000 error=0x000004d2
+  data=set
+return.cancel.flag=0x80070057 error=0x000004d2
+  padding=0x00000064
+return.cancel.again=0x00000000 error=0x000004d2
+  padding=0x00000064
+borrow.same=0x00000000 error=0x000004d2
+  data=set
+  offset=0x00000000
+return.same=0x00000000 error=0x000004d2
+  padding=0x00000244
+borrow.over=0x88890006 error=0x000004d2
+  data=null
+borrow.rest=0x00000000 error=0x000004d2
+  data=set
+  offset=0x00000000
+return.rest=0x00000000 error=0x000004d2
+  padding=0x000012c0
+borrow.full=0x88890006 error=0x000004d2
+  data=null
+borrow.full.none=0x00000000 error=0x000004d2
+  data=null
+reset=0x00000000 error=0x000004d2
+  padding=0x00000000
+borrow.reset=0x00000000 error=0x000004d2
+  data=set
+  offset=0x00000000
+return.reset=0x00000000 error=0x000004d2
+  padding=0x000001e0
+reset.again=0x00000000 error=0x000004d2
+stop.first=0x00000001 error=0x000004d2
+start=0x00000000 error=0x000004d2
+start.again=0x88890005 error=0x000004d2
+reset.running=0x88890005 error=0x000004d2
+borrow.running=0x00000000 error=0x000004d2
+  data=set
+reset.running.borrowed=0x88890005 error=0x000004d2
+return.running=0x00000000 error=0x000004d2
+stop=0x00000000 error=0x000004d2
+stop.again=0x00000001 error=0x000004d2
+reset.stopped=0x00000000 error=0x000004d2
+borrow.fill=0x00000000 error=0x000004d2
+  data=set
+  offset=0x00000000
+return.fill=0x00000000 error=0x000004d2
+  padding=0x000012c0
+still=0x00000001
+start=0x00000000 error=0x000004d2
+rose=0x00000000
+odd=0x00000000
+fell=0x00000001
+left=0x00000000
+empty=0x00000000
+start.empty=0x88890005 error=0x000004d2
+borrow.late=0x00000000 error=0x000004d2
+  data=set
+return.late=0x00000000 error=0x000004d2
+  padding=0x00000000
+borrow.late=0x00000000 error=0x000004d2
+  data=set
+  inside=0x00000001
+return.late=0x00000000 error=0x000004d2
+stop=0x00000000 error=0x000004d2
+kept=0x00000001
+reset=0x00000000 error=0x000004d2
+padding=0x00000000
+borrow.last=0x00000000 error=0x000004d2
+  data=set
+  offset=0x00000000
+return.last=0x00000000 error=0x000004d2
+  padding=0x000001e0
+start=0x00000000 error=0x000004d2
+service.again=0x00000000 error=0x000004d2
+  same=0x00000001
+service.release=0x00000001 error=0x000004d2
+client.release=0x00000001 error=0x000004d2
+borrow.orphan=0x00000000 error=0x000004d2
+  data=set
+return.orphan=0x00000000 error=0x000004d2
+render.release=0x00000000 error=0x000004d2
+wasapirender: end

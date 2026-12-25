@@ -1,17 +1,24 @@
-//! GDI と DIB (guest/gdi.c と sake::win::gdi32::surface)。
+//! GDI と DIB (guest/gdi.c と sake_gdi32::surface)。
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/gdi.golden`) と同じ。
 //! - 画素の規則の性質試験: 行の帯の位置は単純な模型 (向き・行の幅) と同じ、色の変換は表せる
 //!   色で往復する、最も近い色は全ての色より遠くない、三項の ROP は名前のある ROP の式と同じ。
 
 #[cfg(test)]
+#[path = "common/machine_fonts.rs"]
+mod machine_fonts;
+
+#[cfg(test)]
 mod gdi {
+    use super::machine_fonts::with_machine_fonts;
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
-    use sake::win::gdi32::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+    use sake::win::leaf::{Leaves, Loans};
+    use sake_gdi32::surface::{Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn the_gdi_scenario_matches_windows() {
@@ -30,9 +37,9 @@ mod gdi {
         use sake::host::Control;
         use sake::mem::Backings;
         use sake::run::Program;
-        use sake::win::api::{Call, Dll, find};
-        use sake::win::cases::Gdi32Case;
-        use sake::win::{Env, Reply, Windows};
+use sake::win::api::{Call, Dll};
+use sake_gdi32::cases::Gdi32Case;
+use sake::win::{Env, Reply, Windows};
         use sake_guestmem::region::VecRegion;
         use std::collections::BTreeMap;
 
@@ -42,16 +49,19 @@ mod gdi {
         let mut backings = Backings::new(&mut kernel, options.limits.backing_bytes()).expect("実体");
         let mut region = VecRegion::default();
         let mut outgoing = BTreeMap::new();
+        let mut drawn = sake::host::Drawn::default();
         let mut outputs = Vec::new();
-        let mut env = Env::new(&mut kernel, &mut backings, &mut region, &mut host, &mut outgoing, &mut outputs);
+        let mut env = Env::new(&mut kernel, &mut backings, &mut region, &mut host, &mut outgoing, &mut drawn, &mut outputs);
         let program = Program::exe(sake_testkit::GDITEXTZERO);
         let image = sake::pe::parse::<u32>(program.exe).expect("試験の PE");
-        let mut windows = Windows::start(&mut env, sake::win::Executable::Flat(Box::new(image)), program, options).expect("試験のプロセス");
+        let mut leaves = sake_windows::All::default();
+        leaves.split().1.start(program.fonts, program.font_list, &options).expect("画面");
+        let mut windows = Windows::start(&mut env, sake::win::Executable::Flat(Box::new(image)), program, (options, sake_windows::SHELF)).expect("試験のプロセス");
         let thread = env.kernel.ready_thread(0).expect("最初のスレッド");
 
         let mut call = |dll, name: &str, args: &[u32]| {
-            let api = find(dll, name).expect("API の行");
-            (api.call.0)(&mut windows, &mut env, &Call { thread, eip: 0, args })
+            let api = sake_windows::SHELF.find(dll, name).expect("API の行");
+            (api.call.0)(&mut Loans::new(&mut leaves), &mut windows, &mut env, &Call { thread, eip: 0, args })
         };
         let returned = |result| match result {
             Ok(Reply::Return(value)) => value,
@@ -66,10 +76,34 @@ mod gdi {
         assert_eq!(returned(call(Dll::Gdi32, "SelectObject", &[memory, other])), system);
         assert_eq!(returned(call(Dll::Gdi32, "GetCurrentObject", &[memory, 6])), other);
 
+        // 作ったばかりの DC の既定のビットマップへの描画は、画素を残さずに TRUE (guest/defdraw.golden)。
+        assert_eq!(returned(call(Dll::Gdi32, "TextOutA", &[memory, 3, 2, 0, 0])), 1);
+        let bitmap = returned(call(Dll::Gdi32, "CreateCompatibleBitmap", &[screen, 4, 4]));
+        assert_ne!(returned(call(Dll::Gdi32, "SelectObject", &[memory, bitmap])), 0);
+
         // 実機の結果は仮定せず、今の Sake が扱わない二つの範囲を確認する。
         let expected = End::Unsupported(Unsupported::Api { api: "TextOutA", case: Gdi32Case::DrawNonMemoryFont.into() });
         let actual = [memory, screen].map(|dc| call(Dll::Gdi32, "TextOutA", &[dc, 3, 2, 0, 0]));
         assert!(actual.iter().all(|result| result.as_ref().err() == Some(&expected)), "{actual:?}");
+    }
+
+    /// 機械の書体を深い面で使った跡は、実機と同じに浅い面に残る。仮名を描いた後の跡は実機でも前の使い方で変わるので、
+    /// 送り幅は答え、前後の隙間だけを断る。
+    #[test]
+    fn machine_font_traces_match_windows_until_kana_is_drawn() {
+        use sake::end::Unsupported;
+        use sake::run::{CodePage, Program};
+        use sake_gdi32::cases::Gdi32Case;
+        use sake_testkit::{TEXTFADE, TEXTFADE_GOLDEN};
+        use sake_windows::Run;
+
+        let mut host = FakeHost::new(Behavior::default());
+        let options = Options { code_page: CodePage::Western, ..Options::default() };
+        let outcome = with_machine_fonts(|fonts| Ok(host.run(Program::from(TEXTFADE).with_fonts(fonts), options))).unwrap();
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "GetCharABCWidthsW", case: Gdi32Case::UnsettledSmoothing.into() }));
+        let stdout = host.stdout();
+        assert!(stdout.ends_with(b"\r\nt 12289: 16 |"), "{}", String::from_utf8_lossy(stdout));
+        assert!(TEXTFADE_GOLDEN.starts_with(stdout));
     }
 
     /// kikizake GDI.ROP3.TRUTH / NOSRC。全 256 番号で 8 通りの入力を各ビットに並べる。
@@ -269,55 +303,6 @@ mod gdi {
             prop_assert_eq!(from_raw(raw, Depth::Rgb32, &[]), from_raw((raw & 0x00FF_FFFF) | (high << 24), Depth::Rgb32, &[]));
             prop_assert_eq!(from_raw(raw & 0x7FFF, Depth::Rgb555, &[]), from_raw((raw & 0x7FFF) | 0x8000, Depth::Rgb555, &[]));
         }
-
-        /// 領域は足した矩形の点の和で、矩形は互いに重ならない。重なり・囲む矩形・平行移動・引き算も
-        /// 点の集合のとおり。
-        #[test]
-        fn regions_hold_exactly_their_points(parts in prop::collection::vec(any::<[i8; 4]>(), 0..5), cut: [i8; 4], (dx, dy) in (-20i64..20, -20i64..20)) {
-            let area = |[l, t, w, h]: [i8; 4]| Area::at(i64::from(l / 4), i64::from(t / 4), i64::from(w.unsigned_abs() / 8), i64::from(h.unsigned_abs() / 8));
-            let areas: Vec<Area> = parts.iter().map(|part| area(*part)).collect();
-            let cut = area(cut);
-            let mut region = Region::rect(Area::at(0, 0, 0, 0));
-            prop_assert!(region.is_empty() && region.bounds().is_none());
-            for each in &areas {
-                region.add(*each);
-            }
-            let other = Region::rect(cut);
-            let pieces = cut.subtract(areas.first().copied().unwrap_or(cut));
-            prop_assert!(pieces.len() <= 4);
-            let mut any = false;
-            let (mut low_x, mut low_y, mut high_x, mut high_y) = (i64::MAX, i64::MAX, i64::MIN, i64::MIN);
-            let intersection = region.intersect(cut);
-            let common = region.intersect_region(&other);
-            let mut removed = region.clone();
-            removed.remove(cut);
-            let shifted = region.offset(dx, dy);
-            let shifted_cut = cut.shift(dx, dy);
-            for y in -40i64..60 {
-                for x in -40i64..60 {
-                    let inside = areas.iter().any(|each| each.contains(x, y));
-                    prop_assert_eq!(region.contains(x, y), inside);
-                    prop_assert!(region.areas().iter().filter(|each| each.contains(x, y)).count() <= 1);
-                    prop_assert_eq!(intersection.contains(x, y), inside && cut.contains(x, y));
-                    prop_assert_eq!(removed.areas().iter().filter(|each| each.contains(x, y)).count(), usize::from(inside && !cut.contains(x, y)));
-                    prop_assert_eq!(common.contains(x, y), inside && cut.contains(x, y));
-                    let (tx, ty) = (x.wrapping_add(dx), y.wrapping_add(dy));
-                    prop_assert_eq!(shifted_cut.contains(tx, ty), cut.contains(x, y));
-                    prop_assert_eq!(shifted.contains(tx, ty), inside);
-                    let first = areas.first().copied().unwrap_or(cut);
-                    prop_assert_eq!(pieces.iter().filter(|piece| piece.contains(x, y)).count(), usize::from(cut.contains(x, y) && !first.contains(x, y)));
-                    if inside {
-                        any = true;
-                        (low_x, low_y, high_x, high_y) = (low_x.min(x), low_y.min(y), high_x.max(x), high_y.max(y));
-                    }
-                }
-            }
-            prop_assert_eq!(region.is_empty(), !any);
-            let bounds = region.bounds();
-            prop_assert_eq!(bounds.map(|b| (b.left, b.top, b.right, b.bottom)), any.then(|| (low_x, low_y, high_x.wrapping_add(1), high_y.wrapping_add(1))));
-            prop_assert_eq!(Region::rect(cut).is_empty(), cut.is_empty());
-        }
-
         /// BITMAPINFOHEADER の大きさ: 幅は正、高さは 0 でなく (負なら上から下)、全体が 32 ビットに収まる。
         #[test]
         fn layouts_refuse_what_they_cannot_hold(width in -4i32..40, height in -40i32..40, depth in depth()) {
@@ -334,17 +319,6 @@ mod gdi {
                 None => prop_assert!(width <= 0 || height == 0),
             }
             prop_assert!(Layout::new(i32::MAX, i32::MAX, depth).is_none());
-        }
-
-        /// 矩形の重なりは、両方に含まれる点の集合と同じ。
-        #[test]
-        fn intersection_is_the_common_points(a in any::<[i8; 4]>(), b in any::<[i8; 4]>(), x: i8, y: i8) {
-            let area = |[l, t, w, h]: [i8; 4]| Area::at(i64::from(l), i64::from(t), i64::from(w.unsigned_abs()), i64::from(h.unsigned_abs()));
-            let (first, second) = (area(a), area(b));
-            let (x, y) = (i64::from(x), i64::from(y));
-            prop_assert_eq!(first.intersect(second).contains(x, y), first.contains(x, y) && second.contains(x, y));
-            let (cx, cy) = (first.left.max(second.left), first.top.max(second.top));
-            prop_assert_eq!(first.intersect(second).is_empty(), !(first.contains(cx, cy) && second.contains(cx, cy)));
         }
     }
 }

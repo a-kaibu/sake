@@ -1,0 +1,67 @@
+timekeep: start
+written
+  set kept - set
+  write kept - set
+  end kept - set
+  reopen kept - set
+  write.again kept - later
+accessed
+  set kept set kept
+  write kept set later
+  end kept set later
+  reopen kept set kept
+  write.again kept later later
+created
+  set set - kept
+  write set - later
+  end set - later
+  reopen set - kept
+  write.again set - later
+all
+  set set set set
+  write set set set
+  end set set set
+  reopen set set set
+  write.again set later later
+keep.written
+  set set - kept
+  write set - kept
+  end set - kept
+  reopen set - kept
+  write.again set - later
+keep.accessed
+  set set kept kept
+  write set kept later
+  end set kept later
+  reopen set kept kept
+  write.again set later later
+keep.all
+  set set kept kept
+  write set kept kept
+  end set kept kept
+  reopen set kept kept
+  write.again set later later
+zero
+  set set - kept
+  write set - later
+  end set - later
+  reopen set - kept
+  write.again set - later
+none
+  set set - kept
+  write set - later
+  end set - later
+  reopen set - kept
+  write.again set - later
+other handle
+  set set set set
+  second.write set later later
+  write set set set
+  second.close set set set
+undone
+  write set - kept
+  write.again set - set
+move
+  moved set set set
+  copied set - set
+timekeep: end

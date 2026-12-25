@@ -1,0 +1,15 @@
+wait.counter0=0x00000000
+wait.counter1=0x00000000
+total=0x00000fa0
+after.counters.lock_count=0xffffffff
+after.counters.recursion_count=0x00000000
+after.counters.owner_is_me=0x00000000
+after.counters.owner_is_zero=0x00000001
+after.counters.lock_semaphore=0xffffffff
+deleted.debug_info=0x00000000
+deleted.lock_count=0x00000000
+deleted.recursion_count=0x00000000
+deleted.owning_thread=0x00000000
+deleted.lock_semaphore=0x00000000
+deleted.spin_count=0x00000000
+critsec: exit

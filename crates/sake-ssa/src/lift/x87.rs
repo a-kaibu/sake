@@ -27,10 +27,6 @@ enum Size {
 }
 
 /// 相手 `operand` のメモリの番地の式と大きさ (ST(i) と持ち上げない形は `None`)。
-///
-/// # 契約
-/// - 拒む: ST(i)・BCD なら `None`
-/// - 後: 32 ビットの浮動小数点数と 16・32 ビットの整数は 2・4 バイト、64 ビットの浮動小数点数と整数は 8 バイト、80 ビットの浮動小数点数は 10 バイト
 const fn memory(operand: Operand) -> Option<(MemRef, Size)> {
     match operand {
         Operand::Real(mem, Real::F32) | Operand::Int(mem, Integer::I32) => Some((mem, Size::Word(Width::W32))),
@@ -42,9 +38,6 @@ const fn memory(operand: Operand) -> Option<(MemRef, Size)> {
 }
 
 /// 持ち上げる相手か (ST(i)、32・64・80 ビットの浮動小数点数、16・32・64 ビットの整数)。
-///
-/// # 契約
-/// - 後: ST(i) か memory が Some を返す形なら真
 const fn operand_lifted(operand: Operand) -> bool {
     matches!(operand, Operand::St(_)) || memory(operand).is_some()
 }
@@ -91,10 +84,6 @@ pub const fn lifted(op: X87) -> bool {
 }
 
 /// 命令 `op` が読むメモリの番地の式と大きさ。
-///
-/// # 契約
-/// - 拒む: メモリを読まない命令なら `None`
-/// - 後: FLD・FILD・算術・比べる命令のメモリの相手の番地と大きさ、FLDCW は 2 バイト
 const fn read_of(op: X87) -> Option<(MemRef, Size)> {
     match op {
         X87::Load(src) | X87::Arith { op: _, src } | X87::Compare { src, pops: _, unordered: _ } => memory(src),
@@ -132,10 +121,6 @@ const fn read_of(op: X87) -> Option<(MemRef, Size)> {
 }
 
 /// 命令 `op` が書くメモリの番地の式。
-///
-/// # 契約
-/// - 拒む: メモリへ書かない命令なら `None`
-/// - 後: FST・FIST のメモリの相手と、FNSTSW・FNSTCW のメモリの形の番地の式
 const fn write_of(op: X87) -> Option<MemRef> {
     match op {
         X87::Store { dst, pop: _, truncate: _ } => match memory(dst) {

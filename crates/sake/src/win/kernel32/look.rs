@@ -2,6 +2,7 @@
 //! shlwapi の PathIsDirectory・PathFileExists の元)。名前の読み方と属性の決め方は [`super::folders`] が持つ。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
@@ -25,9 +26,9 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesA", name, Chars::Ansi)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    file_attributes(ctx, "GetFileAttributesA", name.get(), Chars::Ansi)
 }
 
 /// # 契約
@@ -37,13 +38,13 @@ fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    file_attributes(ctx, "GetFileAttributesW", name, Chars::Wide)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
+fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
+    file_attributes(ctx, "GetFileAttributesW", name.get(), Chars::Wide)
 }
 
 /// 名前の引数を調べた結果。
-pub(in crate::win) enum Looked {
+pub enum Looked {
     /// 有る。
     There(Seen),
     /// 名前の誤りか、無い。
@@ -53,13 +54,13 @@ pub(in crate::win) enum Looked {
 }
 
 /// 有った名前。
-pub(in crate::win) struct Seen {
+pub struct Seen {
     /// 記憶域の道筋。
     pub(in crate::win) path: HostPath,
     /// ファイルかディレクトリか。
     pub(in crate::win) kind: Kind,
     /// GetFileAttributes の答え。
-    pub(in crate::win) attributes: u32,
+    pub attributes: u32,
 }
 
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` の、有るものの種類と属性。
@@ -72,7 +73,7 @@ pub(in crate::win) struct Seen {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Looked, End>)]
-pub(in crate::win) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
+pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
     let (path, ending) = match spelled(ctx, api, name, chars)? {
         Spelled::Name(Ok((path, ending))) => {
             let ending = part_ending(&path, ending);
@@ -117,9 +118,27 @@ fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32
     }
 }
 
+/// ANSI の名前 `name` のものの種類 (GetFileAttributesA と同じ見方)。
+///
+/// # 契約
+/// - 拒む: [`look`] の拒むものと読めない名前なら `End`
+/// - 後: 根とディレクトリは `Directory`、ファイルは `File`。無いか名前が誤っていればそのエラー @test(sake::guests shdir::the_default_host_matches_windows) @test(sake::guests pathwrite::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Kind, WinError>, End>)]
+pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Kind, WinError>, End> {
+    match look(ctx, api, name, Chars::Ansi)? {
+        Looked::There(seen) => Ok(Ok(seen.kind)),
+        Looked::Fail(error) => Ok(Err(error)),
+        Looked::Raise(_) => Err(crate::win::state("読めた名前が読めない")),
+    }
+}
+
 /// 名前の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Kind {
+pub enum Kind {
     /// ファイル。
     File,
     /// ディレクトリ。

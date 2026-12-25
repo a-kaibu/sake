@@ -5,13 +5,6 @@ use sake_cpu::f80::F80;
 use super::{X87, X87_C1, X87_C1_A, X87_C1_B, X87_CONTROL, X87_EMPTY, X87_F64, X87_IP, X87_LEN, X87_STATUS, X87_TOP, long_at, word_at};
 
 /// x87 の部分の中の位置。
-///
-/// # 契約
-/// - 拒む: `offset` が x87 の部分より前なら `None`
-/// - 後: 状態の記憶の `offset` の、x87 の部分の初めからの位置
-///
-/// 篩型で絞らない: 位置はどの値でも (前なら None)
-#[flux_rs::spec(fn(u32) -> Option<usize>)]
 fn x87_at(offset: u32) -> Option<usize> {
     usize::try_from(offset.checked_sub(X87)?).ok()
 }
@@ -27,7 +20,6 @@ const MANTISSA: u64 = (1 << 52) - 1;
 ///
 /// 篩型で絞らない: 80 ビットの値はどの値でも (収まらなければ None)、答えは倍精度のどのビットでもありうる
 #[must_use]
-#[flux_rs::spec(fn(F80) -> Option<u64>)]
 pub fn exact_f64(value: F80) -> Option<u64> {
     let sign = u64::from(value.sign_exponent & 0x8000) << 48;
     let exponent = value.sign_exponent & 0x7FFF;
@@ -46,7 +38,6 @@ pub fn exact_f64(value: F80) -> Option<u64> {
 ///
 /// 篩型で絞らない: 状態の値はどの値でも (バイト列に並べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(&sake_cpu::Cpu) -> [u8; _])]
 pub fn encode_x87(cpu: &sake_cpu::Cpu) -> [u8; X87_LEN] {
     let mut bytes = [0u8; X87_LEN];
     let parts = cpu.fpu.parts();

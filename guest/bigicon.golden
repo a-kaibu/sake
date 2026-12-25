@@ -1,0 +1,417 @@
+bigicon: start
+loaded=0x00000001
+class=0x00000001
+class=0x00000001
+popup
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.resource
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.resource.again
+  old=resource error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.application
+  old=resource error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+small.warning
+  old=0 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+big.resource.with_small
+  old=application error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null.twice
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.null
+  old=resource error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.first
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.after_small
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.other
+  old=resource error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=application error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.null.system
+  old=application error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+big.resource.last
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+destroy=0x00000001
+caption
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.resource
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.resource.again
+  old=resource error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.application
+  old=resource error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+small.warning
+  old=0 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+big.resource.with_small
+  old=application error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null.twice
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.null
+  old=resource error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.first
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.after_small
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.other
+  old=resource error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=application error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.null.system
+  old=application error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+big.resource.last
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+destroy=0x00000001
+overlapped
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.resource
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.resource.again
+  old=resource error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.application
+  old=resource error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+small.warning
+  old=0 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+big.resource.with_small
+  old=application error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null.twice
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.null
+  old=resource error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.first
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.after_small
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.other
+  old=resource error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=application error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.null.system
+  old=application error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+big.resource.last
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+destroy=0x00000001
+class
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.resource
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.resource.again
+  old=resource error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.application
+  old=resource error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+small.warning
+  old=0 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=application error=0x000004d2
+big.resource.with_small
+  old=application error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=warning same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=warning error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+small.null.twice
+  old=0 error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+big.null
+  old=resource error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.null.again
+  old=0 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=0 same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+small.first
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=0 error=0x000004d2
+big.after_small
+  old=0 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000002 icon=resource same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=resource error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.other
+  old=resource error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=application same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=application error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+small.null.system
+  old=application error=0x00000006
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=warning error=0x000004d2
+big.resource.last
+  old=warning error=0x00000000
+  get=0x00000002 icon=other same_as_last=0x00000000 error=0x000004d2
+  get=0x00000002 icon=other same_as_last=0x00000001 error=0x000004d2
+  get=0x00000000 icon=0 error=0x000004d2
+  get=0x00000001 icon=resource error=0x000004d2
+destroy=0x00000001
+pair.same=0x00000000
+framed
+activate.call
+  proc=window msg=0x00000086 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=window msg=0x00000086 result=0x00000001
+activate result=0x00000001 error=0x00000000
+frame.call
+  proc=window msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000037 after=0x00000000
+  ret=window msg=0x00000046 result=0x00000000
+  proc=window msg=0x00000083 error=0x000004d2 wparam=0x00000001 rect=0x00000064,0x0000003c,0x00000190,0x00000104 old_window=0x00000064,0x0000003c,0x00000190,0x00000104 old_client=0x0000006c,0x0000005b,0x00000188,0x000000fc pos_flags=0x0000183f pos_after=0x00000000
+  ret=window msg=0x00000083 result=0x00000000 after=0x0000006c,0x0000005b,0x00000188,0x000000fc
+frame result=0x00000001 error=0x000004d2
+move.call
+  proc=window msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000078,0x00000050,0x00000140,0x000000dc flags=0x0000001c after=0x00000000
+  ret=window msg=0x00000046 result=0x00000000
+  proc=window msg=0x00000083 error=0x000004d2 wparam=0x00000001 rect=0x00000078,0x00000050,0x000001b8,0x0000012c old_window=0x00000064,0x0000003c,0x00000190,0x00000104 old_client=0x0000006c,0x0000005b,0x00000188,0x000000fc pos_flags=0x0000181c pos_after=0x00000000
+  ret=window msg=0x00000083 result=0x00000000 after=0x00000080,0x0000006f,0x000001b0,0x00000124
+  proc=window msg=0x00000003 error=0x000004d2 wparam=0x00000000 lparam=0x006f0080
+  ret=window msg=0x00000003 result=0x00000000
+  proc=window msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x00b50130
+  ret=window msg=0x00000005 result=0x00000000
+move result=0x00000001 error=0x000004d2
+exstyle.call
+  proc=window msg=0x0000007c error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000010
+  ret=window msg=0x0000007c result=0x00000000
+  proc=window msg=0x0000007d error=0x000004d2 wparam=0xffffffec old=0x00000100 new=0x00000010
+  ret=window msg=0x0000007d result=0x00000000
+exstyle result=0x00000100 error=0x000004d2
+bigicon: end

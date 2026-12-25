@@ -1,16 +1,16 @@
-//! ole32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+//! ole32 の関数が止める、扱わない使い方。
 
 cases! {
     /// ole32 の、扱わない使い方。
-    Ole32Case, Ole32 {
+    Ole32Case {
+        AdriftStream = "絵の読み手が読み終えた所からの、今の位置を使う方法 (どこまで読むかを測っていない)",
         HeapExhausted = "GUID の文字列を置けないヒープ",
         InitCountExhausted = "尽きた初期化の回数",
-        KeepOnRelease = "fDeleteOnRelease が FALSE",
         LongClassText = "256 単位より長いクラスの文字列",
         NotHeapBlock = "プロセスのヒープのブロックでない番地",
         NotMalloc = "IMalloc でないポインタ",
         NotStream = "流れでないポインタ",
-        NullHglobal = "NULL の HGLOBAL (新しく確保する)",
+        NotTaskbarList = "タスクバーの一覧でないポインタ",
         NullOrUnwritableOut = "NULL か書けない出力先",
         OleReservedArg = "OleInitialize の NULL でない予約の引数",
         OleUninitializeWithoutOle = "OLE を初期化していないで COM を初期化しているスレッドの OleUninitialize",
@@ -18,13 +18,20 @@ cases! {
         OtherMemoryContext = "MEMCTX_TASK でない文脈",
         ReservedGivenToEx = "CoInitializeEx の NULL でない予約の引数",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
+        StreamBlockShrunk = "ゲストが流れの大きさより小さくした HGLOBAL",
+        StreamOver4GiB = "4 GiB 以上になる流れの位置",
         SingleOnMultiThread = "複数のスレッドのアパートメントのスレッドの CoInitialize か OleInitialize",
         PropertyType = "後始末を測っていない型の PROPVARIANT",
         UnknownClass = "sake が作り手を持たないクラス",
         OtherBlanket = "WMI の接続でない代理か、測っていない引数の CoSetProxyBlanket",
         UnmeasuredActivation = "測っていない組合せの引数の CoCreateInstance",
         UnmeasuredProgId = "測っていない ProgID (Windows の登録に有るか分からない)",
+        UnmeasuredTaskbarInterface = "タスクバーの一覧が答えるか測っていない IID",
+        UnmeasuredTaskbarState = "測っていないタスクバーの進み具合の状態",
+        UnmeasuredStreamInterface = "流れの QueryInterface で測っていない IID",
+        UnreadableBytes = "読めない入れ物",
         UnreadableGuid = "読めない GUID の番地",
+        UnreadableHeldInfo = "スレッドの終わりに関数の表を読めないエラーの情報",
         UnreadableText = "読めない文字列",
         UnwritableOut = "書けない出力先",
         WmiClass = "sake の機械が答えを持たない WMI のクラス",

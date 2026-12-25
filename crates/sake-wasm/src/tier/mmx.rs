@@ -24,9 +24,6 @@ pub(super) enum Mark {
 }
 
 /// 命令 `op` の後の TOP と空きの印。
-///
-/// # 契約
-/// - 後: EMMS なら Emptied、他は Entered
 pub(super) const fn mark_of(op: LiftedMmx) -> Mark {
     if op.get().enters() { Mark::Entered } else { Mark::Emptied }
 }
@@ -66,10 +63,6 @@ pub(super) struct State {
 }
 
 /// 作用の MMX の命令。
-///
-/// # 契約
-/// - 拒む: MMX の命令の計算でなければ `None`
-/// - 後: 作用の命令
 pub(super) const fn step_of(effect: Effect) -> Option<LiftedMmx> {
     if let Effect::X87(step) = effect
         && let Unit::Mmx(op) = step.op
@@ -100,23 +93,11 @@ impl Plan {
     }
 
     /// v128 の局所変数の数 (読むか書くレジスタの数)。
-    ///
-    /// # 契約
-    /// - 後: 入口で読むか周の中で書くレジスタの数 (周の中で読むレジスタは、このどちらか)
-    ///
-    /// 篩型で絞らない: ビットの数は篩型では追えない
-    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn vectors(&self) -> u32 {
         (self.entry | self.written).count_ones()
     }
 
     /// 局所変数を置く: v128 を `vector` から vectors 個、i64 を `wide`、i32 を `ok` に。
-    ///
-    /// # 契約
-    /// - 後: 読むか書くレジスタに vector から順に番号を付け、wide と ok を置いた見通し
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
-    #[flux_rs::spec(fn(Self, u32, u32, u32) -> Self)]
     pub(super) fn place(mut self, vector: u32, wide: u32, ok: u32) -> Plan {
         let mut next = vector;
         for (reg, slot) in (0u32..).zip(&mut self.registers) {
@@ -132,40 +113,22 @@ impl Plan {
 }
 
 /// 命令 `op` の書く MM レジスタのビット。
-///
-/// # 契約
-/// - 後: LiftedMmx::writes のレジスタのビット (書かなければ 0)
-///
-/// 篩型で絞らない: ビットの並びはどの値でも
-#[flux_rs::spec(fn(LiftedMmx) -> u8)]
 fn written(op: LiftedMmx) -> u8 {
     op.writes().map_or(0, |reg| 1u8 << (reg & 7))
 }
 
 impl State {
-    /// # 契約
-    /// - 後: 周の入口の状態
+    /// 周の入口の状態。
     pub(super) const fn new(plan: Plan) -> State {
         State { plan, mark: Mark::Entry, dirty: 0, checked: false }
     }
 
     /// MM レジスタ `reg` の局所変数。
-    ///
-    /// # 契約
-    /// - 前: `reg` はブロックが読むか書く @caller
-    /// - 後: 局所変数の番号 (割り当てが無ければ u32::MAX: 検証が module を拒む)
-    ///
-    /// 篩型で絞らない: 番号は下位 3 ビットだけを使うので全ての値を受け付ける
-    #[flux_rs::spec(fn(&Self, sake_cpu::RegBits) -> u32)]
     pub(super) fn register(&self, reg: sake_cpu::RegBits) -> u32 {
         self.plan.registers.get(usize::from(reg & 7)).copied().unwrap_or(u32::MAX)
     }
 
     /// 命令 `op` を終えた。
-    ///
-    /// # 契約
-    /// - 後: TOP と空きの印と、書いたレジスタを命令の後にする
-    /// - 変える: self
     pub(super) fn done(&mut self, op: LiftedMmx) {
         self.mark = mark_of(op);
         self.dirty |= written(op);
@@ -173,12 +136,6 @@ impl State {
 }
 
 /// 状態の記憶の、物理的なレジスタ `reg` の位置。
-///
-/// # 契約
-/// - 後: X87 + 16 * reg
-///
-/// 篩型で絞らない: 番号はどの値でも (飽和の計算で位置を作るだけ)
-#[flux_rs::spec(fn(u32) -> u32)]
 const fn register_at(reg: u32) -> u32 {
     abi::X87.saturating_add(reg.saturating_mul(16))
 }
@@ -224,12 +181,6 @@ impl Tier<'_> {
     }
 
     /// 状態の記憶の 32 ビットの欄 `offset` を積む。
-    ///
-    /// # 契約
-    /// - 後: 欄の値を積む命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn word(&mut self, offset: u32) {
         self.konst(0);
@@ -237,12 +188,6 @@ impl Tier<'_> {
     }
 
     /// 周の中の最初の MMX の作用の前で、入口の確かめが成り立たなければ命令の前の状態で抜ける。
-    ///
-    /// # 契約
-    /// - 後: 周の中で最初なら ok が 0 のとき `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Option<Step>, u32) -> ())]
     pub(super) fn mmx_enter(&mut self, before: Option<Step>, step: u32) {
         if self.mmx.checked {
@@ -279,12 +224,6 @@ impl Tier<'_> {
     }
 
     /// MM レジスタ `registers` と、TOP・空きの印 `mark` を記憶へ書く。
-    ///
-    /// # 契約
-    /// - 後: レジスタごとに仮数 (局所変数の下の 64 ビット) と符号・指数 0xFFFF を書き、倍精度の印を消し、mark が Entry でなければ TOP を 0、空きの印を 0 (Entered) か 0xFF (Emptied) にする命令を足す
-    /// - 変える: self.code
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Mark, u8) -> ())]
     fn mmx_write(&mut self, mark: Mark, registers: u8) {
         for (reg, local) in (0u32..).zip(self.mmx.plan.registers) {

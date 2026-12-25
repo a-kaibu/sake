@@ -1,0 +1,355 @@
+/*
+ * 触れない番地を渡した kernel32 の日付と時刻の書式・道筋と名前の探し方・プロセスとスレッドの値・地域と時差・他のプロセスのメモリの
+ * 関数の縦断シナリオ (アトムと advapi32 は guest/rawptr.c)。
+ *
+ * 例外になるか (その番地と、読みか書きか)、エラーを返すか、別の出力 (ROOM) へ先に書くかを、関数の番地の引数ごとに書く。
+ */
+#include "sehseen.h"
+
+#define MARK 1234u
+#define BAD 0x1000u
+#define UNSET 0xCDCDCDCDu
+
+typedef DWORD(WINAPI *One)(DWORD);
+typedef DWORD(WINAPI *Two)(DWORD, DWORD);
+typedef DWORD(WINAPI *Three)(DWORD, DWORD, DWORD);
+typedef DWORD(WINAPI *Four)(DWORD, DWORD, DWORD, DWORD);
+typedef DWORD(WINAPI *Five)(DWORD, DWORD, DWORD, DWORD, DWORD);
+typedef DWORD(WINAPI *Six)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+
+IMPORT DWORD WINAPI GetDateFormatA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetTimeFormatA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetLongPathNameA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetShortPathNameA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI SearchPathA(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI NeedCurrentDirectoryForExePathA(DWORD);
+IMPORT DWORD WINAPI GetDateFormatW(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetTimeFormatW(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetLongPathNameW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetShortPathNameW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI SearchPathW(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI NeedCurrentDirectoryForExePathW(DWORD);
+IMPORT DWORD WINAPI GetTempFileNameW(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetProcessPriorityBoost(DWORD, DWORD);
+IMPORT DWORD WINAPI GetProcessTimes(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetThreadPriorityBoost(DWORD, DWORD);
+IMPORT DWORD WINAPI GetThreadTimes(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetSystemTimes(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI SetThreadErrorMode(DWORD, DWORD);
+IMPORT DWORD WINAPI SetThreadStackGuarantee(DWORD);
+IMPORT DWORD WINAPI GetCurrentThreadStackLimits(DWORD, DWORD);
+IMPORT DWORD WINAPI LCIDToLocaleName(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI LocaleNameToLCID(DWORD, DWORD);
+IMPORT DWORD WINAPI GetSystemDefaultLocaleName(DWORD, DWORD);
+IMPORT DWORD WINAPI CompareStringOrdinal(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CheckNameLegalDOS8Dot3A(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CheckNameLegalDOS8Dot3W(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetTimeZoneInformationForYear(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI SystemTimeToTzSpecificLocalTime(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI TzSpecificLocalTimeToSystemTime(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI GetDynamicTimeZoneInformation(DWORD);
+IMPORT DWORD WINAPI GetSystemTimePreciseAsFileTime(DWORD);
+IMPORT DWORD WINAPI ReadProcessMemory(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI WriteProcessMemory(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI VirtualQueryEx(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI VirtualProtectEx(DWORD, DWORD, DWORD, DWORD, DWORD);
+IMPORT BOOL WINAPI VirtualProtect(LPVOID, DWORD, DWORD, DWORD *);
+IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
+IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
+
+/* 一つの呼び出し。引数の MOMENT から後は下の表の番地に読み替える。shown が偽なら値は 0 でないかだけを書く。 */
+typedef struct {
+    const char *name;
+    const void *function;
+    DWORD count;
+    BOOL shown;
+    DWORD arguments[6];
+} Case;
+
+#define PLACE 0xF0000000u
+#define MOMENT (PLACE + 0)
+#define ROOM (PLACE + 1)
+#define SIZE (PLACE + 2)
+#define TEXT (PLACE + 3)
+#define WTEXT (PLACE + 4)
+#define TEXTDOT (PLACE + 5)
+#define WTEXTDOT (PLACE + 6)
+#define TEXTWINDOWS (PLACE + 7)
+#define WTEXTWINDOWS (PLACE + 8)
+#define TEXTSYSTEM (PLACE + 9)
+#define WTEXTSYSTEM (PLACE + 10)
+#define OPENED (PLACE + 11)
+/* 利用者のプログラムの触れない番地。 */
+#define KERNEL (PLACE + 12)
+/* 呼ぶたびに見張り (PAGE_GUARD) を付け直すページ。 */
+#define GUARDED (PLACE + 13)
+
+static unsigned short moment[8] = {2026, 1, 1, 5, 13, 45, 59, 7};
+static DWORD room[64];
+static DWORD size;
+static DWORD *PLACES[] = {
+    (DWORD *)moment, room, &size, (DWORD *)"dhx", (DWORD *)L"dhx", (DWORD *)".", (DWORD *)L".", (DWORD *)"C:\\Windows", (DWORD *)L"C:\\Windows", (DWORD *)"system32", (DWORD *)L"system32", NULL, (DWORD *)0xFFFF0000u, NULL,
+};
+
+static const Case CASES[] = {
+    {"GetDateFormatA.moment", GetDateFormatA, 6, TRUE, {0x409, 0, BAD, TEXT, ROOM, 60}},
+    {"GetDateFormatA.format", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, KERNEL, ROOM, 60}},
+    {"GetDateFormatA.out", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, BAD, 60}},
+    {"GetDateFormatA.out.small", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, BAD, 1}},
+    {"GetDateFormatA.out.zero", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, BAD, 0}},
+    {"GetDateFormatA.moment_and_format", GetDateFormatA, 6, TRUE, {0x409, 0, BAD, 0x2000, ROOM, 60}},
+    {"GetDateFormatA.format_and_out", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, 0x2000, BAD, 60}},
+    {"GetDateFormatA.moment.bad_flags", GetDateFormatA, 6, TRUE, {0x409, 0x33, BAD, 0, ROOM, 60}},
+    {"GetDateFormatA.moment.bad_locale", GetDateFormatA, 6, TRUE, {0xFFFF, 0, BAD, TEXT, ROOM, 60}},
+    {"GetDateFormatA.format.bad_locale", GetDateFormatA, 6, TRUE, {0xFFFF, 0, MOMENT, BAD, ROOM, 60}},
+    {"GetDateFormatA.moment.negative", GetDateFormatA, 6, TRUE, {0x409, 0, BAD, TEXT, ROOM, 0xFFFFFFFFu}},
+    {"GetDateFormatA.format.guard", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, GUARDED, ROOM, 60}},
+    {"GetDateFormatA.out.guard", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, GUARDED, 60}},
+    {"GetTimeFormatA.moment", GetTimeFormatA, 6, TRUE, {0x409, 0, BAD, TEXT, ROOM, 60}},
+    {"GetTimeFormatA.format", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, KERNEL, ROOM, 60}},
+    {"GetTimeFormatA.out", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, BAD, 60}},
+    {"GetTimeFormatA.out.small", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, BAD, 1}},
+    {"GetTimeFormatA.out.zero", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, BAD, 0}},
+    {"GetTimeFormatA.moment_and_format", GetTimeFormatA, 6, TRUE, {0x409, 0, BAD, 0x2000, ROOM, 60}},
+    {"GetTimeFormatA.format_and_out", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, 0x2000, BAD, 60}},
+    {"GetTimeFormatA.moment.bad_flags", GetTimeFormatA, 6, TRUE, {0x409, 0x33, BAD, 0, ROOM, 60}},
+    {"GetTimeFormatA.moment.bad_locale", GetTimeFormatA, 6, TRUE, {0xFFFF, 0, BAD, TEXT, ROOM, 60}},
+    {"GetTimeFormatA.format.bad_locale", GetTimeFormatA, 6, TRUE, {0xFFFF, 0, MOMENT, BAD, ROOM, 60}},
+    {"GetTimeFormatA.moment.negative", GetTimeFormatA, 6, TRUE, {0x409, 0, BAD, TEXT, ROOM, 0xFFFFFFFFu}},
+    {"GetTimeFormatA.format.guard", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, GUARDED, ROOM, 60}},
+    {"GetTimeFormatA.out.guard", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, GUARDED, 60}},
+    {"GetLongPathNameA.name", GetLongPathNameA, 3, TRUE, {BAD, ROOM, 60}},
+    {"GetLongPathNameA.out", GetLongPathNameA, 3, TRUE, {TEXTDOT, BAD, 60}},
+    {"GetLongPathNameA.out.small", GetLongPathNameA, 3, TRUE, {TEXTDOT, BAD, 1}},
+    {"GetLongPathNameA.both", GetLongPathNameA, 3, TRUE, {BAD, 0x2000, 60}},
+    {"GetLongPathNameA.name.guard", GetLongPathNameA, 3, TRUE, {GUARDED, ROOM, 60}},
+    {"GetLongPathNameA.out.guard", GetLongPathNameA, 3, TRUE, {TEXTDOT, GUARDED, 60}},
+    {"GetShortPathNameA.name", GetShortPathNameA, 3, TRUE, {BAD, ROOM, 60}},
+    {"GetShortPathNameA.out", GetShortPathNameA, 3, TRUE, {TEXTDOT, BAD, 60}},
+    {"GetShortPathNameA.out.small", GetShortPathNameA, 3, TRUE, {TEXTDOT, BAD, 1}},
+    {"GetShortPathNameA.both", GetShortPathNameA, 3, TRUE, {BAD, 0x2000, 60}},
+    {"GetShortPathNameA.name.guard", GetShortPathNameA, 3, TRUE, {GUARDED, ROOM, 60}},
+    {"GetShortPathNameA.out.guard", GetShortPathNameA, 3, TRUE, {TEXTDOT, GUARDED, 60}},
+    {"SearchPathA.places", SearchPathA, 6, TRUE, {BAD, TEXT, 0, 60, ROOM, 0}},
+    {"SearchPathA.name", SearchPathA, 6, TRUE, {0, BAD, 0, 60, ROOM, 0}},
+    {"SearchPathA.extension", SearchPathA, 6, FALSE, {TEXTWINDOWS, TEXTSYSTEM, BAD, 60, ROOM, 0}},
+    {"SearchPathA.out", SearchPathA, 6, FALSE, {TEXTWINDOWS, TEXTSYSTEM, 0, 60, BAD, 0}},
+    {"SearchPathA.part", SearchPathA, 6, FALSE, {TEXTWINDOWS, TEXTSYSTEM, 0, 60, ROOM, BAD}},
+    {"SearchPathA.part.missing", SearchPathA, 6, FALSE, {TEXTWINDOWS, TEXT, 0, 60, ROOM, BAD}},
+    {"SearchPathA.places_and_name", SearchPathA, 6, TRUE, {BAD, 0x2000, 0x3000, 60, ROOM, 0}},
+    {"SearchPathA.extension.missing", SearchPathA, 6, TRUE, {TEXTWINDOWS, TEXT, BAD, 60, ROOM, 0}},
+    {"NeedCurrentDirectoryForExePathA.name", NeedCurrentDirectoryForExePathA, 1, TRUE, {BAD}},
+    {"GetDateFormatW.moment", GetDateFormatW, 6, TRUE, {0x409, 0, BAD, WTEXT, ROOM, 60}},
+    {"GetDateFormatW.format", GetDateFormatW, 6, TRUE, {0x409, 0, MOMENT, KERNEL, ROOM, 60}},
+    {"GetDateFormatW.out", GetDateFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, BAD, 60}},
+    {"GetDateFormatW.out.small", GetDateFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, BAD, 1}},
+    {"GetDateFormatW.out.zero", GetDateFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, BAD, 0}},
+    {"GetDateFormatW.moment_and_format", GetDateFormatW, 6, TRUE, {0x409, 0, BAD, 0x2000, ROOM, 60}},
+    {"GetDateFormatW.format_and_out", GetDateFormatW, 6, TRUE, {0x409, 0, MOMENT, 0x2000, BAD, 60}},
+    {"GetDateFormatW.moment.bad_flags", GetDateFormatW, 6, TRUE, {0x409, 0x33, BAD, 0, ROOM, 60}},
+    {"GetDateFormatW.moment.bad_locale", GetDateFormatW, 6, TRUE, {0xFFFF, 0, BAD, WTEXT, ROOM, 60}},
+    {"GetDateFormatW.format.bad_locale", GetDateFormatW, 6, TRUE, {0xFFFF, 0, MOMENT, BAD, ROOM, 60}},
+    {"GetDateFormatW.moment.negative", GetDateFormatW, 6, TRUE, {0x409, 0, BAD, WTEXT, ROOM, 0xFFFFFFFFu}},
+    {"GetDateFormatW.format.guard", GetDateFormatW, 6, TRUE, {0x409, 0, MOMENT, GUARDED, ROOM, 60}},
+    {"GetDateFormatW.out.guard", GetDateFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, GUARDED, 60}},
+    {"GetTimeFormatW.moment", GetTimeFormatW, 6, TRUE, {0x409, 0, BAD, WTEXT, ROOM, 60}},
+    {"GetTimeFormatW.format", GetTimeFormatW, 6, TRUE, {0x409, 0, MOMENT, KERNEL, ROOM, 60}},
+    {"GetTimeFormatW.out", GetTimeFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, BAD, 60}},
+    {"GetTimeFormatW.out.small", GetTimeFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, BAD, 1}},
+    {"GetTimeFormatW.out.zero", GetTimeFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, BAD, 0}},
+    {"GetTimeFormatW.moment_and_format", GetTimeFormatW, 6, TRUE, {0x409, 0, BAD, 0x2000, ROOM, 60}},
+    {"GetTimeFormatW.format_and_out", GetTimeFormatW, 6, TRUE, {0x409, 0, MOMENT, 0x2000, BAD, 60}},
+    {"GetTimeFormatW.moment.bad_flags", GetTimeFormatW, 6, TRUE, {0x409, 0x33, BAD, 0, ROOM, 60}},
+    {"GetTimeFormatW.moment.bad_locale", GetTimeFormatW, 6, TRUE, {0xFFFF, 0, BAD, WTEXT, ROOM, 60}},
+    {"GetTimeFormatW.format.bad_locale", GetTimeFormatW, 6, TRUE, {0xFFFF, 0, MOMENT, BAD, ROOM, 60}},
+    {"GetTimeFormatW.moment.negative", GetTimeFormatW, 6, TRUE, {0x409, 0, BAD, WTEXT, ROOM, 0xFFFFFFFFu}},
+    {"GetTimeFormatW.format.guard", GetTimeFormatW, 6, TRUE, {0x409, 0, MOMENT, GUARDED, ROOM, 60}},
+    {"GetTimeFormatW.out.guard", GetTimeFormatW, 6, TRUE, {0x409, 0, MOMENT, WTEXT, GUARDED, 60}},
+    {"GetLongPathNameW.name", GetLongPathNameW, 3, TRUE, {BAD, ROOM, 60}},
+    {"GetLongPathNameW.out", GetLongPathNameW, 3, TRUE, {WTEXTDOT, BAD, 60}},
+    {"GetLongPathNameW.out.small", GetLongPathNameW, 3, TRUE, {WTEXTDOT, BAD, 1}},
+    {"GetLongPathNameW.both", GetLongPathNameW, 3, TRUE, {BAD, 0x2000, 60}},
+    {"GetLongPathNameW.name.guard", GetLongPathNameW, 3, TRUE, {GUARDED, ROOM, 60}},
+    {"GetLongPathNameW.out.guard", GetLongPathNameW, 3, TRUE, {WTEXTDOT, GUARDED, 60}},
+    {"GetShortPathNameW.name", GetShortPathNameW, 3, TRUE, {BAD, ROOM, 60}},
+    {"GetShortPathNameW.out", GetShortPathNameW, 3, TRUE, {WTEXTDOT, BAD, 60}},
+    {"GetShortPathNameW.out.small", GetShortPathNameW, 3, TRUE, {WTEXTDOT, BAD, 1}},
+    {"GetShortPathNameW.both", GetShortPathNameW, 3, TRUE, {BAD, 0x2000, 60}},
+    {"GetShortPathNameW.name.guard", GetShortPathNameW, 3, TRUE, {GUARDED, ROOM, 60}},
+    {"GetShortPathNameW.out.guard", GetShortPathNameW, 3, TRUE, {WTEXTDOT, GUARDED, 60}},
+    {"SearchPathW.places", SearchPathW, 6, TRUE, {BAD, WTEXT, 0, 60, ROOM, 0}},
+    {"SearchPathW.name", SearchPathW, 6, TRUE, {0, BAD, 0, 60, ROOM, 0}},
+    {"SearchPathW.extension", SearchPathW, 6, FALSE, {WTEXTWINDOWS, WTEXTSYSTEM, BAD, 60, ROOM, 0}},
+    {"SearchPathW.out", SearchPathW, 6, FALSE, {WTEXTWINDOWS, WTEXTSYSTEM, 0, 60, BAD, 0}},
+    {"SearchPathW.part", SearchPathW, 6, FALSE, {WTEXTWINDOWS, WTEXTSYSTEM, 0, 60, ROOM, BAD}},
+    {"SearchPathW.part.missing", SearchPathW, 6, FALSE, {WTEXTWINDOWS, WTEXT, 0, 60, ROOM, BAD}},
+    {"SearchPathW.places_and_name", SearchPathW, 6, TRUE, {BAD, 0x2000, 0x3000, 60, ROOM, 0}},
+    {"SearchPathW.extension.missing", SearchPathW, 6, TRUE, {WTEXTWINDOWS, WTEXT, BAD, 60, ROOM, 0}},
+    {"NeedCurrentDirectoryForExePathW.name", NeedCurrentDirectoryForExePathW, 1, TRUE, {BAD}},
+    {"GetTempFileNameW.directory", GetTempFileNameW, 4, TRUE, {BAD, WTEXT, 1, ROOM}},
+    {"GetTempFileNameW.prefix", GetTempFileNameW, 4, TRUE, {WTEXTDOT, BAD, 1, ROOM}},
+    {"GetTempFileNameW.out", GetTempFileNameW, 4, TRUE, {WTEXTDOT, WTEXT, 1, BAD}},
+    {"GetTempFileNameW.directory_and_prefix", GetTempFileNameW, 4, TRUE, {BAD, 0x2000, 1, ROOM}},
+    {"GetTempFileNameW.out.guard", GetTempFileNameW, 4, TRUE, {WTEXTDOT, WTEXT, 1, GUARDED}},
+    {"GetProcessPriorityBoost.out", GetProcessPriorityBoost, 2, TRUE, {0xFFFFFFFFu, BAD}},
+    {"GetProcessPriorityBoost.out.bad_handle", GetProcessPriorityBoost, 2, TRUE, {0, BAD}},
+    {"GetProcessPriorityBoost.out.guard", GetProcessPriorityBoost, 2, TRUE, {0xFFFFFFFFu, GUARDED}},
+    {"GetProcessTimes.created", GetProcessTimes, 5, TRUE, {0xFFFFFFFFu, BAD, ROOM, ROOM, ROOM}},
+    {"GetProcessTimes.exited", GetProcessTimes, 5, TRUE, {0xFFFFFFFFu, ROOM, BAD, ROOM, ROOM}},
+    {"GetProcessTimes.kernel", GetProcessTimes, 5, TRUE, {0xFFFFFFFFu, ROOM, ROOM, BAD, ROOM}},
+    {"GetProcessTimes.user", GetProcessTimes, 5, TRUE, {0xFFFFFFFFu, ROOM, ROOM, ROOM, BAD}},
+    {"GetProcessTimes.all", GetProcessTimes, 5, TRUE, {0xFFFFFFFFu, BAD, 0x2000, 0x3000, 0x4000}},
+    {"GetProcessTimes.all.bad_handle", GetProcessTimes, 5, TRUE, {0, BAD, 0x2000, 0x3000, 0x4000}},
+    {"GetThreadPriorityBoost.out", GetThreadPriorityBoost, 2, TRUE, {0xFFFFFFFEu, BAD}},
+    {"GetThreadPriorityBoost.out.bad_handle", GetThreadPriorityBoost, 2, TRUE, {0, BAD}},
+    {"GetThreadPriorityBoost.out.guard", GetThreadPriorityBoost, 2, TRUE, {0xFFFFFFFEu, GUARDED}},
+    {"GetThreadTimes.created", GetThreadTimes, 5, TRUE, {0xFFFFFFFEu, BAD, ROOM, ROOM, ROOM}},
+    {"GetThreadTimes.exited", GetThreadTimes, 5, TRUE, {0xFFFFFFFEu, ROOM, BAD, ROOM, ROOM}},
+    {"GetThreadTimes.kernel", GetThreadTimes, 5, TRUE, {0xFFFFFFFEu, ROOM, ROOM, BAD, ROOM}},
+    {"GetThreadTimes.user", GetThreadTimes, 5, TRUE, {0xFFFFFFFEu, ROOM, ROOM, ROOM, BAD}},
+    {"GetThreadTimes.all", GetThreadTimes, 5, TRUE, {0xFFFFFFFEu, BAD, 0x2000, 0x3000, 0x4000}},
+    {"GetThreadTimes.all.bad_handle", GetThreadTimes, 5, TRUE, {0, BAD, 0x2000, 0x3000, 0x4000}},
+    {"GetSystemTimes.idle", GetSystemTimes, 3, TRUE, {BAD, ROOM, ROOM}},
+    {"GetSystemTimes.kernel", GetSystemTimes, 3, TRUE, {ROOM, BAD, ROOM}},
+    {"GetSystemTimes.user", GetSystemTimes, 3, TRUE, {ROOM, ROOM, BAD}},
+    {"GetSystemTimes.all", GetSystemTimes, 3, TRUE, {BAD, 0x2000, 0x3000}},
+    {"SetThreadErrorMode.old", SetThreadErrorMode, 2, TRUE, {1, BAD}},
+    {"SetThreadErrorMode.old.bad_mode", SetThreadErrorMode, 2, TRUE, {4, BAD}},
+    {"SetThreadErrorMode.old.guard", SetThreadErrorMode, 2, TRUE, {1, GUARDED}},
+    {"SetThreadStackGuarantee.bytes", SetThreadStackGuarantee, 1, TRUE, {BAD}},
+    {"GetCurrentThreadStackLimits.low", GetCurrentThreadStackLimits, 2, FALSE, {BAD, ROOM}},
+    {"GetCurrentThreadStackLimits.high", GetCurrentThreadStackLimits, 2, FALSE, {ROOM, BAD}},
+    {"GetCurrentThreadStackLimits.both", GetCurrentThreadStackLimits, 2, FALSE, {BAD, 0x2000}},
+    {"LCIDToLocaleName.out", LCIDToLocaleName, 4, TRUE, {0x409, BAD, 20, 0}},
+    {"LCIDToLocaleName.out.small", LCIDToLocaleName, 4, TRUE, {0x409, BAD, 2, 0}},
+    {"LocaleNameToLCID.name", LocaleNameToLCID, 2, TRUE, {BAD, 0}},
+    {"GetSystemDefaultLocaleName.out", GetSystemDefaultLocaleName, 2, TRUE, {BAD, 20}},
+    {"CompareStringOrdinal.one", CompareStringOrdinal, 5, TRUE, {BAD, 2, WTEXT, 2, 0}},
+    {"CompareStringOrdinal.two", CompareStringOrdinal, 5, TRUE, {WTEXT, 2, BAD, 2, 0}},
+    {"CompareStringOrdinal.one.to_end", CompareStringOrdinal, 5, TRUE, {BAD, 0xFFFFFFFFu, WTEXT, 2, 0}},
+    {"CompareStringOrdinal.one.empty", CompareStringOrdinal, 5, TRUE, {BAD, 0, WTEXT, 2, 0}},
+    {"CompareStringOrdinal.both", CompareStringOrdinal, 5, TRUE, {BAD, 2, 0x2000, 2, 1}},
+    {"CheckNameLegalDOS8Dot3A.name", CheckNameLegalDOS8Dot3A, 5, TRUE, {BAD, 0, 0, 0, ROOM}},
+    {"CheckNameLegalDOS8Dot3A.legal", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, 0, 0, 0, BAD}},
+    {"CheckNameLegalDOS8Dot3A.spaces", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, 0, 0, BAD, ROOM}},
+    {"CheckNameLegalDOS8Dot3A.oem", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, BAD, 13, 0, ROOM}},
+    {"CheckNameLegalDOS8Dot3A.oem_and_spaces", CheckNameLegalDOS8Dot3A, 5, TRUE, {TEXT, BAD, 13, 0x2000, ROOM}},
+    {"CheckNameLegalDOS8Dot3W.name", CheckNameLegalDOS8Dot3W, 5, TRUE, {BAD, 0, 0, 0, ROOM}},
+    {"CheckNameLegalDOS8Dot3W.legal", CheckNameLegalDOS8Dot3W, 5, TRUE, {WTEXT, 0, 0, 0, BAD}},
+    {"CheckNameLegalDOS8Dot3W.spaces", CheckNameLegalDOS8Dot3W, 5, TRUE, {WTEXT, 0, 0, BAD, ROOM}},
+    {"CheckNameLegalDOS8Dot3W.oem", CheckNameLegalDOS8Dot3W, 5, TRUE, {WTEXT, BAD, 13, 0, ROOM}},
+    {"GetTimeZoneInformationForYear.zone", GetTimeZoneInformationForYear, 3, TRUE, {2020, BAD, ROOM}},
+    {"GetTimeZoneInformationForYear.out", GetTimeZoneInformationForYear, 3, TRUE, {2020, 0, BAD}},
+    {"SystemTimeToTzSpecificLocalTime.zone", SystemTimeToTzSpecificLocalTime, 3, TRUE, {BAD, MOMENT, ROOM}},
+    {"SystemTimeToTzSpecificLocalTime.from", SystemTimeToTzSpecificLocalTime, 3, TRUE, {0, BAD, ROOM}},
+    {"SystemTimeToTzSpecificLocalTime.to", SystemTimeToTzSpecificLocalTime, 3, TRUE, {0, MOMENT, BAD}},
+    {"SystemTimeToTzSpecificLocalTime.zone_and_from", SystemTimeToTzSpecificLocalTime, 3, TRUE, {BAD, 0x2000, ROOM}},
+    {"TzSpecificLocalTimeToSystemTime.zone", TzSpecificLocalTimeToSystemTime, 3, TRUE, {BAD, MOMENT, ROOM}},
+    {"TzSpecificLocalTimeToSystemTime.from", TzSpecificLocalTimeToSystemTime, 3, TRUE, {0, BAD, ROOM}},
+    {"TzSpecificLocalTimeToSystemTime.to", TzSpecificLocalTimeToSystemTime, 3, TRUE, {0, MOMENT, BAD}},
+    {"TzSpecificLocalTimeToSystemTime.zone_and_from", TzSpecificLocalTimeToSystemTime, 3, TRUE, {BAD, 0x2000, ROOM}},
+    {"GetDynamicTimeZoneInformation.out", GetDynamicTimeZoneInformation, 1, TRUE, {BAD}},
+    {"GetSystemTimePreciseAsFileTime.out", GetSystemTimePreciseAsFileTime, 1, TRUE, {BAD}},
+    {"ReadProcessMemory.from", ReadProcessMemory, 5, TRUE, {0xFFFFFFFFu, BAD, ROOM, 4, SIZE}},
+    {"ReadProcessMemory.to", ReadProcessMemory, 5, TRUE, {0xFFFFFFFFu, MOMENT, BAD, 4, SIZE}},
+    {"ReadProcessMemory.count", ReadProcessMemory, 5, TRUE, {0xFFFFFFFFu, MOMENT, ROOM, 4, BAD}},
+    {"ReadProcessMemory.both", ReadProcessMemory, 5, TRUE, {0xFFFFFFFFu, BAD, 0x2000, 4, 0}},
+    {"ReadProcessMemory.from.guard", ReadProcessMemory, 5, TRUE, {0xFFFFFFFFu, GUARDED, ROOM, 4, SIZE}},
+    {"ReadProcessMemory.kernel", ReadProcessMemory, 5, TRUE, {0xFFFFFFFFu, KERNEL, ROOM, 4, SIZE}},
+    {"WriteProcessMemory.to", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, BAD, MOMENT, 4, SIZE}},
+    {"WriteProcessMemory.from", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, ROOM, BAD, 4, SIZE}},
+    {"WriteProcessMemory.count", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, ROOM, MOMENT, 4, BAD}},
+    {"WriteProcessMemory.to.guard", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, GUARDED, MOMENT, 4, SIZE}},
+    {"WriteProcessMemory.kernel", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, KERNEL, MOMENT, 4, SIZE}},
+    {"GetSystemDefaultLocaleName.null.four", GetSystemDefaultLocaleName, 2, TRUE, {0, 4}},
+    {"GetSystemDefaultLocaleName.null.five", GetSystemDefaultLocaleName, 2, TRUE, {0, 5}},
+    {"GetSystemDefaultLocaleName.null.six", GetSystemDefaultLocaleName, 2, TRUE, {0, 6}},
+    {"GetSystemDefaultLocaleName.null.negative", GetSystemDefaultLocaleName, 2, TRUE, {0, 0xFFFFFFFFu}},
+    {"GetSystemDefaultLocaleName.out.five", GetSystemDefaultLocaleName, 2, TRUE, {BAD, 5}},
+    {"VirtualQueryEx.out", VirtualQueryEx, 4, TRUE, {0xFFFFFFFFu, MOMENT, BAD, 28}},
+    {"VirtualProtectEx.old", VirtualProtectEx, 5, TRUE, {0xFFFFFFFFu, GUARDED, 4096, 4, BAD}},
+};
+
+static const Case *now;
+static DWORD arguments[6];
+static DWORD answered;
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
+    (void)dispatcher;
+    (void)ctx;
+    seen = *record;
+    calls++;
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+static void call(void) {
+    const DWORD *a = arguments;
+    SetLastError(MARK);
+    switch (now->count) {
+    case 1:
+        answered = ((One)now->function)(a[0]);
+        break;
+    case 2:
+        answered = ((Two)now->function)(a[0], a[1]);
+        break;
+    case 3:
+        answered = ((Three)now->function)(a[0], a[1], a[2]);
+        break;
+    case 4:
+        answered = ((Four)now->function)(a[0], a[1], a[2], a[3]);
+        break;
+    case 5:
+        answered = ((Five)now->function)(a[0], a[1], a[2], a[3], a[4]);
+        break;
+    default:
+        answered = ((Six)now->function)(a[0], a[1], a[2], a[3], a[4], a[5]);
+        break;
+    }
+}
+
+static void put_value(const char *name, DWORD value) {
+    put(name);
+    put("=");
+    put_hex(value);
+}
+
+void entry(void) {
+    DWORD i;
+    DWORD j;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("rawptrk: start\r\n");
+    SetErrorMode(1);
+    PLACES[OPENED - PLACE] = (DWORD *)CreateEventA(NULL, TRUE, FALSE, NULL);
+    PLACES[GUARDED - PLACE] = VirtualAlloc(NULL, 4096, 0x3000u, 4);
+    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        Registration frame;
+        DWORD error;
+        DWORD old;
+        now = CASES + i;
+        room[0] = UNSET;
+        for (j = 0; j < now->count; j++) {
+            DWORD value = now->arguments[j];
+            arguments[j] = value - PLACE < sizeof PLACES / sizeof PLACES[0] ? (DWORD)PLACES[value - PLACE] : value;
+        }
+        VirtualProtect(PLACES[GUARDED - PLACE], 4096, 0x104, &old);
+        put(now->name);
+        if (attempt(&frame, on_fault, call) == 0) {
+            error = GetLastError();
+            put_value(now->shown ? " result" : " nonzero", now->shown ? answered : answered != 0);
+            put_value(" error", error);
+        } else {
+            put_value(" raised", seen.code);
+            put_value(" write", seen.info[0]);
+            if (seen.info[1] - (DWORD)PLACES[GUARDED - PLACE] < 4096) {
+                put(" at=guarded");
+            } else {
+                put_value(" at", seen.info[1]);
+            }
+        }
+        put(room[0] == UNSET ? " kept" : " written");
+        put("\r\n");
+    }
+    put("rawptrk: end\r\n");
+    ExitProcess(42);
+}
