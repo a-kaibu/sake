@@ -13,8 +13,9 @@ use sake::win::ctx::Ctx;
 use sake_shader::dxbc::assemble;
 use sake::win::ole32::com::S_OK;
 
-use super::device::{create_device, enable_experimental_features, get_debug_interface, get_interface};
+use super::device::{enable_experimental_features, get_debug_interface, get_interface};
 use super::object::{self, Described, E_NOINTERFACE, Kind, create, drop_one, hand, owner};
+use super::opening::create_device;
 use super::root::desc::{self, Head, PARAMETER_LEN, VERSION_LEN};
 use super::root::rts0::{self, Unread};
 use super::root::verify::{Warning, verify};

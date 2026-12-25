@@ -13,7 +13,7 @@ use crate::disk::{DESCRIPTORS, Port};
 use crate::end::{Case, End};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
-use crate::mman::Failure;
+use crate::mman::{Failure, Waits};
 
 /// pollfd のバイト数。
 const RECORD: u64 = 8;
@@ -207,7 +207,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `watched` のどれかに何かが起きるか、`limit` (無ければ限りなし) が過ぎるまで待つ。
     ///
     /// # 契約
-    /// - 拒む: ホストが読めなければ `End::Host`、いつまでも起きないことを待てば扱わない使い方
+    /// - 拒む: ホストが読めなければ `End::Host`、いつまでも起きないことを待てば扱わない使い方。記述子を限りなく待つなら、他のプロセスが進むのを待つ
     /// - 後: 待ち終えたときの標準入力の様子 (見ていなければ `Nothing`) @test(polling_waits_for_the_input)
     /// - 変える: self.host, self.input
     /// - 失敗: 変えうる self.host, self.input — 待った後で断る
@@ -226,7 +226,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         if !watches {
-            let Some(limit) = limit else { return Err(Failure::Unsupported(Case::EndlessPoll)) };
+            let Some(limit) = limit else { return Err(Failure::Waits(Waits { case: Case::EndlessPoll, done: 0 })) };
             if limit != NOW {
                 // 時計の終わりを越える時刻は来ない。
                 let Some(until) = self.host.now().checked_add(limit) else { return Err(Failure::Unsupported(Case::EndlessPoll)) };

@@ -21,10 +21,11 @@ use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(Kernel32, "ConnectNamedPipe", connect_named_pipe),
     api!(Kernel32, "DisconnectNamedPipe", disconnect_named_pipe),
     api!(Kernel32, "GetNamedPipeHandleStateA", get_named_pipe_handle_state_a),
+    api!(Kernel32, "GetNamedPipeHandleStateW", get_named_pipe_handle_state_w),
     api!(Kernel32, "GetNamedPipeInfo", get_named_pipe_info),
     api!(Kernel32, "SetNamedPipeHandleState", set_named_pipe_handle_state),
     api!(Kernel32, "TransactNamedPipe", transact_named_pipe),
@@ -119,7 +120,38 @@ fn get_named_pipe_info(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, out, inp
     look(ctx, "GetNamedPipeInfo", handle.0, Asked::Info([flags.0, out.get(), input.get(), most.get()]))
 }
 
+/// GetNamedPipeHandleState の引数。
+type StateArgs = (Handle, Va, Va, Va, Va, Va, DataLength);
+
 /// `GetNamedPipeHandleStateA(端, 読み方と待ち方, 開いている数, 集める数, 集める時間, 利用者の名前, その大きさ)`。
+///
+/// # 契約
+/// - 拒む: [`handle_state`] の拒むもの
+/// - 後: [`handle_state`] と同じ @test(sake::guests npmessage::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`handle_state`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_named_pipe_handle_state_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    handle_state(ctx, "GetNamedPipeHandleStateA", args)
+}
+
+/// `GetNamedPipeHandleStateW(端, 読み方と待ち方, 開いている数, 集める数, 集める時間, 利用者の名前, その大きさ)`。
+///
+/// # 契約
+/// - 拒む: [`handle_state`] の拒むもの
+/// - 後: [`handle_state`] と同じ @test(sake::guests npopen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`handle_state`] に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
+fn get_named_pipe_handle_state_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
+    handle_state(ctx, "GetNamedPipeHandleStateW", args)
+}
+
+/// A 版か W 版の GetNamedPipeHandleState (利用者の名前の文字だけが違う)。
 ///
 /// # 契約
 /// - 拒む: 利用者の名前を求めるものは `Unsupported`。[`end_of`]・[`start`] の拒むもの
@@ -128,16 +160,14 @@ fn get_named_pipe_info(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, out, inp
 /// - 失敗: 変えうる ctx — [`start`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End>)]
-fn get_named_pipe_handle_state_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mode, instances, collect, timeout, user, _size): (Handle, Va, Va, Va, Va, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "GetNamedPipeHandleStateA";
+fn handle_state(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (handle, mode, instances, collect, timeout, user, _size): StateArgs) -> Result<Reply, End> {
     if user.get() != 0 {
-        return Err(unsupported(API, Kernel32Case::PipeUserName));
+        return Err(unsupported(api, Kernel32Case::PipeUserName));
     }
     if collect.get() != 0 || timeout.get() != 0 {
-        return collected(ctx, API, handle.0, Rights::READ_ATTRIBUTES);
+        return collected(ctx, api, handle.0, Rights::READ_ATTRIBUTES);
     }
-    look(ctx, API, handle.0, Asked::State([mode.get(), instances.get()]))
+    look(ctx, api, handle.0, Asked::State([mode.get(), instances.get()]))
 }
 
 /// 同じ計算機の端に、集める数か時間を求めた答え。

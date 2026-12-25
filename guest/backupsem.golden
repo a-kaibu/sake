@@ -1,0 +1,17 @@
+backupsem: start
+made=0x00000001
+held.opened=0x00000001 error=0x00000000
+  size=0x00000003
+  read=0x00000000
+  read.error=0x00000005
+attributes.opened=0x00000001 error=0x00000000
+  size=0x00000003
+  read=0x00000000
+  read.error=0x00000005
+reading.opened=0x00000001 error=0x00000000
+  size=0x00000003
+  read=0x00000001
+  read.error=0x000004d2
+missing.opened=0x00000000 error=0x00000002
+colon.opened=0x00000000 error=0x0000007b
+backupsem: end

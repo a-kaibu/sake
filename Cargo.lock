@@ -627,6 +627,7 @@ name = "sake-ci"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "sake-save",
  "serde",
  "serde_json",
  "sha2",
@@ -663,6 +664,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-gdi32",
+ "sake-num",
  "sake-save",
  "sake-user32",
 ]
