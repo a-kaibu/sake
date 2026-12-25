@@ -13,8 +13,10 @@
 //! システムのディレクトリ・16 ビットのシステムのディレクトリ・Windows のディレクトリ・`PATH` のディレクトリの順に探す
 //! (Windows の文書の順)。
 //!
-//! 子は親の現在のディレクトリと環境を受け継ぎ、ハンドルは受け継がない。測っていない引数 (アプリケーションの名前、
-//! セキュリティの属性、ハンドルの継承、作成の旗、環境、ディレクトリ、STARTUPINFO の cb 以外の欄) は `Unsupported`。
+//! 子は親の現在のディレクトリと環境を受け継ぐ。継承を真にすると、継承の印のあるハンドルを同じ数値で継ぎ、標準ハンドルは
+//! STARTF_USESTDHANDLES の指定、無ければ親の値になる。偽なら何も継がない (guest/childpipe.golden)。アプリケーションの名前は
+//! 現在のディレクトリから読み、探さず拡張子も足さない。測っていない引数 (セキュリティの属性、作成の旗、環境、ディレクトリ、
+//! STARTUPINFO の他の欄) と、パイプ・コンソール・NUL の他のハンドルの継承は `Unsupported`。
 
 #[cfg(kani)]
 mod proofs;
@@ -69,6 +71,13 @@ pub struct ChildThread {
     pub exit: ObjectId,
 }
 
+/// 起こし方: 管理者に上げるかと、子に渡すハンドル。
+#[derive(Clone, Copy, Debug)]
+pub(in crate::win) struct Given {
+    pub(in crate::win) elevated: bool,
+    pub(in crate::win) handover: Handover,
+}
+
 /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Launch {
@@ -84,6 +93,20 @@ pub(in crate::win) struct Launch {
     /// 管理者に上げて起こすか (ShellExecuteExA の動詞 runas)。
     #[save(4)]
     pub(in crate::win) elevated: bool,
+    /// 子に渡すハンドル。
+    #[save(5, absent = Handover::default())]
+    pub(in crate::win) handover: Handover,
+}
+
+/// 子に渡すハンドル: CreateProcessA の継承と、STARTUPINFO の標準ハンドル。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub(in crate::win) struct Handover {
+    /// 継承の印のあるハンドルを子に継ぐか。
+    #[save(1)]
+    pub(in crate::win) inherit: bool,
+    /// STARTF_USESTDHANDLES の標準入力・出力・エラー。
+    #[save(2)]
+    pub(in crate::win) streams: Option<[u32; 3]>,
 }
 
 /// 子を起こし終えたときの、親への答え方。
@@ -120,8 +143,9 @@ impl Answer {
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 ///
 /// 篩型で絞らない: コマンド行はどの長さでも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &HostPath, Option<&[u16]>, Answer, bool) -> Result<Option<Reply>, End>)]
-pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, command: Option<&[u16]>, answer: Answer, elevated: bool) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &HostPath, Option<&[u16]>, Answer, Given) -> Result<Option<Reply>, End>)]
+pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, command: Option<&[u16]>, answer: Answer, given: Given) -> Result<Option<Reply>, End> {
+    let Given { elevated, handover } = given;
     match read_whole(ctx, path, Writers::Allowed)? {
         // 無いファイルと無いディレクトリは次の候補を探す。
         Ok(Started::Missing) | Err(Unstarted::NoDirectory) => Ok(None),
@@ -132,7 +156,7 @@ pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stati
             // 名前は ANSI から変えたものなので、対にならないサロゲートは入らない。
             let parts: Option<Vec<&str>> = path.parts().iter().map(Wtf8::as_str).collect();
             let exe_path = format!("C:\\{}", parts.ok_or(unsupported(api, Kernel32Case::UnpairedSurrogate))?.join("\\"));
-            ctx.dll_mut().launches.insert(io, Launch { exe_path, command: command.to_vec(), answer, elevated });
+            ctx.dll_mut().launches.insert(io, Launch { exe_path, command: command.to_vec(), answer, elevated, handover });
             Ok(Some(Reply::Block(Pending::Whole { io, file, reader: Whole::Image, answer: None })))
         }
         Ok(Started::Empty) => Err(unsupported(api, Kernel32Case::EmptyExecutable)),
@@ -142,14 +166,41 @@ pub(in crate::win) fn start_launch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stati
 
 /// STARTUPINFOA の大きさ (cb の値)。
 const STARTUP_INFO_SIZE: u32 = 68;
+/// STARTUPINFOA の dwFlags: 標準ハンドルを渡す。
+const USE_STD_HANDLES: u32 = 0x100;
+
+/// STARTUPINFOA の中身と継承の求め `inherit` から、子に渡すハンドル。cb が 68 で、他の欄が 0 か、旗が
+/// STARTF_USESTDHANDLES で標準ハンドルだけがある。
+///
+/// # 契約
+/// - 拒む: cb が 68 でないか、旗が STARTF_USESTDHANDLES の他、他の欄が 0 でない、旗の無い標準ハンドル、継承を偽にした旗は `None`
+/// - 後: 旗があれば標準入力・出力・エラー、無ければ無し @test(sake::guests childpipe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 中身はどの値でも (欄を読むだけ)
+fn handover_of(fields: &[u8; 68], inherit: bool) -> Option<Handover> {
+    let mut words = [0u32; 17];
+    for (word, bytes) in words.iter_mut().zip(fields.as_chunks::<4>().0) {
+        *word = u32::from_le_bytes(*bytes);
+    }
+    let [cb, p0, p1, p2, x, y, width, height, columns, rows, fill, flags, show, reserved, input, output, error] = words;
+    if cb != STARTUP_INFO_SIZE || [p0, p1, p2, x, y, width, height, columns, rows, fill, show, reserved].iter().any(|&word| word != 0) {
+        return None;
+    }
+    match flags {
+        0 if input == 0 && output == 0 && error == 0 => Some(Handover { inherit, streams: None }),
+        USE_STD_HANDLES if inherit => Some(Handover { inherit, streams: Some([input, output, error]) }),
+        _ => None,
+    }
+}
+
 /// コマンド行の長さの上限 (Windows の 32767 文字、0 を含まない)。
 const MAX_COMMAND: usize = 32_767;
 /// 足す拡張子。
 const EXE: &[u8] = b".exe";
 
-/// 測った引数の形か: アプリケーションの名前もセキュリティの属性も継承も旗も環境もディレクトリも無い。
-pub(in crate::win) const fn measured_arguments(application: u32, process_security: u32, thread_security: u32, inherit: u32, flags: u32, environment: u32, directory: u32) -> bool {
-    application == 0 && process_security == 0 && thread_security == 0 && inherit == 0 && flags == 0 && environment == 0 && directory == 0
+/// 測った引数の形か: セキュリティの属性も旗も環境もディレクトリも無い。
+pub(in crate::win) const fn measured_arguments(process_security: u32, thread_security: u32, flags: u32, environment: u32, directory: u32) -> bool {
+    process_security == 0 && thread_security == 0 && flags == 0 && environment == 0 && directory == 0
 }
 
 /// 空白かタブか。
@@ -252,8 +303,8 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
 /// `CreateProcessA(アプリケーション, コマンド行, セキュリティ, セキュリティ, 継承, 旗, 環境, ディレクトリ, STARTUPINFO, PROCESS_INFORMATION)`。
 ///
 /// # 契約
-/// - 拒む: 測っていない引数 ([`measured_arguments`])、NULL のコマンド行、読めないコマンド行か STARTUPINFO、cb が 68 でないか他の欄が
-///   0 でない STARTUPINFO、空の実行ファイル、開けない・共有できない・4 GiB を超える実行ファイル、読み込みを出せない (どれも測っていない)
+/// - 拒む: 測っていない引数 ([`measured_arguments`])、アプリケーションの名前も無い NULL のコマンド行、読めないコマンド行か
+///   STARTUPINFO、[`handover_of`] の拒む STARTUPINFO、継げないハンドル、空の実行ファイル、開けない・共有できない・4 GiB を超える実行ファイル、読み込みを出せない (どれも測っていない)
 ///   なら `Unsupported`。kome の失敗は `End`
 /// - 後: どの名前の候補もどのディレクトリにも無ければ FALSE と ERROR_FILE_NOT_FOUND (PROCESS_INFORMATION は書かない、guest/childproc.golden の
 ///   missing)。見つかれば実行ファイル全体の読み込みを出してスレッドを止め、読み終えたら子を起こして答える
@@ -268,22 +319,39 @@ fn create_process_a(
     (application, command, process_security, thread_security, inherit, flags, environment, directory, startup, information): (Va, Va, Va, Va, Bool32, Flags, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     const API: &str = "CreateProcessA";
-    if !measured_arguments(application.get(), process_security.get(), thread_security.get(), inherit.0, flags.0, environment.get(), directory.get()) {
+    if !measured_arguments(process_security.get(), thread_security.get(), flags.0, environment.get(), directory.get()) {
         return Err(unsupported(API, Kernel32Case::UnmeasuredCreateProcess));
     }
-    if command.get() == 0 {
-        return Err(unsupported(API, Kernel32Case::NullName));
-    }
-    let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
-    let line = abi::read_name(ctx.process(), ctx.env(), command, MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)?;
+    let read = |ctx: &mut Ctx<'_, '_, Kernel32>, at: Va| {
+        let too_long = unsupported(API, Kernel32Case::CommandLineTooLong);
+        abi::read_name(ctx.process(), ctx.env(), at, MAX_COMMAND, too_long).or_unsupported(API, Kernel32Case::UnreadableCommandLine)
+    };
+    let application = if application.get() == 0 { None } else { Some(read(ctx, application)?) };
+    let line = match (command.get(), &application) {
+        (0, None) => return Err(unsupported(API, Kernel32Case::NullName)),
+        (0, Some(application)) => application.clone(),
+        _ => read(ctx, command)?,
+    };
     let mut fields = [0u8; 68];
     abi::read_into(ctx.process(), ctx.env(), startup, &mut fields).or_unsupported(API, Kernel32Case::UnreadableStartupInfo)?;
-    let (cb, rest) = fields.split_at(4);
-    if cb != STARTUP_INFO_SIZE.to_le_bytes() || rest.iter().any(|&byte| byte != 0) {
-        return Err(unsupported(API, Kernel32Case::UnmeasuredStartupInfo));
-    }
+    let handover = handover_of(&fields, inherit.0 != 0).ok_or(unsupported(API, Kernel32Case::UnmeasuredStartupInfo))?;
     let code_page = ctx.core().code_page;
     let units = super::codepage::wide(&line, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?;
+    // アプリケーションの名前は、探さず拡張子も足さず、現在のディレクトリから読む。
+    if let Some(name) = application {
+        let current = ctx.dll().current_dir.clone();
+        let path = match resolve(&name, name_page(ctx), &current) {
+            Ok(path) => Some(path),
+            Err(PathError::Guest(_)) => None,
+            Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+        };
+        if let Some(path) = path
+            && let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(information), Given { elevated: false, handover })?
+        {
+            return Ok(reply);
+        }
+        return ctx.fail(WinError::FILE_NOT_FOUND, FALSE);
+    }
     for (start, end) in exe_names(&line) {
         let name = with_extension(line.get(start..end).unwrap_or_default());
         for dir in search_dirs(ctx, &name)? {
@@ -292,7 +360,7 @@ fn create_process_a(
                 Err(PathError::Guest(_)) => continue,
                 Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
             };
-            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(information), false)? {
+            if let Some(reply) = start_launch(ctx, API, &path, Some(&units), Answer::Process(information), Given { elevated: false, handover })? {
                 return Ok(reply);
             }
         }
@@ -324,7 +392,7 @@ pub fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, file: &[u8], command: Optio
         Some(command) => Some(super::codepage::wide(command, code_page).ok_or(unsupported(API, Kernel32Case::NameUnreadableIn932))?),
         None => None,
     };
-    start_launch(ctx, API, &path, units.as_deref(), Answer::Shell(info), elevated)
+    start_launch(ctx, API, &path, units.as_deref(), Answer::Shell(info), Given { elevated, handover: Handover::default() })
 }
 
 /// 子のプロセスの PROCESS_INFORMATION を書く。
