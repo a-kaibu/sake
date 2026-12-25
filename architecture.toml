@@ -580,7 +580,7 @@ process_globals = []
 
 [component.sake-unit-macros]
 about = "sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う"
-dependencies = []
+dependencies = ["syn3"]
 unsafe = false
 host_io = []
 io_paths = []
