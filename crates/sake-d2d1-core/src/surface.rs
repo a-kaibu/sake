@@ -1,0 +1,81 @@
+//! DXGI の面から作るビットマップの、形式と選択肢の答え (guest/d2dsurface.golden)。
+
+use super::{E_INVALIDARG, Refusal, UNSUPPORTED_FORMAT};
+use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
+use sake_vector::form::Format;
+
+/// D2D1_BITMAP_OPTIONS_TARGET。
+pub const TARGET: u32 = 1;
+/// D2D1_BITMAP_OPTIONS_CANNOT_DRAW。
+const CANNOT_DRAW: u32 = 2;
+/// D2D1_BITMAP_OPTIONS_CPU_READ。
+const CPU_READ: u32 = 4;
+/// D2D1_ALPHA_MODE_PREMULTIPLIED。
+pub const PREMULTIPLIED: u32 = 1;
+/// D2D1_ALPHA_MODE_IGNORE。
+const IGNORE: u32 = 3;
+/// DXGI_FORMAT_R32G32B32A32_FLOAT・R10G10B10A2_UNORM・R8G8B8A8_UNORM・B8G8R8A8_UNORM・B8G8R8A8_UNORM_SRGB: 透けを持っても
+/// 無いことにしてもよい形式。
+const EITHER: [u32; 5] = [2, 10, 28, 87, 91];
+/// DXGI_FORMAT_R8_UNORM と B8G8R8X8_UNORM: 透けを無いことにして、描く先にしないときだけ作れる形式。
+const OPAQUE: [u32; 2] = [61, 88];
+/// DXGI_FORMAT_A8_UNORM: 透けを掛けた値としてだけ作れる形式。
+const COVERAGE: u32 = 65;
+
+/// 記述 (D2D1_BITMAP_PROPERTIES1) の、形式と透けの扱いと選択肢。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub struct Asked {
+    /// DXGI_FORMAT (0 は面の形式)。
+    pub format: u32,
+    /// D2D1_ALPHA_MODE。
+    pub alpha: u32,
+    /// D2D1_BITMAP_OPTIONS。
+    pub options: u32,
+}
+
+/// 形式 `format`・結び付け `bind` の面から、記述 `asked` (NULL なら `None`) のビットマップを作る答え。
+///
+/// # 契約
+/// - 拒む: 測っていない結び付け・形式・透けの扱い・選択肢は `Err`
+/// - 後: 記述が無ければ、透けを掛けた値で、選択肢は面の結び付けで決まる。CPU で読む選択肢と、面の結び付けに合わない選択肢は E_INVALIDARG、その後で調べる形式に合わない透けの扱いは WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。作れれば面の形式と透けの扱いと選択肢 @kani(d2d_surface_bitmaps) @test(sake-d2d1-core surface::tests) @test(sake::guests d2dsurface::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+pub fn judge(format: u32, bind: u32, asked: Option<Asked>) -> Result<Result<(Format, u32), u32>, Refusal> {
+    if !matches!(bind, BIND_SHADER | BIND_TARGET) && bind != BIND_SHADER | BIND_TARGET {
+        return Err(Refusal::Surface);
+    }
+    let (opaque, coverage) = (OPAQUE.contains(&format), format == COVERAGE);
+    if !(opaque || coverage || EITHER.contains(&format)) {
+        return Err(Refusal::Format);
+    }
+    let (draws, targets) = (bind & BIND_SHADER != 0, bind & BIND_TARGET != 0);
+    let (alpha, options) = match asked {
+        None => (PREMULTIPLIED, match (targets, draws) {
+            (false, _) => 0,
+            (true, true) => TARGET,
+            (true, false) => TARGET | CANNOT_DRAW,
+        }),
+        Some(Asked { format: named, alpha, options }) => {
+            if (named != 0 && named != format) || !matches!(alpha, PREMULTIPLIED | IGNORE) {
+                return Err(Refusal::Format);
+            }
+            if options > CPU_READ {
+                return Err(Refusal::Options);
+            }
+            (alpha, options)
+        }
+    };
+    if options == CPU_READ || (options & TARGET != 0 && !targets) || (options & CANNOT_DRAW == 0 && !draws) {
+        return Ok(Err(E_INVALIDARG));
+    }
+    let fits = if opaque {
+        alpha == IGNORE && options & TARGET == 0
+    } else {
+        !coverage || alpha == PREMULTIPLIED
+    };
+    Ok(if fits { Ok((Format { code: format, alpha }, options)) } else { Err(UNSUPPORTED_FORMAT) })
+}
+
+#[cfg(test)]
+mod tests;
