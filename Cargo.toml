@@ -85,6 +85,7 @@ sake-prof = { path = "crates/sake-prof" }
 sake-bench = { path = "crates/sake-bench" }
 sake-census = { path = "crates/sake-census" }
 sake-harness = { path = "crates/sake-harness" }
+sake-dst = { path = "crates/sake-dst" }
 sake = { path = "crates/sake" }
 sake-windows = { path = "crates/sake-windows" }
 sake-tablegen = { path = "crates/sake-tablegen" }
