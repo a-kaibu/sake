@@ -67,7 +67,13 @@ void entry(void) {
     open("read", "rp.dir\\a.txt", 0x80000000u, 3, 1);
     open("query", "rp.dir\\a.txt", 0, 3, 1);
     open("missing", "rp.dir\\b.txt", 0, 3, 1);
-    describe("stdout", out, 0);
+    /* 受け取り側がファイルかパイプかで属性は違うので、答えられることだけを見る。 */
+    {
+        DWORD info[13];
+        put("stdout: info=");
+        put_hex((DWORD)GetFileInformationByHandle(out, info));
+        put("\r\n");
+    }
     DeleteFileA("rp.dir\\a.txt");
     RemoveDirectoryA("rp.dir");
     put("reparse: end\r\n");

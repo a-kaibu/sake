@@ -5,5 +5,5 @@ read: info=0x00000001 error=0x000004d2 attributes=0x00000020 links=0x00000001 si
 query: open=0x00000001 error=0x00000000
 query: info=0x00000001 error=0x000004d2 attributes=0x00000020 links=0x00000001 size=0x00000000
 missing: open=0x00000000 error=0x00000002
-stdout: info=0x00000001 error=0x000004d2 attributes=0x00000080 links=0x00000001
+stdout: info=0x00000001
 reparse: end
