@@ -159,7 +159,13 @@ impl Run {
         if fileop::wild(name) {
             let matched = needs::on_kernel32(ctx, |kernel| shellfile::matching(kernel, api, name))?;
             let files_only = self.flags.files_only();
-            return Ok(Some(matched.into_iter().filter(|(_, kind)| !files_only || *kind == Kind::File).map(|(path, kind)| Source { path, kind }).collect()));
+            let mut sources = Vec::new();
+            for (path, kind) in matched {
+                if !files_only || kind == Kind::File {
+                    sources.push(Source { path, kind });
+                }
+            }
+            return Ok(Some(sources));
         }
         let path = needs::on_kernel32(ctx, |kernel| shellfile::resolve(kernel, api, name))?;
         let kind = needs::on_kernel32(ctx, |kernel| shellfile::look(kernel, &path))?;

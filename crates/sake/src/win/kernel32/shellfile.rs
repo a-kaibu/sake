@@ -10,10 +10,11 @@ use crate::win::api::{TRUE, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::folders::tree::refused;
 use crate::win::kernel32::folders::{Chars, change_path, read_name, read_name_units};
 use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::kernel32::names::name_page;
-use crate::win::kernel32::path::{Ending, PathError, decode, ntfs_order, resolve_wide, search_units};
+use crate::win::kernel32::path::{Ending, decode, matches, ntfs_order, resolve_wide, search_units};
 use crate::win::kernel32::relocate::{Pair, copy_pair, move_pair};
 
 /// 0 で終わる名前を並べ、空の名前で終わる並び (番地 `list` から) を UTF-16 で読む。
@@ -58,14 +59,6 @@ pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, 
     }
 }
 
-/// 扱わない名前の形の `End`。
-fn refused(api: &'static str, error: PathError) -> End {
-    match error {
-        PathError::Unsupported(case) => unsupported(api, case),
-        PathError::Guest(_) => unsupported(api, Kernel32Case::PathWithoutName),
-    }
-}
-
 /// 名前 `units` の道筋 (相対の名前は今のディレクトリから)。
 ///
 /// # 契約
@@ -92,7 +85,13 @@ pub fn resolve(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]
 /// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
 pub fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<Vec<(HostPath, Kind)>, End> {
     let search = search_units(units, &ctx.dll().current_dir).map_err(|error| refused(api, error))?;
-    Ok(children(ctx, &search.dir)?.into_iter().filter(|(name, _)| crate::win::kernel32::path::matches(&search.pattern, name)).map(|(name, kind)| (child(&search.dir, &name), kind)).collect())
+    let mut found = Vec::new();
+    for (name, kind) in children(ctx, &search.dir)? {
+        if matches(&search.pattern, &name) {
+            found.push((child(&search.dir, &name), kind));
+        }
+    }
+    Ok(found)
 }
 
 /// ディレクトリ `dir` の中の名前とその種類 (NTFS の名前の順)。
@@ -107,16 +106,15 @@ pub fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16
 pub fn children(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath) -> Result<Vec<(Wtf8, Kind)>, End> {
     let mut listed = ctx.env().host.list(dir).map_err(End::Host)?;
     listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
-    Ok(listed
-        .into_iter()
-        .map(|entry| {
-            let kind = match entry.kind {
-                ListedKind::File { .. } => Kind::File,
-                ListedKind::Directory => Kind::Directory,
-            };
-            (entry.name, kind)
-        })
-        .collect())
+    let mut children = Vec::with_capacity(listed.len());
+    for entry in listed {
+        let kind = match entry.kind {
+            ListedKind::File { .. } => Kind::File,
+            ListedKind::Directory => Kind::Directory,
+        };
+        children.push((entry.name, kind));
+    }
+    Ok(children)
 }
 
 /// ディレクトリ `dir` の中の名前 `name` の道筋。
