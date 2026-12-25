@@ -23,7 +23,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdiplus;
 use crate::image::{leave_image, share_image};
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 use self::line::Line;
 use self::path_gradient::PathGradient;

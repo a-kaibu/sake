@@ -75,7 +75,7 @@ const READS: Reads = Reads {
 sake::win::leaf::leaf!(Gdiplus, Gdiplus, over Desk, reads READS);
 
 /// この DLL の関数の表。win/gdiplus/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 23] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,

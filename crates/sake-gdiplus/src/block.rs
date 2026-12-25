@@ -14,7 +14,7 @@ use sake::win::error::WinError;
 use crate::Gdiplus;
 use crate::needs;
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// メモリの確保の関数。
 pub static APIS: [Api; 2] = [

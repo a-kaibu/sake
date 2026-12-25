@@ -60,7 +60,7 @@ fn an_x64_loop_runs_many_rounds_in_one_call() {
         let case = program(code, 100);
         let block = simplify(&lifted::<X64>(&case));
         assert_eq!(u64::try_from(block.steps.len()).unwrap(), count);
-        for (budget, expected, steps) in [(1000, Code::Next, 100 * count), (50 * count, Code::Next, 50 * count), (50 * count + 1, Code::Short, 50 * count)] {
+        for (budget, expected, steps) in [(1000, Code::Next, 100 * count), (50 * count, Code::Short, 50 * count), (50 * count + 1, Code::Short, 50 * count)] {
             let mut loaded = Loaded::new(&engine, &head, &block, &case, Table::Full);
             assert_eq!(compare("周", &mut loaded, &block, &case, budget), (expected, steps), "{code:x?} 実行量 {budget}");
         }

@@ -122,6 +122,16 @@ mod calls {
             Ok(if cpu.flags.any(Flags::CF) { Err(first) } else { Ok((first, second)) })
         }
 
+        /// ファイル `name` (一文字) を作り、"hello" を書いた客。記述子は 3。"hello" は `DATA + 0x100` にも残る。
+        fn with_hello(name: u8, mode: u64) -> Guest {
+            let mut guest = Guest::new();
+            guest.put(DATA, &[name, 0]);
+            guest.put(DATA + 0x100, b"hello");
+            assert_eq!(guest.call(5, &[DATA, 0x202, mode]), Ok(Ok((3, 0))));
+            assert_eq!(guest.call(4, &[3, DATA + 0x100, 5]), Ok(Ok((5, 0))));
+            guest
+        }
+
         /// 列の一行を行い、macOS の答えの書き方にする。
         fn line(&mut self, words: &[&str]) -> String {
             let (name, number, kinds) = CALLS.into_iter().find(|(name, ..)| *name == words[0]).unwrap();
@@ -414,11 +424,7 @@ mod calls {
     #[test]
     fn shared_mappings_follow_the_file() {
         const AT: u64 = DATA + 0x2_0000;
-        let mut guest = Guest::new();
-        guest.put(DATA, b"f\0");
-        guest.put(DATA + 0x100, b"hello");
-        assert_eq!(guest.call(5, &[DATA, 0x202, 0o600]), Ok(Ok((3, 0))));
-        assert_eq!(guest.call(4, &[3, DATA + 0x100, 5]), Ok(Ok((5, 0))));
+        let mut guest = Guest::with_hello(b'f', 0o600);
         assert_eq!(guest.call(197, &[AT, 0x1000, 3, 0x11, 3, 0]), Ok(Ok((AT, 0))));
         assert_eq!(guest.get(AT, 6), b"hello\0");
         // 対応づけへ書いたものは、次の読み出しが見る
@@ -453,5 +459,45 @@ mod calls {
         assert_eq!(guest.get(OUT + 1020, 4), [1, 0, 0, 0]);
         assert_eq!(guest.get(OUT + 0x1000, 8), [0; 8]);
         assert_eq!(guest.call(344, &[3, OUT, 1024, OUT + 0x1000]), Ok(Err(22)));
+    }
+
+    /// 8 バイトの数を読む。
+    fn long(data: &[u8], at: usize) -> i64 {
+        i64::from_le_bytes(data.get(at..).unwrap().first_chunk().copied().unwrap())
+    }
+
+    /// stat64 の系は XNU の並びの struct stat を書き、utimes の系は struct timeval を読む。
+    #[test]
+    fn stat_and_times_reach_the_guest() {
+        let mut guest = Guest::with_hello(b'a', 0o640);
+        assert_eq!(guest.call(338, &[DATA, OUT]), Ok(Ok((0, 0))));
+        let stat = guest.get(OUT, 144);
+        // st_mode, st_nlink, st_uid, st_size, st_blocks, st_blksize
+        assert_eq!(stat[4..8], [0xA0, 0x81, 1, 0]);
+        assert_eq!(stat[16..20], 501_u32.to_le_bytes());
+        assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 8, 4096));
+        assert!(long(&stat, 80) > 0, "作った時刻はホストの壁時計");
+        // 読んだ時刻 -5 秒、変えた時刻 7 秒と 150 万マイクロ秒
+        let timevals: Vec<u8> = [-5_i64, 0, 7, 1_500_000].iter().flat_map(|value| value.to_le_bytes()).collect();
+        guest.put(DATA + 0x200, &timevals);
+        assert_eq!(guest.call(138, &[DATA, DATA + 0x200]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(340, &[DATA, OUT]), Ok(Ok((0, 0))));
+        let stat = guest.get(OUT, 144);
+        assert_eq!((long(&stat, 32), long(&stat, 40), long(&stat, 48), long(&stat, 56)), (-5, 0, 8, 500_000_000));
+        // 番地が 0 なら今の時刻
+        assert_eq!(guest.call(139, &[3, 0]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(339, &[3, OUT]), Ok(Ok((0, 0))));
+        assert!(long(&guest.get(OUT, 144), 48) > 8);
+        assert_eq!(guest.call(138, &[DATA, 1]), Ok(Err(14)));
+        assert_eq!(guest.call(338, &[DATA, 1]), Ok(Err(14)));
+        // パイプ: 大きさは待っている長さ、塊は PIPE_SIZE
+        assert_eq!(guest.call(42, &[]), Ok(Ok((4, 5))));
+        assert_eq!(guest.call(4, &[5, DATA + 0x100, 5]), Ok(Ok((5, 0))));
+        assert_eq!(guest.call(339, &[4, OUT]), Ok(Ok((0, 0))));
+        let stat = guest.get(OUT, 144);
+        assert_eq!(stat[4..8], [0xB0, 0x11, 0, 0]);
+        assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 1, 16384));
+        assert_eq!(guest.call(139, &[4, 0]), Ok(Err(22)));
+        assert!(guest.call(339, &[1, OUT]).is_err(), "外の口の struct stat は確かめていない");
     }
 }

@@ -174,7 +174,7 @@ fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
         return Ok(Reply::Return(code.word()));
     }
     let (path, full) = needs::wave_file(ctx, api, &file)?;
-    mciwave::open(ctx, &path, Request { api: sake::win::leaf::called(&crate::TABLES, api)?, name: alias.unwrap_or(file), full, after: After::Number { at } })
+    mciwave::open(ctx, &path, Request { api: sake::win::leaf::called(crate::TABLES, api)?, name: alias.unwrap_or(file), full, after: After::Number { at } })
 }
 
 /// 開いている WAVE の装置 `id` への構造体の命令。

@@ -36,6 +36,8 @@ enum Act {
     Click { x: i32, y: i32 },
     /// キーを押して離す。
     Key { vk: Vk, scan: Scan },
+    /// 最小化したウィンドウを利用者が元に戻す ([`InputEvent::Restore`])。
+    Restore,
 }
 
 /// 着く画面。
@@ -142,6 +144,7 @@ fn act<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Act, String> {
     match words.next() {
         Some("click") => Ok(Act::Click { x: word(words)?, y: word(words)? }),
         Some("key") => Ok(Act::Key { vk: Vk(word(words)?), scan: Scan { code: word(words)?, extended: false } }),
+        Some("restore") => Ok(Act::Restore),
         other => Err(format!("操作でない: {}", other.unwrap_or_default())),
     }
 }
@@ -273,6 +276,7 @@ impl Scenes {
         let Some(release) = now.checked_add(HOLD) else { return };
         match act {
             Act::Click { x, y } => self.pending.click((self.origin.0.saturating_add(x), self.origin.1.saturating_add(y)), now, release),
+            Act::Restore => self.pending.add(now, InputEvent::Restore),
             Act::Key { vk, scan } => {
                 self.pending.add(now, InputEvent::Key { vk, scan, down: true });
                 self.pending.add(release, InputEvent::Key { vk, scan, down: false });

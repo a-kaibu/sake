@@ -568,17 +568,29 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
 /// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`continues` は呼んだ手続きの続きの型 ([`Continues`])、`over` は処理の関数が一緒に借りる下の画面の DLL の状態 ([`Ctx::on`])、`beside` は一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
 /// 戻った後の後始末、`entries` は export しない入口、`reads` はファイル全体の読み込みの続き、`interfaces` は COM のインターフェイスの全て、`classes` は CoCreateInstance で作れるクラス ([`Class`])、`hooks` は本体の出来事を受ける
 /// 関数 ([`Hooks`])。
+///
+/// `TABLES` は長さの無い切れ端で書く。長さを書いた配列は通らないので、別々の変更で一行ずつ足しても、長さの行はぶつからない。
+///
+/// ```
+/// static TABLES: &[&[sake::win::api::Api]] = &[];
+/// sake::win::leaf::leaf!(Shlwapi);
+/// ```
+///
+/// ```compile_fail,E0308
+/// static TABLES: [&[sake::win::api::Api]; 0] = [];
+/// sake::win::leaf::leaf!(Shlwapi);
+/// ```
 #[macro_export]
 macro_rules! leaf {
     ($dll:ident $(, interfaces $interfaces:expr)?) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: TABLES, entries: &[], reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
     };
     ($dll:ident, $state:ident $(, continues $next:ty)? $(, over $under:ident)? $(, beside $side:ident)? $(, settles $settle:expr)? $(, entries $entries:expr)? $(, reads $reads:expr)? $(, interfaces $interfaces:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
         /// 実行に入れる葉の DLL。
         pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf {
             dll: $crate::win::api::Dll::$dll,
-            tables: &TABLES,
+            tables: TABLES,
             entries: $crate::win::leaf::leaf!(@entries $($entries)?),
             reads: $crate::win::leaf::leaf!(@reads $($reads)?),
             interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?),

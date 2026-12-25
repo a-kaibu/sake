@@ -2,11 +2,6 @@
 //!
 //! 道から作れるかと矢じりの形の規則は [`rules`] にある。どの関数も最後のエラーを変えない (guest/gdipcap.golden)。
 
-mod rules;
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -19,10 +14,10 @@ use crate::Gdiplus;
 use crate::objects;
 use crate::path::Path;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
-pub(crate) use self::rules::Cap;
-use self::rules::{Arrow, LineCap, Part};
+pub(crate) use sake_gdiplus_rules::cap::Cap;
+use sake_gdiplus_rules::cap::{Arrow, LineCap, Part, fits};
 
 /// 線の端の関数。
 pub static APIS: [Api; 23] = [
@@ -126,7 +121,7 @@ fn create_custom_line_cap(ctx: &mut Ctx<'_, '_, Gdiplus>, (fill, stroke, base, i
         return Ok(Status::InvalidParameter.reply());
     }
     let (fill, stroke) = (path_or_none(ctx, API, fill.0)?, path_or_none(ctx, API, stroke.0)?);
-    match rules::fits(&fill, &stroke) {
+    match fits(&fill, &stroke) {
         Ok(()) => objects::give_object(ctx, API, Cap::plain(base.0, inset), out),
         Err(status) => objects::give_nothing(ctx, status, out),
     }

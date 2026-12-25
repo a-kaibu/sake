@@ -11,6 +11,7 @@ use super::derived::stream::Streaming;
 use super::dialog::DialogStep;
 use super::msgwait::MsgWait;
 use super::paint::PaintSender;
+use super::props::PropWalk;
 use super::retrieve::{Out, Retrieve};
 use super::wintext::other::Text;
 use super::{Destruction, Filter, Hwnd, Point, User};
@@ -26,7 +27,7 @@ use sake::win::{Pending, Reply, state};
 /// 続きと待ちとファイルの読み込みを user32 に渡す定め。
 pub static LEAF: Leaf = Leaf {
     dll: Dll::User32,
-    tables: &super::TABLES,
+    tables: super::TABLES,
     entries: &[],
     reads: Some(Reads {
         settled: |loans, process, at, finished| super::curfile::settled(&mut enter(loans, process, at)?, finished.file, finished.outcome, finished.data),
@@ -136,6 +137,9 @@ pub enum UserThen {
     /// DestroyWindow の続き。
     #[save(11)]
     Destroy(#[save(1)] Box<Destruction>),
+    /// EnumPropsA・EnumPropsW・EnumPropsExA・EnumPropsExW の次のプロパティ ([`super::props`])。
+    #[save(12)]
+    Props(#[save(1)] PropWalk),
 }
 
 impl UserThen {
@@ -162,6 +166,7 @@ impl Continues for User {
             UserThen::Dialog { hwnd, step } => super::dialog::step(ctx, thread, hwnd, step, result),
             UserThen::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(ctx, hwnd, message, wparam, lparam, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
+            UserThen::Props(walk) => super::props::returned(ctx, walk, result),
         }
     }
 }

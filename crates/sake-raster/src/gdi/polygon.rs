@@ -187,8 +187,18 @@ fn lowest<P: AsRef<[(i64, i64)]>>(loops: &[P]) -> i64 {
 /// - 後: 軸に沿った四角形はその矩形、他は [`rows`] の区間の領域 @test(only_general_figures_reach_their_lowest_corner)
 #[must_use]
 pub fn region(corners: &[(i32, i32)], winding: bool) -> Held {
-    let corners: Vec<(i64, i64)> = corners.iter().map(|&(x, y)| (i64::from(x), i64::from(y))).collect();
-    loops_region(&[corners], winding)
+    regions(&[corners], winding)
+}
+
+/// CreatePolyPolygonRgn の領域: 多角形 `loops` を一つの図形として塗る。
+///
+/// # 契約
+/// - 後: 軸に沿った四角形一つならその矩形、他は [`rows`] の区間の領域 @test(only_general_figures_reach_their_lowest_corner) @test(sake::guests rgnpoly::the_default_host_matches_windows)
+#[must_use]
+pub fn regions<P: AsRef<[(i32, i32)]>>(loops: &[P], winding: bool) -> Held {
+    let wide = |corners: &P| corners.as_ref().iter().map(|&(x, y)| (i64::from(x), i64::from(y))).collect();
+    let loops: Vec<Vec<(i64, i64)>> = loops.iter().map(wide).collect();
+    loops_region(&loops, winding)
 }
 
 /// 画素の点の図形 `loops` を合わせた領域。

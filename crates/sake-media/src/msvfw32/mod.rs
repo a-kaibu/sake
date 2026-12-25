@@ -22,7 +22,7 @@ pub struct Msvfw32 {
 sake::win::leaf::leaf!(Msvfw32, Msvfw32, over Gdi);
 
 /// この DLL の関数の表。src/msvfw32/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &drawdib::APIS,
 ];
 

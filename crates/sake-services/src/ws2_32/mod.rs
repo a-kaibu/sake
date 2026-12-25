@@ -29,7 +29,7 @@ pub struct Ws2_32 {
 sake::win::leaf::leaf!(Ws2_32, Ws2_32, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), ..sake::win::leaf::Hooks::NONE });
 
 /// この DLL の関数の表。src/ws2_32/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 5] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &resolve::APIS,
     &socket::APIS,
     &socket::options::APIS,

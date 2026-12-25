@@ -156,6 +156,7 @@ leaves! {
         Winmm = winmm: sake_winmm;
         Ws2_32 = ws2_32: sake_services::ws2_32;
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
+        Xaudio2_9 = xaudio2_9: sake_media::xaudio2_9;
     }
     shared {
         Advapi32 = advapi32: sake_advapi32;
@@ -170,7 +171,6 @@ leaves! {
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
         Xaudio2_8 = sake_media::xaudio2_8;
-        Xaudio2_9 = sake_media::xaudio2_9;
         Xinput1_3 = sake_input::xinput1_3;
         Xinput9_1_0 = sake_input::xinput9_1_0;
     }

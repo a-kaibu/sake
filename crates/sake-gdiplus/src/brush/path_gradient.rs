@@ -26,7 +26,7 @@ use crate::matrix::Matrix;
 use crate::objects::{self, Point, whole};
 use crate::path::Path;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 use self::rules::CLAMP;
 pub(crate) use self::rules::PathGradient;
@@ -347,7 +347,7 @@ fn gdip_get_path_gradient_gamma_correct_ion(ctx: &mut Ctx<'_, '_, Gdiplus>, (bru
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpPath)) -> Result<Reply, End>)]
-const fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (GpBrush, GpPath)) -> Result<Reply, End> {
+fn gdip_get_path_gradient_path(_ctx: &mut Ctx<'_, '_, Gdiplus>, (_, _): (GpBrush, GpPath)) -> Result<Reply, End> {
     Ok(Status::NotImplemented.reply())
 }
 

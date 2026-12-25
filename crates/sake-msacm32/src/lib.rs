@@ -99,7 +99,7 @@ const DEPARTING: Departing = Departing {
 };
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 7] = [
+pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &details::APIS,
     &driver::APIS,
     &metrics::APIS,

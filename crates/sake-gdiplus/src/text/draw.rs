@@ -20,7 +20,7 @@ use crate::brush::Brush;
 use crate::graphics::page::first_pixel;
 use crate::objects::{self, Point};
 use crate::paint::print::{Figure, Print, Rule, print};
-use crate::status::Status;
+use crate::status::{Answer, Status};
 use crate::text::layout::Role;
 use crate::text::measure::{GRID, Size, whole};
 use crate::text::scripts::{Kind, script_of};

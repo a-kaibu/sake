@@ -12,7 +12,7 @@ use super::device::{Device, USAGE_RENDERTARGET};
 use super::image::{Image, POOL_DEFAULT, Pixels};
 use super::query::Query;
 use super::shader::Shader;
-use super::texture::Texture;
+use super::texture::{Form, Place, Texture};
 use super::validator::Validator;
 use super::vtables;
 use sake::end::End;
@@ -71,9 +71,12 @@ pub(super) enum Surface {
         /// テクスチャのオブジェクト。
         #[save(1)]
         texture: u32,
-        /// 段の番号。
+        /// 段の番号 (0 が最も大きい)。
         #[save(2)]
         level: usize,
+        /// 面の番号 (立方体でなければ 0)。
+        #[save(3, absent = 0)]
+        face: usize,
     },
     /// 装置かスワップチェーンと共に作られた面 (裏の面と自動の深度の面)。
     #[save(2)]
@@ -150,7 +153,7 @@ pub(super) enum Kind {
     /// IDirect3DSurface9。
     #[save(3)]
     Surface(#[save(1)] Surface),
-    /// IDirect3DTexture9。
+    /// IDirect3DTexture9 か IDirect3DCubeTexture9。
     #[save(4)]
     Texture(#[save(1)] Texture),
     /// IDirect3DVertexBuffer9。
@@ -190,6 +193,8 @@ pub(super) enum ComKind {
     Surface,
     /// IDirect3DTexture9。
     Texture,
+    /// IDirect3DCubeTexture9。
+    CubeTexture,
     /// IDirect3DVertexBuffer9。
     VertexBuffer,
     /// IDirect3DIndexBuffer9。
@@ -221,6 +226,7 @@ impl ComKind {
             ComKind::Device => &vtables::IDIRECT3DDEVICE9,
             ComKind::Surface => &vtables::IDIRECT3DSURFACE9,
             ComKind::Texture => &vtables::IDIRECT3DTEXTURE9,
+            ComKind::CubeTexture => &vtables::IDIRECT3DCUBETEXTURE9,
             ComKind::VertexBuffer => &vtables::IDIRECT3DVERTEXBUFFER9,
             ComKind::IndexBuffer => &vtables::IDIRECT3DINDEXBUFFER9,
             ComKind::Declaration => &vtables::IDIRECT3DVERTEXDECLARATION9,
@@ -244,7 +250,8 @@ impl Kind {
             Kind::Factory => ComKind::Factory,
             Kind::Device(_) => ComKind::Device,
             Kind::Surface(_) => ComKind::Surface,
-            Kind::Texture(_) => ComKind::Texture,
+            Kind::Texture(Texture { form: Form::Flat, .. }) => ComKind::Texture,
+            Kind::Texture(Texture { form: Form::Cube, .. }) => ComKind::CubeTexture,
             Kind::VertexBuffer(_) => ComKind::VertexBuffer,
             Kind::IndexBuffer(_) => ComKind::IndexBuffer,
             Kind::Declaration(_) => ComKind::Declaration,
@@ -581,17 +588,17 @@ impl D3d9 {
         Ok(validator)
     }
 
-    /// 面 `this` が一番大きい段の面なら、そのテクスチャ。
+    /// 面 `this` が一番大きい段の面なら、そのテクスチャと面の番号。
     ///
     /// # 契約
     /// - 拒む: IDirect3DSurface9 でなければ `End`
-    /// - 後: テクスチャの 0 番の段の面なら `Some(テクスチャ)`、他の面なら `None` @test(sake::guests d3d9tex::the_default_host_matches_windows)
+    /// - 後: テクスチャの 0 番の段の面なら `Some((テクスチャ, 面の番号))`、他の面なら `None` @test(sake::guests d3d9tex::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    pub(super) fn largest_level(&self, api: &'static str, this: u32) -> Result<Option<u32>, End> {
+    pub(super) fn largest_level(&self, api: &'static str, this: u32) -> Result<Option<(u32, usize)>, End> {
         match self.kind(api, this)? {
-            Kind::Surface(Surface::Level { texture, level: 0 }) => Ok(Some(*texture)),
+            Kind::Surface(Surface::Level { texture, face, level: 0 }) => Ok(Some((*texture, *face))),
             Kind::Surface(Surface::Level { .. } | Surface::Back { .. } | Surface::Own { .. }) => Ok(None),
             Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Err(unsupported(api, D3d9Case::NotSurface)),
         }
@@ -611,7 +618,7 @@ impl D3d9 {
         };
         match surface {
             Surface::Back { image, .. } | Surface::Own { image, .. } => Ok(image),
-            Surface::Level { texture, level } => self.texture(api, *texture)?.image(*level).ok_or(state("面の指すテクスチャの段が無い")),
+            Surface::Level { texture, face, level } => self.texture(api, *texture)?.image(Place { face: *face, level: *level }).ok_or(state("面の指すテクスチャの段が無い")),
         }
     }
 
@@ -641,9 +648,9 @@ impl D3d9 {
     /// [`D3d9::image`] の書き換えられる形。
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Image, End>)]
     pub(super) fn image_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Image, End> {
-        if let Kind::Surface(Surface::Level { texture, level }) = self.kind(api, this)? {
-            let (texture, level) = (*texture, *level);
-            return self.texture_mut(api, texture)?.image_mut(level).ok_or(state("面の指すテクスチャの段が無い"));
+        if let Kind::Surface(Surface::Level { texture, face, level }) = self.kind(api, this)? {
+            let (texture, place) = (*texture, Place { face: *face, level: *level });
+            return self.texture_mut(api, texture)?.image_mut(place).ok_or(state("面の指すテクスチャの段が無い"));
         }
         let Kind::Surface(Surface::Back { image, .. } | Surface::Own { image, .. }) = self.kind_mut(api, this)? else {
             return Err(unsupported(api, D3d9Case::NotSurface));

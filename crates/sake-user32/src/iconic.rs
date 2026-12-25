@@ -165,6 +165,11 @@ impl Iconics {
         matches!(self.0.get(&hwnd), Some(Parked::Minimized { .. }))
     }
 
+    /// 最小化してあるウィンドウ (番号の小さいものから)。利用者が戻せる形は見える最上位が一つだけ ([`measured`])。
+    pub(crate) fn first_minimized(&self) -> Option<Hwnd> {
+        self.0.iter().find_map(|(hwnd, parked)| matches!(parked, Parked::Minimized { .. }).then_some(*hwnd))
+    }
+
     /// 壊したウィンドウを忘れる。
     pub(crate) fn forget(&mut self, hwnd: Hwnd) {
         self.0.remove(&hwnd);
@@ -241,7 +246,7 @@ fn minimize(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (order, 
 }
 
 /// 最小化したウィンドウ `hwnd` を元に戻す列を始める。送り終えた答えは `answer`。
-fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, answer: u32) -> Result<Reply, End> {
+pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, answer: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
     let user = ctx.dll();
     let active = user.desktop.activation.foreground() == Some(hwnd);

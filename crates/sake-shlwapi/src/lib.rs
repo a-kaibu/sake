@@ -35,7 +35,7 @@ pub struct Shlwapi {
 sake::win::leaf::leaf!(Shlwapi, Shlwapi, over Desk, interfaces &memstream::INTERFACES);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 10] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &autocomplete::APIS,
     &blocks::APIS,
     &fdsa::APIS,

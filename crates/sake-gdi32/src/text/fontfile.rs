@@ -91,7 +91,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
     match read_whole(ctx, &path, Writers::Allowed)? {
         Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Started::Reading(io, file)) if flags == FR_PRIVATE => {
-            ctx.dll_mut().font_reads.insert(io, FontRead { api: called(&TABLES, api)?, path: path.folded() });
+            ctx.dll_mut().font_reads.insert(io, FontRead { api: called(TABLES, api)?, path: path.folded() });
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Gdi32), answer: None }))
         }
         Ok(Started::Reading(..)) => Err(unsupported(api, Gdi32Case::PublicFileFont)),

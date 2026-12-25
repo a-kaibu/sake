@@ -16,6 +16,7 @@ sake.workspace = true
 sake-gdi32.workspace = true
 sake-cpu.workspace = true
 sake-save.workspace = true
+sake-xaudio2-core.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

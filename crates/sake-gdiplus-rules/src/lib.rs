@@ -5,4 +5,15 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod cap;
 pub mod decoration;
+pub mod format;
+pub mod matrix;
+pub mod path;
+pub mod status;
+
+use sake_raster::geom;
+use sake_vector::real::Real;
+
+/// GDI+ の単精度の点。
+pub type Point = geom::Point<Real>;

@@ -296,7 +296,7 @@ mod memory {
         }
 
         fn byte(&self, addr: u64) -> u8 {
-            self.at(addr).map_or(0, |(backing, offset, _)| self.contents[&backing][offset])
+            self.at(addr).map_or(0, |(backing, offset, _)| self.contents.get(&backing).unwrap()[offset])
         }
     }
 

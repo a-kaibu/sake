@@ -893,6 +893,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
  "sake-vector",
 ]
 
@@ -1096,6 +1099,7 @@ dependencies = [
  "sake-gdi32",
  "sake-ordered",
  "sake-save",
+ "sake-xaudio2-core",
 ]
 
 [[package]]

@@ -113,7 +113,7 @@ fn lent<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut Open
 sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &borrowed::ENTRIES, hooks HOOKS);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 12] = [
+pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &contexts::APIS,
     &formats::APIS,
     &fragment::APIS,

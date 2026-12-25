@@ -63,6 +63,7 @@ pub mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
 mod iconinfo;
+mod iconmake;
 pub mod icons;
 pub mod host;
 pub mod ime;
@@ -91,6 +92,7 @@ pub(crate) mod text;
 mod then;
 pub use then::LEAF;
 pub(crate) mod printf;
+pub(crate) mod props;
 pub mod retrieve;
 pub mod seq;
 mod timers;
@@ -296,7 +298,7 @@ pub struct Window {
     pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
     #[save(25)]
-    pub props: Vec<atoms::Prop>,
+    pub props: Vec<props::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
     #[save(26)]
     pub menu: Option<menu::WindowMenu>,
@@ -663,7 +665,7 @@ impl User {
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.queues, self.quiet, self.raws, self.timers, self.touches, self.windows, surfaces
     /// - 失敗: 変えうる self.local, self.blinks, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.documents, self.openings, self.quiet, self.raws, self.timers, self.windows, surfaces — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
-    pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
+    pub fn thread_exited(&mut self, surfaces: &mut WindowSurfaces, thread: ThreadId) -> (Option<Queue>, Vec<props::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
         for (hwnd, window) in &self.windows {
@@ -717,7 +719,7 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
     }
     let (queue, props) = desk.user.thread_exited(&mut desk.gdi.windows, thread);
     sent::thread_exited(&mut desk.user, env, thread, queue.as_ref(), alive)?;
-    atoms::release_props(win.atoms_mut(), &props);
+    props::release_props(win.atoms_mut(), &props);
     if let Some(queue) = queue.filter(|_| alive) {
         env.kernel.release_object(win.core.process, queue.wake)?;
     }
@@ -725,7 +727,7 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
 }
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 71] = [
+pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -754,6 +756,7 @@ pub(crate) static TABLES: [&[sake::win::api::Api]; 71] = [
     &frompoint::APIS,
     &cursor::APIS,
     &iconinfo::APIS,
+    &iconmake::APIS,
     &curfile::APIS,
     &desktop::APIS,
     &display::APIS,
@@ -785,6 +788,7 @@ pub(crate) static TABLES: [&[sake::win::api::Api]; 71] = [
     &msgw::APIS,
     &place::APIS,
     &printf::APIS,
+    &props::APIS,
     &rects::APIS,
     &scroll::APIS,
     &resource::APIS,

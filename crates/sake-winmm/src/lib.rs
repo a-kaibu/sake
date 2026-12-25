@@ -302,7 +302,7 @@ fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
 }
 
 /// この DLL の関数の表。win/winmm/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 10] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &errortext::APIS,
     &joystick::APIS,

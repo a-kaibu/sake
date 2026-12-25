@@ -72,9 +72,9 @@ fn measured_rows_cover_every_kind() {
             assert!(table.contains_key(&("codegen.cmp-jb".to_owned(), format!("{prefix}.{}", kind.name()))));
         }
     }
-    let total = table[&("codegen.cmp-jb".to_owned(), "path.total".to_owned())];
+    let total = table.get(&("codegen.cmp-jb".to_owned(), "path.total".to_owned())).copied().unwrap();
     assert_eq!(total, generated.wasm.path.iter().sum::<u64>());
-    assert_eq!(table[&("codegen.cmp-jb".to_owned(), "ssa.flags".to_owned())], generated.ssa.flags);
+    assert_eq!(table.get(&("codegen.cmp-jb".to_owned(), "ssa.flags".to_owned())).copied().unwrap(), generated.ssa.flags);
 }
 
 #[test]

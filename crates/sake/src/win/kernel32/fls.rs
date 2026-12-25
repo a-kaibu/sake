@@ -30,9 +30,10 @@ use crate::win::{Env, Reply, Windows};
 use kome::ThreadId;
 
 /// ファイバーごとの記憶域の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "FlsAlloc", fls_alloc),
     api!(Kernel32, "FlsGetValue", fls_get_value),
+    api!(Kernel32, "FlsGetValue2", fls_get_value2),
     api!(Kernel32, "FlsSetValue", fls_set_value),
     api!(Kernel32, "FlsFree", fls_free),
 ];
@@ -261,10 +262,15 @@ fn slot(values: &BTreeMap<Index, u64>, index: Index) -> u64 {
 ///
 /// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
 fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<u64, End> {
-    let thread = ctx.thread();
-    let found = Index::of(api, raw)?.and_then(|index| ctx.dll().fls.values.get(&thread).map(|slots| slot(&slots.values, index)));
+    let found = peek(ctx, api, raw)?;
     ctx.set_last_error(if found.is_some() { WinError::SUCCESS } else { WinError::INVALID_PARAMETER })?;
     Ok(found.unwrap_or(0))
+}
+
+/// 呼んだスレッドの番号 `raw` の値。番号が範囲の外か、呼んだスレッドに欄が無ければ `None`。最後のエラーは変えない。
+fn peek(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<Option<u64>, End> {
+    let thread = ctx.thread();
+    Ok(Index::of(api, raw)?.and_then(|index| ctx.dll().fls.values.get(&thread).map(|slots| slot(&slots.values, index))))
 }
 
 /// 呼んだスレッドの番号 `raw` に値を置く。
@@ -300,6 +306,17 @@ fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, Va)) -> Result<Reply, End> {
     put(ctx, "FlsSetValue", raw, u64::from(value.get()))
+}
+
+/// 最後のエラーを変えない [`fls_get_value`]。
+fn fls_get_value2(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
+    let (low, _) = crate::win::calls::return_words_64(peek(ctx, "FlsGetValue2", raw)?.unwrap_or(0));
+    Ok(Reply::Return(low))
+}
+
+/// `FlsPeek(index)`: x64 のプログラムの FlsGetValue2。
+pub(in crate::win) fn fls_peek(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Reply, End> {
+    Ok(Reply::Return64(peek(ctx, "FlsGetValue2", raw)?.unwrap_or(0)))
 }
 
 /// `FlsLoad(index)`: x64 のプログラムの FlsGetValue。

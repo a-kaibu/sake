@@ -12,7 +12,7 @@ use super::page::{page_close, page_load, page_open};
 sake::win::leaf::leaf!(Sakeuser32);
 
 /// 関数の表。
-static TABLES: [&[Api]; 1] = [&APIS];
+static TABLES: &[&[Api]] = &[&APIS];
 
 /// ゲストの kernelbase.dll の PeekMessageA の遅い道、システムのコントロール (Edit など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
 /// ウィンドウも受ける RichEditProc・RichEdit20AProc・ListBoxProc・ButtonProc・StaticProc・EditProc・ComboBoxProc・TabProc と、一行の Edit の

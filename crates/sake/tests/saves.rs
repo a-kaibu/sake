@@ -226,9 +226,9 @@ mod saves {
     }
 
     /// 見本にするゲスト。DLL の状態の種類ごとに一つ以上選ぶ。どれも機械のフォントを添えず、`EXIT` で終わり、途中までに書いたファイルが無くても続けられる。
-    const GUESTS: [&str; 35] = [
-        "headless", "gui", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
-        "d3d9query", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "timerapc",
+    const GUESTS: &[&str] = &[
+        "headless", "gui", "iconmade", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
+        "d3d9query", "d3d9cube", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "timerapc", "xaudio2",
     ];
 
     /// `GUESTS` のどれもが終わるときの終了コード。
@@ -254,6 +254,7 @@ mod saves {
 
     /// これまでのビルドの見本。足すだけで、書き直さず、消さない (docs/save.md の「前の版の見本」)。
     const SAMPLES: &[Sample] = samples! {
+        "7": "iconmade";
         "1": "headless" "gui" "dialog" "menu" "richedit" "clipboard" "audio" "dsound8" "wasapirender" "acmstream" "dinput8" "critsec" "fiber" "tptimer" "childproc" "pipe" "cxx" "gdibits" "gdippath" "ddflip" "d3d7light"
             "d3d9query" "d3d11state" "d3d12dev" "d2dgeom" "dwtypo" "wicstream" "olestream" "webhost" "wmi";
         "2": "apcwait";
@@ -261,6 +262,8 @@ mod saves {
         "4": "minimize";
         "5": "headless";
         "6": "timerapc";
+        "7": "d3d9cube";
+        "8": "xaudio2";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
@@ -315,14 +318,16 @@ mod saves {
     fn this_build_makes_samples() {
         let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("saves");
         std::fs::create_dir_all(&out).unwrap();
-        for name in GUESTS {
+        for name in GUESTS.iter().copied() {
             let guest = guest(name);
-            let half = finished(launched(guest)).outcome.steps / 2;
+            // 半分の所の iconmade はカーソルを読み戻している。三分の一の所では、作ったアイコンが生きている。
+            let part = if name == "iconmade" { 3 } else { 2 };
+            let point = finished(launched(guest)).outcome.steps / part;
             let mut session = launched(guest);
-            // 転送をするゲストは転送の途中で、他は命令の半分の所で保存する。
+            // 転送をするゲストは転送の途中で、他は命令の `point` の所で保存する。
             let transfers = name == "headless";
-            while if transfers { session.status().requests == 0 } else { session.status().steps < half } {
-                let slice = if transfers { Slice { steps: 100, wait: Wait::Return } } else { Slice { steps: half.saturating_sub(session.status().steps), wait: Wait::Sleep } };
+            while if transfers { session.status().requests == 0 } else { session.status().steps < point } {
+                let slice = if transfers { Slice { steps: 100, wait: Wait::Return } } else { Slice { steps: point.saturating_sub(session.status().steps), wait: Wait::Sleep } };
                 let Advanced::Paused(paused, _) = session.advance(slice) else { panic!("{name}: 保存する前に終わった") };
                 session = paused;
                 while session.output().is_some() {}

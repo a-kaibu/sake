@@ -62,6 +62,7 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+mod openfile;
 pub(super) mod dateform;
 mod longname;
 mod named;
@@ -313,7 +314,7 @@ impl Default for Kernel32 {
 }
 
 /// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 102] = [
+pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &apc::APIS,
     &signalwait::APIS,
     &dateform::APIS,
@@ -384,6 +385,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 102] = [
     &nls::APIS,
     &notify::APIS,
     &open::APIS,
+    &openfile::APIS,
     &overlapped::APIS,
     &ports::APIS,
     &pointer::APIS,
