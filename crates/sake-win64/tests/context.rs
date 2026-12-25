@@ -32,6 +32,9 @@ mod tests {
         bytes
     }
 
+    /// CONTEXT の大きさ。
+    const CONTEXT_BYTES: u64 = 0x4D0;
+
     proptest! {
         #[test]
         fn a_context_gives_back_the_state(saved in cpus(), before in cpus()) {
@@ -65,7 +68,7 @@ mod tests {
         }
 
         #[test]
-        fn any_bytes_leave_only_allowed_flags(bytes in proptest::collection::vec(any::<u8>(), 0..CONTEXT + 16), before in cpus()) {
+        fn any_bytes_leave_only_allowed_flags(bytes in proptest::collection::vec(any::<u8>(), 0..0x4E0), before in cpus()) {
             let mut cpu = before;
             decode(&mut cpu, &bytes);
             prop_assert_eq!(cpu.flags.bits() & !(USER_FLAGS | INTERRUPTS | before.flags.bits()), 0);
@@ -74,14 +77,18 @@ mod tests {
         #[test]
         fn the_frame_lies_below_the_stack_pointer(rsp in 0x1_0000_u64..) {
             let frame = Frame::below(rsp);
-            prop_assert_eq!((frame.context % 16, frame.record % 16, frame.pointers % 16), (0, 0, 0));
-            prop_assert!(frame.context + CONTEXT as u64 <= rsp);
-            prop_assert!(frame.record + RECORD <= frame.context);
-            prop_assert!(frame.pointers + 16 <= frame.record);
-            prop_assert!(rsp - frame.pointers < CONTEXT as u64 + RECORD + 64);
+            prop_assert_eq!((frame.context & 15, frame.record & 15, frame.pointers & 15), (0, 0, 0));
+            prop_assert_eq!(usize::try_from(CONTEXT_BYTES), Ok(CONTEXT));
+            let ends_below = |start: u64, len: u64, top: u64| start.checked_add(len).is_some_and(|end| end <= top);
+            prop_assert!(ends_below(frame.context, CONTEXT_BYTES, rsp));
+            prop_assert!(ends_below(frame.record, RECORD, frame.context));
+            prop_assert!(ends_below(frame.pointers, 16, frame.record));
+            // 置くものの大きさと、二度の 16 への切り下げより深くは使わない。
+            prop_assert!(ends_below(rsp.wrapping_sub(CONTEXT_BYTES).wrapping_sub(RECORD), 0, frame.pointers.wrapping_add(16 + 16 + 16)));
             let contents = frame.contents();
-            prop_assert_eq!(&contents[..8], &frame.record.to_le_bytes()[..]);
-            prop_assert_eq!(&contents[8..], &frame.context.to_le_bytes()[..]);
+            let (record, context) = contents.split_at(8);
+            prop_assert_eq!(record, frame.record.to_le_bytes());
+            prop_assert_eq!(context, frame.context.to_le_bytes());
         }
     }
 }
