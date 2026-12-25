@@ -5,8 +5,9 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Index};
-use super::bind::{Slot, attach, pointers, spread, within};
+use super::bind::{attach, pointers, spread, within};
 use sake_d3d11_core::dxbc::Stage;
+use sake_d3d11_core::pipeline::{Slot, WHOLE, fits};
 use sake_d3d11_core::resource::Shape;
 use sake_d3d11_core::states::Class;
 use sake::end::End;
@@ -23,20 +24,8 @@ const NO_RANGES: (Va, Va) = (Va::new(0), Va::new(0));
 const BUFFERS: u32 = 14;
 /// 段ごとの標本の取り方の口の数 (D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT)。
 const SAMPLERS: u32 = 16;
-/// シェーダに見せられる定数の数の上限 (D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT)。
-const WHOLE: u32 = 4096;
 /// 定数のバッファにする旗 (D3D11_BIND_CONSTANT_BUFFER)。
 const CONSTANT: u32 = 4;
-
-/// 最初の定数 `first` から `count` 個を見せられるか。
-///
-/// # 契約
-/// - 後: どちらも 16 の倍数で、数が 4096 以下なら真 @test(sake::guests d3d11slots::the_default_host_matches_windows) @kani(d3d11_constant_ranges)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-pub(super) const fn fits([first, count]: [u32; 2]) -> bool {
-    first.is_multiple_of(16) && count.is_multiple_of(16) && count <= WHOLE
-}
 
 /// ポインタ `this` の、旗 `bind` を持つバッファ (NULL は空)。
 pub(super) fn buffer(dxgi: &Dxgi, api: &'static str, this: u32, bind: u32) -> Result<Option<Id>, End> {

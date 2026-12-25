@@ -282,3 +282,6 @@ fn check(state: State, profile: &str, old: bool) -> (Result<Option<Program>, Cut
     let program = (!compiler.broken).then_some(compiler.program);
     (Ok(program), compiler.read.state)
 }
+
+#[cfg(test)]
+mod tests;
