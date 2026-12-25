@@ -1,0 +1,87 @@
+use super::super::figure::{Figure, Segment, Spot, whole};
+use super::pen::{Ring, cross, opposite, plus};
+use super::{Cap, Join, Nib};
+
+const CAPS: [Cap; 3] = [Cap::Round, Cap::Square, Cap::Flat];
+const JOINS: [Join; 3] = [Join::Round, Join::Bevel, Join::Miter(10.0)];
+
+/// 実機の lines の折れ線を `closed` に。
+fn bench(closed: bool) -> Figure {
+    Figure::polyline(&[(3, 3), (18, 4), (5, 19), (20, 20)].map(whole), closed).unwrap()
+}
+
+#[test]
+fn rings_are_symmetric_and_convex() {
+    for width in 1..=200 {
+        let ring = Ring::new(width);
+        let half = ring.len() / 2;
+        assert_eq!(ring.len() % 2, 0);
+        for index in 0..ring.len() {
+            assert_eq!(ring.spot(ring.ahead(index, half)), opposite(ring.spot(index)), "{width}");
+            let [from, at, to] = [0, 1, 2].map(|by| ring.spot(ring.ahead(index, by)));
+            assert!(cross(plus(at, opposite(from)), plus(to, opposite(at))) <= 0, "{width} {index}");
+        }
+        let reach = ring.spots().map(|spot| spot.0).max();
+        assert_eq!(reach, Some(i128::from(width) * 8));
+    }
+}
+
+#[test]
+fn width_five_square_miter_has_the_measured_outer_points() {
+    let loops = Nib::new(5, Cap::Square, Join::Miter(10.0)).trace(&bench(false));
+    assert_eq!(loops.len(), 1);
+    assert!(loops[0].contains(&(371, 30)) && loops[0].contains(&(-3, 338)));
+}
+
+#[test]
+fn a_lone_point_is_the_round_pen_pulled_in() {
+    let lone = Figure { start: (32, 192), segments: Vec::new(), closed: false };
+    let loops = Nib::new(2, Cap::Round, Join::Round).trace(&lone);
+    assert_eq!(loops.len(), 1);
+    assert_eq!(loops[0].len(), 6);
+    assert!(loops[0].contains(&(39, 177)));
+    for cap in [Cap::Square, Cap::Flat] {
+        assert!(Nib::new(2, cap, Join::Round).trace(&lone).is_empty());
+    }
+}
+
+#[test]
+fn moving_a_figure_by_pixels_moves_its_outline() {
+    let shift = |(x, y): Spot| (x - 480, y + 80);
+    for closed in [false, true] {
+        let mut path = bench(closed);
+        path.segments.push(Segment::Curve([(400, 100), (90, 80), (77, 300)]));
+        let moved = Figure {
+            start: shift(path.start),
+            segments: path.segments.iter().map(|segment| match *segment {
+                Segment::Line(at) => Segment::Line(shift(at)),
+                Segment::Curve(spots) => Segment::Curve(spots.map(shift)),
+            }).collect(),
+            closed,
+        };
+        for width in [1, 2, 3, 4, 5, 6, 7, 13, 40] {
+            for (cap, join) in CAPS.into_iter().flat_map(|cap| JOINS.map(|join| (cap, join))) {
+                let nib = Nib::new(width, cap, join);
+                let expected: Vec<Vec<Spot>> = nib.trace(&path).into_iter().map(|spots| spots.into_iter().map(shift).collect()).collect();
+                assert_eq!(nib.trace(&moved), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_closed_figure_has_two_loops() {
+    let loops = Nib::new(3, Cap::Flat, Join::Bevel).trace(&bench(true));
+    assert_eq!(loops.len(), 2);
+}
+
+#[test]
+fn huge_figures_do_not_overflow() {
+    let far = i64::from(i32::MAX);
+    let figure = Figure::polyline(&[(-far, -far), (far, far - 1), (far, -far), (-far, far)], true).unwrap();
+    for width in [1, 7, u32::MAX] {
+        for join in JOINS {
+            assert_eq!(Nib::new(width, Cap::Round, join).trace(&figure).len(), 2);
+        }
+    }
+}

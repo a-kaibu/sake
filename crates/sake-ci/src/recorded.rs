@@ -51,14 +51,14 @@ fn pixel(name: &str) -> bool {
     name.starts_with("pixel-") || name.strip_prefix("dibits-").and_then(|depths| depths.split_once('-')).is_some_and(|depths| !through_palette(depths))
 }
 
-/// 6.5 画素以上のペンと破線の太いペンは sake が拒む (Gdi32Case の PenWiderThan6_5・DashedWidePen)。
+/// 破線の太いペンは sake が拒む (Gdi32Case の DashedWidePen)。
 fn lines(name: &str) -> bool {
-    !(["broad-7", "broad-8", "broad-12"].contains(&name) || name.starts_with("geodash-"))
+    !name.starts_with("geodash-")
 }
 
 /// パスのケース。伸縮する写像の下の記録 (arcfix・ellipsebig) は sake が拒む (Gdi32Case の MappedDrawing)。
 fn path(name: &str) -> bool {
-    !starts(name, &["widen", "arcfix", "ellipsebig"])
+    !starts(name, &["arcfix", "ellipsebig"])
 }
 
 /// 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い `GL_NEVER` の画素が記録に出るもの
@@ -88,9 +88,9 @@ const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&
 /// 照らすスイート。
 pub const SUITES: [Suite; 19] = [
     suite("pixel", &["gdi"], pixel, 48),
-    suite("lines", &["gdi", "gdiline"], lines, 686),
+    suite("lines", &["gdi", "gdiline"], lines, 689),
     suite("xform", &["gdi", "gdixform"], mapping, 479),
-    suite("path", &["gdi", "gdiline", "gdirgn", "gdipath"], path, 864),
+    suite("path", &["gdi", "gdiline", "gdirgn", "gdipath"], path, 885),
     suite("region", &["gdi", "gdirgn"], every, 658),
     suite("stretch", &["gdi"], |name| ["scale-x", "scale-y"].contains(&name), 2),
     suite("ddraw", &["ddraw"], every, 354),

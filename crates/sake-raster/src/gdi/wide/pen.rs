@@ -4,6 +4,8 @@
 //! 決まった頂点の表 (Hobby のペン)、他は円のベジェを折れ線にしたもの (kikizake の GDI.PEN.WIDE)。
 use std::cmp::Ordering;
 
+use sake_num::Clamped;
+
 use super::Pt;
 use crate::division::floor_div;
 use crate::gdi::bezier;
@@ -78,7 +80,7 @@ impl Ring {
     /// 太さ `width` 画素 (0 は 1 と同じ) のペンの輪。
     ///
     /// # 契約
-    /// - 後: 頂点は偶数個で、半周先が反対側の点 @test(rings_are_symmetric)
+    /// - 後: 頂点は偶数個で、半周先が反対側の点 @test(rings_are_symmetric_and_convex)
     pub(super) fn new(width: u32) -> Ring {
         let table = usize::try_from(width.max(1).saturating_sub(1)).ok().and_then(|at| HOBBY.get(at));
         let half: Vec<Pt> = match table {
@@ -92,6 +94,12 @@ impl Ring {
     /// 頂点。
     pub(super) fn spot(&self, index: usize) -> Pt {
         self.spots.get(index).copied().unwrap_or((0, 0))
+    }
+
+    /// 頂点の並び。
+    #[cfg(test)]
+    pub(super) fn spots(&self) -> impl Iterator<Item = Pt> {
+        self.spots.iter().copied()
     }
 
     /// 頂点の数。
@@ -203,15 +211,14 @@ fn round_half(width: i128) -> Vec<Pt> {
     let far = add(near, 1);
     // 端と端の間の点。
     let between = |curve: [Pt; 4]| {
-        let narrow = |v: i128| i64::try_from(v).unwrap_or(i64::MAX);
-        let mut spots = bezier::flatten(curve.map(|(x, y)| (narrow(x), narrow(y))));
+        let mut spots = bezier::flatten(curve.map(|(x, y)| (i64::clamped(x), i64::clamped(y))));
         spots.pop();
         spots.into_iter().rev().map(|(x, y)| (i128::from(x), i128::from(y)))
     };
     let (left, top) = ((radius.saturating_neg(), 0), (0, radius.saturating_neg()));
     let rising = between([left, (left.0, near.saturating_neg()), (far.saturating_neg(), top.1), top]);
     let falling = between([top, (far, top.1), (radius, near.saturating_neg()), opposite(left)]);
-    [top].into_iter().chain(rising).chain([left]).chain(falling.map(opposite)).collect()
+    std::iter::once(top).chain(rising).chain([left]).chain(falling.map(opposite)).collect()
 }
 
 /// 半画素 (8/16) の格子へ、0 から遠い側へ丸める。

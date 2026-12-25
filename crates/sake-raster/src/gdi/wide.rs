@@ -282,3 +282,6 @@ impl Trail<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

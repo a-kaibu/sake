@@ -1,5 +1,6 @@
 use super::super::figure::{Figure, Segment, whole};
-use super::{Bracket, Recording};
+use super::super::wide::{Cap, Join, Nib};
+use super::{Bracket, Recording, nearest};
 
 fn finished(record: impl FnOnce(&mut Recording)) -> Vec<((i64, i64), u8)> {
     let mut bracket = Bracket::default();
@@ -83,4 +84,19 @@ fn curves_fill_between_pixels() {
         assert!(!rows.is_empty());
         assert_eq!(loops.region(false).points(), &crate::gdi::region::Region::of_rows(&rows));
     }
+}
+
+#[test]
+fn widening_closes_every_loop() {
+    let mut bracket = Bracket::default();
+    bracket.begin();
+    let record = bracket.recording().unwrap();
+    record.extend(whole((2, 2)), line(9, 5));
+    record.close();
+    record.add(Figure::polyline(&[whole((3, 3)), whole((8, 3)), whole((8, 9))], false));
+    assert!(bracket.end());
+    bracket.finished_mut().unwrap().widen(&Nib::new(3, Cap::Flat, Join::Bevel));
+    let figures = bracket.finished().unwrap().figures();
+    assert_eq!(figures.len(), 3);
+    assert!(figures.iter().all(|figure| figure.closed && !figure.segments.is_empty()));
 }
