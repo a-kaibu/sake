@@ -417,10 +417,9 @@ fn readable(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<Vec<u8>, End> {
     let mut bytes = Vec::new();
     let mut next = at;
     while bytes.len() < TEMPLATE_LIMIT {
-        let mut page = vec![0u8; crate::guest::host_len(PAGE.saturating_sub(next % PAGE))];
-        if abi::read_into(process, ctx.env(), Va::new(next), &mut page).or_fault()?.is_err() {
+        let Ok(mut page) = abi::read_vec(process, ctx.env(), Va::new(next), crate::guest::host_len(PAGE.saturating_sub(next % PAGE))).or_fault()? else {
             break;
-        }
+        };
         let Some(after) = u32::try_from(page.len()).ok().and_then(|len| next.checked_add(len)) else { break };
         bytes.append(&mut page);
         next = after;

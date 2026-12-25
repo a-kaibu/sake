@@ -57,8 +57,7 @@ fn words(bytes: &[u8]) -> Vec<u32> {
 #[flux_rs::spec(fn(&Windows, &mut Env, &super::gate::Returned, usize) -> Result<Vec<u8>, End>)]
 fn scratch(win: &Windows, env: &mut Env<'_>, returned: &super::gate::Returned, len: usize) -> Result<Vec<u8>, End> {
     let at = returned.scratch.first().ok_or(state("写しの番地"))?;
-    let mut bytes = vec![0; len];
-    abi::read_into(win.core.process, env, *at, &mut bytes).or_fault()?.map_err(|_| state("写しを読めない"))?;
+    let bytes = abi::read_vec(win.core.process, env, *at, len).or_fault()?.map_err(|_| state("写しを読めない"))?;
     Ok(bytes)
 }
 

@@ -10,7 +10,7 @@ pub mod leaves;
 pub mod trace;
 
 use sake::host::Host;
-use sake::run::{Executor, Options, Outcome, Program, Reference};
+use sake::run::{Drives, Executor, Options, Outcome, Program, Reference};
 
 pub use leaves::{All, SHELF};
 
@@ -43,5 +43,15 @@ pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8]
 
 /// [`run`] と同じく実行し、import は同じ所の DLL (`program.libraries`) からも探す ([`sake::run::run_program`])。
 pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
-    sake::run::run_program::<All, H, X>(host, executor, program, options)
+    sake::run::run_program(All::default(), host, executor, program, options)
 }
+
+/// 全ての葉の DLL を入れた実行 ([`Drives`])。
+pub trait Run: Drives {
+    /// `program` をこのホストの上で、参照実行器で終わるまで実行する ([`run_program`] と同じ)。
+    fn run<'p>(&mut self, program: impl Into<Program<'p>>, options: Options) -> Outcome {
+        self.drive(&mut All::default(), program.into(), options)
+    }
+}
+
+impl<H: Drives> Run for H {}

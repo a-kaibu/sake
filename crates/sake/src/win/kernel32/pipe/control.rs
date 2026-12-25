@@ -243,13 +243,12 @@ fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len,
     if !ctx.dll().pipes.rights(end)?.has(Rights::READ.with(Rights::WRITE)) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
-    let mut bytes = vec![0; host_len(send_len.0)];
     let touched = match abi::probe(ctx.process(), ctx.env(), buffer, host_len(len.0), Access::Write).or_fault()? {
-        Ok(()) => abi::read_into(ctx.process(), ctx.env(), send, &mut bytes).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Touch::In)),
+        Ok(()) => abi::read_vec(ctx.process(), ctx.env(), send, host_len(send_len.0)).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Touch::In)),
         Err(fault) => Err(WinError::of_buffer(fault, Touch::Out)),
     };
     match touched {
-        Ok(()) => start(ctx, end, Work::Trade(bytes, host_len(len.0)), Outs::Read { buffer, count }, None),
+        Ok(bytes) => start(ctx, end, Work::Trade(bytes, host_len(len.0)), Outs::Read { buffer, count }, None),
         Err(error) => ctx.fail(error, FALSE),
     }
 }

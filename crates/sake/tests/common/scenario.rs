@@ -6,6 +6,7 @@ use sake::end::{Detail, End};
 use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{CodePage, FontList, Options, Program};
 use sake_testkit::JapaneseGolden;
+use sake_windows::Run;
 
 /// 比べる実機の出力と、そのときの既定の ANSI コードページ。CI の Windows 実機の出力 (`&[u8]`) は 1252、
 /// 日本語版 Windows 実機の出力 ([`JapaneseGolden`]) は 932 で比べる。

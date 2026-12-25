@@ -11,6 +11,7 @@ mod loadstrw {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Arguments, CodePage, Options, Program};
     use sake_testkit::{LOADSTRW, LOADSTRW_EXIT, LOADSTRW_GOLDEN};
+    use sake_windows::Run;
     use sake_wasm::dispatch::Limits as CacheLimits;
 
     const KIKIZAKE: &str = include_str!("data/loadstrw-kikizake.txt");

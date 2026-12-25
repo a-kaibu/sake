@@ -98,11 +98,10 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: C
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
     }
-    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
     let from = Va::new(ctx.core().image_base.wrapping_add(data.rva));
-    if abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_fault()?.is_err() {
+    let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), from, crate::guest::host_len(data.size)).or_fault()? else {
         return Err(unsupported(api, VersionCase::UnreadableVersionInfo));
-    }
+    };
     checked(api, bytes).map(Target::Own)
 }
 
@@ -502,10 +501,9 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
         return Err(unsupported(api, VersionCase::UnreadableBuffer));
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
-    let mut tree = vec![0u8; tree_len];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut tree).or_fault()?.is_err() {
+    let Ok(tree) = abi::read_vec(ctx.process(), ctx.env(), Va::new(block), tree_len).or_fault()? else {
         return Err(unsupported(api, VersionCase::UnreadableBuffer));
-    }
+    };
     if compares(&tree, &path) {
         super::needs::names_compared(ctx);
     }

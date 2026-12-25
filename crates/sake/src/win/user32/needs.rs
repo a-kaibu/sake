@@ -562,8 +562,7 @@ pub(super) fn global_bytes(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handl
     let mut kernel = Ctx::new(win, env, at);
     let (start, size) = global::block_contents(&kernel, api, handle)?;
     let len = usize::try_from(size).map_err(|_| crate::win::state("ブロックの大きさ"))?;
-    let mut bytes = vec![0; len];
-    abi::read_into(kernel.process(), kernel.env(), crate::guest::Va::new(start), &mut bytes).or_fault()?.map_err(|_| crate::win::state("Global のブロックを読めない"))?;
+    let bytes = abi::read_vec(kernel.process(), kernel.env(), crate::guest::Va::new(start), len).or_fault()?.map_err(|_| crate::win::state("Global のブロックを読めない"))?;
     Ok((start, bytes))
 }
 

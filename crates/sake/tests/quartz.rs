@@ -6,6 +6,7 @@ mod quartz {
     use sake::host::Sound;
     use sake::run::Options;
     use sake_host_fake::{Behavior, FakeHost};
+    use sake_windows::Run;
 
     /// 渡した音を短く書く: 鳴らし始めの所 (0.1 秒) とファイルのバイト数、または閉じる。
     fn heard(sounds: &[Sound]) -> Vec<String> {

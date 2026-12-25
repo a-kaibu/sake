@@ -358,10 +358,9 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, data
     if data.size > IMAGE_LIMIT {
         return Err(unsupported(api, User32Case::CursorResourceTooLarge));
     }
-    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    let Ok(bytes) = abi::read_vec(core.process, env, Va::new(module.wrapping_add(data.rva)), crate::guest::host_len(data.size)).or_fault()? else {
         return Err(unsupported(api, User32Case::UnreadableCursorResource));
-    }
+    };
     Ok(bytes)
 }
 

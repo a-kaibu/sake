@@ -16,6 +16,7 @@ mod ddraw {
     use sake_ddraw::ddraw::tint::{Key, Tint};
     use sake_raster::geom::Point;
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn the_ddraw_scenario_matches_windows() {

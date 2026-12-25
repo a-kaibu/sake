@@ -14,6 +14,7 @@ mod keptdc {
     use sake::run::Options;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{KEPTDC, KEPTDC_GOLDEN};
+    use sake_windows::Run;
 
     #[test]
     fn a_window_drawn_through_a_kept_dc_reaches_the_host() {

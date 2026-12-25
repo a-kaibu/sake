@@ -21,6 +21,7 @@ zerocopy.workspace = true
 proptest.workspace = true
 sake-host-fake.workspace = true
 sake-testkit.workspace = true
+sake-windows.workspace = true
 
 [lints]
 workspace = true

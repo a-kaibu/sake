@@ -9,6 +9,7 @@ use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome};
 use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
 use sake_testkit::HEADLESS_DATA;
+use sake_windows::Run;
 
 #[path = "common/signatures.rs"]
 mod signatures;
@@ -51,6 +52,27 @@ fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
         let args = vec![Arg::Value(0); usize::from(api.args)];
         let outcome = execute(&program(&[Call { dll: Dll::Kernel32, function: api.name, args }], &[]));
         assert!(!matches!(outcome.end, End::Broken(_)), "{}: {:?}", api.name, outcome.end);
+    }
+}
+
+/// 関数がホストから一度に取ってよいバイト数。
+const HELD: u64 = 1 << 29;
+
+/// ゲストが渡した長さの分だけホストのメモリを取るのは、その長さが読めるときだけ。
+#[test]
+fn a_length_the_guest_cannot_back_takes_no_host_memory() {
+    let patterns: [fn(usize) -> Arg; 4] = [
+        |_| Arg::Value(u32::MAX),
+        |at| if at.is_multiple_of(2) { Arg::Data(64) } else { Arg::Value(0x7FFF_FFFF) },
+        |at| if at.is_multiple_of(2) { Arg::Value(0x7FFF_FFFF) } else { Arg::Data(64) },
+        |at| [Arg::Value(1252), Arg::Value(0), Arg::Data(64)].get(at).copied().unwrap_or(Arg::Value(0x7FFF_FFFF)),
+    ];
+    for api in sake_windows::SHELF.tables(sake::win::api::Dll::Kernel32).iter().copied().flatten() {
+        for pattern in patterns {
+            let calls = [Call { dll: Dll::Kernel32, function: api.name, args: (0..usize::from(api.args)).map(pattern).collect() }];
+            let held = allocation_counter::measure(|| drop(execute(&program(&calls, b"abc")))).bytes_max;
+            assert!(held < HELD, "{calls:?}: {held} バイト");
+        }
     }
 }
 

@@ -162,8 +162,7 @@ fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         return Err(unsupported(api, Advapi32Case::Reserved));
     }
     let name = read_name(ctx, api, chars, name)?;
-    let mut bytes = vec![0u8; usize::try_from(size.0).map_err(|_| state("値の長さ"))?];
-    abi::read_into(ctx.process(), ctx.env(), data, &mut bytes).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), data, usize::try_from(size.0).map_err(|_| state("値の長さ"))?).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(api, chars, kind.0, bytes)?;
     let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if !rights.set() {

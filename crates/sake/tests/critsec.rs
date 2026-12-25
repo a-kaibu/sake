@@ -23,6 +23,7 @@ mod critsec {
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
     use sake_testkit::{CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN};
+    use sake_windows::Run;
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
         super::scenario::matches_windows(CRITSEC, CRITSEC_GOLDEN, CRITSEC_EXIT, behavior)

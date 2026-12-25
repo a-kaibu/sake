@@ -10,6 +10,7 @@ mod translateaccel {
     use sake::host::{InputEvent, Scan, Vk};
     use sake::run::{Arguments, CodePage, Options, Program};
     use sake_testkit::TRANSLATEACCEL;
+    use sake_windows::Run;
 
     /// 引数 `mode` の手順で動かした終わりと標準出力。`shift` なら 1 ミリ秒で Shift を押す。
     fn local(mode: &str, shift: bool) -> (End, String) {

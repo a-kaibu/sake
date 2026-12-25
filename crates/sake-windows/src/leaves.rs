@@ -30,6 +30,11 @@ macro_rules! leaves {
             $($shared_at: $($shared_in)::+::State,)*
         }
 
+        /// 本体と全ての葉の DLL の関数の一覧。
+        pub const SHELF: Shelf = Shelf::new(PARTS);
+
+        const PARTS: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
+
         /// 全ての葉の DLL の状態。
         #[derive(Debug, Default)]
         pub struct All {
@@ -38,8 +43,13 @@ macro_rules! leaves {
         }
 
         impl Leaves for All {
-            const ALL: &'static [&'static Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
-            const BUILD: &'static str = crate::trace::BUILD;
+            fn shelf(&self) -> Shelf {
+                SHELF
+            }
+
+            fn build(&self) -> &'static str {
+                crate::trace::BUILD
+            }
         }
 
         impl Lender for All {
@@ -129,6 +139,3 @@ leaves! {
         Xinput9_1_0 = sake_input::xinput9_1_0;
     }
 }
-
-/// 全ての葉の DLL の一覧。
-pub const SHELF: Shelf = Shelf::of::<All>();

@@ -474,7 +474,6 @@ dependencies = [
  "kome",
  "sake",
  "sake-num",
- "sake-windows",
 ]
 
 [[package]]

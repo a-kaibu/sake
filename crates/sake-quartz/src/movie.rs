@@ -91,9 +91,9 @@ const fn following(last: u32) -> Option<u32> {
 /// 篩型で絞らない: 番地と大きさはゲストの quartz.dll が決める
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, DataLength) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn chunk(ctx: &mut Ctx<'_, '_, Quartz>, data: Va, size: DataLength) -> Result<Result<Vec<u8>, Reply>, End> {
-    let mut bytes = vec![0u8; usize::try_from(size.0).map_err(|_| state("動画の塊の大きさ"))?];
-    let read = sake::win::env::abi::read_into(ctx.process(), ctx.env(), data, &mut bytes);
-    Ok(sake::win::env::abi::Guest::or_raise(read, ctx.at())?.map(|()| bytes))
+    let len = usize::try_from(size.0).map_err(|_| state("動画の塊の大きさ"))?;
+    let read = sake::win::env::abi::read_vec(ctx.process(), ctx.env(), data, len);
+    sake::win::env::abi::Guest::or_raise(read, ctx.at())
 }
 
 /// `MusicGraph()`: MIDI の音楽だけを鳴らす、互換層のフィルタグラフの IGraphBuilder。
