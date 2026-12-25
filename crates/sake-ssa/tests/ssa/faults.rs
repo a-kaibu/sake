@@ -7,7 +7,7 @@ use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
-use sake_ssa::smt::equivalence;
+use sake_ssa::smt::{equivalence, outcome};
 
 use super::harness::{CODE, z3};
 use super::smt::wrong_transformations_are_found;
@@ -72,6 +72,46 @@ fn narrow_loads_are_known_to_fit_their_width() {
     masked.steps[0].after.regs[0] = Value(mask.0.checked_add(1).unwrap());
     assert!(masked.well_formed());
     assert_eq!(z3(&[equivalence(&block, &masked).unwrap()]), ["unsat"]);
+    assert_eq!(simplify(&masked), simplify(&block));
+}
+
+/// The upper bits of a narrow unsigned load are already zero. Do not remove
+/// masks that narrow full-width loads or signed extensions, and keep the
+/// architectural register and flags at every possible exit.
+#[test]
+fn load_width_facts_remove_only_redundant_masks() {
+    let cases: &[(bool, &[u8], u32)] = &[
+        (true, &[0x0f, 0xb6, 0x03], 0xff), // movzx eax, byte [ebx]
+        (true, &[0x0f, 0xb7, 0x03], 0xffff), // movzx eax, word [ebx]
+        (true, &[0x0f, 0xb6, 0x03], 0xffff),
+        (false, &[0x8b, 0x03], 0xff), // mov eax, [ebx]
+        (false, &[0x0f, 0xbe, 0x03], 0xff), // movsx eax, byte [ebx]
+        (false, &[0x0f, 0xbf, 0x03], 0xffff), // movsx eax, word [ebx]
+        (false, &[0x0f, 0xb7, 0x03], 0xff),
+    ];
+    let mut queries = Vec::new();
+    for &(redundant, code, limit) in cases {
+        let block = lifted(code);
+        let mut masked = block.clone();
+        let eax = masked.steps[0].after.regs[0];
+        let mask = Value(u32::try_from(masked.nodes.len()).unwrap());
+        masked.nodes.push(Node::Const(limit));
+        masked.nodes.push(Node::Bin(Bin::And, eax, mask));
+        masked.steps[0].after.regs[0] = Value(mask.0.checked_add(1).unwrap());
+        assert!(masked.well_formed());
+        let optimized = simplify(&masked);
+        assert_eq!(optimized == simplify(&block), redundant, "{code:02X?}, {limit:x}");
+        queries.push(equivalence(&masked, &optimized).unwrap());
+        queries.push(outcome(&masked, &optimized).unwrap());
+    }
+    // A partial-register load followed by a TEST and conditional branch is a
+    // real emitted hot path; this also checks the flags and fault state.
+    let block = lifted(&[0x8a, 0x06, 0x46, 0x84, 0xc0, 0x75, 0xf9]);
+    let optimized = simplify(&block);
+    assert!(optimized.nodes.len() < block.nodes.len());
+    queries.push(equivalence(&block, &optimized).unwrap());
+    queries.push(outcome(&block, &optimized).unwrap());
+    assert_eq!(z3(&queries), vec!["unsat"; queries.len()]);
 }
 
 /// 書かない x87 の命令 (FLD1) を挟んだ同じ番地の二つの読み出しは一つにまとめ、書く命令 (FST m32) を挟めばまとめない。
