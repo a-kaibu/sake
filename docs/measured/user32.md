@@ -202,6 +202,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
   下位の 4 ビットは見ないが、上位の語のある番号 (0x1F060) は何もしない。
 - 止まっているウィンドウと、マウスを捕まえたウィンドウのある間 (他のウィンドウでも) は何も送らない。
 
+## 持ち続ける DC と後から変わる子 (guest/dcclip.golden、CI の Windows、2026-12-25)
+
+WS_CLIPCHILDREN の親の DC を子を作る前に GetDC して持ち続けても、子を見せる・動かす・隠す・壊す度に、その時に新しく得た DC と同じ
+答え (GetClipBox と PtVisible) になる。CS_OWNDC のクラスでも、そうでないクラスでも同じ。DC の描ける範囲は作った時のものではなく、
+描く時の子の場所で決まる。SkiFree 16bit は、この DC で描く滑走の絵が成績の小窓を避けることに頼る。
+
 ## WS_VISIBLE で作るポップアップ (guest/createvis.golden、808 と CI の Windows、2026-12-21、体験版 c02c)
 
 - Delphi の TApplication と同じ様式 0x94CA0000 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)、位置 (512, 384)、大きさ 0: 作る列 (WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE) の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで。大きさの無いポップアップの SW_SHOWDEFAULT とも同じ) を CreateWindowExA の中で送る。最後のエラーは 0 のまま返る。
@@ -1272,3 +1278,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
   外しても、番号で付けて名前で外しても一つ減る。
 - 外した所には並びの最後のプロパティが入る。列挙は始めの並びを順に渡し、呼び返しが外したものも名前が残っていれば渡す。呼び返しが 0 なら止まり、
   答えは最後の呼び返しの答え (一度も呼ばなければ -1)。A 版の名前はコードページのバイトで、無い字は `?`。
+
+## ダイアログの項目の数とチェック (guest/dlgitem.golden)
+
+- GetDlgItemInt は大きさ 94 の WM_GETTEXT を送る。子があれば最後のエラーを 0 にする。先の空白 (タブは読まない) を飛ばし、符号付きなら '-' の
+  一つごとに符号を反転する ('+' は読まない)。数字でない字で止まると、そこまでの値を返して印は偽。範囲を超えれば 0。符号付きの -2147483648 だけは
+  値 0x80000000 で印は偽。
+- SetDlgItemInt は WM_SETTEXT を送る。符号付きの -2147483648 は "-0" になる。
+- CheckRadioButton は番号が範囲の子へ、番号の順でなく子を作った順に BM_SETCHECK を送る。範囲が逆でも当てはまる子が無くても TRUE。
+- 文字の Static は BM_SETCHECK・BM_GETCHECK に 0 を返す。

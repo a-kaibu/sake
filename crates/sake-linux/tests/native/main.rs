@@ -93,9 +93,14 @@ fn programs_run_under_the_same_limits_on_every_machine() {
 #[test]
 fn handlers_run_like_linux() {
     let placed = place(linux::CAUGHT).unwrap();
-    for scene in ["segmentation", "arithmetic", "state", "nested", "pipe", "overflow", "broken"] {
+    for scene in ["segmentation", "arithmetic", "state", "nested", "pipe", "overflow", "broken", "ended", "interrupted", "held", "forgotten"] {
         placed.compare(&[scene], &[]).unwrap();
     }
+}
+
+#[test]
+fn usage_is_counted_like_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["counted"], &[]).unwrap();
 }
 
 #[test]

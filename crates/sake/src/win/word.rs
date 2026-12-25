@@ -1,18 +1,21 @@
 //! プログラムの番地の幅。kernel32 の状態のうち、ゲストのメモリに欄を持つもの (クリティカルセクション・TLS) と、ヒープの揃えが、これで決まる。
 
 use sake_cpu::exec::MemFault;
+use sake_save::Save;
 
 use super::Windows;
 use super::env::abi::Batch;
 use crate::guest::Va;
 
 /// 番地の幅の語。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(in crate::win) enum Word {
     /// 4 バイト (32 ビットのプログラム)。
+    #[save(1)]
     Narrow,
     /// 8 バイト (x64 のプログラム)。
+    #[save(2)]
     Wide,
 }
 

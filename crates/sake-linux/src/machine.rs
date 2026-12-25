@@ -175,6 +175,13 @@ pub trait Machine {
     /// - 失敗: 変えうる cpu, memory — 一部を戻した後で断る
     fn resumed(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, form: Return) -> Result<Resumed, End>;
 
+    /// 中断した呼び出しを、戻ったらもう一度行うようにする。
+    ///
+    /// # 契約
+    /// - 後: 次に実行するのは、同じ番号と引数のシステムコールの命令 @test(handlers_run_like_linux)
+    /// - 変える: cpu
+    fn restart(cpu: &mut Self::Cpu);
+
     /// システムコールの答えを戻す。
     ///
     /// # 契約

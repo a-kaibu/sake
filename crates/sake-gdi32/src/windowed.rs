@@ -64,6 +64,9 @@ struct WindowSurface {
     /// 前にホストへ見せてから面へ描いたか。
     #[save(5)]
     drawn: bool,
+    /// クライアントのうち描ける所 (クライアントの座標)。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
+    #[save(6, absent = None)]
+    seen: Option<Region>,
 }
 
 /// ウィンドウの面の表と、画面。
@@ -112,7 +115,7 @@ impl WindowSurfaces {
 
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
     pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
-        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Canvas::default(), drawn: false });
+        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Canvas::default(), drawn: false, seen: None });
     }
 
     /// 壊したウィンドウ `hwnd` の面を捨てる。
@@ -144,6 +147,23 @@ impl WindowSurfaces {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.reach = reach;
         }
+    }
+
+    /// ウィンドウ `hwnd` のクライアントのうち描ける所を `seen` にする (`None` なら狭めない)。
+    ///
+    /// # 契約
+    /// - 後: 描ける所は `seen`。無いウィンドウでは何も変えない @test(sake::guests dcclip::the_default_host_matches_windows)
+    /// - 変える: self.windows
+    pub fn see(&mut self, hwnd: Hwnd, seen: Option<Region>) {
+        if let Some(window) = self.windows.get_mut(&hwnd) {
+            window.seen = seen;
+        }
+    }
+
+    /// ウィンドウ `hwnd` のクライアントのうち描ける所 ([`WindowSurfaces::see`])。
+    #[must_use]
+    pub fn seen(&self, hwnd: Hwnd) -> Option<&Region> {
+        self.windows.get(&hwnd)?.seen.as_ref()
     }
 
     /// ウィンドウ `hwnd` の DC の描ける範囲を作り直した。

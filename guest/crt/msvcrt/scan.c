@@ -115,11 +115,16 @@ static void shift_right_96(unsigned int *m, int n) {
     }
 }
 
-/* 80 ビットの値を double の bits にする (符号を除く。msvcrt の _ld12tod)。 */
-static unsigned long long ld12_to_double(const Ld12 *x) {
+/* 80 ビットの値を、仮数が隠れた 1 を含めて precision ビット、指数の欄が exponent_bits ビットの形の bits にする (符号を除く。
+ * msvcrt の _ld12cvt。double は 53 と 11、float は 24 と 8)。 */
+static unsigned long long ld12_round(const Ld12 *x, int precision, int exponent_bits) {
     unsigned int m[3];
     unsigned long long keep;
-    int exponent = x->e + 1022;
+    int bias = (1 << (exponent_bits - 1)) - 1;
+    int largest = (1 << exponent_bits) - 1;
+    int exponent = x->e + bias - 1;
+    unsigned long long wide;
+    int discard = 64 - precision;
     m[0] = (unsigned int)x->w[4] << 16 | x->w[3];
     m[1] = (unsigned int)x->w[2] << 16 | x->w[1];
     m[2] = (unsigned int)x->w[0] << 16;
@@ -129,33 +134,34 @@ static unsigned long long ld12_to_double(const Ld12 *x) {
         }
         shift_right_96(m, 1 - exponent);
     }
-    /* 上の 53 ビットを残し、捨てる最初のビットが 1 でその先に 1 があれば繰り上げる。 */
-    keep = (unsigned long long)m[0] << 21 | m[1] >> 11;
-    if ((m[1] >> 10 & 1u) != 0 && ((m[1] & 0x3FFu) != 0 || m[2] != 0)) {
+    /* 上の precision ビットを残し、捨てる最初のビットが 1 でその先に 1 があれば繰り上げる。 */
+    wide = (unsigned long long)m[0] << 32 | m[1];
+    keep = wide >> discard;
+    if ((wide >> (discard - 1) & 1u) != 0 && ((wide & ((1ull << (discard - 1)) - 1u)) != 0 || m[2] != 0)) {
         keep++;
     }
     if (exponent < 1) {
-        /* 非正規化数 (繰り上がって 2^52 になれば最も小さい正規化数)。 */
+        /* 非正規化数 (繰り上がれば最も小さい正規化数)。 */
         return keep;
     }
-    if ((keep >> 53) != 0) {
+    if ((keep >> precision) != 0) {
         keep >>= 1;
         exponent++;
     }
-    if (exponent >= 0x7FF) {
-        return 0x7FF0000000000000ull;
+    if (exponent >= largest) {
+        return (unsigned long long)largest << (precision - 1);
     }
     /* keep は隠れた 1 を含むので、指数の欄には exponent - 1 を置く。 */
-    return ((unsigned long long)(exponent - 1) << 52) + keep;
+    return ((unsigned long long)(exponent - 1) << (precision - 1)) + keep;
 }
 
-/* digits (1 から 24 桁) * 10^power を double の bits にする (符号を除く)。 */
-static unsigned long long scale_decimal(const char *digits, int count, int power) {
+/* digits (1 から 24 桁) * 10^power を、ld12_round と同じ形の bits にする (符号を除く)。 */
+static unsigned long long scale_decimal(const char *digits, int count, int power, int precision, int exponent_bits) {
     Ld12 x;
     int i;
     int k;
     if (count + power > 310) {
-        return 0x7FF0000000000000ull;
+        return (unsigned long long)((1 << exponent_bits) - 1) << (precision - 1);
     }
     if (count + power < -330) {
         return 0;
@@ -179,25 +185,32 @@ static unsigned long long scale_decimal(const char *digits, int count, int power
         x.e--;
     }
     multiply_power_of_ten(&x, power);
-    return ld12_to_double(&x);
+    return ld12_round(&x, precision, exponent_bits);
 }
 
-/* 浮動小数点数の列を読む。読み終えた位置を *endpos に置く (NULL でなければ)。
+/* 10 進の浮動小数点数の列を読んだもの: 値は digits (count 桁) * 10^power。seen は数字があったか、end は読み終えた位置
+ * (数字が無ければ列の先頭)。 */
+typedef struct {
+    char digits[MANTISSA_DIGITS];
+    int count;
+    int power;
+    int negative;
+    int seen;
+    const unsigned char *end;
+} ScannedNumber;
+
+/* 浮動小数点数の列を読む。
  * 数字が一つも無ければ変換は無かったことにし、終わりは列の先頭。指数の数字が無ければ
  * 指数は読みに入れない (終わりは e・E・d・D の前)。 */
-static double read_float(const char *text, const unsigned char **endpos, int *range_error) {
-    char digits[MANTISSA_DIGITS];
+static ScannedNumber read_decimal(const char *text) {
+    ScannedNumber read;
+    char *digits = read.digits;
     int count = 0;
     int power = 0;
     int negative = 0;
     int seen = 0;
-    unsigned long long bits;
-    double value;
     const unsigned char *p = (const unsigned char *)text;
     const unsigned char *end;
-    if (range_error != NULL) {
-        *range_error = 0;
-    }
     while (isspace(*p)) {
         p++;
     }
@@ -250,23 +263,35 @@ static double read_float(const char *text, const unsigned char **endpos, int *ra
             end = q;
         }
     }
-    if (!seen) {
-        if (endpos != NULL) {
-            *endpos = (const unsigned char *)text;
-        }
+    read.count = count;
+    read.power = power;
+    read.negative = negative;
+    read.seen = seen;
+    read.end = seen ? end : (const unsigned char *)text;
+    return read;
+}
+
+static double read_float(const char *text, const unsigned char **endpos, int *range_error) {
+    ScannedNumber read = read_decimal(text);
+    unsigned long long bits;
+    double value;
+    if (range_error != NULL) {
+        *range_error = 0;
+    }
+    if (endpos != NULL) {
+        *endpos = read.end;
+    }
+    if (!read.seen) {
         /* 数字の無い列は、符号を付けない 0。 */
         return 0.0;
     }
-    if (endpos != NULL) {
-        *endpos = end;
-    }
-    bits = count == 0 ? 0 : scale_decimal(digits, count, power);
-    if (negative) {
+    bits = read.count == 0 ? 0 : scale_decimal(read.digits, read.count, read.power, 53, 11);
+    if (read.negative) {
         bits |= 0x8000000000000000ull;
     }
     /* strtod は、無限大になるあふれと 0 になる消える値で ERANGE (atof も同じ仕組みだが、
      * errno は呼ぶ側が確かめるだけ)。 */
-    if (range_error != NULL && count != 0 &&
+    if (range_error != NULL && read.count != 0 &&
         ((bits & 0x7FF0000000000000ull) == 0x7FF0000000000000ull || (bits & 0x7FFFFFFFFFFFFFFFull) == 0)) {
         *range_error = 1;
     }
@@ -293,6 +318,8 @@ double strtod(const char *text, char **end) {
         invalid_parameter();
         return 0.0;
     }
+    /* msvcrt の strtod は、成功でも errno を 0 にする (atof は変えない)。 */
+    set_errno(0);
     value = read_float(text, end != NULL ? &endpos : NULL, &range_error);
     if (end != NULL) {
         *end = (char *)endpos;
@@ -301,4 +328,9 @@ double strtod(const char *text, char **end) {
         set_errno(ERANGE);
     }
     return value;
+}
+
+double _strtod_l(const char *text, char **end, const void *locale) {
+    c_locale_only("_strtod_l", locale);
+    return strtod(text, end);
 }

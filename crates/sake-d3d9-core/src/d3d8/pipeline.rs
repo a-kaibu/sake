@@ -1,15 +1,9 @@
 //! 装置の状態から、共通の描画 ([`sake_raster::fixed3d`]) の手順を組む。
 
-use super::device::Device;
-use super::image::{Image, Place, Shape};
+use super::draw::{Held, Refusal, Scene};
 use super::state::{Key, STAGE_COUNT, State};
-use super::texture::{Layout as Kind, Texture as Held};
-use super::D3d8;
-use sake::end::End;
-use sake::guest::host_len;
-use sake::win::api::unsupported;
-use crate::d3d8::cases::D3d8Case;
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Fill, Filter, Fog, FogMode, Format, Haze, Layout, Light, Level, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use sake_num::host_len;
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Fill, Filter, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
 /// 段の色の演算 D3DTOP_DISABLE。
@@ -20,6 +14,8 @@ const LIGHTING: u32 = 137;
 const PROJECTION: u32 = 3;
 /// D3DTS_WORLD。
 const WORLD: u32 = 256;
+/// D3DFMT_D24S8。
+pub const D24S8: u32 = 75;
 /// D3DTS_TEXTURE0。
 const TEXTURE0: u32 = 16;
 
@@ -27,26 +23,14 @@ const TEXTURE0: u32 = 16;
 const FIXED: [(u32, u32); 1] = [
     (10, 0),  // LINEPATTERN
 ];
-/// パレットの色 (赤・緑・青・アルファ)。
-pub(super) type Colors = Vec<[u8; 4]>;
-
-/// 装置 `device` の今のパレットの色。
-///
-/// # 契約
-/// - 拒む: 据えていないパレットなら `None`
-/// - 後: 256 の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-pub(super) fn colors(device: &Device) -> Option<Colors> {
-    let words = device.palettes.get(&device.state.word(Key::Palette, 0))?;
-    Some(words.iter().map(|word| word.to_le_bytes()).collect())
-}
-
 /// 状態 `state` で使う段の数。
 ///
 /// # 契約
 /// - 後: 色の演算が DISABLE の、初めの段の番号。無ければ全ての段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 段の番号の端は表が持つ
-pub(super) fn stages_on(state: &State) -> u32 {
+#[must_use]
+pub fn stages_on(state: &State) -> u32 {
     (0..STAGE_COUNT).find(|stage| state.word(Key::Stage(*stage, 1), 0) == DISABLE).unwrap_or(STAGE_COUNT)
 }
 
@@ -70,21 +54,6 @@ fn matrix(state: &State, index: u32) -> Matrix {
     std::array::from_fn(|at| real(state, Key::Transform(index), at))
 }
 
-/// 段の中身 `image` の、標本の元。
-///
-/// # 契約
-/// - 拒む: 画素が無いか、大きさが 16 ビットに収まらなければ `None`
-/// - 後: 大きさと画素 @test(sake::guests d3d8mip::the_default_host_matches_windows)
-fn level(image: &Image) -> Option<Level<'_>> {
-    let Image { shape, place, seen, .. } = image;
-    let texels = match (place, seen) {
-        (Place::Host(pixels), _) | (Place::Guest(_), Some(pixels)) => pixels.as_slice(),
-        (Place::Guest(_), None) | (Place::Depth(_), _) => return None,
-    };
-    let (pitch, _) = shape.rows().ok()?;
-    Some(Level { width: u16::try_from(shape.width).ok()?, height: u16::try_from(shape.height).ok()?, pitch: host_len(pitch), texels })
-}
-
 /// 段 `stage` に据えたテクスチャ `held` の標本の元。`colors` は今のパレット。
 ///
 /// # 契約
@@ -92,13 +61,13 @@ fn level(image: &Image) -> Option<Level<'_>> {
 /// - 後: 状態の取り方で標本するテクスチャ @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-fn sampled<'a>(state: &State, stage: u32, held: &'a Held, colors: &'a [[u8; 4]]) -> Option<Texture<'a>> {
+fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]) -> Option<Texture<'a>> {
     let word = |index: u32| state.word(Key::Stage(stage, index), 0);
-    if held.layout != Kind::Flat {
+    if !held.flat {
         return None;
     }
-    let first = host_len(held.lod).min(held.images.len().saturating_sub(1));
-    let mut levels = held.images.get(first..)?.iter().map(level);
+    let first = host_len(held.lod).min(held.levels.len().saturating_sub(1));
+    let mut levels = held.levels.get(first..)?.iter().copied();
     let largest = levels.next()??;
     let filter = Filter::eight(word(16), word(17), word(21));
     let mips = match word(18) {
@@ -115,7 +84,7 @@ fn sampled<'a>(state: &State, stage: u32, held: &'a Held, colors: &'a [[u8; 4]])
     Some(Texture {
         level: largest,
         smaller: if mips.is_some() { levels.collect::<Option<Vec<_>>>()? } else { Vec::new() },
-        format: Format::of(held.images.first()?.shape.format)?,
+        format: Format::of(held.format)?,
         palette: colors,
         address: [Address::of(word(13))?, Address::of(word(14))?],
         border: word(15),
@@ -290,31 +259,30 @@ fn is_measured(state: &State) -> bool {
     FIXED.iter().all(|(index, value)| state.word(Key::Render(*index), 0) == *value)
 }
 
-/// 装置 `device` の状態の描画の手順。`colors` は今のパレット、`depth` は深度の面の形。
+/// 場面 `scene` の描画の手順。`colors` は今のパレット。
 ///
 /// # 契約
-/// - 拒む: 画素を測っていない状態かテクスチャなら `api` の `End`
+/// - 拒む: 画素を測っていない状態かテクスチャなら、その訳
 /// - 後: 状態の手順 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, layout: Layout, colors: &'a [[u8; 4]], depth: Option<Shape>) -> Result<Pipeline<'a>, End> {
-    let state = &device.state;
-    let unmeasured = || unsupported(api, D3d8Case::DrawState);
+pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Layout, colors: &'a [[u8; 4]]) -> Result<Pipeline<'a>, Refusal> {
+    let state = scene.state;
     if state.word(Key::PixelShader, 0) != 0 {
-        return Err(unsupported(api, D3d8Case::DrawShader));
+        return Err(Refusal::Shader);
     }
     if !is_measured(state) {
-        return Err(unmeasured());
+        return Err(Refusal::State);
     }
-    let idle = off().ok_or_else(unmeasured)?;
+    let idle = off().ok_or(Refusal::State)?;
     let mut stages = std::array::from_fn(|_| idle.clone());
     for (index, place) in (0..stages_on(state)).zip(&mut stages) {
-        let texture = match state.word(Key::Texture(index), 0) {
-            0 => None,
-            texture => Some(sampled(state, index, d3d.texture(api, texture)?, colors).ok_or(unsupported(api, D3d8Case::DrawTexture))?),
+        let texture = match scene.textures.get(host_len(index)) {
+            Some(Some(held)) => Some(sampled(state, index, held, colors).ok_or(Refusal::Texture)?),
+            Some(None) | None => None,
         };
-        *place = stage(state, index, texture).ok_or_else(unmeasured)?;
+        *place = stage(state, index, texture).ok_or(Refusal::State)?;
     }
     let word = |index: u32| state.word(Key::Render(index), 0);
     let value = |index: u32| real(state, Key::Render(index), 0);
@@ -324,11 +292,11 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
         flat: word(9) == 1,
         cull: Cull::of(word(22)),
         wraps: std::array::from_fn(|stage| stage_wrap(state, stage)),
-        fill: Fill::of(word(8)).ok_or_else(unmeasured)?,
-        view: view(state).ok_or_else(unmeasured)?,
-        space: space(state, layout).ok_or_else(unmeasured)?,
+        fill: Fill::of(word(8)).ok_or(Refusal::State)?,
+        view: view(state).ok_or(Refusal::State)?,
+        space: space(state, layout).ok_or(Refusal::State)?,
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
-        output: output(state, depth.is_some(), depth.is_some_and(|shape| shape.format == super::clear::D24S8)).ok_or_else(unmeasured)?,
+        output: output(state, scene.depth.is_some(), scene.depth == Some(D24S8)).ok_or(Refusal::State)?,
     })
 }
 
@@ -337,7 +305,8 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
 /// # 契約
 /// - 拒む: 測っていない番号があれば `None`
 /// - 後: 今の行列・光・霧・ビューポート・点の大きさで変換するもの @test(sake::guests d3d8process::the_default_host_matches_windows)
-pub(super) fn process(state: &State, layout: Layout) -> Option<Process> {
+#[must_use]
+pub fn process(state: &State, layout: Layout) -> Option<Process> {
     let word = |index: u32| state.word(Key::Render(index), 0);
     let stages = (0..stages_on(state)).map(|stage| coordinates(state, stage)).collect::<Option<Vec<_>>>()?;
     Some(Process::new(layout, (space(state, layout)?, &stages), view(state)?, word(136) != 0, word(154)))

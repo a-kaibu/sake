@@ -82,6 +82,12 @@ about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの�
 golden = true
 
 [[guest]]
+name = "d3d7level"
+about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "ddattach"
 about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
 golden = true
@@ -561,6 +567,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipcodec"
+about = "GdipGetImageDecoders と GdipGetImageEncoders の答えの並びと、数やバイト数が違う呼び出しの状態を測るゲスト (`guest/gdipcodec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -681,6 +694,11 @@ golden = true
 [[guest]]
 name = "gdistr"
 about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
+golden = true
+
+[[guest]]
+name = "halfstretch"
+about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
 golden = true
 
 [[guest]]
@@ -948,6 +966,11 @@ golden = true
 [[guest]]
 name = "environ"
 about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
+golden = true
+
+[[guest]]
+name = "crtscanf"
+about = "C のランタイムの sscanf のゲスト (`guest/crtscanf.c`)。"
 golden = true
 
 [[guest]]
@@ -1512,6 +1535,11 @@ about = "テクスチャの合わせ方・座標の作り方・今の座標の�
 golden = true
 
 [[guest]]
+name = "gltexname"
+about = "テクスチャの名前と見つけ方の値と、文脈どうしの分け合い方のゲスト (`guest/gltexname.c`)。"
+golden = true
+
+[[guest]]
 name = "gldither"
 about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
 golden = true
@@ -1592,6 +1620,12 @@ codepage = 1252
 [[guest]]
 name = "atoms"
 about = "アトムと窓のプロパティのゲスト (`guest/atoms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgitem"
+about = "ダイアログの項目の数とチェックのゲスト (`guest/dlgitem.c`)。"
 golden = true
 codepage = 1252
 
@@ -4546,6 +4580,13 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9format"
+about = "Direct3D 9 の 16 ビットと DXT のテクスチャの大きさ・並び・色の広げ方と復号・更新のゲスト (`guest/d3d9format.c`)。 16 ビットの全ての値を描いて読み返すので一度の実行が重く (約 3900 万命令、性質試験の上限は 1000 万)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+safeseh = false
+
+[[guest]]
 name = "d3d9cube"
 about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
 golden = true
@@ -5242,6 +5283,12 @@ codepage = 1252
 [[guest]]
 name = "lonebyte"
 about = "932 の一つだけのバイトの並べ方を問うゲスト (`guest/lonebyte.c`、体験版 2061)。"
+codepage = 1252
+
+[[guest]]
+name = "dcclip"
+about = "子より先に取った親の DC の描ける範囲のゲスト (`guest/dcclip.c`、16 ビットの SkiFree)。"
+golden = true
 codepage = 1252
 
 [[guest]]
@@ -6763,6 +6810,11 @@ about = "Direct2D の文脈の描く先の付け替えと、面に描いた画�
 golden = true
 
 [[guest]]
+name = "d2dstraight"
+about = "DXGI の面へ直に描く Direct2D の描画先と文脈の作り方のゲスト (`guest/d2dstraight.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dtarget"
 about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
 golden = true
@@ -7765,6 +7817,11 @@ golden = true
 [[guest]]
 name = "npname"
 about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): 名前の綴り、引数、同じ名前の二つ目以降。"
+golden = true
+
+[[guest]]
+name = "npasync"
+about = "名前付きのパイプの非同期 (FILE_FLAG_OVERLAPPED) の端の要求と取り消し、端の合図のゲスト (`guest/npasync.c`)。"
 golden = true
 
 [[guest]]
@@ -9644,5 +9701,17 @@ codepage = 1252
 [[guest]]
 name = "crtctypel"
 about = "msvcrt の文字の種類と大文字小文字の _l の関数のゲスト (`guest/crtctypel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtcoll"
+about = "msvcrt の照合と変形と _strtod_l のゲスト (`guest/crtcoll.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtnext"
+about = "msvcrt の _nextafter と _time32 のゲスト (`guest/crtnext.c`)。"
 golden = true
 codepage = 1252

@@ -3,6 +3,7 @@
 
 #ifndef __aarch64__
 
+enum { SA_RESTART = 0x10000000, SA_NOCLDWAIT = 2, CALL_FORK = 2, CALL_WAITPID = 7, CALL_PAUSE = 29, CALL_SIGPENDING = 176, CALL_SIGSUSPEND = 179, CALL_OLD_SIGSUSPEND = 72 };
 enum { SIGILL = 4, SIGTRAP = 5, SIGFPE = 8, SIGSEGV = 11, SIGPIPE = 13, CHLD = 17, SIG_USR = 10 };
 enum { SA_SIGINFO = 4, SA_RESTORER = 0x04000000, SA_ONSTACK = 0x08000000, SA_NODEFER = 0x40000000 };
 #define SA_RESETHAND 0x80000000u
@@ -193,6 +194,168 @@ static void broken(void) {
     __asm__ volatile("mov $16, %esp\n mov $173, %eax\n int $0x80\n");
 }
 
+static volatile int children;
+static int ends[2];
+
+struct timespec { sword seconds, nanos; };
+
+static void sleep_for(sword millis) {
+    struct timespec wanted = {millis / 1000, millis % 1000 * 1000000};
+    call3(SYS_nanosleep, (word)&wanted, 0, 0);
+}
+
+static void on_child(int signal, struct info *info, struct user_context *user) {
+    (void)user;
+    children++;
+    line("child signal", (word)signal);
+    line("child code", (word)info->code);
+    line("child status", ((const u32 *)info)[5]);
+    line("child blocked", blocked());
+}
+
+// `millis` 眠ってから、`say` ならパイプへ 1 バイト書いて、`code` で終わる子。
+static sword child(sword millis, int code, int say) {
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        sleep_for(millis);
+        if (say) {
+            call3(SYS_write, (word)ends[1], (word)"x", 1);
+            // 親が読んだ値を書き終えてから終わる (シグナルが行の途中に入らない)。
+            sleep_for(100);
+        }
+        leave(code);
+    }
+    return pid;
+}
+
+static void reap(sword pid) {
+    int status = -1;
+    sword got = call3(CALL_WAITPID, (word)pid, (word)&status, 0);
+    line("reaped", got == pid);
+    line("how", (word)status);
+}
+
+static void ended(void) {
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART, 0);
+    reap(child(20, 3, 0));
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) __asm__ volatile("ud2\n");
+    reap(pid);
+    line("handled", (word)children);
+}
+
+static void interrupted(void) {
+    if (call3(CALL_PIPE, (word)ends, 0, 0)) leave(108);
+    char byte;
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    sword first = child(100, 0, 0);
+    line("read", (word)call3(SYS_read, (word)ends[0], (word)&byte, 1));
+    reap(first);
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_RESTART, 0);
+    first = child(100, 0, 0);
+    sword second = child(300, 0, 1);
+    line("restarted read", (word)call3(SYS_read, (word)ends[0], (word)&byte, 1));
+    reap(first);
+    reap(second);
+    first = child(100, 0, 0);
+    struct timespec wanted = {2, 0}, left = {-1, -1};
+    line("sleep", (word)call3(SYS_nanosleep, (word)&wanted, (word)&left, 0));
+    line("left", left.seconds == 1 && left.nanos > 0);
+    reap(first);
+    first = child(100, 0, 0);
+    struct { int fd; short events, returned; } watched = {ends[0], 1, 99};
+    line("poll", (word)call3(SYS_poll, (word)&watched, 1, (word)-1));
+    line("returned", (word)watched.returned);
+    reap(first);
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    first = child(100, 1, 0);
+    second = child(300, 2, 0);
+    line("wait", (word)call3(CALL_WAITPID, (word)second, 0, 0));
+    reap(second);
+    reap(first);
+}
+
+static void held(void) {
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    u32 set[2] = {1u << (CHLD - 1), 0}, none[2] = {0, 0}, waiting[2] = {9, 9};
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    reap(child(0, 0, 0));
+    line("handled", (word)children);
+    line("pending answer", (word)call3(CALL_SIGPENDING, (word)waiting, 8, 0));
+    line("pending", waiting[0]);
+    line("long pending", (word)call3(CALL_SIGPENDING, (word)waiting, 16, 0));
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    line("handled", (word)children);
+    // 止めたまま待って、届いたら起きる。起きた後の並びは、待つ前のもの。
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    sword pid = child(20, 0, 0);
+    line("suspend", (word)call3(CALL_SIGSUSPEND, (word)none, 8, 0));
+    line("blocked", blocked());
+    reap(pid);
+    pid = child(20, 0, 0);
+    line("old suspend", (word)call3(CALL_OLD_SIGSUSPEND, 0, 0, 0));
+    reap(pid);
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    pid = child(20, 0, 0);
+    line("pause", (word)call3(CALL_PAUSE, 0, 0, 0));
+    reap(pid);
+}
+
+static void forgotten(void) {
+    act(CHLD, 1, 0, 0);
+    sword pid = child(10, 0, 0);
+    line("ignored wait", (word)call3(CALL_WAITPID, (word)pid, 0, 0));
+    act(CHLD, (word)on_child, SA_SIGINFO | SA_NOCLDWAIT, 0);
+    pid = child(10, 0, 0);
+    line("unkept wait", (word)call3(CALL_WAITPID, (word)pid, 0, 0));
+    line("handled", (word)children);
+}
+
+// struct rusage は 18 語 (利用者の時間の秒とマイクロ秒、システム、最大のメモリ …)。
+static sword usage[18];
+static sword times[4];
+
+// 4 MiB の全てのページに書く。Linux の最大のメモリは CPU ごとにまとめて数えるので、小さい量は 0 になる。
+static volatile char bulk[4 << 20];
+
+static void work(void) {
+    for (int at = 0; at < (int)sizeof bulk; at += 4096) bulk[at] = 1;
+    for (volatile int i = 0; i < 100000; i++) {
+    }
+}
+
+// Linux は短い実行の時間を利用者とシステムのどちらに数えるかを決めないので、和を比べる。
+static void counted(void) {
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        work();
+        leave(4);
+    }
+    int status = -1;
+    line("waited", call4(114, (word)pid, (word)&status, 0, (word)usage) == pid);
+    line("how", (word)status);
+    line("time", (usage[0] + usage[2]) * 1000000 + usage[1] + usage[3] > 0);
+    line("memory", usage[4] >= 2048);
+    line("zeros", usage[5] + usage[6] + usage[7] + usage[10] + usage[11] + usage[12] + usage[13] + usage[15]);
+    line("self", (word)call3(77, 0, (word)usage, 0));
+    work();
+    line("self again", (word)call3(77, 0, (word)usage, 0));
+    line("self memory", usage[4] >= 2048);
+    line("children", (word)call3(77, (word)-1, (word)usage, 0));
+    line("children time", (usage[0] + usage[2]) * 1000000 + usage[1] + usage[3] > 0);
+    line("bad who", (word)call3(77, 5, (word)usage, 0));
+    line("bad address", (word)call3(77, 0, 16, 0));
+    line("times", call3(43, (word)times, 0, 0) != -1);
+    line("times children", times[2] >= 0);
+    line("times system", times[1] >= 0);
+    line("times address", (word)call3(43, 16, 0, 0));
+    // 書けない番地への使った量は EFAULT (子は受け取ったことになる)。
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) leave(0);
+    line("unwritable", (word)call4(114, (word)pid, 0, 0, 16));
+    line("gone", (word)call3(CALL_WAITPID, (word)pid, 0, 0));
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -205,6 +368,11 @@ int start(word *stack) {
     else if (same(scene, "pipe")) pipe();
     else if (same(scene, "overflow")) overflow();
     else if (same(scene, "broken")) broken();
+    else if (same(scene, "ended")) ended();
+    else if (same(scene, "interrupted")) interrupted();
+    else if (same(scene, "held")) held();
+    else if (same(scene, "forgotten")) forgotten();
+    else if (same(scene, "counted")) counted();
     else return 2;
     return 0;
 }

@@ -353,6 +353,21 @@ pub(super) fn held_mut<'ctx, T: Object>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, api
     }
 }
 
+/// 二つの出力先に順に一語ずつ書いて Ok。
+///
+/// # 契約
+/// - 後: 両方に書いて Ok。書けなければ access violation @test(sake::guests gdipgfx::the_default_host_matches_windows) @test(sake::guests gdipcodec::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 一つ目を書いた後で止まる
+///
+/// 篩型で絞らない: ポインタはどの値でも
+pub(super) fn tell_pair(ctx: &mut Ctx<'_, '_, Gdiplus>, [first, second]: [(Va, u32); 2]) -> Result<Reply, End> {
+    if let Err(reply) = ctx.write_or_raise(first.0, &first.1.to_le_bytes())? {
+        return Ok(reply);
+    }
+    Ok(ctx.write_or_raise(second.0, &second.1.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+}
+
 /// ポインタ `handle` の物についての 32 ビットの答え `ask` を `out` へ書く。
 ///
 /// # 契約

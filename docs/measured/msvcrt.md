@@ -40,3 +40,18 @@ guest/crtmbs.golden。
 guest/crtctypel.golden。`_isctype_l`・`_iswctype_l`・`_towlower_l`・`_towupper_l` は、NULL のロケールでは `_l` の無い関数と同じ。
 `_isblank_l`・`_iswblank_l`・`isblank`・`iswblank`・`_strtof_l`・`_strftime_l`・`_putc_nolock`・`_fputwc_nolock`・`nearbyint` は
 msvcrt.dll に無い (GetProcAddress が見つけない) ので、sake の msvcrt.dll も出さない。
+
+## 照合と変形と `_strtod_l` ("C" のロケール)
+
+guest/crtcoll.golden。
+
+- `strcoll`・`wcscoll` は単位の値の順で -1・0・1。どちらかが NULL なら EINVAL で INT_MAX。
+- `strxfrm`・`wcsxfrm` は大きさまで写して余りを 0 で埋め、元の長さを返す。元が NULL、入れ物が NULL で大きさがある、大きさが INT_MAX を超える、は EINVAL で INT_MAX。
+- `strtod` と `_strtod_l` は、成功でも errno を 0 にする。`atof` は errno を変えない。
+
+## `_nextafter` と `_time32`
+
+guest/crtnext.golden。
+
+- `_nextafter(x, y)` は、等しければ x (+0 と -0 も x)。NaN は x、x が数なら y を静かにして返し errno EDOM。有限の数から無限大へ出たら errno ERANGE。消えて 0 になっても errno は変えない。
+- `_time32` は `time` と同じ。

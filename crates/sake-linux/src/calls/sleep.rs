@@ -1,4 +1,4 @@
-//! 時間を待つシステムコール。シグナルの処理関数は無いので、途中で起こされることは無い。
+//! 時間を待つシステムコール。
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -12,7 +12,7 @@ use crate::input::Input;
 use crate::mman::{Failure, Waits};
 
 /// 時計の指す時刻まで待つ旗 (TIMER_ABSTIME)。
-const UNTIL: u32 = 1;
+pub(super) const UNTIL: u32 = 1;
 
 /// 待ち時間のナノ秒の数。
 ///
@@ -27,7 +27,7 @@ fn span((seconds, nanos): Pair) -> Result<u64, Errno> {
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
-    /// clock_nanosleep(2) と nanosleep(2)。残りの時間は、起こされたときにだけ書かれるので、書かない。
+    /// clock_nanosleep(2) と nanosleep(2)。残りの時間は、シグナルが中断したときにだけ書く ([`Service::interrupted`])。
     ///
     /// # 契約
     /// - 拒む: 無い時計なら EINVAL、待てない時計なら EOPNOTSUPP、読めない番地なら EFAULT、正しくない時間なら EINVAL。使った CPU の時間と、記述子の指す時計は扱わない使い方

@@ -58,6 +58,21 @@ impl<S: Store> Files<S> {
         self.discard(freed)
     }
 
+    /// 根からの名前 `path` に、`owner` の持つ空のディレクトリを置く。途中に無いディレクトリも `owner` が持つ。
+    ///
+    /// # 契約
+    /// - 拒む: 途中がディレクトリでないか、もう在れば `Refusal`
+    /// - 後: `path` は権限 `mode` の空のディレクトリで、居る所は変わらない @test(sake-linux disk::tests::a_shared_temporary_directory_is_there)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る @test(a_failed_program_leaves_the_tables_whole)
+    ///
+    /// 篩型で絞らない: 権限はどの値でも
+    #[flux_rs::spec(fn(&mut Self, &[u8], Identity, u16) -> Result<(), Failure>)]
+    pub fn furnish(&mut self, path: &[u8], owner: Identity, mode: u16) -> Answer<()> {
+        self.tree.plant(&self.rules, path, NewBody::Directory, owner, owner, mode)?;
+        Ok(())
+    }
+
     /// 根からの名前 `path` に、内容 `contents` の、`owner` の持つ誰でも実行できるファイルを置き、それを動いているプログラムにする。
     ///
     /// # 契約

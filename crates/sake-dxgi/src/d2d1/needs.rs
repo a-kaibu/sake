@@ -159,6 +159,25 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: C
     }
 }
 
+/// IDXGISurface のポインタ `surface` を持つ Direct3D 11 の装置の番号。
+///
+/// # 契約
+/// - 拒む: dxgi のオブジェクトのポインタでなければ `End`。D3D11_CREATE_DEVICE_BGRA_SUPPORT の無い装置は `Ok(None)`
+/// - 後: 装置の番号 @test(sake::guests d2dstraight::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject) -> Result<Option<Id>, End>)]
+pub(super) fn surface_source(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: ComObject) -> Result<Option<Id>, End> {
+    let beside = ctx.beside();
+    let dxgi = beside.dll();
+    let device = dxgi.device_of(dxgi.id(api, surface.0)?)?;
+    match &dxgi.object(device)?.kind {
+        Kind::Device(held) => Ok(held.draws_bgra().then_some(device)),
+        Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Child(_) => Err(unsupported(api, D2d1Case::NotSurface)),
+    }
+}
+
 /// 面の資源 `id` の参照を一つ増やして、IDXGISurface のポインタを返す。
 ///
 /// # 契約

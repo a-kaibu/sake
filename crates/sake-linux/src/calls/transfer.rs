@@ -535,16 +535,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 読む側の無いパイプへ書いたことの答え (SIGPIPE を送る)。
     ///
     /// # 契約
-    /// - 後: シグナルが既定のままなら SIGPIPE で終わる。無視か留めてあれば EPIPE。ゲストの関数が受けるなら、送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
+    /// - 後: シグナルが既定のままなら SIGPIPE で終わる。他は送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
     fn unread(&mut self) -> Failure {
-        match self.signals.sent(Signal::Pipe) {
+        let identity = self.thread.identity();
+        match self.signals.send(Signal::Pipe, Cause::Sent { process: identity.process, user: identity.user }) {
             Sent::Ends => Failure::Killed(Signal::Pipe),
             Sent::Passed => Errno::NoReader.into(),
-            Sent::Handled => {
-                let identity = self.thread.identity();
-                self.signals.raise(Signal::Pipe, Cause::Sent { process: identity.process, user: identity.user });
-                Errno::NoReader.into()
-            }
         }
     }
 
