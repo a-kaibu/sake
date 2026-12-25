@@ -280,7 +280,7 @@ pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8], colored: Depth) -> Result<C
     } else {
         Xor::Color(colors_from_top(xor_plane, xor, table).ok_or(User32Case::ShortCursorImage)?)
     };
-    Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: from_top(and_plane, mask), xor })
+    Ok(Cursor { hot: (i32::from(hot.0), i32::from(hot.1)), size: (MEASURED_SIDE, MEASURED_SIDE), and: from_top(and_plane, mask), xor, odd: false })
 }
 
 /// カーソルの DIB の中の、色表と二つの面の範囲。
