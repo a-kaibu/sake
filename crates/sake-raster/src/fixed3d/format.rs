@@ -3,6 +3,7 @@
 //! 節: D3D9.TEX.DECODE (符号の無い段は 2^n - 1 で割り、符号のある段は 2^(n-1) - 1 の逆数を掛けて -1 で止める)、D3D9.TEX.MISSING (無い色は、
 //! 色のどれかがあれば 1、色が一つも無ければ 0。無いアルファは 1)、D3D9.TEX.DXT、D3D9.RT.UNORM、D3D9.DRAW.XZERO (描いた画素の X の桁は 0)。
 
+use super::block::{Block, texel};
 use super::color::{Rgba, byte, color, quantized, share};
 use crate::geom::Rect;
 use crate::single::floor_i32;
@@ -44,7 +45,7 @@ enum Shape {
     /// 他の、段を語に詰めた形式。
     Packed(&'static [Channel]),
     /// DXT1 から DXT5 の、4 × 4 画素の塊。
-    Block(u32),
+    Block(Block),
     /// パレットの番号。後ろにアルファのバイトがあれば真。
     Palette(bool),
 }
@@ -130,11 +131,9 @@ impl Format {
             64 => (Shape::Packed(const { &[signed(Red, 0, 16), signed(Green, 16, 16)] }), 4, None),
             67 => (Shape::Packed(const { &[signed(Red, 0, 10), signed(Green, 10, 10), signed(Blue, 20, 10), lane(Alpha, 30, 2)] }), 4, None),
             81 => (Shape::Packed(const { &[lane(Luminance, 0, 16)] }), 2, None),
-            0x3154_5844 => (Shape::Block(1), 8, None),
-            0x3254_5844 => (Shape::Block(2), 16, None),
-            0x3354_5844 => (Shape::Block(3), 16, None),
-            0x3454_5844 => (Shape::Block(4), 16, None),
-            0x3554_5844 => (Shape::Block(5), 16, None),
+            0x3154_5844 => (Shape::Block(Block::Cut), Block::Cut.size(), None),
+            0x3254_5844 | 0x3354_5844 => (Shape::Block(Block::Listed), Block::Listed.size(), None),
+            0x3454_5844 | 0x3554_5844 => (Shape::Block(Block::Mixed), Block::Mixed.size(), None),
             _ => return None,
         };
         Some(Format { shape, bytes, unused })
@@ -234,7 +233,7 @@ impl Format {
     pub(super) fn real(self, raw: &[u8], at: u32, palette: &[Rgba<u8>]) -> Rgba {
         match self.shape {
             Shape::Bytes(_) | Shape::Palette(_) => self.whole(raw, palette).map(share),
-            Shape::Block(kind) => super::block::texel(kind, raw, at).unwrap_or_default().map(share),
+            Shape::Block(kind) => texel(kind, raw, at).unwrap_or_default().map(share),
             Shape::Packed(channels) => {
                 let word = little(raw);
                 let mut lanes = Lanes::default();
@@ -256,7 +255,7 @@ impl Format {
     /// 篩型で絞らない: 矩形はどの値でも (収まらない画素は書かない)
     #[flux_rs::spec(fn(Self, &[u8], usize, Rect<u32>, &mut [u8], usize))]
     pub fn unpack_into(self, raw: &[u8], pitch: usize, part: Rect<u32>, into: &mut [u8], into_pitch: usize) {
-        let side: u32 = if matches!(self.shape, Shape::Block(_)) { 4 } else { 1 };
+        let side: u32 = if self.side() == 1 { 1 } else { 4 };
         let index = host_len;
         for y in part.top..part.bottom {
             for x in part.left..part.right {

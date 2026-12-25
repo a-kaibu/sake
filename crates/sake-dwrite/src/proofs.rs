@@ -46,6 +46,7 @@ fn any_work() -> Work {
         4 => Work::Design,
         5 => Work::Fallback,
         6 => Work::Private,
+        7 => Work::Shaping,
         _ => Work::Table,
     }
 }

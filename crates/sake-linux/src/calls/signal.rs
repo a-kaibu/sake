@@ -19,7 +19,7 @@ pub(super) const SET: u64 = 8;
 /// # 契約
 /// - 後: i386 は 2048、Arm64 は 5120 @test(signal_calls_match_linux)
 #[flux_rs::spec(fn(Abi) -> u64{v: v >= 2048})]
-const fn smallest_stack(abi: Abi) -> u64 {
+pub(crate) const fn smallest_stack(abi: Abi) -> u64 {
     match abi {
         Abi::I386 => 2048,
         Abi::Arm64 => 5120,

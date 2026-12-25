@@ -9,7 +9,7 @@ use super::chain::Chain;
 use super::code::Stage;
 use super::declaration::Declaration;
 use super::device::{Device, USAGE_RENDERTARGET};
-use super::image::{Image, POOL_DEFAULT, Pixels};
+use super::image::{Extent, Image, POOL_DEFAULT, Pixels};
 use super::query::Query;
 use super::shader::Shader;
 use super::texture::{Form, Place, Texture};
@@ -23,6 +23,7 @@ use sake::win::args::ComObject;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::Guid;
+use sake_d3d9_core::common::lives::{self, Link};
 use sake::win::ole32::com::Interface;
 use sake::win::state;
 use self::counts::retain;
@@ -40,6 +41,16 @@ pub(super) enum Private {
     /// 参照を一つ持つ Direct3D 9 のオブジェクト (D3DSPD_IUNKNOWN)。
     #[save(2)]
     Object(#[save(1)] u32),
+}
+
+impl Private {
+    /// 参照を一つ持つオブジェクト。
+    fn object(self) -> Option<u32> {
+        match self {
+            Private::Bytes(_) => None,
+            Private::Object(object) => Some(object),
+        }
+    }
 }
 
 /// 一つのオブジェクト。
@@ -281,55 +292,13 @@ impl Kind {
             Kind::Shader(shader) => Some(shader.device),
         }
     }
-}
 
-/// 参照を一つ減らした後のオブジェクト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Lowered {
-    /// 残る参照の数 (0 でない)。
-    Left(u32),
-    /// テクスチャの段の面。数えるのはテクスチャの参照。
-    Shared {
-        /// 面を持つテクスチャ。
-        texture: u32,
-    },
-    /// 参照は無くなったが、留めが残る。
-    Hidden,
-    /// 参照も留めも無くなった。
-    Gone,
-}
-
-impl Object {
-    /// 参照を一つ増やし、増やした後の数を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 数があふれれば `None`
-    /// - 後: 一つ増えた数 @kani(d3d9_reference_counts)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 増やした後の数は 0 でないどの値もありうる
-    #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
-    fn raise(&mut self) -> Option<u32> {
-        self.refs = self.refs.checked_add(1)?;
-        Some(self.refs)
-    }
-
-    /// 参照を一つ減らし、次にすることを返す。
-    ///
-    /// # 契約
-    /// - 後: 段の面は何も変えず、他は参照を一つ減らす (0 は 0 のまま) @kani(d3d9_reference_counts)
-    /// - 変える: self
-    #[flux_rs::spec(fn(&mut Self) -> Lowered)]
-    const fn lower(&mut self) -> Lowered {
-        if let Kind::Surface(Surface::Level { texture, .. }) = &self.kind {
-            return Lowered::Shared { texture: *texture };
-        }
-        self.refs = self.refs.saturating_sub(1);
-        match (self.refs, self.pins) {
-            (0, 0) => Lowered::Gone,
-            (0, _) => Lowered::Hidden,
-            (refs, _) => Lowered::Left(refs),
+    /// 参照を数えるときの、他のオブジェクトとのつながり。
+    const fn link(&self) -> Link {
+        match (self, self.owner()) {
+            (Kind::Surface(Surface::Level { texture, .. }), _) => Link::Part(*texture),
+            (_, Some(owner)) => Link::Owned(owner),
+            (_, None) => Link::Alone,
         }
     }
 }
@@ -376,10 +345,7 @@ impl D3d9 {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn keeper(&self, surface: u32) -> u32 {
-        match self.objects.get(&surface) {
-            Some(Object { kind: Kind::Surface(Surface::Level { texture, .. }), .. }) => *texture,
-            Some(_) | None => surface,
-        }
+        lives::keeper(self, surface)
     }
 
     /// 作った区画 `addr` を、見せる参照 `refs` のオブジェクトとして覚える。

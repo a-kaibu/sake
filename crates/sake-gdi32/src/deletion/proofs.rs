@@ -19,7 +19,7 @@ fn gdi_deletion() {
         0 => Some(Object::Pen(Pen { style: 0, width: 0, color: ColorRef(kani::any()), ext: false }, life)),
         1 => Some(Object::ColorSpace(ColorSpace::STANDARD, life)),
         2 => Some(Object::Brush(Brush::Solid(ColorRef(kani::any())))),
-        3 => Some(Object::Palette(Vec::new())),
+        3 => Some(Object::Palette(Vec::new(), crate::PaletteOrigin::Listed)),
         4 => Some(Object::Bitmap(Bitmap::Default, held.then_some(Hgdi(kani::any())))),
         5 => Some(Object::Font(Font::stock_font([0; 7], [0; FACE_LEN]), life)),
         _ => None,

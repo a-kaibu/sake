@@ -1,0 +1,27 @@
+case stdin
+feed abcdef
+feed ghij
+fstat 0 = 0 mode 010660 links 0 size 6
+read 0 0 = 0 
+read 0 2 = 2 6162
+fstat 0 = 0 mode 010660 links 0 size 4
+lseek 0 0 1 = errno 29
+pread 0 1 0 = errno 29
+write 0 x = errno 9
+fcntl 0 1 0 = 0
+fcntl 0 3 0 = 0
+fsync 0 = errno 22
+take 0 0 2 = errno 14
+mmap 0 4096 3 0x1012 -1 0 = 0
+take 0 4095 2 = errno 14
+take 0 0 2 = 2
+pages = w99 - - - - - - - - - - - - - - -
+dup 0 = 3
+read 3 16 = 2 6566
+read 3 16 = 4 6768696a
+read 0 16 = 0 
+read 0 16 = 0 
+fstat 0 = 0 mode 010660 links 0 size 0
+close 0 = 0
+read 0 1 = errno 9
+read 3 1 = 0 

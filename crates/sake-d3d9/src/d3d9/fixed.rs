@@ -6,7 +6,7 @@
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Index, SingleBits};
 use super::image::{get_words, put_words};
-use super::rendertarget::Viewport;
+use sake_d3d9_core::d3d9::surface::Viewport;
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;

@@ -297,7 +297,7 @@ const fn answer_two(rich: RichText, message: u32, wparam: u32, lparam: u32) -> O
 ///
 /// 篩型で絞らない: 語はどの値でも (段に写すだけ)
 #[flux_rs::spec(fn(Hwnd, u32, u32) -> [Step; 2])]
-fn styles(hwnd: Hwnd, index: u32, value: u32) -> [Step; 2] {
+pub(super) fn styles(hwnd: Hwnd, index: u32, value: u32) -> [Step; 2] {
     [WM_STYLECHANGING, WM_STYLECHANGED].map(|message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([value; 2]), check: Check::Nothing }))
 }
 

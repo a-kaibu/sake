@@ -19,6 +19,7 @@ use sake_raster::fixed3d::Format;
 use sake_raster::geom::Rect;
 use sake_raster::drawing::{Drawing, Mixing};
 use sake::win::state;
+pub(super) use sake_d3d9_core::d3d9::surface::Shape;
 
 /// D3DPOOL_DEFAULT。
 pub(super) const POOL_DEFAULT: u32 = 0;
@@ -70,84 +71,8 @@ impl Pixels {
     }
 }
 
-/// 面の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Shape {
-    /// 形式 (D3DFORMAT)。
-    #[save(1)]
-    pub(super) format: u32,
-    /// 使い道 (D3DUSAGE_*)。
-    #[save(2)]
-    pub(super) usage: u32,
-    /// 置き場所 (D3DPOOL)。
-    #[save(3)]
-    pub(super) pool: u32,
-    /// 幅。
-    #[save(4)]
-    pub(super) width: u32,
-    /// 高さ。
-    #[save(5)]
-    pub(super) height: u32,
-}
-
-impl Shape {
-    /// 標本の数と質が `samples` の D3DSURFACE_DESC の八語。
-    ///
-    /// # 契約
-    /// - 後: 形式、D3DRTYPE_SURFACE、使い道、置き場所、標本の数、質、幅、高さ @test(sake::guests d3d9init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
-    pub(super) const fn desc(self, samples: [u32; 2]) -> [u32; 8] {
-        let [count, quality] = samples;
-        [self.format, 1, self.usage, self.pool, count, quality, self.width, self.height]
-    }
-
-    /// 面の全体の矩形。
-    pub(super) const fn bounds(self) -> Rect<u32> {
-        Rect { left: 0, top: 0, right: self.width, bottom: self.height }
-    }
-
-    /// 塊の一辺の画素の数と、塊のバイト数。16 ビットの色は 2 バイトの画素、DXT は 4 × 4 画素の塊、他 (32 ビットの色と深度) は 4 バイトの画素。
-    ///
-    /// # 契約
-    /// - 後: 形式の塊 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 形式はどの値でも (分けるだけ)
-    pub(super) const fn cell(self) -> (u32, u32) {
-        match small(self.format) {
-            Some(cell) => cell,
-            None => (1, 4),
-        }
-    }
-
-    /// 画素の並びが 32 ビットの色でない形式なら、読み方。
-    pub(super) const fn converted(self) -> Option<Format> {
-        if small(self.format).is_some() { Format::of(self.format) } else { None }
-    }
-
-    /// アルファを持つ色の形式か。
-    ///
-    /// # 契約
-    /// - 後: A8R8G8B8・A1R5G5B5・A4R4G4B4・DXT なら真 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    pub(super) const fn has_alpha(self) -> bool {
-        matches!(self.format, A8R8G8B8 | A1R5G5B5 | A4R4G4B4 | DXT1 | DXT2 | DXT3 | DXT4 | DXT5)
-    }
-
-    /// 線形の標本の混ぜ方 (guest/d3d9format.golden)。
-    ///
-    /// # 契約
-    /// - 後: DXT は [`Mixing::Whole`]、16 ビットの色は段の一番大きい値の [`Mixing::Levels`]、他は [`Mixing::Fine`] @test(sake::guests d3d9format::the_default_host_matches_windows)
-    pub(super) const fn mixing(self) -> Mixing {
-        match self.format {
-            R5G6B5 => Mixing::Levels([31, 63, 31, 1]),
-            X1R5G5B5 | A1R5G5B5 => Mixing::Levels([31, 31, 31, 1]),
-            A4R4G4B4 => Mixing::Levels([15, 15, 15, 15]),
-            X4R4G4B4 => Mixing::Levels([15, 15, 15, 1]),
-            DXT1 | DXT2 | DXT3 | DXT4 | DXT5 => Mixing::Whole,
-            _ => Mixing::Fine,
-        }
-    }
-
+/// 面の画素の並びの、ゲストのメモリでの大きさと 32 ビットの色への直し。
+pub(super) trait Extent: Sized {
     /// 幅 `width` 画素の一行の塊のバイト数 (詰め物の無い長さ)。
     ///
     /// # 契約
@@ -156,10 +81,7 @@ impl Shape {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
-    pub(super) fn line(self, width: u32) -> Result<u32, End> {
-        let (side, bytes) = self.cell();
-        width.div_ceil(side).checked_mul(bytes).ok_or(state("面の行の幅"))
-    }
+    fn line(self, width: u32) -> Result<u32, End>;
 
     /// 画素の行の幅 (バイト)。
     ///
@@ -169,113 +91,59 @@ impl Shape {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
-    pub(super) fn pitch(self) -> Result<u32, End> {
-        self.line(self.width)?.checked_next_multiple_of(4).ok_or(state("面の行の幅"))
-    }
+    fn pitch(self) -> Result<u32, End>;
 
     /// 画素の全てのバイト数。
-    pub(super) fn bytes(self) -> Result<u32, End> {
-        let (side, _) = self.cell();
-        self.pitch()?.checked_mul(self.height.div_ceil(side)).ok_or(state("面のバイト数"))
-    }
-
-    /// 矩形 `part` が、塊ごとに写せるか。四つの端はどれも塊の境で、右と下は面の端でもよい (guest/d3d9format.golden)。
     ///
     /// # 契約
-    /// - 後: 左と上が塊の一辺の倍数で、右と下が倍数か面の端なら真 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 拒む: 32 ビットに収まらなければ `End`
+    /// - 後: 行の幅と塊の行の数の積 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
     ///
-    /// 篩型で絞らない: 座標はどの値でも (割るだけ)
-    pub(super) const fn whole_blocks(self, part: Rect<u32>) -> bool {
-        let (side, _) = self.cell();
-        part.left.is_multiple_of(side)
-            && part.top.is_multiple_of(side)
-            && (part.right.is_multiple_of(side) || part.right == self.width)
-            && (part.bottom.is_multiple_of(side) || part.bottom == self.height)
-    }
+    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
+    fn bytes(self) -> Result<u32, End>;
 
-    /// 矩形 `part` にかかる塊の、塊を単位とした矩形。
+    /// [`Shape::converted`] の形式の画素 `raw` の矩形 `part` を、幅が面と同じ 32 ビットの画素 `into` の同じ所に書く。
     ///
     /// # 契約
-    /// - 後: 左上は切り捨て、右下は切り上げ @test(sake::guests d3d9format::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (割るだけ)
-    pub(super) fn blocks(self, part: Rect<u32>) -> Rect<u32> {
-        let (side, _) = self.cell();
-        let down = |edge: u32| edge.checked_div(side).unwrap_or_default();
-        Rect { left: down(part.left), top: down(part.top), right: part.right.div_ceil(side), bottom: part.bottom.div_ceil(side) }
-    }
-
-    /// 矩形 `part` にかかる塊の全ての画素の矩形を、面の中にしたもの。
-    ///
-    /// # 契約
-    /// - 後: `part` を含む、塊の境に広げた矩形の面の中の所 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (掛けて面で切るだけ)
-    pub(super) fn aligned(self, part: Rect<u32>) -> Rect<u32> {
-        let (side, _) = self.cell();
-        let blocks = self.blocks(part);
-        let right = blocks.right.saturating_mul(side);
-        let bottom = blocks.bottom.saturating_mul(side);
-        Rect {
-            left: blocks.left.saturating_mul(side),
-            top: blocks.top.saturating_mul(side),
-            right: if right < self.width { right } else { self.width },
-            bottom: if bottom < self.height { bottom } else { self.height },
-        }
-    }
-
-    /// 矩形の左上の画素を含む塊の、行の幅 `pitch` の面の先頭からのバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `None`
-    /// - 後: 上の塊の行の数と行の幅の積と、左の塊の数と塊のバイト数の積の和 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (収まらなければ拒む)
-    pub(super) fn offset(self, part: Rect<u32>, pitch: u32) -> Option<u32> {
-        let ((_, bytes), blocks) = (self.cell(), self.blocks(part));
-        blocks.top.checked_mul(pitch)?.checked_add(blocks.left.checked_mul(bytes)?)
-    }
-
-    /// [`Self::converted`] の形式の画素 `raw` の矩形 `part` を、幅が面と同じ 32 ビットの画素 `into` の同じ所に書く。
-    ///
-    /// # 契約
-    /// - 前: `raw` はこの形の画素の並び @caller
     /// - 拒む: 行の幅が収まらなければ `End`
-    /// - 後: `part` にかかる塊の画素が青・緑・赤・アルファ @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 後: [`Shape::unpack_part`] の画素 @test(sake::guests d3d9format::the_default_host_matches_windows)
     /// - 変える: into
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 矩形はどの値でも (収まらない画素は書かない)
-    pub(super) fn unpack(self, format: Format, raw: &[u8], part: Rect<u32>, into: &mut [u8]) -> Result<(), End> {
-        let wide = self.width.checked_mul(4).ok_or(state("面の行の幅"))?;
-        format.unpack_into(raw, host_len(self.pitch()?), self.aligned(part), into, host_len(wide));
-        Ok(())
-    }
+    fn unpack(self, format: Format, raw: &[u8], part: Rect<u32>, into: &mut [u8]) -> Result<(), End>;
 
     /// 画素 `raw` の全てを 32 ビットの色にしたもの。32 ビットの色の形式はそのまま。
     ///
     /// # 契約
-    /// - 前: `raw` はこの形の画素の並び @caller
     /// - 拒む: 大きさが収まらなければ `End`
-    /// - 後: 幅が面と同じ 32 ビットの画素 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 後: [`Shape::expanded`] の画素 @test(sake::guests d3d9format::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 画素はどの値でも (読むだけ)
-    pub(super) fn unpacked(self, raw: Rc<Vec<u8>>) -> Result<Rc<Vec<u8>>, End> {
-        let Some(format) = self.converted() else { return Ok(raw) };
-        let mut made = vec![0; host_len(self.width.checked_mul(self.height).and_then(|pixels| pixels.checked_mul(4)).ok_or(state("面のバイト数"))?)];
-        self.unpack(format, &raw, self.bounds(), &mut made)?;
-        Ok(Rc::new(made))
-    }
+    fn unpacked(self, raw: Rc<Vec<u8>>) -> Result<Rc<Vec<u8>>, End>;
 }
 
-/// 16 ビットの色と DXT の形式の塊 (一辺の画素の数, バイト数)。
-const fn small(format: u32) -> Option<(u32, u32)> {
-    match format {
-        R5G6B5 | X1R5G5B5 | A1R5G5B5 | A4R4G4B4 | X4R4G4B4 => Some((1, 2)),
-        DXT1 => Some((4, 8)),
-        DXT2 | DXT3 | DXT4 | DXT5 => Some((4, 16)),
-        _ => None,
+impl Extent for Shape {
+    fn line(self, width: u32) -> Result<u32, End> {
+        self.line_bytes(width).ok_or(state("面の行の幅"))
+    }
+
+    fn pitch(self) -> Result<u32, End> {
+        self.row_bytes().ok_or(state("面の行の幅"))
+    }
+
+    fn bytes(self) -> Result<u32, End> {
+        self.total_bytes().ok_or(state("面のバイト数"))
+    }
+
+    fn unpack(self, format: Format, raw: &[u8], part: Rect<u32>, into: &mut [u8]) -> Result<(), End> {
+        self.unpack_part(format, raw, part, into).ok_or(state("面の行の幅"))
+    }
+
+    fn unpacked(self, raw: Rc<Vec<u8>>) -> Result<Rc<Vec<u8>>, End> {
+        self.expanded(raw).ok_or(state("面のバイト数"))
     }
 }
 

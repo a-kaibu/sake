@@ -15,7 +15,11 @@ IMPORT LONG WINAPI XAudio2Create(void **out, UINT flags, UINT processor);
 #define SAMPLES 16000
 
 static BYTE pcm[SAMPLES * 8];
-static Object *voices[2];
+static Object *voices[3];
+/* mix の後ろに置く 2 段目の混ぜる声。 */
+static Object *second;
+/* mix と同じ段の混ぜる声。 */
+static Object *beside;
 static Object *mix;
 static volatile DWORD left;
 static volatile DWORD step;
@@ -82,7 +86,7 @@ static void WINAPI voice_begun(void *self, void *context) { (void)self; (void)co
 static void WINAPI voice_error(void *self, void *context, LONG error) { (void)self; (void)context; (void)error; }
 static void *const loud_table[] = {(void *)voice_start, (void *)voice_end, (void *)voice_quiet, (void *)voice_begun, (void *)voice_word, (void *)voice_word, (void *)voice_error};
 static void *const quiet_table[] = {(void *)voice_word, (void *)voice_quiet, (void *)voice_quiet, (void *)voice_word, (void *)voice_word, (void *)voice_word, (void *)voice_error};
-static Object voice_callbacks[2] = {{loud_table}, {quiet_table}};
+static Object voice_callbacks[3] = {{loud_table}, {quiet_table}, {quiet_table}};
 
 static inline void make(DWORD at, WORD channels, DWORD rate, DWORD bits, const SENDS *sends) {
     WAVE wave;
@@ -574,7 +578,10 @@ static inline void play(const SCENE *scene, void *chain) {
     }
     destroy(&voices[0]);
     destroy(&voices[1]);
+    destroy(&voices[2]);
     destroy(&mix);
+    destroy(&beside);
+    destroy(&second);
     destroy(&master);
 }
 

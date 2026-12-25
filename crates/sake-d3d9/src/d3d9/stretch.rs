@@ -8,7 +8,7 @@
 use sake::win::args::{ComObject, Flags};
 use sake_d3d9_core::d3d9::bits::lockable;
 use super::copy::{extent, paste, texels};
-use super::image::{Shape, Spot};
+use super::image::{Extent, Shape, Spot};
 use super::object::Class;
 use super::scale::{Axis, scaled};
 use super::{D3D_OK, D3d9, INVALIDCALL};

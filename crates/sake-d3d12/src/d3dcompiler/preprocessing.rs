@@ -1,4 +1,4 @@
-//! D3DPreprocess: 引数を読み、前処理の頼む取り込みを、呼び手の ID3DInclude か標準のファイルの読み込みで行う。
+//! D3DPreprocess と、翻訳する関数 ([`super::compiling`]) に共通の、ソースを読む仕事: 引数を読み、前処理の頼む取り込みを、呼び手の ID3DInclude か標準のファイルの読み込みで行う。
 
 use sake_save::Save;
 use sake::win::args::DataLength;
@@ -15,6 +15,7 @@ use sake::win::ole32::com::S_OK;
 use sake::win::{Reply, state};
 
 use super::api::E_FAIL;
+use super::compiling::Translation;
 use super::files::{Name, Reading, Step, failure};
 use super::needs::{bytes, c_text};
 use super::preprocess::{Input, Outcome, Request, Verdict, run, sealed};
@@ -81,7 +82,38 @@ enum Stage {
     },
 }
 
-/// D3DPreprocess の途中。
+/// ソースから作る物。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub(super) enum Goal {
+    /// 前処理したソース。
+    #[save(1)]
+    Text,
+    /// シェーダーの入れ物。
+    #[save(2)]
+    Shader(#[save(1)] Translation),
+}
+
+/// ソースを読む関数の引数。番地はゲストの番地のまま。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(super) struct Given {
+    /// ソースの名前。
+    #[save(1)]
+    pub(super) name: u32,
+    /// マクロの表。
+    #[save(2)]
+    pub(super) defines: u32,
+    /// 取り込みのしかた。
+    #[save(3)]
+    pub(super) include: u32,
+    /// 答えの文か容器の出力先。
+    #[save(4)]
+    pub(super) code: Va,
+    /// 誤りの文の出力先。
+    #[save(5)]
+    pub(super) errors: Va,
+}
+
+/// ソースを読む仕事の途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Preprocessing {
     /// 前処理の入力。
@@ -90,7 +122,7 @@ pub struct Preprocessing {
     /// 取り込みのしかた。
     #[save(2)]
     handler: Handler,
-    /// 答えの文の出力先。
+    /// 答えの文か容器の出力先。
     #[save(3)]
     code: Va,
     /// 誤りの文の出力先。
@@ -108,6 +140,9 @@ pub struct Preprocessing {
     /// 待っていること。
     #[save(8)]
     stage: Stage,
+    /// ソースから作る物。
+    #[save(9, absent = Goal::Text)]
+    goal: Goal,
 }
 
 impl Preprocessing {
@@ -161,7 +196,13 @@ impl Preprocessing {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>) -> Result<Reply, End>)]
     fn start(self, ctx: &mut Ctx<'_, '_, D3dcompiler>) -> Result<Reply, End> {
-        let outcome = run(&self.input, &self.given).map_err(|refusal| unsupported(PREPROCESS, super::cases::D3dcompilerCase::from(refusal)))?;
+        let outcome = match &self.goal {
+            Goal::Text => run(&self.input, &self.given).map_err(|refusal| unsupported(PREPROCESS, super::cases::D3dcompilerCase::from(refusal)))?,
+            Goal::Shader(translation) => match translation.outcome(ctx, &self.input, &self.given)? {
+                Ok(outcome) => outcome,
+                Err(reply) => return Ok(reply),
+            },
+        };
         self.advance(ctx, outcome)
     }
 
@@ -268,6 +309,16 @@ impl Preprocessing {
                 }
                 (S_OK, false)
             }
+            Verdict::Made { result, code } => {
+                // 容器の出力先は、文の出力先と違って省ける
+                if let Some(code) = code
+                    && self.code.get() != 0
+                    && let Err(reply) = blob::put(ctx, self.code, &code)?
+                {
+                    return Ok(reply);
+                }
+                (result, false)
+            }
             Verdict::Defines => (BAD_DEFINES, false),
             Verdict::Failed => (E_FAIL, false),
             Verdict::Invalid => (E_INVALIDARG, true),
@@ -337,21 +388,37 @@ fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defin
         Ok(source) => sealed(&source),
         Err(reply) => return Ok(reply),
     };
-    let name = match if name.get() == 0 { Ok(b"<memory>".to_vec()) } else { c_text(ctx, name.get())? } {
+    let given = Given { name: name.get(), defines: defines.get(), include: include.get(), code, errors };
+    begin(ctx, Goal::Text, source, b"<memory>".to_vec(), given)
+}
+
+/// ソース `source` から `goal` を作る仕事を、引数 `given` で始める。名前が NULL なら `nameless` を名前にする。
+///
+/// # 契約
+/// - 拒む: 名前かマクロを読めなければ access violation
+/// - 後: ソースの完全な名前を求める呼び出し @test(sake::guests d3dpremix::the_default_host_matches_windows) @test(sake::guests d3dcompargs::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Goal, Rc<[u8]>, Vec<u8>, Given) -> Result<Reply, End>)]
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3dcompiler>, goal: Goal, source: Rc<[u8]>, nameless: Vec<u8>, given: Given) -> Result<Reply, End> {
+    let Given { name, defines, include, code, errors } = given;
+    let name = match if name == 0 { Ok(nameless) } else { c_text(ctx, name)? } {
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let defines = match macros(ctx, defines.get())? {
+    let defines = match macros(ctx, defines)? {
         Ok(defines) => defines,
         Err(reply) => return Ok(reply),
     };
-    let handler = match include.get() {
+    let handler = match include {
         0 => Handler::Absent,
         STANDARD => Handler::Standard,
         object => Handler::Guest(object),
     };
     let input = Input { source, name: Vec::new(), defines, handler: handler != Handler::Absent };
-    let task = Preprocessing { input, handler, code, errors, given: Vec::new(), places: Vec::new(), closed: 0, stage: Stage::Naming };
+    let task = Preprocessing { input, handler, code, errors, goal, given: Vec::new(), places: Vec::new(), closed: 0, stage: Stage::Naming };
     let args = vec![Arg::Block([name.as_slice(), b"\0"].concat()), Arg::Value(NAME_ROOM), Arg::Block(vec![0; host_len(NAME_ROOM)]), Arg::Value(0)];
     call(ctx, Target::Kernel("GetFullPathNameA"), args, Task::Preprocess(Box::new(task)))
 }
@@ -364,6 +431,30 @@ impl From<sake_shader::preprocess::Refusal> for super::cases::D3dcompilerCase {
             sake_shader::preprocess::Refusal::EndlessMacro => super::cases::D3dcompilerCase::EndlessMacro,
             sake_shader::preprocess::Refusal::RedefinedCall => super::cases::D3dcompilerCase::RedefinedCall,
             sake_shader::preprocess::Refusal::TornString => super::cases::D3dcompilerCase::TornString,
+        }
+    }
+}
+
+impl From<sake_hlsl::Refusal> for super::cases::D3dcompilerCase {
+    fn from(refusal: sake_hlsl::Refusal) -> Self {
+        match refusal {
+            sake_hlsl::Refusal::Preprocess(refusal) => Self::from(refusal),
+            sake_hlsl::Refusal::ShaderAssembly => Self::ShaderAssembly,
+            sake_hlsl::Refusal::ShaderTarget => Self::ShaderTarget,
+            sake_hlsl::Refusal::ShaderFlags => Self::ShaderFlags,
+            sake_hlsl::Refusal::ResourceValue => Self::ResourceValue,
+            sake_hlsl::Refusal::ResourceWrite => Self::ResourceWrite,
+            sake_hlsl::Refusal::ConstantWrite => Self::ConstantWrite,
+            sake_hlsl::Refusal::TextureStatus => Self::TextureStatus,
+            sake_hlsl::Refusal::TextureMethod => Self::TextureMethod,
+            sake_hlsl::Refusal::TextureBuffer => Self::TextureBuffer,
+            sake_hlsl::Refusal::GroupShared => Self::GroupShared,
+            sake_hlsl::Refusal::ManyRegisters => Self::ManyRegisters,
+            sake_hlsl::Refusal::SmallOrLargeNumber => Self::SmallOrLargeNumber,
+            sake_hlsl::Refusal::RootSignature => Self::RootSignature,
+            sake_hlsl::Refusal::ClipPlanes => Self::ClipPlanes,
+            sake_hlsl::Refusal::ShaderIntrinsic => Self::ShaderIntrinsic,
+            sake_hlsl::Refusal::VertexSample => Self::VertexSample,
         }
     }
 }

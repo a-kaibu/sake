@@ -19,6 +19,7 @@ use kome::ThreadId;
 use sake_x64::Cpu;
 
 mod apis;
+mod exception;
 mod gate;
 mod load;
 mod reenter;
@@ -104,7 +105,7 @@ impl WideTask {
     /// - 後: 32 ビットの関数の中でも、終わる途中でもないか、そこから呼ばれた手続きの中なら真 @test(sake::win64 every_listed_function_is_called) @test(sake::guests x64fls::the_default_host_matches_windows)
     const fn inside(&self) -> bool {
         match self.levels.as_slice().last() {
-            None | Some(gate::Level::Called { .. }) => true,
+            None | Some(gate::Level::Called { .. } | gate::Level::Vectored { .. }) => true,
             Some(gate::Level::Flat { .. } | gate::Level::Leaving) => false,
         }
     }

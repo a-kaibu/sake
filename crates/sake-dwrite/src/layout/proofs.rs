@@ -1,12 +1,17 @@
 //! 文字のレイアウトの、値を全て調べる証明。
 
+use sake::guest::Va;
+
 use super::super::compose::{cluster_flags, is_backward, wrapping_of};
+use super::super::drawing::{Asking, Step, step};
 use super::super::grips::{Grip, gained};
 use super::super::typeset::{is_bare, is_selector};
 use super::compositions::made_of;
 use super::breaks::{Class, joined, mandatory, unit};
 use super::levels::{Side, side_of};
 use super::scripts::{Script, parted};
+use super::shelf::{Place, Shelf, Word};
+use super::snap::Grid;
 use super::spans::Extent;
 use super::wrap::{Cluster, Role, Wrapping};
 
@@ -195,4 +200,62 @@ fn dwrite_compositions() {
 fn dwrite_scripts_part() {
     let (run, own): (Option<u32>, Option<u32>) = (kani::any(), kani::any());
     assert_eq!(parted(run.map(Script), own.map(Script)), run.is_some() && own.is_some() && run != own);
+}
+
+/// 画素に揃える軸は、行の向きが軸に沿う変換だけにあり、下の向きの倍率は 0 でない。
+#[kani::proof]
+fn dwrite_draw_axis() {
+    let matrix: [f32; 6] = kani::any();
+    let [across, up, along, down, right, below] = matrix;
+    let grid = Grid { pixels: kani::any(), matrix: matrix.map(f32::to_bits) };
+    let level = up == 0.0 && down != 0.0;
+    let upright = across == 0.0 && along != 0.0;
+    match grid.axis() {
+        Some((scale, shift)) => {
+            assert!(scale != 0.0 && (level || upright));
+            let (known, own) = if level { (down, below) } else { (along, right) };
+            assert!(scale.to_bits() == known.to_bits() && shift.to_bits() == own.to_bits());
+        }
+        None => assert!(!level && !upright),
+    }
+}
+
+/// 区画に置いた単位の並びは 4 バイトの境から始まり、次の語の並びと重ならず、位置は番地になってもその差を保つ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn dwrite_draw_shelf() {
+    let units: [u16; 3] = kani::any();
+    let count: usize = kani::any();
+    kani::assume(count <= units.len());
+    let mut shelf = Shelf::default();
+    let base = Va::new(kani::any());
+    let first = shelf.put(&[Word::Value(kani::any())]);
+    let words = shelf.put_units(&units[..count]);
+    let next = shelf.size();
+    let at = |place: Option<Place>| place.map(|place| place.based(base).wrapping_sub(base.get()));
+    assert_eq!((at(first), at(words)), (Some(0), Some(4)));
+    assert!(next.is_some_and(|next| next % 4 == 0 && next as usize >= 4 + 2 * count && next as usize <= 4 + 2 * count + 2));
+}
+
+/// 描き手の答えの進み方: 揃え方の問い合わせの失敗だけが終わりになり、描く呼び出しは答えに依らず続き、問い合わせは決まった順に進む。
+#[kani::proof]
+#[kani::unwind(25)]
+fn dwrite_draw_steps() {
+    let words: [u32; 6] = kani::any();
+    let (result, pixels): (u32, u32) = (kani::any(), kani::any());
+    let grid = if kani::any() { Some(Grid { pixels, matrix: kani::any() }) } else { None };
+    let failed = result >= 0x8000_0000;
+    let painting = Asking::Painting(grid);
+    assert_eq!(step(painting, result, &[]), Some(Step::Ask(painting)));
+    for asking in [Asking::Snapping, Asking::Pixels, Asking::Transform(pixels)] {
+        assert_eq!(step(asking, result, &words) == Some(Step::Stop), failed);
+    }
+    let newer = words[5];
+    assert_eq!(step(Asking::Newer, result, &words), Some(if newer == 0 { Step::Ask(Asking::Snapping) } else { Step::Newer(newer) }));
+    if !failed {
+        let after = if words[0] == 0 { Asking::Pixels } else { Asking::Painting(None) };
+        assert_eq!(step(Asking::Snapping, result, &words), Some(Step::Ask(after)));
+        assert_eq!(step(Asking::Pixels, result, &words), Some(Step::Ask(Asking::Transform(words[0]))));
+        assert_eq!(step(Asking::Transform(pixels), result, &words), Some(Step::Ask(Asking::Painting(Some(Grid { pixels, matrix: words })))));
+    }
 }

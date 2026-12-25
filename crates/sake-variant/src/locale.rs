@@ -80,6 +80,8 @@ pub struct Cursor<'a> {
     left: &'a [u16],
     /// ロケール。
     locale: Locale,
+    /// 読み進めた文字の数。
+    read: u32,
 }
 
 impl<'a> Cursor<'a> {
@@ -91,7 +93,7 @@ impl<'a> Cursor<'a> {
     /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn new(units: &'a [u16], locale: Locale) -> Cursor<'a> {
-        Cursor { left: units.split(|&unit| unit == 0).next().unwrap_or(&[]), locale }
+        Cursor { left: units.split(|&unit| unit == 0).next().unwrap_or(&[]), locale, read: 0 }
     }
 
     /// 次の文字 (揃えた後)。
@@ -108,8 +110,17 @@ impl<'a> Cursor<'a> {
 
     /// 次の文字へ進む。
     #[flux_rs::spec(fn(&mut Self))]
-    pub fn step(&mut self) {
-        self.left = self.left.split_first().map_or(&[], |(_, rest)| rest);
+    pub const fn step(&mut self) {
+        if let Some((_, rest)) = self.left.split_first() {
+            self.left = rest;
+            self.read = self.read.saturating_add(1);
+        }
+    }
+
+    /// 読み進めた文字の数。
+    #[must_use]
+    pub const fn read(&self) -> u32 {
+        self.read
     }
 
     /// 終わりまで読んだか。

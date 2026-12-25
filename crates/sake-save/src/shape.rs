@@ -122,6 +122,26 @@ impl Shapes {
         S::shape(self)
     }
 
+    /// 型 `T` の形を、構造体 `Base` の欄をどれも無くてもよいものにして、番号 `number` の欄 (形は `extra`) を足したものにする。前は `Base` だった所を、
+    /// 後から「`Base` か別の物」にした型に使う。
+    #[must_use]
+    pub fn widened<T, Base: crate::Save>(&self, number: u64, extra: fn(&Shapes) -> Shape) -> Shape {
+        if let Some(known) = self.known::<T>() {
+            return known;
+        }
+        let base = Base::shape(self);
+        let extra = extra(self);
+        let Shape::Type(name) = base.clone() else { return base };
+        let Some(Some(Shape::Fields(mut fields))) = self.types.borrow().get(&name).cloned() else { return base };
+        for field in fields.values_mut() {
+            if let Field::Always(shape) = field {
+                *field = Field::Optional(shape.clone());
+            }
+        }
+        fields.insert(number, Field::Optional(extra));
+        self.define::<T>(Shape::Fields(fields))
+    }
+
     /// 型 `T` の形を `shape` にして、`T` を指す形を返す。
     #[must_use]
     pub fn define<T>(&self, shape: Shape) -> Shape {

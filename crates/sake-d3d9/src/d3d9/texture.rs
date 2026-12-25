@@ -13,7 +13,7 @@ use std::rc::Rc;
 use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
 use super::object::counts::retain;
 use super::device::USAGE_RENDERTARGET;
-use super::image::{Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
+use super::image::{Extent, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
 use super::object::{Kind, Surface, give_child, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;

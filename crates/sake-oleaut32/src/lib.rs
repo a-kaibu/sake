@@ -15,6 +15,7 @@ mod bstr;
 pub mod cases;
 mod errinfo;
 mod needs;
+mod parse;
 mod picture;
 mod safearray;
 mod variant;
@@ -40,6 +41,7 @@ sake::win::leaf::leaf!(Oleaut32, Oleaut32, continues work::Errand, over Gdi, int
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &bstr::APIS,
     &errinfo::APIS,
+    &parse::APIS,
     &picture::APIS,
     &safearray::access::APIS,
     &safearray::copy::APIS,

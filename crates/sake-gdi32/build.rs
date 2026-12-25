@@ -17,6 +17,8 @@ mod indexed;
 mod joined;
 #[path = "build/shellfont.rs"]
 mod shellfont;
+#[path = "build/themebar.rs"]
+mod themebar;
 #[path = "build/wizfont.rs"]
 mod wizfont;
 
@@ -48,10 +50,12 @@ fn indexed_tables(guest: &Path, out: &Path) -> Done {
     emit(out, &guest.join("stock.golden"), "stock_table.rs", indexed::stock_objects)
 }
 
-/// 日本語版 Windows の、ビットマップの書体・制御文字・書体のつなぎの表。`cp932` は guest/cp932.golden の中身。
+/// 日本語版 Windows の、ビットマップの書体・制御文字・書体のつなぎの表と、視覚スタイルの進み具合の棒の絵。`cp932` は guest/cp932.golden の中身。
 fn wizard_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
     emit(out, &guest.join("wiztext.ja-golden"), "raster_table.rs", wizfont::raster)?;
     emit(out, &guest.join("wiztext.ja-golden"), "control_table.rs", wizfont::controls)?;
+    emit(out, &guest.join("themebar.ja-golden"), "theme_light_table.rs", themebar::light)?;
+    emit(out, &guest.join("wizrange.ja-golden"), "theme_pulse_table.rs", themebar::pulse)?;
     emit(out, &guest.join("linkdraw.ja-golden"), "linked_table.rs", |golden| wizfont::linked(golden, cp932))
 }
 

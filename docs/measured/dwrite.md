@@ -127,3 +127,17 @@
 - LoadLibraryA("dwrite.dll") で初めて読み込むと、user32 が先にあってもなくても最後のエラーは ERROR_INSUFFICIENT_BUFFER。user32 と gdi32 は一緒に読み込まれない。
 - 一緒に読み込まれるのは msvcp_win・rpcrt4・ucrtbase・bcryptPrimitives だけ (プロセスの全てのモジュールを列挙して確かめた)。FreeLibrary で放すと bcryptPrimitives だけが残る (guest/dwmods.golden)。
 - export は DWriteCreateFactory の一つだけ。
+
+## 描画 (guest/dwdraw・dwdraw1・dwunder・dwruled・dwseams の golden)
+
+- 順は IDWriteTextRenderer1 の照会、IsPixelSnappingDisabled、揃えるなら GetPixelsPerDip と GetCurrentTransform、全ての行の DrawGlyphRun、DrawUnderline、DrawStrikethrough。揃え方の問い合わせの失敗は Draw の答えになり、描く呼び出しの失敗は続きを変えない。
+- 照会で IDWriteTextRenderer1 のポインタを受けたら、照会の答えの値に依らず、描く呼び出し (向き 0 度を渡す版) をそのポインタに送り、終わりに放す。揃え方の三つの問い合わせは渡された描き手へ送る。
+- 字の並びは行・書式の範囲・書体・行の後ろの空白で分かれる。グリフごとのずらしを持つ文字列では、用字系と字を描かない文字でも分かれる。用字系の決まらない文字は前の文字に、初めなら後の文字に従う。制御文字と字を描かない文字の続きの後は初めからやり直す。
+- 下線は、行の左から並べた並びのうち効果・地域・向きの同じ続きごとに一つで、太さと位置は幅で重みを付けた平均。行の後ろの空白と幅の無い並びには下線も取り消し線も引かない。
+- 基線は、軸に沿う変換なら写した先の画素の境 (ちょうど半分は大きい方) に揃え、戻すときは逆の倍率を掛ける。下線のずれは同じく揃え、0 より大きいずれが 0 に丸まるときは一画素にする。取り消し線は揃えない。
+
+## 描画と寸法の最後のエラー (guest/dwfirstdraw.golden)
+
+- 文字と字を一対一に置けないレイアウト (改行・タブ・字の間隔・両端揃え・右から読む向き・結合する記号) を置くと、プロセスで初めての一回だけ最後のエラーが 0 になる。GetMetrics と Draw で共通。
+- 書体の字を読む準備は Windows のプロセスの外に残り、MS P ゴシックや太字の初めての利用が 0 にする値は機械の前の使い方で変わる (測る前に同じ列を一度流す)。
+- guest/dwunder.c の family と spaced の描画の後の値 (0 と 2) は、同じ関数を同じ順に呼ぶ別の実行ファイルでは 4660 と 0 になる。呼び出しの並びで決まらないので、この二つは比べない。
