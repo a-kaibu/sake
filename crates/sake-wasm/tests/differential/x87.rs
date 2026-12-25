@@ -148,7 +148,7 @@ fn x87_modules_declare_only_used_float_locals() {
         let first = params[usize::try_from(function.unwrap()).unwrap()];
         for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
             let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
-            let mut floats = std::collections::BTreeSet::new();
+            let mut floats = sake_ordered::BTreeSet::new();
             let mut index = first;
             for local in entry.get_locals_reader().unwrap() {
                 let (count, ty) = local.unwrap();

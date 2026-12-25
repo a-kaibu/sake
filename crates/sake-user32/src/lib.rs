@@ -75,6 +75,7 @@ pub(crate) mod accel;
 pub(crate) mod hit;
 pub(crate) mod menu;
 pub mod scroll;
+mod shift;
 pub(crate) mod spi;
 pub mod monitors;
 pub(crate) mod station;
@@ -508,6 +509,9 @@ pub struct User {
     /// BeginDeferWindowPos の、まだ終えていない束。
     #[save(43, absent = defer::Batches::default())]
     pub(crate) batches: defer::Batches,
+    /// ShowScrollBar がバーを出したことがあるか (プロセスで初めての呼び出しは最後のエラーが 0)。
+    #[save(44, absent = false)]
+    pub(crate) scroll_shown: bool,
 }
 
 impl Default for User {
@@ -798,6 +802,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &props::APIS,
     &rects::APIS,
     &scroll::APIS,
+    &shift::APIS,
     &resource::APIS,
     &bitmap::APIS,
     &spi::APIS,

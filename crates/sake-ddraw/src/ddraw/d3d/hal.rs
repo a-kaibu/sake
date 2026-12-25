@@ -7,7 +7,7 @@ use super::super::api::{DD_OK, read_in, surface};
 use sake_raster::surface::blit;
 use sake_raster::surface::plane::{Format, Rect};
 use super::super::transfer::{read_surface_band, write_band};
-use super::super::tables::state_default;
+use sake_ddraw_core::states::state_default;
 use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Device7 as Device7State, Rasterizer, Surface, raster};
 use super::any_device7;
 use super::xyz::XyzDrawArgs;

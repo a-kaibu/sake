@@ -5,9 +5,10 @@ use kome::{Duration, Instant, ObjectId, ThreadId};
 
 use sake::win::args::Hwnd;
 use super::super::device::Pcm;
-use super::super::mcicode::Code;
-use super::super::mciwords::{Goal, Reach};
-use super::clip::{Clip, Unit};
+use sake_winmm_core::code::Code;
+use sake_winmm_core::words::{Goal, Reach};
+use super::clip::Clip;
+use sake_winmm_core::unit::Unit;
 
 /// 音を一度にホストへ渡す量 (一秒の何分の一か)。
 const PIECES: u32 = 10;

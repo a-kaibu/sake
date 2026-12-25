@@ -62,7 +62,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
     let mut instructions = 0usize;
     let mut stops = [0usize; 6];
     let (mut lifted, mut kept) = (0usize, 0usize);
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = sake_ordered::BTreeSet::new();
     for seed in 0..5000u64 {
         let case = case(seed, length(seed, 24));
         let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
@@ -309,7 +309,7 @@ fn deduplicated_loads_match_the_reference() {
 
 /// 簡約したブロックに二つ以上ある、読み出しでない同じ値 (簡約は全て一つに共有する)。
 fn shared_twice(block: &sake_ssa::ir::Block) -> Option<sake_ssa::ir::Node> {
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = sake_ordered::BTreeSet::new();
     block.nodes.iter().copied().filter(|node| !matches!(node, sake_ssa::ir::Node::Load(_))).find(|node| !seen.insert(*node))
 }
 

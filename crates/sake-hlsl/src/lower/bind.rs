@@ -2,7 +2,7 @@
 
 use crate::numbers::short;
 use sake_num::host_len;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::tree::{Block, Home, Variable};
 use crate::lower::entry::Lowered;

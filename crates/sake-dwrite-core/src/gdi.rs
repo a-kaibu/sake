@@ -1,0 +1,167 @@
+//! GDI に合わせたレイアウト (CreateGdiCompatibleTextLayout) の、画素の大きさ、字の送り幅、行の上がりと下がり。
+//!
+//! 決まりは Windows 実機 (guest/dwgdilay.golden) で測った。
+
+/// GDI に合わせて測る画素の格子。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    /// 一つの単位の画素の数 (画素の比と縦の倍率の積)。
+    per_dip: f32,
+    /// 字の大きさの画素の数 (端数を含む)。
+    pixels: f32,
+    /// 字の大きさの画素の数を、半分を上へ丸めたもの。
+    ppem: u16,
+}
+
+impl Grid {
+    /// 字の大きさ `size`、画素の比 `ratio`、縦の倍率 `stretch` の格子。
+    ///
+    /// # 契約
+    /// - 拒む: 大きさと比と倍率の積が有限の正の数でないか、丸めた画素の数が 1 から 65535 の外なら `None`
+    /// - 後: 画素の数は積、ppem は積を半分を上へ丸めた整数 @test(the_grid_rounds_the_size_to_the_nearest_pixel)
+    #[must_use]
+    pub fn new(size: f32, ratio: f32, stretch: f32) -> Option<Grid> {
+        let per_dip = ratio * stretch;
+        let pixels = size * per_dip;
+        if !(per_dip.is_finite() && per_dip > 0.0 && pixels.is_finite() && pixels > 0.0) {
+            return None;
+        }
+        let rounded = (pixels + 0.5).floor();
+        if !(1.0..=65535.0).contains(&rounded) {
+            return None;
+        }
+        Some(Grid { per_dip, pixels, ppem: low_half(rounded) })
+    }
+
+    /// 丸めた画素の数。
+    #[must_use]
+    pub const fn ppem(self) -> u16 {
+        self.ppem
+    }
+
+    /// 画素の数 `count` の、単位の長さ。
+    ///
+    /// # 契約
+    /// - 後: 画素の数に、一つの単位の画素の数の逆数を掛けた値 (Windows の丸め) @test(a_pixel_count_comes_back_in_dips)
+    #[must_use]
+    pub fn dips(self, count: u16) -> f32 {
+        f32::from(count) * (1.0 / self.per_dip)
+    }
+}
+
+/// 0 から 65535 の整数の値の小数を、16 ビットの整数にする。範囲の外は呼ぶ側が除く。
+fn low_half(value: f32) -> u16 {
+    let mut bits = 16_u32;
+    let (mut made, mut rest) = (0_u16, value);
+    while bits > 0 {
+        bits = bits.saturating_sub(1);
+        let weight = f32::from(1_u16 << bits);
+        if rest >= weight {
+            rest -= weight;
+            made |= 1 << bits;
+        }
+    }
+    made
+}
+
+/// 送り幅を決める書体と字の性質。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Letter {
+    /// グリフの送り幅 (em の単位)。
+    pub units: u16,
+    /// em の単位。
+    pub upm: u16,
+    /// 等幅の書体の平均の幅 (等幅でなければ `None`)。
+    pub fixed_average: Option<u16>,
+    /// 画素の大きさごとの送り幅の表 (hdmx) を持つ書体か。
+    pub device_widths: bool,
+    /// この大きさに埋め込みビットマップのある書体か。
+    pub strike: bool,
+}
+
+/// 格子 `grid` の、字 `letter` の送り幅の画素の数。`natural` は自然な測り方。
+///
+/// # 契約
+/// - 拒む: 命令を実行しないと決まらない字と、溢れる幅なら `None`。hdmx の表を持つ書体と、ビットマップの無い大きさの自然な測り方の可変幅の書体である
+/// - 後: 等幅の書体の全角は半角の画素の数の 2 倍。ただし画素の数の端数がちょうど半分のときと、ビットマップの無い大きさの自然な測り方は比例。他は比例 (半分は上へ) @test(a_fixed_pitch_full_width_is_two_halves) @test(sake::guests dwgdilay::the_default_host_matches_windows)
+#[must_use]
+pub fn advance(letter: Letter, grid: Grid, natural: bool) -> Option<u16> {
+    let linear = scaled(letter.units, grid.ppem, letter.upm)?;
+    if letter.device_widths {
+        return None;
+    }
+    let smooth = natural && !letter.strike;
+    let Some(average) = letter.fixed_average else { return (!smooth).then_some(linear) };
+    let full = average.checked_mul(2) == Some(letter.units);
+    if smooth || !full || grid.pixels.fract() == 0.5 {
+        return Some(linear);
+    }
+    scaled(average, grid.ppem, letter.upm)?.checked_mul(2)
+}
+
+/// `units` を em の単位 `upm` の書体の `ppem` 画素の大きさの画素の数にする (半分は上へ)。
+fn scaled(units: u16, ppem: u16, upm: u16) -> Option<u16> {
+    let twice = u64::from(units).checked_mul(u64::from(ppem))?.checked_mul(2)?.checked_add(u64::from(upm))?;
+    u16::try_from(twice.checked_div(u64::from(upm).checked_mul(2)?)?).ok()
+}
+
+/// 行の基線から上と下の画素の数。
+///
+/// # 契約
+/// - 拒む: 読めない VDMX か、溢れる値なら `None`
+/// - 後: VDMX の表 `vdmx` の 1 対 1 の比の組に ppem があればその yMax と -yMin、なければ設計の上がりと下がり `[ascent, descent]` を画素の数 (端数を含む) で比例させ半分を上へ丸めた値 @test(the_line_follows_the_vdmx_table) @test(sake::guests dwgdilay::the_default_host_matches_windows)
+#[must_use]
+pub fn line(vdmx: Option<&[u8]>, [ascent, descent]: [u16; 2], upm: u16, grid: Grid) -> Option<(u16, u16)> {
+    if let Some(table) = vdmx
+        && let Device::Listed(above, below) = device_line(table, grid.ppem)?
+    {
+        return Some((above, below));
+    }
+    let rounded = |units: u16| {
+        let value = (f32::from(units) * grid.pixels / f32::from(upm) + 0.5).floor();
+        (0.0..=65535.0).contains(&value).then(|| low_half(value))
+    };
+    Some((rounded(ascent)?, rounded(descent)?))
+}
+
+/// VDMX の表が大きさに持つ値。
+enum Device {
+    /// その大きさの上がりと下がり。
+    Listed(u16, u16),
+    /// 1 対 1 の比の組か、その大きさの行が無い。
+    Unlisted,
+}
+
+/// VDMX の表 `table` の 1 対 1 の比の組の、大きさ `ppem` の値。
+///
+/// # 契約
+/// - 拒む: 表が途中で切れるか、下がりが正なら `None`
+fn device_line(table: &[u8], ppem: u16) -> Option<Device> {
+    let word = |at: usize| Some(u16::from_be_bytes(*table.get(at..at.checked_add(2)?)?.first_chunk()?));
+    let ratios = usize::from(word(4)?);
+    let mut group = None;
+    for index in 0..ratios {
+        let at = index.checked_mul(4)?.checked_add(6)?;
+        let [_, across, from, to] = *table.get(at..at.checked_add(4)?)?.first_chunk()?;
+        let square = across == 0 && from == 0 && to == 0 || across == 1 && from <= 1 && to >= 1;
+        if square {
+            let offset = ratios.checked_mul(4)?.checked_add(6)?.checked_add(index.checked_mul(2)?)?;
+            group = Some(usize::from(word(offset)?));
+            break;
+        }
+    }
+    let Some(group) = group else { return Some(Device::Unlisted) };
+    let records = usize::from(word(group)?);
+    for index in 0..records {
+        let at = group.checked_add(4)?.checked_add(index.checked_mul(6)?)?;
+        if word(at)? == ppem {
+            let above = u16::try_from(word(at.checked_add(2)?)?.cast_signed()).ok()?;
+            let below = u16::try_from(word(at.checked_add(4)?)?.cast_signed().checked_neg()?).ok()?;
+            return Some(Device::Listed(above, below));
+        }
+    }
+    Some(Device::Unlisted)
+}
+
+#[cfg(test)]
+mod tests;

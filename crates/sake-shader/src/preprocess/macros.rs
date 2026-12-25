@@ -1,6 +1,6 @@
 //! 定めたマクロの表。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
 use super::state::Macro;

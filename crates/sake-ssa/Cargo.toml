@@ -9,6 +9,7 @@ description = "Guest SSA: 基本ブロックのレジスタ・フラグ・メモ
 
 # 依存は architecture.toml の表 (篩型の注釈 flux-rs と CPU の意味の sake-arm64・sake-cpu・sake-isa・sake-x64) だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-arm64.workspace = true
 sake-cpu.workspace = true

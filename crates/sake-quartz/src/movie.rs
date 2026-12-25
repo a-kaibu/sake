@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 
 use super::Quartz;
-use super::stream::{Moment, Progress, Stream, Unplayable};
+use sake_quartz_core::stream::{Moment, Progress, Stream, Unplayable};
 
 /// 開いている動画。番号は 1 から。
 #[derive(Debug, Default, Save)]
@@ -331,13 +331,13 @@ pub(super) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written)
 ///
 /// # 契約
 /// - 拒む: 一枚の時間が 0 か、答えが 32 ビットに収まらなければ互換層の状態の誤り
-/// - 後: [`super::stream::bit_rate`] の答え @test(the_japanese_host_matches_japanese_windows)
+/// - 後: [`sake_quartz_core::stream::bit_rate`] の答え @test(the_japanese_host_matches_japanese_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 大きさと時間はゲストの quartz.dll が決める
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (DataLength, Number)) -> Result<Reply, End>)]
 pub(super) fn mpeg_bit_rate(_: &mut Ctx<'_, '_, Quartz>, (bytes, period): (DataLength, Number)) -> Result<Reply, End> {
-    super::stream::bit_rate(bytes.0, Moment(i64::from(period.0))).map(Reply::Return).ok_or(state("絵の一秒のビット数"))
+    sake_quartz_core::stream::bit_rate(bytes.0, Moment(i64::from(period.0))).map(Reply::Return).ok_or(state("絵の一秒のビット数"))
 }
 
 /// 絵の、一画素 `bits` ビットの形の画素。

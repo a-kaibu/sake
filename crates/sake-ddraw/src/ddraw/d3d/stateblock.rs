@@ -14,7 +14,7 @@ use sake::win::args::{ComObject, StateBlockNumber, ValueType};
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, write_out};
 use super::super::Rasterizer;
-use super::super::tables::state_default;
+use sake_ddraw_core::states::state_default;
 use super::{E_INVALIDARG, device7, device7_mut};
 use sake::end::End;
 use sake::win::ctx::Ctx;
