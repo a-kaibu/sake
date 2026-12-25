@@ -501,6 +501,67 @@ static void later_names(void) {
     }
 }
 
+/* 待つ名前の綴りと、書いたまま読む長い名前。 */
+static void last_names(void) {
+    static const unsigned short head[] = {'\\', '\\', '?', '\\', 'p', 'i', 'p', 'e', '\\', 0};
+    static unsigned short long_name[320];
+    static char long_text[320];
+    HANDLE one;
+    HANDLE two;
+    DWORD attributes;
+    DWORD i;
+    DWORD n;
+    one = server(P "sake.i\\x", DUPLEX, 0, 1, 64);
+    waiting("last.itself", P "sake.i\\x", 10);
+    waiting("last.slash", P "sake.i/x", 10);
+    waiting("last.pipe upper", "\\\\.\\PIPE\\sake.i\\x", 10);
+    waiting("last.host upper", "\\\\LOCALHOST\\pipe\\sake.i\\x", 10);
+    waiting("last.host slashes", "//localhost/pipe/sake.i/x", 10);
+    waiting("last.double before", "\\\\.\\\\pipe\\sake.i\\x", 10);
+    waiting("last.double after", P "\\sake.i\\x", 10);
+    waiting("last.double inside", P "sake.i\\\\x", 10);
+    waiting("last.dot before", "\\\\.\\.\\pipe\\sake.i\\x", 10);
+    waiting("last.back before", "\\\\.\\x\\..\\pipe\\sake.i\\x", 10);
+    waiting("last.end", P "sake.i\\x\\", 10);
+    shut(one);
+    for (i = 0; i < 9u; i++) {
+        long_name[i] = head[i];
+        long_text[i] = (char)head[i];
+    }
+    for (n = 259; n <= 283u; n += n < 262u ? 1u : 21u) {
+        for (i = 9; i < n; i++) {
+            long_name[i] = 'n';
+            long_text[i] = 'n';
+        }
+        long_name[n] = 0;
+        long_text[n] = 0;
+        put_dec(n);
+        put(" ");
+        one = make("exact.make", long_text, DUPLEX, 0, 1, 0, 0, 0);
+        two = get("exact.open", long_text, READ_WRITE, 0, OPEN_EXISTING, 0);
+        shut(two);
+        shut(one);
+        SetLastError(MARK);
+        one = CreateNamedPipeW(long_name, DUPLEX, 0, 1, 0, 0, 0, NULL);
+        say("exact.make wide", one != INVALID_HANDLE_VALUE, GetLastError());
+        end();
+        SetLastError(MARK);
+        two = CreateFileW(long_name, READ_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+        say("exact.open wide", two != INVALID_HANDLE_VALUE, GetLastError());
+        end();
+        shut(two);
+        shut(one);
+        long_text[2] = '.';
+        two = get("long.open", long_text, READ_WRITE, 0, OPEN_EXISTING, 0);
+        shut(two);
+        SetLastError(MARK);
+        attributes = GetFileAttributesA(long_text);
+        say("long.attributes", attributes, GetLastError());
+        end();
+        long_text[2] = '?';
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     opening();
@@ -508,5 +569,6 @@ void entry(void) {
     others();
     later_waits();
     later_names();
+    last_names();
     ExitProcess(42);
 }

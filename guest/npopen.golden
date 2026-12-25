@@ -1,1 +1,517 @@
-x
+open.missing: ok=0 error=2
+open.missing always: ok=0 error=2
+open.missing new: ok=0 error=2
+3 0x00000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x00000001 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=1 error=kept count=0 available=0 left=0 [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: waits
+ server write: ok=1 error=kept count=1
+ read done: ok=1 error=kept count=1 [b.......]
+ flush: ok=0 error=5
+3 0x00000002 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=1 error=kept count=1
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: waits
+ flush done: ok=0 error=109
+3 0x00000003 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=1 error=kept count=1
+ peek: ok=1 error=kept count=0 available=0 left=0 [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: waits
+ server write: ok=1 error=kept count=1
+ read done: ok=1 error=kept count=1 [b.......]
+ flush: waits
+ flush done: ok=0 error=109
+3 0x00000004 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x00000008 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x00000080 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x00000100 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=1 error=kept
+ mode: ok=1 error=kept
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x00020000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x00100000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x80000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=1 error=kept count=0 available=0 left=0 [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: waits
+ server write: ok=1 error=kept count=1
+ read done: ok=1 error=kept count=1 [b.......]
+ flush: ok=0 error=5
+3 0x40000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=1 error=kept count=1
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=231
+ mode: ok=1 error=kept
+ read: ok=0 error=5 count=0 [........]
+ flush: waits
+ flush done: ok=0 error=109
+3 0xc0000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=1 error=kept count=1
+ peek: ok=1 error=kept count=0 available=0 left=0 [........]
+ mode: ok=0 error=231
+ mode: ok=1 error=kept
+ read: waits
+ server write: ok=1 error=kept count=1
+ read done: ok=1 error=kept count=1 [b.......]
+ flush: waits
+ flush done: ok=0 error=109
+3 0x10000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=1 error=kept count=1
+ peek: ok=1 error=kept count=0 available=0 left=0 [........]
+ mode: ok=0 error=231
+ mode: ok=1 error=kept
+ read: waits
+ server write: ok=1 error=kept count=1
+ read done: ok=1 error=kept count=1 [b.......]
+ flush: waits
+ flush done: ok=0 error=109
+3 0x20000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x02000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=1 error=kept count=1
+ peek: ok=1 error=kept count=0 available=0 left=0 [........]
+ mode: ok=0 error=231
+ mode: ok=1 error=kept
+ read: waits
+ server write: ok=1 error=kept count=1
+ read done: ok=1 error=kept count=1 [b.......]
+ flush: waits
+ flush done: ok=0 error=109
+3 0x00010000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+3 0x00040000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+1 0x00000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+1 0x00000001 rights: ok=0 error=5
+1 0x00000002 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=1 error=kept count=1
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: waits
+ flush done: ok=0 error=109
+1 0x00000004 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+1 0x02000000 rights: ok=0 error=5
+1 0x10000000 rights: ok=0 error=5
+1 0x20000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+2 0x00000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+2 0x00000001 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=1 error=kept count=0 available=0 left=0 [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: waits
+ server write: ok=1 error=kept count=1
+ read done: ok=1 error=kept count=1 [b.......]
+ flush: ok=0 error=5
+2 0x00000002 rights: ok=0 error=5
+2 0x00000004 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+2 0x02000000 rights: ok=0 error=5
+2 0x10000000 rights: ok=0 error=5
+2 0x20000000 rights: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+ write: ok=0 error=5 count=0
+ peek: ok=0 error=5 count=kept available=kept left=kept [........]
+ mode: ok=0 error=5
+ mode: ok=0 error=5
+ read: ok=0 error=5 count=0 [........]
+ flush: ok=0 error=5
+10 open.way: ok=0 error=5
+11 open.way: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+12 open.way: ok=0 error=5
+20 open.way: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+21 open.way: ok=0 error=5
+22 open.way: ok=0 error=5
+0 open.disposition: ok=0 error=87
+1 open.disposition: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+2 open.disposition: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+3 open.disposition: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+4 open.disposition: ok=1 error=183
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+5 open.disposition: ok=0 error=87
+6 open.disposition: ok=0 error=87
+7 open.disposition: ok=0 error=87
+open.upper: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+open.quality: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+open.folder: ok=1 error=0
+ info: ok=1 error=kept flags=0 out=64 in=64 most=1
+  state: ok=1 error=kept mode=0 instances=1
+order.write: ok=1 error=kept count=3
+order.first: ok=1 error=kept count=3 available=3 left=-3 [abc.....]
+order.second: ok=0 error=230 count=kept available=kept left=kept [........]
+order.second client: ok=1 error=0
+order.third client: ok=0 error=231
+order.third client disposition: ok=0 error=231
+order.wait busy: ok=0 error=121
+order.wait default: ok=0 error=121
+order.after client closed: ok=0 error=231
+wait.missing: ok=0 error=2
+wait.missing nowait: ok=0 error=2
+wait.file: ok=0 error=161
+wait.no tail: ok=0 error=161
+wait.empty tail: ok=0 error=87
+wait.slashes: ok=0 error=2
+wait.server: ok=1 error=0
+wait.listening: ok=1 error=kept
+wait.listening again: ok=1 error=kept
+wait.listening upper: ok=1 error=kept
+wait.listening slashes: ok=1 error=kept
+wait.listening host: ok=1 error=kept
+wait.busy: ok=0 error=121
+wait.busy default: ok=0 error=121
+wait.forever: waits
+wait.forever new instance: ok=1 error=kept
+wait.forever: waits
+wait.forever other: waits
+wait.forever instance closed: waits
+wait.forever client closed: waits
+wait.disconnect: ok=1 error=kept
+wait.forever disconnected: waits
+wait.disconnected: ok=0 error=121
+open.disconnected: ok=0 error=231
+wait.connect: waits
+wait.forever other listening: ok=1 error=kept
+wait.connected: ok=1 error=kept
+wait.gone: waits
+wait.gone server closed: ok=0 error=2
+wait.client left: ok=0 error=2
+files.listening
+ type: ok=3 error=kept
+ size: ok=0 error=kept high=0
+ size ex: ok=1 error=kept size=0
+ pointer: ok=5 error=kept
+ pointer ex: ok=1 error=kept position=6
+ end: ok=0 error=87
+files.attributes free: ok=128 error=kept
+files.attributes then connect: ok=0 error=232
+files.attributes then disconnect: ok=1 error=kept
+files.server
+ type: ok=3 error=kept
+ size: ok=0 error=kept high=0
+ size ex: ok=1 error=kept size=0
+ pointer: ok=5 error=kept
+ pointer ex: ok=1 error=kept position=6
+ end: ok=0 error=87
+files.client
+ type: ok=3 error=kept
+ size: ok=0 error=kept high=0
+ size ex: ok=1 error=kept size=0
+ pointer: ok=5 error=kept
+ pointer ex: ok=1 error=kept position=6
+ end: ok=0 error=87
+files.write: ok=1 error=kept count=3
+files.information: ok=1 error=kept attributes=128 high=0 low=3 links=1
+files.information: ok=1 error=kept attributes=128 high=0 low=0 links=1
+files.server with bytes
+ type: ok=3 error=kept
+ size: ok=3 error=kept high=0
+ size ex: ok=1 error=kept size=3
+ pointer: ok=5 error=kept
+ pointer ex: ok=1 error=kept position=6
+ end: ok=0 error=87
+files.client with bytes
+ type: ok=3 error=kept
+ size: ok=0 error=kept high=0
+ size ex: ok=1 error=kept size=0
+ pointer: ok=5 error=kept
+ pointer ex: ok=1 error=kept position=6
+ end: ok=0 error=87
+files.attributes: ok=4294967295 error=231
+files.attributes missing: ok=4294967295 error=2
+copy.read: ok=1 error=kept count=3 [abc.....]
+copy.write: ok=1 error=kept count=3
+copy.read closed: ok=1 error=kept count=3 [def.....]
+copy.read end: ok=0 error=109 count=0 [........]
+0 wrong.connect: ok=0 error=6
+wrong.disconnect: ok=0 error=6
+wrong.info: ok=0 error=6 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=6 mode=kept instances=kept
+wrong.mode: ok=0 error=6
+wrong.transact: ok=0 error=6 count=kept [...]
+1 wrong.connect: ok=0 error=6
+wrong.disconnect: ok=0 error=6
+wrong.info: ok=0 error=6 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=6 mode=kept instances=kept
+wrong.mode: ok=0 error=6
+wrong.transact: ok=0 error=6 count=kept [...]
+2 wrong.connect: ok=0 error=1
+wrong.disconnect: ok=0 error=1
+wrong.info: ok=0 error=87 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=87 mode=kept instances=kept
+wrong.mode: ok=0 error=87
+wrong.transact: ok=0 error=1 count=kept [...]
+3 wrong.connect: ok=0 error=6
+wrong.disconnect: ok=0 error=6
+wrong.info: ok=0 error=6 flags=kept out=kept in=kept most=kept
+  state: ok=0 error=6 mode=kept instances=kept
+wrong.mode: ok=0 error=6
+wrong.transact: ok=0 error=6 count=kept [...]
+wide.make: ok=1 error=0
+wide.wait: ok=1 error=kept
+wide.open: ok=1 error=0
+both.server: ok=1 error=0
+both.default: ok=0 error=121
+both.first: waits
+both.second: waits
+both.disconnect: ok=1 error=kept
+both.connect: waits
+0 both.woken: ok=1 error=kept
+1 both.woken: ok=1 error=kept
+both.connected: ok=1 error=kept
+both.first: waits
+both.second: waits
+both.first gone: ok=0 error=2
+both.second gone: ok=0 error=2
+endless.server: ok=1 error=0
+endless.default: waits
+endless.short: ok=0 error=121
+endless.gone: ok=0 error=2
+names.question: ok=0 error=161
+names.dots: ok=0 error=2
+names.end: ok=0 error=2
+names.other device: ok=0 error=161
+names.other host: ok=0 error=161
+names.drive: ok=0 error=161
+names.nothing: ok=0 error=161
+names.localhost pipe: ok=0 error=161
+names.localhost empty tail: ok=0 error=87
+wide.second: ok=1 error=183
+wide.state: ok=1 error=kept flags=5 out=32 in=32 most=2
+  state: ok=1 error=kept mode=0 instances=2
+wide.handle state: ok=1 error=kept mode=0 instances=2
+wide.handle state null: ok=0 error=6
+wide.open always: ok=1 error=183
+cut.disconnect: ok=1 error=kept
+cut.server
+ type: ok=3 error=kept
+ size: ok=0 error=kept high=0
+ size ex: ok=1 error=kept size=0
+ pointer: ok=5 error=kept
+ pointer ex: ok=1 error=kept position=6
+ end: ok=0 error=87
+cut.server information: ok=1 error=kept attributes=128
+ from end: ok=7 error=kept
+ then: ok=7 error=kept
+cut.client
+ type: ok=3 error=kept
+ size: ok=4294967295 error=233 high=kept
+ size ex: ok=0 error=233 size=kept
+ pointer: ok=5 error=kept
+ pointer ex: ok=1 error=kept position=6
+ end: ok=0 error=233
+cut.client information: ok=0 error=233 attributes=kept
+ from end: ok=4294967295 error=233
+ then: ok=6 error=kept
+256 long.make wide: ok=1 error=0
+long.wait: ok=1 error=kept
+long.wait wide: ok=1 error=kept
+long.open wide: ok=1 error=0
+257 long.make wide: ok=1 error=0
+long.wait: ok=1 error=kept
+long.wait wide: ok=1 error=kept
+long.open wide: ok=1 error=0
+258 long.make wide: ok=1 error=0
+long.wait: ok=1 error=kept
+long.wait wide: ok=1 error=kept
+long.open wide: ok=1 error=0
+259 long.make wide: ok=1 error=0
+long.wait: ok=1 error=kept
+long.wait wide: ok=1 error=kept
+long.open wide: ok=1 error=0
+260 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+261 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+262 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+263 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+264 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+265 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+266 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+283 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
+300 long.make wide: ok=0 error=3
+long.wait: ok=0 error=2
+long.wait wide: ok=0 error=2
+long.open wide: ok=0 error=3
