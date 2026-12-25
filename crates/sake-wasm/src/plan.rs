@@ -236,6 +236,17 @@ pub(crate) fn if_repeating<S: Stack>(stack: &mut S, count: u32) {
     stack.op(Instruction::If(BlockType::Empty));
 }
 
+/// 実行した命令の数へ `count` を足す。
+pub(crate) fn count_steps<S: Stack>(stack: &mut S, count: u32) {
+    if count == 0 {
+        return;
+    }
+    stack.op(Instruction::LocalGet(DONE));
+    stack.op(Instruction::I64Const(i64::from(count)));
+    stack.op(Instruction::I64Add);
+    stack.op(Instruction::LocalSet(DONE));
+}
+
 /// 周の終わりの If の中で、実行した命令の数に `count` を足して周の先頭へ戻り、If を閉じる。
 ///
 /// # 契約
@@ -245,10 +256,7 @@ pub(crate) fn if_repeating<S: Stack>(stack: &mut S, count: u32) {
 /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn<S>(&mut S, u32) -> ())]
 pub(crate) fn next_round<S: Stack>(stack: &mut S, count: u32) {
-    stack.op(Instruction::LocalGet(DONE));
-    stack.op(Instruction::I64Const(i64::from(count)));
-    stack.op(Instruction::I64Add);
-    stack.op(Instruction::LocalSet(DONE));
+    count_steps(stack, count);
     // If の中から外の loop へ。
     stack.op(Instruction::Br(1));
     stack.op(Instruction::End);
