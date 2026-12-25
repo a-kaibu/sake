@@ -15,6 +15,7 @@ typedef void (WINAPI *FLS_CALLBACK)(void *value);
 
 IMPORT DWORD WINAPI FlsAlloc(FLS_CALLBACK callback);
 IMPORT void *WINAPI FlsGetValue(DWORD index);
+IMPORT void *WINAPI FlsGetValue2(DWORD index);
 IMPORT BOOL WINAPI FlsSetValue(DWORD index, void *value);
 IMPORT BOOL WINAPI FlsFree(DWORD index);
 IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD (WINAPI *start)(void *), void *parameter, DWORD flags, DWORD *id);
@@ -100,10 +101,16 @@ void entry(void) {
     value = FlsGetValue(first);
     alloc_line("get.fresh", (DWORD)value);
     SetLastError(MARK);
+    value = FlsGetValue2(first);
+    alloc_line("get2.fresh", (DWORD)value);
+    SetLastError(MARK);
     bool_line("set.first", FlsSetValue(first, (void *)0x1111u));
     SetLastError(MARK);
     value = FlsGetValue(first);
     alloc_line("get.first", (DWORD)value);
+    SetLastError(MARK);
+    value = FlsGetValue2(first);
+    alloc_line("get2.first", (DWORD)value);
 
     SetLastError(MARK);
     bool_line("free.first", FlsFree(first));
@@ -133,6 +140,9 @@ void entry(void) {
     SetLastError(MARK);
     value = FlsGetValue(0x0FFFFFFFu);
     alloc_line("get.outside", (DWORD)value);
+    SetLastError(MARK);
+    value = FlsGetValue2(0x0FFFFFFFu);
+    alloc_line("get2.outside", (DWORD)value);
     SetLastError(MARK);
     bool_line("set.outside", FlsSetValue(0x0FFFFFFFu, (void *)1));
     SetLastError(MARK);
