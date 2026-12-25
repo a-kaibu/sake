@@ -213,14 +213,12 @@ fn get_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply,
     Ok(Reply::Return(graphics_number(dc_ref_of(ctx.dll(), "GetGraphicsMode", dc.0)?.map.graphics())))
 }
 
-/// 伸幅を置き、前の伸幅を SIZE に書く。MM_ANISOTROPIC の 0 の伸幅は伸幅を変えず、前の伸幅を受け取る SIZE が無ければ
-/// FALSE (guest/gdixform.golden)。
+/// 伸幅を置き、前の伸幅を SIZE に書く。
 fn set_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, side: Side, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    let Some((set, mode)) = changed(ctx, api, dc, NullDc::Handle, |map| (map.set_extent(side, (x.0, y.0)), map.mode()))? else {
+    let Some(set) = changed(ctx, api, dc, NullDc::Handle, |map| map.set_extent(side, (x.0, y.0)))? else {
         return Ok(Reply::Return(FALSE));
     };
     let (answer, before) = match set {
-        Ok(before) if mode == Mode::Anisotropic && (x.0 == 0 || y.0 == 0) && old.get() == 0 => (FALSE, before),
         Ok(before) => (TRUE, before),
         Err(before) => (FALSE, before),
     };
@@ -360,7 +358,7 @@ fn modify_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at, mode): (Hdc, Va, 
         1 => Modify::Reset,
         2 => Modify::Before,
         3 => Modify::After,
-        _ => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+        _ => return Ok(Reply::Return(FALSE)),
     };
     if how != Modify::Reset && at.get() == 0 {
         return Ok(Reply::Return(FALSE));

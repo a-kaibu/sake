@@ -173,6 +173,12 @@ void entry(void) {
     ERRS("null.modworld.dc", ModifyWorldTransform(NULL, NULL, 1));
     ERRS("null.modworld.mode", ModifyWorldTransform(dc, NULL, 4));
     ERRS("null.getwext.out", GetWindowExtEx(dc, NULL));
+    SetGraphicsMode(dc, 2);
+    {
+        static const DWORD unit[6] = {0x3f800000, 0, 0, 0x3f800000, 0, 0};
+        ERRS("mode.matrix", ModifyWorldTransform(dc, unit, 4));
+    }
+    SetGraphicsMode(dc, 1);
 
     /* MM_ANISOTROPIC の 0 の伸幅を、前の伸幅を受け取る SIZE の有り無しで比べる */
     SetMapMode(dc, 8);

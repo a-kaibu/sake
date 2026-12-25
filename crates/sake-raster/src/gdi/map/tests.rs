@@ -31,10 +31,12 @@ fn extents_change_only_in_the_free_modes() {
     assert_eq!(map.set_extent(Side::Window, (5, 5)), Ok((1, 1)));
     assert_eq!(map.extent(Side::Window), (1, 1));
     let mut map = anisotropic((8, 4), (1, 1));
-    assert_eq!(map.set_extent(Side::Window, (0, 5)), Ok((8, 4)));
-    assert_eq!(map.extent(Side::Window), (8, 4));
-    map.set_mode(Mode::Isotropic, SCREEN);
     assert_eq!(map.set_extent(Side::Window, (0, 5)), Err((8, 4)));
+    assert_eq!(map.extent(Side::Window), (8, 4));
+    assert_eq!(map.set_extent(Side::Viewport, (5, 0)), Ok((1, 1)));
+    assert_eq!(map.extent(Side::Viewport), (1, 1));
+    map.set_mode(Mode::Isotropic, SCREEN);
+    assert_eq!(map.set_extent(Side::Window, (0, 5)), Err((2709, 2032)));
 }
 
 #[test]
@@ -54,8 +56,8 @@ fn scaling_truncates_and_refuses_zero() {
 fn isotropic_extents_shrink_when_read() {
     let mut map = Mapping::INITIAL;
     map.set_mode(Mode::Isotropic, SCREEN);
-    assert_eq!(map.set_extent(Side::Window, (100, 100)), Ok((1, 1)));
-    assert_eq!(map.set_extent(Side::Viewport, (300, 200)), Ok((1, 1)));
+    assert_eq!(map.set_extent(Side::Window, (100, 100)), Ok((2709, 2032)));
+    assert_eq!(map.set_extent(Side::Viewport, (300, 200)), Ok((1024, -768)));
     assert_eq!(map.extent(Side::Viewport), (200, 200));
     assert!(map.stretches_across());
     assert_eq!(map.set_extent(Side::Viewport, (140, 140)), Ok((200, 200)));

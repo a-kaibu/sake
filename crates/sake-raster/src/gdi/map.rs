@@ -262,8 +262,9 @@ impl Mapping {
         std::mem::replace(&mut self.graphics, graphics)
     }
 
-    /// 伸幅を置く。成功なら前の伸幅。固定のモードは伸幅を変えずに成功し、MM_ISOTROPIC は 0 を拒んで前の伸幅を `Err` にする
-    /// (GDI.MAP.FIXEDEXT・GDI.MAP.ZEROEXT)。
+    /// 伸幅を置く。成功なら前の伸幅。固定のモードは伸幅を変えずに成功する。0 の伸幅はどちらも変えず、MM_ISOTROPIC と
+    /// MM_ANISOTROPIC のウィンドウは拒んで前の伸幅を `Err` に、MM_ANISOTROPIC のビューポートは成功にする
+    /// (GDI.MAP.FIXEDEXT・GDI.MAP.ZEROEXT、guest/gdixform.golden)。
     ///
     /// # 契約
     /// - 後: 上の通り @test(extents_change_only_in_the_free_modes)
@@ -276,7 +277,7 @@ impl Mapping {
             Side::Viewport => &mut self.viewport_ext,
         };
         let before = *slot;
-        if mode == Mode::Isotropic && zero {
+        if zero && (mode == Mode::Isotropic || mode == Mode::Anisotropic && side == Side::Window) {
             return Err(before);
         }
         if mode.free() && !zero {
