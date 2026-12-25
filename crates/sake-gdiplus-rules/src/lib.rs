@@ -13,6 +13,7 @@ pub mod decoration;
 pub mod format;
 pub mod line;
 pub mod matrix;
+pub mod paint;
 pub mod pixel;
 pub mod path;
 pub mod path_gradient;
