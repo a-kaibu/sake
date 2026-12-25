@@ -3,7 +3,7 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
-use kome::{Access, Prot, Resource};
+use kome::{Instant, Access, Prot, Resource};
 use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
@@ -93,10 +93,14 @@ pub enum Failure {
 /// 途中で待つシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Waits {
-    /// どのプロセスも進められないときに、実行を止める扱わない使い方。
+    /// どのプロセスも進めず、時刻も入力も待たないときに、実行を止める扱わない使い方。
     pub case: Case,
     /// 待つ前に写し終えた長さ。続きはここから。
     pub done: u64,
+    /// この時刻になれば、呼び出しは終わる。
+    pub until: Option<Instant>,
+    /// 標準入力に届くのを待っている。
+    pub input: bool,
 }
 
 impl From<Errno> for Failure {

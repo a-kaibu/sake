@@ -1,16 +1,15 @@
 //! 時間を待つシステムコール。シグナルの処理関数は無いので、途中で起こされることは無い。
 
-use kome::Instant;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
 use crate::calls::time::{Pair, SECOND, Shape, since_1970};
 use crate::calls::{Address, Service};
-use crate::end::Case;
+use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::Failure;
+use crate::mman::{Failure, Waits};
 
 /// 時計の指す時刻まで待つ旗 (TIMER_ABSTIME)。
 const UNTIL: u32 = 1;
@@ -32,7 +31,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 無い時計なら EINVAL、待てない時計なら EOPNOTSUPP、読めない番地なら EFAULT、正しくない時間なら EINVAL。使った CPU の時間と、記述子の指す時計は扱わない使い方
-    /// - 後: `at` の時間が過ぎるか、旗があれば時計がその時刻になるまで待った @test(sleeping_matches_linux) @test(sleeping_takes_the_asked_time)
+    /// - 後: `at` の時間が過ぎるか、旗があれば時計がその時刻になるまで待った。待つ間は他のプロセスが進む @test(sleeping_matches_linux) @test(sleeping_takes_the_asked_time)
     /// - 変える: self.host, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
@@ -52,16 +51,22 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if clock == 8 || clock == 9 {
             return Err(Errno::NotSupported.into());
         }
-        let now = self.host.now().nanos();
-        let until = if flags & UNTIL == 0 {
-            now.saturating_add(asked)
+        // (時刻を指す待ちも、今からの長さにする。続ける呼び出しは、始めに決めた時刻まで)
+        let length = if flags & UNTIL == 0 {
+            asked
         } else if clock == 0 || clock == 11 {
             let wall = since_1970(self.host.wall());
-            now.saturating_add(asked.saturating_sub(wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos)))
+            asked.saturating_sub(wall.seconds.saturating_mul(SECOND).saturating_add(wall.nanos))
         } else {
-            asked
+            asked.saturating_sub(self.host.now().nanos())
         };
-        self.host.sleep_until(Instant::from_nanos(until));
+        let now = self.host.now().nanos();
+        let until = self.deadline(Some(length.min(u64::MAX.saturating_sub(now)))).ok_or(state("待ち終える時刻"))?;
+        if !self.others {
+            self.host.sleep_until(until);
+        } else if self.host.now() < until {
+            return Err(Failure::Waits(Waits { case: Case::EndlessPoll, done: 0, until: Some(until), input: false }));
+        }
         Ok(0)
     }
 }
