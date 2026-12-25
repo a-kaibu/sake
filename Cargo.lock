@@ -879,12 +879,22 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-dwrite-core",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shape",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-dwrite-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-tablegen",
 ]
 
 [[package]]
