@@ -1,4 +1,4 @@
-//! msacm32.dll の中の駆動部の計算: PCM どうしの変換 ([`pcm`]) と、IMA と Microsoft の ADPCM の復号と圧縮 ([`adpcm`])。ゲストのメモリも
+//! msacm32.dll の中の駆動部の計算: PCM どうしの変換 ([`pcm`]) 、IMA と Microsoft の ADPCM の復号と圧縮 ([`adpcm`])、形式と流れの変換 ([`format`])。ゲストのメモリも
 //! スレッドもホストも持たない (`sake` に依らないので、文脈の型を書けない)。決まりは全て Windows の msacm32.dll の出力 (guest/acm*.golden)
 //! から求めた。
 
@@ -9,4 +9,5 @@
 extern crate flux_core;
 
 pub mod adpcm;
+pub mod format;
 pub mod pcm;

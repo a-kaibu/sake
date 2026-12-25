@@ -14,7 +14,7 @@ use crate::Oleaut32;
 use crate::work::{Called, Op, Errand, start};
 
 use super::elements::{Elements, Job};
-use super::layout::{Owned, copied, size};
+use sake_oleaut32_core::layout::{Owned, copied, size};
 use super::{Array, BOUND, E_INVALIDARG, E_OUTOFMEMORY, HEAD, HIDDEN, Stop, after, block, bounds_at, bytes_at, failed, free, put, release};
 
 /// 写す関数。
