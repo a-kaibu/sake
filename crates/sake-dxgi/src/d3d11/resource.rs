@@ -10,6 +10,7 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
+use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::{Id, Kind, put};
@@ -296,10 +297,71 @@ pub(super) fn get_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComOb
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number)) -> Result<Reply, End>)]
-pub(super) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
+pub(crate) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
     let id = ctx.dll().resource("ID3D11Resource::SetEvictionPriority", this.0)?.0;
     ctx.dll_mut().resource_mut(id)?.priority = priority.0;
     Ok(Reply::Return(0))
+}
+
+/// 使い方 `usage` と結び先の旗 `bind` の資源の使い道 (DXGI_USAGE)。
+///
+/// # 契約
+/// - 後: シェーダの入力・描く先・順番の無い見え方の旗の和に、DYNAMIC なら DXGI_CPU_ACCESS_DYNAMIC (1)、STAGING なら DXGI_CPU_ACCESS_SCRATCH (3) を足した値。他の結び先は現れない @test(sake::guests dxgiresource::the_default_host_matches_windows) @kani(d3d11_usage_flags)
+///
+/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
+#[flux_rs::spec(fn(Usage, u32) -> u32)]
+pub(super) const fn purpose(usage: Usage, bind: u32) -> u32 {
+    const INPUT: u32 = 0x10;
+    const OUTPUT: u32 = 0x20;
+    const UNORDERED: u32 = 0x400;
+    let access = match usage {
+        Usage::Default | Usage::Immutable => 0,
+        Usage::Dynamic => 1,
+        Usage::Staging => 3,
+    };
+    access
+        | if bind & BIND_SHADER != 0 { INPUT } else { 0 }
+        | if bind & BIND_TARGET != 0 { OUTPUT } else { 0 }
+        | if bind & BIND_UNORDERED != 0 { UNORDERED } else { 0 }
+}
+
+/// IDXGIResource::GetUsage。
+///
+/// # 契約
+/// - 拒む: 資源でないか、鎖の裏の面か、書けない出力先なら `End`
+/// - 後: 使い道の旗を書いて S_OK @test(sake::guests dxgiresource::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(crate) fn get_usage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDXGIResource::GetUsage";
+    let dxgi = ctx.dll();
+    let (id, resource) = dxgi.resource(API, this.0)?;
+    if matches!(dxgi.object(dxgi.parent(id)?)?.kind, Kind::SwapChain(_)) {
+        return Err(unsupported(API, DxgiCase::BufferUsage));
+    }
+    let usage = purpose(resource.usage, resource.bind);
+    put(ctx, API, out.get(), &usage.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IDXGIResource::GetEvictionPriority。
+///
+/// # 契約
+/// - 拒む: 資源でないか、書けない出力先なら `End`
+/// - 後: ID3D11Resource::GetEvictionPriority の答えを書いて S_OK @test(sake::guests dxgiresource::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(crate) fn write_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDXGIResource::GetEvictionPriority";
+    let priority = ctx.dll().resource(API, this.0)?.1.priority;
+    put(ctx, API, out.get(), &priority.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
 }
 
 /// ID3D11DeviceContext::SetResourceMinLOD。
