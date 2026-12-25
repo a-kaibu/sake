@@ -4,7 +4,7 @@ use super::{grid, steps};
 use crate::describe::plane;
 use crate::resource::Resource;
 use proptest::prelude::{ProptestConfig, prop_assert_eq, proptest};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 /// 段と枚のある面。
 fn made(mips: u32, array: u32) -> Resource<()> {

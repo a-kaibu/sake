@@ -1,5 +1,6 @@
 //! ole32 の関数と、その状態。
 
+use sake_ole32_core::security::Security;
 use sake_save::Save;
 
 pub(super) mod activate;
@@ -20,6 +21,7 @@ pub(super) mod taskbar;
 pub mod guidtext;
 mod needs;
 pub mod wmi;
+mod security;
 
 #[cfg(kani)]
 mod proofs;
@@ -54,6 +56,15 @@ pub struct Ole32 {
     /// 登録したクラスのオブジェクト。
     #[save(9, absent = classobj::Classes::default())]
     pub(in crate::win) classes: classobj::Classes,
+    /// CoInitializeSecurity の状態。
+    #[save(10, absent = Security::default())]
+    pub(in crate::win) security: Security,
+    /// CLSIDFromProgID がクラスを返したことがあるか (最初の一度と次からで最後のエラーが違う)。
+    #[save(11, absent = false)]
+    prog_id_found: bool,
+    /// CLSIDFromProgID がクラスを返さなかったことがあるか (同じく)。
+    #[save(12, absent = false)]
+    prog_id_missed: bool,
 }
 
 impl crate::win::Windows {
@@ -72,7 +83,9 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &coinit::APIS,
     &guidtext::APIS,
     &malloc::APIS,
+    &errinfo::APIS,
     &propvariant::APIS,
+    &security::APIS,
     &stream::APIS,
 ];
 

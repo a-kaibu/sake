@@ -5,7 +5,7 @@
 
 /* 初めの二つが測る DLL、後は guest/loaddx.c の一覧。 */
 static const char *const NAMES[] = {
-    "d3d10.dll", "d3d10_1.dll", "d2d1.dll", "dwrite.dll", "d3d8.dll", "d3dx9_35.dll", "d3dx9_43.dll", "ksproxy.ax", "ksuser.dll", "msdmo.dll", "olepro32.dll", "advapi32.dll",
+    "d3d10.dll", "d3d10_1.dll", "d2d1.dll", "dwrite.dll", "d3d8.dll", "ksproxy.ax", "ksuser.dll", "msdmo.dll", "olepro32.dll", "advapi32.dll",
     "avrt.dll", "combase.dll", "comctl32.dll", "d3d11.dll", "d3d9.dll", "ddraw.dll", "dinput.dll", "dinput8.dll", "dsound.dll", "dxgi.dll",
     "gdi32.dll", "gdiplus.dll", "hid.dll", "imm32.dll", "kernel.appcore.dll", "kernel32.dll", "mpr.dll", "msacm32.dll", "msvfw32.dll", "ole32.dll",
     "oleaut32.dll", "psapi.dll", "quartz.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "usp10.dll", "uxtheme.dll", "version.dll",
