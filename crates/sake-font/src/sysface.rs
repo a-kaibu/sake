@@ -5,6 +5,7 @@
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
 use sake_save::{Input, LoadError, Save, Writer, variant};
+use sake_save::shape::{Shape, Shapes};
 use super::bytecode::{Machine, Ppem, Program};
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
@@ -365,6 +366,10 @@ impl Save for FontFile {
             (2, input) => FontFile::parse(input.bytes()).ok_or(LoadError::Malformed),
             _ => Err(LoadError::Newer),
         }
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        Shape::kinds([(1, String::shape(shapes)), (2, <Rc<[u8]>>::shape(shapes))])
     }
 }
 

@@ -13,6 +13,7 @@ mod saves {
     use sake::host::{Clock, Output, Sound, StorageError};
     use sake::run::{CodePage, ExeName, MachineFont, Options, Outcome, Pause, Program, Reference, Slice, Speakers, Wait};
     use sake::session::{Advanced, Ended, Flow, Started, Unopened, Unsaved};
+    use sake_save::shape::Ledger;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{Guest, DSOUND, DSOUND_EXIT, DSOUND_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, X64FLS, X64FLS_GOLDEN, X64LOCKS, X64LOCKS_GOLDEN, X64PROC, X64PROC_GOLDEN};
     use sake_windows::Session;
@@ -314,12 +315,40 @@ mod saves {
         assert!(failed.is_empty(), "{}", failed.join("\n"));
     }
 
+    /// 保存する全ての型の、番号と並べ方の台帳 (docs/save.md の「型の台帳」)。
+    const LEDGER: &str = include_str!("data/saves/ledger.txt");
+
+    /// 今の型は、台帳の形の保存を全て読める。形を足したときは台帳にも足してある。合わないときは、今の形を `CARGO_TARGET_TMPDIR` の saves に置く。
+    #[test]
+    fn every_saved_type_keeps_its_numbers() {
+        let kept: Ledger = LEDGER.parse().unwrap_or_else(|error| panic!("台帳を読めない: {error}"));
+        let now = sake_windows::ledger();
+        assert_eq!(now.to_string().parse(), Ok(now.clone()));
+        let broken = now.cannot_read(&kept);
+        assert!(broken.is_empty(), "前の保存を開けなくなる。番号を戻すか、欄を retired に移すか、absent を付ける:\n{}", broken.join("\n"));
+        let added = kept.cannot_read(&now);
+        let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("saves");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join("ledger.txt"), now.to_string()).unwrap();
+        assert!(added.is_empty(), "台帳に無い形がある。{} を crates/sake/tests/data/saves/ に写す:\n{}", out.join("ledger.txt").display(), added.join("\n"));
+    }
+
+    /// 前のビルドの保存は、台帳の形をしている (このビルドの保存は、見本を作る所で確かめる)。手で書いた `Save` の形が書き方と食い違えば、ここで合わない。
+    #[test]
+    fn saves_have_the_shape_of_the_ledger() {
+        let ledger = sake_windows::ledger();
+        for sample in SAMPLES {
+            assert_eq!(ledger.fits("save", sample.saved), Ok(()), "{}", sample.name);
+        }
+    }
+
     /// このビルドの保存を見本と同じ所で作ると、続きを開ける。作った保存と続きの出力は、新しい見本の組にできるように
     /// `CARGO_TARGET_TMPDIR` の saves に置く。
     #[test]
     fn this_build_makes_samples() {
         let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("saves");
         std::fs::create_dir_all(&out).unwrap();
+        let ledger = sake_windows::ledger();
         for name in GUESTS.iter().copied() {
             let guest = guest(name);
             // 半分の所の iconmade はカーソルを読み戻している。三分の一の所では、作ったアイコンが生きている。
@@ -338,6 +367,7 @@ mod saves {
             let rest = guest.golden.unwrap().strip_prefix(session.host().stdout()).unwrap_or_else(|| panic!("{name}: 保存するまでの出力が違う"));
             assert!(!rest.is_empty(), "{name}: 続きの出力が無い");
             assert_eq!(goes_on(name, &saved, rest), Ok(()));
+            assert_eq!(ledger.fits("save", &saved), Ok(()), "{name}");
             std::fs::write(out.join(format!("{name}.save")), &saved).unwrap();
             std::fs::write(out.join(format!("{name}.out")), rest).unwrap();
         }
