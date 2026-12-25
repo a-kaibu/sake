@@ -1,6 +1,6 @@
 //! ホストへ渡した出力のうち、渡した後も続いているもの。保存を開いたホストは前の出力を受け取っていないので、続きに要るものをもう一度渡す。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Instant;
 use sake_save::Save;

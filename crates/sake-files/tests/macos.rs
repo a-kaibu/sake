@@ -6,7 +6,7 @@
 
 #[cfg(test)]
 mod macos {
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
     use std::fmt::Write as _;
 
     use proptest::prelude::*;

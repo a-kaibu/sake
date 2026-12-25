@@ -7,7 +7,7 @@
 //! 値だけで分かれる。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 塊の位置と大きさの刻み。
 const GRAIN: u32 = 4;

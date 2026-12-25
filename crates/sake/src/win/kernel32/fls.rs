@@ -14,7 +14,7 @@
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::win::leaf::Loans;

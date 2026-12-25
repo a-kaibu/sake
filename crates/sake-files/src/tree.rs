@@ -1,7 +1,7 @@
 //! ディレクトリの木: 名前をたどる、つなぐ、外す、使われなくなったものを放す。
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 mod names;
 mod programs;
@@ -59,7 +59,7 @@ pub(crate) enum Body {
     /// 普通のファイル。
     File,
     /// ディレクトリ。
-    Directory(Directory),
+    Directory(Box<Directory>),
     /// シンボリックリンクと、その指す名前。
     Link(Box<[u8]>),
     /// 指す先が、動いているプロセスで決まるリンク。
@@ -171,7 +171,7 @@ impl Tree {
 
     /// 空の根のディレクトリだけの木。
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
-        let body = Body::Directory(Directory::new(Tree::ROOT));
+        let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false };
         Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, programs: BTreeMap::new() }
     }
@@ -424,7 +424,7 @@ impl Tree {
             NewBody::Cmdline(process) => Body::Cmdline(process),
             NewBody::Directory => {
                 self.hold(at);
-                Body::Directory(Directory::new(at))
+                Body::Directory(Box::new(Directory::new(at)))
             }
         };
         self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, origin: Origin::User, unnoted: false });

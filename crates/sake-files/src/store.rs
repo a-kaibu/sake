@@ -1,6 +1,6 @@
 //! ファイルの内容の置き場所。ブラウザやホストのファイルが持てるように、口だけを決める。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_num::len64;
 

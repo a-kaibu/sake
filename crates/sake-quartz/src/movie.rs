@@ -4,7 +4,7 @@
 //! 互換層の状態の誤りになる。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_mpeg1::Frame;
 

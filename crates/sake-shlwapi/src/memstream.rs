@@ -100,10 +100,10 @@ pub(super) struct MemStreams {
     streams: Counted<u32>,
     /// 流れの番地から、位置へ。
     #[save(2)]
-    positions: std::collections::BTreeMap<u32, u32>,
+    positions: sake_ordered::BTreeMap<u32, u32>,
     /// 中身の番号から、中身へ。
     #[save(3)]
-    data: std::collections::BTreeMap<u32, Data>,
+    data: sake_ordered::BTreeMap<u32, Data>,
     /// 次の中身の番号。
     #[save(4)]
     next: u32,

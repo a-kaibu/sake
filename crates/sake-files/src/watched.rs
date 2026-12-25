@@ -6,7 +6,7 @@
 //!
 //! 内容を変える道は置き場所の口 ([`Store`]) だけなので、置き場所を [`Kept`] で包み、どの操作の変更も漏らさない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::ops::Range;
 
 use sake_num::len64;

@@ -592,6 +592,7 @@ dependencies = [
  "sake-meter",
  "sake-num",
  "sake-ole32-core",
+ "sake-ordered",
  "sake-pe",
  "sake-raster",
  "sake-runner",
@@ -625,6 +626,7 @@ dependencies = [
  "sake",
  "sake-advapi32-core",
  "sake-cpu",
+ "sake-ordered",
  "sake-save",
  "sha1",
  "sha2",
@@ -724,6 +726,7 @@ dependencies = [
  "sake-comctl32-core",
  "sake-gdi32",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-user32",
@@ -927,6 +930,7 @@ dependencies = [
  "sake",
  "sake-dsound-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-winmm",
 ]
@@ -1009,6 +1013,7 @@ dependencies = [
  "proptest",
  "sake-guestmem",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -1044,6 +1049,7 @@ dependencies = [
  "sake-font",
  "sake-gdi32-core",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
@@ -1176,6 +1182,7 @@ dependencies = [
  "sake-host-fake",
  "sake-meter",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -1199,6 +1206,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-ordered",
  "sake-save",
  "sake-user32",
 ]
@@ -1335,6 +1343,7 @@ dependencies = [
  "sake-float",
  "sake-gdi32",
  "sake-media-core",
+ "sake-ordered",
  "sake-save",
  "sake-xaudio2-core",
 ]
@@ -1394,6 +1403,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-msacm32-core",
+ "sake-ordered",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
@@ -1433,6 +1443,7 @@ dependencies = [
  "sake-mac",
  "sake-meter",
  "sake-num",
+ "sake-ordered",
  "sake-ssa",
  "sake-testkit",
  "sake-wasm",
@@ -1515,6 +1526,7 @@ dependencies = [
  "sake-crt",
  "sake-mem",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-win64",
 ]
@@ -1558,6 +1570,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-mpeg1",
+ "sake-ordered",
  "sake-quartz-core",
  "sake-save",
  "sake-user32",
@@ -1628,6 +1641,7 @@ dependencies = [
  "sake-net-core",
  "sake-num",
  "sake-ole32-core",
+ "sake-ordered",
  "sake-save",
  "sake-shell32-core",
  "sake-testkit",
@@ -1670,6 +1684,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-ordered",
  "sake-save",
  "sake-shlwapi-core",
  "sake-tablegen",
@@ -1757,6 +1772,7 @@ dependencies = [
  "sake-guestmem",
  "sake-mpeg1",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
@@ -1769,6 +1785,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
 ]
@@ -1838,6 +1855,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
  "sake-save",
 ]
 
@@ -1851,6 +1869,7 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-ordered",
  "sake-save",
  "sake-testkit",
  "sake-x64",
@@ -1879,6 +1898,7 @@ dependencies = [
  "sake-msacm32",
  "sake-oleaut32",
  "sake-opengl32",
+ "sake-ordered",
  "sake-quartz",
  "sake-save",
  "sake-services",
@@ -1924,6 +1944,7 @@ dependencies = [
  "sake",
  "sake-mpeg1",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
@@ -1950,6 +1971,7 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-ordered",
  "sake-save",
 ]
 
@@ -1960,6 +1982,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
 ]

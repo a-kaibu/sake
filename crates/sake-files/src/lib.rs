@@ -57,7 +57,7 @@ pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Device, Kind, Shown, Stat};
 pub use crate::watched::Watched;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::processes::Own;
 use crate::store::Store;

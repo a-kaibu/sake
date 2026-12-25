@@ -4,7 +4,7 @@
 //! (`shared`) のどちらかに書く。user32 と gdi32 の状態は、葉の DLL も一緒に借りるので、別に持つ ([`Desk`])。
 
 use core::any::Any;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ProcessId;
 
@@ -59,7 +59,8 @@ macro_rules! leaves {
         #[derive(Debug, Default, Save)]
         struct Parts {
             #[save(1)]
-            own: BTreeMap<ProcessId, Own>,
+            // `Own` は全ての DLL の状態を持つので大きい。
+            own: BTreeMap<ProcessId, Box<Own>>,
             #[save(2)]
             shared: Shared,
         }

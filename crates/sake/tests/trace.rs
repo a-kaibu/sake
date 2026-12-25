@@ -490,7 +490,7 @@ fn sources(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>)
 fn the_build_identity_names_the_sources_it_was_built_from() {
     use sha2::{Digest, Sha256};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
-    let listed: std::collections::BTreeSet<&str> = sake_windows::trace::BUILD_FILES.lines().collect();
+    let listed: sake_ordered::BTreeSet<&str> = sake_windows::trace::BUILD_FILES.lines().collect();
     let mut wanted = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned(), "guest/cp932.golden".to_owned()];
     sources(&root, &root.join("guest/crt"), &mut wanted).unwrap();
     for entry in std::fs::read_dir(root.join("crates")).unwrap() {

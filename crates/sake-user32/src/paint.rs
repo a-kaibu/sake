@@ -8,7 +8,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
 use super::msg::Dispatcher;

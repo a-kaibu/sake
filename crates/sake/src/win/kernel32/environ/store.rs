@@ -4,7 +4,7 @@
 //! (guest/envset.golden)。既定の ANSI コードページのバイトと往復する変数はそのバイトで持ち、往復しない変数
 //! (SetEnvironmentVariableW が入れた字) は UTF-16 と ANSI の写しの両方を持つ。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 
@@ -234,7 +234,7 @@ mod tests {
         #[test]
         fn set_keeps_one_variable_per_folded_name(steps in prop::collection::vec(("[a-cA-C\u{e9}\u{c9}\u{3042}]{1,2}", prop::option::of("[x\u{3042}]{0,2}")), 0..12)) {
             let mut environment = Environment::default();
-            let mut model = std::collections::BTreeMap::new();
+            let mut model = sake_ordered::BTreeMap::new();
             for (name, value) in steps {
                 let units: Vec<u16> = name.encode_utf16().collect();
                 let text = Text::from_units(units.clone(), CodePage::Western).unwrap();
