@@ -52,6 +52,10 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 #define DM_GETDEFID 0x0400u
 #define WM_GETFONT 0x0031u
 #define WM_COMMAND 0x0111u
+#define WM_CLOSE 0x0010u
+
+typedef BOOL(WINAPI *ENUMPROC)(HWND, LPARAM);
+IMPORT BOOL WINAPI EnumThreadWindows(DWORD thread, ENUMPROC proc, LPARAM lparam);
 
 static UINT command;
 
@@ -131,35 +135,61 @@ static void describe(HWND box) {
     }
 }
 
-static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
-    HWND box = GetActiveWindow();
+static HWND found;
+static int ticks;
+
+static BOOL WINAPI look(HWND hwnd, LPARAM unused) {
     char name[64];
+    (void)unused;
+    GetClassNameA(hwnd, name, sizeof name);
+    if (name[0] == '#') {
+        found = hwnd;
+    }
+    return 1;
+}
+
+/* 箱を見つけたら書いて command を送る。閉じなければ WM_CLOSE を送り、それでも閉じなければ終わる。 */
+static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
+    (void)hwnd;
     (void)msg;
+    (void)id;
     (void)time;
-    if (box == NULL) {
+    found = NULL;
+    EnumThreadWindows(GetCurrentThreadId(), look, 0);
+    if (++ticks > 20) {
+        put("no box or stuck\r\n");
+        ExitProcess(1);
+    }
+    if (found == NULL) {
         return;
     }
-    GetClassNameA(box, name, sizeof name);
-    if (name[0] != '#') {
-        return;
+    if (command != 0) {
+        UpdateWindow(found);
+        number("front=", GetActiveWindow() == found);
+        put("\r\n");
+        describe(found);
+        PostMessageA(found, WM_COMMAND, command, 0);
+        command = 0;
+    } else {
+        put("still open\r\n");
+        PostMessageA(found, WM_CLOSE, 0, 0);
     }
-    KillTimer(hwnd, id);
-    UpdateWindow(box);
-    describe(box);
-    PostMessageA(box, WM_COMMAND, command, 0);
 }
 
 static void show(const char *name, HWND owner, LPCSTR text, LPCSTR caption, UINT type, UINT answer) {
     int got;
+    UINT timer;
     put(name);
     put(":\r\n");
     command = answer;
-    SetTimer(NULL, 0, 500, tick);
+    ticks = 0;
+    timer = SetTimer(NULL, 0, 500, tick);
     SetLastError(1234);
     got = MessageBoxA(owner, text, caption, type);
     number("got=", got);
     number(" error=", (long)GetLastError());
     put("\r\n");
+    KillTimer(NULL, timer);
 }
 
 void entry(void) {
@@ -168,18 +198,21 @@ void entry(void) {
     number("screen=", GetSystemMetrics(0));
     number(",", GetSystemMetrics(1));
     put("\r\n");
-    show("short", NULL, "a", "T", 0, 1);
-    show("skifree", NULL, "        5 <-- that's you!\n      -52", "High Scores", 0, 1);
-    show("empty", NULL, "", "", 0, 1);
-    show("null_caption", NULL, "text", NULL, 0, 1);
-    show("lines", NULL, "one\ntwo\nthree\nfour", "Lines", 0, 1);
+    show("short", NULL, "a", "T", 0, 2);
+    show("skifree", NULL, "        5 <-- that's you!\n      -52", "High Scores", 0, 2);
+    show("empty", NULL, "", "", 0, 2);
+    show("null_caption", NULL, "text", NULL, 0, 2);
+    show("lines", NULL, "one\ntwo\nthree\nfour", "Lines", 0, 2);
     show("long", NULL,
          "The quick brown fox jumps over the lazy dog and keeps running until the line is far too long for one box, "
          "so it wraps to another line and then perhaps to one more after that.",
-         "Long", 0, 1);
-    show("word", NULL, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz", "Word", 0, 1);
-    show("caption", NULL, "a", "A much longer caption than the text in the box has, far longer indeed", 0, 1);
-    show("tab", NULL, "a\tb\nabc\td", "Tab", 0, 1);
+         "Long", 0, 2);
+    show("word", NULL, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz", "Word", 0, 2);
+    show("caption", NULL, "a", "A much longer caption than the text in the box has, far longer indeed", 0, 2);
+    show("tab", NULL, "a\tb\nabc\td", "Tab", 0, 2);
+    show("ok_idok", NULL, "a", "T", 0, 1);
+    show("okcancel_cancel", NULL, "Choose", "Two", 1, 1);
+    show("yesno_cancel", NULL, "Choose", "Two", 4, 2);
     show("okcancel", NULL, "Choose", "Two", 1, 2);
     show("yesno", NULL, "Choose", "Two", 4, 7);
     show("yesnocancel", NULL, "Choose", "Three", 3, 6);
