@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 use sake::run::{Drives, Options, Outcome, Program, Reference, run_program};
@@ -227,6 +227,15 @@ impl FakeHost {
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
         self.files.insert(spelled_path(path).folded().into_path(), contents.to_vec());
+    }
+
+    /// 記憶域の中身が同じで、他は新しい、`behavior` の振る舞いのホスト (別の機械へ記憶域だけを移した形)。
+    ///
+    /// # 契約
+    /// - 後: 記憶域は `self` と同じで、開いたファイル・要求・出力・入力は無く、時刻は 0 @test(sake::saves a_program_goes_on_in_another_host)
+    #[must_use]
+    pub fn moved(&self, behavior: Behavior) -> FakeHost {
+        FakeHost { files: self.files.clone(), directories: self.directories.clone(), spelled: self.spelled.clone(), ..FakeHost::new(behavior) }
     }
 
     /// 道筋 `path` の各々の段の綴りを、まだ覚えていなければ覚える。
@@ -712,6 +721,16 @@ impl Input for FakeHost {
     /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
         self.inputs.next_due()
+    }
+}
+
+impl Resume for FakeHost {
+    /// # 契約
+    /// - 後: 時計は `at` を指し、識別は `after` より大きい @test(sake::saves a_program_goes_on_in_another_host)
+    /// - 変える: self
+    fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
+        self.now = at;
+        self.runs.after(after)
     }
 }
 

@@ -285,7 +285,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         }
         let called = if let End::Unsupported(Unsupported::Import { module, symbol }) = end { Some((module.as_str(), symbol.as_str())) } else { None };
         let counts = self.executor.counts();
-        let (steps, peak) = (self.steps, self.backings.peak_bytes());
+        let (steps, peak) = (self.state.steps, self.backings.peak_bytes());
         let Some(meter) = self.executor.meter() else { return };
         for (module, symbol) in win.missing_imports() {
             meter.missing(&module, &symbol, called == Some((module.as_str(), symbol.as_str())));

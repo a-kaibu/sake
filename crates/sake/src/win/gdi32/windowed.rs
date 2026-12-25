@@ -447,6 +447,23 @@ impl WindowSurfaces {
         }
     }
 
+    /// 画素のある全てのウィンドウの面を、もう一度ホストへ見せる。
+    ///
+    /// # 契約
+    /// - 後: 画素のある面を、番号の順にホストへの出力に足した。描いた印は変えない (まだ見せていない面は、見せるはずだった時にも見せる) @test(sake::saves the_screen_and_the_sounds_come_back)
+    /// - 変える: self.windows, env
+    pub(in crate::win) fn present_all(&mut self, env: &mut Env<'_>) {
+        let windows: Vec<Hwnd> = self.windows.keys().copied().collect();
+        for hwnd in windows {
+            let unshown = self.windows.get(&hwnd).is_some_and(|window| window.drawn);
+            self.redraw_same(hwnd);
+            self.present(env, hwnd);
+            if let Some(window) = self.windows.get_mut(&hwnd) {
+                window.drawn = unshown;
+            }
+        }
+    }
+
     /// 他の DLL の面 (DirectDraw の主面と DXGI の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
     ///
     /// # 契約

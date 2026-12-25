@@ -224,7 +224,29 @@ pub struct Files {
     locks: Vec<Lock>,
 }
 
+/// 開いているファイルの、保存を開いたホストで開き直すのに要るもの。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Held {
+    /// 保存した側のホストの識別。
+    #[save(1)]
+    pub token: u64,
+    /// 道筋。
+    #[save(2)]
+    pub path: FoldedPath,
+    /// 読むか。
+    #[save(3)]
+    pub read: bool,
+    /// 書くか。
+    #[save(4)]
+    pub write: bool,
+}
+
 impl Files {
+    /// ホストで開いている全てのファイル (ハンドルを閉じた後で、未完了の要求を待つものも)。
+    pub fn all_held(&self) -> impl Iterator<Item = Held> {
+        self.open.values().map(|file| Held { token: file.token.0, path: file.path.clone(), read: file.read, write: file.write })
+    }
+
     /// 名前の時刻と番号の表。
     ///
     /// # 契約

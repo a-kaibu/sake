@@ -16,7 +16,7 @@ mod native_host {
     use super::storage::creates;
     use sake_host_native::{NativeHost, millis};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Ready, Namespace, Relocate, Transfers, StorageError};
+    use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Ready, Namespace, Relocate, Resume, Transfers, StorageError};
     use sake::text::Wtf8;
 
     /// 試験ごとの空のディレクトリ (落とすと消える)。中に `Data.TXT` (4 バイト) と `sub/` を置く。
@@ -315,5 +315,20 @@ mod native_host {
         assert_eq!(host.now().nanos(), 10_000_000_000);
         assert_eq!(host.wall().utc, sake::host::WallClock::FIXED.utc + 100_000_000);
         assert_eq!(host.wall().bias, -540);
+    }
+
+    /// 保存を開いたホストの時計は、実時間でも仮想でも保存した時刻から進み、実行の識別は保存した側より後になる。
+    #[test]
+    fn a_resumed_clock_goes_on_from_the_saved_time() {
+        let dir = fresh();
+        let (after, at) = (kome::InstanceId::new(4), kome::Instant::from_nanos(3_600_000_000_000));
+        let mut real = NativeHost::new(dir.path().to_path_buf());
+        assert_eq!(real.resume(after, at), kome::InstanceId::new(5));
+        let now = real.now();
+        assert!(now >= at && now.nanos() - at.nanos() < 600_000_000_000, "{now:?}");
+        assert!(real.now() >= now);
+        let mut simulated = NativeHost::new(dir.path().to_path_buf()).with_virtual_clock();
+        assert_eq!(simulated.resume(after, at), kome::InstanceId::new(5));
+        assert_eq!(simulated.now(), at);
     }
 }

@@ -7,7 +7,8 @@ use sake_save::Save;
 use kome::Instant;
 
 /// HTML の部品の識別 (部品のウィンドウのハンドル)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct PageView(pub u32);
 
 /// 部品の場所。
