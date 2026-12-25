@@ -437,7 +437,8 @@ fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32>
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-pub(in crate::win) fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
+#[must_use]
+pub fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
     size_in(ctx, Which::Process, start)
 }
 
@@ -766,25 +767,33 @@ fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (HeapHandle, Fla
     if longest == 0 { Err(unsupported(API, Kernel32Case::HeapWithoutFreeSpace)) } else { Ok(Reply::Return(longest)) }
 }
 
-/// プロセスのヒープの使っているブロック `start` を、呼び出しの文脈なしに解放する (スレッドの終わりの後始末)。
-///
-/// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: kernel32
-///
-/// 篩型で絞らない: 番地はどの値でも (ブロックでなければ何もしない)
-#[flux_rs::spec(fn(&mut Kernel32, u32) -> bool)]
-pub(in crate::win) fn free_process_block(kernel32: &mut Kernel32, start: u32) -> bool {
-    kernel32.heaps.process.free(start)
+impl crate::win::Windows {
+    /// プロセスのヒープの使っているブロック `start` を、呼び出しの文脈なしに解放する (スレッドの終わりの後始末)。
+    ///
+    /// # 契約
+    /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+    /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
+    /// - 変える: self
+    pub fn free_process_block(&mut self, start: u32) -> bool {
+        self.own.kernel32.heaps.process.free(start)
+    }
 }
 
 #[cfg(kani)]
 mod proofs;
 
-/// 試験のための、使っているブロック一つ (先頭 `start`、`size` バイト) だけのプロセスのヒープ。
 #[cfg(test)]
-pub(in crate::win) fn one_process_block(kernel32: &mut Kernel32, start: u32, size: u32) {
-    let size = Requested(size);
-    kernel32.heaps.process.used.insert(start, Block { size, capacity: Capacity::of(size, Word::Narrow).unwrap() });
+mod tests {
+    use super::{Block, Capacity, Heaps, Requested};
+    use crate::win::word::Word;
+
+    /// 解放するのは使っているブロックの先頭だけで、二度目は断り、他のブロックは残る。
+    #[test]
+    fn only_a_used_block_is_freed() {
+        let mut heaps = Heaps::default();
+        let size = Requested(16);
+        let block = Block { size, capacity: Capacity::of(size, Word::Narrow).unwrap() };
+        heaps.process.used.extend([(0x1000, block), (0x3000, block)]);
+        assert_eq!([0x1000, 0x2000, 0x1000, 0x3000].map(|start| heaps.process.free(start)), [true, false, false, true]);
+    }
 }

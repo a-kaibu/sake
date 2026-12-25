@@ -128,7 +128,7 @@ fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Kind, WinError>, End>)]
-pub(in crate::win) fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Kind, WinError>, End> {
+pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Kind, WinError>, End> {
     match look(ctx, api, name, Chars::Ansi)? {
         Looked::There(seen) => Ok(Ok(seen.kind)),
         Looked::Fail(error) => Ok(Err(error)),
@@ -138,7 +138,7 @@ pub(in crate::win) fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static s
 
 /// 名前の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Kind {
+pub enum Kind {
     /// ファイル。
     File,
     /// ディレクトリ。

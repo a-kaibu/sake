@@ -9,6 +9,8 @@ use sake::win::ctx::DllState as _;
 use sake::win::leaf::{Reads, enter};
 use sake::win::state;
 
+use crate::shell32::Shell32;
+
 /// 読み込み中のファイルの版の情報の問い合わせ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct VersionRead {
@@ -25,7 +27,7 @@ pub struct Version {
     reads: std::collections::BTreeMap<kome::IoId, VersionRead>,
 }
 
-sake::win::leaf::leaf!(Version, Version, reads READS);
+sake::win::leaf::leaf!(Version, Version, beside Shell32, reads READS);
 
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {

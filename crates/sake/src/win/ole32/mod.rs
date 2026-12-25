@@ -5,7 +5,7 @@ pub mod cases;
 pub(super) mod clsid;
 pub mod coinit;
 pub mod com;
-pub(in crate::win) mod malloc;
+pub mod malloc;
 mod propvariant;
 pub mod shared;
 pub mod flow;

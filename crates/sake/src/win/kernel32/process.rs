@@ -172,7 +172,8 @@ impl Windows {
     /// - 後: 起動したときの実行ファイルのパス @test(sake::guests cmdargv::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: パスはどの長さでも (写すだけ)
-    pub(in crate::win) fn exe_path_wide(&self) -> Vec<u16> {
+    #[must_use]
+    pub fn exe_path_wide(&self) -> Vec<u16> {
         self.own.kernel32.process_text.exe_path.encode_utf16().collect()
     }
 

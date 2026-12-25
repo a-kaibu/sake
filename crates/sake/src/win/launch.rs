@@ -290,7 +290,7 @@ impl Windows {
                 let thread_handle = self.core.handles.insert(Object::ChildThread(thread)).ok_or(End::Limit(kome::Resource::HostMemory))?;
                 super::kernel32::child::write_information(parent, env, information, [process_handle.0, thread_handle.0, pid, thread_id])?;
             }
-            super::kernel32::child::Answer::Shell(info) => super::shell32::execute::write_answer(parent, env, info, super::shell32::execute::Answer::Started(process_handle.0))?,
+            super::kernel32::child::Answer::Shell(info) => super::kernel32::child::shell::write_answer(parent, env, info, super::kernel32::child::shell::Answer::Started(process_handle.0))?,
         }
         Ok(super::Answered { value: TRUE, error: WinError::SUCCESS })
     }

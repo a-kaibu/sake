@@ -421,7 +421,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストの値を写すだけ)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
-    pub(super) fn keep_guest_error(&self, env: &mut Env<'_>, thread: ThreadId, number: u32) -> Result<(), End> {
+    pub fn keep_guest_error(&self, env: &mut Env<'_>, thread: ThreadId, number: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::write_u32(self.core.process, env, last_error_at(teb), number).or_fault()?
             .map_err(|_| state("スレッド環境へ書けない"))

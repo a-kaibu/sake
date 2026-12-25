@@ -483,7 +483,7 @@ pub(super) const fn accept_files_style(old: u32, accept: bool) -> u32 {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ウィンドウを探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, bool) -> Result<Option<Reply>, End>)]
-pub(in crate::win) fn accept_files(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, accept: bool) -> Result<Option<Reply>, End> {
+pub fn accept_files(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, accept: bool) -> Result<Option<Reply>, End> {
     let at = ctx.at();
     let Some(old) = ctx.dll().window(hwnd).map(|window| window.ex_style) else {
         return Ok(None);

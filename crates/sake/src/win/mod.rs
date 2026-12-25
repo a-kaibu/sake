@@ -10,7 +10,7 @@ pub mod args;
 pub mod cases;
 mod dlls;
 pub mod callback;
-mod calls;
+pub mod calls;
 mod crt;
 pub mod ctx;
 mod opengl32;
@@ -34,12 +34,9 @@ pub mod float;
 mod gates;
 pub use sake_raster::drawing;
 pub use sake_raster::pixels;
-mod ws2_32;
-pub mod shell32;
 mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
-pub mod advapi32;
 pub mod kernel32;
 pub mod handles;
 mod modules;
@@ -198,13 +195,15 @@ pub struct Windows {
 /// プロセスの核: どの DLL にも属さない、スレッド・ハンドル・記録・モジュール・イメージの状態。
 #[derive(Debug)]
 pub struct Core {
-    pub(in crate::win) process: ProcessId,
+    /// kome のプロセス。
+    pub process: ProcessId,
     /// ゲストに見せるプロセス ID (GetCurrentProcessId)。最初のスレッドの ID はこの 4 後。
     pub pid: u32,
     /// 起こしたプロセスのプロセス ID。
     pub(in crate::win) parent_pid: u32,
     pub(in crate::win) gates: Vec<GateTarget>,
-    pub(in crate::win) handles: Handles,
+    /// ハンドルの表。
+    pub handles: Handles,
     /// 開いたファイルと、その読み書き。
     pub files: Files,
     /// FILE_FLAG_OVERLAPPED で開いたファイル。
@@ -226,7 +225,7 @@ pub struct Core {
     pub(in crate::win) exit: Option<u32>,
     pub(in crate::win) exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
-    pub(in crate::win) image_base: u32,
+    pub image_base: u32,
     /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
     pub(in crate::win) image_size: u32,
     /// 実行ファイルの求める Windows の版 (枠の太さなどを決める。[`user32::frame::FrameEra`])。
@@ -251,7 +250,7 @@ pub struct Core {
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
-    pub(in crate::win) start: Rights,
+    pub start: Rights,
     /// このプロセスが字の並びを測ったか。
     pub(in crate::win) texts: gdi32::text::extent::Measured,
     /// した、DLL を読み込む動作。
@@ -262,9 +261,9 @@ pub struct Core {
 
 /// プロセスが起こされ方で持つ権利。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::win) struct Rights {
+pub struct Rights {
     /// 管理者に上げて起こしたプロセスか (ShellExecuteExA の動詞 runas、UAC の確認は「はい」とする)。
-    pub(in crate::win) elevated: bool,
+    pub elevated: bool,
 }
 
 /// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。

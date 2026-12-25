@@ -143,6 +143,9 @@ pub enum Aggregation {
 /// 裏のスレッドの一回分。自分のスレッドでなければ `None`。
 type Serve = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Result<Option<Reply>, End>;
 
+/// 終わったスレッドの物を返す。
+type ThreadEnded = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Result<(), End>;
+
 /// [`super::Pending::Leaf`] で止めたスレッドの続き。
 #[derive(Clone, Copy, Debug)]
 pub struct Waits {
@@ -202,6 +205,8 @@ pub struct Hooks {
     pub apartments_ended: Option<fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At) -> Result<(), End>>,
     /// 音の裏のスレッドが、始まるか待ちが解けた ([`Windows::wave_service_gate`] から始めたスレッド)。
     pub serve: Option<Serve>,
+    /// 動いているプロセスのスレッドが終わった。
+    pub thread_ended: Option<ThreadEnded>,
     /// 実行かプロセスが終わるので、ホストの資源を返す。
     pub release_host: Option<fn(&mut Loans<'_>, ProcessId, &mut Env<'_>)>,
     /// 止めたスレッドの続き。
@@ -212,7 +217,7 @@ pub struct Hooks {
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, release_host: None, waits: None, departing: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, release_host: None, waits: None, departing: None };
 }
 
 /// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。

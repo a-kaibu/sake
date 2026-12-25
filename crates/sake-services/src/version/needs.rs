@@ -41,7 +41,6 @@ pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {
 /// - 後: 文書と利用者のデータの組を尋ねたことになる @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Version>))]
-pub(super) const fn names_compared(ctx: &mut Ctx<'_, '_, Version>) {
-    let (win, _) = ctx.whole();
-    win.version_names_compared();
+pub(super) fn names_compared(ctx: &mut Ctx<'_, '_, Version>) {
+    ctx.beside().dll_mut().lookups.names_compared();
 }

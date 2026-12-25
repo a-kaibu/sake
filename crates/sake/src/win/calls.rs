@@ -463,7 +463,9 @@ impl Windows {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.core.process, queue.wake)?;
             }
-            super::ws2_32::address::thread_exited(&mut self.own.ws2_32, &mut self.own.kernel32, thread);
+            for ended in self.core.leaves.hooks().filter_map(|hooks| hooks.thread_ended) {
+                ended(loans, (&mut *self, &mut *env), thread)?;
+            }
             self.release(env, entry.stack)?;
             self.release_system_page(env, entry.teb)?;
             if let Some((block, _)) = entry.tls {

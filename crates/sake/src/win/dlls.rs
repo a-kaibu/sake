@@ -112,22 +112,22 @@ dlls! {
         Oleaut32 = "oleaut32", oleaut32: oleaut32::Oleaut32;
         /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
         Opengl32 = "opengl32", opengl32: opengl32::Opengl32;
-        /// 特別なフォルダ。
-        Shell32 = "shell32", shell32: shell32::Shell32;
         /// 音・時計・ジョイスティック・MCI。
         Winmm = "winmm", winmm: winmm::Winmm;
-        /// Windows ソケット。
-        Ws2_32 = "ws2_32", ws2_32: ws2_32::Ws2_32;
     }
     shared {
-        /// レジストリ。
-        Advapi32 = "advapi32", advapi32: advapi32::Advapi32;
         /// GDI。
         Gdi32 = "gdi32", gdi32: gdi32::Gdi;
         /// ウィンドウ・メッセージ・入力・資源。
         User32 = "user32", user32: user32::User;
     }
     leaf {
+        /// 特別なフォルダ。
+        Shell32 = "shell32";
+        /// Windows ソケット。
+        Ws2_32 = "ws2_32";
+        /// レジストリ。
+        Advapi32 = "advapi32";
         /// アプリのモデル (kernel.appcore)。
         Appcore = "kernel.appcore";
         /// 時間を守る仕事のスレッドの優先度。
