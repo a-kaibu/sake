@@ -82,6 +82,12 @@ about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの�
 golden = true
 
 [[guest]]
+name = "d3d7level"
+about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "ddattach"
 about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
 golden = true
@@ -960,6 +966,11 @@ golden = true
 [[guest]]
 name = "environ"
 about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
+golden = true
+
+[[guest]]
+name = "crtscanf"
+about = "C のランタイムの sscanf のゲスト (`guest/crtscanf.c`)。"
 golden = true
 
 [[guest]]
@@ -6790,6 +6801,11 @@ golden = true
 [[guest]]
 name = "d2dswitch"
 about = "Direct2D の文脈の描く先の付け替えと、面に描いた画素のゲスト (`guest/d2dswitch.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dstraight"
+about = "DXGI の面へ直に描く Direct2D の描画先と文脈の作り方のゲスト (`guest/d2dstraight.c`)。"
 golden = true
 
 [[guest]]

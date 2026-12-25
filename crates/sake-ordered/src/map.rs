@@ -8,7 +8,7 @@ use core::iter;
 use core::mem;
 use core::ops::{Bound, RangeBounds};
 
-use crate::capacity;
+use crate::{FIRST_ROWS, capacity};
 use crate::iter::{IntoIter, Iter, IterMut, Rows, parts};
 
 /// 鍵の順に並ぶ対応表。
@@ -273,6 +273,10 @@ impl<K: Ord, V> BTreeMap<K, V> {
     /// - 変える: self
     fn room(&mut self, place: Place) -> Place {
         let rows = self.chunk_mut(place.chunk);
+        // 始めの確保は一度にまとめる (4・8 と伸ばすと、行が少ない表でも確保が重なる。標準の B 木の葉は 11 行分を一度に確保する)。
+        if rows.capacity() == 0 {
+            rows.reserve_exact(FIRST_ROWS.min(capacity::<(K, V)>()));
+        }
         let full = rows.len();
         if full < capacity::<(K, V)>() {
             return place;

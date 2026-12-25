@@ -83,8 +83,8 @@ pub(super) fn check_feature_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, feature,
     if feature.0 == FORMAT_SUPPORT || feature.0 == FORMAT_SUPPORT2 {
         let format: u32 = abi::read_value(ctx.process(), ctx.env(), data).or_unsupported(API, D3d11Case::BadPointer)?;
         let support = match (feature.0, format) {
-            (FORMAT_SUPPORT, _) => super::formats::of(API, format)?.0,
-            (_, super::formats::RGBA8_UNORM) => RGBA8_SUPPORT2,
+            (FORMAT_SUPPORT, _) => super::formats::of(API, format)?,
+            (_, sake_d3d11_core::formats::RGBA8_UNORM) => RGBA8_SUPPORT2,
             _ => return Err(unsupported(API, D3d11Case::FeatureFormat)),
         };
         words = vec![format, support];

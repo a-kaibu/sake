@@ -29,6 +29,9 @@ const CHUNK_BYTES: usize = 1024;
 /// 区切りの行の数の下限 (一行が大きい表)。
 const FEWEST_ROWS: usize = 8;
 
+/// 空の区切りに初めに確保する行の数。標準の B 木の葉と同じ。
+const FIRST_ROWS: usize = 11;
+
 /// 一つの区切りに置く行の数の上限: 約 [`CHUNK_BYTES`] バイト分で、[`FEWEST_ROWS`] 以上。
 ///
 /// # 契約

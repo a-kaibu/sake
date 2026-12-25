@@ -3,7 +3,7 @@
 use super::Beyond;
 use crate::division::low32;
 use super::float::{FRACTION, ceiling, divide, floor, multiply, single, truncate};
-use super::planes::{Span, Values};
+use super::planes::{Below, Span, Values};
 
 /// 横に切らない三角形の帯の長さの上限。これより広い三角形は行ごとに左右の端で切り、この長さごとに色を取り直す。
 const CHUNK: i64 = 0x100;
@@ -21,13 +21,20 @@ pub struct Corner {
     pub values: Values,
 }
 
-/// 描画先の大きさ (画素)。
+/// 段の深さを、帯の長さによらず一画素の歩みで追う三角形の、頂点の列の幅の上限。
+const NARROW: i64 = 16;
+
+/// 歩みを止める矩形 (画素)。右と下は含まない。
 #[derive(Clone, Copy, Debug)]
 pub struct Extent {
-    /// 幅。
-    pub width: i64,
-    /// 高さ。
-    pub height: i64,
+    /// 左の端。
+    pub left: i64,
+    /// 上の端。
+    pub top: i64,
+    /// 右の端。
+    pub right: i64,
+    /// 下の端。
+    pub bottom: i64,
 }
 
 /// 辺の歩み。今の行の列と、31 ビットの小数部。
@@ -128,7 +135,9 @@ pub struct Walk {
     back: bool,
     /// 行ごとに左右の端で切るか。
     cut: bool,
-    width: i64,
+    /// 塗る列の範囲。右は含まない。
+    left: i64,
+    right: i64,
     /// 一度に塗る画素の数の上限。
     chunk: i64,
     /// 今の行の最初の画素の色 (8.8)。
@@ -140,6 +149,8 @@ pub struct Walk {
     carry: Values,
     /// 長い辺が描画先の外にあって、色を端の画素で数えている。
     parked: bool,
+    /// 左右の端で切らず、頂点の列の幅が [`NARROW`] 以下か。
+    narrow: bool,
     row: Option<Row>,
 }
 
@@ -174,10 +185,10 @@ impl Walk {
         let columns = [ceiling(top.x).ok_or(Beyond)?, ceiling(middle.x).ok_or(Beyond)?, ceiling(bottom.x).ok_or(Beyond)?];
         let [x0, x1, x2] = columns;
         let (left, right) = (x0.min(x1).min(x2), x0.max(x1).max(x2));
-        let first = ceiling(top.y).ok_or(Beyond)?.max(0);
-        let end = ceiling(bottom.y).ok_or(Beyond)?.min(extent.height);
-        let turn = ceiling(middle.y).ok_or(Beyond)?.clamp(0, extent.height.max(0));
-        if first >= end || left >= extent.width || right <= 0 || right <= left {
+        let first = ceiling(top.y).ok_or(Beyond)?.max(extent.top);
+        let end = ceiling(bottom.y).ok_or(Beyond)?.min(extent.bottom);
+        let turn = ceiling(middle.y).ok_or(Beyond)?.max(extent.top).min(extent.bottom);
+        if first >= end || left >= extent.right || right <= extent.left || right <= left {
             return Ok(None);
         }
         // 上の辺の行が描画先の上へ切れたときも、折れ目は最初の行より上へは行かない。
@@ -210,12 +221,12 @@ impl Walk {
         let slopes = Slopes::new(&order, determinant);
         let across = slopes.across.with(Values::ZERO, |change, _| if back { -change } else { change });
         let chunk = if across.steepest() >= STEEP { 1 } else { CHUNK };
-        let inside = left >= 0 && right <= extent.width && right.checked_sub(left).is_some_and(|width| width <= chunk);
+        let inside = left >= extent.left && right <= extent.right && right.checked_sub(left).is_some_and(|width| width <= chunk);
         let mut plain = slopes.down;
         plain.add_scaled(single(long.whole).ok_or(Beyond)?, slopes.across);
         let mut carry = plain;
         carry.add_scaled(if long.carried > long.whole { 1.0 } else { -1.0 }, slopes.across);
-        let mut walk = Self { long, upper, lower, y: first, middle: turn, bottom: end, back, cut: !inside, width: extent.width, chunk, sum: Values::ZERO, across, down: slopes.down, plain, carry, parked: false, row: None };
+        let mut walk = Self { long, upper, lower, y: first, middle: turn, bottom: end, back, cut: !inside, left: extent.left, right: extent.right, chunk, sum: Values::ZERO, across, down: slopes.down, plain, carry, narrow: inside && right.checked_sub(left).is_some_and(|width| width <= NARROW), parked: false, row: None };
         walk.parked = walk.cut && walk.outside() > 0;
         // 最初の行の色は、長い辺の画素を描画先の端に止めた画素で取る。
         let anchor = if walk.outside() > 0 { walk.side() } else { long.column };
@@ -232,7 +243,7 @@ impl Walk {
 
     /// 塗り始める側の端の列。
     const fn side(&self) -> i64 {
-        if self.back { self.width.wrapping_sub(1) } else { 0 }
+        if self.back { self.right.wrapping_sub(1) } else { self.left }
     }
 
     /// 長い辺の画素が、塗り始める側の端からどれだけ外にあるか。
@@ -266,7 +277,7 @@ impl Walk {
         sum.add_scaled(single(self.chunk).ok_or(Beyond)?, self.across);
         let x = if self.back { row.x.wrapping_sub(length) } else { row.x.wrapping_add(length) };
         self.row = if left > 0 { Some(Row { x, y: row.y, left, sum }) } else { None };
-        Ok(Span { x: row.x, y: row.y, length, back: self.back, start: row.sum, change: self.across })
+        Ok(Span { x: row.x, y: row.y, length, back: self.back, start: row.sum, change: self.across, down: Some(Below { change: self.down, narrow: self.narrow }) })
     }
 
     /// 今の行 [`Walk::y`] の塗る範囲を [`Walk::row`] に置く。
@@ -275,15 +286,15 @@ impl Walk {
         let Some(edge) = edge else { return };
         let (mut from, mut to) = (self.long.column, edge.column);
         if self.cut {
-            let gone = if self.back { from < 0 && self.long.carried <= 0 } else { from >= self.width && self.long.carried >= 0 };
+            let gone = if self.back { from < self.left && self.long.carried <= 0 } else { from >= self.right && self.long.carried >= 0 };
             if gone {
                 self.y = self.bottom;
                 return;
             }
             if self.back {
-                (from, to) = (from.min(self.side()), to.max(-1));
+                (from, to) = (from.min(self.side()), to.max(self.left.wrapping_sub(1)));
             } else {
-                (from, to) = (from.max(0), to.min(self.width));
+                (from, to) = (from.max(self.left), to.min(self.right));
             }
         }
         let left = if self.back { from.wrapping_sub(to) } else { to.wrapping_sub(from) };

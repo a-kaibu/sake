@@ -755,6 +755,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-d3d11-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
+ "sake-save",
+ "sake-shader",
+]
+
+[[package]]
 name = "sake-d3d12"
 version = "0.1.0"
 dependencies = [
@@ -875,6 +886,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-d3d11-core",
  "sake-gdi32",
  "sake-ordered",
  "sake-raster",
