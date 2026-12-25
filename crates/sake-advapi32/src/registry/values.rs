@@ -36,6 +36,15 @@ pub(super) const REG_DWORD: u32 = 4;
 
 /// 値を読む (RegQueryValueExA と RegQueryValueExW)。
 ///
+/// 名前の値を `data` にする。無ければ足す。
+pub(super) fn store(values: &mut Vec<Value>, name: Vec<u16>, data: Data) {
+    let wanted = folded(&name);
+    match values.iter_mut().find(|value| folded(&value.name) == wanted) {
+        Some(value) => value.data = data,
+        None => values.push(Value { name, data }),
+    }
+}
+
 /// 中身の受け取り先 `data` へ書く。`under` は大きさ `capacity` の入れ物に入るときだけ、`bytes` の下に残る。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va, u32, Option<Vec<u8>>, &[u8]) -> Result<(), End>)]
 pub(super) fn put_contents(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, data: Va, capacity: u32, under: Option<Vec<u8>>, bytes: &[u8]) -> Result<(), End> {
@@ -188,11 +197,7 @@ fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     let bytes = abi::read_vec(ctx.process(), ctx.env(), data, usize::try_from(size.0).map_err(|_| state("値の長さ"))?).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(api, chars, kind.0, bytes)?;
     change_values(ctx, api, key, |values| {
-        let wanted = folded(&name);
-        match values.iter_mut().find(|value| folded(&value.name) == wanted) {
-            Some(value) => value.data = stored,
-            None => values.push(Value { name, data: stored }),
-        }
+        store(values, name, stored);
         SUCCESS
     })
 }

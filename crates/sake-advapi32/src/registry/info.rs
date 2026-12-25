@@ -4,7 +4,7 @@
 use super::answers::{Answer, answer_of};
 use super::names::{Spelling, walk};
 use super::tree::{Data, Node, Registry, TextKind, Value};
-use super::values::put_contents;
+use super::values::{put_contents, store};
 use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, INVALID_PARAMETER, MORE_DATA, Opened, SUCCESS, create_path, known_key, len32, now, put, put_bytes, read_arg, read_name, resolve};
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
@@ -67,9 +67,10 @@ fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
         return Err(unsupported(api, Advapi32Case::SecurityDescriptorSize));
     }
     let counted = [keys, longest_key, longest_class, values, longest_value, longest_data];
+    let zeros = [class_len, keys, longest_key, longest_class, values, longest_value, longest_data];
     let Some(Opened { id, rights }) = known_key(ctx, api, key)? else {
         if key.0 != 0 {
-            for receiver in std::iter::once(class_len).chain(counted) {
+            for receiver in zeros {
                 put(ctx, api, receiver, 0)?;
             }
             if time.get() != 0 {
@@ -95,7 +96,8 @@ fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
         }
         put(ctx, api, class_len, 0)?;
     }
-    for (receiver, count) in counted.into_iter().zip([totals.keys, totals.longest_key, 0, totals.values, totals.longest_value, totals.longest_data]) {
+    let counts = [totals.keys, totals.longest_key, 0, totals.values, totals.longest_value, totals.longest_data];
+    for (receiver, count) in counted.into_iter().zip(counts) {
         put(ctx, api, receiver, count)?;
     }
     if time.get() != 0 {
@@ -113,6 +115,16 @@ fn reg_query_info_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: InfoArgs) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, InfoArgs) -> Result<Reply, End>)]
 fn reg_query_info_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: InfoArgs) -> Result<Reply, End> {
     query_info(ctx, "RegQueryInfoKeyW", Chars::Wide, args)
+}
+
+/// `node` の既定の値を RegQueryValueA で読むときの中身と、関数の答え。値が無ければ空の文字列。
+fn default_value(node: &Node) -> Result<(Answer, u32), End> {
+    const API: &str = "RegQueryValueA";
+    let Some(Value { data, .. }) = node.named(&[]) else {
+        return if node.known_absent(&[]) { Ok((Answer { kind: REG_SZ, bytes: vec![0], under: None }, SUCCESS)) } else { Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)) };
+    };
+    let answer = if matches!(data, Data::Text(..)) { SUCCESS } else { INVALID_DATA };
+    Ok((answer_of(API, Chars::Ansi, data)?, answer))
 }
 
 /// `RegQueryValueA(キー, 副キー, 中身, 大きさ)`: 副キー (空か NULL ならキー自身) の既定の値の文字列。文字列でなくても中身と
@@ -135,11 +147,7 @@ fn reg_query_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, data, size): (
     }
     let Some(id) = walk(&ctx.dll().registry, API, from, &name, Spelling::Open)? else { return Ok(Reply::Return(FILE_NOT_FOUND)) };
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
-    let (Answer { bytes, under, .. }, answer) = match node.named(&[]) {
-        Some(Value { data: value, .. }) => (answer_of(API, Chars::Ansi, value)?, if matches!(value, Data::Text(..)) { SUCCESS } else { INVALID_DATA }),
-        None if node.known_absent(&[]) => (Answer { kind: REG_SZ, bytes: vec![0], under: None }, SUCCESS),
-        None => return Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)),
-    };
+    let (Answer { bytes, under, .. }, answer) = default_value(node)?;
     if size.get() == 0 {
         return Ok(Reply::Return(answer));
     }
@@ -179,10 +187,7 @@ fn reg_set_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, kind, data, _siz
     units.push(0);
     let stored = Data::Text(TextKind::Plain, units);
     let node = registry.node_mut(at).ok_or(state("レジストリのキー"))?;
-    match node.value_index(&[]).and_then(|index| node.values.get_mut(index)) {
-        Some(value) => value.data = stored,
-        None => node.values.push(Value { name: Vec::new(), data: stored }),
-    }
+    store(&mut node.values, Vec::new(), stored);
     registry.touch(at, now);
     Ok(Reply::Return(SUCCESS))
 }
