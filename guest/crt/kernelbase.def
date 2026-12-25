@@ -13,6 +13,8 @@ TlsGetValue
 TlsSetValue
 PeekMessageA
 GetTickCount
+CallNamedPipeA
+CallNamedPipeW
 timeGetTime
 InitializeSRWLock
 AcquireSRWLockExclusive

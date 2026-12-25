@@ -45,12 +45,20 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 #define NOWAIT 1u
 #define READ_WRITE (GENERIC_READ | GENERIC_WRITE)
 
-typedef enum { CONNECT, READ, WRITE, PEEK, FLUSH, DISCONNECT, TRANSACT, WAIT } Kind;
+#ifdef NP_CALLS
+IMPORT BOOL WINAPI CallNamedPipeA(LPCSTR name, void *in, DWORD in_size, void *out, DWORD out_size, DWORD *read, DWORD timeout);
+IMPORT BOOL WINAPI CallNamedPipeW(const unsigned short *name, void *in, DWORD in_size, void *out, DWORD out_size, DWORD *read,
+                                  DWORD timeout);
+#endif
+
+typedef enum { CONNECT, READ, WRITE, PEEK, FLUSH, DISCONNECT, TRANSACT, WAIT, CALL } Kind;
 
 typedef struct {
     Kind kind;
     HANDLE pipe;
     LPCSTR name;
+    const unsigned short *wide;
+    DWORD timeout;
     const char *send;
     DWORD send_len;
     DWORD len;
@@ -140,6 +148,12 @@ static inline DWORD WINAPI run_job(LPVOID parameter) {
         job->ok = WaitNamedPipeA(job->name, job->len);
         break;
 #endif
+#ifdef NP_CALLS
+    case CALL:
+        job->ok = job->wide ? CallNamedPipeW(job->wide, (void *)job->send, job->send_len, job->data, job->len, &job->count, job->timeout)
+                            : CallNamedPipeA(job->name, (void *)job->send, job->send_len, job->data, job->len, &job->count, job->timeout);
+        break;
+#endif
     default:
         break;
     }
@@ -153,7 +167,7 @@ static inline void answer(Job *job) {
     CloseHandle(job->thread);
     job->thread = NULL;
     say(job->label, job->ok, job->error);
-    if (job->kind == READ || job->kind == WRITE || job->kind == PEEK || job->kind == TRANSACT) {
+    if (job->kind == READ || job->kind == WRITE || job->kind == PEEK || job->kind == TRANSACT || job->kind == CALL) {
         field("count", job->count);
     }
     if (job->kind == PEEK) {
@@ -165,7 +179,7 @@ static inline void answer(Job *job) {
             field("left", job->left);
         }
     }
-    if (job->kind == READ || job->kind == PEEK || job->kind == TRANSACT) {
+    if (job->kind == READ || job->kind == PEEK || job->kind == TRANSACT || job->kind == CALL) {
         put(" [");
         one[1] = 0;
         for (i = 0; i < job->len && i < 12u; i++) {
@@ -320,5 +334,19 @@ static inline void state(const char *label, HANDLE pipe) {
     field("instances", instances);
     end();
 }
+
+#ifdef NP_CALLS
+static inline Job *called(const char *label, LPCSTR name, const unsigned short *wide, const char *text, DWORD len, DWORD timeout) {
+    Job *job = fresh(CALL, NULL);
+    job->name = name;
+    job->wide = wide;
+    job->send = text;
+    job->send_len = length(text);
+    job->len = len;
+    job->timeout = timeout;
+    start(job, label);
+    return job;
+}
+#endif
 
 #endif

@@ -7,6 +7,8 @@ AddAtomW@4
 AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
+CallNamedPipeA@28
+CallNamedPipeW@28
 CallbackMayRunLong@4
 CancelIo@4
 CancelIoEx@8
