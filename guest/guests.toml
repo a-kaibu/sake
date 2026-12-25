@@ -10034,3 +10034,10 @@ name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gdipsynth"
+about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
