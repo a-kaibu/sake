@@ -48,15 +48,6 @@ proptest! {
     }
 
     #[test]
-    fn bindings_follow_the_usage_bits(usage in any::<u32>()) {
-        let bind = usage_bind(usage);
-        prop_assert_eq!(bind & BIND_SHADER != 0, usage & USE_SHADER != 0);
-        prop_assert_eq!(bind & BIND_TARGET != 0, usage & USE_TARGET != 0);
-        prop_assert_eq!(bind & BIND_UNORDERED != 0, usage & USE_UNORDERED != 0);
-        prop_assert_eq!(bind & !(BIND_SHADER | BIND_TARGET | BIND_UNORDERED), 0);
-    }
-
-    #[test]
     fn a_zero_width_takes_the_client_size(height in any::<u32>(), client in any::<[u32; 2]>()) {
         let made = sized([0, height], client);
         prop_assert_eq!(made, (client[0] != 0 && client[1] != 0).then_some(client));

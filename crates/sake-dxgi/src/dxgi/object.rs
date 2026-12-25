@@ -15,7 +15,7 @@ use kome::Resource;
 use super::iid;
 use sake_d3d11_core::faces::{Face, Iid, Shape};
 use sake_d3d11_core::lives::{self, Cleanup, Id, Object, Refused, Remains};
-use super::status::Watches;
+use sake_d3d11_core::watches::Watches;
 use super::swap::Chain;
 use super::vtables;
 use super::{Dxgi, E_NOINTERFACE};
@@ -300,7 +300,7 @@ pub(super) fn exchange(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, new: Id) -> Result<(
 }
 
 /// 数えられない訳を、止まる訳にする。
-const fn refused(why: Refused) -> End {
+pub(super) const fn refused(why: Refused) -> End {
     match why {
         Refused::Full => End::Limit(Resource::Objects),
         Refused::Missing => state("DXGI のオブジェクトが無い"),

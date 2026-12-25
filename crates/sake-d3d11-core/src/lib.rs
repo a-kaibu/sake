@@ -22,6 +22,7 @@ pub mod layout;
 pub mod lives;
 pub mod map;
 pub mod mips;
+pub mod modes;
 pub mod pipeline;
 pub mod private;
 #[cfg(kani)]
@@ -33,3 +34,4 @@ pub mod states;
 pub mod unit;
 pub mod vertices;
 pub mod view;
+pub mod watches;

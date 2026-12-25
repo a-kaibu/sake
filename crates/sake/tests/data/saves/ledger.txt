@@ -1986,6 +1986,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 `sake_d3d11_core::view::Range`,
   6 u32,
 };
+`sake_d3d11_core::watches::Target` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+>;
+`sake_d3d11_core::watches::Watches` = {
+  1 list { 1 u32, 2 `sake_d3d11_core::watches::Target`, },
+  2 list { 1 u32, 2 `sake_d3d11_core::watches::Target`, },
+};
 `sake_d3d12::d3d12::D3d12` = {
   1 `sake::win::ole32::com::Counted<sake_d3d12::d3d12::object::Object>`,
   2 list { 1 u32, 2 u32, },
@@ -3386,21 +3394,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3? bool,
 };
 `sake_dxgi::dxgi::object::Kind` = <
-  1 { 1 bool, 2? `sake_dxgi::dxgi::status::Watches`, },
+  1 { 1 bool, 2? `sake_d3d11_core::watches::Watches`, },
   2 { 1 usize, },
   3 {},
   4 { 1 `sake_dxgi::dxgi::swap::Chain`, },
   5 { 1 `sake_dxgi::d3d11::device::Device`, },
   6 { 1 `sake_dxgi::d3d11::Kind`, },
 >;
-`sake_dxgi::dxgi::status::Target` = <
-  1 { 1 u32, },
-  2 { 1 u32, },
->;
-`sake_dxgi::dxgi::status::Watches` = {
-  1 list { 1 u32, 2 `sake_dxgi::dxgi::status::Target`, },
-  2 list { 1 u32, 2 `sake_dxgi::dxgi::status::Target`, },
-};
 `sake_dxgi::dxgi::swap::Chain` = {
   1 u32,
   2 array 12 packed u32,
