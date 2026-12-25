@@ -71,6 +71,9 @@ pub(super) struct Device {
     /// 描画の状態と据えた資源と場面。
     #[save(11)]
     pub(super) state: State,
+    /// Reset に失敗して、次の Reset が通るまで失われているか。
+    #[save(12, absent = false)]
+    pub(super) lost: bool,
 }
 
 impl Device {
@@ -82,6 +85,12 @@ impl Device {
         found.push(self.target);
         found.extend(self.implied.values());
         found
+    }
+
+    /// CreateDevice に渡した焦点の窓 (出す窓を 0 にした設定が使う)。
+    pub(super) const fn focus(&self) -> u32 {
+        let [_, _, focus, _] = self.creation;
+        focus
     }
 
     /// 頂点の計算が GPU だけの装置であることを確かめる。
@@ -126,7 +135,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     let first = ctx.dll().chain(API, chain)?.backs.first;
     let depth = automatic_depth(ctx, made, settled)?;
     let state = State::new(depth.is_some(), settled.width, settled.height);
-    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, behavior.0], chain, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: first_ramp(), implied: BTreeMap::new(), counting: BTreeMap::new(), state };
+    let device = Device { factory: this.0, creation: [adapter.0, kind.0, focus.0, behavior.0], chain, depth, target: first, clip_status: [0, u32::MAX], palettes: BTreeMap::new(), gamma: first_ramp(), implied: BTreeMap::new(), counting: BTreeMap::new(), state, lost: false };
     let kept = device.pinned();
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));
     for object in kept {
@@ -139,21 +148,6 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
     let again = std::mem::replace(&mut ctx.dll_mut().device_made, true);
     ctx.set_last_error(if again && settled.interval != INTERVAL_ONE { WinError::ACCESS_DENIED } else { WinError::SUCCESS })?;
     hand_made(ctx, API, (present, &settled), (out, made))
-}
-
-/// IDirect3DDevice9::TestCooperativeLevel — 窓の装置は失われない。
-///
-/// # 契約
-/// - 拒む: 装置でなければ `End`
-/// - 後: D3D_OK @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
-    ctx.dll().device("IDirect3DDevice9::TestCooperativeLevel", this.0)?;
-    Ok(Reply::Return(D3D_OK))
 }
 
 /// IDirect3DDevice9::ShowCursor — 印の絵を決めていない装置の印は、いつも隠れている。
