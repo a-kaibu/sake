@@ -3,6 +3,7 @@
 use std::ffi::CStr;
 
 use crate::errno::Errno;
+use crate::groups::Member;
 use crate::usage::Account;
 use crate::stack::Identity;
 
@@ -33,6 +34,8 @@ pub(crate) struct Thread {
     cleared_at: u64,
     /// 使った資源の帳簿。
     pub(crate) account: Account,
+    /// 写されてから、実行するファイルを入れ替えたか。
+    executed: bool,
 }
 
 /// `text` を名前の欄に収める。
@@ -73,7 +76,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
-        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default() }
+        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default(), executed: true }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -90,6 +93,32 @@ impl Thread {
         self.identity
     }
 
+    /// このプロセスの、グループの判断に要るもの。
+    pub(crate) const fn member(&self) -> Member {
+        let Identity { process, parent, process_group, session, .. } = self.identity;
+        Member { process, parent, group: process_group, session, executed: self.executed }
+    }
+
+    /// プロセスグループを `group` にする。
+    ///
+    /// # 契約
+    /// - 前: `groups::join` が許した @caller
+    /// - 後: グループは `group` @test(groups_behave_like_linux)
+    /// - 変える: self.identity
+    pub(crate) const fn join(&mut self, group: u32) {
+        self.identity.process_group = group;
+    }
+
+    /// 新しいセッション `session` の長になる。
+    ///
+    /// # 契約
+    /// - 前: `groups::lead` が許した @caller
+    /// - 後: グループとセッションは `session` @test(groups_behave_like_linux)
+    /// - 変える: self.identity
+    pub(crate) const fn lead(&mut self, session: u32) {
+        (self.identity.process_group, self.identity.session) = (session, session);
+    }
+
     /// このスレッドのプロセスを写した、番号 `child` のプロセスのスレッド。
     ///
     /// # 契約
@@ -101,6 +130,7 @@ impl Thread {
         thread.identity.process = child;
         // (子の使った量は 0 から数える)
         thread.account = Account::default();
+        thread.executed = false;
         thread
     }
 
@@ -230,7 +260,7 @@ mod tests {
     use super::*;
 
     const fn someone(user: u32) -> Identity {
-        Identity { user, group: 7, process: 3, parent: 2 }
+        Identity { user, group: 7, process: 3, parent: 2, process_group: 2, session: 1 }
     }
 
     #[test]
@@ -249,6 +279,6 @@ mod tests {
         assert_eq!(thread.identity(), someone(5));
         let mut thread = Thread::new(c"x", someone(0));
         assert_eq!([thread.set_group(9), thread.set_user(8), thread.set_user(0), thread.set_group(7)], [Ok(0), Ok(0), Err(Errno::NotPermitted), Err(Errno::NotPermitted)]);
-        assert_eq!(thread.identity(), Identity { user: 8, group: 9, process: 3, parent: 2 });
+        assert_eq!(thread.identity(), Identity { user: 8, group: 9, process: 3, parent: 2, process_group: 2, session: 1 });
     }
 }

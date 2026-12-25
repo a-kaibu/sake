@@ -6,9 +6,9 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::image::convert::{self, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
-use crate::image::format::PixelFormat;
-use crate::image::palette::{Chooser, Palette};
+use sake_gdiplus_rules::pixel::convert::{self, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
+use sake_gdiplus_rules::pixel::format::PixelFormat;
+use sake_gdiplus_rules::pixel::palette::{Chooser, Palette};
 
 /// 16 ビットの色と不透明度の最大 (1.0)。
 const FULL: u16 = 8192;
