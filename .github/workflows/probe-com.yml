@@ -1,0 +1,54 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: crtfsopen
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > crtfsopen.exe
+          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
+          yqO+/UXsm3X9C03yGewAGAAA
+          B64
+          set +e
+          timeout 60 ./crtfsopen.exe < /dev/null > crtfsopen.txt
+          echo "exit=$?"
+          sha256sum crtfsopen.txt
+          echo BEGIN-crtfsopen
+          gzip -9c crtfsopen.txt | base64 -w 4000
+          echo END-crtfsopen
