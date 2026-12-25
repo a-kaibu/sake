@@ -360,6 +360,138 @@ static void shapes(HDC dc, const char *way) {
     show("flatten.open", dc);
 }
 
+/* 線の前の図形が続くか、今の位置から新しい図形を始めるか。 */
+static void joins(HDC dc) {
+    static LONG back[4] = {10, 11, 5, 3};
+    static LONG curve[8] = {10, 11, 12, 13, 14, 15, 5, 3};
+    static LONG on[6] = {7, 8, 9, 10, 11, 14};
+    POINT at;
+    open(dc);
+    Polyline(dc, back, 2);
+    LineTo(dc, 9, 9);
+    done("join.polyline", dc);
+    open(dc);
+    PolyBezier(dc, curve, 4);
+    PolylineTo(dc, on, 1);
+    done("join.bezier", dc);
+    open(dc);
+    Polyline(dc, back, 2);
+    PolyBezierTo(dc, on, 3);
+    done("join.bezierto", dc);
+    open(dc);
+    Polyline(dc, back, 2);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 3, 25);
+    done("join.arcto", dc);
+    open(dc);
+    Polyline(dc, back, 2);
+    CloseFigure(dc);
+    done("join.close", dc);
+    open(dc);
+    MoveToEx(dc, 5, 3, NULL);
+    LineTo(dc, 9, 9);
+    done("join.samemove", dc);
+    open(dc);
+    MoveToEx(dc, 7, 7, NULL);
+    CloseFigure(dc);
+    LineTo(dc, 9, 9);
+    done("join.moveclose", dc);
+    open(dc);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    LineTo(dc, 9, 9);
+    done("join.sameorigin", dc);
+    open(dc);
+    SetViewportOrgEx(dc, 3, 4, NULL);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    LineTo(dc, 9, 9);
+    done("join.backorigin", dc);
+    open(dc);
+    SaveDC(dc);
+    MoveToEx(dc, 20, 20, NULL);
+    RestoreDC(dc, -1);
+    LineTo(dc, 9, 9);
+    done("join.restored", dc);
+
+    /* ArcTo の終わりの点は整数でない。 */
+    open(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    LineTo(dc, 9, 9);
+    done("fine.lineto", dc);
+    open(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    GetCurrentPositionEx(dc, &at);
+    MoveToEx(dc, at.x, at.y, NULL);
+    LineTo(dc, 9, 9);
+    done("fine.moved", dc);
+    open(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    LineTo(dc, 9, 9);
+    done("fine.sameorigin", dc);
+    open(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    SetViewportOrgEx(dc, 3, 4, NULL);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    LineTo(dc, 9, 9);
+    done("fine.backorigin", dc);
+    open(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    CloseFigure(dc);
+    PolylineTo(dc, on, 1);
+    done("fine.closed", dc);
+    open(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    Rectangle(dc, 2, 3, 9, 9);
+    LineTo(dc, 9, 9);
+    done("fine.rect", dc);
+    open(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    SaveDC(dc);
+    MoveToEx(dc, 20, 20, NULL);
+    RestoreDC(dc, -1);
+    LineTo(dc, 9, 9);
+    done("fine.restored", dc);
+    AbortPath(dc);
+    MoveToEx(dc, 1, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    BeginPath(dc);
+    LineTo(dc, 9, 9);
+    done("fine.drawn", dc);
+    start(dc);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    EndPath(dc);
+    BeginPath(dc);
+    LineTo(dc, 9, 9);
+    done("fine.begun", dc);
+    AbortPath(dc);
+}
+
+/* 点の足りない線の関数の、記録の途中でないときの答え。 */
+static void few(HDC dc) {
+    static LONG points[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    ASK("few.polyline0", Polyline(dc, points, 0));
+    ASK("few.polyline1", Polyline(dc, points, 1));
+    ASK("few.polylineneg", Polyline(dc, points, -1));
+    ASK("few.polygon0", Polygon(dc, points, 0));
+    ASK("few.polygon1", Polygon(dc, points, 1));
+    ASK("few.polygonneg", Polygon(dc, points, -1));
+    ASK("few.polylineto0", PolylineTo(dc, points, 0));
+    ASK("few.polylinetoneg", PolylineTo(dc, points, -1));
+    ASK("few.bezier0", PolyBezier(dc, points, 0));
+    ASK("few.bezier1", PolyBezier(dc, points, 1));
+    ASK("few.bezier3", PolyBezier(dc, points, 3));
+    ASK("few.bezierto0", PolyBezierTo(dc, points, 0));
+    ASK("few.bezierto2", PolyBezierTo(dc, points, 2));
+    ASK("few.bezierto4", PolyBezierTo(dc, points, 4));
+    BeginPath(dc);
+    ASK("few.path.polylineto0", PolylineTo(dc, points, 0));
+    ASK("few.path.bezier3", PolyBezier(dc, points, 3));
+    ASK("few.path.bezierto2", PolyBezierTo(dc, points, 2));
+    ASK("few.path.polyline0", Polyline(dc, points, 0));
+    AbortPath(dc);
+    ASK("few.nulldc.polyline", Polyline(NULL, points, 1));
+    ASK("few.nulldc.polygon", Polygon(NULL, points, 1));
+}
+
 /* SaveDC と RestoreDC をまたぐ記録。 */
 static void saved(HDC dc) {
     open(dc);
@@ -503,6 +635,42 @@ static void untouched(HDC dc) {
     AbortPath(dc);
 }
 
+/* 整数でない位置 (ArcTo の終わり) から続ける線。 */
+static void fine(HDC dc) {
+    static LONG on[6] = {60, 30, 30, 60, 9, 60};
+    POINT at;
+    clear();
+    MoveToEx(dc, 2, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 3, 25);
+    PolylineTo(dc, on, 3);
+    dump(2, 2, 62, 61, "fine.polylineto");
+    clear();
+    MoveToEx(dc, 2, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 3, 25);
+    PolyBezierTo(dc, on, 3);
+    dump(2, 2, 62, 61, "fine.bezierto");
+    clear();
+    MoveToEx(dc, 2, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 3, 25);
+    ArcTo(dc, 30, 26, 61, 63, 31, 27, 60, 60);
+    LineTo(dc, 40, 2);
+    dump(2, 2, 62, 61, "fine.arcto");
+    clear();
+    MoveToEx(dc, 2, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 3, 25);
+    GetCurrentPositionEx(dc, &at);
+    MoveToEx(dc, at.x, at.y, NULL);
+    LineTo(dc, 50, 50);
+    dump(2, 2, 50, 50, "fine.moved");
+    clear();
+    MoveToEx(dc, 2, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 3, 25);
+    SetViewportOrgEx(dc, 3, 4, NULL);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    LineTo(dc, 50, 50);
+    dump(2, 2, 50, 50, "fine.backorigin");
+}
+
 /* 時計回り (SetArcDirection) の図形の、破線の枠の始まりと向き。 */
 static void clockwise(HDC dc) {
     clear();
@@ -552,10 +720,13 @@ void entry(void) {
     SelectObject(dc, GetStockObject(7));
     put("solid\r\n");
     clockwise(dc);
+    fine(dc);
     SetArcDirection(dc, 1);
     SelectObject(dc, CreatePen(1, 1, 0));
     SelectObject(dc, GetStockObject(5));
     untouched(dc);
+    joins(dc);
+    few(dc);
     saved(dc);
     miter(dc);
     ExitProcess(42);
