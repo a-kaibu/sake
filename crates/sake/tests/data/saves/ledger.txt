@@ -4173,6 +4173,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 6 list f32,
   5 bool,
   6? array 4 list f32,
+  7? f32,
 };
 `sake_gl::shared::Shared` = {
   1 `sake_gl::texture::library::Library`,
@@ -4994,17 +4995,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 u32, 3 list { 1 u32, 2 u32, }, },
   2 { 1 `sake_msacm32::own::run::Job`, },
 >;
-`sake_msacm32::adpcm::Care` = <
-  1 {},
-  2 {},
->;
-`sake_msacm32::adpcm::Strides` = {
-  1 u8,
-  2 u8,
-};
 `sake_msacm32::format::Adpcm` = {
   1 `sake_msacm32::format::Codec`,
-  2 `sake_msacm32::pcm::Channels`,
+  2 `sake_msacm32_core::pcm::Channels`,
   3 nonzero u32,
   4 u16,
   5 u16,
@@ -5015,9 +5008,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
 >;
 `sake_msacm32::format::Conversion` = <
-  1 { 1 `sake_msacm32::pcm::Pcm`, 2 `sake_msacm32::pcm::Pcm`, },
-  2 { 1 `sake_msacm32::format::Adpcm`, 2 `sake_msacm32::pcm::Pcm`, },
-  3 { 1 `sake_msacm32::pcm::Pcm`, 2 `sake_msacm32::format::Adpcm`, },
+  1 { 1 `sake_msacm32_core::pcm::Pcm`, 2 `sake_msacm32_core::pcm::Pcm`, },
+  2 { 1 `sake_msacm32::format::Adpcm`, 2 `sake_msacm32_core::pcm::Pcm`, },
+  3 { 1 `sake_msacm32_core::pcm::Pcm`, 2 `sake_msacm32::format::Adpcm`, },
 >;
 `sake_msacm32::needs::Text` = <
   1 {},
@@ -5119,19 +5112,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
-`sake_msacm32::pcm::Bits` = <
-  1 {},
-  2 {},
->;
-`sake_msacm32::pcm::Channels` = <
-  1 {},
-  2 {},
->;
-`sake_msacm32::pcm::Pcm` = {
-  1 `sake_msacm32::pcm::Channels`,
-  2 nonzero u32,
-  3 `sake_msacm32::pcm::Bits`,
-};
 `sake_msacm32::stream::Buffers` = {
   1 u32,
   2 u32,
@@ -5151,9 +5131,30 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_msacm32::stream::Stream` = {
   1 u32,
   2 `sake_msacm32::format::Conversion`,
-  3 `sake_msacm32::adpcm::Care`,
-  4 `sake_msacm32::adpcm::Strides`,
+  3 `sake_msacm32_core::adpcm::Care`,
+  4 `sake_msacm32_core::adpcm::Strides`,
   5 list { 1 u32, 2 `sake_msacm32::stream::Buffers`, },
+};
+`sake_msacm32_core::adpcm::Care` = <
+  1 {},
+  2 {},
+>;
+`sake_msacm32_core::adpcm::Strides` = {
+  1 u8,
+  2 u8,
+};
+`sake_msacm32_core::pcm::Bits` = <
+  1 {},
+  2 {},
+>;
+`sake_msacm32_core::pcm::Channels` = <
+  1 {},
+  2 {},
+>;
+`sake_msacm32_core::pcm::Pcm` = {
+  1 `sake_msacm32_core::pcm::Channels`,
+  2 nonzero u32,
+  3 `sake_msacm32_core::pcm::Bits`,
 };
 `sake_oleaut32::Oleaut32` = {
   1 `sake::win::ole32::com::Counted<sake_oleaut32::picture::Picture>`,
@@ -5262,6 +5263,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 u32,
   4 { 1? `sake_gl::context::Context`, },
+  5? bool,
 };
 `sake_opengl32::formats::Target` = <
   1 { 1 u32, },
