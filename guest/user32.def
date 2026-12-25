@@ -252,6 +252,7 @@ ModifyMenuW@20
 MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
+MessageBoxA@16
 MoveWindow@24
 MsgWaitForMultipleObjects@20
 OemToCharA@8
