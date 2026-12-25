@@ -131,7 +131,7 @@ static long file_seconds(unsigned long long time, long missing) {
 
 int _access(const char *name, int mode) {
     DWORD attributes;
-    if (name == NULL || (mode & ~6) != 0) {
+    if (name == NULL) {
         invalid_parameter();
         return -1;
     }
