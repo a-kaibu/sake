@@ -69,9 +69,9 @@ impl<S: Store> Files<S> {
                 Target::Node(id) => id,
                 Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => return Err(Refusal::NotDirectory.into()),
             },
-            From::Current | From::Open(_) => self.current,
+            From::Current | From::Open(_) => self.own.current,
         };
-        self.tree.find(&self.rules, self.identity, start, path.name, end)
+        self.tree.find(&self.rules, self.own.identity, start, path.name, end)
     }
 
     /// 名前の指す、在るもの。
@@ -110,7 +110,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 種類・権限・リンク数・持ち主・大きさ @test(files_match_linux)
     pub fn stat_current(&self) -> Answer<Stat> {
-        self.show(self.current)
+        self.show(self.own.current)
     }
 
     /// 名前のものに `want` の全てをしてよいか。ビットは 4 が読み、2 が書き、1 が実行。
@@ -125,7 +125,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
         let id = self.existing(path, true)?;
-        self.tree.permit(id, self.identity, want)
+        self.tree.permit(id, self.own.identity, want)
     }
 
     /// 今のディレクトリを変える。
@@ -133,14 +133,14 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは名前の指すもの @test(every_case_answers_as_macos_did)
-    /// - 変える: self.current, self.store, self.tree
-    /// - 失敗: 変えうる self.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
+    /// - 変える: self.own.current, self.store, self.tree
+    /// - 失敗: 変えうる self.own.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn enter(&mut self, path: Path<'_>) -> Answer<()> {
         let id = self.existing(path, true)?;
         self.tree.directory(id)?;
-        self.tree.permit(id, self.identity, SEARCH)?;
+        self.tree.permit(id, self.own.identity, SEARCH)?;
         self.tree.hold(id);
-        let before = std::mem::replace(&mut self.current, id);
+        let before = std::mem::replace(&mut self.own.current, id);
         let freed = self.tree.release(before)?;
         self.discard(freed)
     }
@@ -174,7 +174,7 @@ impl<S: Store> Files<S> {
         match self.table.description(fd)?.target {
             Target::Node(id) => self.change_mode(id, mode),
             Target::PipeRead(id) | Target::PipeWrite(id) => match self.rules.manner {
-                Manner::Linux if self.identity.user != 0 => self.table.set_pipe_mode(id, mode & 0o7777, self.tree.now()),
+                Manner::Linux if self.own.identity.user != 0 => self.table.set_pipe_mode(id, mode & 0o7777, self.tree.now()),
                 Manner::Linux => Err(Failure::Unmeasured(Case::Superuser)),
                 Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
             },
@@ -187,16 +187,16 @@ impl<S: Store> Files<S> {
     fn change_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
         self.tree.plain(id)?;
         let owner = self.tree.node(id)?.owner;
-        if self.identity.user == 0 {
+        if self.own.identity.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
         }
-        let foreign = mode & SET_GROUP != 0 && owner.group != self.identity.group;
+        let foreign = mode & SET_GROUP != 0 && owner.group != self.own.identity.group;
         let mode = match self.rules.manner {
             Manner::Xnu if foreign => return Err(Refusal::NotPermitted.into()),
             Manner::Linux if foreign => mode & !SET_GROUP,
             Manner::Xnu | Manner::Linux => mode,
         };
-        if owner.user != self.identity.user {
+        if owner.user != self.own.identity.user {
             return Err(Refusal::NotPermitted.into());
         }
         self.tree.set_mode(id, mode & 0o7777)
@@ -218,7 +218,7 @@ impl<S: Store> Files<S> {
             Manner::Xnu => RIGHTS,
             Manner::Linux => RIGHTS | STICKY,
         };
-        self.tree.create(&self.rules, self.identity, found, NewBody::Directory, mode & used & !self.mask).map(|_| ())
+        self.tree.create(&self.rules, self.own.identity, found, NewBody::Directory, mode & used & !self.own.mask).map(|_| ())
     }
 
     /// 名前の最後に `/` の無い、何も無い所。
@@ -239,14 +239,14 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &[u8], Path) -> Result<(), Failure>)]
     pub fn make_link(&mut self, to: &[u8], path: Path<'_>) -> Answer<()> {
         let mode = match self.rules.manner {
-            Manner::Xnu => RIGHTS & !self.mask,
+            Manner::Xnu => RIGHTS & !self.own.mask,
             Manner::Linux => {
                 whole(&self.rules, to)?;
                 RIGHTS
             }
         };
         let found = self.vacant_name(path)?;
-        self.tree.create(&self.rules, self.identity, found, NewBody::Link(to.into()), mode).map(|_| ())
+        self.tree.create(&self.rules, self.own.identity, found, NewBody::Link(to.into()), mode).map(|_| ())
     }
 
     /// シンボリックリンクの指す名前。
@@ -266,7 +266,7 @@ impl<S: Store> Files<S> {
         }
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(Cow::Borrowed(to)),
-            Body::Program => Ok(Cow::Owned(self.tree.program_path()?)),
+            Body::Magic(magic) => Ok(Cow::Owned(self.tree.pointed(*magic)?)),
             Body::File | Body::Directory(_) => Err(Refusal::Invalid.into()),
         }
     }
@@ -284,12 +284,12 @@ impl<S: Store> Files<S> {
             Manner::Xnu => {
                 self.tree.linkable(id)?;
                 let found = self.vacant_name(to)?;
-                self.tree.permit(found.parent, self.identity, WRITE)?;
+                self.tree.permit(found.parent, self.own.identity, WRITE)?;
                 found
             }
             Manner::Linux => {
                 let found = self.vacant_name(to)?;
-                self.tree.enterable(found.parent, self.identity)?;
+                self.tree.enterable(found.parent, self.own.identity)?;
                 self.tree.linkable(id)?;
                 found
             }
@@ -313,7 +313,7 @@ impl<S: Store> Files<S> {
                 if self.tree.is_directory(id)? {
                     return Err(Refusal::NotPermitted.into());
                 }
-                self.tree.permit(found.parent, self.identity, WRITE)?;
+                self.tree.permit(found.parent, self.own.identity, WRITE)?;
                 (found.parent, name)
             }
             Manner::Linux => self.unlinked_by_linux(path)?,
@@ -338,7 +338,7 @@ impl<S: Store> Files<S> {
                 if found.last == Last::Here {
                     return Err(Refusal::Invalid.into());
                 }
-                self.tree.permit(found.parent, self.identity, WRITE)?;
+                self.tree.permit(found.parent, self.own.identity, WRITE)?;
                 // (`..` の指すディレクトリには、たどってきたディレクトリが入っている)
                 let name = named(found.last, Refusal::NotEmpty)?;
                 if !empty {
@@ -369,7 +369,7 @@ impl<S: Store> Files<S> {
         if self.tree.is_directory(id)? {
             return Err(Refusal::IsDirectory.into());
         }
-        self.tree.permit(id, self.identity, WRITE)?;
+        self.tree.permit(id, self.own.identity, WRITE)?;
         self.idle(id)?;
         // (Linux の tmpfs は、名前で呼ばれて長さが同じなら、捨てる内容を置いていなければ時刻を残さない)
         let kept = self.store.size(id.get()).map_err(stored)? == size && self.store.held(id.get()).map_err(stored)? == 0;
@@ -431,13 +431,13 @@ impl<S: Store> Files<S> {
         if directory && (target.parent == id || self.tree.parent(target.parent)? == id) {
             return Err(Refusal::Invalid.into());
         }
-        self.tree.permit(source.parent, self.identity, WRITE)?;
+        self.tree.permit(source.parent, self.own.identity, WRITE)?;
         if into != source.parent {
             if directory {
                 // (`..` が変わる)
-                self.tree.permit(id, self.identity, WRITE)?;
+                self.tree.permit(id, self.own.identity, WRITE)?;
             }
-            self.tree.permit(into, self.identity, WRITE)?;
+            self.tree.permit(into, self.own.identity, WRITE)?;
         }
         if directory && self.tree.within(target.parent, id)? {
             return Err(Refusal::Invalid.into());
@@ -457,7 +457,7 @@ impl<S: Store> Files<S> {
     /// 篩型で絞らない: 数を受け取らない
     pub fn current(&self) -> Answer<Vec<u8>> {
         match self.rules.names {
-            Names::Exact => self.tree.path(self.current),
+            Names::Exact => self.tree.path(self.own.current),
             Names::FoldCase => Err(Failure::Unmeasured(Case::NameBytes)),
         }
     }
@@ -467,8 +467,8 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、ディレクトリでないか、たどる権限が無ければ `Refusal`
     /// - 後: 今のディレクトリは記述子の指すもの @test(a_directory_is_entered_through_its_descriptor)
-    /// - 変える: self.current, self.store, self.tree
-    /// - 失敗: 変えうる self.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
+    /// - 変える: self.own.current, self.store, self.tree
+    /// - 失敗: 変えうる self.own.current, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
