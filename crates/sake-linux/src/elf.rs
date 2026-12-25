@@ -5,6 +5,7 @@
 //! バイトも同じページのファイルの内容が見え、メモリの部分がファイルの部分より長いときだけ、その続きをページの終わりまで
 //! 0 にして、残りのページを 0 で足す。
 
+use sake_linux_core::stat::Span;
 use kome::{Access, AddrWidth, Prot};
 use sake_mem::guest::len64;
 use sake_process::space::{page_down, page_up};
@@ -96,6 +97,10 @@ pub struct Image {
     pub end: u64,
     /// スタックの印。
     pub stack: StackMark,
+    /// 実行できる区画の内容の、最も低い先頭と最も高い終わり。
+    pub code: Span,
+    /// 最も高い区画の先頭と、内容の最も高い終わり。
+    pub data: Span,
 }
 
 /// 識別 (e_ident) の長さと、その後の種類・CPU の欄までの長さ。
@@ -335,8 +340,16 @@ pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
     if kind == Some(ET_DYN) {
         return Err(ElfError::Unsupported(Feature::PositionIndependent));
     }
-    let mut image = Image { entry, headers: 0, header_count: count, segments: Vec::new(), end: 0, stack: StackMark::Absent };
+    let mut image = Image { entry, headers: 0, header_count: count, segments: Vec::new(), end: 0, stack: StackMark::Absent, code: Span { start: u64::MAX, end: 0 }, data: Span::default() };
     for header in headers {
+        // (Linux の load_elf_binary と同じ数え方)
+        if header.kind == PT_LOAD {
+            let file_end = header.address.saturating_add(header.file_len);
+            if header.flags & PF_X != 0 {
+                image.code = Span { start: image.code.start.min(header.address), end: image.code.end.max(file_end) };
+            }
+            image.data = Span { start: image.data.start.max(header.address), end: image.data.end.max(file_end) };
+        }
         if header.kind == PT_GNU_STACK {
             image.stack = if header.flags & PF_X == 0 { StackMark::Data } else { StackMark::Executable };
         }

@@ -6,6 +6,8 @@ use crate::program::Program;
 use crate::tree::{Body, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, Tree};
 use crate::{Answer, Case, Failure, Identity, Refusal, Rules};
 
+/// `/proc` の列挙の中の、`mounts` の位置 (`.` と `..` の次)。
+const MOUNTS_PLACE: i64 = 2;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
@@ -22,6 +24,10 @@ pub(crate) struct ProcessName {
 fn place_in_processes(text: &[u8]) -> Answer<i64> {
     if text == b"self" {
         return Ok(SELF_PLACE);
+    }
+    // (プロセスでない名前は、Linux では `self` より前に並ぶ)
+    if text == b"mounts" {
+        return Ok(MOUNTS_PLACE);
     }
     let unknown = Failure::Broken("/proc の知らない名前");
     let Ok(text) = std::str::from_utf8(text) else { return Err(unknown) };
@@ -72,7 +78,7 @@ impl Tree {
         }
         Ok(match &node.body {
             Body::Directory(directory) => directory.parent == Tree::ROOT,
-            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Cmdline(_) => false,
+            Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Process(..) => false,
         })
     }
 
@@ -180,11 +186,13 @@ impl Tree {
             Some(Step { part: Part::Named(name), .. }) => Ok(name),
             Some(_) | None => Err(absent),
         };
-        let (shown, number, program, arguments) = (name(b"proc")?, name(&process.name())?, name(b"exe")?, name(b"cmdline")?);
+        let (shown, number) = (name(b"proc")?, name(&process.name())?);
+        let files = [name(b"exe")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?];
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
-        self.unname(own, &program, rules.reading)?;
-        self.unname(own, &arguments, rules.reading)?;
+        for file in &files {
+            self.unname(own, file, rules.reading)?;
+        }
         self.unname(all, &number, rules.reading)?;
         Ok(())
     }

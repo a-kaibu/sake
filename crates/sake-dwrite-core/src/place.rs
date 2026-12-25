@@ -7,15 +7,26 @@
 //! - 行の揃えは後ろの空白を除いた幅で決め、読む向きが右からなら後ろの空白は左に付く。
 //! - 幅は行の幅の最も大きいもの、高さは行の高さの和。左の端は行の左の端の最も小さいもので、初めに揃う行の 0 は -0、余りを分けた 0 は +0 (guest/dwinline.golden)。
 
-use super::super::format::Spacing;
+/// 行の間隔の決め方と寸法 (IDWriteTextFormat::SetLineSpacing)。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pitch {
+    /// 決め方 (DWRITE_LINE_SPACING_METHOD)。
+    pub method: u32,
+    /// 行の高さ。
+    pub height: f32,
+    /// 行の上から基線まで。
+    pub baseline: f32,
+    /// 余りのうち行の前に置く割合。
+    pub leading: f32,
+}
 
 /// 書体の、基線から上と下の大きさ。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Rise {
+pub struct Rise {
     /// 上。
-    pub(crate) ascent: f32,
+    pub ascent: f32,
     /// 下。
-    pub(crate) descent: f32,
+    pub descent: f32,
 }
 
 impl Rise {
@@ -23,36 +34,38 @@ impl Rise {
     ///
     /// # 契約
     /// - 後: それぞれの大きい方 @test(rows_follow_the_measured_spacing) @test(sake::guests dwheight::the_default_host_matches_windows)
-    pub(crate) const fn with(self, other: Self) -> Self {
+    #[must_use]
+    pub const fn with(self, other: Self) -> Self {
         Self { ascent: self.ascent.max(other.ascent), descent: self.descent.max(other.descent) }
     }
 }
 
 /// 一つの行の縦の寸法 (DWRITE_LINE_METRICS1 の後ろの部分)。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Row {
+pub struct Row {
     /// 高さ。
-    pub(crate) height: f32,
+    pub height: f32,
     /// 行の上から基線まで。
-    pub(crate) baseline: f32,
+    pub baseline: f32,
     /// 余りのうち行の前。
-    pub(crate) before: f32,
+    pub before: f32,
     /// 余りのうち行の後ろ。
-    pub(crate) after: f32,
+    pub after: f32,
     /// 全体の高さに入るか。
-    pub(crate) shown: bool,
+    pub shown: bool,
 }
 
-/// 書体の寸法 `rise` の行の、間隔 `spacing` での縦の寸法。
+/// 書体の寸法 `rise` の行の、間隔 `pitch` での縦の寸法。
 ///
 /// # 契約
 /// - 後: 方法 0 は書体のまま、1 は与えた高さと基線、2 は高さと基線に掛けて、余りの `leading` の割合を基線の前に置く @test(rows_follow_the_measured_spacing) @test(sake::guests dwspacing::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-pub(crate) fn spaced(rise: Rise, spacing: Spacing) -> Row {
-    let (height, baseline, leading) = (f32::from_bits(spacing.height), f32::from_bits(spacing.baseline), f32::from_bits(spacing.leading));
+#[must_use]
+pub fn spaced(rise: Rise, pitch: Pitch) -> Row {
+    let Pitch { method, height, baseline, leading } = pitch;
     let (tall, base) = (rise.ascent + rise.descent, rise.ascent);
-    match spacing.method {
+    match method {
         1 => Row { height, baseline, before: 0.0, after: 0.0, shown: true },
         2 => {
             let (height, baseline) = (height * tall, baseline * base);
@@ -70,12 +83,13 @@ pub(crate) fn spaced(rise: Rise, spacing: Spacing) -> Row {
 /// - 後: [`spaced`] の寸法。`limit` があれば、二つ目からの行のうち下の端が超えた行とその後ろは、全て 0 で見えない @test(rows_follow_the_measured_spacing) @test(sake::guests dwspacing::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-pub(crate) fn rows(rises: &[Rise], spacing: Spacing, limit: Option<f32>) -> Vec<Row> {
+#[must_use]
+pub fn rows(rises: &[Rise], pitch: Pitch, limit: Option<f32>) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::with_capacity(rises.len());
     let mut bottom = 0.0;
     let mut fits = true;
     for rise in rises {
-        let row = spaced(*rise, spacing);
+        let row = spaced(*rise, pitch);
         bottom += row.height;
         fits = fits && (rows.is_empty() || limit.is_none_or(|limit| bottom <= limit));
         rows.push(if fits { row } else { Row::default() });
@@ -89,7 +103,8 @@ pub(crate) fn rows(rises: &[Rise], spacing: Spacing, limit: Option<f32>) -> Vec<
 /// - 後: 揃え `alignment` (DWRITE_TEXT_ALIGNMENT) が末なら余りの分、中央なら半分だけ進み、両端揃えの広がらない行は初めに揃い、読む向きが右から (`backward`) なら初めと末が入れ替わり、後ろの空白の幅だけ左に寄る @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-pub(crate) fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, backward: bool) -> f32 {
+#[must_use]
+pub fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, backward: bool) -> f32 {
     let slack = side - width;
     let start = match (alignment, backward) {
         (2, _) => slack / 2.0,
@@ -105,7 +120,8 @@ pub(crate) fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, bac
 /// - 後: 揃え `alignment` (DWRITE_PARAGRAPH_ALIGNMENT) が末なら余りの分、中央なら半分だけ下がる @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-pub(crate) fn top_of(height: f32, side: f32, alignment: u32) -> f32 {
+#[must_use]
+pub fn top_of(height: f32, side: f32, alignment: u32) -> f32 {
     match alignment {
         1 => side - height,
         2 => (side - height) / 2.0,
@@ -115,13 +131,13 @@ pub(crate) fn top_of(height: f32, side: f32, alignment: u32) -> f32 {
 
 /// 一つの行の横の寸法。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Across {
+pub struct Across {
     /// 左の端。
-    pub(crate) left: f32,
+    pub left: f32,
     /// 後ろの空白を除く幅。
-    pub(crate) width: f32,
+    pub width: f32,
     /// 後ろの空白も含む幅。
-    pub(crate) whole: f32,
+    pub whole: f32,
 }
 
 /// 行の並びの、左の端と、空白を除く幅と含む幅。
@@ -130,7 +146,8 @@ pub(crate) struct Across {
 /// - 後: 左の端の最も小さいもの (-0 は +0 より小さい) と、それぞれの幅の最も大きいもの @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (比べるだけ)
-pub(crate) fn bounds(lines: &[Across]) -> Across {
+#[must_use]
+pub fn bounds(lines: &[Across]) -> Across {
     let mut most = Across { left: f32::INFINITY, width: 0.0, whole: 0.0 };
     for line in lines {
         let left = if line.left.total_cmp(&most.left).is_lt() { line.left } else { most.left };
@@ -138,3 +155,6 @@ pub(crate) fn bounds(lines: &[Across]) -> Across {
     }
     most
 }
+
+#[cfg(test)]
+mod tests;

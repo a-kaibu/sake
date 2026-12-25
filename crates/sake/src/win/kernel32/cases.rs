@@ -162,6 +162,7 @@ cases! {
         OtherAllocationType = "MEM_RESET、MEM_WRITE_WATCH、MEM_PHYSICAL、MEM_LARGE_PAGES",
         OtherCompareFlags = "NORM_IGNORECASE・SORT_STRINGSORT の他の比べ方",
         ComputerNameFormat = "GetComputerNameExW のドメインを含む形",
+        FileInformationClass = "GetFileInformationByHandleEx の、パイプの FileNameInfo の他",
         HfileDevice = "Windows で測っていない、パイプか NUL への _lread・_lwrite・NtReadFile・NtWriteFile",
         StatusOfError = "対応する NTSTATUS を測っていないエラーで断る NtReadFile・NtWriteFile",
         OtherFileAttributes = "Windows で作って測っていない属性 (ENCRYPTED など) と旗",

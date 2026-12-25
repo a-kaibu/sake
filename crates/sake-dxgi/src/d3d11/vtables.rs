@@ -7,15 +7,15 @@ mod context;
 
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::context::{annotation_begin, annotation_end, annotation_mark, annotation_status, get_device};
-use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture3d};
+use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
 use super::device::{check_counter, check_counter_info, create_counter, get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_immediate_context, set_exception_mode};
 use super::features::check_feature_support;
 use super::formats::{check_format_support, check_multisample_quality_levels, check_multisample_quality_levels1};
 use super::query::{create_predicate, create_query, create_query1, get_data_size, query_desc, query_desc1};
-use super::resource::{get_eviction_priority, resource_desc, resource_type, set_eviction_priority};
+use super::resource::{get_eviction_priority, resource_desc, resource_desc1, resource_type, set_eviction_priority};
 use super::shader::{create_compute_shader, create_domain_shader, create_geometry_shader, create_hull_shader, create_input_layout, create_pixel_shader, create_vertex_shader};
 use super::states::{blend_desc, blend_desc1, create_blend_state, create_blend_state1, create_depth_stencil_state, create_rasterizer_state, create_rasterizer_state1, create_rasterizer_state2, create_sampler_state, depth_desc, raster_desc, raster_desc1, raster_desc2, sampler_desc};
-use super::view::{create_depth_stencil_view, create_render_target_view, create_shader_resource_view, create_unordered_access_view, get_resource, view_desc};
+use super::view::{create_depth_stencil_view, create_render_target_view, create_render_target_view1, create_shader_resource_view, create_shader_resource_view1, create_unordered_access_view, get_resource, view_desc, view_desc1};
 use crate::dxgi::object::{add_ref, drop_reference, query_interface};
 use crate::dxgi::private::{get_private_data, set_private_data, set_private_data_interface};
 use sake::win::api::api;
@@ -91,12 +91,12 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Missing("ID3D11Device3::CreateDeferredContext2"),
         Slot::Missing("ID3D11Device3::GetResourceTiling"),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels1", check_multisample_quality_levels1)),
-        Slot::Missing("ID3D11Device3::CreateTexture2D1"),
-        Slot::Missing("ID3D11Device3::CreateTexture3D1"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D1", create_texture2d1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D1", create_texture3d1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState2", create_rasterizer_state2)),
-        Slot::Missing("ID3D11Device3::CreateShaderResourceView1"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView1", create_shader_resource_view1)),
         Slot::Missing("ID3D11Device3::CreateUnorderedAccessView1"),
-        Slot::Missing("ID3D11Device3::CreateRenderTargetView1"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView1", create_render_target_view1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", create_query1)),
         Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", get_immediate_context)),
         Slot::Missing("ID3D11Device3::CreateDeferredContext3"),
@@ -162,6 +162,26 @@ pub static ID3D11TEXTURE2D: Interface = Interface {
     ],
 };
 
+/// ID3D11Texture2D1。
+pub static ID3D11TEXTURE2D1: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11Texture2D1",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::GetType", resource_type)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::GetEvictionPriority", get_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::GetDesc", resource_desc)),
+        Slot::Api(api!(D3d11, "ID3D11Texture2D1::GetDesc1", resource_desc1)),
+    ],
+};
+
 /// ID3D11Texture3D。
 pub static ID3D11TEXTURE3D: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
@@ -178,6 +198,26 @@ pub static ID3D11TEXTURE3D: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Texture3D::SetEvictionPriority", set_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D11Texture3D::GetEvictionPriority", get_eviction_priority)),
         Slot::Api(api!(D3d11, "ID3D11Texture3D::GetDesc", resource_desc)),
+    ],
+};
+
+/// ID3D11Texture3D1。
+pub static ID3D11TEXTURE3D1: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11Texture3D1",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::GetType", resource_type)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::SetEvictionPriority", set_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::GetEvictionPriority", get_eviction_priority)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::GetDesc", resource_desc)),
+        Slot::Api(api!(D3d11, "ID3D11Texture3D1::GetDesc1", resource_desc1)),
     ],
 };
 
@@ -198,6 +238,24 @@ pub static ID3D11SHADERRESOURCEVIEW: Interface = Interface {
     ],
 };
 
+/// ID3D11ShaderResourceView1。
+pub static ID3D11SHADERRESOURCEVIEW1: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11ShaderResourceView1",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetResource", get_resource)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetDesc", view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11ShaderResourceView1::GetDesc1", view_desc1)),
+    ],
+};
+
 /// ID3D11RenderTargetView。
 pub static ID3D11RENDERTARGETVIEW: Interface = Interface {
     module: sake::win::api::Dll::D3d11,
@@ -212,6 +270,24 @@ pub static ID3D11RENDERTARGETVIEW: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView::SetPrivateDataInterface", set_private_data_interface)),
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView::GetResource", get_resource)),
         Slot::Api(api!(D3d11, "ID3D11RenderTargetView::GetDesc", view_desc)),
+    ],
+};
+
+/// ID3D11RenderTargetView1。
+pub static ID3D11RENDERTARGETVIEW1: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11RenderTargetView1",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetResource", get_resource)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetDesc", view_desc)),
+        Slot::Api(api!(D3d11, "ID3D11RenderTargetView1::GetDesc1", view_desc1)),
     ],
 };
 
@@ -450,15 +526,19 @@ pub static ID3D10BUFFER: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 23] = [
+pub static INTERFACES: [&Interface; 27] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
     &ID3D11TEXTURE1D,
     &ID3D11TEXTURE2D,
+    &ID3D11TEXTURE2D1,
     &ID3D11TEXTURE3D,
+    &ID3D11TEXTURE3D1,
     &ID3D11SHADERRESOURCEVIEW,
+    &ID3D11SHADERRESOURCEVIEW1,
     &ID3D11RENDERTARGETVIEW,
+    &ID3D11RENDERTARGETVIEW1,
     &ID3D11DEPTHSTENCILVIEW,
     &ID3D11UNORDEREDACCESSVIEW,
     &ID3D11BLENDSTATE1,
