@@ -84,6 +84,10 @@ static void w(const char *name, const char *start, LPCSTR section, LPCSTR key, L
 #define TWO "[Main]\r\na=1\r\nb=2\r\n[Other]\r\nc=3\r\n"
 #define LOOSE "; top\r\n\r\n[Main]\r\n  a  =  1  \r\n; note\r\nb=2\r\n\r\n\r\n[Other]\r\nc=3\r\n\r\n"
 #define OPEN "[Main]\r\na=1"
+#define NOTED "[Main]\r\na=1\r\n\r\n; about other\r\n\r\n[Other]\r\nc=3\r\n"
+#define GAPS "[Main]\r\n\r\na=1\r\n\r\nb=2\r\n\r\n[Other]\r\n\r\nc=3\r\n\r\n\r\n"
+#define SPACED "[Main]\r\n\ta\t=\t1\t\r\nq = \"old\"  \r\nbare\r\ne=   \r\n"
+#define HEAD "[Main]\r\n[Other]\r\n"
 #define DUP "[Main]\r\na=1\r\na=2\r\n[main]\r\na=3\r\nz=4\r\n"
 
 void entry(void) {
@@ -127,6 +131,27 @@ void entry(void) {
     w("dup_add", DUP, "Main", "z", "9");
     w("dup_delete", DUP, "Main", "a", NULL);
     w("flush", TWO, NULL, NULL, NULL);
+    w("flush_missing", NULL, NULL, NULL, NULL);
+    w("flush_open", OPEN, NULL, NULL, NULL);
+    w("noted_add", NOTED, "Main", "d", "4");
+    w("noted_delete_section", NOTED, "Main", NULL, NULL);
+    w("gaps_add", GAPS, "Main", "d", "4");
+    w("gaps_add_last", GAPS, "Other", "d", "4");
+    w("gaps_delete_key", GAPS, "Main", "a", NULL);
+    w("gaps_delete_section", GAPS, "Main", NULL, NULL);
+    w("gaps_delete_last", GAPS, "Other", NULL, NULL);
+    w("spaced_tab", SPACED, "Main", "a", "22");
+    w("spaced_quote", SPACED, "Main", "q", "new");
+    w("spaced_bare", SPACED, "Main", "bare", "5");
+    w("spaced_blank", SPACED, "Main", "e", "5");
+    w("spaced_delete", SPACED, "Main", "bare", NULL);
+    w("head_add", HEAD, "Main", "a", "1");
+    w("head_add_last", HEAD, "Other", "a", "1");
+    w("open_delete_missing", OPEN, "Main", "zz", NULL);
+    w("open_delete_missing_section", OPEN, "Zz", NULL, NULL);
+    w("open_same", OPEN, "Main", "a", "1");
+    w("missing_delete_section", NULL, "Main", NULL, NULL);
+    w("blank_end_add_section", "[Main]\r\na=1\r\n\r\n\r\n", "New", "b", "2");
 
     n = GetWindowsDirectoryA(windows, 200);
     {
