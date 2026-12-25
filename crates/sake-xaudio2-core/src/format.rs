@@ -48,6 +48,16 @@ impl Sample {
         }
     }
 
+    /// 無音の標本だけか。
+    #[must_use]
+    pub fn silent(self, bytes: &[u8]) -> bool {
+        let quiet = match self {
+            Sample::Unsigned8 => 0x80,
+            Sample::Signed16 | Sample::Signed24 | Sample::Signed32 | Sample::Float32 => 0,
+        };
+        bytes.iter().all(|byte| *byte == quiet)
+    }
+
     /// 並んだ標本 `bytes` の値。
     #[must_use]
     pub fn values(self, bytes: &[u8]) -> Vec<f32> {
