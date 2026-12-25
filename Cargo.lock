@@ -1337,6 +1337,7 @@ dependencies = [
  "sake-guestmem",
  "sake-host-fake",
  "sake-jit",
+ "sake-mac-core",
  "sake-macho",
  "sake-mem",
  "sake-ordered",
@@ -1346,6 +1347,15 @@ dependencies = [
  "sake-wasm",
  "sake-wasmi",
  "sake-x64",
+]
+
+[[package]]
+name = "sake-mac-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-macho",
 ]
 
 [[package]]
