@@ -527,6 +527,7 @@ sake::cases! {
         UnmeasuredWrapLetter = "折り返しを測っていない文字の DrawTextW",
         UnopenableCursorFile = "ディレクトリ・アクセスの拒否・4 GiB を超える・読み込みを出せないカーソルのファイル (測っていない)",
         UnreadableBitmapResource = "読めないビットマップの資源の中身",
+        UnreadableIconInfo = "読めない ICONINFO",
         UnreadableCursorResource = "読めない資源のカーソル",
         UnreadableDrawText = "読めない DrawTextW の文字列",
         UnreadableKeyState = "読めないキーの状態",

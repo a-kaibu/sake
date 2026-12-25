@@ -7,7 +7,7 @@ use crate::store::{Side, Store, StoreError};
 use crate::table::{Access, Opened, Ready, Status, Target};
 use crate::tree::{Body, End, Found, GROUP_RUN, NewBody, NodeId, READ, RIGHTS, SET_GROUP, SET_USER, STICKY, WRITE, named};
 use crate::name::whole;
-use crate::{Answer, Case, Failure, Files, Manner, Refusal};
+use crate::{Answer, Case, Failure, Files, Manner, Refusal, Reading};
 
 /// 名前が無いときに作るか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -230,7 +230,7 @@ impl<S: Store> Files<S> {
         };
         let id = self.tree.create(&self.rules, self.own.identity, at, NewBody::File, mode & used & !self.own.mask)?;
         if let Err(error) = self.store.create(id.get()) {
-            self.tree.unname(parent, &named(last, Refusal::Exists)?)?;
+            self.tree.unname(parent, &named(last, Refusal::Exists)?, self.rules.reading)?;
             return Err(stored(error));
         }
         Ok(id)
@@ -253,6 +253,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn close(&mut self, fd: i32) -> Answer<()> {
         if let Some(Target::Node(id)) = self.table.close(fd)? {
+            self.tree.look(id)?;
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
         }
@@ -299,10 +300,19 @@ impl<S: Store> Files<S> {
                 let content = self.content(id)?;
                 let count = self.store.read(content, place(description.offset)?, out).map_err(stored)?;
                 self.table.description_mut(fd)?.offset = after(description.offset, count)?;
-                self.noticed(id, description.opened.status)?;
+                // (macOS は、一バイトも頼まなければ、読んだことにしない)
+                if !(out.is_empty() && self.rules.reading == Reading::Deferred) {
+                    self.noticed(id, description.opened.status)?;
+                }
                 Ok(count)
             }
-            Target::PipeRead(id) | Target::PipeWrite(id) => self.table.take(id, out),
+            Target::PipeRead(id) | Target::PipeWrite(id) => {
+                // (macOS は、何も無くても読んだ時刻を残す)
+                if self.rules.reading == Reading::Deferred {
+                    self.table.stamp_pipe(id, false, self.tree.now())?;
+                }
+                self.table.take(id, out)
+            }
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
@@ -349,7 +359,12 @@ impl<S: Store> Files<S> {
                 self.store.write(content, place(from)?, data).map_err(stored)?;
                 self.table.description_mut(fd)?.offset = to;
             }
-            Target::PipeRead(id) | Target::PipeWrite(id) => self.table.give(id, data, asked, &self.rules)?,
+            Target::PipeRead(id) | Target::PipeWrite(id) => {
+                if self.rules.reading == Reading::Deferred {
+                    self.table.stamp_pipe(id, true, self.tree.now())?;
+                }
+                self.table.give(id, data, asked, &self.rules)?;
+            }
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
         }
         if !data.is_empty() {
@@ -434,7 +449,9 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, &mut [u8], i64) -> Result<usize, Failure>)]
     pub fn read_at(&mut self, fd: i32, out: &mut [u8], offset: i64) -> Answer<usize> {
         let count = self.peek_at(fd, out, offset)?;
-        self.notice(fd)?;
+        if !(out.is_empty() && self.rules.reading == Reading::Deferred) {
+            self.notice(fd)?;
+        }
         Ok(count)
     }
 

@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_image::{Rect, Size, Turn};
 
 #[cfg(kani)]
-mod proofs;
+pub(super) mod proofs;
 
 /// メソッドの失敗の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

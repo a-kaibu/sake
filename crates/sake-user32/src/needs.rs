@@ -11,6 +11,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::{Gdi, Hgdi};
 use sake_gdi32::colorref::ColorRef;
+use sake_gdi32::draw::{Copied, Grain};
 use sake_gdi32::regions::{Mode, combine_scanline};
 use sake_gdi32::surface::{Area, Region};
 use sake_gdi32::windowed::WindowSurfaces;
@@ -344,6 +345,19 @@ pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: sake
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, Vec<sake_gdi32::surface::Rgb>) -> Result<u32, End>)]
 pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, colors: Vec<sake_gdi32::surface::Rgb>) -> Result<u32, End> {
     sake_gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), width, height, colors)
+}
+
+/// ビットマップ `source` の全体を、形 `grain` へ写した画素 ([`sake_gdi32::draw::copied_bitmap`])。
+///
+/// # 契約
+/// - 拒む: [`sake_gdi32::draw::copied_bitmap`] の拒むもの
+/// - 後: 画素。無いハンドルなら `None` @test(sake::guests iconmade::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+pub(super) fn copied_bitmap(ctx: &mut Ctx<'_, '_, User>, api: &'static str, source: Hgdi, grain: Grain) -> Result<Option<Copied>, End> {
+    sake_gdi32::draw::copied_bitmap(&mut ctx.on::<Gdi>(), api, source, grain)
 }
 
 /// システムのカーソルの色の面の写しのビットマップを gdi32 に作る (GetIconInfo)。
