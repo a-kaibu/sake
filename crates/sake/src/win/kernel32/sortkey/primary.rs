@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn the_measured_pairs_order_like_windows() {
-        let rules = Rules { ignore_case: true, string_sort: false, code_page: CodePage::Japanese };
+        let rules = Rules { ignore_case: true, string_sort: false, numbers: false, ignore_symbols: false, code_page: CodePage::Japanese };
         let mut decided = 0;
         for ((first, second), measured) in PAIRS.iter().zip(PAIR_ORDERS_932) {
             let (Some(a), Some(b)) = (primaries(first, rules), primaries(second, rules)) else { panic!("測った組の列が読めない") };
