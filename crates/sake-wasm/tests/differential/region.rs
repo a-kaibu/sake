@@ -403,3 +403,26 @@ proptest! {
         prop_assert_eq!(starts(&mut ram, CODE, case.gate, Selectors::WINDOWS.empty(), BlockLimit::MAX), chosen);
     }
 }
+
+/// 先頭の比較が外への分岐を選び、残る道が周へ戻る場合。逆向きの条件もバイト読み出し、フラグ、
+/// どの実行量で止めても参照実行器と一致する。
+#[test]
+fn inverted_region_branches_preserve_flags_faults_and_budgets() {
+    for condition in [4, 5] { // JZ / JNZ to the outside HLT.
+        let bytes = assemble(&[
+            (vec![0x8a, 0x06, 0x46, 0x84, 0xc0], Jump::If { cond: condition, to: 2 }),
+            (vec![0x49], Jump::If { cond: 5, to: 0 }),
+        ]);
+        let (mut ram, mut cpu) = program(&bytes);
+        ram.data_mut()[..4].copy_from_slice(&[0, 0x80, 0xff, 1]);
+        for address in [DATA, DATA + 1, 0xF000_0000] {
+            cpu.set_reg(Reg::Esi, address);
+            cpu.set_reg(Reg::Ecx, 3);
+            let mut translator = direct();
+            for budget in 0..=24 {
+                same_for(&mut translator, &ram, cpu, None, budget);
+            }
+            assert!(!translator.block(CODE).unwrap().joined.is_empty());
+        }
+    }
+}

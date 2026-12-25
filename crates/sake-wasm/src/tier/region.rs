@@ -14,7 +14,7 @@
 
 use sake_cpu::ieee::Size;
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
-use sake_ssa::ir::{Block, Node, Step, Value};
+use sake_ssa::ir::{Bin, Block, Node, Step, Value, Wide};
 use wasm_encoder::{BlockType, Instruction};
 
 use super::entry::{Untouched, entry_reads, holds_entry};
@@ -88,6 +88,25 @@ impl Way {
 fn inside(blocks: &[Block], from: usize, target: u32) -> Option<usize> {
     let at = blocks.binary_search_by_key(&target, sake_ssa::ir::Block::start).ok()?;
     (at == 0 || at > from).then_some(at)
+}
+
+/// (x == 0) の否定は x 自体の非零判定。比較の結果 (0 または 1) と 1 の XOR の否定は元の比較。
+/// 任意の整数の XOR は反転とみなさない。
+fn inverse_operand(block: &Block, value: Value) -> Option<Value> {
+    match block.node(value)? {
+        Node::Bin(Bin::Eq, a, b) => crate::plan::equal_zero(block, a, b),
+        Node::Bin(Bin::Xor, a, b) => {
+            let (other, one) = if block.node(a) == Some(Node::Const(1)) { (b, a) } else { (a, b) };
+            if block.node(one) == Some(Node::Const(1))
+                && matches!(block.node(other), Some(Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, ..) | Node::Wide(Wide::OverU | Wide::OverS, ..)))
+            {
+                Some(other)
+            } else {
+                None
+            }
+        }
+        Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => None,
+    }
 }
 
 /// ブロックごとの、入口の EFLAGS の要るビットと、最後の EFLAGS の値を次のブロックが読むか。
@@ -241,6 +260,20 @@ impl Tier<'_> {
         self.steps(times)
     }
 
+    /// 逆向きに分岐する条件。使う所に書く式だけを扱うので、既に計算する値を計算し直さない。
+    /// 簡約できたら逆向きの条件を積んで true、他は元の条件を積んで false。
+    #[flux_rs::spec(fn(&mut Self, Value) -> bool)]
+    fn inverted_condition(&mut self, value: Value) -> bool {
+        if self.inline.get(value.index()).copied().unwrap_or(false)
+            && let Some(other) = inverse_operand(self.block, value)
+        {
+            self.value(other);
+            return true;
+        }
+        self.value(value);
+        false
+    }
+
     /// ブロックの終わり: 後の状態を局所変数へ移し、次のブロックへ移る。
     ///
     /// # 契約
@@ -255,26 +288,36 @@ impl Tier<'_> {
         self.flush_halves();
         self.x87_flush(Some(last));
         self.mmx_flush(Some(last));
-        match way {
-            Way::To(_) => {}
-            Way::Fork(value, _, _) | Way::Anywhere(value) => self.value(value),
-        }
-        self.carry(shared, last, full);
-        self.count_steps(count);
         // 行き先のブロックの深さ: 番号の大きいブロックほど外。
         let level = |target: u32| {
             let at = inside(blocks, index, target)?;
             Some(if at == 0 { TOP } else { TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(at)).ok()?) })
         };
+        let (yes_level, no_level) = match way {
+            Way::Fork(_, yes, no) => (level(yes), level(no)),
+            Way::To(_) | Way::Anywhere(_) => (None, None),
+        };
+        let inverted = match way {
+            Way::To(_) => false,
+            Way::Fork(value, _, _) if yes_level.is_none() && no_level.is_some() => self.inverted_condition(value),
+            Way::Fork(value, _, _) | Way::Anywhere(value) => {
+                self.value(value);
+                false
+            }
+        };
+        self.carry(shared, last, full);
+        self.count_steps(count);
         match way {
             Way::To(target) => self.go(shared, target, level(target)),
-            Way::Fork(_, yes, no) => match (level(yes), level(no)) {
+            Way::Fork(_, yes, no) => match (yes_level, no_level) {
                 (Some(inner), other) => {
                     self.op(Instruction::BrIf(self.label(inner)));
                     self.go(shared, no, other);
                 }
                 (None, Some(inner)) => {
-                    self.op(Instruction::I32Eqz);
+                    if !inverted {
+                        self.op(Instruction::I32Eqz);
+                    }
                     self.op(Instruction::BrIf(self.label(inner)));
                     self.go(shared, yes, None);
                 }
@@ -424,6 +467,49 @@ impl Tier<'_> {
             self.konst(0);
             self.op(Instruction::LocalGet(from));
             self.op(Instruction::I32Store(at_state(offset)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod inverse_tests {
+    use super::*;
+    use sake_ssa::ir::{Input, Stop};
+
+    #[test]
+    fn inversion_uses_only_zero_equality_or_explicit_boolean_complements() {
+        let block = Block {
+            start: 0,
+            end: 0,
+            nodes: vec![
+                Node::Input(Input::Reg(sake_cpu::Reg::Eax)),
+                Node::Const(0),
+                Node::Const(1),
+                Node::Bin(Bin::Eq, Value(0), Value(1)),
+                Node::Bin(Bin::Eq, Value(1), Value(0)),
+                Node::Bin(Bin::Xor, Value(3), Value(2)),
+                Node::Bin(Bin::Xor, Value(2), Value(4)),
+                Node::Bin(Bin::Xor, Value(0), Value(2)),
+                Node::Bin(Bin::Eq, Value(0), Value(2)),
+                Node::Bin(Bin::Ult, Value(0), Value(2)),
+                Node::Bin(Bin::Xor, Value(9), Value(2)),
+                Node::Bin(Bin::Slt, Value(0), Value(2)),
+                Node::Bin(Bin::Xor, Value(11), Value(2)),
+                Node::Wide(Wide::OverU, Value(0), Value(0), Value(2)),
+                Node::Bin(Bin::Xor, Value(13), Value(2)),
+                Node::Wide(Wide::OverS, Value(0), Value(0), Value(2)),
+                Node::Bin(Bin::Xor, Value(15), Value(2)),
+            ],
+            effects: vec![],
+            steps: vec![],
+            stop: Stop::Limit,
+        };
+        for (node, expected) in [
+            (3, Some(0)), (4, Some(0)), (5, Some(3)), (6, Some(4)),
+            (7, None), (8, None), (10, Some(9)), (12, Some(11)),
+            (14, Some(13)), (16, Some(15)), (17, None),
+        ] {
+            assert_eq!(inverse_operand(&block, Value(node)), expected.map(Value));
         }
     }
 }
