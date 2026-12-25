@@ -1,7 +1,7 @@
 //! 描画のバッファの純な規則の Kani の証明。
 
-use super::rules::{self, Change, Form};
-use sake::win::geom::Rect;
+use super::{self as rules, Change, Form};
+use sake_raster::geom::Rect;
 
 /// 番号 0 から 3 だけが形で、大きさは四角の幅と高さ (白黒は 32 の倍数へ切り上げ、上の行からの形は高さが負)。任意の番号と四角。
 #[kani::proof]

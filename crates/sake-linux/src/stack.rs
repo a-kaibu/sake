@@ -271,7 +271,7 @@ mod tests {
     use proptest::prelude::*;
 
     fn image() -> Image {
-        Image { entry: 0x0804_9000, headers: 0x0804_8034, header_count: 3, segments: Vec::new(), end: 0, stack: StackMark::Data }
+        Image { entry: 0x0804_9000, headers: 0x0804_8034, header_count: 3, segments: Vec::new(), end: 0, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() }
     }
 
     fn contents<'a>(arguments: &'a [&'a CStr], environment: &'a [&'a CStr]) -> Contents<'a> {
