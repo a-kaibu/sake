@@ -3,6 +3,7 @@
 use sake_save::Save;
 use super::super::format::Format;
 use super::super::real;
+use super::measured::Measured;
 use super::spans::Spans;
 
 /// 位置の範囲ごとの書式。
@@ -107,6 +108,12 @@ pub(crate) struct Layout {
     /// GDI に合わせるなら、その求め方。
     #[save(7)]
     pub(crate) compatible: Option<Compatible>,
+    /// 行の中のオブジェクトと印の測った値。性質を変えたら `None`。
+    #[save(8, absent = None)]
+    pub(crate) measured: Option<Measured>,
+    /// 測った値を持つ間の、オブジェクトと印の参照 (一つごと)。
+    #[save(9, absent = Vec::new())]
+    pub(crate) held: Vec<u32>,
 }
 
 impl Layout {
@@ -119,6 +126,6 @@ impl Layout {
     /// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめるだけ)
     pub(crate) fn new((factory, format): (u32, Format), text: Vec<u16>, sides: [u32; 2], compatible: Option<Compatible>) -> Option<Self> {
         let styles = Spans::new(Style::of(&format));
-        sides.iter().all(|side| real::not_negative(*side)).then_some(Self { factory, text, format, sides, parted: false, styles, compatible })
+        sides.iter().all(|side| real::not_negative(*side)).then_some(Self { factory, text, format, sides, parted: false, styles, compatible, measured: None, held: Vec::new() })
     }
 }

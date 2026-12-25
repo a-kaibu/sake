@@ -11,6 +11,7 @@ use sake::win::api::{Api, api, unsupported};
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use crate::dxgi::status::Watches;
 use crate::dxgi::object::{Face, Kind, face, place, put};
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, SDK_COMPONENT_MISSING, SOFTWARE_ADAPTER, UNSUPPORTED};
 use sake::win::ole32::com::S_OK;
@@ -167,7 +168,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
     let chosen = requested_level(ctx, (levels, count))?;
     let owner = match adapter.0 {
         0 => {
-            let factory = place(ctx.dll_mut(), Kind::Factory { first: true }, Vec::new(), Vec::new())?;
+            let factory = place(ctx.dll_mut(), Kind::Factory { first: true, watches: Watches::default() }, Vec::new(), Vec::new())?;
             place(ctx.dll_mut(), Kind::Adapter { index: SOFTWARE_ADAPTER }, vec![factory], Vec::new())?
         }
         adapter => ctx.dll().adapter(API, adapter)?.0,

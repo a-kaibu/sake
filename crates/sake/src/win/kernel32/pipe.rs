@@ -27,7 +27,7 @@ use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 use crate::win::kernel32::overlapped::Quiet;
-use crate::win::kernel32::ports::Binding;
+use crate::win::kernel32::ports::{Binding, Packet, PortKey};
 use crate::win::kernel32::notice::{self, Area, Notice};
 use crate::win::kernel32::overlapped::Status;
 use crate::win::kernel32::park::signal_of;
@@ -176,6 +176,9 @@ pub(in crate::win) struct Pipes {
     /// 名前のパイプの空きを待つスレッド。
     #[save(7, absent = waits::Waiters::default())]
     waiters: waits::Waiters,
+    /// 休んでいるプロセスの完了ポートへ届ける知らせ。呼び出しの終わりに届けて空にする。
+    #[save(8, absent = Vec::new())]
+    outbox: Vec<(ProcessId, PortKey, Packet)>,
 }
 
 /// 呼び出しを頼んで待つスレッド。
@@ -294,6 +297,15 @@ pub enum Outs {
 }
 
 impl Pipes {
+    /// 休んでいるプロセスへ届ける知らせを取り出す。
+    ///
+    /// # 契約
+    /// - 後: 積んだ順の知らせを返し、空にする @test(sake::guests npchild::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(in crate::win) fn take_outbox(&mut self) -> Vec<(ProcessId, PortKey, Packet)> {
+        core::mem::take(&mut self.outbox)
+    }
+
     /// 使っていない番号。
     ///
     /// # 契約
