@@ -24,7 +24,8 @@ mod sse;
 mod string;
 mod x87;
 
-pub use self::outline::{Control, ControlledOutline, Outline, outline, outline_control};
+pub use self::outline::{Ending, Outline, outline};
+pub(crate) use self::outline::outlined;
 pub use self::mmx::lifted as mmx_lifted;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;

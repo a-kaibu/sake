@@ -16,3 +16,4 @@ pub mod shading;
 pub mod single;
 pub mod soft3d;
 pub mod surface;
+pub mod texel;

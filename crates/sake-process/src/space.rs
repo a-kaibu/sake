@@ -12,6 +12,7 @@ use crate::abort::{Abort, limited, state};
 
 #[cfg(kani)]
 mod proofs;
+mod fork;
 mod shared;
 pub use self::shared::Shared;
 

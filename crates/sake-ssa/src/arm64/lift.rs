@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 use sake_arm64::{Index, Vreg};
 use sake_arm64::exec::{fetch_decode, fixed};
-use sake_arm64::inst::{Data, Inst, Memory, System, SystemRegister, WritableRegister};
+use sake_arm64::inst::{Branch, Data, Inst, JumpKind, Memory, System, SystemRegister, WritableRegister};
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::inst::Atomicity;
 use sake_isa::{Addr64, Bus, Gate};
@@ -14,7 +14,7 @@ use sake_isa::{Addr64, Bus, Gate};
 use crate::build::Builder;
 use crate::exact::{Rounding, Settled};
 use crate::ir::{Node, Step, Stop, V128, Value};
-use crate::lift::{Reach, walk};
+use crate::lift::{Ending, Outline, Reach, outlined, walk};
 
 use super::exec::{ArmExec, Now};
 use super::flags::Flags;
@@ -193,4 +193,25 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
         if lifter.instruction(inst, pc.get()) { Ok((pc.wrapping_add(4), last)) } else { Err(Stop::Unlifted) }
     });
     Block { start, end: end.get(), nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
+}
+
+/// `start` からのブロックの外形。引数は [`lift`] と同じ (不正確の印の仮定は外形を変えない)。
+///
+/// # 契約
+/// - 後: 同じ引数の lift のブロックと、先頭・終わり・命令の数が等しく、targets はその最後の番地の取りうる番地を全て含む (レジスタへの分岐なら空) @test(an_arm64_outline_agrees_with_the_lifted_block)
+/// - 変える: bus
+pub fn outline<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Outline<Addr64> {
+    outlined(start, gate, limit, |pc| {
+        let inst = fetch_decode(bus, pc.get()).map_err(|_| Stop::Undecodable)?;
+        let ending = match (reach(inst), inst) {
+            (Reach::Before(stop), _) => return Err(stop),
+            (Reach::Inside, _) => None,
+            (Reach::Last, Inst::Branch(Branch::Always { link: true, offset })) => Some(Ending::Call(pc.wrapping_add(offset))),
+            (Reach::Last, Inst::Branch(Branch::Always { link: false, offset })) => Some(Ending::Jump(pc.wrapping_add(offset))),
+            (Reach::Last, Inst::Branch(Branch::If { offset, .. } | Branch::Compare { offset, .. } | Branch::Test { offset, .. })) => Some(Ending::Fork(pc.wrapping_add(offset))),
+            (Reach::Last, Inst::Branch(Branch::Register { kind: JumpKind::Return, .. })) => Some(Ending::Return),
+            (Reach::Last, _) => Some(Ending::Elsewhere),
+        };
+        Ok((pc.wrapping_add(4), ending))
+    })
 }

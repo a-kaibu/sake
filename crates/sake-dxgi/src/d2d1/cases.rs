@@ -13,6 +13,8 @@ sake::cases! {
         TextParams = "文字の描き方 (IDWriteRenderingParams) の指定",
         UnmeasuredFormat = "作れるか測っていない画素の形式",
         UnmeasuredSupport = "IsSupported の、使い方か機能の度合いの指定と、合わせた描画先",
+        UnmeasuredModes = "混ぜ方か長さの単位を変えた描画先に描く方法",
+        UnmeasuredOptions = "作れるか測っていない文脈の選択肢",
         UnmeasuredInterface = "オブジェクトが答えるか測っていない IID",
         UnpaintedFormat = "色を 1 バイトずつ持たない形式の描画先とビットマップで描く方法",
         WideDrawing = "縁の座標が単精度の計算であふれる長方形と切り抜きと、塗れる範囲から遠い線の縁",

@@ -14,7 +14,7 @@ use crate::win::error::WinError;
 use crate::win::{Reply, state};
 use crate::guest::Va;
 use crate::win::kernel32::ctype::ansi::{Mapping, map_bytes};
-use crate::win::kernel32::sortkey::{Rules, compare_keys, sort_key};
+use crate::win::kernel32::sortkey::{PLAIN_FLAGS, Rules, compare_keys, sort_key};
 use std::cmp::Ordering;
 use crate::win::encoding::Encoding;
 use crate::run::CodePage;
@@ -242,6 +242,33 @@ fn wide_order(first: &[u16], second: &[u16], rules: Rules) -> Option<Ordering> {
     order_of(&exact_ansi(first, rules.code_page)?, &exact_ansi(second, rules.code_page)?, rules)
 }
 
+/// 旗の付いた比べ方で順を決められない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unordered {
+    /// 受け取らない旗 (ERROR_INVALID_FLAGS)。
+    Flags,
+    /// 並べ方を測っていない文字か、文字と旗の組。
+    Unmeasured,
+}
+
+/// 二つの UTF-16 の列の、旗 `flags` での並べ方の順 (CompareStringW の比べ方)。
+///
+/// # 契約
+/// - 拒む: 受け取らない旗は `Flags`。[`wide_order`] の拒む文字と、ASCII でない文字と [`PLAIN_FLAGS`] の他の旗の組は `Unmeasured`
+/// - 後: 0 の単位は無いものとし、他は [`Rules::linguistic`] の決まりのキーの順 @test(sake::guests varcmpkind::the_default_host_matches_windows) @test(sake::guests varcmpedge::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位と旗はどの値でも (比べるだけ)
+pub fn linguistic_order(first: &[u16], second: &[u16], flags: u32, code_page: CodePage) -> Result<Ordering, Unordered> {
+    let rules = Rules::linguistic(flags, code_page).ok_or(Unordered::Flags)?;
+    let weighted = |units: &[u16]| units.iter().copied().filter(|unit| *unit != 0).collect::<Vec<_>>();
+    let (first, second) = (weighted(first), weighted(second));
+    let foreign = first.iter().chain(&second).any(|unit| *unit > 0x7F);
+    if first != second && foreign && flags & !PLAIN_FLAGS != 0 {
+        return Err(Unordered::Unmeasured);
+    }
+    wide_order(&first, &second, rules).ok_or(Unordered::Unmeasured)
+}
+
 /// 元へ戻せる ANSI のバイト列。
 ///
 /// # 契約
@@ -284,7 +311,7 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: En
         let order = (first.get() != 0).cmp(&(second.get() != 0));
         return ctx.fail(WinError::INVALID_PARAMETER, signed(order));
     }
-    let rules = Rules { ignore_case, string_sort: false, code_page: ctx.core().code_page };
+    let rules = Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: ctx.core().code_page };
     let ordered = match encoding {
         Encoding::Ansi => {
             let first = text_for(ctx, api, first.get(), u32::MAX)?;

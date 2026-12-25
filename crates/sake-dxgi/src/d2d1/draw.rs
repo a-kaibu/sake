@@ -5,6 +5,7 @@
 use super::D2d1;
 use super::blend;
 use super::brush::{Linear, stops};
+use super::context::Modes;
 use super::factory::{E_INVALIDARG, WRONG_FACTORY, reals};
 use super::figure::{Figure, Outline};
 use super::form::{BGRA, Format, IGNORED, count};
@@ -36,8 +37,8 @@ const LAST_SAMPLING: u32 = 1;
 /// 描画先 `this` が、物 `used` を使って描いてよいか。
 ///
 /// # 契約
-/// - 拒む: 描画先のポインタでないか、`used` が装置の物でなければ `NotObject`
-/// - 後: 描いている間でなければ D2DERR_WRONG_STATE、`used` が他の装置の物なら D2DERR_WRONG_RESOURCE_DOMAIN を覚えて `false` @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 拒む: 描画先のポインタでないか、`used` が装置の物でなければ `NotObject`、混ぜ方か長さの単位を変えていれば `UnmeasuredModes`
+/// - 後: 描いている間でないか、描く先が無ければ D2DERR_WRONG_STATE、`used` が他の装置の物なら D2DERR_WRONG_RESOURCE_DOMAIN を覚えて `false` @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
@@ -49,8 +50,15 @@ pub(super) fn ready(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, u
         Some(used) => thing(ctx.dll(), api, used)?.0 != device,
         None => false,
     };
-    let Target { scene, state, .. } = change(ctx, api, this)?;
+    let Target { scene, state, place, modes, .. } = change(ctx, api, this)?;
     let ready = scene.draws(state.tags);
+    if ready && *place == Place::Context {
+        scene.record(WRONG_STATE, state.tags);
+        return Ok(false);
+    }
+    if ready && *modes != Modes::PLAIN {
+        return Err(unsupported(api, D2d1Case::UnmeasuredModes));
+    }
     if ready && foreign {
         scene.record(WRONG_DOMAIN, state.tags);
     }
@@ -354,7 +362,7 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opa
         held.record(E_INVALIDARG);
         return Ok(Reply::Return(0));
     }
-    if held.place == Place::Bitmap(bitmap.0) {
+    if held.place.bitmap() == Some(bitmap.0) {
         held.record(BOUND_AS_TARGET);
         return Ok(Reply::Return(0));
     }
@@ -444,22 +452,17 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `NotObject`
-/// - 後: 合わせた描画先ならビットマップの今の画素に、ウィンドウなら描画先の画素に、溜めた命令を順に描く @test(sake::guests d2dorder::the_default_host_matches_windows)
+/// - 後: 描く先のビットマップの今の画素に、溜めた命令を順に描く。描く先の無い文脈は命令を溜めない @test(sake::guests d2dorder::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップを書き換えるために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
-    let Target { place, queue, .. } = change(ctx, api, this)?;
-    match place {
-        Place::Window { image, .. } => queue.run(image),
-        Place::Bitmap(bitmap) => {
-            let (bitmap, mut queue) = (*bitmap, core::mem::replace(queue, Queue::new()));
-            queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image);
-            change(ctx, api, this)?.queue = queue;
-        }
-    }
+    let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let mut queue = core::mem::replace(&mut change(ctx, api, this)?.queue, Queue::new());
+    queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image);
+    change(ctx, api, this)?.queue = queue;
     Ok(())
 }
 
@@ -474,8 +477,10 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
-    let Place::Window { hwnd, image, .. } = &target(ctx.dll(), api, this)?.place else { return Ok(()) };
-    let client = super::needs::client_size(ctx, *hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
-    let (hwnd, pixels) = (*hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);
+    let Place::Window { hwnd, .. } = target(ctx.dll(), api, this)?.place else { return Ok(()) };
+    let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
+    let client = super::needs::client_size(ctx, hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
+    let (hwnd, pixels) = (hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);
     pixels.map_or(Ok(()), |pixels| super::needs::show_on_window(ctx, hwnd, pixels))
 }
