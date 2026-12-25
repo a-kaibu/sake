@@ -23,7 +23,7 @@ use crate::image::format::PixelFormat;
 use crate::image::palette::Palette;
 use crate::needs;
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// GDI+ が画素を持つ絵の、幅と高さの最大。
 const MOST_SIDE: u32 = 0x01ff_ffff;

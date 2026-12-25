@@ -19,7 +19,7 @@ use crate::image::{Image, share_image};
 use crate::matrix::Matrix;
 use crate::objects;
 use sake_vector::real::Real;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 絵の筆の関数。
 pub static APIS: [Api; 15] = [

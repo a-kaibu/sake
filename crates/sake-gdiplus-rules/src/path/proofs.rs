@@ -1,8 +1,8 @@
 //! 点の種類の受け取り (`admits`) と、足した多角形の点の数と種類の、全ての値についての性質。規則そのものは guest/gdippath.golden の全ての
 //! 並びと `tests` が照らす。
 
-use super::rules::{Path, admits};
-use crate::objects::Point;
+use super::{Path, admits};
+use crate::Point;
 use sake_vector::real::Real;
 use crate::status::Status;
 

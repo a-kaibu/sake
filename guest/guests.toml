@@ -3906,6 +3906,12 @@ about = "CreateFile2 の作り方と余分の引数ごとの答えを確かめ�
 golden = true
 
 [[guest]]
+name = "openfile"
+behaviors = "none"
+about = "OpenFile の旗ごとの答えと OFSTRUCT を確かめるゲスト (`guest/openfile.c`)。"
+golden = true
+
+[[guest]]
 name = "timershare"
 about = "子のプロセスが作って動かした名前つきの待機可能タイマと、持ったままの mutex が、子の終わった後も親で使えるかを確かめるゲスト (`guest/timershare.c`)。"
 golden = true

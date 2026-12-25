@@ -30,7 +30,7 @@ use crate::font::family::{face_in, use_cells};
 use crate::format::{Format, Generic};
 use crate::graphics::Graphics;
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 use sake_gdiplus_rules::decoration::Mark;
 use sake_vector::real::Real;
 

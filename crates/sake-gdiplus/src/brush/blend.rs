@@ -16,7 +16,7 @@ use crate::brush::Brush;
 use crate::brush::kind::{Kind, change_kind, held_kind};
 use crate::objects;
 use sake_vector::real::{Double, Real, bell};
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 混ぜ方の並びの長さの上限 (256 MiB)。これより長い並びの写しを GDI+ が確保できるかは、そのときの空きで決まる。
 const MOST_PAIRS: usize = 0x0200_0000;
