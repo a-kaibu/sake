@@ -1584,6 +1584,7 @@ dependencies = [
  "flux-rs",
  "object 0.37.3",
  "proptest",
+ "sake-cpu",
  "sake-harness",
  "sake-isa",
  "sake-save",

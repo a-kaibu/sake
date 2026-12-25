@@ -1,6 +1,6 @@
 //! インデックスの選ぶ頂点。
 
-use crate::common::indices::Width;
+use sake_raster::shading::indices::Width;
 use sake_num::host_len;
 
 /// 図形の選ぶ頂点の番号。
@@ -67,7 +67,7 @@ impl Chosen {
 #[cfg(test)]
 mod tests {
     use super::Chosen;
-    use crate::common::indices::Width;
+    use sake_raster::shading::indices::Width;
     use proptest::collection::vec;
     use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 

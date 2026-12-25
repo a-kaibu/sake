@@ -313,3 +313,7 @@ _fsopen
 _wfsopen
 tmpnam
 _wtmpnam
+fgetwc
+getwc
+fputwc
+putwc

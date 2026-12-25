@@ -37,6 +37,57 @@
 - 判断と計算は、値を受けて値を返す関数に書く。ファイル・時計・画面・プロセスに触れるのは外側だけにし、`sake::host` の trait で渡す。
 - 状態の要らない計算は、`sake` の下の crate (`sake-raster`・`sake-font`・`sake-shader` など) に置く。`sake` を作り直さずに試験できる。
 
+## DLL の計算を切り出す
+
+DLL の crate `sake-X` の計算と状態の型は `sake-X-core` に置き、`sake-X` にはゲストとのやり取りだけを残す。複数の DLL が使う計算は、
+分野の crate (`sake-raster` など) に置く。`sake-X-core` は `sake` にも kome にも依存しない。実行の文脈 (`Ctx`) もゲストのメモリも
+名指せないので、計算の途中で読み書きする関数は書けない。依存は `architecture.toml` の表が縛る。
+
+一つの API は、読む・計算する・書き戻すの順に進める。`sake-dxgi` の `create_buffer` では `words` が読み、`buffer` が計算し、`finish` が書き戻す。
+
+```rust
+let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(buffer);
+finish(ctx, API, this.0, checked, (data, out))
+```
+
+| もの | 書き方 | 例 |
+| --- | --- | --- |
+| 入力 | 番地でなく、読んだ後の値 (`[u32; 6]`・`&[u8]`) を受ける。読む範囲が値で決まるなら、範囲を答える関数と、読んだ中身を受ける関数に分ける | `draw::Plan` (`sake-d3d9-core`) |
+| 拒む理由 | core の列挙で返す。HRESULT や `End` への訳は `sake-X` の一か所で行う | `describe::Refused` と `create::code` |
+| ゲストのメモリや識別子を持つ状態 | 型引数にする。試験は `()` や数で埋める | `resource::Resource<M>`・`view::View<R>` |
+| 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける。`sake-X` がその順に実行する | `lives::Cleanup` |
+| 保存する型 | そのまま移す。`#[save(n)]` の番号は変えない。台帳は型の道筋が変わるので作り直す ([save.md](save.md)) | `states`・`block` |
+
+切り出しは、計算のまとまり一つを一つの PR にする。動きは変えない。元のゲストの試験がそのまま通ることを確かめる。
+
+### 試験
+
+試験は `<module>/tests.rs` に置き、`proptest` の性質 (PBT) を先に書く。実装の式を写しても誤りは見つからないので、次のどれかと比べる。
+
+| 比べる相手 | 向くもの | 例 |
+| --- | --- | --- |
+| 遅くても明らかな数え方 (画素や番号を一つずつ見る、広い整数で計算する) | 範囲・配置・添字 | `layout/tests.rs`・`view/tests.rs` (`sake-d3d11-core`) |
+| 小さなモデルに、乱数で作った呼び出しの列を同じ順に当てたもの | 参照の数・状態の記録・待ち行列 | `common/lives/tests.rs`・`d3d9/block/tests.rs` (`sake-d3d9-core`) |
+| 入力を組み立てた元の値 | 読み取り (組み立てて読むと元に戻る。切れた入力や乱れた入力でも止まらない) | `dxbc/tests.rs` (`sake-d3d11-core`) |
+| Windows の実機の記録 | どの値を拒むか、番号の表 | `guest/*.golden` とゲストの試験 |
+
+- 入力は、受ける値・境の値・整数の端が混ざるように作る。一様な乱数だけでは、ほとんどが最初の検査で拒まれる。
+- 件数は 500 に留める。PR を出す前に一度だけ `--release` で 15 万件まで増やして走らせる。見つかった反例は、固定した入力の試験として残す。
+- 比べ方・定数・境の判定をわざと一つずつ壊し、試験が落ちることを確かめる。落ちなければ試験を足す。
+- 全ての入力で成り立つ短い計算は、Kani の証明にもする。
+
+### crate を足す
+
+`sake-d3d11-core` の `Cargo.toml` と `lib.rs` を手本にし、次に足す。
+
+- ルートの `Cargo.toml` の `members` と `workspace.dependencies`
+- `architecture.toml` の表と、使う crate の `dependencies`
+- `.cargo/mutants.toml` の `examine_globs`
+- `fuzz` と `checks/*` の `Cargo.lock`
+
+最初の切り出しの例: Direct3D 9 は [PR 649](https://github.com/a-kaibu/sake/pull/649)、Direct3D 11 は [PR 693](https://github.com/a-kaibu/sake/pull/693)。
+参照の数と後始末は [PR 667](https://github.com/a-kaibu/sake/pull/667)。
+
 ## 規則 (sake-lint)
 
 `cargo run -q --locked --profile test -p sake-lint` で全てを照らす。規則の一覧は `crates/sake-lint/src/lib.rs` の `RULES` にある。

@@ -51,6 +51,17 @@ pub(super) fn gripped(layout: &Layout) -> Vec<Grip> {
     grips
 }
 
+/// 最後の参照を放すレイアウト `layout` の持つ参照の全て: 書式の範囲の参照と、印と、測った寸法と共に持つ参照。
+///
+/// # 契約
+/// - 後: [`gripped`] に、NULL でない印と [`Layout::held`] を足した並び @test(sake::guests dwinline::the_default_host_matches_windows)
+pub(super) fn released_grips(layout: &Layout) -> Vec<Grip> {
+    let mut grips = gripped(layout);
+    let sign = (layout.format.sign != 0).then_some(layout.format.sign);
+    grips.extend(sign.into_iter().chain(layout.held.iter().copied()).map(Grip::Guest));
+    grips
+}
+
 /// 参照の並び `before` に無く `after` に在るもの (重なりは数で比べる)。
 ///
 /// # 契約

@@ -5,7 +5,7 @@
 
 use super::first::Work;
 use super::ids::{face_of, factory_face};
-use super::grips::{gripped, guests_released};
+use super::grips::{Grip, guests_released, released_grips};
 use super::held::{dropped, kind_at, referenced};
 use super::object::{Face, Factory, Kind, interface};
 use super::Dwrite;
@@ -223,7 +223,11 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> R
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::Release";
-    let grips = if let Kind::Layout(layout) = kind_at(ctx, API, this.0)? { gripped(layout) } else { Vec::new() };
+    let grips = match kind_at(ctx, API, this.0)? {
+        Kind::Layout(layout) => released_grips(layout),
+        Kind::Format(format) => (format.sign != 0).then_some(Grip::Guest(format.sign)).into_iter().collect(),
+        Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => Vec::new(),
+    };
     match dropped(ctx, API, this.0)? {
         0 => guests_released(ctx, &grips),
         left => Ok(Reply::Return(left)),
