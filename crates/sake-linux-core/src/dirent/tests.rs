@@ -1,13 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
-
-/// `bytes` の `at` からの `width` バイトの数。
-fn read(bytes: &[u8], at: usize, width: usize) -> u64 {
-    let mut word = [0; 8];
-    word[..width].copy_from_slice(&bytes[at..at.saturating_add(width)]);
-    u64::from_le_bytes(word)
-}
+use crate::little::read;
 
 fn kind() -> impl Strategy<Value = Kind> {
     prop_oneof![Just(Kind::Device), Just(Kind::Directory), Just(Kind::File), Just(Kind::Link)]
