@@ -432,6 +432,92 @@ static void surfaces(void) {
     }
 }
 
+/* 端が 4 の倍数でない段 (12 × 20 の二段目は 6 × 10) の UpdateSurface。 */
+static void uneven(void) {
+    static const RECT RECTS[] = {{0, 0, 6, 10}, {4, 8, 6, 10}, {0, 0, 4, 4}, {0, 0, 6, 8}, {0, 0, 2, 2}, {4, 0, 6, 4}};
+    DWORD f, r;
+    for (f = 0; f < FORMAT_COUNT; f += 5) {
+        DWORD format = FORMATS[f];
+        void *from = NULL;
+        void *to = NULL;
+        void *source = NULL;
+        void *into = NULL;
+        POINT place = {0, 0};
+        SLOT(CALL8, dev, DEVICE9_CREATE_TEXTURE)(dev, 12, 20, 0, 0, format, SYSTEMMEM, (DWORD)&from, 0);
+        SLOT(CALL8, dev, DEVICE9_CREATE_TEXTURE)(dev, 12, 20, 0, 0, format, DEFAULT, (DWORD)&to, 0);
+        SLOT(CALL2, from, TEXTURE9_GET_SURFACE_LEVEL)(from, 1, (DWORD)&source);
+        SLOT(CALL2, to, TEXTURE9_GET_SURFACE_LEVEL)(to, 1, (DWORD)&into);
+        key("uneven.null", format, 0, 0);
+        line("", SLOT(CALL4, dev, DEVICE9_UPDATE_SURFACE)(dev, (DWORD)source, 0, (DWORD)into, 0));
+        for (r = 0; r < sizeof(RECTS) / sizeof(RECTS[0]); r++) {
+            key("uneven", format, r, 0);
+            line("", SLOT(CALL4, dev, DEVICE9_UPDATE_SURFACE)(dev, (DWORD)source, (DWORD)&RECTS[r], (DWORD)into, (DWORD)&place));
+        }
+        SLOT(CALL0, source, SURFACE9_RELEASE)(source);
+        SLOT(CALL0, into, SURFACE9_RELEASE)(into);
+        SLOT(CALL0, to, TEXTURE9_RELEASE)(to);
+        SLOT(CALL0, from, TEXTURE9_RELEASE)(from);
+    }
+}
+
+/* 面の全ての行の先頭の 8 バイトを二語ずつ。 */
+static void rows_of(const char *name, void *surface) {
+    DWORD locked[2] = {0, 0};
+    DWORD words[16];
+    DWORD y, hr = SLOT(CALL3, surface, SURFACE9_LOCK_RECT)(surface, (DWORD)locked, 0, 0x10);
+    for (y = 0; y < 8; y++) {
+        const DWORD *row = (const DWORD *)(locked[1] + y * locked[0]);
+        words[2 * y] = hr == 0 ? row[0] : 0;
+        words[2 * y + 1] = hr == 0 ? row[1] : 0;
+    }
+    d3d_words(name, hr, words, 16);
+    if (hr == 0) {
+        SLOT(CALL0, surface, SURFACE9_UNLOCK_RECT)(surface);
+    }
+}
+
+/* 面に対する GetDC、DEFAULT の面の ColorFill と StretchRect。 */
+static void drawing_on(void) {
+    static const RECT PART = {1, 1, 3, 3};
+    static const RECT LEFT = {0, 0, 4, 4};
+    DWORD f;
+    for (f = 0; f < FORMAT_COUNT; f++) {
+        DWORD format = FORMATS[f];
+        void *texture = texture_of(8, 8, 0, format, MANAGED);
+        void *surface = NULL;
+        void *plain = NULL;
+        void *other = NULL;
+        HDC dc = NULL;
+        DWORD hr;
+        SLOT(CALL2, texture, TEXTURE9_GET_SURFACE_LEVEL)(texture, 0, (DWORD)&surface);
+        hr = SLOT(CALL1, surface, SURFACE9_GET_DC)(surface, (DWORD)&dc);
+        key("dc", format, 0, 0);
+        line("", hr);
+        if (hr == 0) {
+            SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, (DWORD)dc);
+        }
+        SLOT(CALL0, surface, SURFACE9_RELEASE)(surface);
+        SLOT(CALL0, texture, TEXTURE9_RELEASE)(texture);
+        hr = SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 8, 8, format, DEFAULT, (DWORD)&plain, 0);
+        if (hr != 0) {
+            continue;
+        }
+        SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 8, 8, format, DEFAULT, (DWORD)&other, 0);
+        key("fill", format, 0, 0);
+        line("", SLOT(CALL3, dev, DEVICE9_COLOR_FILL)(dev, (DWORD)plain, 0, 0x80C86432u));
+        key("fill.part", format, 0, 0);
+        line("", SLOT(CALL3, dev, DEVICE9_COLOR_FILL)(dev, (DWORD)plain, (DWORD)&PART, 0x7F13579Bu));
+        rows_of("fill.rows", plain);
+        key("stretch", format, 0, 0);
+        line("", SLOT(CALL5, dev, DEVICE9_STRETCH_RECT)(dev, (DWORD)plain, 0, (DWORD)other, 0, 0));
+        key("stretch.wide", format, 0, 0);
+        line("", SLOT(CALL5, dev, DEVICE9_STRETCH_RECT)(dev, (DWORD)plain, (DWORD)&LEFT, (DWORD)other, 0, 1));
+        rows_of("stretch.rows", other);
+        SLOT(CALL0, other, SURFACE9_RELEASE)(other);
+        SLOT(CALL0, plain, SURFACE9_RELEASE)(plain);
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d9format: start\r\n");
@@ -445,6 +531,8 @@ void entry(void) {
     blending();
     updating();
     surfaces();
+    uneven();
+    drawing_on();
     put("d3d9format: end\r\n");
     ExitProcess(42);
 }
