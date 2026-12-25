@@ -1,0 +1,50 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: bcryptrng
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > bcryptrng.exe
+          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
+          B64
+          set +e
+          timeout 60 ./bcryptrng.exe < /dev/null > bcryptrng.txt
+          echo "exit=$?"
+          sha256sum bcryptrng.txt
+          echo BEGIN-bcryptrng
+          gzip -9c bcryptrng.txt | base64 -w 4000
+          echo END-bcryptrng
