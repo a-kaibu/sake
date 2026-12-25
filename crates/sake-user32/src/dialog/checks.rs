@@ -77,18 +77,23 @@ fn number(text: &[u8], signed: bool) -> (u32, bool) {
     (if negative { value.wrapping_neg() } else { value }, whole)
 }
 
-/// SetDlgItemInt が項目へ書く文字列。符号付きの -2147483648 は "-0" (Windows 実機 guest/dlgitem.golden)。
+/// SetDlgItemInt が項目へ書く数の、'-' を付けるかと数字の値。符号付きの -2147483648 は "-0" (Windows 実機 guest/dlgitem.golden)。
 ///
 /// # 契約
-/// - 後: 10 進の文字列 @kani(user_dialog_item_spelling) @test(sake::guests dlgitem::the_default_host_matches_windows)
+/// - 後: '-' の印と、続けて 10 進で書く値 @kani(user_dialog_item_spelling) @test(sake::guests dlgitem::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 値はどれでも (書くだけ)
-fn spelled(value: u32, signed: bool) -> String {
-    match value.cast_signed() {
-        i32::MIN if signed => "-0".to_owned(),
-        number if signed => number.to_string(),
-        _ => value.to_string(),
-    }
+/// 篩型で絞らない: 値はどれでも (分けるだけ)
+#[flux_rs::spec(fn(u32, bool) -> (bool, u32))]
+const fn spelled(value: u32, signed: bool) -> (bool, u32) {
+    let negative = signed && value.cast_signed() < 0;
+    let digits = if value.cast_signed() == i32::MIN && signed {
+        0
+    } else if negative {
+        value.wrapping_neg()
+    } else {
+        value
+    };
+    (negative, digits)
 }
 
 /// 親 `hwnd` の番号 `id` の、呼んだスレッドの子。無ければ `value` を返す答え。
@@ -122,7 +127,8 @@ fn set_dlg_item_int(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, value, signed): (Hwn
         Ok(child) => child,
         Err(reply) => return Ok(reply),
     };
-    let mut bytes = spelled(value.0, signed.0 != 0).into_bytes();
+    let (negative, digits) = spelled(value.0, signed.0 != 0);
+    let mut bytes = format!("{}{digits}", if negative { "-" } else { "" }).into_bytes();
     bytes.push(0);
     send(ctx, child, WM_SETTEXT, Arg::Value(0), Arg::Block(bytes), Then::Value(TRUE))
 }

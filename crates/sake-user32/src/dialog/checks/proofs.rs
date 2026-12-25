@@ -19,16 +19,15 @@ fn user_dialog_item_number() {
     }
 }
 
-/// 符号付きの -2147483648 だけが "-0" で、他の値は 10 進の文字列を読むと元に戻る。
+/// 任意の値: 符号付きの -2147483648 は "-0"。他は '-' の印と数字の値から元の値が戻り、'-' は符号付きの負の数だけに付く。
 #[kani::proof]
-#[kani::unwind(12)]
 fn user_dialog_item_spelling() {
-    let value: u32 = kani::any();
-    kani::assume(value < 1000 || value == i32::MIN.cast_unsigned());
-    let text = spelled(value, true);
-    if value == i32::MIN.cast_unsigned() {
-        assert!(text.as_bytes() == b"-0");
+    let (value, signed): (u32, bool) = (kani::any(), kani::any());
+    let (negative, digits) = spelled(value, signed);
+    assert!(negative == (signed && value.cast_signed() < 0));
+    if signed && value == i32::MIN.cast_unsigned() {
+        assert!(negative && digits == 0);
     } else {
-        assert!(number(text.as_bytes(), true) == (value, true));
+        assert!(value == if negative { digits.wrapping_neg() } else { digits });
     }
 }
