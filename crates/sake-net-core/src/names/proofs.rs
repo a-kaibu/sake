@@ -2,6 +2,11 @@
 
 use super::{DOT, Status, same_name, unit_status, without_dot};
 
+/// ASCII の大文字の写し。
+fn upper(unit: u16) -> u16 {
+    if (0x61..=0x7A).contains(&unit) { unit - 0x20 } else { unit }
+}
+
 /// 任意の単位で、英数字と `-` と ASCII でない字だけが使え、`_` だけが RFC の外。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -28,9 +33,9 @@ fn dns_compare_rules() {
     }
     let left = &units[..2];
     let right = &units[2..];
-    assert_eq!(same_name(left, right), same_name(right, left));
-    assert_eq!(same_name(left, left), Some(true));
+    assert_eq!(same_name(left, right, upper), same_name(right, left, upper));
+    assert_eq!(same_name(left, left, upper), Some(true));
     let dotted = [units[0], units[1], DOT];
-    assert_eq!(same_name(left, &dotted), Some(true));
+    assert_eq!(same_name(left, &dotted, upper), Some(true));
     assert_eq!(without_dot(&dotted).len(), 2);
 }
