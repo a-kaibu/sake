@@ -685,6 +685,49 @@ about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/wi
 golden = true
 
 [[guest]]
+name = "mapbig"
+about = "単精度に収まらない大きな座標を写すゲスト (`guest/mapbig.c`)。"
+golden = true
+
+[[guest]]
+name = "mapbigwide"
+about = "mapbig の x64 (`guest/mapbigwide.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "mapwide"
+machine = "x64"
+
+[[guest]]
+name = "mapmove"
+about = "平行移動だけの世界の変換の、画素に満たない移動のゲスト (`guest/mapmove.c`)。"
+golden = true
+
+[[guest]]
+name = "mapmovewide"
+about = "mapmove の x64 (`guest/mapmovewide.c`)。"
+golden = true
+own = true
+measured_only = true
+tests = "mapwide"
+machine = "x64"
+
+[[guest]]
+name = "pathbare"
+about = "ペンの有無と DC の使われ方で変わる、パスに記録する図形の箱を測るゲスト (`guest/pathbare.c`)。"
+golden = true
+
+[[guest]]
+name = "pathmap"
+about = "伸縮と世界の変換の下でパスに記録するゲスト (`guest/pathmap.c`)。"
+golden = true
+
+[[guest]]
+name = "pathstate"
+about = "世界の変換を使った後の DC で、パスに記録する図形の箱を測るゲスト (`guest/pathstate.c`)。"
+golden = true
+
+[[guest]]
 name = "widendraw"
 about = "太いペンで図形を描くゲスト (`guest/widendraw.c`)。"
 golden = true

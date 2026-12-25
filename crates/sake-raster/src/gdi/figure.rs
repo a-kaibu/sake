@@ -5,16 +5,16 @@
 use sake_num::Clamped;
 
 use super::arc::{self, Reach, Turn};
+use super::plane::{Frame, Plane};
 use super::bezier;
-use super::region::Area;
 
 /// 28.4 固定小数点の点。
 pub type Spot = (i64, i64);
 
-/// 画素の点の 28.4 固定小数点。
+/// 画素の点の 28.4 固定小数点。GDI と同じく 32 ビットで折り返す (guest/mapbig.golden)。
 #[must_use]
 pub const fn whole(at: (i64, i64)) -> Spot {
-    (at.0.saturating_mul(16), at.1.saturating_mul(16))
+    (arc::wrap(at.0.wrapping_mul(16)), arc::wrap(at.1.wrapping_mul(16)))
 }
 
 /// 前の点から続く一筆。
@@ -80,64 +80,64 @@ impl Figure {
         Some(Figure { start, segments: curves(rest), closed: false })
     }
 
-    /// Rectangle の輪郭: 右と下の縁を除いた矩形。右上 (時計回りなら右下) の角から始まる。
+    /// Rectangle の輪郭。右上 (時計回りなら右下) の角から始まる。箱の取り方 ([`Reach`]) は効かない。
     #[must_use]
-    pub fn rectangle(area: Area, turn: Turn) -> Figure {
-        let (left, top) = whole((area.left, area.top));
-        let (right, bottom) = whole((area.right.saturating_sub(1), area.bottom.saturating_sub(1)));
-        let (first, last) = match turn {
-            Turn::Counterclockwise => (top, bottom),
-            Turn::Clockwise => (bottom, top),
-        };
-        Figure { start: (right, first), segments: vec![Segment::Line((left, first)), Segment::Line((left, last)), Segment::Line((right, last))], closed: true }
+    pub fn rectangle(frame: &Frame) -> Figure {
+        Figure { start: frame.edges.a, segments: [frame.edges.b, frame.edges.c, frame.edges.d].map(Segment::Line).into(), closed: true }
     }
 
-    /// Ellipse の輪郭。右端の中ほどから始まる。大きさが無ければ `None`。
+    /// Ellipse の輪郭。右端の中ほどから始まる。28.4 で 32 ビットに折り返した大きさが無いか、箱が裏返れば `None`。
     #[must_use]
-    pub fn ellipse(area: Area, turn: Turn, reach: Reach) -> Option<Figure> {
-        let corners = [area.left, area.top, area.right, area.bottom];
-        let points = match reach {
-            Reach::Framed => Vec::from(arc::ellipse_frame(corners, turn)?),
-            Reach::Filled => arc::unframed_ellipse(corners, turn),
+    pub fn ellipse(frame: &Frame) -> Option<Figure> {
+        if frame.inverted() {
+            return None;
+        }
+        let points = match frame.pixels {
+            Some((area, Reach::Framed, turn)) => Vec::from(arc::ellipse_frame([area.left, area.top, area.right, area.bottom], turn)?),
+            Some((_, Reach::Filled, _)) | None => arc::whole_ellipse(&frame.oval),
         };
         Figure::bezier(&points).map(|figure| Figure { closed: true, ..figure })
     }
 
-    /// RoundRect の輪郭。`corner` は角の楕円の幅と高さで、どちらかが 0 なら Rectangle の輪郭。
+    /// RoundRect の輪郭。`corner` は角の楕円の論理の幅と高さで、どちらかが 0 なら Rectangle の輪郭。箱が裏返れば `None`。
     #[must_use]
-    pub fn round_rect(area: Area, corner: (i32, i32), turn: Turn, reach: Reach) -> Figure {
+    pub fn round_rect(frame: &Frame, corner: (i32, i32)) -> Option<Figure> {
         if corner.0 == 0 || corner.1 == 0 {
-            return Figure::rectangle(area, turn);
+            return Some(Figure::rectangle(frame));
         }
-        let [first, second, third, fourth] = arc::round_corners(reach, [area.left, area.top, area.right, area.bottom], corner, turn);
+        if frame.inverted() {
+            return None;
+        }
+        let [first, second, third, fourth] = arc::round_corners(&frame.oval, frame.rect, corner);
         let (start, curve) = corner_curve(first);
         let mut segments = vec![curve];
         for corner in [second, third, fourth] {
             let (from, curve) = corner_curve(corner);
             segments.extend([Segment::Line(from), curve]);
         }
-        Figure { start, segments, closed: true }
+        Some(Figure { start, segments, closed: true })
     }
 
-    /// 矩形に入る楕円の、径の点 `start` から `end` (画素) までの弧の輪郭。矩形が空なら `None`。
+    /// 箱に入る楕円の、論理の径の点 `start` から `end` までの弧の輪郭。箱が裏返れば `None`。
     #[must_use]
-    pub fn arc(area: Area, (start, end): ((i64, i64), (i64, i64)), turn: Turn, reach: Reach, slice: Slice) -> Option<Figure> {
-        if area.left >= area.right || area.top >= area.bottom {
+    pub fn arc(frame: &Frame, start: (i32, i32), end: (i32, i32), slice: Slice) -> Option<Figure> {
+        if frame.inverted() {
             return None;
         }
-        let found = arc::arc_geometry([area.left, area.top, area.right, area.bottom], start, end, turn, reach);
-        let (&start, rest) = found.controls.split_first()?;
-        let mut segments = curves(rest);
+        let controls = arc::arc_controls(&frame.oval, frame.rect, start, end);
+        let mut figure = Figure::bezier(&controls)?;
         if slice == Slice::Pie {
-            segments.push(Segment::Line(found.center));
+            figure.segments.push(Segment::Line(frame.oval.center));
         }
-        Some(Figure { start, segments, closed: slice != Slice::Arc })
+        Some(Figure { closed: slice != Slice::Arc, ..figure })
     }
 
-    /// 中心 `center` (画素)、半径 `radius` の円の、`start` 度から `sweep` 度の弧の輪郭 ([`arc::angle_arc`])。
+    /// 論理の中心 `center`、半径 `radius` の円の、`start` 度から `sweep` 度の弧の輪郭 (AngleArc)。正の `sweep` は反時計回り。
+    /// 円の端が 32 ビットに入らなければ `None`。
     #[must_use]
-    pub fn angle_arc(center: (i64, i64), radius: i64, start: f32, sweep: f32) -> Option<Figure> {
-        Figure::bezier(&arc::angle_arc(center, radius, start, sweep)?)
+    pub fn angle_arc(plane: &Plane, center: (i32, i32), radius: i64, start: f32, sweep: f32) -> Option<Figure> {
+        let (turn, start, sweep) = if sweep < 0.0 { (Turn::Clockwise, -start, -sweep) } else { (Turn::Counterclockwise, start, sweep) };
+        Figure::bezier(&arc::angle_arc(&plane.circle(center, radius, turn)?.0, turn, start, sweep))
     }
 
     /// 終わりの点。

@@ -3,6 +3,7 @@
 
 use sake_num::Clamped;
 
+use super::arc::wrap_i32;
 use crate::single::narrow;
 
 /// 世界の変換。並びは XFORM の eM11・eM12・eM21・eM22・eDx・eDy。
@@ -144,10 +145,14 @@ fn single(value: i32) -> f32 {
     narrow(f64::from(value))
 }
 
-/// `n / d` を 1/16 の単位の最も近い整数にする (中央は上へ)。`d` は 0 でない。
-fn sixteenths(n: i128, d: i128) -> i128 {
-    let (n, d) = if d < 0 { (n.saturating_neg(), d.saturating_neg()) } else { (n, d) };
-    n.saturating_mul(32).saturating_add(d).checked_div_euclid(d.saturating_mul(2)).unwrap_or(0)
+/// 単精度の値を最も近い整数 (中央は 0 から遠い側) にする GDI の変換。32 ビットを越えた桁は落とし、2 の 32 乗からは 0 (guest/mapbig.golden)。
+fn fixed(value: f32) -> i32 {
+    let rounded = f64::from(value).abs().round();
+    if rounded >= 4_294_967_296.0 {
+        return 0;
+    }
+    let magnitude = wrap_i32(crate::single::floor_i64(rounded));
+    if value < 0.0 { magnitude.wrapping_neg() } else { magnitude }
 }
 
 /// 整数の値を持つ倍精度を、32 ビットの端で止めた整数にする。
@@ -167,6 +172,8 @@ pub struct Mapping {
     world: Matrix,
     /// 32 ビットの GDI が次の点を切り捨てる (写像を変えた後に LPtoDP か掛け合わせがあった)。
     warm: bool,
+    /// 世界の変換を置き換えたか、掛け合わせたことがある。
+    worn: bool,
     /// 伸幅かモードを変えてから、まだ写像を読んでいない (GDI.MAP.ISOTROPIC)。
     unsettled: bool,
 }
@@ -174,7 +181,7 @@ pub struct Mapping {
 /// 単精度の値はビット列で比べる。
 impl PartialEq for Mapping {
     fn eq(&self, other: &Mapping) -> bool {
-        let key = |map: &Mapping| (map.mode, map.graphics, [map.window_ext, map.viewport_ext, map.window_org, map.viewport_org], map.world.map(f32::to_bits), map.warm, map.unsettled);
+        let key = |map: &Mapping| (map.mode, map.graphics, [map.window_ext, map.viewport_ext, map.window_org, map.viewport_org], map.world.map(f32::to_bits), map.warm, map.worn, map.unsettled);
         key(self) == key(other)
     }
 }
@@ -189,7 +196,7 @@ impl Default for Mapping {
 
 impl Mapping {
     /// 作った DC の写像: MM_TEXT、GM_COMPATIBLE、伸幅 1、原点 0、単位の世界の変換。
-    pub const INITIAL: Mapping = Mapping { mode: Mode::Text, graphics: Graphics::Compatible, window_ext: (1, 1), viewport_ext: (1, 1), window_org: (0, 0), viewport_org: (0, 0), world: IDENTITY, warm: false, unsettled: false };
+    pub const INITIAL: Mapping = Mapping { mode: Mode::Text, graphics: Graphics::Compatible, window_ext: (1, 1), viewport_ext: (1, 1), window_org: (0, 0), viewport_org: (0, 0), world: IDENTITY, warm: false, worn: false, unsettled: false };
 
     /// マッピングモード。
     #[must_use]
@@ -422,48 +429,65 @@ impl Mapping {
         self.warm && bits == Bits::Narrow
     }
 
-    /// 論理の点の装置の点 (LPtoDP と同じ丸め)。
+    /// 伸縮も回転もない写像なら、原点の分の 28.4 のずれ。
+    fn slide(&self) -> Option<(i32, i32)> {
+        let [a, b, c, d, x, y] = self.device_matrix()?;
+        ([a, b, c, d] == [1.0, 0.0, 0.0, 1.0]).then(|| (fixed(x * 16.0), fixed(y * 16.0)))
+    }
+
+    /// 論理の点の装置の点 (LPtoDP)。32 ビットに入らない分は折り返す。
     ///
     /// # 契約
-    /// - 後: ページの写像は拡大した点と原点の分をそれぞれ 28.4 にして足し、世界の変換は単精度の行列を厳密に掛ける。どちらも
-    ///   最後に一度、中央を上へ画素にする @test(points_follow_the_measured_rounding)
+    /// - 後: [`Mapping::to_fixed`] の点を、中央を上へ画素にする。伸縮も回転もなければ、点に画素のずれを足す @test(points_follow_the_measured_rounding) @test(sake::guests mapbig::the_default_host_matches_windows)
     #[must_use]
     pub fn to_device(&self, point: (i32, i32), bits: Bits) -> (i32, i32) {
-        let truncated = self.truncates(bits);
-        if self.worldly() {
-            let Some([a, b, c, d, x, y]) = self.device_matrix() else {
-                return (0, 0);
-            };
-            let axis = |first: f32, second: f32, offset: f32| {
-                let scaled = (f64::from(point.0) * f64::from(first) + f64::from(point.1) * f64::from(second)) * 16.0;
-                let scaled = if truncated { scaled.trunc() } else { scaled.round() };
-                whole(((scaled + (f64::from(offset) * 16.0).round() + 8.0) / 16.0).floor())
-            };
-            return (axis(a, c, x), axis(b, d, y));
+        let pixel = |fixed: i32| fixed.wrapping_add(8).div_euclid(16);
+        if let Some((across, down)) = self.slide() {
+            return (point.0.wrapping_add(pixel(across)), point.1.wrapping_add(pixel(down)));
         }
-        let extent = self.for_points();
-        let axis = |value: i32, window_ext: i32, viewport_ext: i32, window: i32, viewport: i32| {
-            let (value, over, under, window, viewport) = (i128::from(value), i128::from(viewport_ext), i128::from(window_ext), i128::from(window), i128::from(viewport));
-            let product = value.saturating_mul(over);
-            let scaled = if truncated { product.saturating_mul(16).checked_div(under).unwrap_or(0) } else { sixteenths(product, under) };
-            let offset = sixteenths(viewport.saturating_mul(under).saturating_sub(window.saturating_mul(over)), under);
-            let pixel = scaled.saturating_add(offset).saturating_add(8).div_euclid(16);
-            i32::clamped(pixel)
+        let (x, y) = self.sixteenths(point, bits);
+        (pixel(x), pixel(y))
+    }
+
+    /// 論理の点の、28.4 の装置の点。
+    ///
+    /// # 契約
+    /// - 後: 単精度の行列を掛けた点と原点の分を、それぞれ 28.4 に丸めて 32 ビットで足す @test(points_follow_the_measured_rounding) @test(sake::guests mapbig::the_default_host_matches_windows)
+    #[must_use]
+    pub fn to_fixed(&self, point: (i32, i32), bits: Bits) -> (i64, i64) {
+        let (x, y) = self.sixteenths(point, bits);
+        (i64::from(x), i64::from(y))
+    }
+
+    /// [`Mapping::to_fixed`] の点。
+    fn sixteenths(&self, point: (i32, i32), bits: Bits) -> (i32, i32) {
+        if let Some((across, down)) = self.slide() {
+            return (point.0.wrapping_mul(16).wrapping_add(across), point.1.wrapping_mul(16).wrapping_add(down));
+        }
+        let Some([a, b, c, d, x, y]) = self.device_matrix() else {
+            return (0, 0);
         };
-        (
-            axis(point.0, self.window_ext.0, extent.0, self.window_org.0, self.viewport_org.0),
-            axis(point.1, self.window_ext.1, extent.1, self.window_org.1, self.viewport_org.1),
-        )
+        let (across, down) = (single(point.0), single(point.1));
+        let truncated = self.truncates(bits);
+        let axis = |first: f32, second: f32, offset: f32| {
+            let scaled = across * (first * 16.0) + down * (second * 16.0);
+            fixed(if truncated { scaled.trunc() } else { scaled }).wrapping_add(fixed(offset * 16.0))
+        };
+        (axis(a, c, x), axis(b, d, y))
     }
 
     /// 装置の点の論理の点 (DPtoLP)。写像が戻せなければ `None`。
     ///
     /// # 契約
-    /// - 後: 単精度の逆行列を掛け、点の分と原点の分をそれぞれ中央を 0 から遠い側へ丸めて足す (GDI.MAP.DPROUND・
+    /// - 後: 28.4 で折り返した点に単精度の逆行列を掛け、点の分と原点の分をそれぞれ中央を 0 から遠い側へ丸めて足す (GDI.MAP.DPROUND・
     ///   GDI.XFORM.WORLDINV) @test(points_follow_the_measured_rounding)
+    /// - 後: 伸縮も回転もなければ、28.4 のずれを画素へ切り下げて引く @test(sake::guests mapmove::the_default_host_matches_windows)
     #[must_use]
     pub fn to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
-        let (px, py) = (single(point.0), single(point.1));
+        if let Some((across, down)) = self.slide() {
+            return Some((point.0.wrapping_sub(across.div_euclid(16)), point.1.wrapping_sub(down.div_euclid(16))));
+        }
+        let (px, py) = (single(point.0.wrapping_mul(16)), single(point.1.wrapping_mul(16)));
         if self.worldly() {
             return self.through_matrix((px, py));
         }
@@ -475,14 +499,14 @@ impl Mapping {
         let down = single(extent.1) / single(self.window_ext.1);
         let determinant = across * down;
         let axis = |value: f32, inverse: f32, window: i32, viewport: i32| {
-            let scaled = f64::from(value * inverse).round();
+            let scaled = fixed(value * (inverse / 16.0));
             // MM_ISOTROPIC は原点の分を倍精度で求める (GDI.MAP.ISOPOINTS)。
             let offset = if self.mode == Mode::Isotropic {
-                (f64::from(window) - f64::from(viewport) * f64::from(inverse)).round()
+                whole((f64::from(window) - f64::from(viewport) * f64::from(inverse)).round())
             } else {
-                f64::from(single(window) - single(viewport) * inverse).round()
+                fixed(single(window) - single(viewport) * inverse)
             };
-            whole(scaled + offset)
+            scaled.wrapping_add(offset)
         };
         Some((
             axis(px, down / determinant, self.window_org.0, self.viewport_org.0),
@@ -494,12 +518,17 @@ impl Mapping {
     ///
     /// # 契約
     /// - 後: 写像の種類によらず、世界の変換と伸幅と原点を合わせた単精度の行列の逆行列で戻す @test(sixteenths_return_through_the_map) @test(sake::guests widenpath::the_default_host_matches_windows)
+    /// - 後: 伸縮も回転もなければ、最も近い画素の [`Mapping::to_logical`] @test(sake::guests mapmove::the_default_host_matches_windows)
     #[must_use]
     pub fn fixed_to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
-        self.through_matrix((single(point.0) / 16.0, single(point.1) / 16.0))
+        if self.slide().is_some() {
+            let (x, y) = super::path::nearest(point);
+            return self.to_logical((i32::clamped(x), i32::clamped(y)));
+        }
+        self.through_matrix((single(point.0), single(point.1)))
     }
 
-    /// 画素を単位にした装置の点を、合わせた単精度の行列の逆行列で論理の点へ戻す。
+    /// 28.4 の装置の点を、合わせた単精度の行列の逆行列で論理の点へ戻す。
     fn through_matrix(&self, (px, py): (f32, f32)) -> Option<(i32, i32)> {
         let [a, b, c, d, x, y] = self.device_matrix()?;
         let determinant = a * d - b * c;
@@ -508,13 +537,26 @@ impl Mapping {
         }
         let [e, f, g, h] = [d / determinant, -b / determinant, -c / determinant, a / determinant];
         let (left, top) = (-(x * e + y * g), -(x * f + y * h));
-        let axis = |value: f32, offset: f32| whole(f64::from(value).round() + f64::from(offset).round());
-        Some((axis(px * e + py * g, left), axis(px * f + py * h, top)))
+        let axis = |first: f32, second: f32, offset: f32| fixed(px * (first / 16.0) + py * (second / 16.0)).wrapping_add(fixed(offset));
+        Some((axis(e, g, left), axis(f, h, top)))
     }
 
     /// LPtoDP の後: 32 ビットの GDI は同じ写像の次の点を切り捨てる。
     pub const fn warm(&mut self) {
         self.warm = true;
+    }
+
+    /// ページの写像 (伸幅) が、左右と上下をそれぞれ裏返すか。
+    #[must_use]
+    pub const fn page_mirrors(&self) -> (bool, bool) {
+        (self.window_ext.0.is_negative() != self.viewport_ext.0.is_negative(), self.window_ext.1.is_negative() != self.viewport_ext.1.is_negative())
+    }
+
+    /// 世界の変換を置き換えたか、掛け合わせたことがある。単位に戻しても GM_COMPATIBLE に戻しても残り、図形の箱の取り方を変える
+    /// (guest/pathstate.golden)。
+    #[must_use]
+    pub const fn worn(&self) -> bool {
+        self.worn
     }
 
     /// 世界の変換を置く。GM_ADVANCED でないか、行列式が 0 なら何も変えず偽 (GDI.XFORM.SINGULAR)。
@@ -525,6 +567,7 @@ impl Mapping {
         self.warm = false;
         let allowed = self.graphics == Graphics::Advanced && world[0] * world[3] - world[1] * world[2] != 0.0;
         if allowed {
+            self.worn |= world.map(f32::to_bits) != self.world.map(f32::to_bits);
             self.world = world;
         }
         allowed
@@ -546,6 +589,7 @@ impl Mapping {
             Modify::After => combine(self.world, matrix),
         };
         self.warm = how != Modify::Reset;
+        self.worn |= how != Modify::Reset;
         true
     }
 }

@@ -56,11 +56,6 @@ fn lines(name: &str) -> bool {
     !name.starts_with("geodash-")
 }
 
-/// パスのケース。伸縮する写像の下の記録 (arcfix・ellipsebig) は sake が拒む (Gdi32Case の MappedDrawing)。
-fn path(name: &str) -> bool {
-    !starts(name, &["arcfix", "ellipsebig"])
-}
-
 /// 除くのは、テクスチャ・リスト・配列・評価器・選択・字形の API を使うものと、書いていない面の値や、決まりの無い `GL_NEVER` の画素が記録に出るもの
 /// (accum-undefined・gap-copy-0・edge-blend-alpha-buffer・depth-0)。
 fn opengl(name: &str) -> bool {
@@ -90,7 +85,7 @@ pub const SUITES: [Suite; 19] = [
     suite("pixel", &["gdi"], pixel, 48),
     suite("lines", &["gdi", "gdiline"], lines, 689),
     suite("xform", &["gdi", "gdixform"], mapping, 479),
-    suite("path", &["gdi", "gdiline", "gdirgn", "gdipath"], path, 885),
+    suite("path", &["gdi", "gdiline", "gdirgn", "gdixform", "gdipath"], every, 1035),
     suite("region", &["gdi", "gdirgn"], every, 658),
     suite("stretch", &["gdi"], |name| ["scale-x", "scale-y"].contains(&name), 2),
     suite("ddraw", &["ddraw"], every, 354),
@@ -205,7 +200,7 @@ mod tests {
         assert_eq!(named("lines", ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [true, true, true]);
         assert_eq!(named("lines", ["broad-7", "broad-70", "geodash-1"]), [true, true, false]);
         assert_eq!(named("opengl", ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
-        assert_eq!(named("path", ["widen-0", "ellipsebig-3", "ellipse-outside-7-1"]), [true, false, true]);
+        assert_eq!(named("path", ["widen-0", "ellipsebig-3", "arcfix-7-1"]), [true, true, true]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));
         assert!(!averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 cubic\nwbits gray8 1\nwscale 3 4 fant\n"));
     }

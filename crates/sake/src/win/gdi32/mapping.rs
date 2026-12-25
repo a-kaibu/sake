@@ -5,6 +5,7 @@
 //! LineTo・Rectangle・PatBlt は、[`Lay`] で他の写像でも描く。どちらも作れない写像の描画は `Unsupported`。
 
 use super::draw::written_origin;
+use sake_raster::gdi::plane::Plane;
 use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Scaled, Side, combine};
 
 use crate::end::End;
@@ -69,6 +70,11 @@ impl Shift {
     pub(in crate::win::gdi32) fn points<const N: usize>(self, points: [(i32, i32); N]) -> [(i64, i64); N] {
         points.map(|(x, y)| self.point(x, y))
     }
+
+    /// 同じずれの、点と箱の写し方。
+    pub(in crate::win::gdi32) const fn plane(self) -> Plane {
+        Plane::Shift(self.0, self.1)
+    }
 }
 
 /// 点を写すだけで描ける描画の、論理の点の写し方。
@@ -107,7 +113,7 @@ impl DcState {
 
 /// # 契約
 /// - 後: 動いているプログラムの幅の LPtoDP の丸め @test(sake::guests gdixform::the_default_host_matches_windows)
-pub(super) const fn bits(ctx: &Ctx<'_, '_, Gdi>) -> Bits {
+pub(in crate::win::gdi32) const fn bits(ctx: &Ctx<'_, '_, Gdi>) -> Bits {
     if ctx.view().is_wide() { Bits::Wide } else { Bits::Narrow }
 }
 

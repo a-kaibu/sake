@@ -56,6 +56,23 @@ pub fn floor_i32(value: f64) -> i32 {
     i32::from_le_bytes([a, b, c, d])
 }
 
+/// 小さい側の整数に切り捨てる。±2^50 の外は端で止め、NaN は 0。
+///
+/// # 契約
+/// - 後: 上の通り @test(wide_floors_keep_every_bit)
+#[must_use]
+pub fn floor_i64(value: f64) -> i64 {
+    const EDGE: f64 = 1_125_899_906_842_624.0;
+    const UNIT: f64 = 1_048_576.0;
+    if value.is_nan() {
+        return 0;
+    }
+    let value = value.floor().clamp(-EDGE, EDGE);
+    let high = floor_i32(value / UNIT);
+    let low = floor_i32(value - f64::from(high) * UNIT);
+    i64::from(high).saturating_mul(1 << 20).saturating_add(i64::from(low))
+}
+
 /// 倍精度の値に最も近い単精度の値 (中央は仮数が偶数の方)。
 ///
 /// # 契約
@@ -91,9 +108,21 @@ mod proofs;
 mod tests {
     use proptest::prelude::*;
 
-    use super::{narrow, nearest_f32};
+    use super::{floor_i64, narrow, nearest_f32};
+
+    #[test]
+    fn wide_floors_stop_at_the_edges() {
+        assert_eq!([f64::NAN, f64::INFINITY, -1.0e300].map(floor_i64), [0, 1 << 50, -(1 << 50)]);
+    }
 
     proptest! {
+        #[test]
+        fn wide_floors_keep_every_bit(value in -(1_i64 << 48)..1_i64 << 48, part in 0_u32..16) {
+            let (high, low) = (i32::try_from(value >> 20).unwrap(), i32::try_from(value & 0xF_FFFF).unwrap());
+            let exact = f64::from(high) * 1_048_576.0 + f64::from(low);
+            prop_assert_eq!(floor_i64(exact + f64::from(part) / 16.0), value);
+        }
+
         /// 十進の表しを単精度として読んだ値 (最も近い値) と同じ。
         #[test]
         fn singles_are_the_nearest_ones(value: i64, shift in 0u32..63, bits: u64) {

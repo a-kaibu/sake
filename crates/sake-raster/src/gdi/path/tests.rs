@@ -1,3 +1,4 @@
+use crate::gdi::plane::Frame;
 use super::super::figure::{Figure, Segment, whole};
 use super::super::wide::{Cap, Join, Nib};
 use super::{Bracket, Recording, nearest};
@@ -75,7 +76,7 @@ fn curves_fill_between_pixels() {
     assert_eq!(Path::default().loops(), None);
     let corners = [whole((1, 1)), whole((9, 1)), whole((5, 9))];
     let line = Path { figures: Figure::polyline(&corners, false).into_iter().collect() };
-    let curve = Path { figures: Figure::ellipse(Area { left: 1, top: 1, right: 9, bottom: 8 }, crate::gdi::arc::Turn::Counterclockwise, crate::gdi::arc::Reach::Framed).into_iter().collect() };
+    let curve = Path { figures: Frame::of_pixels(Area { left: 1, top: 1, right: 9, bottom: 8 }, crate::gdi::arc::Reach::Framed, crate::gdi::arc::Turn::Counterclockwise).and_then(|frame| Figure::ellipse(&frame)).into_iter().collect() };
     assert_eq!(line.loops(), Some(Loops::Pixels(vec![vec![(1, 1), (9, 1), (5, 9)]])));
     assert!(matches!(curve.loops(), Some(Loops::Fixed(_))));
     for path in [line, curve] {

@@ -42,7 +42,9 @@ pub(super) use self::polygon::*;
 pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
-use crate::win::gdi32::mapping::{Lay, Shift};
+use crate::win::gdi32::mapping::Lay;
+use sake_raster::gdi::figure::Spot;
+use sake_raster::gdi::plane::Plane;
 pub(crate) use self::pixel::draw_bitmap;
 pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
@@ -58,7 +60,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
-use sake_raster::gdi::{Rows, polygon as raster, round, scan};
+use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::entry::{hatch_raw, solid_raw};
@@ -687,24 +689,30 @@ fn readable_point(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result
     Ok(Some([i32::from_le_bytes(xb), i32::from_le_bytes(yb)]))
 }
 
-/// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Shift, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
-fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, shift: Shift, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
-    read_readable_points(ctx, shift, points, count)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
+/// 点の列 (x・y の対が count 個) を読んで 28.4 の装置の座標にする。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Plane, u32, u32) -> Result<Vec<Spot>, End>)]
+fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, plane: &Plane, points: u32, count: u32) -> Result<Vec<Spot>, End> {
+    read_readable_points(ctx, plane, points, count)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
 }
 
 /// [`read_points`] と同じく読む。読めない点があれば `None` (Polygon と PolylineTo はエラーを変えずに FALSE にする。
 /// guest/gdibadptr.golden の poly・plto)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, Shift, u32, u32) -> Result<Option<Vec<(i64, i64)>>, End>)]
-fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, shift: Shift, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
-    let mut spots = Vec::new();
-    for i in 0..count {
-        let Some(logical) = readable_point(ctx, points, i)? else { return Ok(None) };
-        spots.push(shift.point(logical[0], logical[1]));
-    }
-    Ok(Some(spots))
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Plane, u32, u32) -> Result<Option<Vec<Spot>>, End>)]
+fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, plane: &Plane, points: u32, count: u32) -> Result<Option<Vec<Spot>>, End> {
+    let logical = logical_points(ctx, points, count)?;
+    Ok(logical.map(|points| points.into_iter().map(|at| plane.spot(at)).collect()))
 }
 
+/// 点の列を論理の座標のまま読む。読めない点があれば `None`。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32) -> Result<Option<Vec<(i32, i32)>>, End>)]
+fn logical_points(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, count: u32) -> Result<Option<Vec<(i32, i32)>>, End> {
+    let mut found = Vec::new();
+    for i in 0..count {
+        let Some([x, y]) = readable_point(ctx, points, i)? else { return Ok(None) };
+        found.push((x, y));
+    }
+    Ok(Some(found))
+}
 
 #[cfg(test)]
 mod tests;

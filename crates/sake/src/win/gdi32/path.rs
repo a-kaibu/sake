@@ -4,7 +4,7 @@
 //! 記録は [`super::draw`] の線と図形の関数と MoveToEx が足す。パスの持ち方は [`sake_raster::gdi::path`]。
 
 use sake_num::Clamped;
-use sake_raster::gdi::path::{Bracket, nearest};
+use sake_raster::gdi::path::Bracket;
 use sake_raster::gdi::wide::{Cap, Join, Nib};
 
 use super::api::dc_ref_of;
@@ -180,13 +180,7 @@ fn get_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, types, count): (Hdc, Va, Va
     let map = current.place.map();
     let mut spots = Vec::new();
     for &(at, _) in &found {
-        let (x, y) = match map.shift() {
-            Some((across, down)) => {
-                let (x, y) = nearest(at);
-                (i32::clamped(x.saturating_sub(across)), i32::clamped(y.saturating_sub(down)))
-            }
-            None => map.fixed_to_logical(at).ok_or(unsupported(API, Gdi32Case::MappedDrawing))?,
-        };
+        let (x, y) = map.fixed_to_logical(at).ok_or(unsupported(API, Gdi32Case::MappedDrawing))?;
         spots.extend([x, y].into_iter().flat_map(i32::to_le_bytes));
     }
     let kinds: Vec<u8> = found.iter().map(|&(_, kind)| kind).collect();
