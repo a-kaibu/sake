@@ -3808,35 +3808,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus::image::Image` = {
   1 u32,
 };
-`sake_gdiplus::image::format::PixelFormat` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 {},
-  8 {},
-  9 {},
-  10 {},
-  11 {},
-  12 {},
-  13 {},
-  14 {},
-  15 {},
-  16 {},
->;
-`sake_gdiplus::image::palette::Palette` = {
-  1 u32,
-  2 packed u32,
-};
 `sake_gdiplus::image::sheet::Loan` = {
   1 u32,
   2 u32,
   3 u32,
 };
 `sake_gdiplus::image::sheet::Plane` = {
-  1 `sake_gdiplus::image::format::PixelFormat`,
+  1 `sake_gdiplus_rules::pixel::format::PixelFormat`,
   2 u32,
   3 u32,
   4 u32,
@@ -3844,7 +3822,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_gdiplus::image::sheet::Sheet` = {
   1 `sake_gdiplus::image::sheet::Plane`,
-  2 `sake_gdiplus::image::palette::Palette`,
+  2 `sake_gdiplus_rules::pixel::palette::Palette`,
   3 { 1? `sake_gdiplus::image::sheet::Loan`, },
   4 `sake_gdiplus_rules::status::Status`,
   5 u32,
@@ -3979,6 +3957,28 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 u32,
   8 array 2 list u32,
   9 `sake_gdiplus_rules::blend::Blend`,
+};
+`sake_gdiplus_rules::pixel::format::PixelFormat` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+  9 {},
+  10 {},
+  11 {},
+  12 {},
+  13 {},
+  14 {},
+  15 {},
+  16 {},
+>;
+`sake_gdiplus_rules::pixel::palette::Palette` = {
+  1 u32,
+  2 packed u32,
 };
 `sake_gdiplus_rules::status::Status` = <
   1 {},

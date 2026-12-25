@@ -9,7 +9,7 @@ use std::num::NonZeroU32;
 /// 画素の色の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(crate) enum PixelFormat {
+pub enum PixelFormat {
     /// 決まっていない (0)。呼び元の画素を使う絵だけに使え、画素の大きさが無い。
     #[save(1)]
     Undefined,
@@ -91,7 +91,8 @@ impl PixelFormat {
     /// - 後: [`PixelFormat::code`] が `code` の並び @kani(gdiplus_pixel_formats)
     ///
     /// 篩型で絞らない: 番号はゲストの値でどの値でも
-    pub(super) fn of(code: u32) -> Option<PixelFormat> {
+    #[must_use]
+    pub fn of(code: u32) -> Option<PixelFormat> {
         ALL.into_iter().find(|format| format.code() == code)
     }
 
@@ -101,7 +102,8 @@ impl PixelFormat {
     /// - 後: PixelFormat の番号で、並びごとに違う @kani(gdiplus_pixel_formats)
     ///
     /// 篩型で絞らない: 番号を引くだけ
-    pub(super) const fn code(self) -> u32 {
+    #[must_use]
+    pub const fn code(self) -> u32 {
         match self {
             PixelFormat::Undefined => 0,
             PixelFormat::Index1 => 0x0003_0101,
@@ -128,7 +130,8 @@ impl PixelFormat {
     /// - 後: 番号の 8 から 15 のビット。[`PixelFormat::Undefined`] だけが 0 で、8 より小さければ 1 か 4、他は 8 の倍数 @kani(gdiplus_pixel_formats)
     ///
     /// 篩型で絞らない: 番号の一部を取り出すだけで、64 以下なのは Kani が全ての並びで確かめる
-    pub(crate) const fn bits(self) -> u32 {
+    #[must_use]
+    pub const fn bits(self) -> u32 {
         self.code() >> 8 & 0xff
     }
 
@@ -136,7 +139,8 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: 番号の、パレットの印 (PixelFormatIndexed) が立っていれば真 @kani(gdiplus_pixel_formats)
-    pub(crate) const fn indexed(self) -> bool {
+    #[must_use]
+    pub const fn indexed(self) -> bool {
         matches!(self, PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8)
     }
 
@@ -145,7 +149,8 @@ impl PixelFormat {
     /// # 契約
     /// - 後: 不透明度を持つかパレットの番号の並びなら 2 (ImageFlagsHasAlpha)、他は 0 @test(sake::guests gdipbmp::the_default_host_matches_windows)
     #[flux_rs::spec(fn(PixelFormat) -> u32{v: v <= 2})]
-    pub(super) const fn image_flags(self) -> u32 {
+    #[must_use]
+    pub const fn image_flags(self) -> u32 {
         if self.indexed() || self.code() & ALPHA != 0 { 2 } else { 0 }
     }
 
@@ -153,7 +158,8 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: [`PixelFormat::Undefined`] でなければ真 @test(sake::guests gdipbmp::the_default_host_matches_windows)
-    pub(super) const fn has_size(self) -> bool {
+    #[must_use]
+    pub const fn has_size(self) -> bool {
         !matches!(self, PixelFormat::Undefined)
     }
 
@@ -161,7 +167,8 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: 1 ビットなら 8、4 ビットなら 2、画素がバイト以上なら 1 @kani(gdiplus_pixel_places)
-    pub(super) const fn in_byte(self) -> NonZeroU32 {
+    #[must_use]
+    pub const fn in_byte(self) -> NonZeroU32 {
         match self {
             PixelFormat::Index1 => NonZeroU32::MIN.saturating_add(7),
             PixelFormat::Index4 => NonZeroU32::MIN.saturating_add(1),
@@ -186,7 +193,8 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: 灰色・四色・不透明度 1 ビットの色・決まっていない並びなら偽 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    pub(crate) const fn paints(self) -> bool {
+    #[must_use]
+    pub const fn paints(self) -> bool {
         !matches!(self, PixelFormat::Gray16 | PixelFormat::Cmyk32 | PixelFormat::Argb1555 | PixelFormat::Undefined)
     }
 
@@ -194,7 +202,8 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: [`PixelFormat::Undefined`] と [`PixelFormat::Cmyk32`] でなければ真 @test(sake::guests gdiplock::the_default_host_matches_windows)
-    pub(super) const fn lends(self) -> bool {
+    #[must_use]
+    pub const fn lends(self) -> bool {
         !matches!(self, PixelFormat::Undefined | PixelFormat::Cmyk32)
     }
 }

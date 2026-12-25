@@ -1,8 +1,8 @@
 //! 色の値の変換の、全ての値についての性質。
 
 use super::{LEAST, Way, level, narrowed, narrowed_alpha, premultiplied, turned, unmultiplied, widened, widened_alpha};
-use crate::image::format::PixelFormat;
-use crate::image::palette::Palette;
+use crate::pixel::format::PixelFormat;
+use crate::pixel::palette::Palette;
 
 /// 掛けた値は元の値も不透明度も超えず、不透明度が最大なら掛けても戻しても変わらない。
 #[kani::proof]

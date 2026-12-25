@@ -4,9 +4,9 @@
 mod proofs;
 
 use sake_save::Save;
-use sake::guest::host_len;
-use crate::image::convert::Color;
-use crate::image::format::PixelFormat;
+use sake_num::host_len;
+use crate::pixel::convert::Color;
+use crate::pixel::format::PixelFormat;
 
 /// 1 ビットの並びの初めのパレットの印 (PaletteFlagsGrayScale)。
 const GRAY: u32 = 2;
@@ -26,13 +26,13 @@ const STEPS: usize = 16;
 
 /// パレット。色の無いパレットは、パレットの無い絵を表す。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub(crate) struct Palette {
+pub struct Palette {
     /// 印 (`PaletteFlags`)。確かめずに持つ。
     #[save(1)]
-    pub(crate) flags: u32,
+    pub flags: u32,
     /// 色 (ARGB)。
     #[save(2)]
-    pub(crate) colors: Vec<u32>,
+    pub colors: Vec<u32>,
 }
 
 impl Palette {
@@ -40,7 +40,8 @@ impl Palette {
     ///
     /// # 契約
     /// - 後: 1 ビットは黒と白、4 ビットは 16 色、8 ビットは 16 色・24 個の 0・一辺 6 段の立方体。他の並びでは色が無い @test(sake::guests gdipbmp::the_default_host_matches_windows)
-    pub(crate) fn of(format: PixelFormat) -> Palette {
+    #[must_use]
+    pub fn of(format: PixelFormat) -> Palette {
         match format {
             PixelFormat::Index1 => Palette { flags: GRAY, colors: vec![0xff00_0000, 0xffff_ffff] },
             PixelFormat::Index4 => Palette { flags: 0, colors: VGA.to_vec() },
@@ -77,7 +78,8 @@ impl Palette {
     /// - 後: パレットに無い番号なら不透明な黒 @test(sake::guests gdipbusy::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(crate) fn color(&self, index: u8) -> Color {
+    #[must_use]
+    pub fn color(&self, index: u8) -> Color {
         self.colors.get(usize::from(index)).unwrap_or(&MISSING).to_le_bytes()
     }
 
@@ -88,7 +90,8 @@ impl Palette {
     /// - 後: `color` を色ごとに上の 4 ビットへ切って 17 倍した値から、赤・緑・青の差と、パレットの色の不透明度の 255 からの差の、二乗の和が最も小さい色の番号。同じなら小さい番号で、`color` の不透明度は見ない @kani(gdiplus_nearest_color) @test(sake::guests gdipnear::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色の値はどの値でも
-    pub(crate) fn nearest(&self, format: PixelFormat, color: Color) -> Option<u8> {
+    #[must_use]
+    pub fn nearest(&self, format: PixelFormat, color: Color) -> Option<u8> {
         if 1u32.checked_shl(format.bits()).is_some_and(|most| self.colors.len() > host_len(most)) {
             return None;
         }
@@ -128,7 +131,7 @@ fn square(value: u8) -> u32 {
 
 /// 上の 4 ビットずつの色ごとに一度だけ選んで覚える、[`Palette::nearest`]。
 #[derive(Debug)]
-pub(crate) struct Chooser<'a> {
+pub struct Chooser<'a> {
     /// 選ぶ先のパレット。
     palette: &'a Palette,
     /// 書く並び。
@@ -139,7 +142,8 @@ pub(crate) struct Chooser<'a> {
 
 impl Chooser<'_> {
     /// 並び `format` の画素に書く、`palette` の色を選ぶ表。
-    pub(crate) fn new(palette: &Palette, format: PixelFormat) -> Chooser<'_> {
+    #[must_use]
+    pub fn new(palette: &Palette, format: PixelFormat) -> Chooser<'_> {
         Chooser { palette, format, chosen: vec![None; STEPS.pow(3)] }
     }
 
@@ -153,7 +157,7 @@ impl Chooser<'_> {
     ///
     /// 篩型で絞らない: 色の値はどの値でも
     #[flux_rs::spec(fn(&mut Self, Color) -> Option<u8>)]
-    pub(crate) fn nearest(&mut self, color: Color) -> Option<u8> {
+    pub fn nearest(&mut self, color: Color) -> Option<u8> {
         let [blue, green, red, _] = color.map(|value| usize::from(value >> 4));
         let key = red << 8 | green << 4 | blue;
         if let Some(Some(index)) = self.chosen.get(key).copied() {

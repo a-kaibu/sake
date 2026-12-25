@@ -6,10 +6,10 @@ use sake::win::ctx::Ctx;
 use crate::status::Answer;
 use crate::Gdiplus;
 use crate::image::Image;
-use crate::image::convert::Way;
-use crate::image::format::PixelFormat;
+use sake_gdiplus_rules::pixel::convert::Way;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::lock::inside;
-use crate::image::palette::Palette;
+use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{self, Loan};
 use crate::image::turn::{self, Side};
 
