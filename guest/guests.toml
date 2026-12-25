@@ -5640,6 +5640,11 @@ about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSu
 golden = true
 
 [[guest]]
+name = "d3d11rects"
+about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -6428,6 +6433,16 @@ safeseh = false
 [[guest]]
 name = "d2ddevice"
 about = "Direct2D の装置の作り方、照会、参照の数、テクスチャのメモリの上限のゲスト (`guest/d2ddevice.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dcontext"
+about = "Direct2D の描く先の無い文脈の作り方、照会、参照の数、初めの状態、混ぜ方と長さの単位、描いたときの答えのゲスト (`guest/d2dcontext.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dunset"
+about = "Direct2D の描く先の無い文脈で描く、写す、合わせた描画先を作る答えと、ウィンドウの描画先を ID2D1DeviceContext で見た答えのゲスト (`guest/d2dunset.c`)。"
 golden = true
 
 [[guest]]
