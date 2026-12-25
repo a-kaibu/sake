@@ -8,6 +8,7 @@
 
 pub mod convert;
 pub mod create;
+pub mod sample;
 mod plan;
 
 use sake_image::{Format, Size, Turn};
@@ -169,6 +170,9 @@ pub enum Step {
     /// 源からビットマップを作る。
     #[save(10)]
     Create(#[save(1)] create::Step),
+    /// 源の色からパレットを選ぶ。
+    #[save(11)]
+    Sample(#[save(1)] sample::Step),
 }
 
 /// 源 `source` の `slot` 番目の方法の番地と、this を先頭に足した引数。
@@ -374,6 +378,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
         Step::Read(copying) => read_back(ctx, copying, result),
         Step::Convert(step) => convert::returned(ctx, step, result, contents),
         Step::Create(step) => create::returned(ctx, step, result, contents),
+        Step::Sample(step) => sample::returned(ctx, step, result, contents),
     }
 }
 

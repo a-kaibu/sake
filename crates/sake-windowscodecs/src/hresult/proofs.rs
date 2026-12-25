@@ -17,6 +17,7 @@ fn wic_refusals_are_failures() {
         Refusal::NotInitialized,
         Refusal::AlreadyLocked,
         Refusal::PaletteUnavailable,
+        Refusal::UnsupportedPixelFormat,
         Refusal::ComponentNotFound,
         Refusal::InsufficientBuffer,
         Refusal::ValueOutOfRange,

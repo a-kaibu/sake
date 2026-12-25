@@ -1618,6 +1618,7 @@ dependencies = [
  "sake-shell32-core",
  "sake-testkit",
  "sake-user32",
+ "sake-version-core",
  "sha1",
 ]
 
@@ -1780,6 +1781,14 @@ dependencies = [
  "sake-mem",
  "sake-raster",
  "sake-save",
+]
+
+[[package]]
+name = "sake-version-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]
