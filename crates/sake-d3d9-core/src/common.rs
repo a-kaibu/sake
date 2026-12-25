@@ -3,6 +3,8 @@
 //! どちらの DLL も CI の Windows の同じ描画装置 (Microsoft Basic Render Driver) で測った。答えの表は DLL ごとに持つ。UpdateTexture が写す所の記録も同じ。
 
 pub mod beam;
+pub mod indices;
+pub mod lives;
 
 use sake_save::Save;
 
@@ -69,6 +71,17 @@ pub const fn early_answer(data: u32, room: u32, len: u32) -> Option<u32> {
     } else {
         None
     }
+}
+
+/// 状態のブロックの覆う状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Scope {
+    /// D3DSTATEBLOCKTYPE の種類。
+    #[save(1)]
+    Kind(#[save(1)] u32),
+    /// 記録で触った状態。
+    #[save(2)]
+    Recorded,
 }
 
 /// 検査の答え。

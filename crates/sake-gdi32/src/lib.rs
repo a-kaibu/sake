@@ -50,6 +50,7 @@ pub mod look;
 mod needs;
 mod then;
 pub use then::{LEAF, next_shape};
+pub mod progress;
 pub mod sprite;
 pub mod windowed;
 
@@ -288,6 +289,20 @@ pub struct DcState {
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
     #[save(10)]
     pub font: ChosenFont,
+    /// ウィンドウの描ける所の変化を追うか。
+    #[save(11, absent = Narrowing::Fixed)]
+    pub narrowing: Narrowing,
+}
+
+/// ウィンドウの DC の描ける範囲が、後から変わる子のウィンドウを追うか (Windows 実機 guest/dcclip.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Narrowing {
+    /// [`DcState::system`] だけで決まる (非クライアントを描く DC、メモリ DC)。
+    #[save(1)]
+    Fixed,
+    /// 描くときの、ウィンドウの描ける所 ([`windowed::WindowSurfaces::seen`]) でさらに狭める (クライアントを描く DC)。
+    #[save(2)]
+    Follows,
 }
 
 /// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点が 0)。値は確かめずに覚える。
@@ -357,7 +372,7 @@ impl Attributes {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, path: self.path.clone(), attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, path: self.path.clone(), attributes: self.attributes, font: self.font, narrowing: self.narrowing }
     }
 }
 
@@ -388,7 +403,7 @@ impl DcState {
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn bare(&self) -> Self {
-        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: None, system: None, palette: self.palette, pen: self.pen, path: Bracket::None, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: None, system: None, palette: self.palette, pen: self.pen, path: Bracket::None, attributes: self.attributes, font: self.font, narrowing: self.narrowing }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -427,6 +442,17 @@ impl Clone for Dc {
     }
 }
 
+/// 論理パレットを作った方法。8 ビットの面への網かけの段数が変わる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum PaletteOrigin {
+    /// 項目を並べて作った (CreatePalette と標準のパレット)。
+    #[save(1)]
+    Listed,
+    /// CreateHalftonePalette で作った中間調のパレット。
+    #[save(2)]
+    Halftone,
+}
+
 /// GDI のオブジェクト。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Object {
@@ -441,7 +467,7 @@ pub enum Object {
     Brush(#[save(1)] Brush),
     /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
     #[save(4)]
-    Palette(#[save(1)] Vec<u32>),
+    Palette(#[save(1)] Vec<u32>, #[save(2, absent = PaletteOrigin::Listed)] PaletteOrigin),
     /// ペンと、DC に選んだまま消したか。
     #[save(5)]
     Pen(#[save(1)] Pen, #[save(2)] Life),
@@ -721,6 +747,20 @@ impl Gdi {
         self.insert(Object::Dc(dc))
     }
 
+    /// ウィンドウのクライアントへ描く DC を作る。[`Gdi::window_dc`] と違い、描ける範囲は後から変わる子のウィンドウを追う
+    /// ([`Narrowing::Follows`])。`system` は BeginPaint の更新の領域のような、その上の限り。
+    ///
+    /// # 契約
+    /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
+    /// - 後: 描ける所の変化を追う、ウィンドウの DC を登録してハンドルを返す @test(sake::guests dcclip::the_default_host_matches_windows)
+    /// - 変える: self.handles, self.objects
+    /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
+    pub fn client_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
+        let mut dc = self.new_dc(Surface::Window(hwnd), system);
+        dc.state.narrowing = Narrowing::Follows;
+        self.insert(Object::Dc(dc))
+    }
+
     /// 画面の DC を作る (GetDC(NULL))。原点は 0、ブラシは白。番号が尽きたら `None`。
     ///
     /// # 契約
@@ -739,7 +779,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Box<Dc> {
-        Box::new(Dc { state: DcState { surface, brush: self.white_brush(), place: Placement::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), path: Bracket::None, attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() })
+        Box::new(Dc { state: DcState { surface, brush: self.white_brush(), place: Placement::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), path: Bracket::None, attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)), narrowing: Narrowing::Fixed }, saved: Vec::new() })
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
@@ -793,7 +833,7 @@ impl Gdi {
         }
     }
 
-    /// ウィンドウの DC の描く先と描ける範囲を替える。
+    /// ウィンドウの DC の描く先と描ける範囲を替え、クライアントを描く DC ([`Gdi::client_dc`]) にする。
     ///
     /// # 契約
     /// - 拒む: `handle` がウィンドウの DC でなければ `None` で何も変えない
@@ -807,6 +847,7 @@ impl Gdi {
         }
         state.surface = Surface::Window(hwnd);
         state.system = system;
+        state.narrowing = Narrowing::Follows;
         Some(())
     }
 
@@ -885,7 +926,7 @@ impl Gdi {
     pub fn dc_ref(&self, handle: Hgdi) -> Option<&DcState> {
         match self.objects.get(&handle) {
             Some(Object::Dc(dc)) => Some(&dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -898,7 +939,7 @@ impl Gdi {
     fn dc_object_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -911,7 +952,7 @@ impl Gdi {
     pub fn dc_state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(&mut dc.state),
-            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(..) | Object::Brush(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -939,7 +980,7 @@ impl Gdi {
     pub fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(bitmap, _)) => Some(bitmap),
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 
@@ -952,7 +993,7 @@ impl Gdi {
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Dib(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 

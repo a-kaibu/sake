@@ -133,9 +133,9 @@ fn limit(name: u32) -> Option<Vec<Value>> {
 fn at_start(name: u32) -> Option<Vec<Value>> {
     Some(match name {
         // GL_LIST_MODE・GL_LIST_BASE・GL_LIST_INDEX・GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH、
-        // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE、GL_TEXTURE_BINDING_1D・GL_TEXTURE_BINDING_2D、
+        // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE、
         // 頂点の配列の間
-        0xb30 | 0xb32 | 0xb33 | 0xbb1 | 0xd70 | 0xdf1 | 0xdf2 | 0xdf4 | 0x8068 | 0x8069 | 0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
+        0xb30 | 0xb32 | 0xb33 | 0xbb1 | 0xd70 | 0xdf1 | 0xdf2 | 0xdf4 | 0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
         // GL_RENDER_MODE は GL_RENDER。
         0xc40 => vec![Value::Int(0x1c00)],
         // GL_MAP1_GRID_SEGMENTS
@@ -227,11 +227,26 @@ impl Context {
             .or_else(|| at_start(name))
             .or_else(|| of_store(&self.unpack, name.checked_sub(0xcf0)?))
             .or_else(|| of_store(&self.pack, name.checked_sub(0xd00)?))
+            .or_else(|| self.of_names(name))
             .or_else(|| self.of_vertices(name))
             .or_else(|| self.of_raster(name, look.height))
             .or_else(|| self.of_fragments(name))
             .or_else(|| self.of_transfer(name))
             .ok_or(GlError::InvalidEnum)
+    }
+
+    /// 今のテクスチャの名前 (GL_TEXTURE_BINDING_1D・GL_TEXTURE_BINDING_2D)。
+    ///
+    /// # 契約
+    /// - 拒む: この組の名前でなければ `None`
+    /// - 後: 今の名前 @test(sake-gl texture::tests::names_are_bound_to_one_target) @test(sake::guests gltexname::the_default_host_matches_windows)
+    pub(crate) fn of_names(&self, name: u32) -> Option<Vec<Value>> {
+        let held = match name {
+            0x8068 => self.textures.held.line,
+            0x8069 => self.textures.held.plane,
+            _ => return None,
+        };
+        Some(vec![Value::Int(held.name.cast_signed())])
     }
 
     /// 頂点と行列と光の値。
@@ -510,6 +525,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::shared::Shared;
     use super::{GlString, Look};
     use crate::command::{Command, Given};
     use crate::context::Context;
@@ -567,7 +583,7 @@ mod tests {
             Command::Scissor([-1, 2, 3, 4]), Command::Hint(0xc54, 0x1102), Command::PolygonOffset([2.0, 3.0]), Command::PixelTransfer(0xd1c, 0.5), Command::PixelZoom([1.0, -1.0]), Command::BlendFunc(0x302, 0x303),
             Command::Enable(0xbe2, true), Command::Fog(0xb66, Given::Many([0.5; 4])), Command::MatrixMode(0x1701), Command::PushMatrix, Command::PushAttrib(1), Command::ColorMask([0, 5, 1, 0]),
         ] {
-            now.apply(&command).unwrap();
+            now.apply(&mut Shared::default(), &command).unwrap();
         }
         let expected: [(u32, &[i32]); 14] = [
             (0xcf2, &[7]), (0xd05, &[1]), (0xcf5, &[4]), (0xc10, &[-1, 2, 3, 4]), (0xc54, &[0x1102]), (0x8038, &[2]), (0x2a00, &[3]), (0xd17, &[-1]), (0xbe0, &[0x303]), (0xbe1, &[0x302]), (0xba4, &[2]), (0xbb0, &[1]),
@@ -585,10 +601,10 @@ mod tests {
     #[test]
     fn lights_and_materials_are_read_back() {
         let mut now = context(1);
-        now.apply(&Command::Light(0x4002, 0x1203, Given::Many([1.0, 2.5, 3.0, 1.0]))).unwrap();
+        now.apply(&mut Shared::default(), &Command::Light(0x4002, 0x1203, Given::Many([1.0, 2.5, 3.0, 1.0]))).unwrap();
         assert_eq!(now.light(0x4002, 0x1203).unwrap().into_iter().map(Value::integer).collect::<Vec<_>>(), [1, 3, 3, 1]);
         assert_eq!((0x1200..=0x1209).map(|name| now.light(0x4000, name).unwrap().len()).collect::<Vec<_>>(), [4, 4, 4, 4, 3, 1, 1, 1, 1, 1]);
-        now.apply(&Command::Material(0x405, 0x1601, Given::One(9.0))).unwrap();
+        now.apply(&mut Shared::default(), &Command::Material(0x405, 0x1601, Given::One(9.0))).unwrap();
         assert_eq!([0x404, 0x405].map(|face| now.material(face, 0x1601).unwrap()), [[Value::Float(0.0)], [Value::Float(9.0)]]);
         assert_eq!([0x1200, 0x1201, 0x1202, 0x1600, 0x1603].map(|name| now.material(0x404, name).unwrap().len()), [4, 4, 4, 4, 3]);
     }
@@ -596,8 +612,8 @@ mod tests {
     #[test]
     fn planes_are_read_in_eye_space() {
         let mut now = context(1);
-        now.apply(&Command::MultMatrix(crate::matrix::Matrix::translation(1.0, 2.0, 3.0))).unwrap();
-        now.apply(&Command::ClipPlane(0x3001, [1.0, 0.0, 0.0, 5.0])).unwrap();
+        now.apply(&mut Shared::default(), &Command::MultMatrix(crate::matrix::Matrix::translation(1.0, 2.0, 3.0))).unwrap();
+        now.apply(&mut Shared::default(), &Command::ClipPlane(0x3001, [1.0, 0.0, 0.0, 5.0])).unwrap();
         assert_eq!(now.plane(0x3001).unwrap().into_iter().map(Value::double).collect::<Vec<_>>(), [1.0, 0.0, 0.0, 4.0]);
     }
 
@@ -607,7 +623,7 @@ mod tests {
         assert_eq!([0, 0xaff, 0xe00].map(|name| now.get(name, LOOK)), [const { Err(GlError::InvalidEnum) }; 3]);
         assert_eq!([0x8073, 0x8074, 0x8079, 0x807a].map(|cap| now.enabled(cap)), [Err(GlError::InvalidEnum), Ok(false), Ok(false), Err(GlError::InvalidEnum)]);
         assert_eq!([now.light(0x4008, 0x1200), now.light(0x4000, 0x120a), now.material(0x408, 0x1200), now.material(0x404, 0x1602)], [const { Err(GlError::InvalidEnum) }; 4]);
-        now.apply(&Command::Begin(0)).unwrap();
+        now.apply(&mut Shared::default(), &Command::Begin(0)).unwrap();
         assert_eq!([now.get(0xb00, LOOK), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
         assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
         assert_eq!((now.plane(0x3000), Context::text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(GlString::Vendor), Some(GlError::InvalidOperation)));

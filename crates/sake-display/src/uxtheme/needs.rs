@@ -5,8 +5,8 @@ use sake_gdi32::Gdi;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_gdi32::buffer::{self, Buffer};
-use sake_gdi32::sprite::{self, Sprite};
-use sake_gdi32::surface::Depth;
+use sake_gdi32::look::{self, Op};
+use sake_gdi32::surface::{Area, Depth};
 use sake::win::geom::Rect;
 
 use super::Uxtheme;
@@ -61,16 +61,30 @@ pub(super) fn is_dc(ctx: &Ctx<'_, '_, Uxtheme>, dc: u32) -> bool {
     ctx.under().dc_ref(sake_gdi32::Hgdi(dc)).is_some()
 }
 
-/// DC `dc` の論理の点 `at` から、論理の矩形 `clip` があればその中だけに絵を重ねる ([`sprite::draw`])。
+/// DC `dc` の論理の矩形 `rect` (左・上・右・下) の、描く面の矩形 ([`look::device`])。
 ///
 /// # 契約
-/// - 拒む: [`sprite::draw`] の拒むもの
-/// - 後: 絵を重ねた画素 @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 拒む: [`look::device`] の拒むもの
+/// - 後: 描く面の矩形 @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を引くために借りる
+///
+/// 篩型で絞らない: 座標はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, [i32; 4]) -> Result<Area, End>)]
+pub(super) fn device(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<Area, End> {
+    look::device(&ctx.on::<Gdi>(), api, dc, rect)
+}
+
+/// DC `dc` に部品の絵 `ops` を描く ([`look::draw`])。
+///
+/// # 契約
+/// - 拒む: [`look::draw`] の拒むもの
+/// - 後: [`look::draw`] と同じ @test(sake::wizard themebtn_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く途中で止まる
 ///
-/// 篩型で絞らない: 座標はどの値でも (切り抜く)
-#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, (i32, i32), Option<[i32; 4]>, &Sprite) -> Result<(), End>)]
-pub(super) fn lay_sprite(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, at: (i32, i32), clip: Option<[i32; 4]>, sprite: &Sprite) -> Result<(), End> {
-    sprite::draw(&mut ctx.on::<Gdi>(), api, dc, at, clip, sprite)
+/// 篩型で絞らない: 絵の部分の並びはどの長さでも (描くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, &[Op]) -> Result<(), End>)]
+pub(super) fn draw(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, dc: u32, ops: &[Op]) -> Result<(), End> {
+    look::draw(&mut ctx.on::<Gdi>(), api, dc, ops)
 }

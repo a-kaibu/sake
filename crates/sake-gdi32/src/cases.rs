@@ -22,7 +22,7 @@ sake::cases! {
         DcWithoutBitmap = "ビットマップの無い DC",
         DeletedFont = "消したフォント",
         DeletedSelectedPen = "選んだまま消したペン",
-        GradientOnPalette = "番号の色の面か白黒のビットマップへのグラデーション",
+        GradientColorOffTable = "番号の色の面へのグラデーションで、色表の逆引きの表に書かれない色",
         PortOrDevmode = "ポート・DEVMODE の指定",
         DibBadSize = "幅が正でないか高さが 0 か大きすぎる DIB",
         DibEmptyColorTable = "色表が空の DIB",
@@ -141,6 +141,9 @@ sake::cases! {
 
         SpriteDepth = "32 ビットでない面に重ねる視覚スタイルの絵",
         StartBeyondCount = "項目の数より後の始め",
+        HalftoneDepth = "24・32 ビットでない面の HALFTONE の伸縮",
+        HalftoneLargeSource = "元が 2304 画素を超える、拡大を含む HALFTONE の伸縮",
+        HalftoneTooLarge = "大きすぎる HALFTONE の伸縮",
         StretchModeAbove4 = "4 より大きい伸縮の形",
         SurfaceNot32 = "32 ビットでない面",
         SystemColorBrush = "システムの色の番号のブラシ",

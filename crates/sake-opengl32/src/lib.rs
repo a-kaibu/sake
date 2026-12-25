@@ -20,6 +20,7 @@ mod paint;
 mod query;
 mod seen;
 mod shapes;
+mod texnames;
 mod textures;
 mod transform;
 mod vertex;
@@ -32,6 +33,7 @@ use kome::{ProcessId, ThreadId};
 use sake_gl::format::Number;
 use sake_gl::frame::Frame;
 use sake_gl::query::GlString;
+use sake_gl::shared::Shared;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -58,6 +60,9 @@ pub struct Opengl32 {
     /// 文脈。
     #[save(3)]
     contexts: BTreeMap<Hglrc, Held>,
+    /// 組の文脈どうしが共にするもの。
+    #[save(9, absent = BTreeMap::new())]
+    shared: BTreeMap<Hglrc, Shared>,
     /// スレッドごとの今の文脈。
     #[save(4)]
     current: BTreeMap<ThreadId, Current>,
@@ -89,7 +94,7 @@ impl Opengl32 {
 
 impl Default for Opengl32 {
     fn default() -> Opengl32 {
-        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new() }
+        Opengl32 { formats: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, texts: Vec::new() }
     }
 }
 
@@ -125,6 +130,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &paint::APIS,
     &query::APIS,
     &shapes::APIS,
+    &texnames::APIS,
     &textures::APIS,
     &transform::APIS,
     &vertex::APIS,

@@ -8,7 +8,7 @@ use sake::win::args::ComObject;
 use super::image::{USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, put_words};
 use super::object::{pin, unpin};
 use super::resource::give;
-use super::state::{Key, ONE};
+use super::state::{Key, full_view};
 use super::{D3D_OK, D3d8, INVALIDCALL, NOTFOUND};
 use sake::end::End;
 use sake::win::Reply;
@@ -54,7 +54,7 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, tar
     }
     let device = ctx.dll_mut().device_mut(api, this)?;
     let old = (std::mem::replace(&mut device.target, target), std::mem::replace(&mut device.depth, depth));
-    device.state.values.insert(Key::Viewport, vec![0, 0, shape.width, shape.height, 0, ONE]);
+    device.state.values.insert(Key::Viewport, full_view(shape.width, shape.height));
     for surface in std::iter::once(old.0).chain(old.1) {
         unpin(ctx, api, surface)?;
     }

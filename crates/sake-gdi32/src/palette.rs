@@ -11,7 +11,7 @@ use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use kome::Resource;
 
-use super::{Bitmap, Hgdi, Object, Quad, Surface};
+use super::{Bitmap, Hgdi, Object, PaletteOrigin, Quad, Surface};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
@@ -40,9 +40,21 @@ impl Gdi {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
-            Some(Object::Palette(entries)) => Some(entries),
+            Some(Object::Palette(entries, _)) => Some(entries),
             Some(Object::Dc(_) | Object::Bitmap(..) | Object::Brush(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
+    }
+
+    /// ハンドルが CreateHalftonePalette で作った中間調のパレットか。
+    ///
+    /// # 契約
+    /// - 後: 上の通り。パレットでなければ偽 @test(sake::guests gradpal::the_default_host_matches_windows)
+    /// - 変える: なし
+    #[must_use]
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    pub fn halftone_palette(&self, handle: Hgdi) -> bool {
+        matches!(self.objects.get(&handle), Some(Object::Palette(_, PaletteOrigin::Halftone)))
     }
 
     /// DIB の色表を書き換える。
@@ -54,7 +66,7 @@ impl Gdi {
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
-            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
+            Some(Object::Bitmap(Bitmap::Default | Bitmap::Device(_) | Bitmap::Artwork(_), _) | Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 }
@@ -95,7 +107,7 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), logical.wrapping_add(4), usize::from(count).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    let handle = ctx.dll_mut().insert(Object::Palette(entries)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Palette(entries, PaletteOrigin::Listed)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -112,7 +124,7 @@ fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<
     if dc.0 != 0 && !matches!(super::api::dc_ref_of(ctx.dll(), API, dc.0)?.surface, Surface::Screen) {
         return Err(unsupported(API, Gdi32Case::HalftoneOtherDc));
     }
-    let handle = ctx.dll_mut().insert(Object::Palette(HALFTONE_ENTRIES.to_vec())).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Palette(HALFTONE_ENTRIES.to_vec(), PaletteOrigin::Halftone)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -199,7 +211,7 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
         let word = abi::read_vec(ctx.core().process, ctx.env(), at_entry, 4).or_unsupported(API, Gdi32Case::UnreadableItem)?;
         bytes.push(u32::from_le_bytes(<[u8; 4]>::try_from(word.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableItem))?));
     }
-    let Some(Object::Palette(target)) = ctx.dll_mut().get_mut(Hgdi(palette.0)) else { return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)) };
+    let Some(Object::Palette(target, _)) = ctx.dll_mut().get_mut(Hgdi(palette.0)) else { return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)) };
     for (word, index) in bytes.iter().zip(0u32..) {
         let slot = usize::clamped(start.0.wrapping_add(index));
         if let Some(cell) = target.get_mut(slot) {

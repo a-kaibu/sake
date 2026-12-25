@@ -1,4 +1,4 @@
-//! テクスチャの値の関数 (glTexEnv・glTexGen・glTexCoord と、それぞれを読む関数)。
+//! テクスチャの値の関数 (glTexParameter・glTexEnv・glTexGen・glTexCoord と、それぞれを読む関数)。
 
 use sake_gl::command::layout::Shape;
 use sake_gl::command::{Command, Given};
@@ -15,15 +15,17 @@ use sake::win::ctx::{Ctx, Then};
 use super::Opengl32;
 use super::commands::{Backward, Behind, Do};
 use super::lighting::vector;
-use super::query::{Written, ask, store};
+use super::query::{Written, ask, ask_both, store};
 
 /// テクスチャの値の関数。
-pub static APIS: [Api; 47] = [
+pub static APIS: [Api; 53] = [
     api!(Opengl32, "glGetTexEnvfv", get_env::<f32>),
     api!(Opengl32, "glGetTexEnviv", get_env::<i32>),
     api!(Opengl32, "glGetTexGendv", get_gen::<f64>),
     api!(Opengl32, "glGetTexGenfv", get_gen::<f32>),
     api!(Opengl32, "glGetTexGeniv", get_gen::<i32>),
+    api!(Opengl32, "glGetTexParameterfv", get_param::<f32>),
+    api!(Opengl32, "glGetTexParameteriv", get_param::<i32>),
     api!(Opengl32, "glTexCoord1d", Do(|given: [f64; 1]| coords(&given))),
     api!(Opengl32, "glTexCoord1dv", Behind(|given: [f64; 1]| coords(&given))),
     api!(Opengl32, "glTexCoord1f", Do(|given: [f32; 1]| coords(&given))),
@@ -66,6 +68,10 @@ pub static APIS: [Api; 47] = [
     api!(Opengl32, "glTexGenfv", axis::<f32>),
     api!(Opengl32, "glTexGeni", Do(|(GlEnum(axis), GlEnum(name), GlInt(value)): (GlEnum, GlEnum, GlInt)| Command::TexGen(axis, name, one(Shape::of_gen(name), value)))),
     api!(Opengl32, "glTexGeniv", axis::<i32>),
+    api!(Opengl32, "glTexParameterf", Do(|(GlEnum(target), GlEnum(name), value): (GlEnum, GlEnum, f32)| Command::TexParameter(target, name, one(Shape::of_texture(name), value)))),
+    api!(Opengl32, "glTexParameterfv", param::<f32>),
+    api!(Opengl32, "glTexParameteri", Do(|(GlEnum(target), GlEnum(name), GlInt(value)): (GlEnum, GlEnum, GlInt)| Command::TexParameter(target, name, one(Shape::of_texture(name), value)))),
+    api!(Opengl32, "glTexParameteriv", param::<i32>),
 ];
 
 /// 一つの数 `value` で渡した、並びが `shape` の値。
@@ -119,6 +125,21 @@ where
 }
 
 /// # 契約
+/// - 拒む: 読めない番地は access violation
+/// - 後: 名前の要る数だけを読み、glTexParameter の値を変える。文脈が無ければ何も読まない @test(sake::guests gltexname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn param<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End>
+where
+    [T; 1]: Layout,
+    [T; 3]: Layout,
+    [T; 4]: Layout,
+{
+    vector::<T, _>(ctx, Shape::of_texture(name), at, |given| Command::TexParameter(target, name, given))
+}
+
+/// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: テクスチャの合わせ方の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexenv::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -143,5 +164,16 @@ fn get_gen<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(na
         context.outside()?;
         context.groups.gens.get(axis, name)
     });
+    store::<T>(ctx, at, values)
+}
+
+/// # 契約
+/// - 拒む: 書けない番地は access violation
+/// - 後: 今のテクスチャの値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexname::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
+fn get_param<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
+    let values = ask_both(ctx, |context, shared| context.texture_value(shared, target, name));
     store::<T>(ctx, at, values)
 }

@@ -121,7 +121,7 @@ fn give_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generi
 /// - 後: 負の数は 0、他はその数 @test(sake::guests gdipfmt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はゲストの値でどの値でも
-fn counted(count: i32) -> usize {
+pub(crate) fn counted(count: i32) -> usize {
     host_len(count.max(0).cast_unsigned())
 }
 

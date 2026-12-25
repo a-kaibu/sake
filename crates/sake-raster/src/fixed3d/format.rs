@@ -3,8 +3,11 @@
 //! 節: D3D9.TEX.DECODE (符号の無い段は 2^n - 1 で割り、符号のある段は 2^(n-1) - 1 の逆数を掛けて -1 で止める)、D3D9.TEX.MISSING (無い色は、
 //! 色のどれかがあれば 1、色が一つも無ければ 0。無いアルファは 1)、D3D9.TEX.DXT、D3D9.RT.UNORM、D3D9.DRAW.XZERO (描いた画素の X の桁は 0)。
 
-use super::color::{Rgba, color, quantized, share};
+use super::block::{Block, texel};
+use super::color::{Rgba, byte, color, quantized, share};
+use crate::geom::Rect;
 use crate::single::floor_i32;
+use sake_mem::guest::host_len;
 
 /// 段の役。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +45,7 @@ enum Shape {
     /// 他の、段を語に詰めた形式。
     Packed(&'static [Channel]),
     /// DXT1 から DXT5 の、4 × 4 画素の塊。
-    Block(u32),
+    Block(Block),
     /// パレットの番号。後ろにアルファのバイトがあれば真。
     Palette(bool),
 }
@@ -128,11 +131,9 @@ impl Format {
             64 => (Shape::Packed(const { &[signed(Red, 0, 16), signed(Green, 16, 16)] }), 4, None),
             67 => (Shape::Packed(const { &[signed(Red, 0, 10), signed(Green, 10, 10), signed(Blue, 20, 10), lane(Alpha, 30, 2)] }), 4, None),
             81 => (Shape::Packed(const { &[lane(Luminance, 0, 16)] }), 2, None),
-            0x3154_5844 => (Shape::Block(1), 8, None),
-            0x3254_5844 => (Shape::Block(2), 16, None),
-            0x3354_5844 => (Shape::Block(3), 16, None),
-            0x3454_5844 => (Shape::Block(4), 16, None),
-            0x3554_5844 => (Shape::Block(5), 16, None),
+            0x3154_5844 => (Shape::Block(Block::Cut), Block::Cut.size(), None),
+            0x3254_5844 | 0x3354_5844 => (Shape::Block(Block::Listed), Block::Listed.size(), None),
+            0x3454_5844 | 0x3554_5844 => (Shape::Block(Block::Mixed), Block::Mixed.size(), None),
             _ => return None,
         };
         Some(Format { shape, bytes, unused })
@@ -232,7 +233,7 @@ impl Format {
     pub(super) fn real(self, raw: &[u8], at: u32, palette: &[Rgba<u8>]) -> Rgba {
         match self.shape {
             Shape::Bytes(_) | Shape::Palette(_) => self.whole(raw, palette).map(share),
-            Shape::Block(kind) => super::block::texel(kind, raw, at).unwrap_or_default().map(share),
+            Shape::Block(kind) => texel(kind, raw, at).unwrap_or_default().map(share),
             Shape::Packed(channels) => {
                 let word = little(raw);
                 let mut lanes = Lanes::default();
@@ -240,6 +241,30 @@ impl Format {
                     lanes.put(channel.lane, channel.read(word));
                 }
                 filled(lanes, 1.0)
+            }
+        }
+    }
+
+    /// `raw` (行の幅 `pitch` バイト) の画素のうち矩形 `part` の中を、青・緑・赤・アルファの 8 ビットにして `into` (行の幅
+    /// `into_pitch` バイト) の同じ位置に書く。塊の形式では `raw` の一行が塊の一段。
+    ///
+    /// # 契約
+    /// - 後: 矩形の中で両方の領域に収まる画素は、段を 8 ビットに丸めた値で、無い段は [`filled`] の値。他のバイトは変わらない @test(blocks_unpack_to_their_texels) @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 変える: into
+    ///
+    /// 篩型で絞らない: 矩形はどの値でも (収まらない画素は書かない)
+    #[flux_rs::spec(fn(Self, &[u8], usize, Rect<u32>, &mut [u8], usize))]
+    pub fn unpack_into(self, raw: &[u8], pitch: usize, part: Rect<u32>, into: &mut [u8], into_pitch: usize) {
+        let side: u32 = if self.side() == 1 { 1 } else { 4 };
+        let index = host_len;
+        for y in part.top..part.bottom {
+            for x in part.left..part.right {
+                let cell = index(y.checked_div(side).unwrap_or(0)).saturating_mul(pitch).saturating_add(index(x.checked_div(side).unwrap_or(0)).saturating_mul(self.bytes));
+                let place = index(y).saturating_mul(into_pitch).saturating_add(index(x).saturating_mul(4));
+                let (Some(cell), Some(place)) = (raw.get(cell..cell.saturating_add(self.bytes)), into.get_mut(place..place.saturating_add(4))) else { continue };
+                let at = y.checked_rem(side).unwrap_or(0).saturating_mul(side).saturating_add(x.checked_rem(side).unwrap_or(0));
+                let [red, green, blue, alpha] = self.real(cell, at, &[]).map(byte);
+                place.copy_from_slice(&[blue, green, red, alpha]);
             }
         }
     }
@@ -391,3 +416,6 @@ fn filled<T: Copy + Default>(lanes: Lanes<T>, full: T) -> Rgba<T> {
     let missing = luminance.unwrap_or(if none { T::default() } else { full });
     [red.unwrap_or(missing), green.unwrap_or(missing), blue.unwrap_or(missing), alpha.unwrap_or(full)]
 }
+
+#[cfg(test)]
+mod tests;

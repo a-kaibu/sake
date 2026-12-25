@@ -872,6 +872,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 { 1 u32, 2 nonzero u32, 3 u64, },
   3 { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
+  4? { 1? `sake::win::kernel32::pipe::later::After`, },
+  5? { 1? `sake::win::kernel32::pipe::later::Later`, },
 };
 `sake::win::kernel32::pipe::Family` = {
   1 u32,
@@ -888,6 +890,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
   5 u64,
+  6? { 1? `sake::win::kernel32::pipe::later::Lamp`, },
 };
 `sake::win::kernel32::pipe::Outs` = <
   1 { 1 u32, 2 u32, },
@@ -912,6 +915,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 list { 1 u64, 2 `sake::win::kernel32::pipe::Asker`, },
   6 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::pipe::link::Done`, },
   7? `sake::win::kernel32::pipe::waits::Waiters`,
+};
+`sake::win::kernel32::pipe::later::After` = {
+  1 `sake::win::kernel32::pipe::later::Lamp`,
+  2 { 1? u32, },
+};
+`sake::win::kernel32::pipe::later::Lamp` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 { 1 u32, 2 nonzero u32, 3 u64, },
+  3 bool,
+};
+`sake::win::kernel32::pipe::later::Later` = {
+  1 u32,
+  2 u32,
+  3 `sake::win::kernel32::notice::Notice`,
+  4 u32,
+  5 `sake::win::kernel32::pipe::later::Lamp`,
+  6 `sake::win::word::Word`,
 };
 `sake::win::kernel32::pipe::link::Conduit` = {
   1 usize,
@@ -1544,6 +1564,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 { 1 u32, 2 u64, 3 `sake::end::Exception`, },
 >;
+`sake::win::word::Word` = <
+  1 {},
+  2 {},
+>;
 `sake_advapi32::Advapi32` = {
   1 `sake_advapi32::registry::tree::Registry`,
   2 `sake_advapi32::crypt::Crypt`,
@@ -1608,6 +1632,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_advapi32::registry::tree::TextKind` = <
   1 {},
   2 {},
+  3 {},
 >;
 `sake_advapi32::registry::tree::Value` = {
   1 packed u16,
@@ -1841,6 +1866,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_d3d12::d3dcompiler::compiling::Asked` = {
+  1 `sake_d3d12::d3dcompiler::preprocessing::Given`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 { 1? `sake_d3d12::d3dcompiler::compiling::Rival`, },
+};
+`sake_d3d12::d3dcompiler::compiling::Filing` = <
+  1 {},
+  2 {},
+  3 { 1 `sake_d3d12::d3dcompiler::files::Reading`, },
+>;
+`sake_d3d12::d3dcompiler::compiling::FromFile` = {
+  1 u32,
+  2 packed u8,
+  3 `sake_d3d12::d3dcompiler::compiling::Asked`,
+  4 `sake_d3d12::d3dcompiler::compiling::Filing`,
+};
+`sake_d3d12::d3dcompiler::compiling::Rival` = {
+  1 u32,
+  2 u32,
+};
+`sake_d3d12::d3dcompiler::compiling::Translation` = {
+  1 u32,
+  2 packed u8,
+  3 u32,
+  4 u32,
+  5 { 1? `sake_d3d12::d3dcompiler::compiling::Rival`, },
+  6 `sake_shader::preprocess::state::Naming`,
+};
 `sake_d3d12::d3dcompiler::files::Loading` = {
   1 u32,
   2 `sake_d3d12::d3dcompiler::files::Reading`,
@@ -1883,6 +1939,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 { 1? `sake_d3d12::d3dcompiler::pieces::Part`, }, },
   3 { 1 { 1? `sake_d3d12::d3dcompiler::pieces::Part`, }, },
 >;
+`sake_d3d12::d3dcompiler::preprocessing::Given` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+};
+`sake_d3d12::d3dcompiler::preprocessing::Goal` = <
+  1 {},
+  2 { 1 `sake_d3d12::d3dcompiler::compiling::Translation`, },
+>;
 `sake_d3d12::d3dcompiler::preprocessing::Handler` = <
   1 {},
   2 {},
@@ -1897,6 +1964,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 packed u32,
   7 usize,
   8 `sake_d3d12::d3dcompiler::preprocessing::Stage`,
+  9? `sake_d3d12::d3dcompiler::preprocessing::Goal`,
 };
 `sake_d3d12::d3dcompiler::preprocessing::Stage` = <
   1 {},
@@ -1920,6 +1988,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake_d3d12::d3dcompiler::files::Loading`, },
   2 { 1 `sake_d3d12::d3dcompiler::files::Saving`, },
   3 { 1 `sake_d3d12::d3dcompiler::preprocessing::Preprocessing`, },
+  4 { 1 `sake_d3d12::d3dcompiler::compiling::FromFile`, },
 >;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
@@ -1928,14 +1997,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list { 1 u32, 2 `sake_d3d9::d3d8::object::Object`, },
   2 bool,
 };
-`sake_d3d9::d3d8::block::Block` = {
-  1 `sake_d3d9::d3d8::block::Scope`,
-  2 list { 1 `sake_d3d9::d3d8::state::Key`, 2 packed u32, },
-};
-`sake_d3d9::d3d8::block::Scope` = <
-  1 { 1 u32, },
-  2 {},
->;
 `sake_d3d9::d3d8::buffer::Buffer` = {
   1 u32,
   2 u32,
@@ -1955,8 +2016,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1? u32, },
   5 u32,
   6 { 1? u32, },
-  7 `sake_d3d9::d3d8::state::State`,
-  8 list { 1 u32, 2 `sake_d3d9::d3d8::block::Block`, },
+  7 `sake_d3d9_core::d3d8::state::State`,
+  8 list { 1 u32, 2 `sake_d3d9_core::d3d8::block::Block`, },
   9 list { 1 u32, 2 `sake_d3d9::d3d8::shader::VertexShader`, },
   10 list { 1 u32, 2 packed u32, },
   11 list { 1 u32, 2 packed u32, },
@@ -2019,28 +2080,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 packed u32,
   3 list { 1 u32, 2 array 4 packed u32, },
 };
-`sake_d3d9::d3d8::state::Key` = <
-  1 { 1 u32, },
-  2 { 1 u32, 2 u32, },
-  3 { 1 u32, },
-  4 {},
-  5 {},
-  6 { 1 u32, },
-  7 { 1 u32, },
-  8 { 1 u32, },
-  9 { 1 u32, },
-  10 { 1 u32, },
-  11 {},
-  12 {},
-  13 {},
-  14 { 1 u32, },
-  15 { 1 u32, },
-  16 {},
->;
-`sake_d3d9::d3d8::state::State` = {
-  1 list { 1 `sake_d3d9::d3d8::state::Key`, 2 packed u32, },
-  2 { 1? list { 1 `sake_d3d9::d3d8::state::Key`, 2 packed u32, }, },
-};
 `sake_d3d9::d3d8::texture::Layout` = <
   1 {},
   2 {},
@@ -2062,15 +2101,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 bool,
 };
-`sake_d3d9::d3d9::block::Block` = {
-  1 u32,
-  2 `sake_d3d9::d3d9::block::Scope`,
-  3 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
-};
-`sake_d3d9::d3d9::block::Scope` = <
-  1 { 1 u32, },
-  2 {},
->;
 `sake_d3d9::d3d9::chain::Backs` = {
   1 u32,
   2 { 1? `sake_d3d9::d3d9::chain::Flip`, },
@@ -2136,7 +2166,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 `sake_d3d9::d3d9::declaration::Declaration`, },
   8 { 1 `sake_d3d9::d3d9::shader::Shader`, },
   9 { 1 `sake_d3d9::d3d9::validator::Validator`, },
-  10 { 1 `sake_d3d9::d3d9::block::Block`, },
+  10 { 1 `sake_d3d9_core::d3d9::block::Block`, },
   11 { 1 `sake_d3d9::d3d9::chain::Chain`, },
   12 { 1 `sake_d3d9::d3d9::query::Query`, },
 >;
@@ -2232,6 +2262,36 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>` = {
   1 list `sake_raster::geom::Rect<u32>`,
 };
+`sake_d3d9_core::common::Scope` = <
+  1 { 1 u32, },
+  2 {},
+>;
+`sake_d3d9_core::d3d8::block::Block` = {
+  1 `sake_d3d9_core::common::Scope`,
+  2 list { 1 `sake_d3d9_core::d3d8::state::Key`, 2 packed u32, },
+};
+`sake_d3d9_core::d3d8::state::Key` = <
+  1 { 1 u32, },
+  2 { 1 u32, 2 u32, },
+  3 { 1 u32, },
+  4 {},
+  5 {},
+  6 { 1 u32, },
+  7 { 1 u32, },
+  8 { 1 u32, },
+  9 { 1 u32, },
+  10 { 1 u32, },
+  11 {},
+  12 {},
+  13 {},
+  14 { 1 u32, },
+  15 { 1 u32, },
+  16 {},
+>;
+`sake_d3d9_core::d3d8::state::State` = {
+  1 list { 1 `sake_d3d9_core::d3d8::state::Key`, 2 packed u32, },
+  2 { 1? list { 1 `sake_d3d9_core::d3d8::state::Key`, 2 packed u32, }, },
+};
 `sake_d3d9_core::d3d9::bits::DepthFormat` = <
   1 {},
   2 {},
@@ -2239,6 +2299,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
 >;
+`sake_d3d9_core::d3d9::block::Block` = {
+  1 u32,
+  2 `sake_d3d9_core::common::Scope`,
+  3 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
+};
 `sake_d3d9_core::d3d9::state::Key` = <
   1 { 1 u32, },
   2 { 1 u32, 2 u32, },
@@ -2509,6 +2574,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 u32,
   4 `sake_display::uxtheme::buffered::Buffered`,
+  5? u32,
 };
 `sake_display::uxtheme::buffered::Buffered` = {
   1 u32,
@@ -3294,6 +3360,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 `sake_raster::gdi::path::Bracket`,
   9 `sake_gdi32::Attributes`,
   10 `sake_gdi32::text::smooth::ChosenFont`,
+  11? `sake_gdi32::Narrowing`,
 };
 `sake_gdi32::Device` = {
   1 u32,
@@ -3339,15 +3406,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdi32::Local` = {
   1 bool,
 };
+`sake_gdi32::Narrowing` = <
+  1 {},
+  2 {},
+>;
 `sake_gdi32::Object` = <
   1 { 1 `sake_gdi32::Dc`, },
   2 { 1 `sake_gdi32::Bitmap`, 2 { 1? u32, }, },
   3 { 1 `sake_gdi32::Brush`, },
-  4 { 1 packed u32, },
+  4 { 1 packed u32, 2? `sake_gdi32::PaletteOrigin`, },
   5 { 1 `sake_gdi32::pen::Pen`, 2 `sake_gdi32::pen::Life`, },
   6 { 1 `sake_gdi32::text::font::Font`, 2 `sake_gdi32::pen::Life`, },
   7 { 1 `sake_gdi32::colorspace::ColorSpace`, 2 `sake_gdi32::pen::Life`, },
   8 { 1 `sake_raster::gdi::region::Held`, },
+>;
+`sake_gdi32::PaletteOrigin` = <
+  1 {},
+  2 {},
 >;
 `sake_gdi32::Surface` = <
   1 { 1 u32, },
@@ -3532,6 +3607,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_gdi32::windowed::Reach`,
   4 `sake_gdi32::windowed::canvas::Canvas`,
   5 bool,
+  6? { 1? list `sake_raster::geom::Rect<i64>`, },
 };
 `sake_gdi32::windowed::WindowSurfaces` = {
   1 `sake::run::options::Screen`,
@@ -3704,6 +3780,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus::region::Region` = <
   1 {},
   2 { 1 array 4 list u32, },
+  3 { 1 list array 4 list u32, },
 >;
 `sake_gdiplus::text::Hint` = <
   1 {},
@@ -3824,14 +3901,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1? u32, },
   8 `sake_gl::shape::Batch`,
   9 bool,
-  10 list { 1 u32, 2 `sake_gl::state::Groups`, },
+  10 list `sake_gl::context::Pushed`,
   11 { 1? `sake_gl::error::GlError`, },
   12? bool,
+  13? `sake_gl::texture::Textures`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
   2 `sake_gl::stack::Stack<10>`,
   3 `sake_gl::stack::Stack<10>`,
+};
+`sake_gl::context::Pushed` = {
+  1 u32,
+  2 `sake_gl::state::Groups`,
+  3? `sake_gl::texture::Pair<sake_gl::texture::Held>`,
 };
 `sake_gl::error::GlError` = <
   1 {},
@@ -3984,6 +4067,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6? array 4 list f32,
 };
+`sake_gl::shared::Shared` = {
+  1 `sake_gl::texture::library::Library`,
+};
 `sake_gl::stack::Held` = {
   1 array 4 list array 4 list f32,
   2 array 4 list array 4 list f32,
@@ -4081,6 +4167,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::state::Area`,
   2 array 2 list f32,
 };
+`sake_gl::texture::Held` = {
+  1 u32,
+  2 `sake_gl::texture::object::Params`,
+};
+`sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>` = {
+  1 { 1? `sake_gl::texture::library::Key`, },
+  2 { 1? `sake_gl::texture::library::Key`, },
+};
+`sake_gl::texture::Pair<sake_gl::texture::Held>` = {
+  1 `sake_gl::texture::Held`,
+  2 `sake_gl::texture::Held`,
+};
+`sake_gl::texture::Pair<sake_gl::texture::object::Object>` = {
+  1 `sake_gl::texture::object::Object`,
+  2 `sake_gl::texture::object::Object`,
+};
+`sake_gl::texture::Textures` = {
+  1 `sake_gl::texture::Pair<sake_gl::texture::Held>`,
+  2 `sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>`,
+  3 `sake_gl::texture::Pair<sake_gl::texture::object::Object>`,
+};
 `sake_gl::texture::blend::Env` = {
   1 u32,
   2 array 4 list f32,
@@ -4092,6 +4199,31 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_gl::texture::coords::Gens` = {
   1 array 4 list `sake_gl::texture::coords::Gen`,
+};
+`sake_gl::texture::library::Kept` = {
+  1 `sake_gl::texture::object::Object`,
+  2 u32,
+  3 bool,
+};
+`sake_gl::texture::library::Key` = {
+  1 u64,
+};
+`sake_gl::texture::library::Library` = {
+  1 list { 1 u32, 2 { 1? `sake_gl::texture::library::Key`, }, },
+  2 list { 1 `sake_gl::texture::library::Key`, 2 `sake_gl::texture::library::Kept`, },
+  3 u64,
+};
+`sake_gl::texture::object::Object` = {
+  1 u32,
+  2 `sake_gl::texture::object::Params`,
+  3 bool,
+};
+`sake_gl::texture::object::Params` = {
+  1 u32,
+  2 u32,
+  3 array 2 list u32,
+  4 array 4 list f32,
+  5 f32,
 };
 `sake_image::cmyk::Inking` = {
   1 list array 4 packed u16,
@@ -4968,6 +5100,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 bool,
   7 bool,
   8 list { 1 u32, 2 u32, },
+  9? list { 1 u32, 2 `sake_gl::shared::Shared`, },
 };
 `sake_opengl32::contexts::Current` = {
   1 u32,
@@ -5142,6 +5275,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 bool,
   4 packed u8,
 };
+`sake_raster::fixed3d::block::Block` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_raster::gdi::figure::Figure` = {
   1 { 1 i64, 2 i64, },
   2 list `sake_raster::gdi::figure::Segment`,
@@ -5252,6 +5390,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 {},
 >;
+`sake_raster::shading::output::Depths` = <
+  1 {},
+  2 {},
+>;
 `sake_raster::shading::output::Join` = <
   1 {},
   2 {},
@@ -5293,6 +5435,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_raster::shading::output::Test` = {
   1 { 1? { 1 `sake_raster::shading::output::Compare`, 2 bool, }, },
   2 { 1? `sake_raster::shading::output::Stencil`, },
+  3? `sake_raster::shading::output::Depths`,
 };
 `sake_raster::shading::output::Weight` = <
   1 {},
@@ -5345,6 +5488,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
   4 {},
+  5 {},
 >;
 `sake_raster::shading::paint::Program` = {
   1 `sake_raster::shading::program::Recipe`,
@@ -5505,6 +5649,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 { 1 `sake_raster::fixed3d::block::Block`, },
 >;
 `sake_raster::shading::texture::Texture` = {
   1 `sake_raster::shading::contents::Contents`,
@@ -5626,6 +5771,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
   6 {},
+  7 { 1 u32, 2 { 1? packed u8, }, },
+>;
+`sake_shader::preprocess::state::Naming` = <
+  1 {},
+  2 {},
 >;
 `sake_shader::preprocess::state::Request` = {
   1 packed u8,
@@ -6109,6 +6259,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 `sake_user32::derived::field::Field`, },
   6 { 1 `sake_user32::derived::choice::Choice`, },
   7 {},
+  8 { 1 `sake_user32::derived::progress::Bar`, },
 >;
 `sake_user32::derived::choice::Choice` = {
   1 { 1? u32, },
@@ -6158,7 +6309,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 {},
+  11 {},
 >;
+`sake_user32::derived::progress::Bar` = {
+  1 i32,
+  2 i32,
+  3 i32,
+  4 i32,
+  5 { 1? { 1 i32, 2 u32, }, },
+  6 { 1? i32, },
+  7 bool,
+  8 bool,
+  9 { 1? u32, },
+  10 u32,
+};
 `sake_user32::derived::rich::Edition` = <
   1 {},
   2 {},
@@ -6905,6 +7069,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 u32, 2 u32, 3 u32, 4 u32, },
   11 { 1 `sake_user32::destroy::turn::Destruction`, },
   12 { 1 `sake_user32::props::PropWalk`, },
+  13 { 1 u32, 2 bool, },
 >;
 `sake_user32::then::Wait` = <
   1 {},

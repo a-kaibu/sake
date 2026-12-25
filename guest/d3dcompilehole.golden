@@ -1,0 +1,221 @@
+ 0 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 1 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 2 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 3 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 4 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 5 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 6 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 7 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 8 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 9 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ a 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ b 0 1a8 6835b8e2 c8c4091 ce82d47d 386c3407 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ c 0 1b4 d3f08ea0 3c3c5287 e4098376 8b114eb7 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ d 0 1b4 dbb973ab 4b022f0f 7562931c 68dd3f18
+ e 0 1b4 ed768d27 6a39d9be 476c1523 1a015456 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ f 0 1b4 e5cc4a15 ad695570 a2bc4d51 5a7ad3a2 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 10 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 11 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 12 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 13 80004005 (1,62-64): error X4000: variable 'x' used without having been completely initialized\n
+ 14 80004005 (1,62-63): error X4000: variable 'x' used without having been completely initialized\n
+ 15 0 1a8 21a09daa 19cb5a e4b80739 96654f80 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 16 0 1b4 c1e13249 f2d8ee34 c99536c5 28543e03 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 17 0 1b4 84ff32e6 a3c43e03 491e43c9 1e3eca5d (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 18 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 19 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 1a 0 1b4 922657dd e8da2e38 6de15373 3971dbd5 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 1b 0 1b4 fc57a8e3 e50535c 223fed01 53e3b9dc
+ 1c 0 1b4 ab2e2a9f 1df220e5 e9b1ee1b d6d0a624
+ 1d 0 1b4 ba41c70e 52db4e87 b75408cd 1cb50e11 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 1e 0 194 6d7297bf d240ea8a 6b109b76 4da3f6ec (1,57-68): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ 1f 80004005 (1,72-75): error X4000: variable 'x' used without having been completely initialized\n
+ 20 0 194 6d7297bf d240ea8a 6b109b76 4da3f6ec (1,57-75): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ 21 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 22 80004005 (1,91-97): error X4000: variable 's' used without having been completely initialized\n
+ 23 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 24 80004005 (1,71-78): error X4000: variable 'm' used without having been completely initialized\n
+ 25 80004005 (1,61-66): error X4000: variable 'x' used without having been completely initialized\n
+ 26 80004005 (1,61-68): error X4000: variable 'x' used without having been completely initialized\n
+ 27 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 28 80004005 (1,59-61): warning X3556: integer divides may be much slower, try using uints if possible.\n(1,59-61): error X4000: variable 'x' used without having been completely initialized\n
+ 29 80004005 (1,60-63): error X4000: variable 'x' used without having been completely initialized\n
+ 2a 0 1b4 fc57a8e3 e50535c 223fed01 53e3b9dc
+ 2b 80004005 (1,60-64): error X4000: variable 'x' used without having been completely initialized\n
+ 2c 80004005 (1,74-77): error X4000: variable 'x' used without having been completely initialized\n
+ 2d 80004005 (1,74-79): error X4000: variable 'x' used without having been completely initialized\n
+ 2e 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 2f 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 30 0 188 4af1fbfe 245d5023 5119c6e6 d9857667 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 31 0 1b4 5c216c2 f9dc22df da3a24eb 16894da0 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 32 0 1b4 408143a3 395c21ef b0c6ce00 bac470a8
+ 33 80004005 (1,54-60): error X4000: variable 'x' used without having been completely initialized\n
+ 34 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 35 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 36 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 37 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 38 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 39 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 3a 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 3b 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 3c 0 198 b6e5c37 23b049fa 28dee067 d2fba2fd (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 3d 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 3e 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 3f 0 1ec 3ce4d67f 59d061a7 d658f963 abce59c3 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 40 0 1f8 b372552 1fa8a713 b2f403cc 38aea071 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 41 0 1f8 e6c9be44 187bd34b 1ee2b053 3e918bd2
+ 42 0 1f8 dee202cb 10ead376 c87447c7 a48ac1af (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 43 0 1f8 463ecedd 67768be3 37e9f17a a35ce771 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 44 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 45 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 46 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 47 80004005 (1,62-64): error X4000: variable 'x' used without having been completely initialized\n
+ 48 80004005 (1,62-63): error X4000: variable 'x' used without having been completely initialized\n
+ 49 0 1ec d8525d17 c16b291a 97c2e775 3e5af8d7 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 4a 0 1f8 2577f913 31da33ee aae36223 7b4c872f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 4b 0 1f8 f6eecd52 bdad41b5 8ed08928 a91e42b (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 4c 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 4d 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 4e 0 1f8 13bb40f3 d45bd76d 566f7a56 37d19e2 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 4f 0 1f8 35e089c 3632fe43 5196f913 7afa5247
+ 50 0 1f8 e605eac9 25204446 5e71d3a0 6496af4e
+ 51 0 1f8 31050bf1 cbcca910 47c60b1a 1a5024be (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 52 0 1d8 df072d33 dee9121c 7516bb07 96a93813 (1,57-68): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ 53 80004005 (1,72-75): error X4000: variable 'x' used without having been completely initialized\n
+ 54 0 1d8 df072d33 dee9121c 7516bb07 96a93813 (1,57-75): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ 55 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 56 80004005 (1,91-97): error X4000: variable 's' used without having been completely initialized\n
+ 57 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 58 80004005 (1,71-78): error X4000: variable 'm' used without having been completely initialized\n
+ 59 80004005 (1,61-66): error X4000: variable 'x' used without having been completely initialized\n
+ 5a 80004005 (1,61-68): error X4000: variable 'x' used without having been completely initialized\n
+ 5b 80004005 (1,61-63): error X4000: variable 'x' used without having been completely initialized\n
+ 5c 80004005 (1,59-61): warning X3556: integer divides may be much slower, try using uints if possible.\n(1,59-61): error X4000: variable 'x' used without having been completely initialized\n
+ 5d 80004005 (1,60-63): error X4000: variable 'x' used without having been completely initialized\n
+ 5e 0 1f8 35e089c 3632fe43 5196f913 7afa5247
+ 5f 80004005 (1,60-64): error X4000: variable 'x' used without having been completely initialized\n
+ 60 80004005 (1,74-77): error X4000: variable 'x' used without having been completely initialized\n
+ 61 80004005 (1,74-79): error X4000: variable 'x' used without having been completely initialized\n
+ 62 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 63 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 64 0 1cc 9ec9f465 fb5d3a01 d667a643 15ba23f (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 65 0 1f8 cb657c86 10f82e3d e2e909f8 ae9b8c88 (1,11-44): warning X3578: Output value 'main' is not completely initialized\n
+ 66 0 1f8 e1cbc32c f1d4dbba efae15a1 5e856ad8
+ 67 80004005 (1,54-60): error X4000: variable 'x' used without having been completely initialized\n
+ 68 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 69 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 6a 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 6b 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 6c 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 6d 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 6e 80004005 (1,63-65): error X4000: variable 'x' used without having been completely initialized\n
+ 6f 80004005 (1,63-65): error X4000: variable 'x' used without having been completely initialized\n
+ 70 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 71 80004005 (1,11-46): warning X3578: Output value 'main' is not completely initialized\n(1,11-46): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 72 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,22): warning X3578: Output value 'r' is not completely initialized\n
+ 73 0 174 c77dd022 86bf8202 4f2124ce f3006086 (1,22): warning X3578: Output value 'r' is not completely initialized\n
+ 74 0 154 9033d591 a003b10e a2bcde6 d06f8a10 (1,22): warning X3578: Output value 'r' is not completely initialized\n
+ 75 0 198 222721 e7d8a679 72c03bb4 bc33cdbf (1,22): warning X3578: Output value 'r' is not completely initialized\n
+ 76 80004005 (1,44): warning X3578: Output value 'q' is not completely initialized\n(1,44): error X4580: Output variable q contains a system-interpreted value (SV_Depth) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 77 0 1a0 fca2545d 29e559f3 809a1c2 e2d8fdd3 (1,47): warning X3578: Output value 'q' is not completely initialized\n
+ 78 0 1c0 81dbf019 b29adc11 658fc928 7f747bb (1,47): warning X3578: Output value 'q' is not completely initialized\n
+ 79 0 154 f7571939 b4447599 ab8f2e72 7a9e872 (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 7a 0 154 3b16c174 c578e12 532a1282 148ba86d (1,11-23): warning X3578: Output value 'main' is not completely initialized\n
+ 7b 0 154 dfb1d596 29cfb476 ce2bcaab b7bf868e (1,10-22): warning X3578: Output value 'main' is not completely initialized\n
+ 7c 0 154 e6d5e938 12d1e143 3aa6de11 afb7f87d (1,8-20): warning X3578: Output value 'main' is not completely initialized\n
+ 7d 0 154 371d62e6 148d32e7 67cade9c e83bfe94 (1,10-22): warning X3578: Output value 'main' is not completely initialized\n
+ 7e 80004005 (1,59-71): warning X3578: Output value 'main' is not completely initialized\n(1,59-71): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 7f 0 1d4 e0e2c5de ee86286f acd4b68a c048f2dc (1,59-71): warning X3578: Output value 'main' is not completely initialized\n
+ 80 0 244 e735b06a ff581a1c 9ed7e182 715c62ae (1,59-71): warning X3578: Output value 'main' is not completely initialized\n
+ 81 0 218 fab3e3b0 1dc58a76 1706a28 3c0d4b87 (1,59-71): warning X3578: Output value 'main' is not completely initialized\n
+ 82 80004005 (1,62-83): warning X3578: Output value 'main' is not completely initialized\n(1,62-83): error X4580: Output variable main contains a system-interpreted value (SV_ClipDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 83 80004005 (1,63-84): warning X3578: Output value 'main' is not completely initialized\n(1,63-84): error X4580: Output variable main contains a system-interpreted value (SV_ClipDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 84 80004005 (1,63-84): warning X3578: Output value 'main' is not completely initialized\n(1,63-84): error X4580: Output variable main contains a system-interpreted value (SV_ClipDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 85 80004005 (1,62-83): warning X3578: Output value 'main' is not completely initialized\n(1,62-83): error X4580: Output variable main contains a system-interpreted value (SV_CullDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 86 80004005 (1,49-70): warning X3578: Output value 'main' is not completely initialized\n(1,49-70): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 87 80004005 (1,49-70): warning X3578: Output value 'main' is not completely initialized\n(1,49-70): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 88 0 200 3fff7248 9ce21c10 fd3cff0a 2ac72fcf
+ 89 0 24c 1f543263 a2826795 fba1903f 553ca460 (1,49-70): warning X3578: Output value 'main' is not completely initialized\n
+ 8a 0 1f4 5aa9f835 52d17bca 72d5aca1 324c08b3 (1,49-70): warning X3578: Output value 'main' is not completely initialized\n
+ 8b 0 234 23af5efb dd97f588 fa9b5382 c88ee4c5 (1,71-92): warning X3578: Output value 'main' is not completely initialized\n
+ 8c 0 228 1933a09d 2480aa6e 75b32af dd5216c4 (1,71-92): warning X3578: Output value 'main' is not completely initialized\n
+ 8d 0 214 787eea0 99a34742 cc9100e 55e141ce (1,71-92): warning X3578: Output value 'main' is not completely initialized\n(1,115-122): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ 8e 0 1e0 a904087a 8bb05a71 bf72440c d5ce633d (1,87-94): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ 8f 0 1ec ddd77da7 d6a9b183 89be56e3 b02c9a4b (1,55-76): warning X3578: Output value 'main' is not completely initialized\n
+ 90 0 29c 7c95c53f a950c11f 7b481bed f120aabd (1,51-72): warning X3578: Output value 'main' is not completely initialized\n
+ 91 0 20c 856598d4 6a198c95 5742b36d 44ee3a99 (1,52-73): warning X3578: Output value 'main' is not completely initialized\n
+ 92 0 1ec cd1dc8d9 b88f1ce d1c419cc 701f32e2 (1,52-73): warning X3578: Output value 'main' is not completely initialized\n
+ 93 80004005 (1,33): warning X3578: Output value 'p' is not completely initialized\n(1,33): error X4580: Output variable p contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 94 0 1bc 5a18d09d 5762fcfc 2a540558 26a190da (1,58): warning X3578: Output value 'q' is not completely initialized\n
+ 95 80004005 (1,62-83): warning X3578: Output value 'main' is not completely initialized\n(1,62-83): error X4580: Output variable main contains a system-interpreted value (SV_ClipDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 96 80004005 (1,63-84): warning X3578: Output value 'main' is not completely initialized\n(1,63-84): error X4580: Output variable main contains a system-interpreted value (SV_ClipDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 97 80004005 (1,63-84): warning X3578: Output value 'main' is not completely initialized\n(1,63-84): error X4580: Output variable main contains a system-interpreted value (SV_ClipDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 98 80004005 (1,62-83): warning X3578: Output value 'main' is not completely initialized\n(1,62-83): error X4580: Output variable main contains a system-interpreted value (SV_CullDistance) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 99 80004005 (1,49-70): warning X3578: Output value 'main' is not completely initialized\n(1,49-70): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 9a 80004005 (1,49-70): warning X3578: Output value 'main' is not completely initialized\n(1,49-70): error X4580: Output variable main contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ 9b 0 244 97a9c2b9 65353460 97b51fbf f42ace85
+ 9c 0 290 730fe89d 221605a5 fb9ffe6d 3dadb885 (1,49-70): warning X3578: Output value 'main' is not completely initialized\n
+ 9d 0 238 96516a15 4c14f5ee b01294c1 f75dbf2b (1,49-70): warning X3578: Output value 'main' is not completely initialized\n
+ 9e 0 278 2398b87a 917b2cf7 d58da1e9 8849839e (1,71-92): warning X3578: Output value 'main' is not completely initialized\n
+ 9f 0 26c a34c6af9 1f85e380 1f969ec4 9e09aa22 (1,71-92): warning X3578: Output value 'main' is not completely initialized\n
+ a0 0 258 57cf9b7e 62f54895 52a8cb7e 47f8a988 (1,71-92): warning X3578: Output value 'main' is not completely initialized\n(1,115-122): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ a1 0 224 1433f570 7ba2b706 2972a0a7 2fb39bd (1,87-94): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ a2 0 230 33871124 1a90c4ec 3a2ef0b8 9db2d0b9 (1,55-76): warning X3578: Output value 'main' is not completely initialized\n
+ a3 0 2e0 a4e4d96e 99842108 cfb26821 52e87da (1,51-72): warning X3578: Output value 'main' is not completely initialized\n
+ a4 0 250 777235d 84bec331 178db03f 96656149 (1,52-73): warning X3578: Output value 'main' is not completely initialized\n
+ a5 0 230 2d2c6e94 60941102 7674c0b3 c3ead706 (1,52-73): warning X3578: Output value 'main' is not completely initialized\n
+ a6 80004005 (1,33): warning X3578: Output value 'p' is not completely initialized\n(1,33): error X4580: Output variable p contains a system-interpreted value (SV_Position) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ a7 0 200 36cae879 49d8e5a9 1cca01d9 5a50bcaf (1,58): warning X3578: Output value 'q' is not completely initialized\n
+ a8 80004005 (1,53-74): warning X3578: Output value 'main' is not completely initialized\n(1,53-74): error X4580: Output variable main contains a system-interpreted value (SV_Depth) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ a9 0 1ec 97a2ed25 4c4b9218 d19b04f1 e0da4cb5
+ aa 0 238 2641c977 29217342 460906f6 d8bac0fa (1,53-74): warning X3578: Output value 'main' is not completely initialized\n
+ ab 0 1c0 333a2939 b20987b6 8b5d69e4 d78aadcf (1,53-74): warning X3578: Output value 'main' is not completely initialized\n
+ ac 0 1dc 6302866c 9a8324e3 cad85c3d fa145756 (1,97-104): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ ad 0 1cc 22ee01b6 7b3f9b45 239b766f f0713ca (1,56-77): warning X3578: Output value 'main' is not completely initialized\n
+ ae 0 1cc 45069c2c 1e5e8256 4c0ec921 1ee37a04 (1,56-77): warning X3578: Output value 'main' is not completely initialized\n
+ af 0 204 2abd20c0 9454f93e bb82d5cb d8a2f021 (1,56-77): warning X3578: Output value 'main' is not completely initialized\n(1,56-77): warning X3578: Output value 'main' is not completely initialized\n
+ b0 0 194 9eefe447 10afe982 c77bf730 a1ba3161 (1,55-73): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ b1 0 194 9eefe447 10afe982 c77bf730 a1ba3161 (1,56-74): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ b2 0 200 c3381ab6 2435296b 8956b1e2 e641a764
+ b3 80004005 (1,62-74): warning X4000: use of potentially uninitialized variable ((unknown))\n(1,62-74): error X4575: reading uninitialized value\n
+ b4 0 194 9eefe447 10afe982 c77bf730 a1ba3161 (1,56-76): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ b5 0 194 9eefe447 10afe982 c77bf730 a1ba3161 (1,56-80): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ b6 0 1b4 53e9e9f8 5da74e53 28eb735f 6a0770d3 (1,56-80): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ b7 0 194 9eefe447 10afe982 c77bf730 a1ba3161 (1,58-72): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ b8 0 194 9eefe447 10afe982 c77bf730 a1ba3161 (1,79-92): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ b9 0 1ec b86d384f 15a7a9f 1c1a74bd dd7f3836 (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ ba 0 1ec 20f51f1f 2fd4ac48 4469936f 121894e7 (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ bb 0 1ec e78230a4 bf9d3e49 ab000781 760fc9dc (1,11-42): warning X3578: Output value 'main' is not completely initialized\n(1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ bc 0 194 101d5945 89aaa750 37457712 3c47f644 (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ bd 0 1c4 3119d405 db27cf3b 73e5ff57 2b8ae393 (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ be 80004005 (1,55-57): error X4000: variable 'x' used without having been completely initialized\n
+ bf 0 1b4 7586dc31 142cfa70 8cf382b0 ac6faffd
+ c0 80004005 (1,53-74): warning X3578: Output value 'main' is not completely initialized\n(1,53-74): error X4580: Output variable main contains a system-interpreted value (SV_Depth) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ c1 0 230 b06efddf 3375d62a 3dbb3368 5b6ce421
+ c2 0 27c f47a4cf0 4bcfe73a acff66a3 d7e43245 (1,53-74): warning X3578: Output value 'main' is not completely initialized\n
+ c3 0 204 e67040a9 873ce225 78f83a78 7d07ea31 (1,53-74): warning X3578: Output value 'main' is not completely initialized\n
+ c4 0 220 cbf6773f 91e29c51 101455ae 818a927a (1,97-104): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ c5 80004005 (1,55-76): warning X3578: Output value 'main' is not completely initialized\n(1,55-76): error X4580: Output variable main contains a system-interpreted value (SV_Coverage) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ c6 0 210 ef0c7009 b13bbc41 ab501c40 11e1215 (1,56-77): warning X3578: Output value 'main' is not completely initialized\n
+ c7 0 210 65c58fab c33d38e6 9e47d89 c0145fe9 (1,56-77): warning X3578: Output value 'main' is not completely initialized\n
+ c8 0 248 eafde1f 5611f6e2 26149212 4ec16d63 (1,56-77): warning X3578: Output value 'main' is not completely initialized\n(1,56-77): warning X3578: Output value 'main' is not completely initialized\n
+ c9 80004005 (1,72-93): warning X3578: Output value 'main' is not completely initialized\n(1,72-93): error X4580: Output variable main contains a system-interpreted value (SV_Depth) which must be written in every execution path of the shader.  Unconditional initialization may help.\n
+ ca 0 1d8 4c62b231 b0337fd9 8e1bb5cb 6ac2da93 (1,55-73): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ cb 0 1d8 4c62b231 b0337fd9 8e1bb5cb 6ac2da93 (1,56-74): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ cc 0 244 cd815974 2efc856a 37e5faa2 380fa224
+ cd 80004005 (1,62-74): warning X4000: use of potentially uninitialized variable ((unknown))\n(1,62-74): error X4575: reading uninitialized value\n
+ ce 0 1d8 4c62b231 b0337fd9 8e1bb5cb 6ac2da93 (1,56-76): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ cf 0 1d8 4c62b231 b0337fd9 8e1bb5cb 6ac2da93 (1,56-80): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ d0 0 1f8 cc6b9199 b610cd20 28cddede fe8965b5 (1,56-80): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ d1 0 1d8 4c62b231 b0337fd9 8e1bb5cb 6ac2da93 (1,58-72): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ d2 0 1d8 4c62b231 b0337fd9 8e1bb5cb 6ac2da93 (1,79-92): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ d3 0 230 903a9328 6559f5f2 8c0eb5c8 dbda11a0 (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ d4 0 230 e08003da 5e35167e 952597a7 b8b7ee69 (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ d5 0 230 51b590d1 6f8b092a 883cbb3c 6936998a (1,11-42): warning X3578: Output value 'main' is not completely initialized\n(1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ d6 0 1d8 8eaf9c6f 96131f5d 8f34f45e 4b0e44ef (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ d7 0 208 e9697d57 a09cf3ce 51dfbfe0 5567989b (1,11-42): warning X3578: Output value 'main' is not completely initialized\n
+ d8 80004005 (1,55-57): error X4000: variable 'x' used without having been completely initialized\n
+ d9 0 1f8 9eea8b71 29e5432b 6a04db1a 839de53a
+ da 0 20c d8c57d2d 38b372e0 76368943 5a8983e9 (1,65-77): warning X3578: Output value 'main' is not completely initialized\n
+ db 0 208 6f4d0e19 b1f06de3 68b9b319 cc7b0440 (1,62-74): warning X3578: Output value 'main' is not completely initialized\n
+ dc 80004005 (1,55-67): warning X3578: Output value 'main' is not completely initialized\n(1,55-67): error X4580: Output variable main contains a system-interpreted value (SV_Coverage) which must be written in every execution path of the shader.  Unconditional initialization may help.\n

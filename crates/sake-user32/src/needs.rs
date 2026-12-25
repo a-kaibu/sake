@@ -49,22 +49,19 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     surfaces.present(env, hwnd);
 }
 
-/// ウィンドウ `hwnd` の DC の描ける範囲: `system` (`None` ならクライアントの全体) を [`uncovered`] で狭める。狭める物が無ければ
-/// `system` のまま (`None` ならそのときどきのクライアントの全体)。
-/// WS_CLIPCHILDREN のウィンドウなら、そこから見える子の長方形を除く。
+/// ウィンドウ `hwnd` のクライアントのうち描ける所。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
 ///
 /// # 契約
 /// - 拒む: なし (`None` は狭めない答え)
-/// - 後: 子か、見える子のある WS_CLIPCHILDREN のウィンドウなら [`uncovered`]、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
-fn drawable(user: &User, hwnd: Hwnd, system: Option<Region>) -> Option<Region> {
-    let Some(window) = user.window(hwnd.0) else { return system };
+/// - 後: 子か、見える子のある WS_CLIPCHILDREN のウィンドウなら、クライアントの全体を [`uncovered`] で狭めた所、他は `None` @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests formshow::the_default_host_matches_windows)
+pub(super) fn visible_part(user: &User, hwnd: Hwnd) -> Option<Region> {
+    let window = user.window(hwnd.0)?;
     let clipped = window.style & super::frame::WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| user.window(child.0).is_some_and(super::Window::visible));
-    if system.is_none() && !clipped && user.child_area(hwnd).is_none() {
+    if !clipped && user.child_area(hwnd).is_none() {
         return None;
     }
     let (width, height) = window.client().size();
-    let whole = || Region::rect(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) });
-    Some(uncovered(user, hwnd, system.unwrap_or_else(whole)))
+    Some(uncovered(user, hwnd, Region::rect(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) })))
 }
 
 /// `region` (ウィンドウ `hwnd` のクライアントの座標) のうち、子なら見えている所 ([`User::child_area`])、WS_CLIPCHILDREN のウィンドウなら
@@ -86,16 +83,23 @@ pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
     left
 }
 
-/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体。[`drawable`] で子の見える所に狭める)。
+/// ウィンドウ `hwnd` のクライアントへ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体) のうち、
+/// 描くときに見えている所 ([`visible_part`]。後から変わる子も追う)。
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `Limit(Objects)`
-/// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests dcclip::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Hgdi, End> {
-    let system = drawable(ctx.dll(), hwnd, system);
-    ctx.under_mut().window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
+    see(ctx, hwnd);
+    ctx.under_mut().client_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// ウィンドウ `hwnd` の描ける所を gdi32 の面の表へ書き直す (様式の WS_CLIPCHILDREN を書き換えた後の DC のため)。
+fn see(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
+    let seen = visible_part(ctx.dll(), hwnd);
+    surfaces(ctx).1.see(hwnd, seen);
 }
 
 /// 子 `hwnd` の非クライアントへ描く、親のウィンドウの DC。`whole` は親のクライアントの座標のウィンドウの長方形。
@@ -259,7 +263,8 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     ctx.under_mut().remove(dc);
 }
 
-/// ウィンドウの DC の描く先を `hwnd` に、描ける範囲を `system` (`None` ならそのときどきのクライアントの全体。[`drawable`] で子の見える所に狭める) にする。
+/// ウィンドウの DC の描く先を `hwnd` に、描ける範囲を `system` (`None` ならそのときどきのクライアントの全体) にする。描くときに見えている所で
+/// さらに狭める ([`window_dc`] と同じ)。
 ///
 /// # 契約
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
@@ -267,7 +272,7 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Result<(), End> {
-    let system = drawable(ctx.dll(), hwnd, system);
+    see(ctx, hwnd);
     ctx.under_mut().aim(dc, hwnd, system).ok_or(sake::win::state("ウィンドウの DC が無い"))
 }
 
@@ -820,7 +825,7 @@ pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Resul
 /// 篩型で絞らない: 絵の部分の並びはどの長さでも (描くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, &[sake_gdi32::look::Op]) -> Result<(), End>)]
 pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[sake_gdi32::look::Op]) -> Result<(), End> {
-    sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), dc.0, ops)
+    sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), sake_gdi32::look::API, dc.0, ops)
 }
 
 /// 文字列 `first` と `second` の、一覧の並びの順 (kernel32 の lstrcmpiA と同じ、大文字と小文字を区別しない比べ方)。

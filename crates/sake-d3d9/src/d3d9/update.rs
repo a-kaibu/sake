@@ -49,6 +49,11 @@ pub(super) fn soil_rect(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
         let Some(part) = lockable(&given, shape.width, shape.height) else {
             return Ok(Reply::Return(INVALIDCALL));
         };
+        // DXT の矩形は、四つの端がどれも塊の境 (guest/d3d9format.golden)。
+        let (side, _) = shape.cell();
+        if [part.left, part.top, part.right, part.bottom].iter().any(|edge| !edge.is_multiple_of(side)) {
+            return Ok(Reply::Return(INVALIDCALL));
+        }
         part
     };
     ctx.dll_mut().texture_mut(api, this)?.soil(place.face, part).ok_or(state("段の無いテクスチャ"))?;
@@ -134,10 +139,21 @@ pub(super) fn refresh(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32)
     let (shape, base) = (level.shape, level.memory().ok_or(state("MANAGED のテクスチャの画素がゲストのメモリに無い"))?);
     // 溜めた描く命令が前の写しを持っていれば、その写しは残して新しい写しに書く。
     let shown = Rc::make_mut(&mut texture.shown);
-    shown.resize(host_len(shape.bytes()?), 0);
+    let Some(format) = shape.converted() else {
+        shown.resize(host_len(shape.bytes()?), 0);
+        for (_, part) in parts {
+            let strip = Strip::of(Source { shape, base, part }, shape, [part.left, part.top])?;
+            strip.read(process, env, api, shown)?;
+        }
+        return Ok(());
+    };
+    // 写しは 32 ビットの色にしたもの。
+    shown.resize(host_len(shape.width.checked_mul(shape.height).and_then(|pixels| pixels.checked_mul(4)).ok_or(state("写しのバイト数"))?), 0);
+    let mut raw = vec![0; host_len(shape.bytes()?)];
     for (_, part) in parts {
         let strip = Strip::of(Source { shape, base, part }, shape, [part.left, part.top])?;
-        strip.read(process, env, api, shown)?;
+        strip.read(process, env, api, &mut raw)?;
+        shape.unpack(format, &raw, part, shown)?;
     }
     Ok(())
 }

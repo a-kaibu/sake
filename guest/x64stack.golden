@@ -1,0 +1,19 @@
+x64stack: start
+limits.size=0x00100000
+limits.local_inside=0x00000001
+guarantee.query=0x00000001 before=0x00000000 error=0x000004d2
+guarantee.set=0x00000001 before=0x00000000 error=0x000004d2
+guarantee.query=0x00000001 before=0x00005000 error=0x000004d2
+guarantee.smaller=0x00000001 before=0x00005000 error=0x000004d2
+guarantee.after=0x00000001 before=0x00005000 error=0x000004d2
+guarantee.whole=0x00000000 before=0x00005000 error=0x00000057
+limits.size=0x00100000
+limits.local_inside=0x00000001
+guarantee.query=0x00000001 before=0x00000000 error=0x000004d2
+guarantee.set=0x00000001 before=0x00000000 error=0x000004d2
+guarantee.query=0x00000001 before=0x00005000 error=0x000004d2
+guarantee.smaller=0x00000001 before=0x00005000 error=0x000004d2
+guarantee.after=0x00000001 before=0x00005000 error=0x000004d2
+guarantee.whole=0x00000000 before=0x00005000 error=0x00000057
+wait=0x00000000
+x64stack: end

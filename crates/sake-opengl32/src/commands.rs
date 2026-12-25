@@ -132,8 +132,8 @@ pub(super) fn current(ctx: &Ctx<'_, '_, Opengl32>) -> bool {
 /// - 変える: ctx
 pub(super) fn run(ctx: &mut Ctx<'_, '_, Opengl32>, command: &Command) -> Reply {
     let thread = ctx.thread();
-    if let Some(state) = ctx.dll_mut().current_state(thread) {
-        state.run(command);
+    if let Some((state, shared)) = ctx.dll_mut().current_state(thread) {
+        state.run(shared, command);
     }
     Reply::Return(0)
 }

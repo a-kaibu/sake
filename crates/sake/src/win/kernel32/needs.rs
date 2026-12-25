@@ -7,7 +7,7 @@ use kome::{ObjectId, Resource, ThreadId};
 use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::win::leaf::Requests;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
 use crate::win::error::WinError;
@@ -478,7 +478,7 @@ pub(super) fn clear_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, inde
 ///
 /// # 契約
 /// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
-/// - 後: スタックの確保の先頭と、スレッド環境の StackBase @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: スタックの確保の先頭と、スレッド環境の StackBase。x64 のスレッドでは x64 のスタックのもの @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests x64stack::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読めない理由を覚える
 ///
@@ -488,6 +488,9 @@ pub(super) fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), 
     let thread = ctx.thread();
     let low = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.stack.get();
     let (win, env) = ctx.whole();
+    if win.is_wide() {
+        return win.wide_stack_span(env, thread);
+    }
     let (_, high) = win.stack_limits(env, thread)?;
     Ok((low, high))
 }
@@ -557,4 +560,12 @@ pub(super) fn view_flushes(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32
 pub(super) fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<(), WinError>, End> {
     let (win, env) = ctx.whole();
     win.unmap_view(env, addr)
+}
+
+/// どの DLL の呼び出しからでも読む、システム全体のパイプの表 (待つハンドルがパイプの端のときの合図)。
+///
+/// # 契約
+/// - 後: kernel32 のパイプの表 @test(sake::guests npasync::the_default_host_matches_windows)
+pub(super) const fn pipes<'a, D: DllState>(ctx: &'a Ctx<'_, '_, D>) -> &'a super::pipe::Pipes {
+    &ctx.view().own.kernel32.pipes
 }

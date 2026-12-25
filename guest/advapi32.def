@@ -65,6 +65,8 @@ RegEnumKeyW@16
 RegEnumValueA@32
 RegEnumValueW@32
 RegFlushKey@4
+RegGetValueA@28
+RegGetValueW@28
 RegOpenKeyA@12
 RegOpenKeyExA@20
 RegOpenKeyExW@20

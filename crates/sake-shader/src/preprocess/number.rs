@@ -46,6 +46,7 @@ fn wide(value: u64) -> f64 {
 /// - 後: 最も近い倍精度の値。`1.#IND` は負の、`1.#QNAN` は正の非数 @test(sake::guests d3dpretok::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数の字句でなければ 0
+#[must_use]
 pub fn parse(bytes: &[u8]) -> (f64, Option<char>) {
     let text = String::from_utf8_lossy(bytes).to_ascii_lowercase();
     if let Some(named) = text.strip_prefix("1.#") {
@@ -113,4 +114,18 @@ pub fn general(value: f64) -> String {
     let (whole, part) = digits.split_at(1);
     let direction = if exponent < 0 { '-' } else { '+' };
     format!("{sign}{}e{direction}{:03}", trimmed(&format!("{whole}.{part}")), exponent.unsigned_abs())
+}
+
+/// 整数の字句 `bytes` の、32 ビットの値と、符号の無い数か。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらなければ `None`
+/// - 後: 値と、`u` の付いた数か @test(sake::guests d3dcompile::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数の字句でなければ 0
+#[flux_rs::spec(fn(&[u8]) -> Option<(u32, bool)>)]
+#[must_use]
+pub fn whole(bytes: &[u8]) -> Option<(u32, bool)> {
+    let value = super::scan::value(bytes);
+    u32::try_from(value.value).ok().map(|short| (short, value.unsigned))
 }

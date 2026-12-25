@@ -111,7 +111,7 @@ fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles
     let mut found = Vec::new();
     for (index, word) in (0..count.0).zip(bytes.as_chunks::<4>().0) {
         let handle = u32::from_le_bytes(*word);
-        found.push(match waitable(ctx.core(), handle)? {
+        found.push(match waitable(ctx, handle)? {
             Waitable::Object(object) => Target { object, index, mutex: None },
             Waitable::Mutex(key) => Target { object: mutex::signal_of(ctx.dll(), key)?, index, mutex: Some(key) },
             Waitable::Ourselves => return Err(unsupported(API, Kernel32Case::WaitProcess)),

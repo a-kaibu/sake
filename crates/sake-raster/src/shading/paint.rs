@@ -9,7 +9,7 @@ use std::rc::Rc;
 use super::contents::Painter;
 use super::math::short;
 use super::mesh::{Corner, Cull, Face, Viewport, faces};
-use super::output::{Deep, Merge, Test};
+use super::output::{Merge, Test};
 use super::program::{Recipe, PARTS, System};
 use super::run::{ACROSS, LANES, Level, Machine, NONE, Register, Sampling};
 use super::texture::{Sampler, Texture};
@@ -100,6 +100,9 @@ pub enum Pixels {
     /// 赤だけの単精度。
     #[save(4)]
     Single,
+    /// 四つの半精度。
+    #[save(5)]
+    Halves,
 }
 
 impl Pixels {
@@ -112,6 +115,7 @@ impl Pixels {
     const fn size(self) -> usize {
         match self {
             Pixels::Rgba | Pixels::Bgra | Pixels::Single => 4,
+            Pixels::Halves => 8,
             Pixels::Singles => 16,
         }
     }
@@ -509,13 +513,13 @@ impl Draw {
         let held = |depth: f32| depth.max(near.min(far)).min(far.max(near));
         // 画素シェーダーが捨てもせず深さも書かないなら、試しは先にする。
         let early = !code.discards && !code.depth;
-        let mut test = |wanted: &mut [bool; LANES], depths: [f32; LANES]| {
+        let mut test = |wanted: &mut [bool; LANES], values: [f32; LANES]| {
             let Some((surface, test)) = &self.deep else { return };
-            for ((depth, wanted), [x, y]) in depths.into_iter().zip(wanted).zip(places.each()) {
+            for ((depth, wanted), [x, y]) in values.into_iter().zip(wanted).zip(places.each()) {
                 if *wanted {
                     let column = usize::from(x);
-                    let line = surface.line(deep, usize::from(y), column..column.saturating_add(1), size_of::<Deep>());
-                    *wanted = line.first_chunk_mut().is_some_and(|pixel| test.draw(held(depth), front, pixel));
+                    let line = surface.line(deep, usize::from(y), column..column.saturating_add(1), test.depths.size());
+                    *wanted = test.draw(held(depth), front, line);
                 }
             }
         };

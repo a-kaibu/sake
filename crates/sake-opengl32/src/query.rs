@@ -2,6 +2,7 @@
 
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
+use sake_gl::shared::Shared;
 use sake_gl::value::Value;
 
 use sake::end::End;
@@ -38,9 +39,19 @@ pub static APIS: [Api; 12] = [
 /// - 後: `ask` の答え。拒まれた誤りは文脈が覚える @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context) -> Result<T, GlError>) -> Option<T> {
+    ask_both(ctx, |context, _| ask(context))
+}
+
+/// 今の文脈と、その組の共にするもので `ask` に答えさせる。
+///
+/// # 契約
+/// - 拒む: 今の文脈が無いか、`ask` が拒めば `None`
+/// - 後: `ask` の答え。拒まれた誤りは文脈が覚える @test(sake::guests gltexname::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn ask_both<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Context, &mut Shared) -> Result<T, GlError>) -> Option<T> {
     let thread = ctx.thread();
-    let state = ctx.dll_mut().current_state(thread)?;
-    match ask(state) {
+    let (state, shared) = ctx.dll_mut().current_state(thread)?;
+    match ask(state, shared) {
         Ok(answer) => Some(answer),
         Err(error) => {
             state.record(error);
@@ -191,7 +202,7 @@ fn get_clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(plane), at): (GlEnum,
 fn get_error(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
     let error = match ctx.dll_mut().current_state(thread) {
-        Some(state) => state.ask_error(),
+        Some((state, _)) => state.ask_error(),
         None => Some(GlError::InvalidOperation),
     };
     Ok(Reply::Return(error.map_or(0, GlError::code)))

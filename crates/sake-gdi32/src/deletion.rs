@@ -35,7 +35,7 @@ const fn deletion(object: Option<&Object>, stock: bool, in_use: bool) -> Deletio
         Object::Dc(_) => Deletion::Refuse(Gdi32Case::DcHandle),
         Object::Bitmap(_, Some(_)) => Deletion::Refuse(Gdi32Case::BitmapSelectedInDc),
         Object::Brush(_) => if in_use { Deletion::Refuse(Gdi32Case::BrushSelectedInDc) } else { Deletion::Remove },
-        Object::Palette(_) => if in_use { Deletion::Refuse(Gdi32Case::PaletteSelectedInDc) } else { Deletion::Remove },
+        Object::Palette(..) => if in_use { Deletion::Refuse(Gdi32Case::PaletteSelectedInDc) } else { Deletion::Remove },
         Object::ColorSpace(_, Life::Live) => if in_use { Deletion::Missing } else { Deletion::Keep },
         Object::Pen(_, Life::Live) => if in_use { Deletion::Keep } else { Deletion::Remove },
         // 消したフォントは、選んでいてもいなくても GetObjectType が OBJ_FONT のまま残る (guest/fontselect.golden の delete.*)。

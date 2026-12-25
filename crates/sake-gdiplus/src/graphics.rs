@@ -411,10 +411,7 @@ fn get_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, across, down)
     if down.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
     }
-    if let Err(reply) = ctx.write_or_raise(across, &x.to_le_bytes())? {
-        return Ok(reply);
-    }
-    Ok(ctx.write_or_raise(down, &y.to_le_bytes())?.err().unwrap_or(Status::Ok.reply()))
+    objects::tell_pair(ctx, [(across, x), (down, y)])
 }
 
 /// `GdipGetSmoothingMode(描く先, 出力先)`。

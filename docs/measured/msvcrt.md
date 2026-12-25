@@ -24,3 +24,34 @@
 - `_putenv_s` は `名前=値` にしてから入れる。名前に `=` があれば、始めの `=` までが名前になる。
 - `getenv_s` は、長さの入れ先が NULL か、入れ物と大きさの片方だけが 0 なら EINVAL。無い変数は長さ 0。大きさ 0 は要る大きさだけを返す。
   足りなければ ERANGE (errno は変えない) で、入れ物は空にする。
+
+## 多バイトと 16 ビットの文字の変換 ("C" のロケール)
+
+guest/crtmbs.golden。
+
+- バイトの値がそのまま単位の値になる。255 を超える単位は errno EILSEQ で -1 (引数の誤りの知らせは無い)。`wctomb` は入れ物に 0 を書く。`wcstombs` は前の単位まで書いて、終端を置かない。
+- 入れ物が NULL の `mbstowcs`・`wcstombs` は、大きさを見ずに全部の長さを返す。単位の値は見ない。
+- 入れ物があって大きさ 0 なら、元が NULL でも 0。元が NULL か、大きさが INT_MAX を超えれば EINVAL。`mbstowcs` はその時も入れ物の先頭に 0 を書き、`wcstombs` は書かない。
+- 終端は大きさに余りがある時だけ書く。
+- `mbtowc` は元が NULL か大きさ 0 なら何も書かず 0。空の文字列は 0 を書いて 0。
+
+## 文字の種類と大文字小文字の `_l`
+
+guest/crtctypel.golden。`_isctype_l`・`_iswctype_l`・`_towlower_l`・`_towupper_l` は、NULL のロケールでは `_l` の無い関数と同じ。
+`_isblank_l`・`_iswblank_l`・`isblank`・`iswblank`・`_strtof_l`・`_strftime_l`・`_putc_nolock`・`_fputwc_nolock`・`nearbyint` は
+msvcrt.dll に無い (GetProcAddress が見つけない) ので、sake の msvcrt.dll も出さない。
+
+## 照合と変形と `_strtod_l` ("C" のロケール)
+
+guest/crtcoll.golden。
+
+- `strcoll`・`wcscoll` は単位の値の順で -1・0・1。どちらかが NULL なら EINVAL で INT_MAX。
+- `strxfrm`・`wcsxfrm` は大きさまで写して余りを 0 で埋め、元の長さを返す。元が NULL、入れ物が NULL で大きさがある、大きさが INT_MAX を超える、は EINVAL で INT_MAX。
+- `strtod` と `_strtod_l` は、成功でも errno を 0 にする。`atof` は errno を変えない。
+
+## `_nextafter` と `_time32`
+
+guest/crtnext.golden。
+
+- `_nextafter(x, y)` は、等しければ x (+0 と -0 も x)。NaN は x、x が数なら y を静かにして返し errno EDOM。有限の数から無限大へ出たら errno ERANGE。消えて 0 になっても errno は変えない。
+- `_time32` は `time` と同じ。

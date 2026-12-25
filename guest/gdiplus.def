@@ -103,7 +103,11 @@ GdipGetFontUnit@8
 GdipGetHatchBackgroundColor@8
 GdipGetHatchForegroundColor@8
 GdipGetHatchStyle@8
+GdipGetImageDecoders@12
+GdipGetImageDecodersSize@8
 GdipGetImageDimension@12
+GdipGetImageEncoders@12
+GdipGetImageEncodersSize@8
 GdipGetImageFlags@8
 GdipGetImageGraphicsContext@8
 GdipGetImageHeight@8
@@ -239,6 +243,7 @@ GdipSetStringFormatDigitSubstitution@12
 GdipSetStringFormatFlags@8
 GdipSetStringFormatHotkeyPrefix@8
 GdipSetStringFormatLineAlign@8
+GdipMeasureCharacterRanges@32
 GdipSetStringFormatMeasurableCharacterRanges@12
 GdipSetStringFormatTabStops@16
 GdipSetStringFormatTrimming@8

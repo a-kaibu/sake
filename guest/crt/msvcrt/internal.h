@@ -139,6 +139,8 @@ ThreadData *thread_data(void);
 /* strerror と _wcserror の入れ物の字の数。 */
 #define MESSAGE_ROOM 134
 void set_errno(int value);
+/* sake のロケールは "C" だけで、_create_locale は無いので、NULL でないロケールは作れない。`_l` の関数はそれを確かめる。 */
+void c_locale_only(const char *function, const void *locale);
 void refuse(int error);
 void invalid_parameter(void);
 
@@ -157,6 +159,7 @@ void invalid_parameter(void);
 #define EMFILE 24
 #define ENOSPC 28
 #define EPIPE 32
+#define EDOM 33
 #define ERANGE 34
 #define ENOTEMPTY 41
 #define EILSEQ 42

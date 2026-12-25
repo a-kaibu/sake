@@ -4,11 +4,13 @@ use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp}
 use sake::win::division::floor_div;
 
 use crate::cases::Gdi32Case;
-use sake_raster::gdi::gradient::{self, Corner, Ink, Ramp, Shade, Span};
+use sake_raster::gdi::colormap::Colormap;
+use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
 use crate::mapping::Shift;
 use crate::surface::Region;
 use super::pixel::{Mix, Placing, mix_of};
 use super::rows::{Rows, replace};
+use sake_raster::gdi::halftone;
 use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -345,7 +347,7 @@ impl Vertex {
 /// - 色の歩みは [`gradient`]、16 ビットの面の並びは [`Ink`] の規則。
 ///
 /// # 契約
-/// - 拒む: DC でないハンドル、読めない頂点か要素、番号の色の面か白黒のビットマップなら `End`
+/// - 拒む: DC でないハンドル、読めない頂点か要素、番号の色の面で逆引きの表に書かれないますの色なら `End`
 /// - 後: NULL の DC・頂点・要素、0 の数、知らない形は ERROR_INVALID_PARAMETER で FALSE。番号が頂点の数を超える (三角形は以上の) 要素があるか、座標が ±2^27 の外なら最後のエラーを変えずに FALSE。他は clip の中を塗る。矩形は TRUE、三角形は最後に掛かった三角形に面積があれば TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdigrad::the_default_host_matches_windows) @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点を読むために借りるか、前の図形を書いた後で止まる
@@ -372,7 +374,8 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
     let Some(extent) = gradient::extent(&corners, indices.iter().copied()) else { return Ok(Reply::Return(FALSE)) };
     let clipped = target.clip.intersect(extent);
     let Some(bounds) = clipped.bounds() else { return Ok(Reply::Return(TRUE)) };
-    let ink = ink_of(&target.pixels).ok_or(unsupported(api, Gdi32Case::GradientOnPalette))?;
+    let map = colormap_of(&target.pixels);
+    let ink = ink_of(&target.pixels, map.as_ref(), ctx.dll().halftone_palette(target.dc.palette));
     if mode.0 == TRIANGLES {
         let mesh: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
         let (shades, drawn) = gradient::triangles(corners, &mesh, extent, bounds);
@@ -388,19 +391,36 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
     Ok(Reply::Return(TRUE))
 }
 
-/// グラデーションを塗れる面の画素の形式。番号の色の面と白黒のビットマップは `None`。
+/// 面の色表の逆引きの表。直の色の面は `None`。
 ///
 /// # 契約
-/// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows)
+/// - 後: 上の通り @test(sake::guests gradpal::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: どの面でも (色表を写すだけ)
+fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
+    pixels.layout().depth().masks().is_none().then(|| {
+        let colors: Vec<[u8; 3]> = pixels.palette().iter().map(|quad| quad.rgb()).map(|color| [color.red, color.green, color.blue]).collect();
+        Colormap::new(&colors)
+    })
+}
+
+/// グラデーションを塗る面の画素の形式。`map` は [`colormap_of`] の表で、`halftone` は DC のパレットが中間調のパレットか。
+/// 白黒のビットマップには何も描かれないので `None` (GradientFill は TRUE を返して画素を変えない。guest/gradpal.golden)。
+///
+/// # 契約
+/// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows) @test(sake::guests gradpal::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: どの面でも (形式を引くだけ)
-const fn ink_of(pixels: &Pixels) -> Option<Ink> {
+fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Option<Ink<'a>> {
     if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
         return None;
     }
     match pixels.layout().depth() {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => None,
+        Depth::Indexed1 => map.map(|map| Ink::Indexed(map, Dither::Bilevel)),
+        Depth::Indexed4 => map.map(|map| Ink::Indexed(map, Dither::Cube3)),
+        Depth::Indexed8 => map.map(|map| Ink::Indexed(map, if halftone { Dither::Cube6 } else { Dither::Cube3 })),
         Depth::Rgb555 => Some(Ink::Rgb555),
         Depth::Rgb565 => Some(Ink::Rgb565),
         Depth::Rgb24 => Some(Ink::Bgr24),
@@ -411,19 +431,17 @@ const fn ink_of(pixels: &Pixels) -> Option<Ink> {
 /// 一行の区間の `part` の中の画素を塗る。
 ///
 /// # 契約
-/// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: `part` の中の区間の画素を [`gradient::Span::at`] の色にする @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
+/// - 拒む: 帯を読み書きできないか、番号の色の面で逆引きの表に書かれないますの色なら `End`
+/// - 後: `part` の中の区間の画素を [`gradient::Span::at`] の色にする。`ink` が `None` なら何も変えない @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けない帯の前の画素を書いた後で止まる
 ///
 /// 篩型で絞らない: 区間はどの値でも (`part` の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Ink, i64, &Span) -> Result<(), End>)]
-fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Ink, y: i64, span: &Span) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Option<Ink>, i64, &Span) -> Result<(), End>)]
+fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
     let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
-    if row.left >= row.right {
-        return Ok(());
-    }
-    paint(ctx, &target.pixels, row, |x, y, _| Ok(ink.encode(span.at(i64::from(x)), i64::from(x), i64::from(y))))
+    let Some(ink) = ink.filter(|_| row.left < row.right) else { return Ok(()) };
+    paint(ctx, &target.pixels, row, |x, y, _| ink.encode(span.at(i64::from(x)), i64::from(x), i64::from(y)).ok_or(unsupported("GradientFill", Gdi32Case::GradientColorOffTable)))
 }
 
 /// 三角形の clip の中の画素を塗る。
@@ -436,8 +454,8 @@ fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: I
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
 ///
 /// 篩型で絞らない: 三角形はどの値でも (面の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Ink, &Shade) -> Result<(), End>)]
-fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Ink, shade: &Shade) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Shade) -> Result<(), End>)]
+fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, shade: &Shade) -> Result<(), End> {
     let (top, bottom) = shade.rows();
     for part in clip.areas() {
         for y in top.max(part.top)..bottom.min(part.bottom) {
@@ -463,8 +481,8 @@ const TRIANGLES: u32 = 2;
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
 ///
 /// 篩型で絞らない: 矩形はどの値でも (面の外は塗らない)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Ink, &Ramp) -> Result<(), End>)]
-fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Ink, ramp: &Ramp) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Ramp) -> Result<(), End>)]
+fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, ramp: &Ramp) -> Result<(), End> {
     for part in clip.intersect(ramp.area()).areas() {
         for y in part.top..part.bottom {
             gradient_span(ctx, target, *part, ink, y, &ramp.span(y))?;
@@ -487,6 +505,41 @@ pub(crate) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, DataLeng
 
 /// COLORONCOLOR。
 const COLORONCOLOR: u32 = 3;
+
+/// HALFTONE。
+const HALFTONE: u32 = 4;
+
+/// HALFTONE で一度に作る画素の数の上限。
+const HALFTONE_PIXELS: usize = 1 << 24;
+
+/// 転送元の矩形の画素 `job.pixels` を HALFTONE で `job.dw`×`job.dh` に伸縮した画素。規則は [`halftone`]。
+///
+/// # 契約
+/// - 拒む: 24・32 ビットでない面、大きすぎる先、大きな元の拡大は Unsupported
+/// - 後: 画素の上の 8 ビットは 0 @test(sake::guests halftone::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 注文はどの値でも (扱えなければ止める)
+fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
+    let byte_depth = |depth| matches!(depth, Depth::Rgb24 | Depth::Rgb32);
+    if !byte_depth(job.source) || !byte_depth(job.target.pixels.layout().depth()) {
+        return Err(unsupported(job.api, Gdi32Case::HalftoneDepth));
+    }
+    let size = |n: i64| usize::try_from(n).map_err(|_| state("伸縮の大きさ"));
+    let (dw, dh) = (size(job.dw)?, size(job.dh)?);
+    if dw.checked_mul(dh).is_none_or(|count| count > HALFTONE_PIXELS) {
+        return Err(unsupported(job.api, Gdi32Case::HalftoneTooLarge));
+    }
+    if job.pixels.is_empty() || dw == 0 || dh == 0 {
+        return Ok(Vec::new());
+    }
+    let colors = job.pixels.iter().map(|raw| {
+        let [blue, green, red, _] = raw.to_le_bytes();
+        [blue, green, red]
+    });
+    let source = halftone::Picture::new(size(job.sw)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
+    let stretched = halftone::stretched(&source, dw, dh).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeSource))?;
+    Ok(stretched.pixels().iter().map(|&[blue, green, red]| u32::from_le_bytes([blue, green, red, 0])).collect())
+}
 
 /// GDI の StretchBlt: 大きさの違う矩形を伸縮して写す。
 ///
@@ -522,13 +575,15 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
-    let job = ScaledBlit { target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), sw, sh, dw, dh, mode, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(TRUE))
 }
 
 /// 伸縮の転送の注文。
 pub(super) struct ScaledBlit<'a> {
+    /// 呼んでいる API の名前。
+    pub(super) api: &'static str,
     /// 転送先。
     pub(super) target: &'a Target,
     /// 転送先の矩形。
@@ -545,6 +600,8 @@ pub(super) struct ScaledBlit<'a> {
     pub(super) dw: i64,
     /// 転送先の高さ。
     pub(super) dh: i64,
+    /// 転送元の画素の形式 (`pixels` に変える前)。
+    pub(super) source: Depth,
     /// 伸縮のモード。
     pub(super) mode: u32,
     /// ROP の番号。
@@ -558,9 +615,6 @@ pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled
         return Ok(edge(at)?..edge(at.checked_add(1).ok_or(state("写像"))?)?);
     }
     let index = match mode {
-        // HALFTONE は両端を合わせる。
-        4 if dst <= 1 => 0,
-        4 => src.checked_sub(1).and_then(|n| at.checked_mul(n)).and_then(|v| v.checked_div(dst.checked_sub(1)?)).ok_or(state("写像"))?,
         // GDI.STRETCH.DDA: 一軸だけ 1 画素伸縮するときは末尾の画素を繰り返すか落とす。
         3 if src > 0 && other_unscaled && src.abs_diff(dst) == 1 => at.min(src.saturating_sub(1)),
         // (2i + 1) × 元 ÷ (2 × 先) で画素の中央を選ぶ。
@@ -603,6 +657,13 @@ pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32
 /// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
 /// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
 pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
+    // SRCCOPY でない ROP の HALFTONE は、中央の画素を一つ選ぶ (1 画素の伸縮の特例も無い)。
+    if job.mode == HALFTONE && job.code == SRCCOPY {
+        // 絵全体を先に作り、それを等倍で写す (どの画素も周りの画素で決まる)。
+        let pixels = halftoned(job)?;
+        let painted = ScaledBlit { pixels: &pixels, sw: job.dw, sh: job.dh, mode: COLORONCOLOR, ..*job };
+        return paint_scaled(ctx, &painted);
+    }
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
