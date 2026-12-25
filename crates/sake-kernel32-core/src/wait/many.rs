@@ -111,15 +111,16 @@ pub fn any<Object: PartialEq + Copy, Key: Copy, E>(found: &[Target<Object, Key>]
 ///
 /// 篩型で絞らない: 対象はどれでも (並べ分けるだけ)
 pub fn every<Object: Copy, Key: Copy, E>(found: &[Target<Object, Key>], mut held: impl FnMut(Key) -> Result<bool, E>) -> Result<Wait<Object, Key>, E> {
-    let mut wait = Wait { targets: Vec::new(), owned: Vec::new() };
+    let mut targets: Vec<Target<Object, Key>> = Vec::new();
+    let mut owned = Vec::new();
     for target in found {
         if let Some(key) = target.mutex
             && held(key)?
         {
-            wait.owned.push(key);
+            owned.push(key);
         } else {
-            wait.targets.push(*target);
+            targets.push(*target);
         }
     }
-    Ok(wait)
+    Ok(Wait { targets, owned })
 }
