@@ -9,7 +9,7 @@
 
 use sake_save::Save;
 use super::math::unit;
-use super::narrow::{Tie, half, unorm};
+use super::narrow::{Tie, drawn_half, unorm};
 use super::paint::Pixels;
 
 /// 四つの値 (赤・緑・青・アルファ)。
@@ -525,7 +525,7 @@ impl Merge {
     /// 元の色の語 `source` を、並び `pixels` の画素 `line` に混ぜる。
     ///
     /// # 契約
-    /// - 後: 8 ビットの並びは [`Merge::bytes`]、単精度の並びは書く要素の語がそのまま、半精度の並びは 0 の方へ切り捨てた語 @test(half_targets_keep_the_masked_parts) @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
+    /// - 後: 8 ビットの並びは [`Merge::bytes`]、単精度の並びは書く要素の語がそのまま、半精度の並びは [`drawn_half`] の語 @test(half_targets_keep_the_masked_parts) @test(blend_words_are_the_measured_ones) @test(sake::guests d3d11draw::the_default_host_matches_windows)
     /// - 変える: line
     ///
     /// 篩型で絞らない: 値はどの値でも
@@ -548,7 +548,7 @@ impl Merge {
             (Pixels::Halves, _) => {
                 for ((old, new), wanted) in line.chunks_mut(2).zip(source).zip(self.mask) {
                     if wanted {
-                        old.iter_mut().zip(half(new).to_le_bytes()).for_each(|(old, new)| *old = new);
+                        old.iter_mut().zip(drawn_half(new).to_le_bytes()).for_each(|(old, new)| *old = new);
                     }
                 }
                 return;
@@ -688,5 +688,8 @@ mod tests {
         let source = [1.0, 0.1, -2.0, 1.0e9].map(f32::to_bits);
         Merge { mixes: None, factor: [0.0; 4], mask: [true, false, true, true] }.pixel(Pixels::Halves, source, &mut line);
         assert_eq!(line, [0x00, 0x3C, 0x11, 0x11, 0x00, 0xC0, 0xFF, 0x7B]);
+        let source = [0x7FC0_0000, 0xFFC0_0000, 0x7F80_0001, 0xFF80_0001];
+        Merge { mixes: None, factor: [0.0; 4], mask: [true; 4] }.pixel(Pixels::Halves, source, &mut line);
+        assert_eq!(line, [0xFF, 0x7F, 0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0xFF]);
     }
 }
