@@ -49,30 +49,37 @@ fn drawn<F: FnOnce(&mut Ctx<'_, '_, Gdi>, &Canvas, &Path) -> Result<(), End>>(ct
     Ok(Reply::Return(TRUE))
 }
 
+/// 塗る図形の中の、DC の塗り方の行ごとの区間。
+fn loop_rows(target: &Target, loops: &Loops) -> Rows {
+    loops.rows(target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()))
+}
+
 /// 塗る図形の中を選んだブラシで塗る。中空のブラシなら塗らない。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &Loops) -> Result<(), End>)]
 fn fill_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, loops: &Loops) -> Result<(), End> {
     let brush = selected_brush(ctx, &target.dc)?;
     let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
-    let rows = loops.rows(target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-    fill_fixed_rows_pattern(ctx, target, &rows, &pat)
+    fill_fixed_rows_pattern(ctx, target, &loop_rows(target, loops), &pat, Mixing::Alone)
 }
 
-/// 輪郭を選んだペンでなぞる。破線の位相は輪郭ごとに 0 から始まり、MoveToEx の後の数え直しの印は残る。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &[Figure]) -> Result<(), End>)]
-fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, figures: &[Figure]) -> Result<(), End> {
-    let Some(pen) = pen_frame(ctx, api, canvas)? else { return Ok(()) };
-    for figure in figures {
-        stroke(ctx, api, canvas, &pen, Phase::Framed, &path_spots(&figure.outline())?)?;
+/// 輪郭を選んだペン ([`pen_frame`])。伸縮で太る 1 画素のペンは拒む。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas) -> Result<Option<Tracer>, End>)]
+fn path_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas) -> Result<Option<Tracer>, End> {
+    let frame = pen_frame(ctx, api, canvas)?;
+    if frame.as_ref().is_some_and(|frame| frame.pen.width == 1) && canvas.target().dc.place().map().stretches_across() {
+        return Err(unsupported(api, Gdi32Case::MappedDrawing));
     }
-    Ok(())
+    Ok(frame)
 }
 
 /// GDI の StrokePath: パスの輪郭をペンでなぞり、パスを捨てる。開いた輪郭の終わりの画素は灯さない。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn stroke_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "StrokePath";
-    drawn(ctx, API, dc, |ctx, canvas, path| trace(ctx, API, canvas, path.figures()))
+    drawn(ctx, API, dc, |ctx, canvas, path| {
+        // 破線の位相は輪郭ごとに 0 から始まり、MoveToEx の後の数え直しの印は残る。
+        path_frame(ctx, API, canvas)?.map_or(Ok(()), |pen| trace(ctx, API, canvas, &pen, Phase::Framed, path.figures()))
+    })
 }
 
 /// GDI の FillPath: パスの輪郭を閉じた中を、DC の塗り方でブラシで塗り、パスを捨てる。
@@ -87,11 +94,11 @@ pub(in crate::win::gdi32) fn fill_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)
 pub(in crate::win::gdi32) fn stroke_and_fill_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "StrokeAndFillPath";
     drawn(ctx, API, dc, |ctx, canvas, path| {
-        if let Some(loops) = path.loops() {
-            fill_loops(ctx, API, canvas.target(), &loops)?;
-        }
+        let target = canvas.target();
+        let rows = path.loops().map_or_else(Vec::new, |loops| loop_rows(target, &loops));
         let closed: Vec<Figure> = path.figures().iter().map(|figure| Figure { closed: true, ..figure.clone() }).collect();
-        trace(ctx, API, canvas, &closed)
+        let frame = path_frame(ctx, API, canvas)?;
+        enclose(ctx, API, canvas, frame.as_ref(), Phase::Framed, &closed, &rows)
     })
 }
 

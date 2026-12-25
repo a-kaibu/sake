@@ -48,7 +48,7 @@ const PS_INSIDEFRAME: u32 = 6;
 /// 測った線の種類の上限 (7 から 9 は PS_SOLID になる)。
 const MEASURED_STYLE: u32 = 9;
 /// PS_GEOMETRIC (幾何のペンの印。作ったペンからは消える)。
-const PS_GEOMETRIC: u32 = 0x0001_0000;
+pub(super) const PS_GEOMETRIC: u32 = 0x0001_0000;
 /// LOGPEN の大きさ。
 pub const LOGPEN_LEN: u32 = 16;
 

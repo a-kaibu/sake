@@ -74,3 +74,44 @@ pub fn polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: bool, rows_to_
     }
     rows
 }
+
+/// 行の区間 `rows` のうち、`hole` の区間に入らない所。
+///
+/// # 契約
+/// - 後: `rows` にあって `hole` に無い画素だけが残る @test(holes_are_cut_out)
+#[must_use]
+pub fn outside(rows: &Rows, hole: &Rows) -> Rows {
+    rows.iter()
+        .map(|(y, spans)| {
+            let cuts = hole.binary_search_by_key(y, |(row, _)| *row).ok().and_then(|at| hole.get(at)).map_or(&[][..], |(_, cuts)| cuts);
+            let mut left = Vec::new();
+            for &(from, to) in spans {
+                let mut at = from;
+                for &(start, end) in cuts {
+                    if start.min(to) > at {
+                        left.push((at, start.min(to)));
+                    }
+                    at = at.max(end);
+                }
+                if to > at {
+                    left.push((at, to));
+                }
+            }
+            (*y, left)
+        })
+        .filter(|(_, left)| !left.is_empty())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::outside;
+
+    #[test]
+    fn holes_are_cut_out() {
+        let rows = vec![(3, vec![(0, 10), (12, 20)]), (4, vec![(5, 6)])];
+        let hole = vec![(3, vec![(-4, 1), (3, 5), (9, 13), (19, 30)]), (5, vec![(0, 9)])];
+        assert_eq!(outside(&rows, &hole), vec![(3, vec![(1, 3), (5, 9), (13, 19)]), (4, vec![(5, 6)])]);
+        assert_eq!(outside(&rows, &rows), Vec::new());
+    }
+}

@@ -10,25 +10,9 @@ use crate::win::ctx::Ctx;
 use crate::win::division::floor_div;
 use crate::win::error::WinError;
 use crate::win::gdi32::dash::{Phase, dash_lit, dash_pattern};
-use crate::win::gdi32::path::MiterLimit;
 use crate::win::gdi32::placement::Start;
 use crate::win::gdi32::{Gdi, OPAQUE};
 use sake_raster::gdi::figure::{Figure, Segment, Spot, whole};
-
-/// 図形の枠を引く、太さ 1 のペン。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
-pub(super) fn pen_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas) -> Result<Option<PenDraw>, End> {
-    let pen = pen_draw(ctx, api, canvas)?;
-    if pen.style == 5 {
-        return Ok(None);
-    }
-    if pen.width > 1 {
-        return Err(unsupported(api, Gdi32Case::WidePen));
-    }
-    if pen.style & 0x0001_0000 != 0 {
-        return Err(unsupported(api, Gdi32Case::GeometricPen));
-    }
-    Ok(Some(pen))
-}
 
 /// 線を引くペン: 転送先の形式の色と線の種類。
 pub(super) struct PenDraw {
@@ -43,9 +27,19 @@ pub(super) struct PenDraw {
 }
 
 impl PenDraw {
-    /// 1 画素の実線か。
+    /// 何も引かないペン (PS_NULL) か。
+    pub(super) const fn null(&self) -> bool {
+        self.style & 0xF == 5
+    }
+
+    /// 太さが写像で変わらず、画素の線を引く化粧のペンか。
+    pub(super) const fn cosmetic(&self) -> bool {
+        self.width <= 1 && self.style & 0x0001_0000 == 0
+    }
+
+    /// 画素の線を引く実線か。太さ 1 の幾何のペンは形を塗るので入らない。
     const fn thin_solid(&self) -> bool {
-        matches!((self.style & 0xF, self.width), (0, 0 | 1))
+        self.cosmetic() && matches!(self.style & 0xF, 0)
     }
 }
 
@@ -132,132 +126,6 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
 }
 
 
-/// 太いペンの幅とキャップとジョイン。細い化粧ペンなら `None`。
-pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(i64, wide::Cap, wide::Join)>, End> {
-    let geometric = pen.style & 0x0001_0000 != 0;
-    if pen.width <= 1 && !geometric {
-        return Ok(None);
-    }
-    let kind = pen.style & 0xF;
-    if kind != 0 && kind != 6 {
-        return Err(unsupported(api, Gdi32Case::DashedWidePen));
-    }
-    let cap = match pen.style.checked_shr(8).unwrap_or(0) & 3 {
-        0 => wide::Cap::Round,
-        1 => wide::Cap::Square,
-        2 => wide::Cap::Flat,
-        _ => return Err(unsupported(api, Gdi32Case::UnmeasuredCap)),
-    };
-    let join = match pen.style.checked_shr(12).unwrap_or(0) & 3 {
-        0 => wide::Join::Round,
-        1 => wide::Join::Bevel,
-        2 => wide::Join::Miter,
-        _ => return Err(unsupported(api, Gdi32Case::UnmeasuredJoin)),
-    };
-    let width = i64::from(pen.width.max(1)).checked_mul(16).ok_or(state("ペンの幅"))?;
-    Ok(Some((width, cap, join)))
-}
-
-/// 28.4 の点の開いた折れ線を太いペンで描く。細い化粧ペンなら何もせず `false`。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], &PenDraw) -> Result<bool, End>)]
-pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: &[(i64, i64)], pen: &PenDraw) -> Result<bool, End> {
-    let Some((width, cap, join)) = wide_pen_spec(api, pen)? else {
-        return Ok(false);
-    };
-    if join == wide::Join::Miter && target.dc.attributes.miter != MiterLimit::INITIAL {
-        return Err(unsupported(api, Gdi32Case::MiterLimitPen));
-    }
-    let Some(figures) = wide::widen_open_fixed(points, width, cap, join) else {
-        return Err(unsupported(api, Gdi32Case::PenWiderThan6_5));
-    };
-    let rows = scan::polygon_rows(&figures, true, 0..i64::from(target.pixels.layout().height()));
-    fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))?;
-    Ok(true)
-}
-
-/// 太いペンの widened outline をペンの色で塗る。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], &PenDraw) -> Result<(), End>)]
-pub(super) fn fill_wide_figures(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, figures: &[Vec<(i64, i64)>], pen: &PenDraw) -> Result<(), End> {
-    let rows = scan::polygon_rows(figures, true, 0..i64::from(target.pixels.layout().height()));
-    fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))
-}
-
-/// 太い PS_INSIDEFRAME の矩形の枠の行ごとの区間。
-///
-/// 実機の規則 (insidesweep プローブ): 中心線の両方向の長さが残る限り、枠は外側の矩形へ
-/// ちょうどペンの太さだけ入った直角の帯になる。帯同士が重なる小さい矩形では全面を塗る。
-pub(super) fn inside_frame_rows(target: &Target, l: i64, t: i64, r: i64, b: i64, pen_width: i64) -> Vec<(i64, Vec<(i64, i64)>)> {
-    let height = b.saturating_sub(t);
-    let first = t.max(0);
-    let last = b.min(i64::from(target.pixels.layout().height()));
-    let mut rows = Vec::new();
-    for y in first..last {
-        let row = y.saturating_sub(t);
-        let mut spans = Vec::new();
-        if row < pen_width || row >= height.saturating_sub(pen_width) {
-            spans.push((l, r));
-        } else {
-            let left_end = l.saturating_add(pen_width).min(r);
-            let right_start = r.saturating_sub(pen_width).max(l);
-            if left_end >= right_start {
-                spans.push((l, r));
-            } else {
-                spans.push((l, left_end));
-                spans.push((right_start, r));
-            }
-        }
-        rows.push((y, spans));
-    }
-    rows
-}
-
-/// 太い PS_INSIDEFRAME の Rectangle を描く。
-///
-/// 実機の規則 (insidesweep プローブ 864 通り): 中はペンの太さだけ入った矩形。枠は通常、
-/// 外側の矩形へ太さだけ入った直角の帯。幅か高さがちょうどペンの太さで中心線が潰れるときは、
-/// 残った方向へ平らな端の太い線になる。両方向とも潰れるときは、中心に置いた丸いペンの点になる。
-/// 中心線の座標は半幅をそのまま引くので、奇数の太さでは半画素の座標になる。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, &PenDraw, i64) -> Result<(), End>)]
-pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, pen: &PenDraw, width: i64) -> Result<(), End> {
-    let (l, t, r, b) = (area.left, area.top, area.right, area.bottom);
-    let pen_width = width.checked_div(16).ok_or(state("ペンの幅"))?;
-    let brush = selected_brush(ctx, &target.dc)?;
-    if !matches!(brush, Brush::Hollow) {
-        let area = Area {
-            left: l.saturating_add(pen_width),
-            top: t.saturating_add(pen_width),
-            right: r.saturating_sub(pen_width),
-            bottom: b.saturating_sub(pen_width),
-        };
-        fill_shape(ctx, api, target, area, brush)?;
-    }
-    let width_px = r.saturating_sub(l);
-    let height_px = b.saturating_sub(t);
-    let half = width.checked_div(2).ok_or(state("ペンの幅"))?;
-    // ペンの中心線の 28.4 の位置: 始まりの辺から半分だけ内へ (after) か、終わりの辺から半分だけ内へ。
-    let after = |value: i64| value.checked_mul(16).and_then(|v| v.checked_add(half)).ok_or(state("矩形の中心線"));
-    let before = |value: i64| value.checked_mul(16).and_then(|v| v.checked_sub(half)).ok_or(state("矩形の中心線"));
-    let widen = |points: &[(i64, i64)], cap, join| wide::widen_open_fixed(points, width, cap, join).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5));
-    let figures = if width_px == pen_width && height_px == pen_width {
-        Some(widen(&[(after(l)?, after(t)?)], wide::Cap::Round, wide::Join::Round)?)
-    } else if width_px == pen_width && height_px > pen_width {
-        let x = after(l)?;
-        Some(widen(&[(x, after(t)?), (x, before(b)?)], wide::Cap::Flat, wide::Join::Miter)?)
-    } else if height_px == pen_width && width_px > pen_width {
-        let y = after(t)?;
-        Some(widen(&[(after(l)?, y), (before(r)?, y)], wide::Cap::Flat, wide::Join::Miter)?)
-    } else {
-        None
-    };
-    if let Some(figures) = figures {
-        fill_wide_figures(ctx, target, &figures, pen)?;
-    } else {
-        let rows = inside_frame_rows(target, l, t, r, b, pen_width);
-        fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))?;
-    }
-    Ok(())
-}
-
 /// 一つの描画の画素の並びを、太さ 1 のペンの線の種類で書く。
 ///
 /// # 契約
@@ -272,7 +140,7 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
 pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
     let target = canvas.target();
     let start = ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
-    if pen.style != 5 {
+    if !pen.null() {
         let pattern = dash_pattern(pen.style);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
         let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode == OPAQUE {
@@ -331,7 +199,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
                 Start::Device(at) => at,
                 Start::Logical([x0, y0]) => whole(lay.point(x0, y0)),
             };
-            connect(ctx, API, canvas, &pen, Phase::Onward, &[from, whole(lay.point(x.0, y.0))])?;
+            connect(ctx, API, canvas, pen, Phase::Onward, &[from, whole(lay.point(x.0, y.0))])?;
         }
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
@@ -368,7 +236,7 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc
         Sink::Canvas(canvas) => {
             let pen = pen_draw(ctx, api, canvas)?;
             let spots: Vec<Spot> = onward.then_some(from).into_iter().chain(read).collect();
-            connect(ctx, api, canvas, &pen, if onward { Phase::Onward } else { Phase::Afresh }, &spots)?;
+            connect(ctx, api, canvas, pen, if onward { Phase::Onward } else { Phase::Afresh }, &spots)?;
         }
     }
     Ok(true)
@@ -411,18 +279,17 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
 ///
 /// # 契約
 /// - 前: `spots` は 28.4 の装置の座標の一つ以上の点、`canvas` は描ける面
-/// - 拒む: 点が無いか、`draw_wide_open` か `stroke` の拒むものは `End`
+/// - 拒む: 点が無いか、[`nib`] か [`trace`] の拒むものは `End`
 /// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を一つの描画として順に引く @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の線を書いた後で止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
-fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
-    if pen.style & 0xF != 5 && draw_wide_open(ctx, api, canvas.target(), spots, pen)? {
-        return Ok(());
-    }
-    stroke(ctx, api, canvas, pen, phase, &path_spots(spots)?)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
+fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: PenDraw, phase: Phase, spots: &[Spot]) -> Result<(), End> {
+    let line = Figure::polyline(spots, false).ok_or(state("点の列"))?;
+    let nib = if pen.null() { None } else { nib(api, canvas.target(), &pen)? };
+    trace(ctx, api, canvas, &Tracer { pen, nib }, phase, &[line])
 }
 
 /// PolyPolyline の、折れ線ごとの点の数。
@@ -476,7 +343,7 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
             Sink::Path(tape) => tape.record(ctx, |path| path.add(Figure::polyline(&spots, false)))?,
             Sink::Canvas(canvas) => {
                 let pen = pen_draw(ctx, API, canvas)?;
-                connect(ctx, API, canvas, &pen, Phase::Afresh, &spots)?;
+                connect(ctx, API, canvas, pen, Phase::Afresh, &spots)?;
             }
         }
         at = count.checked_mul(8).and_then(|len| at.checked_add(len)).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;

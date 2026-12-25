@@ -69,11 +69,6 @@ impl Shift {
     pub(in crate::win::gdi32) fn points<const N: usize>(self, points: [(i32, i32); N]) -> [(i64, i64); N] {
         points.map(|(x, y)| self.point(x, y))
     }
-
-    /// 装置の点の論理の点。
-    pub(in crate::win::gdi32) const fn logical(self, x: i64, y: i64) -> (i64, i64) {
-        (x.saturating_sub(self.0), y.saturating_sub(self.1))
-    }
 }
 
 /// 点を写すだけで描ける描画の、論理の点の写し方。
