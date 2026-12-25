@@ -24,6 +24,8 @@ pub(crate) enum Command<'a> {
     Version,
     /// `LC_LOAD_DYLINKER` (`/usr/lib/dyld`)。
     Linker,
+    /// `LC_MAIN` の、番号と大きさの後のバイト列。
+    Main(&'a [u8]),
     /// カーネルが読まないコマンド。
     Other,
 }
@@ -61,8 +63,8 @@ fn command(id: u32, body: &[u8]) -> Result<Command<'_>, Fault> {
             None => Err(Fault::Commands),
         },
         0xE => if linker(body) { Ok(Command::Linker) } else { Err(Fault::Linker) },
-        // LC_MAIN: 入口は動的リンカだけが読み、LC_UNIXTHREAD とは両立しない
-        0x8000_0028 => Err(Fault::Start),
+        // LC_MAIN
+        0x8000_0028 => has(16).map(|()| Command::Main(body)),
         _ => Ok(Command::Other),
     }
 }
@@ -117,6 +119,15 @@ pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
         rest = rest.get(STATE_BYTES..).ok_or(Fault::Start)?;
     }
     last.and_then(registers).ok_or(Fault::Start)
+}
+
+/// `LC_MAIN` の、ファイルの先頭から入口までの距離と、スタックの大きさ (0 なら普通の大きさ)。
+///
+/// # 契約
+/// - 拒む: 欄が足りなければ `Fault::Commands`
+/// - 後: 二つの 64 ビットの数 @test(sake-macho commands::tests::a_main_command_names_its_entry)
+pub(crate) fn main(body: &[u8]) -> Result<(u64, u64), Fault> {
+    long(body, 0).zip(long(body, 8)).ok_or(Fault::Commands)
 }
 
 /// `x86_THREAD_STATE64` 一つの入口とレジスタ。欄は rax rbx rcx rdx rdi rsi rbp rsp r8 … r15 rip rflags cs fs gs の順。

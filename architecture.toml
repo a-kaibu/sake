@@ -606,7 +606,17 @@ process_globals = []
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-macho", "sake-mem", "sake-process", "sake-x64", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-mac-core]
+about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
+dependencies = ["flux-rs", "sake-macho"]
 unsafe = false
 host_io = []
 io_paths = []

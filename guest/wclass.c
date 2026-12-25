@@ -79,6 +79,7 @@ void entry(void) {
     atom = wide(instance, L"SakeWide");
     TRY("by atom", UnregisterClassW((LPCWSTR)(UINT_PTR)atom, instance));
     TRY("atom again", UnregisterClassW((LPCWSTR)(UINT_PTR)atom, instance));
+    TRY("atom again by A", UnregisterClassA((const char *)(UINT_PTR)atom, instance));
     wide(instance, L"SakeWide");
     TRY("wide class by A", UnregisterClassA("SakeWide", instance));
     narrow(instance, "SakeNarrow");

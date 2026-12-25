@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
 use sake::win::args::Hwnd;
-use super::image::{D16_LOCKABLE, Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
+use super::image::{D16_LOCKABLE, Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words, store};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;
 use super::settle::{Frame, PRESENT, Purpose, Verdict, replaced_format, settle};
@@ -17,6 +17,7 @@ use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::state;
+use sake_d3d9_core::d3d8::present::{FLIP, placed, stretch, takes_rects};
 
 /// D3DERR_DEVICELOST。
 pub(super) const DEVICELOST: u32 = 0x8876_0868;
@@ -37,6 +38,21 @@ pub(super) struct Chain {
     /// 表への出し方 (D3DSWAPEFFECT)。
     #[save(3)]
     swap: u32,
+    /// 出し方が FLIP のときの表の面 (他は 0)。Present のたびに、表と裏の面の画素が一つずつ順に回る。
+    #[save(4, absent = 0)]
+    front: u32,
+}
+
+impl Chain {
+    /// 並びの持つ面: 裏の面と、あれば表の面。
+    ///
+    /// # 契約
+    /// - 後: 裏の面の並びの後に、表の面があればそれ @test(sake::guests d3d8flip::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: どの並びでも
+    pub(super) fn surfaces(&self) -> impl Iterator<Item = u32> {
+        self.backs.iter().copied().chain((self.front != 0).then_some(self.front))
+    }
 }
 
 /// 装置 `device` に、頼み `frame` の裏の面の並びを作る。
@@ -60,9 +76,11 @@ pub(super) fn build(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32,
     let shape = Shape { format: frame.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, samples: frame.samples, width, height, depth: 1 };
     let mut backs = Vec::with_capacity(host_len(frame.count));
     for _ in 0..frame.count {
-        backs.push(implicit(ctx, api, device, Image::hosted(shape)?)?);
+        let image = if frame.lockable && frame.samples == 0 { super::surface::guest_image(ctx, shape)? } else { Image::hosted(shape)? };
+        backs.push(implicit(ctx, api, device, image)?);
     }
-    Ok((Chain { backs, window, swap: frame.swap }, shape))
+    let front = if frame.swap == FLIP { implicit(ctx, api, device, Image::hosted(shape)?)? } else { 0 };
+    Ok((Chain { backs, window, swap: frame.swap, front }, shape))
 }
 
 /// 裏の面 `shape` に合う、形式 `format` の自動の深度の面を作る。
@@ -100,54 +118,100 @@ fn implicit(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, image: 
 /// Present の頼み: 元の矩形、行き先の矩形、窓、書き換えた領域。
 pub(super) type Showing = [u32; 4];
 
-/// 並び `chain` の初めの裏の面を窓へ出す。
+/// 並び `chain` の初めの裏の面を窓へ出し、FLIP なら表と裏の面の画素を回す。
 ///
 /// # 契約
-/// - 拒む: 並びを入れ替える出し方、写す出し方の矩形か領域、窓が無い、大きさの違う見えている窓なら `api` の `End`
-/// - 後: 見えている窓のクライアント領域が裏の面の画素になり、最後のエラーが ERROR_INVALID_PARAMETER で D3D_OK。DISCARD の矩形か領域は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
+/// - 拒む: 窓が無い、面の画素か矩形が読めないなら `api` の `End`
+/// - 後: 見えている窓の指した矩形が裏の面の指した矩形を引き伸ばした画素になり、最後のエラーが ERROR_INVALID_PARAMETER (全画面は 0) で D3D_OK。
+///   矩形を使えない出し方の矩形、領域、空か逆向きの矩形は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8flip::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
 ///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, &Chain, Showing) -> Result<Reply, End>)]
 fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Showing) -> Result<Reply, End> {
     let [source, target, over, region] = asked;
-    if source != 0 || target != 0 || region != 0 {
-        if chain.swap == super::settle::DISCARD && region == 0 {
-            return Ok(Reply::Return(INVALIDCALL));
-        }
-        return Err(unsupported(api, D3d8Case::PresentFlip));
+    let rects = source != 0 || target != 0;
+    if region != 0 || (rects && !takes_rects(chain.swap, chain.backs.len())) {
+        return Ok(Reply::Return(INVALIDCALL));
     }
-    if chain.swap == 2 {
-        return Err(unsupported(api, D3d8Case::PresentFlip));
-    }
+    let source = rect(ctx, api, source)?;
+    let target = rect(ctx, api, target)?;
     let window = if over == 0 { chain.window } else { over };
+    let back = *chain.backs.first().ok_or(state("裏の面の無い並び"))?;
+    let shape = ctx.dll().image(api, back)?.shape;
+    let surface = (shape.width, shape.height);
+    let client = super::needs::client_area(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))?;
+    let Some(axes) = placed(source, target, surface, client) else { return Ok(Reply::Return(INVALIDCALL)) };
     let mut full = false;
     for covering in ctx.dll_mut().full.values_mut().filter(|covering| covering.window == chain.window) {
         covering.presented = true;
         full = true;
     }
-    if super::needs::shown(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))? {
-        let back = *chain.backs.first().ok_or(state("裏の面の無い並び"))?;
-        let shape = ctx.dll().image(api, back)?.shape;
-        if !full && super::needs::client_area(ctx, window) != Some((shape.width, shape.height)) {
-            return Err(unsupported(api, D3d8Case::PresentStretch));
-        }
+    if super::needs::shown(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))?
+    {
         let mut pixels = load(ctx, api, Spot::Object(back))?;
-        for [_, _, _, unused] in pixels.as_chunks_mut::<4>().0 {
-            *unused = 0;
+        if !rects && client == surface {
+            for [_, _, _, unused] in pixels.as_chunks_mut::<4>().0 {
+                *unused = 0;
+            }
+            super::needs::show(ctx, window, pixels)?;
+        } else {
+            super::needs::draw(ctx, window, |canvas| stretch(&pixels, surface, axes, canvas, client.0))?;
         }
-        super::needs::show(ctx, window, pixels)?;
+    }
+    if chain.front != 0 {
+        flip(ctx, api, chain)?;
     }
     ctx.set_last_error(if full { WinError::SUCCESS } else { WinError::INVALID_PARAMETER })?;
     Ok(Reply::Return(D3D_OK))
 }
 
+/// 番地 `at` の矩形 (左・上・右・下)。0 なら `None`。
+///
+/// # 契約
+/// - 拒む: 読めなければ `api` の `End`
+/// - 後: 番地の 4 語 @test(sake::guests d3d8flip::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Option<[i32; 4]>, End>)]
+fn rect(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, at: u32) -> Result<Option<[i32; 4]>, End> {
+    if at == 0 {
+        return Ok(None);
+    }
+    let words: [u32; 4] = get_words(ctx, api, at)?;
+    Ok(Some(words.map(u32::cast_signed)))
+}
+
+/// 表の面と裏の面の画素を一つずつ前へ回す (表は初めの裏の面の画素になり、最後の裏の面は前の表の画素になる)。面そのものは変わらない。
+///
+/// # 契約
+/// - 拒む: 面の画素が読めないか書けなければ `api` の `End`
+/// - 後: 表と裏の面の画素が一つずつ順に回った @test(sake::guests d3d8flip::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中の面まで書いて止まる
+///
+/// 篩型で絞らない: どの並びでも
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, &Chain) -> Result<(), End>)]
+fn flip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain) -> Result<(), End> {
+    let ring: Vec<u32> = std::iter::once(chain.front).chain(chain.backs.iter().copied()).collect();
+    let mut pixels = Vec::with_capacity(ring.len());
+    for &surface in &ring {
+        pixels.push(load(ctx, api, Spot::Object(surface))?);
+    }
+    pixels.rotate_left(1);
+    for (&surface, pixels) in ring.iter().zip(pixels) {
+        store(ctx, api, Spot::Object(surface), pixels)?;
+    }
+    Ok(())
+}
+
 /// IDirect3DDevice8::Present。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice8 でない、測っていない出し方、窓が無いか大きさの違う見えている窓なら `End`
-/// - 後: 裏の面を窓へ出して D3D_OK。DISCARD の矩形は INVALIDCALL、Reset に失敗した後は D3DERR_DEVICELOST @test(sake::guests d3d8init::the_default_host_matches_windows)
+/// - 拒む: IDirect3DDevice8 でない、窓が無いなら `End`
+/// - 後: 裏の面を窓へ出して D3D_OK。使えない矩形と領域は INVALIDCALL、Reset に失敗した後は D3DERR_DEVICELOST @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
 ///
@@ -166,8 +230,8 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window
 /// IDirect3DSwapChain8::Present。
 ///
 /// # 契約
-/// - 拒む: IDirect3DSwapChain8 でない、測っていない出し方、窓が無いか大きさの違う見えている窓なら `End`
-/// - 後: 裏の面を窓へ出して D3D_OK。DISCARD の矩形は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
+/// - 拒む: IDirect3DSwapChain8 でない、窓が無いなら `End`
+/// - 後: 裏の面を窓へ出して D3D_OK。使えない矩形と領域は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
 ///

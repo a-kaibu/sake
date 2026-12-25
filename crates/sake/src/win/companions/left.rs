@@ -128,6 +128,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
         Dll::D2d1
+        | Dll::D3d10
+        | Dll::D3d101
         | Dll::D3d11
         | Dll::D3d12
         | Dll::D3d8
@@ -168,8 +170,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Msdmo
         | Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         Dll::Comdlg32 => Left::Dialog,
-        // sake の表は互換層だけの関数。ntdll は常に読み込まれていて降りない。bcryptprimitives は測っていない。
-        Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32 | Dll::Bcryptprimitives | Dll::Ntdll => Left::Unmeasured,
+        // sake の表は互換層だけの関数。ntdll は常に読み込まれていて降りない。bcryptprimitives と userenv は測っていない。
+        Dll::Sake | Dll::Sakequartz | Dll::Sakeuser32 | Dll::Bcryptprimitives | Dll::Userenv | Dll::Ntdll => Left::Unmeasured,
     }
 }
 
