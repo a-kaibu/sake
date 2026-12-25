@@ -663,6 +663,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-gdi32",
+ "sake-num",
  "sake-save",
  "sake-user32",
 ]
@@ -1075,6 +1076,7 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-save",
+ "sake-xaudio2-core",
 ]
 
 [[package]]

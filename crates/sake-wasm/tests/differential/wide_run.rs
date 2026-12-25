@@ -95,6 +95,56 @@ fn calling_loop() -> Vec<u8> {
     .concat()
 }
 
+/// RCX 回まわる、三つのブロックのループ (真ん中は RAX が偶数の周だけ) と HLT。
+const FORKED_LOOP: [u8; 16] = [
+    0x48, 0x01, 0xC8, // add rax,rcx
+    0xA8, 0x01, //       test al,1
+    0x75, 0x03, //       jne 10
+    0x48, 0xFF, 0xC3, // inc rbx
+    0x48, 0xFF, 0xC9, // dec rcx
+    0x75, 0xF1, //       jne 0
+    0xF4, //             hlt
+];
+
+/// 分岐でつながるブロックのループは一つの module になり、一度の呼び出しで周を続ける。
+#[test]
+fn a_wide_loop_of_many_blocks_is_one_module() {
+    let mut pair = program(jit(0, Limits::DEFAULT), &FORKED_LOOP, true);
+    pair.cpu.set_reg(Reg::Rcx, 1000);
+    let ran = pair.run("領域", None, 100_000);
+    assert!(matches!(ran.exit, Exit::Trap(_)), "{ran:?}");
+    let stats = pair.jit.stats();
+    assert!(pair.jit.blocks() == 1 && stats.translated == 1 && stats.calls < 3, "{} {stats:?}", pair.jit.blocks());
+}
+
+/// ループから出る先のブロックは、ループの module に入れず、別に置く。
+#[test]
+fn a_wide_region_leaves_out_blocks_off_the_loop() {
+    // dec rcx; jne 0; inc rax; inc rbx; hlt
+    let code = [0x48, 0xFF, 0xC9, 0x75, 0xFB, 0x48, 0xFF, 0xC0, 0x48, 0xFF, 0xC3, 0xF4];
+    let mut pair = program(jit(0, Limits::DEFAULT), &code, true);
+    pair.cpu.set_reg(Reg::Rcx, 100);
+    pair.run("外", None, 100_000);
+    assert_eq!(pair.jit.blocks(), 2);
+}
+
+/// 領域はどの実行量でも参照実行器と同じ命令の数で止まり、入口でないブロックが書き換わっても新しい命令を実行する。
+#[test]
+fn an_x64_region_stops_at_every_budget() {
+    let mut pair = program(jit(0, Limits::DEFAULT), &FORKED_LOOP, true);
+    let start = pair.cpu;
+    for budget in 1..=60 {
+        pair.cpu = start;
+        pair.cpu.set_reg(Reg::Rcx, 8);
+        pair.run(&format!("実行量 {budget}"), None, budget);
+    }
+    // inc rbx を dec rbx にする。
+    pair.write(CODE + 7, &[0x48, 0xFF, 0xCB]);
+    pair.cpu = start;
+    pair.cpu.set_reg(Reg::Rcx, 8);
+    pair.run("書き換え", None, 1000);
+}
+
 /// ブロックは互いにつながり、一度の呼び出しで周を続ける。表に載った頁へのアクセスは遅い経路へ来ない。
 #[test]
 fn x64_blocks_chain_without_returning_to_the_host() {
@@ -320,7 +370,7 @@ fn a_trap_flag_stops_after_every_instruction() {
 fn x64_block_limits_hold() {
     let code = [0x48, 0xFF, 0xC0].repeat(20);
     for limit in [1, 3, 7] {
-        let profile = Profile { block_limit: BlockLimit::new(limit).unwrap(), translate_after: 1, batch_after: 1 };
+        let profile = Profile { block_limit: BlockLimit::new(limit).unwrap(), translate_after: 1, batch_after: 1, ..Profile::OPTIMIZING };
         let mut pair = program(WideTranslator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT), &code, true);
         for _ in 0..3 {
             pair.cpu.rip = CODE;

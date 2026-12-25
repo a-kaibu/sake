@@ -153,6 +153,8 @@ impl Dimension {
 const BUFFER: u32 = 1;
 /// D3D11_BUFFEREX_SRV_FLAG_RAW・D3D11_BUFFER_UAV_FLAG_RAW。
 const RAW_VIEW: u32 = 1;
+/// DXGI_FORMAT_AYUV。
+const AYUV: u32 = 100;
 /// DXGI_FORMAT_R32_FLOAT。
 const R32_FLOAT: u32 = 0x29;
 /// DXGI_FORMAT_R32_UINT。
@@ -326,6 +328,10 @@ fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> 
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let (bind, bits) = role.needs();
+    if resource.format == AYUV {
+        // 映像の形は、見る形を言わない見え方を作れない。言う見え方は測っていない。
+        return Err(if desc.is_none() { BAD } else { Refused::Unmeasured(D3d11Case::VideoFormat) });
+    }
     if resource.shape == Shape::Buffer {
         return elements(role, id, resource, desc);
     }

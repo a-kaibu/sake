@@ -11,7 +11,7 @@ use std::ops::Range;
 use sake_cpu::alu::low32;
 
 use sake::guest::{host_len, len64};
-use crate::brush::blend::Blend;
+use sake_gdiplus_rules::blend::Blend;
 use crate::brush::line::Line;
 use crate::image::convert::premultiplied;
 use crate::matrix::{Matrix, Order};

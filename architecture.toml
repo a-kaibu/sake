@@ -420,7 +420,7 @@ process_globals = []
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -480,7 +480,7 @@ process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []

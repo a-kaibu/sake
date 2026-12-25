@@ -53,6 +53,7 @@ cases! {
         DeleteCurrentDirectory = "現在のディレクトリを消す",
         DeleteWaitedCriticalSection = "スレッドが待っているクリティカルセクションの削除",
         DirectoryAsDatafile = "ディレクトリをデータファイルとして読み込む",
+        DirectoryHandle = "FILE_FLAG_BACKUP_SEMANTICS で開くディレクトリ",
         DiscardedMoveableBlock = "捨てた動かせるブロック",
         DebugStringMemory = "ヒープが尽きたときの OutputDebugStringA・OutputDebugStringW の文字列",
         DosDeviceName = "DOS のデバイスの名前",

@@ -14,7 +14,7 @@ use crate::brush::line::Line;
 use crate::brush::path_gradient::PathGradient;
 use crate::brush::texture::Texture;
 use crate::objects;
-use crate::status::Status;
+use crate::status::{Answer, Status};
 
 /// 専用の関数を持つ筆の種類。
 pub(super) trait Kind: Clone + Into<Brush> {

@@ -1,0 +1,120 @@
+ kept
+format.average=0x88960001 kept
+format.align=0x88960001 kept
+format.extensible=0x00000000 made
+format.extensible.pcm=0x00000000 made
+format.extensible.mask=0x00000000 made
+format.extensible.short=0x88960001 kept
+ratio.zero=0x88960001 kept
+ratio.least=0x00000000 made
+ratio.under=0x88960001 kept
+ratio.most=0x00000000 made
+ratio.over=0x88960001 kept
+ratio.negative=0x88960001 kept
+flags.nopitch=0x00000000 made
+flags.nosrc=0x88960001 kept
+flags.filter=0x00000000 made
+flags.one=0x88960001 kept
+flags.sixteen=0x88960001 kept
+format.null=0x88960001 kept
+source=0x00000000 made
+source.details creation=0x00000000 active=0x00000000 channels=0x00000002 rate=0x0000ac44
+source.state context=0x00000000 queued=0x00000000 played=0x00000000 high=0x00000000
+volume.first=0x3f800000
+volume asked=0x3f000000 got=0x00000000 now=0x3f000000
+volume asked=0x00000000 got=0x00000000 now=0x00000000
+volume asked=0xbf800000 got=0x00000000 now=0xbf800000
+volume asked=0x4b800000 got=0x00000000 now=0x4b800000
+volume asked=0x4b800001 got=0x88960001 now=0x4b800000
+volume asked=0xcb800001 got=0x88960001 now=0x4b800000
+volume asked=0x7fc00000 got=0x88960001 now=0x4b800000
+volume asked=0x7f800000 got=0x88960001 now=0x4b800000
+volume asked=0x3f800000 got=0x00000000 now=0x3f800000
+ratio asked=0x3fc00000 got=0x00000000 now=0x3fc00000
+ratio asked=0x40000000 got=0x00000000 now=0x40000000
+ratio asked=0x40000001 got=0x00000000 now=0x40000000
+ratio asked=0x3a800000 got=0x00000000 now=0x3a800000
+ratio asked=0x3a7fffff got=0x00000000 now=0x3a800000
+ratio asked=0x00000000 got=0x00000000 now=0x3a800000
+ratio asked=0xbf800000 got=0x00000000 now=0x3a800000
+ratio asked=0x3f800000 got=0x00000000 now=0x3f800000
+rate=0x00000000
+rate.low=0x88960001
+rate.high=0x88960001
+rate.details creation=0x00000000 active=0x00000000 channels=0x00000002 rate=0x00005622
+rate.back=0x00000000
+levels=0x00000000
+levels.count=0x88960001
+levels.null=0x88960001
+levels.now=0x3f000000,=0x3e800000,=0x41100000
+matrix =0x3f800000 =0x00000000 =0x00000000 =0x3f800000 =0x41100000
+matrix.set=0x00000000
+matrix =0x3f000000 =0x3e800000 =0x3e000000 =0x3f800000 =0x41100000
+matrix.set=0x00000000
+matrix.shape=0x88960001
+matrix.to=0x88960001
+matrix.self=0x88960001
+filter=0x88960001
+submit.none=0x88960001
+submit.odd=0x88960001
+submit.past=0x88960001
+submit.length=0x88960001
+submit.loop.zero=0x88960001
+submit.loop.past=0x88960001
+submit.loop.before=0x88960001
+submit.loop.count=0x88960001
+submit.flags=0x88960001
+submit.nodata=0x88960001
+submit.nobuffer=0x88960001
+submit.state context=0x00000000 queued=0x00000000 played=0x00000000 high=0x00000000
+submit.full=0x00000040 got=0x88960001
+flush=0x00000000
+flush.state context=0x00000000 queued=0x00000000 played=0x00000000 high=0x00000000
+flush events=e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 e2 
+start=0x00000000
+start.again=0x00000000
+start.flag=0x88960001
+two events=b1 e1 b2 e2 S0 
+two.state context=0x00000000 queued=0x00000000 played=0x00000000 high=0x00000000
+ends events=b3 e3 S0 b4 e4 S0 
+loops events=b5 l5 l5 l5 e5 S0 
+exitloop=0x00000000
+exitloop.events=0x00000001 last=0x00000053
+discontinuity=0x00000000
+discontinuity events=b7 e7 S0 
+discontinuity.empty=0x00000000
+discontinuity.empty events=
+tail.state context=0x00000000 queued=0x00000000 played=0x00000064 high=0x00000000
+tail.state.nosamples context=0x00000000 queued=0x00000000 played=0x55555555 high=0x55555555
+stop=0x00000000
+stop.tails=0x00000000
+stop.flag=0x88960001
+tail events=b8 e8 
+stopped.state context=0x00000009 queued=0x00000002 played=0x00000064 high=0x00000000
+stopped events=
+flushed.state context=0x00000000 queued=0x00000000 played=0x00000064 high=0x00000000
+flushed events=e9 e: 
+flush.playing events=b; l; e< l; 
+flush.after events=e; 
+sends.two=0x88960001
+matrix.ambiguous=0x00000000
+sends.rate=0x00000000
+sends.none=0x88960001
+sends.master=0x00000000
+filtered=0x00000000 made
+filter.set=0x00000000
+filter.high=0x88960001
+filter.now=0x00000004 frequency=0x3f800000 q=0x3f800000
+set.volume=0x3f000000
+commit=0x00000000
+commit.volume=0x3f000000
+commit.none=0x00000000
+commit.all=0x00000000
+set.all=0x88960001
+performance.active=0x00000000 all=0x00000001
+engine.start=0x00000000
+passes=0x00000001 needed=0x000006e4
+master.anew=0x00000000
+master.default creation=0x00020000 active=0x00020000 channels=0x00000002 rate=0x0000bb80
+last.release=0x00000000
+xaudio: end

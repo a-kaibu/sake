@@ -1,6 +1,7 @@
 //! 画像の並びの純な関数の証明。
 
 use super::{Blend, FIRST_LIST, Kind, LIST_STEP, Opening, Part, Strip, after, cell, chunk, next_list, opening};
+use super::icons::{painted, scaled, slot};
 use super::drawing::{Way, bench_grown, blend_kept, inside, share_of, speckled, way_of};
 use super::making::{CLR_NONE, capacities, expanse, frame, room, shape_of, under};
 use sake_gdi32::Hgdi;
@@ -250,4 +251,42 @@ fn imagelist_expanse() {
         assert!(right <= wide && bottom <= high);
         assert!(index + 1 < cells || bottom == high);
     }
+}
+
+/// -1 は終わりの次の枠、数の中の番号はその番号で、他は無い。
+#[kani::proof]
+#[kani::unwind(1)]
+fn imagelist_slots() {
+    let (index, count): (u32, u32) = (kani::any(), kani::any());
+    match slot(index, count) {
+        Some(at) if index == u32::MAX => assert!(at == count),
+        Some(at) => assert!(at == index && index < count),
+        None => assert!(index != u32::MAX && index >= count),
+    }
+}
+
+/// 上の 8 ビットの無い色の面は、透けない画素が色のまま、透ける画素が背景との排他的論理和 (二度で元に戻る)。
+#[kani::proof]
+#[kani::unwind(5)]
+fn imagelist_icon_over() {
+    let (color, back): ([u8; 4], [u8; 4]) = (kani::any(), kani::any());
+    assert!(painted(color, false, false, back) == color);
+    let mixed = painted(color, true, false, back);
+    assert!(painted(mixed, true, false, back) == color);
+}
+
+/// 上の 8 ビットが 255 の画素はそのままで、0 の画素は黒になり、他は各色が元の色以下になり、上の 8 ビットは変わらない。
+#[kani::proof]
+#[kani::unwind(5)]
+fn imagelist_icon_scaled() {
+    let color: [u8; 4] = kani::any();
+    let out = scaled(color);
+    assert!(out[3] == color[3]);
+    if color[3] == 255 {
+        assert!(out == color);
+    }
+    if color[3] == 0 {
+        assert!(out == [0; 4]);
+    }
+    assert!(out[0] <= color[0] && out[1] <= color[1] && out[2] <= color[2]);
 }

@@ -89,7 +89,7 @@ pub enum Case {
     OpenFlags,
     /// 記述子への、扱わない命令 (`fcntl`)。
     DescriptorControl,
-    /// プロセスを写す以外の形の `clone` (メモリを分け合う形、終わったときのシグナルが SIGCHLD でない形)。
+    /// 扱わない形の `clone` (親を止めずにメモリを分け合う形、終わったときのシグナルが SIGCHLD でない形)。
     Clone,
     /// プロセスの組を指す `wait4` と、使った資源を受け取る `wait4`。
     Wait,

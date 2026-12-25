@@ -44,6 +44,7 @@ CreateAcceleratorTableW@8
 CreateCaret@16
 CreateCursor@28
 CreateIcon@28
+CreateIconIndirect@4
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
@@ -78,6 +79,10 @@ EnumDisplayDevicesA@16
 EnumDisplayDevicesW@16
 EnumDisplayMonitors@16
 EnumDisplaySettingsA@12
+EnumPropsA@8
+EnumPropsExA@12
+EnumPropsExW@12
+EnumPropsW@8
 EnumThreadWindows@12
 EnumWindows@8
 EqualRect@8
@@ -153,6 +158,7 @@ GetParent@4
 GetPriorityClipboardFormat@8
 GetProcessWindowStation@0
 GetPropA@8
+GetPropW@8
 GetQueueStatus@4
 GetRawInputData@20
 GetRawInputDeviceList@12
@@ -273,6 +279,7 @@ ReleaseDC@8
 RemoveClipboardFormatListener@4
 RemoveMenu@12
 RemovePropA@8
+RemovePropW@8
 ReplyMessage@4
 ScreenToClient@8
 SendDlgItemMessageA@20
@@ -302,6 +309,7 @@ SetMenuItemInfoA@16
 SetMenuItemInfoW@16
 SetMessageExtraInfo@4
 SetPropA@12
+SetPropW@12
 SetRect@20
 SetRectEmpty@4
 SetScrollInfo@16

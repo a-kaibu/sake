@@ -63,7 +63,7 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻) @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
-fn to_dos(ticks: u64) -> Option<(u16, u16)> {
+pub(super) fn to_dos(ticks: u64) -> Option<(u16, u16)> {
     let steps = ticks.div_ceil(STEP);
     let seconds = steps.checked_mul(2)?;
     let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);

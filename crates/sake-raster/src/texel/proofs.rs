@@ -1,5 +1,7 @@
 //! 色と深さを画素にする計算の検査。
 
+use super::shrink::{signed, unsigned};
+use crate::division::floor_div;
 use super::encode::{Tie, half, ones, sint, stencil, uint, unorm};
 
 /// 単精度で `most` 倍して偶数へ丸めた値と、全ての 0 以上 1 未満の値で同じ。
@@ -120,4 +122,29 @@ fn d3d11_stencil_is_nearest() {
         let gap = (f64::from(value) - f64::from(found)).abs();
         assert!(gap < 0.5 || (gap == 0.5 && found & 1 == 0));
     }
+}
+
+/// 整数の平均は、和を数で割った値の最も近い整数。真ん中なら向きのとおり。
+#[kani::proof]
+#[kani::unwind(9)]
+fn d3d11_unsigned_means() {
+    let texels: [u16; 8] = kani::any();
+    let count: usize = if kani::any() { 4 } else { 8 };
+    let texels = &texels.map(u32::from)[..count];
+    let (sum, count) = (texels.iter().sum::<u32>(), count as u32);
+    let (up, even) = (unsigned(texels, Tie::Up), unsigned(texels, Tie::Even));
+    assert!(up * count <= sum + count / 2 && sum + count / 2 < (up + 1) * count);
+    assert!(even == up || (even + 1 == up && even % 2 == 0 && sum == even * count + count / 2));
+    assert!(even % 2 == 0 || sum % count != count / 2);
+}
+
+/// 符号つきの平均は、和を数で割って小さい方へ丸めた値。
+#[kani::proof]
+#[kani::unwind(9)]
+fn d3d11_signed_means() {
+    let texels: [i16; 8] = kani::any();
+    let count: usize = if kani::any() { 4 } else { 8 };
+    let sum: i32 = texels[..count].iter().map(|texel| i32::from(*texel)).sum();
+    let found = signed(&texels.map(|texel| u32::from(texel as u16))[..count], 16);
+    assert_eq!(found as u16 as i16, floor_div(sum, count as i32) as i16);
 }
