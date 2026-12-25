@@ -1,6 +1,7 @@
 //! 文脈の積み場と誤りの Kani の証明。
 
 use crate::shared::Shared;
+use crate::texture::{Held, Pair, Textures};
 use super::Context;
 use crate::command::Command;
 use crate::enable::{Cap, Group, Mask};
@@ -98,8 +99,14 @@ fn gl_matrix_projections() {
     assert!(planes.perspective() == if flat || near <= 0.0 || far <= 0.0 { Err(GlError::InvalidValue) } else { Ok(()) });
 }
 
-/// 状態を積んで変えて下ろすと、マスクの組だけが戻る。
+/// テクスチャの名前を戻すのを何もしないものにする (名前の表は、状態の組の戻し方の証明に要らず、解けなくなる)。
+fn keep_names(_: &mut Textures, _: &mut Shared, _: &Pair<Held>) -> Result<(), GlError> {
+    Ok(())
+}
+
+/// 状態を積んで変えて下ろすと、マスクの組だけが戻る。テクスチャの名前の戻し方は sake-gl の texture の試験が見る。
 #[kani::proof]
+#[kani::stub(Textures::give_back, keep_names)]
 #[kani::unwind(66)]
 fn gl_attributes() {
     let (mask, width, size): (u32, f32, f32) = kani::any();
