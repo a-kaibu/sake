@@ -15,7 +15,7 @@ use sake_dwrite_core::compositions::composed;
 use sake_dwrite_core::grains::{Grain, grains};
 use super::layout::measured::{Measured, conditioned};
 use sake_dwrite_core::marks::is_mark;
-use super::layout::place::Rise;
+use sake_dwrite_core::place::Rise;
 use super::layout::state::{Compatible, Layout, Style};
 use sake_dwrite_core::wrap::{Cluster, Role};
 use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of};
