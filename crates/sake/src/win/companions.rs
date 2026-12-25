@@ -4,7 +4,7 @@
 //! (docs/measured/psapi.md)。幾つも読み込んだプロセスの集まりは、それぞれの集まりの和だった。
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use crate::end::End;
 use crate::win::api::unsupported;

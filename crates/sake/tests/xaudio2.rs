@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod xaudio2 {
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     use sake::end::End;
     use sake::host::{Sound, SoundFormat, SoundSample, SoundSpeed};
@@ -65,7 +65,7 @@ mod xaudio2 {
                 }
                 Sound::Speed { stream, speed } => open.get_mut(&stream.0).expect("開いてから速さを変える").1 = *speed,
                 Sound::Play { stream, at, bytes } => {
-                    let (format, speed) = open[&stream.0];
+                    let (format, speed) = open.get(&stream.0).copied().unwrap();
                     let number = |bytes: &[u8]| f32::from_le_bytes(bytes.try_into().expect("4 バイト"));
                     let samples = bytes.as_chunks::<8>().0.iter().map(|frame| [number(&frame[..4]), number(&frame[4..])]).collect();
                     pieces.push(Piece { at: at.nanos(), format, speed, samples });

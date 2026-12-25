@@ -109,4 +109,21 @@ mod dynamic {
         assert_eq!(end, End::Unsupported(Unsupported::Linking(Linkage::Symbol(Name::new(b"_printf")))));
         assert_eq!(format!("{end:?}"), "Unsupported(Linking(Symbol(\"_printf\")))");
     }
+
+    /// 番人の値は 0 でなく、`__stack_chk_fail` と `abort` は SIGABRT で終わる。
+    #[test]
+    fn the_guard_is_set_and_abort_ends_the_process() {
+        let mut main = Main::default();
+        // mov rax, [rip+欄 0] ; cmp qword [rax], 0 ; je (ret へ) ; call [rip+欄 1] ; ret
+        main.at_slot(&[0x48, 0x8B, 0x05], 0, &[]);
+        main.put(&[0x48, 0x83, 0x38, 0x00, 0x74, 0x06]);
+        main.call(1);
+        main.put(&[0xC3]);
+        let names = [b"___stack_chk_fail".as_slice(), b"_abort"];
+        for name in names {
+            let name = std::str::from_utf8(name).unwrap();
+            let file = dynamic(&main.0, &[Slot::Import("___stack_chk_guard"), Slot::Import(name)]).unwrap();
+            assert_eq!(execute(&file, &[b"a"]).0, End::Signaled(Signal::Abort), "{name}");
+        }
+    }
 }

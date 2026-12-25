@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod dsound {
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     use sake::end::End;
     use sake::host::{Sound, SoundSample};

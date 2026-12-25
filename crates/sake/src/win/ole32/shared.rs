@@ -4,7 +4,7 @@
 //! 互いに別のポインタを返し、参照の数はどのポインタからも同じ一つを数える。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::Resource;
 

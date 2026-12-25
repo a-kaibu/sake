@@ -12,7 +12,7 @@ mod made;
 mod world;
 #[cfg(test)]
 mod executed {
-    use std::collections::{BTreeMap, BTreeSet};
+    use sake_ordered::{BTreeMap, BTreeSet};
 
     use object::LittleEndian as LE;
     use object::read::pe::PeFile64;

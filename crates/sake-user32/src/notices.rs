@@ -10,7 +10,7 @@
 use sake_save::Save;
 use sake::win::args::{DeviceNotify, Flags};
 use sake::win::args::Hwnd;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake::end::End;
 use sake::guest::Va;

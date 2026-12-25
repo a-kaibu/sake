@@ -177,6 +177,7 @@ impl<R: Region> Process<R> {
                 match service.call(&mut self.cpu)? {
                     Called::Continue => return self.resume(),
                     Called::Exit(code) => End::Exited(code),
+                    Called::Abort => End::Signaled(Signal::Abort),
                 }
             }
             Exit::Fault(at) => {

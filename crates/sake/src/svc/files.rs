@@ -4,7 +4,7 @@
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
 use sake_save::Save;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::host::{Change, FileToken, FoldedPath, HostPath, Namespace};
 use crate::svc::attributes::Marks;
@@ -811,7 +811,7 @@ impl Files {
     /// # 契約
     /// - 後: 表が空か @test(open_files_follow_the_model)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.open.is_empty()
     }
 

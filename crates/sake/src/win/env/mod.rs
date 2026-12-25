@@ -7,7 +7,7 @@
 
 pub mod abi;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{BackingId, BackingOffset, GuestRange, IoId, Kernel, MapGen, MapSource, ProcessId, Prot, Resource};
 use sake_guestmem::region::Region;

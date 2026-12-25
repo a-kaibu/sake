@@ -120,7 +120,7 @@ static void from11(void) {
     static const DWORD PLANES[][11] = {
         {8, 8, 1, 1, 0x1C, 1, 0, 0, 0x28, 0, 0}, {8, 8, 1, 1, 0x57, 1, 0, 0, 0x28, 0, 0x200}, {8, 8, 1, 1, 0x1C, 1, 0, 0, 0x28, 0, 0x100}, {8, 8, 1, 1, 0x1C, 1, 0, 0, 0xA8, 0, 0}, {8, 8, 1, 1, 0x62, 1, 0, 0, 8, 0, 0}, {16384, 1, 1, 1, 0x1C, 1, 0, 0, 8, 0, 0},
     };
-    void *device = open_device();
+    open_device();
     DWORD i;
     for (i = 0; i < sizeof BUFFERS / sizeof BUFFERS[0] + sizeof PLANES / sizeof PLANES[0]; i++) {
         DWORD buffers = sizeof BUFFERS / sizeof BUFFERS[0];

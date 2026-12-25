@@ -11,7 +11,7 @@ fn lines(golden: &[u8]) -> Option<Vec<&str>> {
 /// 大きさの変換は、縮める源の有無・補間・大きさの全ての組にあり、それぞれ 22 回の写しの行が続く。
 #[test]
 fn every_scaler_is_copied_as_often() {
-    let mut scalers = std::collections::BTreeSet::new();
+    let mut scalers = sake_ordered::BTreeSet::new();
     let mut copies = Vec::new();
     for line in lines(WICORDER_GOLDEN).expect("ASCII") {
         if let Some(head) = line.strip_prefix("scaler ") {

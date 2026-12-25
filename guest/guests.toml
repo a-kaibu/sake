@@ -4734,6 +4734,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3d9reset"
+about = "Direct3D 9 の装置の Reset と、失われた装置の方法の答えのゲスト (`guest/d3d9reset.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9stretch"
 about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
 golden = true

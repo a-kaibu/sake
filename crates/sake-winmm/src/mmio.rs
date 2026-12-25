@@ -19,7 +19,7 @@ mod proofs;
 
 use sake_save::Save;
 use sake::win::args::{DataLength, Flags, Fourcc, MessageNumber, MmioHandle, Offset, Param, SeekOrigin};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;

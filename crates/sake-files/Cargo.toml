@@ -9,6 +9,7 @@ description = "Unix のファイルの意味: 名前の探し方、リンク、�
 
 # 依存は architecture.toml の表 (篩型の注釈の flux-rs、頁の大きさの sake-guestmem、数の幅を変える sake-num) だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-guestmem.workspace = true
 sake-num.workspace = true
