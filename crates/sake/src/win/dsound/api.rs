@@ -20,7 +20,7 @@ use crate::guest::{PageLen, Va};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::Arg;
 use crate::win::error::WinError;
-use crate::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
+use crate::win::ole32::com::{CLASS_E_NOAGGREGATION, IID_IUNKNOWN, Interface, guid};
 use crate::win::{Reply, state};
 
 /// 実装している dsound の関数。
@@ -33,7 +33,6 @@ pub static APIS: [Api; 3] = [
 pub(super) const DS_OK: u32 = 0;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
-pub(in crate::win) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_CONTROLUNAVAIL: u32 = 0x8878_001E;
 /// DSERR_ALLOCATED。
 pub(super) const DSERR_ALLOCATED: u32 = 0x8878_000A;

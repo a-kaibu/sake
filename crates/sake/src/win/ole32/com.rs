@@ -196,6 +196,8 @@ impl Windows {
 
 /// S_OK。
 pub const S_OK: u32 = 0;
+/// CLASS_E_NOAGGREGATION: 集約できないクラス。
+pub const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 /// S_FALSE。
 pub(in crate::win) const S_FALSE: u32 = 1;
 
@@ -347,14 +349,6 @@ mod tests {
 
     /// 実装しているインターフェイス。
     const INTERFACES: &[&Interface] = &[
-        &crate::win::dsound::vtables::IDIRECTSOUND,
-        &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
-        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
-        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
-        &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY,
-        &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
-        &crate::win::dsound::vtables::IDIRECTSOUND8,
-        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER8,
         &crate::win::ddraw::vtables::IDIRECTDRAW7,
         &crate::win::ddraw::vtables::IDIRECT3D7,
         &crate::win::ddraw::vtables::IDIRECT3DDEVICE7,
@@ -496,23 +490,6 @@ mod tests {
         &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
         &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
         &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
-        &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
-        &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
-        &crate::win::windowscodecs::factory::WIC_UNKNOWN,
-        &crate::win::windowscodecs::palette::IWICPALETTE,
-        &crate::win::windowscodecs::bitmap::IWICBITMAP,
-        &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
-        &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
-        &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
-        &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
-        &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
-        &crate::win::windowscodecs::stream::IWICSTREAM,
-        &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
-        &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
-        &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
-        &crate::win::windowscodecs::names::IENUMSTRING,
-        &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
-        &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
         &crate::win::dwrite::vtables::IDWRITEFACTORY7,
         &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
         &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,

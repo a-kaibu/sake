@@ -104,8 +104,6 @@ dlls! {
         Comctl32 = "comctl32", comctl32: comctl32::Comctl32;
         /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
         Sake = "sake", crt: crt::Crt;
-        /// DirectSound。
-        Dsound = "dsound", dsound: dsound::Dsound;
         /// プロセス・スレッド・メモリ・ファイル。
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
         /// 音の圧縮の管理。
@@ -120,8 +118,6 @@ dlls! {
         Quartz = "quartz", quartz: quartz::Quartz;
         /// 特別なフォルダ。
         Shell32 = "shell32", shell32: shell32::Shell32;
-        /// 画像の読み書きと変換 (WIC)。
-        Windowscodecs = "windowscodecs", windowscodecs: windowscodecs::Windowscodecs;
         /// 音・時計・ジョイスティック・MCI。
         Winmm = "winmm", winmm: winmm::Winmm;
         /// Windows ソケット。
@@ -170,6 +166,8 @@ dlls! {
         Dinput8 = "dinput8";
         /// DNS の名前。
         Dnsapi = "dnsapi";
+        /// DirectSound。
+        Dsound = "dsound";
         /// DirectWrite。
         Dwrite = "dwrite";
         /// 画面のアダプタと、画面へ出す鎖。
@@ -200,6 +198,8 @@ dlls! {
         Usp10 = "usp10";
         /// 視覚のテーマ。
         Uxtheme = "uxtheme";
+        /// 画像の読み書きと変換 (WIC)。
+        Windowscodecs = "windowscodecs";
         /// HTTP。
         Winhttp = "winhttp";
         /// X3DAudio 1.7。

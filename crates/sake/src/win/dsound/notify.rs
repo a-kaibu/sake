@@ -9,6 +9,7 @@ use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIR
 use super::{Kind, Notification};
 use crate::end::End;
 use crate::win::ctx::Ctx;
+use crate::win::leaf::{Loans, enter};
 use super::Dsound;
 use crate::win::api::{At, unsupported};
 use crate::win::handles::{Handle, Object};
@@ -318,19 +319,17 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
     best.and_then(|nanos| now.checked_add(kome::Duration::from_nanos(nanos)))
 }
 
-/// 通知のスレッドの一回分: 越えた位置を合図し、次の期限か起こす印まで待つ。
-pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: kome::ThreadId) -> Result<Reply, End> {
+/// 通知のスレッドの一回分: 越えた位置を合図し、次の期限か起こす印まで待つ。通知のスレッドでなければ `None`。
+pub(super) fn service(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), thread: kome::ThreadId) -> Result<Option<Reply>, End> {
     let eip = crate::win::Windows::wave_service_gate();
-    serve_notify(&mut Ctx::new(win, env, At { thread, eip }))
+    let mut ctx = enter::<Dsound>(loans, process, At { thread, eip })?;
+    let Some(&served) = ctx.dll().services.get(&thread) else { return Ok(None) };
+    serve_notify(&mut ctx, served).map(Some)
 }
 
-/// [`service`] の本体。文脈の位置は音の通知の入口。
-fn serve_notify(ctx: &mut Ctx<'_, '_, Dsound>) -> Result<Reply, End> {
+/// [`service`] の本体。文脈の位置は音の通知の入口で、`target` は通知するバッファ、`wake` は起こす印。
+fn serve_notify(ctx: &mut Ctx<'_, '_, Dsound>, (target, wake): (u32, kome::ObjectId)) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let Some(&(target, wake)) = ctx.dll().services.get(&thread) else {
-        ctx.env().kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
-        return Ok(Reply::Ended);
-    };
     // 解放した COM の番地を次のバッファが再利用しても、古いスレッドは引き継がない。
     if !matches!(ctx.dll().objects.get(&target).map(|object| &object.kind),
         Some(Kind::Buffer(buffer)) if buffer.notify_service == Some((thread, wake))) {

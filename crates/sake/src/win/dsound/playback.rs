@@ -5,7 +5,10 @@ use crate::win::cases::DsoundCase;
 use super::{Buffer, Kind, api, gain};
 use super::frame::start;
 use crate::end::End;
-use crate::win::ctx::Ctx;
+use kome::ProcessId;
+
+use crate::win::ctx::{Ctx, DllState as _};
+use crate::win::leaf::Loans;
 use super::Dsound;
 use crate::host::{Output, Sound, SoundStream};
 use crate::win::{Env, state};
@@ -29,9 +32,19 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
 
 /// 開いた出力だけを一度閉じる。
 #[flux_rs::spec(fn(&mut Buffer, &mut Env, u32))]
-pub(crate) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
+pub(super) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
     if buffer.output.take().is_some() {
         env.outputs.push(Output::Sound(Sound::Close { stream: SoundStream(target) }));
+    }
+}
+
+/// 実行かプロセスが終わるので、開いた出力を全て閉じる。
+pub(super) fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
+    let Some((dsound, _)) = Dsound::lend(loans, process) else { return };
+    for (target, object) in &mut dsound.objects {
+        if let Kind::Buffer(buffer) = &mut object.kind {
+            close(buffer, env, *target);
+        }
     }
 }
 

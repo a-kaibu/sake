@@ -9,8 +9,6 @@
 
 use std::rc::Rc;
 
-use kome::{IoId, IoOutcome};
-
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder;
@@ -19,9 +17,9 @@ use super::needs;
 use super::rules::of_windows;
 use crate::end::End;
 use crate::guest::Va;
-use crate::svc::files::FileKey;
-use crate::win::api::unsupported;
+use crate::win::api::{Dll, unsupported};
 use crate::win::ctx::Ctx;
+use crate::win::leaf::Finished;
 use crate::win::error::WinError;
 use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::ole32::com::S_OK;
@@ -42,7 +40,7 @@ pub(super) enum Purpose {
 
 /// 読んでいるファイル。
 #[derive(Clone, Copy, Debug)]
-pub(in crate::win) struct Reading {
+pub(super) struct Reading {
     /// 呼ばれた関数。
     api: &'static str,
     /// 読み終えたらすること。
@@ -70,7 +68,7 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, na
     let error = match needs::open_file(ctx, api, name)? {
         Ok(Ok(Started::Reading(io, file))) => {
             ctx.dll_mut().reads.insert(io, Reading { api, purpose });
-            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Picture, answer: None }));
+            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Windowscodecs), answer: None }));
         }
         Ok(Ok(Started::Missing)) => WinError::FILE_NOT_FOUND,
         Ok(Err(Unstarted::NoDirectory)) => WinError::PATH_NOT_FOUND,
@@ -90,8 +88,8 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, na
 /// - 失敗: 変えうる ctx — 問い合わせを忘れた後で止まる
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
-pub(in crate::win) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Finished) -> Result<Answered, End>)]
+pub(super) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let Reading { api, purpose } = ctx.dll_mut().reads.remove(&io).ok_or(state("読んでいる絵のファイルが表に無い"))?;
     let bytes: Rc<[u8]> = Rc::from(needs::file_bytes(ctx, file, outcome, data)?.ok_or(unsupported(api, WindowscodecsCase::UnopenableFile))?);
     match purpose {

@@ -4,11 +4,9 @@
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
-use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
 use crate::win::oleaut32::{bstr, errinfo};
 use crate::win::winmm::wasapi;
-use crate::win::windowscodecs::{factory, loads};
 
 use super::Ole32;
 
@@ -52,15 +50,6 @@ pub(super) fn abandon_error_info(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, 
 /// - 後: 表の DLL として読み込まれているか、他の DLL や動作と一緒に読み込まれていれば真 @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows)
 pub(super) fn automation_present(ctx: &Ctx<'_, '_, Ole32>) -> bool {
     ctx.view().table_present("oleaut32")
-}
-
-/// プロセスの最後の CoUninitialize が、クラスで載せた windowscodecs を降ろす。
-///
-/// # 契約
-/// - 後: [`loads::apartments_ended`] に従う @test(sake::guests wicthread::the_default_host_matches_windows)
-/// - 変える: ctx
-pub(super) fn apartments_ended(ctx: &mut Ctx<'_, '_, Ole32>) {
-    loads::apartments_ended(ctx.whole().0);
 }
 
 /// 流れのブロック `handle` の今の中身 (kernel32 のブロックの表)。
@@ -191,23 +180,6 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Ole32>, start: u32) -> bool {
     heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }
 
-/// 作ったまま (Initialize の前) の DirectSound の装置を作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
-///
-/// # 契約
-/// - 拒む: 装置が答えない IID なら `None` (装置は残らない)。COM の区画を作れなければ `End`
-/// - 後: `eight` なら版 8 の、他は版 7 の装置の `iid` のポインタ @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: IID と真偽はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, bool, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    let version = if eight { Version::Eight } else { Version::Seven };
-    dsound::activate(&mut Ctx::new(win, env, at), version, iid)
-}
-
 /// WebBrowser の部品を作る関数 (guest/crt/sakeweb.c の `CreateWebBrowser(iid, out)`) の番地。プロセスで最初なら DLL を読み込む。
 ///
 /// # 契約
@@ -268,20 +240,4 @@ pub(super) fn find_sound_endpoints(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static s
 pub(super) fn quartz_export(ctx: &mut Ctx<'_, '_, Ole32>, name: &str) -> Result<u32, End> {
     let (win, env) = ctx.whole();
     win.runtime_export(env, "quartz.dll", name)
-}
-
-/// WIC の工場を作り、`iid` のポインタを引く (CoCreateInstance の作り手)。
-///
-/// # 契約
-/// - 拒む: 工場が答えない IID なら `None` (物は残らない)。測っていない IID と、作れない COM の区画なら `End`
-/// - 後: 参照 1 の新しい工場の `iid` のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: IID はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(super) fn make_imaging_factory(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    factory::activate(&mut Ctx::new(win, env, at), api, iid)
 }

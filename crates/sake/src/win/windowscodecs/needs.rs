@@ -121,7 +121,7 @@ pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, view: u32) -> Result<(
 ///
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
-    flow::is_stream(&ctx.view().own.ole32, stream)
+    flow::is_stream(ctx.view().ole32(), stream)
 }
 
 /// ole32 の流れ `stream` の大きさ。
@@ -132,7 +132,7 @@ pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
 ///
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 pub(super) fn outer_length(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<u32, End> {
-    flow::length(&ctx.view().own.ole32, api, stream)
+    flow::length(ctx.view().ole32(), api, stream)
 }
 
 /// ole32 の流れ `stream` の位置。
@@ -143,7 +143,7 @@ pub(super) fn outer_length(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 ///
 /// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 pub(super) fn outer_spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
-    flow::spot(&ctx.view().own.ole32, api, stream)
+    flow::spot(ctx.view().ole32(), api, stream)
 }
 
 /// ole32 の流れ `stream` の位置を、番号 `reader` の読み手だけが知る所にする。

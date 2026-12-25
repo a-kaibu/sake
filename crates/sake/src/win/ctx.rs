@@ -18,7 +18,7 @@ use kome::ThreadId;
 
 use super::api::{At, Call, MAX_ARGS};
 use super::error::WinError;
-use super::leaf::Loans;
+use super::leaf::{Loans, Requests};
 use super::ole32::com::Interface;
 use super::{Core, Env, Reply, Windows};
 use crate::end::{Broken, End};
@@ -458,6 +458,21 @@ where
             Some(settle) => settle(&mut ctx, reply),
             None => Ok(reply),
         }
+    }
+}
+
+/// 葉の DLL にも頼む処理の関数 (`fn(&mut Ctx<D>, Requests, A)`、`D` は本体の DLL) の印。
+pub struct Requesting<D, A>(PhantomData<fn() -> (D, A)>);
+
+impl<F, D: DllState<Lent = Within, Side = Within>, A: Args> Handle<Requesting<D, A>> for F
+where
+    F: Copy + for<'w, 'e, 'a, 'l> Fn(&mut Ctx<'w, 'e, D>, Requests<'a, 'l>, A) -> Result<Reply, End>,
+{
+    const ARGS: u8 = arg_byte(A::COUNT);
+
+    fn handle(self, loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+        let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
+        self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
     }
 }
 

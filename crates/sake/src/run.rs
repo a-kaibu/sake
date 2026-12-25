@@ -288,7 +288,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
     pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
         let open = self.enter(Frame::Phase(Phase::Finish));
-        win.release_host(&mut self.env());
+        let (mut env, mut loans) = self.lent_env();
+        win.release_host(&mut loans, &mut env);
         self.leave(open);
         self.note_end(win, &end);
         if let Some(meter) = self.executor.meter() {

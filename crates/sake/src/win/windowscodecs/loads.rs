@@ -9,9 +9,11 @@
 
 use crate::end::End;
 use crate::win::companions::Deed;
+use crate::win::api::At;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::Windows;
+use crate::win::leaf::{Loans, enter};
+use crate::win::{Env, Windows};
 
 use super::{Listed, Windowscodecs, needs};
 
@@ -146,13 +148,16 @@ pub(super) fn bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
 /// # 契約
 /// - 後: 次の覚え書きの塊はまた初めてになる。windowscodecs が降りるなら ([`crate::win::companions::Deeds::unload_codecs`])、作った物も、初めてのことをした
 ///   かも全て忘れる @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests wicturns::the_default_host_matches_windows)
-/// - 変える: win
-pub(in crate::win) fn apartments_ended(win: &mut Windows) {
+/// - 変える: loans, win
+/// - 失敗: 変えうる loans, win — 状態を渡されていなければ止まる
+pub(super) fn apartments_ended(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), at: At) -> Result<(), End> {
     let named = win.table_loaded("windowscodecs");
     let leaves = win.core.deeds.unload_codecs(named);
-    let codecs = &mut win.own.windowscodecs;
+    let mut ctx = enter::<Windowscodecs>(loans, (win, env), at)?;
+    let codecs = ctx.dll_mut();
     codecs.readers = Readers::default();
     if leaves {
         *codecs = Windowscodecs { stirred: codecs.stirred, ..Windowscodecs::default() };
     }
+    Ok(())
 }

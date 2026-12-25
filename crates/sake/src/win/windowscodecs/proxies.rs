@@ -16,6 +16,7 @@ use crate::win::callback::{Arg, Callback, Then};
 use crate::win::args::Passed;
 use crate::win::args::ComObject;
 use crate::win::ctx::Ctx;
+use crate::win::leaf;
 use crate::win::{Reply, state};
 
 /// 関数の表。型の引数は、呼ぶメソッドの表の番号、0 を拒む引数 (下の位から)、引数の数。
@@ -211,7 +212,17 @@ fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
     if this.0 == 0 || out.get() == 0 {
         return Ok(refused());
     }
-    called(ctx, GET_COLOR_COUNT, vec![Arg::Value(this.0), Arg::Block(vec![0; 4])], Then::PaletteCount { out: out.get() })
+    match method(ctx, GET_COLOR_COUNT, this.0)? {
+        Ok(target) => Ok(leaf::call(ctx, target, vec![Arg::Value(this.0), Arg::Block(vec![0; 4])], Counting { out })),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// 色の数を数えているメソッドが戻った後の続き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counting {
+    /// 色の数の出力先。
+    out: Va,
 }
 
 /// IWICPalette_GetColorCount_Proxy の、メソッドが戻った続き。
@@ -224,10 +235,10 @@ fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの答えはどの値でも (返すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(in crate::win) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Counting, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+pub(super) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, Counting { out }: Counting, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let count = contents.first().ok_or(state("GetColorCount に渡した場所"))?;
-    match write(ctx, Va::new(out), count) {
+    match write(ctx, out, count) {
         Ok(()) => Ok(Reply::Return(result)),
         Err(Halt::Answer(reply)) => Ok(reply),
         Err(Halt::End(end)) => Err(end),
@@ -247,16 +258,29 @@ pub(in crate::win) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: u32, re
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, usize, Vec<Arg>, Then) -> Result<Reply, End>)]
 fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, args: Vec<Arg>, then: Then) -> Result<Reply, End> {
     let Some(Arg::Value(this)) = args.first() else { return Err(state("メソッドの引数の物")) };
+    match method(ctx, slot, *this)? {
+        Ok(target) => Ok(Reply::Call(Callback { target, args, then })),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// 物 `this` の、`slot` 番目のメソッドの番地。
+///
+/// # 契約
+/// - 拒む: 表を読めなければ access violation の答え
+/// - 後: 今の表の `slot` 番目 @test(sake::guests wicproxy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, usize, u32) -> Result<Result<u32, Reply>, End>)]
+fn method(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, this: u32) -> Result<Result<u32, Reply>, End> {
     let offset = len32(slot).ok_or(state("メソッドの番号"))?.wrapping_mul(4);
-    let [table] = match ctx.read_or_raise::<[u32; 1]>(Va::new(*this))? {
+    let [table] = match ctx.read_or_raise::<[u32; 1]>(Va::new(this))? {
         Ok(table) => table,
-        Err(reply) => return Ok(reply),
+        Err(reply) => return Ok(Err(reply)),
     };
-    let [target] = match ctx.read_or_raise::<[u32; 1]>(Va::new(table.wrapping_add(offset)))? {
-        Ok(target) => target,
-        Err(reply) => return Ok(reply),
-    };
-    Ok(Reply::Call(Callback { target, args, then }))
+    Ok(ctx.read_or_raise::<[u32; 1]>(Va::new(table.wrapping_add(offset)))?.map(|[target]| target))
 }
 
 /// 引数を断る答え。

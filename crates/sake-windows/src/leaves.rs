@@ -77,6 +77,7 @@ leaves! {
         Ddraw = ddraw: sake::win::ddraw;
         Dinput8 = dinput8: sake::win::dinput8;
         Dnsapi = dnsapi: sake::win::dnsapi;
+        Dsound = dsound: sake::win::dsound;
         Dwrite = dwrite: sake::win::dwrite;
         Dxgi = dxgi: sake::win::dxgi;
         Hid = hid: sake::win::hid;
@@ -92,6 +93,7 @@ leaves! {
         Shlwapi = shlwapi: sake_shlwapi;
         Usp10 = usp10: sake::win::usp10;
         Uxtheme = uxtheme: sake::win::uxtheme;
+        Windowscodecs = windowscodecs: sake::win::windowscodecs;
         Winhttp = winhttp: sake::win::winhttp;
         X3daudio1_7 = x3daudio1_7: sake::win::x3daudio1_7;
         Xinput1_4 = xinput1_4: sake::win::xinput1_4;

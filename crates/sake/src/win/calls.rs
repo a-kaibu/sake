@@ -40,10 +40,13 @@ pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
 
 impl Windows {
     /// 音のサービスのスレッドを一件進める。
-    fn wave_service(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
-        if self.own.dsound.services.contains_key(&thread) {
-            dsound::notify::service(self, env, thread)
-        } else if self.own.winmm.movies.serves(thread) {
+    fn wave_service(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
+        for serve in self.core.leaves.hooks().filter_map(|hooks| hooks.serve) {
+            if let Some(reply) = serve(loans, (&mut *self, &mut *env), thread)? {
+                return Ok(reply);
+            }
+        }
+        if self.own.winmm.movies.serves(thread) {
             winmm::mcimovie::service(self, env, thread)
         } else {
             winmm::api::service(self, env, thread)
@@ -98,7 +101,7 @@ impl Windows {
             GateTarget::WaveService => {
                 // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                let reply = self.wave_service(env, thread)?;
+                let reply = self.wave_service(loans, env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::TimerService => {
@@ -196,7 +199,7 @@ impl Windows {
     /// - 後: 待ちの種類ごとに結果を扱い (待機の値、眠りの 0、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
-    pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
+    pub fn wait_done(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
         self.quiet_ended(env)?;
         let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
@@ -224,7 +227,7 @@ impl Windows {
                 }
             }
             Pending::Wave => {
-                let reply = self.wave_service(env, thread)?;
+                let reply = self.wave_service(loans, env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Played => {
@@ -334,7 +337,6 @@ impl Windows {
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::Picture => super::windowscodecs::file::read_through(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -512,10 +514,6 @@ impl Windows {
                 self.shared.version.reads.remove(&io);
                 true
             }
-            Whole::Picture => {
-                self.own.windowscodecs.reads.remove(&io);
-                true
-            }
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true
@@ -551,13 +549,11 @@ impl Windows {
     /// # 契約
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
     /// - 変える: env, self
-    pub fn release_host(&mut self, env: &mut Env<'_>) {
+    pub fn release_host(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>) {
         self.core.files.close_all(env.host);
         self.pages_closed(env);
-        for (target, object) in &mut self.own.dsound.objects {
-            if let dsound::Kind::Buffer(buffer) = &mut object.kind {
-                dsound::playback::close(buffer, env, *target);
-            }
+        for release in self.core.leaves.hooks().filter_map(|hooks| hooks.release_host) {
+            release(loans, self.core.process, env);
         }
         self.own.winmm.movies.release(env);
         self.own.winmm.audio.close(env);
@@ -582,7 +578,7 @@ impl Windows {
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.close_shared_at_exit(env)?;
         self.core.handles.clear();
-        self.release_host(env);
+        self.release_host(loans, env);
         self.core.records.clear();
         self.own.kernel32.allocations.clear();
         // ファイルのフォントの登録と版の情報の問い合わせと、読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。

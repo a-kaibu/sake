@@ -37,6 +37,14 @@ pub struct Ole32 {
     classes_opened: bool,
 }
 
+impl crate::win::Windows {
+    /// 動いているプロセスの ole32 の状態 (見るだけ)。
+    #[must_use]
+    pub const fn ole32(&self) -> &Ole32 {
+        &self.own.ole32
+    }
+}
+
 /// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &activate::APIS,

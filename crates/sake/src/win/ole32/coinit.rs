@@ -29,6 +29,7 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
+use crate::win::leaf::Requests;
 use crate::win::ole32::{Ole32, needs};
 use crate::end::End;
 use crate::guest::Va;
@@ -339,8 +340,8 @@ const fn init_step(now: Option<Entered>, wanted: Apartment) -> InitStep {
 /// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND (サーバを載せていれば 0) にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
-fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
-    uninitialize(ctx)
+pub(in crate::win) fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, requests: Requests<'_, '_>, (): ()) -> Result<Reply, End> {
+    uninitialize(ctx, requests)
 }
 
 /// COM の初期化の回数を一つ減らす (CoUninitialize・OleUninitialize・RoUninitialize)。
@@ -352,8 +353,8 @@ fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<Reply, End>)]
-pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, Requests) -> Result<Reply, End>)]
+fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) -> Result<Reply, End> {
     let thread = ctx.thread();
     match ctx.dll().co_init.entered.get(&thread).copied().map(release_step) {
         None => Ok(Reply::Return(0)),
@@ -363,7 +364,7 @@ pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply
             let alone = last && ctx.dll().wmi.is_empty();
             ctx.parts().1.deeds.unload_servers(alone);
             if last {
-                needs::apartments_ended(ctx);
+                requests.apartments_ended(ctx)?;
             }
             let present = needs::automation_present(ctx);
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
@@ -441,7 +442,7 @@ fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Res
 /// - 後: OLE の回数を一つ減らし、COM の回数を CoUninitialize と同じく減らす (最後の一回は ERROR_MOD_NOT_FOUND)。どちらも初期化していないスレッドは何もしない @test(sake::guests oleinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — OLE の回数を減らした後で止まる
-fn ole_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
+fn ole_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, requests: Requests<'_, '_>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
     let ole = ctx.dll().co_init.ole.get(&thread).copied().unwrap_or(0);
     let co = ctx.dll().co_init.count(thread);
@@ -449,7 +450,7 @@ fn ole_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> 
         OleRelease::Nothing => Ok(Reply::Return(0)),
         OleRelease::Release => {
             ctx.dll_mut().co_init.ole.insert(thread, ole.saturating_sub(1));
-            uninitialize(ctx)
+            uninitialize(ctx, requests)
         }
     }
 }
