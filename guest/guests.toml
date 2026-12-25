@@ -10197,6 +10197,11 @@ about = "ゲストのメモリのテンプレートから開く DialogBoxIndirec
 golden = true
 
 [[guest]]
+name = "dlgmodeless"
+about = "モードレスのダイアログ (CreateDialogParamA、隠れたテンプレート) のメッセージの順と作った後の状態を問うゲスト (`guest/dlgmodeless.c`)。"
+golden = true
+
+[[guest]]
 name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
