@@ -12,6 +12,7 @@ description = "音と動画の葉の DLL"
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-media-core.workspace = true
 sake-gdi32.workspace = true
 sake-cpu.workspace = true
 sake-float.workspace = true
