@@ -14,4 +14,6 @@ pub mod layout;
 #[cfg(kani)]
 mod proofs;
 pub mod resource;
+pub mod states;
 pub mod unit;
+pub mod view;

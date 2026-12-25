@@ -114,6 +114,12 @@ pub enum Call {
     Usage,
     /// times。
     Times,
+    /// kill。
+    Kill,
+    /// tkill。
+    ThreadKill,
+    /// tgkill。
+    ThreadGroupKill,
     /// setuid (16 ビット)。
     SetUser16,
     /// setgid (16 ビット)。
@@ -200,8 +206,47 @@ pub enum Outcome {
     Spawn(Spawn),
     /// 子の終わりを受け取る。
     Await(Await),
+    /// プロセスへシグナルを送る。
+    Send(Sending),
     /// 他のプロセスが進んでから、同じ呼び出しを続ける。
     Block(Waits),
+}
+
+/// シグナルを送る頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sending {
+    /// 宛先のプロセス。
+    pub target: u32,
+    /// 宛先のスレッドの属するはずのプロセス (tgkill)。
+    pub group: Option<u32>,
+    /// シグナルの番号 (まだ確かめていない)。0 は、宛先があるかだけを調べる。
+    pub signal: u32,
+    /// スレッドを指して送るか (tkill・tgkill)。
+    pub directed: bool,
+}
+
+/// kill(2)。
+///
+/// # 契約
+/// - 拒む: プロセスの組を指す番号 (0 と負) は扱わない使い方
+/// - 後: 宛先は `target` @test(signals_are_sent_like_linux)
+const fn kill(target: u32, signal: u32) -> Result<Outcome, Failure> {
+    if target.cast_signed() <= 0 {
+        return Err(Failure::Unsupported(Case::ProcessGroup));
+    }
+    Ok(Outcome::Send(Sending { target, group: None, signal, directed: false }))
+}
+
+/// tkill(2) と tgkill(2)。`group` は tgkill のスレッドの組。
+///
+/// # 契約
+/// - 拒む: 0 以下の番号は EINVAL
+/// - 後: 宛先のスレッドは `target` @test(signals_are_sent_like_linux)
+fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, Failure> {
+    if target.cast_signed() <= 0 || group.is_some_and(|group| group.cast_signed() <= 0) {
+        return Err(Errno::Invalid.into());
+    }
+    Ok(Outcome::Send(Sending { target, group, signal, directed: true }))
 }
 
 /// 作るプロセスのメモリと、作る間の親。
@@ -515,6 +560,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SignalPending => self.signal_pending(first, second),
             Call::Usage => self.usage(first32, second),
             Call::Times => self.times(first),
+            Call::Kill => return kill(first32, second32),
+            Call::ThreadKill => return thread_kill(None, first32, second32),
+            Call::ThreadGroupKill => return thread_kill(Some(first32), second32, third32),
             Call::SetUser16 => self.thread.set_user(widen(first32)).map_err(Failure::from),
             Call::SetGroup16 => self.thread.set_group(widen(first32)).map_err(Failure::from),
             Call::SetUser => self.thread.set_user(first32).map_err(Failure::from),

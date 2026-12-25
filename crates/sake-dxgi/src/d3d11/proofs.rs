@@ -9,8 +9,6 @@ use super::raster::{scissor, viewport};
 use sake_d3d11_core::resource::Usage;
 use super::surface::mapping;
 use super::shrink::step;
-use super::states::{comparison, factor, filter};
-use super::view::{Dimension, Role, part};
 use super::{copy, query};
 
 /// 箱の寸法は、辺の順が正しいときだけあり、角に足すと反対の角になる。
@@ -80,48 +78,6 @@ fn d3d11_map_kinds() {
         _ => false,
     };
     assert_eq!(allowed(usage, cpu, kind), expected);
-}
-
-/// 番号の次元は次元の番号の逆。
-#[kani::proof]
-#[kani::unwind(12)]
-fn d3d11_view_dimensions() {
-    let (role, number, dimension): (Role, u32, Dimension) = kani::any();
-    if let Some(found) = role.dimension(number) {
-        assert_eq!(role.number(found), Some(number));
-    }
-    if let Some(number) = role.number(dimension) {
-        assert_eq!(role.dimension(number), Some(dimension));
-    }
-}
-
-/// 範囲は空でなく、全体に収まる。残り全ては終わりが全体の終わり。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_view_ranges() {
-    let (all, first, count): (u32, u32, u32) = kani::any();
-    let end = u64::from(first) + u64::from(count);
-    match part(all, first, count) {
-        Some((from, many)) => {
-            assert!(from == first && many != 0);
-            assert!(if count == u32::MAX { u64::from(from) + u64::from(many) == u64::from(all) } else { many == count && end <= u64::from(all) });
-        }
-        None => assert!(count == 0 || first >= all || end > u64::from(all)),
-    }
-}
-
-/// 状態の番号の範囲: D3D11_BLEND・D3D11_COMPARISON_FUNC・D3D11_FILTER の名前のある番号だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d11_state_enums() {
-    let value: u32 = kani::any();
-    let color = matches!(value, 3 | 4 | 9 | 10 | 16 | 17);
-    assert_eq!(factor(value, false), value >= 1 && value <= 19 && value != 12 && value != 13);
-    assert_eq!(factor(value, true), factor(value, false) && !color);
-    assert_eq!(comparison(value), value.wrapping_sub(1) < 8);
-    // 下から拡大縮小の段・拡大・縮小の三つの線の旗 (1・4・0x10)、非等方は 0x55、二つの桁が比べ方と減らし方。
-    let (sampling, reduction) = (value & 0x7F, value >> 7);
-    assert_eq!(filter(value), reduction < 4 && (sampling & !0x15 == 0 || sampling == 0x55));
 }
 
 /// 問い合わせの大きさは、あれば GetData の 4 の倍数の大きさ。

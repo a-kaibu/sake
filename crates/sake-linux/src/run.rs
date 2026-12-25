@@ -16,15 +16,15 @@ use sake_process::space::Spaces;
 use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
-use crate::calls::{self, smallest_stack, Interruption, Await, Loaded, Request, Service, Sharing, Spawn};
+use crate::calls::{self, smallest_stack, Interruption, Await, Loaded, Request, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
-use crate::end::{End, Signal, Unsupported, state};
+use crate::end::{Case, Default as Initial, End, Signal, Unsupported, state};
 use crate::input::{Input, Span};
 use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Layout, ProcessMemory, Waits};
 use crate::errno::Errno;
-use crate::signals::{Cause, Change, Due, Sent, Signals, number};
+use crate::signals::{Cause, Change, Due, Queue, Sent, Signals};
 use crate::stack::{self, Contents, Room};
 use crate::thread::Thread;
 use crate::usage::Usage;
@@ -99,6 +99,16 @@ enum Entry<C> {
     Ended { parent: u32, end: End, usage: Usage },
 }
 
+impl<C> Entry<C> {
+    /// 終わっていないプロセスのシグナルの設定。
+    const fn signals(&mut self) -> Option<&mut Signals> {
+        match self {
+            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some(&mut task.signals),
+            Entry::Ended { .. } => None,
+        }
+    }
+}
+
 /// 一回の実行権で進めた結果。
 enum Step {
     /// 続けられる。
@@ -111,6 +121,36 @@ enum Step {
     Block(Pending),
     /// プロセスが終わった。
     Over(End),
+}
+
+/// シグナルを送れない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Refused {
+    /// 呼び出しの扱わない使い方。
+    Call(Case),
+    /// 止めるシグナル。
+    Signal(Signal),
+}
+
+/// 宛先の設定 `signals` に、シグナルを残す。`suspended` は、宛先が子を待って止まっているか。
+///
+/// # 契約
+/// - 拒む: 止める既定の動作と、止まっている宛先を終わらせるシグナルは扱わない使い方
+/// - 後: 答えは 0。スレッドを指した実時間シグナルが一杯なら EAGAIN @test(signals_are_sent_like_linux)
+/// - 変える: signals
+#[flux_rs::spec(fn(&mut Signals, bool, Signal, Cause, Queue) -> Result<u64, Refused>)]
+fn post(signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
+    let by_default = signals.defaults(signal);
+    if by_default && signal.default_action() == Initial::Stops {
+        return Err(Refused::Signal(signal));
+    }
+    if by_default && suspended && signal.default_action() == Initial::Ends {
+        return Err(Refused::Call(Case::KillWaiter));
+    }
+    Ok(match signals.post(signal, cause, queue) {
+        Sent::Full if queue == Queue::Thread => failure(Errno::Again),
+        Sent::Full | Sent::Ends | Sent::Passed => 0,
+    })
 }
 
 /// 途中で待っているシステムコール。
@@ -139,6 +179,8 @@ struct Processes<M: Machine> {
     used: u64,
     /// 始めのプロセスの番号。
     first: u32,
+    /// 始めのプロセスの親 (実行の外)。
+    outer: u32,
     /// 次に写すプロセスの番号。
     next: u32,
     /// 始めのプロセスの終わり方。
@@ -182,7 +224,7 @@ fn load<H: Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I,
     let first = contents.identity.process;
     let task = Task { placed, own: Thread::new(contents.path, contents.identity), signals: Signals::default(), lease: Lease::Own };
     let tasks = BTreeMap::from([(first, Entry::Ready(task))]);
-    Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, next: first.saturating_add(1), ended: None, steps: 0 })
+    Ok(Processes { spaces, machine, tasks, running: first, used: 0, first, outer: contents.identity.parent, next: first.saturating_add(1), ended: None, steps: 0 })
 }
 
 /// 新しいアドレス空間に `image` と最初のスタックを置き、入口から始まる実行待ちのスレッドを作る。
@@ -249,6 +291,7 @@ impl<M: Machine> Processes<M> {
         while let Some(due) = task.signals.due() {
             match due {
                 Due::Ends(signal) => return Ok(Step::Over(End::Signaled(signal))),
+                Due::Stops(signal) => return Ok(Step::Over(End::Unsupported(Unsupported::Stop(signal)))),
                 Due::Catch(signal, cause) => {
                     if let Some(end) = self.signalled(task, signal, Some(cause))? {
                         return Ok(Step::Over(end));
@@ -274,7 +317,7 @@ impl<M: Machine> Processes<M> {
                     return self.resume(task);
                 }
                 M::faulted(&mut task.placed.cpu, &mut memory, at, access)?;
-                self.failed(task, Signal::Segmentation)
+                self.failed(task, Signal::SEGMENTATION)
             }
             Stop::Failed(signal) => self.failed(task, signal),
         }
@@ -306,11 +349,11 @@ impl<M: Machine> Processes<M> {
                     return Ok(None);
                 }
                 Delivered::Overflowed => {
-                    if signal == Signal::Segmentation {
+                    if signal == Signal::SEGMENTATION {
                         task.signals.surrender(signal);
                     }
                     // (カーネルが送る SIGSEGV は SI_KERNEL)
-                    (signal, cause) = (Signal::Segmentation, Some(Cause::Fault { code: 0x80, address: 0 }));
+                    (signal, cause) = (Signal::SEGMENTATION, Some(Cause::Fault { code: 0x80, address: 0 }));
                 }
                 Delivered::Refused => return Err(End::Unsupported(Unsupported::Handler { pc: M::pc(&task.placed.cpu), signal })),
             }
@@ -352,8 +395,8 @@ impl<M: Machine> Processes<M> {
                 self.resume(task)
             }
             Resumed::Broken => {
-                task.signals.surrender(Signal::Segmentation);
-                Ok(Step::Over(End::Signaled(Signal::Segmentation)))
+                task.signals.surrender(Signal::SEGMENTATION);
+                Ok(Step::Over(End::Signaled(Signal::SEGMENTATION)))
             }
         }
     }
@@ -403,6 +446,11 @@ impl<M: Machine> Processes<M> {
                     },
                 };
             }
+            calls::Outcome::Send(sending) => match self.send(task, sending) {
+                Ok(value) => return self.answer(task, value),
+                Err(Refused::Call(case)) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+                Err(Refused::Signal(signal)) => End::Unsupported(Unsupported::Stop(signal)),
+            },
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting() else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
@@ -411,6 +459,34 @@ impl<M: Machine> Processes<M> {
             }
         };
         Ok(Step::Over(end))
+    }
+
+    /// `task` の頼んだシグナルを送り、戻す答えを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 実行の外のプロセス (番号 1 と始めの親)、止める既定の動作、子を待って止まっている親を終わらせるシグナルは扱わない使い方
+    /// - 後: 居ないプロセスは ESRCH、次に知らないシグナルは EINVAL。終わって受け取られていないプロセスへは何もせずに 0。tgkill の実時間シグナルが一杯なら EAGAIN。他は宛先に残して 0 @test(signals_are_sent_like_linux)
+    /// - 変える: self, task
+    fn send(&mut self, task: &mut Task<M::Cpu>, sending: Sending) -> Result<u64, Refused> {
+        let sender = task.own.identity();
+        let Sending { target, group, signal, directed } = sending;
+        let outside = target == 1 || (!self.tasks.contains_key(&target) && target != sender.process && self.outer == target);
+        if outside {
+            return Err(Refused::Call(Case::OtherProcess));
+        }
+        let entry = self.tasks.get_mut(&target);
+        if (entry.is_none() && target != sender.process) || group.is_some_and(|group| group != target) {
+            return Ok(failure(Errno::NoProcess));
+        }
+        if signal == 0 {
+            return Ok(0);
+        }
+        let Some(signal) = Signal::numbered(signal) else { return Ok(failure(Errno::Invalid)) };
+        let suspended = matches!(entry, Some(Entry::Suspended(_)));
+        let cause = if directed { Cause::Directed { process: sender.process, user: sender.user } } else { Cause::Sent { process: sender.process, user: sender.user } };
+        let queue = if directed { Queue::Thread } else { Queue::Process };
+        let Some(entry) = entry else { return post(&mut task.signals, false, signal, cause, queue) };
+        entry.signals().map_or(Ok(0), |signals| post(signals, suspended, signal, cause, queue))
     }
 
     /// システムコールの答えを戻して、実行待ちにする。
@@ -584,13 +660,13 @@ impl<M: Machine> Processes<M> {
         let kept = match self.tasks.get_mut(&parent) {
             Some(Entry::Ready(other) | Entry::Waiting(other, _) | Entry::Blocked(other, _) | Entry::Suspended(other)) => {
                 let (code, value) = match &end {
-                    End::Signaled(signal) => (CHILD_KILLED, u32::from(number(*signal))),
+                    End::Signaled(signal) => (CHILD_KILLED, u32::from(signal.number())),
                     End::Exited(_) | End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => (CHILD_EXITED, status(&end)? >> 8),
                 };
                 let ticks = low32(task.own.account.own.ticks());
                 // (SIGCHLD の既定は無視なので、送って終わることは無い)
-                match other.signals.send(Signal::Child, Cause::Child { code, process: pid, user: identity.user, status: value, ticks }) {
-                    Sent::Ends | Sent::Passed => {}
+                match other.signals.send(Signal::CHILD, Cause::Child { code, process: pid, user: identity.user, status: value, ticks }, Queue::Process) {
+                    Sent::Ends | Sent::Passed | Sent::Full => {}
                 }
                 other.signals.keeps_children()
             }
@@ -771,7 +847,7 @@ impl<M: Machine> Processes<M> {
 fn status(end: &End) -> Result<u32, End> {
     match end {
         End::Exited(code) => Ok(u32::from(*code) << 8),
-        End::Signaled(signal) => Ok(number(*signal).into()),
+        End::Signaled(signal) => Ok(signal.number().into()),
         End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => Err(state("プロセスの終わりでない終わり方")),
     }
 }

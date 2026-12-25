@@ -53,10 +53,10 @@ fn signal(trap: Trap, pc: u64) -> Result<Signal, End> {
     match trap {
         Trap::Undefined(word) => {
             let (mask, wanted) = IDENTIFICATION;
-            if word & mask == wanted { Err(End::Unsupported(Unsupported::Instruction { pc, bytes: word.to_le_bytes().to_vec() })) } else { Ok(Signal::IllegalInstruction) }
+            if word & mask == wanted { Err(End::Unsupported(Unsupported::Instruction { pc, bytes: word.to_le_bytes().to_vec() })) } else { Ok(Signal::ILLEGAL_INSTRUCTION) }
         }
-        Trap::Breakpoint(_) => Ok(Signal::Trap),
-        Trap::PcAlignment | Trap::StackAlignment | Trap::DataAlignment(_) => Ok(Signal::Bus),
+        Trap::Breakpoint(_) => Ok(Signal::TRAP),
+        Trap::PcAlignment | Trap::StackAlignment | Trap::DataAlignment(_) => Ok(Signal::BUS),
     }
 }
 
