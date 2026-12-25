@@ -389,11 +389,6 @@ pub(crate) fn uses<M: Target>(block: &Block<M>, step: &Step<M>) -> Vec<Value> {
     used
 }
 
-/// 欄 `input` の値が入口の値そのものでないか。
-fn changed_input<M: Target>(block: &Block<M>, input: M::Input, value: Value) -> bool {
-    block.node(value) != Some(Node::Input(input))
-}
-
 /// 命令 `step` の後の状態のうち、ブロックの入口から変わった欄 (フラグと次の番地の他) とその値。
 ///
 /// # 契約
@@ -401,7 +396,7 @@ fn changed_input<M: Target>(block: &Block<M>, input: M::Input, value: Value) -> 
 pub(crate) fn changes<M: Target>(block: &Block<M>, step: &Step<M>) -> Vec<(M::Input, Value)> {
     let mut changed = Vec::new();
     for (input, value) in M::outs(step.after()) {
-        if changed_input(block, input, value) {
+        if block.node(value) != Some(Node::Input(input)) {
             changed.push((input, value));
         }
     }

@@ -16,7 +16,7 @@ use wasm_encoder::{BlockType, Instruction};
 
 use super::places::{CODE, LAZY_OP, Room, STATUS, lazy, next};
 use super::writer::{Count, Writer};
-use super::{Sketch, Target, abi, changed_input, changes};
+use super::{Sketch, Target, abi, changes};
 use crate::abi::Code;
 use crate::body::Body;
 use crate::emit::at;
@@ -37,33 +37,27 @@ impl<M: Target> Shared<M> {
     /// # 契約
     /// - 後: ブロック `blocks` のどれかの命令の後で変わる欄の全てと、フラグを書くか @test(x64_runs_match_the_reference_at_every_budget)
     fn of(blocks: &[Block<M>]) -> Shared<M> {
-        // 命令の状態を一度ずつ調べ、変わる欄の番号を覚える。入口の欄ごとに全ての状態を調べ直さない。
-        let mut slots: Vec<u32> = Vec::new();
-        let mut flags = false;
-        for block in blocks {
-            for step in &block.steps {
-                if !flags {
-                    flags = flags_write(block, step) != FlagsWrite::Unchanged;
-                }
-                for (input, value) in M::outs(step.after()) {
-                    if changed_input(block, input, value) {
-                        let slot = M::slot(input);
-                        if !slots.contains(&slot) {
-                            slots.push(slot);
-                        }
-                    }
-                }
-            }
-        }
-        // 入口の欄の順と、同じ欄の番号を持つ場合の扱いは従来どおり。
-        let mut changed = Vec::new();
-        for input in M::Input::all() {
-            if slots.contains(&M::slot(input)) {
-                changed.push(input);
-            }
-        }
+        let slots = changed_slots(blocks);
+        let changed = M::Input::all().filter(|input| slots.contains(&M::slot(*input))).collect();
+        let flags = blocks.iter().any(|block| block.steps.iter().any(|step| flags_write(block, step) != FlagsWrite::Unchanged));
         Shared { changed, flags }
     }
+}
+
+/// 命令の状態を一度ずつ調べ、変わる欄の番号を集める。
+fn changed_slots<M: Target>(blocks: &[Block<M>]) -> Vec<u32> {
+    let mut slots = Vec::new();
+    for block in blocks {
+        for step in &block.steps {
+            for (input, _) in changes(block, step) {
+                let slot = M::slot(input);
+                if !slots.contains(&slot) {
+                    slots.push(slot);
+                }
+            }
+        }
+    }
+    slots
 }
 
 /// 先頭のアドレスの順に並んだブロック `blocks` を一つの関数にした module。`ways` はブロックごとの終わりの行き先。
