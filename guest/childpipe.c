@@ -103,6 +103,8 @@ static void child(const char *arguments) {
     arguments = word(arguments, &handle);
     word(arguments, &other);
     if (mode == 0) {
+        /* 起こした直後の最後のエラーは決まっていない (Windows 実機は 0xBB が残る)。 */
+        SetLastError(0);
         code |= WriteFile((HANDLE)handle, "ok", 2, &done, NULL) ? 1u : 0u;
         code |= (GetLastError() & 0xFFFu) << 8;
         SetLastError(0);
