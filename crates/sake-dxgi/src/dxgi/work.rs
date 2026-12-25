@@ -17,7 +17,9 @@ use sake::win::state;
 
 use super::cases::DxgiCase;
 use super::needs::{self, Named};
-use super::object::{Face, Id, Kind, face, put, put_words};
+use super::object::{Kind, face, put, put_words};
+use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::lives::Id;
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
 use crate::d3d11::Kind as Child;
 use crate::d3d11::create::{code, settle};

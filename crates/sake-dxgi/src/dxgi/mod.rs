@@ -4,6 +4,7 @@
 //! Direct3D 11 の資源を持つ。どちらの DLL のオブジェクトも一つの表 ([`object`]) に置き、`win/d3d11/` の処理の関数もこの状態を使う。
 
 use sake_user32::desk::Desk;
+use sake_d3d11_core::lives::Objects;
 use sake_save::Save;
 
 mod adapter;
@@ -26,7 +27,7 @@ pub mod vtables;
 pub struct Dxgi {
     /// オブジェクトと、ゲストに見せたポインタの表。
     #[save(1)]
-    objects: object::Objects,
+    objects: Objects<object::Kind>,
     /// 消えたオブジェクトに付いていた、まだ手放していないゲストのオブジェクト。
     #[save(2)]
     farewells: Vec<u32>,

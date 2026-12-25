@@ -1,52 +1,10 @@
-//! DXGI のオブジェクトの面・参照と、画面へ出す鎖の説明の検査。呼び出しとメモリの転送は除く。
+//! 画面へ出す鎖の説明と、画面の設定の一覧の検査。呼び出しとメモリの転送は除く。
 
-use super::iid::Iid;
 use super::modes::{Listing, listing};
-use super::object::{Face, Lowered, Shape, lower};
-use super::private::{Fetch, fetch};
 use super::swap::spec::check;
 use super::swap::{Flaw, order};
 use sake_raster::shown::Order;
 use crate::dxgi::cases::DxgiCase;
-
-/// どの形も IUnknown に答え、主な面は照会できる。DXGI の形の IUnknown は主な面で、他は別の面。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dxgi_every_object_is_an_unknown() {
-    let shape: Shape = kani::any();
-    let dxgi = matches!(shape, Shape::Factory | Shape::Factory1 | Shape::Adapter | Shape::Output | Shape::SwapChain);
-    assert_eq!(shape.answer(Iid::Unknown), Some(if dxgi { Face::Main } else { Face::Unknown }));
-    // 装置の子は、どれも主な面で ID3D11DeviceChild に答える。
-    assert_eq!(shape.answer(Iid::DeviceChild) == Some(Face::Main), !dxgi && shape != Shape::Device);
-    // 別の IUnknown の面に答えるのは IUnknown だけ。
-    let iid: Iid = kani::any();
-    assert!(shape.answer(iid) != Some(Face::Unknown) || iid == Iid::Unknown);
-}
-
-/// 残る数は一つ減り、内の参照があるうちは消えない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dxgi_released_references() {
-    let (refs, holds): (u32, u32) = kani::any();
-    match lower(refs, holds) {
-        Lowered::Left(left) => assert!(left != 0 && refs - left == 1),
-        Lowered::Hidden => assert!(refs <= 1 && holds != 0),
-        Lowered::Gone => assert!(refs <= 1 && holds == 0),
-    }
-}
-
-/// 写すのは、置き場があって足りるときだけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dxgi_private_data_fits() {
-    let (stored, room): (Option<usize>, Option<usize>) = kani::any();
-    match (fetch(stored, room), stored, room) {
-        (Fetch::Copy, Some(stored), Some(room)) => assert!(stored <= room),
-        (Fetch::Short, Some(stored), Some(room)) => assert!(stored > room),
-        (Fetch::Size, Some(_), None) | (Fetch::Missing, None, _) => {}
-        _ => unreachable!(),
-    }
-}
 
 /// 画面へ出せる 8 ビットずつの四つの形だけが並びを持つ。
 #[kani::proof]

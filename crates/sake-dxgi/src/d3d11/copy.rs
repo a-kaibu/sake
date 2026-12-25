@@ -17,7 +17,7 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake::win::state;
 
 /// ゲストの `memory` から、行の歩幅 `row`・面の歩幅 `slice` で寸法 `size` の画素を、詰めた行の並びに読む。
