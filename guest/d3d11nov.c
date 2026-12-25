@@ -1,3 +1,6 @@
+/*
+ * D3D11_MAP_WRITE_NO_OVERWRITE の DYNAMIC の資源: バッファだけが写せて、テクスチャは写せない。
+ */
 #include "d3d11.h"
 
 typedef DWORD(WINAPI *CREATE11)(void *device, const DWORD *desc, const INITIAL *data, void **out);
@@ -20,7 +23,8 @@ void entry(void) {
         put_value("make", answer);
         answer = SLOT(MAP11, context, 14)(context, made, 0, 5, 0, got);
         put_value("five", answer);
-        put_words(got, 4);
+        put_value("data", got[0] != 0);
+        put_words(got + 1, 3);
         done();
     }
     ExitProcess(42);
