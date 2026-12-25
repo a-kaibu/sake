@@ -226,7 +226,7 @@ pub(crate) struct Service<'a, R, H, I, S> {
     /// 実行ファイルの種類。
     pub abi: Abi,
     /// ゲストのメモリ。
-    pub memory: &'a mut ProcessMemory<R>,
+    pub memory: ProcessMemory<'a, R>,
     /// ホスト。
     pub host: &'a mut H,
     /// 標準入力。

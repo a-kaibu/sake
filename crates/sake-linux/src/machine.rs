@@ -3,6 +3,7 @@
 //! システムコールの番号と引数をどのレジスタで受けるか、CPU の例外がどのシグナルになるかは CPU ごとに違う。[`crate::run`] は
 //! [`Machine`] だけを見る。
 
+use kome::ThreadId;
 use sake_core::host::Clock;
 use sake_guestmem::region::Region;
 
@@ -70,7 +71,7 @@ pub trait Machine {
     /// 次に実行する命令の番地。
     fn pc(&self) -> u64;
 
-    /// `left` 個までの命令を実行し、止まった理由と実行した数を返す。
+    /// スレッド `thread` で `left` 個までの命令を実行し、止まった理由と実行した数を返す。
     ///
     /// # 契約
     /// - 拒む: 実行器かメモリの経路の障害、kome の失敗、扱わない命令なら `End`
@@ -79,8 +80,8 @@ pub trait Machine {
     /// - 失敗: 変えうる host, memory, self — 実行した後で止まる
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<Self::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<Self::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End>;
+    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<Self::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<'_, Self::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End>;
 
     /// この CPU だけにあるシステムコールなら行う。
     ///
@@ -92,7 +93,7 @@ pub trait Machine {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<Self::Region>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(&mut self, memory: &mut ProcessMemory<Self::Region>, request: &Request) -> Result<Option<u64>, Failure>;
+    fn own_call(&mut self, memory: &mut ProcessMemory<'_, Self::Region>, request: &Request) -> Result<Option<u64>, Failure>;
 
     /// システムコールの答えを戻す。
     ///

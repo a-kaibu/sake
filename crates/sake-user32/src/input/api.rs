@@ -40,7 +40,7 @@ pub(crate) const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
 pub(crate) const WM_SHOWWINDOW: u32 = 0x0018;
 pub(crate) const WM_NCPAINT: u32 = 0x0085;
-pub(super) const WM_ERASEBKGND: u32 = 0x0014;
+pub(crate) const WM_ERASEBKGND: u32 = 0x0014;
 /// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
 pub(crate) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
@@ -133,6 +133,10 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     if !crate::family::listed(window.family) {
         return Err(unsupported(API, User32Case::PlacedChild));
     }
+    if let Some(reply) = crate::iconic::show(ctx, API, hwnd, command.0)? {
+        return Ok(reply);
+    }
+    let window = own_window(ctx, API, hwnd.0)?;
     let framed = window.window != window.client();
     let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && window.menu.is_none();
     if again && !window.visible() && ctx.dll().desktop.activation.active() == Some(hwnd) {

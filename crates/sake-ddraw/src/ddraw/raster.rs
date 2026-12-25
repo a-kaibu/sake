@@ -6,7 +6,7 @@
 use sake_num::Clamped;
 use sake_raster::division::{ceil_div, floor_div};
 
-use super::plane::{Format, Plane};
+use sake_raster::surface::plane::{Format, Plane};
 use sake_raster::pixels::{Masks, Widen};
 use super::desc::{Layout, Tlvertex};
 

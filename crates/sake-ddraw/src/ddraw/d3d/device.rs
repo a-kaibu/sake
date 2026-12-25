@@ -13,7 +13,7 @@ use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, a
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use super::super::plane::Plane;
+use sake_raster::surface::plane::{Plane, Rect};
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 
@@ -475,7 +475,7 @@ pub(in crate::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, sr
     let (Some(right), Some(bottom)) = (x.checked_add(width), y.checked_add(height)) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     };
-    let to = super::super::plane::Rect { left: x, top: y, right, bottom };
+    let to = Rect { left: x, top: y, right, bottom };
     if !dst_plane.contains(to) {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }

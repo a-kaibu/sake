@@ -427,6 +427,9 @@ fn small_answers_fit_in_words() {
     program.expect_same(Word::Ax, window);
     program.call_on("USER", "ISICONIC", window);
     program.expect(Word::Ax, 0);
+    // 最小化していないウィンドウには何もせず TRUE。
+    program.call_on("USER", "OPENICON", window);
+    program.expect(Word::Ax, 1);
     program.call("USER", "GETTICKCOUNT");
     program.expect(Word::Dx, 0);
     // 実体 0 と番号は、システムのアイコン (IDI_APPLICATION)。

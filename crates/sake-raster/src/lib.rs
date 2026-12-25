@@ -14,3 +14,4 @@ pub mod grid;
 pub mod pixels;
 pub mod shading;
 pub mod single;
+pub mod surface;

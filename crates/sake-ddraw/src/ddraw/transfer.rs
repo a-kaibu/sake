@@ -5,10 +5,10 @@ use kome::ProcessId;
 
 use super::api::*;
 use super::between::{self, Fold, Refusal, Shape, Side, Way};
-use super::blit::{self, Means, Mirror, Source, Transfer, Within};
-use super::plane::{Format, Plane, Rect};
+use sake_raster::surface::blit::{self, Means, Mirror, Source, Transfer, Within};
+use sake_raster::surface::plane::{Format, Plane, Rect};
 use super::desc::{BltFx, Layout};
-use super::tint::Key;
+use sake_raster::surface::tint::Key;
 use super::surface::{DDERR_INVALIDOBJECT, E_FAIL, pixels_of};
 use super::{Clipper, DDSCAPS_PRIMARYSURFACE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Kind, Surface};
 use sake::end::End;
