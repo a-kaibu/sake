@@ -9,7 +9,7 @@
 //! 走っている間、状態の記憶の [`abi::NEXT`] は領域の入口の番地のままである。ホストはそこから領域の全ての命令の範囲を引くので、
 //! 領域のどのブロックの書き換えも見つかる。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Block, Step, Value};

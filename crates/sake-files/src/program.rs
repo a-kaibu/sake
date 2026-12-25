@@ -94,6 +94,22 @@ impl<S: Store> Files<S> {
         self.run(program)
     }
 
+    /// 始めから在るファイルを、権限を確かめずに置く。途中に無いディレクトリは、誰でもたどれるものを作る。持ち主はファイルもディレクトリも `owner`。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`、内容を置けなければその理由
+    /// - 後: `path` は `contents` の内容の、権限 `mode` のファイル @test(sake-linux disk::tests::the_users_are_named)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 名前を作った後で断る
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+    pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
+        let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
+        let content = planted.node.get();
+        self.store.create(content).map_err(stored)?;
+        self.store.write(content, 0, contents).map_err(stored)
+    }
+
     /// プロセスを見せる `/proc` を置き、今のプロセスを見せる。知らない名前は無いと答えずに止める。
     ///
     /// # 契約

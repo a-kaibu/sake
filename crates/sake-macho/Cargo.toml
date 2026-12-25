@@ -9,6 +9,7 @@ description = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: フ�
 
 # 依存は architecture.toml の表 (篩型の注釈の flux-rs と、頁の大きさの sake-guestmem) だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-guestmem.workspace = true
 

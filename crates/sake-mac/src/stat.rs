@@ -92,6 +92,14 @@ pub(crate) fn input(waiting: u64, times: Times, (user, group): (u32, u32)) -> Op
     Fields { device: 0, mode: PIPE_MODE, links: 0, number: 0, user, group, times, size: waiting, blocks: waiting.div_ceil(block), block: PIPE }.bytes()
 }
 
+/// 標準出力と標準エラー出力 (別のプロセスが読むパイプ) の `struct stat`。
+///
+/// # 契約
+/// - 後: XNU の並び @test(sake-mac::calls calls::standard_output_answers_as_on_macos)
+pub(crate) fn output(times: Times, owner: (u32, u32)) -> Option<Vec<u8>> {
+    input(0, times, owner)
+}
+
 /// `utimes` の二つの `struct timeval` (読んだ時刻、変えた時刻)。
 ///
 /// # 契約

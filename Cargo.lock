@@ -646,6 +646,7 @@ dependencies = [
  "proptest",
  "sake-harness",
  "sake-isa",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -764,6 +765,7 @@ dependencies = [
  "sake-harness",
  "sake-isa",
  "sake-num",
+ "sake-ordered",
  "sake-save",
 ]
 
@@ -1134,6 +1136,7 @@ dependencies = [
  "proptest",
  "sake-mem",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-shader",
  "stacker",
@@ -1254,6 +1257,7 @@ dependencies = [
  "sake-jit",
  "sake-linux-core",
  "sake-mem",
+ "sake-ordered",
  "sake-process",
  "sake-runner",
  "sake-ssa",
@@ -1268,6 +1272,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -1285,6 +1290,7 @@ dependencies = [
  "sake-jit",
  "sake-macho",
  "sake-mem",
+ "sake-ordered",
  "sake-process",
  "sake-ssa",
  "sake-testkit",
@@ -1301,6 +1307,7 @@ dependencies = [
  "object 0.37.3",
  "proptest",
  "sake-guestmem",
+ "sake-ordered",
  "sake-testkit",
 ]
 
@@ -1315,8 +1322,20 @@ dependencies = [
  "sake-cpu",
  "sake-float",
  "sake-gdi32",
+ "sake-media-core",
  "sake-save",
  "sake-xaudio2-core",
+]
+
+[[package]]
+name = "sake-media-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
+ "proptest",
+ "sake-cpu",
+ "sake-float",
 ]
 
 [[package]]
@@ -1330,6 +1349,7 @@ dependencies = [
  "sake-guestmem",
  "sake-isa",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-x64",
 ]
@@ -1341,6 +1361,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -1592,6 +1613,7 @@ dependencies = [
  "sake",
  "sake-net-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-save",
  "sake-shell32-core",
  "sake-testkit",
@@ -1607,6 +1629,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-mem",
+ "sake-ordered",
  "sake-save",
 ]
 
@@ -1659,6 +1682,7 @@ dependencies = [
  "sake-harness",
  "sake-isa",
  "sake-num",
+ "sake-ordered",
  "sake-testkit",
  "sake-x64",
 ]
@@ -1771,6 +1795,7 @@ dependencies = [
  "sake-isa",
  "sake-meter",
  "sake-num",
+ "sake-ordered",
  "sake-ssa",
  "sake-wasmi",
  "sake-x64",

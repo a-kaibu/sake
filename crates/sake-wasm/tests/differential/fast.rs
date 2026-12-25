@@ -9,7 +9,7 @@
 //! - 書き込みで外れたら、書ける頁なら両方の側を載せる。
 //! - 翻訳したコードの頁 ([`Backing::protect_code`]) は、どの別名からも書き込みの側を載せない。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use proptest::prelude::*;
 use sake_cpu::exec::{Bus, MemFault, run};

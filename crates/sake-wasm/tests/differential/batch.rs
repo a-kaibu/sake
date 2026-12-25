@@ -24,7 +24,7 @@ const BLOCKS: [&[u8]; 3] = [
 #[test]
 fn a_batch_exports_each_block_under_its_own_name() {
     assert_eq!(export_name(0), "run");
-    let names: std::collections::BTreeSet<String> = (0..1000).map(export_name).collect();
+    let names: sake_ordered::BTreeSet<String> = (0..1000).map(export_name).collect();
     assert_eq!(names.len(), 1000);
 }
 
