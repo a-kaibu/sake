@@ -707,11 +707,23 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-comctl32-core",
  "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-comctl32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -867,12 +879,22 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-dwrite-core",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shape",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-dwrite-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-tablegen",
 ]
 
 [[package]]

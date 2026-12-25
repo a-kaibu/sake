@@ -522,9 +522,20 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-comctl32-core]
+about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["flux-rs", "kome", "sake", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []

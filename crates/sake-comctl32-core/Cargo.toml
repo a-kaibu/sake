@@ -1,0 +1,25 @@
+[package]
+name = "sake-comctl32-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "comctl32 の、ゲストにも実行にも触れない計算"
+
+# 依存は architecture.toml の表だけ。sake を引かないので、実行の文脈 (Ctx) もゲストのメモリも名指せない。
+[dependencies]
+flux-rs.workspace = true
+sake-num.workspace = true
+sake-raster.workspace = true
+sake-save.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

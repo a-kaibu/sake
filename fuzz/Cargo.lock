@@ -334,11 +334,22 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-comctl32-core",
  "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-comctl32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
