@@ -1,7 +1,7 @@
 //! 写すだけの値を、写し先と1つにまとめる。
 
 use crate::numbers::small;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::lower::clean::{counts, lists, posted, walk};
 use crate::lower::code::{Base, Cell, Inst, Op, Out, Step, Target};

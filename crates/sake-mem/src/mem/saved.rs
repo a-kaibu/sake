@@ -3,7 +3,7 @@
 //! 書くのは、ゲストから見えるものと、その最大の量だけである。領域の中の位置、速い経路の表、翻訳したコードの頁、書き込みの数、見張りは、
 //! 動かすホストと実行器ごとに作り直す。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{BackingId, Kernel, ProcessId};
 use sake_guestmem::PAGE;

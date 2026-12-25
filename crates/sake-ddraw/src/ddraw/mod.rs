@@ -137,6 +137,15 @@ pub(crate) enum Kind {
         #[save(1)]
         core: u32,
     },
+    /// IDirect3DViewport・2・3。
+    #[save(13)]
+    Viewport(#[save(1)] Box<d3d::view::Viewport>),
+    /// IDirect3DMaterial2・3。
+    #[save(14)]
+    Material(#[save(1)] Box<d3d::matter::Material>),
+    /// IDirect3DLight。
+    #[save(15)]
+    Light(#[save(1)] d3d::matter::Light),
 }
 
 impl Kind {
@@ -150,7 +159,7 @@ impl Kind {
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
             Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } => Some(*core),
-            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) => None,
+            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) => None,
         }
     }
 }
@@ -191,6 +200,18 @@ pub(crate) struct Early {
     /// 作ったときに渡したものの他の、渡したインターフェイス。
     #[save(2)]
     pub(crate) faces: Known<DeviceFace>,
+    /// SetLightState の値 (種類 1 から 8。0 は使わない)。
+    #[save(3, absent = sake_ddraw_core::legacy::LIGHT_STATES)]
+    pub(crate) light_states: [u32; 9],
+    /// SetRenderState で置いた、Direct3D 7 から在る番号 ([`sake_ddraw_core::legacy::LATER`] から) の値。
+    #[save(4, absent = [u32::MAX; 120])]
+    pub(crate) later: [u32; 120],
+    /// 付けたビューポート (付けた順)。参照を一つずつ持つ。
+    #[save(5, absent = Vec::new())]
+    pub(crate) viewports: Vec<u32>,
+    /// 選んだビューポート。参照を一つ持つ。
+    #[save(6, absent = None)]
+    pub(crate) current: Option<u32>,
 }
 
 /// IDirect3DDevice7 の状態。

@@ -12,50 +12,11 @@ use crate::d3dcompiler::cases::D3dcompilerCase;
 use sake::win::ctx::Ctx;
 use sake_shader::dxbc::intact;
 
+use sake_d3d12_core::compiler::{HEAD, chunk_end, head, head_fits};
+
 use super::D3dcompiler;
 use super::api::{E_FAIL, INVALID_CALL};
 use sake_shader::container::{Chunk, Container};
-
-/// 頭のバイト数。
-const HEAD: u32 = 32;
-
-/// 頭の 8 語 `head` を持つ、`size` バイトと言われた入れ物の区画の数と、位置の表の終わり (32 ビットの計算のまま)。
-///
-/// # 契約
-/// - 拒む: 印が DXBC でない、版が 1 でない、全体の大きさが `size` と違う、位置の表が入れ物に収まらなければ `None`
-/// - 後: 区画の数と、最初の区画があるはずの位置 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_heads)
-///
-/// 篩型で絞らない: 頭の語はどの値でも (壊れた入れ物を拒むのが仕事)
-pub(super) const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
-    let &[magic, _, _, _, _, version, total, count] = head;
-    let first = HEAD.wrapping_add(count.wrapping_mul(4));
-    if magic == u32::from_le_bytes(*b"DXBC") && version == 1 && total == size && first <= total { Some((count, first)) } else { None }
-}
-
-/// 位置 `at` の区画の頭 (8 バイト) が `total` バイトの入れ物に収まるか。
-///
-/// # 契約
-/// - 後: 頭の終わりが全体の大きさを超えないときだけ真 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
-///
-/// 篩型で絞らない: 位置はどの値でも (外を拒むのが仕事)
-pub(super) const fn head_fits(at: u32, total: u32) -> bool {
-    match at.checked_add(8) {
-        Some(end) => end <= total,
-        None => false,
-    }
-}
-
-/// 位置 `at` の、中身が `size` バイトの区画の終わり (次の区画の位置)。
-///
-/// # 契約
-/// - 拒む: 32 ビットで足した終わりが区画の先頭より前か、全体の大きさ `total` を 2 バイト以上超えれば `None`
-/// - 後: 32 ビットで足した終わり @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
-///
-/// 篩型で絞らない: 大きさはどの値でも (外を拒むのが仕事)
-pub(super) const fn chunk_end(at: u32, size: u32, total: u32) -> Option<u32> {
-    let end = at.wrapping_add(8).wrapping_add(size);
-    if end >= at && end.saturating_sub(1) <= total { Some(end) } else { None }
-}
 
 /// ゲストの `size` バイトの入れ物 `data` を確かめて読む。
 ///

@@ -19,6 +19,7 @@ sake-bench = { path = "crates/sake-bench" }
 sake-census = { path = "crates/sake-census" }
 sake-comctl32 = { path = "crates/sake-comctl32" }
 sake-comctl32-core = { path = "crates/sake-comctl32-core" }
+sake-comdlg32-core = { path = "crates/sake-comdlg32-core" }
 sake-core = { path = "crates/sake-core" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-crt = { path = "crates/sake-crt" }
@@ -62,6 +63,7 @@ sake-linux-core = { path = "crates/sake-linux-core" }
 sake-mac = { path = "crates/sake-mac" }
 sake-macho = { path = "crates/sake-macho" }
 sake-media = { path = "crates/sake-media" }
+sake-media-core = { path = "crates/sake-media-core" }
 sake-mem = { path = "crates/sake-mem" }
 sake-meter = { path = "crates/sake-meter" }
 sake-mpeg1 = { path = "crates/sake-mpeg1" }
@@ -95,8 +97,10 @@ sake-testkit = { path = "crates/sake-testkit" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 sake-user32 = { path = "crates/sake-user32" }
 sake-user32-core = { path = "crates/sake-user32-core" }
+sake-uxtheme-core = { path = "crates/sake-uxtheme-core" }
 sake-variant = { path = "crates/sake-variant" }
 sake-vector = { path = "crates/sake-vector" }
+sake-version-core = { path = "crates/sake-version-core" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 sake-win16 = { path = "crates/sake-win16" }

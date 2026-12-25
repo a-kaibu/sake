@@ -291,6 +291,8 @@ RemovePropA@8
 RemovePropW@8
 ReplyMessage@4
 ScreenToClient@8
+ScrollWindow@20
+ScrollWindowEx@32
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16

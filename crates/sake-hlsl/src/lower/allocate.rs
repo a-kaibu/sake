@@ -1,6 +1,6 @@
 //! 値をレジスタに割り当てる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::lower::clean::{needs, reads, sources, walk};
 use crate::lower::code::{Step, Target};

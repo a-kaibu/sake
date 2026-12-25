@@ -1,6 +1,6 @@
 //! どの値の成分が、いつまで要るか。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::lower::clean::{needs, reads, tested};
 use crate::lower::code::{Inst, Step, Target};
