@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::Kind as Child;
 use sake_d3d11_core::dxbc::Stage;
-use super::resource::Shape;
+use sake_d3d11_core::resource::Shape;
 use super::view::{Role, View};
 use sake::end::End;
 use sake::guest::Va;

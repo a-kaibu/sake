@@ -4,10 +4,11 @@
 
 use sake_raster::texel::fields;
 use sake_raster::texel::shrink::{Grid, halved};
-use super::create::AUTOGEN;
+use sake_d3d11_core::describe::AUTOGEN;
 use sake_d3d11_core::formats::support;
-use super::resource::MISC_MIPS;
-use super::store::{self, Level};
+use sake_d3d11_core::resource::MISC_MIPS;
+use super::store;
+use sake_d3d11_core::layout::Level;
 use super::view::{Dimension, Role};
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::Dxgi;
