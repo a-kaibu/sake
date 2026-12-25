@@ -7,7 +7,9 @@ mod guid;
 #[derive(Debug, Default)]
 pub struct Hid;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Hid`] の [`crate::win::api::Dll::tables`])。win/hid/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Hid, Hid);
+
+/// この DLL の関数の表。win/hid/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &guid::APIS,
 ];

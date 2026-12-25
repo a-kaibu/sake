@@ -15,6 +15,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
+use crate::win::d3dcompiler::D3dcompiler;
 use crate::win::ole32::com::Counted;
 
 use self::object::Object;
@@ -32,8 +33,10 @@ pub struct D3d12 {
     warmed: bool,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::D3d12`] の [`crate::win::api::Dll::tables`])。win/d3d12/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(D3d12, D3d12, beside D3dcompiler);
+
+/// この DLL の関数の表。win/d3d12/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];
 

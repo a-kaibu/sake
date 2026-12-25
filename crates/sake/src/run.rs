@@ -23,6 +23,8 @@ use crate::win::error::{
     STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
+use crate::leaves::All;
+use crate::win::leaf::Loans;
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
@@ -79,6 +81,8 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     region: X::Region,
     host: H,
     executor: X,
+    /// 葉の DLL の状態。
+    leaves: All,
     outgoing: BTreeMap<IoId, Outgoing>,
     /// 互換層が写して、まだホストへ知らせていない画素の数。
     drawn: Drawn,
@@ -277,6 +281,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             region,
             host,
             executor,
+            leaves: All::default(),
             outgoing: BTreeMap::new(),
             drawn: Drawn::default(),
             outputs: Vec::new(),
@@ -384,6 +389,11 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.drawn, &mut self.outputs)
     }
 
+    /// 互換層へ貸す環境と、葉の DLL の状態を貸すもの。
+    pub(super) fn lent_env(&mut self) -> (Env<'_>, Loans<'_>) {
+        (Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.drawn, &mut self.outputs), Loans::new(&mut self.leaves))
+    }
+
     /// kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理し終える。
     ///
     /// kome は一度の advance で処理する期限の数に目安を持ち、残れば `more` を返す。その途中の状態
@@ -435,7 +445,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
         let options = self.options;
-        Windows::start(&mut self.env(), image, program, options)
+        Windows::start(&mut self.env(), image, program, (options, crate::leaves::SHELF))
     }
 
     /// 終わるか、`slice` の命令を実行し終えるか、出力が溜まるか、(`slice.wait` が
@@ -601,10 +611,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
             Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => None,
         };
-        let mut env = self.env();
+        let (mut env, mut loans) = self.lent_env();
         let serviced = match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
-            Exit::Gate(addr) => win.gate(&mut env, thread, addr),
+            Exit::Gate(addr) => win.gate(&mut loans, &mut env, thread, addr),
             Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),

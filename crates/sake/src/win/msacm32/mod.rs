@@ -40,7 +40,7 @@ pub struct Msacm32 {
     flows: BTreeMap<u32, own::OwnFlow>,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Msacm32`] の [`crate::win::api::Dll::tables`])。win/msacm32/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/msacm32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &details::APIS,
     &driver::APIS,

@@ -4,6 +4,7 @@
 //! ゲストのオブジェクトも付けられる (guest/d3d11tags.golden): 付けると新しい物の AddRef、置き換えた古い物の Release の順に呼び、
 //! 取り出すたびに AddRef を呼び、持ち主が消えると Release を呼ぶ。
 
+use crate::win::series::{Method, methods};
 use crate::win::args::{ComObject, DataLength};
 use std::collections::BTreeMap;
 
@@ -15,7 +16,6 @@ use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::DxgiCase;
-use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 use crate::win::state;
@@ -74,53 +74,6 @@ impl Private {
     }
 }
 
-/// ゲストのオブジェクトの、参照を数える方法。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Count {
-    /// IUnknown::AddRef。
-    Up,
-    /// IUnknown::Release。
-    Down,
-}
-
-/// ゲストのオブジェクトの参照を順に数え、終えたら `value` を関数の結果にする仕事。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Visits {
-    /// 残りの呼び出し。
-    rest: Vec<(u32, Count)>,
-    /// 関数の結果。
-    value: u32,
-}
-
-/// 残りの最初の AddRef か Release を呼ぶ。
-///
-/// # 契約
-/// - 拒む: 自分の状態を読めないとき `End`
-/// - 後: 残りが無ければ関数の結果、あれば表の番地の呼び出し。オブジェクトの表を読めなければ access violation @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Visits) -> Result<Reply, End>)]
-pub(in crate::win) fn proceed(ctx: &mut Ctx<'_, '_, Dxgi>, mut visits: Visits) -> Result<Reply, End> {
-    if visits.rest.is_empty() {
-        return Ok(Reply::Return(visits.value));
-    }
-    let (object, count) = visits.rest.remove(0);
-    let table = match ctx.read_or_raise::<u32>(Va::new(object))? {
-        Ok(table) => table,
-        Err(reply) => return Ok(reply),
-    };
-    let slot = match count {
-        Count::Up => 4,
-        Count::Down => 8,
-    };
-    Ok(match ctx.read_or_raise::<u32>(Va::new(table.wrapping_add(slot)))? {
-        Ok(target) => Reply::Call(Callback { target, args: vec![Arg::Value(object)], then: Then::Visits(visits) }),
-        Err(reply) => reply,
-    })
-}
-
 /// 処理の関数の答え `reply` の前に、消えたオブジェクトに付いていたゲストのオブジェクトを手放す。
 ///
 /// # 契約
@@ -136,7 +89,7 @@ pub(in crate::win) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Resul
     let Reply::Return(value) = reply else {
         return Err(state("値を返さない関数がオブジェクトを消した"));
     };
-    proceed(ctx, Visits { rest: farewells.into_iter().map(|object| (object, Count::Down)).collect(), value })
+    methods(ctx, farewells.into_iter().map(Method::release).collect(), value)
 }
 
 /// GetPrivateData の答えと、写すか。
@@ -207,10 +160,10 @@ pub(in crate::win) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name,
 pub(in crate::win) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, object): (ComObject, Va, ComObject)) -> Result<Reply, End> {
     let (id, key) = named(ctx, "SetPrivateDataInterface", (this, name))?;
     let new = Kept::Object(object.0);
-    let mut rest: Vec<(u32, Count)> = new.guest().into_iter().map(|object| (object, Count::Up)).collect();
+    let mut rest: Vec<Method> = new.guest().into_iter().map(Method::add_ref).collect();
     let replaced = ctx.dll_mut().object_mut(id)?.private.0.insert(key, new);
-    rest.extend(replaced.as_ref().and_then(Kept::guest).map(|object| (object, Count::Down)));
-    proceed(ctx, Visits { rest, value: S_OK })
+    rest.extend(replaced.as_ref().and_then(Kept::guest).map(Method::release));
+    methods(ctx, rest, S_OK)
 }
 
 /// 面 `this` のオブジェクトと、`name` の指す名前。
@@ -254,7 +207,7 @@ pub(in crate::win) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name,
     if answer == Fetch::Copy {
         put(ctx, API, data.get(), &bytes)?;
         if let Some(object) = stored.as_ref().and_then(Kept::guest) {
-            return proceed(ctx, Visits { rest: vec![(object, Count::Up)], value: S_OK });
+            return methods(ctx, vec![Method::add_ref(object)], S_OK);
         }
     }
     Ok(Reply::Return(match answer {

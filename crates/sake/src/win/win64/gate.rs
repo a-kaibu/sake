@@ -8,6 +8,7 @@ use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, XmmReg};
 
+use crate::win::leaf::Loans;
 use super::apis::{Wide, Written};
 use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
@@ -137,13 +138,13 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 関数を呼ぶ途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (64 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Exit, Option<kome::MemFault>) -> Result<(), End>)]
-    pub(crate) fn stopped64(&mut self, env: &mut Env<'_>, thread: ThreadId, exit: Exit, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Exit, Option<kome::MemFault>) -> Result<(), End>)]
+    pub(crate) fn stopped64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, exit: Exit, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
         self.quiet_ended(env)?;
         let cpu = self.task_wide(thread)?.cpu;
         let eip = near(cpu.rip, cpu.rip)?;
         match exit {
-            Exit::Gate(addr) => self.entered64(env, thread, &cpu, near(cpu.rip, addr.get())?),
+            Exit::Gate(addr) => self.entered64(loans, env, thread, &cpu, near(cpu.rip, addr.get())?),
             Exit::TimeStamp => {
                 let (eax, edx) = crate::win::calls::return_words_64(crate::win::calls::time_stamp_count(env.kernel.now()));
                 let task = self.task_wide(thread)?;
@@ -170,8 +171,8 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 関数を呼ぶ途中で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, u32) -> Result<(), End>)]
-    fn entered64(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, addr: u32) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, &Cpu, u32) -> Result<(), End>)]
+    fn entered64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, addr: u32) -> Result<(), End> {
         match self.target_at(addr).cloned() {
             Some(GateTarget::Wide(wide)) => self.call_wide(env, thread, cpu, wide),
             Some(GateTarget::Missing { module, symbol }) => Err(End::Unsupported(Unsupported::Import { module, symbol })),
@@ -182,7 +183,7 @@ impl Windows {
                 let reply = self.end_thread(env, thread, code)?;
                 self.reply(env, thread, Frame { ret: addr, esp }, reply)
             }
-            Some(GateTarget::CallbackReturn) if self.left_callback(env, thread, cpu)? => self.callback_returned(env, thread),
+            Some(GateTarget::CallbackReturn) if self.left_callback(env, thread, cpu)? => self.callback_returned(loans, env, thread),
             Some(
                 GateTarget::CallbackReturn
                 | GateTarget::WaveService

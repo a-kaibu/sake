@@ -344,7 +344,7 @@ pub(super) enum Entry {
 pub(super) fn entry(ctx: &mut Ctx<'_, '_, Winmm>, entry: Entry) -> Result<u32, End> {
     let target = match entry {
         Entry::Procedure(name) => GateTarget::Missing { module: "winmm.dll".to_owned(), symbol: name.to_owned() },
-        Entry::Kernel(name) => GateTarget::Api(crate::win::api::find(crate::win::api::Dll::Kernel32, name).ok_or(crate::win::state("kernel32 の関数が無い"))?),
+        Entry::Kernel(name) => GateTarget::Api(ctx.core().leaves.find(crate::win::api::Dll::Kernel32, name).ok_or(crate::win::state("kernel32 の関数が無い"))?),
     };
     ctx.whole().0.gate_address(target).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))
 }

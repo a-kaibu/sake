@@ -167,7 +167,7 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Comctl32>, start: u32) -> bool {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, Hwnd) -> Result<Option<u32>, End>)]
 pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<u32>, End> {
-    let spec = crate::win::api::find(crate::win::api::Dll::Sake, "FlatProc").ok_or(crate::win::state("表に無い平らなスクロールバーの手続き"))?;
+    let spec = ctx.core().leaves.find(crate::win::api::Dll::Sake, "FlatProc").ok_or(crate::win::state("表に無い平らなスクロールバーの手続き"))?;
     let (win, _) = ctx.whole();
     let gate = win.gate_address(crate::win::GateTarget::Api(spec)).ok_or(crate::win::state("境界の入口が尽きた"))?;
     Ok(win.shared.user32.windows.get_mut(&hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))

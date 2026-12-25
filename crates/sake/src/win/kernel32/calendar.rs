@@ -23,7 +23,7 @@ mod proofs;
 
 use crate::guest::Va;
 use crate::win::args::{LocaleNumber, Number};
-use crate::win::kernel32::text_calls;
+use crate::win::series::{self, OnZero};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -312,5 +312,5 @@ fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar
         ctx.dll_mut().eras_read = true;
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(text_calls::next_call(proc.get(), text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
+    Ok(series::each(proc, series::texts_only(texts), OnZero::Stop, TRUE))
 }

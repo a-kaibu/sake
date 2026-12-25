@@ -26,7 +26,7 @@ impl Core {
     ///   モジュールも無い核 (起こされ方の権利は `start`)。スレッドのスタックの大きさはイメージの `stack` で決まる @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights) -> Core {
+    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, (libraries, leaves): (modules::Libraries, super::leaf::Shelf), start: super::Rights) -> Core {
         Core {
             process,
             pid,
@@ -54,6 +54,7 @@ impl Core {
             code_page,
             tls: None,
             libraries,
+            leaves,
             modules: Vec::new(),
             periods: winmm::timer::Periods::default(),
             clock_shown: None,
@@ -256,7 +257,7 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
+        let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, (modules::libraries(&[]), self.core.leaves), super::Rights { elevated: launch.elevated });
         let (current_dir, environment, console) = (self.own.kernel32.current_dir.clone(), self.own.kernel32.environment.inherited(), self.own.kernel32.console.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);

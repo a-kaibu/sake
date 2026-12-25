@@ -8,7 +8,6 @@ mod badptr;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
 mod cancelio;
-pub(super) mod text_calls;
 pub(super) mod class;
 pub(super) mod clock;
 pub(super) mod close;
@@ -255,7 +254,7 @@ impl Default for Kernel32 {
     }
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 100] = [
     &dateform::APIS,
     &longname::APIS,

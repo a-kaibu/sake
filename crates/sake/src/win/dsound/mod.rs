@@ -248,7 +248,7 @@ pub struct Dsound {
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Dsound`] の [`crate::win::api::Dll::tables`])。win/dsound/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/dsound/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];

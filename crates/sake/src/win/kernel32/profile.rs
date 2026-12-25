@@ -5,7 +5,6 @@ use sake_meter::{Frame, Gate, Meter};
 
 use crate::win::modules::Module;
 use crate::win::{GateTarget, Windows};
-use crate::win::ole32::com;
 use crate::pe::{Export, Exports};
 
 impl Windows {
@@ -28,7 +27,7 @@ impl Windows {
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
             Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler) => return Frame::Gate(Gate::Exception),
             Some(GateTarget::Api(spec)) => Some(*spec),
-            Some(GateTarget::Method(interface, slot)) => com::method(*interface, *slot),
+            Some(GateTarget::Method(interface, slot)) => interface.method(*slot),
         };
         spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module.name(), name: spec.name })
     }
@@ -43,7 +42,7 @@ impl Windows {
     pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
         let spec = match self.target_at(addr)? {
             GateTarget::Api(spec) => Some(*spec),
-            GateTarget::Method(interface, slot) => com::method(*interface, *slot),
+            GateTarget::Method(interface, slot) => interface.method(*slot),
             GateTarget::ThreadReturn
             | GateTarget::CallbackReturn
             | GateTarget::WaveService

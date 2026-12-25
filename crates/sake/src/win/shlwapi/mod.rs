@@ -23,7 +23,7 @@ pub struct Shlwapi {
     memory: memstream::MemStreams,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Shlwapi`] の [`crate::win::api::Dll::tables`])。win/shlwapi/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/shlwapi/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &autocomplete::APIS,
     &blocks::APIS,

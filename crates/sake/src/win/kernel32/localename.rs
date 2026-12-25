@@ -22,7 +22,7 @@ use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::args::{DataLength, Flags, LocaleNumber, Number, Param, Reserved};
 use crate::win::callback::Arg;
 use crate::win::cases::Kernel32Case;
-use crate::win::kernel32::text_calls;
+use crate::win::series::{self, OnZero};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
@@ -107,7 +107,7 @@ fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam,
     } else {
         NAMED.iter().map(|named| call(named.name, kind_flags(named.kind))).collect()
     };
-    Ok(text_calls::next_call(proc.get(), calls).unwrap_or(Reply::Return(TRUE)))
+    Ok(series::each(proc, calls, OnZero::Stop, TRUE))
 }
 
 /// コードページの設定の利用者の既定の地域の名前。

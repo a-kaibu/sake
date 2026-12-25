@@ -1,8 +1,9 @@
 //! ゲストの関数を呼びながら進む d3dcompiler_47 の仕事: ファイルの読み書きは kernel32 の関数で、取り込みは呼び手の手続きで行う。
 
+use crate::win::leaf;
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::Arg;
 use crate::win::ctx::Ctx;
 
 use super::files::{Loading, Saving};
@@ -44,7 +45,7 @@ pub(super) fn call(ctx: &mut Ctx<'_, '_, D3dcompiler>, target: Target, args: Vec
         Target::Kernel(name) => needs::kernel(ctx, name)?,
         Target::At(at) => at,
     };
-    Ok(Reply::Call(Callback { target, args, then: Then::Shader(task) }))
+    Ok(leaf::call(ctx, target, args, task))
 }
 
 /// 待っていた関数が `result` で戻った、仕事 `task` の続き。`contents` は渡した中身を読み戻したもの。

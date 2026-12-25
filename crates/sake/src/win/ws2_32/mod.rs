@@ -22,7 +22,7 @@ pub struct Ws2_32 {
     pub(in crate::win) texts: BTreeMap<ThreadId, u32>,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Ws2_32`] の [`crate::win::api::Dll::tables`])。win/ws2_32/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/ws2_32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 5] = [
     &resolve::APIS,
     &socket::APIS,
