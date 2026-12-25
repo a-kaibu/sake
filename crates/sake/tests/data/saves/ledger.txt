@@ -461,7 +461,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   32 { 1? text, },
   33 `sake::win::kernel32::process::Process`,
   34 `sake::win::kernel32::names::NameKind`,
-  35 `sake::win::kernel32::environ::Environment`,
+  35 `sake::win::kernel32::environ::store::Environment`,
   36 `sake::win::kernel32::console::Console`,
   37 list `sake::win::kernel32::console::ConsolePages`,
   38 u32,
@@ -603,10 +603,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 text, 2 text, },
   2 `sake::win::kernel32::dynamic::plug::Phase`,
 };
-`sake::win::kernel32::environ::Environment` = {
+`sake::win::kernel32::environ::store::Environment` = {
   1 list { 1 packed u8, 2 { 1 packed u8, 2 packed u8, }, },
   2 list { 1 u32, 2 u32, },
   3 list { 1 u32, 2 u32, },
+  4? list { 1 packed u16, 2 `sake::win::kernel32::environ::store::Variable`, },
+};
+`sake::win::kernel32::environ::store::Variable` = {
+  1 packed u16,
+  2 packed u16,
+  3 packed u8,
+  4 packed u8,
 };
 `sake::win::kernel32::fiber::Asleep` = {
   1 `sake_cpu::state::Cpu`,
@@ -3029,6 +3036,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 {},
+  11 {},
 >;
 `sake_dxgi::d3d11::view::Range` = {
   1 { 1 u32, 2 u32, },
