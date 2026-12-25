@@ -55,6 +55,21 @@ static const DWORD OVER[] = {0xFFFF0200, COMMENT(3), FOUR('A', 'B', 'C', 'D'), E
 static const DWORD ODD[] = {0x12345678, OP(1, 2), TO(8, 0), FROM(1, 0), END};
 static const DWORD TX[] = {0x54580200, END};
 
+/* 並びと番号の問い: 出力を番号の順でなく書く頂点シェーダー、色とテクスチャ座標の混じる画素シェーダー。 */
+static const DWORD VS20B[] = {0xFFFE0200, OP(1, 2), TO(6, 5), FROM(1, 0), OP(1, 2), TO(5, 1), FROM(1, 0), OP(1, 2), TO(4, 2), FROM(1, 0),
+                              OP(1, 2), TO(6, 1), FROM(1, 0), OP(1, 2), TO(4, 1), FROM(1, 0), OP(1, 2), TO(5, 0), FROM(1, 0),
+                              OP(1, 2), TO(4, 0), FROM(1, 0), OP(1, 2), TO(6, 1), FROM(1, 0), END};
+static const DWORD VS30B[] = {0xFFFE0300, OP(31, 2), USE(10, 1), TO(6, 3), OP(31, 2), USE(0, 0), TO(6, 0), OP(31, 2), USE(5, 0), TO(1, 3),
+                              OP(31, 2), USE(0, 0), TO(1, 1), OP(1, 2), TO(6, 3), FROM(1, 1), END};
+static const DWORD PS11B[] = {0xFFFF0101, OP(66, 0), TO(3, 3), OP(66, 0), TO(3, 1), OP(5, 0), TO(0, 1), FROM(1, 1), FROM(3, 3),
+                              OP(5, 0), TO(0, 1), FROM(1, 0), FROM(3, 1), END};
+static const DWORD PS14B[] = {0xFFFF0104, OP(66, 0), TO(0, 2), FROM(3, 4), OP(64, 0), TO(0, 1), FROM(3, 2), OP(1, 0), TO(0, 0), FROM(1, 1), END};
+static const DWORD PS20B[] = {0xFFFF0200, OP(31, 2), USE(0, 2), TO(3, 5), OP(31, 2), USE(0, 1), TO(1, 1), OP(31, 2), USE(0, 0), TO(1, 0),
+                              OP(31, 2), 0x80000000u, TO(3, 1), OP(1, 2), TO(9, 0), FROM(1, 0), OP(1, 2), TO(8, 2), FROM(1, 0),
+                              OP(1, 2), TO(8, 0), FROM(1, 0), END};
+static const DWORD NOTES2[] = {0xFFFF0200, COMMENT(1), FOUR('A', 'A', 'A', 'A'), OP(1, 2), TO(8, 0), FROM(1, 0),
+                               COMMENT(2), FOUR('I', 'J', 'K', 'L'), 0x44444444, END};
+
 /* 定数の表 (CTAB) の定数。 */
 typedef struct {
     const char *name;
@@ -254,6 +269,22 @@ void entry(void) {
     sampled("table.vs", tabled, 1, 1);
     table_up(0xFFFF0200, 0);
     sampled("table.empty", tabled, 1, 1);
+    looked("vs20b", VS20B);
+    looked("vs30b", VS30B);
+    looked("ps11b", PS11B);
+    looked("ps14b", PS14B);
+    looked("ps20b", PS20B);
+    found("notes2.aaaa", NOTES2, FOUR('A', 'A', 'A', 'A'), 1, 1);
+    found("notes2.ijkl", NOTES2, FOUR('I', 'J', 'K', 'L'), 1, 1);
+    found("tx", TX, FOUR('A', 'B', 'C', 'D'), 1, 1);
+    meant("tx", ".in", D3DXGetShaderInputSemantics, TX);
+    sampled("tx", TX, 1, 1);
+    sampled("odd", ODD, 1, 1);
+    meant("odd", ".out", D3DXGetShaderOutputSemantics, ODD);
+    table_up(0x54580100, KINDS);
+    sampled("table.tx", tabled, 1, 1);
+    table_up(0xFFFF0101, KINDS);
+    sampled("table.ps11", tabled, 1, 1);
     tried("null.size", null_size);
     tried("null.version", null_version);
     tried("null.find", null_find);
