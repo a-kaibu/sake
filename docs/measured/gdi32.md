@@ -2,6 +2,11 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
+## 24 ビットの StretchDIBits と GetWindowOrgEx (guest/wizart.golden、808、2026-12-22、体験版 c02c)
+
+- 24 ビットと 8 ビットの DIB も、伸縮の写像と走査線の数え方は 32 ビットと同じ。高さが負の DIB は上の行から並ぶ。
+- GetWindowOrgEx は DC でないハンドル・NULL の POINT で FALSE。成功も失敗も最後のエラーを変えない。SaveDC と RestoreDC は原点を戻す。
+
 ## CreateDCA の表示の装置 (guest/createdc.golden)
 
 - CreateDCA("DISPLAY" か "display", NULL, NULL, NULL) は画面と同じ能力の、GetDC(NULL) と別の DC。GetObjectType は
@@ -221,6 +226,11 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
 - GetObjectA(DIB, 84): DIBSECTION を書いて 84。BITMAPINFOHEADER は大きさ 40・幅・正の高さ・planes 1・ビット数・圧縮・行の幅と高さの積・色の数 0。作るときの解像度 (0x111・0x222) と重要な色の数 (0x33) は写さず 0。16 ビットは BI_RGB で作っても BI_BITFIELDS (3) と 5-5-5 のマスク。dshSection は NULL、dsOffset は 0。
 
+## 埋め込みビットマップの太字と GetClipBox (guest/wizpaint.ja-golden、808、2026-12-22)
+
+- 太字は、埋め込みビットマップの点を 1 画素右にもう一度打つ。
+- GetClipBox の矩形は、SetViewportOrgEx と SetWindowOrgEx で動かした論理の座標。
+
 ## 大きい「ＭＳ ゴシック」と「メイリオ」 (guest/bigfont.ja-golden・meiryow.ja-golden、808、2026-12-22、体験版 47d8)
 
 - 「メイリオ」の EnumFontFamiliesExW は「ＭＳ ゴシック」と同じ文字集合の並びで呼び戻す (0x80・0x88・0x86・0 は一回ずつ、DEFAULT_CHARSET は七回)。
@@ -290,6 +300,19 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 ほぼ一致 (target/gditalic-measure.txt)。既知の未解明は 1 件だけ: i24.B の垂直ドロップアウトで
 実機は下ではなく上の画素を灯す (smart dropout control の中点規則に近い挙動) — 高さ 24 の
 特定の幾何でのみ出る。反復用の Python 検証系は target/slantms.py と target/slantfull.py。
+
+## 日本語版 Windows の字の並びの寸法 (guest/wizfont・wiztext・linkdraw・extfirst の .ja-golden、808、2026-12-22、体験版 c02c)
+
+- "MS Sans Serif" はビットマップの書体で、高さ -11 と -12 は同じ 13 画素の像。ANSI の幅は 1252 の一バイトずつの幅の和 (二バイトの文字も分ける。
+  0x81 の幅は 0)。
+- UTF-16 で測ると、"MS Sans Serif" に無い日本語の文字は結んだ書体から借りる: 半角カナと漢字は MS UI Gothic の 10 画素の幅。記号・ギリシャ文字・
+  キリル文字・罫線は文字ごとに違う書体の幅。
+- ＭＳ Ｐゴシック の CP932 の文字は hmtx を大きさにした幅。大きさ 11・12・16 では 12 文字だけ、字の命令が幅を変える。対応の無い組と終わりの
+  第一バイトは U+30FB の幅。文字セット 1 で作ると tmCharSet は 0x80。
+- 最後のエラー: 空でない並びを測ると 0。ただし "MS Sans Serif" の ASCII だけの並びは、Windows が幅を覚えていれば変えない。プロセスの初めに
+  測ると必ず 0 で、後は変えない (extfirst、3 回同じ)。先に他の測り方 (ＭＳ Ｐゴシック・既定のフォント・DrawTextW・ASCII でない並び) をすると、
+  同じ実行ファイルでも実行のたびに 0 になったり変わらなかったりする (4 つの始め方を 3 回ずつ)。sake は「変えない」を選ぶ。
+- 日本語版 Windows の既定のフォントで "a" を測ると 8 × 18 で、最後のエラーは毎回 0 (英語版 Windows は変えない)。
 
 ## 既定の 1x1 のビットマップ (guest/defdraw.golden、CI の Windows、2026-12-22)
 
@@ -379,6 +402,10 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - FillRect は逆転を正規化、FrameRect は逆転で FALSE・何も描かない、InvertRect は正規化
 - 実機測定の手順: このマシン自体が Windows 実機。sake-testkit でビルド後に  を直接実行するだけ (終了コード 42 が正常)。ssh は要らない
 - プローブ定式: 位置符号 0x40+x・bottom-up DIB の device 行 0 は memory 行 height−1・登録4箇所+def+空golden・実機測定が唯一の権威 (kikizake golden は別マシンでズレることがある)
+
+## 点線の枠 DrawFocusRect (guest/wizlist.ja-golden、2026-12-22、808、体験版 c02c)
+
+- 論理の矩形の枠の、x + y が奇数の画素に、背景の色との排他的論理和をとる。文字の色が黒の DC で測った。答えは TRUE で、最後のエラーは変えない。
 
 ## 点の文字の標準のフォント (guest/stockfont.golden は CI の windows-2025、stockfont.ja-golden と gditext.ja-golden は日本語版の 808、2026-12-23、16 ビットの SkiFree)
 

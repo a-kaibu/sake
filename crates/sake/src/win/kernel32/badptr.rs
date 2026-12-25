@@ -1,7 +1,7 @@
-//! 番地に触れられるかを試す関数 (IsBadReadPtr・IsBadCodePtr・IsBadStringPtrA・IsBadStringPtrW)。
+//! 番地に触れられるかを試す関数 (IsBadReadPtr・IsBadCodePtr・IsBadStringPtrA・IsBadStringPtrW・IsBadWritePtr)。
 //!
 //! Windows 実機 (guest/badptr.golden) は範囲へ順に触れて確かめ、最後のエラーを変えない。見張りのページは触れたので外れ、
-//! 触れられなかったと答える。
+//! 触れられなかったと答える。IsBadWritePtr は書けるかを同じように答え、中身を変えない (guest/shdir.golden)。
 
 #[cfg(kani)]
 mod proofs;
@@ -17,11 +17,12 @@ use crate::win::kernel32::Kernel32;
 use sake_cpu::exec::Access;
 
 /// 番地に触れられるかを試す関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "IsBadCodePtr", is_bad_code_ptr),
     api!(Kernel32, "IsBadReadPtr", is_bad_read_ptr),
     api!(Kernel32, "IsBadStringPtrA", is_bad_string_ptr_a),
     api!(Kernel32, "IsBadStringPtrW", is_bad_string_ptr_w),
+    api!(Kernel32, "IsBadWritePtr", is_bad_write_ptr),
 ];
 
 /// 試す範囲。
@@ -47,6 +48,25 @@ const fn asked(at: u32, bytes: u32) -> Asked {
         Some(_) => Asked::Bytes(bytes),
         None => Asked::Wraps,
     }
+}
+
+/// `IsBadWritePtr(番地, 大きさ)`。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 大きさ 0 か全て書ければ FALSE、他は TRUE。中身と最後のエラーは変えない @test(sake::guests shdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確かめるためにゲストのメモリを借りた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
+fn is_bad_write_ptr(ctx: &mut Ctx<'_, '_, Kernel32>, (address, size): (Va, DataLength)) -> Result<Reply, End> {
+    let bad = match asked(address.get(), size.0) {
+        Asked::Nothing => false,
+        Asked::Wraps => true,
+        Asked::Bytes(bytes) => abi::probe(ctx.process(), ctx.env(), address, host_len(bytes), Access::Write).or_fault()?.is_err(),
+    };
+    Ok(Reply::Return(if bad { TRUE } else { FALSE }))
 }
 
 /// 番地 `at` からの `bytes` バイトを読めなければ TRUE。

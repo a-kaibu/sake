@@ -57,8 +57,8 @@ pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
 pub(in crate::win) struct ClassDll {
     /// DLL の名前 (".dll" を外した小文字)。
     pub(in crate::win) name: &'static str,
-    /// 読み込んだ後に、どの測った組でも (一緒に読み込まれて、または初めから) 読み込まれていた DLL。
-    pub(in crate::win) loads: &'static [&'static str],
+    /// 読み込んだ後に、どの測った組でも (一緒に読み込まれて、または初めから) 読み込まれていた DLL の並び。
+    pub(in crate::win) loads: &'static [&'static [&'static str]],
     /// 読み込んだ後に読み込まれていた、sake では C のランタイムのゲストの DLL (後から読み込めないので、読み込んでいなければ
     /// GetModuleHandle は答えない)。
     pub(in crate::win) runtimes: &'static [&'static str],
@@ -69,8 +69,10 @@ pub(in crate::win) struct ClassDll {
 /// クラスだけの DLL を読み込んだ後を測った一つの組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct MeasuredSet {
-    /// 測ったゲスト (guest/<名前>.golden の known)。
+    /// 測ったゲスト (guest/<名前>.golden)。
     pub(in crate::win) guest: &'static str,
+    /// 読み込んだ後に読み込まれていた DLL を書いた golden の行の始まり。
+    pub(in crate::win) line: &'static str,
     /// 読み込む前に読み込まれていた、他にどの DLL が一緒に読み込まれるかを測っていない表の DLL (ゲストが import した DLL)。
     /// 読み込む前の互換層のその集まりがこれと同じときだけ、この組を使う。
     pub(in crate::win) imports: &'static [&'static str],
@@ -102,37 +104,99 @@ pub(super) fn keep_user32(modules: &mut super::TableModules) {
     }
 }
 
-/// クラスだけを作る DLL。riched32 は RichEdit 1.0 のクラス (RICHEDIT) を、一緒に読み込まれる riched20 は RichEdit20A を登録する。
-/// guest/richedit.golden (kernel32・user32・gdi32 を import) と guest/richctl.golden (体験版 206195984562 と同じ advapi32・kernel32・
-/// comctl32・comdlg32・gdi32・shell32・user32・ole32 を import。コモンコントロール版 6 の manifest を付けても同じ) の known。
-pub(in crate::win) const CLASS_DLLS: [ClassDll; 1] = [ClassDll {
-    name: "riched32",
-    loads: &[
-        "advapi32", "gdi32", "gdi32full", "imm32", "kernel32", "kernelbase", "msls31", "msvcp_win", "ntdll", "riched20", "rpcrt4",
-        "sechost", "ucrtbase", "user32", "usp10", "win32u",
-    ],
-    runtimes: &["msvcrt"],
-    sets: &[
-        MeasuredSet {
-            guest: "richedit",
+/// riched20 と riched32 のどちらの後にも、どの測った組でも読み込まれていた DLL (二つを除く)。
+const RICH_LOADS: [&str; 15] = [
+    "advapi32", "gdi32", "gdi32full", "imm32", "kernel32", "kernelbase", "msls31", "msvcp_win", "ntdll", "rpcrt4",
+    "sechost", "ucrtbase", "user32", "usp10", "win32u",
+];
+
+/// 体験版 c02c の import の組で、riched20 と riched32 の後に [`RICH_LOADS`] の他に読み込まれていた DLL (guest/richwiz.golden)。
+const WIZARD_EXTRA: [&str; 11] = ["combase", "comctl32", "comdlg32", "mpr", "ole32", "oleaut32", "shcore", "shell32", "shlwapi", "uxtheme", "version"];
+
+/// クラスだけを作る DLL。riched20 は RichEdit20A を、riched32 は RichEdit 1.0 のクラス (RICHEDIT) を登録し、riched32 は riched20 も
+/// 読み込む。guest/richedit.golden (kernel32・user32・gdi32 を import) と guest/richctl.golden (体験版 206195984562 と同じ advapi32・
+/// kernel32・comctl32・comdlg32・gdi32・shell32・user32・ole32 を import。コモンコントロール版 6 の manifest を付けても同じ) の known、
+/// guest/richwiz.golden (体験版 c02c と同じ import と読み込みの順と manifest) の riched20 と riched32。
+pub(in crate::win) const CLASS_DLLS: [ClassDll; 2] = [
+    ClassDll {
+        name: "riched20",
+        loads: &[&RICH_LOADS],
+        runtimes: &["msvcrt"],
+        sets: &[MeasuredSet {
+            guest: "richbare",
+            line: "riched20 ",
             imports: &[],
             extra: &[],
+            absent: &["clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "mpr", "normaliz", "nsi", "ole32", "oleaut32", "psapi", "riched32", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "version", "wldap32", "wow64", "ws2_32"],
+        }, MeasuredSet {
+            guest: "richwiz",
+            line: "riched20 ",
+            imports: &["advapi32", "comctl32", "comdlg32", "mpr", "ole32", "oleaut32", "shell32", "uxtheme", "version"],
+            extra: &WIZARD_EXTRA,
             absent: &[
-                "clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz",
-                "nsi", "ole32", "oleaut32", "psapi", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "wldap32", "wow64", "ws2_32",
+                "clbcatq", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz", "nsi", "psapi", "riched32",
+                "setupapi", "wldap32", "wow64", "ws2_32",
             ],
-        },
-        MeasuredSet {
-            guest: "richctl",
-            imports: &["advapi32", "comctl32", "comdlg32", "ole32", "shell32"],
-            extra: &["combase", "comctl32", "comdlg32", "ole32", "shcore", "shell32", "shlwapi"],
-            absent: &[
-                "clbcatq", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz", "nsi", "oleaut32", "psapi",
-                "setupapi", "uxtheme", "wldap32", "wow64", "ws2_32",
-            ],
-        },
-    ],
-}];
+        }],
+    },
+    ClassDll {
+        name: "riched32",
+        loads: &[&RICH_LOADS, &["riched20"]],
+        runtimes: &["msvcrt"],
+        sets: &[
+            MeasuredSet {
+                guest: "richedit",
+                line: "known ",
+                imports: &[],
+                extra: &[],
+                absent: &[
+                    "clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz",
+                    "nsi", "ole32", "oleaut32", "psapi", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "wldap32", "wow64", "ws2_32",
+                ],
+            },
+            MeasuredSet {
+                guest: "richctl",
+                line: "known ",
+                imports: &["advapi32", "comctl32", "comdlg32", "ole32", "shell32"],
+                extra: &["combase", "comctl32", "comdlg32", "ole32", "shcore", "shell32", "shlwapi"],
+                absent: &[
+                    "clbcatq", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz", "nsi", "oleaut32", "psapi",
+                    "setupapi", "uxtheme", "wldap32", "wow64", "ws2_32",
+                ],
+            },
+            MeasuredSet {
+                guest: "richbare",
+                line: "riched32 ",
+                imports: &["advapi32", "gdi32full", "imm32", "msls31", "msvcp_win", "riched20", "rpcrt4", "sechost", "ucrtbase", "usp10", "win32u"],
+                extra: &[],
+                absent: &["clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "mpr", "normaliz", "nsi", "ole32", "oleaut32", "psapi", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "version", "wldap32", "wow64", "ws2_32"],
+            },
+            MeasuredSet {
+                guest: "richwiz",
+                line: "riched32 ",
+                imports: &[
+                    "advapi32", "combase", "comctl32", "comdlg32", "gdi32full", "imm32", "mpr", "msls31", "msvcp_win", "ole32", "oleaut32",
+                    "riched20", "rpcrt4", "sechost", "shcore", "shell32", "shlwapi", "ucrtbase", "usp10", "uxtheme", "version", "win32u",
+                ],
+                extra: &WIZARD_EXTRA,
+                absent: &[
+                    "clbcatq", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz", "nsi", "psapi", "setupapi",
+                    "wldap32", "wow64", "ws2_32",
+                ],
+            },
+        ],
+    },
+];
+
+impl ClassDll {
+    /// 読み込むと、どの測った組でも `stem` が (一緒に、または初めから) 読み込まれていたか。
+    ///
+    /// # 契約
+    /// - 後: [`ClassDll::loads`] のどれかの並びにあれば真 @test(class_dll_sets_match_their_goldens)
+    pub(in crate::win) fn always_loads(&self, stem: &str) -> bool {
+        self.loads.iter().any(|stems| stems.contains(&stem))
+    }
+}
 
 impl Kernel32 {
     /// import に書かれたものとして持つ表の DLL の名前。
@@ -230,7 +294,7 @@ impl Kernel32 {
         unmeasured.is_empty() || CLASS_DLLS.iter().any(|class| {
             self.class_set(class).is_some_and(|set| {
                 set.absent.contains(&stem)
-                    && unmeasured.iter().all(|loaded| *loaded == class.name || class.loads.contains(loaded) || set.extra.contains(loaded) || set.imports.contains(loaded))
+                    && unmeasured.iter().all(|loaded| *loaded == class.name || class.always_loads(loaded) || set.extra.contains(loaded) || set.imports.contains(loaded))
             })
         })
     }
@@ -250,9 +314,14 @@ impl Kernel32 {
     /// 読み込んだクラスだけの DLL ([`CLASS_DLLS`]) に、使った組で `stem` が読み込まれていなかったと測っていないものがあるか。
     ///
     /// # 契約
-    /// - 後: 読み込んだクラスだけの DLL があり、その使った組で `stem` が読み込まれていなかったのでなければ真 @test(sake::guests richedit::the_default_host_matches_windows)
+    /// - 後: 名前で読み込んだクラスだけの DLL があり、その使った組で `stem` が読み込まれていなかったのでなければ真。他のクラスだけの DLL が一緒に読み込んだもの (riched32 の riched20) は、読み込んだ方の組に任せる @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests richwiz::the_default_host_matches_windows)
     pub(in crate::win) fn class_dll_may_load(&self, stem: &str) -> bool {
-        CLASS_DLLS.iter().any(|class| self.loaded(class.name) && !self.class_set(class).is_some_and(|set| set.absent.contains(&stem)))
+        CLASS_DLLS.iter().any(|class| {
+            self.loaded(class.name) && match self.class_set(class) {
+                Some(set) => !set.absent.contains(&stem) && !self.loaded(stem),
+                None => !CLASS_DLLS.iter().any(|other| other.always_loads(class.name) && self.class_set(other).is_some()),
+            }
+        })
     }
 
     /// 読み込んだクラスだけの DLL が、C のランタイムのゲストの DLL `stem` を読み込んでいるか ([`ClassDll::runtimes`])。
@@ -268,7 +337,7 @@ impl Kernel32 {
     /// # 契約
     /// - 拒む: 読み込んでいないか組を覚えていなければ `None`
     /// - 後: 読み込んでいて組を覚えていればその組 @test(sake::guests richctl::the_default_host_matches_windows)
-    fn class_set(&self, class: &ClassDll) -> Option<&'static MeasuredSet> {
+    pub(super) fn class_set(&self, class: &ClassDll) -> Option<&'static MeasuredSet> {
         let module = self.table_modules.get(class.name).filter(|module| module.imported || module.loads != 0)?;
         module.measured_set.and_then(|index| index.of(class))
     }
@@ -461,9 +530,11 @@ mod tests {
     use super::{CLASS_DLLS, matching_set};
 
     /// 組を測ったゲストの golden。
-    const GOLDENS: [(&str, &str); 2] = [
+    const GOLDENS: [(&str, &str); 4] = [
         ("richedit", include_str!("../../../../../../guest/richedit.golden")),
         ("richctl", include_str!("../../../../../../guest/richctl.golden")),
+        ("richwiz", include_str!("../../../../../../guest/richwiz.golden")),
+        ("richbare", include_str!("../../../../../../guest/richbare.golden")),
     ];
 
     /// クラスだけの DLL の測った組は、そのゲストの golden の known の行 (と読み込みの行) と同じ: 1 の名前は数える DLL か組の他の DLL、
@@ -477,7 +548,7 @@ mod tests {
                 // known の行と、読み込みの行の riched20・msftedit (guest/richedit.golden)。
                 let mut fields: Vec<&str> = Vec::new();
                 for line in golden.lines() {
-                    if !line.starts_with("known ") && !line.starts_with("load.riched32=") {
+                    if !line.starts_with(set.line) && !line.starts_with("load.riched32=") {
                         continue;
                     }
                     for field in line.split(' ') {
@@ -495,9 +566,12 @@ mod tests {
                     if value == "0x00000001" { present.push(stem) } else { absent.push(stem) }
                 }
                 assert!(!present.is_empty(), "{path}");
+                // クラスだけの DLL そのものを問うた golden (guest/richwiz.golden) では、それも読み込まれている。
+                assert!(!absent.contains(&class.name), "{path}");
+                present.retain(|name| *name != class.name);
                 assert!(class.runtimes.iter().all(|runtime| !present.contains(runtime) && !absent.contains(runtime)), "{path}");
-                assert!(set.imports.iter().all(|import| class.loads.contains(import) || set.extra.contains(import)), "{path}");
-                let mut wanted: Vec<&str> = class.loads.iter().chain(set.extra).copied().filter(|name| present.contains(name) || absent.contains(name)).collect();
+                assert!(set.imports.iter().all(|import| class.always_loads(import) || set.extra.contains(import)), "{path}");
+                let mut wanted: Vec<&str> = class.loads.iter().copied().flatten().chain(set.extra).copied().filter(|name| present.contains(name) || absent.contains(name)).collect();
                 wanted.sort_unstable();
                 present.sort_unstable();
                 assert_eq!(present, wanted, "{path}");

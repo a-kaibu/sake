@@ -62,21 +62,31 @@ pub(in crate::win::gdi32) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
 }
 
 /// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、NULL でない書けない POINT なら `End`
-/// - 後: ウィンドウの原点を POINT に書いて TRUE。NULL の DC か NULL の POINT なら何も書かず FALSE (どれも最後のエラーは変えない) @test(sake::guests formstay::the_default_host_matches_windows)
+/// - 拒む: 書けない POINT なら `End`
+/// - 後: DC のウィンドウの原点を書いて TRUE。DC でないか POINT が NULL なら何も書かずに FALSE。どれも最後のエラーは変えない @test(sake::guests wizart::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point): (Hdc, Va)) -> Result<Reply, End> {
-    const API: &str = "GetWindowOrgEx";
-    if dc.0 == 0 || point.get() == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let bytes = origin_bytes(dc_ref_of(ctx.dll(), API, dc.0)?.window);
-    abi::write_bytes(ctx.core().process, ctx.env(), point, &bytes).or_unsupported(API, Gdi32Case::UnwritablePoint)?;
+pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
+    let origin = ctx.dll().dc_ref(Hgdi(dc.0)).map(|current| current.window);
+    let Some(origin) = written_origin(origin, out.get()) else { return Ok(Reply::Return(FALSE)) };
+    abi::write_bytes(ctx.core().process, ctx.env(), out, &origin_bytes(origin)).or_unsupported("GetWindowOrgEx", Gdi32Case::UnwritablePoint)?;
     Ok(Reply::Return(TRUE))
+}
+
+/// GetWindowOrgEx の書く原点: DC の原点 `origin` (DC でなければ `None`) と、POINT の番地 `out` から。
+///
+/// # 契約
+/// - 拒む: DC でないか番地が NULL なら `None`
+/// - 後: 他はその原点 @kani(gdi_window_origin)
+///
+/// 篩型で絞らない: 番地はどの値でも (NULL かを見るだけ)
+#[must_use]
+#[flux_rs::spec(fn(Option<(i32, i32)>, u32) -> Option<(i32, i32)>)]
+pub(super) const fn written_origin(origin: Option<(i32, i32)>, out: u32) -> Option<(i32, i32)> {
+    if out == 0 { None } else { origin }
 }
 
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
@@ -182,7 +192,7 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
     Ok(Reply::Return(code))
 }
 
-/// gdi32 の GetClipBox: clip の領域と面の全体の重なりを囲む矩形を返す (実機で測った規則)。
+/// gdi32 の GetClipBox: clip の領域と面の全体の重なりを囲む矩形を、DC の論理の座標で返す (実機で測った規則)。
 ///
 /// # 契約
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`

@@ -12,6 +12,12 @@
 - どちらも 3 回とも同じ (sha256 563DB793… 497 バイト、8C85DEE3… 501 バイト)。
 - IsAppThemed より前に他の関数を呼んだときの最初の IsAppThemed は測っていない (UxthemeCase::FirstAppThemedAfterOthers)。
 
+## ボタンのクラスの絵 (guest/themebtn.ja-golden、2026-12-22、日本語版 Windows 808、体験版 c02c)
+
+- OpenThemeData(L"Button") は開くたびに同じハンドルを返し、最後のエラーを 0 にする。無いクラスは NULL で、最後のエラーは 0x80070490 (ERROR_NOT_FOUND の HRESULT)。
+- CloseThemeData は、最後の一回も S_OK で、最後のエラーを変えない。
+- DrawThemeBackground の丸いボタン (部品 2) とチェックの箱 (部品 3) の 96 dpi の絵は 13 × 13 で、画素ごとの透け具合を持つ。32 ビットの DIB の空いたバイトには透け具合を重ねた値が残る。絵は宿主の表 (crates/sake/src/win/uxtheme/button) に置く。
+
 ## 描画のバッファ (guest/bufpaint.golden・guest/bufwindow.golden、808、2026-12-22)
 
 - BufferedPaintInit を呼ぶ前でも BeginBufferedPaint は働く。二つは呼んだ数を数え、数の無い BufferedPaintUnInit は E_FAIL。

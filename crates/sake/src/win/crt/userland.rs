@@ -12,15 +12,15 @@ use crate::win::kernel32::sync::{section_wait, section_wake};
 use crate::win::quartz::movie::{mpeg_bit_rate, mpeg_close, mpeg_decode, mpeg_draw, mpeg_end, mpeg_facts, mpeg_feed, mpeg_full, mpeg_open, mpeg_rewind, mpeg_sound, mpeg_tail, music_graph};
 use crate::win::kernel32::wait::wait_refusal;
 use crate::win::user32::control::control_proc;
-use crate::win::user32::derived::combo::combo_proc;
-use crate::win::user32::derived::tab::tab_proc;
+use crate::win::user32::derived::{button_proc, combo_box_proc, edit_proc, list_box_proc, rich_edit_20_proc, rich_edit_proc, static_proc};
+use crate::win::user32::inherited::tab::tab_proc;
 use crate::win::user32::msg::peek_message;
 use crate::win::user32::page::{page_close, page_load, page_open};
 
-/// kernelbase.dll と quartz.dll だけが呼ぶ関数と、x64 のプログラムの FlsGetValue・FlsSetValue (値が 64 ビット)、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
-/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc) と、WebBrowser の部品
+/// kernelbase.dll と quartz.dll だけが呼ぶ関数と、x64 のプログラムの FlsGetValue・FlsSetValue (値が 64 ビット)、システムのコントロール (Edit など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
+/// ウィンドウも受ける RichEditProc・RichEdit20AProc・ListBoxProc・ButtonProc・StaticProc・EditProc・ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc) と、WebBrowser の部品
 /// (guest/crt/sakeweb.c) が HTML の描画をランタイムの側へ任せる口 (PageOpen・PageLoad・PageClose)。
-pub static APIS: [Api; 34] = [
+pub static APIS: [Api; 40] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
@@ -35,7 +35,13 @@ pub static APIS: [Api; 34] = [
     api!(Sake, "WaitRefusal", wait_refusal),
     api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
     api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),
-    api!(Sake, "ComboBoxProc", combo_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "RichEditProc", rich_edit_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "RichEdit20AProc", rich_edit_20_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "ListBoxProc", list_box_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "ButtonProc", button_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "StaticProc", static_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "EditProc", edit_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "ComboBoxProc", combo_box_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "FlatProc", flat_proc, crate::win::api::FirstUse::UNMEASURED),
     api!(Sake, "TabProc", tab_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),

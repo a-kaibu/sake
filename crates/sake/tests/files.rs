@@ -3,6 +3,10 @@
 //! 位置、長さ、ホストでファイルを閉じる時と順が模型と同じである。
 
 #[cfg(test)]
+#[path = "common/stamped.rs"]
+mod stamped;
+
+#[cfg(test)]
 mod files {
     use std::collections::BTreeMap;
 
@@ -10,7 +14,9 @@ mod files {
     use proptest::prelude::*;
     use sake::host::{Change, FileToken, Finished, FoldedPath, HostPath, Listed, OpenHow, Opened, Ready, Relocation, Namespace, Transfers, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Hold, Share, Span, Usage, Written};
-    use sake::svc::stamps::Entry;
+    use sake::svc::stamps::{Entry, Wish, Wishes};
+
+    use super::stamped::Stamped;
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
     #[derive(Default)]
@@ -63,6 +69,8 @@ mod files {
         wrote: bool,
         /// 前に伝えた後で、このハンドルの書き込みがファイルを伸ばしたか。
         grew: bool,
+        /// このハンドルで書いても動かない、触れた時刻と書いた時刻か。
+        pinned: [bool; 2],
     }
 
     #[derive(Clone, Debug)]
@@ -82,6 +90,8 @@ mod files {
         Stamp(usize, StampOp),
         /// 閉じていないファイルの長さを時刻つきで変えた。
         Resize(usize, u64, u64),
+        /// 閉じていないファイルの作った・触れた・書いた時刻を時刻つきで決めた。
+        SetTimes(usize, [Wish; 3], u64),
         /// 錠を (真なら排他で) 掛ける。
         Lock(usize, (u64, u64), bool),
         /// 錠を外す。
@@ -97,76 +107,6 @@ mod files {
         Copied { from: usize, over: bool, now: u64 },
         Removed(u64),
         RemovedDirectory(u64),
-    }
-
-    /// 時刻と番号の模型: 道筋ごとの (作った時刻、書いた時刻、番号) と、最後に渡した番号と、空いた名前の (前のファイルの作った時刻、
-    /// 空いた時刻) の全て。
-    #[derive(Default)]
-    struct Stamped {
-        known: BTreeMap<Vec<&'static str>, (u64, u64, u64)>,
-        last: u64,
-        left: BTreeMap<Vec<&'static str>, (u64, u64)>,
-    }
-
-    impl Stamped {
-        fn fresh(&mut self, at: &[&'static str], created: u64, now: u64) -> (u64, u64, u64) {
-            self.last = self.last.saturating_add(1);
-            self.known.insert(at.to_vec(), (created, now, self.last));
-            (created, now, self.last)
-        }
-
-        fn of(&mut self, at: &[&'static str], now: u64) -> (u64, u64, u64) {
-            self.known.get(at).copied().unwrap_or_else(|| self.fresh(at, now, now))
-        }
-
-        fn wrote(&mut self, at: &[&'static str], now: u64) {
-            let (created, _, number) = self.of(at, now);
-            self.known.insert(at.to_vec(), (created, now, number));
-        }
-
-        fn above(&mut self, at: &[&'static str], now: u64) {
-            if let Some((_, above)) = at.split_last() {
-                self.wrote(above, now);
-            }
-        }
-
-        /// 空いてから 15 秒までの名前の、前のファイルの作った時刻。
-        fn heir(&self, at: &[&'static str], now: u64) -> Option<u64> {
-            self.left.get(at).filter(|(_, gone)| now.saturating_sub(*gone) <= 150_000_000).map(|(created, _)| *created)
-        }
-
-        fn born(&mut self, at: &[&'static str], file: bool, now: u64) -> (u64, u64, u64) {
-            self.above(at, now);
-            let created = self.heir(at, now).filter(|_| file).unwrap_or(now);
-            self.fresh(at, created, now)
-        }
-
-        fn removed(&mut self, at: &[&'static str], file: bool, now: u64) {
-            let (created, _, _) = self.of(at, now);
-            self.known.remove(at);
-            if file {
-                self.left.insert(at.to_vec(), (created, now));
-            }
-            self.above(at, now);
-        }
-
-        fn moved(&mut self, from: &[&'static str], to: &[&'static str], over: bool, now: u64) {
-            let (created, written, number) = self.of(from, now);
-            if over {
-                self.removed(to, true, now);
-            }
-            self.known.remove(to);
-            self.left.insert(from.to_vec(), (created, now));
-            self.known = core::mem::take(&mut self.known).into_iter().map(|(at, stamp)| match at.strip_prefix(from) {
-                Some(rest) => (to.iter().chain(rest).copied().collect(), stamp),
-                None => (at, stamp),
-            }).collect();
-            if let Some(created) = self.heir(to, now) {
-                self.known.insert(to.to_vec(), (created, written, number));
-            }
-            self.above(from, now);
-            self.above(to, now);
-        }
     }
 
     /// 前の操作からの時間: 短いものと、空いた名前を忘れる 15 秒の前後。
@@ -201,6 +141,11 @@ mod files {
         met(model, at, key, asked).contains(&(false, true)) || (usage == Usage::Write && met(model, at, key, asked).iter().any(|(_, exclusive)| !exclusive))
     }
 
+    /// 一つの時刻への求め。
+    fn wish() -> impl Strategy<Value = Wish> {
+        prop_oneof![Just(Wish::Leave), Just(Wish::Pin), (1u64..1000).prop_map(Wish::Set)]
+    }
+
     fn op() -> impl Strategy<Value = Op> {
         prop_oneof![
             4 => (0usize..PATHS.len(), any::<bool>(), any::<bool>(), any::<(bool, bool, bool)>(), 0u64..64)
@@ -216,6 +161,7 @@ mod files {
             1 => (0usize..DIRS.len(), 0usize..DIRS.len(), clock()).prop_map(|(from, to, now)| Op::Moved { pair: Err((from, to)), over: false, now }),
             1 => (0usize..PATHS.len(), 0u64..64).prop_map(|(at, len)| Op::Replaced(at, len)),
             1 => (0usize..8, 0u64..64, clock()).prop_map(|(at, len, now)| Op::Resize(at, len, now)),
+            2 => (0usize..8, [wish(), wish(), wish()], clock()).prop_map(|(at, wishes, now)| Op::SetTimes(at, wishes, now)),
             4 => (0usize..PATHS.len(), prop_oneof![
                 clock().prop_map(StampOp::Asked),
                 clock().prop_map(StampOp::Born),
@@ -275,6 +221,28 @@ mod files {
         }
     }
 
+    /// 開いたファイル `key` の時刻を、表と手本の両方で決める。
+    fn set_times(files: &mut Files, (model, stamped): (&mut BTreeMap<FileKey, Model>, &mut Stamped), key: FileKey, wishes: [Wish; 3], now: u64) {
+        let [created, accessed, written] = wishes;
+        files.set_times(key, Wishes { created, accessed, written }, now);
+        if let Some(file) = model.get_mut(&key) {
+            for (pinned, wish) in file.pinned.iter_mut().zip([accessed, written]) {
+                *pinned |= wish != Wish::Leave;
+            }
+            stamped.wish(PATHS.get(file.path).unwrap(), now, wishes);
+        }
+    }
+
+    /// 手本で開いたファイル `key` の長さを変えて、伝わる変化を返す。長さを変えるとすぐ伝わり、前に書いた分もここで伝わる。
+    fn resized((model, lengths, stamped): (&mut BTreeMap<FileKey, Model>, &mut BTreeMap<usize, u64>, &mut Stamped), key: FileKey, len: u64, now: u64) -> Option<Written> {
+        let file = model.get_mut(&key)?;
+        let before = lengths.insert(file.path, len).unwrap();
+        let sized = file.grew || before != len;
+        (file.wrote, file.grew) = (false, false);
+        stamped.wrote(PATHS.get(file.path).unwrap(), now, file.pinned);
+        Some(Written { path: path(file.path), sized, archived: false })
+    }
+
     /// 時刻の操作 `op` を道筋 `at` に、表と手本の両方へ行い、答えを比べる。
     fn stamp_step(files: &mut Files, stamped: &mut Stamped, tick: &mut impl FnMut(u64) -> u64, at: usize, op: StampOp) -> Result<(), TestCaseError> {
         let parts = *PATHS.get(at).unwrap();
@@ -282,24 +250,24 @@ mod files {
             StampOp::Asked(now) => {
                 let now = tick(now);
                 let stamp = files.stamps().of(&path(at), now);
-                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.of(parts, now));
+                prop_assert_eq!((stamp.created, stamp.accessed, stamp.written, stamp.number), stamped.of(parts, now));
             }
             StampOp::Born(now) => {
                 let now = tick(now);
                 let stamp = files.stamps().born(path(at), Entry::File, now);
-                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, true, now));
+                prop_assert_eq!((stamp.created, stamp.accessed, stamp.written, stamp.number), stamped.born(parts, true, now));
             }
             StampOp::BornDirectory(now) => {
                 let now = tick(now);
                 let stamp = files.stamps().born(path(at), Entry::Directory, now);
-                prop_assert_eq!((stamp.created, stamp.written, stamp.number), stamped.born(parts, false, now));
+                prop_assert_eq!((stamp.created, stamp.accessed, stamp.written, stamp.number), stamped.born(parts, false, now));
             }
             StampOp::Copied { from, over, now } => {
                 let now = tick(now);
                 files.stamps().wrote_copy(&path(from), &path(at), over, now);
-                let (_, written, _) = stamped.of(PATHS.get(from).unwrap(), now);
-                let (created, _, number) = if over { stamped.of(parts, now) } else { stamped.born(parts, true, now) };
-                stamped.known.insert(parts.to_vec(), (created, written, number));
+                let (_, _, written, _) = stamped.of(PATHS.get(from).unwrap(), now);
+                let (created, _, _, number) = if over { stamped.of(parts, now) } else { stamped.born(parts, true, now) };
+                stamped.known.insert(parts.to_vec(), (created, now, written, number));
             }
             StampOp::Removed(now) => {
                 let now = tick(now);
@@ -431,7 +399,7 @@ mod files {
                         token = token.wrapping_add(1);
                         let key = files.insert(FileToken(token), path(at), read, write, share, len);
                         prop_assert!(!model.contains_key(&key), "鍵は開いている間一意");
-                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false, locks: Vec::new() });
+                        model.insert(key, Model { token: FileToken(token), path: at, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false, pinned: [false; 2], locks: Vec::new() });
                         lengths.insert(at, len);
                         keys.push(key);
                     }
@@ -458,7 +426,7 @@ mod files {
                                 let len = lengths.get_mut(&file.path).unwrap();
                                 file.grew |= file.position > *len;
                                 *len = (*len).max(file.position);
-                                stamped.wrote(PATHS.get(file.path).unwrap(), now);
+                                stamped.wrote(PATHS.get(file.path).unwrap(), now, file.pinned);
                             }
                             sweep(&mut model, &mut lengths, &mut closes, key);
                         }
@@ -497,15 +465,10 @@ mod files {
                     }
                     Op::Resize(at, len, now) => if let Some(&key) = keys.get(at) {
                         let now = tick(now);
-                        // 長さを変えるとすぐ伝わり、前に書いた分もここで伝わる。
-                        let expected = model.get_mut(&key).map(|file| {
-                            let before = lengths.insert(file.path, len).unwrap();
-                            let sized = file.grew || before != len;
-                            (file.wrote, file.grew) = (false, false);
-                            stamped.wrote(PATHS.get(file.path).unwrap(), now);
-                            Written { path: path(file.path), sized, archived: false }
-                        });
-                        prop_assert_eq!(files.resize(key, len, now), expected);
+                        prop_assert_eq!(files.resize(key, len, now), resized((&mut model, &mut lengths, &mut stamped), key, len, now));
+                    },
+                    Op::SetTimes(at, wishes, now) => if let Some(&key) = keys.get(at) {
+                        set_times(&mut files, (&mut model, &mut stamped), key, wishes, tick(now));
                     },
                     Op::Stamp(at, op) => stamp_step(&mut files, &mut stamped, &mut tick, at, op)?,
                     Op::Replaced(at, len) => {

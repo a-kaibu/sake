@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::host::{FileToken, FoldedPath, Namespace};
 use crate::svc::attributes::Marks;
-use crate::svc::stamps::{Entry, Stamps};
+use crate::svc::stamps::{Entry, Pinned, Stamps, Wishes};
 
 pub mod hold;
 pub mod span;
@@ -73,10 +73,34 @@ pub struct OpenFile {
     handles: u32,
     /// 終端していない要求の数。
     in_flight: u32,
-    /// このハンドルで書いたか (ゲストが閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
-    wrote: bool,
-    /// 書いてファイルを伸ばしたか (閉じたときに大きさの変化を伝える。guest/chgkinds.golden の close.written)。
-    grew: bool,
+    /// このハンドルで書いて、まだ伝えていない変化。
+    unsent: Unsent,
+    /// このハンドルで書いても動かさない時刻。
+    pinned: Pinned,
+}
+
+/// 開いたファイルに書いて、まだ伝えていない変化 (ゲストが閉じたときに伝える)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unsent {
+    /// 書いていない。
+    Nothing,
+    /// 書いたが伸ばしていない (閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
+    Written,
+    /// 書いてファイルを伸ばした (閉じたときに大きさの変化も伝える。guest/chgkinds.golden の close.written)。
+    Grown,
+}
+
+impl Unsent {
+    /// `grew` (伸ばしたか) の書き込みの後の変化。
+    ///
+    /// # 契約
+    /// - 後: 一度でも伸ばしていれば [`Unsent::Grown`]、他は [`Unsent::Written`] @test(open_files_follow_the_model)
+    ///
+    /// 篩型で絞らない: 変化はどれでも (選ぶだけ)
+    #[flux_rs::spec(fn(Self, bool) -> Self)]
+    const fn after(self, grew: bool) -> Unsent {
+        if grew || matches!(self, Unsent::Grown) { Unsent::Grown } else { Unsent::Written }
+    }
 }
 
 impl OpenFile {
@@ -322,7 +346,7 @@ impl Files {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, handles: 1, in_flight: 0, wrote: false, grew: false });
+        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, handles: 1, in_flight: 0, unsent: Unsent::Nothing, pinned: Pinned::default() });
         key
     }
 
@@ -448,7 +472,7 @@ impl Files {
     /// 閉じられていて他に要求が無ければホストでも閉じる。
     ///
     /// # 契約
-    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを位置まで伸ばし、書いた時刻を `wrote` にする。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
+    /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを位置まで伸ばし、時刻を [`Stamps::wrote`] で動かす (動かさないと決めた時刻は残す)。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, self.stamps, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
     ///
@@ -477,12 +501,9 @@ impl Files {
         }
         // 0 バイトの書き込みは、書いた時刻も長さも変えない (guest/chgkinds.golden の write.empty)。
         if let Some(now) = wrote.filter(|_| done > 0) {
-            file.wrote = true;
-            if let Some(len) = self.lengths.get_mut(&file.path) {
-                file.grew |= end > *len;
-                *len = (*len).max(end);
-            }
-            self.stamps.wrote(&file.path, now);
+            let grew = self.lengths.get_mut(&file.path).is_some_and(|len| end > std::mem::replace(len, (*len).max(end)));
+            file.unsent = file.unsent.after(grew);
+            self.stamps.wrote(&file.path, now, file.pinned);
         }
         self.sweep(key, storage);
     }
@@ -491,7 +512,7 @@ impl Files {
     ///
     /// # 契約
     /// - 拒む: 無い鍵なら `None`
-    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足し、書いた時刻を `now` にして、変わったものを返す。このハンドルで前に書いた分もこれで伝わり、閉じても伝えない (guest/chgkinds.golden の set_end・close.set_end) @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
+    /// - 後: 表にあれば、その道筋の長さを `len` にし (位置はそのまま)、印に ARCHIVE を足し、時刻を [`Stamps::wrote`] で動かして、変わったものを返す。このハンドルで前に書いた分もこれで伝わり、閉じても伝えない (guest/chgkinds.golden の set_end・close.set_end) @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
     /// - 変える: self.lengths, self.marks, self.open, self.stamps
     ///
     /// 篩型で絞らない: 長さと時刻はどの値でも (覚えるだけ)
@@ -499,17 +520,31 @@ impl Files {
     #[flux_rs::spec(fn(&mut Self, FileKey, u64, u64) -> Option<Written>)]
     pub fn resize(&mut self, key: FileKey, len: u64, now: u64) -> Option<Written> {
         let file = self.open.get_mut(&key)?;
-        let mut sized = std::mem::take(&mut file.grew);
-        file.wrote = false;
+        let mut sized = std::mem::replace(&mut file.unsent, Unsent::Nothing) == Unsent::Grown;
         if let Some(known) = self.lengths.get_mut(&file.path) {
             sized |= *known != len;
             *known = len;
         }
         // 長さを変えたファイルはすぐ ARCHIVE を持つ (guest/fileattr.golden の open.set_end)。
         let path = file.path.clone();
-        self.stamps.wrote(&path, now);
+        let pinned = file.pinned;
+        self.stamps.wrote(&path, now, pinned);
         let archived = self.archive(&path);
         Some(Written { path, sized, archived })
+    }
+
+    /// 開いたファイルの三つの時刻を、時刻 `now` に `wishes` で決めた (SetFileTime)。
+    ///
+    /// # 契約
+    /// - 後: 表にあれば、その道筋の時刻を [`Stamps::set`] で決め、このハンドルで動かさない時刻を [`Pinned::after`] にする @test(open_files_follow_the_model) @test(sake::guests timekeep::the_default_host_matches_windows)
+    /// - 変える: self.open, self.stamps
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, FileKey, Wishes, u64))]
+    pub fn set_times(&mut self, key: FileKey, wishes: Wishes, now: u64) {
+        let Some(file) = self.open.get_mut(&key) else { return };
+        file.pinned = file.pinned.after(wishes);
+        self.stamps.set(&file.path, wishes, now);
     }
 
     /// 道筋 `path` のファイルの覚えている印に ARCHIVE を足す (覚えていないファイルは作った直後と同じく ARCHIVE を持つ)。
@@ -560,7 +595,7 @@ impl Files {
             file.handles = file.handles.saturating_sub(1);
             return None;
         }
-        let mut written = self.release(key).and_then(|file| file.wrote.then(|| Written { path: file.path.clone(), sized: file.grew, archived: false }));
+        let mut written = self.release(key).and_then(|file| (file.unsent != Unsent::Nothing).then(|| Written { path: file.path.clone(), sized: file.unsent == Unsent::Grown, archived: false }));
         // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
         if let Some(written) = &mut written {
             written.archived = self.archive(&written.path);

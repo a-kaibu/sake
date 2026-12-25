@@ -71,6 +71,7 @@ pub mod xinput1_4;
 pub mod xinput9_1_0;
 pub mod uxtheme;
 mod shlwapi;
+pub mod sfc;
 pub mod shell32;
 pub mod version;
 pub mod combase;
@@ -298,6 +299,8 @@ pub struct Core {
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
     pub(in crate::win) start: Rights,
+    /// このプロセスが字の並びを測ったか。
+    pub(in crate::win) texts: gdi32::text::extent::Measured,
     /// した、DLL を読み込む動作。
     pub(in crate::win) deeds: companions::Deeds,
     /// 実行に入れた葉の DLL の一覧。

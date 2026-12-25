@@ -304,6 +304,7 @@ IsBadCodePtr@4
 IsBadReadPtr@8
 IsBadStringPtrA@8
 IsBadStringPtrW@8
+IsBadWritePtr@8
 IsDBCSLeadByte@4
 IsDBCSLeadByteEx@8
 IsDebuggerPresent@0
@@ -411,6 +412,7 @@ SetFileAttributesW@8
 SetFileCompletionNotificationModes@8
 SetFilePointer@16
 SetFilePointerEx@20
+SetFileTime@16
 SetHandleCount@4
 SetHandleInformation@12
 SetLastError@4

@@ -18,6 +18,8 @@
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
 //! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden と guest/meiryow.ja-golden (同じ PC) と guest/fontfamw.golden (CI) から作る (build/fontlist.rs)。
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
+//! 系のビットマップ OBM_CHECKBOXES の表 (`OUT_DIR/checkboxes_table.rs`) も guest/wizfont.ja-golden から、ビットマップの書体の寸法の表 (`OUT_DIR/raster_table.rs`)
+//! と DrawTextW の制御文字の幅の表 (`OUT_DIR/control_table.rs`) も guest/wiztext.ja-golden から作る (build/wizfont.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
@@ -91,6 +93,8 @@ mod sortkey;
 mod joined;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/wizfont.rs"]
+mod wizfont;
 #[path = "build/wic.rs"]
 mod wic;
 #[path = "build/stretch.rs"]
@@ -258,12 +262,21 @@ fn letter_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
     emit(out, &guest.join("fontnames.932.txt"), "fontnames_table.rs", fontnames::generate)
 }
 
+/// 日本語版 Windows の、チェックの絵・ビットマップの書体・制御文字・書体のつなぎの表。`cp932` は guest/cp932.golden の中身。
+fn wizard_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
+    emit(out, &guest.join("wizfont.ja-golden"), "checkboxes_table.rs", wizfont::check_boxes)?;
+    emit(out, &guest.join("wiztext.ja-golden"), "raster_table.rs", wizfont::raster)?;
+    emit(out, &guest.join("wiztext.ja-golden"), "control_table.rs", wizfont::controls)?;
+    emit(out, &guest.join("linkdraw.ja-golden"), "linked_table.rs", |golden| wizfont::linked(golden, cp932))
+}
+
 fn main() -> Done {
     let (guest, out) = sake_tablegen::places()?;
     let (guest, out) = (guest.as_path(), out.as_path());
     let cp932 = read(&guest.join("cp932.golden"))?;
     letter_tables(guest, out, &cp932)?;
     menu_tables(guest, out, &cp932)?;
+    wizard_tables(guest, out, &cp932)?;
     indexed_tables(guest, out)?;
     spi_tables(guest, out)?;
     exports_table(guest, out)?;

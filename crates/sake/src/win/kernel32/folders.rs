@@ -51,16 +51,17 @@ pub static APIS: [Api; 13] = [
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
-const WINDOWS: &str = "Windows";
-/// Windows のディレクトリの下の一時のディレクトリの名前。
-const TEMP: &str = "Temp";
+pub(super) const WINDOWS: &str = "Windows";
 /// Windows のディレクトリの下のシステムのディレクトリの名前 (32 ビットのプロセスの `GetSystemDirectoryA` も
 /// `C:\Windows\system32` を返す。guest/windir.golden の sys.*)。
-const SYSTEM: &str = "system32";
+pub(super) const SYSTEM: &str = "system32";
 /// [`SYSTEM`] の、記憶域に置かれた綴り (guest/searchpath.golden の long [c:\windows\SYSTEM32])。
 const SYSTEM_STORED: &str = "System32";
 /// Windows のディレクトリの下の 32 ビットのシステムのディレクトリの名前 (guest/wow64dir.golden)。
 const SYSTEM_WOW64: &str = "SysWOW64";
+
+/// Windows のディレクトリの下の一時のディレクトリの名前。
+const TEMP: &str = "Temp";
 
 /// 起動のときに C: にあるディレクトリ (記憶域の根からの部分。上のディレクトリも一緒に作る): Windows のディレクトリと、その下の一時の
 /// ディレクトリとシステムのディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の

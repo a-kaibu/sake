@@ -7,11 +7,12 @@ use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
+use crate::win::user32::derived::WM_CHANGEUISTATE;
 use crate::win::user32::input::WM_ACTIVATE;
 use crate::win::user32::seq::{Done, Send, Step};
 use crate::win::user32::{Hwnd, control};
 use crate::win::{Reply, state};
-use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_CHANGEUISTATE, WM_INITDIALOG};
+use super::{DM_GETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_INITDIALOG};
 use super::{extra_word, first_tab_stop, modal, own_class, put_word};
 
 /// DC_HASDEFID。

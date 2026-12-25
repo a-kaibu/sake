@@ -116,6 +116,21 @@ impl Gdi {
         self.brush(handle)
     }
 
+    /// 赤・緑・青の印の色の、単色のブラシ `handle` の色。
+    ///
+    /// # 契約
+    /// - 拒む: ブラシでないか単色でないか、番号の色か、DC ごとに色の変わる DC_BRUSH なら `None`
+    /// - 後: ブラシの色 @test(sake::wizard wizpaint_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Gdi, Hgdi) -> Option<super::surface::Rgb>)]
+    pub(in crate::win) fn plain_brush(&self, handle: Hgdi) -> Option<super::surface::Rgb> {
+        match self.brush(handle) {
+            Some(Brush::Solid(color)) if handle != stock(DC_BRUSH) => color.plain(),
+            Some(_) | None => None,
+        }
+    }
+
     /// 色空間 `space` を選んでいる DC `dc` を ON にするときの様子。
     ///
     /// # 契約

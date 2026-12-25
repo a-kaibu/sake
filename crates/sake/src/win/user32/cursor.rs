@@ -70,6 +70,22 @@ impl Clone for Cursor {
     }
 }
 
+/// CreateIcon の白黒のアイコン。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Mono {
+    /// 幅と高さ。
+    pub size: (u32, u32),
+    /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
+    pub planes: [Vec<u8>; 2],
+}
+
+/// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
+impl Clone for Mono {
+    fn clone(&self) -> Mono {
+        Mono { size: self.size, planes: self.planes.clone() }
+    }
+}
+
 /// 資源のアイコンを読むときに求めた大きさ。同じ組でも大きさが違えば別の共有のハンドル (Windows 実機 guest/bgiwin.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum IconSize {
@@ -77,6 +93,18 @@ pub enum IconSize {
     Default,
     /// SM_CXSMICON・SM_CYSMICON の 16x16 (LoadImageA)。
     Small,
+}
+
+/// CreateIcon と ExtractIconA のアイコンの今。
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Own {
+    /// 在る。
+    Alive(super::picture::Picture),
+    /// 小さいアイコンを作ったクラスが使ううちに DestroyIcon した。
+    Held {
+        /// その後にそのクラスのウィンドウを作ったか。
+        used: bool,
+    },
 }
 
 /// カーソルの表。
@@ -93,8 +121,8 @@ pub struct Cursors {
     /// LoadIconA と LoadImageA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前, 大きさ) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key, IconSize), Hcursor>,
-    /// ExtractIconA が作った、共有でない資源のアイコン: ハンドルから像の組の (モジュール, 名前)。カーソルと同じハンドルの並び。
-    extracted: BTreeMap<Hcursor, (u32, crate::pe::Key)>,
+    /// CreateIcon と ExtractIconA のアイコン。カーソルと同じハンドルの並び。ハンドルは [`Cursors::create_icon`] だけが振る。
+    created: BTreeMap<Hcursor, Own>,
     next: u32,
     /// スレッドごとのカーソルの表示の数 (ShowCursor)。表に無いスレッドは [`FIRST_SHOWN`]。
     shown: BTreeMap<ThreadId, i32>,
@@ -136,14 +164,14 @@ impl Cursors {
         self.cursors.get(&handle)
     }
 
-    /// `handle` が、像を読まずに振ったアイコンのハンドルか。
+    /// `handle` が、カーソルの面を持たないアイコンのハンドルか。
     ///
     /// # 契約
-    /// - 後: 資源のアイコンの共有のハンドルか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
+    /// - 後: 資源のアイコンの共有のハンドルか、CreateIcon か ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub(super) fn undrawn(&self, handle: Hcursor) -> bool {
-        self.is_shared_icon(handle) || self.is_extracted(handle)
+        self.is_shared_icon(handle) || self.picture(handle).is_some()
     }
 
     /// スレッド `thread` の今のカーソルを `next` に替え、前のカーソルを返す。
@@ -231,40 +259,92 @@ impl Cursors {
         Some(handle)
     }
 
-    /// WM_SETICON が大きいアイコンから作る小さいアイコンに、カーソルと同じ並びの新しいハンドルを振る。
+    /// CreateIcon か ExtractIconA のアイコンを新しいハンドルで置く。
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: 次の奇数のハンドル (共有のアイコンではない) @test(sake::guests bigicon::the_default_host_matches_windows)
+    /// - 後: 次の奇数のハンドルで置いて返す @test(sake::guests iconown::the_default_host_matches_windows)
+    /// - 変える: self.created, self.next
+    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+    pub fn create_icon(&mut self, icon: super::picture::Picture) -> Option<Hcursor> {
+        let handle = self.take()?;
+        self.created.insert(handle, Own::Alive(icon));
+        Some(handle)
+    }
+
+    /// CreateIcon か ExtractIconA のアイコンの像。
+    ///
+    /// # 契約
+    /// - 拒む: [`Cursors::create_icon`] が振っていないか、DestroyIcon したアイコンなら `None`
+    /// - 後: 作ったときの像 @test(sake::guests iconown::the_default_host_matches_windows)
+    #[must_use]
+    pub fn picture(&self, icon: Hcursor) -> Option<&super::picture::Picture> {
+        match self.created.get(&icon)? {
+            Own::Alive(picture) => Some(picture),
+            Own::Held { .. } => None,
+        }
+    }
+
+    /// クラスが使ううちに DestroyIcon したアイコンを覚える。
+    ///
+    /// # 契約
+    /// - 後: `icon` は、その後にウィンドウを作っていないものになる @test(sake::guests iconclass::the_default_host_matches_windows)
+    /// - 変える: self.created
+    pub fn hold(&mut self, icon: Hcursor) {
+        self.created.insert(icon, Own::Held { used: false });
+    }
+
+    /// クラスが使ううちに DestroyIcon したアイコンなら、その後にそのクラスのウィンドウを作ったか。
+    ///
+    /// # 契約
+    /// - 拒む: [`Cursors::hold`] したアイコンでなければ `None`
+    /// - 後: [`Cursors::window_uses`] の後なら真 @test(sake::guests iconclass::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held(&self, icon: Hcursor) -> Option<bool> {
+        match self.created.get(&icon)? {
+            Own::Alive(_) => None,
+            Own::Held { used } => Some(*used),
+        }
+    }
+
+    /// 大きいアイコンが `icon` のクラスのウィンドウを作る。
+    ///
+    /// # 契約
+    /// - 後: `icon` が [`Cursors::hold`] したものなら、ウィンドウを作ったと覚える @test(sake::guests iconclass::the_default_host_matches_windows)
+    /// - 変える: self.created
+    pub fn window_uses(&mut self, icon: Hcursor) {
+        if let Some(Own::Held { used }) = self.created.get_mut(&icon) {
+            *used = true;
+        }
+    }
+
+    /// CreateIcon のアイコンを ([`Cursors::hold`] したものも) 忘れる。
+    ///
+    /// # 契約
+    /// - 後: `icon` はどの種類でもないハンドルになる @test(sake::guests iconclass::the_default_host_matches_windows)
+    /// - 変える: self.created
+    pub fn release(&mut self, icon: Hcursor) {
+        self.created.remove(&icon);
+    }
+
+    /// WM_SETICON が大きいアイコンから作る小さいアイコンに、カーソルと同じ並びの新しいハンドルを振る (持つのはウィンドウ、[`super::caption::made`])。
+    ///
+    /// # 契約
+    /// - 拒む: ハンドルが尽きれば `None`
+    /// - 後: 次の奇数のハンドル (共有のアイコンではない) @test(sake::guests seticon::the_default_host_matches_windows)
     /// - 変える: self.next
-    /// - 失敗: 何も変えない @test(sake::guests bigicon::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
     pub fn make_icon(&mut self) -> Option<Hcursor> {
         self.take()
     }
 
-    /// 資源のアイコンの組から、共有でない新しいアイコンを作る。
+    /// CreateCursor か資源から作ったカーソルのハンドルか。
     ///
     /// # 契約
-    /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: 次の奇数のハンドルを (モジュール, 名前) のアイコンにして返す @test(sake::guests dxutwin::the_default_host_matches_windows)
-    /// - 変える: self.extracted, self.next
-    /// - 失敗: 何も変えない @test(the_resicon_scenario_translated_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表に入れるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, crate::pe::Key) -> Option<Hcursor>)]
-    pub fn extract_icon(&mut self, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
-        let handle = self.take()?;
-        self.extracted.insert(handle, (module, name));
-        Some(handle)
-    }
-
-    /// ExtractIconA が作ったアイコンか。
-    ///
-    /// # 契約
-    /// - 後: [`Cursors::extract_icon`] が振ったハンドルなら真 @test(sake::guests dxutwin::the_default_host_matches_windows)
+    /// - 後: [`Cursors::insert`] が振って消えていないハンドルなら真 @test(sake::guests iconown::the_default_host_matches_windows)
     #[must_use]
-    pub fn is_extracted(&self, handle: Hcursor) -> bool {
-        self.extracted.contains_key(&handle)
+    pub fn is_created_cursor(&self, handle: Hcursor) -> bool {
+        self.cursors.contains_key(&handle)
     }
 
     /// 次のハンドルを取る。
@@ -309,21 +389,59 @@ const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
 }
 
-/// AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。
+/// 白黒の面 `plane` (幅 `width`、行は 2 バイトの境へ揃える) の (`x`, `y`) のビット。
+///
+/// # 契約
+/// - 拒む: 幅の右か、面の外の位置なら `None`
+/// - 後: 行の左の画素がバイトの上のビット @test(sake::guests seldir::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (外は `None`)
+#[flux_rs::spec(fn(&[u8], u32, u32, u32) -> Option<bool>)]
+pub(super) fn plane_bit(plane: &[u8], width: u32, x: u32, y: u32) -> Option<bool> {
+    let at = plane_len(width, 1).checked_mul(y)?.checked_add(x / 8).filter(|_| x < width)?;
+    plane.get(usize::try_from(at).ok()?).map(|byte| byte << (x % 8) & 0x80 != 0)
+}
+
+/// 白黒の AND の面と XOR の面を `at` の番地から読む。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 二つの面。触れられなければ access violation の答え @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を読むために借りる
+///
+/// 篩型で絞らない: 番地や大きさはどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End>)]
+pub(super) fn read_planes(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32), [and, xor]: [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End> {
+    let at = ctx.at();
+    let len = crate::guest::host_len(plane_len(width, height));
+    let mut planes = [vec![0u8; len], vec![0u8; len]];
+    let [and_plane, xor_plane] = &mut planes;
+    let read = abi::read_into(ctx.core().process, ctx.env(), and, and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), xor, xor_plane));
+    Ok(match read.or_raise(at)? {
+        Ok(()) => Ok(planes),
+        Err(reply) => Err(reply),
+    })
+}
+
+/// # 契約
+/// - 拒む: 正でない大きさ、ハンドルが尽きたなら `End`
+/// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Coord, Coord, Extent, Extent, Va, Va)) -> Result<Reply, End>)]
 fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (Hinstance, Coord, Coord, Extent, Extent, Va, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "CreateCursor";
     if width.0 <= 0 || height.0 <= 0 {
         return Err(unsupported(API, User32Case::NonPositiveSize));
     }
-    let len = crate::guest::host_len(plane_len(width.0.cast_unsigned(), height.0.cast_unsigned()));
-    let (mut and_plane, mut xor_plane) = (vec![0u8; len], vec![0u8; len]);
-    let read = abi::read_into(ctx.core().process, ctx.env(), and, &mut and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), xor, &mut xor_plane));
-    if let Err(reply) = read.or_raise(at)? {
-        return Ok(reply);
-    }
-    let cursor = Cursor { hot: (x.0, y.0), size: (width.0.cast_unsigned(), height.0.cast_unsigned()), and: and_plane, xor: Xor::Mono(xor_plane) };
+    let [and, xor] = match read_planes(ctx, (width.0.cast_unsigned(), height.0.cast_unsigned()), [and, xor])? {
+        Ok(planes) => planes,
+        Err(reply) => return Ok(reply),
+    };
+    let cursor = Cursor { hot: (x.0, y.0), size: (width.0.cast_unsigned(), height.0.cast_unsigned()), and, xor: Xor::Mono(xor) };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }

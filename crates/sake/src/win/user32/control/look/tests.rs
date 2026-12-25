@@ -64,7 +64,7 @@ fn row(ops: &[Op], width: i64, y: i64) -> String {
                         letter = '#';
                     }
                 }
-                Op::Brush(..) | Op::Fill(..) | Op::Text(..) | Op::Invert(_) | Op::Bitmap(..) => {}
+                Op::Brush(..) | Op::Fill(..) | Op::Text(..) | Op::Within(..) | Op::Invert(_) | Op::Bitmap(..) => {}
             }
         }
         letter

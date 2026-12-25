@@ -1,0 +1,82 @@
+shdir: start
+icon.trial=0x00000001 error=0x00000000
+ handle=0x00000000 index=0xfffffffd attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
+icon.again=0x00000001 error=0x00000000
+ handle=0x00000000 index=0xfffffffd attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
+icon.other=0x00000001 error=0x00000000
+ handle=0x00000000 index=0xfffffffd attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
+icon.empty=0x00000001 error=0x00000000
+ handle=0x00000000 index=0xfffffbf7 attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
+icon.open=0x00000001 error=0x00000000
+ handle=0x00000000 index=0xfffffffd attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
+icon.small=0x00000001 error=0x00000000
+ handle=0x00000000 index=0xfffffffd attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
+icon.size_zero=0x00000001 error=0x00000000
+ handle=0x00000000 index=0xfffffffd attributes=0x00000000 display=C:\Windows\system32\imageres.dll tail=0x00000000 type=0x00000000,0x000000aa
+icon.missing=0x00000000 error=0x00000002
+ handle=0x00000002 index=0xaaaaaaaa attributes=0xaaaaaaaa display=(kept) tail=0x00000000 type=0x000000aa,0x000000aa
+write.good=0x00000000 error=0x00001234
+write.null=0x00000001 error=0x00001234
+write.null_zero=0x00000000 error=0x00001234
+write.code=0x00000001 error=0x00001234
+write.code_zero=0x00000000 error=0x00001234
+write.wraps=0x00000001 error=0x00001234
+write.committed=0x00000000 error=0x00001234
+write.past=0x00000001 error=0x00001234
+write.reserved=0x00000001 error=0x00001234
+write.kept=0x0000005a error=0x00001234
+folder.windows=0x00000000 error=0x00000000
+ path=C:\Windows
+folder.system=0x00000000 error=0x00000000
+ path=C:\Windows\system32
+folder.system_x86=0x00000000 error=0x00000000
+ path=C:\Windows\SysWOW64
+folder.program_files=0x00000000 error=0x00000000
+ path=C:\Program Files (x86)
+folder.program_files_x86=0x00000000 error=0x00000000
+ path=C:\Program Files (x86)
+folder.common_files=0x00000000 error=0x00000000
+ path=C:\Program Files (x86)\Common Files
+folder.common_files_x86=0x00000000 error=0x00000000
+ path=C:\Program Files (x86)\Common Files
+folder.fonts=0x00000000 error=0x00000000
+ path=C:\Windows\Fonts
+folder.common_appdata=0x00000000 error=0x00000000
+ path=C:\ProgramData
+folder.common_documents=0x00000000 error=0x000003f0
+ path=<users>\Public\Documents
+folder.common_programs=0x00000000 error=0x000003f0
+ path=C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+folder.common_start_menu=0x00000000 error=0x000003f0
+ path=C:\ProgramData\Microsoft\Windows\Start Menu
+folder.common_startup=0x00000000 error=0x000003f0
+ path=C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
+folder.common_desktop=0x00000000 error=0x000003f0
+ path=<users>\Public\Desktop
+folder.common_templates=0x00000000 error=0x000003f0
+ path=C:\ProgramData\Microsoft\Windows\Templates
+folder.personal=0x00000000 error=0x000003f0
+ path=<users>\<user>\Documents
+folder.appdata=0x00000000 error=0x000003f0
+ path=<users>\<user>\AppData\Roaming
+folder.local_appdata=0x00000000 error=0x000003f0
+ path=<users>\<user>\AppData\Local
+folder.desktop=0x00000000 error=0x000003f0
+ path=<users>\<user>\Desktop
+folder.programs=0x00000000 error=0x000003f0
+ path=<users>\<user>\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+folder.start_menu=0x00000000 error=0x000003f0
+ path=<users>\<user>\AppData\Roaming\Microsoft\Windows\Start Menu
+folder.profile=0x00000000 error=0x000003f0
+ path=<users>\<user>
+folder.create_appdata=0x00000000 error=0x000000b7
+ path=<users>\<user>\AppData\Roaming
+folder.windows_default=0x00000000 error=0x00000000
+ path=C:\Windows
+folder.windows_flags=0x00000000 error=0x000003f0
+ path=C:\Windows
+folder.virtual=0x80004005 error=0x00000000
+ path=(kept)
+folder.unknown=0x80070057 error=0x00001234
+ path=(kept)
+shdir: end

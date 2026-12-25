@@ -16,7 +16,7 @@ use crate::guest::Va;
 use crate::win::args::{Coord, DataLength, Hdc};
 use crate::win::cases::Gdi32Case;
 use crate::win::gdi32::api::dc_ref_of;
-use crate::win::gdi32::draw::{Pixels, fill, paint, draw_target, selects_default_bitmap};
+use crate::win::gdi32::draw::{Pixels, fill, paint, Target, draw_target, selects_default_bitmap};
 use crate::win::gdi32::entry::solid_raw;
 use crate::win::gdi32::surface::{Area, Depth, Region, Rgb, from_raw, to_raw};
 use super::cleartype::{self, Levels};
@@ -370,18 +370,17 @@ pub(in crate::win::gdi32) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, t
     Ok((line.end.0, line.height, line.ascent))
 }
 
-/// 文字列を、左上 `(x, y)` に、背景を塗らずに色 `color` で描く (user32 のコントロールの文字)。
+/// DC `dc` の書体の文字列を、面 `target` の左上 `at` に、背景を塗らずに色 `color` で描く (user32 のコントロールの文字)。
 ///
 /// # 契約
-/// - 拒む: [`laid`]・[`draw_target`]・[`ink`] の拒むものなら `End`
+/// - 拒む: [`laid`]・[`ink`] の拒むものなら `End`
 /// - 後: 文字の画素だけを書く @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く途中で止まる
 ///
 /// 篩型で絞らない: 座標はどの値でも (clip で切る)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), &[u8], Rgb, Smoothing) -> Result<(), End>)]
-pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, at: (i64, i64), text: &[u8], color: Rgb, smoothing: Smoothing) -> Result<(), End> {
-    let target = draw_target(ctx, api, dc)?;
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, &Target, (i64, i64), &[u8], (Rgb, Smoothing)) -> Result<(), End>)]
+pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, target: &Target, at: (i64, i64), text: &[u8], (color, smoothing): (Rgb, Smoothing)) -> Result<(), End> {
     let line = laid(ctx.dll(), api, dc, &Text::Ansi(text.to_vec()), (0, &Pace::Natural), target.pixels.layout().depth(), smoothing)?;
     ink(ctx, api, &target.pixels, &target.clip, &line.marks, at, color)
 }

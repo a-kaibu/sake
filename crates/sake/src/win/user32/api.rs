@@ -8,6 +8,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_encoding};
+use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_a, def_window_proc_w};
@@ -22,14 +23,14 @@ use super::{Encoding, Hwnd, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::gdi32::{fill_rect, frame_rect, invert_rect};
+use crate::win::gdi32::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 48] = [
+pub static APIS: [Api; 50] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -52,9 +53,11 @@ pub static APIS: [Api; 48] = [
     api!(User32, "FillRect", fill_rect, crate::win::api::FirstUse::CALLED),
     api!(User32, "FrameRect", frame_rect),
     api!(User32, "InvertRect", invert_rect),
+    api!(User32, "DrawFocusRect", draw_focus_rect),
     api!(User32, "ShowWindow", show_window),
     api!(User32, "SetForegroundWindow", set_foreground_window),
     api!(User32, "GetForegroundWindow", get_foreground_window),
+    api!(User32, "SetActiveWindow", set_active_window),
     api!(User32, "SetFocus", set_focus),
     api!(User32, "GetFocus", get_focus),
     api!(User32, "GetActiveWindow", get_active_window),
@@ -196,54 +199,55 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、NULL のモジュールで問うたアトム、[`super::sysclass::fields`] の拒むシステムのクラス、ゲストのクラスに無い今在る RichEdit のクラスの名前、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでゲストのクラスを、無ければ名前でシステムのクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: W で登録したクラス、アトムで問うた NULL のモジュール、[`super::sysclass::fields`] の拒むシステムのクラス、実行ファイルでないモジュールに問うた RichEdit と版 6 のコモンコントロールのクラス、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL) を書いてアトムを返し、最後のエラーは変えない。ゲストのクラスに無い名前は、モジュールが何でもシステムのクラスを引き ([`super::derived::class::describe`]・[`super::sysclass::fields`])、モジュールの欄は問うたものになる。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests sysclass::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。ゲストのクラスは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoA";
-    let found = match name(ctx, API, class_name.get())? {
-        Ok(Ok(text)) => {
-            let key = class_key(text);
-            let own = module_class(ctx, API, &key, instance.0)?;
-            if own.is_none() && let Some((atom, fields)) = super::sysclass::fields(ctx, API, &key, instance.0, class_name.get())? {
-                return write_class_info(ctx, wc.get(), atom, fields);
-            }
-            own
-        }
-        Ok(Err(_)) if instance.0 == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
-        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance.0).map(|class| class.atom),
+    let (instance, class_name, wc) = (instance.0, class_name.get(), wc.get());
+    let asked = match name(ctx, API, class_name)? {
+        Ok(asked) => asked.map(class_key),
         Err(reply) => return Ok(reply),
     };
-    let Some(class) = found.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
-        return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
+    let found = match &asked {
+        Ok(key) => ctx.dll().find_class(key, instance),
+        Err(_) if instance == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
+        Err(atom) => ctx.dll().local.classes.get(atom).filter(|class| class.instance == instance).map(|class| class.atom),
     };
-    require_encoding(API, Encoding::Ansi, class.encoding)?;
-    if class.icon_replaced {
-        return Err(unsupported(API, User32Case::ClassIconReplaced));
-    }
-    if class.menu_name.is_some() {
-        return Err(unsupported(API, User32Case::ClassMenuNameInfo));
-    }
-    let fields = [class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name.get()];
-    let atom = class.atom;
-    write_class_info(ctx, wc.get(), atom, fields)
-}
-
-/// GetClassInfoA の見つけた答え: WNDCLASSA の 10 語 `fields` を `wc` に書いてアトムを返す。
-///
-/// # 契約
-/// - 拒む: 書けない番地なら `End`
-/// - 後: 10 語を書いてアトム。最後のエラーは変えない @test(sake::guests sysclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くためにゲストのメモリを借りた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u16, [u32; 10]) -> Result<Reply, End>)]
-fn write_class_info(ctx: &mut Ctx<'_, '_, User>, wc: u32, atom: u16, fields: [u32; 10]) -> Result<Reply, End> {
+    let guest = found.and_then(|atom| ctx.dll().local.classes.get(&atom)).filter(|class| class.instance != 0);
+    let (fields, atom) = match (guest, asked) {
+        (Some(class), _) => {
+            require_encoding(API, Encoding::Ansi, class.encoding)?;
+            if class.icons.replaced {
+                return Err(unsupported(API, User32Case::ClassIconReplaced));
+            }
+            if class.menu_name.is_some() {
+                return Err(unsupported(API, User32Case::ClassMenuNameInfo));
+            }
+            ([class.style, class.proc_addr, ctx.dll().local.class_extra(class.atom), class.window_extra, class.instance, class.icons.big, class.cursor, class.background, 0, class_name], class.atom)
+        }
+        (None, Err(_)) => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
+        (None, Ok(key)) => {
+            let known = super::derived::class::Known::named(&key);
+            let rich = super::richedit::present(ctx, &key);
+            let elsewhere = instance != 0 && instance != ctx.core().image_base;
+            if elsewhere && (rich.is_some() || known.is_some() && super::derived::class::common_controls_6(ctx, API)?) {
+                return Err(unsupported(API, User32Case::GlobalClassLookup));
+            }
+            match (known, rich) {
+                (Some(class), _) => super::derived::class::describe(ctx, API, class, instance, class_name)?,
+                (None, Some(class)) => super::derived::class::describe_rich(ctx, class, instance, class_name)?,
+                (None, None) => match super::sysclass::fields(ctx, API, &key, instance, class_name)? {
+                    Some(found) => found,
+                    None => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
+                },
+            }
+        }
+    };
     let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(wc), &bytes).or_fault()?.is_err() {
         return Err(unsupported("GetClassInfoA", User32Case::UnwritableWndClassA));
@@ -278,6 +282,7 @@ pub(crate) fn then(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.shared.gdi32, win.core.code_page, thread, result),
         Then::PaletteCount { out } => crate::win::windowscodecs::proxies::counted(&mut Ctx::new(win, env, at), out, result, contents),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
+        Then::Stream(streaming) => super::derived::stream::returned(&mut Ctx::new(win, env, at), *streaming, result, contents),
         Then::ErrorInfo(step) => crate::win::oleaut32::errinfo::returned(&mut Ctx::new(win, env, at), step, result),
         Then::Automation(work) => crate::win::oleaut32::work::returned(&mut Ctx::new(win, env, at), *work, result, contents),
         Then::SheetPage(page) => crate::win::comctl32::sheet::released(&mut Ctx::new(win, env, at), page),

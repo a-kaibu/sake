@@ -160,7 +160,7 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
         GWL_USERDATA => core::mem::replace(&mut window.user_data, value.0),
         GWL_STYLE => return super::place::style::set_style(ctx, api, hwnd, value.0),
         GWL_EXSTYLE => return super::place::style::set_ex_style(ctx, api, hwnd, value.0),
-        GWL_ID if window.role == super::Role::Guest && let super::Family::Child { id, .. } = &mut window.family => core::mem::replace(id, value.0),
+        GWL_ID if window.role.guest_class() && let super::Family::Child { id, .. } = &mut window.family => core::mem::replace(id, value.0),
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
             return Err(unsupported(api, User32Case::RewriteModuleParentId));
         }

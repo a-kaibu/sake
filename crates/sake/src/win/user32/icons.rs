@@ -7,24 +7,26 @@
 //! ERROR_RESOURCE_DATA_NOT_FOUND。
 
 use crate::guest::Va;
-use crate::win::args::{Hicon, Hinstance};
+use crate::win::args::{Extent, Hicon, Hinstance, Number};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::Encoding;
-use super::cursor::{ARROW, Hcursor};
+use super::class::icon::Usage;
+use super::cursor::{ARROW, Hcursor, Mono};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// アイコンの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(User32, "LoadIconA", load_icon_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "LoadIconW", load_icon_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "LoadCursorA", load_cursor_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "LoadCursorW", load_cursor_w, crate::win::api::FirstUse::CALLED),
-    api!(User32, "DestroyIcon", destroy_icon),
+    api!(User32, "CreateIcon", create_icon, crate::win::api::FirstUse::CALLED),
+    api!(User32, "DestroyIcon", destroy_icon, crate::win::api::FirstUse::CALLED),
 ];
 
 /// LoadIconA・LoadCursorA(NULL, 番号) の測った結果。
@@ -156,25 +158,6 @@ pub fn application_icon() -> u32 {
     handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
 }
 
-/// 共有のアイコン (LoadIconA(NULL, ..) のハンドル) の番号。
-///
-/// # 契約
-/// - 拒む: 共有のアイコンでなければ `None`
-/// - 後: そのハンドルを返す LoadIconA(NULL, 番号) の番号 @test(sake::guests iconerr::the_default_host_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn shared_icon(handle: Hcursor) -> Option<u32> {
-    let mut next = FIRST_SHARED;
-    for (kind, id) in shared_handles() {
-        if next == handle.0 {
-            return (kind == Kind::Icon).then_some(id);
-        }
-        next = next.saturating_add(2);
-    }
-    None
-}
-
 /// LoadIconA・LoadIconW・LoadCursorA・LoadCursorW。A 版と W 版は名前の読み方だけが違う (Windows 実機 guest/loadiconw.golden)。
 ///
 /// # 契約
@@ -264,22 +247,206 @@ fn load_cursor_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -
     load(ctx, Encoding::Wide, Kind::Cursor, module.0, name.get())
 }
 
+/// ハンドルの今の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Standing {
+    /// LoadIconA(NULL, ..) の標準の共有のアイコン。
+    Stock,
+    /// LoadIconA が資源から作った共有のアイコン。
+    Loaded,
+    /// CreateIcon のアイコン。
+    Created,
+    /// WM_SETICON が大きいアイコンから作った小さいアイコン。
+    Made,
+    /// カーソル。
+    Cursor,
+    /// 小さいアイコンを作ったクラスが使ううちに DestroyIcon した CreateIcon のアイコン。
+    Held,
+    /// どれでもない (壊したアイコンも)。
+    Nothing,
+}
+
+/// ハンドル `handle` の種類。
+///
 /// # 契約
-/// - 拒む: 共有のアイコンと NULL の他のハンドルなら `End`
-/// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE (最後のエラーは変えない)。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
+/// - 拒む: なし
+/// - 後: ハンドルを振った関数の種類。どの表にも無ければ [`Standing::Nothing`] @test(sake::guests iconown::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hcursor) -> Standing)]
+pub(super) fn standing(user: &User, handle: Hcursor) -> Standing {
+    let cursors = &user.cursors;
+    match shared_kind(handle) {
+        Some(Kind::Icon) => return Standing::Stock,
+        Some(Kind::Cursor) => return Standing::Cursor,
+        None => {}
+    }
+    if super::rescursor::is_loaded_icon(user, handle) {
+        Standing::Loaded
+    } else if cursors.picture(handle).is_some() {
+        Standing::Created
+    } else if cursors.held(handle).is_some() {
+        Standing::Held
+    } else if super::caption::made(user, handle) {
+        Standing::Made
+    } else if handle == ARROW || cursors.is_created_cursor(handle) {
+        Standing::Cursor
+    } else {
+        Standing::Nothing
+    }
+}
+
+/// 大きいアイコンから小さいアイコンを作った結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Copied {
+    /// 作った。書く最後のエラー (書かなければ `None`)。
+    Made(Option<WinError>),
+    /// 元がアイコンでなく、作れない。
+    Nothing,
+}
+
+/// 大きいアイコン `source` から小さいアイコンを作るときの最後のエラー (Windows 実機 guest/iconown.golden・seticon.golden)。
+///
+/// # 契約
+/// - 拒む: クラスが使ううちに DestroyIcon したアイコン (Windows で測っていない) ならその場合
+/// - 後: 標準のアイコンと ExtractIconA の資源のアイコン (guest/dxutwin.golden) は ERROR_INVALID_HANDLE、LoadIconA の資源のアイコンは 0、CreateIcon のアイコンは変えない。アイコンでない (壊したアイコンも) なら [`Copied::Nothing`] @test(sake::guests iconown::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hcursor) -> Result<Copied, User32Case>)]
+pub(super) fn copied(user: &User, source: Hcursor) -> Result<Copied, User32Case> {
+    Ok(match standing(user, source) {
+        Standing::Stock => Copied::Made(Some(WinError::INVALID_HANDLE)),
+        Standing::Loaded => Copied::Made(Some(WinError::SUCCESS)),
+        Standing::Created if matches!(user.cursors.picture(source), Some(super::picture::Picture::Resource(..))) => Copied::Made(Some(WinError::INVALID_HANDLE)),
+        Standing::Created => Copied::Made(None),
+        Standing::Made | Standing::Cursor | Standing::Nothing => Copied::Nothing,
+        Standing::Held => return Err(User32Case::DestroyedClassIcon),
+    })
+}
+
+/// ハンドル `handle` がどの種類でもないか。
+///
+/// # 契約
+/// - 後: [`standing`] が [`Standing::Nothing`] なら真 @test(sake::guests iconclass::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hcursor) -> bool)]
+pub(super) fn is_nothing(user: &User, handle: Hcursor) -> bool {
+    standing(user, handle) == Standing::Nothing
+}
+
+/// CreateIcon の大きさの答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Sized {
+    /// この幅と高さで作る。
+    Make(u32, u32),
+    /// NULL (在ればその最後のエラー)。
+    Fail(Option<WinError>),
+}
+
+/// CreateIcon の幅と高さで作れるか (Windows 実機 guest/iconown.golden)。
+///
+/// # 契約
+/// - 拒む: 負の高さ (Windows で測っていない) なら `None`
+/// - 後: 0 の幅か高さは ERROR_INVALID_PARAMETER の NULL、負の幅は最後のエラーを変えずに NULL、他はその大きさ @kani(user_icon_sized)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(i32, i32) -> Option<Sized>)]
+pub(super) const fn sized(width: i32, height: i32) -> Option<Sized> {
+    if height < 0 {
+        return None;
+    }
+    Some(if width == 0 || height == 0 {
+        Sized::Fail(Some(WinError::INVALID_PARAMETER))
+    } else if width < 0 {
+        Sized::Fail(None)
+    } else {
+        Sized::Make(width.cast_unsigned(), height.cast_unsigned())
+    })
+}
+
+/// # 契約
+/// - 拒む: 白黒 (面が 1、画素が 1 ビット) の他の形、負の高さ ([`sized`])、ハンドルが尽きたなら `End`
+/// - 後: AND と XOR の面を読んでアイコンを作り、ハンドルを返す (最後のエラーは変えない)。大きさが悪ければ [`sized`] の NULL。面を読めなければ access violation @test(sake::guests iconown::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Extent, Extent, Number, Number, Va, Va)) -> Result<Reply, End>)]
+fn create_icon(ctx: &mut Ctx<'_, '_, User>, (_instance, width, height, planes, bits, and, xor): (Hinstance, Extent, Extent, Number, Number, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "CreateIcon";
+    let (width, height) = match sized(width.0, height.0).ok_or(unsupported(API, User32Case::NegativeIconHeight))? {
+        Sized::Make(width, height) => (width, height),
+        Sized::Fail(Some(error)) => return ctx.fail(error, 0),
+        Sized::Fail(None) => return Ok(Reply::Return(0)),
+    };
+    if (planes.0 & 0xFF, bits.0 & 0xFF) != (1, 1) {
+        return Err(unsupported(API, User32Case::ColorIcon));
+    }
+    let planes = match super::cursor::read_planes(ctx, (width, height), [and, xor])? {
+        Ok(planes) => planes,
+        Err(reply) => return Ok(reply),
+    };
+    let handle = ctx.dll_mut().cursors.create_icon(super::picture::Picture::Mono(Mono { size: (width, height), planes })).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
+    Ok(Reply::Return(handle.0))
+}
+
+/// CreateIcon のアイコン `handle` を消す。`held` はクラスが使ううちに一度 DestroyIcon したもの。
+///
+/// # 契約
+/// - 拒む: [`super::class::icon::icon_usage`] の拒む使われ方か、`held` でクラスが使わないか、その後にウィンドウを作っていない (Windows で測っていない) ならその場合
+/// - 後: クラスが使わなければ消して TRUE。クラスが使えば消して FALSE で、クラスが小さいアイコンを作った後なら、次のウィンドウを作った後の `held` が TRUE @test(sake::guests iconclass::the_default_host_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない @test(sake::guests iconclass::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hcursor, bool) -> Result<Reply, User32Case>)]
+fn destroy_created(user: &mut User, handle: Hcursor, held: bool) -> Result<Reply, User32Case> {
+    let usage = super::class::icon::icon_usage(user, handle)?;
+    let (gone, keep) = destroyed(usage, held.then(|| user.cursors.held(handle) == Some(true)))?;
+    let cursors = &mut user.cursors;
+    cursors.release(handle);
+    if keep {
+        cursors.hold(handle);
+    }
+    Ok(Reply::Return(if gone { TRUE } else { FALSE }))
+}
+
+/// CreateIcon のアイコンの DestroyIcon の答え (TRUE か) と、まだ覚えておくか。`held` は、クラスが使ううちに一度 DestroyIcon したもの
+/// なら、その後にウィンドウを作ったか。
+///
+/// # 契約
+/// - 拒む: 一度 DestroyIcon したアイコンで、小さいアイコンを作ったクラスが使わないか、その後にウィンドウを作っていない (Windows で測っていない) ならその場合
+/// - 後: クラスが使わなければ TRUE、使えば FALSE。覚えておくのは、小さいアイコンを作ったクラスが使う最初の DestroyIcon だけ。次のウィンドウの後の二度目は TRUE @kani(user_icon_destroyed)
+///
+/// 篩型で絞らない: 使われ方はどれでも (表を引くだけ)
+#[flux_rs::spec(fn(Usage, Option<bool>) -> Result<(bool, bool), User32Case>)]
+pub(super) const fn destroyed(usage: Usage, held: Option<bool>) -> Result<(bool, bool), User32Case> {
+    match (usage, held) {
+        (Usage::Free, None) | (Usage::Shown, Some(true)) => Ok((true, false)),
+        (Usage::Registered, None) => Ok((false, false)),
+        (Usage::Shown, None) => Ok((false, true)),
+        (Usage::Free | Usage::Registered, Some(_)) | (Usage::Shown, Some(false)) => Err(User32Case::DestroyedClassIcon),
+    }
+}
+
+/// # 契約
+/// - 拒む: カーソルと、大きいアイコンから作った小さいアイコンのハンドル、[`super::class::icon::icon_usage`] の拒むもの、クラスが使ううちに壊してからウィンドウを作っていないアイコンなら `End`
+/// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE、CreateIcon のアイコンは消して TRUE (どちらも最後のエラーは変えない)。クラスの大きいアイコンなら、消して FALSE (最後のエラーは変えない)。ただしクラスが小さいアイコンを作った後なら、次のウィンドウを作った後の DestroyIcon がもう一度 TRUE @test(sake::guests iconclass::the_default_host_matches_windows)。NULL とハンドルでない値は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconown::the_default_host_matches_windows) @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hicon,)) -> Result<Reply, End>)]
 fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (Hicon,)) -> Result<Reply, End> {
-    if icon.0 == 0 {
-        return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
+    const API: &str = "DestroyIcon";
+    let handle = Hcursor(icon.0);
+    match standing(ctx.dll(), handle) {
+        Standing::Stock | Standing::Loaded => Ok(Reply::Return(TRUE)),
+        standing @ (Standing::Created | Standing::Held) => destroy_created(ctx.dll_mut(), handle, standing == Standing::Held).map_err(|case| unsupported(API, case)),
+        Standing::Nothing => ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE),
+        Standing::Made | Standing::Cursor => Err(unsupported(API, User32Case::NotSharedIcon)),
     }
-    if shared_kind(Hcursor(icon.0)) == Some(Kind::Icon) || super::rescursor::is_loaded_icon(ctx.dll(), Hcursor(icon.0)) {
-        return Ok(Reply::Return(TRUE));
-    }
-    Err(unsupported("DestroyIcon", User32Case::NotSharedIcon))
 }
 
 /// 始めの今のカーソルは共有のハンドルと重ならない。

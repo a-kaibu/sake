@@ -12,7 +12,14 @@
 //! Windows 実機 (guest/krkrmisc.golden、隠れた三つのポップアップ) で測った規則:
 //! - 呼び返しを (ウィンドウ、データ) で、新しく作ったウィンドウから順 (Z 順) に呼ぶ。
 //! - 呼び返しが 0 を返せばそこで止めて FALSE、全て呼べば TRUE。どちらも最後のエラーは変えない。
+//! - 見えるウィンドウがあれば、`EnumThreadWindows` と同じ Z 順 (808、guest/wizlist.ja-golden)。
 //! - 壊したウィンドウは来ない。sake のプロセスの外のウィンドウは無いので、このプロセスのウィンドウだけを数える。
+//!
+//! `EnumThreadWindows` を Windows 実機 (808、guest/wizlong.ja-golden、見える組のあるスレッド) で測った規則:
+//! - そのスレッドの最上位のウィンドウを Z 順に渡し、一番後ろに、IME のためにシステムがスレッドごとに作る二つの隠れた止まったウィンドウ
+//!   ([`super::imewnd::listed`]) を渡す。隠れた持ち主は、持たれるフォームのすぐ後ろにある。前面でない組の中で見せただけのフォームは持ち主のすぐ後ろ。
+//! - 呼び返しが 0 を返せばそこで止めて FALSE、全て呼べば TRUE。どちらも最後のエラーは呼び返しの残したまま。
+//! - 無いスレッドの番号では一度も呼ばずに TRUE で、最後のエラーは ERROR_INVALID_PARAMETER。
 //!
 //! `FindWindowExA` を Windows 実機 (808、guest/comboedit.golden、隠れたダイアログの WM_INITDIALOG の中) で測った規則:
 //! - 親の直の子だけを Z 順 (子の並び) に見る (ダイアログから探しても ComboBox の中の Edit は当たらない)。`after` が NULL なら
@@ -20,8 +27,7 @@
 //! - 当たっても当たらなくても最後のエラーは変えず、ダイアログの手続きには何も送らない。
 //! - CBS_DROPDOWN の ComboBox の子は中の Edit (番号 1001、クラス Edit、題は空) だけ。
 //!
-//! 測っていない使い方 (見えるウィンドウのある列挙: 活性化で Z 順が変わる、作成か破棄の途中のウィンドウ、
-//! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
+//! 測っていない使い方 (Z 順を測っていないウィンドウまで進む列挙、作成か破棄の途中のウィンドウ) は `Unsupported`。
 
 use crate::win::WinError;
 use crate::win::args::{Param, ThreadNumber};
@@ -60,17 +66,21 @@ pub struct Enumeration {
     proc_addr: u32,
     data: u32,
     rest: Vec<Hwnd>,
+    /// 残りの後ろに Z 順を測っていないウィンドウがあれば、列挙を始めた API。
+    beyond: Option<&'static str>,
 }
 
 /// 次のウィンドウの呼び返し、無ければ `answer`。
 ///
 /// # 契約
-/// - 後: 残りのうち次のまだ在るウィンドウで呼び返しを呼び (列挙を `thread` の列に戻す)、無ければ `answer`。呼び返しが壊したウィンドウは飛ばす @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
+/// - 拒む: 残りの後ろに Z 順を測っていないウィンドウがあれば `Unsupported`
+/// - 後: 残りのうち次のまだ在るウィンドウ (IME の窓は常に在る) で呼び返しを呼び (列挙を `thread` の列に戻す)、無ければ `answer`。呼び返しが壊したウィンドウは飛ばす @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
 /// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を外した後で止まる
 ///
 /// 篩型で絞らない: 番号と答えはどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Enumeration, u32) -> Reply)]
-fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumeration, answer: u32) -> Reply {
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Enumeration, u32) -> Result<Reply, End>)]
+fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumeration, answer: u32) -> Result<Reply, End> {
     while let Some(hwnd) = enumeration.rest.pop() {
         if !ctx.dll().windows.contains_key(&hwnd) && ctx.dll().ime_windows.owner(hwnd.0).is_none() {
             continue;
@@ -78,22 +88,27 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumerat
         let args = vec![Arg::Value(hwnd.0), Arg::Value(enumeration.data)];
         let target = enumeration.proc_addr;
         ctx.dll_mut().enumerations.entry(thread).or_default().push(enumeration);
-        return Reply::Call(Callback { target, args, then: Then::Enumerate });
+        return Ok(Reply::Call(Callback { target, args, then: Then::Enumerate }));
     }
-    Reply::Return(answer)
+    match enumeration.beyond {
+        Some(api) => Err(unsupported(api, User32Case::EnumUnmeasuredOrder)),
+        None => Ok(Reply::Return(answer)),
+    }
 }
 
-/// ウィンドウの並び `rest` (次に呼ぶものが最後) を呼び返し `proc_addr` へ渡す列挙を始める。並びが空なら `empty`。
+/// ウィンドウの並び `rest` (次に呼ぶものが最後、`beyond` ならその後ろに Z 順を測っていないウィンドウ) を呼び返し `proc_addr` へ渡す列挙を始める。並びが空なら `empty`。
 ///
 /// # 契約
+/// - 拒む: 残りの後ろに Z 順を測っていないウィンドウがあれば、呼び返しがそこまで進むと `Unsupported`
 /// - 後: 並びの後ろから順に呼び返しを呼ぶ列挙を始める。並びが空なら呼ばずに `empty` @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
 /// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を外した後で止まる
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Param), Vec<Hwnd>, u32) -> Reply)]
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (Va, Param), rest: Vec<Hwnd>, empty: u32) -> Reply {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Param), (Vec<Hwnd>, Option<&str>), u32) -> Result<Reply, End>)]
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (Va, Param), (rest, beyond): (Vec<Hwnd>, Option<&'static str>), empty: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
-    next(ctx, thread, Enumeration { proc_addr: proc_addr.get(), data: data.0, rest }, empty)
+    next(ctx, thread, Enumeration { proc_addr: proc_addr.get(), data: data.0, rest, beyond }, empty)
 }
 
 /// ウィンドウ `window` が最上位のウィンドウの並び (列挙と FindWindow) に現れるか。
@@ -105,7 +120,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (Va, Param),
 /// 篩型で絞らない: 整数を受け取らず返さない
 fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<bool, End> {
     // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
-    if let super::Role::Control(super::control::Control { kind: super::control::Kind::ComboBox { .. }, .. }) = window.role {
+    if window.role.combo_list() {
         return Err(unsupported(api, User32Case::ComboListWindow));
     }
     if !super::family::listed(window.family) {
@@ -125,7 +140,7 @@ fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<b
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 fn refuse_lists(user: &User, api: &'static str) -> Result<(), End> {
-    if super::derived::has_list(user) { Err(unsupported(api, User32Case::ComboListWindow)) } else { Ok(()) }
+    if super::inherited::has_list(user) { Err(unsupported(api, User32Case::ComboListWindow)) } else { Ok(()) }
 }
 
 /// 最上位のウィンドウの列挙が渡すもの。
@@ -140,10 +155,10 @@ pub(super) enum Reach {
 /// 最上位のウィンドウの列挙 (`EnumWindows` と、親が NULL かデスクトップの `EnumChildWindows`) を始める。
 ///
 /// # 契約
-/// - 拒む: 見えるウィンドウ、作成か破棄の途中のウィンドウがあれば `api` の `Unsupported`
-/// - 後: このプロセスのウィンドウを新しい順に ([`Reach::Descendants`] なら、それぞれの子孫も親が先の深さ優先で) 呼び返しへ渡す (無ければ呼ばずに TRUE)。最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
+/// - 拒む: 作成か破棄の途中のウィンドウか ComboBox があるか、見えるウィンドウがあって子孫も渡すなら `api` の `Unsupported`。見えるウィンドウがあってウィンドウを持つスレッドが二つ以上なら、呼び返しが IME のウィンドウまで進むと `Unsupported`
+/// - 後: このプロセスのウィンドウを新しい順に ([`Reach::Descendants`] なら、それぞれの子孫も親が先の深さ優先で) 呼び返しへ渡す (無ければ呼ばずに TRUE)。見えるウィンドウがあれば重なりの順 ([`User::listing`]) に渡し、ウィンドウを持つスレッドが一つだけなら IME のウィンドウ ([`super::imewnd::listed`]) を終わりに渡す。最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows) @test(sake::wizard wizlist_matches_japanese_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 列挙を外した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Param), Reach) -> Result<Reply, End>)]
@@ -151,29 +166,41 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, 
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
     refuse_lists(ctx.dll(), api)?;
+    let (mut visible, mut owner, mut shared) = (false, None, false);
     for (hwnd, window) in &ctx.dll().windows {
         if !listed_top(window, api, User32Case::EnumWithDyingWindow)? {
             continue;
         }
-        if window.visible {
+        if window.visible && reach == Reach::Descendants {
             return Err(unsupported(api, User32Case::EnumWithVisible));
         }
+        visible |= window.visible;
+        shared |= owner.is_some_and(|thread| thread != window.thread);
+        owner = Some(window.thread);
         rest.push(*hwnd);
     }
+    if visible {
+        let mut found: Vec<Hwnd> = ctx.dll().listing().into_iter().filter(|hwnd| rest.contains(hwnd)).collect();
+        if let (false, Some(thread)) = (shared, owner) {
+            let japanese = ctx.core().code_page == CodePage::Japanese;
+            found.extend(super::imewnd::listed(ctx.dll_mut(), thread, japanese)?);
+        }
+        found.reverse();
+        rest = found;
+    }
     if reach == Reach::Descendants {
-        let user = ctx.dll();
-        let mut order: Vec<Hwnd> = rest.iter().rev().flat_map(|top| core::iter::once(*top).chain(super::family::descendants(user, *top))).collect();
+        let mut order: Vec<Hwnd> = rest.iter().rev().flat_map(|top| core::iter::once(*top).chain(super::family::descendants(ctx.dll(), *top))).collect();
         order.reverse();
         rest = order;
     }
-    Ok(begin(ctx, asked, rest, TRUE))
+    begin(ctx, asked, (rest, (visible && shared).then_some(api)), TRUE)
 }
 
 /// # 契約
 /// - 拒む: [`every`] の拒むもの
 /// - 後: [`every`] の列挙を始める @test(sake::guests krkrmisc::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 列挙を外した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Param)) -> Result<Reply, End>)]
@@ -184,14 +211,14 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (Va, Param)) -> Result<Reply
 /// `EnumThreadWindows(スレッドの番号, 呼び返し, データ)`。
 ///
 /// Windows 実機 (guest/enumthread.golden) で測った規則:
-/// - スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順 ([`super::stacking`]) に渡し、既定の IME のウィンドウを終わりに渡す。
+/// - スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順 ([`super::stacking`]) に渡し、IME のウィンドウ ([`super::imewnd::listed`]) を終わりに渡す。
 /// - 始めの並びのうち、呼び返しが壊したものは飛ばす。呼び返しが 0 を返せばそこで止めて 0、他は最後の呼び返しの答えのまま。
 /// - ウィンドウの無いスレッドは呼ばずに TRUE。無い番号と終わったスレッドと、ウィンドウもメッセージの列も持たないスレッドは
 ///   ERROR_INVALID_PARAMETER を立てて TRUE。他は最後のエラーを変えない。
 ///
 /// # 契約
 /// - 拒む: スレッドの番号 0 (Windows で測っていない)、[`listed_top`] と [`refuse_lists`] の拒むもの。ハンドルが尽きれば `Limit`
-/// - 後: 上の規則 @test(sake::guests enumthread::the_default_host_matches_windows)
+/// - 後: 上の規則 @test(sake::guests enumthread::the_default_host_matches_windows) @test(sake::wizard wizlong_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の IME のウィンドウのハンドルを取る途中で止まる
 ///
@@ -208,15 +235,16 @@ fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (Thre
     let user = ctx.dll();
     refuse_lists(user, API)?;
     let mut order = Vec::with_capacity(user.desktop.stack.front_first().len().saturating_add(1));
-    for hwnd in user.desktop.stack.front_first() {
+    for hwnd in user.listing() {
         let window = user.window(hwnd.0).ok_or(state("重なりの順のウィンドウが無い"))?;
         if window.thread == thread && listed_top(window, API, User32Case::EnumWithDyingWindow)? {
-            order.push(*hwnd);
+            order.push(hwnd);
         }
     }
-    order.extend(super::imewnd::default_window(ctx.dll_mut(), thread)?);
+    let japanese = ctx.core().code_page == CodePage::Japanese;
+    order.extend(super::imewnd::listed(ctx.dll_mut(), thread, japanese)?);
     order.reverse();
-    Ok(begin(ctx, (proc_addr, data), order, TRUE))
+    begin(ctx, (proc_addr, data), (order, None), TRUE)
 }
 
 /// 呼び返しが戻った後。
@@ -234,12 +262,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     if result == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    Ok(next(ctx, thread, enumeration, result))
+    next(ctx, thread, enumeration, result)
 }
 
 /// # 契約
 /// - 拒む: 書けないプロセスの番号の出力は `Unsupported`
-/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければそのスレッドのプロセス (別のプロセスのウィンドウも) の番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wndthread::the_default_host_matches_windows)
+/// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければそのスレッドのプロセス (別のプロセスのウィンドウも) の番号を書く。IME のウィンドウ ([`super::imewnd`]) もそのスレッドの番号。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wndthread::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -247,11 +275,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GetWindowThreadProcessId";
-    let thread = match ctx.dll().window(hwnd.0).map(|window| window.thread) {
-        Some(thread) => thread,
-        None if super::imewnd::is_own(ctx, hwnd.0)? => ctx.thread(),
-        None => return super::imewnd::missing(ctx, hwnd.0, 0),
-    };
+    let own = ctx.dll().window(hwnd.0).map(|window| window.thread);
+    let Some(thread) = own.or_else(|| ctx.dll().ime_windows.owner(hwnd.0)) else { return super::imewnd::missing(ctx, hwnd.0, 0) };
     let (pid, id) = ctx.guest_ids(thread)?;
     if process.get() != 0 && abi::write_u32(ctx.core().process, ctx.env(), process, pid).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableProcessIdOut));
@@ -471,13 +496,13 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
 }
 
 /// # 契約
-/// - 拒む: 他のスレッドの既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::derived::refuse_list`]) なら `Unsupported`
+/// - 拒む: 他のスレッドの既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::inherited::refuse_list`]) と、文字の入力のためのウィンドウなら `Unsupported`
 /// - 後: ウィンドウかデスクトップか既定の IME のウィンドウなら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    super::derived::refuse_list(ctx.dll(), hwnd)?;
+    super::inherited::refuse_list(ctx.dll(), hwnd)?;
     Ok(Reply::Return(u32::from(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)))
 }

@@ -52,7 +52,7 @@ pub(in crate::win::user32) const fn aim(capture: Option<Hwnd>, under: Option<Hwn
 fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
     user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| {
         let passed = match &window.role {
-            Role::Guest => window.style & WS_DISABLED != 0,
+            Role::Guest | Role::Derived(_) => window.style & WS_DISABLED != 0,
             Role::Control(control) => match control.kind.mouse(window.style) {
                 Mouse::Through | Mouse::Stopped => true,
                 Mouse::Takes | Mouse::Unmeasured => false,

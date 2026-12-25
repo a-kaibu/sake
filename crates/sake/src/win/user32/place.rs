@@ -1,4 +1,4 @@
-//! ウィンドウを置く関数: SetWindowPos・MoveWindow ([`super::moving`])・IsWindowVisible・IsZoomed・GetParent。SetWindowLongA の様式の書き換えは
+//! ウィンドウを置く関数: SetWindowPos・MoveWindow ([`super::moving`])・IsWindowVisible・IsZoomed・IsIconic・GetParent。SetWindowLongA の様式の書き換えは
 //! [`style`]、見える重なるウィンドウの MoveWindow は [`visible`]。
 //!
 //! Windows 実機の順 (guest/sdlwindow.golden、SDL 1.2 が SDL_SetVideoMode でウィンドウを見せる順):
@@ -144,12 +144,13 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32, standi
 fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetWindowPos";
+    let words = [after.0, x.0.cast_unsigned(), y.0.cast_unsigned(), cx.0.cast_unsigned(), cy.0.cast_unsigned(), flags.0];
     let thread = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
     if thread != at.thread {
         // 子を同じ親の中で並べ替えるだけなら、メッセージの行き先の他は自分のスレッドの子と同じ (Windows 実機 guest/childback.golden)。
-        if let (super::Family::Child { parent, .. }, Some(_)) = (ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::reorder_edge(after.0, flags.0)) {
+        if let (super::Family::Child { parent, .. }, Some(super::child::arrange::Arrangement::Reorder(super::child::arrange::Slot::Top | super::child::arrange::Slot::Bottom))) = (ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::arrange::arrangement(after.0, flags.0)) {
             super::across::same_process(ctx, API, thread)?;
-            return super::child::shift::set_pos(ctx, hwnd, parent, (after.0, [x.0, y.0, cx.0, cy.0], flags.0));
+            return super::child::arrange::arrange(ctx, hwnd, parent, words);
         }
         return super::across::set_window_pos(ctx, thread, hwnd, after.0, [x.0, y.0, cx.0, cy.0], flags.0);
     }
@@ -162,7 +163,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return Ok(Reply::Return(TRUE));
     }
     if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
-        return super::child::shift::set_pos(ctx, hwnd, parent, (after.0, [x.0, y.0, cx.0, cy.0], flags.0));
+        return super::child::arrange::arrange(ctx, hwnd, parent, words);
     }
     if let Some(request) = frame_request(after.0, flags.0, ctx.dll().standing(hwnd)) {
         if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
@@ -199,6 +200,10 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS),
         SHOW_QUIET => return show_quiet(ctx, hwnd, given),
         _ => {}
+    }
+    // 前面の組のもう一番前の活性のフォームは、組の全てではなく持ち主だけへ知らせる ([`super::form::raise`])。
+    if after.0 == HWND_TOP && ctx.dll().desktop.activation.behind() && (flags.0 == SWP_NOSIZE | SWP_NOMOVE || flags.0 == SWP_ORDER_ONLY) {
+        return super::group::bring_to_top(ctx, hwnd, flags.0 == SWP_ORDER_ONLY);
     }
     if after.0 == HWND_TOPMOST && flags.0 == SWP_ORDER_ONLY {
         return make_topmost(ctx, hwnd);
@@ -594,7 +599,7 @@ pub(in crate::win::user32) enum Relocation {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は `base` に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE を足したもの (大きさが変わるときのクライアントの旗は、送るときに [`Param::Framed`] が足す)。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place・guest/formmove.golden) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_relocation)
+/// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は `base` に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE を足したもの (大きさが変わるときのクライアントの旗は、送るときに [`Param::Reshaped`] が足す)。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place・guest/formmove.golden) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_relocation)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを足すだけ)
 pub(in crate::win::user32) const fn relocation(base: u32, moved: bool, sized: bool) -> Relocation {
@@ -658,13 +663,16 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
 
 /// # 契約
 /// - 拒む: 無いウィンドウなら `End`
-/// - 後: 自分と親から上の全てが見えれば TRUE、他は FALSE @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: 自分と親から上の全てが見えれば TRUE、他 (IME のウィンドウも) は FALSE @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::wizard wizlong_matches_japanese_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if ctx.dll().ime_windows.owner(hwnd.0).is_some() {
+        return Ok(Reply::Return(FALSE));
+    }
     ctx.dll().window(hwnd.0).ok_or(unsupported("IsWindowVisible", User32Case::MissingWindow))?;
     Ok(Reply::Return(u32::from(super::family::shown(ctx.dll(), hwnd))))
 }

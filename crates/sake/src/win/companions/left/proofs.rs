@@ -16,7 +16,7 @@ fn load_errors_left() {
         Witness::Dinput | Witness::Dinput8 => input,
         Witness::Ole32 | Witness::Shell32 => ole,
         Witness::Comctl32 => registry,
-        Witness::Combase | Witness::Dxgi | Witness::Oleaut32 | Witness::Ucrtbase | Witness::Winmm => other,
+        Witness::Combase | Witness::Dxgi | Witness::Oleaut32 | Witness::Riched20 | Witness::Ucrtbase | Witness::Winmm => other,
     };
     let found = answer(left, loaded);
     match left {

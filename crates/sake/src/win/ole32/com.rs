@@ -402,6 +402,7 @@ mod tests {
         &crate::win::ole32::stream::ISTREAM,
         &crate::win::shlwapi::memstream::MEMORY_STREAM,
         &crate::win::ole32::malloc::IMALLOC,
+        &crate::win::ole32::taskbar::ITASKBARLIST4,
         &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
         &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
         &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,

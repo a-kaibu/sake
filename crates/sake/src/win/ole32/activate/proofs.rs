@@ -38,13 +38,14 @@ fn ole32_activation() {
 
 /// クラスの全て: 集約を断るのは DirectSound の二つ、外側を見ないのは WIC の工場だけで、quartz.dll の CreateObject へ渡す番号はクラスごとに違う。
 #[kani::proof]
-#[kani::unwind(9)]
+#[kani::unwind(10)]
 fn ole32_class_rules() {
     for (class, aggregation) in [
         (Class::DirectSound, Aggregation::Refused),
         (Class::DirectSound8, Aggregation::Refused),
         (Class::Quartz(QuartzClass::FilterGraph), Aggregation::Unmeasured),
         (Class::Quartz(QuartzClass::MemoryAllocator), Aggregation::Unmeasured),
+        (Class::TaskbarList, Aggregation::Unmeasured),
         (Class::WebBrowser, Aggregation::Unmeasured),
         (Class::WbemLocator, Aggregation::Unmeasured),
         (Class::MMDeviceEnumerator, Aggregation::Unmeasured),

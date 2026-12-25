@@ -49,7 +49,7 @@ pub(in crate::win::user32) fn control(user: &User, hwnd: Hwnd) -> Result<(&Windo
     let window = user.window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
     match &window.role {
         Role::Control(control) => Ok((window, control)),
-        Role::Guest | Role::Dialog(_) | Role::Screen => Err(state("描くウィンドウがコントロールでない")),
+        Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen => Err(state("描くウィンドウがコントロールでない")),
     }
 }
 
@@ -216,6 +216,21 @@ pub(in crate::win::user32) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
     Ok(dc)
 }
 
+/// `byte` は ANSI コードページ `code_page` で二バイトの文字の頭のバイトか。
+///
+/// # 契約
+/// - 後: 932 なら頭のバイトの範囲、1252 なら常に偽 @test(sake::wizard wizpaint_matches_japanese_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(crate::run::CodePage, u8) -> bool)]
+pub(in crate::win::user32) const fn leads(code_page: crate::run::CodePage, byte: u8) -> bool {
+    match code_page {
+        crate::run::CodePage::Western => false,
+        crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::is_lead(byte),
+    }
+}
+
 /// 文字の無い絵。
 const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
 
@@ -227,15 +242,13 @@ const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写して測るだけ)
-fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, room: (i64, i64)) -> Result<Label, End> {
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8], bool, (i64, i64)) -> Result<Label, End>)]
+pub(in crate::win::user32) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, room: (i64, i64)) -> Result<Label, End> {
     if text.iter().any(u8::is_ascii_control) {
         return Err(unsupported(API, User32Case::ControlTextMarks));
     }
     let code_page = ctx.core().code_page;
-    let found = if prefix { look::mnemonic(text, |byte| match code_page {
-        crate::run::CodePage::Western => false,
-        crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::is_lead(byte),
-    }) } else { look::Mnemonic { text: text.to_vec(), marked: None } };
+    let found = if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } };
     // 空の文字は測らない: 選んだフォントが描けないフォントでも、Windows は空のコントロールを描く (Windows 実機 guest/paintkids.golden)。
     if found.text.is_empty() {
         return Ok(BLANK);

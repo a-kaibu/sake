@@ -7,6 +7,9 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
+#[path = "common/japanese.rs"]
+mod japanese;
+#[cfg(test)]
 #[path = "common/directshow.rs"]
 mod directshow;
 #[cfg(test)]
@@ -23,16 +26,18 @@ mod regressions;
 mod scenario;
 
 #[cfg(test)]
-use self::listed::{cached_matches_japanese_windows, matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows};
+use self::japanese::matches_japanese_windows;
+#[cfg(test)]
+use self::listed::{cached_matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows};
 #[cfg(test)]
 use self::regressions::REGRESSIONS;
 
-/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルと DirectShow と表の元のゲストの試験に呼び出しがあるかを見る。名前の並びを別に持たない)。
+/// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルと wizard.rs と DirectShow と表の元のゲストの試験に呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
 fn every_japanese_golden_has_a_test() {
     for (name, _) in sake_testkit::JAPANESE_GOLDENS {
         let compared = format!("matches_japanese_windows(\"{name}\"");
-        assert!([include_str!("guests.rs"), include_str!("common/directshow.rs"), include_str!("dwfallmap.rs")].iter().any(|tests| tests.contains(&compared)), "{name} の ja-golden を比べる試験が無い");
+        assert!([include_str!("guests.rs"), include_str!("common/directshow.rs"), include_str!("wizard.rs"), include_str!("dwfallmap.rs")].iter().any(|tests| tests.contains(&compared)), "{name} の ja-golden を比べる試験が無い");
     }
 }
 

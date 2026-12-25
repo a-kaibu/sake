@@ -38,6 +38,8 @@ cases! {
         DrawingClippedByDc = "DC の clip で欠ける描画",
         EmptyFontFile = "空のフォントのファイルの登録 (測っていない)",
         FileMapping = "ファイルの写像の指定",
+        FocusRectEmpty = "面積の無い矩形の DrawFocusRect",
+        FocusTextColor = "黒でない文字の色の DC の DrawFocusRect",
         FontFileReadFailed = "読み込みが失敗したか途中で変わったフォントのファイル (測っていない)",
         FontNullOutOtherSize = "フォントの出力先が NULL で 0 と 60 でない大きさ",
         FontSizeOneTo26OrAbove124 = "フォントに 1 から 26 か 124 より大きい大きさ",
@@ -49,6 +51,8 @@ cases! {
         GlyphWithoutStrike = "その大きさの埋め込みビットマップの無い機械のフォントのコントロールの文字",
         HalftoneOtherDc = "画面の DC と NULL 以外の DC の中間調のパレット (測っていない)",
         HandlesExhausted = "ハンドルの番号が尽きた",
+
+        IconOnIndexedSurface = "色の番号か 16 ビットの面へ描くアイコン (近い色への丸めを測っていない)",
         IndexOutsideMeasured = "測った範囲の外の番号",
         LinkedFontGlyph = "Windows が面のファイルでなく、つないだ別のフォントから描く文字",
         ManagedColors = "色の管理 (SetICMMode) が ON で標準でない色空間の DC への描画",
@@ -91,7 +95,7 @@ cases! {
         NullOut = "NULL の出力先",
         NullOutNonzeroSize = "出力先が NULL で 0 でない大きさ",
         NullOutNonzeroStart = "出力先が NULL で 0 でない始め",
-        Other32BitCompression = "32 ビットの BI_RGB 以外の形",
+
         CompatibleBitmapOfDibDc = "DIB セクションを選んだメモリ DC と互換のビットマップ",
         OtherBitmapDepth = "CreateBitmap の測っていない planes とビット数の組",
         OtherInitSize = "CreateDIBitmap の見出しと違う大きさの CBM_INIT の DIB",
@@ -139,6 +143,8 @@ cases! {
         ScreenDc = "画面の DC",
         SelectedPalette = "パレット (SelectPalette で選ぶ)",
         SizeTooSmall = "足りない大きさ",
+
+        SpriteDepth = "32 ビットでない面に重ねる視覚スタイルの絵",
         StartBeyondCount = "項目の数より後の始め",
         StretchModeAbove4 = "4 より大きい伸縮の形",
         SurfaceNot32 = "32 ビットでない面",

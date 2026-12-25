@@ -170,12 +170,16 @@ impl Form {
             return Ok(placed && pool == POOL_DEFAULT);
         }
         let known = creatable((usage & USAGE_RENDERTARGET, self.layout.resource()), format);
-        match (placed, known, pool) {
-            (true, Some(true), _) => Ok(true),
-            (false, _, _) | (true, Some(false), POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
+        if !placed {
+            return Ok(false);
+        }
+        let Some(known) = known else { return Err(unmeasured) };
+        match (known, pool) {
+            (true, _) => Ok(true),
+            (false, POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
             // 自分のメモリの平らなテクスチャは、アダプタの作れない形式でも、画素の並びがあれば作れる。
-            (true, Some(false), POOL_SCRATCH) if flat => Ok(packing(format).is_some()),
-            (true, _, _) => Err(unmeasured),
+            (false, POOL_SCRATCH) if flat => Ok(packing(format).is_some()),
+            (false, _) => Err(unmeasured),
         }
     }
 

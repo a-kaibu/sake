@@ -5,8 +5,11 @@ BufferedPaintClear@8
 BufferedPaintInit@0
 BufferedPaintSetAlpha@12
 BufferedPaintUnInit@0
+CloseThemeData@4
+DrawThemeBackground@24
 EndBufferedPaint@8
 GetBufferedPaintBits@12
 GetBufferedPaintDC@4
 GetBufferedPaintTargetDC@4
 GetBufferedPaintTargetRect@8
+OpenThemeData@8

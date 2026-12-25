@@ -52,7 +52,15 @@ const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSKEYUP: u32 = 0x0105;
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
-pub(super) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
+///
+/// # 契約
+/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
+/// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&crate::win::user32::Window, End>)]
+pub(in crate::win::user32) fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
@@ -113,7 +121,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if !window.visible && command.0 == SW_HIDE {
         return Ok(Reply::Return(FALSE));
     }
-    if let (crate::win::user32::Family::Child { parent, .. }, &crate::win::user32::Role::Guest) = (window.family, &window.role) {
+    if window.role.guest_class() && let crate::win::user32::Family::Child { parent, .. } = window.family {
         return match (window.visible, command.0) {
             (true, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => Ok(Reply::Return(WAS_VISIBLE)),
             (true, SW_HIDE) => crate::win::user32::child::hide(ctx, hwnd, parent),

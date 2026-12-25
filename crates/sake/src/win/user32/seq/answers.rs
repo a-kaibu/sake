@@ -1,6 +1,6 @@
 //! 段の答えの扱いのうち、列だけで決まるもの。
 
-use super::{Check, Send, Sequence, Step};
+use super::Check;
 use crate::win::user32::sent::Sender;
 
 impl Check {
@@ -29,23 +29,9 @@ impl Check {
             | Check::Fill { .. }
             | Check::Equals(_)
             | Check::MenuInit(_)
-            | Check::IconFound => None,
-        }
-    }
-}
-
-impl Sequence {
-    /// 列の先頭に続く、メッセージ `skipped` を送る段を全て捨てる。
-    ///
-    /// # 契約
-    /// - 後: 先頭が `skipped` を送る段でない。他の段と並びは変えない @test(sake::guests bgiwin::the_default_host_matches_windows)
-    /// - 変える: self.steps
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&mut Self, u32))]
-    pub(super) fn skip(&mut self, skipped: u32) {
-        while matches!(self.steps.front(), Some(Step::Send(Send { message, .. })) if *message == skipped) {
-            self.steps.pop_front();
+            | Check::Icon { .. }
+            | Check::Colored { .. }
+            | Check::Measured(_) => None,
         }
     }
 }

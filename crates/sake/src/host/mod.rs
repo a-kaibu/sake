@@ -150,14 +150,14 @@ impl HostPath {
     /// - 後: 各々の名前の文字を `fold_name` で畳んだ道筋 (冪等) @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn folded(&self) -> FoldedPath {
-        FoldedPath(HostPath(self.0.iter().map(fold_name).collect()))
+        FoldedPath(self.0.iter().map(fold_name).collect())
     }
 }
 
 /// 大文字と小文字の違いを除いた道筋。同じファイルかどうかの照合と、道筋ごとの表の鍵に使う。[`HostPath::folded`] だけが
 /// 作るので、畳んでいない道筋で開いているファイルを照合する誤り (共有の衝突を見落とす) は型で書けない。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct FoldedPath(HostPath);
+pub struct FoldedPath(Box<[Wtf8]>);
 
 impl FoldedPath {
     /// 畳んだ道筋を取り出す (道筋を自分で組み立てて鍵にする記憶域の表に使う)。
@@ -166,7 +166,7 @@ impl FoldedPath {
     /// - 後: 各々の名前を畳んだ道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn into_path(self) -> HostPath {
-        self.0
+        HostPath(self.0.into_vec())
     }
 
     /// 畳んだ名前の列。
@@ -177,7 +177,7 @@ impl FoldedPath {
     /// 篩型で絞らない: 整数を受け取らず返さない (欄を返すだけ)
     #[must_use]
     pub fn parts(&self) -> &[Wtf8] {
-        self.0.parts()
+        &self.0
     }
 
     /// 直ぐ上のディレクトリ。
@@ -187,7 +187,7 @@ impl FoldedPath {
     /// - 後: 終わりの名前を除いた道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn parent(&self) -> Option<FoldedPath> {
-        self.parts().split_last().map(|(_, parent)| FoldedPath(HostPath(parent.to_vec())))
+        self.parts().split_last().map(|(_, parent)| FoldedPath(parent.into()))
     }
 
     /// `from` の下 (`from` 自身を含む) の道筋なら、`from` を `to` に付け替えた道筋。
@@ -198,7 +198,7 @@ impl FoldedPath {
     #[must_use]
     pub fn rebased(&self, from: &FoldedPath, to: &FoldedPath) -> Option<FoldedPath> {
         let rest = self.parts().strip_prefix(from.parts())?;
-        Some(FoldedPath(HostPath(to.parts().iter().chain(rest).cloned().collect())))
+        Some(FoldedPath(to.parts().iter().chain(rest).cloned().collect()))
     }
 }
 

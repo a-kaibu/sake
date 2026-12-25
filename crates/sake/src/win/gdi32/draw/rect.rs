@@ -58,6 +58,36 @@ pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> 
     Ok(Reply::Return(1))
 }
 
+/// user32 の DrawFocusRect: 論理の矩形の枠に点線を排他的論理和で描く (日本語版 Windows 808 の guest/wizlist.ja-golden)。
+///
+/// # 契約
+/// - 拒む: DC でない、読めない RECT、面積の無い矩形、黒でない文字の色、[`super::super::look::dots`] の拒むものは `End`
+/// - 後: 枠の、x + y が奇数の画素と背景の色の排他的論理和をとって 1。最後のエラーは変えない @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の辺を書いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
+pub(crate) fn draw_focus_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Result<Reply, End> {
+    let (dc, rect) = (dc.0, rect.get());
+    const API: &str = "DrawFocusRect";
+    let target = draw_target(ctx, API, dc)?;
+    let refuse = || unsupported(API, Gdi32Case::FocusTextColor);
+    let (text, back) = ctx.dll().control_colors(Hgdi(dc)).ok_or_else(refuse)?;
+    if text.word() != 0 {
+        return Err(refuse());
+    }
+    let mask = back.plain().ok_or_else(refuse)?;
+    let [left, top, right, bottom] = read_rect(ctx, API, rect)?;
+    if right <= left || bottom <= top {
+        return Err(unsupported(API, Gdi32Case::FocusRectEmpty));
+    }
+    let (l, t) = target.dc.device(left, top);
+    let (r, b) = target.dc.device(right, bottom);
+    super::super::look::dots(ctx, &target, Area { left: l, top: t, right: r, bottom: b }, mask)?;
+    Ok(Reply::Return(1))
+}
+
 /// user32 の FillRect: 選んでいないブラシで論理の矩形を塗る (PATCOPY)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Hbrush)) -> Result<Reply, End>)]
 pub(crate) fn fill_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va, Hbrush)) -> Result<Reply, End> {

@@ -47,9 +47,9 @@ impl OwnDialog {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(in crate::win::user32) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
-    let window = user.window(hwnd.0)?;
+    let window = user.window(hwnd.0).filter(|window| matches!(window.role, Role::Control(_)))?;
     let class = user.local.classes.get(&window.atom)?;
-    (matches!(window.role, Role::Control(_)) && window.proc_addr == class.proc_addr).then_some(OwnControl(hwnd))
+    (class.proc_addr == window.proc_addr).then_some(OwnControl(hwnd))
 }
 
 /// ウィンドウ `hwnd` がダイアログで、手続きが DefDlgProcA の入口のままなら、その証。

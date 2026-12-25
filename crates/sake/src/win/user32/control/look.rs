@@ -123,7 +123,7 @@ pub(super) const BOX: i64 = 13;
 /// チェック ボックスの箱と文字の間の、「0」の幅の半分のほかの幅。
 const CHECK_GAP: i64 = 2;
 /// 押しボタンの縁からフォーカスの点線まで。
-const FOCUS_INSET: i64 = 3;
+pub(in crate::win::user32) const FOCUS_INSET: i64 = 3;
 /// 組の枠の文字の左端。
 pub(super) const GROUP_TEXT: i64 = 9;
 /// 組の枠の文字の左右の、線を消す幅。
@@ -200,6 +200,17 @@ fn edge(ops: &mut Vec<Op>, area: Area, lit: Color, dark: Color) {
     ops.push(Op::Fill(Area { left, top: inner_bottom, right, bottom }, rgb(dark)));
 }
 
+/// 矩形 `whole` の沈んだ二重の縁。
+///
+/// # 契約
+/// - 後: `ops` の後ろに二つの縁を足し、縁の内の矩形を返す @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::wizard wizrich_matches_japanese_windows)
+/// - 変える: ops
+pub(in crate::win::user32) fn sunken(ops: &mut Vec<Op>, whole: Area) -> Area {
+    edge(ops, whole, Color::Shadow3d, Color::Hilight3d);
+    edge(ops, nested(whole, 1), Color::DarkShadow3d, Color::Light3d);
+    nested(whole, 2)
+}
+
 /// 文字 `label` を左上 `at` に色 `color` で描く (下線は基線の下を 1 行空けた 1 行)。
 ///
 /// # 契約
@@ -208,7 +219,7 @@ fn edge(ops: &mut Vec<Op>, area: Area, lit: Color, dark: Color) {
 ///
 /// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[flux_rs::spec(fn(&mut Vec<Op>, &Label, (i64, i64), Rgb, Smoothing))]
-fn write(ops: &mut Vec<Op>, label: &Label, at: (i64, i64), color: Rgb, smoothing: Smoothing) {
+pub(in crate::win::user32) fn write(ops: &mut Vec<Op>, label: &Label, at: (i64, i64), color: Rgb, smoothing: Smoothing) {
     if label.text.is_empty() {
         return;
     }
@@ -300,8 +311,7 @@ fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, show
     let frame = Area { left: 0, top, right: BOX, bottom: top.saturating_add(BOX) };
     let inside = if enabled && !pressed { Color::Window } else { Color::Face3d };
     ops.push(Op::Fill(frame, rgb(inside)));
-    edge(ops, frame, Color::Shadow3d, Color::Hilight3d);
-    edge(ops, nested(frame, 1), Color::DarkShadow3d, Color::Light3d);
+    sunken(ops, frame);
     if checked == Some(true) {
         let ink = if enabled { Color::WindowText } else { Color::Shadow3d };
         for (from, to, row) in MARK {
@@ -343,9 +353,7 @@ fn group_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints) {
 /// - 後: `ops` の後ろに、縁・内の塗り・ボタン・三角の並びを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ops
 fn combo_box(ops: &mut Vec<Op>, whole: Area, brush: Hgdi, enabled: bool, triangle: Arrow) {
-    edge(ops, whole, Color::Shadow3d, Color::Hilight3d);
-    edge(ops, nested(whole, 1), Color::DarkShadow3d, Color::Light3d);
-    let inside = nested(whole, 2);
+    let inside = sunken(ops, whole);
     ops.push(Op::Brush(inside, brush));
     let button = Area { left: inside.right.saturating_sub(i64::from(SM_CXVSCROLL)), ..inside };
     ops.push(Op::Fill(button, rgb(Color::Face3d)));

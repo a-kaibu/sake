@@ -134,7 +134,7 @@ impl User {
             placing: BTreeMap::new(),
             style_hidden: super::place::style::StyleHidden::default(),
             exposed: BTreeMap::new(),
-            derived: BTreeMap::new(),
+            inherited: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),
             touches: BTreeMap::new(),
             accels: super::accel::Accels::default(),

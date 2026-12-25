@@ -14,7 +14,7 @@
 //! - 並べ替え (guest/ownedtool.golden): WM_WINDOWPOSCHANGING と、並びが変わるときだけ WM_WINDOWPOSCHANGED。
 
 use crate::end::End;
-use crate::win::api::{TRUE, unsupported};
+use crate::win::api::unsupported;
 use crate::win::callback::{Arg, CreateStep, DestroyStep, Then};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -46,6 +46,8 @@ const WS_TABSTOP: u32 = 0x0001_0000;
 pub(super) const WS_VSCROLL: u32 = 0x0020_0000;
 /// クラスごとの意味の様式 (下の 16 ビット)。
 const CLASS_STYLES: u32 = 0x0000_FFFF;
+/// WS_VSCROLL と WS_HSCROLL (WM_NCCALCSIZE の既定の処理が、枠の内側から棒の幅を除く)。
+const WS_BARS: u32 = 0x0030_0000;
 /// WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
@@ -55,11 +57,6 @@ const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 const CLIENT_EDGE: i32 = 2;
 /// CW_USEDEFAULT。
 const CW_USEDEFAULT: u32 = 0x8000_0000;
-/// 並べ替える SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)。
-const REORDER_FLAGS: u32 = 0x0013;
-/// 並びの変わった WM_WINDOWPOSCHANGED の旗 (REORDER_FLAGS に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE。guest/ownedtool.golden)。
-const REORDERED_FLAGS: u32 = REORDER_FLAGS | 0x0008 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
-
 /// 見せる WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)。
 const REVEAL_FLAGS: u32 = 0x0057;
 /// 隠す WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW)。
@@ -67,24 +64,17 @@ const CONCEAL_FLAGS: u32 = 0x0097;
 /// 位置も大きさも変わらない WM_WINDOWPOSCHANGED に足される旗。
 const PLACED_FLAGS: u32 = seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 
-/// 兄弟の並びの端。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edge {
-    /// 上 (HWND_TOP)。
-    Top,
-    /// 下 (HWND_BOTTOM)。
-    Bottom,
-}
-
 /// 測った様式 `style`・拡張の様式 `ex_style` の子の枠の幅。
 ///
 /// # 契約
-/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・クラスの様式 (下の 16 ビット) の他の様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の他の拡張の様式なら `ChildStyle`
-/// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden) @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_child_insets)
+/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_VSCROLL・WS_HSCROLL・クラスの様式 (下の 16 ビット) の他の様式か、WS_VISIBLE と棒を共に持つ様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の他の拡張の様式なら `ChildStyle`
+/// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden)。棒の幅は含まない @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_child_insets)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Case> {
-    if style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_TABSTOP | CLASS_STYLES) != WS_CHILD || ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY) != 0 {
+    let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | CLASS_STYLES) == WS_CHILD;
+    let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY) == 0;
+    if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 {
         return Err(User32Case::ChildStyle);
     }
     let edge = if ex_style & WS_EX_CLIENTEDGE != 0 { CLIENT_EDGE } else { 0 };
@@ -118,7 +108,7 @@ pub(super) const fn notify(event: u32, id: u32) -> u32 {
     id << 16 | event & 0xFFFF
 }
 
-/// 親への WM_PARENTNOTIFY の段 (親の親へは送らない)。
+/// 親への WM_PARENTNOTIFY の段。親が子のウィンドウでも、その上の先祖へは知らせない (guest/nestchild.golden)。
 ///
 /// # 契約
 /// - 拒む: 知らせを受ける親が無ければ `None` ([`told`])
@@ -154,7 +144,7 @@ const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・破棄の途中のウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの、生きたウィンドウ (子でもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 後: 呼んだスレッドの、生きたウィンドウ (子でもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32), User32Case> {
@@ -174,7 +164,7 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 ///
 /// # 契約
 /// - 拒む: [`parent_origin`]・[`insets`]・[`placed`] の拒むもの、システムのクラス、メニューの名前のあるクラス、測っていないクラスのアイコンなら `End`。ウィンドウの番号が尽きれば `Limit`。クラスの名前を読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::winicon::icon_entry`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他は WS_VISIBLE をまだ立てない子を、親の子の並びの終わりに作成の途中として登録し、クラスのアイコンの最後のエラー ([`super::class::icon::window_begins`]) だけを書いて WM_NCCREATE を送る @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests classicon::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
@@ -186,7 +176,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     let thread = ctx.thread();
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
     let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(API, case))?;
-    // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスは作り終える前に [`created`] が拒む。
+    // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
     insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(API, case))?;
     let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
     let parent = Hwnd(parent);
@@ -197,12 +187,12 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         Err(reply) => return Ok(reply),
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
-    let used = class.windows.ever();
     if class.menu_name.is_some() {
         return Err(unsupported(API, User32Case::ChildClassMenu));
     }
-    let entry_error = super::winicon::icon_entry(ctx, API, atom, used)?;
+    let entry_error = super::class::icon::window_begins(ctx.dll_mut(), API, atom)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
+    let hidden_cues = ctx.dll().window(parent.0).is_some_and(|parent| parent.cues_hidden);
     let window = Window {
         atom,
         thread,
@@ -211,7 +201,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         ex_style,
         instance,
         window: rect,
-        client: rect,
+        client: Rect::default(),
         text: crate::text::Wide::default(),
         user_data: 0,
         extra: vec![0; crate::guest::host_len(extra)].into(),
@@ -224,13 +214,13 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         drawn: super::canvas::Drawn::default(),
         size_pending: false,
         border: super::Border::Raw,
-        caption_icons_asked: false,
         ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
+        cues_hidden: hidden_cues,
         props: Vec::new(),
         menu: None,
-        title_icons: super::title_icons::TitleIcons::default(),
+        icons: super::caption::Icons::default(),
         system_menu: None,
         scroll: None,
         family: Family::Child { parent, id },
@@ -251,7 +241,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 /// 子の WM_MOVE が戻った後: 子を生かし、親へ知らせ、WS_VISIBLE で作った子を見せる。
 ///
 /// # 契約
-/// - 拒む: 手続きが外さずに WS_VSCROLL の残った子 (Windows で測っていない) なら `End`。作成の引数が無ければ内部の不変条件の違反
+/// - 拒む: 手続きが外さずに WS_VSCROLL の残った見える子 ([`insets`]) なら `ChildStyle`。作成の引数が無ければ内部の不変条件の違反
 /// - 後: 子を生かして作成の引数を忘れ、親への WM_PARENTNOTIFY ([`tell_parent`]) と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を生かした後で列を始める途中で止まる
@@ -261,9 +251,8 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Reply, End> {
     let [_, _, _, style, _, _, _, _, _, _, _, _] = ctx.dll_mut().creating.remove(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
-    if window.style & WS_VSCROLL != 0 {
-        return Err(unsupported("CreateWindowExA", User32Case::ChildStyle));
-    }
+    // 手続きが WM_NCCREATE で WS_VSCROLL を外したかは、作り終えて初めて分かる。
+    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported("CreateWindowExA", case))?;
     window.life = Life::Alive;
     let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {
@@ -554,106 +543,7 @@ pub(super) fn focused(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd))
 }
 
-/// SetWindowPos の後ろの窓 `after` と旗 `flags` が、子を並びの端へ動かす測った形なら、その端。
-///
-/// # 契約
-/// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE でないか、後ろの窓が HWND_TOP・HWND_BOTTOM でなければ `None`
-/// - 後: HWND_TOP は上、HWND_BOTTOM は下 (guest/ownedtool.golden の second.top・second.bottom) @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_child_reorder_edge)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
-#[must_use]
-pub(in crate::win::user32) const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
-    match (after, flags) {
-        (0, REORDER_FLAGS) => Some(Edge::Top),
-        (1, REORDER_FLAGS) => Some(Edge::Bottom),
-        _ => None,
-    }
-}
-
-/// 兄弟の並び `siblings` の端 `end` にいる子。
-///
-/// # 契約
-/// - 拒む: 空の並びは `None`
-/// - 後: 上は最初、下は最後 @test(sake::guests ownedtool::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (端を見るだけ)
-const fn end_of(siblings: &[Hwnd], end: Edge) -> Option<Hwnd> {
-    match (siblings, end) {
-        ([first, ..], Edge::Top) => Some(*first),
-        ([.., last], Edge::Bottom) => Some(*last),
-        ([], Edge::Top | Edge::Bottom) => None,
-    }
-}
-
-/// 活性化つきで HWND_BOTTOM へ置く SetWindowPos の WM_WINDOWPOSCHANGING の段 (渡した位置と大きさ `given`)。
-///
-/// # 契約
-/// - 後: 後ろの窓が HWND_BOTTOM、旗が SWP_NOSIZE | SWP_NOMOVE の段 @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (写すだけ)
-const fn bottom_asked(hwnd: Hwnd, given: [i32; 4]) -> Step {
-    Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after: 1, rect: given, flags: 0x0003 }), check: Check::Nothing })
-}
-
-/// SetWindowPos で、親 `parent` の子 `hwnd` を兄弟の並びの端へ動かす。値は後ろの窓・x・y・cx・cy の組・旗。
-///
-/// # 契約
-/// - 拒む: コントロール、[`reorder_edge`] の拒む形、見える子なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
-/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、もう端にいればそれで終え、他は並びを替えて、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-/// - 順序: 並びを替えてから WM_WINDOWPOSCHANGED を送る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, (u32, [i32; 4], u32)) -> Result<Reply, End>)]
-fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, (after, given, flags): (u32, [i32; 4], u32)) -> Result<Reply, End> {
-    const API: &str = "SetWindowPos";
-    let user = ctx.dll();
-    let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
-    let end = match reorder_edge(after, flags) {
-        Some(end) if window.role == Role::Guest => end,
-        Some(_) | None => return Err(unsupported(API, User32Case::ChildWindowPos)),
-    };
-    if super::family::shown(user, hwnd) {
-        return Err(unsupported(API, User32Case::ChildInShownParent));
-    }
-    let siblings = &user.window(parent.0).ok_or(state("子の親が無い"))?.children;
-    let stays = end_of(siblings, end) == Some(hwnd);
-    let Spot { place, .. } = spot(user, hwnd)?;
-    let pos = |message, rect, flags| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect, flags }), check: Check::Nothing });
-    let mut steps = vec![pos(WM_WINDOWPOSCHANGING, given, flags)];
-    if !stays {
-        steps.push(Step::Effect(Effect::Reorder { hwnd, end }));
-        steps.push(pos(WM_WINDOWPOSCHANGED, place, REORDERED_FLAGS));
-    }
-    let thread = ctx.thread();
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
-}
-
-/// 子 `hwnd` を兄弟の並びの端 `end` へ動かす。
-///
-/// # 契約
-/// - 拒む: 子でないか、親が無ければ内部の不変条件の違反
-/// - 後: 他の兄弟の順はそのままで、`hwnd` だけが端に移る @test(sake::guests ownedtool::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut User, Hwnd, Edge) -> Result<(), End>)]
-pub(super) fn place(user: &mut User, hwnd: Hwnd, end: Edge) -> Result<(), End> {
-    let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else {
-        return Err(state("並べ替える子が無い"));
-    };
-    let siblings = &mut user.windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children;
-    siblings.retain(|sibling| *sibling != hwnd);
-    match end {
-        Edge::Top => siblings.insert(0, hwnd),
-        Edge::Bottom => siblings.push(hwnd),
-    }
-    Ok(())
-}
-
+pub mod arrange;
 pub(super) mod shift;
-
 #[cfg(kani)]
 mod proofs;

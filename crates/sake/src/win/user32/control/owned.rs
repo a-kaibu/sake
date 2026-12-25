@@ -28,7 +28,7 @@ impl User {
     pub(in crate::win::user32) fn control_mut(&mut self, hwnd: Hwnd) -> Option<&mut Control> {
         match self.windows.get_mut(&hwnd).map(|window| &mut window.role) {
             Some(Role::Control(control)) => Some(control),
-            Some(Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
+            Some(Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen) | None => None,
         }
     }
 

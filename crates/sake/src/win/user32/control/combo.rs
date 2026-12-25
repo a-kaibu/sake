@@ -35,7 +35,7 @@ pub(super) const CB_GETLBTEXTLEN: u32 = 0x0149;
 /// CB_SETCURSEL。
 pub(in crate::win::user32) const CB_SETCURSEL: u32 = 0x014E;
 /// CB_ERR。
-const CB_ERR: u32 = u32::MAX;
+pub(in crate::win::user32) const CB_ERR: u32 = u32::MAX;
 
 /// コンボボックスの一覧。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -158,7 +158,7 @@ impl List {
 fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. })) => Ok(list),
-        Some(Role::Guest | Role::Screen | Role::Dialog(_) | Role::Control(_)) | None => Err(state("一覧を持つコンボボックスが無い")),
+        Some(Role::Guest | Role::Derived(_) | Role::Screen | Role::Dialog(_) | Role::Control(_)) | None => Err(state("一覧を持つコンボボックスが無い")),
     }
 }
 

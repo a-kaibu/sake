@@ -7,15 +7,13 @@
 //!   GCW_ATOM だけが読めて、他は ERROR_INVALID_INDEX。
 //! - 他の番号は前の値を返して替え、最後のエラーを変えない。替えた手続き・ウィンドウの追加のバイト数は後に作るウィンドウだけに効く。
 //!   替えたモジュールで GetClassInfoA がクラスを見つける。
-//! - アイコンは [`super::winicon`] の [`SmallIcon`] と共に決まる ([`big_icon_error`]・[`small_icon_error`])。
+//! - アイコンは [`icon`] の組として決まる ([`icon::replace`])。
 //! - デスクトップは読めて、書けば ERROR_ACCESS_DENIED で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。
 
-use core::mem::replace;
-
 use crate::win::args::{Index, Number, WindowWord};
+use super::class::icon::{self, Small};
 use super::class::{ClassExtra, STYLES_WITHOUT_DC};
 use super::rescursor::MenuName;
-use super::winicon::SmallIcon;
 use super::{Class, Encoding, Hwnd, User, desktop, icons, imewnd};
 use crate::end::End;
 use crate::pe::Key;
@@ -159,11 +157,11 @@ fn value(class: &Class, extra: Option<&ClassExtra>, encoding: Encoding, field: F
         },
         Field::Background => class.background,
         Field::Cursor => class.cursor,
-        Field::Icon => class.icon,
-        Field::SmallIcon => match class.icon_small {
-            SmallIcon::Given(handle) => handle,
-            SmallIcon::Absent | SmallIcon::Made if class.icon == 0 => 0,
-            SmallIcon::Absent | SmallIcon::Made => return Err(User32Case::MadeSmallIconHandle),
+        Field::Icon => class.icons.big,
+        Field::SmallIcon => match class.icons.small {
+            Small::Given(handle) => handle,
+            Small::Missing | Small::Made if class.icons.big == 0 => 0,
+            Small::Missing | Small::Made => return Err(User32Case::MadeSmallIconHandle),
         },
         Field::Module => class.instance,
         Field::WindowExtra => class.window_extra,
@@ -236,7 +234,8 @@ fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
     let field = field(index.0);
     let Some((class, extra)) = class_of(ctx, api, hwnd.0)? else { return imewnd::missing(ctx, hwnd.0, 0) };
     let answer = match field {
-        Field::Icon | Field::SmallIcon => return set_icon(ctx, api, hwnd.0, field == Field::SmallIcon, new.0),
+        Field::Icon => return set_icon(ctx, api, hwnd.0, icon::Slot::Big, new.0),
+        Field::SmallIcon => return set_icon(ctx, api, hwnd.0, icon::Slot::Small, new.0),
         Field::ClassExtra | Field::Atom => Err(WinError::INVALID_PARAMETER),
         Field::Unnamed => Err(WinError::INVALID_INDEX),
         Field::MenuName | Field::Background | Field::Cursor | Field::Module | Field::WindowExtra | Field::Proc | Field::Style | Field::Internal | Field::Extra(_) | Field::Outside => {
@@ -282,32 +281,22 @@ fn store(class: &mut Class, field: Field, new: u32) -> Result<(), User32Case> {
     Ok(())
 }
 
-/// クラスの大きいアイコン (`small` なら小さいアイコン) を `new` に替える。
+/// クラスのアイコン `slot` を `new` に替える。
 ///
 /// # 契約
 /// - 前: `hwnd` は在るウィンドウ @caller
-/// - 拒む: システムのクラスの小さいアイコン、種類を測っていないアイコンなら `Unsupported`
-/// - 後: 前の大きいアイコン (`small` なら渡されていた小さいアイコン、無ければ 0) を返す。小さいアイコンを大きいアイコンから作り直せば、その最後のエラーにする ([`super::winicon::ClassIcon::made`]) @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: システムのクラスの小さいアイコン、[`icon::replace`] の拒むものなら `Unsupported`
+/// - 後: [`icon::replace`] の前のアイコンを返し、小さいアイコンを作り直せばその最後のエラーにする @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引いて比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, bool, u32) -> Result<Reply, End>)]
-fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, small: bool, new: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, icon::Slot, u32) -> Result<Reply, End>)]
+fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, slot: icon::Slot, new: u32) -> Result<Reply, End> {
     let (class, _) = class_of(ctx, api, hwnd)?.ok_or(state("アイコンを替えるクラスが無い"))?;
-    let (big, given) = (class.icon, class.icon_small);
-    if small && class.instance == 0 {
+    if slot == icon::Slot::Small && class.instance == 0 {
         return Err(unsupported(api, User32Case::OtherClassIndex));
     }
-    let kind = super::winicon::class_icon(ctx, api, if small { big } else { new })?;
-    let (class, _) = class_of(ctx, api, hwnd)?.ok_or(state("アイコンを替えるクラスが無い"))?;
-    let (old, (next, error)) = if small {
-        (if let SmallIcon::Given(handle) = given { handle } else { 0 }, SmallIcon::replaced(new, kind))
-    } else {
-        class.icon_replaced = true;
-        (replace(&mut class.icon, new), given.after_big(big, new, kind))
-    };
-    class.icon_small = next;
+    let atom = class.atom;
+    let (old, error) = icon::replace(ctx.dll_mut(), atom, slot, new).map_err(|case| unsupported(api, case))?;
     match error {
         Some(error) => ctx.fail(error, old),
         None => Ok(Reply::Return(old)),

@@ -13,7 +13,8 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::gdi32::packed::{self, Header};
+use crate::win::gdi32::packed::{self, Header, Pixels};
+use crate::win::gdi32::surface::Rgb;
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -28,10 +29,30 @@ pub static APIS: [Api; 1] = [
 const RT_BITMAP: u16 = 2;
 /// 見出しとして読むバイト数 (BITMAPINFOHEADER と BI_BITFIELDS のマスク)。
 const HEAD: u32 = 52;
+/// 系のビットマップ OBM_CHECKBOXES の番号。
+const OBM_CHECKBOXES: u32 = 0x7FF7;
+
+include!(concat!(env!("OUT_DIR"), "/checkboxes_table.rs"));
+
+/// 系のビットマップ OBM_CHECKBOXES (チェックボックスとラジオボタンの絵) の画素。
+///
+/// # 契約
+/// - 後: 日本語版 Windows 実機の画素 (上の 8 ビットは 0) @test(sake::wizard wizfont_matches_japanese_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn() -> Pixels)]
+fn check_boxes() -> Pixels {
+    let color = |&index: &u8| {
+        let [blue, green, red, _] = CHECK_BOXES_COLORS.get(usize::from(index)).copied().unwrap_or_default().to_le_bytes();
+        Rgb { red, green, blue }
+    };
+    Pixels { colors: CHECK_BOXES_PIXELS.iter().map(color).collect(), spare: None }
+}
 
 /// # 契約
-/// - 拒む: hinst が NULL (系のビットマップ)、実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源、`packed::header_of` の測っていない形、読めない中身、色表の外の番号の画素は `Unsupported`
-/// - 後: 在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
+/// - 拒む: hinst が NULL で OBM_CHECKBOXES でない番号か名前 (他の系のビットマップ)、実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源、`packed::header_of` の測っていない形、読めない中身、色表の外の番号の画素は `Unsupported`
+/// - 後: hinst が NULL の OBM_CHECKBOXES は、呼ぶたびに新しい 52 × 39 のビットマップ (最後のエラーは変えない) @test(sake::wizard wizfont_matches_japanese_windows)。モジュールの資源は、在れば 32 ビットの装置のビットマップのハンドル (最後のエラーは変えない)。上から下の DIB は NULL (最後のエラーは変えない)。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests loadbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前・中身を読むか最後のエラーを書く途中で止まる
 ///
@@ -39,6 +60,10 @@ const HEAD: u32 = 52;
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
 fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "LoadBitmapA";
+    if (hinst.0, name.get()) == (0, OBM_CHECKBOXES) {
+        let (width, height) = CHECK_BOXES_SIZE;
+        return Ok(Reply::Return(super::needs::packed_bitmap(ctx, width, height, check_boxes())?));
+    }
     if hinst.0 == 0 {
         return Err(unsupported(API, User32Case::NullInstanceSystemImage));
     }

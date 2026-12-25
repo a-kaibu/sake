@@ -87,6 +87,7 @@ leaves! {
         Msvfw32 = msvfw32: sake::win::msvfw32;
         Psapi = psapi: sake::win::psapi;
         Rpcrt4 = rpcrt4: sake::win::rpcrt4;
+        Sfc = sfc: sake::win::sfc;
         Shcore = shcore: sake::win::shcore;
         Usp10 = usp10: sake::win::usp10;
         Uxtheme = uxtheme: sake::win::uxtheme;

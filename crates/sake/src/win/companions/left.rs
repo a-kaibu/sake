@@ -59,6 +59,8 @@ enum Witness {
     Ole32,
     /// OLE の自動化。
     Oleaut32,
+    /// RichEdit 2.0 以後。
+    Riched20,
     /// シェル。
     Shell32,
     /// C の実行時の土台 (初期化が最後のエラーを 0 にする)。
@@ -84,6 +86,7 @@ impl Witness {
             Witness::Dxgi => "dxgi",
             Witness::Ole32 => "ole32",
             Witness::Oleaut32 => "oleaut32",
+            Witness::Riched20 => "riched20",
             Witness::Shell32 => "shell32",
             Witness::Ucrtbase => "ucrtbase",
             Witness::User32 => "user32",
@@ -92,10 +95,20 @@ impl Witness {
     }
 }
 
+impl Witness {
+    /// 名前で読み込んだとき (か、それを使う riched32 を読み込んだとき) だけ有る DLL か。動作と一緒には読み込まれない。
+    ///
+    /// # 契約
+    /// - 後: riched20 だけが真。InitCommonControlsEx の全ての種類の後も無い (guest/richctl.golden の load.riched32 の最後のエラーは 0) @test(sake::guests richctl::the_default_host_matches_windows) @test(sake::guests comboedit::the_default_host_matches_windows)
+    const fn by_name_only(self) -> bool {
+        matches!(self, Witness::Riched20)
+    }
+}
+
 /// `dll` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
-/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
+/// - 後: 808 で測った決まり方。kernel32 はどのプロセスにもあるので変えない。sfc も変えない @test(sake::guests instcalls::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadd2d::the_default_host_matches_windows) @test(sake::guests loadcdlg::the_default_host_matches_windows) @test(sake::guests loadwic::the_default_host_matches_windows) @test(sake::guests loadd3dc::the_default_host_matches_windows) @test(sake::guests loadd12set::the_default_host_matches_windows) @test(sake::guests loadimg::the_default_host_matches_windows) @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loadnet::the_default_host_matches_windows) @test(sake::guests loaddns::the_default_host_matches_windows) @test(sake::guests smallload::the_default_host_matches_windows) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadgl::the_default_host_matches_windows)
 const fn rule(dll: Dll) -> Left {
     match dll {
         Dll::Advapi32
@@ -105,6 +118,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Kernel32
         | Dll::Psapi
         | Dll::Rpcrt4
+        | Dll::Sfc
         | Dll::Usp10
         | Dll::Version
         | Dll::Xaudio2_8
@@ -159,17 +173,18 @@ const fn rule(dll: Dll) -> Left {
     }
 }
 
-/// 関数を作らない DLL ([`crate::win::kernel32::dynamic::NAMED_DLLS`]) `stem` を読み込んだ後の最後のエラーの決まり方。
+/// 関数を作らない DLL ([`crate::win::kernel32::dynamic::NAMED_DLLS`] と、クラスだけを作る riched20・riched32) `stem` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
 /// - 拒む: 上に無い名前なら `None`
-/// - 後: 808 で測った決まり方 @test(sake::guests loaddx::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(every_named_dll_has_a_rule_and_a_closure)
+/// - 後: 808 で測った決まり方。riched32 は riched20 が先に無ければ 0、有れば変えない (guest/richbare.golden・guest/richwiz.golden) @test(sake::guests richwiz::the_default_host_matches_windows) @test(sake::guests loaddx::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(every_named_dll_has_a_rule_and_a_closure)
 fn named_rule(stem: &str) -> Option<Left> {
     match stem {
-        "ksproxy.ax" => Some(Left::Always(WinError::SUCCESS)),
+        "ksproxy.ax" | "riched20" => Some(Left::Always(WinError::SUCCESS)),
         "ksuser" => Some(Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None)),
         "d3dx9_43" => Some(Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None)),
         "olepro32" => Some(Left::Olepro),
+        "riched32" => Some(Left::Without(Witness::Riched20, WinError::SUCCESS, None)),
         _ => None,
     }
 }
@@ -228,7 +243,7 @@ impl Windows {
         let Some(rule) = Dll::named(stem).map(rule).or_else(|| named_rule(stem)) else { return Ok(Some(WinError::SUCCESS)) };
         let loaded = |witness: Witness| match present(witness.stem()) {
             true => Some(true),
-            false if self.core.deeds.done(Deed::Unmeasured) => None,
+            false if self.core.deeds.done(Deed::Unmeasured) && !witness.by_name_only() => None,
             false => Some(false),
         };
         answer(rule, loaded).map_err(|case| unsupported(api, case))

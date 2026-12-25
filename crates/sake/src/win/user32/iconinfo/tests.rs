@@ -35,7 +35,7 @@ fn a_mono_cursor_stacks_its_planes() {
 fn undrawn_pictures_are_refused() {
     let mut user = User::new(crate::run::Screen::Xga);
     let icon = user.cursors.insert_icon(0x0040_0000, crate::pe::Key::Id(1), IconSize::Default).unwrap();
-    let extracted = user.cursors.extract_icon(0x0040_0000, crate::pe::Key::Id(1)).unwrap();
+    let extracted = user.cursors.create_icon(crate::win::user32::picture::Picture::Folder).unwrap();
     for handle in [ARROW, Hcursor(super::super::icons::system_cursor(32513)), icon, extracted] {
         assert_eq!(copied(&user, handle), Err(User32Case::SystemCursorPlanes), "{handle:?}");
     }

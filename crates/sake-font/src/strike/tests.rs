@@ -3,6 +3,20 @@
 use super::{Dots, StrikeError, Strikes};
 use crate::sysface::tests::gothic;
 
+/// 太字の合成は、点を右へ 1 ずらして重ね、送り幅は変えない。
+#[test]
+fn the_bold_dots_are_struck_twice() {
+    let thin = Dots { width: 7, height: 2, left: 1, top: 9, advance: 8, bits: vec![0b1000_0011, 0b0010_0000] };
+    let bold = thin.struck_twice().unwrap();
+    assert_eq!((bold.width, bold.height, bold.left, bold.top, bold.advance), (8, 2, 1, 9, 8));
+    for y in 0..3 {
+        for x in 0..10 {
+            assert_eq!(bold.lit(x, y), thin.lit(x, y) || (x > 0 && thin.lit(x - 1, y)), "{x},{y}");
+        }
+    }
+    assert_eq!(Dots { width: u8::MAX, ..thin }.struck_twice(), None);
+}
+
 #[test]
 fn the_strike_dots_are_read_like_the_font_tables() {
     let file = gothic();

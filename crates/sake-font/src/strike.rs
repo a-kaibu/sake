@@ -50,6 +50,27 @@ impl Dots {
         self.bits.get(byte).is_some_and(|bits| bits & mask != 0)
     }
 
+    /// 太字の合成: 像と、右へ 1 ずらした像を重ねた、1 広い像 (日本語版 Windows 808 の guest/wizpaint.ja-golden の title: 16 画素の太字)。
+    ///
+    /// # 契約
+    /// - 拒む: 幅を 1 広げられなければ `None`
+    /// - 後: (x, y) が灯るのは、元の像の (x, y) か (x - 1, y) が灯るとき。送り幅は元のまま @test(the_bold_dots_are_struck_twice)
+    #[must_use]
+    pub fn struck_twice(&self) -> Option<Dots> {
+        let width = self.width.checked_add(1)?;
+        let len = usize::from(width).checked_mul(usize::from(self.height))?.div_ceil(8);
+        let mut bold = Dots { width, bits: vec![0; len], ..*self };
+        for y in 0..self.height {
+            for x in 0..width {
+                if self.lit(x, y) || x.checked_sub(1).is_some_and(|before| self.lit(before, y)) {
+                    let (byte, mask) = bit_place(width, x, y);
+                    *bold.bits.get_mut(byte)? |= mask;
+                }
+            }
+        }
+        Some(bold)
+    }
+
     /// 灯った点のある列の範囲: ペンの位置から左端までと、列の数。灯った点が無ければ像の全体。
     ///
     /// 全ての字に同じ大きさの升を使う像は、升の縁に空いた列を持つ。

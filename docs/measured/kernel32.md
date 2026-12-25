@@ -198,6 +198,10 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - IsBadCodePtr は読めるかだけを見て、実行できるかは見ない。PAGE_EXECUTE (0x10) のページも読める。
 - 見張り (PAGE_GUARD) のページは TRUE を返し、見張りは外れるので二度目は FALSE。
 
+## IsBadWritePtr (guest/shdir.golden、808、2026-12-22、体験版 c02c)
+
+- 大きさ 0 は NULL でもコードのページでも FALSE。NULL、番地の終わりを越える範囲、コードのページ、確定していないページを含む範囲は TRUE。中身も最後のエラーも変えない。
+
 ## IsProcessorFeaturePresent (cpufeature.golden)
 
 - 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ、CPUID の VMX のビットとも揃わない。sake は 808 と同じ 0
@@ -808,6 +812,21 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
 - 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。
 
+## 後から読み込む完全な名前の DLL (guest/loadpath.golden)
+
+- 測り方: 808 (Windows 11) で自分の実行ファイルに DLL の印を付けて入口を DllMain に替えた写しを書き、LoadLibraryA で読み込む (3 回同じ)。
+- 無いファイルと無いディレクトリは NULL と 126。空・文字・`MZ` の 2 バイトだけのファイルは NULL と 193。
+- DllMain は (基底, 1, NULL)。入ったときの最後のエラーは LoadLibraryA を呼ぶ前の値、戻ったときは DllMain が残した値。望む基底が
+  埋まっていれば再配置する。
+- FALSE を返すと (基底, 0, NULL) でもう一度呼んでから外し、NULL と 1114。その後のファイルは消せる。
+- 読み込んである間は、同じパス (大文字と小文字は問わない、拡張子が無ければ `.dll`) でもファイルの名前だけでも同じ基底で、数が
+  一つ増え、最後のエラーは変わらない。
+- GetModuleHandleA はファイルの名前か完全な名前で見つかり、別のディレクトリの同じ名前は 126。GetModuleFileNameA は渡した綴り。
+- スレッドの初めと終わりは DllMain(基底, 2 / 3, NULL)。初めに入ったときの最後のエラーは 808 が 0、CI の Windows Server 2025 が 0xBB (scripts/ci/windows-2025/loadpath.diff)。
+- FreeLibrary は数を減らして TRUE で、0 になれば DllMain(基底, 0, NULL) を呼んでから外す (最後のエラーは DllMain が残した値)。外した
+  ハンドルは FALSE と 126。
+- 読み込んだまま ExitProcess すると DllMain(基底, 0, NULL でない値)。
+
 ## 新しい形のスレッドの置き場 (guest/tpwork.golden・tpgroup.golden・tptimer.golden、CI の Windows (windows-2025)、2026-12-22)
 
 - 作る関数は、環境の版を断らない (0 から 4)。優先は版 2 から見て、3 以上は NULL と 87。関数の NULL と、1・2 の他のフラグは、最後のエラーを 87 にして 0xC000000D の例外 (続けられる、引数なし)。他の関数の NULL も同じ例外だが、SetThreadpoolWait と CloseThreadpoolWait の NULL だけは読むアクセス違反。
@@ -843,6 +862,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 文字列は地域の ANSI コードページ。CAL_USE_CP_ACP と CAL_RETURN_NUMBER は既定の ANSI コードページ (英語版では漢字が `?`)
 - 呼び戻しが 0 を返すと残りの暦も止まり TRUE。呼び戻しの後に最後のエラーを書き換えない
 - 和暦の元号をプロセスで初めて読む問い合わせは最後のエラーを 0 にする (呼び戻しの前)
+
+## 根の完全な名前 (guest/instcalls.golden、2026-12-22、808、体験版 c02c)
+
+- GetFullPathNameA は、`C:\`・`C:/`・`\`・`C:\Windows\..` のどれにも `C:\` (長さ 3) を答え、綴りの文字 (`c:`) は変えない。ファイルの部分のポインタは NULL、最後のエラーは変えない。
+- 大きさ 3 のバッファには足りないので、終わりの NUL を含む 4 を返し、バッファとファイルの部分のポインタに触らない。
 
 ## 渡した文への差し込み (fmtinsert)
 

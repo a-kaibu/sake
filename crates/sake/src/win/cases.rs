@@ -25,6 +25,7 @@ pub use super::ole32::cases::Ole32Case;
 pub use super::oleaut32::cases::Oleaut32Case;
 pub use super::crt::cases::CrtCase;
 pub use super::version::cases::VersionCase;
+pub use super::sfc::cases::SfcCase;
 pub use super::shell32::cases::Shell32Case;
 pub use super::mpr::cases::MprCase;
 pub use super::comdlg32::cases::Comdlg32Case;

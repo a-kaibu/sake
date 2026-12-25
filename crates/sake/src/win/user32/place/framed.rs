@@ -23,7 +23,7 @@ const PLACED_FRAMED: u32 = PLACE_FRAMED | SWP_NOREDRAW;
 pub(super) struct FramedFlags {
     /// WM_NCCALCSIZE の旗。
     pub(super) calc: u32,
-    /// WM_WINDOWPOSCHANGED の旗 (クライアントの旗は、枠を変えた後の長方形から [`Param::Framed`] が足す)。
+    /// WM_WINDOWPOSCHANGED の旗 (クライアントの旗は、枠を変えた後の長方形から [`Param::Reshaped`] が足す)。
     pub(super) placed: u32,
 }
 

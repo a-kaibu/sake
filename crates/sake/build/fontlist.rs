@@ -297,15 +297,18 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
 }
 
 /// 表にする家族の列挙 (EnumFontFamiliesA): 行の名前、名前 (`None` は NULL)。
-const FAMILIES: [(&str, Option<&str>); 4] = [
+const FAMILIES: [(&str, Option<&[u8]>); 7] = [
     ("all", None),
-    ("empty", Some("")),
-    ("arial", Some("Arial")),
-    ("missing", Some("No Such Font")),
+    ("empty", Some(b"")),
+    ("arial", Some(b"Arial")),
+    ("missing", Some(b"No Such Font")),
+    ("pgothic", Some(b"\x82\x6C\x82\x72 \x82\x6F\x83\x53\x83\x56\x83\x62\x83\x4E")),
+    ("microsoft", Some(b"Microsoft Sans Serif")),
+    ("raster", Some(b"MS Sans Serif")),
 ];
 
 /// 家族の列挙と同じ数の呼び戻しを受けなければならない列挙: 行の名前、同じはずの列挙。
-const FAMILY_SAME_AS: [(&str, &str); 3] = [("upper", "arial"), ("screen.all", "all"), ("answer.five", "arial")];
+const FAMILY_SAME_AS: [(&str, &str); 4] = [("upper", "arial"), ("screen.all", "all"), ("answer.five", "arial"), ("screen.pgothic", "pgothic")];
 
 /// 家族の列挙の一つの書体の行 (ENUMLOGFONTA と NEWTEXTMETRICA: 文字集合の名前と FONTSIGNATURE が無い)。
 #[derive(Clone, PartialEq, Eq)]
@@ -345,12 +348,17 @@ fn listed_families<R: Clone + PartialEq>((rows, summaries): &Parsed<R>, same_as:
     Ok((unique, lists))
 }
 
+/// 家族の名前の、表の鍵の書き方 (932 のバイトの列)。
+fn family_key(face: Option<&[u8]>) -> String {
+    face.map_or_else(|| "None".to_owned(), |face| format!("Some({})", bytes_literal(&face.iter().map(|&byte| char::from(byte)).collect::<String>())))
+}
+
 /// 932 の日本語の Windows (guest/fontfam.ja-golden) の EnumFontFamiliesA の出力から `FAMILY_ROWS_932` と `FAMILY_LISTS_932` を作る。
 /// 名前は 932 のバイトのまま扱う。答え・最後のエラー・呼び戻しの数の事実 (大文字と小文字を区別しない、DC の種類に依らない、
 /// 呼び戻しの 0 で止めて 0、他の答えはそのまま返す、最後のエラーを変えない) も確かめる。
 pub fn generate_families(output: &[u8]) -> Result<String, String> {
     let parsed = parse(output, "fontfam", 932, family_row)?;
-    let (unique, lists) = listed_families(&parsed, &FAMILY_SAME_AS, &FAMILIES.map(|(label, face)| (label, format!("{face:?}"))))?;
+    let (unique, lists) = listed_families(&parsed, &FAMILY_SAME_AS, &FAMILIES.map(|(label, face)| (label, family_key(face))))?;
     let mut out = format!("/// 測った家族の列挙の書体 (同じ行は一度だけ)。\npub(crate) static FAMILY_ROWS_932: [Family; {}] = [\n", unique.len());
     for row in &unique {
         let [face, full, style] = &row.strings;
@@ -366,6 +374,6 @@ pub fn generate_families(output: &[u8]) -> Result<String, String> {
         ));
     }
     out.push_str("];\n\n");
-    out.push_str(&format!("/// 測った家族の列挙: 名前 (`None` は NULL)、受ける書体の `FAMILY_ROWS_932` の番号の順。\npub(crate) static FAMILY_LISTS_932: [(Option<&str>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
+    out.push_str(&format!("/// 測った家族の列挙: 名前 (`None` は NULL)、受ける書体の `FAMILY_ROWS_932` の番号の順。\npub(crate) static FAMILY_LISTS_932: [(Option<&[u8]>, &[u16]); {}] = [\n{lists}];\n", FAMILIES.len()));
     Ok(out)
 }

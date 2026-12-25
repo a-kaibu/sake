@@ -97,6 +97,12 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
+            Param::CustomDraw { button, dc, stage } => Arg::Block(crate::win::user32::derived::paint::custom_draw(ctx.dll(), button, dc, stage)?),
+            Param::Text { hwnd, room } => {
+                fixed = Some((crate::win::user32::derived::paint::answered_text(ctx, hwnd, room)?, Fixed::Text));
+                Arg::Block(vec![0; crate::guest::host_len(room)])
+            }
+            Param::Item(note) => Arg::Block(crate::win::user32::derived::list::note_bytes(ctx.dll(), note)?),
             Param::Measure(measure) => {
                 let (bytes, after) = measure.bytes();
                 if let Some(after) = after {
