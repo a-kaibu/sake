@@ -85,7 +85,20 @@ fn content(line: &[u16]) -> bool {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn rewrite(text: &[u16], change: Change<'_>) -> Result<Vec<u16>, Kernel32Case> {
     parse(text)?;
-    let mut lines: Vec<Vec<u16>> = text.split(|unit| *unit == 0x0A).map(|line| line.strip_suffix(&[0x0D]).unwrap_or(line).to_vec()).collect();
+    // CR は行の終わりにしか無い (parse が他を拒んだ)。
+    let mut lines = vec![Vec::new()];
+    for &unit in text {
+        match unit {
+            0x0A => lines.push(Vec::new()),
+            // CR は行の終わりにしか無い (parse が他を拒んだ)。
+            0x0D => {}
+            _ => {
+                if let Some(line) = lines.last_mut() {
+                    line.push(unit);
+                }
+            }
+        }
+    }
     if lines.last().is_some_and(Vec::is_empty) {
         lines.pop();
     }
