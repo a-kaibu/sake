@@ -12,7 +12,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::beam::raster_status;
+use sake_d3d9_core::common::beam::raster_status;
 use sake::win::error::WinError;
 use sake::win::state;
 
@@ -136,7 +136,7 @@ fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<Reply, End>)]
 fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<Reply, End> {
-    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE)?;
+    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE).ok_or(sake::win::state("画面の更新の速さ"))?;
     put_words(ctx, api, out, &words)?;
     Ok(Reply::Return(D3D_OK))
 }

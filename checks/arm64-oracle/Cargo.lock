@@ -128,10 +128,18 @@ name = "sake-num"
 version = "0.1.0"
 
 [[package]]
+name = "sake-ordered"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
 name = "sake-save"
 version = "0.1.0"
 dependencies = [
  "sake-num",
+ "sake-ordered",
  "sake-save-macros",
 ]
 

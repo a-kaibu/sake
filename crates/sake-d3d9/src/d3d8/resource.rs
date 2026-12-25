@@ -15,7 +15,8 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::{Guid, IID_UNKNOWN, NOINTERFACE, OUTOFMEMORY, PRIVATE_LIMIT, sized_answer};
+use crate::sized::sized_answer;
+use sake_d3d9_core::common::{Guid, IID_UNKNOWN, NOINTERFACE, OUTOFMEMORY, PRIVATE_LIMIT};
 use sake::win::state;
 
 /// 測った私有のデータの旗 (値の写し)。
