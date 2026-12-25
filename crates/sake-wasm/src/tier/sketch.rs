@@ -1,7 +1,7 @@
 //! 命令を書く前に、ブロックごとに決めておくこと: 本筋で計算する値とその順、式のまま書く値、入口の EFLAGS の要るビット、
 //! XMM・x87・MMX の見通し。
 
-use sake_ssa::demand::{ALL, FlagsWrite, demand, flags_write, state_uses};
+use sake_ssa::demand::{ALL, FlagsWrite, demand_at, flags_write, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Value};
 use wasm_encoder::Instruction;
 
@@ -85,15 +85,15 @@ fn fault_uses(block: &Block) -> Vec<u8> {
 /// statepoint の EFLAGS の値の全てのビットにも要るもの。
 ///
 /// # 契約
-/// - 後: 実際に使う EFLAGS のビットを含む需要解析 ([`demand`]) の見積もり @test(joined_programs_match_the_reference)
+/// - 後: 実際に使う EFLAGS のビットを含む需要解析 ([`demand_at`]) の見積もり @test(joined_programs_match_the_reference)
 ///
 /// 篩型で絞らない: ビットの需要は上からの見積もりで、篩型には書けない
 pub(super) fn entry_need(block: &Block, full: bool) -> u32 {
     let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
     let exits = block.steps.windows(2).filter_map(fault_boundary).chain(block.steps.last().copied()).flat_map(|step| state_uses(block, &step).into_iter().flatten());
     let value = block.steps.last().filter(|_| full).map(|last| (last.after().flags, ALL));
-    let need = demand(block, effects.chain(exits).chain(value));
-    block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(|at| need.get(at).copied()).unwrap_or(0)
+    block.nodes.iter().position(|node| *node == Node::Input(Input::Flags)).and_then(Value::at)
+        .map_or(0, |target| demand_at(block, effects.chain(exits).chain(value), target))
 }
 
 impl<'a> Sketch<'a> {
