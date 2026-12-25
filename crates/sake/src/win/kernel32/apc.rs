@@ -11,7 +11,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use kome::{Interruptible, Refusal, ThreadId};
+use kome::{Instant, Interruptible, Kernel, Refusal, ThreadId};
+use sake_num::Clamped;
 use sake_save::Save;
 
 use crate::end::End;
@@ -27,7 +28,8 @@ use crate::win::leaf::Loans;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::ports::{self, Want};
 use crate::win::kernel32::priority::{Aimed, aimed};
-use crate::win::{Env, Pending, Reply, Windows, state};
+use crate::win::kernel32::waitable::{Rang, Reached};
+use crate::win::{Core, Env, Pending, Reply, Windows, state};
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
@@ -46,6 +48,9 @@ struct Apc {
     /// 渡す値。
     #[save(2)]
     data: u32,
+    /// 待機可能タイマの完了の手続きなら、積んだタイマ。
+    #[save(3, absent = None)]
+    timer: Option<Rang>,
 }
 
 /// スレッドごとの積まれた手続き。
@@ -66,6 +71,11 @@ impl Apcs {
     /// - 後: `thread` の次に取り出すものの並びの終わりが `apc` になる @test(sake::guests apcwait::the_default_host_matches_windows)
     fn push(&mut self, thread: ThreadId, apc: Apc) {
         self.queues.entry(thread).or_default().push_back(apc);
+    }
+
+    /// タイマ `rang` の完了の手続き `routine` を `thread` の列の終わりに積む。
+    pub(super) fn ring(&mut self, thread: ThreadId, (routine, argument): (Va, u32), rang: Rang) {
+        self.push(thread, Apc { routine, data: argument, timer: Some(rang) });
     }
 
     /// `thread` の最も古いものを取り出す。
@@ -133,7 +143,7 @@ pub(in crate::win) fn listen(ctx: &mut Ctx<'_, '_, Kernel32>, alertable: Bool32,
     let thread = ctx.thread();
     match alert.0 {
         Interruptible::No => Ok(alert),
-        Interruptible::Yes => next(&mut ctx.dll_mut().apcs, thread, delivered).map_or(Ok(alert), Err),
+        Interruptible::Yes => next(ctx.parts(), thread, delivered).map_or(Ok(alert), Err),
     }
 }
 
@@ -163,18 +173,34 @@ const fn live(aimed: Aimed) -> Result<ThreadId, WinError> {
 ///
 /// # 契約
 /// - 拒む: 積まれたものが無ければ `None`
-/// - 後: 最も古いものを渡す値で呼び、戻れば [`returned`] へ続く @test(sake::guests apcwait::the_default_host_matches_windows)
-fn next(apcs: &mut Apcs, thread: ThreadId, delivered: Delivered) -> Option<Reply> {
-    let Apc { routine, data } = apcs.pop(thread)?;
-    Some(Reply::Call(Callback { target: routine.get(), args: vec![Arg::Value(data)], then: Then::Apcs(delivered) }))
+/// - 後: 最も古いものを渡す値で呼び、戻れば [`returned`] へ続く @test(sake::guests apcwait::the_default_host_matches_windows)。止めたか設定し直したタイマのものは呼ばずに捨てる @test(sake::guests timerapc::the_default_host_matches_windows)
+fn next((kernel32, core, env): (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId, delivered: Delivered) -> Option<Reply> {
+    loop {
+        let Apc { routine, data, timer } = kernel32.apcs.pop(thread)?;
+        let mut args = vec![Arg::Value(data)];
+        if let Some(rang) = timer {
+            if !kernel32.waitables.deliver(&rang, &core.cycles) {
+                continue;
+            }
+            let time = filetime(env.host.wall().utc, env.kernel.now(), rang.at);
+            let [low, high] = [time & 0xFFFF_FFFF, time >> 32].map(u32::clamped);
+            args.extend([Arg::Value(low), Arg::Value(high)]);
+        }
+        return Some(Reply::Call(Callback { target: routine.get(), args, then: Then::Apcs(delivered) }));
+    }
+}
+
+/// 仮想時刻が `now` で壁時計が `wall` のときの、過ぎた仮想時刻 `at` の壁時計 (1601 年からの 100 ナノ秒)。
+const fn filetime(wall: u64, now: Instant, at: Instant) -> u64 {
+    wall.saturating_sub(now.nanos().saturating_sub(at.nanos()) / 100)
 }
 
 /// 始まるスレッド `thread` の、開始関数へ移る答え。
 ///
 /// # 契約
 /// - 後: 積まれた手続きがあれば全て呼んでから、無ければすぐに開始関数へ移る @test(sake::guests apcwait::the_default_host_matches_windows)
-pub(in crate::win) fn started(apcs: &mut Apcs, thread: ThreadId) -> Reply {
-    next(apcs, thread, Delivered::Started).unwrap_or(Reply::Return(0))
+pub(in crate::win) fn started(parts: (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId) -> Reply {
+    next(parts, thread, Delivered::Started).unwrap_or(Reply::Return(0))
 }
 
 /// 手続きが戻った後。
@@ -184,7 +210,7 @@ pub(in crate::win) fn started(apcs: &mut Apcs, thread: ThreadId) -> Reply {
 /// - 後: 残りがあれば (呼ぶ間に積まれたものも) 次を呼ぶ。無ければ、始まるスレッドは開始関数へ移り、待ちは WAIT_IO_COMPLETION、完了ポートは [`ports::alerted`] の答え @test(sake::guests apcwait::the_default_host_matches_windows)
 pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, delivered: Delivered) -> Result<Reply, End> {
     let thread = ctx.thread();
-    if let Some(reply) = next(&mut ctx.dll_mut().apcs, thread, delivered) {
+    if let Some(reply) = next(ctx.parts(), thread, delivered) {
         return Ok(reply);
     }
     match delivered {
@@ -221,7 +247,7 @@ pub(in crate::win) fn interrupted(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pend
             return Err(state("中断を受け付けない待機が中断された"));
         }
     };
-    next(&mut ctx.dll_mut().apcs, thread, delivered).ok_or(state("中断した待ちに配る手続きが無い"))
+    next(ctx.parts(), thread, delivered).ok_or(state("中断した待ちに配る手続きが無い"))
 }
 
 /// `QueueUserAPC(手続き, スレッド, 値)`。
@@ -239,17 +265,35 @@ fn queue_user_apc(ctx: &mut Ctx<'_, '_, Kernel32>, (routine, thread, data): (Va,
         Ok(target) => target,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    ctx.dll_mut().apcs.push(target, Apc { routine, data: data.0 });
+    ctx.dll_mut().apcs.push(target, Apc { routine, data: data.0, timer: None });
     ctx.parts().1.threads.get_mut(&target).ok_or(state("手続きを積むスレッドの状態が無い"))?.begin_at_gate();
-    match ctx.env().kernel.interrupt_wait(target) {
-        Ok(()) => ctx.dll_mut().apcs.stirred.push(target),
-        Err(kome::Error::Refused(Refusal::NotWaiting | Refusal::NotInterruptible)) => {}
-        Err(error) => return Err(error.into()),
+    if stir(ctx.env().kernel, target)? {
+        ctx.dll_mut().apcs.stirred.push(target);
     }
     Ok(Reply::Return(TRUE))
 }
 
+/// 手続きを積んだスレッド `thread` が警告可能に待っていれば、待ちを中断する。中断したかを返す。
+fn stir(kernel: &mut Kernel, thread: ThreadId) -> Result<bool, End> {
+    match kernel.interrupt_wait(thread) {
+        Ok(()) => Ok(true),
+        Err(kome::Error::Refused(Refusal::NotWaiting | Refusal::NotInterruptible)) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
 impl Windows {
+    /// 期限の来たタイマの完了の手続きを、設定したスレッドに積む。警告可能に待っていれば、待ちを解いて呼ぶ。動いているプロセスは、そのスレッドの
+    /// プロセスであること。
+    pub(crate) fn ring(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, reached: Reached) -> Result<(), End> {
+        let Reached { thread, routine, argument, rang } = reached;
+        self.own.kernel32.apcs.ring(thread, (routine, argument), rang);
+        if stir(env.kernel, thread)? {
+            self.wait_done(loans, env, thread, kome::WaitOutcome::Interrupted)?;
+        }
+        Ok(())
+    }
+
     /// 手続きを積まれて待ちを中断したスレッドへ、手続きを配る。
     ///
     /// # 契約

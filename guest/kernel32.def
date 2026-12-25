@@ -439,6 +439,7 @@ SetThreadpoolWait@12
 SetThreadpoolWaitEx@16
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
+SetWaitableTimerEx@28
 SizeofResource@8
 SignalObjectAndWait@16
 Sleep@4

@@ -11,6 +11,7 @@ use super::copy::texels;
 use super::image::{POOL_MANAGED, Shape, Spot};
 use super::rendertarget::Viewport;
 use super::state::{Key, STREAMS, State, Z_ENABLE, set_value};
+use super::texture::{Form, Place, Texture};
 use super::update::refresh;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -175,7 +176,7 @@ fn sampled(shape: Shape, texels: Rc<Vec<u8>>, pipeline: Pipeline) -> Option<Shee
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(Shape, Rc<Vec<u8>>), End>)]
 fn bound_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) -> Result<(Shape, Rc<Vec<u8>>), End> {
-    let spot = Spot::Level(texture, 0);
+    let spot = Spot::Level(texture, Place::FIRST);
     let level = spot.image(ctx.dll(), api)?;
     let shape = level.shape;
     if shape.pool != POOL_MANAGED || !level.idle() {
@@ -326,8 +327,9 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     }
     let sheet = match bound {
         Some(texture) => {
-            // SetLOD で一番大きい段を使わないテクスチャの画素は測っていない。
-            if ctx.dll().texture(api, texture)?.lod != 0 {
+            // 立方体と、SetLOD で一番大きい段を使わないテクスチャの画素は測っていない。
+            let Texture { form, lod, .. } = ctx.dll().texture(api, texture)?;
+            if *form != Form::Flat || *lod != 0 {
                 return Err(unsupported(api, D3d9Case::DrawTexture));
             }
             let (shape, texels) = bound_texels(ctx, api, texture)?;

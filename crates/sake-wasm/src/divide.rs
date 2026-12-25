@@ -14,6 +14,9 @@ pub(crate) trait Stack {
 
     /// 命令 `instruction` を積む。
     fn op(&mut self, instruction: Instruction<'static>);
+
+    /// 開いている `block`・`loop`・`if` の数。
+    fn depth(&self) -> u32;
 }
 
 /// i64 の被除数を割る Wasm の割り算の種類 ([`divide`])。

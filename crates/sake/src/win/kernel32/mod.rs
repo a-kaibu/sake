@@ -313,7 +313,7 @@ impl Default for Kernel32 {
 }
 
 /// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 103] = [
+pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &apc::APIS,
     &signalwait::APIS,
     &dateform::APIS,

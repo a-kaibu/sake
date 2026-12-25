@@ -34,7 +34,7 @@ mod calls {
     ];
 
     /// 操作の名前・番号・引数の種類 (i 数、s 名前、b 書くバイト列、o 読む場所)。
-    const CALLS: [(&str, u32, &str); 25] = [
+    const CALLS: [(&str, u32, &str); 26] = [
         ("read", 3, "io"),
         ("write", 4, "ib"),
         ("open", 5, "sii"),
@@ -51,6 +51,7 @@ mod calls {
         ("umask", 60, "i"),
         ("dup2", 90, "ii"),
         ("fcntl", 92, "iii"),
+        ("fsync", 95, "i"),
         ("rename", 128, "ss"),
         ("mkdir", 136, "si"),
         ("rmdir", 137, "s"),
@@ -99,12 +100,12 @@ mod calls {
         }
 
         fn put(&mut self, at: u64, data: &[u8]) {
-            assert_eq!(self.memory.view().copy_out(at, data), Ok(data.len()));
+            assert_eq!(self.memory.view().copy_out(&mut self.files, at, data), Ok(data.len()));
         }
 
         fn get(&mut self, at: u64, size: usize) -> Vec<u8> {
             let mut out = vec![0; size];
-            assert_eq!(self.memory.view().copy_in(at, &mut out), Ok(size));
+            assert_eq!(self.memory.view().copy_in(&mut self.files, at, &mut out), Ok(size));
             out
         }
 
@@ -231,11 +232,11 @@ mod calls {
         /// ページの見え方: 読めるか、書けるかと、先頭のバイト。書けるページには最後のバイトを書いて戻す。
         fn page(&mut self, at: u64) -> String {
             let (mut first, mut last, end) = ([0], [0], at | 0xFFF);
-            if self.memory.view().copy_in(at, &mut first) != Ok(1) {
+            if self.memory.view().copy_in(&mut self.files, at, &mut first) != Ok(1) {
                 return "-".to_owned();
             }
-            assert_eq!(self.memory.view().copy_in(end, &mut last), Ok(1));
-            let kind = if self.memory.view().copy_out(end, &last) == Ok(1) { 'w' } else { 'r' };
+            assert_eq!(self.memory.view().copy_in(&mut self.files, end, &mut last), Ok(1));
+            let kind = if self.memory.view().copy_out(&mut self.files, end, &last) == Ok(1) { 'w' } else { 'r' };
             format!("{kind}{}", first[0])
         }
     }
@@ -265,8 +266,8 @@ mod calls {
             }
         }
         assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
-        // 他は、ファイルとの共有かコードの署名に当たる所まで比べた
-        assert_eq!((whole, stopped), (1397, BTreeMap::from([("Use(197, SharedFile)".to_owned(), 1043), ("Use(74, Signing)".to_owned(), 4)])));
+        // 他は、コードの署名に当たる所まで比べた
+        assert_eq!((whole, stopped), (2438, BTreeMap::from([("Use(74, Signing)".to_owned(), 6)])));
     }
 
     #[test]
@@ -361,9 +362,9 @@ mod calls {
             assert_eq!(guest.call(5, &[DATA, 0x202, 0o600]), Ok(Ok((3, 0))));
             // 離れた所に触れるか、途中を外すか、ファイルを置くたびに、対応が一つずつ増える
             let mut ends = Vec::new();
-            ends.push(guest.memory.view().copy_out(DATA + 0x8_0000, b"x").map_err(End::from).map(|_| ()));
-            ends.push(guest.memory.view().copy_in(DATA + 0xC_0000, &mut [0]).map_err(End::from).map(|_| ()));
-            ends.push(guest.memory.view().touch(DATA + 0x4_0000, Access::Read).map(|signal| assert_eq!(signal, None)));
+            ends.push(guest.memory.view().copy_out(&mut guest.files, DATA + 0x8_0000, b"x").map_err(End::from).map(|_| ()));
+            ends.push(guest.memory.view().copy_in(&mut guest.files, DATA + 0xC_0000, &mut [0]).map_err(End::from).map(|_| ()));
+            ends.push(guest.memory.view().touch(&mut guest.files, DATA + 0x4_0000, Access::Read).map(|signal| assert_eq!(signal, None)));
             ends.push(guest.call(73, &[DATA + 0x1000, 0x1000]).map(|answer| assert_eq!(answer, Ok((0, 0)))));
             ends.push(guest.call(197, &fixed(REGION, 0x1000, 3, 0x12)).map(|answer| assert_eq!(answer, Ok((REGION, 0)))));
             // (ファイルはまだ空で、書いたときに内容を置く)
@@ -381,7 +382,7 @@ mod calls {
     fn a_protected_mapping_only_reads() {
         let mut guest = Guest::new();
         assert_eq!(guest.call(197, &[REGION, 0x1000, 3, 0x8_1012, u64::MAX, 0]), Ok(Ok((REGION, 0))));
-        assert_eq!(guest.memory.view().copy_out(REGION, b"x"), Ok(0));
+        assert_eq!(guest.memory.view().copy_out(&mut guest.files, REGION, b"x"), Ok(0));
         assert_eq!(guest.get(REGION, 1), [0]);
     }
 
@@ -396,7 +397,6 @@ mod calls {
             (197, anonymous(0x1000, 0x1002), Case::LowAddress),
             (197, anonymous(0, 0x1012), Case::LowAddress),
             (197, anonymous(0, 0x9002), Case::LowAddress),
-            (197, [0, 0x1000, 3, 1, 3, 0], Case::SharedFile),
             (73, [0, 0x1000, 0, 0, 0, 0], Case::PageZero),
             (74, [0, 0x1000, 1, 0, 0, 0], Case::PageZero),
             (65, [0, 0x1000, 0, 0, 0, 0], Case::PageZero),
@@ -407,5 +407,51 @@ mod calls {
         assert_eq!(guest.call(0, &[197, 0, 0x1000, 3, 0x1002, u64::MAX]), Err(End::Unsupported(Unsupported::Use(197, Case::SixthArgument))));
         // 番地を選ばなければ、page zero のすぐ上の空き
         assert_eq!(guest.call(197, &anonymous(0, 0x1002)), Ok(Ok((DATA + SIZE, 0))));
+    }
+
+    /// 共有する対応づけとファイルは、どちらから書いても同じ内容。記述子と名前が無くなっても対応づけは残り、終わるときに
+    /// 書いたものはファイルにある。
+    #[test]
+    fn shared_mappings_follow_the_file() {
+        const AT: u64 = DATA + 0x2_0000;
+        let mut guest = Guest::new();
+        guest.put(DATA, b"f\0");
+        guest.put(DATA + 0x100, b"hello");
+        assert_eq!(guest.call(5, &[DATA, 0x202, 0o600]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(4, &[3, DATA + 0x100, 5]), Ok(Ok((5, 0))));
+        assert_eq!(guest.call(197, &[AT, 0x1000, 3, 0x11, 3, 0]), Ok(Ok((AT, 0))));
+        assert_eq!(guest.get(AT, 6), b"hello\0");
+        // 対応づけへ書いたものは、次の読み出しが見る
+        guest.put(AT, b"HE");
+        assert_eq!(guest.call(153, &[3, OUT, 5, 0]), Ok(Ok((5, 0))));
+        assert_eq!(guest.get(OUT, 5), b"HEllo");
+        // ファイルへ書いたものは、対応づけが見る
+        assert_eq!(guest.call(154, &[3, DATA + 0x100, 5, 5]), Ok(Ok((5, 0))));
+        assert_eq!(guest.get(AT, 10), b"HEllohello");
+        assert_eq!(guest.call(6, &[3]), Ok(Ok((0, 0))));
+        assert_eq!(guest.call(10, &[DATA]), Ok(Ok((0, 0))));
+        guest.put(AT + 1, b"i");
+        assert_eq!(guest.get(AT, 3), b"Hil");
+        // 名前の無いファイルも、対応づけが終わるまで内容がある
+        assert_eq!(guest.memory.view().leave(&mut guest.files), Ok(()));
+        assert_eq!(guest.files.audit(), Ok(()));
+        assert_eq!(guest.memory.view().copy_in(&mut guest.files, AT, &mut [0]), Ok(0));
+    }
+
+    /// ディレクトリの列挙は、struct dirent の並びと、読み始めた位置と、終わりの旗を書く。
+    #[test]
+    fn a_directory_is_listed_as_dirents() {
+        let mut guest = Guest::new();
+        guest.put(DATA, b"Ab\0");
+        guest.put(DATA + 0x10, b".\0");
+        assert_eq!(guest.call(5, &[DATA, 0x201, 0o600]), Ok(Ok((3, 0))));
+        assert_eq!(guest.call(5, &[DATA + 0x10, 0, 0]), Ok(Ok((4, 0))));
+        assert_eq!(guest.call(344, &[4, OUT, 1024, OUT + 0x1000]), Ok(Ok((96, 0))));
+        // 三つ目は名前 "Ab" の普通のファイル: 番号の後に、d_seekoff 0、長さ 32、名前の長さ 2、種類 8
+        let third = guest.get(OUT + 64, 32);
+        assert_eq!(third[8..24], [0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 2, 0, 8, b'A', b'b', 0]);
+        assert_eq!(guest.get(OUT + 1020, 4), [1, 0, 0, 0]);
+        assert_eq!(guest.get(OUT + 0x1000, 8), [0; 8]);
+        assert_eq!(guest.call(344, &[3, OUT, 1024, OUT + 0x1000]), Ok(Err(22)));
     }
 }

@@ -317,7 +317,7 @@ impl Texture<'_> {
             Filter::Anisotropic(most) => Some(footprint().axis(size, most)),
             Filter::Point | Filter::Linear => None,
         };
-        let seat = self.mips.map(|mips| mips.seat(axis.map_or_else(|| (footprint().longest(size), 0.5), |axis| (axis.minor, 1.0))));
+        let seat = self.mips.map(|mips| mips.seat(axis.map_or_else(|| footprint().longest(size), |axis| axis.minor)));
         let Seat { level, part, shrunk } = seat.unwrap_or_default();
         let filter = self.mips.filter(|_| shrunk).map_or(self.filter, |mips| mips.filter);
         let read = |level: &Level<'_>| match (filter, axis) {

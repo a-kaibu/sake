@@ -200,7 +200,7 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, 
         order.reverse();
         rest = order;
     }
-    let beyond = if visible && shared { Some(called(&super::TABLES, api)?) } else { None };
+    let beyond = if visible && shared { Some(called(super::TABLES, api)?) } else { None };
     begin(ctx, asked, (rest, beyond), TRUE)
 }
 

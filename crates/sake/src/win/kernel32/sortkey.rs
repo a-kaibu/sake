@@ -128,6 +128,18 @@ const JAPANESE_WEIGHTS: [(u8, Weight); 1] = [(b'\\', Weight::Primary([0x07, 0x9A
 const NORM_IGNORECASE: u32 = 0x1;
 /// SORT_STRINGSORT。
 const SORT_STRINGSORT: u32 = 0x1000;
+/// NORM_IGNORESYMBOLS。
+const NORM_IGNORESYMBOLS: u32 = 0x4;
+/// SORT_DIGITSASNUMBERS。
+const SORT_DIGITSASNUMBERS: u32 = 0x8;
+/// LINGUISTIC_IGNORECASE。
+const LINGUISTIC_IGNORECASE: u32 = 0x10;
+/// NORM_IGNORENONSPACE と LINGUISTIC_IGNOREDIACRITIC。
+const IGNORE_MARKS: u32 = 0x22;
+/// UTF-16 の列を比べる関数の受け取る全ての旗。上の旗の他は、NORM_IGNOREKANATYPE・NORM_IGNOREWIDTH (0x30000) と、0x08000000・0x10000000・0x40000000。
+const LINGUISTIC: u32 = NORM_IGNORECASE | SORT_STRINGSORT | NORM_IGNORESYMBOLS | SORT_DIGITSASNUMBERS | LINGUISTIC_IGNORECASE | IGNORE_MARKS | 0x5803_0000;
+/// ASCII でない文字の順も変えないことを測った旗。
+pub(super) const PLAIN_FLAGS: u32 = NORM_IGNORECASE | SORT_STRINGSORT | LINGUISTIC_IGNORECASE;
 /// ASCII の特別の重みの下のバイト。
 const SPECIAL_KIND: u8 = 0x12;
 /// SORT_STRINGSORT での特別の重みの文字の主の重みの上のバイト。
@@ -140,6 +152,10 @@ pub(super) struct Rules {
     pub(super) ignore_case: bool,
     /// ハイフン・アポストロフィ・制御文字を他の記号と同じに並べる (SORT_STRINGSORT)。
     pub(super) string_sort: bool,
+    /// 数字の並びを数の順に並べる (SORT_DIGITSASNUMBERS)。
+    pub(super) numbers: bool,
+    /// ASCII の英数字でない文字を無いものとする (NORM_IGNORESYMBOLS)。
+    pub(super) ignore_symbols: bool,
     /// 地域 (コードページの設定)。
     pub(super) code_page: CodePage,
 }
@@ -156,7 +172,28 @@ impl Rules {
         if flags & !(NORM_IGNORECASE | SORT_STRINGSORT) != 0 {
             return None;
         }
-        Some(Self { ignore_case: flags & NORM_IGNORECASE != 0, string_sort: flags & SORT_STRINGSORT != 0, code_page })
+        Some(Self { ignore_case: flags & NORM_IGNORECASE != 0, string_sort: flags & SORT_STRINGSORT != 0, numbers: false, ignore_symbols: false, code_page })
+    }
+
+    /// UTF-16 の列を比べる旗 `flags` の決まり (guest/varcmpkind.golden・guest/varcmpedge.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: 決まっていない旗と、NORM_IGNORECASE と LINGUISTIC_IGNORECASE の組、NORM_IGNORENONSPACE と LINGUISTIC_IGNOREDIACRITIC の組は `None` (ERROR_INVALID_FLAGS)
+    /// - 後: 旗ごとの決まり。ASCII の文字の順を変えない旗は決まりにならない @kani(linguistic_rules_of_flags)
+    ///
+    /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
+    pub(super) fn linguistic(flags: u32, code_page: CodePage) -> Option<Self> {
+        let both = |pair: u32| flags & pair == pair;
+        if flags & !LINGUISTIC != 0 || both(NORM_IGNORECASE | LINGUISTIC_IGNORECASE) || both(IGNORE_MARKS) {
+            return None;
+        }
+        Some(Self {
+            ignore_case: flags & (NORM_IGNORECASE | LINGUISTIC_IGNORECASE) != 0,
+            string_sort: flags & SORT_STRINGSORT != 0,
+            numbers: flags & SORT_DIGITSASNUMBERS != 0,
+            ignore_symbols: flags & NORM_IGNORESYMBOLS != 0,
+            code_page,
+        })
     }
 
     /// 1 バイトの文字の重みを、この決まりで並べる重みにする。
@@ -217,6 +254,12 @@ fn char_weight(text: &[u8], at: usize, rules: Rules) -> Option<(Weight, usize)> 
     if found == Weight::Unmeasured { None } else { Some((found, len)) }
 }
 
+/// 一つの数として読む数字の数の上限。長い並びは、前から区切って読む。
+const RUN: usize = 19;
+/// 数字の 0 の主の重み。
+const ZERO: [u8; 2] = [0x0C, 0x03];
+/// 数の重みのバイトに立てて、区切りと記号の重みと重ならないようにするビット。
+const HIGH: u8 = 0x80;
 /// 大文字の印 (大文字と小文字の重み)。
 const UPPER: u8 = 0x12;
 /// 全角の幅の重み (大文字と小文字の重みの欄)。
@@ -370,7 +413,7 @@ fn part(weight: Weight, ignore_case: bool) -> Part {
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる (測っていない値は None)
 pub(super) fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
-    if let [byte] = text {
+    if let [byte] = text && !rules.numbers && !rules.ignore_symbols {
         return single_byte_key(*byte, rules);
     }
     sort_key_general(text, rules)
@@ -397,6 +440,42 @@ fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
     }
 }
 
+/// `text` の始めの 19 字までの数字の並びの、数の順に並ぶ主の重みと、読んだ長さ (SORT_DIGITSASNUMBERS、guest/varcmpedge.golden の c の行と guest/varcmprun.golden の l の行)。
+///
+/// # 契約
+/// - 拒む: 数字で始まらなければ `None`
+/// - 後: 重みは、数の小さい順、同じ数なら前の 0 の多い順に並ぶ。長さは偶数で、始めの 2 バイトは数字 0 の主の重み、他は 0x80 以上 @test(prop::digit_runs_order)
+///
+/// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
+fn number(text: &[u8]) -> Option<(Vec<u8>, usize)> {
+    let len = text.iter().take(RUN).take_while(|byte| byte.is_ascii_digit()).count();
+    let run = text.get(..len).filter(|run| !run.is_empty())?;
+    let zeros = run.iter().take_while(|byte| **byte == b'0').count();
+    let digits = run.get(zeros..).unwrap_or_default();
+    let mut weight = ZERO.to_vec();
+    weight.extend(ascending(digits.len()));
+    weight.extend(digits.iter().map(|digit| digit | HIGH));
+    if !digits.len().is_multiple_of(2) {
+        weight.push(HIGH);
+    }
+    weight.extend(ascending(zeros).map(|byte| !byte | HIGH));
+    Some((weight, len))
+}
+
+/// 数 `count` の、7 ビットずつの 6 バイト。
+///
+/// # 契約
+/// - 後: どのバイトも 0x80 以上で、バイトの列の順は数の順 @kani(digit_counts_order)
+///
+/// 篩型で絞らない: 数はゲストの文字列の長さ (2 の 32 乗より小さい)
+fn ascending(count: usize) -> [u8; 6] {
+    let count = sake_num::len64(count);
+    [35, 28, 21, 14, 7, 0].map(|shift| {
+        let [low, ..] = (count >> shift).to_le_bytes();
+        low | HIGH
+    })
+}
+
 /// 任意の長さのバイト列から従来の手順でキーを作る。
 fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     let mut primary = Vec::new();
@@ -408,6 +487,19 @@ fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
     let mut counted: u16 = 0;
     let mut at = 0;
     while at < text.len() {
+        let rest = text.get(at..).unwrap_or_default();
+        if rules.ignore_symbols && rest.first().is_some_and(|byte| byte.is_ascii() && !byte.is_ascii_alphanumeric()) {
+            at = at.saturating_add(1);
+            continue;
+        }
+        if rules.numbers && let Some((weight, len)) = number(rest) {
+            at = at.saturating_add(len);
+            primary.extend(weight);
+            marks.push(PLAIN);
+            cases.push(PLAIN);
+            counted = counted.saturating_add(1);
+            continue;
+        }
         let (found, len) = char_weight(text, at, rules)?;
         at = at.saturating_add(len);
         let (weight, mark, case) = match part(found, rules.ignore_case) {
@@ -452,7 +544,7 @@ fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 pub fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Ordering> {
-    if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, Rules { ignore_case: true, string_sort: false, code_page }) }
+    if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, Rules { ignore_case: true, string_sort: false, numbers: false, ignore_symbols: false, code_page }) }
 }
 
 /// 二つの列をキーの順に比べる。
@@ -465,6 +557,9 @@ pub fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Or
 pub(super) fn compare_keys(first: &[u8], second: &[u8], rules: Rules) -> Option<Ordering> {
     if let Some(order) = compare_full_keys(first, second, rules) {
         return Some(order);
+    }
+    if rules.numbers || rules.ignore_symbols {
+        return None;
     }
     match rules.code_page {
         CodePage::Western => None,
@@ -541,7 +636,7 @@ mod tests {
     fn single_byte_keys_match_the_general_encoder() {
         for (code_page, last) in [(CodePage::Western, u8::MAX), (CodePage::Japanese, 0x7F)] {
             for (ignore_case, string_sort) in [(false, false), (false, true), (true, false), (true, true)] {
-                let rules = Rules { ignore_case, string_sort, code_page };
+                let rules = Rules { ignore_case, string_sort, numbers: false, ignore_symbols: false, code_page };
                 for byte in 0..=last {
                     assert_eq!(sort_key(&[byte], rules), sort_key_general(&[byte], rules));
                 }
@@ -553,9 +648,29 @@ mod tests {
     /// 他の文字は同じ表。
     #[test]
     fn the_japanese_yen_sorts_where_measured() {
-        let key = |text: &[u8], code_page| sort_key(text, Rules { ignore_case: false, string_sort: false, code_page });
+        let key = |text: &[u8], code_page| sort_key(text, Rules { ignore_case: false, string_sort: false, numbers: false, ignore_symbols: false, code_page });
         assert_eq!(key(b"\\", CodePage::Western), Some(vec![0x07, 0x41, 1, 1, 1, 1, 0]));
         assert_eq!(key(b"\\", CodePage::Japanese), Some(vec![0x07, 0x9A, 1, 1, 1, 1, 0]));
         assert_eq!(key(b"aB-", CodePage::Japanese), key(b"aB-", CodePage::Western));
+    }
+}
+
+#[cfg(test)]
+mod prop {
+    use super::{RUN, number};
+    use proptest::prelude::*;
+
+    proptest! {
+        /// 19 字までの数字の並びの重みは、数の順、同じ数なら長い方が前に並ぶ。長さは偶数で、区切りの 01 を含まない。
+        #[test]
+        fn digit_runs_order(first in "0{0,4}[0-9]{1,15}", second in "0{0,4}[0-9]{1,15}") {
+            let (one, one_len) = number(first.as_bytes()).unwrap_or_default();
+            let (other, other_len) = number(second.as_bytes()).unwrap_or_default();
+            prop_assert_eq!((one_len, other_len), (first.len().min(RUN), second.len().min(RUN)));
+            prop_assert!(one.len() % 2 == 0 && !one.contains(&1));
+            let value = |text: &str| text.parse::<u128>().unwrap_or_default();
+            let expected = value(&first).cmp(&value(&second)).then(second.len().cmp(&first.len()));
+            prop_assert_eq!(one.cmp(&other), expected);
+        }
     }
 }

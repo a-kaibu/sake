@@ -61,7 +61,7 @@ impl crate::win::Windows {
 }
 
 /// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
+pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &activate::APIS,
     &clsid::APIS,
     &coinit::APIS,

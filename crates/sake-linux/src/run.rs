@@ -55,7 +55,7 @@ pub struct Outcome {
 /// 動いている一つのプロセス。
 struct Process<M: Machine> {
     spaces: Spaces<M::Region>,
-    placed: Placed,
+    placed: Placed<M::Cpu>,
     own: Thread,
     machine: M,
     signals: Signals,
@@ -63,7 +63,8 @@ struct Process<M: Machine> {
 }
 
 /// 置いた実行ファイルと、それを動かすスレッド。
-struct Placed {
+struct Placed<C> {
+    cpu: C,
     process: ProcessId,
     layout: Layout,
     thread: ThreadId,
@@ -101,7 +102,7 @@ fn load<H: Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I,
     }
     let (kernel, _) = Kernel::new(host.begin(), options.limits).map_err(Abort::from)?;
     let mut spaces = Spaces::new(kernel, machine.begin())?;
-    let placed = place(&mut spaces, input, &mut machine, &image, contents, options)?;
+    let placed = place(&mut spaces, input, &machine, &image, contents, options)?;
     Ok(Process { spaces, placed, own: Thread::new(contents.path, contents.identity), machine, signals: Signals::default(), steps: 0 })
 }
 
@@ -110,10 +111,10 @@ fn load<H: Control, I: Input, S: Store, M: Machine>(host: &mut H, input: &mut I,
 /// # 契約
 /// - 前: 引数と環境は [`Room`] に収まる @caller
 /// - 拒む: スタックと重なる実行ファイル、乱数を作れないホスト、kome の失敗と資源の上限なら `End`
-/// - 後: 区画と最初のスタックだけがある空間と、そのスレッド。`machine` は入口から始まる @test(running_programs_match_linux)
-/// - 変える: input, machine, spaces
-/// - 失敗: 変えうる input, machine, spaces — 途中まで置いて止まる
-fn place<I: Input, M: Machine>(spaces: &mut Spaces<M::Region>, input: &mut I, machine: &mut M, image: &Image, contents: Contents<'_>, options: Options) -> Result<Placed, End> {
+/// - 後: 区画と最初のスタックだけがある空間と、そのスレッドと、入口から始まる CPU の状態 @test(running_programs_match_linux)
+/// - 変える: input, spaces
+/// - 失敗: 変えうる input, spaces — 途中まで置いて止まる
+fn place<I: Input, M: Machine>(spaces: &mut Spaces<M::Region>, input: &mut I, machine: &M, image: &Image, contents: Contents<'_>, options: Options) -> Result<Placed<M::Cpu>, End> {
     let abi: Abi = M::ABI;
     let mut random = [0; 16];
     input.random(&mut random).map_err(End::Host)?;
@@ -124,8 +125,8 @@ fn place<I: Input, M: Machine>(spaces: &mut Spaces<M::Region>, input: &mut I, ma
     memory.place_image(&image.segments)?;
     memory.place_stack(&stack, image.stack)?;
     let thread = memory.space.thread()?;
-    machine.start(image.entry, stack.pointer)?;
-    Ok(Placed { process, layout, thread })
+    let cpu = M::start(image.entry, stack.pointer)?;
+    Ok(Placed { cpu, process, layout, thread })
 }
 
 impl<M: Machine> Process<M> {
@@ -133,21 +134,21 @@ impl<M: Machine> Process<M> {
     fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
         let mut memory = ProcessMemory { space: self.spaces.of(self.placed.process), layout: &mut self.placed.layout };
-        let (stop, steps) = self.machine.turn(&mut memory, self.placed.thread, host, left)?;
+        let (stop, steps) = self.machine.turn(&mut self.placed.cpu, &mut memory, self.placed.thread, host, left)?;
         self.steps = self.steps.saturating_add(steps);
         let end = match stop {
             Stop::Budget => return Ok(None),
             Stop::Resume => return self.resume(),
             Stop::Call(request) => {
-                let outcome = match self.machine.own_call(&mut memory, &request) {
+                let outcome = match M::own_call(&mut self.placed.cpu, &mut memory, &request) {
                     Ok(None) => Service { abi: M::ABI, memory, host, input, disk, thread: &mut self.own, signals: &mut self.signals }.call(&request)?,
                     Ok(Some(value)) => calls::Outcome::Answer(value),
                     Err(failure) => calls::settle(request.number, Err(failure))?,
                 };
                 match outcome {
                     calls::Outcome::Answer(value) => {
-                        self.machine.answer(value);
-                        self.machine.returned();
+                        M::answer(&mut self.placed.cpu, value);
+                        M::returned(&mut self.placed.cpu);
                         return self.resume();
                     }
                     calls::Outcome::Exit(code) => End::Exited(code),
@@ -160,7 +161,7 @@ impl<M: Machine> Process<M> {
             }
             Stop::Fault { at, access } => {
                 if memory.touch(at, access)? {
-                    self.machine.returned();
+                    M::returned(&mut self.placed.cpu);
                     return self.resume();
                 }
                 self.failed(Signal::Segmentation)?
@@ -185,7 +186,7 @@ impl<M: Machine> Process<M> {
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: self.own.identity() };
-        self.placed = place(&mut self.spaces, input, &mut self.machine, &image, contents, options)?;
+        self.placed = place(&mut self.spaces, input, &self.machine, &image, contents, options)?;
         Ok(())
     }
 
@@ -197,7 +198,7 @@ impl<M: Machine> Process<M> {
     fn failed(&self, signal: Signal) -> Result<End, End> {
         match self.signals.fate(signal) {
             Fate::Ends => Ok(End::Signaled(signal)),
-            Fate::Handled => Err(End::Unsupported(Unsupported::Handler { pc: self.machine.pc(), signal })),
+            Fate::Handled => Err(End::Unsupported(Unsupported::Handler { pc: M::pc(&self.placed.cpu), signal })),
         }
     }
 

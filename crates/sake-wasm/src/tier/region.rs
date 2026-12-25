@@ -25,6 +25,8 @@ use super::{DONE, ENTRY, ENTRY_FLAGS, REG_SLOTS, Tier, at_state, x87};
 use crate::abi::{self, Code};
 use crate::body::Body;
 use crate::head::Head;
+use crate::plan::count_steps;
+use crate::ways::{self, Branches, Order, Resume, Way, flags_through, inside};
 
 /// 領域の全てのブロックが共に使う局所変数と、領域について分かっていること。
 #[derive(Clone, Copy, Debug)]
@@ -40,15 +42,7 @@ pub(super) struct Shared {
     lazy_op: u32,
     lazy_a: u32,
     lazy_b: u32,
-    resume: Option<Resume>,
-}
-
-/// 確かめた継続先、その前方 label と、末尾に置けない場合だけ使う再開の局所変数。
-#[derive(Clone, Copy, Debug)]
-struct Resume {
-    target: u32,
-    label: u32,
-    local: Option<u32>,
+    resume: Option<Resume<u32>>,
 }
 
 impl Shared {
@@ -61,84 +55,14 @@ impl Shared {
 /// 領域だけが使う i32 の局所変数の数 (next・code・lazy_op・lazy_a・lazy_b)。
 pub(super) const LOCALS: u32 = 5;
 
-/// ブロックの終わりの行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Way {
-    /// いつも同じアドレス。
-    To(u32),
-    /// 値が 0 でなければ一つ目、0 なら二つ目。
-    Fork(Value, u32, u32),
-    /// 値の指すアドレス。
-    Anywhere(Value),
-}
-
 /// 領域の一部分の終端で必要な、行き先・実行数・フラグ・継続先の見通し。
 #[derive(Clone, Copy)]
 struct Finish {
-    way: Way,
+    way: Way<u32>,
     count: u32,
     full: bool,
     guarded: bool,
     order: Order,
-}
-
-impl Way {
-    /// 最後の命令の後の行き先。
-    ///
-    /// # 契約
-    /// - 拒む: 命令が無ければ `None`
-    /// - 後: 最後の statepoint の EIP が定数なら To、定数どうしの選択なら Fork、他は Anywhere @test(joined_programs_match_the_reference)
-    pub(crate) fn of(block: &Block) -> Option<Way> {
-        let eip = block.steps.last()?.after().eip;
-        Some(match block.node(eip) {
-            Some(Node::Const(k)) => Way::To(k),
-            Some(Node::Select(c, a, b)) => match (block.constant(a), block.constant(b)) {
-                (Some(a), Some(b)) => Way::Fork(c, a, b),
-                (None, _) | (_, None) => Way::Anywhere(eip),
-            },
-            Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..) | Node::Packed(_)) | None => Way::Anywhere(eip),
-        })
-    }
-
-    /// 分かっている行き先。
-    pub(crate) fn targets(self) -> impl Iterator<Item = u32> {
-        let both = match self {
-            Way::To(a) => [Some(a), None],
-            Way::Fork(_, a, b) => [Some(a), Some(b)],
-            Way::Anywhere(_) => [None; 2],
-        };
-        both.into_iter().flatten()
-    }
-}
-
-/// 継続先を末尾に移す場合の、番地順と書く順の対応。他のブロックの相対順は変えない。
-#[derive(Clone, Copy)]
-struct Order {
-    tail: Option<usize>,
-}
-
-impl Order {
-    const fn emitted(self, at: usize, count: usize) -> usize {
-        match self.tail {
-            Some(tail) if at == tail => count.saturating_sub(1),
-            Some(tail) if at > tail => at.saturating_sub(1),
-            _ => at,
-        }
-    }
-
-    const fn original(self, at: usize, count: usize) -> usize {
-        match self.tail {
-            Some(tail) if at == count.saturating_sub(1) => tail,
-            Some(tail) if at >= tail => at.saturating_add(1),
-            _ => at,
-        }
-    }
-}
-
-/// `from` 番目のブロックから、先頭が `target` のブロックへ領域の中で移れるなら、その番号。
-fn inside(blocks: &[Block], from: usize, target: u32) -> Option<usize> {
-    let at = blocks.binary_search_by_key(&target, sake_ssa::ir::Block::start).ok()?;
-    (at == 0 || at > from).then_some(at)
 }
 
 /// (x == 0) の否定は x 自体の非零判定。比較の結果 (0 または 1) と 1 の XOR の否定は元の比較。
@@ -160,39 +84,6 @@ fn inverse_operand(block: &Block, value: Value) -> Option<Value> {
     }
 }
 
-/// ブロックごとの、入口の EFLAGS の要るビットと、最後の EFLAGS の値を次のブロックが読むか。
-/// 値を確かめて移る継続先も、要るビットの伝播では行き先として扱う。
-///
-/// # 契約
-/// - 後: 領域の中のどの道でも、要るビットを入口の局所変数が持つ組: EFLAGS を書かないブロックは次のブロックの要るビットも要り、書くブロックは次が状態フラグを読むなら値そのものを作る @test(joined_programs_match_the_reference)
-///
-/// 篩型で絞らない: ビットの集まりはどの値でも (増えるだけなので止まる)
-fn flags_through(blocks: &[Block], ways: &[Way], continuation: Option<&crate::region::Continuation>) -> Vec<(u32, bool)> {
-    let status = sake_cpu::Flags::STATUS;
-    let mut through: Vec<(u32, bool)> = blocks.iter().map(|block| (entry_need(block, false), false)).collect();
-    loop {
-        let mut changed = false;
-        for (from, (block, way)) in blocks.iter().zip(ways).enumerate().rev() {
-            let guarded = continuation.filter(|plan| plan.returns.contains(&block.start())).and_then(|plan| blocks.binary_search_by_key(&plan.target, Block::start).ok());
-            let after = way.targets().filter_map(|target| inside(blocks, from, target)).chain(guarded).filter_map(|at| through.get(at)).fold(0, |bits, (need, _)| bits | need & status);
-            let Some(slot) = through.get_mut(from) else { continue };
-            let unchanged = block.steps.last().is_none_or(|last| flags_write(block, last) == FlagsWrite::Unchanged);
-            let next = if unchanged {
-                (slot.0 | after, false)
-            } else if after != 0 && !slot.1 {
-                (entry_need(block, true), true)
-            } else {
-                *slot
-            };
-            changed |= next != *slot;
-            *slot = next;
-        }
-        if !changed {
-            return through;
-        }
-    }
-}
-
 /// 先頭のアドレスの順に並んだブロック `blocks` (二つ以上) を一つの関数にした module。
 ///
 /// # 契約
@@ -203,16 +94,14 @@ fn flags_through(blocks: &[Block], ways: &[Way], continuation: Option<&crate::re
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate::region::Continuation>, compact_exits: bool, native: Size) -> Option<Vec<u8>> {
     let form = x87::Form::of(head, native);
-    let ways: Vec<Way> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
-    let through = flags_through(blocks, &ways, continuation);
+    let ways: Vec<Way<u32>> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
+    // 値を確かめて移る継続先も、要るビットの伝播では行き先として扱う。
+    let guarded = |block: &Block| continuation.filter(|plan| plan.returns.contains(&block.start())).and_then(|plan| blocks.binary_search_by_key(&plan.target, Block::start).ok());
+    let through = flags_through(blocks, &ways, sake_cpu::Flags::STATUS, entry_need, guarded);
     // 成功すればブロックごとに一つの見通しを使う。Option の collect で大きな Sketch の列を何度も伸ばさない。
     let mut sketches = Vec::with_capacity(blocks.len());
     for ((block, way), (need, full)) in blocks.iter().zip(&ways).zip(&through) {
-        let leaves = match *way {
-            Way::To(_) => None,
-            Way::Fork(value, _, _) | Way::Anywhere(value) => Some(value),
-        };
-        sketches.push(Sketch::within(block, form, *need, *full, leaves)?);
+        sketches.push(Sketch::within(block, form, *need, *full, way.chooser())?);
     }
     // 見通しの全てを作った後、必要な広さの最大だけを持つ。
     let mut rooms = sketches.iter().map(Room::of);
@@ -230,11 +119,7 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
         let sketch = sketches.remove(tail);
         sketches.push(sketch);
     }
-    let resume = continuation.zip(resume_at).and_then(|(plan, at)| {
-        let emitted = order.emitted(at, blocks.len());
-        let label = TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(emitted)).ok()?);
-        Some(Resume { target: plan.target, label, local: order.tail.is_none().then_some(first.saturating_add(LOCALS)) })
-    });
+    let resume = continuation.zip(resume_at).map(|(plan, at)| Resume { target: plan.target, label: ways::level(blocks.len(), at, order), local: order.tail.is_none().then_some(first.saturating_add(LOCALS)) });
     let shared = Shared {
         untouched: Untouched::across(blocks),
         next: at(0),
@@ -280,10 +165,6 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
     last
 }
 
-/// 領域の外へ出る `block` の深さと、`loop` の深さ (関数の一番外が 0)。
-const OUT: u32 = 1;
-const TOP: u32 = 2;
-
 impl Tier<'_> {
     /// 領域の入口: 表と領域の先頭、速い MXCSR、遅延したフラグの欄を局所変数へ読み、`loop` と、入口でないブロックごとの `block` を開く。
     #[flux_rs::spec(fn(&mut Self, Shared, bool, usize) -> ())]
@@ -299,22 +180,13 @@ impl Tier<'_> {
                 self.op(Instruction::LocalSet(to));
             }
         }
-        self.op(Instruction::Block(BlockType::Empty));
-        self.op(Instruction::Loop(BlockType::Empty));
-        for _ in 1..blocks {
-            self.op(Instruction::Block(BlockType::Empty));
-        }
+        ways::open(self, blocks);
         if let Some(Resume { local: Some(local), label, .. }) = shared.resume {
             self.op(Instruction::LocalGet(local));
             self.konst(0);
             self.op(Instruction::LocalSet(local));
-            self.op(Instruction::BrIf(self.label(label)));
+            self.op(Instruction::BrIf(ways::label(self, label)));
         }
-    }
-
-    /// 深さ `level` の `block` の終わりか `loop` の頭への `br` の番号。
-    const fn label(&self, level: u32) -> u32 {
-        self.code.depth().saturating_sub(level)
     }
 
     /// ブロックの本体。
@@ -367,68 +239,18 @@ impl Tier<'_> {
         self.flush_halves();
         self.x87_flush(Some(last));
         self.mmx_flush(Some(last));
-        // 行き先のブロックの深さ: 番号の大きいブロックほど外。
-        let level = |target: u32| {
-            let at = inside(blocks, index, target)?;
-            let emitted = order.emitted(at, blocks.len());
-            Some(if at == 0 { TOP } else { TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(emitted)).ok()?) })
-        };
-        let (yes_level, no_level) = match way {
-            Way::Fork(_, yes, no) => (level(yes), level(no)),
-            Way::To(_) | Way::Anywhere(_) => (None, None),
-        };
-        let inverted = match way {
-            Way::To(_) => false,
-            Way::Fork(value, _, _) if yes_level.is_none() && no_level.is_some() => self.inverted_condition(value),
-            Way::Fork(value, _, _) | Way::Anywhere(value) => {
+        let branches = Branches::of(blocks, index, way, order);
+        let inverted = match way.chooser() {
+            Some(value) if matches!(way, Way::Fork(..)) && branches.inverts() => self.inverted_condition(value),
+            Some(value) => {
                 self.value(value);
                 false
             }
+            None => false,
         };
         self.carry(shared, last, full);
-        self.count_steps(count);
-        match way {
-            Way::To(target) => self.go(shared, target, level(target)),
-            Way::Fork(_, yes, no) => match (yes_level, no_level) {
-                (Some(inner), other) => {
-                    self.op(Instruction::BrIf(self.label(inner)));
-                    self.go(shared, no, other);
-                }
-                (None, Some(inner)) => {
-                    if !inverted {
-                        self.op(Instruction::I32Eqz);
-                    }
-                    self.op(Instruction::BrIf(self.label(inner)));
-                    self.go(shared, yes, None);
-                }
-                (None, None) => {
-                    self.op(Instruction::LocalSet(self.status));
-                    self.konst(yes);
-                    self.konst(no);
-                    self.op(Instruction::LocalGet(self.status));
-                    self.op(Instruction::Select);
-                    self.op(Instruction::LocalSet(shared.next));
-                    self.op(Instruction::Br(self.label(OUT)));
-                }
-            },
-            Way::Anywhere(_) => {
-                self.op(Instruction::LocalSet(shared.next));
-                // 実際の番地は既に読んであり、作用とスタックの状態も移した。
-                // 確かめた継続先と等しいときだけ領域の中へ戻る。
-                if guarded && let Some(resume) = shared.resume {
-                    self.op(Instruction::LocalGet(shared.next));
-                    self.konst(resume.target);
-                    self.op(Instruction::I32Eq);
-                    if let Some(local) = resume.local {
-                        self.op(Instruction::LocalTee(local));
-                        self.op(Instruction::BrIf(self.label(TOP)));
-                    } else {
-                        self.op(Instruction::BrIf(self.label(resume.label)));
-                    }
-                }
-                self.op(Instruction::Br(self.label(OUT)));
-            }
-        }
+        count_steps(self, count);
+        ways::go(self, way, branches, ways::Exit { next: shared.next, status: self.status, inverted, resume: shared.resume.filter(|_| guarded) });
     }
 
     /// 命令 `step` の後のレジスタと EFLAGS を、ブロックの境の局所変数へ移す。`full` なら EFLAGS は値そのものにする。
@@ -471,18 +293,6 @@ impl Tier<'_> {
         }
     }
 
-    /// 実行した命令の数へ `count` を足す。
-    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
-    fn count_steps(&mut self, count: u32) {
-        if count == 0 {
-            return;
-        }
-        self.op(Instruction::LocalGet(DONE));
-        self.op(Instruction::I64Const(i64::from(count)));
-        self.op(Instruction::I64Add);
-        self.op(Instruction::LocalSet(DONE));
-    }
-
     /// 命令 `step` の後 (`None` ならこのブロックの入口) の状態で、理由 `code` で領域を出る。状態は局所変数へ移すだけで、
     /// 記憶へは一つだけの出口 ([`Tier::region_exit`]) が書く (抜け道ごとに書くと module が倍の大きさになる)。
     ///
@@ -503,23 +313,12 @@ impl Tier<'_> {
             None => self.konst(self.block.start()),
         }
         self.op(Instruction::LocalSet(shared.next));
-        self.count_steps(steps);
+        count_steps(self, steps);
         if code != Code::Next {
             self.op(Instruction::I32Const(code.number()));
             self.op(Instruction::LocalSet(shared.code));
         }
-        self.op(Instruction::Br(self.label(OUT)));
-    }
-
-    /// アドレス `target` へ移る: 領域の中の深さ `level` があれば `br`、無ければ外へ出る。
-    #[flux_rs::spec(fn(&mut Self, Shared, u32, Option<u32>) -> ())]
-    fn go(&mut self, shared: Shared, target: u32, level: Option<u32>) {
-        let level = level.unwrap_or_else(|| {
-            self.konst(target);
-            self.op(Instruction::LocalSet(shared.next));
-            OUT
-        });
-        self.op(Instruction::Br(self.label(level)));
+        ways::out(self);
     }
 
     /// 領域の外へ出る所: 局所変数の状態を記憶へ書き、次のブロックへ移るか、実行量が足りないと報せる。
@@ -603,28 +402,6 @@ mod inverse_tests {
             (14, Some(13)), (16, Some(15)), (17, None),
         ] {
             assert_eq!(inverse_operand(&block, Value(node)), expected.map(Value));
-        }
-    }
-}
-
-#[cfg(test)]
-mod layout_tests {
-    use super::Order;
-
-    /// 番地順の番号を保ったまま継続先を末尾に置き、他の相対順を変えない。
-    #[test]
-    fn a_tail_layout_keeps_all_other_indices_in_order() {
-        for count in 2..=crate::region::BLOCKS_MOST {
-            for tail in 1..count {
-                let order = Order { tail: Some(tail) };
-                assert_eq!(order.emitted(0, count), 0);
-                assert_eq!(order.emitted(tail, count), count.saturating_sub(1));
-                for at in 0..count {
-                    assert_eq!(order.original(order.emitted(at, count), count), at);
-                }
-                let others: Vec<_> = (0..count).filter(|at| *at != tail).map(|at| order.emitted(at, count)).collect();
-                assert_eq!(others, (0..count.saturating_sub(1)).collect::<Vec<_>>());
-            }
         }
     }
 }
