@@ -11,6 +11,7 @@ description = "GDI+ の位置と寸法の計算。ゲストの状態もメモリ
 [dependencies]
 flux-rs.workspace = true
 sake-image.workspace = true
+sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 sake-vector.workspace = true

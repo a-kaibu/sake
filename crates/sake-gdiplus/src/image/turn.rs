@@ -9,9 +9,9 @@ use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi;
 use crate::Gdiplus;
-use crate::image::convert::{self, Way};
-use crate::image::format::PixelFormat;
-use crate::image::palette::{Chooser, Palette};
+use sake_gdiplus_rules::pixel::convert::{self, Way};
+use sake_gdiplus_rules::pixel::format::PixelFormat;
+use sake_gdiplus_rules::pixel::palette::{Chooser, Palette};
 use crate::image::sheet::Plane;
 
 /// 写す画素の片側。
