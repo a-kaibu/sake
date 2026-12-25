@@ -10,12 +10,11 @@ pub mod convert;
 pub mod create;
 pub mod sample;
 pub mod scale;
-mod plan;
 
 use sake_image::{Format, Size, Turn};
 use sake_save::Save;
 
-use self::plan::{Piece, Plan, Way};
+use sake_windowscodecs_core::turned::{self, Piece, Plan, Way};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::{format_of, guid_of};
@@ -498,7 +497,7 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
                 let turner = turner.ok_or(state("向きの変換"))?;
                 let extent = rect::extent(words)?;
                 given(Va::new(out))?;
-                plan::holds(turner.format, extent, stride, bytes)?;
+                turned::holds(turner.format, extent, stride, bytes)?;
                 if turner.turn.keeps() {
                     copied_from(ctx, source, words.map(i32::cast_unsigned), (stride, bytes, out))?
                 } else {
