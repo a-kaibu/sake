@@ -32,6 +32,7 @@ use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, unsupported};
 use crate::cases::User32Case;
+use sake::win::cases::Kernel32Case;
 use crate::then::Wait;
 use sake::win::ctx::Ctx;
 use sake::win::error::{WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
@@ -135,6 +136,7 @@ fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, a
         let object = match waitable(ctx.core(), handle)? {
             Waitable::Object(object) => object,
             Waitable::Mutex(_) => return Err(unsupported(API, User32Case::MsgWaitMutex)),
+            Waitable::Ourselves => return Err(unsupported(API, Kernel32Case::WaitProcess)),
             Waitable::Refused(case) => return Err(unsupported(API, case)),
             Waitable::Failed(Unwaitable::Missing) => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
             Waitable::Failed(Unwaitable::Section | Unwaitable::Forbidden) => return Err(unsupported(API, User32Case::MsgWaitSection)),

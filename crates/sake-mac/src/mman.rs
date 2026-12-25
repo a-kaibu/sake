@@ -502,7 +502,7 @@ pub(crate) fn room(data: &mut Vec<u8>, size: usize) -> Result<(), Abort> {
 mod tests {
     use kome::{AddrWidth, InstanceId, Kernel, Limits};
     use sake_files::store::InMemory;
-    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Rules, Start, Status, Time};
+    use sake_files::{Access, Create, Identity, LastLink, Open, Path, Process, Rules, Start, Status, Time};
     use sake_guestmem::region::VecRegion;
 
     use super::*;
@@ -511,7 +511,7 @@ mod tests {
     #[test]
     fn sources_last_as_long_as_their_pages() {
         let identity = Identity { user: 501, group: 20 };
-        let mut files = Files::new(Rules::MACOS, Start { identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
+        let mut files = Files::new(Rules::MACOS, Start { process: Process(2), identity, root: identity, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
         let how = Open { access: Access::ReadWrite, status: Status::NONE, create: Create::New(0o600), link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
         let fd = files.open(Path::here(b"f"), how).unwrap();
         let space = Space::new(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap();
