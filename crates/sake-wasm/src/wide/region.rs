@@ -16,7 +16,7 @@ use wasm_encoder::{BlockType, Instruction};
 
 use super::places::{CODE, LAZY_OP, Room, STATUS, lazy, next};
 use super::writer::{Count, Writer};
-use super::{Sketch, Target, abi, changes};
+use super::{Sketch, Target, abi, changed_input, changes};
 use crate::abi::Code;
 use crate::body::Body;
 use crate::emit::at;
@@ -37,8 +37,25 @@ impl<M: Target> Shared<M> {
     /// # 契約
     /// - 後: ブロック `blocks` のどれかの命令の後で変わる欄の全てと、フラグを書くか @test(x64_runs_match_the_reference_at_every_budget)
     fn of(blocks: &[Block<M>]) -> Shared<M> {
-        let changed = M::Input::all().filter(|input| blocks.iter().any(|block| block.steps.iter().any(|step| changes(block, step).iter().any(|(other, _)| M::slot(*other) == M::slot(*input))))).collect();
-        let flags = blocks.iter().any(|block| block.steps.iter().any(|step| flags_write(block, step) != FlagsWrite::Unchanged));
+        // 命令の状態を一度ずつ調べ、変わる欄の番号を覚える。入口の欄ごとに全ての状態を調べ直さない。
+        let mut slots: Vec<bool> = (0..M::SLOTS).map(|_| false).collect();
+        let mut flags = false;
+        for block in blocks {
+            for step in &block.steps {
+                if !flags {
+                    flags = flags_write(block, step) != FlagsWrite::Unchanged;
+                }
+                for (input, value) in M::outs(step.after()) {
+                    if changed_input(block, input, value)
+                        && let Some(slot) = usize::try_from(M::slot(input)).ok().and_then(|at| slots.get_mut(at))
+                    {
+                        *slot = true;
+                    }
+                }
+            }
+        }
+        // 入口の欄の順と、同じ欄の番号を持つ場合の扱いは従来どおり。
+        let changed = M::Input::all().filter(|input| usize::try_from(M::slot(*input)).ok().and_then(|at| slots.get(at)) == Some(&true)).collect();
         Shared { changed, flags }
     }
 }
@@ -218,5 +235,47 @@ impl<M: Target> Writer<'_, M> {
         self.op(Instruction::I32Const(0));
         self.op(Instruction::LocalGet(local));
         self.op(Instruction::I64Store(at(offset, 3)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sake_cpu::exec::BlockLimit;
+    use sake_harness::wide::{CODE, Guest, case};
+    use sake_isa::Addr64;
+    use sake_meter::Off;
+    use sake_ssa::{Rounding, lift::Reach};
+    use crate::{compiler::Passes, wide::dispatch::Arch};
+
+    /// 欄ごとの直接の走査と同じ答えを、空の領域・複数のブロック・無作為な命令列でも得る。
+    #[test]
+    fn shared_slots_match_the_direct_state_scan() {
+        fn check<M: Arch>(blocks: &[Block<M>]) {
+            let changed: Vec<_> = M::Input::all().filter(|input| blocks.iter().any(|block| block.steps.iter().any(|step| super::super::changes(block, step).iter().any(|(other, _)| M::slot(*other) == M::slot(*input))))).collect();
+            let flags = blocks.iter().any(|block| block.steps.iter().any(|step| flags_write(block, step) != FlagsWrite::Unchanged));
+            let actual = Shared::of(blocks);
+            assert_eq!(actual.changed, changed);
+            assert_eq!(actual.flags, flags);
+        }
+        fn cases<M: Arch>() where M::Cpu: Guest {
+            check::<M>(&[]);
+            for seed in 0..64u64 {
+                let blocks: Vec<_> = (0..3u64).map(|part| {
+                    let input = case::<M::Cpu>(seed.saturating_mul(3).saturating_add(part), 8, |ram, pc| {
+                        match M::reach(M::decode(ram, Addr64::new(pc)).ok()?) {
+                            Reach::Inside => Some(false),
+                            Reach::Last => Some(true),
+                            Reach::Before(_) => None,
+                        }
+                    });
+                    let raw = M::lift(&mut input.ram.clone(), Addr64::new(CODE), None, BlockLimit::MAX, Rounding::Exact);
+                    crate::tier::optimize(raw, Passes::default(), &mut Off).block
+                }).collect();
+                check(&blocks);
+            }
+        }
+        cases::<sake_ssa::x64::X64>();
+        cases::<sake_ssa::arm64::Arm64>();
     }
 }
