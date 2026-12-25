@@ -118,11 +118,11 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
             }
             let pipes = &ctx.dll().pipes;
-            let error = if !pipes.rights(end)?.has(Rights::WRITE) {
-                WinError::ACCESS_DENIED
-            } else {
+            let error = if pipes.rights(end)?.has(Rights::WRITE) {
                 let (_, held) = pipes.extent(end).ok_or(state("ハンドルの指すパイプの端が無い"))?;
                 held.err().unwrap_or(WinError::INVALID_PARAMETER)
+            } else {
+                WinError::ACCESS_DENIED
             };
             return ctx.fail(error, report.failed());
         }

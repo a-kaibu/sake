@@ -25,6 +25,7 @@ cases! {
         ChildProcessImage = "子のプロセスの実行ファイルの読めないイメージ",
         ChildProcessSettings = "子のプロセスのハンドルの優先度・時間・番号 (測っていない)",
         ChildProcessWow64 = "IsWow64Process に渡した子のプロセスのハンドル",
+        ChildThreadApc = "QueueUserAPC に渡した子のプロセスのスレッドのハンドル",
         ChildThreadHandle = "子のプロセスのスレッドのハンドル",
         ClassDllCompanionLookup = "クラスだけを作る DLL (riched32) を読み込んだ後の、一緒に読み込まれたかを測っていないシステムの DLL の名前",
         ClassDllRelease = "クラスだけを作る DLL (riched32) の最後の FreeLibrary か、それが一緒に読み込んだ DLL (riched20) の FreeLibrary",

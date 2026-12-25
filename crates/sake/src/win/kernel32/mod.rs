@@ -2,6 +2,7 @@
 
 pub mod cases;
 mod needs;
+pub(in crate::win) mod apc;
 pub(super) mod affinity;
 pub mod atoms;
 mod badptr;
@@ -250,6 +251,9 @@ pub struct Kernel32 {
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
     #[save(46)]
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
+    /// スレッドに積まれた手続き (APC)。
+    #[save(47, absent = apc::Apcs::default())]
+    pub(in crate::win) apcs: apc::Apcs,
 }
 
 impl Default for Kernel32 {
@@ -274,6 +278,7 @@ impl Default for Kernel32 {
             mutexes: mutex::Mutexes::default(),
             waitables: waitable::Waitables::default(),
             many_waits: BTreeMap::new(),
+            apcs: apc::Apcs::default(),
             ports: ports::Ports::default(),
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
@@ -307,7 +312,8 @@ impl Default for Kernel32 {
 }
 
 /// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 101] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 102] = [
+    &apc::APIS,
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,

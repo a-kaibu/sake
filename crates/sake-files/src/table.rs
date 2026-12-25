@@ -165,11 +165,16 @@ struct Descriptor {
     close_on_exec: bool,
 }
 
+/// 一つのプロセスの記述子の全て。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Descriptors(BTreeMap<i32, Descriptor>);
+
 /// 開いたものの全ての表。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Table {
     descriptions: BTreeMap<u64, Description>,
-    descriptors: BTreeMap<i32, Descriptor>,
+    /// 今のプロセスの記述子。
+    descriptors: Descriptors,
     pipes: BTreeMap<u64, Pipe>,
     next: u64,
     limit: i32,
@@ -181,7 +186,7 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { descriptions: BTreeMap::new(), descriptors: BTreeMap::new(), pipes: BTreeMap::new(), next: 0, limit }
+        Table { descriptions: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new()), pipes: BTreeMap::new(), next: 0, limit }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -191,7 +196,7 @@ impl Table {
 
     /// `from` 以上の、空いている最も小さい番号。
     pub(crate) fn lowest(&self, from: i32) -> Answer<i32> {
-        (from.max(0)..self.limit).find(|fd| !self.descriptors.contains_key(fd)).ok_or(Failure::Refused(Refusal::TooManyOpen))
+        (from.max(0)..self.limit).find(|fd| !self.descriptors.0.contains_key(fd)).ok_or(Failure::Refused(Refusal::TooManyOpen))
     }
 
     /// 使っていない番号 (開いたものかパイプ)。
@@ -207,13 +212,13 @@ impl Table {
     pub(crate) fn open(&mut self, fd: i32, target: Target, opened: Opened, close_on_exec: bool) -> Answer<()> {
         let description = self.fresh()?;
         self.descriptions.insert(description, Description { target, offset: 0, opened, holders: 1 });
-        self.descriptors.insert(fd, Descriptor { description, close_on_exec });
+        self.descriptors.0.insert(fd, Descriptor { description, close_on_exec });
         Ok(())
     }
 
     /// 記述子。
     fn descriptor(&self, fd: i32) -> Answer<Descriptor> {
-        self.descriptors.get(&fd).copied().ok_or(BAD)
+        self.descriptors.0.get(&fd).copied().ok_or(BAD)
     }
 
     /// 記述子の指す、開いたもの。
@@ -232,7 +237,7 @@ impl Table {
     /// 記述子を閉じる。最後の一つなら、開いたものが無くなる。
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<Target>, Failure>)]
     pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<Target>> {
-        let id = self.descriptors.remove(&fd).ok_or(BAD)?.description;
+        let id = self.descriptors.0.remove(&fd).ok_or(BAD)?.description;
         let description = self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
         description.holders = description.holders.checked_sub(1).ok_or(Failure::Broken("記述子の数が足りない"))?;
         if description.holders != 0 {
@@ -263,18 +268,18 @@ impl Table {
         let id = self.descriptor(fd)?.description;
         let description = self.description_mut(fd)?;
         description.holders = description.holders.saturating_add(1);
-        self.descriptors.insert(to, Descriptor { description: id, close_on_exec });
+        self.descriptors.0.insert(to, Descriptor { description: id, close_on_exec });
         Ok(())
     }
 
     /// 番号が開いているか。
     pub(crate) fn is_open(&self, fd: i32) -> bool {
-        self.descriptors.contains_key(&fd)
+        self.descriptors.0.contains_key(&fd)
     }
 
     /// `first` から `last` までの開いている記述子。
     pub(crate) fn between(&self, first: i32, last: i32) -> Vec<i32> {
-        if first > last { Vec::new() } else { self.descriptors.range(first..=last).map(|(fd, _)| *fd).collect() }
+        if first > last { Vec::new() } else { self.descriptors.0.range(first..=last).map(|(fd, _)| *fd).collect() }
     }
 
     /// `exec` で閉じるか。
@@ -285,7 +290,7 @@ impl Table {
     /// `exec` で閉じるかを決める。
     #[flux_rs::spec(fn(&mut Self, i32, bool) -> Result<(), Failure>)]
     pub(crate) fn set_close_on_exec(&mut self, fd: i32, close: bool) -> Answer<()> {
-        self.descriptors.get_mut(&fd).ok_or(BAD)?.close_on_exec = close;
+        self.descriptors.0.get_mut(&fd).ok_or(BAD)?.close_on_exec = close;
         Ok(())
     }
 
@@ -405,10 +410,24 @@ impl Table {
         self.descriptions.values().any(|description| description.target == Target::Node(id) && description.opened.access.writes())
     }
 
+    /// 今のプロセスの記述子の写しを作る。写しも、同じ開いたものを分け合う。
+    pub(crate) fn duplicate(&mut self) -> Answer<Descriptors> {
+        for descriptor in self.descriptors.0.values() {
+            let description = self.descriptions.get_mut(&descriptor.description).ok_or(Failure::Broken("記述子の指すものが無い"))?;
+            description.holders = description.holders.checked_add(1).ok_or(Failure::Broken("記述子の数が多すぎる"))?;
+        }
+        Ok(self.descriptors.clone())
+    }
+
+    /// 今のプロセスの記述子を `descriptors` にし、前のものを返す。
+    pub(crate) const fn replace(&mut self, descriptors: Descriptors) -> Descriptors {
+        std::mem::replace(&mut self.descriptors, descriptors)
+    }
+
     /// 実行するファイルを替えるときに閉じる記述子。
     pub(crate) fn closing(&self) -> Vec<i32> {
         let mut closing = Vec::new();
-        for (fd, descriptor) in &self.descriptors {
+        for (fd, descriptor) in &self.descriptors.0 {
             if descriptor.close_on_exec {
                 closing.push(*fd);
             }
@@ -416,11 +435,17 @@ impl Table {
         closing
     }
 
-    /// 表が互いに合っているかを確かめ、木の中の使っているものを返す。
-    pub(crate) fn audit(&self) -> Answer<Vec<NodeId>> {
+    /// `others` の他のプロセスの記述子も合わせて、表が互いに合っているかを確かめ、木の中の使っているものを返す。
+    pub(crate) fn audit(&self, others: &[&Descriptors]) -> Answer<Vec<NodeId>> {
         let mut nodes = Vec::new();
+        let mut every = Vec::new();
+        for descriptors in std::iter::once(&self.descriptors).chain(others.iter().copied()) {
+            for (fd, descriptor) in &descriptors.0 {
+                every.push((*fd, descriptor.description));
+            }
+        }
         for (id, description) in &self.descriptions {
-            let holders = self.descriptors.values().filter(|descriptor| descriptor.description == *id).count();
+            let holders = every.iter().filter(|used| used.1 == *id).count();
             if holders == 0 || holders != description.holders || description.offset < 0 {
                 return Err(Failure::Broken("開いたものの、記述子の数か位置"));
             }
@@ -434,7 +459,7 @@ impl Table {
                 return Err(Failure::Broken("パイプの両側の開き方か、ページの分かれ方"));
             }
         }
-        let known = self.descriptors.iter().all(|(fd, descriptor)| self.is_number(*fd) && self.descriptions.contains_key(&descriptor.description));
+        let known = every.iter().all(|used| self.is_number(used.0) && self.descriptions.contains_key(&used.1));
         if known { Ok(nodes) } else { Err(Failure::Broken("記述子の番号か、指すもの")) }
     }
 }

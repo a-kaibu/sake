@@ -14,7 +14,7 @@ use sake_save::Save;
 use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
 
-use kome::{Deadline, Interruptible, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
+use kome::{Deadline, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use crate::guest::Va;
 use crate::win::args::{AccessMask, Ansi, Bool32, Flags, TextIn, Wide};
@@ -28,6 +28,7 @@ use crate::win::{Env, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::apc::Alert;
 
 /// mutex の関数。
 pub static APIS: [Api; 7] = [
@@ -361,7 +362,7 @@ pub(super) fn entered_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Result<
 /// - 後: 持ち主なら数を重ねて WAIT_OBJECT_0。合図を取れれば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED。取れなければ期限まで待つ。最後のエラーは変えない @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待機を登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
-pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadline: Deadline) -> Result<Reply, End> {
+pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadline: Deadline, alert: Alert) -> Result<Reply, End> {
     let thread = ctx.thread();
     let me = caller(ctx, ctx.thread())?;
     if holds(ctx.dll(), key, me)? {
@@ -369,7 +370,7 @@ pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadl
         return Ok(Reply::Return(WAIT_OBJECT_0));
     }
     let signal = signal_of(ctx.dll(), key)?;
-    match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, Interruptible::No))? {
+    match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, alert.interruptible()))? {
         Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
         Ok(WaitStart::Done(_)) => Ok(Reply::Return(took(ctx.dll_mut(), key, me)?)),
         Ok(WaitStart::Blocked) => {

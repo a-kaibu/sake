@@ -224,6 +224,8 @@ word_args! {
     AlgorithmId,
     /// Win32 の BOOL (0 でなければ真)。
     Bool32,
+    /// VARIANT_BOOL の語 (値は下の 16 ビットだけ)。
+    VariantBool,
     /// よく知られた SID の種類の番号。
     SidKind,
     /// SID の副機関の値。

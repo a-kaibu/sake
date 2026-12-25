@@ -16,7 +16,7 @@ use crate::guest::Va;
 use crate::win::args::Millis;
 use crate::end::{End, or_limit};
 use crate::host::FoldedPath;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
 use crate::win::env::Env;
 use crate::win::error::WinError;
