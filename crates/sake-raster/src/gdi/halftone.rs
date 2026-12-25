@@ -1,7 +1,7 @@
 //! HALFTONE の伸縮 (StretchBlt・StretchDIBits) の計算。色は B・G・R の 3 バイトで、状態も OS も持たない。
 //!
 //! 実機で測った規則 (kikizake GDI.STRETCH.HALFTONE):
-//! - 元の 2×2 の市松 (対角が同じで、二つの対角が違う) は、先にならす (下の [`despeckle`])。
+//! - 元の 2×2 の市松 (対角が同じで、二つの対角が違う) は、どの軸の縮小も急でなければ先にならす (下の [`despeckle`])。
 //! - 縮む軸は、重みの和が軸ごとに 8192 になる箱の平均に、隣の出力との差の鋭さを足す。伸びる軸と同じ大きさの軸は中央の一画素。
 //! - 一方が伸びて他方が縮むときは、縮む軸を先に畳んでから両軸を鋭くし、そのあとで伸ばす。
 
@@ -96,7 +96,7 @@ pub fn stretched(source: &Picture, width: usize, height: usize) -> Option<Pictur
     if (width > sw && sh > height) || (height > sh && sw > width) {
         return mixed(source, width, height);
     }
-    let soft = despeckle(source);
+    let soft = if steep(width, sw) || steep(height, sh) { source.clone() } else { despeckle(source) };
     let (across, down) = (axis(sw, width), axis(sh, height));
     let (narrow, short) = (sw > width, sh > height);
     let pixels = if narrow && short { shrunk_both(&soft, &across, &down) } else { shrunk_one(&soft, &across, &down, narrow, short) };
@@ -243,17 +243,21 @@ fn cell(grid: &[Sum], width: usize, x: usize, y: usize) -> Option<Sum> {
     grid.get(y.checked_mul(width)?.checked_add(x)?).copied()
 }
 
-/// 上下左右の隣の出力との差を `shift` ビット下げて足した値。`across`・`down` は鋭くする軸。
+/// 上下左右の隣の出力との差の和を `shift` ビット下げて足した値。`across`・`down` は鋭くする軸。
 fn sharpened(grid: &[Sum], width: usize, (x, y): (usize, usize), (across, down): (bool, bool), shift: u32) -> Sum {
     let here = cell(grid, width, x, y).unwrap_or_default();
     let beside = [x.checked_sub(1).map(|x| (x, y)), x.checked_add(1).map(|x| (x, y))];
     let above = [y.checked_sub(1).map(|y| (x, y)), y.checked_add(1).map(|y| (x, y))];
     let neighbors = beside.iter().filter(|_| across).chain(above.iter().filter(|_| down));
-    neighbors.filter_map(|at| *at).filter_map(|(nx, ny)| cell(grid, width, nx, ny)).fold(here, |total, other| {
+    let differences = neighbors.filter_map(|at| *at).filter_map(|(nx, ny)| cell(grid, width, nx, ny)).fold(Sum::default(), |total, other| {
         std::array::from_fn(|c| {
-            let (h, o) = (here.get(c).copied().unwrap_or_default(), other.get(c).copied().unwrap_or_default());
-            total.get(c).copied().unwrap_or_default().saturating_add(h.saturating_sub(o) >> shift)
+            let of = |sum: Sum| sum.get(c).copied().unwrap_or_default();
+            of(total).saturating_add(of(here).saturating_sub(of(other)))
         })
+    });
+    std::array::from_fn(|c| {
+        let of = |sum: Sum| sum.get(c).copied().unwrap_or_default();
+        of(here).saturating_add(of(differences) >> shift)
     })
 }
 
@@ -302,6 +306,11 @@ fn boxed(source: &Picture, across: &[Taps], down: &[Taps]) -> Vec<Sum> {
         .collect()
 }
 
+/// 軸の縮小が 2/3 以下に近い (3×先+2 ≦ 2×元) か。こうなる軸のある伸縮は、市松をならさない。
+fn steep(to: usize, from: usize) -> bool {
+    to < from && to.saturating_mul(3).saturating_add(2) <= from.saturating_mul(2)
+}
+
 /// 一方の軸が伸びて他方が縮む伸縮。
 fn mixed(source: &Picture, width: usize, height: usize) -> Option<Picture> {
     let (sw, sh) = (source.width, source.height());
@@ -310,10 +319,9 @@ fn mixed(source: &Picture, width: usize, height: usize) -> Option<Picture> {
     }
     // 半分より強い縮小だけ、ならしを省いて縮む軸を畳む。
     let halved = (width > sw && height.saturating_mul(2) < sh) || (height > sh && width.saturating_mul(2) < sw);
-    let capped = |to: usize, from: usize| to < from && to.saturating_mul(3).saturating_add(2) <= from.saturating_mul(2);
-    let cap = capped(height, sh) || capped(width, sw);
+    let cap = steep(height, sh) || steep(width, sw);
     if !(halved || cap || width.saturating_mul(height) < sw.saturating_mul(sh)) {
-        return Some(picked(source, width, height));
+        return Some(picked(&despeckle(source), width, height));
     }
     let sampled_width = sw.min(width);
     let sampled_height = sh.min(height);
