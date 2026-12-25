@@ -6798,6 +6798,11 @@ about = "Direct2D の文脈の描く先の付け替えと、面に描いた画�
 golden = true
 
 [[guest]]
+name = "d2dstraight"
+about = "DXGI の面へ直に描く Direct2D の描画先と文脈の作り方のゲスト (`guest/d2dstraight.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dtarget"
 about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
 golden = true
