@@ -393,6 +393,7 @@ impl Windows {
         let parked = self.own.kernel32.parking.forget(thread);
         self.wide_exited(env, thread, alive)?;
         super::kernel32::pipe::thread_exited(&mut self.own.kernel32, self.core.process, env, thread)?;
+        self.deliver_packets(env)?;
         super::kernel32::lockex::thread_exited(&mut self.own.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;
         if let Some((Pending::Overlapped { io }, _)) = entry.pending {
             super::kernel32::overlapped::abandon(self, env, io, alive)?;
@@ -523,6 +524,7 @@ impl Windows {
     pub fn process_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.close_shared_at_exit(env)?;
+        self.deliver_packets(env)?;
         self.core.handles.clear();
         for path in self.core.files.exit(env.host) {
             kernel32::notify::removed(&mut self.core, env, &path, kernel32::look::Kind::File)?;

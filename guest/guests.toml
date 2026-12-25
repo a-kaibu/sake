@@ -82,6 +82,18 @@ about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの�
 golden = true
 
 [[guest]]
+name = "d3d7shine"
+about = "Direct3D 7 の光と材質のゲスト (`guest/d3d7shine.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7text"
+about = "Direct3D 7 のテクスチャと光の残りのゲスト (`guest/d3d7text.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "d3d7level"
 about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
@@ -574,6 +586,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipload"
+about = "流れから絵を読む関数の、画素の形式・旗・パレット・画素と、読めないファイルの状態を測るゲスト (`guest/gdipload.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -700,6 +719,18 @@ golden = true
 name = "halfstretch"
 about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`guest/halfstretch.c`)。"
 golden = true
+
+[[guest]]
+name = "imageicon"
+about = "同じ大きさ・倍の大きさ・半分の幅のアイコンを ImageList_ReplaceIcon で足し、帯と最後のエラーを問うゲスト (`guest/imageicon.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "iconsize"
+about = "大きさの違うアイコンを ImageList_ReplaceIcon で足したときの色とマスクを問うゲスト (`guest/iconsize.c`)。"
+golden = true
+behaviors = "none"
 
 [[guest]]
 name = "gdiline"
@@ -1646,6 +1677,12 @@ codepage = 1252
 [[guest]]
 name = "dlgitem"
 about = "ダイアログの項目の数とチェックのゲスト (`guest/dlgitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "defer"
+about = "まとめて窓を動かす関数のゲスト (`guest/defer.c`)。"
 golden = true
 codepage = 1252
 
@@ -4476,6 +4513,11 @@ about = "Direct3D 8 の点と線で塗る三角形を描いて画素を読むゲ
 golden = true
 
 [[guest]]
+name = "d3d8full"
+about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来するゲスト (`guest/d3d8full.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -4615,6 +4657,12 @@ safeseh = false
 [[guest]]
 name = "d3d9cube"
 about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9volume"
+about = "Direct3D 9 の立体のテクスチャの段の並び・箱の Lock・UpdateTexture のゲスト (`guest/d3d9volume.c`)。"
 golden = true
 safeseh = false
 
@@ -6036,6 +6084,11 @@ about = "スレッドの説明 (SetThreadDescription・GetThreadDescription) の
 golden = true
 
 [[guest]]
+name = "prng"
+about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
@@ -6838,6 +6891,11 @@ golden = true
 [[guest]]
 name = "d2dswitch"
 about = "Direct2D の文脈の描く先の付け替えと、面に描いた画素のゲスト (`guest/d2dswitch.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dchain"
+about = "DXGI の鎖の裏の面に描く Direct2D のゲスト (`guest/d2dchain.c`)。"
 golden = true
 
 [[guest]]
@@ -7889,6 +7947,11 @@ about = "名前付きのパイプの非同期の端を完了ポートに結ん�
 golden = true
 
 [[guest]]
+name = "npchild"
+about = "別のプロセスとつなぐ名前付きのパイプのゲスト (`guest/npchild.c`)。"
+golden = true
+
+[[guest]]
 name = "npstate"
 about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
 golden = true
@@ -7943,6 +8006,14 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64exportsrt"
+about = "x64 の bcryptprimitives.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+golden = true
+own = true
+measured_only = true
+machine = "x64"
+
+[[guest]]
 name = "x64exports"
 about = "x64 の DLL が export する名前を全て書くゲスト (`guest/x64exports.c`)。x64 のプログラムの GetProcAddress の在る名前の表。"
 golden = true
@@ -7978,6 +8049,12 @@ machine = "x64"
 [[guest]]
 name = "x64vectored"
 about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64prng"
+about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -8886,6 +8963,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwinline"
+about = "DirectWrite の行の中のオブジェクトと切り詰めの印のゲスト (`guest/dwinline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwruled"
 about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
 golden = true
@@ -9684,6 +9769,21 @@ about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`gue
 golden = true
 
 [[guest]]
+name = "dxgimore"
+about = "IDXGIFactory と IDXGIAdapter の残りの方法のゲスト (`guest/dxgimore.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgiwork"
+about = "IDXGIDevice の面を作る方法と、資源の居場所・手放し・取り戻し・知らせのゲスト (`guest/dxgiwork.c`)。"
+golden = true
+
+[[guest]]
+name = "dxginotify"
+about = "画面の状態の知らせと、資源の手放しの組み合わせのゲスト (`guest/dxginotify.c`)。"
+golden = true
+
+[[guest]]
 name = "crtpath"
 about = "道を分ける関数 (msvcrt の _splitpath・_splitpath_s) のゲスト (`guest/crtpath.c`)。"
 golden = true
@@ -9813,3 +9913,15 @@ golden = true
 name = "glcopied"
 about = "今のものにしていない文脈へ写した GL の状態を、初めて今のものにして読むゲスト (`guest/glcopied.c`)。"
 golden = true
+
+name = "crtgetwc"
+about = "msvcrt の fgetwc・fputwc の仲間のゲスト (`guest/crtgetwc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtprop"
+about = "msvcrt の整数の読み書きを標準入力の行で呼ぶゲスト (`guest/crtprop.c`)。"
+golden = true
+codepage = 1252
+stdin = "s a 0\ns a -0\ns a +17xyz\ns a    \t-42 \ns a 2147483647\ns a 2147483648\ns a -2147483648\ns a -2147483649\ns a 4294967295\ns a 4294967296\ns a -4294967295\ns a -4294967296\ns a 9223372036854775807\ns a 9223372036854775808\ns a -9223372036854775808\ns a -9223372036854775809\ns 10 0x1F\ns 10 0x\ns 0 0x\ns 0 -0x10\ns 0 010\ns 0 08\ns 2 1012\ns 24 Zz9\ns a \ns a -\ns a + 5\nw a 0 0\nw a ffffffff ffffffff\nw 10 ffffffff ffffffff\nw 2 0 80000000\nw a 80000000 0\nw 24 7fffffff ffffffff\nw 8 1 ffffffff\n"

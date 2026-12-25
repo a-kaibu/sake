@@ -19,6 +19,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{Bool32, ComObject, DataLength, EnumNumber, Index, SingleBits};
 use sake::win::ctx::Ctx;
+use sake::win::series::{Method, methods};
 use sake::win::ole32::com::S_OK;
 
 /// レイアウト `this`。
@@ -34,7 +35,7 @@ pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, thi
     Ok(layout)
 }
 
-/// レイアウト `this` を、書き換えられる形で借りる。
+/// レイアウト `this` を、書き換えられる形で借りる。測った寸法は忘れる。
 ///
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`
@@ -46,6 +47,7 @@ pub(super) fn layout_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, thi
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Layout, End>)]
 pub(super) fn layout_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Layout, End> {
     let Some(Kind::Layout(layout)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    layout.measured = None;
     Ok(layout)
 }
 
@@ -75,11 +77,12 @@ fn laid_out(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, format, out
         Ok(bytes) => bytes.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect(),
         Err(reply) => return Ok(reply),
     };
-    let collection = shape.collection;
+    let (collection, sign) = (shape.collection, shape.sign);
     let Some(layout) = Layout::new((this, shape), text, sides, compatible) else { return Ok(Reply::Return(E_INVALIDARG)) };
     referenced(ctx, api, collection)?;
     referenced(ctx, api, this)?;
-    made(ctx, out, Kind::Layout(Box::new(layout)))
+    let reply = made(ctx, out, Kind::Layout(Box::new(layout)))?;
+    if sign != 0 && matches!(reply, Reply::Return(S_OK)) { methods(ctx, vec![Method::add_ref(sign)], S_OK) } else { Ok(reply) }
 }
 
 /// IDWriteFactory::CreateTextLayout。

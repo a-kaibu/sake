@@ -1,0 +1,30 @@
+//! Direct2D の、値を受けて値を返す判定と計算。
+//!
+//! ゲストのメモリも実行の文脈も知らない。`sake-dxgi` の d2d1 が引数を読み、ここで答えを決め、結果を書く。
+
+#[cfg(kani)]
+mod proofs;
+pub mod straight;
+pub mod surface;
+
+/// 答えを作れない理由。HRESULT と止まり方への訳は `sake-dxgi` が一か所でする。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// 引数が誤り (E_INVALIDARG)。
+    Argument,
+    /// 画素の形式と透けの扱いの組が使えない (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)。
+    PixelFormat,
+    /// 測っていないので答えを決めない。
+    Unmeasured(Unmeasured),
+}
+
+/// 測っていないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unmeasured {
+    /// 面の結び付けと作り。
+    Surface,
+    /// 画素の形式と透けの扱い。
+    Format,
+    /// 種類・使い方・選択肢。
+    Options,
+}

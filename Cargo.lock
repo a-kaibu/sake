@@ -709,6 +709,7 @@ dependencies = [
  "sake",
  "sake-gdi32",
  "sake-num",
+ "sake-raster",
  "sake-save",
  "sake-user32",
 ]
@@ -746,6 +747,16 @@ name = "sake-crt"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+]
+
+[[package]]
+name = "sake-d2d1-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-d3d11-core",
+ "sake-vector",
 ]
 
 [[package]]
@@ -873,6 +884,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-cpu",
+ "sake-d2d1-core",
  "sake-d3d11-core",
  "sake-gdi32",
  "sake-raster",
@@ -947,6 +959,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-image",
  "sake-raster",
  "sake-save",
  "sake-vector",
@@ -1203,9 +1216,20 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-msacm32-core",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-msacm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -1571,6 +1595,7 @@ dependencies = [
  "flux-rs",
  "object 0.37.3",
  "proptest",
+ "sake-cpu",
  "sake-harness",
  "sake-isa",
  "sake-save",

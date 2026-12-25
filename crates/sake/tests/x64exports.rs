@@ -1,18 +1,20 @@
-//! x64 の DLL の export の名前 (guest/x64exports.golden) が、x64 から呼べる関数の表の名前を持ち、32 ビットの版と違う名前を分けることを確かめる。
+//! x64 の DLL の export の名前 (guest/x64exports.golden と、後から測った guest/x64exportsrt.golden) が、x64 から呼べる関数の表の名前を持ち、32 ビットの版と違う名前を分けることを確かめる。
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use sake_testkit::X64EXPORTS_GOLDEN;
+use sake_testkit::{X64EXPORTSRT_GOLDEN, X64EXPORTS_GOLDEN};
 
 /// golden の DLL (".dll" を外した名前) ごとの名前。
 fn listed() -> Result<BTreeMap<&'static str, BTreeSet<&'static str>>, std::str::Utf8Error> {
     let mut dlls = BTreeMap::new();
-    let mut current = "";
-    for line in str::from_utf8(X64EXPORTS_GOLDEN)?.split("\r\n") {
-        if let Some(name) = line.strip_prefix(' ') {
-            assert!(dlls.entry(current).or_insert_with(BTreeSet::new).insert(name), "{current} の {name} が二度ある");
-        } else if let Some((dll, _)) = line.split_once(".dll ") {
-            current = dll;
+    for golden in [X64EXPORTS_GOLDEN, X64EXPORTSRT_GOLDEN] {
+        let mut current = "";
+        for line in str::from_utf8(golden)?.split("\r\n") {
+            if let Some(name) = line.strip_prefix(' ') {
+                assert!(dlls.entry(current).or_insert_with(BTreeSet::new).insert(name), "{current} の {name} が二度ある");
+            } else if let Some((dll, _)) = line.split_once(".dll ") {
+                current = dll;
+            }
         }
     }
     Ok(dlls)

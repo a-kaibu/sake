@@ -29,3 +29,13 @@ CI のランナーとの違いは `guest/windows-2025/<名前>.diff` に置く�
 - ResizeBuffers はゲストが裏の面か、その見え方を持つ間は DXGI_ERROR_INVALID_CALL。文脈に結び付いているだけなら通り、結び付きは外れる。0 の数・形は前のまま、0 の寸法は窓の中の寸法 (高さ 0 は 8)。画面へ出せない形は E_INVALIDARG。
 - SetFullscreenState(FALSE, NULL) は最後のエラーを変えず S_OK、GetFullscreenState は 0 と NULL。出力の無いアダプタの装置の鎖では GetContainingOutput と GetFrameStatistics が DXGI_ERROR_UNSUPPORTED。
 - カーソルが窓の上にあると WM_SETCURSOR と WM_NCMOUSEMOVE が割り込む。ゲストはマウスのメッセージを数えない。
+
+## 工場・アダプタ・装置の残り (dxgimore・dxgiwork・dxginotify、CI の Windows)
+
+- 工場の GetParent はどの IID でも E_NOINTERFACE で NULL。IsCurrent は TRUE。モジュールが NULL の CreateSoftwareAdapter は DXGI_ERROR_INVALID_CALL で NULL。GetSharedResourceAdapterLuid は共有でないハンドルに 0x88760873、ハンドルか出力先が NULL なら DXGI_ERROR_INVALID_CALL で、出力先に触れない。
+- 画面の状態の知らせは登録した時に一度届く (イベントは立ち、窓には渡したメッセージが wParam・lParam とも 0 で積まれる)。番号は工場と知らせの種類ごとに 1 からの空いた一番小さい数。同じ窓か同じイベントの二度目、NULL は DXGI_ERROR_INVALID_CALL。無い窓は最後のエラー 1400、開いていないハンドルは 6。無い番号の取り消しは何もしない。
+- CheckInterfaceSupport は ID3D10Device と ID3D10Device1 にだけ描画器の版を書いて最後のエラーを 0 にする (出力先 NULL でも S_OK)。他は出力先に触れず DXGI_ERROR_UNSUPPORTED。GetDesc2 の切り替えの細かさは画面のアダプタが 0、ソフトウェアのアダプタが 4。
+- CreateSurface の結び先は使い道の SHADER_INPUT・RENDER_TARGET_OUTPUT・UNORDERED_ACCESS の和で、BACK_BUFFER と DISCARD_ON_PRESENT は E_INVALIDARG。数 0 は何もせず S_OK。作らないときは出力先に触れない。ハンドルが 0 の共有の指定は DXGI_ERROR_INVALID_CALL で最後のエラー 126。
+- QueryResourceResidency はいつも 2 (共有のメモリ)。
+- OfferResources は順 1 から 3。手放したままの資源が一つでもあれば E_INVALIDARG で何も手放さない (一度の呼び出しの中の重複はよい)。ReclaimResources も全てが手放されているときだけ行い、捨てたかは FALSE。出力先は NULL でもよい。
+- EnqueueSetEvent は NULL と開いていないハンドルに E_INVALIDARG。イベントはすぐに立つ。

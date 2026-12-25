@@ -16,7 +16,6 @@ sake::cases! {
         UnmeasuredTarget = "測っていない描く先と、切り抜きを積んだままの描く先の切り替えと、描く先のある文脈の合わせた描画先",
         UnmeasuredOwnBitmap = "測っていない記述か画素を持つ文脈のビットマップ",
         NotSurface = "IDXGISurface でないポインタを面として渡す",
-        ChainSurface = "鎖の裏の面から作るビットマップ",
         ForeignSurface = "装置の元の Direct3D 11 の装置でない装置の面",
         ColorContext = "色の文脈 (ID2D1ColorContext) の指定",
         SurfacePixels = "DXGI の面のビットマップの画素を読み書きする方法と描く方法",
