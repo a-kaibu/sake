@@ -180,7 +180,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let mut processed = Vec::new();
     for vertex in &transformed {
         if !vertex.w.is_finite() || vertex.w == 0.0 {
-            continue;
+            return Err(unsupported(api, DdrawCase::VertexWithoutDepth));
         }
         let rhw = 1.0 / vertex.w;
         let [x, y] = screen.placed([vertex.x, vertex.y], rhw);
@@ -195,11 +195,11 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     }
     let (src_diffuse, src_specular, src_uv) = vertex_slots(src_fvf);
     let src_words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-    let src_stride_words = usize::clamped(src_stride.checked_div(4).unwrap_or(1));
-    let dst_stride_words = usize::clamped(dst_stride.checked_div(4).unwrap_or(1));
+    let src_stride_words = usize::clamped(src_stride / 4);
+    let dst_stride_words = usize::clamped(dst_stride / 4);
     let (dst_diffuse, dst_specular, dst_uv) = vertex_slots(dst_fvf);
-    let tex_pairs = sake::guest::host_len(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f);
-    for (index, vertex) in processed.iter().enumerate() {
+    let tex_pairs = sake::guest::host_len(dst_fvf >> 8 & 0x0f);
+    for (index, (vertex, source)) in processed.iter().zip(src_words.chunks_exact(src_stride_words)).enumerate() {
         let at = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
         if at >= dst_numverts {
             break;
@@ -222,8 +222,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
         for (word, value) in words.iter_mut().zip(position.iter().take(length)) {
             *word = *value;
         }
-        let src_base = index.checked_mul(src_stride_words).unwrap_or(0);
-        let src_word = |slot: Option<usize>| slot.and_then(|at| src_words.get(src_base.saturating_add(at))).copied().unwrap_or(0);
+        let src_word = |slot: Option<usize>| slot.and_then(|at| source.get(at)).copied().unwrap_or(0);
         if flags & 1 == 0 && let Some(word) = dst_diffuse.and_then(|slot| words.get_mut(slot)) {
             *word = if op & D3DVOP_LIGHT != 0 || src_diffuse.is_none() { vertex.color } else { src_word(src_diffuse) };
         }
@@ -235,8 +234,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
             let dst_at = dst_uv.saturating_add(pair.saturating_mul(2));
             let src_at = src_uv.saturating_add(pair.saturating_mul(2));
             if dst_at.saturating_add(1) < words.len() {
-                let u = src_words.get(src_base.saturating_add(src_at)).copied().unwrap_or(0);
-                let v = src_words.get(src_base.saturating_add(src_at).saturating_add(1)).copied().unwrap_or(0);
+                let u = source.get(src_at).copied().unwrap_or(0);
+                let v = source.get(src_at.saturating_add(1)).copied().unwrap_or(0);
                 if let Some(word) = words.get_mut(dst_at) {
                     *word = u;
                 }

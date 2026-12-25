@@ -241,7 +241,7 @@ pub(super) fn get_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query, out, len, flag
     if len.0 == 0 {
         return Err(unsupported(API, D3d11Case::QueryData));
     }
-    let bytes = query.answer(ended).unwrap_or_default();
+    let bytes = query.answer(ended).ok_or(unsupported(API, D3d11Case::QueryData))?;
     put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }

@@ -79,8 +79,8 @@ pub(super) struct Element {
     pub(super) place: Place,
     /// 意味の名前の位置。
     pub(super) mark: Place,
-    /// 書かれた意味の名前。
-    written: Vec<u8>,
+    /// 書かれた意味の名前と番号。
+    written: (Vec<u8>, u32),
 }
 
 /// 並びを作る途中。
@@ -95,19 +95,6 @@ pub(super) struct Rows {
     block: Option<usize>,
     /// 同じ意味の行をもう置いた行: その番号と、行。
     pub(super) twins: Vec<(usize, Element)>,
-}
-
-/// 意味の名前を、名前と番号に分ける。
-///
-/// # 契約
-/// - 後: 意味の名前を、名前と番号に分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
-#[flux_rs::spec(fn(&[u8]) -> (Vec<u8>, u32))]
-pub(super) fn split(name: &[u8]) -> (Vec<u8>, u32) {
-    let digits = name.iter().rev().take_while(|byte| byte.is_ascii_digit()).count();
-    let (text, number) = name.split_at(name.len().saturating_sub(digits));
-    (text.to_vec(), core::str::from_utf8(number).ok().and_then(|number| number.parse().ok()).unwrap_or(0))
 }
 
 /// 補間の仕方の番号。
@@ -140,8 +127,8 @@ impl Element {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> String)]
     pub(super) fn title(&self) -> String {
-        let written = String::from_utf8_lossy(&self.written);
-        if split(&self.written).1 == self.index { written.into_owned() } else { format!("{}{}", String::from_utf8_lossy(&self.name), self.index) }
+        let (written, number) = &self.written;
+        if *number == self.index { String::from_utf8_lossy(written).into_owned() } else { format!("{}{}", String::from_utf8_lossy(&self.name), self.index) }
     }
 
     /// 成分の印。
@@ -199,7 +186,7 @@ impl Rows {
                 let mut next = semantic;
                 for member in own.members() {
                     let usage = if member.usage == Usage::default() { usage } else { member.usage };
-                    let given = next.or_else(|| member.semantic.as_ref().map(|own| (own, split(&own.name).1)));
+                    let given = next.or_else(|| member.semantic.as_ref().map(|own| (own, own.number)));
                     let after = self.add(&member.kind, given, usage, (owner, at, place))?;
                     next = next.map(|(name, _)| (name, after));
                     at = at.saturating_add(layout::count(&member.kind));
@@ -245,7 +232,7 @@ impl Rows {
                 let mut next = index;
                 for cells in rows {
                     self.all.push(Element {
-                        name: split(&name.name).0,
+                        name: name.stem.clone(),
                         index: next,
                         register: None,
                         first: 0,
@@ -260,7 +247,7 @@ impl Rows {
                         used: 0,
                         place,
                         mark: name.place,
-                        written: name.name.clone(),
+                        written: (name.name.clone(), name.number),
                     });
                     next = next.saturating_add(1);
                 }
