@@ -163,7 +163,8 @@ jobs:
       fail-fast: false
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.test-shares) }}
-    timeout-minutes: 30
+    # 全件の一組は、作るのに 15 分、走らせるのに 13 分かかる (run 51851418221 の組は 30 分で打ち切られた)。
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read
