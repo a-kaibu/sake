@@ -70,7 +70,7 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
         Err(reply) => return Ok(reply),
     };
     order.laid = true;
-    let (dots, rect, font) = (order.dots, order.rect, order.font.clone());
+    let (dots, rect, font) = (order.dots, order.rect, order.font);
     let format = order.format.clone();
     let ranges = &format.ranges;
     if order.units.is_empty() || counted(count.0.cast_signed()) < ranges.len() {
