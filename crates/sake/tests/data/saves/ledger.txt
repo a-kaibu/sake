@@ -474,6 +474,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   45 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::mapping::backed::SectionRead`, },
   46 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::child::Launch`, },
   47? `sake::win::kernel32::apc::Apcs`,
+  48? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::write::Stage`, },
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -706,6 +707,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::inifile::Ask` = <
   1 { 1 { 1? packed u16, }, 2 { 1? packed u16, }, 3 packed u16, 4 u32, },
   2 { 1 packed u16, 2 packed u16, 3 u32, },
+  3 { 1 packed u16, 2 { 1? packed u16, }, 3 { 1? packed u16, }, },
 >;
 `sake::win::kernel32::inifile::Query` = {
   1 { 1 text, 2 text, },
@@ -713,6 +715,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 `sake::run::options::CodePage`,
 };
+`sake::win::kernel32::inifile::write::Stage` = <
+  1 { 1 list packed u8, 2 packed u8, },
+  2 {},
+>;
 `sake::win::kernel32::lockex::Waiting` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 u32,
