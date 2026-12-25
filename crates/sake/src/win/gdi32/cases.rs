@@ -152,6 +152,7 @@ cases! {
         TooManyPixels = "画素が多すぎる大きさ",
         TooManyVertices = "多すぎる頂点",
         TooWide = "大きすぎる幅",
+        WrappedArc = "28.4 の固定小数点に収まらない弧を面に引く",
         PositionOutOfRange = "32 ビットに収まらない現在の位置",
         TopDownScanLines = "高さが負の画像の一部の走査線の転送",
         UnsettledSmoothing = "ClearType の機械のフォントで仮名や漢字を描くか寸法を読んだ後に、浅い面へ替えて読む前後の隙間 (Windows の答えが前の使い方で変わる)",

@@ -670,6 +670,16 @@ about = "GDI のパスの記録と問い合わせのゲスト (`guest/gdipath.c`
 golden = true
 
 [[guest]]
+name = "anglearc"
+about = "GDI の AngleArc のゲスト (`guest/anglearc.c`)。"
+golden = true
+
+[[guest]]
+name = "pathfill"
+about = "できたパスを塗る・なぞる・領域にするゲスト (`guest/pathfill.c`)。"
+golden = true
+
+[[guest]]
 name = "gdirgn"
 about = "GDI の領域のゲスト (`guest/gdirgn.c`)。"
 golden = true

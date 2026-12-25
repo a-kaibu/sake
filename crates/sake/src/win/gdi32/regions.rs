@@ -56,7 +56,7 @@ fn clamp32(v: i64) -> i32 {
 }
 
 /// 領域のオブジェクトを登録する。
-fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: impl Into<Held>) -> Result<u32, End> {
+pub(super) fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: impl Into<Held>) -> Result<u32, End> {
     Ok(ctx.dll_mut().insert(Object::Region(region.into())).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
 }
 

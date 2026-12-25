@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use super::region::{Held, Region};
-use super::{Rows, normalized};
+use super::{Rows, normalized, scan};
+use crate::division::ceil_div;
 use crate::geom::Rect;
 
 /// 一つの辺。上端から下端へ一行ずつ進む。
@@ -134,10 +135,12 @@ fn rectangle(corners: &[(i64, i64)]) -> Option<Rect<i64>> {
     (closed && (across_first || down_first)).then(|| Rect { left: a.0.min(c.0), top: a.1.min(c.1), right: a.0.max(c.0), bottom: a.1.max(c.1) })
 }
 
-/// GDI が一つの単純な図形のための速い走査で領域にする多角形か: 40 点以下で、一周の間に上下の向きが一度ずつしか変わらない。
+/// GDI が一つの単純な図形のための速い走査で領域にする多角形か: 一つで 40 点以下で、一周の間に上下の向きが一度ずつしか変わらない。
 ///
 /// 他の図形の領域は、囲む矩形が図形の最も下の頂点まで届く (kikizake の GDI.RGN.LOOSE)。
-fn simple(corners: &[(i64, i64)]) -> bool {
+fn simple<P: AsRef<[(i64, i64)]>>(loops: &[P]) -> bool {
+    let [corners] = loops else { return false };
+    let corners = corners.as_ref();
     let mut ways = Vec::new();
     let mut from = corners.last().copied();
     for &to in corners {
@@ -159,14 +162,23 @@ fn simple(corners: &[(i64, i64)]) -> bool {
     corners.len() <= 40 && turns <= 2
 }
 
-/// 図形 `corners` の走査の区間 `rows` の領域。`low` は図形の最も下の頂点の行。
+/// 図形 `loops` の走査の区間 `rows` の領域。`low` は図形の最も下の頂点の行。
 ///
 /// # 契約
 /// - 後: 点は `rows` の区間の点。囲む矩形の下端は、GDI の速い走査に当たらない図形なら `low` まで届く @test(only_general_figures_reach_their_lowest_corner)
 #[must_use]
-fn figure_region(corners: &[(i64, i64)], rows: &Rows, low: i64) -> Held {
+fn figure_region<P: AsRef<[(i64, i64)]>>(loops: &[P], rows: &Rows, low: i64) -> Held {
     let region = Region::of_rows(rows);
-    if simple(corners) { region.into() } else { Held::reaching(region, low) }
+    if simple(loops) { region.into() } else { Held::reaching(region, low) }
+}
+
+/// 図形 `loops` の最も下の頂点の y。水平なだけの図形は数えない。
+fn lowest<P: AsRef<[(i64, i64)]>>(loops: &[P]) -> i64 {
+    let ends = |corners: &P| {
+        let ys = || corners.as_ref().iter().map(|corner| corner.1);
+        ys().min().zip(ys().max()).filter(|(top, bottom)| top < bottom).map(|(_, bottom)| bottom)
+    };
+    loops.iter().filter_map(ends).max().unwrap_or(0)
 }
 
 /// CreatePolygonRgn の領域。
@@ -176,11 +188,30 @@ fn figure_region(corners: &[(i64, i64)], rows: &Rows, low: i64) -> Held {
 #[must_use]
 pub fn region(corners: &[(i32, i32)], winding: bool) -> Held {
     let corners: Vec<(i64, i64)> = corners.iter().map(|&(x, y)| (i64::from(x), i64::from(y))).collect();
-    if let Some(area) = rectangle(&corners) {
+    loops_region(&[corners], winding)
+}
+
+/// 画素の点の図形 `loops` を合わせた領域。
+///
+/// # 契約
+/// - 後: 軸に沿った四角形一つならその矩形、他は [`rows`] の区間の領域 @test(only_general_figures_reach_their_lowest_corner) @test(sake::guests pathfill::the_default_host_matches_windows)
+#[must_use]
+pub(super) fn loops_region<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool) -> Held {
+    if let [corners] = loops
+        && let Some(area) = rectangle(corners.as_ref())
+    {
         return Region::rect(area).into();
     }
-    let low = corners.iter().map(|corner| corner.1).max().unwrap_or(0);
-    figure_region(&corners, &rows(&[&corners], winding, i64::MIN..i64::from(i32::MAX)), low)
+    figure_region(loops, &rows(loops, winding, i64::MIN..i64::from(i32::MAX)), lowest(loops))
+}
+
+/// 28.4 の点の図形 `loops` を合わせた領域。
+///
+/// # 契約
+/// - 後: [`scan::polygon_rows`] の区間の領域 @test(sake::guests pathfill::the_default_host_matches_windows)
+#[must_use]
+pub(super) fn fixed_region<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool) -> Held {
+    figure_region(loops, &scan::polygon_rows(loops, winding, i64::MIN..i64::from(i32::MAX)), ceil_div(lowest(loops), 16))
 }
 
 #[cfg(test)]

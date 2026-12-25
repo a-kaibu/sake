@@ -468,6 +468,15 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - Polyline・Polygon の 0・1 個の点と、PolyBezier・PolyBezierTo の合わない数はエラー 87 で FALSE。負の数はエラーを変えずに FALSE。PolylineTo の 0 個は TRUE。
 - SetMiterLimit は 1 より小さい値を断り、NaN は受け入れる。
 
+## できたパスを塗る・なぞる・領域にする関数と AngleArc (guest/pathfill.golden・guest/anglearc.golden、CI の Windows、2026-12-25)
+
+- StrokePath・FillPath・StrokeAndFillPath・PathToRegion・SelectClipPath は、できたパスが無ければ最後のエラーを変えずに 0 を返し、NULL の DC ならエラー 6。使ったパスは無くなる。SelectClipPath の知らないモードは、パスもエラーも変えずに 0。
+- 輪郭の無い空のパスでは、描く三つは TRUE、PathToRegion と SelectClipPath は 0。どれもパスは無くなる。
+- 塗りと領域は全ての輪郭を閉じ、描くときの塗り方・ブラシ・ペンを使う。原点の変更はできたパスに効かない。StrokeAndFillPath は開いた輪郭も閉じてなぞる。
+- 破線の位相は輪郭ごとに 0 から始まる。MoveToEx の後の数え直しの印は残り、次の LineTo は 0 から始まる。
+- ペンが PS_NULL なら、パスに記録する Ellipse・RoundRect・Arc・Chord・Pie も、面に描くときと同じ「枠を引かない図形」の箱から作る。Rectangle は変わらない。
+- AngleArc は半径を符号つきで読み、負か、円の端の座標が 32 ビットに入らなければエラー 87 で FALSE。端を 28.4 にしたときに 32 ビットを越える分は折り返す。
+
 ## 破線のペンの位相 (guest/gdidash.golden、CI の Windows、2026-12-25)
 
 - 破線の位相は引いた画素の数で、描画の間で持ち越す。向きは引く順で、面の外の画素も数える。

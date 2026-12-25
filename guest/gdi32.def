@@ -4,6 +4,7 @@ AbortPath@4
 AddFontMemResourceEx@16
 AddFontResourceExA@12
 AddFontResourceExW@12
+AngleArc@24
 AnimatePalette@16
 Arc@36
 ArcTo@36
@@ -48,6 +49,7 @@ CreateRectRgnIndirect@4
 CreateRoundRectRgn@24
 DPtoLP@12
 EndPath@4
+FillPath@4
 FlattenPath@4
 GetMiterLimit@8
 GetPath@16
@@ -61,7 +63,11 @@ OffsetViewportOrgEx@16
 OffsetWindowOrgEx@16
 ScaleViewportExtEx@24
 ScaleWindowExtEx@24
+PathToRegion@4
+SelectClipPath@8
 SetMiterLimit@12
+StrokeAndFillPath@4
+StrokePath@4
 SetRectRgn@20
 CreateSolidBrush@4
 DeleteColorSpace@4
@@ -239,3 +245,4 @@ TextOutA@20
 TextOutW@20
 TranslateCharsetInfo@12
 UnrealizeObject@4
+WidenPath@4
