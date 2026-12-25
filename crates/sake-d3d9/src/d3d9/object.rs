@@ -22,7 +22,7 @@ use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::Guid;
+use sake_d3d9_core::common::Guid;
 use sake::win::ole32::com::Interface;
 use sake::win::state;
 use self::counts::retain;

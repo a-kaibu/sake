@@ -13,7 +13,7 @@
 use sake::win::args::ComObject;
 use std::rc::Rc;
 
-use super::bits::lockable;
+use sake_d3d9_core::d3d9::bits::lockable;
 use super::copy::{Source, Strip, copy_part};
 use super::image::{Image, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot};
 use super::texture::Place;
