@@ -18,6 +18,7 @@ use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, canonical};
 
+use crate::calls::stamp;
 use crate::calls::{Outcome as Called, Service};
 use crate::end::{End, Signal, Unsupported, state};
 use crate::mman::{Layout, ProcessMemory};
@@ -190,6 +191,7 @@ impl<R: Region> Process<R> {
             Exit::Unsupported(unsupported) => return Err(End::Unsupported(Unsupported::Instruction(unsupported))),
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
         };
+        files.set_now(stamp(host.wall()));
         self.memory().leave(files)?;
         self.spaces.of(self.process).finish()?;
         Ok(Some(end))
