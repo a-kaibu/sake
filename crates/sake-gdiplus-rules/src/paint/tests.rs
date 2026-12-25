@@ -86,13 +86,13 @@ proptest! {
         for (index, color) in (0u32..).zip(&colors) {
             let mut value = pixel(format, &row, index).unwrap_or(u64::MAX);
             for (width, channel) in widths.into_iter().zip(color.to_le_bytes()) {
-                let held = value % (1 << width);
-                let low = u64::from(channel >> (8 - width));
-                prop_assert!(held == low || held == low + 1);
+                let held = value.checked_rem(1u64.checked_shl(width).unwrap_or(0)).unwrap_or(u64::MAX);
+                let low = u64::from(channel).checked_shr(8u32.saturating_sub(width)).unwrap_or(0);
+                prop_assert!(held == low || held == low.saturating_add(1));
                 value >>= width;
             }
         }
-        let drawn = colors.len() * 2;
+        let drawn = colors.len().saturating_mul(2);
         prop_assert_eq!(row.get(drawn..), before.get(drawn..));
     }
 }
