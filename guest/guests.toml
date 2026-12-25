@@ -511,6 +511,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipdeco"
+about = "GdipDrawString の下線と打ち消し線の画素を、書体・大きさ・滑らかさ・そろえ方・空白・切り取りの組で測るゲスト (`guest/gdipdeco.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipstr"
 about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
 golden = true
@@ -3878,6 +3885,12 @@ about = "合図してから待つ関数 (SignalObjectAndWait) の、合図する
 golden = true
 
 [[guest]]
+name = "timerapc"
+safeseh = false
+about = "待機可能タイマの完了の手続き (SetWaitableTimer・SetWaitableTimerEx) の呼ばれる時・順・引数と、SetWaitableTimerEx の理由の形ごとの答えを確かめるゲスト (`guest/timerapc.c`)。"
+golden = true
+
+[[guest]]
 name = "apcwait"
 about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な待ち (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx・GetQueuedCompletionStatusEx) が呼ぶ順と答えを確かめるゲスト (`guest/apcwait.c`)。"
 golden = true
@@ -4251,6 +4264,11 @@ golden = true
 [[guest]]
 name = "d3d8light"
 about = "Direct3D 8 の光・霧・切り取りの面・座標の巻き・行列の混ぜ・奥行のずらしの画素を読むゲスト (`guest/d3d8light.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8log"
+about = "Direct3D 8 の段の位置の対数の値を読むゲスト (`guest/d3d8log.c`)。"
 golden = true
 
 [[guest]]
@@ -5669,6 +5687,21 @@ golden = true
 [[guest]]
 name = "cpukey"
 about = "レジストリの一つ目の CPU の説明を、CPUID の答えと比べるゲスト (`guest/cpukey.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "closedel"
+about = "閉じると消えるファイル (FILE_FLAG_DELETE_ON_CLOSE) の共有の決まりと、他のハンドルが残る間の名前のゲスト (`guest/closedel.c`)。"
+golden = true
+
+[[guest]]
+name = "closeexit"
+about = "閉じると消えるファイルを閉じずに終わるプロセスのゲスト (`guest/closeexit.c`)。"
+golden = true
+
+[[guest]]
+name = "filerights"
+about = "CreateFile の求める権利と共有の条件のゲスト (`guest/filerights.c`)。"
 golden = true
 
 [[guest]]
@@ -7464,6 +7497,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64text"
+about = "x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオのゲスト (`guest/x64text.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -7680,6 +7719,36 @@ codepage = 1252
 [[guest]]
 name = "varbstr"
 about = "oleaut32 の BSTR を作る関数 (VarBstrCat・VarBstrFromBool・VarBstrFromR8) のゲスト (`guest/varbstr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmp"
+about = "oleaut32 の VarCmp の、63 個の値の全ての組のゲスト (`guest/varcmp.c`、書き方は guest/varvalue.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmpkind"
+about = "oleaut32 の VarCmp の種類の組と端の値、VarBstrCmp の旗とロケールのゲスト (`guest/varcmpkind.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmpedge"
+about = "oleaut32 の VarCmp の丸めの端の値と、VarBstrCmp の旗ごとの文字列の順のゲスト (`guest/varcmpedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmphard"
+about = "oleaut32 の VarCmp の、VT_HARDTYPE の付いた数と文字列の組のゲスト (`guest/varcmphard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varcmprun"
+about = "oleaut32 の VarBstrCmp の、長い数字の並びと一バイトの BSTR のゲスト (`guest/varcmprun.c`)。"
 golden = true
 codepage = 1252
 

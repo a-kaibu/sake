@@ -17,17 +17,15 @@ fn gdiplus_font_sizes() {
     }
 }
 
-/// 普通の書式はどの面も変えず、線を引く書式はどの面も変える。太字の面は太らせず、斜体の面は斜体の書式で傾けない。
+/// 普通の書式と線を引く書式は、どの面の字も変えない。太字の面は太らせず、斜体の面は斜体の書式で傾けない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdiplus_font_decorations() {
     let (style, selection, weight): (u32, u16, u16) = (kani::any(), kani::any(), kani::any());
     let changed = is_restyled(style, selection, weight);
-    let (bold, italic, lined) = (style & 1 != 0, style & 2 != 0, style & 12 != 0);
+    let (bold, italic) = (style & 1 != 0, style & 2 != 0);
     let (bold_face, italic_face) = (selection & 0x20 != 0, selection & 1 != 0);
-    if lined {
-        assert!(changed);
-    } else if !bold {
+    if !bold {
         assert!(changed == (italic && !italic_face));
     }
     if !bold || bold_face || (italic_face && !italic) {

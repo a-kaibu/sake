@@ -4,11 +4,11 @@
 mod demand {
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Prot, Resource};
     use proptest::prelude::*;
-    use sake_guestmem::region::VecRegion;
+    use sake_guestmem::region::{Region, VecRegion};
     use sake_process::areas::{Area, Areas, Kind};
     use sake_process::abort::Abort;
     use sake_process::demand::{Demand, Growth};
-    use sake_process::space::{PAGE_BYTES, Spaces};
+    use sake_process::space::{PAGE_BYTES, Space, Spaces};
 
     const PAGES: usize = 160;
     /// ページのバイト数。
@@ -30,6 +30,15 @@ mod demand {
                 areas.extend_down(area.start, to);
             }
             grows
+        }
+
+        /// 番号 0 の所には内容が無く、他は触れたページだけを置く。
+        fn fill<R: Region>(&mut self, space: &mut Space<R>, area: Area, page: u64, access: Access) -> Result<bool, Abort> {
+            assert!(area.prot.allows(access) && area.start <= page && page < area.end && page.is_multiple_of(PAGE_BYTES));
+            if area.kind == Kind::Shown(0) {
+                return Ok(false);
+            }
+            space.populate(page, page, page.saturating_add(PAGE_BYTES), area.prot).map(|()| true)
         }
     }
 
@@ -68,7 +77,7 @@ mod demand {
     /// 並んだ範囲: 空きのページ数、範囲のページ数、権限、出どころ。
     fn layout() -> impl Strategy<Value = Vec<(usize, usize, Prot, Kind)>> {
         let prot = prop::sample::select(vec![Prot::NONE, Prot::READ, Prot::READ_WRITE, Prot::READ_EXECUTE]);
-        let kind = prop::sample::select(vec![Kind::Private, Kind::Stack, Kind::Object(1), Kind::Absent(0)]);
+        let kind = prop::sample::select(vec![Kind::Private, Kind::Stack, Kind::Object(1), Kind::Absent(0), Kind::Shown(0), Kind::Shown(1)]);
         prop::collection::vec((0..6_usize, prop_oneof![1..4_usize, 60..80_usize], prot, kind), 0..12)
     }
 
@@ -99,7 +108,7 @@ mod demand {
                     let stack = model[above];
                     model[page..above].fill(stack);
                 }
-                model[page].is_some_and(|(prot, kind)| prot.allows(access) && !matches!(kind, Kind::Absent(_)))
+                model[page].is_some_and(|(prot, kind)| prot.allows(access) && !matches!(kind, Kind::Absent(_) | Kind::Shown(0)))
             };
             let copied = |model: &mut Vec<Option<(Prot, Kind)>>, at: usize, len: usize, access: Access| {
                 let end = at.checked_add(len).unwrap();
@@ -146,6 +155,22 @@ mod demand {
         let mut demand = Demand { space: spaces.of(process), areas: &mut areas, grow: Pages };
         assert_eq!(demand.copy_out(BASE + (1 << 39) + 0x4_0FFF, b"ab"), Ok(2));
         assert_eq!(spaces.peak_bytes(), 64 * PAGE_BYTES);
+        assert_eq!(spaces.of(process).finish(), Ok(()));
+    }
+
+    /// OS の層が内容を持つ所には、層だけが置く。周りのページは置かない。
+    #[test]
+    fn shown_pages_come_from_the_personality() {
+        let ((mut spaces, process), mut areas) = (alone(Limits::DEFAULT), Areas::default());
+        for (from, number) in [(0, 1), (4, 0)] {
+            areas.insert(Area { start: BASE + from * PAGE_BYTES, end: BASE + (from + 4) * PAGE_BYTES, prot: Prot::READ, kind: Kind::Shown(number) });
+        }
+        let mut demand = Demand { space: spaces.of(process), areas: &mut areas, grow: Pages };
+        assert_eq!(demand.touch(BASE + PAGE_BYTES + 5, Access::Write), Ok(false));
+        assert_eq!(demand.touch(BASE + PAGE_BYTES + 5, Access::Read), Ok(true));
+        assert_eq!(demand.copy_in(BASE + 3 * PAGE_BYTES, &mut [0; 2 * PAGE]), Ok(PAGE));
+        // (置いたのは触れた二ページだけ)
+        assert_eq!(spaces.peak_bytes(), 2 * PAGE_BYTES);
         assert_eq!(spaces.of(process).finish(), Ok(()));
     }
 
