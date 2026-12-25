@@ -1,0 +1,27 @@
+dlgindirect: start
+font.added=0x00000001
+extended=0x00000000
+length=0x00000076
+aligned=0x00000001
+  init param=0x00000001 instance=module style=0x84ca08c4 ex=0x00010101 window=0x000000a6x0x00000072 client=0x00000096x0x0000004b text=Sake indirect button=Accept button.window=0x0000005ax0x00000015
+  end=0x00000001
+module.result=0x00000001 error=0x00000000
+  init param=0x00000002 instance=null style=0x84ca08c4 ex=0x00010101 window=0x000000a6x0x00000072 client=0x00000096x0x0000004b text=Sake indirect button=Accept button.window=0x0000005ax0x00000015
+  end=0x00000001
+null.result=0x00000002 error=0x00000000
+  init param=0x00000003 instance=module style=0x84ca08c4 ex=0x00010101 window=0x000000a6x0x00000072 client=0x00000096x0x0000004b text=Sake indirect button=Accept button.window=0x0000005ax0x00000015
+  end=0x00000001
+page.end.result=0x00000003 error=0x00000000
+extended=0x00000001
+length=0x00000088
+aligned=0x00000000
+  init param=0x00000001 instance=module style=0x84ca08c4 ex=0x00010101 window=0x000000a6x0x00000072 client=0x00000096x0x0000004b text=Sake indirect button=Accept button.window=0x0000005ax0x00000015
+  end=0x00000001
+module.result=0x00000001 error=0x00000000
+  init param=0x00000002 instance=null style=0x84ca08c4 ex=0x00010101 window=0x000000a6x0x00000072 client=0x00000096x0x0000004b text=Sake indirect button=Accept button.window=0x0000005ax0x00000015
+  end=0x00000001
+null.result=0x00000002 error=0x00000000
+  init param=0x00000003 instance=module style=0x84ca08c4 ex=0x00010101 window=0x000000a6x0x00000072 client=0x00000096x0x0000004b text=Sake indirect button=Accept button.window=0x0000005ax0x00000015
+  end=0x00000001
+page.end.result=0x00000003 error=0x00000000
+dlgindirect: end
