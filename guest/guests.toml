@@ -1390,6 +1390,11 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regget"
+about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
+golden = true
+
+[[guest]]
 name = "reginfo"
 about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
 golden = true

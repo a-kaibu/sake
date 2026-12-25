@@ -108,6 +108,16 @@ pub(super) fn expanded(environment: &Environment, source: &[u8], code_page: Code
     Ok(Ok(out))
 }
 
+/// 環境 `environment` で UTF-16 の `units` の `%名前%` を展開する。既定の ANSI コードページで変換できない文字があれば
+/// `Ok(Err)`。
+pub(in crate::win) fn expanded_units(environment: &Environment, units: &[u16], code_page: CodePage) -> Result<Result<Vec<u16>, Kernel32Case>, End> {
+    let Some(source) = ansi(units, code_page) else { return Ok(Err(Kernel32Case::ExpandUntranslatable)) };
+    Ok(match expanded(environment, &source, code_page)? {
+        Ok(text) => wide(&text, code_page).ok_or(Kernel32Case::ExpandUntranslatable),
+        Err(case) => Err(case),
+    })
+}
+
 /// 展開した ANSI のバイト `text` の UTF-16 の単位の数と、書き戻した ANSI のバイト (どちらも 0 を含まない)。
 ///
 /// # 契約
