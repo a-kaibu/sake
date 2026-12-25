@@ -52,7 +52,7 @@ impl sake::win::ctx::SetsLastError for D2d1 {}
 sake::win::leaf::leaf!(D2d1, D2d1, over Desk, beside Dxgi, settles needs::settle, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d2d1/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 3] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &device::APIS,
     &factory::APIS,
