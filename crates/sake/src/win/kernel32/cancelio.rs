@@ -6,6 +6,7 @@
 //! CancelIoEx は、ファイルでも待っている要求が無ければ FALSE と ERROR_NOT_FOUND (CI の Windows、guest/asyncio.golden の cancel.*)。
 //!
 //! sake のファイルの読み書きは済むまで呼んだスレッドを待たせるので、呼んだスレッドが出して待っている要求は無い。
+//! 非同期のパイプの端の要求は呼び出しが戻った後も残るので、取り消す (Windows 実機 guest/npasync.golden の cancel.*)。
 
 use crate::end::End;
 use crate::guest::Va;
@@ -16,6 +17,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::pipe::later::{self, Which};
 
 /// 入出力を取り消す関数。
 pub static APIS: [Api; 2] = [
@@ -38,6 +40,20 @@ const fn cancellable(object: Option<Object>) -> Result<bool, Kernel32Case> {
     }
 }
 
+/// ハンドルがパイプの端なら、その非同期の要求のうち `which` のものを取り消して数を返す。
+///
+/// # 契約
+/// - 拒む: [`later::cancel`] の拒むもの
+/// - 後: 取り消した数 (パイプの端でなければ 0) @test(sake::guests npasync::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`later::cancel`] に従う
+fn cancel_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, which: Which) -> Result<usize, End> {
+    let Some(Object::Pipe(end)) = ctx.core().handles.get(handle) else { return Ok(0) };
+    let process = ctx.process();
+    let (dll, _, env) = ctx.parts();
+    later::cancel(dll, env, end, (process, process), which)
+}
+
 /// `CancelIo(ハンドル)`。
 ///
 /// # 契約
@@ -49,6 +65,8 @@ const fn cancellable(object: Option<Object>) -> Result<bool, Kernel32Case> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn cancel_io(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    cancel_pipe(ctx, handle, Which::Thread(thread))?;
     if cancellable(ctx.core().handles.get(handle)).map_err(|case| unsupported("CancelIo", case))? {
         Ok(Reply::Return(TRUE))
     } else {
@@ -66,8 +84,12 @@ fn cancel_io(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Re
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn cancel_io_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, _overlapped): (Handle, Va)) -> Result<Reply, End> {
+fn cancel_io_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (Handle, Va)) -> Result<Reply, End> {
     let file = cancellable(ctx.core().handles.get(handle)).map_err(|case| unsupported("CancelIoEx", case))?;
+    let which = if overlapped.get() == 0 { Which::All } else { Which::Overlapped(overlapped) };
+    if cancel_pipe(ctx, handle, which)? > 0 {
+        return Ok(Reply::Return(TRUE));
+    }
     ctx.fail(if file { WinError::NOT_FOUND } else { WinError::INVALID_HANDLE }, FALSE)
 }
 

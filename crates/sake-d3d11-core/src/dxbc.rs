@@ -20,7 +20,7 @@ const INPUTS: u32 = u32::from_le_bytes(*b"ISGN");
 /// シェーダの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(crate) enum Stage {
+pub enum Stage {
     /// 頂点。
     #[save(1)]
     Vertex,
@@ -47,7 +47,8 @@ impl Stage {
     /// # 契約
     /// - 拒む: 頂点と画素の他の段は `None`
     /// - 後: 同じ段 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(super) const fn drawn(self) -> Option<sake_raster::shading::program::Stage> {
+    #[must_use]
+    pub const fn drawn(self) -> Option<sake_raster::shading::program::Stage> {
         match self {
             Stage::Vertex => Some(sake_raster::shading::program::Stage::Vertex),
             Stage::Pixel => Some(sake_raster::shading::program::Stage::Pixel),
@@ -58,28 +59,28 @@ impl Stage {
 
 /// 入力の並びの一つ。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Input {
+pub struct Input {
     /// 意味の名前。
-    pub(super) name: Vec<u8>,
+    pub name: Vec<u8>,
     /// 意味の番号。
-    pub(super) index: u32,
+    pub index: u32,
     /// システムの値の種類 (0 は頂点バッファから来る)。
-    pub(super) system: u32,
+    pub system: u32,
     /// 入力のレジスタ。
-    pub(super) register: usize,
+    pub register: usize,
 }
 
 /// 読んだシェーダ。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Program {
+pub struct Program {
     /// 段。
-    pub(super) stage: Stage,
+    pub stage: Stage,
     /// シェーダの版 (上の桁と下の桁)。
-    pub(super) model: (u32, u32),
+    pub model: (u32, u32),
     /// 入力の並び。
-    pub(super) inputs: Vec<Input>,
+    pub inputs: Vec<Input>,
     /// 命令の区画の語。
-    pub(super) words: Vec<u32>,
+    pub words: Vec<u32>,
 }
 
 /// `bytes` の `at` からの 4 バイトの語。
@@ -186,6 +187,32 @@ fn sealed(bytes: &[u8]) -> Option<bool> {
     Some(word(bytes, 0)? == CONTAINER && place(bytes, 24)? == bytes.len() && intact(bytes))
 }
 
+/// 頂点の並びを作るときに読む、入れ物の入力の並び。命令の区画を剥がして署名だけにした入れ物
+/// (D3DGetInputSignatureBlob の返す形。Unity はこれを渡す) も読む。
+///
+/// # 契約
+/// - 拒む: 印・検査和・大きさが違うか、命令の区画があって頂点の段でないか、命令の区画も入力の並びの区画も無ければ `None`
+/// - 後: 並びの順の入力 (命令の区画だけで入力の並びが無ければ空) @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[must_use]
+pub fn signature(bytes: &[u8]) -> Option<Vec<Input>> {
+    if !sealed(bytes)? {
+        return None;
+    }
+    let chunks = chunks(bytes)?;
+    if let Some(code) = section(&chunks, (PROGRAM, PROGRAM_5))
+        && stage(word(code, 0)? >> 16)? != Stage::Vertex
+    {
+        return None;
+    }
+    match (section(&chunks, (INPUTS, INPUTS)), section(&chunks, (PROGRAM, PROGRAM_5))) {
+        (Some(found), _) => inputs(found),
+        (None, Some(_)) => Some(Vec::new()),
+        (None, None) => None,
+    }
+}
+
 /// 入れ物 `bytes` を確かめて読む。
 ///
 /// # 契約
@@ -193,7 +220,8 @@ fn sealed(bytes: &[u8]) -> Option<bool> {
 /// - 後: 段と版と入力の並びと命令の語 (同じ印の区画が並べば最後のもの) @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
+#[must_use]
+pub fn parse(bytes: &[u8]) -> Option<Program> {
     if !sealed(bytes)? {
         return None;
     }
@@ -208,16 +236,4 @@ pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::parse;
-
-    /// 印だけの入れ物は、どの長さでも読まない。
-    #[test]
-    fn a_truncated_container_is_refused() {
-        for len in 0..40 {
-            let mut bytes = b"DXBC".to_vec();
-            bytes.resize(len, 0);
-            assert_eq!(parse(&bytes), None);
-        }
-    }
-}
+mod tests;

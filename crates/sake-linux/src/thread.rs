@@ -3,6 +3,7 @@
 use std::ffi::CStr;
 
 use crate::errno::Errno;
+use crate::usage::Account;
 use crate::stack::Identity;
 
 /// スレッドの名前の長さ (終わりの 0 を含む。TASK_COMM_LEN)。
@@ -30,6 +31,8 @@ pub(crate) struct Thread {
     restartable: Option<Restartable>,
     /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
     cleared_at: u64,
+    /// 使った資源の帳簿。
+    pub(crate) account: Account,
 }
 
 /// `text` を名前の欄に収める。
@@ -70,7 +73,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
-        Thread { identity, name: field(last), restartable: None, cleared_at: 0 }
+        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default() }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -79,7 +82,7 @@ impl Thread {
     /// - 後: 使う人と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
     /// - 変える: self
     pub(crate) fn execute(&mut self, path: &CStr) {
-        *self = Thread { cleared_at: self.cleared_at, ..Thread::new(path, self.identity) };
+        *self = Thread { cleared_at: self.cleared_at, account: self.account, ..Thread::new(path, self.identity) };
     }
 
     /// 使う人。
@@ -91,11 +94,13 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 番号が `child` で親がこのプロセスで、0 を書く番地が `cleared_at` の、他は同じスレッド @test(processes_behave_like_linux)
-    pub(crate) const fn forked(&self, child: u32, cleared_at: u64) -> Thread {
+    pub(crate) fn forked(&self, child: u32, cleared_at: u64) -> Thread {
         let mut thread = *self;
         thread.cleared_at = cleared_at;
         thread.identity.parent = self.identity.process;
         thread.identity.process = child;
+        // (子の使った量は 0 から数える)
+        thread.account = Account::default();
         thread
     }
 

@@ -18,6 +18,7 @@ use sake::win::ctx::Ctx;
 use sake_raster::fixed3d::Format;
 use sake_raster::geom::Rect;
 use sake::win::state;
+use sake_d3d9_core::d3d8::pipeline::D24S8;
 
 /// D3DCLEAR_TARGET。
 const TARGET: u32 = 1;
@@ -25,8 +26,6 @@ const TARGET: u32 = 1;
 const ZBUFFER: u32 = 2;
 /// D3DCLEAR_STENCIL。
 const STENCIL: u32 = 4;
-/// D3DFMT_D24S8。
-pub(super) const D24S8: u32 = 75;
 
 /// 旗 `flags` を、形式 `depth` の深度の面 (無ければ `None`) で受けるか。
 ///

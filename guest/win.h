@@ -46,6 +46,8 @@ IMPORT BOOL WINAPI WriteFile(HANDLE file, const void *buffer, DWORD len, DWORD *
 IMPORT BOOL WINAPI ReadFile(HANDLE file, void *buffer, DWORD len, DWORD *read, LPVOID overlapped);
 IMPORT HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share, LPVOID security, DWORD disposition,
                                  DWORD flags, HANDLE template_file);
+IMPORT HANDLE WINAPI CreateFileW(const unsigned short *name, DWORD access, DWORD share, LPVOID security, DWORD disposition,
+                                 DWORD flags, HANDLE template_file);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
 IMPORT BOOL WINAPI CreateDirectoryA(LPCSTR name, LPVOID security);
 IMPORT BOOL WINAPI RemoveDirectoryA(LPCSTR name);

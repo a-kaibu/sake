@@ -78,6 +78,8 @@ sake::win::leaf::leaf!(Gdiplus, Gdiplus, over Desk, reads READS);
 static TABLES: &[&[sake::win::api::Api]] = &[
     &block::APIS,
     &brush::APIS,
+    &image::codecs::APIS,
+    &image::load::APIS,
     &text::ranges::APIS,
     &brush::line::APIS,
     &brush::path_gradient::APIS,

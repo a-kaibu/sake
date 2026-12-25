@@ -10,7 +10,6 @@ use sake::win::{Env, Pending, Reply, Windows, state};
 use sake::win::api::At;
 use sake_xaudio2_core::engine::Idle;
 use sake_xaudio2_core::pass::{Step, Tell};
-use sake_xaudio2_core::queue::Span;
 use sake_xaudio2_core::voice::VoiceId;
 
 use super::cases::Xaudio2Case;
@@ -93,7 +92,7 @@ fn step(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, service: Service) -> Result
     })?;
     match next {
         Step::Tell(tell) => call(ctx, tell, Then::Service).map(Some),
-        Step::Read { voice, span, align } => read(ctx, engine, voice, span, align),
+        Step::Read { voice, at, bytes } => read(ctx, engine, voice, Va::new(at.0), bytes),
         Step::Play(pieces) => {
             output::play(ctx, engine, pieces)?;
             Ok(None)
@@ -108,11 +107,10 @@ fn step(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, service: Service) -> Result
     }
 }
 
-/// 声 `voice` が使う標本の範囲を読んで、状態に渡す。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, VoiceId, Span, u32) -> Result<Option<Reply>, End>)]
-fn read(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, voice: VoiceId, span: Span, align: u32) -> Result<Option<Reply>, End> {
-    let at = Va::new(span.data.0.wrapping_add(span.first.0.wrapping_mul(align)));
-    let count = host_len(span.frames.0.saturating_mul(align));
+/// 声 `voice` が使う標本の `bytes` バイトを `at` から読んで、状態に渡す。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, VoiceId, Va, u32) -> Result<Option<Reply>, End>)]
+fn read(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, voice: VoiceId, at: Va, bytes: u32) -> Result<Option<Reply>, End> {
+    let count = host_len(bytes);
     let process = ctx.process();
     let read = sake::win::abi::read_vec(process, ctx.env(), at, count);
     let place = ctx.at();
@@ -120,7 +118,9 @@ fn read(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, voice: VoiceId, span: Span,
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Some(reply)),
     };
-    ctx.dll_mut().instance_mut(engine)?.engine.took(voice, &bytes);
+    if ctx.dll_mut().instance_mut(engine)?.engine.took(voice, &bytes).is_err() {
+        return Err(unsupported("IXAudio2SourceVoice の ADPCM の復号", Xaudio2Case::AdpcmPredictor));
+    }
     Ok(None)
 }
 

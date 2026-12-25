@@ -6,7 +6,7 @@ use sake::win::args::{ComObject, DataLength, Index, ValueType};
 use std::rc::Rc;
 
 use super::copy::texels;
-use super::image::{POOL_MANAGED, Shape, Spot};
+use super::image::{Extent, POOL_MANAGED, Shape, Spot};
 use super::state::{Key, set_value};
 use super::texture::{Form, Place, Texture};
 use super::update::refresh;
@@ -36,7 +36,11 @@ fn bound_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) ->
     let level = spot.image(ctx.dll(), api)?;
     let shape = level.shape;
     if shape.pool != POOL_MANAGED || !level.idle() {
-        return texels(ctx, api, spot, D3d9Case::DrawTexture);
+        let in_memory = level.memory().is_some();
+        let (shape, pixels) = texels(ctx, api, spot, D3d9Case::DrawTexture)?;
+        // ホストに置いた画素はもう 32 ビットの色。
+        let pixels = if in_memory { shape.unpacked(pixels)? } else { pixels };
+        return Ok((shape, pixels));
     }
     refresh(ctx, api, texture)?;
     Ok((shape, Rc::clone(&ctx.dll().texture(api, texture)?.shown)))

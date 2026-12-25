@@ -18,8 +18,20 @@
   0.91875 倍は約 4/2^24)。どの標本でそうなるかの規則は分かっていない。
 - 変換の後の標本にフィルタが掛かる。
 
+## Microsoft ADPCM の声 (guest/xaudioadpcm.golden・xaudioadplay.golden・xaudioadpcmcb.golden)
+
+- 作れるのは 1・2 チャンネル、wBitsPerSample 4、cbSize 32、ブロックの標本の数が 32・64・128・256・512 で nBlockAlign と合い、係数が標準の 7 組のもの。
+  nAvgBytesPerSec は見ない。バッファはブロックの区切りで、範囲の欄はブロックの標本の数の倍数。
+- 復号は `p = ((s1 c1 + s2 c2) >> 8) + n delta` を 16 ビットに収め、次の刻み幅は `max(16, (ADAPT[n] delta) >> 8)` (32 ビットで回る)。初めの刻み幅は
+  ブロックの頭の値そのまま。msacm32 の復号とは違う。
+- ブロックの頭の係数の番号が 7 以上でも読む。7 から 22 は DLL の中で係数の表の後ろに並ぶ値が係数になる。23 以上は DLL の版が後ろに
+  置くものしだいで、sake は止める (`Xaudio2Case::AdpcmPredictor`)。
+- 拍はブロックを丸ごと使う。要る数から前の残りを引いた数を、ブロックの数に切り上げて復号し、余りは次の拍に出す。SamplesPlayed は復号した数、
+  足りないバイトの数は足りないブロックの数 × nBlockAlign、OnBufferEnd は最後のブロックを復号した拍。
+- 標本の要る拍で待ち行列にバッファが無ければ、残りが足りる数でも何も出さずに残りを捨てる。
+
 ## 残りの作業
 
 - 周波数の変換を受ける声の、音を変えるフィルタ: sake は音が出る時点で止める (`Fault::FilteredSound`)。上の境目の規則が分かるまで、
   差の残る形では入れない。
-- エフェクト (XAPO・XAPOFX)、ADPCM の声、XAudio2 2.7。
+- エフェクト (XAPO・XAPOFX)、XAudio2 2.7。

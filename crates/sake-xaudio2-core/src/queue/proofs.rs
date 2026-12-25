@@ -69,7 +69,7 @@ fn xaudio2_takes_add_up_to_the_rest() {
             assert_eq!(after.region.loops, if buffer.region.loops == ENDLESS { ENDLESS } else { buffer.region.loops - 1 });
         }
         Event::BufferEnd(context) => assert!(context == buffer.context && buffer.rest() == 0 && after.is_none()),
-        Event::PassEnd => assert!(left == 0 && after.unwrap().at == buffer.at),
+        Event::PassEnd(_) => assert!(left == 0 && after.unwrap().at == buffer.at),
         Event::PassStart(_) | Event::StreamEnd | Event::Rest => unreachable!(),
     }
 }

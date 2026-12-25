@@ -6,11 +6,12 @@
 
 use sake_save::Save;
 
+use crate::adpcm::Unmeasured;
 use crate::engine::Engine;
 use crate::mix::{Fault, Piece};
 use crate::pace::Pace;
-use crate::queue::{Event, Span};
-use crate::units::{Context, Frames};
+use crate::queue::Event;
+use crate::units::{Context, SampleData};
 use crate::voice::{Listener, Send, Voice, VoiceId};
 
 /// 知らせ。
@@ -73,14 +74,14 @@ pub struct Tell {
 pub enum Step {
     /// 受け手の手続きを呼ぶ。
     Tell(Tell),
-    /// 標本の範囲を読んで、[`Engine::took`] に渡す。`align` は一標本のバイト数。
+    /// ゲストのバイトを読んで、[`Engine::took`] に渡す。
     Read {
         /// 読む声。
         voice: VoiceId,
-        /// 範囲。
-        span: Span,
-        /// 一標本のバイト数。
-        align: u32,
+        /// 読み始める番地。
+        at: SampleData,
+        /// 読むバイトの数。
+        bytes: u32,
     },
     /// この拍で使った標本を鳴らす。
     Play(Vec<Piece>),
@@ -227,14 +228,24 @@ impl Engine {
         let source = self.voices.get_mut(&voice).and_then(|found| found.source_mut());
         if let (Some(source), Some(out)) = (source, out) {
             let pace = Pace::new(source.format.rate(), source.ratio, out, quantum.frames(out), source.format.walk());
-            source.queue.begin(pace);
+            source.queue.begin(pace, source.format.grain());
         }
     }
 
     /// 声の番を一歩進める。
     fn turn(&mut self, voice: VoiceId) -> Turn {
         let source = self.voices.get_mut(&voice).and_then(|found| found.source_mut());
-        let (event, listener, align) = source.map_or((Event::Rest, None, 0), |source| (source.queue.advance(), source.listener, source.format.align()));
+        let (event, listener, format) = match source {
+            Some(source) => {
+                let event = source.queue.advance();
+                if let Event::PassEnd(served) = event {
+                    self.loud |= source.serve(served);
+                }
+                (event, source.listener, Some(source.format))
+            }
+            None => (Event::Rest, None, None),
+        };
+        let bytes = |frames| format.map_or(0, |format| format.bytes(frames));
         let notice = match event {
             Event::Rest => {
                 // 混ぜる声の番は、全てのソース声の後で終える ([`Engine::mix`])。
@@ -245,9 +256,12 @@ impl Engine {
                 }
                 return Turn::Over;
             }
-            Event::Take(span) => return Turn::Step(Step::Read { voice, span, align }),
-            Event::PassStart(Frames(missing)) => Notice::VoiceOpens(missing.saturating_mul(align)),
-            Event::PassEnd => Notice::VoiceCloses,
+            Event::Take(span) => {
+                let at = SampleData(span.data.0.wrapping_add(bytes(span.first)));
+                return Turn::Step(Step::Read { voice, at, bytes: bytes(span.frames) });
+            }
+            Event::PassStart(missing) => Notice::VoiceOpens(bytes(missing)),
+            Event::PassEnd(_) => Notice::VoiceCloses,
             Event::StreamEnd => Notice::StreamEnd,
             Event::BufferStart(context) => Notice::BufferStart(context),
             Event::BufferEnd(context) => Notice::BufferEnd(context),
@@ -257,10 +271,16 @@ impl Engine {
     }
 
     /// [`Step::Read`] で読んだバイトを、拍の終わりまで持つ。
-    pub fn took(&mut self, voice: VoiceId, bytes: &[u8]) {
-        let Some(source) = self.voices.get_mut(&voice).and_then(|found| found.source_mut()) else { return };
+    ///
+    /// # Errors
+    /// ADPCM のブロックの係数の番号が分からなければ [`Unmeasured`]。
+    pub fn took(&mut self, voice: VoiceId, bytes: &[u8]) -> Result<(), Unmeasured> {
+        let Some(source) = self.voices.get_mut(&voice).and_then(|found| found.source_mut()) else { return Ok(()) };
         let sample = source.format.sample();
-        self.loud |= !sample.silent(bytes);
-        source.taken.extend(sample.values(bytes));
+        let decoded = source.format.decoded(bytes)?;
+        let unpacked = decoded.as_deref().unwrap_or(bytes);
+        self.loud |= !sample.silent(unpacked);
+        source.taken.extend(sample.values(unpacked));
+        Ok(())
     }
 }

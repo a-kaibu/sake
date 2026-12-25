@@ -127,6 +127,23 @@ pub(crate) const fn stencil_byte(value: f64) -> u8 {
 }
 
 impl Change<'_> {
+    /// 画像 `image` の一行のバイト `bytes` の、テクスチャの色。`bit` と `count` は [`Change::paints`] と同じ。
+    ///
+    /// # 契約
+    /// - 後: 左からの `count` 個の色。番号は、単精度でずらしてから番号の表を引く @test(sake-gl texture::upload::tests::images_are_kept_as_their_format) @test(sake::guests gltexel::the_default_host_matches_windows)
+    #[must_use]
+    pub fn texels(&self, image: &Image, store: &Store, bytes: &[u8], bit: u8, count: u32) -> Vec<[f32; 4]> {
+        if let (Packing::Elements(element), PixelFormat::ColorIndex) = (image.packing, image.format) {
+            let number = |word| f64::from(narrow(self.shifted(f64::from(narrow(element.number(word))))));
+            return words(bytes, element, store.swap).into_iter().map(|word| self.maps.color(number(word))).collect();
+        }
+        let color = |paint| match paint {
+            Paint::Color(color) => Some(color),
+            Paint::Depth(_) | Paint::Stencil(_) => None,
+        };
+        self.paints(image, store, Kind::Rgba, bytes, bit, count).into_iter().filter_map(color).collect()
+    }
+
     /// 画像 `image` の一行の一部のバイト `bytes` の画素。`bit` は一画素が一ビットの画像の、初めの画素の位置、`count` は画素の数、
     /// `kind` は面の色の種類。
     ///

@@ -7,12 +7,14 @@ use crate::format::Format;
 use crate::maps::Maps;
 use crate::matrix::Matrix;
 use crate::names::{MatrixMode, Primitive};
+use crate::number::narrow;
 use crate::pixel::Store;
 use crate::shape::Batch;
 use crate::stack::Stack;
 use crate::shared::Shared;
 use crate::state::Groups;
 use crate::texture::{Held, Pair, Textures};
+use crate::transfer::Change;
 
 /// 物の座標の行列の積み場の深さ (GL_MAX_MODELVIEW_STACK_DEPTH)。
 pub const MODELVIEW_DEPTH: usize = 32;
@@ -82,6 +84,9 @@ pub struct Context {
     /// 文脈の持つテクスチャの状態。
     #[save(13, absent = Textures::START)]
     pub textures: Textures,
+    /// 前に確かめた画素の変え方が色を変えるときの、画像の持たない成分の値 ([`Context::settle_transfer`])。
+    #[save(14, absent = None)]
+    pub absent: Option<[f32; 4]>,
     /// 積んだ状態 (glPushAttrib)。
     #[save(10)]
     saved: Vec<Pushed>,
@@ -102,7 +107,7 @@ impl Context {
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。
@@ -113,6 +118,24 @@ impl Context {
     /// - 失敗: 何も変えない @test(only_the_first_error_is_kept)
     pub const fn outside(&self) -> Result<(), GlError> {
         if self.drawing.is_some() { Err(GlError::InvalidOperation) } else { Ok(()) }
+    }
+
+    /// 今の画素の変え方。
+    ///
+    /// # 契約
+    /// - 後: 今の変え方と表 @test(sake-gl texture::upload::tests::images_are_read_back)
+    #[must_use]
+    pub const fn change(&self) -> Change<'_> {
+        Change { transfer: &self.groups.transfer, maps: &self.maps }
+    }
+
+    /// 画素の変え方を確かめる。glGetTexImage は、確かめたときに色を変えるものだったかだけで、今の変え方を通すかを決める。
+    ///
+    /// # 契約
+    /// - 後: 色を変えるなら、無い色を 0、無いアルファを 1 として変えた値を覚える @test(sake-gl texture::upload::tests::images_are_read_back) @test(sake::guests gltexread::the_default_host_matches_windows)
+    pub fn settle_transfer(&mut self) {
+        let change = self.change();
+        self.absent = change.recolors().then(|| change.color([0.0, 0.0, 0.0, 1.0]).map(narrow));
     }
 
     /// 誤り `error` を記録する。

@@ -8,7 +8,7 @@ use crate::frame::{Frame, depth_value, indexed, read_plane};
 use crate::image::Element;
 use crate::maps::Maps;
 use crate::names::gl_enum;
-use crate::number::{narrow, truncated, word};
+use crate::number::{index, narrow, truncated, word};
 use crate::frame::read::Overlap;
 use crate::state::Groups;
 use crate::transfer::Change;
@@ -38,6 +38,36 @@ pub struct Copy {
     height: u32,
     /// 面。
     source: Source,
+}
+
+/// 色の面の画素 `place` の、状態 `groups` の画素の変え方 `change` で変えた色。
+///
+/// # 契約
+/// - 後: 面の三つの色と、`alpha` のアルファ @test(copies_read_before_they_write)
+fn shown_color(frame: &Frame, groups: &Groups, change: Change<'_>, place: usize, alpha: f64) -> [f32; 4] {
+    let unit = |value: u8, most: u8| f64::from(value) / f64::from(most);
+    let channels = frame.channels();
+    let raw = frame.pixels(read_plane(groups.read)).get(place).copied().unwrap_or(0);
+    let ([red, green, blue], [red_bits, green_bits, blue_bits]) = (channels.unpack(raw), channels.bits());
+    change.color([unit(red, largest(red_bits)), unit(green, largest(green_bits)), unit(blue, largest(blue_bits)), alpha]).map(narrow)
+}
+
+/// 面 `frame` の、左から `x`、下から `y` の画素からの `width` 個の、テクスチャの色 (glCopyTexImage)。
+///
+/// # 契約
+/// - 後: 画素の変え方を通した色。面のアルファは読まずに 1。番号の面は番号の表を引く。面の外の画素は 0 @test(windows_become_texels) @test(sake::guests gltexel::the_default_host_matches_windows)
+#[must_use]
+pub fn window_colors(frame: &Frame, groups: &Groups, maps: &Maps, (x, y): (i32, i32), width: u32) -> Vec<[f32; 4]> {
+    let change = Change { transfer: &groups.transfer, maps };
+    let (columns, rows) = (Overlap::new(x, width, frame.width), Overlap::new(y, 1, frame.height));
+    let mut colors = vec![[0.0; 4]; index(width)];
+    if rows.count != 0 {
+        let places = frame.row(rows.window, columns.window, columns.window.saturating_add(columns.count));
+        for (color, place) in colors.iter_mut().skip(index(columns.image)).zip(places) {
+            *color = if indexed(frame.format()) { change.color_of_index(f64::from(frame.index_at(read_plane(groups.read), place))) } else { shown_color(frame, groups, change, place, 1.0) };
+        }
+    }
+    colors
 }
 
 impl Copy {
@@ -122,9 +152,6 @@ impl Copy {
     /// 篩型で絞らない: 行と列は [`Overlap`] が窓の中にする
     fn taken(&self, frame: &Frame, groups: &Groups, maps: &Maps, row: u32, columns: Overlap) -> Vec<Paint> {
         let change = Change { transfer: &groups.transfer, maps };
-        let channels = frame.channels();
-        let pixels = frame.pixels(read_plane(groups.read));
-        let unit = |value: u8, most: u8| f64::from(value) / f64::from(most);
         frame.row(row, columns.window, columns.window.saturating_add(columns.count)).map(|place| match self.source {
             Source::Stencil => Paint::Stencil(stencil_byte(change.stencil(f64::from(frame.stencil_at(place))))),
             Source::Depth => {
@@ -134,13 +161,11 @@ impl Copy {
                 Paint::Depth(Element::Float.depth(value.to_le_bytes(), groups.transfer.depth))
             }
             Source::Color => {
-                if indexed(frame.format()) {
-                    return Paint::Color([narrow(change.index(f64::from(frame.index_at(read_plane(groups.read), place)))), 0.0, 0.0, 0.0]);
-                }
-                let raw = pixels.get(place).copied().unwrap_or(0);
-                let ([red, green, blue], [red_bits, green_bits, blue_bits]) = (channels.unpack(raw), channels.bits());
-                let alpha = frame.alpha_at(place).map_or(1.0, |alpha| unit(alpha, u8::MAX));
-                Paint::Color(change.color([unit(red, largest(red_bits)), unit(green, largest(green_bits)), unit(blue, largest(blue_bits)), alpha]).map(narrow))
+                Paint::Color(if indexed(frame.format()) {
+                    [narrow(change.index(f64::from(frame.index_at(read_plane(groups.read), place)))), 0.0, 0.0, 0.0]
+                } else {
+                    shown_color(frame, groups, change, place, frame.alpha_at(place).map_or(1.0, |alpha| f64::from(alpha) / f64::from(u8::MAX)))
+                })
             }
         }).collect()
     }
@@ -148,7 +173,7 @@ impl Copy {
 
 #[cfg(test)]
 mod tests {
-    use super::{Copy, Source};
+    use super::{Copy, Source, window_colors};
     use crate::error::GlError;
     use crate::format::Number;
     use crate::frame::{Frame, Plane};
@@ -188,5 +213,15 @@ mod tests {
         groups.current.raster.valid = false;
         Copy::new([1, 0, 1, 1], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default());
         assert_eq!(frame.line(Plane::Front, 0), [1, 2, 1, 2]);
+    }
+
+    #[test]
+    fn windows_become_texels() {
+        let format = Number::new(1).unwrap().format();
+        let (mut frame, groups) = (Frame::new(format, 2, 1), Groups::new(format, 2, 1));
+        frame.line_mut(Plane::Front, 0).copy_from_slice(&[0xff, 0]);
+        // 窓の外の列は 0。アルファの無い面のアルファは 1。
+        assert_eq!(window_colors(&frame, &groups, &Maps::default(), (-1, 0), 4), [[0.0; 4], [0.0, 0.0, 1.0, 1.0], [0.0, 0.0, 0.0, 1.0], [0.0; 4]]);
+        assert_eq!(window_colors(&frame, &groups, &Maps::default(), (0, 1), 2), [[0.0; 4]; 2]);
     }
 }

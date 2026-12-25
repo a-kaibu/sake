@@ -21,7 +21,6 @@ mod image;
 mod misc;
 mod needs;
 mod object;
-mod pipeline;
 mod process;
 #[cfg(kani)]
 mod proofs;

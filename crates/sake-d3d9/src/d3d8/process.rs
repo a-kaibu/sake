@@ -2,7 +2,6 @@
 
 use sake::win::args::{ComObject, DataLength, Flags};
 use super::draw::{read, stream};
-use super::pipeline::process;
 use super::state::Key;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -12,6 +11,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
+use sake_d3d9_core::d3d8::pipeline::process;
 use sake_raster::fixed3d::Layout;
 
 /// D3DPV_DONOTCOPYDATA。

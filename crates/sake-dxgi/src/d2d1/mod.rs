@@ -28,6 +28,7 @@ mod object;
 mod proofs;
 mod sink;
 mod state;
+mod straight;
 mod style;
 mod surface;
 mod target;
@@ -58,6 +59,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
     &device::APIS,
     &factory::APIS,
+    &straight::APIS,
 ];
 
 impl From<sake_vector::Refusal> for cases::D2d1Case {

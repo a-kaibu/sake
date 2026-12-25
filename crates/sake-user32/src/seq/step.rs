@@ -100,11 +100,20 @@ pub enum Step {
     #[save(20)]
     Succeed,
     /// 全画面の装置が様式を替えたウィンドウの枠を作り直す ([`crate::display::fullscreen::reframe_steps`])。
-    #[save(22)]
+    #[save(25)]
     Reframe(#[save(1)] Hwnd),
     /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
     #[save(21)]
     Error(#[save(1)] sake::win::error::WinError),
+    /// EndDeferWindowPos の一つのウィンドウを置く段 ([`crate::defer::arrange`])。
+    #[save(22)]
+    Deferred(#[save(1)] crate::defer::Deferred),
+    /// EndDeferWindowPos の一つのウィンドウの変更を、全てのウィンドウに尋ね終える列の終わりに回す。
+    #[save(23)]
+    Postpone(#[save(1)] crate::defer::Commit),
+    /// 回した変更を行い、WM_WINDOWPOSCHANGED の WINDOWPOS を決めて列の終わりに回す ([`crate::defer::commit`])。
+    #[save(24)]
+    Commit(#[save(1)] crate::defer::Commit),
 }
 
 impl Step {

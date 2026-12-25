@@ -7,7 +7,8 @@ use sake::win::Reply;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use crate::d2d1::cases::D2d1Case;
-use crate::d3d11::resource::{Resource, Shape, Usage};
+use crate::d3d11::resource::Resource;
+use sake_d3d11_core::resource::{Shape, Usage};
 use crate::d3d11::{create::back_buffer, store};
 use crate::d2d1::surface::SURFACE_REFS;
 use crate::dxgi::object::place;
@@ -129,9 +130,9 @@ pub(super) struct Surface {
 /// IDXGISurface のポインタ `surface` の資源。`source` は Direct2D の装置の元の Direct3D 11 の装置。
 ///
 /// # 契約
-/// - 拒む: 資源の IDXGISurface でないポインタ、鎖の裏の面、`source` でない装置の面、1 段 1 枚で標本 1 つの DEFAULT の
+/// - 拒む: 資源の IDXGISurface でないポインタ、`source` でない装置の面、1 段 1 枚で標本 1 つの DEFAULT の
 ///   CPU の触れない 2D のテクスチャでない資源は `End`
-/// - 後: 資源の番号と大きさと形式と結び付け @test(sake::guests d2dsurface::the_default_host_matches_windows)
+/// - 後: 資源の番号と大きさと形式と結び付け。鎖の裏の面も他の面と同じ @test(sake::guests d2dsurface::the_default_host_matches_windows) @test(sake::guests d2dchain::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
@@ -145,9 +146,6 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: C
         return Err(unsupported(api, D2d1Case::NotSurface));
     }
     let resource = dxgi.resource(api, surface.0)?.1;
-    if matches!(dxgi.object(dxgi.parent(id)?)?.kind, Kind::SwapChain(_)) {
-        return Err(unsupported(api, D2d1Case::ChainSurface));
-    }
     if source != Some(dxgi.device_of(id)?) {
         return Err(unsupported(api, D2d1Case::ForeignSurface));
     }
@@ -156,6 +154,25 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: C
     match resource.desc.as_slice() {
         [width, height, ..] if plain && kept => Ok(Surface { id, pixels: [*width, *height], format: resource.format, bind: resource.bind }),
         _ => Err(unsupported(api, D2d1Case::UnmeasuredSurface)),
+    }
+}
+
+/// IDXGISurface のポインタ `surface` を持つ Direct3D 11 の装置の番号。
+///
+/// # 契約
+/// - 拒む: dxgi のオブジェクトのポインタでなければ `End`。D3D11_CREATE_DEVICE_BGRA_SUPPORT の無い装置は `Ok(None)`
+/// - 後: 装置の番号 @test(sake::guests d2dstraight::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject) -> Result<Option<Id>, End>)]
+pub(super) fn surface_source(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: ComObject) -> Result<Option<Id>, End> {
+    let beside = ctx.beside();
+    let dxgi = beside.dll();
+    let device = dxgi.device_of(dxgi.id(api, surface.0)?)?;
+    match &dxgi.object(device)?.kind {
+        Kind::Device(held) => Ok(held.draws_bgra().then_some(device)),
+        Kind::Factory { .. } | Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Child(_) => Err(unsupported(api, D2d1Case::NotSurface)),
     }
 }
 

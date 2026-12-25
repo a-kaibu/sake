@@ -67,6 +67,7 @@ IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 
 /* msvcrt の中の錠の番号 (lock.c)。 */
 #define IOB_SCAN_LOCK 1
+#define TMPNAM_LOCK 3
 #define ENV_LOCK 7
 #define EXIT_LOCK1 8
 #define SETLOCALE_LOCK 12
@@ -111,6 +112,9 @@ void _amsg_exit(int number);
 #define ACTION_SEGV 3
 #define ACTION_COUNT 4
 
+/* tmpnam の名前 (`\s` とプロセスの番号と `.` と番号) と終わりの 0 が入る字の数。 */
+#define TEMP_NAME_ROOM 16
+
 /* スレッドごとのデータ (thread.c)。 */
 typedef struct {
     int error;
@@ -122,6 +126,9 @@ typedef struct {
     /* strerror と _wcserror が書く文の入れ物。どちらも初めて要るときに取る (msvcrt の _errmsg と _werrmsg)。 */
     char *message;
     WCHAR *wide_message;
+    /* tmpnam(NULL) と _wtmpnam(NULL) が返す名前の入れ物。 */
+    char temp_name[TEMP_NAME_ROOM];
+    WCHAR temp_units[TEMP_NAME_ROOM];
     /* SIGFPE・SIGILL・SIGSEGV の関数。 */
     Handler actions[ACTION_COUNT];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
@@ -159,6 +166,7 @@ void invalid_parameter(void);
 #define EMFILE 24
 #define ENOSPC 28
 #define EPIPE 32
+#define EDOM 33
 #define ERANGE 34
 #define ENOTEMPTY 41
 #define EILSEQ 42
@@ -198,7 +206,20 @@ int read_fd(int fd, void *buffer, unsigned int count);
 int write_fd(int fd, const void *buffer, unsigned int count);
 #define OPEN_STD_SWAP (-2)
 #define CLOSE_STD_SWAP (-2)
-int open_fd(const char *name, int flags);
+/* 開くファイルの名前。units があれば 16 ビットの文字の名前で、bytes は見ない。 */
+typedef struct {
+    const char *bytes;
+    const WCHAR *units;
+} FileName;
+
+/* 開いている間に他の口へ許すことの指定 (_fsopen の shflag)。 */
+#define SH_DENYRW 0x10
+#define SH_DENYWR 0x20
+#define SH_DENYRD 0x30
+#define SH_DENYNO 0x40
+#define SH_SECURE 0x80
+
+int open_fd(FileName name, int flags, int sharing);
 int close_fd(int fd);
 int commit_fd(int fd);
 int std_handle_changes(int fd);

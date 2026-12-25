@@ -74,8 +74,9 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
         Object::Null | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) | Object::Socket(_) => {}
         Object::Key(..) | Object::Desktop | Object::Station => return Err(state("確かめた後で消したハンドルがキーかデスクトップになった")),
         Object::Pipe(end) => {
+            let process = ctx.process();
             let (dll, _, env) = ctx.parts();
-            crate::win::kernel32::pipe::close(dll, env, end)?;
+            crate::win::kernel32::pipe::close(dll, process, env, end)?;
         }
         Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
         Object::File(key) => {
