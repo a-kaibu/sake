@@ -714,6 +714,7 @@ name = "sake-kernel32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-ordered",
  "sake-save",
 ]
 

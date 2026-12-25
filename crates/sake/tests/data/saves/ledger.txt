@@ -864,12 +864,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 bool,
   2 bool,
 };
-`sake::win::kernel32::park::Parked` = {
-  1 { 1 u32, 2 nonzero u32, 3 u64, },
-  2 bool,
-};
 `sake::win::kernel32::park::Parking` = {
-  1 list { 1 u32, 2 list `sake::win::kernel32::park::Parked`, },
+  1 list { 1 u32, 2 list `sake_kernel32_core::wait::line::Parked<kome::id::Id<kome::id::kind::Thread>>`, },
   2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
 };
 `sake::win::kernel32::pipe::Asked` = <
@@ -4906,6 +4902,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 {},
   20 {},
 >;
+`sake_kernel32_core::wait::line::Parked<kome::id::Id<kome::id::kind::Thread>>` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 bool,
+};
 `sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 { 1? u32, },
