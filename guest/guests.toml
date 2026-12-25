@@ -9741,6 +9741,21 @@ about = "DXGI の物に付けるゲストのオブジェクトのゲスト (`gue
 golden = true
 
 [[guest]]
+name = "dxgimore"
+about = "IDXGIFactory と IDXGIAdapter の残りの方法のゲスト (`guest/dxgimore.c`)。"
+golden = true
+
+[[guest]]
+name = "dxgiwork"
+about = "IDXGIDevice の面を作る方法と、資源の居場所・手放し・取り戻し・知らせのゲスト (`guest/dxgiwork.c`)。"
+golden = true
+
+[[guest]]
+name = "dxginotify"
+about = "画面の状態の知らせと、資源の手放しの組み合わせのゲスト (`guest/dxginotify.c`)。"
+golden = true
+
+[[guest]]
 name = "crtpath"
 about = "道を分ける関数 (msvcrt の _splitpath・_splitpath_s) のゲスト (`guest/crtpath.c`)。"
 golden = true
