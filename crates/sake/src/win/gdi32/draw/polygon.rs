@@ -14,7 +14,7 @@ use crate::win::gdi32::dash::Phase;
 
 /// 最初の頂点から閉じる辺まで、loop の辺の画素を順に並べたもの。
 fn loop_spots(verts: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
-    let closed: Vec<Spot> = verts.iter().chain(verts.first()).copied().map(whole).collect();
+    let closed: Vec<Spot> = verts.iter().chain(verts.first()).map(|&at| whole(at)).collect();
     path_spots(&closed)
 }
 

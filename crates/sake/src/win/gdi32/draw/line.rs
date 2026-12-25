@@ -45,7 +45,7 @@ pub(super) struct PenDraw {
 impl PenDraw {
     /// 1 画素の実線か。
     const fn thin_solid(&self) -> bool {
-        self.style & 0xF == 0 && self.width <= 1
+        matches!((self.style & 0xF, self.width), (0, 0 | 1))
     }
 }
 
@@ -293,7 +293,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
 
 /// 28.4 の点を順に結ぶ線の画素を、引く順に並べたもの。各線は終点を含まない。
 pub(super) fn path_spots(points: &[Spot]) -> Result<Vec<(i64, i64)>, End> {
-    let pixel = |(x, y): Spot| (x & 15 == 0 && y & 15 == 0).then_some((x >> 4, y >> 4));
+    let pixel = |at: Spot| Some((floor_div(at.0, 16), floor_div(at.1, 16))).filter(|&pixel| whole(pixel) == at);
     let mut spots = Vec::new();
     for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
         spots.extend(match (pixel(from), pixel(to)) {

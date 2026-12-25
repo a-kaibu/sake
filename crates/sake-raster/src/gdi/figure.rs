@@ -37,7 +37,7 @@ impl Segment {
 }
 
 /// 一続きの輪郭。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Figure {
     /// 始まりの点。
     pub start: Spot,
@@ -45,6 +45,13 @@ pub struct Figure {
     pub segments: Vec<Segment>,
     /// 終わりから始まりへ戻る線があるか。
     pub closed: bool,
+}
+
+/// 派生では書かない: 組の `clone` を Flux の検査器が扱えず、止まる。
+impl Clone for Figure {
+    fn clone(&self) -> Figure {
+        Figure { start: self.start, segments: self.segments.clone(), closed: self.closed }
+    }
 }
 
 /// 弧の図形の種類。
@@ -63,7 +70,7 @@ impl Figure {
     #[must_use]
     pub fn polyline(points: &[Spot], closed: bool) -> Option<Figure> {
         let (&start, rest) = points.split_first()?;
-        Some(Figure { start, segments: rest.iter().copied().map(Segment::Line).collect(), closed })
+        Some(Figure { start, segments: rest.iter().map(|&at| Segment::Line(at)).collect(), closed })
     }
 
     /// 最初の点から、3 点ごとのベジェを続ける輪郭 (PolyBezier)。3 に満たない端の点は使わない。点が無ければ `None`。
@@ -99,10 +106,12 @@ impl Figure {
         if corner.0 == 0 || corner.1 == 0 {
             return Figure::rectangle(area, turn);
         }
-        let [[start, c1, c2, end], rest @ ..] = arc::round_corners(Reach::Framed, [area.left, area.top, area.right, area.bottom], corner, turn);
-        let mut segments = vec![Segment::Curve([c1, c2, end])];
-        for [from, c1, c2, end] in rest {
-            segments.extend([Segment::Line(from), Segment::Curve([c1, c2, end])]);
+        let [first, second, third, fourth] = arc::round_corners(Reach::Framed, [area.left, area.top, area.right, area.bottom], corner, turn);
+        let (start, curve) = corner_curve(first);
+        let mut segments = vec![curve];
+        for corner in [second, third, fourth] {
+            let (from, curve) = corner_curve(corner);
+            segments.extend([Segment::Line(from), curve]);
         }
         Figure { start, segments, closed: true }
     }
@@ -174,9 +183,14 @@ impl Figure {
     }
 }
 
+/// ベジェの 4 点の、始まりの点と曲線。
+const fn corner_curve([from, c1, c2, end]: [Spot; 4]) -> (Spot, Segment) {
+    (from, Segment::Curve([c1, c2, end]))
+}
+
 /// 制御点 2 つと終点の組の並びの曲線。
 fn curves(points: &[Spot]) -> Vec<Segment> {
-    points.as_chunks::<3>().0.iter().copied().map(Segment::Curve).collect()
+    points.as_chunks::<3>().0.iter().map(|&spots| Segment::Curve(spots)).collect()
 }
 
 #[cfg(test)]
