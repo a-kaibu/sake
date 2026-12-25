@@ -45,7 +45,7 @@ macro_rules! subjects {
     };
 }
 
-subjects!(apcwait, asyncio, critsec, fileinfo, filelock, iocp, mutex, overlap, pipe, threadexit);
+subjects!(apcwait, asyncio, critsec, d3d12dev, d3d12given, d3d12root, d3dcompile, d3dfiles, d3dpreinc, d3dreflect, fileinfo, filelock, iocp, mutex, overlap, pipe, threadexit);
 
 #[test]
 fn headless() {
