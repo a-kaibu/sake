@@ -25,7 +25,7 @@ pub(super) struct Axis {
     along: [f32; 2],
     /// 標本の数の上限。
     taps: u8,
-    /// 短い軸の長さ (一番大きい段のテクセルの単位で、1 より短くない)。
+    /// 短い軸の長さの二乗 (一番大きい段のテクセルの単位で、1 より短くない)。
     pub(super) minor: f32,
 }
 
@@ -78,16 +78,18 @@ impl Footprint {
         };
         let limit = f32::from(taps);
         let mut ratio = longest / area;
-        let minor = if ratio > limit {
+        // 比を止めた短い軸の二乗は、長い軸の二乗を、止めた比の二乗で割る。
+        let (minor, square) = if ratio > limit {
             ratio = limit;
-            major / ratio
+            (major / limit, longest / (limit * limit))
         } else {
-            area / major
+            let minor = area / major;
+            (minor, minor * minor)
         };
         if minor < 1.0 {
             ratio = (ratio * minor).max(1.0);
         }
-        Axis { ratio: number(ratio), along: along.map(|part| number(part * inverse)), taps, minor: number(minor).max(1.0) }
+        Axis { ratio: number(ratio), along: along.map(|part| number(part * inverse)), taps, minor: number(square).max(1.0) }
     }
 }
 
