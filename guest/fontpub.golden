@@ -1,0 +1,28 @@
+missing.a=0x00000000 error=0x00000002
+missing.w=0x00000000 error=0x00000002
+missing.remove.a=0x00000000 error=0x00000002
+missing.remove.w=0x00000000 error=0x00000002
+null.a=0x00000000 error=0x000004d2
+null.remove.a=0x00000000 error=0x000004d2
+null.remove.w=0x00000000 error=0x000004d2
+empty.a=0x00000000 error=0x00000057
+empty.w=0x00000000 error=0x00000057
+empty.remove.a=0x00000000 error=0x00000057
+made.a=0x00000002 error=0x0000007a
+ face own
+made.again=0x00000002 error=0x00000002
+made.remove.w=0x00000001 error=0x00000002
+ face own
+made.remove.a=0x00000001 error=0x00000002
+made.remove.again=0x00000000 error=0x00000002
+second.w=0x00000002 error=0x00000002
+second.a=0x00000002 error=0x00000002
+second.remove.a=0x00000001 error=0x00000002
+second.remove.w=0x00000001 error=0x00000002
+private.add=0x00000002 error=0x00000002
+after.private=0x00000002 error=0x00000002
+after.private.remove=0x00000001 error=0x00000002
+after.private.remove.private=0x00000001 error=0x00000002
+zero.ex=0x00000002 error=0x00000002
+ face own
+zero.ex.remove=0x00000001 error=0x00000002

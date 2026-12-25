@@ -1,7 +1,7 @@
 //! パイプの中身の試験: 任意の呼び出しの並びで、バイトのパイプは流れの模型と同じ答えを返し、メッセージのパイプは区切りを保つ。
 
 use super::{Done, Link, Mode, Side, Stage, Ticket, Work};
-use crate::win::kernel32::overlapped::Status;
+use crate::status::Status;
 use proptest::prelude::*;
 
 /// 並べた呼び出し。

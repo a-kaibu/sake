@@ -21,7 +21,7 @@ use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::errno::Errno;
 use crate::machine::{Delivered, Machine, Restored, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
-use crate::signals::{AltStack, Caught, Cause};
+use crate::signals::{AltStack, Caught, Cause, Record};
 use crate::segments::{RECORD, Refused, Reloaded, Segments, UserDesc};
 
 /// システムコールの割り込みの番号 (`int 0x80`)。

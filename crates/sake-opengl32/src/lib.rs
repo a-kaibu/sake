@@ -5,6 +5,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod answers;
 mod borrowed;
 pub mod cases;
 mod commands;
@@ -18,7 +19,6 @@ mod images;
 mod maps;
 mod paint;
 mod query;
-mod seen;
 mod shapes;
 mod teximages;
 mod texnames;
@@ -41,13 +41,9 @@ use sake::guest::Va;
 use sake::win::ctx::DllState as _;
 use sake::win::leaf::{Hooks, Loans};
 use sake::win::state;
-use sake::win::error::WinError;
 
 use self::contexts::{Current, FIRST_CONTEXT, Held, Hglrc};
-use self::formats::Target;
-
-/// 形式を選んでいないか、形式が違う (ERROR_INVALID_PIXEL_FORMAT)。
-pub(crate) const INVALID_PIXEL_FORMAT: WinError = WinError::code::<2000>();
+use self::answers::Target;
 
 /// opengl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。opengl32 を読み込んでから放すまでの間だけ続く。
 #[derive(Debug, Save)]

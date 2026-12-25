@@ -95,8 +95,34 @@ pub(super) struct Object {
 pub(super) struct Semantic {
     /// 名前。番号も付いたまま。
     pub(super) name: Vec<u8>,
+    /// 番号を除いた名前。
+    pub(super) stem: Vec<u8>,
+    /// 名前の終わりの番号。無ければ 0。
+    pub(super) number: u32,
     /// `:` から名前の終わりまでの位置。
     pub(super) place: Place,
+}
+
+impl Semantic {
+    /// 位置 `place` に書かれた名前 `name` を、名前と番号に分ける。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が 32 ビットに収まらなければ `None`
+    /// - 後: 終わりの数字が番号で、数字が無ければ 0 @test(sake::guests d3dcompile::the_default_host_matches_windows) @test(sake-hlsl::numbers a_number_beyond_32_bits_is_refused)
+    ///
+    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
+    #[flux_rs::spec(fn(Vec<u8>, Place) -> Option<Self>)]
+    pub(super) fn read(name: Vec<u8>, place: Place) -> Option<Self> {
+        let mut stem = name.as_slice();
+        while let Some((last, rest)) = stem.split_last()
+            && last.is_ascii_digit()
+        {
+            stem = rest;
+        }
+        let written = name.get(stem.len()..)?;
+        let number = if written.is_empty() { 0 } else { core::str::from_utf8(written).ok()?.parse().ok()? };
+        Some(Self { stem: stem.to_vec(), number, name, place })
+    }
 }
 
 /// 構造体の要素。
