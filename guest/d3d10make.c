@@ -54,6 +54,7 @@ static void plain(const char *name, void *adapter, DWORD type, void *software, D
     put_value("made", made != NULL && made != (void *)0x11);
     put_value("null", made == NULL);
     if (answer == 0 && made != NULL) {
+        put_value("featurelevel", SLOT(LEVEL_OF, made, 100)(made));
         looked(made);
         put_value("release", SLOT(COUNT, made, RELEASE)(made));
     }
@@ -62,11 +63,15 @@ static void plain(const char *name, void *adapter, DWORD type, void *software, D
 
 static void later(const char *name, DWORD type, DWORD flags, DWORD level, DWORD sdk) {
     void *made = (void *)0x11;
-    DWORD answer = D3D10CreateDevice1(NULL, type, NULL, flags, level, sdk, &made);
+    DWORD answer, error;
+    SetLastError(1234u);
+    answer = D3D10CreateDevice1(NULL, type, NULL, flags, level, sdk, &made);
+    error = GetLastError();
     put("make1.");
     put(name);
     put_value("level", level);
     put_value("hr", answer);
+    put_value("error", error);
     put_value("made", made != NULL && made != (void *)0x11);
     put_value("null", made == NULL);
     if (answer == 0 && made != NULL) {
@@ -112,8 +117,11 @@ void entry(void) {
     plain("debug", NULL, 5, NULL, 2, 29);
     plain("strange", NULL, 5, NULL, 0x40000000, 29);
     {
-        DWORD answer = D3D10CreateDevice(NULL, 5, NULL, 0, 29, NULL);
-        put("make.noout");
+        DWORD answer;
+        SetLastError(1234u);
+        answer = D3D10CreateDevice(NULL, 5, NULL, 0, 29, NULL);
+        put_value("error", GetLastError());
+        put(" make.noout");
         put_value("hr", answer);
         done();
     }
@@ -124,8 +132,11 @@ void entry(void) {
     later("sdk0", 5, 0, 0xa000, 0);
     later("hardware", 0, 0, 0xa100, 32);
     {
-        DWORD answer = D3D10CreateDevice1(NULL, 5, NULL, 0, 0xa100, 32, NULL);
-        put("make1.noout");
+        DWORD answer;
+        SetLastError(1234u);
+        answer = D3D10CreateDevice1(NULL, 5, NULL, 0, 0xa100, 32, NULL);
+        put_value("error", GetLastError());
+        put(" make1.noout");
         put_value("hr", answer);
         done();
     }
