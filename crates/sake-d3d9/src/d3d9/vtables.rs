@@ -15,7 +15,8 @@ use super::cube::{add_dirty_cube_rect, get_cube_map_surface, lock_cube, unlock_c
 use super::volume::{add_dirty_box, create_volume_texture, get_volume_container, get_volume_desc, get_volume_level, lock_texture_box, lock_volume, unlock_texture_box, unlock_volume};
 use super::declaration::{create_vertex_declaration, get_declaration, get_fvf, get_vertex_declaration, set_fvf, set_vertex_declaration};
 use super::depth::{create_depth_stencil_surface, get_depth_stencil_surface, set_depth_stencil_surface};
-use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor, test_cooperative_level};
+use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, set_dialog_box_mode, show_cursor};
+use super::reset::{reset, test_cooperative_level};
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_n_patch_mode, get_palette_entries, get_scissor_rect, get_software_vertex_processing, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_n_patch_mode, set_palette_entries, set_scissor_rect, set_software_vertex_processing, set_transform, set_viewport};
@@ -34,8 +35,20 @@ use super::surface::{create_offscreen_plain_surface, get_desc, get_render_target
 use super::texture::{create_cube_texture, create_texture, get_level_count, get_level_desc, get_surface_level, lock_texture, texture_type, unlock_texture};
 use super::update::{add_dirty_rect, update_texture};
 use super::validator::{begin, end, instruction};
-use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
+
+/// 表の一行。失われた装置の物の方法は、処理の前に [`super::reset::gate`] が答える。
+macro_rules! api {
+    (D3d9, $name:literal, $handler:expr) => {
+        sake::win::api::Api {
+            call: sake::win::api::Handler(|loans, win, env, call| match super::reset::gate(loans, win.core.process, $name, call.args)? {
+                Some(answer) => Ok(sake::win::Reply::Return(answer)),
+                None => sake::win::ctx::dispatch($handler, loans, (win, env), call),
+            }),
+            ..sake::win::api::api!(D3d9, $name, $handler)
+        }
+    };
+}
 
 /// IDirect3D9。
 pub static IDIRECT3D9: Interface = Interface {
@@ -83,7 +96,7 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateAdditionalSwapChain", create_additional_swap_chain)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetSwapChain", get_swap_chain)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetNumberOfSwapChains", get_number_of_swap_chains)),
-        Slot::Missing("IDirect3DDevice9::Reset"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::Reset", reset)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::Present", present)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetBackBuffer", get_back_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetRasterStatus", get_raster_status)),

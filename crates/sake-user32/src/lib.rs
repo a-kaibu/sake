@@ -75,6 +75,7 @@ pub(crate) mod accel;
 pub(crate) mod hit;
 pub(crate) mod menu;
 pub mod scroll;
+mod shift;
 pub(crate) mod spi;
 pub mod monitors;
 pub(crate) mod station;
@@ -156,7 +157,7 @@ pub use sake::win::encoding::Encoding;
 
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
 
@@ -754,7 +755,6 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &sent::APIS,
     &msgwait::APIS,
     &api::APIS,
-    &display::fullscreen::APIS,
     &atoms::APIS,
     &caret::APIS,
     &bytemap::APIS,
@@ -807,6 +807,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &props::APIS,
     &rects::APIS,
     &scroll::APIS,
+    &shift::APIS,
     &resource::APIS,
     &bitmap::APIS,
     &spi::APIS,

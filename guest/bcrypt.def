@@ -1,0 +1,5 @@
+LIBRARY bcrypt.dll
+EXPORTS
+BCryptCloseAlgorithmProvider@8
+BCryptGenRandom@16
+BCryptOpenAlgorithmProvider@16

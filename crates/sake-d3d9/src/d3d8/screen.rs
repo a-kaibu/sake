@@ -194,7 +194,7 @@ pub(super) const fn home(full: Full) -> [u32; 2] {
 
 /// user32 の入口 `name` を引数 `args` で呼び、戻ったら `next` を続ける。
 fn call(ctx: &mut Ctx<'_, '_, D3d8>, name: &'static str, args: Vec<u32>, next: &Next) -> Result<Reply, End> {
-    let target = ctx.function_address(Dll::User32, name)?;
+    let target = ctx.entry_address(Dll::User32, name)?;
     Ok(leaf::call(ctx, target, args.into_iter().map(Arg::Value).collect(), next))
 }
 

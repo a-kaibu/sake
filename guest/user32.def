@@ -64,6 +64,8 @@ DestroyIcon@4
 DestroyMenu@4
 DestroyWindow@4
 DialogBoxParamA@20
+DialogBoxIndirectParamA@20
+CreateDialogParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DispatchMessageW@4
@@ -192,6 +194,7 @@ GetWindowPlacement@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
+GetWindowTextLengthW@4
 GetWindowTextW@12
 GetWindowThreadProcessId@8
 GetWindowWord@8
@@ -292,6 +295,8 @@ RemovePropA@8
 RemovePropW@8
 ReplyMessage@4
 ScreenToClient@8
+ScrollWindow@20
+ScrollWindowEx@32
 SendDlgItemMessageA@20
 SendInput@12
 SendMessageA@16
@@ -352,6 +357,7 @@ TranslateAcceleratorW@12
 TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
+UnregisterClassW@8
 UnregisterDeviceNotification@4
 UnregisterTouchWindow@4
 UpdateWindow@4

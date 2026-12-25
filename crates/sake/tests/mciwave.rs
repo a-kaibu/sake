@@ -49,7 +49,7 @@ mod mciwave {
     fn a_whole_play_reaches_the_host() {
         let mut host = FakeHost::new(Behavior::default());
         host.run(MCIWAVE, Options { code_page: CodePage::Western, ..Options::default() });
-        let mut open = std::collections::BTreeSet::new();
+        let mut open = sake_ordered::BTreeSet::new();
         let mut plays: Vec<(SoundStream, usize)> = Vec::new();
         for sound in host.sounds() {
             match sound {

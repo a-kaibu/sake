@@ -407,6 +407,17 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 
 - 論理の矩形の枠の、x + y が奇数の画素に、背景の色との排他的論理和をとる。文字の色が黒の DC で測った。答えは TRUE で、最後のエラーは変えない。
 
+## 標準のフォントの論理フォント (guest/stock.golden は CI の windows-2025、stock.ja-golden は日本語版の 808)
+
+値は LOGFONTA の高さ・幅・太さ・文字集合・ピッチと族・名前。ペン・ブラシ・パレット・ビットマップは二つの版で同じ。
+
+| 番号 | 英語版 (1252) | 日本語版 (932) |
+| --- | --- | --- |
+| OEM_FIXED_FONT | 12・8・400・255・0x31・Terminal | 18・8・400・128・0x01・Terminal |
+| SYSTEM_FONT・DEVICE_DEFAULT_FONT | 16・7・700・0・0x22・System | 18・8・400・128・0x02・System |
+| SYSTEM_FIXED_FONT | 15・8・400・0・0x31・Fixedsys | 18・8・400・128・0x01・FixedSys |
+| DEFAULT_GUI_FONT | -11・0・400・0・0x00・MS Shell Dlg | -12・0・400・128・0x00・MS UI Gothic |
+
 ## 点の文字の標準のフォント (guest/stockfont.golden は CI の windows-2025、stockfont.ja-golden と gditext.ja-golden は日本語版の 808、2026-12-23、16 ビットの SkiFree)
 
 - OEM_FIXED_FONT・SYSTEM_FONT・SYSTEM_FIXED_FONT の寸法・幅・画素は、英語版では vgaoem.fon・vgasys.fon・vgafix.fon、日本語版では vga932.fon・jvgasys.fon・jvgafix.fon の FNT (版 0x300) の値と同じ。

@@ -163,7 +163,8 @@ jobs:
       fail-fast: false
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.test-shares) }}
-    timeout-minutes: 30
+    # 全件の一組は、作るのに 15 分、走らせるのに 13 分かかる (run 51851418221 の組は 30 分で打ち切られた)。
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read
@@ -447,6 +448,8 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      # 全ての証明は 19 組になる。一度に走らせると枠 20 の大半を埋め、PR の run が待たされた (run 51851418221)。
+      max-parallel: 6
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.kani-shares) }}
     timeout-minutes: 30

@@ -4,7 +4,7 @@
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use alloc::string::String;
 use core::cell::RefCell;
 use core::fmt;

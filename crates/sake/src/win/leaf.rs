@@ -707,7 +707,7 @@ macro_rules! by_name {
 
             fn load(mut input: sake_save::Input<'_>) -> Result<$states, sake_save::LoadError> {
                 let mut states = $states::default();
-                let mut read = std::collections::BTreeSet::new();
+                let mut read = sake_ordered::BTreeSet::new();
                 while let Some(name) = input.take()? {
                     let dll = <$crate::win::api::Dll as sake_save::Save>::load(name)?;
                     let state = input.take()?.ok_or(sake_save::LoadError::Malformed)?;

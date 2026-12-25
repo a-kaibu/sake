@@ -11,13 +11,14 @@
 
 use sake_save::Save;
 use crate::win::args::Reserved;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
 
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, api};
 use crate::win::{Env, Reply};
 use crate::win::callback::{Arg, Then};
 use crate::win::cases::Ole32Case;
@@ -29,6 +30,12 @@ use super::object::{Method, call};
 
 #[cfg(kani)]
 mod proofs;
+
+/// ole32 の輸出するエラーの情報の関数 (oleaut32 の二つと同じ)。
+pub static APIS: [Api; 2] = [
+    api!(Ole32, "GetErrorInfo", get_error_info),
+    api!(Ole32, "SetErrorInfo", set_error_info),
+];
 
 /// S_OK。
 const S_OK: u32 = 0;

@@ -203,7 +203,7 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
         Side::Dc(dc) => draw_target(ctx, api, dc),
     };
     let mut target = surface(ctx, onto)?;
-    (target.dc.attributes.text, target.dc.attributes.background) = (ColorRef(0), ColorRef(0x00FF_FFFF));
+    (target.dc.attributes.text, target.dc.attributes.background) = (ColorRef::new(0), ColorRef::new(0x00FF_FFFF));
     let source = surface(ctx, source)?;
     let on = |dc: &DcState, x: i32, y: i32| area(api, dc, x.cast_unsigned(), y.cast_unsigned(), width.cast_unsigned(), height.cast_unsigned());
     let area = on(&target.dc, x, y)?;

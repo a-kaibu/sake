@@ -5,7 +5,7 @@
 //! 形の合わない `_` の区切りでも受ける。Windows 実機の約二万の名前で確かめた (guest/dwlocale.golden)。
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 /// NLS の名前の長さの上限 (LOCALE_NAME_MAX_LENGTH から終わりの 0 を除いた数)。
 const LONGEST: usize = 84;

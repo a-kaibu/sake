@@ -1,6 +1,6 @@
 //! x64 の DLL の export の名前 (guest/x64exports.golden と、後から測った guest/x64exportsrt.golden) が、x64 から呼べる関数の表の名前を持ち、32 ビットの版と違う名前を分けることを確かめる。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use sake_testkit::{X64EXPORTSRT_GOLDEN, X64EXPORTS_GOLDEN};
 
@@ -26,8 +26,8 @@ fn every_wide_function_is_exported_by_the_x64_dlls() {
     for line in include_str!("../src/win/win64/apis.tsv").lines() {
         let mut columns = line.split('\t');
         let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
-        assert!(module == "sake" || dlls[module].contains(name), "x64 の {module}.dll は {name} を export しない");
+        assert!(module == "sake" || dlls.get(module).is_some_and(|names| names.contains(name)), "x64 の {module}.dll は {name} を export しない");
     }
-    let kernel32 = &dlls["kernel32"];
+    let kernel32 = dlls.get("kernel32").expect("kernel32 の export が無い");
     assert!(kernel32.contains("RtlVirtualUnwind") && !kernel32.contains("InterlockedIncrement"));
 }

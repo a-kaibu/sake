@@ -15,7 +15,7 @@ pub mod suggest;
 pub mod tags;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::win::ctx::{Ctx, DllState as _};

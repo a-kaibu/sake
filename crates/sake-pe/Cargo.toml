@@ -8,6 +8,7 @@ repository.workspace = true
 description = "PE (exe・DLL の形式) の解析。バイト列だけを見る"
 
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-mem.workspace = true

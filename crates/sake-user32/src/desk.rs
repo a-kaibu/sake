@@ -1,7 +1,7 @@
 //! 画面と入力の状態の全て: user32 の状態と、その下の gdi32 の状態。土台は [`Gui`] としてだけ知る。
 
 use core::any::Any;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ProcessId, ThreadId};
 use sake_font::sysface::FontFile;

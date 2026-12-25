@@ -1,6 +1,7 @@
-//! ダイアログ (user32 の DialogBoxParamA・EndDialog・DefDlgProcA・ダイアログの項目の関数) と、そのテンプレートの解釈 ([`template`])。
+//! ダイアログ (user32 の DialogBoxParamA・DialogBoxIndirectParamA・EndDialog・DefDlgProcA・ダイアログの項目の関数) と、そのテンプレートの解釈 ([`template`])。
 //!
-//! Windows 実機 (guest/dialog.golden) で測った DialogBoxParamA の順:
+//! Windows 実機 (guest/dialog.golden) で測った DialogBoxParamA の順 (DialogBoxIndirectParamA は資源を引かずにメモリのテンプレートを読む
+//! ほかは同じ。guest/dlgindirect.golden):
 //! 1. 資源の RT_DIALOG を引く (無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1)。
 //! 2. ダイアログ (クラス #32770、手続き DefDlgProcA) を隠したまま作る。様式は WS_VISIBLE を外して WS_CLIPSIBLINGS と DS_3DLOOK を
 //!    足し、拡張の様式は WS_EX_DLGMODALFRAME (DS_MODALFRAME)・WS_EX_WINDOWEDGE・WS_EX_CONTROLPARENT。クライアントの大きさは
@@ -28,7 +29,7 @@ pub(crate) use self::defdlg::def_dlg_returned;
 pub(super) mod items;
 pub(crate) mod modal;
 mod end;
-mod show;
+pub(crate) mod show;
 pub(crate) use self::show::painted;
 mod units;
 pub use self::units::{centered, to_pixels};
@@ -64,8 +65,10 @@ use self::template::{Name, Template};
 use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 5] = [
     row!(User32, "DialogBoxParamA", dialog_box_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxIndirectParamA", dialog_box_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogParamA", create_dialog_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", end_dialog, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
 ];
@@ -130,6 +133,22 @@ pub struct Modal {
     /// 開くときに止めた持ち主 (EndDialog が動かす)。
     #[save(7)]
     pub owner: Option<Hwnd>,
+    /// 開き方。
+    #[save(8, absent = Mode::Modal)]
+    pub mode: Mode,
+}
+
+/// ダイアログの開き方。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
+pub enum Mode {
+    /// DialogBoxParamA・DialogBoxIndirectParamA: EndDialog まで戻らない。
+    #[default]
+    #[save(1)]
+    Modal,
+    /// CreateDialogParamA: WM_INITDIALOG の後でウィンドウを返す。
+    #[save(2)]
+    Modeless,
 }
 
 impl Modal {
@@ -339,22 +358,96 @@ pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
-    let (module, key) = match super::rescursor::resource_key(ctx, API, (instance, name))? {
-        Ok(found) => found,
+    let bytes = match template_resource(ctx, API, instance, name, u32::MAX)? {
+        Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
+    };
+    open(ctx, API, Mode::Modal, &bytes, (instance, owner, dlgproc, param))
+}
+
+/// # 契約
+/// - 拒む: ダイアログの資源の無いモジュール、壊れたテンプレート、[`dialog_box_param_a`] のテンプレートと持ち主の拒むもの
+/// - 後: 無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で NULL。他は [`dialog_box_param_a`] と同じにダイアログを作り、WM_INITDIALOG の後でウィンドウを返す (持ち主は止めない。[`step`]) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
+    const API: &str = "CreateDialogParamA";
+    let bytes = match template_resource(ctx, API, instance, name, 0)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    open(ctx, API, Mode::Modeless, &bytes, (instance, owner, dlgproc, param))
+}
+
+/// # 契約
+/// - 拒む: 壊れたか読めないテンプレート、[`dialog_box_param_a`] のテンプレートの拒むもの
+/// - 後: ゲストのメモリのテンプレートを読める所まで読み、[`dialog_box_param_a`] の資源のテンプレートと同じに開く。モジュールは引かない (NULL のままの GWL_HINSTANCE になる) @test(sake::guests dlgindirect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
+    let bytes = super::menu::resource::readable(ctx, template.get())?;
+    open(ctx, "DialogBoxIndirectParamA", Mode::Modal, &bytes, (instance, owner, dlgproc, param))
+}
+
+/// ダイアログを作る関数の、テンプレートの他の引数 (インスタンス・持ち主・手続き・引数)。
+type Given = (Hinstance, Hwnd, Va, Param);
+
+/// テンプレートのバイトからダイアログを開く。
+///
+/// # 契約
+/// - 拒む: 壊れたテンプレート、測っていない持ち主、[`create`] の拒むもの
+/// - 後: モーダルは持ち主があれば止めてから、ダイアログを作る。モードレスは止めずに作る @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgindirect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — フォントを作った後で止まる
+///
+/// 篩型で絞らない: 番地と引数はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Mode, &[u8], Given) -> Result<Reply, End>)]
+fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: Mode, bytes: &[u8], (instance, owner, dlgproc, param): Given) -> Result<Reply, End> {
+    let template = template::parse(bytes).map_err(|_| unsupported(api, User32Case::MalformedDialogTemplate))?;
+    let owner = owner::owner_of(ctx, owner.0)?;
+    if mode == Mode::Modeless && owner.is_some() {
+        return Err(unsupported(api, User32Case::DialogOwner));
+    }
+    if mode == Mode::Modeless && template.style & WS_VISIBLE != 0 {
+        return Err(unsupported(api, User32Case::ModelessVisible));
+    }
+    let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0, mode };
+    match mode {
+        Mode::Modal => owner::disable_then_create(ctx, opening),
+        Mode::Modeless => create(ctx, &opening),
+    }
+}
+
+/// モジュール `instance` のダイアログの資源 `name` のバイト。無い名前は ERROR_RESOURCE_NAME_NOT_FOUND の答え `missing`。
+///
+/// # 契約
+/// - 拒む: ダイアログの資源の無いモジュール、[`super::rescursor::table_bytes`] の拒むもの
+/// - 後: 在ればそのバイト、無い名前は `missing` を返す答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むところで止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hinstance, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstance, name: Va, missing: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let (module, key) = match super::rescursor::resource_key(ctx, api, (instance, name))? {
+        Ok(found) => found,
+        Err(reply) => return Ok(Err(reply)),
     };
     match ctx.core().resources_of(module) {
         Ok(Some(resources)) if resources.has_kind(&Key::Id(RT_DIALOG)) => {}
-        Ok(Some(_) | None) | Err(_) => return Err(unsupported(API, User32Case::ModuleWithoutDialogs)),
+        Ok(Some(_) | None) | Err(_) => return Err(unsupported(api, User32Case::ModuleWithoutDialogs)),
     }
     let (_, core, env) = ctx.parts();
-    let Some((_, bytes)) = super::rescursor::table_bytes(core, env, API, module, RT_DIALOG, &key)? else {
-        return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, u32::MAX);
-    };
-    let template = template::parse(&bytes).map_err(|_| unsupported(API, User32Case::MalformedDialogTemplate))?;
-    let owner = owner::owner_of(ctx, owner.0)?;
-    let opening = Opening { instance: instance.0, template, owner, dlgproc: dlgproc.get(), param: param.0 };
-    owner::disable_then_create(ctx, opening)
+    match super::rescursor::table_bytes(core, env, api, module, RT_DIALOG, &key)? {
+        Some((_, bytes)) => Ok(Ok(bytes)),
+        None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, missing).map(Err),
+    }
 }
 
 /// 様式 `style`・既定の ANSI コードページ `code_page` のダイアログの、テンプレートの書体の名前 `face` で作るフォントの名前。
@@ -398,8 +491,8 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 /// 篩型で絞らない: 番地と引数はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
-    let Opening { instance, template, owner, dlgproc, param } = opening;
-    let (instance, owner, dlgproc, param) = (*instance, *owner, *dlgproc, *param);
+    let Opening { instance, template, owner, dlgproc, param, mode } = opening;
+    let (instance, owner, dlgproc, param, mode) = (*instance, *owner, *dlgproc, *param, *mode);
     const API: &str = "DialogBoxParamA";
     let style = template.style;
     if template.menu.is_some() || template.class.is_some() {
@@ -446,7 +539,11 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
     let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
     let ex_style = frame_ex | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
-    let modal = Modal { font: handle.0, units, def_id: 0, focus: None, ended: None, param, owner };
+    let disabled = match mode {
+        Mode::Modal => owner,
+        Mode::Modeless => None,
+    };
+    let modal = Modal { font: handle.0, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode };
     let shape = Shape {
         class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map_or(Family::Top, |owner| Family::Owned { owner }), role: Role::Dialog(modal),
@@ -560,7 +657,9 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             control::send_dialog(ctx, own, WM_INITDIALOG, first.0, param, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
         }
         DialogStep::Init => {
-            if result != 0 {
+            let mode = modal(ctx.dll(), hwnd).map_or(Mode::Modal, |modal| modal.mode);
+            // モードレスのダイアログのフォーカスは活性にしてすぐ移すので、覚えない (覚えの無いダイアログは活性になってもフォーカスを当てない)。
+            if result != 0 && mode == Mode::Modal {
                 let focus = first_tab_stop(ctx.dll(), hwnd);
                 modal_mut(ctx.dll_mut(), hwnd)?.focus = focus;
             }
@@ -570,7 +669,13 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, st
             if ctx.dll_mut().local.metrics.first_dialog(rich) {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
-            if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {
+            let state_now = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
+            if state_now.mode == Mode::Modeless {
+                let asked = result != 0 && state_now.ended.is_none();
+                ctx.dll_mut().dialogs.remove(&hwnd);
+                return show::modeless(ctx, thread, hwnd, asked);
+            }
+            if state_now.ended.is_none() {
                 return show::start(ctx, thread, hwnd);
             }
             let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;

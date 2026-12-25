@@ -261,20 +261,18 @@ impl Primitive {
     }
 }
 
-/// 頂点の数 `count` を `kind` の並びで三角形に分けた、頂点の番号。
+/// 頂点の番号の並び `order` を `kind` の並びで三角形に分けた、頂点の番号。
 ///
 /// # 契約
-/// - 後: 頂点の足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
+/// - 後: 並びの足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 数はどの値でも (足りなければ空)
-fn triangles(kind: Primitive, count: usize) -> Vec<[usize; 3]> {
+/// 篩型で絞らない: 番号はどの値でも (足りなければ空)
+fn triangles(kind: Primitive, order: &[usize]) -> Vec<[usize; 3]> {
     let mut made = Vec::new();
-    for index in 0..count {
-        let chosen @ [_, _, last] = kind.numbers(index);
-        if last >= count {
-            break;
-        }
-        made.push(chosen);
+    for index in 0..order.len() {
+        let [a, b, c] = kind.numbers(index);
+        let (Some(a), Some(b), Some(c)) = (order.get(a), order.get(b), order.get(c)) else { break };
+        made.push([*a, *b, *c]);
     }
     made
 }
@@ -330,8 +328,22 @@ impl Plan {
         if pipeline.floor.is_some() && counted {
             return Err(Refusal::CountedAlphaTest);
         }
-        let triangles = triangles(kind, corners.len());
-        Ok(Plan { pipeline, corners, triangles, clip: viewport.drawn(target) })
+        let order: Vec<usize> = (0..corners.len()).collect();
+        Ok(Plan { pipeline, corners, triangles: triangles(kind, &order), clip: viewport.drawn(target) })
+    }
+
+    /// 同じ頂点を分け持つ描画: 並びの順の `index` 番が頂点の `order[index]` 番の `kind`。
+    ///
+    /// 端で切った三角形が替える頂点の位置は、同じ番号の頂点を使う後の三角形にも効く (guest/d3d9turn.golden)。
+    ///
+    /// # 契約
+    /// - 後: 並びの足りる限りの三角形で、頂点は番号で分け持つ @test(sake::guests d3d9turn::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (無い頂点の三角形は [`Plan::strokes`] が拒む)
+    #[must_use]
+    pub fn indexed(mut self, kind: Primitive, order: &[usize]) -> Self {
+        self.triangles = triangles(kind, order);
+        self
     }
 
     /// 据えたテクスチャ `texture` (形と画素。無ければ頂点の色) で描く命令。

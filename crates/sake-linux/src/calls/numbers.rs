@@ -8,6 +8,18 @@ use crate::calls::Call;
 pub enum FileCall {
     /// open。
     Open,
+    /// statfs (i386 は 32 ビットの欄)。
+    Volume,
+    /// statfs64。
+    VolumeSized,
+    /// fstatfs。
+    VolumeOpen,
+    /// fstatfs64。
+    VolumeOpenSized,
+    /// fsync・fdatasync。
+    Flush,
+    /// syncfs。
+    FlushVolume,
     /// openat。
     OpenAt,
     /// creat。
@@ -160,6 +172,12 @@ impl FileCall {
             92 => FileCall::Resize,
             93 => FileCall::ResizeOpen,
             94 => FileCall::ModeOpen,
+            118 | 148 => FileCall::Flush,
+            344 => FileCall::FlushVolume,
+            99 => FileCall::Volume,
+            100 => FileCall::VolumeOpen,
+            268 => FileCall::VolumeSized,
+            269 => FileCall::VolumeOpenSized,
             106 => FileCall::Stat,
             107 => FileCall::StatLink,
             108 => FileCall::StatOpen,
@@ -217,6 +235,10 @@ impl FileCall {
             36 => FileCall::MakeLinkAt,
             37 => FileCall::LinkAt,
             38 => FileCall::RenameAt,
+            82 | 83 => FileCall::Flush,
+            267 => FileCall::FlushVolume,
+            43 => FileCall::Volume,
+            44 => FileCall::VolumeOpen,
             45 => FileCall::Resize,
             46 => FileCall::ResizeOpen,
             48 => FileCall::AccessAt,
@@ -250,8 +272,8 @@ impl FileCall {
     /// - 後: 名前をたどるか、内容か状態を読み書きするなら真 @test(times_match_linux)
     pub(super) const fn keeps_time(self) -> bool {
         match self {
-            FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current => false,
-            FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
+            FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
+            FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide
             | FileCall::Stat | FileCall::StatLink | FileCall::StatWide | FileCall::StatLinkWide | FileCall::StatAt | FileCall::StatExtended | FileCall::ReadAt | FileCall::WriteAt
@@ -326,6 +348,7 @@ const fn i386(number: u32) -> Option<Call> {
         147 => Call::SessionOf,
         238 => Call::ThreadKill,
         270 => Call::ThreadGroupKill,
+        116 => Call::System,
         43 => Call::Times,
         77 => Call::Usage,
         72 => Call::OldSignalSuspend,
@@ -391,6 +414,7 @@ const fn arm64(number: u32) -> Option<Call> {
         131 => Call::ThreadGroupKill,
         133 => Call::SignalSuspend,
         153 => Call::Times,
+        179 => Call::System,
         165 => Call::Usage,
         136 => Call::SignalPending,
         134 => Call::SignalAction,

@@ -23,6 +23,9 @@ const BSD: u32 = 2 << 24;
 const NUMBER: u32 = 0xFF_FFFF;
 /// 引数で番号を渡すシステムコール (syscall)。
 const INDIRECT: u32 = 0;
+/// kill(2) と SIGABRT の番号。
+const KILL: u32 = 37;
+const ABORT: i32 = 6;
 /// mmap の番号。引数が六つあるのはこれだけ。
 const MAP: u32 = 197;
 /// 一度に読み書きできる長さの上限。超えれば EINVAL。
@@ -91,6 +94,8 @@ pub enum Outcome {
     Continue,
     /// プロセスが終わる。値は終了コード。
     Exit(u8),
+    /// プロセスが自分へ SIGABRT を送った。
+    Abort,
 }
 
 /// 答えにならない終わり。
@@ -276,6 +281,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if number == 1 {
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
+        }
+        if number == KILL {
+            let [pid, signal, ..] = arguments;
+            // (確かめたのは、自分へ SIGABRT を送る形だけ)
+            if int(pid) == self.files.process().0.cast_signed() && int(signal) == ABORT {
+                return Ok(Outcome::Abort);
+            }
+            return Err(End::Unsupported(Unsupported::Use(number, Case::Signal)));
         }
         self.files.set_now(stamp(self.host.wall()));
         self.memory.settle(self.files)?;

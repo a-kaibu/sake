@@ -3,6 +3,7 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
+use sake_linux_core::stat::{Memory as Measures, Span};
 use kome::{Instant, Access, Prot, Resource};
 use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
@@ -37,7 +38,7 @@ const AREA_LIMIT: usize = 65_530;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
-const MACHINE_MEMORY: u64 = 1 << 34;
+pub(crate) const MACHINE_MEMORY: u64 = 1 << 34;
 
 /// システムコールの答えのうち、これより大きいものは errno の符号を変えたもの。
 const ERRORS: u64 = u64::MAX - 4095;
@@ -166,6 +167,10 @@ pub struct Layout {
     raised: u64,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
+    /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
+    code: Span,
+    data: Span,
+    stack: u64,
     /// brk の初めの値と今の値。
     break_start: u64,
     break_now: u64,
@@ -241,6 +246,9 @@ impl Layout {
             lowest,
             raised: lowest.max(abi.lowest()),
             strings: Strings::default(),
+            code: image.code,
+            data: image.data,
+            stack: 0,
             break_start: start,
             break_now: start,
             read_executes: read_executes(abi, image.stack),
@@ -273,6 +281,32 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.space.fill(area.start, area.end, area.prot)?;
         }
         Ok(())
+    }
+
+    /// 約束した量のうち、写したプロセスと分け合わない所 (書ける対応づけ) の大きさ。
+    pub(crate) fn committed(&self) -> u64 {
+        let mut committed = 0_u64;
+        for area in self.layout.areas.as_slice() {
+            if !matches!(area.kind, Kind::Shared(_)) && area.prot.allows(Access::Write) {
+                committed = committed.saturating_add(area.end.saturating_sub(area.start));
+            }
+        }
+        committed
+    }
+
+    /// 共有の無名の対応づけごとの、番号と大きさと置いてある量。写したプロセスは同じ番号を持つ。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 共有の所それぞれの置いてある量 @test(processes_behave_like_linux)
+    pub(crate) fn shared_resident(&self) -> Result<Vec<(u32, u64, u64)>, End> {
+        let mut found = Vec::new();
+        for area in self.layout.areas.as_slice() {
+            if let Kind::Shared(number) = area.kind {
+                found.push((number, area.end.saturating_sub(area.start), self.space.resident_between(area.start, area.end)?));
+            }
+        }
+        Ok(found)
     }
 
     /// 空のアドレス空間に、イメージの区画 `segments` を置く。
@@ -322,6 +356,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack });
         self.layout.strings = Strings { at: stack.strings, arguments: stack.arguments, environment: stack.environment };
+        self.layout.stack = stack.pointer;
         if self.copy_out(stack.pointer, &stack.bytes)? == stack.bytes.len() { Ok(()) } else { Err(state("置いたばかりのスタックへ書けない")) }
     }
 
@@ -367,6 +402,25 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 内容を置いてあるバイト数。
     pub(crate) fn resident(&self) -> Result<u64, End> {
         Ok(self.space.resident()?)
+    }
+
+    /// `/proc/<番号>/stat` に出るメモリの様子。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 対応づけた量と置いたページの数と、始めに置いた所 @test(processes_behave_like_linux)
+    pub(crate) fn measures(&self) -> Result<Measures, End> {
+        let resident = self.resident()? / PAGE_BYTES;
+        let Strings { at, arguments, environment } = self.layout.strings;
+        let (code, data, stack, heap) = (self.layout.code, self.layout.data, self.layout.stack, self.layout.break_start);
+        let mut size = 0u64;
+        for area in self.layout.areas.as_slice() {
+            size = size.saturating_add(area.end.saturating_sub(area.start));
+        }
+        let middle = at.saturating_add(arguments);
+        let arguments = Span { start: at, end: middle };
+        let environment = Span { start: middle, end: middle.saturating_add(environment) };
+        Ok(Measures { size, resident, code, data, stack, heap, arguments, environment })
     }
 
     /// ゲストの `at` から `out` の長さだけ読む。触れられない番地に当たれば、その前までの長さを返す。

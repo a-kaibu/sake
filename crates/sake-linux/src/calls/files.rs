@@ -8,7 +8,7 @@ use sake_files::{Access, Create, From, Kind, LastLink, Open, Path, Refusal, Repl
 use sake_guestmem::region::Region;
 use sake_process::space::within_page;
 
-use crate::calls::stat::{Layout, NO_FOLLOW};
+use crate::calls::stat::{self, Layout, NO_FOLLOW};
 use crate::calls::transfer::SMALL_END;
 use crate::calls::numbers::FileCall;
 use crate::calls::time::Shape;
@@ -199,10 +199,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::Stat => self.stat(AT_CURRENT, first, second, 0, Layout::Narrow),
             FileCall::StatLink => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Narrow),
             FileCall::StatOpen => self.stat_open(fd, second, Layout::Narrow),
-            FileCall::StatWide => self.stat(AT_CURRENT, first, second, 0, Layout::whole(self.abi)),
-            FileCall::StatLinkWide => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::whole(self.abi)),
-            FileCall::StatOpenWide => self.stat_open(fd, second, Layout::whole(self.abi)),
-            FileCall::StatAt => self.stat(first32, second, third, fourth32, Layout::whole(self.abi)),
+            FileCall::StatWide => self.stat(AT_CURRENT, first, second, 0, stat::whole(self.abi)),
+            FileCall::StatLinkWide => self.stat(AT_CURRENT, first, second, NO_FOLLOW, stat::whole(self.abi)),
+            FileCall::StatOpenWide => self.stat_open(fd, second, stat::whole(self.abi)),
+            FileCall::Volume => self.volume(first, second),
+            FileCall::VolumeSized => self.volume_sized(first, second, third),
+            FileCall::Flush => self.flush(fd),
+            FileCall::FlushVolume => self.flush_volume(fd),
+            FileCall::VolumeOpen => self.volume_open(fd, second),
+            FileCall::VolumeOpenSized => self.volume_open_sized(fd, second, third),
+            FileCall::StatAt => self.stat(first32, second, third, fourth32, stat::whole(self.abi)),
             FileCall::StatExtended => self.stat_extended(first32, second, third32, fourth32, fifth),
             FileCall::ReadAt => self.read_at(fd, (second, third), self.abi.position([fourth, fifth])),
             FileCall::WriteAt => self.write_at(fd, (second, third), self.abi.position([fourth, fifth])),

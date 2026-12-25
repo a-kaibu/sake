@@ -5,6 +5,8 @@
 
 pub(super) mod device;
 pub(super) mod early;
+pub(super) mod matter;
+pub(super) mod view;
 mod draw;
 mod enumerate;
 mod image;

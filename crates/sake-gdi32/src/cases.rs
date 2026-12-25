@@ -1,5 +1,7 @@
 //! gdi32 の関数が止める、扱わない使い方。
 
+use sake_gdi32_core::colorref::OutsideTable;
+
 sake::cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case {
@@ -209,5 +211,11 @@ sake::cases! {
         WindowDcReleasable = "ウィンドウの DC (ReleaseDC・EndPaint で返す)",
         ZeroHeightForm = "高さが 0 の形",
         ZeroSize = "0 の大きさ",
+    }
+}
+
+impl From<OutsideTable> for Gdi32Case {
+    fn from(OutsideTable: OutsideTable) -> Gdi32Case {
+        Gdi32Case::PixelOutsideColorTable
     }
 }

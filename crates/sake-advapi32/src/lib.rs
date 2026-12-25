@@ -6,6 +6,7 @@ use sake_save::Save;
 extern crate flux_core;
 
 mod acl;
+pub mod bcrypt;
 pub mod bcryptprimitives;
 pub mod cases;
 mod crypt;
@@ -14,6 +15,7 @@ mod needs;
 mod registry;
 mod sid;
 mod token;
+pub mod userenv;
 mod username;
 
 /// advapi32 の状態。

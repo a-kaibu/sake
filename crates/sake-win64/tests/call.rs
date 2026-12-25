@@ -3,11 +3,30 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arg, Copy, REGISTERS, Written, answer, gather, lower, spilled};
+    use sake_win64::call::{Arg, Copy, REGISTERS, Written, answer, entry_frame, gather, lower, spilled};
     use sake_win64::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, function, structure};
 
     fn takes(params: Vec<Value>) -> Function {
         Function { answer: None, params }
+    }
+
+    proptest! {
+        #[test]
+        fn the_frame_of_a_callback_is_aligned_and_keeps_the_spilled_arguments(rsp in 0x1_0000_u64..0x7FFF_0000, back: u64, args in prop::collection::vec(any::<u64>(), 0..12)) {
+            let (entry, words) = entry_frame(rsp, back, &args);
+            prop_assert_eq!(entry % 16, 8);
+            let end = u64::try_from(words.len()).unwrap().checked_mul(8).and_then(|len| entry.checked_add(len)).unwrap();
+            prop_assert!(rsp.checked_sub(end).is_some_and(|spare| spare < 16));
+            // 呼ばれた手続きは、五つ目からを戻り先と 32 バイトの置き場の上から読む。
+            prop_assert_eq!(words.first(), Some(&back));
+            prop_assert_eq!(&words[1 + REGISTERS..], args.get(REGISTERS..).unwrap_or_default());
+        }
+    }
+
+    #[test]
+    fn the_frame_of_a_callback_has_room_for_the_registers() {
+        assert_eq!(entry_frame(0x1000, 7, &[1]), (0xFD8, vec![7, 0, 0, 0, 0]));
+        assert_eq!(entry_frame(0xFF8, 7, &[1, 2, 3, 4, 5]), (0xFC8, vec![7, 0, 0, 0, 0, 5]));
     }
 
     fn pointed(direction: Direction, to: Kind, count: Count) -> Value {

@@ -3,7 +3,7 @@
 use super::Dwrite;
 use super::cases::DwriteCase;
 use super::fonts::{BOLD, Look};
-use super::layout::place::Rise;
+use sake_dwrite_core::place::Rise;
 use super::layout::state::Compatible;
 use super::measure::stretched;
 use super::needs;

@@ -5,7 +5,7 @@ use super::dxbc::Input;
 use super::formats::support;
 use super::unit::unit;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER。
 const VERTEX: u32 = 2;

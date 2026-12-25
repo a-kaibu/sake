@@ -3,7 +3,7 @@
 use sake::win::args::ComObject;
 use super::Kind as Child;
 use super::store::Memory;
-use sake_d3d11_core::describe::{Refused, Unmeasured, buffer, linear, plane, volume};
+use sake_d3d11_core::describe::{Refused, Unmeasured, buffer, linear, plane, plane1, volume, volume1};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET, Resource, Usage};
 use sake::end::End;
 use sake::guest::Va;
@@ -242,5 +242,37 @@ pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture3D";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(volume);
+    finish(ctx, API, this.0, checked, (data, out))
+}
+
+/// ID3D11Device3::CreateTexture2D1。
+///
+/// # 契約
+/// - 拒む: 装置でない、測っていない旗・形・寸法、読み書きできない番地なら `End`
+/// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture2d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device3::CreateTexture2D1";
+    let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(plane1);
+    finish(ctx, API, this.0, checked, (data, out))
+}
+
+/// ID3D11Device3::CreateTexture3D1。
+///
+/// # 契約
+/// - 拒む: 装置でない、測っていない旗・形・寸法、読み書きできない番地なら `End`
+/// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_texture3d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device3::CreateTexture3D1";
+    let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(volume1);
     finish(ctx, API, this.0, checked, (data, out))
 }

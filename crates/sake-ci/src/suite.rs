@@ -9,6 +9,8 @@
 //! - 保存する型 (`Save`) のあるファイルを変えたら、前のビルドの保存を開く試験と、型を台帳と比べる試験 ([`SAVES`]) を、標本にせずいつも走らせる。
 //!   型のある所で前の版の保存を読む試験 (名前の終わりが [`OPENS`]) も、同じく全て走らせる。
 //! - ソースでないファイル (`include_str!` する表) を変えたら、読み込むソースに書いた試験を、標本にせず全て走らせる。
+//! - 試験の土台の crate ([`SUPPORT`]: 偽のホストなど) を変えたら、変えたファイルを通る試験を、標本にせず全て走らせる。
+//! - 関数の表の行のあるソース (`row!`) を変えたら、表の全体を調べる試験 ([`TABLES`]) を全て走らせる。
 //! - 台帳 ([`LEDGER`]) を変えたら、変える前の台帳の保存を読めることを、ここで確かめる ([`kept`])。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
@@ -64,8 +66,14 @@ pub const NODE: &str = "sake-node";
 const GUESTS: &str = "sake::guests";
 /// 前のビルドの保存を今のビルドで開く試験と、保存する型を台帳と比べる試験 (実行ファイルと関数)。
 const SAVES: (&str, [&str; 3]) = ("sake::saves", ["saves_of_earlier_builds_go_on_in_this_build", "every_saved_type_keeps_its_numbers", "saves_have_the_shape_of_the_ledger"]);
+/// 関数の表の全体を Windows の記録や互いと突き合わせる試験。表に行を足しても試験の通る関数は変わらないので、通った関数からは選べない
+/// (user32 に export に無い行を足した PR 656 は、これを走らせずに main を壊した)。
+const TABLES: [&str; 3] = ["sake::exports", "sake::ordinals", "sake-windows::shelf"];
 /// 前の版の保存の見本を、型のあるモジュールで読む試験の名前の終わり。
 const OPENS: &str = "_still_opens";
+/// 試験の土台の crate: 製品でなく、試験の見るものを作る。ここの変更はどの試験の結果も直に変えうるので、標本にしない
+/// (偽のホストを変えた PR 766 は、書き込みのコピーを数える試験を標本から落として main を壊した)。
+const SUPPORT: [&str; 5] = ["sake-dst", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
 /// 保存する型の番号の台帳。
 const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
@@ -272,6 +280,14 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         if saved(file, package) {
             selection.chosen.fresh.extend(SAVES.1.map(|test| (SAVES.0.to_owned(), Part::Function(test.to_owned()))));
         }
+        if inside.starts_with("src/") && [&file.old, &file.new].into_iter().flatten().any(|text| text.contains("row!(")) {
+            selection.chosen.fresh.extend(TABLES.map(|binary| (binary.to_owned(), Part::Whole)));
+        }
+        if SUPPORT.contains(&package) {
+            // 表に無い新しい関数の呼び手を落とさないように、関数でなくファイルで選ぶ。
+            let own = map.through_file(&file.path);
+            selection.chosen.known.extend(if own.is_empty() { map.through_folder(&format!("crates/{package}/")) } else { own });
+        }
         if inside.starts_with("src/") {
             if !ends(&file.path, &["rs"]) {
                 selection.readers(&file.path);
@@ -428,7 +444,8 @@ mod tests {
         map(&[(DRAWS, &[draw]), (ALPHA, &[draw, pick, run]), (BETA, &[run]), (PICK, &[pick])])
     }
 
-    const FILES: [(&str, &str); 13] = [
+    const FILES: [(&str, &str); 14] = [
+        ("crates/sake/tests/exports.rs", ""),
         (LIB, ""),
         ("crates/sake/Cargo.toml", ""),
         ("crates/sake/tests/menu.rs", PICKS),
@@ -510,6 +527,26 @@ mod tests {
         let reader = "const TABLE: &str = include_str!(\"apis.tsv\");\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn every_row_is_whole() {}\n}\n";
         let files = vec![edit("crates/sake/src/win/apis.tsv", Some("a"), Some("b")), edit("crates/sake/src/win/apis.rs", None, Some(reader))];
         assert!(picked(files, &table()).is_ok_and(|picked| picked.contains(&"sake Function(\"every_row_is_whole\")".to_owned())));
+    }
+
+    #[test]
+    fn a_changed_test_support_runs_every_test_that_passes_it() {
+        let names: Vec<String> = (0..40).map(|at| format!("sake::guests g{at:02}::the_default_host_matches_windows")).collect();
+        let write = "crates/sake-host-fake/src/lib.rs|write";
+        let rows: Vec<(&str, &[&str])> = names.iter().map(|name| (name.as_str(), std::slice::from_ref(&write))).collect();
+        let changed = edit("crates/sake-host-fake/src/lib.rs", Some("fn write() {\n    1;\n}\n"), Some("fn write() {\n    2;\n}\n"));
+        assert_eq!(picked(vec![changed], &map(&rows)).map(|picked| picked.len()), Ok(names.len()));
+        // crate の名前を変えたら、ここも変える。
+        let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
+        assert!(SUPPORT.iter().zip(manifests).all(|(name, manifest)| manifest.contains(&format!("name = \"{name}\""))));
+    }
+
+    #[test]
+    fn a_changed_function_table_runs_the_tests_of_the_whole_table() {
+        let row = edit("crates/sake/src/win/menu.rs", Some(MENU_TEXT), Some(&format!("{MENU_TEXT}pub static APIS: [Api; 1] = [row!(User32, \"Draw\", draw)];\n")));
+        assert!(picked(vec![row], &table()).is_ok_and(|picked| picked.contains(&"sake::exports Whole".to_owned())));
+        let sources = [include_str!("../../sake/tests/exports.rs"), include_str!("../../sake/tests/ordinals.rs"), include_str!("../../sake-windows/tests/shelf.rs")];
+        assert!(sources.iter().all(|source| source.contains("SHELF")));
     }
 
     #[test]

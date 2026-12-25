@@ -1,6 +1,6 @@
 //! ファイルの内容の置き場所。ブラウザやホストのファイルが持てるように、口だけを決める。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_num::len64;
 
@@ -20,6 +20,15 @@ pub enum Side {
     Data,
     /// 書いたことの無い、読めば 0 の所。
     Gap,
+}
+
+/// 置き場所の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Space {
+    /// 置ける全てのバイト数。
+    pub total: u64,
+    /// 残りのバイト数。
+    pub free: u64,
 }
 
 /// ファイルの内容を番号で持つ置き場所。番号は一度使えば二度と使わない。
@@ -92,6 +101,13 @@ pub trait Store {
     ///
     /// 篩型で絞らない: 番号と位置はどの値でも (無ければ `None`)
     fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError>;
+    /// 置き場所の大きさと残り。
+    ///
+    /// # 契約
+    /// - 後: 残りは全体以下 @test(gaps_take_no_room)
+    ///
+    /// 篩型で絞らない: 引数を受け取らない
+    fn space(&self) -> Space;
     /// 内容を捨てる。
     ///
     /// # 契約
@@ -136,6 +152,8 @@ pub struct InMemory {
     files: BTreeMap<u64, Content>,
     /// 後いくつ塊を置けるか。
     left: u64,
+    /// 置ける塊の数。
+    pages: u64,
 }
 
 impl InMemory {
@@ -147,7 +165,7 @@ impl InMemory {
     /// 篩型で絞らない: 上限はどの値でも
     #[must_use]
     pub const fn new(limit: u64) -> InMemory {
-        InMemory { files: BTreeMap::new(), left: limit / PAGE }
+        InMemory { files: BTreeMap::new(), left: limit / PAGE, pages: limit / PAGE }
     }
 
     /// 内容の数。
@@ -163,6 +181,10 @@ impl InMemory {
 }
 
 impl Store for InMemory {
+    /// 篩型で絞らない: 引数を受け取らない
+    fn space(&self) -> Space {
+        Space { total: self.pages.saturating_mul(PAGE), free: self.left.saturating_mul(PAGE) }
+    }
     /// 篩型で絞らない: 番号・位置・長さはどの値でも (置けなければ断る)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
     fn create(&mut self, file: u64) -> Result<(), StoreError> {

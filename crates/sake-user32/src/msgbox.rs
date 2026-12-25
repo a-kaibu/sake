@@ -20,7 +20,7 @@ use sake_user32_core::msgbox::{self as core, Glyph, Kind, Line, Press};
 
 use crate::cases::User32Case;
 use crate::control::{self, Control, SystemClass};
-use crate::dialog::{self, Modal, Shape};
+use crate::dialog::{self, Modal, Mode, Shape};
 use crate::input::{SWP_ZORDER, WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGING};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::syscolor::{Color, system_color};
@@ -229,7 +229,7 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     };
     let instance = 0;
     let default = kind.buttons.get(kind.default).ok_or(state("既定のボタン"))?;
-    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, param: 0, owner };
+    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, mode: Mode::Modal, param: 0, owner };
     let shape = Shape {
         class: SystemClass::Dialog, style: STYLE, ex_style: EX_STYLE, window, client, text: title(ctx, &caption)?,
         family: owner.map_or(Family::Top, |owner| Family::Owned { owner }), role: Role::Dialog(modal),

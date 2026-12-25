@@ -9,7 +9,7 @@
 //! - 最後の WSACleanup は全ての覚えを消す。ハンドルは残り、CloseHandle で閉じられるが、もうソケットとしては使えない。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake::win::args::{AddressFamily, Protocol, SocketHandle, SocketKind};
 use sake::end::End;

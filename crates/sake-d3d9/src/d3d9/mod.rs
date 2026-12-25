@@ -37,6 +37,7 @@ mod present;
 mod proofs;
 mod query;
 mod rendertarget;
+mod reset;
 mod resource;
 mod scale;
 mod scene;
@@ -51,7 +52,7 @@ pub(crate) mod validator;
 mod volume;
 pub mod vtables;
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 

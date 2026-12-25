@@ -184,8 +184,8 @@ impl Attributes {
     #[flux_rs::spec(fn(&mut Self, Kept, u32) -> u32)]
     pub(super) const fn keep(&mut self, which: Kept, value: u32) -> u32 {
         let slot = match which {
-            Kept::Brush => &mut self.brush_color.0,
-            Kept::Pen => &mut self.pen_color.0,
+            Kept::Brush => self.brush_color.word_mut(),
+            Kept::Pen => self.pen_color.word_mut(),
             Kept::Layout => &mut self.layout,
             Kept::Space => &mut self.color_space.0,
         };
@@ -200,8 +200,8 @@ impl Attributes {
     /// 篩型で絞らない: 属性はどれでも (読むだけ)
     pub(super) const fn kept(&self, which: Kept) -> u32 {
         match which {
-            Kept::Brush => self.brush_color.0,
-            Kept::Pen => self.pen_color.0,
+            Kept::Brush => self.brush_color.word(),
+            Kept::Pen => self.pen_color.word(),
             Kept::Layout => self.layout,
             Kept::Space => self.color_space.0,
         }

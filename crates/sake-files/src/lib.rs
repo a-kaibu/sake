@@ -42,6 +42,7 @@ mod table;
 mod times;
 mod touch;
 mod tree;
+mod volume;
 mod watched;
 
 pub use crate::contents::FileId;
@@ -55,9 +56,11 @@ pub use crate::program::Program;
 pub use crate::table::{Access, Opened, Ready, Status};
 pub use crate::times::{Stamp, Time, Times, Touch};
 pub use crate::shown::{Device, Kind, Shown, Stat};
+pub use crate::tree::Told;
 pub use crate::watched::Watched;
+pub use crate::volume::{Counts, Mounted};
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::processes::Own;
 use crate::store::Store;

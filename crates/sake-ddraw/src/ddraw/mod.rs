@@ -24,7 +24,6 @@ mod desc;
 pub(crate) mod query;
 #[cfg(kani)]
 mod proofs;
-mod raster;
 mod refs;
 pub(crate) mod search;
 mod tables;
@@ -37,7 +36,7 @@ use sake_user32::desk::Desk;
 use sake_ddraw_core::devices::{DeviceFace, Edition};
 pub(crate) use sake_ddraw_core::devices::Rasterizer;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use self::attach::{Links, Role};
 use sake_raster::surface::plane::{Format, Plane, Rect};
@@ -137,6 +136,15 @@ pub(crate) enum Kind {
         #[save(1)]
         core: u32,
     },
+    /// IDirect3DViewport・2・3。
+    #[save(13)]
+    Viewport(#[save(1)] Box<d3d::view::Viewport>),
+    /// IDirect3DMaterial2・3。
+    #[save(14)]
+    Material(#[save(1)] Box<d3d::matter::Material>),
+    /// IDirect3DLight。
+    #[save(15)]
+    Light(#[save(1)] d3d::matter::Light),
 }
 
 impl Kind {
@@ -150,7 +158,7 @@ impl Kind {
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
             Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } => Some(*core),
-            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) => None,
+            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) | Self::Viewport(_) | Self::Material(_) | Self::Light(_) => None,
         }
     }
 }
@@ -197,6 +205,12 @@ pub(crate) struct Early {
     /// SetRenderState で置いた、Direct3D 7 から在る番号 ([`sake_ddraw_core::legacy::LATER`] から) の値。
     #[save(4, absent = [u32::MAX; 120])]
     pub(crate) later: [u32; 120],
+    /// 付けたビューポート (付けた順)。参照を一つずつ持つ。
+    #[save(5, absent = Vec::new())]
+    pub(crate) viewports: Vec<u32>,
+    /// 選んだビューポート。参照を一つ持つ。
+    #[save(6, absent = None)]
+    pub(crate) current: Option<u32>,
 }
 
 /// IDirect3DDevice7 の状態。
@@ -438,7 +452,7 @@ pub(crate) struct Surface {
     pub(crate) uniqueness: u32,
     /// 貼り付けたユーザーのデータ (SetPrivateData) — GUID のバイト列を鍵に。
     #[save(3)]
-    pub(crate) private_data: std::collections::BTreeMap<[u8; 16], Vec<u8>>,
+    pub(crate) private_data: sake_ordered::BTreeMap<[u8; 16], Vec<u8>>,
     /// 性質 (DDSCAPS2)。作るときに決まり、変わらない。
     #[save(4)]
     pub(crate) caps: Caps2,
@@ -523,7 +537,7 @@ impl Surface {
             backing: self.backing,
             faces: Faces::new(version),
             uniqueness: self.uniqueness,
-            private_data: std::collections::BTreeMap::new(),
+            private_data: sake_ordered::BTreeMap::new(),
             locks: Vec::new(),
             palette: None,
             clipper: None,
@@ -550,7 +564,7 @@ impl Surface {
             owner, caps, described, mipmaps, key, stage, kept, plane, backing,
             faces: Faces::new(version),
             uniqueness: 1,
-            private_data: std::collections::BTreeMap::new(),
+            private_data: sake_ordered::BTreeMap::new(),
             locks: Vec::new(),
             palette: None,
             clipper: None,

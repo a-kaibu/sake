@@ -95,21 +95,35 @@ pub(super) struct Chain {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Present) -> Result<u32, End>)]
 pub(super) fn build_chain(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, settled: Present) -> Result<u32, End> {
     let made = ctx.com_object(&super::vtables::IDIRECT3DSWAPCHAIN9)?;
-    let shape = Shape { format: settled.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: settled.width, height: settled.height, depth: 1 };
-    let back = |ctx: &mut Ctx<'_, '_, D3d9>| new_object(ctx, 0, Kind::Surface(Surface::Back { device, chain: Some(made), image: Image::hosted(shape)? }));
-    let first = back(ctx)?;
-    let mut later = Vec::new();
-    for _ in 1..settled.count {
-        later.push(back(ctx)?);
-    }
-    let flip = if later.is_empty() { None } else { Some(Flip { later, front: Image::hosted(shape)?.pixels }) };
-    let backs = Backs { first, flip };
+    let backs = build_backs(ctx, device, made, settled)?;
     let kept = backs.all();
     ctx.dll_mut().adopt(made, 0, Kind::SwapChain(Chain { device, settled, backs }));
     for surface in kept {
         pin(ctx.dll_mut(), api, surface)?;
     }
     Ok(made)
+}
+
+/// 決めた設定 `settled` のスワップチェーン `chain` の、画素の全て 0 の裏の面の連なりを作る。留めは呼ぶ側が付ける。
+///
+/// # 契約
+/// - 拒む: 描く先にできない大きさか、尽きた資源なら `End`
+/// - 後: 装置 `device` の新しい裏の面 @test(sake::guests d3d9chain::the_default_host_matches_windows) @test(sake::guests d3d9reset::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を作った後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, u32, Present) -> Result<Backs, End>)]
+pub(super) fn build_backs(ctx: &mut Ctx<'_, '_, D3d9>, device: u32, chain: u32, settled: Present) -> Result<Backs, End> {
+    let shape = Shape { format: settled.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: settled.width, height: settled.height, depth: 1 };
+    let back = |ctx: &mut Ctx<'_, '_, D3d9>| new_object(ctx, 0, Kind::Surface(Surface::Back { device, chain: Some(chain), image: Image::hosted(shape)? }));
+    let first = back(ctx)?;
+    let mut later = Vec::new();
+    for _ in 1..settled.count {
+        later.push(back(ctx)?);
+    }
+    let flip = if later.is_empty() { None } else { Some(Flip { later, front: Image::hosted(shape)?.pixels }) };
+    Ok(Backs { first, flip })
 }
 
 /// IDirect3DDevice9::GetSwapChain。

@@ -107,6 +107,16 @@ impl<R: Region> Spaces<R> {
         self.backings.peak_bytes()
     }
 
+    /// 今置いている内容の、全てのプロセスを合わせたバイト数。
+    ///
+    /// # 契約
+    /// - 後: 分け合う内容は一度だけ数える @test(filling_places_only_the_holes)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    pub const fn held_bytes(&self) -> u64 {
+        self.backings.total_bytes()
+    }
+
     /// kome の知らせを全て処理する。`process` が回収されたかを返す。
     fn drain(&mut self, process: ProcessId) -> Result<bool, Abort> {
         let mut gone = false;
@@ -271,9 +281,23 @@ impl<R: Region> Space<'_, R> {
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 置いてある所の長さの和 @test(filling_places_only_the_holes)
     pub fn resident(&self) -> Result<u64, Abort> {
-        let (mut from, mut total) = (0, 0_u64);
+        self.resident_between(0, u64::MAX)
+    }
+
+    /// `start` から `end` (含まない) までの、内容を置いてある所の長さの和。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `Abort`
+    /// - 後: 範囲の中の置いてある長さの和 @test(filling_places_only_the_holes)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
+    pub fn resident_between(&self, start: u64, end: u64) -> Result<u64, Abort> {
+        let (mut from, mut total) = (start, 0_u64);
         while let Some((first, last)) = self.placed_from(from)? {
-            total = total.saturating_add(last.saturating_sub(first));
+            if first >= end {
+                break;
+            }
+            total = total.saturating_add(last.min(end).saturating_sub(first.max(start)));
             if last <= from {
                 break;
             }

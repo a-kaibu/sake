@@ -126,6 +126,14 @@ impl Font {
         is_restyled(self.style, face.outline.selection, face.weight)
     }
 
+    /// 面 `face` の字を、書式のために傾けて描くか。
+    ///
+    /// # 契約
+    /// - 後: 書式が斜体で、面が斜体でなければ真 @kani(gdiplus_font_decorations)
+    pub(super) const fn slants(&self, face: &Face) -> bool {
+        is_slanted(self.style, face.outline.selection)
+    }
+
     /// 面 `face` の字に引く下線と打ち消し線。
     ///
     /// # 契約
@@ -155,6 +163,16 @@ fn is_emboldened(style: u32, selection: u16, weight: u16) -> bool {
     style & BOLD != 0 && selection & BOLD_FACE == 0 && slanted && PLAIN_WEIGHTS.contains(&weight)
 }
 
+/// 書式 `style` が、fsSelection が `selection` の面の字を傾けるか。
+///
+/// # 契約
+/// - 後: 斜体の書式で、面が斜体でなければ真 @kani(gdiplus_font_decorations)
+///
+/// 篩型で絞らない: 書式と面の旗はどの値でも
+const fn is_slanted(style: u32, selection: u16) -> bool {
+    style & ITALIC != 0 && selection & ITALIC_FACE == 0
+}
+
 /// 書式 `style` が、fsSelection が `selection` で太さが `weight` の面の字を変えるか。
 ///
 /// # 契約
@@ -162,8 +180,7 @@ fn is_emboldened(style: u32, selection: u16, weight: u16) -> bool {
 ///
 /// 篩型で絞らない: 書式と面の旗はどの値でも
 fn is_restyled(style: u32, selection: u16, weight: u16) -> bool {
-    let slants = style & ITALIC != 0 && selection & ITALIC_FACE == 0;
-    slants || is_emboldened(style, selection, weight)
+    is_slanted(style, selection) || is_emboldened(style, selection, weight)
 }
 
 /// `out` へ書く関数の、フォント `handle` とその族の寸法。

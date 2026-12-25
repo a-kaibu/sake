@@ -8,7 +8,7 @@
 extern crate flux_core;
 
 pub mod cases;
-pub mod colorref;
+pub use sake_gdi32_core::colorref;
 pub mod api;
 mod brushorigin;
 pub mod buffer;
@@ -56,7 +56,7 @@ pub use self::draw::draw_bitmap;
 
 use sake_save::Save;
 use crate::colorref::ColorRef;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 
@@ -65,7 +65,7 @@ use sake::win::args::{FromArg, Hwnd};
 use sake::win::api::Dll;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
 use sake::end::End;
-use sake::run::{FontList, MachineFont, Options};
+use sake::run::{CodePage, FontList, MachineFont, Options};
 use sake::win::gui::{Beneath, Gui, machine_fonts};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
@@ -85,6 +85,7 @@ use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/stock_japanese_table.rs"));
 
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -366,7 +367,7 @@ const TRANSPARENT: u32 = 1;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef::new(0x00FF_FFFF), mode: OPAQUE, text: ColorRef::new(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef::new(0x00FF_FFFF), pen_color: ColorRef::new(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -557,7 +558,24 @@ impl Gdi {
     /// - 拒む: 読めない機械のフォントのファイルがあれば `Unsupported::MachineFont` @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 後: 標準のオブジェクトと、`fonts` のフォントと、`options` の大きさの画面だけがある @test(sake::guests stockfont::the_default_host_matches_windows)
     pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
-        Ok(Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() })
+        let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
+        gdi.use_stock_fonts(options.code_page);
+        Ok(gdi)
+    }
+
+    /// 標準のフォントを、コードページ `page` の Windows のものにする。
+    ///
+    /// # 契約
+    /// - 後: 932 なら日本語版、1252 なら英語版の Windows の論理フォント。他の標準のオブジェクトは同じ @test(sake::guests stock::the_default_host_matches_windows) @test(sake::guests stock_matches_japanese_windows)
+    fn use_stock_fonts(&mut self, page: CodePage) {
+        match page {
+            CodePage::Western => {}
+            CodePage::Japanese => {
+                for (index, object) in japanese_stock_fonts() {
+                    self.objects.insert(stock(index), object);
+                }
+            }
+        }
     }
 
     /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。

@@ -123,7 +123,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             }
             "--screen" => {
                 let value = args.next().ok_or("--screen の値がありません")?;
-                screen = Some(Screen::from_name(&value).ok_or(format!("--screen の値 {value}: 1024x768 か 800x600 か 1280x720"))?);
+                screen = Some(value.parse::<Screen>().map_err(|unknown| format!("--screen の値 {unknown}"))?);
             }
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--bench" => bench = true,

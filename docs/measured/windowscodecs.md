@@ -40,6 +40,21 @@
 - 32 ビットに収まらない大きさは二度目の形式の後で 0x80070216、0 の大きさは解像度の後で E_INVALIDARG
 - CreateBitmapFromSourceRect の矩形は符号付き: 負の始まりは 0 に切り詰め (長さもその分縮む)、源の外だけの矩形は E_INVALIDARG。WIC の源でも同じ
 
+## ゲストの作った源の色からのパレット (wicguestpal.golden)
+
+- 一度目の GetPixelFormat が道を決める。24bppBGR なら、ビットマップを作る道: QueryInterface({7543696A-…})、GetPixelFormat、(索引なら)
+  CopyPalette、GetSize 二度、GetPixelFormat、GetResolution、全体を一回の CopyPixels。写す矩形と行の幅は一度目の大きさで、二度目の大きさに
+  収まらなければ E_INVALIDARG
+- 他の形式は、QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、GetSize、QueryInterface({7543696A-…})、GetPixelFormat、GetSize、
+  (索引なら) CopyPalette、GetResolution、一行ずつの CopyPixels の順。行は一度目の大きさの幅と高さで、行の幅 (stride) は二度目の大きさの幅で数える
+- 二度目の形式が CMYK なら {7543696A-…} を尋ねず、二度目の GetSize の後に IWICBitmapSourceTransform をもう一度尋ねる。三度目の形式は CMYK か
+  32bppBGRA で、他は 0x88982F80。CMYK でない道の三度目の形式が CMYK なら 0x88982F80
+- 二度目の形式だけが 24bppBGR なら、GetSize は一度で、GetPixelFormat を二度聞いて全体を一回で写す
+- CopyPalette の後で色が無ければ、一行ずつの道は GetResolution を聞かずに 0x88982F45
+- 失敗はそのまま返し (一行ずつの写しはその行で止まる)、成功の答え (S_FALSE) は成功と扱う。QueryInterface の失敗は無視する。成功で何も渡さない
+  {7543696A-…} は E_INVALIDARG (IWICBitmapSourceTransform で同じ答えを返すと Windows は落ちる)
+- CMYK でない形式を答えた後で CMYK と答える源の、ビットマップを作る道の色の式は測れておらず、sake はそこで止まる
+
 ## JPEG (wicjpeg・wicskip・wicshrink.golden)
 
 - 読み手は libjpeg-turbo と同じ答えを出す (正常なファイル、算術符号、縮めた読み方)。sake の走査の解読は zune-jpeg (版を固定)
@@ -230,3 +245,14 @@
 - 部品の種類ごとの列挙は 1〜32 で成功し、64 と 128 は E_INVALIDARG
 - WICMapGuidToShortName は、プロセスで初めて名前のある GUID を渡したときに最後のエラーを 0 にする。名前の無い GUID では変えない
 - 短い名前からは大文字と小文字を区別せず、名前空間は一文字ずつ比べる
+
+## ゲストの作った源の上の大きさの変換 (wicguestscale・wicguestscalemodes・wicguestscaledepth.golden)
+
+- 初期化は QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、QueryInterface({7543696A-…}) の後で、0 の大きさを E_INVALIDARG、二度目の
+  初期化を WRONGSTATE で断る。次の GetPixelFormat の後で大きすぎる大きさを 0x80070216、その次の後で知らない補間を E_INVALIDARG で断る
+- 8 ビットの青緑赤の形式と灰色は、この後 GetSize と QueryInterface(IWICPlanarBitmapSourceTransform)。他の形式は GetSize、GetPixelFormat、
+  GetSize、(索引なら CopyPalette)、QueryInterface。源の参照は一つ増える。初めの GetSize が断ると、索引でなければ形式だけは答える
+- CopyPixels は源を一行ずつ読む。行の幅と大きさは、8 ビットの青緑赤と灰色では読む左端から源の右端まで、他は源の一行を 4 の倍数にしたもの
+- 源が途中で断ると、作り終えた出力の行だけが書かれる。初めの行で断られた後の写しは初めから読み直す。二行目より後で断られた後の写しが何を
+  使い回すかは補間ごとに違い、sake は測っていないので次の CopyPixels で止まる (`BrokenScaler`)
+- GetResolution は出力先の NULL も含めて源にそのまま渡す。CopyPalette は PALETTEUNAVAILABLE

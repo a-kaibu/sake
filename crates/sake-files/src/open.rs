@@ -3,6 +3,7 @@
 use crate::path::Path;
 use crate::pipe::Room;
 use crate::shown::{Kind, Shown, Stat};
+use crate::tree::Told;
 use crate::store::{Side, Store, StoreError};
 use crate::table::{Access, Opened, Ready, Status, Target};
 use crate::tree::{Body, End, Found, GROUP_RUN, NewBody, NodeId, READ, RIGHTS, SET_GROUP, SET_USER, STICKY, WRITE, named};
@@ -280,7 +281,7 @@ impl<S: Store> Files<S> {
             // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)
             Body::Device(_) => Err(Refusal::Invalid.into()),
             // (内容は OS の層が作る。作らない読み方は、まだ確かめていない使い方)
-            Body::Cmdline(_) => Err(Failure::Unmeasured(Case::Processes)),
+            Body::Told(..) => Err(Failure::Unmeasured(Case::Processes)),
         }
     }
 
@@ -540,7 +541,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
             Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
-            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Cmdline(_) => (0, 0),
+            Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(..) => (0, 0),
         };
         self.tree.stat(&self.rules, id, size, held)
     }
@@ -566,6 +567,12 @@ impl<S: Store> Files<S> {
         // (装置の位置はいつも 0)
         if let Body::Device(_) = self.tree.node(id)?.body {
             return Ok(0);
+        }
+        // (様子の一行は Linux の seq_file で、終わりからは数えられない)
+        if let Body::Told(Told::Status(_) | Told::Mounts(_) | Told::Memory | Told::Uptime | Told::Load) = self.tree.node(id)?.body
+            && !matches!(whence, Whence::Start | Whence::Current)
+        {
+            return Err(Refusal::Invalid.into());
         }
         let size = self.end(id)?;
         let directory = self.tree.is_directory(id)?;

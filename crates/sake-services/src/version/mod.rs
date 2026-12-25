@@ -30,7 +30,7 @@ struct VersionRead {
 pub struct Version {
     /// 版の情報を読んでいるファイルの問い合わせ (要求の番号ごと)。
     #[save(1)]
-    reads: std::collections::BTreeMap<kome::IoId, VersionRead>,
+    reads: sake_ordered::BTreeMap<kome::IoId, VersionRead>,
 }
 
 sake::win::leaf::leaf!(Version, Version, over Desk, beside Shell32, reads READS);

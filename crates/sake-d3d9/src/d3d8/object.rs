@@ -9,7 +9,7 @@
 use sake::win::error::WinError;
 use sake_save::Save;
 use sake::win::args::ComObject;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::screen::{self, Change, Finish};
 use super::D3d8;

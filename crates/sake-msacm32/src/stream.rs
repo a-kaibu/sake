@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 use sake::win::args::{AcmHandle, DataLength, Flags, Param};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::Msacm32;
 use sake_msacm32_core::adpcm::{Care, Strides};
