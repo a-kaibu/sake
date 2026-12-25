@@ -186,6 +186,11 @@ impl Growth for Stretch {
         areas.extend_down(area.start, to);
         true
     }
+
+    /// 内容を置く所は無い。
+    fn fill<R: Region>(&mut self, _: &mut Space<R>, _: Area, _: u64, _: Access) -> Result<bool, Abort> {
+        Ok(false)
+    }
 }
 
 impl Layout {

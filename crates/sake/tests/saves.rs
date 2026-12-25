@@ -259,7 +259,8 @@ mod saves {
         "2": "apcwait";
         "3": "x64fls" "x64locks";
         "4": "minimize";
-        "5": "timerapc";
+        "5": "headless";
+        "6": "timerapc";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
