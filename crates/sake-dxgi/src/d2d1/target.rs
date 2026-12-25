@@ -1,4 +1,4 @@
-//! 描画先 (ID2D1HwndRenderTarget と ID2D1BitmapRenderTarget) の作り方と、BeginDraw から EndDraw までの方法。
+//! 描画先 (ID2D1HwndRenderTarget と ID2D1BitmapRenderTarget) の作り方と、文脈 ([`super::context`]) も同じ、描画先の状態と、BeginDraw から EndDraw までの方法。
 //!
 //! 描画先は一つの装置 (外に見せない ID2D1Device) を持ち、その描画先と、それに合わせた描画先の作る物は同じ装置に属する。装置の違う
 //! ブラシやビットマップで描くと D2DERR_WRONG_RESOURCE_DOMAIN になる。参照の数 (guest/d2dtarget.golden と d2dbrush.golden の
@@ -7,6 +7,7 @@
 use sake_save::Save;
 use super::D2d1;
 use super::bitmap::Bitmap;
+use super::context::Modes;
 use super::device::Device;
 use super::factory::{DPI, E_INVALIDARG, PLAIN_STATE, reals, refuse};
 use super::form::{self, Extent, Format, LARGEST, TOO_LARGE, Wish};
@@ -26,7 +27,7 @@ use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
 
 /// D2DERR_RECREATE_TARGET。
-const RECREATE_TARGET: u32 = 0x8899_000C;
+pub(super) const RECREATE_TARGET: u32 = 0x8899_000C;
 /// D2DERR_WRONG_RESOURCE_DOMAIN。
 pub(super) const WRONG_DOMAIN: u32 = 0x8899_0015;
 /// HRESULT_FROM_WIN32(ERROR_INVALID_WINDOW_HANDLE)。
@@ -37,8 +38,9 @@ const CHILD_OPTIONS: u32 = 1;
 /// 描く先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Place {
-    /// ウィンドウ。
+    /// ウィンドウ。欄の 4 番は、描いた画素をビットマップに分ける前の画素。
     #[save(1)]
+    #[save(retired(4))]
     Window {
         /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
         #[save(1)]
@@ -49,13 +51,40 @@ pub(super) enum Place {
         /// 大きさを変えるのに失敗して、描いた物を見せられないか。
         #[save(3)]
         lost: bool,
-        /// 描いた画素。誤りの無い EndDraw がウィンドウへ見せる。
-        #[save(4)]
-        image: Image,
+        /// 描いた画素を持つビットマップのポインタ。誤りの無い EndDraw がウィンドウへ見せる。
+        #[save(5)]
+        bitmap: u32,
     },
     /// ビットマップのポインタ。
     #[save(2)]
     Bitmap(#[save(1)] u32),
+    /// 装置の文脈。描く先は無い。
+    #[save(3)]
+    Context,
+}
+
+impl Place {
+    /// 描く先のビットマップのポインタ。
+    ///
+    /// # 契約
+    /// - 後: 描く先の無い文脈の他は、画素を持つビットマップ @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
+    pub(super) const fn bitmap(&self) -> Option<u32> {
+        match self {
+            Place::Window { bitmap, .. } | Place::Bitmap(bitmap) => Some(*bitmap),
+            Place::Context => None,
+        }
+    }
+
+    /// 描画先の持つ、装置の参照の数。
+    ///
+    /// # 契約
+    /// - 後: 文脈とウィンドウの描画先は 5、合わせた描画先は 3 @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
+    pub(super) const fn device_refs(&self) -> usize {
+        match self {
+            Place::Window { .. } | Place::Context => 5,
+            Place::Bitmap(_) => 3,
+        }
+    }
 }
 
 /// 描画先。
@@ -85,6 +114,9 @@ pub(super) struct Target {
     /// まだ画素にしていない命令。
     #[save(8)]
     pub(super) queue: Queue,
+    /// 混ぜ方と長さの単位。
+    #[save(9, absent = Modes::PLAIN)]
+    pub(super) modes: Modes,
 }
 
 impl Target {
@@ -94,8 +126,8 @@ impl Target {
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
-        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new() }
+    pub(super) const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN }
     }
 }
 
@@ -187,8 +219,10 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
     }
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     let device = create(ctx, API, Object::Device(Device::new(this.0, None)))?;
-    let target = Target::new(this.0, Place::Window { kind, hwnd, lost: false, image }, (pixels, format), dots);
+    let bitmap = create(ctx, API, Object::Owned(device, Thing::Bitmap(Bitmap::plain(image, dots))))?;
+    let target = Target::new(this.0, Place::Window { kind, hwnd, lost: false, bitmap }, (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(target))))?;
+    release(ctx, (ComObject(bitmap),))?;
     release(ctx, (ComObject(device),))?;
     Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
 }
@@ -261,7 +295,7 @@ pub(super) fn get_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, V
     given(API, &[out])?;
     match target(ctx.dll(), API, this.0)?.place {
         Place::Bitmap(bitmap) => hand_over(ctx, API, bitmap, out, Reply::Return(S_OK)),
-        Place::Window { .. } => Err(stranger(API)),
+        Place::Window { .. } | Place::Context => Err(stranger(API)),
     }
 }
 
@@ -279,7 +313,7 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Re
     const API: &str = "ID2D1HwndRenderTarget::GetHwnd";
     match target(ctx.dll(), API, this.0)?.place {
         Place::Window { hwnd, .. } => Ok(Reply::Return(hwnd)),
-        Place::Bitmap(_) => Err(stranger(API)),
+        Place::Bitmap(_) | Place::Context => Err(stranger(API)),
     }
 }
 
@@ -299,6 +333,28 @@ pub(super) fn check_window_state(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObjec
     if super::needs::window_shown(ctx, hwnd) { Ok(Reply::Return(0)) } else { Err(unsupported(API, D2d1Case::HiddenWindow)) }
 }
 
+/// ウィンドウの描画先 `this` の描く先を、新しいビットマップ `made` に替える。
+///
+/// # 契約
+/// - 拒む: ウィンドウの描画先のポインタでなければ `NotObject`
+/// - 後: 描画先は新しいビットマップの参照を二つ持ち、元のビットマップの参照を二つ返す @test(sake::guests d2dtarget::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ビットマップを作った後で、元の物を返す途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, Bitmap) -> Result<(), End>)]
+fn renew(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, made: Bitmap) -> Result<(), End> {
+    let device = thing(ctx.dll(), api, this)?.0;
+    let made = create(ctx, api, Object::Owned(device, Thing::Bitmap(made)))?;
+    ctx.dll_mut().objects.add_ref(made, stranger(api))?;
+    let Place::Window { bitmap, .. } = &mut change(ctx, api, this)?.place else { return Err(stranger(api)) };
+    let old = core::mem::replace(bitmap, made);
+    for _ in 0..2 {
+        release(ctx, (ComObject(old),))?;
+    }
+    Ok(())
+}
+
 /// ID2D1HwndRenderTarget::Resize。
 ///
 /// # 契約
@@ -313,14 +369,14 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (ComObject, Va))
     const API: &str = "ID2D1HwndRenderTarget::Resize";
     given(API, &[size])?;
     let held = target(ctx.dll(), API, this.0)?;
-    let (format, pixels) = (held.format, held.pixels);
+    let (format, pixels, dots) = (held.format, held.pixels, held.dots);
     let drawing = held.scene.drawing();
     let asked = match ctx.read_or_raise::<[u32; 2]>(size)? {
         Ok(asked) => asked,
         Err(raised) => return Ok(raised),
     };
     let target = change(ctx, API, this.0)?;
-    let Place::Window { lost, image, .. } = &mut target.place else { return Err(stranger(API)) };
+    let Place::Window { lost, .. } = &mut target.place else { return Err(stranger(API)) };
     if drawing {
         return Ok(Reply::Return(WRONG_STATE));
     }
@@ -330,8 +386,9 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (ComObject, Va))
     }
     *lost = false;
     if asked != pixels {
-        *image = Image::new(asked, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
+        let image = Image::new(asked, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
         target.pixels = asked;
+        renew(ctx, API, this.0, Bitmap::plain(image, dots))?;
     }
     Ok(Reply::Return(S_OK))
 }

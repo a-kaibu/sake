@@ -120,6 +120,7 @@ impl Thing {
             Thing::Target(target) => match target.place {
                 Place::Window { .. } => Class::WindowTarget,
                 Place::Bitmap(_) => Class::BitmapTarget,
+                Place::Context => Class::Context,
             },
             Thing::Bitmap(_) => Class::Bitmap,
             Thing::Solid(_) => Class::Solid,
@@ -128,17 +129,28 @@ impl Thing {
         }
     }
 
+    /// 属する装置の参照を幾つ持つか。
+    ///
+    /// # 契約
+    /// - 後: 描画先は [`Place::device_refs`]、他は 1 @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dunset::the_default_host_matches_windows)
+    const fn device_refs(&self) -> usize {
+        match self {
+            Thing::Target(target) => target.place.device_refs(),
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => 1,
+        }
+    }
+
     /// 装置の他に、参照を一つずつ持つオブジェクトのポインタ。
     ///
     /// # 契約
-    /// - 後: 描画先は工場を二つと、合わせた描画先ならビットマップを二つ。線形グラデーションは色の並び @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ。線形グラデーションは色の並び @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     fn holds(&self) -> Vec<u32> {
         match self {
-            Thing::Target(target) => match target.place {
-                Place::Window { .. } => vec![target.factory; 2],
-                Place::Bitmap(bitmap) => vec![target.factory, target.factory, bitmap, bitmap],
+            Thing::Target(target) => match target.place.bitmap() {
+                Some(bitmap) => vec![target.factory, target.factory, bitmap, bitmap],
+                None => vec![target.factory; 2],
             },
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::Stops(_) => Vec::new(),
@@ -225,7 +237,11 @@ impl Object {
         match self {
             Object::Factory => Vec::new(),
             Object::Sink(held) | Object::Device(Device { factory: held, .. }) => vec![*held],
-            Object::Owned(device, thing) => core::iter::once(*device).chain(thing.holds()).collect(),
+            Object::Owned(device, thing) => {
+                let mut held = vec![*device; thing.device_refs()];
+                held.extend(thing.holds());
+                held
+            }
             Object::Made(factory, Body::Group(group)) => core::iter::once(*factory).chain(group.sources.iter().copied()).collect(),
             Object::Made(factory, Body::Transformed(source, _)) => vec![*factory, *source],
             Object::Made(factory, Body::Rectangle(_) | Body::Rounded(_) | Body::Ellipse(_) | Body::Path(..) | Body::Stroke(_) | Body::Block(_)) => vec![*factory],
@@ -249,7 +265,7 @@ const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Path) => &vtables::ID2D1PATHGEOMETRY1,
         (Face::Main, Class::Sink) => &vtables::ID2D1GEOMETRYSINK,
         (Face::Main, Class::Stroke) => &vtables::ID2D1STROKESTYLE1,
-        (Face::Context, _) => &vtables::ID2D1DEVICECONTEXT,
+        (Face::Context, _) | (Face::Main, Class::Context) => &vtables::ID2D1DEVICECONTEXT,
         (Face::Interop, _) => &vtables::ID2D1GDIINTEROPRENDERTARGET,
         (Face::Main, Class::Block) => &vtables::ID2D1DRAWINGSTATEBLOCK1,
         (Face::Main, Class::Device) => &vtables::ID2D1DEVICE,

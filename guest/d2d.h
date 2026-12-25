@@ -1,5 +1,5 @@
 /* Direct2D のゲストが使う宣言。SDK のヘッダには依存しない。方法は仮想関数の表の番号 (SDK の d2d1.h の宣言の順) で呼ぶ。
- * 番号の並びは crates/sake/src/win/d2d1/vtables.rs と同じ (試験 com_vtables が確かめる)。float の引数はビットのまま渡す。 */
+ * 番号の並びは crates/sake-dxgi/src/d2d1/vtables.rs と同じ (試験 com_vtables が確かめる)。float の引数はビットのまま渡す。 */
 #ifndef SAKE_GUEST_D2D_H
 #define SAKE_GUEST_D2D_H
 

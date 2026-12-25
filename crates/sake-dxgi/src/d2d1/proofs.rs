@@ -1,16 +1,18 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
 use super::brush::{Linear, Look, Stops};
+use super::context::Modes;
 use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
 use super::figure::Outline;
-use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, ONLY_DEVICE_MEASURED, UNKNOWN, Wanted, answered, wanted};
+use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, OWNER_MEASURED, UNKNOWN, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
 use super::path::{Counts, Fault, Path, Step};
 use super::sink::drawable;
 use super::stroke::{acceptable, pattern};
+use super::target::Place;
 use sake::win::error::WinError;
 use sake_vector::real::Real;
 
@@ -98,8 +100,8 @@ fn d2d_interfaces() {
     let at: usize = kani::any();
     kani::assume(at < MEASURED.len());
     let iid = MEASURED[at];
-    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops] {
-        let target = matches!(class, Class::WindowTarget | Class::BitmapTarget);
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops] {
+        let target = matches!(class, Class::WindowTarget | Class::BitmapTarget | Class::Context);
         let own = iid == UNKNOWN || answered(class).contains(&iid);
         let expected = if own {
             Wanted::Face(Face::Main)
@@ -291,15 +293,45 @@ fn d2d_device_texture_memory() {
     assert!(device.factory == factory && device.source.is_none());
 }
 
-/// 装置だけで測った IID: 装置は ID2D1Device と ID2D1Device1 に作ったときのポインタで答え、他は拒む。装置でない物では測っていない。
+/// 装置と描画先で測った IID: 装置は ID2D1Device と ID2D1Device1、文脈は ID2D1DeviceContext1 に作ったときのポインタで、文脈でない描画先は ID2D1DeviceContext1 に文脈のポインタで答え、他は拒む。工場では測っていない。
 #[kani::proof]
 #[kani::unwind(27)]
 fn d2d_device_interfaces() {
     let at: usize = kani::any();
-    kani::assume(at < ONLY_DEVICE_MEASURED.len());
-    let iid = ONLY_DEVICE_MEASURED[at].to_le_bytes();
-    let expected = if at < 2 { Wanted::Face(Face::Main) } else { Wanted::Refused };
-    assert!(wanted(Class::Device, iid) == Ok(expected));
+    kani::assume(at < OWNER_MEASURED.len());
+    let iid = OWNER_MEASURED[at].to_le_bytes();
+    let expected = |own: bool| if own { Wanted::Face(Face::Main) } else { Wanted::Refused };
+    assert!(wanted(Class::Device, iid) == Ok(expected(at < 2)));
+    assert!(wanted(Class::Context, iid) == Ok(expected(at == 2)));
     assert!(wanted(Class::Factory, iid).is_err());
-    assert!(wanted(Class::WindowTarget, iid).is_err());
+    for class in [Class::WindowTarget, Class::BitmapTarget] {
+        let expected = if at == 2 { Wanted::Face(Face::Context) } else { Wanted::Refused };
+        assert!(wanted(class, iid) == Ok(expected));
+    }
+}
+
+/// 全ての二つの番号: 混ぜ方は 0 から 4、長さの単位は 0 と 1 だけが置かれ、他の番号と、もう一方を置くことでは変わらない。
+#[kani::proof]
+#[kani::unwind(9)]
+fn d2d_context_modes() {
+    let [blend, unit, late, wide]: [u32; 4] = kani::any();
+    assert!(Modes::PLAIN.numbers() == [0, 0]);
+    let held = Modes::PLAIN.blending(blend).measuring(unit);
+    let [kept, scale] = held.numbers();
+    assert!(kept == if blend <= 4 { blend } else { 0 });
+    assert!(scale == if unit <= 1 { unit } else { 0 });
+    kani::assume(late > 4 && wide > 1);
+    assert!(held.blending(late).measuring(wide) == held);
+}
+
+/// 全てのビットマップのポインタ: 描く先を持たないのは文脈だけで、装置の参照の数は描く先の種類だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_places() {
+    let [kind, hwnd, bitmap]: [u32; 3] = kani::any();
+    let window = Place::Window { kind, hwnd, lost: kani::any(), bitmap };
+    assert!(window.bitmap() == Some(bitmap) && window.device_refs() == 5);
+    let child = Place::Bitmap(bitmap);
+    assert!(child.bitmap() == Some(bitmap) && child.device_refs() == 3);
+    assert!(Place::Context.bitmap().is_none() && Place::Context.device_refs() == 5);
 }
