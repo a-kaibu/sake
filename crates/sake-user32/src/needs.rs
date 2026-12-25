@@ -795,7 +795,7 @@ pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Resul
 /// 篩型で絞らない: 絵の部分の並びはどの長さでも (描くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, &[sake_gdi32::look::Op]) -> Result<(), End>)]
 pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[sake_gdi32::look::Op]) -> Result<(), End> {
-    sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), dc.0, ops)
+    sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), sake_gdi32::look::API, dc.0, ops)
 }
 
 /// 文字列 `first` と `second` の、一覧の並びの順 (kernel32 の lstrcmpiA と同じ、大文字と小文字を区別しない比べ方)。

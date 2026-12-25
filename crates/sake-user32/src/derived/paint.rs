@@ -83,6 +83,9 @@ pub enum Stage {
     /// ウィンドウの DC に、ボタンの文字をその場で描いて画面へ見せ、DC を消す。
     #[save(10)]
     Cued,
+    /// 棒のウィンドウの DC に、棒を描いて画面へ見せ、DC を消す ([`super::progress::draw`])。
+    #[save(11)]
+    Bar,
 }
 
 /// 描くウィンドウと、その BUTTON か STATIC の状態。
@@ -424,7 +427,7 @@ pub(crate) fn colored(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: 
         }
         // 複数行の欄は、VCL の読むだけの欄の COLOR_BTNFACE も測った (guest/wizmemo.ja-golden の face)。
         Derived::Edit(field) => super::ink::colored(if field.many() { back } else { rgb(Color::Window) }, fill, text),
-        Derived::ListBox(_) | Derived::RichEdit(_) | Derived::ComboBox(_) | Derived::DropList => Err(state("描く列の無いコントロール")),
+        Derived::ListBox(_) | Derived::RichEdit(_) | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_) => Err(state("描く列の無いコントロール")),
     }
 }
 
@@ -544,11 +547,18 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
             needs::discard_dc(ctx, dc);
             present(ctx, hwnd);
         }
+        (Stage::Bar, found) => {
+            if let Some((_, _, Derived::Progress(bar))) = found {
+                super::progress::draw(ctx, hwnd, bar, dc)?;
+            }
+            needs::discard_dc(ctx, dc);
+            present(ctx, hwnd);
+        }
         (Stage::Shown, _) => {
             needs::discard_dc(ctx, dc);
             present(ctx, hwnd);
         }
-        (Stage::Font | Stage::Face, Some((_, _, Derived::Static { .. } | Derived::Edit(_) | Derived::RichEdit(_) | Derived::ListBox(_) | Derived::ComboBox(_) | Derived::DropList))) => return Err(state("ボタンでないウィンドウのボタンの段")),
+        (Stage::Font | Stage::Face, Some((_, _, Derived::Static { .. } | Derived::Edit(_) | Derived::RichEdit(_) | Derived::ListBox(_) | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_)))) => return Err(state("ボタンでないウィンドウのボタンの段")),
         (Stage::Behind | Stage::Front | Stage::Font | Stage::Face, None) => {}
     }
     Ok(())

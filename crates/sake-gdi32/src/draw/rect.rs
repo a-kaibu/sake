@@ -89,7 +89,7 @@ pub fn draw_focus_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Res
         return Err(unsupported(API, Gdi32Case::FocusRectEmpty));
     }
     let [(l, t), (r, b)] = target.dc.shift(API)?.points([(left, top), (right, bottom)]);
-    super::super::look::dots(ctx, &target, Area { left: l, top: t, right: r, bottom: b }, mask)?;
+    super::super::look::dots(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, mask)?;
     Ok(Reply::Return(1))
 }
 

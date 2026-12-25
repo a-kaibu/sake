@@ -238,7 +238,8 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - `C:\Windows\system32\<名前>` (区切りは `\` か `/`、大文字と小文字は問わない) は名前だけのときと同じハンドル。
 - 初めて読み込むと GetModuleFileNameA は渡した綴りを返す (名前だけなら `C:\Windows\System32\<名前>`)。
 - 最後のエラー: version.dll は初めてでも変えない (名前だけで初めてなら 0 にする)。user32.dll を完全な名前で初めて読み込むと
-  ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。他の DLL の初めての読み込みは測っていない。
+  ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。sfc.dll (guest/loadsfc.golden) と usp10.dll
+  (guest/loadusp.golden) も初めてでも変えない。他の DLL の初めての読み込みは測っていない。
 - usp10.dll も読み込める。sake の表に無い DLL は、下の一覧にあれば Unsupported で止める (無いとは答えない)。
 
 ## MoveFileA・MoveFileExA・CopyFileA (guest/movecopy.golden、808 と CI の Windows、2026-12-21)

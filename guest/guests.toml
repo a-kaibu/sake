@@ -2923,6 +2923,26 @@ about = "視覚スタイルのボタンの部品 (ラジオとチェック) の�
 exit = 42
 
 [[guest]]
+name = "themebar"
+about = "視覚スタイルの進み具合の棒の部品 (枠・塗り・流れる光) の絵を日本語版 Windows (932) と比べるゲスト (`guest/themebar.c`、資源は `guest/themebar.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizprog"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウの作成・範囲と位置・伸び方・流れる光を日本語版 Windows (932) と比べるゲスト (`guest/wizprog.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizprog.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizbeat"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウが、伸びる途中のタイマーと PBM_SETPOS でその場で描き直すかを日本語版 Windows (932) と比べるゲスト (`guest/wizbeat.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizbeat.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "wizrange"
+about = "見えるウィザードの、進み具合の棒 (msctls_progress32) を受け継いだウィンドウの範囲と状態の替え方と、いろいろな幅の塗りを光が明るくする絵を日本語版 Windows (932) と比べるゲスト (`guest/wizrange.c`、部品は `guest/wizmeter.h`・`guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizrange.rc`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
 name = "wizlist"
 about = "見えるウィザードの、アプリが行を描く LISTBOX の作成・行の追加・描画・選択・フォーカスと、見えるウィンドウのある EnumWindows を日本語版 Windows (932) と比べるゲスト (`guest/wizlist.c`、部品は `guest/wizpaint.h`・`guest/wizfield.h`・`guest/lastkey.h`、資源は `guest/wizlist.rc`、体験版 c02c)。"
 exit = 42
@@ -4181,6 +4201,11 @@ codepage = 1252
 [[guest]]
 name = "fileattr"
 about = "ファイルの時刻の比べ方と地方時からの変換 (CompareFileTime・LocalFileTimeToFileTime)、ディスクの空き (GetDiskFreeSpaceA・GetDiskFreeSpaceExA)、属性を変える SetFileAttributesA と読み取り専用の効き目のゲスト (`guest/fileattr.c`)。"
+golden = true
+
+[[guest]]
+name = "loadsfc"
+about = "sfc.dll を完全な名前と裸の名前で読み込んだときのエラー・路と、SfcIsFileProtected を引くゲスト (`guest/loadsfc.c`、体験版 c02c)。"
 golden = true
 
 [[guest]]
