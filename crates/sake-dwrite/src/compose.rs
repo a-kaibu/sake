@@ -10,11 +10,11 @@ use super::Dwrite;
 use super::api::works;
 use super::cases::DwriteCase;
 use super::first::Work;
-use super::format::{Choice, Spacing, Trimming};
+use super::format::{Choice, Trimming};
 use sake_dwrite_core::grains::{Grain, grains};
 use super::layout::justify::{Edges, Seat, justified, stretch_of};
 use sake_dwrite_core::levels::{depth, turned};
-use super::layout::place::{Across, Rise, Row, bounds, left_of, rows, spaced, top_of};
+use sake_dwrite_core::place::{Across, Pitch, Rise, Row, bounds, left_of, rows, spaced, top_of};
 use super::layout::state::Layout;
 use sake_dwrite_core::wrap::{Cluster, Line, Role, Wrapping, lines};
 use super::measuring::{Asked, answer};
@@ -265,7 +265,7 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
     let frame = Frame {
         sides: layout.sides.map(f32::from_bits),
         tab: f32::from_bits(layout.format.tab),
-        spacing: layout.format.spacing,
+        spacing: layout.format.spacing.pitch(),
         wrapping: wrapping_of(choices.get(Choice::Wrapping), layout.format.trimming.granularity != 0),
         trimming: layout.format.trimming,
         sign: Sign::of(layout)?,
@@ -337,7 +337,7 @@ pub(super) struct Frame {
     /// タブの止まりの間隔。
     tab: f32,
     /// 行の間隔。
-    spacing: Spacing,
+    spacing: Pitch,
     /// 折り返しの方法。
     wrapping: Wrapping,
     /// 入りきらない文字の切り方。
