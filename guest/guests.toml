@@ -607,6 +607,11 @@ about = "GDI の GradientFill のゲスト (`guest/gdigrad.c`)。"
 golden = true
 
 [[guest]]
+name = "gradtri"
+about = "GradientFill の三角形のゲスト (`guest/gradtri.c`)。"
+golden = true
+
+[[guest]]
 name = "gdistr"
 about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
 golden = true
