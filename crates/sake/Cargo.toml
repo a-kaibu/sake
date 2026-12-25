@@ -54,6 +54,7 @@ sake-user32.workspace = true
 sake-services.workspace = true
 sake-winmm.workspace = true
 proptest.workspace = true
+sake-dst.workspace = true
 sake-harness.workspace = true
 sake-testkit.workspace = true
 sake-jit.workspace = true

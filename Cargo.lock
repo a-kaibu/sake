@@ -578,6 +578,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-crt",
+ "sake-dst",
  "sake-font",
  "sake-gdi32",
  "sake-guestmem",
@@ -846,6 +847,18 @@ dependencies = [
  "sake-num",
  "sake-save",
  "sake-winmm",
+]
+
+[[package]]
+name = "sake-dst"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake",
+ "sake-harness",
+ "sake-host-fake",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]

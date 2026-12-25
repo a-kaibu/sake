@@ -702,6 +702,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-dst]
+about = "決定的シミュレーション試験: 種から世界を決めてゲストを偽のホストで動かし、性質を確かめて、破れた指定を小さくする。製品のコードは依存しない"
+dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-num", "sake-save"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
 dependencies = ["sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-x64"]
