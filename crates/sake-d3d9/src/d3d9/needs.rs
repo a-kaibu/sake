@@ -4,11 +4,11 @@
 use kome::Resource;
 
 use sake::end::End;
+use sake::host::Shown;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
 use sake_gdi32::{Dib, Lent};
 use sake_raster::drawing::Drawing;
-use sake::win::state;
 use sake::win::args::Hwnd;
 
 use super::D3d9;
@@ -66,15 +66,13 @@ pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 面は `drawing` @test(sake::guests d3d9state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を書き換えた後でホストへ見せる途中で止まる
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
-    desk.gdi.windows.present(env, Hwnd(hwnd));
-    Ok(())
+    desk.gdi.windows.hang_over(env, Hwnd(hwnd), Shown::Drawing(Box::new(drawing)))
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。
