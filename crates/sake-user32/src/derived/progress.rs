@@ -269,9 +269,9 @@ const fn answer(message: u32, wparam: u32) -> Option<u32> {
         (PBM_GETSTATE, 0) | (PBM_SETSTATE, NORMAL) => Some(NORMAL),
         (PBM_SETSTATE, state) if state != ERROR && state != PAUSED => Some(0),
         (WM_ERASEBKGND, _) => Some(TRUE),
-        (WM_GETDLGCODE | WM_GETTEXTLENGTH, 0) => Some(0),
-        (WM_STYLECHANGING | WM_STYLECHANGED, GWL_EXSTYLE) => Some(0),
-        (WM_CREATE | WM_SIZE | WM_MOVE | WM_SHOWWINDOW | WM_DESTROY | WM_NCDESTROY | WM_UAHDESTROYWINDOW, _) => Some(0),
+        (WM_GETDLGCODE | WM_GETTEXTLENGTH, 0)
+        | (WM_STYLECHANGING | WM_STYLECHANGED, GWL_EXSTYLE)
+        | (WM_CREATE | WM_SIZE | WM_MOVE | WM_SHOWWINDOW | WM_DESTROY | WM_NCDESTROY | WM_UAHDESTROYWINDOW, _) => Some(0),
         _ => None,
     }
 }

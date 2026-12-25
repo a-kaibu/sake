@@ -38,9 +38,8 @@ pub fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va, Hbrus
 /// 番地 `rect` の論理の矩形を、左上と右下の順に直して `target` の装置の座標にしたもの。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Va) -> Result<Area, End>)]
 fn normalized_area(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, rect: Va) -> Result<Area, End> {
-    let [left, top, right, bottom] = read_rect_normalized(ctx, api, rect.get())?;
-    let [(left, top), (right, bottom)] = target.dc.shift(api)?.points([(left, top), (right, bottom)]);
-    Ok(Area { left, top, right, bottom })
+    let rect = read_rect_normalized(ctx, api, rect.get())?;
+    Ok(target.dc.shift(api)?.area(rect))
 }
 
 /// user32 の InvertRect: 論理の矩形の画素を反転する (右と下の端は含まない)。
@@ -88,8 +87,8 @@ pub fn draw_focus_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> Res
     if right <= left || bottom <= top {
         return Err(unsupported(API, Gdi32Case::FocusRectEmpty));
     }
-    let [(l, t), (r, b)] = target.dc.shift(API)?.points([(left, top), (right, bottom)]);
-    super::super::look::dots(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, mask)?;
+    let area = target.dc.shift(API)?.area([left, top, right, bottom]);
+    super::super::look::dots(ctx, API, &target, area, mask)?;
     Ok(Reply::Return(1))
 }
 

@@ -87,16 +87,14 @@ fn target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, within: Option<Are
 ///
 /// # 契約
 /// - 拒む: [`draw_target`] の拒むものなら `End`
-/// - 後: 二つの隅を [`crate::mapping::Shift::points`] で写した矩形 @test(sake::wizard themebtn_matches_japanese_windows)
+/// - 後: 二つの隅を [`crate::mapping::Shift::area`] で写した矩形 @test(sake::wizard themebtn_matches_japanese_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 座標はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, [i32; 4]) -> Result<Area, End>)]
-pub fn device(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, [left, top, right, bottom]: [i32; 4]) -> Result<Area, End> {
-    let target = draw_target(ctx, api, dc)?;
-    let [(left, top), (right, bottom)] = target.dc.shift(api)?.points([(left, top), (right, bottom)]);
-    Ok(Area { left, top, right, bottom })
+pub fn device(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rect: [i32; 4]) -> Result<Area, End> {
+    Ok(draw_target(ctx, api, dc)?.dc.shift(api)?.area(rect))
 }
 
 /// 関数 `api` のために、DC `dc` に `ops` を順に描く。
