@@ -9,8 +9,9 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library();
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(2));
-    for (name, at) in &library.symbols {
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(6));
+    let data_names: [&[u8]; 4] = [b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
+    for (name, at) in library.symbols.iter().filter(|(name, _)| !data_names.contains(name)) {
         assert_eq!(at % 16, 0);
         assert_eq!(library.find(name), Some(*at));
         if *name == b"___error" {
@@ -47,4 +48,23 @@ fn every_function_makes_its_call() {
         assert_eq!(after.saturating_add(usize::try_from(word(&library.code, store.saturating_add(2))).unwrap()), PAGE);
     }
     assert_eq!(library.find(b"_printf"), None);
+}
+
+/// `abort` と `__stack_chk_fail` は自分へ SIGABRT を送る。番人の値はデータの頁にあり、下のバイトが 0。
+#[test]
+fn aborting_and_the_guard() {
+    let library = library();
+    let at = library.find(b"_abort").unwrap();
+    assert_eq!(library.find(b"___stack_chk_fail"), Some(at));
+    assert_eq!(word(&library.code, at.saturating_add(1)), 0x200_0014);
+    assert_eq!(word(&library.code, at.saturating_add(10)), 6);
+    assert_eq!(word(&library.code, at.saturating_add(20)), 0x200_0025);
+    let binder = library.find(b"dyld_stub_binder").unwrap();
+    assert_eq!(library.code.get(binder..binder.saturating_add(2)), Some(&[0x0F, 0x0B][..]));
+    let guard = library.find(b"___stack_chk_guard").unwrap();
+    assert_eq!(guard.saturating_sub(PAGE), 8);
+    let value = library.data.get(8..).unwrap();
+    assert_eq!(value.len(), 8);
+    assert_eq!(value.first(), Some(&0));
+    assert!(value.iter().any(|byte| *byte != 0));
 }

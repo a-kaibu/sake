@@ -1,0 +1,14 @@
+length=0x00000005 error=0x000004d2
+length empty=0x00000000 error=0x000004d2
+length set=0x0000000a error=0x000004d2
+length null=0x00000000 error=0x00000578
+alive=0x00000000 error=0x00000584
+length gone=0x00000000 error=0x00000578
+other module=0x00000000 error=0x00000583
+by name other case=0x00000001 error=0x000004d2
+again=0x00000000 error=0x00000583
+by atom=0x00000001 error=0x000004d2
+atom again=0x00000000 error=0x00000006
+atom again by A=0x00000000 error=0x00000006
+wide class by A=0x00000001 error=0x000004d2
+narrow class by W=0x00000001 error=0x000004d2

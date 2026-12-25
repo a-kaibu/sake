@@ -188,7 +188,7 @@ pub struct Movies {
     service: Option<(ThreadId, ObjectId)>,
     /// 読み込み中のファイル (要求の番号ごと、[`super::READS`])。
     #[save(4)]
-    reads: std::collections::BTreeMap<IoId, MovieRead>,
+    reads: sake_ordered::BTreeMap<IoId, MovieRead>,
 }
 
 impl Movies {
@@ -206,7 +206,7 @@ impl Movies {
     ///
     /// # 契約
     /// - 後: 一つでもあれば真 @test(sake::guests mcistop::the_default_host_matches_windows)
-    pub(super) fn any_open(&self) -> bool {
+    pub(super) const fn any_open(&self) -> bool {
         self.player.is_some() || !self.reads.is_empty()
     }
 

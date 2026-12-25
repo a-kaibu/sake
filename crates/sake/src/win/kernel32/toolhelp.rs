@@ -10,7 +10,7 @@ mod proofs;
 
 use sake_save::Save;
 use crate::win::args::{Flags, ProcessNumber};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::end::End;
 use crate::guest::Va;

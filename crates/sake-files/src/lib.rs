@@ -60,7 +60,7 @@ pub use crate::tree::Told;
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::processes::Own;
 use crate::store::Store;

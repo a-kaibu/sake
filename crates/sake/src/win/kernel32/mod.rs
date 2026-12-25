@@ -49,6 +49,7 @@ mod machine;
 pub mod manifest;
 pub mod mapping;
 mod relocate;
+pub mod shellfile;
 pub(in crate::win) mod copyex;
 mod marks;
 mod volume;
@@ -111,7 +112,7 @@ pub mod codepage;
 pub(super) mod seh;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::handles::Handle;
 

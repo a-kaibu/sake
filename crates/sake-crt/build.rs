@@ -28,6 +28,23 @@ const RUNTIMES: [Runtime; 5] = [
     Runtime { name: "sakeweb", base: "/base:0x76E00000", sources: &["sakeweb"], imports: &["kernel32", "user32", "sakeuser32"], entry: DllEntry::Absent, machine: Machine::X86 },
 ];
 
+/// 番地の幅を 32 ビットと決めて書いた所を誤りにする翻訳の指定 (ポインタと整数の型の食い違いは clang の初めからの警告)。
+const WIDE_CHECKS: [&str; 1] = ["-Wshorten-64-to-32"];
+/// [`WIDE_CHECKS`] が見つけるべき書き方。
+const NARROWED: &str = "unsigned int narrowed(__SIZE_TYPE__ size) { return size; }\n";
+
+/// msvcrt の部品を 64 ビットの形でも翻訳して、番地の幅を 32 ビットと決めた書き方を断る。x86 の例外の枠は含まない。断れることは、
+/// 毎回 [`NARROWED`] で確かめる。
+fn wide_check(crt: &std::path::Path, wide: &std::path::Path) -> Result<(), String> {
+    compile(Machine::X64, crt, wide, "msvcrt", Language::C, &WIDE_CHECKS)?;
+    let wrong = wide.join("narrowed.c");
+    std::fs::write(&wrong, NARROWED).map_err(|error| format!("{}: {error}", wrong.display()))?;
+    match compile(Machine::X64, wide, wide, "narrowed", Language::C, &WIDE_CHECKS) {
+        Err(_) => Ok(()),
+        Ok(_) => Err("64 ビットの翻訳が、幅を狭める書き方を見逃す".to_owned()),
+    }
+}
+
 fn build() -> Result<(), String> {
     // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
     let (out, guest) = sake_guestbuild::dirs(&["crt", "kernel32.def", "user32.def", "ole32.def", "dsound.def", "sake.def", "sakequartz.def", "sakeuser32.def"])?;
@@ -56,6 +73,7 @@ fn build() -> Result<(), String> {
         let implib = dir.join(format!("{library}-own.lib"));
         link_dll(Library { machine, def: &crt.join(format!("{name}.def")), dll: &dll, implib: &implib, entry }, &objects, &libs, &[base])?;
     }
+    wide_check(&crt, &wide)?;
     Ok(())
 }
 

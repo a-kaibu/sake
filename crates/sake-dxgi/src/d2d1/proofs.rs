@@ -3,11 +3,10 @@
 use super::brush::{Linear, Look, Stops};
 use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
-use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
+use super::factory::{DPI, PLAIN_STATE, raw, reals};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object, Thing};
 use super::path::{Counts, Fault, Path, Step};
-use super::sink::drawable;
 use super::stroke::{acceptable, pattern};
 use super::target::Place;
 use sake::win::error::WinError;
@@ -157,17 +156,6 @@ fn d2d_stroke_styles() {
     }
 }
 
-/// 全ての種類と度合い: 工場を作れるのは二つの種類と四つの度合いだけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d2d_factory_arguments() {
-    let (kind, level): (u32, u32) = (kani::any(), kani::any());
-    assert!(known_factory(kind, level) == (matches!(kind, 0 | 1) && matches!(level, 0..=3)));
-    let error = error_after_creation(kind, level, false);
-    assert!((error == WinError::FILE_NOT_FOUND) == (kind > 1 || (kind == 0 && level == 0)));
-    assert!(error_after_creation(kind, level, true) == WinError::SUCCESS);
-}
-
 /// 全ての語: 図形の数と行列は、渡した語がそのまま返る。初めの描画の状態は単位行列で、画面の 1 インチの点の数は 96。
 #[kani::proof]
 #[kani::unwind(49)]
@@ -180,12 +168,11 @@ fn d2d_values_are_kept() {
     assert!(DPI == Real::of(96.0));
 }
 
-/// 全ての塗り方の番号と、二つの図形の並びの全ての番号: 知っている塗り方は二つで、並びの後は無い。
+/// 二つの図形の並びの全ての番号: 並びの後は無い。
 #[kani::proof]
 #[kani::unwind(4)]
 fn d2d_group_sources() {
     let (mode, at, sources): (u32, u32, [u32; 2]) = (kani::any(), kani::any(), kani::any());
-    assert!(known_fill(mode) == matches!(mode, 0 | 1));
     let group = Group { mode, sources: sources.to_vec() };
     let expected = match at {
         0 => Some(sources[0]),
@@ -253,17 +240,6 @@ fn d2d_device_objects_hold_their_parts() {
 fn d2d_stop_collections() {
     let (count, gamma, extend): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     assert!(Stops::acceptable(count, gamma, extend) == (count > 0 && matches!(gamma, 0 | 1) && matches!(extend, 0..=2)));
-}
-
-/// 全ての弧の記述: 受けるかは半径の符号と列挙だけで決まり、点と傾きでは変わらない。負の NaN と -0 は受ける。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d2d_arcs() {
-    let [x, y, width, height, tilt, sweep, size]: [u32; 7] = kani::any();
-    let answer = drawable([x, y, width, height, tilt, sweep, size]);
-    assert!(drawable([0, 0, width, height, 0, sweep, size]) == answer);
-    let negative = |radius: u32| radius > 0x8000_0000 && radius <= 0xFF80_0000;
-    assert!(answer == (!negative(width) && !negative(height) && matches!(sweep, 0 | 1) && matches!(size, 0 | 1)));
 }
 
 /// 全ての記述: 装置を作れるかは、スレッドの使い方と調べる度合いだけで決まる。

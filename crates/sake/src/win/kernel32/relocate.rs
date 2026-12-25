@@ -244,7 +244,7 @@ fn move_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Flags)) -> Res
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で移す
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &Pair, bool) -> Result<Reply, End>)]
-fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
+pub(super) fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
     let files = &ctx.core().files;
     if let Some(obstacle) = files.obstacle(folded_from, NAME_ONLY) {
@@ -339,7 +339,7 @@ const TARGET: Opening = Opening { access: Access::WRITE, share: Share { read: tr
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で写す
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Pair, bool) -> Result<Reply, End>)]
-fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result<Reply, End> {
+pub(super) fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result<Reply, End> {
     let Pair { from, to, folded_from, folded_to } = pair;
     if folded_from == folded_to {
         return ctx.fail(if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION }, FALSE);

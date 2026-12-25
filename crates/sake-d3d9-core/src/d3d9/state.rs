@@ -177,6 +177,8 @@ impl Layout {
 
 /// D3DRS_ZENABLE。
 pub const Z_ENABLE: Key = Key::Render(7);
+/// 深度の面を持つ装置の D3DRS_ZENABLE の最初の値 (D3DZB_TRUE)。
+const Z_ON: [u32; 1] = [1];
 
 /// 一つの状態の値の語。一語の値は領域を取らない。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -416,15 +418,15 @@ impl State {
     /// 今の値。
     ///
     /// # 契約
-    /// - 拒む: 据えていない光、実機が読みを断る番号、深度の面を持つ装置の設定していない D3DRS_ZENABLE なら `None`
-    /// - 後: 据えた値か、最初の値 @test(sake::guests d3d9state::the_default_host_matches_windows)
+    /// - 拒む: 据えていない光と、実機が読みを断る番号なら `None`
+    /// - 後: 据えた値か、最初の値。深度の面を持つ装置の D3DRS_ZENABLE の最初の値は D3DZB_TRUE @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9reset::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn value(&self, key: Key) -> Option<&[u32]> {
         match self.values.get(&key) {
             Some(words) => Some(words.all()),
-            None if self.depth && key == Z_ENABLE => None,
+            None if self.depth && key == Z_ENABLE => Some(&Z_ON),
             None => key.initial(),
         }
     }
@@ -644,6 +646,12 @@ mod tests {
             let opened: State = sake_save::read(&sake_save::write(&state)).expect("書いた状態を読める");
             prop_assert_eq!(&opened.values, &state.values);
             prop_assert_eq!(opened.value(Z_ENABLE), state.value(Z_ENABLE));
+        }
+
+        /// 設定していない D3DRS_ZENABLE は、深度の面を持つ装置なら 1、持たなければ 0。
+        #[test]
+        fn depth_testing_starts_on_only_with_a_depth_surface(depth in any::<bool>()) {
+            prop_assert_eq!(State::new(depth, 4, 4).word(Z_ENABLE), Some(u32::from(depth)));
         }
 
         /// 画素だけのブロックと頂点だけのブロックの覚える状態は、全てを覚えるブロックも覚える。他の種類は何も覚えない。

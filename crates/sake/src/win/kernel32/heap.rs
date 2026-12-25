@@ -23,7 +23,7 @@ use sake_save::Save;
 use crate::win::args::{DataLength, Flags, HeapHandle};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use sake_kernel32_core::memory::heap::{Block, Heap};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};

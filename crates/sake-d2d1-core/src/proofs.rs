@@ -1,5 +1,6 @@
 //! 面の判定と、描画の状態の Kani の証明。
 
+use super::arguments::{drawable, known_factory, known_fill, succeeds_quietly};
 use super::state::{Modes, State, supports};
 use super::wic::Source;
 use super::straight::{Described, judge as straight};
@@ -140,4 +141,33 @@ fn d2d_device_interfaces() {
         let expected = if at == 2 { Wanted::Face(Face::Context) } else { Wanted::Refused };
         assert!(wanted(class, iid) == Ok(expected));
     }
+}
+
+/// 全ての塗り方の番号: 知っている塗り方は二つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_fill_modes() {
+    let mode: u32 = kani::any();
+    assert!(known_fill(mode) == matches!(mode, 0 | 1));
+}
+
+/// 全ての種類と度合い: 工場を作れるのは二つの種類と四つの度合いだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_factory_arguments() {
+    let (kind, level): (u32, u32) = (kani::any(), kani::any());
+    assert!(known_factory(kind, level) == (matches!(kind, 0 | 1) && matches!(level, 0..=3)));
+    assert!(!succeeds_quietly(kind, level, false) == (kind > 1 || (kind == 0 && level == 0)));
+    assert!(succeeds_quietly(kind, level, true));
+}
+
+/// 全ての弧の記述: 受けるかは半径の符号と列挙だけで決まり、点と傾きでは変わらない。負の NaN と -0 は受ける。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_arcs() {
+    let [x, y, width, height, tilt, sweep, size]: [u32; 7] = kani::any();
+    let answer = drawable([x, y, width, height, tilt, sweep, size]);
+    assert!(drawable([0, 0, width, height, 0, sweep, size]) == answer);
+    let negative = |radius: u32| radius > 0x8000_0000 && radius <= 0xFF80_0000;
+    assert!(answer == (!negative(width) && !negative(height) && matches!(sweep, 0 | 1) && matches!(size, 0 | 1)));
 }
