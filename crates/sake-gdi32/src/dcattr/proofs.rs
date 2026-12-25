@@ -88,7 +88,7 @@ fn gdi_kept_attributes() {
         _ => Kept::Space,
     };
     let (brush, pen, layout, space, value): (u32, u32, u32, u32, u32) = kani::any();
-    let before = Attributes { brush_color: ColorRef(brush), pen_color: ColorRef(pen), layout, color_space: Hgdi(space), ..Attributes::INITIAL };
+    let before = Attributes { brush_color: ColorRef::new(brush), pen_color: ColorRef::new(pen), layout, color_space: Hgdi(space), ..Attributes::INITIAL };
     let (put, read): (u8, u8) = kani::any();
     kani::assume(put < 4 && read < 4);
     let mut after = before;

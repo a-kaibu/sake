@@ -75,9 +75,9 @@ enum Point {
 #[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
 const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
-        Value::Background => &mut attributes.background.0,
+        Value::Background => attributes.background.word_mut(),
         Value::Mode => &mut attributes.mode,
-        Value::Text => &mut attributes.text.0,
+        Value::Text => attributes.text.word_mut(),
         Value::Stretch => &mut attributes.stretch,
         Value::Polyfill => &mut attributes.polyfill,
         Value::Rop2 => &mut attributes.rop2,
@@ -137,19 +137,19 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
         return ctx.fail(WinError::INVALID_HANDLE, fail);
     }
     let current = dc_ref_of(ctx.dll(), api, dc)?;
-    Ok(Reply::Return(*value_of_readonly(&current.attributes, which)))
+    Ok(Reply::Return(value_of_readonly(&current.attributes, which)))
 }
 
 /// 属性の `which` の値 (読むだけ)。
-const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
+const fn value_of_readonly(attributes: &Attributes, which: Value) -> u32 {
     match which {
-        Value::Background => &attributes.background.0,
-        Value::Mode => &attributes.mode,
-        Value::Text => &attributes.text.0,
-        Value::Stretch => &attributes.stretch,
-        Value::Polyfill => &attributes.polyfill,
-        Value::Rop2 => &attributes.rop2,
-        Value::Align => &attributes.align,
+        Value::Background => attributes.background.word(),
+        Value::Mode => attributes.mode,
+        Value::Text => attributes.text.word(),
+        Value::Stretch => attributes.stretch,
+        Value::Polyfill => attributes.polyfill,
+        Value::Rop2 => attributes.rop2,
+        Value::Align => attributes.align,
     }
 }
 
