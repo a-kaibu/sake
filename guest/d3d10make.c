@@ -16,6 +16,11 @@ static const IID DEVICE11 = {0xdb6f6ddb, 0xac77, 0x4e88, {0x82, 0x53, 0x81, 0x9d
 static const IID MULTITHREAD = {0x9b7e4e00, 0x342c, 0x4106, {0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0}};
 static const IID OTHER = {0x3e1ff30b, 0xc951, 0x48c3, {0xb0, 0x10, 0x0f, 0xb4, 0x9f, 0x3d, 0xca, 0x71}};
 
+static const IID DEVICE11_1 = {0xa04bfb29, 0x08ef, 0x43d6, {0xa4, 0x9c, 0xa9, 0xbd, 0xbd, 0xcb, 0xe6, 0x86}};
+static const IID DEVICE11_2 = {0x9d06dffa, 0xd1e5, 0x4d07, {0x83, 0xa8, 0x1b, 0xb1, 0x23, 0xf2, 0xf8, 0x41}};
+static const IID DEVICE11_3 = {0xa05c8c37, 0xd2c6, 0x4732, {0xb3, 0xa0, 0x9c, 0xe0, 0xb0, 0xdc, 0x9a, 0xe6}};
+static const IID CONTEXT11 = {0xc0bfa96c, 0xe089, 0x44fb, {0x8e, 0xaf, 0x26, 0xf8, 0x79, 0x61, 0x90, 0xda}};
+
 static void queried(const char *name, void *made, const IID *iid) {
     void *got = (void *)0x11;
     DWORD answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, iid, &got);
@@ -40,6 +45,10 @@ static void looked(void *made) {
     queried("device11", made, &DEVICE11);
     queried("multithread", made, &MULTITHREAD);
     queried("other", made, &OTHER);
+    queried("device11_1", made, &DEVICE11_1);
+    queried("device11_2", made, &DEVICE11_2);
+    queried("device11_3", made, &DEVICE11_3);
+    queried("context", made, &CONTEXT11);
 }
 
 static void plain(const char *name, void *adapter, DWORD type, void *software, DWORD flags, DWORD sdk) {
@@ -138,6 +147,23 @@ void entry(void) {
         put_value("error", GetLastError());
         put(" make1.noout");
         put_value("hr", answer);
+        done();
+    }
+    for (i = 0; i < 2; i++) {
+        DWORD level = 0, answer;
+        void *device11 = NULL, *context11 = NULL;
+        answer = D3D11CreateDevice(adapter, 0, NULL, i, NULL, 0, 7, &device11, &level, &context11);
+        put("make11");
+        put_value("flags", i);
+        put_value("hr", answer);
+        if (answer == 0) {
+            queried("device10", device11, &DEVICE10);
+            queried("device10_1", device11, &DEVICE10_1);
+            queried("multithread", device11, &MULTITHREAD);
+            queried("multithread.context", context11, &MULTITHREAD);
+            SLOT(COUNT, context11, RELEASE)(context11);
+            put_value("release", SLOT(COUNT, device11, RELEASE)(device11));
+        }
         done();
     }
     put("d3d10make: end\r\n");
