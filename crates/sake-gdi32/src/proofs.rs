@@ -235,7 +235,7 @@ fn gdi_region_remove() {
 #[kani::unwind(1)]
 fn gdi_handle_families() {
     use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
-    let any = || match kani::any::<u8>() % 6 {
+    let any = || match kani::any::<u8>() % 7 {
         0 => Family::Dc,
         1 => Family::Bitmap,
         2 => Family::Brush,
