@@ -18,7 +18,7 @@ use crate::win::gdi32::regions::insert_region;
 ///
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: 取り出せば DC にパスは無い。NULL の DC なら ERROR_INVALID_HANDLE、記録を終えたパスが無ければ ERROR_CAN_NOT_COMPLETE で FALSE の答え @test(sake::guests pathfill::the_default_host_matches_windows)
+/// - 後: 取り出せば DC にパスは無い。NULL の DC なら ERROR_INVALID_HANDLE、記録を終えたパスが無ければ最後のエラーを変えずに FALSE の答え @test(sake::guests pathfill::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -29,10 +29,7 @@ fn taken(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Resul
         return Ok(Err(ctx.fail(WinError::INVALID_HANDLE, FALSE)?));
     }
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(unsupported(api, Gdi32Case::NotDc))?;
-    Ok(match current.path.take() {
-        Some(path) => Ok(path),
-        None => Err(ctx.fail(WinError::CAN_NOT_COMPLETE, FALSE)?),
-    })
+    Ok(current.path.take().ok_or(Reply::Return(FALSE)))
 }
 
 /// DC `dc` のパスを取り出して、描ける面に `draw` で描く。
@@ -61,12 +58,12 @@ fn fill_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, lo
     fill_fixed_rows_pattern(ctx, target, &rows, &pat)
 }
 
-/// 輪郭を選んだペンでなぞる。破線の位相は輪郭ごとに 0 から始まる。
+/// 輪郭を選んだペンでなぞる。破線の位相は輪郭ごとに 0 から始まり、MoveToEx の後の数え直しの印は残る。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &[Figure]) -> Result<(), End>)]
 fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, figures: &[Figure]) -> Result<(), End> {
     let Some(pen) = pen_frame(ctx, api, canvas)? else { return Ok(()) };
     for figure in figures {
-        stroke(ctx, api, canvas, &pen, Phase::Afresh, &path_spots(&figure.outline())?)?;
+        stroke(ctx, api, canvas, &pen, Phase::Framed, &path_spots(&figure.outline())?)?;
     }
     Ok(())
 }
@@ -106,10 +103,7 @@ fn region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Resu
         Err(reply) => return Ok(Err(reply)),
     };
     let winding = dc_ref_of(ctx.dll(), api, dc.0)?.attributes.polyfill == 2;
-    Ok(match path.loops() {
-        Some(loops) => Ok(loops.region(winding)),
-        None => Err(ctx.fail(WinError::CAN_NOT_COMPLETE, FALSE)?),
-    })
+    Ok(path.loops().map(|loops| loops.region(winding)).ok_or(Reply::Return(FALSE)))
 }
 
 /// GDI の PathToRegion: パスの輪郭を閉じた中の、装置の座標の領域を作り、パスを捨てる。作れなければ 0。
@@ -126,7 +120,11 @@ pub(in crate::win::gdi32) fn path_to_region(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn select_clip_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
     const API: &str = "SelectClipPath";
-    let Some(mode) = Mode::of(mode.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    // 知らないモードなら、パスも最後のエラーも変えない。
+    let Some(mode) = Mode::of(mode.0) else { return Ok(Reply::Return(FALSE)) };
     match region(ctx, API, dc)? {
         Ok(region) => {
             combine_clip(ctx, API, dc.0, region, mode)?;

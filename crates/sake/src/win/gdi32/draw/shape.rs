@@ -1,11 +1,12 @@
-//! 図形: Rectangle・Arc・ArcTo・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
-use crate::win::args::{Coord, Extent, Hdc};
+//! 図形: Rectangle・Arc・ArcTo・AngleArc・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
+use crate::win::args::{Coord, Extent, Hdc, Number};
 use super::*;
 use crate::win::gdi32::mapping::Lay;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
-use sake_raster::gdi::arc::Turn;
+use sake_raster::gdi::arc::{Reach, Turn};
 use sake_raster::gdi::figure::{Figure, Segment, Slice, Spot};
 
 /// 図形の行き先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何もせず TRUE が図形の答え。
@@ -128,20 +129,52 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let from = sink.position(API)?;
+    follow(ctx, API, dc, &sink, figure)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// 今の位置から弧 `figure` の始まりへの線と弧を引き、弧の終わりを位置にする (ArcTo と AngleArc)。
+///
+/// # 契約
+/// - 前: `sink` は DC `dc` の行き先
+/// - 拒む: [`Sink::position`]・[`pen_frame`]・[`stroke`] の拒むもの
+/// - 後: 破線の位相は前の線に続く @test(sake::guests gdiarc::the_default_host_matches_windows) @test(sake::guests anglearc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 線の途中まで書いたところで止まる
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc, &Sink, Figure) -> Result<(), End>)]
+fn follow(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, sink: &Sink, figure: Figure) -> Result<(), End> {
+    let from = sink.position(api)?;
     let landed = figure.end();
-    match &sink {
-        Sink::Path(tape) => {
-            tape.extend(ctx, from, std::iter::once(Segment::Line(figure.start)).chain(figure.segments))?;
-        }
+    match sink {
+        Sink::Path(tape) => tape.extend(ctx, from, std::iter::once(Segment::Line(figure.start)).chain(figure.segments))?,
         Sink::Canvas(canvas) => {
-            if let Some(pen) = pen_frame(ctx, API, canvas)? {
+            if let Some(pen) = pen_frame(ctx, api, canvas)? {
                 let line: Vec<Spot> = std::iter::once(from).chain(figure.outline()).collect();
-                stroke(ctx, API, canvas, &pen, Phase::Onward, &path_spots(&line)?)?;
+                stroke(ctx, api, canvas, &pen, Phase::Onward, &path_spots(&line)?)?;
             }
         }
     }
     ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.place.land(landed);
+    Ok(())
+}
+
+/// GDI の AngleArc: 今の位置から円の弧の始まりへの線と、中心 `(x, y)`・半径 `radius` の円の `start` 度から `sweep` 度の弧を引き、弧の終わりを位置にする。
+///
+/// 半径は符号つきで読み、負なら FALSE。向きは `sweep` の符号だけで決まり、SetArcDirection は効かない (kikizake の GDI.PATH.ANGLEARC)。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Number, f32, f32)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, radius, start, sweep): (Hdc, Coord, Coord, Number, f32, f32)) -> Result<Reply, End> {
+    const API: &str = "AngleArc";
+    if dc.0 == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    let sink = sink(ctx, API, dc)?;
+    let radius = radius.0.cast_signed();
+    if radius < 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let center = sink.shift(API)?.point(x.0, y.0);
+    let Some(figure) = Figure::angle_arc(center, i64::from(radius), start, sweep) else { return Ok(Reply::Return(FALSE)) };
+    follow(ctx, API, dc, &sink, figure)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -200,12 +233,14 @@ fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &P
 
 /// 箱に入る図形を描いて TRUE。枠のペンがあれば輪郭 `outline` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
 /// 記録の途中なら輪郭をパスへ足す。
-fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(Area, Turn) -> Option<Figure>) -> Result<Reply, End> {
+fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(Area, Turn, Reach) -> Option<Figure>) -> Result<Reply, End> {
     let (sink, area) = match boxed(ctx, api, dc, corners, |_, sink| Ok(Lay::Shift(sink.shift(api)?)))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let figure = outline(area, sink.turn());
+    // ペンの無い図形は、記録の途中でも枠を引かない図形の箱から作る (guest/pathfill.golden の unframed)。
+    let framed = ctx.dll().pen_on(sink.dc()).is_some_and(|pen| pen.style != 5);
+    let figure = outline(area, sink.turn(), if framed { Reach::Framed } else { Reach::Filled });
     match &sink {
         Sink::Path(tape) => tape.record(ctx, |path| path.add(figure))?,
         Sink::Canvas(canvas) => {
@@ -251,5 +286,5 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
     let corner = (corner_w.0, corner_h.0);
-    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |area, turn| Some(Figure::round_rect(area, corner, turn)))
+    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |area, turn, reach| Some(Figure::round_rect(area, corner, turn, reach)))
 }

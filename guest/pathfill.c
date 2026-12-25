@@ -29,6 +29,7 @@ IMPORT BOOL WINAPI Ellipse(HDC dc, int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI RoundRect(HDC dc, int left, int top, int right, int bottom, int width, int height);
 IMPORT BOOL WINAPI Pie(HDC dc, int left, int top, int right, int bottom, int sx, int sy, int ex, int ey);
 IMPORT int WINAPI SetPolyFillMode(HDC dc, int mode);
+IMPORT int WINAPI SetArcDirection(HDC dc, int direction);
 IMPORT int WINAPI SetBkMode(HDC dc, int mode);
 IMPORT int WINAPI SetROP2(HDC dc, int mode);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, DWORD color);
@@ -287,6 +288,34 @@ static void drawn(HDC dc, const char *kind, DWORD chosen) {
     }
 }
 
+/* 今のペンで記録した図形の点。 */
+static void unframed(HDC dc, const char *kind) {
+    static POINT points[64];
+    static BYTE types[64];
+    int i;
+    int k;
+    put(kind);
+    put("\r\n");
+    for (i = 3; i < 7; i++) {
+        int count;
+        record(dc, SHAPES[i].draw);
+        count = GetPath(dc, points, types, 64);
+        for (k = 0; k < count; k++) {
+            put(SHAPES[i].name);
+            put(".");
+            dec(k);
+            put("=");
+            dec(points[k].x);
+            put(" ");
+            dec(points[k].y);
+            put(" ");
+            dec(types[k]);
+            put("\r\n");
+        }
+        AbortPath(dc);
+    }
+}
+
 /* パスの領域。 */
 static void regions(HDC dc, const char *kind) {
     int i;
@@ -388,7 +417,11 @@ void entry(void) {
     drawn(dc, "dash", 0x3FFu);
     between(dc);
     SelectObject(dc, GetStockObject(8));
-    drawn(dc, "nopen", 0x012u);
+    drawn(dc, "nopen", 0x07Au);
+    unframed(dc, "unframed");
+    SetArcDirection(dc, 2);
+    unframed(dc, "unframed.cw");
+    SetArcDirection(dc, 1);
     SelectObject(dc, GetStockObject(7));
     SelectObject(dc, GetStockObject(5));
     drawn(dc, "hollow", 0x012u);

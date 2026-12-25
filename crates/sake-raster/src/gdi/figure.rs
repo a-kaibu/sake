@@ -94,19 +94,22 @@ impl Figure {
 
     /// Ellipse の輪郭。右端の中ほどから始まる。大きさが無ければ `None`。
     #[must_use]
-    pub fn ellipse(area: Area, turn: Turn) -> Option<Figure> {
-        let points = arc::ellipse_frame([area.left, area.top, area.right, area.bottom], turn)?;
-        let (&start, rest) = points.split_first()?;
-        Some(Figure { start, segments: curves(rest), closed: true })
+    pub fn ellipse(area: Area, turn: Turn, reach: Reach) -> Option<Figure> {
+        let corners = [area.left, area.top, area.right, area.bottom];
+        let points = match reach {
+            Reach::Framed => Vec::from(arc::ellipse_frame(corners, turn)?),
+            Reach::Filled => arc::unframed_ellipse(corners, turn),
+        };
+        Figure::bezier(&points).map(|figure| Figure { closed: true, ..figure })
     }
 
     /// RoundRect の輪郭。`corner` は角の楕円の幅と高さで、どちらかが 0 なら Rectangle の輪郭。
     #[must_use]
-    pub fn round_rect(area: Area, corner: (i32, i32), turn: Turn) -> Figure {
+    pub fn round_rect(area: Area, corner: (i32, i32), turn: Turn, reach: Reach) -> Figure {
         if corner.0 == 0 || corner.1 == 0 {
             return Figure::rectangle(area, turn);
         }
-        let [first, second, third, fourth] = arc::round_corners(Reach::Framed, [area.left, area.top, area.right, area.bottom], corner, turn);
+        let [first, second, third, fourth] = arc::round_corners(reach, [area.left, area.top, area.right, area.bottom], corner, turn);
         let (start, curve) = corner_curve(first);
         let mut segments = vec![curve];
         for corner in [second, third, fourth] {
@@ -129,6 +132,12 @@ impl Figure {
             segments.push(Segment::Line(found.center));
         }
         Some(Figure { start, segments, closed: slice != Slice::Arc })
+    }
+
+    /// 中心 `center` (画素)、半径 `radius` の円の、`start` 度から `sweep` 度の弧の輪郭 ([`arc::angle_arc`])。
+    #[must_use]
+    pub fn angle_arc(center: (i64, i64), radius: i64, start: f32, sweep: f32) -> Option<Figure> {
+        Figure::bezier(&arc::angle_arc(center, radius, start, sweep)?)
     }
 
     /// 終わりの点。

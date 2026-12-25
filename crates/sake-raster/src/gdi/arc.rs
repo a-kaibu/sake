@@ -69,6 +69,17 @@ impl Quadrant {
         }
     }
 
+    /// 反時計回りに `to` まで進む象限の数。
+    fn until(self, to: Quadrant) -> i32 {
+        let mut quadrant = self;
+        let mut count = 0;
+        while quadrant != to {
+            quadrant = quadrant.next();
+            count = i32::saturating_add(count, 1);
+        }
+        count
+    }
+
     /// 象限の始まりの角度 (度)。
     const fn start_angle(self) -> f32 {
         match self {
@@ -359,7 +370,11 @@ impl ArcBox {
             Turn::Counterclockwise => (tt, bb),
             Turn::Clockwise => (bb, tt),
         };
-        let (ll, rr, tt, bb) = (i64::from(ll), i64::from(rr), i64::from(tt), i64::from(bb));
+        Self::around([ll, tt, rr, bb].map(i64::from))
+    }
+
+    /// 28.4 の両端の箱。上端が下端より下なら時計回り。
+    fn around([ll, tt, rr, bb]: [i64; 4]) -> Self {
         let a = (rr, tt);
         let bp = (ll, tt);
         let c = (ll, bb);
@@ -508,12 +523,18 @@ pub fn ellipse_frame([l, t, r, b]: [i64; 4], turn: Turn) -> Option<[(i64, i64); 
 /// - 後: 右端の中ほどから反時計回りの閉じた折れ線 @test(the_ellipses_match_windows_at_every_measured_size)
 #[must_use]
 pub fn filled_ellipse(corners: [i64; 4]) -> Vec<(i64, i64)> {
-    let arcbox = ArcBox::new(Reach::Filled, corners, Turn::Counterclockwise);
+    bezier::chain(&unframed_ellipse(corners, Turn::Counterclockwise))
+}
+
+/// 枠を引かない楕円 ([`Reach::Filled`]) の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから `turn` の向き。
+#[must_use]
+pub fn unframed_ellipse(corners: [i64; 4], turn: Turn) -> Vec<(i64, i64)> {
+    let arcbox = ArcBox::new(Reach::Filled, corners, turn);
     let mut controls = Vec::from([fixed_add(arcbox.d, arcbox.h)]);
     for quadrant in [Quadrant::First, Quadrant::Second, Quadrant::Third, Quadrant::Fourth] {
         append_full_quadrant(&mut controls, &arcbox, quadrant);
     }
-    bezier::chain(&controls)
+    controls
 }
 
 /// RoundRect の 4 つの角の 3 次ベジェ (28.4)。右の辺の端から `turn` の向きに並び、角の間は直線で結ぶ。角は win32k の直径から半径への単精度の換算と最も近い固定小数点への丸めを使う。
@@ -559,6 +580,88 @@ pub struct ArcGeometry {
     pub center: (i64, i64),
 }
 
+/// 弧の端: 単位円の点と角度と象限。
+type ArcEnd = ((f32, f32), f32, Quadrant);
+
+/// 弧の端 `from` から `to` までの制御点を足す (win32k の bPartialArc)。`beyond` でなければ一つのベジェ、
+/// `beyond` なら次の軸までと、間の全ての象限と、終わりの象限の軸から。
+#[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, ArcEnd, ArcEnd, bool))]
+fn append_arc(controls: &mut Vec<(i64, i64)>, arcbox: &ArcBox, (v0, a0, q0): ArcEnd, (v1, a1, q1): ArcEnd, beyond: bool) {
+    if !beyond {
+        append_partial(controls, arcbox, v0, a0, v1, a1);
+        return;
+    }
+    let qnext = q0.next();
+    // 270 度から東へ跨ぐ partial 象限は 360 度で終わる。
+    let boundary_angle = if qnext == Quadrant::First && a0 != 0.0 { 360.0 } else { qnext.start_angle() };
+    append_partial(controls, arcbox, v0, a0, qnext.axis(), boundary_angle);
+    let mut quadrant = qnext;
+    while quadrant != q1 {
+        append_full_quadrant(controls, arcbox, quadrant);
+        quadrant = quadrant.next();
+    }
+    append_partial(controls, arcbox, q1.axis(), q1.start_angle(), v1, a1);
+}
+
+/// AngleArc の単位円の点の象限。軸の上の点は、東と北は次の象限の始まり、西は第三、南は第四に入る。
+fn quadrant_of((x, y): (f32, f32)) -> Quadrant {
+    if y < 0.0 {
+        if x >= 0.0 { Quadrant::Fourth } else { Quadrant::Third }
+    } else if x > 0.0 {
+        Quadrant::First
+    } else if y == 0.0 {
+        Quadrant::Third
+    } else {
+        Quadrant::Second
+    }
+}
+
+/// 中心 `(x, y)`、半径 `radius` の円の、`start` 度から `sweep` 度の弧の制御点 (win32kfull の AngleArc、kikizake の
+/// GDI.PATH.ANGLEARC)。正の `sweep` は反時計回りで、一周を越えた分は 8 周まで重ねて回る。箱が GDI の 28.4 の範囲に入らなければ `None`。
+///
+/// # 契約
+/// - 後: 3n+1 個の点で、最初の点が弧の始まり @test(super::figure::tests::angle_arcs_match_the_measured_paths)
+#[must_use]
+pub fn angle_arc((x, y): (i64, i64), radius: i64, start: f32, sweep: f32) -> Option<Vec<(i64, i64)>> {
+    /// 弧の角度の表の範囲。越えた角度は、単位円の点から取り直す。
+    const TABLE: std::ops::RangeInclusive<f32> = -3600.0..=3600.0;
+    let fixed = |edge: i64| edge.checked_mul(16).filter(|at| (i64::from(i32::MIN)..i64::from(i32::MAX).saturating_sub(15)).contains(at));
+    let (left, right) = (fixed(x.saturating_sub(radius))?, fixed(x.saturating_add(radius))?);
+    let (top, bottom) = (fixed(y.saturating_sub(radius))?, fixed(y.saturating_add(radius))?);
+    let (arcbox, mut a0, sweep) = if sweep < 0.0 {
+        (ArcBox::around([left, bottom, right, top]), -start, -sweep)
+    } else {
+        (ArcBox::around([left, top, right, bottom]), start, sweep)
+    };
+    let quarters = trunc_i32(sweep * (1.0 / 90.0));
+    let turns = floor_div(quarters, 4).min(8);
+    let mut quarters = quarters;
+    let mut a1 = a0 + sweep;
+    let reach = a1 - a0;
+    let point = if reach != 0.0 && reach < FP_3_0 { cos_sin_precise } else { cos_sin };
+    let (v0, v1) = (point(a0), point(a1));
+    let (mut q0, mut q1) = (quadrant_of(v0), quadrant_of(v1));
+    if !TABLE.contains(&a0) {
+        (a0, q0) = v_arctan(v0.0, v0.1);
+    }
+    if !TABLE.contains(&a1) {
+        (a1, q1) = v_arctan(v1.0, v1.1);
+        quarters = q0.until(q1);
+        if quarters == 0 && a0 > a1 {
+            quarters = 3;
+        }
+    }
+    let over = quarters & 3;
+    let (from, to) = ((v0, a0, q0), (v1, a1, q1));
+    let mut controls = Vec::new();
+    append_arc(&mut controls, &arcbox, from, to, over != 0);
+    for _ in 0..turns {
+        append_arc(&mut controls, &arcbox, to, from, over != 3);
+        append_arc(&mut controls, &arcbox, from, to, over != 0);
+    }
+    Some(controls)
+}
+
 /// 矩形 `[l, t, r, b]` (順の正しいもの) の楕円の、径の点 `start` から `end` までの `turn` の向きの弧 (win32k の bPartialArc)。
 #[must_use]
 pub fn arc_geometry([l, t, r, b]: [i64; 4], start: (i64, i64), end: (i64, i64), turn: Turn) -> ArcGeometry {
@@ -576,20 +679,7 @@ pub fn arc_geometry([l, t, r, b]: [i64; 4], start: (i64, i64), end: (i64, i64), 
         (cos_sin(a0), cos_sin(a1))
     };
     let mut controls = Vec::new();
-    if q0 == q1 && a1 > a0 {
-        append_partial(&mut controls, &arcbox, v0, a0, v1, a1);
-    } else {
-        let qnext = q0.next();
-        // 270 度から東へ跨ぐ partial 象限は 360 度で終わる。
-        let boundary_angle = if qnext == Quadrant::First && a0 != 0.0 { 360.0 } else { qnext.start_angle() };
-        append_partial(&mut controls, &arcbox, v0, a0, qnext.axis(), boundary_angle);
-        let mut quadrant = qnext;
-        while quadrant != q1 {
-            append_full_quadrant(&mut controls, &arcbox, quadrant);
-            quadrant = quadrant.next();
-        }
-        append_partial(&mut controls, &arcbox, q1.axis(), q1.start_angle(), v1, a1);
-    }
+    append_arc(&mut controls, &arcbox, (v0, a0, q0), (v1, a1, q1), q0 != q1 || a1 <= a0);
     ArcGeometry { controls, center: arcbox.center }
 }
 
