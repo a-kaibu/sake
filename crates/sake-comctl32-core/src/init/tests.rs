@@ -19,7 +19,7 @@ proptest! {
     #[test]
     fn a_run_of_registrations_keeps_every_class(calls in proptest::collection::vec((prop_oneof![7u32..10, any::<u32>()], classes()), 0..12)) {
         // 登録した種類の集まりを一つずつ持つ小さなモデルと比べる。
-        let (mut registered, mut model) = (0u32, std::collections::BTreeSet::new());
+        let (mut registered, mut model) = (0u32, Vec::<u32>::new());
         for (size, classes) in calls {
             let again: Vec<u32> = (0..32).filter(|bit| classes & 1 << bit != 0 && model.contains(bit)).collect();
             match decide(size, classes, registered) {
@@ -29,7 +29,7 @@ proptest! {
                     prop_assert!(size == 8 && !any_bit(classes, 14, 30));
                     prop_assert!(!again.iter().any(|&bit| (8..=13).contains(&bit)));
                     prop_assert_eq!(told, again.iter().any(|&bit| bit < 8));
-                    model.extend((0..32).filter(|bit| classes & 1 << bit != 0));
+                    model.extend((0..32).filter(|bit| classes & 1 << bit != 0 && !again.contains(bit)));
                     registered = after;
                 }
             }
