@@ -187,7 +187,16 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
         return move_hidden(ctx, API, handle, given, move_flags(repaint.0 != 0));
     }
     match window.family {
-        Family::Child { parent, .. } => resize_shown(ctx, API, handle, parent, given, repaint.0 != 0),
+        Family::Child { parent, .. } => {
+            let old = window.window;
+            let [_, _, cx, cy] = given;
+            let moved_only = old.size() == (cx.unsigned_abs(), cy.unsigned_abs());
+            if ctx.dll().iconics.minimized(parent) || moved_only {
+                slide_shown(ctx, API, handle, parent, given, repaint.0 != 0)
+            } else {
+                resize_shown(ctx, API, handle, parent, given, repaint.0 != 0)
+            }
+        }
         Family::Top | Family::Owned { .. } if window.style & super::frame::WS_POPUP != 0 => super::place::visible::move_visible(ctx, hwnd.0, given, repaint.0 != 0),
         Family::Top | Family::Owned { .. } => {
             stay_case(window.menu.is_some(), ctx.dll().desktop.activation.active() == Some(handle)).map_err(|case| unsupported(API, case))?;
@@ -229,6 +238,56 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
     ctx.dll_mut().placing.insert(handle, target);
     let thread = ctx.thread();
     seq::run(ctx, thread, vec![asking(handle, given, flags)], Done::Value(TRUE))
+}
+
+/// 見える親 `parent` の中の見える子 `handle` を、大きさを変えずに動かす (MoveWindow の `api`。guest/minimize.golden の child.*)。親が
+/// 最小化していれば何も描かない。親が見えていれば、親を消してから、前の長方形が親のクライアントの外だった子は枠と中も描く。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒む形、位置が変わらないか、子のある子かフォーカスのある子か、描き直しを求めないか、WS_CLIPCHILDREN でない見える
+///   親の中の子か、前の長方形が親のクライアントに一部だけ重なる子は `MoveVisibleWindow`。無い子は内部の不変条件の違反
+/// - 後: 移す先の長方形を覚えて、動かす列を始めて TRUE @test(sake::guests minimize::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
+/// - 順序: 移す先を覚えてから列を始める
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
+fn slide_shown(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, parent: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
+    let refused = || unsupported(api, User32Case::MoveVisibleWindow);
+    let window = ctx.dll().window(handle.0).ok_or(state("動かす子が無い"))?;
+    let target = target(ctx.dll(), api, window, given)?;
+    let (old, client) = (window.window, window.client());
+    let plain = window.children.is_empty() && !super::family::holds_focus(ctx.dll(), handle);
+    let minimized = ctx.dll().iconics.minimized(parent);
+    if old.size() != target.size() || (old.left, old.top) == (target.left, target.top) || !plain || !repaint {
+        return Err(refused());
+    }
+    let shows = !minimized;
+    let fresh = shows && super::exposure::outside(ctx.dll(), parent, old)?;
+    if shows && (!super::child::clips_children(ctx.dll(), parent) || !(fresh || super::exposure::inside(ctx.dll(), parent, old)?)) {
+        return Err(refused());
+    }
+    let Relocation::Moved { placed } = relocation(MOVE_FLAGS, true, false) else { return Err(refused()) };
+    ctx.dll_mut().placing.insert(handle, target);
+    let send = |hwnd, message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
+    let mut steps = vec![positioning(handle, HWND_TOP, given, MOVE_FLAGS), Step::Effect(Effect::Slide(handle))];
+    if shows {
+        steps.extend([Step::Effect(Effect::Slid { hwnd: handle, old }), super::child::erase(parent)]);
+    }
+    if fresh {
+        steps.extend([
+            Step::Effect(Effect::Framed(handle)),
+            send(handle, super::input::api::WM_NCPAINT, Param::Value(1), Param::Value(0), Check::FramePainted(handle)),
+            super::child::erase(handle),
+        ]);
+    }
+    steps.push(send(handle, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd: handle, after: HWND_TOP, flags: placed, since: client }, Check::Nothing));
+    if shows {
+        steps.push(Step::Effect(Effect::Present(handle)));
+    }
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
 /// 見える親 `parent` の中の見える子 `handle` の大きさを変える (MoveWindow の `api`)。
