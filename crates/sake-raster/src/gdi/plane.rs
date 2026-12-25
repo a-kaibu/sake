@@ -97,9 +97,8 @@ impl Plane {
         }
     }
 
-    /// 画素の点 (LPtoDP の丸め)。
-    #[must_use]
-    pub fn pixel(&self, at: (i32, i32)) -> (i64, i64) {
+    /// 画素の点。
+    fn pixel(&self, at: (i32, i32)) -> (i64, i64) {
         match self {
             Plane::Shift(across, down) => (i64::from(at.0).saturating_add(*across), i64::from(at.1).saturating_add(*down)),
             Plane::Pixels(map, bits) | Plane::World(map, bits, _) => {
@@ -180,6 +179,35 @@ impl Plane {
     }
 }
 
+/// PatBlt が塗る形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Patch {
+    /// 画素の矩形。右と下の縁は入らない。
+    Upright(Area),
+    /// 28.4 の走査で塗る平行四辺形の角。
+    Slanted([Spot; 4]),
+}
+
+impl Patch {
+    /// 論理の点 `(x, y)` から幅と高さ (負なら点の反対の側) の、写像 `map` の下の PatBlt の形。
+    ///
+    /// # 契約
+    /// - 後: 回転も傾けも無ければ、二つの角をそれぞれ画素へ写した矩形で、写して向きが逆になる軸は小さい側から大きい側まで。他は DC のモードによらず、三つの角を 1/16 画素へ写した平行四辺形 @test(a_slanted_patch_closes_from_three_corners) @test(sake::guests patworld::the_default_host_matches_windows) @test(sake::guests mapdraw::the_default_host_matches_windows)
+    #[must_use]
+    pub fn of(map: &Mapping, bits: Bits, [x, y, width, height]: [i32; 4]) -> Patch {
+        let mut map = *map;
+        map.settle();
+        let (right, bottom) = (x.wrapping_add(width), y.wrapping_add(height));
+        if map.upright() {
+            let plane = Plane::Pixels(map, bits);
+            let (from, to) = (plane.pixel((x, y)), plane.pixel((right, bottom)));
+            return Patch::Upright(Area { left: from.0.min(to.0), top: from.1.min(to.1), right: from.0.max(to.0), bottom: from.1.max(to.1) });
+        }
+        let ArcBox { a, b, c, d, .. } = ArcBox::spanned(map.to_fixed((right, y), bits), map.to_fixed((x, y), bits), map.to_fixed((x, bottom), bits));
+        Patch::Slanted([b, a, d, c])
+    }
+}
+
 /// AngleArc の円の箱。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Circle(pub(super) ArcBox);
@@ -197,6 +225,18 @@ mod tests {
         map.set_extent(Side::Viewport, (2, 2)).unwrap();
         map.set_graphics(graphics);
         map
+    }
+
+    /// guest/patworld.golden の value の 4 番目の変換。四つ目の角を写すと (328, 312) になる。
+    #[test]
+    fn a_slanted_patch_closes_from_three_corners() {
+        for graphics in [Graphics::Advanced, Graphics::Compatible] {
+            let mut map = Mapping::INITIAL;
+            map.set_graphics(Graphics::Advanced);
+            assert!(map.set_world([1.7, 0.3, -0.4, 1.9, 5.0, 1.0]));
+            map.set_graphics(graphics);
+            assert_eq!(Patch::of(&map, Bits::Narrow, [2, 2, 9, 6]), Patch::Slanted([(122, 86), (366, 130), (327, 313), (83, 269)]));
+        }
     }
 
     #[test]

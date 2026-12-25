@@ -45,7 +45,7 @@ pub(super) use self::clip::{origin_bytes, written_origin};
 use crate::win::gdi32::mapping::Lay;
 use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
-use sake_raster::gdi::plane::Plane;
+use sake_raster::gdi::plane::{Patch, Plane};
 pub(crate) use self::pixel::draw_bitmap;
 pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
@@ -317,20 +317,12 @@ fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<
     Ok(Lay::Mapped(settled, super::mapping::bits(ctx)))
 }
 
-/// PatBlt が塗る画素のうち、`target` の clip に入るもの。負の幅・高さは、点の反対の側の矩形。
-///
-/// # 契約
-/// - 後: 回転も傾けも無い写像なら、二つの角をそれぞれ写した矩形 (写して向きが逆になる軸は、小さい側から大きい側まで)。他は、四つの角を写した平行四辺形を 28.4 の走査で塗る画素 @test(sake::guests patworld::the_default_host_matches_windows) @test(sake::guests mapdraw::the_default_host_matches_windows)
-fn patch(target: &Target, bits: Bits, [x, y, width, height]: [i32; 4]) -> Region {
-    let map = target.dc.place().map();
-    let plane = Plane::of(map, bits);
-    let (right, bottom) = (x.wrapping_add(width), y.wrapping_add(height));
-    if map.upright() {
-        let (from, to) = (plane.pixel((x, y)), plane.pixel((right, bottom)));
-        return target.clip.intersect(Area { left: from.0.min(to.0), top: from.1.min(to.1), right: from.0.max(to.0), bottom: from.1.max(to.1) });
+/// PatBlt が塗る画素のうち、`target` の clip に入るもの ([`Patch`])。
+fn patch(target: &Target, bits: Bits, rect: [i32; 4]) -> Region {
+    match Patch::of(target.dc.place().map(), bits, rect) {
+        Patch::Upright(area) => target.clip.intersect(area),
+        Patch::Slanted(corners) => target.clip.intersect_region(&Region::of_rows(&scan::polygon_rows(&[corners], false, 0..i64::from(target.pixels.layout().height())))),
     }
-    let corners: [Spot; 4] = [(x, y), (right, y), (right, bottom), (x, bottom)].map(|corner| plane.spot(corner));
-    target.clip.intersect_region(&Region::of_rows(&scan::polygon_rows(&[corners], false, 0..i64::from(target.pixels.layout().height()))))
 }
 
 /// ブラシの模様: 一色か、白黒のビットマップへの単色のブラシの 8x8 の白黒か、

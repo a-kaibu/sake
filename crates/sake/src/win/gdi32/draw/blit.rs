@@ -96,7 +96,10 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
     let input = blit_input(ctx, api, args, uses_pattern(code))?;
     if !uses_source(code) {
         let brush = selected_brush(ctx, &input.target.dc)?;
-        fill(ctx, api, &input.target, input.area, brush, code)?;
+        // 転送元を使わない転送は、PatBlt と同じ画素を塗る。
+        let [_, x, y, width, height, ..] = args.map(u32::cast_signed);
+        let covered = patch(&input.target, crate::win::gdi32::mapping::bits(ctx), [x, y, width, height]);
+        fill_region(ctx, api, &input.target, &covered, brush, code)?;
         return Ok(None);
     }
     Ok(Some((code, input)))
