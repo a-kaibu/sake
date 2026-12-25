@@ -91,7 +91,7 @@ fn giq_crossed(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
 pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), spots: &[(i64, i64)], phase: Phase) -> Result<(), End> {
     let mut iter = spots.iter();
     let mut cur = *iter.next().ok_or(state("点の列"))?;
-    let Some(pen) = pen_frame(ctx, api, target)? else { return Ok(()) };
+    let Some(pen) = pen_frame(ctx, api, (dc, target))? else { return Ok(()) };
     let mut line = Vec::new();
     while let (Some(&c1), Some(&c2), Some(&end)) = (iter.next(), iter.next(), iter.next()) {
         let mut q = [cur, c1, c2, end];

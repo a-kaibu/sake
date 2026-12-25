@@ -5,22 +5,24 @@ use super::Hgdi;
 /// 描画が破線の位相 (引いた画素の数) をどこから数え、数え直しの印をどうするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Phase {
-    /// 0 から数え直す: Polyline・PolyBezier と、Rectangle でない図形。
+    /// 0 から数え直す: Polyline・PolyBezier・Polygon・Ellipse・RoundRect。
     Afresh,
-    /// 0 から数え直すが、数え直しの印は残す: Rectangle。
+    /// 0 から数え直すが、数え直しの印は残す: Rectangle・Arc・Chord・Pie。
     Framed,
     /// 前の描画に続ける。数え直しの印があれば 0 から: LineTo・PolylineTo・PolyBezierTo・ArcTo。
     Onward,
 }
 
-/// DC に選んだペンと、そのペンで引いた破線の位相。別のペンを選ぶと位相も新しくなる。
+/// DC に選んだペンと破線の位相。位相は選んだだけでは変わらず、別のペンを描画に使ったときに 0 へ戻る。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChosenPen {
     /// 選んでいるペン。
     handle: Hgdi,
-    /// 前の描画の始まりから引いた画素の数。
+    /// 最後に描画に使ったペン。
+    used: Hgdi,
+    /// `used` のペンで、前の描画の始まりから引いた画素の数。
     drawn: u32,
-    /// 位置を動かしてから、Rectangle の他に何も引いていないか。
+    /// 位置を動かしてから、[`Phase::Framed`] の他に何も引いていないか。
     moved: bool,
 }
 
@@ -30,7 +32,7 @@ impl ChosenPen {
     /// # 契約
     /// - 後: 位相が 0 の `handle` @test(sake::guests gdidash::the_default_host_matches_windows)
     pub const fn new(handle: Hgdi) -> ChosenPen {
-        ChosenPen { handle, drawn: 0, moved: false }
+        ChosenPen { handle, used: handle, drawn: 0, moved: false }
     }
 
     /// 選んでいるペンのハンドル。
@@ -45,10 +47,21 @@ impl ChosenPen {
     /// 次に `handle` を選んだペン。
     ///
     /// # 契約
-    /// - 後: 同じハンドルなら位相は残り、違えば 0 @test(sake::guests gdidash::the_default_host_matches_windows)
+    /// - 後: 描画に使うまで、前のペンの位相は残る @test(sake::guests gdidash::the_default_host_matches_windows)
     #[must_use]
-    pub fn chosen(self, handle: Hgdi) -> ChosenPen {
-        if self.handle == handle { self } else { ChosenPen::new(handle) }
+    pub const fn chosen(self, handle: Hgdi) -> ChosenPen {
+        ChosenPen { handle, ..self }
+    }
+
+    /// 選んでいるペンを描画に使う。
+    ///
+    /// # 契約
+    /// - 後: 前に使ったペンと違えば位相は 0 @test(sake::guests gdidash::the_default_host_matches_windows)
+    pub(super) fn apply(&mut self) {
+        if self.used != self.handle {
+            self.used = self.handle;
+            self.drawn = 0;
+        }
     }
 
     /// MoveToEx の後のペン。
@@ -62,7 +75,7 @@ impl ChosenPen {
     /// `phase` の描画が `count` 個の画素を引く。答えは最初の画素の位相。
     ///
     /// # 契約
-    /// - 後: Rectangle を挟んでも、MoveToEx の後に続ける線は 0 から始まる @test(sake::guests gdidash::the_default_host_matches_windows)
+    /// - 後: [`Phase::Framed`] を挟んでも、MoveToEx の後に続ける線は 0 から始まる @test(sake::guests gdidash::the_default_host_matches_windows)
     pub(super) const fn advance(&mut self, phase: Phase, count: u32) -> u32 {
         let start = match phase {
             Phase::Onward if !self.moved => self.drawn,

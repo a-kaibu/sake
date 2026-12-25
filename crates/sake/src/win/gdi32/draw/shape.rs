@@ -8,7 +8,7 @@ use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
 
 /// DC `dc` の描く先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何も描かず TRUE が図形の答え。
-fn boxed(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&Ctx<'_, '_, Gdi>, &Target) -> Result<Lay, End>) -> Result<Result<(Target, Area), Reply>, End> {
+fn boxed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&mut Ctx<'_, '_, Gdi>, &Target) -> Result<Lay, End>) -> Result<Result<(Target, Area), Reply>, End> {
     if dc.0 == 0 {
         return Ok(Err(Reply::Return(FALSE)));
     }
@@ -26,16 +26,19 @@ fn boxed(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, 
 pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "Rectangle";
     // 幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
-    let (target, Area { left: l, top: t, right: r, bottom: b }) = match boxed(ctx, API, dc, (left, top, right, bottom), |ctx, target| lay(ctx, API, target, Drawn::Frame(&pen_draw(ctx, API, target)?)))? {
+    let (target, Area { left: l, top: t, right: r, bottom: b }) = match boxed(ctx, API, dc, (left, top, right, bottom), |ctx, target| {
+        let pen = pen_draw(ctx, API, (dc.0, target))?;
+        lay(ctx, API, target, Drawn::Frame(&pen))
+    })? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let pen = pen_draw(ctx, API, &target)?;
+    let pen = pen_draw(ctx, API, (dc.0, &target))?;
     if pen.style & 0xF == 6 && let Some((width, _, _)) = wide_pen_spec(API, &pen)? {
         draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target)?;
+    let frame = pen_frame(ctx, API, (dc.0, &target))?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
@@ -88,7 +91,7 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: 
     let Some(geometry) = directed_arc(&target.dc, target.dc.shift(api)?, corners) else {
         return Ok(Reply::Return(TRUE));
     };
-    let frame = pen_frame(ctx, api, &target)?;
+    let frame = pen_frame(ctx, api, (dc.0, &target))?;
     let brush = selected_brush(ctx, &target.dc)?;
     let mut outline = geometry.flattened.clone();
     if kind == 2 {
@@ -101,7 +104,7 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: 
         fill_inside(ctx, api, &target, &outline, brush)?;
     }
     if let Some(pen) = frame {
-        stroke(ctx, api, (dc.0, &target), &pen, Phase::Afresh, &fixed_path_spots(&outline)?)?;
+        stroke(ctx, api, (dc.0, &target), &pen, Phase::Framed, &fixed_path_spots(&outline)?)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -126,7 +129,7 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     let Some(geometry) = directed_arc(&target0.dc, target0.dc.shift(API)?, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0]) else {
         return Ok(Reply::Return(TRUE));
     };
-    if let Some(pen) = pen_frame(ctx, API, &target0)? {
+    if let Some(pen) = pen_frame(ctx, API, (dc.0, &target0))? {
         let pos = target0.dc.attributes.position;
         let (px, py) = target0.dc.shift(API)?.point(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
@@ -204,7 +207,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let frame = pen_frame(ctx, api, &target)?;
+    let frame = pen_frame(ctx, api, (dc.0, &target))?;
     let brush = selected_brush(ctx, &target.dc)?;
     if let Some(pen) = frame {
         if let Some(line) = line([area.left, area.top, area.right, area.bottom]) {

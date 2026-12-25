@@ -12,8 +12,8 @@ use crate::win::gdi32::dash::{Phase, dash_lit, dash_pattern};
 use crate::win::gdi32::{Gdi, OPAQUE};
 
 /// 図形の枠を引く、太さ 1 のペン。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
-pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target) -> Result<Option<PenDraw>, End> {
-    let pen = pen_draw(ctx, api, target)?;
+pub(super) fn pen_frame(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target)) -> Result<Option<PenDraw>, End> {
+    let pen = pen_draw(ctx, api, (dc, target))?;
     if pen.style == 5 {
         return Ok(None);
     }
@@ -38,8 +38,9 @@ pub(super) struct PenDraw {
     pub(super) ext: bool,
 }
 
-/// ペンの色を転送先の形式にし、線の種類とともに返す。
-pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target) -> Result<PenDraw, End> {
+/// DC `dc` のペンを描画に使い、色を転送先の形式にし、線の種類とともに返す。
+pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target)) -> Result<PenDraw, End> {
+    ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.pen.apply();
     let Some(pen) = ctx.dll().pen_on(&target.dc) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
@@ -300,7 +301,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let pen = pen_draw(ctx, API, &target)?;
+    let pen = pen_draw(ctx, API, (dc.0, &target))?;
     let lay = lay(ctx, API, &target, Drawn::Line(&pen))?;
     let (x0, y0) = lay.point(target.dc.attributes.position[0], target.dc.attributes.position[1]);
     let (x1, y1) = lay.point(x.0, y.0);
@@ -324,7 +325,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32), bool) -> Result<bool, End>)]
 fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32, u32, u32), onward: bool) -> Result<bool, End> {
     let target = draw_target(ctx, api, dc)?;
-    let pen = pen_draw(ctx, api, &target)?;
+    let pen = pen_draw(ctx, api, (dc, &target))?;
     let mut spots = Vec::new();
     if onward {
         let [x, y] = target.dc.attributes.position;
@@ -414,7 +415,7 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     let target = draw_target(ctx, API, dc.0)?;
-    let pen = pen_draw(ctx, API, &target)?;
+    let pen = pen_draw(ctx, API, (dc.0, &target))?;
     let mut at = points;
     for count in lengths {
         let spots = read_points(ctx, API, &target, at.get(), count)?;

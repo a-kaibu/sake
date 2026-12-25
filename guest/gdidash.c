@@ -373,6 +373,27 @@ void entry(void) {
     lead(dc, dp);
     SelectObject(dc, CreatePen(1, 1, 0));
     Rectangle(dc, 4, 20, 30, 31);
+    SelectObject(dc, pen);
+    follow(dc, dp, "backpen.rect");
+    lead(dc, dp);
+    SelectObject(dc, CreatePen(1, 1, 0));
+    Rectangle(dc, 4, 20, 4, 31);
+    SelectObject(dc, pen);
+    follow(dc, dp, "backpen.none");
+    lead(dc, dp);
+    SelectObject(dc, CreatePen(1, 1, 0));
+    PatBlt(dc, 4, 20, 9, 9, 0x00F00021u); /* PATCOPY */
+    SelectObject(dc, pen);
+    follow(dc, dp, "backpen.patblt");
+    lead(dc, dp);
+    SelectObject(dc, CreatePen(0, 3, 0));
+    LineTo(dc, 6, 40);
+    SelectObject(dc, pen);
+    LineTo(dc, 54, 40);
+    dump(dp, 10, 40, 53, 40, "backpen.wide");
+    lead(dc, dp);
+    SelectObject(dc, CreatePen(1, 1, 0));
+    Rectangle(dc, 4, 20, 30, 31);
     follow(dc, dp, "otherpen.rect");
     SelectObject(dc, pen);
     lead(dc, dp);

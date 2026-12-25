@@ -27,7 +27,7 @@ fn loop_spots(verts: &[(i64, i64)]) -> Result<Vec<(i64, i64)>, End> {
 /// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &[Vec<(i64, i64)>]) -> Result<(), End>)]
 fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), loops: &[Vec<(i64, i64)>]) -> Result<(), End> {
-    let frame = pen_frame(ctx, api, target)?;
+    let frame = pen_frame(ctx, api, (dc, target))?;
     let brush = selected_brush(ctx, &target.dc)?;
     if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
         let rows = raster::rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
