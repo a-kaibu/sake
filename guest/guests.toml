@@ -7869,6 +7869,11 @@ about = "名前付きのパイプの開き方と、空きを待つことと、�
 golden = true
 
 [[guest]]
+name = "npport"
+about = "名前付きのパイプの非同期の端を完了ポートに結んだ時の知らせのゲスト (`guest/npport.c`)。"
+golden = true
+
+[[guest]]
 name = "npstate"
 about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
 golden = true

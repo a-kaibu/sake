@@ -51,7 +51,7 @@ fn cancel_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, which: Which) ->
     let Some(Object::Pipe(end)) = ctx.core().handles.get(handle) else { return Ok(0) };
     let process = ctx.process();
     let (dll, _, env) = ctx.parts();
-    later::cancel(dll, env, end, process, which)
+    later::cancel(dll, env, end, (process, process), which)
 }
 
 /// `CancelIo(ハンドル)`。
