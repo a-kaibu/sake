@@ -24,7 +24,6 @@ mod draw;
 mod drawn;
 mod factory;
 mod geometry;
-mod ids;
 pub(crate) mod needs;
 mod object;
 #[cfg(kani)]
@@ -40,7 +39,7 @@ mod wic;
 
 use crate::dxgi::Dxgi;
 use sake::win::ole32::shared::SharedObjects;
-use self::ids::Face;
+use sake_d2d1_core::interfaces::Face;
 use self::object::Object;
 
 /// d2d1.dll の状態。
@@ -101,6 +100,7 @@ impl From<sake_d2d1_core::Unmeasured> for cases::D2d1Case {
             sake_d2d1_core::Unmeasured::Surface => cases::D2d1Case::UnmeasuredSurface,
             sake_d2d1_core::Unmeasured::Format => cases::D2d1Case::UnmeasuredFormat,
             sake_d2d1_core::Unmeasured::Options => cases::D2d1Case::UnmeasuredOptions,
+            sake_d2d1_core::Unmeasured::Interface => cases::D2d1Case::UnmeasuredInterface,
         }
     }
 }

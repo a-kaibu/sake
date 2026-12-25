@@ -8,13 +8,13 @@ use sake::win::args::ComObject;
 use super::Kind as Child;
 use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
-use sake_d3d11_core::states::{Class, blend, blend1, depth, raster, sampler};
+use sake_d3d11_core::states::{Class, blend, blend1, depth, raster, raster2, sampler};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Kind, face, make, put};
+use crate::dxgi::object::{Kind, face, make, put, put_words};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, S_FALSE};
@@ -152,7 +152,7 @@ pub(super) fn create_rasterizer_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, 
 /// ID3D11Device1::CreateRasterizerState1。
 ///
 /// # 契約
-/// - 拒む: 装置でない、標本の数を決める説明、読み書きできない番地なら `End`
+/// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら塗り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
@@ -162,6 +162,22 @@ pub(super) fn create_rasterizer_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, 
 pub(super) fn create_rasterizer_state1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device1::CreateRasterizerState1";
     let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(raster);
+    create(ctx, API, this.0, Class::Raster, checked, out.get())
+}
+
+/// ID3D11Device3::CreateRasterizerState2。
+///
+/// # 契約
+/// - 拒む: 装置でないか、読み書きできない番地なら `End`
+/// - 後: 受ける説明なら塗り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL。出力先が NULL の受ける説明は S_FALSE @test(sake::guests d3d11later::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_rasterizer_state2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Device3::CreateRasterizerState2";
+    let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(raster2);
     create(ctx, API, this.0, Class::Raster, checked, out.get())
 }
 
@@ -272,7 +288,29 @@ pub(super) fn raster_desc(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn raster_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va)) -> Result<Reply, End> {
-    describe(ctx, "ID3D11RasterizerState1::GetDesc1", Class::Raster, args, |_| true)
+    describe(ctx, "ID3D11RasterizerState1::GetDesc1", Class::Raster, args, |at| at < 11)
+}
+
+/// ID3D11RasterizerState2::GetDesc2。
+///
+/// # 契約
+/// - 拒む: 塗り方の状態でないか、書けない出力先なら `End`
+/// - 後: 直した説明と保守的な塗り方の 12 語を書く @test(sake::guests d3d11later::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn raster_desc2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11RasterizerState2::GetDesc2";
+    let id = ctx.dll().id(API, this.0)?;
+    let state = ctx.dll().state_of(id, Class::Raster).ok_or(unsupported(API, D3d11Case::NotState))?;
+    let mut words = [0_u32; 12];
+    for (word, held) in words.iter_mut().zip(&state.desc) {
+        *word = *held;
+    }
+    put_words(ctx, API, out, words)?;
+    Ok(Reply::Return(S_OK))
 }
 
 /// ID3D11SamplerState::GetDesc。

@@ -25,8 +25,10 @@ sake-crt = { path = "crates/sake-crt" }
 sake-d2d1-core = { path = "crates/sake-d2d1-core" }
 sake-d3d11-core = { path = "crates/sake-d3d11-core" }
 sake-d3d12 = { path = "crates/sake-d3d12" }
+sake-d3d12-core = { path = "crates/sake-d3d12-core" }
 sake-d3d9 = { path = "crates/sake-d3d9" }
 sake-d3d9-core = { path = "crates/sake-d3d9-core" }
+sake-d3dx9-core = { path = "crates/sake-d3dx9-core" }
 sake-ddraw = { path = "crates/sake-ddraw" }
 sake-ddraw-core = { path = "crates/sake-ddraw-core" }
 sake-display = { path = "crates/sake-display" }
@@ -65,6 +67,7 @@ sake-meter = { path = "crates/sake-meter" }
 sake-mpeg1 = { path = "crates/sake-mpeg1" }
 sake-msacm32 = { path = "crates/sake-msacm32" }
 sake-msacm32-core = { path = "crates/sake-msacm32-core" }
+sake-net-core = { path = "crates/sake-net-core" }
 sake-num = { path = "crates/sake-num" }
 sake-ole32-core = { path = "crates/sake-ole32-core" }
 sake-oleaut32 = { path = "crates/sake-oleaut32" }
@@ -75,6 +78,7 @@ sake-pe = { path = "crates/sake-pe" }
 sake-process = { path = "crates/sake-process" }
 sake-prof = { path = "crates/sake-prof" }
 sake-quartz = { path = "crates/sake-quartz" }
+sake-quartz-core = { path = "crates/sake-quartz-core" }
 sake-raster = { path = "crates/sake-raster" }
 sake-runner = { path = "crates/sake-runner" }
 sake-save = { path = "crates/sake-save" }
@@ -101,6 +105,7 @@ sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winmm = { path = "crates/sake-winmm" }
+sake-winmm-core = { path = "crates/sake-winmm-core" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 # JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。
