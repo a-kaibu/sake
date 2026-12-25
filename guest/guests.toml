@@ -387,6 +387,16 @@ about = "DirectDraw の拡大と縮小の写像のゲスト (`guest/ddstretch.c`
 golden = true
 
 [[guest]]
+name = "gdixform"
+about = "GDI の座標変換 (写像と世界の変換) のゲスト (`guest/gdixform.c`)。"
+golden = true
+
+[[guest]]
+name = "mapdraw"
+about = "伸縮と裏返しのある写像の下の GDI の描画のゲスト (`guest/mapdraw.c`)。"
+golden = true
+
+[[guest]]
 name = "gdihatch"
 about = "GDI の網かけのブラシのゲスト (`guest/gdihatch.c`)。"
 golden = true

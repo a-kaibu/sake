@@ -38,6 +38,12 @@ fn starts(name: &str, starts: &[&str]) -> bool {
     starts.iter().any(|start| name.starts_with(start))
 }
 
+/// 写像と世界の変換の値を読むケース。描くケース (draw・patrop・diagline・frac で始まる物) は、回転と太いペンの描画を sake が拒む
+/// (Gdi32Case の MappedDrawing)。
+fn mapping(name: &str) -> bool {
+    !(starts(name, &["draw", "patrop", "diagline", "frac"]))
+}
+
 /// 16/24/32 ビットと 8 ビットの間の変換は、色表の環境差があるので除く。
 fn pixel(name: &str) -> bool {
     let deep = |depth: &str| ["16", "16565", "24", "32"].contains(&depth);
@@ -76,9 +82,10 @@ const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&
 }
 
 /// 照らすスイート。
-pub const SUITES: [Suite; 17] = [
+pub const SUITES: [Suite; 18] = [
     suite("pixel", &["gdi"], pixel, 48),
     suite("lines", &["gdi", "gdiline"], lines, 676),
+    suite("xform", &["gdi", "gdixform"], mapping, 479),
     suite("region", &["gdi", "gdirgn"], every, 658),
     suite("stretch", &["gdi"], |name| ["scale-x", "scale-y"].contains(&name), 2),
     suite("ddraw", &["ddraw"], every, 354),
@@ -192,7 +199,7 @@ mod tests {
         assert_eq!(named(0, ["dibits-8-8", "dibits-16565-8", "other"]), [true, false, false]);
         assert_eq!(named(1, ["dash-rect-after-line", "dash-bezierto-cont", "dash-line"]), [false, false, true]);
         assert_eq!(named(1, ["broad-7", "broad-70", "geodash-1"]), [false, true, false]);
-        assert_eq!(named(12, ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
+        assert_eq!(named(13, ["depth-0", "depth-01", "gap-copy-0"]), [false, true, false]);
         assert!(averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 fant\n"));
         assert!(!averages_wide_channels("case a\nwbits gray16 1 2\nwscale 3 4 cubic\nwbits gray8 1\nwscale 3 4 fant\n"));
     }

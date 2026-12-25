@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、詰め幅の表の形を変えた書き手のフォントと機械のフォントを測った (guest/fontlang.golden、docs/measured/gdi32.md)。
 
+use crate::win::gdi32::text::TextDc;
 use super::is_stock;
 use super::measured::measured_of;
 use super::tables::source;
@@ -60,7 +61,7 @@ fn language_marks(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<
         return Ok(GCP_ERROR);
     }
     let unmeasured = unsupported(api, Gdi32Case::UnmeasuredLanguageInfo);
-    if is_stock(ctx.dll(), dc) {
+    if is_stock(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?) {
         return match ctx.core().code_page {
             CodePage::Western => Ok(0),
             CodePage::Japanese => Err(unmeasured),

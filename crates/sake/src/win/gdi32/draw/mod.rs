@@ -37,6 +37,8 @@ pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
 pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
+pub(super) use self::clip::{origin_bytes, written_origin};
+use crate::win::gdi32::mapping::Lay;
 pub(crate) use self::pixel::draw_bitmap;
 pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
@@ -249,17 +251,17 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
-    let dc = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none())?;
-    let bitmap = dc.bitmap()?;
-    let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return None };
+fn device_point(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32, x: u32, y: u32) -> Result<Option<(Hgdi, Option<usize>)>, End> {
+    let Some(dc) = ctx.dll().dc_ref(Hgdi(handle)).filter(|dc| undrawable(dc).is_none()) else { return Ok(None) };
+    let Some(bitmap) = dc.bitmap() else { return Ok(None) };
+    let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return Ok(None) };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
-    let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
+    let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
     if !clipped(dc, bounds).contains(left, top) {
-        return Some((bitmap, None));
+        return Ok(Some((bitmap, None)));
     }
     let index = top.checked_mul(i64::from(device.width)).and_then(|row| row.checked_add(left)).and_then(|index| usize::try_from(index).ok());
-    Some((bitmap, index))
+    Ok(Some((bitmap, index)))
 }
 
 /// ROP の値の三項の番号。
@@ -274,8 +276,52 @@ fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32
     if width < 0 || height < 0 {
         return Err(unsupported(api, Gdi32Case::NegativeWidthOrHeight));
     }
-    let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
+    let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
     Ok(Area::at(left, top, i64::from(width), i64::from(height)))
+}
+
+/// 点を写すだけで写像の下でも描ける描画。
+enum Drawn<'a> {
+    /// LineTo の一本の線。
+    Line(&'a self::line::PenDraw),
+    /// Rectangle の枠と中。
+    Frame(&'a self::line::PenDraw),
+    /// PatBlt の塗り。
+    Fill,
+}
+
+/// 描くものの点の写し方。
+///
+/// # 契約
+/// - 拒む: 世界の変換が回転か傾けを持つ、線が世界の変換の下にある、伸縮のある写像の太いペンや x を 3/2 倍以上に伸ばす幅 1 の
+///   ペンの線は `Unsupported`
+/// - 後: 平行移動だけならそのずれ、他は点ごとの写像 @test(sake::guests mapdraw::the_default_host_matches_windows)
+fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<'_>) -> Result<Lay, End> {
+    let map = &target.dc.map;
+    if map.shift().is_some() {
+        return Ok(Lay::Shift(target.dc.shift(api)?));
+    }
+    let cosmetic = |pen: &self::line::PenDraw| pen.width <= 1 && pen.style & 0x0001_0000 == 0;
+    let points = map.upright()
+        && match drawn {
+            Drawn::Line(pen) => !map.worldly() && cosmetic(pen) && !(pen.width == 1 && pen.style & 0xF != 5 && map.stretches_across()),
+            Drawn::Frame(pen) => cosmetic(pen),
+            Drawn::Fill => true,
+        };
+    if !points {
+        return Err(unsupported(api, Gdi32Case::MappedDrawing));
+    }
+    let mut settled = *map;
+    settled.settle();
+    Ok(Lay::Mapped(settled, super::mapping::bits(ctx)))
+}
+
+/// 写像の下の PatBlt の矩形: 二つの角を別々に写す。写して向きが逆になる軸は、小さい側の角から大きい側の角まで
+/// (GDI.MAP.DRAWPTS・GDI.BLT.PATNEG)。
+fn mapped_area(lay: Lay, [x, y, width, height]: [i32; 4]) -> Area {
+    let (x0, y0) = lay.point(x, y);
+    let (x1, y1) = lay.point(x.wrapping_add(width), y.wrapping_add(height));
+    Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) }
 }
 
 /// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
@@ -614,7 +660,7 @@ fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, p
     let mut spots = Vec::new();
     for i in 0..count {
         let logical = read_logical_point(ctx, api, points, i)?;
-        spots.push(target.dc.device(logical[0], logical[1]));
+        spots.push(target.dc.shift(api)?.point(logical[0], logical[1]));
     }
     Ok(spots)
 }

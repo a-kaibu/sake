@@ -71,7 +71,7 @@ pub(super) fn fitting<T: Copy + Into<i64>>(ends: &[T], most: i32) -> usize {
 /// 篩型で絞らない: 番号と文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, u32, u16) -> bool)]
 fn flat(gdi: &Gdi, dc: u32, unit: u16) -> bool {
-    sysfont_of(gdi, dc).and_then(|(face, logical)| system::japanese::japanese_scale(&gdi.system, face, logical).ok()).is_some_and(|(ppem, bold)| control::is_flat(ppem, bold, unit))
+    super::TextDc::new(gdi, "GetTextExtent", dc).ok().and_then(|dc| sysfont_of(gdi, dc)).and_then(|(face, logical)| system::japanese::japanese_scale(&gdi.system, face, logical).ok()).is_some_and(|(ppem, bold)| control::is_flat(ppem, bold, unit))
 }
 
 /// `dc` のフォントで測った文字列 `text`。

@@ -4,6 +4,7 @@
 //! DEFAULT_CHARSET・品質 PROOF の「ＭＳ ゴシック」を 8 ビットの DIB の DC に選んで測った。測った形
 //! ([`system::bilevel::measured`]) の他は断る。
 
+use crate::win::gdi32::text::TextDc;
 use crate::guest::Va;
 use crate::win::args::{DataLength, Hdc};
 use super::outlinetm::wide_whole;
@@ -43,7 +44,7 @@ fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc,
     let unmeasured = || unsupported(API, Gdi32Case::UnmeasuredWideFont);
     dc_ref_of(ctx.dll(), API, dc.0)?;
     let code_page = ctx.core().code_page;
-    let (at, logical) = sysfont_of(ctx.dll(), dc.0).ok_or_else(unmeasured)?;
+    let (at, logical) = sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?).ok_or_else(unmeasured)?;
     let refuse = |error: SystemError| system_error(API, error);
     let files = &ctx.dll().system;
     let found = system::bilevel::measured(files, at, logical).map_err(refuse)?;

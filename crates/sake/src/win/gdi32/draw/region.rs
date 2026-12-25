@@ -2,7 +2,8 @@
 
 use crate::win::args::{Extent, Hbrush, Hdc, Hrgn};
 use crate::win::cases::Gdi32Case;
-use super::{Area, Brush, DcState, End, Hgdi, Mode, PATCOPY, Region, Reply, Target, combine_scanline, fill, paint, selected_brush, state, draw_target, unsupported};
+use crate::win::gdi32::mapping::Shift;
+use super::{Area, Brush, End, Hgdi, Mode, PATCOPY, Region, Reply, Target, combine_scanline, fill, paint, selected_brush, state, draw_target, unsupported};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
@@ -22,11 +23,11 @@ fn logical_coord(value: i64) -> Result<i32, End> {
 }
 
 /// 描き始める前に領域の全矩形を装置座標に変換する。
-fn region_device_areas(dc: &DcState, region: &Region) -> Result<Vec<Area>, End> {
+fn region_device_areas(shift: Shift, region: &Region) -> Result<Vec<Area>, End> {
     let mut out = Vec::with_capacity(region.areas().len());
     for area in region.areas() {
-        let (x0, y0) = dc.device(logical_coord(area.left)?, logical_coord(area.top)?);
-        let (x1, y1) = dc.device(logical_coord(area.right)?, logical_coord(area.bottom)?);
+        let (x0, y0) = shift.point(logical_coord(area.left)?, logical_coord(area.top)?);
+        let (x1, y1) = shift.point(logical_coord(area.right)?, logical_coord(area.bottom)?);
         out.push(Area { left: x0, top: y0, right: x1, bottom: y1 });
     }
     Ok(out)
@@ -42,7 +43,7 @@ fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32,
         Some(handle) => ctx.dll().brush_on(&target.dc, handle).ok_or(unsupported(api, Gdi32Case::NotBrush))?,
         None => selected_brush(ctx, &target.dc)?,
     };
-    for area in region_device_areas(&target.dc, region)? {
+    for area in region_device_areas(target.dc.shift(api)?, region)? {
         fill(ctx, api, &target, area, brush, PATCOPY)?;
     }
     Ok(Reply::Return(1))
@@ -67,7 +68,7 @@ pub(in crate::win::gdi32) fn invert_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn): (
     let Some((target, region)) = region_target(ctx, API, dc.0, rgn.0)? else {
         return Ok(Reply::Return(0));
     };
-    for device_area in region_device_areas(&target.dc, region)? {
+    for device_area in region_device_areas(target.dc.shift(API)?, region)? {
         for &part in target.clip.intersect(device_area).areas() {
             paint(ctx, &target.pixels, part, |_, _, old| Ok(!old))?;
         }
@@ -86,7 +87,7 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
     if matches!(brush, Brush::Hollow) {
         return Err(unsupported(API, Gdi32Case::RopWithHollowBrush));
     }
-    for area in region_device_areas(&target.dc, &frame_of(region, i64::from(w.0), i64::from(h.0)))? {
+    for area in region_device_areas(target.dc.shift(API)?, &frame_of(region, i64::from(w.0), i64::from(h.0)))? {
         fill(ctx, API, &target, area, brush, PATCOPY)?;
     }
     Ok(Reply::Return(1))

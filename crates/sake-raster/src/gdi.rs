@@ -2,6 +2,7 @@
 
 pub mod arc;
 pub mod bezier;
+pub mod map;
 pub mod polygon;
 pub mod region;
 pub mod round;

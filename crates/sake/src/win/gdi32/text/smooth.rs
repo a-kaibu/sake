@@ -213,7 +213,7 @@ impl Gdi {
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Trace))]
     pub(super) fn text_used(&mut self, dc: u32, trace: Trace) {
-        let trace = if sysfont_of(self, dc).is_some() { trace } else { Trace::Kept };
+        let trace = if super::TextDc::new(self, "font_used", dc).is_ok_and(|dc| sysfont_of(self, dc).is_some()) { trace } else { Trace::Kept };
         self.leave(dc, trace);
     }
 

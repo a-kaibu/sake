@@ -9,6 +9,7 @@
 //! - 大きさ 1 から 3 では otmSize が入らず、書いたバイトは OUTLINETEXTMETRICW の全体の大きさの下のバイト。
 //! - 文字列までの大きさ以上なら全てを書く。
 
+use crate::win::gdi32::text::TextDc;
 use crate::win::args::{DataLength, Hdc};
 use super::cleartype::nearest;
 use super::sysface::{Face, OutlineUnits};
@@ -282,7 +283,7 @@ fn get_outline_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, room, out): (Hdc,
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let code_page = ctx.core().code_page;
-    let Some((face, logical)) = sysfont_of(ctx.dll(), dc.0) else {
+    let Some((face, logical)) = sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?) else {
         return Err(unsupported(API, Gdi32Case::UnmeasuredSystemFont));
     };
     let Outline { ansi: bytes, total, wide_total } = whole(ctx.dll(), face, logical, code_page).map_err(|error| system_error(API, error))?;

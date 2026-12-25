@@ -7,7 +7,7 @@ use crate::win::cases::Gdi32Case;
 use crate::win::handles::Handle as KernelHandle;
 use kome::Resource;
 
-use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, poly_polyline, set_pixel_v, get_clip_rgn, get_window_org_ex, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::draw::{gdi_alpha_blend, gdi_transparent_blt, bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, poly_polyline, set_pixel_v, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel};
 use super::deletion::Deletion;
 use super::surface::{Depth, Layout, Quad};
 use crate::win::pixels::Masks;
@@ -22,7 +22,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 54] = [
+pub static APIS: [Api; 51] = [
     api!(Gdi32, "CreateCompatibleDC", create_compatible_dc),
     api!(Gdi32, "DeleteDC", delete_dc),
     api!(Gdi32, "CreateDIBSection", create_dib_section),
@@ -59,9 +59,6 @@ pub static APIS: [Api; 54] = [
     api!(Gdi32, "SetPixel", set_pixel),
     api!(Gdi32, "GetPixel", get_pixel),
     api!(Gdi32, "GetClipBox", get_clip_box),
-    api!(Gdi32, "SetViewportOrgEx", set_viewport_org_ex),
-    api!(Gdi32, "SetWindowOrgEx", set_window_org_ex),
-    api!(Gdi32, "GetWindowOrgEx", get_window_org_ex),
     api!(Gdi32, "IntersectClipRect", intersect_clip_rect),
     api!(Gdi32, "PtVisible", pt_visible),
     api!(Gdi32, "RectVisible", rect_visible),

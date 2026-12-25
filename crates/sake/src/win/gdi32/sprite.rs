@@ -64,10 +64,11 @@ pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u3
     if target.pixels.layout().depth() != Depth::Rgb32 {
         return Err(unsupported(api, Gdi32Case::SpriteDepth));
     }
-    let (left, top) = target.dc.device(left, top);
+    let shift = target.dc.shift(api)?;
+    let (left, top) = shift.point(left, top);
     let mut area = Area::at(left, top, 13, 13);
     if let Some([left, top, right, bottom]) = clip {
-        let ((left, top), (right, bottom)) = (target.dc.device(left, top), target.dc.device(right, bottom));
+        let ((left, top), (right, bottom)) = (shift.point(left, top), shift.point(right, bottom));
         area = area.intersect(Area { left, top, right, bottom });
     }
     lay(ctx, &target, (left, top), area, sprite)

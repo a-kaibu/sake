@@ -111,20 +111,6 @@ fn gdi_deleted_font_object() {
     assert_eq!(super::object::deleted_font(selected), if selected { Err(crate::win::cases::Gdi32Case::DeletedFont) } else { Ok(0) });
 }
 
-/// SetMapMode の形: MM_TEXT は通し、0 と 9 以上は範囲の外、2 から 8 は拒む。任意の形。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_map_mode_step() {
-    use super::attrs::{MapStep, map_mode_step};
-    let mode: u32 = kani::any();
-    let expected = match mode {
-        1 => Ok(MapStep::Text),
-        2..=8 => Err(crate::win::cases::Gdi32Case::MapModeUnmeasured),
-        _ => Ok(MapStep::OutOfRange),
-    };
-    assert_eq!(map_mode_step(mode), expected);
-}
-
 /// CreateDIBSection の使い方: 0 は RGB、1 はパレットの番号、他は範囲の外。任意の値。
 #[kani::proof]
 #[kani::unwind(1)]

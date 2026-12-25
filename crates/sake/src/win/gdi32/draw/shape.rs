@@ -2,16 +2,18 @@
 use crate::win::args::{Coord, Extent, Hdc};
 use crate::win::division::floor_div;
 use super::*;
+use crate::win::gdi32::mapping::{Lay, Shift};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// DC `dc` の描く先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何も描かず TRUE が図形の答え。
-fn boxed(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord)) -> Result<Result<(Target, Area), Reply>, End> {
+fn boxed(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&Ctx<'_, '_, Gdi>, &Target) -> Result<Lay, End>) -> Result<Result<(Target, Area), Reply>, End> {
     if dc.0 == 0 {
         return Ok(Err(Reply::Return(FALSE)));
     }
     let target = draw_target(ctx, api, dc.0)?;
-    let [from, to] = target.dc.devices([(left.0, top.0), (right.0, bottom.0)]);
+    let lay = place(ctx, &target)?;
+    let [from, to] = [lay.point(left.0, top.0), lay.point(right.0, bottom.0)];
     let area = Area { left: from.0.min(to.0), top: from.1.min(to.1), right: from.0.max(to.0), bottom: from.1.max(to.1) };
     Ok(if area.left == area.right || area.top == area.bottom { Err(Reply::Return(TRUE)) } else { Ok((target, area)) })
 }
@@ -23,7 +25,7 @@ fn boxed(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, 
 pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "Rectangle";
     // 幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
-    let (target, Area { left: l, top: t, right: r, bottom: b }) = match boxed(ctx, API, dc, (left, top, right, bottom))? {
+    let (target, Area { left: l, top: t, right: r, bottom: b }) = match boxed(ctx, API, dc, (left, top, right, bottom), |ctx, target| lay(ctx, API, target, Drawn::Frame(&pen_draw(ctx, API, target)?)))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
@@ -55,8 +57,8 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
 
 /// 外接の矩形と始点・終点 (論理の座標) の弧を、DC の弧の向きに合わせて作る。時計回り (2) なら
 /// 終点から始点へ作って、平坦化した点を逆に並べる。
-fn directed_arc(dc: &crate::win::gdi32::DcState, [left, top, right, bottom, sx, sy, ex, ey]: [i32; 8]) -> Option<arc::ArcGeometry> {
-    let [(l, t), (r, b), start, end] = dc.devices([(left, top), (right, bottom), (sx, sy), (ex, ey)]);
+fn directed_arc(dc: &crate::win::gdi32::DcState, shift: Shift, [left, top, right, bottom, sx, sy, ex, ey]: [i32; 8]) -> Option<arc::ArcGeometry> {
+    let [(l, t), (r, b), start, end] = shift.points([(left, top), (right, bottom), (sx, sy), (ex, ey)]);
     if r <= l || b <= t {
         return None;
     }
@@ -83,7 +85,7 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: 
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, api, dc.0)?;
-    let Some(geometry) = directed_arc(&target.dc, corners) else {
+    let Some(geometry) = directed_arc(&target.dc, target.dc.shift(api)?, corners) else {
         return Ok(Reply::Return(TRUE));
     };
     let frame = pen_frame(ctx, api, &target)?;
@@ -124,23 +126,21 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
         return Ok(Reply::Return(FALSE));
     }
     let target0 = draw_target(ctx, API, dc.0)?;
-    let Some(geometry) = directed_arc(&target0.dc, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0]) else {
+    let Some(geometry) = directed_arc(&target0.dc, target0.dc.shift(API)?, [left.0, top.0, right.0, bottom.0, sx.0, sy.0, ex.0, ey.0]) else {
         return Ok(Reply::Return(TRUE));
     };
     if let Some(color) = pen_frame(ctx, API, &target0)? {
         let pos = target0.dc.attributes.position;
-        let (px, py) = target0.dc.device(pos[0], pos[1]);
+        let (px, py) = target0.dc.shift(API)?.point(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
         line.extend(geometry.flattened.iter().copied());
         paint_fixed_polyline(ctx, &target0, &line, color)?;
     }
     let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
     if let Some(&(xfix, yfix)) = end_fixed {
-        let logical = |fixed: i64, window: i32, viewport: i32| {
-            let place = floor_div(fixed, 16).saturating_add(i64::from(window)).saturating_sub(i64::from(viewport));
-            i32::try_from(place).map_err(|_| unsupported(API, Gdi32Case::PositionOutOfRange))
-        };
-        let logical = [logical(xfix, target0.dc.window.0, target0.dc.viewport.0)?, logical(yfix, target0.dc.window.1, target0.dc.viewport.1)?];
+        let (x, y) = target0.dc.shift(API)?.logical(floor_div(xfix, 16), floor_div(yfix, 16));
+        let logical = |place: i64| i32::try_from(place).map_err(|_| unsupported(API, Gdi32Case::PositionOutOfRange));
+        let logical = [logical(x)?, logical(y)?];
         if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
             current.attributes.position = logical;
         }
@@ -202,7 +202,7 @@ fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &P
 
 /// 箱に入る図形を描いて TRUE。枠のペンがあれば閉じた折れ線 `line` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
 fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, line: impl FnOnce([i64; 4]) -> Option<Vec<(i64, i64)>>) -> Result<Reply, End> {
-    let (target, area) = match boxed(ctx, api, dc, corners)? {
+    let (target, area) = match boxed(ctx, api, dc, corners, |_, target| Ok(Lay::Shift(target.dc.shift(api)?)))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };

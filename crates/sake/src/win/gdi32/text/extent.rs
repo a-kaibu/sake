@@ -8,6 +8,7 @@
 //!   (docs/measured/gdi32.md)。sake は覚えていたときの答えを選ぶ。
 //! - 日本語版 Windows の ＭＳ Ｐゴシック は CP932 の文字の幅の和。対応の無い二バイトと、終わりの第一バイトだけは U+30FB の幅。
 
+use crate::win::gdi32::text::TextDc;
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -119,7 +120,7 @@ impl Ruler<'_> {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<Option<Ruler>, End>)]
     fn of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<Option<Ruler<'a>>, End> {
-        let ruler = if let Some((face, logical)) = sysfont_of(gdi, dc) {
+        let ruler = if let Some((face, logical)) = sysfont_of(gdi, TextDc::new(gdi, api, dc)?) {
             Ruler::System(face, logical)
         } else if let Some(logical) = sans_serif_of(gdi, dc) {
             if !sansserif::is_measured(logical) {
@@ -337,7 +338,7 @@ pub(in crate::win) fn stock(code_page: CodePage, letters: &[u16]) -> Option<(i32
 #[flux_rs::spec(fn(&Gdi, &str, u32, &[u8]) -> Result<(i32, i32), End>)]
 pub(in crate::win) fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
     let narrow = |value: i64| i32::try_from(value).map_err(|_| unsupported(api, Gdi32Case::TooWide));
-    if let Some((ttf, logical)) = memfont_of(gdi, dc) {
+    if let Some((ttf, logical)) = memfont_of(gdi, TextDc::new(gdi, api, dc)?) {
         let extra = i64::from(dc_ref_of(gdi, api, dc)?.attributes.extra);
         let width = if bytes.is_empty() { 0 } else {
             metrics::measure_memfont(ttf, logical, bytes, extra, false).map_err(|error| memfont_error(api, error))?.width
@@ -350,12 +351,12 @@ pub(in crate::win) fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) 
         return Ok((width, ruler.height(gdi, api)?));
     }
     let extra = dc_ref_of(gdi, api, dc)?.attributes.extra;
-    if let Some(font) = raster_of(gdi, dc) {
+    if let Some(font) = raster_of(gdi, TextDc::new(gdi, api, dc)?) {
         let ends = raster_ends(font, api, bytes, extra)?;
         let [height, ..] = font.longs;
         return Ok((ends.last().copied().map_or(Ok(0), narrow)?, narrow(height)?));
     }
-    default_font(gdi, api, dc)?;
+    default_font(gdi, api, TextDc::new(gdi, api, dc)?)?;
     let (width, chars) = if bytes.is_empty() { (0, 0) } else {
         let measured = metrics::measure_system(bytes, false).ok_or(unsupported(api, Gdi32Case::ControlCharacter))?;
         (measured.width, measured.chars)
@@ -395,7 +396,7 @@ fn text_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, text, len, ou
     if len == 0 {
         return Ok(Reply::Return(1));
     }
-    let cached = memfont_of(gdi, dc).is_none() && bytes.is_ascii() && matches!(Ruler::of(gdi, api, dc)?, Some(Ruler::Raster));
+    let cached = memfont_of(gdi, TextDc::new(gdi, api, dc)?).is_none() && bytes.is_ascii() && matches!(Ruler::of(gdi, api, dc)?, Some(Ruler::Raster));
     if core.texts.clears_error(cached) { ctx.fail(WinError::SUCCESS, 1) } else { Ok(Reply::Return(1)) }
 }
 

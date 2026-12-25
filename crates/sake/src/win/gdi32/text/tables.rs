@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/texttable.golden、docs/measured/gdi32.md)。
 
+use crate::win::gdi32::text::TextDc;
 use crate::guest::Va;
 use crate::win::args::{DataLength, Flags, Hdc, Number, Offset};
 use super::extents::read_units;
@@ -86,7 +87,7 @@ impl Source<'_> {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<Source<'a>, End> {
     let gdi = ctx.dll();
-    if let Some((face, logical)) = own_face_of(gdi, api, dc)? {
+    if let Some((face, logical)) = own_face_of(gdi, api, TextDc::new(gdi, api, dc)?)? {
         let file = gdi.system.get(face.file).ok_or(crate::win::state("機械のフォントのファイルが無い"))?;
         let found = file.faces.get(face.face).ok_or(crate::win::state("機械のフォントの面が無い"))?;
         return Ok(Source::Machine(file, found, face, logical));
@@ -97,7 +98,7 @@ pub(super) fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) 
     {
         return Ok(Source::Registered(&registered.ttf, &registered.bytes, logical));
     }
-    default_font(ctx.dll(), api, dc)?;
+    default_font(ctx.dll(), api, TextDc::new(ctx.dll(), api, dc)?)?;
     Err(unsupported(api, Gdi32Case::NonDefaultFont))
 }
 
@@ -323,7 +324,7 @@ fn signature(os2: &Reader<'_>) -> Option<[u32; 6]> {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn charset_facts(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(u32, [u32; 6]), End> {
     let unmeasured = || unsupported(api, Gdi32Case::UnmeasuredFontFacts);
-    if is_stock(ctx.dll(), dc) && ctx.core().code_page == CodePage::Western {
+    if is_stock(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?) && ctx.core().code_page == CodePage::Western {
         return Ok((0, [0; 6]));
     }
     let found = source(ctx, api, dc)?;
@@ -412,7 +413,7 @@ fn get_text_face_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength
     if is_no_dc(ctx.dll(), dc.0) {
         return Ok(Reply::Return(0));
     }
-    let mut name = if is_stock(ctx.dll(), dc.0) { "System".encode_utf16().collect() } else {
+    let mut name = if is_stock(ctx.dll(), TextDc::new(ctx.dll(), API, dc.0)?) { "System".encode_utf16().collect() } else {
         match source(ctx, API, dc.0)? {
             Source::Registered(ttf, ..) => ttf.family.iter().copied().take_while(|unit| *unit != 0).collect(),
             Source::Machine(_, _, face, logical) => {

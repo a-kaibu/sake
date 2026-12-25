@@ -2,6 +2,7 @@
 //!
 //! 規則は CI の Windows で、メモリのフォントと MS ゴシックの三つの面を測った (guest/textwide.golden、docs/measured/gdi32.md)。
 
+use crate::win::gdi32::text::TextDc;
 use crate::win::args::{DataLength, Hdc, Number};
 use super::font::Font;
 use super::raster::{Raster, raster_of};
@@ -93,14 +94,14 @@ pub(super) fn is_no_dc(gdi: &Gdi, dc: u32) -> bool {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn fonted<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<Fonted<'a>, End> {
-    if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
+    if let Some((ttf, logical)) = memfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?) {
         return Ok(Fonted::Memory(ttf, logical));
     }
-    let Some((face, logical)) = own_face_of(ctx.dll(), api, dc)? else {
-        if let Some(raster) = raster_of(ctx.dll(), dc) {
+    let Some((face, logical)) = own_face_of(ctx.dll(), api, TextDc::new(ctx.dll(), api, dc)?)? else {
+        if let Some(raster) = raster_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?) {
             return Ok(Fonted::Raster(raster));
         }
-        default_font(ctx.dll(), api, dc)?;
+        default_font(ctx.dll(), api, TextDc::new(ctx.dll(), api, dc)?)?;
         return Ok(Fonted::Stock);
     };
     machine(ctx.dll(), api, face, logical)

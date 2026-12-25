@@ -12,6 +12,7 @@
 //! 三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
+use crate::win::gdi32::text::TextDc;
 use crate::guest::Va;
 use crate::win::args::{Coord, DataLength, Hdc};
 use crate::win::cases::Gdi32Case;
@@ -198,13 +199,13 @@ fn system_letters(api: &'static str, face: system::SystemFace, logical: &Font, t
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), depth: Depth, smoothing: Smoothing) -> Result<Laid, End> {
-    if let Some((ttf, logical)) = memfont_of(gdi, dc) {
+    if let Some((ttf, logical)) = memfont_of(gdi, TextDc::new(gdi, api, dc)?) {
         return memory_line(api, ttf, logical, &memory_glyphs(api, ttf, text)?, i64::from(extra), pace, smoothing);
     }
-    if let (Some(font), Text::Ansi(bytes)) = (raster_of(gdi, dc), text) {
+    if let (Some(font), Text::Ansi(bytes)) = (raster_of(gdi, TextDc::new(gdi, api, dc)?), text) {
         return raster_line(api, &gdi.system, font, bytes, i64::from(extra), pace);
     }
-    let (face, logical) = sysfont_of(gdi, dc).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
+    let (face, logical) = sysfont_of(gdi, TextDc::new(gdi, api, dc)?).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
     let letters = system_letters(api, face, logical, text)?;
     let line = system::line(&gdi.system, face, logical, &letters, depth == Depth::Indexed8).map_err(|error| system_error(api, error))?;
     arranged(&line, i64::from(extra), pace).ok_or(unsupported(api, Gdi32Case::TooWide))
@@ -278,8 +279,7 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
 fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), text: &Text, opts: &Opts) -> Result<(), End> {
     let (attributes, dx0, dy0, dx1, dy1) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
-        let (dx0, dy0) = state.device(0, 0);
-        let (dx1, dy1) = state.device(1, 1);
+        let [(dx0, dy0), (dx1, dy1)] = state.shift(api)?.points([(0, 0), (1, 1)]);
         (state.attributes, dx0, dy0, dx1, dy1)
     };
     let mut target = draw_target(ctx, api, dc_handle)?;
@@ -388,7 +388,7 @@ pub(in crate::win::gdi32) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str
 /// 描く文字列のバイト。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u8>, End>)]
 fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u8>, End> {
-    if memfont_of(ctx.dll(), dc).is_none() && sysfont_of(ctx.dll(), dc).is_none() && raster_of(ctx.dll(), dc).is_none() && !selects_default_bitmap(ctx.dll(), dc) {
+    if memfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && raster_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && !selects_default_bitmap(ctx.dll(), dc) {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
     super::read_text(ctx, api, text, len)

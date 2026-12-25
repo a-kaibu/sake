@@ -108,7 +108,7 @@ impl Gdi {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
 pub(crate) fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, ((x, y), (width, height)): ((i32, i32), (u32, u32)), mut pixel: F) -> Result<(), End> {
     let target = draw_target(ctx, api, dc.0)?;
-    let (left, top) = target.dc.device(x, y);
+    let (left, top) = target.dc.shift(api)?.point(x, y);
     let depth = target.pixels.layout().depth();
     if !matches!(depth, Depth::Rgb24 | Depth::Rgb32) {
         return Err(unsupported(api, Gdi32Case::IconOnIndexedSurface));

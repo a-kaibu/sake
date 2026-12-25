@@ -10,6 +10,7 @@ BitBlt@36
 ChoosePixelFormat@8
 Chord@36
 CombineRgn@16
+CombineTransform@12
 CreateBitmap@20
 CreateBitmapIndirect@4
 CreateBrushIndirect@4
@@ -41,6 +42,17 @@ CreatePenIndirect@4
 CreatePolygonRgn@12
 CreateRectRgn@16
 CreateRoundRectRgn@24
+DPtoLP@12
+GetViewportExtEx@8
+GetViewportOrgEx@8
+GetWindowExtEx@8
+GetWorldTransform@8
+LPtoDP@12
+ModifyWorldTransform@12
+OffsetViewportOrgEx@16
+OffsetWindowOrgEx@16
+ScaleViewportExtEx@24
+ScaleWindowExtEx@24
 SetRectRgn@20
 CreateSolidBrush@4
 DeleteColorSpace@4
@@ -206,8 +218,11 @@ SetSystemPaletteUse@8
 SetTextAlign@8
 SetTextCharacterExtra@8
 SetTextColor@8
+SetViewportExtEx@16
 SetViewportOrgEx@16
+SetWindowExtEx@16
 SetWindowOrgEx@16
+SetWorldTransform@8
 StretchBlt@44
 StretchDIBits@52
 SwapBuffers@4
