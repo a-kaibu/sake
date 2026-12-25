@@ -3,6 +3,7 @@
 pub mod convert;
 pub mod format;
 pub mod palette;
+pub mod spot;
 
 #[cfg(test)]
 mod tests;

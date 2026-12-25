@@ -1,0 +1,282 @@
+gray8
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+bgr24
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,40,760,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x0000000c res 0x40520000 0x40590000
+  -> copy 0x00000000 0x9072dd56
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,16,96,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x0000000c res 0x40520000 0x40590000
+  -> copy 0x00000000 0x546395d4
+ release 0 refs=1
+idx4
+bitmap2 format query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000003 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xbacceb16
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution palette copy:1,2,5,6,4,24,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000003 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x5041ce6a
+ release 0 refs=1
+idx8
+bitmap2 format query:0x7543696a size format resolution palette copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution palette copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+bw
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,4,76,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000005 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x5f3de47c
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,4,24,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000005 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x53e14992
+ release 0 refs=1
+bgra
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,52,988,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x0000000f res 0x40520000 0x40590000
+  -> copy 0x00000000 0x9eb1d175
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,20,120,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x0000000f res 0x40520000 0x40590000
+  -> copy 0x00000000 0x5c9219d9
+ release 0 refs=1
+args
+bitmap3 format query:0x7543696a -> made 0x80070057 refs=1
+bitmap4294967295 format query:0x7543696a -> made 0x80070057 refs=1
+bitmap2 -> made 0x80070057 refs=1
+bitmap2 -> made 0x80070057 refs=1
+rect 1,2,5,6 -> made 0x80070057 refs=1
+rect 0,0,13,19 format query:0x7543696a size size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 0,0,100,100 format query:0x7543696a size size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 4294967295,0,5,5 format query:0x7543696a size size format resolution copy:0,0,4,5,4,20,temp -> made 0x00000000 refs=1
+ size 4x5 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x2f6ee67d
+ release 0 refs=1
+rect 0,0,0,5 format query:0x7543696a size -> made 0x80070057 refs=1
+rect 0,0,4294967295,5 format query:0x7543696a size -> made 0x80070057 refs=1
+rect 12,18,5,5 format query:0x7543696a size size format resolution copy:12,18,1,1,4,4,temp -> made 0x00000000 refs=1
+ size 1x1 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x8ec41d36
+ release 0 refs=1
+rect 13,0,1,1 format query:0x7543696a size -> made 0x80070057 refs=1
+answer 0x80041234
+second format
+bitmap2 format query:0x7543696a size format -> made 0x80041234 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format -> made 0x80041234 refs=1
+copy
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x80041234 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x80041234 refs=1
+answer 0x00000001
+second format
+bitmap2 format query:0x7543696a size format resolution palette copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution palette copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+copy
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+second size
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size -> made 0x80041234 refs=1
+format changes
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,40,760,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x0000000c res 0x40520000 0x40590000
+  -> copy 0x00000000 0x9072dd56
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,16,96,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x0000000c res 0x40520000 0x40590000
+  -> copy 0x00000000 0x546395d4
+ release 0 refs=1
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+bitmap2 format query:0x7543696a size format resolution palette copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution palette copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+size changes
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+bitmap2 format query:0x7543696a size format resolution copy:0,0,5,4,8,32,temp -> made 0x00000000 refs=1
+ size 5x4 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x1954c839
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,4,2,4,8,temp -> made 0x00000000 refs=1
+ size 4x2 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xda34022d
+ release 0 refs=1
+rect 1,2,8,8 format query:0x7543696a size size format resolution copy:1,2,4,2,4,8,temp -> made 0x00000000 refs=1
+ size 4x2 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xda34022d
+ release 0 refs=1
+rects
+guest rect 0xffffffff,0x00000000,0x00000005,0x00000005 format query:0x7543696a size size format resolution copy:0,0,4,5,4,20,temp -> made 0x00000000 size 4x5  -> copy 0x00000000 0x2f6ee67d
+own rect 0xffffffff,0x00000000,0x00000005,0x00000005 -> made 0x00000000 size 4x5  -> copy 0x00000000 0x3ef59705
+guest rect 0xfffffffb,0x00000000,0x00000005,0x00000005 format query:0x7543696a size -> made 0x80070057
+own rect 0xfffffffb,0x00000000,0x00000005,0x00000005 -> made 0x80070057
+guest rect 0x00000000,0xfffffffe,0x00000003,0x00000003 format query:0x7543696a size size format resolution copy:0,0,3,1,4,4,temp -> made 0x00000000 size 3x1  -> copy 0x00000000 0xde59beaf
+own rect 0x00000000,0xfffffffe,0x00000003,0x00000003 -> made 0x00000000 size 3x1  -> copy 0x00000000 0x8ee6c165
+guest rect 0xffffffff,0xffffffff,0x00000064,0x00000064 format query:0x7543696a size size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 size 13x19  -> copy 0x00000000 0xa37d7069
+own rect 0xffffffff,0xffffffff,0x00000064,0x00000064 -> made 0x00000000 size 13x19  -> copy 0x00000000 0xaefb3ba5
+guest rect 0x80000000,0x00000000,0x00000005,0x00000005 format query:0x7543696a size -> made 0x80070057
+own rect 0x80000000,0x00000000,0x00000005,0x00000005 -> made 0x80070057
+guest rect 0xfffffff3,0x00000000,0x00000014,0x00000005 format query:0x7543696a size size format resolution copy:0,0,7,5,8,40,temp -> made 0x00000000 size 7x5  -> copy 0x00000000 0xaf764347
+own rect 0xfffffff3,0x00000000,0x00000014,0x00000005 -> made 0x00000000 size 7x5  -> copy 0x00000000 0xc9ad9375
+guest rect 0xffffffff,0x00000000,0x00000001,0x00000001 format query:0x7543696a size -> made 0x80070057
+own rect 0xffffffff,0x00000000,0x00000001,0x00000001 -> made 0x80070057
+guest rect 0x7fffffff,0x00000000,0x00000001,0x00000001 format query:0x7543696a size -> made 0x80070057
+own rect 0x7fffffff,0x00000000,0x00000001,0x00000001 -> made 0x80070057
+guest rect 0x00000001,0x00000000,0x7fffffff,0x00000001 format query:0x7543696a size size format -> made 0x80070216
+own rect 0x00000001,0x00000000,0x7fffffff,0x00000001 -> made 0x80070216
+guest rect 0x00000000,0x00000001,0x00000001,0x7fffffff format query:0x7543696a size size format -> made 0x80070216
+own rect 0x00000000,0x00000001,0x00000001,0x7fffffff -> made 0x80070216
+guest rect 0xffffffff,0x00000000,0x7fffffff,0x00000001 format query:0x7543696a size size format resolution copy:0,0,13,1,16,16,temp -> made 0x00000000 size 13x1  -> copy 0x00000000 0xfc12ba04
+own rect 0xffffffff,0x00000000,0x7fffffff,0x00000001 -> made 0x00000000 size 13x1  -> copy 0x00000000 0xd03d8a64
+guest rect 0x00000000,0x00000000,0x80000000,0x00000001 format query:0x7543696a size -> made 0x80070057
+own rect 0x00000000,0x00000000,0x80000000,0x00000001 -> made 0x80070057
+guest rect 0xffffffff,0x00000000,0x00000000,0x00000001 format query:0x7543696a size -> made 0x80070057
+own rect 0xffffffff,0x00000000,0x00000000,0x00000001 -> made 0x80070057
+odd 0x00000000 0x00000000
+bitmap2 format query:0x7543696a size format resolution -> made 0x80070057 refs=1
+rect 1,2,5,6 format query:0x7543696a size -> made 0x80070057 refs=1
+odd 0x00000000 0x00000005
+bitmap2 format query:0x7543696a size format resolution -> made 0x80070057 refs=1
+rect 1,2,5,6 format query:0x7543696a size -> made 0x80070057 refs=1
+odd 0x00000001 0x00000001
+bitmap2 format query:0x7543696a size format resolution copy:0,0,1,1,4,4,temp -> made 0x00000000 refs=1
+ size 1x1 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x4c9e5d08
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size -> made 0x80070057 refs=1
+odd 0x7fffffff 0x00000001
+bitmap2 format query:0x7543696a size format -> made 0x80070216 refs=1
+rect 1,2,5,6 format query:0x7543696a size -> made 0x80070057 refs=1
+odd 0x80000000 0x00000001
+bitmap2 format query:0x7543696a size format -> made 0x80070216 refs=1
+rect 1,2,5,6 format query:0x7543696a size -> made 0x80070057 refs=1
+odd 0x00000001 0x80000000
+bitmap2 format query:0x7543696a size format -> made 0x80070216 refs=1
+rect 1,2,5,6 format query:0x7543696a size -> made 0x80070057 refs=1
+fail 1
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+success code
+bitmap2 format query:0x7543696a -> made 0x80070057 refs=1
+rect 1,2,5,6 format query:0x7543696a -> made 0x80070057 refs=1
+fail 2
+bitmap2 format query:0x7543696a size -> made 0x80041234 refs=1
+rect 1,2,5,6 format query:0x7543696a size -> made 0x80041234 refs=1
+success code
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+fail 3
+bitmap2 format -> made 0x80041234 refs=1
+rect 1,2,5,6 format -> made 0x80041234 refs=1
+success code
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+fail 4
+bitmap2 format query:0x7543696a size format resolution -> made 0x80041234 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution -> made 0x80041234 refs=1
+success code
+bitmap2 format query:0x7543696a size format resolution copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000008 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1
+fail 5
+bitmap2 format query:0x7543696a size format resolution palette -> made 0x80041234 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution palette -> made 0x80041234 refs=1
+success code
+bitmap2 format query:0x7543696a size format resolution palette copy:0,0,13,19,8,152,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000003 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xbacceb16
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution palette copy:1,2,5,6,4,24,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000003 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x5041ce6a
+ release 0 refs=1
+no colors
+bitmap2 format query:0x7543696a size format resolution palette copy:0,0,13,19,16,304,temp -> made 0x00000000 refs=1
+ size 13x19 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0xa37d7069
+ release 0 refs=1
+rect 1,2,5,6 format query:0x7543696a size size format resolution palette copy:1,2,5,6,8,48,temp -> made 0x00000000 refs=1
+ size 5x6 format 0x6fddc324-0x00000004 res 0x40520000 0x40590000
+  -> copy 0x00000000 0x7216a020
+ release 0 refs=1

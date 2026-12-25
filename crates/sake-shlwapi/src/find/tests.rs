@@ -1,6 +1,6 @@
 //! 規則と表を Windows 実機の出力と全ての行で照らす。
 
-use super::rules::{First, MarkGroup, Previous, Weight, after, mark_group, same};
+use sake_shlwapi_core::find::{First, MarkGroup, Previous, Weight, after, mark_group, same};
 use super::{FOLDED_JAPANESE, FOLDED_WESTERN, Found, KINDS_JAPANESE, KINDS_WESTERN, Piece, SAME_JAPANESE, SAME_WESTERN, class, find_alone, find_first, find_last, letter, pieces_of_bytes, pieces_of_units, weight};
 use sake::run::CodePage;
 

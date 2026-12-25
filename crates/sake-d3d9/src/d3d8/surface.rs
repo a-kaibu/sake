@@ -6,7 +6,7 @@
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Flags, Number, ValueType};
 use super::adapter::{creatable, samples};
-use super::image::{Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, shown_size, unlock_spot};
+use super::image::{D16_LOCKABLE, Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, shown_size, unlock_spot};
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -18,8 +18,6 @@ use sake_d3d9_core::common::Answer;
 
 /// D3DRTYPE_SURFACE。
 const SURFACE: u32 = 1;
-/// D3DFMT_D16_LOCKABLE。
-const D16_LOCKABLE: u32 = 70;
 
 /// 装置 `this` に面 `image` を足し、番地を `out` へ書く。
 ///
@@ -62,7 +60,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32) -> Result<Re
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Shape) -> Result<Image, End>)]
-fn guest_image(ctx: &mut Ctx<'_, '_, D3d8>, shape: Shape) -> Result<Image, End> {
+pub(super) fn guest_image(ctx: &mut Ctx<'_, '_, D3d8>, shape: Shape) -> Result<Image, End> {
     let base = ctx.surface_memory(shape.bytes()?)?;
     Ok(Image::new(shape, Place::Guest(base)))
 }

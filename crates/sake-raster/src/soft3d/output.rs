@@ -164,7 +164,7 @@ fn trunc_u32(value: f32) -> u32 {
 /// チャンネルをひとつ混ぜる: (src×fs + dst×fd) >> 8 で、255 に飽和する
 /// (実機: d3d7blend.golden — zero-alpha でも描画先は 1 暗くなる。加算は切り詰めず飽和)。
 fn blend_channel(src: u32, fs: u32, dst: u32, fd: u32) -> u32 {
-    let mixed = src.checked_mul(fs).unwrap_or(0).checked_add(dst.checked_mul(fd).unwrap_or(0)).unwrap_or(0) >> 8;
+    let mixed = src.saturating_mul(fs).saturating_add(dst.saturating_mul(fd)) >> 8;
     mixed.min(255)
 }
 
