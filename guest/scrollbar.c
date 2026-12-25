@@ -245,6 +245,63 @@ void entry(void) {
     set_info(hwnd, 1, 0x2, 0, 0, 100, 0);
     state(hwnd, 1);
     listening = 0;
+    case_of("errors: fresh, shown, hidden");
+    {
+        UINT mask;
+        int twice;
+        for (mask = 1; mask < 8; mask++) {
+            number("fresh window, mask ", mask);
+            put("\r\n");
+            hwnd = made(WS_VSCROLL);
+            set_info(hwnd, 1, mask, 0, 50, 5, 7);
+            set_info(hwnd, 1, mask, 0, 50, 5, 7);
+            number("hidden bar, mask ", mask);
+            put("\r\n");
+            set_info(hwnd, 1, 3, 0, 9, 100, 0);
+            for (twice = 0; twice < 2; twice++) {
+                set_info(hwnd, 1, mask, 0, 9, 100, 3);
+            }
+            set_info(hwnd, 1, mask | 8, 0, 9, 100, 3);
+            set_info(hwnd, 1, mask | 8, 0, 9, 100, 3);
+        }
+        case_of("errors: pos and range");
+        hwnd = made(WS_VSCROLL);
+        set_range(hwnd, 1, 0, 100);
+        set_range(hwnd, 1, 0, 100);
+        set_range(hwnd, 1, 0, 0);
+        set_range(hwnd, 1, 0, 0);
+        set_pos(hwnd, 1, 1);
+        set_range(hwnd, 1, 0, 30);
+        case_of("errors: allocation");
+        hwnd = made(0);
+        set_info(hwnd, 1, 1, 0, 9, 0, 0);
+        state(hwnd, 1);
+        state(hwnd, 0);
+        hwnd = made(0);
+        set_info(hwnd, 1, 4, 0, 0, 0, 3);
+        state(hwnd, 1);
+        hwnd = made(0);
+        set_range(hwnd, 1, 0, 0);
+        state(hwnd, 1);
+        hwnd = made(WS_HSCROLL);
+        state(hwnd, 1);
+        set_pos(hwnd, 1, 3);
+    }
+    case_of("huge ranges");
+    hwnd = made(WS_VSCROLL);
+    set_info(hwnd, 1, 7, 0, 0x7fffffff, 100, 0x7fffffff);
+    state(hwnd, 1);
+    set_info(hwnd, 1, 7, -2, 0x7ffffffe, 100, 0x7fffffff);
+    state(hwnd, 1);
+    set_info(hwnd, 1, 7, -0x7fffffff, 0x7fffffff, 0xffffffffu, 0);
+    state(hwnd, 1);
+    set_info(hwnd, 1, 7, -0x7fffffff - 1, 0x7fffffff, 0x7fffffffu, 5);
+    state(hwnd, 1);
+    set_info(hwnd, 1, 7, 0x7ffffff0, 0x7fffffff, 100, 0x7fffffff);
+    state(hwnd, 1);
+    set_range(hwnd, 1, -0x40000000, 0x3fffffff);
+    set_range(hwnd, 1, -0x40000000, 0x40000000);
+    state(hwnd, 1);
     case_of("bad arguments");
     hwnd = made(0);
     state(hwnd, 1);
