@@ -6,7 +6,7 @@ use super::api::place;
 use super::device::{class_kind, debug_kind, enableable, increment};
 use super::object::{Described, Kind};
 use super::opening::{Answer, Method, Next, Reach, Step, reach};
-use super::root::Version;
+use sake_d3d12_core::root::Version;
 
 /// 装置を作れる水準は六つで、届かない水準は 12_2 だけ。
 #[kani::proof]

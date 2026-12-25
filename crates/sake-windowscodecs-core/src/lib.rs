@@ -1,0 +1,16 @@
+//! windowscodecs (WIC) の計算と状態。
+//!
+//! この crate は `sake` を引かない。ゲストのメモリも実行の文脈も名指せないので、試験はゲストを動かさずに済む。ゲストの引数を読み、
+//! 拒みを HRESULT にし、答えを書き戻すのは `sake-windowscodecs` である。
+
+// Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
+#[cfg(flux)]
+extern crate flux_core;
+
+pub mod buffer;
+pub mod holds;
+pub mod lock;
+#[cfg(kani)]
+mod proofs;
+pub mod rect;
+pub mod refusal;

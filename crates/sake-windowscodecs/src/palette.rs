@@ -8,7 +8,8 @@ use super::Windowscodecs;
 use super::converter::{refusal, source_palette};
 use super::loads::{self, inked};
 use super::objects::{Halt, add_ref, given, palette_at, query_interface, read, release, set_palette_at, settled, write};
-use super::rules::Refusal;
+use super::hresult::code;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source;
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -178,7 +179,7 @@ pub(super) fn sampled(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, b
 fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, count, transparent): (ComObject, Va, DataLength, Bool32)) -> Result<Reply, End> {
     const API: &str = "IWICPalette::InitializeFromBitmap";
     if bitmap.get() == 0 || !(2..=256).contains(&count.0) {
-        return Ok(Reply::Return(Refusal::InvalidArgument.code()));
+        return Ok(Reply::Return(code(Refusal::InvalidArgument)));
     }
     let count = host_len(count.0);
     settled(palette_at(ctx, API, this.0).and_then(|_| source::outside(ctx, API, bitmap.get())).and_then(|_| {
