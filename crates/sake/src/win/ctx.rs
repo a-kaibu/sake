@@ -98,7 +98,8 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// 呼び出したスレッド。
-    pub(crate) const fn thread(&self) -> ThreadId {
+    #[must_use]
+    pub const fn thread(&self) -> ThreadId {
         self.at.thread
     }
 
@@ -176,7 +177,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// kome の資源 `object` の印を一つ立てる (イベントを知らせる・スレッドを起こす)。
-    pub(crate) fn raise_signal(&mut self, object: kome::ObjectId) -> Result<(), End> {
+    pub fn raise_signal(&mut self, object: kome::ObjectId) -> Result<(), End> {
         self.env.kernel.signal(self.win.core.process, object, kome::SignalOp::Set(1))?;
         Ok(())
     }
@@ -252,7 +253,8 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// kome の今の時刻。
-    pub(crate) const fn now(&self) -> kome::Instant {
+    #[must_use]
+    pub const fn now(&self) -> kome::Instant {
         self.env.kernel.now()
     }
 

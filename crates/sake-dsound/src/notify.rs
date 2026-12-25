@@ -1,19 +1,18 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
 use sake_num::Clamped;
-use crate::guest::Va;
-use crate::win::args::{ComObject, DataLength};
-use crate::win::cases::DsoundCase;
-use crate::win::ole32::com::IID_IUNKNOWN;
+use sake::guest::Va;
+use sake::win::args::{ComObject, DataLength};
+use crate::cases::DsoundCase;
+use sake::win::ole32::com::IID_IUNKNOWN;
 use super::api::{DSERR_INVALIDCALL, DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDNOTIFY, dobject, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Notification};
-use crate::end::End;
-use crate::win::ctx::Ctx;
-use crate::win::leaf::{Loans, enter};
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::leaf::{Loans, enter};
 use super::Dsound;
-use crate::win::api::{At, unsupported};
-use crate::win::handles::{Handle, Object};
-use crate::win::{Env, Reply, Windows};
+use sake::win::api::{At, unsupported};
+use sake::win::{Env, Reply, Windows};
 
 const API: &str = "IDirectSoundNotify";
 const STOP: u32 = 0xffff_ffff;
@@ -114,12 +113,12 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
     let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
     let size = buffer.bytes.get();
     let mut found = Vec::new();
-    for index in 0..crate::guest::host_len(count.0) {
+    for index in 0..sake::guest::host_len(count.0) {
         let at = index.saturating_mul(8);
         let offset = super::api::u32_at(&bytes, at);
         let event = super::api::u32_at(&bytes, at.saturating_add(4));
         let valid_offset = offset == STOP || offset < size;
-        let valid_event = event != 0 && matches!(ctx.core().handles.get(Handle(event)), Some(Object::Event(_)));
+        let valid_event = event != 0 && ctx.core().event(event).is_some();
         if !valid_offset || !valid_event || found.iter().any(|entry: &Notification| entry.offset == offset) {
             return Ok(Reply::Return(E_INVALIDARG));
         }
@@ -239,8 +238,8 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
         buffer.notify_looping = looping;
     }
     for handle in fire {
-        if let Some(Object::Event(event)) = ctx.core().handles.get(Handle(handle)) {
-            ctx.raise_signal(event.object)?;
+        if let Some(event) = ctx.core().event(handle) {
+            ctx.raise_signal(event)?;
         }
     }
     Ok(())
@@ -321,7 +320,7 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
 
 /// 通知のスレッドの一回分: 越えた位置を合図し、次の期限か起こす印まで待つ。通知のスレッドでなければ `None`。
 pub(super) fn service(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), thread: kome::ThreadId) -> Result<Option<Reply>, End> {
-    let eip = crate::win::Windows::wave_service_gate();
+    let eip = sake::win::Windows::wave_service_gate();
     let mut ctx = enter::<Dsound>(loans, process, At { thread, eip })?;
     let Some(&served) = ctx.dll().services.get(&thread) else { return Ok(None) };
     serve_notify(&mut ctx, served).map(Some)
@@ -345,11 +344,11 @@ fn serve_notify(ctx: &mut Ctx<'_, '_, Dsound>, (target, wake): (u32, kome::Objec
         let now = ctx.now();
         let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
         let deadline = next_due(buffer, now).map_or(kome::Deadline::Never, kome::Deadline::At);
-        match crate::end::or_limit(ctx.env().kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
-            Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(crate::win::Pending::Wave)),
+        match sake::end::or_limit(ctx.env().kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
+            Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(sake::win::Pending::Wave)),
             Ok(kome::WaitStart::Done(_)) => {}
             Err(resource) => return Err(End::Limit(resource)),
         }
     }
-    Err(crate::win::state("通知の待ちが何も無いのに解け続けた"))
+    Err(sake::win::state("通知の待ちが何も無いのに解け続けた"))
 }

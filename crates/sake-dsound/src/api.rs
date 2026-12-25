@@ -1,10 +1,10 @@
 //! dsound の関数の表 (`DirectSoundCreate`・`DirectSoundEnumerateA`)、オブジェクトを引くことと
 //! 参照の数、IDirectSound の方法。バッファの方法は [`super::buffer`]、仮想関数の表は [`super::vtables`]。
 
-use crate::win::series::{self, OnZero};
-use crate::win::args::{ComObject, Param};
-use crate::win::cases::DsoundCase;
-use crate::win::abi::{self, Guest};
+use sake::win::series::{self, OnZero};
+use sake::win::args::{ComObject, Param};
+use crate::cases::DsoundCase;
+use sake::win::env::abi::{self, Guest};
 use kome::{Instant, Resource};
 
 use super::frame::FrameLen;
@@ -12,16 +12,16 @@ use super::wave::{self, Wave};
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};
 use super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, primary_flags, verdict};
-use crate::end::End;
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::win::ctx::Ctx;
 use super::Dsound;
 use super::endpoint::{self, ENUM_DEVICES, EnumDevice};
-use crate::guest::{PageLen, Va};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::callback::Arg;
-use crate::win::error::WinError;
-use crate::win::ole32::com::{CLASS_E_NOAGGREGATION, IID_IUNKNOWN, Interface, guid};
-use crate::win::{Reply, state};
+use sake::guest::{PageLen, Va};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::callback::Arg;
+use sake::win::error::WinError;
+use sake::win::ole32::com::{CLASS_E_NOAGGREGATION, IID_IUNKNOWN, Interface, guid};
+use sake::win::{Reply, state};
 
 /// 実装している dsound の関数。
 pub static APIS: [Api; 3] = [
@@ -61,7 +61,7 @@ pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0u8; crate::guest::host_len(len)];
+    let mut bytes = vec![0u8; sake::guest::host_len(len)];
     match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
         Err(_) => Err(unsupported(api, DsoundCase::UnreadableArgs)),
@@ -296,7 +296,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, version: Vers
 ///
 /// 篩型で絞らない: 版と IID はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, Version, [u8; 16]) -> Result<Option<u32>, End>)]
-pub(in crate::win) fn activate(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, iid: [u8; 16]) -> Result<Option<u32>, End> {
+pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Dsound>, version: Version, iid: [u8; 16]) -> Result<Option<u32>, End> {
     if device_answers(version, iid == IID_IDIRECTSOUND, iid == IID_IDIRECTSOUND8) {
         return new_device(ctx, version, Stage::Fresh).map(Some);
     }

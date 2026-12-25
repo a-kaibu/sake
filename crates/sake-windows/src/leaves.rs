@@ -77,7 +77,7 @@ leaves! {
         Ddraw = ddraw: sake::win::ddraw;
         Dinput8 = dinput8: sake::win::dinput8;
         Dnsapi = dnsapi: sake::win::dnsapi;
-        Dsound = dsound: sake::win::dsound;
+        Dsound = dsound: sake_dsound;
         Dwrite = dwrite: sake::win::dwrite;
         Dxgi = dxgi: sake::win::dxgi;
         Hid = hid: sake::win::hid;

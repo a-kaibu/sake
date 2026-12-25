@@ -297,7 +297,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-gdiplus", "sake-shlwapi", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-gdiplus", "sake-shlwapi", "sake-dsound", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -318,6 +318,16 @@ process_globals = []
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
 dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dsound]
+about = "葉の DLL の dsound (DirectSound)"
+dependencies = ["flux-rs", "kome", "sake", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []

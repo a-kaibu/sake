@@ -1,8 +1,11 @@
 //! DirectSound: dsound.dll の `DirectSoundCreate` と、IDirectSound・IDirectSoundBuffer の方法。
 //!
-//! オブジェクトはゲストのメモリの COM の区画 ([`super::ole32::com`]) で、その番地から状態を引く。
+//! オブジェクトはゲストのメモリの COM の区画 ([`sake::win::ole32::com`]) で、その番地から状態を引く。
 //! バッファの音のデータはゲストのメモリに置き、Lock はその番地を返す。再生の位置は時計に
 //! 錨を下ろして進める。返す値は Windows 実機の出力 (guest/dsound.golden) で確かめる。
+
+#[cfg(flux)]
+extern crate flux_core;
 
 pub mod cases;
 pub mod api;
@@ -14,7 +17,7 @@ mod endpoint;
 mod lock;
 mod needs;
 pub mod notify;
-pub(crate) mod playback;
+mod playback;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -30,9 +33,9 @@ use std::collections::BTreeMap;
 use kome::{Instant, ObjectId, ThreadId};
 
 use self::stage::Stage;
-use crate::win::companions::Deed;
-use crate::win::leaf::{Aggregation, Class, Hooks, enter};
-use crate::win::ole32::com::guid;
+use sake::win::companions::Deed;
+use sake::win::leaf::{Aggregation, Class, Hooks, enter};
+use sake::win::ole32::com::guid;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]
@@ -251,7 +254,7 @@ pub struct Dsound {
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-crate::win::leaf::leaf!(Dsound, Dsound, classes &CLASSES, hooks Hooks { serve: Some(notify::service), release_host: Some(playback::release_host), ..Hooks::NONE });
+sake::win::leaf::leaf!(Dsound, Dsound, classes &CLASSES, hooks Hooks { serve: Some(notify::service), release_host: Some(playback::release_host), ..Hooks::NONE });
 
 /// CLSID_DirectSound {47D4D946-62E8-11CF-93BC-444553540000}。
 const CLSID_DIRECT_SOUND: [u8; 16] = guid(0x47D4_D946, 0x62E8, 0x11CF, [0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00]);
@@ -264,9 +267,9 @@ static CLASSES: [Class; 2] = [
     Class { ids: &[CLSID_DIRECT_SOUND8], deed: Deed::SoundClass, aggregation: Aggregation::Refused, make: |loans, process, at, _, iid| api::activate(&mut enter(loans, process, at)?, Version::Eight, iid) },
 ];
 
-/// この DLL の関数の表。win/dsound/ の下の `static APIS` を全て並べる。
-static TABLES: [&[crate::win::api::Api]; 1] = [
+/// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
+static TABLES: [&[sake::win::api::Api]; 1] = [
     &api::APIS,
 ];
 
-impl crate::win::ctx::SetsLastError for Dsound {}
+impl sake::win::ctx::SetsLastError for Dsound {}

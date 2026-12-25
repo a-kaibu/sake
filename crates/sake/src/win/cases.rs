@@ -15,7 +15,6 @@ pub use super::user32::input::cases::InputCase;
 pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
 pub use super::ddraw::cases::DdrawCase;
-pub use super::dsound::cases::DsoundCase;
 pub use super::d3d11::cases::D3d11Case;
 pub use super::dxgi::cases::DxgiCase;
 pub use super::winmm::cases::WinmmCase;

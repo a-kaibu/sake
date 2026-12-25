@@ -22,7 +22,6 @@ pub mod dinput;
 pub mod dinput8;
 mod opengl32;
 pub mod quartz;
-pub mod dsound;
 pub mod d3d11;
 pub mod dxgi;
 pub mod hid;

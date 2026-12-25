@@ -2,16 +2,16 @@
 //! (Windows 実機 guest/comdsound.golden)。段を見ずに装置を引く道はこのモジュールの中だけにあり、他の方法は
 //! [`ready_device`] でしか装置を引けない。
 
-use crate::guest::Va;
-use crate::win::args::ComObject;
+use sake::guest::Va;
+use sake::win::args::ComObject;
 use super::api::{DS_OK, DSERR_ALREADYINITIALIZED, DSERR_NODRIVER, DSERR_UNINITIALIZED, dobject, dobject_mut, names_device};
 use super::{Dsound, Kind};
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::api::unsupported;
-use crate::win::cases::DsoundCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::unsupported;
+use crate::cases::DsoundCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 
 /// 装置が Initialize を済ませたか (Windows 実機 guest/comdsound.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

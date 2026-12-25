@@ -10,8 +10,8 @@
 
 use super::Dsound;
 use super::api::{dread, u16_at, u32_at};
-use crate::end::End;
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::win::ctx::Ctx;
 
 /// WAVE_FORMAT_PCM。
 const PCM: u16 = 1;
@@ -236,7 +236,7 @@ impl Wave {
     /// 篩型で絞らない: 欄の値はどれでも (そのまま並べる)
     #[must_use]
     pub(super) fn bytes(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(crate::guest::host_len(HEAD).saturating_add(self.extension.len()));
+        let mut bytes = Vec::with_capacity(sake::guest::host_len(HEAD).saturating_add(self.extension.len()));
         bytes.extend_from_slice(&self.tag.to_le_bytes());
         bytes.extend_from_slice(&self.channels.to_le_bytes());
         bytes.extend_from_slice(&self.rate.to_le_bytes());

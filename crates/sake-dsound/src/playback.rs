@@ -1,17 +1,17 @@
 //! 二次バッファごとに、仮想時計で消費した完全なフレームをホストへ渡す。
 //! COM の番地は 16 の倍数なので、奇数の waveOut の流れとは重ならない。
 
-use crate::win::cases::DsoundCase;
+use crate::cases::DsoundCase;
 use super::{Buffer, Kind, api, gain};
 use super::frame::start;
-use crate::end::End;
+use sake::end::End;
 use kome::ProcessId;
 
-use crate::win::ctx::{Ctx, DllState as _};
-use crate::win::leaf::Loans;
+use sake::win::ctx::{Ctx, DllState as _};
+use sake::win::leaf::Loans;
 use super::Dsound;
-use crate::host::{Output, Sound, SoundStream};
-use crate::win::{Env, state};
+use sake::host::{Output, Sound, SoundStream};
+use sake::win::{Env, state};
 
 const API: &str = "IDirectSoundBuffer::Play";
 
@@ -23,8 +23,8 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
     }
     let rate = buffer.frequency();
     let avg = rate.saturating_mul(u32::from(buffer.wave.align));
-    let pcm = crate::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits);
-    let format = pcm.ok().filter(|_| rate <= 200_000).ok_or(crate::win::api::unsupported(API, DsoundCase::UnplayablePcm))?.sound();
+    let pcm = sake::win::winmm::device::Pcm::new(1, buffer.wave.channels, rate, avg, buffer.wave.align, buffer.wave.bits);
+    let format = pcm.ok().filter(|_| rate <= 200_000).ok_or(sake::win::api::unsupported(API, DsoundCase::UnplayablePcm))?.sound();
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));
     buffer.output = Some(u64::from(start(buffer.pos, buffer.wave.align)));
     Ok(())

@@ -676,6 +676,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-dsound"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-num",
+]
+
+[[package]]
 name = "sake-files"
 version = "0.1.0"
 dependencies = [
@@ -1173,6 +1183,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-dsound",
  "sake-gdiplus",
  "sake-shlwapi",
  "sha2",

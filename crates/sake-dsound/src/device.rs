@@ -1,18 +1,18 @@
 //! IDirectSound の、オブジェクトを作らない方法 (協調レベル・能力・Compact・スピーカーの構成・証明)。どれも Initialize を
 //! 済ませた装置だけが受ける ([`super::stage::ready_device`])。
 
-use crate::guest::Va;
-use crate::win::args::{ComObject, Number};
-use crate::win::user32::Hwnd;
+use sake::guest::Va;
+use sake::win::args::{ComObject, Number};
+use sake::win::user32::Hwnd;
 use super::api::{DS_OK, E_INVALIDARG, SPEAKER_CONFIG, dobject_mut, dread, dwrite, u32_at};
 use super::stage::ready_device;
 use super::{Dsound, Kind};
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::api::unsupported;
-use crate::win::cases::DsoundCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::unsupported;
+use crate::cases::DsoundCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 
 /// SetCooperativeLevel — 実機: NULL の窓は E_INVALIDARG、レベル 1-4 は DS_OK で覚える、
 /// 他は E_INVALIDARG。据え直せる (dsound.golden の coop-back-2)。

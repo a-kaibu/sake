@@ -1,6 +1,6 @@
 //! dsound の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// dsound の、扱わない使い方。
     DsoundCase {
         BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",

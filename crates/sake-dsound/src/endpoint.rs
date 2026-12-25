@@ -1,6 +1,6 @@
 //! 音を出す装置とその GUID。
 
-use crate::win::ole32::com::guid;
+use sake::win::ole32::com::guid;
 
 /// 列挙する一つの音の出力装置。
 #[derive(Debug)]

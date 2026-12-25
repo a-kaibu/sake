@@ -1,7 +1,7 @@
 //! 通知の対象は再生中の位置。開始時の同位置の通知と明示的な Stop は別扱い。
 
 use super::{cursor, lock, notify};
-use crate::win::cases::DsoundCase;
+use crate::cases::DsoundCase;
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]

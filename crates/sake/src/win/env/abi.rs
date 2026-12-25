@@ -117,7 +117,7 @@ pub(crate) fn read_value<T: Layout>(process: ProcessId, env: &mut Env<'_>, addr:
 
 /// `addr` から `out` の長さだけ読む。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &mut [u8]) -> Result<(), GuestError>)]
-pub(crate) fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &mut [u8]) -> Result<(), GuestError> {
+pub fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &mut [u8]) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.read(addr, out))?.map_err(GuestError::Fault)
 }
 

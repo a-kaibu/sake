@@ -9,12 +9,12 @@ use super::device::{compact, get_caps as get_device_caps, get_speaker_config, se
 use super::stage::initialize;
 use super::notify::set_notification_positions;
 use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, initialize as buffer_initialize, lock_buffer, play, restore, set_current_position, set_format, set_frequency, set_pan, set_volume, stop, unlock};
-use crate::win::api::api;
-use crate::win::ole32::com::{Interface, Slot};
+use sake::win::api::api;
+use sake::win::ole32::com::{Interface, Slot};
 
 /// IDirectSound。
 pub static IDIRECTSOUND: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSound",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", query_interface)),
@@ -33,7 +33,7 @@ pub static IDIRECTSOUND: Interface = Interface {
 
 /// IDirectSound8 — IDirectSound の方法に VerifyCertification を足した表 (DirectSoundCreate8 の装置)。
 pub static IDIRECTSOUND8: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSound8",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", query_interface)),
@@ -54,7 +54,7 @@ pub static IDIRECTSOUND8: Interface = Interface {
 /// IDirectSound の IUnknown — 実機は本体とは別のポインタを返す (dsound.golden の qi-unk-same=0)。
 /// 表は本体と同じで、方法は集約の内側として本体に委譲する。
 pub static IDIRECTSOUND_UNKNOWN: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundUnknown",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSound::QueryInterface", query_interface)),
@@ -73,7 +73,7 @@ pub static IDIRECTSOUND_UNKNOWN: Interface = Interface {
 
 /// IDirectSoundBuffer。
 pub static IDIRECTSOUNDBUFFER: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundBuffer",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", query_interface)),
@@ -102,7 +102,7 @@ pub static IDIRECTSOUNDBUFFER: Interface = Interface {
 
 /// IDirectSoundBuffer8 — IDirectSoundBuffer の方法に効果と資源の方法を足した表 (DirectSoundCreate8 の装置の二次バッファ)。
 pub static IDIRECTSOUNDBUFFER8: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundBuffer8",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", query_interface)),
@@ -134,7 +134,7 @@ pub static IDIRECTSOUNDBUFFER8: Interface = Interface {
 
 /// IDirectSoundBuffer の IUnknown — 本体とは別のポインタ (dsound.golden の buf-unk-same=0)。
 pub static IDIRECTSOUNDBUFFER_UNKNOWN: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundBufferUnknown",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSoundBuffer::QueryInterface", query_interface)),
@@ -163,7 +163,7 @@ pub static IDIRECTSOUNDBUFFER_UNKNOWN: Interface = Interface {
 
 /// IDirectSoundNotify。
 pub static IDIRECTSOUNDNOTIFY: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundNotify",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", query_interface)),
@@ -175,7 +175,7 @@ pub static IDIRECTSOUNDNOTIFY: Interface = Interface {
 
 /// IDirectSoundNotify の IUnknown。
 pub static IDIRECTSOUNDNOTIFY_UNKNOWN: Interface = Interface {
-    module: crate::win::api::Dll::Dsound,
+    module: sake::win::api::Dll::Dsound,
     name: "IDirectSoundNotifyUnknown",
     slots: &[
         Slot::Api(api!(Dsound, "IDirectSoundNotify::QueryInterface", query_interface)),

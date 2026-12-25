@@ -7,20 +7,20 @@
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
 use sake_num::Clamped;
-use crate::guest::Va;
-use crate::win::args::{ComObject, DataLength, Flags, Number, Offset, Reserved};
-use crate::win::cases::DsoundCase;
-use crate::win::ole32::com::IID_IUNKNOWN;
+use sake::guest::Va;
+use sake::win::args::{ComObject, DataLength, Flags, Number, Offset, Reserved};
+use crate::cases::DsoundCase;
+use sake::win::ole32::com::IID_IUNKNOWN;
 use super::wave::{Verdict, Wave};
 use super::version::{Control, caps_flags, controllable};
 use super::api::{DSERR_ALLOCATED, DSERR_CONTROLUNAVAIL, DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, Version, lock, playback};
-use crate::end::End;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use super::Dsound;
-use crate::win::api::unsupported;
-use crate::win::{Env, Reply, state};
+use sake::win::api::unsupported;
+use sake::win::{Env, Reply, state};
 
 const API: &str = "IDirectSoundBuffer";
 
