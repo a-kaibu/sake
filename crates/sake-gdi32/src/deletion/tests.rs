@@ -62,7 +62,7 @@ impl Model {
 
     fn select(&mut self, dc: usize, (kind, at): Name) -> Option<usize> {
         let doomed = self.deleted.contains(&(kind, at));
-        if self.dead((kind, at)) || kind == FONTS && doomed || kind == BITMAPS && at != 0 && self.uses(1 - dc, (kind, at)) {
+        if self.dead((kind, at)) || kind == FONTS && doomed || kind == BITMAPS && at != 0 && self.uses(dc ^ 1, (kind, at)) {
             return None;
         }
         let old = std::mem::replace(&mut self.dcs[dc].last_mut().expect("DC がある")[kind], at);
@@ -79,13 +79,13 @@ impl Model {
     }
 
     fn restore(&mut self, dc: usize, level: i32) -> bool {
-        let saved = self.dcs[dc].len() - 1;
+        let saved = self.dcs[dc].len().saturating_sub(1);
         let to = match usize::try_from(level) {
             Ok(depth) => depth.checked_sub(1),
-            Err(_) => saved.checked_sub(level.unsigned_abs() as usize),
+            Err(_) => usize::try_from(level.unsigned_abs()).ok().and_then(|back| saved.checked_sub(back)),
         };
         let Some(to) = to.filter(|to| *to < saved) else { return false };
-        self.dcs[dc].truncate(to + 1);
+        self.dcs[dc].truncate(to.saturating_add(1));
         true
     }
 }
@@ -147,18 +147,18 @@ proptest! {
             match op {
                 Op::Make(kind) => names[kind].push(gdi.insert(made(kind)).expect("ハンドル")),
                 Op::Select(dc, kind, back) => {
-                    let at = (names[kind].len() - 1).saturating_sub(back);
+                    let at = names[kind].len().saturating_sub(1).saturating_sub(back);
                     let old = model.select(dc, (kind, at)).map(|old| names[kind][old]);
                     prop_assert_eq!(select(&mut gdi, dcs[dc], names[kind][at]), old);
                 }
                 Op::Delete(kind, back) => {
-                    let at = (names[kind].len() - 1).saturating_sub(back);
+                    let at = names[kind].len().saturating_sub(1).saturating_sub(back);
                     prop_assert_eq!(delete(&mut gdi, names[kind][at]), model.delete((kind, at)));
                 }
                 Op::Save(dc) => {
                     let now = *model.dcs[dc].last().expect("DC がある");
                     model.dcs[dc].push(now);
-                    prop_assert_eq!(gdi.save_dc(dcs[dc]), u32::try_from(model.dcs[dc].len() - 1).ok());
+                    prop_assert_eq!(gdi.save_dc(dcs[dc]), u32::try_from(model.dcs[dc].len().saturating_sub(1)).ok());
                 }
                 Op::Restore(dc, level) => {
                     prop_assert_eq!(gdi.restore_dc(dcs[dc], level), Some(model.restore(dc, level)));

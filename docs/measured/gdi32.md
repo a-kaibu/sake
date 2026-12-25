@@ -390,6 +390,21 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
   生きているときと同じ大きさ (24・2・12) を返す
 - 消した領域と DC は、出力先によらず ERROR_INVALID_HANDLE で 0
 
+## 選択とオブジェクトの寿命 (guest/gdirandom.golden、CI の Windows、2026-12-25)
+
+乱数の呼び出しの列 24 本 (960 手) と、選び直しの場面で確かめた。
+
+- DC が選んでいるペン・ブラシ・フォント・ビットマップを DeleteObject で消すと TRUE で、GetCurrentObject も GetObjectA も前のまま答える。
+  選んでいる DC が無くなると消える。SaveDC で積んだ状態も選んでいるうちに入り、RestoreDC で戻せばまた選ばれる。
+- 選んだまま消したものをもう一度消すと TRUE、消えた後なら FALSE。どれも最後のエラーを変えない。
+- 選んだまま消したペン・ブラシ・ビットマップは、選び直せる。フォントは、今選んでいる DC でも NULL を返して選べない。
+- 選んだまま消したビットマップを外す SelectObject は、そのハンドルでなく、DC を作ったときのビットマップを返す。ペン・ブラシ・フォントは消したハンドルを返す。
+- 消えたものを選ぶと、最後のエラーを変えずに NULL。DC が消えていても同じで、生きたものを消えた DC に選んだときだけ ERROR_INVALID_PARAMETER になる。
+- DeleteDC で消した DC への GetCurrentObject・SaveDC・RestoreDC・DeleteDC は、最後のエラーを変えずに 0。
+- 消えたハンドルの GetObjectType は、ハンドルの表の同じ場所を次のオブジェクトが使うまで前の種類を返すので、記録に入れていない。
+- 消えたブラシを選んだ直後に GetCurrentObject(OBJ_BRUSH) だけを呼ぶと、消えたハンドルが返る。その前に GetObjectType(DC) と OBJ_BITMAP・OBJ_PEN の
+  GetCurrentObject を呼ぶと、前のブラシが返る。どの呼び出しで戻るかは分けて測っていない。sake はいつも前のブラシを答える。
+
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
 - TransparentBlt/StretchBlt 拡大: 中央サンプル floor((2x+1)·sw/(2·dw))。StretchBlt 縮小: BLACKONWHITE=AND・WHITEONBLACK=OR・COLORONCOLOR=中央1画素・HALFTONE は下の節

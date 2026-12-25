@@ -3552,6 +3552,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   17 `sake_gdi32::windowed::WindowSurfaces`,
   18 `sake_gdi32::Local`,
   19? bool,
+  20? list u32,
 };
 `sake_gdi32::Lent` = {
   1 u32,
@@ -3569,7 +3570,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake_gdi32::Bitmap`, 2 { 1? u32, }, },
   3 { 1 `sake_gdi32::Brush`, },
   4 { 1 packed u32, 2? `sake_gdi32::PaletteOrigin`, },
-  5 { 1 `sake_gdi32::pen::Pen`, 2 `sake_gdi32::pen::Life`, },
+  5 { 1 `sake_gdi32::pen::Pen`, 2 retired, },
   6 { 1 `sake_gdi32::text::font::Font`, 2 `sake_gdi32::pen::Life`, },
   7 { 1 `sake_gdi32::colorspace::ColorSpace`, 2 `sake_gdi32::pen::Life`, },
   8 { 1 `sake_raster::gdi::region::Held`, },
@@ -4155,6 +4156,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::frame::cells::Channels` = {
   1 array 3 list { 1 u8, 2 u8, },
   2 bool,
+};
+`sake_gl::held::Held` = {
+  1 u32,
+  2 bool,
+  3 u32,
+  4 { 1? `sake_gl::context::Context`, },
+  5? bool,
 };
 `sake_gl::light::Light` = {
   1 array 4 list f32,
@@ -5456,7 +5464,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_opengl32::Opengl32` = {
   1 list { 1 `sake_gl::surface::Target`, 2 u32, },
   2 list { 1 `sake_gl::surface::Target`, 2 `sake_gl::frame::Frame`, },
-  3 list { 1 u32, 2 `sake_opengl32::contexts::Held`, },
+  3 list { 1 u32, 2 `sake_gl::held::Held`, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_opengl32::contexts::Current`, },
   5 u32,
   6 bool,
@@ -5468,13 +5476,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 `sake_gl::surface::Target`,
-};
-`sake_opengl32::contexts::Held` = {
-  1 u32,
-  2 bool,
-  3 u32,
-  4 { 1? `sake_gl::context::Context`, },
-  5? bool,
 };
 `sake_pe::StackSizes` = {
   1 u32,

@@ -218,8 +218,8 @@ fn gone_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, 
         Family::Region => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Family::Dc if ctx.dll().is_dead_dc(object) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         // 消した後に表から無くなるのは、この種類ではペンだけ (フォントと色空間は消した印で残る)。
-        Family::Other if out != 0 => return Ok(Reply::Return(0)),
-        Family::Dc | Family::Other => return Err(unsupported(api, Gdi32Case::NotDcOrGdiObject)),
+        Family::Other => (pen::LOGPEN_LEN, Some(WinError::INVALID_PARAMETER)),
+        Family::Dc => return Err(unsupported(api, Gdi32Case::NotDcOrGdiObject)),
     };
     match error {
         _ if out == 0 => Ok(Reply::Return(length)),
