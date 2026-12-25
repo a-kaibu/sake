@@ -494,7 +494,17 @@ static void drawing_on(void) {
         key("dc", format, 0, 0);
         line("", hr);
         if (hr == 0) {
+            DWORD pitch, words[2];
+            BYTE *bits;
+            line("dc.set", SetPixel(dc, 0, 0, 0x00C86432u));
+            line("dc.set", SetPixel(dc, 1, 0, 0x00123456u));
+            line("dc.get", GetPixel(dc, 0, 0));
             SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, (DWORD)dc);
+            bits = lock_level(texture, 0, &pitch);
+            words[0] = *(const DWORD *)bits;
+            words[1] = pitch;
+            unlock_level(texture);
+            d3d_words("dc.bits", 0, words, 2);
         }
         SLOT(CALL0, surface, SURFACE9_RELEASE)(surface);
         SLOT(CALL0, texture, TEXTURE9_RELEASE)(texture);
