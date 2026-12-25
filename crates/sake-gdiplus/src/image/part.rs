@@ -3,6 +3,7 @@
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
+use crate::status::Answer;
 use crate::Gdiplus;
 use crate::image::Image;
 use crate::image::convert::Way;

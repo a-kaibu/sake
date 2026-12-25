@@ -2,8 +2,10 @@ fls: start
 alloc.first=0x00000001 error=0x000004d2
 alloc.second=0x00000002 error=0x000004d2
 get.fresh=0x00000000 error=0x00000057
+get2.fresh=0x00000000 error=0x000004d2
 set.first returned=0x00000001 error=0x000004d2
 get.first=0x00001111 error=0x00000000
+get2.first=0x00001111 error=0x000004d2
 free.first returned=0x00000001 error=0x000004d2
 free.first.cleanup calls=0x00000001 value=0x00001111 on_main=0x00000001
 get.freed=0x00000000 error=0x00000000
@@ -15,6 +17,7 @@ free.zero_value returned=0x00000001 error=0x000004d2
 free.zero_value.cleanup calls=0x00000000 value=0x00000000 on_main=0x00000000
 free.no_callback returned=0x00000001 error=0x000004d2
 get.outside=0x00000000 error=0x00000057
+get2.outside=0x00000000 error=0x000004d2
 set.outside returned=0x00000000 error=0x00000057
 free.outside returned=0x00000000 error=0x00000057
 free.out_of_indexes returned=0x00000000 error=0x00000057

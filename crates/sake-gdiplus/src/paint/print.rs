@@ -31,7 +31,7 @@ use crate::paint::stroke::stroke;
 use crate::paint::{Canvas, Clip, canvas_of, cover_with};
 use crate::pen::{PIXEL, Pen};
 use crate::paint::mix::{Mixer, low_word, recast};
-use crate::status::Status;
+use crate::status::{Answer, Status};
 use sake_vector::real::Real;
 
 include!(concat!(env!("OUT_DIR"), "/shading_table.rs"));

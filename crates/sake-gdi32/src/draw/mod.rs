@@ -28,7 +28,7 @@ mod proofs;
 
 pub(super) use self::region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 pub(super) use self::blend::{gdi_alpha_blend, gdi_transparent_blt};
-pub use self::blend::{alpha_blend, transparent_blt};
+pub use self::blend::{alpha_blend, over, transparent_blt};
 pub(super) use self::blit::*;
 pub use self::blit::fill_gradient;
 pub use self::dib_blit::stretch_di_bits;
@@ -47,7 +47,7 @@ use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::plane::{Patch, Plane};
 pub use self::pixel::draw_bitmap;
-pub use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
+pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
 pub(super) use self::strip::mixed;
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};

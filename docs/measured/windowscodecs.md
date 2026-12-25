@@ -168,6 +168,13 @@
 - option 2 と CreateBitmapFromSourceRect: 今写す。矩形は源に切り詰める。3 以上は E_INVALIDARG
 - 索引の形式だけパレットを引き継ぐ。源にパレットが無ければ、0 と 2 は作るときに、1 は初めて使うときに PALETTEUNAVAILABLE
 
+## ゲストの作った源の上の切り抜きと向きの変換 (wicguest・wicguestfail.golden)
+
+- 向きの変換の初期化は、源に QueryInterface(IWICPlanarBitmapSourceTransform)、QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat を聞き、縦横を入れ替えて 8 ビット以上なら QueryInterface(IWICBitmap) を聞き、GetSize と AddRef をする。答えは GetSize の HRESULT。切り抜きの初期化は GetSize、矩形の確かめ、AddRef の順。
+- 大きさ・形式・解像度・パレット・画素は、使うたびに源に聞く。源の失敗の答えはそのまま返し、成功の別の答えもそのまま返る。
+- 画素の写しは、縦横を入れ替えなければ呼んだ側の置き場に 1 行ずつ読んで、左右反転はその行の中で行う。縦横を入れ替えるときは 8 行ずつの帯 (幅が 8 以上で全体を読み、8・16・32 ビット) か全体を、呼んだ側の置き場の外に読む。
+- 8 ビット未満の画素の左右反転: 1 ビットと 2 ビットは端数のビットが 0。4 ビットは端数の半分のバイトが元の行のまま残り、2 画素の組の数 (幅の半分) が奇数なら真ん中の組が元のバイトのまま (幅 2 の行 0x12 は 0x12 のまま)。WIC のビットマップの上でも同じ。上下反転だけなら行のバイトは端数のビットまで元のまま。
+
 ## 画素の値
 
 - sRGB の 8 ビットの値と線形の光の間は 256 の節の表を引く。8 ビットへ戻すのは線形の値の 3354 等分の表、16 ビットへ戻すのは節の間の

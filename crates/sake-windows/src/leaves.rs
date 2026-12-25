@@ -13,6 +13,7 @@ use sake::win::gui::Gui;
 use sake_user32::desk::Desk;
 use sake::win::leaf::{Leaf, Leaves, Lender, Shelf, by_name};
 use sake_save::Save;
+use sake_save::shape::{Shape, Shapes};
 
 /// 一覧の一行は `名前 = 欄: モジュール;`。モジュールは、葉の DLL の定め ([`sake::win::leaf::leaf`]) の作る `LEAF` と `State` を持つ。`borrowing` は、他の DLL の状態か [`Desk`] で動く DLL。
 macro_rules! leaves {
@@ -40,6 +41,19 @@ macro_rules! leaves {
         pub const SHELF: Shelf = Shelf::new(LEAVES);
 
         const LEAVES: &[&Leaf] = &[$(&$($own_in)::+::LEAF,)* $(&$($shared_in)::+::LEAF,)* $(&$($other_in)::+::LEAF,)*];
+
+        /// 書いた続きの形。続きを持つ葉の DLL ごとに、DLL と形。
+        #[must_use]
+        pub fn continuations(shapes: &Shapes) -> Vec<(Dll, Shape)> {
+            [
+                $((Dll::$own, $($own_in)::+::next_shape(shapes)),)*
+                $((Dll::$shared, $($shared_in)::+::next_shape(shapes)),)*
+                $((Dll::$other, $($other_in)::+::next_shape(shapes)),)*
+            ]
+            .into_iter()
+            .filter_map(|(dll, shape)| Some((dll, shape?)))
+            .collect()
+        }
 
         /// 全ての葉の DLL の状態。
         #[derive(Debug, Default, Save)]
@@ -156,6 +170,7 @@ leaves! {
         Winmm = winmm: sake_winmm;
         Ws2_32 = ws2_32: sake_services::ws2_32;
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
+        Xaudio2_9 = xaudio2_9: sake_media::xaudio2_9;
     }
     shared {
         Advapi32 = advapi32: sake_advapi32;
@@ -170,7 +185,6 @@ leaves! {
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
         Xaudio2_8 = sake_media::xaudio2_8;
-        Xaudio2_9 = sake_media::xaudio2_9;
         Xinput1_3 = sake_input::xinput1_3;
         Xinput9_1_0 = sake_input::xinput9_1_0;
     }
@@ -178,7 +192,7 @@ leaves! {
 
 #[cfg(test)]
 mod tests {
-    use super::{All, Own, SHELF, Shared};
+    use super::{All, Own, SHELF, Shape, Shapes, Shared};
     use sake_save::{LoadError, Save, Writer, read, read_with, write};
 
     /// 名前と中身の区切りを並べたもの。
@@ -194,6 +208,10 @@ mod tests {
 
         fn load(_: sake_save::Input<'_>) -> Result<Self, LoadError> {
             Err(LoadError::Malformed)
+        }
+
+        fn shape(_: &Shapes) -> Shape {
+            Shape::Text
         }
     }
 

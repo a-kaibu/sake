@@ -515,6 +515,21 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - MoveToEx は、次に続ける線の位相を 0 に戻す。Rectangle・Arc・Chord・Pie を挟んでも戻るが、他の図形を挟むと、その図形の後から続く。
 - 別のペンを選んだだけでは位相は変わらず、そのペンで描くと (PS_NULL でも、幅が 0 の Rectangle でも) 0 に戻る。選び直しても描かなければ残る。PatBlt はペンを使わない。
 - SaveDC と RestoreDC は位相も戻す。
+- CreatePolyPolygonRgn は全ての多角形を一つの図形として塗る (guest/rgnpoly.golden)。負の数の多角形は塗り方より先に ERROR_INVALID_PARAMETER。
+  多角形が 0 個か、知らない塗り方か、点か数が読めなければ、最後のエラーを変えずに NULL。点が 2 より少ない多角形は、点と数の全てが読めたときだけ
+  ERROR_INVALID_PARAMETER で NULL (guest/gdibadptr.golden の cpprgn)。
+- CreateEllipticRgnIndirect は CreateRectRgnIndirect と同じく、矩形を 4 語目から読んで読めなければ access violation (guest/gdibadptr.golden の ceri)。
+
+## GradientFill の三角形 (gradtri.golden、CI の Windows、2026-12-25)
+
+式は `sake_raster::gdi::gradient` にある。Windows の win32kfull の手順を読んで (クリーンルーム)、記録の全行で確かめた。
+
+- 色は 64 ビットの固定小数点。歩みは `floor(勾配 × 2^48 / 面積)` で、画素は足し込みの上の 8 ビット。
+- 起点は上の頂点で、丸めの半分を足す。水平な上の辺の行だけは半分を足さないので、ちょうどの値は一つ下になる。
+- 使う頂点を囲む矩形の幅か高さが 0x4000 以上なら、辺が 0x4000 を超える三角形を単精度の中点で分ける。作業場所
+  (頂点 +28、三角形 +56) を超えるとそこで打ち切る (座標 ±2^27 の三角形は TRUE で何も描かない)。
+- 座標が ±2^27 の外なら FALSE。番号が頂点の数以上の要素があれば、何も描かずに FALSE (矩形は超える番号で FALSE)。
+- 戻り値は、最後に clip に掛かった三角形に面積があったか。赤・緑・青の 0xff00 を超える値は 0xff00 になる (アルファは変えない)。
 
 ## 装置のビットマップの上の 8 ビット (guest/ddbtops.golden、CI の Windows、2026-12-22)
 

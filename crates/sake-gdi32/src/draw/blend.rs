@@ -89,6 +89,17 @@ fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
     out
 }
 
+/// 転送元の画素のアルファだけで、転送先に重ねた画素 (青・緑・赤・上の 8 ビット)。
+///
+/// # 契約
+/// - 後: 定数が 255 の [`covered`] @test(sake::guests iconback::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 画素の値はどれでも (重ねるだけ)
+#[must_use]
+pub fn over(source: [u8; 4], target: [u8; 4]) -> [u8; 4] {
+    covered(source, target, 0xFF)
+}
+
 /// 面の画素が、測った形式 (32・24 ビット、16 ビットの 5-5-5、画面と互換のビットマップ、ウィンドウ) か。
 fn has_top(api: &'static str, pixels: &Pixels) -> Result<bool, End> {
     if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {

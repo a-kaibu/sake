@@ -69,6 +69,9 @@ pub enum Pending {
         #[save(1)]
         cs: u32,
     },
+    /// 名前のパイプの空きを待つスレッド ([`kernel32::pipe::waits`])。
+    #[save(21)]
+    PipeName,
     /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
     #[save(6)]
     Pipe {
@@ -180,6 +183,7 @@ impl Pending {
             Pending::FileLock { notice } => notice.event,
             Pending::Pipe { notice, .. } => notice?.event,
             Pending::Wait
+            | Pending::PipeName
             | Pending::Sleep
             | Pending::Mutex { .. }
             | Pending::Many

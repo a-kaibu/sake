@@ -714,6 +714,9 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - TransactNamedPipe は、置ける量を超えて書き、PIPE_NOWAIT の端でも返事を待つ。返事に読み残しがあれば ERROR_MORE_DATA。
 - DisconnectNamedPipe は読まれていないものを捨て、クライアントの端は ERROR_PIPE_NOT_CONNECTED になる。サーバーの端を閉じただけなら、
   書いたものは読めて、その後は ERROR_BROKEN_PIPE。
+- WaitNamedPipe は、相手を待つパイプが一つできると同じ名前を待つ全てのスレッドを起こす (空きは取らない)。サーバーの端が全て閉じると、
+  クライアントの端が残っていても ERROR_FILE_NOT_FOUND で起こす (guest/npopen.golden)。
+- GetFileAttributes はパイプの名前を一度開いて閉じるので、相手を待つパイプを一つ使ってしまう。
 
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 
@@ -927,3 +930,16 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - `SetWaitableTimerEx` に理由 (REASON_CONTEXT) を渡すと、復帰の指定と同じく、成功して最後のエラーは ERROR_NOT_SUPPORTED (50)。
 - 簡単な形の文字列は、NULL と空なら 87、奇数の番地なら 998。詳しい形はモジュールが NULL でも成功する。
 - 理由は呼び出し元で旗、版、中身の順に読み、読めない番地は access violation。負の周期は理由を読む前に 87。理由はハンドルより先に確かめる。
+
+## CreateFile2 (guest/create2.golden)
+
+- 開き方ごとの答えと最後のエラーは CreateFileW と同じ。余分の引数の属性と旗は、CreateFileW の属性と旗の組と同じに働く。
+- 余分の引数の dwSize が 24 より小さければ、ファイルに触れずに ERROR_INVALID_PARAMETER。大きい値は通る。
+
+## OpenFile (guest/openfile.golden)
+
+- OFSTRUCT は、失敗では nErrCode と szPathName だけを書く。成功で cBytes は 136。fFixedDisk と Reserved (ファイルの書いた時刻の MS-DOS の日付と時刻) は、ハンドルを返すときと OF_PARSE (時刻は 0) だけで書き、OF_DELETE と OF_EXIST では書かない。
+- OF_DELETE と OF_EXIST の成功は 1。OF_EXIST は途中のディレクトリが無くても ERROR_FILE_NOT_FOUND で、OF_VERIFY を比べない。
+- OF_VERIFY は OFSTRUCT の時刻がファイルと違えば、nErrCode と最後のエラーを 0 にして -1。
+- 空の名前は ERROR_INVALID_DATA、OF_REOPEN の空の道筋は ERROR_PATH_NOT_FOUND、OF_PARSE は ERROR_INVALID_NAME のまま 0 を返す。
+- 成功の nErrCode は最後のエラー (OF_CREATE で在ったファイルを空にすれば 183)。

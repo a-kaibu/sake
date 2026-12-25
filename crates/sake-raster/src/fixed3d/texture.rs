@@ -5,6 +5,7 @@
 //!
 //! D3D9.TEX.FILTEROTHER。
 
+use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
 use super::clip::along;
 use super::color::{Rgba, byte};
@@ -204,7 +205,7 @@ impl Weighted {
                 [(ar, br), (ag, bg), (ab, bb), (aa, ba)].map(|(a, b)| sums.share(a.saturating_mul(rest).saturating_add(b.saturating_mul(part)), WHOLE.saturating_mul(PARTS)))
             }
             (Weighted::Real([ar, ag, ab, aa]), Some(Weighted::Real([br, bg, bb, ba]))) => {
-                let part = small(part) / small(PARTS);
+                let part = low_f32(part) / low_f32(PARTS);
                 [along(ar, br, part), along(ag, bg, part), along(ab, bb, part), along(aa, ba, part)]
             }
             (Weighted::Whole(near), _) => near.map(|sum| sums.share(sum, WHOLE)),
@@ -282,7 +283,7 @@ impl Texture<'_> {
             return Weighted::Whole(sums);
         }
         // 縦に二組を混ぜてから、横に混ぜる。
-        let [across, down] = [far, below].map(|weight| small(weight) / small(STEPS.unsigned_abs()));
+        let [across, down] = [far, below].map(|weight| low_f32(weight) / low_f32(STEPS.unsigned_abs()));
         let [near, next, under, last] = parts.map(|(column, row, _)| self.real(level, column, row));
         Weighted::Real(bilinear([near, next, under, last], [across, down]))
     }
@@ -338,16 +339,4 @@ pub(crate) fn bilinear([near, next, under, last]: [Rgba; 4], [across, down]: [f3
         [along(ar, br, t), along(ag, bg, t), along(ab, bb, t), along(aa, ba, t)]
     };
     mix(mix(near, under, down), mix(next, last, down), across)
-}
-
-/// 16 ビットに収まる整数の単精度の値。
-///
-/// # 契約
-/// - 前: 65535 以下 @caller
-/// - 後: 同じ値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数は重みと 8 ビットの値だけ
-pub(super) fn small(value: u32) -> f32 {
-    let [low, high, ..] = value.to_le_bytes();
-    f32::from(u16::from_le_bytes([low, high]))
 }

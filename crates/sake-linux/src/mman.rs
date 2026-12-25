@@ -3,7 +3,7 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
-use kome::{Access, Prot, Resource};
+use kome::{Instant, Access, Prot, Resource};
 use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
@@ -86,6 +86,21 @@ pub enum Failure {
     End(End),
     /// システムコールの送ったシグナルで終わる。
     Killed(Signal),
+    /// 他のプロセスが進むまで、システムコールは終わらない。
+    Waits(Waits),
+}
+
+/// 途中で待つシステムコール。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waits {
+    /// どのプロセスも進めず、時刻も入力も待たないときに、実行を止める扱わない使い方。
+    pub case: Case,
+    /// 待つ前に写し終えた長さ。続きはここから。
+    pub done: u64,
+    /// この時刻になれば、呼び出しは終わる。
+    pub until: Option<Instant>,
+    /// 標準入力に届くのを待っている。
+    pub input: bool,
 }
 
 impl From<Errno> for Failure {
@@ -121,7 +136,7 @@ pub struct Layout {
     abi: Abi,
     /// 使われている所。
     areas: Areas,
-    /// 次に置くものの番号 ([`Kind::Object`])。
+    /// 次に置くものの番号 ([`Kind::Object`] と [`Kind::Shared`])。
     objects: u32,
     /// 使われている範囲の数の上限 (vm.max_map_count)。
     area_limit: usize,
@@ -211,14 +226,33 @@ impl Layout {
     }
 
     /// 新しく置くものの番号。
-    const fn object(&mut self) -> Kind {
-        let object = self.objects;
-        self.objects = object.wrapping_add(1);
-        Kind::Object(object)
+    const fn number(&mut self) -> u32 {
+        let number = self.objects;
+        self.objects = number.wrapping_add(1);
+        number
+    }
+
+    /// `at` が、写したプロセスと内容を分け合う所にあるか。
+    pub(crate) fn is_shared(&self, at: u64) -> bool {
+        self.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Shared(_)))
     }
 }
 
 impl<R: Region> ProcessMemory<'_, R> {
+    /// 分け合う所の全てに内容を置く。写す前に呼べば、写した後に初めて触れるページも同じ内容になる。
+    ///
+    /// # 契約
+    /// - 拒む: 資源の上限と kome の失敗なら `End`
+    /// - 後: 分け合う所の全てに内容がある @test(processes_behave_like_linux)
+    /// - 変える: self.space
+    /// - 失敗: 変えうる self.space — 前の部分を置いた後で止まる
+    pub(crate) fn fill_shared(&mut self) -> Result<(), End> {
+        for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(_))) {
+            self.space.fill(area.start, area.end, area.prot)?;
+        }
+        Ok(())
+    }
+
     /// 空のアドレス空間に、イメージの区画 `segments` を置く。
     ///
     /// # 契約
@@ -239,7 +273,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let prot = if self.layout.read_executes && segment.prot.allows(Access::Read) { segment.prot.with(Access::Execute) } else { segment.prot };
         if start < middle {
             self.space.place(start, middle, prot, &segment.contents)?.map_err(Abort::Limit)?;
-            let kind = self.layout.object();
+            let kind = Kind::Object(self.layout.number());
             self.layout.areas.insert(Area { start, end: middle, prot, kind });
         }
         if middle < end {
@@ -476,7 +510,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.remove(start, end)?;
         }
         let kind = match kind {
-            MAP_SHARED => self.layout.object(),
+            MAP_SHARED => Kind::Shared(self.layout.number()),
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };
@@ -565,7 +599,7 @@ impl<R: Region> ProcessMemory<'_, R> {
                 Ok(()) => {}
                 Err(Failure::Errno(_)) => return Ok(now),
                 Err(Failure::End(end)) => return Err(end),
-                Err(Failure::Unsupported(_) | Failure::Killed(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
+                Err(Failure::Unsupported(_) | Failure::Killed(_) | Failure::Waits(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
             }
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);

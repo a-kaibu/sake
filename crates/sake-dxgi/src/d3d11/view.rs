@@ -71,6 +71,9 @@ pub(crate) enum Dimension {
     /// 立方体の並び。
     #[save(10)]
     Cubes,
+    /// 標本が二つ以上の 2D のテクスチャの枚の並び。
+    #[save(11)]
+    SampledArray,
 }
 
 impl Role {
@@ -103,13 +106,15 @@ impl Role {
             (Role::Depth, Dimension::Plane) => Some(3),
             (Role::Depth, Dimension::Planes) => Some(4),
             (Role::Depth, Dimension::Sampled) => Some(5),
-            (Role::Depth, _) | (Role::Target | Role::Unordered, Dimension::Cube | Dimension::Cubes | Dimension::Extended) | (Role::Unordered, Dimension::Sampled) => None,
+            (Role::Depth, Dimension::SampledArray) => Some(6),
+            (Role::Depth, _) | (Role::Target | Role::Unordered, Dimension::Cube | Dimension::Cubes | Dimension::Extended) | (Role::Unordered, Dimension::Sampled | Dimension::SampledArray) => None,
             (_, Dimension::Elements) => Some(1),
             (_, Dimension::Line) => Some(2),
             (_, Dimension::Lines) => Some(3),
             (_, Dimension::Plane) => Some(4),
             (_, Dimension::Planes) => Some(5),
             (_, Dimension::Sampled) => Some(6),
+            (_, Dimension::SampledArray) => Some(7),
             (_, Dimension::Volume) => Some(8),
             (_, Dimension::Cube) => Some(9),
             (_, Dimension::Cubes) => Some(10),
@@ -127,7 +132,7 @@ impl Role {
     pub(super) fn dimension(self, number: u32) -> Option<Dimension> {
         [
             Dimension::Elements, Dimension::Line, Dimension::Lines, Dimension::Plane, Dimension::Planes, Dimension::Sampled, Dimension::Volume, Dimension::Cube,
-            Dimension::Cubes, Dimension::Extended,
+            Dimension::Cubes, Dimension::Extended, Dimension::SampledArray,
         ]
             .into_iter()
             .find(|dimension| self.number(*dimension) == Some(number))
@@ -143,7 +148,7 @@ impl Dimension {
         match self {
             Dimension::Elements | Dimension::Extended => Shape::Buffer,
             Dimension::Line | Dimension::Lines => Shape::Line,
-            Dimension::Plane | Dimension::Planes | Dimension::Sampled | Dimension::Cube | Dimension::Cubes => Shape::Plane,
+            Dimension::Plane | Dimension::Planes | Dimension::Sampled | Dimension::SampledArray | Dimension::Cube | Dimension::Cubes => Shape::Plane,
             Dimension::Volume => Shape::Volume,
         }
     }
@@ -153,6 +158,8 @@ impl Dimension {
 const BUFFER: u32 = 1;
 /// D3D11_BUFFEREX_SRV_FLAG_RAW・D3D11_BUFFER_UAV_FLAG_RAW。
 const RAW_VIEW: u32 = 1;
+/// DXGI_FORMAT_AYUV。
+const AYUV: u32 = 100;
 /// DXGI_FORMAT_R32_FLOAT。
 const R32_FLOAT: u32 = 0x29;
 /// DXGI_FORMAT_R32_UINT。
@@ -241,6 +248,7 @@ const fn natural(role: Role, resource: &Resource) -> Dimension {
         Shape::Line if resource.array > 1 => Dimension::Lines,
         Shape::Line => Dimension::Line,
         Shape::Volume => Dimension::Volume,
+        Shape::Plane if resource.samples > 1 && resource.array > 1 => Dimension::SampledArray,
         Shape::Plane if resource.samples > 1 => Dimension::Sampled,
         Shape::Plane if matches!(role, Role::Shader) && resource.misc & MISC_CUBE != 0 => if resource.array == 6 { Dimension::Cube } else { Dimension::Cubes },
         Shape::Plane if resource.array > 1 => Dimension::Planes,
@@ -258,13 +266,15 @@ const fn natural(role: Role, resource: &Resource) -> Dimension {
 fn range(role: Role, resource: &Resource, dimension: Dimension, asked: [u32; 4]) -> Option<Range> {
     let [a, b, c, d] = asked;
     let shader = role == Role::Shader;
-    let mips = if dimension == Dimension::Sampled { (0, 1) } else { part(resource.mips, a, if shader { b } else { 1 })? };
-    if resource.shape != dimension.shape() || (resource.samples > 1) != (dimension == Dimension::Sampled) {
+    let sampled = matches!(dimension, Dimension::Sampled | Dimension::SampledArray);
+    let mips = if sampled { (0, 1) } else { part(resource.mips, a, if shader { b } else { 1 })? };
+    if resource.shape != dimension.shape() || (resource.samples > 1) != sampled {
         return None;
     }
     let slices = match dimension {
         Dimension::Elements | Dimension::Extended => return None,
         Dimension::Line | Dimension::Plane | Dimension::Sampled => (0, 1),
+        Dimension::SampledArray => part(resource.array, a, b)?,
         Dimension::Lines | Dimension::Planes => if shader { part(resource.array, c, d)? } else { part(resource.array, b, c)? },
         Dimension::Volume if shader => (0, 1),
         Dimension::Volume => part(resource.at(mips.0, 0)?.level.size[2], b, c)?,
@@ -326,6 +336,10 @@ fn elements(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> 
 /// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Result<View, Refused> {
     let (bind, bits) = role.needs();
+    if resource.format == AYUV {
+        // 映像の形は、見る形を言わない見え方を作れない。言う見え方は測っていない。
+        return Err(if desc.is_none() { BAD } else { Refused::Unmeasured(D3d11Case::VideoFormat) });
+    }
     if resource.shape == Shape::Buffer {
         return elements(role, id, resource, desc);
     }
@@ -333,7 +347,8 @@ fn check(role: Role, id: Id, resource: &Resource, desc: Option<[u32; 6]>) -> Res
     let [format, number, w0, w1, w2, w3] = desc.unwrap_or([0; 6]);
     let (flags, asked) = if role == Role::Depth { (w0, [w1, w2, w3, 0]) } else { (0, [w0, w1, w2, w3]) };
     let dimension = if desc.is_some() { role.dimension(number) } else { Some(natural(role, resource)) };
-    let asked = if desc.is_some() { asked } else if role == Role::Shader { [0, u32::MAX, 0, u32::MAX] } else { [0, 0, u32::MAX, 0] };
+    let whole = dimension == Some(Dimension::SampledArray);
+    let asked = if desc.is_some() { asked } else if whole { [0, u32::MAX, 0, 0] } else if role == Role::Shader { [0, u32::MAX, 0, u32::MAX] } else { [0, 0, u32::MAX, 0] };
     let format = if format == 0 { resource.format } else { format };
     let word = role == Role::Unordered && matches!(format, R32_FLOAT | R32_UINT | R32_SINT) && WORDS.contains(&resource.format);
     let cast = if typeless(resource.format) { word || (family(format) == resource.format && !typeless(format)) } else { format == resource.format };
@@ -361,6 +376,7 @@ impl View {
         let shader = self.role == Role::Shader;
         match self.dimension {
             Dimension::Sampled => {}
+            Dimension::SampledArray => words.extend([slice, slices]),
             Dimension::Elements if self.role != Role::Unordered => words.extend([slice, slices]),
             Dimension::Elements | Dimension::Extended => words.extend([slice, slices, self.flags]),
             Dimension::Lines | Dimension::Planes if shader => words.extend([mip, mips, slice, slices]),

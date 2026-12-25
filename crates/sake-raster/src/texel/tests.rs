@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::encode::{Tie, color, depth, ones, raw, srgb};
+use super::encode::{Tie, color, depth, half, ones, raw, srgb};
+use super::shrink::{Grid, Source, halved, settled, sum, widened};
 use super::{Coding, bytes, fields, integral};
 
 /// 画素の下のビットから、欄の値を取り出す。
@@ -72,5 +73,71 @@ proptest! {
         for ((near, far), both) in mask(1).into_iter().zip(mask(2)).zip(mask(3)) {
             prop_assert!(near & far == 0 && near | far == both);
         }
+    }
+
+    /// 半精度の値は、単精度へ広げて戻しても変わらない。
+    #[test]
+    fn halves_widen_and_narrow_back(bits in 0u32..0x8000) {
+        let back = half(widened(bits, 10).to_bits());
+        prop_assert_eq!(back, if bits > 0x7C00 { 0x7FFF } else { bits });
+    }
+
+    /// 数でない値は先の方が残り、無限大どうしの差も決まった語になる。
+    #[test]
+    fn sums_keep_the_first_nan(left: u32, right: u32) {
+        let nan = |bits: u32| bits | 0x7FC0_0000;
+        let add = |a: u32, b: u32| sum(f32::from_bits(a), f32::from_bits(b)).to_bits();
+        prop_assert_eq!(add(nan(left), right), nan(left));
+        prop_assume!(!f32::from_bits(left).is_nan());
+        prop_assert_eq!(add(left, nan(right)), nan(right));
+        prop_assert_eq!(add(0x7F80_0000, 0xFF80_0000), 0xFFC0_0000);
+    }
+
+    /// 一色の画像を縮めても、同じ色になる。
+    #[test]
+    fn flat_images_stay_flat(format in formats(), lit: [bool; 4], (wide, high) in (1u32..9, 1u32..9)) {
+        prop_assume!(!integral(format));
+        let pixel = color(format, lit.map(|lit| if lit { 1.0f32.to_bits() } else { 0 })).unwrap();
+        let grid = |size: [u32; 3]| {
+            let row = size[0].checked_mul(u32::try_from(pixel.len()).unwrap()).unwrap();
+            Grid { row, slice: row.checked_mul(size[1]).unwrap(), size }
+        };
+        let (from, to) = (grid([wide, high, 1]), grid([(wide / 2).max(1), (high / 2).max(1), 1]));
+        let texels = pixel.repeat(usize::try_from(wide.checked_mul(high).unwrap()).unwrap());
+        let made = halved(format, &texels, (from, to), false).unwrap();
+        prop_assert_eq!(made, pixel.repeat(usize::try_from(to.size[0].checked_mul(to.size[1]).unwrap()).unwrap()));
+    }
+
+    /// 整数の比を持つ形では、同じ標本をまとめても元の画素のまま。
+    #[test]
+    fn even_samples_settle_to_themselves(format in formats(), pixel: [u8; 16]) {
+        let fields = fields(format).unwrap();
+        let pixel = &pixel[..bytes(fields)];
+        prop_assume!(!integral(format));
+        let row = u32::try_from(pixel.len()).unwrap();
+        let grid = |size: u32| {
+            let row = row.checked_mul(size).unwrap();
+            Grid { row, slice: row, size: [size, 1, 1] }
+        };
+        let made = settled(format, Source::Quad, pixel, (grid(1), grid(3))).unwrap();
+        prop_assert_eq!(&made, &made[..pixel.len()].repeat(3));
+        for ((field, kept), found) in fields.iter().zip(split(format, pixel)).zip(split(format, &made[..pixel.len()])) {
+            // 指数の一番上の値 (無限大と数でない値) と、四倍してあふれる単精度は変わる。
+            let top = match field.coding {
+                Coding::Single => 0x7E80_0000,
+                Coding::Half | Coding::Small => 31 << field.width.min(15).saturating_sub(5),
+                Coding::Unorm | Coding::Srgb | Coding::Snorm | Coding::Uint | Coding::Sint | Coding::Unused => u32::MAX,
+            };
+            prop_assert!(found == kept || kept & 0x7FFF_FFFF >= top || field.coding == Coding::Half && kept & 0x7FFF >= top);
+        }
+    }
+
+    /// 標本が一つの画素は、どの値もバイトのまま写る。
+    #[test]
+    fn single_samples_are_copied(format in formats(), pixel: [u8; 16]) {
+        let pixel = &pixel[..bytes(fields(format).unwrap())];
+        let row = u32::try_from(pixel.len()).unwrap();
+        let grid = Grid { row, slice: row, size: [1, 1, 1] };
+        prop_assert_eq!(settled(format, Source::Single, pixel, (grid, grid)), Some(pixel.to_vec()));
     }
 }

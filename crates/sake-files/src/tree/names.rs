@@ -2,15 +2,18 @@
 
 use crate::name::Name;
 use crate::tree::{Collected, NodeId, Tree};
-use crate::{Answer, Failure, Refusal};
+use crate::{Answer, Failure, Reading, Refusal};
 
 impl Tree {
     /// `parent` の中の名前を外し、使われなくなれば放す。
-    pub(crate) fn unname(&mut self, parent: NodeId, name: &Name) -> Answer<Option<NodeId>> {
+    pub(crate) fn unname(&mut self, parent: NodeId, name: &Name, reading: Reading) -> Answer<Option<NodeId>> {
         let id = self.directory_mut(parent)?.remove(name).ok_or(Failure::Broken("外す名前が無い"))?;
         let node = self.node_mut(id)?;
         node.names = node.names.checked_sub(1).ok_or(Failure::Broken("名前の数が足りない"))?;
-        self.altered(id)?;
+        // (macOS は、消したディレクトリの時刻を変えない)
+        if !(reading == Reading::Deferred && self.is_directory(id)?) {
+            self.altered(id)?;
+        }
         self.written(parent)?;
         if self.is_directory(id)? {
             self.count_out(parent)?;

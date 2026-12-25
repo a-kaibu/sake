@@ -4,6 +4,7 @@
 
 use kome::{ThreadId, WaitOutcome};
 use sake_save::Save;
+use sake_save::shape::{Shape, Shapes};
 
 use super::clipboard::ClipStep;
 use super::create::CreateStep;
@@ -11,6 +12,7 @@ use super::derived::stream::Streaming;
 use super::dialog::DialogStep;
 use super::msgwait::MsgWait;
 use super::paint::PaintSender;
+use super::props::PropWalk;
 use super::retrieve::{Out, Retrieve};
 use super::wintext::other::Text;
 use super::{Destruction, Filter, Hwnd, Point, User};
@@ -52,6 +54,12 @@ pub static LEAF: Leaf = Leaf {
     },
     continues: Some(Proceed::of::<User>()),
 };
+
+/// 書いた続きの形。
+#[must_use]
+pub fn next_shape(shapes: &Shapes) -> Option<Shape> {
+    sake::win::leaf::next_shape::<User>(shapes)
+}
 
 impl Continuing for User {
     const DLL: Dll = Dll::User32;
@@ -136,6 +144,9 @@ pub enum UserThen {
     /// DestroyWindow の続き。
     #[save(11)]
     Destroy(#[save(1)] Box<Destruction>),
+    /// EnumPropsA・EnumPropsW・EnumPropsExA・EnumPropsExW の次のプロパティ ([`super::props`])。
+    #[save(12)]
+    Props(#[save(1)] PropWalk),
 }
 
 impl UserThen {
@@ -162,6 +173,7 @@ impl Continues for User {
             UserThen::Dialog { hwnd, step } => super::dialog::step(ctx, thread, hwnd, step, result),
             UserThen::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(ctx, hwnd, message, wparam, lparam, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
+            UserThen::Props(walk) => super::props::returned(ctx, walk, result),
         }
     }
 }

@@ -285,6 +285,11 @@ pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
 const fn i386(number: u32) -> Option<Call> {
     Some(match number {
         1 | 252 => Call::Exit,
+        2 => Call::Fork,
+        190 => Call::VirtualFork,
+        7 => Call::WaitPid,
+        114 => Call::Wait,
+        120 => Call::Clone,
         3 => Call::Read,
         4 => Call::Write,
         11 => Call::Execute,
@@ -355,6 +360,8 @@ const fn arm64(number: u32) -> Option<Call> {
         73 => Call::PollFor,
         81 => Call::Sync,
         93 | 94 => Call::Exit,
+        220 => Call::Clone,
+        260 => Call::Wait,
         96 => Call::ThreadAddress,
         99 => Call::RobustList,
         101 => Call::Sleep,

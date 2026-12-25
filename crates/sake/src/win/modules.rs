@@ -7,6 +7,7 @@
 //! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
 use sake_save::{Input, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 use std::borrow::Cow;
 
 use super::*;
@@ -145,6 +146,10 @@ impl Save for Embedded {
 
     fn load(input: Input<'_>) -> Result<Embedded, LoadError> {
         Save::load(input).map(Embedded::Loaded)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <std::rc::Rc<[u8]>>::shape(shapes)
     }
 }
 

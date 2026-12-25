@@ -43,7 +43,7 @@ mod state;
 mod wide;
 
 pub use sake_core::exec::{Executor, Metered, Reference, WideExecutor};
-pub use self::saved::{Unopened, Unsaved};
+pub use self::saved::{Unopened, Unsaved, saved_shape};
 pub use self::slice::{Pause, Requests, Slice, Wait};
 pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, join_arguments};
 use self::state::State;
