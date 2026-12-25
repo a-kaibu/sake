@@ -1037,6 +1037,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-mem",
  "sake-num",
  "sake-raster",
  "sake-shader",
