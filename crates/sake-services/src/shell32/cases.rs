@@ -14,7 +14,6 @@ sake::cases! {
         HeapExhausted = "答えのブロックを取れないヒープ",
         IconHandlesExhausted = "尽きたアイコンのハンドル",
         MissingWithoutVerb = "動詞 NULL で無いファイルを起こす ShellExecuteExA (Windows で測っていない)",
-        RootDirectory = "根だけの道筋の SHCreateDirectory (Windows で測っていない)",
         OwnedFailure = "持ち主のウィンドウがある SHCreateDirectory の失敗 (知らせる窓を測っていない)",
         UnmeasuredExecute = "測った形 (cbSize 60、fMask 0x800540、hwnd・ディレクトリ・クラス・ITEMIDLIST なし、nShow 1) でない SHELLEXECUTEINFOA",
         UnmeasuredFile = "ドライブから書いた .exe でない名前か、引数の無い ShellExecuteExA (Windows で測っていない)",

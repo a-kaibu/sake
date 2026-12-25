@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{canonical, relative, steps};
+use super::{relative, steps};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -18,33 +18,27 @@ fn name() -> impl Strategy<Value = Vec<u16>> {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
-    /// 畳んだ名前をもう一度畳んでも変わらない。
+    /// 作る名前はどれも名前の始まりで、区切りで終わらず、長くなる順に並ぶ。
     #[test]
-    fn canonical_names_stay(name in name()) {
-        let once = canonical(&name);
-        prop_assert_eq!(canonical(&once), once);
-    }
-
-    /// 畳んだ名前に `.` の部分は無く、`..` は残らない (ドライブか根の後では消える)。
-    #[test]
-    fn canonical_names_have_no_dot_parts(name in name()) {
-        let once = canonical(&name);
-        for part in once.split(|unit| *unit == u16::from(b'\\')) {
-            prop_assert!(part != units(".") && part != units(".."));
+    fn steps_are_growing_prefixes(name in name()) {
+        let all = steps(&name);
+        for step in &all {
+            prop_assert!(name.starts_with(step) && step.last() != Some(&u16::from(b'\\')));
         }
-    }
-
-    /// 作る名前はどれも名前の始まりで、長くなる順に並び、最後は全体。
-    #[test]
-    fn steps_grow_towards_the_whole_name(name in name()) {
-        let name = canonical(&name);
-        let all: Vec<&[u16]> = steps(&name);
         for pair in all.windows(2) {
             prop_assert!(pair[1].starts_with(pair[0]) && pair[1].len() > pair[0].len());
         }
-        if let Some(last) = all.last() {
-            prop_assert_eq!(*last, name.as_slice());
+    }
+
+    /// 最後に作る名前は、終わりの区切りを除いた全体。
+    #[test]
+    fn the_last_step_is_the_whole_name(name in name()) {
+        let mut whole = name.as_slice();
+        while let Some(rest) = whole.strip_suffix(&[u16::from(b'\\')]) {
+            whole = rest;
         }
+        let drive_or_root = whole.is_empty() || (whole.len() == 2 && whole.ends_with(&[u16::from(b':')]));
+        prop_assert_eq!(steps(&name).last().copied(), (!drive_or_root).then_some(whole));
     }
 
     /// 区切りかドライブで始まる名前だけが完全。
@@ -58,11 +52,11 @@ proptest! {
 /// guest/shmkdir.golden の名前の形。
 #[test]
 fn measured_names() {
-    let made = |name: &str| steps(&canonical(&units(name))).into_iter().map(<[u16]>::to_vec).collect::<Vec<_>>();
-    assert_eq!(made(r"C:\sf\dots\..\up"), [units(r"C:\sf"), units(r"C:\sf\up")]);
+    let made = |name: &str| steps(&units(name)).into_iter().map(<[u16]>::to_vec).collect::<Vec<_>>();
     assert_eq!(made(r"C:\sf\trail\"), [units(r"C:\sf"), units(r"C:\sf\trail")]);
     assert_eq!(made(r"C:\sf\a/b"), [units(r"C:\sf"), units(r"C:\sf\a/b")]);
-    assert_eq!(made(r"C:\sf\m\..\n\o"), [units(r"C:\sf"), units(r"C:\sf\n"), units(r"C:\sf\n\o")]);
+    assert_eq!(made(r"C:\sf\m\..\n"), [units(r"C:\sf"), units(r"C:\sf\m"), units(r"C:\sf\m\.."), units(r"C:\sf\m\..\n")]);
+    assert_eq!(made(r"C:\a\\b"), [units(r"C:\a"), units(r"C:\a\\b")]);
     assert_eq!(made(r"\sf"), [units(r"\sf")]);
     assert_eq!(made(r"C:\"), Vec::<Vec<u16>>::new());
 }

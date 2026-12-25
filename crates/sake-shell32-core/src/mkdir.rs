@@ -1,12 +1,10 @@
-//! `SHCreateDirectory` の類が、名前から作るディレクトリの列を組み立てる計算。規則は guest/shmkdir.golden。
+//! `SHCreateDirectory` の類が、一度で作れない名前から作るディレクトリの列を組み立てる計算。規則は guest/shmkdir.golden。
 //!
-//! 名前は `\` だけで区切る。`.` と `..` を先に畳み、区切りの位置までの名前を上から順に作る。`/` は区切りにしないので、
-//! `/` を含む名前の上のディレクトリは作られない (Windows は ERROR_PATH_NOT_FOUND)。
+//! まず名前の全体を作り、失敗したら `\` の位置までの名前を上から順に作る。順に作る名前は畳まないので、`a\..\b` は
+//! `a` も作る。`/` は区切りにしないので、`/` を含む名前の上のディレクトリは作られない。
 
 /// `\`。
 const BACKSLASH: u16 = 0x5C;
-/// `.`。
-const DOT: u16 = 0x2E;
 /// `:`。
 const COLON: u16 = 0x3A;
 /// `/`。
@@ -23,39 +21,11 @@ pub const fn relative(first: u16, second: u16) -> bool {
     !(first == BACKSLASH || first == SLASH || (first != 0 && second == COLON))
 }
 
-/// 名前 `name` の `.` と `..` を畳み、終わりの区切りを除いた名前。`/` は名前の一部のまま。
+/// 名前 `name` を順に作る名前の列: 区切りの前までの名前を短い順に、最後に終わりの区切りを除いた全体。ドライブと
+/// 根だけの名前は含めない。
 ///
 /// # 契約
-/// - 後: `.` だけの部分は無くなり、`..` は一つ前の部分と一緒に無くなる (ドライブと根は残る)
-#[must_use]
-pub fn canonical(name: &[u16]) -> Vec<u16> {
-    let mut parts: Vec<&[u16]> = Vec::new();
-    for part in name.split(|unit| *unit == BACKSLASH) {
-        match part {
-            [DOT] => {}
-            [DOT, DOT] => {
-                if parts.last().is_some_and(|last| !is_anchor(last)) {
-                    parts.pop();
-                }
-            }
-            _ => parts.push(part),
-        }
-    }
-    while parts.len() > 1 && parts.last().is_some_and(|last| last.is_empty()) {
-        parts.pop();
-    }
-    parts.join(&BACKSLASH)
-}
-
-/// `..` で取り除けない部分 (根の前の空の部分と、ドライブ `X:`)。
-const fn is_anchor(part: &[u16]) -> bool {
-    matches!(part, [] | [_, COLON])
-}
-
-/// 畳んだ名前 `name` を作る順の名前の列: 区切りの前までの名前を短い順に、最後に全体。ドライブと根だけの名前は含めない。
-///
-/// # 契約
-/// - 後: どれも `name` の始まりで、後のものほど長く、空でなければ最後は `name`
+/// - 後: どれも `name` の始まりで区切りで終わらず、後のものほど長い
 #[must_use]
 pub fn steps(name: &[u16]) -> Vec<&[u16]> {
     let mut steps = Vec::new();
@@ -63,8 +33,8 @@ pub fn steps(name: &[u16]) -> Vec<&[u16]> {
     for part in name.split(|unit| *unit == BACKSLASH) {
         end = usize::saturating_add(end, part.len());
         if let Some(prefix) = name.get(..end)
-            && !is_anchor(prefix)
-            && prefix.last() != Some(&BACKSLASH)
+            && !part.is_empty()
+            && !matches!(prefix, [_, COLON])
         {
             steps.push(prefix);
         }

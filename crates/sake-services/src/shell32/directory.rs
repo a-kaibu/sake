@@ -62,13 +62,18 @@ fn sh_create_directory_ex_w(ctx: &mut Ctx<'_, '_, Shell32>, (owner, path, securi
     create(ctx, "SHCreateDirectoryExW", owner, path, Chars::Wide, security)
 }
 
+/// ディレクトリが在る (作れたか、前から在った) 答えか。
+const fn settled(error: WinError) -> bool {
+    matches!(error, WinError::SUCCESS | WinError::ALREADY_EXISTS)
+}
+
 /// 道筋を途中ごと作り、Windows のエラー番号を返して最後のエラーにも書く。
 ///
 /// # 契約
 /// - 拒む: [`needs::read_units`]・[`needs::create_directory`] の拒むもの、持ち主のある失敗 (持ち主に知らせる窓が出るかは
-///   測っていない)、作る名前の無い道筋 (根だけ)
-/// - 後: NULL・空・相対の名前は ERROR_BAD_PATHNAME、他は [`mkdir::steps`] の順に作った最後の答え。成功か、途中で
-///   既にある以外の失敗があればそこで終える @test(sake::guests shmkdir::the_default_host_matches_windows)
+///   測っていない)
+/// - 後: NULL・空・相対の名前は ERROR_BAD_PATHNAME、他は全体を作った答え。作れないときは
+///   [`mkdir::steps`] の順に作った最後の答えで、在る以外の失敗があればそこで終える @test(sake::guests shmkdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで作って止まる
 ///
@@ -88,16 +93,17 @@ fn create(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, owner: Hwnd, path: 
         WinError::BAD_PATHNAME
     } else {
         needs::check_security(ctx, api, security.get())?;
-        let name = mkdir::canonical(&name);
-        let mut last = None;
-        for step in mkdir::steps(&name) {
-            let error = needs::create_directory(ctx, api, step)?;
-            last = Some(error);
-            if error != WinError::SUCCESS && error != WinError::ALREADY_EXISTS {
-                break;
+        // まず全体を作り、作れなければ上から順に作る。
+        let mut error = needs::create_directory(ctx, api, &name)?;
+        if !settled(error) {
+            for step in mkdir::steps(&name) {
+                error = needs::create_directory(ctx, api, step)?;
+                if !settled(error) {
+                    break;
+                }
             }
         }
-        last.ok_or_else(|| unsupported(api, Shell32Case::RootDirectory))?
+        error
     };
     if owner.0 != 0 && error != WinError::SUCCESS {
         return Err(unsupported(api, Shell32Case::OwnedFailure));
