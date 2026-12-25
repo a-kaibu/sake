@@ -12,6 +12,7 @@
 IMPORT HANDLE WINAPI BeginDeferWindowPos(int count);
 IMPORT HANDLE WINAPI DeferWindowPos(HANDLE batch, HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT BOOL WINAPI EndDeferWindowPos(HANDLE batch);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 
 static HWND top, other_top, a, b, stray;
@@ -116,7 +117,7 @@ static void case_of(const char *name) {
 
 void entry(void) {
     WNDCLASSA wc;
-    HANDLE batch, same;
+    HANDLE batch;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     wc.style = 0;
     wc.proc = child_proc;
@@ -176,12 +177,12 @@ void entry(void) {
 
     case_of("no window");
     batch = begun(1);
-    same = deferred(batch, NULL, 1, 1, 2, 2, MOVE);
+    deferred(batch, NULL, 1, 1, 2, 2, MOVE);
     ended(batch);
     case_of("another parent");
     batch = begun(2);
     batch = deferred(batch, a, 2, 2, 16, 17, MOVE);
-    same = deferred(batch, stray, 3, 3, 18, 19, MOVE);
+    deferred(batch, stray, 3, 3, 18, 19, MOVE);
     case_of("end");
     ended(batch);
     placed(a);
