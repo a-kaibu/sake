@@ -1598,6 +1598,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 list `sake_advapi32::registry::tree::Value`,
   6 list text,
   7 list text,
+  8? { 1? u64, },
 };
 `sake_advapi32::registry::tree::Registry` = {
   1 list { 1 u64, 2 `sake_advapi32::registry::tree::Node`, },
