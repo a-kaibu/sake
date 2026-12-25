@@ -81,7 +81,7 @@ static void formats(void) {
     text("narrow.clip", plain, L"Ra go", 5, 2.0f, 2.0f, 16.0f, 9.0f, OPTIONS_CLIP);
     text("newline", plain, L"R\na", 3, 2.0f, 0.0f, 22.0f, 16.0f, OPTIONS_NONE);
     text("narrow.second", plain, L"Ra go", 5, 2.0f, -12.0f, 16.0f, 16.0f, OPTIONS_NONE);
-    text("newline.second", plain, L"R\\na", 3, 2.0f, -12.0f, 22.0f, 16.0f, OPTIONS_NONE);
+    text("newline.second", plain, L"R\na", 3, 2.0f, -12.0f, 22.0f, 16.0f, OPTIONS_NONE);
     text("empty", plain, L"", 0, 2.0f, 1.0f, 22.0f, 15.0f, OPTIONS_NONE);
     for (i = 1; i < 3; i++) {
         AT(plain, SET_TEXT_ALIGNMENT, Call2)(plain, i);
