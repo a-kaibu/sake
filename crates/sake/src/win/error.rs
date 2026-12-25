@@ -1,5 +1,7 @@
 //! Win32 のエラーコードと、例外・待機の番号。
 
+pub mod status;
+
 use sake_save::Save;
 
 /// カーネルがゲストのバッファをどちらへ使ったか。

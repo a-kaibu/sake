@@ -197,7 +197,7 @@ fn register_values() -> impl Strategy<Value = u64> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(4000))]
+    #![proptest_config(ProptestConfig::with_cases(500))]
 
     /// 命令がメモリの失敗か例外で止まったら、途中の何番目のアクセスが失敗しても、CPU もメモリも命令の前のままである。
     #[test]

@@ -48,7 +48,7 @@ impl Objects for D3d9 {
         let referenced = object.private.into_values().filter_map(Private::object).collect();
         let mut remains = Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced };
         match object.kind {
-            Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration(_) | Kind::Shader(_) => {}
+            Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Volume(_) | Kind::Declaration(_) | Kind::Shader(_) => {}
             Kind::Device(device) => remains.pinned = device.pinned(),
             Kind::StateBlock(block) => remains.pinned = objects_in(&block.values),
             Kind::Query(query) => forget_query(self, query.device, this)?,

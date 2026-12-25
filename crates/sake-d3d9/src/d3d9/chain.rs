@@ -95,7 +95,7 @@ pub(super) struct Chain {
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Present) -> Result<u32, End>)]
 pub(super) fn build_chain(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, settled: Present) -> Result<u32, End> {
     let made = ctx.com_object(&super::vtables::IDIRECT3DSWAPCHAIN9)?;
-    let shape = Shape { format: settled.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: settled.width, height: settled.height };
+    let shape = Shape { format: settled.format, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: settled.width, height: settled.height, depth: 1 };
     let back = |ctx: &mut Ctx<'_, '_, D3d9>| new_object(ctx, 0, Kind::Surface(Surface::Back { device, chain: Some(made), image: Image::hosted(shape)? }));
     let first = back(ctx)?;
     let mut later = Vec::new();

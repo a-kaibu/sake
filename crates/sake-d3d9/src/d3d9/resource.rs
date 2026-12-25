@@ -43,6 +43,8 @@ impl ComKind {
             ComKind::Surface => Some(&[[0x0CFB_AF3A, 0x429A_9FF6, 0x79A2_B399, 0x9BB8_F86A]]),
             ComKind::Texture => Some(&[[0x85C3_1227, 0x4F00_3DE5, 0x1AF1_3A9B, 0xB518_8CC3], IID_BASE_TEXTURE, IID_RESOURCE]),
             ComKind::CubeTexture => Some(&[[0xFFF3_2F81, 0x473A_D953, 0xD693_2392, 0x3FA9_AB52], IID_BASE_TEXTURE, IID_RESOURCE]),
+            ComKind::VolumeTexture => Some(&[[0x2518_526C, 0x4111_E789, 0xEF47_B9A7, 0xE613_8D32], IID_BASE_TEXTURE, IID_RESOURCE]),
+            ComKind::Volume => Some(&[[0x24F4_16E6, 0x4AA7_1F67, 0x3FD3_8EB8, 0xA128_316F]]),
             ComKind::VertexBuffer => Some(&[[0xB64B_B1B5, 0x4DF6_FD70, 0xD019_91BF, 0xE355_24A1], IID_RESOURCE]),
             ComKind::IndexBuffer => Some(&[[0x7C9D_D65E, 0x4529_D3F7, 0x5878_EEAC, 0x35DE_AC30], IID_RESOURCE]),
             ComKind::Declaration => Some(&[[0xDD13_C59C, 0x4098_36FA, 0xEDC7_FBA8, 0x4685_DC39]]),
@@ -63,7 +65,7 @@ impl ComKind {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32, u32) -> Result<Reply, End>)]
-fn identify(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
+pub(super) fn identify(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted: Guid = get_words(ctx, api, iid)?;
     let known = ctx.dll().kind(api, this)?.com_kind().identities().ok_or(unsupported(api, D3d9Case::NotDirect3dObject))?;
     if wanted == IID_UNKNOWN || known.contains(&wanted) {
@@ -104,7 +106,7 @@ pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComO
         Kind::Surface(Surface::Own { device, .. }) => *device,
         Kind::Surface(Surface::Back { chain: Some(chain), .. }) => *chain,
         Kind::Surface(Surface::Back { chain: None, .. }) => return Err(unsupported(API, D3d9Case::ChainContainer)),
-        Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => return Err(unsupported(API, D3d9Case::NotSurface)),
+        Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::IndexBuffer(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_) => return Err(unsupported(API, D3d9Case::NotSurface)),
     };
     identify(ctx, API, container, iid.get(), out.get())
 }
@@ -153,7 +155,7 @@ fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
         Kind::Texture(texture) => Ok(texture.image(Place::FIRST).ok_or(state("段の無いテクスチャ"))?.shape.pool == POOL_MANAGED),
         Kind::VertexBuffer(buffer) | Kind::IndexBuffer(buffer) => Ok(buffer.pool == POOL_MANAGED),
         Kind::Surface(_) => Ok(false),
-        Kind::Factory | Kind::Device(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
+        Kind::Factory | Kind::Device(_) | Kind::Declaration(_) | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock(_) | Kind::SwapChain(_) | Kind::Query(_) | Kind::Volume(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
     }
 }
 

@@ -3,10 +3,10 @@
 //! 状態を変える方法は、描いている間でなくてもよく、誤りを返さない。知らない番号は黙って捨てる (guest/d2dtarget.golden の
 //! antialias・dots・matrix の行と、guest/d2dbegin.golden の saved・restored の行)。
 
-use sake_save::Save;
 use super::D2d1;
 use super::factory::{DPI, answer, raw};
 use super::form::{self, LARGEST};
+use sake_d2d1_core::state::{State, supports};
 use super::object::{Body, given, made, stranger};
 use super::target::{Place, Target, change, target};
 use sake::end::End;
@@ -17,66 +17,6 @@ use sake::win::args::{ComObject, EnumNumber, Offset};
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
-
-#[cfg(kani)]
-mod proofs;
-
-/// 最後の滑らかさ (D2D1_ANTIALIAS_MODE_ALIASED)。
-pub(super) const LAST_SMOOTHING: u32 = 1;
-/// 最後の文字の滑らかさ (D2D1_TEXT_ANTIALIAS_MODE_ALIASED)。
-const LAST_TEXT: u32 = 3;
-
-/// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct State {
-    /// 滑らかさ (D2D1_ANTIALIAS_MODE)。
-    #[save(1)]
-    pub(super) smoothing: u32,
-    /// 文字の滑らかさ (D2D1_TEXT_ANTIALIAS_MODE)。
-    #[save(2)]
-    pub(super) text: u32,
-    /// 印 (二つの D2D1_TAG)。
-    #[save(3)]
-    pub(super) tags: [u32; 4],
-    /// 変換。
-    #[save(4)]
-    pub(super) matrix: [u32; 6],
-}
-
-impl State {
-    /// 記述の 12 語 `words` の状態。
-    ///
-    /// # 契約
-    /// - 後: [`State::words`] の逆 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    pub(super) const fn new([smoothing, text, a, b, c, d, xx, xy, yx, yy, x, y]: [u32; 12]) -> State {
-        State { smoothing, text, tags: [a, b, c, d], matrix: [xx, xy, yx, yy, x, y] }
-    }
-
-    /// 記述の 12 語。
-    ///
-    /// # 契約
-    /// - 後: 滑らかさ、文字の滑らかさ、印、変換の順 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    pub(super) const fn words(&self) -> [u32; 12] {
-        let ([a, b, c, d], [xx, xy, yx, yy, x, y]) = (self.tags, self.matrix);
-        [self.smoothing, self.text, a, b, c, d, xx, xy, yx, yy, x, y]
-    }
-
-    /// `asked` を写した後の状態。知らない滑らかさは、滑らかさを変える方法と同じく元のまま残る。
-    ///
-    /// # 契約
-    /// - 後: 滑らかさと文字の滑らかさは、知る値なら `asked` のもの、知らない値なら元のもの。印と変換は `asked` のもの @kani(d2d_states_keep_known_modes) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    pub(super) const fn restored(&self, asked: State) -> State {
-        State {
-            smoothing: if asked.smoothing > LAST_SMOOTHING { self.smoothing } else { asked.smoothing },
-            text: if asked.text > LAST_TEXT { self.text } else { asked.text },
-            ..asked
-        }
-    }
-}
 
 /// 構造体を返す方法の答え: 番地 `out` へ語の並び `values` を書き、書いた番地を返す。
 ///
@@ -92,20 +32,6 @@ pub(super) fn structure(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va,
     given(api, &[out])?;
     Ok(ctx.write_or_raise(out, &le_bytes(values))?.err().unwrap_or(Reply::Return(out.get())))
 }
-
-/// 種類 `kind`、形式 `code`・`alpha` の描画先を頼む記述が、描画先 `held` の種類と形式に合うか。
-///
-/// # 契約
-/// - 後: 種類が 0 か同じで、形式と透けが 0 か同じなら `true`。種類を頼まずに作った描画先は D2D1_RENDER_TARGET_TYPE_HARDWARE @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-pub(super) const fn supports((held, format): (u32, form::Format), [kind, code, alpha]: [u32; 3]) -> bool {
-    let held = if held == 0 { HARDWARE } else { held };
-    (kind == 0 || kind == held) && (code == 0 || code == format.code) && (alpha == 0 || alpha == format.alpha)
-}
-
-/// D2D1_RENDER_TARGET_TYPE_HARDWARE。
-const HARDWARE: u32 = 2;
 
 /// 番地 `from` の `N` 語を読み、描画先 `this` の状態を `change` で変える。
 ///
@@ -176,9 +102,7 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject
 pub(super) fn set_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetAntialiasMode";
     let target = change(ctx, API, this.0)?;
-    if mode.0 <= LAST_SMOOTHING {
-        target.state.smoothing = mode.0;
-    }
+    target.state = target.state.smoothed(mode.0);
     Ok(Reply::Return(0))
 }
 
@@ -210,9 +134,7 @@ pub(super) fn get_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObjec
 pub(super) fn set_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTextAntialiasMode";
     let target = change(ctx, API, this.0)?;
-    if mode.0 <= LAST_TEXT {
-        target.state.text = mode.0;
-    }
+    target.state = target.state.lettered(mode.0);
     Ok(Reply::Return(0))
 }
 

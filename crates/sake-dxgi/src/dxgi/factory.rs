@@ -3,6 +3,7 @@
 use sake::guest::Va;
 use super::object::{Kind, hand_out, place, release};
 use super::Dxgi;
+use super::status::Watches;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
@@ -25,7 +26,7 @@ pub static APIS: [Api; 2] = [
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, bool, (Va, Va)) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, first: bool, (iid, out): (Va, Va)) -> Result<Reply, End> {
-    let id = place(ctx.dll_mut(), Kind::Factory { first }, Vec::new(), Vec::new())?;
+    let id = place(ctx.dll_mut(), Kind::Factory { first, watches: Watches::default() }, Vec::new(), Vec::new())?;
     ctx.dll_mut().retain(id)?;
     ctx.mark(sake::win::companions::Deed::Factory);
     let reply = hand_out(ctx, api, id, (iid, out))?;

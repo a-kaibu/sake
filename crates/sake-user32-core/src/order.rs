@@ -1,0 +1,136 @@
+//! 兄弟の窓の並びと、子の SetWindowPos の形。
+
+use sake_raster::geom::Rect;
+use sake_save::Save;
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
+/// 兄弟の並びの中の行き先。`W` はウィンドウの名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Slot<W> {
+    /// 上 (HWND_TOP)。
+    #[save(1)]
+    Top,
+    /// 下 (HWND_BOTTOM)。
+    #[save(2)]
+    Bottom,
+    /// 兄弟のすぐ下。
+    #[save(3)]
+    Under(#[save(1)] W),
+}
+
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
+pub const REORDER_FLAGS: u32 = 0x0013;
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW。
+pub const REVEAL_FLAGS: u32 = 0x0057;
+/// SWP_NOSIZE | SWP_NOMOVE。
+pub const RAISE_FLAGS: u32 = 0x0003;
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW。
+pub const CONCEAL_FLAGS: u32 = 0x0097;
+/// SWP_NOZORDER | SWP_NOACTIVATE (MoveWindow も同じ)。
+pub const PLACE_FLAGS: u32 = 0x0014;
+/// SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE。
+pub const SIZE_FLAGS: u32 = 0x0016;
+
+/// 子の SetWindowPos の測った形。`W` は後ろの窓の名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arrangement<W> {
+    /// 並びを替える。
+    Reorder(Slot<W>),
+    /// 並びの上に置き、WM_CHILDACTIVATE を送る。
+    Raise,
+    /// もう並びの下にいる子を下に置き、WM_CHILDACTIVATE を送る。
+    Sink,
+    /// 見せる。
+    Reveal,
+    /// 隠す。
+    Conceal,
+    /// 渡した位置と大きさに置く。
+    Place,
+    /// 渡した大きさにする。
+    Size,
+}
+
+/// SetWindowPos の後ろの窓 `after` と旗 `flags` の形。`window` は後ろの窓の語から名前を作る。
+///
+/// # 契約
+/// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL で SWP_NOSIZE | SWP_NOMOVE か、SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE に SWP_NOZORDER と SWP_SHOWWINDOW か SWP_HIDEWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
+/// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_reorder_edge)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[must_use]
+pub fn arrangement<W>(after: u32, flags: u32, window: impl FnOnce(u32) -> W) -> Option<Arrangement<W>> {
+    match (after, flags) {
+        (0, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Top)),
+        (1, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Bottom)),
+        (sibling, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Under(window(sibling)))),
+        (0, RAISE_FLAGS) => Some(Arrangement::Raise),
+        (1, RAISE_FLAGS) => Some(Arrangement::Sink),
+        (0, REVEAL_FLAGS) => Some(Arrangement::Reveal),
+        (0, CONCEAL_FLAGS) => Some(Arrangement::Conceal),
+        (_, PLACE_FLAGS) => Some(Arrangement::Place),
+        (0, SIZE_FLAGS) => Some(Arrangement::Size),
+        _ => None,
+    }
+}
+
+/// 並び `siblings` の中の `window` が、もう行き先 `slot` にいるか。
+///
+/// # 契約
+/// - 拒む: すぐ下に置く相手が並びに無いか `window` 自身なら `None`
+/// - 後: いれば真 @test(a_window_is_there_only_after_moving_changes_nothing)
+///
+/// 篩型で絞らない: 並びはどの長さでも (読むだけ)
+#[must_use]
+pub fn there<W: PartialEq>(siblings: &[W], window: &W, slot: &Slot<W>) -> Option<bool> {
+    Some(match slot {
+        Slot::Top => siblings.first() == Some(window),
+        Slot::Bottom => siblings.last() == Some(window),
+        Slot::Under(above) if above == window => return None,
+        Slot::Under(above) if !siblings.contains(above) => return None,
+        Slot::Under(above) => siblings.windows(2).any(|pair| matches!(pair, [first, second] if first == above && second == window)),
+    })
+}
+
+/// 並び `siblings` の中の `window` を行き先 `slot` へ動かす。
+///
+/// # 契約
+/// - 拒む: すぐ下に置く相手が並びに無ければ、`window` を並びの上に置く ([`there`] が先に拒む形)
+/// - 後: 他の兄弟の順はそのままで、`window` だけが行き先に移る @test(a_move_takes_only_the_window_to_its_slot)
+/// - 変える: siblings
+///
+/// 篩型で絞らない: 並びはどの長さでも (並べ替えるだけ)
+pub fn move_to<W: Copy + PartialEq>(siblings: &mut Vec<W>, window: W, slot: &Slot<W>) {
+    siblings.retain(|sibling| *sibling != window);
+    let index = match slot {
+        Slot::Top => 0,
+        Slot::Bottom => siblings.len(),
+        Slot::Under(above) => siblings.iter().position(|sibling| sibling == above).map_or(0, |index| index.saturating_add(1)),
+    };
+    siblings.insert(index, window);
+}
+
+/// 二つの長方形が重ならないか。
+///
+/// # 契約
+/// - 後: 片方が他方の左・上・右・下のどれかへ外れていれば真 @kani(user_child_covers)
+///
+/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
+#[must_use]
+pub const fn apart(one: Rect<i32>, other: Rect<i32>) -> bool {
+    one.right <= other.left || other.right <= one.left || one.bottom <= other.top || other.bottom <= one.top
+}
+
+/// 長方形 `over` が長方形 `under` の全てを含むか。
+///
+/// # 契約
+/// - 後: 四辺のどれも `under` が `over` の外へ出なければ真 @kani(user_child_covers)
+///
+/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
+#[must_use]
+pub const fn covers(over: Rect<i32>, under: Rect<i32>) -> bool {
+    over.left <= under.left && over.top <= under.top && over.right >= under.right && over.bottom >= under.bottom
+}

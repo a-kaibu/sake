@@ -193,6 +193,12 @@ impl<P> Dirty<P> {
         Dirty { parts: vec![part] }
     }
 
+    /// 書き換えた所の無い記録。
+    #[must_use]
+    pub const fn none() -> Self {
+        Dirty { parts: Vec::new() }
+    }
+
     /// 大きさ `bounds` の面の矩形 `part` を足す。
     ///
     /// # 契約

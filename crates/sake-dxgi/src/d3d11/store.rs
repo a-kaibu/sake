@@ -58,7 +58,7 @@ pub(crate) fn write(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, offset: u32, bytes: &[u
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id) -> Result<Contents, End>)]
-pub(super) fn contents(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<Contents, End> {
+pub(crate) fn contents(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<Contents, End> {
     let resource = ctx.dll().resource_of(id)?;
     let (base, len) = match &resource.memory {
         Memory::Host(contents) => return Ok(contents.clone()),

@@ -2,13 +2,13 @@
 //!
 //! 命令はすぐに終わるので、End の後の答えはいつも出来ている。
 
-use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, DataLength, Flags};
 use super::Kind as Child;
 use super::bind::{Slot, attach, hand};
 use super::create::{failed, words};
 use sake_d3d11_core::describe::Refused;
+use sake_d3d11_core::query::{Data, Progress, Query, size};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -18,74 +18,6 @@ use crate::dxgi::object::{Id, Kind, make, put, put_words};
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, S_FALSE};
 use sake::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use sake::win::ole32::com::S_OK;
-
-/// 問い合わせ。
-#[derive(Debug, Save)]
-pub(crate) struct Query {
-    /// 種類 (D3D11_QUERY)。
-    #[save(1)]
-    kind: u32,
-    /// その他の旗 (D3D11_QUERY_MISC_FLAG)。
-    #[save(2)]
-    misc: u32,
-    /// 進み方。
-    #[save(3)]
-    progress: Progress,
-}
-
-/// 問い合わせの進み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Progress {
-    /// End の前か、Begin と End の間。
-    #[save(1)]
-    Open,
-    /// End の後 (End の時の 100 ns の時計)。
-    #[save(2)]
-    Ended(#[save(1)] u64),
-}
-
-/// 種類 `kind` の答えのバイト数。
-///
-/// # 契約
-/// - 拒む: 無い種類は `None`
-/// - 後: D3D11_QUERY の 16 種の大きさ @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_query_sizes)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
-pub(super) const fn size(kind: u32) -> Option<u32> {
-    match kind {
-        0 | 5 | 7 | 9 | 11 | 13 | 15 => Some(4),
-        1 | 2 => Some(8),
-        3 | 6 | 8 | 10 | 12 | 14 => Some(16),
-        4 => Some(88),
-        _ => None,
-    }
-}
-
-impl Query {
-    /// 条件にも使える問い合わせ (ID3D11Predicate) か。
-    ///
-    /// # 契約
-    /// - 後: 隠れの条件と、流しのあふれの条件なら真 @test(sake::guests d3d11make::the_default_host_matches_windows)
-    pub(crate) const fn predicate(&self) -> bool {
-        matches!(self.kind, 5 | 7 | 9 | 11 | 13 | 15)
-    }
-
-    /// End の後の答え。描いた物が無いので、数はどれも 0。
-    ///
-    /// # 契約
-    /// - 拒む: 種類が無ければ `None`
-    /// - 後: 出来事は 1、時刻は End の時の QueryPerformanceCounter の値、途切れは QueryPerformanceFrequency の値と 0 (後ろの詰め物は書かない)、他は 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時計はどの値でも (写すだけ)
-    fn answer(&self, ended: u64) -> Option<Vec<u8>> {
-        Some(match self.kind {
-            0 => 1u32.to_le_bytes().to_vec(),
-            2 => ended.to_le_bytes().to_vec(),
-            3 => PERFORMANCE_FREQUENCY.to_le_bytes().into_iter().chain([0; 4]).collect(),
-            kind => vec![0; usize::try_from(size(kind)?).ok()?],
-        })
-    }
-}
 
 impl Dxgi {
     /// 面 `this` の問い合わせの番号と状態。
@@ -112,7 +44,7 @@ fn asked(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, [kind, misc
     if out == 0 {
         return Ok(Reply::Return(S_FALSE));
     }
-    let made = make(ctx, Kind::Child(Child::Query(Query { kind, misc, progress: Progress::Open })), vec![device], Vec::new())?;
+    let made = make(ctx, Kind::Child(Child::Query(Query::new(kind, misc))), vec![device], Vec::new())?;
     put(ctx, api, out, &made.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
@@ -176,12 +108,12 @@ pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, V
 fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (this, query): (ComObject, ComObject), progress: Progress) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
     let (id, found) = ctx.dll().query(api, query.0)?;
-    if !matches!(found.kind, 0 | 2 | 3) {
+    if found.counts() {
         let counting = &mut ctx.dll_mut().pipeline_mut(context)?.counting;
         if progress == Progress::Open { counting.insert(id) } else { counting.remove(&id) };
     }
     if let Kind::Child(Child::Query(query)) = &mut ctx.dll_mut().object_mut(id)?.kind {
-        query.progress = progress;
+        query.advance(progress);
     }
     Ok(Reply::Return(0))
 }
@@ -229,11 +161,10 @@ pub(super) fn get_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query, out, len, flag
     const API: &str = "ID3D11DeviceContext::GetData";
     ctx.dll().context(API, this.0)?;
     let (_, query) = ctx.dll().query(API, query.0)?;
-    if flags.0 > 1 || (len.0 != 0 && size(query.kind) != Some(len.0)) {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let Progress::Ended(ended) = query.progress else {
-        return Ok(Reply::Return(INVALID_CALL));
+    let bytes = match query.data(flags.0, len.0, PERFORMANCE_FREQUENCY) {
+        Data::Bad => return Ok(Reply::Return(E_INVALIDARG)),
+        Data::Unready => return Ok(Reply::Return(INVALID_CALL)),
+        Data::Ready(bytes) => bytes,
     };
     if out.get() == 0 {
         return Ok(Reply::Return(S_OK));
@@ -241,7 +172,6 @@ pub(super) fn get_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query, out, len, flag
     if len.0 == 0 {
         return Err(unsupported(API, D3d11Case::QueryData));
     }
-    let bytes = query.answer(ended).unwrap_or_default();
     put(ctx, API, out.get(), &bytes)?;
     Ok(Reply::Return(S_OK))
 }

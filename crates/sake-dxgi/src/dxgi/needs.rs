@@ -6,6 +6,8 @@ use kome::Resource;
 
 use sake::end::End;
 use sake::guest::{PageLen, Va};
+use sake::host::Shown;
+use sake_raster::shown::Shaded;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use crate::d3d11::cases::D3d11Case;
@@ -15,6 +17,8 @@ use sake::win::state;
 use sake_user32::desktop::desktop_rect;
 use sake::win::args::Hwnd;
 use sake_user32::{Rect, place};
+use kome::{ObjectId, SignalOp};
+use sake::win::handles::{Handle, Object};
 
 use super::Dxgi;
 
@@ -115,23 +119,20 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
     Some(if window.visible() { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
 }
 
-/// ウィンドウ `hwnd` の中を画素 `pixels` (青・緑・赤・0) にしてホストへ見せる (gdi32 の面の表)。
+/// ウィンドウ `hwnd` の中を裏の面 `face` にしてホストへ見せる (gdi32 の面の表)。画素は塗らない。
 ///
 /// # 契約
-/// - 前: `pixels` はウィンドウの中の画素の数だけある @caller
+/// - 前: `face` はウィンドウの中の画素の数だけある @caller
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: ウィンドウの面が `pixels` で、ホストへの出力に足した @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: ウィンドウの面が `face` で、ホストへの出力に足した @test(sake::guests d3d11swap::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を変えた後、ホストへの出力に足せずに止まる
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Vec<u8>) -> Result<(), End>)]
-pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Shaded) -> Result<(), End>)]
+pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, face: Shaded) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    desk.gdi.windows.draw_over(env, hwnd, |surface| {
-        *surface = pixels;
-        Ok(())
-    })
+    desk.gdi.windows.hang_over(env, hwnd, Shown::Shaded(Box::new(face)))
 }
 
 /// ウィンドウ `hwnd` の中を `size` (幅と高さ) にする (user32 の SetWindowPos の列)。
@@ -146,4 +147,58 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Ve
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Hwnd, [u32; _]) -> Result<Reply, End>)]
 pub(super) fn resize_window(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, hwnd: Hwnd, size: [u32; 2]) -> Result<Reply, End> {
     place::fit_client(&mut ctx.on::<User>(), api, hwnd, size)
+}
+
+/// ハンドル `handle` の指す物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Named {
+    /// イベントの合図。
+    Event(ObjectId),
+    /// イベントでない物。
+    Other,
+    /// 開いたハンドルでない。
+    Nothing,
+}
+
+/// ハンドル `handle` の指す物 (kernel32 のハンドルの表)。
+///
+/// # 契約
+/// - 後: イベントなら合図、他の物か、どの物でもないか @test(sake::guests dxginotify::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+pub(super) fn named(ctx: &Ctx<'_, '_, Dxgi>, handle: Handle) -> Named {
+    match ctx.core().handles.get(handle) {
+        Some(Object::Event(event)) => Named::Event(event.object),
+        Some(Object::Null | Object::Pipe(_) | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) => Named::Other,
+        None => Named::Nothing,
+    }
+}
+
+/// イベントの合図を立てる。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 合図が立つ @test(sake::guests dxginotify::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: どの合図でも (kome が確かめる)
+pub(super) fn raise(ctx: &mut Ctx<'_, '_, Dxgi>, event: ObjectId) -> Result<(), End> {
+    let (_, core, env) = ctx.parts();
+    env.kernel.signal(core.process, event, SignalOp::Set(1))?;
+    Ok(())
+}
+
+/// ウィンドウ `hwnd` の持ち主のスレッドへ、今の時刻とカーソルの位置で `message` (wParam・lParam は 0) を積む。
+///
+/// # 契約
+/// - 拒む: 列に積めなければ `End`
+/// - 後: ウィンドウがあれば持ち主の列に積んだ。無ければ何もしない @test(sake::guests dxginotify::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を作る途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (積むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, u32) -> Result<(), End>)]
+pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, message: u32) -> Result<(), End> {
+    let (_, desk, _, env) = ctx.layers();
+    sake_user32::msg::post_to_window(&mut desk.user, env, hwnd, (message, 0, 0))
 }

@@ -16,6 +16,7 @@ sake-gdi32.workspace = true
 sake-user32.workspace = true
 libm.workspace = true
 sake-num.workspace = true
+sake-ddraw-core.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 zerocopy.workspace = true

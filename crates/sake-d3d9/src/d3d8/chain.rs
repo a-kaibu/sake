@@ -7,7 +7,7 @@ use sake::win::args::Hwnd;
 use super::image::{Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;
-use super::settle::{Frame, PRESENT, Purpose, Verdict, settle};
+use super::settle::{Frame, PRESENT, Purpose, Verdict, replaced_format, settle};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
 use sake::guest::host_len;
@@ -22,6 +22,8 @@ use sake::win::state;
 pub(super) const DEVICELOST: u32 = 0x8876_0868;
 /// 語の並びでの、裏の面の数の位置。
 const COUNT: u32 = 3;
+/// 頼みの語の中の裏の面の形式の位置。
+const FORMAT: u32 = 2;
 
 /// 裏の面の並び。
 #[derive(Clone, Debug, Default, Save)]
@@ -118,10 +120,15 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
         return Err(unsupported(api, D3d8Case::PresentFlip));
     }
     let window = if over == 0 { chain.window } else { over };
+    let mut full = false;
+    for covering in ctx.dll_mut().full.values_mut().filter(|covering| covering.window == chain.window) {
+        covering.presented = true;
+        full = true;
+    }
     if super::needs::shown(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))? {
         let back = *chain.backs.first().ok_or(state("裏の面の無い並び"))?;
         let shape = ctx.dll().image(api, back)?.shape;
-        if super::needs::client_area(ctx, window) != Some((shape.width, shape.height)) {
+        if !full && super::needs::client_area(ctx, window) != Some((shape.width, shape.height)) {
             return Err(unsupported(api, D3d8Case::PresentStretch));
         }
         let mut pixels = load(ctx, api, Spot::Object(back))?;
@@ -130,7 +137,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
         }
         super::needs::show(ctx, window, pixels)?;
     }
-    ctx.set_last_error(WinError::INVALID_PARAMETER)?;
+    ctx.set_last_error(if full { WinError::SUCCESS } else { WinError::INVALID_PARAMETER })?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -223,7 +230,7 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, p
     let words: [u32; PRESENT] = get_words(ctx, API, present.get())?;
     let frame = match settle(words, Purpose::Chain).map_err(|case| unsupported(API, case))? {
         Verdict::Accepted(frame) => frame,
-        Verdict::Refused => return refuse(ctx, API, None, present.get(), out.get()),
+        Verdict::Refused | Verdict::Unmoded => return refuse(ctx, API, None, present.get(), out.get()),
         Verdict::Corrected(count) => return refuse(ctx, API, Some(count), present.get(), out.get()),
     };
     let (chain, _) = build(ctx, API, this.0, focus, frame)?;
@@ -245,6 +252,23 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, p
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn put_count(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, count: u32) -> Result<(), End> {
     put_words(ctx, api, present.wrapping_add(COUNT.wrapping_mul(4)), &[count])
+}
+
+/// 置き換える形式 ([`replaced_format`](super::settle::replaced_format)) があれば、拒む前に頼みの語へ書き戻す。
+///
+/// # 契約
+/// - 拒む: 書けなければ `api` の `End`
+/// - 後: 受ける頼みと画面の設定が無い頼みで、形式を書き戻す @test(sake::guests d3d8full::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, _, Verdict) -> Result<(), End>)]
+pub(super) fn put_format(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, words: [u32; PRESENT], verdict: Verdict) -> Result<(), End> {
+    match (replaced_format(words), verdict) {
+        (Some(format), Verdict::Accepted(_) | Verdict::Unmoded) => put_words(ctx, api, present.wrapping_add(FORMAT.wrapping_mul(4)), &[format]),
+        _ => Ok(()),
+    }
 }
 
 /// 裏の面の数 `count` を (あれば) 書き戻し、NULL を `out` へ書いて拒む。
