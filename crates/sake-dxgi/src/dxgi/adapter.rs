@@ -9,6 +9,7 @@ use super::object::{Id, Kind, make, put};
 use super::{Dxgi, INVALID_CALL, NOT_FOUND};
 use sake::end::End;
 use sake::win::Reply;
+use sake::win::adapters::DisplayAdapter;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::memstatus::PHYSICAL_LIMIT;
 use sake::win::ole32::com::S_OK;
@@ -26,16 +27,16 @@ struct Adapter {
     device: u32,
     /// DXGI_ADAPTER_DESC1 の旗 (DXGI_ADAPTER_FLAG_SOFTWARE は 2)。
     flags: u32,
-    /// LUID の下の語 (上の語は 0)。
-    luid: u32,
+    /// どのアダプタか (LUID を決める)。
+    which: DisplayAdapter,
     /// 画面の出力があるか。
     output: bool,
 }
 
 /// 機械のアダプタ (列挙の順)。
 static ADAPTERS: [Adapter; 2] = [
-    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 0, luid: 0xA100, output: true },
-    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 2, luid: 0xA200, output: false },
+    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 0, which: DisplayAdapter::Screen, output: true },
+    Adapter { description: "Microsoft Basic Render Driver", vendor: 0x1414, device: 0x8C, flags: 2, which: DisplayAdapter::Software, output: false },
 ];
 
 /// ソフトウェアの描画器 (D3D_DRIVER_TYPE_WARP) のアダプタの番号。
@@ -81,9 +82,10 @@ fn wide(text: &str, units: usize) -> Vec<u8> {
 fn description(index: usize) -> Option<Vec<u8>> {
     let adapter = ADAPTERS.get(index)?;
     let mut bytes = wide(adapter.description, DESCRIPTION);
-    for word in [adapter.vendor, adapter.device, 0, 0, 0, 0, SHARED, adapter.luid, 0] {
+    for word in [adapter.vendor, adapter.device, 0, 0, 0, 0, SHARED] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
+    bytes.extend_from_slice(&adapter.which.luid().bytes());
     Some(bytes)
 }
 
