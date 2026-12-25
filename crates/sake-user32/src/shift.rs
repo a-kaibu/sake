@@ -86,7 +86,7 @@ fn copy_within(canvas: &mut [u8], width: u32, copy: &Region, (dx, dy): (i64, i64
     let stride = i64::from(width).saturating_mul(4);
     let offset = |x: i64, y: i64| usize::try_from(y.saturating_mul(stride).saturating_add(x.saturating_mul(4))).ok();
     for area in copy.areas() {
-        let length = usize::try_from(area.right.saturating_sub(area.left).saturating_mul(4)).unwrap_or(0);
+        let Ok(length) = usize::try_from(area.right.saturating_sub(area.left).saturating_mul(4)) else { continue };
         for y in area.top..area.bottom {
             let from = offset(area.left.saturating_sub(dx), y.saturating_sub(dy)).and_then(|start| before.get(start..start.checked_add(length)?));
             let to = offset(area.left, y).and_then(|start| canvas.get_mut(start..start.checked_add(length)?));
@@ -97,23 +97,32 @@ fn copy_within(canvas: &mut [u8], width: u32, copy: &Region, (dx, dy): (i64, i64
     }
 }
 
-/// ゲストの RECT (NULL は `None`)。
+/// 呼んだスレッドのウィンドウ `hwnd` と、部分と切り抜きの RECT (NULL は `None`)。
 ///
 /// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読めなければ内の答えが access violation の番地 @test(sake::guests scrollwin::the_default_host_matches_windows)
+/// - 拒む: 別のスレッドのウィンドウ、kome の失敗なら `End`
+/// - 後: 内の答えは、二つの長方形か、無いウィンドウの答え (ERROR_INVALID_WINDOW_HANDLE で 0) か、読めない RECT の access violation @test(sake::guests scrollwin::the_default_host_matches_windows)
 /// - 変える: ctx
-fn rect_at(ctx: &mut Ctx<'_, '_, User>, at: Va) -> Result<Result<Option<Area>, Reply>, End> {
-    if at.get() == 0 {
-        return Ok(Ok(None));
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn arguments(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, rects: [Va; 2]) -> Result<Result<[Option<Area>; 2], Reply>, End> {
+    if ctx.dll().window(hwnd.0).is_none() {
+        return Ok(Err(imewnd::missing(ctx, hwnd.0, 0)?));
     }
+    own(ctx, api, hwnd.0)?;
     let eip = ctx.at().eip;
-    let mut bytes = [0u8; 16];
-    if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), at, &mut bytes).or_fault()? {
-        return Ok(Err(Reply::Raise(access_violation(eip, fault))));
+    let mut found = [None; 2];
+    for (slot, at) in found.iter_mut().zip(rects) {
+        if at.get() == 0 {
+            continue;
+        }
+        let mut bytes = [0u8; 16];
+        if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), at, &mut bytes).or_fault()? {
+            return Ok(Err(Reply::Raise(access_violation(eip, fault))));
+        }
+        let rect = Rect::from_bytes(bytes);
+        *slot = Some(Area { left: rect.left.into(), top: rect.top.into(), right: rect.right.into(), bottom: rect.bottom.into() });
     }
-    let rect = Rect::from_bytes(bytes);
-    Ok(Ok(Some(Area { left: rect.left.into(), top: rect.top.into(), right: rect.right.into(), bottom: rect.bottom.into() })))
+    Ok(Ok(found))
 }
 
 /// # 契約
@@ -126,16 +135,8 @@ fn rect_at(ctx: &mut Ctx<'_, '_, User>, at: Va) -> Result<Result<Option<Area>, R
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Va, Va)) -> Result<Reply, End>)]
 fn scroll_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, part, clip): (Hwnd, Coord, Coord, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScrollWindow";
-    if ctx.dll().window(hwnd.0).is_none() {
-        return imewnd::missing(ctx, hwnd.0, 0);
-    }
-    own(ctx, API, hwnd.0)?;
-    let part = match rect_at(ctx, part)? {
-        Ok(part) => part,
-        Err(reply) => return Ok(reply),
-    };
-    let clip = match rect_at(ctx, clip)? {
-        Ok(clip) => clip,
+    let [part, clip] = match arguments(ctx, API, hwnd, [part, clip])? {
+        Ok(rects) => rects,
         Err(reply) => return Ok(reply),
     };
     let done = move_pixels(ctx, API, hwnd, (i64::from(x.0), i64::from(y.0)), part, clip)?;
@@ -153,24 +154,16 @@ fn scroll_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, part, clip): (Hwnd, C
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Va, Va, Hrgn, Va, Flags)) -> Result<Reply, End>)]
 fn scroll_window_ex(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, part, clip, region, out, flags): (Hwnd, Coord, Coord, Va, Va, Hrgn, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "ScrollWindowEx";
-    if ctx.dll().window(hwnd.0).is_none() {
-        return imewnd::missing(ctx, hwnd.0, 0);
-    }
-    own(ctx, API, hwnd.0)?;
+    let [part, clip] = match arguments(ctx, API, hwnd, [part, clip])? {
+        Ok(rects) => rects,
+        Err(reply) => return Ok(reply),
+    };
     if flags.0 & !(SW_SCROLLCHILDREN | SW_INVALIDATE | SW_ERASE) != 0 {
         return Err(unsupported(API, User32Case::ScrollWindowFlags));
     }
     if region.0 != 0 && !needs::is_region(ctx, region.0) {
         return Err(unsupported(API, User32Case::ScrollWindowRegion));
     }
-    let part = match rect_at(ctx, part)? {
-        Ok(part) => part,
-        Err(reply) => return Ok(reply),
-    };
-    let clip = match rect_at(ctx, clip)? {
-        Ok(clip) => clip,
-        Err(reply) => return Ok(reply),
-    };
     let done = move_pixels(ctx, API, hwnd, (i64::from(x.0), i64::from(y.0)), part, clip)?;
     if flags.0 & SW_INVALIDATE != 0 {
         change(ctx, hwnd, done.changed.areas(), Change::Add { erase: flags.0 & SW_ERASE != 0 })?;

@@ -21,8 +21,8 @@ proptest! {
         let dirty = Region::rect(dirty.intersect(CLIENT));
         let got = scrolled(CLIENT, part, clip, (dx, dy), &dirty);
         let inside = |area: Option<Area>, x: i64, y: i64| CLIENT.contains(x, y) && area.is_none_or(|area| area.contains(x, y));
-        for y in -2..22 {
-            for x in -2..26 {
+        for y in -2i64..22 {
+            for x in -2i64..26 {
                 let (from_x, from_y) = (x.saturating_sub(dx), y.saturating_sub(dy));
                 let source = inside(part, x, y) && inside(clip, x, y);
                 if got.copy.contains(x, y) {
