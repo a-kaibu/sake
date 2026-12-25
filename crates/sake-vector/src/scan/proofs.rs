@@ -65,7 +65,7 @@ fn d2d_rows_count_samples() {
         assert!(i64::from(count) == 7 + 5 * held);
     }
     let value: u32 = kani::any();
-    assert!(low(i64::from(value)) == value);
+    assert!(sake_raster::division::low32(i64::from(value)) == value);
 }
 
 /// 画素の境目の長方形と画素の真ん中を囲む長方形: 触れうる範囲は長方形の画素で、中の画素は全て覆い、範囲の外は 0。

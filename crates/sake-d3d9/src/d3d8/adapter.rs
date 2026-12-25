@@ -3,7 +3,7 @@
 //! 表は guest/d3d8caps.golden と guest/d3d8init.golden から build/d3d8.rs が作る。表に無い問いは測っていないので `None`。
 
 use sake::guest::host_len;
-use sake_ddraw::d3d::{Answer, Identifier};
+use sake_d3d9_core::common::{Answer, Identifier};
 
 /// D3DCAPS8 の語の数。
 const CAPS: usize = 53;

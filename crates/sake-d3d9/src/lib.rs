@@ -5,5 +5,6 @@ extern crate flux_core;
 
 pub mod d3d8;
 pub mod d3d9;
+mod sized;
 #[cfg(test)]
 mod vtables;

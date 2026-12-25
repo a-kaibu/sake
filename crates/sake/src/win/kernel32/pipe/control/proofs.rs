@@ -14,7 +14,7 @@ fn named_pipe_modes() {
         None => assert!(value > 3),
     }
     let (server, message, local): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let family = Family { number: kani::any(), message, local, inward: kani::any(), outward: kani::any(), most: kani::any() };
+    let family = Family { number: kani::any(), message, local, inward: kani::any(), outward: kani::any(), most: kani::any(), patience: kani::any() };
     let bits = kind(if server { Side::Server } else { Side::Client }, family);
     assert_eq!((bits & 1 != 0, bits & 4 != 0, bits & 8 != 0, bits & !13), (server, message, local, 0));
 }

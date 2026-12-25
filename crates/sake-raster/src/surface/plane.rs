@@ -385,4 +385,29 @@ impl Plane {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
         pixels::write_le(bytes, at, usize::try_from(self.format.bytes()).ok()?, raw)
     }
+
+    /// 行 `y` の始まりから `x` 画素だけ進んだ番地。行の右の端を越えると、余白と次の行へ続く。
+    fn run_on(self, [x, y]: [u32; 2]) -> Option<usize> {
+        let at = y.checked_mul(self.pitch)?.checked_add(x.checked_mul(self.format.bytes())?)?;
+        usize::try_from(at).ok()
+    }
+
+    /// 行の右の端を越えて続く番地の画素。
+    ///
+    /// # 契約
+    /// - 拒む: バイト列の外なら `None` @test(pixels_beyond_the_right_edge_are_the_next_row)
+    /// - 後: 行の右の端を越えた分は、余白と次の行の始めの画素 @test(pixels_beyond_the_right_edge_are_the_next_row)
+    #[must_use]
+    pub fn beyond_right(self, bytes: &[u8], at: [u32; 2]) -> Option<u32> {
+        pixels::read_le(bytes, self.run_on(at)?, usize::try_from(self.format.bytes()).ok()?)
+    }
+
+    /// 行の右の端を越えて続く番地へ画素を書く。
+    ///
+    /// # 契約
+    /// - 拒む: バイト列の外なら `None` (何も書かない) @test(pixels_beyond_the_right_edge_are_the_next_row)
+    /// - 後: [`Plane::beyond_right`] が読む所へ書く @test(pixels_beyond_the_right_edge_are_the_next_row)
+    pub fn put_beyond_right(self, bytes: &mut [u8], at: [u32; 2], raw: u32) -> Option<()> {
+        pixels::write_le(bytes, self.run_on(at)?, usize::try_from(self.format.bytes()).ok()?, raw)
+    }
 }

@@ -1,5 +1,6 @@
 //! poll(2) と ppoll(2)。記述子のどれかが使えるまで待つ。
 
+use kome::Instant;
 use sake_mem::guest::{host_len, le_bytes};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::Ready;
@@ -13,7 +14,7 @@ use crate::disk::{DESCRIPTORS, Port};
 use crate::end::{Case, End};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
-use crate::mman::Failure;
+use crate::mman::{Failure, Waits};
 
 /// pollfd のバイト数。
 const RECORD: u64 = 8;
@@ -39,6 +40,17 @@ const MILLISECOND: u64 = 1_000_000;
 const SECOND: u64 = 1_000_000_000;
 /// timespec のバイト数 (秒とナノ秒が 64 ビットずつ)。
 const TIMESPEC: usize = 16;
+
+/// 待ち方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wait {
+    /// 待たない。
+    Not,
+    /// この時刻まで。
+    Until(Instant),
+    /// 限りなし。
+    Forever,
+}
 
 /// 見る記述子の一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,8 +126,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn poll(&mut self, at: u64, count: u32, timeout: u32) -> Result<u64, Failure> {
-        let limit = u64::try_from(timeout.cast_signed()).ok().map(|millis| Span::from_nanos(millis.saturating_mul(MILLISECOND)));
-        self.watch(at, count, limit)
+        let limit = u64::try_from(timeout.cast_signed()).ok().map(|millis| millis.saturating_mul(MILLISECOND));
+        let wait = self.patience(limit);
+        self.watch(at, count, wait)
     }
 
     /// ppoll(2)。`timeout` は待つ時間の番地 (0 なら限りなし)、`mask` は待つ間に止めるシグナルの番地 (0 なら替えない)。
@@ -137,18 +150,26 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         self.given(mask, 8)?;
-        let started = self.host.now();
         // 数え切れない時間 (584 年) は、限りなしと同じ。
-        let limit = limit.map(|(seconds, nanos)| seconds.checked_mul(SECOND).and_then(|whole| whole.checked_add(nanos)));
-        let answer = self.watch(at, count, limit.flatten().map(Span::from_nanos));
-        if let Some(Some(limit)) = limit && limit != 0 && matches!(answer, Ok(_) | Err(Failure::Errno(_))) {
-            let left = limit.saturating_sub(self.host.now().nanos().saturating_sub(started.nanos()));
+        let limit = limit.and_then(|(seconds, nanos)| seconds.checked_mul(SECOND).and_then(|whole| whole.checked_add(nanos)));
+        let wait = self.patience(limit);
+        let answer = self.watch(at, count, wait);
+        if let Wait::Until(until) = wait && matches!(answer, Ok(_) | Err(Failure::Errno(_))) {
+            let left = until.nanos().saturating_sub(self.host.now().nanos());
             self.memory.copy_out(timeout, &le_bytes(&[left / SECOND, left % SECOND]))?;
         }
         answer
     }
 
-    /// `at` の `count` 個の pollfd のどれかに何かが起きるか、`limit` (無ければ限りなし) が過ぎるまで待つ。
+    /// `limit` ナノ秒 (無ければ限りなし) の待ち方。
+    fn patience(&mut self, limit: Option<u64>) -> Wait {
+        if limit == Some(0) {
+            return Wait::Not;
+        }
+        self.deadline(limit).map_or(Wait::Forever, Wait::Until)
+    }
+
+    /// `at` の `count` 個の pollfd のどれかに何かが起きるか、`wait` の時が過ぎるまで待つ。
     ///
     /// # 契約
     /// - 拒む: 数が上限を超えれば EINVAL、触れられない番地なら EFAULT、ホストが読めなければ `End::Host`。起きるはずの無いことを限りなく待つか、届いたバイトを読まずに入力の終わりを待てば扱わない使い方
@@ -157,8 +178,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u64, u32, Option<Span>) -> Result<u64, Failure>)]
-    fn watch(&mut self, at: u64, count: u32, limit: Option<Span>) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u64, u32, Wait) -> Result<u64, Failure>)]
+    fn watch(&mut self, at: u64, count: u32, wait: Wait) -> Result<u64, Failure> {
         if count > DESCRIPTORS {
             return Err(Errno::Invalid.into());
         }
@@ -170,7 +191,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         for &[d0, d1, d2, d3, e0, e1, _, _] in table.as_chunks::<8>().0 {
             watched.push(Watched { seen: self.seen(i32::from_le_bytes([d0, d1, d2, d3]))?, events: u16::from_le_bytes([e0, e1]) });
         }
-        let arrival = self.wait_for(&watched, limit)?;
+        let arrival = self.wait_for(&watched, wait)?;
         let mut happened = 0u64;
         let mut field = at.wrapping_add(RETURNED);
         for each in watched {
@@ -204,19 +225,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         })
     }
 
-    /// `watched` のどれかに何かが起きるか、`limit` (無ければ限りなし) が過ぎるまで待つ。
+    /// `watched` のどれかに何かが起きるか、`wait` の時が過ぎるまで待つ。他のプロセスがあるなら、今の様子だけを調べて、どちらでもなければ待つ。
     ///
     /// # 契約
-    /// - 拒む: ホストが読めなければ `End::Host`、いつまでも起きないことを待てば扱わない使い方
-    /// - 後: 待ち終えたときの標準入力の様子 (見ていなければ `Nothing`) @test(polling_waits_for_the_input)
+    /// - 拒む: ホストが読めなければ `End::Host`、届いたバイトを読まずに入力の終わりを待てば扱わない使い方。他のプロセスか、限りない記述子を待つなら待つ
+    /// - 後: 待ち終えたときの標準入力の様子 (見ていなければ `Nothing`) @test(polling_waits_for_the_input) @test(processes_behave_like_linux)
     /// - 変える: self.host, self.input
     /// - 失敗: 変えうる self.host, self.input — 待った後で断る
     ///
-    /// 篩型で絞らない: 時間はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, &[Watched], Option<Span>) -> Result<Arrival, Failure>)]
-    fn wait_for(&mut self, watched: &[Watched], limit: Option<Span>) -> Result<Arrival, Failure> {
-        let ready = watched.iter().any(|each| each.seen.returned(each.events, Arrival::Nothing) != 0);
-        let limit = if ready { Some(NOW) } else { limit };
+    /// 篩型で絞らない: 時刻はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, &[Watched], Wait) -> Result<Arrival, Failure>)]
+    fn wait_for(&mut self, watched: &[Watched], wait: Wait) -> Result<Arrival, Failure> {
         let mut watches = false;
         let mut wanted = false;
         for each in watched {
@@ -225,17 +244,36 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 wanted |= each.events & READABLE != 0;
             }
         }
-        if !watches {
-            let Some(limit) = limit else { return Err(Failure::Unsupported(Case::EndlessPoll)) };
-            if limit != NOW {
-                // 時計の終わりを越える時刻は来ない。
-                let Some(until) = self.host.now().checked_add(limit) else { return Err(Failure::Unsupported(Case::EndlessPoll)) };
-                self.host.sleep_until(until);
-            }
-            return Ok(Arrival::Nothing);
+        let ready = watched.iter().any(|each| each.seen.returned(each.events, Arrival::Nothing) != 0);
+        let (limit, until) = match wait {
+            Wait::Not => (Some(NOW), None),
+            Wait::Until(_) | Wait::Forever if ready => (Some(NOW), None),
+            Wait::Until(until) => (Some(Span::from_nanos(until.nanos().saturating_sub(self.host.now().nanos()))), Some(until)),
+            Wait::Forever => (None, None),
+        };
+        let forever = Waits { case: Case::EndlessPoll, done: 0, until: None, input: false };
+        // 他のプロセスがあれば、ホストでは待たない。
+        let patient = self.others && limit != Some(NOW);
+        let arrival = if watches {
+            self.input.wait(if patient { Some(NOW) } else { limit }).map_err(|error| Failure::End(End::Host(error)))?
+        } else {
+            Arrival::Nothing
+        };
+        if arrival == Arrival::Bytes && limit != Some(NOW) && !wanted {
+            return Err(Failure::Unsupported(Case::EndlessPoll));
         }
-        let arrival = self.input.wait(limit).map_err(|error| Failure::End(End::Host(error)))?;
-        let unread = arrival == Arrival::Bytes && limit != Some(NOW) && !wanted;
-        if unread { Err(Failure::Unsupported(Case::EndlessPoll)) } else { Ok(arrival) }
+        let happened = watched.iter().any(|each| each.seen.returned(each.events, arrival) != 0);
+        if patient {
+            let over = until.is_some_and(|until| self.host.now() >= until);
+            return if happened || over { Ok(arrival) } else { Err(Failure::Waits(Waits { until, input: watches, ..forever })) };
+        }
+        if !watches && !happened {
+            match until {
+                Some(until) => self.host.sleep_until(until),
+                None if limit != Some(NOW) => return Err(Failure::Waits(forever)),
+                None => {}
+            }
+        }
+        Ok(arrival)
     }
 }

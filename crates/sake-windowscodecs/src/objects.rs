@@ -650,11 +650,11 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let source = ctx.dll().objects.kind_ref(this.0).and_then(foreign::held);
+    let held = ctx.dll().objects.kind_ref(this.0).and_then(foreign::held);
     let left = drop_reference(ctx, "IWICUnknown::Release", this.0)?;
-    match source {
-        // 消えた物がゲストの作った源を持っていれば、その Release を呼んでから数を返す。
-        Some(source) if left == 0 => series::methods(ctx, vec![Method::release(source)], left),
+    match held {
+        // 消えた物がゲストの作った源を持っていれば、持つ数だけ Release を呼んでから数を返す。
+        Some((source, count)) if left == 0 => series::methods(ctx, core::iter::repeat_with(|| Method::release(source)).take(count).collect(), left),
         Some(_) | None => Ok(Reply::Return(left)),
     }
 }

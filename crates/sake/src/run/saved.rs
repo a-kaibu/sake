@@ -6,7 +6,8 @@
 
 use kome::{Instant, InstanceId, Kernel};
 use sake_font::sysface::MachineFonts;
-use sake_save::{Save, read, read_with, write};
+use sake_save::shape::{Shape, Shapes};
+use sake_save::{Nested, Save, read, write};
 use sha2::{Digest, Sha256};
 
 use super::flight::InFlight;
@@ -20,7 +21,7 @@ use crate::win::leaf::Leaves;
 
 /// 実行の全体。中の並びは、読むのに要る物 (前の物を読んでから用意する表) が違うので、別々の保存にする。
 #[derive(Save)]
-struct Whole {
+struct Whole<L> {
     /// 保存した実行の識別と時刻。
     #[save(1)]
     instance: InstanceId,
@@ -40,13 +41,19 @@ struct Whole {
     memory: SavedBackings,
     /// 互換層の状態 ([`Windows`])。
     #[save(7)]
-    windows: Vec<u8>,
+    windows: Nested<Windows>,
     /// 葉の DLL の状態。
     #[save(8)]
-    leaves: Vec<u8>,
+    leaves: Nested<L>,
     /// 実行統括の状態 ([`State`])。
     #[save(9)]
-    state: Vec<u8>,
+    state: Nested<State>,
+}
+
+/// 葉の DLL の状態が `L` の実行の、保存の形。
+#[must_use]
+pub fn saved_shape<L: Save>(shapes: &Shapes) -> Shape {
+    Whole::<L>::shape(shapes)
 }
 
 /// 保存できない理由。
@@ -119,9 +126,9 @@ impl<H: Host, X: Executor, L: Leaves + Save> Runtime<H, X, L> {
             files: win.held_files().collect(),
             kernel,
             memory,
-            windows: write(win),
-            leaves: write(&self.leaves),
-            state: write(&self.state),
+            windows: Nested::new(win),
+            leaves: Nested::new(&self.leaves),
+            state: Nested::new(&self.state),
         }))
     }
 }
@@ -135,7 +142,7 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
     /// - 失敗: 開き直したファイルを全て閉じる @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 順序: ファイルを開いてから、その識別を引いて状態を読む
     pub(crate) fn open(mut host: H, mut executor: X, saved: &[u8], fonts: &[MachineFont<'_>], delivery: Delivery) -> Result<(Runtime<H, X, L>, Windows), (Unopened, H)> {
-        let whole: Whole = match read(saved) {
+        let whole: Whole<L> = match read(saved) {
             Ok(whole) => whole,
             Err(error) => return Err((error.into(), host)),
         };
@@ -201,7 +208,7 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
 }
 
 /// 渡された機械のフォント `fonts` のうち、保存 `whole` が使うもの。
-fn supplied(whole: &Whole, fonts: &[MachineFont<'_>]) -> Result<MachineFonts, Unopened> {
+fn supplied<L>(whole: &Whole<L>, fonts: &[MachineFont<'_>]) -> Result<MachineFonts, Unopened> {
     let files = crate::win::gui::machine_fonts(fonts).map_err(Unopened::Fonts)?;
     for (name, wanted) in &whole.fonts {
         if !files.iter().any(|file| file.machine.as_ref() == Some(name) && digest(&file.bytes) == *wanted) {
@@ -222,13 +229,13 @@ fn reopen<H: Host>(host: &mut H, held: &[Held], files: &mut Reopened) -> Result<
 }
 
 /// 保存 `whole` の、ホストに触らずに読める全て。
-fn parts<L: Leaves + Save + Default>(whole: Whole, instance: InstanceId, fonts: &MachineFonts, files: &Reopened) -> Result<Parts<L>, Unopened> {
+fn parts<L: Leaves + Save + Default>(whole: Whole<L>, instance: InstanceId, fonts: &MachineFonts, files: &Reopened) -> Result<Parts<L>, Unopened> {
     let shelf = L::default().shelf();
     let tables: [&dyn core::any::Any; 3] = [&shelf, fonts, files];
     let (kernel, keeper) = Kernel::load(&whole.kernel, instance).map_err(Unopened::Kernel)?;
-    let win = read_with(&whole.windows, &tables)?;
-    let leaves = read_with(&whole.leaves, &tables)?;
-    let state: State = read_with(&whole.state, &tables)?;
+    let win = whole.windows.read_with(&tables)?;
+    let leaves = whole.leaves.read_with(&tables)?;
+    let state = whole.state.read_with(&tables)?;
     let paired = kernel.unanswered_ios().count() == state.in_flight.len() && kernel.unanswered_ios().all(|io| state.in_flight.get(&io).is_some_and(|entry| InFlight::rest(entry).is_some()));
     if !paired {
         return Err(Unopened::Transfers);

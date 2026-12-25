@@ -714,6 +714,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - TransactNamedPipe は、置ける量を超えて書き、PIPE_NOWAIT の端でも返事を待つ。返事に読み残しがあれば ERROR_MORE_DATA。
 - DisconnectNamedPipe は読まれていないものを捨て、クライアントの端は ERROR_PIPE_NOT_CONNECTED になる。サーバーの端を閉じただけなら、
   書いたものは読めて、その後は ERROR_BROKEN_PIPE。
+- WaitNamedPipe は、相手を待つパイプが一つできると同じ名前を待つ全てのスレッドを起こす (空きは取らない)。サーバーの端が全て閉じると、
+  クライアントの端が残っていても ERROR_FILE_NOT_FOUND で起こす (guest/npopen.golden)。
+- GetFileAttributes はパイプの名前を一度開いて閉じるので、相手を待つパイプを一つ使ってしまう。
+- CallNamedPipe は、開けなければ WaitNamedPipe を一度待って開き直し、それでも開けなければ開く方の最後のエラー (空きが無ければ
+  ERROR_PIPE_BUSY) で、時間切れは返さない (guest/npcall.golden)。
 
 ## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
 

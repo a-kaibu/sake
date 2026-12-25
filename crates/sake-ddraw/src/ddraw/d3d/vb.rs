@@ -1,5 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
+use sake_raster::fixed3d::fvf_stride;
 use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ValueType};
@@ -7,9 +8,11 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, write_out};
 use super::super::refs::{draw_version, new_object, owned};
 use super::super::Kind;
-use super::render::{parse_vertices, remap_by_indices, render};
+use super::figures::{Figures, Reading, Topology};
+use sake_raster::soft3d::clip::Screen;
+use super::render::{Drawing, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
-use super::{d3d7_owner, device7, fvf_stride, vertex_buffer};
+use super::{d3d7_owner, device7, vertex_buffer};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -111,7 +114,7 @@ struct ProcessedVertex {
 ///
 /// 実機 (RGB エミュレーション) は `op` の TRANSFORM・CLIP・EXTENTS の有無や、範囲の外れ・
 /// 行き先の FVF の不一致でエラーにせず DD_OK を返す (guest/d3d7pv.golden)。測った形では
-/// 画面の座標に 2^-20 の subpixel の重りが乗る。
+/// 画面の座標に 10^-6 が乗る ([`Screen::placed`])。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Index, DataLength, ComObject, Index, ComObject, Flags)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn process_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, src, src_idx, device, flags): (ComObject, Flags, Index, DataLength, ComObject, Index, ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVertices";
@@ -171,7 +174,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let transformed = xyz_transform(ctx, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
     let dev = device7(ctx.dll(), api, device)?;
     let viewport = dev.viewport;
-    let screen = super::clip::Screen::of(&viewport);
+    let screen = Screen::of(&viewport);
     let minz = f32::from_bits(viewport.get(4).copied().unwrap_or(0));
     let maxz = f32::from_bits(viewport.get(5).copied().unwrap_or(0x3f80_0000));
     let mut processed = Vec::new();
@@ -180,10 +183,8 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
             continue;
         }
         let rhw = 1.0 / vertex.w;
-        let ndc_x = vertex.x / vertex.w;
-        let ndc_y = vertex.y / vertex.w;
-        let ndc_z = vertex.z / vertex.w;
-        let (x, y) = screen.place(ndc_x, ndc_y);
+        let [x, y] = screen.placed([vertex.x, vertex.y], rhw);
+        let ndc_z = vertex.z * rhw;
         processed.push(ProcessedVertex {
             x,
             y,
@@ -284,10 +285,6 @@ enum VbTake {
 /// 頂点バッファで描く。DrawPrimitiveVB と DrawIndexedPrimitiveVB に共通。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, u32, VbTake) -> Result<Reply, End>)]
 fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, primtype: u32, flags: u32, take: VbTake) -> Result<Reply, End> {
-    const D3DPT_LINELIST: u32 = 2;
-    const D3DPT_LINESTRIP: u32 = 3;
-    const D3DPT_TRIANGLELIST: u32 = 4;
-    const D3DPT_TRIANGLESTRIP: u32 = 5;
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
     let _ = device7(ctx.dll(), api, this)?;
@@ -296,34 +293,31 @@ fn draw_vb(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, 
     }
     let buffer = vertex_buffer(ctx.dll(), api, vb)?;
     let (fvf, numverts, memory) = (buffer.fvf, buffer.numverts, buffer.memory);
-    if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
-        return Ok(Reply::Return(E_FAIL));
-    }
-    let (VbTake::Run { count: items, .. } | VbTake::Indexed { count: items, .. }) = take;
-    if items == 0 {
+    let placed = fvf == D3DFVF_TLVERTEX;
+    let (start, count, indices) = match take {
+        VbTake::Run { start, count } => (start, count, None),
+        VbTake::Indexed { indices, count } => (0, numverts, Some((indices, count))),
+    };
+    let Some(Reading { topology, count, used, indices }) = Reading::of(primtype, count, indices) else {
+        // 実機は、列挙の外の種類と、画面の座標の頂点を索引で指す点だけを断る (d3d7vb.golden の drawvb-badtype、d3d7place.golden の placed 01 02 01)。
+        return Ok(Reply::Return(if placed || Topology::of(primtype).is_none() { E_FAIL } else { DD_OK }));
+    };
+    if indices.map_or(count, |(_, picks)| picks) == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    if fvf != D3DFVF_TLVERTEX && fvf & 0x0e != 0x02 {
+    if !placed && fvf & 0x0e != 0x02 {
         return Err(unsupported(api, DdrawCase::DrawVertexBufferOtherFvf));
     }
-    // (最初の頂点の番地, 読む頂点の数, 索引)。
-    let (first, vertices, indices) = match take {
-        VbTake::Run { start, count } => {
-            let drawing = count.min(numverts.saturating_sub(start));
-            if drawing == 0 {
-                return Ok(Reply::Return(DD_OK));
-            }
-            let stride = if fvf == D3DFVF_TLVERTEX { 32 } else { fvf_stride(fvf) };
-            (memory.checked_add(start.checked_mul(stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?, drawing, None)
-        }
-        VbTake::Indexed { indices, count } => (memory, numverts, Some((indices, count))),
-    };
-    if fvf != D3DFVF_TLVERTEX {
-        return draw_xyz_primitive(ctx, XyzDrawArgs { api, this, primtype, fvf, vertices: first, count: vertices, flags, indices });
+    if placed && topology == Topology::Fan && count == 1 {
+        return Err(unsupported(api, DdrawCase::FanOfOneVertex));
     }
-    let bytes = read_in(ctx, api, first, vertices.checked_mul(32).ok_or(state("頂点の大きさ"))?)?;
-    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, vertices)?)?;
-    render(ctx, api, this, primtype, &verts, Some(vb))
+    let first = memory.checked_add(start.checked_mul(fvf_stride(fvf)).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+    if !placed {
+        return draw_xyz_primitive(ctx, XyzDrawArgs { api, this, primtype, fvf, vertices: first, count, flags, indices });
+    }
+    let bytes = read_in(ctx, api, first, used.checked_mul(32).ok_or(state("頂点の大きさ"))?)?;
+    let verts = remap_by_indices(ctx, api, indices, parse_vertices(&bytes, used)?)?;
+    render(ctx, api, this, Drawing::Screen(Figures::of(topology, &verts), Some(vb)))
 }
 
 /// バッファの開始から数えた頂点で描く — DrawPrimitive と同じ規則。未知の種類は。

@@ -3,10 +3,10 @@
 //! 列挙・装置の状態・頂点バッファ・XYZ 系の変換とライティング・走査に分ける。
 //! 列挙する装置と D3DDEVICEDESC7 (caps) はこのマシンの実機測定 (target/handoff/d3d7enum-measure.txt)。
 
-mod clip;
 pub(super) mod device;
 mod draw;
 mod enumerate;
+mod figures;
 pub(super) mod hal;
 #[cfg(kani)]
 mod proofs;
@@ -43,15 +43,15 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 /// RGB Emulation の IDirect3DDevice7 のオブジェクトを読む。HAL・T&L HAL で測った操作は [`any_device7`] を使う。
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
-    if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+    if device.rasterizer.draws_in_software() { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
 }
 
 /// レンダーステートと DrawPrimitive を測った、RGB Emulation か HAL の IDirect3DDevice7 のオブジェクトを読む。
 pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     let device = any_device7(ddraw, api, this)?;
     match device.rasterizer {
-        Rasterizer::Rgb | Rasterizer::Hal => Ok(device),
-        Rasterizer::Mmx | Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
+        Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
+        Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
     }
 }
 
@@ -68,7 +68,7 @@ pub(super) fn any_device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) ->
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     let device = any_device7_mut(ddraw, api, this)?;
-    if device.rasterizer == Rasterizer::Rgb { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
+    if device.rasterizer.draws_in_software() { Ok(device) } else { Err(unsupported(api, DdrawCase::HardwareDevice)) }
 }
 
 /// どの描く仕組みでも、IDirect3DDevice7 のオブジェクトを書き換える。
@@ -90,27 +90,6 @@ pub(super) fn d3d7_owner(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
     }
 }
 
-/// FVF の頂点一つの大きさ (バイト)。位置は XYZ (0x2) が 12・XYZRHW (0x4) が 16、
-/// NORMAL (0x10) は 12・DIFFUSE (0x40) は 4・SPECULAR (0x80) は 4、テクスチャは組ごとに 8。
-/// 分からない位置の形は 0 とする (実機は FVF 0 のバッファも作れる — d3d7vb.golden の cvb-fvf0)。
-#[must_use]
-pub fn fvf_stride(fvf: u32) -> u32 {
-    let position: u32 = match fvf & 0x0e {
-        0x02 => 12,
-        0x04 => 16,
-        _ => 0,
-    };
-    let normal: u32 = if fvf & 0x10 != 0 { 12 } else { 0 };
-    let diffuse: u32 = if fvf & 0x40 != 0 { 4 } else { 0 };
-    let specular: u32 = if fvf & 0x80 != 0 { 4 } else { 0 };
-    let textures = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
-    position
-        .saturating_add(normal)
-        .saturating_add(diffuse)
-        .saturating_add(specular)
-        .saturating_add(textures.saturating_mul(8))
-}
-
 /// IDirect3DVertexBuffer7 のオブジェクトの状態。
 fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
@@ -118,26 +97,4 @@ fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&
         Some(_) => Err(unsupported(api, DdrawCase::NotVertexBuffer7)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
-}
-
-/// 行列の積 — 引数×現在 の順で、各演算を単精度で丸めながら左から順に足す
-/// (MultiplyTransform と同じ規則 — 実機: d3d7xform.golden)。
-#[must_use]
-pub fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
-    let mut collected = Vec::with_capacity(16);
-    for row in a.as_chunks::<4>().0 {
-        for j in 0..4usize {
-            let mut acc = 0.0f32;
-            let column = b.iter().skip(j).step_by(4);
-            for (x, y) in row.iter().zip(column) {
-                acc += f32::from_bits(*x) * f32::from_bits(*y);
-            }
-            collected.push(acc.to_bits());
-        }
-    }
-    let mut out = [0u32; 16];
-    for (slot, value) in out.iter_mut().zip(collected.iter()) {
-        *slot = *value;
-    }
-    out
 }

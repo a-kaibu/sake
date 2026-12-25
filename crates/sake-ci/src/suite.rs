@@ -6,7 +6,8 @@
 //!   (定数の表など) 同じディレクトリの関数を通る試験を選ぶ。
 //! - 一つの変更に関わる試験が多ければ標本にする ([`sample`])。
 //! - 変えたファイルに書いた試験のうち、足したものと表にまだ無いものは、いつも走らせる。
-//! - 保存する型 (`Save`) のあるファイルを変えたら、前のビルドの保存を開く試験 ([`SAVES`]) を、標本にせずいつも走らせる。
+//! - 保存する型 (`Save`) のあるファイルを変えたら、前のビルドの保存を開く試験と、型を台帳と比べる試験 ([`SAVES`]) を、標本にせずいつも走らせる。
+//! - 台帳 ([`LEDGER`]) を変えたら、変える前の台帳の保存を読めることを、ここで確かめる ([`kept`])。
 //! - 表が無いか、Rust の版を変えたら、全てを走らせる。
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +18,7 @@ use crate::guests;
 use crate::map::{Map, Test};
 use crate::pick::{Choice, sample};
 use crate::repo::{Repo, Targets, ends};
+use sake_save::shape::Ledger;
 
 /// 表に無い試験の指し方。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -58,14 +60,24 @@ const LINT: &str = "sake-lint";
 pub const NODE: &str = "sake-node";
 /// ゲストの一覧から作る試験の実行ファイル。
 const GUESTS: &str = "sake::guests";
-/// 前のビルドの保存を、今のビルドで開く試験 (実行ファイルと関数)。
-const SAVES: (&str, &str) = ("sake::saves", "saves_of_earlier_builds_go_on_in_this_build");
+/// 前のビルドの保存を今のビルドで開く試験と、保存する型を台帳と比べる試験 (実行ファイルと関数)。
+const SAVES: (&str, [&str; 3]) = ("sake::saves", ["saves_of_earlier_builds_go_on_in_this_build", "every_saved_type_keeps_its_numbers", "saves_have_the_shape_of_the_ledger"]);
+/// 保存する型の番号の台帳。
+const LEDGER: &str = "crates/sake/tests/data/saves/ledger.txt";
 /// 全ての試験の作り方と走らせ方。
 const SETTINGS: [&str; 4] = ["Cargo.toml", "Cargo.lock", ".config/nextest.toml", "crates/sake-ci/src/run.rs"];
 
 /// 保存する型か、保存の形式を変えうる変更か。型の欄を変える行に番号の印があるとは限らないので、印のあるファイルの変更を全て数える。
 fn saved(file: &File, package: &str) -> bool {
     package.starts_with("sake-save") || [&file.old, &file.new].into_iter().flatten().any(|text| text.contains("#[save(") || text.contains("Save for "))
+}
+
+/// 変えた後の台帳の型が、変える前の台帳の保存を全て読めること。台帳は今の型に合わせて書き直せるので、試験だけでは、番号を変えて台帳も書き直した変更を見つけられない。
+fn kept(change: &Change) -> Result<(), String> {
+    let Some(File { old: Some(old), new, .. }) = change.file(LEDGER) else { return Ok(()) };
+    let read = |text: &str| text.parse::<Ledger>().map_err(|error| format!("{LEDGER}: {error}"));
+    let broken = read(new.as_deref().unwrap_or_default())?.cannot_read(&read(old)?);
+    if broken.is_empty() { Ok(()) } else { Err(format!("{LEDGER}: 前の保存を開けなくなる:\n{}", broken.join("\n"))) }
 }
 
 /// 結合試験のソース `path` の、crate と、その後の道。
@@ -218,8 +230,9 @@ fn guest_words(line: &str, names: &BTreeSet<String>) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// ゲストの一覧か Cargo.toml を読めない。
+/// ゲストの一覧か Cargo.toml を読めないか、変えた台帳が前の保存を読めない ([`kept`])。
 pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<Picked>, String> {
+    kept(change)?;
     let Some(map) = map.filter(|_| change.file("rust-toolchain.toml").is_none()) else { return Ok(Choice::All) };
     let mut selection = Selection { map, repo, chosen: Picked::default(), groups: Vec::new() };
     for file in &change.files {
@@ -227,7 +240,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         if inside.starts_with("src/") {
             selection.source(file, package)?;
             if saved(file, package) {
-                selection.chosen.fresh.insert((SAVES.0.to_owned(), Part::Function(SAVES.1.to_owned())));
+                selection.chosen.fresh.extend(SAVES.1.map(|test| (SAVES.0.to_owned(), Part::Function(test.to_owned()))));
             }
         } else if inside.starts_with("tests/") {
             selection.integration(file);
@@ -433,16 +446,26 @@ mod tests {
 
     #[test]
     fn a_changed_saved_type_opens_the_earlier_saves() {
-        let picks = "sake::saves Function(\"saves_of_earlier_builds_go_on_in_this_build\")";
         let state = "#[derive(Save)]\nstruct State {\n    #[save(1)]\n    refs: u32,\n}\n";
-        let changed = |path: &str, old: &str, new: &str| picked(vec![edit(path, Some(old), Some(new))], &table()).unwrap_or_default().contains(&picks.to_owned());
+        let changed = |path: &str, old: &str, new: &str| picked(vec![edit(path, Some(old), Some(new))], &table()).is_ok_and(|picked| SAVES.1.iter().all(|test| picked.contains(&format!("sake::saves Function({test:?})"))));
         assert!(changed("crates/sake-dsound/src/lib.rs", state, &state.replace("u32", "u64")));
         assert!(changed("crates/sake-dsound/src/lib.rs", state, ""));
         assert!(changed("crates/sake-gl/src/names.rs", "impl Save for Name {}\n", "impl Save for Name { }\n"));
         assert!(changed("crates/sake-save/src/values.rs", "a\n", "b\n"));
         assert!(!changed("crates/sake-dsound/src/lib.rs", "a\n", "b\n"));
         // 試験の名前を変えたら、ここも変える。
-        assert!(include_str!("../../sake/tests/saves.rs").contains(&format!("fn {}()", SAVES.1)));
+        assert!(SAVES.1.iter().all(|test| include_str!("../../sake/tests/saves.rs").contains(&format!("fn {test}()"))));
+        assert!(include_str!("../../sake/tests/saves.rs").contains(LEDGER.trim_start_matches("crates/sake/tests/")));
+    }
+
+    #[test]
+    fn a_ledger_that_forgets_an_earlier_save_is_refused() {
+        let kept = |new: Option<&str>| picked(vec![edit(LEDGER, Some("save = { 1 u32, };\n"), new)], &table()).map(|_| ());
+        assert_eq!(kept(Some("save = { 1 u64, 2? u8, };\n")), Ok(()));
+        for new in [Some("save = { 2 u32, };\n"), Some("save = u32"), Some(""), None] {
+            assert!(kept(new).is_err(), "{new:?}");
+        }
+        assert_eq!(picked(vec![edit(LEDGER, None, Some("save = u32;\n"))], &table()).map(|_| ()), Ok(()));
     }
 
     #[test]

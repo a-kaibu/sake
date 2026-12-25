@@ -520,6 +520,26 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
   ERROR_INVALID_PARAMETER で NULL (guest/gdibadptr.golden の cpprgn)。
 - CreateEllipticRgnIndirect は CreateRectRgnIndirect と同じく、矩形を 4 語目から読んで読めなければ access violation (guest/gdibadptr.golden の ceri)。
 
+## GradientFill の三角形 (gradtri.golden、CI の Windows、2026-12-25)
+
+式は `sake_raster::gdi::gradient` にある。Windows の win32kfull の手順を読んで (クリーンルーム)、記録の全行で確かめた。
+
+- 色は 64 ビットの固定小数点。歩みは `floor(勾配 × 2^48 / 面積)` で、画素は足し込みの上の 8 ビット。
+- 起点は上の頂点で、丸めの半分を足す。水平な上の辺の行だけは半分を足さないので、ちょうどの値は一つ下になる。
+- 使う頂点を囲む矩形の幅か高さが 0x4000 以上なら、辺が 0x4000 を超える三角形を単精度の中点で分ける。作業場所
+  (頂点 +28、三角形 +56) を超えるとそこで打ち切る (座標 ±2^27 の三角形は TRUE で何も描かない)。
+- 座標が ±2^27 の外なら FALSE。番号が頂点の数以上の要素があれば、何も描かずに FALSE (矩形は超える番号で FALSE)。
+- 戻り値は、最後に clip に掛かった三角形に面積があったか。赤・緑・青の 0xff00 を超える値は 0xff00 になる (アルファは変えない)。
+
+## GradientFill の矩形と直接の色の DIB (gradrect.golden、CI の Windows、2026-12-25)
+
+式は `sake_raster::gdi::gradient` (`rectangle`・`Ink`) にある。
+
+- 矩形の歩みは `floor((終わり - 始め) × 2^40 / 長さ)` を足し込む。割り切れない長さでは、ちょうど次の値になる位置が
+  一つ下になる。三角形と同じ 64 ビットの足し込み (8 ビット上) として持つ。
+- 24 ビットは各色の上の 8 ビット。16 ビット (5-5-5・5-6-5) は矩形も三角形も、4x4 の並びのしきい値を足して切り捨てる。
+  並びの起点は面の左上で、切り抜き・ビューポートの原点・下から上の DIB のどれでも変わらない。
+
 ## 装置のビットマップの上の 8 ビット (guest/ddbtops.golden、CI の Windows、2026-12-22)
 
 - 画面と互換のビットマップは 32 ビットの DIB と同じに上の 8 ビットを持ち、ROP はその 8 ビットにも働く。ブラシとペンと SetPixel の色の上の 8 ビットは 0。

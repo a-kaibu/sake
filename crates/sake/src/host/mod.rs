@@ -16,6 +16,7 @@ pub use self::page::{Browser, Page, PagePlace, PageView};
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
 use sake_save::{Input as Part, LoadError, Save, Writer};
+use sake_save::shape::{Shape, Shapes};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -43,6 +44,10 @@ impl Save for FileToken {
         let token = u64::load(input)?;
         let Reopened(files) = input.tables()?;
         files.get(&token).copied().ok_or(LoadError::Malformed)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        u64::shape(shapes)
     }
 }
 

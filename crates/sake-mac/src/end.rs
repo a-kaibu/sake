@@ -52,8 +52,6 @@ pub enum Case {
     Flags,
     /// 知らない命令 (fcntl)。
     Command,
-    /// 標準入力から読む。
-    StandardInput,
     /// 引数で番号を渡す形 (syscall) の、レジスタに入らない六つめの引数。
     SixthArgument,
     /// 使えない最初の番地 (page zero) への操作。

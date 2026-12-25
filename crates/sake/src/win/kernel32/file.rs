@@ -117,8 +117,14 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
             if ctx.dll().pipes.busy(end) {
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
             }
-            let writes = ctx.dll().pipes.rights(end)?.has(Rights::WRITE);
-            return ctx.fail(if writes { WinError::INVALID_PARAMETER } else { WinError::ACCESS_DENIED }, report.failed());
+            let pipes = &ctx.dll().pipes;
+            let error = if pipes.rights(end)?.has(Rights::WRITE) {
+                let (_, held) = pipes.extent(end).ok_or(state("ハンドルの指すパイプの端が無い"))?;
+                held.err().unwrap_or(WinError::INVALID_PARAMETER)
+            } else {
+                WinError::ACCESS_DENIED
+            };
+            return ctx.fail(error, report.failed());
         }
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ResizeConsole)),
         Object::Key(..) | Object::Desktop | Object::Station => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),

@@ -627,6 +627,7 @@ name = "sake-ci"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "sake-save",
  "serde",
  "serde_json",
  "sha2",
@@ -724,7 +725,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
- "sake-ddraw",
+ "sake-d3d9-core",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
@@ -732,6 +733,18 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-d3d9-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-raster",
+ "sake-save",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -1576,6 +1589,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]

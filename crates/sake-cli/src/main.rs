@@ -38,6 +38,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod input;
 mod linux;
 mod mac;
 
