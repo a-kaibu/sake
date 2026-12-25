@@ -475,7 +475,7 @@ static void wrapped(void *wic, void *from) {
             continue;
         }
         if (i == 0) {
-            line("  initialize", SLOT(CALL6, made[i], 8)(made[i], (DWORD)from, (DWORD)&formats[PBGRA], 0, 0, 0, 0));
+            line("  initialize", SLOT(CALL7, made[i], 8)(made[i], (DWORD)from, (DWORD)&formats[PBGRA], 0, 0, 0, 0, 0));
         } else if (i == 1) {
             line("  initialize", SLOT(CALL4, made[i], 8)(made[i], (DWORD)from, 4, 2, 0));
         } else if (i == 2) {

@@ -3285,6 +3285,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_d2d1_core::state::Modes`,
   10? u32,
 };
+`sake_dxgi::d2d1::wic::Finish` = <
+  1 { 1 u32, },
+  2 { 1 `sake_vector::image::Image`, },
+>;
 `sake_dxgi::d2d1::wic::Job` = {
   1 u32,
   2 u32,
@@ -3292,15 +3296,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 2 packed u32,
   5 array 2 list u32,
 };
+`sake_dxgi::d2d1::wic::Lent` = {
+  1 `sake_dxgi::d2d1::wic::Job`,
+  2 `sake_dxgi::d2d1::wic::Made`,
+  3 array 2 packed u32,
+  4 u32,
+  5 u32,
+};
 `sake_dxgi::d2d1::wic::Made` = {
   1 `sake_d2d1_core::wic::Source`,
   2 `sake_vector::form::Format`,
 };
 `sake_dxgi::d2d1::wic::Step` = <
   1 { 1 `sake_dxgi::d2d1::wic::Job`, },
-  2 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 u32, },
-  3 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, },
+  2 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 u32, 4 u32, },
+  3 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 u32, },
   4 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Made`, 3 array 2 packed u32, 4 u32, 5 u32, },
+  5 { 1 `sake_dxgi::d2d1::wic::Lent`, },
+  6 { 1 `sake_dxgi::d2d1::wic::Lent`, },
+  7 { 1 `sake_dxgi::d2d1::wic::Lent`, 2 u32, },
+  8 { 1 `sake_dxgi::d2d1::wic::Job`, 2 u32, 3 `sake_dxgi::d2d1::wic::Finish`, },
+  9 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Finish`, },
 >;
 `sake_dxgi::d3d11::Kind` = <
   1 { 1 `sake_dxgi::d3d11::bind::Pipeline`, },

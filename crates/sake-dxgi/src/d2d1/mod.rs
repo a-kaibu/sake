@@ -57,7 +57,7 @@ pub struct D2d1 {
 impl sake::win::ctx::SetsLastError for D2d1 {}
 
 /// ゲストの方法を呼んだ後の続き。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub enum Next {
     /// WIC の源の方法。
     #[save(1)]
