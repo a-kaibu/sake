@@ -12,6 +12,8 @@ pub enum Signal {
     IllegalInstruction,
     /// ブレークポイントか単一ステップ (SIGTRAP)。
     Trap,
+    /// プロセスが自分を終わらせた (SIGABRT)。
+    Abort,
     /// 計算の例外 (SIGFPE)。
     FloatingPoint,
     /// 始められなかった (SIGKILL)。
@@ -33,6 +35,7 @@ impl Signal {
         match self {
             Signal::IllegalInstruction => 4,
             Signal::Trap => 5,
+            Signal::Abort => 6,
             Signal::FloatingPoint => 8,
             Signal::Kill => 9,
             Signal::Bus => 10,
@@ -52,6 +55,8 @@ pub enum Case {
     Flags,
     /// 知らない命令 (fcntl)。
     Command,
+    /// 自分へ SIGABRT を送る他の kill。
+    Signal,
     /// 引数で番号を渡す形 (syscall) の、レジスタに入らない六つめの引数。
     SixthArgument,
     /// 使えない最初の番地 (page zero) への操作。
