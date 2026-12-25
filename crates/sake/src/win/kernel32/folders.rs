@@ -624,10 +624,17 @@ pub(super) struct TempName {
 /// - 失敗: 何も変えない
 fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName, End> {
     let environment = &ctx.dll().environment;
-    match TEMP_VARIABLES.into_iter().find_map(|name| environment.value(name)) {
-        Some([]) => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
+    let mut found = None;
+    for name in TEMP_VARIABLES {
+        found = environment.value(name, ctx.core().code_page)?;
+        if found.is_some() {
+            break;
+        }
+    }
+    match found {
+        Some(value) if value.is_empty() => Err(unsupported(api, Kernel32Case::TempPathEmptyValue)),
         Some(value) => {
-            let raw = decode(value, NamePage::ansi(ctx.core().code_page)).map_err(|error| name_error(api, error))?;
+            let raw = decode(&value, NamePage::ansi(ctx.core().code_page)).map_err(|error| name_error(api, error))?;
             let full = full_units(&raw, &ctx.dll().current_dir).ok_or(unsupported(api, Kernel32Case::TempPathInvalidName))?.bytes;
             Ok(TempName { raw, full })
         }
