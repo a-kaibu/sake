@@ -3896,6 +3896,11 @@ about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な�
 golden = true
 
 [[guest]]
+name = "create2"
+about = "CreateFile2 の作り方と余分の引数ごとの答えを確かめるゲスト (`guest/create2.c`)。"
+golden = true
+
+[[guest]]
 name = "timershare"
 about = "子のプロセスが作って動かした名前つきの待機可能タイマと、持ったままの mutex が、子の終わった後も親で使えるかを確かめるゲスト (`guest/timershare.c`)。"
 golden = true

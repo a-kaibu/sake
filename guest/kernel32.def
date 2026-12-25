@@ -37,6 +37,7 @@ CreateEventA@16
 CreateEventExA@16
 CreateEventExW@16
 CreateEventW@16
+CreateFile2@20
 CreateFiber@12
 CreateFiberEx@20
 CreateFileA@28
