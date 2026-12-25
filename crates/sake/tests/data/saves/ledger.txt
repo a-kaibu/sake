@@ -2015,22 +2015,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3d12::opening::Opening` = {
   1 u32,
   2 `sake_d3d12::d3d12::opening::Request`,
-  3 `sake_d3d12::d3d12::opening::Step`,
+  3 `sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>`,
 };
 `sake_d3d12::d3d12::opening::Request` = {
   1 u32,
   2 u32,
   3 u32,
 };
-`sake_d3d12::d3d12::opening::Step` = <
-  1 {},
-  2 { 1 { 1? u32, }, },
-  3 { 1 u32, },
-  4 { 1 u32, },
-  5 { 1 u32, 2 u32, },
-  6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
-  7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
->;
 `sake_d3d12::d3dcompiler::D3dcompiler` = {
   1 `sake::win::ole32::com::Counted<sake_d3d12::d3dcompiler::blob::Blob>`,
   2 `sake_d3d12::d3dcompiler::reflect::Reflections`,
@@ -2166,6 +2157,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
 };
+`sake_d3d12_core::device::Step<sake::win::adapters::DisplayAdapter>` = <
+  1 {},
+  2 { 1 { 1? u32, }, },
+  3 { 1 u32, },
+  4 { 1 u32, },
+  5 { 1 u32, 2 u32, },
+  6 { 1 u32, 2 u32, 3 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+  7 { 1 u32, 2 { 1? `sake::win::adapters::DisplayAdapter`, }, },
+>;
 `sake_d3d12_core::root::Version` = <
   1 {},
   2 {},
@@ -2862,15 +2862,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_raster::geom::Rect<i32>`,
   3 { 1? `sake_raster::geom::Rect<i32>`, },
   4 { 1? u32, },
-  5 `sake_display::uxtheme::buffered::rules::Form`,
+  5 `sake_uxtheme_core::buffered::Form`,
   6 `sake_gdi32::buffer::Buffer`,
 };
-`sake_display::uxtheme::buffered::rules::Form` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
 `sake_dsound::Buffer` = {
   1 `sake_dsound::Version`,
   2 { 1? u32, },
@@ -4777,7 +4771,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
 };
 `sake_input::dinput8::device::Device` = {
-  1 { 1? `sake_input::dinput8::layout::Layout`, },
+  1 { 1? `sake_input_core::dinput::layout::Layout`, },
   2 `sake_input::dinput8::device::Level`,
   3 `sake_input::dinput8::device::Hold`,
 };
@@ -4789,21 +4783,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
   3 { 1 u32, },
->;
-`sake_input::dinput8::layout::Axis` = <
-  1 {},
-  2 {},
-  3 {},
->;
-`sake_input::dinput8::layout::Layout` = <
-  1 {},
-  2 {},
-  3 { 1 `sake_input::dinput8::layout::Axis`, 2 `sake_input::dinput8::layout::Place`, },
-  4 {},
->;
-`sake_input::dinput8::layout::Place` = <
-  1 {},
-  2 {},
 >;
 `sake_input::dinput8::object::Edition` = <
   1 {},
@@ -4838,6 +4817,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_input::xinput1_4::pads::Reports`,
 };
 `sake_input::xinput1_4::pads::Reports` = <
+  1 {},
+  2 {},
+>;
+`sake_input_core::dinput::layout::Axis` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_input_core::dinput::layout::Layout` = <
+  1 {},
+  2 {},
+  3 { 1 `sake_input_core::dinput::layout::Axis`, 2 `sake_input_core::dinput::layout::Place`, },
+  4 {},
+>;
+`sake_input_core::dinput::layout::Place` = <
   1 {},
   2 {},
 >;
@@ -7465,6 +7459,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_user32_core::scroll::Wanted` = {
   1 u8,
 };
+`sake_uxtheme_core::buffered::Form` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_vector::brush::Look` = {
   1 u32,
   2 array 6 list u32,

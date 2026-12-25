@@ -1216,8 +1216,19 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-input-core",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-input-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]

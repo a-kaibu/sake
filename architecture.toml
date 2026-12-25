@@ -511,7 +511,18 @@ process_globals = []
 
 [component.sake-input]
 about = "入力の装置の葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-input-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-input-core]
+about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-num", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
