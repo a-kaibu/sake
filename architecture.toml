@@ -130,6 +130,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-comdlg32-core]
+about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = []
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-core]
 about = "OS の人格に依らない土台: ホストの口の契約、実行器の契約と参照実行器、障害"
 dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-save"]
@@ -239,7 +250,7 @@ process_globals = []
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -913,6 +924,17 @@ process_globals = []
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-uxtheme-core]
+about = "uxtheme の計算。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
