@@ -56,7 +56,6 @@ typedef struct {
 } Offset;
 
 static void *black;
-static const float none[2] = {0.0f, 0.0f};
 
 static void draw(const char *name, float em, float x, float y, const float *advances, const Offset *offsets, DWORD level) {
     Run run = {0};
