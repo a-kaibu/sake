@@ -5,13 +5,13 @@ use std::marker::PhantomData;
 
 use sake_gl::command::Command;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::abi::Layout;
-use crate::win::api::Call;
-use crate::win::leaf::Loans;
-use crate::win::ctx::{Args, Ctx, Handle, Typed, arg_byte};
-use crate::win::{Env, Reply, Windows};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::abi::Layout;
+use sake::win::api::Call;
+use sake::win::leaf::Loans;
+use sake::win::ctx::{Args, Ctx, Handle, Typed, arg_byte};
+use sake::win::{Env, Reply, Windows};
 
 use super::Opengl32;
 

@@ -44,8 +44,8 @@ fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (cod
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hinstance, ExitNumber)) -> Result<Reply, End>)]
-fn free_library_and_exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (module, code): (Hinstance, ExitNumber)) -> Result<Reply, End> {
-    if let Some(reply) = dynamic::release(ctx, "FreeLibraryAndExitThread", module.0)? {
+fn free_library_and_exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (module, code): (Hinstance, ExitNumber)) -> Result<Reply, End> {
+    if let Some(reply) = dynamic::release(ctx, &mut requests, "FreeLibraryAndExitThread", module.0)? {
         return Ok(reply);
     }
     exit_thread(ctx, requests, (code,))

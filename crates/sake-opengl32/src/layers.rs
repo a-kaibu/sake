@@ -1,13 +1,13 @@
 //! 重ねの面の関数 (wglDescribeLayerPlane など)。「GDI Generic」の形式は重ねの面を一つも持たないので、主の面 (0 番) だけが
 //! 番号として通る。全て Windows 実機 (guest/wglctx.golden) で測った。
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, api};
-use crate::win::args::{Bool32, DataLength, GlBits, GlInt, Index, Number};
-use crate::win::ctx::Ctx;
-use crate::win::gdi32::Hgdi;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api};
+use sake::win::args::{Bool32, DataLength, GlBits, GlInt, Index, Number};
+use sake::win::ctx::Ctx;
+use sake::win::gdi32::Hgdi;
 
 use super::paint::flip;
 use super::seen::Seen;

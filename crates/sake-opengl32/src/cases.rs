@@ -1,6 +1,6 @@
 //! opengl32 の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// opengl32 の、扱わない使い方。
     Opengl32Case {
         ContextOfOtherSurface = "ウィンドウの DC で作った文脈をメモリ DC で、またはメモリ DC で作った文脈をウィンドウの DC で使う",

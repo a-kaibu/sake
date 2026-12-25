@@ -9,13 +9,13 @@ use sake_gl::frame::copy::Copy;
 use sake_gl::frame::pen::writable;
 use sake_gl::frame::{Frame, Plane, planes, read_plane};
 
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{Coord, Extent, GlBits, GlEnum};
-use crate::win::cases::Opengl32Case;
-use crate::win::ctx::Ctx;
-use crate::win::gdi32::Hgdi;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::{Coord, Extent, GlBits, GlEnum};
+use crate::cases::Opengl32Case;
+use sake::win::ctx::Ctx;
+use sake::win::gdi32::Hgdi;
 
 use super::formats::{Aim, Answer, Target};
 use super::query::ask;
@@ -138,7 +138,7 @@ fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane):
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
-pub(in crate::win) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (Hgdi, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
+pub(crate) fn flip(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (Hgdi, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
     let aim = needs::aim(ctx, dc);
     let seen = ctx.dll().seen(aim);
     let answer = answer(seen, planes).ok_or(unsupported(api, Opengl32Case::EndedDc))?;

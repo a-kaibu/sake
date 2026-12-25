@@ -379,7 +379,7 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
 }
 
 /// 処理の関数の引数の組。
-pub(crate) trait Args: Sized {
+pub trait Args: Sized {
     /// 引数の数 (stdcall で呼び出し先が捨てる 4 バイトの語の数)。
     const COUNT: usize;
 
@@ -455,8 +455,13 @@ tuple_args!(14; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A
 const _: () = assert!(MAX_ARGS == 14, "tuple_args! の組の長さを MAX_ARGS に合わせる");
 
 /// 引数の数を表の行の 1 バイトにする。[`MAX_ARGS`] を超える数はコンパイルで拒む。
+///
+/// # Panics
+///
+/// `count` が [`MAX_ARGS`] を超える (定数で呼ぶので、コンパイルが止まる)。
 #[flux_rs::spec(fn(usize{v: v <= 14}) -> u8)]
-pub(crate) const fn arg_byte(count: usize) -> u8 {
+#[must_use]
+pub const fn arg_byte(count: usize) -> u8 {
     assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
     let [low, ..] = count.to_le_bytes();
     low

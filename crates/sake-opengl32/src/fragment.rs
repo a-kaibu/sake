@@ -4,9 +4,9 @@ use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::pixel::Amount;
 
-use crate::win::api::{Api, api};
-use crate::win::args::{GlBits, GlEnum, GlInt};
-use crate::win::args::Scalar;
+use sake::win::api::{Api, api};
+use sake::win::args::{GlBits, GlEnum, GlInt};
+use sake::win::args::Scalar;
 
 use super::commands::Do;
 

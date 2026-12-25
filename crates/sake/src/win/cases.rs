@@ -16,7 +16,6 @@ pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
 pub use super::ole32::cases::Ole32Case;
 pub use super::crt::cases::CrtCase;
-pub use super::opengl32::cases::Opengl32Case;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。

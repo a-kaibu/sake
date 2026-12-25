@@ -32,6 +32,7 @@ use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Symbol;
+use crate::win::leaf::Requests;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
@@ -546,15 +547,15 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance,)) -> Result<Reply, End>)]
-fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hinstance,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hinstance,)) -> Result<Reply, End>)]
+fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (handle,): (Hinstance,)) -> Result<Reply, End> {
     if handle.0 == ctx.core().image_base {
         return Ok(Reply::Return(TRUE));
     }
     if ctx.core().modules.iter().any(|loaded| loaded.base == handle.0) {
         return plug::free(ctx, handle.0);
     }
-    if release_table(ctx, "FreeLibrary", handle.0)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MOD_NOT_FOUND, FALSE) }
+    if release_table(ctx, &mut requests, "FreeLibrary", handle.0)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MOD_NOT_FOUND, FALSE) }
 }
 
 /// 表の DLL `stem` が、読み込んだクラスだけの DLL ([`CLASS_DLLS`]) が数えた DLL か (riched32 の後の riched20 は読み込んで

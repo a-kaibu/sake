@@ -6,7 +6,7 @@ use super::super::INVALID_PIXEL_FORMAT;
 use super::super::seen::proofs::any_aim;
 use super::super::formats::{Aim, Answer, Target};
 use super::{BUSY, Link, Usage, copied, deleted, link, shared};
-use crate::win::error::WinError;
+use sake::win::error::WinError;
 
 /// 使われ方のどれか。
 fn any_usage() -> Usage {

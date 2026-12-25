@@ -14,7 +14,6 @@ sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-mem.workspace = true
 sake-mpeg1.workspace = true
-sake-gl.workspace = true
 sake-num.workspace = true
 sake-save.workspace = true
 sake-win64.workspace = true

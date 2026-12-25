@@ -4,10 +4,10 @@
 
 use sake_gl::format::{Buffers, Number};
 
-use crate::end::End;
-use crate::win::api::unsupported;
-use crate::win::cases::Opengl32Case;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::win::api::unsupported;
+use crate::cases::Opengl32Case;
+use sake::win::error::WinError;
 
 use super::INVALID_PIXEL_FORMAT;
 use super::formats::{Answer, Target};
@@ -18,11 +18,11 @@ pub(super) mod proofs;
 /// ウィンドウに描けない形式を選んだときのエラー。
 const WINDOW_REFUSED: WinError = WinError::INVALID_FLAGS;
 /// 入れ替える面のビットのうち、主の面。
-pub(in crate::win) const MAIN_PLANE: u32 = 1;
+pub(crate) const MAIN_PLANE: u32 = 1;
 
 /// 描く先の今の様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Seen {
+pub(crate) enum Seen {
     /// 生きている描く先。
     Live {
         /// 描く先。
@@ -72,7 +72,7 @@ impl Seen {
     /// # 契約
     /// - 拒む: 消した DC は測っていないので `None`
     /// - 後: メモリ DC は 1、裏の面のあるウィンドウは入れ替えて 1、無いウィンドウは 0。形式を選んでいないウィンドウと DC でないハンドルは 0 と ERROR_INVALID_HANDLE @kani(gl_format_swaps) @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
-    pub(in crate::win) const fn swap(self) -> Option<Answer> {
+    pub(crate) const fn swap(self) -> Option<Answer> {
         match self {
             Seen::Live { target: Target::Memory(_), .. } => Some(Answer::quiet(1)),
             Seen::Live { chosen: Some(number), linked, .. } => Some(Answer::quiet(if linked && matches!(number.format().buffers, Buffers::Double) { 1 } else { 0 })),
