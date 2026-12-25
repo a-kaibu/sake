@@ -17,6 +17,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
+use sake_d2d1_core::Refused;
 
 pub(super) use sake_vector::form::DPI;
 
@@ -112,6 +113,28 @@ fn words(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, count: u32) -> Result<Result<Vec
 pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, failure: u32) -> Result<Reply, End> {
     given(api, &[out])?;
     Ok(ctx.write_or_raise(out, &0_u32.to_le_bytes())?.err().unwrap_or(Reply::Return(failure)))
+}
+
+/// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
+const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
+
+/// core の判定が作れないと言った理由 `why` で答える。
+///
+/// # 契約
+/// - 拒む: 測っていない組か、`out` が NULL なら `End`
+/// - 後: `out` に NULL を書き、理由の HRESULT @test(sake::guests d2dstraight::the_default_host_matches_windows)
+/// - 変える: ctx.mem
+/// - 失敗: 変えない ctx
+///
+/// 篩型で絞らない: 番地と理由はどの値でも (訳して書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Refused) -> Result<Reply, End>)]
+pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, why: Refused) -> Result<Reply, End> {
+    let failure = match why {
+        Refused::Argument => E_INVALIDARG,
+        Refused::PixelFormat => UNSUPPORTED_FORMAT,
+        Refused::Unmeasured(what) => return Err(unsupported(api, D2d1Case::from(what))),
+    };
+    refuse(ctx, api, out, failure)
 }
 
 /// 種類 `kind` と度合い `level` の工場を作れるか。

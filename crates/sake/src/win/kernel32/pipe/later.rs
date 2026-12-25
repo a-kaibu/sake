@@ -293,17 +293,18 @@ fn deliver(env: &mut Env<'_>, process: ProcessId, later: &Later, done: Done) -> 
 /// 結んだポートへ、済んだ要求を知らせる。
 ///
 /// # 契約
-/// - 拒む: 呼んでいるプロセス `current` でないプロセス `process` のポートは `Unsupported`
-/// - 後: ポートがあれば知らせを積む @test(sake::guests npport::the_default_host_matches_windows)
+/// - 拒む: [`ports::post_in`] の拒むもの
+/// - 後: ポートがあれば知らせを積む。呼んでいるプロセス `current` でないプロセス `process` のポートの知らせは、呼び出しの終わりに届ける @test(sake::guests npport::the_default_host_matches_windows) @test(sake::guests npchild::the_default_host_matches_windows)
 /// - 変える: dll, env
 /// - 失敗: 変えうる dll, env — [`ports::post_in`] に従う
 fn report(dll: &mut Kernel32, env: &mut Env<'_>, (current, process): (ProcessId, ProcessId), later: &Later, (count, status): (u32, Status)) -> Result<(), End> {
     let Some(Binding { port, key }) = later.port else { return Ok(()) };
+    let packet = Packet { key, overlapped: later.notice.base.get(), status, count };
     if current != process {
-        return Err(unsupported("GetQueuedCompletionStatus", Kernel32Case::OtherProcessPort));
+        dll.pipes.outbox.push((process, port, packet));
+        return Ok(());
     }
-    let overlapped = later.notice.base.get();
-    ports::post_in(dll, process, env, port, Packet { key, overlapped, status, count })
+    ports::post_in(dll, process, env, port, packet)
 }
 
 /// 待たせていた要求が済んだ。

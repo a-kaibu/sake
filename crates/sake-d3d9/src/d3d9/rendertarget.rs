@@ -75,7 +75,7 @@ pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, he
         put_words(ctx, API, out.get(), &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let mut image = Image::hosted(Shape { format: format.0, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: width.0, height: height.0 })?;
+    let mut image = Image::hosted(Shape { format: format.0, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: width.0, height: height.0, depth: 1 })?;
     image.lockable = lockable.0 != 0;
     give_child(ctx, API, this.0, Kind::Surface(Surface::Own { device: this.0, image }), out.get())
 }

@@ -8,8 +8,11 @@
 extern crate flux_core;
 
 pub mod describe;
+pub mod draw;
 pub mod dxbc;
 pub mod formats;
+#[cfg(test)]
+mod inputs;
 pub mod layout;
 #[cfg(kani)]
 mod proofs;

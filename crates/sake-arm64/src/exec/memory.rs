@@ -273,3 +273,6 @@ fn store_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rs: Gpr, rn: Gpr,
     cpu.set(rs, Size::W, u64::from(!held));
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

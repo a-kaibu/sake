@@ -8,8 +8,6 @@
 
 #define IOB_ENTRIES 20
 #define STREAM_LIMIT 512
-#define INTERNAL_BUFSIZ 4096
-#define SMALL_BUFSIZ 512
 
 static char stdin_buffer[INTERNAL_BUFSIZ];
 
@@ -57,14 +55,6 @@ int in_use(const FILE *stream) {
     return (stream->_flag & (IOREAD | IOWRT | IORW)) != 0;
 }
 
-static int any_buffer(const FILE *stream) {
-    return (stream->_flag & (IOMYBUF | IONBF | IOYOURBUF)) != 0;
-}
-
-static int big_buffer(const FILE *stream) {
-    return (stream->_flag & (IOMYBUF | IOYOURBUF)) != 0;
-}
-
 /* 使っていない流れを錠をかけて返す。無ければ NULL。 */
 FILE *take_stream(void) {
     FILE *found = NULL;
@@ -101,20 +91,6 @@ FILE *take_stream(void) {
     return found;
 }
 
-static void get_buffer(FILE *stream) {
-    stream->_base = (char *)malloc(INTERNAL_BUFSIZ);
-    if (stream->_base != NULL) {
-        stream->_flag |= IOMYBUF;
-        stream->_bufsiz = INTERNAL_BUFSIZ;
-    } else {
-        stream->_flag |= IONBF;
-        stream->_base = (char *)&stream->_charbuf;
-        stream->_bufsiz = 2;
-    }
-    stream->_ptr = stream->_base;
-    stream->_cnt = 0;
-}
-
 void free_buffer(FILE *stream) {
     if ((stream->_flag & IOMYBUF) != 0) {
         free(stream->_base);
@@ -142,83 +118,6 @@ int flush_stream(FILE *stream) {
     stream->_ptr = stream->_base;
     stream->_cnt = 0;
     return result;
-}
-
-/* 緩衝を読み直し、初めの一文字を返す (msvcrt の _filbuf)。 */
-int _filbuf(FILE *stream) {
-    if (!in_use(stream) || (stream->_flag & IOSTRG) != 0) {
-        return EOF;
-    }
-    if ((stream->_flag & IOWRT) != 0) {
-        stream->_flag |= IOERR;
-        return EOF;
-    }
-    stream->_flag |= IOREAD;
-    if (!any_buffer(stream)) {
-        get_buffer(stream);
-    } else {
-        stream->_ptr = stream->_base;
-    }
-    stream->_cnt = read_fd(stream->_file, stream->_base, (unsigned int)stream->_bufsiz);
-    if (stream->_cnt == 0 || stream->_cnt == -1) {
-        stream->_flag |= stream->_cnt != 0 ? IOERR : IOEOF;
-        stream->_cnt = 0;
-        return EOF;
-    }
-    if ((stream->_flag & (IOWRT | IORW)) == 0 && (fd_flags(stream->_file) & (FTEXT | FEOFLAG)) == (FTEXT | FEOFLAG)) {
-        stream->_flag |= IOCTRLZ;
-    }
-    if (stream->_bufsiz == SMALL_BUFSIZ && (stream->_flag & IOMYBUF) != 0 && (stream->_flag & IOSETVBUF) == 0) {
-        stream->_bufsiz = INTERNAL_BUFSIZ;
-    }
-    stream->_cnt--;
-    return 0xFF & *stream->_ptr++;
-}
-
-/* 緩衝が一杯のときに一文字を書く (msvcrt の _flsbuf)。 */
-int _flsbuf(int c, FILE *stream) {
-    int fd = stream->_file;
-    int count = 0;
-    int written = 0;
-    if ((stream->_flag & (IOWRT | IORW)) == 0 || (stream->_flag & IOSTRG) != 0) {
-        set_errno((stream->_flag & (IOWRT | IORW)) == 0 ? EBADF : ERANGE);
-        stream->_flag |= IOERR;
-        return EOF;
-    }
-    if ((stream->_flag & IOREAD) != 0) {
-        stream->_cnt = 0;
-        if ((stream->_flag & IOEOF) == 0) {
-            stream->_flag |= IOERR;
-            return EOF;
-        }
-        stream->_ptr = stream->_base;
-        stream->_flag &= ~IOREAD;
-    }
-    stream->_flag |= IOWRT;
-    stream->_flag &= ~IOEOF;
-    if (!any_buffer(stream) && !((stream == &_iob[1] || stream == &_iob[2]) && fd_is_device(fd))) {
-        get_buffer(stream);
-    }
-    if (big_buffer(stream)) {
-        count = (int)(stream->_ptr - stream->_base);
-        stream->_ptr = stream->_base + 1;
-        stream->_cnt = stream->_bufsiz - 1;
-        if (count > 0) {
-            written = write_fd(fd, stream->_base, (unsigned int)count);
-        } else if ((fd_flags(fd) & FAPPEND) != 0) {
-            lseek_fd(fd, 0, 2);
-        }
-        *stream->_base = (char)c;
-    } else {
-        char one = (char)c;
-        count = 1;
-        written = write_fd(fd, &one, 1);
-    }
-    if (written != count) {
-        stream->_flag |= IOERR;
-        return EOF;
-    }
-    return c & 0xFF;
 }
 
 /* stdout と stderr が端末なら、一つの呼び出しの間だけ緩衝を貸す (msvcrt の _stbuf)。 */
