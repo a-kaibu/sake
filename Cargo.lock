@@ -709,6 +709,7 @@ dependencies = [
  "sake",
  "sake-gdi32",
  "sake-num",
+ "sake-raster",
  "sake-save",
  "sake-user32",
 ]

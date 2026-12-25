@@ -702,6 +702,18 @@ about = "HALFTONE の伸縮を大きさの組ごとに確かめるゲスト (`gu
 golden = true
 
 [[guest]]
+name = "imageicon"
+about = "同じ大きさ・倍の大きさ・半分の幅のアイコンを ImageList_ReplaceIcon で足し、帯と最後のエラーを問うゲスト (`guest/imageicon.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "iconsize"
+about = "大きさの違うアイコンを ImageList_ReplaceIcon で足したときの色とマスクを問うゲスト (`guest/iconsize.c`)。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "gdiline"
 about = "GDI の LineTo と Rectangle のゲスト (`guest/gdiline.c`)。"
 golden = true
