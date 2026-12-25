@@ -8,6 +8,7 @@ use sake::win::api::{Api, FALSE, TRUE};
 use sake::win::args::Number;
 use sake::win::callback::{Arg, Then};
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 
 use super::super::{Hwnd, User};
 use super::items::item;
@@ -37,45 +38,56 @@ const BM_GETCHECK: u32 = 0x00F0;
 /// BM_SETCHECK。
 const BM_SETCHECK: u32 = 0x00F1;
 /// GetDlgItemInt が項目の文字を受ける入れ物の大きさ。
-const NUMBER_TEXT: u32 = 30;
+const NUMBER_TEXT: u16 = 94;
 
-/// 文字 `text` (終わりの 0 まで) の数。`signed` なら符号を受けて 32 ビットの符号付きの範囲、そうでなければ符号無しの範囲。
-/// 先の空白を飛ばし、数字でない字で止まる。数字が無いか範囲を超えれば `None`。
+/// 文字 `text` (終わりの 0 まで) を GetDlgItemInt が読んだ値と、読み切れた印。先の空白 (タブは含まない) を飛ばし、`signed` なら続く
+/// '-' の一つごとに符号を反転して ('+' は数字でない字)、数字でない字で止まる。止まった先に字があれば、そこまでの値で印は偽。数字が
+/// 無ければ (0, 偽)。`signed` なら絶対値は 2147483647 まで、そうでなければ 4294967295 までで、超えれば (0, 偽)。ただし
+/// -2147483648 は (0x80000000, 偽) (Windows 実機 guest/dlgitem.golden)。
 ///
 /// # 契約
-/// - 拒む: 数字の無い文字と範囲を超える数は `None`
-/// - 後: 値の 32 ビット (負の数は 2 の補数) @kani(user_dialog_item_number) @test(sake::guests dlgitem::the_default_host_matches_windows)
+/// - 後: 値の 32 ビット (負の数は 2 の補数) と、文字の全てが数だったか @kani(user_dialog_item_number) @test(sake::guests dlgitem::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの並びでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], bool) -> Option<u32>)]
-fn number(text: &[u8], signed: bool) -> Option<u32> {
+#[flux_rs::spec(fn(&[u8], bool) -> (u32, bool))]
+fn number(text: &[u8], signed: bool) -> (u32, bool) {
+    const FAILED: (u32, bool) = (0, false);
     let mut rest = text;
-    while let [b' ' | b'\t', tail @ ..] = rest {
+    while let [b' ', tail @ ..] = rest {
         rest = tail;
     }
-    let negative = match rest {
-        [sign @ (b'-' | b'+'), tail @ ..] if signed => {
-            rest = tail;
-            *sign == b'-'
-        }
-        _ => false,
-    };
+    let mut negative = false;
+    while signed && let [b'-', tail @ ..] = rest {
+        negative = !negative;
+        rest = tail;
+    }
     let mut value = 0_u32;
     let mut digits = false;
     while let [digit @ b'0'..=b'9', tail @ ..] = rest {
-        value = value.checked_mul(10)?.checked_add(u32::from(digit.saturating_sub(b'0')))?;
+        let Some(next) = value.checked_mul(10).and_then(|tens| tens.checked_add(u32::from(digit.saturating_sub(b'0')))) else { return FAILED };
+        value = next;
         digits = true;
         rest = tail;
     }
-    let limit = match (signed, negative) {
-        (false, _) => u32::MAX,
-        (true, false) => i32::MAX.unsigned_abs(),
-        (true, true) => i32::MIN.unsigned_abs(),
-    };
-    if !digits || value > limit {
-        return None;
+    let whole = digits && matches!(rest, [] | [0, ..]);
+    if signed && value > i32::MAX.unsigned_abs() {
+        return if negative && value == i32::MIN.unsigned_abs() { (value, false) } else { FAILED };
     }
-    Some(if negative { value.wrapping_neg() } else { value })
+    (if negative { value.wrapping_neg() } else { value }, whole)
+}
+
+/// SetDlgItemInt が項目へ書く文字列。符号付きの -2147483648 は "-0" (Windows 実機 guest/dlgitem.golden)。
+///
+/// # 契約
+/// - 後: 10 進の文字列 @kani(user_dialog_item_spelling) @test(sake::guests dlgitem::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどれでも (書くだけ)
+fn spelled(value: u32, signed: bool) -> String {
+    match value.cast_signed() {
+        i32::MIN if signed => "-0".to_owned(),
+        number if signed => number.to_string(),
+        _ => value.to_string(),
+    }
 }
 
 /// 親 `hwnd` の番号 `id` の、呼んだスレッドの子。無ければ `value` を返す答え。
@@ -109,15 +121,14 @@ fn set_dlg_item_int(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, value, signed): (Hwn
         Ok(child) => child,
         Err(reply) => return Ok(reply),
     };
-    let text = if signed.0 == 0 { value.0.to_string() } else { value.0.cast_signed().to_string() };
-    let mut bytes = text.into_bytes();
+    let mut bytes = spelled(value.0, signed.0 != 0).into_bytes();
     bytes.push(0);
     send(ctx, child, WM_SETTEXT, Arg::Value(0), Arg::Block(bytes), Then::Value(TRUE))
 }
 
 /// # 契約
 /// - 拒む: [`own_item`] の拒むもの
-/// - 後: 子へ WM_GETTEXT を送り、戻った文字の数を返す ([`int_returned`])。無い子は翻訳できた印を FALSE にして 0 @test(sake::guests dlgitem::the_default_host_matches_windows)
+/// - 後: 子があれば最後のエラーを 0 にして WM_GETTEXT (大きさ 94) を送り、戻った文字の数を返す ([`int_returned`])。無い子は翻訳できた印を FALSE にして 0 @test(sake::guests dlgitem::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 印か最後のエラーを書く途中で止まる
 ///
@@ -135,27 +146,29 @@ fn get_dlg_item_int(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, translated, signed):
             return Ok(reply);
         }
     };
+    // 子があれば最後のエラーを 0 にする (guest/dlgitem.golden)。
+    ctx.set_last_error(WinError::SUCCESS)?;
     let then = UserThen::DialogInt { translated, signed: signed.0 != 0 }.then();
-    send(ctx, child, WM_GETTEXT, Arg::Value(NUMBER_TEXT), Arg::Block(vec![0; 30]), then)
+    send(ctx, child, WM_GETTEXT, Arg::Value(NUMBER_TEXT.into()), Arg::Block(vec![0; NUMBER_TEXT.into()]), then)
 }
 
 /// GetDlgItemInt の WM_GETTEXT が戻り、入れ物の中身が `text` だった後。
 ///
 /// # 契約
-/// - 後: 数なら翻訳できた印を TRUE にして値、そうでなければ FALSE にして 0。印の番地が NULL なら書かない @test(sake::guests dlgitem::the_default_host_matches_windows)
+/// - 後: [`number`] の値を返し、読み切れた印を書く。印の番地が NULL なら書かない @test(sake::guests dlgitem::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 印を書く途中で止まる
 ///
 /// 篩型で絞らない: 中身はどの並びでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, bool), &[u8]) -> Result<Reply, End>)]
 pub(crate) fn int_returned(ctx: &mut Ctx<'_, '_, User>, (translated, signed): (Va, bool), text: &[u8]) -> Result<Reply, End> {
-    let value = number(text, signed);
+    let (value, whole) = number(text, signed);
     if translated.get() != 0
-        && let Err(fault) = ctx.write_or_raise(translated, &u32::from(value.is_some()).to_le_bytes())?
+        && let Err(fault) = ctx.write_or_raise(translated, &u32::from(whole).to_le_bytes())?
     {
         return Ok(fault);
     }
-    Ok(Reply::Return(value.unwrap_or(0)))
+    Ok(Reply::Return(value))
 }
 
 /// # 契約
@@ -175,7 +188,7 @@ fn check_dlg_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, check): (Hwnd, Numbe
 
 /// # 契約
 /// - 拒む: 別のスレッドの子なら `Unsupported`
-/// - 後: 番号が `first` 以上 `last` 以下の子へ順に BM_SETCHECK (番号が `check` なら 1、他は 0) を送り TRUE。無い親は FALSE @test(sake::guests dlgitem::the_default_host_matches_windows)
+/// - 後: 番号が `first` 以上 `last` 以下の子へ、子の並びの順に BM_SETCHECK (番号が `check` なら 1、他は 0) を送り TRUE。無い親は FALSE @test(sake::guests dlgitem::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 段を積むか最後のエラーを書く途中で止まる
 ///
@@ -187,14 +200,14 @@ fn check_radio_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, first, last, check): (
         Err(reply) => return Ok(reply),
     };
     let ids = first.0.cast_signed()..=last.0.cast_signed();
-    let mut items: Vec<(i32, Hwnd)> = children
+    // 送る順は番号の順でなく子の並び (作った順。guest/dlgitem.golden)。
+    let items: Vec<(i32, Hwnd)> = children
         .into_iter()
         .filter_map(|child| {
             let Family::Child { id, .. } = ctx.dll().window(child.0)?.family else { return None };
             ids.contains(&id.cast_signed()).then_some((id.cast_signed(), child))
         })
         .collect();
-    items.sort_by_key(|(id, _)| *id);
     let mut steps = Vec::with_capacity(items.len());
     for (id, child) in items {
         if let Err(reply) = own_window_or_fail(ctx, "CheckRadioButton", child.0)? {
