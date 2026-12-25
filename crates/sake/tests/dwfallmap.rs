@@ -1,5 +1,5 @@
-//! 全ての文字の代わりの書体の表 (guest/dwfallmap.c と `sake::win::dwrite::mapchars`) と、両端揃えの広がり方の表 (guest/dwjustset.c と
-//! `sake::win::dwrite::layout::justify`)。
+//! 全ての文字の代わりの書体の表 (guest/dwfallmap.c と `sake_dwrite::mapchars`) と、両端揃えの広がり方の表 (guest/dwjustset.c と
+//! `sake_dwrite::layout::justify`)。
 //!
 //! ゲストは 111 万の文字を九つの地域で調べるので、sake では終わりまで動かさない。Windows 実機の出力 (`guest/dwfallmap.golden`) は表の元に
 //! する。ここでは、上限まで動かす間の答えがどれも成功で、出力が実機と食い違わないことを確かめる。

@@ -60,9 +60,10 @@ const MODE_FIELDS: u32 = 0x007C_0080;
 const BARE_FIELDS: u32 = 0x0058_0000;
 /// 画面のビット数と書き換えの周波数。
 const BITS: u32 = 32;
-pub(in crate::win) const FREQUENCY: u32 = 64;
+/// 一秒に画面を書き直す回数。
+pub const FREQUENCY: u32 = 64;
 /// 番号の順の設定の大きさ (ビット数ごとに同じ並び)。
-pub(in crate::win) const SIZES: [(u32, u32); 13] = [
+pub const SIZES: [(u32, u32); 13] = [
     (640, 480),
     (800, 600),
     (1024, 768),

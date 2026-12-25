@@ -55,7 +55,7 @@ impl<'a> Loans<'a> {
     }
 
     /// プロセス `process` の二つの葉の DLL の状態。
-    pub(in crate::win) fn two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
+    pub fn two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
         self.0.lend_two(process, dlls)
     }
 
@@ -166,7 +166,7 @@ struct Ticket(Rc<()>);
 
 /// 手続きが戻るまで葉の DLL の状態に預ける続き。
 #[derive(Debug)]
-pub(in crate::win) struct Nexts<T>(Vec<(Weak<()>, T)>);
+pub struct Nexts<T>(Vec<(Weak<()>, T)>);
 
 impl<T> Default for Nexts<T> {
     fn default() -> Self {
@@ -191,7 +191,7 @@ impl<T> Nexts<T> {
 }
 
 /// 呼んだ手続きの答えで次にすることを決める葉の DLL。
-pub(in crate::win) trait Continues: DllState {
+pub trait Continues: DllState {
     /// 続き。
     type Next;
 
@@ -245,7 +245,7 @@ fn proceed<D: Continues>(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env
 }
 
 /// 手続き `target` を引数 `args` で呼び、戻ったら `next` を続ける ([`Continues::returned`])。
-pub(in crate::win) fn call<D: Continues>(ctx: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, next: D::Next) -> Reply {
+pub fn call<D: Continues>(ctx: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, next: D::Next) -> Reply {
     let ticket = ctx.dll_mut().nexts().hold(next);
     Reply::Call(Callback { target, args, then: Then::Leaf(Resume { ticket, proceed: proceed::<D> }) })
 }

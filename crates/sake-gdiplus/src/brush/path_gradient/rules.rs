@@ -3,7 +3,7 @@
 use crate::brush::blend::Blend;
 use crate::matrix::Matrix;
 use crate::objects::Point;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 道のグラデーションの筆。
 #[derive(Clone, Debug, PartialEq, Eq)]

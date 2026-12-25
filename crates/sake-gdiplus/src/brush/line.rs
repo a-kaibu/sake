@@ -22,7 +22,7 @@ use crate::brush::kind::{change_kind, tell_kind};
 use crate::brush::turning::{Turning, give_turn, multiply_turn, set_turn, straighten_brush, turn_brush};
 use crate::matrix::Matrix;
 use crate::objects::{self, Point, whole};
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 pub(crate) use self::rules::Line;

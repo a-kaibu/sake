@@ -3,7 +3,7 @@
 //! 規則は Windows 実機の格子 (guest/gdipmat.c: 選んだ行列と疑似乱数の行列を全ての関数に通した出力、guest/gdipmat.golden) から決めた。
 //! 式の順序と括弧は、丸めた後のビットが全ての行で Windows と同じになる形で、入れ替えると下の桁が変わる。
 
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::objects::Point;
 
 /// 平面のアフィン変換。点 (x, y) を (x m11 + y m21 + dx, x m12 + y m22 + dy) へ移す。`==` はビットの一致。

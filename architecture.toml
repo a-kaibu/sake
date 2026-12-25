@@ -286,7 +286,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-core", "sake-cpu", "sake-crt", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-mem", "sake-meter", "sake-mpeg1", "sake-pe", "sake-raster", "sake-shader", "sake-font", "sake-vector", "sake-variant", "sake-shape", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2", "zerocopy", "sake-num", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-gl", "sake-guestmem", "sake-image", "sake-isa", "sake-mem", "sake-meter", "sake-mpeg1", "sake-num", "sake-pe", "sake-raster", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha1", "sha2", "zerocopy"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -297,7 +297,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-gdiplus", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -307,7 +307,57 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-tablegen"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-raster", "sake-tablegen", "sake-vector"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-ddraw]
+about = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) と、Direct3D 8・9 と共通の決まり"
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-num", "sake-raster", "zerocopy"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-d3d9]
+about = "葉の DLL の d3d8 と d3d9 (Direct3D 8 と 9)"
+dependencies = ["flux-rs", "kome", "sake", "sake-ddraw", "sake-raster", "sake-shader", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dxgi]
+about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-raster", "sake-shader", "sake-vector"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-d3d12]
+about = "葉の DLL の d3dcompiler・d3dx9・d3d12 (シェーダーのコンパイラ、D3DX 9、Direct3D 12)"
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-shader"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dwrite]
+about = "葉の DLL の dwrite (DirectWrite)"
+dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-shape", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -20,9 +20,8 @@
 //! - nonclient.size0・size100・null: 失敗して最後のエラーを変えず、cbSize の外を書いてはならない。
 //! - iconfont.60・iconfont.0・iconmetrics・minimized・animation: 構造の中身。
 
-use crate::indexed::hex;
+use sake_tablegen::{hex, table};
 use std::collections::BTreeMap;
-use sake_tablegen::table;
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
 const MARK: u32 = 1234;

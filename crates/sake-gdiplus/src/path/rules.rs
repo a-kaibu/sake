@@ -4,7 +4,7 @@
 //! 全ての行で Windows と同じになる形で、入れ替えると下の桁が変わる。
 
 use crate::objects::Point;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 点の種類 (`PathPointType` の下の 3 ビット) の部分。

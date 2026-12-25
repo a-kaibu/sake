@@ -10,7 +10,7 @@ use crate::Gdiplus;
 use crate::graphics::Graphics;
 use crate::graphics::page::Page;
 use crate::objects::{self, whole};
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 領域の関数。

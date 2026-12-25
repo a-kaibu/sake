@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::indexed::{hex, signed};
+use sake_tablegen::hex;
+use crate::indexed::signed;
 
 /// 小さい順の番号を、続き (両端を含む) にまとめる。
 pub fn spans(indices: impl Iterator<Item = i32>) -> Vec<(i32, i32)> {

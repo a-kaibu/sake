@@ -8,8 +8,7 @@
 //!   60 バイト)、` metrics.a=TRUE error=E W0,..,W13` (TEXTMETRICA の 53 バイト、残りの三バイトは書かれなかった 0xCC)、
 //!   ` properties=0x0 error=0x0 0x10,W1,W2,W3` (SCRIPT_FONTPROPERTIES)。
 
-use sake_tablegen::{Lines, table};
-use crate::indexed::hex;
+use sake_tablegen::{Lines, hex, table};
 
 /// guest/dxfont.c が測った節の名前と、論理フォントの頭の七語 (高さ・幅・傾き・向き・太さ・文字集合など・品質など) と名前。
 const SECTIONS: [(&str, [u32; 7], &str); 3] = [

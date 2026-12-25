@@ -40,7 +40,7 @@
 //! guest/icons.golden の `icon.I=` と `cursor.I=` の行からは、LoadIconA・LoadCursorA(NULL, I) の結果の表を作る。
 
 use std::collections::BTreeMap;
-use sake_tablegen::Lines;
+use sake_tablegen::{Lines, hex};
 
 /// ゲストが呼ぶ前に置く最後のエラー (これが残れば変えない)。
 pub const MARK: u32 = 1234;
@@ -56,12 +56,6 @@ const SCANNED: (i32, i32) = (-0x100, 0x2710);
 const SCANNED_CAPS: (i32, i32) = (-0x100, 0x200);
 /// GetDeviceCaps の表の番号の数 (0x00-0x7F)。
 const CAPS: usize = 0x80;
-
-/// `0x` の 16 進の 32 ビット。
-pub fn hex(text: &str) -> Result<u32, String> {
-    let digits = text.strip_prefix("0x").ok_or_else(|| format!("16 進でない: {text}"))?;
-    u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
-}
 
 /// `0x` の 16 進の 32 ビットを符号付きで。
 pub fn signed(text: &str) -> Result<i32, String> {

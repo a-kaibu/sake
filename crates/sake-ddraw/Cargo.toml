@@ -1,0 +1,30 @@
+[package]
+name = "sake-ddraw"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "葉の DLL の ddraw (DirectDraw と Direct3D 7 まで) と、Direct3D 8・9 と共通の決まり"
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+flux-rs.workspace = true
+kome.workspace = true
+sake.workspace = true
+libm.workspace = true
+sake-num.workspace = true
+sake-raster.workspace = true
+zerocopy.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+sake-host-fake.workspace = true
+sake-testkit.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

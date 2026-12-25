@@ -284,8 +284,6 @@ dependencies = [
  "sake-num",
  "sake-pe",
  "sake-raster",
- "sake-shader",
- "sake-shape",
  "sake-tablegen",
  "sake-variant",
  "sake-vector",
@@ -327,6 +325,68 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-d3d12"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-shader",
+]
+
+[[package]]
+name = "sake-d3d9"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-ddraw",
+ "sake-raster",
+ "sake-shader",
+ "sake-tablegen",
+]
+
+[[package]]
+name = "sake-ddraw"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "libm",
+ "sake",
+ "sake-num",
+ "sake-raster",
+ "zerocopy",
+]
+
+[[package]]
+name = "sake-dwrite"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-raster",
+ "sake-shape",
+ "sake-tablegen",
+]
+
+[[package]]
+name = "sake-dxgi"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-cpu",
+ "sake-raster",
+ "sake-shader",
+ "sake-vector",
+]
+
+[[package]]
 name = "sake-font"
 version = "0.1.0"
 dependencies = [
@@ -356,7 +416,9 @@ dependencies = [
  "libm",
  "sake",
  "sake-cpu",
+ "sake-raster",
  "sake-tablegen",
+ "sake-vector",
 ]
 
 [[package]]
@@ -540,6 +602,11 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-d3d12",
+ "sake-d3d9",
+ "sake-ddraw",
+ "sake-dwrite",
+ "sake-dxgi",
  "sake-gdiplus",
  "sha2",
 ]

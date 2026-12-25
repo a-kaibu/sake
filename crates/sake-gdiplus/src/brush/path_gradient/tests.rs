@@ -2,7 +2,7 @@
 
 use super::rules::PathGradient;
 use crate::objects::Point;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 const GOLDEN: &str = include_str!("../../../../../guest/gdippgrad.golden");
 

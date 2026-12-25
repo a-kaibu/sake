@@ -18,7 +18,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdiplus;
 use crate::objects;
 use crate::path::Path;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 pub(crate) use self::rules::Cap;

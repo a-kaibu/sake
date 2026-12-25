@@ -119,7 +119,7 @@ pub struct Dib {
 
 /// 他の DLL の面の画素を描く先にする、貸したメモリ DC ([`Gdi::lend`])。写せないので、返せるのは一度だけ。
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Lent {
+pub struct Lent {
     /// DC。
     dc: Hgdi,
     /// 初めに選んだ、面の画素のビットマップ。
@@ -133,7 +133,8 @@ impl Lent {
     /// - 後: 貸した DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
-    pub(crate) const fn handle(&self) -> u32 {
+    #[must_use]
+    pub const fn handle(&self) -> u32 {
         self.dc.0
     }
 }
@@ -566,7 +567,7 @@ impl Gdi {
     /// - 失敗: 変えうる self — ビットマップを入れた後で DC を入れられなければ、ビットマップを外してから返る
     /// - 順序: ビットマップを入れてから DC を入れる
     #[flux_rs::spec(fn(&mut Self, Dib) -> Option<Lent>)]
-    pub(crate) fn lend(&mut self, dib: Dib) -> Option<Lent> {
+    pub fn lend(&mut self, dib: Dib) -> Option<Lent> {
         let bitmap = self.insert(Object::Bitmap(Bitmap::Dib(dib), None))?;
         let dc = self.new_dc(Surface::Bitmap(bitmap), None);
         let Some(dc) = self.insert(Object::Dc(dc)) else {
@@ -581,7 +582,7 @@ impl Gdi {
     /// # 契約
     /// - 後: 貸した DC と面のビットマップが無い。ゲストが DC に選び直した他のビットマップは残る @test(sake::guests dddc::the_default_host_matches_windows)
     /// - 変える: self
-    pub(crate) fn take_back(&mut self, lent: &Lent) {
+    pub fn take_back(&mut self, lent: &Lent) {
         self.retire_dc(lent.dc);
         self.remove(lent.bitmap);
     }

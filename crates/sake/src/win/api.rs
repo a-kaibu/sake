@@ -203,7 +203,7 @@ pub fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 /// - 失敗: 何も変えない @test(sake::guests gdirect::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ 0 — パニックしない)
-pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
+pub fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
     let at = index.saturating_mul(4);
     bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes)
 }

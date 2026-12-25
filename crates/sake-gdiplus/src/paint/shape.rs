@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use sake_cpu::alu::low32;
 
-use sake::win::division::ceil_div;
+use sake_raster::division::ceil_div;
 use crate::paint::area::{Samples, density, sample_place};
 use crate::paint::cover::Strip;
 

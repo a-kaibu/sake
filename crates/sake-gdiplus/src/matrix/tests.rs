@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::rules::{Matrix, Order};
 use crate::objects::Point;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 const GOLDEN: &str = include_str!("../../../../guest/gdipmat.golden");

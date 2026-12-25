@@ -28,7 +28,7 @@ struct BodyId(u64);
 
 /// 一つの DLL の全てのオブジェクト。`F` はポインタの種類、`K` はオブジェクトの種類と状態。
 #[derive(Debug)]
-pub(in crate::win) struct SharedObjects<F, K> {
+pub struct SharedObjects<F, K> {
     bodies: BTreeMap<BodyId, Body<F, K>>,
     /// ポインタからオブジェクトへ。
     owners: BTreeMap<u32, BodyId>,
@@ -38,7 +38,7 @@ pub(in crate::win) struct SharedObjects<F, K> {
 
 /// 参照を一つ減らした後。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Dropped {
+pub enum Dropped {
     /// 残りの参照の数。
     Left(u32),
     /// 最後の参照だった: 空ける区画。
@@ -60,7 +60,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
-    pub(in crate::win) fn kind_ref(&self, addr: u32) -> Option<&K> {
+    pub fn kind_ref(&self, addr: u32) -> Option<&K> {
         Some(&self.bodies.get(self.owners.get(&addr)?)?.kind)
     }
 
@@ -73,7 +73,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
     #[flux_rs::spec(fn(&mut Self, F, u32, K))]
-    pub(in crate::win) fn insert(&mut self, face: F, addr: u32, kind: K) {
+    pub fn insert(&mut self, face: F, addr: u32, kind: K) {
         let id = BodyId(self.next);
         self.next = self.next.wrapping_add(1);
         self.bodies.insert(id, Body { refs: 1, faces: BTreeMap::from([(face, addr)]), kind });
@@ -116,7 +116,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// - 後: `face` のポインタ @test(faces_share_one_reference_count)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    pub(in crate::win) fn face(&self, addr: u32, face: F) -> Option<u32> {
+    pub fn face(&self, addr: u32, face: F) -> Option<u32> {
         self.bodies.get(self.owners.get(&addr)?)?.faces.get(&face).copied()
     }
 
@@ -143,7 +143,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
     #[flux_rs::spec(fn(&mut Self, u32, F, u32) -> Result<(), End>)]
-    pub(in crate::win) fn add_face(&mut self, addr: u32, face: F, made: u32) -> Result<(), End> {
+    pub fn add_face(&mut self, addr: u32, face: F, made: u32) -> Result<(), End> {
         let id = *self.owners.get(&addr).ok_or(state("面を足す COM のオブジェクトが無い"))?;
         let body = self.bodies.get_mut(&id).ok_or(state("COM のオブジェクトの表"))?;
         body.faces.insert(face, made);
@@ -161,7 +161,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, End) -> Result<u32, End>)]
-    pub(in crate::win) fn add_ref(&mut self, addr: u32, missing: End) -> Result<u32, End> {
+    pub fn add_ref(&mut self, addr: u32, missing: End) -> Result<u32, End> {
         let Some(id) = self.owners.get(&addr) else { return Err(missing) };
         let Some(body) = self.bodies.get_mut(id) else { return Err(missing) };
         body.refs = added(body.refs).ok_or(End::Limit(Resource::Objects))?;
@@ -177,7 +177,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<Dropped>)]
-    pub(in crate::win) fn release(&mut self, addr: u32) -> Option<Dropped> {
+    pub fn release(&mut self, addr: u32) -> Option<Dropped> {
         self.release_kind(addr).map(|(dropped, _)| dropped)
     }
 
@@ -218,7 +218,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut K>)]
-    pub(in crate::win) fn kind_mut(&mut self, addr: u32) -> Option<&mut K> {
+    pub fn kind_mut(&mut self, addr: u32) -> Option<&mut K> {
         Some(&mut self.bodies.get_mut(self.owners.get(&addr)?)?.kind)
     }
 }

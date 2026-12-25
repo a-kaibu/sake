@@ -68,17 +68,17 @@ leaves! {
         Combase = combase: sake::win::combase;
         Comdlg32 = comdlg32: sake::win::comdlg32;
         Crypt32 = crypt32: sake::win::crypt32;
-        D2d1 = d2d1: sake::win::d2d1;
-        D3d12 = d3d12: sake::win::d3d12;
-        D3d8 = d3d8: sake::win::d3d8;
-        D3d9 = d3d9: sake::win::d3d9;
-        D3dcompiler = d3dcompiler: sake::win::d3dcompiler;
-        D3dx9 = d3dx9: sake::win::d3dx9;
-        Ddraw = ddraw: sake::win::ddraw;
+        D2d1 = d2d1: sake_dxgi::d2d1;
+        D3d12 = d3d12: sake_d3d12::d3d12;
+        D3d8 = d3d8: sake_d3d9::d3d8;
+        D3d9 = d3d9: sake_d3d9::d3d9;
+        D3dcompiler = d3dcompiler: sake_d3d12::d3dcompiler;
+        D3dx9 = d3dx9: sake_d3d12::d3dx9;
+        Ddraw = ddraw: sake_ddraw::ddraw;
         Dinput8 = dinput8: sake::win::dinput8;
         Dnsapi = dnsapi: sake::win::dnsapi;
-        Dwrite = dwrite: sake::win::dwrite;
-        Dxgi = dxgi: sake::win::dxgi;
+        Dwrite = dwrite: sake_dwrite;
+        Dxgi = dxgi: sake_dxgi::dxgi;
         Hid = hid: sake::win::hid;
         Imagehlp = imagehlp: sake::win::imagehlp;
         Mpr = mpr: sake::win::mpr;
@@ -96,7 +96,7 @@ leaves! {
         Xinput1_4 = xinput1_4: sake::win::xinput1_4;
     }
     borrowing {
-        D3d11 = sake::win::d3d11;
+        D3d11 = sake_dxgi::d3d11;
         Dinput = sake::win::dinput;
         Xaudio2_8 = sake::win::xaudio2_8;
         Xaudio2_9 = sake::win::xaudio2_9;

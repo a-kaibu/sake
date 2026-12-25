@@ -31,7 +31,7 @@ const PHYSICAL: u64 = 0x2_0000_0000;
 /// 頁ファイルの全体と空き (物理の全体を含む)。
 const PAGE_FILE: u64 = 0x2_8000_0000;
 /// GlobalMemoryStatus の物理の量の上限 (2 GB)。
-pub(in crate::win) const PHYSICAL_LIMIT: u32 = 0x7FFF_FFFF;
+pub const PHYSICAL_LIMIT: u32 = 0x7FFF_FFFF;
 /// GlobalMemoryStatus の頁ファイルの量の上限 (4 GB)。
 const PAGE_FILE_LIMIT: u32 = 0xFFFF_FFFF;
 /// 利用者の仮想の空間の大きさ (0x10000 から 0x7FFEFFFF)。

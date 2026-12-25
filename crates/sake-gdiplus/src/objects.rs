@@ -26,10 +26,10 @@ use crate::image::Image;
 use crate::matrix::Matrix;
 use crate::path::Path;
 use crate::pen::Pen;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::region::Region;
 use crate::status::Status;
-use sake::win::geom;
+use sake_raster::geom;
 
 /// 平面の点。
 pub(super) type Point = geom::Point<Real>;

@@ -154,7 +154,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
 /// DLL を読み込む動作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(in crate::win) enum Deed {
+pub enum Deed {
     /// ウィンドウを作った。
     Window,
     /// ウィンドウを見せた。
@@ -396,7 +396,8 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: `deed` だけをしたことになる @kani(companion_deeds)
-    pub(in crate::win) const fn of(deed: Deed) -> Deeds {
+    #[must_use]
+    pub const fn of(deed: Deed) -> Deeds {
         Deeds(deed.bit())
     }
 

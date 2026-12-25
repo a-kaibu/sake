@@ -11,9 +11,22 @@ mod literal;
 
 pub use literal::readable;
 
+/// 表を書く関数の答え。
+pub type Done = Result<(), Box<dyn Error>>;
+
+/// 測った出力 `golden` から作れなかった理由に、その名前を付ける。
+pub fn of<T>(golden: &str, made: Result<T, String>) -> Result<T, String> {
+    made.map_err(|error| format!("{golden}: {error}"))
+}
+
 /// 表の Rust `code` を `OUT_DIR/<name>` に書く。
-pub fn write(out: &Path, name: &str, code: &str) -> Result<(), Box<dyn Error>> {
-    Ok(fs::write(out.join(name), readable(code))?)
+pub fn write(out: &Path, name: &str, code: &str) -> Done {
+    write_bytes(out, name, readable(code).as_bytes())
+}
+
+/// `include_bytes!` で読む表 `bytes` を `OUT_DIR/<name>` に書く。
+pub fn write_bytes(out: &Path, name: &str, bytes: &[u8]) -> Done {
+    Ok(fs::write(out.join(name), bytes)?)
 }
 
 /// golden の中身。golden が変われば作り直すよう cargo に伝える。
@@ -23,13 +36,13 @@ pub fn read(golden: &Path) -> Result<String, Box<dyn Error>> {
 }
 
 /// golden `golden` を `generate` で表にして `OUT_DIR/<name>` に書く。
-pub fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
+pub fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result<String, String>) -> Done {
     let table = generate(&read(golden)?).map_err(|error| format!("{}: {error}", golden.display()))?;
     write(out, name, &table)
 }
 
 /// guest の二つの golden `names` を `generate` で一つの表にして `OUT_DIR/<name>` に書く。
-pub fn pair(guest: &Path, out: &Path, names: [&str; 2], name: &str, generate: fn(&str, &str) -> Result<String, String>) -> Result<(), Box<dyn Error>> {
+pub fn pair(guest: &Path, out: &Path, names: [&str; 2], name: &str, generate: fn(&str, &str) -> Result<String, String>) -> Done {
     let [first, second] = names.map(|golden| read(&guest.join(golden)));
     let table = generate(&first?, &second?).map_err(|error| format!("{names:?}: {error}"))?;
     write(out, name, &table)
@@ -100,4 +113,25 @@ pub fn u32_table(doc: &str, name: &str, entries: &[u32]) -> String {
 /// 測った出力の数 `text`。
 pub fn number<T: std::str::FromStr>(text: &str) -> Result<T, String> {
     text.parse().map_err(|_| format!("数でない: {text}"))
+}
+
+/// `0x` の 16 進の 32 ビット。
+pub fn hex(text: &str) -> Result<u32, String> {
+    let digits = text.strip_prefix("0x").ok_or_else(|| format!("16 進でない: {text}"))?;
+    u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
+}
+
+/// `\uXXXX` を戻した文字列。
+pub fn unescape(text: &str) -> Result<String, String> {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("\\u") {
+        out.push_str(rest.get(..at).ok_or("切れ目")?);
+        let hex = rest.get(at.saturating_add(2)..at.saturating_add(6)).ok_or_else(|| format!("短い \\u: {text}"))?;
+        let unit = u32::from_str_radix(hex, 16).map_err(|error| format!("{text}: {error}"))?;
+        out.push(char::from_u32(unit).ok_or_else(|| format!("文字でない \\u{hex}"))?);
+        rest = rest.get(at.saturating_add(6)..).ok_or("切れ目")?;
+    }
+    out.push_str(rest);
+    Ok(out)
 }

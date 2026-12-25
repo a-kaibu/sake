@@ -10,7 +10,7 @@ use crate::guest::Va;
 
 /// 呼び返しが 0 を返したとき。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum OnZero {
+pub enum OnZero {
     /// 残りを呼ばずに終える。
     Stop,
     /// 答えに関わらず残りを呼ぶ。
@@ -34,7 +34,8 @@ pub struct Calls {
 ///
 /// # 契約
 /// - 後: 並びが空なら `value`。他は初めの引数の呼び出しで、`on_zero` が止めるなら 0 が返った所で、他は尽きた所で `value` @test(sake::guests calinfo::the_default_host_matches_windows) @test(sake::guests d3d9rule::the_default_host_matches_windows)
-pub(in crate::win) fn each(target: Va, mut calls: Vec<Vec<Arg>>, on_zero: OnZero, value: u32) -> Reply {
+#[must_use]
+pub fn each(target: Va, mut calls: Vec<Vec<Arg>>, on_zero: OnZero, value: u32) -> Reply {
     calls.reverse();
     Box::new(Calls { target, rest: calls, on_zero, value }).next()
 }
@@ -61,7 +62,7 @@ pub(in crate::win) fn texts_only(texts: Vec<Vec<u8>>) -> Vec<Vec<Arg>> {
 
 /// ゲストのオブジェクトの方法の呼び出し一つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::win) struct Method {
+pub struct Method {
     /// オブジェクト。
     object: u32,
     /// 仮想関数の表の番号。
@@ -72,17 +73,20 @@ pub(in crate::win) struct Method {
 
 impl Method {
     /// オブジェクト `object` の `slot` 番目の方法を引数 `args` で呼ぶ。
-    pub(in crate::win) const fn new(object: u32, slot: u32, args: Vec<Arg>) -> Method {
+    #[must_use]
+    pub const fn new(object: u32, slot: u32, args: Vec<Arg>) -> Method {
         Method { object, slot, args }
     }
 
     /// `object` の IUnknown::AddRef。
-    pub(in crate::win) const fn add_ref(object: u32) -> Method {
+    #[must_use]
+    pub const fn add_ref(object: u32) -> Method {
         Method::new(object, 1, Vec::new())
     }
 
     /// `object` の IUnknown::Release。
-    pub(in crate::win) const fn release(object: u32) -> Method {
+    #[must_use]
+    pub const fn release(object: u32) -> Method {
         Method::new(object, 2, Vec::new())
     }
 }
@@ -104,7 +108,7 @@ pub struct Methods {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<D>, Vec<Method>, u32) -> Result<Reply, End>)]
-pub(in crate::win) fn methods<D: DllState>(ctx: &mut Ctx<'_, '_, D>, mut methods: Vec<Method>, value: u32) -> Result<Reply, End> {
+pub fn methods<D: DllState>(ctx: &mut Ctx<'_, '_, D>, mut methods: Vec<Method>, value: u32) -> Result<Reply, End> {
     methods.reverse();
     Box::new(Methods { rest: methods, value }).next(ctx)
 }
