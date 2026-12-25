@@ -9,7 +9,9 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::foreign;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
-use super::rules::{self, Kind, Refusal};
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::rect;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
 use sake::guest::Va;
@@ -188,7 +190,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
     given(Va::new(under))?;
     given(rect)?;
     let size = source::outside(ctx, API, under)?.size;
-    let rect = rules::clipped(source::words_at(ctx, rect, size)?, size)?;
+    let rect = rect::clipped(source::words_at(ctx, rect, size)?, size)?;
     retain(ctx, API, under)?;
     *object_mut(ctx, API, this)? = Object::Clipper(Some(Clipper { source: under, rect }));
     Ok(())

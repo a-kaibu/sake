@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 8718844269801dd44f5c15647adf8bb3d75948af176a847eae1ab750d2156592 # shrinks to words = [2147483647, 2147483647, 1, 2147483647], size = Size { width: 0, height: 0 }
+cc 1f78decd11f9b2f7f670d2dbb970f8fe259939f0ab358699e1de4ddf4fc6ec6d # shrinks to start = 2147483647, count = 2147483647, length = 2147483648
+cc 3911b241873718968fdbdaa08b106db1cd7ea372422d7f600ab2c16a997ad155 # shrinks to words = [0, 0, 0, -1]
+cc 13b437ce380905f41ec8af796be4284c7dcdbddd1681d025972c786a1d1621f3 # shrinks to start = 1, count = 0, length = 2

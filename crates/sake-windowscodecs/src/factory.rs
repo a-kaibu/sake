@@ -19,7 +19,10 @@ use super::format::format_of;
 use super::info::{create_component_info, info_of};
 use super::loads;
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
-use super::rules::{self, Locks, Refusal};
+use sake_windowscodecs_core::buffer::{cached, long_enough, span, wide_enough};
+use sake_windowscodecs_core::lock::Locks;
+use sake_windowscodecs_core::rect::cut;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::scaler::State;
 use super::transform::{Turning, guest_source};
 use super::source;
@@ -281,7 +284,7 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, 
 ///
 /// # 契約
 /// - 拒む: 工場でない物なら `End`。形式を読めないか出力先に書けなければ access violation
-/// - 後: 拒みは出力先の NULL、[`rules::cached`]、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)
+/// - 後: 拒みは出力先の NULL、[`sake_windowscodecs_core::buffer::cached`]、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
@@ -290,7 +293,7 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, 
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmap";
     settled(factory(ctx, API, this.0).and(given(out)).and_then(|()| {
-        let now = rules::cached(option.0)?;
+        let now = cached(option.0)?;
         let size = sized(width.0, height.0)?;
         let format = format_at(ctx, API, format)?;
         let held = bitmap::placed(ctx, format, size)?;
@@ -331,9 +334,9 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
         let picture = sized(width.0, height.0)?;
         let format = format_at(ctx, API, format)?;
         let row = format.row_bytes(width.0);
-        rules::wide_enough(row, stride.0)?;
-        rules::long_enough(row, stride.0, height.0, size.0)?;
-        let bytes = rules::span(row, stride.0, height.0);
+        wide_enough(row, stride.0)?;
+        long_enough(row, stride.0, height.0, size.0)?;
+        let bytes = span(row, stride.0, height.0);
         let pixels = read_many(ctx, data, usize::try_from(bytes).map_err(|_| Refusal::ValueOverflow)?)?;
         let held = bitmap::held(ctx, stride.0, bytes)?;
         write(ctx, Va::new(held.at), &pixels)?;
@@ -400,7 +403,7 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
 ///
 /// # 契約
 /// - 拒む: 工場でない物と、WIC の物でない源なら `End`。出力先に書けなければ access violation
-/// - 後: 源か出力先の NULL は E_INVALIDARG、範囲の拒みは [`rules::cut`]。他は源に切り詰めた矩形を今写したビットマップを作る @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @kani(wic_ranges_are_cut)
+/// - 後: 源か出力先の NULL は E_INVALIDARG、範囲の拒みは [`sake_windowscodecs_core::rect::cut`]。他は源に切り詰めた矩形を今写したビットマップを作る @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @kani(wic_ranges_are_cut)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
@@ -417,8 +420,8 @@ fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, u
     }
     settled(factory(ctx, API, this.0).and(given(out)).and(given(Va::new(under.0))).and_then(|()| {
         let whole = source::outside(ctx, API, under.0)?.size;
-        let (x, width) = rules::cut(x.0, width.0, whole.width)?;
-        let (y, height) = rules::cut(y.0, height.0, whole.height)?;
+        let (x, width) = cut(x.0, width.0, whole.width)?;
+        let (y, height) = cut(y.0, height.0, whole.height)?;
         let copy = bitmap::copied(ctx, API, under.0, Rect { x, y, size: Size { width, height } })?;
         hand_out(ctx, Object::Bitmap(copy), out)
     }))

@@ -38,7 +38,18 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cpu", "sha1", "sha2", "sake-save", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-advapi32-core]
+about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -290,7 +301,7 @@ process_globals = []
 
 [component.sake-dxgi]
 about = "葉の DLL の dxgi・d3d11・d2d1 (DXGI、Direct3D 11、Direct2D)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-d2d1-core", "sake-d3d11-core", "sake-raster", "sake-shader", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -321,7 +332,18 @@ process_globals = []
 
 [component.sake-gdi32]
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
-dependencies = ["flux-rs", "kome", "sake", "sake-font", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-font", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-gdi32-core]
+about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-raster"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -963,7 +985,18 @@ process_globals = []
 
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
-dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-ordered"]
+dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-windowscodecs-core]
+about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-image", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

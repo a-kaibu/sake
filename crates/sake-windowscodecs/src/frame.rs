@@ -19,7 +19,8 @@ use super::flow;
 use super::needs;
 use super::objects::{Face, Facts, Halt, Object, add_ref, given, object, object_mut, query_interface, release, settled, write};
 use super::reader;
-use super::rules::Refusal;
+use super::hresult::code;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
 use sake::guest::{Va, len32, len64};
@@ -558,7 +559,7 @@ fn get_picture_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _, _, count
     let decoding = framed(ctx, API, this.0)?.0;
     let (container, profile, profiled) = (decoding.file.container, decoding.file.extras.profile, decoding.profiled);
     if matches!(container, Container::Bmp | Container::Gif) {
-        return Ok(Reply::Return(Refusal::UnsupportedOperation.code()));
+        return Ok(Reply::Return(code(Refusal::UnsupportedOperation)));
     }
     settled(given(count).and_then(|()| {
         if profile {
@@ -586,7 +587,7 @@ fn get_picture_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (Com
     const API: &str = "IWICBitmapFrameDecode::GetThumbnail";
     let file = Rc::clone(&framed(ctx, API, this.0)?.0.file);
     if file.container != Container::Jpeg {
-        return Ok(Reply::Return(Refusal::NoThumbnail.code()));
+        return Ok(Reply::Return(code(Refusal::NoThumbnail)));
     }
     settled(given(out).and_then(|()| {
         if file.extras.thumbnail {

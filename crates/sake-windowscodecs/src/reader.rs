@@ -20,7 +20,7 @@ use super::loads;
 use super::names::Listing;
 use super::needs;
 use super::objects::{Face, Halt, Object, add_ref, given, hand_out, made, object, query_interface, release, retain, settled, shown, write};
-use super::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

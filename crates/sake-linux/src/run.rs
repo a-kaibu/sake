@@ -8,6 +8,7 @@ use std::ffi::CString;
 
 use kome::{Instant, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::host::{Clock, Console, Control};
+use sake_mem::guest::len64;
 use sake_files::store::Store;
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::Spaces;
@@ -15,10 +16,11 @@ use sake_process::space::Spaces;
 use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
-use crate::calls::{self, smallest_stack, Interruption, Await, JobCall, Loaded, Request, Sending, Service, Sharing, Spawn};
+use crate::calls::{self, smallest_stack, ArgumentsRead, Interruption, Await, JobCall, Loaded, Request, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
+use sake_linux_core::cmdline;
 use sake_linux_core::schedule::{self, Exit, Idle, Reap};
 use crate::stack::Identity;
 use crate::end::{Case, End, Signal, Unsupported, state};
@@ -102,6 +104,14 @@ enum Entry<C> {
 }
 
 impl<C> Entry<C> {
+    /// 終わっていないプロセスの置いたもの。
+    const fn placed(&mut self) -> Option<&mut Placed<C>> {
+        match self {
+            Entry::Ready(task) | Entry::Waiting(task, _) | Entry::Blocked(task, _) | Entry::Suspended(task) => Some(&mut task.placed),
+            Entry::Ended { .. } => None,
+        }
+    }
+
     /// 終わっていないプロセスのシグナルの設定。
     const fn signals(&mut self) -> Option<&mut Signals> {
         match self {
@@ -449,6 +459,10 @@ impl<M: Machine> Processes<M> {
                 Err(Refused::Call(case)) => End::Unsupported(Unsupported::Use { call: request.number, case }),
                 Err(Refused::Signal(signal)) => End::Unsupported(Unsupported::Stop(signal)),
             },
+            calls::Outcome::Arguments(read) => {
+                let value = self.arguments(task, disk, read)?;
+                return self.answer(task, value);
+            }
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting() else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
@@ -557,6 +571,49 @@ impl<M: Machine> Processes<M> {
             }
         }
         Ok(answer)
+    }
+
+    /// `task` の読む、他のプロセス (か自分) の引数の並びを、今のメモリから写して、戻す答えを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち主がもう居なければ ESRCH、書く先に触れられなければ EFAULT
+    /// - 後: 写した長さ。終わって受け取られていないプロセスなら 0 @test(processes_behave_like_linux)
+    /// - 変える: self, disk, task
+    /// - 失敗: 変えうる self, disk, task — 写した後で止まる
+    fn arguments<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, read: ArgumentsRead) -> Result<u64, End> {
+        let ArgumentsRead { fd, process, from, at, count } = read;
+        if !M::ABI.reaches(at, count) {
+            return Ok(failure(Errno::BadAddress));
+        }
+        // (呼んだプロセスは、表から外れている)
+        let strings = if process == task.own.identity().process {
+            self.argument_strings(&mut task.placed)?
+        } else {
+            match self.tasks.remove(&process) {
+                Some(mut entry) => {
+                    let strings = entry.placed().map(|owner| self.argument_strings(owner));
+                    self.tasks.insert(process, entry);
+                    // (終わって受け取られていないプロセスには、引数の並びが無い)
+                    let Some(strings) = strings else { return Ok(0) };
+                    strings?
+                }
+                None => return Ok(failure(Errno::NoProcess)),
+            }
+        };
+        let (area, arguments) = strings;
+        let piece = cmdline::piece(&area, arguments, from, count);
+        let written = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout }.copy_out(at, piece)?;
+        if written == 0 && !piece.is_empty() {
+            return Ok(failure(Errno::BadAddress));
+        }
+        let written = len64(written);
+        disk.files.arguments_passed(fd, written).map_err(broken)?;
+        Ok(written)
+    }
+
+    /// `placed` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。
+    fn argument_strings(&mut self, placed: &mut Placed<M::Cpu>) -> Result<(Vec<u8>, usize), End> {
+        ProcessMemory { space: self.spaces.of(placed.process), layout: &mut placed.layout }.argument_strings()
     }
 
     /// システムコールの答えを戻して、実行待ちにする。

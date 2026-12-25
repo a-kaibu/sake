@@ -26,7 +26,6 @@ pub mod drawnbuffer;
 pub mod attrs;
 pub mod device;
 mod entry;
-mod halftone;
 pub mod control;
 pub mod draw;
 pub use self::draw::{ClassBrush, erase_background};

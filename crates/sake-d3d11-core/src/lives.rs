@@ -47,7 +47,7 @@ pub struct Object<K> {
     pub kind: K,
     /// IDXGIDevice::OfferResources で手放したまま、まだ取り戻していないか。
     #[save(8, absent = false)]
-    pub offered: bool,
+    offered: bool,
 }
 
 impl<K> Object<K> {
@@ -256,6 +256,32 @@ impl<K: Kind> Objects<K> {
         self.get_mut(id).ok_or(Refused::Missing)?.faces.insert(face, addr);
         self.faces.insert(addr, id);
         Ok(())
+    }
+
+    /// `ids` を全て、手放した (`offered`) か、取り戻した状態にする。既にその状態の物があれば、何も変えずに偽。
+    ///
+    /// # 契約
+    /// - 拒む: 無いオブジェクトがあれば `Missing`
+    /// - 後: 真なら全てが `offered` で、偽なら何も変わらない @test(sake::guests dxginotify::the_default_host_matches_windows) @test(tests::resources_are_offered_together)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    ///
+    /// # Errors
+    /// 上の拒む場合。
+    #[flux_rs::spec(fn(&mut Self, &[Id], bool) -> Result<bool, Refused>)]
+    pub fn offer(&mut self, ids: &[Id], offered: bool) -> Result<bool, Refused> {
+        let mut changes = true;
+        for id in ids {
+            changes &= self.get(*id).ok_or(Refused::Missing)?.offered != offered;
+        }
+        if changes {
+            for id in ids {
+                self.get_mut(*id).ok_or(Refused::Missing)?.offered = offered;
+            }
+        }
+        Ok(changes)
     }
 
     /// 見せる参照を一つ増やし、増やした後の数を返す。0 からなら持ち主の見せる参照も増やす。

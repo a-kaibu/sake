@@ -7,10 +7,10 @@ use crate::cases::Gdi32Case;
 
 use super::{Pixels, Target};
 use super::super::entry::transferred;
-use super::super::halftone::smooth::Tones;
+use sake_gdi32_core::halftone::{self, smooth::Tones};
 use super::super::surface::{Depth, Quad, Rgb, to_raw};
 use super::super::tile::{self, Cells};
-use super::super::{Format, Gdi, device, halftone};
+use super::super::{Format, Gdi, device};
 
 /// 塗る面の、色を選ぶ形式と色表。白黒の装置のビットマップは、黒と白の 2 色の面と同じに選ぶ。
 pub(super) struct Inks<'a> {
@@ -102,7 +102,7 @@ fn dithered(tile: &tile::Tile, colors: &[Rgb]) -> Vec<bool> {
     let mut levels = Vec::with_capacity(colors.len());
     let (mut darkest, mut lightest) = (u8::MAX, u8::MIN);
     for color in colors {
-        let level = halftone::tone(*color, tile.depth);
+        let level = halftone::tone(*color, tile.depth.channels());
         darkest = darkest.min(level);
         lightest = lightest.max(level);
         levels.push(level);

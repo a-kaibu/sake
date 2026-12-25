@@ -1,11 +1,15 @@
-//! 引数の拒み方の規則の性質。Windows 実機との照合は guest/wicbitmap.c と guest/wicedge.c。
+//! 引数の受け方の性質。Windows 実機との照合は guest/wicbitmap.c と guest/wicedge.c。
 
 use sake_image::{Size, Turn};
 
-use super::{Access, Kind, Locks, Refusal, aligned, cached, clipped, cut, extent, inside, long_enough, of_windows, scaled, span, turned, wide_enough};
+use super::buffer::{aligned, cached, long_enough, scaled, span, wide_enough};
+use super::holds::Kind;
+use super::lock::{Access, Locks};
+use super::rect::{clipped, cut, extent, inside, turned};
+use super::refusal::Refusal;
 
 /// 任意の大きさ。
-pub(in crate) fn any_size() -> Size {
+fn any_size() -> Size {
     Size { width: kani::any(), height: kani::any() }
 }
 
@@ -16,52 +20,6 @@ fn any_locks() -> Locks {
         1 => Locks::Exclusive,
         _ => Locks::Shared(kani::any()),
     }
-}
-
-/// 失敗の答えはどれも失敗の HRESULT で、互いに違う。
-#[kani::proof]
-#[kani::unwind(12)]
-fn wic_refusals_are_failures() {
-    let all = [
-        Refusal::InvalidArgument,
-        Refusal::NoInterface,
-        Refusal::OutOfMemory,
-        Refusal::ValueOverflow,
-        Refusal::WrongState,
-        Refusal::NotInitialized,
-        Refusal::AlreadyLocked,
-        Refusal::PaletteUnavailable,
-        Refusal::ComponentNotFound,
-        Refusal::InsufficientBuffer,
-        Refusal::ValueOutOfRange,
-        Refusal::NotImplemented,
-        Refusal::AccessDenied,
-        Refusal::InvalidHandle,
-        Refusal::NegativeSeek,
-        Refusal::SeekError,
-        Refusal::MediumFull,
-        Refusal::UnknownImage,
-        Refusal::BadHeader,
-        Refusal::StreamRead,
-        Refusal::BadImage,
-        Refusal::FrameMissing,
-        Refusal::UnsupportedOperation,
-        Refusal::NoThumbnail,
-        Refusal::PropertyNotFound,
-        Refusal::PropertyNotSupported,
-        Refusal::InvalidQuery,
-        Refusal::UnexpectedMetadata,
-        Refusal::RootOnly,
-        Refusal::InvalidQueryCharacter,
-        Refusal::TypeMismatch,
-        Refusal::TypeOverflow,
-    ];
-    let (a, b): (usize, usize) = (kani::any(), kani::any());
-    kani::assume(a < all.len() && b < all.len());
-    assert!(all[a].code() >> 31 == 1);
-    assert!((a == b) == (all[a].code() == all[b].code()));
-    let error: u32 = kani::any();
-    assert_eq!(of_windows(error), 0x8007_0000 | (error & 0xffff));
 }
 
 /// 全ての矩形と絵で: 受けるのは絵に収まる空でない矩形だけで、二つの規則の違いは負の値の答えだけ。

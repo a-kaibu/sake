@@ -17,7 +17,9 @@ use super::converter::source_palette;
 use super::loads::inked;
 use super::frame;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
-use super::rules::{self, Kind, Refusal};
+use sake_windowscodecs_core::buffer::scaled;
+use sake_windowscodecs_core::holds::Kind;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use super::Windowscodecs;
 use sake::end::End;
@@ -164,7 +166,7 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, targ
     if ready {
         return Err(Refusal::WrongState.into());
     }
-    rules::scaled(facts.format.bits(), target)?;
+    scaled(facts.format.bits(), target)?;
     let palette = source_palette(ctx, API, under, facts.format)?;
     let mode = interpolation(mode);
     let shrink = if frame::is_jpeg(ctx, under) && mode != Ok(Interpolation::HighQualityCubic) { Shrink::closest(facts.size, target) } else { Shrink::Whole };

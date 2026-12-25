@@ -276,7 +276,7 @@ pub(super) fn open_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
     };
     match named {
         Named::Path(path) => file::read_whole(ctx, &path, Writers::Refused).map(Ok),
-        Named::Fail(error) => ctx.fail(error, super::rules::of_windows(error.number())).map(Err),
+        Named::Fail(error) => ctx.fail(error, super::hresult::of_windows(error.number())).map(Err),
         Named::Raise(reply) => Ok(Err(reply)),
     }
 }

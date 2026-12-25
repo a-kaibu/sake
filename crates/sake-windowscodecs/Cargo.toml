@@ -16,6 +16,7 @@ sake.workspace = true
 sake-image.workspace = true
 sake-num.workspace = true
 sake-save.workspace = true
+sake-windowscodecs-core.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true

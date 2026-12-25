@@ -324,11 +324,19 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-advapi32-core",
  "sake-cpu",
  "sake-ordered",
  "sake-save",
  "sha1",
  "sha2",
+]
+
+[[package]]
+name = "sake-advapi32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
 ]
 
 [[package]]
@@ -552,7 +560,6 @@ dependencies = [
  "sake-d2d1-core",
  "sake-d3d11-core",
  "sake-gdi32",
- "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-shader",
@@ -591,12 +598,21 @@ dependencies = [
  "kome",
  "sake",
  "sake-font",
+ "sake-gdi32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-win16",
+]
+
+[[package]]
+name = "sake-gdi32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
 ]
 
 [[package]]
@@ -1095,6 +1111,16 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
+ "sake-windowscodecs-core",
+]
+
+[[package]]
+name = "sake-windowscodecs-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-image",
+ "sake-save",
 ]
 
 [[package]]

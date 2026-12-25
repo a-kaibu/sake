@@ -10,6 +10,7 @@ description = "葉の DLL の advapi32 (レジストリ・セキュリティ・�
 # 依存は architecture.toml の表だけ。
 [dependencies]
 sake-ordered.workspace = true
+sake-advapi32-core.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-cpu.workspace = true
