@@ -1,12 +1,18 @@
 use super::super::figure::{Figure, Segment, whole};
-use super::{Bracket, Recording};
+use super::super::wide::{Cap, Join, Nib};
+use super::{Bracket, Recording, nearest};
 
 fn finished(record: impl FnOnce(&mut Recording)) -> Vec<((i64, i64), u8)> {
     let mut bracket = Bracket::default();
     bracket.begin();
     record(bracket.recording().unwrap());
     assert!(bracket.end());
-    bracket.finished().unwrap().points()
+    pixels(&bracket)
+}
+
+/// 画素の点へ丸めた、パスの点と型。
+fn pixels(bracket: &Bracket) -> Vec<((i64, i64), u8)> {
+    bracket.finished().unwrap().points().into_iter().map(|(at, kind)| (nearest(at), kind)).collect()
 }
 
 fn line(x: i64, y: i64) -> [Segment; 1] {
@@ -28,7 +34,7 @@ fn a_moved_position_starts_a_figure() {
     record.extend(whole((8, 7)), line(9, 9));
     bracket.lift();
     assert!(bracket.end());
-    assert_eq!(bracket.finished().unwrap().points(), [((2, 2), 6), ((3, 2), 2), ((3, 2), 6), ((4, 2), 2), ((6, 6), 6), ((7, 6), 2), ((8, 6), 2), ((8, 7), 6), ((9, 9), 2)]);
+    assert_eq!(pixels(&bracket), [((2, 2), 6), ((3, 2), 2), ((3, 2), 6), ((4, 2), 2), ((6, 6), 6), ((7, 6), 2), ((8, 6), 2), ((8, 7), 6), ((9, 9), 2)]);
 }
 
 #[test]
@@ -78,4 +84,19 @@ fn curves_fill_between_pixels() {
         assert!(!rows.is_empty());
         assert_eq!(loops.region(false).points(), &crate::gdi::region::Region::of_rows(&rows));
     }
+}
+
+#[test]
+fn widening_closes_every_loop() {
+    let mut bracket = Bracket::default();
+    bracket.begin();
+    let record = bracket.recording().unwrap();
+    record.extend(whole((2, 2)), line(9, 5));
+    record.close();
+    record.add(Figure::polyline(&[whole((3, 3)), whole((8, 3)), whole((8, 9))], false));
+    assert!(bracket.end());
+    bracket.finished_mut().unwrap().widen(&Nib::new(3, Cap::Flat, Join::Bevel));
+    let figures = bracket.finished().unwrap().figures();
+    assert_eq!(figures.len(), 3);
+    assert!(figures.iter().all(|figure| figure.closed && !figure.segments.is_empty()));
 }

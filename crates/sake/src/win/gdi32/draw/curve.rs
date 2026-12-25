@@ -92,7 +92,7 @@ fn giq_crossed(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &Figure, Phase) -> Result<(), End>)]
 fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, curve: &Figure, phase: Phase) -> Result<(), End> {
     let Some(pen) = pen_frame(ctx, api, canvas)? else { return Ok(()) };
-    stroke(ctx, api, canvas, &pen, phase, &path_spots(&curve.outline())?)
+    trace(ctx, api, canvas, &pen, phase, std::slice::from_ref(curve))
 }
 
 /// GDI の PolyBezier: 3 次のベジェ曲線をペンで引く。記録の途中ならパスの新しい図形にする。現在の位置は使わず動かさない。

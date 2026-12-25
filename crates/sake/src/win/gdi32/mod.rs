@@ -43,7 +43,6 @@ pub mod surface;
 mod syspalette;
 mod tile;
 pub mod text;
-pub(crate) mod wide;
 pub(in crate::win) mod look;
 mod needs;
 pub mod sprite;

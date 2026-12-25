@@ -109,3 +109,13 @@ proptest! {
         prop_assert_eq!((i64::from(moved.0), i64::from(moved.1)), (i64::from(point.0).saturating_add(dx), i64::from(point.1).saturating_add(dy)));
     }
 }
+
+#[test]
+fn sixteenths_return_through_the_map() {
+    let map = anisotropic((16, 16), (1, 1));
+    assert_eq!(map.fixed_to_logical((39, -57)), Some((39, -57)));
+    let map = anisotropic((7, 7), (10, -10));
+    for (x, y) in [(3, 5), (-12, 40), (0, 0), (1000, -777)] {
+        assert_eq!(map.fixed_to_logical((x * 16, y * 16)), map.to_logical((x, y)));
+    }
+}

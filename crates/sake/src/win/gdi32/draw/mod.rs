@@ -21,6 +21,7 @@ mod rows;
 mod shape;
 mod sink;
 mod strip;
+mod trace;
 
 #[cfg(kani)]
 mod proofs;
@@ -48,6 +49,7 @@ pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_stri
 pub(super) use self::strip::mixed;
 pub(crate) use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
+pub(super) use self::trace::*;
 
 use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
@@ -56,13 +58,12 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
-use sake_raster::gdi::{polygon as raster, round, scan};
+use sake_raster::gdi::{Rows, polygon as raster, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::entry::{hatch_raw, solid_raw};
 use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::tile::{self, Reading};
-use super::wide;
 use self::inks::{Inks, tile_cells};
 use self::sink::{Canvas, Sink, sink};
 use self::pixel::Mix;
@@ -305,11 +306,10 @@ fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<
     if map.shift().is_some() {
         return Ok(Lay::Shift(target.dc.shift(api)?));
     }
-    let cosmetic = |pen: &self::line::PenDraw| pen.width <= 1 && pen.style & 0x0001_0000 == 0;
     let points = map.upright()
         && match drawn {
-            Drawn::Line(pen) => !map.worldly() && cosmetic(pen) && !(pen.width == 1 && pen.style & 0xF != 5 && map.stretches_across()),
-            Drawn::Frame(pen) => cosmetic(pen),
+            Drawn::Line(pen) => !map.worldly() && pen.cosmetic() && !(pen.width == 1 && !pen.null() && map.stretches_across()),
+            Drawn::Frame(pen) => pen.cosmetic(),
             Drawn::Fill => true,
         };
     if !points {
