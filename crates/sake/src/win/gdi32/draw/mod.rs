@@ -324,12 +324,12 @@ fn mapped_area(lay: Lay, [x, y, width, height]: [i32; 4]) -> Area {
     Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) }
 }
 
-/// ブラシの模様: 一色か、白黒のビットマップへの網かけ (装置の座標の x + y が偶数と奇数の画素の値) か、
+/// ブラシの模様: 一色か、白黒のビットマップへの単色のブラシの 8x8 の白黒か、
 /// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
 #[derive(Clone)]
 enum Pattern {
     Solid(u32),
-    Checker([u32; 2]),
+    Dither(Box<[u32; 64]>),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
     /// ビットマップの模様 (上の行からの生の値・幅と高さ・ブラシの原点・塗る面の形式)。
@@ -363,7 +363,7 @@ impl Pattern {
                 let reading = if depth.bits() < 8 { Reading::Mixed } else { reading };
                 tile::lead(left, *from, *width, cell_step(*depth), reading)
             }
-            Pattern::Solid(_) | Pattern::Checker(_) | Pattern::Hatch { .. } => 0,
+            Pattern::Solid(_) | Pattern::Dither(_) | Pattern::Hatch { .. } => 0,
         };
         Ok(Laid { pattern: self, left, lead })
     }
@@ -377,7 +377,8 @@ impl Laid<'_> {
     fn at(&self, x: u32, y: u32) -> u32 {
         match self.pattern {
             Pattern::Solid(value) => *value,
-            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
+            // 装置の座標に据えつけで、ブラシの原点は効かない。
+            Pattern::Dither(cells) => cells.get(host_len((y % 8).wrapping_mul(8).wrapping_add(x % 8))).copied().unwrap_or(0),
             Pattern::Hatch { fore, back, style, origin } => {
                 // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
@@ -423,8 +424,11 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Resul
         Brush::Solid(color) => {
             let color = target.color(gdi, api, color)?;
             if inks.mono {
-                let [even, odd] = device::mono_brush(api, color)?;
-                Pattern::Checker([raw(even)?, raw(odd)?])
+                let mut cells = Box::new([0; 64]);
+                for (cell, shade) in cells.iter_mut().zip(device::mono_brush(color)) {
+                    *cell = raw(shade)?;
+                }
+                Pattern::Dither(cells)
             } else {
                 Pattern::Solid(solid_raw(color, inks.depth, inks.palette).ok_or(empty)?)
             }
