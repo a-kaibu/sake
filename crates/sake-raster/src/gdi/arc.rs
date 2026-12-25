@@ -413,7 +413,8 @@ impl ArcBox {
         }
         let across = if self.a.0 > self.c.0 { 4 } else { -4 };
         let down = if self.a.1 >= self.c.1 { 4 } else { -4 };
-        Self::spanned(fixed_add(self.a, (across, down)), fixed_add(self.b, (-across, down)), fixed_add(self.c, (-across, -down)))
+        let outward = (across, down);
+        Self::spanned(fixed_add(self.a, outward), (fixed_sub(self.b, outward).0, fixed_add(self.b, outward).1), fixed_sub(self.c, outward))
     }
 
     /// 単位円の座標を箱の 28.4 固定小数点へ写す。乗算と加算は単精度で行い、それから整数へ丸める。

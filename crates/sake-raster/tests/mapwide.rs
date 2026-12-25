@@ -36,14 +36,14 @@ const LARGE: [i32; 19] = [
 const MOVES: [(f32, f32); 10] = [(0.3, 0.6), (-0.3, -0.6), (0.5, -0.5), (0.468_75, 0.531_25), (-0.468_75, -0.531_25), (1.5, -1.5), (2.7, -7.2), (100.96, -100.04), (0.03, 0.97), (7.49, -7.51)];
 const NEAR: [i32; 10] = [0, 1, -1, 7, -9, 1000, -1001, 16_777_217, -16_777_219, 134_217_735];
 
-/// 「種類.a.b.c=1 x,y」の行。
+/// 「種類.a.b.c=返り値 x,y」の行。
 fn row(line: &str) -> Option<(&str, [usize; 3], (i32, i32))> {
     let (name, answer) = line.trim_end().split_once('=')?;
     let mut parts = name.split('.');
     let kind = parts.next()?;
     let mut number = || parts.next()?.parse().ok();
     let numbers = [number()?, number()?, number()?];
-    let (x, y) = answer.strip_prefix("1 ")?.split_once(',')?;
+    let (x, y) = answer.split_once(' ')?.1.split_once(',')?;
     Some((kind, numbers, (x.parse().ok()?, y.parse().ok()?)))
 }
 
@@ -52,8 +52,7 @@ fn placed(map: usize) -> Mapping {
     let mut mapping = Mapping::INITIAL;
     if let Some([window, viewport, window_origin, viewport_origin]) = STRETCHES.get(map) {
         mapping.set_mode(Mode::Anisotropic, (1024, 768));
-        mapping.set_extent(Side::Window, *window).unwrap();
-        mapping.set_extent(Side::Viewport, *viewport).unwrap();
+        assert!(mapping.set_extent(Side::Window, *window).is_ok() && mapping.set_extent(Side::Viewport, *viewport).is_ok());
         mapping.set_origin(Side::Window, *window_origin);
         mapping.set_origin(Side::Viewport, *viewport_origin);
     } else if let Some(world) = map.checked_sub(STRETCHES.len()).and_then(|at| WORLDS.get(at)) {
@@ -86,14 +85,14 @@ fn matched(golden: &str, of: impl Fn([usize; 3]) -> (Mapping, (i32, i32))) -> us
     for (kind, numbers, answer) in &rows {
         let (map, point) = of(*numbers);
         let ours = match *kind {
-            "lp" => map.to_device(point, Bits::Wide),
-            "dp" => map.to_logical(point).unwrap(),
+            "lp" => Some(map.to_device(point, Bits::Wide)),
+            "dp" => map.to_logical(point),
             _ => {
                 let (x, y) = map.to_fixed(point, Bits::Wide);
-                map.fixed_to_logical((i32::try_from(x).unwrap(), i32::try_from(y).unwrap())).unwrap()
+                i32::try_from(x).ok().zip(i32::try_from(y).ok()).and_then(|at| map.fixed_to_logical(at))
             }
         };
-        assert_eq!(ours, *answer, "{kind}{numbers:?} {point:?}");
+        assert_eq!(ours, Some(*answer), "{kind}{numbers:?} {point:?}");
     }
     rows.len()
 }
@@ -112,5 +111,5 @@ fn large_points_map_as_on_windows() {
 fn small_slides_round_as_on_windows() {
     let golden = include_str!("../../../guest/mapmovewide.golden");
     let count = matched(golden, |[place, value, turn]| (moved(MOVES[place], turn), (NEAR[value], 3 - NEAR[value])));
-    assert_eq!(count, 10 * 10 * 3 * 2);
+    assert_eq!(count, 10 * 10 * 3 * 3);
 }

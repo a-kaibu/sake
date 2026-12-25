@@ -518,8 +518,13 @@ impl Mapping {
     ///
     /// # 契約
     /// - 後: 写像の種類によらず、世界の変換と伸幅と原点を合わせた単精度の行列の逆行列で戻す @test(sixteenths_return_through_the_map) @test(sake::guests widenpath::the_default_host_matches_windows)
+    /// - 後: 伸縮も回転もなければ、最も近い画素の [`Mapping::to_logical`] @test(sake::guests mapmove::the_default_host_matches_windows)
     #[must_use]
     pub fn fixed_to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
+        if self.slide().is_some() {
+            let (x, y) = super::path::nearest(point);
+            return self.to_logical((i32::clamped(x), i32::clamped(y)));
+        }
         self.through_matrix((single(point.0), single(point.1)))
     }
 
@@ -544,7 +549,7 @@ impl Mapping {
     /// ページの写像 (伸幅) が、左右と上下をそれぞれ裏返すか。
     #[must_use]
     pub const fn page_mirrors(&self) -> (bool, bool) {
-        (self.window_ext.0.signum() * self.viewport_ext.0.signum() < 0, self.window_ext.1.signum() * self.viewport_ext.1.signum() < 0)
+        (self.window_ext.0.is_negative() != self.viewport_ext.0.is_negative(), self.window_ext.1.is_negative() != self.viewport_ext.1.is_negative())
     }
 
     /// 世界の変換を置き換えたか、掛け合わせたことがある。単位に戻しても GM_COMPATIBLE に戻しても残り、図形の箱の取り方を変える
