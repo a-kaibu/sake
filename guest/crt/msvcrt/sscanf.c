@@ -53,10 +53,13 @@ static const char *scan_spec(const char *f, ScanSpec *spec) {
     return *f == 0 ? f : f + 1;
 }
 
-/* 読む位置と、この変換が読んでよい残りの字数。 */
+/* 読む位置と、この変換が読んでよい残りの字数。past_end は文字列の終わりを読んで数えた字数 (%n に足る)、prefix_end は
+ * 接頭辞 0x の後に何も無く終わったか。 */
 typedef struct {
     const unsigned char *at;
     size_t room;
+    size_t past_end;
+    int prefix_end;
 } ScanField;
 
 /* 次の字 (幅を使い切ったか文字列の終わりなら 0)。 */
@@ -82,8 +85,12 @@ static int digit_value(int c) {
     return 99;
 }
 
-/* 整数を読む。base が 0 なら接頭辞で決める。数字が無ければ 0 を返す。あふれは 2^64 を法とする。 */
-static int scan_integer(ScanField *field, unsigned int base, unsigned long long *value) {
+/* 整数を読む。base が 0 なら接頭辞で決める (%i)。prefix なら 0x を読み飛ばす (%x と %X。%p は読まない)。
+ * 数字が無ければ 0 を返す。あふれは 2^64 を法とする。
+ *
+ * Windows の msvcrt は、0 の次の字を幅を越えても読んで x かを調べる。x なら幅に数えて次へ進み、幅を使い切れば数字が
+ * 無いので失敗。%i で x でなく幅を使い切る時は、読んだ字 (終わりの 0 も) を戻さない。 */
+static int scan_integer(ScanField *field, unsigned int base, int prefix, unsigned long long *value) {
     int negative = 0;
     int digits = 0;
     unsigned long long total = 0;
@@ -92,16 +99,31 @@ static int scan_integer(ScanField *field, unsigned int base, unsigned long long 
         negative = c == '-';
         scan_take(field);
     }
-    if ((base == 0 || base == 16) && scan_peek(field) == '0') {
+    if (prefix && scan_peek(field) == '0') {
         scan_take(field);
-        c = scan_peek(field);
+        c = *field->at;
         if (c == 'x' || c == 'X') {
-            scan_take(field);
+            field->at++;
+            if (field->room != 0) {
+                field->room--;
+            }
+            if (field->room == 0) {
+                field->prefix_end = *field->at == 0;
+                return 0;
+            }
+            field->prefix_end = *field->at == 0;
             base = 16;
         } else {
             digits = 1;
             if (base == 0) {
                 base = 8;
+                if (field->room == 0) {
+                    if (c == 0) {
+                        field->past_end++;
+                    } else {
+                        field->at++;
+                    }
+                }
             }
         }
     }
@@ -238,6 +260,7 @@ int sscanf(const char *text, const char *format, ...) {
     int assigned = 0;
     int converted = 0;
     int ran_out = 0;
+    size_t past_end = 0;
     va_list args;
     if (text == NULL || format == NULL) {
         invalid_parameter();
@@ -269,7 +292,7 @@ int sscanf(const char *text, const char *format, ...) {
         f = scan_spec(f + 1, &spec);
         if (spec.kind == 'n') {
             if (!spec.suppress) {
-                store_integer(va_arg(args, void *), spec.size, (unsigned long long)(at - input));
+                store_integer(va_arg(args, void *), spec.size, (unsigned long long)((size_t)(at - input) + past_end));
             }
             continue;
         }
@@ -284,6 +307,8 @@ int sscanf(const char *text, const char *format, ...) {
         }
         field.at = at;
         field.room = spec.width != 0 ? spec.width : (size_t)-1;
+        field.past_end = 0;
+        field.prefix_end = 0;
         if (spec.kind == 'd' || spec.kind == 'i' || spec.kind == 'u' || spec.kind == 'o' || spec.kind == 'x' ||
             spec.kind == 'X' || spec.kind == 'p') {
             unsigned int base = spec.kind == 'i' ? 0 : spec.kind == 'o' ? 8 : spec.kind == 'd' || spec.kind == 'u' ? 10 : 16;
@@ -291,7 +316,10 @@ int sscanf(const char *text, const char *format, ...) {
             if (spec.kind == 'p') {
                 spec.size = sizeof(void *) == 8 ? SCAN_LONG_LONG : SCAN_DEFAULT;
             }
-            if (!scan_integer(&field, base, &value)) {
+            int prefix = spec.kind == 'i' || spec.kind == 'x' || spec.kind == 'X';
+            if (!scan_integer(&field, base, prefix, &value)) {
+                /* 数字の前に文字列が終われば、変換の失敗ではなく入力の終わり。 */
+                ran_out = field.prefix_end || (field.room != 0 && *field.at == 0);
                 break;
             }
             if (!spec.suppress) {
@@ -304,6 +332,7 @@ int sscanf(const char *text, const char *format, ...) {
             size_t length;
             char *copy;
             if (!scan_float(&field)) {
+                ran_out = field.room != 0 && *field.at == 0;
                 break;
             }
             length = (size_t)(field.at - at);
@@ -357,6 +386,7 @@ int sscanf(const char *text, const char *format, ...) {
         }
         converted = 1;
         at = field.at;
+        past_end += field.past_end;
     }
     va_end(args);
     return ran_out && assigned == 0 && !converted ? EOF : assigned;
