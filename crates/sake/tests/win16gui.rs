@@ -3,7 +3,7 @@
 
 use self::common::{hosted, kept, passes};
 use sake::end::{End, Unsupported};
-use sake::win::cases::{Case, Gdi32Case};
+use sake_gdi32::cases::Gdi32Case;
 use sake_testkit::ne::{Program, Word};
 
 #[path = "common/win16.rs"]
@@ -552,20 +552,35 @@ fn resources_are_found_by_name() {
     passes(program);
 }
 
-/// 描く字は 32 ビットの関数に届く。システムの字の画素は実機で測っていないので、32 ビットの側がその名前で止まる。
+/// 描く字は 32 ビットの関数に届く。作ったばかりの DC の既定のビットマップには画素を残さずに成功する (guest/defdraw.golden)。
+/// 作ったビットマップへの、システムの字の画素は実機で測っていないので、32 ビットの側がその名前で止まる。
 #[test]
 fn text_reaches_the_flat_function() {
     let mut program = Program::task();
     let text = program.data(b"Ski");
-    let dc = program.room(2);
+    let [screen, dc, bitmap, old] = program.rooms([2, 2, 2, 2]);
+    let write = |program: &mut Program| {
+        program.push_at(dc);
+        program.push(5);
+        program.push(5);
+        program.push_far(text);
+        program.push(3);
+        program.call("GDI", "TEXTOUT");
+    };
     program.push(0);
+    kept(&mut program, "USER", "GETDC", screen);
+    program.push_at(screen);
     kept(&mut program, "GDI", "CREATECOMPATIBLEDC", dc);
+    write(&mut program);
+    program.expect(Word::Ax, 1);
+    program.push_at(screen);
+    program.push(8);
+    program.push(8);
+    kept(&mut program, "GDI", "CREATECOMPATIBLEBITMAP", bitmap);
     program.push_at(dc);
-    program.push(5);
-    program.push(5);
-    program.push_far(text);
-    program.push(3);
-    program.call("GDI", "TEXTOUT");
+    program.push_at(bitmap);
+    kept(&mut program, "GDI", "SELECTOBJECT", old);
+    write(&mut program);
     program.exit(0);
-    assert_eq!(hosted(program).0, End::Unsupported(Unsupported::Api { api: "TextOutA", case: Case::Gdi32(Gdi32Case::DrawNonMemoryFont) }));
+    assert_eq!(hosted(program).0, End::Unsupported(Unsupported::Api { api: "TextOutA", case: Gdi32Case::DrawNonMemoryFont.into() }));
 }

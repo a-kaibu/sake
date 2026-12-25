@@ -5,8 +5,10 @@
 
 mod synthesis;
 
+use sake_save::Save;
 use crate::Broken;
 use crate::bits::Bits;
+use crate::system::{Payload, Ticks};
 use self::synthesis::{Kernel, Synthesis, decimal};
 
 /// 1 フレームの 1 チャンネルの標本の数。
@@ -38,7 +40,6 @@ impl Steps {
     /// - 後: 65536 / 段の数 * 2^(1 - `scale`/3) (表 3-B.1) を小数 9 桁に丸めた大きさ。予約の符号 63 は 0 @test(scales_fall_by_a_third_of_a_power)
     ///
     /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u32) -> f32)]
     fn unit(self, scale: u32) -> f32 {
         let base = match scale % 3 {
             _ if scale >= 63 => return 0.0,
@@ -57,7 +58,6 @@ impl Steps {
     /// - 後: `code` - (段の数 - 1) / 2 @test(frames_decode_to_the_measured_samples)
     ///
     /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Self, u16) -> f32)]
     fn centred(self, code: u16) -> f32 {
         f32::from(code) - f32::from(self.levels / 2)
     }
@@ -69,7 +69,6 @@ impl Steps {
 /// - 後: 詰めた量子化 @test(frames_decode_to_the_measured_samples)
 ///
 /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16, u32) -> Steps)]
 const fn grouped(levels: u16, bits: u32) -> Steps {
     Steps { levels, bits, grouped: true }
 }
@@ -80,7 +79,6 @@ const fn grouped(levels: u16, bits: u32) -> Steps {
 /// - 後: 詰めない量子化 @test(frames_decode_to_the_measured_samples)
 ///
 /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u16, u32) -> Steps)]
 const fn single(levels: u16, bits: u32) -> Steps {
     Steps { levels, bits, grouped: false }
 }
@@ -107,8 +105,34 @@ const S65535: Steps = single(65_535, 16);
 /// 一つの副帯域の、割り当ての符号 (1 から) の量子化。符号のビット数は (数 + 1) の 2 の対数。
 type Choices = &'static [Steps];
 
-/// 副帯域ごとの量子化の選び方 (表 3-B.2): (選び方, 続く副帯域の数)。
-type Layout = &'static [(Choices, usize)];
+/// 副帯域ごとの量子化の選び方 (表 3-B.2)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+enum Layout {
+    /// 表 3-B.2a (27 個の副帯域)。
+    #[save(1)]
+    A,
+    /// 表 3-B.2b (30 個)。
+    #[save(2)]
+    B,
+    /// 表 3-B.2c (8 個)。
+    #[save(3)]
+    C,
+    /// 表 3-B.2d (12 個)。
+    #[save(4)]
+    D,
+}
+
+impl Layout {
+    /// 表の中身: (選び方, 続く副帯域の数)。
+    const fn choices(self) -> &'static [(Choices, usize)] {
+        match self {
+            Layout::A => &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 4)],
+            Layout::B => &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 7)],
+            Layout::C => &[(NARROW, 2), (NARROWEST, 6)],
+            Layout::D => &[(NARROW, 2), (NARROWEST, 10)],
+        }
+    }
+}
 
 /// 高いビットレートの低い副帯域。
 const FINE: Choices = &[S3, S7, S15, S31, S63, S127, S255, S511, S1023, S2047, S4095, S8191, S16383, S32767, S65535];
@@ -123,35 +147,33 @@ const NARROW: Choices = &[S3, S5, S9, S15, S31, S63, S127, S255, S511, S1023, S2
 /// 低いビットレートのほかの副帯域。
 const NARROWEST: Choices = &[S3, S5, S9, S15, S31, S63, S127];
 
-/// 表 3-B.2a (27 個の副帯域)。
-const TABLE_A: Layout = &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 4)];
-/// 表 3-B.2b (30 個)。
-const TABLE_B: Layout = &[(FINE, 3), (MIDDLE, 8), (COARSE, 12), (COARSEST, 7)];
-/// 表 3-B.2c (8 個)。
-const TABLE_C: Layout = &[(NARROW, 2), (NARROWEST, 6)];
-/// 表 3-B.2d (12 個)。
-const TABLE_D: Layout = &[(NARROW, 2), (NARROWEST, 10)];
-
 /// 音のチャンネル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Channels {
     /// 一つ。
+    #[save(1)]
     One,
     /// 二つ (左と右)。
+    #[save(2)]
     Two,
 }
 
 /// フレームのヘッダ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Header {
     /// 標本の速さ (Hz)。
+    #[save(1)]
     pub rate: u32,
     /// チャンネル。
+    #[save(2)]
     pub channels: Channels,
     /// フレームのバイト数 (ヘッダを含む)。
+    #[save(3)]
     size: usize,
+    #[save(4)]
     layout: Layout,
     /// 二つのチャンネルが別々の標本を持つ副帯域の数。
+    #[save(5)]
     separate: usize,
 }
 
@@ -187,10 +209,10 @@ impl Header {
         };
         let each = if channels == Channels::Two { kilobits / 2 } else { kilobits };
         let layout = match (each, rate) {
-            (..=48, 32_000) => TABLE_D,
-            (..=48, _) => TABLE_C,
-            (..=80, _) | (_, 48_000) => TABLE_A,
-            _ => TABLE_B,
+            (..=48, 32_000) => Layout::D,
+            (..=48, _) => Layout::C,
+            (..=80, _) | (_, 48_000) => Layout::A,
+            _ => Layout::B,
         };
         let size = kilobits.saturating_mul(144_000).checked_div(rate).ok_or(Broken::Header)?.saturating_add(padding);
         Ok(Header { rate, channels, size: usize::try_from(size).map_err(|_| Broken::Header)?, layout, separate })
@@ -212,13 +234,18 @@ type Pair<T> = [T; 2];
 type Subbands = Pair<Vec<[f32; BANDS]>>;
 
 /// 音の復号器。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Audio {
+    #[save(1)]
     stream: Vec<u8>,
     /// 次のフレームの位置。
+    #[save(2)]
     at: usize,
+    #[save(3)]
     header: Header,
+    #[save(4)]
     synthesis: Pair<Synthesis>,
+    #[save(skip = Kernel::new())]
     kernel: Kernel,
 }
 
@@ -230,7 +257,6 @@ impl Audio {
     /// - 後: まだ一つも標本を出していない復号器 @test(frames_decode_to_the_measured_samples)
     ///
     /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(Vec<u8>) -> Result<Audio, Broken>)]
     pub fn open(stream: Vec<u8>) -> Result<Audio, Broken> {
         let header = Header::read(&mut Bits::new(&stream))?;
         Ok(Audio { stream, at: 0, header, synthesis: [Synthesis::new(), Synthesis::new()], kernel: Kernel::new() })
@@ -245,7 +271,32 @@ impl Audio {
         &self.header
     }
 
-    /// 次のフレームの標本 (二つのチャンネルなら左・右の順に並べる)。終わりか、残りがフレームに足りなければ `None`。
+    /// 要素ストリームの続きを渡す。使い終えた中身は捨てる。
+    ///
+    /// # 契約
+    /// - 後: [`Audio::next_frame`] が続きを読む @test(pieces_decode_to_the_same_samples)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (溜めるだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u8]))]
+    pub fn feed(&mut self, data: &[u8]) {
+        self.stream.drain(..self.at.min(self.stream.len()));
+        self.at = 0;
+        self.stream.extend_from_slice(data);
+    }
+
+    /// 渡されて、まだ読んでいないバイト数。
+    ///
+    /// # 契約
+    /// - 後: 次のフレームの位置の後の長さ @test(pieces_decode_to_the_same_samples)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
+    #[must_use]
+    pub const fn unread(&self) -> usize {
+        self.stream.len().saturating_sub(self.at)
+    }
+
+    /// 次のフレームの標本 (二つのチャンネルなら左・右の順に並べる)。残りがフレームに足りなければ `None` で、続きを渡せば続ける。
     ///
     /// # 契約
     /// - 拒む: フレームが仕様の外か、速さやチャンネルが途中で変われば [`Broken`]
@@ -257,7 +308,8 @@ impl Audio {
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Vec<i16>>, Broken>)]
     pub fn next_frame(&mut self) -> Result<Option<Vec<i16>>, Broken> {
         let rest = self.stream.get(self.at..).ok_or(Broken::Cut)?;
-        if rest.len() < 4 {
+        // 誤り検査のあるヘッダは 6 バイト。
+        if rest.len() < 6 {
             return Ok(None);
         }
         let header = Header::read(&mut Bits::new(rest))?;
@@ -283,6 +335,50 @@ impl Audio {
     }
 }
 
+/// 組 `payloads` の音の終わりの時刻: 最後に書かれた時刻に、その組から後で始まる全てのフレームの長さを足したもの。
+///
+/// 組の時刻は、その組で始まる最初のフレームのもの (ISO/IEC 11172-1 の 2.4.4.3 節)。
+///
+/// # 契約
+/// - 拒む: 時刻が一つも無いか、その組からフレームが続けて並んでいなければ `None`
+/// - 後: 終わりの時刻 (90 kHz の端数は切り捨てる)。終わりまで揃わないフレームは数えない @test(the_sound_ends_after_its_last_frame)
+///
+/// 篩型で絞らない: 組はどの長さでも (読むだけ)
+#[must_use]
+pub fn sound_end(payloads: &[Payload]) -> Option<Ticks> {
+    let last = payloads.iter().rposition(|payload| payload.start.is_some())?;
+    let from = payloads.get(last..)?;
+    let data: Vec<u8> = from.iter().flat_map(|payload| payload.data.iter().copied()).collect();
+    let first = from.first()?;
+    let (frames, rate) = (0..first.data.len()).find_map(|at| run_of_frames(data.get(at..)?))?;
+    let samples = frames.checked_mul(u64::try_from(FRAME_SAMPLES).ok()?)?;
+    first.start?.after(samples.checked_mul(90_000)?.checked_div(u64::from(rate))?)
+}
+
+/// `data` の初めから終わりまで続けて並ぶフレームの数と、標本の速さ。
+///
+/// # 契約
+/// - 拒む: 初めがフレームの頭でないか、途中でフレームの頭の並びが切れれば `None`
+/// - 後: 終わりまで揃ったフレームの数 (1 以上) @test(the_sound_ends_after_its_last_frame)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+fn run_of_frames(data: &[u8]) -> Option<(u64, u32)> {
+    let mut rest = data;
+    let mut frames = 0_u64;
+    let mut rate = None;
+    // 誤り検査のあるヘッダは 6 バイト。
+    while rest.len() >= 6 {
+        let header = Header::read(&mut Bits::new(rest)).ok()?;
+        if *rate.get_or_insert(header.rate) != header.rate {
+            return None;
+        }
+        let Some(after) = rest.get(header.size..) else { break };
+        rest = after;
+        frames = frames.saturating_add(1);
+    }
+    if frames == 0 { None } else { rate.map(|rate| (frames, rate)) }
+}
+
 /// 副帯域ごとの割り当てと倍率を読む。
 ///
 /// # 契約
@@ -293,7 +389,7 @@ impl Audio {
 fn read_bands(bits: &mut Bits<'_>, header: &Header) -> Result<Vec<Pair<Band>>, Broken> {
     let two = header.channels == Channels::Two;
     let mut bands = Vec::with_capacity(BANDS);
-    for (index, choices) in header.layout.iter().flat_map(|&(choices, count)| std::iter::repeat_n(choices, count)).enumerate() {
+    for (index, choices) in header.layout.choices().iter().flat_map(|&(choices, count)| std::iter::repeat_n(choices, count)).enumerate() {
         let first = read_allocation(bits, choices)?;
         let second = if two && index < header.separate { read_allocation(bits, choices)? } else { first };
         bands.push([first, second].map(|steps| Band { steps, units: [0.0; 3] }));

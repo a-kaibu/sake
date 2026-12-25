@@ -14,7 +14,6 @@ impl<'a> Cursor<'a> {
     /// - 後: `at` から終わりまでを残りに持つ @test(fields_are_little_endian_and_in_order)
     ///
     /// 篩型で絞らない: 位置はどの値でも (届かなければ None で返す)
-    #[flux_rs::spec(fn(&[u8], usize) -> Option<Cursor>)]
     pub(crate) fn at(data: &'a [u8], at: usize) -> Option<Cursor<'a>> {
         Some(Cursor { rest: data.get(at..)? })
     }

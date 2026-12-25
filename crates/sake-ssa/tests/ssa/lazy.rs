@@ -149,7 +149,7 @@ fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]
 /// 変わらない。状態の書き方の三通りも全て現れる。
 #[test]
 fn demanded_bits_cover_every_observed_bit() {
-    use sake_ssa::demand::{ALL, FlagsWrite, demand, flags_write, state_uses};
+    use sake_ssa::demand::{ALL, FlagsWrite, demand, demand_at, flags_write, state_uses};
     let mut rng = Rng::new(11);
     let mut writes = [0usize; 3];
     let mut free = 0usize;
@@ -171,6 +171,14 @@ fn demanded_bits_cover_every_observed_bit() {
         let need = demand(&block, roots.iter().copied());
         let entry = block.nodes.iter().position(|node| *node == sake_ssa::ir::Node::Input(sake_ssa::ir::Input::Flags));
         let flags_need = entry.map_or(0, |at| need[at]);
+        if let Some(at) = entry {
+            assert_eq!(demand_at(&block, roots.iter().copied(), sake_ssa::ir::Value::at(at).unwrap()), flags_need, "種 {seed}");
+        }
+        if !block.nodes.is_empty() {
+            let at = usize::try_from(seed).unwrap() % block.nodes.len();
+            let target = sake_ssa::ir::Value::at(at).unwrap();
+            assert_eq!(demand_at(&block, roots.iter().copied(), target), need[at], "種 {seed}: 値 {target:?}");
+        }
         if flags_need & Flags::STATUS == 0 {
             free += 1;
         }

@@ -1,7 +1,7 @@
 # DXGI の、Windows 実機で測った規則
 
 実機の出力 (`guest/<名前>.golden`、808 実機、体験版 35b2) から決めた規則。規則を変えるときは golden を測り直す。
-CI のランナーとの違いは `scripts/ci/windows-2025/<名前>.diff` に置く。
+CI のランナーとの違いは `guest/windows-2025/<名前>.diff` に置く。
 
 ## 工場・アダプタ・出力 (dxgifirst・d3d11output)
 
@@ -11,6 +11,11 @@ CI のランナーとの違いは `scripts/ci/windows-2025/<名前>.diff` に置
 - IUnknown は DXGI のオブジェクトでは主な面、Direct3D 11 のオブジェクトでは別の面。
 - SetPrivateData は物ごとに一つで、どの面から尋ねても同じ。足りない置き場は DXGI_ERROR_MORE_DATA で要る大きさを書く。
 - 最初の GetContainingOutput の後の最後のエラーは機械で違う (808 は触らず、CI のランナーは 0)。
+
+## 画面の設定の一覧 (dxgimodes)
+
+- 画面へ出せる形なら、一覧は EnumDisplaySettingsA の 32 ビットの設定と同じ大きさが同じ順に並ぶ。刷新は 64/1、走査は順次、拡大の仕方は決めない。
+- 旗が DXGI_ENUM_MODES_STEREO だけなら DXGI_ERROR_INVALID_CALL で何も書かない。出せない形は 0 個で S_OK。置き場が足りなければ入るだけ書いて DXGI_ERROR_MORE_DATA。
 
 ## 画面の鎖 (d3d11swap・d3d11output)
 

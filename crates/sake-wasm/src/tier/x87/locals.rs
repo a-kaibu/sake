@@ -47,12 +47,6 @@ pub(in crate::tier) const I64_LOCALS: u32 = 3;
 
 impl Locals {
     /// i32 を `int` から、i64 を `wide` から、f64 を `real` から並べる (home を持つのは `homes` のビットの欄だけ)。
-    ///
-    /// # 契約
-    /// - 後: i32 を int から I32_LOCALS + rcs 個、i64 を wide から I64_LOCALS 個、f64 を real から homes の欄の home、新しい値の順に Locals::reals 個
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
-    #[flux_rs::spec(fn(u32, u32, u32, u8) -> Locals)]
     pub(in crate::tier) fn new(int: u32, wide: u32, real: u32, homes: u8) -> Locals {
         let i = |n: u32| int.saturating_add(n);
         let w = |n: u32| wide.saturating_add(n);
@@ -87,23 +81,11 @@ impl Locals {
     }
 
     /// 80 ビットの形の値 `value` (仮数の i64 の局所変数) の、符号と指数の i32 の局所変数。
-    ///
-    /// # 契約
-    /// - 後: 値の並びの同じ位置の i32 の局所変数
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn(&Self, u32) -> u32)]
     pub(in crate::tier) const fn exponent(&self, value: u32) -> u32 {
         value.wrapping_add(self.companion)
     }
 
     /// 値の局所変数 (f64。80 ビットの形なら i64 と i32 の組) の数。
-    ///
-    /// # 契約
-    /// - 後: homes の欄の数 + values
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (飽和の足し算)
-    #[flux_rs::spec(fn(u32, u8) -> u32)]
     pub(in crate::tier) const fn reals(values: u32, homes: u8) -> u32 {
         values.saturating_add(homes.count_ones())
     }

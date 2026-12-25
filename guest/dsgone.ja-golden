@@ -1,0 +1,456 @@
+main:
+CoInitialize hr=0
+---- never connected
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+ notices=0
+ audio=4 seeking=3 event=2 control=1
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+main:
+---- a clock
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+video.SetSyncSource null=0
+SetDefaultSyncSource hr=0
+event code=d a=0 b=0
+ messages=1
+ notices=1
+ audio=4 seeking=3 event=2 control=1
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+main:
+---- two
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+AddFilter source hr=0
+ notices=0
+ audio=4 seeking=3 event=2 control=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+main:
+---- connected
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+AddFilter source hr=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+Notify connected hr=0 error=4d2 kept=0
+ messages=0
+ notices=0
+ audio=4 seeking=3 event=2 control=1
+video.Disconnect connected=1
+source.Disconnect connected=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+main:
+---- connected with a clock
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+video.SetSyncSource null=0
+SetDefaultSyncSource hr=0
+event code=d a=0 b=0
+ messages=1
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+source.SetSyncSource null=0
+AddFilter source hr=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+Notify connected hr=0 error=4d2 kept=0
+ messages=0
+ notices=1
+ audio=4 seeking=3 event=2 control=1
+video.Disconnect connected=1
+source.Disconnect connected=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+main:
+---- prepared
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+AddFilter source hr=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+Notify connected hr=0 error=4d2 kept=0
+ messages=0
+video.SetSyncSource null=0
+source.SetSyncSource null=0
+video.Pause from=0
+ commit hr=0
+source.Pause from=0
+Pause hr=1
+event code=d a=0 b=0
+GetState hr=0 state=1
+event code=e a=0 b=0
+ messages=1
+video.Stop
+ decommit hr=0
+source.Stop
+Stop hr=0
+GetState hr=0 state=0
+ messages=0
+ notices=1
+ audio=4 seeking=3 event=2 control=1
+video.SetSyncSource null=1
+source.SetSyncSource null=1
+video.Disconnect connected=1
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+source.Disconnect connected=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+reading:
+source.SyncReadAligned at=0 size=8000 room=8000
+source.SyncReadAligned at=8000 size=8000 room=8000
+source.SyncReadAligned at=10000 size=1000 room=8000
+pictures:
+video.NewSegment from=0:0 to=0:e72fd0 rate=3ff00000
+main:
+---- prepared, then the movie
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+AddFilter source hr=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+Notify connected hr=0 error=4d2 kept=0
+ messages=0
+video.SetSyncSource null=0
+source.SetSyncSource null=0
+video.Pause from=0
+ commit hr=0
+source.Pause from=0
+Pause hr=1
+event code=d a=0 b=0
+GetState hr=0 state=1
+event code=e a=0 b=0
+ messages=1
+Run hr=0
+GetState hr=0 state=2
+event code=7 a=80040264 b=0
+event code=1 a=0 b=0
+GetState hr=0 state=2
+video.Pause from=2
+source.Pause from=2
+video.Stop
+ decommit hr=0
+source.Stop
+Stop hr=0
+GetState hr=0 state=0
+ messages=0
+ notices=1
+ audio=4 seeking=3 event=2 control=1
+video.SetSyncSource null=1
+source.SetSyncSource null=1
+video.Disconnect connected=1
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+source.Disconnect connected=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+running:
+video.Run from=1 start_set=1
+source.Run from=1 start_set=1
+video .complete hr=0
+reading:
+source.SyncReadAligned at=0 size=8000 room=8000
+source.SyncReadAligned at=8000 size=8000 room=8000
+source.SyncReadAligned at=10000 size=1000 room=8000
+pictures:
+video.NewSegment from=0:0 to=0:e72fd0 rate=3ff00000
+video.EndOfStream count=2b bytes=25cb00 hash=811c9dc5
+main:
+---- after the movie
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+AddFilter source hr=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+Notify connected hr=0 error=4d2 kept=0
+ messages=0
+video.SetSyncSource null=0
+source.SetSyncSource null=0
+video.Pause from=0
+ commit hr=0
+source.Pause from=0
+Run hr=1
+event code=d a=0 b=0
+event code=e a=0 b=0
+GetState hr=0 state=2
+event code=7 a=80040264 b=0
+event code=1 a=0 b=0
+GetState hr=0 state=2
+video.Pause from=2
+source.Pause from=2
+video.Stop
+ decommit hr=0
+source.Stop
+Stop hr=0
+GetState hr=0 state=0
+ messages=0
+ notices=1
+ audio=4 seeking=3 event=2 control=1
+video.SetSyncSource null=1
+source.SetSyncSource null=1
+video.Disconnect connected=1
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+source.Disconnect connected=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+running:
+video.Run from=1 start_set=1
+source.Run from=1 start_set=1
+video .complete hr=0
+reading:
+source.SyncReadAligned at=0 size=8000 room=8000
+source.SyncReadAligned at=8000 size=8000 room=8000
+source.SyncReadAligned at=10000 size=1000 room=8000
+pictures:
+video.NewSegment from=0:0 to=0:e72fd0 rate=3ff00000
+video.EndOfStream count=2b bytes=25cb00 hash=811c9dc5
+main:
+---- after the movie with a clock
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+SetNotifyWindow hr=0
+Notify hr=0 error=4d2 kept=0
+ messages=0
+Notify again hr=0 error=4d2 kept=0
+ messages=0
+video.SetSyncSource null=0
+SetDefaultSyncSource hr=0
+event code=d a=0 b=0
+ messages=1
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+source.SetSyncSource null=0
+AddFilter source hr=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+Notify connected hr=0 error=4d2 kept=0
+ messages=0
+video.Pause from=0
+ commit hr=0
+source.Pause from=0
+Run hr=1
+event code=e a=0 b=0
+GetState hr=0 state=2
+event code=7 a=80040264 b=0
+event code=1 a=0 b=0
+GetState hr=0 state=2
+video.Pause from=2
+source.Pause from=2
+video.Stop
+ decommit hr=0
+source.Stop
+Stop hr=0
+GetState hr=0 state=0
+ messages=0
+ notices=1
+ audio=4 seeking=3 event=2 control=1
+video.Disconnect connected=1
+video.SetSyncSource null=1
+ leaving hr=0 error=4d2 kept=0
+video.JoinFilterGraph null=1 name=
+source.Disconnect connected=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
+running:
+video.Run from=1 start_set=1
+source.Run from=1 start_set=1
+video .complete hr=0
+reading:
+source.SyncReadAligned at=0 size=8000 room=8000
+source.SyncReadAligned at=8000 size=8000 room=8000
+source.SyncReadAligned at=10000 size=1000 room=8000
+pictures:
+video.NewSegment from=0:0 to=0:e72fd0 rate=3ff00000
+video.EndOfStream count=2b bytes=25cb00 hash=811c9dc5

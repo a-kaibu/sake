@@ -10,7 +10,7 @@
 use serde::Deserialize;
 
 use crate::doc::{self, Spanned};
-use crate::{Repo, Report, Rule};
+use crate::{Repo, Report};
 
 /// ライセンスの文。
 const LICENSE: &str = "LICENSE";
@@ -164,82 +164,20 @@ pub(crate) fn polyform_noncommercial(repo: &Repo, report: &mut Report) {
     readme(repo, report);
 }
 
-/// 自己試験: LICENSE を MIT License にする。
-fn mit_text(repo: &mut Repo) {
-    repo.edit(LICENSE, |_| "MIT License\n\nCopyright (c) 2026 菰樽\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\n".to_owned());
-}
+#[cfg(test)]
+mod tests {
+    use crate::tests::found;
 
-/// 自己試験: 本文の一語を変える。
-fn edited_clause(repo: &mut Repo) {
-    repo.edit(LICENSE, |text| text.replacen("Any noncommercial purpose is a permitted purpose.", "Any purpose is a permitted purpose.", 1));
+    #[test]
+    fn a_changed_text_another_license_and_a_wrong_manifest_are_found() {
+        let real = include_str!("../../../LICENSE");
+        let root = "[workspace]\nmembers = [\"a\"]\n[workspace.package]\nlicense = \"PolyForm-Noncommercial-1.0.0\"\n";
+        let inherits = "[package]\nlicense.workspace = true\n";
+        let readme = "[PolyForm Noncommercial License 1.0.0](LICENSE)";
+        let with = |text: &str, more: &[(&str, &str)]| found("license", &[&[("LICENSE", text), ("Cargo.toml", root), ("a/Cargo.toml", inherits), ("README.md", readme)], more].concat());
+        assert_eq!(with(real, &[]), [""; 0]);
+        assert_eq!(with(&real.replacen("software", "Software", 1), &[]), ["LICENSE:3"]);
+        assert_eq!(with(real, &[("LICENSE-MIT", ""), ("README.md", "")]), ["LICENSE-MIT:1", "README.md:1"]);
+        assert_eq!(with(real, &[("b/Cargo.toml", inherits), ("c/Cargo.toml", "[package]\nlicense = \"MIT\"\n"), ("d/Cargo.toml", "[package]\n")]), ["b/Cargo.toml:2", "c/Cargo.toml:2", "d/Cargo.toml:1"]);
+    }
 }
-
-/// 自己試験: 本文の末尾の改行を落とす。
-fn trimmed_end(repo: &mut Repo) {
-    repo.edit(LICENSE, |text| text.trim_end().to_owned());
-}
-
-/// 自己試験: Required Notice の行を落とす。
-fn no_notice(repo: &mut Repo) {
-    repo.edit(LICENSE, |text| text.lines().skip(2).flat_map(|line| [line, "
-"]).collect());
-}
-
-/// 自己試験: LICENSE を消す。
-fn no_license(repo: &mut Repo) {
-    repo.remove(LICENSE);
-}
-
-/// 自己試験: 別のライセンスの文を足す。
-fn second_license(repo: &mut Repo) {
-    repo.append("LICENSE-MIT", "MIT License");
-}
-
-/// 自己試験: 下の階層に COPYING を足す。
-fn nested_copying(repo: &mut Repo) {
-    repo.append("crates/sake-cpu/COPYING", "GNU GENERAL PUBLIC LICENSE");
-}
-
-/// 自己試験: 拡張子の付いたライセンスの文を足す。
-fn license_markdown(repo: &mut Repo) {
-    repo.append("docs/LICENSE.md", "# Apache License 2.0");
-}
-
-/// 自己試験: members のクレートが MIT を名乗る。
-fn member_mit(repo: &mut Repo) {
-    repo.edit("crates/sake-cpu/Cargo.toml", |text| text.replace("license.workspace = true", "license = \"MIT\""));
-}
-
-/// 自己試験: ワークスペースの外のクレートが根から継ぐ。
-fn outside_inherits(repo: &mut Repo) {
-    repo.edit("checks/testfloat/Cargo.toml", |text| text.replace(&["license = \"PolyForm-Non", "commercial-1.0.0\""].concat(), "license.workspace = true"));
-}
-
-/// 自己試験: fuzz のクレートの license を落とす。
-fn missing(repo: &mut Repo) {
-    repo.edit("fuzz/Cargo.toml", |text| text.replace(&["license = \"PolyForm-Non", "commercial-1.0.0\"\n"].concat(), ""));
-}
-
-/// 自己試験: license-file を足す。
-fn license_file(repo: &mut Repo) {
-    repo.edit("crates/sake-lint/Cargo.toml", |text| text.replacen("[package]\n", "[package]\nlicense-file = \"LICENSE\"\n", 1));
-}
-
-/// 自己試験: 根の値を二つのライセンスの選択にする。
-fn dual_root(repo: &mut Repo) {
-    repo.edit(ROOT_MANIFEST, |text| text.replace(&["license = \"PolyForm-Non", "commercial-1.0.0\""].concat(), "license = \"MIT OR PolyForm-Noncommercial-1.0.0\""));
-}
-
-/// 自己試験: README の表記を落とす。
-fn readme_dropped(repo: &mut Repo) {
-    repo.edit(README, |text| text.replace(&["[PolyForm Noncommercial License 1.0.0]", "(LICENSE)"].concat(), "MIT"));
-}
-
-/// 規則。
-pub(crate) const RULE: Rule = Rule {
-    id: "polyform-noncommercial",
-    kind: crate::Kind::Structure,
-    about: "LICENSE は Required Notice と PolyForm Noncommercial License 1.0.0 の本文そのもの、他のライセンスの文を置かない、全ての Cargo.toml の license は PolyForm-Noncommercial-1.0.0 (継ぐのは members だけ、license-file は書かない)、README.md は LICENSE へ繋ぐ",
-    check: polyform_noncommercial,
-    breaks: &[mit_text, edited_clause, trimmed_end, no_notice, no_license, second_license, nested_copying, license_markdown, member_mit, outside_inherits, missing, license_file, dual_root, readme_dropped],
-};

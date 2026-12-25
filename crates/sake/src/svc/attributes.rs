@@ -4,6 +4,8 @@
 //! 覚えていない名前は、ファイルなら ARCHIVE、ディレクトリなら印の無いもの (どちらも作った直後の Windows と同じ)。
 //! どの立つ所を残し、どれを捨てるかは CI の Windows (windows-2025) で測った (guest/fileattr.golden の bit.*・create.*・over.*)。
 
+use sake_save::Save;
+
 /// FILE_ATTRIBUTE_READONLY。
 pub const READONLY: u32 = 0x1;
 /// FILE_ATTRIBUTE_HIDDEN。
@@ -35,7 +37,8 @@ pub const SETTABLE: u32 = READONLY | HIDDEN | SYSTEM | ARCHIVE | TEMPORARY | OFF
 const CREATABLE: u32 = READONLY | HIDDEN | SYSTEM | TEMPORARY | OFFLINE;
 
 /// 名前が持つ属性の印 (DIRECTORY と NORMAL を除いた、`SETTABLE` の中の立つ所)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Attributes(u32);
 
 impl Attributes {
@@ -50,7 +53,6 @@ impl Attributes {
     /// - 後: `bits` の `SETTABLE` の立つ所だけ (NORMAL・DIRECTORY・COMPRESSED・知らない立つ所は捨てる) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_keep_only_settable_bits)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (捨てるだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     #[must_use]
     pub const fn set(bits: u32) -> Self {
         Self(bits & SETTABLE)
@@ -62,7 +64,6 @@ impl Attributes {
     /// - 後: `bits` の READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_keep_only_settable_bits)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (捨てるだけ)
-    #[flux_rs::spec(fn(u32) -> Self)]
     #[must_use]
     pub const fn created(bits: u32) -> Self {
         Self((bits & CREATABLE) | ARCHIVE)
@@ -74,7 +75,6 @@ impl Attributes {
     /// - 後: `self` と [`Attributes::created`] の和 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_keep_only_settable_bits)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (足すだけ)
-    #[flux_rs::spec(fn(Self, u32) -> Self)]
     #[must_use]
     pub const fn recreated(self, bits: u32) -> Self {
         Self(self.0 | Self::created(bits).0)
@@ -104,7 +104,6 @@ impl Attributes {
     /// - 後: `bits` のどれかを持つか @test(sake::guests fileattr::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 立つ所はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
     #[must_use]
     pub const fn any(self, bits: u32) -> bool {
         self.0 & bits != 0
@@ -116,7 +115,6 @@ impl Attributes {
     /// - 後: 印が無ければ NORMAL、あれば印 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_show_normal_only_alone)
     ///
     /// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
-    #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub const fn file_bits(self) -> u32 {
         if self.0 == 0 { NORMAL } else { self.0 }
@@ -128,7 +126,6 @@ impl Attributes {
     /// - 後: DIRECTORY と印 @test(sake::guests fileattr::the_default_host_matches_windows) @kani(attributes_show_normal_only_alone)
     ///
     /// 篩型で絞らない: 印はどの立つ所の組でも (そのまま答える)
-    #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub const fn directory_bits(self) -> u32 {
         DIRECTORY | self.0
@@ -136,12 +133,14 @@ impl Attributes {
 }
 
 /// 道筋ごとに覚える属性 (ファイルかディレクトリか)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Marks {
     /// ファイルの印。
-    File(Attributes),
+    #[save(1)]
+    File(#[save(1)] Attributes),
     /// ディレクトリの印。
-    Directory(Attributes),
+    #[save(2)]
+    Directory(#[save(1)] Attributes),
 }
 
 impl Marks {

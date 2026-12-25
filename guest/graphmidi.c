@@ -246,6 +246,20 @@ static void broken(void) {
     refused("header", SONG, 10);
 }
 
+/* 音源を読み込ませておく。プロセスの初めの再生は、終わりが機械の遅さだけ遅れる (2026-12-23 の CI の Windows で二秒を超えた)。 */
+static void warm(void) {
+    DWORD code;
+    write_file("graphmidi.mid", SONG, sizeof SONG);
+    open_graph();
+    ((F3)method(graph, 13))(graph, L"graphmidi.mid", NULL);
+    ((F1)method(control, 7))(control);
+    ((FW)method(event, 9))(event, INFINITE, &code);
+    release(audio);
+    release(event);
+    release(control);
+    release(graph);
+}
+
 static void playing(void) {
     DWORD started;
     put("[playing]\r\n");
@@ -384,6 +398,7 @@ void entry(void) {
     line("initialize", (DWORD)CoInitialize(NULL));
     empty();
     broken();
+    warm();
     playing();
     middle();
     kinds();

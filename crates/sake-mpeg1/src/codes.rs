@@ -2,6 +2,7 @@
 //!
 //! 表は符号の文字の並びと値の組で書き、復号器を作るときに引くための表 ([`Table`]) にする。
 
+use sake_save::Save;
 use crate::Broken;
 use crate::bits::Bits;
 use crate::block::Bases;
@@ -10,9 +11,11 @@ use crate::block::Bases;
 type Entry = Option<(u8, i16)>;
 
 /// 引くための表。上の `width` ビットの並びごとの升を持つ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 struct Lookup {
+    #[save(1)]
     width: u32,
+    #[save(2)]
     entries: Vec<Entry>,
 }
 
@@ -23,7 +26,6 @@ impl Lookup {
     /// - 後: `width` ビットの並びの升は、その並びの頭にある符号の長さと値 @test(every_code_reads_back_and_nothing_else_does)
     ///
     /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[(&str, i16)], u32) -> Lookup)]
     fn of(codes: &[(&str, i16)], width: u32) -> Lookup {
         let mut entries: Vec<Entry> = vec![None; 1_usize.checked_shl(width).unwrap_or(0)];
         for &(code, value) in codes {
@@ -47,9 +49,11 @@ impl Lookup {
 
 /// 符号の表。短い符号の表 (`near`) に無ければ長い符号の表 (`far`) を引く。短い符号は長い符号よりずっと多く現れる
 /// ので、長い符号の表 (キャッシュに載らない大きさ) に触れるのは稀になる。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Table {
+    #[save(1)]
     near: Lookup,
+    #[save(2)]
     far: Lookup,
 }
 
@@ -63,7 +67,6 @@ impl Table {
     /// - 後: 全ての符号を引ける表 @test(every_code_reads_back_and_nothing_else_does)
     ///
     /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&[(&str, i16)]) -> Table)]
     fn of(codes: &[(&str, i16)]) -> Table {
         let longest = codes.iter().map(|(code, _)| code.len()).max().and_then(|length| u32::try_from(length).ok()).unwrap_or(0);
         Table { near: Lookup::of(codes, NEAR), far: Lookup::of(codes, longest) }
@@ -87,17 +90,27 @@ impl Table {
 }
 
 /// 映像の復号に使う全ての表。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(crate) struct Tables {
+    #[save(1)]
     pub(crate) address: Table,
+    #[save(2)]
     pub(crate) type_i: Table,
+    #[save(3)]
     pub(crate) type_p: Table,
+    #[save(4)]
     pub(crate) type_b: Table,
+    #[save(5)]
     pub(crate) pattern: Table,
+    #[save(6)]
     pub(crate) motion: Table,
+    #[save(7)]
     pub(crate) size_y: Table,
+    #[save(8)]
     pub(crate) size_c: Table,
+    #[save(9)]
     pub(crate) coefficient: Table,
+    #[save(10)]
     pub(crate) bases: Bases,
 }
 

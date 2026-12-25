@@ -37,9 +37,6 @@ struct Compare {
 }
 
 /// 形 `shape` の比べる命令と定数。
-///
-/// # 契約
-/// - 後: スカラーの単精度は f32、倍精度は f64、パックの単精度は f32x4、倍精度は f64x2 の命令と定数
 fn compare(shape: Shape) -> Compare {
     match shape {
         Shape::Scalar(Size::Single) => Compare {
@@ -94,9 +91,6 @@ pub(super) enum Relation {
 }
 
 /// 述語 `predicate` の、NaN でない二つの値の間の形。
-///
-/// # 契約
-/// - 後: 形 `shape` の比べる命令 (NaN が無いので、NLT は「以上」、NLE は「より大きい」)、UNORD は偽、ORD は真
 pub(super) const fn relation(predicate: Predicate, shape: Shape) -> Relation {
     let [eq, ne, lt, le, gt, ge] = match shape {
         Shape::Scalar(Size::Single) => [Instruction::F32Eq, Instruction::F32Ne, Instruction::F32Lt, Instruction::F32Le, Instruction::F32Gt, Instruction::F32Ge],
@@ -147,12 +141,6 @@ pub(super) struct Operands {
 impl Tier<'_> {
     /// 局所変数 `local` が 0 か最小の正規化数以上の大きさか (非正規化数と NaN は偽) を積む。無限大の入力は結果が
     /// 無限大か NaN か 0 になり、0 は 0 の入力 (割られる数) からのときだけ正確なので、結果の条件が見分ける。
-    ///
-    /// # 契約
-    /// - 後: |x| が最小の正規化数以上か x が 0 なら真を、スカラーは i32 の真偽、パックは欄ごとのマスクで積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_not_denormal(&mut self, shape: Shape, local: u32) {
         let c = compare(shape);
@@ -179,13 +167,6 @@ impl Tier<'_> {
     }
 
     /// 局所変数 `local` の絶対値が定数 `above` より大きく無限大より小さいか (NaN は偽) を積む。
-    ///
-    /// # 契約
-    /// - 前: `above` は形 `shape` の定数の命令 @caller
-    /// - 後: above < |x| < 無限大 なら真を、スカラーは i32 の真偽、パックは欄ごとのマスクで積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shape, u32, Instruction) -> ())]
     fn shape_between(&mut self, shape: Shape, local: u32, above: Instruction<'static>) {
         let c = compare(shape);
@@ -201,13 +182,6 @@ impl Tier<'_> {
     }
 
     /// スタックの上の条件が (パックは全ての欄で) 成り立たなければ、命令の前の状態 `before` で参照実行器へ抜ける。
-    ///
-    /// # 契約
-    /// - 前: スタックの上に形 `shape` の条件が一つある @caller
-    /// - 後: 条件が偽なら `before` で Interpret で抜ける命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shape, Option<Step>, u32) -> ())]
     fn require_all(&mut self, shape: Shape, before: Option<Step>, step: u32) {
         match shape {
@@ -300,12 +274,6 @@ impl Tier<'_> {
     }
 
     /// 局所変数 `local` が 0 (+0 か -0) かを積む。
-    ///
-    /// # 契約
-    /// - 後: x == 0 なら真を、スカラーは i32 の真偽、パックは欄ごとのマスクで積む命令を足す
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shape, u32) -> ())]
     fn shape_zero(&mut self, shape: Shape, local: u32) {
         let c = compare(shape);
@@ -315,11 +283,6 @@ impl Tier<'_> {
     }
 
     /// スタックの上の二つの条件の論理積 (`and`) か論理和を積む。
-    ///
-    /// # 契約
-    /// - 前: スタックの上に形 `shape` の条件が二つある @caller
-    /// - 後: スカラーは i32.and・i32.or、パックは v128.and・v128.or の命令を足す
-    /// - 変える: self
     fn shape_join(&mut self, shape: Shape, and: bool) {
         self.op(match (shape, and) {
             (Shape::Scalar(_), true) => Instruction::I32And,

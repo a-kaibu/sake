@@ -5,11 +5,12 @@
 #[cfg(test)]
 mod translateaccel {
     use sake::end::{End, Unsupported};
-    use sake::win::cases::{Case, User32Case};
+    use sake_user32::cases::User32Case;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{InputEvent, Scan, Vk};
     use sake::run::{Arguments, CodePage, Options, Program};
     use sake_testkit::TRANSLATEACCEL;
+    use sake_windows::Run;
 
     /// 引数 `mode` の手順で動かした終わりと標準出力。`shift` なら 1 ミリ秒で Shift を押す。
     fn local(mode: &str, shift: bool) -> (End, String) {
@@ -25,7 +26,7 @@ mod translateaccel {
     /// 灰色だが選べない印の無い最上段の項目を描くことは測っていないので止まる (並べることは guest/graybar.golden で測った)。
     #[test]
     fn unmeasured_cases_stop() {
-        assert_eq!(local("d", false).0, End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: Case::User32(User32Case::DrawGrayTopItem) }));
+        assert_eq!(local("d", false).0, End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: User32Case::DrawGrayTopItem.into() }));
     }
 
     /// 入力の列から届いた Shift を押していれば、修飾の無い F5 の行は合わず、答えは 0 で最後のエラーは変わらない

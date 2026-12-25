@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-files", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros"]
+members = ["crates/sake-num", "crates/sake-save", "crates/sake-save-macros", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-xaudio2-core", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-windows", "crates/sake-gdiplus", "crates/sake-gdi32", "crates/sake-user32", "crates/sake-opengl32", "crates/sake-oleaut32", "crates/sake-comctl32", "crates/sake-winmm", "crates/sake-advapi32", "crates/sake-input", "crates/sake-services", "crates/sake-display", "crates/sake-shlwapi", "crates/sake-msacm32", "crates/sake-quartz", "crates/sake-windowscodecs", "crates/sake-dsound", "crates/sake-dwrite", "crates/sake-d3d12", "crates/sake-dxgi", "crates/sake-d3d9", "crates/sake-ddraw", "crates/sake-media", "crates/sake-tablegen", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials", "crates/sake-ci"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -10,14 +10,37 @@ rust-version = "1.100"
 repository = "https://github.com/a-kaibu/sake"
 
 [workspace.dependencies]
+# JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。
+zune-jpeg = { version = "=0.5.17", default-features = false, features = ["std", "arith"] }
+# PNG の zlib の流れの解読 (sake-image)。zlib と同じ順に読むので、壊れた流れも同じ所で止まる。std を入れず、CPU ごとの
+# 実行時の切り替えはしない。
+zlib-rs = { version = "=0.6.10", default-features = false, features = ["rust-allocator"] }
+# GIF の符号 (LZW) の展開 (sake-image)。
+weezl = { version = "=0.1.12", default-features = false, features = ["std"] }
+# 体験版の置き場 (sake-trials) の層 (tar.zst) の展開と、登録所の JSON。
+ruzstd = "0.9.1"
+tar = { version = "0.4.47", default-features = false }
+serde_json = "1"
 # 超越関数 (exp・cos・powf・atan2 など) をホストの libm に任せず、どの目標 (native・wasm) でも同じビットを返す
 # ソフトウェアの実装で計算する (clippy.toml の disallowed-methods が標準の f32/f64 の超越関数を禁じる)。
 libm = "0.2.16"
-# kome は revision を固定して使う。更新するときは scripts/ci/test.sh (縦断シナリオを含む) を通す。
-# sake-lint の kome-pinned が、ここ以外で kome を指定していないことを確かめる。
-kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
-# 契約の解析 (sake-lint だけが使う開発用の crate)。kome と同じ revision。
-kome-contract = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
+# 固定の配置の構造体とバイト列の読み書きを、型から作る (unsafe は zerocopy の中だけ)。
+zerocopy = { version = "0.8", features = ["derive"] }
+# kome は revision を固定して使う。更新するときは `sake-ci test ""` (全ての試験) を通す。
+kome = { git = "https://github.com/komodaru/kome", rev = "f512747a71f5f2327961bc19a5dd64250b86a735" }
+sake-core = { path = "crates/sake-core" }
+sake-raster = { path = "crates/sake-raster" }
+sake-pe = { path = "crates/sake-pe" }
+sake-shader = { path = "crates/sake-shader" }
+sake-font = { path = "crates/sake-font" }
+sake-shape = { path = "crates/sake-shape" }
+# 書体の GSUB の表で文字を組み立てる (HarfBuzz の Rust への移植)。版を固定する。更新は Windows 実機の golden (guest/dwlines・dwcluster) を通す。
+harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
+sake-vector = { path = "crates/sake-vector" }
+sake-variant = { path = "crates/sake-variant" }
+sake-num = { path = "crates/sake-num" }
+sake-save = { path = "crates/sake-save" }
+sake-save-macros = { path = "crates/sake-save-macros" }
 sake-isa = { path = "crates/sake-isa" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }
 linkme = "0.3.40"
@@ -31,12 +54,15 @@ sake-testkit = { path = "crates/sake-testkit" }
 sake-guestbuild = { path = "crates/sake-guestbuild" }
 sake-crt = { path = "crates/sake-crt" }
 sake-meter = { path = "crates/sake-meter" }
+sake-image = { path = "crates/sake-image" }
 sake-mpeg1 = { path = "crates/sake-mpeg1" }
 sake-mac = { path = "crates/sake-mac" }
 sake-macho = { path = "crates/sake-macho" }
 sake-files = { path = "crates/sake-files" }
+sake-gl = { path = "crates/sake-gl" }
 sake-process = { path = "crates/sake-process" }
 sake-guestmem = { path = "crates/sake-guestmem" }
+sake-mem = { path = "crates/sake-mem" }
 sake-jit = { path = "crates/sake-jit" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-host-fake = { path = "crates/sake-host-fake" }
@@ -47,6 +73,30 @@ sake-bench = { path = "crates/sake-bench" }
 sake-census = { path = "crates/sake-census" }
 sake-harness = { path = "crates/sake-harness" }
 sake = { path = "crates/sake" }
+sake-windows = { path = "crates/sake-windows" }
+sake-tablegen = { path = "crates/sake-tablegen" }
+sake-ddraw = { path = "crates/sake-ddraw" }
+sake-d3d9 = { path = "crates/sake-d3d9" }
+sake-dxgi = { path = "crates/sake-dxgi" }
+sake-d3d12 = { path = "crates/sake-d3d12" }
+sake-dwrite = { path = "crates/sake-dwrite" }
+sake-advapi32 = { path = "crates/sake-advapi32" }
+sake-winmm = { path = "crates/sake-winmm" }
+sake-comctl32 = { path = "crates/sake-comctl32" }
+sake-oleaut32 = { path = "crates/sake-oleaut32" }
+sake-opengl32 = { path = "crates/sake-opengl32" }
+sake-user32 = { path = "crates/sake-user32" }
+sake-gdi32 = { path = "crates/sake-gdi32" }
+sake-gdiplus = { path = "crates/sake-gdiplus" }
+sake-input = { path = "crates/sake-input" }
+sake-services = { path = "crates/sake-services" }
+sake-display = { path = "crates/sake-display" }
+sake-media = { path = "crates/sake-media" }
+sake-dsound = { path = "crates/sake-dsound" }
+sake-windowscodecs = { path = "crates/sake-windowscodecs" }
+sake-quartz = { path = "crates/sake-quartz" }
+sake-msacm32 = { path = "crates/sake-msacm32" }
+sake-shlwapi = { path = "crates/sake-shlwapi" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
@@ -54,12 +104,14 @@ flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7
 # OS の乱数 (sake-cli が、ゲストの getrandom の元にする)。
 getrandom = { version = "0.4", default-features = false }
 # 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
-sha1 = { version = "0.10", default-features = false }
+sha1 = { version = "0.10", default-features = false, features = ["compress"] }
 sha2 = { version = "0.10", default-features = false }
 md-5 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。
 wasm-encoder = { version = "0.263", default-features = false }
 wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features", "simd"] }
+# 命令ごとの関数が次の関数へ末尾で飛ぶ既定の形で動かす。輪で回す形 (portable-dispatch) は、API の一回の呼び出しに倍の命令がかかる
+# (crates/sake-bench の API_CALL_INSTRUCTIONS)。飛びが普通の呼び出しに作られてスタックが伸びないことは、crates/sake-wasmi/tests/stack.rs が確かめる。
 wasmi = { version = "2.0", features = ["simd"] }
 proptest = { version = "1.5", default-features = false, features = ["std"] }
 # sake-cpu の解読器と独立した x86 の解読器 (試験だけ): 受け付ける命令と長さを突き合わせる。
@@ -70,7 +122,7 @@ object = { version = "0.37", default-features = false, features = ["std", "read_
 encoding_rs = { version = "0.8", default-features = false, features = ["alloc"] }
 # 試験で確保の回数を数える (音声の callback の側が確保しないことの検査)。
 allocation-counter = "0.8"
-# sake-lint の重複の検出 (dup) が Rust のコードを構文木として読む。行番号のために span-locations。
+# sake-lint の重複の検出 (dup) と sake-save-macros の derive が、Rust のコードを構文木として読む。行番号のために span-locations。
 syn = { version = "2", default-features = false, features = ["full", "parsing", "visit", "printing", "clone-impls"] }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 quote = { version = "1", default-features = false }
@@ -87,6 +139,8 @@ missing_docs = "deny"
 unused_must_use = "deny"
 
 [workspace.lints.clippy]
+# zerocopy の derive が中に変種の無い列挙型を作る。
+empty_enums = "allow"
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
 all = { level = "deny", priority = -1 }
@@ -108,13 +162,13 @@ let_underscore_must_use = "deny"
 # 浮動小数の式を融合積和 (mul_add) や近似の関数に書き換えると丸めが変わり、Windows 実機と同じビットにならない。
 suboptimal_flops = "allow"
 imprecise_flops = "allow"
-# 文書は日本語の契約 (kome-contract が読む `@test(..)` など)。英字の語を `` で囲むと契約の書式が壊れる。
+# 文書は日本語 (`@test(..)` などの印を含む)。英字の語を `` で囲まない。
 doc_markdown = "allow"
-# 失敗の文書は契約の「拒む」「失敗」の行に書き、sake-lint の contracts がそれを確かめる。
+# 失敗の文書は、要る所だけ書く (docs/contracts.md)。
 missing_errors_doc = "allow"
 # 文字列への書き足しは write! だと Result を返し、let_underscore_must_use で捨てられない。push_str(&format!(..)) が失敗の無い書き方。
 format_push_string = "allow"
-# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する (dll-layout の形)。
+# 概念ごとのファイルは親のモジュールの名前を `use super::*` で共有する。
 wildcard_imports = "allow"
 # Option::map_or_else の閉包は Flux が篩型を運べない (docs/flux.md)。match で書く。
 option_if_let_else = "allow"
@@ -124,12 +178,12 @@ or_fun_call = "allow"
 assert_is_empty = "allow"
 # pub(crate) は「crate の中だけ」という意図を書く。非公開のモジュールの中でも pub に縮めない。
 redundant_pub_crate = "allow"
-# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。sake-lint と kome-contract は型の名前で腕・一覧・欄を照らし合わせる。
+# 列挙の腕や一覧は型の名前で書く (`Phase::Run`)。どの型の話かが、その行だけで読める。
 use_self = "allow"
 # API のハンドラは api! の表の型 (引数は組、答えは Result<Reply, End>) に揃える。組を配列にして共通の関数へ渡すのも、失敗しないハンドラが Result を返すのもこの形のため。
 tuple_array_conversions = "allow"
 unnecessary_wraps = "allow"
-# 関数の長さは sake-lint の function-size が docs/exceptions.toml の理由つきの例外と合わせて決める。
+# 長さで切ると、続けて読む手順が名前だけの関数に分かれる。
 too_many_lines = "allow"
 # 関数の中の表や小さな関数は、使う文の隣に置く。
 items_after_statements = "allow"
@@ -155,6 +209,23 @@ needless_pass_by_value = "allow"
 # 試験は CPU の始めの状態を走らせるごとに写して渡す (走らせた後の状態と比べるため)。
 large_types_passed_by_value = "allow"
 
+# 体験版・性能の数・Windows の記録との照合で翻訳したブロックを動かす実行器。命令ごとの関数は小さい関数を多く呼ぶ。単位を分けて LTO を
+# 切った release では埋め込めず、何倍も重くなる。
+[profile.release.package.wasmi]
+codegen-units = 1
+[profile.release.package.wasmi_core]
+codegen-units = 1
+[profile.release.package.wasmi_ir]
+codegen-units = 1
+
+# 配る sake_node.wasm の作り方 (`sake-ci ship`)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
+# 外す。release は名前を残す (node/prof.mjs と --cpu-prof が関数の名前を引く)。速さは同じ (docs/measurements.md「配る wasm の大きさ」)。
+[profile.ship]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
 # cargo-mutants 用 (`cargo mutants --profile mutants`)。
 [profile.mutants]
 inherits = "dev"
@@ -163,6 +234,8 @@ debug = false
 
 # 試験は命令を何百万回も解釈する。試験される側だけ最適化する (dev ではなく test の表に置く。
 # cargo flux が dev から作る表と重ならないように)。
+[profile.test.package.sake-num]
+opt-level = 2
 [profile.test.package.sake-cpu]
 opt-level = 2
 [profile.test.package.sake-arm64]
@@ -171,10 +244,35 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.kome]
 opt-level = 2
+# sake は大きく、試験の build の時間のほとんどを LLVM の最適化と ThinLTO が使う (1 行直した後の crates/sake-unit の build が
+# 最適化して 43 秒、しないで 17 秒。4 コア)。手元と PR は最適化せず、全ての試験を走らせる毎朝の run は最適化する (`sake-ci test` と
+# `sake-ci map` が opt-level = 2 を渡す)。デバッグ情報は行番号の表だけ (backtrace の場所は出る)。
 [profile.test.package.sake]
+opt-level = 0
+debug = "line-tables-only"
+# 文字の組み立ては、レイアウトの試験が文字の並びごとに呼ぶ (最適化しないと dwtrim が 90 秒を超えた)。
+[profile.test.package.sake-shape]
+opt-level = 2
+[profile.test.package.harfrust]
+opt-level = 2
+[profile.test.package.read-fonts]
+opt-level = 2
+[profile.test.package.font-types]
+opt-level = 2
+# 画素とフォントの計算の試験は、色と字形の組を何百万も回す (sake-raster を最適化しないと、一つの試験が CI で 86 秒から 90 秒を超えた)。
+[profile.test.package.sake-raster]
+opt-level = 2
+[profile.test.package.sake-font]
+opt-level = 2
+# 絵のファイルの読み方の試験は、何千ものファイルを読む。
+[profile.test.package.sake-image]
 opt-level = 2
 # 64 ビットの実行ファイルの試験は、1 GiB のセグメントや 8 MiB のスタックを 0 で埋めて置く (最適化しないと一バイトずつ)。
 [profile.test.package.sake-guestmem]
+opt-level = 2
+# ゲストのメモリと、その上の参照実行器 (sake_mem::mem::Memory::interpret)。PR の試験は sake を最適化せずに作るので、命令ごとに通る所を
+# 別の crate に置いて最適化する。
+[profile.test.package.sake-mem]
 opt-level = 2
 # 試験の実行統括と互換層 (sake の型の引数つきの関数) は、この二つの crate で一度だけ作られる。
 [profile.test.package.sake-host-fake]
@@ -189,8 +287,21 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake-wasmi]
 opt-level = 2
+# 翻訳したブロックを動かす実行器 (第三者の crate)。命令ごとに三つの crate をまたいで呼び合い、中の自己検査 (debug_assert!) も
+# 命令ごとに走る。最適化し、自己検査を外し、一つの単位で作る (LTO を切っても単位をまたぐ所を埋め込める) と、翻訳した試験が
+# 3 倍から 4 倍速い。sake の検査は外さない。
 [profile.test.package.wasmi]
 opt-level = 2
+debug-assertions = false
+codegen-units = 1
+[profile.test.package.wasmi_core]
+opt-level = 2
+debug-assertions = false
+codegen-units = 1
+[profile.test.package.wasmi_ir]
+opt-level = 2
+debug-assertions = false
+codegen-units = 1
 [profile.test.package.wasmparser]
 opt-level = 2
 [profile.test.package.wasm-encoder]
@@ -201,14 +312,14 @@ opt-level = 2
 # 機械のフォント (9 MB) の SHA-256 を、書体を読む全てのゲストの試験が確かめる。
 [profile.test.package.sha2]
 opt-level = 2
-# リンターの試験は規則ごとの壊し方の数だけリポジトリ全体を読み直す (syn で全ての .rs を解く)。
+# リンターは全ての .rs を構文木として読む (syn)。
 [profile.test.package.sake-lint]
 opt-level = 2
 [profile.test.package.syn]
 opt-level = 2
 [profile.test.package.proc-macro2]
 opt-level = 2
-# 台帳と architecture.toml・Cargo.toml も壊し方ごとに読む。
+# リンターの読む architecture.toml と Cargo.toml。
 [profile.test.package.toml]
 opt-level = 2
 [profile.test.package.toml_parser]
@@ -218,7 +329,4 @@ opt-level = 2
 [profile.test.package.serde]
 opt-level = 2
 [profile.test.package.serde_core]
-opt-level = 2
-# 契約の解析 (kome の kome-contract に移した) も壊し方ごとに全ての関数を読み直す。
-[profile.test.package.kome-contract]
 opt-level = 2

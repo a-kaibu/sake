@@ -1,0 +1,209 @@
+//! インターフェイスの仮想関数の表。並びは dwrite.h から dwrite_3.h の宣言の順。
+//!
+//! 版の違うインターフェイスは同じポインタで答える (Windows 実機 guest/dwfactory.golden・dwformat.golden・dwparams.golden の query) ので、
+//! 表は最も新しい版の一つだけを置く。実装していない方法は、呼ばれたら実装していない import として止まる。
+
+use super::api::{add_ref, query_interface, release};
+use super::collection::{get_system_font_collection, get_system_font_collection_3, get_system_font_collection_6, get_system_font_collection_7};
+use super::color::{translate_color_glyph_run, translate_color_glyph_run_4};
+use super::factory::{create_custom_rendering_params, create_custom_rendering_params_1, create_custom_rendering_params_2, create_custom_rendering_params_3, create_monitor_rendering_params, create_number_substitution, create_rendering_params, create_text_format};
+use super::mapchars::get_system_font_fallback;
+use super::params::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
+use super::text::{get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_collection, get_font_fallback, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_trimming, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_trimming, set_vertical_glyph_orientation, set_word_wrapping};
+use super::textlayout::{create_gdi_compatible_text_layout, create_text_layout};
+use sake::win::api::{Dll, api};
+use sake::win::ole32::com::{Interface, Slot};
+
+/// IDWriteFactory から IDWriteFactory7。
+pub static IDWRITEFACTORY7: Interface = Interface {
+    module: Dll::Dwrite,
+    name: "IDWriteFactory7",
+    slots: &[
+        Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::Release", release)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontCollection", get_system_font_collection)),
+        Slot::Missing("IDWriteFactory::CreateCustomFontCollection"),
+        Slot::Missing("IDWriteFactory::RegisterFontCollectionLoader"),
+        Slot::Missing("IDWriteFactory::UnregisterFontCollectionLoader"),
+        Slot::Missing("IDWriteFactory::CreateFontFileReference"),
+        Slot::Missing("IDWriteFactory::CreateCustomFontFileReference"),
+        Slot::Missing("IDWriteFactory::CreateFontFace"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateRenderingParams", create_rendering_params)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateMonitorRenderingParams", create_monitor_rendering_params)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateCustomRenderingParams", create_custom_rendering_params)),
+        Slot::Missing("IDWriteFactory::RegisterFontFileLoader"),
+        Slot::Missing("IDWriteFactory::UnregisterFontFileLoader"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextFormat", create_text_format)),
+        Slot::Missing("IDWriteFactory::CreateTypography"),
+        Slot::Missing("IDWriteFactory::GetGdiInterop"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", create_text_layout)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateGdiCompatibleTextLayout", create_gdi_compatible_text_layout)),
+        Slot::Missing("IDWriteFactory::CreateEllipsisTrimmingSign"),
+        Slot::Missing("IDWriteFactory::CreateTextAnalyzer"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateNumberSubstitution", create_number_substitution)),
+        Slot::Missing("IDWriteFactory::CreateGlyphRunAnalysis"),
+        Slot::Missing("IDWriteFactory::GetEudcFontCollection"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory1::CreateCustomRenderingParams", create_custom_rendering_params_1)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetSystemFontFallback", get_system_font_fallback)),
+        Slot::Missing("IDWriteFactory::CreateFontFallbackBuilder"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::TranslateColorGlyphRun", translate_color_glyph_run)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory2::CreateCustomRenderingParams", create_custom_rendering_params_2)),
+        Slot::Missing("IDWriteFactory2::CreateGlyphRunAnalysis"),
+        Slot::Missing("IDWriteFactory3::CreateGlyphRunAnalysis"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory3::CreateCustomRenderingParams", create_custom_rendering_params_3)),
+        Slot::Missing("IDWriteFactory3::CreateFontFaceReferenceFromFile"),
+        Slot::Missing("IDWriteFactory::CreateFontFaceReference"),
+        Slot::Missing("IDWriteFactory::GetSystemFontSet"),
+        Slot::Missing("IDWriteFactory::CreateFontSetBuilder"),
+        Slot::Missing("IDWriteFactory::CreateFontCollectionFromFontSet"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory3::GetSystemFontCollection", get_system_font_collection_3)),
+        Slot::Missing("IDWriteFactory::GetFontDownloadQueue"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory4::TranslateColorGlyphRun", translate_color_glyph_run_4)),
+        Slot::Missing("IDWriteFactory4::ComputeGlyphOriginsWithoutTransform"),
+        Slot::Missing("IDWriteFactory::ComputeGlyphOrigins"),
+        Slot::Missing("IDWriteFactory5::CreateFontSetBuilder"),
+        Slot::Missing("IDWriteFactory::CreateInMemoryFontFileLoader"),
+        Slot::Missing("IDWriteFactory::CreateHttpFontFileLoader"),
+        Slot::Missing("IDWriteFactory::AnalyzeContainerType"),
+        Slot::Missing("IDWriteFactory::UnpackFontFile"),
+        Slot::Missing("IDWriteFactory6::CreateFontFaceReference"),
+        Slot::Missing("IDWriteFactory::CreateFontResource"),
+        Slot::Missing("IDWriteFactory6::GetSystemFontSet"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory6::GetSystemFontCollection", get_system_font_collection_6)),
+        Slot::Missing("IDWriteFactory6::CreateFontCollectionFromFontSet"),
+        Slot::Missing("IDWriteFactory6::CreateFontSetBuilder"),
+        Slot::Missing("IDWriteFactory6::CreateTextFormat"),
+        Slot::Missing("IDWriteFactory7::GetSystemFontSet"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory7::GetSystemFontCollection", get_system_font_collection_7)),
+    ],
+};
+
+/// IDWriteTextFormat から IDWriteTextFormat3。
+pub static IDWRITETEXTFORMAT3: Interface = Interface {
+    module: Dll::Dwrite,
+    name: "IDWriteTextFormat3",
+    slots: &[
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", release)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetTextAlignment", set_text_alignment)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetParagraphAlignment", set_paragraph_alignment)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetWordWrapping", set_word_wrapping)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetReadingDirection", set_reading_direction)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetFlowDirection", set_flow_direction)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetIncrementalTabStop", set_incremental_tab_stop)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetTrimming", set_trimming)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetLineSpacing", set_line_spacing)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetTextAlignment", get_text_alignment)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetParagraphAlignment", get_paragraph_alignment)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetWordWrapping", get_word_wrapping)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetReadingDirection", get_reading_direction)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFlowDirection", get_flow_direction)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetIncrementalTabStop", get_incremental_tab_stop)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetTrimming", get_trimming)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLineSpacing", get_line_spacing)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontCollection", get_font_collection)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyNameLength", get_font_family_name_length)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFamilyName", get_font_family_name)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontWeight", get_font_weight)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontStyle", get_font_style)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontStretch", get_font_stretch)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontSize", get_font_size)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLocaleNameLength", get_locale_name_length)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLocaleName", get_locale_name)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetVerticalGlyphOrientation", set_vertical_glyph_orientation)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetVerticalGlyphOrientation", get_vertical_glyph_orientation)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetLastLineWrapping", set_last_line_wrapping)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetLastLineWrapping", get_last_line_wrapping)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetOpticalAlignment", set_optical_alignment)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetOpticalAlignment", get_optical_alignment)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetFontFallback", set_font_fallback)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontFallback", get_font_fallback)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat2::SetLineSpacing", set_line_spacing_2)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat2::GetLineSpacing", get_line_spacing_2)),
+        Slot::Missing("IDWriteTextFormat::SetFontAxisValues"),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetFontAxisValueCount", get_font_axis_value_count)),
+        Slot::Missing("IDWriteTextFormat::GetFontAxisValues"),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::GetAutomaticFontAxes", get_automatic_font_axes)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::SetAutomaticFontAxes", set_automatic_font_axes)),
+    ],
+};
+
+/// IDWriteRenderingParams から IDWriteRenderingParams3。
+pub static IDWRITERENDERINGPARAMS3: Interface = Interface {
+    module: Dll::Dwrite,
+    name: "IDWriteRenderingParams3",
+    slots: &[
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::QueryInterface", query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::AddRef", add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::Release", release)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGamma", get_gamma)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetEnhancedContrast", get_enhanced_contrast)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetClearTypeLevel", get_clear_type_level)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetPixelGeometry", get_pixel_geometry)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetRenderingMode", get_rendering_mode)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGrayscaleEnhancedContrast", get_grayscale_enhanced_contrast)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetGridFitMode", get_grid_fit_mode)),
+        Slot::Api(api!(Dwrite, "IDWriteRenderingParams::GetRenderingMode1", get_rendering_mode_1)),
+    ],
+};
+
+/// IDWriteNumberSubstitution。
+pub static IDWRITENUMBERSUBSTITUTION: Interface = Interface {
+    module: Dll::Dwrite,
+    name: "IDWriteNumberSubstitution",
+    slots: &[
+        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::QueryInterface", query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::AddRef", add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteNumberSubstitution::Release", release)),
+    ],
+};
+
+/// IDWriteFactory の IUnknown。
+pub static IDWRITEFACTORY_UNKNOWN: Interface = Interface {
+    module: Dll::Dwrite,
+    name: "IDWriteFactoryUnknown",
+    slots: &[
+        Slot::Api(api!(Dwrite, "IDWriteFactory::QueryInterface", query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::AddRef", add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::Release", release)),
+    ],
+};
+
+/// IDWriteTextFormat の IUnknown。
+pub static IDWRITETEXTFORMAT_UNKNOWN: Interface = Interface {
+    module: Dll::Dwrite,
+    name: "IDWriteTextFormatUnknown",
+    slots: &[
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::QueryInterface", query_interface)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::AddRef", add_ref)),
+        Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", release)),
+    ],
+};
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 22] = [
+    &IDWRITEFACTORY7,
+    &IDWRITETEXTFORMAT3,
+    &IDWRITERENDERINGPARAMS3,
+    &IDWRITENUMBERSUBSTITUTION,
+    &IDWRITEFACTORY_UNKNOWN,
+    &IDWRITETEXTFORMAT_UNKNOWN,
+    &super::layoutvtables::IDWRITETEXTLAYOUT4,
+    &super::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
+    &super::fontvtables::IDWRITEFONTCOLLECTION3,
+    &super::fontvtables::IDWRITEFONTFAMILY2,
+    &super::fontvtables::IDWRITEFONTLIST2,
+    &super::fontvtables::IDWRITEFONT3,
+    &super::fontvtables::IDWRITEFONTFACE7,
+    &super::fontvtables::IDWRITEFONTFACEREFERENCE,
+    &super::fontvtables::IDWRITEFONTFILE,
+    &super::fontvtables::IDWRITELOCALFONTFILELOADER,
+    &super::fontvtables::IDWRITELOCALIZEDSTRINGS,
+    &super::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
+    &super::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
+    &super::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
+    &super::fontvtables::IDWRITEFONTFALLBACK1,
+    &super::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
+];

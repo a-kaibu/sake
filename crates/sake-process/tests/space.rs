@@ -2,32 +2,32 @@
 
 #[cfg(test)]
 mod space {
-    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, MemFaultKind, Prot, Resource};
+    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Prot, Resource};
     use proptest::prelude::*;
-    use sake::end::Broken;
-    use sake::host::Control;
+    use sake_core::end::Broken;
+    use sake_core::host::Control;
     use sake_guestmem::region::VecRegion;
     use sake_isa::{Addr64, Bus as _};
     use sake_process::abort::{Abort, remaining};
-    use sake_process::space::{PAGE_BYTES, Ran, Space, Why, is_accessible, page_down, page_up, within_page};
+    use sake_process::space::{PAGE_BYTES, Ran, Space, Spaces, Why, is_accessible, page_down, page_up, within_page};
 
     const PAGES: usize = 16;
 
-    /// 一ページの権限と、先頭のバイト (残りは 0)。塞いだ所は内容が無い。
-    type Model = [Option<(Prot, Option<u8>)>; PAGES];
+    /// 一ページの権限と、先頭のバイト (残りは 0)。
+    type Model = [Option<(Prot, u8)>; PAGES];
 
     #[derive(Clone, Debug)]
     enum Step {
         Place(Prot, Option<u8>),
-        Bar,
         Unmap,
         Protect(Prot),
         Populate(usize, Prot),
         Write(u8),
     }
 
-    fn space(limits: Limits, width: AddrWidth) -> Space<VecRegion> {
-        Space::new(Kernel::new(InstanceId::new(1), limits).unwrap().0, width, VecRegion::default()).unwrap()
+    /// プロセスが一つの実行。
+    fn alone(limits: Limits, width: AddrWidth) -> (Spaces<VecRegion>, ProcessId) {
+        Spaces::alone(Kernel::new(InstanceId::new(1), limits).unwrap().0, VecRegion::default(), width).unwrap()
     }
 
     fn count(page: usize) -> u64 {
@@ -38,7 +38,6 @@ mod space {
         let prot = || prop::sample::select(vec![Prot::NONE, Prot::READ, Prot::READ_WRITE, Prot::READ_EXECUTE]);
         let step = prop_oneof![
             (prot(), any::<Option<u8>>()).prop_map(|(prot, first)| Step::Place(prot, first)),
-            Just(Step::Bar),
             Just(Step::Unmap),
             prot().prop_map(Step::Protect),
             (0..PAGES, prot()).prop_map(|(at, prot)| Step::Populate(at, prot)),
@@ -48,12 +47,13 @@ mod space {
     }
 
     proptest! {
-        /// 置く・塞ぐ・外す・権限を変える・足りない所を埋める・書くの列の後、どのページの読み書きの可否も内容も、ページごとの表と同じ。
+        /// 置く・外す・権限を変える・足りない所を埋める・書くの列の後、どのページの読み書きの可否も内容も、ページごとの表と同じ。
         #[test]
         fn a_space_follows_a_page_map(steps in steps(), high in any::<bool>()) {
             // 32 ビットの番地に収まらない所でも同じ。
             let (width, base) = if high { (AddrWidth::Bits64, 0x7FF0_0000_0000) } else { (AddrWidth::Bits32, 0x1000_0000) };
-            let mut space = space(Limits::DEFAULT, width);
+            let (mut spaces, process) = alone(Limits::DEFAULT, width);
+            let mut space = spaces.of(process);
             let at = |page: usize| count(page).wrapping_mul(PAGE_BYTES).wrapping_add(base);
             let mut model: Model = [None; PAGES];
             for (start, end, step) in steps {
@@ -61,19 +61,14 @@ mod space {
                 match step {
                     Step::Place(prot, first) if clear => {
                         space.place(at(start), at(end), prot, first.as_slice()).unwrap().unwrap();
-                        model[start..end].fill(Some((prot, Some(0))));
-                        model[start] = Some((prot, Some(first.unwrap_or(0))));
-                    }
-                    Step::Bar if clear => {
-                        space.bar(at(start), at(end)).unwrap().unwrap();
-                        model[start..end].fill(Some((Prot::NONE, None)));
+                        model[start..end].fill(Some((prot, 0)));
+                        model[start] = Some((prot, first.unwrap_or(0)));
                     }
                     Step::Unmap => {
                         space.unmap(at(start), at(end)).unwrap().unwrap();
                         model[start..end].fill(None);
                     }
-                    // 塞いだ所には権限を与えない (内容が無い)。
-                    Step::Protect(prot) if model[start..end].iter().flatten().all(|(_, held)| held.is_some()) => {
+                    Step::Protect(prot) => {
                         space.protect(at(start), at(end), prot).unwrap().unwrap();
                         model[start..end].iter_mut().flatten().for_each(|held| held.0 = prot);
                     }
@@ -81,7 +76,7 @@ mod space {
                         space.populate(at(page), at(start), at(end), prot).unwrap();
                         let low = (start..page).rev().find(|below| model[*below].is_some()).map_or(start, |below| below.checked_add(1).unwrap());
                         let high = (page..end).find(|above| model[*above].is_some()).unwrap_or(end);
-                        model[low..high].fill(Some((prot, Some(0))));
+                        model[low..high].fill(Some((prot, 0)));
                     }
                     Step::Write(value) => {
                         // 範囲の全てが書けるときだけ、全てのページの先頭へ書く。
@@ -91,19 +86,56 @@ mod space {
                         let writable = model[start..end].iter().all(|held| held.is_some_and(|(prot, _)| prot.allows(Access::Write)));
                         prop_assert_eq!(space.write(at(start), &data).unwrap(), writable);
                         if writable {
-                            model[start..end].iter_mut().flatten().for_each(|held| held.1 = Some(value));
+                            model[start..end].iter_mut().flatten().for_each(|held| held.1 = value);
                         }
                     }
-                    Step::Place(..) | Step::Bar | Step::Protect(_) | Step::Populate(..) => {}
+                    Step::Place(..) | Step::Populate(..) => {}
                 }
                 for (page, held) in model.iter().enumerate() {
                     let mut bytes = [0xEE; 2];
                     let readable = held.is_some_and(|(prot, _)| prot.allows(Access::Read));
                     prop_assert_eq!(space.read(at(page), &mut bytes).unwrap(), readable);
-                    prop_assert_eq!(bytes, if readable { [held.unwrap().1.unwrap(), 0] } else { [0xEE; 2] });
+                    prop_assert_eq!(bytes, if readable { [held.unwrap().1, 0] } else { [0xEE; 2] });
                 }
             }
             prop_assert_eq!(space.finish(), Ok(()));
+        }
+
+        /// 同じ番地を使う幾つかのプロセスは、互いの内容を見ない。一つが終わっても、他のプロセスの内容は残る。
+        #[test]
+        fn spaces_do_not_see_each_other(steps in proptest::collection::vec((0..3usize, 0..PAGES, any::<Option<u8>>()), 1..40), ends in Just([0, 1, 2]).prop_shuffle()) {
+            let mut spaces = Spaces::new(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, VecRegion::default()).unwrap();
+            let processes = [(); 3].map(|()| spaces.create(AddrWidth::Bits32).unwrap());
+            let threads = processes.map(|process| spaces.of(process).thread().unwrap());
+            let mut models: [[Option<u8>; PAGES]; 3] = [[None; PAGES]; 3];
+            let at = |page: usize| count(page).wrapping_mul(PAGE_BYTES).wrapping_add(0x1000_0000);
+            for (who, page, value) in steps {
+                let mut space = spaces.of(processes[who]);
+                match (models[who][page], value) {
+                    (None, Some(value)) => space.place(at(page), at(page.wrapping_add(1)), Prot::READ_WRITE, &[value]).unwrap().unwrap(),
+                    (Some(_), Some(value)) => assert!(space.write(at(page), &[value]).unwrap()),
+                    (Some(_), None) => space.unmap(at(page), at(page.wrapping_add(1))).unwrap().unwrap(),
+                    (None, None) => {}
+                }
+                models[who][page] = value;
+            }
+            // 他のプロセスのスレッドは動かせず、そのスレッドは後で動ける。
+            let refused = spaces.of(processes[0]).turn(threads[1], 1, |_| None, |_, _| ran(Why::Trap, 1));
+            prop_assert_eq!(refused, Err(Abort::Broken(Broken::State("他のプロセスのスレッド"))));
+            for (done, ended) in ends.into_iter().enumerate() {
+                for who in ends.into_iter().skip(done) {
+                    let budget = spaces.of(processes[who]).turn(threads[who], 1, |_| None, |memory, _| {
+                        for (page, held) in models[who].iter().enumerate() {
+                            let mut byte = [0];
+                            assert_eq!(memory.load(Addr64::new(at(page)), &mut byte).ok().map(|()| byte[0]), *held);
+                        }
+                        ran(Why::Budget, 1)
+                    });
+                    prop_assert!(budget.is_ok());
+                }
+                prop_assert_eq!(spaces.of(processes[ended]).finish(), Ok(()));
+            }
+            prop_assert!(spaces.create(AddrWidth::Bits64).is_ok());
         }
 
         #[test]
@@ -122,12 +154,12 @@ mod space {
     fn a_space_out_of_resources_still_ends_clean() {
         let mut refusals = Vec::new();
         for limits in [Limits::DEFAULT.with_mappings(1), Limits::DEFAULT.with_backings(1), Limits::DEFAULT.with_backing_bytes(PAGE_BYTES * 4)] {
-            let mut space = space(limits, AddrWidth::Bits64);
-            space.place(0x1_0000, 0x1_4000, Prot::READ_WRITE, b"kept").unwrap().unwrap();
-            assert_eq!(space.peak_bytes(), 0x4000);
+            let (mut spaces, process) = alone(limits, AddrWidth::Bits64);
+            spaces.of(process).place(0x1_0000, 0x1_4000, Prot::READ_WRITE, b"kept").unwrap().unwrap();
+            assert_eq!(spaces.peak_bytes(), 0x4000);
+            let mut space = spaces.of(process);
             refusals.extend([
                 space.place(0x2_0000, 0x2_1000, Prot::READ, &[]).unwrap().err(),
-                space.bar(0x3_0000, 0x3_1000).unwrap().err(),
                 space.unmap(0x1_1000, 0x1_2000).unwrap().err(),
                 space.protect(0x1_1000, 0x1_2000, Prot::READ).unwrap().err(),
                 space.populate(0x4_0000, 0x4_0000, 0x4_1000, Prot::READ).err().map(|abort| match abort {
@@ -141,16 +173,17 @@ mod space {
             assert_eq!(space.finish(), Ok(()));
         }
         let (maps, backs, bytes) = (Some(Resource::Mappings), Some(Resource::Backings), Some(Resource::BackingBytes));
-        assert_eq!(refusals, [maps, maps, maps, maps, maps, backs, None, None, None, backs, bytes, None, None, None, bytes]);
+        assert_eq!(refusals, [maps, maps, maps, maps, backs, None, None, backs, bytes, None, None, bytes]);
     }
 
     /// 空の範囲は内部の状態の誤りで、空間は変わらない。
     #[test]
     fn an_empty_range_is_refused() {
-        let mut space = space(Limits::DEFAULT, AddrWidth::Bits64);
+        let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits64);
+        let mut space = spaces.of(process);
         let empty = Err(Abort::Broken(Broken::State("空の範囲")));
         assert_eq!(space.place(0x1000, 0x1000, Prot::READ, &[]), empty);
-        assert_eq!(space.bar(0x2000, 0x1000), empty);
+        assert_eq!(space.unmap(0x2000, 0x1000), empty);
         assert_eq!(space.unmap(0x1000, 0x1000), empty);
         assert_eq!(space.finish(), Ok(()));
     }
@@ -189,30 +222,32 @@ mod space {
     /// 命令の数を使い切ったスレッドはそのまま次へ進み、他の理由で止まったスレッドは、戻すまで進まない。
     #[test]
     fn a_thread_waits_until_it_is_resumed() {
-        let mut space = space(Limits::DEFAULT, AddrWidth::Bits64);
+        let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits64);
+        let mut space = spaces.of(process);
         space.place(0x1000, 0x2000, Prot::READ_WRITE, &[]).unwrap().unwrap();
         let thread = space.thread().unwrap();
-        let (first, fault) = space.turn(7, |_| None, |_, budget| ran(Why::Budget, budget)).unwrap();
-        assert_eq!((first, fault), (Ran { exit: Why::Budget, why: Why::Budget, steps: 7 }, None));
+        let first = space.turn(thread, 7, |_| None, |_, budget| ran(Why::Budget, budget)).unwrap();
+        assert_eq!(first, Ran { exit: Why::Budget, why: Why::Budget, steps: 7 });
         // 実行の中で書いた内容は、実行の後に見える。
-        let trapped = space.turn(1, |_| None, |memory, _| {
+        let trapped = space.turn(thread, 1, |_| None, |memory, _| {
             memory.store(Addr64::new(0x1000), b"in").unwrap();
             ran(Why::Trap, 1)
         });
-        assert_eq!(trapped, Ok((Ran { exit: Why::Trap, why: Why::Trap, steps: 1 }, None)));
+        assert_eq!(trapped, Ok(Ran { exit: Why::Trap, why: Why::Trap, steps: 1 }));
         let mut seen = [0; 2];
         assert!(space.read(0x1000, &mut seen).unwrap());
         assert_eq!(&seen, b"in");
-        let idle = Err(Abort::Broken(Broken::State("実行待ちのスレッドが無い")));
-        assert_eq!(space.turn(1, |_| None, |_, _| ran(Why::Trap, 1)), idle);
+        let idle = |space: &mut Space<'_, VecRegion>| assert!(matches!(space.turn(thread, 1, |_| None, |_, _| ran(Why::Trap, 1)), Err(Abort::Broken(Broken::Kernel(_)))));
+        idle(&mut space);
         space.resume(thread).unwrap();
         assert!(matches!(space.resume(thread), Err(Abort::Broken(Broken::Kernel(_)))));
-        // 触れられない番地で止まれば、その理由が付く。
-        let (_, fault) = space.turn(1, |_| None, |memory, _| {
+        // 触れられない番地で止まったスレッドも、戻すまで進まない。
+        let faulted = space.turn(thread, 1, |_| None, |memory, _| {
             assert!(memory.load(Addr64::new(0x9000), &mut [0]).is_err());
             ran(Why::Fault, 0)
-        }).unwrap();
-        assert_eq!(fault.map(|fault| (fault.addr().get(), fault.kind())), Some((0x9000, MemFaultKind::Unmapped)));
+        });
+        assert_eq!(faulted, Ok(Ran { exit: Why::Fault, why: Why::Fault, steps: 0 }));
+        idle(&mut space);
         assert_eq!(space.finish(), Ok(()));
     }
 
@@ -220,11 +255,13 @@ mod space {
     #[test]
     fn a_broken_run_stops_the_process() {
         for (broken, answer) in [(Err(Broken::Executor("誤り")), Broken::Executor("誤り")), (ran(Why::Fault, 0), Broken::State("メモリの失敗の理由が無い"))] {
-            let mut space = space(Limits::DEFAULT, AddrWidth::Bits32);
-            space.thread().unwrap();
-            assert_eq!(space.turn(1, |_| None, |_, _| broken), Err(Abort::Broken(answer)));
+            let (mut spaces, process) = alone(Limits::DEFAULT, AddrWidth::Bits32);
+            let mut space = spaces.of(process);
+            let thread = space.thread().unwrap();
+            assert_eq!(space.turn(thread, 1, |_| None, |_, _| broken), Err(Abort::Broken(answer)));
         }
-        let mut space = space(Limits::DEFAULT.with_threads(0), AddrWidth::Bits32);
+        let (mut spaces, process) = alone(Limits::DEFAULT.with_threads(0), AddrWidth::Bits32);
+        let mut space = spaces.of(process);
         assert_eq!(space.thread(), Err(Abort::Limit(Resource::Threads)));
         assert_eq!(space.finish(), Ok(()));
     }

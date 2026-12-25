@@ -7,6 +7,7 @@
 
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::args::Number;
 use crate::win::kernel32::clock::{DAY_SECONDS, SECOND, civil, month_length};
 use crate::win::error::WinError;
 use crate::win::Reply;
@@ -40,19 +41,19 @@ const STEP: u64 = SECOND * 2;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, time): (u32, u32, u32)) -> Result<Reply, End> {
-    let ticks = match ctx.read_or_raise::<[u8; 8]>(Va::new(input))? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
+fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, time): (Va, Va, Va)) -> Result<Reply, End> {
+    let ticks = match ctx.read_or_raise::<[u8; 8]>(input)? {
         Ok(bytes) => u64::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let Some((dos_date, dos_time)) = to_dos(ticks) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    if let Err(reply) = ctx.write_or_raise(Va::new(date), &dos_date.to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(date, &dos_date.to_le_bytes())? {
         return Ok(reply);
     }
-    Ok(ctx.write_or_raise(Va::new(time), &dos_time.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(time, &dos_time.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の DOS の日付と時刻。
@@ -62,7 +63,6 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻) @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
-#[flux_rs::spec(fn(u64) -> Option<(u16, u16)>)]
 fn to_dos(ticks: u64) -> Option<(u16, u16)> {
     let steps = ticks.div_ceil(STEP);
     let seconds = steps.checked_mul(2)?;
@@ -85,12 +85,12 @@ fn to_dos(ticks: u64) -> Option<(u16, u16)> {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (u32, u32, u32)) -> Result<Reply, End> {
-    let Some(ticks) = from_dos(date & 0xFFFF, time & 0xFFFF) else {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Va)) -> Result<Reply, End>)]
+fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (Number, Number, Va)) -> Result<Reply, End> {
+    let Some(ticks) = from_dos(date.0 & 0xFFFF, time.0 & 0xFFFF) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    Ok(ctx.write_or_raise(Va::new(out), &ticks.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(ctx.write_or_raise(out, &ticks.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// DOS の日付と時刻の FILETIME。
@@ -100,7 +100,6 @@ fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out)
 /// - 後: 1601 年からの 100 ナノ秒 @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
-#[flux_rs::spec(fn(u32, u32) -> Option<u64>)]
 fn from_dos(date: u32, time: u32) -> Option<u64> {
     let year = FIRST_YEAR.saturating_add(u64::from(date >> 9));
     let (month, day) = (u64::from((date >> 5) & 0xF), u64::from(date & 0x1F));
@@ -118,7 +117,6 @@ fn from_dos(date: u32, time: u32) -> Option<u64> {
 /// - 後: 1601 年 1 月 1 日 0 時からの 100 ナノ秒 @test(sake::guests dostime::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄は暦の値で、正しさは呼び出し元が確かめる
-#[flux_rs::sig(fn((u64, u64, u64), (u64, u64, u64)) -> u64)]
 fn ticks_at((year, month, day): (u64, u64, u64), (hour, minute, second): (u64, u64, u64)) -> u64 {
     let days = days_before(year, month).saturating_add(day.saturating_sub(1));
     let seconds = days.saturating_mul(DAY_SECONDS).saturating_add(hour.saturating_mul(3600)).saturating_add(minute.saturating_mul(60)).saturating_add(second);
@@ -150,8 +148,7 @@ fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
 /// - 後: 1601 年からの 100 ナノ秒 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
-#[flux_rs::sig(fn(&[u64]) -> Option<u64>)]
-fn from_fields(fields: &[u64]) -> Option<u64> {
+pub(super) fn from_fields(fields: &[u64]) -> Option<u64> {
     let TimeFields { date, time, milliseconds } = time_fields(fields)?;
     Some(ticks_at(date, time).saturating_add(milliseconds.saturating_mul(SECOND / 1000)))
 }
@@ -174,7 +171,6 @@ struct TimeFields {
 /// - 後: 曜日を除いた欄 @kani(system_time_fields)
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
-#[flux_rs::sig(fn(&[u64]) -> Option<TimeFields>)]
 fn time_fields(fields: &[u64]) -> Option<TimeFields> {
     let &[year, month, _weekday, day, hour, minute, second, milliseconds] = fields else { return None };
     if !SYSTEM_YEARS.contains(&year) || day == 0 || day > month_length(year, month) || hour >= 24 || minute >= 60 || second >= 60 || milliseconds >= 1000 {
@@ -190,8 +186,7 @@ fn time_fields(fields: &[u64]) -> Option<TimeFields> {
 /// - 後: 日の数 @test(sake::guests dostime::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 年月はどの値でも (日数を数えるだけ)
-#[flux_rs::spec(fn(u64, u64) -> u64)]
-fn days_before(year: u64, month: u64) -> u64 {
+pub(super) fn days_before(year: u64, month: u64) -> u64 {
     let years = year.saturating_sub(1601);
     let mut days = years.saturating_mul(365).saturating_add(years / 4).saturating_sub(years / 100).saturating_add(years / 400);
     let mut earlier = 1u64;
@@ -207,7 +202,8 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::super::clock::leap;
+    use sake_num::Clamped;
+    use sake_variant::calendar::leap;
     use super::{from_dos, to_dos};
 
     /// DOS へ変えて戻すと、2 秒の境目へ切り上げた時刻になる (1980 年から 2107 年の全ての年の 3 月 1 日)。
@@ -217,7 +213,7 @@ mod tests {
             let offset = year.saturating_sub(1980) << 9;
             let date = offset | (3 << 5) | 1;
             let ticks = from_dos(date, 0).unwrap_or_default();
-            assert_eq!(to_dos(ticks.saturating_add(1)), Some((u16::try_from(date).unwrap_or_default(), 1)), "{year}");
+            assert_eq!(to_dos(ticks.saturating_add(1)), Some((u16::clamped(date), 1)), "{year}");
             assert_eq!(leap(u64::from(year)), from_dos(offset | (2 << 5) | 0x1D, 0).is_some(), "{year}");
         }
     }

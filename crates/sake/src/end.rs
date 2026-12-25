@@ -1,55 +1,68 @@
 //! 実行の終わり方。ゲストの結果、対応範囲の外、資源の上限、ホストの失敗、ランタイム内部の
 //! 障害を一つの値へ潰さない。
 
+use sake_save::Save;
 use kome::Resource;
 
 use crate::host::StorageError;
-use crate::mem::MemoryBroken;
+pub use sake_core::end::Broken;
 use crate::pe;
 
 /// ゲストの中で起きた、処理されなかった例外。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Exception {
     /// 例外の番号 (NTSTATUS)。
+    #[save(1)]
     pub code: u32,
     /// 例外が起きた命令のアドレス。
+    #[save(2)]
     pub eip: u32,
     /// 例外の記録の引数に載る中身。
+    #[save(3)]
     pub detail: Detail,
 }
 
 /// 例外の記録の引数に載る中身 (例外の種類ごとに決まる)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Detail {
     /// 引数で表す中身が無い。
+    #[save(1)]
     Plain,
     /// アクセス違反の、触れようとしたアドレスと触れ方 (引数の二つ)。整列していない 16 バイトの読み書きと
     /// MXCSR の予約のビットへの書き込み (#GP) は、アドレス 0xFFFFFFFF の読み (guest/sse.golden)。
-    Access(Violation),
+    #[save(2)]
+    Access(#[save(1)] Violation),
     /// SSE の例外 (#XM) の、例外の時の MXCSR (引数の二つ: 0 と MXCSR、guest/sse.golden)。
+    #[save(3)]
     Simd {
         /// 例外の時の MXCSR (起きた例外のフラグを立てた値)。
+        #[save(1)]
         mxcsr: u32,
     },
 }
 
 /// アクセス違反の中身 (例外の記録の引数の二つ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Violation {
     /// 触れようとしたアドレス。
+    #[save(1)]
     pub addr: u32,
     /// 触れ方。
+    #[save(2)]
     pub access: Touch,
 }
 
 /// アクセス違反の触れ方 (例外の記録の最初の引数)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Touch {
     /// 読み。
+    #[save(1)]
     Read,
     /// 書き。
+    #[save(2)]
     Write,
     /// 命令の読み (実行)。
+    #[save(3)]
     Execute,
 }
 
@@ -86,10 +99,26 @@ pub enum Unsupported {
     },
     /// 扱わない形の実行ファイル。
     Image(pe::Feature),
+    /// x64 の呼び出しの引数か答えを、32 ビットの関数との間で写せない。
+    Wide {
+        /// 関数の名前。
+        api: &'static str,
+        /// 写せない理由。
+        lost: sake_win64::types::Lost,
+    },
+    /// x64 のプログラムの例外。32 ビットの連なりのどのハンドラも受けなかった。
+    WideException(Exception),
+    /// x64 のプログラムが 4 GiB から先の番地に触れた (sake はそこに何も置かないので、Windows ではアクセス違反)。
+    WideAddress {
+        /// 命令の番地。
+        rip: u64,
+        /// 触れた番地。
+        addr: u64,
+    },
     /// 入口の無い実行ファイル。
     NoEntry,
     /// 再配置の情報が無く、望む基底へ置けない実行ファイル。
-    FixedBase(u32),
+    FixedBase(u64),
     /// 境界の入口の数を超える import。
     TooManyImports,
     /// カーネルと共有する読み出し専用の領域へのアクセス。
@@ -117,19 +146,16 @@ pub enum Unsupported {
     MachineFont(String),
 }
 
-/// ランタイム内部の障害。ゲストの結果にしてはならない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Broken {
-    /// kome が、互換層の誤りを示す失敗を返した。
-    Kernel(kome::Error),
-    /// メモリの経路の障害。
-    Memory(MemoryBroken),
-    /// 互換層の状態が食い違っている。
-    State(&'static str),
-    /// プロセスが終わったのに資源が残っている。
-    Leak,
-    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
-    Executor(&'static str),
+impl Unsupported {
+    /// 番地 `eip` の、初めの `len` バイトが読めた扱わない命令。
+    ///
+    /// # 契約
+    /// - 後: `bytes` の初めの `len` バイト (`len` が長さを超えれば全体) を持つ [`Unsupported::Instruction`] @test(sake::win64 an_unknown_instruction_is_named)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    pub(crate) fn instruction(eip: u32, bytes: &[u8], len: u8) -> Self {
+        Self::Instruction { eip, bytes: bytes.iter().copied().take(usize::from(len)).collect() }
+    }
 }
 
 /// 実行の終わり方。

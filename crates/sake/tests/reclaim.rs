@@ -10,10 +10,11 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake::host::{Sound, SoundStream, StorageError};
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
-use sake::run::{Options, Reference};
+use sake::run::{ExeName, Options, Program, Reference};
 use sake::run::{Slice, Wait};
-use sake::session::{Advanced, Flow, Session, Started};
-use sake::trace::{self, Event};
+use sake::session::{Advanced, Flow, Started};
+use sake_windows::{Run, Session};
+use sake::trace::Event;
 use sake_testkit::{HEADLESS, HEADLESS_DATA, HEADLESS_EXIT};
 
 fn host(behavior: Behavior, data: &[u8]) -> FakeHost {
@@ -97,6 +98,25 @@ fn cancelling_anywhere_returns_every_host_file() {
     });
 }
 
+/// 親と子の二つのプロセスのどちらが動いていてどちらが休んでいるときに止めても、両方の開いたファイルを閉じる。
+/// guest/runas.c の子は、親が待つ間に結果のファイルを開いて書く。
+#[test]
+fn a_child_process_left_running_returns_its_files() {
+    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "runas").unwrap();
+    let stopped = |step_limit: u64| {
+        let mut host = FakeHost::new(Behavior::default());
+        host.add_file(guest.file, guest.exe);
+        let program = Program::exe(guest.exe).named(ExeName::new(guest.file).unwrap());
+        let outcome = host.run(program, Options { step_limit, ..Options::default() });
+        (outcome, host.open_files())
+    };
+    let (whole, _) = stopped(u64::MAX);
+    assert_eq!(whole.end, End::Exited { code: guest.exit, exception: None });
+    let parts = 64;
+    let left: Vec<usize> = (1..=parts).map(|at| stopped(1u64.max(whole.steps.wrapping_mul(at).wrapping_div(parts))).1).collect();
+    assert_eq!(left, vec![0; left.len()]);
+}
+
 /// 開いた音の流れのうち、閉じていないもの。
 fn open_streams(host: &FakeHost) -> Vec<SoundStream> {
     let mut open = Vec::new();
@@ -104,7 +124,7 @@ fn open_streams(host: &FakeHost) -> Vec<SoundStream> {
         match sound {
             Sound::Open { stream, .. } => open.push(*stream),
             Sound::Close { stream } => open.retain(|known| known != stream),
-            Sound::Play { .. } | Sound::Music { .. } | Sound::Volume { .. } => {}
+            Sound::Play { .. } | Sound::Music { .. } | Sound::Speed { .. } | Sound::Volume { .. } => {}
         }
     }
     open
@@ -170,11 +190,11 @@ fn a_reused_host_does_not_give_an_old_completion_to_a_new_run() {
 #[test]
 fn a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record() {
     let mut reused = stopped_after_the_first_read();
-    let (outcome, trace, _) = trace::record(&mut reused, &mut Reference, HEADLESS, Options::default());
+    let (outcome, trace, _) = sake_windows::trace::record(&mut reused, &mut Reference, HEADLESS, Options::default());
     assert_eq!(outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
     let Some(Event::Begin { instance }) = trace.events.iter().find(|event| matches!(event, Event::Begin { .. })) else { panic!("記録に開始が無い") };
     let old = trace.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if polled.ticket.io.issuer != *instance));
     assert!(old, "前の実行の終端が記録に入っていない (試験が前提を作れていない)");
-    let replayed = trace::replay(&trace, &mut Reference, HEADLESS, Options::default()).map_err(|error| format!("{error:?}"));
+    let replayed = sake_windows::trace::replay(&trace, &mut Reference, HEADLESS, Options::default()).map_err(|error| format!("{error:?}"));
     assert_eq!(replayed.map(|outcome| outcome.end), Ok(outcome.end));
 }

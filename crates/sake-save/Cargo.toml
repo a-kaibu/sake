@@ -1,0 +1,31 @@
+[package]
+name = "sake-save"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "どこでも保存の形式。状態の型を、ホストにも sake の版にも依らないバイト列にして読み戻す"
+
+[features]
+# kome の番号を保存できるようにする。状態に kome の番号を持つ crate だけが選ぶ。
+kome = ["dep:kome"]
+
+[dependencies]
+kome = { workspace = true, optional = true }
+sake-num.workspace = true
+sake-save-macros.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[[test]]
+name = "kernel"
+required-features = ["kome"]
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

@@ -4,10 +4,10 @@
 //! 実行権を借りて命令を実行し、止まった理由に応じて互換層を呼ぶ。実行できるスレッドが無ければ、
 //! kome の期限とホストの完了のうち早い方まで時計を進める。
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 use std::num::NonZeroUsize;
 
-use kome::{Budget, Effect, Instant, InstanceId, IoId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
+use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
@@ -23,11 +23,12 @@ use crate::win::error::{
     STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
-use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
+use crate::win::gui;
+use crate::win::leaf::{Leaves, Loans};
+use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
-mod executor;
 mod flight;
 mod io;
 mod metered;
@@ -36,11 +37,16 @@ mod options;
 mod sample;
 mod segmented;
 mod slice;
+mod saved;
+mod standing;
+mod state;
+mod wide;
 
-pub use self::executor::{Executor, Metered, Reference, WideExecutor};
+pub use sake_core::exec::{Executor, Metered, Reference, WideExecutor};
+pub use self::saved::{Unopened, Unsaved};
 pub use self::slice::{Pause, Requests, Slice, Wait};
-pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
-use self::flight::InFlight;
+pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, Stdin, CodePage, Screen, join_arguments};
+use self::state::State;
 
 /// 次の出来事を待った結果。
 enum Idle {
@@ -64,9 +70,9 @@ const GATE: Option<Gate> = Some(Gate { first: GATE_FIRST, last: GATE_LAST });
 /// 15.6 ミリ秒より細かい)。
 const CLOCK_STEPS: u64 = 1 << 16;
 
-/// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run`] は借りたものを、
+/// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run_program`] は借りたものを、
 /// [`crate::session::Session`] は渡されたものを持つ)。
-pub(crate) struct Runtime<H: Host, X: Executor> {
+pub(crate) struct Runtime<H: Host, X: Executor, L: Leaves> {
     kernel: Kernel,
     /// kome の時刻を進める権利。持つのは実行統括だけで、互換層へ貸す環境 ([`Env`]) には渡さない。進めるのは
     /// [`Runtime::advance`] だけで、期限を処理し終えるまで繰り返すので、区切りの途中の状態 (過ぎた期限の一部
@@ -79,22 +85,15 @@ pub(crate) struct Runtime<H: Host, X: Executor> {
     region: X::Region,
     host: H,
     executor: X,
-    outgoing: BTreeMap<IoId, Outgoing>,
+    /// 葉の DLL の状態。
+    leaves: L,
+    /// 保存する、実行の途中の状態。
+    state: State,
     /// 互換層が出し、まだ渡し先へ移していない出力。
     outputs: Vec<Output>,
     /// 渡し方が [`Delivery::Hold`] のとき、取り出されるのを待つ出力。
     held: VecDeque<Output>,
-    /// 接続から渡され、まだ互換層へ渡していない入力 (届く時刻の順)。
-    inputs: VecDeque<(Instant, InputEvent)>,
-    in_flight: BTreeMap<IoId, InFlight>,
-    steps: u64,
-    options: Options,
     delivery: Delivery,
-    /// 次の出来事を待たずに返した ([`Wait::Return`])。次に回すとき、まず時計を進める
-    /// ([`Wait::Sleep`] で待った後と同じ順にする)。
-    returned_idle: bool,
-    /// 最後に時計を読んで kome の時刻を進めたときの、実行した命令の数 ([`Runtime::advance_when_due`])。
-    clock_steps: u64,
     /// プロファイラーの標本が戻り先を探す、置いたイメージの基底と大きさ (数が変わったら読み直す)。
     images: Vec<(u32, u32)>,
     /// 時系列の計測の途中の状態 ([`Executor::METERED`] が偽なら使わない)。
@@ -119,27 +118,24 @@ pub(crate) enum Next {
     Ended(End),
 }
 
-/// 実行ファイル `exe` を `host` の上で、終わるまで実行する。
+/// 葉の DLL を渡されて、プログラムを終わるまで実行できるホスト。
 ///
-/// # 契約
-/// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
-/// - 変える: host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<H>(&mut H, &[u8], Options) -> Outcome)]
-pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
-    run_with(host, &mut Reference, exe, options)
+/// 実行統括と互換層はホストと実行器の型ごとに作られる。試験の数だけある実行ファイルが作り直さず、葉の DLL を直しても作り直さないよう、
+/// 試験のホストの crate が型の引数の無い [`run_program`] を一つだけ作る。
+pub trait Drives {
+    /// `program` を、葉の DLL `leaves` を入れて、参照実行器で終わるまで実行する ([`run_program`] と同じ)。
+    fn drive(&mut self, leaves: &mut dyn Leaves, program: Program<'_>, options: Options) -> Outcome;
 }
 
-/// [`run`] と同じく実行し、import は同じ所の DLL (`program.libraries`) からも探す。
+/// プログラム `program` を `host` の上で、葉の DLL `leaves` を入れて、終わるまで実行する。import は同じ所の DLL (`program.libraries`) からも探す。
 ///
 /// # 契約
 /// - 後: 起動し、終わるまで区切らずに回し、終わり方に依らずホストの資源を返してから結果を返す @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
 /// - 順序: 終えてからホストの資源を返し、出力を渡してから結果を返す @test(a_host_failure_and_a_hang_return_every_host_file)
-pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
+pub fn run_program<L: Leaves, H: Host, X: Executor>(leaves: L, host: &mut H, executor: &mut X, program: Program<'_>, options: Options) -> Outcome {
     let whole = Slice { steps: u64::MAX, wait: Wait::Sleep };
-    let stopped = match Runtime::launch(host, executor, program, options, Delivery::Host) {
+    let stopped = match Runtime::launch(leaves, host, executor, program, options, Delivery::Host) {
         Ok((mut runtime, mut win)) => loop {
             match runtime.pump(&mut win, whole) {
                 Ok(Next::Paused(_)) => {}
@@ -151,18 +147,6 @@ pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program
     stopped.outcome
 }
 
-/// [`run`] と同じく実行し、命令は `executor` で実行する。
-///
-/// # 契約
-/// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
-/// - 変える: executor, host
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<H, X>(&mut H, &mut X, &[u8], Options) -> Outcome)]
-pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
-    run_program(host, executor, Program::exe(exe), options)
-}
-
 /// 終えた実行: 結果と、渡していない出力と、ホスト。
 #[derive(Debug)]
 pub(crate) struct Stopped<H> {
@@ -171,8 +155,7 @@ pub(crate) struct Stopped<H> {
     pub(crate) host: H,
 }
 
-/// # 契約
-/// - 後: 互換層を作る前に `end` で終えた結果 (命令 0、ホストの今の時刻)
+/// 互換層を作る前に `end` で終えた結果 (命令 0、ホストの今の時刻)。
 fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
     let outcome = Outcome { end, steps: 0, time: host.now(), peak_guest_bytes: 0 };
     Stopped { outcome, outputs: Vec::new(), host }
@@ -186,7 +169,6 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 /// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(sake::guests x87::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(FloatPending) -> u32)]
 const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
@@ -218,7 +200,6 @@ const fn float_status(pending: FloatPending) -> u32 {
 /// - 後: `unmasked` に無効な演算・非正規化数の相手・0 での割り算があれば STATUS_FLOAT_MULTIPLE_TRAPS、無ければ STATUS_FLOAT_MULTIPLE_FAULTS @test(sake::guests sse::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Exceptions) -> u32)]
 const fn simd_status(unmasked: Exceptions) -> u32 {
     let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
     if unmasked.bits() & before.bits() == 0 { STATUS_FLOAT_MULTIPLE_FAULTS } else { STATUS_FLOAT_MULTIPLE_TRAPS }
@@ -231,7 +212,6 @@ const fn simd_status(unmasked: Exceptions) -> u32 {
 /// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外、SSE の例外は `mxcsr` を載せて、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, Trap, u32) -> Result<Exception, End>)]
 pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
     let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
     match trap {
@@ -249,17 +229,13 @@ pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, E
     }
 }
 
-impl<H: Host, X: Executor> Runtime<H, X> {
+impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 実行ファイルを解析し、プロセスを作り、入口のスレッドを用意する。
-    ///
-    /// # 契約
-    /// - 拒む: 読めないか扱わないイメージ、kome を作れない、互換層を作れなければ、その終わりの結果 (ホストを返す)
-    /// - 後: 実行器とホストの実行を始め、kome と互換層を作って、入口のスレッドを実行待ちにした実行統括と Windows
-    /// - 失敗: 何も変えない
-    pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
+    pub(crate) fn launch(leaves: L, host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X, L>, Windows), Stopped<H>> {
         let image = match pe::parse(program.exe) {
             Ok(image) => Executable::Flat(Box::new(image)),
             Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
+            Err(_) if let Ok(image) = pe::parse::<u64>(program.exe) => Executable::Wide(Box::new(image)),
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
@@ -283,21 +259,16 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             region,
             host,
             executor,
-            outgoing: BTreeMap::new(),
+            leaves,
+            state: State::new(options.step_limit),
             outputs: Vec::new(),
             held: VecDeque::new(),
-            inputs: VecDeque::new(),
-            in_flight: BTreeMap::new(),
-            steps: 0,
-            options,
             delivery,
-            returned_idle: false,
-            clock_steps: 0,
             images: Vec::new(),
             observed: observe::Observed::default(),
         };
         let open = runtime.enter(Frame::Phase(Phase::Start));
-        let started = runtime.start(image, program);
+        let started = runtime.start(image, program, options);
         runtime.leave(open);
         match started {
             Ok(win) => Ok((runtime, win)),
@@ -309,16 +280,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 実行を終える。終わり方に依らず、ホストの資源 (開いたファイル・音の流れ) を返し
-    /// ([`Windows::release_host`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
+    /// ([`Windows::release_hosts`])、ホストへ出している要求は取り消しを求め、渡していない出力は、
     /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
-    ///
-    /// # 契約
-    /// - 後: ホストの資源 (開いたファイル・音の流れ) を返し、出している要求の取消を求め、出力を渡してから結果を返す
-    /// - 変える: win.core, win.winmm, win.dsound
-    /// - 順序: ホストの資源を返してから取消を求め、出力を渡す
     pub(crate) fn stop(mut self, win: &mut Windows, end: End) -> Stopped<H> {
         let open = self.enter(Frame::Phase(Phase::Finish));
-        win.release_host(&mut self.env());
+        let (mut env, mut loans) = self.lent_env();
+        win.release_hosts(&mut loans, &mut env);
         self.leave(open);
         self.note_end(win, &end);
         if let Some(meter) = self.executor.meter() {
@@ -328,12 +295,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 互換層を作る前に終える (ホストの資源はまだ渡していない)。
-    ///
-    /// # 契約
-    /// - 後: まだ取消を求めていない要求の取消を一度ずつ求め、出力を渡し先へ移して結果を返す
     fn abandon(mut self, end: End) -> Stopped<H> {
         let now = self.host.now();
-        for (io, entry) in &mut self.in_flight {
+        for (io, entry) in &mut self.state.in_flight {
             if !entry.cancel {
                 entry.cancel = true;
                 self.host.cancel(*io, now);
@@ -341,16 +305,15 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         }
         self.note_outputs();
         self.flush();
-        let outcome = Outcome { end, steps: self.steps, time: self.kernel.now(), peak_guest_bytes: self.backings.peak_bytes() };
+        let outcome = Outcome { end, steps: self.state.steps, time: self.kernel.now(), peak_guest_bytes: self.backings.peak_bytes() };
         Stopped { outcome, outputs: self.held.into_iter().collect(), host: self.host }
     }
 
     /// 互換層が出した出力を渡し先へ移す。
-    ///
-    /// # 契約
-    /// - 後: 互換層が出した出力を、渡し方に従ってホストへ渡すか、取り出されるまで持つ
-    /// - 変える: self.held, self.host, self.outputs
     fn flush(&mut self) {
+        for output in &self.outputs {
+            self.state.standing.note(output);
+        }
         match self.delivery {
             Delivery::Host => {
                 for output in self.outputs.drain(..) {
@@ -362,76 +325,55 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 取り出されるのを待つ出力の先頭。
-    ///
-    /// # 契約
-    /// - 拒む: 持っている出力が無ければ `None`
-    /// - 後: 持っている出力の先頭を取り出す
-    /// - 変える: self.held
-    /// - 失敗: 何も変えない
     pub(crate) fn take_output(&mut self) -> Option<Output> {
         self.held.pop_front()
     }
 
     /// 取り出されるのを待つ出力の数。
-    ///
-    /// # 契約
-    /// - 後: 取り出されるのを待つ出力の数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn held(&self) -> usize {
         self.held.len()
     }
 
     /// 入力を届く時刻の順に積む。
-    ///
-    /// # 契約
-    /// - 後: 入力を列の終わりへ積む (届く時刻の順は呼ぶ側が守る)
-    /// - 変える: self.inputs
     pub(crate) fn queue_input(&mut self, at: Instant, event: InputEvent) {
-        self.inputs.push_back((at, event));
+        self.state.inputs.push_back((at, event));
     }
 
     /// 積んだ入力の数と、最後の入力の時刻。
-    ///
-    /// # 契約
-    /// - 後: 積んだ入力の数と、最後の入力の時刻
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> (usize, Option<Instant>))]
     pub(crate) fn queued_inputs(&self) -> (usize, Option<Instant>) {
-        (self.inputs.len(), self.inputs.back().map(|(at, _)| *at))
+        (self.state.inputs.len(), self.state.inputs.back().map(|(at, _)| *at))
     }
 
     /// 実行した命令の数、仮想時刻、ホストへ出している要求の数。
-    ///
-    /// # 契約
-    /// - 後: 実行した命令の数、仮想時刻、ホストへ出している要求の数
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> (u64, Instant, usize))]
     pub(crate) fn progress(&self) -> (u64, Instant, usize) {
-        (self.steps, self.kernel.now(), self.in_flight.len())
+        (self.state.steps, self.kernel.now(), self.state.in_flight.len())
     }
 
-    /// # 契約
-    /// - 後: 包んだホスト
+    /// 包んだホスト。
     pub(crate) const fn host(&self) -> &H {
         &self.host
     }
 
-    /// # 契約
-    /// - 後: 包んだホストを書き換えられる形で貸す
-    /// - 変える: self.host
+    /// 包んだホストを書き換えられる形で貸す。
     pub(crate) const fn host_mut(&mut self) -> &mut H {
         &mut self.host
     }
 
-    /// # 契約
-    /// - 後: kome・実体・ホスト・出す要求・出力を互換層へ貸す環境
-    /// - 変える: self.backings, self.host, self.kernel, self.outgoing, self.outputs, self.region
+    /// kome・実体・ホスト・出す要求・出力を互換層へ貸す環境。
     fn env(&mut self) -> Env<'_> {
-        Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.outgoing, &mut self.outputs)
+        Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.state.outgoing, &mut self.state.drawn, &mut self.outputs)
+    }
+
+    /// ゲストかホストの出来事を互換層に扱わせる前に、貸すもの ([`Runtime::lent_env`]) を用意し、ゲストへ見せた「列が空」の印を消す ([`gui::Gui::entered`])。
+    pub(super) fn entered(&mut self, win: &Windows) -> Result<(Env<'_>, Loans<'_>), End> {
+        let (mut env, mut loans) = self.lent_env();
+        loans.gui().entered(win, &mut env)?;
+        Ok((env, loans))
+    }
+
+    /// 互換層へ貸す環境と、葉の DLL の状態を貸すもの。ゲストの出来事を扱うなら [`Runtime::entered`] で借りる。
+    pub(super) fn lent_env(&mut self) -> (Env<'_>, Loans<'_>) {
+        (Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.state.outgoing, &mut self.state.drawn, &mut self.outputs), Loans::new(&mut self.leaves))
     }
 
     /// kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理し終える。
@@ -446,10 +388,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理した (kome の advance を more が偽になるまで呼んだ) @test(sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set) @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome)
-    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
+    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn advance(&mut self) -> Result<(), End> {
-        self.clock_steps = self.steps;
+        self.state.clock_steps = self.state.steps;
         let now = self.host.now();
         loop {
             let open = self.enter(Frame::Kome(KomeOp::Advance));
@@ -472,24 +414,21 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
-    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
+    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる
     fn advance_when_due(&mut self) -> Result<(), End> {
-        if self.steps.saturating_sub(self.clock_steps) < CLOCK_STEPS {
+        if self.state.steps.saturating_sub(self.state.clock_steps) < CLOCK_STEPS {
             return Ok(());
         }
         self.advance()
     }
 
-    /// # 契約
-    /// - 拒む: 互換層を作れなければ `End`
-    /// - 後: 時刻を進めてから互換層を作る
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 時刻を進めた後か、互換層を作る途中で止まる
-    fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
+    /// 時刻を進めてから互換層を作る。
+    fn start(&mut self, image: Executable, program: Program<'_>, options: Options) -> Result<Windows, End> {
         self.advance()?;
-        let options = self.options;
-        Windows::start(&mut self.env(), image, program, options)
+        self.leaves.split().1.start(program.fonts, program.font_list, &options)?;
+        let settings = (options, self.leaves.shelf());
+        Windows::start(&mut self.env(), image, program, settings)
     }
 
     /// 終わるか、`slice` の命令を実行し終えるか、出力が溜まるか、(`slice.wait` が
@@ -506,7 +445,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 順序: 毎周、出力を渡し、Effect、終端、入力の順に処理してから止める条件を見て、画面の書き換えの時刻が来ていれば描いた面を渡し、その後で実行権を貸す
     pub(crate) fn pump(&mut self, win: &mut Windows, slice: Slice) -> Result<Next, End> {
         let mut left = slice.steps;
-        if core::mem::take(&mut self.returned_idle) {
+        if core::mem::take(&mut self.state.returned_idle) {
             self.advance()?;
         }
         loop {
@@ -533,10 +472,11 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             if self.host.halted() {
                 return Ok(Next::Ended(End::Halted));
             }
-            if self.steps >= self.options.step_limit {
+            if self.state.steps >= self.state.step_limit {
                 return Ok(Next::Ended(End::StepLimit));
             }
-            let refreshed = win.refresh(&mut self.env());
+            let (mut env, mut loans) = self.lent_env();
+            let refreshed = gui::refresh(loans.gui(), &mut env);
             self.output();
             if let Delivery::Hold(limit) = self.delivery
                 && self.held.len() >= limit.get()
@@ -551,10 +491,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             self.leave(open);
             match granted? {
                 Some(permit) => left = left.saturating_sub(self.slice(win, permit)?),
-                None => match self.idled(slice.wait, win.next_refresh(refreshed))? {
+                None => match self.idled(slice.wait, self.next_refresh(refreshed))? {
                     Idle::Advanced => {}
                     Idle::Until { at, host } => {
-                        self.returned_idle = true;
+                        self.state.returned_idle = true;
                         return Ok(Next::Paused(Pause::Idle { until: at, host }));
                     }
                     Idle::Nothing => return Ok(Next::Ended(End::Hung)),
@@ -563,40 +503,57 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         }
     }
 
+    /// 次に画面を書き換える時刻 ([`gui::next_refresh`])。
+    fn next_refresh(&self, refreshed: gui::Refreshed) -> Option<Instant> {
+        gui::next_refresh(self.leaves.gui(), refreshed)
+    }
+
     /// ホストから届いた入力を届いた順に、次に接続から渡された入力のうち届く時刻の来たものを、
     /// 互換層へ渡す。
-    ///
-    /// # 契約
-    /// - 拒む: 入力を扱えなければ `End`
-    /// - 後: ホストから kome の時刻までに届いた入力を届いた順に、次に積んだ入力のうち届く時刻が kome の時刻を過ぎていないものを、互換層へ渡す
-    /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 渡す途中で止まる
-    /// - 順序: ホストの入力を先に、積んだ入力を後に渡す
-    fn inputs(&mut self, win: &mut Windows) -> Result<(), End> {
+    fn inputs(&mut self, win: &Windows) -> Result<(), End> {
         // 互換層の時刻 (kome が期限を処理し終えた時刻) まで。ホストの時計がその後に進んでいても、その先の
         // 入力は次に時刻を進めてから渡す (渡す時刻と kome の時刻を揃える)。
         let now = self.kernel.now();
         while let Some(event) = self.host.input(now) {
             self.note_input(&event);
-            crate::win::user32::input::inject(win, &mut self.env(), event)?;
+            let (mut env, mut loans) = self.lent_env();
+            loans.gui().input(win, &mut env, event)?;
         }
-        while let Some((_, event)) = self.inputs.pop_front_if(|(at, _)| *at <= now) {
+        while let Some((_, event)) = self.state.inputs.pop_front_if(|(at, _)| *at <= now) {
             self.note_input(&event);
-            crate::win::user32::input::inject(win, &mut self.env(), event)?;
+            let (mut env, mut loans) = self.lent_env();
+            loans.gui().input(win, &mut env, event)?;
         }
         Ok(())
     }
 
-    /// 実行権を借りて命令を実行し、止まった理由を処理する。実行した数を返す。
+    /// 命令を `steps` 個実行して `stop` で止まった実行権を返し、期限の来た時刻を進め、進んだ分を実行したスレッドの CPU の時間に付ける。
     ///
     /// # 契約
-    /// - 拒む: 実行権を得たスレッドの状態が無い、実行器かメモリの障害、拒否された実行権なら `End`。扱わない命令と割り込みは `Unsupported`
-    /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、サービス中なら入口・例外を互換層で処理する。実行した数を返す
+    /// - 前: `permit` はこのカーネルの実行権 @caller
+    /// - 拒む: kome が拒めば `End`。実行インスタンスは一つだけなので拒否はランタイムの障害で、実行を止めるので実行権は取り戻さない
+    /// - 後: スレッドの次の状態で、進んだ時刻は実行したスレッドの使った時間 @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
     /// - 変える: self, win
-    /// - 失敗: 変えうる self, win — 実行した後で処理の途中で止まる
-    /// - 順序: 期限を過ぎた「列が空」の印を消してから実行し、CPU を保存してから実行権を返し、(CLOCK_STEPS 命令ごとに) 時刻を進めてから互換層で処理する
+    /// - 失敗: 変えうる self, win — 返した後で時刻を進められずに止まる
     ///
-    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+    /// 篩型で絞らない: 命令の数はどの値でも (kome が使った量として数える)
+    #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, Stop, u64) -> Result<ThreadFate, End>)]
+    fn hand_in(&mut self, win: &mut Windows, permit: RunPermit, stop: Stop, steps: u64) -> Result<ThreadFate, End> {
+        let thread = permit.thread();
+        let open = self.enter(Frame::Kome(KomeOp::Relinquish));
+        let fate = self.kernel.relinquish(permit, stop, Budget::new(steps));
+        self.leave(open);
+        let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
+        let before = self.kernel.now();
+        self.advance_when_due()?;
+        let now = self.kernel.now();
+        if now != before {
+            win.charge(thread, now.nanos().saturating_sub(before.nanos()))?;
+        }
+        Ok(fate)
+    }
+
+    /// 実行権を借りて命令を実行し、止まった理由を処理する。実行した数を返す。
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit) -> Result<u64, End>)]
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
@@ -604,18 +561,22 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         if let Some((cpu, gate)) = win.segmented(thread) {
             return self.slice16(win, permit, cpu, gate);
         }
+        if let Some(cpu) = win.task64(thread) {
+            return self.slice64(win, permit, cpu);
+        }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
-        let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
+        let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
-        win.clock_reached(&mut self.env())?;
+        let (mut env, mut loans) = self.lent_env();
+        loans.gui().clock_reached(win, &mut env)?;
         win.show_clock(&mut self.env(), thread)?;
         let (ran, broken, fault) = self.execute(win, &permit, &mut cpu, budget);
         let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         if let Some(broken) = broken {
             return Err(End::Broken(Broken::Memory(broken)));
         }
-        self.steps = self.steps.saturating_add(ran.steps);
-        self.host.ran(ran.steps);
+        self.state.steps = self.state.steps.saturating_add(ran.steps);
+        self.host.ran(self.state.drawn.with(ran.steps));
         win.set_cpu(thread, cpu)?;
         let stop = match ran.exit {
             // 貸した量を使い切った。手前で止めたのは実行の手数の上限 (Options::step_limit) で、
@@ -625,14 +586,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
             Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
         };
-        // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
-        // 拒否された実行権は取り戻さない。
-        let open = self.enter(Frame::Kome(KomeOp::Relinquish));
-        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps));
-        self.leave(open);
-        let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
-        self.advance_when_due()?;
-        match fate {
+        match self.hand_in(win, permit, stop, ran.steps)? {
             ThreadFate::Ready | ThreadFate::Exited(_) => return Ok(ran.steps),
             ThreadFate::Servicing => {}
         }
@@ -649,19 +603,15 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
             Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => None,
         };
-        let mut env = self.env();
-        let serviced = match ran.exit {
+        let serviced = self.entered(win).and_then(|(mut env, mut loans)| match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
-            Exit::Gate(addr) => win.gate(&mut env, thread, addr),
+            Exit::Gate(addr) => win.gate(&mut loans, &mut env, thread, addr),
             Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
-            Exit::Unsupported(unsupported) => {
-                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
-                Err(End::Unsupported(Unsupported::Instruction { eip: unsupported.eip, bytes }))
-            }
-        };
+            Exit::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(unsupported.eip, &unsupported.bytes, unsupported.len))),
+        });
         if let Some(captured) = captured {
             self.call_end(win, thread, captured);
         }
@@ -681,10 +631,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 次の出来事の時刻も終端の時刻の分からない要求も無ければ、(眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定で、時刻がまだ来ていないか時刻の分からない要求があれば、その時刻と要求の有無を返す @test(unannounced_completions_give_the_same_run_without_idle_waits)。眠る指定で時刻の分からない要求があれば、その終端か次の出来事の時刻まで待って時刻を進める @test(unannounced_completions_give_the_same_run_without_idle_waits)。他はその時刻まで眠って時刻を進める
-    /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
-    /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
+    /// - 変える: self.state.clock_steps, self.executor, self.host, self.kernel
+    /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
     fn idle(&mut self, wait: Wait, refresh: Option<Instant>) -> Result<Idle, End> {
-        let queued = self.inputs.front().map(|(at, _)| *at);
+        let queued = self.state.inputs.front().map(|(at, _)| *at);
         let (ready, pending) = match self.host.next_ready() {
             Ready::Idle => (None, false),
             Ready::Pending => (None, true),
@@ -712,13 +662,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// プロセスが回収された。資源が残っていないことを確かめて、終わり方を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 回収の後の知らせ、資源の漏れ、終了コードの無い回収なら内部の不変条件の違反
-    /// - 後: 残りの解放の知らせを受け取ってから、kome と実体と要求とハンドルが全て空であることを確かめ、終わり方を返す
-    /// - 変える: self.backings, self.executor, self.kernel
-    /// - 失敗: 変えうる self.backings, self.executor, self.kernel — 知らせを受け取った後で漏れが分かる (計測器は知らせの枠を閉じる)
-    /// - 順序: 解放の知らせを全て受け取ってから数える
     fn finish(&mut self, win: &Windows) -> Result<End, End> {
         // 解放の知らせを全て受け取ってから数える。
         while let Some(effect) = self.poll_effect() {
@@ -741,7 +684,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             && census.backings() == 0
             && census.timers() == 0
             && census.ios() == 0;
-        if !clean || !self.backings.is_empty() || !self.outgoing.is_empty() || !self.in_flight.is_empty() || win.open_handles() != 0 {
+        if !clean || !self.backings.is_empty() || !self.state.outgoing.is_empty() || !self.state.in_flight.is_empty() || win.open_handles() != 0 {
             return Err(End::Broken(Broken::Leak));
         }
         let code = win.exit_code().ok_or(End::Broken(Broken::State("終了コードの無い回収")))?;

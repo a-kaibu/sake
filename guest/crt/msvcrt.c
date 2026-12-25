@@ -3,7 +3,6 @@
  * 関数の表ではなく、普通の DLL としてゲストのメモリに置き、kernel32 の関数だけを呼ぶ。
  *
  * どの関数も Windows 実機の msvcrt.dll と同じ結果になることを、guest/crt.golden の行で確かめる
- * (docs/crt.toml の台帳が、関数ごとに確かめた行を持つ)。
  *
  * 部品 (guest/crt/msvcrt/ の .c) をここで一つの翻訳単位にまとめる。確保 (malloc など) は VirtualAlloc
  * で取った領域を自分で分ける。返すアドレスは 8 バイトの境に揃える (Windows の msvcrt と同じ)。
@@ -23,10 +22,12 @@ int _fltused = 0;
 #include "msvcrt/sort.c"
 #include "msvcrt/startup.c"
 #include "msvcrt/lowio.c"
+#include "msvcrt/openmode.c"
 #include "msvcrt/stream.c"
 #include "msvcrt/stdio.c"
 #include "msvcrt/float.c"
 #include "msvcrt/scan.c"
+#include "msvcrt/convert.c"
 #include "msvcrt/output.c"
 #include "msvcrt/jump.c"
 #include "msvcrt/locale.c"

@@ -1,5 +1,5 @@
 /*
- * guest/crt/overlapped.c の関数の証明 (CBMC。scripts/ci/kani.py が動かし、docs/proofs.tsv が展開の上限と範囲を持つ)。ビルドする
+ * guest/crt/overlapped.c の関数の証明 (CBMC。`sake-ci kani` が動かす)。ビルドする
  * DLL と同じ本体を取り込み、kernel32 の関数だけをここで置く。待つ関数は、待つ間に他のスレッドが読み書きを終えることを代わりにする。
  */
 #define SAKE_PROOF 1
@@ -42,7 +42,8 @@ DWORD WINAPI WaitForSingleObjectEx(HANDLE handle, DWORD milliseconds, BOOL alert
     return outcome;
 }
 
-/* cbmc::proof */
+/* 範囲: GetOverlappedResult と GetOverlappedResultEx (CBMC)。OVERLAPPED の全ての欄・ハンドル・時間と、待ちの全ての答えと待つ間に変わる欄。並行に動く他のスレッドを除く。 */
+/* cbmc::proof unwind(12) */
 void overlapped_result(void) {
     HANDLE file = (HANDLE)nondet_dword();
     DWORD before = nondet_dword();

@@ -1,0 +1,101 @@
+//! タッチの入力を受けるウィンドウ (user32 の RegisterTouchWindow・UnregisterTouchWindow・IsTouchWindow)。
+//!
+//! Windows 実機 (808、guest/rawinput.golden の touch.*) で測った: 旗はウィンドウに残り、登録し直すと置き換わる。登録していない
+//! ウィンドウの IsTouchWindow は FALSE で旗に触れず、UnregisterTouchWindow は TRUE。知らない旗は ERROR_INVALID_FLAGS、無い
+//! ウィンドウは ERROR_INVALID_WINDOW_HANDLE。成功は最後のエラーを変えない。
+
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::abi::{self, Guest};
+use sake::win::api::{Api, FALSE, TRUE, unsupported};
+use sake::win::args::Flags;
+use crate::input::cases::InputCase;
+use crate::cases::User32Case;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use crate::{Hwnd, User};
+
+/// 関数の表。
+pub static APIS: [Api; 3] = [
+    row!(User32, "RegisterTouchWindow", register_touch_window, loads Unmeasured),
+    row!(User32, "UnregisterTouchWindow", unregister_touch_window),
+    row!(User32, "IsTouchWindow", is_touch_window),
+];
+
+/// 掌を待たずに知らせる (TWF_WANTPALM)。
+const WANT_PALM: u32 = 2;
+/// Windows が受ける旗の全て (TWF_FINETOUCH・TWF_WANTPALM)。
+const KNOWN: u32 = 1 | WANT_PALM;
+
+/// RegisterTouchWindow の旗 `flags` を受けるか。
+///
+/// # 契約
+/// - 拒む: TWF_FINETOUCH (Windows で測っていない)
+/// - 後: 知らない旗は偽、0 と TWF_WANTPALM は真 @kani(touch_flags) @test(sake::guests rawinput::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+const fn accepted(flags: u32) -> Result<bool, InputCase> {
+    if flags & !KNOWN != 0 {
+        Ok(false)
+    } else if flags == 0 || flags == WANT_PALM {
+        Ok(true)
+    } else {
+        Err(InputCase::FineTouch)
+    }
+}
+
+/// # 契約
+/// - 拒む: [`accepted`] の拒むもの
+/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、知らない旗は ERROR_INVALID_FLAGS で FALSE。他はウィンドウに旗を置いて TRUE @test(sake::guests rawinput::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
+fn register_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
+    let fits = accepted(flags.0).map_err(|case| unsupported("RegisterTouchWindow", case))?;
+    if ctx.dll().window(hwnd.0).is_none() {
+        return super::imewnd::missing(ctx, hwnd.0, FALSE);
+    }
+    if !fits {
+        return ctx.fail(WinError::INVALID_FLAGS, FALSE);
+    }
+    ctx.dll_mut().touches.insert(hwnd, flags.0);
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: 無いウィンドウ (Windows で測っていない)
+/// - 後: 登録を除いて (登録していなくても) TRUE @test(sake::guests rawinput::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
+fn unregister_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    ctx.dll().window(hwnd.0).ok_or(unsupported("UnregisterTouchWindow", User32Case::MissingWindow))?;
+    ctx.dll_mut().touches.remove(&hwnd);
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 拒む: 無いウィンドウと、書けない受け取り先 (Windows で測っていない)
+/// - 後: 登録があれば旗を書いて TRUE、無ければ受け取り先に触れずに FALSE @test(sake::guests rawinput::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
+fn is_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) -> Result<Reply, End> {
+    const API: &str = "IsTouchWindow";
+    ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let Some(flags) = ctx.dll().touches.get(&hwnd).copied() else {
+        return Ok(Reply::Return(FALSE));
+    };
+    abi::write_u32(ctx.process(), ctx.env(), out, flags).or_unsupported(API, InputCase::UnwritableTouchFlags)?;
+    Ok(Reply::Return(TRUE))
+}
+
+#[cfg(kani)]
+mod proofs;

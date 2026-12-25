@@ -95,7 +95,6 @@ impl BlockRow {
     ///
     /// 篩型で絞らない: 回数は任意の値 (添字は整数ではなく種類 `BlockExit` で渡す)
     #[must_use]
-    #[flux_rs::spec(fn(&BlockRow, BlockExit) -> u64)]
     pub fn exits(&self, exit: BlockExit) -> u64 {
         self.exits.get(exit.index()).copied().unwrap_or(0)
     }
@@ -141,7 +140,6 @@ impl Profile {
     ///
     /// 篩型で絞らない: 飽和する和は上限までの任意の値 (行の数も時間も呼ぶ側次第)
     #[must_use]
-    #[flux_rs::spec(fn(&Profile) -> u64)]
     pub fn total_ns(&self) -> u64 {
         self.rows.iter().fold(0u64, |sum, row| sum.saturating_add(row.self_ns))
     }
@@ -153,7 +151,6 @@ impl Profile {
     ///
     /// 篩型で絞らない: 飽和する和は上限までの任意の値
     #[must_use]
-    #[flux_rs::spec(fn(&Profile) -> u64)]
     pub fn total_steps(&self) -> u64 {
         self.rows.iter().fold(0u64, |sum, row| sum.saturating_add(row.steps))
     }
@@ -224,10 +221,6 @@ impl Profile {
 }
 
 /// 全体の行を読む。
-///
-/// # 契約
-/// - 拒む: `meta` で始まらない、欄が足りない・多い・読めなければ `None`
-/// - 後: 全体の値
 fn read_meta(line: &str) -> Option<Meta> {
     let rest = line.strip_prefix("meta ")?;
     let mut fields = BTreeMap::new();
@@ -249,10 +242,6 @@ fn read_meta(line: &str) -> Option<Meta> {
 }
 
 /// 節の行を読む。
-///
-/// # 契約
-/// - 拒む: `row` で始まらない、値が五つでない・読めない、連なりの区切り (タブ) が無ければ `None`
-/// - 後: 節の行
 fn read_row(line: &str) -> Option<Row> {
     let rest = line.strip_prefix("row ")?;
     let (values, stack) = rest.split_once('\t')?;
@@ -273,10 +262,6 @@ fn read_row(line: &str) -> Option<Row> {
 }
 
 /// ブロックの行を読む。
-///
-/// # 契約
-/// - 拒む: `block` で始まらない、値が読めない・足りない・多い、名前の区切り (タブ) が無ければ `None`
-/// - 後: ブロックの行
 fn read_block(line: &str) -> Option<BlockRow> {
     let (values, place) = line.strip_prefix("block ")?.split_once('\t')?;
     let mut fields = values.split(' ');
@@ -300,13 +285,6 @@ fn read_block(line: &str) -> Option<BlockRow> {
 }
 
 /// 数の行を読む。
-///
-/// # 契約
-/// - 拒む: `stat` で始まらない、名前と値の二つでない、値が読めなければ `None`
-/// - 後: 名前と値
-///
-/// 篩型で絞らない: 読んだ値は行の文章に応じた任意の値
-#[flux_rs::spec(fn(&str) -> Option<(String, u64)>)]
 fn read_stat(line: &str) -> Option<(String, u64)> {
     let mut fields = line.strip_prefix("stat ")?.split(' ');
     let key = fields.next().filter(|key| !key.is_empty())?.to_owned();
@@ -315,10 +293,6 @@ fn read_stat(line: &str) -> Option<(String, u64)> {
 }
 
 /// 実装していない import の行を読む。
-///
-/// # 契約
-/// - 拒む: `missing` で始まらない、呼ばれた印が 0 か 1 でない、名前が二つでなければ `None`
-/// - 後: 実装していない import
 fn read_missing(line: &str) -> Option<Missing> {
     let mut fields = line.strip_prefix("missing ")?.split('\t');
     let called = match fields.next()? {
@@ -391,7 +365,6 @@ impl Names {
     ///
     /// 篩型で絞らない: 番地は全ての値を受け付ける (どのイメージにも無ければ番地のまま書く)
     #[must_use]
-    #[flux_rs::spec(fn(&Names, u64) -> String)]
     pub fn place(&self, addr: u64) -> String {
         let known = u32::try_from(addr).ok().and_then(|addr| self.modules.range(..=addr).next_back().map(|(base, named)| (addr.wrapping_sub(*base), named)));
         match known {

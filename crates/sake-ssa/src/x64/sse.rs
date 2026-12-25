@@ -50,10 +50,6 @@ pub const fn lifted(op: Sse) -> bool {
 }
 
 /// 8・16 ビットの欄。
-///
-/// # 契約
-/// - 拒む: 他の幅なら `None`
-/// - 後: 同じ幅の欄
 const fn tiny(lane: Lane) -> Option<Tiny> {
     match lane {
         Lane::B => Some(Tiny::B),
@@ -63,10 +59,6 @@ const fn tiny(lane: Lane) -> Option<Tiny> {
 }
 
 /// 8・16・32 ビットの欄。
-///
-/// # 契約
-/// - 拒む: 64 ビットなら `None`
-/// - 後: 同じ幅の欄
 const fn short(lane: Lane) -> Option<Short> {
     match lane {
         Lane::B => Some(Short::B),
@@ -77,9 +69,6 @@ const fn short(lane: Lane) -> Option<Short> {
 }
 
 /// 倍精度なら 8、単精度なら 4。
-///
-/// # 契約
-/// - 後: 大きさのバイト数 @flux
 #[flux_rs::spec(fn(Size) -> u8{v: v == 4 || v == 8})]
 const fn bytes(size: Size) -> u8 {
     match size {
@@ -89,23 +78,11 @@ const fn bytes(size: Size) -> u8 {
 }
 
 /// 番号 i ごとの `each(i)` を並べた、バイトの並べ替えの番号。
-///
-/// # 契約
-/// - 後: 番号の列
-///
-/// 篩型で絞らない: 番号はどの値でも (32 バイトで回り込む)
-#[flux_rs::spec(fn<F>(F) -> [u8; 16])]
 fn order<F: Fn(u8) -> u8>(each: F) -> [u8; 16] {
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(each)
 }
 
 /// 欄の並べ替え: 幅 `size` バイトの欄 i を、並べた 32 バイトの欄 `from(i)` から取る。
-///
-/// # 契約
-/// - 後: バイトの番号の列
-///
-/// 篩型で絞らない: 欄の番号はどの値でも (32 バイトで回り込む)
-#[flux_rs::spec(fn<F>(u8, F) -> [u8; 16])]
 fn lanes<F: Fn(u8) -> u8>(size: u8, from: F) -> [u8; 16] {
     order(|at| {
         let (lane, byte) = (at.checked_div(size).unwrap_or(0), at.checked_rem(size).unwrap_or(0));
@@ -114,9 +91,6 @@ fn lanes<F: Fn(u8) -> u8>(size: u8, from: F) -> [u8; 16] {
 }
 
 /// 欄 `lane` のバイト数。
-///
-/// # 契約
-/// - 後: 1・2・4・8 @flux
 #[flux_rs::spec(fn(Lane) -> u8{v: v == 1 || v == 2 || v == 4 || v == 8})]
 const fn size(lane: Lane) -> u8 {
     match lane {
@@ -128,12 +102,6 @@ const fn size(lane: Lane) -> u8 {
 }
 
 /// 二つの値の下の半分か上の半分の欄を、交互に並べる番号。
-///
-/// # 契約
-/// - 後: 偶数の欄が一つ目、奇数の欄が二つ目の値の、半分の中の同じ番号の欄
-///
-/// 篩型で絞らない: 番号はどの値でも (32 バイトで回り込む)
-#[flux_rs::spec(fn(Lane, bool) -> [u8; 16])]
 fn unpack(lane: Lane, high: bool) -> [u8; 16] {
     let count = 16u8.checked_div(size(lane)).unwrap_or(1);
     let base = if high { count >> 1 } else { 0 };
@@ -146,7 +114,6 @@ fn unpack(lane: Lane, high: bool) -> [u8; 16] {
 /// - 後: 参照実行器の並べ替えと同じ番号 @test(x64_blocks_and_their_rewrites_match_the_reference)
 ///
 /// 篩型で絞らない: 即値はどの値でも
-#[flux_rs::spec(fn(Shuffle, u8) -> [u8; 16])]
 fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
     let pick = |at: u8| imm.wrapping_shr(u32::from(at & 3).wrapping_mul(2)) & 3;
     match kind {
@@ -160,17 +127,11 @@ fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
 
 impl Exec<'_> {
     /// 命令の前の XMM (XMM を書く前に読む)。
-    ///
-    /// # 契約
-    /// - 前: この命令はまだ XMM を書いていない @caller
-    /// - 後: `reg` の値
     pub(super) fn xmm(&self, reg: XmmReg) -> V128 {
         self.xmm.get(usize::from(reg.number())).copied().unwrap_or(V128(Value(u32::MAX)))
     }
 
-    /// # 契約
-    /// - 後: `reg` を `value` にする
-    /// - 変える: self.xmm
+    /// `reg` を `value` にする。
     fn set_xmm(&mut self, reg: XmmReg, value: V128) {
         if let Some(slot) = self.xmm.get_mut(usize::from(reg.number())) {
             *slot = value;
@@ -178,20 +139,12 @@ impl Exec<'_> {
     }
 
     /// 16 バイトのアクセスの番地。
-    ///
-    /// # 契約
-    /// - 後: 番地。`aligned` なら、16 の倍数でないとき命令を完了させない作用を足す
-    /// - 変える: self.b
     fn wide_address(&mut self, mem: MemRef, aligned: bool) -> Value {
         let addr = self.address(self.old, mem);
         if aligned { self.on_sixteen(addr) } else { addr }
     }
 
     /// 16 の倍数の番地。
-    ///
-    /// # 契約
-    /// - 後: `addr` のまま。16 の倍数でないとき命令を完了させない作用を足す
-    /// - 変える: self.b
     fn on_sixteen(&mut self, addr: Value) -> Value {
         let when = self.b.bin_n(Bin::And, addr, 15);
         self.b.effect(Effect::Leave { when });
@@ -199,10 +152,6 @@ impl Exec<'_> {
     }
 
     /// 128 ビットのオペランド。
-    ///
-    /// # 契約
-    /// - 後: レジスタかメモリの 16 バイト
-    /// - 変える: self.b
     pub(super) fn whole(&mut self, src: Xmm, aligned: bool) -> V128 {
         match src {
             Xmm::Reg(reg) => self.xmm(reg),
@@ -214,20 +163,12 @@ impl Exec<'_> {
     }
 
     /// 一語 `low` を下位に、0 を上位に置いた値。
-    ///
-    /// # 契約
-    /// - 後: 0 で広げた 128 ビットの値
-    /// - 変える: self.b
     fn zero_extended(&mut self, low: Value) -> V128 {
         let zero = self.b.c(0);
         self.vector(Packed::Join([low, zero]))
     }
 
     /// 下位の 64 ビットのオペランド。
-    ///
-    /// # 契約
-    /// - 後: レジスタの下位の 64 ビットか、メモリの 8 バイト
-    /// - 変える: self
     fn quad(&mut self, src: Xmm) -> Value {
         match src {
             Xmm::Reg(reg) => {
@@ -380,19 +321,13 @@ impl Exec<'_> {
         }
     }
 
-    /// # 契約
-    /// - 後: `dst` の最下位の欄だけを `src` の最下位の欄にする
-    /// - 変える: self.b, self.xmm
+    /// `dst` の最下位の欄だけを `src` の最下位の欄にする。
     fn merge(&mut self, size: Size, dst: XmmReg, src: XmmReg) {
         let value = self.lowest_from(size, self.xmm(dst), self.xmm(src));
         self.set_xmm(dst, value);
     }
 
     /// `old` の最下位の欄だけを `new` の最下位の欄にした値。
-    ///
-    /// # 契約
-    /// - 後: 大きさ `size` の最下位の欄が `new`、他が `old` の値
-    /// - 変える: self.b
     pub(super) fn lowest_from(&mut self, size: Size, old: V128, new: V128) -> V128 {
         let low = bytes(size);
         self.vector(Packed::Shuffle([old, new], order(|at| if at < low { at.wrapping_add(16) } else { at })))
@@ -502,10 +437,6 @@ impl Exec<'_> {
     }
 
     /// 16 ビットの欄の積の上位 (PMULHW・PMULHUW)。
-    ///
-    /// # 契約
-    /// - 後: 欄ごとの 32 ビットの積の上の 16 ビット
-    /// - 変える: self
     fn high_words(&mut self, sign: Sign, a: V128, b: V128) -> V128 {
         let low = self.lanewise(VectorBin::MulLong(sign, Half::Low, Short::W), a, b);
         let high = self.lanewise(VectorBin::MulLong(sign, Half::High, Short::W), a, b);

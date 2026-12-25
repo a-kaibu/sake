@@ -3,6 +3,7 @@
 
 use super::{Index, LIMIT, next_index};
 
+/// 範囲: Index::of の全 u32 と next_index の 0..4079 の全ての最大番号。範囲・0 の拒否・次の番号と尽き方。
 #[kani::proof]
 #[kani::unwind(1)]
 fn fls_index_rules() {

@@ -3,7 +3,7 @@
 use core::num::NonZeroU64;
 
 use super::{Pace, Renewal, next_due};
-use crate::win::winmm::timer::{TICK_PHASE_NANOS, expiry_nanos, passed_nanos};
+use crate::win::ticks::{TICK_PHASE_NANOS, expiry_nanos, passed_nanos};
 
 /// 次の期限は、後の時刻より後で、そこから周期より遠くなく、前の期限から周期の倍数だけ後にある。
 #[kani::proof]

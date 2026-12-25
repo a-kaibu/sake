@@ -1,9 +1,23 @@
 //! Win32 のエラーコードと、例外・待機の番号。
 
+use sake_save::Save;
+
+/// カーネルがゲストのバッファをどちらへ使ったか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// カーネルが書く受け取り先 (ReadFile・VirtualQuery)。
+    Out,
+    /// カーネルが読む渡し元 (WriteFile)。
+    In,
+    /// カーネルを呼ばずに自分で触れて、例外を最後のエラーに変える関数の番地 (AddAtomA の名前・GetAtomNameW の入れ物、
+    /// guest/rawptr.golden)。
+    Caught,
+}
+
 /// Win32 のエラーコード (`GetLastError` の値)。
 ///
-/// 数から作るのは [`WinError::code`] だけで、ERROR_NOACCESS と STATUS_GUARD_PAGE_VIOLATION はコンパイルできない:
-/// 触れられなかったバッファの値は、見張りのページかどうかで変わる ([`WinError::of_buffer`]、guest/guard.golden の
+/// 数から作るのは [`WinError::code`] だけで、ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION は
+/// コンパイルできない: 触れられなかったバッファの値は、向きと、見張りのページかどうかで変わる ([`WinError::of_buffer`]、guest/guard.golden の
 /// api_out.error)。
 ///
 /// ```
@@ -16,13 +30,18 @@
 /// ```
 ///
 /// ```compile_fail,E0080
+/// let _ = sake::win::error::WinError::code::<1784>();
+/// ```
+///
+/// ```compile_fail,E0080
 /// let _ = sake::win::error::WinError::code::<0x8000_0001>();
 /// ```
 ///
 /// ```compile_fail,E0423
 /// let _ = sake::win::error::WinError(998);
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct WinError(u32);
 
@@ -30,22 +49,18 @@ impl WinError {
     /// 番号 `CODE` のエラー。
     ///
     /// # 契約
-    /// - 後: 番号が `CODE`。ERROR_NOACCESS と STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
+    /// - 後: 番号が `CODE`。ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
     ///
     /// 篩型で絞らない: 許さない番号はコンパイル時の assert が拒む
-    #[flux_rs::sig(fn() -> WinError)]
     #[must_use]
     pub const fn code<const CODE: u32>() -> WinError {
-        const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
+        const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::INVALID_USER_BUFFER.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
         WinError(CODE)
     }
 
     /// 任意の番号 (証明が全ての番号を渡すときだけ)。
-    ///
-    /// # 契約
-    /// - 後: 番号が `code`
     #[cfg(kani)]
-    pub(crate) const fn any(code: u32) -> WinError {
+    pub const fn any(code: u32) -> WinError {
         WinError(code)
     }
 
@@ -55,7 +70,6 @@ impl WinError {
     /// - 後: 作ったときの番号 @test(codes_keep_their_number)
     ///
     /// 篩型で絞らない: どの番号もありうる
-    #[flux_rs::sig(fn(self: WinError) -> u32)]
     #[must_use]
     pub const fn number(self) -> u32 {
         self.0
@@ -65,6 +79,10 @@ impl WinError {
     pub const SUCCESS: WinError = WinError(0);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
     pub const SXS_KEY_NOT_FOUND: WinError = WinError(14007);
+    /// HRESULT_FROM_WIN32 (ERROR_NOT_FOUND) (テーマに無いクラスの OpenThemeData、guest/themebtn.ja-golden)
+    pub const THEME_CLASS_NOT_FOUND: WinError = WinError(0x8007_0490);
+    /// ERROR_SEM_NOT_FOUND (x64 の新しいスレッドの初めの最後のエラー、guest/x64locks.golden)
+    pub const SEM_NOT_FOUND: WinError = WinError(187);
     /// ERROR_FILE_NOT_FOUND
     pub const FILE_NOT_FOUND: WinError = WinError(2);
     /// ERROR_PATH_NOT_FOUND
@@ -73,12 +91,16 @@ impl WinError {
     pub const ACCESS_DENIED: WinError = WinError(5);
     /// ERROR_INVALID_HANDLE
     pub const INVALID_HANDLE: WinError = WinError(6);
+    /// ERROR_NO_SCROLLBARS (範囲の無いウィンドウの SetScrollInfo・GetScrollInfo、guest/scrollbars.golden)
+    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_FUNCTION (標準のパレットを SelectObject で選ぶ)。
     pub const INVALID_FUNCTION: WinError = WinError(1);
     /// ERROR_NOT_ENOUGH_MEMORY
     pub const NOT_ENOUGH_MEMORY: WinError = WinError(8);
     /// ERROR_NO_MORE_FILES (FindNextFileA の終わり)
     pub const NO_MORE_FILES: WinError = WinError(18);
+    /// ERROR_DIR_NOT_ROOT (根でないディレクトリの GetVolumeInformationA、guest/volinfo.golden)
+    pub const DIR_NOT_ROOT: WinError = WinError(144);
     /// ERROR_BAD_LENGTH
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
@@ -91,6 +113,10 @@ impl WinError {
     pub const INVALID_LOCK_RANGE: WinError = WinError(307);
     /// ERROR_FILE_EXISTS
     pub const FILE_EXISTS: WinError = WinError(80);
+    /// ERROR_PROCESS_MODE_ALREADY_BACKGROUND (背景の処理の最中の始まり、guest/procthr.golden)
+    pub const PROCESS_MODE_ALREADY_BACKGROUND: WinError = WinError(402);
+    /// ERROR_PROCESS_MODE_NOT_BACKGROUND (背景の処理の最中でない終わり、guest/procthr.golden)
+    pub const PROCESS_MODE_NOT_BACKGROUND: WinError = WinError(403);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
     /// ERROR_INVALID_SID
@@ -109,6 +135,10 @@ impl WinError {
     pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
     /// ERROR_CALL_NOT_IMPLEMENTED
     pub const CALL_NOT_IMPLEMENTED: WinError = WinError(120);
+    /// ERROR_BAD_PATHNAME
+    pub const BAD_PATHNAME: WinError = WinError(161);
+    /// ERROR_PRIVILEGE_NOT_HELD
+    pub const PRIVILEGE_NOT_HELD: WinError = WinError(1314);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
@@ -141,10 +171,14 @@ impl WinError {
     pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
+    /// ERROR_NO_WORK_DONE (空になった文の FormatMessageW、guest/fmtinsert.golden の empty)
+    pub const NO_WORK_DONE: WinError = WinError(235);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
     pub const CANNOT_COPY: WinError = WinError(266);
     /// ERROR_DIRECTORY
     pub const DIRECTORY: WinError = WinError(267);
+    /// ERROR_PARTIAL_COPY (途中までしか写せない ReadProcessMemory・WriteProcessMemory、guest/othermem.golden)
+    pub const PARTIAL_COPY: WinError = WinError(299);
     /// ERROR_NOT_OWNER
     pub const NOT_OWNER: WinError = WinError(288);
     /// ERROR_MR_MID_NOT_FOUND
@@ -159,6 +193,8 @@ impl WinError {
     pub const HANDLE_EOF: WinError = WinError(38);
     /// WAIT_TIMEOUT を最後のエラーにする関数の時間切れ (guest/iocp.golden の empty.zero)
     pub const TIMED_OUT: WinError = WinError(258);
+    /// WAIT_IO_COMPLETION を最後のエラーにする関数が、積まれた手続きを呼んで解けた (guest/apcwait.golden の port)
+    pub const IO_COMPLETION: WinError = WinError(192);
     /// ERROR_ABANDONED_WAIT_0 (待つ間に完了ポートが閉じた、guest/iocp.golden の closed)
     pub const ABANDONED_WAIT: WinError = WinError(735);
     /// ERROR_IO_PENDING
@@ -174,6 +210,9 @@ impl WinError {
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;
+    /// 書けないページから始まる WriteProcessMemory の ERROR_NOACCESS (guest/othermem.golden の first protection)。
+    /// 触れずに権限を見て断るので、見張りのページでも別の値にならない。
+    pub const UNWRITABLE_PAGE: WinError = WinError::NOACCESS;
     /// NULL の出力先に書けなかった SystemParametersInfoA の ERROR_NOACCESS (guest/spi.golden の null)。番地 0 は
     /// 見張りのページにならない。
     pub const NULL_OUTPUT: WinError = WinError::NOACCESS;
@@ -189,32 +228,23 @@ impl WinError {
     /// 触れた関数。guest/guard.golden の api_out.error)
     const GUARD_PAGE_VIOLATION: WinError = WinError(0x8000_0001);
 
-    /// ゲストのバッファに触れられなかった関数の最後のエラー: 見張りのページなら
-    /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::NOACCESS`]。
-    ///
-    /// # 契約
-    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn of_buffer(fault: sake_cpu::exec::MemFault) -> WinError {
-        match fault.cause {
-            sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
-            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::NOACCESS,
-        }
-    }
-    /// ERROR_INVALID_USER_BUFFER (ファイルへ書く中身を読めない、guest/filelock.golden の nobuffer.free)
+    /// ERROR_INVALID_USER_BUFFER (カーネルが中身を読めなかったバッファ)
     const INVALID_USER_BUFFER: WinError = WinError(1784);
+    /// CryptStringToBinaryW が CRYPT_STRING_ANY の文字列をバイトのまま写すのを断る値 (メモリに触れて失敗したのではない。
+    /// guest/cryptdec.golden)。番地に触れられなかった関数は [`WinError::of_buffer`] を使う
+    pub const RAW_WIDE_REFUSED: WinError = WinError::INVALID_USER_BUFFER;
 
-    /// ファイルへ書く中身を読めなかった WriteFile の最後のエラー: 見張りのページなら
-    /// [`WinError::GUARD_PAGE_VIOLATION`]、他は [`WinError::INVALID_USER_BUFFER`] (ファイルシステムが中身を写す途中で気付くので、
-    /// カーネルが受け取り先を確かめる [`WinError::of_buffer`] と違う)。
+    /// ゲストのバッファに触れられなかった関数の最後のエラー。向き `side` で値が違う (guest/lfile.golden の lread.untouchable と
+    /// writefile) ので、呼び手は必ず向きを言う。
     ///
     /// # 契約
-    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION、他は INVALID_USER_BUFFER @test(sake::guests filelock::the_default_host_matches_windows)
+    /// - 後: カーネルが読む渡し元なら INVALID_USER_BUFFER。書く受け取り先と、例外を自分で受ける関数の番地なら、見張りに触れたら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests filelock::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of_written(fault: sake_cpu::exec::MemFault) -> WinError {
-        match fault.cause {
-            sake_cpu::exec::Cause::Guard => WinError::GUARD_PAGE_VIOLATION,
-            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => WinError::INVALID_USER_BUFFER,
+    pub const fn of_buffer(fault: sake_cpu::exec::MemFault, side: Side) -> WinError {
+        match (fault.cause, side) {
+            (sake_cpu::exec::Cause::Guard, Side::Out | Side::Caught) => WinError::GUARD_PAGE_VIOLATION,
+            (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::Out | Side::Caught) => WinError::NOACCESS,
+            (sake_cpu::exec::Cause::Guard | sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::In) => WinError::INVALID_USER_BUFFER,
         }
     }
     /// ERROR_NOT_A_REPARSE_POINT
@@ -223,8 +253,20 @@ impl WinError {
     pub const INVALID_DATA: WinError = WinError(13);
     /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
     pub const FILE_INVALID: WinError = WinError(1006);
+    /// ERROR_UNKNOWN_REVISION
+    pub const UNKNOWN_REVISION: WinError = WinError(1305);
+    /// ERROR_REVISION_MISMATCH
+    pub const REVISION_MISMATCH: WinError = WinError(1306);
+    /// ERROR_INVALID_ACL
+    pub const INVALID_ACL: WinError = WinError(1336);
+    /// ERROR_INVALID_SECURITY_DESCR
+    pub const INVALID_SECURITY_DESCR: WinError = WinError(1338);
+    /// ERROR_ALLOTTED_SPACE_EXCEEDED
+    pub const ALLOTTED_SPACE_EXCEEDED: WinError = WinError(1344);
     /// ERROR_INVALID_FLAGS
     pub const INVALID_FLAGS: WinError = WinError(1004);
+    /// ERROR_WORKING_SET_QUOTA (留められる数を超える VirtualLock、guest/othermem.golden の lock limit)
+    pub const WORKING_SET_QUOTA: WinError = WinError(1453);
     /// ERROR_DC_NOT_FOUND (消した表示の装置の DC の ReleaseDC、guest/createdc.golden の lower.release_after_delete)
     pub const DC_NOT_FOUND: WinError = WinError(1425);
     /// ERROR_NO_UNICODE_TRANSLATION
@@ -239,8 +281,6 @@ impl WinError {
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
-    /// ERROR_NO_SCROLLBARS
-    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU
@@ -307,6 +347,8 @@ impl WinError {
     pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
+    /// WSAHOST_NOT_FOUND (誰も答えない名前の getaddrinfo、guest/netname.golden)
+    pub const WSA_HOST_NOT_FOUND: WinError = WinError(11001);
 }
 
 /// STATUS_ACCESS_VIOLATION
@@ -348,6 +390,8 @@ pub const STATUS_SINGLE_STEP: u32 = 0x8000_0004;
 pub const WAIT_OBJECT_0: u32 = 0;
 /// WAIT_ABANDONED
 pub const WAIT_ABANDONED: u32 = 0x80;
+/// WAIT_IO_COMPLETION (警告可能な待ちが、積まれた手続きを呼んで解けた)
+pub const WAIT_IO_COMPLETION: u32 = 0xC0;
 /// WAIT_TIMEOUT
 pub const WAIT_TIMEOUT: u32 = 0x102;
 /// WAIT_FAILED

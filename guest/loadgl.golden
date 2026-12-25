@@ -1,0 +1,5 @@
+after opengl32.dll= 2 400004d2 2 2 4d2 2 2 4d2 36b7 36b7 4d2 2 2 36b7 2 2 4d2 2 2 2 36b7 2 2 4d2 2 2 2 2 2 2 4d2 4d2 36b7 2 4d2 2 4d2 2 2 2 4d2 2 2 2 2 36b7
+before opengl32.dll= 400004d2 0 7a 0 4d2 4d2 0 4d2 4d2 cb 400004d2 4d2 400004d2 7e 0 0 0 2 0 0 0 400004d2 4d2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 4d2
+modules none= psapi.dll count 5
+modules opengl32.dll= advapi32.dll combase.dll dxcore.dll gdi32.dll gdi32full.dll glu32.dll imm32.dll msvcp_win.dll msvcrt.dll opengl32.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 14
+loadgl: end

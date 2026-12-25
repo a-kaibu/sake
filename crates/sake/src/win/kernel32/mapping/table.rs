@@ -3,6 +3,7 @@
 //! 写像は、どのプロセスのハンドルも見え方も無くなるまで生きる (guest/sharemap.golden の kept.*・view.*・orphan.*)。kome の実体は
 //! 持つプロセスだけが置けるので、作ったか開いたプロセスがそれぞれ参照を一つ持ち、表から外れるときにまとめて放す。
 
+use sake_save::Save;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{BackingId, ProcessId};
@@ -13,25 +14,34 @@ use crate::host::FoldedPath;
 use crate::win::state;
 
 /// 一つの写像。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct Section {
     /// 内容の実体 (ページへ切り上げた大きさ)。
+    #[save(1)]
     pub(in crate::win) backing: BackingId,
     /// 実体の参照を一つずつ持つプロセス (作ったか開いたプロセス。写像が表から外れるときに放す)。
+    #[save(2)]
     pub(super) holders: BTreeSet<ProcessId>,
     /// 写像の大きさ (CreateFileMappingA の大きさ、バイト)。
+    #[save(3)]
     pub(in crate::win) len: u32,
     /// 写像の権限。
+    #[save(4)]
     pub(in crate::win) protect: SectionProtect,
     /// SEC_RESERVE で作った (ページは確定するまで予約だけ)。
+    #[save(5)]
     pub(in crate::win) reserve: bool,
     /// SEC_RESERVE の写像の、確定したページ (写像の中の位置)。
+    #[save(6)]
     pub(in crate::win) committed: BTreeSet<u32>,
     /// 置いている見え方の数。
+    #[save(7)]
     pub(in crate::win) views: u32,
     /// ハンドルがまだ開いている。
+    #[save(8)]
     handles_open: bool,
     /// 裏のファイルの道筋 (ページファイルの写像は None)。
+    #[save(9)]
     pub(super) file: Option<FoldedPath>,
 }
 
@@ -46,11 +56,13 @@ pub(in crate::win) struct Unused {
 }
 
 /// 写像の表 (システム全体で一つ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Mappings {
     /// 鍵から写像へ。
+    #[save(1)]
     pub(super) sections: BTreeMap<SectionKey, Section>,
     /// 次の鍵の番号。
+    #[save(2)]
     next: u32,
 }
 
@@ -81,7 +93,6 @@ impl Mappings {
     /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(&Self, &FoldedPath) -> Option<u32>)]
     pub(in crate::win) fn largest_on(&self, path: &FoldedPath) -> Option<u32> {
         let mut largest = None;
         for section in self.sections.values() {

@@ -1,5 +1,5 @@
-# Windows 実機の画面 (scripts/ci/trial_windows.py が書く): screen <名前> <幅>x<高さ> の後に、升の行ごとの色 (青・緑・赤の 16 進)
-plan a9bfb6d4c6e9c19a
+# Windows 実機の画面 (sake-trials record が書く): screen <名前> <幅>x<高さ> の後に、升の行ごとの色 (青・緑・赤の 16 進)
+plan cb8e9319fcf4786d
 screen title 1280x720
 f4dbbff6e2ccf9ede0fefbf9f9eadaeec69ae9b379f1d1adf8e9d8e19b4ddd8b31dd8b31dd8b31edc293f7f5f2b96620d07325d07425d07425d17526d17626d17727d27827d27827d37928d37a28d47b29b77b2d907a2e97945d9c986ee2e0d7
 edc08bf8e7d4faefe1f9ecdcf2d3aef3d6b3f5dec2f5dec2e6a75de09237e09135e09135e09135edbf8bfcfcfcc07d3fd47c2ad57d2ab86f295039245c3f24cc7b2cd8832dd9842eda852fdb8630db87319f823f78896526331c595b2ee1d9ce

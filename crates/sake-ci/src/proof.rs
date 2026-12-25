@@ -1,0 +1,193 @@
+//! 変更に関わる証明の選び方: Rust の証明 (`crates/*/src/**/proofs.rs`、Kani) と、ゲストの C の証明 (`guest/crt/proofs/*.c`、Kani に同梱の CBMC)。
+//!
+//! Rust の証明は、変えた関数の名前を書いてあるものを選ぶ。変えた関数を間接にだけ通る証明は、毎朝の全件が確かめる。
+
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use crate::change::Change;
+use crate::code::{functions, in_name, module, touched};
+use crate::pick::{Choice, sample};
+use crate::repo::{Repo, ends, including};
+
+/// Rust の一つの証明。
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Proof {
+    /// crate の名前。
+    pub package: String,
+    /// 完全な名前 (`draw::proofs::rop2`)。
+    pub name: String,
+}
+
+/// C の一つの証明。
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CProof {
+    /// ファイル。
+    pub path: String,
+    /// 関数の名前。
+    pub name: String,
+    /// 回る回数の上限。
+    pub unwind: usize,
+}
+
+/// 証明と、その本文の語と、書いてあるファイルの道と語。変えた関数の一つごとに全ての証明へ問うので、語に分けるのは一度だけにする。
+struct Written<'a> {
+    proof: Proof,
+    body: BTreeSet<&'a str>,
+    path: &'a str,
+    file: Rc<BTreeSet<&'a str>>,
+}
+
+/// `text` の語。
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !in_name(c))
+}
+
+/// Rust の全ての証明。
+fn written(repo: &Repo) -> Vec<Written<'_>> {
+    let mut found = Vec::new();
+    for (path, file) in repo.under("crates/", "/proofs.rs") {
+        let Some((package, module)) = module(path) else { continue };
+        let lines: Vec<&str> = file.lines().collect();
+        let used = Rc::new(words(file).collect());
+        found.extend(functions(file).into_iter().filter(|function| function.marks.contains(&"#[kani::proof]")).map(|function| Written {
+            proof: Proof { package: package.to_owned(), name: format!("{module}::{}", function.name) },
+            body: lines.iter().take(*function.lines.end()).skip(function.lines.start().saturating_sub(1)).flat_map(|line| words(line)).collect(),
+            path,
+            file: Rc::clone(&used),
+        }));
+    }
+    found
+}
+
+/// Rust の全ての証明の名前。
+#[must_use]
+pub fn proofs(repo: &Repo) -> BTreeSet<Proof> {
+    written(repo).into_iter().map(|written| written.proof).collect()
+}
+
+/// 変更 `change` で解く Rust の証明。
+#[must_use]
+pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
+    if change.touches(&["rust-toolchain.toml", ".github/actions/kani/"]) {
+        return Choice::All;
+    }
+    let all = written(repo);
+    let pick = |wanted: &dyn Fn(&Written<'_>) -> bool| all.iter().filter(|proof| wanted(proof)).map(|proof| proof.proof.clone()).collect::<BTreeSet<_>>();
+    let mut chosen = BTreeSet::new();
+    let mut groups = Vec::new();
+    for file in change.files.iter().filter(|file| ends(&file.path, &["rs"])) {
+        let Some((package, _)) = module(&file.path) else { continue };
+        let touched = touched(file);
+        if file.path.ends_with("/proofs.rs") {
+            for name in &touched.functions {
+                let own = pick(&|written| written.path == file.path && written.proof.name.rsplit("::").next() == Some(name));
+                if own.is_empty() {
+                    groups.push(pick(&|written| written.path == file.path && written.body.contains(name.as_str())));
+                }
+                chosen.extend(own);
+            }
+            if touched.outside {
+                groups.push(pick(&|written| written.path == file.path));
+            }
+            continue;
+        }
+        let imported = package.replace('-', "_");
+        groups.extend(touched.functions.iter().map(|name| pick(&|written| (written.proof.package == package || written.file.contains(imported.as_str())) && written.body.contains(name.as_str()))));
+        if touched.outside {
+            let stem = file.path.trim_end_matches(".rs").trim_end_matches("/mod").trim_end_matches("/lib");
+            groups.push(pick(&|written| written.path.strip_suffix("/proofs.rs") == Some(stem)));
+        }
+    }
+    sample(groups, &mut chosen, |proof| &proof.package, |_| 0);
+    Choice::Some(chosen)
+}
+
+/// C の証明の印: 次の行の `void 名前(void) {` が証明の関数。
+const MARK: &str = "/* cbmc::proof unwind(";
+
+/// C の全ての証明。
+///
+/// # Errors
+///
+/// 印の形か、次の行が証明の関数でない。
+pub fn c_proofs(repo: &Repo) -> Result<Vec<CProof>, String> {
+    let mut found = Vec::new();
+    for (path, text) in repo.under("guest/crt/proofs/", ".c") {
+        for (at, (mark, head)) in (1_usize..).zip(text.lines().zip(text.lines().skip(1))).filter(|(_, (mark, _))| mark.starts_with(MARK)) {
+            let unwind = mark.strip_prefix(MARK).and_then(|rest| rest.strip_suffix(") */")).and_then(|bound| bound.parse().ok());
+            let name = head.strip_prefix("void ").and_then(|rest| rest.strip_suffix("(void) {"));
+            let (Some(unwind), Some(name)) = (unwind, name) else { return Err(format!("{path}:{at}: `{MARK}数) */` と `void 名前(void) {{` の二行でない")) };
+            found.push(CProof { path: path.to_owned(), name: name.to_owned(), unwind });
+        }
+    }
+    Ok(found)
+}
+
+/// 変更 `change` で解く C の証明: 変えたソースを取り込むファイルのもの。
+///
+/// # Errors
+///
+/// 印の形か、次の行が証明の関数でない。
+pub fn select_c(change: &Change, repo: &Repo) -> Result<Vec<CProof>, String> {
+    let sources: Vec<(&str, &str)> = repo.under("guest/", "").collect();
+    let reached = including(&sources, &change.paths().map(str::to_owned).collect());
+    let mut found = c_proofs(repo)?;
+    found.retain(|proof| reached.contains(proof.path.as_str()));
+    Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::change::edit;
+    use crate::repo::repo;
+
+    const MENU: &str = "#[kani::proof]\n#[kani::unwind(3)]\nfn menu_holds() {\n    assert!(draw(any()) > 0);\n}\n\n#[kani::proof]\nfn other_holds() {\n    help();\n}\n\nfn help() {\n    1;\n}\n";
+    const FAR: &str = "use sake_num::bits;\n#[kani::proof]\nfn far_holds() {\n    bits(draw);\n}\n";
+
+    fn sources() -> Repo {
+        repo(&[
+            ("crates/sake/src/win/menu/proofs.rs", MENU),
+            ("crates/sake-far/src/proofs.rs", FAR),
+            ("guest/crt/pool.c", ""),
+            ("guest/crt/proofs/pool.c", "#include \"../pool.c\"\n/* cbmc::proof unwind(9) */\nvoid pool_holds(void) {\n}\n"),
+            ("guest/crt/proofs/lane.c", "/* cbmc::proof unwind(2) */\nvoid lane_holds(void) {\n}\n"),
+        ])
+    }
+
+    fn picked(path: &str, old: &str, new: &str) -> String {
+        match select(&Change { files: vec![edit(path, Some(old), Some(new))] }, &sources()) {
+            Choice::All => "ALL".to_owned(),
+            Choice::Some(proofs) => proofs.iter().map(|proof| format!("{} {}", proof.package, proof.name)).collect::<Vec<_>>().join(", "),
+        }
+    }
+
+    #[test]
+    fn a_changed_function_selects_the_proofs_that_name_it() {
+        let menu = "sake win::menu::proofs::menu_holds";
+        assert_eq!(picked("crates/sake/src/win/menu.rs", "fn draw() {\n    1;\n}\n", "fn draw() {\n    2;\n}\n"), menu);
+        assert_eq!(picked("crates/sake/src/win/other.rs", "fn unknown() {\n    1;\n}\n", "fn unknown() {\n    2;\n}\n"), "");
+        // 他の crate の証明は、その crate を使うものだけ。
+        assert_eq!(picked("crates/sake-num/src/lib.rs", "fn bits() {\n    1;\n}\n", "fn bits() {\n    2;\n}\n"), "sake-far proofs::far_holds");
+        // 表を変えたら、すぐ下の証明。
+        assert_eq!(picked("crates/sake/src/win/menu.rs", "const A: u8 = 1;\n", "const A: u8 = 2;\n"), format!("{menu}, sake win::menu::proofs::other_holds"));
+        assert_eq!(picked("rust-toolchain.toml", "a", "b"), "ALL");
+    }
+
+    #[test]
+    fn a_changed_proof_runs() {
+        let path = "crates/sake/src/win/menu/proofs.rs";
+        assert_eq!(picked(path, &MENU.replace("> 0", "> 1"), MENU), "sake win::menu::proofs::menu_holds");
+        assert_eq!(picked(path, &MENU.replace("    1;", "    2;"), MENU), "sake win::menu::proofs::other_holds");
+    }
+
+    #[test]
+    fn a_c_proof_runs_when_a_source_it_includes_changed() {
+        let picked = |path: &str| select_c(&Change { files: vec![edit(path, Some("a"), Some("b"))] }, &sources()).map(|proofs| proofs.into_iter().map(|proof| (proof.name, proof.unwind)).collect::<Vec<_>>());
+        assert_eq!(picked("guest/crt/pool.c"), Ok(vec![("pool_holds".to_owned(), 9)]));
+        assert_eq!(picked("guest/crt/proofs/lane.c"), Ok(vec![("lane_holds".to_owned(), 2)]));
+        assert_eq!(picked("guest/alpha.c"), Ok(vec![]));
+        assert!(c_proofs(&repo(&[("guest/crt/proofs/a.c", "/* cbmc::proof unwind(2) */\nint a;\n")])).is_err());
+    }
+}

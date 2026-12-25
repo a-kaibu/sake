@@ -1,10 +1,10 @@
 //! WMI のインターフェイスの仮想関数の表。
 //!
-//! 並びは SDK の WbemCli.h の宣言の順で、guest/wmi.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは SDK の WbemCli.h の宣言の順で、guest/wmi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::{add_ref, connect_server, create_instance_enum, get, next, query_interface, release};
-use crate::win::api::{Api, api};
+use crate::win::api::api;
 use crate::win::ole32::com::{Interface, Slot};
 
 /// IWbemLocator。

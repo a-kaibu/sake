@@ -9,12 +9,6 @@ use crate::state::{Reg, RegRef, Width};
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm, near_target, short_target};
 
 /// 文字列命令の番号 (A4 から A7・AA から AF) の種類。
-///
-/// # 契約
-/// - 後: A4・A5 は MOVS、A6・A7 は CMPS、AA・AB は STOS、AC・AD は LODS、他は SCAS
-///
-/// 篩型で絞らない: 呼ぶ側が番号を選り分けた後で、戻り値は列挙型
-#[flux_rs::spec(fn(u8) -> StrOp)]
 pub(super) const fn string_op(opcode: u8) -> StrOp {
     match opcode {
         0xA4 | 0xA5 => StrOp::Movs,
@@ -26,12 +20,6 @@ pub(super) const fn string_op(opcode: u8) -> StrOp {
 }
 
 /// ECX (CX) を数える分岐の番号 (E0 から E3) の種類。
-///
-/// # 契約
-/// - 後: E0 は LOOPNE、E1 は LOOPE、E2 は LOOP、他は JECXZ
-///
-/// 篩型で絞らない: 呼ぶ側が番号を選り分けた後で、戻り値は列挙型
-#[flux_rs::spec(fn(u8) -> LoopKind)]
 pub(super) const fn loop_kind(opcode: u8) -> LoopKind {
     match opcode {
         0xE0 => LoopKind::Loopne,
@@ -41,12 +29,7 @@ pub(super) const fn loop_kind(opcode: u8) -> LoopKind {
     }
 }
 
-/// # 契約
-/// - 前: `cur` は接頭辞と番号 `opcode` を読み終えた位置 @caller、`opcode` は 0x0F 以外 @flux
-/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
-/// - 後: 1 バイトの番号 `opcode` の命令の意味。分岐先は `eip` と命令の終わりから決める
-/// - 変える: cur.at, cur.stack_based
-/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+/// 1 バイトの番号 `opcode` の命令の意味。分岐先は `eip` と命令の終わりから決める。
 #[inline]
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8{v: v != 15}, eip: u32) -> Result<Op, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]

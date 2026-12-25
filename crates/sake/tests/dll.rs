@@ -24,6 +24,7 @@ mod dll {
     use sake::pe::{Export, Feature, PeError, parse, parse_dll};
     use sake::run::{Library, Options, Outcome, Program};
     use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
+    use sake_windows::Run;
 
     fn execute(libraries: &[Library<'_>], behavior: Behavior) -> (Outcome, FakeHost) {
         let mut host = FakeHost::new(behavior);

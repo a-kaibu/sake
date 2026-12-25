@@ -1,6 +1,6 @@
 # sake のビルド環境メモ (このマシン: Visual Studio なし)
 
-ビルドと検証のやり方だけを書く。Windows 実機で測った API の規則は docs/measured/<DLL>.md に置く (lint agents-env)。
+ビルドと検証のやり方だけを書く。コードの書き方 (引数の型・DLL の足し方・規則・道具) は docs/conventions.md に置く。Windows 実機で測った API の規則は docs/measured/<DLL>.md に置く。
 
 ## ツールチェーン (動作検証済み)
 
@@ -40,11 +40,8 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 
 ## 検証の流儀
 
-- `scripts/ci/windows.sh` が三者一致 (Windows 実機・sake 実ホスト・sake 偽ホスト) を確かめる本体
+- `native-guest` (crates/sake-guestbuild) と試験が三者一致 (Windows 実機・sake 実ホスト・sake 偽ホスト) を確かめる本体
 - golden は `guest/<名前>.golden`、実機での終了コードは 42 (例外は guest/guests.toml の exit)
-- 設計規則は `cargo run -q --locked --profile test -p sake-lint` (最適化した試験のビルドを使う)、API 台帳は docs/apis.toml、CRT 台帳は docs/crt.toml
-- main の取り込みは `scripts/ci/merge-main.sh` (台帳を項目ごとに合流させる。古い枝では
-  `git fetch origin main && git show origin/main:scripts/ci/merge-main.sh | bash`)。台帳の並びは
-  `python3 -B scripts/ci/ledgers.py sort` で直る
-- ゲストの登録: `guest/guests.toml` に `[[guest]]` を一つ (定数・`sake-guest`・windows.sh の一覧と、golden と比べる試験
-  `crates/sake/tests/guests.rs` はそこから作られる)。docs/tests.txt に `sake::guests <名前>::...` の 2 行を足す
+- 設計規則は `cargo run -q --locked --profile test -p sake-lint` (最適化した試験のビルドを使う)
+- ゲストの登録: `guest/guests.toml` に `[[guest]]` を一つ (定数・`sake-guest`・実機の照合の一覧と、golden と比べる試験
+  `crates/sake/tests/guests.rs` はそこから作られる)

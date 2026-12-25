@@ -5,9 +5,11 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use sake::host::Clock as _;
 use sake::run::Reference;
 use sake_host_native::NativeHost;
 use sake_linux::abi::Abi;
+use sake_linux::disk::{Executable, home};
 use sake_linux::elf::machine;
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386};
@@ -33,11 +35,6 @@ struct Invocation {
 }
 
 /// 選択肢は実行ファイルの前だけで読み、実行ファイルの後ろは全てゲストの引数。
-///
-/// # 契約
-/// - 拒む: 実行ファイルが無い、値の無い選択肢、読めない値、知らない選択肢、途中に 0 のある文字列なら、その理由
-/// - 後: 実行ファイル、ゲストの引数 (先頭は実行ファイルの名前)、`--env` の順の環境、命令の数の上限
-/// - 失敗: 何も変えない
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Invocation, String> {
     let owned = |text: String| CString::new(text).map_err(|error| format!("途中に 0 のある文字列は渡せない: {error}"));
     let mut environment = Vec::new();
@@ -62,9 +59,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Invocation, String> {
 }
 
 /// 終わり方を、シェルと同じ終了コードにする。
-///
-/// # 契約
-/// - 後: 終了したなら終了コード、シグナルなら 128 と番号の和、そうでなければ終わり方を標準エラーへ書いて NOT_EXITED
 fn finish(outcome: &Outcome) -> ExitCode {
     match &outcome.end {
         End::Exited(code) => ExitCode::from(*code),
@@ -80,9 +74,6 @@ fn finish(outcome: &Outcome) -> ExitCode {
 }
 
 /// 残りの引数 `args` の実行ファイルを、終わるまで動かす。
-///
-/// # 契約
-/// - 後: 引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めれば実行した終わり方の終了コード。標準出力と標準エラーへ書くのはゲスト
 pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let invocation = match parse(args) {
         Ok(invocation) => invocation,
@@ -107,9 +98,16 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;
     }
+    let mut disk = match home(identity, host.wall(), Executable { name, contents: &exe }) {
+        Ok(disk) => disk,
+        Err(failure) => {
+            eprintln!("sake: ファイルの木を作れない: {failure:?}");
+            return ExitCode::from(crate::NOT_EXITED);
+        }
+    };
     let mut input = StandardInput::new(io::stdin());
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run(&mut host, &mut input, Arm64::new(&mut Reference), &exe, contents, options),
-        Some(Abi::I386) | None => run(&mut host, &mut input, I386::new(&mut Reference), &exe, contents, options),
+        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options),
+        Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options),
     })
 }

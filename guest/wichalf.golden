@@ -1,0 +1,7272 @@
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 error=0x000000cb at=0x0000002d
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002d
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  release decoder=0x00000000
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002d
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  release decoder=0x00000000
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002d
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002d
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002d
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  release decoder=0x00000000
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002d
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  release decoder=0x00000000
+open head-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002d
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002d
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002d
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002d
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002d
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  release decoder=0x00000000
+open head-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003c
+  number=0x00000001
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003c
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003c
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  release decoder=0x00000000
+open table-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000035
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000035
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000035
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000035
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000035
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  release decoder=0x00000000
+open table-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000044
+  number=0x00000001
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000044
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000044
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000044
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000044
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  release decoder=0x00000000
+open least-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000032
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000032
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000032
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000032
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000032
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  release decoder=0x00000000
+open least-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000041
+  number=0x00000001
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000041
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000041
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000041
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000041
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x00001000
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000002
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000002
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000038
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000038
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000038
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000038
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000038
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x00001000
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  count=0x00000000 at=0x00001024
+    count=0x00000001
+  release decoder=0x00000000
+open least-big shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001024
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001024
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001000
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  count=0x00000000 at=0x00001033
+    count=0x00000002
+  release decoder=0x00000000
+open least-big shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00001000
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00001033
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00001033
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000001
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000047
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000047
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000047
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000047
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000047
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-bare shots=0x00000001 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000236f
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000236f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000236f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000056
+  number=0x00000001
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000056
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000056
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000056
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x00000056
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-bare shots=0x00000002 zeros=0x00002328
+  decoder=0x00000000 at=0x00001000
+  number=0x00000001
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00001000
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000237e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000237e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000237e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000001
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  release decoder=0x00000000
+open loop-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002f
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002f
+    count=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002f
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002f
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000002f
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000002
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  release decoder=0x00000000
+open loop-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003e
+  number=0x00000001
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003e
+    count=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003e
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003e
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  number=0x00000009
+  frame=0x88982f72 at=0x0000003e
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open gce-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open gce-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000001
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  release decoder=0x00000000
+open comment-cut shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x0000002c
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000002c
+    count=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000002c
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000002c
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000002c
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000002
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  release decoder=0x00000000
+open comment-cut shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x0000003b
+  number=0x00000001
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x0000003b
+    count=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x0000003b
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x0000003b
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  number=0x00000009
+  frame=0x80070057 at=0x0000003b
+    out=0x00000002
+  release decoder=0x00000000
+open loop-land shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000154
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000154
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000154
+    count=0x00000002
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  release decoder=0x00000000
+open loop-land shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000154
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000154
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000154
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000154
+    count=0x00000002
+  release decoder=0x00000000
+open loop-land shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000154
+  count=0x00000000 at=0x00000154
+    count=0x00000002
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000154
+    count=0x00000002
+  number=0x00000000
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000154
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000154
+    count=0x00000002
+  release decoder=0x00000000
+open loop-land shots=0x00000001 zeros=0x00000000
+  decoder=0x00000000 at=0x00000154
+  number=0x00000000
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000154
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000154
+    count=0x00000002
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000154
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000001
+  frame=0x00000000 at=0x00000154
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  number=0x00000001
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  number=0x00000001
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  number=0x00000001
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  release decoder=0x00000000
+open loop-land shots=0x00000002 zeros=0x00000000
+  decoder=0x00000000 at=0x00000163
+  number=0x00000001
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  count=0x00000000 at=0x00000163
+    count=0x00000003
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000000
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  pixels=0x00000000 at=0x00000163
+    room=00cccccc
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  number=0x00000002
+  frame=0x00000000 at=0x00000163
+    out=0x00000001
+    references=0x00000002
+    width=0x00000001
+  release frame=0x00000001
+  release decoder=0x00000000

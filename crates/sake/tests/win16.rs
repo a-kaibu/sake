@@ -4,9 +4,10 @@
 use proptest::prelude::*;
 use sake::end::{End, Unsupported};
 use sake::run::{Arguments, Options};
-use sake::win::cases::{Case, Win16Case};
+use sake::win::cases::Win16Case;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::ne::{HEAP, Program, STACK, Word};
+use sake_windows::Run;
 
 use self::common::{hosted, kept, passes};
 
@@ -20,7 +21,7 @@ fn run(program: Program) -> End {
 /// `call` を行い、止まる理由が `case` である。
 fn stops(mut program: Program, api: &'static str, case: Win16Case) {
     program.exit(0);
-    assert_eq!(run(program), End::Unsupported(Unsupported::Api { api, case: Case::Win16(case) }));
+    assert_eq!(run(program), End::Unsupported(Unsupported::Api { api, case: case.into() }));
 }
 
 #[test]

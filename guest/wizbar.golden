@@ -1,0 +1,65 @@
+wizbar: start
+class=0x00000001
+hidden.v.call
+  proc=form msg=0x0000007f error=0x00000000 wparam=0x00000002 lparam=0x00000000
+  ret=form msg=0x0000007f found=0x00000001
+hidden.v result=0x00000000 error=0x00000000
+hidden.h.call
+hidden.h result=0x00000000 error=0x000005a7
+show.call
+  proc=form msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000018 result=0x00000000
+  proc=form msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=app msg=0x00000086 error=0x000004d2 wparam=0x00000000 lparam=form
+  ret=app msg=0x00000086 result=0x00000001
+  proc=app msg=0x00000006 error=0x000004d2 wparam=0x00000000 window=form
+  ret=app msg=0x00000006 result=0x00000000
+  proc=form msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=form msg=0x00000046 result=0x00000000
+  proc=form msg=0x00000086 error=0x000004d2 wparam=0x00000000 lparam=app
+  ret=form msg=0x00000086 result=0x00000001
+  proc=form msg=0x00000006 error=0x000004d2 wparam=0x00000001 window=app
+    proc=app msg=0x00000008 error=0x000004d2 window=form lparam=0x00000000
+    ret=app msg=0x00000008 result=0x00000000
+    proc=app msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+    ret=app msg=0x00000281 result=0x00000000
+    proc=form msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+    ret=form msg=0x00000281 result=0x00000000
+    proc=form msg=0x00000007 window=app lparam=0x00000000
+    ret=form msg=0x00000007 result=0x00000000
+  ret=form msg=0x00000006 result=0x00000000
+  proc=form msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=form msg=0x00000085 result=0x00000000
+  proc=form msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=form msg=0x00000014 result=0x00000001
+  proc=form msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x000000d6,0x000000ae,0x00000254,0x00000173 flags=0x10001847 after=other
+  ret=form msg=0x00000047 result=0x00000000
+  proc=form msg=0x00000005 error=0x000004d2 wparam=0x00000000 lparam=0x014c0244
+    size.v.call
+    size.v result=0x00000000 error=0x00000000
+    size.h.call
+    size.h result=0x00000000 error=0x000005a7
+  ret=form msg=0x00000005 result=0x00000000
+  proc=form msg=0x00000003 error=0x000005a7 wparam=0x00000000 lparam=0x00cd00de
+  ret=form msg=0x00000003 result=0x00000000
+show result=0x00000000 error=0x000005a7
+seen.v.call
+seen.v result=0x00000000 error=0x00000000
+seen.h.call
+seen.h result=0x00000000 error=0x000005a7
+seen.v2.call
+seen.v2 result=0x00000000 error=0x00000000
+seen.v3.call
+seen.v3 result=0x00000000 error=0x00000000
+asked.v.call
+pos result=0x00000000 error=0x000004d2
+info result=0x00000001 error=0x000004d2
+range=0x00000000,0x00000000,0x00000001,0x00000000
+asked.h.call
+pos result=0x00000000 error=0x000004d2
+info result=0x00000001 error=0x000004d2
+range=0x00000000,0x00000064,0x00000000,0x00000000
+style=0x16ca0000
+peeked_all=0x00000001
+wizbar: end

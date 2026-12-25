@@ -7,14 +7,11 @@
 //!
 //! 表は実機の出力だけから作る。名前が DLL の行より前にあるか、DLL の名前の数が行の names= と合わなければ、ビルドを失敗させる。
 
-use crate::emit::Lines;
+use sake_tablegen::Lines;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// `guest` の下の、export の名前の golden (`exports*.golden`) のパス (名前の順)。
-///
-/// # 契約
-/// - 拒む: ディレクトリを読めないか、一つも無ければ `Err`
-/// - 後: 名前が `exports` で始まり `.golden` で終わるファイルのパス
 pub fn goldens(guest: &Path) -> Result<Vec<PathBuf>, String> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(guest).map_err(|error| format!("{}: {error}", guest.display()))? {
@@ -87,6 +84,36 @@ pub fn generate(golden: &str) -> Result<String, String> {
             out.put(format_args!("{name:?},"));
         }
         out.push_str("]),\n");
+    }
+    out.push_str("];\n");
+    Ok(out)
+}
+
+/// 名前の並びを一つの `&[..]` の要素として書く。
+fn put_names(out: &mut String, names: &[&String]) {
+    out.push_str("&[");
+    for name in names {
+        out.put(format_args!("{name:?},"));
+    }
+    out.push_str("],");
+}
+
+/// 32 ビットの DLL の golden をつないだ `narrow` と guest/x64exports.golden `wide` から `X64_EXPORTS` を作る: 測った x64 の DLL ごとの、
+/// x64 だけにある名前と 32 ビットだけにある名前 (どちらも昇順)。二つの版の名前はほとんど同じなので、違いだけを持つ。
+pub fn generate_wide(narrow: &str, wide: &str) -> Result<String, String> {
+    let narrow: BTreeMap<String, BTreeSet<String>> = parse(narrow)?.into_iter().map(|dll| (dll.stem, dll.names.into_iter().collect())).collect();
+    let wide: BTreeMap<String, BTreeSet<String>> = parse(wide)?.into_iter().map(|dll| (dll.stem, dll.names.into_iter().collect())).collect();
+    let mut out = String::new();
+    out.item(
+        "guest/x64exports.golden の DLL ごとの、x64 だけの名前と 32 ビットだけの名前 (DLL の名前の順、名前はバイトの昇順)。",
+        format_args!("pub(in crate::win) static X64_EXPORTS: [(&str, &[&str], &[&str]); {}] = [", wide.len()),
+    );
+    for (stem, names) in &wide {
+        let known = narrow.get(stem).ok_or_else(|| format!("{stem} の 32 ビットの版を測っていない"))?;
+        out.put(format_args!("({stem:?}, "));
+        put_names(&mut out, &names.difference(known).collect::<Vec<_>>());
+        put_names(&mut out, &known.difference(names).collect::<Vec<_>>());
+        out.push_str("),\n");
     }
     out.push_str("];\n");
     Ok(out)

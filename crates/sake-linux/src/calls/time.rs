@@ -1,18 +1,21 @@
 //! 時刻を読むシステムコール。時刻はホストの時計のもの。
 
-use sake::guest::le_bytes;
-use sake::host::{Clock, Console, Control, WallClock};
+use sake_mem::guest::le_bytes;
+use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
+use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
+use crate::abi::Abi;
 use crate::calls::Service;
+use crate::disk::{TICK, coarse};
 use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
 
 /// 1 秒のナノ秒。
-const SECOND: u64 = 1_000_000_000;
+pub(super) const SECOND: u64 = 1_000_000_000;
 
 /// 時刻の欄の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,11 +26,47 @@ pub(super) enum Shape {
     Wide,
 }
 
+/// ゲストの渡す、秒と、ナノ秒 (かマイクロ秒) の組。
+pub(super) type Pair = (i64, u64);
+
+impl Shape {
+    /// 実行ファイルの種類 `abi` での、組のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 二つの欄の長さの和 @test(sake-linux calls::time::tests::pairs_are_read_at_the_width_of_the_process)
+    #[flux_rs::spec(fn(Self, Abi) -> usize{v: v == 8 || v == 16})]
+    pub(super) const fn size(self, abi: Abi) -> usize {
+        match self {
+            Shape::Long => if abi.word() == 4 { 8 } else { 16 },
+            Shape::Wide => 16,
+        }
+    }
+
+    /// 並び `bytes` の組。
+    ///
+    /// # 契約
+    /// - 後: 符号つきの秒と、残り。32 ビットのプロセスの残りの、上の半分は見ない。足りない欄は 0 @test(sake-linux calls::time::tests::pairs_are_read_at_the_width_of_the_process)
+    ///
+    /// 篩型で絞らない: 並びはどれでも (ゲストが決める)
+    pub(super) fn pair(self, abi: Abi, bytes: &[u8]) -> Pair {
+        let words = match self {
+            Shape::Long => abi.decode(bytes),
+            Shape::Wide => Abi::Arm64.decode(bytes),
+        };
+        let mut words = words.into_iter();
+        let (seconds, rest) = (words.next().unwrap_or(0), words.next().unwrap_or(0));
+        match abi {
+            Abi::I386 => (if self == Shape::Long { i64::from(low32(seconds).cast_signed()) } else { seconds.cast_signed() }, low32(rest).into()),
+            Abi::Arm64 => (seconds.cast_signed(), rest),
+        }
+    }
+}
+
 /// 秒と、その中のナノ秒。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Moment {
-    seconds: u64,
-    nanos: u64,
+pub(super) struct Moment {
+    pub(super) seconds: u64,
+    pub(super) nanos: u64,
 }
 
 /// 始まりからのナノ秒の数の時刻。
@@ -36,7 +75,6 @@ struct Moment {
 /// - 後: 秒と、1 秒に満たないナノ秒 @test(sake-linux calls::time::tests::moments_split_at_the_second)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (割るだけ)
-#[flux_rs::spec(fn(u64) -> Moment)]
 const fn moment(nanos: u64) -> Moment {
     Moment { seconds: nanos / SECOND, nanos: nanos % SECOND }
 }
@@ -45,12 +83,12 @@ const fn moment(nanos: u64) -> Moment {
 ///
 /// # 契約
 /// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの秒とナノ秒。それより前なら 0 @test(sake-linux calls::time::tests::the_wall_clock_counts_from_1970)
-const fn since_1970(wall: WallClock) -> Moment {
+pub(super) const fn since_1970(wall: WallClock) -> Moment {
     let ticks = wall.utc.saturating_sub(WallClock::EPOCH_1970);
     Moment { seconds: ticks / 10_000_000, nanos: (ticks % 10_000_000).wrapping_mul(100) }
 }
 
-impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
+impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// clock_gettime(2)。
     ///
     /// # 契約
@@ -63,10 +101,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     #[flux_rs::spec(fn(&mut Self, u32, u64, Shape) -> Result<u64, Failure>)]
     pub(super) fn clock(&mut self, clock: u32, at: u64, shape: Shape) -> Result<u64, Failure> {
         let now = match clock {
-            // CLOCK_REALTIME とその粗いもの、うるう秒の無いもの (ずれを知らされていなければ同じ)。
-            0 | 5 | 11 => since_1970(self.host.wall()),
-            // CLOCK_MONOTONIC と、その調整の無いもの・粗いもの、止まっている間も進むもの。
-            1 | 4 | 6 | 7 => moment(self.host.now().nanos()),
+            // CLOCK_REALTIME と、うるう秒の無いもの (ずれを知らされていなければ同じ)。
+            0 | 11 => since_1970(self.host.wall()),
+            // CLOCK_REALTIME_COARSE。
+            5 => since_1970(coarse(self.host.wall())),
+            // CLOCK_MONOTONIC と、その調整の無いもの、止まっている間も進むもの。
+            1 | 4 | 7 => moment(self.host.now().nanos()),
+            // CLOCK_MONOTONIC_COARSE。
+            6 => {
+                let now = self.host.now().nanos();
+                moment(now.saturating_sub(now % TICK))
+            }
             // 使った CPU の時間と、最上位のビットの立つ、他のプロセスか記述子の時計。
             2 | 3 | 0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
             // 目覚ましの付く時計 (8・9) は、電池で動く時計のある機械だけにある。
@@ -116,6 +161,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pairs_are_read_at_the_width_of_the_process() {
+        let bytes = [0xFF, 0xFF, 0xFF, 0xFF, 5, 0, 0, 0, 7, 0, 0, 0, 1, 0, 0, 0];
+        let read = |shape: Shape, abi| (shape.size(abi), shape.pair(abi, &bytes));
+        assert_eq!(read(Shape::Long, Abi::I386), (8, (-1, 5)));
+        assert_eq!(read(Shape::Wide, Abi::I386), (16, (0x5_FFFF_FFFF, 7)));
+        assert_eq!([Shape::Long, Shape::Wide].map(|shape| read(shape, Abi::Arm64)), [(16, (0x5_FFFF_FFFF, 0x1_0000_0007)); 2]);
+    }
 
     #[test]
     fn moments_split_at_the_second() {

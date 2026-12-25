@@ -53,7 +53,7 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         }
         if (msg == WM_DESTROY || msg == WM_NCDESTROY || msg == WM_DRAWCLIPBOARD) {
             put(" opened=");
-            put_hex(window_name(GetOpenClipboardWindow()));
+            put_hex(window_name(open_clipboard_window()));
             put(" count=");
             put_hex((DWORD)CountClipboardFormats());
         }
@@ -83,7 +83,7 @@ static void pump(const char *name) {
 static void begin(const char *name) {
     put(name);
     put(":\r\n");
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     sequence = GetClipboardSequenceNumber();
     SetLastError(MARK);
@@ -139,7 +139,7 @@ static void formats(void) {
 static void seen(void) {
     CloseClipboard();
     steps("  close");
-    OpenClipboard(second);
+    open_clipboard(second);
     formats();
     contents("  text", CF_TEXT);
     contents("  oem", CF_OEMTEXT);
@@ -240,7 +240,7 @@ static void synthesized(void) {
     begin("replaced");
     set(CF_TEXT, high, sizeof high);
     CloseClipboard();
-    OpenClipboard(second);
+    open_clipboard(second);
     set(CF_UNICODETEXT, wide, sizeof wide);
     steps("  replace");
     formats();
@@ -251,7 +251,7 @@ static void synthesized(void) {
     steps("  set_null");
     CloseClipboard();
     steps("  close");
-    OpenClipboard(second);
+    open_clipboard(second);
     formats();
     contents("  unicode", CF_UNICODETEXT);
     steps("  get_unicode");
@@ -269,7 +269,7 @@ static void synthesized(void) {
     contents("  text_again", CF_TEXT);
     formats();
     CloseClipboard();
-    OpenClipboard(first);
+    open_clipboard(first);
     contents("  unicode", CF_UNICODETEXT);
     formats();
     CloseClipboard();
@@ -289,7 +289,7 @@ static void handles(void) {
     CloseClipboard();
     line("  closed.flags", GlobalFlags(placed));
     line("  closed.size", GlobalSize(placed));
-    OpenClipboard(first);
+    open_clipboard(first);
     got = GetClipboardData(CF_TEXT);
     line("  reopened.is_placed", got == placed ? 1u : 0u);
     again = GetClipboardData(CF_TEXT);
@@ -306,7 +306,7 @@ static void handles(void) {
     CloseClipboard();
     line("  got.flags_closed", GlobalFlags(got));
     line("  got.size_closed", GlobalSize(got));
-    OpenClipboard(first);
+    open_clipboard(first);
     again = GetClipboardData(CF_TEXT);
     line("  third.same", got == again ? 1u : 0u);
     EmptyClipboard();
@@ -323,7 +323,7 @@ static void dying(void) {
     dead = window();
     SetLastError(MARK);
     put("dying.plain:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     SetClipboardData(CF_TEXT, text("kept"));
     CloseClipboard();
@@ -331,13 +331,13 @@ static void dying(void) {
     DestroyWindow(dead);
     steps("  sequence");
     line("  owner", window_name(GetClipboardOwner()));
-    OpenClipboard(first);
+    open_clipboard(first);
     formats();
     CloseClipboard();
     /* 描いていない形式を、手続きが描かない (WM_RENDERALLFORMATS で開かない)。 */
     dead = window();
     put("dying.delayed:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     SetClipboardData(custom, text("kept"));
     SetClipboardData(CF_TEXT, NULL);
@@ -345,20 +345,20 @@ static void dying(void) {
     sequence = GetClipboardSequenceNumber();
     DestroyWindow(dead);
     steps("  sequence");
-    OpenClipboard(first);
+    open_clipboard(first);
     formats();
     CloseClipboard();
     /* 開いたままの持ち主。 */
     dead = window();
     put("dying.open:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     SetClipboardData(CF_TEXT, text("kept"));
     SetClipboardData(custom, NULL);
     sequence = GetClipboardSequenceNumber();
     DestroyWindow(dead);
     steps("  sequence");
-    line("  opened", (DWORD)OpenClipboard(first));
+    line("  opened", (DWORD)open_clipboard(first));
     formats();
     CloseClipboard();
     watched = FALSE;
@@ -415,7 +415,7 @@ static void chains(void) {
     CloseClipboard();
     steps("  close");
     pump("listen.text_after");
-    OpenClipboard(second);
+    open_clipboard(second);
     sequence = GetClipboardSequenceNumber();
     set(custom, "c", 2);
     CloseClipboard();
@@ -437,7 +437,7 @@ static void chains(void) {
     dead = window();
     watched = TRUE;
     put("listen.dying:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     set(CF_TEXT, "c", 2);
     SetClipboardData(custom, NULL);
@@ -448,7 +448,7 @@ static void chains(void) {
     /* 見られている間に、開いたままの窓を壊す。 */
     dead = window();
     put("listen.dying_open:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     set(custom, "c", 2);
     DestroyWindow(dead);
@@ -456,7 +456,7 @@ static void chains(void) {
     /* 文字の形式と描いていない形式を置いて開いたまま。 */
     dead = window();
     put("listen.dying_open_text:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     set(CF_TEXT, "c", 2);
     SetClipboardData(custom, NULL);
@@ -467,14 +467,14 @@ static void chains(void) {
     CloseClipboard();
     pump("listen.dying_opener_before");
     dead = window();
-    OpenClipboard(dead);
+    open_clipboard(dead);
     set(CF_TEXT, "c", 2);
     DestroyWindow(dead);
     pump("listen.dying_opener_after");
     /* 変えたまま持ち主でない窓が消えた後に、変えずに開いて閉じる。 */
     line("  count", (DWORD)CountClipboardFormats());
     sequence = GetClipboardSequenceNumber();
-    OpenClipboard(first);
+    open_clipboard(first);
     CloseClipboard();
     steps("  sequence");
     line("  count_closed", (DWORD)CountClipboardFormats());
@@ -482,7 +482,7 @@ static void chains(void) {
     /* 見られている間に、描いた形式だけの持ち主を壊す。 */
     dead = window();
     put("listen.dying_plain:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     set(CF_TEXT, "c", 2);
     CloseClipboard();
@@ -492,7 +492,7 @@ static void chains(void) {
     /* 描いていない CF_TEXT の他に CF_UNICODETEXT が在る持ち主を壊す。 */
     dead = window();
     put("listen.dying_wide:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     SetClipboardData(CF_TEXT, NULL);
     set(CF_UNICODETEXT, "c\0\0", 4);
@@ -501,14 +501,14 @@ static void chains(void) {
     sequence = GetClipboardSequenceNumber();
     DestroyWindow(dead);
     steps("  sequence");
-    OpenClipboard(first);
+    open_clipboard(first);
     formats();
     CloseClipboard();
     pump("listen.dying_wide_after");
     /* 知らせた後に変えずに閉じた (文字の形式の足りない) 持ち主を壊す。 */
     dead = window();
     put("listen.dying_viewed:\r\n");
-    OpenClipboard(dead);
+    open_clipboard(dead);
     EmptyClipboard();
     set(CF_TEXT, "c", 2);
     SetClipboardViewer(second);
@@ -531,7 +531,7 @@ static void chains(void) {
     begin("listen.twice");
     set(custom, "c", 2);
     CloseClipboard();
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     CloseClipboard();
     pump("listen.twice_after");
@@ -586,7 +586,7 @@ void entry(void) {
     dying();
     chains();
     small();
-    OpenClipboard(first);
+    open_clipboard(first);
     EmptyClipboard();
     CloseClipboard();
     ExitProcess(42);

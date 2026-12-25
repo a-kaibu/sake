@@ -1,4 +1,4 @@
-//! DirectShow のフィルタグラフが鳴らす音楽 (sake::win::quartz): ゲストから見えない、ホストへ渡す音の列。
+//! DirectShow のフィルタグラフが鳴らす音楽 (sake_quartz): ゲストから見えない、ホストへ渡す音の列。
 
 #[cfg(test)]
 mod quartz {
@@ -6,6 +6,7 @@ mod quartz {
     use sake::host::Sound;
     use sake::run::Options;
     use sake_host_fake::{Behavior, FakeHost};
+    use sake_windows::Run;
 
     /// 渡した音を短く書く: 鳴らし始めの所 (0.1 秒) とファイルのバイト数、または閉じる。
     fn heard(sounds: &[Sound]) -> Vec<String> {
@@ -24,6 +25,7 @@ mod quartz {
                 }
                 Sound::Open { .. } | Sound::Play { .. } => panic!("標本は渡さない"),
                 Sound::Volume { .. } => panic!("音量を変えるゲストではない"),
+                Sound::Speed { stream, .. } => panic!("速さを変えるゲストではない: {stream:?}"),
             })
             .collect()
     }
@@ -36,6 +38,8 @@ mod quartz {
         let outcome = host.run(sake_testkit::GRAPHMIDI, Options::default());
         assert_eq!(outcome.end, End::Exited { code: sake_testkit::GRAPHMIDI_EXIT, exception: None });
         let expected = [
+            // 測る前の、音源を読み込ませる再生。
+            "0 31",
             // [playing]: 終わりまで。後の二度の再生は終わりから。
             "0 31",
             // [middle]: 止めて初めから、一時停止して続きから、鳴らしたままの解放。

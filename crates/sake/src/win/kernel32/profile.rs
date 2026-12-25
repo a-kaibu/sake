@@ -4,8 +4,7 @@
 use sake_meter::{Frame, Gate, Meter};
 
 use crate::win::modules::Module;
-use crate::win::{GATE_FIRST, GATE_SLOT, GateTarget, Windows};
-use crate::win::ole32::com;
+use crate::win::{GateTarget, Windows};
 use crate::pe::{Export, Exports};
 
 impl Windows {
@@ -15,11 +14,8 @@ impl Windows {
     /// - 後: `addr` の入口が実装している関数か COM の方法ならその名前の枠、他の入口はその種類、どの入口でもなければ Gate::Unknown @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Frame)]
     pub(crate) fn gate_frame(&self, addr: u32) -> Frame {
-        let offset = addr.wrapping_sub(GATE_FIRST);
-        let target = if offset.is_multiple_of(GATE_SLOT) { usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index)) } else { None };
-        let spec = match target {
+        let spec = match self.target_at(addr) {
             None => return Frame::Gate(Gate::Unknown),
             Some(GateTarget::ThreadReturn) => return Frame::Gate(Gate::ThreadReturn),
             Some(GateTarget::CallbackReturn) => return Frame::Gate(Gate::CallbackReturn),
@@ -27,10 +23,11 @@ impl Windows {
             Some(GateTarget::TimerService) => return Frame::Gate(Gate::TimerService),
             Some(GateTarget::Attach) => return Frame::Gate(Gate::Attach),
             Some(GateTarget::Segmented | GateTarget::Procedure(_)) => return Frame::Gate(Gate::Segmented),
+            Some(GateTarget::Wide(_) | GateTarget::WideReturn) => return Frame::Gate(Gate::Wide),
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
             Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler) => return Frame::Gate(Gate::Exception),
             Some(GateTarget::Api(spec)) => Some(*spec),
-            Some(GateTarget::Method(interface, slot)) => com::method(*interface, *slot),
+            Some(GateTarget::Method(interface, slot)) => interface.method(*slot),
         };
         spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module.name(), name: spec.name })
     }
@@ -42,15 +39,10 @@ impl Windows {
     /// - 後: その関数のモジュール・名前・引数の数 (stdcall で捨てる 4 バイトの数) @test(captured_calls_carry_arguments_and_results)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<(&str, &str, u8)>)]
     pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
-        let offset = addr.wrapping_sub(GATE_FIRST);
-        if !offset.is_multiple_of(GATE_SLOT) {
-            return None;
-        }
-        let spec = match usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index))? {
+        let spec = match self.target_at(addr)? {
             GateTarget::Api(spec) => Some(*spec),
-            GateTarget::Method(interface, slot) => com::method(*interface, *slot),
+            GateTarget::Method(interface, slot) => interface.method(*slot),
             GateTarget::ThreadReturn
             | GateTarget::CallbackReturn
             | GateTarget::WaveService
@@ -62,7 +54,9 @@ impl Windows {
             | GateTarget::NestedUnwind
             | GateTarget::BottomHandler
             | GateTarget::Segmented
-            | GateTarget::Procedure(_) => None,
+            | GateTarget::Procedure(_)
+            | GateTarget::Wide(_)
+            | GateTarget::WideReturn => None,
         }?;
         Some((spec.module.name(), spec.name, spec.args))
     }
@@ -89,9 +83,8 @@ impl Windows {
     /// - 後: 開いている装置のハンドルと、その装置が鳴らすものを失って止まった回数 @test(the_device_counts_each_time_it_runs_dry)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, u64)>)]
-    pub(crate) fn sound_starved(&self) -> Vec<(u32, u64)> {
-        self.winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect()
+    pub(crate) fn sound_starved(&self, loans: &mut crate::win::leaf::Loans<'_>) -> Vec<(u32, u64)> {
+        self.core.leaves.hooks().filter_map(|hooks| hooks.starved).flat_map(|starved| starved(loans, self.core.process)).collect()
     }
 
     /// スレッド `thread` の最後のエラーコード。
@@ -115,7 +108,6 @@ impl Windows {
     /// - 後: スレッドを作ったときの開始関数のアドレス @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, kome::ThreadId) -> Option<u32>)]
     pub(crate) fn thread_start(&self, thread: kome::ThreadId) -> Option<u32> {
         self.core.threads.get(&thread).map(|state| state.start)
     }
@@ -126,7 +118,6 @@ impl Windows {
     /// - 後: 置いた DLL の数に実行ファイルの一つを足した数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) const fn image_count(&self) -> usize {
         self.core.modules.len().saturating_add(1)
     }
@@ -137,7 +128,6 @@ impl Windows {
     /// - 後: 実行ファイルと、置いた DLL の、基底と大きさ (バイト) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<(u32, u32)>)]
     pub(crate) fn image_ranges(&self) -> Vec<(u32, u32)> {
         let mut ranges = vec![(self.core.image_base, self.core.image_size)];
         ranges.extend(self.core.modules.iter().map(|module| (module.base, module.size)));
@@ -161,12 +151,6 @@ impl Windows {
 }
 
 /// 基底 `base` のイメージの export の関数の名前を計測器へ伝える (転送は除く)。
-///
-/// # 契約
-/// - 後: 名前のある export のうち、イメージの中の位置を指すものの名前とアドレス (基底 + 位置) を計測器へ伝える
-/// - 変える: meter
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn<M>(&mut M, u32, &Exports))]
 fn name_exports<M: Meter + ?Sized>(meter: &mut M, base: u32, exports: &Exports) {
     let mut at = 0usize;

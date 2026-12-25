@@ -6,11 +6,12 @@
 
 #[cfg(test)]
 mod macos {
+    use std::collections::BTreeSet;
     use std::fmt::Write as _;
 
     use proptest::prelude::*;
-    use sake_files::store::{InMemory, Store, StoreError};
-    use sake_files::{Access, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Refusal, Rules, Shown, Start, Stat, Status, Whence};
+    use sake_files::store::{InMemory, Side, Store, StoreError};
+    use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stat, Status, Time, Watched, Whence};
 
     const SUITES: [&str; 5] = [
         include_str!("macos/open.txt"),
@@ -28,7 +29,7 @@ mod macos {
     }
 
     fn system<S: Store>(store: S) -> Files<S> {
-        let start = Start { identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64 };
+        let start = Start { process: Process(2), identity: USER, root: Identity { user: 501, group: 0 }, mode: 0o700, mask: 0o022, descriptors: 64, now: Time::default() };
         let mut files = Files::new(Rules::MACOS, start, store);
         for fd in 0..3 {
             files.attach(fd, 7, Access::ReadWrite).unwrap();
@@ -45,14 +46,18 @@ mod macos {
             Refusal::BadDescriptor => 9,
             Refusal::Denied => 13,
             Refusal::Exists => 17,
+            Refusal::Busy => 16,
             Refusal::NotDirectory => 20,
             Refusal::IsDirectory => 21,
             Refusal::Invalid => 22,
             Refusal::TooManyOpen => 24,
+            Refusal::Running => 26,
             Refusal::NoSpace => 28,
             Refusal::NotSeekable => 29,
+            Refusal::NoReader => 32,
             Refusal::WouldBlock => 35,
             Refusal::TooManyLinks => 62,
+            Refusal::TooLong => 63,
             Refusal::NotEmpty => 66,
             Refusal::Overflow => 84,
         }
@@ -100,7 +105,7 @@ mod macos {
             (true, true) => Create::New(mode),
         };
         let link = if flags & 0x100 != 0 { LastLink::Refuse } else if flags & 0x20_0000 != 0 { LastLink::Open } else { LastLink::Follow };
-        files.open(here(path), Open { access, status: status(flags), create, link, truncate: flags & 0x400 != 0, directory: flags & 0x10_0000 != 0, close_on_exec: flags & 0x100_0000 != 0 })
+        files.open(here(path), Open { access, status: status(flags), create, link, truncate: flags & 0x400 != 0, directory: flags & 0x10_0000 != 0, largest: None, close_on_exec: flags & 0x100_0000 != 0, kept: 0 })
     }
 
     fn fcntl<S: Store>(files: &mut Files<S>, fd: i32, command: i64, value: i64) -> Answer<i64> {
@@ -172,7 +177,7 @@ mod macos {
             ["readlink", path, count] => files.link_target(here(path)).map(|to| bytes(&to[..to.len().min(small(count))])),
             ["umask", mask] => Ok(files.umask(small(mask)).to_string()),
             ["fcntl", fd, command, value] => fcntl(files, small(fd), number(command), number(value)).map(|value| value.to_string()),
-            ["rename", from, to] => done(files.rename(here(from), here(to))),
+            ["rename", from, to] => done(files.rename(here(from), here(to), Replace::Over)),
             ["mkdir", path, mode] => done(files.make_directory(here(path), small(mode))),
             ["rmdir", path] => done(files.remove_directory(here(path))),
             ["lseek", fd, at, whence] => {
@@ -189,7 +194,7 @@ mod macos {
             ["lstat", path] => files.stat(here(path), false).map(stat),
             ["fstat", fd] => files.stat_open(small(fd)).map(|shown| match shown {
                 Shown::Node(shown) => stat(shown),
-                Shown::Pipe { waiting } => format!("0 mode 010660 links 0 size {waiting}"),
+                Shown::Pipe { waiting, .. } => format!("0 mode 010660 links 0 size {waiting}"),
                 Shown::Outside(number) => format!("outside {number}"),
             }),
             _ => panic!("知らない操作 {words:?}"),
@@ -247,7 +252,7 @@ mod macos {
 
     #[test]
     fn contents_are_kept_as_written() {
-        let mut store = InMemory::new(10);
+        let mut store = InMemory::new(8192);
         store.create(1).unwrap();
         store.write(1, 2, b"abc").unwrap();
         let mut out = [9; 8];
@@ -258,12 +263,154 @@ mod macos {
         store.resize(1, 4).unwrap();
         assert_eq!((store.read(1, 0, &mut out), &out[..4], store.size(1)), (Ok(4), b"\0\0a\0".as_slice(), Ok(4)));
         store.create(2).unwrap();
-        assert_eq!(store.write(2, 0, b"1234567"), Err(StoreError::Full));
-        store.write(2, 0, b"123456").unwrap();
+        assert_eq!(store.write(2, 4095, b"12"), Err(StoreError::Full));
+        assert_eq!(store.size(2), Ok(0));
+        store.write(2, 4094, b"12").unwrap();
         assert_eq!(store.count(), 2);
         store.remove(1).unwrap();
         assert_eq!((store.count(), store.size(1), store.remove(1)), (1, Err(StoreError::Failed), Err(StoreError::Failed)));
-        store.write(2, 6, b"7890").unwrap();
+        store.write(2, 4096, b"7890").unwrap();
+        let mut out = [9; 5];
+        assert_eq!((store.read(2, 4095, &mut out), &out), (Ok(5), b"27890"));
+    }
+
+    /// 書いたことの無い所は場所を取らず、置いてある所と隙間の境目を探せる。
+    #[test]
+    fn gaps_take_no_room() {
+        let mut store = InMemory::new(8192);
+        store.create(1).unwrap();
+        store.write(1, 1 << 40, b"abc").unwrap();
+        store.write(1, 10, b"d").unwrap();
+        assert_eq!((store.held(1), store.size(1)), (Ok(8192), Ok((1 << 40) + 3)));
+        let find = |at, side| store.next(1, at, side).unwrap();
+        assert_eq!([0, 4095, 4096, 1 << 40, (1 << 40) + 3].map(|at| find(at, Side::Data)), [Some(0), Some(4095), Some(1 << 40), Some(1 << 40), None]);
+        assert_eq!([0, 4095, 4096, 5000, 1 << 40].map(|at| find(at, Side::Gap)), [Some(4096), Some(4096), Some(4096), Some(5000), None]);
+        store.resize(1, 11).unwrap();
+        store.resize(1, 10).unwrap();
+        store.resize(1, 20).unwrap();
+        let mut out = [9; 12];
+        assert_eq!((store.read(1, 8, &mut out), out, store.held(1)), (Ok(12), [0; 12], Ok(4096)));
+        store.resize(1, 0).unwrap();
+        assert_eq!(store.held(1), Ok(0));
+    }
+
+    /// 内容は、書くだけの記述子からも、閉じた後も、名前だけで見える。無くなれば空。
+    #[test]
+    fn a_file_shows_its_contents_without_a_descriptor() {
+        let mut files = system(room());
+        let fd = open(&mut files, "a", 0x201, 0o644).unwrap();
+        files.write(fd, b"hello").unwrap();
+        let file = files.file(fd).unwrap().unwrap();
+        files.close(fd).unwrap();
+        let mut out = [9; 4];
+        assert_eq!((files.length(file), files.contents(file, 2, &mut out)), (Ok(5), Ok(3)));
+        assert_eq!(&out, b"llo\x09");
+        assert_eq!(files.contents(file, 5, &mut out), Ok(0));
+        files.unlink(Path::here(b"a")).unwrap();
+        assert_eq!((files.length(file), files.contents(file, 0, &mut out)), (Ok(0), Ok(0)));
+        // 普通のファイルでないもの
+        files.make_directory(Path::here(b"b"), 0o755).unwrap();
+        let directory = open(&mut files, "b", 0, 0).unwrap();
+        let (read, _) = files.pipe().unwrap();
+        assert_eq!((files.file(directory), files.file(read), files.file(40)), (Ok(None), Ok(None), Err(Refusal::BadDescriptor.into())));
+        files.attach(50, 7, Access::Read).unwrap();
+        assert_eq!(files.file(50), Err(Failure::Unmeasured(Case::Outside)));
+    }
+
+    /// `contents` を書いたファイル `a` と、その記述子と見張り。
+    fn watching(contents: &[u8]) -> (Files<InMemory>, i32, Watched) {
+        let mut files = system(room());
+        let fd = open(&mut files, "a", 0x202, 0o644).unwrap();
+        files.write(fd, contents).unwrap();
+        let file = files.file(fd).unwrap().unwrap();
+        let watched = files.watch(file).unwrap();
+        (files, fd, watched)
+    }
+
+    /// 見張る者の写しは、知らされた所だけを読み直せば、どの操作の後もファイルと同じ。名前と記述子が無くなっても内容は残る。
+    #[test]
+    fn changes_reach_the_watcher() {
+        let (mut files, fd, watched) = watching(b"hello");
+        let file = watched.file();
+        assert_eq!(files.file(fd), Ok(Some(file)));
+        let before = files.clone();
+        assert_eq!(files.watch(file), Err(Failure::Broken("見張れないファイル")));
+        assert_eq!((&files, files.audit()), (&before, Ok(())));
+        assert_eq!(files.changes(&watched), None);
+        // 上から書く、二か所に書く、隙間を空けて伸ばす、縮める、長さだけ伸ばす
+        files.write_at(fd, b"EL", 1).unwrap();
+        assert_eq!((files.changes(&watched), files.changes(&watched)), (Some(1..3), None));
+        files.write_at(fd, b"o", 4).unwrap();
+        files.write_at(fd, b"h", 0).unwrap();
+        files.write_at(fd, b"", 100).unwrap();
+        assert_eq!(files.changes(&watched), Some(0..5));
+        files.resize_open(fd, 5).unwrap();
+        assert_eq!(files.changes(&watched), None);
+        files.write_at(fd, b"!", 9).unwrap();
+        assert_eq!(files.changes(&watched), Some(5..10));
+        files.resize_open(fd, 3).unwrap();
+        assert_eq!(files.changes(&watched), Some(3..10));
+        files.resize(Path::here(b"a"), 6).unwrap();
+        assert_eq!(files.changes(&watched), Some(3..6));
+        // 自分の書き戻したものは知らされない
+        files.put_back(&watched, 4, b"xy\0").unwrap();
+        assert_eq!(files.put_back(&watched, 7, b"no"), Err(Failure::Broken("ファイルの終わりより先の頁を戻す")));
+        let mut out = [9; 8];
+        assert_eq!((files.contents(file, 0, &mut out), &out), (Ok(6), b"hEL\0xy\x09\x09"));
+        assert_eq!(files.changes(&watched), None);
+        // 開いて捨てるのも、名前と記述子が無くなった後の内容も同じ
+        files.close(fd).unwrap();
+        let fd = open(&mut files, "a", 0x401, 0).unwrap();
+        assert_eq!(files.changes(&watched), Some(0..6));
+        files.write(fd, b"last").unwrap();
+        files.close(fd).unwrap();
+        files.unlink(Path::here(b"a")).unwrap();
+        assert_eq!((files.length(file), files.changes(&watched), files.audit()), (Ok(4), Some(0..4), Ok(())));
+        files.unwatch(watched).unwrap();
+        assert_eq!((files.length(file), files.audit()), (Ok(0), Ok(())));
+        assert_eq!(files.watch(file), Err(Failure::Broken("見張れないファイル")));
+    }
+
+    /// 写しがファイルの終わりより先に書いたものは、ファイルには無いが写しには見え、書き込みが伸ばせば内容になり、長さを変えれば消える。
+    #[test]
+    fn what_is_past_the_end_stays_in_the_page() {
+        let (mut files, fd, watched) = watching(b"ab");
+        let file = watched.file();
+        // 写しに見えるもの、ファイルの内容、変わった所
+        let seen = |files: &mut Files<InMemory>, from: u64| {
+            let (mut shown, mut read) = ([0; 9], [0; 9]);
+            let shown = files.contents(file, from, &mut shown).map(|count| shown[..count].to_vec()).unwrap();
+            let read = files.read_at(fd, &mut read, 0).map(|count| read[..count].to_vec()).unwrap();
+            (String::from_utf8(shown).unwrap(), String::from_utf8(read).unwrap(), files.changes(&watched))
+        };
+        let is = |shown: &str, read: &str, changes| (shown.to_owned(), read.to_owned(), changes);
+        assert_eq!(files.put_back(&watched, 0, b"ABcdefg"), Ok(()));
+        assert_eq!(seen(&mut files, 0), is("ABcdefg", "AB", None));
+        assert_eq!((seen(&mut files, 4), seen(&mut files, 7), seen(&mut files, 9)), (is("efg", "AB", None), is("", "AB", None), is("", "AB", None)));
+        // 伸びない書き込みは尾に触れない。二つ先への書き込みは、間の尾を内容にし、残りは尾のまま
+        for (data, at, shown, read, changed) in [("b", 1, "Abcdefg", "Ab", 1..2), ("E", 4, "AbcdEfg", "AbcdE", 2..5), ("F", 5, "AbcdEFg", "AbcdEF", 5..6), ("!", 8, "AbcdEFg\0!", "AbcdEFg\0!", 6..9)] {
+            files.write_at(fd, data.as_bytes(), at).unwrap();
+            assert_eq!(seen(&mut files, 0), is(shown, read, Some(changed)));
+        }
+        // 長さを変えれば消える。同じ長さなら残る。0 に書き直しても消える
+        files.resize_open(fd, 2).unwrap();
+        files.put_back(&watched, 0, b"ABcd").unwrap();
+        files.changes(&watched).unwrap();
+        files.resize_open(fd, 2).unwrap();
+        assert_eq!(seen(&mut files, 0), is("ABcd", "AB", None));
+        files.resize_open(fd, 1).unwrap();
+        assert_eq!(seen(&mut files, 0), is("A", "A", Some(1..4)));
+        files.put_back(&watched, 0, b"Ab").unwrap();
+        files.resize_open(fd, 3).unwrap();
+        assert_eq!(seen(&mut files, 0), is("A\0\0", "A\0\0", Some(1..3)));
+        files.put_back(&watched, 0, b"123x").unwrap();
+        files.put_back(&watched, 0, b"123\0").unwrap();
+        assert_eq!(seen(&mut files, 0), is("123", "123", None));
+        // 見張り終えても、ファイルが在る間は残る
+        files.put_back(&watched, 0, b"123x").unwrap();
+        files.unwatch(watched).unwrap();
+        let mut out = [0; 9];
+        assert_eq!((files.contents(file, 0, &mut out), &out[..4]), (Ok(4), &b"123x"[..]));
     }
 
     /// 名前も使うものも無くなった内容は残らない。
@@ -329,6 +476,12 @@ mod macos {
         fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
             self.turn()?.resize(file, size)
         }
+        fn held(&self, file: u64) -> Result<u64, StoreError> {
+            self.inner.held(file)
+        }
+        fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
+            self.inner.next(file, at, side)
+        }
         fn remove(&mut self, file: u64) -> Result<(), StoreError> {
             self.turn()?.remove(file)
         }
@@ -384,5 +537,97 @@ mod macos {
                 prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
             }
         }
+
+        /// プロセスを増やし、替え、終え、プログラムを入れ替える間に、置き場所がどこで失敗しても、内部の表は合っている。
+        #[test]
+        fn a_failed_program_leaves_the_tables_whole(left in 0..60_usize, turns in prop::collection::vec((operation(), prop::option::of(prop::sample::select(vec!["a", "b", "a/b", "/bin/a", "/proc/self/exe", "/proc/3/exe"])), prop::option::of((0..4_u8, 2..6_u32))), 0..60)) {
+            let mut files = system(Failing { inner: room(), left });
+            let ready = files.show_processes(USER).and_then(|()| files.install(b"/bin/a", USER, b"hello")).and_then(|()| files.settle(b"/home/a", USER, USER, 0o755));
+            prop_assert_eq!(files.audit(), Ok(()), "{:?}", ready);
+            let (mut live, mut ended, mut now) = (BTreeSet::from([2]), BTreeSet::new(), 2);
+            for (words, name, step) in turns.into_iter().filter(|_| ready.is_ok()) {
+                let words: Vec<&str> = words.iter().map(String::as_str).collect();
+                let changed = call(&mut files, &words).map(|_| ());
+                let run = name.map_or(Ok(()), |name| {
+                    let program = files.executable(here(name), LastLink::Follow)?;
+                    files.code(&program)?;
+                    files.run(program.clone())?;
+                    if files.program() == Some(program) { Ok(()) } else { Err(Failure::Broken("動いているプログラムが違う")) }
+                });
+                let moved = match step {
+                    Some((0, child)) if !live.contains(&child) && !ended.contains(&child) => {
+                        live.insert(child);
+                        files.fork(Process(child)).and_then(|()| files.reveal(Process(child), USER))
+                    }
+                    Some((1, next)) if live.contains(&next) => {
+                        now = next;
+                        files.switch(Process(next))
+                    }
+                    Some((2, next)) if live.contains(&next) && next != now => {
+                        let moved = files.exit(Process(next));
+                        // (閉じる途中で失敗すれば、まだ終わっていない)
+                        if moved.is_err() {
+                            prop_assert_eq!(files.audit(), Ok(()));
+                            return Ok(());
+                        }
+                        live.remove(&now);
+                        ended.insert(now);
+                        now = next;
+                        moved
+                    }
+                    Some((3, gone)) if ended.remove(&gone) => files.forget(Process(gone)),
+                    Some(_) | None => Ok(()),
+                };
+                prop_assert!([&changed, &run, &moved].iter().all(|answer| !matches!(answer, Err(Failure::Broken(_)))), "{:?} {:?} {:?}: {:?} {:?} {:?}", words, name, step, changed, run, moved);
+                prop_assert_eq!(files.audit(), Ok(()), "{:?} {:?} {:?}", words, name, step);
+            }
+        }
+    }
+
+    /// 子は開いたものの位置とパイプを親と分け合い、番号・居る所・umask・プログラムは分け合わない。
+    #[test]
+    fn processes_share_what_was_open() {
+        let (parent, child) = (Process(2), Process(3));
+        let mut files = system(room());
+        files.show_processes(USER).unwrap();
+        files.install(b"/bin/a", USER, b"hello").unwrap();
+        files.settle(b"/home/a", USER, USER, 0o755).unwrap();
+        files.make_directory(here("d"), 0o755).unwrap();
+        let fd = open(&mut files, "f", 0x202, 0o644).unwrap();
+        files.write(fd, b"0123456789").unwrap();
+        files.seek(fd, 0, Whence::Start).unwrap();
+        let (read, write) = files.pipe().unwrap();
+        files.fork(child).unwrap();
+        files.reveal(child, USER).unwrap();
+        // 居ないプロセスへは替えられず、何も変わらない。居る番号は増やせず、除けない。
+        let before = files.clone();
+        assert!(matches!(files.switch(Process(9)), Err(Failure::Broken(_))) && matches!(files.fork(child), Err(Failure::Broken(_))) && matches!(files.forget(child), Err(Failure::Broken(_))));
+        assert_eq!(files, before);
+
+        files.switch(child).unwrap();
+        let mut four = [0; 4];
+        assert_eq!((files.read(fd, &mut four), four), (Ok(4), *b"0123"));
+        files.close(read).unwrap();
+        files.enter(here("d")).unwrap();
+        files.umask(0o077);
+        files.write(write, b"xy").unwrap();
+        let link = |files: &mut Files<InMemory>, name: &str| files.link_target(here(name)).map(std::borrow::Cow::into_owned);
+        assert_eq!([link(&mut files, "/proc/self"), link(&mut files, "/proc/3/exe")], [Ok(b"3".to_vec()), Ok(b"/bin/a".to_vec())]);
+        files.switch(parent).unwrap();
+        assert_eq!(link(&mut files, "/proc/self"), Ok(b"2".to_vec()));
+        assert_eq!((files.read(fd, &mut four), four), (Ok(4), *b"4567"));
+        assert_eq!((files.umask(0o022), files.stat(here("f"), true).map(|stat| stat.size)), (0o022, Ok(10)));
+
+        // 書く側は、子が終わるまで開いている。
+        files.close(write).unwrap();
+        assert_eq!((files.read(read, &mut four), &four[..2]), (Ok(2), &b"xy"[..]));
+        assert_eq!(files.read(read, &mut four), Err(Refusal::WouldBlock.into()));
+        files.switch(child).unwrap();
+        files.exit(parent).unwrap();
+        assert_eq!(files.read(read, &mut four), Ok(0));
+        assert_eq!(link(&mut files, "/proc/3/exe"), Err(Refusal::NoEntry.into()));
+        files.forget(child).unwrap();
+        assert!(matches!(files.forget(child), Err(Failure::Broken(_))));
+        files.audit().unwrap();
     }
 }

@@ -2,6 +2,7 @@
 //!
 //! 参照実行器 ([`crate::exec`]) とコンパイラは、どちらもこの表現から出発する。
 
+use sake_save::Save;
 use crate::alu::{Cond, Shift};
 use crate::segmented::SegReg;
 use crate::state::{Reg, RegRef, Width};
@@ -25,11 +26,13 @@ pub enum Seg {
 /// 番地の幅 (0x67 の接頭辞で 16 ビット)。メモリのオペランドの実効アドレスと、文字列命令・LOOP・JCXZ・
 /// XLAT の使う ESI・EDI・ECX・EBX の幅を決める。
 #[flux_rs::reflect]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum AddrSize {
     /// 32 ビット (接頭辞なし)。
+    #[save(1)]
     A32,
     /// 16 ビット (0x67)。実効アドレスは 2^16 で回り、文字列命令は SI・DI・CX を使う。
+    #[save(2)]
     A16,
 }
 
@@ -87,7 +90,6 @@ impl MemRef {
     /// # 契約
     /// - 後: どのレジスタの値でも、セグメントの基底を足した後の番地が `addr` になる相手 @test(x87_blocks_match_the_reference)
     #[must_use]
-    #[flux_rs::sig(fn(u32) -> MemRef)]
     pub const fn absolute(addr: u32) -> MemRef {
         MemRef { seg: Seg::Flat, base: None, index: None, disp: addr, addr: AddrSize::A32 }
     }
@@ -259,7 +261,6 @@ impl LoopKind {
     ///
     /// 篩型で絞らない: 数は番地の幅で回る値で、添字・長さには使わない
     #[must_use]
-    #[flux_rs::spec(fn(Self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool))]
     pub const fn count(self, counter: u32, zero: bool, addr: AddrSize) -> (u32, bool) {
         let left = counter.wrapping_sub(1) & addr.mask();
         match self {
@@ -790,7 +791,6 @@ impl Inst {
     ///
     /// 篩型で絞らない: 長さはどの値でも (1 から 15 でなければ拒む)
     #[must_use]
-    #[flux_rs::spec(fn(u8, Op, Atomicity) -> Option<Inst>)]
     pub const fn new(len: u8, op: Op, atomicity: Atomicity) -> Option<Inst> {
         if len == 0 || len > crate::decode::MAX_LEN {
             return None;

@@ -13,10 +13,6 @@ use super::exec::{ACC, AH, DATA, Exec};
 
 impl Exec<'_> {
     /// `unless` が 0 なら命令の後のレジスタの部分を `value` にし、0 でなければレジスタの全てのビットを変えない。
-    ///
-    /// # 契約
-    /// - 後: 上の通り
-    /// - 変える: self.b, self.next
     fn set_part_unless(&mut self, unless: Value, width: Width, reg: RegRef, value: Value) {
         let owner = match reg {
             RegRef::Low(reg) => reg,
@@ -30,10 +26,6 @@ impl Exec<'_> {
     }
 
     /// ADD・OR・ADC・SBB・AND・SUB・XOR・CMP。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Alu と同じ結果とフラグ
-    /// - 変える: self
     pub(super) fn alu(&mut self, op: Alu, width: Width, dst: Place, src: Operand) {
         let a = self.read(width, dst);
         let b = self.operand(width, src);
@@ -44,12 +36,6 @@ impl Exec<'_> {
     }
 
     /// 切り詰める掛け算 (IMUL のオペランドが二つか三つの形)。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Imul と同じ結果とフラグ
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 即値はどの値でも
     #[flux_rs::spec(fn(&mut Self, Width, Reg, Place, Option<u64>))]
     pub(super) fn imul(&mut self, width: Width, dst: Reg, a: Place, b: Option<u64>) {
         let a = self.read(width, a);
@@ -63,10 +49,6 @@ impl Exec<'_> {
     }
 
     /// BSF・BSR。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::BitScan と同じ結果とフラグ。元が 0 なら宛先を (32 ビットの形でも上のビットも) 変えない
-    /// - 変える: self
     pub(super) fn bit_scan(&mut self, reverse: bool, width: Width, dst: Reg, src: Place) {
         let a = self.read(width, src);
         let (found, zero, flags) = self.b.bit_scan(reverse, width, a);
@@ -75,10 +57,6 @@ impl Exec<'_> {
     }
 
     /// XADD。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Xadd と同じ (源のレジスタを置いてから宛先を書く)
-    /// - 変える: self
     pub(super) fn xadd(&mut self, width: Width, dst: Place, src: RegRef) {
         let a = self.read(width, dst);
         let b = self.part(width, src);
@@ -88,10 +66,6 @@ impl Exec<'_> {
     }
 
     /// MUL・IMUL・DIV・IDIV の一つのオペランドの形。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の mul_div と同じ結果とフラグ。割り算の例外になる入力では命令は完了しない
-    /// - 変える: self
     pub(super) fn mul_div(&mut self, op: MulDiv, width: Width, src: Place) {
         let value = self.read(width, src);
         let high = if width == Width::W8 { AH } else { DATA };
@@ -113,10 +87,6 @@ impl Exec<'_> {
     }
 
     /// シフトと回転の回数。
-    ///
-    /// # 契約
-    /// - 後: 幅が 64 なら下の 6 ビット、他は下の 5 ビット
-    /// - 変える: self.b
     fn count(&mut self, width: Width, count: Count) -> Value {
         let most = if width == Width::W64 { 63 } else { 31 };
         match count {
@@ -126,10 +96,6 @@ impl Exec<'_> {
     }
 
     /// シフトと、CF を通らない回転。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Shift と同じ結果とフラグで真。持ち上げない RCL・RCR なら何もせず偽
-    /// - 変える: self
     pub(super) fn shift_or_rotate(&mut self, op: Shift, width: Width, dst: Place, count: Count) -> bool {
         match op {
             Shift::Shl => self.shift(Shift3::Shl, width, dst, count),
@@ -143,10 +109,6 @@ impl Exec<'_> {
     }
 
     /// SHL・SHR・SAR。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の alu::shift と同じ結果とフラグ (回数が 0 ならフラグは変わらない)
-    /// - 変える: self
     fn shift(&mut self, op: Shift3, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
         let count = self.count(width, count);
@@ -156,10 +118,6 @@ impl Exec<'_> {
     }
 
     /// ROL・ROR。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の alu::shift と同じ結果と CF・OF (回数が 0 ならフラグは変わらない)
-    /// - 変える: self
     fn rotate(&mut self, left: bool, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
         let count = self.count(width, count);
@@ -189,10 +147,6 @@ impl Exec<'_> {
     }
 
     /// SHLD・SHRD (32・64 ビット)。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の alu::double_shift と同じ結果とフラグ (回数が 0 なら何も変わらない)
-    /// - 変える: self
     pub(super) fn double_shift(&mut self, left: bool, width: Width, dst: Place, src: Reg, count: Count) {
         let a = self.read(width, dst);
         let b = self.part(width, RegRef::Low(src));
@@ -221,10 +175,6 @@ impl Exec<'_> {
     }
 
     /// BT・BTS・BTR・BTC。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の bit と同じ結果と CF (他の状態フラグは参照実行器の bit_test と同じく変えない)
-    /// - 変える: self
     pub(super) fn bit(&mut self, op: BitOp, width: Width, base: Place, index: BitIndex) {
         let inside = u64::from(width.bits().wrapping_sub(1));
         let index = match index {
@@ -272,10 +222,6 @@ impl Exec<'_> {
     }
 
     /// BSWAP (32・64 ビット)。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Bswap と同じ結果
-    /// - 変える: self.b, self.next
     pub(super) fn bswap(&mut self, width: Width, reg: Reg) {
         let mut x = self.old.get(reg);
         // 隣り合うバイト、16 ビット、32 ビットの順に入れ替える。
@@ -295,10 +241,6 @@ impl Exec<'_> {
     }
 
     /// CMPXCHG。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器の Op::Cmpxchg と同じ。違うときのレジスタの宛先は上のビットも変えない
-    /// - 変える: self
     pub(super) fn cmpxchg(&mut self, width: Width, dst: Place, src: RegRef) {
         let expected = self.part(width, ACC);
         let found = self.read(width, dst);

@@ -6,7 +6,7 @@
 //! 0 にして、残りのページを 0 で足す。
 
 use kome::{Access, AddrWidth, Prot};
-use sake::guest::len64;
+use sake_mem::guest::len64;
 use sake_process::space::{page_down, page_up};
 
 use crate::abi::Abi;
@@ -17,6 +17,8 @@ mod tests;
 /// 扱わない形の実行ファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Feature {
+    /// x86-64 の実行ファイル。
+    X64,
     /// 番地の決まっていない実行ファイル (ET_DYN)。
     PositionIndependent,
     /// 動的リンク (PT_INTERP)。
@@ -112,6 +114,10 @@ const ET_DYN: u16 = 3;
 const EM_386: u16 = 3;
 /// CPU: Arm64。
 const EM_AARCH64: u16 = 183;
+/// CPU: x86-64。
+const EM_X86_64: u16 = 62;
+/// プログラムヘッダの表のバイト数の上限 (load_elf_phdrs)。
+const TABLE_LIMIT: usize = 65536;
 /// 区画の種類: メモリに置く。
 const PT_LOAD: u32 = 1;
 /// 区画の種類: 動的リンカの名前。
@@ -126,25 +132,11 @@ const PF_W: u32 = 2;
 const PF_R: u32 = 4;
 
 /// `bytes` の `at` から 16 ビット。
-///
-/// # 契約
-/// - 拒む: `bytes` の外へ出れば `None`
-/// - 後: `at` からの 16 ビット (リトルエンディアン)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u16>)]
 fn half(bytes: &[u8], at: usize) -> Option<u16> {
     bytes.get(at..at.checked_add(2)?)?.try_into().ok().map(u16::from_le_bytes)
 }
 
 /// `bytes` の `at` から 32 ビット。
-///
-/// # 契約
-/// - 拒む: `bytes` の外へ出れば `None`
-/// - 後: `at` からの 32 ビット (リトルエンディアン)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
-#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     bytes.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes)
 }
@@ -156,7 +148,6 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 /// - 後: `at` からの 32 ビットか 64 ビット (リトルエンディアン) @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら None)
-#[flux_rs::spec(fn(&[u8], usize, AddrWidth) -> Option<u64>)]
 fn wide(bytes: &[u8], at: usize, width: AddrWidth) -> Option<u64> {
     match width {
         AddrWidth::Bits32 => word(bytes, at).map(u64::from),
@@ -195,7 +186,6 @@ struct Header {
 /// - 後: 入口、プログラムヘッダの表の位置・一つの長さ・数 @test(sake-linux elf::tests::other_files_are_refused_with_their_reason)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (足りるかを確かめる)
-#[flux_rs::spec(fn(&[u8], AddrWidth) -> Option<Header>)]
 fn header(exe: &[u8], width: AddrWidth) -> Option<Header> {
     let (table, size, count, len) = match width {
         AddrWidth::Bits32 => (28, 42, 44, 52),
@@ -217,13 +207,6 @@ struct ProgramHeader {
 }
 
 /// `bytes` の `at` にあるプログラムヘッダ。
-///
-/// # 契約
-/// - 拒む: `bytes` の外へ出れば `None`
-/// - 後: `at` にあるプログラムヘッダの、種類・位置・仮想の番地・ファイルの長さ・メモリの長さ・旗
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら None)
-#[flux_rs::spec(fn(&[u8], usize, AddrWidth) -> Option<ProgramHeader>)]
 fn program_header(bytes: &[u8], at: usize, width: AddrWidth) -> Option<ProgramHeader> {
     let (offset, address, file_len, memory_len, flags) = match width {
         AddrWidth::Bits32 => (4, 8, 16, 20, 24),
@@ -239,7 +222,6 @@ fn program_header(bytes: &[u8], at: usize, width: AddrWidth) -> Option<ProgramHe
 /// - 後: 読み・書き・実行の旗の権限。どちらの CPU のページも、書けるか実行できれば読める @test(sake-linux elf::tests::protections_follow_the_flags)
 ///
 /// 篩型で絞らない: 旗はどのビットの組でも (知らないビットは見ない)
-#[flux_rs::spec(fn(u32) -> Prot)]
 const fn protection(flags: u32) -> Prot {
     let (read, write, execute) = (flags & PF_R != 0, flags & PF_W != 0, flags & PF_X != 0);
     Prot::NONE.with_if(Access::Read, read || write || execute).with_if(Access::Write, write).with_if(Access::Execute, execute)
@@ -252,7 +234,6 @@ const fn protection(flags: u32) -> Prot {
 /// - 後: ファイルのページをそのまま写した内容と、その後の 0 のページ @test(sake-linux elf::tests::a_segment_shows_whole_file_pages) @test(sake-linux elf::tests::the_rest_of_the_last_page_is_zero_only_past_the_file_part)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], ProgramHeader, u64) -> Result<Segment, ElfError>)]
 fn segment(exe: &[u8], header: ProgramHeader, limit: u64) -> Result<Segment, ElfError> {
     let ProgramHeader { offset, address, file_len, memory_len, .. } = header;
     let start = page_down(address);
@@ -306,7 +287,6 @@ const fn identity(abi: Abi) -> (u8, u16) {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ読む)
 #[must_use]
-#[flux_rs::spec(fn(&[u8]) -> Option<Abi>)]
 pub fn machine(exe: &[u8]) -> Option<Abi> {
     if exe.get(..4) != Some(b"\x7FELF") || exe.get(5) != Some(&DATA_LITTLE) {
         return None;
@@ -324,19 +304,23 @@ pub fn machine(exe: &[u8]) -> Option<Abi> {
 /// - 後: 入口、メモリの中のプログラムヘッダ、番地の昇順で重ならない区画、メモリの部分の終わり、スタックの印 @test(sake-linux elf::tests::a_segment_shows_whole_file_pages)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], Abi) -> Result<Image, ElfError>)]
 pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
     let head = exe.get(..IDENTITY).ok_or(Malformed::Magic)?;
     if head.get(..4) != Some(b"\x7FELF") {
         return Err(Malformed::Magic.into());
     }
     let kind = half(head, 16);
-    if machine(exe) != Some(abi) || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
+    // (i386 の Linux のプロセスは、カーネルが 64 ビットなら x86-64 の実行ファイルも始められる)
+    if abi == Abi::I386 && half(head, 18) == Some(EM_X86_64) {
+        return Err(ElfError::Unsupported(Feature::X64));
+    }
+    // (カーネルは、クラスと並びの欄を見ない)
+    if half(head, 18) != Some(identity(abi).1) || (kind != Some(ET_EXEC) && kind != Some(ET_DYN)) {
         return Err(Malformed::Machine.into());
     }
     let width = abi.width();
     let Header { entry, table, size, count } = header(exe, width).ok_or(Malformed::Magic)?;
-    if size != program_header_len(width) || count == 0 {
+    if size != program_header_len(width) || count == 0 || usize::from(count).saturating_mul(usize::from(size)) > TABLE_LIMIT {
         return Err(Malformed::ProgramHeaders.into());
     }
     let first = usize::try_from(table).map_err(|_| Malformed::ProgramHeaders)?;
@@ -356,7 +340,7 @@ pub fn parse(exe: &[u8], abi: Abi) -> Result<Image, ElfError> {
         if header.kind == PT_GNU_STACK {
             image.stack = if header.flags & PF_X == 0 { StackMark::Data } else { StackMark::Executable };
         }
-        if header.kind != PT_LOAD || header.memory_len == 0 {
+        if header.kind != PT_LOAD || (header.memory_len == 0 && header.file_len == 0) {
             continue;
         }
         image.segments.push(segment(exe, header, abi.task_end())?);

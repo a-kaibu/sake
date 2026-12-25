@@ -1,7 +1,7 @@
 //! 外から届くもの (標準入力と乱数) の口。
 
 pub use kome::Duration as Span;
-use sake::host::StorageError;
+use sake_core::host::StorageError;
 
 /// 標準入力の様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

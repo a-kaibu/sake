@@ -52,6 +52,7 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define WM_PARENTNOTIFY 0x0210u
 #define WM_IME_SETCONTEXT 0x0281u
 #define WM_IME_NOTIFY 0x0282u
+#define WM_PRINTCLIENT 0x0318u
 #define GWL_ID (-12)
 #define GWL_HWNDPARENT (-8)
 #define GWL_STYLE (-16)
@@ -59,7 +60,7 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 #define GW_OWNER 4u
 #define GW_CHILD 5u
 #ifndef WATCHED
-#define WATCHED 6
+#define WATCHED 8
 #endif
 
 static int depth;
@@ -76,6 +77,11 @@ static HWND watched[WATCHED];
 static const char *watched_names[WATCHED];
 
 static inline void watch(int slot, HWND hwnd, const char *name) {
+    /* 欄の外へ書くと、隣の表が壊れて別の名前や字下げになる。 */
+    if (slot < 0 || slot >= WATCHED) {
+        put("watch: slot out of range\r\n");
+        ExitProcess(97);
+    }
     watched[slot] = hwnd;
     watched_names[slot] = name;
 }
@@ -230,6 +236,7 @@ static inline void put_arguments(UINT msg, WPARAM wparam, LPARAM lparam) {
         put_window(" window", (HWND)wparam);
         break;
     case WM_ERASEBKGND:
+    case WM_PRINTCLIENT:
         put_value(" dc", wparam != 0);
         put_value(" lparam", (DWORD)lparam);
         break;

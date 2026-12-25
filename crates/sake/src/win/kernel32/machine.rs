@@ -34,7 +34,6 @@ const _: () = assert!(NAME.len() == 4, "NAME_LEN は名前の長さ");
 /// - 後: 名前の長さより大きければ (収まる, 名前の長さ)、他は (収まらない, 0 を含めた長さ) @kani(computer_name_answer) @test(sake::guests wideenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(u32) -> (bool, u32))]
 const fn answer(size: u32) -> (bool, u32) {
     if size > NAME_LEN { (true, NAME_LEN) } else { (false, NAME_LEN.saturating_add(1)) }
 }

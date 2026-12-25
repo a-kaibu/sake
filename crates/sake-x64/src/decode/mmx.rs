@@ -49,7 +49,6 @@ pub(super) fn mmx(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
 /// - 後: 汎用レジスタか XMM に触れる形なら、そのレジスタ @test(random_instructions_match_the_cpu)
 ///
 /// 篩型で絞らない: 番号は全ての値を受け付け、レジスタを選ぶ側が剰余で取る
-#[flux_rs::spec(fn(Mmx, u8, u8, u8) -> Option<Other>)]
 const fn other(op: Mmx, opcode: u8, reg: u8, rm: u8) -> Option<Other> {
     match op {
         Mmx::MoveToMm { src: Place::Reg(_), .. } | Mmx::InsertWord { src: Place::Reg(_), .. } | Mmx::MoveFromMm { dst: Place::Reg(_), .. } => Some(Other::Gpr(Reg::from_bits(rm))),

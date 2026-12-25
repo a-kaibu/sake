@@ -1,0 +1,127 @@
+//! 形 (点・線・多角形) を描く: 頂点を受け取り、画素にして [`crate::frame::pen::Pen`] に渡す。
+//!
+//! 規則は kikizake の spec と cases (GL.RASTER.*・GL.POLYGON.*・GL.POINT.*) と Windows 実機の測定。
+
+pub mod camera;
+pub mod corner;
+pub mod dot;
+pub mod fill;
+pub mod grid;
+pub mod line;
+pub mod painter;
+pub mod polygon;
+pub mod smooth;
+pub mod stroke;
+pub mod thread;
+
+#[cfg(test)]
+mod tests;
+
+use sake_save::Save;
+use crate::context::Context;
+use crate::enable::Cap;
+use crate::error::GlError;
+use crate::frame::{Frame, indexed};
+use crate::light::Scales;
+use crate::names::{Compare, Primitive};
+use crate::shape::camera::{Camera, Vertex};
+use crate::shape::painter::Painter;
+
+/// glBegin から後の頂点。
+#[derive(Clone, Debug, PartialEq, Save)]
+pub struct Batch {
+    /// 頂点を動かすもの。
+    #[save(1)]
+    pub camera: Camera,
+    /// 頂点。
+    #[save(2)]
+    pub vertices: Vec<Vertex>,
+}
+
+impl Batch {
+    /// 頂点の無いもの。
+    pub const START: Batch = Batch { camera: Camera::START, vertices: Vec::new() };
+}
+
+impl Context {
+    /// glEnd: 描く形を取り出す。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin の後でなければ [`GlError::InvalidOperation`]
+    /// - 後: つなぎ方と、渡された頂点 @test(shapes_are_taken_at_the_end)
+    /// - 変える: self
+    /// - 失敗: 何も変えない @test(shapes_are_taken_at_the_end)
+    pub fn end(&mut self) -> Result<(Primitive, Vec<Vertex>), GlError> {
+        let primitive = self.drawing.take().ok_or(GlError::InvalidOperation)?;
+        Ok((primitive, core::mem::take(&mut self.batch.vertices)))
+    }
+
+    /// 形 `primitive` を、頂点 `vertices` で面 `frame` に描く。
+    ///
+    /// # 契約
+    /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::settle_color`] の値になる @test(shapes_join_their_vertices)
+    /// - 変える: self, frame
+    ///
+    /// 篩型で絞らない: どの値でも
+    #[flux_rs::spec(fn(&mut Self, &mut Frame, Primitive, &[Vertex]))]
+    pub fn draw(&mut self, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
+        Painter::new(frame, self.format, &self.groups).draw(primitive, vertices);
+        self.settle_color();
+    }
+
+    /// 向かい合う角が `from` と `to` の矩形を面 `frame` に描く (glRect)。
+    ///
+    /// # 契約
+    /// - 後: 四つの角の四角形。奥行きの比べ方が GL_NEVER なら、窓の中の矩形を描いた後の、窓からはみ出す矩形だけが、奥行きを書くときに、奥行きを変えずに描かれる @test(rectangles_have_a_way_through_never)
+    /// - 変える: self, frame
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの座標でも
+    #[flux_rs::spec(fn(&mut Self, &mut Frame, [f32; 2], [f32; 2]))]
+    pub fn rectangle(&mut self, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
+        let camera = self.camera();
+        let corners = [[left, bottom], [right, bottom], [right, top], [left, top]].map(|[x, y]| self.vertex(&camera, [x, y, 0.0, 1.0], Primitive::Quads));
+        let mut groups = self.groups;
+        if groups.enables.has(Cap::DepthTest) && groups.depth.compare == Compare::Never {
+            if corners.iter().all(|vertex| vertex.corner.seen()) {
+                self.primed = true;
+            } else if self.primed && groups.depth.write != 0 {
+                groups.depth.compare = Compare::Always;
+                groups.depth.write = 0;
+            }
+        }
+        Painter::new(frame, self.format, &groups).draw(Primitive::Quads, &corners);
+        self.settle_color();
+    }
+
+    /// ラスタの位置を、高さ `height` の面の、物の座標 `place` にする (glRasterPos)。
+    ///
+    /// # 契約
+    /// - 後: 見える範囲と切り取る面の内側なら、窓の座標と、0 から 1 に止めた頂点の色 (光の無い色は成分の倍率を往復したもの、番号は面の番号のビットにしたもの) と、テクスチャの行列を掛けた座標と、目の座標の奥行きが変わる。外なら使えない位置に
+    ///   なるだけで、他は変わらない。今の色はどちらでも [`Context::settle_color`] の値になる @test(raster_positions_go_through_the_matrices) @test(sake::guests gldraw::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの座標でも
+    #[flux_rs::spec(fn(&mut Self, [f32; 4], u32))]
+    pub fn move_raster(&mut self, place: [f32; 4], height: u32) {
+        let camera = self.camera();
+        let corner = self.vertex(&camera, place, Primitive::Points).corner;
+        self.settle_color();
+        let mut raster = self.groups.current.raster;
+        if corner.seen() {
+            raster = raster.moved(corner.clip, &self.groups.viewport, height);
+            // 光の色と番号は、もう直してある。
+            raster.color = if self.groups.enables.has(Cap::Lighting) {
+                corner.color
+            } else if indexed(self.format) {
+                corner.color.map(|index| self.format.wrapped_index(index))
+            } else {
+                Scales::new(self.format).round_trip(corner.color.map(|part| part.clamp(0.0, 1.0)))
+            };
+            raster.coords = self.matrices.texture.top().apply(self.groups.current.coords);
+            raster.eye = corner.eye;
+        } else {
+            raster.valid = false;
+        }
+        self.groups.current.raster = raster;
+    }
+}

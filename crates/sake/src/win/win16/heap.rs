@@ -1,5 +1,6 @@
 //! 大域ヒープ: 一つの塊が一つ (64 KiB を超えれば続き) のセグメント。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use core::num::NonZeroU32;
@@ -13,17 +14,22 @@ use crate::win::kernel32::vm::Origin;
 use crate::win::{Env, Windows, state};
 
 /// 塊。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Piece {
+    #[save(1)]
     pub(super) base: Va,
+    #[save(2)]
     pub(super) size: u32,
     /// 動かせる (ハンドルはセレクターの最下位を落とした値)。
+    #[save(3)]
     pub(super) movable: bool,
+    #[save(4)]
     pub(super) locks: u8,
 }
 
 /// 大域ヒープの塊 (鍵は頭のセレクター)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(super) struct Global(BTreeMap<u16, Piece>);
 
 impl Global {
@@ -34,7 +40,6 @@ impl Global {
     /// - 後: 塊 @test(sake::win16 the_global_heap_hands_out_selectors)
     ///
     /// 篩型で絞らない: 値はプログラムが渡したまま (塊でなければ None で返す)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Piece>)]
     pub(super) fn get(&self, value: u32) -> Option<Piece> {
         let selector = u16::try_from(value & 0xFFFF).ok()? | 1;
         self.0.get(&selector).copied()
@@ -63,21 +68,12 @@ impl Global {
 /// - 後: 16 の倍数へ切り上げた大きさ (0 は 16) @test(sake::win16 the_global_heap_hands_out_selectors)
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(u32) -> Option<NonZeroU32>)]
 fn rounded(size: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(size.max(1).checked_next_multiple_of(16)?)
 }
 
 impl Windows {
     /// 領域を取って、塊の範囲を作る。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(None)`
-    /// - 後: 取った領域の頭と、その範囲
-    /// - 変える: self, env
-    /// - 失敗: 変えうる self, env — 領域を取った後で止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, NonZeroU32) -> Result<Option<(Va, Block)>, End>)]
     fn block16(&mut self, env: &mut Env<'_>, size: NonZeroU32) -> Result<Option<(Va, Block)>, End> {
         let Some(len) = PageLen::granules(size.get()) else { return Ok(None) };
@@ -143,8 +139,7 @@ impl Windows {
         let Some((selector, piece)) = system.global.find(handle) else { return Ok(0) };
         let old = *piece;
         let Some((base, block)) = self.block16(env, size)? else { return Ok(0) };
-        let mut kept = vec![0; usize::try_from(old.size.min(size.get())).map_err(|_| state("塊の大きさ"))?];
-        abi::read_into(self.core.process, env, old.base, &mut kept).or_fault()?.map_err(|_| state("大域ヒープの塊を読めない"))?;
+        let kept = abi::read_vec(self.core.process, env, old.base, usize::try_from(old.size.min(size.get())).map_err(|_| state("塊の大きさ"))?).or_fault()?.map_err(|_| state("大域ヒープの塊を読めない"))?;
         abi::write_bytes(self.core.process, env, base, &kept).or_fault()?.map_err(|_| state("大域ヒープの塊へ書けない"))?;
         let system = self.win16.running_mut()?;
         let placed = system.selectors.replace(selector, block).map_err(|_| state("大域ヒープのセレクター"))?;

@@ -1,0 +1,35 @@
+// guest/dlgheld.c の資源: guest/dlgowner.rc の三つと同じダイアログ (WinRAR の自己解凍書庫、体験版 206195984562 の LICENSEDLG と同じ並び) と、それを開く持ち主の
+// ダイアログ。書体だけ guest/sakedlg.h の試験の書体にする。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+OUTERDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake outer"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "Install", 1, "Button", 0x50010001, 211, 207, 60, 14
+    CONTROL "Cancel", 2, "Button", 0x50010000, 278, 207, 60, 14
+END
+
+INNERDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake license"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 102, "Static", 0x5000080e, 6, 9, 61, 186
+    CONTROL "", 101, "Edit", 0x50010844, 75, 9, 264, 186
+    CONTROL "", -1, "Static", 0x50000010, 0, 201, 349, 1
+    CONTROL "Accept", 1, "Button", 0x50010001, 211, 207, 60, 14
+    CONTROL "Decline", 2, "Button", 0x50010000, 278, 207, 60, 14
+END
+
+// 作業の領域の真ん中でなく持ち主を基準にするかを見分ける、小さい子のダイアログ。
+SMALLDLG DIALOG 5, 6, 100, 50
+STYLE 0x90ca08c0
+CAPTION "Sake small"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "Accept", 1, "Button", 0x50010001, 20, 20, 60, 14
+END
