@@ -158,6 +158,8 @@ word_args! {
     Extent,
     /// OpenGL の名前に渡す整数の値 (GLint)。
     GlInt,
+    /// 待機可能タイマの周期 (ミリ秒、符号つき)。
+    Period,
 }
 
 word_args! {

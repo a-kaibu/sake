@@ -197,6 +197,8 @@ impl WinError {
     pub const IO_COMPLETION: WinError = WinError(192);
     /// ERROR_ABANDONED_WAIT_0 (待つ間に完了ポートが閉じた、guest/iocp.golden の closed)
     pub const ABANDONED_WAIT: WinError = WinError(735);
+    /// ERROR_NOT_SUPPORTED
+    pub const NOT_SUPPORTED: WinError = WinError(50);
     /// ERROR_IO_PENDING
     pub const IO_PENDING: WinError = WinError(997);
     /// ERROR_NOT_FOUND (取り消す読み書きが無い、guest/asyncio.golden の cancel.none)

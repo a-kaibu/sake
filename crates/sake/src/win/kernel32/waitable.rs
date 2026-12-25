@@ -10,15 +10,16 @@ use sake_save::Save;
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
-use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, SignalMode, SignalOp, SignalSpec, TimerId};
+use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, TimerId};
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
-use crate::win::args::{AccessMask, Ansi, Bool32, Flags, Millis, TextIn, Wide};
+use crate::win::abi::{self, Guest};
+use crate::win::args::{AccessMask, Ansi, Bool32, Flags, Millis, Param, Period, TextIn, Wide};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
+use crate::win::error::{Side, WinError};
 use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::cycles::{Cycle, Cycles, Grid, Pace};
@@ -30,7 +31,7 @@ use crate::win::ticks::expiry_nanos;
 use crate::win::{Reply, state};
 
 /// 待機可能タイマの関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "CreateWaitableTimerA", create_waitable_timer_a),
     api!(Kernel32, "CreateWaitableTimerW", create_waitable_timer_w),
     api!(Kernel32, "CreateWaitableTimerExA", create_waitable_timer_ex_a),
@@ -38,6 +39,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "OpenWaitableTimerA", open_waitable_timer_a),
     api!(Kernel32, "OpenWaitableTimerW", open_waitable_timer_w),
     api!(Kernel32, "SetWaitableTimer", set_waitable_timer),
+    api!(Kernel32, "SetWaitableTimerEx", set_waitable_timer_ex),
     api!(Kernel32, "CancelWaitableTimer", cancel_waitable_timer),
 ];
 
@@ -56,6 +58,70 @@ struct Waitable {
     /// 期限を合わせる時計。
     #[save(4)]
     grid: Grid,
+    /// 完了の手続き。
+    #[save(5, absent = None)]
+    routine: Option<Routine>,
+}
+
+/// 待機可能タイマの完了の手続き。
+#[derive(Clone, Copy, Debug, Save)]
+struct Routine {
+    /// 設定したスレッド。手続きを呼ぶ。
+    #[save(1)]
+    thread: ThreadId,
+    /// 手続きの番地。
+    #[save(2)]
+    target: Va,
+    /// 渡す値。
+    #[save(3)]
+    argument: u32,
+    /// 何度目の設定か ([`Waitables::sets`])。
+    #[save(4)]
+    set: u64,
+    /// どこまで進んだか。
+    #[save(5)]
+    stage: Stage,
+}
+
+/// 完了の手続きの進み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+enum Stage {
+    /// 期限を待っている。
+    #[save(1)]
+    Armed,
+    /// 積まれて、まだ呼ばれていない。この間に来た期限は積まない。
+    #[save(2)]
+    Queued,
+    /// 一度だけの期限が来て、呼ばれた。
+    #[save(3)]
+    Done,
+}
+
+/// 完了の手続きを積んだタイマ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(in crate::win) struct Rang {
+    /// タイマの合図。
+    #[save(1)]
+    object: ObjectId,
+    /// 何度目の設定で積んだか。
+    #[save(2)]
+    set: u64,
+    /// 来た期限の時刻。
+    #[save(3)]
+    pub(super) at: Instant,
+}
+
+/// 期限が来て、完了の手続きを積むもの。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Reached {
+    /// 積むスレッド。
+    pub(crate) thread: ThreadId,
+    /// 手続きの番地。
+    pub(super) routine: Va,
+    /// 渡す値。
+    pub(super) argument: u32,
+    /// 積むタイマ。
+    pub(super) rang: Rang,
 }
 
 /// システム全体の待機可能タイマ。
@@ -63,6 +129,9 @@ struct Waitable {
 pub(in crate::win) struct Waitables {
     #[save(1)]
     table: BTreeMap<ObjectId, Waitable>,
+    /// 完了の手続きを設定した数。積まれた手続きが、止めたか設定し直したタイマのものかを見分ける。
+    #[save(2, absent = 0)]
+    sets: u64,
 }
 
 /// 100 ナノ秒 (FILETIME と期限の単位) のナノ秒。
@@ -70,6 +139,9 @@ const UNIT_NANOS: u64 = 100;
 
 /// 1 ミリ秒 (周期の単位) のナノ秒。
 const NANOS_PER_MILLI: u64 = 1_000_000;
+
+/// 理由の文字列の単位の数の上限 (UNICODE_STRING の長さは 16 ビットのバイト数)。
+const LONGEST_REASON: usize = 0x7FFF;
 
 /// 周期が負だった。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,11 +176,9 @@ pub(super) const fn due_nanos(wall: u64, due: i64) -> u64 {
 /// - 後: 0 なら `None`、正ならそのミリ秒のナノ秒 @kani(waitable_periods)
 ///
 /// 篩型で絞らない: 周期はどの値でも (符号を確かめて掛けるだけ)
-fn cycle_period(period: u32) -> Result<Option<NonZeroU64>, Negative> {
-    if period.cast_signed() < 0 {
-        return Err(Negative);
-    }
-    Ok(NonZeroU64::new(u64::from(period).saturating_mul(NANOS_PER_MILLI)))
+fn cycle_period(period: Period) -> Result<Option<NonZeroU64>, Negative> {
+    let millis = u64::try_from(period.0).map_err(|_| Negative)?;
+    Ok(NonZeroU64::new(millis.saturating_mul(NANOS_PER_MILLI)))
 }
 
 /// CancelWaitableTimer の答え: タイマが動いていたか (`armed`) によらず TRUE (Windows 実機: guest/waittimer.golden の
@@ -139,7 +209,7 @@ pub(super) fn make(ctx: &mut Ctx<'_, '_, Kernel32>, mode: SignalMode, grid: Grid
         kernel.release_object(owner, object)?;
         return Ok(None);
     };
-    ctx.dll_mut().waitables.table.insert(object, Waitable { timer, owner, at: None, grid });
+    ctx.dll_mut().waitables.table.insert(object, Waitable { timer, owner, at: None, grid, routine: None });
     Ok(Some(object))
 }
 
@@ -176,6 +246,41 @@ impl Waitables {
         if ended != Some(waitable.owner) {
             kernel.drop_timer(waitable.timer)?;
             kernel.release_object(waitable.owner, object)?;
+        }
+        Ok(())
+    }
+
+    /// 時刻 `now` までに期限の来た、完了の手続きのあるタイマを、期限の順に積まれたことにして返す。
+    pub(super) fn reached(&mut self, cycles: &Cycles, now: Instant) -> Vec<Reached> {
+        let mut found = Vec::new();
+        for (object, waitable) in &mut self.table {
+            let Some(routine) = waitable.routine.as_mut().filter(|routine| routine.stage == Stage::Armed) else { continue };
+            let Some(at) = cycles.expiry(waitable.timer).or(waitable.at).filter(|at| *at <= now) else { continue };
+            routine.stage = Stage::Queued;
+            found.push(Reached { thread: routine.thread, routine: routine.target, argument: routine.argument, rang: Rang { object: *object, set: routine.set, at } });
+        }
+        found.sort_by_key(|reached| reached.rang.at);
+        found
+    }
+
+    /// 積まれた `rang` の手続きを呼ぶか。止めたか設定し直したタイマのものなら偽。
+    pub(super) fn deliver(&mut self, rang: &Rang, cycles: &Cycles) -> bool {
+        let Some(waitable) = self.table.get_mut(&rang.object) else { return false };
+        let Some(routine) = waitable.routine.as_mut().filter(|routine| routine.set == rang.set) else { return false };
+        routine.stage = if cycles.expiry(waitable.timer).is_some() { Stage::Armed } else { Stage::Done };
+        true
+    }
+
+    /// スレッド `thread` が終わったので、完了の手続きをつけて設定したタイマを止める。`(process, alive)` は、そのプロセスと、まだ動いているか (終われば、
+    /// 作った kome のタイマは残っていない)。
+    pub(in crate::win) fn thread_ended(&mut self, cycles: &mut Cycles, kernel: &mut Kernel, thread: ThreadId, (process, alive): (ProcessId, bool)) -> Result<(), End> {
+        for waitable in self.table.values_mut().filter(|waitable| waitable.routine.is_some_and(|routine| routine.thread == thread)) {
+            waitable.at = None;
+            waitable.routine = None;
+            cycles.take(waitable.timer);
+            if alive || waitable.owner != process {
+                kernel.disarm_timer(waitable.timer)?;
+            }
         }
         Ok(())
     }
@@ -344,34 +449,100 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
     })
 }
 
-/// # 契約
-/// - 拒む: 完了の手続き、復帰の指定なら `Unsupported`。期限を読めなければアクセス違反の返事
-/// - 後: 待機可能タイマなら合図を 0 に戻し、期限 ([`due_instant`]) 以後の最初の時計の割り込み ([`expiry_nanos`]。高分解能のタイマは期限そのもの) にタイマを合わせて (前の設定は外す)、周期が正ならその周期で繰り返し ([`crate::win::kernel32::cycles`]) @test(sake::guests waitcycle::the_default_host_matches_windows)、TRUE で、最後のエラーを 0 にする @test(sake::guests waittimer::the_default_host_matches_windows)。期限の列の席が取れなければ何も変えずに ERROR_NO_SYSTEM_RESOURCES で FALSE。負の周期なら (ハンドルより先に) ERROR_INVALID_PARAMETER、タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — タイマを合わせた後で合図を戻す途中か、最後のエラーを書く途中で止まる
+/// 理由 (REASON_CONTEXT) の一つの文字列か、文字列の並びの示し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reasoned {
+    /// 文字列を一つ指す (POWER_REQUEST_CONTEXT_SIMPLE_STRING)。
+    Simple,
+    /// モジュールの文字列の番号と、埋め込む文字列の並び (POWER_REQUEST_CONTEXT_DETAILED_STRING)。
+    Detailed,
+    /// 理由を言わない (DIAGNOSTIC_REASON_NOT_SPECIFIED)。
+    Unspecified,
+}
+
+/// 版 `version` と旗 `flags` の理由の示し方。無いものは `None`。
+const fn reasoned(version: u32, flags: u32) -> Option<Reasoned> {
+    match (version, flags) {
+        (0, 1) => Some(Reasoned::Simple),
+        (0, 2) => Some(Reasoned::Detailed),
+        (0, 0x8000_0000) => Some(Reasoned::Unspecified),
+        _ => None,
+    }
+}
+
+/// 番地 `reason` の理由 (REASON_CONTEXT、NULL なら無し) を確かめる。理由は省電力の記録に出るだけで、タイマの動きは変わらない。
+fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Result<(), WinError>, End> {
+    if reason.get() == 0 {
+        return Ok(Ok(()));
+    }
+    let process = ctx.process();
+    let refused = |fault| Ok(Err(WinError::of_buffer(fault, Side::Caught)));
+    let [version, flags, first] = match abi::read_value::<[u32; 3]>(process, ctx.env(), reason).or_fault()? {
+        Ok(words) => words,
+        Err(fault) => return refused(fault),
+    };
+    match reasoned(version, flags) {
+        None => Ok(Err(WinError::INVALID_PARAMETER)),
+        Some(Reasoned::Unspecified | Reasoned::Detailed) => Ok(Ok(())),
+        Some(Reasoned::Simple) => match abi::read_wide(process, ctx.env(), Va::new(first), LONGEST_REASON).or_fault()? {
+            Ok(_) => Ok(Ok(())),
+            Err(fault) => refused(fault),
+        },
+    }
+}
+
+/// タイマの設定。
+#[derive(Clone, Copy, Debug)]
+struct Setting {
+    /// 期限 (100 ナノ秒単位の `i64`) の番地。
+    due: Va,
+    /// 周期。
+    period: Period,
+    /// 完了の手続きの番地 (0 なら無し)。
+    routine: Va,
+    /// 完了の手続きに渡す値。
+    argument: Param,
+    /// 省電力から復帰させるか。
+    resume: Bool32,
+}
+
+/// `SetWaitableTimer(タイマ, 期限, 周期, 完了の手続き, 渡す値, 復帰)`。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Period, Va, Param, Bool32)) -> Result<Reply, End>)]
+fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, argument, resume): (Handle, Va, Period, Va, Param, Bool32)) -> Result<Reply, End> {
+    set(ctx, "SetWaitableTimer", handle, Setting { due, period, routine, argument, resume })
+}
+
+/// `SetWaitableTimerEx(タイマ, 期限, 周期, 完了の手続き, 渡す値, 理由, 遅れてよいミリ秒)`。遅れてよい時間は、期限の時計の割り込みで合図するので使わない。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End>)]
+fn set_waitable_timer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, argument, reason, _tolerable): (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End> {
+    if let Err(error) = explained(ctx, reason)? {
+        return ctx.fail(error, FALSE);
+    }
+    set(ctx, "SetWaitableTimerEx", handle, Setting { due, period, routine, argument, resume: Bool32(FALSE) })
+}
+
+/// 待機可能タイマ `handle` を `setting` に合わせる (`api` は拒むときの名前)。
 ///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Millis, Va, Va, Bool32)) -> Result<Reply, End>)]
-fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, _argument, resume): (Handle, Va, Millis, Va, Va, Bool32)) -> Result<Reply, End> {
-    const API: &str = "SetWaitableTimer";
-    if routine.get() != 0 {
-        return Err(unsupported(API, Kernel32Case::WaitableTimerRoutine));
-    }
-    if resume.0 != 0 {
-        return Err(unsupported(API, Kernel32Case::WaitableTimerResume));
-    }
-    let Ok(period) = cycle_period(period.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let object = match timer_of(ctx, API, handle.0)? {
+/// 合図を 0 に戻し、期限 ([`due_instant`]) 以後の最初の時計の割り込み ([`expiry_nanos`]。高分解能のタイマは期限そのもの) にタイマを合わせ、周期が正なら
+/// その周期で繰り返す ([`crate::win::kernel32::cycles`])。前の設定と、積まれて呼ばれていない完了の手続きは外れる。完了の手続きは、呼んだスレッドが
+/// 警告可能に待つときに呼ぶ ([`crate::win::kernel32::apc`])。
+///
+/// # 契約
+/// - 拒む: 期限を読めなければアクセス違反の返事。期限の列の席が取れなければ何も変えずに ERROR_NO_SYSTEM_RESOURCES で FALSE
+/// - 後: TRUE で、最後のエラーは 0。復帰の指定があれば ERROR_NOT_SUPPORTED。負の周期なら (ハンドルより先に) ERROR_INVALID_PARAMETER、タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests waitcycle::the_default_host_matches_windows) @test(sake::guests timerapc::the_default_host_matches_windows)
+fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, setting: Setting) -> Result<Reply, End> {
+    let Ok(period) = cycle_period(setting.period) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    let object = match timer_of(ctx, api, handle.0)? {
         Ok(object) => object,
         Err(error) => return ctx.fail(error, FALSE),
     };
-    let raw = match ctx.read_or_raise::<[u8; 8]>(due)? {
+    let raw = match ctx.read_or_raise::<[u8; 8]>(setting.due)? {
         Ok(raw) => i64::from_le_bytes(raw),
         Err(reply) => return Ok(reply),
     };
     let wall = ctx.env().host.wall().utc;
     let due = due_instant(ctx.now(), wall, raw);
-    let process = ctx.process();
+    let (process, thread) = (ctx.process(), ctx.thread());
     let waitable = *ctx.dll().waitables.table.get(&object).ok_or(state("待機可能タイマの状態が無い"))?;
     let interval = waitable.grid.interval(&ctx.core().periods);
     // 今ちょうどの割り込みも、次に時刻を進めるときに通知する。時刻が過ぎたことと通知したことを同じにする ([`Waitables::owner_ended`])。
@@ -379,11 +550,17 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
     if or_limit(ctx.env().kernel.arm_timer(waitable.timer, expiry, None))?.is_err() {
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
     }
-    ctx.dll_mut().waitables.table.insert(object, Waitable { at: Some(expiry), ..waitable });
-    let core = ctx.parts().1;
+    let (Kernel32 { waitables, .. }, core, env) = ctx.parts();
+    let routine = if setting.routine.get() == 0 {
+        None
+    } else {
+        waitables.sets = waitables.sets.checked_add(1).ok_or(state("完了の手続きを設定した数"))?;
+        Some(Routine { thread, target: setting.routine, argument: setting.argument.0, set: waitables.sets, stage: Stage::Armed })
+    };
+    waitables.table.insert(object, Waitable { at: Some(expiry), routine, ..waitable });
     core.cycles.set(waitable.timer, period.map(|period| Cycle { process: waitable.owner, object, grid: waitable.grid, pace: Pace { due: due.nanos(), period, interval } }));
-    ctx.env().kernel.signal(process, object, SignalOp::Set(0))?;
-    ctx.set_last_error(WinError::SUCCESS)?;
+    env.kernel.signal(process, object, SignalOp::Set(0))?;
+    ctx.set_last_error(if setting.resume.0 == 0 { WinError::SUCCESS } else { WinError::NOT_SUPPORTED })?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -402,6 +579,7 @@ fn cancel_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) 
     };
     let waitable = ctx.dll_mut().waitables.table.get_mut(&object).ok_or(state("待機可能タイマの状態が無い"))?;
     waitable.at = None;
+    waitable.routine = None;
     let timer = waitable.timer;
     ctx.parts().1.cycles.take(timer);
     let armed = ctx.env().kernel.disarm_timer(timer)?;

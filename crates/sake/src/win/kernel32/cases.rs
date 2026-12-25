@@ -333,8 +333,6 @@ cases! {
         WaitProcess = "プロセスのハンドルの待機",
         WaitSocket = "ソケットのハンドルを待つ",
         WaitToken = "トークンのハンドルを待つ (Windows で測っていない)",
-        WaitableTimerResume = "省電力から復帰させる待機可能タイマ",
-        WaitableTimerRoutine = "完了の手続きのある待機可能タイマ",
         WithoutQueryInformation = "PROCESS_QUERY_INFORMATION の無いハンドル",
         WithoutQueryLimitedInformation = "PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル",
         Wow64NotProcess = "IsWow64Process に渡したプロセスでないハンドル・無いハンドル",

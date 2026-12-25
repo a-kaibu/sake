@@ -380,10 +380,11 @@ impl Windows {
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
             super::kernel32::mutex::left_waiting(&mut self.own.kernel32, key)?;
         }
+        let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::waitmany::forget(&mut self.own.kernel32, thread)?;
         self.own.kernel32.apcs.forget(thread);
+        self.own.kernel32.waitables.thread_ended(&mut self.core.cycles, env.kernel, thread, (self.core.process, alive))?;
         let parked = self.own.kernel32.parking.forget(thread);
-        let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         self.wide_exited(env, thread, alive)?;
         super::kernel32::pipe::thread_exited(&mut self.own.kernel32, env, thread)?;
         super::kernel32::lockex::thread_exited(&mut self.own.kernel32, &mut self.core, env, (thread, entry.pending.map(|(pending, _)| pending)), alive)?;

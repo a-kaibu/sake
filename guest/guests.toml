@@ -3878,6 +3878,11 @@ about = "合図してから待つ関数 (SignalObjectAndWait) の、合図する
 golden = true
 
 [[guest]]
+name = "timerapc"
+about = "待機可能タイマの完了の手続き (SetWaitableTimer・SetWaitableTimerEx) の呼ばれる時・順・引数と、SetWaitableTimerEx の理由の形ごとの答えを確かめるゲスト (`guest/timerapc.c`)。"
+golden = true
+
+[[guest]]
 name = "apcwait"
 about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な待ち (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx・GetQueuedCompletionStatusEx) が呼ぶ順と答えを確かめるゲスト (`guest/apcwait.c`)。"
 golden = true
