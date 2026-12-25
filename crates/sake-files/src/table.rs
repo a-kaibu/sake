@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use crate::pipe::{Pipe, Room};
-use crate::times::{Time, Touch};
+use crate::times::{Time, Times, Touch};
 use crate::shown::Shown;
 use crate::tree::NodeId;
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
@@ -326,6 +326,25 @@ impl Table {
     #[flux_rs::spec(fn(&mut Self, u64, Touch, Time) -> Result<(), Failure>)]
     pub(crate) fn touch_pipe(&mut self, id: u64, touch: Touch, now: Time) -> Answer<()> {
         self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?.times.touch(touch, now);
+        Ok(())
+    }
+
+    /// macOS の fstat が示すパイプの時刻: 読む側は最後に読んだ時、書く側は作った時が読んだ時刻。内容と状態を変えた時刻は
+    /// 最後に書いた時で、作った時刻は無い。
+    pub(crate) fn pipe_times(&self, id: u64, reader: bool) -> Answer<Times> {
+        let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
+        let accessed = if reader { pipe.times.accessed } else { pipe.times.born };
+        Ok(Times { accessed, modified: pipe.times.modified, changed: pipe.times.modified, born: Time::default() })
+    }
+
+    /// パイプを読んだか書いた時刻を残す。
+    pub(crate) fn stamp_pipe(&mut self, id: u64, written: bool, now: Time) -> Answer<()> {
+        let pipe = self.pipes.get_mut(&id).ok_or(Failure::Broken("パイプが無い"))?;
+        if written {
+            pipe.times.modified = now;
+        } else {
+            pipe.times.accessed = now;
+        }
         Ok(())
     }
 
