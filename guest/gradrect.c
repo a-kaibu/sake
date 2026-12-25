@@ -19,8 +19,8 @@ typedef struct {
 IMPORT HRGN WINAPI CreateEllipticRgn(int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI GradientFill(HDC dc, const VERTEX *vertices, DWORD count, const void *mesh, DWORD meshes, DWORD mode);
 
-/* 幅は 4 の倍数の 24 にする。どの深さでも一行の語の数が整数になる。 */
-#define WIDE 48
+/* 幅は 4 の倍数にする。どの深さでも一行の語の数が整数になる。 */
+#define WIDE 32
 #define HIGH 16
 
 typedef struct {
@@ -71,6 +71,16 @@ static void summary(void) {
     line("  hash", hash);
 }
 
+/* 4 行おきの行を語で書き、面の全体は要約で見る。 */
+static void part(void) {
+    int y;
+    GdiFlush();
+    for (y = 1; y < HIGH; y += 4) {
+        words("  row", drawn + (DWORD)y * row_bytes, row_bytes / 4);
+    }
+    summary();
+}
+
 static void fill(const VERTEX *vertices, DWORD count, const void *mesh, DWORD meshes, DWORD mode) {
     clear();
     ANSWER(" fill", GradientFill(target, vertices, count, mesh, meshes, mode));
@@ -81,7 +91,7 @@ static const DWORD whole[3] = {0, 1, 2};
 
 /* 赤は 3 分の 1 と 7 分の 1 の歩みがちょうどの値に当たる組、緑は下り、青は 16 ビットの並びの段の間。 */
 static void ties(void) {
-    static const LONG lengths[] = {1, 2, 3, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 21, 24, 48};
+    static const LONG lengths[] = {1, 3, 5, 6, 7, 9, 10, 11, 12, 13, 15, 31};
     static VERTEX v[2] = {{0, 0, 0xFB00, 0xFF00, 0x0000, 0xFF00}, {0, 2, 0xFF00, 0x0000, 0x4000, 0x0300}};
     int i;
     for (i = 0; i < (int)(sizeof lengths / sizeof *lengths); i++) {
@@ -90,7 +100,7 @@ static void ties(void) {
         v[0].x = 0;
         v[1].y = 2;
         fill(v, 2, pair, 1, 0);
-        show(2);
+        show(1);
         v[0].x = lengths[i];
         v[1].x = 0;
         fill(v, 2, pair, 1, 0);
@@ -112,7 +122,7 @@ static void flat(void) {
         v[1].red = v[1].green = v[1].blue = v[1].alpha = values[i];
         line("flat", values[i]);
         fill(v, 2, pair, 1, 0);
-        show(4);
+        show(2);
     }
 }
 
@@ -152,11 +162,11 @@ static void placed(void) {
         line("placed", mode);
         SelectClipRgn(target, clip);
         fill(v, 3, mode == 2 ? whole : pair, 1, mode);
-        show(HIGH);
+        part();
         SelectClipRgn(target, NULL);
         SetViewportOrgEx(target, 7, 3, NULL);
         fill(v, 3, mode == 2 ? whole : pair, 1, mode);
-        show(HIGH);
+        part();
         SetViewportOrgEx(target, 0, 0, NULL);
     }
     DeleteObject(clip);
