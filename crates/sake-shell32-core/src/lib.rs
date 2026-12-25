@@ -8,4 +8,5 @@
 extern crate flux_core;
 
 pub mod argv;
+pub mod fileop;
 pub mod mkdir;

@@ -10,7 +10,7 @@
 
 use sake_save::Save;
 use sake::win::args::{DataLength, Haccel, Hinstance};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::FVIRTKEY;
 use sake::end::End;

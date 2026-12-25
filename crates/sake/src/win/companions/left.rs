@@ -127,7 +127,10 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Dinput => Left::Always(WinError::FILE_NOT_FOUND),
         Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
-        Dll::D2d1
+        Dll::Bcrypt
+        | Dll::D2d1
+        | Dll::D3d10
+        | Dll::D3d101
         | Dll::D3d11
         | Dll::D3d12
         | Dll::D3d8

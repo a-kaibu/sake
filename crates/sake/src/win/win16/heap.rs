@@ -1,7 +1,7 @@
 //! 大域ヒープ: 一つの塊が一つ (64 KiB を超えれば続き) のセグメント。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use core::num::NonZeroU32;
 

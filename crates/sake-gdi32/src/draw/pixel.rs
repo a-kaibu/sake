@@ -307,7 +307,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
         return Ok(written.colorref());
     }
     let target = draw_target(ctx, api, dc.0)?;
-    let wanted = target.color(ctx.dll(), api, ColorRef(value.0))?;
+    let wanted = target.color(ctx.dll(), api, ColorRef::new(value.0))?;
     let Some(at) = point(&target, target.dc.shift(api)?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。

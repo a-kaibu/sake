@@ -6,7 +6,7 @@
 //! 子のウィンドウは自分の面を持たず、いちばん上の親の面に描く ([`shared`])。面の画素はこのモジュールの外から見えないので、どの描き方も
 //! [`WindowSurfaces::draw`]・[`WindowSurfaces::cover`]・[`WindowSurfaces::hang_over`] を通り、子の面だけに書いて画面に出ないことは起こらない。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 

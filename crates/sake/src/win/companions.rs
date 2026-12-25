@@ -4,7 +4,7 @@
 //! (docs/measured/psapi.md)。幾つも読み込んだプロセスの集まりは、それぞれの集まりの和だった。
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use crate::end::End;
 use crate::win::api::unsupported;
@@ -29,6 +29,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
         "sechost", "shell32", "ucrtbase", "user32", "win32u", "winmm",
     ]),
     ("avrt", &["sechost"]),
+    ("bcrypt", &["sechost"]),
     ("bcryptprimitives", &[]),
     ("combase", &["rpcrt4", "ucrtbase"]),
     ("comctl32", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
@@ -40,6 +41,8 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("cryptbase", &[]),
     ("cryptsp", &[]),
     ("d2d1", &["msvcrt"]),
+    ("d3d10", &["d3d10core", "d3d11", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
+    ("d3d10_1", &["d3d10_1core", "d3d11", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
     ("d3d11", &["dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
     ("d3d12", &["msvcp_win", "ucrtbase"]),
     ("d3d8", &[
@@ -236,26 +239,28 @@ pub enum Deed {
     ImagingInk,
     /// WIC のビットマップの画素を読んだ。
     ImagingBitmap,
+    /// bcrypt の乱数の提供者を開いたか、既定の乱数を引いた (guest/bcryptrng.golden)。
+    RandomProvider,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 41] = [
+    const ALL: [Deed; 42] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
         Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::ImagingClass, Deed::ImagingGif, Deed::ImagingBlock, Deed::ImagingExtension, Deed::ImagingPhoto, Deed::ImagingInk,
-        Deed::ImagingBitmap, Deed::Unmeasured,
+        Deed::ImagingBitmap, Deed::RandomProvider, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x10000000000})]
+    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x20000000000})]
     const fn bit(self) -> u64 {
         match self {
             Deed::Window => 1,
@@ -299,6 +304,7 @@ impl Deed {
             Deed::ImagingPhoto => 0x40_0000_0000,
             Deed::ImagingInk => 0x80_0000_0000,
             Deed::ImagingBitmap => 0x100_0000_0000,
+            Deed::RandomProvider => 0x200_0000_0000,
         }
     }
 
@@ -328,7 +334,7 @@ impl Deed {
             Deed::ShellMalloc => &["advapi32", "combase", "msvcrt", "rpcrt4", "sechost", "windows.storage"],
             Deed::CommandLine => &["shcore"],
             Deed::UserName => &["sspicli"],
-            Deed::Guid => &["bcryptprimitives"],
+            Deed::Guid | Deed::RandomProvider => &["bcryptprimitives"],
             Deed::Proxy => &["dhcpcsvc", "dhcpcsvc6", "iphlpapi", "nsi", "rpcrt4"],
             Deed::WaveDevices => &[
                 "audioses", "avrt", "bcryptprimitives", "cfgmgr32", "combase", "devobj", "midimap", "mmdevapi", "msacm32", "msacm32.drv",

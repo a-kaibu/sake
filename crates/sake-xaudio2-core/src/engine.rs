@@ -6,7 +6,8 @@
 //! 流れの終わりは次の拍の始めに頼んだ順で行い、他の頼みはすぐ行う (比とフィルタと行列は声の次の番から効く)。他のスレッドの頼みは、
 //! どれも次の拍の始めに頼んだ順で行う。止めたエンジンでは、どれもすぐ行う。
 
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 use std::num::NonZeroU32;
 
 use sake_save::Save;

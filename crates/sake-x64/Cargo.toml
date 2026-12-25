@@ -22,6 +22,7 @@ enabled = true
 check-overflow = "strict"
 
 [dev-dependencies]
+sake-ordered.workspace = true
 proptest.workspace = true
 iced-x86.workspace = true
 sake-harness.workspace = true

@@ -19,7 +19,7 @@ use crate::win::args::{Flags, Hinstance};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::handles::Handle;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::kernel32::folders::{Chars, read_name as read_file_name};

@@ -13,7 +13,7 @@ mod script;
 
 use sake_save::Save;
 use sake::win::args::{AcmHandle, Flags, Param};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::Msacm32;
 use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, Object, Place, SUPPORT_CODEC, load, put};
@@ -237,7 +237,7 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 後: 足して外していない駆動部があれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(crate) fn keeps_drivers(&self) -> bool {
+    pub(crate) const fn keeps_drivers(&self) -> bool {
         !self.added.is_empty()
     }
 

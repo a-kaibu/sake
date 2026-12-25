@@ -4,7 +4,7 @@
 //! 持つプロセスだけが置けるので、作ったか開いたプロセスがそれぞれ参照を一つ持ち、表から外れるときにまとめて放す。
 
 use sake_save::Save;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{BackingId, ProcessId};
 

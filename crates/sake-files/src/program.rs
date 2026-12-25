@@ -122,6 +122,9 @@ impl<S: Store> Files<S> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/loadavg", Told::Load)] {
+            self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
+        }
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
@@ -166,27 +169,27 @@ impl<S: Store> Files<S> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Process(process, Told::Mounts), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Process(process, Told::Arguments), (self.own.identity, TOLD_RIGHTS), system)?;
-        self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Process(process, Told::Status), (self.own.identity, TOLD_RIGHTS), system)
+        self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Told(Told::Status(process)), (self.own.identity, TOLD_RIGHTS), system)
     }
 
-    /// 記述子 `fd` が、内容を OS の層が作るもの (`/proc/<番号>/cmdline`・`stat`) を読める向きで指すなら、その中身と今の位置。
+    /// 記述子 `fd` が、内容を OS の層が作るもの (`/proc/<番号>/cmdline`・`/proc/meminfo` など) を読める向きで指すなら、その中身と今の位置。
     ///
     /// # 契約
     /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
     #[must_use]
-    pub fn process_read(&self, fd: i32) -> Option<(Process, Told, u64)> {
+    pub fn told_read(&self, fd: i32) -> Option<(Told, u64)> {
         let description = self.table.description(fd).ok()?;
         let Target::Node(id) = description.target else { return None };
-        let Body::Process(process, told) = self.tree.node(id).ok()?.body else { return None };
+        let Body::Told(told) = self.tree.node(id).ok()?.body else { return None };
         let offset = u64::try_from(description.offset).ok()?;
-        description.opened.access.reads().then_some((process, told, offset))
+        description.opened.access.reads().then_some((told, offset))
     }
 
-    /// [`Files::process_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
+    /// [`Files::told_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
     ///
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
@@ -195,7 +198,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 引数はどの値でも (開いていなければ断る)
-    pub fn process_passed(&mut self, fd: i32, count: u64) -> Answer<()> {
+    pub fn told_passed(&mut self, fd: i32, count: u64) -> Answer<()> {
         let description = self.table.description_mut(fd)?;
         description.offset = i64::try_from(count).ok().and_then(|count| description.offset.checked_add(count)).ok_or(Refusal::Invalid)?;
         Ok(())
@@ -246,7 +249,7 @@ impl<S: Store> Files<S> {
         let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         match self.tree.node(node)?.body {
             Body::File => {}
-            Body::Directory(_) | Body::Device(_) | Body::Process(..) => return Err(Refusal::Denied.into()),
+            Body::Directory(_) | Body::Device(_) | Body::Told(..) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
         self.tree.permit(node, self.own.identity, SEARCH)?;

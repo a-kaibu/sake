@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod user_values {
-    use std::collections::BTreeSet;
+    use sake_ordered::BTreeSet;
 
     use kome::Instant;
     use proptest::prelude::*;
