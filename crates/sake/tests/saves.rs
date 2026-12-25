@@ -11,10 +11,10 @@ mod saves {
     use kome::Duration;
     use sake::end::End;
     use sake::host::{Clock, Output, Sound, StorageError};
-    use sake::run::{CodePage, MachineFont, Options, Outcome, Pause, Program, Reference, Slice, Speakers, Wait};
-    use sake::session::{Advanced, Flow, Started, Unopened, Unsaved};
+    use sake::run::{CodePage, ExeName, MachineFont, Options, Outcome, Pause, Program, Reference, Slice, Speakers, Wait};
+    use sake::session::{Advanced, Ended, Flow, Started, Unopened, Unsaved};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{DSOUND, DSOUND_EXIT, DSOUND_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+    use sake_testkit::{Guest, DSOUND, DSOUND_EXIT, DSOUND_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
     use sake_windows::Session;
 
     use super::machine_fonts::with_machine_fonts;
@@ -42,12 +42,13 @@ mod saves {
         outputs: Vec<Output>,
     }
 
-    /// `program` を `steps` 命令ごとに保存し、記憶域だけを写した新しいホストで続ける。`steps` が `None` なら保存しない。保存した数も返す。
-    fn moving(program: Program<'_>, first: FakeHost, behavior: Behavior, steps: Option<u64>) -> (Seen, usize) {
-        let (mut stdout, mut stderr, mut outputs, mut saves) = (Vec::new(), Vec::new(), Vec::new(), 0usize);
+    /// `program` を `steps` 命令ごとと、どのスレッドも待っている所で保存し、記憶域だけを写した新しいホストで続ける。`steps` が `None` なら保存しない。保存した
+    /// 数と、そのうち転送の途中だった数も返す。
+    fn moving(program: Program<'_>, first: FakeHost, behavior: Behavior, steps: Option<u64>) -> (Seen, (usize, usize)) {
+        let (mut stdout, mut stderr, mut outputs, mut saves, mut wait) = (Vec::new(), Vec::new(), Vec::new(), (0usize, 0usize), Wait::Return);
         let mut session = start(program, first);
         loop {
-            match session.advance(Slice { steps: steps.unwrap_or(u64::MAX), wait: Wait::Sleep }) {
+            match session.advance(Slice { steps: steps.unwrap_or(u64::MAX), wait }) {
                 Advanced::Ended(ended) => {
                     outputs.extend(ended.outputs);
                     stdout.extend_from_slice(ended.host.stdout());
@@ -59,13 +60,18 @@ mod saves {
                 Advanced::Paused(mut paused, pause) => {
                     outputs.extend(std::iter::from_fn(|| paused.output()));
                     session = paused;
-                    if pause == Pause::Budget {
+                    // 待っている所で保存した後は、待つ出来事まで進める。
+                    wait = if matches!(pause, Pause::Idle { .. }) { Wait::Sleep } else { Wait::Return };
+                    if steps.is_some() && pause != Pause::Backlog {
+                        if session.status().requests > 0 {
+                            saves.1 = saves.1.saturating_add(1);
+                        }
                         let saved = session.save().unwrap();
                         stdout.extend_from_slice(session.host().stdout());
                         stderr.extend_from_slice(session.host().stderr());
                         session = open(session.host().moved(behavior), &saved).unwrap();
                         while session.output().is_some() {}
-                        saves = saves.saturating_add(1);
+                        saves.0 = saves.0.saturating_add(1);
                     }
                 }
             }
@@ -78,17 +84,23 @@ mod saves {
         host
     }
 
-    /// 終わり方、出力、命令の数、時刻が、保存しない実行と同じ。転送の終わりに時間のかかるホストでは、転送の途中でも保存する。
+    /// 転送に時間のかかるホスト。
+    fn distant() -> Behavior {
+        Behavior { latency: Duration::from_nanos(1_000_000), ..Behavior::default() }
+    }
+
+    /// 終わり方、出力、命令の数、時刻が、保存しない実行と同じ。転送に時間のかかるホストでは、転送の途中でも保存する。
     #[test]
     fn a_program_goes_on_in_another_host() {
         let slow = Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() };
-        for behavior in [Behavior::default(), slow] {
+        for behavior in [Behavior::default(), slow, distant()] {
             let (whole, _) = moving(Program::exe(HEADLESS), headless(behavior), behavior, None);
             assert_eq!(whole.outcome.end, End::Exited { code: HEADLESS_EXIT, exception: None });
             assert_eq!(whole.stdout, String::from_utf8_lossy(HEADLESS_GOLDEN));
             for steps in [7_919, 50_021] {
                 let (moved, saves) = moving(Program::exe(HEADLESS), headless(behavior), behavior, Some(steps));
-                assert!(saves >= 10, "{saves} 回");
+                assert!(saves.0 >= 10, "{saves:?} 回");
+                assert_eq!(saves.1 > 0, behavior == distant(), "{saves:?} 回");
                 assert_eq!(moved, whole, "{steps} 命令ごと");
             }
         }
@@ -102,7 +114,7 @@ mod saves {
         assert_eq!(whole.stdout, String::from_utf8_lossy(GUI_GOLDEN));
         let steps = whole.outcome.steps / 200;
         let (moved, saves) = moving(Program::exe(GUI), FakeHost::new(Behavior::default()), Behavior::default(), Some(steps));
-        assert!(saves > 100, "{saves} 回");
+        assert!(saves.0 > 100, "{saves:?} 回");
         for (index, (moved, whole)) in moved.outputs.iter().zip(&whole.outputs).enumerate() {
             assert!(moved == whole, "{index} 番目の出力");
         }
@@ -198,5 +210,111 @@ mod saves {
         let now = session.host_mut().now();
         let saved = session.save().unwrap();
         assert_eq!(open(headless(behavior), &saved).unwrap().host_mut().now(), now);
+    }
+
+    /// 見本にするゲスト。DLL の状態の種類ごとに一つ以上選ぶ。どれも機械のフォントを添えず、`EXIT` で終わり、途中までに書いたファイルが無くても続けられる。
+    const GUESTS: [&str; 30] = [
+        "headless", "gui", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
+        "d3d9query", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi",
+    ];
+
+    /// `GUESTS` のどれもが終わるときの終了コード。
+    const EXIT: u32 = 42;
+
+    /// 前のビルドの保存と、その続きの標準出力。
+    struct Sample {
+        name: &'static str,
+        saved: &'static [u8],
+        rest: &'static [u8],
+    }
+
+    /// `data/saves/<組>/` の見本。
+    macro_rules! samples {
+        ($($set:literal: $($name:literal)*;)*) => {
+            &[$($(Sample {
+                name: $name,
+                saved: include_bytes!(concat!("data/saves/", $set, "/", $name, ".save")),
+                rest: include_bytes!(concat!("data/saves/", $set, "/", $name, ".out")),
+            },)*)*]
+        };
+    }
+
+    /// これまでのビルドの見本。足すだけで、書き直さず、消さない (docs/save.md の「前の版の見本」)。
+    const SAMPLES: &[Sample] = samples! {
+        "1": "headless" "gui" "dialog" "menu" "richedit" "clipboard" "audio" "dsound8" "wasapirender" "acmstream" "dinput8" "critsec" "fiber" "tptimer" "childproc" "pipe" "cxx" "gdibits" "gdippath" "ddflip" "d3d7light"
+            "d3d9query" "d3d11state" "d3d12dev" "d2dgeom" "dwtypo" "wicstream" "olestream" "webhost" "wmi";
+    };
+
+    /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
+    fn stocked(guest: &Guest) -> FakeHost {
+        let mut host = headless(distant());
+        host.add_file(guest.file, guest.exe);
+        host
+    }
+
+    fn guest(name: &str) -> &'static Guest {
+        sake_testkit::GUESTS.iter().find(|guest| guest.name == name).unwrap()
+    }
+
+    fn launched(guest: &'static Guest) -> Run {
+        start(Program::exe(guest.exe).named(ExeName::new(guest.file).unwrap()), stocked(guest))
+    }
+
+    /// 終わるまで進めた結果。
+    fn finished(mut session: Run) -> Ended<FakeHost> {
+        loop {
+            while session.output().is_some() {}
+            match session.advance(Slice { steps: u64::MAX, wait: Wait::Sleep }) {
+                Advanced::Paused(paused, _) => session = paused,
+                Advanced::Ended(ended) => return ended,
+            }
+        }
+    }
+
+    /// 保存 `saved` を空に近い記憶域で開くと、標準出力の続き `rest` を書いて終わる。
+    fn goes_on(name: &str, saved: &[u8], rest: &[u8]) -> Result<(), String> {
+        let session = open(stocked(guest(name)), saved).map_err(|error| format!("{name}: 開けない: {error:?}"))?;
+        let ended = finished(session);
+        if ended.outcome.end != (End::Exited { code: EXIT, exception: None }) {
+            return Err(format!("{name}: 終わり方 {:?}", ended.outcome.end));
+        }
+        if ended.host.stdout() != rest {
+            return Err(format!("{name}: 続きの出力が違う:\n{}", String::from_utf8_lossy(ended.host.stdout())));
+        }
+        Ok(())
+    }
+
+    /// 前のビルドの保存は、どれもこのビルドで開けて、Windows 実機と同じ続きになる。
+    #[test]
+    fn saves_of_earlier_builds_go_on_in_this_build() {
+        let failed: Vec<String> = SAMPLES.iter().filter_map(|sample| goes_on(sample.name, sample.saved, sample.rest).err()).collect();
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
+    }
+
+    /// このビルドの保存を見本と同じ所で作ると、続きを開ける。作った保存と続きの出力は、新しい見本の組にできるように
+    /// `CARGO_TARGET_TMPDIR` の saves に置く。
+    #[test]
+    fn this_build_makes_samples() {
+        let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("saves");
+        std::fs::create_dir_all(&out).unwrap();
+        for name in GUESTS {
+            let guest = guest(name);
+            let half = finished(launched(guest)).outcome.steps / 2;
+            let mut session = launched(guest);
+            // 転送をするゲストは転送の途中で、他は命令の半分の所で保存する。
+            let transfers = name == "headless";
+            while if transfers { session.status().requests == 0 } else { session.status().steps < half } {
+                let slice = if transfers { Slice { steps: 100, wait: Wait::Return } } else { Slice { steps: half.saturating_sub(session.status().steps), wait: Wait::Sleep } };
+                let Advanced::Paused(paused, _) = session.advance(slice) else { panic!("{name}: 保存する前に終わった") };
+                session = paused;
+                while session.output().is_some() {}
+            }
+            let saved = session.save().unwrap();
+            let rest = guest.golden.unwrap().strip_prefix(session.host().stdout()).unwrap_or_else(|| panic!("{name}: 保存するまでの出力が違う"));
+            assert!(!rest.is_empty(), "{name}: 続きの出力が無い");
+            assert_eq!(goes_on(name, &saved, rest), Ok(()));
+            std::fs::write(out.join(format!("{name}.save")), &saved).unwrap();
+            std::fs::write(out.join(format!("{name}.out")), rest).unwrap();
+        }
     }
 }

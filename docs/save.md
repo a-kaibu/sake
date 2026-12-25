@@ -77,3 +77,15 @@ Node のホストでは、`node/run.mjs` の `--save <ファイル> <命令の�
 
 ゲストの試験 (`tests/common/scenario.rs`) は、実行の途中で保存と読み込みを繰り返しながら Windows 実機の出力と比べる。保存に書き落とした状態があれば、そこで
 結果が変わる。
+
+## 前の版の見本
+
+`crates/sake/tests/data/saves/<組>/` に、前のビルドの保存 (`.save`) と、その続きの標準出力 (`.out`) がある。`crates/sake/tests/saves.rs` は、その全てを今のビルドで
+開き、Windows 実機と同じ続きになるかを確かめる。開けなくなったら、見本ではなく型を直す。番号を振り直していないか、やめた欄を `retired` に移したか、足した欄に
+`absent` があるかを見る。
+
+見本は足すだけで、書き直さず、消さない。状態の形を変えたときと、状態のある DLL を足したときは、新しい組を足す。
+
+1. 足した状態を使うゲストを、`saves.rs` の `GUESTS` に入れる。
+2. `cargo test -p sake --test saves this_build_makes_samples` で、今のビルドの保存を `target/tmp/saves/` に作る。
+3. それを次の番号の組に置き、`SAMPLES` に一行足す。

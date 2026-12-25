@@ -1,0 +1,22 @@
+ proc=0x00000001 icon=0x00000000 cursor=0x00000000 background=0x00000006 menu=0x00000000 riched32=0x00000000 riched20=0x00000000 instance=0x00000001 small_icon=0x00000000 name=0x00000001
+class.RICHEDIT50W found=0x00000000 error=0x00000583
+edit left=0x00000071 top=0x0000000e right=0x000001fd bottom=0x000000d3 client.right=0x0000018c client.bottom=0x000000c5
+hide.edit=0x00000018 error=0x000004d2 messages=0x00000000
+create=0x00000001 error=0x00000005 messages=0x00000001 0x00000210
+rich.style=0x50810844 exstyle=0x00000200 id=0x00000067 visible=0x00000000
+rich.class=RICHEDIT
+rich left=0x00000071 top=0x0000000e right=0x000001fe bottom=0x000000d4 client.right=0x00000187 client.bottom=0x000000c0
+rich.font=0x00000000 length=0x00000000 limit=0x00007fff
+order=0x00000001 error=0x000004d2 messages=0x00000000
+order.next_is_ok=0x00000001
+destroy.edit=0x00000001 error=0x000004d2 messages=0x00000000
+dialog.font=0x00000001 error=0x000004d2 messages=0x00000001 0x00000031
+setfont=0x00000001 error=0x00000006 messages=0x00000000
+rich.font_is_dialog=0x00000000 font=0x00000000
+exlimit=0x00000000 error=0x000004d2 messages=0x00000000
+rich.limit=0x00400000
+rich.after left=0x00000071 top=0x0000000e right=0x000001fe bottom=0x000000d4 client.right=0x00000187 client.bottom=0x000000c0
+hide.rich=0x00000018 error=0x000004d2 messages=0x00000000
+rich.visible=0x00000000
+result=0x00000005
+richedit: end
