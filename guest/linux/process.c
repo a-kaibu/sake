@@ -315,6 +315,66 @@ static void virtual_fork(void) {
 }
 #endif
 
+// 長さ `len` を、返るまで何度も読み、読めた合計と中身の和を書く。
+static void drain(int fd) {
+    static u8 room[3000];
+    word total = 0, sum = 0;
+    sword got;
+    while ((got = call3(SYS_read, (word)fd, (word)room, sizeof room)) > 0) {
+        for (sword i = 0; i < got; i++) sum += room[i];
+        total += (word)got;
+    }
+    number("total", (sword)total);
+    number("sum", (sword)sum);
+    number("end", got);
+}
+
+static u8 large[200000];
+
+// 一杯になるパイプと空のパイプを、別のプロセスが進むまで待つ。
+static void piped(void) {
+    for (word i = 0; i < sizeof large; i++) large[i] = (u8)(i % 251);
+    int out[2] = {-1, -1}, back[2] = {-1, -1};
+    call3(CALL_PIPE, (word)out, 0, 0);
+    call3(CALL_PIPE, (word)back, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        call3(CALL_CLOSE, (word)out[1], 0, 0);
+        call3(CALL_CLOSE, (word)back[0], 0, 0);
+        drain(out[0]);
+        call3(SYS_write, (word)back[1], (word)"done", 4);
+        leave(0);
+    }
+    call3(CALL_CLOSE, (word)out[0], 0, 0);
+    call3(CALL_CLOSE, (word)back[1], 0, 0);
+    number("wrote", call3(SYS_write, (word)out[1], (word)large, sizeof large));
+    call3(CALL_CLOSE, (word)out[1], 0, 0);
+    char answer[4] = {0};
+    number("answer", call3(SYS_read, (word)back[0], (word)answer, sizeof answer));
+    put(answer, sizeof answer);
+    text("\n");
+    number("closed", call3(SYS_read, (word)back[0], (word)answer, sizeof answer));
+    reap(pid);
+}
+
+// 読む側が無くなるまで書く子は SIGPIPE で終わる。
+static void broken(void) {
+    int ends[2] = {-1, -1};
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        call3(CALL_CLOSE, (word)ends[0], 0, 0);
+        for (;;) call3(SYS_write, (word)ends[1], (word)large, 1000);
+    }
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    u8 room[100];
+    number("first", call3(SYS_read, (word)ends[0], (word)room, sizeof room));
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    int status = 0;
+    wait_for(pid, &status, 0);
+    number("signal", status & 0x7F);
+}
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -332,6 +392,8 @@ int start(word *stack) {
     else if (same(scene, "executed")) text("executed\n");
     else if (same(scene, "borrowed")) borrowed(words + count + 1);
     else if (same(scene, "held")) held();
+    else if (same(scene, "piped")) piped();
+    else if (same(scene, "broken")) broken();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

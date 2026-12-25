@@ -15,7 +15,7 @@ use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Failure, ProcessMemory};
+use crate::mman::{Failure, ProcessMemory, Waits};
 use crate::signals::Signals;
 use crate::thread::Thread;
 
@@ -185,6 +185,8 @@ pub enum Outcome {
     Spawn(Spawn),
     /// 子の終わりを受け取る。
     Await(Await),
+    /// 他のプロセスが進んでから、同じ呼び出しを続ける。
+    Block(Waits),
 }
 
 /// 作るプロセスのメモリと、作る間の親。
@@ -360,6 +362,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub thread: &'a mut Thread,
     /// シグナルの設定。
     pub signals: &'a mut Signals,
+    /// 待っていた呼び出しを続けるときの、写し終えた長さ。始めての呼び出しは 0。
+    pub done: u64,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -507,6 +511,7 @@ pub(crate) fn settle(number: u32, result: Result<Outcome, Failure>) -> Result<Ou
         Err(Failure::Unsupported(case)) => Err(End::Unsupported(Unsupported::Use { call: number, case })),
         Err(Failure::End(end)) => Err(end),
         Err(Failure::Killed(signal)) => Ok(Outcome::Killed(signal)),
+        Err(Failure::Waits(waits)) => Ok(Outcome::Block(waits)),
     }
 }
 
