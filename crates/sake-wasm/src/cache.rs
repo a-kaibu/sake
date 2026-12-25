@@ -3,7 +3,7 @@
 //!
 //! 置き場は module を実行器へ返さない: 外した module を返り値で渡し、統括がつなぎを外してから実行器へ返す。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
 use sake_guestmem::PageOf;

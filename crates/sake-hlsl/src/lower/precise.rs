@@ -1,6 +1,6 @@
 //! `precise` の付いた値に流れ込む変数と関数を探す。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_shader::preprocess::Place;
 use crate::kinds::Type;

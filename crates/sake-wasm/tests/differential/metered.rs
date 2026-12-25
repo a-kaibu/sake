@@ -55,7 +55,7 @@ fn compare(seed: u64, count: usize, rewrite: bool, rounds: usize) -> Result<Vec<
 
 #[test]
 fn a_metered_run_matches_the_unmetered_run_and_reports_every_step() {
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = sake_ordered::BTreeSet::new();
     for seed in 0..120u64 {
         let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
         seen.extend(compare(seed, count, seed % 3 == 0, 4).unwrap());
@@ -86,7 +86,7 @@ fn stats_are_named_once_each() {
     use sake_meter::jit::{Fallbacks, Stats};
     let stats = Stats { compiled: 1, interpreted: 2, translated: 3, invalidated: 4, flushes: 5, optimized: 6, optimized_steps: 7, calls: 8, links: 14, deduped: 9, fallbacks: Fallbacks { cold: 10, unplaced: 11, inside: 12, short: 13 } };
     let named = stats.named();
-    let names: std::collections::BTreeSet<&str> = named.iter().map(|(name, _)| *name).collect();
+    let names: sake_ordered::BTreeSet<&str> = named.iter().map(|(name, _)| *name).collect();
     assert_eq!(names.len(), named.len());
     let mut values: Vec<u64> = named.iter().map(|(_, value)| *value).collect();
     values.sort_unstable();

@@ -2,7 +2,7 @@
 
 use crate::numbers::small;
 use crate::lower::scan::{exits, forks, heavy, holds, pure, reads, returns};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_shader::preprocess::Place;
 use crate::tree::{Binary, Expr, Node, Statement};
