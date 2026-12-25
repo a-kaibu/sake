@@ -194,8 +194,9 @@ pub use self::border::Border;
 /// 長方形 (left, top, right, bottom)。
 pub type Rect = crate::win::geom::Rect<i32>;
 
-/// 一つのウィンドウ。面の画素を持つので複製しない (Clone を実装しない。読むときは借りる)。
+/// 一つのウィンドウ。表 ([`User::windows`]) に一つだけある (Clone を実装しない。読むときは借りる)。
 #[derive(Debug, PartialEq, Eq, Save)]
+#[save(retired(13, 17, 18))]
 pub struct Window {
     /// クラスのアトム。
     #[save(1)]
@@ -356,6 +357,7 @@ pub struct Local {
 
 /// user32 の状態。
 #[derive(Debug, Save)]
+#[save(retired(19, 35))]
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
     #[save(1)]
