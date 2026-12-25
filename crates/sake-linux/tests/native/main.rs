@@ -99,6 +99,11 @@ fn handlers_run_like_linux() {
 }
 
 #[test]
+fn usage_is_counted_like_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["counted"], &[]).unwrap();
+}
+
+#[test]
 fn devices_match_linux() {
     // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。
     if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {

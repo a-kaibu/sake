@@ -311,6 +311,51 @@ static void forgotten(void) {
     line("handled", (word)children);
 }
 
+// struct rusage は 18 語 (利用者の時間の秒とマイクロ秒、システム、最大のメモリ …)。
+static sword usage[18];
+static sword times[4];
+
+// 4 MiB の全てのページに書く。Linux の最大のメモリは CPU ごとにまとめて数えるので、小さい量は 0 になる。
+static volatile char bulk[4 << 20];
+
+static void work(void) {
+    for (int at = 0; at < (int)sizeof bulk; at += 4096) bulk[at] = 1;
+    for (volatile int i = 0; i < 100000; i++) {
+    }
+}
+
+// Linux は短い実行の時間を利用者とシステムのどちらに数えるかを決めないので、和を比べる。
+static void counted(void) {
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        work();
+        leave(4);
+    }
+    int status = -1;
+    line("waited", call4(114, (word)pid, (word)&status, 0, (word)usage) == pid);
+    line("how", (word)status);
+    line("time", (usage[0] + usage[2]) * 1000000 + usage[1] + usage[3] > 0);
+    line("memory", usage[4] >= 2048);
+    line("zeros", usage[5] + usage[6] + usage[7] + usage[10] + usage[11] + usage[12] + usage[13] + usage[15]);
+    line("self", (word)call3(77, 0, (word)usage, 0));
+    work();
+    line("self again", (word)call3(77, 0, (word)usage, 0));
+    line("self memory", usage[4] >= 2048);
+    line("children", (word)call3(77, (word)-1, (word)usage, 0));
+    line("children time", (usage[0] + usage[2]) * 1000000 + usage[1] + usage[3] > 0);
+    line("bad who", (word)call3(77, 5, (word)usage, 0));
+    line("bad address", (word)call3(77, 0, 16, 0));
+    line("times", call3(43, (word)times, 0, 0) != -1);
+    line("times children", times[2] >= 0);
+    line("times system", times[1] >= 0);
+    line("times address", (word)call3(43, 16, 0, 0));
+    // 書けない番地への使った量は EFAULT (子は受け取ったことになる)。
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) leave(0);
+    line("unwritable", (word)call4(114, (word)pid, 0, 0, 16));
+    line("gone", (word)call3(CALL_WAITPID, (word)pid, 0, 0));
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -327,6 +372,7 @@ int start(word *stack) {
     else if (same(scene, "interrupted")) interrupted();
     else if (same(scene, "held")) held();
     else if (same(scene, "forgotten")) forgotten();
+    else if (same(scene, "counted")) counted();
     else return 2;
     return 0;
 }

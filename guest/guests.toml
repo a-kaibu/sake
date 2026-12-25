@@ -561,6 +561,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipcodec"
+about = "GdipGetImageDecoders と GdipGetImageEncoders の答えの並びと、数やバイト数が違う呼び出しの状態を測るゲスト (`guest/gdipcodec.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true
@@ -4553,6 +4560,13 @@ safeseh = false
 name = "d3d9chain"
 about = "Direct3D 9 のスワップチェーンと深度の面の答えと、参照の数のゲスト (`guest/d3d9chain.c`)。"
 golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9format"
+about = "Direct3D 9 の 16 ビットと DXT のテクスチャの大きさ・並び・色の広げ方と復号・更新のゲスト (`guest/d3d9format.c`)。 16 ビットの全ての値を描いて読み返すので一度の実行が重く (約 3900 万命令、性質試験の上限は 1000 万)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
 safeseh = false
 
 [[guest]]
