@@ -7,14 +7,20 @@ mod proofs;
 pub mod straight;
 pub mod surface;
 
-/// E_INVALIDARG。
-pub const E_INVALIDARG: u32 = 0x8007_0057;
-/// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
-pub const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
-
-/// 測っていないので答えを決めない組の、測っていないもの。
+/// 答えを作れない理由。HRESULT と止まり方への訳は `sake-dxgi` が一か所でする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
+pub enum Refused {
+    /// 引数が誤り (E_INVALIDARG)。
+    Argument,
+    /// 画素の形式と透けの扱いの組が使えない (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)。
+    PixelFormat,
+    /// 測っていないので答えを決めない。
+    Unmeasured(Unmeasured),
+}
+
+/// 測っていないもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unmeasured {
     /// 面の結び付けと作り。
     Surface,
     /// 画素の形式と透けの扱い。

@@ -1,6 +1,6 @@
 //! DXGI の面から作るビットマップの、形式と選択肢の答え (guest/d2dsurface.golden)。
 
-use super::{E_INVALIDARG, Refusal, UNSUPPORTED_FORMAT};
+use super::{Refused, Unmeasured};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_vector::form::Format;
 
@@ -37,17 +37,17 @@ pub struct Asked {
 /// 形式 `format`・結び付け `bind` の面から、記述 `asked` (NULL なら `None`) のビットマップを作る答え。
 ///
 /// # 契約
-/// - 拒む: 測っていない結び付け・形式・透けの扱い・選択肢は `Err`
+/// - 拒む: 測っていない結び付け・形式・透けの扱い・選択肢は [`Refused::Unmeasured`]
 /// - 後: 記述が無ければ、透けを掛けた値で、選択肢は面の結び付けで決まる。CPU で読む選択肢と、面の結び付けに合わない選択肢は E_INVALIDARG、その後で調べる形式に合わない透けの扱いは WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。作れれば面の形式と透けの扱いと選択肢 @kani(d2d_surface_bitmaps) @test(sake-d2d1-core surface::tests) @test(sake::guests d2dsurface::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub fn judge(format: u32, bind: u32, asked: Option<Asked>) -> Result<Result<(Format, u32), u32>, Refusal> {
+pub fn judge(format: u32, bind: u32, asked: Option<Asked>) -> Result<(Format, u32), Refused> {
     if !matches!(bind, BIND_SHADER | BIND_TARGET) && bind != BIND_SHADER | BIND_TARGET {
-        return Err(Refusal::Surface);
+        return Err(Refused::Unmeasured(Unmeasured::Surface));
     }
     let (opaque, coverage) = (OPAQUE.contains(&format), format == COVERAGE);
     if !(opaque || coverage || EITHER.contains(&format)) {
-        return Err(Refusal::Format);
+        return Err(Refused::Unmeasured(Unmeasured::Format));
     }
     let (draws, targets) = (bind & BIND_SHADER != 0, bind & BIND_TARGET != 0);
     let (alpha, options) = match asked {
@@ -58,23 +58,23 @@ pub fn judge(format: u32, bind: u32, asked: Option<Asked>) -> Result<Result<(For
         }),
         Some(Asked { format: named, alpha, options }) => {
             if (named != 0 && named != format) || !matches!(alpha, PREMULTIPLIED | IGNORE) {
-                return Err(Refusal::Format);
+                return Err(Refused::Unmeasured(Unmeasured::Format));
             }
             if options > CPU_READ {
-                return Err(Refusal::Options);
+                return Err(Refused::Unmeasured(Unmeasured::Options));
             }
             (alpha, options)
         }
     };
     if options == CPU_READ || (options & TARGET != 0 && !targets) || (options & CANNOT_DRAW == 0 && !draws) {
-        return Ok(Err(E_INVALIDARG));
+        return Err(Refused::Argument);
     }
     let fits = if opaque {
         alpha == IGNORE && options & TARGET == 0
     } else {
         !coverage || alpha == PREMULTIPLIED
     };
-    Ok(if fits { Ok((Format { code: format, alpha }, options)) } else { Err(UNSUPPORTED_FORMAT) })
+    if fits { Ok((Format { code: format, alpha }, options)) } else { Err(Refused::PixelFormat) }
 }
 
 #[cfg(test)]

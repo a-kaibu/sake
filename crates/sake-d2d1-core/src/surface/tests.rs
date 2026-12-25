@@ -1,7 +1,7 @@
 //! 面のビットマップの判定の、測った組と性質の試験。
 
 use super::{Asked, CANNOT_DRAW, CPU_READ, PREMULTIPLIED, TARGET, judge};
-use crate::{E_INVALIDARG, UNSUPPORTED_FORMAT};
+use crate::Refused;
 use proptest::prelude::*;
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_vector::form::{BGRA, Format};
@@ -19,24 +19,26 @@ fn any_asked() -> impl Strategy<Value = Option<Asked>> {
 #[test]
 fn a_surface_without_a_description_follows_its_bind_flags() {
     let bgra = Format { code: BGRA, alpha: PREMULTIPLIED };
-    assert_eq!(judge(BGRA, BIND_SHADER | BIND_TARGET, None), Ok(Ok((bgra, TARGET))));
-    assert_eq!(judge(BGRA, BIND_TARGET, None), Ok(Ok((bgra, TARGET | CANNOT_DRAW))));
-    assert_eq!(judge(BGRA, BIND_SHADER, None), Ok(Ok((bgra, 0))));
-    assert_eq!(judge(88, BIND_SHADER, None), Ok(Err(UNSUPPORTED_FORMAT)));
+    assert_eq!(judge(BGRA, BIND_SHADER | BIND_TARGET, None), Ok((bgra, TARGET)));
+    assert_eq!(judge(BGRA, BIND_TARGET, None), Ok((bgra, TARGET | CANNOT_DRAW)));
+    assert_eq!(judge(BGRA, BIND_SHADER, None), Ok((bgra, 0)));
+    assert_eq!(judge(88, BIND_SHADER, None), Err(Refused::PixelFormat));
 }
 
 /// CPU で読むだけのビットマップは、結び付けが揃っていても面からは作れない。
 #[test]
 fn a_surface_bitmap_is_never_read_back_only() {
     let asked = Some(Asked { format: 0, alpha: PREMULTIPLIED, options: CPU_READ });
-    assert_eq!(judge(BGRA, BIND_SHADER | BIND_TARGET, asked), Ok(Err(E_INVALIDARG)));
+    assert_eq!(judge(BGRA, BIND_SHADER | BIND_TARGET, asked), Err(Refused::Argument));
 }
 
 proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
     /// 作れたビットマップは面の形式で、描く先と描ける印は面の結び付けに合う。
     #[test]
     fn a_made_bitmap_fits_its_surface(format in prop::sample::select(FORMATS.to_vec()), bind in prop::sample::select(BINDS.to_vec()), asked in any_asked()) {
-        if let Ok(Ok((made, options))) = judge(format, bind, asked) {
+        if let Ok((made, options)) = judge(format, bind, asked) {
             prop_assert_eq!(made.code, format);
             prop_assert!(options & TARGET == 0 || bind & BIND_TARGET != 0);
             prop_assert!(options & CANNOT_DRAW != 0 || bind & BIND_SHADER != 0);
@@ -56,14 +58,14 @@ proptest! {
     #[test]
     fn more_bind_flags_refuse_nothing_more(format in prop::sample::select(FORMATS.to_vec()), bind in prop::sample::select(BINDS.to_vec()), alpha in prop::sample::select(vec![1_u32, 3]), options in 0_u32..5) {
         let asked = Some(Asked { format: 0, alpha, options });
-        if let Ok(Ok(made)) = judge(format, bind, asked) {
-            prop_assert_eq!(judge(format, BIND_SHADER | BIND_TARGET, asked), Ok(Ok(made)));
+        if let Ok(made) = judge(format, bind, asked) {
+            prop_assert_eq!(judge(format, BIND_SHADER | BIND_TARGET, asked), Ok(made));
         }
     }
 
     /// 結び付けに合わない選択肢は、形式によらず E_INVALIDARG。
     #[test]
     fn a_target_needs_the_render_target_flag(format in prop::sample::select(FORMATS.to_vec()), alpha in prop::sample::select(vec![1_u32, 3]), options in prop::sample::select(vec![TARGET, TARGET | CANNOT_DRAW])) {
-        prop_assert_eq!(judge(format, BIND_SHADER, Some(Asked { format: 0, alpha, options })), Ok(Err(E_INVALIDARG)));
+        prop_assert_eq!(judge(format, BIND_SHADER, Some(Asked { format: 0, alpha, options })), Err(Refused::Argument));
     }
 }

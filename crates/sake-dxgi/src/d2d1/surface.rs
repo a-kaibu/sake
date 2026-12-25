@@ -7,7 +7,7 @@ use sake_save::Save;
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::device::device;
-use super::factory::{DPI, reals, refuse};
+use super::factory::{DPI, reals, refused};
 use super::form::{BGRA, Format, LARGEST};
 use super::image::{Area, Image};
 use super::queue::Queue;
@@ -77,9 +77,9 @@ pub(super) fn create_from_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, p
         }
         (Some(Asked { format, alpha, options }), reals([across, down]))
     };
-    let (format, options) = match judge(found.format, found.bind, asked).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let (format, options) = match judge(found.format, found.bind, asked) {
         Ok(made) => made,
-        Err(failure) => return refuse(ctx, API, out, failure),
+        Err(why) => return refused(ctx, API, out, why),
     };
     for _ in 0..SURFACE_REFS {
         needs::keep_reference(ctx, found.id)?;

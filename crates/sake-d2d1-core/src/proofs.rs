@@ -13,7 +13,7 @@ fn d2d_straight_targets() {
     let (format, bind): (u32, u32) = (kani::any(), kani::any());
     let valid: bool = kani::any();
     let dots = valid.then_some([Real::from_int(96); 2]);
-    if let Ok(Ok((made, _))) = straight(wanted, dots, format, bind) {
+    if let Ok((made, _)) = straight(wanted, dots, format, bind) {
         assert!(valid && made.code == format && matches!(made.alpha, 1 | 3) && bind != BIND_SHADER);
         assert!(matches!(format, 28 | 87) && matches!(wanted.kind, 0 | 2) && wanted.usage < 2);
     }
@@ -25,7 +25,7 @@ fn d2d_straight_targets() {
 fn d2d_surface_bitmaps() {
     let (format, bind): (u32, u32) = (kani::any(), kani::any());
     let asked: Option<Asked> = kani::any();
-    if let Ok(Ok((made, options))) = judge(format, bind, asked) {
+    if let Ok((made, options)) = judge(format, bind, asked) {
         assert!(made.code == format && options < 4);
         assert!(options & 1 == 0 || bind & BIND_TARGET != 0);
         assert!(options & 2 != 0 || bind & BIND_SHADER != 0);

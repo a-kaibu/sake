@@ -1,7 +1,7 @@
 //! 面へ直に描く描画先の判定の、測った組と性質の試験。
 
 use super::{BGRX, Described, judge};
-use crate::{E_INVALIDARG, UNSUPPORTED_FORMAT};
+use crate::Refused;
 use proptest::prelude::*;
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_vector::form::{BGRA, Format, IGNORED, PREMULTIPLIED, RGBA};
@@ -27,21 +27,23 @@ fn surface() -> impl Strategy<Value = (u32, u32)> {
 fn the_first_wrong_property_decides_the_answer() {
     let plain = Described { kind: 0, code: 0, alpha: PREMULTIPLIED, usage: 0, level: 0 };
     let answer = |wanted, dots| judge(wanted, dots, BGRA, DRAWABLE);
-    assert_eq!(answer(plain, dots()), Ok(Ok((Format { code: BGRA, alpha: PREMULTIPLIED }, [Real::from_int(96); 2]))));
-    assert_eq!(answer(Described { kind: 1, alpha: 0, ..plain }, dots()), Ok(Err(E_INVALIDARG)));
-    assert_eq!(answer(Described { alpha: 0, ..plain }, None), Ok(Err(E_INVALIDARG)));
-    assert_eq!(answer(Described { alpha: 0, level: 5, ..plain }, dots()), Ok(Err(E_INVALIDARG)));
-    assert_eq!(answer(Described { alpha: 0, usage: 4, ..plain }, dots()), Ok(Err(E_INVALIDARG)));
-    assert_eq!(answer(Described { alpha: 0, code: RGBA, ..plain }, dots()), Ok(Err(E_INVALIDARG)));
-    assert_eq!(answer(Described { alpha: 0, usage: 2, ..plain }, dots()), Ok(Err(UNSUPPORTED_FORMAT)));
-    assert_eq!(answer(Described { usage: 2, ..plain }, dots()), Ok(Err(E_INVALIDARG)));
+    assert_eq!(answer(plain, dots()), Ok((Format { code: BGRA, alpha: PREMULTIPLIED }, [Real::from_int(96); 2])));
+    assert_eq!(answer(Described { kind: 1, alpha: 0, ..plain }, dots()), Err(Refused::Argument));
+    assert_eq!(answer(Described { alpha: 0, ..plain }, None), Err(Refused::Argument));
+    assert_eq!(answer(Described { alpha: 0, level: 5, ..plain }, dots()), Err(Refused::Argument));
+    assert_eq!(answer(Described { alpha: 0, usage: 4, ..plain }, dots()), Err(Refused::Argument));
+    assert_eq!(answer(Described { alpha: 0, code: RGBA, ..plain }, dots()), Err(Refused::Argument));
+    assert_eq!(answer(Described { alpha: 0, usage: 2, ..plain }, dots()), Err(Refused::PixelFormat));
+    assert_eq!(answer(Described { usage: 2, ..plain }, dots()), Err(Refused::Argument));
 }
 
 proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
     /// 作れた描画先は面の形式と頼んだ透けの扱いと点の数で、描く先にできる面にだけ作れる。
     #[test]
     fn a_made_target_draws_into_its_surface(wanted in described(), (format, bind) in surface()) {
-        if let Ok(Ok((made, given))) = judge(wanted, dots(), format, bind) {
+        if let Ok((made, given)) = judge(wanted, dots(), format, bind) {
             prop_assert_eq!((made.code, made.alpha), (format, wanted.alpha));
             prop_assert!(matches!(made.alpha, PREMULTIPLIED | IGNORED));
             prop_assert!(format != BGRX && bind & BIND_TARGET != 0);

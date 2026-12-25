@@ -6,7 +6,7 @@
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::device::{Device, turned_down};
-use super::factory::{DPI, E_INVALIDARG, factory, reals, refuse};
+use super::factory::{DPI, E_INVALIDARG, factory, reals, refuse, refused};
 use super::form::{self, BGRA, Format, RGBA};
 use super::needs::{self, Surface};
 use super::object::{Object, Thing, create, given, release};
@@ -107,13 +107,13 @@ pub(super) fn create_surface_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface,
     };
     let dots = form::dots(reals([across, down]), [DPI; 2]);
     let wanted = Described { kind, code, alpha, usage, level };
-    let (format, dots) = match judge(wanted, dots, found.format, found.bind).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let (format, dots) = match judge(wanted, dots, found.format, found.bind) {
         Ok(made) => made,
-        Err(failure) => return refuse(ctx, API, out, failure),
+        Err(why) => return refused(ctx, API, out, why),
     };
-    let options = match surface::judge(found.format, found.bind, None).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let options = match surface::judge(found.format, found.bind, None) {
         Ok((_, options)) => options,
-        Err(failure) => return refuse(ctx, API, out, failure),
+        Err(why) => return refused(ctx, API, out, why),
     };
     let addr = build(ctx, API, this.0, source, found, Some((format, options)), dots)?;
     Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
@@ -143,9 +143,9 @@ fn create_context_alone(ctx: &mut Ctx<'_, '_, D2d1>, (surface, properties, out):
     if !matches!(found.format, BGRA | RGBA | BGRX) {
         return Err(unsupported(API, D2d1Case::UnmeasuredFormat));
     }
-    let shown = match surface::judge(found.format, found.bind, None).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let shown = match surface::judge(found.format, found.bind, None) {
         Ok((format, options)) => (options != 0).then_some((format, options)),
-        Err(failure) => return refuse(ctx, API, out, failure),
+        Err(why) => return refused(ctx, API, out, why),
     };
     let maker = create(ctx, API, Object::Factory)?;
     let addr = build(ctx, API, maker, source, found, shown, [DPI; 2])?;
