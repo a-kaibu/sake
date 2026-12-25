@@ -94,7 +94,7 @@ fn d3d9_copies_stay_inside() {
     let [width, height] = extent(part);
     assert_eq!(i64::from(width), (i64::from(part.right) - i64::from(part.left)).max(0));
     assert_eq!(i64::from(height), (i64::from(part.bottom) - i64::from(part.top)).max(0));
-    let shape = Shape { format: kani::any(), usage: kani::any(), pool: kani::any(), width: kani::any(), height: kani::any() };
+    let shape = Shape { format: kani::any(), usage: kani::any(), pool: kani::any(), width: kani::any(), height: kani::any(), depth: 1 };
     let corner: [i32; 2] = [kani::any(), kani::any()];
     let [left, top] = corner.map(i64::from);
     let inside = left >= 0 && top >= 0 && left + i64::from(width) <= i64::from(shape.width) && top + i64::from(height) <= i64::from(shape.height);

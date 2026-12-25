@@ -27,6 +27,9 @@ pub struct Shape {
     /// 高さ。
     #[save(5)]
     pub height: u32,
+    /// 奥行き。立体のテクスチャの段の他は 1。
+    #[save(6, absent = 1)]
+    pub depth: u32,
 }
 
 impl Shape {
@@ -40,6 +43,23 @@ impl Shape {
     pub const fn desc(self, samples: [u32; 2]) -> [u32; 8] {
         let [count, quality] = samples;
         [self.format, 1, self.usage, self.pool, count, quality, self.width, self.height]
+    }
+
+    /// 立体の段の D3DVOLUME_DESC の七語。
+    ///
+    /// # 契約
+    /// - 後: 形式、D3DRTYPE_VOLUME、使い道、置き場所、幅、高さ、奥行き @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
+    #[must_use]
+    pub const fn volume_desc(self) -> [u32; 7] {
+        [self.format, 2, self.usage, self.pool, self.width, self.height, self.depth]
+    }
+
+    /// 全体の直方体。
+    #[must_use]
+    pub const fn whole(self) -> Cuboid {
+        Cuboid { area: self.bounds(), front: 0, back: self.depth }
     }
 
     /// 面の全体の矩形。
@@ -118,17 +138,29 @@ impl Shape {
         self.line_bytes(self.width)?.checked_next_multiple_of(4)
     }
 
+    /// 奥行き一枚の画素のバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: 行の幅と塊の行の数の積 @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
+    #[must_use]
+    pub fn slice_bytes(self) -> Option<u32> {
+        let (side, _) = self.cell();
+        self.row_bytes()?.checked_mul(self.height.div_ceil(side))
+    }
+
     /// 画素の全てのバイト数。
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
-    /// - 後: 行の幅と塊の行の数の積 @test(sake::guests d3d9format::the_default_host_matches_windows)
+    /// - 後: 一枚のバイト数と奥行きの積 @test(sake::guests d3d9format::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn total_bytes(self) -> Option<u32> {
-        let (side, _) = self.cell();
-        self.row_bytes()?.checked_mul(self.height.div_ceil(side))
+        self.slice_bytes()?.checked_mul(self.depth)
     }
 
     /// 矩形 `part` が、塊ごとに写せるか。四つの端はどれも塊の境で、右と下は面の端でもよい (guest/d3d9format.golden)。
@@ -223,6 +255,49 @@ impl Shape {
         let mut made = vec![0; usize::try_from(self.width.checked_mul(self.height)?.checked_mul(4)?).ok()?];
         self.unpack_part(format, &raw, self.bounds(), &mut made)?;
         Some(Rc::new(made))
+    }
+}
+
+/// 立体の段の中の直方体 (D3DBOX)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Cuboid {
+    /// 幅と高さの範囲。
+    #[save(1)]
+    pub area: Rect<u32>,
+    /// 手前の端の枚。
+    #[save(2)]
+    pub front: u32,
+    /// 奥の端の次の枚。
+    #[save(3)]
+    pub back: u32,
+}
+
+impl Cuboid {
+    /// ゲストの渡した D3DBOX の六語 (左、上、右、下、手前、奥) の、形 `shape` の段の直方体。
+    ///
+    /// # 契約
+    /// - 拒む: 空か、段の外か、塊の境でなければ `None` (guest/d3d9volume.golden)
+    /// - 後: 段の中の空でない直方体 @test(boxes_stay_inside_their_level) @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of(words: [u32; 6], shape: Shape) -> Option<Self> {
+        let [left, top, right, bottom, front, back] = words;
+        let area = Rect { left, top, right, bottom };
+        let inside = left < right && right <= shape.width && top < bottom && bottom <= shape.height && front < back && back <= shape.depth;
+        if inside && shape.whole_blocks(area) { Some(Cuboid { area, front, back }) } else { None }
+    }
+
+    /// 一番大きい段のこの直方体が写る、`level` 段下の形 `shape` の段の直方体。
+    ///
+    /// # 契約
+    /// - 後: 小さい端は切り捨て、大きい端は切り上げて段の中にしたもの (guest/d3d9volume.golden) @test(boxes_stay_inside_their_level) @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (割って段で切るだけ)
+    #[must_use]
+    pub fn lowered(self, level: u32, shape: Shape) -> Self {
+        let down = |edge: u32, most: u32| edge.checked_shr(level).unwrap_or(0).min(most.saturating_sub(1));
+        let up = |edge: u32, most: u32| edge.div_ceil(1u32.checked_shl(level).unwrap_or(u32::MAX)).min(most);
+        let area = Rect { left: down(self.area.left, shape.width), top: down(self.area.top, shape.height), right: up(self.area.right, shape.width), bottom: up(self.area.bottom, shape.height) };
+        Cuboid { area: shape.aligned(area), front: down(self.front, shape.depth), back: up(self.back, shape.depth) }
     }
 }
 
@@ -331,3 +406,6 @@ impl Viewport {
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests;

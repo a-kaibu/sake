@@ -119,7 +119,7 @@ pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,
     if shared.get() != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    let shape = Shape { format: format.0, usage: 0, pool: pool.0, width: width.0, height: height.0 };
+    let shape = Shape { format: format.0, usage: 0, pool: pool.0, width: width.0, height: height.0, depth: 1 };
     let (side, _) = shape.cell();
     // 16 ビットの色は MANAGED の他、DXT は SCRATCH だけに作れる (guest/d3d9format.golden)。
     let answered = match shape.converted() {

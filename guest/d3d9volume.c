@@ -325,6 +325,14 @@ static void contents(void) {
         copied("", source, target);
     }
     redraw(target);
+    for (i = 0; i < 7; i++) {
+        DWORD one[6] = {0, 0, 1, 1, 0, 1};
+        one[0] = i;
+        one[2] = i + 1;
+        SLOT(CALL1, source, VOLUMETEXTURE9_ADD_DIRTY_BOX)(source, (DWORD)one);
+    }
+    copied("copy.seven", source, target);
+    redraw(target);
     SLOT(CALL4, source, VOLUMETEXTURE9_LOCK_BOX)(source, 1, (DWORD)locked, 0, 0);
     SLOT(CALL1, source, VOLUMETEXTURE9_UNLOCK_BOX)(source, 1);
     copied("copy.lock.next", source, target);
