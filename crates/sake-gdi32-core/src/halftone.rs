@@ -4,11 +4,24 @@
 //! 二つの表は Windows で測った。16777216 色の全てを 256 か所のしきい値の全てに置いて塗り、色ごとの白い画素の数が
 //! この表の答えと一つも違わないことを確かめた (測り方は docs/measured/gdi32.md)。
 
-use super::surface::{Depth, Rgb};
+use sake_raster::color::Rgb;
 
 #[cfg(kani)]
 mod proofs;
-pub(super) mod smooth;
+pub mod smooth;
+#[cfg(test)]
+mod tests;
+
+/// 模様の画素の色が持つ桁。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Channels {
+    /// 赤・緑・青の 8 ビットの全て (色表の番号の形式と 24・32 ビット)。
+    Full,
+    /// 赤・緑・青の上の 5 ビット。
+    Rgb555,
+    /// 赤と青の上の 5 ビット、緑の上の 6 ビット。
+    Rgb565,
+}
 
 /// 赤の値の明るさ (65536 分の幾つか)。
 const RED: [u16; 256] = [
@@ -104,30 +117,31 @@ fn level(color: Rgb) -> u8 {
     high
 }
 
-/// 形式 `from` の模様の画素の、明るさを引く色。16 ビットの形式は、広げた下の桁を 0 にする。
+/// 桁 `from` の模様の画素の、明るさを引く色。持たない下の桁は 0 にする。
 ///
 /// # 契約
-/// - 後: 16 ビットの形式なら各色の持つ上の桁だけ、他は `color` のまま @test(sake::guests dibdither::the_default_host_matches_windows)
+/// - 後: [`Channels`] の持つ上の桁だけ @test(sake::guests dibdither::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 色はどの値でも (下の桁を落とすだけ)
-const fn kept(color: Rgb, from: Depth) -> Rgb {
+const fn kept(color: Rgb, from: Channels) -> Rgb {
     let green = match from {
-        Depth::Rgb555 => 0xF8,
-        Depth::Rgb565 => 0xFC,
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb24 | Depth::Rgb32 => return color,
+        Channels::Rgb555 => 0xF8,
+        Channels::Rgb565 => 0xFC,
+        Channels::Full => return color,
     };
     Rgb { red: color.red & 0xF8, green: color.green & green, blue: color.blue & 0xF8 }
 }
 
-/// 形式 `from` の模様の画素 `color` の明るさ。
+/// 桁 `from` の模様の画素 `color` の明るさ。
 ///
 /// # 契約
 /// - 後: 16 ビットの形式の下の桁を落とした色の [`level`]。黒は 0、白 (16 ビットの形式で一番明るい色も) は大きい方の端 @kani(gdi_halftone_ends)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らない
-pub(super) fn tone(color: Rgb, from: Depth) -> u8 {
+#[must_use]
+pub fn tone(color: Rgb, from: Channels) -> u8 {
     level(kept(color, from))
 }
 
@@ -138,7 +152,8 @@ pub(super) fn tone(color: Rgb, from: Depth) -> u8 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置はどの値でも (16 で折り返す)
-pub(super) fn white(level: u8, x: u32, y: u32) -> bool {
+#[must_use]
+pub fn white(level: u8, x: u32, y: u32) -> bool {
     let [column, ..] = x.to_le_bytes();
     let [row, ..] = y.to_le_bytes();
     let threshold = THRESHOLDS.get(usize::from(row % 16)).and_then(|line| line.get(usize::from(column % 16)));

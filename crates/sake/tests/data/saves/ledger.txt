@@ -805,15 +805,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 bool,
   9 { 1? list packed u8, },
 };
-`sake::win::kernel32::mutex::Mutex` = {
-  1 { 1 u32, 2 nonzero u32, 3 u64, },
-  2 { 1? u32, },
-  3 u32,
-  4 bool,
-  5 u32,
-};
 `sake::win::kernel32::mutex::Mutexes` = {
-  1 list { 1 u32, 2 `sake::win::kernel32::mutex::Mutex`, },
+  1 list { 1 u32, 2 `sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>`, },
   2 u32,
   3 list u32,
 };
@@ -1985,6 +1978,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_d3d11_core::view::Dimension`,
   5 `sake_d3d11_core::view::Range`,
   6 u32,
+};
+`sake_d3d11_core::watches::Target` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+>;
+`sake_d3d11_core::watches::Watches` = {
+  1 list { 1 u32, 2 `sake_d3d11_core::watches::Target`, },
+  2 list { 1 u32, 2 `sake_d3d11_core::watches::Target`, },
 };
 `sake_d3d12::d3d12::D3d12` = {
   1 `sake::win::ole32::com::Counted<sake_d3d12::d3d12::object::Object>`,
@@ -3386,21 +3387,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3? bool,
 };
 `sake_dxgi::dxgi::object::Kind` = <
-  1 { 1 bool, 2? `sake_dxgi::dxgi::status::Watches`, },
+  1 { 1 bool, 2? `sake_d3d11_core::watches::Watches`, },
   2 { 1 usize, },
   3 {},
   4 { 1 `sake_dxgi::dxgi::swap::Chain`, },
   5 { 1 `sake_dxgi::d3d11::device::Device`, },
   6 { 1 `sake_dxgi::d3d11::Kind`, },
 >;
-`sake_dxgi::dxgi::status::Target` = <
-  1 { 1 u32, },
-  2 { 1 u32, },
->;
-`sake_dxgi::dxgi::status::Watches` = {
-  1 list { 1 u32, 2 `sake_dxgi::dxgi::status::Target`, },
-  2 list { 1 u32, 2 `sake_dxgi::dxgi::status::Target`, },
-};
 `sake_dxgi::dxgi::swap::Chain` = {
   1 u32,
   2 array 12 packed u32,
@@ -4913,6 +4906,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 {},
   20 {},
 >;
+`sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 { 1? u32, },
+  3 u32,
+  4 bool,
+  5 u32,
+};
 `sake_media::avrt::Avrt` = {
   1 `sake_media::avrt::tasks::Tasks`,
 };
@@ -7667,7 +7667,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_image::format::Format`,
   3 array 4 packed u32,
   4 { 1? `sake_image::palette::Palette`, },
-  5 `sake_windowscodecs::rules::Locks`,
+  5 `sake_windowscodecs_core::lock::Locks`,
   6 `sake_windowscodecs::bitmap::Pixels`,
 };
 `sake_windowscodecs::bitmap::Held` = {
@@ -7710,7 +7710,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 >;
 `sake_windowscodecs::converter::Ready` = {
   1 u32,
-  2 `sake_windowscodecs::rules::Kind`,
+  2 `sake_windowscodecs_core::holds::Kind`,
   3 `sake_image::dither::Converting`,
   4 `sake_image::dither::Errors`,
   5 `sake_windowscodecs::converter::Shown`,
@@ -7949,19 +7949,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_image::file::meta::Meta`,
   4 `sake_image::file::meta::query::Place`,
 };
-`sake_windowscodecs::rules::Kind` = <
-  1 {},
-  2 {},
-  3 {},
->;
-`sake_windowscodecs::rules::Locks` = <
-  1 {},
-  2 { 1 nonzero u32, },
-  3 {},
->;
 `sake_windowscodecs::scaler::Scaling` = {
   1 u32,
-  2 `sake_windowscodecs::rules::Kind`,
+  2 `sake_windowscodecs_core::holds::Kind`,
   3 bool,
   4 `sake_image::file::jpeg::Shrink`,
   5 `sake_image::scale::Scaler`,
@@ -7979,13 +7969,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_windowscodecs::transform::Turner` = {
   1 u32,
-  2 `sake_windowscodecs::rules::Kind`,
+  2 `sake_windowscodecs_core::holds::Kind`,
   3 `sake_image::place::Turn`,
 };
 `sake_windowscodecs::transform::Turning` = <
   1 {},
   2 { 1 u32, },
   3 { 1 `sake_windowscodecs::transform::Turner`, },
+>;
+`sake_windowscodecs_core::holds::Kind` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_windowscodecs_core::lock::Locks` = <
+  1 {},
+  2 { 1 nonzero u32, },
+  3 {},
 >;
 `sake_winmm::Notify` = <
   1 {},

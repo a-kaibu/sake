@@ -1,10 +1,8 @@
-//! 画面へ出す鎖の説明と、画面の設定の一覧の検査。呼び出しとメモリの転送は除く。
+//! 画面へ出す鎖の説明の検査。呼び出しとメモリの転送は除く。
 
-use super::modes::{Listing, listing};
 use super::swap::spec::check;
 use super::swap::{Flaw, order};
 use sake_raster::shown::Order;
-use crate::dxgi::cases::DxgiCase;
 
 /// 画面へ出せる 8 ビットずつの四つの形だけが並びを持つ。
 #[kani::proof]
@@ -30,21 +28,5 @@ fn dxgi_chain_descriptions() {
         assert!((height != 0 || width == 0) && matches!(samples, 1 | 4) && (1..=16).contains(&buffers) && order(format).is_ok());
         assert!(stereo == 0 && quality == 0 && usage & !0x4B0 == 0 && scaling == 0 && matches!(effect, 0 | 1 | 3 | 4) && alpha == expected && matches!(flags, 0 | 2));
         assert!(!matches!(effect, 3 | 4) || buffers >= 2 && samples == 1);
-    }
-}
-
-/// 測った形と旗だけに答え、立体の旗は形に依らず断る。任意の形と旗。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dxgi_mode_listing() {
-    let (format, flags): (u32, u32) = kani::any();
-    let full = matches!(format, 10 | 24 | 28 | 29 | 87 | 91);
-    match listing(format, flags) {
-        Ok(Listing::Invalid) => assert!(flags == 4),
-        Ok(Listing::Full) => assert!(flags != 4 && flags <= 8 && full),
-        Ok(Listing::Empty) => assert!(flags != 4 && flags <= 8 && !full),
-        Err(DxgiCase::ModeFlags) => assert!(flags > 4 && flags != 8),
-        Err(DxgiCase::ModeFormat) => assert!((flags < 4 || flags == 8) && !full),
-        Err(_) => unreachable!(),
     }
 }
