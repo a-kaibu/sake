@@ -34,15 +34,17 @@ impl Scratch {
     /// ディレクトリを作れない (`parent` が無い・書けない・名前が全て埋まっている) とき。
     pub fn under(parent: &Path, label: &str) -> io::Result<Scratch> {
         let pid = std::process::id();
+        let mut last = io::ErrorKind::AlreadyExists;
         for n in 0..ATTEMPTS {
             let dir = parent.join(format!("sake-{label}-{pid}-{n}"));
             match std::fs::create_dir(&dir) {
                 Ok(()) => return Ok(Scratch { dir }),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                // Windows は、消し終わっていないディレクトリの名前に PermissionDenied を返す。親に書けないときも同じなので、最後の失敗を返す。
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists || cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied => last = error.kind(),
                 Err(error) => return Err(error),
             }
         }
-        Err(io::Error::new(io::ErrorKind::AlreadyExists, format!("{}: sake-{label}-{pid}-* が全て埋まっている", parent.display())))
+        Err(io::Error::new(last, format!("{}: sake-{label}-{pid}-* のどれも作れない", parent.display())))
     }
 
     /// ディレクトリの道筋。

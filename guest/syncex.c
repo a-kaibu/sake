@@ -655,10 +655,8 @@ static void pulse(BOOL manual, BOOL initial) {
     CloseHandle(ready);
 }
 
-/* 高分解能のタイマ (旗 2): 既定の割り込みの間隔のまま、1 ミリ秒の期限と 2 ミリ秒の周期で 20 回待った長さが、期限の和より短くなく、
- * 割り込みごとの長さ (312 ミリ秒) に届かないか。 */
-static void fine(void) {
-    HANDLE timer = CreateWaitableTimerExW(NULL, NULL, 2, 0x1F0003);
+/* 20 回の待ちの長さ (ミリ秒)。period が 0 なら 1 ミリ秒の期限を毎回置き直し、0 でなければ一度だけ置いて周期で待つ。 */
+static DWORD waited(HANDLE timer, LONG period) {
     LONGLONG due = -10000;
     LONGLONG begun;
     LONGLONG ended;
@@ -667,24 +665,32 @@ static void fine(void) {
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&begun);
     for (i = 0; i < 20; i++) {
-        SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE);
+        if (period == 0 || i == 0) {
+            SetWaitableTimer(timer, &due, period, NULL, NULL, FALSE);
+        }
         WaitForSingleObject(timer, INFINITE);
     }
     QueryPerformanceCounter(&ended);
-    i = (DWORD)(ended - begun) / ((DWORD)frequency / 1000u);
-    put("fine once=");
-    did(i >= 20);
-    did(i < 156);
-    QueryPerformanceCounter(&begun);
-    SetWaitableTimer(timer, &due, 2, NULL, NULL, FALSE);
-    for (i = 0; i < 20; i++) {
-        WaitForSingleObject(timer, INFINITE);
+    return (DWORD)(ended - begun) / ((DWORD)frequency / 1000u);
+}
+
+/* 高分解能のタイマ (旗 2): 既定の割り込みの間隔のまま 20 回待った長さが、期限の和 least より短くなく、割り込みごとの長さ (312 ミリ秒) に
+ * 届かないか。計算機が混んでいると待ちは延びるが、割り込みごとの待ちが縮むことは無いので、8 度のうちの最も短い長さで見分ける。 */
+static void fine(void) {
+    HANDLE timer = CreateWaitableTimerExW(NULL, NULL, 2, 0x1F0003);
+    LONG period;
+    for (period = 0; period <= 2; period += 2) {
+        DWORD least = period == 0 ? 20 : 38;
+        DWORD shortest = 0xFFFFFFFFu;
+        DWORD turn;
+        for (turn = 0; turn < 8 && shortest >= 156; turn++) {
+            DWORD length = waited(timer, period);
+            shortest = length < shortest ? length : shortest;
+        }
+        put(period == 0 ? "fine once=" : "\r\nfine cycle=");
+        did(shortest >= least);
+        did(shortest < 156);
     }
-    QueryPerformanceCounter(&ended);
-    i = (DWORD)(ended - begun) / ((DWORD)frequency / 1000u);
-    put("\r\nfine cycle=");
-    did(i >= 38);
-    did(i < 156);
     put("\r\n");
     CloseHandle(timer);
 }
