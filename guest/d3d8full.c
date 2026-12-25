@@ -25,6 +25,18 @@ IMPORT void *WINAPI GetStockObject(int object);
 
 static void *d3d;
 static void *dev;
+/* 投函されたメッセージと遅れて届くメッセージは実行ごとに順が変わるので、取り出す間は書かない。 */
+static int quiet;
+
+static LRESULT __stdcall heard(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    return quiet ? DefWindowProcA(hwnd, msg, wparam, lparam) : proc(hwnd, msg, wparam, lparam);
+}
+
+static void drain(void) {
+    quiet = 1;
+    pump();
+    quiet = 0;
+}
 
 static void values(const char *name, const DWORD *words, DWORD count) {
     DWORD i;
@@ -37,14 +49,18 @@ static void values(const char *name, const DWORD *words, DWORD count) {
 }
 
 static void state(void) {
-    DWORD got[5];
+    RECT client;
+    DWORD got[7];
     DWORD mode[4];
     got[0] = (DWORD)GetSystemMetrics(0);
     got[1] = (DWORD)GetSystemMetrics(1);
     got[2] = GetForegroundWindow() == window;
     got[3] = GetActiveWindow() == window;
     got[4] = GetFocus() == window;
-    values(" screen", got, 5);
+    GetClientRect(window, &client);
+    got[5] = (DWORD)client.right;
+    got[6] = (DWORD)client.bottom;
+    values(" screen", got, 7);
     d3d_fill(mode, 4, 0);
     SLOT(CALL2, d3d, D3D8_GET_ADAPTER_DISPLAY_MODE)(d3d, 0, (DWORD)mode);
     values(" adapter", mode, 4);
@@ -62,7 +78,7 @@ static void front(void) {
     line("clear", SLOT(CALL6, dev, DEVICE8_CLEAR)(dev, 0, 0, 1, 0xFF336699u, 0x3F800000u, 0));
     call("present");
     done("present", SLOT(CALL4, dev, DEVICE8_PRESENT)(dev, 0, 0, 0, 0));
-    pump();
+    drain();
     line("image", SLOT(CALL4, dev, DEVICE8_CREATE_IMAGE_SURFACE)(dev, (DWORD)GetSystemMetrics(0), (DWORD)GetSystemMetrics(1), 21, (DWORD)&image));
     if (image == NULL) {
         return;
@@ -112,7 +128,7 @@ static void create(const char *name, const ASKED *asked) {
     done(name, hr);
     told(words);
     state();
-    pump();
+    drain();
     put("pumped\r\n");
     state();
 }
@@ -126,7 +142,7 @@ static void reset(const char *name, const ASKED *asked) {
     done(name, hr);
     told(words);
     state();
-    pump();
+    drain();
     put("pumped\r\n");
     state();
 }
@@ -139,7 +155,7 @@ static void release(const char *name) {
     done(name, SLOT(CALL0, dev, DEVICE8_RELEASE)(dev));
     dev = NULL;
     state();
-    pump();
+    drain();
     put("pumped\r\n");
     state();
 }
@@ -148,7 +164,7 @@ static void open(const char *name, DWORD style, int show) {
     HINSTANCE module = GetModuleHandleA(NULL);
     WNDCLASSA wc;
     wc.style = 0;
-    wc.proc = proc;
+    wc.proc = heard;
     wc.class_extra = 0;
     wc.window_extra = 0;
     wc.instance = module;
@@ -165,7 +181,7 @@ static void open(const char *name, DWORD style, int show) {
         take_last_input();
         SetForegroundWindow(window);
     }
-    pump();
+    drain();
 }
 
 void entry(void) {
@@ -181,9 +197,12 @@ void entry(void) {
     static const ASKED FULL = {640, 480, 22, 1, 1, 0, 0, 0};
     static const ASKED LARGE = {800, 600, 22, 1, 1, 0, 0, 0};
     static const ASKED WINDOW = {320, 240, 22, 1, 1, 1, 0, 0};
+    static const DWORD STYLES[] = {0x00CF0000u, 0x80000000u, 0x00C00000u, 0x00040000u};
+    static const char *const NAMES[] = {"SakeOverlapped", "SakePopup", "SakeCaption", "SakeThick"};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d8full: start\r\n");
+    SetCursorPos(500, 400);
     open("SakeFull", 0x00CA0000u, 1);
     d3d = Direct3DCreate8(220);
     if (d3d == NULL) {
@@ -215,6 +234,15 @@ void entry(void) {
     if (dev != NULL) {
         front();
         release("hidden.release");
+    }
+    for (i = 0; i < sizeof STYLES / sizeof STYLES[0]; i++) {
+        line("style", STYLES[i]);
+        open(NAMES[i], STYLES[i], 1);
+        create("styled", &FULL);
+        if (dev != NULL) {
+            reset("styled.large", &LARGE);
+            release("styled.release");
+        }
     }
     put("d3d8full: end\r\n");
     ExitProcess(42);
