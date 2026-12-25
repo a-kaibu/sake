@@ -9,6 +9,7 @@ description = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形
 
 [dependencies]
 flux-rs.workspace = true
+sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 

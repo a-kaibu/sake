@@ -22,7 +22,7 @@ struct Runtime {
 /// x64 の置き場に同じ名前で置く。sakeweb は IE の WebBrowser の部品で、ole32 の CoCreateInstance が使う間だけ読み込む。
 const RUNTIMES: [Runtime; 5] = [
     Runtime { name: "msvcrt", base: "/base:0x77000000", sources: &["msvcrt"], imports: &["kernel32"], entry: DllEntry::DllMain, machine: Machine::X86 },
-    Runtime { name: "kernelbase", base: "/base:0x76F00000", sources: &["kernelbase", "overlapped", "lane", "pool", "threadpool"], imports: &["kernel32", "sakeuser32"], entry: DllEntry::Absent, machine: Machine::X86 },
+    Runtime { name: "kernelbase", base: "/base:0x76F00000", sources: &["kernelbase", "overlapped", "lane", "pool", "threadpool", "pipecall"], imports: &["kernel32", "sakeuser32"], entry: DllEntry::Absent, machine: Machine::X86 },
     Runtime { name: "quartz", base: "/base:0x6F000000", sources: &["quartz"], imports: &["kernel32", "user32", "ole32", "dsound", "sakequartz"], entry: DllEntry::Absent, machine: Machine::X86 },
     Runtime { name: "kernelbase64", base: "/base:0x76E00000", sources: &["kernelbase"], imports: &["kernel32"], entry: DllEntry::Absent, machine: Machine::X64 },
     Runtime { name: "sakeweb", base: "/base:0x76E00000", sources: &["sakeweb"], imports: &["kernel32", "user32", "sakeuser32"], entry: DllEntry::Absent, machine: Machine::X86 },

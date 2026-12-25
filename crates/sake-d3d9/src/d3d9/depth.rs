@@ -2,7 +2,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Number, ValueType};
-use super::bits::DepthFormat;
+use sake_d3d9_core::d3d9::bits::DepthFormat;
 use super::object::counts::{give, pin, unpin};
 use super::image::{Image, POOL_DEFAULT, Pixels, Shape, put_words};
 use super::object::{Class, Kind, Surface, give_child, new_object};

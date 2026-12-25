@@ -5,7 +5,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits};
-use super::bits::{DepthFormat, clear_flags};
+use sake_d3d9_core::d3d9::bits::{DepthFormat, clear_flags};
 use super::image::get_words;
 use super::rendertarget::Viewport;
 use super::{D3D_OK, D3d9, INVALIDCALL};
