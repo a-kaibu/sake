@@ -18,7 +18,8 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::folders::{Chars, file_bits};
 use crate::win::kernel32::look::{Kind, Looked, length_of, look};
 use crate::win::kernel32::notify::refuse_watched;
-use crate::win::kernel32::seek::{Target, split, target};
+use crate::win::kernel32::seek::{Target, target};
+use sake_kernel32_core::files::seek::split;
 use crate::win::{Core, Env, Reply, state};
 
 /// ファイルの情報の関数。

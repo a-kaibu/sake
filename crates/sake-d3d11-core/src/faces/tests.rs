@@ -18,7 +18,7 @@ fn shapes() -> Vec<Shape> {
 }
 
 /// 派生のインターフェイスと、その元。
-const BASES: [(Iid, Iid); 47] = [
+const BASES: [(Iid, Iid); 48] = [
     (Iid::DxgiDeviceSubObject, Iid::DxgiObject),
     (Iid::DxgiFactory, Iid::DxgiObject),
     (Iid::DxgiFactory1, Iid::DxgiFactory),
@@ -56,6 +56,7 @@ const BASES: [(Iid, Iid); 47] = [
     (Iid::UnorderedAccessView, Iid::View),
     (Iid::BlendState1, Iid::BlendState),
     (Iid::RasterizerState1, Iid::RasterizerState),
+    (Iid::RasterizerState2, Iid::RasterizerState1),
     (Iid::Asynchronous, Iid::DeviceChild),
     (Iid::Query, Iid::Asynchronous),
     (Iid::Predicate, Iid::Query),
@@ -95,4 +96,12 @@ fn the_old_factory_hides_one_version() {
 fn only_single_surfaces_are_surfaces() {
     let surfaces: Vec<Shape> = shapes().into_iter().filter(|shape| shape.answer(Iid::DxgiSurface2) == Some(Face::DxgiSurface)).collect();
     assert_eq!(surfaces, [Shape::Buffer, Shape::Line, Shape::Plane]);
+}
+
+/// ID3D11Query1 は ID3D11Query から派生するが、条件にも使える問い合わせだけは別の番地の面で答える (guest/d3d11later.golden)。
+#[test]
+fn a_predicate_answers_the_later_query_apart() {
+    let answers = |predicate| [Iid::Query, Iid::Query1].map(|iid| Shape::Query { predicate }.answer(iid));
+    assert_eq!(answers(false), [Some(Face::Main); 2]);
+    assert_eq!(answers(true), [Some(Face::Main), Some(Face::Query1)]);
 }

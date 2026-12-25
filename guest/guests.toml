@@ -5984,6 +5984,11 @@ about = "Direct3D 11 の 1D のテクスチャのゲスト (`guest/d3d11lines.c`
 golden = true
 
 [[guest]]
+name = "d3d11later"
+about = "Direct3D 11.3 までに足された装置の方法 (直ちの文脈・質の段・問い合わせ・塗り方の版違い) のゲスト (`guest/d3d11later.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11make"
 about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -9082,6 +9087,14 @@ safeseh = false
 [[guest]]
 name = "dwlines"
 about = "DirectWrite の文字のレイアウトの、行の折り返しと、全体と行とまとまりの寸法のゲスト (`guest/dwlines.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwgdilay"
+about = "DirectWrite の GDI に合わせたレイアウトの寸法のゲスト (`guest/dwgdilay.c`)。"
 golden = true
 exit = 42
 codepage = 1252

@@ -3,7 +3,7 @@
 /// MCI の失敗の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Code {
+pub enum Code {
     /// 開いていない装置の番号 (MCIERR_INVALID_DEVICE_ID)。
     InvalidDeviceId,
     /// 知らない旗の語 (MCIERR_UNRECOGNIZED_KEYWORD)。
@@ -51,7 +51,8 @@ impl Code {
     /// - 後: MCIERR_* の番号 (0x101 から 0x148) @kani(mci_failure_codes)
     ///
     /// 篩型で絞らない: どの答えでも (番号を選ぶだけ)
-    pub(super) const fn word(self) -> u32 {
+    #[must_use]
+    pub const fn word(self) -> u32 {
         match self {
             Code::InvalidDeviceId => 0x101,
             Code::UnrecognizedKeyword => 0x103,
@@ -75,3 +76,6 @@ impl Code {
         }
     }
 }
+
+#[cfg(kani)]
+mod proofs;

@@ -65,8 +65,6 @@ pub enum Unmeasured {
     SharedExponent,
     /// 論理の演算の混ぜ方。
     LogicOp,
-    /// 標本の数を決める塗り方。
-    ForcedSamples,
     /// 頂点の並び。
     LayoutElements,
 }

@@ -1047,7 +1047,9 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -1216,8 +1218,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-variant",
 ]
 
 [[package]]
@@ -1588,6 +1592,7 @@ dependencies = [
  "sake",
  "sake-net-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-save",
  "sake-shell32-core",
  "sake-testkit",
@@ -1884,6 +1889,16 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-user32",
+ "sake-winmm-core",
+]
+
+[[package]]
+name = "sake-winmm-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-save",
 ]
 
 [[package]]
