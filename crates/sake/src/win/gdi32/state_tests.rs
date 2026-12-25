@@ -193,11 +193,11 @@ fn only_window_dcs_are_aimed() {
     let mut gdi = Gdi::default();
     let (first, second) = (Hwnd(0x1_0001), Hwnd(0x1_0002));
     let dc = gdi.window_dc(first, None).unwrap();
-    gdi.dc_state_mut(dc).unwrap().map.set_origin(sake_raster::gdi::map::Side::Viewport, (3, 4));
+    gdi.dc_state_mut(dc).unwrap().remap(|map| map.set_origin(sake_raster::gdi::map::Side::Viewport, (3, 4)));
     assert_eq!(gdi.aim(dc, second, Some(Region::default())), Some(()));
     assert_eq!(gdi.window_of(dc), Some(second));
     let state = gdi.dc_ref(dc).unwrap();
-    assert_eq!((state.map.origin(sake_raster::gdi::map::Side::Viewport), state.system.clone()), ((3, 4), Some(Region::default())));
+    assert_eq!((state.place().map().origin(sake_raster::gdi::map::Side::Viewport), state.system.clone()), ((3, 4), Some(Region::default())));
     let screen = gdi.screen_dc().unwrap();
     assert_eq!(gdi.aim(screen, second, None), None);
     assert!(gdi.is_screen(screen));

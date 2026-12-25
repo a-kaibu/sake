@@ -457,6 +457,17 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
   - 求め方: 17x17 の升を 16x16 個並べた 272x272 の模様は、升の同じ画素が 256 か所のしきい値の全てに一度ずつ当たるので、白い画素の数が明るさを表す。乱数 150 個と、一部を反した市松 90 個の模様を塗り、升の端から 3 画素以上内側の 29040 画素の明るさが全てこの規則と一致した。端の折り返しも、端を含む数が 30 個の模様で全て一致した。
 - 8 ビットより浅い面では、模様の行の始まりは混ぜ方によらず、原点からの差を符号なしの 32 ビットと読んだ余り。
 
+## パスの記録と、弧の終わりの位置 (guest/gdipath.golden、CI の Windows、2026-12-25)
+
+- 記録の間は面に何も描かない。Rectangle・Ellipse・RoundRect・Chord・Pie・Polygon は閉じた輪郭を、Polyline・PolyBezier・Arc は開いた輪郭を足す。
+- LineTo・PolylineTo・PolyBezierTo・ArcTo は、最後の輪郭が開いていて今の位置で終わるならそこに続ける。その輪郭の後で MoveToEx をするか写像の写し方を変えると、同じ点からでも新しい輪郭を始める。線の続かない MoveToEx はパスに点を残さない。
+- ArcTo の後の位置は弧の終わりの 28.4 の装置の点で、GetCurrentPositionEx はそれを切り捨てた画素の論理の点を返す。続く線は 28.4 の点から引く。ただし記録していないときの 1 画素の実線の LineTo は、切り捨てた画素から引く。太いペンと破線は 28.4 の点から引く。
+- ArcTo の後で写像を変えると、GetCurrentPositionEx で聞いてあればその論理の点から続け、聞いていなければ 28.4 の数をそのまま論理の点として続ける (36.94, 11.75 の終わりが 591, 188 になる)。写像を元に戻しても同じ。
+- 同じ原点を設定し直しても写像の変更に数えない。
+- パスの状態が違うときの FALSE と GetPath の -1 は最後のエラーを変えない。BeginPath・EndPath・AbortPath・CloseFigure・FlattenPath・SetMiterLimit は NULL の DC でエラー 6、GetPath と GetMiterLimit は NULL でもエラーを変えない。
+- Polyline・Polygon の 0・1 個の点と、PolyBezier・PolyBezierTo の合わない数はエラー 87 で FALSE。負の数はエラーを変えずに FALSE。PolylineTo の 0 個は TRUE。
+- SetMiterLimit は 1 より小さい値を断り、NaN は受け入れる。
+
 ## 破線のペンの位相 (guest/gdidash.golden、CI の Windows、2026-12-25)
 
 - 破線の位相は引いた画素の数で、描画の間で持ち越す。向きは引く順で、面の外の画素も数える。
