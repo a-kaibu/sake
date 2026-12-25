@@ -15,6 +15,7 @@ pub mod levels;
 pub mod marks;
 pub mod place;
 pub mod scripts;
+pub mod trim;
 pub mod units;
 pub mod wrap;
 
