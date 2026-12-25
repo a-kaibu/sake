@@ -1,0 +1,30 @@
+wide one two xy
+wprintf=0x00000010
+wprintf.errno=0x00000000
+-12 0000ff 7    |-1234567890123 1.500 %
+fwprintf=0x00000028
+fwprintf.errno=0x00000000
+a��
+high=0x00000004
+high.errno=0x00000000
+abbeyond=0xffffffff
+beyond.errno=0x0000002a
+[beyond.char=0xffffffff
+beyond.char.errno=0x0000002a
+[abbeyond.string=0xffffffff
+beyond.string.errno=0x0000002a
+plain
+vfwprintf=0x00000006
+vfwprintf.errno=0x00000000
+text=0x00000009
+text.errno=0x00000000
+far=0xffffffff
+far.errno=0x0000002a
+text.length=0x0000000c
+text.bytes=31323a61e90d0a780d0d0a71
+binary=0x00000009
+binary.errno=0x00000000
+far=0x00000003
+far.errno=0x00000000
+binary.length=0x00000018
+binary.bytes=310032003a006100e9000a0078000d000a00710042307200

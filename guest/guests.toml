@@ -973,6 +973,11 @@ about = "C のランタイムのファイルの属性・名前・一覧の関数
 golden = true
 
 [[guest]]
+name = "crtwprint"
+about = "C のランタイムの広い字の書式つき書き出しのゲスト (`guest/crtwprint.c`)。"
+golden = true
+
+[[guest]]
 name = "crtwide"
 about = "C のランタイムの W の起動の部品と、puts・putchar・putc・rewind のゲスト (`guest/crtwide.c`)。"
 golden = true

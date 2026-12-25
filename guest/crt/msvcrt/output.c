@@ -4,8 +4,19 @@
 
 /* 狭い字を流れへ書く。 */
 #define SEND_BYTE(sink, c) (put_char((unsigned char)(c), (sink)->stream) != EOF)
-/* 広い字の書き出し先は入れ物だけ。 */
-#define SEND_UNIT(sink, c) ((void)(c), 0)
+/* 広い字を流れへ書く。文字の形 (FTEXT) の流れは "C" のロケールの狭い字へ変えて書き (書けない字は EILSEQ)、
+ * 二進の流れは 16 ビットの単位をそのまま 2 バイトで書く。 */
+static int send_wide(WCHAR c, FILE *stream) {
+    if (fd_is_text(stream->_file)) {
+        if (c > 0xFF) {
+            set_errno(EILSEQ);
+            return 0;
+        }
+        return put_char((unsigned char)c, stream) != EOF;
+    }
+    return put_char((unsigned char)c, stream) != EOF && put_char((unsigned char)(c >> 8), stream) != EOF;
+}
+#define SEND_UNIT(sink, c) send_wide((WCHAR)(c), (sink)->stream)
 /* "C" のロケールの狭い字と広い字は、0 から 255 が同じ値。 */
 #define BYTE_OF(unit) ((unit) > 0xFF ? -1 : (int)(unit))
 #define UNIT_OF(byte) ((unsigned char)(byte))
@@ -82,6 +93,42 @@ int fprintf(FILE *stream, const char *format, ...) {
     int result;
     va_start(args, format);
     result = vfprintf(stream, format, args);
+    va_end(args);
+    return result;
+}
+
+int vfwprintf(FILE *stream, const WCHAR *format, va_list args) {
+    int result;
+    int lent;
+    if (stream == NULL || format == NULL) {
+        invalid_parameter();
+        return -1;
+    }
+    lock_stream(stream);
+    lent = lend_buffer(stream);
+    {
+        UnitSink sink = {stream, NULL, 0, 0, 0};
+        result = output_units(&sink, format, args, 0);
+    }
+    return_buffer(lent, stream);
+    unlock_stream(stream);
+    return result;
+}
+
+int wprintf(const WCHAR *format, ...) {
+    va_list args;
+    int result;
+    va_start(args, format);
+    result = vfwprintf(&_iob[1], format, args);
+    va_end(args);
+    return result;
+}
+
+int fwprintf(FILE *stream, const WCHAR *format, ...) {
+    va_list args;
+    int result;
+    va_start(args, format);
+    result = vfwprintf(stream, format, args);
     va_end(args);
     return result;
 }
