@@ -38,10 +38,12 @@ fn starts(name: &str, starts: &[&str]) -> bool {
     starts.iter().any(|start| name.starts_with(start))
 }
 
-/// 写像と世界の変換の値を読むケース。描くケース (draw・patrop・diagline・frac で始まる物) は、回転と太いペンの描画を sake が拒む
-/// (Gdi32Case の MappedDrawing)。
-fn mapping(name: &str) -> bool {
-    !(starts(name, &["draw", "patrop", "diagline", "frac"]))
+/// 世界の変換の下か、x を 3/2 倍以上に伸ばす写像の下で、ペンの線か枠を引くケース。sake が拒む描画 (Gdi32Case の MappedDrawing) は全てこの中にある。
+fn pens_through_a_mapping(case: &str) -> bool {
+    let has = |names: &[&str]| case.lines().any(|line| line.split(' ').next().is_some_and(|word| names.contains(&word)));
+    let across = |name: &str| case.lines().rev().find_map(|line| line.strip_prefix(name)?.split_whitespace().nth(1)?.parse::<i64>().ok()).unwrap_or(1).saturating_abs();
+    let stretched = across("vpext ").saturating_mul(2) >= across("winext ").saturating_mul(3);
+    has(&["lineto", "rectangle"]) && (has(&["setxform"]) || stretched)
 }
 
 /// 16/24/32 ビットと 8 ビットの間の変換は、色表の環境差があるので除く。
@@ -84,7 +86,7 @@ const fn suite(name: &'static str, modules: &'static [&'static str], named: fn(&
 pub const SUITES: [Suite; 19] = [
     suite("pixel", &["gdi"], pixel, 48),
     suite("lines", &["gdi", "gdiline"], lines, 689),
-    suite("xform", &["gdi", "gdixform"], mapping, 479),
+    Suite { name: "xform", modules: &["gdi", "gdiline", "gdixform"], named: every, beyond: pens_through_a_mapping, count: 611 },
     suite("path", &["gdi", "gdiline", "gdirgn", "gdixform", "gdipath"], every, 1035),
     suite("region", &["gdi", "gdirgn"], every, 658),
     suite("stretch", &["gdi"], |name| ["scale-x", "scale-y"].contains(&name), 2),

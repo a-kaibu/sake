@@ -43,8 +43,9 @@ pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
 use crate::win::gdi32::mapping::Lay;
+use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
-use sake_raster::gdi::plane::Plane;
+use sake_raster::gdi::plane::{Patch, Plane};
 pub(crate) use self::pixel::draw_bitmap;
 pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
@@ -277,14 +278,11 @@ const fn rop_code(rop: u32) -> u8 {
     code
 }
 
-/// 論理の左上と大きさを装置の矩形にする。負の幅・高さは扱わない。
+/// 論理の点と大きさの装置の矩形。負の幅・高さは、点の反対の側に同じ大きさの矩形を取る (guest/patworld.golden)。
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
-    let (width, height) = (width.cast_signed(), height.cast_signed());
-    if width < 0 || height < 0 {
-        return Err(unsupported(api, Gdi32Case::NegativeWidthOrHeight));
-    }
+    let (width, height) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let (left, top) = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
-    Ok(Area::at(left, top, i64::from(width), i64::from(height)))
+    Ok(Area::at(left.saturating_add(width.min(0)), top.saturating_add(height.min(0)), width.saturating_abs(), height.saturating_abs()))
 }
 
 /// 点を写すだけで写像の下でも描ける描画。
@@ -293,8 +291,6 @@ enum Drawn<'a> {
     Line(&'a self::line::PenDraw),
     /// Rectangle の枠と中。
     Frame(&'a self::line::PenDraw),
-    /// PatBlt の塗り。
-    Fill,
 }
 
 /// 描くものの点の写し方。
@@ -312,7 +308,6 @@ fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<
         && match drawn {
             Drawn::Line(pen) => !map.worldly() && pen.cosmetic() && !(pen.width == 1 && !pen.null() && map.stretches_across()),
             Drawn::Frame(pen) => pen.cosmetic(),
-            Drawn::Fill => true,
         };
     if !points {
         return Err(unsupported(api, Gdi32Case::MappedDrawing));
@@ -322,12 +317,12 @@ fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<
     Ok(Lay::Mapped(settled, super::mapping::bits(ctx)))
 }
 
-/// 写像の下の PatBlt の矩形: 二つの角を別々に写す。写して向きが逆になる軸は、小さい側の角から大きい側の角まで
-/// (GDI.MAP.DRAWPTS・GDI.BLT.PATNEG)。
-fn mapped_area(lay: Lay, [x, y, width, height]: [i32; 4]) -> Area {
-    let (x0, y0) = lay.point(x, y);
-    let (x1, y1) = lay.point(x.wrapping_add(width), y.wrapping_add(height));
-    Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) }
+/// PatBlt が塗る画素のうち、`target` の clip に入るもの ([`Patch`])。
+fn patch(target: &Target, bits: Bits, rect: [i32; 4]) -> Region {
+    match Patch::of(target.dc.place().map(), bits, rect) {
+        Patch::Upright(area) => target.clip.intersect(area),
+        Patch::Slanted(corners) => target.clip.intersect_region(&Region::of_rows(&scan::polygon_rows(&[corners], false, 0..i64::from(target.pixels.layout().height())))),
+    }
 }
 
 /// ブラシの模様: 一色か、白黒のビットマップへの単色のブラシの 8x8 の白黒か、
@@ -583,7 +578,12 @@ fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, c
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, Brush, u8) -> Result<(), End>)]
 pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
-    let clipped = target.clip.intersect(area);
+    fill_region(ctx, api, target, &target.clip.intersect(area), brush, code)
+}
+
+/// clip の中の領域 `clipped` を、選んだブラシ `brush` と ROP の番号 `code` で塗る。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &Region, Brush, u8) -> Result<(), End>)]
+fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, clipped: &Region, brush: Brush, code: u8) -> Result<(), End> {
     if clipped.is_empty() {
         return Ok(());
     }

@@ -7,7 +7,6 @@ use crate::win::cases::Gdi32Case;
 use super::pixel::{Mix, Placing, mix_of};
 use super::rows::{Rows, replace};
 use super::*;
-use crate::win::gdi32::mapping::Lay;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
@@ -21,11 +20,8 @@ pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
         return Err(unsupported(API, Gdi32Case::RopWithSource));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let area = match lay(ctx, API, &target, Drawn::Fill)? {
-        Lay::Shift(_) => area(API, &target.dc, x.0.cast_unsigned(), y.0.cast_unsigned(), width.0.cast_unsigned(), height.0.cast_unsigned())?,
-        mapped @ Lay::Mapped(..) => mapped_area(mapped, [x.0, y.0, width.0, height.0]),
-    };
-    fill(ctx, API, &target, area, selected_brush(ctx, &target.dc)?, code)?;
+    let covered = patch(&target, crate::win::gdi32::mapping::bits(ctx), [x.0, y.0, width.0, height.0]);
+    fill_region(ctx, API, &target, &covered, selected_brush(ctx, &target.dc)?, code)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -48,8 +44,10 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     let brush = selected_brush(ctx, &target.dc)?;
     let source = target_of_source(ctx, api, source_dc)?;
     let mix = mix_of(ctx.dll(), api, &source, &target)?;
+    // 負の幅・高さは転送元の矩形も同じだけ動かすので、画素のずれは二つの点の差のまま (guest/patworld.golden)。
+    let (left, top) = target.dc.shift(api)?.point(x.cast_signed(), y.cast_signed());
     let (sx, sy) = source.dc.shift(api)?.point(source_x.cast_signed(), source_y.cast_signed());
-    let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
+    let shift = (sx.saturating_sub(left), sy.saturating_sub(top));
     let pat = if use_pattern { pattern(ctx.dll(), api, brush, &target)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, mix, pat })
 }
@@ -98,7 +96,10 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
     let input = blit_input(ctx, api, args, uses_pattern(code))?;
     if !uses_source(code) {
         let brush = selected_brush(ctx, &input.target.dc)?;
-        fill(ctx, api, &input.target, input.area, brush, code)?;
+        // 転送元を使わない転送は、PatBlt と同じ画素を塗る。
+        let [_, x, y, width, height, ..] = args.map(u32::cast_signed);
+        let covered = patch(&input.target, crate::win::gdi32::mapping::bits(ctx), [x, y, width, height]);
+        fill_region(ctx, api, &input.target, &covered, brush, code)?;
         return Ok(None);
     }
     Ok(Some((code, input)))
