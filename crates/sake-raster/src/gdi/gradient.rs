@@ -1,13 +1,19 @@
-//! GradientFill の三角形 (GRADIENT_FILL_TRIANGLE) の計算。
+//! GradientFill の矩形と三角形の計算。
 //!
 //! Windows の win32kfull の手順と同じく、色は 64 ビットの固定小数点の足し算で進む。一画素の値は上の 8 ビット。
-//! 規則は guest/gradtri.golden で確かめている (docs/measured/gdi32.md)。
+//! 規則は guest/gradtri.golden と guest/gradrect.golden で確かめている (docs/measured/gdi32.md)。
 
 use sake_num::{Clamped, host_len};
 
 use super::arc::{f32_from_i32_exact, round_fixed};
 use crate::division::ceil_div;
 use crate::geom::Rect;
+
+mod ink;
+mod rect;
+
+pub use ink::Ink;
+pub use rect::{Ramp, rectangle};
 
 /// 頂点。位置は装置の座標で、色は青・緑・赤・アルファの順 (書く 32 ビットの画素のバイトの順)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,8 +57,8 @@ pub fn extent(corners: &[Corner], used: impl IntoIterator<Item = u32>) -> Option
     })
 }
 
-/// 色の 4 つの足し込み。
-type Sum = [u64; 4];
+/// 青・緑・赤・アルファの足し込み。各色の値は上の 8 ビットから始まる。
+pub type Sum = [u64; 4];
 
 /// 足し込みを `times` 回の歩み `step` だけ進める (64 ビットで折り返す)。
 fn advance(mut sum: Sum, step: &Sum, times: i64) -> Sum {
@@ -60,18 +66,6 @@ fn advance(mut sum: Sum, step: &Sum, times: i64) -> Sum {
         *slot = slot.wrapping_add(step.wrapping_mul(times.cast_unsigned()));
     }
     sum
-}
-
-/// 足し込みの画素。各色は上の 8 ビット。
-///
-/// # 契約
-/// - 後: 青・緑・赤・アルファの順の下のバイトからの 32 ビット @test(a_pixel_takes_the_top_bytes)
-#[must_use]
-pub fn pixel(sum: Sum) -> u32 {
-    u32::from_le_bytes(sum.map(|value| {
-        let [top, ..] = value.to_be_bytes();
-        top
-    }))
 }
 
 /// 一行の区間 `[left, right)`。
@@ -88,13 +82,13 @@ pub struct Span {
 }
 
 impl Span {
-    /// `x` の画素の色。
+    /// `x` の画素の色の足し込み。[`Ink::encode`] で画素にする。
     ///
     /// # 契約
-    /// - 後: 左の画素の色に `x - left` 回の歩みを足した画素 @test(sake::guests gradtri::the_default_host_matches_windows)
+    /// - 後: 左の画素の色に `x - left` 回の歩みを足したもの @test(sake::guests gradtri::the_default_host_matches_windows)
     #[must_use]
-    pub fn at(&self, x: i64) -> u32 {
-        pixel(advance(self.color, &self.step, x.wrapping_sub(self.left)))
+    pub fn at(&self, x: i64) -> Sum {
+        advance(self.color, &self.step, x.wrapping_sub(self.left))
     }
 }
 
@@ -345,5 +339,7 @@ pub fn triangles(mut corners: Vec<Corner>, mesh: &[[u32; 3]], extent: Rect<i64>,
     (shades, result)
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 mod tests;

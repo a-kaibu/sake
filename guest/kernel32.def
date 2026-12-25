@@ -408,6 +408,7 @@ SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
 SetEndOfFile@4
 SetEnvironmentVariableA@8
+SetEnvironmentVariableW@8
 SetErrorMode@4
 SetEvent@4
 SetEventWhenCallbackReturns@8
