@@ -131,6 +131,8 @@ dlls! {
         Ws2_32 = "ws2_32";
         /// レジストリ。
         Advapi32 = "advapi32";
+        /// CNG の乱数の提供者。
+        Bcrypt = "bcrypt";
         /// プロセスの乱数 (ProcessPrng)。
         Bcryptprimitives = "bcryptprimitives";
         /// アプリのモデル (kernel.appcore)。
