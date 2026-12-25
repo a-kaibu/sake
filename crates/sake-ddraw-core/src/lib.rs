@@ -14,3 +14,4 @@ pub mod legacy;
 #[cfg(kani)]
 mod proofs;
 pub mod states;
+pub mod view;

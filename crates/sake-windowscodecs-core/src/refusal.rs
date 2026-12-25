@@ -17,6 +17,8 @@ pub enum Refusal {
     NotInitialized,
     /// WINCODEC_ERR_ALREADYLOCKED。
     AlreadyLocked,
+    /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
+    UnsupportedPixelFormat,
     /// WINCODEC_ERR_PALETTEUNAVAILABLE。
     PaletteUnavailable,
     /// WINCODEC_ERR_COMPONENTNOTFOUND。

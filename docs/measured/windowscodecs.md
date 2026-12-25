@@ -40,6 +40,21 @@
 - 32 ビットに収まらない大きさは二度目の形式の後で 0x80070216、0 の大きさは解像度の後で E_INVALIDARG
 - CreateBitmapFromSourceRect の矩形は符号付き: 負の始まりは 0 に切り詰め (長さもその分縮む)、源の外だけの矩形は E_INVALIDARG。WIC の源でも同じ
 
+## ゲストの作った源の色からのパレット (wicguestpal.golden)
+
+- 一度目の GetPixelFormat が道を決める。24bppBGR なら、ビットマップを作る道: QueryInterface({7543696A-…})、GetPixelFormat、(索引なら)
+  CopyPalette、GetSize 二度、GetPixelFormat、GetResolution、全体を一回の CopyPixels。写す矩形と行の幅は一度目の大きさで、二度目の大きさに
+  収まらなければ E_INVALIDARG
+- 他の形式は、QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、GetSize、QueryInterface({7543696A-…})、GetPixelFormat、GetSize、
+  (索引なら) CopyPalette、GetResolution、一行ずつの CopyPixels の順。行は一度目の大きさの幅と高さで、行の幅 (stride) は二度目の大きさの幅で数える
+- 二度目の形式が CMYK なら {7543696A-…} を尋ねず、二度目の GetSize の後に IWICBitmapSourceTransform をもう一度尋ねる。三度目の形式は CMYK か
+  32bppBGRA で、他は 0x88982F80。CMYK でない道の三度目の形式が CMYK なら 0x88982F80
+- 二度目の形式だけが 24bppBGR なら、GetSize は一度で、GetPixelFormat を二度聞いて全体を一回で写す
+- CopyPalette の後で色が無ければ、一行ずつの道は GetResolution を聞かずに 0x88982F45
+- 失敗はそのまま返し (一行ずつの写しはその行で止まる)、成功の答え (S_FALSE) は成功と扱う。QueryInterface の失敗は無視する。成功で何も渡さない
+  {7543696A-…} は E_INVALIDARG (IWICBitmapSourceTransform で同じ答えを返すと Windows は落ちる)
+- CMYK でない形式を答えた後で CMYK と答える源の、ビットマップを作る道の色の式は測れておらず、sake はそこで止まる
+
 ## JPEG (wicjpeg・wicskip・wicshrink.golden)
 
 - 読み手は libjpeg-turbo と同じ答えを出す (正常なファイル、算術符号、縮めた読み方)。sake の走査の解読は zune-jpeg (版を固定)

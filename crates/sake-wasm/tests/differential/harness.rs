@@ -30,7 +30,7 @@ pub(super) struct Ram {
     pub(super) space: u64,
     /// 真なら印を持たないメモリ ([`Backing::stamp`] が `None`。統括はいつも頁の世代を数え直す)。
     pub(super) stampless: bool,
-    watched: std::collections::BTreeSet<u32>,
+    watched: sake_ordered::BTreeSet<u32>,
     watch_epoch: u64,
 }
 
@@ -114,7 +114,7 @@ impl Backing for Ram {
 impl Ram {
     /// 全て 0 のメモリ。
     pub(super) fn new(code_writable: bool) -> Ram {
-        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, stampless: false, watched: std::collections::BTreeSet::new(), watch_epoch: 0 }
+        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, stampless: false, watched: sake_ordered::BTreeSet::new(), watch_epoch: 0 }
     }
 
     /// `addr` の頁の世代。

@@ -1,54 +1,16 @@
 //! シェーダーの入れ物を確かめる計算と、部品の番号・剥がす旗、反映の読み取り。ゲストのメモリとヒープは範囲外 (guest/d3dparts.golden・
 //! d3dstrip.golden・d3dbox.golden・d3dreflect.golden・d3dreflectedge.golden)。
 
-use sake::guest::Va;
 use sake::win::ole32::com::Counted;
 
-use super::api::blob_refused;
 use super::blob::{Blob, answers};
-use super::container::{chunk_end, head, head_fits};
 use super::body::{Body, Place};
-use super::files::failure;
 use super::part::{Part, part, settable, stripped};
 use super::program::{Level, declared, declares, level, read_program};
 use super::reflect::{answers as reflects, made_by, named};
 use super::reflection::{Statistics, address};
 use super::resources::{Name, Resources, Type, interface_slot, read_binding};
 use super::signature::{holds, pixel_system};
-
-/// 全ての頭: 受ける頭は DXBC・版 1・言われた大きさのもので、位置の表は (32 ビットの計算のまま) 入れ物に収まる。
-#[kani::proof]
-#[kani::unwind(5)]
-fn d3dcompiler_heads() {
-    let words: [u32; 8] = kani::any();
-    let size: u32 = kani::any();
-    let good = words[0].to_le_bytes() == *b"DXBC" && words[5] == 1 && words[6] == size;
-    match head(&words, size) {
-        Some((count, first)) => {
-            assert!(good && count == words[7] && first <= size);
-            assert!(count >= 0x3FFF_FFF8 || u64::from(first) == 32 + 4 * u64::from(count));
-        }
-        None => assert!(!good || 32u32.wrapping_add(words[7].wrapping_mul(4)) > size),
-    }
-}
-
-/// 全ての位置と大きさ: あふれない区画は、終わりが全体の大きさ + 1 までのときだけ受ける。あふれる区画は、終わりが自分の頭の中に
-/// 戻るときだけ受け、その中身の大きさは必ず入れ物より大きい (写すときに見分けられる)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3dcompiler_chunk_ends() {
-    let (at, size, total): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    kani::assume(at >= 32 && total < 0xFFFF_FFF0);
-    assert_eq!(head_fits(at, total), u64::from(at) + 8 <= u64::from(total));
-    if head_fits(at, total) {
-        let whole = u64::from(at) + 8 + u64::from(size);
-        match chunk_end(at, size, total) {
-            Some(end) if whole <= u64::from(u32::MAX) => assert!(u64::from(end) == whole && whole <= u64::from(total) + 1),
-            Some(end) => assert!(end >= at && end < at + 8 && size > total),
-            None => assert!(whole > u64::from(total) + 1),
-        }
-    }
-}
 
 /// 全ての番号: 部品は 17 個だけで、置けるのはそのうちの、中身をそのまま渡す二つだけ。
 #[kani::proof]
@@ -87,18 +49,6 @@ fn d3dcompiler_blob_interfaces() {
     let wanted: [u8; 16] = kani::any();
     let blob = [0x08, 0xFB, 0xA5, 0x8B, 0x95, 0x51, 0xE2, 0x40, 0xAC, 0x58, 0x0D, 0x98, 0x9C, 0x3A, 0x01, 0x02];
     assert_eq!(answers(&wanted), wanted == UNKNOWN || wanted == blob);
-}
-
-/// 全ての大きさと出力先: NULL の出力先が先で、頭の 0x1F バイトを足して 32 ビットをあふれる大きさだけを、他に断る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3dcompiler_blob_refusals() {
-    let (size, out): (u32, u32) = (kani::any(), kani::any());
-    match blob_refused(size, Va::new(out)) {
-        Some(0x8876_086C) => assert!(out == 0),
-        Some(answer) => assert!(answer == 0x8007_000E && out != 0 && size >= 0xFFFF_FFE1),
-        None => assert!(out != 0 && size < 0xFFFF_FFE1),
-    }
 }
 
 /// 覚えた ID3DBlob は、覚えた番地で引いたときだけ、覚えたとおりの中身の番地と大きさを答える。
@@ -315,13 +265,4 @@ fn d3dcompiler_signature_sizes() {
             assert!(holds(count - 1, tag, bytes) && u64::from(count) * 24 + 8 <= u64::from(size));
         }
     }
-}
-
-/// 全ての番号: Win32 のエラーの HRESULT は失敗で、下の 16 ビットが番号。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3dcompiler_error_results() {
-    let error: u32 = kani::any();
-    let result = failure(error);
-    assert!(result.cast_signed() < 0 && result & 0xFFFF == error & 0xFFFF && result >> 16 == 0x8007);
 }

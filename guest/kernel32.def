@@ -172,6 +172,7 @@ GetFileAttributesA@4
 GetFileAttributesExW@12
 GetFileAttributesW@4
 GetFileInformationByHandle@8
+GetFileInformationByHandleEx@16
 GetFileSize@8
 GetFileSizeEx@8
 GetFileTime@16

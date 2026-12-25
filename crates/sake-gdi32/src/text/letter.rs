@@ -74,6 +74,17 @@ pub struct Row {
 }
 
 impl Row {
+    /// 塗るか塗らないかだけの行を、右の隣の画素にも重ねた行。
+    ///
+    /// # 契約
+    /// - 後: 一画素長く、画素は元の画素か左の隣の画素が塗る画素なら塗る @test(a_bold_row_is_the_union_with_the_shifted_one) @test(sake::guests gdipsynth::the_default_host_matches_windows)
+    fn struck(&self) -> Row {
+        let blank = Depth::Of16(0);
+        let shifted = std::iter::once(blank).chain(self.depths.iter().copied());
+        let depths = self.depths.iter().copied().chain(std::iter::once(blank)).zip(shifted).map(|(here, left)| if here == blank { left } else { here }).collect();
+        Row { row: self.row, left: self.left, depths }
+    }
+
     /// 右に `right`、下に `down` 画素だけ動かした行。
     #[must_use]
     pub fn moved(&self, right: i64, down: i64) -> Row {
@@ -101,6 +112,8 @@ pub struct Sized<'a> {
     pub face: &'a Face,
     /// em の画素の数。
     pub ppem: u32,
+    /// 太字を合成するか。
+    pub bold: bool,
 }
 
 /// 書体のファイルの読めない字。
@@ -252,7 +265,7 @@ impl Sized<'_> {
             let place = |units: i16| cleartype::nearest(i64::from(units).saturating_mul(i64::from(self.ppem)).saturating_mul(64), i64::from(self.face.upm));
             contours.push(contour.iter().map(|point| Point { x: place(point.x), y: place(point.y), on: point.on }).collect());
         }
-        if contours.is_empty() { Some(Vec::new()) } else { whole_rows(Some(raster(&contours, (1, 1), Dropout::Off)?)) }
+        if contours.is_empty() { Some(Vec::new()) } else { whole_rows(Some(raster(&contours, (1, 1), Dropout::Off).map(|raster| emboldened(self.bold, raster))?)) }
     }
 
     /// グリフ `glyph` の hmtx の幅の、画素の 1/`parts` の数。
@@ -300,7 +313,10 @@ impl Sized<'_> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn mounted(&self, glyph: u16, dots: &Dots) -> Option<Stamp> {
-        let rows = dotted(dots)?;
+        let mut rows = dotted(dots)?;
+        if self.bold {
+            rows = rows.iter().map(Row::struck).collect();
+        }
         let right = rows.first().map_or(0, |row| row.left.saturating_add_unsigned(len64(row.depths.len())));
         Some(Stamp { step: self.step(glyph, (None, self.plain(glyph, 1)?))?, edge: right.saturating_mul(POINT), rows })
     }
@@ -318,7 +334,7 @@ impl Sized<'_> {
             return self.mounted(glyph, &dots);
         }
         let hinted = self.file.hinted(self.face, glyph, self.square())?;
-        let rows = whole_rows(drawn(&hinted, (1, 1)).ok()?)?;
+        let rows = whole_rows(drawn(&hinted, (1, 1)).ok()?.map(|raster| emboldened(self.bold, raster)))?;
         if rows.is_empty() && !hinted.contours.is_empty() {
             return None;
         }
@@ -392,6 +408,29 @@ impl Sized<'_> {
     }
 }
 
+/// `bold` なら、右の隣の画素にも重ねた、一画素に一つの標本の走査の結果。
+///
+/// # 契約
+/// - 後: 太字でなければそのまま。太字なら、行ごとの列は元の列と右の隣の列を一度ずつ小さい順に、箱の右の端は 1 広い @test(a_bold_raster_is_the_union_with_the_shifted_one) @test(sake::guests gdipsynth::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 標本はどの値でも (溢れは止める)
+fn emboldened(bold: bool, raster: Raster) -> Raster {
+    if !bold {
+        return raster;
+    }
+    let Raster { columns: (from, to), rows, lit } = raster;
+    let lit = lit
+        .into_iter()
+        .map(|(row, columns)| {
+            let mut both: Vec<i64> = columns.iter().flat_map(|column| [*column, column.saturating_add(1)]).collect();
+            both.sort_unstable();
+            both.dedup();
+            (row, both)
+        })
+        .collect();
+    Raster { columns: (from, to.saturating_add(1)), rows, lit }
+}
+
 /// 上向きの標本の行 `row` の、下向きの番号。
 const fn under(row: i64) -> i64 {
     row.saturating_neg().saturating_sub(1)
@@ -458,7 +497,33 @@ fn whole_rows(raster: Option<Raster>) -> Option<Vec<Row>> {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
+
+    proptest! {
+        #[test]
+        fn a_bold_row_is_the_union_with_the_shifted_one(lit in proptest::collection::vec(any::<bool>(), 0..40), left in -9i64..9) {
+            let depth = |on: &bool| if *on { Depth::Whole } else { Depth::Of16(0) };
+            let row = Row { row: 3, left, depths: lit.iter().map(depth).collect() };
+            let struck = row.struck();
+            prop_assert_eq!((struck.row, struck.left, struck.depths.len()), (3, left, lit.len().saturating_add(1)));
+            for (at, painted) in struck.depths.iter().enumerate() {
+                let here = lit.get(at).is_some_and(|on| *on);
+                let before = at.checked_sub(1).and_then(|at| lit.get(at)).is_some_and(|on| *on);
+                prop_assert_eq!(*painted, depth(&(here || before)));
+            }
+        }
+
+        #[test]
+        fn a_bold_raster_is_the_union_with_the_shifted_one(columns in proptest::collection::btree_set(-20i64..20, 0..12)) {
+            let lit: Vec<i64> = columns.iter().copied().collect();
+            let raster = || Raster { columns: (-20, 20), rows: (0, 1), lit: vec![(0, lit.clone())] };
+            prop_assert_eq!(emboldened(false, raster()), raster());
+            let both: Vec<i64> = columns.iter().flat_map(|column| [*column, column.saturating_add(1)]).collect::<std::collections::BTreeSet<i64>>().into_iter().collect();
+            prop_assert_eq!(emboldened(true, raster()), Raster { columns: (-20, 21), rows: (0, 1), lit: vec![(0, both)] });
+        }
+    }
 
     #[test]
     fn a_box_holds_every_pixel() {

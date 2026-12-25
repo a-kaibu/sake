@@ -301,7 +301,7 @@ fn resolution_in(contents: &[Vec<u8>]) -> Result<[u32; 4], Halt> {
 /// - 変える: ctx
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32) -> Result<(), Halt> {
+pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, palette: u32) -> Result<(), Halt> {
     if palette != 0 {
         drop_reference(ctx, API, palette)?;
     }

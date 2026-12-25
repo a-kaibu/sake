@@ -278,7 +278,7 @@ fn inputs(rng: &mut Rng) -> [Datum<u64>; 5] {
 #[test]
 fn vector_nodes_mean_what_the_lane_functions_compute() {
     let mut rng = Rng::new(128);
-    let bins: std::collections::BTreeSet<String> = VectorBin::every().map(|op| format!("{op:?}")).collect();
+    let bins: sake_ordered::BTreeSet<String> = VectorBin::every().map(|op| format!("{op:?}")).collect();
     assert_eq!((bins.len(), VectorBin::every().count(), VectorUn::every().count()), (86, 86, 50));
     for _ in 0..2_000 {
         let values = inputs(&mut rng);

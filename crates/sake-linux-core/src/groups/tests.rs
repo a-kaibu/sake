@@ -1,6 +1,6 @@
 //! グループとセッションの判断の性質。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
