@@ -1598,6 +1598,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 list `sake_advapi32::registry::tree::Value`,
   6 list text,
   7 list text,
+  8? { 1? u64, },
 };
 `sake_advapi32::registry::tree::Registry` = {
   1 list { 1 u64, 2 `sake_advapi32::registry::tree::Node`, },
@@ -2866,12 +2867,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_dxgi::d2d1::brush::Solid`, },
   4 { 1 `sake_dxgi::d2d1::brush::Linear`, },
   5 { 1 `sake_dxgi::d2d1::brush::Stops`, },
+  6 { 1 `sake_dxgi::d2d1::surface::Shared`, },
 >;
 `sake_dxgi::d2d1::state::State` = {
   1 u32,
   2 u32,
   3 array 4 packed u32,
   4 array 6 packed u32,
+};
+`sake_dxgi::d2d1::surface::Shared` = {
+  1 u32,
+  2 array 2 packed u32,
+  3 `sake_vector::form::Format`,
+  4 array 2 list u32,
+  5 u32,
 };
 `sake_dxgi::d2d1::target::Place` = <
   1 { 1 u32, 2 u32, 3 bool, 4? `sake_vector::image::Image`, 5? u32, },
@@ -7085,11 +7094,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 `sake_image::place::Rect`, },
 >;
+`sake_windowscodecs::converter::Asked` = {
+  1 u32,
+  2 u32,
+  3 f64,
+  4 u32,
+};
 `sake_windowscodecs::converter::Converter` = <
   1 {},
   2 { 1 u32, },
   3 { 1 u32, },
   4 { 1 `sake_windowscodecs::converter::Ready`, },
+  5 { 1 u32, },
+  6 { 1 u32, },
 >;
 `sake_windowscodecs::converter::Ready` = {
   1 u32,
@@ -7097,6 +7114,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_image::dither::Converting`,
   4 `sake_image::dither::Errors`,
   5 `sake_windowscodecs::converter::Shown`,
+  6? { 1? `sake_image::place::Size`, },
 };
 `sake_windowscodecs::converter::Shown` = <
   1 {},
@@ -7173,6 +7191,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_windowscodecs::foreign::Start`, 2 `sake_image::format::Format`, },
   7 { 1 `sake_windowscodecs::foreign::Sizing`, },
   8 { 1 `sake_windowscodecs::foreign::Copying`, },
+  9 { 1 `sake_windowscodecs::foreign::convert::Step`, },
 >;
 `sake_windowscodecs::foreign::Turner` = {
   1 u32,
@@ -7180,6 +7199,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_image::format::Format`,
   4 `sake_image::place::Size`,
 };
+`sake_windowscodecs::foreign::convert::Init` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 `sake_windowscodecs::converter::Asked`,
+};
+`sake_windowscodecs::foreign::convert::Plan` = {
+  1 `sake_windowscodecs::foreign::convert::Init`,
+  2 `sake_image::format::Format`,
+};
+`sake_windowscodecs::foreign::convert::Run` = {
+  1 u32,
+  2 { 1 u32, 2 u32, },
+  3 u32,
+  4 u32,
+  5 u32,
+  6 u32,
+  7 u32,
+  8 u32,
+  9 u32,
+};
+`sake_windowscodecs::foreign::convert::Step` = <
+  1 { 1 `sake_windowscodecs::foreign::convert::Init`, },
+  2 { 1 `sake_windowscodecs::foreign::convert::Init`, },
+  3 { 1 `sake_windowscodecs::foreign::convert::Init`, 2 `sake_image::format::Format`, },
+  4 { 1 `sake_windowscodecs::foreign::convert::Init`, 2 `sake_image::format::Format`, 3 `sake_image::format::Format`, },
+  5 { 1 `sake_windowscodecs::foreign::convert::Plan`, },
+  6 { 1 `sake_windowscodecs::foreign::convert::Plan`, 2 `sake_image::format::Format`, },
+  7 { 1 `sake_windowscodecs::foreign::convert::Plan`, 2 `sake_image::format::Format`, 3 `sake_image::place::Size`, 4 u32, },
+  8 { 1 `sake_windowscodecs::foreign::convert::Run`, },
+>;
 `sake_windowscodecs::foreign::plan::Plan` = {
   1 `sake_image::place::Turn`,
   2 `sake_image::format::Format`,
@@ -7753,6 +7803,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 `sake_xaudio2_core::engine::Change`,
 };
+`sake_xaudio2_core::filter::Memory` = {
+  1 f32,
+  2 f32,
+};
 `sake_xaudio2_core::format::Format` = {
   1 u32,
   2 u16,
@@ -7856,6 +7910,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_xaudio2_core::voice::Filter`,
   5 { 1? `sake_xaudio2_core::voice::Filter`, },
   6 `sake_xaudio2_core::blend::Blend`,
+  7? list `sake_xaudio2_core::filter::Memory`,
 };
 `sake_xaudio2_core::voice::SendFiltering` = <
   1 {},
@@ -7881,4 +7936,5 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 `sake_xaudio2_core::voice::Filter`,
   8 { 1? `sake_xaudio2_core::voice::Filter`, },
   9 `sake_xaudio2_core::voice::Kind`,
+  10? list `sake_xaudio2_core::filter::Memory`,
 };

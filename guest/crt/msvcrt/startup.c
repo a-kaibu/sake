@@ -27,16 +27,6 @@ static OnExit *exits;
 static size_t exit_count;
 static size_t exit_room;
 
-static int same_name(const char *entry, const char *name, size_t n) {
-    size_t i;
-    for (i = 0; i < n; i++) {
-        if (tolower((unsigned char)entry[i]) != tolower((unsigned char)name[i])) {
-            return 0;
-        }
-    }
-    return entry[n] == '=';
-}
-
 /* プロセスの初めの環境の写しから _environ を作る (= で始まる隠れた変数は入れない)。 */
 static int build_environ(void) {
     char *block = GetEnvironmentStringsA();
@@ -321,33 +311,4 @@ void exit(int code) {
 
 void _exit(int code) {
     ExitProcess((DWORD)code);
-}
-
-/* 初めの環境 (_environ) から、名前を大文字と小文字を区別せずに探す。 */
-static char *find_environ(const char *name) {
-    size_t n;
-    char **entry;
-    if (name == NULL || _environ == NULL) {
-        return NULL;
-    }
-    n = strlen(name);
-    for (entry = _environ; *entry != NULL; entry++) {
-        if (same_name(*entry, name, n)) {
-            return *entry + n + 1;
-        }
-    }
-    return NULL;
-}
-
-/* 環境の錠 (ENV_LOCK) を取って探す。 */
-char *getenv(const char *name) {
-    char *value;
-    if (name == NULL) {
-        invalid_parameter();
-        return NULL;
-    }
-    lock_number(ENV_LOCK);
-    value = find_environ(name);
-    unlock_number(ENV_LOCK);
-    return value;
 }

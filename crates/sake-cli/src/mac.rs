@@ -2,6 +2,7 @@
 //!
 //! プログラムは空のディレクトリから始まり、作ったファイルはメモリの中だけにある (ホストのファイルは見えない)。環境変数は渡さない。
 
+use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -12,6 +13,7 @@ use sake::run::Reference;
 use sake_mac::run::{self, Options};
 use sake_mac::stack::Contents;
 
+use crate::input::StandardInput;
 use crate::{NOT_EXITED, USAGE, read};
 
 /// 使い方。
@@ -68,6 +70,6 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
         ExitCode::from(USAGE)
     })?;
     let mut host = NativeHost::new(std::path::PathBuf::new());
-    let outcome = run::run(&mut host, &mut Reference, &mut files, &exe, contents, options);
+    let outcome = run::run(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &mut files, &exe, contents, options);
     Ok(finish(outcome.end, outcome.steps))
 }

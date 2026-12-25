@@ -14,7 +14,7 @@ const PIECE: usize = 65_536;
 type Piece = Result<Vec<u8>, StorageError>;
 
 /// プロセスの標準入力。
-pub(super) struct StandardInput {
+pub(crate) struct StandardInput {
     pieces: Receiver<Piece>,
     /// 今の塊と、その中で読み終えた長さ。
     piece: Vec<u8>,
@@ -25,7 +25,7 @@ pub(super) struct StandardInput {
 /// `source` を終わりまで読み、塊を `pieces` へ送る。受け取る側が無くなれば止める。
 ///
 /// # 契約
-/// - 後: 届いた順の塊を送り、終われば空の塊を、読めなければその理由を送って戻る @test(sake-cli::bin/sake linux::input::tests::waiting_sees_what_has_arrived)
+/// - 後: 届いた順の塊を送り、終われば空の塊を、読めなければその理由を送って戻る @test(sake-cli::bin/sake input::tests::waiting_sees_what_has_arrived)
 fn pump(mut source: impl io::Read, pieces: &SyncSender<Piece>) {
     loop {
         let mut piece = vec![0; PIECE];
@@ -48,8 +48,8 @@ impl StandardInput {
     /// `source` を別のスレッドで読み始める。
     ///
     /// # 契約
-    /// - 後: まだ何も読んでいない入力 @test(sake-cli::bin/sake linux::input::tests::waiting_sees_what_has_arrived)
-    pub(super) fn new(source: impl io::Read + Send + 'static) -> StandardInput {
+    /// - 後: まだ何も読んでいない入力 @test(sake-cli::bin/sake input::tests::waiting_sees_what_has_arrived)
+    pub(crate) fn new(source: impl io::Read + Send + 'static) -> StandardInput {
         let (sender, pieces) = sync_channel(1);
         std::thread::spawn(move || pump(source, &sender));
         StandardInput { pieces, piece: Vec::new(), done: 0, ended: false }

@@ -6,7 +6,7 @@ use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control, Stream};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Kind, Refusal, Room, Shown, Status, Whence};
+use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -32,6 +32,8 @@ pub(super) const SMALL_END: i64 = 0x7FFF_FFFF;
 /// 書ける記述子の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sink {
+    /// 装置。
+    Device(Device),
     /// 標準出力か標準エラー。
     Host(Stream),
     /// ファイルか、ゲストの作ったパイプ。
@@ -74,11 +76,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 標準の入出力は向き、他はファイル @test(memory_calls_match_linux)
     ///
     /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
-    pub(super) fn mappable(&self, descriptor: u32) -> Option<Direction> {
-        self.disk.port(descriptor).ok().map(|port| match port {
+    pub(super) fn mappable(&self, descriptor: u32, offset: u64) -> Option<Direction> {
+        let port = self.disk.port(descriptor).ok()?;
+        Some(match port {
             Some(Port::Input) => Direction::Read,
             Some(Port::Output(_)) => Direction::Write,
-            None => Direction::File,
+            None => {
+                let fd = descriptor.cast_signed();
+                match self.disk.files.device(fd).ok()? {
+                    Some(device) => {
+                        let access = self.disk.files.opened(fd).ok()?.access;
+                        Direction::Device { zero: device == Device::Zero, reads: access.reads(), writes: access.writes(), shifted: offset != 0 }
+                    }
+                    None => Direction::File,
+                }
+            }
         })
     }
 
@@ -203,6 +215,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece]) -> Result<u64, Failure>)]
     fn read_file(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
         self.reach(pieces)?;
+        if let Ok(Some(device)) = self.disk.files.device(fd) {
+            if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
+                return Err(Errno::BadDescriptor.into());
+            }
+            return self.read_device(device, pieces);
+        }
         self.within(fd, None, asked(pieces), Access::reads)?;
         self.tick();
         // (長さが 0 でも、読める記述子かは確かめる)
@@ -234,6 +252,67 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         Ok(done)
+    }
+
+    /// 装置から読む。`/dev/null` は終わりで、他は頼まれた長さの全てを、0 か乱数で満たす。
+    ///
+    /// # 契約
+    /// - 拒む: 1 バイトも写せなければ EFAULT、ホストが乱数を作れなければ `End::Host`
+    /// - 後: 写した長さ @test(devices_match_linux)
+    /// - 変える: self.input, self.memory
+    /// - 失敗: 変えうる self.input, self.memory — 写す途中で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, Device, &[Piece]) -> Result<u64, Failure>)]
+    fn read_device(&mut self, device: Device, pieces: &[Piece]) -> Result<u64, Failure> {
+        let random = match device {
+            Device::Null => return Ok(0),
+            Device::Zero | Device::Full => false,
+            Device::Random | Device::Urandom => true,
+        };
+        let mut left = transfer(u64::MAX);
+        let mut done = 0u64;
+        for &(start, len) in pieces {
+            let mut at = start;
+            let mut rest = transfer(len).min(left);
+            left = left.saturating_sub(rest);
+            while rest > 0 {
+                let mut piece = [0u8; PIPE_PIECE];
+                let room = piece.get_mut(..rest.min(PIPE_PIECE)).unwrap_or(&mut []);
+                if random {
+                    self.input.random(room).map_err(|error| Failure::End(End::Host(error)))?;
+                }
+                let copied = self.memory.copy_out(at, room)?;
+                done = done.saturating_add(len64(copied));
+                if copied < room.len() {
+                    return if done == 0 { Err(Errno::BadAddress.into()) } else { Ok(done) };
+                }
+                at = at.wrapping_add(len64(copied));
+                rest = rest.saturating_sub(copied);
+            }
+        }
+        Ok(done)
+    }
+
+    /// 装置へ書く。
+    ///
+    /// # 契約
+    /// - 拒む: `/dev/full` なら ENOSPC。乱数の装置は、1 バイトも読めなければ EFAULT
+    /// - 後: `/dev/null` と `/dev/zero` は、内容を読まずに、頼まれた長さ。乱数の装置は読めた長さ @test(devices_match_linux)
+    /// - 変える: self.memory
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(&mut Self, Device, &[Piece]) -> Result<u64, Failure>)]
+    fn write_device(&mut self, device: Device, pieces: &[Piece]) -> Result<u64, Failure> {
+        match device {
+            Device::Null | Device::Zero => Ok(len64(transfer(asked(pieces)))),
+            Device::Full => Err(Errno::NoSpace.into()),
+            Device::Random | Device::Urandom => {
+                let Gathered { data, whole } = self.gather(pieces)?;
+                if data.is_empty() && !whole { Err(Errno::BadAddress.into()) } else { Ok(len64(data.len())) }
+            }
+        }
     }
 
     /// パイプから、ページごとに読む。ページの途中で写せない番地に当たれば、そのページは読まなかったことになる。
@@ -330,7 +409,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(Port::Input) => Err(Errno::BadDescriptor.into()),
             None => {
                 let access = self.disk.files.opened(descriptor.cast_signed()).map_err(failure)?.access;
-                if access.writes() { Ok(Sink::File) } else { Err(Errno::BadDescriptor.into()) }
+                if !access.writes() {
+                    return Err(Errno::BadDescriptor.into());
+                }
+                Ok(self.disk.files.device(descriptor.cast_signed()).map_err(failure)?.map_or(Sink::File, Sink::Device))
             }
         }
     }
@@ -348,6 +430,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn write(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u64, Failure> {
         let sink = self.sink(descriptor)?;
         self.reach(pieces)?;
+        if let Sink::Device(device) = sink {
+            return self.write_device(device, pieces);
+        }
         self.within(descriptor.cast_signed(), None, asked(pieces), Access::writes)?;
         let Gathered { mut data, whole } = self.gather(pieces)?;
         let asked = transfer(asked(pieces));
@@ -418,6 +503,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn pour(&mut self, descriptor: u32, sink: Sink, data: &[u8]) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
         let written = match sink {
+            Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
+            Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {
                 self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))?;
@@ -479,6 +566,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(data.get(..room).unwrap_or(data))
     }
 
+    /// 位置を指す読み書きの先が装置なら、その装置。装置はどの位置も同じ。
+    ///
+    /// # 契約
+    /// - 拒む: 装置なら、負の位置は EINVAL、`allowed` の向きに開いていなければ EBADF
+    /// - 後: 装置でなければ `None` @test(devices_match_linux)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
+    fn placed_device(&self, fd: i32, offset: i64, allowed: impl Fn(Access) -> bool) -> Result<Option<Device>, Failure> {
+        // (開いていない記述子は、後の確かめが Linux の順で断る)
+        let device = self.disk.files.device(fd).ok().flatten();
+        if device.is_some() {
+            if offset < 0 {
+                return Err(Errno::Invalid.into());
+            }
+            if !allowed(self.disk.files.opened(fd).map_err(failure)?.access) {
+                return Err(Errno::BadDescriptor.into());
+            }
+        }
+        Ok(device)
+    }
+
     /// pread64(2)。
     ///
     /// # 契約
@@ -491,6 +599,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u64, Failure>)]
     pub(super) fn read_at(&mut self, fd: i32, (start, len): Piece, offset: i64) -> Result<u64, Failure> {
         self.reach(&[(start, len)])?;
+        if let Some(device) = self.placed_device(fd, offset, Access::reads)? {
+            return self.read_device(device, &[(start, len)]);
+        }
         self.within(fd, Some(offset), len, Access::reads)?;
         let (mut at, mut from, mut rest, mut done) = (start, offset, transfer(len), 0u64);
         let mut room = vec![0; rest.min(FILE_PIECE)];
@@ -523,6 +634,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u64, Failure>)]
     pub(super) fn write_at(&mut self, fd: i32, piece: Piece, offset: i64) -> Result<u64, Failure> {
         self.reach(&[piece])?;
+        if let Some(device) = self.placed_device(fd, offset, Access::writes)? {
+            return self.write_device(device, &[piece]);
+        }
         self.within(fd, Some(offset), piece.1, Access::writes)?;
         // (内容を読む前に、書けるかを確かめる)
         self.disk.files.write_at(fd, &[], offset).map_err(failure)?;
@@ -588,13 +702,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Ok(0);
             }
         }
+        // (`/dev/full` は写す先にできない)
+        if sink == Sink::Device(Device::Full) {
+            return Err(Errno::Invalid.into());
+        }
         let appends = !piped && self.disk.files.opened(to.cast_signed()).map_err(failure)?.status.has(Status::APPEND);
         if appends {
             return Err(Errno::Invalid.into());
         }
+        let mut generated = None;
         match self.disk.files.stat_open(source).map_err(failure)? {
             Shown::Node(stat) => match stat.kind {
                 Kind::File => {}
+                // (`/dev/null` は写す元にできない)
+                Kind::Device(Device::Null) => return Err(Errno::Invalid.into()),
+                Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => generated = Some(device),
                 // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
                 Kind::Directory | Kind::Link => {
                     if !piped {
@@ -613,7 +735,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut room = vec![0; rest.min(FILE_PIECE)];
         while rest > 0 {
             let piece = room.get_mut(..rest.min(FILE_PIECE)).unwrap_or(&mut []);
-            let got = self.disk.files.peek_at(source, piece, at).map_err(failure)?;
+            let got = match generated {
+                Some(Device::Null | Device::Zero | Device::Full) => {
+                    piece.fill(0);
+                    piece.len()
+                }
+                Some(Device::Random | Device::Urandom) => {
+                    self.input.random(piece).map_err(|error| Failure::End(End::Host(error)))?;
+                    piece.len()
+                }
+                None => self.disk.files.peek_at(source, piece, at).map_err(failure)?,
+            };
             if got == 0 {
                 break;
             }
