@@ -4254,6 +4254,11 @@ about = "Direct3D 8 の光・霧・切り取りの面・座標の巻き・行列
 golden = true
 
 [[guest]]
+name = "d3d8log"
+about = "Direct3D 8 の段の位置の対数の値を読むゲスト (`guest/d3d8log.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8mip"
 about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
 golden = true
