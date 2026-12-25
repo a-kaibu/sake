@@ -204,7 +204,7 @@ static const char *const SCENES[] = {
     "P0o Ta/-", "P0op Ta/-", "P0op Tb/-", "P0op Tab/-", "P0oo Ta/-", "P0op C0h", "P0op C0j", "P0op C0i",
     "Ta/- U1j", "Ta/- U1h", "Tab/- U2h", "Tab/- U2i", "Tb/- U0m", "Tab/- U1m", "Tabf/- U1m", "U1j Ta/-", "U1m Tg/-", "Bab/-/1l", "Bab/-/1h", "Ba/-/1h", "Bab/-/2h", "Baa/-/2m", "Baa/-/1m",
     "Ta/- Bb/-/1", "Bab/-/0m", "Ba-b/-/1m", "Ba-b/-/2m",
-    "U1m Vab/-/1", "U1m Vab/-/0", "U1m Vab/-/3", "U0m Va/-/0", "U0mn Vab/-/2", "U1mn Va/v/0", "U1m V-b/-/0", "U1m V/-/0", "U2i Vab/-/2", "U1h V-a/-/0",
+    "U1m Vab/-/1", "U1m Vab/-/0", "U1m Vab/-/3", "U0m Va/-/0", "U0mn Vab/-/2", "U1mn Va/v/0", "U1m V-b/-/0", "U1m V/-/0", "U2i Vab/-/2", "U1h V-a/-/0", "U1m Vb-/-/0", "U1mn Vab/-/0", "U1mn V--/-/0", "U2m Va--/-/0", "U0mn V-b/-/0", "U0-n Va/-/0",
     /* 断られた計算の段の呼び出しの後の、重なりの調べ方。 */
     "C2hl C2nn", "C2hl C2nn U2lj", "C1im C0ik Tb/-", "C0hil C0mm-", "C0hil C0mm- Ta/-", "C0hil C0mm- Tb/-", "C0hil C0m-m Ta/-", "C0hil C0mm Ta/-", "C0hilm C0nn-- C3- Ta/-",
     "C0hi C0nn Ta/- P0o", "C0hi C0nn P0o", "C0hi C0nn P0op", "C0hi C0nn P0op Ta/-", "C0h C0hh Ta/-", "C0h C0hh X Taa/-", "C0hi C0nn X Ta/- P0o", "C0hi C0nn X T-/- Tab/- C0h",
