@@ -79,6 +79,10 @@ static void describe_words(DWORD *into) {
 }
 
 /* 一つだけ語を変えた説明で作る。 */
+static const DWORD LEVELS[] = {0xB000, 0xA000};
+
+typedef DWORD(WINAPI *CREATE_FOR_HWND)(void *factory, void *device, HWND hwnd, const DWORD *desc, const DWORD *full, void *output, void **chain);
+
 static const struct {
     const char *name;
     DWORD at, value, at2, value2;
@@ -197,6 +201,76 @@ static void own_factory(void) {
     SLOT(COUNT, own, RELEASE)(own);
 }
 
+/* 同じ説明を IDXGIFactory2::CreateSwapChainForHwnd の形にして作る (別の工場から)。 */
+static void for_hwnd(void) {
+    DWORD i, words[WORDS];
+    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        DWORD desc[12], full[5], answer, factories, devices = refs(device);
+        void *chain = (void *)0x11, *parent = NULL;
+        describe_words(words);
+        words[CASES[i].at] = CASES[i].value;
+        words[CASES[i].at2] = CASES[i].value2;
+        desc[0] = words[WIDTH];
+        desc[1] = words[HEIGHT];
+        desc[2] = words[FORMAT];
+        desc[3] = 0;
+        desc[4] = words[SAMPLES];
+        desc[5] = words[QUALITY];
+        desc[6] = words[USAGE];
+        desc[7] = words[BUFFERS];
+        desc[8] = 0;
+        desc[9] = words[EFFECT];
+        desc[10] = 0;
+        desc[11] = words[FLAGS];
+        full[0] = words[NUMERATOR];
+        full[1] = words[DENOMINATOR];
+        full[2] = words[SCANLINE];
+        full[3] = words[SCALING];
+        full[4] = words[WINDOWED];
+        factories = refs(factory);
+        SetLastError(1234u);
+        answer = SLOT(CREATE_FOR_HWND, factory, FACTORY2_CREATE_SWAP_CHAIN_FOR_HWND)(factory, device, (HWND)words[WINDOW], desc, full, NULL, &chain);
+        put("hwnd.");
+        say(CASES[i].name, answer);
+        if (answer != 0) {
+            put_value("out", (DWORD)chain);
+            done();
+            continue;
+        }
+        put_value("device", refs(device) - devices);
+        put_value("factory", refs(factory) - factories);
+        put_value("parent", SLOT(GET_BY, chain, FACTORY2_GET_PARENT)(chain, &IID_FACTORY, &parent));
+        put_value("parent.same", parent == factory);
+        if (parent != NULL) {
+            SLOT(COUNT, parent, RELEASE)(parent);
+        }
+        say_desc(chain);
+        say_buffer(chain);
+        put_value("release", SLOT(COUNT, chain, RELEASE)(chain));
+        done();
+        SLOT(FLUSH_CALL, context, CONTEXT2_FLUSH)(context);
+    }
+}
+
+/* D3D11CreateDevice の、省ける出力。 */
+static void plain(const char *name, DWORD wants) {
+    void *made = (void *)0x11, *immediate = (void *)0x11;
+    DWORD level = 0x11, answer;
+    SetLastError(1234u);
+    answer = D3D11CreateDevice(NULL, 5, NULL, 0, LEVELS, 2, 7, wants & 2 ? &made : NULL, wants & 4 ? &level : NULL, wants & 8 ? &immediate : NULL);
+    say(name, answer);
+    put_value("level", level);
+    put_value("device", made == (void *)0x11 ? 0x11 : made != NULL);
+    put_value("context", immediate == (void *)0x11 ? 0x11 : immediate != NULL);
+    if (immediate != NULL && immediate != (void *)0x11) {
+        put_value("context.release", SLOT(COUNT, immediate, RELEASE)(immediate));
+    }
+    if (made != NULL && made != (void *)0x11) {
+        put_value("device.release", SLOT(COUNT, made, RELEASE)(made));
+    }
+    done();
+}
+
 static void refusals(void) {
     DWORD words[WORDS], answer;
     void *chain = (void *)0x11, *not_device = factory;
@@ -222,7 +296,6 @@ static void refusals(void) {
     done();
 }
 
-static const DWORD LEVELS[] = {0xB000, 0xA000};
 
 /* D3D11CreateDeviceAndSwapChain を、渡さない出力を NULL にして呼ぶ。 */
 static void together(const char *name, const DWORD *desc, DWORD wants) {
@@ -292,6 +365,16 @@ static void combined(void) {
     describe_words(words);
     words[BUFFERS] = 0;
     together("bad.buffers", words, 15);
+    together("bad.nochain", words, 14);
+    words[BUFFERS] = 1;
+    words[FORMAT] = 0;
+    together("badformat.chain.only", words, 1);
+    plain("plain.all", 14);
+    plain("plain.nothing", 0);
+    plain("plain.device", 2);
+    plain("plain.level", 4);
+    plain("plain.context", 8);
+    plain("plain.nolevel", 10);
 }
 
 void entry(void) {
@@ -304,6 +387,7 @@ void entry(void) {
     CreateDXGIFactory1(&IID_DXGI_FACTORY1, &factory);
     cases();
     own_factory();
+    for_hwnd();
     refusals();
     combined();
     ExitProcess(0);
