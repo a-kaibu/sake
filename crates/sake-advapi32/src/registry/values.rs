@@ -2,7 +2,7 @@
 //! `RegDeleteValueA`)。規則は [`super`] の頭にある。
 
 use super::answers::{Answer, Delivery, Listing, answer_of, delivery, value_listing};
-use super::tree::{Data, Known, TextKind, Value};
+use super::tree::{Data, Known, Node, TextKind, Value};
 use super::{ACCESS_DENIED, FILE_NOT_FOUND, INVALID_HANDLE, MORE_DATA, NO_MORE_ITEMS, Opened, SUCCESS, known_key, ansi_name, len32, put, put_bytes, read_arg, read_name, readable_key, resolve};
 use sake::end::End;
 use sake::guest::Va;
@@ -16,13 +16,14 @@ use sake::win::kernel32::folders::Chars;
 use sake::win::{Reply, state};
 
 /// レジストリの値の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(Advapi32, "RegEnumValueA", reg_enum_value_a),
     api!(Advapi32, "RegQueryValueExA", reg_query_value_ex_a),
     api!(Advapi32, "RegQueryValueExW", reg_query_value_ex_w),
     api!(Advapi32, "RegSetValueExA", reg_set_value_ex_a),
     api!(Advapi32, "RegSetValueExW", reg_set_value_ex_w),
     api!(Advapi32, "RegDeleteValueA", reg_delete_value_a),
+    api!(Advapi32, "RegDeleteValueW", reg_delete_value_w),
 ];
 
 /// REG_SZ
@@ -149,6 +150,16 @@ fn stored_of(api: &'static str, chars: Chars, kind: u32, bytes: Vec<u8>) -> Resu
 
 /// 値を書く (RegSetValueExA と RegSetValueExW)。
 ///
+/// 値を書き換えるキー。キーでないハンドルと KEY_SET_VALUE の無いハンドルは、内側の `Err` に答えを持つ。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hkey) -> Result<Result<&mut Node, u32>, End>)]
+fn writable<'c>(ctx: &'c mut Ctx<'_, '_, Advapi32>, api: &'static str, key: Hkey) -> Result<Result<&'c mut Node, u32>, End> {
+    let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Err(INVALID_HANDLE)) };
+    if !rights.set() {
+        return Ok(Err(ACCESS_DENIED));
+    }
+    Ok(Ok(ctx.dll_mut().registry.node_mut(id).ok_or(state("レジストリのキー"))?))
+}
+
 /// # 契約
 /// - 拒む: reserved、[`stored_of`] の拒む値、[`known_key`] の拒むキー、読めない引数なら `End`
 /// - 後: 値を (同じ名前があれば置き換えて) 書いて 0。KEY_SET_VALUE の無いハンドルは何も書かずに ERROR_ACCESS_DENIED (guest/regw.golden の set.readonly)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
@@ -164,11 +175,10 @@ fn store_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
     let name = read_name(ctx, api, chars, name)?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), data, usize::try_from(size.0).map_err(|_| state("値の長さ"))?).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(api, chars, kind.0, bytes)?;
-    let Some(Opened { id, rights }) = known_key(ctx, api, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    if !rights.set() {
-        return Ok(Reply::Return(ACCESS_DENIED));
-    }
-    let node = ctx.dll_mut().registry.node_mut(id).ok_or(state("レジストリのキー"))?;
+    let node = match writable(ctx, api, key)? {
+        Ok(node) => node,
+        Err(refused) => return Ok(Reply::Return(refused)),
+    };
     match node.value_index(&name) {
         Some(index) => {
             if let Some(value) = node.values.get_mut(index) {
@@ -251,25 +261,27 @@ fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, res
     Ok(Reply::Return(SUCCESS))
 }
 
-/// # 契約
-/// - 拒む: [`known_key`] の拒むキー、KEY_SET_VALUE の無いハンドル (Windows で測っていない)、読めない名前なら `End`
-/// - 後: 値が無ければ ERROR_FILE_NOT_FOUND、あれば消して 0 @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va)) -> Result<Reply, End>)]
-fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (Hkey, Va)) -> Result<Reply, End> {
-    const API: &str = "RegDeleteValueA";
-    let name = read_name(ctx, API, Chars::Ansi, name)?;
-    let Some(Opened { id, rights }) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    if !rights.set() {
-        return Err(unsupported(API, Advapi32Case::UnmeasuredKeyRights));
-    }
-    let node = ctx.dll_mut().registry.node_mut(id).ok_or(state("レジストリのキー"))?;
+/// RegDeleteValueA と RegDeleteValueW。
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va)) -> Result<Reply, End>)]
+fn delete_value(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name): (Hkey, Va)) -> Result<Reply, End> {
+    let name = read_name(ctx, api, chars, name)?;
+    let node = match writable(ctx, api, key)? {
+        Ok(node) => node,
+        Err(refused) => return Ok(Reply::Return(refused)),
+    };
     let Some(index) = node.value_index(&name) else {
         return Ok(Reply::Return(FILE_NOT_FOUND));
     };
     node.values.remove(index);
     Ok(Reply::Return(SUCCESS))
+}
+
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va)) -> Result<Reply, End>)]
+fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va)) -> Result<Reply, End> {
+    delete_value(ctx, "RegDeleteValueA", Chars::Ansi, args)
+}
+
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va)) -> Result<Reply, End>)]
+fn reg_delete_value_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va)) -> Result<Reply, End> {
+    delete_value(ctx, "RegDeleteValueW", Chars::Wide, args)
 }
