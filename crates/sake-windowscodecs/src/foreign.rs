@@ -6,6 +6,7 @@
 //!   出力先のまま源に尋ね、源の答えをそのまま返す。
 //! - 画素は持たない。そのままの向きと切り抜きは源の CopyPixels そのもので、他の向きは [`plan`] の順に読む。
 
+pub mod convert;
 mod plan;
 
 use sake_image::{Format, Size, Turn};
@@ -48,6 +49,9 @@ const IID_PLANAR: [u8; 16] = guid(0x3AFF_9CCE, 0xBE95, 0x4303, [0xB9, 0x27, 0xE7
 const IID_TRANSFORM: [u8; 16] = guid(0x3B16_811B, 0x6A43, 0x4EC9, [0xB7, 0x13, 0x3D, 0x5A, 0x0C, 0x13, 0xB9, 0x40]);
 /// IWICBitmap。
 const IID_BITMAP: [u8; 16] = guid(0x0000_0121, 0xA8F2, 0x4877, [0xBA, 0x0A, 0xFD, 0x2B, 0x66, 0x45, 0xFB, 0x94]);
+
+/// 形式の変換器が、変換を決めた後で源に尋ねるインターフェイス (CI の windows-2025 で IID を測った)。
+const IID_CONVERTING: [u8; 16] = guid(0x7543_696A, 0xBC8D, 0x46B0, [0x5F, 0x81, 0x8D, 0x95, 0x72, 0x89, 0x72, 0xBE]);
 
 /// ゲストの作った源の上の向きの変換。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -121,7 +125,7 @@ pub struct Sizing {
 }
 
 /// 源を呼んだ後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, Save)]
 pub enum Step {
     /// 切り抜きの初期化が、源の大きさを聞いた。
     #[save(1)]
@@ -157,6 +161,9 @@ pub enum Step {
     /// 源の行を読んだ。
     #[save(8)]
     Read(#[save(1)] Copying),
+    /// 形式の変換器の初期化か写し。
+    #[save(9)]
+    Convert(#[save(1)] convert::Step),
 }
 
 /// 源 `source` の `slot` 番目の方法の番地と、this を先頭に足した引数。
@@ -349,6 +356,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             begin(ctx, sizing, size_in(contents)?)
         }
         Step::Read(copying) => read_back(ctx, copying, result),
+        Step::Convert(step) => convert::returned(ctx, step, result, contents),
     }
 }
 
@@ -408,9 +416,10 @@ pub(super) enum Call {
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Call) -> Result<Option<Reply>, Halt> {
     const API: &str = "IWICBitmapSource";
     let (source, size, turner, rect) = match object(ctx, API, this)? {
+        Object::Converter(_) => return convert::answered(ctx, this, call),
         Object::GuestClipper(clipper) => (clipper.source, clipper.rect.size, None, Some(clipper.rect)),
         Object::GuestTurner(turner) => (turner.source, turner.size, Some(*turner), None),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
+        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
     };
     let swaps = turner.is_some_and(|turner| turner.turn.swaps());
     let reply = match call {
@@ -624,13 +633,14 @@ fn put(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, at: u32, (x, width)
 /// ゲストの作った源の上の物なら、その源。
 ///
 /// # 契約
-/// - 後: 参照を一つ持つ源 @test(sake::guests wicguest::the_default_host_matches_windows)
+/// - 後: 持つ参照の数と源 @test(sake::guests wicguest::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 物はどれでも (写すだけ)
-pub(super) const fn held(object: &Object) -> Option<u32> {
+pub(super) const fn held(object: &Object) -> Option<(u32, usize)> {
     match object {
-        Object::GuestClipper(clipper) => Some(clipper.source),
-        Object::GuestTurner(turner) => Some(turner.source),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
+        Object::GuestClipper(clipper) => Some((clipper.source, 1)),
+        Object::GuestTurner(turner) => Some((turner.source, 1)),
+        Object::Converter(converter) => converter.outside(),
+        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => None,
     }
 }

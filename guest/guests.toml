@@ -561,6 +561,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipsc"
+about = "倍率を掛けた描く先の GdipDrawString の画素を、大きさ・倍率・位置・滑らかさの組で測るゲスト (`guest/gdipsc.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipstr"
 about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
 golden = true
@@ -7734,6 +7741,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64tls"
+about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64locks"
 about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
 golden = true
@@ -8923,6 +8936,30 @@ codepage = 1252
 [[guest]]
 name = "wicguestfail"
 about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconv"
+about = "ゲストの作った源の上の形式の変換器の、形式の組と矩形のゲスト (`guest/wicguestconv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvnarrow"
+about = "ゲストの作った 16 ビット以下の源の上の形式の変換器の、形式の組と矩形のゲスト (`guest/wicguestconvnarrow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvargs"
+about = "ゲストの作った源の上の形式の変換器の、引数の拒みとディザのゲスト (`guest/wicguestconvargs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvfail"
+about = "ゲストの作った源の上の形式の変換器の、初期化と写しの途中の失敗・NULL の出力先のゲスト (`guest/wicguestconvfail.c`)。"
 golden = true
 codepage = 1252
 

@@ -5,7 +5,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Index, Number, ValueType};
-use super::bits::{A8R8G8B8, X8R8G8B8};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
 use super::object::counts::{pin, unpin};
 use super::device::{TARGETS, USAGE_RENDERTARGET};
 use super::image::{Image, POOL_DEFAULT, Shape, put_words};

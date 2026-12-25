@@ -12,7 +12,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::identified;
+use sake_d3d9_core::common::identified;
 use sake::win::error::WinError;
 use sake_user32::monitors::PRIMARY;
 
