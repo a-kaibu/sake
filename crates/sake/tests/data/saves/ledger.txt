@@ -2003,7 +2003,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list `sake_d3d9::d3d8::image::Image`,
   4 { 1? u32, },
   5 u32,
-  6 list `sake_ddraw::d3d::Dirty<sake_d3d9::d3d8::image::Area>`,
+  6 list `sake_d3d9_core::common::Dirty<sake_d3d9::d3d8::image::Area>`,
   7 list { 1 usize, 2 u32, },
 };
 `sake_d3d9::d3d9::D3d9` = {
@@ -2013,17 +2013,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 bool,
 };
-`sake_d3d9::d3d9::bits::DepthFormat` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
->;
 `sake_d3d9::d3d9::block::Block` = {
   1 u32,
   2 `sake_d3d9::d3d9::block::Scope`,
-  3 list { 1 `sake_d3d9::d3d9::state::Key`, 2 `sake_d3d9::d3d9::state::Words`, },
+  3 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
 };
 `sake_d3d9::d3d9::block::Scope` = <
   1 { 1 u32, },
@@ -2057,7 +2050,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 packed u32,
   9 list { 1 u32, 2 u32, },
   10 list { 1 u32, 2 u64, },
-  11 `sake_d3d9::d3d9::state::State`,
+  11 `sake_d3d9_core::d3d9::state::State`,
 };
 `sake_d3d9::d3d9::image::Hold` = <
   1 {},
@@ -2065,7 +2058,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 `sake_gdi32::Lent`, },
 >;
 `sake_d3d9::d3d9::image::Image` = {
-  1 `sake_d3d9::d3d9::image::Shape`,
+  1 `sake_d3d9_core::d3d9::surface::Shape`,
   2 `sake_d3d9::d3d9::image::Pixels`,
   3 `sake_d3d9::d3d9::image::Hold`,
   4 { 1? packed u8, },
@@ -2076,13 +2069,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake_raster::drawing::Painted`, },
   3 { 1 array 2 packed u32, },
 >;
-`sake_d3d9::d3d9::image::Shape` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
-};
 `sake_d3d9::d3d9::object::Buffer` = {
   1 u32,
   2 u32,
@@ -2141,7 +2127,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_d3d9::d3d9::settle::AutoDepth` = <
   1 { 1 u32, },
-  2 { 1 `sake_d3d9::d3d9::bits::DepthFormat`, },
+  2 { 1 `sake_d3d9_core::d3d9::bits::DepthFormat`, },
 >;
 `sake_d3d9::d3d9::settle::Present` = {
   1 u32,
@@ -2159,7 +2145,52 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_shader::validate::Stage`,
   3 packed u32,
 };
-`sake_d3d9::d3d9::state::Key` = <
+`sake_d3d9::d3d9::texture::Form` = <
+  1 {},
+  2 {},
+>;
+`sake_d3d9::d3d9::texture::Level` = {
+  1 `sake_d3d9::d3d9::image::Image`,
+  2 { 1? u32, },
+};
+`sake_d3d9::d3d9::texture::Texture` = {
+  1 u32,
+  2 { 1? u32, },
+  3 list `sake_d3d9::d3d9::texture::Level`,
+  4 `sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>`,
+  5 u32,
+  6 u32,
+  7 packed u8,
+  8? `sake_d3d9::d3d9::texture::Form`,
+  9? list `sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>`,
+};
+`sake_d3d9::d3d9::validator::Phase` = <
+  1 {},
+  2 {},
+  3 {},
+  4 { 1 `sake_shader::validate::Program`, 2 bool, 3 bool, },
+  5 { 1 u32, },
+  6 {},
+>;
+`sake_d3d9::d3d9::validator::Validator` = {
+  1 u32,
+  2 u32,
+  3 `sake_d3d9::d3d9::validator::Phase`,
+};
+`sake_d3d9_core::common::Dirty<sake_d3d9::d3d8::image::Area>` = {
+  1 list `sake_d3d9::d3d8::image::Area`,
+};
+`sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>` = {
+  1 list `sake_raster::geom::Rect<u32>`,
+};
+`sake_d3d9_core::d3d9::bits::DepthFormat` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+>;
+`sake_d3d9_core::d3d9::state::Key` = <
   1 { 1 u32, },
   2 { 1 u32, 2 u32, },
   3 { 1 u32, 2 u32, },
@@ -2186,54 +2217,23 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   24 { 1 u32, },
   25 {},
 >;
-`sake_d3d9::d3d9::state::State` = {
+`sake_d3d9_core::d3d9::state::State` = {
   1 bool,
-  2 list { 1 `sake_d3d9::d3d9::state::Key`, 2 `sake_d3d9::d3d9::state::Words`, },
-  3 { 1? list { 1 `sake_d3d9::d3d9::state::Key`, 2 `sake_d3d9::d3d9::state::Words`, }, },
+  2 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
+  3 { 1? list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, }, },
   4 bool,
   5 bool,
 };
-`sake_d3d9::d3d9::state::Words` = <
+`sake_d3d9_core::d3d9::state::Words` = <
   1 { 1 u32, },
   2 { 1 packed u32, },
 >;
-`sake_d3d9::d3d9::texture::Form` = <
-  1 {},
-  2 {},
->;
-`sake_d3d9::d3d9::texture::Level` = {
-  1 `sake_d3d9::d3d9::image::Image`,
-  2 { 1? u32, },
-};
-`sake_d3d9::d3d9::texture::Texture` = {
-  1 u32,
-  2 { 1? u32, },
-  3 list `sake_d3d9::d3d9::texture::Level`,
-  4 `sake_ddraw::d3d::Dirty<sake_raster::geom::Rect<u32>>`,
-  5 u32,
-  6 u32,
-  7 packed u8,
-  8? `sake_d3d9::d3d9::texture::Form`,
-  9? list `sake_ddraw::d3d::Dirty<sake_raster::geom::Rect<u32>>`,
-};
-`sake_d3d9::d3d9::validator::Phase` = <
-  1 {},
-  2 {},
-  3 {},
-  4 { 1 `sake_shader::validate::Program`, 2 bool, 3 bool, },
-  5 { 1 u32, },
-  6 {},
->;
-`sake_d3d9::d3d9::validator::Validator` = {
+`sake_d3d9_core::d3d9::surface::Shape` = {
   1 u32,
   2 u32,
-  3 `sake_d3d9::d3d9::validator::Phase`,
-};
-`sake_ddraw::d3d::Dirty<sake_d3d9::d3d8::image::Area>` = {
-  1 list `sake_d3d9::d3d8::image::Area`,
-};
-`sake_ddraw::d3d::Dirty<sake_raster::geom::Rect<u32>>` = {
-  1 list `sake_raster::geom::Rect<u32>`,
+  3 u32,
+  4 u32,
+  5 u32,
 };
 `sake_ddraw::ddraw::Backing` = {
   1 u32,
