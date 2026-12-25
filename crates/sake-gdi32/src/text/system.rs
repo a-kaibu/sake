@@ -10,6 +10,7 @@ pub(crate) use self::chars::{Chars, wide_chars};
 pub(super) use self::letter::Letter;
 use self::shell::ShellFont;
 use super::cleartype::{self, Image};
+use sake_font::cleartype::Dropout;
 use super::font::Font;
 use super::strike::{Dots, StrikeError};
 use super::sysface::{Face, FontFile, Panose};
@@ -723,14 +724,20 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters
         return Ok(Line { ascent: metrics.ascent, height: metrics.height, steps, letters: Letters::Dots(dots) });
     }
     let largest = if found.bold { LARGEST_BOLD } else { LARGEST };
-    if !CLEARTYPE_QUALITIES.contains(&logical.quality()) || !found.face.draws_plain_outlines(ppem) || ppem > largest {
+    if !CLEARTYPE_QUALITIES.contains(&logical.quality()) || ppem > largest {
         return Err(SystemError::Unmeasured);
     }
     let (mut steps, mut images) = (Vec::with_capacity(letters.len()), Vec::with_capacity(letters.len()));
     for &letter in letters {
         let (glyph, step) = found.lettered(letter)?;
         let contours = found.file.contours(found.face, glyph).ok_or(SystemError::Undrawable)?;
-        let image = cleartype::image(&contours, found.face.upm, |size| found.face.dropout(size), ppem, found.bold).ok_or(SystemError::Undrawable)?;
+        // 命令を実行できない字 (Segoe UI) は、命令を使わない輪郭で描く。字の画素は Windows と一致しない (docs/measured/user32.md の MessageBoxA)。
+        let unhintable = !found.face.draws_plain_outlines(ppem) && found.file.hinted(found.face, glyph, found.size).is_none();
+        if !found.face.draws_plain_outlines(ppem) && !unhintable {
+            return Err(SystemError::Unmeasured);
+        }
+        let dropout = |size| found.face.dropout(size).or(unhintable.then_some(Dropout::Off));
+        let image = cleartype::image(&contours, found.face.upm, dropout, ppem, found.bold).ok_or(SystemError::Undrawable)?;
         steps.push(step);
         images.push(image);
     }
