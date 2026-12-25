@@ -10144,3 +10144,8 @@ behaviors = "none"
 name = "dlgindirect"
 about = "ゲストのメモリのテンプレートから開く DialogBoxIndirectParamA の答えとダイアログの状態を問うゲスト (`guest/dlgindirect.c`)。"
 golden = true
+
+[[guest]]
+name = "glline"
+about = "色の違う二頂点の平らな線の色と、混ぜる線の端数を確かめるゲスト (`guest/glline.c`)。"
+golden = true
