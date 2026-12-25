@@ -10069,3 +10069,10 @@ codepage = 1252
 name = "d3d6state"
 about = "Direct3D 5・6 の装置の能力と、レンダーステート・光の状態・テクスチャの段の状態の読み書き"
 golden = true
+
+[[guest]]
+name = "gdipsynth"
+about = "GDI+ の DrawString で作る太字の字の画素を、書体の大きさと描き方ごとに測るゲスト (`guest/gdipsynth.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
