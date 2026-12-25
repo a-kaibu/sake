@@ -5640,6 +5640,11 @@ about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSu
 golden = true
 
 [[guest]]
+name = "d3d11rects"
+about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
