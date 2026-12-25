@@ -25,8 +25,8 @@ pub struct Ole32 {
     pub(in crate::win) co_init: coinit::Com,
     /// HGLOBAL の上の流れ。
     pub(in crate::win) streams: flow::Streams,
-    /// 作ったタスクバーの一覧 (初めて作るまで無い)。
-    taskbars: Option<Box<taskbar::Lists>>,
+    /// 作ったタスクバーの一覧。
+    taskbars: taskbar::Lists,
     /// COM のオブジェクトの領域。
     pub(in crate::win) com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。

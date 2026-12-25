@@ -69,7 +69,7 @@ pub(super) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8
         return Ok(None);
     }
     let addr = ctx.com_object(&ITASKBARLIST4)?;
-    ctx.dll_mut().taskbars.get_or_insert_default().counted_insert(addr, ());
+    ctx.dll_mut().taskbars.counted_insert(addr, ());
     Ok(Some(addr))
 }
 
@@ -82,7 +82,7 @@ pub(super) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Ole32>, &str, u32) -> Result<(), End>)]
 fn check(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<(), End> {
-    ctx.dll().taskbars.as_ref().and_then(|lists| lists.counted_value(this)).ok_or(unsupported(api, Ole32Case::NotTaskbarList))
+    ctx.dll().taskbars.counted_value(this).ok_or(unsupported(api, Ole32Case::NotTaskbarList))
 }
 
 /// IUnknown::QueryInterface。
@@ -104,7 +104,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, V
         Err(reply) => return Ok(reply),
     };
     let (addr, answer) = if wanted(iid).map_err(|case| unsupported(API, case))? {
-        ctx.dll_mut().taskbars.get_or_insert_default().counted_add(this)?;
+        ctx.dll_mut().taskbars.counted_add(this)?;
         (this, S_OK)
     } else {
         (0, E_NOINTERFACE)
@@ -128,7 +128,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, V
 fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     let this = this.0;
     check(ctx, "ITaskbarList::AddRef", this)?;
-    Ok(Reply::Return(ctx.dll_mut().taskbars.get_or_insert_default().counted_add(this)?))
+    Ok(Reply::Return(ctx.dll_mut().taskbars.counted_add(this)?))
 }
 
 /// IUnknown::Release。
@@ -144,7 +144,7 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply,
 fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     let this = this.0;
     check(ctx, "ITaskbarList::Release", this)?;
-    let (refs, removed) = ctx.dll_mut().taskbars.get_or_insert_default().counted_release(this)?;
+    let (refs, removed) = ctx.dll_mut().taskbars.counted_release(this)?;
     if removed.is_some() {
         ctx.free_com_object(this)?;
     }
