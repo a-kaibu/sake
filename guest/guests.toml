@@ -4510,6 +4510,11 @@ about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d8flip"
+about = "並びを入れ替える出し方と矩形を指す Present の Direct3D 8 のゲスト (`guest/d3d8flip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true

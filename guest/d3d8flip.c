@@ -1,0 +1,181 @@
+/* 並びを入れ替える出し方と、矩形や大きさの違う窓への Present を測る Direct3D 8 のゲスト。 */
+#include "d3d8dev.h"
+
+typedef void *HDC;
+IMPORT HDC WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
+IMPORT DWORD WINAPI GetPixel(HDC dc, int x, int y);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
+IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
+IMPORT HWND WINAPI FindWindowA(const char *class_name, const char *name);
+IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
+
+static HWND window;
+
+static void *back_of(DWORD index) {
+    void *back = NULL;
+    SLOT(CALL3, dev, DEVICE8_GET_BACK_BUFFER)(dev, index, 0, (DWORD)&back);
+    return back;
+}
+
+/* 左上・右上・左下・右下を `color` から違う色で塗る。 */
+static void fill(void *surface, DWORD color) {
+    DWORD locked[2] = {0, 0};
+    DWORD form[8];
+    DWORD x, y;
+    SLOT(CALL1, surface, SURFACE8_GET_DESC)(surface, (DWORD)form);
+    if (SLOT(CALL3, surface, SURFACE8_LOCK_RECT)(surface, (DWORD)locked, 0, 0) != 0) {
+        line("unfilled", color);
+        return;
+    }
+    for (y = 0; y < form[7]; y++) {
+        DWORD *row = (DWORD *)(locked[1] + y * locked[0]);
+        for (x = 0; x < form[6]; x++) {
+            row[x] = color + (x * 2 >= form[6] ? 0x00400000u : 0) + (y * 2 >= form[7] ? 0x00004000u : 0);
+        }
+    }
+    SLOT(CALL0, surface, SURFACE8_UNLOCK_RECT)(surface);
+}
+
+static DWORD first_pixel(void *surface) {
+    DWORD locked[2] = {0, 0};
+    DWORD value;
+    if (SLOT(CALL3, surface, SURFACE8_LOCK_RECT)(surface, (DWORD)locked, 0, 0x10) != 0) {
+        return 0xDEADu;
+    }
+    value = *(const DWORD *)locked[1];
+    SLOT(CALL0, surface, SURFACE8_UNLOCK_RECT)(surface);
+    return value;
+}
+
+/* 窓のクライアント領域の、決まった点の色。 */
+static void looked(const char *name, DWORD number) {
+    static const int points[][2] = {{0, 0}, {79, 59}, {80, 60}, {159, 119}, {160, 120}, {161, 121}, {239, 179}, {318, 238}, {319, 239}, {321, 241}, {479, 359}, {639, 479}};
+    DWORD got[12];
+    DWORD i;
+    HDC dc;
+    Sleep(200);
+    dc = GetDC(window);
+    for (i = 0; i < 12; i++) {
+        got[i] = GetPixel(dc, points[i][0], points[i][1]);
+    }
+    ReleaseDC(window, dc);
+    d3d_words(name, number, got, 12);
+}
+
+static DWORD present(const RECT *source, const RECT *target_rect, const void *region) {
+    return SLOT(CALL4, dev, DEVICE8_PRESENT)(dev, (DWORD)source, (DWORD)target_rect, 0, (DWORD)region);
+}
+
+static DWORD reset(DWORD count, DWORD swap) {
+    DWORD words[PRESENT8_WORDS];
+    d3d_fill(words, PRESENT8_WORDS, 0);
+    words[0] = 320;
+    words[1] = 240;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = count;
+    words[5] = swap;
+    words[6] = (DWORD)window;
+    words[7] = 1;
+    words[10] = 1;
+    return call1(DEVICE8_RESET, (DWORD)words);
+}
+
+static void rotated(DWORD count) {
+    void *backs[3];
+    DWORD got[6];
+    DWORD i, round;
+    line("flip", count);
+    line(" reset", reset(count, 2));
+    for (i = 0; i < count; i++) {
+        backs[i] = back_of(i);
+        fill(backs[i], 0xFF000010u * 1 + i * 0x20u);
+    }
+    for (round = 0; round < count + 2; round++) {
+        line(" present", present(NULL, NULL, NULL));
+        for (i = 0; i < count; i++) {
+            void *back = back_of(i);
+            got[i] = back == backs[i];
+            got[3 + i] = first_pixel(back);
+            SLOT(CALL0, back, SURFACE8_RELEASE)(back);
+        }
+        for (i = count; i < 3; i++) {
+            got[i] = got[3 + i] = 0;
+        }
+        d3d_words("  after", round, got, 6);
+        looked("  window", round);
+    }
+    {
+        static const RECT part = {0, 0, 16, 16};
+        void *current = NULL;
+        line(" rect", present(&part, NULL, NULL));
+        call1(DEVICE8_GET_RENDER_TARGET, (DWORD)&current);
+        line(" bound", current == backs[0]);
+        if (current != NULL) {
+            SLOT(CALL0, current, SURFACE8_RELEASE)(current);
+        }
+    }
+    for (i = 0; i < count; i++) {
+        SLOT(CALL0, backs[i], SURFACE8_RELEASE)(backs[i]);
+    }
+}
+
+static void copied(DWORD swap) {
+    static const RECT quarter = {0, 0, 160, 120};
+    static const RECT middle = {80, 60, 240, 180};
+    static const RECT outside = {160, 120, 480, 360};
+    static const RECT negative = {-40, -30, 120, 90};
+    static const RECT empty = {10, 10, 10, 10};
+    static const RECT inverted = {100, 100, 20, 20};
+    static const RECT *const sources[] = {NULL, &quarter, NULL, &middle, &outside, NULL, &negative, &empty, &inverted, NULL, NULL};
+    static const RECT *const targets[] = {NULL, NULL, &quarter, &quarter, NULL, &outside, NULL, NULL, NULL, &empty, &inverted};
+    void *back;
+    DWORD i;
+    line("copy", swap);
+    line(" reset", reset(1, swap));
+    back = back_of(0);
+    for (i = 0; i < sizeof sources / sizeof sources[0]; i++) {
+        fill(back, 0xFF101010u);
+        line(" clear", present(NULL, NULL, NULL));
+        fill(back, 0xFF000080u + i);
+        line(" present", present(sources[i], targets[i], NULL));
+        line(" kept", first_pixel(back));
+        looked(" window", i);
+    }
+    {
+        /* RGNDATA: 見出し 8 語と矩形 2 つ。 */
+        static const DWORD region[] = {32, 1, 2, 32, 0, 0, 200, 150, 0, 0, 40, 30, 120, 90, 200, 150};
+        fill(back, 0xFF101010u);
+        present(NULL, NULL, NULL);
+        fill(back, 0xFF0000F0u);
+        line(" region", present(NULL, NULL, region));
+        looked(" window", 100);
+    }
+    SetWindowPos(window, NULL, 0, 0, 656, 519, 0x16);
+    fill(back, 0xFF000020u);
+    line(" larger", present(NULL, NULL, NULL));
+    looked(" window", 200);
+    SetWindowPos(window, NULL, 0, 0, 176, 159, 0x16);
+    fill(back, 0xFF000060u);
+    line(" smaller", present(NULL, NULL, NULL));
+    looked(" window", 201);
+    SetWindowPos(window, NULL, 0, 0, 336, 279, 0x16);
+    SLOT(CALL0, back, SURFACE8_RELEASE)(back);
+}
+
+void entry(void) {
+    DWORD count;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    start("SakeFlip");
+    window = FindWindowA("SakeFlip", "SakeFlip");
+    ShowWindow(window, 5);
+    UpdateWindow(window);
+    for (count = 1; count <= 3; count++) {
+        rotated(count);
+    }
+    copied(1);
+    copied(3);
+    put("d3d8flip: end\r\n");
+    ExitProcess(42);
+}
