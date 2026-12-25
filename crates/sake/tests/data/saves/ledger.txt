@@ -1829,13 +1829,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 {},
   6 {},
 >;
+`sake_d3d11_core::faces::Face` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+>;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
   2 u32,
   3 u32,
   4 array 3 packed u32,
 };
-`sake_d3d11_core::pipeline::Pipeline<sake_dxgi::dxgi::object::Id>` = {
+`sake_d3d11_core::lives::Object<sake_dxgi::dxgi::object::Kind>` = {
+  1 u32,
+  2 u32,
+  3 list u32,
+  4 list u32,
+  5 list { 1 `sake_d3d11_core::faces::Face`, 2 u32, },
+  6 list { 1 array 16 packed u8, 2 `sake_d3d11_core::private::Kept`, },
+  7 `sake_dxgi::dxgi::object::Kind`,
+  8? bool,
+};
+`sake_d3d11_core::lives::Objects<sake_dxgi::dxgi::object::Kind>` = {
+  1 list { 1 u32, 2 `sake_d3d11_core::lives::Object<sake_dxgi::dxgi::object::Kind>`, },
+  2 list { 1 u32, 2 u32, },
+  3 u32,
+};
+`sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>` = {
   1 list { 1 `sake_d3d11_core::pipeline::Slot`, 2 u32, },
   2 list array 6 packed u32,
   3 list array 4 packed u32,
@@ -1866,6 +1890,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 {},
   15 { 1 u32, },
   16 { 1 u32, },
+>;
+`sake_d3d11_core::private::Kept` = <
+  1 { 1 packed u8, },
+  2 { 1 u32, },
 >;
 `sake_d3d11_core::query::Progress` = <
   1 {},
@@ -1950,7 +1978,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
 >;
-`sake_d3d11_core::view::View<sake_dxgi::dxgi::object::Id>` = {
+`sake_d3d11_core::view::View<sake_d3d11_core::lives::Id>` = {
   1 `sake_d3d11_core::view::Role`,
   2 u32,
   3 u32,
@@ -3324,9 +3352,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 `sake_dxgi::d2d1::wic::Job`, 2 `sake_dxgi::d2d1::wic::Finish`, },
 >;
 `sake_dxgi::d3d11::Kind` = <
-  1 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_dxgi::dxgi::object::Id>`, },
+  1 { 1 `sake_d3d11_core::pipeline::Pipeline<sake_d3d11_core::lives::Id>`, },
   2 { 1 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>`, },
-  3 { 1 `sake_d3d11_core::view::View<sake_dxgi::dxgi::object::Id>`, },
+  3 { 1 `sake_d3d11_core::view::View<sake_d3d11_core::lives::Id>`, },
   4 { 1 `sake_dxgi::d3d11::states::State`, },
   5 { 1 `sake_d3d11_core::query::Query`, },
   6 { 1 `sake_dxgi::d3d11::shader::Shader`, },
@@ -3353,19 +3381,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u32, },
 >;
 `sake_dxgi::dxgi::Dxgi` = {
-  1 `sake_dxgi::dxgi::object::Objects`,
+  1 `sake_d3d11_core::lives::Objects<sake_dxgi::dxgi::object::Kind>`,
   2 packed u32,
   3? bool,
 };
-`sake_dxgi::dxgi::object::Face` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
-  5 {},
-  6 {},
-  7 {},
->;
 `sake_dxgi::dxgi::object::Kind` = <
   1 { 1 bool, 2? `sake_dxgi::dxgi::status::Watches`, },
   2 { 1 usize, },
@@ -3373,25 +3392,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 `sake_dxgi::dxgi::swap::Chain`, },
   5 { 1 `sake_dxgi::d3d11::device::Device`, },
   6 { 1 `sake_dxgi::d3d11::Kind`, },
->;
-`sake_dxgi::dxgi::object::Object` = {
-  1 u32,
-  2 u32,
-  3 list u32,
-  4 list u32,
-  5 list { 1 `sake_dxgi::dxgi::object::Face`, 2 u32, },
-  6 list { 1 array 16 packed u8, 2 `sake_dxgi::dxgi::private::Kept`, },
-  7 `sake_dxgi::dxgi::object::Kind`,
-  8? bool,
-};
-`sake_dxgi::dxgi::object::Objects` = {
-  1 list { 1 u32, 2 `sake_dxgi::dxgi::object::Object`, },
-  2 list { 1 u32, 2 u32, },
-  3 u32,
-};
-`sake_dxgi::dxgi::private::Kept` = <
-  1 { 1 packed u8, },
-  2 { 1 u32, },
 >;
 `sake_dxgi::dxgi::status::Target` = <
   1 { 1 u32, },

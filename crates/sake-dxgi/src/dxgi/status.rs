@@ -20,7 +20,8 @@ use sake::win::state;
 
 use super::cases::DxgiCase;
 use super::needs::{self, Named};
-use super::object::{Id, Kind, put, put_words};
+use super::object::{Kind, put, put_words};
+use sake_d3d11_core::lives::Id;
 use super::{Dxgi, INVALID_CALL};
 
 /// GetSharedResourceAdapterLuid が、共有のハンドルでない値に答える値。

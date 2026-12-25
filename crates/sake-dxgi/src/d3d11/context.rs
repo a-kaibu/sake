@@ -9,7 +9,9 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Face, Id, Kind, face, put};
+use crate::dxgi::object::{Kind, face, put};
+use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::lives::Id;
 
 impl Dxgi {
     /// 面 `this` の文脈の番号。

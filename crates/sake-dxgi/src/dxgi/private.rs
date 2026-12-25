@@ -4,12 +4,12 @@
 //! ゲストのオブジェクトも付けられる (guest/d3d11tags.golden): 付けると新しい物の AddRef、置き換えた古い物の Release の順に呼び、
 //! 取り出すたびに AddRef を呼び、持ち主が消えると Release を呼ぶ。
 
-use sake_save::Save;
+use sake_d3d11_core::lives::Id;
+use sake_d3d11_core::private::{Fetch, Kept, fetch};
 use sake::win::series::{Method, methods};
 use sake::win::args::{ComObject, DataLength};
-use sake_ordered::BTreeMap;
 
-use super::object::{Id, put};
+use super::object::put;
 use super::{Dxgi, MORE_DATA, NOT_FOUND, S_FALSE};
 use sake::end::End;
 use sake::guest::Va;
@@ -20,63 +20,6 @@ use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
-
-/// 名前 (GUID) から付けたデータへ。
-#[derive(Debug, Default, Save)]
-#[save(transparent)]
-pub(super) struct Private(BTreeMap<[u8; 16], Kept>);
-
-/// 付けた一つのデータ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-enum Kept {
-    /// 写したバイト。
-    #[save(1)]
-    Bytes(#[save(1)] Vec<u8>),
-    /// ゲストのオブジェクト (NULL もある)。
-    #[save(2)]
-    Object(#[save(1)] u32),
-}
-
-impl Kept {
-    /// GetPrivateData の写すバイト。
-    ///
-    /// # 契約
-    /// - 後: 写したバイトか、オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どのバイトの並びでも (写すだけ)
-    fn bytes(&self) -> Vec<u8> {
-        match self {
-            Kept::Bytes(bytes) => bytes.clone(),
-            Kept::Object(object) => object.to_le_bytes().to_vec(),
-        }
-    }
-
-    /// 参照を持っているゲストのオブジェクト。
-    ///
-    /// # 契約
-    /// - 拒む: バイトか NULL なら `None`
-    /// - 後: オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    const fn guest(&self) -> Option<u32> {
-        match self {
-            Kept::Bytes(_) | Kept::Object(0) => None,
-            Kept::Object(object) => Some(*object),
-        }
-    }
-}
-
-impl Private {
-    /// 参照を持っているゲストのオブジェクトの全て。
-    ///
-    /// # 契約
-    /// - 後: 名前の順の番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    pub(super) fn guests(&self) -> Vec<u32> {
-        self.0.values().filter_map(Kept::guest).collect()
-    }
-}
 
 /// 処理の関数の答え `reply` の前に、消えたオブジェクトに付いていたゲストのオブジェクトを手放す。
 ///
@@ -96,33 +39,6 @@ pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, reply: Reply) -> Result<Reply,
     methods(ctx, farewells.into_iter().map(Method::release).collect(), value)
 }
 
-/// GetPrivateData の答えと、写すか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Fetch {
-    /// データが無い。大きさは 0。
-    Missing,
-    /// 大きさだけを答える。
-    Size,
-    /// 置き場が足りない。大きさは答える。
-    Short,
-    /// 写す。
-    Copy,
-}
-
-/// `size` バイトの置き場 (`None` は NULL) に、`stored` バイトのデータ (`None` は無い) を求めた答え。
-///
-/// # 契約
-/// - 後: 無ければ `Missing`、置き場が NULL なら `Size`、足りなければ `Short`、足りれば `Copy` @kani(dxgi_private_data_fits) @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-pub(super) const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
-    match (stored, room) {
-        (None, _) => Fetch::Missing,
-        (Some(_), None) => Fetch::Size,
-        (Some(stored), Some(room)) => if room < stored { Fetch::Short } else { Fetch::Copy },
-    }
-}
-
 /// SetPrivateData — `name` のデータを付け替える。
 ///
 /// # 契約
@@ -140,13 +56,13 @@ pub(crate) fn set_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, d
         if size.0 != 0 {
             return Err(unsupported(API, DxgiCase::NullPrivateData));
         }
-        let removed = ctx.dll_mut().object_mut(id)?.private.0.remove(&key);
+        let removed = ctx.dll_mut().object_mut(id)?.private.replace(key, None);
         ctx.dll_mut().farewells.extend(removed.as_ref().and_then(Kept::guest));
         return Ok(Reply::Return(if removed.is_some() { S_OK } else { S_FALSE }));
     }
     let len = usize::try_from(size.0).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), data, len).or_unsupported(API, DxgiCase::BadPointer)?;
-    let replaced = ctx.dll_mut().object_mut(id)?.private.0.insert(key, Kept::Bytes(bytes));
+    let replaced = ctx.dll_mut().object_mut(id)?.private.replace(key, Some(Kept::Bytes(bytes)));
     ctx.dll_mut().farewells.extend(replaced.as_ref().and_then(Kept::guest));
     Ok(Reply::Return(S_OK))
 }
@@ -165,7 +81,7 @@ pub(crate) fn set_private_data_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, nam
     let (id, key) = named(ctx, "SetPrivateDataInterface", (this, name))?;
     let new = Kept::Object(object.0);
     let mut rest: Vec<Method> = new.guest().into_iter().map(Method::add_ref).collect();
-    let replaced = ctx.dll_mut().object_mut(id)?.private.0.insert(key, new);
+    let replaced = ctx.dll_mut().object_mut(id)?.private.replace(key, Some(new));
     rest.extend(replaced.as_ref().and_then(Kept::guest).map(Method::release));
     methods(ctx, rest, S_OK)
 }
@@ -202,7 +118,7 @@ pub(crate) fn get_private_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, name, size, d
     let (id, key) = named(ctx, API, (this, name))?;
     let room: u32 = abi::read_value(ctx.process(), ctx.env(), size).or_unsupported(API, DxgiCase::BadPointer)?;
     let room = usize::try_from(room).map_err(|_| unsupported(API, DxgiCase::BadPointer))?;
-    let stored = ctx.dll().object(id)?.private.0.get(&key).cloned();
+    let stored = ctx.dll().object(id)?.private.get(&key).cloned();
     let bytes = stored.as_ref().map(Kept::bytes);
     let answer = fetch(bytes.as_ref().map(Vec::len), (data.get() != 0).then_some(room));
     let bytes = bytes.unwrap_or_default();
