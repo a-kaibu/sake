@@ -8276,14 +8276,6 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
-name = "dwprobe"
-about = "一時の測定。"
-golden = true
-exit = 42
-codepage = 1252
-safeseh = false
-
-[[guest]]
 name = "dwruled"
 about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
 golden = true

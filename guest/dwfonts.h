@@ -69,12 +69,29 @@ static inline void add_wide(const WCHAR *s) {
         }
     }
 }
+/* 最後のエラーを測る間は、書くのを貯めて、測った後にまとめて書く (書き込みは最後のエラーを変えることがある)。 */
+static char deferred[0x4000];
+static DWORD deferred_at;
+static BOOL holding;
 static inline void flush(void) {
+    DWORD i;
     row[at++] = '\r';
     row[at++] = '\n';
     row[at] = 0;
     at = 0;
-    put(row);
+    if (!holding) {
+        put(row);
+        return;
+    }
+    for (i = 0; row[i] && deferred_at + 1 < sizeof deferred; i++) {
+        deferred[deferred_at++] = row[i];
+    }
+}
+static inline void write_deferred(void) {
+    holding = FALSE;
+    deferred[deferred_at] = 0;
+    deferred_at = 0;
+    put(deferred);
 }
 
 /* 地域ごとの文字列: ` 地域="文字列"`。 */

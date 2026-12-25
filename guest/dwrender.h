@@ -177,15 +177,19 @@ static inline void *laid(const Sample *sample, DWORD width, DWORD size) {
 }
 static inline void draw(const char *name, void *layout, DWORD x, DWORD y) {
     HRESULT hr;
+    DWORD error;
     calls = 0;
     add("draw ");
     add(name);
     flush();
+    holding = TRUE;
     SetLastError(MARK);
     hr = SLOT(layout, 58, DRAWFN)(layout, (void *)7, (void *)&renderer, x, y);
+    error = GetLastError();
+    write_deferred();
     add(" hr=");
     add_hex((DWORD)hr, 8);
-    add_field(" error=", GetLastError());
+    add_field(" error=", error);
     add_field(" calls=", calls);
     flush();
 }
