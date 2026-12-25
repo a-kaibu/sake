@@ -286,7 +286,7 @@ impl Flags {
             }
             "--screen" => {
                 let text = value("--screen")?;
-                self.screen = Some(Screen::from_name(&text).ok_or(format!("--screen の値 {text}: 1024x768 か 800x600 か 1280x720"))?);
+                self.screen = Some(text.parse::<Screen>().map_err(|unknown| format!("--screen の値 {unknown}"))?);
             }
             "--fonts" => self.fonts = Some(PathBuf::from(value("--fonts")?)),
             "--bench" => self.bench = true,

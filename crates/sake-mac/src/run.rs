@@ -19,6 +19,7 @@ use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, canonical};
 
 use crate::calls::{StandardPipe, stamp};
+use crate::dynamic;
 use sake_process::input::Input;
 use crate::calls::{Outcome as Called, Service};
 use crate::end::{End, Signal, Unsupported, state};
@@ -112,7 +113,7 @@ fn start(registers: Registers, entry: u64, pointer: u64) -> Cpu {
 /// 実行ファイルを置き、最初のスレッドを実行待ちにする。
 ///
 /// # 契約
-/// - 拒む: macOS が始めない実行ファイル、動的リンカの要る実行ファイル、大きすぎる引数、kome の失敗と資源の上限なら `End`
+/// - 拒む: macOS が始めない実行ファイル、扱わない動的リンク、大きすぎる引数、kome の失敗と資源の上限なら `End`
 /// - 後: セグメントと始めのスタックを置き、入口から始まるスレッドを持つプロセス
 /// - 変える: host, files
 /// - 失敗: 変えうる host, files — 実行の識別を取った後で止まる
@@ -124,9 +125,7 @@ fn load<H: Control, R: Region, S: Store>(host: &mut H, files: &mut Files<S>, reg
         Refusal::Killed(_) => End::Signaled(Signal::Kill),
         Refusal::NotExecutable | Refusal::OtherProcessor | Refusal::BadTable => End::Refused(refusal),
     })?;
-    if image.linker {
-        return Err(End::Unsupported(Unsupported::Linker));
-    }
+    let linked = if image.linker { Some(dynamic::link(exe, &image)?) } else { None };
     let (kernel, _) = Kernel::new(host.begin(), options.limits).map_err(Abort::from)?;
     let (mut spaces, process) = Spaces::alone(kernel, region, AddrWidth::Bits64)?;
     let mut layout = Layout::new(image.lowest);
@@ -139,8 +138,12 @@ fn load<H: Control, R: Region, S: Store>(host: &mut H, files: &mut Files<S>, reg
     if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
         return Err(End::Signaled(Signal::Kill));
     }
+    let (registers, pointer) = match linked {
+        Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
+        None => (image.registers, stack.pointer),
+    };
     let thread = memory.space.thread()?;
-    Ok(Process { spaces, process, layout, thread, cpu: start(image.registers, image.entry, stack.pointer), steps: 0, pipe: StandardPipe::default() })
+    Ok(Process { spaces, process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default() })
 }
 
 /// CPU の例外の終わり方。

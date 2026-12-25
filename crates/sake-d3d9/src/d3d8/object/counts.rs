@@ -47,7 +47,7 @@ impl Objects for D3d8 {
             Kind::Factory | Kind::Level(_) | Kind::Volume(_) => {}
             // 装置が消えると、装置を持ち主とする物が全て消える。
             Kind::Device(_) => remains.parts = self.objects.iter().filter_map(|(addr, child)| (child.owner == Some(this)).then_some(*addr)).collect(),
-            Kind::Chain(chain) => remains.pinned = chain.backs,
+            Kind::Chain(chain) => remains.pinned = chain.surfaces().collect(),
             Kind::Surface(image) => {
                 if let Place::Guest(base) = image.place {
                     remains.memory = Some(base);

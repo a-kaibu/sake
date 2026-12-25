@@ -5,6 +5,7 @@ use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_linux_core::time::{Moment, moment};
 
 use crate::abi::Abi;
 use crate::calls::Service;
@@ -13,9 +14,6 @@ use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
-
-/// 1 秒のナノ秒。
-pub(super) const SECOND: u64 = 1_000_000_000;
 
 /// 時刻の欄の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,23 +58,6 @@ impl Shape {
             Abi::Arm64 => (seconds.cast_signed(), rest),
         }
     }
-}
-
-/// 秒と、その中のナノ秒。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Moment {
-    pub(super) seconds: u64,
-    pub(super) nanos: u64,
-}
-
-/// 始まりからのナノ秒の数の時刻。
-///
-/// # 契約
-/// - 後: 秒と、1 秒に満たないナノ秒 @test(sake-linux calls::time::tests::moments_split_at_the_second)
-///
-/// 篩型で絞らない: 時刻はどの値でも (割るだけ)
-const fn moment(nanos: u64) -> Moment {
-    Moment { seconds: nanos / SECOND, nanos: nanos % SECOND }
 }
 
 /// 壁時計の、1970 年からの時刻。
@@ -169,11 +150,6 @@ mod tests {
         assert_eq!(read(Shape::Long, Abi::I386), (8, (-1, 5)));
         assert_eq!(read(Shape::Wide, Abi::I386), (16, (0x5_FFFF_FFFF, 7)));
         assert_eq!([Shape::Long, Shape::Wide].map(|shape| read(shape, Abi::Arm64)), [(16, (0x5_FFFF_FFFF, 0x1_0000_0007)); 2]);
-    }
-
-    #[test]
-    fn moments_split_at_the_second() {
-        assert_eq!([0, SECOND - 1, SECOND, 5 * SECOND + 7].map(moment).map(|at| (at.seconds, at.nanos)), [(0, 0), (0, SECOND - 1), (1, 0), (5, 7)]);
     }
 
     #[test]
