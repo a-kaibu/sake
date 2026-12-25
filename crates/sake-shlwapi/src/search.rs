@@ -6,12 +6,12 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, api};
-use crate::win::args::{DataLength, Number};
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api};
+use sake::win::args::{DataLength, Number};
+use sake::win::ctx::Ctx;
 
 use super::Shlwapi;
 

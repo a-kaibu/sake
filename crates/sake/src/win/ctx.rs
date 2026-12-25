@@ -266,7 +266,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
     #[flux_rs::spec(fn(&mut Self, &Interface) -> Result<u32, End>)]
-    pub(crate) fn com_object(&mut self, interface: &'static Interface) -> Result<u32, End> {
+    pub fn com_object(&mut self, interface: &'static Interface) -> Result<u32, End> {
         self.win.com_new(self.env, interface)?.map_err(End::Limit)
     }
 
@@ -281,7 +281,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
-    pub(crate) fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
+    pub fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
         self.win.com_free(self.env, addr)
     }
 

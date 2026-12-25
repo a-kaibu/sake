@@ -14,15 +14,15 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::args::{DataLength, Index};
-use crate::win::cases::ShlwapiCase;
-use crate::win::ctx::Ctx;
-use crate::win::env::abi::{self, Guest};
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::args::{DataLength, Index};
+use crate::cases::ShlwapiCase;
+use sake::win::ctx::Ctx;
+use sake::win::env::abi::{self, Guest};
+use sake::win::error::WinError;
 
 use super::{Shlwapi, needs};
 
@@ -195,7 +195,7 @@ fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, at: Va) -> Result<Result<Array, Reply>, 
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32, u32) -> Result<(), End>)]
 fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, to: u32, len: u32) -> Result<(), End> {
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(from), crate::guest::host_len(len)).or_unsupported(api, ShlwapiCase::FdsaShape)?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(from), sake::guest::host_len(len)).or_unsupported(api, ShlwapiCase::FdsaShape)?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(to), &bytes).or_unsupported(api, ShlwapiCase::FdsaShape)
 }
 
@@ -213,7 +213,7 @@ fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count
     const API: &str = "FDSA_Initialize";
     let Some((array, zeroed)) = started(size.0.cast_signed(), grow.0.cast_signed(), items.get(), count.0.cast_signed()) else { return Ok(Reply::Return(FALSE)) };
     let zeroed = zeroed.ok_or(unsupported(API, ShlwapiCase::FdsaShape))?;
-    abi::write_bytes(ctx.process(), ctx.env(), items, &vec![0; crate::guest::host_len(zeroed)]).or_unsupported(API, ShlwapiCase::FdsaShape)?;
+    abi::write_bytes(ctx.process(), ctx.env(), items, &vec![0; sake::guest::host_len(zeroed)]).or_unsupported(API, ShlwapiCase::FdsaShape)?;
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
         Ok(()) => Reply::Return(TRUE),
         Err(raise) => raise,

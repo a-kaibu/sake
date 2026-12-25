@@ -2,7 +2,7 @@
 //! guest/comboedit.c の縦断試験。
 
 use super::{E_OUTOFMEMORY, SHACF_FILESYS_ONLY, unattached};
-use crate::win::cases::ShlwapiCase;
+use crate::cases::ShlwapiCase;
 
 /// 答えるのは SHACF_FILESYS_ONLY だけの旗で、COM を初期化していないスレッドの Edit のときだけで、答えは E_OUTOFMEMORY。
 /// 旗の確かめが先。

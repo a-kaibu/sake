@@ -2,7 +2,7 @@
 //! strfold7.c・strsame.c・strkind.c・strmark.c) の試験 (find/tests.rs)。
 
 use super::{Piece, offset, prepared, units_of};
-use crate::win::error::WinError;
+use sake::win::error::WinError;
 use super::rules::{Before, First, Letter, MarkGroup, Previous, Weight, after, before, begins, begins_alone, mark_group, same, same_alone};
 
 /// 任意の組。

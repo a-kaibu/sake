@@ -17,15 +17,15 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{DataLength, Flags, InfoClass};
-use crate::win::cases::ShlwapiCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::kernel32::codepage::{Length, ansi, read_bytes, read_units};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::{DataLength, Flags, InfoClass};
+use crate::cases::ShlwapiCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::kernel32::codepage::{Length, ansi, read_bytes, read_units};
 
 use self::rules::{Applied, Part, Refusal, applied, file_url, part};
 use super::Shlwapi;

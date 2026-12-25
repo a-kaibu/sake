@@ -465,7 +465,7 @@ fn free_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Result<
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> bool)]
-pub(in crate::win) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
+pub fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
     ctx.dll_mut().heaps.release_block(start)
 }
 

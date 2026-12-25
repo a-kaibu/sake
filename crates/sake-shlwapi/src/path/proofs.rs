@@ -4,7 +4,7 @@
 use super::rules::join::{Part, appended, bare_root, below, joined, part_end, part_of, step_back};
 use super::rules::{Buffer, Form};
 use super::{Answer, Op, apply, walks};
-use crate::run::CodePage;
+use sake::run::CodePage;
 
 /// 全ての働き (並びは [`Op`] の列挙子の順)。
 const OPS: [Op; 24] = [

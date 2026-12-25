@@ -131,7 +131,7 @@ pub fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize) -> 
 
 /// `addr` へ `bytes` を書く。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
-pub(crate) fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes: &[u8]) -> Result<(), GuestError> {
+pub fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes: &[u8]) -> Result<(), GuestError> {
     env.mem(process, |mem| mem.write(addr, bytes))?.map_err(GuestError::Fault)
 }
 

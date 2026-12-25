@@ -57,7 +57,7 @@ mod tables {
     }
 
     /// 印の出力は、前の字ごとに 16 の印を一度ずつ書き、印の後ろに字が続いても変わらない (規則との照合は crate の
-    /// win/shlwapi/find/tests.rs)。
+    /// src/find/tests.rs)。
     #[test]
     fn every_mark_is_measured_once_after_each_previous_letter() {
         for golden in [STRMARK_GOLDEN, STRMARKC_GOLDEN] {

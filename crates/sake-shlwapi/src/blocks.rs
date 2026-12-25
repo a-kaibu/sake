@@ -13,18 +13,18 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, TRUE, api, unsupported};
-use crate::win::args::{DataLength, ProcessNumber, SharedBlock};
-use crate::win::cases::ShlwapiCase;
-use crate::win::ctx::Ctx;
-use crate::win::env::abi::{self, Guest};
-use crate::win::error::WinError;
-use crate::win::kernel32::codepage::cp932::{self, Invalid};
-use crate::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
-use crate::run::CodePage;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, TRUE, api, unsupported};
+use sake::win::args::{DataLength, ProcessNumber, SharedBlock};
+use crate::cases::ShlwapiCase;
+use sake::win::ctx::Ctx;
+use sake::win::env::abi::{self, Guest};
+use sake::win::error::WinError;
+use sake::win::kernel32::codepage::cp932::{self, Invalid};
+use sake::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
+use sake::run::CodePage;
 
 use super::{Shlwapi, needs};
 
@@ -221,7 +221,7 @@ fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (Va, D
     let contents = if data.get() == 0 {
         Vec::new()
     } else {
-        abi::read_vec(ctx.process(), ctx.env(), data, crate::guest::host_len(size.0)).or_unsupported(API, ShlwapiCase::UnreadableText)?
+        abi::read_vec(ctx.process(), ctx.env(), data, sake::guest::host_len(size.0)).or_unsupported(API, ShlwapiCase::UnreadableText)?
     };
     let shared = needs::heap_alloc(ctx, whole, true)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(shared.wrapping_add(HEAD)), &contents).or_unsupported(API, ShlwapiCase::OutOfHeap)?;

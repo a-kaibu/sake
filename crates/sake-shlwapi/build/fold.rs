@@ -2,7 +2,7 @@
 //!
 //! 元は、英語版の CI と日本語版の 808 の出力 (日本語版は名前の終わりが `ja.txt`): 大小を区別しない仲間 (guest/strfold0.golden から
 //! strfold7.golden・strfoldja.txt)、区別する仲間 (guest/strsame.golden・strsameja.txt)、字の働き (guest/strkind.golden・
-//! strkindja.txt)。表の形は crates/sake/src/win/shlwapi/find.rs と同じ。
+//! strkindja.txt)。表の形は crates/sake-shlwapi/src/find.rs と同じ。
 //!
 //! 表は実機の出力だけから作り、推測で埋めない。順でない行、仲間が自分より大きい行、知らない印、乱択で違いの出た出力があれば、
 //! ビルドを失敗させる。
@@ -12,7 +12,7 @@
 
 use sake_tablegen::Lines;
 
-/// 前の字で変わる印 (win/shlwapi/find/rules.rs の `mark_group` の単位)。表の `r` は全てこれでなければならない。
+/// 前の字で変わる印 (src/find/rules.rs の `mark_group` の単位)。表の `r` は全てこれでなければならない。
 const MARKS: [u16; 16] =
     [0x2015, 0x3005, 0x3031, 0x3032, 0x3033, 0x3034, 0x3035, 0x303B, 0x309D, 0x309E, 0x30A0, 0x30FC, 0x30FD, 0x30FE, 0xA015, 0xFF70];
 

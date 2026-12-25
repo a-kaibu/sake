@@ -4,19 +4,19 @@
 //! 規則は [`super::rules`] の純な関数にあり、ここはゲストの文字列を読み、規則が書いた単位を出力の先へ書く。測ったのは
 //! guest/pathjoin.h と guest/pathpfx.h の格子。
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api};
-use crate::win::cases::ShlwapiCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::kernel32::look::Looked;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, FALSE, TRUE, api};
+use crate::cases::ShlwapiCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::kernel32::look::Looked;
 
 use super::rules::{self, Buffer, Form};
 use super::{Family, begin, read_any};
-use crate::win::shlwapi::{Shlwapi, needs};
+use crate::{Shlwapi, needs};
 
 /// 道筋をつなぐ関数と、道筋の先を調べる関数。
 pub static APIS: [Api; 10] = [

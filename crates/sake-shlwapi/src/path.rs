@@ -14,15 +14,15 @@
 pub(super) mod join;
 mod rules;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::ShlwapiCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::kernel32::codepage::{Length, read_bytes, read_units};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use crate::cases::ShlwapiCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::kernel32::codepage::{Length, read_bytes, read_units};
 
 use super::Shlwapi;
 use self::rules::{Buffer, Form};

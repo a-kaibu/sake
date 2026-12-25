@@ -1025,6 +1025,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-shlwapi"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-tablegen",
+ "sake-testkit",
+]
+
+[[package]]
 name = "sake-ssa"
 version = "0.1.0"
 dependencies = [
@@ -1163,6 +1174,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-gdiplus",
+ "sake-shlwapi",
  "sha2",
 ]
 

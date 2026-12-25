@@ -58,6 +58,17 @@ pub(in crate::win) enum Apartment {
     Multi,
 }
 
+impl crate::win::Windows {
+    /// スレッド `thread` が COM を初期化しているか。
+    ///
+    /// # 契約
+    /// - 後: [`Com::initialized`] の答え @test(sake::guests comboedit::the_default_host_matches_windows)
+    #[must_use]
+    pub fn com_initialized(&self, thread: ThreadId) -> bool {
+        self.own.ole32.co_init.initialized(thread)
+    }
+}
+
 /// 初期化してあるスレッドの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Entered {

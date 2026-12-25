@@ -18,7 +18,8 @@ use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
+#[must_use]
+pub const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
     let [b0, b1] = data2.to_le_bytes();
     let [c0, c1] = data3.to_le_bytes();
@@ -27,7 +28,7 @@ pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8;
 }
 
 /// IID_IUnknown。
-pub(in crate::win) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+pub const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 
 /// QueryInterface の頭: 出力先 `out` を NULL にしてから、求める IID を `iid` から読む。
 ///
@@ -194,7 +195,7 @@ impl Windows {
 }
 
 /// S_OK。
-pub(in crate::win) const S_OK: u32 = 0;
+pub const S_OK: u32 = 0;
 /// S_FALSE。
 pub(in crate::win) const S_FALSE: u32 = 1;
 
@@ -212,13 +213,14 @@ impl<T> Default for Counted<T> {
 
 impl<T: Copy> Counted<T> {
     /// `addr` のオブジェクトの値。
-    pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
+    #[must_use]
+    pub fn counted_value(&self, addr: u32) -> Option<T> {
         self.objects.get(&addr).map(|(_, value)| *value)
     }
 
     /// 区画 `addr` の新しいオブジェクトを参照 1 で覚える。
     #[flux_rs::spec(fn(&mut Self, u32, T))]
-    pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
+    pub fn counted_insert(&mut self, addr: u32, value: T) {
         self.objects.insert(addr, (1, value));
     }
 
@@ -256,7 +258,7 @@ impl<T: Copy> Counted<T> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, End>)]
-    pub(in crate::win) fn counted_add(&mut self, addr: u32) -> Result<u32, End> {
+    pub fn counted_add(&mut self, addr: u32) -> Result<u32, End> {
         let (refs, _) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         *refs = added(*refs).ok_or(End::Limit(Resource::Objects))?;
         Ok(*refs)
@@ -272,7 +274,7 @@ impl<T: Copy> Counted<T> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(u32, Option<T>), End>)]
-    pub(in crate::win) fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
+    pub fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
         let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         match released(*refs).ok_or(state("参照の数が 0 のオブジェクト"))? {
             Released::Left(left) => {
@@ -290,7 +292,7 @@ impl<T: Copy> Counted<T> {
 
 /// 参照を一つ減らした後。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Released {
+pub enum Released {
     /// まだ参照が残る (残りの数)。
     Left(core::num::NonZeroU32),
     /// 最後の参照だった: オブジェクトを消す。
@@ -304,7 +306,8 @@ pub(in crate::win) enum Released {
 /// - 後: 一つ増えた数。[`released`] で元に戻る @test(sake::guests dinput8::the_default_host_matches_windows) @kani(ole_reference_added)
 ///
 /// 篩型で絞らない: 数はどの値でも (上限を越えるなら `None`)
-pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
+#[must_use]
+pub const fn added(refs: u32) -> Option<u32> {
     refs.checked_add(1)
 }
 
@@ -317,7 +320,8 @@ pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
+#[must_use]
+pub const fn released(refs: u32) -> Option<Released> {
     match refs.checked_sub(1) {
         None => None,
         Some(left) => match core::num::NonZeroU32::new(left) {
@@ -400,7 +404,6 @@ mod tests {
         &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
         &crate::win::d3d11::vtables::ID3D10BUFFER,
         &crate::win::ole32::stream::ISTREAM,
-        &crate::win::shlwapi::memstream::MEMORY_STREAM,
         &crate::win::ole32::malloc::IMALLOC,
         &crate::win::ole32::taskbar::ITASKBARLIST4,
         &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,

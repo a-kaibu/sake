@@ -3,14 +3,14 @@
 
 use kome::ThreadId;
 
-use crate::end::End;
-use crate::win::companions::Deed;
-use crate::win::error::WinError;
-use crate::win::ctx::Ctx;
-use crate::win::kernel32::folders::Chars;
-use crate::win::kernel32::look::{Looked, look};
-use crate::win::kernel32::{compare, heap};
-use crate::win::user32::Hwnd;
+use sake::end::End;
+use sake::win::companions::Deed;
+use sake::win::error::WinError;
+use sake::win::ctx::Ctx;
+use sake::win::kernel32::folders::Chars;
+use sake::win::kernel32::look::{Looked, look};
+use sake::win::kernel32::{compare, heap};
+use sake::win::user32::Hwnd;
 
 use super::Shlwapi;
 
@@ -22,7 +22,7 @@ use super::Shlwapi;
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn com_initialized(ctx: &Ctx<'_, '_, Shlwapi>, thread: ThreadId) -> bool {
-    ctx.view().own.ole32.co_init.initialized(thread)
+    ctx.view().com_initialized(thread)
 }
 
 /// ウィンドウ `hwnd` がこのスレッド `thread` の Edit のコントロール (ComboBox の中の Edit を含む) か。
@@ -100,10 +100,10 @@ pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name:
 /// A の関数 `api` が文字列の字を歩くために、user32 を遅れて読み込む。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::Windows::load_late`] の拒むもの
+/// - 拒む: [`sake::win::Windows::load_late`] の拒むもの
 /// - 後: user32 が先に読み込まれていれば `None`、他は user32 の初期化が最後のエラーに書く値 @test(sake::guests delaymods::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`crate::win::Windows::load_late`] の失敗
+/// - 失敗: 変えうる ctx — [`sake::win::Windows::load_late`] の失敗
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str) -> Result<Option<WinError>, End>)]
@@ -114,10 +114,10 @@ pub(super) fn walk_characters(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str)
 /// 関数 `api` がメモリの上の流れを作るために、shcore と combase を遅れて読み込む。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::Windows::load_late`] の拒むもの
+/// - 拒む: [`sake::win::Windows::load_late`] の拒むもの
 /// - 後: combase が先に読み込まれていれば `None`、他は combase の初期化が最後のエラーに書く値 @test(sake::guests delaymods::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`crate::win::Windows::load_late`] の失敗
+/// - 失敗: 変えうる ctx — [`sake::win::Windows::load_late`] の失敗
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str) -> Result<Option<WinError>, End>)]

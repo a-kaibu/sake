@@ -4,9 +4,9 @@ use super::rules::Part;
 use super::{E_FAIL, E_INVALIDARG, S_FALSE, S_OK, applied_text, part_text};
 
 /// 文字の格子の型紙の表と並べた列を持つソース。
-const SHAPES_SOURCE: &str = include_str!("../../../../../../guest/urlchars.h");
+const SHAPES_SOURCE: &str = include_str!("../../../../guest/urlchars.h");
 /// 文字の格子の W の出力。
-const CHARACTERS: &str = include_str!("../../../../../../guest/urlcharsw.golden");
+const CHARACTERS: &str = include_str!("../../../../guest/urlcharsw.golden");
 /// `guest/urlchars.h` の `APPLY`。
 const APPLY: u32 = 16;
 /// UrlGetPart の部分 1 から 6。
@@ -149,7 +149,7 @@ fn cell(answer: Result<Vec<u16>, u32>, empty: char) -> String {
 /// スキーム・区切り・宛先・続きの組のどの行も、A と W の Windows と同じ。
 #[test]
 fn the_url_rules_match_the_windows_grid() {
-    for (golden, empty) in [(include_str!("../../../../../../guest/urlgrid.golden"), 'F'), (include_str!("../../../../../../guest/urlgridw.golden"), 'S')] {
+    for (golden, empty) in [(include_str!("../../../../guest/urlgrid.golden"), 'F'), (include_str!("../../../../guest/urlgridw.golden"), 'S')] {
         let mut rows = 0u32;
         for line in golden.lines().filter(|line| line.starts_with('u') && line.contains('=')) {
             let (_, rest) = line.split_once('=').expect("= がある");

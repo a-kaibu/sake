@@ -5,14 +5,14 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, FALSE, TRUE, api};
-use crate::win::args::ValueType;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::version::dllversion::{self, DllVersion};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, FALSE, TRUE, api};
+use sake::win::args::ValueType;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::version::dllversion::{self, DllVersion};
 
 use super::Shlwapi;
 

@@ -1,6 +1,6 @@
 //! shlwapi の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// shlwapi の、扱わない使い方。
     ShlwapiCase {
         AutoCompleteWithCom = "COM を初期化したスレッドの SHAutoComplete (自動補完のオブジェクトを作る)",

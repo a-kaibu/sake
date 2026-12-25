@@ -47,7 +47,7 @@ pub(crate) fn western_fit(unit: u16) -> u8 {
 #[must_use]
 ///
 /// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
-pub(crate) fn western_unit(byte: u8) -> u16 {
+pub fn western_unit(byte: u8) -> u16 {
     // 閉包で選ぶ繰り返し (`find`) の後の組の型紙は Flux が扱いにくいので、`for` で読む。
     for &(unit, high) in &WESTERN_HIGH {
         if high == byte {

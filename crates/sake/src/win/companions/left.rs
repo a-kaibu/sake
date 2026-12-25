@@ -257,7 +257,7 @@ impl Windows {
     /// - 変える: self
     /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, &str, &str, Deed) -> Result<Option<WinError>, End>)]
-    pub(in crate::win) fn load_late(&mut self, api: &'static str, stem: &str, deed: Deed) -> Result<Option<WinError>, End> {
+    pub fn load_late(&mut self, api: &'static str, stem: &str, deed: Deed) -> Result<Option<WinError>, End> {
         let left = self.left_by_load(api, stem)?;
         self.core.deeds.mark(deed);
         Ok(left)

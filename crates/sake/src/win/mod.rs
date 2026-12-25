@@ -70,7 +70,6 @@ pub mod xinput1_3;
 pub mod xinput1_4;
 pub mod xinput9_1_0;
 pub mod uxtheme;
-mod shlwapi;
 pub mod sfc;
 pub mod shell32;
 pub mod version;
@@ -247,7 +246,7 @@ pub struct Windows {
 pub struct Core {
     pub(in crate::win) process: ProcessId,
     /// ゲストに見せるプロセス ID (GetCurrentProcessId)。最初のスレッドの ID はこの 4 後。
-    pub(in crate::win) pid: u32,
+    pub pid: u32,
     /// 起こしたプロセスのプロセス ID。
     pub(in crate::win) parent_pid: u32,
     pub(in crate::win) gates: Vec<GateTarget>,

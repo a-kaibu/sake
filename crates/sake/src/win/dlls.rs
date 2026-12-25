@@ -120,8 +120,6 @@ dlls! {
         Quartz = "quartz", quartz: quartz::Quartz;
         /// 特別なフォルダ。
         Shell32 = "shell32", shell32: shell32::Shell32;
-        /// シェルの軽い道具 (自動補完)。
-        Shlwapi = "shlwapi", shlwapi: shlwapi::Shlwapi;
         /// 画像の読み書きと変換 (WIC)。
         Windowscodecs = "windowscodecs", windowscodecs: windowscodecs::Windowscodecs;
         /// 音・時計・ジョイスティック・MCI。
@@ -196,6 +194,8 @@ dlls! {
         Sfc = "sfc";
         /// 画面の DPI。
         Shcore = "shcore";
+        /// シェルの軽い道具 (パス・URL・文字列)。
+        Shlwapi = "shlwapi";
         /// 文字の種類とグリフ (Uniscribe)。
         Usp10 = "usp10";
         /// 視覚のテーマ。

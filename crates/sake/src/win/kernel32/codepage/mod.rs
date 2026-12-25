@@ -33,7 +33,8 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
 pub(crate) use self::oem437::oem437_unit;
-pub(crate) use self::western::{western, western_fit, western_unit};
+pub(in crate::win) use self::western::{western, western_fit};
+pub use self::western::western_unit;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -177,9 +178,11 @@ const fn get_acp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> 
 }
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。
-#[derive(Clone, Copy)]
-pub(in crate::win) enum Length {
+#[derive(Clone, Copy, Debug)]
+pub enum Length {
+    /// 終わりの 0 まで (終わりの 0 を含む)。
     Terminated,
+    /// 数えた長さ。
     Counted(u32),
 }
 
@@ -600,7 +603,7 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, Length) -> Result<Option<Vec<u8>>, End>)]
-pub(in crate::win) fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
+pub fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
     match len {
         Length::Counted(count) => abi::read_vec(process, env, Va::new(at), crate::guest::host_len(count)).or_none(),
         Length::Terminated => Ok(abi::read_c_string(process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
@@ -620,7 +623,7 @@ pub(in crate::win) fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32,
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(ProcessId, &mut Env, u32, Length) -> Result<Option<Vec<u16>>, End>)]
-pub(in crate::win) fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
+pub fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
     let mut units = Vec::new();
     let mut next = Va::new(at);
     loop {
@@ -755,7 +758,8 @@ pub(crate) fn drawn_japanese(bytes: &[u8]) -> Option<Vec<u16>> {
 /// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応で、仮名と漢字は既定の文字 `?` (guest/dxmenuja.golden の text) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests loadstr_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(crate) fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
+#[must_use]
+pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
         CodePage::Western => units.iter().map(|unit| western(*unit).or(matches!(unit, 0x3040..=0x30FF | 0x4E00..=0x9FFF).then_some(b'?'))).collect(),
         CodePage::Japanese => Some(cp932_bytes(units)),

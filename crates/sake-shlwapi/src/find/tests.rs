@@ -2,7 +2,7 @@
 
 use super::rules::{First, MarkGroup, Previous, Weight, after, mark_group, same};
 use super::{FOLDED_JAPANESE, FOLDED_WESTERN, Found, KINDS_JAPANESE, KINDS_WESTERN, Piece, SAME_JAPANESE, SAME_WESTERN, class, find_alone, find_first, find_last, letter, pieces_of_bytes, pieces_of_units, weight};
-use crate::run::CodePage;
+use sake::run::CodePage;
 
 /// 格子の探す側の数 (guest/strgrid.h の `WANTED`)。
 const WANTED: usize = 24;
@@ -105,13 +105,13 @@ fn bytes(code_page: CodePage) -> impl Fn(&[u16]) -> Vec<Piece> {
 
 #[test]
 fn the_rules_match_the_windows_grids() {
-    let wide = include_str!("../../../../../../guest/strgridw.golden");
+    let wide = include_str!("../../../../guest/strgridw.golden");
     assert_eq!(compare(wide, &WIDE_SETS, 4, CodePage::Western, pieces_of_units), 341 * 6);
-    let wide_japanese = include_str!("../../../../../../guest/strgridw.ja-golden");
+    let wide_japanese = include_str!("../../../../guest/strgridw.ja-golden");
     assert_eq!(compare(wide_japanese, &WIDE_SETS, 4, CodePage::Japanese, pieces_of_units), 341 * 6);
-    let western = include_str!("../../../../../../guest/strgrid.golden");
+    let western = include_str!("../../../../guest/strgrid.golden");
     assert_eq!(compare(western, &ANSI_SETS, 2, CodePage::Western, bytes(CodePage::Western)), 341 * 3);
-    let japanese = include_str!("../../../../../../guest/strgrid.ja-golden");
+    let japanese = include_str!("../../../../guest/strgrid.ja-golden");
     assert_eq!(compare(japanese, &ANSI_SETS, 2, CodePage::Japanese, bytes(CodePage::Japanese)), 341 * 3);
 }
 
@@ -131,21 +131,21 @@ fn measured_classes(text: &str) -> Vec<u16> {
 #[test]
 fn the_tables_hold_the_measured_classes() {
     let western = [
-        include_str!("../../../../../../guest/strfold0.golden"),
-        include_str!("../../../../../../guest/strfold1.golden"),
-        include_str!("../../../../../../guest/strfold2.golden"),
-        include_str!("../../../../../../guest/strfold3.golden"),
-        include_str!("../../../../../../guest/strfold4.golden"),
-        include_str!("../../../../../../guest/strfold5.golden"),
-        include_str!("../../../../../../guest/strfold6.golden"),
-        include_str!("../../../../../../guest/strfold7.golden"),
+        include_str!("../../../../guest/strfold0.golden"),
+        include_str!("../../../../guest/strfold1.golden"),
+        include_str!("../../../../guest/strfold2.golden"),
+        include_str!("../../../../guest/strfold3.golden"),
+        include_str!("../../../../guest/strfold4.golden"),
+        include_str!("../../../../guest/strfold5.golden"),
+        include_str!("../../../../guest/strfold6.golden"),
+        include_str!("../../../../guest/strfold7.golden"),
     ]
     .concat();
     let tables = [
         (CodePage::Western, First::Class, western.as_str()),
-        (CodePage::Japanese, First::Class, include_str!("../../../../../../guest/strfoldja.txt")),
-        (CodePage::Western, First::Unit, include_str!("../../../../../../guest/strsame.golden")),
-        (CodePage::Japanese, First::Unit, include_str!("../../../../../../guest/strsameja.txt")),
+        (CodePage::Japanese, First::Class, include_str!("../../../../guest/strfoldja.txt")),
+        (CodePage::Western, First::Unit, include_str!("../../../../guest/strsame.golden")),
+        (CodePage::Japanese, First::Unit, include_str!("../../../../guest/strsameja.txt")),
     ];
     for (locale, first, text) in tables {
         for (unit, expected) in (0..=u16::MAX).zip(measured_classes(text)) {
@@ -163,7 +163,7 @@ fn the_tables_hold_the_measured_classes() {
 #[test]
 fn the_kinds_are_the_measured_ones() {
     let hex = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
-    for (locale, text) in [(CodePage::Western, include_str!("../../../../../../guest/strkind.golden")), (CodePage::Japanese, include_str!("../../../../../../guest/strkindja.txt"))] {
+    for (locale, text) in [(CodePage::Western, include_str!("../../../../guest/strkind.golden")), (CodePage::Japanese, include_str!("../../../../guest/strkindja.txt"))] {
         let mut expected = vec!['p'; 0x1_0000];
         for line in text.lines().skip(1).take_while(|line| !line.starts_with("plain")) {
             for unit in hex(&line[0..4])..=hex(&line[5..9]) {
@@ -187,10 +187,10 @@ fn the_kinds_are_the_measured_ones() {
 #[test]
 fn marks_follow_the_measured_previous_letters() {
     let goldens = [
-        (CodePage::Western, First::Class, include_str!("../../../../../../guest/strmark.golden")),
-        (CodePage::Western, First::Unit, include_str!("../../../../../../guest/strmarkc.golden")),
-        (CodePage::Japanese, First::Class, include_str!("../../../../../../guest/strmarkja.txt")),
-        (CodePage::Japanese, First::Unit, include_str!("../../../../../../guest/strmarkcja.txt")),
+        (CodePage::Western, First::Class, include_str!("../../../../guest/strmark.golden")),
+        (CodePage::Western, First::Unit, include_str!("../../../../guest/strmarkc.golden")),
+        (CodePage::Japanese, First::Class, include_str!("../../../../guest/strmarkja.txt")),
+        (CodePage::Japanese, First::Unit, include_str!("../../../../guest/strmarkcja.txt")),
     ];
     let unit = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
     let mut candidates: Vec<u16> = (0x3041..=0x3096).chain(0x30A1..=0x30FA).chain(0xFF66..=0xFF9D).chain(0x30..=0x39).chain(0x61..=0x7A).collect();

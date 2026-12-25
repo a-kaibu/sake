@@ -4,7 +4,7 @@
 //! 行の全ての欄と比べる。
 
 use super::{Buffer, Form};
-use crate::run::CodePage;
+use sake::run::CodePage;
 
 /// ゲストのバッファの単位の数。
 const SIZE: usize = 300;
@@ -179,9 +179,9 @@ fn mismatches(form: Form, golden: &[u8]) -> (usize, Vec<String>) {
 #[test]
 fn the_rules_match_the_windows_grids() {
     let grids: [(Form, &[u8]); 3] = [
-        (Form::Ansi(CodePage::Western), include_bytes!("../../../../../../../guest/pathgrid.golden")),
-        (Form::Wide, include_bytes!("../../../../../../../guest/pathgridw.golden")),
-        (Form::Ansi(CodePage::Japanese), include_bytes!("../../../../../../../guest/pathgrid.ja-golden")),
+        (Form::Ansi(CodePage::Western), include_bytes!("../../../../../guest/pathgrid.golden")),
+        (Form::Wide, include_bytes!("../../../../../guest/pathgridw.golden")),
+        (Form::Ansi(CodePage::Japanese), include_bytes!("../../../../../guest/pathgrid.ja-golden")),
     ];
     let mut report = Vec::new();
     for (form, golden) in grids {

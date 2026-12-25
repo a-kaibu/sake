@@ -9,8 +9,6 @@
 //! (`OUT_DIR/sortkey_japanese_table.rs`) は guest/sortkeyja.ja-golden から作る (build/sortkey.rs)。
 //! 932 の一つだけのバイトのキーの表 (`OUT_DIR/sortkey_lone_table.rs`) は guest/lonebyte.ja-golden から作る。
 //! 932 の ASCII でない文字の主の重みの表 (`OUT_DIR/sortkey932_table.rs`) は guest/sortkey932.txt (808 の日本語の Windows) から作る。
-//! 部分文字列を探す関数の比べ方の表 (`OUT_DIR/fold_table.rs`) は guest/strfold0.golden から strfold7.golden・strsame.golden・strkind.golden と
-//! guest/strfoldja.txt・strsameja.txt・strkindja.txt から作る (build/fold.rs)。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! 米国の配列の走査コード・打つ仮想キー・キーの名前の表 (`OUT_DIR/keys_table.rs`) も guest/keynames.golden から作る (build/keys.rs)。
 //! コードページごとの先頭のバイトの表 (`OUT_DIR/charpages_table.rs`) も guest/charpages.golden から作る (build/charpages.rs)。
@@ -61,8 +59,6 @@ mod dwfonts;
 mod dxfont;
 #[path = "build/charsets.rs"]
 mod charsets;
-#[path = "build/fold.rs"]
-mod fold;
 #[path = "build/halftone.rs"]
 mod halftone;
 #[path = "build/firstcalls.rs"]
@@ -171,15 +167,6 @@ fn sortkey_tables(guest: &Path, out: &Path) -> Done {
     emit(out, &guest.join("sortkey932.txt"), "sortkey932_table.rs", sortkey::generate_932)
 }
 
-/// 部分文字列を探す関数の比べ方の表 (英語版と日本語版の Windows)。
-fn fold_tables(guest: &Path, out: &Path) -> Done {
-    let folded = (0..8).map(|part| read(&guest.join(format!("strfold{part}.golden")))).collect::<Result<String, _>>()?;
-    let [same, kinds, folded_ja, same_ja, kinds_ja] = ["strsame.golden", "strkind.golden", "strfoldja.txt", "strsameja.txt", "strkindja.txt"].map(|name| read(&guest.join(name)));
-    let western = fold::Measured { folded: &folded, same: &same?, kinds: &kinds? };
-    let japanese = fold::Measured { folded: &folded_ja?, same: &same_ja?, kinds: &kinds_ja? };
-    write(out, "fold_table.rs", &of("strfold*・strsame*・strkind*", fold::generate(western, japanese))?)
-}
-
 /// メニューの書体の表 (1252 と 932)。`cp932` は guest/cp932.golden の中身。
 fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
     let [western, japanese, japanese_chars, western_pairs, japanese_pairs, kanji, rc] = ["menu.golden", "menu.ja-golden", "menuchars.ja-golden", "menupairs.golden", "menupairs.ja-golden", "menukanji.txt", "menu.rc"].map(|name| read(&guest.join(name)));
@@ -284,7 +271,6 @@ fn main() -> Done {
     dwfonts_table(guest, out)?;
     dxfont_tables(guest, out)?;
     sortkey_tables(guest, out)?;
-    fold_tables(guest, out)?;
     locale_tables(guest, out)?;
     direct3d_tables(guest, out)?;
     emit(out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;

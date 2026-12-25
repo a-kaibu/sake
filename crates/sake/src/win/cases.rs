@@ -35,7 +35,6 @@ pub use super::imm32::cases::Imm32Case;
 pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::avrt::cases::AvrtCase;
 pub use super::uxtheme::cases::UxthemeCase;
-pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
 pub use super::shcore::cases::ShcoreCase;
 pub use super::psapi::cases::PsapiCase;

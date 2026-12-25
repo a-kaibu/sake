@@ -297,7 +297,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-gdiplus", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-gdiplus", "sake-shlwapi", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -308,6 +308,16 @@ process_globals = []
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
 dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-shlwapi]
+about = "葉の DLL の shlwapi (シェルの軽い道具)"
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []

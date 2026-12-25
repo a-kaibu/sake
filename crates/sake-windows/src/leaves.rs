@@ -89,6 +89,7 @@ leaves! {
         Rpcrt4 = rpcrt4: sake::win::rpcrt4;
         Sfc = sfc: sake::win::sfc;
         Shcore = shcore: sake::win::shcore;
+        Shlwapi = shlwapi: sake_shlwapi;
         Usp10 = usp10: sake::win::usp10;
         Uxtheme = uxtheme: sake::win::uxtheme;
         Winhttp = winhttp: sake::win::winhttp;

@@ -1,18 +1,21 @@
 //! shlwapi (シェルの軽い道具) の関数。状態はパスの関数と IsOS の初めの呼び出しと、SHAllocShared のブロックと、SHCreateMemStream の流れだけ。
 
+#[cfg(flux)]
+extern crate flux_core;
+
 pub mod cases;
 mod autocomplete;
 mod blocks;
 mod fdsa;
 mod find;
 mod identity;
-pub(in crate::win) mod memstream;
+mod memstream;
 mod path;
 mod needs;
 mod search;
 mod url;
 
-/// shlwapi の状態 (プロセスの [`crate::win::Windows`] の一部)。
+/// shlwapi の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
 #[derive(Debug, Default)]
 pub struct Shlwapi {
     /// IsOS に問うた、一度だけの準備をする種類。
@@ -23,8 +26,10 @@ pub struct Shlwapi {
     memory: memstream::MemStreams,
 }
 
-/// この DLL の関数の表。win/shlwapi/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
+sake::win::leaf::leaf!(Shlwapi, Shlwapi);
+
+/// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
+static TABLES: [&[sake::win::api::Api]; 10] = [
     &autocomplete::APIS,
     &blocks::APIS,
     &fdsa::APIS,
@@ -37,4 +42,4 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &url::APIS,
 ];
 
-impl crate::win::ctx::SetsLastError for Shlwapi {}
+impl sake::win::ctx::SetsLastError for Shlwapi {}

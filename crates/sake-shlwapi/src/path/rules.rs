@@ -7,8 +7,8 @@
 //! 文字は単位 (A はバイト、W は UTF-16 の単位) の列で、A の 932 では先頭のバイトと次のバイトを一つの字として歩く
 //! ([`Walk`])。区切りの `\` (0x5C) は 2 バイトの字の 2 バイト目にも現れるので、字の頭だけを区切りとして見る。
 
-use crate::run::CodePage;
-use crate::win::kernel32::codepage::cp932;
+use sake::run::CodePage;
+use sake::win::kernel32::codepage::cp932;
 
 pub(super) mod join;
 mod root;

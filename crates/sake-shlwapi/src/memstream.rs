@@ -13,17 +13,17 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{ComObject, DataLength, Flags, Offset, SeekOrigin};
-use crate::win::cases::ShlwapiCase;
-use crate::win::ctx::Ctx;
-use crate::win::kernel32::codepage::{Length, read_bytes};
-use crate::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, Released, S_OK, Slot, added, guid, released};
-use crate::win::state;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::env::abi::{self, Guest};
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::{ComObject, DataLength, Flags, Offset, SeekOrigin};
+use crate::cases::ShlwapiCase;
+use sake::win::ctx::Ctx;
+use sake::win::kernel32::codepage::{Length, read_bytes};
+use sake::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, Released, S_OK, Slot, added, guid, released};
+use sake::win::state;
 use super::{Shlwapi, needs};
 
 /// メモリの上の流れを作る関数。
@@ -33,7 +33,7 @@ pub static APIS: [Api; 1] = [
 
 /// SHCreateMemStream の流れの IStream (objidl.h の宣言の順)。
 pub static MEMORY_STREAM: Interface = Interface {
-    module: crate::win::api::Dll::Shlwapi,
+    module: sake::win::api::Dll::Shlwapi,
     name: "IStream",
     slots: &[
         Slot::Api(api!(Shlwapi, "IStream::QueryInterface", query_interface)),
@@ -282,7 +282,7 @@ fn resize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, length: u3
         (data.block, data.capacity) = (block, capacity);
     }
     if let Some(gap) = length.checked_sub(data.length) {
-        store(ctx, api, data.block.wrapping_add(data.length), &vec![0; crate::guest::host_len(gap)])?;
+        store(ctx, api, data.block.wrapping_add(data.length), &vec![0; sake::guest::host_len(gap)])?;
     }
     data.length = length;
     ctx.dll_mut().memory.data.insert(id, data);

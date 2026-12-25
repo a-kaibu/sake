@@ -6,14 +6,14 @@
 //! 送らず、Edit の手続き (GWL_WNDPROC) は替えず、新しい DLL (browseui・ieframe・shdocvw・propsys・windows.storage・oleaut32・
 //! clbcatq) も読み込まない (二度の実行で同じ)。自動補完のオブジェクトは COM で作るので、作れずに何も付けない。
 
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::Flags;
-use crate::win::cases::ShlwapiCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::user32::Hwnd;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::Flags;
+use crate::cases::ShlwapiCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::user32::Hwnd;
 
 use super::Shlwapi;
 use super::needs;
