@@ -103,20 +103,20 @@ fn enum_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         Err(refused) => return Ok(Reply::Return(refused)),
     };
     let room = read_arg(ctx, api, len)?;
+    if time.get() != 0 {
+        let written = written.ok_or(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder))?;
+        put_bytes(ctx, api, time, &written.to_le_bytes())?;
+    }
     if !put_name(ctx, api, chars, name, room, &child)? {
         return Ok(Reply::Return(MORE_DATA));
     }
     put(ctx, api, len, child.length)?;
     if class_len.get() != 0 {
         let class_room = read_arg(ctx, api, class_len)?;
-        if class.get() != 0 {
-            put_name(ctx, api, chars, class, class_room, &Spelled { length: 0, bytes: Vec::new() })?;
+        if class.get() != 0 && !put_name(ctx, api, chars, class, class_room, &Spelled { length: 0, bytes: Vec::new() })? {
+            return Ok(Reply::Return(MORE_DATA));
         }
         put(ctx, api, class_len, 0)?;
-    }
-    if time.get() != 0 {
-        let written = written.ok_or(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder))?;
-        put_bytes(ctx, api, time, &written.to_le_bytes())?;
     }
     Ok(Reply::Return(SUCCESS))
 }

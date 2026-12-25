@@ -5,7 +5,7 @@
  * HKEY_CURRENT_USER\Software\SakeRegEnum の下だけを使い、終わりに消す。答え (0 が成功) と、入れ物の触れた所までの
  * バイトを書く (触れていない所は 0xCD のまま)。最後に書いた時刻は、書かず、前後の時刻との大小だけを書く。
  */
-#include "out.h"
+#include "sehseen.h"
 
 typedef unsigned short WCHAR;
 typedef struct {
@@ -37,7 +37,7 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 static unsigned char data[0x80];
 static HANDLE home;
 
-static void answer(const char *name, LONG value) {
+static void result(const char *name, LONG value) {
     DWORD error = GetLastError();
     put(name);
     put("=");
@@ -117,28 +117,69 @@ static void keys(void) {
             number("i", index);
             number("room", size);
             clear();
-            answer(" a", RegEnumKeyA(home, index, data, size));
+            result(" a", RegEnumKeyA(home, index, data, size));
             bytes(0, sizeof data);
             clear();
-            answer(" w", RegEnumKeyW(home, index, data, size));
+            result(" w", RegEnumKeyW(home, index, data, size));
             bytes(0, sizeof data);
             put("\r\n");
             put("keyex");
             number("i", index);
             number("room", size);
             clear();
-            answer(" a", RegEnumKeyExA(home, index, data, &size, NULL, NULL, NULL, &time));
+            result(" a", RegEnumKeyExA(home, index, data, &size, NULL, NULL, NULL, &time));
             bytes(0, sizeof data);
             number("length", size);
             number("timed", time.high != UNSET);
             size = SIZES[i];
             clear();
-            answer(" w", RegEnumKeyExW(home, index, data, &size, NULL, NULL, NULL, NULL));
+            result(" w", RegEnumKeyExW(home, index, data, &size, NULL, NULL, NULL, NULL));
             bytes(0, sizeof data);
             number("length", size);
             put("\r\n");
         }
     }
+}
+
+static DWORD fault_code;
+static int fault_wide;
+static int fault_case;
+static LONG fault_answer;
+
+static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
+    (void)context;
+    (void)dispatcher;
+    fault_code = record->code;
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+/* 名前か長さの受け取り先の無い呼び出し。 */
+static void call_faulting(void) {
+    DWORD size = 0x20;
+    DWORD length = 0x40;
+    void *name = fault_case == 0 || fault_case == 2 ? NULL : data;
+    DWORD *room = fault_case == 1 || fault_case == 3 ? NULL : &size;
+    if (fault_case < 2) {
+        fault_answer = (fault_wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, name, room, NULL, NULL, NULL, NULL);
+    } else {
+        fault_answer = (fault_wide ? RegEnumValueW : RegEnumValueA)(home, 0, name, room, NULL, NULL, NULL, &length);
+    }
+}
+
+static void faulting(const char *what, int wide, int which) {
+    Registration frame;
+    fault_wide = wide;
+    fault_case = which;
+    put(what);
+    number("wide", (DWORD)wide);
+    if (attempt(&frame, on_fault, call_faulting) != 0) {
+        number("raised", fault_code);
+        SetLastError(MARK);
+    } else {
+        result(" r", fault_answer);
+    }
+    put("\r\n");
 }
 
 static void keyex_receivers(void) {
@@ -152,24 +193,26 @@ static void keyex_receivers(void) {
         size = 0x20;
         kind = 8;
         clear();
-        answer(" class", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, NULL, data + 0x40, &kind, NULL));
+        result(" class", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, NULL, data + 0x40, &kind, NULL));
         bytes(0x40, 0x40);
         number("classlength", kind);
         size = 0x20;
         kind = 0;
         clear();
-        answer(" noroom", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, NULL, data + 0x40, &kind, NULL));
+        result(" noroom", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, NULL, data + 0x40, &kind, NULL));
         bytes(0x40, 0x40);
+        bytes(0, 0x40);
+        number("length", size);
         number("classlength", kind);
         size = 0x20;
         kind = 8;
-        answer(" lengthonly", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, NULL, NULL, &kind, NULL));
+        result(" lengthonly", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, NULL, NULL, &kind, NULL));
         number("classlength", kind);
         size = 0x20;
-        answer(" reserved", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, &reserved, NULL, NULL, NULL));
-        answer(" noname", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, NULL, &size, NULL, NULL, NULL, NULL));
-        answer(" nolength", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, NULL, NULL, NULL, NULL, NULL));
+        result(" reserved", (wide ? RegEnumKeyExW : RegEnumKeyExA)(home, 0, data, &size, &reserved, NULL, NULL, NULL));
         put("\r\n");
+        faulting("keyex noname", (int)wide, 0);
+        faulting("keyex nolength", (int)wide, 1);
     }
 }
 
@@ -183,7 +226,7 @@ static void value_row(DWORD index, DWORD room, int how, int wide) {
     number("room", room);
     number("how", (DWORD)how);
     clear();
-    answer(" r", (wide ? RegEnumValueW : RegEnumValueA)(home, index, data, &size, NULL, &type, how == 0 ? NULL : data + 0x40, &length));
+    result(" r", (wide ? RegEnumValueW : RegEnumValueA)(home, index, data, &size, NULL, &type, how == 0 ? NULL : data + 0x40, &length));
     bytes(0, 0x40);
     bytes(0x40, 0x40);
     number("length", size);
@@ -213,16 +256,16 @@ static void values(void) {
         put("receivers");
         number("wide", wide);
         size = 0x20;
-        answer(" bare", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, data, &size, NULL, NULL, NULL, NULL));
+        result(" bare", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, data, &size, NULL, NULL, NULL, NULL));
         number("length", size);
         size = 0x20;
-        answer(" nodatasize", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, data, &size, NULL, NULL, data + 0x40, NULL));
+        result(" nodatasize", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, data, &size, NULL, NULL, data + 0x40, NULL));
         size = 0x20;
         length = 0x40;
-        answer(" noname", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, NULL, &size, NULL, NULL, NULL, &length));
-        answer(" nolength", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, data, NULL, NULL, NULL, NULL, &length));
-        answer(" reserved", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, data, &size, &reserved, NULL, NULL, &length));
+        result(" reserved", (wide ? RegEnumValueW : RegEnumValueA)(home, 0, data, &size, &reserved, NULL, NULL, &length));
         put("\r\n");
+        faulting("value noname", (int)wide, 2);
+        faulting("value nolength", (int)wide, 3);
     }
 }
 
@@ -236,18 +279,18 @@ static void rights(void) {
         SetLastError(MARK);
         put("rights");
         number("access", ACCESSES[i]);
-        answer(" key", RegEnumKeyA(key, 0, data, 0x20));
+        result(" key", RegEnumKeyA(key, 0, data, 0x20));
         size = 0x20;
-        answer(" value", RegEnumValueA(key, 0, data, &size, NULL, NULL, NULL, NULL));
-        answer(" keyend", RegEnumKeyA(key, 9, data, 0x20));
+        result(" value", RegEnumValueA(key, 0, data, &size, NULL, NULL, NULL, NULL));
+        result(" keyend", RegEnumKeyA(key, 9, data, 0x20));
         put("\r\n");
         RegCloseKey(key);
     }
     put("handles");
-    answer(" bad", RegEnumKeyA((HANDLE)0x5A5A5A5Au, 0, data, 0x20));
-    answer(" null", RegEnumKeyA(NULL, 0, data, 0x20));
+    result(" bad", RegEnumKeyA((HANDLE)0x5A5A5A5Au, 0, data, 0x20));
+    result(" null", RegEnumKeyA(NULL, 0, data, 0x20));
     size = 0x20;
-    answer(" value", RegEnumValueA(NULL, 0, data, &size, NULL, NULL, NULL, NULL));
+    result(" value", RegEnumValueA(NULL, 0, data, &size, NULL, NULL, NULL, NULL));
     put("\r\n");
 }
 

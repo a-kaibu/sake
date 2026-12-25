@@ -1333,6 +1333,7 @@ golden = true
 name = "regenum"
 about = "レジストリのキーと値を並べるゲスト (`guest/regenum.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "regops"
