@@ -10,52 +10,40 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - name: fdiopen
+      - name: loadcab
         if: always()
         shell: bash
         run: |
-          base64 -d <<'B64' | gunzip > fdiopen.exe
-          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
+          base64 -d <<'B64' | gunzip > loadcab.exe
+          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
           B64
           set +e
-          timeout 60 ./fdiopen.exe < /dev/null > fdiopen.txt
+          timeout 60 ./loadcab.exe < /dev/null > loadcab.txt
           echo "exit=$?"
-          sha256sum fdiopen.txt
-          echo BEGIN-fdiopen
-          gzip -9c fdiopen.txt | base64 -w 4000
-          echo END-fdiopen
+          sha256sum loadcab.txt
+          echo BEGIN-loadcab
+          gzip -9c loadcab.txt | base64 -w 4000
+          echo END-loadcab
