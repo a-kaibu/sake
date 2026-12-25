@@ -17,7 +17,10 @@ use super::format::guid_of;
 use super::loads;
 use super::needs;
 use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, retain, settled, write};
-use super::rules::{self, Access, Locks, Refusal};
+use sake_windowscodecs_core::buffer::{aligned, span};
+use sake_windowscodecs_core::lock::{Access, Locks};
+use sake_windowscodecs_core::rect::inside;
+use sake_windowscodecs_core::refusal::Refusal;
 use super::source::{self, Rows, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use sake::end::End;
 use sake::guest::Va;
@@ -359,7 +362,7 @@ pub(super) fn carried(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, u
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Format, Size) -> Result<Held, Halt>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, format: Format, size: Size) -> Result<Held, Halt> {
-    let stride = rules::aligned(format.row_bytes(size.width))?;
+    let stride = aligned(format.row_bytes(size.width))?;
     held(ctx, stride, u64::from(stride).wrapping_mul(u64::from(size.height)))
 }
 
@@ -493,7 +496,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
         let bitmap = bitmap_at(ctx, API, this)?;
         (bitmap.size, bitmap.format)
     };
-    let rect = rules::inside(source::words_at(ctx, rect, size)?, size)?;
+    let rect = inside(source::words_at(ctx, rect, size)?, size)?;
     let locks = bitmap_at(ctx, API, this)?.locks.locked(access)?;
     load(ctx, API, this)?;
     if access.write && matches!(bitmap_at(ctx, API, this)?.pixels, Pixels::Section { .. }) {
@@ -507,7 +510,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
     let lock = match bitmap_at(ctx, API, this)?.pixels {
         Pixels::Held(held) | Pixels::Section { held, .. } if first % 8 == 0 => {
             let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
-            let bytes = u32::try_from(rules::span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
+            let bytes = u32::try_from(span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
             Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: row_at(held, rect.y).wrapping_add(across), bytes, place: Place::Inside }
         }
         Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) => {
