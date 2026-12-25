@@ -376,7 +376,7 @@ impl sake_meter::Meter for Links {
 /// to a binary equality and at least one eqz is present.
 pub(super) fn assert_eqz(wasm: &[u8], wide: bool) {
     use wasmparser::{Operator, Parser, Payload};
-    let mut eqz = 0;
+    let mut saw_eqz = false;
     for payload in Parser::new(0).parse_all(wasm) {
         let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
         let mut reader = body.get_operators_reader().unwrap();
@@ -389,9 +389,9 @@ pub(super) fn assert_eqz(wasm: &[u8], wide: bool) {
                 (matches!(op, Operator::I32Const { value: 0 }), matches!(op, Operator::I32Eq), matches!(op, Operator::I32Eqz))
             };
             assert!(!(zero && equality), "zero equality must use eqz");
-            eqz += usize::from(unary);
+            saw_eqz |= unary;
             zero = literal_zero;
         }
     }
-    assert!(eqz > 0);
+    assert!(saw_eqz);
 }
