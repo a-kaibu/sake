@@ -121,3 +121,4 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 特性の関数の戻り値に `impl Iterator` (`unexpected opaque type found in desugaring`) | 関連型にして、実装が名前のある型を書く (`type Operands: Iterator<Item = Value>`) |
 | 関連型を持つ列挙型 (`Entry<M::Cpu>`) の列挙子に、中身の箱 (`Box<Task<C>>`) を持たせて表へ入れる (infer.rs で incompatible base types) | 箱に入れずに持つ |
 | 値が総称の列挙型の表を `for (key, value) in &mut map` で辿る (fixpoint_encoding.rs の unexpected expr: `*`) | 番号を先に集め、`get_mut` で一つずつ読む |
+| 総称の型を持つ並びを辿り、失敗しうる閉包の答えで二つの `Vec` へ分ける `for` (fixpoint_encoding.rs の unexpected expr: `*`) | 番号を進める `while let Some(&item) = found.get(place)` で辿り、閉包の答えを `bool` に受けてから分ける (`sake-kernel32-core` の `wait::many::every`) |
