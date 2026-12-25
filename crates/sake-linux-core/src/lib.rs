@@ -3,6 +3,7 @@
 //! | モジュール | 中身 |
 //! | --- | --- |
 //! | [`cmdline`] | `/proc/<番号>/cmdline` の内容 |
+//! | [`dirent`] | ディレクトリの名前一つの並び |
 //! | [`errno`] | エラー番号 |
 //! | [`groups`] | プロセスグループとセッション、`kill` と `wait4` の相手 |
 //! | [`signal`] | シグナルの番号と、既定の動作 |
@@ -17,6 +18,7 @@
 extern crate flux_core;
 
 pub mod cmdline;
+pub mod dirent;
 pub mod errno;
 pub mod groups;
 pub mod schedule;
