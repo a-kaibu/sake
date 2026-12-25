@@ -339,6 +339,7 @@ fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first
 /// # 契約
 /// - 拒む: 符号の長さが 8 を超えれば `Memory`、行が揃う前に表に無い符号があれば `Pixels` @test(broken_animations_answer_as_windows) @test(codes_outside_the_table_are_refused)
 /// - 後: 組み込んだ順の絵は上からの順に戻した行。小さい塊が尽きた後の画素は 0。符号の長さが 1 なら全て `ground` @test(animations_match_the_measured_rules)
+/// - 後: 行が揃う前に長さの足りない小さい塊に届けば、読んだ行は組み込む順で一つ後の行に入る @test(sake::guests wicgifcut::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: データはどのバイト列でも (拒む)
 fn rows(data: &[u8], least: u8, size: Size, laced: bool, ground: u8) -> Result<Rows, Fault> {
@@ -359,16 +360,21 @@ fn rows(data: &[u8], least: u8, size: Size, laced: bool, ground: u8) -> Result<R
         order.extend(0..size.height);
     }
     let mut lines = Lines::new(data, least);
-    for y in order {
+    let mut read = Vec::new();
+    for _ in &order {
         let mut row = vec![0; len];
         let more = lines.next(&mut row)?;
         if least != 1 {
-            rows.put(y, row);
+            read.push(row);
         }
         if !more {
             // データが尽きた後の行は全て 0。
             break;
         }
+    }
+    // 小さい塊がファイルの終わりで切れれば、読んだ行は組み込む順で一つ後の行に入り、初めの行は 0 で、最後の行の次に当たる行は無くなる。
+    for (y, row) in order.into_iter().skip(usize::from(lines.cut)).zip(read) {
+        rows.put(y, row);
     }
     Ok(rows)
 }
@@ -380,6 +386,8 @@ struct Lines<'a> {
     /// 今の小さい塊の、展開していないバイト。
     held: &'a [u8],
     lzw: Decoder,
+    /// 小さい塊の長さがデータの残りより大きい所まで読んだ。
+    cut: bool,
 }
 
 impl<'a> Lines<'a> {
@@ -390,7 +398,7 @@ impl<'a> Lines<'a> {
     ///
     /// 篩型で絞らない: データはどのバイト列でも、長さは呼ぶ側が 8 以下にしている
     fn new(blocks: &'a [u8], least: u8) -> Lines<'a> {
-        Lines { blocks, held: &[], lzw: Decoder::new(BitOrder::Lsb, least.max(2)) }
+        Lines { blocks, held: &[], lzw: Decoder::new(BitOrder::Lsb, least.max(2)), cut: false }
     }
 
     /// 次の小さい塊を手元に置く。長さ 0 の塊、ファイルの終わり、途中で切れた塊の後は無い。
@@ -402,8 +410,11 @@ impl<'a> Lines<'a> {
     /// 篩型で絞らない: データはどのバイト列でも
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     fn refill(&mut self) -> bool {
-        let block = self.blocks.split_first().filter(|(count, _)| **count != 0);
-        let Some((part, rest)) = block.and_then(|(&count, rest)| rest.split_at_checked(usize::from(count))) else { return false };
+        let Some((&count, rest)) = self.blocks.split_first().filter(|(count, _)| **count != 0) else { return false };
+        let Some((part, rest)) = rest.split_at_checked(usize::from(count)) else {
+            self.cut = true;
+            return false;
+        };
         self.held = part;
         self.blocks = rest;
         true
