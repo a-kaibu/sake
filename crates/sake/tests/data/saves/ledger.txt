@@ -449,7 +449,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   15 `sake::win::kernel32::objects::Objects`,
   16 `sake::win::kernel32::mutex::Mutexes`,
   17 `sake::win::kernel32::waitable::Waitables`,
-  18 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::waitmany::ManyWait`, },
+  18 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_kernel32_core::wait::many::Wait<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>`, },
   19 `sake::win::kernel32::ports::Ports`,
   20 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::overlapped::Overlap`, },
   21 `sake::win::kernel32::mapping::table::Mappings`,
@@ -1090,15 +1090,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::waitable::Waitable`, },
   2? u64,
   3? packed u64,
-};
-`sake::win::kernel32::waitmany::ManyWait` = {
-  1 list `sake::win::kernel32::waitmany::Target`,
-  2 list u32,
-};
-`sake::win::kernel32::waitmany::Target` = {
-  1 { 1 u32, 2 nonzero u32, 3 u64, },
-  2 u32,
-  3 { 1? u32, },
 };
 `sake::win::leaf::Departure` = {
   1 u32,
@@ -4156,6 +4147,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 3 list { 1 u8, 2 u8, },
   2 bool,
 };
+`sake_gl::held::Held` = {
+  1 u32,
+  2 bool,
+  3 u32,
+  4 { 1? `sake_gl::context::Context`, },
+  5? bool,
+};
 `sake_gl::light::Light` = {
   1 array 4 list f32,
   2 array 4 list f32,
@@ -4973,6 +4971,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 bool,
 };
+`sake_kernel32_core::wait::many::Target<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 u32,
+  3 { 1? u32, },
+};
+`sake_kernel32_core::wait::many::Wait<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>` = {
+  1 list `sake_kernel32_core::wait::many::Target<kome::id::Id<kome::id::kind::Object>, sake::win::kernel32::mutex::MutexKey>`,
+  2 list u32,
+};
 `sake_kernel32_core::wait::mutex::Mutex<kome::id::Id<kome::id::kind::Object>>` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 { 1? u32, },
@@ -5456,7 +5463,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_opengl32::Opengl32` = {
   1 list { 1 `sake_gl::surface::Target`, 2 u32, },
   2 list { 1 `sake_gl::surface::Target`, 2 `sake_gl::frame::Frame`, },
-  3 list { 1 u32, 2 `sake_opengl32::contexts::Held`, },
+  3 list { 1 u32, 2 `sake_gl::held::Held`, },
   4 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_opengl32::contexts::Current`, },
   5 u32,
   6 bool,
@@ -5468,13 +5475,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 `sake_gl::surface::Target`,
-};
-`sake_opengl32::contexts::Held` = {
-  1 u32,
-  2 bool,
-  3 u32,
-  4 { 1? `sake_gl::context::Context`, },
-  5? bool,
 };
 `sake_pe::StackSizes` = {
   1 u32,
