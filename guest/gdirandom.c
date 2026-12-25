@@ -1,0 +1,237 @@
+/*
+ * GDI の選択とオブジェクトの寿命へ、乱数の呼び出しの列を当てる。
+ *
+ * メモリの DC・ビットマップ・ペン・ブラシ・フォントを作り、選び、選んだまま消し、消したハンドルを使い、DC の状態を積んで戻す。
+ * 一手ごとに、答えと最後のエラーと、どの DC が何を選んでいるかと、全てのハンドルの種類を書く。
+ * 終わりに、消したのに DC が選び続けている場面を、一番短い列に縮めて書く。
+ */
+#define OUT_HELD 4096
+#include "answer.h"
+#include "gdi.h"
+
+typedef struct {
+    DWORD act, dc, kind, at;
+    int level;
+} OP;
+
+enum { STEPS = 40, ROUNDS = 16 };
+
+#include "sequence.h"
+
+IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, COLORREF color);
+IMPORT HGDIOBJ WINAPI CreateBitmap(int width, int height, UINT planes, UINT depth, const void *bits);
+IMPORT HGDIOBJ WINAPI CreateFontA(int h, int w, int esc, int orient, int weight, DWORD italic, DWORD underline, DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec, DWORD quality, DWORD pitch, const char *face);
+IMPORT int WINAPI SaveDC(HDC dc);
+IMPORT BOOL WINAPI RestoreDC(HDC dc, int level);
+IMPORT HGDIOBJ WINAPI GetCurrentObject(HDC dc, UINT type);
+IMPORT DWORD WINAPI GetObjectType(HGDIOBJ object);
+
+enum { BITMAPS, PENS, BRUSHES, FONTS, KINDS };
+enum { DCS = 2, EACH = 3 };
+
+static const UINT TYPES[KINDS] = {7, 1, 2, 6};
+/* 種類ごとの名前の初めの字。作り直す前の物は大文字、DC が初めから選んでいる物は種類の番号。 */
+static const char LETTERS[KINDS] = {'a', 'd', 'g', 'j'};
+
+static HDC dcs[DCS];
+static HGDIOBJ things[KINDS][EACH], before[KINDS][EACH], stock[KINDS];
+
+static void letter(DWORD code) {
+    char name[2] = {(char)code, 0};
+    put(name);
+}
+
+static void shown(HGDIOBJ object) {
+    DWORD kind, at;
+    if (object == NULL) {
+        put("-");
+        return;
+    }
+    for (kind = 0; kind < KINDS; kind++) {
+        if (stock[kind] == object) {
+            letter('0' + kind);
+            return;
+        }
+        for (at = 0; at < EACH; at++) {
+            if (things[kind][at] == object) {
+                letter(LETTERS[kind] + at);
+                return;
+            }
+        }
+    }
+    for (kind = 0; kind < KINDS; kind++) {
+        for (at = 0; at < EACH; at++) {
+            if (before[kind][at] == object) {
+                letter(LETTERS[kind] + at - 'a' + 'A');
+                return;
+            }
+        }
+    }
+    put("?");
+}
+
+static void all(void) {
+    DWORD dc, kind, at;
+    for (dc = 0; dc < DCS; dc++) {
+        put(" ");
+        letter('0' + GetObjectType(dcs[dc]) % 10);
+        put(":");
+        for (kind = 0; kind < KINDS; kind++) {
+            shown(GetCurrentObject(dcs[dc], TYPES[kind]));
+        }
+    }
+    for (kind = 0; kind < KINDS; kind++) {
+        put(" ");
+        for (at = 0; at < EACH; at++) {
+            letter('0' + GetObjectType(things[kind][at]));
+        }
+    }
+    put("\r\n");
+}
+
+static HGDIOBJ make(DWORD kind, DWORD at) {
+    if (kind == BITMAPS) {
+        return CreateBitmap(4 + (int)at, 4, 1, 1, NULL);
+    }
+    if (kind == PENS) {
+        return CreatePen(0, 1 + (int)at, RGB(at, 2, 3));
+    }
+    if (kind == BRUSHES) {
+        return CreateSolidBrush(RGB(at, 5, 6));
+    }
+    return CreateFontA(-12 - (int)at, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "Arial");
+}
+
+/* 新しい物。消えた物と同じ番号のハンドルでも取り違えないように、同じ番号の古い名前を消す。 */
+static void remake(DWORD kind, DWORD at) {
+    HGDIOBJ made = make(kind, at);
+    DWORD i;
+    before[kind][at] = things[kind][at];
+    things[kind][at] = made;
+    for (i = 0; i < EACH; i++) {
+        if (before[kind][i] == made) {
+            before[kind][i] = NULL;
+        }
+    }
+}
+
+static void plan(OP *op) {
+    op->act = roll(16);
+    op->dc = roll(DCS);
+    op->kind = roll(KINDS);
+    op->at = roll(EACH);
+    op->level = (int)roll(5) - 2;
+}
+
+/* 答えの後に最後のエラーを書く。 */
+static void said(const char *name, DWORD value) {
+    DWORD error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(value);
+    put(" ");
+    put_hex(error);
+}
+
+static void run(const OP *op) {
+    HDC dc = dcs[op->dc];
+    HGDIOBJ *thing = &things[op->kind][op->at];
+    HGDIOBJ old;
+    DWORD error;
+    SetLastError(MARK);
+    if (op->act < 7) {
+        old = op->act == 0 ? stock[op->kind] : *thing;
+        put("select ");
+        letter('0' + op->dc);
+        shown(old);
+        SetLastError(MARK);
+        old = SelectObject(dc, old);
+        error = GetLastError();
+        put("=");
+        shown(old);
+        put(" ");
+        put_hex(error);
+    } else if (op->act < 11) {
+        /* 生きている物は消し、消えた物は作り直す。 */
+        put(GetObjectType(*thing) != 0 ? "delete " : "make ");
+        shown(*thing);
+        if (GetObjectType(*thing) != 0) {
+            SetLastError(MARK);
+            said("", (DWORD)DeleteObject(*thing));
+        } else {
+            remake(op->kind, op->at);
+        }
+    } else if (op->act < 13) {
+        put("save ");
+        letter('0' + op->dc);
+        SetLastError(MARK);
+        said("", (DWORD)SaveDC(dc));
+    } else if (op->act < 15) {
+        put("restore ");
+        letter('0' + op->dc);
+        put_hex((DWORD)op->level);
+        SetLastError(MARK);
+        said("", (DWORD)RestoreDC(dc, op->level));
+    } else if (GetObjectType(dc) != 0) {
+        put("gone ");
+        letter('0' + op->dc);
+        SetLastError(MARK);
+        said("", (DWORD)DeleteDC(dc));
+    } else {
+        put("dc ");
+        letter('0' + op->dc);
+        dcs[op->dc] = CreateCompatibleDC(NULL);
+    }
+}
+
+static void fresh(void) {
+    DWORD i, kind;
+    for (i = 0; i < DCS; i++) {
+        dcs[i] = CreateCompatibleDC(NULL);
+    }
+    for (kind = 0; kind < KINDS; kind++) {
+        stock[kind] = GetCurrentObject(dcs[0], TYPES[kind]);
+        for (i = 0; i < EACH; i++) {
+            things[kind][i] = make(kind, i);
+            before[kind][i] = NULL;
+        }
+    }
+    put("fresh\r\n");
+}
+
+static void drop(void) {
+    DWORD i, kind;
+    for (i = 0; i < DCS; i++) {
+        DeleteDC(dcs[i]);
+    }
+    put("left");
+    for (kind = 0; kind < KINDS; kind++) {
+        put(" ");
+        for (i = 0; i < EACH; i++) {
+            letter('0' + GetObjectType(things[kind][i]));
+            letter('0' + (DWORD)DeleteObject(things[kind][i]));
+        }
+    }
+    put("\r\n");
+}
+
+/* 種類の答えが 0 になったハンドルを、DC がまだ選んでいる。 */
+static BOOL dangling(void) {
+    DWORD dc, kind;
+    for (dc = 0; dc < DCS; dc++) {
+        for (kind = 0; kind < KINDS; kind++) {
+            HGDIOBJ now = GetCurrentObject(dcs[dc], TYPES[kind]);
+            if (now != NULL && GetObjectType(now) == 0) {
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
+}
+
+void entry(void) {
+    begin("gdirandom");
+    play(ROUNDS);
+    shrink(ROUNDS, dangling);
+    finish("gdirandom");
+}
