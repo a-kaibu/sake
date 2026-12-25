@@ -70,6 +70,11 @@ int _isctype(int c, int mask) {
     return byte_kinds[BELOW + c] & mask;
 }
 
+int _isctype_l(int c, int mask, const void *locale) {
+    c_locale_only("_isctype_l", locale);
+    return _isctype(c, mask);
+}
+
 int isalnum(int c) {
     return _isctype(c, UPPER | LOWER | DIGIT | ALPHA);
 }
@@ -164,4 +169,19 @@ WCHAR towlower(WCHAR unit) {
 
 WCHAR towupper(WCHAR unit) {
     return (WCHAR)toupper(unit);
+}
+
+int _iswctype_l(WCHAR unit, WCHAR mask, const void *locale) {
+    c_locale_only("_iswctype_l", locale);
+    return iswctype(unit, mask);
+}
+
+WCHAR _towlower_l(WCHAR unit, const void *locale) {
+    c_locale_only("_towlower_l", locale);
+    return towlower(unit);
+}
+
+WCHAR _towupper_l(WCHAR unit, const void *locale) {
+    c_locale_only("_towupper_l", locale);
+    return towupper(unit);
 }

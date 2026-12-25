@@ -230,7 +230,7 @@ mod saves {
     const GUESTS: &[&str] = &[
         "d3d12given", "d3d12rest",
         "headless", "gui", "iconmade", "dialog", "menu", "richedit", "clipboard", "audio", "dsound8", "wasapirender", "acmstream", "dinput8", "critsec", "fiber", "tptimer", "childproc", "pipe", "cxx", "gdibits", "gdippath", "ddflip", "d3d7light",
-        "d3d9query", "d3d9cube", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "timerapc", "xaudio2", "npopen", "d3d11draw", "d3d11half", "d3d11packed", "npasync",
+        "d3d9query", "d3d9cube", "d3d11state", "d3d12dev", "d2dgeom", "dwtypo", "wicstream", "olestream", "webhost", "wmi", "apcwait", "x64fls", "x64locks", "minimize", "dcclip", "timerapc", "xaudio2", "npopen", "d3d11draw", "d3d11half", "d3d11packed", "npasync",
     ];
 
     /// `GUESTS` のどれもが終わるときの終了コード。
@@ -270,6 +270,7 @@ mod saves {
         "9": "npopen";
         "572": "d3d11draw" "d3d11half" "d3d11packed";
         "611": "minimize";
+        "658": "dcclip";
         "662": "npasync";
     };
 
