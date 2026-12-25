@@ -1,6 +1,7 @@
 //! Linux のシステムコールの意味。番号と引数をどのレジスタで受け、答えをどこへ戻すかは [`crate::machine`]、番号の表は
 //! [`numbers`] が持つ。番地と長さは 64 ビットで受け、構造体の中の `long` の幅は [`Abi`] で決まる。
 
+pub(crate) use self::signal::smallest_stack;
 use std::ffi::CStr;
 
 use kome::Instant;
