@@ -1,0 +1,1766 @@
+dwinline: start
+factory=0x00000000
+collection=0x00000000
+set=0x00000000 error=0x00000000
+  object 1 references 2
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+range hr=00000000 80000000,00000000,42f00000,42f00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+range clusters hr=00000000 count=11 42200000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw range
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=10 69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=1 length=10 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9 text=0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+  object 1 metrics
+  inline context=7 at=00000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 1 references 3
+references 1
+set=0x00000000 error=0x00001234
+  object 1 references 2
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+range hr=00000000 80000000,00000000,42d00000,42d00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+range clusters hr=00000000 count=9 41000000/00000001 42200000/00000003 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw range
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=42400000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=4 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0064,0020,0065,0066,0020,0067,0068
+  object 1 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 1 references 3
+references 1
+set=0x00000000 error=0x00001234
+  object 1 references 2
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+range hr=00000000 80000000,00000000,42f00000,42f00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+range clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 42200000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw range
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=42600000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=3 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0063,0064,0020,0065,0066,0020,0067,0068
+  object 1 metrics
+  inline context=7 at=41800000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 1 references 3
+references 1
+set=0x00000000 error=0x00001234
+  object 1 references 2
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+range hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+range clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw range
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 1 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 1 references 3
+references 1
+set=0x00000000 error=0x00001234
+  object 1 references 2
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+range hr=00000000 80000000,00000000,42200000,42200000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/41400000/0
+range clusters hr=00000000 count=1 42200000/0001000b
+draw range
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  object 1 metrics
+  inline context=7 at=00000000,00000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=4
+  object 1 references 3
+references 1
+set=0x00000000 error=0x00001234
+  object 1 references 2
+  object 1 metrics
+  object 1 breaks
+  object 1 metrics
+range hr=00000000 80000000,00000000,42f00000,42f00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+range clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 42200000/00010001
+draw range
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=10 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000 offsets=1 position=0 length=10 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067
+  object 1 metrics
+  inline context=7 at=42a00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 1 references 3
+references 1
+set=0x00000000 error=0x00001234
+  object 2 references 2
+  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+size hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+size clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw size
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 2 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 2 references 3
+set=0x00000000 error=0x00001234
+  object 2 references 2
+  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+size hr=00000000 80000000,00000000,42900000,42900000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+size clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 00000000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw size
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=41c00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 2 metrics
+  inline context=7 at=41c00000,41600000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 2 references 3
+set=0x00000000 error=0x00001234
+  object 2 references 2
+  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+size hr=00000000 80000000,00000000,42a00000,42a00000,42480000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42480000/42200000/0
+size clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw size
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,42200000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,42200000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 2 metrics
+  inline context=7 at=41c00000,00000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 2 references 3
+set=0x00000000 error=0x00001234
+  object 2 references 2
+  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+size hr=00000000 80000000,00000000,42a00000,42a00000,42510000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42510000/42480000/0
+size clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw size
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,42480000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,42480000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 2 metrics
+  inline context=7 at=41c00000,00000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 2 references 3
+set=0x00000000 error=0x00001234
+  object 2 references 2
+  object 2 metrics
+  object 2 breaks
+  object 2 metrics
+size hr=00000000 80000000,00000000,42a00000,42a00000,42170000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42170000/415c0000/0
+size clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw size
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 2 metrics
+  inline context=7 at=41c00000,41b00000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 2 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 0
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42200000,42400000,42470000,42200000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 3/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42200000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42400000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41900000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 0
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42800000,42900000,42070000,42800000,43480000,00000001,00000002 lines hr=00000000 count=2 6/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 0
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,43480000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,72/41000000,73/41000000 offsets=1 position=5 length=3 locale="en-us" clusters=0,1,2 text=0020,0065,0066
+  run context=7 at=42b00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 1
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42200000,42400000,42470000,42200000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 3/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42200000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42400000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41900000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 1
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42800000,42900000,42070000,42800000,43480000,00000001,00000002 lines hr=00000000 count=2 6/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 1
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,43480000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,72/41000000,73/41000000 offsets=1 position=5 length=3 locale="en-us" clusters=0,1,2 text=0020,0065,0066
+  run context=7 at=42b00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 2
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42200000,42400000,42470000,42200000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 3/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00020001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42200000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42400000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41900000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 2
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42800000,42900000,42070000,42800000,43480000,00000001,00000002 lines hr=00000000 count=2 6/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00020001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 2
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,43480000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00020001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,72/41000000,73/41000000 offsets=1 position=5 length=3 locale="en-us" clusters=0,1,2 text=0020,0065,0066
+  run context=7 at=42b00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 3
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42200000,42200000,42800000,42200000,43480000,00000001,00000004 lines hr=00000000 count=4 3/1/0/41800000/415c0000/0 2/0/0/41800000/41400000/0 4/1/0/41800000/415c0000/0 2/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00070001 42200000/00050002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,72/41000000,73/41000000 offsets=1 position=5 length=3 locale="en-us" clusters=0,1,2 text=0020,0065,0066
+  run context=7 at=41c00000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42780000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41800000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=9
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 3
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42400000,42400000,42400000,42800000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 2/0/0/41800000/41400000/0 6/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00070001 42200000/00050002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41800000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 3
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42400000,42400000,42400000,42c80000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 2/0/0/41800000/41400000/0 6/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00070001 42200000/00050002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41800000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 4
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42200000,42400000,42470000,42200000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 3/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00020001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42200000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42400000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41900000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 4
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42800000,42900000,42070000,42800000,43480000,00000001,00000002 lines hr=00000000 count=2 6/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00020001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 4
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,43480000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00020001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,72/41000000,73/41000000 offsets=1 position=5 length=3 locale="en-us" clusters=0,1,2 text=0020,0065,0066
+  run context=7 at=42b00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 5
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42200000,42400000,42470000,42200000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 3/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=42200000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42400000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=00000000,41900000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 5
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42800000,42900000,42070000,42800000,43480000,00000001,00000002 lines hr=00000000 count=2 6/1/0/418e0000/415c0000/0 5/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 3 references 2
+conditions 5
+  object 3 metrics
+  object 3 breaks
+  object 3 metrics
+wrap hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,43480000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+wrap clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 42200000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw wrap
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,72/41000000,73/41000000 offsets=1 position=5 length=3 locale="en-us" clusters=0,1,2 text=0020,0065,0066
+  run context=7 at=42b00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=8 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42000000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 3 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=8
+  object 3 references 3
+set=0x00000000 error=0x00001234
+  object 4 references 2
+  object 4 metrics
+  object 4 breaks
+  object 4 metrics
+failing hr=00000000 80000000,00000000,42900000,42900000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+failing clusters hr=00000000 count=10 41000000/00000001 00000000/00010002 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw failing
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=3 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0063,0064,0020,0065,0066,0020,0067,0068
+  object 4 metrics
+  inline context=7 at=41000000,41600000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 4 references 3
+set=0x00000000 error=0x00001234
+  object 4 references 2
+  object 4 metrics
+  object 4 breaks
+  object 4 metrics
+failing hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+failing clusters hr=00000000 count=10 41000000/00000001 42200000/00010002 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw failing
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=42400000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=3 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0063,0064,0020,0065,0066,0020,0067,0068
+  object 4 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 4 references 3
+set=0x00000000 error=0x00001234
+  object 4 references 2
+  object 4 metrics
+  object 4 breaks
+  object 4 metrics
+failing hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+failing clusters hr=00000000 count=10 41000000/00000001 42200000/00010002 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw failing
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=42400000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=3 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0063,0064,0020,0065,0066,0020,0067,0068
+  object 4 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 4 references 3
+set=0x00000000 error=0x00001234
+  object 5 references 2
+  object 6 references 1
+set=0x00000000 error=0x00001234
+  object 5 references 3
+  object 6 references 1
+set=0x00000000 error=0x00001234
+  object 5 references 3
+  object 6 references 2
+  object 5 metrics
+  object 5 breaks
+  object 5 metrics
+  object 5 breaks
+  object 6 metrics
+  object 6 breaks
+  object 5 metrics
+  object 6 metrics
+shared hr=00000000 80000000,00000000,43120000,43120000,42000000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42000000/41c00000/0
+shared clusters hr=00000000 count=10 42200000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 42200000/00010002 41000000/00000001 41000000/00000001 41200000/00030001 41000000/00000001 41000000/00010001
+draw shared
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=42200000,41c00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 69/41000000,3/41000000,70/41000000 offsets=1 position=1 length=3 locale="en-us" clusters=0,1,2 text=0062,0020,0063
+  run context=7 at=42d00000,41c00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 72/41000000,73/41000000 offsets=1 position=6 length=2 locale="en-us" clusters=0,1 text=0065,0066
+  run context=7 at=43020000,41c00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 5 metrics
+  inline context=7 at=00000000,41400000 sideways=0 rtl=0
+  inline context=7 at=42800000,41400000 sideways=0 rtl=0
+  object 6 metrics
+  inline context=7 at=42f00000,00000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=9
+  object 5 references 5
+  object 6 references 3
+set=0x00000000 error=0x00001234
+  object 5 references 4
+  object 6 references 3
+  object 5 metrics
+  object 5 breaks
+  object 6 metrics
+  object 6 breaks
+  object 5 metrics
+  object 6 metrics
+removed hr=00000000 80000000,00000000,42f40000,42f40000,42000000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/42000000/41c00000/0
+removed clusters hr=00000000 count=11 42200000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41200000/00030001 41000000/00000001 41000000/00010001
+draw removed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=42200000,41c00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=1 position=1 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0062,0020,0063,0064,0020,0065,0066
+  run context=7 at=42d40000,41c00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=1 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 5 metrics
+  inline context=7 at=00000000,41400000 sideways=0 rtl=0
+  object 6 metrics
+  inline context=7 at=42c00000,00000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 5 references 3
+  object 6 references 3
+references 1/1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=0 position=0 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0061,0062,0020,0063,0064,0020,0065,0066
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  object 7 metrics
+  inline context=7 at=41800000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 7 references 3
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  object 7 metrics
+  inline context=7 at=42200000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 7 references 3
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 2
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 2
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=0 position=0 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0061,0062,0020,0063,0064,0020,0065,0066
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 1
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 1
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  object 7 metrics
+  inline context=7 at=41800000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 7 references 3
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  object 7 metrics
+  inline context=7 at=42200000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 7 references 3
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,42c80000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 2
+references 1
+trimming=0x00000000 error=0x00001234
+  object 7 references 2
+  object 7 metrics
+trimmed hr=00000000 80000000,00000000,42b00000,42b00000,41800000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/0
+trimmed clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw trimmed
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=11 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=0 length=11 locale="en-us" clusters=0,1,2,3,4,5,6,7,8,9,10 text=0061,0062,0020,0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 7 references 2
+references 1
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 0 at 1
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=9 3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=2 length=9 locale="en-us" clusters=0,1,2,3,4,5,6,7,8 text=0020,0063,0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 0 at 3
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=4 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 0 at 4
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 68/41000000,69/41000000,3/41000000,70/41000000 offsets=1 position=0 length=4 locale="en-us" clusters=0,1,2,3 text=0061,0062,0020,0063
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=42000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 1 at 1
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=9 3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=2 length=9 locale="en-us" clusters=0,1,2,3,4,5,6,7,8 text=0020,0063,0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 1 at 3
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=4 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 1 at 4
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 68/41000000,69/41000000,3/41000000,70/41000000 offsets=1 position=0 length=4 locale="en-us" clusters=0,1,2,3 text=0061,0062,0020,0063
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=42000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 2 at 1
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=9 3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=2 length=9 locale="en-us" clusters=0,1,2,3,4,5,6,7,8 text=0020,0063,0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 2 at 3
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00020001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=4 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 2 at 4
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 68/41000000,69/41000000,3/41000000,70/41000000 offsets=1 position=0 length=4 locale="en-us" clusters=0,1,2,3 text=0061,0062,0020,0063
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=42000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 3 at 1
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42900000,42900000,42400000,447a0000,43480000,00000001,00000003 lines hr=00000000 count=3 1/0/0/41800000/415c0000/0 1/0/0/41800000/41400000/0 9/0/0/41800000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00050001 41000000/00050001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=9 3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=2 length=9 locale="en-us" clusters=0,1,2,3,4,5,6,7,8 text=0020,0063,0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=00000000,41800000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 3 at 3
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42600000,42600000,42400000,447a0000,43480000,00000001,00000003 lines hr=00000000 count=3 3/1/0/41800000/415c0000/0 1/0/0/41800000/41400000/0 7/0/0/41800000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00070001 41000000/00050001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=4 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=00000000,41800000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 3 at 4
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42400000,42400000,42400000,447a0000,43480000,00000001,00000003 lines hr=00000000 count=3 4/0/0/41800000/415c0000/0 1/0/0/41800000/41400000/0 6/0/0/41800000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00050001 41000000/00050001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 68/41000000,69/41000000,3/41000000,70/41000000 offsets=1 position=0 length=4 locale="en-us" clusters=0,1,2,3 text=0061,0062,0020,0063
+  run context=7 at=00000000,42380000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=00000000,41800000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 4 at 1
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=9 3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=2 length=9 locale="en-us" clusters=0,1,2,3,4,5,6,7,8 text=0020,0063,0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 4 at 3
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=4 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 4 at 4
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 68/41000000,69/41000000,3/41000000,70/41000000 offsets=1 position=0 length=4 locale="en-us" clusters=0,1,2,3 text=0061,0062,0020,0063
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=42000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 5 at 1
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 68/41000000 offsets=1 position=0 length=1 locale="en-us" clusters=0 text=0061
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=9 3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=2 length=9 locale="en-us" clusters=0,1,2,3,4,5,6,7,8 text=0020,0063,0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 5 at 3
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00020001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=7 71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=4 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=0064,0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 8 references 2
+conditions 5 at 4
+  object 8 metrics
+  object 8 breaks
+  object 8 metrics
+between hr=00000000 80000000,00000000,42b00000,42b00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+between clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw between
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=4 68/41000000,69/41000000,3/41000000,70/41000000 offsets=1 position=0 length=4 locale="en-us" clusters=0,1,2,3 text=0061,0062,0020,0063
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 8 metrics
+  inline context=7 at=42000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 8 references 3
+set=0x00000000 error=0x00001234
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
+set=0x00000000 error=0x00001234
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
+  object 9 metrics
+  object 9 breaks
+  object 9 metrics
+adjacent same hr=00000000 80000000,00000000,42b80000,42b80000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+adjacent same clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 41a00000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw adjacent same
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42300000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 9 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 9 references 3
+  object 10 references 1
+  object 11 references 1
+set=0x00000000 error=0x00001234
+  object 9 references 3
+  object 10 references 2
+  object 11 references 1
+  object 9 metrics
+  object 10 metrics
+  object 9 breaks
+  object 10 breaks
+  object 9 metrics
+  object 10 metrics
+adjacent other hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+adjacent other clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41a00000/00000001 41a00000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw adjacent other
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 9 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+  object 10 metrics
+  inline context=7 at=42300000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=7
+  object 9 references 3
+  object 10 references 3
+  object 11 references 1
+set=0x00000000 error=0x00001234
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
+under=0x00000000 error=0x00001234
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
+strike=0x00000000 error=0x00001234
+  object 9 references 2
+  object 10 references 1
+  object 11 references 1
+effect=0x00000000 error=0x00001234
+  object 9 references 2
+  object 10 references 1
+  object 11 references 2
+gap=0x00000000 error=0x00001234
+  object 9 references 2
+  object 10 references 1
+  object 11 references 2
+  object 9 metrics
+  object 9 breaks
+  object 9 metrics
+lined hr=00000000 80000000,00000000,42c20000,42c20000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+lined clusters hr=00000000 count=10 41000000/00000001 41000000/00000001 41000000/00030001 41c80000/00000002 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw lined
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42440000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 9 metrics
+  inline context=7 at=41d00000,40000000 sideways=0 rtl=0
+  under context=7 at=00000000,41600000 41c00000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  under context=7 at=41c00000,41600000 41c80000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=536870912
+  under context=7 at=42440000,41600000 42400000,3f980000,3f800000,412e0000,00000000,00000000 locale="en-us" measuring=0 effect=0
+  strike context=7 at=00000000,415c0000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+  strike context=7 at=41c00000,415c0000 41c80000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=536870912
+  strike context=7 at=42440000,415c0000 42400000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
+ hr=00000000 error=4660 calls=12
+  object 9 references 3
+  object 10 references 1
+  object 11 references 3
+references 1/1/1
+trimming=0x00000000 error=0x00001234
+  object 12 references 1
+delimited hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,74/41000000,75/41000000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0020,0067,0068
+ hr=00000000 error=4660 calls=5
+  object 12 references 1
+trimming=0x00000000 error=0x00001234
+  object 12 references 1
+delimited hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,74/41000000,75/41000000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0020,0067,0068
+ hr=00000000 error=4660 calls=5
+  object 12 references 1
+trimming=0x00000000 error=0x00001234
+  object 12 references 2
+  object 12 metrics
+  object 12 metrics
+delimited hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=41a00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=0 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 12 metrics
+  inline context=7 at=00000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 12 references 3
+trimming=0x00000000 error=0x00001234
+  object 12 references 2
+  object 12 metrics
+  object 12 metrics
+delimited hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=42100000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3/41000000,74/41000000,75/41000000 offsets=0 position=8 length=3 locale="en-us" clusters=0,1,2 text=0020,0067,0068
+  object 12 metrics
+  inline context=7 at=41800000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 12 references 3
+trimming=0x00000000 error=0x00001234
+  object 12 references 1
+delimited hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 12 references 1
+trimming=0x00000000 error=0x00001234
+  object 12 references 1
+delimited hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=41800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=5
+  object 12 references 1
+trimming=0x00000000 error=0x00001234
+  object 12 references 2
+  object 12 metrics
+  object 12 metrics
+delimited hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=41a00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=0 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 12 metrics
+  inline context=7 at=00000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 12 references 3
+trimming=0x00000000 error=0x00001234
+  object 12 references 2
+  object 12 metrics
+  object 12 metrics
+delimited hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=41a00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 12 metrics
+  inline context=7 at=00000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 12 references 3
+trimming=0x00000000 error=0x00001234
+  object 12 references 1
+delimited hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 12 references 1
+trimming=0x00000000 error=0x00001234
+  object 12 references 1
+delimited hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 70/41000000,71/41000000,3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=3 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0063,0064,0020,0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=4
+  object 12 references 1
+trimming=0x00000000 error=0x00001234
+  object 12 references 2
+  object 12 metrics
+  object 12 metrics
+delimited hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=41a00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 74/41000000,75/41000000 offsets=0 position=9 length=2 locale="en-us" clusters=0,1 text=0067,0068
+  object 12 metrics
+  inline context=7 at=00000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 12 references 3
+trimming=0x00000000 error=0x00001234
+  object 12 references 2
+  object 12 metrics
+  object 12 metrics
+delimited hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+delimited clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw delimited
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=41a00000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+  object 12 metrics
+  inline context=7 at=00000000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 12 references 3
+tall 0
+tall hr=00000000 80000000,00000000,42200000,42200000,41800000,42200000,41a00000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/1 5/0/0/00000000/00000000/1
+tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw tall
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+ hr=00000000 error=4660 calls=4
+  object 13 references 1
+tall 1
+tall hr=00000000 80000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
+tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw tall
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=6
+  object 13 references 1
+tall 2
+tall hr=00000000 00000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
+tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw tall
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=6
+  object 13 references 1
+tall 0
+  object 13 metrics
+  object 13 metrics
+tall hr=00000000 80000000,00000000,42100000,42100000,41800000,42200000,41a00000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/1 5/0/0/00000000/00000000/1
+tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw tall
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41000000,69/41000000 offsets=0 position=0 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  object 13 metrics
+  inline context=7 at=41800000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 13 references 3
+tall 1
+  object 13 metrics
+tall hr=00000000 80000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
+tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw tall
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=6
+  object 13 references 2
+tall 2
+  object 13 metrics
+tall hr=00000000 00000000,00000000,42200000,42400000,42000000,42200000,42200000,00000001,00000002 lines hr=00000000 count=2 6/1/0/41800000/415c0000/0 5/0/0/41800000/415c0000/0
+tall clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw tall
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  run context=7 at=42200000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/41000000 offsets=0 position=5 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=00000000,41f00000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=0 position=6 length=5 locale="en-us" clusters=0,1,2,3,4 text=0065,0066,0020,0067,0068
+ hr=00000000 error=4660 calls=6
+  object 13 references 2
+trimming=0x00000000 error=0x00001234
+  object 14 references 2
+  object 14 metrics
+  object 14 metrics
+failing sign hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+failing sign clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw failing sign
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=0 position=0 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0061,0062,0020,0063,0064,0020,0065,0066
+  object 14 metrics
+  inline context=7 at=42800000,41600000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 14 references 3
+trimming=0x00000000 error=0x00001234
+  object 14 references 2
+  object 14 metrics
+  object 14 metrics
+failing sign hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+failing sign clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw failing sign
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  object 14 metrics
+  inline context=7 at=42200000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 14 references 3
+trimming=0x00000000 error=0x00001234
+  object 14 references 2
+  object 14 metrics
+  object 14 metrics
+failing sign hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+failing sign clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw failing sign
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  object 14 metrics
+  inline context=7 at=42200000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 14 references 3
+set=0x00000000 error=0x00001234
+  object 15 references 2
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+changed first hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
+changed again hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,447a0000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
+width=0x00000000 error=0x00001234
+  object 15 references 3
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+changed width hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,43480000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+  object 15 references 3
+height=0x00000000 error=0x00001234
+  object 15 references 3
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+changed height hr=00000000 80000000,00000000,42b00000,42c00000,42070000,42c80000,42c80000,00000001,00000002 lines hr=00000000 count=2 9/1/0/418e0000/415c0000/0 2/0/0/41800000/415c0000/0
+  object 15 references 3
+wrapping=0x00000000 error=0x00001234
+  object 15 references 3
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+changed wrapping hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
+under=0x00000000 error=0x00001234
+  object 15 references 3
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+changed under hr=00000000 80000000,00000000,42e00000,42e00000,418e0000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/418e0000/415c0000/0
+  object 15 references 3
+size=0x00000000 error=0x00001234
+  object 15 references 3
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+changed size hr=00000000 80000000,00000000,42e40000,42e40000,41a98000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41a98000/41898000/0
+  object 15 references 3
+trimming=0x00000000 error=0x00001234
+  object 15 references 3
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+changed trimming hr=00000000 80000000,00000000,42b40000,42b40000,41a98000,42c80000,42c80000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41a98000/41898000/1
+  object 15 references 3
+references 1
+set=0x00000000 error=0x00001234
+  object 15 references 2
+draw drawn first
+  object 15 metrics
+  object 15 breaks
+  object 15 metrics
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 68/41000000,69/41000000,3/41000000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,0020
+  run context=7 at=42800000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=6 3/41000000,72/41000000,73/41000000,3/41000000,74/41000000,75/41000000 offsets=1 position=5 length=6 locale="en-us" clusters=0,1,2,3,4,5 text=0020,0065,0066,0020,0067,0068
+  object 15 metrics
+  inline context=7 at=41c00000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=6
+  object 15 references 3
+trimming=0x00000000 error=0x00001234
+  object 16 references 2
+get=0x00000000 error=0x00001234
+  object 16 references 3
+same 1
+again=0x00000000 error=0x00001234
+  object 16 references 2
+references 3
+  object 16 metrics
+  object 16 metrics
+from format hr=00000000 80000000,00000000,42700000,42700000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+from format clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw from format
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=5 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000 offsets=0 position=0 length=5 locale="en-us" clusters=0,1,2,3,4 text=0061,0062,0020,0063,0064
+  object 16 metrics
+  inline context=7 at=42200000,40000000 sideways=0 rtl=0
+ hr=00000000 error=4660 calls=5
+  object 16 references 3
+get=0x00000000 error=0x00001234
+  object 16 references 4
+same 1
+remove=0x00000000 error=0x00001234
+  object 16 references 2
+unsigned hr=00000000 80000000,00000000,42800000,42800000,41800000,42800000,43480000,00000001,00000001 lines hr=00000000 count=1 11/0/0/41800000/415c0000/1
+unsigned clusters hr=00000000 count=11 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00000001 41000000/00030001 41000000/00000001 41000000/00010001
+draw unsigned
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41600000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=8 68/41000000,69/41000000,3/41000000,70/41000000,71/41000000,3/41000000,72/41000000,73/41000000 offsets=0 position=0 length=8 locale="en-us" clusters=0,1,2,3,4,5,6,7 text=0061,0062,0020,0063,0064,0020,0065,0066
+ hr=00000000 error=4660 calls=4
+  object 16 references 1
+references 1
+dwinline: done

@@ -2813,6 +2813,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11? { 1? `sake_dwrite::mapchars::Spoken`, },
   12? `sake_dwrite::mapchars::Asking`,
   13? `sake_dwrite::drawing::Drawing`,
+  14? `sake_dwrite::measuring::Measuring`,
 };
 `sake_dwrite::drawing::Asking` = <
   1 {},
@@ -2889,6 +2890,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 `sake_dwrite::format::Spacing`,
   8 `sake_dwrite::format::Trimming`,
+  9? u32,
 };
 `sake_dwrite::format::Spacing` = {
   1 u32,
@@ -2921,7 +2923,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake_dwrite::ink::Glyphs`, },
   2 { 1 `sake_dwrite::ink::Line`, 2 f32, 3 `sake_dwrite::layout::shelf::Place`, },
   3 { 1 `sake_dwrite::ink::Line`, },
+  4 { 1 u32, },
+  5 { 1 u32, 2 f32, },
 >;
+`sake_dwrite::layout::measured::Item` = {
+  1 u32,
+  2 array 4 packed u32,
+  3 array 2 packed u32,
+};
+`sake_dwrite::layout::measured::Measured` = {
+  1 list `sake_dwrite::layout::measured::Item`,
+  2 { 1? array 4 packed u32, },
+};
 `sake_dwrite::layout::shelf::Place` = {
   1 u32,
 };
@@ -2946,6 +2959,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6 `sake_dwrite::layout::spans::Spans<sake_dwrite::layout::state::Style>`,
   7 { 1? `sake_dwrite::layout::state::Compatible`, },
+  8? { 1? `sake_dwrite::layout::measured::Measured`, },
+  9? packed u32,
 };
 `sake_dwrite::layout::state::Style` = {
   1 u32,
@@ -2987,6 +3002,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 { 1? `sake_dwrite::mapchars::Spoken`, },
   12 `sake_dwrite::mapchars::Asking`,
   13 retired,
+  14 retired,
 };
 `sake_dwrite::mapchars::Spoken` = {
   1 `sake_dwrite::fallback::Tongue`,
@@ -2997,6 +3013,33 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 i32,
   3 i32,
 };
+`sake_dwrite::measuring::Asked` = <
+  1 { 1 u32, 2 u32, },
+  2 { 1 u32, 2 u32, },
+  3 { 1 u32, 2 u32, 3 u32, 4 u32, 5 bool, },
+  4 { 1 u32, 2 u32, 3 u32, 4 u32, },
+  5 { 1 u32, 2 u32, 3 u32, 4 array 2 packed u32, },
+>;
+`sake_dwrite::measuring::Measuring` = {
+  1 `sake_dwrite::measuring::Asked`,
+  2 list `sake_dwrite::measuring::Step`,
+  3 `sake_dwrite::measuring::Step`,
+  4 `sake_dwrite::layout::measured::Measured`,
+  5 packed u32,
+  6 `sake_dwrite::measuring::Phase`,
+};
+`sake_dwrite::measuring::Phase` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_dwrite::measuring::Step` = <
+  1 { 1 u32, },
+  2 { 1 u32, },
+  3 { 1 u32, },
+  4 { 1 u32, },
+  5 { 1 u32, },
+>;
 `sake_dwrite::object::Asked` = {
   1 bool,
   2 `sake_dwrite::object::Model`,

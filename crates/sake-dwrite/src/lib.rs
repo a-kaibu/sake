@@ -34,6 +34,7 @@ mod locale;
 pub mod mapchars;
 mod matching;
 mod measure;
+mod measuring;
 mod naming;
 mod needs;
 mod object;
@@ -87,30 +88,39 @@ pub enum Next {
     Mapping(Box<mapchars::Mapping>),
     /// レイアウトを描く頼みが、描き手の方法を呼んだ ([`drawing::answered`])。
     Drawing(Box<drawing::Drawing>),
+    /// 行の中のオブジェクトを測る頼みが、オブジェクトの方法を呼んだ ([`measuring::answered`])。
+    Measuring(Box<measuring::Measuring>),
 }
 
 /// 描画の続きの欄の番号。[`mapchars::Mapping`] はこの番号を使えない。
 const DRAWING: u64 = 13;
+
+/// 測りの続きの欄の番号。[`mapchars::Mapping`] はこの番号を使えない。
+const MEASURING: u64 = 14;
 
 impl Save for Next {
     fn save(&self, out: &mut Writer) {
         match self {
             Self::Mapping(mapping) => mapping.save(out),
             Self::Drawing(drawing) => out.field(DRAWING, drawing.as_ref()),
+            Self::Measuring(measuring) => out.field(MEASURING, measuring.as_ref()),
         }
     }
 
     fn load(input: Input<'_>) -> Result<Self, LoadError> {
-        let found = sake_save::fields(input, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, DRAWING], &[])?;
-        match found.split_last() {
-            Some((Some(drawing), mapping)) if mapping.iter().all(Option::is_none) => drawing::Drawing::load(*drawing).map(|drawing| Self::Drawing(Box::new(drawing))),
-            Some((Some(_), _)) => Err(LoadError::Malformed),
-            Some((None, _)) | None => mapchars::Mapping::load(input).map(|mapping| Self::Mapping(Box::new(mapping))),
+        let found = sake_save::fields(input, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, DRAWING, MEASURING], &[])?;
+        let Some((measuring, rest)) = found.split_last() else { return Err(LoadError::Malformed) };
+        let Some((drawing, mapping)) = rest.split_last() else { return Err(LoadError::Malformed) };
+        match (drawing, measuring) {
+            (Some(drawing), None) if mapping.iter().all(Option::is_none) => drawing::Drawing::load(*drawing).map(|drawing| Self::Drawing(Box::new(drawing))),
+            (None, Some(measuring)) if mapping.iter().all(Option::is_none) => measuring::Measuring::load(*measuring).map(|measuring| Self::Measuring(Box::new(measuring))),
+            (None, None) => mapchars::Mapping::load(input).map(|mapping| Self::Mapping(Box::new(mapping))),
+            (Some(_), _) | (_, Some(_)) => Err(LoadError::Malformed),
         }
     }
 
     fn shape(shapes: &Shapes) -> Shape {
-        shapes.widened::<Self, mapchars::Mapping>(DRAWING, drawing::Drawing::shape)
+        shapes.widened::<Self, mapchars::Mapping>(&[(DRAWING, drawing::Drawing::shape), (MEASURING, measuring::Measuring::shape)])
     }
 }
 
@@ -122,6 +132,7 @@ impl Continues for Dwrite {
         match next {
             Next::Mapping(mapping) => mapchars::source_answered(ctx, *mapping, result, contents),
             Next::Drawing(drawing) => drawing::answered(ctx, *drawing, result, contents),
+            Next::Measuring(measuring) => measuring::answered(ctx, *measuring, result, contents),
         }
     }
 }
