@@ -15,8 +15,11 @@ sake-cpu.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-num.workspace = true
-sake-save.workspace = true
+sake-save = { workspace = true, features = ["kome"] }
 sake-x64.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true
