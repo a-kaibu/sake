@@ -115,18 +115,30 @@ impl Operand {
                 if moved.is_some() {
                     return None;
                 }
-                let form = bits(token, shift, 3);
-                indexes.push(match form {
-                    0 | 3 => words.number()?,
-                    2 => 0,
-                    _ => return None,
-                });
-                if form != 0 {
-                    moved = Some(Self::added(words)?);
-                }
+                let (index, added) = Self::index(words, bits(token, shift, 3))?;
+                indexes.push(index);
+                moved = added;
             }
         }
         Some(Operand { token, change, indexes, moved, literal })
+    }
+
+    /// 表し方 `form` の番号と、それに足すレジスタ。
+    ///
+    /// # 契約
+    /// - 拒む: 即値・レジスタ・その和の他の表し方なら `None`
+    /// - 後: 番号 (無ければ 0) とレジスタ @test(the_used_shaders_are_read)
+    /// - 変える: words
+    /// - 失敗: 変えうる words — 途中まで読む
+    ///
+    /// 篩型で絞らない: 表し方はどの値でも (受けないものは拒む)
+    fn index(words: &mut Tokens<'_>, form: usize) -> Option<(usize, Option<Moved>)> {
+        let number = match form {
+            0 | 3 => words.number()?,
+            2 => 0,
+            _ => return None,
+        };
+        Some((number, if form == 0 { None } else { Some(Self::added(words)?) }))
     }
 
     /// 番号に足すレジスタ。
@@ -158,6 +170,18 @@ impl Operand {
             (12, None, []) => Place::Depth,
             _ => return None,
         })
+    }
+
+    /// 資源か取り方の口の番号。
+    ///
+    /// # 契約
+    /// - 拒む: レジスタを足さない一つの番号でなければ `None`
+    /// - 後: その番号 @test(the_used_shaders_are_read)
+    fn slot(&self) -> Option<usize> {
+        match (self.moved, self.indexes.as_slice()) {
+            (None, [slot]) => Some(*slot),
+            _ => None,
+        }
     }
 
     /// 並べ替えの四つの要素。
@@ -290,6 +314,143 @@ const fn binary(opcode: u32) -> Option<Binary> {
     })
 }
 
+/// 一つの宣言。
+#[derive(Clone, Copy, Debug)]
+enum Declared {
+    /// 2D の資源の口。
+    View(usize),
+    /// 定数のバッファの口と、読む数。
+    Buffer(usize, usize),
+    /// 取り方の口。
+    Picker(usize),
+    /// シェーダーの全体の旗。
+    Flags,
+    /// 頂点のバッファから来る入力。
+    Fed(usize),
+    /// 前の段から来る入力と、読む要素の覆い。
+    Passed(usize, usize),
+    /// システムの作る入力。
+    Made(usize, System),
+    /// 出力。
+    Output(usize),
+    /// 位置の出力。
+    Position(usize),
+    /// 深さの出力。
+    Depth,
+    /// 一時のレジスタの数。
+    Temps(usize),
+    /// 番号で引く並びの番号と長さ。
+    Array(usize, usize),
+}
+
+impl Declared {
+    /// 段 `stage` の頭の語 `token` の宣言。
+    ///
+    /// # 契約
+    /// - 拒む: 宣言でないか、受けない宣言なら `None`
+    /// - 後: 宣言の中身 @test(the_used_shaders_are_read)
+    /// - 変える: words
+    /// - 失敗: 変えうる words — 途中まで読む
+    ///
+    /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
+    fn read(stage: Stage, token: u32, words: &mut Tokens<'_>) -> Option<Self> {
+        Some(match token & 0x7FF {
+            // 資源は 2D だけで、四つの要素とも標本は小数。
+            88 if bits(token, 11, 5) == 3 => {
+                let slot = Operand::read(words)?.slot()?;
+                if words.next()? != 0x5555 {
+                    return None;
+                }
+                Self::View(slot)
+            }
+            89 => {
+                let operand = Operand::read(words)?;
+                let (Place::Constant(slot, count), true) = (operand.place()?, operand.moved.is_none()) else { return None };
+                Self::Buffer(slot, count)
+            }
+            90 => Self::Picker(Operand::read(words)?.slot()?),
+            106 => Self::Flags,
+            95 => {
+                let Place::Input(at) = Operand::read(words)?.place()? else { return None };
+                Self::Fed(at)
+            }
+            // 画素の入力は、遠近を直した平面だけ。
+            98 if bits(token, 11, 4) == 2 => {
+                let operand = Operand::read(words)?;
+                let Place::Input(at) = operand.place()? else { return None };
+                Self::Passed(at, bits(operand.token, 4, 4))
+            }
+            96 | 97 | 99 | 100 => {
+                let Place::Input(at) = Operand::read(words)?.place()? else { return None };
+                match (words.next()?, stage) {
+                    (1, Stage::Pixel) => Self::Made(at, System::Position),
+                    _ => return None,
+                }
+            }
+            101 => match Operand::read(words)?.place()? {
+                Place::Output(at) => Self::Output(at),
+                Place::Depth => Self::Depth,
+                Place::Temp(_) | Place::Input(_) | Place::Constant(..) | Place::Array(..) | Place::Table(_) => return None,
+            },
+            103 => {
+                let (Place::Output(at), 1) = (Operand::read(words)?.place()?, words.next()?) else { return None };
+                Self::Position(at)
+            }
+            104 => Self::Temps(words.number()?),
+            105 => {
+                let (at, len, 4) = (words.number()?, words.number()?, words.next()?) else { return None };
+                Self::Array(at, len)
+            }
+            _ => return None,
+        })
+    }
+}
+
+impl Recipe {
+    /// 宣言 `declared` を書く。
+    ///
+    /// # 契約
+    /// - 拒む: 口の番号が 32 ビットを超えるか、番号で引く並びが番号の順でなければ `None`
+    /// - 後: 宣言をシェーダーに書いた @test(the_used_shaders_are_read)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    fn declare(&mut self, declared: Declared) -> Option<()> {
+        match declared {
+            Declared::View(slot) => self.views.push(u32::try_from(slot).ok()?),
+            Declared::Buffer(slot, count) => self.buffers.push((u32::try_from(slot).ok()?, u32::try_from(count).ok()?)),
+            Declared::Picker(slot) => self.pickers.push(u32::try_from(slot).ok()?),
+            Declared::Flags => {}
+            Declared::Fed(at) => self.inputs = self.inputs.max(at.saturating_add(1)),
+            Declared::Passed(at, mask) => {
+                for (part, bit) in (0..PARTS).zip([1, 2, 4, 8]) {
+                    if mask & bit != 0 {
+                        self.reads.push((at, part));
+                    }
+                }
+                self.inputs = self.inputs.max(at.saturating_add(1));
+            }
+            Declared::Made(at, system) => {
+                self.systems.push((at, system));
+                self.inputs = self.inputs.max(at.saturating_add(1));
+            }
+            Declared::Output(at) => self.outputs = self.outputs.max(at.saturating_add(1)),
+            Declared::Position(at) => {
+                self.position = Some(at);
+                self.outputs = self.outputs.max(at.saturating_add(1));
+            }
+            Declared::Depth => self.depth = true,
+            Declared::Temps(count) => self.temps = count,
+            Declared::Array(at, len) => {
+                if at != self.arrays.len() {
+                    return None;
+                }
+                self.arrays.push(len);
+            }
+        }
+        Some(())
+    }
+}
+
 /// 読みかけのシェーダー。
 #[derive(Debug)]
 struct Reader {
@@ -300,94 +461,6 @@ struct Reader {
 }
 
 impl Reader {
-    /// 番号 `opcode` の宣言を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 宣言でないか、受けない宣言なら `None`
-    /// - 後: 宣言をシェーダーに書いた @test(the_used_shaders_are_read)
-    /// - 変える: self, words
-    /// - 失敗: 変えうる self, words — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
-    fn declare(&mut self, token: u32, words: &mut Tokens<'_>) -> Option<()> {
-        let code = &mut self.code;
-        let after = |at: usize| at.saturating_add(1);
-        match token & 0x7FF {
-            // 資源と、取り方と、定数のバッファと、全体の旗。
-            88 => {
-                // 2D だけ。
-                if bits(token, 11, 5) != 3 {
-                    return None;
-                }
-                let operand = Operand::read(words)?;
-                let (None, [slot]) = (operand.moved, operand.indexes.as_slice()) else { return None };
-                // 四つの要素とも、標本は小数。
-                if words.next()? != 0x5555 {
-                    return None;
-                }
-                code.views.push(u32::try_from(*slot).ok()?);
-            }
-            89 => {
-                let operand = Operand::read(words)?;
-                let (None, [slot, count]) = (operand.moved, operand.indexes.as_slice()) else { return None };
-                code.buffers.push((u32::try_from(*slot).ok()?, u32::try_from(*count).ok()?));
-            }
-            90 => {
-                let operand = Operand::read(words)?;
-                let (None, [slot]) = (operand.moved, operand.indexes.as_slice()) else { return None };
-                code.pickers.push(u32::try_from(*slot).ok()?);
-            }
-            106 => {}
-            // 入力。
-            95 | 98 => {
-                let operand = Operand::read(words)?;
-                let Place::Input(at) = operand.place()? else { return None };
-                // 画素の入力は、遠近を直した平面だけ。
-                if token & 0x7FF == 98 {
-                    if bits(token, 11, 4) != 2 {
-                        return None;
-                    }
-                    for (part, bit) in (0..PARTS).zip([4, 5, 6, 7]) {
-                        if bits(operand.token, bit, 1) == 1 {
-                            code.reads.push((at, part));
-                        }
-                    }
-                }
-                code.inputs = code.inputs.max(after(at));
-            }
-            96 | 97 | 99 | 100 => {
-                let Place::Input(at) = Operand::read(words)?.place()? else { return None };
-                let system = match (words.next()?, code.stage) {
-                    (1, Stage::Pixel) => System::Position,
-                    _ => return None,
-                };
-                code.systems.push((at, system));
-                code.inputs = code.inputs.max(after(at));
-            }
-            // 出力。
-            101 => match Operand::read(words)?.place()? {
-                Place::Output(at) => code.outputs = code.outputs.max(after(at)),
-                Place::Depth => code.depth = true,
-                Place::Temp(_) | Place::Input(_) | Place::Constant(..) | Place::Array(..) | Place::Table(_) => return None,
-            },
-            103 => {
-                let (Place::Output(at), 1) = (Operand::read(words)?.place()?, words.next()?) else { return None };
-                code.position = Some(at);
-                code.outputs = code.outputs.max(after(at));
-            }
-            104 => code.temps = words.number()?,
-            105 => {
-                let (at, len, 4) = (words.number()?, words.number()?, words.next()?) else { return None };
-                if at != code.arrays.len() {
-                    return None;
-                }
-                code.arrays.push(len);
-            }
-            _ => return None,
-        }
-        Some(())
-    }
-
     /// 一番内の開いた命令 `at` の飛び先を、今の次の命令にする。
     ///
     /// # 契約
@@ -488,12 +561,12 @@ impl Reader {
                     let at = read(words)?;
                     let resource = Operand::read(words)?;
                     let sampler = Operand::read(words)?;
-                    let (None, None, [view], [slot]) = (resource.moved, sampler.moved, resource.indexes.as_slice(), sampler.indexes.as_slice()) else { return None };
+                    let (view, slot) = (resource.slot()?, sampler.slot()?);
                     let lod = match opcode {
                         69 => Lod::Slopes,
                         _ => Lod::Given(read(words)?),
                     };
-                    Step::Sample(Sample { to, at, view: *view, parts: resource.parts()?, sampler: *slot, lod })
+                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod })
                 }
                 _ => return None,
             }
@@ -541,7 +614,8 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
             }
         }
         if matches!(token & 0x7FF, 88..=106) {
-            reader.declare(token, &mut body)?;
+            let declared = Declared::read(stage, token, &mut body)?;
+            reader.code.declare(declared)?;
         } else {
             reader.step(token, &mut body)?;
             if !body.0.is_empty() || reader.code.steps.len() > MOST_STEPS {
