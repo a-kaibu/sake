@@ -242,6 +242,7 @@ pub(super) const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
     match (asked, code_page) {
         (ANSI_CHARSET | SHIFTJIS_CHARSET, CodePage::Japanese | CodePage::Western) => Some(asked),
         (DEFAULT_CHARSET, CodePage::Japanese) => Some(SHIFTJIS_CHARSET),
+        (DEFAULT_CHARSET, CodePage::Western) => Some(ANSI_CHARSET),
         _ => None,
     }
 }
@@ -471,7 +472,11 @@ impl Sized<'_> {
         let strikes = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)).zip(self.size.square());
         let advance = match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
             Ok(dots) => i32::from(dots.advance),
-            Err(StrikeError::NoStrike | StrikeError::NoGlyph) => self.file.hinted(self.face, glyph, self.size).ok_or(SystemError::Undrawable)?.advance,
+            // 命令を実行できない面 (Segoe UI) は、命令の決めた幅を書いた hdmx から引く。
+            Err(StrikeError::NoStrike | StrikeError::NoGlyph) => match self.file.hinted(self.face, glyph, self.size) {
+                Some(hinted) => hinted.advance,
+                None => i32::from(self.file.device_advance(self.face, glyph, self.size.wide).ok_or(SystemError::Undrawable)?),
+            },
             Err(error @ StrikeError::Unreadable) => return Err(SystemError::Strike(error)),
         };
         advance.checked_add(i32::from(self.bold)).ok_or(SystemError::Unsized)
@@ -512,12 +517,15 @@ impl Sized<'_> {
     ///
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `Unsized`
-    /// - 後: usWinAscent と usWinDescent の [`scaled`]、MS Shell Dlg 2 は [`ShellFont`] の値 @test(sake::guests textsys::the_default_host_matches_windows)
+    /// - 後: MS Shell Dlg 2 は [`ShellFont`] の値、VDMX にその大きさのある面はその値 ([`FontFile::device_rows`])、他は usWinAscent と usWinDescent の [`scaled`] @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 寸法はどの値でも (溢れは断る)
     fn rows(&self) -> Result<(i32, i32), SystemError> {
         if let Some(shell) = self.shell {
             return Ok((shell.ascent, shell.descent));
+        }
+        if let Some((above, below)) = self.file.device_rows(self.face, self.size.tall) {
+            return Ok((i32::from(above), i32::from(below)));
         }
         let above = u32::from(self.face.win_ascent);
         let below = self.face.win_line.checked_sub(above).ok_or(SystemError::Unsized)?;

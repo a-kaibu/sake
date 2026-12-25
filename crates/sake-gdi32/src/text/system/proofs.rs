@@ -87,18 +87,20 @@ fn gdi_system_charset() {
     assert_eq!(super::charset(asked, page), want);
 }
 
-/// 任意の文字の範囲とコードページで、最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・既定の文字 (932 は 0xA5、1252 は 1)・2 を答えること。
+/// 任意の文字の範囲とコードページで、最後が 0xFF 以上のとき、最初が 0 なら 0・0xFF・既定の文字 (932 は 0xA5、1252 は 1)・2、1252 で 13 なら 11・0xFF・12・13 を答え、他は答えないこと。
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_system_chars() {
     let range = crate::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     let page = any_code_page();
     let got = super::chars::chars(range, page);
-    if range.first == 0 && range.last >= 0xFF {
-        assert_eq!(got, Some([0, 0xFF, if matches!(page, CodePage::Japanese) { 0xA5 } else { 1 }, 2]));
-    } else {
-        assert_eq!(got, None);
-    }
+    let japanese = matches!(page, CodePage::Japanese);
+    let want = match range.first {
+        0 => Some([0, 0xFF, if japanese { 0xA5 } else { 1 }, 2]),
+        13 if !japanese => Some([11, 0xFF, 12, 13]),
+        _ => None,
+    };
+    assert_eq!(got, want.filter(|_| range.last >= 0xFF));
 }
 
 /// 任意の文字の範囲と文字集合で、ANSI_CHARSET か SHIFTJIS_CHARSET で最初が 0 か (932 で) 0x20 のときだけ (最初, 最後, コードページの既定の文字, 区切り) を答えること。

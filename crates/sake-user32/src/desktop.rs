@@ -128,6 +128,7 @@ impl User {
             timers: Vec::new(),
             creating: BTreeMap::new(),
             dialogs: BTreeMap::new(),
+            message_boxes: BTreeMap::new(),
             openings: BTreeMap::new(),
             desktop: super::input::Desktop::new(screen),
             sequences: BTreeMap::new(),

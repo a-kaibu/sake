@@ -26,7 +26,7 @@ use sake::win::args::{Hinstance, Param};
 use self::defdlg::def_dlg_proc_a;
 pub(crate) use self::defdlg::def_dlg_returned;
 pub(super) mod items;
-pub(super) mod modal;
+pub(crate) mod modal;
 mod end;
 mod show;
 mod units;
@@ -183,7 +183,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 }
 
 /// ダイアログ `hwnd` の変えられる状態。
-fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
+pub(crate) fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
@@ -489,7 +489,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
-            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
+            other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);
