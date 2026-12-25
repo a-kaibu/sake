@@ -1,6 +1,6 @@
 //! 表の渡し方の試験: 装置が消えると、装置の面と据えた物が段の面まで、領域と共に一度ずつ返る。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::d3d8::D3d8;
 use crate::d3d8::buffer::Buffer;
@@ -100,7 +100,7 @@ proptest! {
         prop_assert_eq!(left, 0);
         prop_assert_eq!(listed(cleanup.into_order()), listed(expected));
         prop_assert_eq!(d3d.objects.keys().copied().collect::<Vec<u32>>(), vec![FACTORY]);
-        prop_assert_eq!(d3d.objects[&FACTORY].refs, 1);
+        prop_assert_eq!(d3d.objects.get(&FACTORY).unwrap().refs, 1);
     }
 
     /// 追加のスワップチェーンが消えると、留めていた裏の面だけが共に消える。装置に据えた面は残る。
@@ -123,7 +123,7 @@ proptest! {
         put(&mut d3d, 0x300, Some(DEVICE), 1, Kind::Chain(chain));
         d3d.objects.get_mut(&DEVICE).expect("装置").refs = 2;
         let (left, cleanup) = release(&mut d3d, 0x300).expect("在るスワップチェーン");
-        prop_assert_eq!((left, d3d.objects[&DEVICE].refs), (0, 1));
+        prop_assert_eq!((left, d3d.objects.get(&DEVICE).unwrap().refs), (0, 1));
         prop_assert_eq!(listed(cleanup.into_order()), listed(expected));
         for (back, aimed) in backs.iter().zip(aimed) {
             prop_assert_eq!(d3d.objects.contains_key(back), aimed);

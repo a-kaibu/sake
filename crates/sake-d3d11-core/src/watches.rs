@@ -3,7 +3,7 @@
 //! 登録の番号は知らせの種類ごとに、1 からの空いた一番小さい数。同じ届け先は二度登録できない (guest/dxginotify.golden)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 知らせの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

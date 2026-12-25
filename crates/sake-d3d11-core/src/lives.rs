@@ -8,7 +8,7 @@
 use super::faces::Face;
 use super::private::Private;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// オブジェクトの番号。ゲストのポインタではない (面が幾つもあるので)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]

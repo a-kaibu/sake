@@ -25,7 +25,7 @@ pub enum Distance {
 /// 色の成分を整数にするときの丸め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rounding {
-    /// 四捨五入 (24 ビットの面だけは切り捨て)。一色の多角形。
+    /// 8 ビットの成分は切り捨て、少ない成分は全ての成分を書くとき 1/32 を足して切り捨て、他は四捨五入。一色の多角形と線。
     Nearest,
     /// 8 ビットの成分は切り捨て、少ない成分は四捨五入。画像と点。
     Image,
@@ -133,6 +133,24 @@ impl<'a> Pen<'a> {
     /// - 後: 検査に落ちた画素の色と奥行きは変わらない。ステンシルは落ちた所の演算を受ける @test(fragments_pass_every_test)
     /// - 変える: self
     pub fn put(&mut self, fragment: &Fragment) {
+        self.shade(fragment, false);
+    }
+
+    /// 画素 `fragment` を [`Pen::put`] と同じに書き、面のアルファは残す。GDI の線で描く道。
+    ///
+    /// # 契約
+    /// - 後: 色と奥行きとステンシルは [`Pen::put`] と同じで、アルファは変わらない @test(kept_alpha_is_not_written)
+    /// - 変える: self
+    pub fn put_keeping_alpha(&mut self, fragment: &Fragment) {
+        self.shade(fragment, true);
+    }
+
+    /// 画素 `fragment` を、検査の順に通して書く。`keeps` なら面のアルファは変えない。
+    ///
+    /// # 契約
+    /// - 後: 検査に落ちた画素の色と奥行きは変わらない @test(fragments_pass_every_test)
+    /// - 変える: self
+    fn shade(&mut self, fragment: &Fragment, keeps: bool) {
         let Some(at) = self.place(fragment.x, fragment.y) else { return };
         if !self.alpha_passes(fragment) || !self.buffers_pass(at, fragment.distance) {
             return;
@@ -140,7 +158,7 @@ impl<'a> Pen<'a> {
         if indexed(self.frame.format) {
             self.write_index(at, fragment);
         } else {
-            self.write_color(at, fragment);
+            self.write_color(at, fragment, keeps);
         }
     }
 
@@ -223,8 +241,8 @@ impl<'a> Pen<'a> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 番号は [`Pen::place`] の返したもの
-    #[flux_rs::spec(fn(&mut Self, usize, &Fragment))]
-    fn write_color(&mut self, at: usize, fragment: &Fragment) {
+    #[flux_rs::spec(fn(&mut Self, usize, &Fragment, bool))]
+    fn write_color(&mut self, at: usize, fragment: &Fragment, keeps: bool) {
         let thick = matches!(fragment.rounding, Rounding::Scaled | Rounding::Weighted(_));
         let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
         let [red_bits, green_bits, blue_bits] = self.channels.bits();
@@ -263,7 +281,7 @@ impl<'a> Pen<'a> {
             }
             let [red, green, blue, alpha] = new;
             *held = self.channels.pack([red, green, blue]);
-            if let Some(held) = self.frame.alpha.get_mut(at) {
+            if let Some(held) = self.frame.alpha.get_mut(at).filter(|_| !keeps) {
                 *held = alpha;
             }
         }
@@ -300,7 +318,7 @@ impl Storing {
     /// ビット数 `bits` の成分を切り捨てる前に足す値。
     ///
     /// # 契約
-    /// - 後: ディザの値、0、1/32、半分のどれか @test(colors_are_rounded_as_measured)
+    /// - 後: ディザの値、0、1/32、半分のどれか。8 ビットの成分に半分は足さない @test(colors_are_rounded_as_measured)
     ///
     /// 篩型で絞らない: ビット数は形式の表が決める
     fn added(&self, bits: u8) -> f32 {
@@ -309,11 +327,10 @@ impl Storing {
         }
         let thirty_second = 1.0 / 32.0;
         match (self.rounding, bits) {
-            (Rounding::Floor | Rounding::Scaled | Rounding::Weighted(_), _) | (Rounding::Image, 8) => 0.0,
+            (Rounding::Floor | Rounding::Scaled | Rounding::Weighted(_), _) | (Rounding::Image | Rounding::Nearest, 8) => 0.0,
             (Rounding::Span, 8) => thirty_second,
             // 全ての成分を書くときの、少ないビットの一色の画素。1 ビットの成分だけは半分を足す。
             (Rounding::Nearest | Rounding::Span, 2..8) if self.whole && !matches!(self.color, Color::Bits4) => thirty_second,
-            _ if matches!(self.color, Color::Bits24) => 0.0,
             _ => 0.5,
         }
     }
@@ -406,13 +423,22 @@ mod tests {
     }
 
     #[test]
+    fn kept_alpha_is_not_written() {
+        let (mut frame, groups) = start(5);
+        Pen::new(&mut frame, &groups).put(&dot(0, 0, [0.0, 0.0, 0.0, 0.25]));
+        let written = frame.alpha_at(0);
+        Pen::new(&mut frame, &groups).put_keeping_alpha(&dot(0, 0, [1.0, 1.0, 1.0, 1.0]));
+        assert_eq!((frame.alpha_at(0), frame.line(Plane::Front, 0).first()), (written, Some(&0x00ff_ffff)));
+    }
+
+    #[test]
     fn colors_are_rounded_as_measured() {
         let stored = |rounding, color, whole| Storing { rounding, threshold: None, color, whole }.stored([0.5, 0.25, 0.75, 0.5], if color == Color::Bits16 { [5, 5, 5, 8] } else { [8, 8, 8, 0] });
-        assert_eq!(stored(Rounding::Nearest, Color::Bits32, true), [128, 64, 191, 0]);
+        assert_eq!(stored(Rounding::Nearest, Color::Bits32, true), [127, 63, 191, 0]);
         assert_eq!(stored(Rounding::Nearest, Color::Bits24, true), [127, 63, 191, 0]);
         assert_eq!(stored(Rounding::Image, Color::Bits32, true), [127, 63, 191, 0]);
-        assert_eq!(stored(Rounding::Nearest, Color::Bits16, true), [15, 7, 23, 128]);
-        assert_eq!(stored(Rounding::Nearest, Color::Bits16, false), [16, 8, 23, 128]);
+        assert_eq!(stored(Rounding::Nearest, Color::Bits16, true), [15, 7, 23, 127]);
+        assert_eq!(stored(Rounding::Nearest, Color::Bits16, false), [16, 8, 23, 127]);
         assert_eq!(stored(Rounding::Image, Color::Bits16, true), [16, 8, 23, 127]);
         // 混ぜて、書かない成分とビットの演算を通す。
         let (mut frame, mut groups) = start(5);
