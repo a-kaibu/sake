@@ -75,6 +75,7 @@ struct Base {
 
 /// 文字を書体へ割り当てる途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[save(retired(13))]
 pub struct Mapping {
     /// 工場。
     #[save(1)]
