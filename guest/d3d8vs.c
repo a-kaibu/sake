@@ -25,7 +25,8 @@ static DWORD *open_buffer(void *of) {
     return locked;
 }
 
-static void fill_inputs(void) {
+/* 先頭の `edged` 個は端の値、残りは乱数の入力を書く。 */
+static void fill_inputs(DWORD edged) {
     DWORD *to = open_buffer(source);
     DWORD v, k;
     for (v = 0; v < VERTICES; v++) {
@@ -34,7 +35,7 @@ static void fill_inputs(void) {
         to[2] = bits(0.5f);
         to[3] = ONE;
         for (k = 4; k < INPUT_WORDS; k++) {
-            to[k] = v < EDGES ? edges[(v * (k / 4 * 2 - 1) + k) % EDGES] : bits(real(8));
+            to[k] = v < edged ? edges[(v * (k / 4 * 2 - 1) + k) % EDGES] : bits(real(8));
         }
         d3d_words("input", v, to + 4, INPUT_WORDS - 4);
         to += INPUT_WORDS;
@@ -43,7 +44,7 @@ static void fill_inputs(void) {
 }
 
 /* 命令の列 `body` (`count` 語) を、`mov oPos, v0` と `mov oT0, r0` の間に置いて走らせ、座標の出力を書く。 */
-static void run(const char *name, DWORD number, const DWORD *body, DWORD count, DWORD first) {
+static void run(const char *name, DWORD number, const DWORD *body, DWORD count) {
     static const DWORD declaration[] = {0x20000000u, 0x40030000u, 0x40030001u, 0x40030002u, 0x40030003u, 0xFFFFFFFFu};
     DWORD code[32];
     DWORD got[VERTICES * 4];
@@ -73,9 +74,9 @@ static void run(const char *name, DWORD number, const DWORD *body, DWORD count, 
     }
     call1(DEVICE8_SET_VERTEX_SHADER, handle);
     call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)source, 4 * INPUT_WORDS);
-    hr = SLOT(CALL5, dev, DEVICE8_PROCESS_VERTICES)(dev, first, 0, VERTICES - first, (DWORD)wanted, 0);
+    hr = SLOT(CALL5, dev, DEVICE8_PROCESS_VERTICES)(dev, 0, 0, VERTICES, (DWORD)wanted, 0);
     result = open_buffer(wanted);
-    for (i = 0; i < VERTICES - first; i++) {
+    for (i = 0; i < VERTICES; i++) {
         for (k = 0; k < 4; k++) {
             got[i * 4 + k] = result[i * OUTPUT_WORDS + 4 + k];
         }
@@ -83,7 +84,7 @@ static void run(const char *name, DWORD number, const DWORD *body, DWORD count, 
     SLOT(CALL0, wanted, VERTEXBUFFER8_UNLOCK)(wanted);
     put(name);
     d3d_words(" op", number, &hr, 1);
-    d3d_words(" got", number, got, (VERTICES - first) * 4);
+    d3d_words(" got", number, got, VERTICES * 4);
     call1(DEVICE8_DELETE_VERTEX_SHADER, handle);
 }
 
@@ -116,39 +117,48 @@ void entry(void) {
     }
     d3d_words("constants", 0, constants, 36);
     call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 0, (DWORD)constants, 96);
-    fill_inputs();
+    fill_inputs(EDGES);
     for (i = 0; i < sizeof unary / sizeof unary[0]; i++) {
         body[0] = unary[i];
         body[1] = R0;
         body[2] = V1;
-        run("unary", unary[i], body, 3, 0);
+        run("unary", unary[i], body, 3);
         body[2] = 0x90000001u;
-        run("unary.x", unary[i], body, 3, 0);
+        run("unary.x", unary[i], body, 3);
     }
     /* frc は y か xy だけに書ける。 */
     for (i = 0; i < 2; i++) {
         body[0] = 19;
         body[1] = i == 0 ? 0x80020000u : 0x80030000u;
         body[2] = V1;
-        run("frc", i, body, 3, 0);
+        run("frc", i, body, 3);
     }
     /* 入力のレジスターは一つの命令で一つまでなので、他の入力は一時レジスターへ移す。 */
+    /* 二つとも一時レジスターから引く形の sub。 */
     body[0] = 1;
     body[1] = TO_R1;
     body[2] = V2;
+    body[3] = 1;
+    body[4] = TO_R2;
+    body[5] = V1;
+    body[6] = 3;
+    body[7] = R0;
+    body[8] = R2;
+    body[9] = R1;
+    run("sub", 3, body, 10);
     for (i = 0; i < sizeof binary / sizeof binary[0]; i++) {
         body[3] = binary[i];
         body[4] = R0;
         body[5] = V1;
         body[6] = R1;
-        run("binary", binary[i], body, 7, 0);
+        run("binary", binary[i], body, 7);
     }
     for (i = 0; i < sizeof masks / sizeof masks[0]; i++) {
         body[3] = 2;
         body[4] = masks[i];
         body[5] = V1;
         body[6] = R1;
-        run("mask", i, body, 7, 0);
+        run("mask", i, body, 7);
     }
     body[3] = 1;
     body[4] = TO_R2;
@@ -158,28 +168,29 @@ void entry(void) {
     body[8] = V1;
     body[9] = R1;
     body[10] = R2;
-    run("mad", 4, body, 11, 0);
+    run("mad", 4, body, 11);
     for (i = 0; i < sizeof matrices / sizeof matrices[0]; i++) {
         body[0] = matrices[i];
         body[1] = i == 0 || i == 2 ? R0 : i == 4 ? 0x80030000u : 0x80070000u;
         body[2] = V1;
         body[3] = 0xA0E40000u;
-        run("matrix", matrices[i], body, 4, 0);
+        run("matrix", matrices[i], body, 4);
     }
     for (i = 0; i < sizeof swizzles / sizeof swizzles[0]; i++) {
         body[0] = 1;
         body[1] = R0;
         body[2] = swizzles[i];
-        run("swizzle", i, body, 3, 0);
+        run("swizzle", i, body, 3);
     }
-    /* mov a0.x, v1.x の後で c[a0.x + 40] を読む。端の値は定数の外を指すので乱数の頂点だけを使う。 */
+    /* mov a0.x, v1.x の後で c[a0.x + 40] を読む。端の値は定数の外を指すので乱数の入力に書き直す。 */
+    fill_inputs(0);
     body[0] = 1;
     body[1] = 0xB0010000u;
     body[2] = 0x90000001u;
     body[3] = 1;
     body[4] = R0;
     body[5] = 0xA0E42028u;
-    run("address", 0, body, 6, EDGES);
+    run("address", 0, body, 6);
     put("d3d8vs: end\r\n");
     ExitProcess(42);
 }
