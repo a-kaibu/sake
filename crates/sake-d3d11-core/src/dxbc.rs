@@ -187,6 +187,32 @@ fn sealed(bytes: &[u8]) -> Option<bool> {
     Some(word(bytes, 0)? == CONTAINER && place(bytes, 24)? == bytes.len() && intact(bytes))
 }
 
+/// 頂点の並びを作るときに読む、入れ物の入力の並び。命令の区画を剥がして署名だけにした入れ物
+/// (D3DGetInputSignatureBlob の返す形。Unity はこれを渡す) も読む。
+///
+/// # 契約
+/// - 拒む: 印・検査和・大きさが違うか、命令の区画があって頂点の段でないか、命令の区画も入力の並びの区画も無ければ `None`
+/// - 後: 並びの順の入力 (命令の区画だけで入力の並びが無ければ空) @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[must_use]
+pub fn signature(bytes: &[u8]) -> Option<Vec<Input>> {
+    if !sealed(bytes)? {
+        return None;
+    }
+    let chunks = chunks(bytes)?;
+    if let Some(code) = section(&chunks, (PROGRAM, PROGRAM_5))
+        && stage(word(code, 0)? >> 16)? != Stage::Vertex
+    {
+        return None;
+    }
+    match (section(&chunks, (INPUTS, INPUTS)), section(&chunks, (PROGRAM, PROGRAM_5))) {
+        (Some(found), _) => inputs(found),
+        (None, Some(_)) => Some(Vec::new()),
+        (None, None) => None,
+    }
+}
+
 /// 入れ物 `bytes` を確かめて読む。
 ///
 /// # 契約
