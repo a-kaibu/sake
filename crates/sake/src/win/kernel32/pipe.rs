@@ -7,6 +7,7 @@
 //! パイプの表はシステム全体に一つで、別のプロセスの端ともつながる ([`crate::win::Windows::exchange`])。名前の読み方は [`names`]、作って
 //! 開くのは [`named`]、端への問い合わせと頼みは [`control`] にある。
 
+use sake_save::Save;
 use crate::win::args::DataLength;
 use std::collections::BTreeMap;
 
@@ -62,7 +63,8 @@ pub(super) const PIPE_CONNECTED: WinError = WinError::code::<535>();
 pub(super) const PIPE_LISTENING: WinError = WinError::code::<536>();
 
 /// パイプの端の識別 (ハンドルの指すもの)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct EndKey(u32);
 
 /// つながりの識別。
@@ -188,38 +190,50 @@ struct Pipe {
 }
 
 /// 端の問い合わせの答えを書く所 (0 は書かない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Asked {
     /// GetNamedPipeInfo: 作り・書く側の大きさ・読む側の大きさ・作れる数。
-    Info([u32; 4]),
+    #[save(1)]
+    Info(#[save(1)] [u32; 4]),
     /// GetNamedPipeHandleState: 読み方と待ち方・開いている数。
-    State([u32; 2]),
+    #[save(2)]
+    State(#[save(1)] [u32; 2]),
 }
 
 /// 待っているパイプの呼び出しの、答えを書く所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Outs {
     /// ReadFile・TransactNamedPipe: バッファと転送量。
+    #[save(1)]
     Read {
         /// 読み込む先。
+        #[save(1)]
         buffer: Va,
         /// 転送量を書く所 (0 なら書かない)。
+        #[save(2)]
         count: Va,
     },
     /// WriteFile: 転送量。
+    #[save(2)]
     Write {
         /// 転送量を書く所 (0 なら書かない)。
+        #[save(1)]
         count: Va,
     },
     /// 書くものの無い関数 (FlushFileBuffers・ConnectNamedPipe・DisconnectNamedPipe・SetNamedPipeHandleState)。
+    #[save(3)]
     Nothing,
     /// PeekNamedPipe: バッファ・見たバイト数・読める数・残りの数 (0 は書かない)。
-    Peek([u32; 4]),
+    #[save(4)]
+    Peek(#[save(1)] [u32; 4]),
     /// 端 `end` の問い合わせ。
+    #[save(5)]
     Asked {
         /// 問い合わせた端。
+        #[save(1)]
         end: EndKey,
         /// 書く所。
+        #[save(2)]
         at: Asked,
     },
 }

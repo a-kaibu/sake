@@ -31,7 +31,7 @@ impl Continues for Oleaut32 {
     }
 }
 
-sake::win::leaf::leaf!(Oleaut32, Oleaut32, continues work::Errand);
+sake::win::leaf::leaf!(Oleaut32, Oleaut32, continues work::Errand, interfaces &picture::INTERFACES);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: [&[sake::win::api::Api]; 11] = [

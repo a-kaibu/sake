@@ -184,7 +184,7 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=0be5d06535e6d81711f72904e4c38da6f59ffe55#0be5d06535e6d81711f72904e4c38da6f59ffe55"
+source = "git+https://github.com/komodaru/kome?rev=f512747a71f5f2327961bc19a5dd64250b86a735#f512747a71f5f2327961bc19a5dd64250b86a735"
 
 [[package]]
 name = "libc"
@@ -625,12 +625,14 @@ dependencies = [
  "sake-cpu",
  "sake-mem",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]
 name = "sake-save"
 version = "0.1.0"
 dependencies = [
+ "kome",
  "sake-num",
  "sake-save-macros",
 ]

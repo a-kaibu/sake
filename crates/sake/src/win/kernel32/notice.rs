@@ -4,6 +4,7 @@
 //! 転送量が入り、イベントがシグナルになる。その前に断られた要求は STATUS_PENDING を残す
 //! (Windows 実機 guest/overlap.golden と guest/overlapedge.golden)。ファイルの読み書きは [`super::overlapped`] が扱う。
 
+use sake_save::Save;
 use kome::{ObjectId, SignalOp};
 
 use crate::end::End;
@@ -27,11 +28,13 @@ pub(super) struct Area {
 }
 
 /// 済んだ要求の結果を書く所と、シグナルにするイベント。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Notice {
     /// Internal と InternalHigh の置き場。
+    #[save(1)]
     pub base: Va,
     /// 済めばシグナルになるイベント。
+    #[save(2)]
     pub event: Option<ObjectId>,
 }
 

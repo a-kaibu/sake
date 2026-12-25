@@ -1,12 +1,14 @@
 //! クリップボードの状態と規則 (ゲストのメモリにも手続きにも触れない)。関数の処理は [`super`]。
 
+use sake_save::Save;
 use kome::ThreadId;
 
 use super::text::{Source, TextFormat};
 use crate::win::args::Hwnd;
 
 /// クリップボードの形式の番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Format(pub(in crate::win::user32) u32);
 
 /// CF_LOCALE。
@@ -69,15 +71,19 @@ struct Opener {
 }
 
 /// 中身が変わったことの知らせ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Notice {
     /// WM_DRAWCLIPBOARD を送る窓 (鎖の頭)。
+    #[save(1)]
     pub(super) viewer: Option<Hwnd>,
     /// 知らせに付ける持ち主。
+    #[save(2)]
     pub(super) owner: Option<Hwnd>,
     /// WM_CLIPBOARDUPDATE を投函する窓 (投函する順)。
+    #[save(3)]
     pub(super) listeners: Vec<Hwnd>,
     /// WM_CLIPBOARDUPDATE の wParam。
+    #[save(4)]
     pub(super) count: u32,
 }
 

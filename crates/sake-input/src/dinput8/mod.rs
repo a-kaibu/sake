@@ -29,7 +29,7 @@ pub struct Dinput8 {
     pub(crate) acquired: bool,
 }
 
-sake::win::leaf::leaf!(Dinput8, Dinput8);
+sake::win::leaf::leaf!(Dinput8, Dinput8, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。src/dinput8/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 1] = [

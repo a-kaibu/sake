@@ -7,6 +7,7 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::leaf::Loans;
 use crate::win::abi::{self, Guest};
@@ -17,33 +18,44 @@ use crate::win::args::Hwnd;
 pub const CALLBACK_RETURN: usize = 1;
 
 /// 手続きの引数。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Arg {
     /// 値。
-    Value(u32),
+    #[save(1)]
+    Value(#[save(1)] u32),
     /// 番地と同じ幅の値。32 ビットの手続きには下の 32 ビットを渡す。
-    Pointer(u64),
+    #[save(2)]
+    Pointer(#[save(1)] u64),
     /// スタックに置く中身。引数はそのアドレス。
-    Block(Vec<u8>),
+    #[save(3)]
+    Block(#[save(1)] Vec<u8>),
     /// スタックに置く中身で、`pointer` バイト目の語に中身の `target` バイト目のアドレスを入れる
     /// (NCCALCSIZE_PARAMS の lppos のように、中身の中の別の構造を指す)。引数はそのアドレス。
+    #[save(4)]
     Linked {
         /// 中身。
+        #[save(1)]
         bytes: Vec<u8>,
         /// アドレスを入れる語の位置。
+        #[save(2)]
         pointer: usize,
         /// 指す先の位置。
+        #[save(3)]
         target: usize,
     },
     /// 呼ぶ関数の自分の枠のバイト数。引数ではなく、手続きに入ったときのスタックポインタをその分だけ下げる
     /// (書かずに残した所を読む手続きがあるので、深さが手続きの結果を変える)。
-    Frame(u32),
+    #[save(5)]
+    Frame(#[save(1)] u32),
     /// 引数ではなく、手続きに入ったときのスタックポインタから `far` バイト下と `near` バイト下の間を 0 で埋める (手続きの前に関数がそこを使って
     /// 残した 0)。
+    #[save(6)]
     Cleared {
         /// 遠い端までの距離。
+        #[save(1)]
         far: u32,
         /// 近い端までの距離。
+        #[save(2)]
         near: u32,
     },
 }
@@ -146,57 +158,72 @@ const THEN_BYTES: usize = 56;
 const _: () = assert!(core::mem::size_of::<Then>() <= THEN_BYTES, "手続きが戻った後の続きが大きすぎる (大きい腕を箱に入れる)");
 
 /// FLS の後始末の関数の呼び出し一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct FlsCleanup {
     /// 後始末の関数 (`FlsAlloc` に渡したもの)。
+    #[save(1)]
     pub function: u32,
     /// 渡す値 (スレッドがその番号に置いた 0 でない値)。
+    #[save(2)]
     pub value: u64,
 }
 
 /// FLS の後始末を呼び終えた後。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum FlsDone {
     /// 関数 (`FlsFree`) の結果としてこの値を返す。
-    Return(u32),
+    #[save(1)]
+    Return(#[save(1)] u32),
     /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
-    Fiber(u32),
+    #[save(2)]
+    Fiber(#[save(1)] u32),
     /// スレッドかプロセスの終わりの続き。
-    End(Ending),
+    #[save(3)]
+    End(#[save(1)] Ending),
 }
 
 /// スレッドかプロセスの終わり (FLS の後始末の後に DLL へ知らせて終える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Ending {
     /// DLL_THREAD_DETACH を知らせてスレッドをこの終了コードで終える。
-    Thread(u32),
+    #[save(1)]
+    Thread(#[save(1)] u32),
     /// DLL_PROCESS_DETACH を知らせてプロセスをこの終了コードで終える。
-    Process(u32),
+    #[save(2)]
+    Process(#[save(1)] u32),
 }
 
 /// 知らせ終えた後。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum After {
     /// スレッドの開始関数 (最初のスレッドなら実行ファイルの入口) へ移る。
+    #[save(1)]
     Start,
     /// スレッド (DLL_THREAD_DETACH) かプロセス (DLL_PROCESS_DETACH) をこの終了コードで終わらせる。
-    Exit(u32),
+    #[save(2)]
+    Exit(#[save(1)] u32),
 }
 
 /// CreateWindowExA が送るメッセージ (送る順)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum CreateStep {
     /// WM_GETMINMAXINFO (重なるウィンドウだけ。WM_NCCREATE の前に送る)。
+    #[save(1)]
     MinMax,
     /// WM_NCCREATE。
+    #[save(2)]
     NcCreate,
     /// WM_NCCALCSIZE。
+    #[save(3)]
     NcCalcSize,
     /// WM_CREATE。
+    #[save(4)]
     Create,
     /// WM_SIZE。
+    #[save(5)]
     Size,
     /// WM_MOVE。
+    #[save(6)]
     Move,
 }
 

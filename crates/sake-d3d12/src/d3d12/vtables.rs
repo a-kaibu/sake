@@ -256,3 +256,19 @@ pub static ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER: Interface = Interface {
         Slot::Api(api!(D3d12, "ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc", get_unconverted_root_signature_desc)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 12] = [
+    &ID3D12DEBUG,
+    &ID3D12DEBUG1,
+    &ID3D12DEBUG2,
+    &ID3D12TOOLS,
+    &ID3D12DEVICEREMOVEDEXTENDEDDATASETTINGS,
+    &ID3D12SDKCONFIGURATION,
+    &ID3D12DEVICEFACTORY,
+    &ID3D12DEVICECONFIGURATION,
+    &ID3D12DEVICE_UNKNOWN,
+    &ID3D12DEVICE,
+    &ID3D12ROOTSIGNATUREDESERIALIZER,
+    &ID3D12VERSIONEDROOTSIGNATUREDESERIALIZER,
+];

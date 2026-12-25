@@ -10,6 +10,7 @@
 //! 合図を取ったスレッドが持ち主になる。持ったまま終わったスレッドの mutex は捨てられ (持ち主を外して
 //! 合図を 1 にする)、次に持つスレッドへ一度だけ WAIT_ABANDONED を返す (guest/mutex.golden)。
 
+use sake_save::Save;
 use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
 
@@ -40,7 +41,8 @@ pub static APIS: [Api; 7] = [
 ];
 
 /// mutex を引く鍵 (作った順の番号)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct MutexKey(u32);
 
 /// 一つの mutex。

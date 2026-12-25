@@ -687,3 +687,8 @@ fn twin(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, out): (ComObject, Va)) -> Result<
     let other = open(ctx, API, now.id, now.position)?;
     Ok(put_optional(ctx, out.get(), &[other])?.err().unwrap_or(Reply::Return(S_OK)))
 }
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 1] = [
+    &MEMORY_STREAM,
+];

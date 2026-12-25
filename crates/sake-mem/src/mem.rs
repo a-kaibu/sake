@@ -31,6 +31,8 @@ mod wide;
 mod backing;
 mod privatize;
 mod copied;
+mod saved;
+pub use self::saved::{RestoreError, SavedBackings};
 use self::pieces::pieces_of;
 use self::tlbs::Tlbs;
 use self::wide::{narrow, wide};

@@ -100,3 +100,12 @@ pub static ID3D11SHADERREFLECTIONTYPE: Interface = Interface {
         Slot::Api(api!(D3dcompiler, "ID3D11ShaderReflectionType::ImplementsInterface", type_implements_interface)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 5] = [
+    &ID3DBLOB,
+    &ID3D11SHADERREFLECTION,
+    &ID3D11SHADERREFLECTIONCONSTANTBUFFER,
+    &ID3D11SHADERREFLECTIONVARIABLE,
+    &ID3D11SHADERREFLECTIONTYPE,
+];

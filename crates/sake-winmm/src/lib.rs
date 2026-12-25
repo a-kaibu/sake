@@ -182,7 +182,7 @@ impl Winmm {
     }
 }
 
-sake::win::leaf::leaf!(Winmm, Winmm, continues mmio::run::Job, reads READS, classes &CLASSES, hooks HOOKS);
+sake::win::leaf::leaf!(Winmm, Winmm, continues mmio::run::Job, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
 
 impl Continues for Winmm {
     fn returned(ctx: &mut Ctx<'_, '_, Self>, job: mmio::run::Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {

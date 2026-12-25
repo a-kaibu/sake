@@ -63,6 +63,8 @@ extern crate alloc;
 #[cfg(flux)]
 extern crate flux_core;
 
+#[cfg(feature = "kome")]
+mod kernel;
 mod values;
 
 use alloc::vec::Vec;

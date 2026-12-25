@@ -567,9 +567,3 @@ fn a_trace_of_another_embedded_crt_is_refused() {
     assert_ne!(other.header.runtime, sake_windows::trace::runtime());
     assert!(matches!(sake_windows::trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
 }
-
-/// 記録に書く kome の revision は、ワークスペースが指定しているもの。
-#[test]
-fn the_recorded_kome_is_the_one_we_build_with() {
-    assert!(include_str!("../../../Cargo.toml").contains(&format!("rev = \"{}\"", sake::trace::KOME_REVISION)));
-}

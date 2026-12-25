@@ -39,7 +39,7 @@ pub struct Quartz {
     movies: movie::Movies,
 }
 
-sake::win::leaf::leaf!(Quartz, Quartz, reads READS, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });
+sake::win::leaf::leaf!(Quartz, Quartz, reads READS, interfaces &graph::INTERFACES, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });
 
 /// 音楽のファイルの読み込みの続き。
 const READS: Reads = Reads {

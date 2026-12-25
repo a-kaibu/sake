@@ -6,6 +6,8 @@
 
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
+use sake_save::{Input, LoadError, Save, Writer};
+
 use super::query::DescForm;
 use sake::end::End;
 use sake::guest::host_len;
@@ -22,6 +24,17 @@ const _: () = assert!(DESC_LEN == 124 && FORMAT_LEN == 32 && FX_LEN == 100 && <C
 
 pub(crate) use wire::{Caps2, PixelFormat};
 pub(super) use wire::{BltFx, ColorKey, SurfaceDesc, Tlvertex};
+
+/// ゲストのメモリと同じバイト列で書く (並びは Windows の定めなので変わらない)。
+impl Save for SurfaceDesc {
+    fn save(&self, out: &mut Writer) {
+        self.bytes().save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<SurfaceDesc, LoadError> {
+        SurfaceDesc::read(&<Vec<u8>>::load(input)?).map_err(|_| LoadError::Malformed)
+    }
+}
 
 /// 受け渡す構造体の宣言だけを置く。zerocopy の derive が作る本体は Flux が解析できないので、ここは信頼済みにする。
 /// 読み書きの論理は置かない。 @test(any_ddraw_struct_round_trips)

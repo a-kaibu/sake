@@ -128,6 +128,18 @@ pub static IUNKNOWN: Interface = Interface {
     ],
 };
 
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 8] = [
+    &IMMDEVICEENUMERATOR,
+    &IMMDEVICECOLLECTION,
+    &IMMDEVICE,
+    &IMMENDPOINT,
+    &IPROPERTYSTORE,
+    &IAUDIOCLIENT,
+    &IAUDIORENDERCLIENT,
+    &IUNKNOWN,
+];
+
 #[cfg(test)]
 mod tests {
     use sake::win::ole32::com::Interface;

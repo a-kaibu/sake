@@ -19,6 +19,7 @@
 
 pub mod template;
 mod defdlg;
+use sake_save::Save;
 use crate::guest::Va;
 use crate::win::args::{Hinstance, Param};
 use self::defdlg::def_dlg_proc_a;
@@ -136,15 +137,19 @@ impl Modal {
 }
 
 /// DialogBoxParamA の続きの段 (戻ってきたメッセージ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum DialogStep {
     /// ダイアログへの WM_SETFONT。
+    #[save(1)]
     Font,
     /// WM_INITDIALOG。
+    #[save(2)]
     Init,
     /// WM_CHANGEUISTATE。
+    #[save(3)]
     UiState,
     /// メッセージの輪が渡したメッセージ。
+    #[save(4)]
     Dispatched,
 }
 

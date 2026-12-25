@@ -127,15 +127,19 @@ impl SurfaceVersion {
 }
 
 /// DirectDraw のインターフェイスの版。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(crate) enum DrawVersion {
     /// IDirectDraw。
+    #[save(1)]
     First,
     /// IDirectDraw2。
+    #[save(2)]
     Second,
     /// IDirectDraw4。
+    #[save(3)]
     Fourth,
     /// IDirectDraw7。
+    #[save(4)]
     Seventh,
 }
 

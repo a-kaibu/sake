@@ -1,6 +1,7 @@
 //! 同期の読み書きの結果をゲストへ伝える形。ReadFile・WriteFile は転送量を番地へ書いて真偽を返し、SetEndOfFile は真偽だけを
 //! 返し、`_lread`・`_lwrite` は転送量そのものを返す (失敗は HFILE_ERROR)。
 
+use sake_save::Save;
 use crate::guest::Va;
 use crate::win::api::{FALSE, TRUE};
 
@@ -8,13 +9,16 @@ use crate::win::api::{FALSE, TRUE};
 pub(in crate::win) const HFILE_ERROR: u32 = 0xFFFF_FFFF;
 
 /// 結果の伝え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Report {
     /// 真偽を返す (SetEndOfFile)。
+    #[save(1)]
     Flag,
     /// 転送量を番地へ書いて真偽を返す (ReadFile・WriteFile)。
-    Counted(Va),
+    #[save(2)]
+    Counted(#[save(1)] Va),
     /// 転送量を返す (`_lread`・`_hread`・`_lwrite`・`_hwrite`)。
+    #[save(3)]
     Returned,
 }
 
@@ -46,11 +50,13 @@ impl Report {
 }
 
 /// 同期の読み書きの進み: 転送したバイト数と、結果の伝え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Progress {
     /// 転送したバイト数。
+    #[save(1)]
     pub(in crate::win) done: u32,
     /// 結果の伝え方。
+    #[save(2)]
     pub(in crate::win) report: Report,
 }
 

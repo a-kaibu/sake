@@ -4,16 +4,19 @@
 //! 借りる道 ([`DllState`]) ができる。状態は、プロセスごとに持つもの (`own`。動くプロセスを替えるときに丸ごと入れ替わる) か、全てのプロセスで一つの
 //! もの (`shared`) のどちらかに書くので、決めずに足すことはできない。
 
+use sake_save::{Input, LoadError, Save, Writer};
+
 use super::api::Api;
 use super::ctx::{DllState, Within};
-use super::leaf::Loans;
+use super::leaf::{Loans, leaf};
+use super::ole32::com::Interface;
 use super::*;
 
-/// 一覧の一行は `名前 = "import での名前", モジュール: 状態の型;`。`leaf` は、状態と表を `sake_windows::leaves` が持つ葉の DLL ([`super::leaf`])。
+/// 一覧の一行は `名前 = "import での名前", モジュール: 状態の型;`。COM のインターフェイスを持つ DLL は、後ろに `, interfaces 一覧` を書く。`leaf` は、状態と表を `sake_windows::leaves` が持つ葉の DLL ([`super::leaf`])。
 macro_rules! dlls {
     (
-        own { $($(#[$own_doc:meta])* $own:ident = $own_name:literal, $own_at:ident: $own_state:ty;)* }
-        shared { $($(#[$shared_doc:meta])* $shared:ident = $shared_name:literal, $shared_at:ident: $shared_state:ty;)* }
+        own { $($(#[$own_doc:meta])* $own:ident = $own_name:literal, $own_at:ident: $own_state:ty $(, interfaces $own_faces:expr)?;)* }
+        shared { $($(#[$shared_doc:meta])* $shared:ident = $shared_name:literal, $shared_at:ident: $shared_state:ty $(, interfaces $shared_faces:expr)?;)* }
         leaf { $($(#[$leaf_doc:meta])* $leaf:ident = $leaf_name:literal;)* }
     ) => {
         /// 互換層が関数を実装する DLL。名前の比べ方 (大文字と小文字・拡張子) を一か所に置き、表の行は列挙子で書く。
@@ -43,6 +46,15 @@ macro_rules! dlls {
                 match self {
                     $(Dll::$own => Some(&$own_at::TABLES),)*
                     $(Dll::$shared => Some(&$shared_at::TABLES),)*
+                    $(Dll::$leaf => None,)*
+                }
+            }
+
+            /// 本体の DLL の COM のインターフェイスの全て。葉の DLL なら `None`。どちらの一覧も [`super::leaf::Shelf`] で引く。
+            pub(in crate::win) fn interfaces_within(self) -> Option<&'static [&'static Interface]> {
+                match self {
+                    $(Dll::$own => Some(leaf!(@interfaces $($own_faces)?)),)*
+                    $(Dll::$shared => Some(leaf!(@interfaces $($shared_faces)?)),)*
                     $(Dll::$leaf => None,)*
                 }
             }
@@ -98,6 +110,18 @@ macro_rules! dlls {
     };
 }
 
+/// 名前で書く。一覧の並びを変えても、前の保存は同じ DLL を指す。
+impl Save for Dll {
+    fn save(&self, out: &mut Writer) {
+        String::from(self.name()).save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<Dll, LoadError> {
+        let name = String::load(input)?;
+        Dll::ALL.iter().copied().find(|dll| dll.name() == name).ok_or(LoadError::Newer)
+    }
+}
+
 dlls! {
     own {
         /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
@@ -105,7 +129,7 @@ dlls! {
         /// プロセス・スレッド・メモリ・ファイル。
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
         /// COM の初期化とストリーム。
-        Ole32 = "ole32", ole32: ole32::Ole32;
+        Ole32 = "ole32", ole32: ole32::Ole32, interfaces &ole32::com::INTERFACES;
         /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
         Opengl32 = "opengl32", opengl32: opengl32::Opengl32;
     }

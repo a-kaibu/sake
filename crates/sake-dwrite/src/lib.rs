@@ -68,7 +68,7 @@ pub struct Dwrite {
     names: locale::Names,
 }
 
-sake::win::leaf::leaf!(Dwrite, Dwrite, continues mapchars::Mapping);
+sake::win::leaf::leaf!(Dwrite, Dwrite, continues mapchars::Mapping, interfaces &vtables::INTERFACES);
 
 impl Continues for Dwrite {
     fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: mapchars::Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {

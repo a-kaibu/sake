@@ -27,7 +27,7 @@ libm = "0.2.16"
 # 固定の配置の構造体とバイト列の読み書きを、型から作る (unsafe は zerocopy の中だけ)。
 zerocopy = { version = "0.8", features = ["derive"] }
 # kome は revision を固定して使う。更新するときは `sake-ci test ""` (全ての試験) を通す。
-kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
+kome = { git = "https://github.com/komodaru/kome", rev = "f512747a71f5f2327961bc19a5dd64250b86a735" }
 sake-core = { path = "crates/sake-core" }
 sake-raster = { path = "crates/sake-raster" }
 sake-pe = { path = "crates/sake-pe" }

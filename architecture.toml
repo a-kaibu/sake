@@ -46,6 +46,7 @@ process_globals = []
 [component.sake-save]
 about = "どこでも保存の形式。状態の型を、ホストにも sake の版にも依らないバイト列にして読み戻す。何の状態かは知らない"
 dependencies = ["sake-num", "sake-save-macros"]
+optional = ["kome"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -119,6 +120,7 @@ process_globals = []
 [component.sake-mem]
 about = "ゲストのメモリの内容と、命令ごとのアクセスの経路、その上の参照実行器の実行。最適化して作る (PR の試験の sake は最適化しない)"
 dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-num", "sake-save", "sake-x64"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -293,7 +295,7 @@ process_globals = []
 
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num"]
+dependencies = ["flux-rs", "libm", "sake-cpu", "sake-mem", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -318,6 +320,7 @@ process_globals = []
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
 dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-comctl32", "sake-oleaut32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
+optional = ["sake-save"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

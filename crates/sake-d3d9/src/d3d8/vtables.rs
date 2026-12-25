@@ -334,3 +334,17 @@ pub static IDIRECT3DVOLUME8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DVolume8::UnlockBox", unlock_surface)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 10] = [
+    &IDIRECT3D8,
+    &IDIRECT3DDEVICE8,
+    &IDIRECT3DSWAPCHAIN8,
+    &IDIRECT3DTEXTURE8,
+    &IDIRECT3DVOLUMETEXTURE8,
+    &IDIRECT3DCUBETEXTURE8,
+    &IDIRECT3DVERTEXBUFFER8,
+    &IDIRECT3DINDEXBUFFER8,
+    &IDIRECT3DSURFACE8,
+    &IDIRECT3DVOLUME8,
+];
