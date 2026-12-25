@@ -44,7 +44,7 @@ fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Res
 }
 
 /// 名前の引数を調べた結果。
-pub(in crate::win) enum Looked {
+pub enum Looked {
     /// 有る。
     There(Seen),
     /// 名前の誤りか、無い。
@@ -54,13 +54,13 @@ pub(in crate::win) enum Looked {
 }
 
 /// 有った名前。
-pub(in crate::win) struct Seen {
+pub struct Seen {
     /// 記憶域の道筋。
     pub(in crate::win) path: HostPath,
     /// ファイルかディレクトリか。
     pub(in crate::win) kind: Kind,
     /// GetFileAttributes の答え。
-    pub(in crate::win) attributes: u32,
+    pub attributes: u32,
 }
 
 /// A 版か W 版のファイルの関数 `api` の名前の引数 `name` の、有るものの種類と属性。
@@ -73,7 +73,7 @@ pub(in crate::win) struct Seen {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Looked, End>)]
-pub(in crate::win) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
+pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
     let (path, ending) = match spelled(ctx, api, name, chars)? {
         Spelled::Name(Ok((path, ending))) => {
             let ending = part_ending(&path, ending);

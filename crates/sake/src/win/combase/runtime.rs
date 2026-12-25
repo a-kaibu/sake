@@ -13,12 +13,12 @@ use crate::win::cases::CombaseCase;
 use crate::win::combase::{Combase, needs};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::ole32::coinit::{Apartment, E_INVALIDARG};
+use crate::win::ole32::coinit::{Apartment, E_INVALIDARG, co_uninitialize};
 
 /// Windows Runtime の初期化の関数。
 pub static APIS: [Api; 2] = [
     api!(Combase, "RoInitialize", ro_initialize),
-    api!(Combase, "RoUninitialize", ro_uninitialize),
+    api!(Combase, "RoUninitialize", co_uninitialize),
 ];
 
 /// RO_INIT_TYPE の `kind` の、アパートメントの種類。
@@ -53,15 +53,6 @@ fn ro_initialize(ctx: &mut Ctx<'_, '_, Combase>, (kind,): (Flags,)) -> Result<Re
         return ctx.fail(WinError::SUCCESS, E_INVALIDARG);
     };
     needs::initialize(ctx, API, wanted).map(Reply::Return)
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: CoUninitialize と同じ (最後の一回は最後のエラーを ERROR_MOD_NOT_FOUND にし、初期化していないスレッドは何もしない) @test(sake::guests winrtinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
-fn ro_uninitialize(ctx: &mut Ctx<'_, '_, Combase>, (): ()) -> Result<Reply, End> {
-    needs::uninitialize(ctx)
 }
 
 #[cfg(kani)]

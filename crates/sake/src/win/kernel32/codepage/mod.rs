@@ -33,7 +33,8 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use self::cp932::{Encoded, Invalid};
 pub(crate) use self::oem437::oem437_unit;
-pub(crate) use self::western::{western, western_fit, western_unit};
+pub(in crate::win) use self::western::western;
+pub use self::western::{western_fit, western_unit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -177,7 +178,7 @@ const fn get_acp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> 
 }
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum Length {
     /// 終わりの 0 まで (終わりの 0 を含む)。
     Terminated,

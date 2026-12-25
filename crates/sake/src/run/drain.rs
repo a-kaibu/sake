@@ -34,7 +34,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 Effect::Interrupt { .. } | Effect::ObjectReclaimed { .. } => {}
                 Effect::WaitDone { thread, outcome } => {
                     win.enter_thread(&self.kernel, thread)?;
-                    win.wait_done(&mut self.env(), thread, outcome)?;
+                    let (mut env, mut loans) = self.lent_env();
+                    win.wait_done(&mut loans, &mut env, thread, outcome)?;
                 }
                 Effect::ThreadExited { thread, code, process } => {
                     win.switch_to(process)?;

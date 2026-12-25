@@ -750,7 +750,7 @@ impl Windows {
     }
 
     /// [`Windows::allocate`] で取った確保を外し、記録を消す。
-    pub(in crate::win) fn release(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
+    pub fn release(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
         let allocation = self.own.kernel32.allocations.remove(&base.get()).ok_or(state("記録の無い確保を外す"))?;
         self.own.kernel32.page_marks.forget(Pages { first: base.get(), end: base.get().saturating_add(allocation.len) });
         self.unmap(env, base, allocation.len)

@@ -38,7 +38,7 @@ impl User {
     /// - 拒む: 無いウィンドウ、他のスレッドのウィンドウ、作成か破棄の途中のウィンドウ、Edit でないウィンドウは偽
     /// - 後: `thread` が作った生きた Edit のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
     #[must_use]
-    pub(in crate::win) fn edit_control(&self, hwnd: Hwnd, thread: kome::ThreadId) -> bool {
+    pub fn edit_control(&self, hwnd: Hwnd, thread: kome::ThreadId) -> bool {
         self.windows.get(&hwnd).is_some_and(|window| {
             window.thread == thread && window.life == Life::Alive && matches!(window.role, Role::Control(Control { kind: Kind::Edit { .. }, .. }))
         })

@@ -195,9 +195,11 @@ impl Windows {
 }
 
 /// S_OK。
-pub(in crate::win) const S_OK: u32 = 0;
+pub const S_OK: u32 = 0;
+/// CLASS_E_NOAGGREGATION: 集約できないクラス。
+pub const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 /// S_FALSE。
-pub(in crate::win) const S_FALSE: u32 = 1;
+pub const S_FALSE: u32 = 1;
 
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
 #[derive(Debug)]
@@ -213,13 +215,14 @@ impl<T> Default for Counted<T> {
 
 impl<T: Copy> Counted<T> {
     /// `addr` のオブジェクトの値。
-    pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
+    #[must_use]
+    pub fn counted_value(&self, addr: u32) -> Option<T> {
         self.objects.get(&addr).map(|(_, value)| *value)
     }
 
     /// 区画 `addr` の新しいオブジェクトを参照 1 で覚える。
     #[flux_rs::spec(fn(&mut Self, u32, T))]
-    pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
+    pub fn counted_insert(&mut self, addr: u32, value: T) {
         self.objects.insert(addr, (1, value));
     }
 
@@ -241,7 +244,7 @@ impl<T: Copy> Counted<T> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T) -> Result<(), End>)]
-    pub(in crate::win) fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
+    pub fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
         let (_, old) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         *old = value;
         Ok(())
@@ -257,7 +260,7 @@ impl<T: Copy> Counted<T> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, End>)]
-    pub(in crate::win) fn counted_add(&mut self, addr: u32) -> Result<u32, End> {
+    pub fn counted_add(&mut self, addr: u32) -> Result<u32, End> {
         let (refs, _) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         *refs = added(*refs).ok_or(End::Limit(Resource::Objects))?;
         Ok(*refs)
@@ -273,7 +276,7 @@ impl<T: Copy> Counted<T> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(u32, Option<T>), End>)]
-    pub(in crate::win) fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
+    pub fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
         let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         match released(*refs).ok_or(state("参照の数が 0 のオブジェクト"))? {
             Released::Left(left) => {
@@ -291,7 +294,7 @@ impl<T: Copy> Counted<T> {
 
 /// 参照を一つ減らした後。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Released {
+pub enum Released {
     /// まだ参照が残る (残りの数)。
     Left(core::num::NonZeroU32),
     /// 最後の参照だった: オブジェクトを消す。
@@ -305,7 +308,8 @@ pub(in crate::win) enum Released {
 /// - 後: 一つ増えた数。[`released`] で元に戻る @test(sake::guests dinput8::the_default_host_matches_windows) @kani(ole_reference_added)
 ///
 /// 篩型で絞らない: 数はどの値でも (上限を越えるなら `None`)
-pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
+#[must_use]
+pub const fn added(refs: u32) -> Option<u32> {
     refs.checked_add(1)
 }
 
@@ -318,7 +322,8 @@ pub(in crate::win) const fn added(refs: u32) -> Option<u32> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
+#[must_use]
+pub const fn released(refs: u32) -> Option<Released> {
     match refs.checked_sub(1) {
         None => None,
         Some(left) => match core::num::NonZeroU32::new(left) {
@@ -344,14 +349,6 @@ mod tests {
 
     /// 実装しているインターフェイス。
     const INTERFACES: &[&Interface] = &[
-        &crate::win::dsound::vtables::IDIRECTSOUND,
-        &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
-        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
-        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
-        &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY,
-        &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
-        &crate::win::dsound::vtables::IDIRECTSOUND8,
-        &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER8,
         &crate::win::ddraw::vtables::IDIRECTDRAW7,
         &crate::win::ddraw::vtables::IDIRECT3D7,
         &crate::win::ddraw::vtables::IDIRECT3DDEVICE7,
@@ -401,7 +398,6 @@ mod tests {
         &crate::win::d3d11::vtables::ID3DUSERDEFINEDANNOTATION,
         &crate::win::d3d11::vtables::ID3D10BUFFER,
         &crate::win::ole32::stream::ISTREAM,
-        &crate::win::shlwapi::memstream::MEMORY_STREAM,
         &crate::win::ole32::malloc::IMALLOC,
         &crate::win::ole32::taskbar::ITASKBARLIST4,
         &crate::win::ole32::wmi::vtables::IWBEMLOCATOR,
@@ -482,23 +478,6 @@ mod tests {
         &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
         &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
         &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
-        &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
-        &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY2,
-        &crate::win::windowscodecs::factory::WIC_UNKNOWN,
-        &crate::win::windowscodecs::palette::IWICPALETTE,
-        &crate::win::windowscodecs::bitmap::IWICBITMAP,
-        &crate::win::windowscodecs::bitmap::IWICBITMAPLOCK,
-        &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
-        &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
-        &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
-        &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
-        &crate::win::windowscodecs::stream::IWICSTREAM,
-        &crate::win::windowscodecs::decoder::IWICBITMAPDECODER,
-        &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
-        &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
-        &crate::win::windowscodecs::names::IENUMSTRING,
-        &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
-        &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
         &crate::win::dwrite::vtables::IDWRITEFACTORY7,
         &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
         &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
