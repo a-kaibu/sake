@@ -15,6 +15,7 @@ use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint
 mod bitmap;
 mod brush;
 pub mod cases;
+mod context;
 mod device;
 mod draw;
 mod drawn;

@@ -6431,6 +6431,16 @@ about = "Direct2D の装置の作り方、照会、参照の数、テクスチ�
 golden = true
 
 [[guest]]
+name = "d2dcontext"
+about = "Direct2D の描く先の無い文脈の作り方、照会、参照の数、初めの状態、混ぜ方と長さの単位、描いたときの答えのゲスト (`guest/d2dcontext.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dunset"
+about = "Direct2D の描く先の無い文脈で描く、写す、合わせた描画先を作る答えと、ウィンドウの描画先を ID2D1DeviceContext で見た答えのゲスト (`guest/d2dunset.c`)。"
+golden = true
+
+[[guest]]
 name = "d2ddash"
 about = "Direct2D の線の書式と旗の端の場合 (点線のずれと長さ、つぶれた長方形、引かない線と丸い角) の画素のゲスト (`guest/d2ddash.c`)。"
 golden = true

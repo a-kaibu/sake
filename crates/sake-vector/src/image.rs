@@ -42,7 +42,16 @@ impl Image {
     /// - 変える: self
     #[must_use]
     pub fn take(&mut self) -> Image {
-        core::mem::replace(self, Image { pixels: [0, 0], format: Format { code: 0, alpha: IGNORED }, data: Rc::new(Vec::new()) })
+        core::mem::replace(self, Image::empty())
+    }
+
+    /// 画素の無い並び。
+    ///
+    /// # 契約
+    /// - 後: 幅も高さも 0 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    #[must_use]
+    pub fn empty() -> Image {
+        Image { pixels: [0, 0], format: Format { code: 0, alpha: IGNORED }, data: Rc::new(Vec::new()) }
     }
 
     /// 全てのバイトが 0 の、幅と高さが `pixels` の画素。
