@@ -124,7 +124,7 @@ fn input_latency_is_measured_to_the_next_frame() {
     assert_eq!(experience.input_to_frame, Spread { count: 2, p50: 15, p95: 20, max: 20 });
     assert_eq!(experience.input_to_frame_wall, Spread { count: 2, p50: 250, p95: 300, max: 300 });
     assert_eq!(experience.unanswered, 1);
-    assert_eq!(InputKind::ALL.iter().filter(|kind| kind.answered()).count(), 3);
+    assert_eq!(InputKind::ALL.iter().filter(|kind| kind.answered()).count(), 4);
 }
 
 #[test]

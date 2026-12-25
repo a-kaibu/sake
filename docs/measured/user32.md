@@ -825,7 +825,7 @@ Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main �
 - 見せるか活性にすると、自分を持ち主にするものをすぐ上に連れ、その下に同じ持ち主を辿る他のウィンドウと持ち主が続いて先頭へ行く。隠しても順は変わらない。SWP_NOZORDER・SW_SHOWNA のように順を変えない見せ方もある。
 - 既定の IME のウィンドウのクラス名は、どのスレッドのものでも `IME`。
 
-## 最小化と元に戻すこと (guest/minimize.golden、CI の windows-2025、2026-12-23、16 ビットの SkiFree)
+## 最小化と元に戻すこと (guest/minimize.golden、CI の windows-2025、2026-12-25、16 ビットの SkiFree)
 
 - SW_MINIMIZE は、フォーカスを外し (WM_KILLFOCUS・WM_IME_SETCONTEXT)、WM_WINDOWPOSCHANGING (0x8170)・WM_NCCALCSIZE (0x9930)・WM_WINDOWPOSCHANGED (0x8130) を送ってから非活性にする。SW_SHOWMINNOACTIVE は非活性にせず、SW_SHOWMINIMIZED と CloseWindow は Z 順も変えない (0x8160・0x9924・0x8124)。後の三つは前面で活性のまま、フォーカスだけが無い。
 - 最小化したウィンドウは (-32000, -32000) の 160x28 で、クライアントは左上の空の長方形。子はクライアントの左上と一緒に動く。WM_PAINT は届かない。
@@ -834,6 +834,7 @@ Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main �
 - SW_RESTORE・SW_SHOWNORMAL・OpenIcon は、WM_QUERYOPEN の後に前の長方形へ戻す。活性でなければ WM_NCCALCSIZE の後に前面で活性にし、活性だったなら WM_WINDOWPOSCHANGED の後にフォーカスを移す。どちらも最後に WM_ACTIVATE (1) を送る。ウィンドウと見える子は、その場で WM_NCPAINT と WM_ERASEBKGND を、後で WM_PAINT を受ける。
 - 最小化してあるウィンドウへの SW_MINIMIZE と SW_SHOW は何も送らず 0x18。
 - GetWindowPlacement の ptMinPosition は、最小化する前は (-1, -1)、一度最小化すれば元に戻しても (-32000, -32000)。
+- WM_SYSCOMMAND の SC_RESTORE (タスクバーのボタンが投函する) の既定の処理は、SW_RESTORE と同じ列で元に戻して 0 を返す。タスクバーの操作そのもの (投函の前の前面化) は実機未確認。
 
 ## 最後に取り出したメッセージの値と、送り手への先の答え (guest/msgstate・inputextra・queuestat.golden、CI の Windows、2026-12-22)
 

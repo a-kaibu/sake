@@ -7,7 +7,7 @@ use super::form::{self, LARGEST, count};
 use super::image::{Area, Image};
 use super::object::{Object, Thing, given, stranger, thing};
 use super::state::structure;
-use super::target::{Place, keep, optional, target};
+use super::target::{RECREATE_TARGET, keep, optional, target};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;
@@ -34,6 +34,13 @@ pub(super) struct Bitmap {
     /// 横と縦の一インチの点の数。
     #[save(3)]
     pub(super) dots: [Real; 2],
+}
+
+impl Bitmap {
+    /// 画素 `image` を持ち、一インチの点の数が `dots` のビットマップ。
+    pub(super) fn plain(image: Image, dots: [Real; 2]) -> Bitmap {
+        Bitmap { image, scale: dots.map(|dots| dots / super::factory::DPI), dots }
+    }
 }
 
 /// 方法 `api` を呼んだビットマップ `this`。
@@ -88,8 +95,7 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
     {
         return Ok(raised);
     }
-    let made = Bitmap { image, scale: dots.map(|dots| dots / super::factory::DPI), dots };
-    keep(ctx, API, this.0, Thing::Bitmap(made), out)
+    keep(ctx, API, this.0, Thing::Bitmap(Bitmap::plain(image, dots)), out)
 }
 
 /// 一行 `pitch` バイトで番地 `from` から並ぶ画素を、`image` の範囲 `area` に写す。
@@ -249,7 +255,7 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
 ///
 /// # 契約
 /// - 拒む: ビットマップか描画先のポインタでなければ `End`
-/// - 後: 描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 後: 描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。描く先の無い文脈からは D2DERR_RECREATE_TARGET (誤りとしては覚えない)。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -267,10 +273,8 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
     if let Some(fault) = fault {
         return Ok(Reply::Return(fault.code));
     }
-    let image = match &target(ctx.dll(), API, from.0)?.place {
-        Place::Window { image, .. } => image.clone(),
-        Place::Bitmap(drawn) => bitmap(ctx.dll(), API, *drawn)?.image.clone(),
-    };
+    let Some(drawn) = super::target::surface(ctx, API, from.0)? else { return Ok(Reply::Return(RECREATE_TARGET)) };
+    let image = bitmap(ctx.dll(), API, drawn)?.image.clone();
     copy(ctx, API, (this.0, point), &image, source)
 }
 
