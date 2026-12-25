@@ -118,6 +118,8 @@ pub enum Call {
     Usage,
     /// times。
     Times,
+    /// sysinfo。
+    System,
     /// kill。
     Kill,
     /// getpgid。
@@ -228,6 +230,8 @@ pub enum Outcome {
     Block(Waits),
     /// `/proc/<番号>` の、プロセスの様子を書いたファイルを読む。
     Told(ToldRead),
+    /// 機械全体の様子 (sysinfo) を、番地に書く。全てのプロセスを知る側が答える。
+    System(u64),
 }
 
 /// `/proc/<番号>/cmdline` か `stat` の読み込み。
@@ -562,6 +566,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let [code, ..] = first32.to_le_bytes();
                 return Ok(Outcome::Exit(code));
             }
+            Call::System => return Ok(Outcome::System(first)),
             Call::Fork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Copy, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn { sharing: Sharing::Borrow, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None })),
             Call::Clone => return clone(first32, second, third, fifth).map(Outcome::Spawn),

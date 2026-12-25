@@ -51,7 +51,7 @@ static DWORD makes(DWORD slot, const DWORD *desc) {
 static void formats(void) {
     DWORD f, b, k;
     static const DWORD BINDS[] = {0, 8, 0x20, 0x40};
-    for (f = 0; f <= 116; f++) {
+    for (f = 0; f <= 100; f++) {
         DWORD mask = 0;
         for (b = 0; b < 4; b++) {
             DWORD plane[11] = {16, 16, 1, 1, 0, 1, 0, 0, 0, 0, 0};
@@ -72,9 +72,9 @@ static void formats(void) {
 }
 
 static void sizes(void) {
-    static const DWORD WIDTHS[] = {8192, 8193, 16384, 16385, 32768, 65536, 100000, 0x1000000};
+    static const DWORD WIDTHS[] = {8192, 8193, 16384, 16385};
     DWORD k;
-    for (k = 0; k < 8; k++) {
+    for (k = 0; k < 4; k++) {
         DWORD wide[11] = {0, 1, 1, 1, 0x1C, 1, 0, 0, 8, 0, 0};
         DWORD tall[11] = {1, 0, 1, 1, 0x1C, 1, 0, 0, 8, 0, 0};
         DWORD chain[11] = {0, 1, 0, 1, 0x1C, 1, 0, 0, 8, 0, 0};

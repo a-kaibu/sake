@@ -1,0 +1,69 @@
+use proptest::prelude::*;
+
+use super::*;
+use crate::little::read;
+
+fn system() -> impl Strategy<Value = System> {
+    let amount = || prop_oneof![0..0x1_0000_0000_u64, 0x1_0000_0000..1_u64 << 40];
+    (0..1_u64 << 50, [0..1_u64 << 20, 0..1 << 20, 0..1 << 20], amount(), amount(), amount(), 1..1000_u64).prop_map(|(uptime, loads, total, free, shared, processes)| System { uptime, loads, total, free: free.min(total), shared: shared.min(total), processes })
+}
+
+/// `width` バイトの語の `index` 番目の場所。
+fn at(width: usize, index: usize) -> usize {
+    width.saturating_mul(index)
+}
+
+/// `start` から `periods` 回の後の時刻。
+fn after(start: u64, periods: u64) -> u64 {
+    start.saturating_add(PERIOD.saturating_mul(periods))
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn records_can_be_read_back(system in system()) {
+        for (words, width, size) in [(Words::Narrow, 4, 64), (Words::Long, 8, 112)] {
+            let bytes = system.record(words);
+            prop_assert_eq!(bytes.len(), size);
+            let seconds = read(&bytes, 0, width);
+            prop_assert!(seconds.saturating_mul(SECOND) >= system.uptime && seconds.saturating_mul(SECOND) < system.uptime.saturating_add(SECOND));
+            for (index, level) in system.loads.iter().enumerate() {
+                prop_assert_eq!(read(&bytes, at(width, index.saturating_add(1)), width), level << 5);
+            }
+            let processes = at(width, 10);
+            prop_assert_eq!(read(&bytes, processes, 2), system.processes);
+            let unit = read(&bytes, if width == 4 { 52 } else { 104 }, 4);
+            prop_assert_eq!(unit, if width == 4 && system.total > u64::from(u32::MAX) { PAGE } else { 1 });
+            for (index, amount) in [system.total, system.free, system.shared].iter().enumerate() {
+                prop_assert_eq!(read(&bytes, at(width, index.saturating_add(4)), width), amount.checked_div(unit).unwrap());
+            }
+        }
+    }
+
+    /// 間隔の回数だけ平均を取り、分けて進めても同じになる。
+    #[test]
+    fn load_is_taken_every_period(start in 0..1000_u64, first in 0..400_u64, rest in 0..400_u64, active in 0..5_u64) {
+        let mut whole = Load::new(start);
+        let mut halves = whole;
+        let mut one_by_one = whole;
+        let end = after(start, first.saturating_add(rest));
+        whole.advance(end, active);
+        halves.advance(after(start, first), active);
+        halves.advance(end, active);
+        for period in 1..=first.saturating_add(rest) {
+            one_by_one.advance(after(start, period), active);
+        }
+        prop_assert_eq!(whole, halves);
+        prop_assert_eq!(whole, one_by_one);
+        for level in whole.levels() {
+            prop_assert!(level <= active.saturating_mul(ONE));
+        }
+        // (何も動かなければ減っていく)
+        let busy = whole;
+        whole.advance(end.saturating_add(PERIOD), 0);
+        for (idle, before) in whole.levels().iter().zip(busy.levels()) {
+            prop_assert!(*idle <= before);
+        }
+    }
+}
