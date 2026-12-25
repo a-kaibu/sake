@@ -14,11 +14,11 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{GlBits};
 use crate::cases::Opengl32Case;
 use sake::win::ctx::{Ctx, FromArg};
-use sake::win::error::WinError;
+use sake_gl::surface::{Link, Refused, Usage, copied, deleted, link, shared};
 use sake_gdi32::Hgdi;
 
-use super::formats::{Aim, Answer, Target};
-use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
+use super::answers::{Aim, Answer, Respond, Target, halted};
+use super::{Opengl32, needs};
 
 /// 文脈の関数。
 pub static APIS: [Api; 7] = [
@@ -31,10 +31,6 @@ pub static APIS: [Api; 7] = [
     api!(Opengl32, "wglShareLists", wgl_share_lists),
 ];
 
-/// 別のスレッドが使っている (ERROR_BUSY)。
-const BUSY: WinError = WinError::code::<170>();
-/// 消した DC を今のものにした (ERROR_TRANSFORM_NOT_SUPPORTED)。
-const ENDED_DC: WinError = WinError::code::<2004>();
 /// 最初の文脈のハンドル。
 pub(super) const FIRST_CONTEXT: u32 = 0x0001_0000;
 
@@ -93,98 +89,8 @@ pub(super) struct Current {
     target: Target,
 }
 
-/// 呼び出したスレッドから見た、文脈の使われ方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Usage {
-    /// どのスレッドの今の文脈でもない。
-    Free,
-    /// 呼び出したスレッドの今の文脈。
-    Here,
-    /// 別のスレッドの今の文脈。
-    Elsewhere,
-}
-
-/// wglMakeCurrent のつなぎ方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Link {
-    /// 描く先につなぐ (描く先と、その幅と高さ)。
-    To(Target, (u32, u32)),
-    /// つながずに答える。
-    Refused(Answer),
-    /// 測っていない組 (ウィンドウの文脈とメモリ DC、またはその逆)。
-    OtherSurface,
-}
-
-/// 描く先 `aim` と、文脈の `held` (形式と、メモリ DC の文脈か) をつなげるか。`chosen` は描く先の形式、`busy` は別のスレッドの
-/// 今の文脈か。
-///
-/// # 契約
-/// - 後: 形式と描く先の種類の合う文脈だけをつなぐ。使われている文脈は ERROR_BUSY、DC か文脈でなければ ERROR_INVALID_HANDLE、形式が違えば ERROR_INVALID_PIXEL_FORMAT @kani(gl_context_links) @test(sake::guests wglctx::the_default_host_matches_windows)
-fn link(aim: Aim, held: Option<(Number, bool)>, chosen: Option<Number>, busy: bool) -> Link {
-    match (aim, held) {
-        (Aim::Live { .. } | Aim::Ended, _) if busy => Link::Refused(Answer::fail(BUSY)),
-        (Aim::Live { target, size, .. }, Some((format, memory))) => {
-            if chosen != Some(format) {
-                Link::Refused(Answer::fail(INVALID_PIXEL_FORMAT))
-            } else if memory == matches!(target, Target::Memory(_)) {
-                Link::To(target, size)
-            } else {
-                Link::OtherSurface
-            }
-        }
-        (Aim::Live { .. } | Aim::Ended | Aim::NotDc, _) => Link::Refused(Answer::fail(WinError::INVALID_HANDLE)),
-    }
-}
-
-/// 使われ方が `usage` の文脈 (`known` は文脈のハンドルか) を消す答え。
-///
-/// # 契約
-/// - 後: 別のスレッドの今の文脈は ERROR_BUSY、文脈でないハンドルは ERROR_INVALID_HANDLE で 0、他は 1 @kani(gl_context_ends) @test(sake::guests wglctx::the_default_host_matches_windows)
-const fn deleted(usage: Usage, known: bool) -> Answer {
-    match usage {
-        Usage::Elsewhere => Answer::fail(BUSY),
-        Usage::Free | Usage::Here => {
-            if known { Answer::quiet(1) } else { Answer::fail(WinError::INVALID_HANDLE) }
-        }
-    }
-}
-
-/// 文脈から文脈へ写す答え。文脈でないハンドルは `None`。
-///
-/// # 契約
-/// - 拒む: 別のスレッドの今の文脈から写すことは測っていないので `End`
-/// - 後: 写せるなら 1。文脈でないハンドルと、使われている写し先は 0 と ERROR_INVALID_HANDLE @kani(gl_context_ends) @test(sake::guests wglctx::the_default_host_matches_windows)
-fn copied(from: Option<Usage>, to: Option<Usage>) -> Result<Answer, End> {
-    match (from, to) {
-        (Some(Usage::Free | Usage::Here), Some(Usage::Free)) => Ok(Answer::quiet(1)),
-        (Some(Usage::Elsewhere), Some(Usage::Free)) => Err(unsupported(COPY, Opengl32Case::CopyFromOtherThread)),
-        (Some(_) | None, Some(Usage::Here | Usage::Elsewhere) | None) | (None, Some(Usage::Free)) => Ok(Answer::fail(WinError::INVALID_HANDLE)),
-    }
-}
-
-/// リストとテクスチャを使わせる答え。`known` は両方が文脈のハンドルか、`same` は同じ文脈か、`joined` は写し先がもう他の文脈と
-/// 組になっているか、名前の付いたテクスチャを持つか。
-///
-/// # 契約
-/// - 拒む: 同じ文脈どうしは Windows が落ちるので `End`
-/// - 後: 使わせられるなら 1。文脈でないハンドルは ERROR_INVALID_HANDLE、組になっている写し先は ERROR_INVALID_PARAMETER で 0 @kani(gl_context_ends) @test(sake::guests wglctx::the_default_host_matches_windows)
-fn shared(known: bool, same: bool, joined: bool) -> Result<Answer, End> {
-    if !known {
-        Ok(Answer::fail(WinError::INVALID_HANDLE))
-    } else if same {
-        Err(unsupported("wglShareLists", Opengl32Case::ShareWithItself))
-    } else if joined {
-        Ok(Answer::fail(WinError::INVALID_PARAMETER))
-    } else {
-        Ok(Answer::quiet(1))
-    }
-}
-
 /// 写す関数の名前。
 const COPY: &str = "wglCopyContext";
-
-#[cfg(kani)]
-mod proofs;
 
 impl Opengl32 {
     /// スレッド `thread` の今の文脈の状態。
@@ -322,10 +228,10 @@ impl Opengl32 {
     fn make_current(&mut self, thread: ThreadId, dc: Hgdi, aim: Aim, context: Hglrc) -> Result<Answer, End> {
         if context.0 == 0 {
             let released = self.current.remove(&thread).is_some();
-            return Ok(if released || dc.0 != 0 { Answer::quiet(1) } else { Answer::fail(WinError::INVALID_HANDLE) });
+            return Ok(if released || dc.0 != 0 { Answer::quiet(1) } else { Answer::fail(Refused::InvalidHandle) });
         }
         if aim == Aim::Ended && self.contexts.contains_key(&context) {
-            return Ok(Answer::fail(ENDED_DC));
+            return Ok(Answer::fail(Refused::EndedDc));
         }
         self.current.remove(&thread);
         let busy = self.user_of(context).is_some();
@@ -380,7 +286,7 @@ impl Opengl32 {
     /// - 後: 写して 1。テクスチャは名前と値だけが写る。文脈でないハンドルと、どれかのスレッドの今の文脈の `to` は 0 と ERROR_INVALID_HANDLE @test(sake::guests wglctx::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn copy(&mut self, thread: ThreadId, from: Hglrc, to: Hglrc, mask: Mask) -> Result<Answer, End> {
-        let answer = copied(self.known_usage(thread, from), self.known_usage(thread, to))?;
+        let answer = copied(self.known_usage(thread, from), self.known_usage(thread, to)).map_err(halted(COPY))?;
         if answer.value == 0 {
             return Ok(answer);
         }
@@ -407,7 +313,7 @@ impl Opengl32 {
         let group = |context: Hglrc| self.contexts.get(&context).map(|held| held.group);
         let (source, other) = (group(from), group(to));
         let joined = self.contexts.iter().any(|(handle, held)| *handle != to && Some(held.group) == other) || other.and_then(|group| self.shared.get(&group)).is_some_and(|shared| !shared.textures.is_empty());
-        let answer = shared(source.is_some() && other.is_some(), from == to, joined)?;
+        let answer = shared(source.is_some() && other.is_some(), from == to, joined).map_err(halted("wglShareLists"))?;
         if let (1, Some(group), Some(held)) = (answer.value, source, self.contexts.get_mut(&to)) {
             self.shared.remove(&core::mem::replace(&mut held.group, group));
         }

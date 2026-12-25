@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
 use super::paint::flip;
-use super::seen::Seen;
+use super::answers::{Respond, Seen};
 use super::{Opengl32, needs};
 
 /// 重ねの面の関数。
@@ -91,7 +91,7 @@ fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _reali
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`
-/// - 後: [`super::seen::Seen::swap_layers`] の答え。主の面を求めれば裏の面をウィンドウに写す @test(sake::guests glshare::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
+/// - 後: [`Seen::swap_layers`] の答え。主の面を求めれば裏の面をウィンドウに写す @test(sake::guests glshare::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///

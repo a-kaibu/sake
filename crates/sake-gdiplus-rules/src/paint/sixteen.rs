@@ -6,11 +6,9 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_cpu::alu::low32;
-
-use sake::guest::{host_len, len64};
-use sake_gdiplus_rules::pixel::format::PixelFormat;
-use crate::image::turn::{pixel, set_pixel};
+use sake_num::{host_len, len64};
+use crate::pixel::format::PixelFormat;
+use crate::pixel::spot::{pixel, set_pixel};
 use crate::paint::mix::{deep_over, low_word, recast};
 
 /// 散らす表 (1/8 段)。
@@ -122,7 +120,7 @@ fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
     let mut rest = colors;
     while let Some(head) = rest.first() {
         let len = rest.iter().take_while(|color| cover(**color) == cover(*head)).count();
-        let count = low32(len64(len));
+        let count = low_word(len64(len));
         columns.extend((0..count).map(|at| run_column(count, at, first)));
         rest = rest.get(len..).unwrap_or(&[]);
     }
@@ -139,7 +137,7 @@ fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
 ///
 /// 篩型で絞らない: 位置と番地はどの値でも
 #[flux_rs::spec(fn(PixelFormat, bool, &mut [u8], &[u32], (u32, (u32, u32))) -> Option<()>)]
-pub(super) fn scatter_row(format: PixelFormat, gamma: bool, row: &mut [u8], colors: &[u32], (address, (column, line)): (u32, (u32, u32))) -> Option<()> {
+pub fn scatter_row(format: PixelFormat, gamma: bool, row: &mut [u8], colors: &[u32], (address, (column, line)): (u32, (u32, u32))) -> Option<()> {
     let columns = if gamma { run_columns(colors, column & 3) } else { (column & 3..).take(colors.len()).collect() };
     for ((index, color), column) in (0u32..).zip(colors).zip(columns) {
         let written = if gamma { cover(*color) != Cover::Clear } else { drawn(colors, address, host_len(index)) };
