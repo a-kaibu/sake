@@ -16,3 +16,6 @@ pub mod reflection;
 pub mod resources;
 pub mod signature;
 pub mod validate;
+
+#[cfg(test)]
+mod tests;

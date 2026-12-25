@@ -298,6 +298,7 @@ dependencies = [
  "sake-font",
  "sake-guestmem",
  "sake-isa",
+ "sake-kernel32-core",
  "sake-mem",
  "sake-meter",
  "sake-num",
@@ -488,9 +489,19 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-dsound-core",
  "sake-num",
  "sake-save",
  "sake-winmm",
+]
+
+[[package]]
+name = "sake-dsound-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -500,12 +511,21 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-dwrite-core",
  "sake-gdi32",
  "sake-raster",
  "sake-save",
  "sake-shape",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-dwrite-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-tablegen",
 ]
 
 [[package]]
@@ -668,6 +688,14 @@ name = "sake-isa"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+]
+
+[[package]]
+name = "sake-kernel32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-save",
 ]
 
 [[package]]
@@ -877,9 +905,14 @@ dependencies = [
  "kome",
  "sake",
  "sake-save",
+ "sake-shlwapi-core",
  "sake-tablegen",
  "sake-user32",
 ]
+
+[[package]]
+name = "sake-shlwapi-core"
+version = "0.1.0"
 
 [[package]]
 name = "sake-tablegen"

@@ -249,22 +249,18 @@ fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, E
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &[u32], u32, u32) -> Result<Reply, End>)]
-pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
-    const API: &str = "GetObjectA";
-    if size > MEASURED_OBJECT {
-        return Err(unsupported(API, Gdi32Case::PaletteSizeAbove124));
-    }
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &[u32], u32, u32) -> Result<Reply, End>)]
+pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
-        if size != 0 && size != OBJECT_LEN {
-            return Err(unsupported(API, Gdi32Case::PaletteNullOutOtherSize));
-        }
         return Ok(Reply::Return(OBJECT_LEN));
+    }
+    if size > MEASURED_OBJECT {
+        return Err(unsupported(api, Gdi32Case::PaletteSizeAbove124));
     }
     if size < OBJECT_LEN {
         return Ok(Reply::Return(0));
     }
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &count_of(entries).to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &count_of(entries).to_le_bytes()).or_unsupported(api, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(OBJECT_LEN))
 }
 

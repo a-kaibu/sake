@@ -3,7 +3,7 @@
 //! 引数・名前・同じ名前の二つ目以降の答えは Windows 実機 guest/npname.golden、つながりは guest/npstate.golden。
 
 use crate::win::args::{AccessMask, DataLength, Flags, Millis, Number};
-use super::link::{Link, Mode, Stage};
+use sake_kernel32_core::pipe::link::{Link, Mode, Stage};
 use super::names::{Place, exact, place};
 use super::{EndKey, Family, LinkKey, Pipes, Rights};
 use crate::end::End;

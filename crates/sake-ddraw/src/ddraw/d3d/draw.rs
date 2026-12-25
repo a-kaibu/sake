@@ -209,7 +209,7 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
         // シーン・頂点の数より先に 0x887602e1 (d3d7dps.golden の dps/dps-zero)。
         return Ok(Reply::Return(D3DERR_INVALIDVERTEXTYPE));
     }
-    let lighting = dev.states.get(137).copied().unwrap_or(1) != 0;
+    let lighting = dev.states[137] != 0;
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }

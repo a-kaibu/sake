@@ -1,0 +1,16 @@
+get.absent: 0x00000000 error=0x000000cb
+set: 0x00000001 error=0x000004d2
+size: 0x00000003 error=0x000004d2
+get: 0x00000002 error=0x000004d2
+get.units: 0x006165e5 error=0x000004d2
+remove: 0x00000001 error=0x000004d2
+get.removed: 0x00000000 error=0x000000cb
+frequency: 0x00000001 error=0x000004d2
+frequency.positive: 0x00000001 error=0x000004d2
+create: 0x00000001 error=0x00000000
+view: 0x00000001 error=0x000004d2
+view.first: 0x0000006d error=0x000004d2
+view.last: 0x00000064 error=0x000004d2
+unmap: 0x00000001 error=0x000004d2
+unmap.again: 0x00000000 error=0x000001e7
+x64mapping: end

@@ -11,7 +11,7 @@ use crate::Gdiplus;
 use sake_gdiplus_rules::pixel::convert;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{self, Plane};
-use crate::image::turn::{pixel, set_pixel};
+use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::status::{Answer, Status};
 
 /// 画素の関数。

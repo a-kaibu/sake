@@ -27,6 +27,7 @@ pub mod shared;
 pub mod shine;
 pub mod stack;
 pub mod state;
+pub mod surface;
 pub mod texture;
 pub mod transfer;
 pub mod value;
