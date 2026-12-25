@@ -7,6 +7,7 @@
 //! ブロックは先頭のアドレスの順に並べ、入口 (一番低いアドレス) を `loop` の頭にする。前へ (高いアドレスへ) の分岐は
 //! `block` の終わりへ、入口へ戻る分岐は `loop` の頭へ移る。それ以外の行き先は領域の外で、状態を書いて
 //! `env.chain` で移る ([`crate::region`] がこの形になるブロックだけを集める)。
+//! 値を確かめる復帰先は、既存の辺を変えずに末尾へ置ける場合だけ末尾へ置いて直接分岐する。
 //!
 //! ブロックごとの約束は一つのブロックの module と同じ: 入口で命令の分の実行量を確かめ、無ければそのブロックの入口の
 //! 状態で [`Code::Short`] で返る。途中で抜けるときは、その命令の前か後の状態を書く。XMM・x87・MMX はブロックの終わりで
@@ -42,18 +43,18 @@ pub(super) struct Shared {
     resume: Option<Resume>,
 }
 
-/// 確かめた継続先、その前方 label と、一度だけ使う再開の局所変数。
+/// 確かめた継続先、その前方 label と、末尾に置けない場合だけ使う再開の局所変数。
 #[derive(Clone, Copy, Debug)]
 struct Resume {
     target: u32,
     label: u32,
-    local: u32,
+    local: Option<u32>,
 }
 
 impl Shared {
-    /// 継続先のある領域だけ、再開用の局所変数を一つ足す。
+    /// 末尾へ直接移れない継続先のある領域だけ、再開用の局所変数を一つ足す。
     pub(super) const fn locals(self) -> u32 {
-        if self.resume.is_some() { LOCALS.saturating_add(1) } else { LOCALS }
+        if matches!(self.resume, Some(Resume { local: Some(_), .. })) { LOCALS.saturating_add(1) } else { LOCALS }
     }
 }
 
@@ -78,6 +79,7 @@ struct Finish {
     count: u32,
     full: bool,
     guarded: bool,
+    order: Order,
 }
 
 impl Way {
@@ -106,6 +108,30 @@ impl Way {
             Way::Anywhere(_) => [None; 2],
         };
         both.into_iter().flatten()
+    }
+}
+
+/// 継続先を末尾に移す場合の、番地順と書く順の対応。他のブロックの相対順は変えない。
+#[derive(Clone, Copy)]
+struct Order {
+    tail: Option<usize>,
+}
+
+impl Order {
+    const fn emitted(self, at: usize, count: usize) -> usize {
+        match self.tail {
+            Some(tail) if at == tail => count.saturating_sub(1),
+            Some(tail) if at > tail => at.saturating_sub(1),
+            _ => at,
+        }
+    }
+
+    const fn original(self, at: usize, count: usize) -> usize {
+        match self.tail {
+            Some(tail) if at == count.saturating_sub(1) => tail,
+            Some(tail) if at >= tail => at.saturating_add(1),
+            _ => at,
+        }
     }
 }
 
@@ -179,7 +205,7 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
     let form = x87::Form::of(head, native);
     let ways: Vec<Way> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
     let through = flags_through(blocks, &ways, continuation);
-    let sketches: Vec<Sketch<'_>> = blocks
+    let mut sketches: Vec<Sketch<'_>> = blocks
         .iter()
         .zip(&ways)
         .zip(&through)
@@ -194,11 +220,20 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
     let room = sketches.iter().map(Room::of).collect::<Option<Vec<_>>>()?.into_iter().reduce(Room::with)?;
     let first = room.extra();
     let at = |n: u32| first.saturating_add(n);
-    let resume = continuation.and_then(|plan| {
-        let at = blocks.binary_search_by_key(&plan.target, Block::start).ok()?;
-        if at == 0 { return None; }
-        let label = TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(at)).ok()?);
-        Some(Resume { target: plan.target, label, local: first.saturating_add(LOCALS) })
+    let resume_at = continuation.and_then(|plan| blocks.binary_search_by_key(&plan.target, Block::start).ok()).filter(|at| *at != 0);
+    // 継続先から既存領域の入口以外への内向きの辺が無ければ、末尾へ移しても全ての既存の辺を維持できる。
+    let order = Order { tail: resume_at.filter(|at| ways.get(*at).is_some_and(|way| {
+        way.targets().all(|target| inside(blocks, *at, target).is_none_or(|to| to == 0))
+    })) };
+    if let Some(tail) = order.tail {
+        if tail >= sketches.len() { return None; }
+        let sketch = sketches.remove(tail);
+        sketches.push(sketch);
+    }
+    let resume = continuation.zip(resume_at).and_then(|(plan, at)| {
+        let emitted = order.emitted(at, blocks.len());
+        let label = TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(emitted)).ok()?);
+        Some(Resume { target: plan.target, label, local: order.tail.is_none().then_some(first.saturating_add(LOCALS)) })
     });
     let shared = Shared {
         untouched: Untouched::across(blocks),
@@ -213,7 +248,9 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
     let need = through.first()?.0;
     let mut code = Body::with_capacity(blocks.iter().map(|block| block.nodes.len()).sum::<usize>().saturating_mul(16));
     let mut last = None;
-    for (index, (sketch, way)) in sketches.into_iter().zip(&ways).enumerate() {
+    for (emitted, sketch) in sketches.into_iter().enumerate() {
+        let index = order.original(emitted, blocks.len());
+        let way = *ways.get(index)?;
         let (count, full) = (sketch.count, sketch.full);
         let Drawn { mut tier, times, size } = sketch.draw(head, room, code, style);
         if index == 0 {
@@ -231,9 +268,9 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
         }
         tier.part(shared, count, &times)?;
         let guarded = continuation.is_some_and(|plan| plan.returns.contains(&tier.block.start()));
-        tier.part_end(shared, blocks, index, Finish { way: *way, count, full, guarded });
+        tier.part_end(shared, blocks, index, Finish { way, count, full, guarded, order });
         code = core::mem::take(&mut tier.code);
-        if index.checked_add(1) == Some(blocks.len()) {
+        if emitted.checked_add(1) == Some(blocks.len()) {
             tier.code = code;
             tier.region_exit(shared);
             last = Some(size.wrap(head, &tier.code));
@@ -267,11 +304,11 @@ impl Tier<'_> {
         for _ in 1..blocks {
             self.op(Instruction::Block(BlockType::Empty));
         }
-        if let Some(resume) = shared.resume {
-            self.op(Instruction::LocalGet(resume.local));
+        if let Some(Resume { local: Some(local), label, .. }) = shared.resume {
+            self.op(Instruction::LocalGet(local));
             self.konst(0);
-            self.op(Instruction::LocalSet(resume.local));
-            self.op(Instruction::BrIf(self.label(resume.label)));
+            self.op(Instruction::LocalSet(local));
+            self.op(Instruction::BrIf(self.label(label)));
         }
     }
 
@@ -324,7 +361,7 @@ impl Tier<'_> {
     /// 篩型で絞らない: 個数と番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Shared, &[Block], usize, Finish) -> ())]
     fn part_end(&mut self, shared: Shared, blocks: &[Block], index: usize, finish: Finish) {
-        let Finish { way, count, full, guarded } = finish;
+        let Finish { way, count, full, guarded, order } = finish;
         let block = self.block;
         let Some(last) = block.steps.last().copied() else { return };
         self.flush_halves();
@@ -333,7 +370,8 @@ impl Tier<'_> {
         // 行き先のブロックの深さ: 番号の大きいブロックほど外。
         let level = |target: u32| {
             let at = inside(blocks, index, target)?;
-            Some(if at == 0 { TOP } else { TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(at)).ok()?) })
+            let emitted = order.emitted(at, blocks.len());
+            Some(if at == 0 { TOP } else { TOP.saturating_add(u32::try_from(blocks.len().saturating_sub(emitted)).ok()?) })
         };
         let (yes_level, no_level) = match way {
             Way::Fork(_, yes, no) => (level(yes), level(no)),
@@ -381,8 +419,12 @@ impl Tier<'_> {
                     self.op(Instruction::LocalGet(shared.next));
                     self.konst(resume.target);
                     self.op(Instruction::I32Eq);
-                    self.op(Instruction::LocalTee(resume.local));
-                    self.op(Instruction::BrIf(self.label(TOP)));
+                    if let Some(local) = resume.local {
+                        self.op(Instruction::LocalTee(local));
+                        self.op(Instruction::BrIf(self.label(TOP)));
+                    } else {
+                        self.op(Instruction::BrIf(self.label(resume.label)));
+                    }
                 }
                 self.op(Instruction::Br(self.label(OUT)));
             }
@@ -561,6 +603,28 @@ mod inverse_tests {
             (14, Some(13)), (16, Some(15)), (17, None),
         ] {
             assert_eq!(inverse_operand(&block, Value(node)), expected.map(Value));
+        }
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::Order;
+
+    /// 番地順の番号を保ったまま継続先を末尾に置き、他の相対順を変えない。
+    #[test]
+    fn a_tail_layout_keeps_all_other_indices_in_order() {
+        for count in 2..=crate::region::BLOCKS_MOST {
+            for tail in 1..count {
+                let order = Order { tail: Some(tail) };
+                assert_eq!(order.emitted(0, count), 0);
+                assert_eq!(order.emitted(tail, count), count.saturating_sub(1));
+                for at in 0..count {
+                    assert_eq!(order.original(order.emitted(at, count), count), at);
+                }
+                let others: Vec<_> = (0..count).filter(|at| *at != tail).map(|at| order.emitted(at, count)).collect();
+                assert_eq!(others, (0..count.saturating_sub(1)).collect::<Vec<_>>());
+            }
         }
     }
 }

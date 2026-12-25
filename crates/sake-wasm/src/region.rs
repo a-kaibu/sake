@@ -91,7 +91,7 @@ impl Selection {
     }
 }
 
-/// 既存の領域に、入口の直接 call の復帰先を一つだけ加える。復帰先が入口へ戻る周を閉じる場合に絞る。
+/// 既存の領域に、入口の直接 call の復帰先を一つだけ加える。復帰先が入口か同じ頁のそれ以前へ直接分岐する場合に絞る。
 /// call の実際の飛び先も ret も既存の領域にあり、継続先は他のブロックと重ならず、同じ範囲・上限を満たす。
 /// ret が実際に読む番地を生成コードで照合する (継続先を仮定しない)。
 ///
@@ -112,7 +112,7 @@ pub(crate) fn selection<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty
         if !same(target) { return None; }
         let part = outline_control(bus, target, gate, limit);
         let next = part.outline;
-        if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(|at| at == eip) || touches_empty(bus, target, gate, empty, limit) { return None; }
+        if next.insts == 0 || next.end <= target || !same(next.end.wrapping_sub(1)) || !known(part).any(|at| at <= eip && Page::of(at) == page) || touches_empty(bus, target, gate, empty, limit) { return None; }
         let mut insts = next.insts;
         let mut returns = Vec::new();
         for part in near.iter().filter(|part| starts.contains(&part.outline.start)) {
@@ -236,5 +236,15 @@ mod tests {
         let mut nonloop = bytes;
         nonloop[10] = 0;
         assert!(selection(&mut Code { base, bytes: &nonloop }, base, None, empty, BlockLimit::MAX).continuation.is_none());
+        // 領域の入口より前へ出る場合でも、同じ頁なら復帰先だけを加える。前の番地は領域へ入れない。
+        let mut earlier = vec![0xf4];
+        earlier.extend(bytes);
+        if let Some(disp) = earlier.get_mut(11) { *disp = 0xf4; }
+        let start = base.saturating_add(1);
+        let selected = selection(&mut Code { base, bytes: &earlier }, start, None, empty, BlockLimit::MAX);
+        assert_eq!(selected.starts, vec![start, start.saturating_add(5), start.saturating_add(12)]);
+        assert_eq!(selected.continuation.unwrap().target, start.saturating_add(5));
+        let crossing = 0x1fff;
+        assert!(selection(&mut Code { base: crossing, bytes: &earlier }, crossing.saturating_add(1), None, empty, BlockLimit::MAX).continuation.is_none());
     }
 }

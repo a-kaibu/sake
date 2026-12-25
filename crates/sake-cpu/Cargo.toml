@@ -7,10 +7,12 @@ rust-version.workspace = true
 repository.workspace = true
 description = "x86-32 の命令の意味定義と参照実行器。OS・ホスト・kome のどれにも依存しない"
 
-# 依存は篩型の注釈 (flux-rs、属性だけ) と CPU に依らない語彙 (sake-isa) だけ。
+# 依存は篩型の注釈 (flux-rs、属性だけ) と CPU に依らない語彙 (sake-isa)、保存の形式 (sake-save) だけ。
 [dependencies]
 flux-rs.workspace = true
 sake-isa.workspace = true
+# スレッドの CPU の状態を保存に書く。
+sake-save.workspace = true
 
 # cargo flux で検査する (`sake-ci flux`)。整数の型の範囲を知り、全ての算術の桁あふれを確かめる。
 sake-num.workspace = true

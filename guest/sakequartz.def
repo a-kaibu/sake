@@ -1,0 +1,15 @@
+LIBRARY sakequartz.dll
+EXPORTS
+MusicGraph@0
+MpegOpen@0
+MpegClose@4
+MpegFeed@12
+MpegEnd@4
+MpegTail@12
+MpegRewind@4
+MpegFacts@8
+MpegFull@4
+MpegDecode@8
+MpegBitRate@8
+MpegDraw@12
+MpegSound@16

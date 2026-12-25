@@ -665,6 +665,7 @@ dependencies = [
  "sake-harness",
  "sake-isa",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -1023,6 +1024,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-msacm32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-tablegen",
+]
+
+[[package]]
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
@@ -1096,6 +1107,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-quartz"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-mpeg1",
+]
+
+[[package]]
 name = "sake-raster"
 version = "0.1.0"
 dependencies = [
@@ -1118,12 +1139,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-save"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "sake-num",
+ "sake-save-macros",
+]
+
+[[package]]
+name = "sake-save-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "sake-services"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-num",
  "sha1",
 ]
 
@@ -1304,6 +1344,8 @@ dependencies = [
  "sake-gdiplus",
  "sake-input",
  "sake-media",
+ "sake-msacm32",
+ "sake-quartz",
  "sake-services",
  "sake-shlwapi",
  "sake-windowscodecs",

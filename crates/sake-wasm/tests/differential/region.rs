@@ -427,61 +427,89 @@ fn inverted_region_branches_preserve_flags_faults_and_budgets() {
     }
 }
 
+/// 復帰先を確かめる領域を、キャリーを含む初期状態から全ての短い実行量で参照実行器と比べる。
+fn guarded_call_budgets(code: &[u8], count: u32, start: u32) -> (Ram, sake_cpu::Cpu, Jit) {
+    let (ram, mut cpu) = program(code);
+    cpu.eip = start;
+    cpu.set_reg(Reg::Ecx, count);
+    cpu.set_reg(Reg::Eax, u32::MAX);
+    let mut translator = direct();
+    for budget in 0..=48 {
+        same_for(&mut translator, &ram, cpu, None, budget);
+    }
+    (ram, cpu, translator)
+}
+
 /// Direct call inside a loop. The callee can return normally, pop arguments, change the
 /// actual return address, or fault reading the stack. The continuation is only entered
 /// on its actual address and carries the flags written by the callee.
 #[test]
 fn guarded_call_continuations_keep_actual_stack_faults_flags_and_budget() {
     use sake_cpu::Flags;
-    // call +7; continuation: adc edx, 0; dec ecx; jnz start; hlt; callee:
-    let prefix = [0xe8, 7, 0, 0, 0, 0x83, 0xd2, 0, 0x49, 0x75, 0xf5, 0xf4];
-    let mut changed_return = vec![0xc7, 0x04, 0x24];
-    changed_return.extend(CODE.wrapping_add(11).to_le_bytes());
-    changed_return.push(0xc3);
-    let mut fault_return = vec![0xbc]; // mov esp, unmapped; ret
-    fault_return.extend(0xf000_0000u32.to_le_bytes());
-    fault_return.push(0xc3);
-    let mut changed_code = vec![0xc6, 0x05]; // Rewrite a byte in the continuation.
-    changed_code.extend(CODE.wrapping_add(7).to_le_bytes());
-    changed_code.extend([1, 0xc3]);
-    for callee in [vec![0x83, 0xc0, 1, 0xc3], vec![0x83, 0xc0, 1, 0xc2, 4, 0], changed_return, fault_return, changed_code] {
-        let mut code = prefix.to_vec();
-        code.extend(callee);
-        let (ram, mut cpu) = program(&code);
-        cpu.set_reg(Reg::Ecx, 4);
-        cpu.set_reg(Reg::Eax, u32::MAX);
-        let mut translator = direct();
-        for budget in 0..=48 {
-            same_for(&mut translator, &ram, cpu, None, budget);
+    // 通常の入口への周と、入口より前の同じ頁の番地へ外に出る場合の両方。
+    for earlier in [false, true] {
+        let start = CODE.wrapping_add(u32::from(earlier));
+        let prefix = [0xe8, 7, 0, 0, 0, 0x83, 0xd2, 0, 0x49, 0x75, if earlier { 0xf4 } else { 0xf5 }, 0xf4];
+        let mut changed_return = vec![0xc7, 0x04, 0x24];
+        changed_return.extend(start.wrapping_add(11).to_le_bytes());
+        changed_return.push(0xc3);
+        let mut fault_return = vec![0xbc]; // mov esp, unmapped; ret
+        fault_return.extend(0xf000_0000u32.to_le_bytes());
+        fault_return.push(0xc3);
+        let mut changed_code = vec![0xc6, 0x05]; // Rewrite a byte in the continuation.
+        changed_code.extend(start.wrapping_add(7).to_le_bytes());
+        changed_code.extend([1, 0xc3]);
+        for callee in [vec![0x83, 0xc0, 1, 0xc3], vec![0x83, 0xc0, 1, 0xc2, 4, 0], changed_return, fault_return, changed_code] {
+            let mut code = if earlier { vec![0xf4] } else { Vec::new() };
+            code.extend(prefix);
+            code.extend(callee);
+            let (ram, cpu, _) = guarded_call_budgets(&code, 4, start);
+            // The guarded return is in the entry module; an earlier branch stays external.
+            let mut translator = direct();
+            same_for(&mut translator, &ram, cpu, None, 1);
+            let joined = &translator.block(start).unwrap().joined;
+            assert!(joined.contains(&start.wrapping_add(5)));
+            assert!(!joined.contains(&CODE));
+            // A gate at the continuation excludes it from the region.
+            let gate = Gate { first: start.wrapping_add(5), last: start.wrapping_add(5) };
+            let mut translator = direct();
+            same_for(&mut translator, &ram, cpu, Some(gate), 1);
+            assert!(!translator.block(start).unwrap().joined.contains(&start.wrapping_add(5)));
+            same_for(&mut translator, &ram, cpu, Some(gate), 32);
+            let mut tf = cpu;
+            tf.flags = Flags::from_bits(Flags::TF);
+            same_for(&mut direct(), &ram, tf, None, 3);
         }
-        // The ordinary path keeps the inline return and the backward loop in one module.
-        let mut translator = direct();
-        same_for(&mut translator, &ram, cpu, None, 1);
-        assert!(translator.block(CODE).unwrap().joined.contains(&CODE.wrapping_add(5)));
-        // At a gate the candidate return is never added to the region.
-        let gate = Gate { first: CODE.wrapping_add(5), last: CODE.wrapping_add(5) };
-        let mut translator = direct();
-        // Inspect the constructed region before the callee can invalidate its code.
-        same_for(&mut translator, &ram, cpu, Some(gate), 1);
-        assert!(!translator.block(CODE).unwrap().joined.contains(&CODE.wrapping_add(5)));
-        same_for(&mut translator, &ram, cpu, Some(gate), 32);
-        let mut tf = cpu;
-        tf.flags = Flags::from_bits(Flags::TF);
-        same_for(&mut direct(), &ram, tf, None, 3);
     }
 }
 
 /// The matched return must not instantiate a separate continuation block in the hot loop.
 #[test]
 fn a_matched_call_return_keeps_the_loop_in_one_region() {
-    let code = [0xe8, 7, 0, 0, 0, 0x83, 0xd2, 0, 0x49, 0x75, 0xf5, 0xf4, 0x83, 0xc0, 1, 0xc3];
-    let (ram, mut cpu) = program(&code);
-    cpu.set_reg(Reg::Ecx, 100);
-    cpu.set_reg(Reg::Eax, u32::MAX);
-    let mut translator = direct();
-    let (ran, _) = same_for(&mut translator, &ram, cpu, None, 1_000);
-    assert!(matches!(ran.exit, Exit::Trap(_)));
-    assert!(translator.block(CODE).unwrap().joined.contains(&CODE.wrapping_add(5)));
-    assert!(translator.block(CODE.wrapping_add(5)).is_none());
-    assert_eq!(translator.stats().translated, 2);
+    for earlier in [false, true] {
+        let start = CODE.wrapping_add(u32::from(earlier));
+        let mut code = if earlier { vec![0xf4] } else { Vec::new() };
+        code.extend([0xe8, 7, 0, 0, 0, 0x83, 0xd2, 0, 0x49, 0x75, if earlier { 0xf4 } else { 0xf5 }, 0xf4, 0x83, 0xc0, 1, 0xc3]);
+        let (ram, mut cpu) = program(&code);
+        cpu.eip = start;
+        cpu.set_reg(Reg::Ecx, 100);
+        cpu.set_reg(Reg::Eax, u32::MAX);
+        let mut translator = direct();
+        let (ran, _) = same_for(&mut translator, &ram, cpu, None, 1_000);
+        assert!(matches!(ran.exit, Exit::Trap(_)));
+        assert!(translator.block(start).unwrap().joined.contains(&start.wrapping_add(5)));
+        assert!(translator.block(start.wrapping_add(5)).is_none());
+        assert_eq!(translator.stats().translated, 2);
+    }
+}
+
+/// 継続先のもう一方の枝が既存領域の前方へ入る場合、末尾へ移さず従来の再開経路を保つ。
+#[test]
+fn a_continuation_with_a_forward_successor_keeps_its_existing_edge() {
+    // call +3; dec ecx; jnz entry; fall through directly to callee.
+    let code = [0xe8, 3, 0, 0, 0, 0x49, 0x75, 0xf8, 0x83, 0xc0, 1, 0xc3];
+    let (_, _, translator) = guarded_call_budgets(&code, 3, CODE);
+    let joined = &translator.block(CODE).unwrap().joined;
+    assert!(joined.contains(&CODE.wrapping_add(5)));
+    assert!(joined.contains(&CODE.wrapping_add(8)));
 }

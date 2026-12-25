@@ -253,11 +253,10 @@ impl Kernel32 {
     /// # 契約
     /// - 後: import に書かれたか読み込んだ数が 0 でない、sake の DLL でない表の DLL と、名前を引き当てた回送の DLL ([`super::forwarding::Forwarding`]) の回送先の名前 (名前の順) @test(sake::guests loadfwd::the_default_host_matches_windows) @test(sake::guests procmods::the_default_host_matches_windows)
     pub(in crate::win) fn loaded_stems(&self) -> Vec<&str> {
-        // sake の DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
-        let sake = crate::win::api::Dll::Sake.name();
+        // 互換層だけの DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
         let mut out = Vec::new();
         for (loaded, module) in &self.table_modules {
-            if (module.imported || module.loads != 0) && loaded.as_str() != sake {
+            if (module.imported || module.loads != 0) && !crate::win::api::Dll::named(loaded).is_some_and(crate::win::api::Dll::is_hosted) {
                 out.push(loaded.as_str());
                 if module.resolved && let Some(known) = super::forwarding::found(loaded) {
                     out.push(known.brings);

@@ -12,7 +12,7 @@ use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::args::ValueType;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::version::dllversion::{self, DllVersion};
+use sake::win::dllversion::{self, DllVersion};
 
 use super::Shlwapi;
 

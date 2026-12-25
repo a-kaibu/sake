@@ -43,6 +43,26 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-save]
+about = "どこでも保存の形式。状態の型を、ホストにも sake の版にも依らないバイト列にして読み戻す。何の状態かは知らない"
+dependencies = ["sake-num", "sake-save-macros"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-save-macros]
+about = "状態の型の欄に番号を付けて、保存の書き方と読み方を作る `#[derive(Save)]`"
+dependencies = ["proc-macro2", "quote", "syn"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-isa]
 about = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
 dependencies = ["flux-rs"]
@@ -55,7 +75,7 @@ process_globals = []
 
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
-dependencies = ["flux-rs", "sake-isa", "sake-num"]
+dependencies = ["flux-rs", "sake-isa", "sake-num", "sake-save"]
 unsafe = false
 # 整数の演算そのものを定義する crate で、x86 の演算を Rust の演算でそのまま書く。止まらないことは Kani の証明 (src/proofs.rs) が
 # 全ての入力について確かめる。
@@ -297,7 +317,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-display", "sake-shlwapi", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -387,7 +407,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["flux-rs", "kome", "sake", "sha1"]
+dependencies = ["flux-rs", "kome", "sake", "sake-num", "sha1"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -428,6 +448,26 @@ process_globals = []
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
 dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-quartz]
+about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
+dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-msacm32]
+about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen"]
 unsafe = false
 host_io = []
 io_paths = []

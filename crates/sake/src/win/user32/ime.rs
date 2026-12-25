@@ -162,7 +162,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
 ///
 /// 篩型で絞らない: 番号はどの値でも (送るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
-pub(in crate::win) fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
+pub fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let mut steps = Vec::new();
     for code in notices.into_iter().flatten() {
@@ -171,4 +171,18 @@ pub(in crate::win) fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices:
     }
     steps.push(Step::Succeed);
     seq::run(ctx, thread, steps, Done::Value(TRUE))
+}
+
+impl User {
+    /// ウィンドウ `hwnd` の入力文脈を ImmAssociateContext(ウィンドウ, NULL) で外したか (WM_IME_SETCONTEXT の既定の処理は、外したウィンドウには
+    /// WM_IME_NOTIFY を送らない。Windows 実機 guest/showpopcap.golden)。
+    ///
+    /// # 契約
+    /// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[must_use]
+    pub(super) fn ime_detached(&self, hwnd: Hwnd) -> bool {
+        self.ime_contexts.get(&hwnd) == Some(&0)
+    }
 }

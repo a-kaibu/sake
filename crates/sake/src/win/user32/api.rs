@@ -277,8 +277,6 @@ pub(crate) fn then(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_
         Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),
         Then::Sequence => super::seq::returned(&mut Ctx::new(win, env, at), thread, result, contents),
         Then::Enumerate => super::enumerate::returned(&mut Ctx::new(win, env, at), thread, result),
-        Then::AcmEnum { target, instance, rest } => crate::win::msacm32::driver::returned(&mut Ctx::new(win, env, at), target, instance, rest, result),
-        Then::Acm(job) => crate::win::msacm32::own::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.shared.gdi32, win.core.code_page, thread, result),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
         Then::Stream(streaming) => super::derived::stream::returned(&mut Ctx::new(win, env, at), *streaming, result, contents),
@@ -288,9 +286,9 @@ pub(crate) fn then(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_
         Then::Mmio(job) => crate::win::winmm::mmio::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
         Then::FlatSize(sizing) => crate::win::comctl32::flat::size_returned(&mut Ctx::new(win, env, at), sizing, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
-        Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
+        Then::Notify { reason, next, after } => win.notified(loans, env, thread, (reason, next, after), result),
         Then::Library => crate::win::kernel32::dynamic::returned(&mut Ctx::new(win, env, at), result),
-        Then::Fls { pending, done } => crate::win::kernel32::fls::returned(win, env, thread, pending, done),
+        Then::Fls { pending, done } => crate::win::kernel32::fls::returned(loans, (win, env), thread, pending, done),
     }
 }
 

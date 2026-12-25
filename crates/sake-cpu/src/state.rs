@@ -264,8 +264,25 @@ impl RegRef {
 }
 
 /// EFLAGS。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+#[save(through = u32)]
 pub struct Flags(u32);
+
+impl From<&Flags> for u32 {
+    fn from(flags: &Flags) -> u32 {
+        flags.0
+    }
+}
+
+/// 常に 1 のビットが 0 の値を拒む (保存から読むときの確かめ)。
+impl TryFrom<u32> for Flags {
+    type Error = u32;
+
+    fn try_from(bits: u32) -> Result<Flags, u32> {
+        let flags = Flags::from_bits(bits);
+        if flags.0 == bits { Ok(flags) } else { Err(bits) }
+    }
+}
 
 impl Flags {
     /// キャリー。
@@ -386,15 +403,19 @@ impl Flags {
 ///
 /// 一つの命令は整数の部分の写しの上で実行し、成功したら書き戻す。x87 の状態は x87 の命令の
 /// ときだけ写す (毎命令の写しを小さく保つ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Cpu {
     /// 整数のレジスタ、EIP、フラグ、セグメントの基底。
+    #[save(1)]
     pub regs: Regs,
     /// x87 の状態。
+    #[save(2)]
     pub fpu: crate::fpu::Fpu,
     /// SSE の状態。
+    #[save(3)]
     pub sse: crate::sse::Sse,
     /// セグメントレジスタのセレクタ。
+    #[save(4)]
     pub selectors: crate::segment::Selectors,
 }
 
@@ -442,23 +463,35 @@ impl core::ops::DerefMut for Cpu {
 }
 
 /// CPU の整数の部分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Regs {
+    #[save(1)]
     eax: u32,
+    #[save(2)]
     ecx: u32,
+    #[save(3)]
     edx: u32,
+    #[save(4)]
     ebx: u32,
+    #[save(5)]
     esp: u32,
+    #[save(6)]
     ebp: u32,
+    #[save(7)]
     esi: u32,
+    #[save(8)]
     edi: u32,
     /// 次に実行する命令のアドレス。
+    #[save(9)]
     pub eip: u32,
     /// EFLAGS。
+    #[save(10)]
     pub flags: Flags,
     /// FS セグメントの基底 (スレッドごとの領域を指す)。
+    #[save(11)]
     pub fs_base: u32,
     /// GS セグメントの基底。
+    #[save(12)]
     pub gs_base: u32,
 }
 

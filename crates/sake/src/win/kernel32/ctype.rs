@@ -153,7 +153,8 @@ fn map(case: Case, unit: u16) -> u16 {
 /// - 後: 実機で測った LCMAP_LOWERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests charlower::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(in crate::win) fn lower(unit: u16) -> u16 {
+#[must_use]
+pub fn lower(unit: u16) -> u16 {
     map(Case::Lower, unit)
 }
 

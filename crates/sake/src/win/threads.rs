@@ -3,6 +3,7 @@
 use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
+use super::leaf::{Departing, Departure, Loans};
 use crate::win::word::Word;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 
@@ -210,18 +211,41 @@ impl Windows {
     }
 
     /// 知らせる関数 ([`Windows::notices`]) の `next` 番目を `reason` で呼ぶ。呼び終えたら `after`。
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
-    pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
-        let notices = self.notices(env, reason)?;
-        // msacm32 はゲストの DLL より先に初期化しているので、ゲストの DLL の後、実行ファイルの TLS の関数の前に片付ける。
-        let upcoming = usize::try_from(next).ok().and_then(|at| notices.get(at));
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, (TlsReason, u32, After)) -> Result<Reply, End>)]
+    pub(crate) fn notify(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, (reason, next, after): (TlsReason, u32, After)) -> Result<Reply, End> {
+        // 片付けのある葉の DLL はゲストの DLL より先に初期化しているので、ゲストの DLL の後、実行ファイルの TLS の関数の前に片付ける。
         if let (TlsReason::ProcessDetach, After::Exit(code)) = (reason, after)
-            && self.own.msacm32.keeps_drivers()
-            && upcoming.is_none_or(|(_, base, _)| *base == self.core.image_base)
+            && let Some(departing) = self.departing(loans)?
         {
-            let at = super::api::At { thread, eip: 0 };
-            return super::msacm32::own::leave(&mut super::ctx::Ctx::new(self, env, at), next, code);
+            let notices = self.notices(env, reason)?;
+            let upcoming = usize::try_from(next).ok().and_then(|at| notices.get(at));
+            if upcoming.is_none_or(|(_, base, _)| *base == self.core.image_base) {
+                return (departing.leave)(loans, (self, env), super::api::At { thread, eip: 0 }, Departure::new(next, code));
+            }
         }
+        self.notify_on(env, thread, (reason, next, after))
+    }
+
+    /// プロセスの終わりに片付けるものを持つ葉の DLL の、片付けの関数。
+    ///
+    /// # 契約
+    /// - 拒む: 組み立てる側が状態を持たない葉の DLL なら `End`
+    /// - 後: [`super::leaf::Departing::keeps`] が真の葉の DLL の関数。無ければ `None` @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 変える: loans
+    /// - 失敗: 変えうる loans — 状態を借りるだけで、中身は変えない
+    fn departing(&self, loans: &mut Loans<'_>) -> Result<Option<&'static Departing>, End> {
+        for departing in self.core.leaves.hooks().filter_map(|hooks| hooks.departing.as_ref()) {
+            if (departing.keeps)(loans, self.core.process)? {
+                return Ok(Some(departing));
+            }
+        }
+        Ok(None)
+    }
+
+    /// [`Windows::notify`] の、葉の DLL の片付けの後。
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, (TlsReason, u32, After)) -> Result<Reply, End>)]
+    pub(super) fn notify_on(&mut self, env: &mut Env<'_>, thread: ThreadId, (reason, next, after): (TlsReason, u32, After)) -> Result<Reply, End> {
+        let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
             let args = vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(reserved)];
             return Ok(Reply::Call(Callback { target, args, then: Then::Notify { reason, next: next.wrapping_add(1), after } }));
@@ -248,8 +272,8 @@ impl Windows {
 
     /// 知らせた関数 (`next` 番目の一つ前) が `result` を返した。プロセスの初めに DLL の初期化の関数が
     /// FALSE を返したら止め、そうでなければ次を知らせる。
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After, u32) -> Result<Reply, End>)]
-    pub(crate) fn notified(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, (TlsReason, u32, After), u32) -> Result<Reply, End>)]
+    pub(crate) fn notified(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, (reason, next, after): (TlsReason, u32, After), result: u32) -> Result<Reply, End> {
         if reason == TlsReason::ProcessAttach && result == 0 {
             let notices = self.notices(env, reason)?;
             let called = next.checked_sub(1).and_then(|at| usize::try_from(at).ok()).and_then(|at| notices.get(at));
@@ -257,7 +281,7 @@ impl Windows {
                 return Err(End::Unsupported(Unsupported::DllInit(name.to_owned())));
             }
         }
-        self.notify(env, thread, reason, next, after)
+        self.notify(loans, env, thread, (reason, next, after))
     }
 
     /// スレッドを `code` で終える。プロセスの最後のスレッドなら [`Windows::exit_process`]。FLS の後始末の関数を番号の順に呼び
@@ -272,17 +296,17 @@ impl Windows {
     /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
-    pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
+    pub(crate) fn end_thread(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.core.threads.len() <= 1 {
-            return self.exit_process(env, thread, code);
+            return self.exit_process(loans, env, thread, code);
         }
         let mut pending = self.own.kernel32.fls.thread_ends(thread);
         pending.extend(self.held_error_info(env, thread)?);
         if let Some(reply) = super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
             return Ok(reply);
         }
-        self.end_cleaned(env, thread, code)
+        self.end_cleaned(loans, env, thread, code)
     }
 
     /// 終わるスレッド `thread` が持つエラーの情報 (oleaut32 の SetErrorInfo) の Release。COM を初期化していないスレッドの情報は、Release せずに
@@ -315,23 +339,23 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 錠に入った後で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
-    pub(crate) fn end_cleaned(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
+    pub(crate) fn end_cleaned(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if let Some(reply) = self.loader_enter(env, thread, LoaderResume::EndThread(code))? {
             return Ok(reply);
         }
-        self.detach(env, thread, Ending::Thread(code))
+        self.detach(loans, env, thread, Ending::Thread(code))
     }
 
     /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、呼んだスレッドの FLS の後始末の関数を番号の順に
     /// 呼び、DLL の初期化の関数と TLS の関数を DLL_PROCESS_DETACH で呼び、`code` で終わる (guest/flsexit.golden)。
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
-    pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
+    pub(crate) fn exit_process(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
             return Ok(reply);
         }
         let pending = self.own.kernel32.fls.thread_ends(thread);
-        if pending.is_empty() && self.ends_quietly(env, TlsReason::ProcessDetach)? {
+        if pending.is_empty() && self.ends_quietly(loans, env, TlsReason::ProcessDetach)? {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
         }
@@ -341,7 +365,7 @@ impl Windows {
         }
         match super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Process(code))) {
             Some(reply) => Ok(reply),
-            None => self.detach(env, thread, Ending::Process(code)),
+            None => self.detach(loans, env, thread, Ending::Process(code)),
         }
     }
 
@@ -349,11 +373,11 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 知らせる関数を読めなければ `End`
-    /// - 後: 知らせる関数 ([`Windows::notices`]) も、プロセスの終わりに msacm32 が片付ける駆動部も無ければ真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-    fn ends_quietly(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<bool, End> {
-        let kept = reason == TlsReason::ProcessDetach && self.own.msacm32.keeps_drivers();
+    /// - 後: 知らせる関数 ([`Windows::notices`]) も、プロセスの終わりに葉の DLL が片付けるものも無ければ真 @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 変える: env, loans
+    /// - 失敗: 変えうる env, loans — 読むために借りる。ゲストの状態は変えない
+    fn ends_quietly(&self, loans: &mut Loans<'_>, env: &mut Env<'_>, reason: TlsReason) -> Result<bool, End> {
+        let kept = reason == TlsReason::ProcessDetach && self.departing(loans)?.is_some();
         Ok(!kept && self.notices(env, reason)?.is_empty())
     }
 
@@ -366,12 +390,12 @@ impl Windows {
     /// - 後: 知らせる関数が無ければスレッドかプロセスは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 知らせる関数の表を読んだ後で、終えられずに止まる
-    pub(crate) fn detach(&mut self, env: &mut Env<'_>, thread: ThreadId, ending: Ending) -> Result<Reply, End> {
+    pub(crate) fn detach(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, ending: Ending) -> Result<Reply, End> {
         let (reason, code) = match ending {
             Ending::Thread(code) => (TlsReason::ThreadDetach, code),
             Ending::Process(code) => (TlsReason::ProcessDetach, code),
         };
-        if self.ends_quietly(env, reason)? {
+        if self.ends_quietly(loans, env, reason)? {
             self.loader_leave(env, thread)?;
             match ending {
                 Ending::Thread(_) => env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?,
@@ -379,7 +403,7 @@ impl Windows {
             }
             return Ok(Reply::Ended);
         }
-        self.notify(env, thread, reason, 0, After::Exit(code))
+        self.notify(loans, env, thread, (reason, 0, After::Exit(code)))
     }
 
     /// スレッドの最後のエラーコードを書く。

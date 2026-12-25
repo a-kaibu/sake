@@ -25,7 +25,6 @@
 //! (`OUT_DIR/oem_upper_table.rs`) は guest/localeids.golden から、番号の表に無い書き方の表
 //! (`OUT_DIR/locale_alias_table.rs`) は guest/localeform.golden から作る (build/localeids.rs)。
 //!
-//! 音の圧縮の駆動部の表 (`OUT_DIR/acm_table.rs`) は guest/dxsound.golden から作る (build/acm.rs)。
 //! 寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) は
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //! 日本語のシェルのダイアログの書体の寸法の表 (`OUT_DIR/shell_font_table.rs`) は guest/shelldlg.ja-golden と guest/shelllink.golden から作る (build/shellfont.rs)。
@@ -60,8 +59,6 @@ mod localeids;
 mod localenames;
 #[path = "build/menu.rs"]
 mod menu;
-#[path = "build/acm.rs"]
-mod acm;
 #[path = "build/mixer.rs"]
 mod mixer;
 #[path = "build/oem.rs"]
@@ -200,7 +197,6 @@ fn main() -> Done {
     locale_tables(guest, out)?;
     emit(out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
     emit(out, &guest.join("mixer.golden"), "mixer_table.rs", mixer::generate)?;
-    emit(out, &guest.join("dxsound.golden"), "acm_table.rs", acm::generate)?;
     pair(guest, out, ["shelldlg.ja-golden", "shelllink.golden"], "shell_font_table.rs", shellfont::fonts)?;
     write(out, "joined_table.rs", &joined::generate()?)
 }

@@ -65,7 +65,7 @@ static KERNEL: &[Api16] = &[
     own!("LSTRCPY", &[Long, Long], lstrcpy),
     own!("LSTRLEN", &[Long], lstrlen),
     own!("INITTASK", &[], init_task),
-    own!("DOS3CALL", &[], |win, env, call| dos(win, env, call.thread)),
+    own!("DOS3CALL", &[], |win, _, call| dos(win, call.thread)),
     thunk("GETPRIVATEPROFILESTRING", &[Far, Far, Far, Far, Word, Far], "GetPrivateProfileStringA"),
 ];
 
@@ -170,16 +170,15 @@ fn lstrcpy(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply1
 /// 終了コードでプロセスを終える。
 ///
 /// # 契約
-/// - 拒む: 引数の数が違うか、読み書きできない番地か、kome の失敗なら `End`
-/// - 後: 終了コードでプロセスを終える @test(sake::win16 a_task_starts_with_its_registers)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 途中で止まる
+/// - 拒む: 引数の数が違えば `End`
+/// - 後: 終了コードで終える答え @test(sake::win16 a_task_starts_with_its_registers)
+/// - 変える: なし
 ///
 /// 篩型で絞らない: 引数はプログラムが積んだまま (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
-fn fatal_exit(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
+fn fatal_exit(_: &mut Windows, _: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let code = call.only()?;
-    Ok(Reply16::Other(win.end_thread(env, call.thread, code)?))
+    Ok(Reply16::End(code))
 }
 
 /// 動かせる塊 (`LMEM_MOVEABLE`・`GMEM_MOVEABLE`)
@@ -475,18 +474,15 @@ fn lstrlen(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply1
 /// # 契約
 /// - 拒む: 扱わない機能と kome の失敗なら `End`
 /// - 後: AH = 25h と 35h は割り込みの番地の表、30h は版 5.0、4Ch は終了 @test(sake::win16 a_task_starts_with_its_registers) @test(sake::win16 what_is_not_listed_is_named)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 途中で止まる
+/// - 変える: win
+/// - 失敗: 変えうる win — 途中で止まる
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId) -> Result<Reply16, End>)]
-pub(super) fn dos(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply16, End> {
+#[flux_rs::spec(fn(&mut Windows, ThreadId) -> Result<Reply16, End>)]
+pub(super) fn dos(win: &mut Windows, thread: ThreadId) -> Result<Reply16, End> {
     let ax = win.task(thread)?.cpu.cpu.reg(Reg::Eax) & 0xFFFF;
     match ax >> 8 {
-        0x4C => {
-            let reply = win.end_thread(env, thread, ax & 0xFF)?;
-            Ok(Reply16::Other(reply))
-        }
+        0x4C => Ok(Reply16::End(ax & 0xFF)),
         // 割り込みの番地を取る。番地は ES:BX。
         0x35 => {
             let [vector, ..] = ax.to_le_bytes();

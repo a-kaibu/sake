@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 
 use crate::end::End;
+use crate::win::leaf::Loans;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::guest::Va;
 use crate::win::args::{WideHigh, WideLow};
@@ -340,7 +341,7 @@ fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Repl
 /// - 後: 残りがあれば次を呼ぶ答え。無ければ `done` の答え (値を返す・スレッドの知らせと終わり・プロセスの知らせと終わり) @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 終える途中で止まる
-pub(in crate::win) fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
+pub(in crate::win) fn returned(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
     if let Some(reply) = cleanups(pending, done) {
         return Ok(reply);
     }
@@ -350,8 +351,8 @@ pub(in crate::win) fn returned(win: &mut Windows, env: &mut Env<'_>, thread: Thr
             let at = crate::win::api::At { thread, eip: 0 };
             super::fiber::release(&mut Ctx::new(win, env, at), record)
         }
-        FlsDone::End(Ending::Thread(code)) => win.end_cleaned(env, thread, code),
-        FlsDone::End(ending @ Ending::Process(_)) => win.detach(env, thread, ending),
+        FlsDone::End(Ending::Thread(code)) => win.end_cleaned(loans, env, thread, code),
+        FlsDone::End(ending @ Ending::Process(_)) => win.detach(loans, env, thread, ending),
     }
 }
 

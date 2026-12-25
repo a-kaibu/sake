@@ -19,15 +19,10 @@ pub use super::advapi32::cases::Advapi32Case;
 pub use super::ole32::cases::Ole32Case;
 pub use super::oleaut32::cases::Oleaut32Case;
 pub use super::crt::cases::CrtCase;
-pub use super::version::cases::VersionCase;
 pub use super::shell32::cases::Shell32Case;
 pub use super::ws2_32::cases::Ws2_32Case;
-pub use super::imm32::cases::Imm32Case;
-pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::comctl32::cases::Comctl32Case;
-pub use super::msacm32::cases::Msacm32Case;
 pub use super::opengl32::cases::Opengl32Case;
-pub use super::quartz::cases::QuartzCase;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。

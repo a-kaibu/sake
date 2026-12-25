@@ -126,7 +126,7 @@ pub(super) const fn control(message: u32, command: u32, lparam: u32) -> Option<S
 /// - 後: スレッドにウィンドウがあれば、いつも同じハンドル。無ければ `None` @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — ハンドルが尽きたときは何も書かない
-pub(in crate::win) fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>, End> {
+pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>, End> {
     if let Some(own) = user.ime_windows.of.get(&thread) {
         return Ok(Some(own.default));
     }
@@ -233,7 +233,7 @@ pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
 ///
 /// 篩型で絞らない: ハンドルと答えはどの値でも (表を引いて返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
-pub(in crate::win) fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
+pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
     let error = absent(ctx.dll(), hwnd)?;
     ctx.fail(error, value)
 }
