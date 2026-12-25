@@ -7633,6 +7633,11 @@ about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): �
 golden = true
 
 [[guest]]
+name = "npasync"
+about = "名前付きのパイプの非同期 (FILE_FLAG_OVERLAPPED) の端の要求と取り消し、端の合図のゲスト (`guest/npasync.c`)。"
+golden = true
+
+[[guest]]
 name = "npcall"
 about = "名前付きのパイプの一まとめの往復 (CallNamedPipe) のゲスト (`guest/npcall.c`)。"
 golden = true
