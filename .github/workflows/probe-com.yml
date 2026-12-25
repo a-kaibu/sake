@@ -1,0 +1,64 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: crtcoll
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > crtcoll.exe
+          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
+          B64
+          set +e
+          timeout 60 ./crtcoll.exe < /dev/null > crtcoll.txt
+          echo "exit=$?"
+          sha256sum crtcoll.txt
+          echo BEGIN-crtcoll
+          gzip -9c crtcoll.txt | base64 -w 4000
+          echo END-crtcoll
