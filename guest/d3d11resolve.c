@@ -334,6 +334,25 @@ static void shares(void) {
     drop(from);
 }
 
+/* 数でない値と大きい値の、標本が一つの面どうし。 */
+static void singles(void) {
+    static DWORD words[16] = {0x7C017BFF, 0x8000FE01, 0x7BFF7BFF, 0x7C007C01, 0x00017D00, 0xFC000001, 0x7BFFFBFF, 0x80018000, 0x7FC02000, 0xFFC04000, 0x7F800001, 0x7F7FFFFF, 0x80000000, 0x00000001, 0xFF7FFFFF, 0x7F7FFFFF};
+    static const DWORD FORMATS[] = {10, 2};
+    DWORD i;
+    for (i = 0; i < 2; i++) {
+        const DWORD desc[] = {2, 1, 1, 1, FORMATS[i], 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+        const INITIAL data = {words, 32, 32};
+        void *from = NULL, *one = plane(2, 1, 1, FORMATS[i], 1, USAGE_DEFAULT, BIND_SRV, 0, TRUE);
+        SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, desc, &data, &from);
+        CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, one, 0, from, 0, FORMATS[i]);
+        put_value("single", FORMATS[i]);
+        show(one, 2, 1, 1, FORMATS[i], FORMATS[i] == 2 ? 8 : 4);
+        done();
+        drop(one);
+        drop(from);
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_device();
@@ -345,5 +364,6 @@ void entry(void) {
     loops();
     sweeps();
     shares();
+    singles();
     ExitProcess(42);
 }
