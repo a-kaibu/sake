@@ -53,23 +53,24 @@ const NUMBER_TEXT: u16 = 94;
 fn number(text: &[u8], signed: bool) -> (u32, bool) {
     const FAILED: (u32, bool) = (0, false);
     let mut rest = text;
-    while let [b' ', tail @ ..] = rest {
+    // 切れ端の並びの型は Flux が受けないので、先頭を split_first で分ける。
+    while let Some((b' ', tail)) = rest.split_first() {
         rest = tail;
     }
     let mut negative = false;
-    while signed && let [b'-', tail @ ..] = rest {
+    while signed && let Some((b'-', tail)) = rest.split_first() {
         negative = !negative;
         rest = tail;
     }
     let mut value = 0_u32;
     let mut digits = false;
-    while let [digit @ b'0'..=b'9', tail @ ..] = rest {
+    while let Some((digit @ b'0'..=b'9', tail)) = rest.split_first() {
         let Some(next) = value.checked_mul(10).and_then(|tens| tens.checked_add(u32::from(digit.saturating_sub(b'0')))) else { return FAILED };
         value = next;
         digits = true;
         rest = tail;
     }
-    let whole = digits && matches!(rest, [] | [0, ..]);
+    let whole = digits && matches!(rest.first(), None | Some(0));
     if signed && value > i32::MAX.unsigned_abs() {
         return if negative && value == i32::MIN.unsigned_abs() { (value, false) } else { FAILED };
     }
