@@ -34,18 +34,10 @@ static HRESULT WINAPI object_query(Object *self, const GUID *iid, void **got) {
     return (HRESULT)0x80004002u;
 }
 static DWORD WINAPI object_add_ref(Object *self) {
-    self->references++;
-    said(self, "add ref ");
-    add_hex(self->references, 8);
-    flush();
-    return self->references;
+    return ++self->references;
 }
 static DWORD WINAPI object_release(Object *self) {
-    self->references--;
-    said(self, "release ");
-    add_hex(self->references, 8);
-    flush();
-    return self->references;
+    return --self->references;
 }
 static HRESULT WINAPI object_draw(Object *self, void *context, void *renderer_, DWORD x, DWORD y, BOOL sideways, BOOL right_to_left, void *effect) {
     said(self, "draw");
@@ -89,6 +81,12 @@ static Object object_of(DWORD number, DWORD width, DWORD height, DWORD baseline)
     Object object = {OBJECT, number, width, height, baseline, 0, 0, 0, 0, 1};
     return object;
 }
+/* 持たれている参照の数を書く。呼び出しの順は約束ではないので、API の呼び出しの後の数だけを比べる。 */
+static void counted(const Object *object) {
+    add_field("  object ", object->number);
+    add_field(" references ", object->references);
+    flush();
+}
 /* 寸法と行と字のまとまりを書き、描く。 */
 static void shown(const char *name, void *layout) {
     metrics_and_lines(name, layout);
@@ -116,7 +114,9 @@ static void placed(void) {
         Object object = object_of(1, 0x42200000u, 0x41800000u, 0x41400000u);
         void *layout = words(0x447a0000u);
         set_object(layout, &object, RANGES[i][0], RANGES[i][1]);
+        counted(&object);
         shown("range", layout);
+        counted(&object);
         release(layout);
         add_field("references ", object.references);
         flush();
@@ -125,7 +125,9 @@ static void placed(void) {
         Object object = object_of(2, SIZES[i][0], SIZES[i][1], SIZES[i][2]);
         void *layout = words(0x447a0000u);
         set_object(layout, &object, 3, 2);
+        counted(&object);
         shown("size", layout);
+        counted(&object);
         release(layout);
     }
 }
@@ -142,9 +144,11 @@ static void wrapped(void) {
             object.after = CONDITIONS[i][1];
             layout = words(WIDTHS[k]);
             set_object(layout, &object, 3, 2);
+            counted(&object);
             add_field("conditions ", i);
             flush();
             shown("wrap", layout);
+            counted(&object);
             release(layout);
         }
     }
@@ -157,7 +161,9 @@ static void failed(void) {
         void *layout = words(0x447a0000u);
         object.failing = i;
         set_object(layout, &object, 1, 2);
+        counted(&object);
         shown("failing", layout);
+        counted(&object);
         release(layout);
     }
 }
@@ -166,11 +172,23 @@ static void shared(void) {
     Object first = object_of(5, 0x42200000u, 0x41800000u, 0x41400000u), second = object_of(6, 0x41200000u, 0x42000000u, 0x41c00000u);
     void *layout = words(0x447a0000u);
     set_object(layout, &first, 0, 1);
+    counted(&first);
+    counted(&second);
     set_object(layout, &first, 4, 2);
+    counted(&first);
+    counted(&second);
     set_object(layout, &second, 8, 1);
+    counted(&first);
+    counted(&second);
     shown("shared", layout);
+    counted(&first);
+    counted(&second);
     set_object(layout, NULL, 4, 2);
+    counted(&first);
+    counted(&second);
     shown("removed", layout);
+    counted(&first);
+    counted(&second);
     release(layout);
     add_field("references ", first.references);
     add_field("/", second.references);
@@ -191,7 +209,9 @@ static void trimmed(void) {
                 trimming[1] = trimming[2] = 0;
                 SLOT(layout, 5, WRAPFN)(layout, 1);
                 result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, signed_ ? &sign : NULL));
+                counted(&sign);
                 shown("trimmed", layout);
+                counted(&sign);
                 release(layout);
                 add_field("references ", sign.references);
                 flush();
@@ -213,10 +233,12 @@ static void between(void) {
             object.after = CONDITIONS[i][1];
             layout = words(0x447a0000u);
             set_object(layout, &object, PLACES[k], 1);
+            counted(&object);
             add_field("conditions ", i);
             add_field(" at ", PLACES[k]);
             flush();
             shown("between", layout);
+            counted(&object);
             release(layout);
         }
     }
@@ -229,18 +251,51 @@ static void styled_over(void) {
     Object first = object_of(9, 0x41a00000u, 0x41800000u, 0x41400000u), second = object_of(10, 0x41a00000u, 0x41800000u, 0x41400000u), effect = object_of(11, 0, 0, 0);
     void *layout = words(0x447a0000u);
     set_object(layout, &first, 3, 1);
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     set_object(layout, &first, 4, 1);
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     shown("adjacent same", layout);
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     set_object(layout, &second, 4, 1);
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     shown("adjacent other", layout);
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     release(layout);
     layout = words(0x447a0000u);
     set_object(layout, &first, 3, 2);
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     result("under", SLOT(layout, 36, FLAGFN)(layout, 1, 0, 11));
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     result("strike", SLOT(layout, 37, FLAGFN)(layout, 1, 0, 11));
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     result("effect", SLOT(layout, 38, INLINEFN)(layout, &effect, 3, 2));
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     result("gap", SLOT(layout, 69, SPACEDFN)(layout, 0x40000000u, 0x40400000u, 0, 3, 2));
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     shown("lined", layout);
+    counted(&first);
+    counted(&second);
+    counted(&effect);
     release(layout);
     add_field("references ", first.references);
     add_field("/", second.references);
@@ -263,7 +318,9 @@ static void trimmed_more(void) {
                 trimming[2] = DELIMITERS[i][1];
                 SLOT(layout, 5, WRAPFN)(layout, 1);
                 result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, signed_ ? &sign : NULL));
+                counted(&sign);
                 shown("delimited", layout);
+                counted(&sign);
                 release(layout);
             }
         }
@@ -280,6 +337,7 @@ static void trimmed_more(void) {
             add_field("tall ", i);
             flush();
             shown("tall", layout);
+            counted(&sign);
             release(layout);
         }
     }
@@ -290,7 +348,9 @@ static void trimmed_more(void) {
         sign.failing = i;
         SLOT(layout, 5, WRAPFN)(layout, 1);
         result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, &sign));
+        counted(&sign);
         shown("failing sign", layout);
+        counted(&sign);
         release(layout);
     }
 }
@@ -303,26 +363,43 @@ static void changed(void) {
     void *layout = words(0x447a0000u);
     DWORD trimming[3] = {1, 0, 0};
     set_object(layout, &object, 3, 2);
+    counted(&object);
     metrics_and_lines("changed first", layout);
+    counted(&object);
     metrics_and_lines("changed again", layout);
+    counted(&object);
     result("width", SLOT(layout, 28, WIDTHFN)(layout, 0x42c80000u));
+    counted(&object);
     metrics_and_lines("changed width", layout);
+    counted(&object);
     result("height", SLOT(layout, 29, WIDTHFN)(layout, 0x42c80000u));
+    counted(&object);
     metrics_and_lines("changed height", layout);
+    counted(&object);
     result("wrapping", SLOT(layout, 5, WRAPFN)(layout, 1));
+    counted(&object);
     metrics_and_lines("changed wrapping", layout);
+    counted(&object);
     result("under", SLOT(layout, 36, FLAGFN)(layout, 1, 0, 1));
+    counted(&object);
     metrics_and_lines("changed under", layout);
+    counted(&object);
     result("size", SLOT(layout, 35, RANGEDFN)(layout, 0x41a00000u, 0, 1));
+    counted(&object);
     metrics_and_lines("changed size", layout);
+    counted(&object);
     result("trimming", SLOT(layout, 9, TRIMFN)(layout, trimming, NULL));
+    counted(&object);
     metrics_and_lines("changed trimming", layout);
+    counted(&object);
     release(layout);
     add_field("references ", object.references);
     flush();
     layout = words(0x447a0000u);
     set_object(layout, &object, 3, 2);
+    counted(&object);
     draw("drawn first", layout, 0, 0);
+    counted(&object);
     release(layout);
 }
 /* 形式に据えた印と、そこから作るレイアウト。 */
@@ -331,28 +408,35 @@ static void from_format(void) {
     void *format = gothic(0x41800000u), *layout = NULL, *got = NULL;
     DWORD trimming[3] = {1, 0, 0}, read[3] = {0, 0, 0};
     result("trimming", SLOT(format, 9, TRIMFN)(format, trimming, &sign));
+    counted(&sign);
     result("get", SLOT(format, 17, TRIMGETFN)(format, read, &got));
+    counted(&sign);
     add_field("same ", got == &sign);
     flush();
     if (got) {
         release(got);
     }
     result("again", SLOT(format, 9, TRIMFN)(format, trimming, &sign));
+    counted(&sign);
     SLOT(factory, 18, LAYOUTFN)(factory, SPACE_WORDS, COUNT(SPACE_WORDS), format, 0x42800000u, 0x43480000u, &layout);
     add_field("references ", sign.references);
     flush();
     release(format);
     SLOT(layout, 5, WRAPFN)(layout, 1);
     shown("from format", layout);
+    counted(&sign);
     got = NULL;
     result("get", SLOT(layout, 17, TRIMGETFN)(layout, read, &got));
+    counted(&sign);
     add_field("same ", got == &sign);
     flush();
     if (got) {
         release(got);
     }
     result("remove", SLOT(layout, 9, TRIMFN)(layout, trimming, NULL));
+    counted(&sign);
     shown("unsigned", layout);
+    counted(&sign);
     release(layout);
     add_field("references ", sign.references);
     flush();
