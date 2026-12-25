@@ -7195,6 +7195,24 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
+name = "xaudiofilter"
+about = "XAudio2 の声と送りのフィルタの場面を順に鳴らすゲスト (`guest/xaudiofilter.c`、場面は guest/xaudiofmix.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiofiltail"
+about = "xaudiofilter の続きの場面を順に鳴らすゲスト (`guest/xaudiofiltail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiofmix"
+about = "XAudio2 が guest/xaudiofmix.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiofmix.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
