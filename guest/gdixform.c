@@ -176,7 +176,14 @@ void entry(void) {
     SetGraphicsMode(dc, 2);
     {
         static const DWORD unit[6] = {0x3f800000, 0, 0, 0x3f800000, 0, 0};
-        ERRS("mode.matrix", ModifyWorldTransform(dc, unit, 4));
+        static const DWORD twice[6] = {0x40000000, 0, 0, 0x40000000, 0, 0};
+        DWORD got[6];
+        ERRS("mode.set", ModifyWorldTransform(dc, twice, 4));
+        GetWorldTransform(dc, got);
+        line2("mode.set.now", got[0], got[4]);
+        ERRS("mode.five", ModifyWorldTransform(dc, unit, 5));
+        ERRS("mode.zero", ModifyWorldTransform(dc, unit, 0));
+        ModifyWorldTransform(dc, unit, 1);
     }
     SetGraphicsMode(dc, 1);
 

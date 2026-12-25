@@ -348,23 +348,27 @@ fn get_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at): (Hdc, Va)) -> Resul
     Ok(Reply::Return(TRUE))
 }
 
-/// MWT_IDENTITY は行列を読まない。
+/// MWT_IDENTITY は行列を読まない。4 (MWT_SET) は SetWorldTransform と同じに置く (guest/gdixform.golden)。
 fn modify_world_transform(ctx: &mut Ctx<'_, '_, Gdi>, (dc, at, mode): (Hdc, Va, Number)) -> Result<Reply, End> {
     const API: &str = "ModifyWorldTransform";
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     let how = match mode.0 {
-        1 => Modify::Reset,
-        2 => Modify::Before,
-        3 => Modify::After,
+        1 => Some(Modify::Reset),
+        2 => Some(Modify::Before),
+        3 => Some(Modify::After),
+        4 => None,
         _ => return Ok(Reply::Return(FALSE)),
     };
-    if how != Modify::Reset && at.get() == 0 {
+    if how != Some(Modify::Reset) && at.get() == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let matrix = if how == Modify::Reset { sake_raster::gdi::map::IDENTITY } else { read_matrix(ctx, API, at)? };
-    let set = changed(ctx, API, dc, NullDc::Handle, |map| map.modify_world(matrix, how))?;
+    let matrix = if how == Some(Modify::Reset) { sake_raster::gdi::map::IDENTITY } else { read_matrix(ctx, API, at)? };
+    let set = changed(ctx, API, dc, NullDc::Handle, |map| match how {
+        Some(how) => map.modify_world(matrix, how),
+        None => map.set_world(matrix),
+    })?;
     Ok(Reply::Return(if set == Some(true) { TRUE } else { FALSE }))
 }
 
