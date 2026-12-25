@@ -115,6 +115,11 @@ fn other_license_files(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// `members` の項 `member` が crate の場所 `dir` を指すか。`crates/*` はその下の全て。
+fn is_member(member: &str, dir: &str) -> bool {
+    member == dir || member.strip_suffix("/*").is_some_and(|parent| dir.rsplit_once('/').is_some_and(|(up, _)| up == parent))
+}
+
 /// 全ての Cargo.toml の `license` が SPDX の識別子か、members が根から継ぐか。
 fn manifests(repo: &Repo, report: &mut Report) {
     let Some(root) = doc::load::<Manifest>(repo, ROOT_MANIFEST, report) else { return };
@@ -139,7 +144,7 @@ fn manifests(repo: &Repo, report: &mut Report) {
             Some(license) => match license.get_ref() {
                 License::Named(name) if name == SPDX => {}
                 License::Named(_) => report.add(path, manifest.line(license), format!("license が `{SPDX}` でない")),
-                License::Inherited { workspace: true } if members.iter().any(|member| member == dir) => {}
+                License::Inherited { workspace: true } if members.iter().any(|member| is_member(member, dir)) => {}
                 License::Inherited { workspace: true } => {
                     report.add(path, manifest.line(license), format!("ワークスペースの members でないクレートは license を継げない: license = \"{SPDX}\" と書く"));
                 }
@@ -171,11 +176,11 @@ mod tests {
     #[test]
     fn a_changed_text_another_license_and_a_wrong_manifest_are_found() {
         let real = include_str!("../../../LICENSE");
-        let root = "[workspace]\nmembers = [\"a\"]\n[workspace.package]\nlicense = \"PolyForm-Noncommercial-1.0.0\"\n";
+        let root = "[workspace]\nmembers = [\"a\", \"e/*\"]\n[workspace.package]\nlicense = \"PolyForm-Noncommercial-1.0.0\"\n";
         let inherits = "[package]\nlicense.workspace = true\n";
         let readme = "[PolyForm Noncommercial License 1.0.0](LICENSE)";
         let with = |text: &str, more: &[(&str, &str)]| found("license", &[&[("LICENSE", text), ("Cargo.toml", root), ("a/Cargo.toml", inherits), ("README.md", readme)], more].concat());
-        assert_eq!(with(real, &[]), [""; 0]);
+        assert_eq!(with(real, &[("e/f/Cargo.toml", inherits)]), [""; 0]);
         assert_eq!(with(&real.replacen("software", "Software", 1), &[]), ["LICENSE:3"]);
         assert_eq!(with(real, &[("LICENSE-MIT", ""), ("README.md", "")]), ["LICENSE-MIT:1", "README.md:1"]);
         assert_eq!(with(real, &[("b/Cargo.toml", inherits), ("c/Cargo.toml", "[package]\nlicense = \"MIT\"\n"), ("d/Cargo.toml", "[package]\n")]), ["b/Cargo.toml:2", "c/Cargo.toml:2", "d/Cargo.toml:1"]);

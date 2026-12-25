@@ -17,37 +17,16 @@ use sake::win::state;
 
 use super::cases::DxgiCase;
 use super::needs::{self, Named};
-use super::object::{Face, Id, Kind, face, put, put_words};
+use super::object::{Kind, face, put, put_words, refused};
+use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::lives::Id;
 use super::{Dxgi, E_INVALIDARG, INVALID_CALL};
 use crate::d3d11::Kind as Child;
 use crate::d3d11::create::{code, settle};
-use sake_d3d11_core::describe::plane;
-use super::swap::spec::{USE_SHADER, USE_SHARED, USE_TARGET, USE_UNORDERED, usage_bind};
+use sake_d3d11_core::describe::{plane, surface_bind};
 
-/// DXGI_USAGE_BACK_BUFFER。
-const USE_BACK_BUFFER: u32 = 0x40;
-/// DXGI_USAGE_READ_ONLY。
-const USE_READ_ONLY: u32 = 0x100;
-/// DXGI_USAGE_DISCARD_ON_PRESENT。
-const USE_DISCARD: u32 = 0x200;
 /// DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY。
 const SHARED_MEMORY: u32 = 2;
-
-/// DXGI_USAGE の語から決まる結び先の旗。
-///
-/// # 契約
-/// - 拒む: BACK_BUFFER と DISCARD_ON_PRESENT は E_INVALIDARG、測っていない旗は `None`
-/// - 後: シェーダの入力・描く先・順番の無いアクセスの結び先の和 @test(sake::guests dxgiwork::the_default_host_matches_windows)
-const fn surface_bind(usage: u32) -> Option<Result<u32, u32>> {
-    let known = USE_SHADER | USE_TARGET | USE_BACK_BUFFER | USE_SHARED | USE_READ_ONLY | USE_DISCARD | USE_UNORDERED;
-    if usage & !known != 0 {
-        return None;
-    }
-    if usage & (USE_BACK_BUFFER | USE_DISCARD) != 0 {
-        return Some(Err(E_INVALIDARG));
-    }
-    Some(Ok(usage_bind(usage)))
-}
 
 /// IDXGIDevice::CreateSurface。
 ///
@@ -73,7 +52,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, count, us
     let [width, height, format, samples, quality]: [u32; 5] = abi::read_value(ctx.process(), ctx.env(), desc).or_unsupported(API, DxgiCase::BadPointer)?;
     let bind = match surface_bind(usage.0).ok_or(unsupported(API, DxgiCase::SurfaceUsage))? {
         Ok(bind) => bind,
-        Err(code) => return Ok(Reply::Return(code)),
+        Err(refused) => return Ok(Reply::Return(code(API, refused)?)),
     };
     let words = [width, height, 1, 1, format, samples, quality, 0, bind, 0, 0];
     if let Err(refused) = plane(words) {
@@ -111,27 +90,6 @@ fn resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: Va, count: u3
         ids.push(id);
     }
     Ok(ids)
-}
-
-impl Dxgi {
-    /// `ids` が全て `offered` と同じ状態なら逆にする。違うものがあれば何も変えずに偽。
-    ///
-    /// # 契約
-    /// - 拒む: 無いオブジェクトなら `End`
-    /// - 後: 真なら全てが `!offered` @test(sake::guests dxginotify::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 無いオブジェクトで途中で止まる
-    fn flip_offered(&mut self, ids: &[Id], offered: bool) -> Result<bool, End> {
-        for id in ids {
-            if self.object(*id)?.offered != offered {
-                return Ok(false);
-            }
-        }
-        for id in ids {
-            self.object_mut(*id)?.offered = !offered;
-        }
-        Ok(true)
-    }
 }
 
 /// IDXGIDevice::QueryResourceResidency。
@@ -172,7 +130,7 @@ pub(super) fn offer_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, p
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let ids = resources(ctx, API, list, count.0)?;
-    let done = ctx.dll_mut().flip_offered(&ids, false)?;
+    let done = ctx.dll_mut().objects.offer(&ids, true).map_err(refused)?;
     Ok(Reply::Return(if done { S_OK } else { E_INVALIDARG }))
 }
 
@@ -196,7 +154,7 @@ pub(super) fn reclaim_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list,
         return Err(unsupported(API, DxgiCase::ReclaimNothing));
     }
     let ids = resources(ctx, API, list, count.0)?;
-    if !ctx.dll_mut().flip_offered(&ids, true)? {
+    if !ctx.dll_mut().objects.offer(&ids, false).map_err(refused)? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if discarded.get() != 0 {
@@ -227,21 +185,4 @@ pub(super) fn enqueue_set_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this, event): (Com
     };
     needs::raise(ctx, object)?;
     Ok(Reply::Return(S_OK))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::surface_bind;
-    use proptest::prelude::*;
-
-    proptest! {
-        /// 受ける使い道の結び先は、旗ごとの結び先の和。
-        #[test]
-        fn surface_binds_add_up(first in 0u32..0x800, second in 0u32..0x800) {
-            let (both, one, other) = (surface_bind(first | second), surface_bind(first), surface_bind(second));
-            if let (Some(Ok(one)), Some(Ok(other))) = (one, other) {
-                prop_assert_eq!(both, Some(Ok(one | other)));
-            }
-        }
-    }
 }

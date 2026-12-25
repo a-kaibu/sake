@@ -9,7 +9,8 @@ mod proofs;
 use sake_save::Save;
 use super::Windowscodecs;
 use super::objects::{Halt, read, write};
-use super::rules::Refusal;
+use super::hresult::code;
+use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::{Va, len32};
 use sake::win::api::{Api, api};
@@ -302,7 +303,7 @@ fn method(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, this: u32) -> Resul
 /// # 契約
 /// - 後: E_INVALIDARG @test(sake::guests wicproxy::the_default_host_matches_windows)
 const fn refused() -> Reply {
-    Reply::Return(Refusal::InvalidArgument.code())
+    Reply::Return(code(Refusal::InvalidArgument))
 }
 
 /// `needed` の位の番目の引数が、どれも 0 でないか。

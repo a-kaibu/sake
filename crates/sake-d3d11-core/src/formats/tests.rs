@@ -1,6 +1,6 @@
 //! 使い道の表と標本の数の性質。
 
-use super::{NoLevels, Samples, entry, quality, samples, support};
+use super::{NoLevels, Samples, entry, flagged_quality, quality, samples, support};
 
 /// 塗る先に多くの標本を持てる旗 (D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET)。
 const MANY_TARGET: u32 = 0x20_0000;
@@ -33,6 +33,24 @@ fn counts_are_answered_from_one_to_thirty_two() {
         for (samples, most) in [(Samples::One, 1), (Samples::All, 16)] {
             let answer = if refused { Err(NoLevels::Count) } else { Ok(u32::from(count.is_power_of_two() && count <= most)) };
             assert_eq!(quality(samples, count), answer, "{count}");
+        }
+    }
+}
+
+/// 版 1 の問いは、旗が 0 なら版 0 と同じで、旗があれば段を減らすだけ (断る訳は同じ)。測っていない旗は答えない。
+#[test]
+fn flags_only_take_levels_away() {
+    for format in 0..0x86 {
+        for count in 0..40 {
+            let plain = quality(samples(format), count);
+            assert_eq!(flagged_quality(format, count, 0), Some(plain), "{format} {count}");
+            for flags in 1..4 {
+                let kept = flagged_quality(format, count, flags).expect("測った旗");
+                assert_eq!(kept.err(), plain.err(), "{format} {count} {flags}");
+                assert!(kept.unwrap_or(0) <= plain.unwrap_or(0), "{format} {count} {flags}");
+                assert!(matches!(count, 1 | 4) || kept.unwrap_or(0) == 0, "{format} {count} {flags}");
+            }
+            assert_eq!(flagged_quality(format, count, 4), None);
         }
     }
 }

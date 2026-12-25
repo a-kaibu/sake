@@ -1,0 +1,173 @@
+//! 引数の受け方の性質。Windows 実機との照合は guest/wicbitmap.c と guest/wicedge.c。
+
+use sake_image::{Size, Turn};
+
+use super::buffer::{aligned, cached, long_enough, scaled, span, wide_enough};
+use super::holds::Kind;
+use super::lock::{Access, Locks};
+use super::rect::{clipped, cut, extent, inside, turned};
+use super::refusal::Refusal;
+
+/// 任意の大きさ。
+fn any_size() -> Size {
+    Size { width: kani::any(), height: kani::any() }
+}
+
+/// 任意の据え付け。
+fn any_locks() -> Locks {
+    match kani::any::<u8>() % 3 {
+        0 => Locks::Free,
+        1 => Locks::Exclusive,
+        _ => Locks::Shared(kani::any()),
+    }
+}
+
+/// 全ての矩形と絵で: 受けるのは絵に収まる空でない矩形だけで、二つの規則の違いは負の値の答えだけ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn wic_rectangles_are_checked() {
+    let words: [i32; 4] = kani::any();
+    let size = any_size();
+    let [x, y, w, h] = words.map(i64::from);
+    let negative = x < 0 || y < 0 || w < 0 || h < 0;
+    let fits = !negative && w > 0 && h > 0 && x + w <= i64::from(size.width) && y + h <= i64::from(size.height);
+    let answer = inside(words, size);
+    assert_eq!(answer.is_ok(), fits);
+    assert_eq!(answer == Err(Refusal::ValueOverflow), negative);
+    if let Ok(rect) = answer {
+        assert!(i64::from(rect.x) == x && i64::from(rect.y) == y && i64::from(rect.size.width) == w && i64::from(rect.size.height) == h);
+    }
+    assert_eq!(clipped(words, size), answer.map_err(|_| Refusal::InvalidArgument));
+    match extent(words) {
+        Ok(size) => assert!(i64::from(size.width) == w && i64::from(size.height) == h),
+        Err(refused) => assert!(refused == Refusal::InvalidArgument && (w < 0 || h < 0)),
+    }
+}
+
+/// 16 行までの全ての幅で: 受けた置き場には全ての行が入り、行は重ならない。切り上げた行の幅は一番小さい 4 の倍数。
+#[kani::proof]
+#[kani::unwind(5)]
+fn wic_buffers_hold_the_rows() {
+    let (row, stride, height, size): (u32, u32, u32, u32) = kani::any();
+    let row = u64::from(row);
+    let y: u32 = kani::any();
+    kani::assume(y < height && height <= 16);
+    if wide_enough(row, stride).is_ok() && long_enough(row, stride, height, size).is_ok() {
+        let start = u64::from(stride) * u64::from(y);
+        assert!(start + row <= u64::from(size));
+        assert!(row <= u64::from(stride));
+        assert!(start + row <= span(row, stride, height));
+    }
+    assert_eq!(span(row, stride, 0), 0);
+    match aligned(row) {
+        Ok(wide) => assert!(wide % 4 == 0 && u64::from(wide) >= row && u64::from(wide) - row < 4),
+        Err(refused) => assert!(refused == Refusal::ValueOverflow && row > 0xFFFF_FFFC),
+    }
+}
+
+/// 全ての語で: 受けるのは下の 28 ビットが 1 か 2 のときだけ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn wic_cache_options() {
+    let option: u32 = kani::any();
+    let low = option << 4 >> 4;
+    let expected = match low {
+        1 => Ok(false),
+        2 => Ok(true),
+        0 => Err(Refusal::InvalidArgument),
+        _ => Err(Refusal::OutOfMemory),
+    };
+    assert_eq!(cached(option), expected);
+}
+
+/// 全ての範囲で: 受けた範囲は空でなく源に収まり、源の中の範囲はそのまま。
+#[kani::proof]
+#[kani::unwind(5)]
+fn wic_ranges_are_cut() {
+    let (start, count, length): (u32, u32, u32) = kani::any();
+    let (first, wide) = (i64::from(start.cast_signed()), i64::from(count.cast_signed()));
+    let end = first + wide;
+    match cut(start, count, length) {
+        Ok((at, kept)) => {
+            assert!(i64::from(at) == first.max(0) && kept > 0 && i64::from(kept) <= wide);
+            assert_eq!(i64::from(at) + i64::from(kept), end.min(i64::from(length)));
+        }
+        Err(refused) => {
+            assert!(wide <= 0 || end <= 0 || first.max(0) >= i64::from(length) || end > 0x7FFF_FFFF);
+            assert!(refused == Refusal::InvalidArgument || refused == Refusal::ValueOverflow);
+        }
+    }
+}
+
+/// 全ての状態と旗で: 書く据え付けは他の据え付けと並ばず、足して外せば元に戻る。
+#[kani::proof]
+#[kani::unwind(5)]
+fn wic_locks_exclude_writers() {
+    let flags: u32 = kani::any();
+    let before = any_locks();
+    let Ok(access) = Access::of(flags) else {
+        assert_eq!(flags & 3, 0);
+        return;
+    };
+    match before.locked(access) {
+        Ok(after) => {
+            assert!(before == Locks::Free || (!access.write && matches!(before, Locks::Shared(_))));
+            assert_eq!(after == Locks::Exclusive, access.write);
+            assert!(after != Locks::Free);
+            assert_eq!(after.unlocked(), before);
+        }
+        Err(refused) => {
+            assert!(refused == Refusal::AlreadyLocked);
+            assert!(access.write || before == Locks::Exclusive || matches!(before, Locks::Shared(count) if count.get() == u32::MAX));
+        }
+    }
+}
+
+/// 絵に収まる全ての矩形で: 語の計算は [`Turn::source`] の矩形と同じ。
+#[kani::proof]
+#[kani::unwind(5)]
+fn wic_turned_words() {
+    let (options, under): (u32, Size) = (kani::any(), any_size());
+    let turn = Turn::of_options(options);
+    let words: [i32; 4] = kani::any();
+    if let Ok(shown) = inside(words, turn.size(under)) {
+        let source = turn.source(under, shown);
+        assert!(source.is_some());
+        // 元の絵の位置が 31 ビットに収まるとき。
+        if let Some(rect) = source {
+            if rect.x <= 0x7FFF_FFFF && rect.y <= 0x7FFF_FFFF {
+                assert_eq!(inside(turned(words, turn, under), under), Ok(rect));
+            }
+        }
+    }
+}
+
+/// 全ての源の種類で: 形式を変える物は変えない物より参照を減らさず、数は一つから四つ。
+#[kani::proof]
+#[kani::unwind(4)]
+fn wic_references_are_counted() {
+    let kind = match kani::any::<u8>() % 3 {
+        0 => Kind::Bitmap,
+        1 => Kind::Clipper,
+        _ => Kind::Filter,
+    };
+    for holds in [Kind::converter_holds, Kind::turner_holds, Kind::scaler_holds] {
+        let (kept, changed) = (holds(kind, false), holds(kind, true));
+        assert!(1 <= kept && kept <= changed && changed <= 4);
+    }
+    assert!(kind.scaler_holds(true) - kind.scaler_holds(false) == if kind == Kind::Bitmap { 2 } else { 1 });
+}
+
+/// 全ての幅と、知っている全てのビット数で: 受けた絵の行の幅と高さの積は 32 ビットに収まり、断るのは収まらないときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn wic_scaled_sizes() {
+    let bits = [1u8, 2, 4, 8, 16, 24, 32, 48, 64][usize::from(kani::any::<u8>() % 9)];
+    let width: u32 = kani::any();
+    let height: u32 = kani::any();
+    kani::assume(height <= 16 || height == u32::MAX);
+    let row = u64::from(width) * u64::from(bits);
+    let stride = row.div_ceil(32) * 4;
+    let fits = row <= 0x7FFF_FFF8 && stride * u64::from(height) <= u64::from(u32::MAX);
+    assert_eq!(scaled(bits, Size { width, height }), if fits { Ok(()) } else { Err(Refusal::ValueOverflow) });
+}

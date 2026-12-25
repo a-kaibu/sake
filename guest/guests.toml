@@ -1700,6 +1700,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showbar"
+about = "ShowScrollBar と EnableScrollBar のゲスト (`guest/showbar.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "scrollbar"
 about = "スクロールバーの範囲と位置の関数のゲスト (`guest/scrollbar.c`)。"
 golden = true
@@ -3971,6 +3977,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "shmkdir"
+about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
+golden = true
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
@@ -5973,6 +5984,11 @@ about = "Direct3D 11 の 1D のテクスチャのゲスト (`guest/d3d11lines.c`
 golden = true
 
 [[guest]]
+name = "d3d11later"
+about = "Direct3D 11.3 までに足された装置の方法 (直ちの文脈・質の段・問い合わせ・塗り方の版違い) のゲスト (`guest/d3d11later.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11make"
 about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -6125,6 +6141,16 @@ golden = true
 [[guest]]
 name = "ntio"
 about = "ntdll の読み書き (NtReadFile・NtWriteFile・RtlNtStatusToDosError) のゲスト (`guest/ntio.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "computernameex"
+about = "GetComputerNameExW のゲスト (`guest/computernameex.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "reparse"
+about = "再解析点を追わずに開く旗と、標準出力の GetFileInformationByHandle のゲスト (`guest/reparse.c`、rg.exe)。"
 golden = true
 
 [[guest]]
@@ -6920,6 +6946,11 @@ golden = true
 [[guest]]
 name = "d2dpaint"
 about = "Direct2D のウィンドウの描画先へ描いた長方形・ビットマップ・グラデーション・切り抜きの画素のゲスト (`guest/d2dpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dwic"
+about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
 golden = true
 
 [[guest]]
@@ -8122,6 +8153,12 @@ machine = "x64"
 [[guest]]
 name = "x64ntio"
 about = "x64 の ntdll の読み書きのゲスト (`guest/x64ntio.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64computernameex"
+about = "x64 の GetComputerNameExW のゲスト (`guest/x64computernameex.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -9996,6 +10033,11 @@ name = "fontpubmix"
 about = "旗の無い登録の順と、登録と外し方の旗の組み合わせを読むゲスト (`guest/fontpubmix.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "glcopied"
+about = "今のものにしていない文脈へ写した GL の状態を、初めて今のものにして読むゲスト (`guest/glcopied.c`)。"
+golden = true
 
 [[guest]]
 name = "cocls"

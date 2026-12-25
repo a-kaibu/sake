@@ -12,7 +12,8 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::{Id, put};
+use crate::dxgi::object::put;
+use sake_d3d11_core::lives::Id;
 
 /// 頂点のバッファの口の数 (D3D11_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT)。
 const VERTICES: u32 = 32;

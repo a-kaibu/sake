@@ -20,6 +20,7 @@ sake::cases! {
         ColorContext = "色の文脈 (ID2D1ColorContext) の指定",
         SurfacePixels = "DXGI の面のビットマップの画素を読み書きする方法と描く方法",
         PlainBitmapSurface = "面から作っていないビットマップの GetOptions と GetSurface",
+        UnmeasuredSource = "WIC の源が、実機の答えを測っていないインターフェイスを答えた",
         UnmeasuredSupport = "IsSupported の、使い方か機能の度合いの指定と、合わせた描画先",
         UnmeasuredModes = "混ぜ方か長さの単位を変えた描画先に描く方法",
         UnmeasuredOptions = "作れるか測っていない文脈とビットマップの選択肢",

@@ -1,6 +1,6 @@
 //! スクロールバーの範囲の規則の Kani の検証。
 
-use super::{How, LastError, Memory, Range, Ranges, Refusal, Scroll, Side, Trail};
+use super::{Arrows, How, LastError, Memory, Range, Ranges, Refusal, Scroll, Side, Trail, Wanted};
 
 /// 任意のバー。
 fn any_side() -> Side {
@@ -27,7 +27,8 @@ fn any_scroll() -> Scroll {
         1 => Trail::Keeps,
         _ => Trail::Disabled,
     };
-    Scroll { memory, trail }
+    let wanted = Wanted::default().with(Side::Horizontal, kani::any()).with(Side::Vertical, kani::any());
+    Scroll { memory, trail, wanted, arrows: Arrows::default(), toggled: false }
 }
 
 /// バーの引数は 0 が横 (WS_HSCROLL 0x100000)、1 が縦 (WS_VSCROLL 0x200000)、他は拒む。
@@ -72,7 +73,10 @@ fn user_scroll_settles() {
         return;
     };
     let bit = side.style();
-    assert!((settled.style & bit != 0) == range.movable());
+    let stays = scroll.wanted.get(side) && range == scroll.memory.shown().map_or(Range::DEFAULT, |ranges| ranges.get(side));
+    let shown = if stays && range.movable() { style & bit != 0 } else { range.movable() };
+    assert!((settled.style & bit != 0) == shown);
+    assert!(settled.scroll.wanted.get(side) == (range.movable()));
     assert!((settled.style ^ style) & !bit == 0);
     let changed = settled.style != style;
     let seen = settled.style & 0x0030_0000 != 0;

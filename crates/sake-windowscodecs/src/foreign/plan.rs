@@ -14,7 +14,8 @@ mod tests;
 use sake_image::{Format, Rect, Size, Turn};
 use sake_save::Save;
 
-use super::super::rules::{self, Refusal};
+use sake_windowscodecs_core::buffer::{aligned, long_enough, span};
+use sake_windowscodecs_core::refusal::Refusal;
 
 /// 8 行ずつ読むときの行の数。
 const BAND: u32 = 8;
@@ -74,7 +75,7 @@ pub(super) struct Piece {
 pub(super) fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, Refusal> {
     let row = format.row_bytes(extent.width);
     let bits = u64::from(extent.width).wrapping_mul(u64::from(format.bits()));
-    if bits > u64::from(u32::MAX) || rules::span(row, stride, extent.height) > u64::from(u32::MAX) {
+    if bits > u64::from(u32::MAX) || span(row, stride, extent.height) > u64::from(u32::MAX) {
         return Err(Refusal::ValueOverflow);
     }
     Ok(row)
@@ -89,7 +90,7 @@ pub(super) fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, 
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub(super) fn holds(format: Format, extent: Size, stride: u32, size: u32) -> Result<(), Refusal> {
     let row = bounded(format, extent, stride)?;
-    rules::long_enough(row, stride, extent.height, size)
+    long_enough(row, stride, extent.height, size)
 }
 
 /// 裏返すなら、長さ `length` の中の範囲を端から端へ移した始まり (32 ビットで巻き戻る)。
@@ -140,7 +141,7 @@ impl Plan {
             Way::Single => (self.from.size.width, 1),
             Way::Whole => (self.from.size.width, self.from.size.height),
         };
-        let stride = rules::aligned(self.format.row_bytes(width))?;
+        let stride = aligned(self.format.row_bytes(width))?;
         Ok((stride, stride.checked_mul(rows).ok_or(Refusal::ValueOverflow)?))
     }
 
