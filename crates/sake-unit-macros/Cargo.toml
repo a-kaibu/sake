@@ -10,5 +10,10 @@ description = "crate sake の単体試験を、試験の実行ファイルでな
 [lib]
 proc-macro = true
 
+# 使わない。試験の一部の依存 (bytemuck・yoke の derive) は syn 3 に fold と visit を足す。そろえないと、試験の組 (sake-ci の batches) ごとに syn と、
+# proc macro を使う全ての crate (sake の全部) がもう一度作られる。feature の `unit` を使う build の全てで、同じ feature にする。
+[dependencies]
+syn3 = { package = "syn", version = "3.0.10", default-features = false, features = ["fold", "visit"] }
+
 [lints]
 workspace = true

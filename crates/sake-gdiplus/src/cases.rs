@@ -52,7 +52,7 @@ sake::cases! {
         DottedLine = "削った所に点を置く行を描くこと",
         UnmeasuredLetterSize = "描いて測っていない大きさの字を描くこと",
         UndrawableLetter = "形を読めないか、その滑らかさで描いて測っていない書体の字を描くこと",
-        DecoratedText = "下線・打ち消し線のある字か、太らせるか傾けて作る字を描くこと",
+        DecoratedText = "太らせるか傾けて作る字を描くこと",
         UnderlinedHotkey = "アクセス キーの下線を引く文章を描くこと",
         PatternedText = "一色でない筆で文章を描くこと",
         PrintedFormat = "32 ビットでない色の並びの絵に文章を描くこと",
