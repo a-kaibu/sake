@@ -7,7 +7,7 @@
 use crate::win::args::{DataLength, Flags};
 use sake_cpu::exec::Access;
 
-use super::link::{Mode, Side, Work};
+use sake_kernel32_core::pipe::link::{Mode, Side, Work};
 use super::{Asked, Family, Outs, Rights, end_of, start};
 use crate::end::End;
 use crate::guest::{Va, host_len};

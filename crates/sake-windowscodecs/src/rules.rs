@@ -304,21 +304,25 @@ pub(super) const fn cached(option: u32) -> Result<bool, Refusal> {
     }
 }
 
-/// CreateBitmapFromSourceRect の一つの向きの範囲: 源の長さ `length` に切り詰めた始まりと長さ。
+/// CreateBitmapFromSourceRect の一つの向きの範囲: 源の長さ `length` に切り詰めた始まりと長さ。始まりと長さは符号付きの語。
 ///
 /// # 契約
-/// - 拒む: 空の範囲・源の外から始まる範囲・0x80000000 以上の長さは `InvalidArgument`、終わりが 0x7fffffff を超えれば `ValueOverflow` @kani(wic_ranges_are_cut)
-/// - 後: 源に収まる空でない範囲 @kani(wic_ranges_are_cut)
+/// - 拒む: 長さが正でない範囲・源の外だけの範囲は `InvalidArgument`、終わりが 0x7fffffff を超えれば `ValueOverflow` @kani(wic_ranges_are_cut)
+/// - 後: 源に収まる空でない範囲。負の始まりは 0 に切り詰める @kani(wic_ranges_are_cut) @test(sake::guests wicguestbmp::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-pub(super) const fn cut(start: u32, count: u32, length: u32) -> Result<(u32, u32), Refusal> {
-    if count == 0 || count > 0x7FFF_FFFF || start >= length {
+pub(super) fn cut(start: u32, count: u32, length: u32) -> Result<(u32, u32), Refusal> {
+    let (first, count) = (start.cast_signed(), count.cast_signed());
+    let end = i64::from(first).wrapping_add(i64::from(count));
+    if count <= 0 || end <= 0 || i64::from(first.max(0)) >= i64::from(length) {
         return Err(Refusal::InvalidArgument);
     }
-    match start.checked_add(count) {
-        Some(end) if end <= 0x7FFF_FFFF => Ok((start, if end > length { length.wrapping_sub(start) } else { count })),
-        Some(_) | None => Err(Refusal::ValueOverflow),
+    if end > i64::from(i32::MAX) {
+        return Err(Refusal::ValueOverflow);
     }
+    let from = first.max(0).cast_unsigned();
+    let to = u32::try_from(end).map_err(|_| Refusal::ValueOverflow)?.min(length);
+    Ok((from, to.wrapping_sub(from)))
 }
 
 /// Lock の旗 (WICBitmapLockFlags)。
