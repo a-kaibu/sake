@@ -136,7 +136,7 @@ pub(super) fn f32_from_i32_exact(value: i32) -> f32 {
         precision = precision.saturating_add(1);
     }
     let exponent = 127u32.saturating_add(precision);
-    let bits = sign | exponent.checked_shl(23).unwrap_or(0) | (base & 0x007f_ffff);
+    let bits = sign | exponent << 23 | (base & 0x007f_ffff);
     f32::from_bits(bits)
 }
 
@@ -157,7 +157,7 @@ fn ef_sin(degrees: f32) -> f32 {
     let scaled = magnitude * FP_SINE_FACTOR;
     let index_float = trunc_i32(scaled);
     let frac = fraction(scaled);
-    let quadrant = index_float.checked_shr(5).unwrap_or(0);
+    let quadrant = index_float >> 5;
     let index = sake_num::host_len((index_float & 31).unsigned_abs());
     let mut sign = i32::from(neg);
     let positive_sign = i32::from(!neg);
@@ -529,8 +529,8 @@ pub fn ellipse_frame([l, t, r, b]: [i64; 4], turn: Turn) -> Option<[(i64, i64); 
     let (ft, fb) = ellipse_axis_fixed(t, b)?;
     let vx = fr.wrapping_sub(fl);
     let vy = fb.wrapping_sub(ft);
-    let cx = fl.wrapping_add(vx.checked_div(2).unwrap_or(0));
-    let cy = ft.wrapping_add(vy.checked_div(2).unwrap_or(0));
+    let cx = fl.wrapping_add(vx / 2);
+    let cy = ft.wrapping_add(vy / 2);
     let dx = i32::clamped(ellipse_signed_inset(i64::from(vx), false));
     let dy = i32::clamped(ellipse_signed_inset(i64::from(vy), turn == Turn::Counterclockwise));
     let xp = fr.wrapping_sub(dx);

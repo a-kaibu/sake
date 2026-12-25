@@ -1,6 +1,6 @@
 //! 規則を Windows 実機の出力と全ての行で照らす。
 
-use super::rules::Part;
+use sake_shlwapi_core::url::Part;
 use super::{E_FAIL, E_INVALIDARG, S_FALSE, S_OK, applied_text, part_text};
 
 /// 文字の格子の型紙の表と並べた列を持つソース。

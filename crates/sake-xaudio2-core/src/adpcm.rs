@@ -66,7 +66,7 @@ impl Block {
     /// `channels` チャンネルのブロックのバイト数 (チャンネルごとに頭の 7 バイトと、頭の 2 標本の後の 4 ビットの標本)。
     #[must_use]
     pub fn bytes(self, channels: Channels) -> u32 {
-        self.0.saturating_sub(2).checked_div(2).unwrap_or(0).saturating_add(7).saturating_mul(u32::from(channels.count()))
+        (self.0.saturating_sub(2) / 2).saturating_add(7).saturating_mul(u32::from(channels.count()))
     }
 }
 

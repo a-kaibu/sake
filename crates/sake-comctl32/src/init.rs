@@ -7,6 +7,7 @@
 //!   二度目に登録すると (クラスが既にあるので) 最後のエラーが ERROR_CLASS_ALREADY_EXISTS になる。
 //!   どの失敗も最後のエラーを変えない。
 
+use sake_comctl32_core::init::{Decision, decide};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -26,49 +27,7 @@ pub static APIS: [Api; 3] = [
 
 /// comctl32.dll の版 (808 の Windows 11 の、5.82 の方)。
 const VERSION: DllVersion = DllVersion { file: [5, 82, 0x295A, 0x2149], platform: 2 };
-/// INITCOMMONCONTROLSEX の大きさ。
-const SIZE: u32 = 8;
-/// comctl32 5.82 が断る種類のビット (14 から 30)。
-const REFUSED: u32 = 0x7FFF_C000;
-/// 二度目の登録で最後のエラーを残す種類 (ビット 0 から 7)。
-const EARLY: u32 = 0x0000_00FF;
-/// 二度目の登録を測っていない種類 (ビット 8 から 13)。
-const LATER: u32 = 0x0000_3F00;
 
-/// InitCommonControlsEx の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Decision {
-    /// FALSE (最後のエラーを変えない)。
-    Refuse,
-    /// Windows で測っていない二度目の登録。
-    Unmeasured,
-    /// 登録して TRUE。`again` なら最後のエラーを ERROR_CLASS_ALREADY_EXISTS にする。
-    Register {
-        /// 登録した後の種類。
-        registered: u32,
-        /// ビット 0 から 7 の二度目の登録。
-        again: bool,
-    },
-}
-
-/// 大きさ `size`・種類 `classes` の InitCommonControlsEx を、登録済みの種類 `registered` で決める。
-///
-/// # 契約
-/// - 後: 大きさが 8 でないかビット 14 から 30 があれば `Refuse`、ビット 8 から 13 の二度目なら `Unmeasured`、他は種類を足して `Register` (ビット 0 から 7 の二度目なら `again`) @test(sake::guests commctl::the_default_host_matches_windows) @kani(comctl_init_decision)
-///
-/// 篩型で絞らない: 大きさと種類はゲストの値で、u32 の全ての値をとる
-const fn decide(size: u32, classes: u32, registered: u32) -> Decision {
-    if size != SIZE || classes & REFUSED != 0 {
-        return Decision::Refuse;
-    }
-    if registered & classes & LATER != 0 {
-        return Decision::Unmeasured;
-    }
-    Decision::Register { registered: registered | classes, again: registered & classes & EARLY != 0 }
-}
-
-#[cfg(kani)]
-mod proofs;
 
 /// # 契約
 /// - 拒む: なし

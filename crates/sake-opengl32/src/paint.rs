@@ -18,9 +18,8 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
 use super::contexts::Stage;
-use super::formats::{Aim, Answer, Target};
+use super::answers::{Aim, Answer, Seen, Target};
 use super::query::ask;
-use super::seen::Seen;
 use super::{Opengl32, needs};
 
 /// 面を消す関数と、面の中で写す関数。

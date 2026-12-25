@@ -1,0 +1,118 @@
+//! 位置・通知の距離・錠の範囲の証明。
+
+use crate::cursor::{distance, position, travel};
+use crate::lock;
+
+/// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_playback_cursor() {
+    let total: u64 = kani::any();
+    let end: u32 = kani::any();
+    let once = position(end, total, false);
+    if total < u64::from(end) {
+        assert_eq!(u64::from(once), total);
+    } else {
+        assert_eq!(once, end);
+    }
+    assert_eq!(position(0, total, true), 0);
+    let size = u32::from(kani::any::<u8>() & 31) + 1;
+    let laps = u32::from(kani::any::<u8>() & 31);
+    let offset = u32::from(kani::any::<u8>() & 31);
+    kani::assume(offset < size);
+    assert_eq!(position(size, u64::from(laps * size + offset), true), offset);
+}
+
+/// 正の距離を進んだ先は同じ周か直後の周の通知位置。距離が一周以下なので解は一意。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_notification_distance() {
+    let [size, from, note, to]: [u32; 4] = kani::any();
+    kani::assume(from < size && note < size && to < size);
+    let step = distance(size, from, note, true).unwrap();
+    assert!(step > 0 && step <= size);
+    let reached = u64::from(from) + u64::from(step);
+    assert!(reached == u64::from(note) || reached == u64::from(size) + u64::from(note));
+    let once = distance(size, from, note, false);
+    assert_eq!(once, (reached < u64::from(size)).then_some(step));
+    // 折り返しを含む通常の再生と違い、明示的に後ろへ戻しても通知しない。
+    let (start, total, forward) = travel(kani::any(), kani::any(), kani::any(), Some((from, to)));
+    assert_eq!((start, total), (from, u64::from(to)));
+    assert_eq!(u64::from(step) <= forward, from < note && note <= to);
+}
+
+/// 出力先の 16 通りの組: 一つめの二つと、二つめの両方か無しのときだけ進み、進まないときも途中までの 0 を書く。
+#[kani::proof]
+#[kani::unwind(5)]
+fn dsound_lock_outs() {
+    let given: [bool; 4] = kani::any();
+    let outs = lock::outs(given);
+    assert_eq!(outs.zeroed[0], given[0]);
+    assert_eq!(outs.zeroed[1], given[0] && given[1]);
+    let index = if kani::any() { 2 } else { 3 };
+    assert_eq!(outs.zeroed[index], given[0] && given[1] && given[index]);
+    assert_eq!(outs.complete, matches!(given, [true, true, false, false] | [true, true, true, true]));
+}
+
+/// 旗の全ての値と再生中か否か: 旗なしだけが範囲を錠し、測った三つの旗は止まったバッファでだけ答えがある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_lock_flags() {
+    let flags: u32 = kani::any();
+    let playing: bool = kani::any();
+    let answer = lock::flags(flags, playing);
+    assert_eq!(answer == lock::Flags::Range, flags == 0);
+    assert_eq!(answer == lock::Flags::FromCursor, flags == 1 && !playing);
+    assert_eq!(answer == lock::Flags::Invalid, (flags == 2 || flags == 4) && !playing);
+}
+
+/// 任意の長さと範囲: 二つの部分は足すと要求の長さで、どちらもバッファに収まり、重ならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_lock_split() {
+    let [size, offset, bytes]: [u32; 3] = kani::any();
+    match lock::split(size, offset, bytes) {
+        None => assert!(bytes == 0 || bytes > size || offset >= size),
+        Some((first, second)) => {
+            assert!(first > 0 && offset < size);
+            assert_eq!(u64::from(first) + u64::from(second), u64::from(bytes));
+            assert!(u64::from(offset) + u64::from(first) <= u64::from(size));
+            assert!(second <= offset);
+            assert!(second == 0 || offset + first == size);
+        }
+    }
+}
+
+/// 長さは、元の長さ以上で 1 フレーム未満だけ長いフレームの倍数。フレームの大きさは再生できる形式の全て。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_frame_len() {
+    let bytes: u32 = kani::any();
+    for_blocks(|block| match crate::frame::FrameLen::covering(bytes, block) {
+        Some(len) => {
+            let len = len.get();
+            assert!(len >= bytes && len - bytes < u32::from(block) && len % u32::from(block) == 0);
+        }
+        None => assert!(u64::from(bytes) + u64::from(block) > u64::from(u32::MAX)),
+    });
+}
+
+/// 位置は、元の位置以下で 1 フレーム未満だけ手前のフレームの倍数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_frame_start() {
+    let position: u32 = kani::any();
+    for_blocks(|block| {
+        let start = crate::frame::start(position, block);
+        assert!(start <= position && position - start < u32::from(block) && start % u32::from(block) == 0);
+    });
+}
+
+/// 再生できる形式 (モノラル・ステレオの 8・16 ビット) のフレームの大きさの一つで `check` を呼ぶ。
+fn for_blocks(check: impl Fn(u16)) {
+    match kani::any::<u8>() & 3 {
+        0 => check(1),
+        1 => check(2),
+        _ => check(4),
+    }
+}
