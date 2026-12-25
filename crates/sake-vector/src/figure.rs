@@ -284,6 +284,18 @@ impl Outline {
         Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), mark: Flags::PLAIN, contours: vec![Contour { start: [left, top], pieces, marks: Vec::new(), closed: true, filled: true }] }
     }
 
+    /// 長方形の全ての、巻き数で塗る輪郭 (重なる所は一度だけ塗る)。
+    ///
+    /// # 契約
+    /// - 後: 長方形ごとの閉じた線。全て同じ向き @test(sake::guests d2dtext::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (写すだけ)
+    #[must_use]
+    pub fn rectangles(rects: &[Edges]) -> Outline {
+        let contours = rects.iter().flat_map(|&rect| Outline::rectangle(rect).contours).collect();
+        Outline { winding: true, kind: Kind::Path, mark: Flags::PLAIN, contours }
+    }
+
     /// 角の丸い長方形 (長方形と、横と縦の半径) の輪郭。
     ///
     /// # 契約

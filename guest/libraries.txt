@@ -45,3 +45,5 @@ xaudio2_9
 bcryptprimitives
 ntdll
 userenv
+d3d10
+d3d10_1
