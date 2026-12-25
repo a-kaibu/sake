@@ -20,7 +20,8 @@ use sake_d3d11_core::formats::support;
 use crate::d3d11::store::contents;
 use crate::dxgi::adapter;
 use crate::dxgi::needs::{self, WindowFace};
-use crate::dxgi::object::{Id, Kind, let_go, make, put};
+use crate::dxgi::object::{Kind, exchange, make, put};
+use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, UNSUPPORTED};
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
@@ -133,8 +134,7 @@ pub(in crate::dxgi) fn resize_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count,
         Err(code) => return Ok(Reply::Return(code)),
     };
     unbind(ctx, old)?;
-    ctx.dll_mut().exchange(id, new)?;
-    let_go(ctx, old)?;
+    exchange(ctx, id, new)?;
     ctx.dll_mut().chain_mut(API, this.0)?.desc = desc;
     Ok(Reply::Return(S_OK))
 }

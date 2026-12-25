@@ -14,7 +14,9 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
-use crate::dxgi::object::{Face, Id, Kind, face, make, put};
+use crate::dxgi::object::{Kind, face, make, put};
+use sake_d3d11_core::faces::Face;
+use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, S_FALSE};
 use sake::win::ole32::com::S_OK;
 
