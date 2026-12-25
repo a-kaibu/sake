@@ -336,6 +336,7 @@ dependencies = [
  "sake",
  "sake-gdi32",
  "sake-num",
+ "sake-raster",
  "sake-save",
  "sake-user32",
 ]
@@ -554,6 +555,8 @@ name = "sake-gdiplus-rules"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-image",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-vector",

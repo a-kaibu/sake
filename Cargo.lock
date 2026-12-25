@@ -949,6 +949,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-image",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-vector",
