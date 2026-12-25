@@ -1,7 +1,11 @@
 //! 塗る色を画素に重ねる計算。
 
+pub mod area;
+pub mod cover;
 pub mod mix;
+pub mod shape;
 pub mod sixteen;
+pub mod trace;
 
 #[cfg(test)]
 mod tests;

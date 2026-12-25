@@ -66,13 +66,13 @@ pub(crate) fn geometric_nib(api: &'static str, dc: &DcState, style: u32, width: 
     if style & PS_GEOMETRIC != 0 && !matches!(style & 0xF, 0 | 6) {
         return Err(unsupported(api, Gdi32Case::DashedWidePen));
     }
-    let cap = match style.checked_shr(8).unwrap_or(0) & 3 {
+    let cap = match style >> 8 & 3 {
         0 => Cap::Round,
         1 => Cap::Square,
         2 => Cap::Flat,
         _ => return Err(unsupported(api, Gdi32Case::UnmeasuredCap)),
     };
-    let join = match style.checked_shr(12).unwrap_or(0) & 3 {
+    let join = match style >> 12 & 3 {
         0 => Join::Round,
         1 => Join::Bevel,
         2 => Join::Miter(dc.attributes.miter.value()),
