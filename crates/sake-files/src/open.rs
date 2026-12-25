@@ -569,7 +569,7 @@ impl<S: Store> Files<S> {
             return Ok(0);
         }
         // (様子の一行は Linux の seq_file で、終わりからは数えられない)
-        if let Body::Process(_, Told::Status) = self.tree.node(id)?.body
+        if let Body::Process(_, Told::Status | Told::Mounts) = self.tree.node(id)?.body
             && !matches!(whence, Whence::Start | Whence::Current)
         {
             return Err(Refusal::Invalid.into());

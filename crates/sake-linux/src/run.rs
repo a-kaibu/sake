@@ -23,6 +23,7 @@ use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::cmdline;
 use sake_linux_core::stat::{self, Activity, Life, Status};
+use sake_linux_core::volume;
 use sake_linux_core::schedule::{self, Exit, Idle, Reap};
 use crate::stack::Identity;
 use crate::end::{Case, End, Signal, Unsupported, state};
@@ -605,9 +606,15 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(task, process)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, from, count).to_vec()
             }
-            Told::Status => {
+            Told::Status | Told::Mounts => {
                 if from == 0 || disk.files.kept(fd).is_none() {
-                    let Some(line) = self.line(task, process)? else { return Ok(failure(Errno::NoProcess)) };
+                    let line = if told == Told::Mounts {
+                        let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
+                        Some(volume::mounts(root.blocks, root.files))
+                    } else {
+                        self.line(task, process)?
+                    };
+                    let Some(line) = line else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let text = disk.files.kept(fd).unwrap_or_default();
