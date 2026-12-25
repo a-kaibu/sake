@@ -82,6 +82,12 @@ about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの�
 golden = true
 
 [[guest]]
+name = "d3d7level"
+about = "Direct3D 7 のテクスチャの段のあるテクスチャの段の深さと補間のゲスト (`guest/d3d7level.c`)。描いた面の画素を全て読むので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "ddattach"
 about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
 golden = true
