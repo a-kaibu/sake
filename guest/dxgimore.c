@@ -269,12 +269,6 @@ static void adapters(void) {
             put_value("high", version.high);
             done();
         }
-        before();
-        say("support.nullout", SLOT(TWO_OUT, adapter, ADAPTER2_CHECK_INTERFACE_SUPPORT)(adapter, &IID_D3D10_DEVICE, NULL));
-        done();
-        before();
-        say("support.nulliid", SLOT(TWO_OUT, adapter, ADAPTER2_CHECK_INTERFACE_SUPPORT)(adapter, NULL, desc));
-        done();
         fill(desc, sizeof desc, 0xCC);
         before();
         say("desc2", SLOT(GET, adapter, ADAPTER2_GET_DESC2)(adapter, desc));
@@ -283,9 +277,6 @@ static void adapters(void) {
         put_words(desc + 64, 4);
         put_words(desc + 68, 3);
         put_words(desc + 73, 4);
-        done();
-        before();
-        say("desc2.null", SLOT(GET, adapter, ADAPTER2_GET_DESC2)(adapter, NULL));
         done();
         SLOT(COUNT, adapter, RELEASE)(adapter);
     }

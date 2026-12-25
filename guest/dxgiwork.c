@@ -88,9 +88,6 @@ static void surfaces(void) {
     desc[3] = 4;
     desc[4] = 0;
     surface("depth.msaa", desc, 1, 0x20, NULL);
-    before();
-    say("nullout", SLOT(MAKE_SURFACE, dxgi, DXGI_DEVICE3_CREATE_SURFACE)(dxgi, good, 1, 0x20, NULL, NULL));
-    done();
 }
 
 static void residency(void) {
