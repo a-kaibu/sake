@@ -315,6 +315,7 @@ dependencies = [
  "flux-rs",
  "sake-isa",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -584,6 +585,23 @@ dependencies = [
  "sake-cpu",
  "sake-mem",
  "sake-num",
+]
+
+[[package]]
+name = "sake-save"
+version = "0.1.0"
+dependencies = [
+ "sake-num",
+ "sake-save-macros",
+]
+
+[[package]]
+name = "sake-save-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

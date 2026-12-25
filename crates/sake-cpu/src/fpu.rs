@@ -80,24 +80,31 @@ const _: () = assert!(CONTROL_READ == CONTROL | CONTROL_FIXED && CONTROL & CONTR
 pub const CONTROL_INIT: u16 = 0x037F;
 
 /// x87 の状態のうち、最適化の段が状態の記憶で受け渡す部分 (FOP・FDP は除く: 最適化の段の命令は変えない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Parts {
     /// 物理的なレジスタ R0 から R7 (空きでも、前に置いた値)。
+    #[save(1)]
     pub regs: [F80; 8],
     /// 空きの印 (ビット i が R(i))。
+    #[save(2)]
     pub empty: u8,
     /// スタックの先頭の物理的な番号 (下位 3 ビット)。
+    #[save(3)]
     pub top: u8,
     /// 状態語のうち例外・SF・条件の符号のビット (TOP・ES・B は除く)。
+    #[save(4)]
     pub status: u16,
     /// 制御語。
+    #[save(5)]
     pub control: u16,
     /// FIP。
+    #[save(6)]
     pub last_ip: u32,
 }
 
 /// x87 の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+#[save(through = Image)]
 pub struct Fpu {
     /// 物理的なレジスタ R0 から R7。
     regs: [F80; 8],
@@ -117,6 +124,34 @@ pub struct Fpu {
     pub last_opcode: u16,
     /// FDP。
     pub last_data: u32,
+}
+
+/// 保存に書く x87 の状態。
+#[derive(sake_save::Save)]
+struct Image {
+    #[save(1)]
+    parts: Parts,
+    #[save(2)]
+    last_opcode: u16,
+    #[save(3)]
+    last_data: u32,
+}
+
+impl From<&Fpu> for Image {
+    fn from(fpu: &Fpu) -> Image {
+        Image { parts: fpu.parts(), last_opcode: fpu.last_opcode, last_data: fpu.last_data }
+    }
+}
+
+/// x87 の持てない値 (範囲の外の TOP、状態語と制御語の書けないビット、12 ビットの FOP) を拒む。
+impl TryFrom<Image> for Fpu {
+    type Error = Image;
+
+    fn try_from(image: Image) -> Result<Fpu, Image> {
+        let mut fpu = Fpu { last_opcode: image.last_opcode, last_data: image.last_data, ..Fpu::INIT };
+        fpu.set_parts(image.parts);
+        if fpu.parts() == image.parts && image.last_opcode < 1 << 11 { Ok(fpu) } else { Err(image) }
+    }
 }
 
 /// 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111)。

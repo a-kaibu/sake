@@ -61,7 +61,7 @@ source = "git+https://github.com/flux-rs/flux?rev=d1df86961db05fbba7f7c57e2f55e4
 dependencies = [
  "proc-macro2",
  "quote",
- "syn",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -185,6 +185,7 @@ dependencies = [
  "flux-rs",
  "sake-isa",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -220,12 +221,40 @@ name = "sake-num"
 version = "0.1.0"
 
 [[package]]
+name = "sake-save"
+version = "0.1.0"
+dependencies = [
+ "sake-num",
+ "sake-save-macros",
+]
+
+[[package]]
+name = "sake-save-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "sake-x64"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+]
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "unicode-ident",
 ]
 
 [[package]]
