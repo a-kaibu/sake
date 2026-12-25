@@ -1,6 +1,7 @@
-//! 壁時計と時刻の変換 (kernel32 の `GetSystemTimeAsFileTime`・`GetTimeZoneInformation`・
-//! `FileTimeToLocalFileTime`・`FileTimeToSystemTime`・`GetSystemTime`・`GetLocalTime`) と、起動からの時計
-//! (`GetTickCount64`・`QueryPerformanceFrequency`・`QueryPerformanceCounter`)。
+//! 壁時計、時刻の変換、起動からの時計。
+//!
+//! kernel32 の `GetSystemTimeAsFileTime`・`GetTimeZoneInformation`・`FileTimeToLocalFileTime`・`FileTimeToSystemTime`・`GetSystemTime`・
+//! `GetLocalTime`・`GetTickCount64`・`QueryPerformanceFrequency`・`QueryPerformanceCounter`。
 //!
 //! 壁時計はホストが読む ([`crate::host::Clock::wall`])。地方時はホストが渡す UTC からのずれ一つで決め、
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
@@ -324,7 +325,7 @@ const fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
 }
 
 /// 高分解能の時計の周波数 (1 秒の数)。Windows 10 以降の実機は 10 MHz (guest/perfcounter.golden の frequency)。
-pub(in crate::win) const PERFORMANCE_FREQUENCY: u64 = 10_000_000;
+pub const PERFORMANCE_FREQUENCY: u64 = 10_000_000;
 /// 高分解能の時計の 1 刻みのナノ秒。
 const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
 
@@ -337,7 +338,8 @@ const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
 /// - 変える: なし
 ///
 /// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる (足し算は端で止まる)
-pub(in crate::win) const fn performance_count(now: Instant) -> u64 {
+#[must_use]
+pub const fn performance_count(now: Instant) -> u64 {
     now.nanos().saturating_add(TICK_PHASE_NANOS) / PERFORMANCE_TICK_NANOS
 }
 

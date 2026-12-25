@@ -33,7 +33,7 @@ mod target;
 pub(crate) mod track;
 mod under;
 
-pub(in crate::win) use self::late::place;
+pub use self::late::place;
 
 use crate::run::Screen;
 use crate::win::cases::{InputCase, User32Case};

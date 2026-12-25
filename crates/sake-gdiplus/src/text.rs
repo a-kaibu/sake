@@ -30,7 +30,7 @@ use crate::format::{Format, Generic};
 use crate::graphics::Graphics;
 use crate::objects;
 use crate::status::Status;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 use self::kinds::{Kind, traits_of};
 use self::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};

@@ -10,7 +10,7 @@ use crate::win::state;
 use super::{Floats, Raised};
 
 /// 呼んだスレッドの CPU の状態。
-pub(in crate::win) fn cpu<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Result<&'a mut sake_cpu::Cpu, End> {
+pub fn cpu<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Result<&'a mut sake_cpu::Cpu, End> {
     let thread = ctx.thread();
     let (_, core, _) = ctx.parts();
     Ok(&mut core.threads.get_mut(&thread).ok_or(state("計算の関数を呼んだスレッドの状態が無い"))?.cpu)

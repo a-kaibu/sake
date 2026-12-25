@@ -14,7 +14,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, GpBrush, GpFont, GpFormat, GpGraphics};
 use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
-use sake::win::division::floor_div;
+use sake_raster::division::floor_div;
 use sake::win::gdi32::text::letter::{ACROSS, FINE, POINT, Row, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
@@ -27,7 +27,7 @@ use crate::text::measure::{GRID, Size, whole};
 use crate::text::scripts::{Kind, script_of};
 use crate::text::spread::{Cell, LEAST, Limits, Scale, Slack, fit_summed, inner, leading, settled};
 use crate::text::{Hint, Laid, NO_CLIP, Order, SPACE, Setting, Sign, Text, order_of, set_text};
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 文章を描く関数。
 pub static APIS: [Api; 1] = [api!(Gdiplus, "GdipDrawString", draw_string)];

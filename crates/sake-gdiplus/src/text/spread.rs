@@ -7,8 +7,8 @@
 use std::ops::Range;
 
 use super::measure::{GRID, whole};
-use sake::win::division::floor_div;
-use sake::win::real::Real;
+use sake_raster::division::floor_div;
+use sake_vector::real::Real;
 
 /// 行に割り付ける細かさの、em の大きさ ([`GRID`]) の整数。
 const EM_UNITS: i64 = 2048;

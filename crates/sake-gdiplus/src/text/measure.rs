@@ -2,7 +2,7 @@
 
 use crate::font::cells::Cells;
 use crate::text::layout::Fit;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 活字の並べ方の他で、字の間を広げる倍率 (1.03)。
 const TRACKING: Real = Real::from_bits(0x3f83_d70a);

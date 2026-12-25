@@ -3,7 +3,7 @@
 
 use super::rules::{Path, admits};
 use crate::objects::Point;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 4 点までのどの並びでも止まり、受け取った並びは一点だけか、終わりが直線かベジエの点で、二点目が始まりの点でない。

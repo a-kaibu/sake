@@ -3,7 +3,7 @@
 use super::rules::{Line, mode_angle, wraps};
 use crate::brush::blend::{Blend, Focus};
 use crate::matrix::Matrix;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 作る関数も替える関数も 4 (WrapModeClamp) だけを拒む。替えるのは 3 までの番号で、5 からは前の番号のまま。

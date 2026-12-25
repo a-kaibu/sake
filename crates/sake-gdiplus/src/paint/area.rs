@@ -7,10 +7,10 @@ use std::ops::Range;
 
 use sake_cpu::alu::low32;
 
-use sake::win::division::{ceil_div, floor_div};
+use sake_raster::division::{ceil_div, floor_div};
 use crate::graphics::page::first_pixel;
 use crate::paint::cover::Cover;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 
 /// 受け取る大きさの最大 (2^30)。
 const MOST: Real = Real::from_bits(0x4e80_0000);

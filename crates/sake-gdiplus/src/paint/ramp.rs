@@ -15,7 +15,7 @@ use crate::brush::blend::Blend;
 use crate::brush::line::Line;
 use crate::image::convert::premultiplied;
 use crate::matrix::{Matrix, Order};
-use sake::win::real::{Real, light, shown};
+use sake_vector::real::{Real, light, shown};
 
 /// 色の成分: 青・緑・赤・不透明度。
 type Tint = [Real; 4];

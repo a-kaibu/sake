@@ -30,9 +30,6 @@
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //! 日本語のシェルのダイアログの書体の寸法の表 (`OUT_DIR/shell_font_table.rs`) は guest/shelldlg.ja-golden と guest/shelllink.golden から作る (build/shellfont.rs)。
 //!
-//! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts・dwfresh・dwtypo・dwtypofresh の
-//! .golden と .ja-golden から作る (build/dwfonts.rs)。
-//! DirectWrite の代わりの書体の表 (`OUT_DIR/dwfall_table.rs`) は guest/dwfallmap.golden と .ja-golden から作る (build/dwfall.rs)。
 //! 重なる字の三色の濃さの組の表 (`OUT_DIR/joined_table.rs`) は標本の組から数える (build/joined.rs)。
 
 #[path = "build/exports.rs"]
@@ -47,14 +44,6 @@ mod bestfit;
 mod cp932;
 #[path = "build/ctype.rs"]
 mod ctype;
-#[path = "build/d3d8.rs"]
-mod d3d8;
-#[path = "build/d3d9.rs"]
-mod d3d9;
-#[path = "build/dwfall.rs"]
-mod dwfall;
-#[path = "build/dwfonts.rs"]
-mod dwfonts;
 #[path = "build/dxfont.rs"]
 mod dxfont;
 #[path = "build/charsets.rs"]
@@ -69,10 +58,6 @@ mod indexed;
 mod localeids;
 #[path = "build/localenames.rs"]
 mod localenames;
-#[path = "build/linebreak.rs"]
-mod linebreak;
-#[path = "build/compositions.rs"]
-mod compositions;
 #[path = "build/menu.rs"]
 mod menu;
 #[path = "build/acm.rs"]
@@ -81,8 +66,6 @@ mod acm;
 mod mixer;
 #[path = "build/oem.rs"]
 mod oem;
-#[path = "build/scripts.rs"]
-mod scripts;
 #[path = "build/sortkey.rs"]
 mod sortkey;
 #[path = "build/joined.rs"]
@@ -91,10 +74,6 @@ mod joined;
 mod spi;
 #[path = "build/wizfont.rs"]
 mod wizfont;
-#[path = "build/stretch.rs"]
-mod stretch;
-#[path = "build/ucd.rs"]
-mod ucd;
 #[path = "build/keys.rs"]
 mod keys;
 #[path = "build/charpages.rs"]
@@ -108,47 +87,7 @@ use std::{
     path::Path,
 };
 
-use sake_tablegen::{emit, pair, read, write};
-
-type Done = Result<(), Box<dyn Error>>;
-
-/// 測った出力 `golden` から作れなかった理由に、その名前を付ける。
-fn of<T>(golden: &str, made: Result<T, String>) -> Result<T, String> {
-    made.map_err(|error| format!("{golden}: {error}"))
-}
-
-/// DirectWrite の書体の集まりの表 (機械ごとの、二つの方式の、更新を確かめる前と後の出力から) と、レイアウトの表 ([`dwfall_table`])。
-fn dwfonts_table(guest: &Path, out: &Path) -> Done {
-    let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
-    for (machine, texts) in dwfonts::MACHINES.iter().zip(&mut texts) {
-        for (name, text) in ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].iter().zip(texts) {
-            *text = read(&guest.join(format!("{name}.{}", machine.extension)))?;
-        }
-    }
-    write(out, "dwfonts_table.rs", &dwfonts::generate(&texts)?)?;
-    dwfall_table(guest, out)
-}
-
-/// DirectWrite の代わりの書体の表 (機械ごと) と両端揃えの広がり方の表を全ての文字の測った出力から、行分割と合成と用字系の表を Unicode のデータから作る。
-fn dwfall_table(guest: &Path, out: &Path) -> Done {
-    let mut source = String::new();
-    for machine in &dwfonts::MACHINES {
-        let golden = format!("dwfallmap.{}", machine.extension);
-        let (table, files) = of(&golden, dwfall::generate(machine.name, &read(&guest.join(&golden))?))?;
-        source.push_str(&table);
-        for (name, bytes) in files {
-            fs::write(out.join(name), bytes)?;
-        }
-        let golden = format!("dwjustset.{}", machine.extension);
-        let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;
-        fs::write(out.join(format!("dwstretch_{}.bin", machine.name)), stretches)?;
-    }
-    write(out, "dwfall_table.rs", &source)?;
-    emit(out, &guest.join("ucd/LineBreak.txt"), "linebreak_table.rs", linebreak::generate)?;
-    fs::write(out.join("dwcompositions.bin"), compositions::generate(&read(&guest.join("ucd/Compositions.txt"))?)?)?;
-    fs::write(out.join("dwscripts.bin"), scripts::generate(&read(&guest.join("ucd/Scripts.txt"))?)?)?;
-    Ok(())
-}
+use sake_tablegen::{Done, emit, of, pair, read, write};
 
 /// export の名前の表 (guest/exports*.golden の全てから) と、序数の表。
 fn exports_table(guest: &Path, out: &Path) -> Done {
@@ -224,15 +163,6 @@ fn locale_tables(guest: &Path, out: &Path) -> Done {
     pair(guest, out, ["localeform.golden", "localetab.golden"], "locale_alias_table.rs", localeids::aliases)
 }
 
-/// Direct3D 8 と 9 の、能力・初めの状態・状態のブロックの覚える番号の表。
-fn direct3d_tables(guest: &Path, out: &Path) -> Done {
-    emit(out, &guest.join("d3d8state.golden"), "d3d8_state.rs", d3d8::generate_state)?;
-    pair(guest, out, ["d3d8caps.golden", "d3d8init.golden"], "d3d8_table.rs", d3d8::generate)?;
-    emit(out, &guest.join("d3d9state.golden"), "d3d9_state.rs", d3d9::states)?;
-    emit(out, &guest.join("d3d9block.golden"), "d3d9_blocks.rs", d3d9::state_blocks)?;
-    pair(guest, out, ["d3d9caps.golden", "d3d9init.golden"], "d3d9_table.rs", d3d9::generate)
-}
-
 /// 文字の表: 932 とコードページ・文字の置き換え・種類・OEM・鍵盤・文字セットの組・書体の名前。
 fn letter_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
     write(out, "cp932_table.rs", &of("cp932.golden", cp932::generate(cp932))?)?;
@@ -265,11 +195,9 @@ fn main() -> Done {
     spi_tables(guest, out)?;
     exports_table(guest, out)?;
     fontlist_tables(guest, out)?;
-    dwfonts_table(guest, out)?;
     dxfont_tables(guest, out)?;
     sortkey_tables(guest, out)?;
     locale_tables(guest, out)?;
-    direct3d_tables(guest, out)?;
     emit(out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
     emit(out, &guest.join("mixer.golden"), "mixer_table.rs", mixer::generate)?;
     emit(out, &guest.join("dxsound.golden"), "acm_table.rs", acm::generate)?;

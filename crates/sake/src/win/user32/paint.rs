@@ -232,7 +232,7 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<F>(&mut User, &mut Env, Hwnd, F) -> Result<(), End>)]
-pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
+pub fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     user.draw(hwnd, draw).ok_or(state("面を写すウィンドウが無い"))??;
     present(user, env, hwnd);
     Ok(())

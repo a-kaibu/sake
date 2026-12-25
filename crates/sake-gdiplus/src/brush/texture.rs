@@ -17,7 +17,7 @@ use crate::image::part::cut_image;
 use crate::image::{Image, share_image};
 use crate::matrix::Matrix;
 use crate::objects;
-use sake::win::real::Real;
+use sake_vector::real::Real;
 use crate::status::Status;
 
 /// 絵の筆の関数。

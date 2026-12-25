@@ -35,7 +35,7 @@ pub(in crate::win::user32) struct Moved {
 ///
 /// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
-pub(in crate::win) fn place(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
+pub fn place(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
     user.desktop.cursor = on_screen(user.desktop.screen, x, y);
     later(user, env)
 }
