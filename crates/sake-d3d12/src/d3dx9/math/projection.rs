@@ -1,6 +1,6 @@
 //! 射影と視点の行列、画面の座標への射影とその逆。
 
-pub use sake::win::float::{Angle, Floats, Raised, Single, Wide};
+pub use sake_float::{Angle, Floats, Raised, Single, Wide};
 use super::matrix::{Inverse, Matrix, identity, inverse, multiply};
 use super::vector::{Route, coord3, normalize3};
 
@@ -90,7 +90,7 @@ impl Depth {
     /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
     fn parallel(self, hand: Hand) -> (Single, Single) {
         let Depth { near, far } = self;
-        let one = near.like(sake::win::float::ONE).wide();
+        let one = near.like(sake_float::ONE).wide();
         let scale = (one / hand.difference(far, near)).single();
         (scale, (hand.behind(scale.wide()) * near).single())
     }

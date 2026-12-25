@@ -30,7 +30,8 @@ use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
 use crate::d3dx9::{D3dx9, needs};
 
-pub use sake::win::float::{Floats, Raised, Single, thread};
+pub use sake_float::{Floats, Raised, Single};
+pub use sake::win::float::thread;
 use super::matrix::{self, Matrix};
 use super::vector::{self, Route};
 use super::target::{Target, laid_apart};

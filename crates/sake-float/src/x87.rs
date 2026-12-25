@@ -1,6 +1,7 @@
 //! x87 の登録の値 [`Wide`] の、平方根・三角関数・逆正接・比較の命令。
 
 use core::cmp::Ordering;
+use core::ops::{Add, Mul, Sub};
 
 use sake_cpu::f80::{Function, Trig};
 
@@ -41,7 +42,7 @@ impl Wide {
     /// 篩型で絞らない: 登録の値はどれでも (範囲の外は不定値)
     pub fn arc_cosine(self) -> Wide {
         let one = self.floats.integer(1);
-        ((one - self) * (one + self)).root().angle_from(self)
+        Mul::mul(Sub::sub(one, self), Add::add(one, self)).root().angle_from(self)
     }
 
     /// 三角関数 `function` (FSIN・FCOS・FPTAN) の一つ目の答え。
