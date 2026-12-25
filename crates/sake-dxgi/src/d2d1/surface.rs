@@ -20,7 +20,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength, Span};
 use sake::win::ctx::Ctx;
-use crate::d3d11::resource::{BIND_SHADER, BIND_TARGET};
+use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use crate::dxgi::object::Id;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;

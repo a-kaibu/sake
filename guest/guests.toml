@@ -979,6 +979,11 @@ about = "C のランタイムのファイルの属性・名前・一覧の関数
 golden = true
 
 [[guest]]
+name = "crtwprint"
+about = "C のランタイムの広い字の書式つき書き出しのゲスト (`guest/crtwprint.c`)。"
+golden = true
+
+[[guest]]
 name = "crtwide"
 about = "C のランタイムの W の起動の部品と、puts・putchar・putc・rewind のゲスト (`guest/crtwide.c`)。"
 golden = true
@@ -2726,6 +2731,12 @@ codepage = 1252
 [[guest]]
 name = "profile"
 about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "profwrite"
+about = "初期化ファイルへ書くゲスト (`guest/profwrite.c`)。"
 golden = true
 codepage = 1252
 
@@ -9215,6 +9226,12 @@ codepage = 1252
 [[guest]]
 name = "wiccuts"
 about = "絵の後の区画を一バイトずつ短く切った GIF の測定: 無い番目の絵の答えを、数える前と後と、間の絵を通って探すときで書くゲスト (`guest/wiccuts.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicgifcut"
+about = "小さい塊の途中で切れた GIF の測定: 組み込みの順と塊の大きさを変え、切る長さごとに画素の行を書くゲスト (`guest/wicgifcut.c`)。"
 golden = true
 codepage = 1252
 

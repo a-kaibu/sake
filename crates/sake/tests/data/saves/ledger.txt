@@ -474,6 +474,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   45 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::mapping::backed::SectionRead`, },
   46 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::child::Launch`, },
   47? `sake::win::kernel32::apc::Apcs`,
+  48? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::inifile::write::Stage`, },
 };
 `sake::win::kernel32::affinity::Placement` = {
   1 u8,
@@ -706,6 +707,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::inifile::Ask` = <
   1 { 1 { 1? packed u16, }, 2 { 1? packed u16, }, 3 packed u16, 4 u32, },
   2 { 1 packed u16, 2 packed u16, 3 u32, },
+  3 { 1 packed u16, 2 { 1? packed u16, }, 3 { 1? packed u16, }, },
 >;
 `sake::win::kernel32::inifile::Query` = {
   1 { 1 text, 2 text, },
@@ -713,6 +715,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 `sake::run::options::CodePage`,
 };
+`sake::win::kernel32::inifile::write::Stage` = <
+  1 { 1 list packed u8, 2 packed u8, },
+  2 {},
+>;
 `sake::win::kernel32::lockex::Waiting` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 u32,
@@ -1813,6 +1819,41 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
   6 {},
+>;
+`sake_d3d11_core::layout::Level` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 array 3 packed u32,
+};
+`sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>` = {
+  1 `sake_d3d11_core::resource::Shape`,
+  2 packed u32,
+  3 u32,
+  4 `sake_d3d11_core::unit::Unit`,
+  5 u32,
+  6 u32,
+  7 u32,
+  8 `sake_d3d11_core::resource::Usage`,
+  9 u32,
+  10 u32,
+  11 u32,
+  12 u32,
+  13 u32,
+  14 list `sake_d3d11_core::layout::Level`,
+  15 `sake_dxgi::d3d11::store::Memory`,
+};
+`sake_d3d11_core::resource::Shape` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
+`sake_d3d11_core::resource::Usage` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
 >;
 `sake_d3d11_core::unit::Block` = <
   1 {},
@@ -3050,7 +3091,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_dxgi::d3d11::Kind` = <
   1 { 1 `sake_dxgi::d3d11::bind::Pipeline`, },
-  2 { 1 `sake_dxgi::d3d11::resource::Resource`, },
+  2 { 1 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>`, },
   3 { 1 `sake_dxgi::d3d11::view::View`, },
   4 { 1 `sake_dxgi::d3d11::states::State`, },
   5 { 1 `sake_dxgi::d3d11::query::Query`, },
@@ -3105,35 +3146,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake_dxgi::d3d11::query::Progress`,
 };
-`sake_dxgi::d3d11::resource::Resource` = {
-  1 `sake_dxgi::d3d11::resource::Shape`,
-  2 packed u32,
-  3 u32,
-  4 `sake_d3d11_core::unit::Unit`,
-  5 u32,
-  6 u32,
-  7 u32,
-  8 `sake_dxgi::d3d11::resource::Usage`,
-  9 u32,
-  10 u32,
-  11 u32,
-  12 u32,
-  13 u32,
-  14 list `sake_dxgi::d3d11::store::Level`,
-  15 `sake_dxgi::d3d11::store::Memory`,
-};
-`sake_dxgi::d3d11::resource::Shape` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
-`sake_dxgi::d3d11::resource::Usage` = <
-  1 {},
-  2 {},
-  3 {},
-  4 {},
->;
 `sake_dxgi::d3d11::shader::Place` = {
   1 usize,
   2 u32,
@@ -3155,12 +3167,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_dxgi::d3d11::states::Class`,
   2 u32,
   3 packed u32,
-};
-`sake_dxgi::d3d11::store::Level` = {
-  1 u32,
-  2 u32,
-  3 u32,
-  4 array 3 packed u32,
 };
 `sake_dxgi::d3d11::store::Memory` = <
   1 { 1 `sake_raster::shading::contents::Contents`, },

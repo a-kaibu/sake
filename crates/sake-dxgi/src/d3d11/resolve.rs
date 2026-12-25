@@ -4,7 +4,8 @@
 //! 四つの同じ値の平均を取る。
 
 use sake_d3d11_core::formats::support;
-use super::resource::{Resource, Shape, Usage};
+use super::resource::Resource;
+use sake_d3d11_core::resource::{Shape, Usage};
 use super::shrink::grid;
 use super::store;
 use sake_d3d11_core::unit::family;
