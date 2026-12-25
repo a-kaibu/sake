@@ -7,8 +7,9 @@
 use crate::win::args::{DataLength, Flags};
 use sake_cpu::exec::Access;
 
-use sake_kernel32_core::pipe::link::{Mode, Side, Work};
-use super::{Asked, Family, Outs, Rights, end_of, start};
+use sake_kernel32_core::pipe::info::mode_of;
+use sake_kernel32_core::pipe::link::Work;
+use super::{Asked, Outs, Rights, end_of, start};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
@@ -31,43 +32,6 @@ pub static APIS: [Api; 7] = [
     api!(Kernel32, "SetNamedPipeHandleState", set_named_pipe_handle_state),
     api!(Kernel32, "TransactNamedPipe", transact_named_pipe),
 ];
-
-/// PIPE_NOWAIT。
-const NOWAIT: u32 = 1;
-/// PIPE_READMODE_MESSAGE。
-const READ_MESSAGE: u32 = 2;
-
-/// GetNamedPipeInfo の作りのビット。
-///
-/// # 契約
-/// - 後: PIPE_SERVER_END (1)・PIPE_TYPE_MESSAGE (4)・PIPE_REJECT_REMOTE_CLIENTS (8) @kani(named_pipe_modes) @test(sake::guests npname::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットの和は Flux の篩型に無い
-pub(super) const fn kind(side: Side, family: Family) -> u32 {
-    let server = if matches!(side, Side::Server) { 1 } else { 0 };
-    server | if family.message { 4 } else { 0 } | if family.local { 8 } else { 0 }
-}
-
-/// 読み方と待ち方 `mode` のビット。
-///
-/// # 契約
-/// - 後: PIPE_NOWAIT (1)・PIPE_READMODE_MESSAGE (2) @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ビットの和は Flux の篩型に無い
-pub(super) const fn way(mode: Mode) -> u32 {
-    (if mode.nowait { NOWAIT } else { 0 }) | if mode.message { READ_MESSAGE } else { 0 }
-}
-
-/// 読み方と待ち方のビット `value` の設定。
-///
-/// # 契約
-/// - 拒む: 知らないビットがあれば `None`
-/// - 後: [`way`] で `value` に戻る設定 @kani(named_pipe_modes) @test(sake::guests npmessage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
-const fn mode_of(value: u32) -> Option<Mode> {
-    if value & !(NOWAIT | READ_MESSAGE) != 0 { None } else { Some(Mode { message: value & READ_MESSAGE != 0, nowait: value & NOWAIT != 0 }) }
-}
 
 /// `ConnectNamedPipe(端, OVERLAPPED)`。
 ///
@@ -305,6 +269,3 @@ fn transact_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, send, send_len,
         Err(error) => ctx.fail(error, FALSE),
     }
 }
-
-#[cfg(kani)]
-mod proofs;
