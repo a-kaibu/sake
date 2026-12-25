@@ -47,7 +47,8 @@ fn dxfont_tables(guest: &Path, out: &Path) -> Done {
 fn indexed_tables(guest: &Path, out: &Path) -> Done {
     pair(guest, out, ["devcaps.golden", "dibcaps.golden"], "devcaps_table.rs", indexed::device_caps)?;
     emit(out, &guest.join("palette.golden"), "palette_table.rs", indexed::default_palette)?;
-    emit(out, &guest.join("stock.golden"), "stock_table.rs", indexed::stock_objects)
+    emit(out, &guest.join("stock.golden"), "stock_table.rs", indexed::stock_objects)?;
+    emit(out, &guest.join("stock.ja-golden"), "stock_japanese_table.rs", indexed::japanese_stock_fonts)
 }
 
 /// 日本語版 Windows の、ビットマップの書体・制御文字・書体のつなぎの表と、視覚スタイルの進み具合の棒の絵。`cp932` は guest/cp932.golden の中身。

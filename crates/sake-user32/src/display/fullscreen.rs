@@ -1,4 +1,5 @@
-//! 全画面の装置 (Direct3D) が user32 の中で行うことの入口。名前に `::` があるので、ゲストの GetProcAddress では引けない。
+//! 全画面の装置 (Direct3D) が user32 の中で行うことの入口。user32 の export しない入口 ([`sake::win::leaf::Leaf`] の entries) なので、ゲストの
+//! GetProcAddress では引けず、Windows の export の表にも載らない。
 //!
 //! Windows 実機 (guest/d3d8full.golden) の順: 画面の大きさを替えて WM_DISPLAYCHANGE を配り、窓の様式から枠とボタンと
 //! WS_POPUP を除き (WM_STYLECHANGING・WM_STYLECHANGED)、拡張の様式の書き換えを知らせてから最前面にする。窓の長方形は画面の全体に
@@ -27,7 +28,7 @@ use super::BITS;
 use super::switch::WM_DISPLAYCHANGE;
 
 /// 全画面の装置の入口。
-pub static APIS: [Api; 3] = [
+pub static ENTRIES: [Api; 3] = [
     row!(User32, "sake::ScreenMode", screen_mode),
     row!(User32, "sake::Cover", cover),
     row!(User32, "sake::Uncover", uncover),
