@@ -133,8 +133,7 @@ impl Windows {
         let Some((selector, piece)) = system.global.find(handle) else { return Ok(0) };
         let old = *piece;
         let Some((base, block)) = self.block16(env, size)? else { return Ok(0) };
-        let mut kept = vec![0; usize::try_from(old.size.min(size.get())).map_err(|_| state("塊の大きさ"))?];
-        abi::read_into(self.core.process, env, old.base, &mut kept).or_fault()?.map_err(|_| state("大域ヒープの塊を読めない"))?;
+        let kept = abi::read_vec(self.core.process, env, old.base, usize::try_from(old.size.min(size.get())).map_err(|_| state("塊の大きさ"))?).or_fault()?.map_err(|_| state("大域ヒープの塊を読めない"))?;
         abi::write_bytes(self.core.process, env, base, &kept).or_fault()?.map_err(|_| state("大域ヒープの塊へ書けない"))?;
         let system = self.win16.running_mut()?;
         let placed = system.selectors.replace(selector, block).map_err(|_| state("大域ヒープのセレクター"))?;

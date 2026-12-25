@@ -140,10 +140,9 @@ fn source(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: u32, bytes: 
     let mut left = bytes;
     while left != 0 {
         let count = left.min(CHUNK);
-        let mut chunk = vec![0u8; crate::guest::host_len(count)];
-        if abi::read_into(ctx.process(), ctx.env(), at, &mut chunk).or_fault()?.is_err() {
+        let Ok(chunk) = abi::read_vec(ctx.process(), ctx.env(), at, crate::guest::host_len(count)).or_fault()? else {
             return Err(unsupported(api, Oleaut32Case::BstrUnreadable));
-        }
+        };
         contents.extend_from_slice(&chunk);
         at = Va::new(at.get().wrapping_add(count));
         left = left.saturating_sub(count);

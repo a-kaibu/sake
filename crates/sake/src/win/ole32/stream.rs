@@ -278,10 +278,7 @@ fn read(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, V
 fn write(ctx: &mut Ctx<'_, '_, Ole32>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Write";
     let room = flow::room(ctx, API, this.0, count.0)?;
-    let mut bytes = vec![0; host_len(count.0)];
-    if count.0 != 0 && abi::read_into(ctx.process(), ctx.env(), buffer, &mut bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, Ole32Case::UnreadableBytes));
-    }
+    let bytes = if count.0 == 0 { Vec::new() } else { abi::read_vec(ctx.process(), ctx.env(), buffer, host_len(count.0)).or_unsupported(API, Ole32Case::UnreadableBytes)? };
     flow::fill(ctx, room, &bytes)?;
     tell(ctx, API, done.get(), &count.0.to_le_bytes())?;
     Ok(Reply::Return(S_OK))

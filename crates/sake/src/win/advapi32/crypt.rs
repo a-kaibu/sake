@@ -271,10 +271,10 @@ fn crypt_hash_data(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, data, size, flags): (
         Ok(_) => {}
     }
     let at = ctx.at();
-    let mut bytes = vec![0u8; usize::try_from(size.0).map_err(|_| state("データの長さ"))?];
-    if let Err(reply) = abi::read_into(ctx.process(), ctx.env(), data, &mut bytes).or_raise(at)? {
-        return Ok(reply);
-    }
+    let bytes = match abi::read_vec(ctx.process(), ctx.env(), data, usize::try_from(size.0).map_err(|_| state("データの長さ"))?).or_raise(at)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     if let Ok(hashing) = ctx.dll_mut().crypt.hash(hash.0) {
         hashing.add(&bytes);
     }

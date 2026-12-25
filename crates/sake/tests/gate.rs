@@ -54,6 +54,27 @@ fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
     }
 }
 
+/// 関数がホストから一度に取ってよいバイト数。
+const HELD: u64 = 1 << 29;
+
+/// ゲストが渡した長さの分だけホストのメモリを取るのは、その長さが読めるときだけ。
+#[test]
+fn a_length_the_guest_cannot_back_takes_no_host_memory() {
+    let patterns: [fn(usize) -> Arg; 4] = [
+        |_| Arg::Value(u32::MAX),
+        |at| if at.is_multiple_of(2) { Arg::Data(64) } else { Arg::Value(0x7FFF_FFFF) },
+        |at| if at.is_multiple_of(2) { Arg::Value(0x7FFF_FFFF) } else { Arg::Data(64) },
+        |at| [Arg::Value(1252), Arg::Value(0), Arg::Data(64)].get(at).copied().unwrap_or(Arg::Value(0x7FFF_FFFF)),
+    ];
+    for api in sake_windows::SHELF.tables(sake::win::api::Dll::Kernel32).iter().copied().flatten() {
+        for pattern in patterns {
+            let calls = [Call { dll: Dll::Kernel32, function: api.name, args: (0..usize::from(api.args)).map(pattern).collect() }];
+            let held = allocation_counter::measure(|| drop(execute(&program(&calls, b"abc")))).bytes_max;
+            assert!(held < HELD, "{calls:?}: {held} バイト");
+        }
+    }
+}
+
 /// 作ったハンドルを後の呼び出しへ渡せる: 開いたファイルを読み、閉じ、閉じたものはもう閉じられない。
 #[test]
 fn a_built_program_passes_a_handle_from_one_call_to_the_next() {

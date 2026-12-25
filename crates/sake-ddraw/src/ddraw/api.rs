@@ -152,11 +152,7 @@ pub(super) use super::desc::FX_LEN;
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0u8; host_len(len)];
-    match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
-        Ok(()) => Ok(bytes),
-        Err(_) => Err(unsupported(api, DdrawCase::UnreadableArgs)),
-    }
+    abi::read_vec(ctx.process(), ctx.env(), Va::new(addr), host_len(len)).or_unsupported(api, DdrawCase::UnreadableArgs)
 }
 
 /// ゲストのメモリの `N` 個の 32 ビットの語 (小さい端)。読めなければ扱わない使い方。

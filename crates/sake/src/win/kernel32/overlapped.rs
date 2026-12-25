@@ -442,10 +442,10 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         }
         return finish(ctx, &overlap, Status::Locked, 0);
     }
-    let mut data = vec![0u8; if reading { 0 } else { host_len(len) }];
-    if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault, Side::In), FALSE);
-    }
+    let data = match abi::read_vec(ctx.process(), ctx.env(), buffer, if reading { 0 } else { host_len(len) }).or_fault()? {
+        Ok(data) => data,
+        Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::In), FALSE),
+    };
     if len == 0 {
         return finish(ctx, &overlap, Status::Success, 0);
     }

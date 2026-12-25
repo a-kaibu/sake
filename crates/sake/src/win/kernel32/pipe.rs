@@ -772,10 +772,10 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: EndKey, reading: bo
     if ctx.dll().pipes.joined(end).is_some_and(|(_, _, pipe)| pipe.link.stage() == Stage::Closing) {
         return ctx.fail(NO_DATA, FALSE);
     }
-    let mut bytes = vec![0; host_len(len)];
-    if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut bytes).or_fault()? {
-        return ctx.fail(WinError::of_buffer(fault, Touch::Caught), FALSE);
-    }
+    let bytes = match abi::read_vec(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
+        Ok(bytes) => bytes,
+        Err(fault) => return ctx.fail(WinError::of_buffer(fault, Touch::Caught), FALSE),
+    };
     start(ctx, end, Work::Write(bytes), Outs::Write { count }, notice)
 }
 

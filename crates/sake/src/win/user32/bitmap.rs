@@ -105,9 +105,8 @@ fn load_bitmap_a(ctx: &mut Ctx<'_, '_, User>, (hinst, name): (Hinstance, Va)) ->
 /// 篩型で絞らない: 番地や長さはどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 fn read_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32, len: u32) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0u8; host_len(len)];
-    if abi::read_into(ctx.core().process, ctx.env(), Va::new(at), &mut bytes).or_fault()?.is_err() {
+    let Ok(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), host_len(len)).or_fault()? else {
         return Err(unsupported(api, User32Case::UnreadableBitmapResource));
-    }
+    };
     Ok(bytes)
 }
