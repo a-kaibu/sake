@@ -31,13 +31,13 @@ pub(super) const POOL_SYSTEMMEM: u32 = 2;
 pub(super) const POOL_SCRATCH: u32 = 3;
 
 /// D3DLOCK_READONLY。
-const LOCK_READONLY: u32 = 0x10;
+pub(super) const LOCK_READONLY: u32 = 0x10;
 /// D3DLOCK_NOSYSLOCK。
 const LOCK_NOSYSLOCK: u32 = 0x800;
 /// D3DLOCK_DISCARD。
 const LOCK_DISCARD: u32 = 0x2000;
 /// D3DLOCK_NO_DIRTY_UPDATE。
-const LOCK_NO_DIRTY_UPDATE: u32 = 0x8000;
+pub(super) const LOCK_NO_DIRTY_UPDATE: u32 = 0x8000;
 
 /// 画素の置き場所。
 #[derive(Debug, Save)]
@@ -248,6 +248,29 @@ impl Image {
         matches!(self.hold, Hold::Dc(_))
     }
 
+    /// 立体の段に Lock の印を付ける。
+    ///
+    /// # 契約
+    /// - 前: 貸していない @caller
+    /// - 後: Lock している @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) const fn hold_locked(&mut self) {
+        self.hold = Hold::Locked;
+    }
+
+    /// Lock を解く。
+    ///
+    /// # 契約
+    /// - 後: Lock していれば解いて真、他は何も変えず偽 @test(sake::guests d3d9volume::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) const fn release_lock(&mut self) -> bool {
+        let locked = matches!(self.hold, Hold::Locked);
+        if locked {
+            self.hold = Hold::Free;
+        }
+        locked
+    }
+
     /// Lock も GetDC もしていないか。
     ///
     /// # 契約
@@ -258,7 +281,7 @@ impl Image {
 }
 
 /// Lock の旗を、測った組か確かめる。
-fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
+pub(super) fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
     let plain = flags & !(LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE) == 0;
     if plain || flags == LOCK_DISCARD { Ok(()) } else { Err(unsupported(api, D3d9Case::LockFlags)) }
 }

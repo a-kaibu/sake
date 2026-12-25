@@ -2295,6 +2295,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 `sake_d3d9_core::d3d9::block::Block`, },
   11 { 1 `sake_d3d9::d3d9::chain::Chain`, },
   12 { 1 `sake_d3d9::d3d9::query::Query`, },
+  13 { 1 `sake_d3d9::d3d9::object::VolumeLevel`, },
 >;
 `sake_d3d9::d3d9::object::Object` = {
   1 u32,
@@ -2312,6 +2313,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 { 1? u32, }, 2 u32, 3 `sake_d3d9::d3d9::image::Image`, },
   3 { 1 u32, 2 `sake_d3d9::d3d9::image::Image`, },
 >;
+`sake_d3d9::d3d9::object::VolumeLevel` = {
+  1 u32,
+  2 usize,
+};
 `sake_d3d9::d3d9::query::Asked` = <
   1 {},
   2 {},
@@ -2353,6 +2358,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d9::d3d9::texture::Form` = <
   1 {},
   2 {},
+  3 {},
 >;
 `sake_d3d9::d3d9::texture::Level` = {
   1 `sake_d3d9::d3d9::image::Image`,
@@ -2368,6 +2374,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 packed u8,
   8? `sake_d3d9::d3d9::texture::Form`,
   9? list `sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>`,
+  10? `sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d9::surface::Cuboid>`,
 };
 `sake_d3d9::d3d9::validator::Phase` = <
   1 {},
@@ -2384,6 +2391,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_d3d9_core::common::Dirty<sake_d3d9::d3d8::image::Area>` = {
   1 list `sake_d3d9::d3d8::image::Area`,
+};
+`sake_d3d9_core::common::Dirty<sake_d3d9_core::d3d9::surface::Cuboid>` = {
+  1 list `sake_d3d9_core::d3d9::surface::Cuboid`,
 };
 `sake_d3d9_core::common::Dirty<sake_raster::geom::Rect<u32>>` = {
   1 list `sake_raster::geom::Rect<u32>`,
@@ -2468,12 +2478,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, },
   2 { 1 packed u32, },
 >;
+`sake_d3d9_core::d3d9::surface::Cuboid` = {
+  1 `sake_raster::geom::Rect<u32>`,
+  2 u32,
+  3 u32,
+};
 `sake_d3d9_core::d3d9::surface::Shape` = {
   1 u32,
   2 u32,
   3 u32,
   4 u32,
   5 u32,
+  6? u32,
 };
 `sake_ddraw::ddraw::Backing` = {
   1 u32,
