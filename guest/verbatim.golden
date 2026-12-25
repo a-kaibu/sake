@@ -1,0 +1,12 @@
+mkdir: 0x00000001 error=0x000004d2
+create: 0x00000001 error=0x00000000
+open: 0x00000001 error=0x00000000
+missing.file: 0x00000000 error=0x00000002
+missing.folder: 0x00000000 error=0x00000003
+file: 0x00000020 error=0x000004d2
+folder: 0x00000010 error=0x000004d2
+folder.slash: 0x00000010 error=0x000004d2
+file.case: 0x00000020 error=0x000004d2
+delete: 0x00000001 error=0x000004d2
+rmdir: 0x00000001 error=0x000004d2
+verbatim: end

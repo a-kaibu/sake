@@ -9,10 +9,11 @@ fn ddraw_device_holds() {
         0 => Rasterizer::Rgb,
         1 => Rasterizer::Mmx,
         2 => Rasterizer::Hal,
+        3 => Rasterizer::Ramp,
         _ => Rasterizer::Tnl,
     };
     let holds = rasterizer.holds();
-    assert_eq!(holds, if matches!(rasterizer, Rasterizer::Rgb | Rasterizer::Mmx) { 6 } else { 7 });
+    assert_eq!(holds, if matches!(rasterizer, Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Ramp) { 6 } else { 7 });
 }
 
 /// レンダーステートの既定: 描く仕組みに依らず同じステートが有効で、値が違うのはハードウェアの装置の 2 と 40 だけ。

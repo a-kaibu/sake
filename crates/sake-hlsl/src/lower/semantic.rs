@@ -178,7 +178,7 @@ pub(super) fn meant(rows: &mut Rows, target: Target, output: bool) -> Result<(),
                 notes.push(Note::wrong(own.mark, "X4555", format!("invalid type used for '{title}' input semantics, must be integral")));
             }
             Role::Named(1) if target.stage == Stage::Pixel => own.mode = if own.mode == 3 || own.mode == 5 { 5 } else { 4 },
-            Role::Color => own.register = u8::try_from(own.index).ok(),
+            Role::Color => own.register = Some(own.index),
             Role::Plain | Role::Named(_) | Role::Special(_) => {}
         }
     }

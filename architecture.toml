@@ -201,6 +201,7 @@ process_globals = []
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
 dependencies = ["flux-rs", "libm", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -340,7 +341,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy"]
+dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-crt", "sake-font", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-num", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-variant", "sake-vector", "sake-win16", "sake-win64", "sake-x64", "sha2", "zerocopy"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -381,7 +382,7 @@ process_globals = []
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-raster"]
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -432,9 +433,31 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-kernel32-core]
+about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-save"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
 dependencies = ["flux-rs", "sake-raster", "sake-save", "sake-shader"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dwrite-core]
+about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -476,7 +499,7 @@ process_globals = []
 
 [component.sake-dwrite]
 about = "葉の DLL の dwrite (DirectWrite)"
-dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-tablegen", "sake-user32", "sake-gdi32", "sake-dwrite-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -627,9 +650,31 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-shlwapi-core]
+about = "shlwapi の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = []
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-shlwapi]
 about = "葉の DLL の shlwapi (シェルの軽い道具)"
-dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-shlwapi-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-dsound-core]
+about = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-num", "sake-save"]
+optional = ["libm", "proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -639,7 +684,7 @@ process_globals = []
 
 [component.sake-dsound]
 about = "葉の DLL の dsound (DirectSound)"
-dependencies = ["flux-rs", "kome", "sake", "sake-winmm", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "kome", "sake", "sake-dsound-core", "sake-winmm", "sake-num", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -9,10 +9,12 @@ use sake::win::args::{DataLength, Index};
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 
-use super::formats::{self, Aim, Answer};
+use sake_gl::surface::{MAIN_PLANE, Refused};
+
+use super::answers::{Aim, Answer, Respond};
+use super::formats;
 use super::paint::flip;
-use super::seen::MAIN_PLANE;
-use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
+use super::{Opengl32, needs};
 
 /// gdi32 が呼ぶ入口。
 pub static ENTRIES: [Api; 5] = [
@@ -79,7 +81,7 @@ fn get_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (Hgdi,)) -> Result<R
         };
         match chosen {
             Some(number) => Answer::quiet(number.get()),
-            None if ctx.dll().asked => Answer::fail(INVALID_PIXEL_FORMAT),
+            None if ctx.dll().asked => Answer::fail(Refused::InvalidPixelFormat),
             None => Answer::quiet(0),
         }
         .reply(ctx)

@@ -21,7 +21,7 @@ use crate::text::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
 fn rnd(n: i64, d: i64) -> i64 {
-    floor_div(n.checked_mul(2).unwrap_or(i64::MAX).checked_add(d).unwrap_or(i64::MAX), d.checked_mul(2).unwrap_or(1))
+    floor_div(n.saturating_mul(2).saturating_add(d), d.saturating_mul(2))
 }
 
 
@@ -48,19 +48,19 @@ pub struct Sized {
 impl Sized {
     /// フォントの単位の値をピクセルに (半分上に丸める)。
     fn px(&self, v: i64) -> i64 {
-        rnd(v.checked_mul(self.num).unwrap_or(i64::MAX), self.den)
+        rnd(v.saturating_mul(self.num), self.den)
     }
 
     /// フォントの単位の値を丸めた ppem の 1/64 ピクセルに。
     fn q(&self, v: i64) -> i64 {
-        rnd(v.checked_mul(self.ppem).unwrap_or(i64::MAX).checked_mul(64).unwrap_or(i64::MAX), self.upm)
+        rnd(v.saturating_mul(self.ppem).saturating_mul(64), self.upm)
     }
 
     /// グリフの点を 1/64 ピクセルに (斜体ならずらす)。
     fn point(&self, x: i64, y: i64) -> (i64, i64) {
         let (qx, qy) = (self.q(x), self.q(y));
         if self.italic {
-            (qx.checked_add(shear(qy)).unwrap_or(i64::MAX), qy)
+            (qx.saturating_add(shear(qy)), qy)
         } else {
             (qx, qy)
         }
@@ -69,7 +69,7 @@ impl Sized {
 
 /// 斜体の合成のずらし: 1/64 ピクセルの y (上向き) に 0x5700 / 2^16 を掛けて、半分を遠くに丸める。
 fn shear(y: i64) -> i64 {
-    let p = y.checked_mul(0x5700).unwrap_or(i64::MAX);
+    let p = y.saturating_mul(0x5700);
     p.saturating_add(0x8000).saturating_sub(i64::from(p < 0)) >> 16
 }
 

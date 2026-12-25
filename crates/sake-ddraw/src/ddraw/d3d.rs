@@ -4,6 +4,7 @@
 //! 列挙する装置と D3DDEVICEDESC7 (caps) はこのマシンの実機測定 (target/handoff/d3d7enum-measure.txt)。
 
 pub(super) mod device;
+pub(super) mod early;
 mod draw;
 mod enumerate;
 mod image;
@@ -51,7 +52,7 @@ pub(super) fn measured7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> R
     let device = any_device7(ddraw, api, this)?;
     match device.rasterizer {
         Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
-        Rasterizer::Tnl => Err(unsupported(api, DdrawCase::HardwareDevice)),
+        Rasterizer::Tnl | Rasterizer::Ramp => Err(unsupported(api, DdrawCase::HardwareDevice)),
     }
 }
 

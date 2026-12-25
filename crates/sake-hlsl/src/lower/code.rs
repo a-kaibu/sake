@@ -38,7 +38,7 @@ pub(super) enum Base {
     /// 値の番号と、その成分。
     Lane(usize, u8),
     /// 入力のレジスタと成分。
-    Input(u8, u8),
+    Input(u32, u8),
     /// レジスタを持たない入力。引数の種類の番号。
     Special(u32),
     /// `cbuffer` の番号、レジスタ、成分、足す番号。
@@ -68,7 +68,7 @@ pub(super) enum Target {
     /// 値の番号。
     Value(usize),
     /// 出力のレジスタ。
-    Output(u8),
+    Output(u32),
     /// レジスタを持たない出力。引数の種類の番号。
     Special(u32),
     /// 添え字で読み書きする並びの番号、レジスタ、足す番号。
