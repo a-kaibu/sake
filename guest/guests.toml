@@ -9144,3 +9144,8 @@ name = "wcsmake"
 about = "道を組み立てる関数の 16 ビットの単位の版のゲスト (`guest/wcsmake.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "iconmade"
+about = "CreateIconIndirect で作ったアイコンとカーソルを GetIconInfo で読み戻すゲスト (`guest/iconmade.c`)。"
+golden = true
