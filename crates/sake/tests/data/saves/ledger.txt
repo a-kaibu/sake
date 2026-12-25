@@ -302,7 +302,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
-  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
+  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
   3 `sake::win::win16::Win16`,
   4 `sake::win::win64::Win64`,
   5 `sake::win::procs::Procs`,
@@ -1248,6 +1248,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 text,
   2 packed u8,
 };
+`sake::win::ntdll::Ntdll` = {};
 `sake::win::ole32::Ole32` = {
   1 `sake::win::ole32::coinit::Com`,
   2 `sake::win::ole32::flow::Streams`,
@@ -1448,7 +1449,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::procs::Parked` = {
   1 `sake::win::Core`,
-  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
+  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
   3 `sake::win::win16::Win16`,
   4 `sake::win::win64::Win64`,
 };
@@ -1491,6 +1492,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 u32, },
   3 {},
+  4 { 1 u32, 2 `sake::win::word::Word`, },
 >;
 `sake::win::series::Calls` = {
   1 u32,
