@@ -32,6 +32,8 @@ ConvertFiberToThread@0
 ConvertThreadToFiber@4
 ConvertThreadToFiberEx@8
 CopyFileA@12
+CopyFileExA@24
+CopyFileExW@24
 CopyFileW@12
 CreateDirectoryA@8
 CreateDirectoryW@8

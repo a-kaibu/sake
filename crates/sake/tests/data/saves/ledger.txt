@@ -357,6 +357,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19 {},
   20 { 1 list `sake::win::callback::FlsCleanup`, 2 `sake::win::callback::FlsDone`, },
   21 { 1 `sake::win::kernel32::apc::Delivered`, },
+  22 { 1 `sake::win::kernel32::copyex::Job`, },
 >;
 `sake::win::crt::Crt` = {};
 `sake::win::encoding::Encoding` = <
@@ -539,6 +540,26 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::console::ConsolePages` = {
   1 u32,
   2 u32,
+};
+`sake::win::kernel32::copyex::Job` = {
+  1 list packed u8,
+  2 list packed u8,
+  3 u64,
+  4 u64,
+  5 bool,
+  6 { 1? `sake::win::kernel32::copyex::Progress`, },
+  7 u32,
+  8 bool,
+  9 { 1? u64, },
+  10 { 1? `sake::svc::attributes::Marks`, },
+  11 { 1? `sake::svc::attributes::Marks`, },
+};
+`sake::win::kernel32::copyex::Progress` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 bool,
 };
 `sake::win::kernel32::cycles::Cycle` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },

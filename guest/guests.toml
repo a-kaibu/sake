@@ -3889,6 +3889,12 @@ about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) �
 golden = true
 
 [[guest]]
+name = "copyex"
+about = "CopyFileExA・CopyFileExW の、進みの手続きの値と呼ばれた時点の写し先・写し元の様子、手続きの答えと取り消しの印が残すもののゲスト (`guest/copyex.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "movecopyw"
 about = "movecopy と同じ列を W 版 (MoveFileW・MoveFileExW・CopyFileW) で動かすゲスト (`guest/movecopyw.c`、中身は `guest/movecopy.h`)。"
 golden = true
