@@ -529,10 +529,10 @@ int _isatty(int fd) {
 }
 
 /* 番号の OS のハンドル。開いていない番号は -1 と EBADF。 */
-int _get_osfhandle(int fd) {
+intptr_t _get_osfhandle(int fd) {
     if (!fd_valid(fd) || fds[fd].handle == INVALID_HANDLE_VALUE) {
         bad_fd();
         return -1;
     }
-    return (int)fds[fd].handle;
+    return (intptr_t)fds[fd].handle;
 }

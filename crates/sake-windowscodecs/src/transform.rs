@@ -165,7 +165,7 @@ fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect):
                 Err(halt) => settled(Err(halt)),
             },
             Object::Clipper(Some(_)) | Object::GuestClipper(_) => settled(Err(Refusal::WrongState.into())),
-            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestTurner(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
+            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestTurner(_) | Object::GuestScaler(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
         };
     }
     settled(clipped(ctx, this.0, under.0, rect))
@@ -215,7 +215,7 @@ fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options):
                 Err(halt) => settled(Err(halt)),
             },
             Object::Turner(Turning::Ready(_)) | Object::GuestTurner(_) => settled(Err(Refusal::WrongState.into())),
-            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
+            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestScaler(_) => Err(unsupported(API, WindowscodecsCase::NotWicObject)),
         };
     }
     settled(turned(ctx, this.0, under.0, options.0))

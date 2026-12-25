@@ -42,6 +42,8 @@ const LSEEK: (&[u8], u16) = (b"_lseek", 199);
 const ERROR: &[u8] = b"___error";
 /// 自分を SIGABRT で終わらせる二つの名前。`__stack_chk_fail` は、番人の値が変わっていた関数が呼ぶ。
 const ABORTS: [&[u8]; 2] = [b"_abort", b"___stack_chk_fail"];
+/// 古い形の表の実行ファイルが取り込む、遅い束縛をする関数の名前。
+const BINDER: &[u8] = b"dyld_stub_binder";
 /// 番人の値の名前と、データの頁の中の位置。
 const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 /// 番人の値。macOS は実行のたびに乱数で決めるので、値を当てにするプログラムは無い。下のバイトは 0 (文字列の書き込みが越えられない)。
@@ -133,6 +135,9 @@ pub fn library() -> Library {
     let at = begin(&mut code);
     abort(&mut code);
     symbols.extend(ABORTS.map(|name| (name, at)));
+    // 遅い束縛の番地は始める前に全て書くので、束ねる役の関数は呼ばれない
+    symbols.push((BINDER, begin(&mut code)));
+    code.extend_from_slice(&[0x0F, 0x0B]);
     let mut data = vec![0; GUARD.1];
     data.extend_from_slice(&GUARD_VALUE.to_le_bytes());
     symbols.push((GUARD.0, PAGE.saturating_add(GUARD.1)));

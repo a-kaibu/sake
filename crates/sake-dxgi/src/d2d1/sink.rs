@@ -2,8 +2,9 @@
 //!
 //! 口の線の方法は、弧の半径と列挙の他は、点の値を確かめずに受ける (NaN と無限大の点も誤りにならない)。
 
+use sake_d2d1_core::arguments::{drawable, known_fill};
 use super::D2d1;
-use super::factory::{E_INVALIDARG, answer, known_fill, reals, refuse};
+use super::factory::{E_INVALIDARG, answer, reals, refuse};
 use super::marks::Flags;
 use sake::win::args;
 use super::figure::{Outline, Piece, Point};
@@ -20,8 +21,6 @@ use sake_vector::real::Real;
 
 /// 線の旗 (D2D1_PATH_SEGMENT) の全て。
 const SEGMENT_FLAGS: u32 = 3;
-/// 弧の最後の向き (D2D1_SWEEP_DIRECTION) と大きさ (D2D1_ARC_SIZE)。
-const LAST_ARC: u32 = 1;
 /// 図形の最後の始め方 (D2D1_FIGURE_BEGIN_HOLLOW)。
 const LAST_BEGIN: u32 = 1;
 
@@ -309,17 +308,6 @@ pub(super) fn add_quadratic_bezier(ctx: &mut Ctx<'_, '_, D2d1>, (this, curve): (
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn add_quadratic_beziers(ctx: &mut Ctx<'_, '_, D2d1>, (this, curves, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     stretch::<4>(ctx, "ID2D1GeometrySink::AddQuadraticBeziers", (this.0, curves, count.0), |outline, points| outline.pull(pair(points)))
-}
-
-/// 弧の記述 (D2D1_ARC_SEGMENT の 7 語) を道が受けるか。
-///
-/// # 契約
-/// - 後: 二つの半径が負でなく (-0 と NaN は負でない)、向きと大きさが 0 か 1 なら `true`。点と傾きは見ない @kani(d2d_arcs) @test(sake::guests d2dfact::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub(super) fn drawable([_, _, width, height, _, sweep, size]: [u32; 7]) -> bool {
-    let negative = |radius: u32| Real::from_bits(radius).below(Real::ZERO);
-    !negative(width) && !negative(height) && sweep <= LAST_ARC && size <= LAST_ARC
 }
 
 /// ID2D1GeometrySink::AddArc。

@@ -48,7 +48,7 @@ pub fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32,
 }
 
 /// 扱わない名前の形の `End`。
-fn refused(api: &'static str, error: PathError) -> End {
+pub(in crate::win) fn refused(api: &'static str, error: PathError) -> End {
     match error {
         PathError::Unsupported(case) => unsupported(api, case),
         PathError::Guest(_) => unsupported(api, Kernel32Case::PathWithoutName),

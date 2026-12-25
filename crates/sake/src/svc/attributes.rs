@@ -98,6 +98,16 @@ impl Attributes {
         Self(self.0 | other.0)
     }
 
+    /// 読み取り専用を外した印 (SHFileOperation が確かめ無しで上書きするか消すファイル。guest/shfileop.golden の
+    /// copy over read only・delete read only)。
+    ///
+    /// # 契約
+    /// - 後: `self` から READONLY を除いたもの @test(sake::guests shfileop::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn writable(self) -> Self {
+        Self(self.0 & !READONLY)
+    }
+
     /// 印の立つ所 `bits` を持つか。
     ///
     /// # 契約

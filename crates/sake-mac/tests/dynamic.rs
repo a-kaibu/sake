@@ -126,4 +126,25 @@ mod dynamic {
             assert_eq!(execute(&file, &[b"a"]).0, End::Signaled(Signal::Abort), "{name}");
         }
     }
+
+    /// 本物の macOS 26 が答えた実行ファイル (kikizake の組 dynamic) は、出力も終わり方も同じ。記録のときと同じ道で動かす。
+    #[test]
+    fn every_dynamic_file_ends_as_on_macos() {
+        let recorded = sake_testkit::mac::dynamic_files().unwrap();
+        assert_eq!(recorded.len(), 17);
+        for (number, (name, file, expected)) in recorded.into_iter().enumerate() {
+            let path = format!("/private/tmp/kikizake-loads/{number}");
+            let mut host = FakeHost::new(Behavior::default());
+            let arguments: &[&[u8]] = &[path.as_bytes()];
+            let contents = Contents { path: path.as_bytes(), arguments, environment: &[] };
+            let outcome = run(&mut host, &mut Whole(&[]), &mut Reference, &mut files(), &file, contents, Options { step_limit: 10_000, ..Options::default() });
+            let end = match outcome.end {
+                End::Exited(code) => format!("exit {code}"),
+                End::Signaled(signal) => format!("signal {}", signal.number()),
+                end @ (End::Refused(_) | End::ArgumentsTooLong | End::Unsupported(_) | End::Aborted(_) | End::Host(_)) => format!("{end:?}"),
+            };
+            let line = format!("{end} {}", hex(host.stdout()));
+            assert_eq!(line.trim_end(), expected, "{name}");
+        }
+    }
 }
