@@ -12,7 +12,7 @@ use super::{Clipper, Device, Entries, Kind, Palette, Surface};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake::win::dsound::api::CLASS_E_NOAGGREGATION;
+use sake::win::ole32::com::CLASS_E_NOAGGREGATION;
 use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
 use sake::run::CodePage;

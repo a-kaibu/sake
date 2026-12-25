@@ -45,7 +45,7 @@ struct View {
 
 /// 流れの位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Spot<T> {
+pub enum Spot<T> {
     /// 先頭からのバイト数。
     At(T),
     /// 番号の読み手が Windows で読み終えた所。どこまで読んだかは測っていない。先頭か終わりからの Seek で決まる。
@@ -60,7 +60,7 @@ impl<T: Copy> Spot<T> {
     /// - 後: 先頭からのバイト数 @test(sake::guests wicframe::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (拒む)
-    pub(in crate::win) const fn known(self) -> Option<T> {
+    pub const fn known(self) -> Option<T> {
         match self {
             Spot::At(at) => Some(at),
             Spot::Adrift(_) => None,
@@ -112,7 +112,8 @@ fn found(ole32: &Ole32, api: &'static str, stream: u32) -> Result<(View, Shared)
 /// - 後: CreateStreamOnHGlobal か Clone の作った、消えていない流れなら真 @test(sake::guests olepicture::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-pub(in crate::win) fn is_stream(ole32: &Ole32, stream: u32) -> bool {
+#[must_use]
+pub fn is_stream(ole32: &Ole32, stream: u32) -> bool {
     ole32.streams.views.counted_value(stream).is_some()
 }
 
@@ -136,7 +137,7 @@ pub(in crate::win) fn place(ole32: &Ole32, api: &'static str, stream: u32) -> Re
 /// - 後: 流れの大きさ。位置が決まっていなくても答える @test(sake::guests wicstream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-pub(in crate::win) fn length(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End> {
+pub fn length(ole32: &Ole32, api: &'static str, stream: u32) -> Result<u32, End> {
     Ok(found(ole32, api, stream)?.1.size)
 }
 
@@ -150,7 +151,7 @@ pub(in crate::win) fn length(ole32: &Ole32, api: &'static str, stream: u32) -> R
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<(), End>)]
-pub(in crate::win) fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, reader: u32) -> Result<(), End> {
+pub fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, reader: u32) -> Result<(), End> {
     let (view, _) = found(ctx.dll(), api, stream)?;
     ctx.dll_mut().streams.views.counted_put(stream, View { at: Spot::Adrift(reader), ..view })
 }
@@ -162,7 +163,7 @@ pub(in crate::win) fn cast_off(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, 
 /// - 後: 位置 @test(sake::guests wicframe::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
-pub(in crate::win) fn spot(ole32: &Ole32, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
+pub fn spot(ole32: &Ole32, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
     Ok(found(ole32, api, stream)?.0.at)
 }
 
@@ -227,7 +228,7 @@ pub(super) fn split(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<u32, End>)]
-pub(in crate::win) fn retain(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<u32, End> {
+pub fn retain(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<u32, End> {
     found(ctx.dll(), api, stream)?;
     ctx.dll_mut().streams.views.counted_add(stream)
 }
@@ -242,7 +243,7 @@ pub(in crate::win) fn retain(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, st
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<u32, End>)]
-pub(in crate::win) fn release(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<u32, End> {
+pub fn release(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<u32, End> {
     found(ctx.dll(), api, stream)?;
     let (left, view) = ctx.dll_mut().streams.views.counted_release(stream)?;
     let Some(view) = view else { return Ok(left) };
@@ -338,7 +339,7 @@ fn pass(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, len: usize
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<Vec<u8>, End>)]
-pub(in crate::win) fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
+pub fn read(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
     let bytes = peek(ctx, api, stream, count)?;
     pass(ctx, api, stream, bytes.len())?;
     Ok(bytes)
@@ -434,7 +435,7 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Ole32>, room: Room, bytes: &[u8]) -> Re
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, &[u8]) -> Result<(), End>)]
-pub(in crate::win) fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, bytes: &[u8]) -> Result<(), End> {
+pub fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, bytes: &[u8]) -> Result<(), End> {
     let count = len32(bytes.len()).ok_or(unsupported(api, Ole32Case::StreamOver4GiB))?;
     let room = room(ctx, api, stream, count)?;
     fill(ctx, room, bytes)
@@ -450,7 +451,7 @@ pub(in crate::win) fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, str
 ///
 /// 篩型で絞らない: ゲストの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
-pub(in crate::win) fn seek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, by: u32, origin: u32) -> Result<Option<u32>, End> {
+pub fn seek(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32, by: u32, origin: u32) -> Result<Option<u32>, End> {
     let (view, shared) = found(ctx.dll(), api, stream)?;
     let to = sought(origin, by, if origin == 1 { view.at(api)? } else { 0 }, shared.size);
     if let Some(at) = to {

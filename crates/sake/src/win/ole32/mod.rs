@@ -8,8 +8,8 @@ pub mod com;
 pub(in crate::win) mod malloc;
 mod propvariant;
 pub mod shared;
-pub(in crate::win) mod flow;
-pub(super) mod stream;
+pub mod flow;
+pub mod stream;
 pub(super) mod taskbar;
 pub mod guidtext;
 mod needs;
@@ -35,6 +35,14 @@ pub struct Ole32 {
     wmi: wmi::Wmi,
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
     classes_opened: bool,
+}
+
+impl crate::win::Windows {
+    /// 動いているプロセスの ole32 の状態 (見るだけ)。
+    #[must_use]
+    pub const fn ole32(&self) -> &Ole32 {
+        &self.own.ole32
+    }
 }
 
 /// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。

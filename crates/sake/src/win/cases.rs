@@ -14,7 +14,6 @@ pub use super::user32::cases::User32Case;
 pub use super::user32::input::cases::InputCase;
 pub use super::user32::clipboard::cases::ClipboardCase;
 pub use super::gdi32::cases::Gdi32Case;
-pub use super::dsound::cases::DsoundCase;
 pub use super::winmm::cases::WinmmCase;
 pub use super::advapi32::cases::Advapi32Case;
 pub use super::appcore::cases::AppcoreCase;
@@ -30,7 +29,6 @@ pub use super::ws2_32::cases::Ws2_32Case;
 pub use super::imm32::cases::Imm32Case;
 pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::avrt::cases::AvrtCase;
-pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::combase::cases::CombaseCase;
 pub use super::psapi::cases::PsapiCase;
 pub use super::winhttp::cases::WinhttpCase;
@@ -44,7 +42,6 @@ pub use super::msacm32::cases::Msacm32Case;
 pub use super::x3daudio1_7::cases::X3daudioCase;
 pub use super::opengl32::cases::Opengl32Case;
 pub use super::quartz::cases::QuartzCase;
-pub use super::windowscodecs::cases::WindowscodecsCase;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。

@@ -15,7 +15,6 @@ mod crt;
 pub mod ctx;
 mod opengl32;
 pub mod quartz;
-pub mod dsound;
 pub mod winhttp;
 pub mod companions;
 pub mod psapi;
@@ -47,7 +46,6 @@ pub mod x3daudio1_7;
 pub mod xaudio2_8;
 pub mod xaudio2_9;
 pub mod avrt;
-mod shlwapi;
 pub mod sfc;
 pub mod shell32;
 pub mod version;
@@ -83,7 +81,6 @@ mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 pub mod user32;
 mod userland;
-pub mod windowscodecs;
 pub mod winmm;
 pub(crate) mod win16;
 mod win64;
@@ -222,7 +219,7 @@ pub struct Windows {
 pub struct Core {
     pub(in crate::win) process: ProcessId,
     /// ゲストに見せるプロセス ID (GetCurrentProcessId)。最初のスレッドの ID はこの 4 後。
-    pub(in crate::win) pid: u32,
+    pub pid: u32,
     /// 起こしたプロセスのプロセス ID。
     pub(in crate::win) parent_pid: u32,
     pub(in crate::win) gates: Vec<GateTarget>,
@@ -277,7 +274,7 @@ pub struct Core {
     /// このプロセスが字の並びを測ったか。
     pub(in crate::win) texts: gdi32::text::extent::Measured,
     /// した、DLL を読み込む動作。
-    pub(in crate::win) deeds: companions::Deeds,
+    pub deeds: companions::Deeds,
     /// 実行に入れた葉の DLL の一覧。
     pub(in crate::win) leaves: leaf::Shelf,
 }

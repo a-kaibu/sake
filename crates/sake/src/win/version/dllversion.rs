@@ -22,11 +22,11 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// DLL の版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct DllVersion {
+pub struct DllVersion {
     /// 版の上の二つと建ての番号と QFE (版の資源の 4 語)。
-    pub(in crate::win) file: [u16; 4],
+    pub file: [u16; 4],
     /// dwPlatformID (DLLVER_PLATFORM_WINDOWS 1・DLLVER_PLATFORM_NT 2)。
-    pub(in crate::win) platform: u32,
+    pub platform: u32,
 }
 
 /// 大きさ `size` の構造体の、cbSize の後ろに書くバイトと、書く長さ。
@@ -58,7 +58,7 @@ fn words(size: u32, version: DllVersion) -> Option<([u32; 7], usize)> {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, Va, DllVersion) -> Result<Reply, End>)]
-pub(in crate::win) fn answer<D: DllState>(ctx: &mut Ctx<'_, '_, D>, info: Va, version: DllVersion) -> Result<Reply, End> {
+pub fn answer<D: DllState>(ctx: &mut Ctx<'_, '_, D>, info: Va, version: DllVersion) -> Result<Reply, End> {
     let size = match ctx.read_or_raise::<u32>(info)? {
         Ok(size) => size,
         Err(raise) => return Ok(raise),

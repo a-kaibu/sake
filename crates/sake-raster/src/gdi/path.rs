@@ -1,0 +1,161 @@
+//! DC のパス: BeginPath から EndPath までの記録と、できたパス (guest/gdipath.golden と kikizake の GDI.PATH)。
+
+use super::figure::{Figure, Segment, Spot};
+use crate::division::floor_div;
+
+/// 記録の間のパス。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Recording {
+    /// 記録した輪郭。どれも線か曲線を持つ。
+    figures: Vec<Figure>,
+    /// 最後の輪郭を足した後で、位置を動かすか写像を変えたか。
+    lifted: bool,
+}
+
+impl Recording {
+    /// 今の位置 `from` から線を続ける。
+    ///
+    /// # 契約
+    /// - 後: 最後の輪郭が開いていて `from` で終わり、その後で [`Bracket::lift`] していなければそこに足し、他は `from` から新しい輪郭を始める @test(lines_continue_the_figure_that_ends_here) @test(a_moved_position_starts_a_figure)
+    pub fn extend(&mut self, from: Spot, segments: impl IntoIterator<Item = Segment>) {
+        let segments = segments.into_iter();
+        match self.figures.last_mut().filter(|last| !self.lifted && !last.closed && last.end() == from) {
+            Some(open) => open.segments.extend(segments),
+            None => self.figures.push(Figure { start: from, segments: segments.collect(), closed: false }),
+        }
+        self.lifted = false;
+    }
+
+    /// 輪郭 (あれば) を足す。
+    ///
+    /// # 契約
+    /// - 後: 開いた輪郭の終わりに今の位置があれば、次の線はそこに続く @test(lines_continue_the_figure_that_ends_here)
+    pub fn add(&mut self, figure: Option<Figure>) {
+        if let Some(figure) = figure {
+            self.figures.push(figure);
+            self.lifted = false;
+        }
+    }
+
+    /// 最後の輪郭を閉じる (CloseFigure)。輪郭が無ければ何もしない。
+    ///
+    /// # 契約
+    /// - 後: 最後の輪郭は閉じている @test(lines_continue_the_figure_that_ends_here)
+    pub fn close(&mut self) {
+        if let Some(last) = self.figures.last_mut() {
+            last.closed = true;
+        }
+    }
+
+    /// 記録を終えたパス (EndPath)。
+    fn finished(self) -> Path {
+        Path { figures: self.figures }
+    }
+}
+
+/// 記録を終えたパス。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Path {
+    /// 輪郭の並び。
+    figures: Vec<Figure>,
+}
+
+impl Path {
+    /// 輪郭の並び。
+    #[must_use]
+    pub fn figures(&self) -> &[Figure] {
+        &self.figures
+    }
+
+    /// GetPath の点と型の番号。点は最も近い整数 (真ん中は大きい方) の装置の点。
+    ///
+    /// # 契約
+    /// - 後: 28.4 の点を画素の 1/2 で切り上げたもの @test(points_round_to_the_nearest_pixel)
+    #[must_use]
+    pub fn points(&self) -> Vec<((i64, i64), u8)> {
+        let near = |v: i32| floor_div(i64::from(v).saturating_add(8), 16);
+        self.figures.iter().flat_map(Figure::points).map(|((x, y), kind)| ((near(x), near(y)), kind)).collect()
+    }
+
+    /// 曲線を折れ線にする (FlattenPath)。
+    pub fn flatten(&mut self) {
+        for figure in &mut self.figures {
+            *figure = figure.flattened();
+        }
+    }
+}
+
+/// DC のパスの状態。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Bracket {
+    /// パスは無い。
+    #[default]
+    None,
+    /// 記録の途中。
+    Open(Recording),
+    /// 記録を終えた。
+    Closed(Path),
+}
+
+impl Bracket {
+    /// 記録を始める (BeginPath)。前のパスと記録は捨てる。
+    pub fn begin(&mut self) {
+        *self = Bracket::Open(Recording::default());
+    }
+
+    /// 記録を終える (EndPath)。記録の途中でなければ偽で、何も変えない。
+    ///
+    /// # 契約
+    /// - 後: 真なら [`Bracket::Closed`] @test(only_an_open_bracket_ends)
+    pub fn end(&mut self) -> bool {
+        let Bracket::Open(recording) = self else { return false };
+        *self = Bracket::Closed(std::mem::take(recording).finished());
+        true
+    }
+
+    /// 記録の途中なら、次の線に新しい輪郭を始めさせる (MoveToEx と写像の変更)。
+    ///
+    /// # 契約
+    /// - 後: 輪郭は増えない @test(a_moved_position_starts_a_figure)
+    pub const fn lift(&mut self) {
+        if let Bracket::Open(recording) = self {
+            recording.lifted = true;
+        }
+    }
+
+    /// 記録の途中か。
+    #[must_use]
+    pub const fn records(&self) -> bool {
+        matches!(self, Bracket::Open(_))
+    }
+
+    /// 記録の途中なら、その記録。
+    #[must_use]
+    pub const fn recording(&mut self) -> Option<&mut Recording> {
+        match self {
+            Bracket::Open(recording) => Some(recording),
+            Bracket::None | Bracket::Closed(_) => None,
+        }
+    }
+
+    /// 記録を終えたパス。
+    #[must_use]
+    pub const fn finished(&self) -> Option<&Path> {
+        match self {
+            Bracket::Closed(path) => Some(path),
+            Bracket::None | Bracket::Open(_) => None,
+        }
+    }
+
+    /// 記録を終えたパスを変えるために借りる。
+    #[must_use]
+    pub const fn finished_mut(&mut self) -> Option<&mut Path> {
+        match self {
+            Bracket::Closed(path) => Some(path),
+            Bracket::None | Bracket::Open(_) => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -372,6 +372,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-dsound"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-num",
+]
+
+[[package]]
 name = "sake-dwrite"
 version = "0.1.0"
 dependencies = [
@@ -565,6 +575,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-shlwapi"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-tablegen",
+]
+
+[[package]]
 name = "sake-tablegen"
 version = "0.1.0"
 
@@ -625,11 +645,26 @@ dependencies = [
  "sake-d3d9",
  "sake-ddraw",
  "sake-display",
+ "sake-dsound",
  "sake-dwrite",
  "sake-dxgi",
  "sake-gdiplus",
  "sake-input",
+ "sake-shlwapi",
+ "sake-windowscodecs",
  "sha2",
+]
+
+[[package]]
+name = "sake-windowscodecs"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-image",
+ "sake-num",
+ "sake-tablegen",
 ]
 
 [[package]]

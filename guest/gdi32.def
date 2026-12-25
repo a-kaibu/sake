@@ -1,14 +1,17 @@
 LIBRARY gdi32.dll
 EXPORTS
+AbortPath@4
 AddFontMemResourceEx@16
 AddFontResourceExA@12
 AddFontResourceExW@12
 AnimatePalette@16
 Arc@36
 ArcTo@36
+BeginPath@4
 BitBlt@36
 ChoosePixelFormat@8
 Chord@36
+CloseFigure@4
 CombineRgn@16
 CombineTransform@12
 CreateBitmap@20
@@ -44,6 +47,10 @@ CreateRectRgn@16
 CreateRectRgnIndirect@4
 CreateRoundRectRgn@24
 DPtoLP@12
+EndPath@4
+FlattenPath@4
+GetMiterLimit@8
+GetPath@16
 GetViewportExtEx@8
 GetViewportOrgEx@8
 GetWindowExtEx@8
@@ -54,6 +61,7 @@ OffsetViewportOrgEx@16
 OffsetWindowOrgEx@16
 ScaleViewportExtEx@24
 ScaleWindowExtEx@24
+SetMiterLimit@12
 SetRectRgn@20
 CreateSolidBrush@4
 DeleteColorSpace@4

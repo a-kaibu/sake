@@ -19,7 +19,7 @@ use kome::ThreadId;
 use super::api::{At, Call, Dll, MAX_ARGS};
 use super::companions::Deed;
 use super::error::WinError;
-use super::leaf::Loans;
+use super::leaf::{Loans, Requests};
 use super::ole32::com::Interface;
 use super::gates::GateTarget;
 use super::{Core, Env, Reply, Windows, state};
@@ -198,7 +198,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// kome の資源 `object` の印を一つ立てる (イベントを知らせる・スレッドを起こす)。
-    pub(crate) fn raise_signal(&mut self, object: kome::ObjectId) -> Result<(), End> {
+    pub fn raise_signal(&mut self, object: kome::ObjectId) -> Result<(), End> {
         self.env.kernel.signal(self.win.core.process, object, kome::SignalOp::Set(1))?;
         Ok(())
     }
@@ -481,6 +481,21 @@ where
             Some(settle) => settle(&mut ctx, reply),
             None => Ok(reply),
         }
+    }
+}
+
+/// 葉の DLL にも頼む処理の関数 (`fn(&mut Ctx<D>, Requests, A)`、`D` は本体の DLL) の印。
+pub struct Requesting<D, A>(PhantomData<fn() -> (D, A)>);
+
+impl<F, D: DllState<Lent = Within, Side = Within>, A: Args> Handle<Requesting<D, A>> for F
+where
+    F: Copy + for<'w, 'e, 'a, 'l> Fn(&mut Ctx<'w, 'e, D>, Requests<'a, 'l>, A) -> Result<Reply, End>,
+{
+    const ARGS: u8 = arg_byte(A::COUNT);
+
+    fn handle(self, loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+        let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
+        self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), Requests::new(loans), args)
     }
 }
 

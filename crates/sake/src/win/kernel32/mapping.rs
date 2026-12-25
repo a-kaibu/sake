@@ -629,7 +629,7 @@ fn viewed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (key, rights, kind
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
-pub(in crate::win) fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
+pub fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
     let Some(Object::Section(key, rights)) = ctx.core().handles.get(Handle(mapping)) else { return Ok(Err(WinError::INVALID_HANDLE)) };
     if size > i32::MAX.unsigned_abs() {
         return Ok(Err(WinError::code::<87>()));

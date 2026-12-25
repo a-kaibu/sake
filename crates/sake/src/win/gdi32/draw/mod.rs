@@ -18,6 +18,7 @@ mod rect;
 mod region;
 mod rows;
 mod shape;
+mod sink;
 mod strip;
 
 #[cfg(kani)]
@@ -38,7 +39,7 @@ pub(super) use self::polygon::*;
 pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
-use crate::win::gdi32::mapping::Lay;
+use crate::win::gdi32::mapping::{Lay, Shift};
 pub(crate) use self::pixel::draw_bitmap;
 pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
@@ -53,7 +54,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
-use sake_raster::gdi::{arc, bezier, polygon as raster, round, scan};
+use sake_raster::gdi::{polygon as raster, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::entry::{hatch_raw, solid_raw};
@@ -61,6 +62,7 @@ use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY
 use super::tile::{self, Reading};
 use super::wide;
 use self::inks::{Inks, tile_cells};
+use self::sink::{Canvas, Sink, sink};
 use self::pixel::Mix;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
@@ -162,7 +164,7 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
         Pixels::Guest(_) | Pixels::Device { .. } => pixels.layout().bounds(),
     };
     let clip = clipped(current, bounds);
-    Ok(Target { dc: current.without_clips(), pixels, clip })
+    Ok(Target { dc: current.bare(), pixels, clip })
 }
 
 /// 転送元の DC と、その DC から読む画素。
@@ -297,7 +299,7 @@ enum Drawn<'a> {
 ///   ペンの線は `Unsupported`
 /// - 後: 平行移動だけならそのずれ、他は点ごとの写像 @test(sake::guests mapdraw::the_default_host_matches_windows)
 fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<'_>) -> Result<Lay, End> {
-    let map = &target.dc.map;
+    let map = target.dc.place().map();
     if map.shift().is_some() {
         return Ok(Lay::Shift(target.dc.shift(api)?));
     }
@@ -684,19 +686,19 @@ fn readable_point(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result
 }
 
 /// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
-fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
-    read_readable_points(ctx, api, target, points, count)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Shift, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
+fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, shift: Shift, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+    read_readable_points(ctx, shift, points, count)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
 }
 
 /// [`read_points`] と同じく読む。読めない点があれば `None` (Polygon と PolylineTo はエラーを変えずに FALSE にする。
 /// guest/gdibadptr.golden の poly・plto)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Option<Vec<(i64, i64)>>, End>)]
-fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Shift, u32, u32) -> Result<Option<Vec<(i64, i64)>>, End>)]
+fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, shift: Shift, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
     let mut spots = Vec::new();
     for i in 0..count {
         let Some(logical) = readable_point(ctx, points, i)? else { return Ok(None) };
-        spots.push(target.dc.shift(api)?.point(logical[0], logical[1]));
+        spots.push(shift.point(logical[0], logical[1]));
     }
     Ok(Some(spots))
 }

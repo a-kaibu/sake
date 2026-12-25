@@ -31,8 +31,10 @@ mod making;
 pub mod object;
 pub(in crate::win) mod packed;
 pub mod palette;
+pub mod path;
 pub mod pen;
 mod pixelformat;
+mod placement;
 pub mod regions;
 pub(crate) mod mapping;
 mod spare;
@@ -50,7 +52,6 @@ pub(crate) use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect}
 pub(crate) use self::draw::draw_bitmap;
 
 use crate::win::gdi32::colorref::ColorRef;
-use sake_raster::gdi::map::Mapping;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -63,6 +64,9 @@ use self::family::{Family, Handles};
 pub use self::pen::Life;
 use self::text::smooth::ChosenFont;
 use self::dash::ChosenPen;
+use self::path::MiterLimit;
+use self::placement::Placement;
+use sake_raster::gdi::path::Bracket;
 use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
 
@@ -212,8 +216,8 @@ pub struct DcState {
     surface: Surface,
     /// 選んでいるブラシ。
     pub brush: Hgdi,
-    /// 論理の座標から装置の座標への写像。
-    pub map: Mapping,
+    /// 論理の座標から装置の座標への写像と、ペンの位置。
+    place: Placement,
     /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
     pub clip: Option<Held>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
@@ -222,13 +226,15 @@ pub struct DcState {
     pub palette: Hgdi,
     /// 選んでいるペン (作ったときは BLACK_PEN)。
     pub pen: ChosenPen,
-    /// 背景の色と形、文字の色、ブラシの原点、ペンの位置。
+    /// パス: BeginPath からの記録か、EndPath のできたもの (guest/gdipath.golden)。
+    pub path: Bracket,
+    /// 背景の色と形、文字の色、ブラシの原点。
     pub attributes: Attributes,
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
     pub font: ChosenFont,
 }
 
-/// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
+/// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点が 0)。値は確かめずに覚える。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attributes {
     /// 背景の色 (SetBkColor の値そのまま)。
@@ -239,8 +245,6 @@ pub struct Attributes {
     pub text: ColorRef,
     /// ブラシの原点。
     pub brush_origin: BrushOrigin,
-    /// ペンの位置。
-    pub position: [i32; 2],
     /// 伸縮の形 (SetStretchBltMode の値そのまま。作ったときは BLACKONWHITE = 1)。
     pub stretch: u32,
     /// 多角形の塗りの形 (SetPolyFillMode の値そのまま。作ったときは ALTERNATE = 1)。
@@ -261,6 +265,8 @@ pub struct Attributes {
     pub layout: u32,
     /// 色の管理の状態 (SetICMMode の 1 か 2 か 4。作ったときは OFF の 1。guest/dcattr.golden)。
     pub icm: u32,
+    /// 留め継ぎの長さの限り (guest/gdipath.golden)。
+    pub miter: MiterLimit,
     /// 選んでいる色空間 (作ったときは標準の色空間。guest/colorsp.golden)。
     pub color_space: Hgdi,
 }
@@ -273,26 +279,44 @@ const TRANSPARENT: u32 = 1;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef(0x00FF_FFFF), pen_color: ColorRef(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, map: self.map, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, path: self.path.clone(), attributes: self.attributes, font: self.font }
     }
 }
 
 impl DcState {
-    /// 領域を除いた現在の状態。描画の間に持つ写しでは、clip は描画先の `Target` が重ねたものを持つ。
+    /// 写像と位置。
+    #[must_use]
+    pub const fn place(&self) -> &Placement {
+        &self.place
+    }
+
+    /// 写像を `change` で変える。
     ///
     /// # 契約
-    /// - 後: 領域以外は同じで、アプリとシステムの clip は `None` @test(the_gdi_scenario_matches_windows)
+    /// - 後: 写し方が変われば、記録の途中のパスの次の線は新しい輪郭を始める @test(sake::guests gdipath::the_default_host_matches_windows)
+    pub fn remap<T>(&mut self, change: impl FnOnce(&mut sake_raster::gdi::map::Mapping) -> T) -> T {
+        let (answer, turned) = self.place.remap(change);
+        if turned {
+            self.path.lift();
+        }
+        answer
+    }
+
+    /// 領域とパスを除いた現在の状態。描画の間に持つ写しでは、clip は描画先の `Target` が重ねたものを持つ。
+    ///
+    /// # 契約
+    /// - 後: 領域とパスの他は同じで、アプリとシステムの clip もパスも無い @test(the_gdi_scenario_matches_windows)
     /// - 変える: なし
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub const fn without_clips(&self) -> Self {
-        DcState { surface: self.surface, brush: self.brush, map: self.map, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+    pub const fn bare(&self) -> Self {
+        DcState { surface: self.surface, brush: self.brush, place: self.place, clip: None, system: None, palette: self.palette, pen: self.pen, path: Bracket::None, attributes: self.attributes, font: self.font }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -333,7 +357,7 @@ impl Clone for Dc {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Object {
     /// メモリ DC。
-    Dc(Dc),
+    Dc(Box<Dc>),
     /// ビットマップ。選ばれている DC があればその DC。
     Bitmap(Bitmap, Option<Hgdi>),
     /// ブラシ。
@@ -554,8 +578,8 @@ impl Gdi {
     /// # 契約
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), map: Mapping::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() }
+    pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Box<Dc> {
+        Box::new(Dc { state: DcState { surface, brush: self.white_brush(), place: Placement::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), path: Bracket::None, attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() })
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
@@ -802,7 +826,7 @@ mod proofs;
 mod state_tests;
 
 /// この DLL の関数の表。win/gdi32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 28] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 29] = [
     &api::APIS,
     &attrs::APIS,
     &charset::APIS,
@@ -816,6 +840,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 28] = [
     &palette::APIS,
     &pen::APIS,
     &pixelformat::APIS,
+    &path::APIS,
     &regions::APIS,
     &syspalette::APIS,
     &tile::APIS,

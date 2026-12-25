@@ -9,10 +9,11 @@
 use core::any::Any;
 use std::rc::{Rc, Weak};
 
-use kome::{IoId, IoOutcome, ProcessId};
+use kome::{IoId, IoOutcome, ProcessId, ThreadId};
 
 use super::api::{Api, At, Dll, ORDINALS};
 use super::ctx::{Ctx, DllState};
+use super::companions::Deed;
 use super::callback::{Arg, Callback, Then};
 use super::exports::{Exported, by_ordinal};
 use super::{Answered, Env, Reply, Windows, state};
@@ -74,6 +75,96 @@ pub struct Leaf {
     pub tables: &'static [&'static [Api]],
     /// ファイル全体の読み込みを出す DLL の、読み終えた後。
     pub reads: Option<Reads>,
+    /// CoCreateInstance で作れるクラス。
+    pub classes: &'static [Class],
+    /// 本体の出来事を受ける関数。
+    pub hooks: Hooks,
+}
+
+/// CoCreateInstance の作り手の関数: 呼んだ位置と API の名前と IID から、新しい物の `iid` のポインタを作る。物が答えない IID なら `None` (物は残らない)。
+type Make = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, &'static str, [u8; 16]) -> Result<Option<u32>, End>;
+
+/// CoCreateInstance の作り手。関数を、切れ端への参照と同じ構造体 ([`Class`]) に直に置くと Flux が止まるので、包む。
+#[derive(Clone, Copy, Debug)]
+pub struct Maker(pub Make);
+
+/// 葉の DLL がサーバのクラス。
+#[derive(Debug)]
+pub struct Class {
+    /// クラスを指す CLSID の全て。
+    pub ids: &'static [[u8; 16]],
+    /// サーバの DLL を載せる動作。
+    pub deed: Deed,
+    /// 外側のオブジェクトを渡したときの扱い。
+    pub aggregation: Aggregation,
+    /// 作り手。
+    pub make: Maker,
+}
+
+/// クラスの集約の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Aggregation {
+    /// CLASS_E_NOAGGREGATION で断る。
+    Refused,
+    /// 外側を見ずに、集約しない物を作る。
+    Ignored,
+    /// 測っていない。
+    Unmeasured,
+}
+
+/// 裏のスレッドの一回分。自分のスレッドでなければ `None`。
+type Serve = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), ThreadId) -> Result<Option<Reply>, End>;
+
+/// 本体の出来事を受ける、葉の DLL の関数。受けないものは `None`。
+#[derive(Debug)]
+pub struct Hooks {
+    /// プロセスの最後の CoUninitialize の後。
+    pub apartments_ended: Option<fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At) -> Result<(), End>>,
+    /// 音の裏のスレッドが、始まるか待ちが解けた ([`Windows::wave_service_gate`] から始めたスレッド)。
+    pub serve: Option<Serve>,
+    /// 実行かプロセスが終わるので、ホストの資源を返す。
+    pub release_host: Option<fn(&mut Loans<'_>, ProcessId, &mut Env<'_>)>,
+}
+
+impl Hooks {
+    /// 何も受けない。
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, release_host: None };
+}
+
+/// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。
+pub struct Requests<'a, 'l>(&'a mut Loans<'l>);
+
+impl<'a, 'l> Requests<'a, 'l> {
+    /// `loans` の葉の DLL に頼む口。
+    pub(in crate::win) const fn new(loans: &'a mut Loans<'l>) -> Self {
+        Requests(loans)
+    }
+
+    /// クラス `class` の新しい物の、`iid` のポインタ。
+    ///
+    /// # 契約
+    /// - 拒む: 物が答えない IID なら `None`。作り手の失敗は `End`
+    /// - 後: [`Class::make`] の答え @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
+    /// - 変える: ctx, self
+    /// - 失敗: 変えうる ctx, self — 作る途中で止まる
+    pub(in crate::win) fn make<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, class: &Class, (api, iid): (&'static str, [u8; 16])) -> Result<Option<u32>, End> {
+        let at = ctx.at();
+        (class.make.0)(self.0, ctx.whole(), at, api, iid)
+    }
+
+    /// プロセスの最後の CoUninitialize を、受ける葉の DLL の全てに知らせる。
+    ///
+    /// # 契約
+    /// - 後: 受ける DLL の [`Hooks::apartments_ended`] を一度ずつ呼ぶ @test(sake::guests wicthread::the_default_host_matches_windows)
+    /// - 変える: ctx, self
+    /// - 失敗: 変えうる ctx, self — 知らせる途中で止まる
+    pub(in crate::win) fn apartments_ended<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>) -> Result<(), End> {
+        let at = ctx.at();
+        for ended in ctx.core().leaves.hooks().filter_map(|hooks| hooks.apartments_ended) {
+            ended(self.0, ctx.whole(), at)?;
+        }
+        Ok(())
+    }
 }
 
 /// 終端したファイル全体の読み込み。
@@ -118,6 +209,20 @@ impl Shelf {
     /// 葉の DLL `dll`。
     pub(in crate::win) fn get(self, dll: Dll) -> Option<&'static Leaf> {
         self.0.iter().copied().find(|leaf| leaf.dll == dll)
+    }
+
+    /// 葉の DLL の、本体の出来事を受ける関数。
+    pub(in crate::win) fn hooks(self) -> impl Iterator<Item = &'static Hooks> {
+        self.0.iter().map(|leaf| &leaf.hooks)
+    }
+
+    /// CLSID `id` の、葉の DLL がサーバのクラス。
+    ///
+    /// # 契約
+    /// - 拒む: どの葉の DLL のクラスでもなければ `None`
+    /// - 後: `id` を [`Class::ids`] に持つクラス @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
+    pub(in crate::win) fn class(self, id: &[u8; 16]) -> Option<&'static Class> {
+        self.0.iter().flat_map(|leaf| leaf.classes).find(|class| class.ids.contains(id))
     }
 
     /// `dll` の関数の表。実行に入れていない葉の DLL なら空。
@@ -250,20 +355,25 @@ pub fn call<D: Continues>(ctx: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>,
     Reply::Call(Callback { target, args, then: Then::Leaf(Resume { ticket, proceed: proceed::<D> }) })
 }
 
-/// 葉の DLL `$dll` を定める: 処理の関数が状態 `$state` を借りられるようにして、関数の表 `TABLES` を持つ [`Leaf`] を `LEAF` に置く。状態を書かないのは、
-/// 他の葉の DLL の状態で動く DLL。`beside` は処理の関数が一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が戻った後の後始末、`reads` はファイル全体の読み込みの続き。
+/// 葉の DLL `$dll` を定める: 処理の関数が状態 `$state` を借りられるようにして、関数の表 `TABLES` を持つ [`Leaf`] を `LEAF` に置く。
+///
+/// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`beside` は処理の関数が一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
+/// 戻った後の後始末、`reads` はファイル全体の読み込みの続き、`classes` は CoCreateInstance で作れるクラス ([`Class`])、`hooks` は本体の出来事を受ける
+/// 関数 ([`Hooks`])。
 #[macro_export]
 macro_rules! leaf {
     ($dll:ident) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, reads: None };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, reads: None, classes: &[], hooks: $crate::win::leaf::Hooks::NONE };
     };
-    ($dll:ident, $state:ident $(, beside $side:ident)? $(, settles $settle:expr)? $(, reads $reads:expr)?) => {
+    ($dll:ident, $state:ident $(, beside $side:ident)? $(, settles $settle:expr)? $(, reads $reads:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
         /// 実行に入れる葉の DLL。
         pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf {
             dll: $crate::win::api::Dll::$dll,
             tables: &TABLES,
             reads: $crate::win::leaf::leaf!(@reads $($reads)?),
+            classes: $crate::win::leaf::leaf!(@classes $($classes)?),
+            hooks: $crate::win::leaf::leaf!(@hooks $($hooks)?),
         };
 
         /// 葉の DLL の状態。
@@ -298,6 +408,10 @@ macro_rules! leaf {
         let (own, side) = $loans.two($process, ($crate::win::api::Dll::$dll, $crate::win::api::Dll::$side))?;
         Some((own.downcast_mut::<$state>()?, side.downcast_mut::<$side>()?))
     }};
+    (@classes) => { &[] };
+    (@classes $classes:expr) => { $classes };
+    (@hooks) => { $crate::win::leaf::Hooks::NONE };
+    (@hooks $hooks:expr) => { $hooks };
     (@reads) => { None };
     (@reads $reads:expr) => { Some($reads) };
 }

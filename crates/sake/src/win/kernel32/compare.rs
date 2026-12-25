@@ -73,7 +73,7 @@ const fn signed(order: Ordering) -> u32 {
 /// - 後: 並べ方を準備済みにする。準備していなかったなら最後のエラーを 0 にして真 @test(the_krkrboot_scenario_translated_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備済みにした後、最後のエラーを書く途中で止まる
-pub(in crate::win) fn first_compare(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<bool, End> {
+pub fn first_compare(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<bool, End> {
     let first = ctx.dll().sorting == Sorting::Unready;
     if first {
         ctx.dll_mut().sorting = Sorting::Ready;
