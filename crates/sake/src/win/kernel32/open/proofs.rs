@@ -108,7 +108,7 @@ fn create_file_obstacles() {
 }
 
 /// 閉じると消えるファイルを読み取り専用のために拒むのは、在る読み取り専用のファイルを CREATE_NEW (1) の他で開くか、読み取り専用の属性を
-/// 渡して、無いファイルを作る (1・2・4) か、在るファイルを置き換える (2) とき。
+/// 渡して、無いファイルを作る (1・2・4) とき。
 #[kani::proof]
 #[kani::unwind(1)]
 fn create_file_vanishing_readonly() {
@@ -116,7 +116,7 @@ fn create_file_vanishing_readonly() {
     let missing: bool = kani::any();
     let how: u32 = kani::any();
     kani::assume(1 <= how && how <= 5);
-    let makes = if missing { how == 1 || how == 2 || how == 4 } else { how == 2 };
+    let makes = missing && (how == 1 || how == 2 || how == 4);
     let expected = (!missing && how != 1 && bits & 1 != 0) || (makes && flags & 1 != 0);
     assert_eq!(undeletable(Some(Marks::File(Attributes::set(bits))), missing, how, flags), expected);
 }

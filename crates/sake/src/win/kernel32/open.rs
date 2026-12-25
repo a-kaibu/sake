@@ -153,11 +153,11 @@ pub(super) const fn obstacle_error(obstacle: Obstacle) -> WinError {
 /// `missing` はファイルが無いか。
 ///
 /// # 契約
-/// - 後: 前からあるファイルが READONLY を持つか、READONLY を渡して作るか置き換えるなら真 (CREATE_NEW で在るファイルは、在ることを先に答えるので偽) @test(sake::guests closedel::the_default_host_matches_windows) @kani(create_file_vanishing_readonly)
+/// - 後: 前からあるファイルが READONLY を持つか、無いファイルを READONLY を渡して作るなら真。在るファイルは渡した属性を見ない (CREATE_ALWAYS で置き換えても開ける、guest/closedel.golden の over.how=2)。CREATE_NEW で在るファイルは、在ることを先に答えるので偽 @test(sake::guests closedel::the_default_host_matches_windows) @kani(create_file_vanishing_readonly)
 ///
 /// 篩型で絞らない: 開き方と旗はどの値でも (比べるだけ)
 const fn undeletable(marks: Option<Marks>, missing: bool, how: u32, flags: u32) -> bool {
-    let makes = (missing && how != OPEN_EXISTING && how != TRUNCATE_EXISTING) || (!missing && how == CREATE_ALWAYS);
+    let makes = missing && how != OPEN_EXISTING && how != TRUNCATE_EXISTING;
     let guarded = !missing && how != CREATE_NEW && matches!(marks, Some(Marks::File(marks)) if marks.any(attributes::READONLY));
     guarded || (makes && flags & attributes::READONLY != 0)
 }
