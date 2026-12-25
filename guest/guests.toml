@@ -4544,6 +4544,11 @@ about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d8flip"
+about = "並びを入れ替える出し方と矩形を指す Present の Direct3D 8 のゲスト (`guest/d3d8flip.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
@@ -4679,6 +4684,11 @@ golden = true
 [[guest]]
 name = "d3d9block"
 about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/d3d9block.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9random"
+about = "Direct3D 9 の物の寿命と口と状態のブロックへ、乱数の呼び出しの列を当てるゲスト (`guest/d3d9random.c`)。"
 golden = true
 
 [[guest]]
@@ -5965,6 +5975,11 @@ about = "DXGI の工場・アダプタ・出力の縦断シナリオのゲスト
 golden = true
 
 [[guest]]
+name = "d3d10make"
+about = "Direct3D 10・10.1 の装置を作る答え (ドライバの種類・旗・版・段)、QueryInterface と能力の段のゲスト (`guest/d3d10make.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11buffers"
 about = "Direct3D 11 のバッファの見え方 (型のある並び・構造の並び・生のバイト) のゲスト (`guest/d3d11buffers.c`)。"
 golden = true
@@ -6042,6 +6057,16 @@ golden = true
 [[guest]]
 name = "d3d11views"
 about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と、描く先と並べる見え方のゲスト (`guest/d3d11views.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11clash"
+about = "Direct3D 11 の文脈の口の重なりを、場面を絞って測るゲスト (`guest/d3d11clash.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11random"
+about = "Direct3D 11 の文脈の口へ、乱数の呼び出しの列を当てるゲスト (`guest/d3d11random.c`)。"
 golden = true
 
 [[guest]]
@@ -6828,6 +6853,11 @@ about = "d2d1.dll と dwrite.dll を名前で読み込んだ後の最後のエ�
 golden = true
 
 [[guest]]
+name = "loadd3d10"
+about = "d3d10.dll と d3d10_1.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd3d10.c`)。"
+golden = true
+
+[[guest]]
 name = "loadd3dc"
 about = "d3dcompiler_47.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadd3dc.c`)。"
 golden = true
@@ -6978,6 +7008,12 @@ golden = true
 name = "d2dshape"
 about = "Direct2D の楕円と、傾いた変換の長方形・ビットマップを塗った画素のゲスト (`guest/d2dshape.c`)。"
 golden = true
+
+[[guest]]
+name = "d2dtext"
+about = "Direct2D の DrawGlyphRun がウィンドウの描画先に描く画素と、同じ字の DirectWrite の濃さの表のゲスト (`guest/d2dtext.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "d2dstroke"
@@ -10119,3 +10155,8 @@ about = "GDI+ の DrawString で作る太字と斜体の字の画素を、書体
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "dlgindirect"
+about = "ゲストのメモリのテンプレートから開く DialogBoxIndirectParamA の答えとダイアログの状態を問うゲスト (`guest/dlgindirect.c`)。"
+golden = true

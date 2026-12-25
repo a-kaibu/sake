@@ -40,6 +40,8 @@ static CLOSURES: &[(&str, &[&str])] = &[
     ("cryptbase", &[]),
     ("cryptsp", &[]),
     ("d2d1", &["msvcrt"]),
+    ("d3d10", &["d3d10core", "d3d11", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
+    ("d3d10_1", &["d3d10_1core", "d3d11", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
     ("d3d11", &["dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "powrprof", "rpcrt4", "ucrtbase", "umpdc", "user32", "win32u"]),
     ("d3d12", &["msvcp_win", "ucrtbase"]),
     ("d3d8", &[

@@ -5,10 +5,8 @@
 //! 番号は空いた最も小さいものを渡し、`TlsFree` は全てのスレッドのその番号の値を 0 にする
 //! (guest/slots.golden)。
 
-use sake_save::Save;
 use crate::win::abi::{self, Guest};
 use crate::win::args::Index;
-use std::collections::BTreeSet;
 
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
@@ -37,16 +35,9 @@ const TEB64_TLS_EXPANSION: u32 = 0x1780;
 /// スレッド環境に直接置く番号の数。
 const DIRECT: u32 = 64;
 /// 番号の全体の数 (直接の 64 と追加の 1024)。
-const ALL: u32 = 1088;
+const ALL: u32 = sake_kernel32_core::thread::tls::INDEXES;
 /// `TlsAlloc` の失敗 (TLS_OUT_OF_INDEXES)。
 const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
-
-/// 使っている番号。
-#[derive(Debug, Default, Save)]
-pub(in crate::win) struct Slots {
-    #[save(1)]
-    used: BTreeSet<u32>,
-}
 
 /// 一つの番号の値の置き場。
 enum Cell {
@@ -149,10 +140,9 @@ impl Windows {
 /// 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    let Some(index) = (0..ALL).find(|index| !ctx.dll().slots.used.contains(index)) else {
+    let Some(index) = ctx.dll_mut().slots.take() else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
     };
-    ctx.dll_mut().slots.used.insert(index);
     // 前に同じ番号を使ったスレッドの値は TlsFree が消した。
     Ok(Reply::Return(index))
 }
@@ -160,7 +150,7 @@ fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
 /// 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Index,)) -> Result<Reply, End>)]
 fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (Index,)) -> Result<Reply, End> {
-    if !ctx.dll_mut().slots.used.remove(&index.0) {
+    if !ctx.dll_mut().slots.free(index.0) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let threads: Vec<ThreadId> = ctx.core().threads.keys().copied().collect();

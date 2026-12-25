@@ -1,6 +1,8 @@
 //! 文脈の口に結び付けた物と、結び付けるときに空にする口。
 //!
 //! 同じ番を書く口と読む口の両方には結び付けない。書く口に入れると、重なる番を見る読む口が空になり、書く口の見る番は読む口に入らない。
+//! 実機は資源ごとに書く口の数を数え、0 の資源の書く口は調べない。断った計算の段の呼び出しは数を戻さないので、その後は重なりが残る
+//! ([`Pipeline::lost`])。
 //! 物は番号 `I` で持ち、番号の見え方は呼ぶ側の閉包が答える。
 
 use super::dxbc::Stage;
@@ -89,22 +91,6 @@ pub enum Slot {
     OutputView(#[save(1)] u32),
 }
 
-impl Slot {
-    /// 画素の段の書く口としての番号 (描く先と順番の無い見え方は、同じ番を分け合う)。
-    ///
-    /// # 契約
-    /// - 拒む: 描く先でも、描く先と並べる見え方でもなければ `None` @test(sake::guests d3d11views::the_default_host_matches_windows)
-    /// - 後: その番号 @test(sake::guests d3d11views::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-    const fn shared_place(self) -> Option<u32> {
-        match self {
-            Slot::Target(at) | Slot::OutputView(at) => Some(at),
-            Slot::Depth | Slot::Blend | Slot::DepthState | Slot::Resource(..) | Slot::Shader(_) | Slot::Layout | Slot::Constants(..) | Slot::Sampler(..) | Slot::Vertex(_) | Slot::Index | Slot::Raster | Slot::Stream(_) | Slot::Condition | Slot::ComputeView(_) => None,
-        }
-    }
-}
-
 /// 口と、入れる物 (`None` は空)。
 pub type Change<I> = (Slot, Option<I>);
 
@@ -132,13 +118,18 @@ pub struct Targets<I> {
     pub count: u32,
 }
 
-/// 結び付けを決められない理由。
+/// 書く口に見え方が無い (内部の不変条件の違反)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clash {
-    /// 測っていない口の分け合い方。
-    Shared,
-    /// 書く口に見え方が無い (内部の不変条件の違反)。
-    Lost,
+pub struct Unseen;
+
+/// 書く口の並びを結び付けた答え。
+#[must_use = "口を替えるか、断ったことを数えないと、後の重なりの調べ方が実機と違う"]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Placed<I> {
+    /// この順に口を替える。
+    Changes(Vec<Change<I>>),
+    /// 渡した中に同じ番を見る二つがあり、口は替えない。資源の数え落としを [`Pipeline::lose`] へ渡す。
+    Refused(Vec<I>),
 }
 
 /// 描く先と深さの組。
@@ -146,21 +137,17 @@ pub enum Clash {
 pub enum Fit {
     /// 一緒に結び付けられる。
     Together,
-    /// 次元か寸法が違う (実機は何も変えない)。
-    Sizes,
-    /// 寸法が同じで、枚か標本の数が違う (測っていない)。
-    Layers,
+    /// 次元か寸法、枚か標本の数が違う (実機は何も変えない)。
+    Differ,
     /// 書くのを止めた深さがある (測っていない)。
     ReadOnly,
-    /// 同じ番を見る二つがある (測っていない)。
-    Twice,
 }
 
 /// 描く先と深さの見え方と資源 `parts` が、一緒に結び付けられるか。
 ///
 /// # 契約
 /// - 拒む: 見え方の番が資源に無ければ `None`
-/// - 後: 次元と寸法、枚と標本の数、書くのを止めた深さ、同じ番の順に調べた最初の理由 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows)
+/// - 後: 次元と寸法と枚と標本の数、書くのを止めた深さの順に調べた最初の理由 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 見え方の並びはどれでも (比べるだけ)
 #[must_use]
@@ -171,29 +158,15 @@ pub fn fit<I: Copy + PartialEq, M>(parts: &[(View<I>, &Resource<M>)]) -> Option<
         let ([width, height, _], layers) = (part.level.size, view.range.slices.1);
         // バッファの幅は見える要素の数。
         let (width, layers) = if resource.shape == Shape::Buffer { (layers, 1) } else { (width, layers) };
-        sizes.push(((resource.shape, width, height), (layers, resource.samples)));
+        sizes.push((resource.shape, width, height, layers, resource.samples));
     }
-    let views: Vec<View<I>> = parts.iter().map(|(view, _)| *view).collect();
-    let mut pairs = sizes.iter().zip(sizes.iter().skip(1));
-    Some(if pairs.clone().any(|(one, other)| one.0 != other.0) {
-        Fit::Sizes
-    } else if pairs.any(|(one, other)| one.1 != other.1) {
-        Fit::Layers
-    } else if views.iter().any(View::read_only) {
+    Some(if sizes.iter().zip(sizes.iter().skip(1)).any(|(one, other)| one != other) {
+        Fit::Differ
+    } else if parts.iter().any(|(view, _)| view.read_only()) {
         Fit::ReadOnly
-    } else if doubled(&views) {
-        Fit::Twice
     } else {
         Fit::Together
     })
-}
-
-/// 見え方の並びに、重なる番を見る二つがあるか。
-///
-/// # 契約
-/// - 後: 二つがあれば真 @test(sake::guests d3d11views::the_default_host_matches_windows)
-fn doubled<I: Copy + PartialEq>(views: &[View<I>]) -> bool {
-    views.iter().enumerate().any(|(at, view)| views.iter().take(at).any(|other| other.overlaps(view)))
 }
 
 /// 書く口か。
@@ -243,6 +216,9 @@ pub struct Pipeline<I: Ord> {
     /// 始めて終えていない、描いた数を数える問い合わせ。
     #[save(12)]
     pub counting: BTreeSet<I>,
+    /// 資源ごとの、書く口の数の数え落とし。実機は断った計算の段の呼び出しで数を減らしたまま戻さず、口を空にしても直さない。
+    #[save(13, absent = BTreeMap::new())]
+    lost: BTreeMap<I, u32>,
 }
 
 impl<I: Ord> Default for Pipeline<I> {
@@ -260,6 +236,7 @@ impl<I: Ord> Default for Pipeline<I> {
             topology: 0,
             expected: 0,
             counting: BTreeSet::new(),
+            lost: BTreeMap::new(),
         }
     }
 }
@@ -288,20 +265,6 @@ impl<I: Copy + Ord> Pipeline<I> {
     #[must_use]
     pub fn all(&self) -> Vec<I> {
         self.bound.values().copied().collect()
-    }
-
-    /// 描く先と深さ (`drawn`) か、描く先と並べる順番の無い見え方の、今の口と物。
-    ///
-    /// # 契約
-    /// - 後: 口の順の並び @test(sake::guests d3d11views::the_default_host_matches_windows)
-    fn outputs_of(&self, drawn: bool) -> Vec<(Slot, I)> {
-        let mut found = Vec::new();
-        for (slot, id) in &self.bound {
-            if if drawn { matches!(slot, Slot::Target(_) | Slot::Depth) } else { matches!(slot, Slot::OutputView(_)) } {
-                found.push((*slot, *id));
-            }
-        }
-        found
     }
 
     /// 資源 `id` を直に結び付けた口のうち、`pick` の選んだ口。
@@ -345,27 +308,68 @@ impl<I: Copy + Ord> Pipeline<I> {
         found
     }
 
-    /// 見え方 `view` と重なる番を見る、`pick` の選んだ口。
+    /// 物の付いた書く口と、その見え方。
     ///
     /// # 契約
-    /// - 後: 重なる見え方の口の並び @test(sake::guests d3d11use::the_default_host_matches_windows)
-    fn overlapping<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, view: &View<I>, pick: fn(Slot) -> bool) -> Vec<Slot> where I: 'a {
+    /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
+    /// - 後: 口の順の並び @test(sake::guests d3d11clash::the_default_host_matches_windows)
+    fn writing<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F) -> Result<Vec<(Slot, View<I>)>, Unseen> where I: 'a {
         let mut found = Vec::new();
         for (slot, id) in &self.bound {
-            if let Some(other) = seen(*id) && pick(*slot) && other.overlaps(view) {
-                found.push(*slot);
+            if written(*slot) {
+                found.push((*slot, *seen(*id).ok_or(Unseen)?));
             }
         }
-        found
+        Ok(found)
+    }
+
+    /// 書く口の見え方が `writing` のとき、実機が資源 `resource` の重なりを調べるか。
+    ///
+    /// # 契約
+    /// - 後: 資源を見る書く口の数が、数え落とした数と違えば真 @test(sake::guests d3d11random::the_default_host_matches_windows)
+    fn watched(&self, writing: &[(Slot, View<I>)], resource: I) -> bool {
+        let mut count = 0u32;
+        for (_, view) in writing {
+            if view.resource == resource {
+                count = count.saturating_add(1);
+            }
+        }
+        count != self.lost.get(&resource).copied().unwrap_or(0)
     }
 
     /// 見え方 `view` を、シェーダの資源の口に入れられるか。
     ///
     /// # 契約
-    /// - 後: 重なる番を見る書く口が無ければ真 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11views::the_default_host_matches_windows)
-    #[must_use]
-    pub fn readable<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, view: &View<I>) -> bool where I: 'a {
-        self.overlapping(seen, view, written).is_empty()
+    /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
+    /// - 後: 重なる番を見る書く口が無いか、実機が調べなければ真 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11random::the_default_host_matches_windows)
+    ///
+    /// # Errors
+    /// 見え方でない物の付いた書く口。
+    pub fn readable<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, view: &View<I>) -> Result<bool, Unseen> where I: 'a {
+        let writing = self.writing(seen)?;
+        Ok(!self.watched(&writing, view.resource) || !writing.iter().any(|(_, other)| other.overlaps(view)))
+    }
+
+    /// 断った呼び出しの数え落とし `resources` を足す。
+    ///
+    /// # 契約
+    /// - 後: 並びに出た回数だけ、その資源の数え落としが増える @test(sake::guests d3d11random::the_default_host_matches_windows)
+    pub fn lose(&mut self, resources: Vec<I>) {
+        for resource in resources {
+            let lost = self.lost.entry(resource).or_default();
+            *lost = lost.saturating_add(1);
+        }
+    }
+
+    /// 全ての口を空にして状態を初めに戻し、結び付いていた物を返す。
+    ///
+    /// # 契約
+    /// - 後: 作ったばかりの文脈と同じ状態。書く口の数え落としと、バッファの付いた最後の口より後の頂点の口の歩幅とずれは残る @test(sake::guests d3d11random::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows)
+    #[must_use = "手放さないと、使わない物が残る"]
+    pub fn clear(&mut self) -> Vec<I> {
+        let (lost, mut vertices) = (core::mem::take(&mut self.lost), core::mem::take(&mut self.vertices));
+        vertices.retain(|at, _| !self.bound.keys().any(|slot| matches!(slot, Slot::Vertex(bound) if bound >= at)));
+        core::mem::replace(self, Pipeline { vertices, lost, ..Pipeline::default() }).bound.into_values().collect()
     }
 
     /// 流し出す先に結び付いたバッファか。
@@ -401,72 +405,82 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// 計算の段の、順番の無い見え方 `views` を結び付けるときの、口の替え方。
     ///
     /// # 契約
-    /// - 後: 渡した口と、同じ画素を見る読む口と書く口を空にすること。同じ画素を見る二つがあれば空 @test(sake::guests d3d11views::the_default_host_matches_windows)
-    #[must_use]
-    pub fn compute<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, views: Vec<(u32, Option<Seen<I>>)>) -> Vec<Change<I>> where I: 'a {
+    /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
+    /// - 後: [`Pipeline::place`] の答え。断れば、渡した口の付けていた資源を数え落とす @test(sake::guests d3d11views::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows)
+    ///
+    /// # Errors
+    /// 見え方でない物の付いた書く口。
+    pub fn compute<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, views: Vec<(u32, Option<Seen<I>>)>) -> Result<Placed<I>, Unseen> where I: 'a {
         let slots: Vec<_> = views.into_iter().map(|(slot, view)| (Slot::ComputeView(slot), view)).collect();
-        self.place(seen, &slots, |slot| matches!(slot, Slot::Resource(..)) || written(slot))
+        self.place(seen, &slots)
     }
 
-    /// 口の並び `slots` を結び付け、同じ画素を見る、`pick` の選んだ口を空にするときの、口の替え方。
+    /// 書く口の並び `slots` を結び付けるときの、口の替え方。
+    ///
+    /// 渡した口を全て空にしたと数えてから、並びの順に入れる。調べる資源なら、先に入れた見え方と重なれば断り、渡していない書く口の
+    /// 重なりは空にする (数から引くのは終わりにまとめて)。重なる読む口はいつも空にする。
     ///
     /// # 契約
-    /// - 後: 空にする口、渡した口の順。渡した中に同じ画素を見る二つがあれば空 @test(sake::guests d3d11views::the_default_host_matches_windows)
-    fn place<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, slots: &[(Slot, Option<Seen<I>>)], pick: fn(Slot) -> bool) -> Vec<Change<I>> where I: 'a {
-        let new: Vec<View<I>> = slots.iter().filter_map(|(_, found)| found.map(|(_, view)| view)).collect();
-        if doubled(&new) {
-            return Vec::new();
+    /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
+    /// - 後: 空にする口、渡した口の順。断れば、渡した口に付いていた見え方の資源 @test(sake::guests d3d11views::the_default_host_matches_windows) @test(sake::guests d3d11random::the_default_host_matches_windows)
+    fn place<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, slots: &[(Slot, Option<Seen<I>>)]) -> Result<Placed<I>, Unseen> where I: 'a {
+        let (replaced, mut writing): (Vec<_>, Vec<_>) = self.writing(&seen)?.into_iter().partition(|(slot, _)| slots.iter().any(|(given, _)| given == slot));
+        let mut changes = Vec::new();
+        for (given, view) in slots.iter().filter_map(|(slot, given)| Some((*slot, given.as_ref()?.1))) {
+            if self.watched(&writing, view.resource) {
+                for (slot, _) in writing.iter().filter(|(_, other)| other.overlaps(&view)) {
+                    if slots.iter().any(|(given, _)| given == slot) {
+                        return Ok(Placed::Refused(replaced.into_iter().map(|(_, view)| view.resource).collect()));
+                    }
+                    changes.push((*slot, None));
+                }
+            }
+            for (slot, id) in &self.bound {
+                if let Some(other) = seen(*id) && matches!(slot, Slot::Resource(..)) && other.overlaps(&view) {
+                    changes.push((*slot, None));
+                }
+            }
+            writing.push((given, view));
         }
-        let emptied = new.iter().flat_map(|view| self.overlapping(&seen, view, pick)).map(|slot| (slot, None));
-        emptied.chain(slots.iter().map(|(slot, found)| (*slot, found.map(|(id, _)| id)))).collect()
+        changes.extend(slots.iter().map(|(slot, given)| (*slot, given.map(|(id, _)| id))));
+        Ok(Placed::Changes(changes))
     }
 
     /// 描く先と深さ `drawn` (`None` なら残す) と、順番の無い見え方 `views` (`None` なら残す) を結び付けるときの、口の替え方。
     ///
+    /// 描く先と見え方は口の番号を分け合う。見え方を渡せば、その初めの番号から後の描く先は空になる。見え方を残して描く先を渡せば、
+    /// 描く先の数より前の番号の見え方は空になる。
+    ///
     /// # 契約
-    /// - 拒む: 残す口と新しい口が同じ番か同じ画素を使うか、見え方が描く先の番の途中で終わるなら `Shared`、残す口に見え方が無ければ `Lost`
-    /// - 後: 描く先の口・深さの口・見え方の口が渡した物 (残りは空)。見え方と番の重なる描く先の口は空。同じ画素を見る二つがあれば何も変えない。同じ画素を読む口と、計算の段の書く口は空になる @test(sake::guests d3d11views::the_default_host_matches_windows)
+    /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
+    /// - 後: [`Pipeline::place`] の答え。断っても数え落とさない @test(sake::guests d3d11views::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows) @test(sake::guests d3d11random::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 口と物の組はどれでも (重なりはここで確かめる)
     ///
     /// # Errors
-    /// 測っていない重なり方と、見え方でない物の付いた口。
-    pub fn output<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, drawn: Option<Targets<I>>, views: Option<Vec<(u32, Option<Seen<I>>)>>) -> Result<Vec<Change<I>>, Clash> where I: 'a {
-        let kept = match (&drawn, &views) {
-            (None, None) => return Ok(Vec::new()),
-            (Some(_), Some(_)) => Vec::new(),
-            (None, Some(_)) | (Some(_), None) => self.outputs_of(drawn.is_none()),
-        };
-        let mut slots = Vec::new();
+    /// 見え方でない物の付いた書く口。
+    pub fn output<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, drawn: Option<Targets<I>>, views: Option<Vec<(u32, Option<Seen<I>>)>>) -> Result<Placed<I>, Unseen> where I: 'a {
         let first = views.iter().flatten().map(|(slot, _)| *slot).min().unwrap_or(VIEWS);
-        let end = views.iter().flatten().map(|(slot, _)| slot.saturating_add(1)).max().unwrap_or(VIEWS);
-        if let Some(Targets { slots: targets, depth, count }) = drawn {
-            if first < count && end < count {
-                return Err(Clash::Shared);
-            }
+        // 空にする見え方の口の終わり。
+        let end = if views.is_some() { VIEWS } else { drawn.as_ref().map_or(0, |drawn| drawn.count) };
+        let mut slots = Vec::new();
+        if let Some(Targets { slots: targets, depth, .. }) = drawn {
             slots.extend((0..TARGETS).zip(targets.into_iter().chain(core::iter::repeat(None))).map(|(at, found)| (Slot::Target(at), found.filter(|_| at < first))));
             slots.push((Slot::Depth, depth));
+        } else {
+            slots.extend((first..TARGETS).map(|at| (Slot::Target(at), None)));
         }
-        if let Some(views) = views {
-            slots.extend(self.outputs_of(false).into_iter().map(|(slot, _)| (slot, None)));
-            slots.extend(views.into_iter().map(|(slot, found)| (Slot::OutputView(slot), found)));
-        }
-        let mut together: Vec<View<I>> = Vec::new();
-        for (slot, (_, view)) in slots.iter().filter_map(|(slot, found)| Some((slot, found.as_ref()?))) {
-            if kept.iter().any(|(old, _)| old.shared_place() == slot.shared_place()) {
-                return Err(Clash::Shared);
-            }
-            together.push(*view);
-        }
-        if !kept.is_empty() {
-            for (_, id) in &kept {
-                together.push(*seen(*id).ok_or(Clash::Lost)?);
-            }
-            if doubled(&together) {
-                return Err(Clash::Shared);
+        let given = views.unwrap_or_default();
+        for slot in self.bound.keys() {
+            if let Slot::OutputView(at) = slot && *at < end && !given.iter().any(|(slot, _)| slot == at) {
+                slots.push((*slot, None));
             }
         }
-        Ok(self.place(seen, &slots, |slot| matches!(slot, Slot::Resource(..) | Slot::ComputeView(_))))
+        slots.extend(given.into_iter().map(|(slot, found)| (Slot::OutputView(slot), found)));
+        Ok(match self.place(seen, &slots)? {
+            Placed::Refused(_) => Placed::Refused(Vec::new()),
+            changes @ Placed::Changes(_) => changes,
+        })
     }
 }
 

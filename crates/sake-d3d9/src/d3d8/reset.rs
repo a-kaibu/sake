@@ -6,7 +6,7 @@
 use sake::guest::Va;
 use sake::win::args::ComObject;
 use super::screen::{self, Change, Finish};
-use super::chain::{Chain, DEVICELOST, put_count, put_format};
+use super::chain::{DEVICELOST, put_count, put_format};
 use super::device::equip;
 use super::image::{POOL_DEFAULT, get_words};
 use super::object::{Kind, unpin};
@@ -68,14 +68,14 @@ pub(super) fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -
     let device = ctx.dll_mut().device_mut(api, this)?;
     let blocks = std::mem::take(&mut device.blocks);
     let state = std::mem::take(&mut device.state);
-    let Chain { backs, .. } = std::mem::take(&mut device.chain);
+    let chain = std::mem::take(&mut device.chain);
     let (target, depth, auto_depth) = (std::mem::take(&mut device.target), device.depth.take(), device.auto_depth.take());
     let Stripped { kept, dropped } = state.strip();
     release_values(ctx, api, dropped)?;
     for block in blocks.into_values() {
         release_values(ctx, api, block.values)?;
     }
-    for surface in backs.into_iter().chain([target]).chain(depth).chain(auto_depth) {
+    for surface in chain.surfaces().chain([target]).chain(depth).chain(auto_depth) {
         unpin(ctx, api, surface)?;
     }
     Ok(kept)

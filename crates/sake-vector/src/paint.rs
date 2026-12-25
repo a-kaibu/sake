@@ -136,6 +136,17 @@ impl Canvas {
         Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.winding, self.sampling()))
     }
 
+    /// 塗る先の画素の座標にある、重なってよい長方形の並び `tiles` を合わせた形の置き方。
+    ///
+    /// # 契約
+    /// - 拒む: [`Figure::polygons`] の断る遠い長方形は `WideDrawing`
+    /// - 後: どれかの長方形に入る画素を一度だけ塗る置き方。塗る画素が無ければ `None` @test(sake::guests d2dtext::the_default_host_matches_windows)
+    pub fn stamped(&self, tiles: &[Edges]) -> Result<Option<Placed>, Refusal> {
+        let identity = [Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO];
+        let polygons = Figure::of(Outline::rectangles(tiles)).polygons(identity, false, self.pixels)?;
+        Ok(self.masked(&polygons, true, Sampling::Whole))
+    }
+
     /// 塗る先の画素の座標にある、線の縁の輪郭 `contours` の置き方。
     ///
     /// # 契約
