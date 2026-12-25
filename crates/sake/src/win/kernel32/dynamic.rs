@@ -36,6 +36,7 @@ use crate::win::leaf::Requests;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::word::Word;
 
 /// 後からの読み込みの関数。
 pub static APIS: [Api; 7] = [
@@ -617,9 +618,10 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
         };
     }
     let loaded_table = |ctx: &Ctx<'_, '_, Kernel32>, stem: &str| needs::table_present(ctx, stem);
+    let wide = needs::word(ctx) == Word::Wide;
     let stem = if let Some(loaded) = ctx.core().modules.iter().find(|loaded| loaded.base == handle.0) {
         let module = loaded.name.clone();
-        if let Some(addr) = needs::find_export(ctx, &module, &symbol)? {
+        if !wide && let Some(addr) = needs::find_export(ctx, &module, &symbol)? {
             return Ok(Reply::Return(addr));
         }
         // sake のゲストの DLL が Windows の表の DLL (kernelbase.dll) なら、ゲストに無い関数は表の DLL として引く
@@ -635,6 +637,9 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
             None => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
         }
     };
+    if wide {
+        return wide_address(ctx, &stem, &symbol);
+    }
     if let Some(addr) = needs::guest_entry(ctx, &stem, &symbol)? {
         return Ok(Reply::Return(addr));
     }
@@ -655,6 +660,26 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
     forwarding::resolved(ctx, &stem)?;
     let addr = needs::gate_address(ctx, target).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
     Ok(Reply::Return(addr))
+}
+
+/// x64 のプログラムから見た、読み込んだ表の DLL `stem` の `symbol` のアドレス。
+///
+/// # 契約
+/// - 拒む: 序数と、x64 の版の export を測っていない DLL は `Unsupported`
+/// - 後: x64 の DLL が export する名前なら x64 から呼べる入口 (x64 から呼べない関数は、呼ばれたら止まる入口)。しない名前は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests x64proc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn wide_address(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str, symbol: &Symbol) -> Result<Reply, End> {
+    const API: &str = "GetProcAddress";
+    let Symbol::Name(name) = symbol else { return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)) };
+    match crate::win::exports::exported_wide(stem, name) {
+        None => Err(unsupported(API, Kernel32Case::ExportsUnmeasured)),
+        Some(false) => ctx.fail(not_found(symbol), 0),
+        Some(true) => {
+            forwarding::resolved(ctx, stem)?;
+            needs::wide_entry(ctx, stem, name).map(Reply::Return)
+        }
+    }
 }
 
 /// 表の DLL の名前を引いた結果。
