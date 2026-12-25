@@ -1287,3 +1287,12 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - SetDlgItemInt は WM_SETTEXT を送る。符号付きの -2147483648 は "-0" になる。
 - CheckRadioButton は番号が範囲の子へ、番号の順でなく子を作った順に BM_SETCHECK を送る。範囲が逆でも当てはまる子が無くても TRUE。
 - 文字の Static は BM_SETCHECK・BM_GETCHECK に 0 を返す。
+
+## まとめて窓を動かす (guest/defer.golden)
+
+- DeferWindowPos は、数の見込みを超えて覚えても同じハンドルを返す。
+- EndDeferWindowPos は、覚えた順にウィンドウごとの WM_WINDOWPOSCHANGING と WM_NCCALCSIZE を送る (この間はどのウィンドウも動かない)。全てのウィンドウを置いた後で、覚えた順に WM_WINDOWPOSCHANGED を送る。
+- 同じウィンドウを二度覚えると二度置く。一度目の WM_WINDOWPOSCHANGED の WINDOWPOS は一度目の置き場所で、GetWindowRect はもう最後の置き場所。
+- 親の違うウィンドウを覚えた束は、何も送らずに TRUE で、最後のエラーは ERROR_HWNDS_HAVE_DIFF_PARENT (1441)。
+- 無い束は ERROR_INVALID_DWP_HANDLE (1405)。無いウィンドウの DeferWindowPos は NULL (1400) で、束は残る。
+- 負の数の BeginDeferWindowPos は ERROR_INVALID_PARAMETER (87)。
