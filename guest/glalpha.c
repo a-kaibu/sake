@@ -44,6 +44,48 @@ static void draw(DWORD internal, int env, float alpha, BOOL textured) {
     seen();
 }
 
+/* 端数のある色を、形とつなぎ方とディザごとに描く。 */
+static void flats(void) {
+    DWORD shade;
+    DWORD dithered;
+    DWORD shape;
+    for (shade = 0; shade < 2; shade++) {
+        for (dithered = 0; dithered < 2; dithered++) {
+            for (shape = 0; shape < 3; shape++) {
+                glShadeModel(shade ? 0x1D00 : 0x1D01);
+                if (dithered) {
+                    glEnable(GL_DITHER);
+                } else {
+                    glDisable(GL_DITHER);
+                }
+                glClear(GL_COLOR_BUFFER_BIT);
+                glColor4f(0.5f, 0.3f, 0.7f, 0.25f);
+                if (shape == 0) {
+                    glRectf(-1.0f, -1.0f, 1.0f, 1.0f);
+                } else {
+                    glBegin(shape == 1 ? 4 : 7);
+                    glVertex2f(-1.0f, -1.0f);
+                    glVertex2f(1.0f, -1.0f);
+                    glVertex2f(1.0f, 1.0f);
+                    if (shape == 2) {
+                        glVertex2f(-1.0f, 1.0f);
+                    }
+                    glEnd();
+                }
+                put("flat");
+                put(" ");
+                put_hex(shade);
+                put(" ");
+                put_hex(dithered);
+                put(" ");
+                put_hex(shape);
+                seen();
+                put("\r\n");
+            }
+        }
+    }
+}
+
 void entry(void) {
     static const DWORD internals[] = {3, 4, 0x1907, 0x1908, 0x1906, 0x1909};
     static const int envs[] = {0x1E01, 0x2100, 0x2101};
@@ -82,6 +124,7 @@ void entry(void) {
             }
         }
     }
+    flats();
     put("glalpha: exit\r\n");
     ExitProcess(42);
 }
