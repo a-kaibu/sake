@@ -208,6 +208,15 @@ impl Gens {
         })
     }
 
+    /// 有効な S と T のどれかを球の写像で作るか。
+    ///
+    /// # 契約
+    /// - 後: 有効な座標のどれかが球の写像なら真 @test(sake::guests gltexenv::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn spheres(&self, on: [bool; 2]) -> bool {
+        self.0.iter().zip(on).any(|(one, on)| on && one.mode == Mode::Sphere)
+    }
+
     /// 今の座標 `coords` のうち、`on` の入っている座標を `source` から作ったもの。
     ///
     /// # 契約

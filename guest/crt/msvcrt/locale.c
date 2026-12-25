@@ -48,6 +48,15 @@ Conventions *localeconv(void) {
     return &c_conventions;
 }
 
+/* char が符号なしの実行ファイルの起動の部品が呼ぶ: "C" のロケールの「無い」を表す数を UCHAR_MAX にする。 */
+int __lconv_init(void) {
+    static const Conventions unsigned_char = {point, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing,
+                                              nothing, (char)255, (char)255, (char)255, (char)255, (char)255, (char)255,
+                                              (char)255, (char)255};
+    c_conventions = unsigned_char;
+    return 0;
+}
+
 /* msvcrt の _sys_errlist: 番号 0 から 42 の文と、範囲の外の番号の "Unknown error"。 */
 static const char *const error_texts[] = {
     "No error", "Operation not permitted", "No such file or directory", "No such process",

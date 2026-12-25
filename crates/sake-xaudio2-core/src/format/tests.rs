@@ -1,0 +1,95 @@
+//! 受ける形式と、標本の値。
+
+use proptest::prelude::*;
+
+use super::{Compression, EXTENSIBLE, Sample, Speakers, Verdict, Wave, Wide, mask_of};
+use crate::pace::Walk;
+use crate::units::{Channels, Rate};
+
+/// 詰めて並べた形式。
+fn wave(tag: u16, channels: u16, rate: u32, bits: u16) -> Wave {
+    let align = channels.wrapping_mul(bits / 8);
+    Wave { tag, channels, rate, average: rate.wrapping_mul(u32::from(align)), align, bits, extra: 0, wide: None }
+}
+
+/// `wave` を拡張の形式にしたもの。
+fn wide(tag: u16, wave: Wave, valid: u16, mask: u32) -> Wave {
+    Wave { tag: EXTENSIBLE, extra: 22, wide: Some(Wide { valid, mask, kind: Some(tag) }), ..wave }
+}
+
+/// 整数の 8・16・24・32 ビットと単精度を受け、欄の合わないものを断る。
+#[test]
+fn packed_integers_and_floats_are_accepted() {
+    for (tag, bits, sample, walk) in [(1, 8, Sample::Unsigned8, Walk::Single), (1, 16, Sample::Signed16, Walk::Stereo16), (1, 24, Sample::Signed24, Walk::Single), (1, 32, Sample::Signed32, Walk::Single), (3, 32, Sample::Float32, Walk::Single)] {
+        let Verdict::Accepted(format) = wave(tag, 2, 44_100, bits).verdict() else { panic!("{bits} ビット") };
+        assert_eq!((format.sample(), format.walk(), format.speakers()), (sample, walk, Speakers::Usual));
+        assert_eq!((format.rate(), format.channels(), format.align()), (Rate::new(44_100).unwrap(), Channels::STEREO, u32::from(bits) / 4));
+        assert_eq!(format.at_rate(Rate::DEFAULT).rate(), Rate::DEFAULT);
+    }
+    let good = wave(1, 2, 44_100, 16);
+    for wrong in [
+        Wave { tag: 0, ..good },
+        Wave { average: 1, ..good },
+        Wave { align: 2, ..good },
+        wave(1, 0, 44_100, 16),
+        wave(1, 65, 44_100, 16),
+        wave(1, 2, 999, 16),
+        wave(1, 2, 200_001, 16),
+        wave(1, 2, 44_100, 12),
+        wave(3, 2, 44_100, 16),
+    ] {
+        assert_eq!(wrong.verdict(), Verdict::Refused, "{wrong:?}");
+    }
+}
+
+/// 拡張の形式は、話者の数と、使うビットの数も合わなければならない。
+#[test]
+fn extensible_formats_need_matching_speakers() {
+    let good = wave(1, 2, 48_000, 16);
+    let speakers = |mask| match wide(1, good, 16, mask).verdict() {
+        Verdict::Accepted(format) => Some(format.speakers()),
+        Verdict::Refused | Verdict::Compressed(_) => None,
+    };
+    assert_eq!([speakers(0), speakers(3), speakers(0x30), speakers(1), speakers(7)], [Some(Speakers::Usual), Some(Speakers::Usual), Some(Speakers::Chosen), None, None]);
+    assert_eq!(wide(1, good, 24, 3).verdict(), Verdict::Refused);
+    assert_eq!(wide(1, good, 12, 3).verdict(), Verdict::Refused);
+    assert_eq!(Wave { extra: 21, ..wide(1, good, 16, 3) }.verdict(), Verdict::Refused);
+    let mut strange = wide(1, good, 16, 3);
+    strange.wide = Some(Wide { valid: 16, mask: 3, kind: None });
+    assert_eq!(strange.verdict(), Verdict::Refused);
+    assert_eq!(Wave { bits: 4, extra: 32, ..wave(2, 2, 44_100, 16) }.verdict(), Verdict::Compressed(Compression::Adpcm));
+    assert_eq!(wave(0x161, 2, 44_100, 16).verdict(), Verdict::Compressed(Compression::Wma));
+}
+
+/// GetChannelMask の答えは、チャンネルの数だけの話者。
+#[test]
+fn speaker_masks_have_one_bit_per_channel() {
+    for count in 1..=64 {
+        let mask = mask_of(Channels::new(count).unwrap());
+        assert_eq!(mask.map(u32::count_ones), (count <= 8).then_some(count));
+    }
+}
+
+proptest! {
+    /// 整数の標本は、どの幅でも、上に寄せた 32 ビットの値の 2^31 分の 1。
+    #[test]
+    fn integers_are_scaled_by_their_width(value: i32) {
+        let bytes = value.to_le_bytes();
+        // 幅ごとに下のビットを捨てた値を、2 の冪だけの倍精度の割り算で比べる (32 ビットだけは単精度への丸めの分だけ離れる)。
+        let near = |sample: Sample, bytes: &[u8], kept: i32, room: f64| {
+            let [got] = sample.values(bytes)[..] else { return false };
+            (f64::from(got) * 2_147_483_648.0 - f64::from(value & kept)).abs() <= room
+        };
+        prop_assert!(near(Sample::Signed16, &bytes[2..], !0xFFFF, 0.0));
+        prop_assert!(near(Sample::Signed24, &bytes[1..], !0xFF, 0.0));
+        prop_assert!(near(Sample::Signed32, &bytes, !0, 64.0));
+        prop_assert!(near(Sample::Unsigned8, &[bytes[3] ^ 0x80], !0xFF_FFFF, 0.0));
+        prop_assert_eq!(Sample::Float32.values(&bytes)[0].to_bits(), value.cast_unsigned());
+    }
+
+    /// 並びの端の、一つの値に足りないバイトは読まない。
+    #[test]
+    fn leftover_bytes_are_ignored(bytes in proptest::collection::vec(any::<u8>(), 0..32)) {
+        prop_assert_eq!(Sample::Signed24.values(&bytes).len(), bytes.len() / 3);
+    }
+}

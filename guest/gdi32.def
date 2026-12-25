@@ -30,6 +30,7 @@ CreateDIBSection@24
 CreateDIBitmap@24
 CreateDiscardableBitmap@12
 CreateEllipticRgn@16
+CreateEllipticRgnIndirect@4
 CreateFontA@56
 CreateFontIndirectA@4
 CreateFontIndirectExW@4
@@ -43,6 +44,7 @@ CreatePalette@4
 CreatePatternBrush@4
 CreatePen@12
 CreatePenIndirect@4
+CreatePolyPolygonRgn@16
 CreatePolygonRgn@12
 CreateRectRgn@16
 CreateRectRgnIndirect@4

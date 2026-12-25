@@ -16,6 +16,6 @@ pub struct Msimg32;
 sake::win::leaf::leaf!(Msimg32, Msimg32, over Gdi);
 
 /// この DLL の関数の表。src/msimg32/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &blend::APIS,
 ];

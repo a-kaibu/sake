@@ -21,6 +21,7 @@ impl Check {
             | Check::Erase(_)
             | Check::FramePainted(_)
             | Check::ZeroUnsupported
+            | Check::Opens
             | Check::Requested(_)
             | Check::Track(_)
             | Check::CalcSize(_)

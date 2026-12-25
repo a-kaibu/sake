@@ -37,7 +37,7 @@ impl Continues for Oleaut32 {
 sake::win::leaf::leaf!(Oleaut32, Oleaut32, continues work::Errand, over Gdi, interfaces &picture::INTERFACES);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 11] = [
+pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &bstr::APIS,
     &errinfo::APIS,
     &picture::APIS,
@@ -48,7 +48,9 @@ pub(crate) static TABLES: [&[sake::win::api::Api]; 11] = [
     &safearray::release::APIS,
     &variant::APIS,
     &variant::change::APIS,
+    &variant::change::compare::APIS,
     &variant::change::math::APIS,
+    &variant::change::string::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Oleaut32 {}

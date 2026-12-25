@@ -37,25 +37,52 @@ pub struct Camera {
     /// テクスチャの座標の行列。
     #[save(4, absent = Matrix::IDENTITY)]
     texture: Matrix,
+    /// 法線をそのまま使う (GL_NORMALIZE も掛けない)。
+    #[save(5, absent = false)]
+    raw: bool,
 }
 
 impl Camera {
     /// 動かさないもの。
-    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: Matrix::IDENTITY };
+    pub const START: Camera = Camera { modelview: Matrix::IDENTITY, through: Matrix::IDENTITY, normals: Matrix::IDENTITY, texture: Matrix::IDENTITY, raw: false };
 }
 
 impl Context {
     /// 今の行列で頂点を動かすもの。
     ///
     /// # 契約
-    /// - 後: 投影と物の座標の行列の積と、光を計算するときだけ作る法線の行列 @test(vertices_take_the_current_values)
+    /// - 後: 投影と物の座標の行列の積と、光の計算か球の写像があるときに作る法線の行列 @test(vertices_take_the_current_values)
     /// - 変える: self
     #[must_use]
     pub fn camera(&mut self) -> Camera {
+        let needed = self.groups.enables.has(Cap::Lighting) || self.sphere_mapped();
+        self.woken |= needed;
+        self.camera_with(needed, false)
+    }
+
+    /// glRasterPos の動かすもの。光の計算が無ければ法線の行列を作らないので、球の写像は、まだ一度も作っていなければ法線をそのまま使う。
+    ///
+    /// # 契約
+    /// - 後: [`Context::camera`] と同じ行列か、法線をそのまま使うもの @test(sake::guests gltexenv::the_default_host_matches_windows)
+    /// - 変える: self
+    #[must_use]
+    pub fn raster_camera(&mut self) -> Camera {
+        if self.groups.enables.has(Cap::Lighting) || self.woken {
+            self.camera()
+        } else {
+            self.camera_with(false, true)
+        }
+    }
+
+    /// 球の写像で座標を作るか。
+    fn sphere_mapped(&self) -> bool {
+        self.groups.gens.spheres([Cap::TextureGenS, Cap::TextureGenT].map(|cap| self.groups.enables.has(cap)))
+    }
+
+    fn camera_with(&mut self, turned: bool, raw: bool) -> Camera {
         let modelview = self.matrices.modelview.top();
-        let turned = [Cap::Lighting, Cap::TextureGenS, Cap::TextureGenT].iter().any(|cap| self.groups.enables.has(*cap));
         let normals = if turned { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
-        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: self.matrices.texture.top() }
+        Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: self.matrices.texture.top(), raw }
     }
 
     /// 頂点の色 (番号の形式では初めの値が番号)。
@@ -76,7 +103,7 @@ impl Context {
     fn turned(&self, camera: &Camera) -> [f32; 3] {
         let [x, y, z] = self.groups.current.normal;
         let [x, y, z, _] = camera.normals.apply([x, y, z, 0.0]);
-        if self.groups.enables.has(Cap::Normalize) { unit([x, y, z]).0 } else { [x, y, z] }
+        if self.groups.enables.has(Cap::Normalize) && !camera.raw { unit([x, y, z]).0 } else { [x, y, z] }
     }
 
     /// 目の座標 `eye` の点の、材質の面 `side` (0 が表、1 が裏) の色。

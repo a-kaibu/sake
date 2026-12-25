@@ -30,7 +30,7 @@ pub struct Shell32 {
 sake::win::leaf::leaf!(Shell32, Shell32, over Desk);
 
 /// この DLL の関数の表。src/shell32/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 10] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &argv::APIS,
     &malloc::APIS,
     &folder::APIS,

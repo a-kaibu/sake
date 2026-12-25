@@ -1,0 +1,9 @@
+before=0x00000020
+ error=0x00001234
+quiet=0x00000102
+child=0x00000001
+ code=0x00000007
+signal=0x00000000
+after=0xffffffff
+ error=0x00000002
+empty=0x00000001

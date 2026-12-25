@@ -5,7 +5,7 @@ use sake_core::host::{Console, Stream};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Replace, Shown, Status, Whence};
+use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
 use sake_x64::{Cpu, Reg};
@@ -85,6 +85,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,
         Refusal::NotEmpty => 66,
+        Refusal::NotSupported => 45,
         Refusal::Overflow => 84,
     }
 }
@@ -227,7 +228,7 @@ const fn signed(value: i64) -> (u64, u64) {
 /// システムコールが使うもの。
 pub struct Service<'a, R, S, H> {
     /// ゲストのメモリ。
-    pub memory: &'a mut ProcessMemory<R>,
+    pub memory: ProcessMemory<'a, R>,
     /// ファイル。
     pub files: &'a mut Files<S>,
     /// ホスト。
@@ -261,6 +262,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             let [code, ..] = arguments[0].to_le_bytes();
             return Ok(Outcome::Exit(code));
         }
+        self.memory.settle(self.files)?;
         let answer = self.answer(number, arguments);
         // (断られても、途中まで書いたことがある)
         let answer = self.memory.follow(self.files).map_err(Stop::from).and(answer);
@@ -315,6 +317,12 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             74 => Ok(self.memory.protect(a, b, low32(c)).map(|()| DONE)?),
             90 => Ok(self.files.duplicate_to(int(a), int(b)).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),
+            // fsync(2): 内容は書いたときに置き場所へ渡してある
+            95 => match self.files.stat_open(int(a))? {
+                Shown::Node(_) => Ok(DONE),
+                Shown::Pipe { .. } => Err(Refusal::Invalid.into()),
+                Shown::Outside(_) => Err(Stop::Unmeasured(Case::Files(sake_files::Case::Outside))),
+            },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
             137 => self.named(a, Files::remove_directory),
@@ -324,6 +332,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             199 => self.seek(int(a), b.cast_signed(), int(c)),
             200 => self.named(a, |files, path| files.resize(path, b.cast_signed())),
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
+            344 => self.entries(int(a), b, c, d),
             _ => Err(Stop::End(End::Unsupported(Unsupported::Call(number.saturating_add(BSD))))),
         }
     }
@@ -334,7 +343,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         let mut text = Vec::new();
         for step in 0..PATH_MAX {
             let mut byte = [0];
-            if self.memory.copy_in(at.wrapping_add(step), &mut byte)? == 0 {
+            if self.memory.copy_in(self.files, at.wrapping_add(step), &mut byte)? == 0 {
                 return Err(Stop::Unmeasured(Case::Address));
             }
             if byte == [0] {
@@ -361,10 +370,40 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         Ok(DONE)
     }
 
+    /// getdirentries64(2): 名前を struct dirent の並びにして `at` へ、読み始めた位置を `position` へ書く。
+    #[flux_rs::spec(fn(&mut Self, i32, u64, u64, u64) -> Result<(u64, u64), Stop>)]
+    fn entries(&mut self, fd: i32, at: u64, size: u64, position: u64) -> Answer {
+        let room = usize::try_from(size).map_err(|_| Stop::Unmeasured(Case::Address))?;
+        let listed = self.files.read_directory(fd, room)?;
+        let mut data = Vec::new();
+        for entry in &listed.entries {
+            let kind: u8 = match entry.kind {
+                Kind::Directory => 4,
+                Kind::File => 8,
+                Kind::Link => 10,
+            };
+            let start = data.len();
+            data.extend_from_slice(&entry.number.to_le_bytes());
+            // (d_seekoff は APFS では 0)
+            data.extend_from_slice(&[0; 8]);
+            data.extend_from_slice(&u16::try_from(entry.length).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
+            data.extend_from_slice(&u16::try_from(entry.name.len()).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
+            data.push(kind);
+            data.extend_from_slice(&entry.name);
+            data.resize(start.saturating_add(entry.length), 0);
+        }
+        let answer = self.give(at, &data)?;
+        self.give(position, &listed.position.to_le_bytes())?;
+        if let Some(end) = listed.end {
+            self.give(at.wrapping_add(size).wrapping_sub(4), &u32::from(end).to_le_bytes())?;
+        }
+        Ok(answer)
+    }
+
     /// `data` をゲストの `at` へ書き、長さを答える。
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<(u64, u64), Stop>)]
     fn give(&mut self, at: u64, data: &[u8]) -> Answer {
-        if self.memory.copy_out(at, data)? < data.len() {
+        if self.memory.copy_out(self.files, at, data)? < data.len() {
             return Err(Stop::Unmeasured(Case::Address));
         }
         Ok((sake_mem::guest::len64(data.len()), 0))
@@ -379,7 +418,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             room(&mut data, size.min(done.saturating_add(PIECE)))?;
             let piece = data.get_mut(done..).unwrap_or_default();
             let asked = piece.len();
-            let copied = self.memory.copy_in(at.wrapping_add(sake_mem::guest::len64(done)), piece)?;
+            let copied = self.memory.copy_in(self.files, at.wrapping_add(sake_mem::guest::len64(done)), piece)?;
             if copied < asked {
                 data.truncate(done.saturating_add(copied));
                 break;
@@ -419,7 +458,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         if offset.is_none() {
             return self.give(at, &out);
         }
-        if self.memory.copy_out(at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
+        if self.memory.copy_out(self.files, at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
     }
 
     /// 書く (`write`・`pwrite`)。

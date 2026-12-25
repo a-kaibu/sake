@@ -156,8 +156,12 @@ word_args! {
     Factor,
     /// 一つの向きの大きさ (符号つき)。
     Extent,
+    /// 描画器の仕事の順 (IDXGIDevice の GPUThreadPriority)。
+    WorkOrder,
     /// OpenGL の名前に渡す整数の値 (GLint)。
     GlInt,
+    /// 待機可能タイマの周期 (ミリ秒、符号つき)。
+    Period,
 }
 
 word_args! {
@@ -224,6 +228,8 @@ word_args! {
     AlgorithmId,
     /// Win32 の BOOL (0 でなければ真)。
     Bool32,
+    /// VARIANT_BOOL の語 (値は下の 16 ビットだけ)。
+    VariantBool,
     /// よく知られた SID の種類の番号。
     SidKind,
     /// SID の副機関の値。

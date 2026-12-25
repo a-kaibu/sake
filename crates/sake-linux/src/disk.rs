@@ -5,7 +5,7 @@ use std::ffi::CStr;
 use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_files::store::{InMemory, Store};
-use sake_files::{Access, Answer, Files, Reading, Rules, Start, Time};
+use sake_files::{Access, Answer, Files, Process, Reading, Rules, Start, Time};
 
 use crate::stack::Identity;
 
@@ -104,9 +104,9 @@ impl<S: Store> Disk<S> {
     pub fn new(identity: Identity, mode: u16, reading: Reading, store: S, wall: WallClock, program: Executable<'_>) -> Answer<Disk<S>> {
         let now = stamp(wall);
         let own = sake_files::Identity { user: identity.user, group: identity.group };
-        let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
+        let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { process: Process(identity.process), identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
         files.settle(HOME, SYSTEM, own, mode)?;
-        files.show_process(identity.process, SYSTEM)?;
+        files.show_processes(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
         let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);
@@ -116,6 +116,17 @@ impl<S: Store> Disk<S> {
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
         Ok(Disk { files, started: now })
+    }
+
+    /// 今のプロセスを写した、番号 `child` のプロセスのファイルを作り、`/proc` に見せる。
+    ///
+    /// # 契約
+    /// - 拒む: もう居る番号なら内部の食い違い
+    /// - 後: 子は親と同じ開いたものを分け合い、`/proc/<番号>` がある @test(processes_behave_like_linux)
+    /// - 変える: self
+    pub(crate) fn fork(&mut self, child: Process) -> Answer<()> {
+        self.files.fork(child)?;
+        self.files.reveal(child, SYSTEM)
     }
 
     /// 記述子 `fd` の指す、外への口。

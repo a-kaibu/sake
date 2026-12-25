@@ -4,11 +4,11 @@
 //! CPU は形式を変えず、表示装置は変える。二つの置き場所の間は、同じ形式なら CPU、違えば表示装置への転送路 (同じ大きさだけ) が写す。
 
 use super::api::{E_NOTIMPL, E_OUTOFMEMORY};
-use super::blit::Means;
-use super::plane::{Cell, Format};
+use sake_raster::surface::blit::Means;
+use sake_raster::surface::plane::{Cell, Format};
 use super::desc::PixelFormat;
 use super::surface::E_FAIL;
-use super::tint::Tint;
+use sake_raster::surface::tint::Tint;
 use super::{DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, Surface};
 use crate::ddraw::cases::DdrawCase;
 

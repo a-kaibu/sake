@@ -1,0 +1,49 @@
+x64text: start
+console.mode=0x00000000 error=0x00000006
+console.setmode=0x00000000 error=0x00000006
+console.screen=0x00000000 error=0x00000006
+console.write=0x00000000 error=0x00000006
+console.read=0x00000000 error=0x00000006
+console.ctrl=0x00000001 error=0x000004d2
+std.set=0x00000001 error=0x000004d2
+std.same=0x00000001 error=0x000004d2
+errormode=0x00000001 error=0x000004d2
+feature.sse2=0x00000001 error=0x000004d2
+map.upper=0x00000009 error=0x000004d2 [MIXED 1X]
+types=0x00000001 error=0x000004d2
+type=0x00000382
+type=0x00000381
+type=0x00000284
+type=0x00000248
+cp.valid=0x00000001 error=0x000004d2
+cp.invalid=0x00000000 error=0x000004d2
+cp.info=0x00000001 error=0x000004d2
+cp.max=0x00000001
+locale.valid=0x00000001 error=0x000004d2
+locale.language=0x00000008 error=0x000004d2 [English]
+date=0x00000012 error=0x000004d2 [2026-03-09 Monday]
+time=0x00000009 error=0x000004d2 [13:05:07]
+map.ex=0x00000005 error=0x000004d2 [NEXT]
+message=0x0000002c error=0x000004d2 [The system cannot find the file specified.
+]
+environment=0x00000001 error=0x000004d2
+environment.free=0x00000001 error=0x000004d2
+message.allocated=0x00000013 error=0x000004d2 [Access is denied.
+]
+local.free=0x00000001 error=0x000004d2
+slist=0x00000001
+filter.previous=0x00000001
+pointer.encoded=0x00000001
+pointer.decoded=0x00000001
+info.architecture=0x00000009
+info.page=0x00001000
+info.minimum=0x00010000
+info.maximum.high=0x00007fff
+info.maximum.low=0xfffeffff
+info.processors=0x00000001
+info.type=0x000021d8
+info.granularity=0x00010000
+policy=0x00000000 error=0x000004d2
+policy.value=0x00000000
+colon=0x00000000 error=0x0000007b
+x64text: end

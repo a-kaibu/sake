@@ -515,6 +515,10 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - MoveToEx は、次に続ける線の位相を 0 に戻す。Rectangle・Arc・Chord・Pie を挟んでも戻るが、他の図形を挟むと、その図形の後から続く。
 - 別のペンを選んだだけでは位相は変わらず、そのペンで描くと (PS_NULL でも、幅が 0 の Rectangle でも) 0 に戻る。選び直しても描かなければ残る。PatBlt はペンを使わない。
 - SaveDC と RestoreDC は位相も戻す。
+- CreatePolyPolygonRgn は全ての多角形を一つの図形として塗る (guest/rgnpoly.golden)。負の数の多角形は塗り方より先に ERROR_INVALID_PARAMETER。
+  多角形が 0 個か、知らない塗り方か、点か数が読めなければ、最後のエラーを変えずに NULL。点が 2 より少ない多角形は、点と数の全てが読めたときだけ
+  ERROR_INVALID_PARAMETER で NULL (guest/gdibadptr.golden の cpprgn)。
+- CreateEllipticRgnIndirect は CreateRectRgnIndirect と同じく、矩形を 4 語目から読んで読めなければ access violation (guest/gdibadptr.golden の ceri)。
 
 ## 装置のビットマップの上の 8 ビット (guest/ddbtops.golden、CI の Windows、2026-12-22)
 

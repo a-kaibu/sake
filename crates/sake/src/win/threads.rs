@@ -28,13 +28,33 @@ impl ThreadState {
     /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら、EIP が知らせの入口で EFLAGS が始めの値、他は今のレジスタ @test(sake::guests suspend::the_default_host_matches_windows)
     pub(super) fn seen(&self) -> Cpu {
         let mut cpu = self.cpu;
-        if cpu.eip == self.start && cpu.reg(sake_cpu::Reg::Eax) == self.start && cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - FIRST_FRAME {
+        if self.fresh() {
             cpu.eip = Windows::attach_gate();
         }
         if cpu.eip == Windows::attach_gate() {
             cpu.flags = sake_cpu::Flags::INITIAL;
         }
         cpu
+    }
+
+    /// 知らせの入口を通らずに開始関数から始まるスレッドが、まだ始めの状態のままか。
+    ///
+    /// # 契約
+    /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら真 @test(sake::guests suspend::the_default_host_matches_windows)
+    fn fresh(&self) -> bool {
+        self.cpu.eip == self.start && self.cpu.reg(sake_cpu::Reg::Eax) == self.start && self.cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - FIRST_FRAME
+    }
+
+    /// 始めの状態のままのスレッドを、知らせの入口から始める (積まれた手続きを開始関数の前に呼ぶ所)。
+    ///
+    /// # 契約
+    /// - 後: 始めの状態のままなら、知らせの入口から始まり、呼び終えて開始関数へ移る。他は変えない @test(sake::guests apcwait::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn begin_at_gate(&mut self) {
+        if self.fresh() {
+            self.cpu.eip = Windows::attach_gate();
+            self.attach = Some((self.start, TlsReason::ThreadAttach));
+        }
     }
 }
 
@@ -253,7 +273,7 @@ impl Windows {
         match (after, reason) {
             (After::Start, TlsReason::ProcessAttach | TlsReason::ThreadAttach) => {
                 self.loader_leave(env, thread)?;
-                Ok(Reply::Return(0))
+                Ok(super::kernel32::apc::started((&mut self.own.kernel32, &mut self.core, env), thread))
             }
             (After::Exit(code), TlsReason::ProcessDetach) => {
                 env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;

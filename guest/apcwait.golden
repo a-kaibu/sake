@@ -1,0 +1,96 @@
+apcwait: start
+queue answer result=0x00000001 error=0x000004d2 calls=[]
+queue plain wait result=0x00000102 error=0x000004d2 calls=[]
+queue sleep plain result=0x00000000 error=0x000004d2 calls=[]
+queue sleep zero result=0x000000c0 error=0x000004d2 calls=[a]
+queue sleep empty result=0x00000000 error=0x000004d2 calls=[]
+queue three result=0x000000c0 error=0x000004d2 calls=[abc]
+queue infinite result=0x000000c0 error=0x000004d2 calls=[a]
+queue error result=0x000000c0 error=0x0000004d calls=[a]
+queue single result=0x000000c0 error=0x000004d2 calls=[a]
+queue single zero result=0x000000c0 error=0x000004d2 calls=[a]
+queue single empty result=0x00000102 error=0x000004d2 calls=[]
+queue any result=0x000000c0 error=0x000004d2 calls=[a]
+queue all result=0x000000c0 error=0x000004d2 calls=[a]
+queue any plain result=0x00000102 error=0x000004d2 calls=[]
+queue any later result=0x000000c0 error=0x000004d2 calls=[a]
+queue bad handle result=0xffffffff error=0x00000006 calls=[]
+queue bad count result=0xffffffff error=0x00000057 calls=[]
+queue drained result=0x000000c0 error=0x000004d2 calls=[a]
+queue setter result=0x000000c0 error=0x000004d2 calls=[a]
+queue after setter result=0x00000000 error=0x000004d2 calls=[]
+signaled single result=0x000000c0 error=0x000004d2 calls=[a]
+signaled single left result=0x00000000 error=0x000004d2 calls=[]
+signaled single last result=0x00000000 error=0x000004d2 calls=[]
+signaled any result=0x000000c0 error=0x000004d2 calls=[a]
+signaled any left result=0x00000000 error=0x000004d2 calls=[]
+signaled any last result=0x00000000 error=0x000004d2 calls=[]
+signaled all result=0x000000c0 error=0x000004d2 calls=[a]
+signaled all left result=0x00000000 error=0x000004d2 calls=[]
+signaled all last result=0x00000000 error=0x000004d2 calls=[]
+nested requeue result=0x000000c0 error=0x000004d2 calls=[abcd]
+nested requeue left result=0x00000000 error=0x000004d2 calls=[]
+nested wait result=0x000000c0 error=0x000004d2 calls=[abcIBIA]
+nested wait left result=0x00000000 error=0x000004d2 calls=[]
+port plain result=0x00000000 error=0x00000102 calls=[]
+  removed=0x00000000
+  key=0x00006666
+port zero result=0x00000000 error=0x000000c0 calls=[a]
+  removed=0x00000000
+  key=0x00006666
+port empty result=0x00000000 error=0x00000102 calls=[]
+  removed=0x00000000
+  key=0x00006666
+port wait result=0x00000000 error=0x000000c0 calls=[ab]
+  removed=0x00000000
+  key=0x00006666
+port packet result=0x00000001 error=0x000004d2 calls=[]
+  removed=0x00000001
+  key=0x00000007
+port packet left result=0x00000000 error=0x000000c0 calls=[a]
+  removed=0x00000000
+  key=0x00006666
+port packet last result=0x00000000 error=0x00000102 calls=[]
+  removed=0x00000000
+  key=0x00006666
+port error result=0x00000000 error=0x000000c0 calls=[a]
+  removed=0x00000000
+  key=0x00006666
+port bad handle result=0x00000000 error=0x00000006 calls=[]
+  removed=0x00005555
+  key=0x00006666
+port drained result=0x000000c0 error=0x000004d2 calls=[a]
+other suspended result=0x00000001 error=0x000004d2 calls=[]
+other set context result=0x00000001 error=0x000004d2 calls=[]
+other no set context result=0x00000000 error=0x00000005 calls=[]
+other resumed result=0x00000000 error=0x000004d2 calls=[abcds0]
+other ended result=0x00000000 error=0x0000001f calls=[]
+other null result=0x00000000 error=0x00000006 calls=[]
+other event result=0x00000000 error=0x00000006 calls=[]
+blocked sleep queued=0x00000001 result=0x000000c0 error=0x000004d2 calls=[a]
+blocked event queued=0x00000001 result=0x000000c0 error=0x000004d2 calls=[a]
+blocked event after result=0x00000000 error=0x000004d2 calls=[]
+blocked event taken result=0x00000102 error=0x000004d2 calls=[]
+blocked mutex queued=0x00000001 result=0x000000c0 error=0x000004d2 calls=[a]
+blocked any queued=0x00000001 result=0x000000c0 error=0x000004d2 calls=[a]
+blocked all queued=0x00000001 result=0x000000c0 error=0x000004d2 calls=[a]
+blocked mutex released result=0x00000001 error=0x000004d2 calls=[]
+blocked mutex after result=0x00000000 error=0x000004d2 calls=[]
+blocked mutex given back result=0x00000001 error=0x000004d2 calls=[]
+blocked port queued=0x00000001 result=0x000000c0 error=0x000004d2 calls=[a]
+blocked port after result=0x00000001 error=0x000004d2 calls=[]
+  removed=0x00000001
+  key=0x00000008
+blocked deaf queued=0x00000001 result=0x010200c0 error=0x000004d2 calls=[-a]
+blocked never queued=0x00000001 result=0x00000102 error=0x000004d2 calls=[]
+self process result=0x00000102 error=0x000004d2 calls=[]
+self process later result=0x00000102 error=0x000004d2 calls=[]
+self thread result=0x00000102 error=0x000004d2 calls=[]
+self thread later result=0x00000102 error=0x000004d2 calls=[]
+self copy later result=0x00000102 error=0x000004d2 calls=[]
+self limited result=0xffffffff error=0x00000005 calls=[]
+self limited alertable result=0xffffffff error=0x00000005 calls=[]
+self process alertable result=0x000000c0 error=0x000004d2 calls=[a]
+self any result=0xffffffff error=0x00000006 calls=[]
+self process any result=0xffffffff error=0x00000006 calls=[]
+apcwait: end

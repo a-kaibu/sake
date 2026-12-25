@@ -2,22 +2,27 @@
 
 use crate::name::Name;
 use crate::tree::{Collected, NodeId, Tree};
-use crate::{Answer, Failure, Refusal};
+use crate::{Answer, Failure, Reading, Refusal};
 
 impl Tree {
     /// `parent` の中の名前を外し、使われなくなれば放す。
-    pub(crate) fn unname(&mut self, parent: NodeId, name: &Name) -> Answer<Option<NodeId>> {
+    pub(crate) fn unname(&mut self, parent: NodeId, name: &Name, reading: Reading) -> Answer<Option<NodeId>> {
         let id = self.directory_mut(parent)?.remove(name).ok_or(Failure::Broken("外す名前が無い"))?;
         let node = self.node_mut(id)?;
         node.names = node.names.checked_sub(1).ok_or(Failure::Broken("名前の数が足りない"))?;
-        self.altered(id)?;
+        // (macOS は、消したディレクトリの時刻を変えない)
+        if !(reading == Reading::Deferred && self.is_directory(id)?) {
+            self.altered(id)?;
+        }
         self.written(parent)?;
         if self.is_directory(id)? {
             self.count_out(parent)?;
             self.directory_mut(id)?.lost = Some(name.clone());
         }
-        if let Some(program) = self.program.as_mut().filter(|program| program.is(parent, name)) {
-            program.gone = true;
+        for program in self.programs.values_mut() {
+            if program.is(parent, name) {
+                program.gone = true;
+            }
         }
         match self.collect(id)? {
             Collected::Directory { parent } => self.release(parent),
@@ -47,8 +52,14 @@ impl Tree {
     pub(crate) fn rename(&mut self, from: (NodeId, &Name), to: (NodeId, Name), place: Option<i64>) -> Answer<()> {
         let id = self.directory_mut(from.0)?.remove(from.1).ok_or(Failure::Broken("付け替える名前が無い"))?;
         self.directory_mut(to.0)?.insert(to.1.clone(), id, place);
-        if let Some(program) = self.program.as_mut().filter(|program| program.is(from.0, from.1)) {
-            (program.parent, program.name) = (to.0, to.1);
+        let mut moved = 0_usize;
+        for program in self.programs.values_mut() {
+            if program.is(from.0, from.1) {
+                (program.parent, program.name) = (to.0, to.1.clone());
+                moved = moved.saturating_add(1);
+            }
+        }
+        for _ in 0..moved {
             self.hold(to.0);
             self.release(from.0)?;
         }

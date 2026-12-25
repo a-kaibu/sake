@@ -189,6 +189,9 @@ pub enum Param {
         #[save(2)]
         room: u32,
     },
+    /// 非活性にする WM_ACTIVATE の wParam: WA_INACTIVE と、送るときに最小化してあればその印。
+    #[save(22)]
+    Inactive(#[save(1)] Hwnd),
 }
 
 // 列の段はどれも二つの引数を持ち、列を作るたびに確保される。一番大きい形 (WINDOWPOS の中身) より大きい形を足さない。
@@ -287,6 +290,9 @@ pub enum Check {
     /// 別のスレッドから SendNotifyMessageA で送られたメッセージ: 手続きの間だけ送られた最中にし、答えは返さない ([`super::sent`])。
     #[save(19)]
     Notify,
+    /// WM_QUERYOPEN の答えが 0 (元に戻すのを拒む) なら扱わない。
+    #[save(20)]
+    Opens,
 }
 
 /// 送るメッセージ一つ。
@@ -475,6 +481,11 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 return Err(unsupported(API, User32Case::NcActivateRefused));
             }
         }
+        Check::Opens => {
+            if result == 0 {
+                return Err(unsupported(API, User32Case::QueryOpenRefused));
+            }
+        }
         Check::Requested(hwnd) => {
             let asked = first.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
             let (sent, _) = sent.fixed.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
@@ -562,7 +573,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 if let Some(receiver) = ctx.dll().window(send.hwnd.0).map(|window| window.thread).filter(|owner| *owner != thread) {
                     return send_across(ctx, thread, receiver, send);
                 }
-                if send.message == input::WM_ACTIVATE && send.wparam == Param::Value(input::WA_INACTIVE)
+                if send.message == input::WM_ACTIVATE && matches!(send.wparam, Param::Value(input::WA_INACTIVE) | Param::Inactive(_))
                     && let Some(window) = ctx.dll_mut().windows.get_mut(send.hwnd)
                 {
                     window.deactivations = window.deactivations.checked_add(1).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
@@ -651,7 +662,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Equals(_) | Check::Answer | Check::Icon { .. } | Check::MenuInit(_) => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::Icon { .. } | Check::MenuInit(_) => {}
         Check::Requested(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }

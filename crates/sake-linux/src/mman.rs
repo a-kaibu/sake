@@ -107,14 +107,21 @@ impl From<End> for Failure {
 }
 
 /// Linux の一つのプロセスのメモリ。
-pub struct ProcessMemory<R> {
+pub struct ProcessMemory<'a, R> {
+    /// 内容を置いてある所。使われていても、触れるまでは内容を置かない。
+    pub(crate) space: Space<'a, R>,
+    /// 使われている所。
+    pub(crate) layout: &'a mut Layout,
+}
+
+/// 一つのプロセスの番地の使い方。内容は [`Space`] が持つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Layout {
     /// 番地の範囲の決まり。
     abi: Abi,
-    /// 内容を置いてある所。使われていても、触れるまでは内容を置かない。
-    pub(crate) space: Space<R>,
     /// 使われている所。
     areas: Areas,
-    /// 次に置くものの番号 ([`Kind::Object`])。
+    /// 次に置くものの番号 ([`Kind::Object`] と [`Kind::Shared`])。
     objects: u32,
     /// 使われている範囲の数の上限 (vm.max_map_count)。
     area_limit: usize,
@@ -179,21 +186,19 @@ impl Growth for Stretch {
         areas.extend_down(area.start, to);
         true
     }
+
+    /// 内容を置く所は無い。
+    fn fill<R: Region>(&mut self, _: &mut Space<R>, _: Area, _: u64, _: Access) -> Result<bool, Abort> {
+        Ok(false)
+    }
 }
 
-impl<R: Region> ProcessMemory<R> {
-    /// `abi` のプロセスの空のアドレス空間 `space` に、イメージ `image` の区画を置く。`lowest` は置ける最も低い番地。
-    ///
-    /// # 契約
-    /// - 拒む: 区画が重なるか kome の失敗と資源の上限なら `End`
-    /// - 後: 区画の内容と続く 0 のページがあり、brk はイメージの終わりをページへ切り上げた所から始まる @test(sort_orders_like_linux)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
-    pub(crate) fn new(abi: Abi, space: Space<R>, image: Image, lowest: u64) -> Result<ProcessMemory<R>, End> {
+impl Layout {
+    /// イメージ `image` のプロセスの、何も置いていない番地。`lowest` は置ける最も低い番地。
+    pub(crate) fn new(abi: Abi, image: &Image, lowest: u64) -> Layout {
         let start = page_up(image.end);
-        let mut memory = ProcessMemory {
+        Layout {
             abi,
-            space,
             areas: Areas::default(),
             objects: 0,
             area_limit: AREA_LIMIT,
@@ -202,11 +207,47 @@ impl<R: Region> ProcessMemory<R> {
             break_start: start,
             break_now: start,
             read_executes: read_executes(abi, image.stack),
-        };
-        for segment in image.segments {
-            memory.place_segment(&segment)?;
         }
-        Ok(memory)
+    }
+
+    /// 新しく置くものの番号。
+    const fn number(&mut self) -> u32 {
+        let number = self.objects;
+        self.objects = number.wrapping_add(1);
+        number
+    }
+
+    /// `at` が、写したプロセスと内容を分け合う所にあるか。
+    pub(crate) fn is_shared(&self, at: u64) -> bool {
+        self.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Shared(_)))
+    }
+}
+
+impl<R: Region> ProcessMemory<'_, R> {
+    /// 分け合う所の全てに内容を置く。写す前に呼べば、写した後に初めて触れるページも同じ内容になる。
+    ///
+    /// # 契約
+    /// - 拒む: 資源の上限と kome の失敗なら `End`
+    /// - 後: 分け合う所の全てに内容がある @test(processes_behave_like_linux)
+    /// - 変える: self.space
+    /// - 失敗: 変えうる self.space — 前の部分を置いた後で止まる
+    pub(crate) fn fill_shared(&mut self) -> Result<(), End> {
+        for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(_))) {
+            self.space.fill(area.start, area.end, area.prot)?;
+        }
+        Ok(())
+    }
+
+    /// 空のアドレス空間に、イメージの区画 `segments` を置く。
+    ///
+    /// # 契約
+    /// - 拒む: 区画が重なるか kome の失敗と資源の上限なら `End`
+    /// - 後: 区画の内容と続く 0 のページがあり、brk はイメージの終わりをページへ切り上げた所から始まる @test(sort_orders_like_linux)
+    pub(crate) fn place_image(&mut self, segments: &[Segment]) -> Result<(), End> {
+        for segment in segments {
+            self.place_segment(segment)?;
+        }
+        Ok(())
     }
 
     /// 実行ファイルの区画を置く。
@@ -214,23 +255,16 @@ impl<R: Region> ProcessMemory<R> {
         let start = segment.start;
         let middle = start.saturating_add(len64(segment.contents.len()));
         let end = middle.saturating_add(segment.zeroes);
-        let prot = if self.read_executes && segment.prot.allows(Access::Read) { segment.prot.with(Access::Execute) } else { segment.prot };
+        let prot = if self.layout.read_executes && segment.prot.allows(Access::Read) { segment.prot.with(Access::Execute) } else { segment.prot };
         if start < middle {
             self.space.place(start, middle, prot, &segment.contents)?.map_err(Abort::Limit)?;
-            let kind = self.object();
-            self.areas.insert(Area { start, end: middle, prot, kind });
+            let kind = Kind::Object(self.layout.number());
+            self.layout.areas.insert(Area { start, end: middle, prot, kind });
         }
         if middle < end {
-            self.areas.insert(Area { start: middle, end, prot, kind: Kind::Private });
+            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private });
         }
         Ok(())
-    }
-
-    /// 新しく置くものの番号。
-    const fn object(&mut self) -> Kind {
-        let object = self.objects;
-        self.objects = object.wrapping_add(1);
-        Kind::Object(object)
     }
 
     /// 最初のスタック `stack` を置く。`mark` は実行ファイルのスタックの印。
@@ -241,27 +275,27 @@ impl<R: Region> ProcessMemory<R> {
     /// - 変える: self
     /// - 失敗: 変えうる self — 置いた後で書けずに止まる
     pub(crate) fn place_stack(&mut self, stack: &Stack, mark: StackMark) -> Result<(), End> {
-        let end = self.abi.task_end();
+        let end = self.layout.abi.task_end();
         let wanted = page_down(stack.strings).saturating_sub(STACK_EXTRA);
         let start = wanted.max(end.saturating_sub(STACK_LIMIT)).min(page_down(stack.pointer));
-        let runs = self.read_executes || mark == StackMark::Executable;
+        let runs = self.layout.read_executes || mark == StackMark::Executable;
         let prot = if runs { Prot::READ_WRITE_EXECUTE } else { Prot::READ_WRITE };
-        if self.areas.overlaps(start, end) {
+        if self.layout.areas.overlaps(start, end) {
             return Err(End::BadImage(Malformed::Overlap));
         }
-        self.areas.insert(Area { start, end, prot, kind: Kind::Stack });
+        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack });
         if self.copy_out(stack.pointer, &stack.bytes)? == stack.bytes.len() { Ok(()) } else { Err(state("置いたばかりのスタックへ書けない")) }
     }
 
     /// 引数の権限の旗を、このプロセスの権限にする。
     const fn asked(&self, bits: u32) -> Prot {
-        if self.read_executes && bits & PROT_READ != 0 { protection(bits | PROT_EXEC) } else { protection(bits) }
+        if self.layout.read_executes && bits & PROT_READ != 0 { protection(bits | PROT_EXEC) } else { protection(bits) }
     }
 
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Stretch>)]
     const fn demand(&mut self) -> Demand<'_, R, Stretch> {
-        Demand { space: &mut self.space, areas: &mut self.areas, grow: Stretch { raised: self.raised } }
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Stretch { raised: self.layout.raised } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて
@@ -291,7 +325,7 @@ impl<R: Region> ProcessMemory<R> {
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<usize, End>)]
     pub(crate) fn copy_in(&mut self, at: u64, out: &mut [u8]) -> Result<usize, End> {
-        if self.abi.reaches(at, len64(out.len())) { Ok(self.demand().copy_in(at, out)?) } else { Ok(0) }
+        if self.layout.abi.reaches(at, len64(out.len())) { Ok(self.demand().copy_in(at, out)?) } else { Ok(0) }
     }
 
     /// ゲストの `at` から `data` を書く。触れられない番地に当たれば、その前までの長さを返す。
@@ -305,7 +339,7 @@ impl<R: Region> ProcessMemory<R> {
     /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<usize, End>)]
     pub(crate) fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, End> {
-        if self.abi.reaches(at, len64(data.len())) { Ok(self.demand().copy_out(at, data)?) } else { Ok(0) }
+        if self.layout.abi.reaches(at, len64(data.len())) { Ok(self.demand().copy_out(at, data)?) } else { Ok(0) }
     }
 
     /// 端 `edges` のうち、使われている範囲の途中にあるものの数だけ範囲を増やしても、上限に収まるか。
@@ -315,20 +349,20 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     fn can_split(&self, edges: [u64; 2]) -> bool {
-        let cuts = edges.into_iter().filter(|edge| self.areas.at_or_above(*edge).is_some_and(|area| area.start < *edge)).count();
-        cuts == 0 || self.areas.count().saturating_add(cuts) <= self.area_limit
+        let cuts = edges.into_iter().filter(|edge| self.layout.areas.at_or_above(*edge).is_some_and(|area| area.start < *edge)).count();
+        cuts == 0 || self.layout.areas.count().saturating_add(cuts) <= self.layout.area_limit
     }
 
     /// `start` から `end` までを空ける。
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), Failure>)]
     fn remove(&mut self, start: u64, end: u64) -> Result<(), Failure> {
         // 途中を抜く (両端が同じ範囲の中) ときだけ、範囲の数が増える。
-        let hole = self.areas.at_or_above(start).is_some_and(|area| area.start < start && end < area.end);
-        if hole && self.areas.count() >= self.area_limit {
+        let hole = self.layout.areas.at_or_above(start).is_some_and(|area| area.start < start && end < area.end);
+        if hole && self.layout.areas.count() >= self.layout.area_limit {
             return Err(Errno::NoMemory.into());
         }
         self.space.unmap(start, end)?.map_err(no_memory)?;
-        self.areas.remove(start, end);
+        self.layout.areas.remove(start, end);
         Ok(())
     }
 
@@ -343,7 +377,7 @@ impl<R: Region> ProcessMemory<R> {
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<u64, Failure>)]
     pub fn unmap(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
-        let (start, limit) = (self.abi.untagged(at), self.abi.task_end());
+        let (start, limit) = (self.layout.abi.untagged(at), self.layout.abi.task_end());
         if page_down(start) != start || start > limit || len > limit.wrapping_sub(start) || len == 0 {
             return Err(Errno::Invalid.into());
         }
@@ -367,7 +401,7 @@ impl<R: Region> ProcessMemory<R> {
         if growing == PROT_GROWSDOWN | PROT_GROWSUP {
             return Err(Errno::Invalid.into());
         }
-        let start = self.abi.untagged(at);
+        let start = self.layout.abi.untagged(at);
         if page_down(start) != start {
             return Err(Errno::Invalid.into());
         }
@@ -388,12 +422,12 @@ impl<R: Region> ProcessMemory<R> {
         }
         let prot = self.asked(bits);
         // 一つの範囲の、新しく書けるようにする部分が機械のメモリより多ければ、その前で止まる。
-        let too_large = self.areas.as_slice().iter().find(|area| {
+        let too_large = self.layout.areas.as_slice().iter().find(|area| {
             let part = area.end.min(end).saturating_sub(area.start.max(start));
             area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
         });
         let reach = too_large.map_or(end, |area| area.start.max(start));
-        let covered = self.areas.protect(start, reach, prot);
+        let covered = self.layout.areas.protect(start, reach, prot);
         if covered > start {
             self.space.protect(start, covered, prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
         }
@@ -421,13 +455,13 @@ impl<R: Region> ProcessMemory<R> {
         if len == 0 {
             return Err(Errno::Invalid.into());
         }
-        if self.areas.count() > self.area_limit {
+        if self.layout.areas.count() > self.layout.area_limit {
             return Err(Errno::NoMemory.into());
         }
         let bytes = page_up(len);
         let replaces = flags & MAP_FIXED_NOREPLACE == 0;
         let chosen = flags & MAP_FIXED != 0 || !replaces;
-        if bytes > self.abi.longest(self.lowest) {
+        if bytes > self.layout.abi.longest(self.layout.lowest) {
             return Err(Errno::NoMemory.into());
         }
         // カーネルの中で失敗を表す値 (-4095 から -1) と同じ番地は、失敗として、そのままゲストへ返る。
@@ -436,7 +470,7 @@ impl<R: Region> ProcessMemory<R> {
         }
         let start = if chosen { self.fixed(hint, bytes)? } else { self.place_for(hint, bytes, flags & MAP_TYPE != MAP_SHARED)? };
         let end = start.saturating_add(bytes);
-        let occupied = self.areas.overlaps(start, end);
+        let occupied = self.layout.areas.overlaps(start, end);
         if !replaces && occupied {
             return Err(Errno::Exists.into());
         }
@@ -461,11 +495,11 @@ impl<R: Region> ProcessMemory<R> {
             self.remove(start, end)?;
         }
         let kind = match kind {
-            MAP_SHARED => self.object(),
+            MAP_SHARED => Kind::Shared(self.layout.number()),
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };
-        self.areas.insert(Area { start, end, prot, kind });
+        self.layout.areas.insert(Area { start, end, prot, kind });
         Ok(start)
     }
 
@@ -476,18 +510,18 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     fn is_clear(&self, start: u64, end: u64) -> bool {
-        self.areas.at_or_above(start).is_none_or(|area| end <= area.guarded_start(GUARD_GAP))
+        self.layout.areas.at_or_above(start).is_none_or(|area| end <= area.guarded_start(GUARD_GAP))
     }
 
     /// 決まった番地 `start` を確かめる。
     const fn fixed(&self, start: u64, bytes: u64) -> Result<u64, Failure> {
-        if start.saturating_add(bytes) > self.abi.task_end() {
+        if start.saturating_add(bytes) > self.layout.abi.task_end() {
             return Err(Failure::Errno(Errno::NoMemory));
         }
         if page_down(start) != start {
             return Err(Failure::Errno(Errno::Invalid));
         }
-        if start < self.lowest {
+        if start < self.layout.lowest {
             return Err(Failure::Errno(Errno::NotPermitted));
         }
         Ok(start)
@@ -501,8 +535,8 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
     fn free(&self, bytes: u64) -> Option<u64> {
-        let areas = self.areas.as_slice();
-        highest_gap(areas, GUARD_GAP, SEARCH_LOWEST, self.abi.mmap_base(), bytes).or_else(|| lowest_gap(areas, GUARD_GAP, self.abi.bottom_up_base(), self.abi.task_end(), bytes))
+        let areas = self.layout.areas.as_slice();
+        highest_gap(areas, GUARD_GAP, SEARCH_LOWEST, self.layout.abi.mmap_base(), bytes).or_else(|| lowest_gap(areas, GUARD_GAP, self.layout.abi.bottom_up_base(), self.layout.abi.task_end(), bytes))
     }
 
     /// 望む番地 `hint` (0 なら無し) から、`bytes` バイトを置く番地を決める。`private` は、このプロセスだけのページか。
@@ -513,20 +547,20 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     fn place_for(&self, hint: u64, bytes: u64, private: bool) -> Result<u64, Failure> {
-        let limit = self.abi.task_end();
+        let limit = self.layout.abi.task_end();
         let hint = page_down(hint);
         if hint != 0 {
-            let start = hint.max(self.raised);
+            let start = hint.max(self.layout.raised);
             let end = start.saturating_add(bytes);
             if end <= limit && self.is_clear(start, end) {
                 return Ok(start);
             }
         }
-        let huge = self.abi.huge_page().filter(|huge| hint == 0 && private && bytes.checked_rem(*huge) == Some(0));
+        let huge = self.layout.abi.huge_page().filter(|huge| hint == 0 && private && bytes.checked_rem(*huge) == Some(0));
         huge.and_then(|huge| self.free(bytes.checked_add(huge)?).map(|start| highest_aligned(start, huge)))
             .or_else(|| self.free(bytes))
             .ok_or(Failure::Errno(Errno::NoMemory))
-            .and_then(|start| if start < self.lowest { Err(Failure::Errno(Errno::NotPermitted)) } else { Ok(start) })
+            .and_then(|start| if start < self.layout.lowest { Err(Failure::Errno(Errno::NotPermitted)) } else { Ok(start) })
     }
 
     /// brk(2)。置けなければ今の値を返す (失敗を表す値は無い)。
@@ -540,11 +574,11 @@ impl<R: Region> ProcessMemory<R> {
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, End>)]
     pub fn set_break(&mut self, to: u64) -> Result<u64, End> {
-        let now = self.break_now;
-        if to < self.break_start {
+        let now = self.layout.break_now;
+        if to < self.layout.break_start {
             return Ok(now);
         }
-        let (old, new) = (page_up(self.break_now), page_up(to));
+        let (old, new) = (page_up(self.layout.break_now), page_up(to));
         if new < old {
             match self.remove(new, old) {
                 Ok(()) => {}
@@ -554,13 +588,13 @@ impl<R: Region> ProcessMemory<R> {
             }
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);
-            let blocked = new > self.abi.task_end() || !self.is_clear(old, reach);
-            if blocked || new.saturating_sub(old) > MACHINE_MEMORY || self.areas.count() > self.area_limit {
+            let blocked = new > self.layout.abi.task_end() || !self.is_clear(old, reach);
+            if blocked || new.saturating_sub(old) > MACHINE_MEMORY || self.layout.areas.count() > self.layout.area_limit {
                 return Ok(now);
             }
-            self.areas.insert(Area { start: old, end: new, prot: self.asked(PROT_READ | PROT_WRITE), kind: Kind::Private });
+            self.layout.areas.insert(Area { start: old, end: new, prot: self.asked(PROT_READ | PROT_WRITE), kind: Kind::Private });
         }
-        self.break_now = to;
+        self.layout.break_now = to;
         Ok(to)
     }
 }

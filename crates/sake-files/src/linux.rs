@@ -12,7 +12,7 @@ fn plain(last: Last, other: Refusal) -> Answer<Answer<Name>> {
         Last::Named(name) => Ok(Ok(name)),
         Last::Long(refusal) => Ok(Err(refusal.into())),
         Last::Here | Last::Up | Last::Root => Err(other.into()),
-        Last::Program => Err(Failure::Unmeasured(Case::Processes)),
+        Last::Program(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
 }
 
@@ -37,7 +37,7 @@ impl<S: Store> Files<S> {
         if found.slash {
             return Err(if directory { Refusal::IsDirectory } else { Refusal::NotDirectory }.into());
         }
-        self.tree.removable(found.parent, id, self.identity)?;
+        self.tree.removable(found.parent, id, self.own.identity)?;
         if directory { Err(Refusal::IsDirectory.into()) } else { Ok((found.parent, name)) }
     }
 
@@ -50,10 +50,10 @@ impl<S: Store> Files<S> {
             Last::Up => return Err(Refusal::NotEmpty.into()),
             Last::Root => return Err(Refusal::Busy.into()),
             Last::Long(refusal) => return Err(refusal.into()),
-            Last::Program => return Err(Failure::Unmeasured(Case::Processes)),
+            Last::Program(_) => return Err(Failure::Unmeasured(Case::Processes)),
         };
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
-        self.tree.removable(found.parent, id, self.identity)?;
+        self.tree.removable(found.parent, id, self.own.identity)?;
         if self.tree.directory(id)?.is_empty() { Ok((found.parent, name)) } else { Err(Refusal::NotEmpty.into()) }
     }
 
@@ -89,11 +89,11 @@ impl<S: Store> Files<S> {
         if target.node == Some(id) {
             return Ok(None);
         }
-        self.tree.removable(source.parent, id, self.identity)?;
+        self.tree.removable(source.parent, id, self.own.identity)?;
         match target.node {
-            None => self.tree.enterable(target.parent, self.identity)?,
+            None => self.tree.enterable(target.parent, self.own.identity)?,
             Some(over) => {
-                self.tree.removable(target.parent, over, self.identity)?;
+                self.tree.removable(target.parent, over, self.own.identity)?;
                 match (directory, self.tree.is_directory(over)?) {
                     (true, false) => return Err(Refusal::NotDirectory.into()),
                     (false, true) => return Err(Refusal::IsDirectory.into()),
@@ -103,7 +103,7 @@ impl<S: Store> Files<S> {
         }
         if directory && source.parent != target.parent {
             // (`..` が変わる)
-            self.tree.permit(id, self.identity, WRITE)?;
+            self.tree.permit(id, self.own.identity, WRITE)?;
         }
         Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node }))
     }
