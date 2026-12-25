@@ -2062,15 +2062,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 bool,
 };
-`sake_d3d9::d3d9::block::Block` = {
-  1 u32,
-  2 `sake_d3d9::d3d9::block::Scope`,
-  3 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
-};
-`sake_d3d9::d3d9::block::Scope` = <
-  1 { 1 u32, },
-  2 {},
->;
 `sake_d3d9::d3d9::chain::Backs` = {
   1 u32,
   2 { 1? `sake_d3d9::d3d9::chain::Flip`, },
@@ -2136,7 +2127,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 `sake_d3d9::d3d9::declaration::Declaration`, },
   8 { 1 `sake_d3d9::d3d9::shader::Shader`, },
   9 { 1 `sake_d3d9::d3d9::validator::Validator`, },
-  10 { 1 `sake_d3d9::d3d9::block::Block`, },
+  10 { 1 `sake_d3d9_core::d3d9::block::Block`, },
   11 { 1 `sake_d3d9::d3d9::chain::Chain`, },
   12 { 1 `sake_d3d9::d3d9::query::Query`, },
 >;
@@ -2238,6 +2229,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+>;
+`sake_d3d9_core::d3d9::block::Block` = {
+  1 u32,
+  2 `sake_d3d9_core::d3d9::block::Scope`,
+  3 list { 1 `sake_d3d9_core::d3d9::state::Key`, 2 `sake_d3d9_core::d3d9::state::Words`, },
+};
+`sake_d3d9_core::d3d9::block::Scope` = <
+  1 { 1 u32, },
+  2 {},
 >;
 `sake_d3d9_core::d3d9::state::Key` = <
   1 { 1 u32, },
