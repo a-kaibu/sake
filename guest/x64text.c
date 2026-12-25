@@ -39,6 +39,15 @@ IMPORT HANDLE WINAPI LocalFree(HANDLE memory);
 IMPORT WCHAR *WINAPI GetEnvironmentStringsW(void);
 IMPORT BOOL WINAPI FreeEnvironmentStringsW(WCHAR *block);
 IMPORT BOOL WINAPI IsProcessorFeaturePresent(DWORD feature);
+IMPORT int WINAPI LCMapStringEx(const WCHAR *locale, DWORD flags, const WCHAR *from, int count, WCHAR *to, int size, void *version, void *reserved, QWORD handle);
+IMPORT void WINAPI InitializeSListHead(QWORD *header);
+IMPORT void *WINAPI SetUnhandledExceptionFilter(void *filter);
+IMPORT void *WINAPI EncodePointer(void *pointer);
+IMPORT void *WINAPI DecodePointer(void *pointer);
+IMPORT void WINAPI GetSystemInfo(void *info);
+IMPORT HANDLE WINAPI LoadLibraryExW(const WCHAR *name, HANDLE file, DWORD flags);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
+IMPORT BOOL WINAPI GetFileAttributesExW(const WCHAR *name, DWORD level, void *data);
 
 #define MARK 1234u
 #define ENGLISH 0x409u
@@ -123,6 +132,8 @@ static void strings(void) {
     text_answer("date", count, text);
     count = GetTimeFormatW(ENGLISH, 0, &time, L"HH:mm:ss", text, 128);
     text_answer("time", count, text);
+    count = LCMapStringEx(L"en-US", 0x200, L"next", -1, text, 128, NULL, NULL, 0);
+    text_answer("map.ex", count, text);
     count = (int)FormatMessageW(0x1200, NULL, 2, ENGLISH, text, 128, NULL);
     text_answer("message", count, text);
 }
@@ -138,12 +149,64 @@ static void environment(void) {
     answer("local.free", LocalFree(allocated) == NULL);
 }
 
+typedef struct {
+    unsigned short architecture, reserved;
+    DWORD page;
+    QWORD minimum, maximum, mask;
+    DWORD count, type, granularity;
+    unsigned short level, revision;
+} SYSTEM_INFO;
+_Static_assert(sizeof(SYSTEM_INFO) == 48, "x64 の SYSTEM_INFO の大きさ");
+
+typedef int(WINAPI *POLICY)(HANDLE token, DWORD *policy);
+static POLICY AppPolicyGetProcessTerminationMethod;
+
+static int WINAPI filter(void *pointers) {
+    (void)pointers;
+    return 0;
+}
+
+/* C の実行時が起動で呼ぶ関数。 */
+static void startup(void) {
+    static QWORD header[2] = {~0ull, ~0ull};
+    static SYSTEM_INFO info;
+    static DWORD data[9];
+    DWORD policy = 9, i, bits = 0;
+    void *encoded;
+    InitializeSListHead(header);
+    line("slist", header[0] == 0 && header[1] == 0);
+    SetUnhandledExceptionFilter((void *)filter);
+    line("filter.previous", SetUnhandledExceptionFilter(NULL) == (void *)filter);
+    encoded = EncodePointer(header);
+    line("pointer.encoded", encoded != header);
+    line("pointer.decoded", DecodePointer(encoded) == header);
+    GetSystemInfo(&info);
+    for (i = 0; i < 64; i++) {
+        bits += (DWORD)(info.mask >> i) & 1;
+    }
+    line("info.architecture", info.architecture);
+    line("info.page", info.page);
+    line("info.minimum", (DWORD)info.minimum);
+    line("info.maximum.high", (DWORD)(info.maximum >> 32));
+    line("info.maximum.low", (DWORD)info.maximum);
+    line("info.processors", bits == info.count);
+    line("info.type", info.type);
+    line("info.granularity", info.granularity);
+    /* C の実行時は、この関数を API セットの名前で読んだ DLL から引く。 */
+    AppPolicyGetProcessTerminationMethod = (POLICY)GetProcAddress(LoadLibraryExW(L"api-ms-win-appmodel-runtime-l1-1-2", NULL, 0x800), "AppPolicyGetProcessTerminationMethod");
+    SetLastError(MARK);
+    answer("policy", (DWORD)AppPolicyGetProcessTerminationMethod((HANDLE)-6, &policy));
+    line("policy.value", policy);
+    answer("colon", (DWORD)GetFileAttributesExW(L":memory:", 0, data));
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("x64text: start\r\n");
     console();
     strings();
     environment();
+    startup();
     put("x64text: end\r\n");
     ExitProcess(42);
 }

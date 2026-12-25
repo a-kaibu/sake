@@ -217,6 +217,18 @@ impl<P> Dirty<P> {
         }
     }
 
+    /// 書き換えた所。
+    ///
+    /// # 契約
+    /// - 後: 足した順の矩形 @test(added_rectangles_cover_their_union_until_there_are_too_many)
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (返すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[P])]
+    #[must_use]
+    pub fn parts(&self) -> &[P] {
+        &self.parts
+    }
+
     /// 書き換えた所を取り出して、記録を空にする。
     ///
     /// # 契約
@@ -244,7 +256,7 @@ mod tests {
         let mut dirty = Dirty::all(given[0]);
         for index in 0..given.len() - 1 {
             dirty.add(bounds, given[index + 1]);
-            let parts = dirty.clone().take();
+            let parts = dirty.parts();
             for y in 0..SIDE {
                 for x in 0..SIDE {
                     let union = given.iter().take(index + 2).any(|part| part.contains(x, y));

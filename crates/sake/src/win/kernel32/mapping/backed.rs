@@ -139,7 +139,7 @@ pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };
-    ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(&crate::win::kernel32::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
+    ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(crate::win::kernel32::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
 }
 

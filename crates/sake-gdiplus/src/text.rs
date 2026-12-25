@@ -31,6 +31,7 @@ use crate::format::{Format, Generic};
 use crate::graphics::Graphics;
 use crate::objects;
 use crate::status::Status;
+use sake_gdiplus_rules::decoration::Mark;
 use sake_vector::real::Real;
 
 use self::kinds::{Kind, traits_of};
@@ -183,6 +184,8 @@ struct Text<'a> {
     ruler: Ruler,
     /// 普通の太さの書体から太字を作るか。
     bold: bool,
+    /// 引く線。
+    marks: [Option<Mark>; 2],
     /// 並べ方。
     format: &'a Format,
     /// 置く所。
@@ -464,7 +467,7 @@ fn set_text<T, F: FnOnce(&Text<'_>, Size, Setting) -> Result<T, GdiplusCase>>(ct
     let ruler = Ruler { size: font.sized(dots), cells, typographic: format.typographic };
     let place = Place { rect, align: format.align, line_align: format.line_align, clips: format.flags & NO_CLIP == 0 };
     let signs = signs(units, format.hotkey != 0);
-    let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), format, place };
+    let text = Text { hint: given.unwrap_or(system), signs: &signs, font: (file, face), ruler, bold: font.emboldens(face), marks: font.marks(face), format, place };
     let summed = if ruler.sums(dots) { text.summed().map_err(|case| unsupported(api, case))? } else { None };
     let (size, setting) = if let Some((size, widths)) = summed {
         (size, Setting::Summed(widths))

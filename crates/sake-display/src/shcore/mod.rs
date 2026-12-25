@@ -13,6 +13,6 @@ pub struct Shcore;
 sake::win::leaf::leaf!(Shcore, Shcore);
 
 /// この DLL の関数の表。src/shcore/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &dpi::APIS,
 ];

@@ -85,6 +85,14 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(&mut Cpu, u64) -> Result<(), End>)]
+    fn set_pointer(cpu: &mut Cpu, pointer: u64) -> Result<(), End> {
+        cpu.sp = pointer;
+        Ok(())
+    }
+
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
     fn pc(cpu: &Cpu) -> u64 {
         cpu.pc
     }

@@ -171,6 +171,7 @@ fn input(event: &InputEvent) -> String {
         InputEvent::Ime(Ime::Compose { text }) => format!("ime compose {}", hex(text.as_bytes())),
         InputEvent::Ime(Ime::Commit { text }) => format!("ime commit {}", hex(text.as_bytes())),
         InputEvent::Ime(Ime::End) => "ime end".to_owned(),
+        InputEvent::Restore => "restore".to_owned(),
     }
 }
 
@@ -367,6 +368,7 @@ impl<'a> Words<'a> {
                 "end" => Ime::End,
                 _ => return Err(self.bad("知らない IME の出来事")),
             }),
+            "restore" => InputEvent::Restore,
             _ => return Err(self.bad("知らない入力")),
         };
         Ok(Some(event))
