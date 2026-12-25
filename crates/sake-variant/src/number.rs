@@ -219,18 +219,46 @@ fn body(cursor: &mut Cursor<'_>) -> Result<(Vec<u8>, i32), Refused> {
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Cursor) -> Result<i32, Refused>)]
 fn power(cursor: &mut Cursor<'_>) -> Result<i32, Refused> {
-    if !matches!(cursor.ascii(), Some(b'e' | b'E' | b'd' | b'D')) {
+    if !exponent_mark(cursor) {
         return Ok(0);
     }
     cursor.step();
+    match signed_exponent(cursor) {
+        Exponent::Value(value) => Ok(value),
+        Exponent::Missing | Exponent::TooLong => Err(Refused::Mismatch),
+    }
+}
+
+/// 次が指数の印 (e か d) か。
+pub(super) fn exponent_mark(cursor: &Cursor<'_>) -> bool {
+    matches!(cursor.ascii(), Some(b'e' | b'E' | b'd' | b'D'))
+}
+
+/// 指数の印の後。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Exponent {
+    /// 数字が無い。
+    Missing,
+    /// 先頭の 0 を除いた数字が [`EXPONENT_DIGITS`] より長い。
+    TooLong,
+    /// 指数。
+    Value(i32),
+}
+
+/// 指数の印の後の、符号と数字を読む。
+#[flux_rs::spec(fn(&mut Cursor) -> Exponent)]
+pub(super) fn signed_exponent(cursor: &mut Cursor<'_>) -> Exponent {
     let minus = cursor.ascii() == Some(b'-');
     if minus || cursor.ascii() == Some(b'+') {
         cursor.step();
     }
     let digits = cursor.digits(10);
-    if digits.is_empty() || digits.iter().skip_while(|&&digit| digit == 0).count() > EXPONENT_DIGITS {
-        return Err(Refused::Mismatch);
+    if digits.is_empty() {
+        return Exponent::Missing;
+    }
+    if digits.iter().skip_while(|&&digit| digit == 0).count() > EXPONENT_DIGITS {
+        return Exponent::TooLong;
     }
     let size = digits.iter().fold(0i32, |sum, &digit| sum.saturating_mul(10).saturating_add(i32::from(digit)));
-    Ok(if minus { 0i32.saturating_sub(size) } else { size })
+    Exponent::Value(if minus { 0i32.saturating_sub(size) } else { size })
 }

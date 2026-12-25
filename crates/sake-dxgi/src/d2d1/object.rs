@@ -124,7 +124,7 @@ impl Thing {
             Thing::Target(target) => match target.place {
                 Place::Window { .. } => Class::WindowTarget,
                 Place::Bitmap(_) => Class::BitmapTarget,
-                Place::Context => Class::Context,
+                Place::Context | Place::Bound(_) => Class::Context,
             },
             Thing::Bitmap(_) | Thing::Shared(_) => Class::Bitmap,
             Thing::Solid(_) => Class::Solid,
@@ -147,14 +147,15 @@ impl Thing {
     /// 装置の他に、参照を一つずつ持つオブジェクトのポインタ。
     ///
     /// # 契約
-    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ。線形グラデーションは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。線形グラデーションは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     fn holds(&self) -> Vec<u32> {
         match self {
-            Thing::Target(target) => match target.place.bitmap() {
-                Some(bitmap) => vec![target.factory, target.factory, bitmap, bitmap],
-                None => vec![target.factory; 2],
+            Thing::Target(target) => match (&target.place, target.place.bitmap()) {
+                (Place::Bound(bitmap), _) => vec![target.factory, target.factory, *bitmap],
+                (_, Some(bitmap)) => vec![target.factory, target.factory, bitmap, bitmap],
+                (_, None) => vec![target.factory; 2],
             },
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::Stops(_) | Thing::Shared(_) => Vec::new(),

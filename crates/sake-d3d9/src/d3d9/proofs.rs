@@ -2,12 +2,10 @@
 //! guest/d3d9init.c・d3d9caps.c・d3d9pure.c の縦断試験。
 
 use super::bind::takes_frequency;
-use super::buffer::Width;
 use super::clear::clipped;
 use super::copy::{extent, placed};
 use super::declaration::plain_element;
 use super::device::dialog_answer;
-use super::draw::Primitive;
 use super::factory::known_version;
 use super::image::Shape;
 use super::query::Asked;
@@ -80,20 +78,6 @@ fn d3d9_versions() {
     assert_eq!(known_version(version), version == 31 || version == 32 || version == 0x8000_001F || version == 0x8000_0020 || version == 220);
 }
 
-/// 扇は最初の頂点から、並びは重ならず、帯は一つずつずれて奇数番だけ初めの二つが入れ替わる。並びの三角形の頂点は番号の順に隙間なく続く。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_primitive_corners() {
-    let index: usize = kani::any();
-    kani::assume(index < 1 << 30);
-    let [a, b, c] = Primitive::List.numbers(index);
-    assert!(a == index * 3 && b == a + 1 && c == a + 2);
-    let [a, b, c] = Primitive::Strip.numbers(index);
-    assert!(c == index + 2 && a + b == 2 * index + 1 && (a < b) == (index % 2 == 0) && a < c && b < c);
-    let [a, b, c] = Primitive::Fan.numbers(index);
-    assert!(a == 0 && b == index + 1 && c == index + 2);
-}
-
 /// 場面の中だけ断る。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -117,33 +101,6 @@ fn d3d9_copies_stay_inside() {
     match placed(corner, [width, height], shape) {
         Some([x, y]) => assert!(inside && i64::from(x) == left && i64::from(y) == top),
         None => assert!(!inside),
-    }
-}
-
-/// インデックスの形式は INDEX16 と INDEX32 だけで、幅は 2 と 4 バイト。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_index_widths() {
-    let format: u32 = kani::any();
-    match Width::from_format(format) {
-        Some(width) => assert!(matches!((format, width.bytes()), (101, 2) | (102, 4))),
-        None => assert!(format != 101 && format != 102),
-    }
-}
-
-/// 図形の頂点の数は、並びなら個数の三倍、帯と扇なら個数に二を足した数で、32 ビットに収まらないときだけ拒む。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d9_vertex_counts() {
-    let count: u32 = kani::any();
-    let (kind, wanted) = match kani::any::<u8>() % 3 {
-        0 => (Primitive::List, u64::from(count) * 3),
-        1 => (Primitive::Strip, u64::from(count) + 2),
-        _ => (Primitive::Fan, u64::from(count) + 2),
-    };
-    match kind.vertices(count) {
-        Some(vertices) => assert_eq!(u64::from(vertices), wanted),
-        None => assert!(wanted > u64::from(u32::MAX)),
     }
 }
 

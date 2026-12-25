@@ -53,3 +53,4 @@ VarBstrFromBool@16 @116 NONAME
 VarBstrFromR8@20 @112 NONAME
 VarCmp@16 @176 NONAME
 VarBstrCmp@16 @314 NONAME
+VarParseNumFromStr@20 @46 NONAME

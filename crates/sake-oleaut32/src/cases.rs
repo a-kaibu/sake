@@ -11,7 +11,7 @@ sake::cases! {
         BstrUnreadable = "読めない元の文字列か、読み書きできない BSTR の置き場所",
         ByteArrayShape = "NULL か一次元でないバイトの配列と文字列の間の VariantChangeType",
         ChangeFlags = "測っていない旗の VariantChangeType",
-        ChangeLocale = "米国の英語と日本の日本語の他のロケールの VariantChangeTypeEx",
+        ChangeLocale = "米国の英語と日本の日本語の他のロケールの VariantChangeTypeEx と VarParseNumFromStr",
         ChromaNot1x1 = "色差の倍率が 1x1 でない JPEG",
         ChromaWidthAtMost2 = "色差の縮めた幅が 2 以下の JPEG (libjpeg-turbo は滑らかに拡大しない)",
         BmpShape = "24 ビットと 32 ビットの BI_RGB でないか、画素の終わりに届かない BMP",

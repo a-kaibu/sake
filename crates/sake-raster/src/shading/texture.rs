@@ -15,6 +15,7 @@ use super::program::PARTS;
 use super::run::{ACROSS, Lane, Level, NONE, Register};
 use sake_num::host_len;
 use crate::drawing::mixed_share;
+use crate::fixed3d::{Block, texel};
 use crate::single::trunc_i32;
 
 /// 一つのテクセルと一つの段の分け方。
@@ -41,6 +42,9 @@ pub enum Texels {
     /// 赤だけの単精度。
     #[save(5)]
     Single,
+    /// 4×4 のテクセルの塊に縮めた並び。
+    #[save(6)]
+    Packed(#[save(1)] Block),
 }
 
 /// 標本するテクスチャ。
@@ -284,6 +288,18 @@ impl Sheet<'_> {
         self.bytes.get(start..).and_then(|rest| rest.first_chunk::<N>()).copied().unwrap_or([0; N])
     }
 
+    /// 種類 `kind` の塊に縮めたテクセル。
+    ///
+    /// # 契約
+    /// - 後: 赤・緑・青・アルファ。資源の外は 0 @test(packed_texels_are_read_from_their_blocks) @test(sake::guests d3d11packed::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (外は 0)
+    fn packed(&self, kind: Block, column: u32, row: u32) -> [u8; 4] {
+        let line = host_len(row / 4).saturating_mul(self.surface.row);
+        let start = host_len(column / 4).saturating_mul(kind.size()).saturating_add(line).saturating_add(self.surface.offset);
+        self.bytes.get(start..).and_then(|raw| texel(kind, raw, (row & 3) << 2 | column & 3)).unwrap_or([0; 4])
+    }
+
     /// 座標 (`u`, `v`) を、テクセルを読む `load` で標本する。`blends` は隣と混ぜるか。
     ///
     /// # 契約
@@ -346,6 +362,7 @@ impl Texture {
                     [red, green, blue, alpha]
                 })
             }),
+            Texels::Packed(kind) => self.bytes(bytes, sampler, at, chosen, |sheet, place| place.map_or(edge, |(x, y)| sheet.packed(kind, x, y))),
             Texels::Alpha => self.bytes(bytes, sampler, at, chosen, |sheet, place| {
                 let [_, _, _, edge] = edge;
                 let [alpha] = place.map_or([edge], |(x, y)| sheet.texel(x, y));

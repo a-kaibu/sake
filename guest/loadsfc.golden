@@ -1,0 +1,8 @@
+loadsfc: start
+sfc.dll=0x00000000 error=0x0000007e
+full null=0x00000000 error=0x000004d2 path=C:\Windows\system32\sfc.dll
+sfc.dll=0x00000001 error=0x000004d2
+SfcIsFileProtected=0x00000001 error=0x000004d2
+again null=0x00000000 error=0x000004d2 path=C:\Windows\system32\sfc.dll
+bare null=0x00000000 error=0x000004d2 path=C:\Windows\system32\sfc.dll
+loadsfc: end

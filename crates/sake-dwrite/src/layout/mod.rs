@@ -8,6 +8,8 @@ pub(super) mod levels;
 pub(super) mod marks;
 pub(super) mod place;
 pub(super) mod scripts;
+pub(super) mod shelf;
+pub(super) mod snap;
 pub(super) mod spans;
 pub(super) mod state;
 pub(super) mod wrap;
