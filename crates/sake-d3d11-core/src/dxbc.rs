@@ -20,7 +20,7 @@ const INPUTS: u32 = u32::from_le_bytes(*b"ISGN");
 /// シェーダの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(crate) enum Stage {
+pub enum Stage {
     /// 頂点。
     #[save(1)]
     Vertex,
@@ -47,7 +47,8 @@ impl Stage {
     /// # 契約
     /// - 拒む: 頂点と画素の他の段は `None`
     /// - 後: 同じ段 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(super) const fn drawn(self) -> Option<sake_raster::shading::program::Stage> {
+    #[must_use]
+    pub const fn drawn(self) -> Option<sake_raster::shading::program::Stage> {
         match self {
             Stage::Vertex => Some(sake_raster::shading::program::Stage::Vertex),
             Stage::Pixel => Some(sake_raster::shading::program::Stage::Pixel),
@@ -58,28 +59,28 @@ impl Stage {
 
 /// 入力の並びの一つ。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Input {
+pub struct Input {
     /// 意味の名前。
-    pub(super) name: Vec<u8>,
+    pub name: Vec<u8>,
     /// 意味の番号。
-    pub(super) index: u32,
+    pub index: u32,
     /// システムの値の種類 (0 は頂点バッファから来る)。
-    pub(super) system: u32,
+    pub system: u32,
     /// 入力のレジスタ。
-    pub(super) register: usize,
+    pub register: usize,
 }
 
 /// 読んだシェーダ。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Program {
+pub struct Program {
     /// 段。
-    pub(super) stage: Stage,
+    pub stage: Stage,
     /// シェーダの版 (上の桁と下の桁)。
-    pub(super) model: (u32, u32),
+    pub model: (u32, u32),
     /// 入力の並び。
-    pub(super) inputs: Vec<Input>,
+    pub inputs: Vec<Input>,
     /// 命令の区画の語。
-    pub(super) words: Vec<u32>,
+    pub words: Vec<u32>,
 }
 
 /// `bytes` の `at` からの 4 バイトの語。
@@ -193,7 +194,8 @@ fn sealed(bytes: &[u8]) -> Option<bool> {
 /// - 後: 段と版と入力の並びと命令の語 (同じ印の区画が並べば最後のもの) @test(sake::guests d3d11shader::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
+#[must_use]
+pub fn parse(bytes: &[u8]) -> Option<Program> {
     if !sealed(bytes)? {
         return None;
     }
@@ -208,16 +210,4 @@ pub(super) fn parse(bytes: &[u8]) -> Option<Program> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::parse;
-
-    /// 印だけの入れ物は、どの長さでも読まない。
-    #[test]
-    fn a_truncated_container_is_refused() {
-        for len in 0..40 {
-            let mut bytes = b"DXBC".to_vec();
-            bytes.resize(len, 0);
-            assert_eq!(parse(&bytes), None);
-        }
-    }
-}
+mod tests;

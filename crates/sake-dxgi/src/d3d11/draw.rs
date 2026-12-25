@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use super::bind::{Pipeline, Slot};
-use super::dxbc::Stage;
+use sake_d3d11_core::dxbc::Stage;
 use super::resource::Resource;
 use super::states::{Class, State};
 use super::store::{self, Memory};

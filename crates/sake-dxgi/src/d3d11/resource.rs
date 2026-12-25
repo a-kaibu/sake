@@ -5,7 +5,7 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, Number, SingleBits};
 use super::Kind as Child;
 use super::store::{Level, Memory};
-use super::unit::Unit;
+use sake_d3d11_core::unit::Unit;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;

@@ -5,7 +5,7 @@
 use sake_raster::texel::fields;
 use sake_raster::texel::shrink::{Grid, halved};
 use super::create::AUTOGEN;
-use super::formats::support;
+use sake_d3d11_core::formats::support;
 use super::resource::MISC_MIPS;
 use super::store::{self, Level};
 use super::view::{Dimension, Role};

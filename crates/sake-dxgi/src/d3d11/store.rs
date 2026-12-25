@@ -4,7 +4,7 @@
 //! 段はどれも 16 の倍数の位置から始まり、一つの段の全ての枚が続いて並ぶ。
 
 use sake_save::Save;
-use super::unit::Unit;
+use sake_d3d11_core::unit::Unit;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;

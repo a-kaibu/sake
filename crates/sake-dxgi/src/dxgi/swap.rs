@@ -21,7 +21,7 @@ use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::Kind as Child;
 use crate::d3d11::create::back_buffer;
-use crate::d3d11::formats::support;
+use sake_d3d11_core::formats::support;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake::win::args::Hwnd;

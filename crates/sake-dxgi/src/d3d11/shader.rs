@@ -7,8 +7,8 @@ use sake::win::args::{ComObject, DataLength};
 use super::Kind as Child;
 use super::bind::{Slot, attach};
 use super::create::{BAD, Refused, failed};
-use super::dxbc::{Program, Stage, parse};
-use super::formats::support;
+use sake_d3d11_core::dxbc::{Program, Stage, parse};
+use sake_d3d11_core::formats::support;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -223,7 +223,7 @@ impl Element {
     /// # 契約
     /// - 後: 頂点バッファの形で、口が 32 未満、位置が 4 と形の大きさの小さい方の倍数、頂点ごとなら進み方が 0 なら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
     fn sound(&self) -> bool {
-        let step = super::unit::unit(self.format).map_or(4, |unit| unit.bytes.min(4));
+        let step = sake_d3d11_core::unit::unit(self.format).map_or(4, |unit| unit.bytes.min(4));
         support(self.format) & VERTEX != 0
             && self.slot < SLOTS
             && (self.offset == APPEND || self.offset.is_multiple_of(step))
@@ -312,7 +312,7 @@ fn places(program: &Program, elements: &[Element]) -> Vec<Place> {
     let mut ends = std::collections::BTreeMap::new();
     let mut found = Vec::new();
     for element in elements {
-        let size = super::unit::unit(element.format).map_or(4, |unit| unit.bytes);
+        let size = sake_d3d11_core::unit::unit(element.format).map_or(4, |unit| unit.bytes);
         let end = ends.entry(element.slot).or_insert(0u32);
         let offset = if element.offset == APPEND { end.next_multiple_of(size.clamp(1, 4)) } else { element.offset };
         *end = offset.saturating_add(size);
