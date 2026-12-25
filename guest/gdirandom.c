@@ -2,8 +2,8 @@
  * GDI の選択とオブジェクトの寿命へ、乱数の呼び出しの列を当てる。
  *
  * メモリの DC・ビットマップ・ペン・ブラシ・フォントを作り、選び、選んだまま消し、消したハンドルを使い、DC の状態を積んで戻す。
- * 一手ごとに、答えと最後のエラーと、どの DC が何を選んでいるかと、消していない物の種類を書く。
- * 消した物の種類は書かない。消した後の GetObjectType の答えは、ハンドルの表の同じ場所を別の物が使うまで変わらず、いつ使われるかは
+ * 一手ごとに、答えと最後のエラーと、どの DC が何を選んでいるかと、物の種類を書く。
+ * 消した物は、種類ではなく、GetObjectA でまだ読めるかを書く。消した後の GetObjectType の答えは、ハンドルの表の同じ場所を別の物が使うまで変わらず、いつ使われるかは
  * ほかのプロセスにもよる。
  * 終わりに、消したのに DC が選び続けている場面を、一番短い列に縮めて書く。
  */
@@ -30,7 +30,7 @@ IMPORT HGDIOBJ WINAPI GetCurrentObject(HDC dc, UINT type);
 IMPORT DWORD WINAPI GetObjectType(HGDIOBJ object);
 
 enum { BITMAPS, PENS, BRUSHES, FONTS, KINDS };
-enum { DCS = 2, EACH = 3 };
+enum { DCS = 2, EACH = 2 };
 
 static const UINT TYPES[KINDS] = {7, 1, 2, 6};
 /* 種類ごとの名前の初めの字。作り直す前の物は大文字、DC が初めから選んでいる物は種類の番号。 */
@@ -75,9 +75,10 @@ static void shown(HGDIOBJ object) {
     put("?");
 }
 
-/* 種類の番号の一の位。消した物は -。 */
+/* 種類の番号の一の位。消した物は、まだ読めれば +、読めなければ -。 */
 static void kind_of(HGDIOBJ object, BOOL deleted) {
-    letter(deleted ? '-' : '0' + GetObjectType(object) % 10);
+    BYTE room[60];
+    letter(!deleted ? '0' + GetObjectType(object) % 10 : GetObjectA(object, sizeof room, room) != 0 ? '+' : '-');
 }
 
 static void all(void) {
@@ -194,6 +195,13 @@ static void run(const OP *op) {
         put_hex((DWORD)op->level);
         SetLastError(MARK);
         said("", (DWORD)RestoreDC(dc, op->level));
+    } else if (!gone_dc[op->dc] && op->level != 0) {
+        /* DC を続けて使う列を長くするため、消すのは五回に一回にし、残りは初めのビットマップを選ぶ。 */
+        put("reset ");
+        letter('0' + op->dc);
+        old = SelectObject(dc, stock[BITMAPS]);
+        put("=");
+        shown(old);
     } else if (!gone_dc[op->dc]) {
         put("gone ");
         letter('0' + op->dc);
