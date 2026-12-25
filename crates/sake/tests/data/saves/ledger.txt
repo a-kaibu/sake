@@ -516,11 +516,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 { 1 u32, 2 nonzero u32, 3 u64, },
 };
+`sake::win::kernel32::child::Handover` = {
+  1 bool,
+  2 { 1? array 3 packed u32, },
+};
 `sake::win::kernel32::child::Launch` = {
   1 text,
   2 packed u16,
   3 `sake::win::kernel32::child::Answer`,
   4 bool,
+  5? `sake::win::kernel32::child::Handover`,
 };
 `sake::win::kernel32::class::Class` = <
   1 {},
