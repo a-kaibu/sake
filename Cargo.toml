@@ -38,6 +38,7 @@ sake-dxgi = { path = "crates/sake-dxgi" }
 sake-files = { path = "crates/sake-files" }
 sake-font = { path = "crates/sake-font" }
 sake-gdi32 = { path = "crates/sake-gdi32" }
+sake-gdi32-core = { path = "crates/sake-gdi32-core" }
 sake-gdiplus = { path = "crates/sake-gdiplus" }
 sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
 sake-gl = { path = "crates/sake-gl" }
