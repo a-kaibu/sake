@@ -323,12 +323,17 @@ impl<I: Copy + Ord> Pipeline<I> {
         Ok(found)
     }
 
-    /// 書く口の見え方が `views` のとき、実機が資源 `resource` の重なりを調べるか。
+    /// 書く口の見え方が `writing` のとき、実機が資源 `resource` の重なりを調べるか。
     ///
     /// # 契約
     /// - 後: 資源を見る書く口の数が、数え落とした数と違えば真 @test(sake::guests d3d11random::the_default_host_matches_windows)
-    fn watched<'a>(&self, views: impl Iterator<Item = &'a View<I>>, resource: I) -> bool where I: 'a {
-        let count = views.filter(|view| view.resource == resource).fold(0u32, |count, _| count.saturating_add(1));
+    fn watched(&self, writing: &[(Slot, View<I>)], resource: I) -> bool {
+        let mut count = 0u32;
+        for (_, view) in writing {
+            if view.resource == resource {
+                count = count.saturating_add(1);
+            }
+        }
         count != self.lost.get(&resource).copied().unwrap_or(0)
     }
 
@@ -342,8 +347,7 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// 見え方でない物の付いた書く口。
     pub fn readable<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, view: &View<I>) -> Result<bool, Unseen> where I: 'a {
         let writing = self.writing(seen)?;
-        let views = || writing.iter().map(|(_, view)| view);
-        Ok(!self.watched(views(), view.resource) || !views().any(|other| other.overlaps(view)))
+        Ok(!self.watched(&writing, view.resource) || !writing.iter().any(|(_, other)| other.overlaps(view)))
     }
 
     /// 断った呼び出しの数え落とし `resources` を足す。
@@ -360,11 +364,12 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// 全ての口を空にして状態を初めに戻し、結び付いていた物を返す。
     ///
     /// # 契約
-    /// - 後: 作ったばかりの文脈と同じ状態。書く口の数え落としだけは残る @test(sake::guests d3d11random::the_default_host_matches_windows)
+    /// - 後: 作ったばかりの文脈と同じ状態。書く口の数え落としと、バッファの付いた最後の口より後の頂点の口の歩幅とずれは残る @test(sake::guests d3d11random::the_default_host_matches_windows) @test(sake::guests d3d11clash::the_default_host_matches_windows)
     #[must_use = "手放さないと、使わない物が残る"]
     pub fn clear(&mut self) -> Vec<I> {
-        let lost = core::mem::take(&mut self.lost);
-        core::mem::replace(self, Pipeline { lost, ..Pipeline::default() }).bound.into_values().collect()
+        let (lost, mut vertices) = (core::mem::take(&mut self.lost), core::mem::take(&mut self.vertices));
+        vertices.retain(|at, _| !self.bound.keys().any(|slot| matches!(slot, Slot::Vertex(bound) if bound >= at)));
+        core::mem::replace(self, Pipeline { vertices, lost, ..Pipeline::default() }).bound.into_values().collect()
     }
 
     /// 流し出す先に結び付いたバッファか。
@@ -419,22 +424,23 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
     /// - 後: 空にする口、渡した口の順。断れば、渡した口に付いていた見え方の資源 @test(sake::guests d3d11views::the_default_host_matches_windows) @test(sake::guests d3d11random::the_default_host_matches_windows)
     fn place<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, slots: &[(Slot, Option<Seen<I>>)]) -> Result<Placed<I>, Unseen> where I: 'a {
-        let (replaced, others): (Vec<_>, Vec<_>) = self.writing(&seen)?.into_iter().partition(|(slot, _)| slots.iter().any(|(given, _)| given == slot));
+        let (replaced, mut writing): (Vec<_>, Vec<_>) = self.writing(&seen)?.into_iter().partition(|(slot, _)| slots.iter().any(|(given, _)| given == slot));
         let mut changes = Vec::new();
-        let mut new: Vec<View<I>> = Vec::new();
-        for (_, view) in slots.iter().filter_map(|(_, given)| *given) {
-            if self.watched(others.iter().map(|(_, view)| view).chain(&new), view.resource) {
-                if new.iter().any(|other| other.overlaps(&view)) {
-                    return Ok(Placed::Refused(replaced.into_iter().map(|(_, view)| view.resource).collect()));
+        for (given, view) in slots.iter().filter_map(|(slot, given)| Some((*slot, given.as_ref()?.1))) {
+            if self.watched(&writing, view.resource) {
+                for (slot, _) in writing.iter().filter(|(_, other)| other.overlaps(&view)) {
+                    if slots.iter().any(|(given, _)| given == slot) {
+                        return Ok(Placed::Refused(replaced.into_iter().map(|(_, view)| view.resource).collect()));
+                    }
+                    changes.push((*slot, None));
                 }
-                changes.extend(others.iter().filter(|(_, other)| other.overlaps(&view)).map(|(slot, _)| (*slot, None)));
             }
             for (slot, id) in &self.bound {
                 if let Some(other) = seen(*id) && matches!(slot, Slot::Resource(..)) && other.overlaps(&view) {
                     changes.push((*slot, None));
                 }
             }
-            new.push(view);
+            writing.push((given, view));
         }
         changes.extend(slots.iter().map(|(slot, given)| (*slot, given.map(|(id, _)| id))));
         Ok(Placed::Changes(changes))

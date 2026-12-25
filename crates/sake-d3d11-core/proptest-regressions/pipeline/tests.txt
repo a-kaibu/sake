@@ -1,0 +1,11 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 38101c36fcf6911a305df5d827ccefd79a84c8a9018806ad2075a17e6df87a50 # shrinks to calls = [Output(Some(([None, Some(55)], None)), Some((0, [None])))]
+cc ff6334d5b0f18bd4a3209010de1063936e7ba51876f5c31aadefe7534e5aaf3e # shrinks to calls = [Vertex(0, Some(2000)), Clear]
+cc 451210506dfd0f17e7140afe01c4cf62fe7c5542d252b73e3bc80135419323e8 # shrinks to calls = [Compute(1, [Some(2)]), Compute(0, [Some(1), Some(1)]), Read(Pixel, 0, Some(2)), Output(None, None), Output(None, None), Output(None, None), Output(None, None), Output(None, None)]
+cc d85866a6b28a35d0aad4d53c4f011049d2aa9acbc2a889d3926b36ca3a6f9bb9 # shrinks to calls = [Output(None, Some((0, [Some(1)]))), Output(Some(([Some(0)], None)), Some((1, [Some(0)]))), Output(None, None), Compute(0, []), Output(None, None), Read(Pixel, 0, Some(1)), Output(None, None), Output(None, None)]
+cc 56704e7a433021fbd8737d9ee40195a7d58e67992dd81e6747cc07dcf71836c6 # shrinks to calls = [Compute(2, [Some(0)]), Output(None, None), Output(None, None), Compute(1, [Some(1), Some(1)]), Clear, Output(None, None), Output(Some(([Some(0)], None)), None), Read(Pixel, 0, Some(3))]

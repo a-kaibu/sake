@@ -1872,6 +1872,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 u32,
   11 u32,
   12 list u32,
+  13? list { 1 u32, 2 u32, },
 };
 `sake_d3d11_core::pipeline::Slot` = <
   1 { 1 u32, },

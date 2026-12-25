@@ -202,7 +202,7 @@ fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, placed: Result<Placed<Id>, U
 }
 
 /// 書く口に見え方が無いという、内部の不変条件の違反。
-fn unseen(Unseen: Unseen) -> End {
+const fn unseen(Unseen: Unseen) -> End {
     state("書く口の見え方が無い")
 }
 

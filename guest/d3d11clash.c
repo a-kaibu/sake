@@ -1,9 +1,8 @@
 /*
- * Direct3D 11 の直ちの文脈の口へ、乱数の呼び出しの列を当てる。
+ * Direct3D 11 の直ちの文脈の口の重なりを、場面を絞って測る。
  *
- * 描く先・深さ・描く先と並べる書く口・計算の段の書く口・読む口・頂点と番号のバッファ・流し出す先を、同じテクスチャの重なる番や
- * 重ならない番の見え方と、同じバッファで、でたらめに替える。一回ごとに、替わった全ての口の並びを書く。使っている見え方の参照を
- * 手放して作り直すので、口だけが持つ物も混ざる。列は決まった種から作るので、どこで動かしても同じ。
+ * 同じ番を見る見え方の全ての入れ方、見え方を残す呼び出しでの口の番号の分け合い、断られた呼び出しの後の重なりの調べ方を、口を空に
+ * してから短い列で当て、列ごとに全ての口の並びを書く。標本の数だけが違う描く先と、ClearState の後に残る頂点の口の語も測る。
  */
 #include "d3d11.h"
 
@@ -24,14 +23,14 @@ typedef void(WINAPI *PLAIN_CALL)(void *context);
 #define KEEP 0xFFFFFFFF
 
 enum { TARGET, UNORDERED, SHADER, DEPTH, KINDS };
-/* 種類ごとの見え方の数と、呼び出しの数。 */
-enum { EACH = 7, STEPS = 400 };
+/* 種類ごとの見え方の数。 */
+enum { EACH = 7 };
 
 /* 見え方の作り方: 資源の番号・段・枚の初め・枚の数。種類ごとに同じ番を使うので、同じ番号の見え方は同じ番を見る。 */
 static const DWORD PARTS[EACH][4] = {{0, 0, 0, 1}, {0, 0, 1, 1}, {0, 0, 0, 2}, {0, 0, 1, 2}, {0, 1, 0, 1}, {1, 0, 0, 1}, {1, 0, 1, 1}};
 static const DWORD MAKERS[KINDS] = {DEVICE3_CREATE_RENDER_TARGET_VIEW, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW, DEVICE3_CREATE_DEPTH_STENCIL_VIEW};
 
-static void *textures[3], *views[KINDS][EACH], *before[KINDS][EACH], *buffers[3];
+static void *textures[3], *views[KINDS][EACH], *buffers[3];
 
 /* 見え方の名前: 種類ごとの初めの字から、番号の順。 */
 static const char LETTERS[KINDS] = {'a', 'h', 'o', 'v'};
@@ -59,20 +58,13 @@ static void *make_view(DWORD kind, DWORD at) {
     return made;
 }
 
-/* 口から取った物の名前を書いて手放す。空は -、作り直す前の見え方は大文字、バッファは数字、知らない物は ?。 */
+/* 口から取った物の名前を書いて手放す。空は -、バッファは数字、知らない物は ?。 */
 static void shown(void *object) {
     DWORD kind, at;
     char name[2] = "?";
     if (object == NULL) {
         put("-");
         return;
-    }
-    for (kind = 0; kind < KINDS; kind++) {
-        for (at = 0; at < EACH; at++) {
-            if (before[kind][at] == object && name[0] == '?') {
-                name[0] = (char)(LETTERS[kind] + at - 'a' + 'A');
-            }
-        }
     }
     for (kind = 0; kind < KINDS; kind++) {
         for (at = 0; at < EACH && LETTERS[kind] + at <= 'z'; at++) {

@@ -80,8 +80,9 @@ enum Call {
     Clear,
 }
 
-fn call() -> impl Strategy<Value = Call> {
-    let view = || proptest::option::weighted(0.7, 0usize..60);
+/// 見え方を `at` から選ぶ呼び出し。
+fn call(at: impl Strategy<Value = usize> + Clone) -> impl Strategy<Value = Call> {
+    let view = move || proptest::option::weighted(0.7, at.clone());
     // バッファの番号は、見え方と資源の番号と重ならない。
     let buffer = || proptest::option::weighted(0.7, 2000u32..2004);
     let drawn = (vec(view(), 0..4), view());
@@ -151,7 +152,9 @@ impl Machine {
             self.add(view, 1);
         }
         self.counts = before;
-        plan.iter().for_each(|(slot, _)| self.put(world, *slot, None));
+        for (slot, _) in plan {
+            self.put(world, *slot, None);
+        }
         let mut late = Vec::new();
         for (slot, given) in plan {
             let Some((id, view)) = given else { continue };
@@ -164,7 +167,9 @@ impl Machine {
             }
             self.put(world, *slot, Some(*id));
         }
-        late.into_iter().for_each(|slot| self.put(world, slot, None));
+        for slot in late {
+            self.put(world, slot, None);
+        }
     }
 
     fn output(&mut self, world: &World, drawn: Option<&Targets<u32>>, views: Option<&Vec<(u32, Option<Seen<u32>>)>>) {
@@ -238,94 +243,108 @@ fn sound(world: &World, pipeline: &Pipeline<u32>, counts: &BTreeMap<u32, u32>) -
     Ok(())
 }
 
+/// 呼び出しの列を文脈と模型に当てて、一回ごとに比べる。
+fn follow(calls: Vec<Call>) -> Result<(), TestCaseError> {
+    let world = World::new();
+    let seen = |id: u32| world.views.get(&id);
+    let (mut pipeline, mut counts, mut machine) = (Pipeline::default(), BTreeMap::new(), Machine::default());
+    for call in calls {
+        let before = pipeline.clone();
+        match call {
+            Call::Output(drawn, views) => {
+                let drawn = drawn.map(|(slots, depth)| Targets {
+                    count: u32::try_from(slots.len()).expect("小さな数"),
+                    slots: slots.into_iter().map(|at| world.pick(Role::Target, at)).collect(),
+                    depth: world.pick(Role::Depth, depth),
+                });
+                // 測っていない組は、結び付ける前に拒まれている。
+                if let Some(Targets { slots, depth, .. }) = &drawn {
+                    let given: Vec<_> = slots.iter().chain([depth]).flatten().map(|(_, view)| (*view, world.resource(view))).collect();
+                    if fit(&given) != Some(Fit::Together) {
+                        continue;
+                    }
+                }
+                let views: Option<Vec<(u32, Option<Seen<u32>>)>> = views.map(|(start, views)| (start..).zip(views.into_iter().map(|at| world.pick(Role::Unordered, at))).collect());
+                machine.output(&world, drawn.as_ref(), views.as_ref());
+                let placed = pipeline.output(seen, drawn, views);
+                settle(&mut pipeline, &mut counts, placed);
+            }
+            Call::Compute(start, views) => {
+                let given: Vec<_> = (start..).zip(views.into_iter().map(|at| world.pick(Role::Unordered, at))).collect();
+                machine.bind(&world, &given.iter().map(|(slot, given)| (Slot::ComputeView(*slot), *given)).collect::<Vec<_>>(), false);
+                let placed = pipeline.compute(seen, given);
+                settle(&mut pipeline, &mut counts, placed);
+            }
+            Call::Read(stage, slot, at) => {
+                let given = world.pick(Role::Shader, at);
+                let meets = |view: &View<u32>| machine.slots.iter().any(|(slot, id)| writes(*slot) && !parts(&world.views[id]).is_disjoint(&parts(view)));
+                let expected = given.filter(|(_, view)| !(machine.checked(view) && meets(view)));
+                machine.put(&world, Slot::Resource(stage, slot), expected.map(|(id, _)| id));
+                let new = given.filter(|(_, view)| pipeline.readable(seen, view).expect("書く口は見え方"));
+                perform(&mut pipeline, &mut counts, vec![(Slot::Resource(stage, slot), new.map(|(id, _)| id))]);
+            }
+            Call::Clear => {
+                machine.slots.keys().copied().collect::<Vec<_>>().into_iter().for_each(|slot| machine.put(&world, slot, None));
+                for id in pipeline.clear() {
+                    let count = counts.get_mut(&id).expect("持っている物");
+                    *count = count.checked_sub(1).expect("数えた参照");
+                }
+                let lost = pipeline.lost.clone();
+                let last = before.bound.keys().rev().find_map(|slot| if let Slot::Vertex(at) = slot { Some(*at) } else { None });
+                let vertices = before.vertices.into_iter().filter(|(at, _)| last.is_none_or(|last| *at > last)).collect();
+                prop_assert_eq!(&pipeline, &Pipeline { vertices, lost, ..Pipeline::default() });
+            }
+            Call::Vertex(slot, buffer) => {
+                pipeline.vertices.insert(slot, [16, 4]);
+                let new = buffer.filter(|id| !pipeline.streamed(*id));
+                perform(&mut pipeline, &mut counts, vec![(Slot::Vertex(slot), new)]);
+            }
+            Call::Index(buffer) => {
+                pipeline.index = [42, 4];
+                let new = buffer.filter(|id| !pipeline.streamed(*id));
+                perform(&mut pipeline, &mut counts, vec![(Slot::Index, new)]);
+            }
+            Call::Stream(mut list) => {
+                // 同じバッファを二度渡す呼び出しは、結び付ける前に無視される。
+                let mut known = BTreeSet::new();
+                list.retain(|id| id.is_none_or(|id| known.insert(id)));
+                let changes = pipeline.stream(&list);
+                perform(&mut pipeline, &mut counts, changes);
+                for (at, given) in (0..STREAMS).zip(list.iter().copied().chain(core::iter::repeat(None))) {
+                    prop_assert_eq!(pipeline.at(Slot::Stream(at)), given);
+                }
+                // 空になった口だけが、語も 0 に戻る。
+                let taken = |slot: Slot| before.at(slot).is_some_and(|id| list.contains(&Some(id)));
+                prop_assert_eq!(pipeline.index, if taken(Slot::Index) { [0; 2] } else { before.index });
+                let words: BTreeMap<_, _> = before.vertices.iter().filter(|(at, _)| !taken(Slot::Vertex(**at))).map(|(at, words)| (*at, *words)).collect();
+                prop_assert_eq!(&pipeline.vertices, &words);
+            }
+        }
+        let views = |slot: &Slot| writes(*slot) || matches!(slot, Slot::Resource(..));
+        prop_assert_eq!(pipeline.bound.iter().filter(|(slot, _)| views(slot)).collect::<Vec<_>>(), machine.slots.iter().collect::<Vec<_>>());
+        sound(&world, &pipeline, &counts)?;
+    }
+    // 資源を見る口は、その資源の見え方の口の全て。
+    for resource in (RESOURCES..).take(3) {
+        let expected: Vec<Slot> = pipeline.bound.iter().filter(|(_, id)| world.views.get(id).is_some_and(|view| view.resource == resource)).map(|(slot, _)| *slot).collect();
+        prop_assert_eq!(pipeline.seeing(seen, resource), expected);
+    }
+    Ok(())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     /// どの呼び出しの列でも、口は模型と同じで、参照の数は口の数と同じ。数え落としが無ければ、書く口の見る番を他の口は見ない。
     #[test]
-    fn slots_follow_the_counts(calls in vec(call(), 1..16)) {
-        let world = World::new();
-        let seen = |id: u32| world.views.get(&id);
-        let (mut pipeline, mut counts, mut machine) = (Pipeline::default(), BTreeMap::new(), Machine::default());
-        for call in calls {
-            let before = pipeline.clone();
-            match call {
-                Call::Output(drawn, views) => {
-                    let drawn = drawn.map(|(slots, depth)| Targets {
-                        count: u32::try_from(slots.len()).expect("小さな数"),
-                        slots: slots.into_iter().map(|at| world.pick(Role::Target, at)).collect(),
-                        depth: world.pick(Role::Depth, depth),
-                    });
-                    // 測っていない組は、結び付ける前に拒まれている。
-                    if let Some(Targets { slots, depth, .. }) = &drawn {
-                        let given: Vec<_> = slots.iter().chain([depth]).flatten().map(|(_, view)| (*view, world.resource(view))).collect();
-                        if fit(&given) != Some(Fit::Together) {
-                            continue;
-                        }
-                    }
-                    let views: Option<Vec<(u32, Option<Seen<u32>>)>> = views.map(|(start, views)| (start..).zip(views.into_iter().map(|at| world.pick(Role::Unordered, at))).collect());
-                    machine.output(&world, drawn.as_ref(), views.as_ref());
-                    let placed = pipeline.output(seen, drawn, views);
-                    settle(&mut pipeline, &mut counts, placed);
-                }
-                Call::Compute(start, views) => {
-                    let given: Vec<_> = (start..).zip(views.into_iter().map(|at| world.pick(Role::Unordered, at))).collect();
-                    machine.bind(&world, &given.iter().map(|(slot, given)| (Slot::ComputeView(*slot), *given)).collect::<Vec<_>>(), false);
-                    let placed = pipeline.compute(seen, given);
-                    settle(&mut pipeline, &mut counts, placed);
-                }
-                Call::Read(stage, slot, at) => {
-                    let given = world.pick(Role::Shader, at);
-                    let meets = |view: &View<u32>| machine.slots.iter().any(|(slot, id)| writes(*slot) && !parts(&world.views[id]).is_disjoint(&parts(view)));
-                    let expected = given.filter(|(_, view)| !(machine.checked(view) && meets(view)));
-                    machine.put(&world, Slot::Resource(stage, slot), expected.map(|(id, _)| id));
-                    let new = given.filter(|(_, view)| pipeline.readable(seen, view).expect("書く口は見え方"));
-                    perform(&mut pipeline, &mut counts, vec![(Slot::Resource(stage, slot), new.map(|(id, _)| id))]);
-                }
-                Call::Clear => {
-                    machine.slots.keys().copied().collect::<Vec<_>>().into_iter().for_each(|slot| machine.put(&world, slot, None));
-                    for id in pipeline.clear() {
-                        let count = counts.get_mut(&id).expect("持っている物");
-                        *count = count.checked_sub(1).expect("数えた参照");
-                    }
-                    let lost = pipeline.lost.clone();
-                    prop_assert_eq!(&pipeline, &Pipeline { lost, ..Pipeline::default() });
-                }
-                Call::Vertex(slot, buffer) => {
-                    pipeline.vertices.insert(slot, [16, 4]);
-                    let new = buffer.filter(|id| !pipeline.streamed(*id));
-                    perform(&mut pipeline, &mut counts, vec![(Slot::Vertex(slot), new)]);
-                }
-                Call::Index(buffer) => {
-                    pipeline.index = [42, 4];
-                    let new = buffer.filter(|id| !pipeline.streamed(*id));
-                    perform(&mut pipeline, &mut counts, vec![(Slot::Index, new)]);
-                }
-                Call::Stream(mut list) => {
-                    // 同じバッファを二度渡す呼び出しは、結び付ける前に無視される。
-                    let mut known = BTreeSet::new();
-                    list.retain(|id| id.is_none_or(|id| known.insert(id)));
-                    let changes = pipeline.stream(&list);
-                    perform(&mut pipeline, &mut counts, changes);
-                    for (at, given) in (0..STREAMS).zip(list.iter().copied().chain(core::iter::repeat(None))) {
-                        prop_assert_eq!(pipeline.at(Slot::Stream(at)), given);
-                    }
-                    // 空になった口だけが、語も 0 に戻る。
-                    let taken = |slot: Slot| before.at(slot).is_some_and(|id| list.contains(&Some(id)));
-                    prop_assert_eq!(pipeline.index, if taken(Slot::Index) { [0; 2] } else { before.index });
-                    let words: BTreeMap<_, _> = before.vertices.iter().filter(|(at, _)| !taken(Slot::Vertex(**at))).map(|(at, words)| (*at, *words)).collect();
-                    prop_assert_eq!(&pipeline.vertices, &words);
-                }
-            }
-            let views = |slot: &Slot| writes(*slot) || matches!(slot, Slot::Resource(..));
-            prop_assert_eq!(pipeline.bound.iter().filter(|(slot, _)| views(slot)).collect::<Vec<_>>(), machine.slots.iter().collect::<Vec<_>>());
-            sound(&world, &pipeline, &counts)?;
-        }
-        // 資源を見る口は、その資源の見え方の口の全て。
-        for resource in (RESOURCES..).take(3) {
-            let expected: Vec<Slot> = pipeline.bound.iter().filter(|(_, id)| world.views.get(id).is_some_and(|view| view.resource == resource)).map(|(slot, _)| *slot).collect();
-            prop_assert_eq!(pipeline.seeing(seen, resource), expected);
-        }
+    fn slots_follow_the_counts(calls in vec(call(0usize..60), 1..16)) {
+        follow(calls)?;
+    }
+
+    /// 互いに重なりやすい少しの見え方だけの列でも同じ (断られて数え落とした後の動きが多く出る)。
+    #[test]
+    fn crowded_slots_follow_the_counts(calls in vec(call(prop_oneof![4 => 0usize..4, 1 => Just(10)]), 8..32)) {
+        follow(calls)?;
     }
 
     /// 範囲は、16 個ずつの組の数で、4096 個までのときだけ受ける。
@@ -354,6 +373,15 @@ fn a_refused_call_hides_the_slots() {
     compute(&mut pipeline, [(2, view(10)), (3, view(10))]);
     assert_eq!(pipeline.bound, bound);
     assert_eq!(pipeline.lost, BTreeMap::from([(RESOURCES, 2)]));
+    // 口を空にしても直らない。付いた数が数え落とした数と違う間は調べるので二つ目を断り、同じになれば通す。
+    let mut empty = pipeline.clone();
+    assert_eq!(empty.clear().len(), 2);
+    let twice = || vec![(0, view(0)), (1, view(0))];
+    assert_eq!(empty.compute(seen, twice()), Ok(Placed::Refused(Vec::new())));
+    let mut nearer = Pipeline { lost: BTreeMap::from([(RESOURCES, 1)]), ..Pipeline::default() };
+    assert_eq!(nearer.compute(seen, twice()), Ok(Placed::Changes(vec![(Slot::ComputeView(0), id(0)), (Slot::ComputeView(1), id(0))])));
+    nearer.lose(vec![RESOURCES]);
+    assert_eq!(nearer.lost, pipeline.lost);
     // 5 番は調べずに二つの口に残る。3 番は、0 番と重なるので、入った 5 番の後で調べて外す。
     let placed = pipeline.output(seen, None, Some(vec![(2, view(5)), (3, view(3))]));
     settle(&mut pipeline, &mut BTreeMap::from([(id(0).expect("ある"), 1), (id(5).expect("ある"), 1)]), placed);
