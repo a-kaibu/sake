@@ -2730,6 +2730,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "profwrite"
+about = "初期化ファイルへ書くゲスト (`guest/profwrite.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "rdtsc"
 about = "RDTSC と CPUID の拡張の範囲の縦断シナリオのゲスト (`guest/rdtsc.c`)。"
 golden = true
@@ -5999,6 +6005,11 @@ about = "FindFirstFileExA・FindFirstFileExW と SetFileAttributesW を確かめ
 golden = true
 
 [[guest]]
+name = "threadname"
+about = "スレッドの説明 (SetThreadDescription・GetThreadDescription) のゲスト (`guest/threadname.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
@@ -7928,6 +7939,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64threadname"
+about = "x64 のスレッドの説明のゲスト (`guest/x64threadname.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64locks"
 about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
 golden = true
@@ -9707,5 +9724,11 @@ codepage = 1252
 [[guest]]
 name = "crtnext"
 about = "msvcrt の _nextafter と _time32 のゲスト (`guest/crtnext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtfsopen"
+about = "msvcrt の _fsopen と _wfsopen のゲスト (`guest/crtfsopen.c`)。"
 golden = true
 codepage = 1252
