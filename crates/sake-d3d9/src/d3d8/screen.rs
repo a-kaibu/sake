@@ -154,7 +154,7 @@ impl Continues for D3d8 {
 ///
 /// # 契約
 /// - 後: ホストの画面の大きさ @test(sake::guests d3d8full::the_default_host_matches_windows)
-pub(super) fn screen_size(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 2] {
+pub(super) const fn screen_size(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 2] {
     let (width, height) = ctx.under().user.desktop.screen().size();
     [width.cast_unsigned(), height.cast_unsigned()]
 }
@@ -163,7 +163,7 @@ pub(super) fn screen_size(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 2] {
 ///
 /// # 契約
 /// - 後: 今の画面の大きさの [`DISPLAY_MODE`] @test(sake::guests d3d8full::the_default_host_matches_windows)
-pub(super) fn display_mode(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 4] {
+pub(super) const fn display_mode(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 4] {
     let [width, height] = screen_size(ctx);
     let [_, _, rate, format] = DISPLAY_MODE;
     [width, height, rate, format]
