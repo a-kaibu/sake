@@ -3,7 +3,6 @@
 cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case {
-        AdvancedGraphics = "世界の変換のある描画の形 (GM_ADVANCED)",
         ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",
@@ -54,7 +53,7 @@ cases! {
         ManagedColors = "色の管理 (SetICMMode) が ON で標準でない色空間の DC への描画",
         MirroredLayout = "右から左などの向き (SetLayout) の DC への描画",
         UnmeasuredLocale = "測っていないロケールの文字セットの組",
-        MapModeUnmeasured = "MM_TEXT 以外の写像の形 (2 から 8)",
+        MappedDrawing = "伸縮か世界の変換のある DC への、点を写すだけでは描けない描画",
         MaskBlt = "マスクを使う転送",
         MaskNot555Or565 = "5-5-5 でも 5-6-5 でもないマスク",
         MaskNot565 = "5-6-5 でないマスク",

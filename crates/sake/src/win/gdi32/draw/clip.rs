@@ -5,50 +5,9 @@ use crate::guest::Va;
 use crate::win::args::{Coord, Hdc, Hrgn, Number};
 use crate::win::cases::Gdi32Case;
 use super::*;
+use crate::win::gdi32::mapping::Shift;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
-
-/// 原点の種類。
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Origin {
-    Viewport,
-    Window,
-}
-
-/// 前の原点を (POINT があれば) 書き、ビューポートかウィンドウの原点を (x, y) にして TRUE。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Origin, [u32; 4]) -> Result<Reply, End>)]
-pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: Origin, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
-    let previous = {
-        let current = dc_ref_of(ctx.dll(), api, dc)?;
-        match which {
-            Origin::Viewport => current.viewport,
-            Origin::Window => current.window,
-        }
-    };
-    if old != 0 {
-        let bytes: Vec<u8> = crate::guest::le_bytes(&[previous.0, previous.1]);
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(old), &bytes).or_unsupported(api, Gdi32Case::UnwritablePoint)?;
-    }
-    let slot = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
-    let value = (x.cast_signed(), y.cast_signed());
-    match which {
-        Origin::Viewport => slot.viewport = value,
-        Origin::Window => slot.window = value,
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// ビューポートの原点を変える (`set_origin`)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_viewport_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    set_origin(ctx, "SetViewportOrgEx", Origin::Viewport, [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()])
-}
-
-/// ウィンドウの原点を変える (`set_origin`)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    set_origin(ctx, "SetWindowOrgEx", Origin::Window, [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()])
-}
 
 /// 原点の POINT のバイト列。
 ///
@@ -61,28 +20,9 @@ pub(in crate::win::gdi32) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
     [a, b, c, d, e, f, g, h]
 }
 
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、NULL でない書けない POINT なら `End`
-/// - 後: ウィンドウの原点を POINT に書いて TRUE。NULL の DC か NULL の POINT なら何も書かず FALSE (どれも最後のエラーは変えない) @test(sake::guests formstay::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point): (Hdc, Va)) -> Result<Reply, End> {
-    const API: &str = "GetWindowOrgEx";
-    if dc.0 == 0 || point.get() == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let bytes = origin_bytes(dc_ref_of(ctx.dll(), API, dc.0)?.window);
-    abi::write_bytes(ctx.core().process, ctx.env(), point, &bytes).or_unsupported(API, Gdi32Case::UnwritablePoint)?;
-    Ok(Reply::Return(TRUE))
-}
-
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
-pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
-    let (x0, y0) = dc.device(x0, y0);
-    let (x1, y1) = dc.device(x1, y1);
+pub(super) fn clip_rect(shift: Shift, [x0, y0, x1, y1]: [i32; 4]) -> Area {
+    let [(x0, y0), (x1, y1)] = shift.points([(x0, y0), (x1, y1)]);
     Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) }
 }
 
@@ -90,7 +30,7 @@ pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     let current = dc_ref_of(ctx.dll(), "IntersectClipRect", dc.0)?;
-    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0]);
+    let rect = clip_rect(current.shift("IntersectClipRect")?, [left.0, top.0, right.0, bottom.0]);
     // kikizake GDI.CLIP.AGAIN — 戻り値には更新前の clip の形も効く。
     let (clip, code) = if let Some(old) = &current.clip {
         let clip = clip_to_rect(old.points(), rect);
@@ -121,7 +61,7 @@ pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): 
         return Ok(Reply::Return(0xffff_ffff));
     }
     let (current, _, region) = visible(ctx, API, dc.0)?;
-    let (px, py) = current.device(x.0, y.0);
+    let (px, py) = current.shift("PtVisible")?.point(x.0, y.0);
     let inside = region.contains(px, py);
     Ok(Reply::Return(u32::from(inside)))
 }
@@ -141,7 +81,7 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     }
     let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect.get())? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
     let (current, _, region) = visible(ctx, API, dc.0)?;
-    let query = clip_rect(current, [left, top, right, bottom]);
+    let query = clip_rect(current.shift("RectVisible")?, [left, top, right, bottom]);
     Ok(Reply::Return(u32::from(region.overlaps_rect(query))))
 }
 
@@ -171,7 +111,7 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
         return Ok(Reply::Return(0));
     }
     let current = dc_ref_of(ctx.dll(), API, dc.0)?;
-    let rect = clip_rect(current, [left.0, top.0, right.0, bottom.0]);
+    let rect = clip_rect(current.shift("ExcludeClipRect")?, [left.0, top.0, right.0, bottom.0]);
     // 抜くのは clip そのもの。面で切るのは表示や照会のときだけ。
     let region = match &current.clip {
         Some(clip) => combine_scanline(clip.points().areas(), &[rect], Mode::Diff),
@@ -201,7 +141,7 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     let (_, bounds, region) = visible(ctx, API, dc.0)?;
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
-    let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.device(0, 0);
+    let (dx, dy) = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.shift("GetClipBox")?.point(0, 0);
     let area = region.bounds().map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.shift(dx.saturating_neg(), dy.saturating_neg()));
     let mut bytes = Vec::new();
     for v in [area.left, area.top, area.right, area.bottom] {
@@ -302,7 +242,6 @@ pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: Class
         ClassBrush::Color(color) => Some(Brush::Solid(ColorRef::of(color))),
     }
     .ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
-    let (x0, y0) = target.dc.device(0, 0);
-    let (x1, y1) = target.dc.device(width, height);
+    let [(x0, y0), (x1, y1)] = target.dc.shift(API)?.points([(0, 0), (width, height)]);
     fill(ctx, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)
 }

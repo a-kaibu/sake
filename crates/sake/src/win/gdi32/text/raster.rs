@@ -461,8 +461,8 @@ impl Rasters {
 /// - 後: 選んでいる標準のフォントのファイルのフォント @test(sake::guests stockfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-pub(super) fn raster_of(gdi: &Gdi, dc: u32) -> Option<&Raster> {
-    let font = gdi.dc_ref(Hgdi(dc))?.font.handle();
+pub(super) fn raster_of(gdi: &Gdi, dc: super::TextDc) -> Option<&Raster> {
+    let font = gdi.dc_ref(Hgdi(dc.handle()))?.font.handle();
     let chosen = StockRaster::ALL.iter().zip(&gdi.rasters.0).find(|(stock, _)| gdi.stock(stock.index()) == Some(font));
     chosen.and_then(|(_, raster)| raster.as_ref())
 }

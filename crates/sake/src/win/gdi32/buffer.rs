@@ -76,7 +76,7 @@ pub(in crate::win) fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, origin
     let palette = if depth == Depth::Indexed1 { MONO.to_vec() } else { Vec::new() };
     let mapped = dib_mapped(layout)?.get();
     let lent = ctx.dll_mut().lend(Dib { bits, mapped, layout, palette }).ok_or(End::Limit(Resource::Objects))?;
-    ctx.dll_mut().dc_state_mut(lent.dc).ok_or(state("描画のバッファの DC"))?.window = origin;
+    ctx.dll_mut().dc_state_mut(lent.dc).ok_or(state("描画のバッファの DC"))?.map.set_origin(sake_raster::gdi::map::Side::Window, origin);
     Ok(Buffer { bits, layout, lent })
 }
 

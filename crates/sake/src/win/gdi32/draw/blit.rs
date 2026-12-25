@@ -7,6 +7,7 @@ use crate::win::cases::Gdi32Case;
 use super::pixel::{Mix, Placing, mix_of};
 use super::rows::{Rows, replace};
 use super::*;
+use crate::win::gdi32::mapping::Lay;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
@@ -20,7 +21,10 @@ pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
         return Err(unsupported(API, Gdi32Case::RopWithSource));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let area = area(API, &target.dc, x.0.cast_unsigned(), y.0.cast_unsigned(), width.0.cast_unsigned(), height.0.cast_unsigned())?;
+    let area = match lay(ctx, API, &target, Drawn::Fill)? {
+        Lay::Shift(_) => area(API, &target.dc, x.0.cast_unsigned(), y.0.cast_unsigned(), width.0.cast_unsigned(), height.0.cast_unsigned())?,
+        mapped @ Lay::Mapped(..) => mapped_area(mapped, [x.0, y.0, width.0, height.0]),
+    };
     fill(ctx, API, &target, area, selected_brush(ctx, &target.dc)?, code)?;
     Ok(Reply::Return(TRUE))
 }
@@ -44,7 +48,7 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     let brush = selected_brush(ctx, &target.dc)?;
     let source = target_of_source(ctx, api, source_dc)?;
     let mix = mix_of(ctx.dll(), api, &source, &target)?;
-    let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
+    let (sx, sy) = source.dc.shift(api)?.point(source_x.cast_signed(), source_y.cast_signed());
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
     let pat = if use_pattern { pattern(ctx.dll(), api, brush, &target)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, mix, pat })
@@ -394,8 +398,7 @@ const TRIANGLES: u32 = 2;
 /// 篩型で絞らない: 頂点はどの値でも (面の外は塗らない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, [Vertex; 2], bool) -> Result<(), End>)]
 fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, [first, second]: [Vertex; 2], vertical: bool) -> Result<(), End> {
-    let (x0, y0) = target.dc.device(first.at[0], first.at[1]);
-    let (x1, y1) = target.dc.device(second.at[0], second.at[1]);
+    let [(x0, y0), (x1, y1)] = target.dc.shift("GdiGradientFill")?.points([(first.at[0], first.at[1]), (second.at[0], second.at[1])]);
     let area = Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) };
     let (start, span, reversed) = if vertical { (area.top, area.bottom.wrapping_sub(area.top), y0 > y1) } else { (area.left, area.right.wrapping_sub(area.left), x0 > x1) };
     let (from, to) = if reversed { (second.colors, first.colors) } else { (first.colors, second.colors) };
@@ -452,7 +455,7 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     if input.mix != Mix::Same && mode != COLORONCOLOR {
         return Err(unsupported(API, Gdi32Case::MonoColorBlt));
     }
-    let (sx, sy) = input.source.dc.device(source_x.0, source_y.0);
+    let (sx, sy) = input.source.dc.shift(API)?.point(source_x.0, source_y.0);
     let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.0)).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.0)).ok_or(state("転送元の矩形"))? };
     if swidth.0 != 0 && sheight.0 != 0 && width.0 != 0 && height.0 != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));

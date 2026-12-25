@@ -1,6 +1,7 @@
 //! 既定の 1x1 のビットマップを選んだ DC への文字の描画。Windows は成功を返し、画素を変えず、TA_UPDATECP の位置だけを進める
 //! (guest/defdraw.golden)。
 
+use crate::win::gdi32::text::TextDc;
 use super::laid::Pace;
 use super::{Smoothing, Text, advance, aligned, laid};
 use crate::end::End;
@@ -46,7 +47,7 @@ pub(super) fn pass(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text:
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (足すだけ)
 fn end_of(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32, &Pace), code_page: CodePage) -> Result<(i64, i64), End> {
-    if memfont_of(gdi, dc).is_some() || sysfont_of(gdi, dc).is_some() || raster_of(gdi, dc).is_some() && matches!(text, Text::Ansi(_)) {
+    if memfont_of(gdi, TextDc::new(gdi, api, dc)?).is_some() || sysfont_of(gdi, TextDc::new(gdi, api, dc)?).is_some() || raster_of(gdi, TextDc::new(gdi, api, dc)?).is_some() && matches!(text, Text::Ansi(_)) {
         return Ok(laid(gdi, api, dc, text, (extra, pace), Depth::Rgb32, Smoothing::Font)?.end);
     }
     let refuse = || unsupported(api, Gdi32Case::DrawNonMemoryFont);
@@ -55,13 +56,13 @@ fn end_of(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i3
         Text::Wide(units) => units.clone(),
         Text::Glyphs(_) => return Err(refuse()),
     };
-    super::super::default_font(gdi, api, dc)?;
+    super::super::default_font(gdi, api, TextDc::new(gdi, api, dc)?)?;
     if extra != 0 || *pace != Pace::Natural {
         return Err(refuse());
     }
     let mut width = 0i64;
     for unit in units {
-        let step = match (raster_of(gdi, dc), code_page) {
+        let step = match (raster_of(gdi, TextDc::new(gdi, api, dc)?), code_page) {
             (Some(raster), _) => raster.unit_step(unit, false).map_err(|_| refuse())?,
             (None, CodePage::Western) => return Err(refuse()),
             (None, CodePage::Japanese) => metrics::charcode_width(u32::from(unit)).filter(|_| (0x20..=0x7E).contains(&unit)).map(i64::from).ok_or_else(refuse)?,

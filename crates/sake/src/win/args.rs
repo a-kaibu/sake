@@ -138,6 +138,8 @@ word_args! {
     i32, u32::cast_signed;
     /// 画面か画像の上の、一つの向きの位置 (符号つき)。
     Coord,
+    /// 伸幅に掛ける分子か分母 (ScaleWindowExtEx・ScaleViewportExtEx)。
+    Factor,
     /// 一つの向きの大きさ (符号つき)。
     Extent,
     /// OpenGL の名前に渡す整数の値 (GLint)。

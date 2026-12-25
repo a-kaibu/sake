@@ -338,8 +338,9 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
     }
     let target = draw_target(ctx, API, dc.0)?;
     let pen = pen_draw(ctx, API, &target)?;
-    let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
-    let (x1, y1) = target.dc.device(x.0, y.0);
+    let lay = lay(ctx, API, &target, Drawn::Line(&pen))?;
+    let (x0, y0) = lay.point(target.dc.attributes.position[0], target.dc.attributes.position[1]);
+    let (x1, y1) = lay.point(x.0, y.0);
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
     if !wide {
         draw_styled_line(ctx, &target, dc.0, (x0, y0), (x1, y1), &pen)?;
@@ -367,7 +368,7 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (u32
     let mut spots = Vec::new();
     if onward {
         let [x, y] = target.dc.attributes.position;
-        spots.push(target.dc.device(x, y));
+        spots.push(target.dc.shift(api)?.point(x, y));
     }
     spots.extend(read_points(ctx, api, &target, points, count)?);
     connect(ctx, api, (dc, &target), &pen, &spots)

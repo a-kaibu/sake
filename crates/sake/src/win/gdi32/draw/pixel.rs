@@ -4,6 +4,7 @@ use crate::win::args::{Color, Coord, Hdc};
 use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use super::*;
+use crate::win::gdi32::mapping::Shift;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
@@ -282,8 +283,8 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。
-pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
-    let (x, y) = target.dc.device(x.cast_signed(), y.cast_signed());
+pub(super) fn point(target: &Target, shift: Shift, x: u32, y: u32) -> Option<Area> {
+    let (x, y) = shift.point(x.cast_signed(), y.cast_signed());
     target.clip.contains(x, y).then_some(Area::at(x, y, 1, 1))
 }
 
@@ -296,7 +297,7 @@ pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, C
 /// 論理の点の画素を色 `value` にする (SetPixel と SetPixelV)。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Color)) -> Result<u32, End>)]
 fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (Hdc, Coord, Coord, Color)) -> Result<u32, End> {
-    if let Some((bitmap, index)) = device_point(ctx, dc.0, x.0.cast_unsigned(), y.0.cast_unsigned()) {
+    if let Some((bitmap, index)) = device_point(ctx, api, dc.0, x.0.cast_unsigned(), y.0.cast_unsigned())? {
         let Some(index) = index else { return Ok(CLR_INVALID) };
         let device = ctx.dll_mut().device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
         let written = device::rounded(api, device.format, value.0)?;
@@ -307,7 +308,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
     }
     let target = draw_target(ctx, api, dc.0)?;
     let wanted = target.color(ctx.dll(), api, ColorRef(value.0))?;
-    let Some(at) = point(&target, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(CLR_INVALID) };
+    let Some(at) = point(&target, target.dc.shift(api)?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
     let raw = to_raw(wanted, depth, palette);
@@ -340,14 +341,14 @@ pub(in crate::win::gdi32) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hdc, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "GetPixel";
-    if let Some((bitmap, index)) = device_point(ctx, dc.0, x.0.cast_unsigned(), y.0.cast_unsigned()) {
+    if let Some((bitmap, index)) = device_point(ctx, API, dc.0, x.0.cast_unsigned(), y.0.cast_unsigned())? {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return Err(state("装置のビットマップが無い")) };
         let found = device.pixels.get(index).ok_or(state("装置のビットマップの外の画素"))?;
         return Ok(Reply::Return(found.colorref()));
     }
     let target = draw_target(ctx, API, dc.0)?;
-    let Some(at) = point(&target, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(Reply::Return(CLR_INVALID)) };
+    let Some(at) = point(&target, target.dc.shift(API)?, x.0.cast_unsigned(), y.0.cast_unsigned()) else { return Ok(Reply::Return(CLR_INVALID)) };
     let band = band_of(&target.pixels, at)?;
     let bytes = read_target_band(ctx, &target.pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));

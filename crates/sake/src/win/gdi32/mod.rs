@@ -19,7 +19,6 @@ mod family;
 pub mod display;
 pub(crate) mod attrs;
 pub mod device;
-mod graphics;
 mod entry;
 mod halftone;
 pub(crate) mod control;
@@ -32,6 +31,7 @@ pub mod palette;
 pub mod pen;
 mod pixelformat;
 pub mod regions;
+pub(crate) mod mapping;
 mod spare;
 pub use self::spare::Spare;
 pub mod surface;
@@ -46,6 +46,7 @@ pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use self::draw::draw_bitmap;
 
 use crate::win::gdi32::colorref::ColorRef;
+use sake_raster::gdi::map::Mapping;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -204,10 +205,8 @@ pub struct DcState {
     surface: Surface,
     /// 選んでいるブラシ。
     pub brush: Hgdi,
-    /// ビューポートの原点。
-    pub viewport: (i32, i32),
-    /// ウィンドウの原点。
-    pub window: (i32, i32),
+    /// 論理の座標から装置の座標への写像。
+    pub map: Mapping,
     /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
     pub clip: Option<Held>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
@@ -272,7 +271,7 @@ impl Attributes {
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
     fn clone(&self) -> DcState {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, map: self.map, clip: self.clip.clone(), system: self.system.clone(), palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 }
 
@@ -285,7 +284,7 @@ impl DcState {
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn without_clips(&self) -> Self {
-        DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
+        DcState { surface: self.surface, brush: self.brush, map: self.map, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
@@ -301,28 +300,6 @@ impl DcState {
         }
     }
 
-    /// 論理の座標を装置の座標にする: 装置 = 論理 - ウィンドウの原点 + ビューポートの原点。
-    ///
-    /// # 契約
-    /// - 後: 装置の座標 = 論理 - ウィンドウの原点 + ビューポートの原点 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
-        let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
-        (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
-    }
-
-    /// 論理の座標 (x, y) の列をそれぞれ装置の座標にする ([`DcState::device`])。
-    ///
-    /// # 契約
-    /// - 後: i 番目は `points[i]` を写した装置の座標 @test(the_gdi_scenario_matches_windows)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    pub fn devices<const N: usize>(&self, points: [(i32, i32); N]) -> [(i64, i64); N] {
-        points.map(|(x, y)| self.device(x, y))
-    }
 }
 
 /// DC。現在の状態に加えて、SaveDC で積んだ状態をその DC 自身が持つ。
@@ -585,7 +562,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), map: Mapping::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)) }, saved: Vec::new() }
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
@@ -840,7 +817,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 27] = [
     &dcattr::APIS,
     &device::APIS,
     &display::APIS,
-    &graphics::APIS,
+    &mapping::APIS,
     &making::APIS,
     &object::APIS,
     &palette::APIS,

@@ -18,8 +18,7 @@ pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va
     if right < left || bottom < top {
         return Ok(Reply::Return(FALSE));
     }
-    let (l, t) = target.dc.device(left, top);
-    let (r, b) = target.dc.device(right, bottom);
+    let [(l, t), (r, b)] = target.dc.shift(API)?.points([(left, top), (right, bottom)]);
     let one = 1i64;
     let areas = [
         Area { left: l, top: t, right: r, bottom: t.checked_add(one).ok_or(state("矩形の枠"))? },
@@ -37,8 +36,7 @@ pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Va) -> Result<Area, End>)]
 fn normalized_area(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, rect: Va) -> Result<Area, End> {
     let [left, top, right, bottom] = read_rect_normalized(ctx, api, rect.get())?;
-    let (left, top) = target.dc.device(left, top);
-    let (right, bottom) = target.dc.device(right, bottom);
+    let [(left, top), (right, bottom)] = target.dc.shift(api)?.points([(left, top), (right, bottom)]);
     Ok(Area { left, top, right, bottom })
 }
 

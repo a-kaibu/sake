@@ -12,6 +12,7 @@
 //! - NULL の DC と、既定のビットマップのフォントと、足りないバッファは何も書かずに GDI_ERROR。大きさ 0 かバッファ NULL なら
 //!   GLYPHMETRICS だけを書く。大きいバッファは渡した大きさの全体を書く (形の後ろは 0)。最後のエラーは変えない。
 
+use crate::win::gdi32::text::TextDc;
 use crate::win::args::{DataLength, Hdc, Number};
 use super::bytecode::Ppem;
 use super::cleartype::{Dropout, Point, Scan};
@@ -410,11 +411,11 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32,
         return Ok(Reply::Return(GDI_ERROR));
     }
     dc_ref_of(ctx.dll(), api, dc)?;
-    if memfont_of(ctx.dll(), dc).is_some() {
+    if memfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_some() {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
-    let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
-        default_font(ctx.dll(), api, dc)?;
+    let Some((face, logical)) = sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?) else {
+        default_font(ctx.dll(), api, TextDc::new(ctx.dll(), api, dc)?)?;
         return Ok(Reply::Return(GDI_ERROR));
     };
     let (form, advance) = drawn(ctx.dll(), face, logical, code, shade).map_err(|error| system_error(api, error))?;

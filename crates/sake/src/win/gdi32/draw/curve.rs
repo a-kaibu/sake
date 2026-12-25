@@ -75,7 +75,7 @@ pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target:
     let mut iter = spots.iter();
     let mut cur = if use_position {
         let start = target.dc.attributes.position;
-        let (sx, sy) = target.dc.device(start[0], start[1]);
+        let (sx, sy) = target.dc.shift(api)?.point(start[0], start[1]);
         (sx, sy)
     } else {
         *iter.next().ok_or(state("点の列"))?

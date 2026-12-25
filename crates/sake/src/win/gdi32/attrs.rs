@@ -16,7 +16,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 28] = [
+pub static APIS: [Api; 26] = [
     api!(Gdi32, "SetBkColor", set_bk_color),
     api!(Gdi32, "GetBkColor", get_bk_color),
     api!(Gdi32, "GetTextColor", get_text_color),
@@ -43,8 +43,6 @@ pub static APIS: [Api; 28] = [
     api!(Gdi32, "SaveDC", save_dc),
     api!(Gdi32, "RestoreDC", restore_dc),
     api!(Gdi32, "GetArcDirection", get_arc_direction),
-    api!(Gdi32, "SetMapMode", set_map_mode),
-    api!(Gdi32, "GetMapMode", get_map_mode),
 ];
 
 /// CLR_INVALID。
@@ -543,72 +541,4 @@ fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (Hdc, Number)) -> Result<
     let level = i32::from_le_bytes(level.0.to_le_bytes());
     let restored = ctx.dll_mut().restore_dc(Hgdi(dc.0), level).ok_or(unsupported(API, Gdi32Case::NotDc))?;
     Ok(Reply::Return(if restored { TRUE } else { FALSE }))
-}
-
-/// MM_TEXT: 論理の単位が画素の写像の形。DC の写像の形はいつもこれ (他の形は [`map_mode_step`] が拒む)。
-pub const MM_TEXT: u32 = 1;
-/// 写像の形の最大 (MM_ANISOTROPIC)。
-const MM_MAX: u32 = 8;
-
-/// SetMapMode に渡された形の扱い (Windows 実機 guest/mapmode.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MapStep {
-    /// MM_TEXT: 形を MM_TEXT にして前の形 (MM_TEXT) を返す。
-    Text,
-    /// 範囲の外 (0 と 9 以上): 0 を返し、形も最後のエラーも変えない。
-    OutOfRange,
-}
-
-/// SetMapMode の形を分ける。
-///
-/// # 契約
-/// - 拒む: 2 から 8 (測っていない形) は `Err(MapModeUnmeasured)` @kani(gdi_map_mode_step)
-/// - 後: 1 は `Text`、0 と 9 以上は `OutOfRange` @kani(gdi_map_mode_step)
-///
-/// 篩型で絞らない: 形はどの値でも (範囲で分けるだけ)
-pub const fn map_mode_step(mode: u32) -> Result<MapStep, Gdi32Case> {
-    if mode == MM_TEXT {
-        Ok(MapStep::Text)
-    } else if mode == 0 || mode > MM_MAX {
-        Ok(MapStep::OutOfRange)
-    } else {
-        Err(Gdi32Case::MapModeUnmeasured)
-    }
-}
-
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、[`map_mode_step`] の拒む形なら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_PARAMETER で 0。MM_TEXT は前の形 MM_TEXT を返す。範囲の外の形は 0。どれも DC の形は MM_TEXT のままで、NULL の DC の他は最後のエラーを変えない (Windows 実機 guest/mapmode.golden) @test(sake::guests mapmode::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
-    const API: &str = "SetMapMode";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    dc_ref_of(ctx.dll(), API, dc.0)?;
-    match map_mode_step(mode.0).map_err(|case| unsupported(API, case))? {
-        MapStep::Text => Ok(Reply::Return(MM_TEXT)),
-        MapStep::OutOfRange => Ok(Reply::Return(0)),
-    }
-}
-
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_PARAMETER で 0。他は DC の形 MM_TEXT で最後のエラーは変えない (Windows 実機 guest/mapmode.golden) @test(sake::guests mapmode::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    const API: &str = "GetMapMode";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    dc_ref_of(ctx.dll(), API, dc.0)?;
-    Ok(Reply::Return(MM_TEXT))
 }
