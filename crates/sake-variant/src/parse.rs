@@ -299,12 +299,16 @@ impl Store {
         if self.digits.is_empty() {
             self.digits.push(0);
         }
-        let zeros = self.digits.iter().rev().take_while(|&&digit| digit == 0).count();
-        let zeros = zeros.min(self.digits.len().saturating_sub(1));
-        let kept = self.digits.len().saturating_sub(zeros);
-        let (significant, trailing) = self.digits.split_at(kept);
-        let count = length(significant).cast_unsigned();
-        let power = self.power.saturating_add(length(trailing));
+        let mut zeros = 0i32;
+        // 先頭の桁は、0 でも cDig に数える。
+        for &digit in self.digits.iter().skip(1).rev() {
+            if digit != 0 {
+                break;
+            }
+            zeros = zeros.saturating_add(1);
+        }
+        let count = length(&self.digits).saturating_sub(zeros).cast_unsigned();
+        let power = self.power.saturating_add(zeros);
         (self.digits, count, power)
     }
 }
