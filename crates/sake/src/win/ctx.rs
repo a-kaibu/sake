@@ -11,7 +11,7 @@
 //! `Windows` 全体を取る処理の関数は書けない。
 
 use crate::win::args::Scalar;
-pub(crate) use crate::win::args::{Capacity, FromArg};
+pub use crate::win::args::{Capacity, FromArg};
 use core::marker::PhantomData;
 
 use kome::ThreadId;
@@ -105,11 +105,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         self.at.thread
     }
 
-    /// DLL を読み込む動作 `deed` をした。
-    pub const fn mark(&mut self, deed: Deed) {
-        self.win.core.deeds.mark(deed);
-    }
-
     /// 本体と葉の DLL の関数 `name` の、ゲストから呼べる入口の番地 (同じ関数なら同じ番地)。
     ///
     /// # Errors
@@ -129,6 +124,15 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// 自分の DLL の状態を変えるために借りる。
     pub fn dll_mut(&mut self) -> &mut D {
         D::split(self.win, self.lent).0
+    }
+
+    /// 呼ぶと Windows が DLL を読み込む動作 `deed` をしたことにする。
+    ///
+    /// # 契約
+    /// - 後: `deed` をしたことになり、他は変わらない @test(sake::guests filetitle::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn mark(&mut self, deed: Deed) {
+        self.win.core.deeds.mark(deed);
     }
 
     /// 自分の DLL の状態を読む。
@@ -235,7 +239,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// 篩型で絞らない: 語の数と積まれた語はどの値でも (読むだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Result<[u32; N], Reply>, End>)]
-    pub(crate) fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
+    pub fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
         let first = self.stack_args()?;
         self.read_or_raise(first)
     }

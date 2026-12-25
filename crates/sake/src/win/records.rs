@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::win::kernel32::affinity::{Mask, Placement};
 use crate::win::kernel32::priority::Priority;
 use crate::win::kernel32::settings::Habits;
+use crate::win::{Core, state};
+use crate::end::End;
 
 /// スレッドかプロセスの、始まりと終わりの時刻と、使った CPU の時間。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -367,6 +369,47 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 変える: self.by_id
     pub(super) fn clear(&mut self) {
         self.by_id.clear();
+    }
+}
+
+impl Core {
+    /// 番号 `id` のスレッドが動いているか。
+    ///
+    /// # 契約
+    /// - 後: 記録があり、終わっていなければ真 @test(sake::guests avrtset::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[must_use]
+    pub fn thread_runs(&self, id: u32) -> bool {
+        self.records.thread(id).is_some()
+    }
+
+    /// `id` のスレッドが時間を守る仕事に入る ([`Records::lend_priority`])。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ内部の不変条件の違反
+    /// - 後: 優先度は `priority` で、入る前の優先度を覚える @test(sake::guests avrtset::the_default_host_matches_windows)
+    /// - 変える: self.records
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Result<(), End>)]
+    pub fn lend_priority(&mut self, id: u32, priority: Priority) -> Result<(), End> {
+        self.records.lend_priority(id, priority).ok_or(state("仕事に入るスレッドの記録が無い"))
+    }
+
+    /// `id` のスレッドが時間を守る仕事から抜ける ([`Records::return_priority`])。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ内部の不変条件の違反
+    /// - 後: 入る前の優先度に戻る @test(sake::guests avrtset::the_default_host_matches_windows)
+    /// - 変える: self.records
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
+    pub fn return_priority(&mut self, id: u32) -> Result<(), End> {
+        self.records.return_priority(id).ok_or(state("仕事から抜けるスレッドの記録が無い"))
     }
 }
 

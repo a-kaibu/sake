@@ -88,7 +88,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
-    pub(in crate::win) fn kind(&self, addr: u32) -> Option<K>
+    pub fn kind(&self, addr: u32) -> Option<K>
     where
         K: Copy,
     {
@@ -102,7 +102,7 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
     ///
     /// 篩型で絞らない: オブジェクトはいくつでも (写すだけ)
     #[must_use]
-    pub(in crate::win) fn kinds(&self) -> Vec<K>
+    pub fn kinds(&self) -> Vec<K>
     where
         K: Copy,
     {

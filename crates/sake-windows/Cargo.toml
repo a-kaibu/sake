@@ -18,6 +18,8 @@ sake-d3d12.workspace = true
 sake-dxgi.workspace = true
 sake-d3d9.workspace = true
 sake-ddraw.workspace = true
+sake-input.workspace = true
+sake-display.workspace = true
 
 [build-dependencies]
 sha2.workspace = true

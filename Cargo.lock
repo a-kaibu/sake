@@ -717,6 +717,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-display"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-tablegen",
+]
+
+[[package]]
 name = "sake-dwrite"
 version = "0.1.0"
 dependencies = [
@@ -853,6 +863,15 @@ dependencies = [
  "weezl",
  "zlib-rs",
  "zune-jpeg",
+]
+
+[[package]]
+name = "sake-input"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
 ]
 
 [[package]]
@@ -1236,9 +1255,11 @@ dependencies = [
  "sake-d3d12",
  "sake-d3d9",
  "sake-ddraw",
+ "sake-display",
  "sake-dwrite",
  "sake-dxgi",
  "sake-gdiplus",
+ "sake-input",
  "sha2",
 ]
 

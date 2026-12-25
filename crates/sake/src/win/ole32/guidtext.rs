@@ -40,7 +40,7 @@ const CO_E_IIDSTRING: u32 = 0x8004_01F4;
 /// 終わりの 0 を含む文字列の長さ (単位の数)。
 const TEXT_UNITS: usize = BRACED_LEN + 1;
 /// 波括弧の無い文字列の長さ (終わりの 0 を含まない)。
-pub(in crate::win) const PLAIN_LEN: usize = BRACED_LEN - 2;
+pub const PLAIN_LEN: usize = BRACED_LEN - 2;
 /// 終わりの 0 を含む文字列の長さ (StringFromGUID2 の答え)。
 const TEXT_COUNT: u32 = 39;
 /// 終わりの 0 を含む文字列のバイトの数。
@@ -107,7 +107,8 @@ fn text_bytes(id: &Clsid) -> Vec<u8> {
 /// - 後: [`text_of`] の波括弧の中の 36 字の小文字と 0。[`plain_id`] が元の `id` に読み戻す @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-pub(in crate::win) fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
+#[must_use]
+pub fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
     let braced = text_of(id);
     let mut text = [0u8; PLAIN_LEN + 1];
     for at in 0..PLAIN_LEN {
@@ -126,7 +127,8 @@ pub(in crate::win) fn plain_text(id: &Clsid) -> [u8; PLAIN_LEN + 1] {
 /// - 後: 大文字と小文字を区別せずに読んだ GUID @kani(ole_plain_text_reads_back) @test(sake::guests uuid::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (長さを確かめる)
-pub(in crate::win) fn plain_id(text: &[u16]) -> Option<Clsid> {
+#[must_use]
+pub fn plain_id(text: &[u16]) -> Option<Clsid> {
     if text.len() != PLAIN_LEN {
         return None;
     }
@@ -272,6 +274,7 @@ fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (Va, Va)) -> Resul
 /// - 後: 16 バイトの全てが同じなら 1、一つでも違えば 0 @kani(ole_guid_equality)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-pub(in crate::win) fn equality(left: &Clsid, right: &Clsid) -> u32 {
+#[must_use]
+pub fn equality(left: &Clsid, right: &Clsid) -> u32 {
     u32::from(left == right)
 }

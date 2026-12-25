@@ -39,7 +39,7 @@ pub trait FromArg: Sized {
 
 /// ゲストが渡した入れ物の大きさ (バイトか要素の数)。数としての意味は処理の関数が決める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Capacity(pub(crate) u32);
+pub struct Capacity(pub u32);
 
 /// ANSI のコードページのバイトの文字列。
 #[derive(Clone, Copy, Debug)]

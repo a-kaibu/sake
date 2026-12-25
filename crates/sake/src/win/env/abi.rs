@@ -138,7 +138,7 @@ pub fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes: &[u8]
 
 /// `addr` へ 32 ビットの値 `value` を小さい端の順に書く。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, u32) -> Result<(), GuestError>)]
-pub(crate) fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) -> Result<(), GuestError> {
+pub fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) -> Result<(), GuestError> {
     write_bytes(process, env, addr, &value.to_le_bytes())
 }
 

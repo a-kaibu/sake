@@ -41,7 +41,7 @@ use crate::win::kernel32::codepage::drawn_japanese;
 
 mod wire;
 mod encoding;
-pub(in crate::win) mod measured;
+pub mod measured;
 pub(super) mod metrics;
 pub mod smooth;
 mod language;

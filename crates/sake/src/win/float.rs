@@ -8,9 +8,9 @@
 //! ([`Raised`]) を持って運び、答えの値の旗を合わせたものが残る旗になる。答えに入らない計算の旗は [`Single::after`] で
 //! 答えに継ぐ。
 
-pub(in crate::win) mod double;
+pub mod double;
 pub mod thread;
-pub(in crate::win) mod x87;
+pub mod x87;
 
 use core::cmp::Ordering;
 use core::ops::{Add, Div, Mul, Neg, Sub};
@@ -193,7 +193,7 @@ impl Floats {
     /// - 後: 最も近い単精度の値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数はどの値でも (丸めるだけ)
-    pub(in crate::win) fn count(self, value: u32) -> Single {
+    pub fn count(self, value: u32) -> Single {
         let counted = ieee::from_int(Size::Single, i64::from(value), self.mode);
         self.single(low32(counted.bits)).after(Raised::sse(counted.raised))
     }
@@ -323,7 +323,7 @@ impl Single {
     /// - 後: `self` の方が大きいときだけ `self` で、二つの値の旗に比較の旗を足した値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN なら `other`)
-    pub(in crate::win) fn max(self, other: Single) -> Single {
+    pub fn max(self, other: Single) -> Single {
         self.apply(Float::Max, other)
     }
 
