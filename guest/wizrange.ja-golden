@@ -13,7 +13,7 @@ reveal.call
 reveal result=0x00000001 error=0x000004d2
 reveal.call
 reveal result=0x00000001 error=0x000004d2
-proc=form msg=0x00000006 error=0x000004d2 wparam=0x00000001 window=app
+proc=form msg=0x00000006 wparam=0x00000001 window=app
   setfocus.call
   setfocus result=0x00000001 error=0x000004d2
 ret=form msg=0x00000006 result=0x00000000

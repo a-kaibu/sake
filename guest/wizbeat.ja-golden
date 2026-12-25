@@ -1,0 +1,52 @@
+wizbeat: start
+sent=0x00000001
+sent=0x00000001
+SakeForm=0x00000001
+SakePage=0x00000001
+SakeButton=0x00000001
+SakeField=0x00000001
+inner.call
+inner result=0x00000001 error=0x000004d2
+next.call
+next result=0x00000001 error=0x00000000
+reveal.call
+reveal result=0x00000001 error=0x000004d2
+reveal.call
+reveal result=0x00000001 error=0x000004d2
+proc=form msg=0x00000006 wparam=0x00000001 window=app
+  setfocus.call
+  setfocus result=0x00000001 error=0x000004d2
+ret=form msg=0x00000006 result=0x00000000
+delivered_all=0x00000001
+SakeBar=0x00000001
+page.call
+page result=0x00000001 error=0x000004d2
+bar.call
+bar result=0x00000001 error=0x00000006
+reveal.call
+reveal result=0x00000001 error=0x000004d2
+reveal.call
+reveal result=0x00000001 error=0x000004d2
+fresh set=100 old=0 kept+dirty kept+dirty kept+dirty
+delivered_all=0x00000001
+dark gap set=300 old=100 kept+clean kept+dirty kept+dirty now+clean
+dark unpainted set=300 old=100 kept+clean kept+dirty kept+dirty kept+dirty now+clean kept+dirty
+dark painted set=300 old=100 kept+clean kept+dirty kept+dirty
+dark end set=300 old=100 kept+clean kept+dirty filled=299 kept+clean kept+clean filled=299
+dark late set=300 old=100 kept+clean now+clean filled=299 kept+clean filled=299
+dark idle set=300 old=100 kept+clean now+clean
+dark up set=300 old=100 kept+clean set=450 old=300 kept+dirty kept+dirty from shown=0x00000000 from clock=0x00000001 now+clean filled=449
+dark between set=300 old=100 kept+clean set=280 old=300 now+clean filled=279 kept+clean kept+clean filled=279
+dark below set=300 old=100 kept+clean set=50 old=300 now+clean filled=49 kept+clean kept+clean filled=49
+dark same set=300 old=100 kept+clean set=300 old=300 now+clean kept+dirty now+clean filled=299
+lit gap set=300 old=100 kept+dirty kept+dirty kept+dirty now+clean
+lit unpainted set=300 old=100 kept+dirty kept+dirty kept+dirty kept+dirty now+clean kept+dirty
+lit painted set=300 old=100 kept+dirty kept+dirty kept+dirty
+lit end set=300 old=100 kept+dirty kept+dirty filled=299 kept+dirty kept+dirty filled=299
+lit late set=300 old=100 kept+dirty now+clean filled=299 kept+dirty filled=299
+lit idle set=300 old=100 kept+dirty kept+dirty
+lit up set=300 old=100 kept+dirty set=450 old=300 kept+dirty kept+dirty from shown=0x00000000 from clock=0x00000001 now+clean filled=449
+lit between set=300 old=100 kept+dirty set=280 old=300 kept+dirty filled=279 kept+dirty kept+dirty filled=279
+lit below set=300 old=100 kept+dirty set=50 old=300 kept+dirty filled=50 kept+dirty kept+dirty filled=50
+lit same set=300 old=100 kept+dirty set=300 old=300 now+clean kept+dirty now+clean filled=299
+wizbeat: end
