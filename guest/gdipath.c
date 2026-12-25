@@ -37,6 +37,9 @@ IMPORT int WINAPI SetArcDirection(HDC dc, int direction);
 IMPORT int WINAPI SaveDC(HDC dc);
 IMPORT BOOL WINAPI RestoreDC(HDC dc, int saved);
 IMPORT BOOL WINAPI SetViewportOrgEx(HDC dc, int x, int y, POINT *old);
+IMPORT BOOL WINAPI SetWindowOrgEx(HDC dc, int x, int y, POINT *old);
+IMPORT BOOL WINAPI OffsetViewportOrgEx(HDC dc, int x, int y, POINT *old);
+IMPORT int WINAPI SetMapMode(HDC dc, int mode);
 IMPORT int WINAPI SetBkMode(HDC dc, int mode);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, DWORD color);
 IMPORT HGDIOBJ WINAPI GetStockObject(int index);
@@ -465,6 +468,140 @@ static void joins(HDC dc) {
     AbortPath(dc);
 }
 
+static void at(const char *tag, HDC dc) {
+    POINT here;
+    GetCurrentPositionEx(dc, &here);
+    put(tag);
+    put("=");
+    dec(here.x);
+    put(" ");
+    dec(here.y);
+    put("\r\n");
+}
+
+/* 整数でない位置にしておく。装置の点は (591/16,188/16)。 */
+static void between(HDC dc, BOOL recorded) {
+    AbortPath(dc);
+    if (recorded) {
+        BeginPath(dc);
+    }
+    MoveToEx(dc, 1, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+}
+
+/* 整数でない位置の後の写像の変更。 */
+static void remapped(HDC dc) {
+    int recorded;
+    for (recorded = 0; recorded < 2; recorded++) {
+        put(recorded ? "recorded\r\n" : "drawn\r\n");
+        between(dc, recorded);
+        SetViewportOrgEx(dc, 3, 4, NULL);
+        at("map.one", dc);
+        SetViewportOrgEx(dc, 0, 0, NULL);
+        at("map.one.back", dc);
+        between(dc, recorded);
+        SetViewportOrgEx(dc, 3, 4, NULL);
+        SetViewportOrgEx(dc, 0, 0, NULL);
+        at("map.two", dc);
+        between(dc, recorded);
+        at("map.asked", dc);
+        SetViewportOrgEx(dc, 3, 4, NULL);
+        at("map.asked.one", dc);
+        SetViewportOrgEx(dc, 0, 0, NULL);
+        at("map.asked.back", dc);
+        between(dc, recorded);
+        SetWindowOrgEx(dc, 5, 6, NULL);
+        at("map.window", dc);
+        SetWindowOrgEx(dc, 0, 0, NULL);
+        at("map.window.back", dc);
+        between(dc, recorded);
+        OffsetViewportOrgEx(dc, 2, 1, NULL);
+        at("map.offset", dc);
+        OffsetViewportOrgEx(dc, -2, -1, NULL);
+        between(dc, recorded);
+        OffsetViewportOrgEx(dc, 0, 0, NULL);
+        at("map.offset0", dc);
+        between(dc, recorded);
+        SaveDC(dc);
+        SetViewportOrgEx(dc, 3, 4, NULL);
+        RestoreDC(dc, -1);
+        at("map.restored", dc);
+        between(dc, recorded);
+        SaveDC(dc);
+        RestoreDC(dc, -1);
+        SetViewportOrgEx(dc, 3, 4, NULL);
+        at("map.saved", dc);
+        SetViewportOrgEx(dc, 0, 0, NULL);
+        between(dc, recorded);
+        SetMapMode(dc, 1);
+        at("map.text", dc);
+        between(dc, recorded);
+        SetMapMode(dc, 8);
+        at("map.anisotropic", dc);
+        SetMapMode(dc, 1);
+        at("map.anisotropic.back", dc);
+        between(dc, recorded);
+        LineTo(dc, 9, 9);
+        SetViewportOrgEx(dc, 3, 4, NULL);
+        at("map.line", dc);
+        SetViewportOrgEx(dc, 0, 0, NULL);
+    }
+    AbortPath(dc);
+    BeginPath(dc);
+    MoveToEx(dc, 1, 2, NULL);
+    SetViewportOrgEx(dc, 3, 4, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    at("map.shifted", dc);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    LineTo(dc, 9, 9);
+    done("map.shifted", dc);
+    BeginPath(dc);
+    MoveToEx(dc, 1, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    SetViewportOrgEx(dc, 3, 4, NULL);
+    LineTo(dc, 9, 9);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    done("map.once", dc);
+    BeginPath(dc);
+    MoveToEx(dc, 1, 2, NULL);
+    ArcTo(dc, 4, 6, 41, 33, 50, 9, 48, 7);
+    at("map.told", dc);
+    LineTo(dc, 9, 9);
+    done("map.told", dc);
+    AbortPath(dc);
+}
+
+/* 位置を動かした後に図形を足してからの線。 */
+static void lifted(HDC dc) {
+    static LONG back[4] = {10, 11, 7, 7};
+    open(dc);
+    MoveToEx(dc, 7, 7, NULL);
+    Polyline(dc, back, 2);
+    LineTo(dc, 9, 9);
+    done("lift.polyline", dc);
+    open(dc);
+    MoveToEx(dc, 7, 7, NULL);
+    Polyline(dc, back, 2);
+    CloseFigure(dc);
+    LineTo(dc, 9, 9);
+    done("lift.closed", dc);
+    open(dc);
+    SetViewportOrgEx(dc, 1, 1, NULL);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    back[2] = 5;
+    back[3] = 3;
+    Polyline(dc, back, 2);
+    LineTo(dc, 9, 9);
+    done("lift.origin", dc);
+    open(dc);
+    PolylineTo(dc, back, 0);
+    done("lift.nopoints", dc);
+    start(dc);
+    PolylineTo(dc, back, 0);
+    done("lift.movenopoints", dc);
+    AbortPath(dc);
+}
+
 /* 点の足りない線の関数の、記録の途中でないときの答え。 */
 static void few(HDC dc) {
     static LONG points[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -727,6 +864,8 @@ void entry(void) {
     untouched(dc);
     joins(dc);
     few(dc);
+    remapped(dc);
+    lifted(dc);
     saved(dc);
     miter(dc);
     ExitProcess(42);
