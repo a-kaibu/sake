@@ -161,6 +161,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         }
         return super::across::set_window_pos(ctx, thread, hwnd, after.0, [x.0, y.0, cx.0, cy.0], flags.0);
     }
+    ctx.dll().refuse_minimized(API, hwnd)?;
     // 見えないダイアログの中のコントロールの重ね順だけを替える (Windows 実機 guest/richedit.golden の order)。
     if flags.0 == super::control::order::REORDER_FLAGS
         && let (Some(control), Some(sibling)) = (super::control::own_control(ctx.dll(), hwnd), super::control::own_control(ctx.dll(), after))

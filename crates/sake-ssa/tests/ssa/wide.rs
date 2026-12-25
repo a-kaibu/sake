@@ -2,13 +2,17 @@
 
 use sake_cpu::exec::BlockLimit;
 use sake_harness::{Flat, Rng};
+use sake_isa::{Addr64, Gate};
 use sake_harness::wide::{CODE, Case, Guest as Reference, reference};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::eval::wide::{Guest, Ran, eval_watched};
-use sake_ssa::ir::{Block, Stop};
+use sake_ssa::Rounding;
+use sake_ssa::ir::{Block, Node, Stop};
+use sake_ssa::isa::{Isa, Statepoint};
+use sake_ssa::lift::{Ending, Outline};
 use sake_ssa::simplify::{simplify, simplify_owned};
 
-use super::harness::length;
+use super::harness::{length, some_limit};
 use super::smt::simplify_is_equivalent;
 
 /// 番地から、多くてこの数の命令を持ち上げる関数。
@@ -75,6 +79,61 @@ pub(super) fn sweep<M: Guest<Cpu: Reference>>(lift: Lift<M>, seeds: core::ops::R
         seen(&case, ran.steps);
     }
     tally
+}
+
+/// 境界と上限を渡して持ち上げる関数。
+type LiftWithin<M> = fn(&mut Flat, u64, Option<Gate<Addr64>>, BlockLimit, Rounding) -> Block<M>;
+/// 同じ引数の外形を求める関数。
+type OutlineWithin = fn(&mut Flat, Addr64, Option<Gate<Addr64>>, BlockLimit) -> Outline<Addr64>;
+
+/// 持ち上げたブロックの最後の命令の後の番地が、定数か定数どうしの選択なら、その全て。
+fn ways<M: Isa<Word = u64>>(block: &Block<M>) -> Option<Vec<u64>> {
+    let next = block.steps.last()?.after().next();
+    match block.node(next)? {
+        Node::Const(to) => Some(vec![to]),
+        Node::Select(_, a, b) => Some(vec![block.constant(a)?, block.constant(b)?]),
+        Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..) | Node::Packed(_) => None,
+    }
+}
+
+/// 解読だけで求めた外形は、同じ引数で持ち上げたブロックと先頭・終わり・命令の数が等しく、行き先はそのブロックの行き先を全て含む
+/// (境界・上限・分岐・持ち上げない命令のどれで終わっても)。どの終わり方も現れる。
+pub(super) fn outlines_agree<M: Guest<Cpu: Reference> + Isa<Word = u64>>(lift: LiftWithin<M>, outline: OutlineWithin) {
+    let mut rng = Rng::new(0x0A71);
+    let (mut endings, mut gated) = ([0usize; 6], 0usize);
+    for seed in 0..12_000u64 {
+        let case: Case<M::Cpu> = sake_harness::wide::case(seed, length(seed, 8), |ram, pc| {
+            let block = lift(ram, pc, None, BlockLimit::ONE, Rounding::Rounded);
+            (block.steps.len() == 1).then_some(block.stop == Stop::Branch)
+        });
+        let gate = (rng.below(4) == 0).then(|| {
+            let at = Addr64::new(CODE).wrapping_add(rng.below(8).wrapping_mul(4));
+            Gate { first: at, last: at }
+        });
+        let limit = some_limit(&mut rng);
+        let block = lift(&mut case.ram.clone(), CODE, gate, limit, Rounding::Rounded);
+        let got = outline(&mut case.ram.clone(), Addr64::new(CODE), gate, limit);
+        assert_eq!((got.start.get(), got.end.get(), got.insts), (block.start, block.end, block.steps.len()), "種 {seed} {gate:?}");
+        assert_eq!(matches!(got.ending, Ending::Through), block.stop != Stop::Branch, "種 {seed}: {got:?}");
+        let targets: Vec<u64> = got.targets().map(Addr64::get).collect();
+        match (got.ending, ways(&block)) {
+            // 前の命令が決めた値で行き先が定数になることはあるが、最後の命令のバイトだけでは決まらない。
+            (Ending::Return | Ending::Elsewhere, _) => assert!(targets.is_empty(), "種 {seed}: {got:?}"),
+            (_, Some(ways)) => assert!(ways.iter().all(|way| targets.contains(way)), "種 {seed}: {got:?} {ways:x?}"),
+            (_, None) => assert_eq!(got.insts, 0, "種 {seed}: {got:?}"),
+        }
+        let count = match got.ending {
+            Ending::Through => &mut endings[0],
+            Ending::Jump(_) => &mut endings[1],
+            Ending::Fork(_) => &mut endings[2],
+            Ending::Call(_) => &mut endings[3],
+            Ending::Return => &mut endings[4],
+            Ending::Elsewhere => &mut endings[5],
+        };
+        *count = count.strict_add(1);
+        gated = gated.strict_add(usize::from(block.stop == Stop::Gate));
+    }
+    assert!(endings.into_iter().all(|count| count > 0) && gated > 100, "偏っている: {endings:?}、境界 {gated}");
 }
 
 /// 100 個の種の無作為な命令の列のブロックで、簡約の前後は全ての入口の状態で同値である。

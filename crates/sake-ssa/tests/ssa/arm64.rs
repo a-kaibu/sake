@@ -11,7 +11,7 @@ use sake_cpu::exec::BlockLimit;
 use sake_harness::wide::{CODE, Case, DATA, READ_ONLY};
 use sake_harness::{Flat, Rng};
 use sake_ssa::Rounding;
-use sake_ssa::arm64::lift::{lift, reach};
+use sake_ssa::arm64::lift::{lift, outline, reach};
 use sake_ssa::arm64::{Block, Input, with_values};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::eval::wide::eval_watched;
@@ -22,7 +22,7 @@ use sake_ssa::lift::Reach;
 use sake_ssa::simplify::simplify;
 
 use super::harness::length;
-use super::wide::{random_blocks_simplify, sweep};
+use super::wide::{outlines_agree, random_blocks_simplify, sweep};
 
 /// 番地 `start` からの、多くて `limit` 個の命令のブロック。
 fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
@@ -64,6 +64,12 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
     sweep(|ram, start, limit| lift(ram, start, None, limit, Rounding::Exact), 0..2000, |seed| length(seed, 16), |_, _| {});
     let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?} ({seen:?})");
+}
+
+/// 解読だけで求めた外形は、持ち上げたブロックと合う。
+#[test]
+fn an_arm64_outline_agrees_with_the_lifted_block() {
+    outlines_agree(lift, outline);
 }
 
 /// 無作為な命令の列のブロックで、簡約の前後は全ての入口の状態で同値である。

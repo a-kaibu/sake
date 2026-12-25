@@ -365,6 +365,24 @@ impl Dxgi {
         Ok((id, device))
     }
 
+    /// 面 `this` の装置の書き換えられる状態。
+    ///
+    /// # 契約
+    /// - 拒む: 装置の面でなければ `End`
+    /// - 後: 装置 (自らは変えない)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Device, End>)]
+    pub(crate) fn device_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Device, End> {
+        let id = self.id(api, this)?;
+        let Kind::Device(device) = &mut self.object_mut(id)?.kind else {
+            return Err(unsupported(api, DxgiCase::NotDevice));
+        };
+        Ok(device)
+    }
+
     /// 面 `this` のアダプタの番号と、列挙の番号。
     pub(crate) fn adapter(&self, api: &'static str, this: u32) -> Result<(Id, usize), End> {
         let id = self.id(api, this)?;

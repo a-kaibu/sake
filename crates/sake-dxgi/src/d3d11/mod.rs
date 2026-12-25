@@ -26,6 +26,7 @@ pub(crate) mod resource;
 mod shader;
 pub(crate) mod states;
 pub(crate) mod store;
+pub(crate) mod surface;
 mod texel;
 mod unit;
 pub(crate) mod view;
