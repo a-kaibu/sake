@@ -6,6 +6,7 @@ use sake_save::Save;
 extern crate flux_core;
 
 mod acl;
+pub mod bcryptprimitives;
 pub mod cases;
 mod crypt;
 mod descriptor;

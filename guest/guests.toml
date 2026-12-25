@@ -6042,6 +6042,11 @@ about = "スレッドの説明 (SetThreadDescription・GetThreadDescription) の
 golden = true
 
 [[guest]]
+name = "prng"
+about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "sleepex"
 about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
 golden = true
@@ -7954,6 +7959,14 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64exportsrt"
+about = "x64 の bcryptprimitives.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+golden = true
+own = true
+measured_only = true
+machine = "x64"
+
+[[guest]]
 name = "x64exports"
 about = "x64 の DLL が export する名前を全て書くゲスト (`guest/x64exports.c`)。x64 のプログラムの GetProcAddress の在る名前の表。"
 golden = true
@@ -7989,6 +8002,12 @@ machine = "x64"
 [[guest]]
 name = "x64vectored"
 about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64prng"
+about = "x64 の ProcessPrng のゲスト (`guest/x64prng.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
