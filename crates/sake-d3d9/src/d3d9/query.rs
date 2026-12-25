@@ -12,7 +12,7 @@ use sake_save::Save;
 use super::chain::lend;
 use super::object::{Kind, give_child};
 use super::{D3D_OK, D3d9};
-use sake_ddraw::d3d::NOTAVAILABLE;
+use sake_d3d9_core::common::NOTAVAILABLE;
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::Reply;

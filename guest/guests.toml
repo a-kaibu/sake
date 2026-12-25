@@ -561,6 +561,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipsc"
+about = "倍率を掛けた描く先の GdipDrawString の画素を、大きさ・倍率・位置・滑らかさの組で測るゲスト (`guest/gdipsc.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipstr"
 about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
 golden = true
@@ -1381,6 +1388,12 @@ exit = 3221225477
 name = "globalmem"
 about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
+
+[[guest]]
+name = "reginfo"
+about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
+golden = true
+safeseh = false
 
 [[guest]]
 name = "regenum"
@@ -6654,6 +6667,11 @@ about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式
 golden = true
 
 [[guest]]
+name = "d2dsurface"
+about = "DXGI の面から作る Direct2D のビットマップのゲスト (`guest/d2dsurface.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dtarget"
 about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
 golden = true
@@ -7206,6 +7224,24 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
+name = "xaudiofilter"
+about = "XAudio2 の声と送りのフィルタの場面を順に鳴らすゲスト (`guest/xaudiofilter.c`、場面は guest/xaudiofmix.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiofiltail"
+about = "xaudiofilter の続きの場面を順に鳴らすゲスト (`guest/xaudiofiltail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiofmix"
+about = "XAudio2 が guest/xaudiofmix.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiofmix.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
@@ -7615,6 +7651,11 @@ about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): �
 golden = true
 
 [[guest]]
+name = "npcall"
+about = "名前付きのパイプの一まとめの往復 (CallNamedPipe) のゲスト (`guest/npcall.c`)。"
+golden = true
+
+[[guest]]
 name = "npopen"
 about = "名前付きのパイプの開き方と、空きを待つことと、ファイルの関数の答えのゲスト (`guest/npopen.c`)。"
 golden = true
@@ -7697,6 +7738,18 @@ machine = "x64"
 [[guest]]
 name = "x64overlap"
 about = "x64 の OVERLAPPED を渡す読み書きと錠の縦断シナリオのゲスト (`guest/x64overlap.c`、SQLite)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64tls"
+about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64vectored"
+about = "x64 のベクタ化された例外のハンドラの縦断シナリオのゲスト (`guest/x64vectored.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -8890,6 +8943,30 @@ codepage = 1252
 [[guest]]
 name = "wicguestfail"
 about = "ゲストの作った源の上の切り抜きと向きの変換の、引数の拒み・パレット・途中の失敗のゲスト (`guest/wicguestfail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconv"
+about = "ゲストの作った源の上の形式の変換器の、形式の組と矩形のゲスト (`guest/wicguestconv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvnarrow"
+about = "ゲストの作った 16 ビット以下の源の上の形式の変換器の、形式の組と矩形のゲスト (`guest/wicguestconvnarrow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvargs"
+about = "ゲストの作った源の上の形式の変換器の、引数の拒みとディザのゲスト (`guest/wicguestconvargs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicguestconvfail"
+about = "ゲストの作った源の上の形式の変換器の、初期化と写しの途中の失敗・NULL の出力先のゲスト (`guest/wicguestconvfail.c`)。"
 golden = true
 codepage = 1252
 

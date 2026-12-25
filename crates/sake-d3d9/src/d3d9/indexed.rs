@@ -4,8 +4,7 @@
 //! インデックスのバッファを外す。
 
 use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
-use super::buffer::Width;
-use super::draw::{Primitive, admitted, draw, first_stream, unbind_stream};
+use super::draw::{admitted, draw, first_stream, primitive, unbind_stream};
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -16,23 +15,11 @@ use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
+use sake_d3d9_core::d3d9::draw::Primitive;
+use sake_d3d9_core::d3d9::indices::{Chosen, Width};
 
 /// E_FAIL。
 const FAIL: u32 = 0x8000_4005;
-
-/// 小さい端で並ぶ幅 `width` のインデックス `bytes` に `base` を足した、頂点の番号。
-///
-/// # 契約
-/// - 拒む: 足した番号が 32 ビットの符号の無い数にならなければ `None`
-/// - 後: 並びの順の番号 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトと足す数はどの値でも (収まらなければ拒む)
-fn numbers(bytes: &[u8], width: Width, base: i32) -> Option<Vec<u32>> {
-    match width {
-        Width::Short => bytes.as_chunks::<2>().0.iter().map(|index| u32::from(u16::from_le_bytes(*index)).checked_add_signed(base)).collect(),
-        Width::Long => bytes.as_chunks::<4>().0.iter().map(|index| u32::from_le_bytes(*index).checked_add_signed(base)).collect(),
-    }
-}
 
 /// インデックスのバイト列の在りか。
 #[derive(Clone, Copy, Debug)]
@@ -71,25 +58,19 @@ fn draw_chosen(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, (kind,
     let unreadable = D3d9Case::UnreadableArgs;
     let length = kind.vertices(count).and_then(|corners| corners.checked_mul(indices.width.bytes())).ok_or_else(outside)?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), indices.from, host_len(length)).or_unsupported(api, unreadable)?;
-    let numbers = numbers(&bytes, indices.width, indices.base).ok_or_else(outside)?;
-    let (Some(least), Some(most)) = (numbers.iter().min().copied(), numbers.iter().max().copied()) else {
+    if bytes.is_empty() {
         return Ok(());
-    };
+    }
+    let chosen = Chosen::new(&bytes, indices.width, indices.base).ok_or_else(outside)?;
     // 使う番号の範囲を一度に読み、選んだ順に並べる。
-    let skip = least.checked_mul(vertices.stride).ok_or_else(outside)?;
-    let end = most.checked_add(1).and_then(|past| past.checked_mul(vertices.stride)).ok_or_else(outside)?;
+    let (skip, end) = chosen.span(vertices.stride).ok_or_else(outside)?;
     if vertices.room.is_some_and(|room| end > room) {
         return Err(outside());
     }
     let from = Va::new(vertices.from.get().checked_add(skip).ok_or_else(outside)?);
     let pool = abi::read_vec(ctx.process(), ctx.env(), from, host_len(end.saturating_sub(skip))).or_unsupported(api, unreadable)?;
-    let stride = host_len(vertices.stride);
-    let mut chosen = Vec::with_capacity(numbers.len().saturating_mul(stride));
-    for number in numbers {
-        let start = host_len(number.saturating_sub(least)).saturating_mul(stride);
-        chosen.extend_from_slice(pool.get(start..start.saturating_add(stride)).ok_or(state("読んだ範囲の頂点"))?);
-    }
-    draw(ctx, api, this, kind, &chosen, stride)
+    let chosen = chosen.gathered(&pool, vertices.stride).ok_or(state("読んだ範囲の頂点"))?;
+    draw(ctx, api, this, kind, &chosen, host_len(vertices.stride))
 }
 
 /// IDirect3DDevice9::DrawIndexedPrimitive。
@@ -114,7 +95,7 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, b
     if count.0 == 0 {
         return Ok(Reply::Return(D3D_OK));
     }
-    let Some(kind) = Primitive::from_word(API, kind.0)? else {
+    let Some(kind) = primitive(API, kind.0)? else {
         return Ok(Reply::Return(D3D_OK));
     };
     let outside = || unsupported(API, D3d9Case::DrawVertex);
@@ -157,7 +138,7 @@ pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind
         return Ok(Reply::Return(FAIL));
     };
     let admitted = admitted(ctx.dll_mut(), API, this.0)?;
-    if admitted && count.0 != 0 && let Some(kind) = Primitive::from_word(API, kind.0)? {
+    if admitted && count.0 != 0 && let Some(kind) = primitive(API, kind.0)? {
         draw_chosen(ctx, API, this.0, (kind, count.0), Indices { from: indices, width, base: 0 }, Vertices { from: vertices, stride: stride.0, room: None })?;
     }
     unbind_stream(ctx, API, this.0)?;

@@ -19,11 +19,8 @@
 //!
 //! guest/d3d9init.golden の、` caps.differ=I V` は装置の D3DCAPS9 の I 番目の語が HAL の表と違って V であること、その前の
 //! `behavior.B=` (最初の装置は無い) と後の `creation=` の四語目は振る舞いの旗。
-//!
-//! guest/d3d9state.golden の `render.I=HR,V`・`stage.S.I=HR,V`・`sampler.S.I=HR,V` は、作ったばかりの装置の描画の状態・段 S の
-//! 状態・標本 S の取り方の番号 I を読んだ答えと値 ([`states`])。
 
-use sake_tablegen::{Lines, debug_table, hex, table};
+use sake_tablegen::{Lines, UNTOUCHED, after, commas, debug_table, hex, put_tables};
 
 /// guest/d3d9caps.c の `display` の形式。
 const DISPLAY: [u32; 8] = [22, 21, 35, 23, 24, 25, 26, 20];
@@ -34,17 +31,10 @@ const USES: [(u32, u32); 18] = [
     (0, 3), (0, 1), (0, 5), (0, 4), (1, 1), (1, 3), (2, 1), (2, 3), (0x200, 3), (0x200, 1), (0x400, 3), (0x80000, 3),
     (0x80001, 1), (0x20000, 3), (0x40000, 3), (0x10000, 3), (0x4000, 3), (0x0010_0000, 3),
 ];
-/// 書かれなかった語の印。
-pub const UNTOUCHED: u32 = 0xCCCC_CCCC;
 /// D3DCAPS9 の語の数。
 const CAPS: usize = 76;
 /// 測った標本の数 (0 から 16)。
 const COUNTS: usize = 17;
-
-/// `,` で区切った 16 進の語。
-pub fn commas(text: &str) -> Result<Vec<u32>, String> {
-    text.split(',').map(hex).collect()
-}
 
 /// 一桁の答えの字句。
 fn answer(digit: char) -> Result<&'static str, String> {
@@ -73,11 +63,6 @@ pub fn answer_of(hr: u32) -> Result<&'static str, String> {
 pub fn answers(text: &str, count: usize) -> Result<Vec<&'static str>, String> {
     let found = text.chars().map(answer).collect::<Result<Vec<_>, _>>()?;
     if found.len() == count { Ok(found) } else { Err(format!("答えが {count} 桁でない: {text}")) }
-}
-
-/// 名前 `prefix` の後ろの残りの行。
-pub fn after<'a>(golden: &'a str, prefix: &'a str) -> impl Iterator<Item = &'a str> {
-    golden.lines().filter_map(move |line| line.strip_prefix(prefix))
 }
 
 /// 空白で区切った初めの `N` 個の語と、その残り。
@@ -242,17 +227,6 @@ pub fn put_subjects(out: &mut String, golden: &str, subjects: (&[u32], &[u32], &
     Ok(())
 }
 
-/// 表 `tables` (説明、前置き、行の型、行) を `out` へ続けて書く。
-pub fn put_tables<'a>(out: &mut String, tables: impl IntoIterator<Item = (&'a str, &'a str, String, Vec<String>)>) -> Result<(), String> {
-    for (doc, head, ty, items) in tables {
-        if items.is_empty() {
-            return Err(format!("{doc} の行が無い"));
-        }
-        out.put(format_args!("{}", table(doc, head, &ty, &items)));
-    }
-    Ok(())
-}
-
 /// guest/d3d9caps.golden (`golden`) と guest/d3d9init.golden (`init`) から表を作る。
 pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let mut out = String::new();
@@ -270,90 +244,5 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
         ("振る舞いの旗ごとの、HAL の D3DCAPS9 と違う語の番号と値。", "static DEVICE_CAPS", "(u32, &[(usize, u32)])".to_owned(), devices(init)?),
     ];
     put_tables(&mut out, tables)?;
-    Ok(out)
-}
-
-/// 読んだ答え `HR,V` の字句: 読めれば `Some(値)`、D3DERR_INVALIDCALL で何も書かれなければ `None`。
-fn first_value(text: &str) -> Result<String, String> {
-    match commas(text)?.as_slice() {
-        [0, value] => Ok(format!("Some({value:#x})")),
-        [0x8876_086C, UNTOUCHED] => Ok("None".to_owned()),
-        _ => Err(format!("測った書き方でない状態の値: {text}")),
-    }
-}
-
-/// 番号 (16 進) と `mark` で始まる行 `line` の、番号が `next` のときの残り。
-pub fn numbered(line: &str, mark: char, next: usize) -> Result<&str, String> {
-    let (index, rest) = line.split_once(mark).ok_or_else(|| format!("{mark:?} の無い状態の行: {line}"))?;
-    if usize::try_from(hex(index)?).ok() == Some(next) { Ok(rest) } else { Err(format!("番号の順に並ばない状態の行: {line}")) }
-}
-
-/// 名前 `prefix` の後ろの `I=HR,V` の並びの字句。番号は 0 から順に並ぶ。
-fn first_values(golden: &str, prefix: &str) -> Result<Vec<String>, String> {
-    let mut found = Vec::new();
-    for line in after(golden, prefix) {
-        found.push(first_value(numbered(line, '=', found.len())?)?);
-    }
-    if found.is_empty() { Err(format!("{prefix} の行が無い")) } else { Ok(found) }
-}
-
-/// guest/d3d9block.golden (`golden`) の、種類 1・2・3 のブロックが戻した `name` の番号の範囲。一つの組の番号は `width` 個で、どの組も同じ。
-fn blocks(golden: &str, name: &str, count: u32, width: u32) -> Result<Vec<String>, String> {
-    let mut found = Vec::new();
-    // 初めは何も覆わない種類 0、四つ目からは記録したブロックの答え。
-    for line in after(golden, &format!("applied.{name}=")).skip(1).take(3) {
-        let mut taken = vec![false; usize::try_from(count).map_err(|error| error.to_string())?];
-        for range in line.split_whitespace() {
-            let (from, to) = range.split_once('-').ok_or_else(|| format!("範囲でない: {range}"))?;
-            let ends = [from, to].map(|end| hex(end).and_then(|end| usize::try_from(end).map_err(|error| error.to_string())));
-            let [from, to] = ends;
-            taken.get_mut(from?..to?).ok_or_else(|| format!("番号の外の範囲: {range}"))?.fill(true);
-        }
-        let mut groups = taken.chunks(usize::try_from(width).map_err(|error| error.to_string())?);
-        let first = groups.next().ok_or("番号の無い状態")?;
-        if groups.any(|group| group != first) {
-            return Err(format!("組ごとに違う {name} の範囲"));
-        }
-        let mut ranges = Vec::new();
-        let mut start = None;
-        for (index, taken) in first.iter().copied().chain([false]).enumerate() {
-            match (start, taken) {
-                (None, true) => start = Some(index),
-                (Some(from), false) => {
-                    ranges.push(format!("({from}, {index})"));
-                    start = None;
-                }
-                (None, false) | (Some(_), true) => {}
-            }
-        }
-        found.push(format!("&[{}]", ranges.join(", ")));
-    }
-    if found.len() == 3 { Ok(found) } else { Err(format!("三つの種類の無い {name} の行")) }
-}
-
-/// guest/d3d9block.golden (`golden`) から、状態のブロックの種類ごとに戻す番号の表 (`OUT_DIR/d3d9_blocks.rs`) を作る。
-pub fn state_blocks(golden: &str) -> Result<String, String> {
-    let mut out = String::new();
-    let ty = "&[(u32, u32)]".to_owned();
-    put_tables(&mut out, [
-        ("ブロックの種類 (1 から) ごとの、戻す描画の状態の番号の範囲。", "static RENDER_BLOCKS", ty.clone(), blocks(golden, "render", 210, 210)?),
-        ("ブロックの種類 (1 から) ごとの、戻す段の状態の番号の範囲。", "static STAGE_BLOCKS", ty.clone(), blocks(golden, "stage", 264, 33)?),
-        ("ブロックの種類 (1 から) ごとの、戻す標本の取り方の番号の範囲。", "static SAMPLER_BLOCKS", ty, blocks(golden, "sampler", 224, 14)?),
-    ])?;
-    Ok(out)
-}
-
-/// guest/d3d9state.golden (`golden`) から、作ったばかりの装置の状態の表 (`OUT_DIR/d3d9_state.rs`) を作る。
-pub fn states(golden: &str) -> Result<String, String> {
-    let stages = (0..8u32).map(|stage| Ok(format!("[{}]", first_values(golden, &format!("stage.{stage:#010x}."))?.join(", ")))).collect::<Result<Vec<_>, String>>()?;
-    let samplers = (0..16u32).map(|sampler| first_values(golden, &format!("sampler.{sampler:#010x}."))).collect::<Result<Vec<_>, String>>()?;
-    let sampler = samplers.first().ok_or("sampler の行が無い")?;
-    if samplers.iter().any(|other| other != sampler) {
-        return Err("標本の番号で違う最初の値".to_owned());
-    }
-    let mut out = String::new();
-    out.put(format_args!("{}", table("描画の状態の番号ごとの最初の値 (読めない番号は `None`)。", "static RENDER_STATES", "Option<u32>", &first_values(golden, "render.")?)));
-    out.put(format_args!("{}", table("段ごとの、段の状態の番号ごとの最初の値。", "static TEXTURE_STAGES", "[Option<u32>; 34]", &stages)));
-    out.put(format_args!("{}", table("標本の取り方の番号ごとの最初の値 (どの標本も同じ)。", "static SAMPLER_STATE", "Option<u32>", sampler)));
     Ok(out)
 }

@@ -10,10 +10,10 @@ use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number};
 use std::rc::Rc;
 
-use super::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
 use super::object::counts::retain;
 use super::device::USAGE_RENDERTARGET;
-use super::image::{Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
+use super::image::{Extent, Image, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_or_raise, put_words, unlock_image};
 use super::object::{Kind, Surface, give_child, new_object};
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -22,7 +22,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::Dirty;
+use sake_d3d9_core::common::Dirty;
 use sake_raster::geom::Rect;
 use sake::win::state;
 

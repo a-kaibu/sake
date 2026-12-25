@@ -1,0 +1,16 @@
+xaudiofilter: start
+untouched passes=0x00000007
+low.one passes=0x00000007
+low passes=0x00000007
+band passes=0x00000007
+high passes=0x00000007
+notch passes=0x00000007
+pole.low passes=0x00000007
+pole.high passes=0x00000007
+slow passes=0x00000007
+sharp passes=0x00000007
+mono passes=0x00000007
+quiet passes=0x00000007
+floats passes=0x00000007
+release=0x00000000
+xaudiofilter: end
