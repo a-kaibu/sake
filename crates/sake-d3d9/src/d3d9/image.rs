@@ -113,7 +113,6 @@ impl Shape {
     /// - 後: 形式の塊 @test(sake::guests d3d9format::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 形式はどの値でも (分けるだけ)
-    #[flux_rs::spec(fn(Self) -> (u32{v: v == 1 || v == 4}, u32{v: v == 2 || v == 4 || v == 8 || v == 16}))]
     pub(super) const fn cell(self) -> (u32, u32) {
         match small(self.format) {
             Some(cell) => cell,
