@@ -13,13 +13,22 @@ pub(super) struct Stop {
     pub(super) smooth: bool,
 }
 
+/// 点から次の点への線。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Way {
+    /// 進む向き。曲線の始まりと終わりの線では、曲線の接線の向き。
+    pub(super) heading: Pt,
+    /// 次の点までの差。
+    pub(super) chord: Pt,
+}
+
 /// 太いペンの通り道。隣り合う点は離れている。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Track {
     /// 点。閉じた輪郭でも、始まりの点は最初の一度だけ。
     pub(super) stops: Vec<Stop>,
-    /// 点から次の点へ進む向き。閉じた輪郭では、終わりの点から始まりの点への向きもある。
-    pub(super) ways: Vec<Pt>,
+    /// 点から次の点への線。閉じた輪郭では、終わりの点から始まりの点への線もある。
+    pub(super) ways: Vec<Way>,
 }
 
 /// 28.4 の点を広い整数で読む。
@@ -27,9 +36,16 @@ fn wide(at: Spot) -> Pt {
     (i128::from(at.0), i128::from(at.1))
 }
 
-/// `from` から `to` への向き。
-const fn way(from: Pt, to: Pt) -> Pt {
+/// `from` から `to` への差。
+const fn apart(from: Pt, to: Pt) -> Pt {
     plus(to, opposite(from))
+}
+
+impl Way {
+    /// まっすぐな線。
+    const fn straight(chord: Pt) -> Way {
+        Way { heading: chord, chord }
+    }
 }
 
 impl Track {
@@ -46,9 +62,9 @@ impl Track {
                 Segment::Line(end) => track.reach(wide(end), None, false),
                 Segment::Curve([first, second, end]) => {
                     let chords = bezier::flatten([from, first, second, end]);
-                    let tangent = |from: Spot, others: [Spot; 3]| others.into_iter().find(|&other| other != from).map(|other| way(wide(from), wide(other)));
-                    let entry = tangent(from, [first, second, end]);
-                    let leave = tangent(end, [second, first, from]).map(opposite);
+                    // 制御点が端の点と重なれば、向きは折れ線のもの。
+                    let entry = Some(apart(wide(from), wide(first))).filter(|&way| way != (0, 0));
+                    let leave = Some(apart(wide(second), wide(end))).filter(|&way| way != (0, 0));
                     let last = chords.len().saturating_sub(1);
                     for (index, &at) in chords.iter().enumerate() {
                         let heading = if index == last { leave } else if index == 0 { entry } else { None };
@@ -63,7 +79,7 @@ impl Track {
                 Some(last) if track.stops.len() > 1 && last.at == start => {
                     track.stops.pop();
                 }
-                Some(&last) if last.at != start => track.ways.push(way(last.at, start)),
+                Some(&last) if last.at != start => track.ways.push(Way::straight(apart(last.at, start))),
                 _ => {}
             }
         }
@@ -77,13 +93,13 @@ impl Track {
             last.smooth &= smooth;
             return;
         }
-        let chord = way(last.at, at);
-        self.ways.push(heading.unwrap_or(chord));
+        let chord = apart(last.at, at);
+        self.ways.push(Way { heading: heading.unwrap_or(chord), chord });
         self.stops.push(Stop { at, smooth });
     }
 
     /// 点の番号 `index` の、入る向きと出る向き。閉じた輪郭の始まりの点へは、終わりの点から入る。
-    pub(super) fn turn(&self, index: usize) -> Option<(Pt, Pt)> {
+    pub(super) fn turn(&self, index: usize) -> Option<(Way, Way)> {
         let before = index.checked_sub(1).or_else(|| self.ways.len().checked_sub(1))?;
         Some((*self.ways.get(before)?, *self.ways.get(index)?))
     }
@@ -108,9 +124,6 @@ pub(super) const fn bend(before: Pt, after: Pt) -> i128 {
     if add(before.0.saturating_mul(after.0), before.1.saturating_mul(after.1)) >= 0 {
         return 0;
     }
-    // 真後ろへ折り返すときの外側は、向きの象限で決まる。
-    let mirrored = (before.0 >= 0) != (before.1 >= 0);
-    let (across, down) = (before.0.saturating_abs(), before.1.saturating_abs());
-    let steep = down > across || (down == across && before.1 > 0);
-    if mirrored == steep { 1 } else { -1 }
+    // 真後ろへ折り返すときの外側は左。真左か真下へ進んでいたときだけ右。
+    if (before.0 < 0 && before.1 == 0) || (before.0 == 0 && before.1 > 0) { -1 } else { 1 }
 }

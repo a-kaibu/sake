@@ -68,7 +68,7 @@ impl Nib {
         let track = Track::new(figure);
         let mut trail = Trail { nib: self, spots: Vec::new() };
         let loops = if track.len() == 1 {
-            trail.dot(track.stops.first().map_or((0, 0), |stop| stop.at), figure.closed);
+            trail.dot(track.stops.first().map_or((0, 0), |stop| stop.at));
             vec![trail.spots]
         } else if track.round() {
             [Hand::Right, Hand::Left].map(|hand| self.side(&track, hand)).into()
@@ -108,7 +108,7 @@ impl Nib {
         }
     }
 
-    /// 側線のずれ `a` と `b` から向き `along_a` と `along_b` へ延ばした交点。限りを越えれば `None`。
+    /// 折れ目に入る側線のずれ `a` を向き `along_a` へ延ばして、出る側線 (ずれ `b`、向き `along_b`) と交わる点。限りを越えれば `None`。
     ///
     /// 長さは、右の側で見た交点を画素へ切り捨てた所までで測る。
     fn miter(&self, (a, along_a): (Pt, Pt), (b, along_b): (Pt, Pt), hand: Hand, limit: f32) -> Option<Pt> {
@@ -206,7 +206,7 @@ impl Trail<'_> {
         let nib = self.nib;
         let ring = &nib.ring;
         let at = stop.at;
-        let (first, second) = if hand == Hand::Right { (before, after) } else { (after, before) };
+        let (first, second) = if hand == Hand::Right { (before.heading, after.heading) } else { (after.heading, before.heading) };
         let drawn = stop.smooth || (nib.join == Join::Round && nib.cap != Cap::Flat);
         let (a, b) = (nib.beside(first, hand, drawn), nib.beside(second, hand, drawn));
         let (from, to) = (ring.drawn(first, hand), ring.drawn(second, hand));
@@ -214,7 +214,8 @@ impl Trail<'_> {
         if a == b && (from == to || !drawn) {
             return;
         }
-        let outer = if hand == Hand::Right { bend(before, after) < 0 } else { bend(before, after) > 0 };
+        let bend = bend(before.heading, after.heading);
+        let outer = if hand == Hand::Right { bend < 0 } else { bend > 0 };
         if outer {
             match nib.join {
                 _ if drawn => {
@@ -227,7 +228,8 @@ impl Trail<'_> {
                 }
                 Join::Round | Join::Bevel => {}
                 Join::Miter(limit) => {
-                    if let Some(tip) = nib.miter((a, first), (b, second), hand, limit) {
+                    let (came, goes) = if hand == Hand::Right { (a, b) } else { (b, a) };
+                    if let Some(tip) = nib.miter((came, before.chord), (goes, after.chord), hand, limit) {
                         self.push(at, tip);
                     }
                 }
@@ -254,17 +256,11 @@ impl Trail<'_> {
         self.push(at, b);
     }
 
-    /// 長さの無い輪郭。丸いペンの先の形だけが残る。閉じた輪郭では、右へ進む線の始まりと終わりのキャップになる。
-    fn dot(&mut self, at: Pt, closed: bool) {
-        if self.nib.cap != Cap::Round {
-            return;
-        }
-        if closed {
+    /// 長さの無い輪郭。丸いペンだけが、右へ進む線の始まりと終わりのキャップを残す。
+    fn dot(&mut self, at: Pt) {
+        if self.nib.cap == Cap::Round {
             self.cap(at, (1, 0), true);
             self.cap(at, (1, 0), false);
-        } else {
-            self.fan(at, self.nib.ring.ahead(0, 1), 0);
-            self.stamp(at, 0);
         }
     }
 
@@ -272,11 +268,11 @@ impl Trail<'_> {
     fn along(&mut self, track: &Track) {
         let (Some(start), Some(end), Some(&entry), Some(&leave)) = (track.stops.first(), track.stops.last(), track.ways.first(), track.ways.last()) else { return };
         let inner = 1..track.len().saturating_sub(1);
-        self.cap(start.at, entry, true);
+        self.cap(start.at, entry.heading, true);
         for index in inner.clone() {
             self.corner(track, index, Hand::Right);
         }
-        self.cap(end.at, leave, false);
+        self.cap(end.at, leave.heading, false);
         for index in inner.rev() {
             self.corner(track, index, Hand::Left);
         }

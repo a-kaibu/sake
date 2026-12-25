@@ -685,6 +685,16 @@ about = "パスを太いペンでなぞった輪郭にする・太いペンで�
 golden = true
 
 [[guest]]
+name = "widenscatter"
+about = "散らばった図形の WidenPath と、写像の原点の丸めのゲスト (`guest/widenscatter.c`)。"
+golden = true
+
+[[guest]]
+name = "widenblend"
+about = "太いペンとブラシで描く図形の混ぜ方のゲスト (`guest/widenblend.c`)。"
+golden = true
+
+[[guest]]
 name = "gdirgn"
 about = "GDI の領域のゲスト (`guest/gdirgn.c`)。"
 golden = true

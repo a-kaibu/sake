@@ -58,7 +58,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
-use sake_raster::gdi::{polygon as raster, round, scan};
+use sake_raster::gdi::{Rows, polygon as raster, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::entry::{hatch_raw, solid_raw};

@@ -114,39 +114,24 @@ impl Ring {
 
     /// 進む向き `way` の側 `hand` で最も遠い頂点の番号。辺が向きと平行なら、測った決まりで端のどちらかを取る。
     ///
-    /// 表のペンでは、向きを右向き (急な線と、横の端の頂点に触れる辺では下向き) に揃えて、より先へ進む方。
+    /// 向きを右向き (急な線と、表のペンの横の端の頂点に触れる辺では下向き) に揃えて、より先へ進む方。
     pub(super) fn drawn(&self, way: Pt, hand: Hand) -> usize {
-        let left = if self.hobby { self.hobby_left(way) } else { self.round_left(way) };
-        match hand {
-            Hand::Left => left,
-            Hand::Right => self.ahead(left, self.len().checked_div(2).unwrap_or(0)),
-        }
-    }
-
-    /// 表のペンの、左で最も遠い頂点。
-    fn hobby_left(&self, way: Pt) -> usize {
         let (across, down) = (way.0.saturating_abs(), way.1.saturating_abs());
-        let pointed = self.spots.iter().any(|spot| spot.1 == 0);
+        let pointed = self.hobby && self.spots.iter().any(|spot| spot.1 == 0);
         let steep = down > mul(2, across) || (pointed && down >= across);
         let back = if steep { way.1 < 0 } else { way.0 < 0 || (way.0 == 0 && way.1 < 0) };
         let along = if back { opposite(way) } else { way };
         let reach = |spot: Pt| (cross(spot, way), dot(spot, along));
-        let mut best = 0;
+        let mut left = 0;
         for index in 1..self.len() {
-            if reach(self.spot(index)) > reach(self.spot(best)) {
-                best = index;
+            if reach(self.spot(index)) > reach(self.spot(left)) {
+                left = index;
             }
         }
-        best
-    }
-
-    /// 円のペンの、左で最も遠い頂点。前の半分では最初の、後ろの半分では最後の、最も遠い頂点のうち遠い方。
-    fn round_left(&self, way: Pt) -> usize {
-        let half = self.len().checked_div(2).unwrap_or(0);
-        let reach = |index: usize| cross(self.spot(index), way);
-        let near = (0..half).rev().max_by_key(|&index| reach(index)).unwrap_or(0);
-        let far = (half..self.len()).max_by_key(|&index| reach(index)).unwrap_or(0);
-        if reach(far) > reach(near) { far } else { near }
+        match hand {
+            Hand::Left => left,
+            Hand::Right => self.ahead(left, self.len().checked_div(2).unwrap_or(0)),
+        }
     }
 
     /// 進む向き `way` の側 `hand` で、縁の接線が向きと平行になる所のすぐ先の頂点の番号。
@@ -197,7 +182,9 @@ impl Ring {
             (between(draw.0, near.0, ahead.1.signum()), between(draw.1, near.1, ahead.0.signum()))
         } else {
             let share = sub(reach(best), reach(near));
-            half_grid(if behind { edge_side(self.spot(before), draw, share, den) } else { edge_side(draw, self.spot(after), share.saturating_neg(), den) })
+// 右の端の頂点の側線は、辺の中ほどを切り上げてから戻る。
+            let (tail, head, share) = if behind { (self.spot(before), draw, share) } else { (draw, self.spot(after), share.saturating_neg()) };
+            half_grid(edge_side(tail, head, (share, den), i128::from(behind && draw.0 > 0 && draw.1 == 0)))
         };
         if back { opposite(side) } else { side }
     }
@@ -242,22 +229,29 @@ pub(super) fn round_ratio(num: i128, den: i128) -> i128 {
 }
 
 /// 円のペンの側線が縁を離れる点: 辺 `tail` から `head` の中ほどから、辺の長さの `num / den` だけ進んだ所。
-fn edge_side(tail: Pt, head: Pt, num: i128, den: i128) -> Pt {
-    let coordinate = |tail: i128, head: i128| {
-        let middle = floor_div(add(tail, head), 2);
+///
+/// 中ほどは切り捨てる。y だけは、足りない分 `lift` (0 か 1) を足してから切り捨てる。
+fn edge_side(tail: Pt, head: Pt, (num, den): (i128, i128), lift: i128) -> Pt {
+    let coordinate = |tail: i128, head: i128, lift: i128| {
+        let middle = floor_div(add(add(tail, head), lift), 2);
         let edge = sub(head, tail);
         add(middle, mul(edge.signum(), round_ratio(mul(edge.saturating_abs(), num), den)))
     };
-    (coordinate(tail.0, head.0), coordinate(tail.1, head.1))
+    (coordinate(tail.0, head.0, 0), coordinate(tail.1, head.1, lift))
 }
 
 /// 四角いキャップの、進む向き `way` への延長: 太さの半分 `radius` (28.4) を向きへ射影し、最も近い整数へ丸めたもの。
+///
+/// 射影に使う `way` の長さは、縦横それぞれを画素へ切り捨てた差の長さで、それが 0 なら延ばさない (guest/widenpath.golden の special)。
 pub(super) fn extension(radius: i128, way: Pt) -> Pt {
-    let length2 = dot(way, way);
+    let whole = (mul(16, floor_div(way.0, 16)), mul(16, floor_div(way.1, 16)));
+    let length2 = dot(whole, whole);
     if length2 == 0 {
         return (0, 0);
     }
-    (half_up_over_root(mul(way.0, radius), length2, radius), half_up_over_root(mul(way.1, radius), length2, radius))
+    // 切り捨てた差は元の半分より短くならないので、延長は太さを越えない。
+    let limit = mul(2, radius);
+    (half_up_over_root(mul(way.0, radius), length2, limit), half_up_over_root(mul(way.1, radius), length2, limit))
 }
 
 /// `value / √length2` に最も近い整数 (真ん中は上へ)。答えの大きさは `limit` を越えない。

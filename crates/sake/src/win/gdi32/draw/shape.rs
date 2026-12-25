@@ -53,10 +53,15 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         return Ok(Reply::Return(TRUE));
     }
     let frame = pen_frame(ctx, API, canvas)?;
+    if frame.as_ref().is_some_and(|frame| frame.nib.is_some()) {
+        let rows = inside_rows(target, &figure);
+        enclose(ctx, API, canvas, frame.as_ref(), Phase::Framed, &[figure], &rows)?;
+        return Ok(Reply::Return(TRUE));
+    }
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
-    let inset = i64::from(frame.as_ref().is_some_and(|frame| frame.nib.is_none()));
+    let inset = i64::from(frame.is_some());
     let inner = Area { left: area.left.saturating_add(inset), top: area.top.saturating_add(inset), right: area.right.saturating_sub(1), bottom: area.bottom.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
         fill_shape(ctx, API, target, inner, brush)?;
@@ -105,10 +110,9 @@ fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corner
         Sink::Canvas(canvas) => {
             let frame = shape_frame(ctx, api, canvas)?;
             if figure.closed {
-                let brush = selected_brush(ctx, sink.dc())?;
-                fill_inside(ctx, api, canvas.target(), &figure.outline(), brush)?;
-            }
-            if let Some(pen) = frame {
+                let rows = inside_rows(canvas.target(), &figure);
+                enclose(ctx, api, canvas, frame.as_ref(), Phase::Framed, &[figure], &rows)?;
+            } else if let Some(pen) = frame {
                 trace(ctx, api, canvas, &pen, Phase::Framed, &[figure])?;
             }
         }
@@ -209,12 +213,9 @@ pub(super) const fn scan_fill_value(target: &Target, x: u32, pattern: u32, old: 
     rop2(mode, pattern, old)
 }
 
-/// 28.4 の折れ線で囲んだ中を、DC の塗り方でブラシで塗る。中空のブラシなら塗らない。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], Brush) -> Result<(), End>)]
-fn fill_inside(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, line: &[(i64, i64)], brush: Brush) -> Result<(), End> {
-    let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
-    let rows = scan::polygon_rows(&[line], target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-    fill_fixed_rows_pattern(ctx, target, &rows, &pat)
+/// 輪郭 `figure` で囲んだ中の、DC の塗り方の行ごとの区間。
+fn inside_rows(target: &Target, figure: &Figure) -> Rows {
+    scan::polygon_rows(&[figure.outline()], target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()))
 }
 
 /// 28.4 の走査で得た行の区間を、用意済みの模様で塗る。
@@ -253,10 +254,10 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: 
             let target = canvas.target();
             let frame = shape_frame(ctx, api, canvas)?;
             let brush = selected_brush(ctx, &target.dc)?;
-            if let Some(pen) = frame {
+            if frame.is_some() {
                 if let Some(figure) = figure {
-                    fill_inside(ctx, api, target, &figure.outline(), brush)?;
-                    trace(ctx, api, canvas, &pen, Phase::Afresh, &[figure])?;
+                    let rows = inside_rows(target, &figure);
+                    enclose(ctx, api, canvas, frame.as_ref(), Phase::Afresh, &[figure], &rows)?;
                 }
             } else if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
                 for &part in inside(area).points().areas() {

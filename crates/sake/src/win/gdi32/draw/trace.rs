@@ -90,14 +90,40 @@ pub(in crate::win::gdi32) fn geometric_nib(api: &'static str, dc: &DcState, styl
 pub(super) fn trace(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, tracer: &Tracer, phase: Phase, figures: &[Figure]) -> Result<(), End> {
     if let Some(nib) = &tracer.nib {
         let target = canvas.target();
-        let loops: Vec<Vec<Spot>> = figures.iter().flat_map(|figure| nib.trace(figure)).collect();
-        let rows = scan::polygon_rows(&loops, true, 0..i64::from(target.pixels.layout().height()));
-        return fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(tracer.pen.color));
+        return fill_fixed_rows_pattern(ctx, target, &trail(nib, target, figures), &Pattern::Solid(tracer.pen.color));
     }
     for figure in figures {
         stroke(ctx, api, canvas, &tracer.pen, phase, &path_spots(&figure.outline())?)?;
     }
     Ok(())
+}
+
+/// 太いペン `nib` が輪郭 `figures` をなぞった跡の行ごとの区間。
+fn trail(nib: &Nib, target: &Target, figures: &[Figure]) -> Rows {
+    let loops: Vec<Vec<Spot>> = figures.iter().flat_map(|figure| nib.trace(figure)).collect();
+    scan::polygon_rows(&loops, true, 0..i64::from(target.pixels.layout().height()))
+}
+
+/// 図形の中の行の区間 `inside` を選んだブラシで塗り、輪郭 `figures` を `tracer` でなぞる。
+///
+/// # 契約
+/// - 拒む: [`pattern`] と [`trace`] の拒むもの
+/// - 後: 中空のブラシなら塗らない。太いペンで中も塗るときは、曲線を折れ線にしてからなぞり、中は跡に入らない画素だけを塗る @test(sake::guests widenpath::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+pub(super) fn enclose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, tracer: Option<&Tracer>, phase: Phase, figures: &[Figure], inside: &Rows) -> Result<(), End> {
+    let target = canvas.target();
+    let brush = selected_brush(ctx, &target.dc)?;
+    let fill = pattern(ctx.dll(), api, brush, target)?;
+    let Some(pat) = fill else { return tracer.map_or(Ok(()), |tracer| trace(ctx, api, canvas, tracer, phase, figures)) };
+    let Some(tracer) = tracer else { return fill_fixed_rows_pattern(ctx, target, inside, &pat) };
+    if let Some(nib) = &tracer.nib {
+        let trail = if target.dc.attributes.rop2 == 13 { trail(nib, target, &figures.iter().map(Figure::flattened).collect::<Vec<_>>()) } else { trail(nib, target, figures) };
+        fill_fixed_rows_pattern(ctx, target, &scan::outside(inside, &trail), &pat)?;
+        return fill_fixed_rows_pattern(ctx, target, &trail, &Pattern::Solid(tracer.pen.color));
+    }
+    fill_fixed_rows_pattern(ctx, target, inside, &pat)?;
+    trace(ctx, api, canvas, tracer, phase, figures)
 }
 
 /// 太い PS_INSIDEFRAME の矩形の枠の行ごとの区間。

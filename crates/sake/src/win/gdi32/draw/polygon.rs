@@ -32,16 +32,9 @@ fn ring(verts: &[(i64, i64)]) -> Option<Figure> {
 fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, loops: &[Vec<(i64, i64)>]) -> Result<(), End> {
     let target = canvas.target();
     let frame = pen_frame(ctx, api, canvas)?;
-    let brush = selected_brush(ctx, &target.dc)?;
-    if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
-        let rows = raster::rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-        fill_fixed_rows_pattern(ctx, target, &rows, &pat)?;
-    }
-    if let Some(pen) = frame {
-        let rings: Vec<Figure> = loops.iter().filter_map(|verts| ring(verts)).collect();
-        trace(ctx, api, canvas, &pen, Phase::Afresh, &rings)?;
-    }
-    Ok(())
+    let rows = raster::rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+    let rings: Vec<Figure> = loops.iter().filter_map(|verts| ring(verts)).collect();
+    enclose(ctx, api, canvas, frame.as_ref(), Phase::Afresh, &rings, &rows)
 }
 
 /// 装置の座標の loop を、記録の途中ならパスの閉じた図形にし、他では描く。

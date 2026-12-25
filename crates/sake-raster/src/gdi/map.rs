@@ -463,30 +463,9 @@ impl Mapping {
     ///   GDI.XFORM.WORLDINV) @test(points_follow_the_measured_rounding)
     #[must_use]
     pub fn to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
-        self.inverse((single(point.0), single(point.1)))
-    }
-
-    /// 28.4 の装置の点の論理の点 (GetPath)。写像が戻せなければ `None`。
-    ///
-    /// # 契約
-    /// - 後: 画素の点なら [`Mapping::to_logical`] と同じ @test(sixteenths_return_through_the_map) @test(sake::guests widenpath::the_default_host_matches_windows)
-    #[must_use]
-    pub fn fixed_to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
-        self.inverse((single(point.0) / 16.0, single(point.1) / 16.0))
-    }
-
-    /// 画素を単位にした装置の点の論理の点。
-    fn inverse(&self, (px, py): (f32, f32)) -> Option<(i32, i32)> {
+        let (px, py) = (single(point.0), single(point.1));
         if self.worldly() {
-            let [a, b, c, d, x, y] = self.device_matrix()?;
-            let determinant = a * d - b * c;
-            if determinant == 0.0 {
-                return None;
-            }
-            let [e, f, g, h] = [d / determinant, -b / determinant, -c / determinant, a / determinant];
-            let (left, top) = (-(x * e + y * g), -(x * f + y * h));
-            let axis = |value: f32, offset: f32| whole(f64::from(value).round() + f64::from(offset).round());
-            return Some((axis(px * e + py * g, left), axis(px * f + py * h, top)));
+            return self.through_matrix((px, py));
         }
         let extent = self.for_points();
         if extent.0 == 0 || extent.1 == 0 || self.window_ext.0 == 0 || self.window_ext.1 == 0 {
@@ -509,6 +488,28 @@ impl Mapping {
             axis(px, down / determinant, self.window_org.0, self.viewport_org.0),
             axis(py, across / determinant, self.window_org.1, self.viewport_org.1),
         ))
+    }
+
+    /// 28.4 の装置の点の論理の点 (GetPath)。写像が戻せなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 写像の種類によらず、世界の変換と伸幅と原点を合わせた単精度の行列の逆行列で戻す @test(sixteenths_return_through_the_map) @test(sake::guests widenpath::the_default_host_matches_windows)
+    #[must_use]
+    pub fn fixed_to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
+        self.through_matrix((single(point.0) / 16.0, single(point.1) / 16.0))
+    }
+
+    /// 画素を単位にした装置の点を、合わせた単精度の行列の逆行列で論理の点へ戻す。
+    fn through_matrix(&self, (px, py): (f32, f32)) -> Option<(i32, i32)> {
+        let [a, b, c, d, x, y] = self.device_matrix()?;
+        let determinant = a * d - b * c;
+        if determinant == 0.0 {
+            return None;
+        }
+        let [e, f, g, h] = [d / determinant, -b / determinant, -c / determinant, a / determinant];
+        let (left, top) = (-(x * e + y * g), -(x * f + y * h));
+        let axis = |value: f32, offset: f32| whole(f64::from(value).round() + f64::from(offset).round());
+        Some((axis(px * e + py * g, left), axis(px * f + py * h, top)))
     }
 
     /// LPtoDP の後: 32 ビットの GDI は同じ写像の次の点を切り捨てる。

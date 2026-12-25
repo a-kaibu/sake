@@ -38,8 +38,7 @@ fn a_lone_point_is_the_round_pen_pulled_in() {
     let lone = Figure { start: (32, 192), segments: Vec::new(), closed: false };
     let loops = Nib::new(2, Cap::Round, Join::Round).trace(&lone);
     assert_eq!(loops.len(), 1);
-    assert_eq!(loops[0].len(), 6);
-    assert!(loops[0].contains(&(39, 177)));
+    assert_eq!(loops[0], [(40, 176), (25, 177), (17, 192), (24, 208), (24, 208), (39, 207), (47, 192), (40, 176)]);
     for cap in [Cap::Square, Cap::Flat] {
         assert!(Nib::new(2, cap, Join::Round).trace(&lone).is_empty());
     }
