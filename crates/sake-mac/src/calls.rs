@@ -394,6 +394,7 @@ impl<R: Region, S: Store, H: Clock + Console> Service<'_, R, S, H> {
                 Kind::Directory => 4,
                 Kind::File => 8,
                 Kind::Link => 10,
+        Kind::Device(_) => 2,
             };
             let start = data.len();
             data.extend_from_slice(&entry.number.to_le_bytes());

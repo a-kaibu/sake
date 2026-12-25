@@ -107,6 +107,7 @@ impl<S: Store> Disk<S> {
         let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { process: Process(identity.process), identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
         files.settle(HOME, SYSTEM, own, mode)?;
         files.show_processes(SYSTEM)?;
+        files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
         let name = name.to_bytes();
         let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or(&[]);

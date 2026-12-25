@@ -73,6 +73,17 @@ pub enum Direction {
     Write,
     /// 中身のあるファイルかディレクトリか、ゲストの作ったパイプ。
     File,
+    /// 装置 (`/dev` の下)。`zero` なら、無名の対応づけと同じものになる。
+    Device {
+        /// `/dev/zero` か。
+        zero: bool,
+        /// 読めるように開いたか。
+        reads: bool,
+        /// 書けるように開いたか。
+        writes: bool,
+        /// 始めの位置が 0 でないか。
+        shifted: bool,
+    },
 }
 
 /// ゲストへ返る失敗か、実行を止める理由。
@@ -460,7 +471,21 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u32, u32, Option<Direction>) -> Result<u64, Failure>)]
     pub fn map(&mut self, hint: u64, len: u64, bits: u32, flags: u32, file: Option<Direction>) -> Result<u64, Failure> {
-        let anonymous = flags & MAP_ANONYMOUS != 0;
+        let mut anonymous = flags & MAP_ANONYMOUS != 0;
+        if let Some(Direction::Device { zero, reads, writes, shifted }) = file && !anonymous {
+            if !reads || (flags & MAP_TYPE == MAP_SHARED && bits & PROT_WRITE != 0 && !writes) {
+                return Err(Errno::Access.into());
+            }
+            if !zero {
+                return Err(Errno::NoDevice.into());
+            }
+            // (実行できる対応づけは、装置の置かれた所の設定による)
+            // (分け合う対応づけは、指した位置から先が無いと読めないので、位置を指すものは扱わない)
+            if bits & PROT_EXEC != 0 || (shifted && flags & MAP_TYPE == MAP_SHARED) {
+                return Err(Failure::Unsupported(Case::FileMapping));
+            }
+            anonymous = true;
+        }
         if !anonymous && file.is_none() {
             return Err(Errno::BadDescriptor.into());
         }
@@ -629,7 +654,8 @@ const fn refused_pipe(direction: Direction, kind: u32, bits: u32) -> Failure {
             Direction::Write => Failure::Errno(Errno::Access),
             Direction::Read if kind == MAP_SHARED && bits & PROT_WRITE != 0 => Failure::Errno(Errno::Access),
             Direction::Read => Failure::Errno(Errno::NoDevice),
-            Direction::File => Failure::Unsupported(Case::FileMapping),
+            // (装置は、呼ぶ前に分けてある)
+            Direction::File | Direction::Device { .. } => Failure::Unsupported(Case::FileMapping),
         },
         _ => Failure::Errno(Errno::Invalid),
     }
