@@ -7,7 +7,8 @@
 use sake_save::Save;
 use kome::Instant;
 
-use crate::win::{Env, Windows};
+use super::WindowSurfaces;
+use crate::win::Env;
 
 use crate::win::args::Hwnd;
 
@@ -53,27 +54,20 @@ impl Refresh {
     }
 }
 
-/// この周で画面の書き換えを確かめた証。[`Windows::refresh`] だけが作り、[`Windows::next_refresh`] が使い切るので、
-/// 書き換えを確かめずに次の出来事を待つ実行統括はコンパイルできない。
-#[must_use = "書き換えを確かめた証は next_refresh に渡す"]
-pub(crate) struct Refreshed(());
-
-impl Windows {
+impl WindowSurfaces {
     /// kome の今の時刻までに画面の書き換えの時刻が来ていれば、前に見せてから描いた面を全てホストへ見せる。
     ///
     /// # 契約
     /// - 後: 前に呼んでから書き換えの時刻が来ていれば、DC を返していないウィンドウの面も、描いたものは全てホストへの出力に足した。来ていなければ何もしない @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
     /// - 変える: self, env
-    pub(crate) fn refresh(&mut self, env: &mut Env<'_>) -> Refreshed {
-        let surfaces = &mut self.shared.gdi32.windows;
-        if !surfaces.refresh.pass(env.kernel.now().nanos()) {
-            return Refreshed(());
+    pub(in crate::win) fn refreshed(&mut self, env: &mut Env<'_>) {
+        if !self.refresh.pass(env.kernel.now().nanos()) {
+            return;
         }
-        let drawn: Vec<Hwnd> = surfaces.unshown().collect();
+        let drawn: Vec<Hwnd> = self.unshown().collect();
         for hwnd in drawn {
-            surfaces.present(env, hwnd);
+            self.present(env, hwnd);
         }
-        Refreshed(())
     }
 
     /// 見せていない面を次に見せる時刻。
@@ -81,9 +75,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: 前に見せてから描いた面が無ければ `None`
     /// - 後: 次の画面の書き換えの時刻 @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
-    pub(crate) fn next_refresh(&self, Refreshed(()): Refreshed) -> Option<Instant> {
-        let surfaces = &self.shared.gdi32.windows;
-        surfaces.unshown().next().map(|_| Instant::from_nanos(surfaces.refresh.next()))
+    pub(in crate::win) fn next_refresh(&self) -> Option<Instant> {
+        self.unshown().next().map(|_| Instant::from_nanos(self.refresh.next()))
     }
 }
 

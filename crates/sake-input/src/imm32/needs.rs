@@ -1,6 +1,7 @@
 //! imm32 が他の DLL とプロセス全体に頼むこと。imm32 の処理の関数が自分の状態 ([`super::Imm32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::user32::User;
 use kome::ThreadId;
 
 use sake::end::End;
@@ -20,7 +21,7 @@ use super::Imm32;
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn window_thread(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<ThreadId> {
-    ctx.view().shared.user32.window(hwnd.0).map(|window| window.thread)
+    ctx.under().user.window(hwnd.0).map(|window| window.thread)
 }
 
 /// 呼んだスレッドのフォーカスのあるウィンドウ (user32 の待ち行列)。
@@ -30,7 +31,7 @@ pub(super) fn window_thread(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<Thre
 /// - 後: フォーカスのあるウィンドウ @test(sake::guests imewnd_matches_japanese_windows)
 /// - 失敗: 何も変えない
 pub(super) fn focus(ctx: &Ctx<'_, '_, Imm32>) -> Option<Hwnd> {
-    ctx.view().shared.user32.queues.get(&ctx.thread()).and_then(|queue| queue.focus.hwnd())
+    ctx.under().user.queues.get(&ctx.thread()).and_then(|queue| queue.focus.hwnd())
 }
 
 /// ウィンドウ `hwnd` に付け替えた入力文脈 (user32 のウィンドウの覚え)。0 は外したもの。
@@ -42,7 +43,7 @@ pub(super) fn focus(ctx: &Ctx<'_, '_, Imm32>) -> Option<Hwnd> {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn association(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<u32> {
-    ctx.view().shared.user32.ime_contexts.get(&hwnd).copied()
+    ctx.under().user.ime_contexts.get(&hwnd).copied()
 }
 
 /// ウィンドウ `hwnd` の入力文脈を `context` に付け替える。`None` ならスレッドの既定へ戻す。
@@ -54,8 +55,8 @@ pub(super) fn association(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<u32> {
 /// 篩型で絞らない: ハンドルはどの値でも (表を書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd, Option<u32>))]
 pub(super) fn associate(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd, context: Option<u32>) {
-    let (win, _) = ctx.whole();
-    let contexts = &mut win.shared.user32.ime_contexts;
+    let desk = ctx.under_mut();
+    let contexts = &mut desk.user.ime_contexts;
     match context {
         Some(context) => contexts.insert(hwnd, context),
         None => contexts.remove(&hwnd),
@@ -73,9 +74,7 @@ pub(super) fn associate(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd, context: Optio
 /// 篩型で絞らない: 番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
 pub(super) fn notify(ctx: &mut Ctx<'_, '_, Imm32>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    user32::ime::notify(&mut Ctx::new(win, env, at), target, notices)
+    user32::ime::notify(&mut ctx.on::<User>(), target, notices)
 }
 
 /// 呼んだスレッドの既定の IME のウィンドウ (user32 の [`user32::imewnd::default_window`])。
@@ -87,8 +86,8 @@ pub(super) fn notify(ctx: &mut Ctx<'_, '_, Imm32>, target: Hwnd, notices: [Optio
 /// - 失敗: 変えうる ctx — 番号が尽きたときは何も書かない
 pub(super) fn default_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<Option<Hwnd>, End> {
     let thread = ctx.thread();
-    let (win, _) = ctx.whole();
-    user32::imewnd::default_window(&mut win.shared.user32, thread)
+    let desk = ctx.under_mut();
+    user32::imewnd::default_window(&mut desk.user, thread)
 }
 
 /// 無いウィンドウ `hwnd` の答え (user32 の [`user32::imewnd::missing`]): 0 と ERROR_INVALID_WINDOW_HANDLE。
@@ -102,7 +101,5 @@ pub(super) fn default_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<Option<Hwnd
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd) -> Result<Reply, End>)]
 pub(super) fn missing_window(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    user32::imewnd::missing(&mut Ctx::new(win, env, at), hwnd.0, 0)
+    user32::imewnd::missing(&mut ctx.on::<User>(), hwnd.0, 0)
 }

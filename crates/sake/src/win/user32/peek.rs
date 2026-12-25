@@ -2,8 +2,8 @@
 //!
 //! sake の kernelbase.dll の PeekMessageA (guest/crt/kernelbase.c) は、スレッド環境の [`TEB_PEEK_EMPTY`] の語が 0 で
 //! なければ、呼び出しの hwnd が [`TEB_PEEK_WINDOW`] の語と同じとき境界を出ずに 0 を返す。互換層は、番号の範囲の
-//! 無い PeekMessageA が空だったときに、その hwnd と共に印を立て ([`arm`])、互換層へ入る全ての口 ([`crate::win::Windows::quiet_ended`]) と、そのスレッドのタイマーの
-//! 最も早い期限が来たとき ([`crate::win::Windows::clock_reached`]) に消す。取り出せるメッセージ (送られた段・投函・
+//! 無い PeekMessageA が空だったときに、その hwnd と共に印を立て ([`arm`])、互換層へ入る全ての口 ([`quiet_ended`]) と、そのスレッドのタイマーの
+//! 最も早い期限が来たとき ([`clock_reached`]) に消す。取り出せるメッセージ (送られた段・投函・
 //! 入力・描き直し・タイマー) は、互換層へ入る口を通るか、タイマーの期限が来るまで増えず、ウィンドウも互換層へ
 //! 入らずには壊れないので、印のある間の同じ hwnd (どの番号の範囲でも) の答え 0 は互換層の答えと同じ。
 
@@ -85,74 +85,72 @@ pub(super) fn arm(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, filter: Filter,
     Ok(())
 }
 
-impl Windows {
-    /// 互換層へ入る口の初めに、立っている全ての印を消す (互換層の処理がメッセージを増やしうる)。
-    ///
-    /// # 契約
-    /// - 拒む: 印を消すスレッド環境へ書けなければ `End`
-    /// - 後: 印を立てた全てのスレッドの印を 0 にし、覚えたスレッドを空にする (立っていなければ何もしない) @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる self, env — 書く途中で止まる
-    pub(crate) fn quiet_ended(&mut self, env: &mut Env<'_>) -> Result<(), End> {
-        if self.shared.user32.quiet.0.is_empty() {
-            return Ok(());
-        }
-        let threads = std::mem::take(&mut self.shared.user32.quiet.0);
-        for thread in threads.into_keys() {
-            self.skimmed(env, thread)?;
-            self.clear_quiet(env, thread)?;
-        }
-        Ok(())
+/// 互換層へ入る口の初めに、立っている全ての印を消す (互換層の処理がメッセージを増やしうる)。
+///
+/// # 契約
+/// - 拒む: 印を消すスレッド環境へ書けなければ `End`
+/// - 後: 印を立てた全てのスレッドの印を 0 にし、覚えたスレッドを空にする (立っていなければ何もしない) @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
+/// - 変える: user, env
+/// - 失敗: 変えうる user, env — 書く途中で止まる
+pub(super) fn quiet_ended(user: &mut User, win: &Windows, env: &mut Env<'_>) -> Result<(), End> {
+    if user.quiet.0.is_empty() {
+        return Ok(());
     }
+    let threads = std::mem::take(&mut user.quiet.0);
+    for thread in threads.into_keys() {
+        skimmed(user, env, thread)?;
+        clear_quiet(win, env, thread)?;
+    }
+    Ok(())
+}
 
-    /// kome の今の時刻までにタイマーの期限が来たスレッドの印を消す (WM_TIMER を取り出せるようになった)。
-    ///
-    /// # 契約
-    /// - 拒む: 印を消すスレッド環境へ書けなければ `End`
-    /// - 後: 覚えた期限が kome の今の時刻以前のスレッドの印を 0 にして忘れる。他は変えない @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives) @test(sake::peekquiet translated_peek_loops_see_the_timer)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる self, env — 書く途中で止まる
-    pub(crate) fn clock_reached(&mut self, env: &mut Env<'_>) -> Result<(), End> {
-        let now = env.kernel.now();
-        let mut due = Vec::new();
-        for (&thread, &when) in &self.shared.user32.quiet.0 {
-            if when.is_some_and(|when| when <= now) {
-                due.push(thread);
-            }
+/// kome の今の時刻までにタイマーの期限が来たスレッドの印を消す (WM_TIMER を取り出せるようになった)。
+///
+/// # 契約
+/// - 拒む: 印を消すスレッド環境へ書けなければ `End`
+/// - 後: 覚えた期限が kome の今の時刻以前のスレッドの印を 0 にして忘れる。他は変えない @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives) @test(sake::peekquiet translated_peek_loops_see_the_timer)
+/// - 変える: user, env
+/// - 失敗: 変えうる user, env — 書く途中で止まる
+pub(super) fn clock_reached(user: &mut User, win: &Windows, env: &mut Env<'_>) -> Result<(), End> {
+    let now = env.kernel.now();
+    let mut due = Vec::new();
+    for (&thread, &when) in &user.quiet.0 {
+        if when.is_some_and(|when| when <= now) {
+            due.push(thread);
         }
-        for thread in due {
-            self.shared.user32.quiet.0.remove(&thread);
-            self.skimmed(env, thread)?;
-            self.clear_quiet(env, thread)?;
-        }
-        Ok(())
     }
+    for thread in due {
+        user.quiet.0.remove(&thread);
+        skimmed(user, env, thread)?;
+        clear_quiet(win, env, thread)?;
+    }
+    Ok(())
+}
 
-    /// 印の立っていたスレッド `thread` の PeekMessageA が、今まで境界を出ずに列を読んでいたかもしれないと覚える。
-    ///
-    /// # 契約
-    /// - 拒む: `thread` の列が無ければ `End` (印は列と共に消える)
-    /// - 後: 列を最後に読んだ時は、今までのどこか ([`super::hung::Read::skimmed_until`]) @test(sake::guests hungwin::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    fn skimmed(&mut self, env: &Env<'_>, thread: ThreadId) -> Result<(), End> {
-        super::msg::queue(&mut self.shared.user32, thread)?.read.skimmed_until(env.kernel.now());
-        Ok(())
-    }
+/// 印の立っていたスレッド `thread` の PeekMessageA が、今まで境界を出ずに列を読んでいたかもしれないと覚える。
+///
+/// # 契約
+/// - 拒む: `thread` の列が無ければ `End` (印は列と共に消える)
+/// - 後: 列を最後に読んだ時は、今までのどこか ([`super::hung::Read::skimmed_until`]) @test(sake::guests hungwin::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+fn skimmed(user: &mut User, env: &Env<'_>, thread: ThreadId) -> Result<(), End> {
+    super::msg::queue(user, thread)?.read.skimmed_until(env.kernel.now());
+    Ok(())
+}
 
-    /// スレッド `thread` のスレッド環境の印を 0 にする (スレッドが無くなっていれば何もしない)。
-    ///
-    /// # 契約
-    /// - 拒む: スレッド環境へ書けなければ `End`
-    /// - 後: スレッドがあれば (動いているプロセスのものでも、休んでいるプロセスのものでも) その印を 0 にする
-    ///   (別のプロセスが投函したときも消す、guest/childproc.golden の proc.0x00000001) @test(sake::guests childproc::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    fn clear_quiet(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-        let Ok(process) = env.kernel.process_of(thread) else { return Ok(()) };
-        let Some(entry) = self.core_of(process).and_then(|core| core.threads.get(&thread)) else { return Ok(()) };
-        abi::write_u32(process, env, entry.teb.wrapping_add(TEB_PEEK_EMPTY), 0).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
-    }
+/// スレッド `thread` のスレッド環境の印を 0 にする (スレッドが無くなっていれば何もしない)。
+///
+/// # 契約
+/// - 拒む: スレッド環境へ書けなければ `End`
+/// - 後: スレッドがあれば (動いているプロセスのものでも、休んでいるプロセスのものでも) その印を 0 にする
+///   (別のプロセスが投函したときも消す、guest/childproc.golden の proc.0x00000001) @test(sake::guests childproc::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn clear_quiet(win: &Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
+    let Ok(process) = env.kernel.process_of(thread) else { return Ok(()) };
+    let Some(entry) = win.core_of(process).and_then(|core| core.threads.get(&thread)) else { return Ok(()) };
+    abi::write_u32(process, env, entry.teb.wrapping_add(TEB_PEEK_EMPTY), 0).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
 }
 
 #[cfg(test)]

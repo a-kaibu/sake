@@ -78,7 +78,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             Ok(IoSettled::Held(outcome)) => {
                 win.enter_io(io)?;
                 if win.waiting_on(io) {
-                    let (mut env, mut loans) = self.lent_env();
+                    let (mut env, mut loans) = self.entered(win)?;
                     win.io_settled(&mut loans, &mut env, io, outcome, data)?;
                     let open = self.enter(Frame::Kome(KomeOp::PublishIo));
                     let published = self.kernel.publish_io(io);

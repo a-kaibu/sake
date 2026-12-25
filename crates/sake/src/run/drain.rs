@@ -34,19 +34,19 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 Effect::Interrupt { .. } | Effect::ObjectReclaimed { .. } => {}
                 Effect::WaitDone { thread, outcome } => {
                     win.enter_thread(&self.kernel, thread)?;
-                    let (mut env, mut loans) = self.lent_env();
+                    let (mut env, mut loans) = self.entered(win)?;
                     win.wait_done(&mut loans, &mut env, thread, outcome)?;
                 }
                 Effect::ThreadExited { thread, code, process } => {
                     win.switch_to(process)?;
-                    let (mut env, mut loans) = self.lent_env();
+                    let (mut env, mut loans) = self.entered(win)?;
                     win.thread_exited(&mut loans, &mut env, thread, code)?;
                 }
                 Effect::ProcessExited { code, process } => {
                     // kome が対応を外した (通知は無い) ので、そのプロセスの速い経路の表を捨てる。
                     self.backings.exited(process);
                     win.switch_to(process)?;
-                    let (mut env, mut loans) = self.lent_env();
+                    let (mut env, mut loans) = self.entered(win)?;
                     win.process_exited(&mut loans, &mut env, code)?;
                 }
                 // 最初のプロセスが回収されたら実行が終わる。子のプロセスは状態を捨てる。

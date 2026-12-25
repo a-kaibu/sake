@@ -2,10 +2,9 @@
 
 use sake_save::{Save, read_with, write};
 
-use super::gdi32::Gdi;
 use super::leaf::Shelf;
 use super::ole32::Ole32;
-use super::user32::User;
+use super::user32::desk::Desk;
 
 /// 書いて読んだ状態は、書き直すと同じバイト列になる。
 fn returns<T: Save + Default>() {
@@ -17,7 +16,6 @@ fn returns<T: Save + Default>() {
 /// プロセスを始めたときの状態は、そのまま戻る。
 #[test]
 fn the_first_states_return() {
-    returns::<User>();
-    returns::<Gdi>();
     returns::<Ole32>();
+    returns::<Desk>();
 }

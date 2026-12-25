@@ -34,8 +34,8 @@ use crate::host::HostPath;
 use crate::run::CodePage;
 use crate::svc::files::FileKey;
 use crate::win::abi::{self, Guest};
-use crate::win::leaf::Shelf;
-use crate::win::api::{Api, Dll, api, unsupported};
+use crate::win::leaf::called;
+use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -549,7 +549,7 @@ fn respond(ctx: &mut Ctx<'_, '_, Kernel32>, query: &Query, data: Option<&[u8]>) 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Ask, Va) -> Result<Reply, End>)]
 fn start(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, ask: Ask, out: Va) -> Result<Reply, End> {
     let path = file_path(ctx, api, name)?;
-    let query = Query { api: Shelf::BASE.own(Dll::Kernel32, api)?, ask, out, code_page: ctx.core().code_page };
+    let query = Query { api: called(&crate::win::kernel32::TABLES, api)?, ask, out, code_page: ctx.core().code_page };
     let data: &[u8] = match read_whole(ctx, &path, Writers::Allowed)? {
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().profile_reads.insert(io, query);

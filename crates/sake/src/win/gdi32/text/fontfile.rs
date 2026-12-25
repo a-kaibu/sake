@@ -23,12 +23,12 @@ use kome::{IoId, IoOutcome};
 use crate::end::End;
 use crate::host::FoldedPath;
 use crate::svc::files::FileKey;
-use crate::win::leaf::Shelf;
+use crate::win::leaf::called;
 use crate::win::api::{Api, Dll, TRUE, api, unsupported};
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::gdi32::Gdi;
+use crate::win::gdi32::{Gdi, TABLES};
 use crate::win::gdi32::needs::font_path;
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
 use crate::win::kernel32::folders::Chars;
@@ -91,7 +91,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
     match read_whole(ctx, &path, Writers::Allowed)? {
         Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Started::Reading(io, file)) if flags == FR_PRIVATE => {
-            ctx.dll_mut().font_reads.insert(io, FontRead { api: Shelf::BASE.own(Dll::Gdi32, api)?, path: path.folded() });
+            ctx.dll_mut().font_reads.insert(io, FontRead { api: called(&TABLES, api)?, path: path.folded() });
             Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(Dll::Gdi32), answer: None }))
         }
         Ok(Started::Reading(..)) => Err(unsupported(api, Gdi32Case::PublicFileFont)),

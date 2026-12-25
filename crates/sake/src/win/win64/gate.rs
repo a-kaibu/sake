@@ -152,7 +152,6 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (64 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, Exit, Option<kome::MemFault>) -> Result<(), End>)]
     pub(crate) fn stopped64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, exit: Exit, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
-        self.quiet_ended(env)?;
         let cpu = self.task_wide(thread)?.cpu;
         let eip = near(cpu.rip, cpu.rip)?;
         match exit {

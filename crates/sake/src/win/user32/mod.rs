@@ -22,7 +22,7 @@ macro_rules! row {
             name: $name,
             args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|loans, win, env, call| {
-                win.shared.user32.local.metrics.saw($first);
+                $crate::win::user32::saw(loans, win, $first)?;
                 $crate::win::ctx::dispatch($handler, loans, (win, env), call)
             }),
             deeds: $crate::win::companions::deeds!($($deed)?),
@@ -37,6 +37,7 @@ pub mod api;
 mod class;
 mod classlong;
 mod defproc;
+pub mod desk;
 mod needs;
 pub mod frame;
 pub mod input;
@@ -153,6 +154,7 @@ use kome::{Instant, ThreadId};
 
 use crate::text::Wide;
 use crate::win::args::Hwnd;
+use self::desk::Desk;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -331,8 +333,7 @@ impl Window {
 }
 
 
-/// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときにまとめて入れ替える
-/// ([`crate::win::Windows::exchange`])。
+/// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときに [`Desk`] がまとめて入れ替える。
 #[derive(Debug, Default, Save)]
 #[save(retired(10))]
 pub struct Local {
@@ -383,7 +384,7 @@ pub struct Local {
 #[derive(Debug, Save)]
 #[save(retired(6, 19, 35))]
 pub struct User {
-    /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
+    /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は [`Desk`] がしまう)。
     #[save(1)]
     pub local: Local,
     /// RegisterWindowMessageA・RegisterClipboardFormatA の名前 ([`class_key`] の形) から番号と名前へ。
@@ -682,20 +683,32 @@ impl User {
     }
 }
 
+/// 動いているプロセスが、一度だけの準備を `first` の分だけ進める関数を呼んだ。
+///
+/// # 契約
+/// - 拒む: user32 が実行に入っていなければ `End`
+/// - 後: 観測を `first` で進めた @test(sake::guests metrics::the_default_host_matches_windows)
+/// - 変える: loans
+/// - 失敗: 何も変えない
+fn saw(loans: &mut crate::win::leaf::Loans<'_>, win: &crate::win::Windows, first: frame::FirstUse) -> Result<(), crate::end::End> {
+    let desk = <Desk as crate::win::gui::Beneath>::lend(loans.gui(), win.process()).ok_or(crate::win::state("user32 の状態"))?;
+    desk.user.local.metrics.saw(first);
+    Ok(())
+}
+
 /// スレッド `thread` が終わった。ウィンドウとメッセージの列を捨て、答えを待つ送り手に答える。`alive` はプロセスが生きているか。
 ///
 /// # 契約
 /// - 拒む: プロセスが生きていて、スレッドがクリップボードを開いているか持っていれば `End`。kome の失敗なら `End`
 /// - 後: [`User::thread_exited`] の表からの除き方、[`sent::thread_exited`] の答え方で、ウィンドウの属性の番号と列の合図を返す @test(sake::guests threadexit::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 表から除いた後で止まる
-pub(in crate::win) fn thread_exited(win: &mut crate::win::Windows, env: &mut crate::win::Env<'_>, thread: ThreadId, alive: bool) -> Result<(), crate::end::End> {
-    let shared = &mut win.shared;
-    if clipboard::thread_quits(&mut shared.user32, thread) && alive {
+/// - 変える: desk, win, env
+/// - 失敗: 変えうる desk, win, env — 表から除いた後で止まる
+fn thread_exited(desk: &mut Desk, win: &mut crate::win::Windows, env: &mut crate::win::Env<'_>, thread: ThreadId, alive: bool) -> Result<(), crate::end::End> {
+    if clipboard::thread_quits(&mut desk.user, thread) && alive {
         return Err(crate::win::api::unsupported("CloseClipboard", crate::win::cases::ClipboardCase::ThreadEnded));
     }
-    let (queue, props) = shared.user32.thread_exited(&mut shared.gdi32.windows, thread);
-    sent::thread_exited(&mut shared.user32, env, thread, queue.as_ref(), alive)?;
+    let (queue, props) = desk.user.thread_exited(&mut desk.gdi.windows, thread);
+    sent::thread_exited(&mut desk.user, env, thread, queue.as_ref(), alive)?;
     atoms::release_props(&mut win.own.kernel32.atoms, &props);
     if let Some(queue) = queue.filter(|_| alive) {
         env.kernel.release_object(win.core.process, queue.wake)?;

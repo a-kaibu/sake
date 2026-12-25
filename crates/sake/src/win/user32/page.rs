@@ -18,7 +18,7 @@ use crate::win::api::{FALSE, TRUE};
 use crate::win::ctx::Ctx;
 use crate::win::env::Env;
 use crate::win::user32::{Hwnd, Rect, User};
-use crate::win::{Reply, Windows, state};
+use crate::win::{Reply, state};
 
 /// 開いている部品 (そのウィンドウから、覚えたことへ)。
 #[derive(Debug, Save)]
@@ -153,40 +153,37 @@ pub(in crate::win) fn page_close(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) 
     Ok(Reply::Return(TRUE))
 }
 
-impl Windows {
-    /// 開いている部品のうち、場所か見えるかが変わったものを知らせる。
-    ///
-    /// # 契約
-    /// - 後: 変わった部品の新しい場所を、ウィンドウの番号の順に知らせて覚える。変わっていなければ何も知らせない @test(sake::webpage the_page_follows_its_window)
-    /// - 変える: env, self
-    /// - 失敗: 何も変えない
-    pub(in crate::win) fn pages_settled(&mut self, env: &mut Env<'_>) {
-        if self.shared.user32.pages.0.is_empty() {
-            return;
-        }
-        let moved: Vec<(Hwnd, PagePlace)> = self.shared.user32.pages.0.iter().filter_map(|(hwnd, opened)| placed(&self.shared.user32, *hwnd).filter(|now| *now != opened.told).map(|now| (*hwnd, now))).collect();
-        for (hwnd, place) in moved {
-            if let Some((_, opened)) = self.shared.user32.pages.0.iter_mut().find(|entry| entry.0 == hwnd) {
-                opened.told = place;
-            }
-            env.outputs.push(Output::Page(Page::Place { view: PageView(hwnd.0), place }));
-        }
+/// 開いている部品のうち、場所か見えるかが変わったものを知らせる。
+///
+/// # 契約
+/// - 後: 変わった部品の新しい場所を、ウィンドウの番号の順に知らせて覚える。変わっていなければ何も知らせない @test(sake::webpage the_page_follows_its_window)
+/// - 変える: env, user
+/// - 失敗: 何も変えない
+pub(super) fn settled(user: &mut User, env: &mut Env<'_>) {
+    if user.pages.0.is_empty() {
+        return;
     }
+    let moved: Vec<(Hwnd, PagePlace)> = user.pages.0.iter().filter_map(|(hwnd, opened)| placed(user, *hwnd).filter(|now| *now != opened.told).map(|now| (*hwnd, now))).collect();
+    for (hwnd, place) in moved {
+        if let Some((_, opened)) = user.pages.0.iter_mut().find(|entry| entry.0 == hwnd) {
+            opened.told = place;
+        }
+        env.outputs.push(Output::Page(Page::Place { view: PageView(hwnd.0), place }));
+    }
+}
 
-    /// 今のプロセスの終わりに、そのプロセスが開いたままの部品を閉じる。
-    ///
-    /// # 契約
-    /// - 後: 今のプロセスの開いている部品を全て、ウィンドウの番号の順に閉じたと知らせて忘れる @test(sake::webpage the_page_follows_its_window)
-    /// - 変える: env, self
-    /// - 失敗: 何も変えない
-    pub(in crate::win) fn pages_closed(&mut self, env: &mut Env<'_>) {
-        let process = self.core.process;
-        self.shared.user32.pages.0.retain(|(hwnd, opened)| {
-            let kept = opened.process != process;
-            if !kept {
-                env.outputs.push(Output::Page(Page::Close { view: PageView(hwnd.0) }));
-            }
-            kept
-        });
-    }
+/// プロセス `process` の終わりに、そのプロセスが開いたままの部品を閉じる。
+///
+/// # 契約
+/// - 後: プロセス `process` の開いている部品を全て、ウィンドウの番号の順に閉じたと知らせて忘れる @test(sake::webpage the_page_follows_its_window)
+/// - 変える: env, user
+/// - 失敗: 何も変えない
+pub(super) fn closed(user: &mut User, process: ProcessId, env: &mut Env<'_>) {
+    user.pages.0.retain(|(hwnd, opened)| {
+        let kept = opened.process != process;
+        if !kept {
+            env.outputs.push(Output::Page(Page::Close { view: PageView(hwnd.0) }));
+        }
+        kept
+    });
 }

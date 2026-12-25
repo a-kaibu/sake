@@ -3,6 +3,7 @@
 //! Direct3D 11 の装置と資源は DXGI のインターフェイス (IDXGIDevice・IDXGIResource・IDXGISurface) も持ち、画面へ出す鎖は
 //! Direct3D 11 の資源を持つ。どちらの DLL のオブジェクトも一つの表 ([`object`]) に置き、`win/d3d11/` の処理の関数もこの状態を使う。
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 
 mod adapter;
@@ -52,7 +53,7 @@ pub(crate) const SDK_COMPONENT_MISSING: u32 = 0x887A_002D;
 /// DXGI_ERROR_MORE_DATA。
 const MORE_DATA: u32 = 0x887A_0003;
 
-sake::win::leaf::leaf!(Dxgi, Dxgi, settles private::settle, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(Dxgi, Dxgi, over Desk, settles private::settle, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/dxgi/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 1] = [

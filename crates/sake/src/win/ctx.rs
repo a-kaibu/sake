@@ -19,6 +19,7 @@ use kome::ThreadId;
 use super::api::{At, Call, Dll, MAX_ARGS};
 use super::companions::Deed;
 use super::error::WinError;
+use super::gui::Beneath;
 use super::leaf::{Loans, Requests};
 use super::ole32::com::Interface;
 use super::gates::GateTarget;
@@ -40,8 +41,11 @@ pub trait DllState: Sized {
     /// 処理の関数が、自分の状態のほかに借りる葉の DLL の状態 ([`Ctx::beside`])。借りない DLL では [`Within`]。
     type Side: 'static;
 
+    /// 処理の関数が、自分の状態のほかに借りる、下の画面の DLL の状態 ([`Ctx::on`]・[`Ctx::under`])。借りない DLL では [`Within`]。
+    type Under: Beneath;
+
     /// `loans` から、プロセス `process` の分を借りる。渡されていない葉の DLL なら `None`。
-    fn lend<'l>(loans: &'l mut Loans<'_>, process: kome::ProcessId) -> Option<(&'l mut Self::Lent, &'l mut Self::Side)>;
+    fn lend<'l>(loans: &'l mut Loans<'_>, process: kome::ProcessId) -> Option<Borrowed<'l, Self>>;
 
     /// この DLL の状態と核を同時に借りる。
     fn split<'a>(win: &'a mut Windows, lent: &'a mut Self::Lent) -> (&'a mut Self, &'a mut Core);
@@ -51,6 +55,15 @@ pub trait DllState: Sized {
 
     /// 処理の関数が戻った後の後始末 (無ければ答えをそのまま返す)。
     const SETTLE: Option<Settle<Self>> = None;
+}
+
+/// 処理の関数が借りる三つ: 自分の状態、隣の葉の DLL の状態、下の画面の DLL の状態。
+pub type Borrowed<'l, D> = (&'l mut <D as DllState>::Lent, &'l mut <D as DllState>::Side, &'l mut <D as DllState>::Under);
+
+/// 画面の DLL `D` の処理を頼める状態。上の DLL は、下にあるものがこれを満たすときだけ、その DLL の文脈を作れる ([`Ctx::on`])。
+pub trait Holds<D: DllState>: Beneath {
+    /// `D` の処理の関数が借りる、自分の状態と、その下のもの。
+    fn part(&mut self) -> (&mut D::Lent, &mut D::Under);
 }
 
 /// 状態が `Windows` の中にある DLL が借りるもの (何も無い)。
@@ -64,6 +77,8 @@ pub struct Ctx<'w, 'e, D: DllState> {
     lent: &'w mut D::Lent,
     /// 隣の葉の DLL の状態。
     side: &'w mut D::Side,
+    /// 下の画面の DLL の状態。
+    under: &'w mut D::Under,
     /// ゲストのメモリと kome の入口。
     env: &'w mut Env<'e>,
     /// 呼び出したスレッドと位置。
@@ -72,25 +87,51 @@ pub struct Ctx<'w, 'e, D: DllState> {
     dll: PhantomData<fn() -> D>,
 }
 
-impl<'w, 'e, D: DllState<Lent = Within, Side = Within>> Ctx<'w, 'e, D> {
+impl<'w, 'e, D: DllState<Lent = Within, Side = Within, Under = Within>> Ctx<'w, 'e, D> {
     /// プロセスと呼び出しから、本体の DLL の文脈を作る。
     pub fn new(win: &'w mut Windows, env: &'w mut Env<'e>, at: At) -> Self {
-        Ctx { win, lent: &mut [], side: &mut [], env, at, dll: PhantomData }
+        Ctx { win, lent: &mut [], side: &mut [], under: &mut [], env, at, dll: PhantomData }
     }
 }
 
 impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// プロセスと、借りた状態と、呼び出しから文脈を作る。
-    pub(in crate::win) fn lent(win: &'w mut Windows, (lent, side): (&'w mut D::Lent, &'w mut D::Side), env: &'w mut Env<'e>, at: At) -> Self {
-        Ctx { win, lent, side, env, at, dll: PhantomData }
+    pub(in crate::win) fn lent(win: &'w mut Windows, (lent, side, under): Borrowed<'w, D>, env: &'w mut Env<'e>, at: At) -> Self {
+        Ctx { win, lent, side, under, env, at, dll: PhantomData }
     }
 
     /// 隣の葉の DLL の文脈。隣は、DLL の定め ([`super::leaf::leaf`]) の `beside` に書いた一つだけ。
     pub fn beside(&mut self) -> Ctx<'_, 'e, D::Side>
     where
-        D::Side: DllState<Lent = D::Side, Side = Within>,
+        D::Side: DllState<Lent = D::Side, Side = Within, Under = D::Under>,
     {
-        Ctx { win: self.win, lent: self.side, side: &mut [], env: self.env, at: self.at, dll: PhantomData }
+        Ctx { win: self.win, lent: self.side, side: &mut [], under: self.under, env: self.env, at: self.at, dll: PhantomData }
+    }
+
+    /// 下の画面の DLL `T` の文脈。
+    pub fn on<T: DllState<Side = Within>>(&mut self) -> Ctx<'_, 'e, T>
+    where
+        D::Under: Holds<T>,
+    {
+        let (lent, under) = self.under.part();
+        Ctx { win: self.win, lent, side: &mut [], under, env: self.env, at: self.at, dll: PhantomData }
+    }
+
+    /// 下の画面の DLL の状態を読む。
+    #[must_use]
+    pub const fn under(&self) -> &D::Under {
+        self.under
+    }
+
+    /// 下の画面の DLL の状態を変えるために借りる。
+    pub const fn under_mut(&mut self) -> &mut D::Under {
+        self.under
+    }
+
+    /// 自分の DLL の状態、下の画面の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
+    pub fn layers(&mut self) -> (&mut D, &mut D::Under, &mut Core, &mut Env<'e>) {
+        let (dll, core) = D::split(self.win, self.lent);
+        (dll, self.under, core, self.env)
     }
 
     /// 呼び出したスレッドと位置。
@@ -502,7 +543,7 @@ where
 /// 葉の DLL にも頼む処理の関数 (`fn(&mut Ctx<D>, Requests, A)`、`D` は本体の DLL) の印。
 pub struct Requesting<D, A>(PhantomData<fn() -> (D, A)>);
 
-impl<F, D: DllState<Lent = Within, Side = Within>, A: Args> Handle<Requesting<D, A>> for F
+impl<F, D: DllState<Lent = Within, Side = Within, Under = Within>, A: Args> Handle<Requesting<D, A>> for F
 where
     F: Copy + for<'w, 'e, 'a, 'l> Fn(&mut Ctx<'w, 'e, D>, Requests<'a, 'l>, A) -> Result<Reply, End>,
 {

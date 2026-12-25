@@ -22,6 +22,7 @@ mod startup;
 mod status;
 mod text;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -64,14 +65,14 @@ const READS: Reads = Reads {
     settled: |loans, process, at, read| font::add::settled(&mut enter(loans, process, at)?, read),
     resumed: None,
     forget: |loans, win, io| {
-        if let Some((gdiplus, _)) = <Gdiplus as sake::win::ctx::DllState>::lend(loans, win.process()) {
+        if let Some((gdiplus, _, _)) = <Gdiplus as sake::win::ctx::DllState>::lend(loans, win.process()) {
             gdiplus.font_reads.remove(&io);
         }
         Ok(())
     },
 };
 
-sake::win::leaf::leaf!(Gdiplus, Gdiplus, reads READS);
+sake::win::leaf::leaf!(Gdiplus, Gdiplus, over Desk, reads READS);
 
 /// この DLL の関数の表。win/gdiplus/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 23] = [

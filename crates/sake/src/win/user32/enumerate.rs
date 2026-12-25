@@ -42,8 +42,8 @@ use super::{Encoding, Hwnd, Life, Window, class_key};
 use crate::run::CodePage;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::leaf::Shelf;
-use crate::win::api::{Api, Dll, FALSE, TRUE, unsupported};
+use crate::win::leaf::called;
+use crate::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::win::user32::then::UserThen;
 use crate::win::callback::{Arg, Callback};
 use crate::win::kernel32::codepage::{cp932::Invalid, widen};
@@ -200,7 +200,7 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, 
         order.reverse();
         rest = order;
     }
-    let beyond = if visible && shared { Some(Shelf::BASE.own(Dll::User32, api)?) } else { None };
+    let beyond = if visible && shared { Some(called(&super::TABLES, api)?) } else { None };
     begin(ctx, asked, (rest, beyond), TRUE)
 }
 

@@ -9,7 +9,7 @@ use crate::win::kernel32::file::{Started, Unstarted, Writers};
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::{Gdi, Hgdi};
 use crate::win::gdi32::colorref::ColorRef;
 use crate::win::gdi32::regions::{Mode, combine_scanline};
 use crate::win::gdi32::surface::{Area, Region};
@@ -30,16 +30,16 @@ use super::{Hwnd, User};
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測ったと覚えた後で止まる
 pub(super) fn text_measured(ctx: &mut Ctx<'_, '_, User>) -> Result<(), End> {
-    if ctx.whole().0.shared.gdi32.measured(false) {
+    if ctx.under_mut().measured(false) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(())
 }
 
 /// ウィンドウの表と、gdi32 の面の表と、メモリの入口を同時に借りる。
-pub(super) const fn surfaces<'c, 'e>(ctx: &'c mut Ctx<'_, 'e, User>) -> (&'c mut User, &'c mut WindowSurfaces, &'c mut Env<'e>) {
-    let (win, env) = ctx.whole();
-    (&mut win.shared.user32, &mut win.shared.gdi32.windows, env)
+pub(super) fn surfaces<'c, 'e>(ctx: &'c mut Ctx<'_, 'e, User>) -> (&'c mut User, &'c mut WindowSurfaces, &'c mut Env<'e>) {
+    let (user, gdi, _, env) = ctx.layers();
+    (user, &mut gdi.windows, env)
 }
 
 /// ウィンドウ `hwnd` の描いた面をホストへ見せる ([`WindowSurfaces::present`])。
@@ -94,8 +94,7 @@ pub(super) fn uncovered(user: &User, hwnd: Hwnd, region: Region) -> Region {
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Hgdi, End> {
     let system = drawable(ctx.dll(), hwnd, system);
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
+    ctx.under_mut().window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// 子 `hwnd` の非クライアントへ描く、親のウィンドウの DC。`whole` は親のクライアントの座標のウィンドウの長方形。
@@ -126,8 +125,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
         None => placed(outer.client()),
     };
     let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
+    ctx.under_mut().window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// 領域 `region` のオブジェクトを gdi32 に作る (WM_NCPAINT の wParam の更新の領域)。
@@ -138,8 +136,7 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りた後で止まる
 pub(super) fn region_object(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result<Hgdi, End> {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.insert(crate::win::gdi32::Object::Region(region.into())).ok_or(End::Limit(kome::Resource::Objects))
+    ctx.under_mut().insert(crate::win::gdi32::Object::Region(region.into())).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// 領域のオブジェクト `region` を消す (手続きが既に消していれば何もしない)。
@@ -148,9 +145,8 @@ pub(super) fn region_object(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Resu
 /// - 後: `region` が領域なら消える。他のオブジェクトは変えない @test(sake::guests fullwin::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn discard_region(ctx: &mut Ctx<'_, '_, User>, region: Hgdi) {
-    let (win, _) = ctx.whole();
-    if matches!(win.shared.gdi32.get(region), Some(crate::win::gdi32::Object::Region(_))) {
-        win.shared.gdi32.remove(region);
+    if matches!(ctx.under_mut().get(region), Some(crate::win::gdi32::Object::Region(_))) {
+        ctx.under_mut().remove(region);
     }
 }
 
@@ -160,8 +156,7 @@ pub(super) fn discard_region(ctx: &mut Ctx<'_, '_, User>, region: Hgdi) {
 /// - 後: `handle` が領域ならその中身が `region`。他のオブジェクトは変えない @test(sake::guests validate::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn set_region(ctx: &mut Ctx<'_, '_, User>, handle: Hgdi, region: Region) {
-    let (win, _) = ctx.whole();
-    if let Some(crate::win::gdi32::Object::Region(slot)) = win.shared.gdi32.get_mut(handle) {
+    if let Some(crate::win::gdi32::Object::Region(slot)) = ctx.under_mut().get_mut(handle) {
         *slot = region.into();
     }
 }
@@ -173,7 +168,7 @@ pub(super) fn set_region(ctx: &mut Ctx<'_, '_, User>, handle: Hgdi, region: Regi
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
-    ctx.view().shared.gdi32.region(Hgdi(handle)).is_some()
+    ctx.under().region(Hgdi(handle)).is_some()
 }
 
 /// 領域のオブジェクト `handle` の矩形。
@@ -184,7 +179,7 @@ pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn region_areas(ctx: &Ctx<'_, '_, User>, handle: u32) -> Option<Vec<Area>> {
-    let region = ctx.view().shared.gdi32.region(Hgdi(handle))?;
+    let region = ctx.under().region(Hgdi(handle))?;
     Some(region.points().areas().to_vec())
 }
 
@@ -196,8 +191,7 @@ pub(super) fn region_areas(ctx: &Ctx<'_, '_, User>, handle: u32) -> Option<Vec<A
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.screen_dc().ok_or(End::Limit(kome::Resource::Objects))
+    ctx.under_mut().screen_dc().ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// `dc` が画面の DC か。
@@ -205,7 +199,7 @@ pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
 /// # 契約
 /// - 後: gdi32 の画面の DC なら真 @test(sake::guests screen::the_default_host_matches_windows)
 pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
-    ctx.view().shared.gdi32.is_screen(dc)
+    ctx.under().is_screen(dc)
 }
 
 /// `dc` がメモリの DC (CreateCompatibleDC) か。
@@ -213,7 +207,7 @@ pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 /// # 契約
 /// - 後: gdi32 のビットマップへ描く DC なら真 @test(sake::guests widewin::the_default_host_matches_windows)
 pub(super) fn is_memory_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
-    ctx.view().shared.gdi32.dc_ref(dc).is_some_and(|dc| dc.bitmap().is_some())
+    ctx.under().dc_ref(dc).is_some_and(|dc| dc.bitmap().is_some())
 }
 
 /// gdi32 のビットマップ `bitmap` の幅と高さ ([`crate::win::gdi32::Bitmap::size`])。
@@ -224,7 +218,7 @@ pub(super) fn is_memory_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn bitmap_size(ctx: &Ctx<'_, '_, User>, bitmap: Hgdi) -> Option<(u32, u32)> {
-    ctx.view().shared.gdi32.bitmap(bitmap).map(crate::win::gdi32::Bitmap::size)
+    ctx.under().bitmap(bitmap).map(crate::win::gdi32::Bitmap::size)
 }
 
 /// `dc` が CreateDCA の表示の装置の DC なら、その段階。
@@ -233,7 +227,7 @@ pub(super) fn bitmap_size(ctx: &Ctx<'_, '_, User>, bitmap: Hgdi) -> Option<(u32,
 /// - 拒む: CreateDCA で作った DC でなければ `None`
 /// - 後: gdi32 が覚えるその DC の段階 @test(sake::guests createdc::the_default_host_matches_windows)
 pub(super) fn display_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<crate::win::gdi32::display::Display> {
-    ctx.view().shared.gdi32.display(dc)
+    ctx.under().display(dc)
 }
 
 /// CreateDCA の表示の装置の DC を ReleaseDC の後の段階にする (DC は残す)。
@@ -242,8 +236,7 @@ pub(super) fn display_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<crate::win
 /// - 後: その DC の段階が `Released` @test(sake::guests createdc::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn release_display_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.release_display(dc);
+    ctx.under_mut().release_display(dc);
 }
 
 /// DC を gdi32 から消す。
@@ -253,8 +246,7 @@ pub(super) fn release_display_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// - 変える: ctx
 #[must_use]
 pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.remove(dc).is_some()
+    ctx.under_mut().remove(dc).is_some()
 }
 
 /// 手続きに渡した DC を gdi32 から消す。ゲストが手続きの中で DC を消していれば何もしない (どちらでも DC は無くなる)。
@@ -263,8 +255,7 @@ pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 /// - 後: DC が無い @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.remove(dc);
+    ctx.under_mut().remove(dc);
 }
 
 /// ウィンドウの DC の描く先を `hwnd` に、描ける範囲を `system` (`None` ならそのときどきのクライアントの全体。[`drawable`] で子の見える所に狭める) にする。
@@ -276,8 +267,7 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Result<(), End> {
     let system = drawable(ctx.dll(), hwnd, system);
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.aim(dc, hwnd, system).ok_or(crate::win::state("ウィンドウの DC が無い"))
+    ctx.under_mut().aim(dc, hwnd, system).ok_or(crate::win::state("ウィンドウの DC が無い"))
 }
 
 /// 大域のアトムの表 (kernel32) に名前を足す。
@@ -342,9 +332,7 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, crate::win::gdi32::ClassBrush, i32, i32) -> Result<(), End>)]
 pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: crate::win::gdi32::ClassBrush, width: i32, height: i32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
+    crate::win::gdi32::erase_background(&mut ctx.on::<Gdi>(), dc, brush, width, height)
 }
 
 /// 色 `colors` (白か黒) の白黒の装置のビットマップを gdi32 に作る (GetIconInfo)。
@@ -358,9 +346,7 @@ pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: crat
 /// 篩型で絞らない: 大きさはカーソルを作ったときに確かめた値を写すだけ
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, Vec<crate::win::gdi32::surface::Rgb>) -> Result<u32, End>)]
 pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, colors: Vec<crate::win::gdi32::surface::Rgb>) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::gdi32::device::insert_mono(&mut Ctx::new(win, env, at), width, height, colors)
+    crate::win::gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), width, height, colors)
 }
 
 /// システムのカーソルの色の面の写しのビットマップを gdi32 に作る (GetIconInfo)。
@@ -374,9 +360,7 @@ pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, 
 /// 篩型で絞らない: 大きさは呼ぶ側の表の値 (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<u32, End>)]
 pub(super) fn artwork_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::gdi32::artwork::insert_artwork(&mut Ctx::new(win, env, at), width, height)
+    crate::win::gdi32::artwork::insert_artwork(&mut ctx.on::<Gdi>(), width, height)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る (LoadBitmapA)。
@@ -390,9 +374,7 @@ pub(super) fn artwork_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u3
 /// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, crate::win::gdi32::packed::Pixels) -> Result<u32, End>)]
 pub(super) fn packed_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, pixels: crate::win::gdi32::packed::Pixels) -> Result<u32, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::gdi32::device::insert_packed(&mut Ctx::new(win, env, at), width, height, pixels)
+    crate::win::gdi32::device::insert_packed(&mut ctx.on::<Gdi>(), width, height, pixels)
 }
 
 /// 互換層の関数 `name` (DLL `dll` の表の行) の境界の入口のアドレス (無ければ作る)。
@@ -445,8 +427,7 @@ pub(super) fn table_loaded(ctx: &Ctx<'_, '_, User>, stem: &str) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<User>, i32, Option<u16>, &[u8]) -> Result<Hgdi, End>)]
 pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: Option<u16>, face: &[u8]) -> Result<Hgdi, End> {
     let code_page = ctx.core().code_page;
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.dialog_font(height, weight, face, code_page).ok_or(End::Limit(kome::Resource::Objects))
+    ctx.under_mut().dialog_font(height, weight, face, code_page).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// フォント `font` のダイアログの基準の単位 ([`crate::win::gdi32::Gdi::base_units`])。
@@ -459,8 +440,7 @@ pub(super) fn dialog_font(ctx: &mut Ctx<'_, '_, User>, height: i32, weight: Opti
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError>)]
 pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32, i32), crate::win::gdi32::text::font::BaseUnitsError> {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.base_units(font)
+    ctx.under_mut().base_units(font)
 }
 
 /// フォント `font` を選んだ Edit の、文字の左の余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
@@ -471,7 +451,7 @@ pub(super) fn base_units(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) -> Result<(i32
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, crate::win::gdi32::text::font::BaseUnitsError> {
-    ctx.view().shared.gdi32.edit_margin(font)
+    ctx.under().edit_margin(font)
 }
 
 /// フォント `font` (0 なら DC を作ったときのフォント) の LOGFONTA ([`crate::win::gdi32::Gdi::logfont_of`])。
@@ -482,7 +462,7 @@ pub(super) fn edit_margin(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Result<i32, cr
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn logfont(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Option<[u8; 60]> {
-    ctx.view().shared.gdi32.logfont_of(font)
+    ctx.under().logfont_of(font)
 }
 
 /// gdi32 のフォント `font` を消す (DeleteObject と同じく、消したフォントの印を残す)。
@@ -495,8 +475,7 @@ pub(super) fn logfont(ctx: &Ctx<'_, '_, User>, font: Hgdi) -> Option<[u8; 60]> {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi))]
 pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.keep_deleted(font);
+    ctx.under_mut().keep_deleted(font);
 }
 
 /// 流れ `stream` の、位置から終わりまでのバイト (ole32 の流れの表)。
@@ -524,7 +503,7 @@ pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, User>, api: &'static str, str
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32, &[u8]) -> Result<(i32, i32), End>)]
 pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
-    crate::win::gdi32::text::extent::size(&ctx.view().shared.gdi32, api, dc, bytes)
+    crate::win::gdi32::text::extent::size(ctx.under(), api, dc, bytes)
 }
 
 /// DC に選んだフォントの文字の列の高さと平均の幅 ([`crate::win::gdi32::text::extent::cell`])。
@@ -536,7 +515,7 @@ pub(super) fn text_extent(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, b
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<(i32, i32), End>)]
 pub(super) fn text_cell(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
-    crate::win::gdi32::text::extent::cell(&ctx.view().shared.gdi32, api, dc)
+    crate::win::gdi32::text::extent::cell(ctx.under(), api, dc)
 }
 
 /// DC に選んだフォントの文字 `unit` の幅 ([`crate::win::gdi32::text::extent::letter`])。
@@ -548,7 +527,7 @@ pub(super) fn text_cell(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32) -> 
 /// 篩型で絞らない: ハンドルと文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32, u16) -> Result<i32, End>)]
 pub(super) fn text_letter(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, unit: u16) -> Result<i32, End> {
-    crate::win::gdi32::text::extent::letter(&ctx.view().shared.gdi32, api, dc, ctx.core().code_page, unit)
+    crate::win::gdi32::text::extent::letter(ctx.under(), api, dc, ctx.core().code_page, unit)
 }
 
 /// 既定のフォントの文字の列の高さと、文字 `letters` ごとの幅 ([`crate::win::gdi32::text::extent::stock`])。
@@ -573,7 +552,7 @@ pub(super) fn stock_text(ctx: &Ctx<'_, '_, User>, letters: &[u16]) -> Option<(i3
 pub(super) fn is_gui_font(ctx: &Ctx<'_, '_, User>, font: u32) -> bool {
     /// DEFAULT_GUI_FONT。
     const INDEX: u32 = 17;
-    ctx.view().shared.gdi32.stock(INDEX).is_some_and(|stock| stock.0 == font)
+    ctx.under().stock(INDEX).is_some_and(|stock| stock.0 == font)
 }
 
 /// Global のブロック `handle` の中身の場所とバイト (kernel32 のブロックの表)。
@@ -654,8 +633,7 @@ pub(super) fn free_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 /// 篩型で絞らない: 番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u8) -> u32)]
 pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.system_brush(index, super::syscolor::system_color(index)).0
+    ctx.under_mut().system_brush(index, super::syscolor::system_color(index)).0
 }
 
 /// 幅と高さ `size` の、描きためるメモリ DC ([`crate::win::gdi32::Gdi::buffer`])。
@@ -669,8 +647,7 @@ pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
 /// 篩型で絞らない: 大きさはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Hgdi, End>)]
 pub(super) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -> Result<Hgdi, End> {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.buffer(width, height).ok_or(End::Limit(kome::Resource::Objects))
+    ctx.under_mut().buffer(width, height).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// [`buffer`] の DC の原点を `at` にする。
@@ -682,8 +659,7 @@ pub(super) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -
 /// 篩型で絞らない: 位置はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, (i32, i32)))]
 pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: (i32, i32)) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.move_origin(dc, at);
+    ctx.under_mut().move_origin(dc, at);
 }
 
 /// [`buffer`] の大きさ `size` の DC から、`hole` を抜く ([`crate::win::gdi32::Gdi::hollow`])。
@@ -695,8 +671,7 @@ pub(super) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: (i32, i32))
 /// 篩型で絞らない: 大きさはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, (u32, u32), Area))]
 pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, size: (u32, u32), hole: Area) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.hollow(dc, size, hole);
+    ctx.under_mut().hollow(dc, size, hole);
 }
 
 /// [`buffer`] の DC の画素が全て `color` か。
@@ -705,7 +680,7 @@ pub(super) fn hollow(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, size: (u32, u32), ho
 /// - 後: 全て `color` なら真 @test(sake::wizard wizpaint_matches_japanese_windows)
 #[must_use]
 pub(super) fn plain(ctx: &Ctx<'_, '_, User>, dc: Hgdi, color: crate::win::gdi32::surface::Rgb) -> bool {
-    ctx.view().shared.gdi32.plain(dc, color)
+    ctx.under().plain(dc, color)
 }
 
 /// [`buffer`] の DC `from` の `size` の画素を DC `to` へ写す。
@@ -719,9 +694,7 @@ pub(super) fn plain(ctx: &Ctx<'_, '_, User>, dc: Hgdi, color: crate::win::gdi32:
 /// 篩型で絞らない: 大きさはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, (u32, u32)) -> Result<(), End>)]
 pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, User>, to: Hgdi, from: Hgdi, size: (u32, u32)) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::gdi32::drawnbuffer::show_buffer(&mut Ctx::new(win, env, at), to, from, size)
+    crate::win::gdi32::drawnbuffer::show_buffer(&mut ctx.on::<Gdi>(), to, from, size)
 }
 
 /// [`buffer`] の DC とそのビットマップを消す。
@@ -730,8 +703,7 @@ pub(super) fn show_buffer(ctx: &mut Ctx<'_, '_, User>, to: Hgdi, from: Hgdi, siz
 /// - 後: DC もビットマップも無い @test(sake::wizard wizpaint_matches_japanese_windows)
 /// - 変える: ctx
 pub(super) fn discard_buffer(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.discard_buffer(dc);
+    ctx.under_mut().discard_buffer(dc);
 }
 
 /// ブラシ `brush` の単色。
@@ -743,7 +715,7 @@ pub(super) fn discard_buffer(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> Option<crate::win::gdi32::surface::Rgb>)]
 pub(super) fn solid_brush(ctx: &Ctx<'_, '_, User>, brush: u32) -> Option<crate::win::gdi32::surface::Rgb> {
-    ctx.view().shared.gdi32.plain_brush(Hgdi(brush))
+    ctx.under().plain_brush(Hgdi(brush))
 }
 
 /// DC `dc` に WM_SETFONT のフォント `font` を選ぶ (0 は選ばない)。
@@ -755,8 +727,7 @@ pub(super) fn solid_brush(ctx: &Ctx<'_, '_, User>, brush: u32) -> Option<crate::
 /// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32))]
 pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.control_font(dc, font);
+    ctx.under_mut().control_font(dc, font);
 }
 
 /// DC `dc` の文字の色と背景の色 (COLORREF)。
@@ -767,7 +738,7 @@ pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
-    ctx.view().shared.gdi32.control_colors(dc)
+    ctx.under().control_colors(dc)
 }
 
 /// DC `dc` が文字の背景を塗らないようにする ([`crate::win::gdi32::Gdi::leave_background`])。
@@ -779,7 +750,7 @@ pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(ColorRef, 
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi))]
 pub(super) fn leave_background(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
-    ctx.whole().0.shared.gdi32.leave_background(dc);
+    ctx.under_mut().leave_background(dc);
 }
 
 /// 左上を基準に描く DC `dc` の、文字の色と、背景を塗るならその色。
@@ -791,7 +762,7 @@ pub(super) fn leave_background(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(crate::win::gdi32::surface::Rgb, Option<crate::win::gdi32::surface::Rgb>)>)]
 pub(super) fn text_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(crate::win::gdi32::surface::Rgb, Option<crate::win::gdi32::surface::Rgb>)> {
-    ctx.view().shared.gdi32.text_colors(dc)
+    ctx.under().text_colors(dc)
 }
 
 /// DC `dc` の文字の色と背景の色を替える。DC でなければ何もしない。
@@ -803,8 +774,7 @@ pub(super) fn text_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(crate::w
 /// 篩型で絞らない: 色はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, crate::win::gdi32::surface::Rgb, crate::win::gdi32::surface::Rgb))]
 pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: crate::win::gdi32::surface::Rgb, background: crate::win::gdi32::surface::Rgb) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.set_control_colors(dc, ColorRef::of(text), ColorRef::of(background));
+    ctx.under_mut().set_control_colors(dc, ColorRef::of(text), ColorRef::of(background));
 }
 
 /// DC `dc` の選んだフォントでの、文字列の寸法 ([`crate::win::gdi32::look::text_size`])。
@@ -816,7 +786,7 @@ pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: crate::
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Result<crate::win::gdi32::look::TextSize, End> {
-    crate::win::gdi32::look::text_size(&ctx.view().shared.gdi32, dc.0, text)
+    crate::win::gdi32::look::text_size(ctx.under(), dc.0, text)
 }
 
 /// DC `dc` にコントロールの絵 `ops` を描く ([`crate::win::gdi32::look::draw`])。
@@ -830,9 +800,7 @@ pub(super) fn text_size(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8]) -> Resul
 /// 篩型で絞らない: 絵の部分の並びはどの長さでも (描くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, &[crate::win::gdi32::look::Op]) -> Result<(), End>)]
 pub(super) fn draw_look(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[crate::win::gdi32::look::Op]) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::gdi32::look::draw(&mut Ctx::new(win, env, at), dc.0, ops)
+    crate::win::gdi32::look::draw(&mut ctx.on::<Gdi>(), dc.0, ops)
 }
 
 /// 文字列 `first` と `second` の、一覧の並びの順 (kernel32 の lstrcmpiA と同じ、大文字と小文字を区別しない比べ方)。
@@ -877,9 +845,7 @@ pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: 
 /// 篩型で絞らない: 道筋はどの値でも (記憶域へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
 pub(super) fn read_cursor_file(ctx: &mut Ctx<'_, '_, User>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::kernel32::file::read_whole::<User>(&mut Ctx::new(win, env, at), path, Writers::Refused)
+    crate::win::kernel32::file::read_whole(ctx, path, Writers::Refused)
 }
 
 /// 全体を読んだカーソルのファイルの要求の終端から読んだバイト (kernel32 の
@@ -907,9 +873,7 @@ pub(super) fn whole_cursor_bytes(outcome: IoOutcome, expected: u64, data: &[u8])
 /// 篩型で絞らない: 位置と大きさはどの値でも (面の外は切る)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
 pub(super) fn merge<F: FnMut((u32, u32), crate::win::gdi32::surface::Rgb) -> Option<crate::win::gdi32::surface::Rgb>>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: ((i32, i32), (u32, u32)), pixel: F) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    crate::win::gdi32::control::merge(&mut Ctx::new(win, env, at), api, dc, place, pixel)
+    crate::win::gdi32::control::merge(&mut ctx.on::<Gdi>(), api, dc, place, pixel)
 }
 /// WM_SETFONT で覚えたフォント `font` (0 は既定のフォント) の tmHeight。
 ///

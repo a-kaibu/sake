@@ -18,6 +18,7 @@ pub(crate) mod object;
 mod proofs;
 pub mod vtables;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use sake::win::ole32::shared::SharedObjects;
 
@@ -32,7 +33,7 @@ pub struct Dinput8 {
     pub(crate) acquired: bool,
 }
 
-sake::win::leaf::leaf!(Dinput8, Dinput8, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(Dinput8, Dinput8, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。src/dinput8/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 1] = [

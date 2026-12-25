@@ -1,6 +1,7 @@
 //! winmm が他の DLL とプロセス全体に頼むこと。winmm の処理の関数が自分の状態 ([`super::Winmm`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::user32::User;
 use std::rc::Rc;
 
 use kome::{Deadline, Interruptible, ObjectId, ThreadId, WaitMode, WaitStart};
@@ -88,17 +89,17 @@ pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, para
 
 /// ウィンドウ `hwnd` があるか。
 pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
-    ctx.view().shared.user32.window(hwnd.0).is_some()
+    ctx.under().user.window(hwnd.0).is_some()
 }
 
 /// ウィンドウ `hwnd` の持ち主のスレッドへ、今の時刻とカーソルの位置でメッセージを積む。無いウィンドウなら何もしない。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Hwnd, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    let Some(owner) = win.shared.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
+    let (_, desk, _, env) = ctx.layers();
+    let Some(owner) = desk.user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
-    let pt = win.shared.user32.desktop.cursor;
-    sake::win::user32::msg::post(&mut win.shared.user32, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+    let pt = desk.user.desktop.cursor;
+    sake::win::user32::msg::post(&mut desk.user, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
 }
 
 /// 動画のファイルの関数 `api` の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
@@ -233,7 +234,7 @@ pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Resul
 ///
 /// 篩型で絞らない: 大きさはどの値でも (読むだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32, u32)> {
-    screen::client_size(&ctx.view().shared.user32, target)
+    screen::client_size(&ctx.under().user, target)
 }
 
 /// `target` の子に、スレッド `owner` の映すウィンドウを作る (user32 の [`screen::open`])。
@@ -244,9 +245,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作る途中で止まる
 pub(super) fn open_screen(ctx: &mut Ctx<'_, '_, Winmm>, owner: ThreadId, target: Hwnd) -> Result<Hwnd, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    screen::open(&mut Ctx::new(win, env, at), owner, target)
+    screen::open(&mut ctx.on::<User>(), owner, target)
 }
 
 /// 映すウィンドウに絵を描いて見せる (user32 の [`screen::show`])。
@@ -257,9 +256,7 @@ pub(super) fn open_screen(ctx: &mut Ctx<'_, '_, Winmm>, owner: ThreadId, target:
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描く途中で止まる
 pub(super) fn show_picture(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, picture: &Rc<Frame>) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    screen::show(&mut Ctx::new(win, env, at), target, picture)
+    screen::show(&mut ctx.on::<User>(), target, picture)
 }
 
 /// 映す先のウィンドウを隠し、MCI の成功を答える (user32 の [`screen::hide_target`])。
@@ -270,9 +267,7 @@ pub(super) fn show_picture(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, picture: 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn hide_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    screen::hide_target(&mut Ctx::new(win, env, at), target)
+    screen::hide_target(&mut ctx.on::<User>(), target)
 }
 
 /// 映す先のウィンドウを見せ、MCI の成功を答える (user32 の [`screen::show_target`])。
@@ -283,9 +278,7 @@ pub(super) fn hide_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<R
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn show_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    screen::show_target(&mut Ctx::new(win, env, at), target)
+    screen::show_target(&mut ctx.on::<User>(), target)
 }
 
 /// 映すウィンドウを壊し、MCI の成功を答える (user32 の [`screen::close`])。
@@ -296,9 +289,7 @@ pub(super) fn show_stage(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<R
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn close_screen(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd, shown: Hwnd) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    screen::close(&mut Ctx::new(win, env, at), target, shown)
+    screen::close(&mut ctx.on::<User>(), target, shown)
 }
 
 /// 音の流れの区画を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。

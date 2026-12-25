@@ -1,5 +1,6 @@
 //! uxtheme (視覚のテーマ) の関数と、その状態。
 
+use sake::win::gdi32::Gdi;
 use sake_save::Save;
 
 pub(super) mod button;
@@ -25,7 +26,7 @@ pub struct Uxtheme {
     buffered: buffered::Buffered,
 }
 
-sake::win::leaf::leaf!(Uxtheme, Uxtheme);
+sake::win::leaf::leaf!(Uxtheme, Uxtheme, over Gdi);
 
 /// この DLL の関数の表。src/uxtheme/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 3] = [

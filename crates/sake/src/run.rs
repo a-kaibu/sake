@@ -23,6 +23,7 @@ use crate::win::error::{
     STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
+use crate::win::gui;
 use crate::win::leaf::{Leaves, Loans};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
@@ -363,7 +364,14 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.state.outgoing, &mut self.state.drawn, &mut self.outputs)
     }
 
-    /// 互換層へ貸す環境と、葉の DLL の状態を貸すもの。
+    /// ゲストかホストの出来事を互換層に扱わせる前に、貸すもの ([`Runtime::lent_env`]) を用意し、ゲストへ見せた「列が空」の印を消す ([`gui::Gui::entered`])。
+    pub(super) fn entered(&mut self, win: &Windows) -> Result<(Env<'_>, Loans<'_>), End> {
+        let (mut env, mut loans) = self.lent_env();
+        loans.gui().entered(win, &mut env)?;
+        Ok((env, loans))
+    }
+
+    /// 互換層へ貸す環境と、葉の DLL の状態を貸すもの。ゲストの出来事を扱うなら [`Runtime::entered`] で借りる。
     pub(super) fn lent_env(&mut self) -> (Env<'_>, Loans<'_>) {
         (Env::new(&mut self.kernel, &mut self.backings, &mut self.region, &mut self.host, &mut self.state.outgoing, &mut self.state.drawn, &mut self.outputs), Loans::new(&mut self.leaves))
     }
@@ -418,6 +426,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// 時刻を進めてから互換層を作る。
     fn start(&mut self, image: Executable, program: Program<'_>, options: Options) -> Result<Windows, End> {
         self.advance()?;
+        self.leaves.split().1.start(program.fonts, program.font_list, &options)?;
         let settings = (options, self.leaves.shelf());
         Windows::start(&mut self.env(), image, program, settings)
     }
@@ -466,7 +475,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             if self.state.steps >= self.state.step_limit {
                 return Ok(Next::Ended(End::StepLimit));
             }
-            let refreshed = win.refresh(&mut self.env());
+            let (mut env, mut loans) = self.lent_env();
+            let refreshed = gui::refresh(loans.gui(), &mut env);
             self.output();
             if let Delivery::Hold(limit) = self.delivery
                 && self.held.len() >= limit.get()
@@ -481,7 +491,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             self.leave(open);
             match granted? {
                 Some(permit) => left = left.saturating_sub(self.slice(win, permit)?),
-                None => match self.idled(slice.wait, win.next_refresh(refreshed))? {
+                None => match self.idled(slice.wait, gui::next_refresh(self.leaves.gui(), refreshed))? {
                     Idle::Advanced => {}
                     Idle::Until { at, host } => {
                         self.state.returned_idle = true;
@@ -495,17 +505,19 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
 
     /// ホストから届いた入力を届いた順に、次に接続から渡された入力のうち届く時刻の来たものを、
     /// 互換層へ渡す。
-    fn inputs(&mut self, win: &mut Windows) -> Result<(), End> {
+    fn inputs(&mut self, win: &Windows) -> Result<(), End> {
         // 互換層の時刻 (kome が期限を処理し終えた時刻) まで。ホストの時計がその後に進んでいても、その先の
         // 入力は次に時刻を進めてから渡す (渡す時刻と kome の時刻を揃える)。
         let now = self.kernel.now();
         while let Some(event) = self.host.input(now) {
             self.note_input(&event);
-            crate::win::user32::input::inject(win, &mut self.env(), event)?;
+            let (mut env, mut loans) = self.lent_env();
+            loans.gui().input(win, &mut env, event)?;
         }
         while let Some((_, event)) = self.state.inputs.pop_front_if(|(at, _)| *at <= now) {
             self.note_input(&event);
-            crate::win::user32::input::inject(win, &mut self.env(), event)?;
+            let (mut env, mut loans) = self.lent_env();
+            loans.gui().input(win, &mut env, event)?;
         }
         Ok(())
     }
@@ -550,7 +562,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.state.step_limit.saturating_sub(self.state.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
-        win.clock_reached(&mut self.env())?;
+        let (mut env, mut loans) = self.lent_env();
+        loans.gui().clock_reached(win, &mut env)?;
         win.show_clock(&mut self.env(), thread)?;
         let (ran, broken, fault) = self.execute(win, &permit, &mut cpu, budget);
         let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
@@ -585,8 +598,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
             Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => None,
         };
-        let (mut env, mut loans) = self.lent_env();
-        let serviced = match ran.exit {
+        let serviced = self.entered(win).and_then(|(mut env, mut loans)| match ran.exit {
             Exit::Budget => Err(End::Broken(Broken::State("使い切った実行がサービス中になった"))),
             Exit::Gate(addr) => win.gate(&mut loans, &mut env, thread, addr),
             Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
@@ -594,7 +606,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(unsupported.eip, &unsupported.bytes, unsupported.len))),
-        };
+        });
         if let Some(captured) = captured {
             self.call_end(win, thread, captured);
         }

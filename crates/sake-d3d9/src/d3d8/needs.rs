@@ -20,7 +20,7 @@ use super::D3d8;
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u32)> {
-    ctx.view().shared.user32.window(hwnd).map(|window| window.client().size())
+    ctx.under().user.window(hwnd).map(|window| window.client().size())
 }
 
 /// ウィンドウ `hwnd` が見えているか。
@@ -32,18 +32,18 @@ pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u3
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
-    ctx.view().shared.user32.window(hwnd).map(sake::win::user32::Window::visible)
+    ctx.under().user.window(hwnd).map(sake::win::user32::Window::visible)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
-    let (win, env) = ctx.whole();
+    let (_, desk, _, env) = ctx.layers();
     let replace = |surface: &mut Vec<u8>| {
         *surface = pixels;
         Ok::<(), End>(())
     };
-    win.shared.gdi32.windows.draw_over(env, Hwnd(hwnd), replace)
+    desk.gdi.windows.draw_over(env, Hwnd(hwnd), replace)
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。
@@ -70,8 +70,8 @@ pub(super) fn use_single_precision(ctx: &mut Ctx<'_, '_, D3d8>) -> Result<(), En
 /// - 失敗: 変えうる ctx — ハンドルを取る途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Cursor) -> Result<Hcursor, End>)]
 pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, cursor: Cursor) -> Result<Hcursor, End> {
-    let (win, _) = ctx.whole();
-    win.shared.user32.cursors.insert(cursor).ok_or(unsupported(api, User32Case::CursorHandlesExhausted))
+    let desk = ctx.under_mut();
+    desk.user.cursors.insert(cursor).ok_or(unsupported(api, User32Case::CursorHandlesExhausted))
 }
 
 /// カーソル `cursor` を DestroyCursor と同じに消す。
@@ -81,8 +81,8 @@ pub(super) fn insert_cursor(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, curs
 /// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Hcursor))]
 pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
-    let (win, _) = ctx.whole();
-    win.shared.user32.cursors.destroy(cursor);
+    let desk = ctx.under_mut();
+    desk.user.cursors.destroy(cursor);
 }
 
 /// 呼び出したスレッドの今のカーソル。
@@ -91,7 +91,7 @@ pub(super) fn destroy_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Hcursor) {
 /// - 拒む: 今のカーソルが NULL なら `None`
 /// - 後: GetCursor の答え @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
-    ctx.view().shared.user32.cursors.of(ctx.thread())
+    ctx.under().user.cursors.of(ctx.thread())
 }
 
 /// 呼び出したスレッドの今のカーソルを `cursor` (`None` なら NULL) にする。
@@ -102,8 +102,8 @@ pub(super) fn current_cursor(ctx: &Ctx<'_, '_, D3d8>) -> Option<Hcursor> {
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Option<Hcursor>))]
 pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>) {
     let thread = ctx.thread();
-    let (win, _) = ctx.whole();
-    win.shared.user32.cursors.select(thread, cursor);
+    let desk = ctx.under_mut();
+    desk.user.cursors.select(thread, cursor);
 }
 
 /// ポインタを画面の `at` へ動かす。
@@ -117,8 +117,8 @@ pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>
 /// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (i32, i32)) -> Result<(), End>)]
 pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    sake::win::user32::input::place(&mut win.shared.user32, env, x, y)
+    let (_, desk, _, env) = ctx.layers();
+    sake::win::user32::input::place(&mut desk.user, env, x, y)
 }
 
 /// 大きさ `size` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
@@ -130,6 +130,6 @@ pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Resul
 /// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Vec<u8>)]
 pub(super) fn screen(ctx: &mut Ctx<'_, '_, D3d8>, size: (u32, u32)) -> Vec<u8> {
-    let shared = &mut ctx.whole().0.shared;
-    shared.gdi32.windows.screen_pixels(size, shared.user32.desktop.front_first())
+    let desk = ctx.under_mut();
+    desk.gdi.windows.screen_pixels(size, desk.user.desktop.front_first())
 }

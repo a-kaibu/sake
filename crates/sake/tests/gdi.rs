@@ -15,7 +15,7 @@ mod gdi {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
-    use sake::win::leaf::Loans;
+    use sake::win::leaf::{Leaves, Loans};
     use sake::win::gdi32::surface::{Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
     use sake_windows::Run;
@@ -54,10 +54,11 @@ use sake::win::{Env, Reply, Windows};
         let mut env = Env::new(&mut kernel, &mut backings, &mut region, &mut host, &mut outgoing, &mut drawn, &mut outputs);
         let program = Program::exe(sake_testkit::GDITEXTZERO);
         let image = sake::pe::parse::<u32>(program.exe).expect("試験の PE");
+        let mut leaves = sake_windows::All::default();
+        leaves.split().1.start(program.fonts, program.font_list, &options).expect("画面");
         let mut windows = Windows::start(&mut env, sake::win::Executable::Flat(Box::new(image)), program, (options, sake_windows::SHELF)).expect("試験のプロセス");
         let thread = env.kernel.ready_thread(0).expect("最初のスレッド");
 
-        let mut leaves = sake_windows::All::default();
         let mut call = |dll, name: &str, args: &[u32]| {
             let api = sake_windows::SHELF.find(dll, name).expect("API の行");
             (api.call.0)(&mut Loans::new(&mut leaves), &mut windows, &mut env, &Call { thread, eip: 0, args })

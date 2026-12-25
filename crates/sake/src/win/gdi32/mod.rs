@@ -61,6 +61,13 @@ use kome::ThreadId;
 
 use crate::guest::Va;
 use crate::win::args::Hwnd;
+use crate::win::api::Dll;
+use crate::win::ctx::{Borrowed, DllState, Holds, Within};
+use crate::end::End;
+use crate::run::{FontList, MachineFont, Options};
+use crate::win::gui::{Beneath, Gui, machine_fonts};
+use crate::win::leaf::Loans;
+use crate::win::{Core, Windows};
 use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::family::{Family, Handles};
@@ -495,7 +502,7 @@ pub struct Gdi {
     pub(in crate::win) local: Local,
 }
 
-/// gdi32 の状態のうち、プロセスごとのもの。動くプロセスを替えるときに入れ替える ([`crate::win::Windows::exchange`])。
+/// gdi32 の状態のうち、プロセスごとのもの。動くプロセスを替えるときに、状態を持つ側が入れ替える。
 #[derive(Debug, Default, Save)]
 pub(in crate::win) struct Local {
     /// 字の並びを測ったか。
@@ -504,9 +511,50 @@ pub(in crate::win) struct Local {
 }
 
 impl Gdi {
+    /// 実行の始めの状態。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない機械のフォントのファイルがあれば `Unsupported::MachineFont` @test(sake::saves a_missing_file_or_font_refuses_the_save)
+    /// - 後: 標準のオブジェクトと、`fonts` のフォントと、`options` の大きさの画面だけがある @test(sake::guests stockfont::the_default_host_matches_windows)
+    pub(in crate::win) fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
+        Ok(Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() })
+    }
+
     /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。
     pub(in crate::win) const fn measured(&mut self, cached: bool) -> bool {
         self.local.texts.clears_error(cached)
+    }
+}
+
+impl Beneath for Gdi {
+    fn lend(gui: &mut dyn Gui, process: kome::ProcessId) -> Option<&mut Gdi> {
+        gui.lend(process, Dll::Gdi32)?.downcast_mut()
+    }
+}
+
+impl Holds<Gdi> for Gdi {
+    fn part(&mut self) -> (&mut Gdi, &mut Within) {
+        (self, &mut [])
+    }
+}
+
+impl DllState for Gdi {
+    type Lent = Gdi;
+
+    type Side = Within;
+
+    type Under = Within;
+
+    fn lend<'l>(loans: &'l mut Loans<'_>, process: kome::ProcessId) -> Option<Borrowed<'l, Gdi>> {
+        Some((<Gdi as Beneath>::lend(loans.gui(), process)?, &mut [], &mut []))
+    }
+
+    fn split<'a>(win: &'a mut Windows, lent: &'a mut Gdi) -> (&'a mut Gdi, &'a mut Core) {
+        (lent, &mut win.core)
+    }
+
+    fn of<'a>(_: &'a Windows, lent: &'a Gdi) -> &'a Gdi {
+        lent
     }
 }
 

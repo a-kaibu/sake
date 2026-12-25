@@ -11,7 +11,7 @@ use sake::guest::Va;
 use sake::win::{Core, Reply, Windows};
 use sake::win::api::{Api, FALSE, TRUE, api};
 use crate::Advapi32;
-use sake::win::ctx::{Ctx, DllState, SetsLastError, Within};
+use sake::win::ctx::{Borrowed, Ctx, DllState, SetsLastError, Within};
 use sake::win::leaf::Loans;
 use sake::win::error::WinError;
 
@@ -24,7 +24,9 @@ impl DllState for Account {
 
     type Side = Within;
 
-    fn lend<'l>(loans: &'l mut Loans<'_>, process: kome::ProcessId) -> Option<(&'l mut Advapi32, &'l mut Within)> {
+    type Under = Within;
+
+    fn lend<'l>(loans: &'l mut Loans<'_>, process: kome::ProcessId) -> Option<Borrowed<'l, Account>> {
         Advapi32::lend(loans, process)
     }
 

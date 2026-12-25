@@ -1,6 +1,7 @@
 //! opengl32 が他の DLL とプロセス全体に頼むこと。opengl32 の処理の関数が自分の状態 ([`super::Opengl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::gdi32::Gdi;
 use core::ops::Range;
 
 use sake_gl::format::Format;
@@ -15,7 +16,8 @@ use sake::win::ctx::Ctx;
 use sake::win::gdi32::surface::Depth;
 use sake::win::gdi32::{Hgdi, Surface, draw};
 use sake::win::kernel32::vm::Origin;
-use sake::win::{Windows, state};
+use sake::win::state;
+use sake::win::user32::desk::Desk;
 
 use super::Opengl32;
 use super::formats::{Aim, Target};
@@ -27,19 +29,19 @@ use super::formats::{Aim, Target};
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
 pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
-    let win = ctx.view();
-    let Some(held) = win.shared.gdi32.dc_ref(dc) else {
-        return if win.shared.gdi32.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc };
+    let desk = ctx.under();
+    let Some(held) = desk.gdi.dc_ref(dc) else {
+        return if desk.gdi.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc };
     };
     match held.surface() {
-        Surface::Window(hwnd) => match win.shared.user32.window(hwnd.0) {
+        Surface::Window(hwnd) => match desk.user.window(hwnd.0) {
             Some(window) => Aim::Live { target: Target::Window(hwnd), depth: 32, size: window.client().size() },
             None => Aim::Ended,
         },
-        Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(win) },
+        Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(desk) },
         Surface::Bitmap(bitmap) => {
-            let depth = win.shared.gdi32.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
-            Aim::Live { target: Target::Memory(dc), depth, size: win.shared.gdi32.bitmap(bitmap).map_or((1, 1), sake::win::gdi32::Bitmap::size) }
+            let depth = desk.gdi.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
+            Aim::Live { target: Target::Memory(dc), depth, size: desk.gdi.bitmap(bitmap).map_or((1, 1), sake::win::gdi32::Bitmap::size) }
         }
     }
 }
@@ -49,7 +51,7 @@ pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
 /// # 契約
 /// - 後: 5-6-5 の DIB はその成分、番号の形式は DC の選ぶ論理パレットの色 @test(sake::guests gldib::the_default_host_matches_windows)
 pub(super) fn cells(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi, format: Format) -> Cells {
-    let gdi = &ctx.view().shared.gdi32;
+    let gdi = &ctx.under().gdi;
     let held = gdi.dc_ref(dc);
     let six = held.and_then(|held| gdi.dib_of(held)).is_some_and(|dib| dib.layout.depth() == Depth::Rgb565);
     let entries = held.filter(|_| indexed(format)).and_then(|held| gdi.palette(held.palette)).unwrap_or(&[]);
@@ -71,9 +73,7 @@ pub(super) fn cells(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi, format: Format) -> Ce
 /// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, Range<u32>) -> Result<Vec<Vec<u32>>, End>)]
 pub(super) fn target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, rows: Range<u32>) -> Result<Vec<Vec<u32>>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::raw_rows(&mut Ctx::new(win, env, at), api, dc, rows)
+    draw::raw_rows(&mut ctx.on::<Gdi>(), api, dc, rows)
 }
 
 /// DC `dc` の描く先の、面の行 `first` からの行を、画素の値 `rows` にする (gdi32)。
@@ -87,9 +87,7 @@ pub(super) fn target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc
 /// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
 pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, first: u32, rows: &[Vec<u32>]) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::put_raw_rows(&mut Ctx::new(win, env, at), api, dc, first, rows)
+    draw::put_raw_rows(&mut ctx.on::<Gdi>(), api, dc, first, rows)
 }
 
 /// 画面の幅と高さ。
@@ -98,8 +96,8 @@ pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str
 /// - 後: ゲストから見える画面の大きさ @test(sake::guests pixopen::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-const fn screen_size(win: &Windows) -> (u32, u32) {
-    let (width, height) = win.shared.gdi32.windows.screen().size();
+const fn screen_size(desk: &Desk) -> (u32, u32) {
+    let (width, height) = desk.gdi.windows.screen().size();
     (width.unsigned_abs(), height.unsigned_abs())
 }
 

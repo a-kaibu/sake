@@ -1,6 +1,7 @@
 //! quartz が他の DLL とプロセス全体に頼むこと。quartz の処理の関数が自分の状態 ([`super::Quartz`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::user32::User;
 use kome::Deadline;
 
 use sake::end::End;
@@ -66,7 +67,5 @@ pub(super) fn deadline(ctx: &Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — user32 の `peeked` の失敗
 pub(super) fn peeked(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    waited::peeked(&mut Ctx::new(win, env, at), api)
+    waited::peeked(&mut ctx.on::<User>(), api)
 }

@@ -16,6 +16,7 @@ mod playback;
 mod score;
 mod stream;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -44,7 +45,7 @@ pub struct Quartz {
     movies: movie::Movies,
 }
 
-sake::win::leaf::leaf!(Quartz, Quartz, reads READS, interfaces &graph::INTERFACES, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });
+sake::win::leaf::leaf!(Quartz, Quartz, over Desk, reads READS, interfaces &graph::INTERFACES, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });
 
 /// 音楽のファイルの読み込みの続き。
 const READS: Reads = Reads {
@@ -67,7 +68,7 @@ const WAITS: Waits = Waits {
 
 /// プロセス `process` の quartz の状態。
 fn borrowed<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut Quartz, End> {
-    Quartz::lend(loans, process).map(|(quartz, _)| quartz).ok_or(state("quartz の状態"))
+    Quartz::lend(loans, process).map(|(quartz, _, _)| quartz).ok_or(state("quartz の状態"))
 }
 
 /// この DLL の関数の表。Windows の関数はゲストの quartz.dll が持つ。

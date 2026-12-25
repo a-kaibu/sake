@@ -284,7 +284,7 @@ fn thread_text(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str) -> Result<u32, 
 ///
 /// ws2_32 の状態を渡されていない。
 pub(super) fn thread_ended(loans: &mut Loans<'_>, (win, _): (&mut Windows, &mut Env<'_>), thread: ThreadId) -> Result<(), End> {
-    let (ws2, _) = Ws2_32::lend(loans, win.process()).ok_or(state("ws2_32 の状態"))?;
+    let (ws2, _, _) = Ws2_32::lend(loans, win.process()).ok_or(state("ws2_32 の状態"))?;
     if let Some(place) = ws2.text_left(thread) {
         win.free_process_block(place);
     }

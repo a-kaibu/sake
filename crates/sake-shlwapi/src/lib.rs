@@ -1,5 +1,6 @@
 //! shlwapi (シェルの軽い道具) の関数。状態はパスの関数と IsOS の初めの呼び出しと、SHAllocShared のブロックと、SHCreateMemStream の流れだけ。
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 
 #[cfg(flux)]
@@ -31,7 +32,7 @@ pub struct Shlwapi {
     memory: memstream::MemStreams,
 }
 
-sake::win::leaf::leaf!(Shlwapi, Shlwapi, interfaces &memstream::INTERFACES);
+sake::win::leaf::leaf!(Shlwapi, Shlwapi, over Desk, interfaces &memstream::INTERFACES);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 10] = [

@@ -5,6 +5,7 @@ mod context;
 mod needs;
 mod status;
 
+use sake::win::user32::desk::Desk;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -24,7 +25,7 @@ pub struct Imm32 {
     statuses: BTreeMap<u32, status::Status>,
 }
 
-sake::win::leaf::leaf!(Imm32, Imm32);
+sake::win::leaf::leaf!(Imm32, Imm32, over Desk);
 
 /// この DLL の関数の表。src/imm32/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 2] = [

@@ -546,11 +546,10 @@ fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
 /// # 契約
 /// - 拒む: [`inject_event`] の拒むもの
 /// - 後: [`inject_event`] と同じ @test(the_input_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
-pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
-    win.quiet_ended(env)?;
-    inject_event(&mut win.shared.user32, env, event, Origin::Device)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
+pub(super) fn inject(user: &mut User, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
+    inject_event(user, env, event, Origin::Device)
 }
 
 /// 出来事 `event` が、最後の入力をキーボードにするか。マウスの動きがキーボードでなくすのは Windows 実機 guest/wizcues.ja-golden。

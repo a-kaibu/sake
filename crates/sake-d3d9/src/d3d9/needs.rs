@@ -21,8 +21,8 @@ use super::D3d9;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`sake::win::gdi32::Gdi::lend`] が途中で止まる
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, End> {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.lend(dib).ok_or(End::Limit(Resource::Objects))
+    let desk = ctx.under_mut();
+    desk.gdi.lend(dib).ok_or(End::Limit(Resource::Objects))
 }
 
 /// [`surface_dc`] で借りた DC を返す。
@@ -31,8 +31,8 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, 
 /// - 後: DC と面のビットマップが無い @test(sake::guests d3d9tex::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
-    let (win, _) = ctx.whole();
-    win.shared.gdi32.take_back(lent);
+    let desk = ctx.under_mut();
+    desk.gdi.take_back(lent);
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
@@ -44,7 +44,7 @@ pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u32)> {
-    Some(ctx.view().shared.user32.window(hwnd)?.client().size())
+    Some(ctx.under().user.window(hwnd)?.client().size())
 }
 
 /// ウィンドウ `hwnd` が見えているか。無ければ `None`。
@@ -56,7 +56,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u3
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
-    Some(ctx.view().shared.user32.window(hwnd)?.visible())
+    Some(ctx.under().user.window(hwnd)?.visible())
 }
 
 /// 見えているウィンドウ `hwnd` のクライアント領域を `drawing` にしてホストへ見せる。
@@ -71,9 +71,9 @@ pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    win.shared.gdi32.windows.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
-    win.shared.gdi32.windows.present(env, Hwnd(hwnd));
+    let (_, desk, _, env) = ctx.layers();
+    desk.gdi.windows.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
+    desk.gdi.windows.present(env, Hwnd(hwnd));
     Ok(())
 }
 

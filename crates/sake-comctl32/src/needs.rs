@@ -1,6 +1,8 @@
 //! comctl32 が他の DLL に頼むこと。comctl32 の処理の関数が自分の状態 ([`super::Comctl32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::gdi32::Gdi;
+use sake::win::user32::User;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -23,7 +25,7 @@ use super::Comctl32;
 /// - 後: まだの準備は分からなくなる ([`FirstUse::UNMEASURED`]) @test(sake::guests flatform::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) const fn procedure_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
-    ctx.whole().0.shared.user32.local.metrics.saw(FirstUse::UNMEASURED);
+    ctx.under_mut().user.local.metrics.saw(FirstUse::UNMEASURED);
 }
 
 /// user32 にウィンドウの標準のスクロールバーの範囲を置かせる (SetScrollInfo の処理。`api` は呼ばれた関数の名前)。
@@ -37,9 +39,7 @@ pub(super) const fn procedure_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
 pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::user32::scroll::place_range(&mut Ctx::new(win, env, at), api, (hwnd, bar, info, redraw))
+    sake::win::user32::scroll::place_range(&mut ctx.on::<User>(), api, (hwnd, bar, info, redraw))
 }
 
 /// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。
@@ -53,9 +53,7 @@ pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
 pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::user32::scroll::position(&mut Ctx::new(win, env, at), api, args)
+    sake::win::user32::scroll::position(&mut ctx.on::<User>(), api, args)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る。
@@ -69,9 +67,7 @@ pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, arg
 /// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32, Pixels) -> Result<Hgdi, End>)]
 pub(super) fn color_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u32, pixels: Pixels) -> Result<Hgdi, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::gdi32::device::insert_packed(&mut Ctx::new(win, env, at), width, height, pixels).map(Hgdi)
+    sake::win::gdi32::device::insert_packed(&mut ctx.on::<Gdi>(), width, height, pixels).map(Hgdi)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の白黒の装置のビットマップを gdi32 に作る。
@@ -85,9 +81,7 @@ pub(super) fn color_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: 
 /// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32, u32, Pixels) -> Result<Hgdi, End>)]
 pub(super) fn mask_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u32, pixels: Pixels) -> Result<Hgdi, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::gdi32::device::insert_mono(&mut Ctx::new(win, env, at), width, height, pixels.colors).map(Hgdi)
+    sake::win::gdi32::device::insert_mono(&mut ctx.on::<Gdi>(), width, height, pixels.colors).map(Hgdi)
 }
 
 /// 32 ビットの DIB のビットマップを gdi32 に作る。
@@ -101,9 +95,7 @@ pub(super) fn mask_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, width: u32, height: u
 /// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, u32, u32) -> Result<(Hgdi, Va), End>)]
 pub(super) fn section_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, width: u32, height: u32) -> Result<(Hgdi, Va), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::gdi32::api::strip_dib(&mut Ctx::new(win, env, at), api, width, height)
+    sake::win::gdi32::api::strip_dib(&mut ctx.on::<Gdi>(), api, width, height)
 }
 
 /// gdi32 のビットマップを消す。
@@ -114,9 +106,7 @@ pub(super) fn section_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素のメモリを返す途中で止まる
 pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::gdi32::api::delete_object(&mut Ctx::new(win, env, at), (Hgdi(bitmap.0),)).map(|_| ())
+    sake::win::gdi32::api::delete_object(&mut ctx.on::<Gdi>(), (Hgdi(bitmap.0),)).map(|_| ())
 }
 
 /// マウスの離れを追跡する (user32 の [`sake::win::user32::input::track::track_mouse_event`])。
@@ -130,9 +120,7 @@ pub(super) fn delete_bitmap(ctx: &mut Ctx<'_, '_, Comctl32>, bitmap: Hgdi) -> Re
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, u32) -> Result<Reply, End>)]
 pub(super) fn track_mouse(ctx: &mut Ctx<'_, '_, Comctl32>, event: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    sake::win::user32::input::track::track_mouse_event(&mut Ctx::new(win, env, at), (Va::new(event),))
+    sake::win::user32::input::track::track_mouse_event(&mut ctx.on::<User>(), (Va::new(event),))
 }
 
 /// プロセスのヒープから `size` バイトのブロックを取る。
@@ -178,8 +166,8 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Comctl32>, start: u32) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, Hwnd) -> Result<Option<u32>, End>)]
 pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<u32>, End> {
     let gate = ctx.entry_address(sake::win::api::Dll::Comctl32, "FlatProc")?;
-    let (win, _) = ctx.whole();
-    Ok(win.shared.user32.windows.get_mut(hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))
+    let desk = ctx.under_mut();
+    Ok(desk.user.windows.get_mut(hwnd).map(|window| core::mem::replace(&mut window.proc_addr, gate)))
 }
 
 /// user32 の無いウィンドウ `hwnd` の最後のエラー ([`sake::win::user32::imewnd::absent`])。
@@ -191,7 +179,7 @@ pub(super) fn subclass(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Op
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<WinError>, End> {
-    let user = &ctx.view().shared.user32;
+    let user = &ctx.under().user;
     if user.window(hwnd.0).is_some() { Ok(None) } else { sake::win::user32::imewnd::absent(user, hwnd.0).map(Some) }
 }
 
@@ -206,9 +194,7 @@ pub(super) fn absent(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Option<W
 /// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
 pub(super) fn make_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, size: (u32, u32)) -> Result<Hgdi, End> {
-    let at_guest = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::make_strip(&mut Ctx::new(win, env, at_guest), api, grain, size)
+    draw::make_strip(&mut ctx.on::<Gdi>(), api, grain, size)
 }
 
 /// [`draw::stamp_strip`] を頼む。
@@ -222,9 +208,7 @@ pub(super) fn make_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, gra
 /// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Side, Side, Place, Stamp) -> Result<(), End>)]
 pub(super) fn stamp_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, onto: Side, source: Side, place: Place, stamp: Stamp) -> Result<(), End> {
-    let at_guest = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::stamp_strip(&mut Ctx::new(win, env, at_guest), api, onto, source, place, stamp)
+    draw::stamp_strip(&mut ctx.on::<Gdi>(), api, onto, source, place, stamp)
 }
 
 /// [`draw::tint_strip`] を頼む。
@@ -238,9 +222,7 @@ pub(super) fn stamp_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, on
 /// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, Hgdi, Place, Rgb) -> Result<(), End>)]
 pub(super) fn tint_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, mask: Hgdi, place: Place, color: Rgb) -> Result<(), End> {
-    let at_guest = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::tint_strip(&mut Ctx::new(win, env, at_guest), api, bitmap, mask, place, color)
+    draw::tint_strip(&mut ctx.on::<Gdi>(), api, bitmap, mask, place, color)
 }
 
 /// [`draw::mix_strip`] を頼む。
@@ -254,9 +236,7 @@ pub(super) fn tint_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bit
 /// 篩型で絞らない: 大きさと座標はどの値でも (gdi32 が断るか切る)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, Place, Option<Rgb>, Share) -> Result<(), End>)]
 pub(super) fn mix_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, place: Place, other: Option<Rgb>, share: Share) -> Result<(), End> {
-    let at_guest = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::mix_strip(&mut Ctx::new(win, env, at_guest), api, bitmap, place, other, share)
+    draw::mix_strip(&mut ctx.on::<Gdi>(), api, bitmap, place, other, share)
 }
 
 /// [`draw::strip_pixels`] を頼む。
@@ -270,9 +250,7 @@ pub(super) fn mix_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitm
 /// 篩型で絞らない: 座標はどの値でも (外は `None`)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, [i32; 4]) -> Result<Vec<Option<u32>>, End>)]
 pub(super) fn strip_pixels(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, area: [i32; 4]) -> Result<Vec<Option<u32>>, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::strip_pixels(&mut Ctx::new(win, env, at), api, bitmap, area)
+    draw::strip_pixels(&mut ctx.on::<Gdi>(), api, bitmap, area)
 }
 
 /// [`draw::edit_strip`] を頼む。
@@ -286,9 +264,7 @@ pub(super) fn strip_pixels(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, b
 /// 篩型で絞らない: 座標はどの値でも (外は変えない)
 #[flux_rs::spec(fn<F>(&mut Ctx<Comctl32>, &str, Hgdi, [i32; 4], F) -> Result<(), End>)]
 pub(super) fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, area: [i32; 4], pixel: F) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::edit_strip(&mut Ctx::new(win, env, at), api, bitmap, area, pixel)
+    draw::edit_strip(&mut ctx.on::<Gdi>(), api, bitmap, area, pixel)
 }
 
 /// [`draw::strip_size`] を頼む。
@@ -302,9 +278,7 @@ pub(super) fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, C
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi) -> Result<(u32, u32), End>)]
 pub(super) fn strip_size(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::strip_size(&Ctx::new(win, env, at), api, bitmap)
+    draw::strip_size(&ctx.on::<Gdi>(), api, bitmap)
 }
 
 /// [`draw::holds_color`] を頼む。
@@ -318,9 +292,7 @@ pub(super) fn strip_size(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bit
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi, Rgb) -> Result<bool, End>)]
 pub(super) fn holds_color(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi, color: Rgb) -> Result<bool, End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    draw::holds_color(&Ctx::new(win, env, at), api, bitmap, color)
+    draw::holds_color(&ctx.on::<Gdi>(), api, bitmap, color)
 }
 
 /// システムの色 `index` (COLORREF)。
@@ -338,7 +310,7 @@ pub(super) fn system_color(index: u8) -> u32 {
 /// # 契約
 /// - 後: 登録した種類の和 @test(sake::guests commctl::the_default_host_matches_windows)
 pub(super) const fn registered(ctx: &Ctx<'_, '_, Comctl32>) -> u32 {
-    ctx.view().shared.user32.local.common_controls
+    ctx.under().user.local.common_controls
 }
 
 /// 種類 `classes` (ICC_* のビット) のクラスを user32 に登録する。
@@ -347,8 +319,8 @@ pub(super) const fn registered(ctx: &Ctx<'_, '_, Comctl32>) -> u32 {
 /// - 後: 登録した種類は `classes` @test(sake::guests sysclass::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) const fn register(ctx: &mut Ctx<'_, '_, Comctl32>, classes: u32) {
-    let (win, _) = ctx.whole();
-    win.shared.user32.local.common_controls = classes;
+    let desk = ctx.under_mut();
+    desk.user.local.common_controls = classes;
 }
 
 /// 実行ファイルの manifest がコモンコントロール版 6 を求めるか (kernel32)。

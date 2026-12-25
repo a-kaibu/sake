@@ -115,7 +115,7 @@ impl<H: Host, X: Executor, L: Leaves + Save> Runtime<H, X, L> {
         Ok(write(&Whole {
             instance: self.kernel.instance(),
             at: self.host.now(),
-            fonts: win.machine_fonts().iter().filter_map(|font| Some((font.machine.clone()?, digest(&font.bytes)))).collect(),
+            fonts: self.leaves.gui().machine_fonts().iter().filter_map(|font| Some((font.machine.clone()?, digest(&font.bytes)))).collect(),
             files: win.held_files().collect(),
             kernel,
             memory,
@@ -153,7 +153,7 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
                 let backings = Backings::restored(&mut kernel, &mut region, capacity, memory).map_err(Unopened::Memory)?;
                 Ok((kernel, keeper, backings, win, leaves, state))
             });
-        let (kernel, keeper, backings, mut win, leaves, state) = match opened {
+        let (kernel, keeper, backings, win, leaves, state) = match opened {
             Ok(opened) => opened,
             Err(error) => {
                 for token in files.0.into_values() {
@@ -179,7 +179,8 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
             images: Vec::new(),
             observed: observe::Observed::default(),
         };
-        win.show_again(&mut runtime.env());
+        let (mut env, mut loans) = runtime.lent_env();
+        loans.gui().show_again(&mut env);
         runtime.flush();
         runtime.submit_again();
         Ok((runtime, win))
@@ -201,7 +202,7 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
 
 /// 渡された機械のフォント `fonts` のうち、保存 `whole` が使うもの。
 fn supplied(whole: &Whole, fonts: &[MachineFont<'_>]) -> Result<MachineFonts, Unopened> {
-    let files = crate::win::machine_fonts(fonts).map_err(Unopened::Fonts)?;
+    let files = crate::win::gui::machine_fonts(fonts).map_err(Unopened::Fonts)?;
     for (name, wanted) in &whole.fonts {
         if !files.iter().any(|file| file.machine.as_ref() == Some(name) && digest(&file.bytes) == *wanted) {
             return Err(Unopened::Font(name.clone()));
