@@ -19,7 +19,7 @@ use crate::win::args::{AccessMask, Ansi, Bool32, Flags, Millis, Param, Period, T
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::{Side, WinError};
+use crate::win::error::WinError;
 use crate::win::fault::access_violation;
 use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
@@ -477,31 +477,45 @@ const fn reasoned(version: u32, flags: u32) -> Option<Reasoned> {
 }
 
 /// 番地 `reason` の理由 (REASON_CONTEXT) を確かめる。拒むなら、その答え。理由は省電力の記録に出るだけで、タイマの動きは
-/// 理由の無い復帰の指定と同じ。触れない番地の文字列は、呼び出し元で access violation になる (guest/timerapc.golden の
-/// reason の行)。
+/// 理由の無い復帰の指定と同じ。呼び出し元で読むので、触れない番地は access violation になる。旗、版、示し方ごとの中身の
+/// 順に読む (guest/timerapc.golden の reason の行)。
 fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Option<Reply>, End> {
-    let [version, flags, first] = match caught::<[u32; 3]>(ctx, reason)? {
+    let flags = match ctx.read_or_raise::<u32>(reason.wrapping_add(4))? {
+        Ok(flags) => flags,
+        Err(reply) => return Ok(Some(reply)),
+    };
+    let [version, _, first] = match ctx.read_or_raise::<[u32; 3]>(reason)? {
         Ok(words) => words,
-        Err(error) => return ctx.fail(error, FALSE).map(Some),
+        Err(reply) => return Ok(Some(reply)),
     };
     let refused = match reasoned(version, flags) {
         None => Some(WinError::INVALID_PARAMETER),
         Some(Reasoned::Unspecified) => None,
-        Some(Reasoned::Simple | Reasoned::Detailed) if first == 0 => Some(WinError::INVALID_PARAMETER),
+        Some(Reasoned::Simple) if first == 0 => Some(WinError::INVALID_PARAMETER),
         Some(Reasoned::Simple) if first & 1 != 0 => Some(WinError::MISALIGNED_REASON),
-        Some(Reasoned::Simple) => {
-            let eip = ctx.at().eip;
-            match abi::read_wide(ctx.process(), ctx.env(), Va::new(first), LONGEST_REASON).or_fault()? {
-                Ok(Some(text)) if text.is_empty() => Some(WinError::INVALID_PARAMETER),
-                Ok(_) => None,
-                Err(fault) => return Ok(Some(Reply::Raise(access_violation(eip, fault)))),
-            }
-        }
-        Some(Reasoned::Detailed) => match caught::<[u32; 6]>(ctx, reason)? {
-            Ok([.., count, strings]) if count != 0 => caught::<u32>(ctx, Va::new(strings))?.err(),
-            Ok(_) => None,
-            Err(error) => Some(error),
+        Some(Reasoned::Simple) => match blank(ctx, Va::new(first))? {
+            Ok(true) => Some(WinError::INVALID_PARAMETER),
+            Ok(false) => None,
+            Err(reply) => return Ok(Some(reply)),
         },
+        Some(Reasoned::Detailed) => {
+            let [.., count, strings] = match ctx.read_or_raise::<[u32; 6]>(reason)? {
+                Ok(words) => words,
+                Err(reply) => return Ok(Some(reply)),
+            };
+            let mut entry = Va::new(strings);
+            for _ in 0..count {
+                let string = match ctx.read_or_raise::<u32>(entry)? {
+                    Ok(string) => string,
+                    Err(reply) => return Ok(Some(reply)),
+                };
+                if let Err(reply) = blank(ctx, Va::new(string))? {
+                    return Ok(Some(reply));
+                }
+                entry = entry.wrapping_add(4);
+            }
+            None
+        }
     };
     match refused {
         Some(error) => ctx.fail(error, FALSE).map(Some),
@@ -509,10 +523,13 @@ fn explained(ctx: &mut Ctx<'_, '_, Kernel32>, reason: Va) -> Result<Option<Reply
     }
 }
 
-/// 番地 `at` の値。読めなければ、例外を自分で受ける関数の最後のエラー。
-fn caught<T: abi::Layout>(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va) -> Result<Result<T, WinError>, End> {
-    let process = ctx.process();
-    Ok(abi::read_value::<T>(process, ctx.env(), at).or_fault()?.map_err(|fault| WinError::of_buffer(fault, Side::Caught)))
+/// 番地 `at` の理由の文字列が空か。読めなければ access violation の答え。
+fn blank(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va) -> Result<Result<bool, Reply>, End> {
+    let eip = ctx.at().eip;
+    Ok(match abi::read_wide(ctx.process(), ctx.env(), at, LONGEST_REASON).or_fault()? {
+        Ok(text) => Ok(text.is_some_and(|text| text.units().is_empty())),
+        Err(fault) => Err(Reply::Raise(access_violation(eip, fault))),
+    })
 }
 
 /// タイマの設定。
@@ -539,6 +556,10 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
 /// `SetWaitableTimerEx(タイマ, 期限, 周期, 完了の手続き, 渡す値, 理由, 遅れてよいミリ秒)`。遅れてよい時間は、期限の時計の割り込みで合図するので使わない。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End>)]
 fn set_waitable_timer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, argument, reason, _tolerable): (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End> {
+    // 負の周期は理由を読む前に断る (reason unreadable period)。
+    if cycle_period(period).is_err() {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
     let explaining = reason.get() != 0;
     if explaining && let Some(reply) = explained(ctx, reason)? {
         return Ok(reply);
