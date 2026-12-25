@@ -103,12 +103,14 @@ fn gdi_face_ascii() {
     }
 }
 
-/// GetObjectA の消したフォント: DC に選んだままなら拒み、他は 0。
+/// GetObject の消したフォント: DC に選んだままなら拒み、出力先が NULL なら LOGFONT の大きさ、他は 0。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_deleted_font_object() {
     let selected: bool = kani::any();
-    assert_eq!(super::object::deleted_font(selected), if selected { Err(crate::cases::Gdi32Case::DeletedFont) } else { Ok(0) });
+    let null_length: Option<u32> = kani::any();
+    let answer = super::object::deleted_font(selected, null_length);
+    assert_eq!(answer, if selected { Err(crate::cases::Gdi32Case::DeletedFont) } else { Ok(null_length.unwrap_or(0)) });
 }
 
 /// CreateDIBSection の使い方: 0 は RGB、1 はパレットの番号、他は範囲の外。任意の値。

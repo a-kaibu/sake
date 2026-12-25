@@ -217,17 +217,17 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
     insert_pen(ctx, Pen { style: style.0, width: width.0.cast_unsigned(), color, ext: kind != PS_NULL })
 }
 
-/// GetObjectA のペン: LOGPEN を書く。
+/// ペンの GetObject: LOGPEN を書く。
 ///
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
-/// - 後: 出力先が NULL なら 16。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
+/// - 後: 出力先が NULL なら 16。大きさ 0 は ERROR_NOACCESS で 0。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, Pen, u32, u32) -> Result<Reply, End>)]
-pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Pen, u32, u32) -> Result<Reply, End>)]
+pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
     if pen.ext {
         // ExtCreatePen のペン (PS_NULL 以外): EXTLOGPEN。16 バイト (LOGPEN) では 0、24 バイトなら書いて 24。
         const EXTLOGPEN_LEN: u32 = 24;
@@ -237,15 +237,19 @@ pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen, size: u32, out: u
         if size < EXTLOGPEN_LEN {
             return Ok(Reply::Return(0));
         }
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.extlogpen()).or_unsupported(api, Gdi32Case::UnwritableOut)?;
         return Ok(Reply::Return(EXTLOGPEN_LEN));
     }
     if out == 0 {
         return Ok(Reply::Return(LOGPEN_LEN));
     }
+    // 大きさ 0 の出力先は ERROR_NOACCESS (guest/objectw.golden の pen)。
+    if size == 0 {
+        return ctx.fail(WinError::EMPTY_PEN_ROOM, 0);
+    }
     if size < LOGPEN_LEN {
         return Ok(Reply::Return(0));
     }
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.logpen()).or_unsupported(api, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(LOGPEN_LEN))
 }
