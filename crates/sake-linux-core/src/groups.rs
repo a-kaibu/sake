@@ -1,0 +1,160 @@
+//! プロセスグループとセッションの判断。プロセスの表を読むだけで、何も変えない。
+
+use crate::errno::Errno;
+
+/// グループの判断に要る、一つのプロセス (終わって受け取られていないものも)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Member {
+    /// プロセスの番号。
+    pub process: u32,
+    /// 親の番号。
+    pub parent: u32,
+    /// プロセスグループの番号。
+    pub group: u32,
+    /// セッションの番号。
+    pub session: u32,
+    /// 写されてから、実行するファイルを入れ替えたか。
+    pub executed: bool,
+}
+
+/// `kill` の番号が指す相手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recipient {
+    /// 一つのプロセス。
+    Process(u32),
+    /// 呼んだプロセスのグループ。
+    OwnGroup,
+    /// プロセスグループ。
+    Group(u32),
+    /// 呼んだプロセスと番号 1 の他の全て。
+    Everyone,
+}
+
+impl Recipient {
+    /// `kill(2)` の番号 `number` が指す相手。
+    ///
+    /// # 契約
+    /// - 後: 正はそのプロセス、0 は自分のグループ、-1 は全て、他の負は符号を反したグループ @test(sake-linux-core groups::tests::numbers_name_recipients)
+    #[must_use]
+    pub const fn numbered(number: u32) -> Recipient {
+        match number.cast_signed() {
+            0 => Recipient::OwnGroup,
+            -1 => Recipient::Everyone,
+            signed if signed > 0 => Recipient::Process(number),
+            signed => Recipient::Group(signed.unsigned_abs()),
+        }
+    }
+}
+
+/// `wait4(2)` の待つ子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    /// どの子でも。
+    Any,
+    /// その番号の子。
+    Child(u32),
+    /// 待つプロセスのグループの子。
+    OwnGroup,
+    /// そのグループの子。
+    Group(u32),
+}
+
+impl Wanted {
+    /// `wait4(2)` の番号 `number` が指す子。
+    ///
+    /// # 契約
+    /// - 拒む: 符号を反せないグループの番号なら ESRCH
+    /// - 後: 正はその子、0 は自分のグループ、-1 はどの子でも、他の負は符号を反したグループ @test(sake-linux-core groups::tests::numbers_name_children)
+    pub const fn numbered(number: u32) -> Result<Wanted, Errno> {
+        match number.cast_signed() {
+            -1 => Ok(Wanted::Any),
+            0 => Ok(Wanted::OwnGroup),
+            i32::MIN => Err(Errno::NoProcess),
+            signed if signed > 0 => Ok(Wanted::Child(number)),
+            signed => Ok(Wanted::Group(signed.unsigned_abs())),
+        }
+    }
+
+    /// `parent` (グループは `group`) の待つ子に、`member` が当たるか。
+    ///
+    /// # 契約
+    /// - 後: `parent` の子のうち、指すもの @test(sake-linux-core groups::tests::waited_children_are_children)
+    #[must_use]
+    pub const fn covers(self, member: &Member, parent: u32, group: u32) -> bool {
+        member.parent == parent
+            && match self {
+                Wanted::Any => true,
+                Wanted::Child(only) => only == member.process,
+                Wanted::OwnGroup => member.group == group,
+                Wanted::Group(wanted) => member.group == wanted,
+            }
+    }
+}
+
+fn find(members: &[Member], process: u32) -> Option<&Member> {
+    members.iter().find(|member| member.process == process)
+}
+
+/// グループ (か全て) を指す `recipient` に入るプロセス。`caller` は呼んだプロセス。
+///
+/// # 契約
+/// - 後: グループの全員か、呼んだプロセスと番号 1 の他の全て。`Process` はそのプロセス @test(sake-linux-core groups::tests::what_holds_after_any_changes)
+#[must_use]
+pub fn recipients(members: &[Member], caller: u32, recipient: Recipient) -> Vec<u32> {
+    let own = find(members, caller).map(|member| member.group);
+    let mut chosen = Vec::new();
+    for member in members {
+        let included = match recipient {
+            Recipient::Process(process) => member.process == process,
+            Recipient::OwnGroup => Some(member.group) == own,
+            Recipient::Group(group) => member.group == group,
+            Recipient::Everyone => member.process != caller && member.process != 1,
+        };
+        if included {
+            chosen.push(member.process);
+        }
+    }
+    chosen
+}
+
+/// `setpgid(2)`: `caller` が、番号 `process` のプロセスをグループ `group` に入れる。
+///
+/// # 契約
+/// - 拒む: 負のグループは EINVAL、自分でも子でもないプロセスは ESRCH、別のセッションの子・セッションの長・同じセッションに無いグループは EPERM、実行するファイルを入れ替えた子は EACCES
+/// - 後: 入れるプロセスと、そのグループ。0 は、プロセスなら自分、グループならそのプロセスの番号 @test(groups_behave_like_linux) @test(sake-linux-core groups::tests::what_holds_after_any_changes)
+pub fn join(members: &[Member], caller: u32, process: u32, group: u32) -> Result<(u32, u32), Errno> {
+    let process = if process == 0 { caller } else { process };
+    let group = if group == 0 { process } else { group };
+    if group.cast_signed() < 0 {
+        return Err(Errno::Invalid);
+    }
+    let me = find(members, caller).ok_or(Errno::NoProcess)?;
+    let moved = find(members, process).ok_or(Errno::NoProcess)?;
+    if moved.parent == caller {
+        if moved.session != me.session {
+            return Err(Errno::NotPermitted);
+        }
+        if moved.executed {
+            return Err(Errno::Access);
+        }
+    } else if process != caller {
+        return Err(Errno::NoProcess);
+    }
+    let there = |member: &Member| member.group == group && member.session == me.session;
+    if moved.session == process || group != process && !members.iter().any(there) {
+        return Err(Errno::NotPermitted);
+    }
+    Ok((process, group))
+}
+
+/// `setsid(2)`: `caller` が新しいセッションを作れるか。
+///
+/// # 契約
+/// - 拒む: 番号が `caller` のグループがあれば EPERM
+/// - 後: 新しいセッションとグループの番号 (呼んだプロセスの番号) @test(groups_behave_like_linux) @test(sake-linux-core groups::tests::what_holds_after_any_changes)
+pub fn lead(members: &[Member], caller: u32) -> Result<u32, Errno> {
+    if members.iter().any(|member| member.group == caller) { Err(Errno::NotPermitted) } else { Ok(caller) }
+}
+
+#[cfg(test)]
+mod tests;

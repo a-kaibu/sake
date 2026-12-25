@@ -3644,6 +3644,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
   8 `sake_gdiplus::objects::Objects`,
   9 { 1? `sake_gdiplus::text::Hint`, },
+  10? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_gdiplus::image::file::Asked`, },
 };
 `sake_gdiplus::brush::Brush` = <
   1 { 1 u32, },
@@ -3724,6 +3725,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus::image::Image` = {
   1 u32,
 };
+`sake_gdiplus::image::file::Asked` = {
+  1 `sake_gdiplus::image::file::Loader`,
+  2 u32,
+};
+`sake_gdiplus::image::file::Loader` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_gdiplus::image::sheet::Loan` = {
   1 u32,
   2 u32,
@@ -3753,6 +3764,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 u32,
+  4? { 1? u32, },
 };
 `sake_gdiplus::objects::Objects` = {
   1 list { 1 u32, 2 `sake_gdiplus_rules::matrix::Matrix`, },
