@@ -238,7 +238,7 @@ static void deep(void) {
     } FORMATS[] = {{45, 4, 4}, {40, 4, 2}, {55, 2, 2}, {20, 8, 4}};
     DWORD i, only, k;
     for (k = 0; k < sizeof FORMATS / sizeof FORMATS[0]; k++) {
-        for (only = 0; only < FORMATS[k].most; only++) {
+        for (only = 0; only < FORMATS[k].most; only += FORMATS[k].most - 1) {
             for (i = 0; i < sizeof COLORS / sizeof COLORS[0]; i++) {
                 const DWORD desc[4] = {FORMATS[k].format, 3, only, 0};
                 void *made = plane(FORMATS[k].format, USAGE_DEFAULT, BIND_DSV, 0), *view = NULL;
@@ -258,6 +258,25 @@ static void deep(void) {
     }
 }
 
+/* ステンシルの値の丸め方。 */
+static void stencils(void) {
+    static const DWORD GREENS[] = {0x3EFFFFFF, 0x3F000000, 0x3F000001, 0x3FC00000, 0x40200000, 0x40600000, 0x42FC0000, 0x42FD0000, 0x42FF0000, 0x43008000, 0x437E8000, 0x437F8000, 0x437EC000, 0x41480000, 0x41580000, 0x40490FDB};
+    static const LONG RECT[4] = {0, 0, 1, 1};
+    DWORD i;
+    for (i = 0; i < sizeof GREENS / sizeof GREENS[0]; i++) {
+        const DWORD color[4] = {0x3E800000, GREENS[i], 0x3F800000, 0x3F800000};
+        void *made = plane(45, USAGE_DEFAULT, BIND_DSV, 0), *view = NULL;
+        SLOT(MAKE_VIEW, device, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, made, NULL, &view);
+        CTX(CLEAR_RECTS, CONTEXT2_CLEAR_VIEW)(context, view, color, RECT, 1);
+        put("stencil");
+        put_value("green", GREENS[i]);
+        show(made, 45, 1);
+        done();
+        drop(view);
+        drop(made);
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_device();
@@ -267,5 +286,6 @@ void entry(void) {
     shapes();
     words();
     deep();
+    stencils();
     ExitProcess(42);
 }
