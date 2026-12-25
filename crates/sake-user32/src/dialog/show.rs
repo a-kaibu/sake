@@ -13,6 +13,7 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::error::WinError;
+use sake::run::CodePage;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -54,8 +55,21 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
 
+/// 隠れたモードレスのダイアログを活性にしてフォーカスを移した後の最後のエラー。
+///
+/// # 契約
+/// - 後: 日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_INVALID_HANDLE @test(sake::guests dlgmodeless::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: コードページはどちらでも (比べるだけ)
+const fn activation_error(code_page: CodePage) -> WinError {
+    match code_page {
+        CodePage::Japanese => WinError::FILE_NOT_FOUND,
+        CodePage::Western => WinError::INVALID_HANDLE,
+    }
+}
+
 /// 活性にしたモードレスのダイアログ `hwnd` の最初の WS_TABSTOP の子へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送って
-/// `hwnd` を返す。最後のエラーは ERROR_FILE_NOT_FOUND になる (Windows 実機 guest/dlgmodeless.golden の hidden.result)。
+/// `hwnd` を返す。最後のエラーは [`activation_error`]。
 ///
 /// # 契約
 /// - 拒む: WS_TABSTOP の子の無いダイアログなら `End`
@@ -69,7 +83,7 @@ pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
         Step::Focus(first),
         Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)),
         Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
-        Step::Error(WinError::FILE_NOT_FOUND),
+        Step::Error(activation_error(ctx.core().code_page)),
     ];
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }

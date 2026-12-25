@@ -10,7 +10,7 @@ hidden:
   msg 0x00000006 0x00000001 0
   msg 0x00000400 0 0
   msg 0x00000127 0x00000003 0
-hidden.result=dlg error=0x00000002
+hidden.result=dlg error=0x00000006
 hidden.window=0x00000001 visible=0x00000000 focus=c0x00000001 active=dlg
   msg 0x00000281 0x00000001 big
   msg 0x00000007 c0x00000001 0
