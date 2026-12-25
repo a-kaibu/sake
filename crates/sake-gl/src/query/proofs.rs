@@ -1,5 +1,6 @@
 //! 読む呼び出しの Kani の証明: 知っている語だけに答え、書いた値が決めた個数で返る。
 
+use crate::shared::Shared;
 use super::{GlString, Look};
 use crate::command::layout::Shape;
 use crate::command::{Command, Given};
@@ -15,7 +16,7 @@ fn gl_query_lengths() {
     let (which, name): (u32, u32) = kani::any();
     let length = |shape: Shape| match shape {
         Shape::Unknown => None,
-        Shape::One => Some(1),
+        Shape::One | Shape::Part => Some(1),
         Shape::Three => Some(3),
         Shape::Four | Shape::Color => Some(4),
     };
@@ -38,9 +39,9 @@ fn gl_query_lengths() {
 fn gl_query_values() {
     let (value, word): (f32, i32) = kani::any();
     let mut context = fresh();
-    assert!(context.apply(&Command::Light(0x4000, 0x1207, Given::One(value))).is_err() == (value < 0.0));
-    assert!(context.apply(&Command::Index(value)) == Ok(()));
-    assert!(context.apply(&Command::Viewport([word, 2, 3, 4])) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::Light(0x4000, 0x1207, Given::One(value))).is_err() == (value < 0.0));
+    assert!(context.apply(&mut Shared::default(), &Command::Index(value)) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::Viewport([word, 2, 3, 4])) == Ok(()));
     let single = |values: Result<Vec<Value>, GlError>| match values.as_deref() {
         Ok([Value::Float(held)]) => Some(held.to_bits()),
         Ok(_) | Err(_) => None,

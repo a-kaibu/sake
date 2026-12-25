@@ -6,6 +6,7 @@ use crate::fog::FogScalar;
 use crate::light::{LightScalar, Tracked};
 use crate::texture::blend::EnvName;
 use crate::texture::coords::GenName;
+use crate::texture::object::ParamName;
 
 /// 名前ごとの、番地の先の数の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub enum Shape {
     Unknown,
     /// 一つの数。
     One,
+    /// 色の一つの成分 (整数なら倍率を掛ける)。
+    Part,
     /// 三つの数。
     Three,
     /// 四つの数。
@@ -75,6 +78,20 @@ impl Shape {
         }
     }
 
+    /// glTexParameter の名前の並び。
+    ///
+    /// # 契約
+    /// - 後: 縁の色は四つの成分、優先度は一つの成分、他の知っている名前は一つ @test(sake-gl command::tests::vectors_have_the_length_of_their_name) @test(sake::guests gltexname::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of_texture(name: u32) -> Shape {
+        match ParamName::new(name) {
+            Some(ParamName::Border) => Shape::Color,
+            Some(ParamName::Priority) => Shape::Part,
+            Some(ParamName::Grow | ParamName::Shrink | ParamName::WrapS | ParamName::WrapT) => Shape::One,
+            None => Shape::Unknown,
+        }
+    }
+
     /// glTexEnv の名前の並び。
     ///
     /// # 契約
@@ -107,7 +124,7 @@ impl Shape {
     /// - 後: 色の成分なら倍率を掛けた値、他はそのままの値 @test(sake-gl command::tests::vectors_have_the_length_of_their_name)
     pub fn number<T: Component>(self, value: T) -> f32 {
         match self {
-            Shape::Color => value.color(),
+            Shape::Color | Shape::Part => value.color(),
             Shape::Unknown | Shape::One | Shape::Three | Shape::Four => value.number(),
         }
     }

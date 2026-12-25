@@ -1,5 +1,7 @@
 //! 文脈の積み場と誤りの Kani の証明。
 
+use crate::shared::Shared;
+use crate::texture::{Held, Pair, Textures};
 use super::Context;
 use crate::command::Command;
 use crate::enable::{Cap, Group, Mask};
@@ -59,14 +61,14 @@ fn gl_matrix_stacks() {
             let tops = [context.matrices.modelview.top(), context.matrices.projection.top(), context.matrices.texture.top()];
             MODES.into_iter().zip(tops).all(|(other, top)| part(top) == part(if other == mode { expected } else { Matrix::IDENTITY }))
         };
-        assert!(context.apply(&Command::PopMatrix) == Err(GlError::StackUnderflow));
-        assert!(context.apply(&Command::LoadMatrix(given)) == Ok(()));
+        assert!(context.apply(&mut Shared::default(), &Command::PopMatrix) == Err(GlError::StackUnderflow));
+        assert!(context.apply(&mut Shared::default(), &Command::LoadMatrix(given)) == Ok(()));
         assert!(holds(&context, given));
-        assert!(context.apply(&Command::PushMatrix) == Ok(()));
+        assert!(context.apply(&mut Shared::default(), &Command::PushMatrix) == Ok(()));
         assert!(holds(&context, given));
-        assert!(context.apply(&Command::LoadIdentity) == Ok(()));
+        assert!(context.apply(&mut Shared::default(), &Command::LoadIdentity) == Ok(()));
         assert!(holds(&context, Matrix::IDENTITY));
-        assert!(context.apply(&Command::PopMatrix) == Ok(()));
+        assert!(context.apply(&mut Shared::default(), &Command::PopMatrix) == Ok(()));
         assert!(holds(&context, given));
     }
 }
@@ -79,7 +81,7 @@ fn gl_matrix_products() {
     kani::assume(x.is_finite() && y.is_finite() && z.is_finite());
     let top = |command: &Command| {
         let mut context = fresh();
-        (context.apply(command), context.matrices.modelview.top())
+        (context.apply(&mut Shared::default(), command), context.matrices.modelview.top())
     };
     let Matrix([a, b, c, d]) = Matrix::IDENTITY;
     assert!(top(&Command::MultMatrix(Matrix::translation(x, y, z))) == (Ok(()), Matrix([a, b, c, [x, y, z, 1.0]])));
@@ -97,19 +99,25 @@ fn gl_matrix_projections() {
     assert!(planes.perspective() == if flat || near <= 0.0 || far <= 0.0 { Err(GlError::InvalidValue) } else { Ok(()) });
 }
 
-/// 状態を積んで変えて下ろすと、マスクの組だけが戻る。
+/// テクスチャの名前を戻すのを何もしないものにする (名前の表は、状態の組の戻し方の証明に要らず、解けなくなる)。
+fn keep_names(_: &mut Textures, _: &mut Shared, _: &Pair<Held>) -> Result<(), GlError> {
+    Ok(())
+}
+
+/// 状態を積んで変えて下ろすと、マスクの組だけが戻る。テクスチャの名前の戻し方は sake-gl の texture の試験が見る。
 #[kani::proof]
+#[kani::stub(Textures::give_back, keep_names)]
 #[kani::unwind(66)]
 fn gl_attributes() {
     let (mask, width, size): (u32, f32, f32) = kani::any();
     kani::assume(width > 0.0 && size > 0.0);
     let mut context = fresh();
-    assert!(context.apply(&Command::PopAttrib) == Err(GlError::StackUnderflow));
-    assert!(context.apply(&Command::PushAttrib(mask)) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::PopAttrib) == Err(GlError::StackUnderflow));
+    assert!(context.apply(&mut Shared::default(), &Command::PushAttrib(mask)) == Ok(()));
     for command in [Command::LineWidth(width), Command::PointSize(size), Command::MatrixMode(0x1701), Command::DepthMask(7), Command::ClearStencil(9), Command::Enable(0xb71, true)] {
-        assert!(context.apply(&command) == Ok(()));
+        assert!(context.apply(&mut Shared::default(), &command) == Ok(()));
     }
-    assert!(context.attribute_depth() == 1 && context.apply(&Command::PopAttrib) == Ok(()) && context.attribute_depth() == 0);
+    assert!(context.attribute_depth() == 1 && context.apply(&mut Shared::default(), &Command::PopAttrib) == Ok(()) && context.attribute_depth() == 0);
     let has = |group| Mask(mask).has(group);
     let groups = &context.groups;
     assert!(groups.line.width == if has(Group::Line) { 1.0 } else { width });
