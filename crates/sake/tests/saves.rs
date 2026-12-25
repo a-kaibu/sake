@@ -258,6 +258,7 @@ mod saves {
             "d3d9query" "d3d11state" "d3d12dev" "d2dgeom" "dwtypo" "wicstream" "olestream" "webhost" "wmi";
         "2": "apcwait";
         "3": "x64fls" "x64locks";
+        "4": "d3d9cube";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。
