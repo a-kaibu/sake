@@ -136,7 +136,7 @@ static CLASSES: [Class; 1] = [Class {
 }];
 
 /// 呼んだ手続きが戻った後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, Save)]
 #[save(through = Written)]
 pub enum Next {
     /// IWICPalette_GetColorCount_Proxy の呼んだメソッド。

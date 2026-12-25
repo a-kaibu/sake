@@ -733,6 +733,7 @@ pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
     let contents = Contents { path: arguments.first().copied().unwrap_or_default(), arguments: &arguments, environment: &[] };
     let options = mac::Options { step_limit, ..mac::Options::default() };
     let mut host = JsHost::default();
+    let mut input = JsInput::new(STANDARD_INPUT.with(taken));
     let mut files = match home::files() {
         Ok(files) => files,
         Err(error) => {
@@ -741,9 +742,9 @@ pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
         }
     };
     let ran = wide_profile(translate).and_then(|profile| {
-        let Some(profile) = profile else { return Ok((mac::run(&mut host, &mut Reference, &mut files, &exe, contents, options), None)) };
+        let Some(profile) = profile else { return Ok((mac::run(&mut host, &mut input, &mut Reference, &mut files, &exe, contents, options), None)) };
         let mut translator = wide_translator::<X64>(profile)?;
-        let outcome = mac::run(&mut host, &mut translator, &mut files, &exe, contents, options);
+        let outcome = mac::run(&mut host, &mut input, &mut translator, &mut files, &exe, contents, options);
         Ok((outcome, Some(wide_counts(&translator))))
     });
     let Some((outcome, stats)) = settled(ran) else { return u32::MAX };

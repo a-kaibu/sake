@@ -14,7 +14,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::ddraw::d3d::fvf_stride;
+use sake_raster::fixed3d::fvf_stride;
 use sake::win::state;
 
 /// D3DUSAGE_WRITEONLY。

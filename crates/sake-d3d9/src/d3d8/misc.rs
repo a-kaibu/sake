@@ -11,7 +11,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::beam::raster_status;
+use sake_d3d9_core::common::beam::raster_status;
 
 /// E_FAIL。
 const FAIL: u32 = 0x8000_4005;
@@ -208,7 +208,7 @@ pub(super) fn draw_tri_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segme
 pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetRasterStatus";
     ctx.dll().device(API, this.0)?;
-    let words = raster_status(ctx.now().nanos(), display_mode(ctx))?;
+    let words = raster_status(ctx.now().nanos(), display_mode(ctx)).ok_or(sake::win::state("画面の更新の速さ"))?;
     put_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }

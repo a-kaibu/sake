@@ -4,12 +4,12 @@ use sake_save::Save;
 use sake_raster::geom::Rect;
 
 /// D3DFMT_A8R8G8B8。
-pub(super) const A8R8G8B8: u32 = 21;
+pub const A8R8G8B8: u32 = 21;
 /// D3DFMT_X8R8G8B8。
-pub(super) const X8R8G8B8: u32 = 22;
+pub const X8R8G8B8: u32 = 22;
 /// 深度の面の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum DepthFormat {
+pub enum DepthFormat {
     /// D3DFMT_D16。
     #[save(1)]
     D16,
@@ -35,7 +35,8 @@ impl DepthFormat {
     /// - 後: [`DepthFormat::word`] の逆 @kani(d3d9_depth_formats)
     ///
     /// 篩型で絞らない: 語はどの値でも (分けるだけ)
-    pub(super) const fn from_word(word: u32) -> Option<DepthFormat> {
+    #[must_use]
+    pub const fn from_word(word: u32) -> Option<DepthFormat> {
         match word {
             80 => Some(DepthFormat::D16),
             75 => Some(DepthFormat::D24S8),
@@ -51,7 +52,8 @@ impl DepthFormat {
     /// # 契約
     /// - 後: [`DepthFormat::from_word`] の逆 @kani(d3d9_depth_formats)
     #[flux_rs::spec(fn(Self) -> u32{v: v == 80 || v == 75 || v == 77 || v == 70 || v == 82})]
-    pub(super) const fn word(self) -> u32 {
+    #[must_use]
+    pub const fn word(self) -> u32 {
         match self {
             DepthFormat::D16 => 80,
             DepthFormat::D24S8 => 75,
@@ -65,7 +67,8 @@ impl DepthFormat {
     ///
     /// # 契約
     /// - 後: D24S8 だけ真 @test(sake::guests d3d9pure::the_default_host_matches_windows)
-    pub(super) const fn has_stencil(self) -> bool {
+    #[must_use]
+    pub const fn has_stencil(self) -> bool {
         match self {
             DepthFormat::D24S8 => true,
             DepthFormat::D16 | DepthFormat::D24X8 | DepthFormat::D16Lockable | DepthFormat::D32fLockable => false,
@@ -76,7 +79,8 @@ impl DepthFormat {
     ///
     /// # 契約
     /// - 後: 名前に LOCKABLE の付く二つだけ真 @kani(d3d9_depth_formats)
-    pub(super) const fn lockable(self) -> bool {
+    #[must_use]
+    pub const fn lockable(self) -> bool {
         match self {
             DepthFormat::D16Lockable | DepthFormat::D32fLockable => true,
             DepthFormat::D16 | DepthFormat::D24S8 | DepthFormat::D24X8 => false,
@@ -90,7 +94,8 @@ impl DepthFormat {
 /// - 後: 大きい方の、最も高い立ったビットの位置に 1 を足した数。両方 0 なら 0 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_level_sizes)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (全ての語で定まる)
-pub(super) const fn full_chain(width: u32, height: u32) -> u32 {
+#[must_use]
+pub const fn full_chain(width: u32, height: u32) -> u32 {
     u32::BITS.wrapping_sub((width | height).leading_zeros())
 }
 
@@ -100,7 +105,8 @@ pub(super) const fn full_chain(width: u32, height: u32) -> u32 {
 /// - 後: `size` を 2 の `level` 乗で割って切り捨て、0 なら 1 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_level_sizes)
 ///
 /// 篩型で絞らない: 長さはどの値でも (全ての語で定まる)
-pub(super) const fn level_size(size: u32, level: u32) -> u32 {
+#[must_use]
+pub const fn level_size(size: u32, level: u32) -> u32 {
     match size.checked_shr(level) {
         Some(0) | None => 1,
         Some(left) => left,
@@ -109,11 +115,11 @@ pub(super) const fn level_size(size: u32, level: u32) -> u32 {
 
 /// Clear の旗。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct ClearFlags {
+pub struct ClearFlags {
     /// 描く先の色を塗る (D3DCLEAR_TARGET)。
-    pub(super) target: bool,
+    pub target: bool,
     /// 深度を塗る (D3DCLEAR_ZBUFFER)。
-    pub(super) depth: bool,
+    pub depth: bool,
 }
 
 /// Clear の旗 `flags` を、深度の面 `depth` の装置で読む。
@@ -126,7 +132,8 @@ pub(super) struct ClearFlags {
 /// - 後: 色の旗 (1) と深度の旗 (2) @kani(d3d9_clear_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-pub(super) const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Option<ClearFlags> {
+#[must_use]
+pub const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Option<ClearFlags> {
     let read = ClearFlags { target: flags & 1 != 0, depth: flags & 2 != 0 };
     let stencil = flags & 4 != 0;
     let paintable = match depth {
@@ -156,7 +163,8 @@ fn filled(rect: &Rect<i32>) -> Option<Rect<u32>> {
 /// - 後: 同じ座標の矩形 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows) @kani(d3d9_lock_rects)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-pub(super) fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
+#[must_use]
+pub fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
     filled(rect).filter(|given| given.right <= width && given.bottom <= height)
 }
 
@@ -167,7 +175,8 @@ pub(super) fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect
 /// - 後: 右と下を面の端までにした矩形。面に収まる矩形なら [`lockable`] と同じ @test(sake::guests d3d9cube::the_default_host_matches_windows) @kani(d3d9_lock_rects)
 ///
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
-pub(super) fn lock_part(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
+#[must_use]
+pub fn lock_part(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
     filled(rect)?.overlap(Rect { left: 0, top: 0, right: width, bottom: height })
 }
 
@@ -177,6 +186,7 @@ pub(super) fn lock_part(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rec
 /// - 後: 精度の欄は 0、他の桁は変わらない @kani(d3d9_single_control)
 ///
 /// 篩型で絞らない: 制御語はどの値でも (全ての語で定まる)
-pub(super) const fn single_control(control: u16) -> u16 {
+#[must_use]
+pub const fn single_control(control: u16) -> u16 {
     control & !0x0300
 }

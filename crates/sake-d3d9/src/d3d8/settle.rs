@@ -7,7 +7,7 @@ use super::adapter::{mode_sizes, samples};
 use sake::run::Screen;
 use sake_save::Save;
 use crate::d3d8::cases::D3d8Case;
-use sake_ddraw::d3d::Answer;
+use sake_d3d9_core::common::Answer;
 
 /// D3DPRESENT_PARAMETERS の語の数。
 pub(super) const PRESENT: usize = 13;

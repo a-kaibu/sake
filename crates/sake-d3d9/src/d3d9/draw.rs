@@ -6,11 +6,11 @@
 use sake::win::args::{ComObject, DataLength, Index, ValueType};
 use std::rc::Rc;
 
-use super::bits::{A8R8G8B8, X8R8G8B8};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
 use super::copy::texels;
 use super::image::{POOL_MANAGED, Shape, Spot};
 use super::rendertarget::Viewport;
-use super::state::{Key, STREAMS, State, Z_ENABLE, set_value};
+use super::state::{Key, STREAMS, State, Z_ENABLE, layout, set_value};
 use super::texture::{Form, Place, Texture};
 use super::update::refresh;
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -304,7 +304,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     let device = ctx.dll().device(api, this)?;
     let pipeline = pipeline_of(&device.state, device.depth.is_some()).ok_or(unsupported(api, D3d9Case::DrawState))?;
     let (target, depth, bound, viewport) = (device.target, device.depth, device.state.bound(Key::Texture(0)), Viewport::of(&device.state)?);
-    let vertex = Vertex::from_fvf(device.state.layout()?.form()).filter(|vertex| stride >= vertex.bytes()).ok_or(unsupported(api, D3d9Case::DrawVertex))?;
+    let vertex = Vertex::from_fvf(layout(&device.state)?.form()).filter(|vertex| stride >= vertex.bytes()).ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let corners: Option<Vec<Corner>> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect();
     let corners = corners.ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let triangles = triangles(kind, corners.len());

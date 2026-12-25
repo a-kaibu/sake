@@ -55,32 +55,59 @@ pub(super) const fn empty_name_handle(key: u32) -> Option<u32> {
     if key >= PREDEFINED_FIRST { Some(key) } else { None }
 }
 
-/// RegEnumValueA の番号の指すもの。
+/// 名前の入れ物の大きさに対して書くもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Listing {
-    /// 番号の値が無い (ERROR_NO_MORE_ITEMS)。
-    End,
-    /// 番号の値を書く。
-    Value,
-    /// 値はあるが、並びを測っていない。
-    Unordered,
+pub(super) enum Room {
+    /// 名前と 0 が入る。
+    Fits,
+    /// A 版で 1 文字だけ足りない: 終わりを切った名前と 0 を書いて ERROR_MORE_DATA。
+    Cut,
+    /// 何も書かずに ERROR_MORE_DATA。
+    Short,
 }
 
-/// RegEnumValueA の番号 `index` の指すもの (値の数 `values`、並びを測ったキーか `ordered`)。
+/// `length` 文字の名前を `room` 文字の入れ物へ書くもの。
 ///
 /// # 契約
-/// - 後: 値が無いか、並びを測ったキーで番号が値の数以上なら `End` (guest/regopen.golden の d3d.values_end・guest/wincurver.golden の最後の enum)、並びを測ったキーの他の番号は `Value`、測っていないキーに値があれば `Unordered` @kani(registry_open_answers)
+/// - 後: 0 まで入れば `Fits`、A 版で名前の長さと同じ大きさなら `Cut`、他は `Short` (guest/regenum.golden) @kani(registry_open_answers)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-pub(super) const fn value_listing(values: u32, index: u32, ordered: bool) -> Listing {
-    if values == 0 {
-        Listing::End
-    } else if !ordered {
-        Listing::Unordered
-    } else if index >= values {
-        Listing::End
+pub(super) const fn name_room(chars: Chars, room: u32, length: u32) -> Room {
+    if room > length {
+        Room::Fits
+    } else if matches!(chars, Chars::Ansi) && room == length && length > 0 {
+        Room::Cut
     } else {
-        Listing::Value
+        Room::Short
+    }
+}
+
+/// 列挙する値の中身の受け取り先に対する答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Slot {
+    /// 名前か中身が入らない (ERROR_MORE_DATA)。
+    More,
+    /// 中身の受け取り先が無い: 大きさだけで成功する。
+    Sizes,
+    /// 中身を書く。
+    Contents,
+}
+
+/// 名前が入ったか `named` と、中身の受け取り先 `data`・入れ物の大きさ `capacity`・中身の大きさ `needed` の答え。
+///
+/// # 契約
+/// - 後: 名前が入らなければ `More`、中身の受け取り先が無ければ `Sizes`、入れ物が小さければ `More`、他は `Contents` @kani(registry_query_delivery)
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
+pub(super) const fn value_slot(named: bool, data: u32, capacity: u32, needed: u32) -> Slot {
+    if !named {
+        Slot::More
+    } else if data == 0 {
+        Slot::Sizes
+    } else if capacity < needed {
+        Slot::More
+    } else {
+        Slot::Contents
     }
 }
 

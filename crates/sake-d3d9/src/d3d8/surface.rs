@@ -14,7 +14,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_ddraw::d3d::Answer;
+use sake_d3d9_core::common::Answer;
 
 /// D3DRTYPE_SURFACE。
 const SURFACE: u32 = 1;
