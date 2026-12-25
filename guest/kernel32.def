@@ -112,6 +112,7 @@ FindResourceW@12
 FlsAlloc@4
 FlsFree@4
 FlsGetValue@4
+FlsGetValue2@4
 FlsSetValue@8
 FlushConsoleInputBuffer@4
 FlushFileBuffers@4
