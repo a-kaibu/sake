@@ -207,6 +207,10 @@ pub struct Image<'a> {
     pub registers: Registers,
     /// 入口より先に動的リンカ (`/usr/lib/dyld`) を始めるか。
     pub linker: bool,
+    /// 置き場所を選ばないプログラムをずらした量。
+    pub slide: u64,
+    /// 動的リンカが番地を書いた後で読むだけにする範囲 (印 `SG_READ_ONLY` のセグメント) の、始まりと終わり (頁の倍数)。
+    pub sealed: Option<(u64, u64)>,
 }
 
 /// `file` を実行するときのメモリを決める。`slide` は、置き場所を選ばないプログラム (PIE) をずらす量 (頁の倍数)。
@@ -307,7 +311,7 @@ fn program<'a>(file: &'a [u8], slice: Slice, head: &Head, slide: u64) -> Result<
         Begin::Thread(start) => (start.entry.wrapping_add(slide), None),
         Begin::Main { offset, stack_size } => (space.base.wrapping_add(offset), Some(Main { stack_size })),
     };
-    Ok(Image { lowest: space.lowest, regions: space.regions, entry, main, stack, registers, linker })
+    Ok(Image { lowest: space.lowest, regions: space.regions, entry, main, stack, registers, linker, slide, sealed: space.sealed })
 }
 
 /// 動的リンカを使うか。版と動的リンカの指定は一つずつまで。

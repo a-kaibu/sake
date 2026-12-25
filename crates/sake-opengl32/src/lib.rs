@@ -42,7 +42,9 @@ use sake::win::ctx::DllState as _;
 use sake::win::leaf::{Hooks, Loans};
 use sake::win::state;
 
-use self::contexts::{Current, FIRST_CONTEXT, Held, Hglrc};
+use sake_gl::held::{ContextHandle, Held};
+
+use self::contexts::{Current, FIRST_CONTEXT};
 use self::answers::Target;
 
 /// opengl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。opengl32 を読み込んでから放すまでの間だけ続く。
@@ -56,10 +58,10 @@ pub struct Opengl32 {
     surfaces: BTreeMap<Target, Frame>,
     /// 文脈。
     #[save(3)]
-    contexts: BTreeMap<Hglrc, Held>,
+    contexts: BTreeMap<ContextHandle, Held>,
     /// 組の文脈どうしが共にするもの。
     #[save(9, absent = BTreeMap::new())]
-    shared: BTreeMap<Hglrc, Shared>,
+    shared: BTreeMap<ContextHandle, Shared>,
     /// スレッドごとの今の文脈。
     #[save(4)]
     current: BTreeMap<ThreadId, Current>,
