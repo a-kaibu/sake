@@ -8,22 +8,22 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::args::{ComObject, Millis, Number};
+use sake::win::args::{ComObject, Millis, Number};
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Duration, Instant, Interruptible, IoId, WaitMode, WaitStart};
 
-use crate::end::{End, or_limit};
-use crate::guest::Va;
-use crate::host::{Output, Sound, SoundStream};
-use crate::win::api::{Dll, unsupported};
-use crate::win::cases::QuartzCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::leaf::Finished;
-use crate::win::kernel32::file::{Started, Unstarted, whole_bytes};
-use crate::win::ole32::com::S_OK;
-use crate::win::{Answered, Pending, Reply, Whole, state};
+use sake::end::{End, or_limit};
+use sake::guest::Va;
+use sake::host::{Output, Sound, SoundStream};
+use sake::win::api::{Dll, unsupported};
+use crate::cases::QuartzCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::leaf::Finished;
+use sake::win::kernel32::file::{Started, Unstarted, whole_bytes};
+use sake::win::ole32::com::S_OK;
+use sake::win::{Answered, Pending, Reply, Whole, state};
 
 use super::playback::{Completion, FilterState, Left, Playback};
 use super::score::{self, Unread};

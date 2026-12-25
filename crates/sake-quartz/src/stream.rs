@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use sake_mpeg1::{Audio, Broken, Channels, Frame, Payload, Splitter, Ticks, Video, last_shown, sound_end};
 
-use crate::win::division::floor_div;
+use sake::win::division::floor_div;
 
 /// 映像の、読まずに溜めておくバイト数。
 const PICTURES_AHEAD: usize = 0x4_0000;

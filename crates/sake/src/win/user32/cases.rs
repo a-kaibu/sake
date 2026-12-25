@@ -107,6 +107,7 @@ cases! {
         DialogKeyOutsideControl = "IsDialogMessageA の、ダイアログの直の子でないウィンドウへのキー",
         DialogLargerThanWorkArea = "作業の領域より大きいダイアログ",
         DialogMenuOrClass = "メニューかクラスのあるダイアログのテンプレート",
+        SentWhileWaiting = "WaitForCompletion の間に別のスレッドから SendMessage で送られたメッセージ",
         UnmeasuredQueueStatus = "まだ積んでいないマウスの動きのあるときの、QS_MOUSEMOVE の GetQueueStatus",
         UpdateRectErase = "消去を送る GetUpdateRect",
         CancelModeWithCapture = "マウスを捕まえている間の WM_CANCELMODE",

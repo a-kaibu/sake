@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 
 use sake_mpeg1::Frame;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::api::unsupported;
-use crate::win::cases::QuartzCase;
-use crate::win::args::{Capacity, DataLength, MovieNumber, Number};
-use crate::win::ctx::Ctx;
-use crate::win::{Reply, state};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::api::unsupported;
+use crate::cases::QuartzCase;
+use sake::win::args::{Capacity, DataLength, MovieNumber, Number};
+use sake::win::ctx::Ctx;
+use sake::win::{Reply, state};
 
 use super::Quartz;
 use super::stream::{Moment, Progress, Stream, Unplayable};
@@ -92,8 +92,8 @@ const fn following(last: u32) -> Option<u32> {
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, Va, DataLength) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn chunk(ctx: &mut Ctx<'_, '_, Quartz>, data: Va, size: DataLength) -> Result<Result<Vec<u8>, Reply>, End> {
     let mut bytes = vec![0u8; usize::try_from(size.0).map_err(|_| state("動画の塊の大きさ"))?];
-    let read = crate::win::abi::read_into(ctx.process(), ctx.env(), data, &mut bytes);
-    Ok(crate::win::abi::Guest::or_raise(read, ctx.at())?.map(|()| bytes))
+    let read = sake::win::env::abi::read_into(ctx.process(), ctx.env(), data, &mut bytes);
+    Ok(sake::win::env::abi::Guest::or_raise(read, ctx.at())?.map(|()| bytes))
 }
 
 /// `MusicGraph()`: MIDI の音楽だけを鳴らす、互換層のフィルタグラフの IGraphBuilder。
@@ -309,7 +309,7 @@ pub(super) fn mpeg_draw(ctx: &mut Ctx<'_, '_, Quartz>, (id, bits, out): (MovieNu
 /// 篩型で絞らない: 番地と番号はゲストの quartz.dll が決める
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (MovieNumber, Va, Capacity, Va)) -> Result<Reply, End>)]
 pub(super) fn mpeg_sound(ctx: &mut Ctx<'_, '_, Quartz>, (id, out, size, written): (MovieNumber, Va, Capacity, Va)) -> Result<Reply, End> {
-    let most = usize::try_from(size.0).map_err(|_| state("音の塊の大きさ"))?;
+    let most = usize::try_from(size.get()).map_err(|_| state("音の塊の大きさ"))?;
     let bytes = match made(stream(ctx, id)?.sound(most).map_err(refused)?) {
         Ok(bytes) => bytes,
         Err(answer) => return Ok(Reply::Return(answer)),

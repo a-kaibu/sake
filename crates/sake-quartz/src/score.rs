@@ -5,7 +5,7 @@
 
 use kome::Duration;
 
-use crate::win::cases::QuartzCase;
+use crate::cases::QuartzCase;
 
 #[cfg(kani)]
 mod proofs;
@@ -270,7 +270,7 @@ const fn data_len(status: u8) -> usize {
 #[cfg(test)]
 mod tests {
     use super::{Unread, length};
-    use crate::win::cases::QuartzCase;
+    use crate::cases::QuartzCase;
 
     /// 見出しと、中身を並べたトラック。
     fn song(format: u16, count: u16, division: u16, tracks: &[&[u8]]) -> Vec<u8> {

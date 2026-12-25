@@ -87,7 +87,7 @@ leaves! {
         Msimg32 = msimg32: sake_display::msimg32;
         Msvfw32 = msvfw32: sake::win::msvfw32;
         Psapi = psapi: sake::win::psapi;
-        Quartz = quartz: sake::win::quartz;
+        Quartz = quartz: sake_quartz;
         Rpcrt4 = rpcrt4: sake::win::rpcrt4;
         Sfc = sfc: sake::win::sfc;
         Shcore = shcore: sake_display::shcore;
@@ -100,7 +100,7 @@ leaves! {
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
     }
     borrowing {
-        Sakequartz = sake::win::quartz::host;
+        Sakequartz = sake_quartz::host;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
         Xaudio2_8 = sake::win::xaudio2_8;

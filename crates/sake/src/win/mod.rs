@@ -14,7 +14,6 @@ mod calls;
 mod crt;
 pub mod ctx;
 mod opengl32;
-pub mod quartz;
 pub mod winhttp;
 pub mod companions;
 pub mod psapi;

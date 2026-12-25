@@ -1,9 +1,9 @@
 //! ゲストの quartz.dll (guest/crt/quartz.c) だけが呼ぶ口の DLL (guest/sakequartz.def)。状態は quartz のもの。
 
 use super::movie::{mpeg_bit_rate, mpeg_close, mpeg_decode, mpeg_draw, mpeg_end, mpeg_facts, mpeg_feed, mpeg_full, mpeg_open, mpeg_rewind, mpeg_sound, mpeg_tail, music_graph};
-use crate::win::api::{Api, api};
+use sake::win::api::{Api, api};
 
-crate::win::leaf::leaf!(Sakequartz);
+sake::win::leaf::leaf!(Sakequartz);
 
 /// この DLL の関数の表。
 static TABLES: [&[Api]; 1] = [&APIS];

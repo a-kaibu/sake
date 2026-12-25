@@ -21,6 +21,7 @@ sake-ddraw.workspace = true
 sake-input.workspace = true
 sake-display.workspace = true
 sake-shlwapi.workspace = true
+sake-quartz.workspace = true
 sake-windowscodecs.workspace = true
 sake-dsound.workspace = true
 

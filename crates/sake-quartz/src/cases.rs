@@ -1,6 +1,6 @@
 //! quartz の関数が止める、扱わない使い方。
 
-cases! {
+sake::cases! {
     /// quartz の、扱わない使い方。
     QuartzCase {
         NotGraph = "フィルタグラフでないポインタ",
@@ -12,7 +12,6 @@ cases! {
         PlayList = "NULL でない再生の並び (予約の引数) の RenderFile",
         SecondRender = "音楽を読み込んだフィルタグラフへの二度目の RenderFile",
         EmptyGraph = "音楽を読み込んでいないフィルタグラフの再生と一時停止",
-        SentWhileWaiting = "WaitForCompletion の間に別のスレッドから SendMessage で送られたメッセージ",
         ChangedWhileWaiting = "WaitForCompletion の間に別のスレッドが止めるか解放したフィルタグラフ",
         BrokenMovie = "壊れた MPEG-1 の動画",
         AbsentStream = "システムヘッダにある映像か音が中身に無い動画",

@@ -41,6 +41,14 @@ pub trait FromArg: Sized {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Capacity(pub u32);
 
+impl Capacity {
+    /// ゲストの渡した数。
+    #[must_use]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
+
 /// ANSI のコードページのバイトの文字列。
 #[derive(Clone, Copy, Debug)]
 pub struct Ansi;

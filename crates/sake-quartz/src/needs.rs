@@ -3,14 +3,13 @@
 
 use kome::Deadline;
 
-use crate::end::End;
-use crate::host::HostPath;
-use crate::win::ctx::Ctx;
-use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
-use crate::win::kernel32::folders::{Chars, Named, read_path_in};
-use crate::win::kernel32::wait::deadline_after;
-use crate::win::user32::waited;
-use crate::win::Reply;
+use sake::end::End;
+use sake::host::HostPath;
+use sake::win::ctx::Ctx;
+use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
+use sake::win::kernel32::folders::{Chars, Named, read_path_in};
+use sake::win::user32::waited;
+use sake::win::Reply;
 
 use super::Quartz;
 use super::music::VFW_E_NOT_FOUND;
@@ -49,14 +48,14 @@ pub(super) fn read_song(ctx: &mut Ctx<'_, '_, Quartz>, path: &HostPath) -> Resul
     read_whole(ctx, path, Writers::Allowed)
 }
 
-/// 今から `millis` ミリ秒の待ちの期限 (kernel32 の [`deadline_after`])。
+/// 今から `millis` ミリ秒の待ちの期限 (kernel32 の待ちと同じ)。
 ///
 /// # 契約
 /// - 後: kernel32 の `deadline_after` の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
 pub(super) fn deadline(ctx: &Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
-    deadline_after(&ctx.core().periods, ctx.now(), millis)
+    ctx.core().deadline(ctx.now(), millis)
 }
 
 /// 列を覗いた待ちの後始末 (user32 の [`waited::peeked`])。

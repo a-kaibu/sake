@@ -1,4 +1,4 @@
-//! DirectShow のフィルタグラフが鳴らす音楽 (sake::win::quartz): ゲストから見えない、ホストへ渡す音の列。
+//! DirectShow のフィルタグラフが鳴らす音楽 (sake_quartz): ゲストから見えない、ホストへ渡す音の列。
 
 #[cfg(test)]
 mod quartz {

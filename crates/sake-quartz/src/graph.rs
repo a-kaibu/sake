@@ -7,16 +7,16 @@
 //!
 //! 音楽を鳴らす方法は [`super::music`]。他の方法は、呼ばれたら実装していない import として止まる。
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{api, unsupported};
-use crate::win::args::ComObject;
-use crate::win::cases::QuartzCase;
-use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
-use crate::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
-use crate::win::ole32::shared::Dropped;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{api, unsupported};
+use sake::win::args::ComObject;
+use crate::cases::QuartzCase;
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
+use sake::win::ole32::shared::Dropped;
 
 use super::{Quartz, music};
 use super::music::{Graph, get_balance, get_state, get_volume, pause, put_balance, put_volume, render_file, run, stop, wait_for_completion};
@@ -200,7 +200,7 @@ fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply
 
 /// IGraphBuilder (頭は IFilterGraph)。並びは strmif.h の宣言の順。
 pub static IGRAPHBUILDER: Interface = Interface {
-    module: crate::win::api::Dll::Quartz,
+    module: sake::win::api::Dll::Quartz,
     name: "IGraphBuilder",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
@@ -226,7 +226,7 @@ pub static IGRAPHBUILDER: Interface = Interface {
 
 /// IMediaControl (頭は IDispatch)。並びは control.h の宣言の順。
 pub static IMEDIACONTROL: Interface = Interface {
-    module: crate::win::api::Dll::Quartz,
+    module: sake::win::api::Dll::Quartz,
     name: "IMediaControl",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
@@ -250,7 +250,7 @@ pub static IMEDIACONTROL: Interface = Interface {
 
 /// IMediaEvent (頭は IDispatch) と、その後ろに続く IMediaEventEx。並びは control.h の宣言の順。
 pub static IMEDIAEVENT: Interface = Interface {
-    module: crate::win::api::Dll::Quartz,
+    module: sake::win::api::Dll::Quartz,
     name: "IMediaEvent",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
@@ -274,7 +274,7 @@ pub static IMEDIAEVENT: Interface = Interface {
 
 /// IBasicAudio (頭は IDispatch)。並びは control.h の宣言の順。
 pub static IBASICAUDIO: Interface = Interface {
-    module: crate::win::api::Dll::Quartz,
+    module: sake::win::api::Dll::Quartz,
     name: "IBasicAudio",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),
@@ -293,7 +293,7 @@ pub static IBASICAUDIO: Interface = Interface {
 
 /// フィルタグラフの IUnknown。
 pub static FILTERGRAPH_UNKNOWN: Interface = Interface {
-    module: crate::win::api::Dll::Quartz,
+    module: sake::win::api::Dll::Quartz,
     name: "FilterGraphUnknown",
     slots: &[
         Slot::Api(api!(Quartz, "IFilterGraph::QueryInterface", query_interface)),

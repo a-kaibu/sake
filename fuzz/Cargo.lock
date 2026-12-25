@@ -547,6 +547,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-quartz"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-mpeg1",
+]
+
+[[package]]
 name = "sake-raster"
 version = "0.1.0"
 dependencies = [
@@ -650,6 +660,7 @@ dependencies = [
  "sake-dxgi",
  "sake-gdiplus",
  "sake-input",
+ "sake-quartz",
  "sake-shlwapi",
  "sake-windowscodecs",
  "sha2",

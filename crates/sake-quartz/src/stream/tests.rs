@@ -1,7 +1,7 @@
 use super::{Facts, Moment, Progress, Stream, Unplayable, bit_rate};
 
-const CLIP: &[u8] = include_bytes!("../../../../../../guest/mpegdec/clip.mpg");
-const COLOURS: &[u8] = include_bytes!("../../../../../../guest/mpegdec/colours.mpg");
+const CLIP: &[u8] = include_bytes!("../../../../guest/mpegdec/clip.mpg");
+const COLOURS: &[u8] = include_bytes!("../../../../guest/mpegdec/colours.mpg");
 
 /// 一度に渡すバイト数。Windows の分け手の読む大きさ。
 const PART: usize = 0x8000;

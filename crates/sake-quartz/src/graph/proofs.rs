@@ -3,7 +3,7 @@
 use super::{
     Face, IID_IBASICAUDIO, IID_IDIRECTSOUND, IID_IDISPATCH, IID_IFILTERGRAPH, IID_IGRAPHBUILDER, IID_IMEDIACONTROL, IID_IMEDIAEVENT, IID_IMEDIAEVENTEX, Wanted, wanted,
 };
-use crate::win::ole32::com::IID_IUNKNOWN;
+use sake::win::ole32::com::IID_IUNKNOWN;
 
 /// 測った九つの IID だけに答え、他の全ての IID は止まる。
 #[kani::proof]

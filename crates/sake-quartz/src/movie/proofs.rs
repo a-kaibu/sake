@@ -1,7 +1,7 @@
 //! ゲストの quartz.dll への答えと番号の性質。Windows 実機との照合は guest/dsmovie.c・guest/dstimes.c の縦断試験。
 
 use super::{MADE_ONE, bottom_up, following, made};
-use crate::win::quartz::stream::Progress;
+use crate::stream::Progress;
 
 /// 全ての進みで: 出せたものはそのまま、他は guest/crt/quartz/movie.h の番号で、出せた印の 1 とは重ならない。
 #[kani::proof]

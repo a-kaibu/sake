@@ -43,6 +43,14 @@ pub(in crate::win) fn deadline_after(periods: &Periods, now: Instant, millis: u3
     }
 }
 
+impl crate::win::Core {
+    /// 時刻 `now` から `millis` ミリ秒の待ちの期限 ([`deadline_after`])。
+    #[must_use]
+    pub fn deadline(&self, now: Instant, millis: u32) -> Deadline {
+        deadline_after(&self.periods, now, millis)
+    }
+}
+
 /// # 契約
 /// - 拒む: [`wait_one`] の拒むもの
 /// - 後: [`wait_one`] と同じ @test(sake::guests waittimer::the_default_host_matches_windows)

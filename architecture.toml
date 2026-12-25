@@ -297,7 +297,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-display", "sake-shlwapi", "sake-windowscodecs", "sake-dsound", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-display", "sake-shlwapi", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -408,6 +408,16 @@ process_globals = []
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
 dependencies = ["flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-quartz]
+about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
+dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1"]
 unsafe = false
 host_io = []
 io_paths = []

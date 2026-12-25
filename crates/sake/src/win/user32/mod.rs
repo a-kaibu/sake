@@ -71,7 +71,7 @@ mod queue;
 mod changes;
 mod msgstate;
 pub(crate) mod msgwait;
-pub(crate) mod waited;
+pub mod waited;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
 mod shown;

@@ -41,7 +41,6 @@ pub use super::rpcrt4::cases::Rpcrt4Case;
 pub use super::msacm32::cases::Msacm32Case;
 pub use super::x3daudio1_7::cases::X3daudioCase;
 pub use super::opengl32::cases::Opengl32Case;
-pub use super::quartz::cases::QuartzCase;
 pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。

@@ -3,6 +3,9 @@
 //! ゲームの見るフィルタグラフは、ゲストの中で動く quartz.dll (guest/crt/quartz.c) が作り、音楽と復号だけをここへ頼む。quartz.dll が直に
 //! 出す関数は sake のゲストに現れていない。返す値は Windows 実機の出力 (guest/comgraph.golden・graphmidi.golden) で確かめる。
 
+#[cfg(flux)]
+extern crate flux_core;
+
 pub mod cases;
 pub mod graph;
 pub mod host;
@@ -17,11 +20,11 @@ use std::collections::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
 
-use crate::end::End;
-use crate::win::ctx::DllState as _;
-use crate::win::leaf::{Hooks, Loans, Reads, Waits, enter};
-use crate::win::ole32::shared::SharedObjects;
-use crate::win::state;
+use sake::end::End;
+use sake::win::ctx::DllState as _;
+use sake::win::leaf::{Hooks, Loans, Reads, Waits, enter};
+use sake::win::ole32::shared::SharedObjects;
+use sake::win::state;
 
 /// quartz.dll の状態。
 #[derive(Debug, Default)]
@@ -36,7 +39,7 @@ pub struct Quartz {
     movies: movie::Movies,
 }
 
-crate::win::leaf::leaf!(Quartz, Quartz, reads READS, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });
+sake::win::leaf::leaf!(Quartz, Quartz, reads READS, hooks Hooks { waits: Some(WAITS), ..Hooks::NONE });
 
 /// 音楽のファイルの読み込みの続き。
 const READS: Reads = Reads {
@@ -62,6 +65,6 @@ fn borrowed<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut 
 }
 
 /// この DLL の関数の表。Windows の関数はゲストの quartz.dll が持つ。
-static TABLES: [&[crate::win::api::Api]; 0] = [];
+static TABLES: [&[sake::win::api::Api]; 0] = [];
 
-impl crate::win::ctx::SetsLastError for Quartz {}
+impl sake::win::ctx::SetsLastError for Quartz {}
