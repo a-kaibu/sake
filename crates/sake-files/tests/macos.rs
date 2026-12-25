@@ -247,7 +247,7 @@ mod macos {
 
     /// 列の数と、macOS と違う答え。
     fn compare(suites: &[&str]) -> (usize, usize, Vec<String>) {
-        let (mut cases, mut stopped) = (0, 0);
+        let (mut cases, mut stopped) = (0_usize, 0_usize);
         let mut wrong = Vec::new();
         for suite in suites {
             let (mut files, mut case, mut ended) = (system(room()), "", false);
