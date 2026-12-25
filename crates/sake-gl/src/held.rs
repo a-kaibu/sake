@@ -1,6 +1,6 @@
 //! 覚えている文脈と、リストとテクスチャを共にする組。作る・消す・写す・組にする、の計算。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 

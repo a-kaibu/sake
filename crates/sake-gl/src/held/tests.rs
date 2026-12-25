@@ -81,7 +81,7 @@ proptest! {
             // 配ったハンドルは二度と配らない。
             prop_assert!(contexts.keys().all(|handle| handle.0 < next));
             // 共にするものは、文脈の残っている組のものだけ。
-            prop_assert!(groups.keys().all(|group| contexts.values().any(|held| held.group == *group)), "{:?}", groups.keys());
+            prop_assert!(groups.keys().all(|group| contexts.values().any(|held| held.group == *group)));
         }
     }
 
@@ -94,7 +94,7 @@ proptest! {
                 prop_assert_eq!((before, next), (u32::MAX, u32::MAX));
                 continue;
             };
-            let held = &contexts[&handle];
+            let held = contexts.get(&handle).ok_or_else(|| TestCaseError::fail("表に無い"))?;
             prop_assert_eq!((handle.0, held.group, held.format(), held.memory(), held.state.is_none()), (before, handle, number(format), memory, true));
         }
     }
