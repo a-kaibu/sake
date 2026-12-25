@@ -2,10 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::rules::{Matrix, Order};
-use crate::objects::Point;
+use super::{Matrix, Order};
+use crate::Point;
 use sake_vector::real::Real;
-use crate::status::Status;
 
 const GOLDEN: &str = include_str!("../../../../guest/gdipmat.golden");
 
@@ -20,6 +19,10 @@ const PAIRS: [[u32; 2]; 4] = [[0x4060_0000, 0xbf00_0000], [0x3dcc_cccd, 0x42f6_e
 /// ゲストの turned の ANGLES。
 const ANGLES: [u32; 5] = [0x41f0_0000, 0x42b4_0000, 0xc234_0000, 0, 0x42f6_e979];
 
+/// 状態の番号 (GDI+ の Ok と InvalidParameter)。
+const OK: u32 = 0;
+const INVALID_PARAMETER: u32 = 2;
+
 type Move = fn(&Matrix, Point) -> Point;
 
 fn hex(text: &str) -> u32 {
@@ -27,8 +30,8 @@ fn hex(text: &str) -> u32 {
 }
 
 /// 行の `=` の後と同じ形の、状態と語の並び。
-fn row(status: Status, words: impl IntoIterator<Item = u32>) -> String {
-    let mut text = status.code().to_string();
+fn row(status: u32, words: impl IntoIterator<Item = u32>) -> String {
+    let mut text = status.to_string();
     for word in words {
         text.push_str(&format!(" {word:08x}"));
     }
@@ -41,7 +44,7 @@ fn elements(matrix: &Matrix) -> [u32; 6] {
 
 /// 作れれば行列、作れなければ OutOfMemory と NULL の行。
 fn made(matrix: Option<Matrix>) -> String {
-    matrix.map_or_else(|| "3 null".to_owned(), |matrix| row(Status::Ok, elements(&matrix)))
+    matrix.map_or_else(|| "3 null".to_owned(), |matrix| row(OK, elements(&matrix)))
 }
 
 fn points_of(values: [Real; 6]) -> [Point; 3] {
@@ -50,14 +53,14 @@ fn points_of(values: [Real; 6]) -> [Point; 3] {
 }
 
 fn moved(matrix: &Matrix, transform: Move) -> String {
-    row(Status::Ok, REAL_POINTS.as_chunks::<2>().0.iter().flat_map(|[x, y]| {
+    row(OK, REAL_POINTS.as_chunks::<2>().0.iter().flat_map(|[x, y]| {
         let Point { x, y } = transform(matrix, Point { x: Real::from_bits(*x), y: Real::from_bits(*y) });
         [x.bits(), y.bits()]
     }))
 }
 
 fn moved_whole(matrix: &Matrix, transform: Move) -> String {
-    row(Status::Ok, INT_POINTS.as_chunks::<2>().0.iter().flat_map(|[x, y]| {
+    row(OK, INT_POINTS.as_chunks::<2>().0.iter().flat_map(|[x, y]| {
         let Point { x, y } = transform(matrix, Point { x: Real::from_int(*x), y: Real::from_int(*y) });
         [x.to_int(), y.to_int()]
     }))
@@ -98,10 +101,10 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
         let matrix = matrices[&index];
         let head = value.split(' ').next().unwrap();
         let text = match rest {
-            "elements" => row(Status::Ok, elements(&matrix))[1..].to_owned(),
-            "invertible" => row(Status::Ok, [u32::from(matrix.inverted().is_some())]),
-            "identity" => row(Status::Ok, [u32::from(matrix.is_identity())]),
-            "invert" => matrix.inverted().map_or_else(|| row(Status::InvalidParameter, elements(&matrix)), |inverse| row(Status::Ok, elements(&inverse))),
+            "elements" => row(OK, elements(&matrix))[1..].to_owned(),
+            "invertible" => row(OK, [u32::from(matrix.inverted().is_some())]),
+            "identity" => row(OK, [u32::from(matrix.is_identity())]),
+            "invert" => matrix.inverted().map_or_else(|| row(INVALID_PARAMETER, elements(&matrix)), |inverse| row(OK, elements(&inverse))),
             "points" => moved(&matrix, Matrix::point),
             "vectors" => moved(&matrix, Matrix::vector),
             "points_i" => moved_whole(&matrix, Matrix::point),
@@ -109,17 +112,17 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
             "equal" => matrices.iter().map(|(other, by)| if *other == index || matrix.equals(by) { '1' } else { '0' }).collect(),
             "prepend" | "append" => {
                 let order = if rest == "prepend" { Order::Prepend } else { Order::Append };
-                format!("{head} {}", row(Status::Ok, elements(&matrix.multiplied(&matrices[&head.parse().unwrap()], order))))
+                format!("{head} {}", row(OK, elements(&matrix.multiplied(&matrices[&head.parse().unwrap()], order))))
             }
             _ => {
                 let (order, at) = head.split_once('.').unwrap();
-                format!("{head} {}", row(Status::Ok, elements(&turned(&matrix, rest, Order::of(order.parse().unwrap()).unwrap(), at.parse().unwrap()))))
+                format!("{head} {}", row(OK, elements(&turned(&matrix, rest, Order::of(order.parse().unwrap()).unwrap(), at.parse().unwrap()))))
             }
         };
         return Some((rest.to_owned(), text));
     }
     let text = match name {
-        "angle" => row(Status::Ok, elements(&Matrix::IDENTITY.rotated(Real::from_bits(hex(rest)), Order::Prepend))),
+        "angle" => row(OK, elements(&Matrix::IDENTITY.rotated(Real::from_bits(hex(rest)), Order::Prepend))),
         "near" => (8..30)
             .map(|shift| {
                 let matrix = near(rest[..1].parse().unwrap(), rest.ends_with('-'), shift);
@@ -137,7 +140,7 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
             // ゲストの rounding は、始めの 49 行 (|by| ≤ 3) で (0, 1)、残りで (1, 1) を動かす。
             let left = i32::from(!by.abs().below(Real::from_int(4)));
             let Point { x, y } = matrix.point(Point { x: Real::from_int(left), y: Real::from_int(1) });
-            row(Status::Ok, [x.to_int(), y.to_int()])
+            row(OK, [x.to_int(), y.to_int()])
         }
         "rect" | "small" | "rect_i" => {
             let words: Vec<u32> = rest.replace(" to", "").split(' ').map(hex).collect();

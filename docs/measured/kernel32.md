@@ -930,3 +930,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - `SetWaitableTimerEx` に理由 (REASON_CONTEXT) を渡すと、復帰の指定と同じく、成功して最後のエラーは ERROR_NOT_SUPPORTED (50)。
 - 簡単な形の文字列は、NULL と空なら 87、奇数の番地なら 998。詳しい形はモジュールが NULL でも成功する。
 - 理由は呼び出し元で旗、版、中身の順に読み、読めない番地は access violation。負の周期は理由を読む前に 87。理由はハンドルより先に確かめる。
+
+## CreateFile2 (guest/create2.golden)
+
+- 開き方ごとの答えと最後のエラーは CreateFileW と同じ。余分の引数の属性と旗は、CreateFileW の属性と旗の組と同じに働く。
+- 余分の引数の dwSize が 24 より小さければ、ファイルに触れずに ERROR_INVALID_PARAMETER。大きい値は通る。

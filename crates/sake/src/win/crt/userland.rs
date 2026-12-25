@@ -3,7 +3,7 @@
 //! user32 の crate の `host`。
 
 use crate::win::api::{Api, api};
-use crate::win::kernel32::fls::{fls_load, fls_store};
+use crate::win::kernel32::fls::{fls_load, fls_peek, fls_store};
 use crate::win::kernel32::park::{park_enter, park_matching, park_wait, park_wake};
 use crate::win::kernel32::seh::unwind::{raise_status, report_failure};
 use crate::win::kernel32::slots::tls_expand;
@@ -11,7 +11,7 @@ use crate::win::kernel32::sync::{section_wait, section_wake};
 use crate::win::kernel32::wait::wait_refusal;
 
 /// kernelbase.dll だけが呼ぶ関数と、x64 のプログラムの FlsGetValue・FlsSetValue (値が 64 ビット)。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 13] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
@@ -22,6 +22,7 @@ pub static APIS: [Api; 12] = [
     api!(Sake, "ReportFailure", report_failure),
     api!(Sake, "TlsExpand", tls_expand),
     api!(Sake, "FlsLoad", fls_load),
+    api!(Sake, "FlsPeek", fls_peek),
     api!(Sake, "FlsStore", fls_store),
     api!(Sake, "WaitRefusal", wait_refusal),
 ];

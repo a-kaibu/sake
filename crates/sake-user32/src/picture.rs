@@ -10,7 +10,7 @@
 
 use sake_save::Save;
 use super::User;
-use super::cursor::{Hcursor, Mono, plane_bit};
+use super::cursor::{Cursor, Hcursor, Mono, plane_bit};
 use super::icons::{Standing, standing};
 use sake::end::End;
 use sake::win::Reply;
@@ -49,13 +49,16 @@ pub enum Picture {
     /// モジュールの資源のアイコンの組 (モジュールの番地と名前)。
     #[save(3)]
     Resource(#[save(1)] u32, #[save(2)] sake::pe::Key),
+    /// CreateIconIndirect の面。
+    #[save(4)]
+    Indirect(#[save(1)] Cursor),
 }
 
 impl Picture {
     /// 幅と高さ。
     ///
     /// # 契約
-    /// - 拒む: 資源のアイコンの組 (絵を描くのを Windows で測っていない) は `None`
+    /// - 拒む: 資源のアイコンの組と CreateIconIndirect のアイコン (絵を描くのを Windows で測っていない) は `None`
     /// - 後: 白黒の面はその大きさ、フォルダーは 32 と 32 @test(sake::guests seldir::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す大きさは絵のもの (載せるだけ)
@@ -64,7 +67,7 @@ impl Picture {
         match self {
             Picture::Mono(mono) => Some(mono.size),
             Picture::Folder => Some((FOLDER_SIDE, FOLDER_SIDE)),
-            Picture::Resource(..) => None,
+            Picture::Resource(..) | Picture::Indirect(_) => None,
         }
     }
 }
@@ -139,7 +142,7 @@ const fn folder_pixel(x: u32, y: u32) -> Option<Rgb> {
 /// 絵 `picture` の (`x`, `y`) を元の色 `old` の上に描いた色。
 ///
 /// # 契約
-/// - 拒む: 面の外の位置と、資源のアイコンの組なら `None`
+/// - 拒む: 面の外の位置と、資源のアイコンの組と、CreateIconIndirect のアイコンなら `None`
 /// - 後: 白黒の面は [`mono_pixel`]、フォルダーは [`folder_pixel`] (絵の無い所は元の色) @test(sake::guests seldir::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外は `None`)
@@ -152,7 +155,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
             Some(mono_pixel(part, bit(and)?, bit(xor)?, old))
         }
         Picture::Folder => Some(folder_pixel(x, y).unwrap_or(old)),
-        Picture::Resource(..) => None,
+        Picture::Resource(..) | Picture::Indirect(_) => None,
     }
 }
 

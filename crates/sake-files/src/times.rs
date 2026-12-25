@@ -61,6 +61,11 @@ impl Times {
         Times { accessed: now, modified: now, changed: now, born: now }
     }
 
+    /// APFS が時刻を比べる順: 秒を符号無しで持つので、1970 年より前の時刻は、どれよりも後になる。
+    pub(crate) const fn stored(time: Time) -> (u64, u32) {
+        (time.seconds.cast_unsigned(), time.nanos)
+    }
+
     /// 読んだことを残す。
     ///
     /// # 契約
@@ -69,6 +74,8 @@ impl Times {
     pub(crate) fn note_read(&mut self, now: Time, reading: Reading) {
         let stale = match reading {
             Reading::Always => true,
+            // (残すのは後で。[`crate::tree::Tree::look`])
+            Reading::Deferred => false,
             Reading::Relative => self.accessed <= self.modified || self.accessed <= self.changed || now.seconds.saturating_sub(self.accessed.seconds) >= DAY,
         };
         if stale {

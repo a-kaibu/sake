@@ -37,6 +37,7 @@ CreateEventA@16
 CreateEventExA@16
 CreateEventExW@16
 CreateEventW@16
+CreateFile2@20
 CreateFiber@12
 CreateFiberEx@20
 CreateFileA@28
@@ -112,6 +113,7 @@ FindResourceW@12
 FlsAlloc@4
 FlsFree@4
 FlsGetValue@4
+FlsGetValue2@4
 FlsSetValue@8
 FlushConsoleInputBuffer@4
 FlushFileBuffers@4
