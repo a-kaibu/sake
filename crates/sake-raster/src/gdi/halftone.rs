@@ -249,18 +249,27 @@ fn cell(grid: &[Sum], width: usize, x: usize, y: usize) -> Option<Sum> {
     grid.get(y.checked_mul(width)?.checked_add(x)?).copied()
 }
 
+/// `here` − `other`。
+fn difference(here: Sum, other: Sum) -> Sum {
+    std::array::from_fn(|c| here.get(c).copied().unwrap_or_default().saturating_sub(other.get(c).copied().unwrap_or_default()))
+}
+
 /// 上下左右の隣の出力との差の和を `shift` ビット下げて足した値。`across`・`down` は鋭くする軸。
 fn sharpened(grid: &[Sum], width: usize, (x, y): (usize, usize), (across, down): (bool, bool), shift: u32) -> Sum {
     let here = cell(grid, width, x, y).unwrap_or_default();
+    let mut differences = Sum::default();
     let beside = [x.checked_sub(1).map(|x| (x, y)), x.checked_add(1).map(|x| (x, y))];
     let above = [y.checked_sub(1).map(|y| (x, y)), y.checked_add(1).map(|y| (x, y))];
-    let neighbors = beside.iter().filter(|_| across).chain(above.iter().filter(|_| down));
-    let differences = neighbors.filter_map(|at| *at).filter_map(|(nx, ny)| cell(grid, width, nx, ny)).fold(Sum::default(), |total, other| {
-        std::array::from_fn(|c| {
-            let of = |sum: Sum| sum.get(c).copied().unwrap_or_default();
-            of(total).saturating_add(of(here).saturating_sub(of(other)))
-        })
-    });
+    for (neighbors, sharpen) in [(beside, across), (above, down)] {
+        if !sharpen {
+            continue;
+        }
+        for (nx, ny) in neighbors.into_iter().flatten() {
+            if let Some(other) = cell(grid, width, nx, ny) {
+                differences = add(differences, difference(here, other), 1);
+            }
+        }
+    }
     std::array::from_fn(|c| {
         let of = |sum: Sum| sum.get(c).copied().unwrap_or_default();
         of(here).saturating_add(of(differences) >> shift)
