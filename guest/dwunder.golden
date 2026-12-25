@@ -127,7 +127,7 @@ draw family
   strike context=7 at=41800000,415c0000 417f0000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
   strike context=7 at=41ff8000,415c0000 41a20000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
   strike context=7 at=4250c000,415c0000 42200000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
- hr=00000000 error=4660 calls=9
+ hr=00000000 error=? calls=9
 draw weight
   query d3e0e934
   snap context=7
@@ -173,7 +173,7 @@ draw spaced
   strike context=7 at=4281a000,415c0000 41350000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
   strike context=7 at=42984000,415c0000 41050000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
   strike context=7 at=42a8e000,415c0000 41c00000,3f500000,c0840000,00000000,00000000 locale="00000000" measuring=0 effect=0
- hr=00000000 error=0 calls=13
+ hr=00000000 error=? calls=13
 draw words
   query d3e0e934
   snap context=7

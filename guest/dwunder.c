@@ -11,7 +11,6 @@
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #include "dwlined.h"
-#include "dwwarm.h"
 
 static void sizes(void) {
     static const DWORD SIZES[][3] = {{0x41c00000u, 0x41800000u, 0x41800000u}, {0x41000000u, 0x41c00000u, 0x41800000u}, {0x41c00000u, 0x41000000u, 0x42000000u}, {0x41d00000u, 0x41500000u, 0x41980000u}};
@@ -36,11 +35,16 @@ static void split(void) {
     SLOT(layout, 41, NAMEDFN)(layout, JAPANESE, 0, 4);
     draw("locale", layout, 0, 0);
     SLOT(layout, 31, NAMEDFN)(layout, PROPORTIONAL, 2, 5);
+    /* family と spaced の描画の後の最後のエラーは、同じ呼び出しの並びでも実行ファイルで違う (docs/measured/dwrite.md)。 */
+    error_varies = TRUE;
     draw("family", layout, 0, 0);
+    error_varies = FALSE;
     SLOT(layout, 32, RANGEDFN)(layout, 700, 5, 4);
     draw("weight", layout, 0, 0);
     SLOT(layout, 69, SPACEDFN)(layout, F_ONE, 0x40000000u, 0, 3, 5);
+    error_varies = TRUE;
     drop("spaced", layout);
+    error_varies = FALSE;
 }
 static void tails(void) {
     static const DWORD PICKED[] = {2, 3, 4, 5, 6, 10, 11, 12, 14, 16};
@@ -123,12 +127,7 @@ static void halves(void) {
 }
 
 void entry(void) {
-    /* 起こされた側は、何も書かずに同じことをする。 */
-    DWORD code = 0;
-    if (self_argument() == NULL) {
-        run_self("warm", &code);
-        out = GetStdHandle(STD_OUTPUT_HANDLE);
-    }
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     begin_fonts("dwunder");
     renderer = LINED;
     sizes();
