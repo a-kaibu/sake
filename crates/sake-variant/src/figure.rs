@@ -100,5 +100,5 @@ pub fn styled(text: &str, locale: Locale, flags: u32) -> String {
 #[flux_rs::spec(fn(u32) -> &str)]
 #[must_use]
 pub const fn truth(value: u32) -> &'static str {
-    if value & 0xFFFF == 0 { "False" } else { "True" }
+    if value.trailing_zeros() >= 16 { "False" } else { "True" }
 }
