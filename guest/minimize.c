@@ -1,6 +1,6 @@
 /*
  * 枠つきの重なるウィンドウを最小化して戻す縦断シナリオ (user32 の ShowWindow の SW_MINIMIZE・SW_SHOWMINIMIZED・SW_SHOWMINNOACTIVE・
- * SW_RESTORE と、OpenIcon・CloseWindow と、タスクバーが投函する WM_SYSCOMMAND の SC_RESTORE)。16 ビットの SkiFree は、Esc で SW_MINIMIZE を呼び、戻すと続きから遊べる。
+ * SW_RESTORE と、OpenIcon・CloseWindow と、最小化の前後と間に子を動かす MoveWindow (16 ビットの SkiFree は WM_SIZE で成績の小窓を動かす) と、タスクバーが投函する WM_SYSCOMMAND の SC_RESTORE)。16 ビットの SkiFree は、Esc で SW_MINIMIZE を呼び、戻すと続きから遊べる。
  *
  * 子のある WS_OVERLAPPEDWINDOW のウィンドウを見せ、一度最小化して戻して前面にしてから (見せただけでは、起動した側の都合で前面にならないことが
  * ある)、一つずつ呼んで、届くメッセージを入れ子の深さをつけて全て書く (guest/winlog.h)。最後のエラーは、他のプロセスが題名を読みに来る度に変わるので書かない。
@@ -25,6 +25,7 @@ IMPORT BOOL WINAPI GetWindowPlacement(HWND hwnd, PLACEMENT *placement);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
+IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
 
 #define SW_SHOWNORMAL 1
 #define SW_SHOWMINIMIZED 2
@@ -61,6 +62,15 @@ static void state(const char *name) {
 static void show(const char *name, int command) {
     call_begin(name);
     call_end(name, (DWORD)ShowWindow(win, command));
+    state(name);
+    drain();
+    state(" later");
+}
+
+/* 子を (x, 0) へ動かす (大きさは同じ)。 */
+static void moved(const char *name, int x) {
+    call_begin(name);
+    call_end(name, (DWORD)MoveWindow(child, x, 0, 90, 60, TRUE));
     state(name);
     drain();
     state(" later");
@@ -117,6 +127,11 @@ void entry(void) {
     call_end("command", (DWORD)SendMessageA(win, 0x0112u, 0xF120u, 0));
     state("command");
     drain();
+    moved("child.shown", 200);
+    show("child.minimize", SW_MINIMIZE);
+    moved("child.minimized", -90);
+    show("child.restore", SW_RESTORE);
+    moved("child.back", 250);
     call_begin("close");
     call_end("close", (DWORD)CloseWindow(win));
     state("close");
