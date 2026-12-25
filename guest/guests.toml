@@ -4747,6 +4747,34 @@ about = "画面の装置 (EnumDisplayDevicesA)、デスクトップとウィン�
 golden = true
 
 [[guest]]
+name = "d3dcompile"
+about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCompile のゲスト (`guest/d3dcompile.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompilebad"
+about = "誤りのあるソース 900 個への D3DCompile の答えのゲスト (`guest/d3dcompilebad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompilehole"
+about = "値を入れていない変数・並びの要素・出力のあるソース 221 個への D3DCompile の答えのゲスト (`guest/d3dcompilehole.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcompargs"
+about = "D3DCompile・D3DCompile2・D3DCompileFromFile の引数の扱いのゲスト (`guest/d3dcompargs.c`)。"
+golden = true
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "western"
+about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "d3dasm"
 about = "本体の命令を逆アセンブルする d3dcompiler_47.dll の D3DDisassemble のゲスト (`guest/d3dasm.c`)。"
 golden = true
@@ -8600,12 +8628,6 @@ name = "taskbar"
 about = "タスクバーの一覧 (ITaskbarList3) の作成・照会・進み具合の答えを Windows と比べるゲスト (`guest/taskbar.c`、体験版 c02c)。"
 golden = true
 exit = 42
-codepage = 1252
-
-[[guest]]
-name = "western"
-about = "1252 の WideCharToMultiByte と MultiByteToWideChar の旗・既定の文字・足りない入れ物・制御文字・代用の単位・記号の分け方のゲスト (`guest/western.c`)。"
-golden = true
 codepage = 1252
 
 [[guest]]

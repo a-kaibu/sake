@@ -1841,6 +1841,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_d3d12::d3dcompiler::compiling::Asked` = {
+  1 `sake_d3d12::d3dcompiler::preprocessing::Given`,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+  6 { 1? `sake_d3d12::d3dcompiler::compiling::Rival`, },
+};
+`sake_d3d12::d3dcompiler::compiling::Filing` = <
+  1 {},
+  2 {},
+  3 { 1 `sake_d3d12::d3dcompiler::files::Reading`, },
+>;
+`sake_d3d12::d3dcompiler::compiling::FromFile` = {
+  1 u32,
+  2 packed u8,
+  3 `sake_d3d12::d3dcompiler::compiling::Asked`,
+  4 `sake_d3d12::d3dcompiler::compiling::Filing`,
+};
+`sake_d3d12::d3dcompiler::compiling::Rival` = {
+  1 u32,
+  2 u32,
+};
+`sake_d3d12::d3dcompiler::compiling::Translation` = {
+  1 u32,
+  2 packed u8,
+  3 u32,
+  4 u32,
+  5 { 1? `sake_d3d12::d3dcompiler::compiling::Rival`, },
+  6 `sake_shader::preprocess::state::Naming`,
+};
 `sake_d3d12::d3dcompiler::files::Loading` = {
   1 u32,
   2 `sake_d3d12::d3dcompiler::files::Reading`,
@@ -1883,6 +1914,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 { 1? `sake_d3d12::d3dcompiler::pieces::Part`, }, },
   3 { 1 { 1? `sake_d3d12::d3dcompiler::pieces::Part`, }, },
 >;
+`sake_d3d12::d3dcompiler::preprocessing::Given` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
+};
+`sake_d3d12::d3dcompiler::preprocessing::Goal` = <
+  1 {},
+  2 { 1 `sake_d3d12::d3dcompiler::compiling::Translation`, },
+>;
 `sake_d3d12::d3dcompiler::preprocessing::Handler` = <
   1 {},
   2 {},
@@ -1897,6 +1939,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 packed u32,
   7 usize,
   8 `sake_d3d12::d3dcompiler::preprocessing::Stage`,
+  9? `sake_d3d12::d3dcompiler::preprocessing::Goal`,
 };
 `sake_d3d12::d3dcompiler::preprocessing::Stage` = <
   1 {},
@@ -1920,6 +1963,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 `sake_d3d12::d3dcompiler::files::Loading`, },
   2 { 1 `sake_d3d12::d3dcompiler::files::Saving`, },
   3 { 1 `sake_d3d12::d3dcompiler::preprocessing::Preprocessing`, },
+  4 { 1 `sake_d3d12::d3dcompiler::compiling::FromFile`, },
 >;
 `sake_d3d12::d3dx9::D3dx9` = {
   1 bool,
@@ -5596,6 +5640,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 {},
   5 {},
   6 {},
+  7 { 1 u32, 2 { 1? packed u8, }, },
+>;
+`sake_shader::preprocess::state::Naming` = <
+  1 {},
+  2 {},
 >;
 `sake_shader::preprocess::state::Request` = {
   1 packed u8,
