@@ -1,7 +1,8 @@
 //! d3d8.dll の関数 (Direct3DCreate8) と、IDirect3D8 のアダプターへの問いの方法。答えは [`super::adapter`] の表。
 
 use sake::win::args::{Bool32, ComObject, D3dFormat, Flags, Index, Revision, ValueType};
-use super::adapter::{DISPLAY_MODE, IDENTIFIER, IDENTIFIERS, adapter_caps, depth_match, device_format, device_type, mode, mode_count, samples};
+use super::screen::display_mode;
+use super::adapter::{IDENTIFIER, IDENTIFIERS, adapter_caps, depth_match, device_format, device_type, mode, mode_count, samples};
 use super::image::put_words;
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -170,7 +171,8 @@ pub(super) fn get_adapter_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapt
     if adapter.0 != 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    put_words(ctx, API, out.get(), &DISPLAY_MODE)?;
+    let shown = display_mode(ctx);
+    put_words(ctx, API, out.get(), &shown)?;
     Ok(Reply::Return(D3D_OK))
 }
 

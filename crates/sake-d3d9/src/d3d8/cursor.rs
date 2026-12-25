@@ -4,7 +4,7 @@
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
 use sake::win::args::{Pixel, Bool32, ComObject, Coord, Flags};
-use super::adapter::DISPLAY_MODE;
+use super::screen::display_mode;
 use super::image::{POOL_SYSTEMMEM, Shape, Spot, load, store};
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -155,7 +155,7 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (ComObject,
 pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetFrontBuffer";
     let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
-    let [width, height, ..] = DISPLAY_MODE;
+    let [width, height, ..] = display_mode(ctx);
     if shape.pool < POOL_SYSTEMMEM || shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
         return Ok(Reply::Return(INVALIDCALL));
     }

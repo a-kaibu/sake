@@ -725,7 +725,7 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
 }
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: [&[sake::win::api::Api]; 71] = [
+pub(crate) static TABLES: [&[sake::win::api::Api]; 72] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -740,6 +740,7 @@ pub(crate) static TABLES: [&[sake::win::api::Api]; 71] = [
     &sent::APIS,
     &msgwait::APIS,
     &api::APIS,
+    &display::fullscreen::APIS,
     &atoms::APIS,
     &caret::APIS,
     &bytemap::APIS,

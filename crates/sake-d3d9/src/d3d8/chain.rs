@@ -118,10 +118,11 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
         return Err(unsupported(api, D3d8Case::PresentFlip));
     }
     let window = if over == 0 { chain.window } else { over };
+    let full = ctx.dll().full.values().any(|full| full.window == chain.window);
     if super::needs::shown(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))? {
         let back = *chain.backs.first().ok_or(state("裏の面の無い並び"))?;
         let shape = ctx.dll().image(api, back)?.shape;
-        if super::needs::client_area(ctx, window) != Some((shape.width, shape.height)) {
+        if !full && super::needs::client_area(ctx, window) != Some((shape.width, shape.height)) {
             return Err(unsupported(api, D3d8Case::PresentStretch));
         }
         let mut pixels = load(ctx, api, Spot::Object(back))?;
@@ -130,7 +131,9 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
         }
         super::needs::show(ctx, window, pixels)?;
     }
-    ctx.set_last_error(WinError::INVALID_PARAMETER)?;
+    if !full {
+        ctx.set_last_error(WinError::INVALID_PARAMETER)?;
+    }
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -223,7 +226,7 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, p
     let words: [u32; PRESENT] = get_words(ctx, API, present.get())?;
     let frame = match settle(words, Purpose::Chain).map_err(|case| unsupported(API, case))? {
         Verdict::Accepted(frame) => frame,
-        Verdict::Refused => return refuse(ctx, API, None, present.get(), out.get()),
+        Verdict::Refused | Verdict::Unmoded => return refuse(ctx, API, None, present.get(), out.get()),
         Verdict::Corrected(count) => return refuse(ctx, API, Some(count), present.get(), out.get()),
     };
     let (chain, _) = build(ctx, API, this.0, focus, frame)?;

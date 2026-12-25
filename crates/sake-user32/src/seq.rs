@@ -621,6 +621,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 Vec::new()
             }
             Step::CarryShown(hwnd) => super::reshape::carry_shown(ctx, hwnd)?,
+            Step::Reframe(hwnd) => super::display::fullscreen::reframe_steps(ctx, hwnd),
             Step::SameClient { hwnd, client } => {
                 super::place::reframe::same_client(ctx.dll(), hwnd, client)?;
                 Vec::new()

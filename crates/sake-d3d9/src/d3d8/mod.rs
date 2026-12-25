@@ -30,6 +30,7 @@ mod reset;
 mod resource;
 mod shader;
 mod shading;
+mod screen;
 mod settle;
 mod state;
 mod surface;
@@ -53,9 +54,11 @@ pub struct D3d8 {
     /// Direct3DCreate8 を呼んだことがあるか。初めの呼び出しだけが最後のエラーを 0 にする。
     #[save(2)]
     created: bool,
+    #[save(3)]
+    full: BTreeMap<u32, screen::Full>,
 }
 
-sake::win::leaf::leaf!(D3d8, D3d8, over Desk, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D3d8, D3d8, continues screen::Next, over Desk, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/d3d8/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 1] = [

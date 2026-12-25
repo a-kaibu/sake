@@ -5,6 +5,7 @@
 
 use sake::guest::Va;
 use sake::win::args::ComObject;
+use super::screen::{self, Change, Finish};
 use super::chain::{Chain, DEVICELOST, put_count};
 use super::device::equip;
 use super::image::{POOL_DEFAULT, get_words};
@@ -62,7 +63,7 @@ fn volatile(kind: &Kind) -> bool {
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Values, End>)]
-fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<Values, End> {
+pub(super) fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<Values, End> {
     let device = ctx.dll_mut().device_mut(api, this)?;
     let blocks = std::mem::take(&mut device.blocks);
     let state = std::mem::take(&mut device.state);
@@ -115,6 +116,7 @@ fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Re
     match settle(words, Purpose::Reset).map_err(|case| unsupported(api, case))? {
         Verdict::Refused => Ok(Err((INVALIDCALL, None))),
         Verdict::Corrected(count) => Ok(Err((INVALIDCALL, Some(count)))),
+        Verdict::Unmoded => Err(unsupported(api, D3d8Case::FullScreen)),
         Verdict::Accepted(frame) => Ok(if held(d3d, api, this)? { Err((DEVICELOST, None)) } else { Ok(frame) }),
     }
 }
@@ -143,6 +145,18 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d8>, (this, present): (ComObject, Va
             return Ok(Reply::Return(answer));
         }
     };
+    let current = ctx.dll().full.get(&this.0).copied();
+    if frame.full {
+        let chain_window = ctx.dll().device(API, this.0)?.chain.window;
+        let window = if frame.window == 0 { chain_window } else { frame.window };
+        let cover = screen::covering(ctx, API, window, current)?;
+        let finish = Finish::Reset { device: this.0, frame, present: present.get() };
+        return screen::run(ctx, Change::new(current, Some([frame.width, frame.height]), Some(cover), finish));
+    }
+    if let Some(full) = current {
+        let finish = Finish::Reset { device: this.0, frame, present: present.get() };
+        return screen::run(ctx, Change::new(Some(full), Some(screen::home(full)), None, finish));
+    }
     let kept = strip(ctx, API, this.0)?;
     equip(ctx, API, this.0, frame, kept)?;
     put_count(ctx, API, present.get(), frame.count)?;

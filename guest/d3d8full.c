@@ -175,16 +175,17 @@ static void release(const char *name) {
 static void open(const char *name, DWORD style) {
     HINSTANCE module = GetModuleHandleA(NULL);
     WNDCLASSA wc;
+    /* 窓を作るときに届くメッセージは、前面の移り方で変わるので書かない。 */
+    quiet = 1;
     wc.style = 0;
     wc.proc = heard;
     wc.class_extra = 0;
     wc.window_extra = 0;
     wc.instance = module;
     if (window != NULL) {
-        quiet = 1;
         DestroyWindow(window);
-        quiet = 0;
         drain();
+        quiet = 1;
     }
     class_icon = LoadIconA(NULL, (LPCSTR)32512);
     wc.icon = class_icon;
@@ -205,9 +206,12 @@ void entry(void) {
         {641, 480, 22, 1, 1, 0, 0, 0}, {640, 480, 21, 1, 1, 0, 0, 0},  {640, 480, 0, 1, 1, 0, 0, 0},
         {0, 0, 22, 1, 1, 0, 0, 0},     {640, 480, 22, 4, 1, 0, 0, 0},  {640, 480, 22, 1, 1, 0, 7, 0},
         {640, 480, 22, 1, 1, 0, 0, 5}, {640, 480, 22, 1, 0, 0, 0, 0},
+        {641, 480, 21, 1, 1, 0, 0, 0}, {641, 480, 23, 1, 1, 0, 0, 0},  {640, 480, 23, 1, 1, 0, 7, 0},
     };
     static const ASKED ACCEPTED[] = {
         {640, 480, 22, 0, 1, 0, 0, 0}, {640, 480, 23, 1, 2, 0, 60, 1}, {640, 480, 22, 1, 3, 0, 0, 0x80000000u},
+        {640, 480, 23, 1, 1, 0, 0, 0}, {640, 480, 22, 1, 2, 0, 0, 0},  {640, 480, 22, 1, 1, 0, 64, 0},
+        {640, 480, 22, 1, 1, 0, 0, 1}, {640, 480, 22, 1, 1, 0, 60, 0},
         {640, 480, 22, 1, 4, 0, 0, 0},
     };
     static const ASKED FULL = {640, 480, 22, 1, 1, 0, 0, 0};

@@ -3,7 +3,9 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden) の検査は二段: 形式 0・旗 2・窓での間隔と更新の速さは何も変えずに拒む。他の拒み方は裏の面の
 //! 数を書き戻し、最後のエラーを ERROR_ACCESS_DENIED にする (成功しても同じ)。
 
-use super::adapter::samples;
+use super::adapter::{mode_sizes, samples};
+use sake::run::Screen;
+use sake_save::Save;
 use crate::d3d8::cases::D3d8Case;
 use sake_ddraw::d3d::Answer;
 
@@ -38,24 +40,35 @@ pub(super) enum Purpose {
 }
 
 /// 受けた頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Frame {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Frame {
     /// 幅。0 なら窓のクライアント領域。
+    #[save(1)]
     pub(super) width: u32,
     /// 高さ。0 なら窓のクライアント領域。
+    #[save(2)]
     pub(super) height: u32,
     /// 裏の面の形式。
+    #[save(3)]
     pub(super) format: u32,
     /// 裏の面の数。
+    #[save(4)]
     pub(super) count: u32,
     /// 標本の数。
+    #[save(5)]
     pub(super) samples: u32,
     /// 表への出し方 (D3DSWAPEFFECT)。
+    #[save(6)]
     pub(super) swap: u32,
     /// 描く窓。0 なら装置の窓。
+    #[save(7)]
     pub(super) window: u32,
     /// 自動の深度の面の形式。
+    #[save(8)]
     pub(super) depth: Option<u32>,
+    /// 全画面か。
+    #[save(9)]
+    pub(super) full: bool,
 }
 
 /// 検査の答え。
@@ -63,6 +76,8 @@ pub(super) struct Frame {
 pub(super) enum Verdict {
     /// 何も変えずに拒む。
     Refused,
+    /// 全画面の画面の大きさか形式か更新の速さが無いので、画面の設定を今のものに戻して拒む (WM_DISPLAYCHANGE が届く)。
+    Unmoded,
     /// 裏の面の数を書き戻して拒む。
     Corrected(u32),
     /// 受ける。
@@ -72,20 +87,22 @@ pub(super) enum Verdict {
 /// 頼みの語 `words` を検査する。
 ///
 /// # 契約
-/// - 拒む: 全画面と、測っていない標本の数・旗・間隔・表への出し方なら理由
+/// - 拒む: 追加のスワップチェーンの全画面と、測っていない標本の数・旗・間隔・表への出し方なら理由
 /// - 後: 実機の検査の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict, D3d8Case> {
     let [width, height, format, asked, count_of_samples, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
-    if windowed == 0 {
+    let full = windowed == 0;
+    if full && purpose == Purpose::Chain {
         return Err(D3d8Case::FullScreen);
     }
     if purpose == Purpose::Chain && (flags > 1 || refresh != 0 || interval > 1) {
         return Err(D3d8Case::PresentFlip);
     }
     let odd = match purpose {
+        Purpose::Device | Purpose::Reset if full => flags > 1 || interval == UNKNOWN_INTERVAL,
         Purpose::Device => flags > 1 || refresh != 0 || interval != 0,
         Purpose::Reset if flags > RESET_FLAGS => return Err(D3d8Case::PresentFlip),
         Purpose::Reset | Purpose::Chain => false,
@@ -96,11 +113,41 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
     let Some(count) = settled_count(asked, swap) else {
         return Ok(Verdict::Corrected(asked));
     };
-    let made = Frame { width, height, format, count, samples: count_of_samples, swap, window, depth: (depth != 0 && purpose != Purpose::Chain).then_some(depth_format) };
+    let moded = if full { moded((width, height), format, refresh, interval)? } else { true };
+    if !moded {
+        return Ok(Verdict::Unmoded);
+    }
+    let made = Frame { width, height, format, count, samples: count_of_samples, swap, window, depth: (depth != 0 && purpose != Purpose::Chain).then_some(depth_format), full };
     let sampled = count_of_samples == 0 || (swap == DISCARD && samples(1, format, true, count_of_samples).ok_or(D3d8Case::SurfaceShape)? == Answer::Ok);
     let fits = (asked == count || (asked, count) == (0, 1)) && matches!(format, 21 | 22) && matches!(made.depth, None | Some(70 | 75 | 77 | 80));
     Ok(if sampled && fits { Verdict::Accepted(made) } else { Verdict::Corrected(count) })
 }
+
+/// D3DPRESENT_INTERVAL_IMMEDIATE。
+const IMMEDIATE: u32 = 0x8000_0000;
+/// 値の無い間隔 (Windows 実機は拒む)。
+const UNKNOWN_INTERVAL: u32 = 5;
+
+/// 全画面の頼みの画面の設定があるか。
+///
+/// # 契約
+/// - 拒む: 画面の一覧にあるが sake の画面の大きさでないもの、測っていない更新の速さと間隔なら理由
+/// - 後: 画面の一覧に大きさがあり、形式が画面の形式 (X8R8G8B8 とアルファ付き) で更新の速さが 0 なら真、大きさか形式か更新の速さが無ければ偽 @test(sake::guests d3d8full::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+fn moded(size: (u32, u32), format: u32, refresh: u32, interval: u32) -> Result<bool, D3d8Case> {
+    if !mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21..=23) {
+        return Ok(false);
+    }
+    let shown = Screen::ALL.into_iter().any(|screen| (screen.size().0.cast_unsigned(), screen.size().1.cast_unsigned()) == size);
+    if !shown || format == 23 || refresh != 0 || !matches!(interval, 0 | IMMEDIATE) {
+        return Err(D3d8Case::SurfaceShape);
+    }
+    Ok(true)
+}
+
+/// 画面の一覧の更新の速さ。
+const MODE_REFRESH: u32 = 0x40;
 
 /// 表への出し方 `swap` で頼んだ裏の面の数 `asked` を直した数。
 ///

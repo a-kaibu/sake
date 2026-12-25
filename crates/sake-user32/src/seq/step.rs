@@ -99,6 +99,9 @@ pub enum Step {
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     #[save(20)]
     Succeed,
+    /// 全画面の装置が様式を替えたウィンドウの枠を作り直す ([`crate::display::fullscreen::reframe_steps`])。
+    #[save(22)]
+    Reframe(#[save(1)] Hwnd),
     /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
     #[save(21)]
     Error(#[save(1)] sake::win::error::WinError),

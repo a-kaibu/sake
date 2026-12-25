@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 
 use kome::Resource;
 
+use super::screen::{self, Change, Finish};
 use super::D3d8;
 use super::buffer::Buffer;
 use super::chain::Chain;
@@ -598,5 +599,10 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Res
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(drop_reference(ctx, "IUnknown::Release", this.0)?))
+    let refs = drop_reference(ctx, "IUnknown::Release", this.0)?;
+    let gone = ctx.dll().full.keys().copied().find(|device| !ctx.dll().objects.contains_key(device));
+    match gone.and_then(|device| ctx.dll_mut().full.remove(&device)) {
+        Some(full) => screen::run(ctx, Change::new(Some(full), Some(screen::home(full)), None, Finish::Released { refs })),
+        None => Ok(Reply::Return(refs)),
+    }
 }

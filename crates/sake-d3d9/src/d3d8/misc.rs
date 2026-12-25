@@ -1,7 +1,7 @@
 //! 装置の、描く状態に関わらない方法: ガンマの表、GetInfo、ValidateDevice、残りの資源。
 
 use sake::win::args::{ComObject, DataLength, Flags, Number, ValueType};
-use super::adapter::DISPLAY_MODE;
+use super::screen::display_mode;
 use super::image::put_words;
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
@@ -208,7 +208,7 @@ pub(super) fn draw_tri_patch(ctx: &mut Ctx<'_, '_, D3d8>, (this, _handle, _segme
 pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetRasterStatus";
     ctx.dll().device(API, this.0)?;
-    let words = raster_status(ctx.now().nanos(), DISPLAY_MODE)?;
+    let words = raster_status(ctx.now().nanos(), display_mode(ctx))?;
     put_words(ctx, API, out.get(), &words)?;
     Ok(Reply::Return(D3D_OK))
 }

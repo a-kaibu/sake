@@ -414,11 +414,12 @@ pub(super) enum StyleAnswer {
 /// 様式から題名の欄を除いた、メニューのあるウィンドウも同じ (guest/fullpop.golden の style)。
 /// 題名の欄があってメニューの無いウィンドウは、まだ尋ねていなければアイコンを尋ねる (guest/dxutwin.golden の restyle・
 /// ownedform.golden の exstyle・dragaccept.golden の on。もう尋ねたウィンドウは guest/sdlwindow.golden の setstyle)。題名の欄もメニューも無いウィンドウの拡張様式は、変わっても
-/// 何も送らない (guest/oncecapstyle.golden の bare)。
+/// 何も送らない (guest/oncecapstyle.golden の bare)。題名の欄もメニューも無いウィンドウの様式は、変わったビットが
+/// 全画面の装置の除くもの ([`REMOVED`](super::display::fullscreen::REMOVED)) の中だけなら何も送らない (guest/d3d8full.golden)。
 ///
 /// # 契約
-/// - 拒む: 様式と拡張様式の他の番号で値が変わるか、除いたのでない題名の欄の無いウィンドウの様式が変わるか、題名の欄が無くてメニューのあるウィンドウの拡張様式が変わるか、題名の欄があるか除いた、メニューのあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
-/// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @kani(user_style_change_asks)
+/// - 拒む: 様式と拡張様式の他の番号で値が変わるか、除いたのでない題名の欄の無いウィンドウの様式の、全画面の装置の除くもの以外のビットが変わるか、題名の欄が無くてメニューのあるウィンドウの拡張様式が変わるか、題名の欄があるか除いた、メニューのあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
+/// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests d3d8full::the_default_host_matches_windows) @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -431,7 +432,7 @@ pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captio
     // 様式から題名の欄を除いた直後も、除く前と同じ。
     let captioned = captioned || (menu && index == GWL_STYLE && old & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
     match (captioned, menu, asked) {
-        (false, _, _) => if same || (!menu && index == GWL_EXSTYLE) { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherWindow) },
+        (false, _, _) => if same || (!menu && (index == GWL_EXSTYLE || (old ^ new) & !super::display::fullscreen::REMOVED == 0)) { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherWindow) },
         (true, true, false) => Err(User32Case::StyleChangedOtherWindow),
         (true, true, true) => Ok(StyleAnswer::InitMenu),
         (true, false, true) => Ok(StyleAnswer::Nothing),
