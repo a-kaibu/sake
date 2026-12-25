@@ -10108,3 +10108,9 @@ about = "GDI+ の DrawString で作る太字の字の画素を、書体の大き
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "wclass"
+about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
+golden = true
+codepage = 1252
