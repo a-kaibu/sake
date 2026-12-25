@@ -154,7 +154,7 @@ impl Found {
 
 /// CLSCTX の、測った値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Context {
+pub(super) enum Context {
     /// CLSCTX_INPROC_SERVER を含む (1、CLSCTX_LOCAL_SERVER と合わせた 5、CLSCTX_ALL の 0x17)。
     InProcess,
     /// CLSCTX_LOCAL_SERVER だけ (4)。
@@ -171,7 +171,7 @@ impl Context {
     /// - 後: 1・5・0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
     ///
     /// 篩型で絞らない: 文脈はどの値でも (表を引くだけ)
-    const fn of(word: u32) -> Option<Context> {
+    pub(super) const fn of(word: u32) -> Option<Context> {
         match word {
             1 | 5 | 0x17 => Some(Context::InProcess),
             4 => Some(Context::LocalServer),
@@ -301,13 +301,31 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '
         Some(Refusal::NullOut) => return Ok(Reply::Return(Refusal::NullOut.answer())),
         Some(Refusal::NotInitialized) => (Refusal::NotInitialized.answer(), 0, first.then_some(WinError::SUCCESS)),
         Some(Refusal::NotRegistered(error)) => {
+            if context.0 & 4 != 0 {
+                let id = read_guid(ctx, API, clsid.get())?;
+                super::classobj::refuse_proxy(ctx, API, &id, context.0)?;
+            }
             // クラスを探すまでに載せる DLL は測っていない。
             ctx.parts().1.deeds.mark(Deed::Unmeasured);
             (REGDB_E_CLASSNOTREG, 0, Some(error))
         }
         aggregated @ (None | Some(Refusal::NoAggregation)) => {
             let id = read_guid(ctx, API, clsid.get())?;
-            let class = Class::of(&id).map(Found::Own).or_else(|| ctx.core().leaves.class(&id).map(Found::Leaf)).ok_or(unsupported(API, Ole32Case::UnknownClass))?;
+            let wanted_instance = super::classobj::instance(iid.get(), out.get());
+            if aggregated.is_none() {
+                com_out(ctx.process(), ctx.env(), API, out.get(), &[0; 4])?;
+                if let Some(reply) = super::classobj::take(ctx, API, &id, 0, 0, Some(wanted_instance))? {
+                    return Ok(reply);
+                }
+                super::classobj::refuse_proxy(ctx, API, &id, context.0)?;
+            }
+            let class = Class::of(&id).map(Found::Own).or_else(|| ctx.core().leaves.class(&id).map(Found::Leaf));
+            if class.is_none() && aggregated.is_none() && super::classobj::registered_once(ctx, &id) {
+                com_out(ctx.process(), ctx.env(), API, out.get(), &[0; 4])?;
+                ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
+                return Ok(Reply::Return(REGDB_E_CLASSNOTREG));
+            }
+            let class = class.ok_or(unsupported(API, Ole32Case::UnknownClass))?;
             match (aggregated.map(|_| ()), class.aggregation()) {
                 (Some(()), Aggregation::Refused) => {
                     ctx.parts().1.deeds.mark(Deed::Unmeasured);

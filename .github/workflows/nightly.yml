@@ -198,9 +198,28 @@ jobs:
       - name: 配る wasm
         run: sake-ci ship
 
+  dst:
+    # 決定的シミュレーション試験を、多い種で走らせる (docs/dst.md)。PR と checks では少ない種だけ。
+    name: dst
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SAKE_DST_SEEDS: "1000"
+      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: dst
+          cache-on-failure: true
+      - uses: ./.github/actions/test-tools
+      - name: 多い種の世界
+        run: cargo test --release --locked -p sake --test dst
+
   report:
     name: report
-    needs: [checks, map, maps, mutants, records, sail, ship]
+    needs: [checks, map, maps, mutants, records, sail, ship, dst]
     if: "!cancelled()"
     runs-on: ubuntu-24.04
     timeout-minutes: 5

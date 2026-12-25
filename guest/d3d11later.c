@@ -293,6 +293,18 @@ static void rasters(void) {
         put(" ");
         raster("raster", desc);
     }
+    /* 強いる標本の数。 */
+    for (i = 0; i < 34; i++) {
+        DWORD j;
+        for (j = 0; j < 12; j++) {
+            desc[j] = PLAIN[j];
+        }
+        desc[10] = i;
+        put("forced");
+        put_value("value", i);
+        put(" ");
+        raster("raster", desc);
+    }
     put("raster.null");
     put_value("out", SLOT(MAKE, device, DEVICE3_CREATE_RASTERIZER_STATE2)(device, PLAIN, NULL));
     for (i = 0; i < 12; i++) {

@@ -4,13 +4,13 @@
 use super::shell::{Answer, answer_fields};
 use super::{measured_arguments, name_ends_at, quoted_end, reported_exit_code, with_extension};
 
-/// 測った引数の形は七つがどれも 0 のときだけ。
+/// 測った引数の形は五つがどれも 0 のときだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn child_measured_arguments() {
-    let args: [u32; 7] = kani::any();
-    let [a, b, c, d, e, f, g] = args;
-    assert!(measured_arguments(a, b, c, d, e, f, g) == (a == 0 && b == 0 && c == 0 && d == 0 && e == 0 && f == 0 && g == 0));
+    let args: [u32; 5] = kani::any();
+    let [a, b, c, d, e] = args;
+    assert!(measured_arguments(a, b, c, d, e) == (a == 0 && b == 0 && c == 0 && d == 0 && e == 0));
 }
 
 /// 4 バイトまでのどのコマンド行と位置でも、名前の終わりは空でない語の終わりで、空白とタブの直前か終わり。先頭が語なら
