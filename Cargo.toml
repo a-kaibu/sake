@@ -37,6 +37,7 @@ sake-dwrite = { path = "crates/sake-dwrite" }
 sake-dwrite-core = { path = "crates/sake-dwrite-core" }
 sake-dxgi = { path = "crates/sake-dxgi" }
 sake-files = { path = "crates/sake-files" }
+sake-float = { path = "crates/sake-float" }
 sake-font = { path = "crates/sake-font" }
 sake-gdi32 = { path = "crates/sake-gdi32" }
 sake-gdi32-core = { path = "crates/sake-gdi32-core" }

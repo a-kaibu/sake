@@ -295,6 +295,7 @@ dependencies = [
  "sake-core",
  "sake-cpu",
  "sake-crt",
+ "sake-float",
  "sake-font",
  "sake-guestmem",
  "sake-isa",
@@ -421,6 +422,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-float",
  "sake-hlsl",
  "sake-save",
  "sake-shader",
@@ -554,6 +556,14 @@ dependencies = [
  "sake-shader",
  "sake-user32",
  "sake-vector",
+]
+
+[[package]]
+name = "sake-float"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-cpu",
 ]
 
 [[package]]
@@ -725,6 +735,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-float",
  "sake-gdi32",
  "sake-save",
  "sake-xaudio2-core",

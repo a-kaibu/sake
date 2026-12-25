@@ -3,8 +3,8 @@
 use sake_cpu::f80::Function;
 
 use sake::win::ctx::DllState;
-use sake::win::float::{Raised, Single};
-use sake::win::float::x87::HugeAngle;
+use sake_float::{Raised, Single};
+use sake_float::x87::HugeAngle;
 
 use super::build::{Build, HALF, dot};
 use super::calculate::ZERO_CENTER;
@@ -35,7 +35,7 @@ struct Column<'a> {
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
 fn turned(build: Build, [ux, uy, uz]: Vector, (cos, sin): (Single, Single), [rx, ry, rz]: Vector, [px, py, pz]: Vector) -> Vector {
-    let rest = cos.like(sake::win::float::ONE) - cos;
+    let rest = cos.like(sake_float::ONE) - cos;
     let (across_x, across_y, across_z) = (ux * sin, uy * sin, uz * sin);
     match build {
         Build::X87 => {

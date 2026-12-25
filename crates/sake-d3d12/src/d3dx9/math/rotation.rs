@@ -1,6 +1,6 @@
 //! 回転の行列と四元数、二次元の変換。
 
-pub use sake::win::float::{Angle, Floats, Single, Wide};
+pub use sake_float::{Angle, Floats, Single, Wide};
 use super::matrix::{Matrix, after, identity, multiply, scaling, transpose};
 use super::vector::normalize3;
 
