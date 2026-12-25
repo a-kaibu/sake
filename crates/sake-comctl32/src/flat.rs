@@ -27,6 +27,7 @@ use crate::Comctl32;
 use sake::win::ctx::Ctx;
 use sake::win::callback::{Arg, Callback, Then};
 use crate::Next;
+use sake_comctl32_core::flat::{Forward, WM_NCCALCSIZE, forward, prop_answer};
 use sake::win::leaf;
 use sake::win::args::Hwnd;
 use sake::win::{Reply, abi::{self, Guest}};
@@ -42,32 +43,6 @@ pub static APIS: [Api; 4] = [
 /// ウィンドウの手続きに差し替える入口。
 pub static ENTRIES: [Api; 1] = [api!(Comctl32, "FlatProc", flat_proc)];
 
-#[cfg(kani)]
-mod proofs;
-
-/// WM_NCCALCSIZE。
-const WM_NCCALCSIZE: u32 = 0x0083;
-/// WM_NCDESTROY。
-const WM_NCDESTROY: u32 = 0x0082;
-/// WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR・WSB_PROP_VSTYLE・WSB_PROP_HSTYLE。
-const MEASURED_PROPS: u32 = 0x0040 | 0x0080 | 0x0100 | 0x0200;
-
-/// FlatSB_SetScrollProp の答え (`version6` は版 6 か)。
-///
-/// # 契約
-/// - 拒む: 版 5.82 で、番号 `index` が測った四つの他なら `None`
-/// - 後: 版 6 は 0 @test(sake::guests flatsb::the_default_host_matches_windows)。版 5.82 は手続きを差し替えたウィンドウ (`initialized`) なら TRUE、他は 0 @test(sake::guests flatform::the_default_host_matches_windows) @kani(comctl_flat_idle)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-const fn prop_answer(version6: bool, index: u32, initialized: bool) -> Option<u32> {
-    if version6 {
-        return Some(0);
-    }
-    if index.count_ones() != 1 || index & MEASURED_PROPS == 0 {
-        return None;
-    }
-    Some(if initialized { TRUE } else { 0 })
-}
 
 /// # 契約
 /// - 拒む: manifest を読む途中か、手続きを差し替える途中の失敗、[`super::needs::absent`] の拒むハンドルなら `End`
@@ -118,33 +93,6 @@ pub struct Sizing {
     /// 新しいウィンドウの長方形 (渡す前の一つ目の長方形)。まだ wParam 0 で渡していない間だけある。
     #[save(4)]
     proposed: Option<[u32; 4]>,
-}
-
-/// 平らなスクロールバーの手続きに来たメッセージの、元の手続きへの渡し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Forward {
-    /// そのまま渡して答えを返す。
-    Plain,
-    /// WM_NCCALCSIZE を渡した後、同じ長方形を wParam 0 でもう一度渡す。
-    Twice,
-    /// 渡して、差し替えの記録を捨てる。
-    Last,
-}
-
-/// 番号 `message`、`wparam` のメッセージの渡し方。`adjusted` は、平らなスクロールバーの性質か範囲を一度でも置いたか。
-///
-/// # 契約
-/// - 拒む: wParam が 1 でない WM_NCCALCSIZE は `None` @kani(comctl_flat_forwards)
-/// - 後: 性質か範囲を置いた後の WM_NCCALCSIZE だけ二度渡し、WM_NCDESTROY で終わる @kani(comctl_flat_forwards) @test(sake::guests flatform::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: メッセージはどの値でも (分けるだけ)
-pub(super) const fn forward(message: u32, wparam: u32, adjusted: bool) -> Option<Forward> {
-    match message {
-        WM_NCCALCSIZE if wparam != 1 => None,
-        WM_NCCALCSIZE if adjusted => Some(Forward::Twice),
-        WM_NCDESTROY => Some(Forward::Last),
-        _ => Some(Forward::Plain),
-    }
 }
 
 /// 平らなスクロールバーの手続き ([`ENTRIES`])。InitializeFlatSB がウィンドウの手続きをこれに差し替える。

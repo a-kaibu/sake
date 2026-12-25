@@ -342,3 +342,107 @@ __asm__(
     "\tcall _pow_for_ci\n"
     "\taddl $16, %esp\n"
     "\tret\n");
+
+/* ---- 逆三角関数と常用対数 (acos・asin・atan・log10) ----------------------------------------- */
+
+/* 定義域の外の引数: NaN の不定値と EDOM。 */
+static double domain_error(void) {
+    set_errno(EDOM);
+    return bits_double(0xFFF80000u, 0);
+}
+
+/* 絶対値が 1 を越える有限の値と無限大は定義域の外、NaN は静かにして EDOM。定義域の中なら 0 を返す。 */
+static int outside_unit(double x, double *answer) {
+    unsigned int bits[2];
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        *answer = nan_argument(bits);
+        return 1;
+    }
+    if (x > 1.0 || x < -1.0) {
+        *answer = domain_error();
+        return 1;
+    }
+    return 0;
+}
+
+/* atan2(x, sqrt((1 + x)(1 - x)))。途中は x87 の中で求め、double へ一度だけ丸める。 */
+double asin(double x) {
+    volatile double result;
+    double outside;
+    if (outside_unit(x, &outside)) {
+        return outside;
+    }
+    __asm__ volatile("fldl %1\n\t"
+                     "fld1\n\t"
+                     "faddl %1\n\t"
+                     "fld1\n\t"
+                     "fsubl %1\n\t"
+                     "fmulp\n\t"
+                     "fsqrt\n\t"
+                     "fpatan\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}
+
+/* atan2(sqrt((1 + x)(1 - x)), x)。 */
+double acos(double x) {
+    volatile double result;
+    double outside;
+    if (outside_unit(x, &outside)) {
+        return outside;
+    }
+    __asm__ volatile("fld1\n\t"
+                     "faddl %1\n\t"
+                     "fld1\n\t"
+                     "fsubl %1\n\t"
+                     "fmulp\n\t"
+                     "fsqrt\n\t"
+                     "fldl %1\n\t"
+                     "fpatan\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}
+
+double atan(double x) {
+    unsigned int bits[2];
+    volatile double result;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return nan_argument(bits);
+    }
+    __asm__ volatile("fldl %1\n\t"
+                     "fld1\n\t"
+                     "fpatan\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}
+
+double log10(double x) {
+    unsigned int bits[2];
+    volatile double result;
+    double_bits(x, bits);
+    if (is_nan_bits(bits)) {
+        return nan_argument(bits);
+    }
+    if (x == 0.0) {
+        set_errno(ERANGE);
+        return bits_double(0xFFF00000u, 0);
+    }
+    if (x < 0.0) {
+        return domain_error();
+    }
+    __asm__ volatile("fldlg2\n\t"
+                     "fldl %1\n\t"
+                     "fyl2x\n\t"
+                     "fstpl %0"
+                     : "=m"(result)
+                     : "m"(x));
+    return result;
+}

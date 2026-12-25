@@ -54,7 +54,7 @@ pub(super) struct Element {
     /// 意味の番号。
     pub(super) index: u32,
     /// レジスタ。深さなら無い。
-    pub(super) register: Option<u8>,
+    pub(super) register: Option<u32>,
     /// レジスタの最初の成分。
     pub(super) first: u8,
     /// 役目。
@@ -81,6 +81,8 @@ pub(super) struct Element {
     pub(super) mark: Place,
     /// 書かれた意味の名前。
     written: Vec<u8>,
+    /// 書かれた番号。
+    number: u32,
 }
 
 /// 並びを作る途中。
@@ -95,19 +97,6 @@ pub(super) struct Rows {
     block: Option<usize>,
     /// 同じ意味の行をもう置いた行: その番号と、行。
     pub(super) twins: Vec<(usize, Element)>,
-}
-
-/// 意味の名前を、名前と番号に分ける。
-///
-/// # 契約
-/// - 後: 意味の名前を、名前と番号に分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
-#[flux_rs::spec(fn(&[u8]) -> (Vec<u8>, u32))]
-pub(super) fn split(name: &[u8]) -> (Vec<u8>, u32) {
-    let digits = name.iter().rev().take_while(|byte| byte.is_ascii_digit()).count();
-    let (text, number) = name.split_at(name.len().saturating_sub(digits));
-    (text.to_vec(), core::str::from_utf8(number).ok().and_then(|number| number.parse().ok()).unwrap_or(0))
 }
 
 /// 補間の仕方の番号。
@@ -140,8 +129,7 @@ impl Element {
     /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> String)]
     pub(super) fn title(&self) -> String {
-        let written = String::from_utf8_lossy(&self.written);
-        if split(&self.written).1 == self.index { written.into_owned() } else { format!("{}{}", String::from_utf8_lossy(&self.name), self.index) }
+        if self.number == self.index { String::from_utf8_lossy(&self.written).into_owned() } else { format!("{}{}", String::from_utf8_lossy(&self.name), self.index) }
     }
 
     /// 成分の印。
@@ -199,7 +187,7 @@ impl Rows {
                 let mut next = semantic;
                 for member in own.members() {
                     let usage = if member.usage == Usage::default() { usage } else { member.usage };
-                    let given = next.or_else(|| member.semantic.as_ref().map(|own| (own, split(&own.name).1)));
+                    let given = next.or_else(|| member.semantic.as_ref().map(|own| (own, own.number)));
                     let after = self.add(&member.kind, given, usage, (owner, at, place))?;
                     next = next.map(|(name, _)| (name, after));
                     at = at.saturating_add(layout::count(&member.kind));
@@ -245,7 +233,7 @@ impl Rows {
                 let mut next = index;
                 for cells in rows {
                     self.all.push(Element {
-                        name: split(&name.name).0,
+                        name: name.stem.clone(),
                         index: next,
                         register: None,
                         first: 0,
@@ -261,6 +249,7 @@ impl Rows {
                         place,
                         mark: name.place,
                         written: name.name.clone(),
+                        number: name.number,
                     });
                     next = next.saturating_add(1);
                 }
@@ -297,7 +286,7 @@ impl Rows {
             for (at, own) in members.iter_mut().enumerate() {
                 let register = start.saturating_add(at);
                 own.first = small(first);
-                own.register = u8::try_from(register).ok();
+                own.register = Some(short(register));
                 let lanes = first.saturating_add(own.cells.len());
                 let before = taken.get(register).map_or((0, 0), |one| (one.lanes, one.holes));
                 let skipped = (before.0..first).fold(before.1, |holes, lane| holes | 1_u8.wrapping_shl(short(lane)));
@@ -417,7 +406,7 @@ const fn joins(last: Role, next: Role) -> bool {
 #[flux_rs::spec(fn(&[Element], bool) -> Vec<u8>)]
 pub(super) fn section(rows: &[Element], output: bool) -> Vec<u8> {
     let mut sorted: Vec<&Element> = rows.iter().filter(|own| output || own.role.special().is_none()).collect();
-    sorted.sort_by_key(|own| (own.register.map_or(u32::MAX, u32::from), own.first));
+    sorted.sort_by_key(|own| (own.register.unwrap_or(u32::MAX), own.first));
     let count = short(sorted.len());
     let mut names: Vec<u8> = Vec::new();
     let mut known: Vec<(Vec<u8>, u32)> = Vec::new();
@@ -435,7 +424,7 @@ pub(super) fn section(rows: &[Element], output: bool) -> Vec<u8> {
         };
         let mask = own.mask();
         let used = if output { !own.used & 15 } else { own.used };
-        words.extend([at, own.index, own.role.number(), own.component(), own.register.map_or(u32::MAX, u32::from), u32::from(mask) | (u32::from(used) << 8)]);
+        words.extend([at, own.index, own.role.number(), own.component(), own.register.unwrap_or(u32::MAX), u32::from(mask) | (u32::from(used) << 8)]);
     }
     let mut made: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
     made.extend(names);

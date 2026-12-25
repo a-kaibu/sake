@@ -1,0 +1,113 @@
+//! 途中ごとディレクトリを作る shell32 の関数が頼むこと: ゲストの名前を UTF-16 で読み、ディレクトリを一つずつ作る。
+//! 作る順の組み立ては `sake-shell32-core` の `mkdir`。規則は guest/shmkdir.golden。
+
+use crate::end::End;
+use crate::host::{Change, HostPath, StorageError};
+use crate::svc::stamps::Entry;
+use crate::svc::watches::Kinds;
+use crate::text::Wide;
+use crate::win::Reply;
+use crate::win::api::unsupported;
+use crate::win::cases::Kernel32Case;
+use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
+use crate::win::kernel32::folders::{Chars, guest_error, read_name, read_name_units, security};
+use crate::win::kernel32::names::name_page;
+use crate::win::kernel32::path::{PathError, decode, resolve_wide};
+use crate::win::kernel32::stat::file_time;
+use crate::win::kernel32::{Kernel32, notify};
+
+/// ディレクトリを作れる道筋の長さの上限 (これ以上は ERROR_FILENAME_EXCED_RANGE、guest/shmkdir.golden)。
+const LONGEST: usize = 248;
+
+/// 名前 `name` の単位を読む (終わりの 0 を含めない)。A 版は既定の ANSI コードページで読む。
+///
+/// # 契約
+/// - 拒む: NULL と MAX_PATH を超える名前、読めない文字なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: 名前の単位。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Vec<u16>, Reply>, End>)]
+pub fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Vec<u16>, Reply>, End> {
+    let at = ctx.at();
+    Ok(match chars {
+        Chars::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
+            Ok(bytes) => match decode(&bytes, name_page(ctx)) {
+                Ok(units) => Ok(units),
+                Err(error) => return Err(refused(api, error)),
+            },
+            Err(reply) => Err(reply),
+        },
+        Chars::Wide => match read_name_units(ctx, api, name)? {
+            Ok(text) => Ok(text.units().to_vec()),
+            Err(reply) => Err(reply),
+        },
+    })
+}
+
+/// 扱わない名前の形の `End`。
+fn refused(api: &'static str, error: PathError) -> End {
+    match error {
+        PathError::Unsupported(case) => unsupported(api, case),
+        PathError::Guest(_) => unsupported(api, Kernel32Case::PathWithoutName),
+    }
+}
+
+/// セキュリティ属性 `security` (番地) が記述子の無いものか確かめる。
+///
+/// # 契約
+/// - 拒む: [`security::plain_security`] の拒むもの
+/// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記述子の欄を読む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
+pub fn check_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
+    security::plain_security(ctx, api, security)
+}
+
+/// 単位の名前 `units` のディレクトリを一つ作り、そのエラー (作れば成功) を答える。
+///
+/// # 契約
+/// - 拒む: 扱わない形の名前と根は `api` の `Unsupported`
+/// - 後: 名前の失敗はそのエラー、道筋が 248 単位以上なら ERROR_FILENAME_EXCED_RANGE、在れば ERROR_ALREADY_EXISTS
+///   @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 変化の通知の途中で止まる
+///
+/// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u16]) -> Result<WinError, End>)]
+pub fn create_directory_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<WinError, End> {
+    let path = match resolve_wide(&Wide::new(units.to_vec()), &ctx.dll().current_dir) {
+        Ok(path) => path,
+        Err(PathError::Guest(error)) => return Ok(error),
+        Err(error @ PathError::Unsupported(_)) => return Err(refused(api, error)),
+    };
+    if path.parts().is_empty() {
+        return Err(unsupported(api, Kernel32Case::PathWithoutName));
+    }
+    if full_length(&path) >= LONGEST {
+        return Ok(WinError::FILENAME_EXCED_RANGE);
+    }
+    match ctx.env().host.change(&path, Change::CreateDirectory) {
+        Ok(()) => {
+            let folded = path.folded();
+            let now = file_time(ctx);
+            let (_, core, env) = ctx.parts();
+            core.files.stamps().born(folded.clone(), Entry::Directory, now);
+            notify::created(core, env, &folded, Kinds::DIR_NAME, Kinds::NONE)?;
+            Ok(WinError::SUCCESS)
+        }
+        Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => {
+            guest_error(Change::CreateDirectory, error).ok_or(End::Host(error))
+        }
+    }
+}
+
+/// ドライブから書いた道筋 `path` の単位の数 (`C:` と、部分ごとの区切りと名前)。
+fn full_length(path: &HostPath) -> usize {
+    path.parts().iter().fold(2, |length: usize, part| length.saturating_add(1).saturating_add(part.to_units().len()))
+}

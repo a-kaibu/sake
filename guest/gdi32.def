@@ -2,8 +2,10 @@ LIBRARY gdi32.dll
 EXPORTS
 AbortPath@4
 AddFontMemResourceEx@16
+AddFontResourceA@4
 AddFontResourceExA@12
 AddFontResourceExW@12
+AddFontResourceW@4
 AngleArc@24
 AnimatePalette@16
 Arc@36
@@ -54,6 +56,7 @@ EndPath@4
 FillPath@4
 FlattenPath@4
 GetMiterLimit@8
+GetObjectW@12
 GetPath@16
 GetViewportExtEx@8
 GetViewportOrgEx@8
@@ -63,6 +66,8 @@ LPtoDP@12
 ModifyWorldTransform@12
 OffsetViewportOrgEx@16
 OffsetWindowOrgEx@16
+RemoveFontResourceA@4
+RemoveFontResourceW@4
 ScaleViewportExtEx@24
 ScaleWindowExtEx@24
 PathToRegion@4

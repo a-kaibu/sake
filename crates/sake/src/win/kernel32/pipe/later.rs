@@ -7,7 +7,7 @@
 use sake_save::Save;
 use kome::{ObjectId, ProcessId, ProcessPhase, SignalMode, SignalOp, SignalSpec, ThreadId};
 
-use super::link::{Done, Work};
+use sake_kernel32_core::pipe::link::{Done, Work};
 use super::{Asker, EndKey, LinkKey, Pipes, advance, short};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -433,7 +433,7 @@ pub(in crate::win) fn cancel(dll: &mut Kernel32, env: &mut Env<'_>, end: EndKey,
 #[cfg(test)]
 mod tests {
     use super::after;
-    use crate::win::kernel32::pipe::link::{Mode, Work};
+    use sake_kernel32_core::pipe::link::{Mode, Work};
 
     #[test]
     fn signals_follow_the_measured_table() {

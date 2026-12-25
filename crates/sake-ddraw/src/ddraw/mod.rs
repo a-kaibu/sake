@@ -34,6 +34,8 @@ mod transfer;
 pub mod vtables;
 
 use sake_user32::desk::Desk;
+use sake_ddraw_core::devices::{DeviceFace, Edition};
+pub(crate) use sake_ddraw_core::devices::Rasterizer;
 use sake_save::Save;
 use std::collections::BTreeMap;
 
@@ -128,6 +130,13 @@ pub(crate) enum Kind {
     /// IDirect3DVertexBuffer7。Direct3D の頂点バッファ。
     #[save(11)]
     VertexBuffer7(#[save(1)] VertexBuffer7),
+    /// Direct3D 6 までの装置の、作ったときに渡したものの他のインターフェイス。参照は本体が数える。
+    #[save(12)]
+    DeviceFace {
+        /// 装置の本体。
+        #[save(1)]
+        core: u32,
+    },
 }
 
 impl Kind {
@@ -140,7 +149,7 @@ impl Kind {
     /// 篩型で絞らない: 番地はどの値でも (返すだけ)
     pub(crate) const fn core(&self) -> Option<u32> {
         match self {
-            Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } => Some(*core),
+            Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } | Self::DeviceFace { core } => Some(*core),
             Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) => None,
         }
     }
@@ -173,45 +182,15 @@ impl Owner {
 #[derive(Debug, Save)]
 pub(crate) struct StateBlock(#[save(1)] pub(crate) u32, #[save(2)] pub(crate) Vec<(u32, u32)>);
 
-/// 装置の描く仕組み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Rasterizer {
-    /// RGB Emulation (ソフトウェア)。
+/// Direct3D 6 までの装置だけが持つ状態。
+#[derive(Debug, Save)]
+pub(crate) struct Early {
+    /// 作った版。
     #[save(1)]
-    Rgb,
-    /// MMX Emulation (ソフトウェア)。
+    pub(crate) edition: Edition,
+    /// 作ったときに渡したものの他の、渡したインターフェイス。
     #[save(2)]
-    Mmx,
-    /// Direct3D HAL。
-    #[save(3)]
-    Hal,
-    /// Direct3D T&L HAL。
-    #[save(4)]
-    Tnl,
-}
-
-impl Rasterizer {
-    /// ソフトウェアで描くか。
-    /// RGB Emulation と MMX Emulation は同じ画素を描く (kikizake の D3D7.TRI.WALK・D3D7.LINE、guest/d3d7mmx.golden)。
-    pub(crate) const fn draws_in_software(self) -> bool {
-        match self {
-            Self::Rgb | Self::Mmx => true,
-            Self::Hal | Self::Tnl => false,
-        }
-    }
-
-    /// 装置が IDirect3D7 の持ち主の DirectDraw のインターフェイスに持つ参照の数。
-    ///
-    /// # 契約
-    /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @kani(ddraw_device_holds) @test(sake::guests ddshare::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
-    pub(crate) const fn holds(self) -> u32 {
-        match self {
-            Self::Rgb | Self::Mmx => 6,
-            Self::Hal | Self::Tnl => 7,
-        }
-    }
+    pub(crate) faces: Known<DeviceFace>,
 }
 
 /// IDirect3DDevice7 の状態。
@@ -274,6 +253,9 @@ pub(crate) struct Device7 {
     /// ユーザー定義のクリップ面 — index ごとの 4 つの float。
     #[save(17)]
     pub(crate) clip_planes: Vec<(u32, [u32; 4])>,
+    /// Direct3D 6 までの装置の、版だけの状態。Direct3D 7 の装置には無い。
+    #[save(18, absent = None)]
+    pub(crate) early: Option<Early>,
 
 }
 
@@ -508,6 +490,9 @@ pub(crate) struct Surface {
     /// IDirectDrawGammaControl。
     #[save(22)]
     pub(crate) gamma: Option<u32>,
+    /// 面の QueryInterface で作った Direct3D 2 の装置。面が消えると消える。
+    #[save(23, absent = None)]
+    pub(crate) device: Option<u32>,
 }
 
 impl Surface {
@@ -543,6 +528,7 @@ impl Surface {
             owns_backing: false,
             textures: Known::new(),
             gamma: None,
+            device: None,
         }
     }
 
@@ -569,6 +555,7 @@ impl Surface {
             owns_backing: true,
             textures: Known::new(),
             gamma: None,
+            device: None,
         }
     }
 

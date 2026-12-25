@@ -160,38 +160,6 @@ pub(super) fn scan_seek(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, from: u32, t
     scan_mode(ctx, target, false, Some((from, to)))
 }
 
-/// 現在地は含めず、次に通知位置を踏むまでの距離。期限と通過判定に共通。
-///
-/// # 契約
-/// - 前: offset は停止通知以外の有効な位置、from は終端以下 @caller
-/// - 拒む: 周回せず既に通過した位置なら None
-/// - 後: 同じ位置は一周後。全長と位置を先に足さず 32 ビットに収める @test(exhaustive_notification_ranges)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) const fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
-    let start = if looping && from == size { 0 } else { from };
-    if offset > start {
-        Some(offset.saturating_sub(start))
-    } else if looping {
-        Some(size.saturating_sub(start).saturating_add(offset))
-    } else {
-        None
-    }
-}
-
-/// 時計なら周回数を保つ。位置の指定なら、過去の周回数を捨てて移動の両端を同じ周に置く。
-///
-/// # 契約
-/// - 後: (走査の起点、更新後の累計、前進距離)。後ろへ戻すときの前進距離は 0 @test(exhaustive_notification_ranges)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, u32)>) -> (u32, u64, u64) {
-    match seek {
-        Some((from, to)) => (from, u64::from(to), u64::from(to.saturating_sub(from))),
-        None => (cursor, total.saturating_add(advanced), advanced),
-    }
-}
-
 /// 毎回の経過時間を個別に丸めると、11025 Hz 等で走査のたびに端数を失う。
 fn since_scan(buffer: &super::Buffer, now: kome::Instant) -> u64 {
     if !buffer.notify_was_playing {
@@ -214,11 +182,11 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
         let interval_playing = playing || buffer.notify_was_playing;
         let starting = playing && !buffer.notify_was_playing;
         let advanced = since_scan(buffer, now);
-        let (previous, mut total, forward) = travel(buffer.notify_cursor, buffer.notify_total, advanced, seek);
+        let (previous, mut total, forward) = sake_dsound_core::cursor::travel(buffer.notify_cursor, buffer.notify_total, advanced, seek);
         if interval_playing && !interval_looping {
             total = total.min(u64::from(buffer.bytes.get()));
         }
-        let current = super::cursor(buffer.bytes.get(), total, interval_looping);
+        let current = sake_dsound_core::cursor::position(buffer.bytes.get(), total, interval_looping);
         for note in &buffer.notifications {
             if note.offset == STOP {
                 if stop_fires && !playing {
@@ -226,7 +194,7 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
                 }
                 continue;
             }
-            let crossed = distance(buffer.bytes.get(), previous, note.offset, interval_looping).is_some_and(|at| u64::from(at) <= forward);
+            let crossed = sake_dsound_core::cursor::distance(buffer.bytes.get(), previous, note.offset, interval_looping).is_some_and(|at| u64::from(at) <= forward);
             if interval_playing && (crossed || (starting && note.offset == current)) {
                 fire.push(note.event);
             }
@@ -307,7 +275,7 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
         let delta = if note.offset == STOP {
             if looping { continue; }
             buffer.bytes.get().saturating_sub(current)
-        } else if let Some(delta) = distance(buffer.bytes.get(), current, note.offset, looping) {
+        } else if let Some(delta) = sake_dsound_core::cursor::distance(buffer.bytes.get(), current, note.offset, looping) {
             delta
         } else {
             continue;

@@ -4,7 +4,8 @@ use sake_save::Save;
 
 pub(super) mod activate;
 pub mod cases;
-pub(super) mod clsid;
+pub(super) mod classobj;
+mod clsid;
 pub mod coinit;
 pub mod com;
 pub mod malloc;
@@ -50,6 +51,9 @@ pub struct Ole32 {
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
     #[save(7)]
     classes_opened: bool,
+    /// 登録したクラスのオブジェクト。
+    #[save(9, absent = classobj::Classes::default())]
+    pub(in crate::win) classes: classobj::Classes,
 }
 
 impl crate::win::Windows {
@@ -63,6 +67,7 @@ impl crate::win::Windows {
 /// この DLL の関数の表。win/ole32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &activate::APIS,
+    &classobj::APIS,
     &clsid::APIS,
     &coinit::APIS,
     &guidtext::APIS,
