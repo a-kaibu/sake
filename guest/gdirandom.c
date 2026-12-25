@@ -2,12 +2,13 @@
  * GDI の選択とオブジェクトの寿命へ、乱数の呼び出しの列を当てる。
  *
  * メモリの DC・ビットマップ・ペン・ブラシ・フォントを作り、選び、選んだまま消し、消したハンドルを使い、DC の状態を積んで戻す。
- * 一手ごとに、答えと最後のエラーと、どの DC が何を選んでいるかと、全てのハンドルの種類を書く。
+ * 一手ごとに、答えと最後のエラーと、どの DC が何を選んでいるかと、全てのハンドルの種類と、GetObjectA で読めるかを書く。
  * 終わりに、消したのに DC が選び続けている場面を、一番短い列に縮めて書く。
  */
 #define OUT_HELD 4096
 #include "answer.h"
 #include "gdi.h"
+#include "lowhandle.h"
 
 typedef struct {
     DWORD act, dc, kind, at;
@@ -35,6 +36,8 @@ static const char LETTERS[KINDS] = {'a', 'd', 'g', 'j'};
 
 static HDC dcs[DCS];
 static HGDIOBJ things[KINDS][EACH], before[KINDS][EACH], stock[KINDS];
+/* 消す呼び出しが TRUE を返したか。消した後も、GetObjectType は種類を返すことがある。 */
+static BOOL gone[KINDS][EACH], gone_dc[DCS];
 
 static void letter(DWORD code) {
     char name[2] = {(char)code, 0};
@@ -84,12 +87,13 @@ static void all(void) {
         put(" ");
         for (at = 0; at < EACH; at++) {
             letter('0' + GetObjectType(things[kind][at]));
+            put(GetObjectA(things[kind][at], 0, NULL) != 0 ? "+" : "-");
         }
     }
     put("\r\n");
 }
 
-static HGDIOBJ make(DWORD kind, DWORD at) {
+static HGDIOBJ create(DWORD kind, DWORD at) {
     if (kind == BITMAPS) {
         return CreateBitmap(4 + (int)at, 4, 1, 1, NULL);
     }
@@ -102,10 +106,17 @@ static HGDIOBJ make(DWORD kind, DWORD at) {
     return CreateFontA(-12 - (int)at, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "Arial");
 }
 
+static HGDIOBJ make(DWORD kind, DWORD at) {
+    HGDIOBJ made;
+    LOW_HANDLE(made, create(kind, at));
+    return made;
+}
+
 /* 新しい物。消えた物と同じ番号のハンドルでも取り違えないように、同じ番号の古い名前を消す。 */
 static void remake(DWORD kind, DWORD at) {
     HGDIOBJ made = make(kind, at);
     DWORD i;
+    gone[kind][at] = FALSE;
     before[kind][at] = things[kind][at];
     things[kind][at] = made;
     for (i = 0; i < EACH; i++) {
@@ -152,14 +163,18 @@ static void run(const OP *op) {
         put(" ");
         put_hex(error);
     } else if (op->act < 11) {
-        /* 生きている物は消し、消えた物は作り直す。 */
-        put(GetObjectType(*thing) != 0 ? "delete " : "make ");
-        shown(*thing);
-        if (GetObjectType(*thing) != 0) {
-            SetLastError(MARK);
-            said("", (DWORD)DeleteObject(*thing));
-        } else {
+        /* 消した物は、五回に四回は作り直し、残りはもう一度消す。 */
+        if (gone[op->kind][op->at] && op->level != 0) {
+            put("make");
             remake(op->kind, op->at);
+        } else {
+            BOOL deleted;
+            put("delete ");
+            shown(*thing);
+            SetLastError(MARK);
+            deleted = DeleteObject(*thing);
+            said("", (DWORD)deleted);
+            gone[op->kind][op->at] = gone[op->kind][op->at] || deleted;
         }
     } else if (op->act < 13) {
         put("save ");
@@ -172,15 +187,17 @@ static void run(const OP *op) {
         put_hex((DWORD)op->level);
         SetLastError(MARK);
         said("", (DWORD)RestoreDC(dc, op->level));
-    } else if (GetObjectType(dc) != 0) {
+    } else if (!gone_dc[op->dc]) {
         put("gone ");
         letter('0' + op->dc);
         SetLastError(MARK);
-        said("", (DWORD)DeleteDC(dc));
+        gone_dc[op->dc] = DeleteDC(dc);
+        said("", (DWORD)gone_dc[op->dc]);
     } else {
         put("dc ");
         letter('0' + op->dc);
         dcs[op->dc] = CreateCompatibleDC(NULL);
+        gone_dc[op->dc] = FALSE;
     }
 }
 
@@ -188,12 +205,14 @@ static void fresh(void) {
     DWORD i, kind;
     for (i = 0; i < DCS; i++) {
         dcs[i] = CreateCompatibleDC(NULL);
+        gone_dc[i] = FALSE;
     }
     for (kind = 0; kind < KINDS; kind++) {
         stock[kind] = GetCurrentObject(dcs[0], TYPES[kind]);
         for (i = 0; i < EACH; i++) {
             things[kind][i] = make(kind, i);
             before[kind][i] = NULL;
+            gone[kind][i] = FALSE;
         }
     }
     put("fresh\r\n");
@@ -215,14 +234,15 @@ static void drop(void) {
     put("\r\n");
 }
 
-/* 種類の答えが 0 になったハンドルを、DC がまだ選んでいる。 */
+/* 消す呼び出しが TRUE を返した物を、DC がまだ選んでいる。 */
 static BOOL dangling(void) {
-    DWORD dc, kind;
+    DWORD dc, kind, at;
     for (dc = 0; dc < DCS; dc++) {
         for (kind = 0; kind < KINDS; kind++) {
-            HGDIOBJ now = GetCurrentObject(dcs[dc], TYPES[kind]);
-            if (now != NULL && GetObjectType(now) == 0) {
-                return TRUE;
+            for (at = 0; at < EACH; at++) {
+                if (!gone_dc[dc] && gone[kind][at] && GetCurrentObject(dcs[dc], TYPES[kind]) == things[kind][at]) {
+                    return TRUE;
+                }
             }
         }
     }
