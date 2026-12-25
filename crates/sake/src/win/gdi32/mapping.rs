@@ -395,15 +395,19 @@ fn convert(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (points, count): (Va, 
     Ok(true)
 }
 
+/// 点を変換する前に写像を整えて、その写し。NULL の DC なら ERROR_INVALID_PARAMETER で `None`。
+fn settled(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Option<Mapping>, End> {
+    changed(ctx, api, dc, NullDc::Parameter, |map| {
+        map.settle();
+        *map
+    })
+}
+
 /// 32 ビットのプログラムの次の点は、切り捨てて写す (GDI.MAP.ROUNDX86)。
 fn lp_to_dp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, Number)) -> Result<Reply, End> {
     const API: &str = "LPtoDP";
     let bits = bits(ctx);
-    let Some(map) = changed(ctx, API, dc, NullDc::Parameter, |map| {
-        map.settle();
-        *map
-    })?
-    else {
+    let Some(map) = settled(ctx, API, dc)? else {
         return Ok(Reply::Return(FALSE));
     };
     let converted = convert(ctx, API, (points, count), |point| Some(map.to_device(point, bits)))?;
@@ -414,11 +418,7 @@ fn lp_to_dp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, Number)) 
 /// 写像が戻せなければ、点を変えず FALSE。
 fn dp_to_lp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va, Number)) -> Result<Reply, End> {
     const API: &str = "DPtoLP";
-    let Some(map) = changed(ctx, API, dc, NullDc::Parameter, |map| {
-        map.settle();
-        *map
-    })?
-    else {
+    let Some(map) = settled(ctx, API, dc)? else {
         return Ok(Reply::Return(FALSE));
     };
     let converted = convert(ctx, API, (points, count), |point| map.to_logical(point))?;
