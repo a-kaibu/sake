@@ -3708,14 +3708,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1? u32, },
   8 `sake_gl::shape::Batch`,
   9 bool,
-  10 list { 1 u32, 2 `sake_gl::state::Groups`, },
+  10 list `sake_gl::context::Pushed`,
   11 { 1? `sake_gl::error::GlError`, },
   12? bool,
+  13? `sake_gl::texture::Textures`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
   2 `sake_gl::stack::Stack<10>`,
   3 `sake_gl::stack::Stack<10>`,
+};
+`sake_gl::context::Pushed` = {
+  1 u32,
+  2 `sake_gl::state::Groups`,
+  3? `sake_gl::texture::Pair<sake_gl::texture::Held>`,
 };
 `sake_gl::error::GlError` = <
   1 {},
@@ -3868,6 +3874,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6? array 4 list f32,
 };
+`sake_gl::shared::Shared` = {
+  1 `sake_gl::texture::library::Library`,
+};
 `sake_gl::stack::Held` = {
   1 array 4 list array 4 list f32,
   2 array 4 list array 4 list f32,
@@ -3965,6 +3974,27 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::state::Area`,
   2 array 2 list f32,
 };
+`sake_gl::texture::Held` = {
+  1 u32,
+  2 `sake_gl::texture::object::Params`,
+};
+`sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>` = {
+  1 { 1? `sake_gl::texture::library::Key`, },
+  2 { 1? `sake_gl::texture::library::Key`, },
+};
+`sake_gl::texture::Pair<sake_gl::texture::Held>` = {
+  1 `sake_gl::texture::Held`,
+  2 `sake_gl::texture::Held`,
+};
+`sake_gl::texture::Pair<sake_gl::texture::object::Object>` = {
+  1 `sake_gl::texture::object::Object`,
+  2 `sake_gl::texture::object::Object`,
+};
+`sake_gl::texture::Textures` = {
+  1 `sake_gl::texture::Pair<sake_gl::texture::Held>`,
+  2 `sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>`,
+  3 `sake_gl::texture::Pair<sake_gl::texture::object::Object>`,
+};
 `sake_gl::texture::blend::Env` = {
   1 u32,
   2 array 4 list f32,
@@ -3976,6 +4006,31 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_gl::texture::coords::Gens` = {
   1 array 4 list `sake_gl::texture::coords::Gen`,
+};
+`sake_gl::texture::library::Kept` = {
+  1 `sake_gl::texture::object::Object`,
+  2 u32,
+  3 bool,
+};
+`sake_gl::texture::library::Key` = {
+  1 u64,
+};
+`sake_gl::texture::library::Library` = {
+  1 list { 1 u32, 2 { 1? `sake_gl::texture::library::Key`, }, },
+  2 list { 1 `sake_gl::texture::library::Key`, 2 `sake_gl::texture::library::Kept`, },
+  3 u64,
+};
+`sake_gl::texture::object::Object` = {
+  1 u32,
+  2 `sake_gl::texture::object::Params`,
+  3 bool,
+};
+`sake_gl::texture::object::Params` = {
+  1 u32,
+  2 u32,
+  3 array 2 list u32,
+  4 array 4 list f32,
+  5 f32,
 };
 `sake_image::cmyk::Inking` = {
   1 list array 4 packed u16,
@@ -4852,6 +4907,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 bool,
   7 bool,
   8 list { 1 u32, 2 u32, },
+  9? list { 1 u32, 2 `sake_gl::shared::Shared`, },
 };
 `sake_opengl32::contexts::Current` = {
   1 u32,
