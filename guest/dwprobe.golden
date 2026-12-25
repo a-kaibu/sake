@@ -1,14 +1,32 @@
 dwprobe: start
--: - - 0
-I-: - - 0
-C-: - - 0
-IC-: - - 0
-I0123E: - - 0
-IC0123E: - - 0
-ICL0123E: - - 0
-IE: - - 0
-ICLE: - - 0
-IC0: - - 0
-C0123E: - - 0
-IL-: - - 0
+sS:
+ hr=00000000 error=4660 calls=6
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=11
+ hr=00000000 error=4660 calls=14
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=9
+ hr=00000000 error=4660 calls=11
+ hr=00000000 error=0 calls=13
+S:
+ hr=00000000 error=4660 calls=11
+ hr=00000000 error=4660 calls=14
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=9
+ hr=00000000 error=4660 calls=11
+ hr=00000000 error=0 calls=13
+wsS:
+ hr=00000000 error=4660 calls=6
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=11
+ hr=00000000 error=4660 calls=14
+ hr=00000000 error=4660 calls=7
+ hr=00000000 error=4660 calls=9
+ hr=00000000 error=4660 calls=11
+ hr=00000000 error=0 calls=13
+-:
 dwprobe: done
