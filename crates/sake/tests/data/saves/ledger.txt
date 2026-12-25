@@ -475,6 +475,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake::win::kernel32::apc::Apc` = {
   1 u32,
   2 u32,
+  3? { 1? `sake::win::kernel32::waitable::Rang`, },
 };
 `sake::win::kernel32::apc::Apcs` = {
   1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake::win::kernel32::apc::Apc`, },
@@ -1093,14 +1094,34 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 `sake::win::kernel32::mapping::ViewKind`,
 };
+`sake::win::kernel32::waitable::Rang` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 u64,
+  3 u64,
+};
+`sake::win::kernel32::waitable::Routine` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 u32,
+  3 u32,
+  4 u64,
+  5 `sake::win::kernel32::waitable::Stage`,
+};
+`sake::win::kernel32::waitable::Stage` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake::win::kernel32::waitable::Waitable` = {
   1 { 1 u32, 2 nonzero u32, 3 u64, },
   2 { 1 u32, 2 nonzero u32, 3 u64, },
   3 { 1? u64, },
   4 `sake::win::kernel32::cycles::Grid`,
+  5? { 1? `sake::win::kernel32::waitable::Routine`, },
 };
 `sake::win::kernel32::waitable::Waitables` = {
   1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::kernel32::waitable::Waitable`, },
+  2? u64,
+  3? packed u64,
 };
 `sake::win::kernel32::waitmany::ManyWait` = {
   1 list `sake::win::kernel32::waitmany::Target`,
@@ -2749,6 +2770,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
 };
+`sake_dxgi::d2d1::context::Modes` = {
+  1 u32,
+  2 u32,
+};
 `sake_dxgi::d2d1::device::Device` = {
   1 u32,
   2 { 1? u32, },
@@ -2795,8 +2820,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 6 packed u32,
 };
 `sake_dxgi::d2d1::target::Place` = <
-  1 { 1 u32, 2 u32, 3 bool, 4 `sake_vector::image::Image`, },
+  1 { 1 u32, 2 u32, 3 bool, 4? `sake_vector::image::Image`, 5? u32, },
   2 { 1 u32, },
+  3 {},
 >;
 `sake_dxgi::d2d1::target::Target` = {
   1 u32,
@@ -2807,6 +2833,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_dxgi::d2d1::state::State`,
   7 `sake_vector::scene::Scene`,
   8 `sake_vector::queue::Queue`,
+  9? `sake_dxgi::d2d1::context::Modes`,
+  10? u32,
 };
 `sake_dxgi::d3d11::Kind` = <
   1 { 1 `sake_dxgi::d3d11::bind::Pipeline`, },
