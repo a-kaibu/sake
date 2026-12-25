@@ -3,8 +3,8 @@
 use sake_save::Save;
 use std::num::NonZeroU32;
 
-use super::adpcm::{self, Care, PAIRS, Strides};
-use super::pcm::{self, Bits, Channels, Converted, Pcm};
+use sake_msacm32_core::adpcm::{self, Care, PAIRS, Strides};
+use sake_msacm32_core::pcm::{self, Bits, Channels, Converted, Pcm};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::env::abi::{self, Guest};
@@ -322,14 +322,14 @@ pub(super) const fn bits(count: u16) -> Option<Bits> {
     }
 }
 
-impl Pcm {
-    /// 標準の WAVEFORMATEX の欄。
-    ///
-    /// # 契約
-    /// - 後: [`Fields::pcm`] の欄 @test(sake::guests acmpcm::the_default_host_matches_windows)
-    const fn fields(self) -> Fields {
-        Fields::pcm(self.channels, self.rate.get(), self.bits)
-    }
+/// PCM の標準の WAVEFORMATEX の欄。
+///
+/// # 契約
+/// - 後: [`Fields::pcm`] の欄 @test(sake::guests acmpcm::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 形はどの値でも (写すだけ)
+const fn pcm_fields(pcm: Pcm) -> Fields {
+    Fields::pcm(pcm.channels, pcm.rate.get(), pcm.bits)
 }
 
 /// sake が変換をする種類か。
@@ -350,7 +350,7 @@ impl Format {
     /// - 後: その PCM @test(sake::guests acmstream::the_default_host_matches_windows)
     fn pcm(fields: &Fields) -> Option<Format> {
         let pcm = Pcm { channels: channels(fields.channels)?, rate: NonZeroU32::new(fields.rate)?, bits: bits(fields.bits)? };
-        (pcm.fields() == *fields).then_some(Format::Pcm(pcm))
+        (pcm_fields(pcm) == *fields).then_some(Format::Pcm(pcm))
     }
 
     /// `addr` の WAVEFORMATEX を読む。

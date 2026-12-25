@@ -699,9 +699,19 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-msacm32-core",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-msacm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -907,6 +917,7 @@ name = "sake-win64"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-cpu",
  "sake-isa",
  "sake-save",
  "sake-x64",
