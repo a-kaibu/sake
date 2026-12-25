@@ -463,6 +463,11 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok(Resumed::Whole(Restored { blocked, stack, pointer: at(word::SP).into() }))
     }
 
+    fn restart(registers: &mut State) {
+        // (`int 0x80` は 2 バイトで、EAX はまだ番号のまま)
+        registers.cpu.eip = registers.cpu.eip.wrapping_sub(2);
+    }
+
     fn returned(registers: &mut State) {
         registers.cpu.selectors = registers.cpu.selectors.returned();
     }

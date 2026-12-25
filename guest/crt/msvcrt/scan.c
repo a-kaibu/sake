@@ -293,6 +293,8 @@ double strtod(const char *text, char **end) {
         invalid_parameter();
         return 0.0;
     }
+    /* msvcrt の strtod は、成功でも errno を 0 にする (atof は変えない)。 */
+    set_errno(0);
     value = read_float(text, end != NULL ? &endpos : NULL, &range_error);
     if (end != NULL) {
         *end = (char *)endpos;
@@ -301,4 +303,9 @@ double strtod(const char *text, char **end) {
         set_errno(ERANGE);
     }
     return value;
+}
+
+double _strtod_l(const char *text, char **end, const void *locale) {
+    c_locale_only("_strtod_l", locale);
+    return strtod(text, end);
 }

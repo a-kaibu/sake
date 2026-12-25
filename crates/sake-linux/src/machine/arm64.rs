@@ -162,6 +162,11 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Err(state("Arm64 に枠から戻る呼び出しは無い"))
     }
 
+    fn restart(cpu: &mut Self::Cpu) {
+        // (`svc` は 4 バイトで、x0 と x8 はまだ引数と番号のまま)
+        cpu.pc = cpu.pc.wrapping_sub(4);
+    }
+
     fn returned(cpu: &mut Cpu) {
         // 戻る命令 (ERET) が、排他の印を消す。
         cpu.reservation = None;

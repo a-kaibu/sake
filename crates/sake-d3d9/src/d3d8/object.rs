@@ -10,13 +10,11 @@ use sake_save::Save;
 use sake::win::args::ComObject;
 use sake_ordered::BTreeMap;
 
-use kome::Resource;
-
 use super::D3d8;
 use super::buffer::Buffer;
 use super::chain::Chain;
 use super::device::Device;
-use super::image::{Image, Place};
+use super::image::Image;
 use super::texture::{Layout, Texture};
 use super::vtables;
 use sake::end::End;
@@ -25,9 +23,12 @@ use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 use sake_d3d9_core::common::Guid;
+use sake_d3d9_core::common::lives::keeper;
+pub(super) use self::counts::{drop_reference, pin, retain, unpin};
 use sake::win::ole32::com::Interface;
 use sake::win::state;
 
+mod counts;
 #[cfg(kani)]
 mod proofs;
 
@@ -158,47 +159,7 @@ impl Face {
     }
 }
 
-/// 参照を一つ減らした後。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Lowered {
-    /// 残りの参照の数。
-    refs: u32,
-    /// 参照も留めも無くなり、消すか。
-    gone: bool,
-    /// 参照を返す持ち主。
-    owner: Option<u32>,
-}
-
 impl Object {
-    /// 参照を一つ増やす。
-    ///
-    /// # 契約
-    /// - 拒む: 数があふれれば `None`
-    /// - 後: 増やした後の数と、0 から 1 になったなら参照を一つ取る持ち主 @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_reference_counts)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Option<(u32, Option<u32>)>)]
-    fn raise(&mut self) -> Option<(u32, Option<u32>)> {
-        self.refs = self.refs.checked_add(1)?;
-        Some((self.refs, if self.refs == 1 { self.owner } else { None }))
-    }
-
-    /// 参照を一つ減らす。
-    ///
-    /// # 契約
-    /// - 拒む: 参照が無ければ `None`
-    /// - 後: 減らした後の数、消すか、1 から 0 になったなら参照を返す持ち主 @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_reference_counts)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    #[flux_rs::spec(fn(&mut Self) -> Option<Lowered>)]
-    fn lower(&mut self) -> Option<Lowered> {
-        self.refs = self.refs.checked_sub(1)?;
-        let last = self.refs == 0;
-        Some(Lowered { refs: self.refs, gone: last && self.pins == 0, owner: if last { self.owner } else { None } })
-    }
-
     /// アプリが参照を持っているか。
     ///
     /// # 契約
@@ -396,16 +357,6 @@ impl D3d8 {
         Ok(image)
     }
 
-    /// 参照と留めを数える物。
-    ///
-    /// # 契約
-    /// - 後: テクスチャの段ならテクスチャ、他は `this` @test(sake::guests d3d8init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    fn counted(&self, this: u32) -> u32 {
-        self.level(this).map_or(this, |level| level.texture)
-    }
-
     /// 資源の持ち主の装置。
     ///
     /// # 契約
@@ -415,7 +366,7 @@ impl D3d8 {
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn owner(&self, api: &'static str, this: u32) -> Result<u32, End> {
-        self.object(api, self.counted(this))?.owner.ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
+        self.object(api, keeper(self, this))?.owner.ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
     }
 
     /// 装置 `device` を持ち主とする、参照のある物が条件 `lost` を満たすか。
@@ -446,131 +397,6 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u
         retain(ctx.dll_mut(), "Direct3DCreate8", owner)?;
     }
     Ok(addr)
-}
-
-/// オブジェクト `this` の参照を一つ増やす。
-///
-/// # 契約
-/// - 拒む: オブジェクトでないか、数があふれれば `End`
-/// - 後: 増やした後の数。0 から 1 になれば持ち主の参照も一つ増えた @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 変えうる d3d — 自分の数を増やした後で持ち主の数があふれて止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut D3d8, &str, u32) -> Result<u32, End>)]
-pub(super) fn retain(d3d: &mut D3d8, api: &'static str, this: u32) -> Result<u32, End> {
-    let this = d3d.counted(this);
-    let (refs, owner) = d3d.object_mut(api, this)?.raise().ok_or(End::Limit(Resource::Objects))?;
-    if let Some(owner) = owner {
-        retain(d3d, api, owner)?;
-    }
-    Ok(refs)
-}
-
-/// オブジェクト `this` の参照を一つ減らす。
-///
-/// # 契約
-/// - 拒む: オブジェクトでないか、参照が無いか、メモリを返せなければ `End`
-/// - 後: 減らした後の数。0 になれば持ち主の参照も一つ減り、留めも無ければ消えた @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<u32, End>)]
-pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<u32, End> {
-    let this = ctx.dll().counted(this);
-    let lowered = ctx.dll_mut().object_mut(api, this)?.lower().ok_or(unsupported(api, D3d8Case::NotDirect3dObject))?;
-    if lowered.gone {
-        destroy(ctx, api, this)?;
-    }
-    if let Some(owner) = lowered.owner {
-        drop_reference(ctx, api, owner)?;
-    }
-    Ok(lowered.refs)
-}
-
-/// オブジェクト `this` を参照の数に現れずに留める。
-///
-/// # 契約
-/// - 拒む: オブジェクトでないか、数があふれれば `End`
-/// - 後: 留めが一つ増えた @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut D3d8, &str, u32) -> Result<(), End>)]
-pub(super) fn pin(d3d: &mut D3d8, api: &'static str, this: u32) -> Result<(), End> {
-    let this = d3d.counted(this);
-    let object = d3d.object_mut(api, this)?;
-    object.pins = object.pins.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    Ok(())
-}
-
-/// オブジェクト `this` の留めを一つ外す。
-///
-/// # 契約
-/// - 拒む: 留めが無いか、メモリを返せなければ `End`
-/// - 後: 留めが一つ減り、参照も留めも無くなれば消えた @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<(), End>)]
-pub(super) fn unpin(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<(), End> {
-    let this = ctx.dll().counted(this);
-    let object = ctx.dll_mut().object_mut(api, this)?;
-    object.pins = object.pins.checked_sub(1).ok_or(state("留めていない Direct3D 8 のオブジェクト"))?;
-    if (object.refs, object.pins) == (0, 0) { destroy(ctx, api, this) } else { Ok(()) }
-}
-
-/// オブジェクト `this` と、その持つメモリと子を消す。
-///
-/// # 契約
-/// - 拒む: 無いオブジェクトか、メモリを返せなければ `End`
-/// - 後: `this` と、装置なら装置を持ち主とする物、テクスチャなら渡した段が消えた。スワップチェーンは裏の面の留めを外した @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<(), End>)]
-fn destroy(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<(), End> {
-    let object = ctx.dll_mut().objects.remove(&this).ok_or(state("消す Direct3D 8 のオブジェクトが無い"))?;
-    let memory = match object.kind {
-        Kind::Factory | Kind::Level(_) | Kind::Volume(_) => None,
-        Kind::Device(_) => {
-            let mut family = Vec::new();
-            for (addr, child) in &ctx.dll().objects {
-                if child.owner == Some(this) {
-                    family.push(*addr);
-                }
-            }
-            for child in family {
-                destroy(ctx, api, child)?;
-            }
-            None
-        }
-        Kind::Chain(chain) => {
-            for back in chain.backs {
-                unpin(ctx, api, back)?;
-            }
-            None
-        }
-        Kind::Surface(image) => match image.place {
-            Place::Guest(base) => Some(base),
-            Place::Host(_) | Place::Depth(_) => None,
-        },
-        Kind::Texture(texture) => {
-            for level in texture.handed.into_values() {
-                destroy(ctx, api, level)?;
-            }
-            texture.memory
-        }
-        Kind::Vertices(buffer) | Kind::Indices(buffer) => Some(buffer.base),
-    };
-    if let Some(base) = memory {
-        ctx.free_surface_memory(base)?;
-    }
-    ctx.free_com_object(this)
 }
 
 /// IUnknown::AddRef。

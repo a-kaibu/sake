@@ -56,7 +56,7 @@ where
     let value = |value: T| shape.number(value);
     let values = match shape {
         Shape::Unknown => Ok([0.0; 4]),
-        Shape::One => ctx.read_or_raise::<[T; 1]>(at)?.map(|[x]| [value(x), 0.0, 0.0, 0.0]),
+        Shape::One | Shape::Part => ctx.read_or_raise::<[T; 1]>(at)?.map(|[x]| [value(x), 0.0, 0.0, 0.0]),
         Shape::Three => ctx.read_or_raise::<[T; 3]>(at)?.map(|[x, y, z]| [value(x), value(y), value(z), 0.0]),
         Shape::Four | Shape::Color => ctx.read_or_raise::<[T; 4]>(at)?.map(|values| values.map(value)),
     };
