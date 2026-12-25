@@ -389,6 +389,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-d3d11-core",
+ "sake-save",
  "sake-vector",
 ]
 
@@ -450,12 +451,21 @@ dependencies = [
  "kome",
  "libm",
  "sake",
+ "sake-ddraw-core",
  "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-user32",
  "zerocopy",
+]
+
+[[package]]
+name = "sake-ddraw-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
 ]
 
 [[package]]
