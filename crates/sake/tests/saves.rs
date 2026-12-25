@@ -243,6 +243,7 @@ mod saves {
     const SAMPLES: &[Sample] = samples! {
         "1": "headless" "gui" "dialog" "menu" "richedit" "clipboard" "audio" "dsound8" "wasapirender" "acmstream" "dinput8" "critsec" "fiber" "tptimer" "childproc" "pipe" "cxx" "gdibits" "gdippath" "ddflip" "d3d7light"
             "d3d9query" "d3d11state" "d3d12dev" "d2dgeom" "dwtypo" "wicstream" "olestream" "webhost" "wmi";
+        "2": "headless";
     };
 
     /// ゲスト `name` の実行ファイルとデータだけのある記憶域のホスト。

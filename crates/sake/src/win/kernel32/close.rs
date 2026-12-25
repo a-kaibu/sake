@@ -8,6 +8,9 @@ use crate::win::kernel32::named;
 use crate::win::kernel32::objects::Shared;
 use crate::win::{Reply, state};
 use crate::end::End;
+use crate::svc::files::Closing;
+use crate::win::kernel32::folders::file_removed;
+use crate::win::kernel32::stat::file_time;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
@@ -61,6 +64,11 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
     {
         return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedPipe));
     }
+    if let Object::File(key) = object
+        && ctx.core().files.vanishes_busy(key)
+    {
+        return Err(unsupported("CloseHandle", Kernel32Case::CloseVanishingBusy));
+    }
     ctx.parts().1.handles.remove(handle);
     match object {
         Object::Null | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) | Object::Socket(_) => {}
@@ -71,9 +79,14 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
         }
         Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
         Object::File(key) => {
-            let (dll, core, env) = ctx.parts();
-            let written = core.files.close(key, env.host);
+            let (_, core, env) = ctx.parts();
+            let Closing { written, removed } = core.files.close(key, env.host);
             crate::win::kernel32::notify::written(core, env, written)?;
+            if let Some(path) = removed {
+                let now = file_time(ctx);
+                file_removed(ctx, &path, now)?;
+            }
+            let (dll, core, env) = ctx.parts();
             // 閉じたハンドルの錠は外れる。
             crate::win::kernel32::lockex::freed(dll, core, env)?;
             crate::win::kernel32::overlapped::closed(ctx, key)?;

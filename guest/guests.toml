@@ -5657,6 +5657,21 @@ about = "レジストリの一つ目の CPU の説明を、CPUID の答えと比
 golden = true
 
 [[guest]]
+name = "closedel"
+about = "閉じると消えるファイル (FILE_FLAG_DELETE_ON_CLOSE) の共有の決まりと、他のハンドルが残る間の名前のゲスト (`guest/closedel.c`)。"
+golden = true
+
+[[guest]]
+name = "closeexit"
+about = "閉じると消えるファイルを閉じずに終わるプロセスのゲスト (`guest/closeexit.c`)。"
+golden = true
+
+[[guest]]
+name = "filerights"
+about = "CreateFile の求める権利と共有の条件のゲスト (`guest/filerights.c`)。"
+golden = true
+
+[[guest]]
 name = "filegeneric"
 about = "FILE_GENERIC_READ と FILE_GENERIC_WRITE の両方で開くファイルのゲスト (`guest/filegeneric.c`、体験版 35b2 の Unity)。"
 golden = true

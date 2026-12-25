@@ -4,15 +4,17 @@
 //! 道筋 ([`FoldedPath`]) で同じファイルを見分ける。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::host::{FileToken, FoldedPath, Namespace};
+use crate::host::{Change, FileToken, FoldedPath, HostPath, Namespace};
 use crate::svc::attributes::Marks;
 use crate::svc::stamps::{Entry, Pinned, Stamps, Wishes};
 
 pub mod hold;
+pub mod opening;
 pub mod span;
 pub use self::hold::{Hold, Usage};
+pub use self::opening::{Access, Obstacle, Opening, Share};
 pub use self::span::Span;
 
 /// 掛かっている錠。
@@ -42,20 +44,6 @@ impl FileKey {
     }
 }
 
-/// 同じファイルを他が開くときに許すアクセス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Share {
-    /// 読み出しを許す。
-    #[save(1)]
-    pub read: bool,
-    /// 書き込みを許す。
-    #[save(2)]
-    pub write: bool,
-    /// 消すことを許す (FILE_SHARE_DELETE)。
-    #[save(3)]
-    pub delete: bool,
-}
-
 /// 書いたか長さを変えたファイルの、閉じたときか長さを変えたときに見える変化。
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use]
@@ -68,9 +56,37 @@ pub struct Written {
     pub archived: bool,
 }
 
+/// ハンドルを閉じたことの、他に伝える変化。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[must_use]
+pub struct Closing {
+    /// 書いたファイルの変化。
+    pub written: Option<Written>,
+    /// 記憶域から消えたファイル。
+    pub removed: Option<FoldedPath>,
+}
+
 /// 開いているファイル。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
+#[save(through = SavedFile)]
 pub struct OpenFile {
+    token: FileToken,
+    path: FoldedPath,
+    opening: Opening,
+    position: u64,
+    /// ゲストがまだ閉じていないハンドルの数。
+    handles: u32,
+    /// 終端していない要求の数。
+    in_flight: u32,
+    /// このハンドルで書いて、まだ伝えていない変化。
+    unsent: Unsent,
+    /// このハンドルで書いても動かさない時刻。
+    pinned: Pinned,
+}
+
+/// 保存に書く [`OpenFile`]。
+#[derive(Save)]
+struct SavedFile {
     #[save(1)]
     token: FileToken,
     #[save(2)]
@@ -83,18 +99,37 @@ pub struct OpenFile {
     share: Share,
     #[save(6)]
     position: u64,
-    /// ゲストがまだ閉じていないハンドルの数。
     #[save(7)]
     handles: u32,
-    /// 終端していない要求の数。
     #[save(8)]
     in_flight: u32,
-    /// このハンドルで書いて、まだ伝えていない変化。
     #[save(9)]
     unsent: Unsent,
-    /// このハンドルで書いても動かさない時刻。
     #[save(10)]
     pinned: Pinned,
+    #[save(11, absent = false)]
+    delete: bool,
+    /// 属性と時刻を変えられるか。この欄の無い保存を書いた版は、書けるファイルだけを変えられるものとして開いた。
+    #[save(12, absent = None)]
+    attributes: Option<bool>,
+    #[save(13, absent = false)]
+    vanishes: bool,
+}
+
+impl From<&OpenFile> for SavedFile {
+    fn from(file: &OpenFile) -> Self {
+        let OpenFile { token, path, opening: Opening { access, share, vanishes }, position, handles, in_flight, unsent, pinned } = file.clone();
+        let Access { read, write, delete, attributes } = access;
+        SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes: Some(attributes), vanishes }
+    }
+}
+
+impl From<SavedFile> for OpenFile {
+    fn from(saved: SavedFile) -> Self {
+        let SavedFile { token, path, read, write, share, position, handles, in_flight, unsent, pinned, delete, attributes, vanishes } = saved;
+        let access = Access { read, write, delete, attributes: attributes.unwrap_or(write) };
+        OpenFile { token, path, opening: Opening { access, share, vanishes }, position, handles, in_flight, unsent, pinned }
+    }
 }
 
 /// 開いたファイルに書いて、まだ伝えていない変化 (ゲストが閉じたときに伝える)。
@@ -149,7 +184,7 @@ impl OpenFile {
     /// - 後: 読むために開いたか @test(open_files_follow_the_model)
     #[must_use]
     pub const fn readable(&self) -> bool {
-        self.read
+        self.opening.access.read
     }
 
     /// 書けるか。
@@ -158,7 +193,16 @@ impl OpenFile {
     /// - 後: 書くために開いたか @test(open_files_follow_the_model)
     #[must_use]
     pub const fn writable(&self) -> bool {
-        self.write
+        self.opening.access.write
+    }
+
+    /// 属性と時刻を変えられるか。
+    ///
+    /// # 契約
+    /// - 後: 属性と時刻を変えるために開いたか @test(open_files_follow_the_model)
+    #[must_use]
+    pub const fn stampable(&self) -> bool {
+        self.opening.access.attributes
     }
 
     /// 次に読み書きする位置。
@@ -222,6 +266,9 @@ pub struct Files {
     /// 範囲の錠と、掛けたハンドル (掛けた順)。ゲストが閉じたハンドルの錠は無い。掛けるゲストは稀なので、開いたファイルごとの欄にしない。
     #[save(6)]
     locks: Vec<Lock>,
+    /// 消えると決まり、残りのハンドルが閉じるのを待つファイル。どれも閉じていないハンドルがある。
+    #[save(7, absent = BTreeSet::new())]
+    vanishing: BTreeSet<FoldedPath>,
 }
 
 /// 開いているファイルの、保存を開いたホストで開き直すのに要るもの。
@@ -244,7 +291,7 @@ pub struct Held {
 impl Files {
     /// ホストで開いている全てのファイル (ハンドルを閉じた後で、未完了の要求を待つものも)。
     pub fn all_held(&self) -> impl Iterator<Item = Held> {
-        self.open.values().map(|file| Held { token: file.token.0, path: file.path.clone(), read: file.read, write: file.write })
+        self.open.values().map(|file| Held { token: file.token.0, path: file.path.clone(), read: file.opening.reads_host(), write: file.opening.access.write })
     }
 
     /// 名前の時刻と番号の表。
@@ -303,30 +350,35 @@ impl Files {
         self.marks.get(path).copied()
     }
 
-    /// `path` を `read`・`write`・`share` で開くと、既に開いているものと共有の条件が衝突するか。
+    /// `path` を `opening` で開けない訳。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じていない同じ道筋のどれかについて、求めるアクセスをそれが許さないか、それのアクセスを `share` が許さないか @test(open_files_follow_the_model)
+    /// - 拒む: 開けるなら `None`
+    /// - 後: 消えるのを待つファイルなら [`Obstacle::Vanishing`]、ゲストが閉じていない同じ道筋のどれかと [`Opening::clashes`] なら [`Obstacle::Sharing`] @test(open_files_follow_the_model) @test(sake::guests closedel::the_default_host_matches_windows)
     #[must_use]
-    pub fn conflicts(&self, path: &FoldedPath, read: bool, write: bool, share: Share) -> bool {
-        self.open.values().any(|file| {
-            file.held() && file.path == *path && ((read && !file.share.read) || (write && !file.share.write) || (file.read && !share.read) || (file.write && !share.write))
-        })
+    pub fn obstacle(&self, path: &FoldedPath, opening: Opening) -> Option<Obstacle> {
+        if self.vanishing.contains(path) {
+            return Some(Obstacle::Vanishing);
+        }
+        self.open.values().any(|file| file.held() && file.path == *path && file.opening.clashes(opening)).then_some(Obstacle::Sharing)
     }
 
-    /// ゲストが閉じていない、`path` を開いたものの共有の条件。
+    /// 道筋 `path` のファイルが、消えると決まって残りのハンドルを待っているか。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じていない同じ道筋の開いたもの全ての共有の条件 (無ければ空) @test(open_files_follow_the_model)
+    /// - 後: FILE_FLAG_DELETE_ON_CLOSE のハンドルを閉じた後で、他のハンドルが残っていれば真 @test(open_files_follow_the_model)
     #[must_use]
-    pub fn shares(&self, path: &FoldedPath) -> Vec<Share> {
-        let mut shares = Vec::new();
-        for file in self.open.values() {
-            if file.held() && file.path == *path {
-                shares.push(file.share);
-            }
-        }
-        shares
+    pub fn vanishing(&self, path: &HostPath) -> bool {
+        !self.vanishing.is_empty() && self.vanishing.contains(&path.folded())
+    }
+
+    /// ゲストが閉じていない、`path` を開いたものがあるか。
+    ///
+    /// # 契約
+    /// - 後: 道筋が `path` でハンドルの残るものがあれば真 @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn held_at(&self, path: &FoldedPath) -> bool {
+        self.open.values().any(|file| file.held() && file.path == *path)
     }
 
     /// `path` の下 (`path` 自身を含めない) に、ゲストが閉じていないファイルがあるか。
@@ -352,7 +404,7 @@ impl Files {
     /// # 契約
     /// - 前: `to` を開いたものは表に無い (移す先に置き換えたファイルの識別は残らない) @caller
     /// - 後: `from` で始まる道筋の開いたもの・長さ・属性・時刻と番号は、同じ残りを `to` に付けた道筋のものになる。`to` の前のものは消える @test(open_files_follow_the_model)
-    /// - 変える: self.open, self.lengths, self.marks, self.stamps
+    /// - 変える: self.open, self.lengths, self.marks, self.stamps, self.vanishing
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, &FoldedPath, &FoldedPath, bool, u64))]
@@ -366,6 +418,7 @@ impl Files {
             }
         }
         self.lengths = std::mem::take(&mut self.lengths).into_iter().map(|(path, len)| (path.rebased(from, to).unwrap_or(path), len)).collect();
+        self.vanishing = std::mem::take(&mut self.vanishing).into_iter().map(|path| path.rebased(from, to).unwrap_or(path)).collect();
         self.marks = std::mem::take(&mut self.marks).into_iter().map(|(path, marks)| (path.rebased(from, to).unwrap_or(path), marks)).collect();
     }
 
@@ -390,12 +443,12 @@ impl Files {
     /// - 変える: self.lengths, self.next, self.open
     ///
     /// 篩型で絞らない: 大きさはどの値でも (載せるだけ)
-    #[flux_rs::spec(fn(&mut Self, FileToken, FoldedPath, bool, bool, Share, u64) -> FileKey)]
-    pub fn insert(&mut self, token: FileToken, path: FoldedPath, read: bool, write: bool, share: Share, len: u64) -> FileKey {
+    #[flux_rs::spec(fn(&mut Self, FileToken, FoldedPath, Opening, u64) -> FileKey)]
+    pub fn insert(&mut self, token: FileToken, path: FoldedPath, opening: Opening, len: u64) -> FileKey {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(path.clone(), len);
-        self.open.insert(key, OpenFile { token, path, read, write, share, position: 0, handles: 1, in_flight: 0, unsent: Unsent::Nothing, pinned: Pinned::default() });
+        self.open.insert(key, OpenFile { token, path, opening, position: 0, handles: 1, in_flight: 0, unsent: Unsent::Nothing, pinned: Pinned::default() });
         key
     }
 
@@ -631,32 +684,54 @@ impl Files {
         Some(file)
     }
 
-    /// ゲストがファイルのハンドルを一つ閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
+    /// `key` のハンドルを一つ閉じるとファイルが消えるのに、終端していない要求が残っているか。
     ///
     /// # 契約
-    /// - 拒む: 無い鍵か、最後のハンドルでないか、書いていなければ `None` (伝える変化が無い)
-    /// - 後: ハンドルの数を一つ減らし、残っていれば他は変えない。最後のハンドルなら、掛けた錠を外し、書いていれば道筋の印に ARCHIVE を足して変わったものを返し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows)
-    /// - 変える: self, storage
+    /// - 後: 同じ道筋の最後のハンドルで、消えると決まっているか決まり、同じ道筋のどれかに終端していない要求があれば真 @test(open_files_follow_the_model)
     #[must_use]
-    pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) -> Option<Written> {
-        let file = self.open.get_mut(&key)?;
+    pub fn vanishes_busy(&self, key: FileKey) -> bool {
+        self.get(key).is_some_and(|file| {
+            let shared = file.handles > 1 || self.open.iter().any(|(other, holder)| *other != key && holder.held() && holder.path == file.path);
+            !shared && (file.opening.vanishes || self.vanishing.contains(&file.path)) && self.open.values().any(|other| other.busy() && other.path == file.path)
+        })
+    }
+
+    /// ゲストがファイルのハンドルを一つ閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
+    ///
+    /// 消えると決まったファイルは、同じ道筋の最後のハンドルが閉じたときに記憶域から消す。記憶域が断れば名前は残り、Windows と同じく
+    /// 閉じた側には伝わらない。
+    ///
+    /// # 契約
+    /// - 前: [`Files::vanishes_busy`] でない @caller
+    /// - 拒む: 無い鍵か、最後のハンドルでないなら空 (伝える変化が無い)
+    /// - 後: ハンドルの数を一つ減らし、残っていれば他は変えない。最後のハンドルなら、掛けた錠を外し、書いていれば道筋の印に ARCHIVE を足して変わったものを返し、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる。消えるファイルとして開いていれば消えると決まり、道筋を開いたハンドルが他に無ければ記憶域から消して、消えた道筋を返す @test(open_files_follow_the_model) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests closedel::the_default_host_matches_windows)
+    /// - 変える: self, storage
+    /// - 順序: ホストで閉じてから記憶域から消す @test(open_files_follow_the_model)
+    pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) -> Closing {
+        let Some(file) = self.open.get_mut(&key) else { return Closing::default() };
         if file.handles > 1 {
             file.handles = file.handles.saturating_sub(1);
-            return None;
+            return Closing::default();
         }
+        let (path, vanishes, held) = (file.path.clone(), file.opening.vanishes, file.held());
         let mut written = self.release(key).and_then(|file| (file.unsent != Unsent::Nothing).then(|| Written { path: file.path.clone(), sized: file.unsent == Unsent::Grown, archived: false }));
         // 書いたファイルは閉じたときに ARCHIVE を持つ (guest/fileattr.golden の open.write、書いた直後はまだ持たない)。
         if let Some(written) = &mut written {
             written.archived = self.archive(&written.path);
         }
         self.sweep(key, storage);
-        written
+        if held && vanishes {
+            self.vanishing.insert(path.clone());
+        }
+        let gone = !self.held_at(&path) && self.vanishing.remove(&path);
+        let removed = (gone && storage.change(&path.clone().into_path(), Change::RemoveFile).is_ok()).then_some(path);
+        Closing { written, removed }
     }
 
     /// 読むためだけに互換層が開いたファイル (初期化ファイル、ファイルのフォントとカーソル) を、全部読む要求が終わった後に閉じる。
     ///
     /// # 契約
-    /// - 前: このファイルには書いていない (伝える変化が無い) @caller
+    /// - 前: このファイルには書いておらず (伝える変化が無い)、消えるファイルでも消えるのを待つファイルでもない @caller
     /// - 後: 進んだ位置 `read` で要求を一つ終え、表から外してホストで閉じる @test(sake::guests profile::the_default_host_matches_windows)
     /// - 変える: self.lengths, self.locks, self.open, self.stamps, storage
     ///
@@ -668,17 +743,32 @@ impl Files {
         self.sweep(key, storage);
     }
 
-    /// 全てのファイルを、未完了の要求があっても閉じる (プロセスの終了)。
+    /// プロセスが終わった: 全てのファイルを、未完了の要求があっても閉じ、消えるファイルを記憶域から消す。
+    ///
+    /// # 契約
+    /// - 後: [`Files::close_all`] の通りに閉じ、消えると決まったか、消えるファイルとしてハンドルの残るものを記憶域から消し、消えた道筋を順に返す @test(open_files_follow_the_model) @test(sake::guests closeexit::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.locks, self.open, self.vanishing, storage
+    /// - 順序: 全て閉じてから道筋の順に消す @test(open_files_follow_the_model)
+    pub fn exit<N: Namespace + ?Sized>(&mut self, storage: &mut N) -> Vec<FoldedPath> {
+        let mut gone = std::mem::take(&mut self.vanishing);
+        gone.extend(self.open.values().filter(|file| file.held() && file.opening.vanishes).map(|file| file.path.clone()));
+        self.close_all(storage);
+        gone.into_iter().filter(|path| storage.change(&path.clone().into_path(), Change::RemoveFile).is_ok()).collect()
+    }
+
+    /// 実行をやめる: 全てのファイルを、未完了の要求があっても閉じる。プロセスは終わっていない (保存から続けられる) ので、消えるファイルも
+    /// 記憶域に残す。
     ///
     /// # 契約
     /// - 後: 鍵の順に全てのファイルをホストで閉じ、表と錠と長さを空にする (未完了の要求があっても)。次の鍵と名前の属性は残す @test(open_files_follow_the_model) @test(closing_everything_drops_the_locks)
-    /// - 変える: self.lengths, self.locks, self.open, storage
+    /// - 変える: self.lengths, self.locks, self.open, self.vanishing, storage
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
         // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
-        let Self { open, next: _, lengths, marks: _, locks, stamps: _ } = self;
+        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing } = self;
         locks.clear();
         lengths.clear();
+        vanishing.clear();
         for file in std::mem::take(open).into_values() {
             storage.close(file.token);
         }

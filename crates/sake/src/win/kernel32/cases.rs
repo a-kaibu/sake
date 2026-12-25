@@ -28,6 +28,7 @@ cases! {
         ChildThreadHandle = "子のプロセスのスレッドのハンドル",
         ClassDllCompanionLookup = "クラスだけを作る DLL (riched32) を読み込んだ後の、一緒に読み込まれたかを測っていないシステムの DLL の名前",
         ClassDllRelease = "クラスだけを作る DLL (riched32) の最後の FreeLibrary か、それが一緒に読み込んだ DLL (riched20) の FreeLibrary",
+        CloseVanishingBusy = "読み書きの途中で、閉じると消えるファイルの最後のハンドルを閉じること",
         CloseWaitedLock = "スレッドが錠を待っているファイルを閉じる",
         CloseWaitedPipe = "スレッドが読み書きを待っているパイプの端を閉じる",
         CloseWaitedMutex = "スレッドが待っている mutex を閉じる",
