@@ -13,7 +13,10 @@ pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (Hdc, Va
     const API: &str = "FrameRect";
     let target = draw_target(ctx, API, dc.0)?;
     let brush = ctx.dll().brush_on(&target.dc, Hgdi(brush.0)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
-    let [left, top, right, bottom] = read_rect(ctx, API, rect.get())?;
+    let [left, top, right, bottom] = match read_rect_bottom_first(ctx, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
     // 実機は逆の矩形だと FALSE で何も描かない (kikizake lines-32 の framerect-0)。
     if right < left || bottom < top {
         return Ok(Reply::Return(FALSE));
@@ -49,7 +52,12 @@ pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) -> 
     }
     let target = draw_target(ctx, API, dc.0)?;
     // 実機は逆の矩形でも 1 を返す (kikizake lines-32 の invertrect-1)。FillRect と同じく正規化して反転する。
-    let area = normalized_area(ctx, API, &target, rect)?;
+    let [left, top, right, bottom] = match read_rect_bottom_first(ctx, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
+    let [(x0, y0), (x1, y1)] = target.dc.shift(API)?.points([(left, top), (right, bottom)]);
+    let area = Area { left: x0.min(x1), top: y0.min(y1), right: x0.max(x1), bottom: y0.max(y1) };
     for part in target.clip.intersect(area).areas() {
         paint(ctx, &target.pixels, *part, |_, _, old| Ok(!old))?;
     }

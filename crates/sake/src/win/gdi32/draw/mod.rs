@@ -631,6 +631,25 @@ fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result
     Ok([word(0), word(4), word(8), word(12)])
 }
 
+/// RECT を 4 語目 (+0xc) から読む。FrameRect・InvertRect・CreateRectRgnIndirect はこの順で読むので、読めない RECT は
+/// +0xc の語が最初に届く不通の番地の access violation になる (guest/gdibadptr.golden の framer・invertr・crri)。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: [左, 上, 右, 下]。読めなければ呼び出したスレッドの access violation の答え @test(sake::guests gdibadptr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 例外を起こす途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Va) -> Result<Result<[i32; 4], Reply>, End>)]
+pub(in crate::win::gdi32) fn read_rect_bottom_first(ctx: &mut Ctx<'_, '_, Gdi>, rect: Va) -> Result<Result<[i32; 4], Reply>, End> {
+    let bottom = match ctx.read_or_raise::<[u8; 4]>(rect.wrapping_add(12))? {
+        Ok(bytes) => i32::from_le_bytes(bytes),
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(ctx.read_or_raise::<[u8; 12]>(rect)?.map(|bytes| [0, 4, 8].map(|at| crate::win::api::le_i32_at(&bytes, at / 4))).map(|[left, top, right]| [left, top, right, bottom]))
+}
+
 /// RECT を読んで左右・上下を正規化する。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<[i32; 4], End>)]
 fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
@@ -647,22 +666,35 @@ fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32
 /// 点の列の `index` 番目を論理の座標のまま読む。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<[i32; 2], End>)]
 fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
+    readable_point(ctx, points, index)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
+}
+
+/// 点の列の `index` 番目を論理の座標のまま読む。読めなければ `None`。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32) -> Result<Option<[i32; 2]>, End>)]
+fn readable_point(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result<Option<[i32; 2]>, End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(api, Gdi32Case::UnreadablePoint)?;
+    let Ok(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8) else { return Ok(None) };
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-    Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])
+    Ok(Some([i32::from_le_bytes(xb), i32::from_le_bytes(yb)]))
 }
 
 /// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
 fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+    read_readable_points(ctx, api, target, points, count)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
+}
+
+/// [`read_points`] と同じく読む。読めない点があれば `None` (Polygon と PolylineTo はエラーを変えずに FALSE にする。
+/// guest/gdibadptr.golden の poly・plto)。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, u32, u32) -> Result<Option<Vec<(i64, i64)>>, End>)]
+fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
     let mut spots = Vec::new();
     for i in 0..count {
-        let logical = read_logical_point(ctx, api, points, i)?;
+        let Some(logical) = readable_point(ctx, points, i)? else { return Ok(None) };
         spots.push(target.dc.shift(api)?.point(logical[0], logical[1]));
     }
-    Ok(spots)
+    Ok(Some(spots))
 }
 
 

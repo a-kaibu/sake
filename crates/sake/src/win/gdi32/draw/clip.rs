@@ -92,7 +92,8 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     if rect.get() == 0 {
         return Ok(Reply::Return(0));
     }
-    let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect.get())? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
+    // 読めない矩形は最後のエラーを変えずに FALSE (guest/gdibadptr.golden の rectvis)。
+    let Ok([left, top, right, bottom]) = crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect.get())? else { return Ok(Reply::Return(0)) };
     let (current, _, region) = visible(ctx, API, dc.0)?;
     let query = clip_rect(current.shift("RectVisible")?, [left, top, right, bottom]);
     Ok(Reply::Return(u32::from(region.overlaps_rect(query))))
