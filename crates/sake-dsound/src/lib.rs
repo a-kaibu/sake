@@ -34,7 +34,7 @@ use kome::{Instant, ObjectId, ThreadId};
 
 use self::stage::Stage;
 use sake::win::companions::Deed;
-use sake::win::leaf::{Aggregation, Class, Hooks, enter};
+use sake::win::leaf::{Aggregation, Class, Hooks, Maker, enter};
 use sake::win::ole32::com::guid;
 
 /// 一つのオブジェクト。
@@ -263,8 +263,8 @@ const CLSID_DIRECT_SOUND8: [u8; 16] = guid(0x3901_CC3F, 0x84B5, 0x4FA4, [0xBA, 0
 
 /// CoCreateInstance で作れるクラス。
 static CLASSES: [Class; 2] = [
-    Class { ids: &[CLSID_DIRECT_SOUND], deed: Deed::SoundClass, aggregation: Aggregation::Refused, make: |loans, process, at, _, iid| api::activate(&mut enter(loans, process, at)?, Version::Seven, iid) },
-    Class { ids: &[CLSID_DIRECT_SOUND8], deed: Deed::SoundClass, aggregation: Aggregation::Refused, make: |loans, process, at, _, iid| api::activate(&mut enter(loans, process, at)?, Version::Eight, iid) },
+    Class { ids: &[CLSID_DIRECT_SOUND], deed: Deed::SoundClass, aggregation: Aggregation::Refused, make: Maker(|loans, process, at, _, iid| api::activate(&mut enter(loans, process, at)?, Version::Seven, iid)) },
+    Class { ids: &[CLSID_DIRECT_SOUND8], deed: Deed::SoundClass, aggregation: Aggregation::Refused, make: Maker(|loans, process, at, _, iid| api::activate(&mut enter(loans, process, at)?, Version::Eight, iid)) },
 ];
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。

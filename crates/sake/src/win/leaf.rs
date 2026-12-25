@@ -81,8 +81,12 @@ pub struct Leaf {
     pub hooks: Hooks,
 }
 
-/// CoCreateInstance の作り手: 呼んだ位置と API の名前と IID から、新しい物の `iid` のポインタを作る。物が答えない IID なら `None` (物は残らない)。
+/// CoCreateInstance の作り手の関数: 呼んだ位置と API の名前と IID から、新しい物の `iid` のポインタを作る。物が答えない IID なら `None` (物は残らない)。
 type Make = fn(&mut Loans<'_>, (&mut Windows, &mut Env<'_>), At, &'static str, [u8; 16]) -> Result<Option<u32>, End>;
+
+/// CoCreateInstance の作り手。関数を、切れ端への参照と同じ構造体 ([`Class`]) に直に置くと Flux が止まるので、包む。
+#[derive(Clone, Copy, Debug)]
+pub struct Maker(pub Make);
 
 /// 葉の DLL がサーバのクラス。
 #[derive(Debug)]
@@ -94,7 +98,7 @@ pub struct Class {
     /// 外側のオブジェクトを渡したときの扱い。
     pub aggregation: Aggregation,
     /// 作り手。
-    pub make: Make,
+    pub make: Maker,
 }
 
 /// クラスの集約の扱い。
@@ -145,7 +149,7 @@ impl<'a, 'l> Requests<'a, 'l> {
     /// - 失敗: 変えうる ctx, self — 作る途中で止まる
     pub(in crate::win) fn make<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, class: &Class, (api, iid): (&'static str, [u8; 16])) -> Result<Option<u32>, End> {
         let at = ctx.at();
-        (class.make)(self.0, ctx.whole(), at, api, iid)
+        (class.make.0)(self.0, ctx.whole(), at, api, iid)
     }
 
     /// プロセスの最後の CoUninitialize を、受ける葉の DLL の全てに知らせる。

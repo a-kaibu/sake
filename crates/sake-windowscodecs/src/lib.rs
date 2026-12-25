@@ -39,7 +39,7 @@ use kome::IoId;
 use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::ctx::{Ctx, DllState as _};
-use sake::win::leaf::{Aggregation, Class, Continues, Hooks, Nexts, Reads, enter};
+use sake::win::leaf::{Aggregation, Class, Continues, Hooks, Maker, Nexts, Reads, enter};
 use sake::win::ole32::com::{Counted, guid};
 use sake::win::ole32::shared::SharedObjects;
 use sake::win::{Reply, state};
@@ -113,7 +113,7 @@ static CLASSES: [Class; 1] = [Class {
     ids: &[CLSID_IMAGING_FACTORY1, CLSID_IMAGING_FACTORY2],
     deed: Deed::ImagingClass,
     aggregation: Aggregation::Ignored,
-    make: |loans, process, at, api, iid| factory::activate(&mut enter(loans, process, at)?, api, iid),
+    make: Maker(|loans, process, at, api, iid| factory::activate(&mut enter(loans, process, at)?, api, iid)),
 }];
 
 impl Continues for Windowscodecs {
