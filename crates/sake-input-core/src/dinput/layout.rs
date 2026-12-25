@@ -5,11 +5,10 @@
 
 use sake_save::Save;
 use super::{keyboard, mouse};
-use sake_user32::Travel;
 
 /// マウスの軸。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Axis {
+pub enum Axis {
     /// 右への動き。
     #[save(1)]
     X,
@@ -23,7 +22,7 @@ pub(crate) enum Axis {
 
 /// 軸を一つだけ持つ状態の中の、軸の置き場。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Place {
+pub enum Place {
     /// 4 バイトの状態の全体。
     #[save(1)]
     Whole,
@@ -34,7 +33,7 @@ pub(crate) enum Place {
 
 /// 状態の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Layout {
+pub enum Layout {
     /// `c_dfDIKeyboard`。
     #[save(1)]
     Keyboard,
@@ -56,7 +55,8 @@ impl Layout {
     /// - 後: 形式の dwDataSize @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
     ///
     /// 篩型で絞らない: 形を数に引くだけ
-    pub(crate) const fn len(self) -> u32 {
+    #[must_use]
+    pub const fn size(self) -> u32 {
         match self {
             Layout::Keyboard => keyboard::STATE_LEN,
             Layout::Mouse => mouse::STATE_LEN,
@@ -73,11 +73,12 @@ impl Axis {
     /// - 後: X は右、Y は下、Wheel は前の回転の動き @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
     ///
     /// 篩型で絞らない: 動きはどの値でも (選ぶだけ)
-    pub(crate) const fn of(self, moved: Travel) -> i32 {
+    #[must_use]
+    pub const fn of(self, [x, y, wheel]: [i32; 3]) -> i32 {
         match self {
-            Axis::X => moved.x,
-            Axis::Y => moved.y,
-            Axis::Wheel => moved.wheel,
+            Axis::X => x,
+            Axis::Y => y,
+            Axis::Wheel => wheel,
         }
     }
 }
