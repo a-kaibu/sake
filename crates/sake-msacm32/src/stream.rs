@@ -8,7 +8,7 @@ use sake::win::args::{AcmHandle, DataLength, Flags, Param};
 use std::collections::BTreeMap;
 
 use super::Msacm32;
-use super::adpcm::{Care, Strides};
+use sake_msacm32_core::adpcm::{Care, Strides};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Object, Place, load, put, searched};
 use super::format::{Conversion, Format, Manner};
 use super::own::{self, FLAGS, KEPT, OwnFlow};

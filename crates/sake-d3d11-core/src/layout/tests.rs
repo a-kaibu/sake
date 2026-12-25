@@ -1,16 +1,12 @@
 //! 段と枚の置き方の性質。全ての段・枚・奥行き・行を並べて、重ならず、中に収まることを確かめる。
 
 use super::{layout, shrunk};
+use crate::inputs::wide;
 use crate::unit::{Block, Unit};
-use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
+use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 fn unit() -> impl Strategy<Value = Unit> {
     (prop_oneof![Just(1u32), Just(2), Just(4), Just(8), Just(12), Just(16)], prop_oneof![Just(Block::Texel), Just(Block::Pair), Just(Block::Square)]).prop_map(|(bytes, block)| Unit { bytes, block })
-}
-
-/// 桁の大きさがばらばらの数 (小さな数から 32 ビットの端まで)。
-fn wide() -> impl Strategy<Value = u32> {
-    (0u32..32, any::<u32>()).prop_map(|(shift, bits)| bits >> shift)
 }
 
 proptest! {

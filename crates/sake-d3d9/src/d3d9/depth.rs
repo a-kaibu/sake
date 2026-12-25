@@ -27,7 +27,7 @@ const LONGEST: u32 = LARGEST + 1;
 ///
 /// 篩型で絞らない: 大きさはどの値でも (覚えるだけ)
 const fn depth_image(format: DepthFormat, width: u32, height: u32, samples: [u32; 2]) -> Image {
-    let mut image = Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, pool: POOL_DEFAULT, width, height }, Pixels::Depth(samples));
+    let mut image = Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, pool: POOL_DEFAULT, width, height, depth: 1 }, Pixels::Depth(samples));
     image.lockable = format.lockable();
     image
 }

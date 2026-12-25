@@ -336,6 +336,7 @@ dependencies = [
  "sake",
  "sake-gdi32",
  "sake-num",
+ "sake-raster",
  "sake-save",
  "sake-user32",
 ]
@@ -369,6 +370,15 @@ name = "sake-crt"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+]
+
+[[package]]
+name = "sake-d2d1-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-d3d11-core",
+ "sake-vector",
 ]
 
 [[package]]
@@ -429,12 +439,21 @@ dependencies = [
  "kome",
  "libm",
  "sake",
+ "sake-ddraw-core",
  "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-user32",
  "zerocopy",
+]
+
+[[package]]
+name = "sake-ddraw-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
 ]
 
 [[package]]
@@ -485,6 +504,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-d2d1-core",
  "sake-d3d11-core",
  "sake-gdi32",
  "sake-raster",
@@ -554,6 +574,7 @@ name = "sake-gdiplus-rules"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-image",
  "sake-raster",
  "sake-save",
  "sake-vector",
@@ -686,9 +707,19 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-msacm32-core",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-msacm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]
@@ -894,6 +925,7 @@ name = "sake-win64"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-cpu",
  "sake-isa",
  "sake-save",
  "sake-x64",
