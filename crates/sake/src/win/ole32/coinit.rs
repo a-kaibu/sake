@@ -26,7 +26,7 @@ use kome::ThreadId;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::ole32::com::{S_FALSE, S_OK};
 use crate::win::error::WinError;
-use crate::win::Reply;
+use crate::win::{Reply, Windows};
 use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::{Ole32, needs};
@@ -44,14 +44,14 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// E_INVALIDARG。
-pub(in crate::win) const E_INVALIDARG: u32 = 0x8007_0057;
+pub const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// RPC_E_CHANGED_MODE (違う種類のアパートメントで初期化してある)。
 const RPC_E_CHANGED_MODE: u32 = 0x8001_0106;
 
 /// スレッドのアパートメントの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Apartment {
+pub enum Apartment {
     /// 一本のスレッド (COINIT_APARTMENTTHREADED・RO_INIT_SINGLETHREADED)。
     Single,
     /// 複数のスレッド (COINIT_MULTITHREADED・RO_INIT_MULTITHREADED)。
@@ -133,6 +133,30 @@ impl Com {
     const fn uninitialized_error(&mut self, present: bool) -> WinError {
         self.automated |= present;
         if self.automated { WinError::SUCCESS } else { WinError::MOD_NOT_FOUND }
+    }
+}
+
+/// ole32 の外の DLL (combase・rpcrt4) が使う、プロセスの COM の状態の口。
+impl Windows {
+    /// スレッド `thread` が COM を初期化しているか ([`Com::initialized`])。
+    ///
+    /// # 契約
+    /// - 後: CoInitialize の回数が 0 でなければ真 @test(sake::guests winrtinit::the_default_host_matches_windows)
+    #[must_use]
+    pub fn com_initialized(&self, thread: ThreadId) -> bool {
+        self.own.ole32.co_init.initialized(thread)
+    }
+
+    /// 次の版 4 の GUID ([`Com::next_guid`])。
+    ///
+    /// # 契約
+    /// - 後: まだ渡していない GUID @test(sake::guests uuid::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (回る)
+    #[flux_rs::spec(fn(&mut Self) -> [u8; 16])]
+    pub fn next_guid(&mut self) -> [u8; 16] {
+        self.own.ole32.co_init.next_guid()
     }
 }
 
@@ -271,7 +295,7 @@ fn initialize_single(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str) -> Result<
 ///
 /// 篩型で絞らない: 答えは HRESULT (ゲストへ返す語)
 #[flux_rs::sig(fn(&mut Ctx<Ole32>, &str, Apartment) -> Result<u32, End>)]
-pub(in crate::win) fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, wanted: Apartment) -> Result<u32, End> {
+pub fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, wanted: Apartment) -> Result<u32, End> {
     let thread = ctx.thread();
     match init_step(ctx.dll().co_init.entered.get(&thread).copied(), wanted) {
         InitStep::First(entered) => {
@@ -342,7 +366,7 @@ fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<Reply, End>)]
-pub(in crate::win) fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, End> {
+pub fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<Reply, End> {
     let thread = ctx.thread();
     match ctx.dll().co_init.entered.get(&thread).copied().map(release_step) {
         None => Ok(Reply::Return(0)),

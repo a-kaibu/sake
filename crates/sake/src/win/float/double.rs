@@ -17,7 +17,7 @@ use super::{Floats, Raised, Single};
 /// 倍精度の値。計算は SSE2 の命令と同じ規則で、演算ごとに倍精度へ丸める。
 #[derive(Clone, Copy, Debug)]
 #[must_use]
-pub(in crate::win) struct Double {
+pub struct Double {
     /// IEEE の倍精度のビット。
     bits: u64,
     /// この値を求めるまでに起きた旗。
@@ -33,7 +33,7 @@ impl Single {
     /// - 後: 同じ値。SNaN は静かになる @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (倍精度に全て収まる)
-    pub(in crate::win) fn double(self) -> Double {
+    pub fn double(self) -> Double {
         let widened = ieee::convert(Size::Single, Size::Double, u64::from(self.bits), self.floats.mode);
         Double::kept(widened, self.raised, self.floats)
     }
@@ -56,7 +56,7 @@ impl Double {
     /// - 後: MXCSR の丸め方で単精度へ丸めた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (収まらなければ無限大か 0 へ丸まる)
-    pub(in crate::win) fn single(self) -> Single {
+    pub fn single(self) -> Single {
         let narrowed = ieee::convert(Size::Double, Size::Single, self.bits, self.floats.mode);
         self.floats.single(low32(narrowed.bits)).after(self.raised.with(Raised::sse(narrowed.raised)))
     }
@@ -67,7 +67,7 @@ impl Double {
     /// - 後: 制御語の丸めの方向で単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (収まらなければ無限大か 0 へ丸まる)
-    pub(in crate::win) fn returned(self) -> Single {
+    pub fn returned(self) -> Single {
         let (bits, raised, _) = F80::from_f64_bits(self.bits).value.to_f32_bits(self.floats.rounding);
         self.floats.single(bits).after(self.raised.with(Raised::x87(raised)))
     }
@@ -78,7 +78,7 @@ impl Double {
     /// - 後: 倍精度へ丸めた平方根。負の値は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (負の値と NaN も規則どおりに計算する)
-    pub(in crate::win) fn root(self) -> Double {
+    pub fn root(self) -> Double {
         Double::kept(ieee::sqrt(Size::Double, self.bits, self.floats.mode), self.raised, self.floats)
     }
 
@@ -88,7 +88,7 @@ impl Double {
     /// - 後: 符号のビットだけを変えた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを変える)
-    pub(in crate::win) const fn flipped(self) -> Double {
+    pub const fn flipped(self) -> Double {
         Double { bits: self.bits ^ (1 << 63), ..self }
     }
 
@@ -110,7 +110,7 @@ impl Double {
     /// - 後: 答えの全ての桁に届く π で簡約し、倍精度へ丸めた値。無限大は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (範囲の外は拒む)
-    pub(in crate::win) fn trig(self, function: Function) -> Result<Double, HugeAngle> {
+    pub fn trig(self, function: Function) -> Result<Double, HugeAngle> {
         let angle = F80::from_f64_bits(self.bits).value;
         match angle.trig_by(Pi::Full, function, Rounding::Nearest) {
             Trig::Values(answer, _) => Ok(Double::from_wide(answer, self.raised, self.floats)),
@@ -124,7 +124,7 @@ impl Double {
     /// - 後: 象限まで決めた逆正接 atan2(self, x) を倍精度へ丸めた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (0 と無限大と NaN も規則どおりに計算する)
-    pub(in crate::win) fn angle_from(self, x: Double) -> Double {
+    pub fn angle_from(self, x: Double) -> Double {
         let [y, x_value] = [self, x].map(|side| F80::from_f64_bits(side.bits).value);
         Double::from_wide(x_value.atan2(y, Rounding::Nearest), self.raised.with(x.raised), self.floats)
     }
@@ -135,7 +135,7 @@ impl Double {
     /// - 後: atan2(√((1-x)(1+x)), x) を倍精度へ丸めた値。1 より大きい絶対値は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ビットはどの値でも (範囲の外は不定値)
-    pub(in crate::win) fn arc_cosine(self) -> Double {
+    pub fn arc_cosine(self) -> Double {
         let (extended, nearest) = (Precision::Extended, Rounding::Nearest);
         let one = F80::from_i64(1);
         let x = F80::from_f64_bits(self.bits).value;

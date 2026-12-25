@@ -154,7 +154,7 @@ static CLOSURES: &[(&str, &[&str])] = &[
 /// DLL を読み込む動作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(in crate::win) enum Deed {
+pub enum Deed {
     /// ウィンドウを作った。
     Window,
     /// ウィンドウを見せた。
@@ -396,7 +396,8 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: `deed` だけをしたことになる @kani(companion_deeds)
-    pub(in crate::win) const fn of(deed: Deed) -> Deeds {
+    #[must_use]
+    pub const fn of(deed: Deed) -> Deeds {
         Deeds(deed.bit())
     }
 
@@ -569,7 +570,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Vec<u32>, End>)]
-    pub(in crate::win) fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
+    pub fn module_bases(&mut self, env: &mut Env<'_>, api: &'static str) -> Result<Vec<u32>, End> {
         let present = self.present_modules(api)?;
         let mut bases = vec![self.core.image_base];
         for stem in FIRST {

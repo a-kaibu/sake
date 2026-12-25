@@ -40,7 +40,7 @@ pub(super) fn dib_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End>)]
-pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End> {
+pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va, Va, Number, RasterOp)) -> Result<Reply, End> {
     const API: &str = "StretchDIBits";
     if dc.0 == 0 {
         return Ok(Reply::Return(0));

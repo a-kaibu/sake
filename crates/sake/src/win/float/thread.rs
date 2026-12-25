@@ -23,7 +23,7 @@ pub(in crate::win) fn cpu<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Resul
 /// - 後: スレッドの丸め方と精度の、例外の起きていない環境 @test(sake::guests dxmath::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(in crate::win) fn environment<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> Result<Option<Floats>, End> {
+pub fn environment<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> Result<Option<Floats>, End> {
     let cpu = cpu(ctx)?;
     let mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());
     let every = Exceptions::from_bits(u16::MAX);
@@ -38,7 +38,7 @@ pub(in crate::win) fn environment<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> Resu
 /// - 後: 起きた例外の旗が立ち、立っていた旗はそのまま。空の登録を降ろした回数だけ、積み重ねの頭が進む @test(sake::guests dxmath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
-pub(in crate::win) fn settle<D: DllState>(ctx: &mut Ctx<'_, '_, D>, raised: Raised) -> Result<(), End> {
+pub fn settle<D: DllState>(ctx: &mut Ctx<'_, '_, D>, raised: Raised) -> Result<(), End> {
     let cpu = cpu(ctx)?;
     let (sse, x87) = raised.registers();
     let mut mxcsr = Mxcsr::from_bits(cpu.sse.mxcsr_bits());

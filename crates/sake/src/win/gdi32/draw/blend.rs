@@ -276,7 +276,7 @@ fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &T
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End>)]
-pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
+pub fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Blend)) -> Result<Reply, End> {
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
@@ -315,7 +315,7 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End>)]
-pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
+pub fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, Extent, Extent, Color)) -> Result<Reply, End> {
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }

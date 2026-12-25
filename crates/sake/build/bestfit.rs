@@ -1,7 +1,7 @@
 //! ASCII の他の UTF-16 の単位を WideCharToMultiByte の既定の変換のバイト (似た文字のものも) の表を、Windows 実機の出力
 //! guest/bestfit.golden から作る。
 
-use crate::indexed::hex;
+use sake_tablegen::hex;
 
 /// guest/bestfit.golden の `<初めの単位>= <バイト> <バイト> …` の行から `WESTERN_BEST_FIT` (単位の昇順の、単位とバイト) を作る。
 /// 単位が昇順でないか、一バイトにならなかった単位があれば失敗。

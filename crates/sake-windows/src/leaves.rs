@@ -66,7 +66,7 @@ leaves! {
         Appcore = appcore: sake::win::appcore;
         Avrt = avrt: sake::win::avrt;
         Combase = combase: sake::win::combase;
-        Comdlg32 = comdlg32: sake::win::comdlg32;
+        Comdlg32 = comdlg32: sake_display::comdlg32;
         Crypt32 = crypt32: sake::win::crypt32;
         D2d1 = d2d1: sake::win::d2d1;
         D3d12 = d3d12: sake::win::d3d12;
@@ -75,33 +75,33 @@ leaves! {
         D3dcompiler = d3dcompiler: sake::win::d3dcompiler;
         D3dx9 = d3dx9: sake::win::d3dx9;
         Ddraw = ddraw: sake::win::ddraw;
-        Dinput8 = dinput8: sake::win::dinput8;
+        Dinput8 = dinput8: sake_input::dinput8;
         Dnsapi = dnsapi: sake::win::dnsapi;
         Dwrite = dwrite: sake::win::dwrite;
         Dxgi = dxgi: sake::win::dxgi;
-        Hid = hid: sake::win::hid;
+        Hid = hid: sake_input::hid;
         Imagehlp = imagehlp: sake::win::imagehlp;
         Mpr = mpr: sake::win::mpr;
         Msdmo = msdmo: sake::win::msdmo;
-        Msimg32 = msimg32: sake::win::msimg32;
+        Msimg32 = msimg32: sake_display::msimg32;
         Msvfw32 = msvfw32: sake::win::msvfw32;
         Psapi = psapi: sake::win::psapi;
         Rpcrt4 = rpcrt4: sake::win::rpcrt4;
         Sfc = sfc: sake::win::sfc;
-        Shcore = shcore: sake::win::shcore;
-        Usp10 = usp10: sake::win::usp10;
-        Uxtheme = uxtheme: sake::win::uxtheme;
+        Shcore = shcore: sake_display::shcore;
+        Usp10 = usp10: sake_display::usp10;
+        Uxtheme = uxtheme: sake_display::uxtheme;
         Winhttp = winhttp: sake::win::winhttp;
         X3daudio1_7 = x3daudio1_7: sake::win::x3daudio1_7;
-        Xinput1_4 = xinput1_4: sake::win::xinput1_4;
+        Xinput1_4 = xinput1_4: sake_input::xinput1_4;
     }
     borrowing {
         D3d11 = sake::win::d3d11;
-        Dinput = sake::win::dinput;
+        Dinput = sake_input::dinput;
         Xaudio2_8 = sake::win::xaudio2_8;
         Xaudio2_9 = sake::win::xaudio2_9;
-        Xinput1_3 = sake::win::xinput1_3;
-        Xinput9_1_0 = sake::win::xinput9_1_0;
+        Xinput1_3 = sake_input::xinput1_3;
+        Xinput9_1_0 = sake_input::xinput9_1_0;
     }
 }
 

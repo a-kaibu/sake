@@ -181,7 +181,7 @@ const fn unwaited(lock_count: u32, abandoned: u32) -> bool {
 }
 
 /// 呼んだスレッドの Windows のスレッド ID。
-pub(in crate::win) fn caller<S: crate::win::ctx::DllState>(ctx: &Ctx<'_, '_, S>, thread: kome::ThreadId) -> Result<u32, End> {
+pub fn caller<S: crate::win::ctx::DllState>(ctx: &Ctx<'_, '_, S>, thread: kome::ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
 
