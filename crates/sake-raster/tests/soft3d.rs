@@ -4,6 +4,7 @@
 
 use proptest::prelude::*;
 use sake_raster::fixed3d::Compare;
+use sake_raster::soft3d::light::{Bare, Camera, Light, Material, Rig, Source, Sources};
 use sake_raster::soft3d::output::{AlphaTest, Blend, Deep, Depth, Factor, clear_raw};
 use sake_raster::soft3d::paint::{Pipe, Shading, rasterize_point};
 use sake_raster::soft3d::stage::{Argument, Operation, Stage, Step};
@@ -122,6 +123,46 @@ mod soft3d {
             let stage = Stage { color: step(color % 24, first, second), alpha: step(alpha % 24, third, fourth), factor };
             let out = stage.shaded(texel.map(u32::from), vertex.map(u32::from));
             prop_assert!(out.iter().all(|value| *value <= 255));
+        }
+    }
+
+    const IDENTITY: [u32; 16] = {
+        const ONE: u32 = 0x3f80_0000;
+        [ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE]
+    };
+
+    fn rig(lights: Vec<Light>, material: [f32; 17]) -> Rig {
+        let all = Source::Material;
+        Rig::new(lights, Material::read(&material.map(f32::to_bits)), Sources { diffuse: all, ambient: all, specular: all, emissive: all }, Camera::new(&IDENTITY, false))
+    }
+
+    proptest! {
+        /// 灯っている光の無い頂点の色は、環境光と放つ色だけで決まり、法線と位置に依らない。
+        #[test]
+        fn unlit_vertices_ignore_their_shape(at in any::<[i16; 3]>(), normal in any::<[i16; 3]>(), material in any::<[u8; 17]>(), ambient: u32, color: u32) {
+            let mut rig = rig(Vec::new(), material.map(|part| f32::from(part) / 128.0));
+            rig.ambient = ambient;
+            let still = Bare { at: [0.0; 3], normal: [0.0; 3], color, specular: 0 };
+            let moved = Bare { at: at.map(f32::from), normal: normal.map(f32::from), ..still };
+            prop_assert_eq!(rig.shade(&still), rig.shade(&moved));
+        }
+
+        /// 鏡面を求めないなら、方向光のどの向きでも鏡面の色の赤・緑・青は 0。
+        #[test]
+        fn dull_rigs_have_no_specular(way in any::<[i8; 3]>(), normal in any::<[i8; 3]>(), color: u32) {
+            let mut words = [0u32; 26];
+            words[0] = 3;
+            for (slot, part) in words[1..4].iter_mut().zip([1.0f32; 3]) {
+                *slot = part.to_bits();
+            }
+            for (slot, part) in words[16..19].iter_mut().zip(way) {
+                *slot = f32::from(part).to_bits();
+            }
+            let lights = Light::read(&words, &IDENTITY).ok().flatten().into_iter().collect();
+            let rig = rig(lights, [0.5; 17]);
+            let bare = Bare { at: [0.0, 0.0, 1.0], normal: normal.map(f32::from), color, specular: color };
+            let [_, specular] = rig.shade(&bare);
+            prop_assert_eq!(specular, color & 0xff00_0000);
         }
     }
 }
