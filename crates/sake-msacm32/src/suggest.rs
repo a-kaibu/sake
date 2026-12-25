@@ -7,7 +7,7 @@ use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
 use super::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
 use super::own::Asked;
-use super::pcm::{Bits, Channels, Pcm};
+use sake_msacm32_core::pcm::{Bits, Channels, Pcm};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

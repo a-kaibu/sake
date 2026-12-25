@@ -4513,6 +4513,11 @@ about = "Direct3D 8 の点と線で塗る三角形を描いて画素を読むゲ
 golden = true
 
 [[guest]]
+name = "d3d8full"
+about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来するゲスト (`guest/d3d8full.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -4652,6 +4657,12 @@ safeseh = false
 [[guest]]
 name = "d3d9cube"
 about = "Direct3D 9 の立方体のテクスチャの面の並び・Lock・UpdateTexture のゲスト (`guest/d3d9cube.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9volume"
+about = "Direct3D 9 の立体のテクスチャの段の並び・箱の Lock・UpdateTexture のゲスト (`guest/d3d9volume.c`)。"
 golden = true
 safeseh = false
 
@@ -6060,6 +6071,11 @@ golden = true
 [[guest]]
 name = "d3d11swap"
 about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "dxgilegacy"
+about = "古い形の説明の鎖 (IDXGIFactory::CreateSwapChain と D3D11CreateDeviceAndSwapChain) と、省ける引数のゲスト (`guest/dxgilegacy.c`)。"
 golden = true
 
 [[guest]]
@@ -9888,3 +9904,10 @@ name = "crtgetwc"
 about = "msvcrt の fgetwc・fputwc の仲間のゲスト (`guest/crtgetwc.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crtprop"
+about = "msvcrt の整数の読み書きを標準入力の行で呼ぶゲスト (`guest/crtprop.c`)。"
+golden = true
+codepage = 1252
+stdin = "s a 0\ns a -0\ns a +17xyz\ns a    \t-42 \ns a 2147483647\ns a 2147483648\ns a -2147483648\ns a -2147483649\ns a 4294967295\ns a 4294967296\ns a -4294967295\ns a -4294967296\ns a 9223372036854775807\ns a 9223372036854775808\ns a -9223372036854775808\ns a -9223372036854775809\ns 10 0x1F\ns 10 0x\ns 0 0x\ns 0 -0x10\ns 0 010\ns 0 08\ns 2 1012\ns 24 Zz9\ns a \ns a -\ns a + 5\nw a 0 0\nw a ffffffff ffffffff\nw 10 ffffffff ffffffff\nw 2 0 80000000\nw a 80000000 0\nw 24 7fffffff ffffffff\nw 8 1 ffffffff\n"

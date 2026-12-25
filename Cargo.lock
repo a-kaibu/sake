@@ -707,11 +707,23 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-comctl32-core",
  "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-comctl32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -960,6 +972,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-image",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-vector",
@@ -1216,9 +1229,20 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-msacm32-core",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-msacm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]

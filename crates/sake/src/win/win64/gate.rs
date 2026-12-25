@@ -4,13 +4,13 @@ use sake_save::Save;
 use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
 use sake_win64::call::{self, Arg, Copy};
-use sake_win64::types::{Direction, Lost, Value};
+use sake_win64::types::{Direction, Lost};
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, XmmReg};
 
 use crate::win::leaf::Loans;
-use super::apis::{Wide, Written};
+use super::apis::Wide;
 use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
 use crate::end::{End, Touch, Unsupported};
@@ -251,22 +251,16 @@ impl Windows {
         let api = wide.name;
         let stop = |why| lost(api, why);
         // 引数は四つ目までレジスタ、その先は戻り先と 32 バイトの置き場の上。
-        let first = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9];
-        let more = wide.function.params.len().saturating_sub(first.len());
         let rip = near(cpu.rip, cpu.rip)?;
         let at = Va::new(near(cpu.rip, cpu.reg(Reg::Rsp).wrapping_add(STACK_ARGS))?);
-        let mut rest = vec![[0u8; 8]; more];
+        let mut rest = vec![[0u8; 8]; call::spilled(&wide.function)];
         if let Err(fault) = abi::read_into(process, env, at, rest.as_flattened_mut()).or_fault()? {
             return self.raise(env, thread, access_violation(rip, fault));
         }
-        let mut values = Vec::with_capacity(wide.function.params.len());
-        for (index, param) in wide.function.params.iter().enumerate() {
-            values.push(match (first.get(index), param) {
-                (Some(_), Value::Single | Value::Double) => XmmReg::ALL.get(index).and_then(|reg| cpu.xmm(*reg).to_le_bytes().first_chunk().copied()).map(u64::from_le_bytes).ok_or(state("小数の引数の番号"))?,
-                (Some(reg), Value::Word | Value::Plain(_) | Value::Pointed(_)) => cpu.reg(*reg),
-                (None, _) => rest.get(index.saturating_sub(first.len())).copied().map(u64::from_le_bytes).ok_or(state("引数の数"))?,
-            });
-        }
+        let integers = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
+        let floats = [0, 1, 2, 3].map(|number| cpu.xmm(XmmReg::from_bits(number)));
+        let stack: Vec<u64> = rest.into_iter().map(u64::from_le_bytes).collect();
+        let values = call::gather(&wide.function, integers, floats, &stack).ok_or(state("引数の数"))?;
         let args = call::lower(&wide.function, &values).map_err(stop)?;
 
         let import = Import { module: format!("{}.dll", wide.module).into(), symbol: Symbol::Name(api.to_owned()), slot: 0 };
@@ -325,12 +319,7 @@ impl Windows {
         copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
         let After::Api { wide, copies } = after else { return Ok(env.kernel.continue_thread(thread)?) };
 
-        let written = match wide.written {
-            Written::Nothing => false,
-            Written::Always => true,
-            Written::NonZero => eax != 0,
-            Written::Zero => eax == 0,
-        };
+        let written = wide.written.applies(eax);
         for (copy, at) in copies.into_iter().filter(|(copy, _)| written && copy.direction != Direction::Read) {
             let (from, to) = copy.lengths().map_err(|why| lost(wide.name, why))?;
             let from = abi::read_vec(process, env, at, from).or_fault()?.map_err(|_| state("32 ビットのスタックを読めない"))?;

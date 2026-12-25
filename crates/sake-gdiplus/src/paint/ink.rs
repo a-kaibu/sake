@@ -18,7 +18,7 @@ use sake::win::env::abi::Batch;
 use crate::Gdiplus;
 use crate::brush::texture::Texture;
 use crate::brush::{Brush, Hatch};
-use crate::image::convert::premultiplied;
+use sake_gdiplus_rules::pixel::convert::premultiplied;
 use crate::image::sheet::{Plane, sheet_at};
 use crate::matrix::Matrix;
 use crate::paint::ramp::Ramp;

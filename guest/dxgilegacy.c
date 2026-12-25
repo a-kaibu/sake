@@ -154,7 +154,6 @@ static void cases(void) {
 /* 装置のアダプタの親の工場 (GetParent) から作る時の参照の数。 */
 static void own_factory(void) {
     static const IID IID_DXGI_DEVICE_ = {0x54ec77fa, 0x1377, 0x44e6, {0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c}};
-    static const IID IID_ADAPTER_ = {0x2411e7e1, 0x12ac, 0x4ccf, {0xbd, 0x14, 0x97, 0x98, 0xe8, 0x53, 0x4d, 0xc0}};
     DWORD words[WORDS], before, devices;
     void *dxgi = NULL, *adapter = NULL, *own = NULL, *other = factory, *chain, *parent = NULL;
     SLOT(QUERY, device, QUERY_INTERFACE)(device, &IID_DXGI_DEVICE_, &dxgi);
@@ -390,5 +389,5 @@ void entry(void) {
     for_hwnd();
     refusals();
     combined();
-    ExitProcess(0);
+    ExitProcess(42);
 }

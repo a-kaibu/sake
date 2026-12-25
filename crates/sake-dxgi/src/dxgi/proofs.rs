@@ -5,7 +5,8 @@ use super::modes::{Listing, listing};
 use super::object::{Face, Lowered, Shape, lower};
 use super::private::{Fetch, fetch};
 use super::swap::show::shown;
-use super::swap::{Flaw, Order, check, order};
+use super::swap::spec::check;
+use super::swap::{Flaw, Order, order};
 use crate::dxgi::cases::DxgiCase;
 
 /// どの形も IUnknown に答え、主な面は照会できる。DXGI の形の IUnknown は主な面で、他は別の面。
@@ -60,15 +61,17 @@ fn dxgi_chain_formats() {
     }
 }
 
-/// 通る説明は、大きさのある標本 1 つの裏の面で、面の数は 1 から 16。
+/// 通る説明は、標本が 1 か 4 の裏の面で、面の数は 1 から 16。順に入れ替える出し方は標本 1 つで面が 2 以上。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dxgi_chain_descriptions() {
     let desc: [u32; 12] = kani::any();
     let [width, height, format, stereo, samples, quality, usage, buffers, scaling, effect, alpha, flags] = desc;
-    if check(desc).is_ok() {
-        assert!(width != 0 && height != 0 && samples == 1 && (1..=16).contains(&buffers) && order(format).is_ok());
-        assert!(stereo == 0 && quality == 0 && usage == 0x30 && scaling == 0 && effect == 0 && alpha == 0 && matches!(flags, 0 | 2));
+    let expected: u32 = kani::any();
+    if check(desc, expected).is_ok() {
+        assert!((height != 0 || width == 0) && matches!(samples, 1 | 4) && (1..=16).contains(&buffers) && order(format).is_ok());
+        assert!(stereo == 0 && quality == 0 && usage & !0x4B0 == 0 && scaling == 0 && matches!(effect, 0 | 1 | 3 | 4) && alpha == expected && matches!(flags, 0 | 2));
+        assert!(!matches!(effect, 3 | 4) || buffers >= 2 && samples == 1);
     }
 }
 

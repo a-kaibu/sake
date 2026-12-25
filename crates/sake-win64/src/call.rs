@@ -116,6 +116,74 @@ pub fn lower(function: &Function, values: &[u64]) -> Result<Vec<Arg>, Lost> {
     Ok(lowered)
 }
 
+/// レジスタで渡る引数の数 (RCX・RDX・R8・R9。小数は同じ番の XMM0 から XMM3)。
+pub const REGISTERS: usize = 4;
+
+/// `function` の引数のうち、スタックに積まれる数。
+///
+/// # 契約
+/// - 後: [`REGISTERS`] を超える引数の数 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
+///
+/// 篩型で絞らない: 引数の数はどの値でも (引くだけ)
+#[must_use]
+pub const fn spilled(function: &Function) -> usize {
+    function.params.len().saturating_sub(REGISTERS)
+}
+
+/// x64 の呼び出しの引数の値を、前から順に集める。`integers` は RCX・RDX・R8・R9、`floats` は XMM0 から XMM3、`stack` はスタックに積まれた値。
+///
+/// # 契約
+/// - 拒む: `stack` が [`spilled`] より短ければ `None`
+/// - 後: 引数ごとに一つ。初めの四つは小数なら同じ番の XMM の下の 64 ビット、他は同じ番のレジスタ。五つ目からはスタックの値 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
+///
+/// 篩型で絞らない: 値はどれでも (並べるだけ)
+#[must_use]
+pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; REGISTERS], stack: &[u64]) -> Option<Vec<u64>> {
+    let registers = integers.into_iter().zip(floats).map(Some).chain(core::iter::repeat(None));
+    let mut pushed = stack.iter().copied();
+    function
+        .params
+        .iter()
+        .zip(registers)
+        .map(|(param, registers)| match (registers, param) {
+            (Some((_, float)), Value::Single | Value::Double) => Some(sake_cpu::f80::low(float)),
+            (Some((integer, _)), Value::Word | Value::Plain(_) | Value::Pointed(_)) => Some(integer),
+            (None, _) => pushed.next(),
+        })
+        .collect()
+}
+
+/// 出力の構造体を書いたと分かる答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
+    /// 出力の構造体は無い。
+    Nothing,
+    /// いつも書く。
+    Always,
+    /// 答えが 0 でないとき。
+    NonZero,
+    /// 答えが 0 のとき。
+    Zero,
+}
+
+impl Written {
+    /// 32 ビットの関数の答え `eax` のとき、出力を書いたか。
+    ///
+    /// # 契約
+    /// - 後: 上の種類の通り @test(sake-win64::call tests::outputs_are_copied_back_only_when_written)
+    ///
+    /// 篩型で絞らない: 答えはどの値でも (比べるだけ)
+    #[must_use]
+    pub const fn applies(self, eax: u32) -> bool {
+        match self {
+            Written::Nothing => false,
+            Written::Always => true,
+            Written::NonZero => eax != 0,
+            Written::Zero => eax == 0,
+        }
+    }
+}
+
 /// 32 ビットの関数の答え (EAX と EDX) を、RAX の値にする。
 ///
 /// # 契約

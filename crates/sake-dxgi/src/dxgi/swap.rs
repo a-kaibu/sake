@@ -4,6 +4,7 @@
 //! 見せている間は鎖の見せる参照を一つ持つ。
 
 pub(super) mod show;
+pub(crate) mod spec;
 
 pub(super) use self::show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
 
@@ -20,7 +21,9 @@ use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::Kind as Child;
-use crate::d3d11::create::{back_buffer, code};
+use crate::d3d11::create::{chain_buffer, code};
+use self::spec::{ALPHA_IGNORE, ALPHA_UNSPECIFIED, Legacy, check, flips, legacy, sized, usage_bind};
+use super::needs::WindowFace;
 use sake_d3d11_core::formats::support;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
@@ -28,8 +31,6 @@ use sake::win::args::Hwnd;
 
 /// D3D11_FORMAT_SUPPORT_DISPLAY。
 const DISPLAY: u32 = 0x8_0000;
-/// DXGI_USAGE_SHADER_INPUT | DXGI_USAGE_RENDER_TARGET_OUTPUT。
-const USAGE: u32 = 0x30;
 /// 裏の面の数の上限 (DXGI_MAX_SWAP_CHAIN_BUFFERS)。
 const MOST_BUFFERS: u32 = 16;
 /// 全画面の説明を渡さないときの説明 (刷新の速さは 0/1、窓の中)。
@@ -64,7 +65,7 @@ pub(super) enum Order {
 
 /// 鎖の説明の誤り。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Flaw {
+pub(crate) enum Flaw {
     /// 作り始める前に拒む (最後のエラーは変えない)。
     Early(u32),
     /// 作りかけて拒む (最後のエラーは ERROR_FILE_NOT_FOUND)。
@@ -89,34 +90,6 @@ pub(super) fn order(format: u32) -> Result<Order, Flaw> {
         0x57 | 0x5B => Ok(Order::Bgra),
         _ => Err(Flaw::Unmeasured(DxgiCase::ChainFormat)),
     }
-}
-
-/// 鎖の説明 (DXGI_SWAP_CHAIN_DESC1 の語) を確かめる。
-///
-/// # 契約
-/// - 拒む: 実機の拒む説明はその答え、測っていない組は `Unmeasured`
-/// - 後: 窓へ写す出し方 (DXGI_SWAP_EFFECT_DISCARD) の、標本が一つの説明 @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(dxgi_chain_descriptions)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
-pub(super) fn check(desc: [u32; 12]) -> Result<(), Flaw> {
-    let [width, height, format, stereo, samples, quality, usage, buffers, scaling, effect, alpha, flags] = desc;
-    match (effect, scaling) {
-        (0, 0) => {}
-        (2, _) | (0, 1) => return Err(Flaw::Early(INVALID_CALL)),
-        (3, _) if buffers < 2 => return Err(Flaw::Early(INVALID_CALL)),
-        _ => return Err(Flaw::Unmeasured(DxgiCase::ChainDesc)),
-    }
-    if stereo != 0 || quality != 0 || usage != USAGE || alpha != 0 || flags & !show::MODE_SWITCH != 0 || samples > 1 {
-        return Err(Flaw::Unmeasured(DxgiCase::ChainDesc));
-    }
-    if samples == 0 {
-        return Err(Flaw::Late(E_INVALIDARG));
-    }
-    if buffers == 0 || buffers > MOST_BUFFERS {
-        return Err(Flaw::Late(INVALID_CALL));
-    }
-    order(format)?;
-    if width == 0 || height == 0 { Err(Flaw::Unmeasured(DxgiCase::ZeroChain)) } else { Ok(()) }
 }
 
 impl Dxgi {
@@ -149,28 +122,163 @@ impl Dxgi {
     }
 }
 
-/// 鎖 `chain` の裏の面を、説明の大きさと形で作る。鎖の内の参照を一つ持つ。
+/// 鎖 `chain` の裏の面を、説明の大きさ・形・使い道・標本で作る。鎖の内の参照は呼び出し側が持たせる。
 ///
 /// # 契約
 /// - 拒む: 測っていない大きさなら `End`
-/// - 後: 中身が 0 の裏の面。大きさが尽きれば HRESULT @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: 中身が 0 の裏の面。大きさが尽きれば HRESULT @test(sake::guests dxgilegacy::the_default_host_matches_windows)
 /// - 変える: dxgi
 /// - 失敗: 変えうる dxgi — 置いた後で鎖に持たせられずに止まる
 ///
 /// 篩型で絞らない: 寸法と形はどの値でも (資源の作り方が確かめる)
-#[flux_rs::spec(fn(&mut Dxgi, &str, Id, [u32; _], u32) -> Result<Result<Id, u32>, End>)]
-fn back(dxgi: &mut Dxgi, api: &'static str, chain: Id, size: [u32; 2], format: u32) -> Result<Result<Id, u32>, End> {
-    match back_buffer(size, format) {
+#[flux_rs::spec(fn(&mut Dxgi, &str, Id, &[u32; _]) -> Result<Result<Id, u32>, End>)]
+fn back(dxgi: &mut Dxgi, api: &'static str, chain: Id, desc: &[u32; 12]) -> Result<Result<Id, u32>, End> {
+    let [width, height, format, _, samples, _, usage, ..] = *desc;
+    match chain_buffer([width, height], format, usage_bind(usage), samples) {
         Ok(resource) => place(dxgi, Kind::Child(Child::Resource(Box::new(resource))), vec![chain], Vec::new()).map(Ok),
         Err(refused) => code(api, refused).map(Err),
     }
+}
+
+/// 作る鎖の、窓と説明。
+pub(crate) struct Plan {
+    /// 出す先のウィンドウ。
+    window: Hwnd,
+    /// DXGI_SWAP_CHAIN_DESC1 の語 (寸法はウィンドウの中の寸法に置き換えた後)。
+    desc: [u32; 12],
+    /// DXGI_SWAP_CHAIN_FULLSCREEN_DESC の語。
+    full: [u32; 5],
+}
+
+/// 窓 `window` へ説明 `desc` の鎖を作れるか確かめ、0 の寸法を置き換える。
+///
+/// # 契約
+/// - 拒む: 全画面の、無いウィンドウの、測っていない説明なら `End`
+/// - 後: 受ければ作り方、実機の拒む説明は誤り @test(sake::guests dxgilegacy::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+pub(crate) fn plan(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, window: Hwnd, mut desc: [u32; 12], full: [u32; 5], alpha: u32) -> Result<Result<Plan, Flaw>, End> {
+    if full[4] != 1 {
+        return Err(unsupported(api, DxgiCase::ChainFullscreen));
+    }
+    let (WindowFace::Hidden(client) | WindowFace::Shown(client)) = needs::window_face(ctx, window).ok_or(unsupported(api, DxgiCase::ChainWindow))?;
+    match check(desc, alpha) {
+        Ok(()) => {}
+        Err(Flaw::Unmeasured(case)) => return Err(unsupported(api, case)),
+        Err(flaw) => return Ok(Err(flaw)),
+    }
+    [desc[0], desc[1]] = sized([desc[0], desc[1]], client).ok_or(unsupported(api, DxgiCase::ZeroChain))?;
+    Ok(Ok(Plan { window, desc, full }))
+}
+
+/// 作り方 `plan` の鎖を装置 `device` に作る。鎖の工場は装置のアダプタの工場で、尋ねた工場ではない。
+///
+/// # 契約
+/// - 拒む: 測っていない大きさ、番号・参照の数・COM の区画が尽きれば `End`
+/// - 後: 参照 1 の鎖の主な面の番地。大きさが尽きれば HRESULT。順に入れ替える出し方の最初の鎖は最後のエラーを 0 にする @test(sake::guests dxgilegacy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置いた後で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+pub(crate) fn chain_on(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, plan: Plan) -> Result<Result<u32, u32>, End> {
+    let Plan { window, desc, full } = plan;
+    let adapter = ctx.dll().parent(device)?;
+    let factory = ctx.dll().parent(adapter)?;
+    let chain = Chain { window, desc, full, presents: 0 };
+    let id = place(ctx.dll_mut(), Kind::SwapChain(Box::new(chain)), vec![device, factory, factory], Vec::new())?;
+    let buffer = match back(ctx.dll_mut(), api, id, &desc)? {
+        Ok(buffer) => buffer,
+        Err(code) => return Ok(Err(code)),
+    };
+    ctx.dll_mut().keep(id, buffer)?;
+    ctx.dll_mut().retain(id)?;
+    let effect = desc[9];
+    if flips(effect) && !ctx.dll().flipped {
+        ctx.dll_mut().flipped = true;
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    face(ctx, id, Face::Main).map(Ok)
+}
+
+/// 装置の面 `device` に、作り方 `flawed` の鎖を作って `out` に書く。
+///
+/// # 契約
+/// - 拒む: 書けない出力先か、作れなければ `End`
+/// - 後: 誤った説明は NULL を書いてその答え (作りかけて拒めば最後のエラーは ERROR_FILE_NOT_FOUND)、他は鎖を書いて S_OK @test(sake::guests dxgilegacy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+fn hand_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, planned: Result<Plan, Flaw>, out: u32) -> Result<Reply, End> {
+    let plan = match planned {
+        Ok(plan) => plan,
+        Err(Flaw::Unmeasured(case)) => return Err(unsupported(api, case)),
+        Err(Flaw::Early(code)) => return refuse(ctx, api, out, code),
+        Err(Flaw::Late(code)) => {
+            ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
+            return refuse(ctx, api, out, code);
+        }
+    };
+    match chain_on(ctx, api, device, plan)? {
+        Ok(addr) => {
+            put(ctx, api, out, &addr.to_le_bytes())?;
+            Ok(Reply::Return(S_OK))
+        }
+        Err(code) => refuse(ctx, api, out, code),
+    }
+}
+
+/// 面 `device` が装置なら、その番号。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: 装置の面なら番号、他の面は `None` @test(sake::guests dxgilegacy::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+fn device_id(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, device: u32) -> Result<Option<Id>, End> {
+    let id = ctx.dll().id(api, device)?;
+    let Kind::Device(_) = ctx.dll().object(id)?.kind else {
+        return Ok(None);
+    };
+    Ok(Some(id))
+}
+
+/// IDXGIFactory::CreateSwapChain。
+///
+/// # 契約
+/// - 拒む: 工場でない、全画面の、測っていない説明か窓、読み書きできない番地なら `End`
+/// - 後: 装置・説明・出力先・窓のどれかが無ければ、出力先に触らず DXGI_ERROR_INVALID_CALL。他は [`hand_chain`] の答え @test(sake::guests dxgilegacy::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_swap_chain(ctx: &mut Ctx<'_, '_, Dxgi>, (this, device, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "IDXGIFactory::CreateSwapChain";
+    ctx.dll().factory(API, this.0)?;
+    if device.0 == 0 || desc.get() == 0 || out.get() == 0 {
+        return Ok(Reply::Return(INVALID_CALL));
+    }
+    let Some(owner) = device_id(ctx, API, device.0)? else {
+        return Ok(Reply::Return(INVALID_CALL));
+    };
+    let words: [u32; 15] = abi::read_value(ctx.process(), ctx.env(), desc).or_unsupported(API, DxgiCase::BadPointer)?;
+    let Legacy { window, desc, full } = legacy(words);
+    if window == 0 {
+        return Ok(Reply::Return(INVALID_CALL));
+    }
+    let planned = plan(ctx, API, Hwnd(window), desc, full, ALPHA_IGNORE)?;
+    hand_chain(ctx, API, owner, planned, out.get())
 }
 
 /// IDXGIFactory2::CreateSwapChainForHwnd。
 ///
 /// # 契約
 /// - 拒む: 工場でない、出力を渡した、全画面の、測っていない説明か窓、読み書きできない番地なら `End`
-/// - 後: 装置・窓・説明のどれかが無ければ、出力先に触らず DXGI_ERROR_INVALID_CALL。誤った説明は NULL を書いてその答え。他は参照 1 の鎖を書いて S_OK。作りかけて拒めば最後のエラーは ERROR_FILE_NOT_FOUND、他は変えない @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: 装置・窓・説明のどれかが無ければ、出力先に触らず DXGI_ERROR_INVALID_CALL。他は [`hand_chain`] の答え @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests dxgilegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 ///
@@ -178,12 +286,11 @@ fn back(dxgi: &mut Dxgi, api: &'static str, chain: Id, size: [u32; 2], format: u
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Hwnd, Va, Va, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, device, hwnd, desc, full, output, out): (ComObject, ComObject, Hwnd, Va, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory2::CreateSwapChainForHwnd";
-    let factory = ctx.dll().factory(API, this.0)?;
+    ctx.dll().factory(API, this.0)?;
     if device.0 == 0 || hwnd.0 == 0 || desc.get() == 0 {
         return Ok(Reply::Return(INVALID_CALL));
     }
-    let owner = ctx.dll().id(API, device.0)?;
-    let Kind::Device(_) = ctx.dll().object(owner)?.kind else {
+    let Some(owner) = device_id(ctx, API, device.0)? else {
         return Ok(Reply::Return(INVALID_CALL));
     };
     if output.0 != 0 {
@@ -191,32 +298,8 @@ pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dev
     }
     let desc: [u32; 12] = abi::read_value(ctx.process(), ctx.env(), desc).or_unsupported(API, DxgiCase::BadPointer)?;
     let full = if full.get() == 0 { WINDOWED } else { abi::read_value(ctx.process(), ctx.env(), full).or_unsupported(API, DxgiCase::BadPointer)? };
-    let window = hwnd;
-    if full[4] != 1 {
-        return Err(unsupported(API, DxgiCase::ChainFullscreen));
-    }
-    needs::window_face(ctx, window).ok_or(unsupported(API, DxgiCase::ChainWindow))?;
-    match check(desc) {
-        Ok(()) => {}
-        Err(Flaw::Unmeasured(case)) => return Err(unsupported(API, case)),
-        Err(Flaw::Early(code)) => return refuse(ctx, API, out.get(), code),
-        Err(Flaw::Late(code)) => {
-            ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-            return refuse(ctx, API, out.get(), code);
-        }
-    }
-    let [width, height, format, ..] = desc;
-    let chain = Chain { window, desc, full, presents: 0 };
-    let id = place(ctx.dll_mut(), Kind::SwapChain(Box::new(chain)), vec![owner, factory, factory], Vec::new())?;
-    let buffer = match back(ctx.dll_mut(), API, id, [width, height], format)? {
-        Ok(buffer) => buffer,
-        Err(code) => return refuse(ctx, API, out.get(), code),
-    };
-    ctx.dll_mut().keep(id, buffer)?;
-    ctx.dll_mut().retain(id)?;
-    let addr = face(ctx, id, Face::Main)?;
-    put(ctx, API, out.get(), &addr.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
+    let planned = plan(ctx, API, hwnd, desc, full, ALPHA_UNSPECIFIED)?;
+    hand_chain(ctx, API, owner, planned, out.get())
 }
 
 /// 作らずに答える。
