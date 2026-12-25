@@ -254,7 +254,7 @@ pub struct Dsound {
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-sake::win::leaf::leaf!(Dsound, Dsound, classes &CLASSES, hooks Hooks { serve: Some(notify::service), release_host: Some(playback::release_host), ..Hooks::NONE });
+sake::win::leaf::leaf!(Dsound, Dsound, interfaces &vtables::INTERFACES, classes &CLASSES, hooks Hooks { serve: Some(notify::service), release_host: Some(playback::release_host), ..Hooks::NONE });
 
 /// CLSID_DirectSound {47D4D946-62E8-11CF-93BC-444553540000}。
 const CLSID_DIRECT_SOUND: [u8; 16] = guid(0x47D4_D946, 0x62E8, 0x11CF, [0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00]);

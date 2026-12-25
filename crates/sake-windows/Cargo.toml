@@ -30,6 +30,9 @@ sake-quartz.workspace = true
 sake-windowscodecs.workspace = true
 sake-dsound.workspace = true
 
+[dev-dependencies]
+sake-save.workspace = true
+
 [build-dependencies]
 sha2.workspace = true
 

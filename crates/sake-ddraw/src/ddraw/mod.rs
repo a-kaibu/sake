@@ -610,7 +610,7 @@ pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
 pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
 pub(crate) const DDSCAPS_NONLOCALVIDMEM: u32 = 0x2000_0000;
 
-sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk);
+sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, interfaces &vtables::INTERFACES);
 
 impl Continues for Ddraw {
     fn returned(ctx: &mut Ctx<'_, '_, Ddraw>, next: search::Walk, result: u32, _contents: &[Vec<u8>]) -> Result<Reply, End> {

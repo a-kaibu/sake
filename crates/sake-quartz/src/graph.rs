@@ -301,3 +301,12 @@ pub static FILTERGRAPH_UNKNOWN: Interface = Interface {
         Slot::Api(api!(Quartz, "IFilterGraph::Release", release)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 5] = [
+    &IGRAPHBUILDER,
+    &IMEDIACONTROL,
+    &IMEDIAEVENT,
+    &IBASICAUDIO,
+    &FILTERGRAPH_UNKNOWN,
+];

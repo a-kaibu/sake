@@ -48,7 +48,7 @@ pub(crate) const SDK_COMPONENT_MISSING: u32 = 0x887A_002D;
 /// DXGI_ERROR_MORE_DATA。
 const MORE_DATA: u32 = 0x887A_0003;
 
-sake::win::leaf::leaf!(Dxgi, Dxgi, settles private::settle);
+sake::win::leaf::leaf!(Dxgi, Dxgi, settles private::settle, interfaces &vtables::INTERFACES);
 
 /// この DLL の関数の表。win/dxgi/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 1] = [

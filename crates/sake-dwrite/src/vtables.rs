@@ -181,3 +181,29 @@ pub static IDWRITETEXTFORMAT_UNKNOWN: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextFormat::Release", release)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 22] = [
+    &IDWRITEFACTORY7,
+    &IDWRITETEXTFORMAT3,
+    &IDWRITERENDERINGPARAMS3,
+    &IDWRITENUMBERSUBSTITUTION,
+    &IDWRITEFACTORY_UNKNOWN,
+    &IDWRITETEXTFORMAT_UNKNOWN,
+    &super::layoutvtables::IDWRITETEXTLAYOUT4,
+    &super::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,
+    &super::fontvtables::IDWRITEFONTCOLLECTION3,
+    &super::fontvtables::IDWRITEFONTFAMILY2,
+    &super::fontvtables::IDWRITEFONTLIST2,
+    &super::fontvtables::IDWRITEFONT3,
+    &super::fontvtables::IDWRITEFONTFACE7,
+    &super::fontvtables::IDWRITEFONTFACEREFERENCE,
+    &super::fontvtables::IDWRITEFONTFILE,
+    &super::fontvtables::IDWRITELOCALFONTFILELOADER,
+    &super::fontvtables::IDWRITELOCALIZEDSTRINGS,
+    &super::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
+    &super::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
+    &super::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
+    &super::fontvtables::IDWRITEFONTFALLBACK1,
+    &super::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
+];

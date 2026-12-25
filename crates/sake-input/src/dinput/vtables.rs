@@ -138,3 +138,13 @@ pub static IDIRECTINPUTDEVICE_UNKNOWN: Interface = Interface {
         Slot::Api(api!(Dinput, "IDirectInputDevice::Release", release)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 6] = [
+    &IDIRECTINPUTA,
+    &IDIRECTINPUTW,
+    &IDIRECTINPUT_UNKNOWN,
+    &IDIRECTINPUTDEVICEA,
+    &IDIRECTINPUTDEVICEW,
+    &IDIRECTINPUTDEVICE_UNKNOWN,
+];

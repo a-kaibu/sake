@@ -386,3 +386,20 @@ pub static IDIRECT3DQUERY9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DQuery9::GetData", get_query_data)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 13] = [
+    &IDIRECT3D9,
+    &IDIRECT3DDEVICE9,
+    &IDIRECT3DTEXTURE9,
+    &IDIRECT3DSURFACE9,
+    &IDIRECT3DVERTEXBUFFER9,
+    &IDIRECT3DINDEXBUFFER9,
+    &IDIRECT3DVERTEXDECLARATION9,
+    &IDIRECT3DVERTEXSHADER9,
+    &IDIRECT3DPIXELSHADER9,
+    &IDIRECT3DSWAPCHAIN9,
+    &IDIRECT3DSTATEBLOCK9,
+    &IDIRECT3DSHADERVALIDATOR9,
+    &IDIRECT3DQUERY9,
+];
