@@ -16,16 +16,16 @@ reason simple unreadable raised=0xc0000005 at=0x00000010
 reason none result=0x00000000 error=0x00000057 calls=[]
 reason detailed result=0x00000001 error=0x00000032 calls=[]
 reason detailed list result=0x00000001 error=0x00000032 calls=[]
-reason detailed null result=0x00000000 error=0x00000057 calls=[]
-reason detailed null list result=0x00000000 error=0x000003e6 calls=[]
+reason detailed null result=0x00000001 error=0x00000032 calls=[]
+reason detailed null list raised=0xc0000005 at=0x00000000
 reason both result=0x00000000 error=0x00000057 calls=[]
 reason other flag result=0x00000000 error=0x00000057 calls=[]
 reason not specified result=0x00000001 error=0x00000032 calls=[]
 reason version result=0x00000000 error=0x00000057 calls=[]
 reason version none result=0x00000000 error=0x00000057 calls=[]
-reason struct unreadable result=0x00000000 error=0x000003e6 calls=[]
+reason struct unreadable raised=0xc0000005 at=0x00000014
 reason version event result=0x00000000 error=0x00000057 calls=[]
 reason version period result=0x00000000 error=0x00000057 calls=[]
 reason unreadable event raised=0xc0000005 at=0x00000010
-reason unreadable period raised=0xc0000005 at=0x00000010
+reason unreadable period result=0x00000000 error=0x00000057 calls=[]
 timerapc: end
