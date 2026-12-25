@@ -194,6 +194,15 @@ sent.after
   again=0x00000000 error=0x000004d2
   wait=0x00000102 error=0x000004d2
   input=0x00000000 error=0x000004d2
+gone.handled
+  in=0x00000001 error=0x000004d2
+  ex=0x00000001 error=0x000004d2
+  status=0x00000000 error=0x000004d2
+  reply=0x00000001 error=0x000004d2
+  in=0x00000001 error=0x000004d2
+  ex=0x0000000a error=0x000004d2
+  reply=0x00000000 error=0x000004d2
+gone.result=0x00000007 error=0x000004d2
 thread.without=0x00000000 error=0x000005a4
 thread.with=0x00000001 error=0x000004d2
 thread.got=0x00000405 error=0x000004d2

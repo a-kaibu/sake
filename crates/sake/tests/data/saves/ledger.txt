@@ -1164,6 +1164,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 bool,
   8 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake::win::ole32::errinfo::Slot`, },
   9? `sake::win::ole32::classobj::Classes`,
+  10? `sake_ole32_core::security::Security`,
+  11? bool,
+  12? bool,
 };
 `sake::win::ole32::classobj::After` = <
   1 {},
@@ -4772,7 +4775,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
 };
 `sake_input::dinput8::device::Device` = {
-  1 { 1? `sake_input::dinput8::layout::Layout`, },
+  1 { 1? `sake_input_core::dinput::layout::Layout`, },
   2 `sake_input::dinput8::device::Level`,
   3 `sake_input::dinput8::device::Hold`,
 };
@@ -4784,21 +4787,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
   3 { 1 u32, },
->;
-`sake_input::dinput8::layout::Axis` = <
-  1 {},
-  2 {},
-  3 {},
->;
-`sake_input::dinput8::layout::Layout` = <
-  1 {},
-  2 {},
-  3 { 1 `sake_input::dinput8::layout::Axis`, 2 `sake_input::dinput8::layout::Place`, },
-  4 {},
->;
-`sake_input::dinput8::layout::Place` = <
-  1 {},
-  2 {},
 >;
 `sake_input::dinput8::object::Edition` = <
   1 {},
@@ -4833,6 +4821,21 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_input::xinput1_4::pads::Reports`,
 };
 `sake_input::xinput1_4::pads::Reports` = <
+  1 {},
+  2 {},
+>;
+`sake_input_core::dinput::layout::Axis` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_input_core::dinput::layout::Layout` = <
+  1 {},
+  2 {},
+  3 { 1 `sake_input_core::dinput::layout::Axis`, 2 `sake_input_core::dinput::layout::Place`, },
+  4 {},
+>;
+`sake_input_core::dinput::layout::Place` = <
   1 {},
   2 {},
 >;
@@ -5320,6 +5323,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 list { 1 u32, 2 `sake_ole32_core::classes::Entry`, },
   2 u32,
   3 list array 16 packed u8,
+};
+`sake_ole32_core::security::Security` = {
+  1 bool,
+  2 bool,
 };
 `sake_oleaut32::Oleaut32` = {
   1 `sake::win::ole32::com::Counted<sake_oleaut32::picture::Picture>`,

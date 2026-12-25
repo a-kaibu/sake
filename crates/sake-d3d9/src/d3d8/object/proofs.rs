@@ -1,6 +1,6 @@
 //! オブジェクトの種類の証明。Windows 実機との照合は guest/d3d8init.c の縦断試験。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::{Face, Kind, Level};
 use crate::d3d8::buffer::Buffer;

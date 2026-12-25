@@ -9,7 +9,7 @@ use crate::view::{Role, View, check};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::TestCaseError;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 資源の番号の先頭。見え方の番号と重ならない。
 const RESOURCES: u32 = 1000;

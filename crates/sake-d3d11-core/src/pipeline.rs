@@ -9,7 +9,7 @@ use super::dxbc::Stage;
 use super::resource::{Resource, Shape};
 use super::view::View;
 use sake_save::Save;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 描く先の口の数 (D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT)。
 pub const TARGETS: u32 = 8;

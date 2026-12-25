@@ -15,7 +15,7 @@ mod reach;
 pub(crate) mod tests;
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::{Format, Palette, Size};
 

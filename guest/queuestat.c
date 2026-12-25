@@ -35,6 +35,10 @@ IMPORT void WINAPI Sleep(DWORD ms);
 static HWND win;
 static HANDLE ready;
 static HANDLE go;
+/* 送り手のスレッド。送り手は SendMessageA が返ると returned を合図して、release の合図まで終わらない。 */
+static HANDLE sending;
+static HANDLE returned;
+static HANDLE release;
 
 static void answer(const char *name, DWORD got) {
     DWORD error = GetLastError();
@@ -77,6 +81,9 @@ static LRESULT WINAPI proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         answer("  ex", InSendMessageEx(NULL));
         answer("  status", GetQueueStatus(ALL));
         answer("  reply", (DWORD)ReplyMessage(7));
+        /* InSendMessageEx は送り手が終わったかで答えが変わるので、送り手の進み具合を決めてから問う。 */
+        WaitForSingleObject(wparam != 0 ? sending : returned, 0xFFFFFFFFu);
+        SetLastError(MARK);
         answer("  in", (DWORD)InSendMessage());
         answer("  ex", InSendMessageEx(NULL));
         answer("  reply", (DWORD)ReplyMessage(8));
@@ -86,8 +93,15 @@ static LRESULT WINAPI proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 }
 
 static DWORD WINAPI sender(LPVOID parameter) {
+    DWORD got;
     SetEvent(ready);
-    return (DWORD)SendMessageA(win, 0x500, (WPARAM)parameter, 0);
+    got = (DWORD)SendMessageA(win, 0x500, (WPARAM)parameter, 0);
+    SetEvent(returned);
+    /* wparam が 0 の回は、手続きが問い終えるまで送り手を生かしておく。1 の回はすぐに終わる。 */
+    if (parameter == NULL) {
+        WaitForSingleObject(release, 0xFFFFFFFFu);
+    }
+    return got;
 }
 
 static DWORD WINAPI listener(LPVOID parameter) {
@@ -261,17 +275,31 @@ void entry(void) {
 
     ready = CreateEventA(NULL, FALSE, FALSE, NULL);
     go = CreateEventA(NULL, FALSE, FALSE, NULL);
+    returned = CreateEventA(NULL, FALSE, FALSE, NULL);
+    release = CreateEventA(NULL, FALSE, FALSE, NULL);
     thread = CreateThread(NULL, 0, sender, NULL, 0, &id);
+    sending = thread;
     WaitForSingleObject(ready, 0xFFFFFFFFu);
     Sleep(100);
     state("sent.waiting");
     put("sent.handled\r\n");
     PeekMessageA(&m, NULL, 0, 0, PM_REMOVE);
+    SetEvent(release);
     WaitForSingleObject(thread, 0xFFFFFFFFu);
     GetExitCodeThread(thread, &code);
     SetLastError(MARK);
     answer("sent.result", code);
     state("sent.after");
+
+    thread = CreateThread(NULL, 0, sender, (LPVOID)1, 0, &id);
+    sending = thread;
+    WaitForSingleObject(ready, 0xFFFFFFFFu);
+    Sleep(100);
+    put("gone.handled\r\n");
+    PeekMessageA(&m, NULL, 0, 0, PM_REMOVE);
+    GetExitCodeThread(thread, &code);
+    SetLastError(MARK);
+    answer("gone.result", code);
 
     posted("thread", PostThreadMessageA, 0x12345678);
     posted("threadw", PostThreadMessageW, 0x41);
