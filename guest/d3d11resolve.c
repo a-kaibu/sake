@@ -197,6 +197,30 @@ static void loops(void) {
     done();
 }
 
+/* 映像の形の面の見え方と、NULL の見え方の縮小。 */
+static void video(void) {
+    static const DWORD FORMATS[] = {100, 101, 102, 107, 87};
+    DWORD i;
+    for (i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++) {
+        const DWORD desc[11] = {8, 8, 0, 1, FORMATS[i], 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_RTV, 0, 1};
+        void *made = NULL, *view = NULL, *target = NULL;
+        DWORD a = SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, desc, NULL, &made), b = 0, c = 0;
+        if (made != NULL) {
+            b = SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
+            c = SLOT(MAKE_VIEW, device, DEVICE3_CREATE_RENDER_TARGET_VIEW)(device, made, NULL, &target);
+        }
+        put_value("video", FORMATS[i]);
+        put_value("made", a);
+        put_value("shader", b);
+        put_value("target", c);
+        done();
+        drop(view);
+        drop(target);
+        drop(made);
+    }
+    ((void(WINAPI *)(void *, void *))(*(void ***)context)[CONTEXT2_GENERATE_MIPS])(context, NULL);
+}
+
 /* 使い方の違う写し先。 */
 static void targets(void) {
     static const DWORD USAGES[][3] = {{USAGE_IMMUTABLE, BIND_SRV, 0}, {USAGE_STAGING, 0, CPU_READ}, {USAGE_DYNAMIC, BIND_SRV, 0x10000}, {USAGE_DEFAULT, BIND_RTV, 0}};
@@ -326,6 +350,10 @@ void entry(void) {
     targets();
     readings();
     loops();
+    video();
+    put("after.null");
+    put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    done();
     sweeps();
     ExitProcess(42);
 }
