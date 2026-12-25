@@ -3,8 +3,9 @@
 use crate::name::Name;
 use crate::open::{LastLink, stored};
 use crate::path::Path;
+use crate::processes::Process;
 use crate::store::Store;
-use crate::tree::{Body, End, Last, NewBody, NodeId, OPEN_DIRECTORY, RIGHTS, SEARCH};
+use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, RIGHTS, SEARCH};
 use crate::{Answer, Failure, Files, Identity, Refusal};
 
 /// `/proc` のディレクトリの権限。
@@ -47,7 +48,7 @@ impl<S: Store> Files<S> {
     pub fn settle(&mut self, path: &[u8], above: Identity, owner: Identity, mode: u16) -> Answer<()> {
         let home = self.tree.plant(&self.rules, path, NewBody::Directory, above, owner, mode)?.node;
         self.tree.hold(home);
-        let before = std::mem::replace(&mut self.current, home);
+        let before = std::mem::replace(&mut self.own.current, home);
         let freed = self.tree.release(before)?;
         self.discard(freed)
     }
@@ -70,31 +71,34 @@ impl<S: Store> Files<S> {
         self.run(program)
     }
 
-    /// 番号 `process` のこのプロセスだけを見せる `/proc` を置く。知らない名前は無いと答えずに止める。
+    /// プロセスを見せる `/proc` を置き、今のプロセスを見せる。知らない名前は無いと答えずに止める。
     ///
     /// # 契約
     /// - 拒む: もう在れば `Refusal`
-    /// - 後: `/proc/self` は `/proc/<番号>` を、`/proc/<番号>/exe` は動いているプログラムを指す @test(running_programs_match_linux)
+    /// - 後: `/proc/self` は、いつも今のプロセスの `/proc/<番号>` を指す @test(running_programs_match_linux) @test(processes_share_what_was_open)
     /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
+    pub fn show_processes(&mut self, system: Identity) -> Answer<()> {
+        self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        self.reveal(self.tree.process(), system)?;
+        self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)
+    }
+
+    /// `/proc` でプロセス `process` を見せる。持ち主は今のプロセスの利用者。[`Files::show_processes`] の後に使う。
     ///
-    /// 篩型で絞らない: 番号はどの値でも
-    #[flux_rs::spec(fn(&mut Self, u32, Identity) -> Result<(), Failure>)]
-    pub fn show_process(&mut self, process: u32, system: Identity) -> Answer<()> {
-        let number = process.to_string();
-        let inner = format!("/proc/{number}");
-        let own = self.identity;
-        let nodes = [
-            ("/proc", NewBody::Directory, system, PROCESS_DIRECTORY),
-            (&inner, NewBody::Directory, own, PROCESS_DIRECTORY),
-            (&format!("{inner}/exe"), NewBody::Program, own, RIGHTS),
-            ("/proc/self", NewBody::Link(number.as_bytes().into()), system, RIGHTS),
-        ];
-        for (path, body, owner, mode) in nodes {
-            let planted = self.tree.plant(&self.rules, path.as_bytes(), body, system, owner, mode)?;
-            self.tree.belong_to_system(planted.node)?;
-        }
-        Ok(())
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`
+    /// - 後: `/proc/<番号>/exe` は、そのプロセスの動かしているプログラムを指す @test(running_programs_match_linux) @test(processes_share_what_was_open)
+    pub fn reveal(&mut self, process: Process, system: Identity) -> Answer<()> {
+        let inner = [b"/proc/", process.name().as_slice()].concat();
+        self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
+        self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)
+    }
+
+    /// `/proc` の下に一つ置く。
+    fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
+        let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
+        self.tree.belong_to_system(planted.node)
     }
 
     /// 名前の指す、実行できるファイル。
@@ -113,27 +117,27 @@ impl<S: Store> Files<S> {
         match self.tree.node(node)?.body {
             Body::File => {}
             Body::Directory(_) => return Err(Refusal::Denied.into()),
-            Body::Link(_) | Body::Program => return Err(Refusal::TooManyLinks.into()),
+            Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
-        self.tree.permit(node, self.identity, SEARCH)?;
+        self.tree.permit(node, self.own.identity, SEARCH)?;
         if self.table.writes(node) {
             return Err(Refusal::Running.into());
         }
-        match (found.last, self.tree.program()) {
-            (Last::Named(name), _) => Ok(Program { node, parent: found.parent, name, gone: false }),
-            (Last::Program, Some(program)) => Ok(program.clone()),
-            (Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Program, _) => Err(Failure::Broken("名前の無い所にファイルがある")),
+        match found.last {
+            Last::Named(name) => Ok(Program { node, parent: found.parent, name, gone: false }),
+            Last::Program(program) => Ok(program),
+            Last::Here | Last::Up | Last::Root | Last::Long(_) => Err(Failure::Broken("名前の無い所にファイルがある")),
         }
     }
 
-    /// 動いているプログラム。
+    /// 今のプロセスの動かしているプログラム。
     ///
     /// # 契約
     /// - 拒む: まだ始めていなければ `None`
     /// - 後: 最後に [`Files::run`] したもの @test(a_failed_program_leaves_the_tables_whole)
     #[must_use]
     pub fn program(&self) -> Option<Program> {
-        self.tree.program().cloned()
+        self.tree.program(self.tree.process()).ok().cloned()
     }
 
     /// 実行するファイルの内容の全て。
@@ -156,7 +160,7 @@ impl<S: Store> Files<S> {
         Ok(code)
     }
 
-    /// 動いているプログラムを `program` に替え、替えるときに閉じる印のある記述子を閉じる。
+    /// 今のプロセスのプログラムを `program` に替え、替えるときに閉じる印のある記述子を閉じる。
     ///
     /// # 契約
     /// - 前: `program` は、このファイルの木から引いてから変わっていない @caller
@@ -165,7 +169,7 @@ impl<S: Store> Files<S> {
     /// - 変える: self
     /// - 失敗: 変えうる self — 内容を捨てる前まで変えた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn run(&mut self, program: Program) -> Answer<()> {
-        let freed = self.tree.run(program)?;
+        let freed = self.tree.run(self.tree.process(), Some(program))?;
         self.discard(freed)?;
         for fd in self.table.closing() {
             self.close(fd)?;
@@ -179,6 +183,6 @@ impl<S: Store> Files<S> {
     /// - 拒む: 動いているプログラムのファイルなら `Refusal::Running`
     /// - 後: 他のもの @test(running_programs_match_linux)
     pub(crate) fn idle(&self, id: NodeId) -> Answer<()> {
-        if self.tree.program().is_some_and(|program| program.node == id) { Err(Refusal::Running.into()) } else { Ok(()) }
+        if self.tree.runs(id) { Err(Refusal::Running.into()) } else { Ok(()) }
     }
 }

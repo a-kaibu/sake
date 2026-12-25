@@ -9,7 +9,7 @@ mod tests;
 
 use sake_save::Save;
 use crate::error::GlError;
-use crate::number::truncated;
+use crate::number::{narrow, truncated};
 use crate::names::Side;
 
 /// PFD_DOUBLEBUFFER。
@@ -329,6 +329,21 @@ impl Format {
             Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 => 8,
             Color::Bits4 => 4,
         }
+    }
+
+    /// 描く色の番号 `index` の整数の部分を、[`Format::index_mask`] のビットにする。
+    ///
+    /// # 契約
+    /// - 後: 0 から番号の数までの間なら同じ値。負なら番号の数を法とする値。32 ビットの整数に入らない番号は、-2 の 31 乗を引いた値 @test(indexes_wrap_at_the_size_of_the_palette) @test(sake::guests gldraw::the_default_host_matches_windows) @test(sake::guests glindex::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(Self, f32) -> f32)]
+    pub fn wrapped_index(self, index: f32) -> f32 {
+        let held = truncated(index);
+        let part = index - narrow(f64::from(held));
+        let (held, part) = if part < 0.0 { (held.wrapping_sub(1), part + 1.0) } else { (held, part) };
+        part + narrow(f64::from(held.cast_unsigned() & self.index_mask()))
     }
 
     /// 消す色の番号 (glClearIndex) を覚える形にする: 小数 4 ビットの固定小数点の、[`Format::index_mask`] のビット。
