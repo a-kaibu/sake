@@ -3,6 +3,7 @@
 pub mod arc;
 pub mod bezier;
 pub mod figure;
+pub mod colormap;
 pub mod gradient;
 pub mod map;
 pub mod path;

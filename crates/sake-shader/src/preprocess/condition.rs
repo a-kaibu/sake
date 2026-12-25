@@ -282,7 +282,7 @@ impl Parser {
     ///
     /// # 契約
     /// - 後: 0 で割れば、最初の 1 回だけ位置 `last` の誤りにして、値は 0 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state.errors
+    /// - 変える: self, state.errors, state.warnings, state.wrong
     ///
     /// 篩型で絞らない: 強さはどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, u8, Place))]
@@ -314,7 +314,7 @@ impl Parser {
     ///
     /// # 契約
     /// - 後: 上に値が 1 つ残る。`?` だけの組は残る @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state.errors
+    /// - 変える: self, state.errors, state.warnings, state.wrong
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Place))]
@@ -422,8 +422,8 @@ impl Parser {
     /// # 契約
     /// - 拒む: 演算子でなければ、読むのを終える理由
     /// - 後: 次に値が来るなら偽 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state.errors
-    /// - 失敗: 変えうる self, state.errors — 前の演算子は済ませる
+    /// - 変える: self, state.errors, state.warnings, state.wrong
+    /// - 失敗: 変えうる self, state.errors, state.warnings, state.wrong — 前の演算子は済ませる
     ///
     /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Token, Place) -> Result<bool, End>)]

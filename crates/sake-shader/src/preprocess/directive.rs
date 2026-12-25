@@ -16,11 +16,13 @@ const NESTED_DIRECTIVES: u32 = 32;
 
 impl Token {
     /// 行の終わりかソースの終わりか。
+    #[must_use]
     pub const fn ends(&self) -> bool {
         matches!(self.kind, Kind::Newline | Kind::End)
     }
 
     /// 同じ位置の、行の終わりの字句。
+    #[must_use]
     pub const fn newline(&self) -> Self {
         Self { kind: Kind::Newline, ..*self }
     }
@@ -37,7 +39,7 @@ impl State {
     ///
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<Token, Stop>)]
-    pub fn next(&mut self) -> Result<Token, Stop> {
+    pub fn token(&mut self) -> Result<Token, Stop> {
         loop {
             self.spend()?;
             let token = match self.queue.pop_front() {
@@ -73,7 +75,7 @@ impl State {
     ///
     /// # 契約
     /// - 後: 取り込んだソースの組は取り除き、最初のソースの組は残す @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self.groups, self.errors
+    /// - 変える: self.groups, self.errors, self.warnings, self.wrong
     ///
     /// 篩型で絞らない: 字句は終わりの字句
     #[flux_rs::spec(fn(&mut Self, &Token))]
@@ -631,7 +633,7 @@ impl State {
     /// `#include`。
     ///
     /// # 契約
-    /// - 拒む: 中身がまだ無ければ [`Stop::Open`]、開けなければ [`Stop::Failed`]、マクロの引数の外の空のソースなら [`Stop::Invalid`]
+    /// - 拒む: 中身がまだ無ければ [`Stop::Open`]、開けなければ [`Stop::Failed`]、空のソースを取り込めない関数の、マクロの引数の外の空のソースなら [`Stop::Invalid`]
     /// - 後: 行の終わりを渡してから、取り込んだソースを読む @test(sake::guests d3dpreinc::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 名前を読んだ後に止まる
@@ -673,7 +675,7 @@ impl State {
             return Err(Stop::Failed);
         };
         let source = self.sources.add(text);
-        if self.sources.size(source) == 0 && self.calling.is_empty() {
+        if self.sources.size(source) == 0 && self.calling.is_empty() && !self.hollow {
             self.closed.push(self.opened);
             return Err(Stop::Invalid);
         }
@@ -683,7 +685,7 @@ impl State {
             end = self.plain();
         }
         self.queue.push_back(end.newline());
-        let name = self.sources.name(&name);
+        let name = self.sources.enrolled(&name);
         self.included.push(File { lexer: Lexer::new(source, name, Blame::Start), base: self.groups.len(), opened: Some(self.opened) });
         self.opened = self.opened.saturating_add(1);
         Ok(())

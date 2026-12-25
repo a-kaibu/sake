@@ -63,6 +63,21 @@
 
 - 名前だけで初めて読み込むと最後のエラーは 0 になる。GetProcAddress は最後のエラーを変えない。
 
+## 翻訳 (guest/d3dcompargs.golden・d3dcompile.golden・d3dcompilebad.golden・d3dcompilehole.golden)
+
+- 二つの出力先は、他の何より先に NULL になる。次に対象の名前を読む (NULL は番地 0 の access violation)。`lib_*` の対象は X3713 の文と D3DERR_INVALIDCALL で、最後のエラーは変わらない。他の終わり方では最後のエラーが 0 になる。
+- 確かめる順は、使えない旗、名前の旗の両方、入口の名前の NULL (「pEntrypoint pointer is invalid」)、厳しさと古い書き方の旗の両方、資源の重なりの旗、対象の名前。ソースはその後に読む。
+- 入口の名前の番地が読めなくても、ソースに誤りがあれば、その誤りで終わる。誤りが無いときだけ access violation になる。
+- 名前の無いソースは、誤りの文では `Shader@0x` とソースの番地の 8 桁。
+- 効果の旗は、0x10 と 0x20 が揃うと、誤りの無いソースの翻訳が E_FAIL と「internal error: compilation aborted unexpectedly」で終わる (警告の文は前に残る)。下の 16 ビットの全ての組で、他の旗は何も変えない。
+- D3DCompile2 の比べる相手の容器は、旗・入口の名前の番地・対象の名前の後、マクロ・ソース・取り込みの前に確かめる。壊れていれば「internal error: compilation aborted unexpectedly」だけを文にし、構造なら D3DERR_INVALIDCALL、検査和なら E_FAIL。32 バイトより短い大きさなら番地を読まず、他は全体の大きさ (24 バイト目) から読む。
+- 書ける資源 (UAV) の無い正しい相手は、旗 1〜7 のどれでも容器を変えない (資源の番号が食い違っていても)。UAV のある相手は、旗 1 でソースに合わない時に、X3700・X3698・X4017・X4509 の誤りか内部の誤りになる。
+- D3DCompile2 の、知らない旗 (7 の外)・旗の無い相手・相手の無い大きさは E_INVALIDARG。出力先は NULL になり、最後のエラーは変わらない。
+- 値を入れていない成分を写す出力は、書いた成分だけを宣言し、X3578 の警告を return ごとに一つ書く。一つも書かない出力は宣言もしない。asint・asuint・asfloat を通しても同じで、他の計算に使えば X4000 の誤り。
+- どの道でも書かない成分が SV_Position・SV_ClipDistance・SV_CullDistance・SV_Depth・SV_Coverage にあれば X4580 の誤り。SV_DepthGreaterEqual・SV_DepthLessEqual は誤りにならず、宣言が消える。
+- どの要素にも値を入れていない並びは、番号が決まっていなくてもレジスタに置かない。写した出力は、命令が無いまま全ての成分を宣言し、X4000 の警告を書く。
+- D3DCompileFromFile の名前は WideCharToMultiByte で ANSI になり、誤りの文に出る。NULL の名前は E_FAIL で、最後のエラーは ERROR_INVALID_PARAMETER。開けないファイルは Win32 のエラーの HRESULT で、出力先は元のまま。
+
 ## 逆アセンブル (guest/d3dasm.golden・d3dasmdcl.golden・d3dasmflags.golden・d3dasmhead.golden・d3dasmargs.golden)
 
 - 確かめる順は、出力先 (先に NULL を書く。書けなければ例外)、旗と NULL の入れ物 (D3DERR_INVALIDCALL)、0 の大きさ (E_INVALIDARG)、入れ物の構造と検査和 (どちらも E_FAIL で、他の関数の D3DERR_INVALIDCALL と違う)、注釈の番地。
