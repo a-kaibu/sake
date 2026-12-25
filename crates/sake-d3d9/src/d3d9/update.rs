@@ -64,7 +64,7 @@ pub(super) fn soil_rect(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。テクスチャは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn add_dirty_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, rect): (ComObject, Va)) -> Result<Reply, End> {
     soil_rect(ctx, "IDirect3DTexture9::AddDirtyRect", this.0, Place::FIRST, rect)
 }

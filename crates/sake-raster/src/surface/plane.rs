@@ -3,7 +3,7 @@
 //! ここはゲストのメモリに触れない。規則は Windows 実機の出力 (guest/ddraw.golden・guest/ddformat.golden) で確かめる。
 
 use sake_save::Save;
-use sake_raster::pixels::{self, Masks};
+use crate::pixels::{self, Masks};
 
 /// 色として読まない画素の、メモリに置く並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -116,8 +116,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: [`Format::unit`] のバイト数 @test(planes_address_each_pixel_once)
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     #[must_use]
     pub const fn bytes(self) -> u32 {
         self.unit().bytes
@@ -126,10 +124,7 @@ impl Format {
     /// 画素の一行が占めるバイト数 (行の幅へ揃える前)。
     ///
     /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: `width` 画素を覆うまとまりのバイト数 @test(sake::guests ddformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (溢れを調べる)
     #[must_use]
     pub const fn row(self, width: u32) -> Option<u32> {
         let unit = self.unit();
@@ -139,10 +134,7 @@ impl Format {
     /// `height` 画素の高さの面のメモリの行の数。
     ///
     /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: `height` を覆うまとまりの行の数。YV12・NV12 は色の面の半分の行を足す @test(sake::guests ddformat::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 高さはどの値でも (溢れを調べる)
     #[must_use]
     pub const fn rows(self, height: u32) -> Option<u32> {
         let rows = height.div_ceil(self.unit().height);
@@ -156,8 +148,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: まとまりが 1×1 の画素で、後ろに別の面の無い形式だけ真 @test(planes_address_each_pixel_once)
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
     #[must_use]
     pub const fn is_flat(self) -> bool {
         let Unit { width, height, bytes: _ } = self.unit();
@@ -169,8 +159,6 @@ impl Format {
     /// # 契約
     /// - 後: 一画素のバイト数だけの下のビット @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn mask(self) -> u32 {
         match self.unit().bytes {
             1 => 0xFF,
@@ -187,8 +175,6 @@ impl Format {
     /// # 契約
     /// - 後: 画素のバイトに入るビットだけの値。もう一度掛けても変わらない @kani(ddraw_keys_fit_the_pixel)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn keyed(self, low: u32) -> u32 {
         low & self.mask()
     }
@@ -211,7 +197,7 @@ impl Format {
 
 
 /// 面の矩形 (左上を含み、右下を含まない)。
-pub type Rect = sake_raster::geom::Rect<i32>;
+pub type Rect = crate::geom::Rect<i32>;
 
 /// 面の画素の並び (上の行から)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -233,8 +219,6 @@ impl Plane {
     /// - 拒む: 大きさか `align` が 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数を `align` の倍数に切り上げた数の面 @test(pitches_round_rows_up_to_the_alignment)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (溢れを調べる)
     pub fn aligned(width: u32, height: u32, format: Format, align: u32) -> Option<Plane> {
         let pitch = format.row(width)?.checked_next_multiple_of(align)?;
         Plane::with_pitch(width, height, pitch, format)
@@ -247,8 +231,6 @@ impl Plane {
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数を 8 の倍数に切り上げた数の面 @test(pitches_round_rows_up_to_the_alignment)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn surface(width: u32, height: u32, format: Format) -> Option<Plane> {
         Plane::aligned(width, height, format, 8)
     }
@@ -259,8 +241,6 @@ impl Plane {
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数の面 @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn packed(width: u32, height: u32, format: Format) -> Option<Plane> {
         Plane::with_pitch(width, height, format.row(width)?, format)
     }
@@ -279,8 +259,6 @@ impl Plane {
     /// # 契約
     /// - 後: 幅 (画素) @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn width(self) -> u32 {
         self.width
     }
@@ -290,8 +268,6 @@ impl Plane {
     /// # 契約
     /// - 後: 高さ (行) @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn height(self) -> u32 {
         self.height
     }
@@ -301,8 +277,6 @@ impl Plane {
     /// # 契約
     /// - 後: 行の幅 (バイト) @test(pitches_round_rows_up_to_the_alignment)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn pitch(self) -> u32 {
         self.pitch
     }
@@ -321,8 +295,6 @@ impl Plane {
     /// # 契約
     /// - 後: 行の幅とメモリの行の数の積 (作るときに収まると確かめてある) @test(pitches_round_rows_up_to_the_alignment)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn bytes(self) -> u32 {
         match self.format.rows(self.height) {
             Some(rows) => self.pitch.wrapping_mul(rows),
@@ -359,8 +331,6 @@ impl Plane {
     /// - 拒む: 面の外の画素なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 画素ごとに異なり、画素のバイト数だけの余地を全体の中に残す位置 @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn offset(self, x: u32, y: u32) -> Option<u32> {
         if x >= self.width || y >= self.height {
             return None;
@@ -375,8 +345,6 @@ impl Plane {
     /// - 拒む: 面の外の角なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 角が画素の左上ならその画素の位置。右端は行の画素の終わり、下端は次の行の位置 @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn corner(self, x: u32, y: u32) -> Option<u32> {
         if x > self.width || y > self.height {
             return None;
@@ -390,8 +358,6 @@ impl Plane {
     /// - 拒む: 空の範囲か、下が面の高さを超えれば `None` @test(planes_address_each_pixel_once)
     /// - 後: 上の行の先頭の位置と、幅と行の幅を保って高さを範囲の行の数にした面 @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn band(self, top: u32, bottom: u32) -> Option<(u32, Plane)> {
         if top >= bottom || bottom > self.height {
             return None;
@@ -405,8 +371,6 @@ impl Plane {
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: その画素の生の値 (最後に `put` した値の形式のビット) @test(planes_address_each_pixel_once)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
         pixels::read_le(bytes, at, usize::try_from(self.format.bytes()).ok()?)
@@ -417,10 +381,6 @@ impl Plane {
     /// # 契約
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` (何も書かない) @test(planes_address_each_pixel_once)
     /// - 後: その画素のバイトだけに、値の形式のビットを書く @test(planes_address_each_pixel_once)
-    /// - 変える: bytes
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Self, &mut [u8], u32, u32, u32) -> Option<()>)]
     pub fn put(self, bytes: &mut [u8], x: u32, y: u32, raw: u32) -> Option<()> {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
         pixels::write_le(bytes, at, usize::try_from(self.format.bytes()).ok()?, raw)

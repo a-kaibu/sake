@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 mod names;
 mod programs;
 
+use sake_num::len64;
+
 use crate::directory::Directory;
 use crate::name::{Name, Part, Step, parts};
 use crate::processes::Process;
@@ -476,10 +478,10 @@ impl Tree {
                 if to.len() > rules.link_inline {
                     held = LINK_PAGE;
                 }
-                (node.names, length(to.len())?)
+                (node.names, len64(to.len()))
             }
             Body::Directory(directory) => {
-                let entries = length(directory.len())?;
+                let entries = len64(directory.len());
                 let links = match rules.directory_links {
                     DirectoryLinks::Entries => entries.saturating_add(2),
                     // (消されたディレクトリは、`.` の数も失う)
@@ -565,11 +567,6 @@ enum Collected {
 fn count(counts: &mut BTreeMap<NodeId, u64>, id: NodeId) {
     let count = counts.entry(id).or_default();
     *count = count.saturating_add(1);
-}
-
-/// 長さを 64 ビットの数にする。
-pub(crate) fn length(len: usize) -> Answer<u64> {
-    u64::try_from(len).map_err(|_| Failure::Broken("長さが 64 ビットに収まらない"))
 }
 
 /// 最後の区切りの名前。`.` と `..` なら `dots` で断る。
