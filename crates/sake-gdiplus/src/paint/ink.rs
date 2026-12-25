@@ -21,7 +21,7 @@ use crate::brush::{Brush, Hatch};
 use sake_gdiplus_rules::pixel::convert::premultiplied;
 use crate::image::sheet::{Plane, sheet_at};
 use crate::matrix::Matrix;
-use crate::paint::ramp::Ramp;
+use sake_gdiplus_rules::ramp::Ramp;
 use sake_vector::real::Real;
 
 /// 網かけの形の、線の濃さ。形ごとに 8 行で、行の左の画素から上の 2 ビットずつ、0 (地)、1 (64/256)、2 (234/256)、3 (線)。

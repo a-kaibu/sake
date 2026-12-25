@@ -23,6 +23,7 @@ sake-comdlg32-core = { path = "crates/sake-comdlg32-core" }
 sake-core = { path = "crates/sake-core" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-crt = { path = "crates/sake-crt" }
+sake-crypt32-core = { path = "crates/sake-crypt32-core" }
 sake-d2d1-core = { path = "crates/sake-d2d1-core" }
 sake-d3d11-core = { path = "crates/sake-d3d11-core" }
 sake-d3d12 = { path = "crates/sake-d3d12" }
@@ -54,7 +55,9 @@ sake-hlsl = { path = "crates/sake-hlsl" }
 sake-host-fake = { path = "crates/sake-host-fake" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-image = { path = "crates/sake-image" }
+sake-imagehlp-core = { path = "crates/sake-imagehlp-core" }
 sake-input = { path = "crates/sake-input" }
+sake-input-core = { path = "crates/sake-input-core" }
 sake-isa = { path = "crates/sake-isa" }
 sake-jit = { path = "crates/sake-jit" }
 sake-kernel32-core = { path = "crates/sake-kernel32-core" }

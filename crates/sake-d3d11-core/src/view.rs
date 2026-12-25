@@ -251,7 +251,7 @@ const fn natural<M>(role: Role, resource: &Resource<M>) -> Dimension {
 /// 次元 `dimension` の説明の四つの語 `asked` から、見える番の範囲を決める。
 ///
 /// # 契約
-/// - 拒む: 資源に合わない次元、資源の外の番は `None`
+/// - 拒む: 資源に合わない次元、資源の外の番は `None`。標本が二つ以上の資源は標本の次元だけ (標本の次元は標本が一つの資源も見られる) @test(sake::guests d3d11planes::the_default_host_matches_windows)
 /// - 後: シェーダの見え方は段の範囲、他は一つの段。並びは枚の範囲 @test(sake::guests d3d11make::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 語はどの値でも (外は拒む)
@@ -260,7 +260,8 @@ fn range<M>(role: Role, resource: &Resource<M>, dimension: Dimension, asked: [u3
     let shader = role == Role::Shader;
     let sampled = matches!(dimension, Dimension::Sampled | Dimension::SampledArray);
     let mips = if sampled { (0, 1) } else { part(resource.mips, a, if shader { b } else { 1 })? };
-    if resource.shape != dimension.shape() || (resource.samples > 1) != sampled {
+    // 標本の次元は標本が一つの資源も見られるが、他の次元は標本が二つ以上の資源を見られない。
+    if resource.shape != dimension.shape() || (resource.samples > 1 && !sampled) {
         return None;
     }
     let slices = match dimension {
@@ -317,6 +318,26 @@ fn elements<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32; 
         return Err(Refused::Unmeasured(Unmeasured::SharedExponent));
     }
     Ok(View { role, resource: id, format, dimension, range: Range { mips: (0, 1), slices: (first, count) }, flags })
+}
+
+/// 版1の見え方の説明 (D3D11_SHADER_RESOURCE_VIEW_DESC1・D3D11_RENDER_TARGET_VIEW_DESC1) を、版0の語と面の番号に分ける。
+///
+/// # 契約
+/// - 後: 版0の語は先頭の 6 語 (描く先は 5 語と 0)。面の番号は 2D の一枚と枚の並びの次元の語で、他の次元は 0 @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::the_plane_is_the_word_after_the_older_ones)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+#[must_use]
+pub fn split(role: Role, desc: [u32; 7]) -> ([u32; 6], u32) {
+    let [format, number, w0, w1, w2, w3, w4] = desc;
+    let plane = match (role, role.dimension(number)) {
+        (Role::Shader, Some(Dimension::Plane)) => w2,
+        (Role::Shader, Some(Dimension::Planes)) => w4,
+        (Role::Target, Some(Dimension::Plane)) => w1,
+        (Role::Target, Some(Dimension::Planes)) => w3,
+        _ => 0,
+    };
+    let older = if role == Role::Target { [format, number, w0, w1, w2, 0] } else { [format, number, w0, w1, w2, w3] };
+    (older, plane)
 }
 
 /// 見え方の説明 `desc` を確かめる。
@@ -381,6 +402,22 @@ impl<R: PartialEq> View<R> {
             Dimension::Line | Dimension::Plane | Dimension::Volume | Dimension::Cube if shader => words.extend([mip, mips]),
             Dimension::Line | Dimension::Plane | Dimension::Cube => words.push(mip),
             Dimension::Lines | Dimension::Planes | Dimension::Volume => words.extend([mip, slice, slices]),
+        }
+        Some(words)
+    }
+
+    /// 版1の GetDesc1 の書く語 (版0の語の後に、2D のシェーダと描く先の見え方は面の番号 0)。
+    ///
+    /// # 契約
+    /// - 拒む: 種類に無い次元なら `None`
+    /// - 後: [`View::described`] の語と、一枚か枚の並びなら面の番号 @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::the_later_description_adds_the_plane)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[must_use]
+    pub fn described_later(&self) -> Option<Vec<u32>> {
+        let mut words = self.described()?;
+        if matches!(self.dimension, Dimension::Plane | Dimension::Planes) {
+            words.push(0);
         }
         Some(words)
     }

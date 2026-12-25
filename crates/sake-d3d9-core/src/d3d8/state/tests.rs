@@ -3,7 +3,7 @@
 use super::{Key, Setup, State, Values};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 /// 状態へ値を据えること。
 pub(crate) type Step = (Key, Vec<u32>);

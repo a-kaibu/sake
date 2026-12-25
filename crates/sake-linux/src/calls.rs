@@ -34,6 +34,7 @@ mod signal;
 mod usage;
 mod sleep;
 mod stat;
+mod volume;
 mod time;
 mod touch;
 mod transfer;
@@ -41,6 +42,7 @@ mod transfer;
 pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
 use self::time::Shape;
+use sake_linux_core::time::SECOND;
 
 /// 名乗るカーネルの版 (uname の release)。システムコールの表の大きさ [`LAST_CALL`] もこの版のもの。
 pub const RELEASE: &CStr = c"6.8.0";
@@ -509,7 +511,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
         let waits = self.resumed.unwrap_or(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false });
         let left = waits.until.map_or(0, |until| until.nanos().saturating_sub(self.host.now().nanos()));
-        let pair = [left / time::SECOND, left % time::SECOND];
+        let pair = [left / SECOND, left % SECOND];
         let rest = if waits.done > 0 { Interruption::Answer(waits.done) } else { Interruption::Restartable };
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
         // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)

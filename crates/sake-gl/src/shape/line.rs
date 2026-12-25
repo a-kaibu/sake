@@ -191,7 +191,7 @@ impl Painter<'_> {
             let ((left, right), (top, bottom)) = if level { (whole(x), run(down)) } else { (run(x), whole(down)) };
             for down in held(top, bottom, 0, high) {
                 for x in held(left, right, 0, wide) {
-                    self.pen.put(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span() });
+                    self.pen.put_keeping_alpha(&Fragment { x, y: high.saturating_sub(1).saturating_sub(down), color, distance, rounding: self.span() });
                 }
             }
         }

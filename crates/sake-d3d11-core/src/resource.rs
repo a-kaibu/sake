@@ -127,6 +127,9 @@ pub struct Resource<M> {
     /// 中身。
     #[save(15)]
     pub memory: M,
+    /// 版1の説明のテクスチャの並べ方 (D3D11_TEXTURE_LAYOUT)。版0で作った物とバッファは 0。
+    #[save(16, absent = 0)]
+    pub layout: u32,
 }
 
 /// 一つの番 (段と枚)。
@@ -211,8 +214,8 @@ impl<M> Resource<M> {
     /// 中身を `memory` に替えた資源。
     #[must_use]
     pub fn holding<N>(self, memory: N) -> Resource<N> {
-        let Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory: _ } = self;
-        Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory }
+        let Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory: _, layout } = self;
+        Resource { shape, desc, format, unit, mips, array, samples, usage, bind, cpu, misc, priority, floor, levels, memory, layout }
     }
 }
 

@@ -6001,6 +6001,11 @@ about = "Direct3D 11.3 までに足された装置の方法 (直ちの文脈・�
 golden = true
 
 [[guest]]
+name = "d3d11planes"
+about = "Direct3D 11.3 の版1のテクスチャと見え方の作成・GetDesc1 のゲスト (`guest/d3d11planes.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11make"
 about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -6161,6 +6166,11 @@ about = "GetComputerNameExW のゲスト (`guest/computernameex.c`、rg.exe)。"
 golden = true
 
 [[guest]]
+name = "pipename"
+about = "パイプの GetFileInformationByHandleEx の FileNameInfo のゲスト (`guest/pipename.c`、rg.exe)。"
+golden = true
+
+[[guest]]
 name = "reparse"
 about = "再解析点を追わずに開く旗と、標準出力の GetFileInformationByHandle のゲスト (`guest/reparse.c`、rg.exe)。"
 golden = true
@@ -6173,6 +6183,11 @@ golden = true
 [[guest]]
 name = "prng"
 about = "bcryptprimitives の ProcessPrng のゲスト (`guest/prng.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "userenv"
+about = "userenv の GetUserProfileDirectoryW のゲスト (`guest/userenv.c`、rg.exe)。"
 golden = true
 
 [[guest]]
@@ -8099,7 +8114,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll と userenv.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -8151,6 +8166,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64userenv"
+about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64stack"
 about = "x64 のスレッドのスタックの範囲と保証の大きさのゲスト (`guest/x64stack.c`、rg.exe)。"
 golden = true
@@ -8171,6 +8192,12 @@ machine = "x64"
 [[guest]]
 name = "x64computernameex"
 about = "x64 の GetComputerNameExW のゲスト (`guest/x64computernameex.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64pipename"
+about = "x64 のパイプの名前の問い合わせのゲスト (`guest/x64pipename.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -10066,10 +10093,26 @@ about = "今のものにしていない文脈へ写した GL の状態を、初�
 golden = true
 
 [[guest]]
+name = "d3d6view"
+about = "Direct3D 5・6 のビューポート・材料・光のオブジェクトの参照の数、記述の往復、付け外しの答え"
+golden = true
+
+[[guest]]
+name = "comerrs"
+about = "ole32 の SetErrorInfo・GetErrorInfo・CLSIDFromProgID・CoInitializeSecurity のゲスト (`guest/comerrs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cocls"
 about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "glflat"
+about = "端数のある一色の GL の形が面に書く成分を確かめるゲスト (`guest/glflat.c`)。"
+golden = true
 
 [[guest]]
 name = "d3d6state"

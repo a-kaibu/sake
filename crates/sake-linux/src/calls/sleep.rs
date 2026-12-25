@@ -3,8 +3,9 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_linux_core::time::{SECOND, span};
 
-use crate::calls::time::{Pair, SECOND, Shape, since_1970};
+use crate::calls::time::{Shape, since_1970};
 use crate::calls::{Address, Service};
 use crate::end::{Case, state};
 use crate::errno::Errno;
@@ -13,18 +14,6 @@ use crate::mman::{Failure, Waits};
 
 /// 時計の指す時刻まで待つ旗 (TIMER_ABSTIME)。
 pub(super) const UNTIL: u32 = 1;
-
-/// 待ち時間のナノ秒の数。
-///
-/// # 契約
-/// - 拒む: 秒が負か、ナノ秒が 1 秒以上なら EINVAL
-/// - 後: ナノ秒の数。64 ビットを超えれば最大の値 @test(sake-linux calls::sleep::tests::spans_are_checked_and_saturate)
-///
-/// 篩型で絞らない: 組はどの値でも (ゲストが決める)
-fn span((seconds, nanos): Pair) -> Result<u64, Errno> {
-    let seconds = u64::try_from(seconds).map_err(|_| Errno::Invalid)?;
-    if nanos < SECOND { Ok(seconds.saturating_mul(SECOND).saturating_add(nanos)) } else { Err(Errno::Invalid) }
-}
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// clock_nanosleep(2) と nanosleep(2)。残りの時間は、シグナルが中断したときにだけ書く ([`Service::interrupted`])。
@@ -68,15 +57,5 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Failure::Waits(Waits { case: Case::EndlessPoll, done: 0, until: Some(until), input: false }));
         }
         Ok(0)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn spans_are_checked_and_saturate() {
-        assert_eq!([(0, 0), (2, 5), (-1, 0), (0, 999_999_999), (0, 1_000_000_000), (i64::MAX, 1)].map(span), [Ok(0), Ok(2_000_000_005), Err(Errno::Invalid), Ok(999_999_999), Err(Errno::Invalid), Ok(u64::MAX)]);
     }
 }

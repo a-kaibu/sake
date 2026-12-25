@@ -1,8 +1,9 @@
 /*
- * [exports.c](exports.c) の書き方で、x64 の bcryptprimitives.dll の名前を書くゲスト。
+ * [exports.c](exports.c) の書き方で、x64 の bcryptprimitives.dll と userenv.dll の名前を書くゲスト。
  */
 #define EXPORTS_NAME "x64exportsrt"
 static const char *const dlls[] = {
     "bcryptprimitives.dll",
+    "userenv.dll",
 };
 #include "exports.c"

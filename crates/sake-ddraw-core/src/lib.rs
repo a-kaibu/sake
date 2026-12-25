@@ -13,4 +13,6 @@ pub mod figures;
 pub mod legacy;
 #[cfg(kani)]
 mod proofs;
+pub mod sampling;
 pub mod states;
+pub mod view;

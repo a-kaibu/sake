@@ -5,7 +5,7 @@ use crate::faces::Face;
 use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::TestCaseError;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 /// 模型の種類。結び付けた物の並びを持つ。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

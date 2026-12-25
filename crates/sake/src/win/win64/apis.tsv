@@ -1,3 +1,4 @@
+advapi32	OpenProcessToken	nonzero	-
 bcryptprimitives	ProcessPrng	-	-
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
 kernel32	AddVectoredExceptionHandler	-	1
@@ -10,6 +11,7 @@ kernel32	CreateEventW	-	-
 kernel32	CreateFileA	-	-
 kernel32	CreateFileMappingW	-	-
 kernel32	CreateFileW	-	-
+kernel32	CreatePipe	nonzero	-
 kernel32	CreateThread	-	2
 kernel32	DecodePointer	-	-
 kernel32	DeleteCriticalSection	-	0
@@ -48,6 +50,7 @@ kernel32	GetExitCodeThread	-	-
 kernel32	GetFileAttributesExW	-	-
 kernel32	GetFileAttributesW	-	-
 kernel32	GetFileInformationByHandle	-	-
+kernel32	GetFileInformationByHandleEx	-	-
 kernel32	GetFileSize	-	-
 kernel32	GetFileSizeEx	-	-
 kernel32	GetFileType	-	-
@@ -153,3 +156,4 @@ sake	ReportFailure	-	-
 sake	SectionWait	-	-
 sake	SectionWake	-	-
 sake	TlsExpand	-	-
+userenv	GetUserProfileDirectoryW	-	-

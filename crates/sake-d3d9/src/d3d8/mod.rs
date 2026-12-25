@@ -40,7 +40,7 @@ pub mod vtables;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 

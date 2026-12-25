@@ -35,14 +35,12 @@ static void split(void) {
     SLOT(layout, 41, NAMEDFN)(layout, JAPANESE, 0, 4);
     draw("locale", layout, 0, 0);
     SLOT(layout, 31, NAMEDFN)(layout, PROPORTIONAL, 2, 5);
-    /* family と spaced の描画の後の最後のエラーは、同じ呼び出しの並びでも実行ファイルで違う (docs/measured/dwrite.md)。 */
+    /* 家族を変えた後の描画の後の最後のエラーは、同じ呼び出しの並びでも実行ファイルと回で違う (docs/measured/dwrite.md)。 */
     error_varies = TRUE;
     draw("family", layout, 0, 0);
-    error_varies = FALSE;
     SLOT(layout, 32, RANGEDFN)(layout, 700, 5, 4);
     draw("weight", layout, 0, 0);
     SLOT(layout, 69, SPACEDFN)(layout, F_ONE, 0x40000000u, 0, 3, 5);
-    error_varies = TRUE;
     drop("spaced", layout);
     error_varies = FALSE;
 }
