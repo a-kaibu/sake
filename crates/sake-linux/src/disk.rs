@@ -74,6 +74,10 @@ const HOME_MODE: u16 = 0o755;
 
 /// 始めに居るディレクトリの、根からの名前。
 const HOME: &[u8] = b"/home/sake";
+/// 誰でも名前を作れる、一時のディレクトリ。
+const TEMPORARY: &[u8] = b"/tmp";
+/// 一時のディレクトリの権限 (持ち主だけが消せる印と、誰でもの読み書き)。
+const TEMPORARY_MODE: u16 = 0o1777;
 /// 根からの名前で呼ばれなかった実行ファイルを置く所。
 const PROGRAMS: &str = "/bin/";
 /// 根のディレクトリの権限。
@@ -106,6 +110,7 @@ impl<S: Store> Disk<S> {
         let own = sake_files::Identity { user: identity.user, group: identity.group };
         let mut files = Files::new(Rules { reading, ..Rules::LINUX }, Start { process: Process(identity.process), identity: own, root: SYSTEM, mode: ROOT_MODE, mask: MASK, descriptors: DESCRIPTORS.cast_signed(), now }, store);
         files.settle(HOME, SYSTEM, own, mode)?;
+        files.furnish(TEMPORARY, SYSTEM, TEMPORARY_MODE)?;
         files.show_processes(SYSTEM)?;
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
@@ -158,6 +163,13 @@ mod tests {
         // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
         assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
         assert_eq!(disk.files.open_between(0, i32::MAX), [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_shared_temporary_directory_is_there() {
+        let mut disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED, Executable { name: c"/tmp/x/guest", contents: b"x" }).unwrap();
+        let shown = disk.files.stat(sake_files::Path::here(b"/tmp"), true).unwrap();
+        assert_eq!((shown.mode, shown.owner), (0o1777, SYSTEM));
     }
 
     #[test]
