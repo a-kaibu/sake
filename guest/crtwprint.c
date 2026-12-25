@@ -9,13 +9,23 @@
 /* 浮動小数点数を使う翻訳単位の印 (CRT を結ばないので自分で置く)。 */
 int _fltused = 0;
 
-static void result(const char *name, int value) {
+static void report(const char *name, int value) {
+    int error = *_errno();
     fflush(stdout);
     put(name);
     line("", (DWORD)value);
     put(name);
-    line(".errno", value < 0 ? (DWORD)*_errno() : 0);
+    line(".errno", (DWORD)error);
 }
+
+/* errno を 0 にしてから call を呼び、答えと errno を書く。 */
+#define RUN(name, call)          \
+    do {                         \
+        int answer;              \
+        *_errno() = 0;           \
+        answer = (call);         \
+        report(name, answer);    \
+    } while (0)
 
 static int through(FILE *stream, const unsigned short *format, ...) {
     va_list args;
@@ -36,13 +46,13 @@ static void console(void) {
     static const unsigned short beyond_char[] = {'[', '%', 'c', ']', '\n', 0};
     static const unsigned short beyond_string[] = {'[', '%', 's', ']', '\n', 0};
     static const unsigned short plain[] = {'p', 'l', 'a', 'i', 'n', '\n', 0};
-    result("wprintf", wprintf(text, word, "two", 'x', 'y'));
-    result("fwprintf", fwprintf(stdout, numbers, -12, 255, 7u, -1234567890123ll, 1.5));
-    result("high", fwprintf(stdout, high));
-    result("beyond", fwprintf(stdout, beyond));
-    result("beyond.char", fwprintf(stdout, beyond_char, 0x3042));
-    result("beyond.string", fwprintf(stdout, beyond_string, beyond));
-    result("vfwprintf", through(stdout, plain));
+    RUN("wprintf", wprintf(text, word, "two", 'x', 'y'));
+    RUN("fwprintf", fwprintf(stdout, numbers, -12, 255, 7u, -1234567890123ll, 1.5));
+    RUN("high", fwprintf(stdout, high));
+    RUN("beyond", fwprintf(stdout, beyond));
+    RUN("beyond.char", fwprintf(stdout, beyond_char, 0x3042));
+    RUN("beyond.string", fwprintf(stdout, beyond_string, beyond));
+    RUN("vfwprintf", through(stdout, plain));
 }
 
 static void hex_line(const char *name, const unsigned char *bytes, size_t length) {
@@ -67,8 +77,8 @@ static void file(const char *name, const char *mode) {
     static const unsigned short far_text[] = {'q', 0x3042, 'r', 0};
     static unsigned char bytes[64];
     FILE *stream = fopen("crtwprint.tmp", mode);
-    result(name, fwprintf(stream, format, 12, word));
-    result("far", fwprintf(stream, far_text));
+    RUN(name, fwprintf(stream, format, 12, word));
+    RUN("far", fwprintf(stream, far_text));
     fclose(stream);
     stream = fopen("crtwprint.tmp", "rb");
     hex_line(name, bytes, fread(bytes, 1, sizeof(bytes), stream));

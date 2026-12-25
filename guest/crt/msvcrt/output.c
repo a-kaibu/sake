@@ -4,13 +4,14 @@
 
 /* 狭い字を流れへ書く。 */
 #define SEND_BYTE(sink, c) (put_char((unsigned char)(c), (sink)->stream) != EOF)
-/* 広い字を流れへ書く。文字の形 (FTEXT) の流れは "C" のロケールの狭い字へ変えて書き (書けない字は EILSEQ)、
+/* 広い字を流れへ書く。文字の形 (FTEXT) の流れは "C" のロケールの狭い字へ変えて書き (書けない字は書かずに errno を EILSEQ にする)、
  * 二進の流れは 16 ビットの単位をそのまま 2 バイトで書く。 */
 static int send_wide(WCHAR c, FILE *stream) {
     if (fd_is_text(stream->_file)) {
         if (c > 0xFF) {
+            /* 書けない字は捨てるが、書いた字の数には入る (Windows 実機)。 */
             set_errno(EILSEQ);
-            return 0;
+            return 1;
         }
         return put_char((unsigned char)c, stream) != EOF;
     }
