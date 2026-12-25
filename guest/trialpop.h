@@ -2,8 +2,7 @@
  * 体験版 4025deebff58 (看護戦隊ナースレンジャー) の窓と同じ、隠れたメニューつきのポップアップを作り、SetWindowPos(HWND_NOTOPMOST、旗 0) で
  * 活性にして置く所まで (使えない入力欄の子がある)。guest/fullpop.h と guest/drawbar.c が共に使う。
  *
- * 手続きへ来るメッセージ (guest/showlog.h) と、それぞれの答えと最後のエラー (前に 1234 にする)、後のウィンドウとクライアントの
- * 長方形・様式・拡張様式と、画面の大きさを替えたならカーソルの位置を書く。
+ * 書くものは guest/showcall.h。
  */
 #ifndef SAKE_GUEST_TRIALPOP_H
 #define SAKE_GUEST_TRIALPOP_H
@@ -13,81 +12,29 @@
 #define SHOWLOG_IME_VARIES
 #define SHOWLOG_POS_FLAGS
 #define SHOWLOG_MOUSE_VARIES
-#include "showlog.h"
+#include "showcall.h"
 
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT void *WINAPI GetStockObject(int object);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
-IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT HMENU WINAPI CreateMenu(void);
 IMPORT HMENU WINAPI CreatePopupMenu(void);
 IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, UINT_PTR item, LPCSTR text);
 IMPORT BOOL WINAPI SetMenu(HWND hwnd, HMENU menu);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
-IMPORT BOOL WINAPI GetCursorPos(POINT *point);
 
 #define WS_TRIAL 0x82CB0000u
-#define GWL_STYLE (-16)
-#define GWL_EXSTYLE (-20)
 #define HWND_NOTOPMOST ((HWND)-2)
 #define SW_HIDE 0
 #define SW_SHOW 5
 #define BLACK_BRUSH 4
 
-static HWND window;
 /* 項目 40002 のあるサブメニュー。 */
 static HMENU text_menu;
 /* 画面の大きさを替えたか (替える前のカーソルの位置は、動かした人による)。 */
 static int switched;
-
-static void call(const char *name) {
-    put(name);
-    put(".call\r\n");
-    SetLastError(MARK);
-    depth++;
-}
-
-static void done(const char *name, DWORD result) {
-    DWORD error = GetLastError();
-    RECT got;
-    POINT cursor;
-    depth--;
-    put_value(name, result);
-    put_value(" error", error);
-    put("\r\n");
-    put(name);
-    GetWindowRect(window, &got);
-    put_rect(" window", &got);
-    GetClientRect(window, &got);
-    put_rect(" client", &got);
-    put_value(" style", (DWORD)GetWindowLongA(window, GWL_STYLE));
-    put_value(" ex_style", (DWORD)GetWindowLongA(window, GWL_EXSTYLE));
-    if (switched) {
-        GetCursorPos(&cursor);
-        put_value(" cursor", (DWORD)cursor.x);
-        put(",");
-        put_hex((DWORD)cursor.y);
-    }
-    put("\r\n");
-}
-
-static void pump(void) {
-    MSG msg;
-    int i;
-    /* 取り出す間に最後のエラーが変わるかは問わない。 */
-    SetLastError(0);
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        if (msg.message < 0xC000u && msg.message != WM_COMPOSED && msg.hwnd == window && !MOUSE_VARIES(msg.message)) {
-            put_value("peek", msg.message);
-            put("\r\n");
-        }
-        depth++;
-        DispatchMessageA(&msg);
-        depth--;
-    }
-}
 
 /* メニュー `bar` に、項目 `text` だけのサブメニュー `name` を足す。 */
 static HMENU add_popup(HMENU bar, const char *name, const char *text, UINT id) {

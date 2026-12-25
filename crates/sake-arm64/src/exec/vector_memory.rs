@@ -50,15 +50,21 @@ pub(super) fn execute<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: VectorMe
         }
         VectorMemory::StoreStructure { layout, rt, at } => {
             let at = resolve(cpu, at)?;
-            let mut bytes = Bytes::new();
-            for place in places(layout) {
-                bytes.set_element(place.at, place.lane, get(cpu.vector(rt.after(place.register)), place.lane, place.index));
-            }
-            bytes.store(bus, at.access, layout.bytes())?;
+            gather(cpu, layout, rt).store(bus, at.access, layout.bytes())?;
             at.write_back(cpu);
         }
     }
     Ok(())
+}
+
+/// レジスタの要素を、構造体の対応に従って、メモリに書く順のバイトに並べる。
+#[flux_rs::spec(fn(&Cpu, Layout, Vreg) -> Bytes)]
+fn gather(cpu: &Cpu, layout: Layout, rt: Vreg) -> Bytes {
+    let mut bytes = Bytes::new();
+    for place in places(layout) {
+        bytes.set_element(place.at, place.lane, get(cpu.vector(rt.after(place.register)), place.lane, place.index));
+    }
+    bytes
 }
 
 /// 読んだバイトを、構造体の対応に従ってレジスタへ置く。
@@ -199,3 +205,6 @@ impl Bytes {
         self.set_element(at, lane, low64(value));
     }
 }
+
+#[cfg(test)]
+mod tests;
