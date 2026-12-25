@@ -55,6 +55,7 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 #define WM_CLOSE 0x0010u
 #define GW_OWNER 4
 
+
 IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
 IMPORT HWND WINAPI CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent, void *menu, void *instance, void *param);
 
@@ -78,6 +79,18 @@ static void number(const char *name, long value) {
 }
 
 static HWND owned_by;
+static int logging;
+
+/* 持ち主が箱の間に受けるメッセージ。 */
+static LRESULT WINAPI owner_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging && msg != 0x113 && msg != 0x121) {
+        number(" m=", (long)msg);
+        number(" w=", (long)wparam);
+        number(" enabled=", IsWindowEnabled(hwnd));
+        put("\r\n");
+    }
+    return DefWindowProcA(hwnd, msg, wparam, lparam);
+}
 
 static void describe(HWND box) {
     RECT window, client, rect;
@@ -387,8 +400,17 @@ void entry(void) {
         static const char *const names[] = {"three_45", "three_46", "three_47", "three_48", "three_49", "three_50"};
         repeated_three(names[count], 45 + count);
     }
-    owned_by = CreateWindowExA(0, "STATIC", "Owner", 0x10cf0000, 10, 10, 300, 200, NULL, NULL, NULL, NULL);
+    {
+        WNDCLASSA class = {0};
+        class.proc = owner_proc;
+        class.class_name = "owner";
+        RegisterClassA(&class);
+    }
+    owned_by = CreateWindowExA(0, "owner", "Owner", 0x10cf0000, 10, 10, 300, 200, NULL, NULL, NULL, NULL);
+    UpdateWindow(owned_by);
+    logging = 1;
     show("owned", owned_by, "a", "O", 0, 2);
+    logging = 0;
     number("after enabled=", IsWindowEnabled(owned_by));
     number(" front=", GetActiveWindow() == owned_by);
     put("\r\n");
