@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Access, Kind, Shown, Status};
+use sake_files::{Access, Kind, Shown, Status, Device};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -36,7 +36,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
         let outside = self.disk.port(descriptor).map_err(failure)?.is_some();
+        let random = !outside && matches!(self.disk.files.device(fd), Ok(Some(Device::Random | Device::Urandom)));
         match command {
+            // (乱数の装置は、記述子と旗の命令の他の端末の命令の組を、知らない命令として断る)
+            0x5401..=0x5420 | 0x5422..=0x544F | 0x5452..=0x545F if random => Err(Errno::Invalid.into()),
             // FIONCLEX、FIOCLEX。
             0x5450 | 0x5451 => {
                 self.disk.files.set_close_on_exec(fd, command == 0x5451).map_err(failure)?;

@@ -116,6 +116,7 @@ const fn kind(kind: Kind) -> u8 {
         Kind::Directory => 4,
         Kind::File => 8,
         Kind::Link => 10,
+        Kind::Device(_) => 2,
     }
 }
 

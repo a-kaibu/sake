@@ -39,6 +39,49 @@
 #   (一度の実行が重いゲスト)。
 
 [[guest]]
+name = "d3d7jump"
+about = "奥行きの割り算の、隣の画素で rhw が何倍にも変わる帯と、図形ごとの rhw の揃え方のゲスト (`guest/d3d7jump.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7long"
+about = "幅の広い面に描いた、奥行きの割り算つきのテクスチャのゲスト (`guest/d3d7long.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7mmx"
+about = "MMX Emulation の装置の能力・既定の状態と、混ぜた図形の画素のゲスト (`guest/d3d7mmx.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7near"
+about = "奥行きの割り算つきのテクスチャの、画素ごとの逆数のゲスト (`guest/d3d7near.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7place"
+about = "変換つきの頂点の画面の座標、図形にならない数の頂点、手前と奥で切れる図形、画面の外へ出る図形のゲスト (`guest/d3d7place.c`)。描いた面の画素を全て読むので一度の実行が重く (偽のホストの既定で 1000 万命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "d3d7prims"
+about = "点・線・扇・帯・索引つきの図形のゲスト (`guest/d3d7prims.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7range"
+about = "画面の座標の頂点を深度の範囲で切る規則のゲスト (`guest/d3d7range.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7slope"
+about = "頂点ごとに違う深度・鏡面の色・霧・テクスチャの混ぜ方のゲスト (`guest/d3d7slope.c`)。"
+golden = true
+
+[[guest]]
 name = "ddattach"
 about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
 golden = true
@@ -607,6 +650,11 @@ about = "GDI の GradientFill のゲスト (`guest/gdigrad.c`)。"
 golden = true
 
 [[guest]]
+name = "gradrect"
+about = "GradientFill の矩形と、16・24・32 ビットの DIB のゲスト (`guest/gradrect.c`)。"
+golden = true
+
+[[guest]]
 name = "gradtri"
 about = "GradientFill の三角形のゲスト (`guest/gradtri.c`)。"
 golden = true
@@ -881,6 +929,11 @@ golden = true
 [[guest]]
 name = "environ"
 about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
+golden = true
+
+[[guest]]
+name = "crtfiles"
+about = "C のランタイムのファイルの属性・名前・一覧の関数のゲスト (`guest/crtfiles.c`)。"
 golden = true
 
 [[guest]]
@@ -1330,6 +1383,17 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regenum"
+about = "レジストリのキーと値を並べるゲスト (`guest/regenum.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "regops"
+about = "レジストリのキーを開く・作る・消すゲスト (`guest/regops.c`)。"
+golden = true
+
+[[guest]]
 name = "registry"
 about = "レジストリのゲスト (`guest/registry.c`)。"
 golden = true
@@ -1410,6 +1474,11 @@ golden = true
 [[guest]]
 name = "glindex"
 about = "4 ビットの番号の面の、範囲の外の番号のゲスト (`guest/glindex.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexenv"
+about = "テクスチャの合わせ方・座標の作り方・今の座標のゲスト (`guest/gltexenv.c`)。"
 golden = true
 
 [[guest]]
@@ -5685,6 +5754,11 @@ about = "Direct3D 11 の縮小した段の生成 (GenerateMips) のゲスト (`g
 golden = true
 
 [[guest]]
+name = "d3d11resolve"
+about = "Direct3D 11 の標本の多い面をまとめる方法 (ResolveSubresource) のゲスト (`guest/d3d11resolve.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11rects"
 about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
 golden = true
@@ -6580,6 +6654,11 @@ about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式
 golden = true
 
 [[guest]]
+name = "d2dsurface"
+about = "DXGI の面から作る Direct2D のビットマップのゲスト (`guest/d2dsurface.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dtarget"
 about = "Direct2D のウィンドウの描画先と、それに合わせた描画先の作り方、照会、参照の数、状態と大きさの変え方のゲスト (`guest/d2dtarget.c`)。"
 golden = true
@@ -7132,6 +7211,24 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
+name = "xaudiofilter"
+about = "XAudio2 の声と送りのフィルタの場面を順に鳴らすゲスト (`guest/xaudiofilter.c`、場面は guest/xaudiofmix.h)。"
+golden = true
+
+[[guest]]
+name = "xaudiofiltail"
+about = "xaudiofilter の続きの場面を順に鳴らすゲスト (`guest/xaudiofiltail.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudiofmix"
+about = "XAudio2 が guest/xaudiofmix.h の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiofmix.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
 name = "x3dscene"
 about = "X3DAudioCalculate の距離の曲線・音の円錐・ドップラー・多チャンネル・聴き手の向き・遅れ・数の誤りの旗を確かめるゲスト (`guest/x3dscene.c`)。"
 golden = true
@@ -7541,6 +7638,11 @@ about = "名前付きのパイプの作り方のゲスト (`guest/npname.c`): �
 golden = true
 
 [[guest]]
+name = "npcall"
+about = "名前付きのパイプの一まとめの往復 (CallNamedPipe) のゲスト (`guest/npcall.c`)。"
+golden = true
+
+[[guest]]
 name = "npopen"
 about = "名前付きのパイプの開き方と、空きを待つことと、ファイルの関数の答えのゲスト (`guest/npopen.c`)。"
 golden = true
@@ -7623,6 +7725,12 @@ machine = "x64"
 [[guest]]
 name = "x64overlap"
 about = "x64 の OVERLAPPED を渡す読み書きと錠の縦断シナリオのゲスト (`guest/x64overlap.c`、SQLite)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64tls"
+about = "x64 の実行ファイルの TLS の縦断シナリオのゲスト (`guest/x64tls.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
@@ -9282,3 +9390,21 @@ golden = true
 name = "iconback"
 about = "背景の色のある画像の並びへ、上の 8 ビットのあるアイコンを足すゲスト (`guest/iconback.c`)。"
 golden = true
+
+[[guest]]
+name = "envset"
+about = "環境変数を入れる関数 (kernel32 の SetEnvironmentVariableA・W) のゲスト (`guest/envset.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtenv"
+about = "環境変数の関数 (msvcrt の getenv_s・_putenv の仲間) のゲスト (`guest/crtenv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtenvlong"
+about = "msvcrt の _putenv の仲間の長さの上限のゲスト (`guest/crtenvlong.c`)。"
+golden = true
+codepage = 1252

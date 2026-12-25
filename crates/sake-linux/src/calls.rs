@@ -3,6 +3,7 @@
 
 use std::ffi::CStr;
 
+use kome::Instant;
 use sake_mem::guest::{host_len, len64};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
@@ -362,8 +363,10 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub thread: &'a mut Thread,
     /// シグナルの設定。
     pub signals: &'a mut Signals,
-    /// 待っていた呼び出しを続けるときの、写し終えた長さ。始めての呼び出しは 0。
-    pub done: u64,
+    /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
+    pub resumed: Option<Waits>,
+    /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
+    pub others: bool,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -409,11 +412,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
             Call::Break => self.memory.set_break(first).map_err(Failure::End),
             Call::Map => {
-                let file = self.mappable(fifth32);
+                let file = self.mappable(fifth32, sixth);
                 self.memory.map(first, second, third32, fourth32, file)
             }
             Call::MapBytes => {
-                let file = self.mappable(fifth32);
+                let file = self.mappable(fifth32, sixth);
                 if page_down(sixth) == sixth { self.memory.map(first, second, third32, fourth32, file) } else { Err(Errno::Invalid.into()) }
             }
             Call::Unmap => self.memory.unmap(first, second),
@@ -463,6 +466,23 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::ExecuteAt => return self.execute(first32, second, third, fourth, fifth32),
             Call::File(call) => self.file(call, [first, second, third, fourth, fifth]),
         }.map(Outcome::Answer)
+    }
+
+    /// 待つ前に写し終えた長さ。
+    fn done(&self) -> u64 {
+        self.resumed.map_or(0, |waits| waits.done)
+    }
+
+    /// 呼び出しの終わる時刻。始めての呼び出しなら今から `limit` の後 (無ければ、時計の終わりを越えれば `None`)。
+    ///
+    /// # 契約
+    /// - 後: 続ける呼び出しは、始めに決めた時刻 @test(processes_behave_like_linux)
+    /// - 変える: self.host
+    fn deadline(&mut self, limit: Option<u64>) -> Option<Instant> {
+        match self.resumed {
+            Some(waits) => waits.until,
+            None => limit.and_then(|nanos| self.host.now().nanos().checked_add(nanos)).map(Instant::from_nanos),
+        }
     }
 
     /// 範囲の全てが利用者の番地に収まることを、写す前に確かめる。

@@ -4,11 +4,12 @@
 //! ホストが行う。音量が変わった拍では、Windows と同じく、混ぜる段ごとに、前の拍の音量から 1 ミリ秒の間に真っすぐ変える
 //! (guest/xaudiomix.golden)。
 
+use sake_num::Clamped;
 use sake_raster::single::nearest_f32;
 
 use crate::engine::Engine;
 use crate::units::{Channels, Rate, Ratio};
-use crate::voice::{Kind, Voice, VoiceId};
+use crate::voice::{Kind, SendFiltering, USE_FILTER, Voice, VoiceId};
 
 /// 一つの声が一回の拍で鳴らす音。
 #[derive(Clone, Debug, PartialEq)]
@@ -79,6 +80,23 @@ struct Reached {
     gains: Vec<f32>,
 }
 
+/// 経路の途中の声の送り方。
+#[derive(Clone, Copy)]
+enum Leg {
+    /// ソース声そのもの。番号があれば、その送りだけを通る。
+    Source(Option<usize>),
+    /// ソース声より先の声。
+    Further,
+}
+
+/// ソース声の標本の、送りの枝ごとの一組。
+struct Branch {
+    /// この枝だけを通る送りの番号。`None` なら全ての送り。
+    only: Option<usize>,
+    /// 声のフィルタと送りのフィルタを通した標本。
+    samples: Vec<f32>,
+}
+
 /// `waiting` から声 `voice` を取り出す。
 fn take(waiting: &mut Vec<Reached>, voice: VoiceId) -> Option<Reached> {
     let mut at = 0;
@@ -132,8 +150,9 @@ fn add_product(sum: &mut [f32], carried: &[f32], gains: &[f32], columns: usize, 
 }
 
 impl Engine {
-    /// ソース声 `voice` の各チャンネルが、`moment` に主の声の各チャンネルへ届く音量。主の声へ届かなければ `None`。
-    fn route(&self, voice: VoiceId, moment: Moment) -> Result<Option<Route>, Fault> {
+    /// ソース声 `voice` の各チャンネルが、`moment` に主の声の各チャンネルへ届く音量。主の声へ届かなければ `None`。`only` があれば、
+    /// ソース声の送りはその番号のものだけを通る。ソース声の自分のフィルタと送りのフィルタは、標本に先に掛けてある ([`Engine::filtered`])。
+    fn route(&self, voice: VoiceId, only: Option<usize>, moment: Moment) -> Result<Option<Route>, Fault> {
         let Some(start) = self.voice(voice) else { return Ok(None) };
         let columns = width(start);
         let (mut filtered, mut moving) = (false, false);
@@ -141,11 +160,12 @@ impl Engine {
         let mut waiting = vec![Reached { stage: 0, voice, gains: identity(columns) }];
         while let Some(Reached { voice: at, gains: carried, .. }) = take_lowest(&mut waiting) {
             let Some(found) = self.voice(at) else { continue };
-            filtered |= found.filter().sounds();
+            let own = at == voice;
+            filtered |= !own && found.filter().sounds();
             if matches!(found.kind(), Kind::Master) {
                 return Ok(Some(Route { channels: found.channels(), gains: carried, filtered, moving }));
             }
-            let (sounding, changing) = self.spread(found, &carried, columns, moment, &mut waiting)?;
+            let (sounding, changing) = self.spread(found, if own { Leg::Source(only) } else { Leg::Further }, &carried, columns, moment, &mut waiting)?;
             filtered |= sounding;
             moving |= changing;
         }
@@ -153,11 +173,15 @@ impl Engine {
     }
 
     /// 声 `found` まで届いた音量 `carried` を、送り先へ足す。送りに音を変えるフィルタがあるかと、音量が変わりきっていないかを返す。
-    fn spread(&self, found: &Voice, carried: &[f32], columns: usize, moment: Moment, waiting: &mut Vec<Reached>) -> Result<(bool, bool), Fault> {
+    /// ソース声の送りのフィルタは数えない。
+    fn spread(&self, found: &Voice, leg: Leg, carried: &[f32], columns: usize, moment: Moment, waiting: &mut Vec<Reached>) -> Result<(bool, bool), Fault> {
         let (mut filtered, mut moving) = (false, false);
-        for send in found.sends() {
+        for (at, send) in found.sends().iter().enumerate() {
+            if matches!(leg, Leg::Source(Some(only)) if only != at) {
+                continue;
+            }
             let Some(target) = self.voice(send.to()) else { continue };
-            filtered |= send.filter().sounds();
+            filtered |= matches!(leg, Leg::Further) && send.filter().sounds();
             let Some((gains, changing)) = send.blend.at(moment.part(target.rate())) else { return Err(Fault::DefaultMatrix) };
             moving |= changing;
             let stage = match target.kind() {
@@ -172,29 +196,96 @@ impl Engine {
         Ok((filtered, moving))
     }
 
-    /// ソース声 `voice` の標本 `taken` に、音量を掛けたもの。
-    fn piece(&self, voice: VoiceId, taken: &[f32]) -> Result<Option<Piece>, Fault> {
+    /// ソース声 `voice` が使った標本 `taken` に、声のフィルタと送りのフィルタを掛け、送りの枝に分ける。
+    ///
+    /// フィルタは、周波数の変換の後の標本に掛かる。音を変えるフィルタを、変換の要る声に掛ける音は分からない。標本が拍の途中で
+    /// 尽きたら、残りは 0 を通した出力が鳴る (guest/xaudiofmix.golden の ring)。
+    fn filtered(&mut self, voice: VoiceId, mut taken: Vec<f32>) -> Result<Vec<Branch>, Fault> {
+        let quantum = self.quantum;
+        let Some(found) = self.voice(voice) else { return Ok(Vec::new()) };
+        let Some(source) = found.source() else { return Ok(Vec::new()) };
+        let rate = source.format().rate();
+        let converted = source.ratio() != Ratio::ONE || found.sends().iter().filter_map(|send| self.voice(send.to())).any(|target| target.rate() != rate);
+        let voiced = found.flags() & USE_FILTER != 0;
+        let sounding = (voiced && found.filter().sounds()) || found.sends().iter().any(|send| send.filtering() == SendFiltering::With && send.filter().sounds());
+        if converted {
+            if sounding && self.loud {
+                return Err(Fault::FilteredSound);
+            }
+            return Ok(vec![Branch { only: None, samples: taken }]);
+        }
+        let columns = usize::from(found.channels().count());
+        if sounding {
+            let whole = usize::clamped(quantum.frames(rate).0).saturating_mul(columns);
+            if taken.len() < whole {
+                taken.resize(whole, 0.0);
+            }
+        }
+        let Some(found) = self.voices.get_mut(&voice) else { return Ok(Vec::new()) };
+        if voiced {
+            found.filter.run(&mut found.memory, columns, &mut taken);
+        }
+        let mut branches = Vec::new();
+        for (at, send) in found.sends.iter_mut().enumerate() {
+            let mut samples = taken.clone();
+            if send.filtering == SendFiltering::With {
+                send.filter.run(&mut send.memory, columns, &mut samples);
+            }
+            branches.push(Branch { only: Some(at), samples });
+        }
+        // 送りのフィルタが音を変えなければ、枝に分けずに一度に通す。
+        if !found.sends.iter().any(|send| send.filtering == SendFiltering::With && send.filter.sounds()) {
+            return Ok(vec![Branch { only: None, samples: taken }]);
+        }
+        Ok(branches)
+    }
+
+    /// 鳴らす標本が無くなった声のフィルタは、初めの状態に戻る (guest/xaudiofmix.golden の ring と sent.ring)。止めた声の状態は残る。
+    fn starve(&mut self, voice: VoiceId) {
+        let Some(found) = self.voices.get_mut(&voice) else { return };
+        if found.source().is_some_and(|source| source.running) {
+            found.memory.clear();
+            for send in &mut found.sends {
+                send.memory.clear();
+            }
+        }
+    }
+
+    /// ソース声 `voice` の枝ごとの標本に、音量を掛けて足したもの。
+    fn piece(&self, voice: VoiceId, branches: &[Branch]) -> Result<Option<Piece>, Fault> {
         let Some(found) = self.voice(voice) else { return Ok(None) };
         let Some(source) = found.source() else { return Ok(None) };
         let columns = usize::from(found.channels().count());
         let speed = nearest_f32(i64::from(source.format().rate().hertz())) * source.ratio().value();
         let mut samples = Vec::new();
-        let mut route: Option<Route> = None;
-        for (frame, values) in (0..=u32::MAX).zip(taken.chunks_exact(columns)) {
-            // 変わり終えた後の音量は、拍の残りで同じ。
-            if route.as_ref().is_none_or(|route| route.moving) {
-                route = self.route(voice, Moment { frame, speed })?;
-            }
-            let Some(route) = &route else { return Ok(None) };
-            for row in route.gains.chunks_exact(columns) {
-                samples.push(values.iter().zip(row).map(|(value, gain)| value * gain).sum());
+        let mut channels = None;
+        let mut filtered = false;
+        for branch in branches {
+            let mut route: Option<Route> = None;
+            let mut at = 0;
+            for (frame, values) in (0..=u32::MAX).zip(branch.samples.chunks_exact(columns)) {
+                // 変わり終えた後の音量は、拍の残りで同じ。
+                if route.as_ref().is_none_or(|route| route.moving) {
+                    route = self.route(voice, branch.only, Moment { frame, speed })?;
+                }
+                let Some(route) = &route else { break };
+                channels = Some(route.channels);
+                filtered |= route.filtered;
+                for row in route.gains.chunks_exact(columns) {
+                    let value: f32 = values.iter().zip(row).map(|(value, gain)| value * gain).sum();
+                    match samples.get_mut(at) {
+                        Some(sum) => *sum += value,
+                        None => samples.push(value),
+                    }
+                    at = at.saturating_add(1);
+                }
             }
         }
-        let Some(route) = route else { return Ok(None) };
-        if route.filtered && self.loud {
+        let Some(channels) = channels else { return Ok(None) };
+        if filtered && self.loud {
             return Err(Fault::FilteredSound);
         }
-        Ok(Some(Piece { voice, rate: source.format().rate(), channels: route.channels, ratio: source.ratio(), samples }))
+        Ok(Some(Piece { voice, rate: source.format().rate(), channels, ratio: source.ratio(), samples }))
     }
 
     /// ソース声の番が全て終わった後で、混ぜる声の番を終えて、使った標本の音を作る。
@@ -207,8 +298,11 @@ impl Engine {
         let mut pieces = Vec::new();
         for voice in self.made.clone() {
             let taken = self.voices.get_mut(&voice).and_then(Voice::source_mut).map_or_else(Vec::new, |source| std::mem::take(&mut source.taken));
-            if !taken.is_empty() {
-                pieces.extend(self.piece(voice, &taken)?);
+            if taken.is_empty() {
+                self.starve(voice);
+            } else {
+                let branches = self.filtered(voice, taken)?;
+                pieces.extend(self.piece(voice, &branches)?);
             }
         }
         Ok(pieces)

@@ -136,7 +136,10 @@ static inline word map(word at, word len, word prot, word flags, word file) {
 #ifdef __aarch64__
     return (word)call6(SYS_mmap, at, len, prot, flags, file, 0);
 #else
-    return (word)call5(SYS_mmap2, at, len, prot, flags, file);
+    // mmap2 の 6 番目の引数 (位置) は ebp で渡すので、0 にして呼ぶ。
+    word result;
+    __asm__ volatile("push %%ebp\n xor %%ebp, %%ebp\n int $0x80\n pop %%ebp" : "=a"(result) : "0"((word)SYS_mmap2), "b"(at), "c"(len), "d"(prot), "S"(flags), "D"(file) : "memory");
+    return result;
 #endif
 }
 

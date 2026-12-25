@@ -7,6 +7,8 @@ AddAtomW@4
 AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
+CallNamedPipeA@28
+CallNamedPipeW@28
 CallbackMayRunLong@4
 CancelIo@4
 CancelIoEx@8
@@ -408,6 +410,7 @@ SetCurrentDirectoryA@4
 SetCurrentDirectoryW@4
 SetEndOfFile@4
 SetEnvironmentVariableA@8
+SetEnvironmentVariableW@8
 SetErrorMode@4
 SetEvent@4
 SetEventWhenCallbackReturns@8

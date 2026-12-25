@@ -90,7 +90,7 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, dxgi: Com
     let Some(source) = needs::shared_device(ctx, api, dxgi)? else {
         return refuse(ctx, api, out, E_INVALIDARG);
     };
-    needs::keep_device(ctx, source)?;
+    needs::keep_reference(ctx, source)?;
     let made = create(ctx, api, Object::Device(Device::new(maker, Some(source))))?;
     Ok(ctx.write_or_raise(out, &made.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
 }
