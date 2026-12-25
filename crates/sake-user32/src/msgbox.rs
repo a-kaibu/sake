@@ -442,7 +442,7 @@ pub(crate) fn paint_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, text
     let (width, height) = window.client().size();
     let (_, lines, tab) = folded(ctx, dc, text)?;
     // [`glyphs`] は CR LF の CR を捨てるので、描く字の並びからも捨てる。
-    let letters: Vec<u8> = text.iter().enumerate().filter(|&(at, &byte)| !(byte == b'\r' && text.get(at.saturating_add(1)) == Some(&b'\n'))).map(|(_, &byte)| byte).collect();
+    let letters = without_returns(text);
     let mut ops = vec![Op::Brush(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) }, Hgdi(brush))];
     let color = system_color(Color::WindowText.index());
     for (row, line) in lines.iter().enumerate() {
@@ -482,3 +482,20 @@ const fn tab_stop(x: i64, tab: i64) -> i64 {
 
 /// MessageBoxA の API の表。
 pub static APIS: [sake::win::api::Api; 1] = [row!(User32, "MessageBoxA", message_box_a, crate::frame::FirstUse::BOTH, loads Unmeasured)];
+
+/// 本文から CR LF の CR を除いた字の並び。
+///
+/// # 契約
+/// - 後: 次が LF である CR だけを除いた並び @test(sake::guests msgbox::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+fn without_returns(text: &[u8]) -> Vec<u8> {
+    let mut letters = Vec::with_capacity(text.len());
+    let mut bytes = text.iter().peekable();
+    while let Some(&byte) = bytes.next() {
+        if byte != b'\r' || bytes.peek() != Some(&&b'\n') {
+            letters.push(byte);
+        }
+    }
+    letters
+}
