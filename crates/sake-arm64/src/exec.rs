@@ -91,7 +91,7 @@ pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, pc: u64) -> Result<Inst, Exit> 
 /// - 拒む: 止まる理由があればそれ (`Budget` と `Gate` は返さない)
 /// - 後: 命令一つ分の状態の変化 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 /// - 変える: cpu, bus
-/// - 失敗: 変えうる cpu, bus — `SupervisorCall` と `InvalidateCode` は命令が完了した後の状態で、他は CPU もゲストのメモリも変えない @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
+/// - 失敗: 変えうる cpu, bus — `SupervisorCall` と `InvalidateCode` は命令が完了した後の状態で、他は CPU もゲストのメモリも変えない @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm) @test(a_stopped_instruction_changes_nothing)
 #[flux_rs::spec(fn(&mut Cpu, &mut B) -> Result<(), Exit>)]
 pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<(), Exit> {
     let inst = fetch_decode(bus, cpu.pc)?;
