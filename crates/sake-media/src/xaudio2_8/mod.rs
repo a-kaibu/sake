@@ -5,6 +5,6 @@ mod x3d;
 sake::win::leaf::leaf!(Xaudio2_8);
 
 /// この DLL の関数の表。src/xaudio2_8/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &x3d::APIS,
 ];

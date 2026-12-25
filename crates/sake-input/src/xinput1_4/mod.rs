@@ -23,7 +23,7 @@ pub struct Xinput {
 sake::win::leaf::leaf!(Xinput1_4, Xinput);
 
 /// この DLL の関数の表。src/xinput1_4/ の下の `static APIS` を全て並べる。
-static TABLES: [&[sake::win::api::Api]; 1] = [
+static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
 ];
 

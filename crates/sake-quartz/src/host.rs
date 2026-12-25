@@ -6,7 +6,7 @@ use sake::win::api::{Api, api};
 sake::win::leaf::leaf!(Sakequartz);
 
 /// この DLL の関数の表。
-static TABLES: [&[Api]; 1] = [&APIS];
+static TABLES: &[&[Api]] = &[&APIS];
 
 /// 動画の復号と、音楽だけのフィルタグラフ。
 pub static APIS: [Api; 13] = [
