@@ -233,8 +233,14 @@ impl Handles {
     }
 
     /// 開いているハンドルの指すもの。
-    pub(in crate::win) fn objects(&self) -> impl Iterator<Item = Object> {
-        self.slots.iter().flatten().copied()
+    pub(in crate::win) fn objects(&self) -> Vec<Object> {
+        let mut objects = Vec::new();
+        for &slot in &self.slots {
+            if let Some(object) = slot {
+                objects.push(object);
+            }
+        }
+        objects
     }
 
     /// 開いているハンドルの継承の印を `inherit` にする。
