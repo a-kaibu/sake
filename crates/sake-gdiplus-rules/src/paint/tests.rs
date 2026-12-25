@@ -1,10 +1,16 @@
 use proptest::prelude::*;
 
+use super::area::Samples;
+use super::cover::{Cover, Strip};
 use super::mix::{Mixer, deep_over, low_word};
+use super::shape::Shape;
 use super::sixteen::scatter_row;
+use super::trace::trace;
+use crate::grid::first_pixel;
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::Palette;
 use crate::pixel::spot::pixel;
+use sake_vector::real::Real;
 
 /// 不透明度を掛けた色。色の値は不透明度を超えない。
 fn premultiplied_color() -> impl Strategy<Value = u32> {
@@ -13,6 +19,16 @@ fn premultiplied_color() -> impl Strategy<Value = u32> {
 
 fn painted() -> impl Strategy<Value = PixelFormat> {
     prop::sample::select(vec![PixelFormat::Index8, PixelFormat::Rgb555, PixelFormat::Rgb565, PixelFormat::Rgb24, PixelFormat::Rgb32, PixelFormat::Argb32, PixelFormat::Pargb32, PixelFormat::Argb64])
+}
+
+/// 1/16 画素の位置の角。
+fn corners() -> impl Strategy<Value = Vec<(i32, i32)>> {
+    prop::collection::vec((-64i32..320, -64i32..320), 0..8)
+}
+
+/// 画素 `x` の塗る標本の数。
+fn at(strip: &Strip, x: u32) -> u32 {
+    x.checked_sub(strip.first).and_then(|place| usize::try_from(place).ok()).and_then(|place| strip.counts.get(place)).copied().unwrap_or(0)
 }
 
 proptest! {
@@ -94,5 +110,68 @@ proptest! {
         }
         let drawn = colors.len().saturating_mul(2);
         prop_assert_eq!(row.get(drawn..), before.get(drawn..));
+    }
+
+    #[test]
+    fn samples_are_counted_like_one_by_one(start in -64i32..64, length in 0i32..96, per in prop::sample::select(vec![1i32, 4, 8]), pixels in 0u32..16) {
+        let samples = Samples { start, end: start.saturating_add(length), per };
+        let covered = samples.pixels(pixels);
+        for pixel in 0..pixels {
+            let first = i64::from(pixel).saturating_mul(i64::from(per));
+            let slow = (first..first.saturating_add(i64::from(per))).filter(|sample| (i64::from(samples.start)..i64::from(samples.end)).contains(sample)).count();
+            prop_assert_eq!(usize::try_from(samples.count(pixel)).ok(), Some(slow));
+            prop_assert_eq!(covered.contains(&pixel), slow > 0);
+        }
+    }
+
+    #[test]
+    fn a_shape_paints_no_more_than_full_and_nothing_outside_its_lines(corners in corners(), smoothing in 3u32..6, width in 0u32..16, height in 0u32..16) {
+        let shape = Cover::Shape(Shape::of(&corners, smoothing));
+        let lines = shape.lines(height);
+        for y in 0..height {
+            let strip = shape.strip(y, width);
+            prop_assert!(strip.columns().end <= width);
+            prop_assert!(strip.counts.iter().all(|count| *count <= shape.full()));
+            prop_assert!(lines.contains(&y) || strip.counts.iter().all(|count| *count == 0));
+        }
+    }
+
+    #[test]
+    fn moving_a_shape_by_whole_pixels_moves_its_paint(corners in corners(), smoothing in 3u32..6, (right, down) in (0i32..4, 0i32..4)) {
+        let moved: Vec<(i32, i32)> = corners.iter().map(|(x, y)| (x.saturating_add(right.saturating_mul(16)), y.saturating_add(down.saturating_mul(16)))).collect();
+        let (shape, shifted) = (Shape::of(&corners, smoothing), Shape::of(&moved, smoothing));
+        let (right, down) = (right.unsigned_abs(), down.unsigned_abs());
+        for y in 0..16 {
+            let (strip, other) = (shape.strip(y, 32), shifted.strip(y.saturating_add(down), 32));
+            for x in 0..24 {
+                prop_assert_eq!(at(&strip, x), at(&other, x.saturating_add(right)));
+            }
+        }
+    }
+
+    #[test]
+    fn trimming_keeps_only_the_asked_columns(first in 0u32..16, counts in prop::collection::vec(0u32..65, 0..16), start in 0u32..32, length in 0u32..16) {
+        let strip = Strip { first, counts };
+        let range = start..start.saturating_add(length);
+        let trimmed = strip.clone().trimmed(&range);
+        prop_assert_eq!(trimmed.columns(), strip.columns());
+        for x in 0..48 {
+            prop_assert_eq!(at(&trimmed, x), if range.contains(&x) { at(&strip, x) } else { 0 });
+        }
+    }
+
+    #[test]
+    fn a_line_stays_on_the_picture(from in (-200i32..600, -200i32..600), to in (-200i32..600, -200i32..600), size in (0u32..24, 0u32..24)) {
+        if let Some(rows) = trace(from, to, size) {
+            prop_assert_eq!(rows.len(), usize::try_from(size.1).unwrap_or(usize::MAX));
+            prop_assert!(rows.iter().all(|row| row.end <= size.0));
+        }
+    }
+
+    #[test]
+    fn whole_positions_are_their_own_pixel_and_order_is_kept(whole in -100_000i32..100_000, one in -1000.0f32..1000.0, other in -1000.0f32..1000.0) {
+        prop_assert_eq!(first_pixel(Real::from_int(whole)), whole);
+        let (low, high) = (Real::from_bits(one.min(other).to_bits()), Real::from_bits(one.max(other).to_bits()));
+        prop_assert!(first_pixel(low) <= first_pixel(high));
     }
 }

@@ -2,7 +2,8 @@
 
 use super::color::uncolored;
 use super::factory::{Method, method_of};
-use super::fallback::{Bond, Group, Language, Link, Opening, character, group_at, within};
+use sake_dwrite_core::units::character;
+use super::fallback::{Bond, Group, Language, Link, Opening, group_at, within};
 use super::first::{First, Work};
 use super::format::{Choice, Choices, Copy, Design, Format, Shown as FormatShown, Spacing, Trimming, copy};
 use super::ids::{FACTORY, FONT, FONT_COLLECTION, FONT_FACE, FONT_FACE_REFERENCE, FONT_FALLBACK, FONT_FAMILY, FONT_FILE, FONT_FILE_LOADER, FONT_LIST, LOCALIZED_STRINGS, NUMBER_SUBSTITUTION, RENDERING_PARAMS, TEXT_FORMAT, TEXT_LAYOUT, face_in, family_face, font_face_face, layout_face};

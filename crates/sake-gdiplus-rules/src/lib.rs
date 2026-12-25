@@ -11,6 +11,7 @@ pub mod loaded;
 pub mod codecs;
 pub mod decoration;
 pub mod format;
+pub mod grid;
 pub mod line;
 pub mod matrix;
 pub mod paint;
