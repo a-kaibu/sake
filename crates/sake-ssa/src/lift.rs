@@ -24,7 +24,7 @@ mod sse;
 mod string;
 mod x87;
 
-pub use self::outline::{Control, ControlledOutline, Outline, outline, outline_control};
+pub use self::outline::{Outline, outline};
 pub use self::mmx::lifted as mmx_lifted;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;
@@ -71,7 +71,9 @@ impl Extent {
     }
 }
 
-/// SHL・SHR・SAR の持ち上げるシフト。
+/// # 契約
+/// - 拒む: 回転 (ROL・ROR・RCL・RCR) なら `None`
+/// - 後: SHL・SHR・SAR の持ち上げるシフト
 const fn shift3(op: Shift) -> Option<Shift3> {
     match op {
         Shift::Shl => Some(Shift3::Shl),
@@ -92,16 +94,7 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 /// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Block)]
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Block {
-    lift_recycling(bus, start, gate, limit, Vec::new())
-}
-
-/// `lift` と同じブロック。既存の節の確保領域を空にして使い回す。
-/// # 契約
-/// - 後: 領域の以前の内容によらず `lift` と同じ結果 @test(recycled_nodes_do_not_change_lift_or_simplify)
-/// - 変える: bus
-#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit, Vec<Node>) -> Block)]
-pub fn lift_recycling<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit, nodes: Vec<Node>) -> Block {
-    lift_with(start, gate, limit, nodes, |eip| fetch_decode(bus, eip).ok())
+    lift_with(start, gate, limit, |eip| fetch_decode(bus, eip).ok())
 }
 
 /// メモリや実行器のない入力。先頭を `start` に置いた連続する命令バイトだけを読む。
@@ -111,17 +104,22 @@ pub fn lift_recycling<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit
 #[must_use]
 ///
 /// 篩型で絞らない: 番地は巡回し、切れ端はどの長さでも (get が範囲を確かめる)
+#[flux_rs::spec(fn(u32, &[u8], Option<Gate>, BlockLimit) -> Block)]
 pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
-    lift_with(start, gate, limit, Vec::new(), |eip| {
+    lift_with(start, gate, limit, |eip| {
         let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
         decode(bytes.get(offset..)?, eip).ok()
     })
 }
 
-/// 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す。
-fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut nodes: Vec<Node>, mut fetch: F) -> Block {
-    nodes.clear();
-    let mut b = Builder { nodes, ..Builder::default() };
+/// # 契約
+/// - 前: fetch は引数の番地の命令を解読し、読めないか解読できなければ None を返す
+/// - 後: 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
+///
+/// 篩型で絞らない: 番地は巡回し、命令の読み出しはどの結果でも (読めなければ終端)
+#[flux_rs::spec(fn<F>(u32, Option<Gate>, BlockLimit, F) -> Block)]
+fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut fetch: F) -> Block {
+    let mut b = Builder::default();
     let (regs, flags) = b.entry();
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
@@ -150,6 +148,7 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
 /// - 後: 上限 `limit` の命令の数、二つ目からの命令の `gate` の入口、`take` が断った理由の順に確かめて、足した命令の次の番地と理由 @test(a_long_run_stops_at_the_limit) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(x64_blocks_and_their_rewrites_match_the_reference)
 ///
 /// 篩型で絞らない: 番地は巡回し、どの値でもよい
+#[flux_rs::spec(fn<A, F>(A, Option<Gate<A>>, BlockLimit, F) -> (A, Stop))]
 pub(crate) fn walk<A: Copy + Ord, F: FnMut(A) -> Result<(A, bool), Stop>>(start: A, gate: Option<Gate<A>>, limit: BlockLimit, mut take: F) -> (A, Stop) {
     let (mut at, mut count) = (start, 0usize);
     loop {
@@ -179,7 +178,9 @@ struct Regs {
 }
 
 impl Regs {
-    /// レジスタ `reg` の値の置き場。
+    /// # 契約
+    /// - 後: レジスタ `reg` の値の置き場
+    /// - 変える: self.regs
     const fn slot(&mut self, reg: Reg) -> &mut Value {
         match reg {
             Reg::Eax => &mut self.regs[0],
@@ -193,7 +194,8 @@ impl Regs {
         }
     }
 
-    /// レジスタ `reg` の値。
+    /// # 契約
+    /// - 後: レジスタ `reg` の値
     const fn get(mut self, reg: Reg) -> Value {
         *self.slot(reg)
     }
@@ -212,6 +214,12 @@ struct Lifter {
 
 impl Lifter {
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
+    ///
+    /// # 契約
+    /// - 後: 命令 `op` (`len` バイト、次の命令は `next`) を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令か、値か作用の番号が 32 ビットに収まらなくなったなら、作った値と作用を全て戻して `false`
+    /// - 変える: self.b, self.now, self.flags, self.steps, self.lazy
+    ///
+    /// 篩型で絞らない: 長さと次の番地はどの値でも (32 ビットで巡回する)
     #[flux_rs::spec(fn(&mut Self, Op, Atomicity, u8, u32) -> bool)]
     fn instruction(&mut self, op: Op, atomicity: Atomicity, len: u8, next: u32) -> bool {
         let mark = self.b.mark();
@@ -250,25 +258,35 @@ struct Exec<'a> {
 
 
 impl Exec<'_> {
-    /// 命令の前のレジスタの部分 `at` の値 (上位は 0)。
+    /// # 契約
+    /// - 後: 命令の前のレジスタの部分 `at` の値 (上位は 0)
+    /// - 変える: self.b
     fn old_part(&mut self, at: RegRef) -> Value {
         let reg = self.old.get(at.reg);
         self.b.extract(reg, at.part)
     }
 
-    /// 命令の後のレジスタの部分 `at` を `value` にする (他の部分はそのまま)。
+    /// # 契約
+    /// - 後: 命令の後のレジスタの部分 `at` を `value` にする (他の部分はそのまま)
+    /// - 変える: self.b, self.next
     fn set_part(&mut self, at: RegRef, value: Value) {
         let reg = self.next.get(at.reg);
         let new = self.b.insert(reg, at.part, value);
         *self.next.slot(at.reg) = new;
     }
 
-    /// 命令の後のレジスタ `reg` を `value` にする。
+    /// # 契約
+    /// - 後: 命令の後のレジスタ `reg` を `value` にする
+    /// - 変える: self.next
     const fn set_reg(&mut self, reg: Reg, value: Value) {
         *self.next.slot(reg) = value;
     }
 
     /// セグメントの基底を足す前の実効アドレス (`regs` の値で)。
+    ///
+    /// # 契約
+    /// - 後: レジスタ `regs` の値での `mem` の実効アドレス (セグメントの基底を足す前、番地の幅で回す)
+    /// - 変える: self.b
     fn offset(&mut self, regs: Regs, mem: MemRef) -> Value {
         let mut sum = self.b.c(mem.disp);
         if let Some(base) = mem.base {
@@ -282,6 +300,10 @@ impl Exec<'_> {
     }
 
     /// 番地を番地の幅で回す。32 ビットならそのまま (式を足さない)。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットの番地なら `value`、16 ビットなら `value & 0xFFFF`
+    /// - 変える: self.b
     fn wrap(&mut self, value: Value, addr: AddrSize) -> Value {
         match addr {
             AddrSize::A32 => value,
@@ -289,7 +311,9 @@ impl Exec<'_> {
         }
     }
 
-    /// セグメント `seg` の基底 (平らなら 0)。
+    /// # 契約
+    /// - 後: セグメント `seg` の基底 (平らなら 0)
+    /// - 変える: self.b
     fn segment(&mut self, seg: Seg) -> Value {
         match seg {
             Seg::Flat => self.b.c(0),
@@ -298,14 +322,18 @@ impl Exec<'_> {
         }
     }
 
-    /// レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)。
+    /// # 契約
+    /// - 後: レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)
+    /// - 変える: self.b
     fn address(&mut self, regs: Regs, mem: MemRef) -> Value {
         let offset = self.offset(regs, mem);
         let base = self.segment(mem.seg);
         self.b.bin(Bin::Add, base, offset)
     }
 
-    /// 命令の前の状態から読んだ `place` の幅 `width` の値 (メモリなら読み出しの作用を足す)。
+    /// # 契約
+    /// - 後: 命令の前の状態から読んだ `place` の幅 `width` の値 (メモリなら読み出しの作用を足す)
+    /// - 変える: self.b
     fn read(&mut self, width: Width, place: Place) -> Value {
         match place {
             Place::Reg(reg) => self.old_part(reg),
@@ -316,7 +344,9 @@ impl Exec<'_> {
         }
     }
 
-    /// 相手 `operand` の値 (即値は定数)。
+    /// # 契約
+    /// - 後: 相手 `operand` の値 (即値は定数)
+    /// - 変える: self.b
     fn operand(&mut self, width: Width, operand: Operand) -> Value {
         match operand {
             Operand::Place(place) => self.read(width, place),
@@ -324,7 +354,9 @@ impl Exec<'_> {
         }
     }
 
-    /// `place` へ `value` を書く (レジスタなら命令の後の状態、メモリなら命令の書き込みを控える)。
+    /// # 契約
+    /// - 後: `place` へ `value` を書く (レジスタなら命令の後の状態、メモリなら命令の書き込みを控える)
+    /// - 変える: self.b, self.next, self.store
     fn write(&mut self, width: Width, place: Place, value: Value) {
         match place {
             Place::Reg(reg) => self.set_part(reg, value),
@@ -336,18 +368,26 @@ impl Exec<'_> {
     }
 
     /// 命令の書き込みを一つ控える。
+    ///
+    /// # 契約
+    /// - 後: 命令の書き込み (幅 `width`、番地 `addr`、値 `value`) を控える (前の控えは置き換える)
+    /// - 変える: self.store
     const fn stage(&mut self, width: Width, addr: Value, value: Value) {
         self.store = Some(Effect::Store { width, addr, value });
     }
 
-    /// ESP を 4 減らし、新しい ESP への `value` の書き込みを控える。
+    /// # 契約
+    /// - 後: ESP を 4 減らし、新しい ESP への `value` の書き込みを控える
+    /// - 変える: self.b, self.next, self.store
     fn push(&mut self, value: Value) {
         let esp = self.b.bin_c(Bin::Sub, self.next.get(Reg::Esp), 4);
         self.set_reg(Reg::Esp, esp);
         self.store = Some(Effect::Store { width: Width::W32, addr: esp, value });
     }
 
-    /// 命令の後の ESP から読んだ値。ESP を 4 進める。
+    /// # 契約
+    /// - 後: 命令の後の ESP から読んだ値。ESP を 4 進める
+    /// - 変える: self.b, self.next
     fn pop(&mut self) -> Value {
         let esp = self.next.get(Reg::Esp);
         let value = self.b.load(Width::W32, esp);

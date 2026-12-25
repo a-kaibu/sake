@@ -31,6 +31,7 @@ impl Fixed {
     /// - 後: 先頭から最後までに `addr` を含む範囲 @kani(fixed_areas_partition)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(u32) -> Option<Fixed>)]
     pub(super) const fn at(addr: u32) -> Option<Fixed> {
         match addr {
             GATE_FIRST..=GATE_LAST => Some(Fixed::Entries),
@@ -46,6 +47,7 @@ impl Fixed {
     /// - 後: 範囲の先頭のアドレス @kani(fixed_areas_partition)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn first(self) -> u32 {
         match self {
             Fixed::Entries => GATE_FIRST,
@@ -60,6 +62,7 @@ impl Fixed {
     /// - 後: 範囲の最後のアドレス @kani(fixed_areas_partition)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn last(self) -> u32 {
         match self {
             Fixed::Entries => GATE_LAST,
@@ -75,6 +78,7 @@ impl Fixed {
     /// - 後: 入口は PAGE_EXECUTE_WRITECOPY で置いた実行できる MEM_IMAGE、環境は読み書きできる MEM_PRIVATE、共有のページは読むだけの MEM_PRIVATE。予約だけなら権限は 0 @test(sake::guests vwalk::the_default_host_matches_windows) @kani(fixed_areas_partition)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(Self, u32, u32, bool) -> BasicInfo)]
     pub(super) const fn info(self, page: u32, size: u32, committed: bool) -> BasicInfo {
         let (allocation_protect, protect, kind) = match self {
             Fixed::Entries => (PAGE_EXECUTE_WRITECOPY, PageProtect::ExecuteRead, MEM_IMAGE),
@@ -93,6 +97,7 @@ impl Fixed {
 /// - 後: `page` より大きく、`page` からそこまでにどの決まった範囲も入らない @kani(fixed_areas_partition)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn next_fixed(page: u32) -> u32 {
     if page < GATE_FIRST {
         GATE_FIRST
@@ -115,6 +120,7 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, u32, Fixed) -> Result<BasicInfo, End>)]
     pub(super) fn fixed_query(&self, env: &Env<'_>, page: u32, area: Fixed) -> Result<BasicInfo, End> {
         let end = area.last().wrapping_add(1);
         match area {
@@ -142,6 +148,7 @@ impl Windows {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, u32, u32) -> Result<(bool, u32), End>)]
     fn placed_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(bool, u32), End> {
         let Some(mapping) = env.kernel.next_mapping(self.core.process, Va::new(at).kome())? else { return Ok((false, end)) };
         let wide = |_| state("32 ビットに収まらないマッピング");

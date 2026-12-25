@@ -25,6 +25,7 @@ pub struct Listed {
 /// - 後: 行の欄 @test(the_table_is_sorted_and_whole)
 ///
 /// 篩型で絞らない: 行はどの長さでも (欄が無ければ None で返す)
+#[flux_rs::spec(fn(&str) -> Option<Listed>)]
 fn row(line: &'static str) -> Option<Listed> {
     let (module, rest) = line.split_once('\t')?;
     let (ordinal, name) = rest.split_once('\t')?;
@@ -41,6 +42,7 @@ fn row(line: &'static str) -> Option<Listed> {
 /// - 後: 番号が同じただ一つの行 @test(numbers_and_names_find_each_other)
 ///
 /// 篩型で絞らない: 序数はどの値でも (無ければ None で返す)
+#[flux_rs::spec(fn(&[u8], u16) -> Option<Listed>)]
 #[must_use]
 pub fn numbered(module: &[u8], ordinal: u16) -> Option<Listed> {
     for line in TABLE.lines() {
@@ -61,6 +63,7 @@ pub fn numbered(module: &[u8], ordinal: u16) -> Option<Listed> {
 /// - 後: 名前が同じただ一つの行 @test(numbers_and_names_find_each_other)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (無ければ None で返す)
+#[flux_rs::spec(fn(&[u8], &[u8]) -> Option<Listed>)]
 #[must_use]
 pub fn named(module: &[u8], name: &[u8]) -> Option<Listed> {
     for line in TABLE.lines() {

@@ -5,7 +5,7 @@
 ## export (guest/exportsxinput.golden・ordinals.golden、CI の Windows、2026-12-22)
 
 - 1.3 と 1.4 には名前の無い序数がある。100 は案内のボタンも含む状態。名前のある序数は名前と同じ番地を返す。
-- xinput1_3.dll は Windows に付かないので、CI は Microsoft の再頒布の書庫から取り出す (.github/actions/windows-machine)。
+- xinput1_3.dll は Windows に付かないので、CI は Microsoft の再頒布の書庫から取り出す (scripts/ci/redist.ps1)。
 
 ## つないだコントローラの無い機械 (guest/xinput.golden・xinputoff.golden、CI の Windows、2026-12-22、masu からの移植)
 

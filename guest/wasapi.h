@@ -1,6 +1,6 @@
 /* 音の終端 (MMDevice API) と WASAPI のゲストが使う宣言。SDK のヘッダには依存しない。方法は仮想関数の表の番号
  * (SDK の mmdeviceapi.h・audioclient.h・propsys.h の宣言の順) で呼ぶ。番号の並びは
- * crates/sake/src/win/winmm/wasapi/vtables.rs と同じ (試験 com_vtables が確かめる)。 */
+ * crates/sake/src/win/winmm/wasapi/vtables.rs と同じ (sake-lint の com-vtables が確かめる)。 */
 #ifndef SAKE_GUEST_WASAPI_H
 #define SAKE_GUEST_WASAPI_H
 

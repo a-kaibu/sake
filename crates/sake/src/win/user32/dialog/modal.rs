@@ -1,0 +1,122 @@
+//! モーダルのダイアログのメッセージの輪 (DialogBoxParamA の中の GetMessage・IsDialogMessage・DispatchMessage)。
+//!
+//! Windows 実機 (guest/dxmenu.golden): 子の上で左ボタンを押すと、子が押しボタンなら既定をその子へ移し、
+//! 他ならダイアログへ DM_GETDEFID を送ってから、子へ渡す (DM_GETDEFID の番号は替わらない)。手続きから戻る度に、EndDialog が済んでいればダイアログを壊して
+//! その値を返す。
+
+use kome::ThreadId;
+
+use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
+use crate::win::user32::input::WM_LBUTTONDOWN;
+use crate::win::user32::control::{Control, Kind};
+use crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED;
+use crate::win::user32::msg::Dispatcher;
+use crate::win::user32::retrieve::{How, Out, Retrieve, retrieve_with};
+use crate::win::user32::seq::{self, Done, Effect, Send, Step};
+use crate::win::user32::{Filter, Hwnd, Message, Role, Target, TickCount, WM_QUIT, family};
+use crate::win::Reply;
+
+use super::{DM_GETDEFID, child_by_id, modal};
+
+/// WM_KEYFIRST から WM_KEYLAST まで。
+const KEYS: core::ops::RangeInclusive<u32> = 0x0100..=0x0109;
+/// 関数の名前 (扱わない使い方の報告)。
+const API: &str = "DialogBoxParamA";
+
+/// 見せ終えたダイアログの輪を始める: DWM の WM_DWMNCRENDERINGCHANGED (1) を投函してから取り出す。
+///
+/// # 契約
+/// - 拒む: 投函か取り出しの拒むもの
+/// - 後: 投函して [`next`] @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 投函した後で止まる
+pub(in crate::win::user32) fn begin(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    let message = Message { hwnd: hwnd.0, message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
+    let (user, _, env) = ctx.parts();
+    crate::win::user32::msg::post(user, env, thread, message)?;
+    next(ctx, thread, hwnd)
+}
+
+/// ダイアログ `hwnd` の輪の次: 終わっていれば壊し、他はメッセージを取り出す (無ければ待つ)。
+///
+/// # 契約
+/// - 拒む: 手続きの中で壊されたダイアログ、取り出しの拒むもの
+/// - 後: EndDialog が済んでいればダイアログを活性から外して (知らせは送らない) 壊し、その値、他は次のメッセージを [`deliver`] へ渡す答え @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 壊すか取り出す途中で止まる
+pub(in crate::win::user32) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    let ended = modal(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogDestroyedWhileCreating))?.ended;
+    if let Some(value) = ended {
+        ctx.dll_mut().dialogs.remove(&hwnd);
+        // EndDialog が隠したダイアログは、前面でもそうでなくても、壊すときに非活性化もフォーカスを外す知らせも受けない
+        // (Windows 実機 guest/dxclick.golden・guest/dxmenu.golden)。
+        ctx.dll_mut().desktop.lose_active(hwnd);
+        return crate::win::user32::destroy::begin_destroy(ctx, hwnd.0, value);
+    }
+    retrieve_with(ctx, thread, Retrieve::new(Out::Dialog(hwnd), Filter { target: Target::Any, range: None }, How::Get))
+}
+
+/// 取り出したメッセージ `message` を、ダイアログ `hwnd` の輪として渡す。
+///
+/// # 契約
+/// - 拒む: WM_QUIT、キー、ダイアログそのものの上の左ボタン、既定が DM_GETDEFID のボタンから移っている間の、押しボタンでない子の上の左ボタン なら `End` (測っていない)
+/// - 後: 子の上の左ボタンはモジュールの説明の順で渡し、他は宛先の手続きへ送る。戻れば [`next`] @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 送り始めた後で止まる
+pub(in crate::win::user32) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, message: Message) -> Result<Reply, End> {
+    if message.message == WM_QUIT {
+        return Err(unsupported(API, User32Case::ModalQuit));
+    }
+    if KEYS.contains(&message.message) {
+        return Err(unsupported(API, User32Case::ModalKeyboard));
+    }
+    let target = Hwnd(message.hwnd);
+    if message.message == WM_LBUTTONDOWN && ctx.dll().root(target) == Some(hwnd) {
+        let steps = press(ctx.dll(), hwnd, target, message).map_err(|case| unsupported(API, case))?;
+        return seq::run(ctx, thread, steps, Done::Modal(hwnd));
+    }
+    match crate::win::user32::msg::dispatch(ctx, message, Dispatcher::Dialog(hwnd))? {
+        Reply::Return(_) => next(ctx, thread, hwnd),
+        reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
+    }
+}
+
+/// ダイアログ `hwnd` の中の `target` の上で左ボタンを押した `message` を渡す段。
+///
+/// # 契約
+/// - 拒む: ダイアログそのものなら `DialogBackgroundPress`、DM_GETDEFID のボタンが既定でない間の、押しボタンでない子なら `PushButtonDefaultChange`
+/// - 後: 押しボタンなら他の押しボタンの既定を外して `target` を既定にする段 (替わるものは描き直しの要るものになる)、他の子なら DM_GETDEFID、その後で子への `message` @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<Step>, User32Case> {
+    if target == hwnd {
+        return Err(User32Case::DialogBackgroundPress);
+    }
+    let default_of = |button: Hwnd| match user.window(button.0).map(|window| &window.role) {
+        Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
+        Some(Role::Control(_) | Role::Guest | Role::Dialog(_) | Role::Screen) | None => None,
+    };
+    let mut steps = Vec::new();
+    let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Default { hwnd: button, default: value }), Step::Effect(Effect::Invalidate(button))];
+    if let Some(already) = default_of(target) {
+        for child in family::descendants(user, hwnd) {
+            if child != target && default_of(child) == Some(true) {
+                steps.extend(become_default(child, false));
+            }
+        }
+        if !already {
+            steps.extend(become_default(target, true));
+        }
+    } else {
+        let id = modal(user, hwnd).map_or(0, |modal| modal.def_id);
+        if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {
+            return Err(User32Case::PushButtonDefaultChange);
+        }
+        steps.push(Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)));
+    }
+    steps.push(Step::Send(Send::values(target, message.message, message.wparam, message.lparam)));
+    Ok(steps)
+}

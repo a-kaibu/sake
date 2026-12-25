@@ -5,7 +5,6 @@
  * 大きさ 0) を SetWindowPos (NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | SHOWWINDOW) で見せる。
  * 終わりに同じ様式のウィンドウを ShowWindow で活性にし、GetActiveWindow がそれを返し、壊せば NULL に戻ることを見る。
  *
- * 他のプロセスが送る、lparam に DPI のある WM_GETICON は書かない。
  * 手続きは受けたときの最後のエラーを保つ (書き出しが変えないように)。それぞれの答え、最後のエラー (前に 1234)、届いたメッセージ、長方形と様式を書く。
  */
 #include "out.h"
@@ -44,7 +43,7 @@ static void words(const char *name, const DWORD *at, int count) {
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
     DWORD error = GetLastError();
-    if (!logging || msg >= 0xC000u || (msg == 0x007Fu && lparam != 0)) {
+    if (!logging || msg >= 0xC000u) {
         SetLastError(error);
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }

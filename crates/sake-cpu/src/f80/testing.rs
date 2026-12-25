@@ -16,6 +16,7 @@ pub(super) fn of(value: f64) -> F80 {
 /// - 後: 符号が違えば等しいときだけ 0 で他は最大、同じ符号ならビットの並びの差 @test(trig_matches_the_host_libm_within_an_ulp)
 ///
 /// 篩型で絞らない: ビットの並びの差はビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(f64, f64) -> u64)]
 pub(super) fn apart(a: f64, b: f64) -> u64 {
     if a.is_sign_negative() != b.is_sign_negative() {
         return if a == b { 0 } else { u64::MAX };

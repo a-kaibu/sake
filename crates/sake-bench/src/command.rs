@@ -49,7 +49,9 @@ struct Args {
     contracts: Option<PathBuf>,
 }
 
-/// 読んだ引数 (命令の数は既定で数える)。
+/// # 契約
+/// - 拒む: 知らない選択肢、値の無い選択肢、表の無い --update・--allow-increase・--summary、--update と --allow-increase の両方なら、その理由
+/// - 後: 読んだ引数 (命令の数は既定で数える)
 fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
     let mut parsed = Args { instructions: true, ..Args::default() };
     let mut args = args.into_iter();
@@ -76,7 +78,10 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
     Ok(parsed)
 }
 
-/// 引数 `args` (`bench` の後) のとおりに測って照らした終了コード (通れば 0、落ちれば FAILED、誤りは USAGE)。
+/// # 契約
+/// - 後: 引数 `args` (`bench` の後) のとおりに測って照らした終了コード (通れば 0、落ちれば FAILED、誤りは USAGE)
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
 pub fn main(args: impl Iterator<Item = String>) -> ExitCode {
     let args = match parse(args) {
         Ok(args) => args,
@@ -94,7 +99,11 @@ pub fn main(args: impl Iterator<Item = String>) -> ExitCode {
     }
 }
 
-/// 測って照らした (または書き直した) 終了コード。
+/// # 契約
+/// - 拒む: シナリオが無い、測れない、表を読み書きできなければ、その理由
+/// - 後: 測って照らした (または書き直した) 終了コード
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
 fn execute(args: &Args) -> Result<u8, String> {
     if let Some(name) = &args.run_one {
         // Cachegrind の下で一つだけ動かす (数えるのは計測器なしの実行だけ)。
@@ -197,6 +206,12 @@ fn execute(args: &Args) -> Result<u8, String> {
 }
 
 /// 照らし合わせの結果 `comparison` を Markdown でファイル `out` の末尾へ足す (CI の要約)。
+///
+/// # 契約
+/// - 拒む: 開けない・書けないファイルは、その理由
+/// - 後: 落ちる理由と報告を箇条書きにした節を足したファイル
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば節は書きかけ
 fn append_summary(out: &Path, comparison: &Comparison) -> Result<(), String> {
     use std::io::Write as _;
     let mut text = String::from("### 性能の数 (変更前との差)\n\n");
@@ -282,6 +297,10 @@ fn instructions_with(names: &[&str], run: impl Fn(&Path, &Path, &str) -> Result<
 }
 
 /// Cachegrind の出力ファイルの `summary:` の行の数。
+///
+/// # 契約
+/// - 拒む: 読めない、summary の行が無いか整数でなければ、その理由
+/// - 後: summary の行の最初の数 (Ir)
 fn summary(path: &Path) -> Result<u64, String> {
     let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let line = text.lines().find_map(|line| line.strip_prefix("summary:")).ok_or(format!("{}: summary の行が無い", path.display()))?;

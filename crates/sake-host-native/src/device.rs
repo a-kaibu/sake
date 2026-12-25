@@ -1,9 +1,9 @@
 //! 入力の相手。
 
 use sake::host::Pending;
-use sake::host::scenes::Scenes;
 
 use crate::NativeHost;
+use crate::scenes::Scenes;
 
 /// 入力の機器。
 #[derive(Debug)]

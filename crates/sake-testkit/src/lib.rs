@@ -8,13 +8,10 @@ pub mod linux;
 pub mod mac;
 pub mod ne;
 pub mod synth;
-pub mod vtable;
 pub mod x64;
 mod fonts;
-mod threads;
 
-pub use self::fonts::{machine_font, machine_fonts};
-pub use self::threads::some_threads;
+pub use self::fonts::{MACHINE_FONTS, machine_font, machine_fonts};
 
 /// 縦断シナリオのゲストが C:\data.txt として読む内容。
 pub const HEADLESS_DATA: &[u8] = include_bytes!("../../../guest/data.txt");
@@ -45,27 +42,11 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
     ("chartype", JapaneseGolden(include_bytes!("../../../guest/chartype.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
-    ("childnest", JapaneseGolden(include_bytes!("../../../guest/childnest.ja-golden"))),
     ("cursorinfo", JapaneseGolden(include_bytes!("../../../guest/cursorinfo.ja-golden"))),
     ("ddenuma", JapaneseGolden(include_bytes!("../../../guest/ddenuma.ja-golden"))),
-    ("dlgfocus", JapaneseGolden(include_bytes!("../../../guest/dlgfocus.ja-golden"))),
-    ("dlgheld", JapaneseGolden(include_bytes!("../../../guest/dlgheld.ja-golden"))),
-    ("dlgpitch", JapaneseGolden(include_bytes!("../../../guest/dlgpitch.ja-golden"))),
-    ("drawcalc", JapaneseGolden(include_bytes!("../../../guest/drawcalc.ja-golden"))),
-    ("drawpanel", JapaneseGolden(include_bytes!("../../../guest/drawpanel.ja-golden"))),
-    ("dsalloc", JapaneseGolden(include_bytes!("../../../guest/dsalloc.ja-golden"))),
-    ("dsgone", JapaneseGolden(include_bytes!("../../../guest/dsgone.ja-golden"))),
-    ("dsmovie", JapaneseGolden(include_bytes!("../../../guest/dsmovie.ja-golden"))),
-    ("dspins", JapaneseGolden(include_bytes!("../../../guest/dspins.ja-golden"))),
-    ("dstimes", JapaneseGolden(include_bytes!("../../../guest/dstimes.ja-golden"))),
     ("dwcollect", JapaneseGolden(include_bytes!("../../../guest/dwcollect.ja-golden"))),
     ("dwedge", JapaneseGolden(include_bytes!("../../../guest/dwedge.ja-golden"))),
     ("dwface", JapaneseGolden(include_bytes!("../../../guest/dwface.ja-golden"))),
-    ("dwfall", JapaneseGolden(include_bytes!("../../../guest/dwfall.ja-golden"))),
-    ("dwfalljoin", JapaneseGolden(include_bytes!("../../../guest/dwfalljoin.ja-golden"))),
-    ("dwfallmap", JapaneseGolden(include_bytes!("../../../guest/dwfallmap.ja-golden"))),
-    ("dwheight", JapaneseGolden(include_bytes!("../../../guest/dwheight.ja-golden"))),
-    ("dwfallrun", JapaneseGolden(include_bytes!("../../../guest/dwfallrun.ja-golden"))),
     ("dwfirstface", JapaneseGolden(include_bytes!("../../../guest/dwfirstface.ja-golden"))),
     ("dwfirstfile", JapaneseGolden(include_bytes!("../../../guest/dwfirstfile.ja-golden"))),
     ("dwfirstoutline", JapaneseGolden(include_bytes!("../../../guest/dwfirstoutline.ja-golden"))),
@@ -75,7 +56,6 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("dwfonts", JapaneseGolden(include_bytes!("../../../guest/dwfonts.ja-golden"))),
     ("dwfresh", JapaneseGolden(include_bytes!("../../../guest/dwfresh.ja-golden"))),
     ("dwhold", JapaneseGolden(include_bytes!("../../../guest/dwhold.ja-golden"))),
-    ("dwjustset", JapaneseGolden(include_bytes!("../../../guest/dwjustset.ja-golden"))),
     ("dwkey", JapaneseGolden(include_bytes!("../../../guest/dwkey.ja-golden"))),
     ("dwmatch", JapaneseGolden(include_bytes!("../../../guest/dwmatch.ja-golden"))),
     ("dwobj", JapaneseGolden(include_bytes!("../../../guest/dwobj.ja-golden"))),
@@ -88,9 +68,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("enumfonts", JapaneseGolden(include_bytes!("../../../guest/enumfonts.ja-golden"))),
     ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
     ("expandenv", JapaneseGolden(include_bytes!("../../../guest/expandenv.ja-golden"))),
-    ("extfirst", JapaneseGolden(include_bytes!("../../../guest/extfirst.ja-golden"))),
     ("facefall", JapaneseGolden(include_bytes!("../../../guest/facefall.ja-golden"))),
-    ("filetitle", JapaneseGolden(include_bytes!("../../../guest/filetitle.ja-golden"))),
     ("fontfam", JapaneseGolden(include_bytes!("../../../guest/fontfam.ja-golden"))),
     ("fontfilew", JapaneseGolden(include_bytes!("../../../guest/fontfilew.ja-golden"))),
     ("fontsa", JapaneseGolden(include_bytes!("../../../guest/fontsa.ja-golden"))),
@@ -99,18 +77,14 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("gdipfam", JapaneseGolden(include_bytes!("../../../guest/gdipfam.ja-golden"))),
     ("gdipfont", JapaneseGolden(include_bytes!("../../../guest/gdipfont.ja-golden"))),
     ("gdiplist", JapaneseGolden(include_bytes!("../../../guest/gdiplist.ja-golden"))),
-    ("gditext", JapaneseGolden(include_bytes!("../../../guest/gditext.ja-golden"))),
     ("glyphbold", JapaneseGolden(include_bytes!("../../../guest/glyphbold.ja-golden"))),
     ("glyphchar", JapaneseGolden(include_bytes!("../../../guest/glyphchar.ja-golden"))),
     ("glyphdense", JapaneseGolden(include_bytes!("../../../guest/glyphdense.ja-golden"))),
     ("glyphsizes", JapaneseGolden(include_bytes!("../../../guest/glyphsizes.ja-golden"))),
-    ("hidfocus", JapaneseGolden(include_bytes!("../../../guest/hidfocus.ja-golden"))),
     ("imestatus", JapaneseGolden(include_bytes!("../../../guest/imestatus.ja-golden"))),
     ("imewnd", JapaneseGolden(include_bytes!("../../../guest/imewnd.ja-golden"))),
     ("kanawidth", JapaneseGolden(include_bytes!("../../../guest/kanawidth.ja-golden"))),
-    ("linkdraw", JapaneseGolden(include_bytes!("../../../guest/linkdraw.ja-golden"))),
     ("loadstr", JapaneseGolden(include_bytes!("../../../guest/loadstr.ja-golden"))),
-    ("lonebyte", JapaneseGolden(include_bytes!("../../../guest/lonebyte.ja-golden"))),
     ("mbcs", JapaneseGolden(include_bytes!("../../../guest/mbcs.ja-golden"))),
     ("meiryow", JapaneseGolden(include_bytes!("../../../guest/meiryow.ja-golden"))),
     ("menu", JapaneseGolden(include_bytes!("../../../guest/menu.ja-golden"))),
@@ -127,16 +101,9 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("pathpfx", JapaneseGolden(include_bytes!("../../../guest/pathpfx.ja-golden"))),
     ("pathwarm", JapaneseGolden(include_bytes!("../../../guest/pathwarm.ja-golden"))),
     ("printfset", JapaneseGolden(include_bytes!("../../../guest/printfset.ja-golden"))),
-    ("qlieconf", JapaneseGolden(include_bytes!("../../../guest/qlieconf.ja-golden"))),
-    ("rich20ja", JapaneseGolden(include_bytes!("../../../guest/rich20ja.ja-golden"))),
-    ("rtfja", JapaneseGolden(include_bytes!("../../../guest/rtfja.ja-golden"))),
-    ("sfxrich", JapaneseGolden(include_bytes!("../../../guest/sfxrich.ja-golden"))),
     ("shelldlg", JapaneseGolden(include_bytes!("../../../guest/shelldlg.ja-golden"))),
     ("shlmisc", JapaneseGolden(include_bytes!("../../../guest/shlmisc.ja-golden"))),
     ("sortkeyja", JapaneseGolden(include_bytes!("../../../guest/sortkeyja.ja-golden"))),
-    ("stringsort", JapaneseGolden(include_bytes!("../../../guest/stringsort.ja-golden"))),
-    ("stringtail", JapaneseGolden(include_bytes!("../../../guest/stringtail.ja-golden"))),
-    ("stockfont", JapaneseGolden(include_bytes!("../../../guest/stockfont.ja-golden"))),
     ("strfirsta", JapaneseGolden(include_bytes!("../../../guest/strfirsta.ja-golden"))),
     ("strfirste", JapaneseGolden(include_bytes!("../../../guest/strfirste.ja-golden"))),
     ("strfirsti", JapaneseGolden(include_bytes!("../../../guest/strfirsti.ja-golden"))),
@@ -151,26 +118,11 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("strfirstx", JapaneseGolden(include_bytes!("../../../guest/strfirstx.ja-golden"))),
     ("strgrid", JapaneseGolden(include_bytes!("../../../guest/strgrid.ja-golden"))),
     ("strgridw", JapaneseGolden(include_bytes!("../../../guest/strgridw.ja-golden"))),
-    ("themebtn", JapaneseGolden(include_bytes!("../../../guest/themebtn.ja-golden"))),
     ("uilang", JapaneseGolden(include_bytes!("../../../guest/uilang.ja-golden"))),
     ("urlchars", JapaneseGolden(include_bytes!("../../../guest/urlchars.ja-golden"))),
     ("urlgrid", JapaneseGolden(include_bytes!("../../../guest/urlgrid.ja-golden"))),
     ("widefont", JapaneseGolden(include_bytes!("../../../guest/widefont.ja-golden"))),
     ("winnls", JapaneseGolden(include_bytes!("../../../guest/winnls.ja-golden"))),
-    ("wizcues", JapaneseGolden(include_bytes!("../../../guest/wizcues.ja-golden"))),
-    ("wizedit", JapaneseGolden(include_bytes!("../../../guest/wizedit.ja-golden"))),
-    ("wizfont", JapaneseGolden(include_bytes!("../../../guest/wizfont.ja-golden"))),
-    ("wizja", JapaneseGolden(include_bytes!("../../../guest/wizja.ja-golden"))),
-    ("wizlines", JapaneseGolden(include_bytes!("../../../guest/wizlines.ja-golden"))),
-    ("wizlist", JapaneseGolden(include_bytes!("../../../guest/wizlist.ja-golden"))),
-    ("wizlong", JapaneseGolden(include_bytes!("../../../guest/wizlong.ja-golden"))),
-    ("wizmemo", JapaneseGolden(include_bytes!("../../../guest/wizmemo.ja-golden"))),
-    ("wiznext", JapaneseGolden(include_bytes!("../../../guest/wiznext.ja-golden"))),
-    ("wizpaint", JapaneseGolden(include_bytes!("../../../guest/wizpaint.ja-golden"))),
-    ("wizrich", JapaneseGolden(include_bytes!("../../../guest/wizrich.ja-golden"))),
-    ("wizrun", JapaneseGolden(include_bytes!("../../../guest/wizrun.ja-golden"))),
-    ("wiztext", JapaneseGolden(include_bytes!("../../../guest/wiztext.ja-golden"))),
-    ("wraptext", JapaneseGolden(include_bytes!("../../../guest/wraptext.ja-golden"))),
 ];
 
 /// DLL の縦断シナリオの下の DLL (`guest/dllbase.c`、dllbase.dll)。
@@ -197,14 +149,10 @@ pub struct Guest {
     pub stderr: Option<&'static [u8]>,
     /// Windows 実機の終了コード。
     pub exit: u32,
-    /// golden と比べるとき sake を動かす ANSI コードページ (guests.toml に無ければ、golden を出した CI の Windows の 1252)。
+    /// sake (実ホスト) を動かす ANSI コードページ (golden を測った Windows のもの)。
     pub codepage: u16,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
-    /// コマンド行の引数 (実行ファイルの名前の後)。
-    pub arguments: &'static [&'static str],
-    /// 標準入力のパイプの中身 (`None` は NUL)。
-    pub stdin: Option<&'static str>,
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));

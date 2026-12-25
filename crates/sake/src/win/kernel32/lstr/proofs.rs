@@ -19,7 +19,6 @@ fn lstrcpy_unit_ends() {
     assert_eq!(next_unit(Encoding::Wide, Va::new(at)).get(), at.wrapping_add(2));
 }
 
-/// 範囲: backward_write の任意の書き先の終わり、長さ 0..3 の列、任意の順番。番地とバイトと範囲の外。
 #[kani::proof]
 #[kani::unwind(5)]
 fn lstrcat_backward_writes() {

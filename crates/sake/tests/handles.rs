@@ -7,7 +7,7 @@ mod handles {
     use std::collections::BTreeMap;
 
     use proptest::prelude::*;
-    use sake::win::handles::{Handle, Handles, Object, ThreadRef};
+    use sake::win::handles::{Handle, Handles, Object};
 
     #[derive(Clone, Debug)]
     enum Op {
@@ -39,14 +39,14 @@ mod handles {
             for op in ops {
                 match op {
                     Op::Insert(id) => {
-                        let handle = table.insert(Object::Thread(ThreadRef { id, access: id }));
+                        let handle = table.insert(Object::Thread(id));
                         let Some(Handle(value)) = handle else { return Err(TestCaseError::fail("数値を表せた")) };
                         prop_assert_eq!(value % 4, 0);
                         prop_assert!(value != 0 && !model.contains_key(&value));
                         if let Some(reused) = closed.pop() {
                             prop_assert_eq!(value, reused);
                         }
-                        model.insert(value, Object::Thread(ThreadRef { id, access: id }));
+                        model.insert(value, Object::Thread(id));
                     }
                     Op::Remove(slot) => {
                         let value = slot.saturating_mul(4);

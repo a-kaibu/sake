@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲"
 
-# 依存は architecture.toml の表 (篩型の注釈の flux-rs) だけ。
+# 依存は architecture.toml の表 (篩型の注釈の flux-rs) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 

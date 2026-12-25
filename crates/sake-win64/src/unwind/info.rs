@@ -58,6 +58,14 @@ pub(super) struct Info {
 
 impl Info {
     /// `base` に置いたイメージの RVA `rva` の情報。
+    ///
+    /// # 契約
+    /// - 拒む: 読めなければ `Memory`、知らない版か操作、途中で終わる操作なら `Malformed`
+    /// - 後: 操作の並び、枠のレジスタ、続きの項目かハンドラ
+    /// - 変える: guest
+    /// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (読めなければ Err で返す)
     #[flux_rs::spec(fn<E, G>(u64, u32, &mut G) -> Result<Info, Failure<E>>)]
     pub(super) fn read<E, G: Guest<E>>(base: u64, rva: u32, guest: &mut G) -> Result<Info, Failure<E>> {
         let at = base.wrapping_add(u64::from(rva));
@@ -87,6 +95,12 @@ impl Info {
     }
 
     /// 取り終えたスタックの下の番地。`done` は始めの途中で止まった位置 (`None` なら始めを終えている)。
+    ///
+    /// # 契約
+    /// - 後: 枠のレジスタを決め終えていればそこから求めた番地、そうでなければ RSP
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (2^64 で回る)
+    #[flux_rs::spec(fn(&Self, &Cpu, Option<u64>) -> u64)]
     pub(super) fn frame_at(&self, cpu: &Cpu, done: Option<u64>) -> u64 {
         let set = match done {
             None => true,
@@ -100,6 +114,14 @@ impl Info {
 }
 
 /// 番地 `at` の `RUNTIME_FUNCTION`。
+///
+/// # 契約
+/// - 拒む: 読めなければ `Memory`
+/// - 後: 始まり・終わり・巻き戻しの情報の RVA
+/// - 変える: guest
+/// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読めなければ Err で返す)
 #[flux_rs::spec(fn<E, G>(u64, &mut G) -> Result<Function, Failure<E>>)]
 pub(super) fn function<E, G: Guest<E>>(at: u64, guest: &mut G) -> Result<Function, Failure<E>> {
     let mut bytes = [0; 12];
@@ -108,6 +130,13 @@ pub(super) fn function<E, G: Guest<E>>(at: u64, guest: &mut G) -> Result<Functio
 }
 
 /// 2 バイトの欄の並び `bytes` の操作。`epilogues` なら版 2 で、番号 6 は片付けの位置。
+///
+/// # 契約
+/// - 拒む: 知らない操作か、途中で終わる操作があれば `None`
+/// - 後: 並んだ順の操作
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (足りなければ None)
+#[flux_rs::spec(fn(&[u8], bool) -> Option<Vec<Step>>)]
 fn operations(bytes: &[u8], epilogues: bool) -> Option<Vec<Step>> {
     let mut slots = bytes.as_chunks::<2>().0.iter().map(|[low, high]| (*low, *high));
     let mut steps = Vec::new();

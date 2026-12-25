@@ -104,7 +104,8 @@ void __setusermatherr(void *handler) {
 /* Windows の msvcrt のコマンド行の分け方。実行ファイルの名前は、引用の外の空白かタブまでで、" は
  * 引用を切り替えるだけで写さない (\ を特別に扱わない。"C:\x"y は C:\xy)。引数は空白とタブで区切り、2n 個の \ と " は n 個の
  * \ と引用の切り替え、2n+1 個の \ と " は n 個の \ と文字の "。引用の中の "" は文字の " を一つ置いて
- * 引用を終える。argv と文字を一つの塊に置き、引数の数を返す。マルチバイトの先頭バイトを区別しない。 */
+ * 引用を終える。argv と文字を一つの塊に置き、引数の数を返す。マルチバイトの先頭バイトを区別しない
+ * (先頭バイトの表は docs/plan.md の「msvcrt のマルチバイト」で入る)。 */
 static void split(const char *text, char **argv, char *args, int *count, size_t *chars) {
     const char *p = text;
     int inquote;
@@ -339,10 +340,6 @@ static char *find_environ(const char *name) {
 /* 環境の錠 (ENV_LOCK) を取って探す。 */
 char *getenv(const char *name) {
     char *value;
-    if (name == NULL) {
-        invalid_parameter();
-        return NULL;
-    }
     lock_number(ENV_LOCK);
     value = find_environ(name);
     unlock_number(ENV_LOCK);

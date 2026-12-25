@@ -7,9 +7,6 @@ use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{CodePage, FontList, Options, Program};
 use sake_testkit::JapaneseGolden;
 
-#[path = "reloading.rs"]
-mod reloading;
-
 /// 比べる実機の出力と、そのときの既定の ANSI コードページ。CI の Windows 実機の出力 (`&[u8]`) は 1252、
 /// 日本語版 Windows 実機の出力 ([`JapaneseGolden`]) は 932 で比べる。
 pub trait Measured {
@@ -20,12 +17,6 @@ pub trait Measured {
 impl Measured for &[u8] {
     fn measured(&self) -> (&[u8], CodePage) {
         (self, CodePage::Western)
-    }
-}
-
-impl Measured for (&[u8], CodePage) {
-    fn measured(&self) -> (&[u8], CodePage) {
-        *self
     }
 }
 
@@ -58,7 +49,7 @@ pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl 
     for (path, contents) in files {
         host.add_file(path, contents);
     }
-    let (outcome, host) = reloading::run(host, program.into().listing(FontList::Measured), Options { code_page, ..Options::default() })?;
+    let outcome = host.run(program.into().listing(FontList::Measured), Options { code_page, ..Options::default() });
     // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反だけが触れた所を持つ)。
     let ended = if let End::Exited { code, exception } = outcome.end {
         code == exit && exception.is_none_or(|exception| exception.code == exit && (matches!(exception.detail, Detail::Access(_)) == (exit == 0xC000_0005)))

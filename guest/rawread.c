@@ -1,5 +1,5 @@
 /* Owned direct legacy msvcrt _read observation fixture; not a golden.
- * The four cases are binary, text, write-only and closed fd.
+ * Inputs b, t, w, c isolate binary, text, write-only and closed-fd cases.
  * The test uses only a normal file in its fresh working directory and
  * valid fixed-size buffers, including error cases. No system assets. */
 #include "out.h"
@@ -81,7 +81,15 @@ static void probe_error(int fd) {
     line("err.untouched", untouched(p, 0, 12));
 }
 
-static void probe(char c) {
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    const char *cmd = GetCommandLineA();
+    size_t n = length(cmd);
+    while (n != 0 && (cmd[n - 1] == ' ' || cmd[n - 1] == '\t' || cmd[n - 1] == '"')) --n;
+    const char c = n == 0 ? '\0' : cmd[n - 1];
+    if (c != 'b' && c != 't' && c != 'w' && c != 'c') {
+        ExitProcess(70);
+    }
     line("rawread.case", (DWORD)c);
     if (!seed()) {
         ExitProcess(71);
@@ -112,13 +120,5 @@ static void probe(char c) {
         ExitProcess(75);
     }
     put("rawread: complete\r\n");
-}
-
-void entry(void) {
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    probe('b');
-    probe('t');
-    probe('w');
-    probe('c');
     ExitProcess(42);
 }

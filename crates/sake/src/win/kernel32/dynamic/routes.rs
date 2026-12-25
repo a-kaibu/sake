@@ -79,6 +79,7 @@ pub(super) const ROUTES: [Route; 25] = [
 /// - 後: 0 か LOAD_LIBRARY_SEARCH_SYSTEM32 なら真、他は偽 @kani(load_ex_routes)
 ///
 /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32) -> bool)]
 pub(super) const fn measured_flags(flags: u32) -> bool {
     matches!(flags, 0 | LOAD_LIBRARY_SEARCH_SYSTEM32)
 }

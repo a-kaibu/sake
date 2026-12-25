@@ -20,12 +20,19 @@ struct Changed {
 }
 
 impl Emit {
-    /// 幅 `width` のビット数を積む命令を足す。
+    /// # 契約
+    /// - 後: 幅 `width` のビット数を積む命令を足す
+    /// - 変える: self.code
     fn width(&mut self, width: Width) {
         self.konst(width.bits());
     }
 
     /// 結果が (result, mask, value) の import を呼んだ後、スタックから取る。
+    ///
+    /// # 契約
+    /// - 前: `import` は結果が (result, mask, value) の演算 @caller
+    /// - 後: `import` を呼び、三つの結果を局所変数に取る命令を足して、その局所変数を返す
+    /// - 変える: self.code, self.max_temp, self.next_temp
     fn changed(&mut self, import: Import) -> Changed {
         self.call(import);
         let value = self.keep();
@@ -34,7 +41,11 @@ impl Emit {
         Changed { result, mask, value }
     }
 
-    /// 命令の前の状態から `place` の幅 `width` の値を読む命令を足し、値の局所変数を返す。メモリの読み出しが失敗したら Fault と `eip` で抜ける。
+    /// # 契約
+    /// - 後: 命令の前の状態から `place` の幅 `width` の値を読む命令を足し、値の局所変数を返す。メモリの読み出しが失敗したら Fault と `eip` で抜ける
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Width, Place, u32) -> Local)]
     fn read(&mut self, width: Width, place: Place, eip: u32) -> Local {
         match place {
@@ -49,7 +60,11 @@ impl Emit {
         }
     }
 
-    /// 相手 `value` の値 (即値は定数) の局所変数を返す。
+    /// # 契約
+    /// - 後: 相手 `value` の値 (即値は定数) の局所変数を返す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Width, Value, u32) -> Local)]
     fn value(&mut self, width: Width, value: Value, eip: u32) -> Local {
         match value {
@@ -62,6 +77,12 @@ impl Emit {
     }
 
     /// 場所へ書く。メモリなら、ここがその命令のただ一度の書き込みである。
+    ///
+    /// # 契約
+    /// - 後: `value` を `place` へ書く命令を足す (レジスタは影へ、メモリはその命令のただ一度の書き込み)
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Width, Place, Local, u32) -> ())]
     fn write(&mut self, width: Width, place: Place, value: Local, eip: u32) {
         match place {
@@ -73,7 +94,9 @@ impl Emit {
         }
     }
 
-    /// 条件 `cond` が命令の前の EFLAGS で成り立つか (0 か 1) を cond の import で計算し、その局所変数を返す。
+    /// # 契約
+    /// - 後: 条件 `cond` が命令の前の EFLAGS で成り立つか (0 か 1) を cond の import で計算し、その局所変数を返す
+    /// - 変える: self.code, self.max_temp, self.next_temp
     fn cond(&mut self, cond: sake_cpu::alu::Cond) -> Local {
         self.op(Instruction::I32Const(cond_code(cond)));
         self.old_flags();
@@ -81,7 +104,9 @@ impl Emit {
         self.keep()
     }
 
-    /// シフトの回数 `count` (CL なら下位 8 ビット) の局所変数を返す。
+    /// # 契約
+    /// - 後: シフトの回数 `count` (CL なら下位 8 ビット) の局所変数を返す
+    /// - 変える: self.code, self.max_temp, self.next_temp
     fn count(&mut self, count: Count) -> Local {
         match count {
             Count::Imm(imm) => self.konst(u32::from(imm)),
@@ -95,12 +120,24 @@ impl Emit {
     }
 
     /// ESP を 4 減らした所へ `value` を積む (ESP は影へ)。
+    ///
+    /// # 契約
+    /// - 後: ESP を 4 減らした所へ `value` を書き、ESP の影を進める命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Local, u32) -> ())]
     fn push(&mut self, value: Local, eip: u32) {
         self.push_width(Width::W32, value, eip);
     }
 
     /// ESP を `width` のバイトの数だけ減らした所へ `value` の下の `width` を積む (ESP は影へ)。
+    ///
+    /// # 契約
+    /// - 後: ESP を減らした所へ `value` を書き、ESP の影を進める命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Width, Local, u32) -> ())]
     fn push_width(&mut self, width: Width, value: Local, eip: u32) {
         self.next_reg(Reg::Esp);
@@ -112,12 +149,24 @@ impl Emit {
     }
 
     /// 積んだ値を下ろし、ESP を進める (影へ)。
+    ///
+    /// # 契約
+    /// - 後: ESP から読んだ値の局所変数を返し、ESP の影を 4 進める命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Local)]
     fn pop(&mut self, eip: u32) -> Local {
         self.pop_width(Width::W32, eip)
     }
 
     /// 積んだ `width` の値を下ろし (上は 0)、ESP を進める (影へ)。
+    ///
+    /// # 契約
+    /// - 後: ESP から読んだ値の局所変数を返し、ESP の影を `width` のバイトの数だけ進める命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Width, u32) -> Local)]
     fn pop_width(&mut self, width: Width, eip: u32) -> Local {
         self.next_reg(Reg::Esp);
@@ -133,6 +182,10 @@ impl Emit {
 
     /// ECX (16 ビットの番地なら CX) を一つ減らし (影へ)、減らした数が 0 でないかをスタックに積む (LOOP と
     /// REP の回数)。CX の 0 から 1 を引いた値は 2^16 で回すと 0xFFFF で、回す前も 0 でないので、比べる前に回さない。
+    ///
+    /// # 契約
+    /// - 後: ECX (CX) を一つ減らして影へ書き、減らした数が 0 でないかを積む命令を足す
+    /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn count_down(&mut self, addr: AddrSize) {
         let counter = addr.reg(Reg::Ecx);
         self.old_part(counter);
@@ -146,6 +199,12 @@ impl Emit {
     }
 
     /// 0 でなければ `then` の EIP、0 なら `next` の EIP で抜ける (スタックの上の値で選ぶ)。
+    ///
+    /// # 契約
+    /// - 後: 影を写してから、`taken` が 0 でなければ `then` の EIP、0 なら `next` の EIP で Next で抜ける命令を足す
+    /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Local, Local, u32) -> ())]
     fn branch(&mut self, taken: Local, then: Local, next: u32) {
         self.commit();

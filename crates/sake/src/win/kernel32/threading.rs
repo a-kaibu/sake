@@ -4,11 +4,9 @@
 //! スレッドを終える。プロセスの最後のスレッドなら、ExitProcess と同じくプロセスを終える
 //! (guest/threadexit.golden)。
 
-use crate::win::leaf::Requests;
 use crate::win::api::{Api, api};
 use crate::win::Reply;
 use crate::end::End;
-use crate::win::args::{ExitNumber, Hinstance};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::{Kernel32, dynamic};
 use crate::win::kernel32::needs;
@@ -28,9 +26,9 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (ExitNumber,)) -> Result<Reply, End>)]
-fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (code,): (ExitNumber,)) -> Result<Reply, End> {
-    needs::end_thread(ctx, requests, code.0)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Reply, End> {
+    needs::end_thread(ctx, ctx.thread(), code)
 }
 
 /// モジュールを放してから、呼んだスレッドを `code` で終える (UCRT の `_endthreadex`)。
@@ -43,10 +41,10 @@ fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (cod
 /// - 順序: モジュールを放してからスレッドを終える
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hinstance, ExitNumber)) -> Result<Reply, End>)]
-fn free_library_and_exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (module, code): (Hinstance, ExitNumber)) -> Result<Reply, End> {
-    if let Some(reply) = dynamic::release(ctx, &mut requests, "FreeLibraryAndExitThread", module.0)? {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn free_library_and_exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (module, code): (u32, u32)) -> Result<Reply, End> {
+    if let Some(reply) = dynamic::release(ctx, "FreeLibraryAndExitThread", module)? {
         return Ok(reply);
     }
-    exit_thread(ctx, requests, (code,))
+    exit_thread(ctx, (code,))
 }

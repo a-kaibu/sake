@@ -35,17 +35,28 @@ pub(super) struct Flags {
 
 impl Flags {
     /// 入口の条件フラグ `entry`。
+    ///
+    /// # 契約
+    /// - 後: 値が `entry` の条件フラグ
     pub(super) const fn new(entry: Value) -> Flags {
         Flags { entry, value: entry, bits: None, lazy: None }
     }
 
     /// システムレジスタ NZCV へ `value` を書いた後のフラグ。
+    ///
+    /// # 契約
+    /// - 後: `value` のビット 31 から 28 のフラグ
+    /// - 変える: self, b
     pub(super) fn write(&mut self, b: &mut Builder<Arm64>, value: Value) {
         let value = b.bin_n(Bin::And, value, super::NZCV);
         *self = Flags { entry: self.entry, value, bits: None, lazy: None };
     }
 
     /// 四つの値 `bits` のフラグにする。
+    ///
+    /// # 契約
+    /// - 後: 四つの値のフラグと、同じ値を表す遅延した形 `lazy`
+    /// - 変える: self, b
     fn put(&mut self, b: &mut Builder<Arm64>, bits: Bits, lazy: Option<(LazyKind, Size, Value, Value)>) {
         let mut value = b.c(0);
         for (one, at) in [(bits.n, 31), (bits.z, 30), (bits.c, 29), (bits.v, 28)] {
@@ -59,22 +70,39 @@ impl Flags {
     }
 
     /// 四つの 0 か 1 の値。
+    ///
+    /// # 契約
+    /// - 後: 今のフラグの N・Z・C・V (0 か 1)
+    /// - 変える: b
     pub(super) fn bits(&self, b: &mut Builder<Arm64>) -> Bits {
         self.bits.unwrap_or_else(|| Bits { n: b.bit(self.value, 31), z: b.bit(self.value, 30), c: b.bit(self.value, 29), v: b.bit(self.value, 28) })
     }
 
     /// 今の C (0 か 1)。
+    ///
+    /// # 契約
+    /// - 後: 今の C
+    /// - 変える: b
     pub(super) fn carry(&self, b: &mut Builder<Arm64>) -> Value {
         self.bits(b).c
     }
 
     /// `a + b` (`a`・`y` は幅の中の値) のフラグにし、和を返す。
+    ///
+    /// # 契約
+    /// - 後: `alu::add_with_carry(size, x, y, false)` の和とフラグ
+    /// - 変える: self, b
     pub(super) fn add(&mut self, b: &mut Builder<Arm64>, size: Size, x: Value, y: Value) -> Value {
         let zero = b.c(0);
         self.add_carry(b, size, x, y, zero, Some((LazyKind::Add, size, x, y)))
     }
 
     /// `x + y + carry` のフラグにし、和を返す。
+    ///
+    /// # 契約
+    /// - 前: `x`・`y` は幅の中の値、`carry` は 0 か 1、`lazy` は同じフラグを表す形 @caller
+    /// - 後: `alu::add_with_carry` の和とフラグ
+    /// - 変える: self, b
     pub(super) fn add_carry(&mut self, b: &mut Builder<Arm64>, size: Size, x: Value, y: Value, carry: Value, lazy: Option<(LazyKind, Size, Value, Value)>) -> Value {
         let sum = b.bin(Bin::Add, x, y);
         let sum = b.bin(Bin::Add, sum, carry);
@@ -88,6 +116,10 @@ impl Flags {
     }
 
     /// `x - y` (`x`・`y` は幅の中の値) のフラグにし、差を返す。
+    ///
+    /// # 契約
+    /// - 後: `alu::add_with_carry(size, x, !y, true)` の和とフラグ
+    /// - 変える: self, b
     pub(super) fn sub(&mut self, b: &mut Builder<Arm64>, size: Size, x: Value, y: Value) -> Value {
         let r = b.bin(Bin::Sub, x, y);
         let r = b.bin_c(Bin::And, r, size.cover());
@@ -100,24 +132,41 @@ impl Flags {
     }
 
     /// 結果 `r` と C と、最上位のビットが V の値 `both` から、フラグを置く。
+    ///
+    /// # 契約
+    /// - 後: N と Z は `r` から、C は `c`、V は `both` の最上位のビット
+    /// - 変える: self, b
     fn finish(&mut self, b: &mut Builder<Arm64>, size: Size, r: Value, c: Value, both: Value, lazy: Option<(LazyKind, Size, Value, Value)>) {
         let bits = Bits { n: b.msb(size, r), z: b.bin_n(Bin::Eq, r, 0), c, v: b.msb(size, both) };
         self.put(b, bits, lazy);
     }
 
     /// ビットごとの演算の結果 `r` (幅の中の値) のフラグにする。
+    ///
+    /// # 契約
+    /// - 後: `alu::logic_flags(size, r)`
+    /// - 変える: self, b
     pub(super) fn logic(&mut self, b: &mut Builder<Arm64>, size: Size, r: Value) {
         let zero = b.c(0);
         self.finish(b, size, r, zero, zero, Some((LazyKind::Logic, size, r, zero)));
     }
 
     /// 順序のある浮動小数点の値を比べた答えを置く (FCMP)。
+    ///
+    /// # 契約
+    /// - 前: `less` と `equal` は 0 か 1 @caller
+    /// - 後: 小さければ N、等しければ Z と C、他は C だけが立つ
+    /// - 変える: self, b
     pub(super) fn order(&mut self, b: &mut Builder<Arm64>, less: Value, equal: Value) {
         let (c, v) = (b.bin_c(Bin::Xor, less, 1), b.c(0));
         self.put(b, Bits { n: less, z: equal, c, v }, None);
     }
 
     /// 条件 `holds` が 0 なら、フラグを `otherwise` に置き換える (CCMP)。
+    ///
+    /// # 契約
+    /// - 後: `holds` が 0 でなければ今のフラグ、0 なら `otherwise`
+    /// - 変える: self, b
     pub(super) fn unless(&mut self, b: &mut Builder<Arm64>, holds: Value, otherwise: Nzcv) {
         let now = self.bits(b);
         let mut choose = |now: Value, other: bool| {
@@ -159,6 +208,11 @@ impl Flags {
     }
 
     /// 引き算の後の条件を、二つの引数の比較で表した値。
+    ///
+    /// # 契約
+    /// - 拒む: フラグが引き算のものでないか、大小で表せない条件なら `None` (何も足さない)
+    /// - 後: 条件が成り立つか (0 か 1)
+    /// - 変える: b
     fn compared(&self, b: &mut Builder<Arm64>, cond: Cond) -> Option<Value> {
         let lazy = self.lazy.filter(|lazy| lazy.op.kind == LazyKind::Sub)?;
         let (x, y) = (lazy.a, lazy.b);
@@ -183,6 +237,11 @@ impl Flags {
     }
 
     /// 四つの値から作った、否定でない条件の値。
+    ///
+    /// # 契約
+    /// - 前: `cond` は否定でない側の条件 @caller
+    /// - 後: 条件が成り立つか (0 か 1)
+    /// - 変える: b
     fn of_bits(&self, b: &mut Builder<Arm64>, cond: Cond) -> Value {
         let Bits { n, z, c, v } = self.bits(b);
         match cond {

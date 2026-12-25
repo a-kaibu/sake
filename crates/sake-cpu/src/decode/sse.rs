@@ -38,6 +38,9 @@ impl Mandatory {
     }
 
     /// 浮動小数点の欄の並び (無しは PS、0x66 は PD、F3 は SS、F2 は SD)。
+    ///
+    /// # 契約
+    /// - 後: 接頭辞の欄の並び
     const fn lanes(self) -> Lanes {
         match self {
             Mandatory::None => Lanes::Ps,
@@ -49,7 +52,8 @@ impl Mandatory {
 }
 
 impl Rm {
-    /// レジスタなら XMM の番号、メモリならそのメモリ。
+    /// # 契約
+    /// - 後: レジスタなら XMM の番号、メモリならそのメモリ
     pub(super) const fn xmm(self) -> Xmm {
         match self {
             Rm::Reg(reg) => Xmm::Reg(reg),
@@ -57,7 +61,9 @@ impl Rm {
         }
     }
 
-    /// メモリ。
+    /// # 契約
+    /// - 拒む: レジスタの形なら `Invalid` (#UD)
+    /// - 後: メモリ
     pub(super) const fn mem(self) -> Result<MemRef, DecodeError> {
         match self {
             Rm::Mem(mem) => Ok(mem),
@@ -65,7 +71,9 @@ impl Rm {
         }
     }
 
-    /// レジスタの番号。
+    /// # 契約
+    /// - 拒む: メモリの形なら `Invalid` (#UD)
+    /// - 後: レジスタの番号
     pub(super) const fn reg(self) -> Result<RegBits, DecodeError> {
         match self {
             Rm::Reg(reg) => Ok(reg),
@@ -143,6 +151,7 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
 ///
 /// 篩型で絞らない: 番号は全ての値を受け付け、戻り値は命令の意味
 #[must_use]
+#[flux_rs::spec(fn(u8, u8) -> Option<(Shift, Lane)>)]
 pub const fn shift_group(opcode: u8, field: u8) -> Option<(Shift, Lane)> {
     Some(match (opcode, field) {
         (0x71, 2) => (Shift::Right, Lane::W),
@@ -205,6 +214,13 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 }
 
 /// 浮動小数点と、その動かし・変換の命令。
+///
+/// # 契約
+/// - 前: `opcode` は [`sse`] が浮動小数点の命令に振り分けた番号 @caller
+/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
+/// - 後: 番号と接頭辞の命令
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {
@@ -265,6 +281,7 @@ impl Lanewise {
     /// - 後: 0x60 から 0x6D、0x74 から 0x76、0xD1 から 0xD5、0xD8 から 0xEF (0xE6・0xE7 を除く)、0xF1 から 0xF6、0xF8 から 0xFE なら `Some`、他は `None` @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
     ///
     /// 篩型で絞らない: 番号は全てのバイトを受け付け (欄ごとの演算でなければ `None`)、戻り値は命令の意味
+    #[flux_rs::spec(fn(u8) -> Option<Lanewise>)]
     pub(super) const fn of(opcode: u8) -> Option<Lanewise> {
         use Lanewise::{Bits as B, Int as I, Mix as M, Shift as S};
         Some(match opcode {
@@ -331,6 +348,13 @@ impl Lanewise {
 }
 
 /// 整数の SSE2 の命令 (0x66 の形と、F3・F2 の MOVDQU・MOVQ・PSHUFHW・PSHUFLW・CVTDQ2PD・CVTPD2DQ)。
+///
+/// # 契約
+/// - 前: `opcode` は [`sse`] が整数の命令に振り分けた番号と接頭辞 @caller
+/// - 拒む: 続きを読めなければ `u8` と同じ誤り、扱わない形は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
+/// - 後: 番号と接頭辞の命令
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {

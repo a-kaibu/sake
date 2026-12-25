@@ -8,6 +8,12 @@ use crate::inst::{AddSub, Branch, CompareWith, Data, Extend, FieldFill, JumpKind
 use crate::state::{Cpu, Gpr, Index, Nzcv, Size, untagged};
 
 /// 二つ目のオペランドの値。
+///
+/// # 契約
+/// - 後: 幅 `size` で読んだ値 (幅の外のビットは決めない)
+///
+/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
+#[flux_rs::spec(fn(&Cpu, Size, Operand) -> u64)]
 fn operand(cpu: &Cpu, size: Size, operand: Operand) -> u64 {
     match operand {
         Operand::Imm(value) => value,
@@ -17,6 +23,12 @@ fn operand(cpu: &Cpu, size: Size, operand: Operand) -> u64 {
 }
 
 /// 足し算か引き算の値とフラグ (引き算は、反転した値と 1 を足す)。
+///
+/// # 契約
+/// - 後: 幅 `size` の `a + b` か `a - b` と、そのフラグ
+///
+/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
+#[flux_rs::spec(fn(AddSub, Size, u64, u64) -> (u64, Nzcv))]
 const fn add_or_sub(op: AddSub, size: Size, a: u64, b: u64) -> (u64, Nzcv) {
     match op {
         AddSub::Add => add_with_carry(size, a, b, false),
@@ -25,6 +37,10 @@ const fn add_or_sub(op: AddSub, size: Size, a: u64, b: u64) -> (u64, Nzcv) {
 }
 
 /// 値を計算する命令を実行する (PC は変えない)。
+///
+/// # 契約
+/// - 後: 書き込み先とフラグが命令の結果
+/// - 変える: cpu
 #[flux_rs::spec(fn(&mut Cpu, Data))]
 pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
     match inst {
@@ -124,6 +140,12 @@ pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
 }
 
 /// 結果とフラグを書く。
+///
+/// # 契約
+/// - 後: `rd` が結果の値で、`flags` が書くならフラグが結果のもの
+/// - 変える: cpu
+///
+/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, Size, SetFlags, Gpr, (u64, Nzcv)))]
 fn finish(cpu: &mut Cpu, size: Size, flags: SetFlags, rd: Gpr, result: (u64, Nzcv)) {
     cpu.set(rd, size, result.0);
@@ -134,6 +156,12 @@ fn finish(cpu: &mut Cpu, size: Size, flags: SetFlags, rd: Gpr, result: (u64, Nzc
 }
 
 /// 積を足すか引く。
+///
+/// # 契約
+/// - 後: `base + product` か `base - product` (2^64 で回る)
+///
+/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
+#[flux_rs::spec(fn(AddSub, u64, u64) -> u64)]
 const fn accumulate(op: AddSub, base: u64, product: u64) -> u64 {
     match op {
         AddSub::Add => base.wrapping_add(product),
@@ -142,6 +170,10 @@ const fn accumulate(op: AddSub, base: u64, product: u64) -> u64 {
 }
 
 /// 分岐を実行する。
+///
+/// # 契約
+/// - 後: PC が次に実行する番地で、戻り先を書く命令なら X30 が次の命令の番地
+/// - 変える: cpu
 #[flux_rs::spec(fn(&mut Cpu, Branch))]
 pub(super) fn branch(cpu: &mut Cpu, inst: Branch) {
     let next = cpu.pc.wrapping_add(4);

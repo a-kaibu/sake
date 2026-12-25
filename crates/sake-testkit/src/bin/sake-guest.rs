@@ -1,5 +1,5 @@
-//! ゲストの実行ファイル (guest/guests.toml の全て) と、ゲストが読むデータと標準入力の中身 (<名前>.stdin) を `<ディレクトリ>` へ書き出す。
-//! 性能のゲート (`sake-ci bench`) が動かすゲストに使う。週次の fuzz は、
+//! ゲストの実行ファイル (guest/guests.toml の全て) と、ゲストが読むデータを `<ディレクトリ>` へ書き出す。
+//! 性能のゲート (scripts/ci/bench.sh) が動かすゲストに使う。週次の fuzz は、
 //! 関数を呼ぶ作った実行ファイル (`synth.exe`) と合わせて PE の対象の種にする。
 
 use std::path::PathBuf;
@@ -36,10 +36,6 @@ fn main() -> ExitCode {
     let written = std::fs::create_dir_all(&dir)
         .and_then(|()| FILES.iter().try_for_each(|(name, bytes)| std::fs::write(dir.join(name), bytes)))
         .and_then(|()| sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!("{}.exe", guest.name)), guest.exe)))
-        .and_then(|()| {
-            let mut given = sake_testkit::GUESTS.iter().filter_map(|guest| guest.stdin.map(|text| (guest.name, text)));
-            given.try_for_each(|(name, text)| std::fs::write(dir.join(format!("{name}.stdin")), text))
-        })
         .and_then(|()| std::fs::write(dir.join("synth.exe"), &synth));
     match written {
         Ok(()) => ExitCode::SUCCESS,

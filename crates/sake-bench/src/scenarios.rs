@@ -7,13 +7,11 @@
 
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{CodePage, Executor, Metered, Options, Outcome, Program, Reference};
-use sake_windows::run_program;
+use sake::run::{CodePage, Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake_meter::event::Gauge;
 use sake_meter::experience::{Experience, Spread};
 use sake_meter::profile::Profile;
 use sake_meter::recorder::{Allocs, Clock, Recorder};
-use sake_num::Clamped;
 use sake_prof::alloc::Counting;
 use sake_prof::cli::Engine;
 use sake_wasm::TargetProfile;
@@ -236,7 +234,7 @@ pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
         Some(profile) => {
             let mut jit: Jit = sake_jit::Jit(Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT));
             let (outcome, crossings) = execute(scenario, &mut jit);
-            (outcome, Some(jit.stats()), u64::clamped(jit.bytes()), crossings)
+            (outcome, Some(jit.stats()), u64::try_from(jit.bytes()).unwrap_or(u64::MAX), crossings)
         }
     };
     let used = Counting.totals().since(before);
@@ -266,6 +264,10 @@ pub fn recorded_run(scenario: Scenario) -> Result<Profile, String> {
 }
 
 /// 表の一行を足す。
+///
+/// # 契約
+/// - 後: (scenario, name) の値を value にする
+/// - 変える: table
 fn put(table: &mut Table, scenario: &str, name: &str, value: u64) {
     table.insert((scenario.to_owned(), name.to_owned()), value);
 }

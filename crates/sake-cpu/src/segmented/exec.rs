@@ -1,4 +1,11 @@
 //! セグメントのあるコードの参照実行器: 命令を一つずつ、[`World`] を通して実行する。
+//!
+//! # 契約
+//!
+//! - 一つの命令 (文字列命令では一回の繰り返し) は、完了するか、CPU の状態を何も変えないかのどちらかである。
+//! - 命令の触れる範囲がセグメントの外なら例外で、線形番地のメモリ ([`crate::exec::Bus`]) が失敗すればその失敗で
+//!   止まり、CPU の状態は命令の前のままである。二度以上積む命令 (PUSHA・ENTER・遠い CALL・割り込み) は、失敗の前に
+//!   積んだ分がスタックの先頭より先に残る (80386 の記録と同じ)。
 
 use crate::decode::DecodeError;
 use crate::decode::segmented::decode;
@@ -64,6 +71,14 @@ struct Window<'a, W> {
 
 impl<W: World> Window<'_, W> {
     /// 位置 `offset` から `len` バイトの線形番地。
+    ///
+    /// # 契約
+    /// - 拒む: セグメントが拒めば、拒んだ印を立てて、位置を番地とする `MemFault`
+    /// - 後: 線形番地。拒んだ印を消した
+    /// - 変える: self.refused
+    /// - 失敗: 変えうる self.refused — 拒んだ印
+    ///
+    /// 篩型で絞らない: 番地は 2^32 で回る値で、添字には使わない
     #[flux_rs::spec(fn(&mut Self, offset: u32, len: usize, access: Access) -> Result<u32, MemFault>)]
     fn linear(&mut self, offset: u32, len: usize, access: Access) -> Result<u32, MemFault> {
         let (segment, touch) = match access {
@@ -101,6 +116,9 @@ impl<W: World> Bus for Window<'_, W> {
 }
 
 /// セグメント `reg` の上限・権利の違反の例外。
+///
+/// # 契約
+/// - 後: SS なら #SS(0)、他は #GP(0)
 const fn violation(reg: SegReg) -> Exception {
     match reg {
         SegReg::Ss => Exception::Stack(0),
@@ -109,6 +127,9 @@ const fn violation(reg: SegReg) -> Exception {
 }
 
 /// 平らな実行器が止まった理由を、セグメントのある止まり方にする。
+///
+/// # 契約
+/// - 後: 拒んだ印があればセグメント `reg` の違反、メモリの失敗はそのまま、例外と割り込みは同じ意味の止まり方
 const fn stopped(exit: exec::Exit, refused: bool, reg: SegReg) -> Stop {
     match exit {
         exec::Exit::Fault(_) if refused => Stop::Exception(violation(reg)),
@@ -234,6 +255,9 @@ fn flat<W: World>(cpu: &mut SegCpu, world: &mut W, inst: SegInst, op: Op) -> Res
 }
 
 /// [`step`] の結果で、命令が完了したか。
+///
+/// # 契約
+/// - 後: 完了したか、完了した後の止まり方 (割り込み・一命令ごとのトラップ・HLT) なら `true`
 const fn completed(done: &Result<exec::Stepped, Stop>) -> bool {
     match done {
         Ok(_) | Err(Stop::Interrupt(_) | Stop::SingleStep | Stop::Halt) => true,

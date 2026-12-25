@@ -18,12 +18,11 @@ mod critsec {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
-    use sake::win::cases::{CrtCase, Kernel32Case};
+    use sake::win::cases::{Case, CrtCase, Kernel32Case};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
     use sake_testkit::{CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN};
-    use sake_windows::Run;
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
         super::scenario::matches_windows(CRITSEC, CRITSEC_GOLDEN, CRITSEC_EXIT, behavior)
@@ -118,8 +117,8 @@ mod critsec {
             let mut host = FakeHost::new(Behavior::default());
             host.run(&program(&calls, &[]), Options::default()).end
         };
-        assert!(matches!(outcome(Op::Enter), End::Unsupported(Unsupported::Api { case, .. }) if case == Kernel32Case::UninitializedCriticalSection.into()));
-        assert!(matches!(outcome(Op::Leave), End::Unsupported(Unsupported::Api { case, .. }) if case == CrtCase::LeaveByNonOwner.into()));
+        assert!(matches!(outcome(Op::Enter), End::Unsupported(Unsupported::Api { case: Case::Kernel32(Kernel32Case::UninitializedCriticalSection), .. })));
+        assert!(matches!(outcome(Op::Leave), End::Unsupported(Unsupported::Api { case: Case::Crt(CrtCase::LeaveByNonOwner), .. })));
         assert_eq!(outcome(Op::Try), End::Exited { code: 0, exception: None });
     }
 }

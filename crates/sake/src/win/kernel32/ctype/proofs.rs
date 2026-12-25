@@ -3,7 +3,6 @@
 
 use super::measured_locale_name;
 
-/// 範囲: LCMapStringEx の地域の名前は ASCII の大文字と小文字を区別せず測った名前だけ。
 #[kani::proof]
 #[kani::unwind(23)]
 fn lcmapex_measured_names() {

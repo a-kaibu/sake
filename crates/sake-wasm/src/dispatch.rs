@@ -64,6 +64,7 @@ impl Placed<u32> for Content {
 
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     fn wasm(&self) -> &[u8] {
         &self.block.wasm
     }
@@ -211,6 +212,7 @@ impl<E, M> Translator<E, M> {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn blocks(&self) -> usize {
         self.shelf.blocks.len()
     }
@@ -222,6 +224,7 @@ impl<E, M> Translator<E, M> {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn bytes(&self) -> usize {
         self.shelf.blocks.bytes()
     }
@@ -250,6 +253,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: 置いているブロック @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&Block>)]
     pub fn block(&self, start: u32) -> Option<&Block> {
         self.shelf.blocks.get(start).map(|entry| &entry.content.block)
     }
@@ -270,6 +274,14 @@ impl<E, M> Translator<E, M> {
     }
 
     /// `eip` から翻訳して置く。翻訳できない・上限より大きいなら `false`。
+    ///
+    /// # 契約
+    /// - 拒む: 実行器が読み込めなければ `Engine`
+    /// - 後: `eip` から段の選び方で翻訳して置き `true` (最適化の段は `shape` の形か、覚えていれば 80 ビットの形)。翻訳できない、上限より大きい、置けないなら `false`
+    /// - 変える: bus, meter, self.shelf, self.shapes, self.heads, self.sync
+    /// - 失敗: 変えうる bus, meter, self.shelf, self.shapes, self.heads, self.sync — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<bool, Broken<E::Error>>)]
     fn place<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
@@ -310,6 +322,15 @@ impl<E, M> Translator<E, M> {
 
     /// 走った回数を数え、`tier_up` に届いた baseline のブロックを最適化の段で作り直す。持ち上げる
     /// 命令が一つも無ければ、そのブロックは baseline のまま (以後は数えない)。
+    ///
+    /// # 契約
+    /// - 前: 先頭 `eip` のブロックの境界と世代は確かめてある @caller
+    /// - 拒む: 実行器が読み込めなければ `Engine`
+    /// - 後: baseline のブロックの走った回数を数え、tier_up に届いたら最適化の段で (`shape` の形か、覚えていれば 80 ビットの形で) 作り直す。最初の命令を持ち上げなければ一命令のブロックに分ける
+    /// - 変える: bus, meter, self.shelf, self.shapes, self.heads, self.sync
+    /// - 失敗: 変えうる bus, meter, self.shelf, self.shapes, self.heads, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<(), Broken<E::Error>>)]
     fn count<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<(), Broken<E::Error>>
     where

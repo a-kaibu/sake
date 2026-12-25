@@ -5,6 +5,3 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc a243602b2efbd0ffce77ad09c4f6258b3ff1ad4f9524a5934e51a4af45f95e14 # shrinks to behavior = Behavior { latency: Duration(0), timing: Announced, chunk: None, fail: None, cancel: Honor, duplicate: false, step_cost: Duration(54), halt_after: None, wall: WallClock { utc: 117547144520000000, bias: -600 } }
-cc 0990335ba169c9981a9b45bda6cbd00f6d38d6127f1abd9107fa1e28d68227eb # shrinks to behavior = Behavior { latency: Duration(0), timing: Announced, chunk: None, fail: None, cancel: Honor, duplicate: false, step_cost: Duration(1657), halt_after: None, wall: WallClock { utc: 123086191000000000, bias: 690 } }
-cc 2e83508430cc274974980bc13291ae4c6bcabb20e1ffed859e54762a5c550ac2 # shrinks to behavior = Behavior { latency: Duration(0), timing: Announced, chunk: None, fail: None, cancel: Honor, duplicate: false, step_cost: Duration(15), halt_after: None, wall: WallClock { utc: 136204219370000000, bias: 15 } }
-cc 309ce71700500124b7c34af014b1050caaabc1d75aced2ee2064b95f986d432d # shrinks to behavior = Behavior { latency: Duration(0), timing: Announced, chunk: None, fail: None, cancel: Honor, duplicate: false, step_cost: Duration(0), halt_after: None, wall: WallClock { utc: 126867949060000000, bias: -510 } }

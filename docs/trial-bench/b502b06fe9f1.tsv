@@ -1,4 +1,4 @@
-# 数	値 (sake-trials bench --update が書く。仮想の時計で動かした sake prof summary)
+# 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
 blocks.count	6925
 calls.captured	0
 end	StepLimit
@@ -48,13 +48,13 @@ stat.fallback.cold	90834
 stat.fallback.inside	0
 stat.fallback.short	3148
 stat.fallback.unplaced	0
-stat.jit.calls	204117
+stat.jit.calls	204065
 stat.jit.compiled	599527991
 stat.jit.deduped	287
 stat.jit.flushes	0
 stat.jit.interpreted	472009
 stat.jit.invalidated	50
-stat.jit.links	33703
+stat.jit.links	33705
 stat.jit.optimized	7809
 stat.jit.optimized_steps	598259585
 stat.jit.translated	7897

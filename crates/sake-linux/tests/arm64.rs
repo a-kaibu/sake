@@ -1,11 +1,7 @@
 //! Arm64 の Linux との照合。同じ実行ファイル・引数・入力の、本物の Arm の Linux での出力と終わり方を記録
 //! (tests/arm64/native.txt) に持ち、どの機械でも sake の結果と比べる。Arm の Linux の上では、その機械で動かした結果
-//! とも比べ、無作為な操作の並びも確かめる (CI のジョブ arm64)。記録を取り直すには、Arm の Linux で試験
-//! this_machine_answers_like_sake を走らせ、できた target/tmp/arm64-native.txt を tests/arm64/native.txt に写す。
+//! とも比べ、無作為な操作の並びも確かめる (scripts/ci/arm64-linux.sh)。
 
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-#[path = "real/program.rs"]
-mod program;
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 mod real;
 
@@ -17,12 +13,10 @@ mod arm64 {
     use proptest::prelude::*;
     use proptest::strategy::ValueTree as _;
     use proptest::test_runner::TestRunner;
-    use sake_core::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_linux::disk::{Executable, home};
     use sake_linux::end::{End, Unsupported};
     use sake_linux::input::Whole;
-    use sake_core::exec::{Reference, WideExecutor};
+    use sake::run::{Reference, WideExecutor};
     use sake_arm64::Cpu;
     use sake_arm64::exec::Exit;
     use sake_jit::WideJit;
@@ -95,8 +89,7 @@ mod arm64 {
         let environment = environment.each_ref().map(CString::as_c_str);
         let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
         let mut host = FakeHost::new(Behavior::default());
-        let mut disk = home(identity, host.wall(), Executable { name: contents.path, contents: case.exe }).unwrap();
-        let outcome = run(&mut host, &mut Whole(&case.input), &mut disk, Arm64::new(executor), contents, Options { step_limit: STEPS, ..Options::default() });
+        let outcome = run(&mut host, &mut Whole(&case.input), Arm64::new(executor), case.exe, contents, Options { step_limit: STEPS, ..Options::default() });
         (outcome.end, outcome.steps, host.stdout().to_vec(), host.stderr().to_vec())
     }
 
@@ -256,7 +249,7 @@ mod arm64 {
     fn programs_end_like_linux() {
         let (cases, records) = (cases(), recorded());
         let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
-        assert_eq!(names, records.iter().map(|(name, _, _)| *name).collect::<Vec<_>>(), "記録を取り直す (このファイルの頭)");
+        assert_eq!(names, records.iter().map(|(name, _, _)| *name).collect::<Vec<_>>(), "記録を取り直す (scripts/ci/arm64-linux.sh)");
         let mut wrong = String::new();
         let mut handled = 0usize;
         for (case, (_, identity, wanted)) in cases.iter().zip(records) {
@@ -299,8 +292,7 @@ mod arm64 {
         use std::path::Path;
 
         use super::*;
-        use crate::program::{compile, ended};
-        use crate::real::{Ended, Finish, Tried};
+        use crate::real::{Ended, Finish, Tried, compile, ended};
 
         /// `case` を、どの機械でも同じ条件の Linux で動かした記録の形と、そのときの識別。
         fn native(case: &Case, limit: usize) -> Tried<(String, Identity)> {

@@ -11,7 +11,7 @@ IMPORT HRESULT WINAPI VariantChangeTypeEx(VARIANT *to, const VARIANT *from, DWOR
 #define ENGLISH 0x409u
 
 /* 種類ごとの答えの値。失敗は答えの番号。 */
-static inline void add_changed(HRESULT got, VARIANT *to, DWORD error) {
+static void add_changed(HRESULT got, VARIANT *to, DWORD error) {
     if (got != 0) {
         add('#');
         add_number((DWORD)got);
@@ -80,7 +80,7 @@ static inline void add_changed(HRESULT got, VARIANT *to, DWORD error) {
 }
 
 /* 元 `from` を種類 `type` にした、ロケール `locale` での答え。 */
-static inline void changed_in(DWORD locale, const VARIANT *from, unsigned short flags, DWORD type) {
+static void changed_in(DWORD locale, const VARIANT *from, unsigned short flags, DWORD type) {
     VARIANT to;
     HRESULT got;
     VariantInit(&to);

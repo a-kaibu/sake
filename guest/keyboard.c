@@ -94,10 +94,6 @@ static void state(void) {
     result("state", (DWORD)GetKeyboardState(keys));
     put("state.others=");
     for (i = 0; i < 256; i++) {
-        /* Shift・Ctrl・Alt の下の桁は、前に動いたプログラムが受けた打鍵の数の偶奇なので、押されているかだけを見る。 */
-        if ((i >= 0x10 && i <= 0x12) || (i >= 0xA0 && i <= 0xA5)) {
-            keys[i] &= 0x80;
-        }
         if (i != VK_CAPITAL && i != VK_NUMLOCK && i != VK_SCROLL && keys[i] != 0) {
             put_byte(i);
             put(":");

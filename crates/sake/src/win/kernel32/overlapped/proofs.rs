@@ -1,6 +1,6 @@
-//! 位置を渡す読み書きの Kani ハーネス。
+//! 位置を渡す読み書きの Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
 
-use super::{Quiet, Status, answer, fits, quieter, reports, start_of};
+use super::{Quiet, Status, answer, quieter, reports, start_of};
 use crate::win::error::WinError;
 
 fn any_status() -> Status {
@@ -10,21 +10,7 @@ fn any_status() -> Status {
         2 => Status::Locked,
         3 => Status::Denied,
         4 => Status::Cancelled,
-        5 => Status::BadBuffer,
-        6 => Status::InvalidParameter,
-        7 => Status::LockNotGranted,
-        8 => Status::RangeNotLocked,
-        9 => Status::PipeBroken,
-        10 => Status::InvalidLockRange,
-        11 => Status::InvalidRequest,
-        12 => Status::PipeDisconnected,
-        13 => Status::PipeConnected,
-        14 => Status::PipeClosing,
-        15 => Status::PipeListening,
-        16 => Status::PipeEmpty,
-        17 => Status::PipeBusy,
-        18 => Status::InvalidPipeState,
-        _ => Status::MoreData,
+        _ => Status::BadBuffer,
     }
 }
 
@@ -40,20 +26,6 @@ fn overlapped_statuses() {
         0xC000_0022 => Some(5),
         0xC000_0054 => Some(33),
         0xC000_0120 => Some(995),
-        0xC000_000D => Some(87),
-        0xC000_0055 => Some(33),
-        0xC000_007E => Some(158),
-        0xC000_014B => Some(109),
-        0xC000_01A1 => Some(307),
-        0xC000_0010 => Some(1),
-        0xC000_00B0 => Some(233),
-        0xC000_00B2 => Some(535),
-        0xC000_00B1 => Some(232),
-        0xC000_00B3 => Some(536),
-        0xC000_00D9 => Some(232),
-        0xC000_00AE => Some(231),
-        0xC000_00AD => Some(230),
-        0x8000_0005 => Some(234),
         _ => unreachable!(),
     };
     assert_eq!(status.error().map(WinError::number), error);
@@ -102,12 +74,4 @@ fn overlapped_notification_modes() {
         let before = before.unwrap_or_default();
         assert_eq!(after, Quiet { port: before.port || flags & 1 != 0, handle: before.handle || flags & 2 != 0 });
     }
-}
-
-/// 範囲の終わりが符号つきの 64 ビットに収まるものだけを受ける。
-#[kani::proof]
-#[kani::unwind(1)]
-fn overlapped_ranges_fit() {
-    let (at, len): (u64, u32) = (kani::any(), kani::any());
-    assert_eq!(fits(at, len), u128::from(at) + u128::from(len) < 1 << 63);
 }

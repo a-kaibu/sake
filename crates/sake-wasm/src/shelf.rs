@@ -64,6 +64,7 @@ pub trait Loader<A> {
     /// - 後: 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む) @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
     ///
     /// 篩型で絞らない: バイト数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize;
 }
 
@@ -80,6 +81,7 @@ pub(crate) trait Placed<A> {
     /// - 後: 生成した Wasm のバイト列 @test(every_run_matches_the_reference_from_cold_to_optimized)
     ///
     /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     fn wasm(&self) -> &[u8];
     /// つないでよいか。
     ///
@@ -135,6 +137,10 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     }
 
     /// つなぎを全て外す (module を返す前、置き場が変わる前)。
+    ///
+    /// # 契約
+    /// - 後: つなぎを全て外す (つないでいれば実行器の表も空にする)
+    /// - 変える: self.chain, self.engine
     pub(crate) fn unlink(&mut self) {
         if !self.chain.is_empty() {
             self.engine.unlink();
@@ -245,6 +251,11 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     }
 
     /// 読み込んだ module を置く。三頁以上を占めるブロックは置かず、module を返して `false`。
+    ///
+    /// # 契約
+    /// - 前: `module` は `content` を読み込んだもの @caller
+    /// - 後: 占める頁をコードの頁にでき、二頁以下なら、ブロックを置いて `true` (同じ先頭の古いブロックは捨てる)。そうでなければ module を返して `false`
+    /// - 変える: bus, self.blocks, self.chain, self.engine
     fn insert<B: Backing<A, P>>(&mut self, bus: &mut B, content: T, module: M, gate: Option<Gate<A>>) -> bool {
         let Some(running) = guarded(bus, content.span()) else {
             self.engine.release(module);

@@ -37,8 +37,6 @@ fn looped_case(seed: u64) -> Case<Cpu> {
 #[test]
 fn arm64_modules_run_the_same_as_the_reference() {
     modules_match::<Arm64>(looped_case);
-    // add x2,x2,x1; b +4 (a standalone block, no repeated rounds).
-    super::wide_module::check_standalone_budget::<Arm64>(&program(&[0x8B01_0042, 0x1400_0001], 1));
 }
 
 /// 命令 `words` の場合。X0 はデータを指し、X1 は `rounds`。
@@ -157,18 +155,6 @@ fn arm64_divisions_match_the_reference_at_the_edges() {
         for block in [&block, &simplify(&block)] {
             let mut loaded = Loaded::new(&engine, &head, block, &case, Table::Empty);
             assert_eq!(compare("割り算", &mut loaded, block, &case, 4), (Code::Next, 4), "{dividend:#x} / {divisor:#x}");
-        }
-    }
-}
-
-/// CMP and B.EQ/B.NE take the same branch as the reference for sign-bit edge
-/// values and use a single zero comparison in the generated Wasm.
-#[test]
-fn arm64_zero_equality_uses_eqz_and_matches_the_reference() {
-    for word in [0x5400_0040, 0x5400_0041] { // b.eq/b.ne +8
-        for value in [0, 1, 0x8000_0000_0000_0000, u64::MAX] {
-            let case = program(&[0xF100_003F, word], value); // cmp x1,#0
-            super::wide_module::check_zero_comparison::<Arm64>(&case, 2);
         }
     }
 }

@@ -78,38 +78,6 @@ fn compact_exits_are_enabled_by_default_and_change_only_the_emission() {
     assert_eq!(compiler.with_compact_exits(true).compile(START, &bytes, None).unwrap(), default);
 }
 
-/// 後ろへ戻らない純粋なブロックでは、周の構造を作らず、最後に一度だけ使う値を状態へ直接書く。
-#[test]
-fn terminal_pure_values_are_inlined_and_acyclic_blocks_have_no_loop() {
-    // lea eax, [ecx+4]; jmp +0
-    let acyclic = Compiler::default().compile(START, &[0x8D, 0x41, 4, 0xEB, 0], None).unwrap();
-    // mov edx,[ebx]; lea eax,[ecx+4]; jmp +0: the terminal arithmetic is
-    // not needed by the earlier load's fault statepoint.
-    let effectful = Compiler::default().compile(START, &[0x8B, 0x13, 0x8D, 0x41, 4, 0xEB, 0], None).unwrap();
-    // inc eax; jmp start
-    let cyclic = Compiler::default().compile(START, &[0x40, 0xEB, 0xFD], None).unwrap();
-    for (compiled, looping) in [(&acyclic, false), (&effectful, false), (&cyclic, true)] {
-        wasmparser::Validator::new().validate_all(&compiled.block.wasm).unwrap();
-        let mut has_loop = false;
-        let mut direct = false;
-        for payload in wasmparser::Parser::new(0).parse_all(&compiled.block.wasm) {
-            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
-            let mut reader = body.get_operators_reader().unwrap();
-            let mut add = false;
-            while !reader.eof() {
-                let op = reader.read().unwrap();
-                has_loop |= matches!(op, wasmparser::Operator::Loop { .. });
-                direct |= add && matches!(op, wasmparser::Operator::I32Store { memarg } if memarg.offset == u64::from(sake_wasm::abi::REGS));
-                add = matches!(op, wasmparser::Operator::I32Add);
-            }
-        }
-        assert_eq!(has_loop, looping);
-        if !looping {
-            assert!(direct);
-        }
-    }
-}
-
 /// Convert both factors within this block. Removing the result guard is intentionally limited to matching scalar widths + MUL.
 #[test]
 fn only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard() {
@@ -157,29 +125,4 @@ fn only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard() {
         }
         assert_eq!((normal_guard, mul, mxcsr), (normal_checks, products, true), "{code:x?}");
     }
-}
-
-/// 入口のフラグと遅い書き込みの結果は、局所変数に残しながらスタックへ渡す。
-#[test]
-fn entry_flags_and_store_status_use_local_tee() {
-    // mov [eax],ecx; jmp +0
-    let compiled = Compiler::default().compile(START, &[0x89, 0x08, 0xEB, 0], None).unwrap();
-    wasmparser::Validator::new().validate_all(&compiled.block.wasm).unwrap();
-    let mut flags = false;
-    let mut store = false;
-    for payload in wasmparser::Parser::new(0).parse_all(&compiled.block.wasm) {
-        let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
-        let mut reader = body.get_operators_reader().unwrap();
-        let mut previous_tee = false;
-        let mut previous_store = false;
-        while !reader.eof() {
-            let op = reader.read().unwrap();
-            let tee = matches!(op, wasmparser::Operator::LocalTee { .. });
-            flags |= previous_tee && matches!(op, wasmparser::Operator::I32Const { value } if value.cast_unsigned() == sake_cpu::Flags::TF);
-            store |= previous_store && tee;
-            previous_tee = tee;
-            previous_store = matches!(op, wasmparser::Operator::Call { function_index } if function_index == sake_wasm::abi::Import::Store.index());
-        }
-    }
-    assert!(flags && store);
 }

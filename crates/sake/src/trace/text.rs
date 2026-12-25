@@ -32,7 +32,7 @@
 //! | await | `await none`、`await <時刻>` |
 //! | now・sleep | `now <時刻>`、`sleep <時刻>` |
 //! | wall | `wall <1601 年からの 100 ナノ秒> <UTC から地方時を引いた分>` |
-//! | ran | `ran <命令の数> <写した画素の数>` |
+//! | ran | `ran <命令の数>` |
 //! | write | `write <out\|err> <内容> ok`、`write … err <失敗>` |
 //! | input | `input <時刻> none`、`input <時刻> <入力>` |
 //! | next-input | `next-input none`、`next-input <時刻>` |
@@ -47,17 +47,14 @@
 
 mod hex;
 mod listing;
-mod pending;
 mod relocation;
 mod outputs;
-
-pub use self::pending::inputs;
 
 use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Change, Create, WallClock, Work, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Pending, Ready, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Screen, Speakers};
 use crate::text::Wtf8;
 
@@ -87,12 +84,14 @@ pub fn write(trace: &Trace) -> String {
     out
 }
 
-/// `slot.generation.issuer` の語。
+/// # 契約
+/// - 後: `slot.generation.issuer` の語
 fn io(key: IoKey) -> String {
     format!("{}.{}.{}", key.slot, key.generation, key.issuer)
 }
 
-/// 失敗ごとに異なる名前 (not-found, path-not-found, access-denied, is-directory, already-exists, not-empty, not-directory, failed)。
+/// # 契約
+/// - 後: 失敗ごとに異なる名前 (not-found, path-not-found, access-denied, is-directory, already-exists, not-empty, not-directory, failed)
 const fn error(error: StorageError) -> &'static str {
     match error {
         StorageError::NotFound => "not-found",
@@ -106,7 +105,8 @@ const fn error(error: StorageError) -> &'static str {
     }
 }
 
-/// 部分が無ければ `.`、そうでなければ部分ごとの WTF-8 の 16 進を `/` でつないだ語。
+/// # 契約
+/// - 後: 部分が無ければ `.`、そうでなければ部分ごとの WTF-8 の 16 進を `/` でつないだ語
 fn path(path: &HostPath) -> String {
     if path.parts().is_empty() {
         return ".".to_owned();
@@ -114,7 +114,8 @@ fn path(path: &HostPath) -> String {
     path.parts().iter().map(|part| hex(part.as_bytes())).collect::<Vec<_>>().join("/")
 }
 
-/// 変更ごとに異なる名前 (mkdir, mktree, rmdir, rmfile)。
+/// # 契約
+/// - 後: 変更ごとに異なる名前 (mkdir, mktree, rmdir, rmfile)
 const fn change(change: Change) -> &'static str {
     match change {
         Change::CreateDirectory => "mkdir",
@@ -124,7 +125,8 @@ const fn change(change: Change) -> &'static str {
     }
 }
 
-/// 読む・書く・切り詰めるの印 (r/w/t、無ければ -) 3 文字と作り方の名前。
+/// # 契約
+/// - 後: 読む・書く・切り詰めるの印 (r/w/t、無ければ -) 3 文字と作り方の名前
 fn how(how: OpenHow) -> String {
     let flag = |on: bool, name: char| if on { name } else { '-' };
     let create = match how.create {
@@ -135,7 +137,8 @@ fn how(how: OpenHow) -> String {
     format!("{}{}{} {create}", flag(how.read, 'r'), flag(how.write, 'w'), flag(how.truncate, 't'))
 }
 
-/// 結果の名前 (done, failed と失敗の番号, cancelled) と転送した量。
+/// # 契約
+/// - 後: 結果の名前 (done, failed と失敗の番号, cancelled) と転送した量
 fn outcome(outcome: IoOutcome) -> String {
     match outcome {
         IoOutcome::Done { transferred } => format!("done {transferred}"),
@@ -144,12 +147,14 @@ fn outcome(outcome: IoOutcome) -> String {
     }
 }
 
-/// 押していれば `down`、離していれば `up`。
+/// # 契約
+/// - 後: 押していれば `down`、離していれば `up`
 const fn press(down: bool) -> &'static str {
     if down { "down" } else { "up" }
 }
 
-/// ボタンの名前 (left, right, middle)。
+/// # 契約
+/// - 後: ボタンの名前 (left, right, middle)
 const fn button(button: Button) -> &'static str {
     match button {
         Button::Left => "left",
@@ -158,7 +163,8 @@ const fn button(button: Button) -> &'static str {
     }
 }
 
-/// 入力の種類の名前と、その中身を空白で区切った語の列 (IME の文字列は 16 進)。
+/// # 契約
+/// - 後: 入力の種類の名前と、その中身を空白で区切った語の列 (IME の文字列は 16 進)
 fn input(event: &InputEvent) -> String {
     match event {
         InputEvent::Move { x, y } => format!("move {x} {y}"),
@@ -221,7 +227,7 @@ pub fn line(event: &Event) -> String {
         Event::Now { at } => format!("now {}", at.nanos()),
         Event::Wall { at } => format!("wall {} {}", at.utc, at.bias),
         Event::Sleep { at } => format!("sleep {}", at.nanos()),
-        Event::Ran { work } => format!("ran {} {}", work.steps, work.pixels),
+        Event::Ran { steps } => format!("ran {steps}"),
         Event::Input { now, event: None } => format!("input {} none", now.nanos()),
         Event::Input { now, event: Some(event) } => format!("input {} {}", now.nanos(), input(event)),
         Event::NextInput { at: None } => "next-input none".to_owned(),
@@ -238,7 +244,6 @@ pub fn line(event: &Event) -> String {
         }
         Event::Frame(key) => outputs::frame(key),
         Event::Sound(key) => outputs::sound(key),
-        Event::Page(key) => outputs::page(key),
     }
 }
 
@@ -249,48 +254,82 @@ struct Words<'a> {
 }
 
 impl<'a> Words<'a> {
-    /// この行の番号と `reason` の形の誤り。
+    /// # 契約
+    /// - 後: この行の番号と `reason` の形の誤り
     const fn bad(&self, reason: &'static str) -> ReplayError {
         ReplayError::Format { line: self.line, reason }
     }
 
-    /// 次の語を返し、一つ読み進める。
+    /// # 契約
+    /// - 拒む: 語が残っていなければ「語が足りない」
+    /// - 後: 次の語を返し、一つ読み進める
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 読み尽くした区切りを終わりの状態にする
     fn word(&mut self) -> Result<&'a str, ReplayError> {
         self.words.next().ok_or_else(|| self.bad("語が足りない"))
     }
 
-    /// 語が残っていない。
+    /// # 契約
+    /// - 拒む: 語が残っていれば「余分な語」
+    /// - 後: 語が残っていない
+    /// - 失敗: 何も変えない
     fn end(mut self) -> Result<(), ReplayError> {
         if self.words.next().is_some() { Err(self.bad("余分な語")) } else { Ok(()) }
     }
 
-    /// 次の語を数として読んで返す。
+    /// # 契約
+    /// - 拒む: 語が足りないか、64 ビットの符号無しの数でなければ誤り
+    /// - 後: 次の語を数として読んで返す
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u64, ReplayError>)]
     fn u64(&mut self) -> Result<u64, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("数でない"))
     }
 
-    /// 次の語を数として読んで返す。
+    /// # 契約
+    /// - 拒む: 語が足りないか、32 ビットの符号無しの数でなければ誤り
+    /// - 後: 次の語を数として読んで返す
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, ReplayError>)]
     fn u32(&mut self) -> Result<u32, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("32 ビットの数でない"))
     }
 
-    /// 次の語を数として読んで返す。
+    /// # 契約
+    /// - 拒む: 語が足りないか、32 ビットの符号つきの数でなければ誤り
+    /// - 後: 次の語を数として読んで返す
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<i32, ReplayError>)]
     fn i32(&mut self) -> Result<i32, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("32 ビットの符号つきの数でない"))
     }
 
-    /// 次の語をナノ秒の時刻として読んで返す。
+    /// # 契約
+    /// - 拒む: 語が足りないか、数でなければ誤り
+    /// - 後: 次の語をナノ秒の時刻として読んで返す
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
     fn instant(&mut self) -> Result<Instant, ReplayError> {
         self.u64().map(Instant::from_nanos)
     }
 
-    /// `none` なら `None`、数ならナノ秒の時刻。
+    /// # 契約
+    /// - 拒む: 語が足りないか、`none` でも数でもなければ誤り
+    /// - 後: `none` なら `None`、数ならナノ秒の時刻
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
     fn maybe_instant(&mut self) -> Result<Option<Instant>, ReplayError> {
         match self.word()? {
             "none" => Ok(None),
@@ -298,7 +337,11 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// `none` なら要求が無い、`pending` なら時刻の分からない要求がある、数ならその時刻に終端する。
+    /// # 契約
+    /// - 拒む: 語が足りないか、`none`・`pending`・数のどれでもなければ誤り
+    /// - 後: `none` なら要求が無い、`pending` なら時刻の分からない要求がある、数ならその時刻に終端する
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 知らない語も読み進めたまま
     fn ready(&mut self) -> Result<Ready, ReplayError> {
         match self.word()? {
             "none" => Ok(Ready::Idle),
@@ -307,7 +350,11 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// `down` なら押した、`up` なら離した。
+    /// # 契約
+    /// - 拒む: 語が足りないか、`down` でも `up` でもなければ誤り
+    /// - 後: `down` なら押した、`up` なら離した
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 知らない語も読み進めたまま
     fn press(&mut self) -> Result<bool, ReplayError> {
         match self.word()? {
             "down" => Ok(true),
@@ -316,13 +363,21 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// 16 進のバイト列を UTF-8 の文字列として返す。
+    /// # 契約
+    /// - 拒む: 16 進のバイト列でないか、UTF-8 でなければ誤り
+    /// - 後: 16 進のバイト列を UTF-8 の文字列として返す
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
     fn text(&mut self) -> Result<String, ReplayError> {
         let bytes = self.hex()?;
         String::from_utf8(bytes).map_err(|_| self.bad("UTF-8 でない"))
     }
 
-    /// `none` なら `None`、そうでなければ `input` の書いた語の列を読んだ入力。
+    /// # 契約
+    /// - 拒む: 知らない入力、知らないボタンや IME の出来事、形の違う中身は誤り
+    /// - 後: `none` なら `None`、そうでなければ `input` の書いた語の列を読んだ入力
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 誤りの語までを読み進めたまま
     fn input(&mut self) -> Result<Option<InputEvent>, ReplayError> {
         let event = match self.word()? {
             "none" => return Ok(None),
@@ -372,14 +427,24 @@ impl<'a> Words<'a> {
         Ok(Some(event))
     }
 
-    /// `-` なら空、そうでなければ 2 桁ずつ読んだバイト列。
+    /// # 契約
+    /// - 拒む: 語が足りないか、16 進のバイト列でなければ誤り
+    /// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Vec<u8>, ReplayError>)]
     fn hex(&mut self) -> Result<Vec<u8>, ReplayError> {
         let word = self.word()?;
         unhex(word).ok_or_else(|| self.bad("16 進のバイト列でない"))
     }
 
-    /// `io` の書いた語を読んだ要求の識別。
+    /// # 契約
+    /// - 拒む: 語が足りないか、`.` で区切った三つの数でなければ誤り
+    /// - 後: `io` の書いた語を読んだ要求の識別
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
     fn io(&mut self) -> Result<IoKey, ReplayError> {
         let word = self.word()?;
         let mut parts = word.split('.');
@@ -392,18 +457,30 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// 要求の識別と部分の番号の組。
+    /// # 契約
+    /// - 拒む: 要求の識別か部分の番号が読めなければ誤り
+    /// - 後: 要求の識別と部分の番号の組
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 誤りの語までを読み進めたまま
     fn ticket(&mut self) -> Result<TicketKey, ReplayError> {
         Ok(TicketKey { io: self.io()?, part: self.u32()? })
     }
 
-    /// その名前の失敗。
+    /// # 契約
+    /// - 拒む: 語が足りないか、`error` の書く名前のどれでもなければ誤り
+    /// - 後: その名前の失敗
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 知らない語も読み進めたまま
     fn error(&mut self) -> Result<StorageError, ReplayError> {
         let word = self.word()?;
         StorageError::ALL.into_iter().find(|candidate| error(*candidate) == word).ok_or_else(|| self.bad("知らない失敗"))
     }
 
-    /// `.` なら部分の無い道筋、そうでなければ `/` で区切った部分ごとの道筋。
+    /// # 契約
+    /// - 拒む: 語が足りないか、部分が 16 進の WTF-8 でなければ誤り
+    /// - 後: `.` なら部分の無い道筋、そうでなければ `/` で区切った部分ごとの道筋
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
     fn path(&mut self) -> Result<HostPath, ReplayError> {
         let word = self.word()?;
         if word == "." {
@@ -413,7 +490,11 @@ impl<'a> Words<'a> {
         parts.map(HostPath::new).ok_or_else(|| self.bad("道筋の形でない"))
     }
 
-    /// `how` の書いた二つの語を読んだ開き方。
+    /// # 契約
+    /// - 拒む: 印が 3 文字の r/w/t か - でないか、知らない作り方なら誤り
+    /// - 後: `how` の書いた二つの語を読んだ開き方
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 誤りの語までを読み進めたまま
     fn how(&mut self) -> Result<OpenHow, ReplayError> {
         let flags = self.word()?.as_bytes();
         let create = match self.word()? {
@@ -433,7 +514,11 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// `outcome` の書いた語を読んだ結果。
+    /// # 契約
+    /// - 拒む: 知らない結果の名前か、数の読めない中身は誤り
+    /// - 後: `outcome` の書いた語を読んだ結果
+    /// - 変える: self.words
+    /// - 失敗: 変えうる self.words — 誤りの語までを読み進めたまま
     fn outcome(&mut self) -> Result<IoOutcome, ReplayError> {
         match self.word()? {
             "done" => Ok(IoOutcome::Done { transferred: self.u64()? }),
@@ -452,6 +537,7 @@ impl<'a> Words<'a> {
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, usize) -> Result<Event, ReplayError>)]
 pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
     let mut words = Words { words: text.split(' '), line };
     let event = match words.word()? {
@@ -537,7 +623,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
         "now" => Event::Now { at: words.instant()? },
         "wall" => Event::Wall { at: WallClock { utc: words.u64()?, bias: words.i32()? } },
         "sleep" => Event::Sleep { at: words.instant()? },
-        "ran" => Event::Ran { work: Work { steps: words.u64()?, pixels: words.u64()? } },
+        "ran" => Event::Ran { steps: words.u64()? },
         "write" => {
             let stream = match words.word()? {
                 "out" => Stream::Out,
@@ -554,14 +640,45 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
         }
         "frame" => Event::Frame(outputs::read_frame(&mut words)?),
         "sound" => Event::Sound(outputs::read_sound(&mut words)?),
-        "page" => Event::Page(outputs::read_page(&mut words)?),
         _ => return Err(words.bad("知らないやり取り")),
     };
     words.end()?;
     Ok(event)
 }
 
+/// 時刻を決めた入力の台本を読む: 記録の `input <ナノ秒> <入力>` の行だけを並べたもの。空の行と `#` で始まる行は読まない。
+///
+/// # Errors
+///
+/// 入力の届く `input` の行でない行。
+///
+/// # 契約
+/// - 拒む: 空でも `#` で始まるのでもない行が、入力の届く `input` の行でなければ `Format` @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
+/// - 後: 書いた時刻に届く入力 (同じ時刻のものは書いた順) @test(sake-host-native::bench bench::a_script_delivers_its_inputs_at_their_times)
+/// - 失敗: 何も変えない @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
+pub fn inputs(text: &str) -> Result<Pending, ReplayError> {
+    let mut pending = Pending::default();
+    for (line, text) in (1..).zip(text.lines()) {
+        if text.is_empty() || text.starts_with('#') {
+            continue;
+        }
+        let Event::Input { now, event: Some(event) } = event(text, line)? else {
+            return Err(ReplayError::Format { line, reason: "入力の届く input の行でない" });
+        };
+        pending.add(now, event);
+    }
+    Ok(pending)
+}
+
 /// `key` で始まる行の残り。
+///
+/// # 契約
+/// - 拒む: 行が無ければ「途中で終わっている」、`key` と空白で始まらなければ「決まった順の見出しでない」
+/// - 後: 次の行の番号 (1 から) と `key` と空白を除いた残りを返し、一行読み進める
+/// - 変える: lines
+/// - 失敗: 変えうる lines — 合わない行も読み進めたまま
+///
+/// 篩型で絞らない: 整数はどの値でも (行を読み進めるだけ)
 #[flux_rs::spec(fn<I>(&mut I, &str) -> Result<(usize, &str), ReplayError>)]
 fn field<'a, I: Iterator<Item = (usize, &'a str)>>(lines: &mut I, key: &str) -> Result<(usize, &'a str), ReplayError> {
     let (at, text) = lines.next().ok_or(ReplayError::Format { line: 0, reason: "記録が途中で終わっている" })?;

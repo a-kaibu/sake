@@ -1,5 +1,5 @@
 /* Direct3D 9 のゲストが使う宣言。SDK のヘッダには依存しない。方法は仮想関数の表の番号 (SDK の d3d9.h の宣言の順) で呼ぶ。
- * 番号の並びは crates/sake/src/win/d3d9/vtables.rs と同じ (試験 com_vtables が確かめる)。 */
+ * 番号の並びは crates/sake/src/win/d3d9/vtables.rs と同じ (sake-lint の com-vtables が確かめる)。 */
 #ifndef SAKE_GUEST_D3D9_H
 #define SAKE_GUEST_D3D9_H
 
@@ -249,19 +249,6 @@ enum {
 }; /* IDirect3DStateBlock9 */
 
 enum {
-    SWAPCHAIN9_QUERY_INTERFACE,
-    SWAPCHAIN9_ADD_REF,
-    SWAPCHAIN9_RELEASE,
-    SWAPCHAIN9_PRESENT,
-    SWAPCHAIN9_GET_FRONT_BUFFER_DATA,
-    SWAPCHAIN9_GET_BACK_BUFFER,
-    SWAPCHAIN9_GET_RASTER_STATUS,
-    SWAPCHAIN9_GET_DISPLAY_MODE,
-    SWAPCHAIN9_GET_DEVICE,
-    SWAPCHAIN9_GET_PRESENT_PARAMETERS,
-}; /* IDirect3DSwapChain9 */
-
-enum {
     VERTEXSHADER9_QUERY_INTERFACE,
     VERTEXSHADER9_ADD_REF,
     VERTEXSHADER9_RELEASE,
@@ -276,17 +263,6 @@ enum {
     PIXELSHADER9_GET_DEVICE,
     PIXELSHADER9_GET_FUNCTION,
 }; /* IDirect3DPixelShader9 */
-
-enum {
-    QUERY9_QUERY_INTERFACE,
-    QUERY9_ADD_REF,
-    QUERY9_RELEASE,
-    QUERY9_GET_DEVICE,
-    QUERY9_GET_TYPE,
-    QUERY9_GET_DATA_SIZE,
-    QUERY9_ISSUE,
-    QUERY9_GET_DATA,
-}; /* IDirect3DQuery9 */
 
 enum {
     VALIDATOR9_QUERY_INTERFACE,

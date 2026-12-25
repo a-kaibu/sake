@@ -30,6 +30,9 @@ pub struct Block {
 }
 
 /// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87・SSE) 命令。ブロックの最後に置く。
+///
+/// # 契約
+/// - 後: ブロックの最後に置く命令か: 制御を移す、TF を変えうる (POPFD)、トラップ、参照実行器に任せる (x87)
 const fn ends_block(op: Op) -> bool {
     match op {
         Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popf { .. } | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cmpxchg8b { .. } | Op::Cpuid | Op::Rdtsc => true,

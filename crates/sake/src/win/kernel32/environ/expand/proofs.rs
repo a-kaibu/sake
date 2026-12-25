@@ -3,7 +3,6 @@
 
 use super::{Fit, fit};
 
-/// 範囲: expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり。
 #[kani::proof]
 #[kani::unwind(1)]
 fn expand_fit_rule() {

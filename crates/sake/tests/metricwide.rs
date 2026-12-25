@@ -31,7 +31,7 @@ fn observed(mode: usize, scope: &str) -> Result<(u32, String), &'static str> {
 
 fn matches<X: Runner>(executor: &mut X, program: Program<'_>, exit: u32, stdout: &str, scope: &str) -> sake::run::Outcome {
     let mut host = FakeHost::new(Behavior::default());
-    let outcome = executor.run_on(&mut host, &mut sake_windows::All::default(), program, Options::default());
+    let outcome = executor.run_on(&mut host, program, Options::default());
     assert_eq!(outcome.end, End::Exited { code: exit, exception: None }, "{scope}");
     assert_eq!(host.stdout(), stdout.as_bytes(), "{scope}");
     assert!(host.stderr().is_empty(), "{scope}");

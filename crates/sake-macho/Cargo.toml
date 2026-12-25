@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 description = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: ファイルのバイト列から、始めるときのメモリと入口を決める"
 
-# 依存は architecture.toml の表 (篩型の注釈の flux-rs と、頁の大きさの sake-guestmem) だけ。
+# 依存は architecture.toml の表 (篩型の注釈の flux-rs と、頁の大きさの sake-guestmem) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 sake-guestmem.workspace = true

@@ -13,12 +13,25 @@ use crate::ir::Value;
 use super::float;
 
 /// 値 `x` の、幅 `bits` の欄 `index`。
+///
+/// # 契約
+/// - 後: 欄を切り出す式
+///
+/// 篩型で絞らない: 欄の番号はどの値でも (式を書くだけ)
+#[flux_rs::spec(fn(&str, u32, u32) -> String)]
 fn part(x: &str, bits: u32, index: u32) -> String {
     let low = bits.saturating_mul(index);
     format!("((_ extract {} {low}) {x})", low.saturating_add(bits).saturating_sub(1))
 }
 
 /// 幅 `bits` の欄ごとの式 `each(欄の番号)` を、上の欄から順につないだ 128 ビットの式。
+///
+/// # 契約
+/// - 前: `bits` は 128 の約数で 64 以下 @caller
+/// - 後: 欄をつないだ式
+///
+/// 篩型で絞らない: 幅はどの値でも (0 なら欄が無い)
+#[flux_rs::spec(fn<F>(u32, F) -> String)]
 fn joined<F: Fn(u32) -> String>(bits: u32, each: F) -> String {
     let count = u128::BITS.checked_div(bits).unwrap_or(0);
     let lanes: Vec<String> = (0..count).rev().map(each).collect();
@@ -26,12 +39,24 @@ fn joined<F: Fn(u32) -> String>(bits: u32, each: F) -> String {
 }
 
 /// 幅 `bits` の定数 `value` (幅に切る)。
+///
+/// # 契約
+/// - 後: `value` の下位 `bits` ビットの定数
+///
+/// 篩型で絞らない: ビットの並びはどの値でも
+#[flux_rs::spec(fn(u32, u64) -> String)]
 fn number(bits: u32, value: u64) -> String {
     let cut = if bits >= u64::BITS { value } else { value & 1u64.wrapping_shl(bits).wrapping_sub(1) };
     format!("(_ bv{cut} {bits})")
 }
 
 /// `bits` だけ広げる関数の名前。
+///
+/// # 契約
+/// - 後: 符号つきなら符号を、符号なしなら 0 を広げる関数
+///
+/// 篩型で絞らない: 幅はどの値でも (式を書くだけ)
+#[flux_rs::spec(fn(Sign, u32) -> String)]
 fn extend(sign: Sign, bits: u32) -> String {
     match sign {
         Sign::Signed => format!("(_ sign_extend {bits})"),
@@ -40,6 +65,13 @@ fn extend(sign: Sign, bits: u32) -> String {
 }
 
 /// 符号つきの式 `x` (幅 `wide`) を、幅 `bits` の整数 (`sign`) の範囲に切り詰めた、幅 `bits` の式。
+///
+/// # 契約
+/// - 前: `bits` は `wide` より小さい @caller
+/// - 後: 範囲の外なら近い方の端の値
+///
+/// 篩型で絞らない: 幅はどの値でも (式を書くだけ)
+#[flux_rs::spec(fn(Sign, &str, u32, u32) -> String)]
 fn clamped(sign: Sign, x: &str, wide: u32, bits: u32) -> String {
     let top = 1u64.wrapping_shl(bits.saturating_sub(1));
     let (min, max) = match sign {
@@ -52,18 +84,27 @@ fn clamped(sign: Sign, x: &str, wide: u32, bits: u32) -> String {
 }
 
 /// 欄ごとの演算 `name(a の欄, b の欄)`。
+///
+/// # 契約
+/// - 後: 欄ごとに当てた 128 ビットの式
 fn each(width: Lane, a: &str, b: &str, name: &str) -> String {
     let bits = width.bits();
     joined(bits, |at| format!("({name} {} {})", part(a, bits, at), part(b, bits, at)))
 }
 
 /// 欄ごとの比較 `name(a の欄, b の欄)` の覆い。
+///
+/// # 契約
+/// - 後: 成り立つ欄は全てのビットが 1、他は 0 の 128 ビットの式
 fn compared(width: Lane, a: &str, b: &str, name: &str) -> String {
     let bits = width.bits();
     joined(bits, |at| format!("(ite ({name} {} {}) {} {})", part(a, bits, at), part(b, bits, at), number(bits, u64::MAX), number(bits, 0)))
 }
 
 /// 欄ごとの大小で選ぶ演算。
+///
+/// # 契約
+/// - 後: `name(a の欄, b の欄)` が成り立てば `a` の欄、他は `b` の欄
 fn chosen(width: Lane, a: &str, b: &str, name: &str) -> String {
     let bits = width.bits();
     joined(bits, |at| {
@@ -73,6 +114,9 @@ fn chosen(width: Lane, a: &str, b: &str, name: &str) -> String {
 }
 
 /// 切り詰める和か差 `name`。
+///
+/// # 契約
+/// - 後: 欄ごとに 2 ビット広げて計算し、欄の範囲に切り詰めた 128 ビットの式
 fn saturated(sign: Sign, width: Lane, a: &str, b: &str, name: &str) -> String {
     let bits = width.bits();
     let up = extend(sign, 2);
@@ -147,6 +191,12 @@ fn bin(op: VectorBin, a: &str, b: &str) -> String {
 }
 
 /// 真偽の 1 ビットの式 `holds` を、幅 `bits` の全てのビットへ広げた式。
+///
+/// # 契約
+/// - 後: 1 なら全てのビットが 1、0 なら 0 の式
+///
+/// 篩型で絞らない: 幅はどの値でも (式を書くだけ)
+#[flux_rs::spec(fn(u32, &str) -> String)]
 fn spread(bits: u32, holds: &str) -> String {
     format!("((_ sign_extend {}) {holds})", bits.saturating_sub(1))
 }
@@ -168,6 +218,12 @@ fn change(op: Change, a: &str) -> String {
 }
 
 /// 半分 `half` の、倍の幅 `doubled` の欄 `at` に当たる欄の番号。
+///
+/// # 契約
+/// - 後: 下位なら `at`、上位なら `at` に倍の幅の欄の数を足した番号
+///
+/// 篩型で絞らない: 番号はどの値でも
+#[flux_rs::spec(fn(Half, Lane, u32) -> u32)]
 fn halved(half: Half, doubled: Lane, at: u32) -> u32 {
     match half {
         Half::Low => at,

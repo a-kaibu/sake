@@ -1,0 +1,451 @@
+//! DirectDraw 7: ddraw.dll の `DirectDrawCreateEx` と、IDirectDraw7・IDirectDraw・
+//! IDirectDrawSurface7・IDirectDrawPalette・IDirectDrawClipper の方法。
+//!
+//! オブジェクトはゲストのメモリの COM の区画 ([`super::ole32::com`]) で、その番地から状態を引く。面の画素は
+//! ゲストのメモリに置き、Lock はその番地を返す。主面への転送は、クリッパのウィンドウの面へ書いて
+//! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
+
+pub mod cases;
+pub mod api;
+pub(crate) mod drivers;
+pub(crate) mod faces;
+mod memory;
+pub(crate) mod modes;
+mod needs;
+pub mod d3d;
+pub mod blit;
+mod desc;
+pub(crate) mod query;
+mod legacy;
+mod life;
+#[cfg(kani)]
+mod proofs;
+mod raster;
+mod tables;
+mod surface;
+mod tex;
+pub mod vtables;
+
+use std::collections::BTreeMap;
+
+use self::blit::{Format, Plane, Rect};
+
+use super::user32::Hwnd;
+
+pub(crate) use self::life::Object;
+
+/// オブジェクトの種類。
+#[derive(Debug)]
+pub(crate) enum Kind {
+    /// IDirectDraw7。
+    Device(Device),
+    /// 同じ DirectDraw の古い版のインターフェイス。参照の数は別に数える (実機: 個別に解放できる — ddver.golden)。
+    LegacyVersioned {
+        /// IDirectDraw7 のオブジェクト。
+        device: u32,
+        /// インターフェイスの版。
+        version: life::Version,
+    },
+    /// IDirectDrawSurface7。
+    Surface(Surface),
+    /// IDirectDrawPalette。
+    Palette(Palette),
+    /// IDirectDrawClipper。
+    Clipper(Clipper),
+    /// IDirect3D7。
+    D3d7 {
+        /// IDirectDraw7 のオブジェクト。
+        device: u32,
+    },
+    /// IDirect3DDevice7。Direct3D の描画の装置。
+    Device7(Box<Device7>),
+    /// IDirect3DVertexBuffer7。Direct3D の頂点バッファ。
+    VertexBuffer7(VertexBuffer7),
+}
+
+/// 状態ブロックの中身 — (種類, (ステート, 値) の列)。種類 0 は begin/end の録画。
+#[derive(Debug)]
+pub(crate) struct StateBlock(pub(crate) u32, pub(crate) Vec<(u32, u32)>);
+
+/// 装置の描く仕組み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rasterizer {
+    /// RGB Emulation (ソフトウェア)。
+    Rgb,
+    /// Direct3D HAL。
+    Hal,
+    /// Direct3D T&L HAL。
+    Tnl,
+}
+
+/// IDirect3DDevice7 の状態。
+#[derive(Debug)]
+pub(crate) struct Device7 {
+    /// 描く仕組み (装置を作った GUID)。
+    pub(crate) rasterizer: Rasterizer,
+    /// この装置を作った IDirect3D7 のオブジェクト (GetDirect3D が返す)。
+    pub(crate) d3d: u32,
+    /// 描画先の面 (参照を一つ持つ)。
+    pub(crate) surface: u32,
+    /// 描画時に直接使う変換済み頂点バッファ。装置が参照を一つ持つ。
+    pub(crate) vertex_buffer: Option<u32>,
+    /// レンダーステート (0 から 255。無効なステートの値は読まない)。
+    pub(crate) states: [u32; 256],
+    /// BeginScene と EndScene の間か。
+    pub(crate) in_scene: bool,
+    /// ビューポート (x・y・幅・高さ・minz・maxz のビット)。既定は描画先いっぱいで z は 0 から 1。
+    pub(crate) viewport: [u32; 6],
+    /// 変換の行列 (種類 1 から 6 のそれぞれ 16 個のビット。既定は単位)。
+    pub(crate) transforms: [[u32; 16]; 7],
+    /// SetTexture で据えたテクスチャの面 (段, ポインタ)。実機は検査しないので何でも入る
+    /// (d3d7tex.golden — NULL も面でないものも段 99 も DD_OK)。
+    pub(crate) textures: Vec<(u32, u32)>,
+    /// SetTextureStageState で書いた値 (段, ステート, 値)。実機は検査しないので段 99 も
+    /// ステート 99 も DD_OK (d3d7tss.golden)。読みは既定に倒す。
+    pub(crate) texstates: Vec<(u32, u32, u32)>,
+    /// SetMaterial で据えた材料 (17 個のビット — diffuse・ambient・specular・emissive の
+    /// r,g,b,a と power)。既定は全部 0。
+    pub(crate) material: [u32; 17],
+    /// SetLight で据えた光 (番号, 26 個のビット, 灯いているか)。D3DLIGHT7 は type・
+    /// diffuse・specular・ambient・position・direction・range から phi まで。
+    pub(crate) lights: Vec<(u32, [u32; 26], bool)>,
+    /// BeginStateBlock から EndStateBlock の間に録っている (ステート, 値) の列。
+    /// 録画の間は SetRenderState が装置でなくここに書く (実機: d3d7sb.golden の sb-mid)。
+    pub(crate) recording: Option<Vec<(u32, u32)>>,
+    /// 状態ブロック (トークンは番号 + 1)。消されたものは `None` — apply すると
+    /// 何もせず DD_OK、もう一度消すと 0x88760834 (d3d7sb.golden)。
+    pub(crate) state_blocks: Vec<Option<StateBlock>>,
+    /// クリップの状態 — (status, x/y の extents のビット)。実機の既定は status 0x01fff000、
+    /// minx/miny が 2048.0・maxx/maxy が 0 (d3d7clip.golden の cs0)。z の extents は EXTENTS2 では書かない。
+    pub(crate) clip_status: (u32, [u32; 4]),
+    /// ユーザー定義のクリップ面 — index ごとの 4 つの float。
+    pub(crate) clip_planes: Vec<(u32, [u32; 4])>,
+
+}
+
+/// IDirect3DVertexBuffer7 の状態。頂点の並びはゲストのメモリにあり、Lock はその番地を返す。
+#[derive(Debug)]
+pub(crate) struct VertexBuffer7 {
+    /// 頂点の形 (FVF)。実機は 0 でも作れる (d3d7vb.golden の cvb-fvf0)。
+    pub(crate) fvf: u32,
+    /// 頂点の数。
+    pub(crate) numverts: u32,
+    /// 頂点の並びのゲストのメモリの番地。
+    pub(crate) memory: u32,
+}
+
+/// テクスチャのステージのステートの既定 (実機: d3d7tss.golden)。COLOROP (1) は段 0 が
+/// MODULATE (4) で他は DISABLE (1)、ALPHAOP (4) は段 0 が SELECTARG1 (2) で他は DISABLE、
+/// COLORARG1 (2) は TEXTURE (2)、COLORARG2 (3) は CURRENT (1)、ALPHAARG1 (5)・ALPHAARG2 (6) も
+/// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。0 は 0xffffffff、
+/// MAXANISOTROPY (21) は 1 (実機: d3d7halcopy.golden の tss)。
+///
+/// # 契約
+/// - 拒む: 失敗しない
+/// - 後: 段とステートの既定の値 @kani(ddraw_stage_defaults)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
+pub(crate) const fn texstate_default(stage: u32, state: u32) -> u32 {
+    match state {
+        1 | 4 => {
+            if stage == 0 {
+                if state == 1 { 4 } else { 2 }
+            } else {
+                1
+            }
+        }
+        0 => 0xffff_ffff,
+        2 | 5 => 2,
+        3 | 6 | 12..=14 | 16..=18 | 21 => 1,
+        _ => 0,
+    }
+}
+
+/// DirectDraw の状態。
+#[derive(Debug)]
+pub(crate) struct Device {
+    /// SetCooperativeLevel (DDSCL_NORMAL) で決めたウィンドウ。
+    pub(crate) level: Option<Hwnd>,
+    /// 排他の協調レベルか (DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN)。
+    pub(crate) exclusive: bool,
+    /// 主面。
+    pub(crate) primary: Option<u32>,
+    /// 7 より古い版のインターフェイス。
+    pub(crate) older: life::Older,
+    /// IDirect3D7 のオブジェクト (本体と一緒に壊れる)。
+    pub(crate) d3d: Option<u32>,
+    /// 本体の参照を持たない、生きている面・色表・クリッパの数 ([`life::Hold::Loose`])。
+    pub(crate) loose: u32,
+    /// 表示モード (幅・高さ・深さ)。参照機の既定は 2560×1440・32 (ddcaps.golden)。
+    pub(crate) mode: (u32, u32, u32),
+}
+
+impl Default for Device {
+    /// 実機の既定 — 参照機の表示 2560×1440・32 ビット (ddcaps.golden)。
+    fn default() -> Self {
+        Self { level: None, exclusive: false, primary: None, older: life::Older::default(), d3d: None, loose: 0, mode: (2560, 1440, 32) }
+    }
+}
+
+/// 面の役目。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    /// 主面 (画面)。画素のメモリを持たない。
+    Primary,
+    /// 連鎖の主面。排他レベルの連鎖は画素のメモリを持ち、Flip で前の面の画素を見せる。
+    PrimaryChain {
+        /// 画素の先頭の番地。
+        pixels: u32,
+        /// 確保した長さ。
+        reserved: u32,
+    },
+    /// オフスクリーン面。画素はゲストのメモリにある。
+    Offscreen {
+        /// 画素の先頭の番地。
+        pixels: u32,
+        /// 確保した長さ。
+        reserved: u32,
+        /// 画素のメモリの場所。
+        memory: memory::Memory,
+        /// 面の種類。
+        shape: memory::Shape,
+    },
+}
+
+/// Flip の連鎖の中の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Chain {
+    /// 連鎖でない面。
+    None,
+    /// 連鎖の先頭 (front buffer)。`next` は最初の裏の面。
+    Front {
+        /// 連鎖の次の面。
+        next: u32,
+        /// 裏の面の数 (GetSurfaceDesc の dwBackBufferCount)。
+        backs: u32,
+    },
+    /// 連鎖の裏の面 (back buffer)。`next` は次の面 (最後は先頭)。
+    Back {
+        /// 連鎖の次の面。
+        next: u32,
+    },
+}
+
+/// 面の状態。
+#[derive(Debug)]
+pub(crate) struct Surface {
+    /// 作った DirectDraw。
+    pub(crate) device: u32,
+    /// 一意さの数 (GetUniquenessValue) — 1 から始めて ChangeUniquenessValue で増やす。
+    pub(crate) uniqueness: u32,
+    /// 貼り付けたユーザーのデータ (SetPrivateData) — GUID のバイト列を鍵に。
+    pub(crate) private_data: std::collections::BTreeMap<[u8; 16], Vec<u8>>,
+    /// 役目。
+    pub(crate) role: Role,
+    /// 画素の並び。
+    pub(crate) plane: Plane,
+    /// Lock している矩形 (NULL で Lock した全体も面いっぱいの矩形に直して入れる)。
+    pub(crate) locks: Vec<Rect>,
+    /// 転送元の色のキー (DDCKEY_SRCBLT)。
+    pub(crate) key: Option<u32>,
+    /// 付けた色表。
+    pub(crate) palette: Option<u32>,
+    /// 付けたクリッパ。
+    pub(crate) clipper: Option<u32>,
+    /// Flip の連鎖の中の位置。
+    pub(crate) chain: Chain,
+    /// GetDC が返した DC (開いていれば)。
+    pub(crate) dc: Option<crate::win::gdi32::Lent>,
+    /// DDSCAPS_3DDEVICE を指定して作った面か。
+    pub(crate) d3d: bool,
+    /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
+    pub(crate) zbuffer: bool,
+    /// 貼り付けられた深度の面 (AddAttachedSurface)。
+    pub(crate) zbuf: Option<u32>,
+    /// 画素の確保を持つか。DuplicateSurface の写しは元の面に借りるので外さない。
+    pub(crate) owns_backing: bool,
+    /// ゲストに渡した面のインターフェイスの版。
+    pub(crate) faces: faces::Faces,
+}
+
+impl Surface {
+    /// 同じ画素の番地を見る写し (DuplicateSurface)。画素の確保と、元の面が貸した DC は持たない。
+    ///
+    /// # 契約
+    /// - 後: 画素の確保と貸した DC の他は同じ面 @test(sake::guests ddrest::the_default_host_matches_windows)
+    pub(crate) fn duplicate(&self) -> Self {
+        Surface {
+            device: self.device,
+            uniqueness: self.uniqueness,
+            private_data: self.private_data.clone(),
+            role: self.role,
+            plane: self.plane,
+            locks: self.locks.clone(),
+            key: self.key,
+            palette: self.palette,
+            clipper: self.clipper,
+            chain: self.chain,
+            dc: None,
+            d3d: self.d3d,
+            faces: self.faces,
+            zbuffer: self.zbuffer,
+            zbuf: self.zbuf,
+            owns_backing: false,
+        }
+    }
+
+    /// 画素の番地と確保した長さ (連鎖の主面かオフスクリーン面)。画素を持たない主面は `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 失敗しない
+    /// - 後: 面の画素の番地と確保した長さ (画素を持たなければ `None`)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
+    pub(crate) const fn backing(&self) -> Option<(u32, u32)> {
+        match self.role {
+            Role::Primary => None,
+            Role::PrimaryChain { pixels, reserved } | Role::Offscreen { pixels, reserved, .. } => Some((pixels, reserved)),
+        }
+    }
+
+    /// 画素の番地を連鎖の回転で取り換える。
+    ///
+    /// # 契約
+    /// - 拒む: 失敗しない
+    /// - 後: 画素の番地と確保した長さを `backing` にし、前の値を返す (画素を持たなければ `None`)
+    /// - 変える: self.role
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Option<(u32, u32)>) -> Option<(u32, u32)>)]
+    pub(crate) const fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
+        let old = self.backing();
+        if let Some((pixels, reserved)) = backing {
+            self.role = match self.role {
+                Role::Primary => Role::Primary,
+                Role::PrimaryChain { .. } => Role::PrimaryChain { pixels, reserved },
+                Role::Offscreen { memory, shape, .. } => Role::Offscreen { pixels, reserved, memory, shape },
+            };
+        }
+        old
+    }
+}
+
+impl Surface {
+    /// DDSCAPS_TEXTURE を指定して作った面か。
+    ///
+    /// # 契約
+    /// - 後: テクスチャの面なら真 @test(sake::guests d3d7hal::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙子を見るだけ
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(crate) const fn is_texture(&self) -> bool {
+        matches!(self.role, Role::Offscreen { shape: memory::Shape::Texture, .. })
+    }
+
+    /// DDSCAPS の値 (実機: 主面 0x1000C200、システムメモリ 0x840、ビデオメモリ 0x10004040。
+    /// 連鎖の面は COMPLEX・FLIP と、先頭は FRONTBUFFER、裏は BACKBUFFER を持つ)。
+    ///
+    /// # 契約
+    /// - 後: 面の役割と連鎖の位置の DDSCAPS (実機の値)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(crate) const fn caps(&self) -> u32 {
+        let base = match self.role {
+            Role::Primary | Role::PrimaryChain { .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
+            Role::Offscreen { memory, shape, .. } => memory.caps() | shape.caps(),
+        };
+        let chained = match self.chain {
+            Chain::None => base,
+            Chain::Front { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_FRONTBUFFER,
+            Chain::Back { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_BACKBUFFER,
+        };
+        let with_d3d = if self.d3d { chained | DDSCAPS_3DDEVICE } else { chained };
+        if self.zbuffer { with_d3d | DDSCAPS_ZBUFFER } else { with_d3d }
+    }
+
+    /// 画素の形式。
+    ///
+    /// # 契約
+    /// - 後: 面の画素の形式
+    pub(crate) const fn format(&self) -> Format {
+        self.plane.format()
+    }
+}
+
+/// 色表の状態。
+#[derive(Debug)]
+pub(crate) struct Palette {
+    /// 作ったときの DDPCAPS_* (GetCaps はこれを返す)。
+    pub(crate) caps: u32,
+    /// 深さに応じた色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256) の PALETTEENTRY (赤・緑・青・フラグ)。
+    pub(crate) entries: Vec<[u8; 4]>,
+}
+
+impl Palette {
+    /// 深さのフラグに応じた色数。
+    ///
+    /// # 契約
+    /// - 前: `caps` は深さのフラグを 1 つだけ持つ
+    /// - 拒む: 失敗しない
+    /// - 後: 色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32) -> u32)]
+    pub(crate) const fn colors(caps: u32) -> u32 {
+        if caps & 0x100 != 0 { 2 } else if caps & 0x200 != 0 { 4 } else if caps & 0x1 != 0 { 16 } else { 256 }
+    }
+}
+
+/// クリッパの状態。
+#[derive(Debug)]
+pub(crate) struct Clipper {
+    /// SetHWnd のウィンドウ。
+    pub(crate) hwnd: Option<Hwnd>,
+    /// SetClipList の矩形 (決めていなければ `None`)。
+    pub(crate) rects: Option<Vec<Rect>>,
+}
+
+/// プロセスの DirectDraw のオブジェクト: ゲストの番地から状態へ。
+#[derive(Debug, Default)]
+pub struct Ddraw {
+    pub(crate) objects: BTreeMap<u32, Object>,
+    /// 作ったオブジェクトの数 (次のオブジェクトの [`Object::serial`])。
+    pub(crate) made: u64,
+}
+
+pub(crate) const DDSCAPS_BACKBUFFER: u32 = 0x4;
+pub(crate) const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
+pub(crate) const DDSCAPS_COMPLEX: u32 = 0x8;
+pub(crate) const DDSCAPS_FLIP: u32 = 0x10;
+pub(crate) const DDSCAPS_FRONTBUFFER: u32 = 0x20;
+pub(crate) const DDSCAPS_OFFSCREENPLAIN: u32 = 0x40;
+pub(crate) const DDSCAPS_PRIMARYSURFACE: u32 = 0x200;
+pub(crate) const DDSCAPS_SYSTEMMEMORY: u32 = 0x800;
+pub(crate) const DDSCAPS_TEXTURE: u32 = 0x1000;
+pub(crate) const DDSCAPS_3DDEVICE: u32 = 0x2000;
+pub(crate) const DDSCAPS_VIDEOMEMORY: u32 = 0x4000;
+pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
+pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
+pub(crate) const DDSCAPS_NONLOCALVIDMEM: u32 = 0x2000_0000;
+
+impl crate::win::ctx::DllState for Ddraw {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.ddraw, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.ddraw
+    }
+}
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Ddraw`] の [`crate::win::api::Dll::tables`])。win/ddraw/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+    &api::APIS,
+    &drivers::APIS,
+];
+
+impl crate::win::ctx::SetsLastError for Ddraw {}

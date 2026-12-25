@@ -7,6 +7,13 @@ use crate::inst::{AddSub, CompareWith, CrcPoly, Data, Extend, Inst, Operand, Oth
 use crate::state::{Nzcv, Size};
 
 /// レジスタどうしのデータ処理の命令。
+///
+/// # 契約
+/// - 拒む: この CPU に無い組なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     let data = match (flag(word, 28), field(word, 21, 4)) {
         (false, 0b0000..=0b0111) => logic(word),
@@ -27,11 +34,24 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// 足すか引くか (ビット 30)。
+///
+/// # 契約
+/// - 後: ビット 30 が 1 なら引く
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> AddSub)]
 pub(super) const fn add_or_sub(word: u32) -> AddSub {
     if flag(word, 30) { AddSub::Sub } else { AddSub::Add }
 }
 
 /// ずらしたレジスタのオペランド。
+///
+/// # 契約
+/// - 拒む: ずらす量が幅を越えれば `None`
+/// - 後: ビット 16 からのレジスタを、ビット 22 からの種類とビット 10 からの量でずらすオペランド
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Operand>)]
 const fn shifted(word: u32) -> Option<Operand> {
     let amount = field(word, 10, 6);
     if amount >= size(word).bits() {
@@ -41,6 +61,13 @@ const fn shifted(word: u32) -> Option<Operand> {
 }
 
 /// ビットごとの演算。
+///
+/// # 契約
+/// - 拒む: ずらす量が幅を越えれば `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn logic(word: u32) -> Option<Data> {
     let Some(rhs) = shifted(word) else { return None };
     let (op, flags) = logic_kind(word);
@@ -48,6 +75,13 @@ const fn logic(word: u32) -> Option<Data> {
 }
 
 /// ずらしたレジスタの足し算・引き算。
+///
+/// # 契約
+/// - 拒む: ずらす量が幅を越えるか、種類が右回しなら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn add_sub_shifted(word: u32) -> Option<Data> {
     if field(word, 22, 2) == 3 {
         return None;
@@ -58,6 +92,13 @@ const fn add_sub_shifted(word: u32) -> Option<Data> {
 }
 
 /// 広げたレジスタの足し算・引き算。
+///
+/// # 契約
+/// - 拒む: ずらす量が 4 を越えれば `None`
+/// - 後: 語が表す命令 (一つ目と、フラグを書かない形の書き込み先の 31 番は SP)
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn add_sub_extended(word: u32) -> Option<Data> {
     let amount = field(word, 10, 3);
     if amount > 4 {
@@ -73,6 +114,12 @@ const fn add_sub_extended(word: u32) -> Option<Data> {
 }
 
 /// 広げ方の番号 (下位 3 ビット) が表す広げ方。
+///
+/// # 契約
+/// - 後: 0 から順に UXTB・UXTH・UXTW・UXTX・SXTB・SXTH・SXTW・SXTX
+///
+/// 篩型で絞らない: 欄の値で、下位 3 ビットだけを読む
+#[flux_rs::spec(fn(u32) -> Extend)]
 pub(super) const fn extend_kind(bits: u32) -> Extend {
     match bits % 8 {
         0 => Extend::Uxtb,
@@ -87,6 +134,13 @@ pub(super) const fn extend_kind(bits: u32) -> Extend {
 }
 
 /// 桁上がりつきの足し算・引き算。
+///
+/// # 契約
+/// - 拒む: ビット 10 から 15 が 0 でなければ `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn add_sub_carry(word: u32) -> Option<Data> {
     if field(word, 10, 6) != 0 {
         return None;
@@ -96,6 +150,13 @@ const fn add_sub_carry(word: u32) -> Option<Data> {
 }
 
 /// 条件つき比較。
+///
+/// # 契約
+/// - 拒む: ビット 29 が 0 か、ビット 10 か 4 が 1 なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn compare(word: u32) -> Option<Data> {
     if !flag(word, 29) || flag(word, 10) || flag(word, 4) {
         return None;
@@ -106,6 +167,13 @@ const fn compare(word: u32) -> Option<Data> {
 }
 
 /// 条件つき選択。
+///
+/// # 契約
+/// - 拒む: ビット 29 か 11 が 1 なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn select(word: u32) -> Option<Data> {
     if flag(word, 29) || flag(word, 11) {
         return None;
@@ -120,6 +188,13 @@ const fn select(word: u32) -> Option<Data> {
 }
 
 /// 二つのレジスタの割り算・シフト・CRC。
+///
+/// # 契約
+/// - 拒む: ビット 29 が 1、無い番号、CRC の幅が sf と合わなければ `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn binary(word: u32) -> Option<Data> {
     if flag(word, 29) {
         return None;
@@ -141,6 +216,13 @@ const fn binary(word: u32) -> Option<Data> {
 }
 
 /// 一つのレジスタの並べ替えと数え上げ。
+///
+/// # 契約
+/// - 拒む: ビット 29 が 1 か、無い番号なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn unary(word: u32) -> Option<Data> {
     if flag(word, 29) {
         return None;
@@ -159,6 +241,13 @@ const fn unary(word: u32) -> Option<Data> {
 }
 
 /// 掛け算。
+///
+/// # 契約
+/// - 拒む: ビット 29 か 30 が 1、または無い番号なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Data>)]
 const fn multiply(word: u32) -> Option<Data> {
     if field(word, 29, 2) != 0 {
         return None;

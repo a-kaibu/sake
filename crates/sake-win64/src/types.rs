@@ -4,25 +4,19 @@
 //! 32 ビットの関数が受け取る形へ、その答えを 64 ビットの形へ写す。写すと値が変わるもの (32 ビットに収まらない番地など) は
 //! [`Lost`] で断り、切り詰めた値は渡さない。
 
-use sake_save::{Input, LoadError, Save, Writer};
 use core::str::Split;
 
 /// 表。関数の行は「DLL、名前」の順、その後ろに構造体の行が名前の順に並ぶ。
 const TABLE: &str = include_str!("types/win32.tsv");
-/// sake の x64 の kernelbase.dll だけが呼ぶ、互換層の口 (guest/crt/kernelbase.c) の同じ形の表。
-const SAKE: &str = include_str!("types/sake.tsv");
 
 /// 番地の先を、関数がどう使うか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
     /// 読むだけ。
-    #[save(1)]
     Read,
     /// 書くだけ。
-    #[save(2)]
     Write,
     /// 読んで書くか、分からない。
-    #[save(3)]
     Both,
 }
 
@@ -136,27 +130,26 @@ pub enum Lost {
     Interface,
     /// 重なった欄のどれが入っているか分からない。
     Union,
-    /// 並びの長さが構造体の大きさで割り切れないか、長すぎる。
+    /// バイト列の長さが構造体と違う。
     Length,
-    /// 関数が戻った後も書く構造体。
-    Kept,
 }
 
-/// 名前の順に並ぶ表 `table` の、頭が `kind` の行を、続く欄 `key` で探す。
+/// 表の、頭が `kind` の行を、続く欄 `key` で探す。
 ///
 /// # 契約
 /// - 拒む: その行が無ければ `None` @test(sake-win64::types tests::a_missing_name_is_not_found)
 /// - 後: `key` の後ろの欄 @test(sake-win64::types tests::known_functions_are_read)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
-fn row(table: &'static str, kind: &str, key: &str) -> Option<Split<'static, char>> {
+#[flux_rs::spec(fn(&str, &str) -> Option<Split<char>>)]
+fn row(kind: &str, key: &str) -> Option<Split<'static, char>> {
     let wanted = format!("{kind}\t{key}\t");
     // 行は種類と名前の順に並ぶので、行の始まりを二分して探す。
-    let (mut low, mut high) = (0, table.len());
+    let (mut low, mut high) = (0, TABLE.len());
     while low < high {
-        let middle = table.floor_char_boundary(low.midpoint(high));
-        let start = table.get(..middle)?.rfind('\n').map_or(0, |at| at.saturating_add(1));
-        let line = table.get(start..)?.split('\n').next()?;
+        let middle = TABLE.floor_char_boundary(low.midpoint(high));
+        let start = TABLE.get(..middle)?.rfind('\n').map_or(0, |at| at.saturating_add(1));
+        let line = TABLE.get(start..)?.split('\n').next()?;
         if let Some(rest) = line.strip_prefix(wanted.as_str()) {
             return Some(rest.split('\t'));
         }
@@ -169,54 +162,7 @@ fn row(table: &'static str, kind: &str, key: &str) -> Option<Split<'static, char
     None
 }
 
-/// 種類の字句で書く。名前は、読む側の表の中の同じ字句を指す。
-impl Save for Kind {
-    fn save(&self, out: &mut Writer) {
-        self.code().save(out);
-    }
-
-    fn load(input: Input<'_>) -> Result<Kind, LoadError> {
-        let code = String::load(input)?;
-        let kind = if let Some(to) = code.strip_prefix('*') {
-            in_table(to).map(Kind::To)
-        } else if let Some(name) = code.strip_prefix('=') {
-            in_table(name).map(Kind::Struct)
-        } else if let Some(bytes) = code.strip_prefix('b') {
-            bytes.parse().ok().map(Kind::Same)
-        } else {
-            in_table(&code).and_then(Kind::parse)
-        };
-        kind.ok_or(LoadError::Newer)
-    }
-}
-
-/// 表の中の、`text` と同じ字句。
-fn in_table(text: &str) -> Option<&'static str> {
-    [TABLE, SAKE].into_iter().find_map(|table| table.get(table.find(text)?..)?.get(..text.len()))
-}
-
 impl Kind {
-    /// [`Kind::parse`] が読む字句。
-    ///
-    /// # 契約
-    /// - 後: 読むと同じ種類になる字句 @test(sake-win64::types tests::every_kind_comes_back_from_a_save)
-    fn code(self) -> String {
-        match self {
-            Self::Same(bytes) => format!("b{bytes}"),
-            Self::OwnSize => "s".to_owned(),
-            Self::Handle => "H".to_owned(),
-            Self::Pointer => "p".to_owned(),
-            Self::Opaque => "v".to_owned(),
-            Self::Function => "c".to_owned(),
-            Self::Interface => "I".to_owned(),
-            Self::Signed => "z".to_owned(),
-            Self::Unsigned => "Z".to_owned(),
-            Self::Union => "u".to_owned(),
-            Self::Struct(name) => format!("={name}"),
-            Self::To(to) => format!("*{to}"),
-        }
-    }
-
     /// 種類の字句 `code`。
     ///
     /// # 契約
@@ -224,6 +170,7 @@ impl Kind {
     /// - 後: その種類 @test(sake-win64::types tests::every_row_is_read)
     ///
     /// 篩型で絞らない: 字句はどの長さでも (比べるだけ)
+    #[flux_rs::spec(fn(&str) -> Option<Kind>)]
     fn parse(code: &'static str) -> Option<Self> {
         Some(match code {
             "s" => Self::OwnSize,
@@ -253,6 +200,7 @@ impl Kind {
     /// - 後: 種類の字句ならその種類、他は構造体 @test(sake-win64::types tests::known_functions_are_read)
     ///
     /// 篩型で絞らない: 字句はどの長さでも (比べるだけ)
+    #[flux_rs::spec(fn(&str) -> Kind)]
     #[must_use]
     pub fn pointed(code: &'static str) -> Self {
         Self::parse(code).unwrap_or(Self::Struct(code))
@@ -265,6 +213,7 @@ impl Kind {
     /// - 後: 両方の大きさ @test(sake-win64::types tests::sizes_follow_the_width)
     ///
     /// 篩型で絞らない: 大きさは表の値のまま
+    #[flux_rs::spec(fn(Self) -> Option<(usize, usize)>)]
     #[must_use]
     pub fn sizes(self) -> Option<(usize, usize)> {
         Some(match self {
@@ -277,43 +226,6 @@ impl Kind {
             Self::Handle | Self::Pointer | Self::Opaque | Self::Function | Self::Interface | Self::Signed | Self::Unsigned | Self::Union | Self::To(_) => (4, 8),
         })
     }
-
-    /// 64 ビットの形の値 `wide` を、32 ビットの形にする。
-    ///
-    /// # 契約
-    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    /// - 後: [`Structure::to_narrow`] か [`narrow_word`] の値 @test(sake-win64::call tests::copies_come_back)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
-    pub fn narrowed(self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
-        match self {
-            Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_narrow(wide),
-            Self::Same(_) | Self::OwnSize => Ok(wide.to_vec()),
-            Self::Handle | Self::Pointer | Self::Opaque | Self::Function | Self::Interface | Self::Signed | Self::Unsigned | Self::Union | Self::To(_) => Ok(narrow_word(self, long(wide, 0)?)?.to_le_bytes().to_vec()),
-        }
-    }
-
-    /// 32 ビットの形の値 `narrow` を、64 ビットの形の場所 `wide` へ写す。
-    ///
-    /// # 契約
-    /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    /// - 後: [`Structure::to_wide`] か [`widen_word`] の値 @test(sake-win64::call tests::copies_come_back)
-    /// - 変える: wide
-    /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
-    #[flux_rs::spec(fn(Kind, &[u8], &mut [u8]) -> Result<(), Lost>)]
-    pub fn widened(self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
-        match self {
-            Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_wide(narrow, wide),
-            Self::Same(_) | Self::OwnSize => put(wide, 0, narrow),
-            Self::Handle | Self::Pointer | Self::Opaque | Self::Function | Self::Interface | Self::Signed | Self::Unsigned | Self::Union | Self::To(_) => {
-                let value = widen_word(self, word(narrow, 0)?);
-                narrow_word(self, value)?;
-                put(wide, 0, &value.to_le_bytes())
-            }
-        }
-    }
 }
 
 impl Value {
@@ -324,6 +236,7 @@ impl Value {
     /// - 後: その種類 @test(sake-win64::types tests::known_functions_are_read)
     ///
     /// 篩型で絞らない: 字句はどの長さでも (比べるだけ)
+    #[flux_rs::spec(fn(&str) -> Option<Value>)]
     fn parse(code: &'static str) -> Option<Self> {
         let direction = match code.as_bytes().first()? {
             b'<' => Direction::Read,
@@ -356,10 +269,10 @@ impl Value {
 /// - 後: 答えと引数の種類 @test(sake-win64::types tests::known_functions_are_read)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
+#[flux_rs::spec(fn(&str, &str) -> Option<Function>)]
 #[must_use]
 pub fn function(module: &str, name: &str) -> Option<Function> {
-    let table = if module == "sake" { SAKE } else { TABLE };
-    let mut columns = row(table, "fn", &format!("{module}\t{name}"))?;
+    let mut columns = row("fn", &format!("{module}\t{name}"))?;
     let answer = columns.next()?;
     let params = columns.next()?;
     let answer = if answer == "-" { None } else { Some(Value::parse(answer)?) };
@@ -379,9 +292,10 @@ pub fn function(module: &str, name: &str) -> Option<Function> {
 /// - 後: 両方の大きさと欄 @test(sake-win64::types tests::a_window_class_changes_width)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
+#[flux_rs::spec(fn(&str) -> Option<Structure>)]
 #[must_use]
 pub fn structure(name: &str) -> Option<Structure> {
-    let mut columns = row(TABLE, "struct", name)?;
+    let mut columns = row("struct", name)?;
     let narrow = columns.next()?.parse().ok()?;
     let wide = columns.next()?.parse().ok()?;
     let mut fields = Vec::new();
@@ -401,6 +315,7 @@ pub fn structure(name: &str) -> Option<Structure> {
 /// - 後: ハンドルは下の 32 ビット、他は同じ値 @test(sake-win64::types tests::narrowing_and_widening_give_back_the_value)
 ///
 /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
+#[flux_rs::spec(fn(Kind, u64) -> Result<u32, Lost>)]
 pub fn narrow_word(kind: Kind, value: u64) -> Result<u32, Lost> {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     let low = u32::from_le_bytes([a, b, c, d]);
@@ -425,6 +340,7 @@ pub fn narrow_word(kind: Kind, value: u64) -> Result<u32, Lost> {
 /// - 後: ハンドルと符号つきの整数は符号を広げ、他は上を 0 にする @test(sake-win64::types tests::narrowing_and_widening_give_back_the_value)
 ///
 /// 篩型で絞らない: 値はどれでも (幅を広げるだけ)
+#[flux_rs::spec(fn(Kind, u32) -> u64)]
 #[must_use]
 pub fn widen_word(kind: Kind, value: u32) -> u64 {
     match kind {
@@ -441,6 +357,7 @@ impl Structure {
     /// - 後: 32 ビットの大きさのバイト列。自分の大きさの欄は、64 ビットの大きさなら 32 ビットの大きさに変わる @test(sake-win64::types tests::a_window_class_changes_width)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ断る)
+    #[flux_rs::spec(fn(&Self, &[u8]) -> Result<Vec<u8>, Lost>)]
     pub fn to_narrow(&self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
         if wide.len() != self.wide {
             return Err(Lost::Length);
@@ -492,6 +409,7 @@ impl Structure {
 /// - 後: `from` は `to`、他はそのまま @test(sake-win64::types tests::a_window_class_changes_width)
 ///
 /// 篩型で絞らない: 値はどれでも (比べるだけ)
+#[flux_rs::spec(fn(u32, usize, usize) -> u32)]
 fn resized(value: u32, from: usize, to: usize) -> u32 {
     match u32::try_from(to) {
         Ok(to) if usize::try_from(value) == Ok(from) => to,
@@ -506,6 +424,7 @@ fn resized(value: u32, from: usize, to: usize) -> u32 {
 /// - 後: その位置の語 @test(sake-win64::types tests::a_window_class_changes_width)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら断る)
+#[flux_rs::spec(fn(&[u8], usize) -> Result<u32, Lost>)]
 fn word(bytes: &[u8], at: usize) -> Result<u32, Lost> {
     bytes.get(at..).and_then(<[u8]>::first_chunk).copied().map(u32::from_le_bytes).ok_or(Lost::Length)
 }
@@ -517,6 +436,7 @@ fn word(bytes: &[u8], at: usize) -> Result<u32, Lost> {
 /// - 後: その位置の語 @test(sake-win64::types tests::a_window_class_changes_width)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外なら断る)
+#[flux_rs::spec(fn(&[u8], usize) -> Result<u64, Lost>)]
 fn long(bytes: &[u8], at: usize) -> Result<u64, Lost> {
     bytes.get(at..).and_then(<[u8]>::first_chunk).copied().map(u64::from_le_bytes).ok_or(Lost::Length)
 }

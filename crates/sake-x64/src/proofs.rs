@@ -1,7 +1,7 @@
 //! Kani の証明: 64 ビットの式が全ての値で止まらず (panic しない)、足し算と引き算は 128 ビットの算術と同じ値になる。
 //! 32 ビットまでの幅は sake-cpu の証明が覆う。値の全ての意味は checks/x86-oracle/tests/x64.rs が実 CPU と比べる。
 //!
-//! `sake-ci kani` が解く。
+//! 各証明の展開の上限と範囲は `docs/proofs.tsv` に書き、`scripts/ci/kani.py` が照合する。
 
 use sake_cpu::Flags;
 
@@ -9,7 +9,6 @@ use crate::alu::{self, Shift};
 use crate::decode::parts;
 use crate::state::Width;
 
-/// 範囲: 64 ビットの全ての値の組と全てのキャリー。
 #[kani::proof]
 #[kani::unwind(1)]
 fn additions_and_subtractions_are_exact() {

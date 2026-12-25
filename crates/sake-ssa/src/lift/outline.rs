@@ -20,26 +20,6 @@ pub struct Outline {
     pub targets: [Option<u32>; 2],
 }
 
-/// 直接 call の継続番地と ret を、実際の分岐先とは別に記録する外形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Control {
-    /// 直接 call。復帰番地は命令の次の番地であるが、ret の結果を仮定しない。
-    Call,
-    /// スタックから実際の復帰先を読む ret (pop 即値を含む)。
-    Return,
-    /// 他の命令。
-    Other,
-}
-
-/// 外形と最後の命令の制御種別。`outline.targets` は従来通り実際の分岐先だけ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ControlledOutline {
-    /// ブロックの外形。
-    pub outline: Outline,
-    /// 最後の命令の制御種別。
-    pub control: Control,
-}
-
 /// `start` からのブロックの外形。引数は [`super::lift`] と同じ。
 ///
 /// # 契約
@@ -49,16 +29,6 @@ pub struct ControlledOutline {
 /// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Outline)]
 pub fn outline<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Outline {
-    outline_control(bus, start, gate, limit).outline
-}
-
-/// 外形と最後の命令の制御種別を同じ解読で求める。call の復帰番地は targets に足さない。
-///
-/// # 契約
-/// - 後: outline は従来の外形と同じ。Control::Call は直接 call、Return は実際の ret のときだけ @test(an_outline_agrees_with_the_lifted_block) @test(a_resume_is_not_a_static_call_target)
-/// - 変える: bus
-#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> ControlledOutline)]
-pub fn outline_control<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> ControlledOutline {
     let mut extent = Extent::default();
     let mut insts = 0usize;
     let mut branch = None;
@@ -79,12 +49,5 @@ pub fn outline_control<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limi
         Some(Op::Jcc { target, .. } | Op::Loop { target, .. }) => [Some(target), (target != end).then_some(end)],
         Some(_) => [None; 2],
     };
-    let control = if matches!(branch, Some(Op::Call { target: Target::Direct(_) })) {
-        Control::Call
-    } else if matches!(branch, Some(Op::Ret { .. })) {
-        Control::Return
-    } else {
-        Control::Other
-    };
-    ControlledOutline { outline: Outline { start, end, insts, targets }, control }
+    Outline { start, end, insts, targets }
 }

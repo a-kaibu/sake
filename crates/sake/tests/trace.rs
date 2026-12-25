@@ -7,7 +7,7 @@ use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
-use sake::host::{Browser, Page, PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream, StorageError};
+use sake::host::StorageError;
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
 use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, MOVECOPY, MOVECOPY_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
@@ -22,7 +22,7 @@ fn host(behavior: Behavior) -> FakeHost {
 }
 
 fn record(exe: &[u8], behavior: Behavior, options: Options) -> (Outcome, Trace) {
-    let (outcome, trace, _) = sake_windows::trace::record(host(behavior), &mut Reference, exe, options);
+    let (outcome, trace, _) = trace::record(host(behavior), &mut Reference, exe, options);
     (outcome, trace)
 }
 
@@ -32,7 +32,7 @@ fn round_trip(exe: &[u8], trace: &Trace, options: Options) -> Result<Outcome, Re
     let parsed = text::parse(&written)?;
     assert_eq!(&parsed, trace, "テキストを通すと記録が変わった");
     assert_eq!(text::write(&parsed), written);
-    sake_windows::trace::replay(&parsed, &mut Reference, exe, options)
+    trace::replay(&parsed, &mut Reference, exe, options)
 }
 
 fn behaviors() -> impl Strategy<Value = Behavior> {
@@ -78,7 +78,7 @@ proptest! {
         let removed = trace.events.remove(at);
         let duplicate = matches!(&removed, Event::Poll { finished: Some(polled), .. }
             if trace.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(other), .. } if other == polled)));
-        match sake_windows::trace::replay(&trace, &mut Reference, HEADLESS, Options::default()) {
+        match trace::replay(&trace, &mut Reference, HEADLESS, Options::default()) {
             Ok(_) => prop_assert!(duplicate, "消した {removed:?} を見つけなかった"),
             Err(error) => prop_assert!(matches!(error, ReplayError::Diverged(_)), "{error:?}"),
         }
@@ -103,28 +103,6 @@ proptest! {
 }
 
 proptest! {
-    /// 音の形式と速さの行は、どの値でも書いた通りに読め、無い表し方と有限の正の数でない速さは誤りになる。
-    #[test]
-    fn sound_formats_and_speeds_are_read_back(stream in any::<u32>(), rate in any::<u32>(), channels in any::<u16>(), bits in any::<u32>()) {
-        for sample in [SoundSample::Unsigned8, SoundSample::Signed16, SoundSample::Float32] {
-            let opened = Event::Sound(SoundKey::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels, sample } });
-            prop_assert_eq!(text::event(&text::line(&opened), 1), Ok(opened));
-        }
-        let unknown = format!("sound open {stream} {rate} {channels} 24");
-        prop_assert!(text::event(&unknown, 1).is_err());
-        let line = format!("sound speed {stream} {bits}");
-        match SoundSpeed::new(f32::from_bits(bits)) {
-            Some(speed) => {
-                prop_assert_eq!(speed.ratio().to_bits(), bits);
-                prop_assert_eq!(text::event(&line, 1), Ok(Event::Sound(SoundKey::Speed { stream: SoundStream(stream), speed })));
-                prop_assert_eq!(text::line(&Event::Sound(SoundKey::Speed { stream: SoundStream(stream), speed })), line);
-            }
-            None => prop_assert!(text::event(&line, 1).is_err()),
-        }
-    }
-}
-
-proptest! {
     #![proptest_config(ProptestConfig { cases: 6, ..ProptestConfig::default() })]
 
     /// 縮めた記録は元より短く、同じ終わり方で再生される。もう一度縮めても変わらない。
@@ -132,11 +110,11 @@ proptest! {
     fn a_minimized_run_keeps_its_end(behavior in behaviors()) {
         let behavior = Behavior { chunk: Some(behavior.chunk.unwrap_or(4)), duplicate: true, halt_after: None, ..behavior };
         let (outcome, trace) = record(HEADLESS, behavior, Options::default());
-        let minimized = sake_windows::trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap();
+        let minimized = trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap();
         prop_assert!(minimized.events.len() < trace.events.len(), "{} -> {}", trace.events.len(), minimized.events.len());
         let replayed = round_trip(HEADLESS, &minimized, Options::default()).unwrap();
         prop_assert_eq!(replayed.end, outcome.end);
-        prop_assert_eq!(sake_windows::trace::minimize(&minimized, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap(), minimized);
+        prop_assert_eq!(trace::minimize(&minimized, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap(), minimized);
     }
 }
 
@@ -153,7 +131,7 @@ proptest! {
         let behavior = Behavior { chunk: Some(chunk), duplicate: true, ..Behavior::default() };
         let (_, trace) = record(HEADLESS, behavior, Options::default());
         let keep = Keep::Output(wanted.clone());
-        let minimized = sake_windows::trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &keep).unwrap();
+        let minimized = trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &keep).unwrap();
         prop_assert!(minimized.events.len() < trace.events.len());
         let replayed = round_trip(HEADLESS, &minimized, Options::default());
         prop_assert!(replayed.is_ok(), "{replayed:?}");
@@ -166,7 +144,7 @@ proptest! {
         prop_assert!(output.windows(wanted.len()).any(|window| window == wanted.as_slice()));
         let mut absent = wanted;
         absent.push(0);
-        prop_assert_eq!(sake_windows::trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::Output(absent)), Err(ReplayError::NotKept));
+        prop_assert_eq!(trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::Output(absent)), Err(ReplayError::NotKept));
     }
 }
 
@@ -179,8 +157,8 @@ fn a_halting_host_is_recorded_and_replayed() {
         assert_eq!(outcome.end, End::Halted, "{after} 命令で止めた");
         assert!(trace.events.contains(&Event::Halted), "{after}: 止めた答えが記録に無い");
         assert_eq!(round_trip(HEADLESS, &trace, Options::default()), Ok(outcome), "{after}");
-        let small = sake_windows::trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap();
-        assert_eq!(sake_windows::trace::replay(&small, &mut Reference, HEADLESS, Options::default()).map(|replayed| replayed.end), Ok(End::Halted), "{after}");
+        let small = trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap();
+        assert_eq!(trace::replay(&small, &mut Reference, HEADLESS, Options::default()).map(|replayed| replayed.end), Ok(End::Halted), "{after}");
     }
 }
 
@@ -196,8 +174,8 @@ fn a_run_that_reads_the_wall_clock_is_recorded_and_replayed() {
         assert_eq!(String::from_utf8_lossy(&output), String::from_utf8_lossy(CLOCK_GOLDEN), "{seconds}");
         let end = outcome.end.clone();
         assert_eq!(round_trip(CLOCK, &trace, Options::default()), Ok(outcome), "{seconds}");
-        let small = sake_windows::trace::minimize(&trace, &mut Reference, CLOCK, Options::default(), &Keep::End).unwrap();
-        assert_eq!(sake_windows::trace::replay(&small, &mut Reference, CLOCK, Options::default()).map(|replayed| replayed.end), Ok(end), "{seconds}");
+        let small = trace::minimize(&trace, &mut Reference, CLOCK, Options::default(), &Keep::End).unwrap();
+        assert_eq!(trace::replay(&small, &mut Reference, CLOCK, Options::default()).map(|replayed| replayed.end), Ok(end), "{seconds}");
     }
 }
 
@@ -210,7 +188,7 @@ fn a_changed_answer_is_found() {
         polled.data[0] ^= 1;
     }
     // ゲストが読んだ内容は出力に出るので、出力の書き込みで食い違う。
-    assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Diverged(_))));
+    assert!(matches!(trace::replay(&changed, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Diverged(_))));
 }
 
 /// 翻訳する実行器で記録した、画面と音を出す実行は、同じ識別の実行器でテキストを通して同じに再生できる。
@@ -219,16 +197,16 @@ fn a_changed_answer_is_found() {
 fn a_translated_run_replays_only_with_the_same_executor() {
     let translator = |profile| sake_jit::Jit(Translator::<Wasmi, Block>::new(Wasmi::new().unwrap(), profile, CacheLimits::DEFAULT));
     for (exe, output) in [(GUI, "画面"), (AUDIO, "音")] {
-        let (outcome, trace, _) = sake_windows::trace::record(FakeHost::new(Behavior::default()), &mut translator(TargetProfile::OPTIMIZING), exe, Options::default());
+        let (outcome, trace, _) = trace::record(FakeHost::new(Behavior::default()), &mut translator(TargetProfile::OPTIMIZING), exe, Options::default());
         assert!(trace.events.iter().any(|event| matches!(event, Event::Frame(_) | Event::Sound(_))), "{output}を記録していない");
         let parsed = text::parse(&text::write(&trace)).unwrap();
         assert_eq!(parsed, trace);
-        assert_eq!(sake_windows::trace::replay(&parsed, &mut translator(TargetProfile::OPTIMIZING), exe, Options::default()), Ok(outcome));
-        assert!(matches!(sake_windows::trace::replay(&parsed, &mut Reference, exe, Options::default()), Err(ReplayError::Executor(_))));
-        assert!(matches!(sake_windows::trace::replay(&parsed, &mut translator(TargetProfile::BASELINE), exe, Options::default()), Err(ReplayError::Executor(_))));
+        assert_eq!(trace::replay(&parsed, &mut translator(TargetProfile::OPTIMIZING), exe, Options::default()), Ok(outcome));
+        assert!(matches!(trace::replay(&parsed, &mut Reference, exe, Options::default()), Err(ReplayError::Executor(_))));
+        assert!(matches!(trace::replay(&parsed, &mut translator(TargetProfile::BASELINE), exe, Options::default()), Err(ReplayError::Executor(_))));
         let small = CacheLimits { blocks: 7, ..CacheLimits::DEFAULT };
         let mut other = sake_jit::Jit(Translator::<Wasmi, Block>::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, small));
-        assert!(matches!(sake_windows::trace::replay(&parsed, &mut other, exe, Options::default()), Err(ReplayError::Executor(_))));
+        assert!(matches!(trace::replay(&parsed, &mut other, exe, Options::default()), Err(ReplayError::Executor(_))));
     }
 }
 
@@ -238,15 +216,15 @@ fn a_translated_run_replays_only_with_the_same_executor() {
 fn a_record_replays_on_the_other_executors() {
     let translator = |profile| sake_jit::Jit(Translator::<Wasmi, Block>::new(Wasmi::new().unwrap(), profile, CacheLimits::DEFAULT));
     for exe in [GUI, AUDIO, HEADLESS] {
-        let (outcome, trace, _) = sake_windows::trace::record(host(Behavior::default()), &mut Reference, exe, Options::default());
+        let (outcome, trace, _) = trace::record(host(Behavior::default()), &mut Reference, exe, Options::default());
         for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZING] {
-            assert_eq!(sake_windows::trace::cross_replay(&trace, &mut translator(profile), exe, Options::default()), Ok(outcome.clone()), "{profile:?}");
+            assert_eq!(trace::cross_replay(&trace, &mut translator(profile), exe, Options::default()), Ok(outcome.clone()), "{profile:?}");
         }
-        assert!(matches!(sake_windows::trace::cross_replay(&trace, &mut Reference, exe, Options::default()), Err(ReplayError::Executor(_))));
+        assert!(matches!(trace::cross_replay(&trace, &mut Reference, exe, Options::default()), Err(ReplayError::Executor(_))));
         let other = Options { step_limit: Options::default().step_limit.saturating_add(1), ..Options::default() };
-        assert!(matches!(sake_windows::trace::cross_replay(&trace, &mut translator(TargetProfile::OPTIMIZING), exe, other), Err(ReplayError::Options)));
+        assert!(matches!(trace::cross_replay(&trace, &mut translator(TargetProfile::OPTIMIZING), exe, other), Err(ReplayError::Options)));
         let steps = Trace { steps: trace.steps.saturating_add(1), ..trace };
-        assert!(matches!(sake_windows::trace::cross_replay(&steps, &mut translator(TargetProfile::OPTIMIZING), exe, Options::default()), Err(ReplayError::Steps { .. })));
+        assert!(matches!(trace::cross_replay(&steps, &mut translator(TargetProfile::OPTIMIZING), exe, Options::default()), Err(ReplayError::Steps { .. })));
     }
 }
 
@@ -254,7 +232,7 @@ fn a_record_replays_on_the_other_executors() {
 #[test]
 fn a_changed_frame_or_sound_is_found() {
     for exe in [GUI, AUDIO] {
-        let (_, trace, _) = sake_windows::trace::record(FakeHost::new(Behavior::default()), &mut Reference, exe, Options::default());
+        let (_, trace, _) = trace::record(FakeHost::new(Behavior::default()), &mut Reference, exe, Options::default());
         let outputs: Vec<usize> = (0..trace.events.len()).filter(|&at| matches!(trace.events.get(at), Some(Event::Frame(_) | Event::Sound(_)))).collect();
         assert!(!outputs.is_empty());
         let picks = [outputs.first(), outputs.get(outputs.len() / 2), outputs.last()];
@@ -265,11 +243,11 @@ fn a_changed_frame_or_sound_is_found() {
                 Some(Event::Sound(SoundKey::Play { pcm, .. })) => pcm[0] ^= 1,
                 Some(Event::Sound(SoundKey::Music { file, .. })) => file[0] ^= 1,
                 Some(Event::Sound(SoundKey::Open { format, .. })) => format.rate ^= 1,
-                Some(Event::Sound(SoundKey::Close { stream } | SoundKey::Speed { stream, .. })) => stream.0 ^= 1,
+                Some(Event::Sound(SoundKey::Close { stream })) => stream.0 ^= 1,
                 Some(Event::Sound(SoundKey::Volume { left, .. })) => *left ^= 1,
                 other => panic!("出力でない {other:?}"),
             }
-            match sake_windows::trace::replay(&changed, &mut Reference, exe, Options::default()) {
+            match trace::replay(&changed, &mut Reference, exe, Options::default()) {
                 Err(ReplayError::Diverged(divergence)) => assert_eq!(divergence.index, at, "{divergence:?}"),
                 other => panic!("{at} の変更を見つけなかった: {other:?}"),
             }
@@ -277,77 +255,32 @@ fn a_changed_frame_or_sound_is_found() {
             match moved.events.get_mut(at) {
                 Some(Event::Frame(frame)) => frame.at = kome::Instant::from_nanos(frame.at.nanos().wrapping_add(1)),
                 Some(Event::Sound(SoundKey::Play { at: played, .. } | SoundKey::Music { at: played, .. })) => *played = kome::Instant::from_nanos(played.nanos().wrapping_add(1)),
-                Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Speed { .. } | SoundKey::Close { .. } | SoundKey::Volume { .. })) => continue,
+                Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Close { .. } | SoundKey::Volume { .. })) => continue,
                 other => panic!("出力でない {other:?}"),
             }
-            assert!(matches!(sake_windows::trace::replay(&moved, &mut Reference, exe, Options::default()), Err(ReplayError::Diverged(divergence)) if divergence.index == at));
+            assert!(matches!(trace::replay(&moved, &mut Reference, exe, Options::default()), Err(ReplayError::Diverged(divergence)) if divergence.index == at));
         }
-    }
-}
-
-/// HTML の部品の変化は、記録のテキストを通しても同じに再生され、一つでも変えるとちょうどその位置で食い違う。
-#[test]
-fn a_changed_page_is_found() {
-    let view = PageView(0x1_0002);
-    let place = PagePlace { left: -3, top: 14, width: 461, height: 198, shown: false };
-    let pages = [
-        Page::Open { view, place },
-        Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html></html>".to_vec() },
-        Page::Place { view, place: PagePlace { shown: true, ..place } },
-        Page::Close { view },
-    ];
-    let mut recorder = trace::Recorder::new(FakeHost::new(Behavior::default()));
-    for page in &pages {
-        recorder.page(page.clone());
-    }
-    let (host, events) = recorder.into_parts();
-    assert_eq!(host.pages(), pages);
-    let read: Vec<Event> = events.iter().map(|event| text::event(&text::line(event), 1).unwrap()).collect();
-    assert_eq!(read, events);
-    let replayed = |shown: &[Page]| {
-        let mut replayer = trace::Replayer::new(events.clone());
-        for page in shown {
-            replayer.page(page.clone());
-        }
-        replayer.finish().map_err(|divergence| divergence.index)
-    };
-    assert_eq!(replayed(&pages), Ok(()));
-    let other = PageView(1);
-    let changes = [
-        (0, Page::Open { view: other, place }),
-        (0, Page::Open { view, place: PagePlace { width: 460, ..place } }),
-        (0, Page::Place { view, place }),
-        (1, Page::Load { view, at: kome::Instant::from_nanos(6), html: b"<html></html>".to_vec() }),
-        (1, Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html><html>".to_vec() }),
-        (1, Page::Load { view, at: kome::Instant::from_nanos(5), html: b"<html></htmL>".to_vec() }),
-        (2, Page::Place { view, place }),
-        (3, Page::Close { view: other }),
-    ];
-    for (at, change) in changes {
-        let mut shown = pages.clone();
-        shown[at] = change;
-        assert_eq!(replayed(&shown), Err(at), "{:?}", shown[at]);
     }
 }
 
 #[test]
 fn another_image_or_setting_or_runtime_is_refused() {
     let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
-    assert_eq!(sake_windows::trace::replay(&trace, &mut Reference, EXIT_DURING_READ, Options::default()), Err(ReplayError::Image));
+    assert_eq!(trace::replay(&trace, &mut Reference, EXIT_DURING_READ, Options::default()), Err(ReplayError::Image));
     let measured = sake::run::Program::exe(HEADLESS).listing(sake::run::FontList::Measured);
-    assert_eq!(sake_windows::trace::replay(&trace, &mut Reference, measured, Options::default()), Err(ReplayError::Image));
-    assert_eq!(sake_windows::trace::replay(&trace, &mut Reference, HEADLESS, options(7)), Err(ReplayError::Options));
+    assert_eq!(trace::replay(&trace, &mut Reference, measured, Options::default()), Err(ReplayError::Image));
+    assert_eq!(trace::replay(&trace, &mut Reference, HEADLESS, options(7)), Err(ReplayError::Options));
     let steps = Options { step_limit: 99, ..Options::default() };
-    assert_eq!(sake_windows::trace::replay(&trace, &mut Reference, HEADLESS, steps), Err(ReplayError::Options));
+    assert_eq!(trace::replay(&trace, &mut Reference, HEADLESS, steps), Err(ReplayError::Options));
     let mut other = trace.clone();
-    other.header.runtime = "sake 0.0.0 build 0".to_owned();
-    assert!(matches!(sake_windows::trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
+    other.header.runtime = "sake 0.0.0 kome 0".to_owned();
+    assert!(matches!(trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
     let mut ended = trace.clone();
     ended.end = format!("{:?}", End::Hung);
-    assert!(matches!(sake_windows::trace::replay(&ended, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::End { .. })));
+    assert!(matches!(trace::replay(&ended, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::End { .. })));
     let mut counted = trace;
     counted.steps = counted.steps.saturating_add(1);
-    assert!(matches!(sake_windows::trace::replay(&counted, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Steps { .. })));
+    assert!(matches!(trace::replay(&counted, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Steps { .. })));
 }
 
 #[test]
@@ -371,14 +304,14 @@ fn a_directory_change_is_recorded_and_replayed() {
     assert!(changes > 20, "{changes}");
     assert!(trace.events.iter().any(|event| matches!(event, Event::Change { result: Err(StorageError::NotEmpty), .. })));
     assert_eq!(round_trip(FOLDERS, &trace, Options::default()), Ok(outcome.clone()));
-    let minimized = sake_windows::trace::minimize(&trace, &mut Reference, FOLDERS, Options::default(), &Keep::End).unwrap();
+    let minimized = trace::minimize(&trace, &mut Reference, FOLDERS, Options::default(), &Keep::End).unwrap();
     assert_eq!(round_trip(FOLDERS, &minimized, Options::default()).map(|replayed| replayed.end), Ok(outcome.end));
     let mut changed = trace;
     let at = changed.events.iter().position(|event| matches!(event, Event::Change { .. })).unwrap();
     if let Some(Event::Change { change, .. }) = changed.events.get_mut(at) {
         *change = sake::host::Change::RemoveFile;
     }
-    assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, FOLDERS, Options::default()), Err(ReplayError::Diverged(_))));
+    assert!(matches!(trace::replay(&changed, &mut Reference, FOLDERS, Options::default()), Err(ReplayError::Diverged(_))));
 }
 
 /// 名前を移す・写すやり取り (失敗の答えを含む) を記録し、テキストを通して再生する。移し方を書き換えた記録は、
@@ -395,7 +328,7 @@ fn a_relocation_is_recorded_and_replayed() {
     if let Some(Event::Relocate { how, .. }) = changed.events.get_mut(at) {
         how.replace = !how.replace;
     }
-    assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, MOVECOPY, Options::default()), Err(ReplayError::Diverged(_))));
+    assert!(matches!(trace::replay(&changed, &mut Reference, MOVECOPY, Options::default()), Err(ReplayError::Diverged(_))));
 }
 
 /// ディレクトリの中を並べるやり取り (失敗の答えを含む) を記録し、テキストを通して再生する。並べた答えの名前を
@@ -412,7 +345,7 @@ fn a_listing_is_recorded_and_replayed() {
     if let Some(Event::List { path, .. }) = changed.events.get_mut(at) {
         *path = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
     }
-    assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, FINDFILE, Options::default()), Err(ReplayError::Diverged(_))));
+    assert!(matches!(trace::replay(&changed, &mut Reference, FINDFILE, Options::default()), Err(ReplayError::Diverged(_))));
 }
 
 #[test]
@@ -423,7 +356,7 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::parse(&written.replacen("\nimage ", "\nimage 00", 1)), Err(ReplayError::Format { line: 3, .. })));
     assert!(matches!(text::parse(&format!("{written}extra\n")), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("poll 5 1.1.1 0 done 3 abc", 9), Err(ReplayError::Format { line: 9, .. })));
-    for refused in ["ran 1", "ran 1 2 3", "open . r-- never err nope", "change . mkdir maybe", "change . move ok"] {
+    for refused in ["ran 1 2", "open . r-- never err nope", "change . mkdir maybe", "change . move ok"] {
         assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
     }
     assert!(matches!(text::event("change 61 rmdir err not-empty", 1), Ok(Event::Change { result: Err(StorageError::NotEmpty), .. })));
@@ -436,9 +369,6 @@ fn the_text_format_is_refused_line_by_line() {
     for refused in ["relocate 61 62 rename keep ok 1", "relocate 61 62 move maybe ok 1", "relocate 61 62 copy keep fine", "relocate 61 62 copy keep ok"] {
         assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
     }
-    for refused in ["page paint 1", "page open 1 0 0 4 4 seen", "page open 1 0 0 -4 4 shown", "page place 1 0 0 4 4", "page load 1 0 3 abc", "page close 1 2"] {
-        assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
-    }
     assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));
 }
 
@@ -446,10 +376,10 @@ fn the_text_format_is_refused_line_by_line() {
 fn minimizing_merges_short_transfers() {
     let submits = |trace: &Trace| trace.events.iter().filter(|event| matches!(event, Event::Submit { .. })).count();
     let (outcome, trace) = record(HEADLESS, Behavior { chunk: Some(1), latency: Duration::from_nanos(2_000_000), ..Behavior::default() }, Options::default());
-    let minimized = sake_windows::trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap();
+    let minimized = trace::minimize(&trace, &mut Reference, HEADLESS, Options::default(), &Keep::End).unwrap();
     assert!(submits(&minimized) < submits(&trace), "{} -> {}", submits(&trace), submits(&minimized));
     assert!(!minimized.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if polled.ticket.part > 1)));
-    assert_eq!(sake_windows::trace::replay(&minimized, &mut Reference, HEADLESS, Options::default()).unwrap().end, outcome.end);
+    assert_eq!(trace::replay(&minimized, &mut Reference, HEADLESS, Options::default()).unwrap().end, outcome.end);
 }
 
 /// 縮めた記録は台本のホストで転送を受けた時刻に終端させるので、読み終えた後の時刻を終わり方に使う実行は、
@@ -463,7 +393,7 @@ fn a_shape_that_changes_the_end_is_not_taken() {
     let behavior = Behavior { chunk: Some(4), latency: Duration::from_nanos(40_000_000), ..Behavior::default() };
     let (outcome, trace) = record(&exe, behavior, Options::default());
     assert!(matches!(outcome.end, End::Exited { code, .. } if code >= 40), "読み終えた後の時刻 {:?}", outcome.end);
-    assert_eq!(sake_windows::trace::minimize(&trace, &mut Reference, exe.as_slice(), Options::default(), &Keep::End).unwrap(), trace);
+    assert_eq!(trace::minimize(&trace, &mut Reference, exe.as_slice(), Options::default(), &Keep::End).unwrap(), trace);
 }
 
 /// ワークスペースの根からの相対パスで、`dir` 以下の全てのファイル。
@@ -484,13 +414,13 @@ fn sources(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>)
 }
 
 /// ビルドの識別は、実行結果に効く全てのファイル (各 crate の src・build script・Cargo.toml、
-/// guest/ の C のランタイムのソースと表の元の測った出力、固定した依存) を含み、その内容のハッシュである。
+/// C のランタイムのソース、固定した依存、コードページの表の元) を含み、その内容のハッシュである。
 /// 含めるべきファイルは、build.rs の選び方を写さずに、ディレクトリを見て数える (レビュー c874c9f §1.4)。
 #[test]
 fn the_build_identity_names_the_sources_it_was_built_from() {
     use sha2::{Digest, Sha256};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
-    let listed: std::collections::BTreeSet<&str> = sake_windows::trace::BUILD_FILES.lines().collect();
+    let listed: std::collections::BTreeSet<&str> = trace::BUILD_FILES.lines().collect();
     let mut wanted = vec!["Cargo.toml".to_owned(), "Cargo.lock".to_owned(), "guest/cp932.golden".to_owned()];
     sources(&root, &root.join("guest/crt"), &mut wanted).unwrap();
     for entry in std::fs::read_dir(root.join("crates")).unwrap() {
@@ -504,7 +434,7 @@ fn the_build_identity_names_the_sources_it_was_built_from() {
         sources(&root, &dir.join("build"), &mut wanted).unwrap();
     }
     // guest/crt の C が import する関数の表も、DLL の中身を決める。
-    for def in ["guest/kernel32.def", "guest/sake.def", "guest/sakequartz.def", "guest/sakeuser32.def"] {
+    for def in ["guest/kernel32.def", "guest/sake.def"] {
         wanted.push(def.to_owned());
     }
     let missing: Vec<_> = wanted.iter().filter(|file| !listed.contains(file.as_str())).collect();
@@ -520,13 +450,13 @@ fn the_build_identity_names_the_sources_it_was_built_from() {
         hash.update(&bytes);
     }
     let expected: String = hash.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
-    assert_eq!(sake_windows::trace::BUILD, expected, "ビルドの識別がいまのソースのハッシュでない");
-    assert!(sake_windows::trace::runtime().contains(&format!(" build {expected} ")));
+    assert_eq!(trace::BUILD, expected, "ビルドの識別がいまのソースのハッシュでない");
+    assert!(trace::runtime().contains(&format!(" build {expected} ")));
     // 同じ版・同じ kome で、ビルドだけが違う記録も断る。
     let (_, recorded) = record(HEADLESS, Behavior::default(), Options::default());
     let mut other = recorded;
-    other.header.runtime = sake_windows::trace::runtime().replace(sake_windows::trace::BUILD, &"0".repeat(64));
-    assert!(matches!(sake_windows::trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
+    other.header.runtime = trace::runtime().replace(trace::BUILD, &"0".repeat(64));
+    assert!(matches!(trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
 }
 
 proptest! {
@@ -534,36 +464,32 @@ proptest! {
 
     /// 組み込んだ C のランタイムの DLL のどのバイトが変わっても、ランタイムの識別が変わる (ソースのハッシュが同じでも、組み込みの DLL だけが違うランタイムを見分ける。レビュー c874c9f §1.4)。
     #[test]
-    fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(which in any::<prop::sample::Index>(), at in any::<prop::sample::Index>(), flip in 1u8..=255) {
-        let ours = trace::embedded(&sake_crt::EMBEDDED);
-        let named = format!(" crt {ours}");
-        prop_assert!(sake_windows::trace::runtime().ends_with(&named));
-        let slot = which.index(sake_crt::EMBEDDED.len());
-        let (name, bytes) = sake_crt::EMBEDDED[slot];
+    fn the_runtime_identity_changes_with_any_byte_of_the_embedded_crt(at in any::<prop::sample::Index>(), flip in 1u8..=255) {
+        let ours = trace::embedded(&sake_crt::RUNTIMES);
+        let named = format!(" crt {ours} ");
+        prop_assert!(trace::runtime().contains(&named));
+        let (name, bytes) = sake_crt::RUNTIMES[0];
         let mut changed = bytes.to_vec();
         let position = at.index(changed.len());
         changed[position] ^= flip;
-        let mut others = sake_crt::EMBEDDED.to_vec();
-        others[slot] = (name, &changed);
-        prop_assert_ne!(&trace::embedded(&others), &ours);
+        let theirs = trace::embedded(&[(name, &changed)]);
+        prop_assert_ne!(&theirs, &ours);
         // 名前だけが違っても違う。
-        others[slot] = ("msvcr71.dll", bytes);
-        prop_assert_ne!(trace::embedded(&others), ours);
+        prop_assert_ne!(trace::embedded(&[("msvcr71.dll", bytes)]), ours);
     }
 }
 
 /// 組み込んだ C のランタイムの DLL だけが違うランタイムの記録は、再生を断る。
 #[test]
 fn a_trace_of_another_embedded_crt_is_refused() {
-    let ours = trace::embedded(&sake_crt::EMBEDDED);
-    let mut changed = sake_crt::WEB_BROWSER.to_vec();
+    let ours = trace::embedded(&sake_crt::RUNTIMES);
+    let (name, bytes) = sake_crt::RUNTIMES[0];
+    let mut changed = bytes.to_vec();
     changed[0] ^= 1;
-    let mut others = sake_crt::EMBEDDED.to_vec();
-    others[3].1 = &changed;
-    let theirs = trace::embedded(&others);
+    let theirs = trace::embedded(&[(name, &changed)]);
     let (_, recorded) = record(HEADLESS, Behavior::default(), Options::default());
     let mut other = recorded;
-    other.header.runtime = sake_windows::trace::runtime().replace(&ours, &theirs);
-    assert_ne!(other.header.runtime, sake_windows::trace::runtime());
-    assert!(matches!(sake_windows::trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
+    other.header.runtime = trace::runtime().replace(&ours, &theirs);
+    assert_ne!(other.header.runtime, trace::runtime());
+    assert!(matches!(trace::replay(&other, &mut Reference, HEADLESS, Options::default()), Err(ReplayError::Runtime(_))));
 }

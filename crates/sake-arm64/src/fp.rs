@@ -75,6 +75,7 @@ impl Precision {
     /// - 後: 31・255・2047 のどれか @test(the_formats_match_the_host)
     ///
     /// 篩型で絞らない: 欄の値と比べるだけのビットの並び
+    #[flux_rs::spec(fn(Self) -> u64)]
     const fn top(self) -> u64 {
         match self {
             Precision::Half => 0x1F,
@@ -89,6 +90,7 @@ impl Precision {
     /// - 後: 最上位のビットだけが 1 の値 @test(the_formats_match_the_host)
     ///
     /// 篩型で絞らない: ビットの印で、大きさとしては使わない
+    #[flux_rs::spec(fn(Self) -> u64)]
     #[must_use]
     pub const fn sign(self) -> u64 {
         1u64.wrapping_shl(self.bits().wrapping_sub(1))
@@ -100,6 +102,7 @@ impl Precision {
     /// - 後: 仮数の欄の最上位のビットだけが 1 の値 @test(the_formats_match_the_host)
     ///
     /// 篩型で絞らない: ビットの印で、大きさとしては使わない
+    #[flux_rs::spec(fn(Self) -> u64)]
     const fn quiet(self) -> u64 {
         1u64.wrapping_shl(self.fraction().wrapping_sub(1))
     }
@@ -110,6 +113,7 @@ impl Precision {
     /// - 後: 符号 `negative` の 0 のビット @test(special_values_follow_the_rules_of_arm)
     ///
     /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
+    #[flux_rs::spec(fn(Self, bool) -> u64)]
     const fn zero(self, negative: bool) -> u64 {
         if negative { self.sign() } else { 0 }
     }
@@ -120,6 +124,7 @@ impl Precision {
     /// - 後: 符号 `negative` の無限大のビット @test(special_values_follow_the_rules_of_arm)
     ///
     /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
+    #[flux_rs::spec(fn(Self, bool) -> u64)]
     const fn infinity(self, negative: bool) -> u64 {
         self.zero(negative) | self.top().wrapping_shl(self.fraction())
     }
@@ -130,6 +135,7 @@ impl Precision {
     /// - 後: 既定の NaN のビット @test(special_values_follow_the_rules_of_arm)
     ///
     /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
+    #[flux_rs::spec(fn(Self) -> u64)]
     const fn default_nan(self) -> u64 {
         self.infinity(false) | self.quiet()
     }
@@ -175,6 +181,7 @@ impl Control {
     /// - 後: AHP (ビット 26)・DN (25)・FZ (24)・RMode (23 と 22) の値 (他のビットは読まない) @test(the_control_register_keeps_only_its_fields)
     ///
     /// 篩型で絞らない: レジスタへ書く値はどの 64 ビットも受け取る
+    #[flux_rs::spec(fn(u64) -> Self)]
     #[must_use]
     pub const fn from_register(value: u64) -> Control {
         Control {
@@ -196,6 +203,7 @@ impl Control {
     /// - 後: 欄を並べた値 (他のビットは 0) @test(the_control_register_keeps_only_its_fields)
     ///
     /// 篩型で絞らない: ビットの組で、大きさとしては使わない
+    #[flux_rs::spec(fn(Self) -> u64)]
     #[must_use]
     pub const fn register(self) -> u64 {
         let rounding = match self.rounding {
@@ -241,6 +249,7 @@ impl Status {
     /// - 後: QC と例外の欄の値 (他のビットは 0) @test(the_status_register_keeps_only_its_fields)
     ///
     /// 篩型で絞らない: レジスタへ書く値はどの 64 ビットも受け取る
+    #[flux_rs::spec(fn(u64) -> Self)]
     #[must_use]
     pub const fn from_register(value: u64) -> Status {
         Status(low32(value & Self::KEPT))
@@ -252,6 +261,7 @@ impl Status {
     /// - 後: 欄を並べた値 @test(the_status_register_keeps_only_its_fields)
     ///
     /// 篩型で絞らない: ビットの組で、大きさとしては使わない
+    #[flux_rs::spec(fn(Self) -> u64)]
     #[must_use]
     pub const fn register(self) -> u64 {
         wide(self.0)
@@ -313,6 +323,7 @@ impl Operand {
     ///
     /// # 契約
     /// - 後: 静かな NaN か信号を出す NaN なら `true` @test(special_values_follow_the_rules_of_arm)
+    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn is_nan(&self) -> bool {
         matches!(self.kind, Kind::Quiet | Kind::Signaling)
     }
@@ -321,6 +332,7 @@ impl Operand {
     ///
     /// # 契約
     /// - 後: 無限大なら `true` @test(special_values_follow_the_rules_of_arm)
+    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn is_infinite(&self) -> bool {
         matches!(self.kind, Kind::Infinity)
     }
@@ -329,6 +341,7 @@ impl Operand {
     ///
     /// # 契約
     /// - 後: 0 なら `true` @test(special_values_follow_the_rules_of_arm)
+    #[flux_rs::spec(fn(&Self) -> bool)]
     const fn is_zero(&self) -> bool {
         matches!(self.kind, Kind::Zero)
     }
@@ -444,6 +457,7 @@ const fn invalid(precision: Precision, env: &mut Env) -> u64 {
 /// - 後: 丸めた整数と、割り切れなかったか @test(integers_round_in_every_direction)
 ///
 /// 篩型で絞らない: 値はビットの並びで、128 より多くも落とせる
+#[flux_rs::spec(fn(u128, u32, Rounding, bool) -> (u128, bool))]
 const fn drop_bits(significand: u128, drop: u32, rounding: Rounding, negative: bool) -> (u128, bool) {
     let kept = match significand.checked_shr(drop) {
         Some(kept) => kept,
@@ -527,6 +541,7 @@ const fn round(precision: Precision, value: Value, rounding: Rounding, env: &mut
 /// - 後: 丸め方が 0 から遠ざかる向きなら無限大、でなければ最大の有限の値 @test(overflow_follows_the_direction)
 ///
 /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
+#[flux_rs::spec(fn(Precision, bool, Rounding) -> u64)]
 const fn overflowed(precision: Precision, negative: bool, rounding: Rounding) -> u64 {
     let infinite = match rounding {
         Rounding::Nearest | Rounding::Away => true,

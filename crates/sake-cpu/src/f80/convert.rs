@@ -1,7 +1,6 @@
 //! 80 ビットの値と、整数・IEEE の単精度と倍精度の間の変換、整数への丸め、比較。
 
 use core::cmp::Ordering;
-use sake_num::Clamped;
 
 use super::{BIAS, Class, Exceptions, F80, INTEGER, Integer, Rounded, Rounding, denormal_operands, shift_round};
 use crate::ieee::{DOUBLE, Format, SINGLE, round_to};
@@ -25,14 +24,14 @@ impl F80 {
         if unbiased >= 63 {
             return Rounded::exact(self).also(denormal);
         }
-        let shift = u32::clamped(63 - unbiased);
+        let shift = u32::try_from(63 - unbiased).unwrap_or(u32::MAX);
         let (integer, inexact, up) = shift_round(significand, shift, rounding, self.negative());
         let raised = if inexact { denormal.with(Exceptions::PRECISION) } else { denormal };
         if integer == 0 {
             return Rounded { value: F80::zero(self.negative()), raised, up, wrapped: None };
         }
         let zeros = integer.leading_zeros();
-        let exponent = u16::clamped(BIAS + 63 - crate::count_to_i32(zeros));
+        let exponent = u16::try_from(BIAS + 63 - i32::try_from(zeros).unwrap_or(0)).unwrap_or(0);
         Rounded { value: F80::pack(self.negative(), exponent, integer << zeros), raised, up, wrapped: None }
     }
 
@@ -77,6 +76,7 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(u32) -> Rounded)]
     pub fn from_f32_bits(bits: u32) -> Rounded {
         from_ieee(u64::from(bits), &SINGLE)
     }
@@ -88,6 +88,7 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(u64) -> Rounded)]
     pub fn from_f64_bits(bits: u64) -> Rounded {
         from_ieee(bits, &DOUBLE)
     }
@@ -99,9 +100,10 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, Rounding) -> (u32, Exceptions, bool))]
     pub fn to_f32_bits(self, rounding: Rounding) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = to_ieee(self, &SINGLE, rounding);
-        (u32::clamped(bits), raised, up)
+        (u32::try_from(bits).unwrap_or(0), raised, up)
     }
 
     /// IEEE の倍精度へ丸める (FST m64)。
@@ -111,6 +113,7 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, Rounding) -> (u64, Exceptions, bool))]
     pub fn to_f64_bits(self, rounding: Rounding) -> (u64, Exceptions, bool) {
         to_ieee(self, &DOUBLE, rounding)
     }
@@ -122,6 +125,7 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, u16) -> (u32, Exceptions, bool))]
     pub fn store_f32(self, control: u16) -> (u32, Exceptions, bool) {
         let (bits, raised, up) = self.to_f32_bits(Rounding::from_control(control));
         (bits, raised.storing(bits & 0x7FFF_FFFF != 0 && bits & 0x7F80_0000 == 0, control), up)
@@ -134,6 +138,7 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, u16) -> (u64, Exceptions, bool))]
     pub fn store_f64(self, control: u16) -> (u64, Exceptions, bool) {
         let (bits, raised, up) = self.to_f64_bits(Rounding::from_control(control));
         (bits, raised.storing(bits << 1 != 0 && bits & 0x7FF0_0000_0000_0000 == 0, control), up)
@@ -146,13 +151,14 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数からの変換はビットの並べ替えで、値は篩型に載らない
+    #[flux_rs::spec(fn(i64) -> F80)]
     pub fn from_i64(value: i64) -> F80 {
         if value == 0 {
             return F80::ZERO;
         }
         let magnitude = value.unsigned_abs();
         let zeros = magnitude.leading_zeros();
-        let exponent = u16::clamped(BIAS + 63 - crate::count_to_i32(zeros));
+        let exponent = u16::try_from(BIAS + 63 - i32::try_from(zeros).unwrap_or(0)).unwrap_or(0);
         F80::pack(value < 0, exponent, magnitude << zeros)
     }
 
@@ -164,6 +170,7 @@ impl F80 {
     #[must_use]
     ///
     /// 篩型で絞らない: 整数への変換はビットの並べ替えと丸めで、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, Integer, Rounding) -> (i64, Exceptions, bool))]
     pub fn to_int(self, integer: Integer, rounding: Rounding) -> (i64, Exceptions, bool) {
         let (indefinite, limit) = integer.range();
         match self.class() {
@@ -177,18 +184,28 @@ impl F80 {
         if unbiased > 63 {
             return (indefinite, denormal.with(Exceptions::INVALID), false);
         }
-        let (magnitude, inexact, up) = shift_round(significand, u32::clamped(63 - unbiased), rounding, self.negative());
+        let (magnitude, inexact, up) = if unbiased >= 0 {
+            shift_round(significand, u32::try_from(63 - unbiased).unwrap_or(0), rounding, self.negative())
+        } else {
+            shift_round(significand, u32::try_from(63 - unbiased).unwrap_or(u32::MAX), rounding, self.negative())
+        };
         let fits = if self.negative() { magnitude <= limit } else { magnitude < limit };
         if !fits {
             return (indefinite, denormal.with(Exceptions::INVALID), false);
         }
-        let value = if self.negative() { 0i64.wrapping_sub_unsigned(magnitude) } else { i64::clamped(magnitude) };
+        let value = if self.negative() { 0i64.wrapping_sub_unsigned(magnitude) } else { i64::try_from(magnitude).unwrap_or(0) };
         (value, if inexact { denormal.with(Exceptions::PRECISION) } else { denormal }, up)
     }
 }
 
 
 /// IEEE の形式 `format` の値を 80 ビットへ (常に正確)。
+///
+/// # 契約
+/// - 後: 形 `format` の IEEE の値 `bits` と等しい 80 ビットの値 (常に正確)。SNaN は静かにして無効な演算、非正規化数は DE
+///
+/// 篩型で絞らない: ビットの並びからの変換はビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(u64, &Format) -> Rounded)]
 fn from_ieee(bits: u64, format: &Format) -> Rounded {
     let negative = (bits >> format.sign) & 1 != 0;
     let field = (bits >> format.fraction) & format.top;
@@ -201,22 +218,28 @@ fn from_ieee(bits: u64, format: &Format) -> Rounded {
         let nan = F80::pack(negative, 0x7FFF, significand);
         return if nan.class() == Class::Signaling { Rounded { value: nan.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None } } else { Rounded::exact(nan) };
     }
-    let widen = i32::clamped(format.widen);
+    let widen = i32::try_from(format.widen).unwrap_or(0);
     if field == 0 {
         if mantissa == 0 {
             return Rounded::exact(F80::zero(negative));
         }
         let shift = mantissa.leading_zeros();
         let exponent = BIAS.wrapping_sub(format.bias).wrapping_add(1).wrapping_sub(crate::count_to_i32(shift)).wrapping_add(widen);
-        let value = F80::pack(negative, u16::clamped(exponent), mantissa << shift);
+        let value = F80::pack(negative, u16::try_from(exponent).unwrap_or(0), mantissa << shift);
         return Rounded { value, raised: Exceptions::DENORMAL, up: false, wrapped: None };
     }
-    let exponent = i32::clamped(field).wrapping_sub(format.bias).wrapping_add(BIAS);
-    Rounded::exact(F80::pack(negative, u16::clamped(exponent), INTEGER | (mantissa << format.widen)))
+    let exponent = i32::try_from(field).unwrap_or(0).wrapping_sub(format.bias).wrapping_add(BIAS);
+    Rounded::exact(F80::pack(negative, u16::try_from(exponent).unwrap_or(0), INTEGER | (mantissa << format.widen)))
 }
 
 /// 80 ビットの値を IEEE の形式 `format` へ丸める (SoftFloat の roundPackToF32・F64 と同じ規則、小ささは
 /// 丸めた後で判定)。(ビット、例外、切り上げたか)。
+///
+/// # 契約
+/// - 後: `value` を形 `format` へ方向 `rounding` で正しく丸めたビット、起きた例外、切り上げたか (小ささは丸めた後で判定)。NaN の内容は上位のビットを残す
+///
+/// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(F80, &Format, Rounding) -> (u64, Exceptions, bool))]
 fn to_ieee(value: F80, format: &Format, rounding: Rounding) -> (u64, Exceptions, bool) {
     let negative = value.negative();
     let sign = u64::from(negative) << format.sign;

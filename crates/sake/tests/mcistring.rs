@@ -5,11 +5,10 @@
 #[cfg(test)]
 mod mcistring {
     use sake::end::{End, Unsupported};
-    use sake_winmm::cases::WinmmCase;
+    use sake::win::cases::{Case, WinmmCase};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
-    use sake_windows::Run;
 
     /// `command` を一度送る実行の終わり。
     fn send(command: &str) -> End {
@@ -25,11 +24,11 @@ mod mcistring {
         assert_eq!(send("close myalias"), End::Exited { code: 263, exception: None });
         assert_eq!(send("close all"), End::Exited { code: 0, exception: None });
         for command in ["stop all wait", "status all mode"] {
-            assert_eq!(send(command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: WinmmCase::DeviceTypeOrEmptyName.into() }), "{command}");
+            assert_eq!(send(command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: Case::Winmm(WinmmCase::DeviceTypeOrEmptyName) }), "{command}");
         }
         for name in ["cdaudio", "waveaudio", "sequencer", "avivideo", "mpegvideo", "videodisc", "vcr", "overlay", "scanner", "digitalvideo", "dat", "other", "mmmovie"] {
             for command in [format!("close {name}"), format!("stop {name} wait"), format!("status {name} mode")] {
-                assert_eq!(send(&command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: WinmmCase::DeviceTypeOrEmptyName.into() }), "{command}");
+                assert_eq!(send(&command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: Case::Winmm(WinmmCase::DeviceTypeOrEmptyName) }), "{command}");
             }
         }
     }

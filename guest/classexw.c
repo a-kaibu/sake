@@ -1,5 +1,6 @@
 /* Projection of observed registration and same-encoding successful queries.
- * Additional argument modes run only in Sake; no pointer values are put in the output. */
+ * docs/api-evidence.toml keeps the native provenance. Additional argument
+ * modes run only in Sake; no pointer values are put in the output. */
 #include "out.h"
 
 typedef unsigned short Wide;

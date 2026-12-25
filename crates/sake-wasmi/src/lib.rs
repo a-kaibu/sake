@@ -13,7 +13,7 @@
 //! 末尾呼び出し (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -62,6 +62,7 @@ impl Placed for u32 {
     const SCRATCH: Scratch = Scratch { at: abi::SCRATCH, bytes: abi::SCRATCH_BYTES };
 
     /// 篩型で絞らない: 番地はどの値でも
+    #[flux_rs::spec(fn(&Machine) -> Result<u32, Failure>)]
     fn running(machine: &Machine) -> Result<u32, Failure> {
         machine.word(RUNNING)
     }
@@ -73,6 +74,14 @@ pub struct Wasmi {
 }
 
 /// 演算の import `import` を引数 `args` で答える (呼び出しごとに確保しない固定の長さの配列で)。
+///
+/// # 契約
+/// - 拒む: helpers が受け付けなければ (メモリの import、引数か結果の数が型と違う、知らない番号) wasmi の誤り
+/// - 後: helpers::call と同じ答え
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 引数はどの値でも (数が違えば helpers が拒む)
+#[flux_rs::spec(fn(Import, [i32; P]) -> Result<[i32; R], Error>)]
 fn answer<const P: usize, const R: usize>(import: Import, args: [i32; P]) -> Result<[i32; R], Error> {
     let mut out = [0i32; R];
     helpers::call(import, &args, &mut out).map_err(|bad| Error::host(Refused(bad)))?;
@@ -81,6 +90,12 @@ fn answer<const P: usize, const R: usize>(import: Import, args: [i32; P]) -> Res
 
 /// `import` を、型の決まった (引数と結果を wasmi の値の列に詰め替えず、呼び出しごとに確保しない) 関数として
 /// `linker` に定義する。引数と結果の数は [`Import::arity`] と同じ (違えばブロックの読み込みが型の違いで失敗する)。
+///
+/// # 契約
+/// - 拒む: wasmi が定義できなければ (同じ名前が二度) その誤り
+/// - 後: `env` の `import` の名前に、メモリの import なら中断し、演算の import なら helpers で答える関数を定義した
+/// - 変える: linker
+/// - 失敗: 変えうる linker — wasmi が同じ名前を拒めば、その関数は足さない (他の import は前のまま)
 fn define(linker: &mut Linker<()>, import: Import) -> Result<(), wasmi::errors::LinkerError> {
     let name = import.name();
     match import {
@@ -100,6 +115,12 @@ fn define(linker: &mut Linker<()>, import: Import) -> Result<(), wasmi::errors::
 }
 
 /// 演算とメモリの import を全て定義する。
+///
+/// # 契約
+/// - 拒む: wasmi が import を定義できなければ失敗
+/// - 後: linker に [`Import::ALL`] を定義した
+/// - 変える: linker
+/// - 失敗: 変えうる linker — 作りかけの linker は呼び出し側が捨てる
 fn define_all(linker: &mut Linker<()>) -> Result<(), Failure> {
     for import in Import::ALL {
         define(linker, import)?;
@@ -204,6 +225,7 @@ impl Loader<u32> for Wasmi {
 
     ///
     /// 篩型で絞らない: 個数はどの値でも (表の数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     fn held(&self) -> usize {
         self.machine.held()
     }

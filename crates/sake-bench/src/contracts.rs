@@ -248,6 +248,10 @@ fn per_call(table: &Table, once: &str, twice: &str) -> i128 {
 }
 
 /// 表の一行を `delta` だけ変える (自己試験)。
+///
+/// # 契約
+/// - 後: (scenario, name) の値に delta を足す (行が無ければ delta の行を作る。0 で止まる)
+/// - 変える: table
 pub fn nudge(table: &mut Table, scenario: &str, name: &str, delta: i64) {
     let cell = table.entry((scenario.to_owned(), name.to_owned())).or_insert(0);
     *cell = cell.saturating_add_signed(delta);

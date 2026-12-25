@@ -20,6 +20,9 @@ struct Node {
 
 impl Node {
     /// 含む値 ([`Weight::ALL`] の順)。
+    ///
+    /// # 契約
+    /// - 後: 自分と全ての子孫の自分だけの値の和 (上は飽和)
     fn total(&self) -> [u64; 5] {
         let mut sum = self.own;
         for child in self.children.values() {
@@ -31,6 +34,10 @@ impl Node {
     }
 
     /// JSON (`{"n":名前,"v":[含む値],"c":[子]}`) を `out` に書く。
+    ///
+    /// # 契約
+    /// - 後: 名前 `name` と含む値と子 (名前の順) の JSON を `out` の後に書く
+    /// - 変える: out
     fn json(&self, name: &str, out: &mut String) {
         let values: Vec<String> = self.total().iter().map(u64::to_string).collect();
         out.push_str(&format!("{{\"n\":{},\"v\":[{}],\"c\":[", quote(name), values.join(",")));

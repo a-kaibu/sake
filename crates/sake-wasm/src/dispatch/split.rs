@@ -45,6 +45,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: `eip` に Extended を覚えていれば Extended、他は `shape` @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+    #[flux_rs::spec(fn(&Self, u32, Shape) -> Shape)]
     pub(super) fn remembered(&self, eip: u32, shape: Shape) -> Shape {
         match self.shapes.get(&eip) {
             Some(Shape::Extended) => Shape::Extended,
@@ -119,6 +120,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: 今の制御語で計算できる形 `wanted` @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+    #[flux_rs::spec(fn(&Self, u32, Shape) -> Option<Shape>)]
     pub(super) fn unfit(&self, eip: u32, wanted: Shape) -> Option<Shape> {
         let entry = self.shelf.blocks.get(eip)?;
         match entry.content.tier {

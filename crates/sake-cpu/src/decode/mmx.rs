@@ -14,7 +14,8 @@ use super::sse::{Lanewise, Mandatory, shift_group};
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 impl Rm {
-    /// レジスタなら MM の番号、メモリならそのメモリ。
+    /// # 契約
+    /// - 後: レジスタなら MM の番号、メモリならそのメモリ
     const fn mm(self) -> Mm {
         match self {
             Rm::Reg(reg) => Mm::Reg(reg),
@@ -30,6 +31,7 @@ impl Rm {
 ///
 /// 篩型で絞らない: 番号は全ての値をとる
 #[must_use]
+#[flux_rs::spec(fn(Mandatory, u8) -> bool)]
 pub const fn touches_mm(prefix: Mandatory, opcode: u8) -> bool {
     matches!(
         (prefix, opcode),

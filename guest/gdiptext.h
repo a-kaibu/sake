@@ -52,7 +52,7 @@ static inline void put_short(unsigned char *at, int value) {
 }
 
 /* `size` バイトの書体 `font` だけの集まりの、初めの族。 */
-static inline GPOBJ family_of(const void *font, int size) {
+static GPOBJ family_of(const void *font, int size) {
     GPOBJ collection = NULL;
     GPOBJ family = NULL;
     int found = 0;

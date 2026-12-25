@@ -11,6 +11,7 @@ use super::LINK_SLOTS;
 #[must_use]
 ///
 /// 篩型で絞らない: 欄の番号はどの値でも (最も下のビットを反すだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub const fn link_partner(slot: u32) -> u32 {
     slot ^ 1
 }
@@ -33,6 +34,7 @@ impl Slot {
     #[must_use]
     ///
     /// 篩型で絞らない: 欄の番号はどの値でも (包むだけ)
+    #[flux_rs::spec(fn(u32) -> Slot)]
     pub(crate) const fn new(index: u32) -> Slot {
         Slot(index)
     }
@@ -44,6 +46,7 @@ impl Slot {
     #[must_use]
     ///
     /// 篩型で絞らない: 欄の番号はどの値でも (返すだけ)
+    #[flux_rs::spec(fn(Slot) -> u32)]
     pub const fn index(self) -> u32 {
         self.0
     }
@@ -57,6 +60,7 @@ impl Slot {
 #[must_use]
 ///
 /// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub const fn link_slot(eip: u32) -> u32 {
     eip.wrapping_mul(LINK_HASH) >> LINK_SHIFT
 }
@@ -79,12 +83,14 @@ pub trait Linked: Address {
     /// - 後: 番地の型ごとの乗算のハッシュの上位 log2(LINK_SLOTS) ビット (LINK_SLOTS より小さい) @test(chained_calls_returns_and_jumps_match_at_every_budget)
     ///
     /// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> u32)]
     fn slot(self) -> u32;
 }
 
 impl Linked for u32 {
     ///
     /// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> u32)]
     fn slot(self) -> u32 {
         link_slot(self)
     }
@@ -93,6 +99,7 @@ impl Linked for u32 {
 impl Linked for Addr64 {
     ///
     /// 篩型で絞らない: 欄より小さいことはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> u32)]
     fn slot(self) -> u32 {
         // 上の 12 ビットだけなので、下の 4 バイトに収まる。
         let [a, b, c, d, ..] = (self.get().wrapping_mul(WIDE_LINK_HASH) >> WIDE_LINK_SHIFT).to_le_bytes();

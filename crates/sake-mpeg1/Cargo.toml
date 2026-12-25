@@ -10,7 +10,6 @@ description = "MPEG-1 (ISO/IEC 11172) の復号: システムストリーム・�
 # 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。
 [dependencies]
 flux-rs.workspace = true
-sake-save.workspace = true
 
 [dev-dependencies]
 # 試験が照らす超越関数の値 (どの目標でも同じビット。ホストの libm は clippy.toml が禁じる)。

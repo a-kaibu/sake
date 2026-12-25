@@ -1,5 +1,5 @@
 /* Direct2D のゲストが使う宣言。SDK のヘッダには依存しない。方法は仮想関数の表の番号 (SDK の d2d1.h の宣言の順) で呼ぶ。
- * 番号の並びは crates/sake/src/win/d2d1/vtables.rs と同じ (試験 com_vtables が確かめる)。float の引数はビットのまま渡す。 */
+ * 番号の並びは crates/sake/src/win/d2d1/vtables.rs と同じ (sake-lint の com-vtables が確かめる)。float の引数はビットのまま渡す。 */
 #ifndef SAKE_GUEST_D2D_H
 #define SAKE_GUEST_D2D_H
 
@@ -223,18 +223,6 @@ enum {
     STOPS_GET_COLOR_INTERPOLATION_GAMMA,
     STOPS_GET_EXTEND_MODE,
 }; /* ID2D1GradientStopCollection */
-
-enum {
-    D2D_DEVICE_QUERY_INTERFACE,
-    D2D_DEVICE_ADD_REF,
-    D2D_DEVICE_RELEASE,
-    D2D_DEVICE_GET_FACTORY,
-    D2D_DEVICE_CREATE_DEVICE_CONTEXT,
-    D2D_DEVICE_CREATE_PRINT_CONTROL,
-    D2D_DEVICE_SET_MAXIMUM_TEXTURE_MEMORY,
-    D2D_DEVICE_GET_MAXIMUM_TEXTURE_MEMORY,
-    D2D_DEVICE_CLEAR_RESOURCES,
-}; /* ID2D1Device */
 
 /* インターフェイスの番号 (d2d1.h・d2d1_1.h・d2d1_2.h・d2d1_3.h)。 */
 #define D2D_IID(first) {first, 0x11DC12E2u, 0x1100ED9Fu, 0xF955A043u}

@@ -14,17 +14,29 @@ use crate::win::api::Dll::{self, Kernel32, User32};
 use crate::win::api::unsupported;
 use crate::win::cases::Win16Case;
 use crate::win::env::abi::{self, Guest};
-use crate::win::printf::{Argument, arguments};
+use crate::win::user32::printf::{Argument, arguments};
 use crate::win::{Env, GateTarget, Windows, state};
 
 use Param::{Far, Handle, In, Instance, Int, Long, Out, Resource, Word};
 
 /// 引数の幅だけを変えて user32 の `to` を呼ぶ行。
+///
+/// # 契約
+/// - 後: 引数の幅だけを変えて user32 の `to` を呼ぶ行
+///
+/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(&str, &[Param], &str, Outcome) -> Api16)]
 const fn thunk(name: &'static str, params: &'static [Param], to: &'static str, answer: Outcome) -> Api16 {
     from(User32, name, params, to, answer)
 }
 
 /// 引数の幅だけを変えて `dll` の `to` を呼ぶ行。
+///
+/// # 契約
+/// - 後: 引数の幅だけを変えて `dll` の `to` を呼ぶ行
+///
+/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+#[flux_rs::spec(fn(Dll, &str, &[Param], &str, Outcome) -> Api16)]
 const fn from(dll: Dll, name: &'static str, params: &'static [Param], to: &'static str, answer: Outcome) -> Api16 {
     Api16 { module: "USER", name, params, call: Call::Thunk { dll, name: to, answer } }
 }
@@ -92,7 +104,8 @@ fn create_window(win: &mut Windows, _env: &mut Env<'_>, call: &Call16) -> Result
     let menu = if style & 0xC000_0000 == 0x4000_0000 { menu } else { win.wide_handle(menu) };
     let instance = if instance == 0 { 0 } else { win.core.image_base };
     let args = [0, win.resource_name(class)?, win.far(title)?, style, place(x), place(y), place(width), place(height), win.wide_handle(parent), menu, instance, param];
-    Ok(Reply16::Flat(Flat { dll: User32, name: "CreateWindowExA", args: args.map(Arg::Value).to_vec(), back: AfterFlat::Window, keep: Vec::new() }))
+    let back = AfterFlat::Own(|win, _, returned| win.narrow_handle(returned.value).map(u32::from));
+    Ok(Reply16::Flat(Flat { dll: User32, name: "CreateWindowExA", args: args.map(Arg::Value).to_vec(), back, keep: Vec::new() }))
 }
 
 /// `far` からの N バイト。
@@ -133,7 +146,7 @@ fn register_class(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result
     let instance = if word(10)? == 0 { 0 } else { win.core.image_base };
     let fields = [word(0)?, procedure, word(6)?, word(8)?, instance, win.wide_handle(word(12)?), win.wide_handle(word(14)?), brush, win.resource_name(long(18)?)?, win.resource_name(long(22)?)?];
     let wide: Vec<u8> = fields.iter().flat_map(|field| field.to_le_bytes()).collect();
-    Ok(Reply16::Flat(Flat { dll: User32, name: "RegisterClassA", args: vec![Arg::Bytes(wide)], back: AfterFlat::Plain, keep: Vec::new() }))
+    Ok(Reply16::Flat(Flat { dll: User32, name: "RegisterClassA", args: vec![Arg::Bytes(wide)], back: super::gate::PLAIN, keep: Vec::new() }))
 }
 
 /// 広げた引数で DefWindowProcA を呼び、書かれた構造体を書き戻す。
@@ -151,7 +164,7 @@ fn def_window_proc(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Resul
     let half = |value: u32| u16::try_from(value).map_err(|_| state("16 ビットの引数"));
     let Widened { args: [message, wide, last], back } = message::widen_call(win, env, Thin { message: half(number)?, word: half(word)?, long: far })?;
     let args = vec![Arg::Value(win.wide_handle(hwnd)), message, wide, last];
-    let (back, keep) = if back.is_some() { (AfterFlat::Defaulted, vec![number, word, far]) } else { (AfterFlat::Plain, Vec::new()) };
+    let (back, keep) = if back.is_some() { (AfterFlat::Own(defaulted_back), vec![number, word, far]) } else { (super::gate::PLAIN, Vec::new()) };
     Ok(Reply16::Flat(Flat { dll: User32, name: "DefWindowProcA", args, back, keep }))
 }
 
@@ -165,7 +178,7 @@ fn def_window_proc(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Resul
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Returned) -> Result<u32, End>)]
-pub(super) fn defaulted_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Result<u32, End> {
+fn defaulted_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Result<u32, End> {
     let [number, word, far] = returned.keep[..] else { return Err(state("既定の手続きの書き戻し")) };
     let (Some(fields), Some(at)) = (message::written(number, word), returned.scratch.first()) else { return Err(state("既定の手続きの書き戻し")) };
     let wide = super::layout::bytes16(win, env, *at, layout::wide_len(fields))?;
@@ -187,32 +200,21 @@ fn take_message(win: &Windows, _env: &mut Env<'_>, call: &Call16, name: &'static
     let mut args = vec![Arg::Bytes(vec![0; 28]), Arg::Value(win.wide_handle(hwnd)), Arg::Value(first), Arg::Value(last)];
     args.extend(rest.iter().copied().map(Arg::Value));
     let peek = u32::from(!rest.is_empty());
-    Ok(Reply16::Flat(Flat { dll: User32, name, args, back: AfterFlat::Message, keep: vec![far, peek] }))
-}
-
-/// 取り出した MSG を 16 ビットの形で書く。PeekMessage が無いと答えたら書かない。
-///
-/// # 契約
-/// - 拒む: 写しを読めないか、書けなければ `End`
-/// - 後: 取り出した MSG を 16 ビットの形で書く。PeekMessage が無いと答えたら書かない @test(sake::win16gui messages_travel_through_the_queue)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 写す途中で止まる
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&mut Windows, &mut Env, &Returned) -> Result<u32, End>)]
-pub(super) fn message_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Result<u32, End> {
-    let [far, peek] = returned.keep[..] else { return Err(state("MSG")) };
-    if peek == 1 && returned.value == 0 { return Ok(0) }
-    let at = returned.scratch.first().ok_or(state("MSG"))?;
-    let mut words = [[0; 4]; 7];
-    abi::read_into(win.core.process, env, *at, words.as_flattened_mut()).or_fault()?.map_err(|_| state("MSG を読めない"))?;
-    let [hwnd, message, word, long, time, x, y] = words.map(u32::from_le_bytes);
-    let thin = sake_win16::message::narrow(win, Wide { message, word, long }).map_err(unshaped)?;
-    let hwnd = win.narrow_handle(hwnd)?;
-    let half = |value: u32| layout::clamped(value).to_le_bytes();
-    let narrow = [&hwnd.to_le_bytes()[..], &thin.message.to_le_bytes(), &thin.word.to_le_bytes(), &thin.long.to_le_bytes(), &time.to_le_bytes(), &half(x), &half(y)].concat();
-    put16(win, env, Va::new(win.far(far)?), &narrow)?;
-    Ok(returned.value)
+    let back = AfterFlat::Own(|win, env, returned| {
+        let [far, peek] = returned.keep[..] else { return Err(state("MSG")) };
+        if peek == 1 && returned.value == 0 { return Ok(0) }
+        let at = returned.scratch.first().ok_or(state("MSG"))?;
+        let mut words = [[0; 4]; 7];
+        abi::read_into(win.core.process, env, *at, words.as_flattened_mut()).or_fault()?.map_err(|_| state("MSG を読めない"))?;
+        let [hwnd, message, word, long, time, x, y] = words.map(u32::from_le_bytes);
+        let thin = sake_win16::message::narrow(win, Wide { message, word, long }).map_err(unshaped)?;
+        let hwnd = win.narrow_handle(hwnd)?;
+        let half = |value: u32| layout::clamped(value).to_le_bytes();
+        let narrow = [&hwnd.to_le_bytes()[..], &thin.message.to_le_bytes(), &thin.word.to_le_bytes(), &thin.long.to_le_bytes(), &time.to_le_bytes(), &half(x), &half(y)].concat();
+        put16(win, env, Va::new(win.far(far)?), &narrow)?;
+        Ok(returned.value)
+    });
+    Ok(Reply16::Flat(Flat { dll: User32, name, args, back, keep: vec![far, peek] }))
 }
 
 /// MSG を 32 ビットの形にして `name` を呼ぶ。
@@ -233,7 +235,7 @@ fn pass_message(win: &Windows, env: &mut Env<'_>, call: &Call16, name: &'static 
     let wide = sake_win16::message::widen(win, thin).map_err(unshaped)?;
     let fields = [win.wide_handle(u32::from(word(h0, h1))), wide.message, wide.word, wide.long, u32::from_le_bytes([t0, t1, t2, t3]), signed(u32::from(word(x0, x1))), signed(u32::from(word(y0, y1)))];
     let wide = fields.iter().flat_map(|field| field.to_le_bytes()).collect();
-    Ok(Reply16::Flat(Flat { dll: User32, name, args: vec![Arg::Bytes(wide)], back: AfterFlat::Plain, keep: Vec::new() }))
+    Ok(Reply16::Flat(Flat { dll: User32, name, args: vec![Arg::Bytes(wide)], back: super::gate::PLAIN, keep: Vec::new() }))
 }
 
 /// 引数の幅だけを変えて、並びを受け取る 32 ビットの関数に書かせる。
@@ -271,5 +273,5 @@ fn wsprintf(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply
         wide.extend_from_slice(&value.to_le_bytes());
     }
     let args = vec![Arg::Value(win.far(to)?), Arg::Value(win.far(format)?), Arg::Bytes(wide)];
-    Ok(Reply16::Flat(Flat { dll: User32, name: "wvsprintfA", args, back: AfterFlat::Plain, keep: Vec::new() }))
+    Ok(Reply16::Flat(Flat { dll: User32, name: "wvsprintfA", args, back: super::gate::PLAIN, keep: Vec::new() }))
 }

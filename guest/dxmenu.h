@@ -13,7 +13,7 @@
 #include "out.h"
 #include "user.h"
 #include "input.h"
-#include "dlgscreen.h"
+#include "gdi.h"
 #if SAKE_FONT
 #include "sakedlg.h"
 #endif
@@ -27,6 +27,8 @@ IMPORT int WINAPI GetDlgCtrlID(HWND hwnd);
 IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT cmd);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT int WINAPI MapWindowPoints(HWND from, HWND to, POINT *points, UINT count);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
@@ -36,6 +38,8 @@ IMPORT int WINAPI GetWindowTextA(HWND hwnd, char *text, int max);
 IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT DWORD WINAPI GetSysColor(int index);
+IMPORT HDC WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 
 #define WM_INITDIALOG 0x0110u
@@ -53,6 +57,8 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define BM_SETCHECK 0x00F1u
 #define BM_GETSTATE 0x00F2u
 #define MARK 1234u
+#define MOST_WIDE 700
+#define MOST_HIGH 500
 
 static HWND dialog;
 static int stage;
@@ -77,6 +83,21 @@ static void word(DWORD value) {
     } else {
         put("big");
     }
+}
+
+static void screen_rect(const char *name, HWND hwnd) {
+    RECT r;
+    GetWindowRect(hwnd, &r);
+    put(name);
+    put("=");
+    put_hex((DWORD)r.left);
+    put(",");
+    put_hex((DWORD)r.top);
+    put(",");
+    put_hex((DWORD)(r.right - r.left));
+    put(",");
+    put_hex((DWORD)(r.bottom - r.top));
+    put("\r\n");
 }
 
 static void children(void) {
@@ -114,6 +135,105 @@ static void children(void) {
         put("\r\n");
         child = GetWindow(child, 2);
     }
+}
+
+/* WINDOWPOS の位置・大きさ・旗と、後ろの窓があるか。 */
+static void position(const WINDOWPOS *pos) {
+    put(" pos=");
+    put_hex((DWORD)pos->x);
+    put(",");
+    put_hex((DWORD)pos->y);
+    put(",");
+    put_hex((DWORD)pos->cx);
+    put(",");
+    put_hex((DWORD)pos->cy);
+    put(" flags=");
+    put_hex(pos->flags);
+    put(" after=");
+    put_hex((DWORD)(pos->insert_after != NULL));
+}
+
+/* ダイアログのクライアントの画素。行ごとに「色*数」を並べ、前の行と同じ行は数だけにする。 */
+static void pixels(const char *name) {
+    static DWORD last[MOST_WIDE];
+    BITMAPINFO256 info;
+    RECT client;
+    DWORD *bits = NULL;
+    HDC screen = GetDC(dialog);
+    HDC memory = CreateCompatibleDC(screen);
+    HBITMAP bitmap;
+    HGDIOBJ was;
+    DWORD x, y, wide, high, same = 0;
+    unsigned char *raw = (unsigned char *)&info;
+    GetClientRect(dialog, &client);
+    wide = (DWORD)client.right;
+    high = (DWORD)client.bottom;
+    for (x = 0; x < sizeof info; x++) {
+        raw[x] = 0;
+    }
+    *(DWORD *)&raw[0] = 40;
+    *(LONG *)&raw[4] = (LONG)wide;
+    *(LONG *)&raw[8] = -(LONG)high;
+    *(DWORD *)&raw[12] = 1u | 32u << 16;
+    bitmap = CreateDIBSection(memory, &info, 0, (LPVOID *)&bits, NULL, 0);
+    was = SelectObject(memory, bitmap);
+    BitBlt(memory, 0, 0, (int)wide, (int)high, screen, 0, 0, 0x00CC0020u);
+    GdiFlush();
+    put("pixels ");
+    put(name);
+    put(" ");
+    put_hex(wide);
+    put(",");
+    put_hex(high);
+    put("\r\n");
+    for (y = 0; y < high && wide <= MOST_WIDE; y++) {
+        const DWORD *row = bits + y * wide;
+        DWORD differs = y == 0;
+        for (x = 0; x < wide; x++) {
+            differs |= (row[x] ^ last[x]) & 0xFFFFFFu;
+            last[x] = row[x];
+        }
+        if (differs == 0) {
+            same++;
+            continue;
+        }
+        if (same != 0) {
+            line(" same", same);
+            same = 0;
+        }
+        x = 0;
+        while (x < wide) {
+            DWORD color = row[x] & 0xFFFFFFu;
+            DWORD run = 0;
+            char text[32];
+            int n = 0, k;
+            while (x < wide && (row[x] & 0xFFFFFFu) == color) {
+                run++;
+                x++;
+            }
+            text[n++] = ' ';
+            for (k = 20; k >= 0; k -= 4) {
+                DWORD nibble = color >> k & 15u;
+                text[n++] = (char)(nibble < 10 ? '0' + nibble : 'a' + (nibble - 10));
+            }
+            text[n++] = '*';
+            if (run >= 100) {
+                text[n++] = (char)('0' + run / 100);
+            }
+            if (run >= 10) {
+                text[n++] = (char)('0' + run / 10 % 10);
+            }
+            text[n++] = (char)('0' + run % 10);
+            text[n] = 0;
+            put(text);
+        }
+        put("\r\n");
+    }
+    line(" same", same);
+    SelectObject(memory, was);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(dialog, screen);
 }
 
 static void combo(int id) {
@@ -239,7 +359,7 @@ static void after_click(int id) {
 
 static void show(const char *name) {
     if (PIXELS) {
-        pixels(dialog, name);
+        pixels(name);
     }
 }
 

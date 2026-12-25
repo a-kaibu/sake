@@ -1,10 +1,9 @@
 //! クリティカルセクションの Kani ハーネス: 待つ・起こす口 (sake の SectionWait・SectionWake) と、
-//! InitializeCriticalSectionAndSpinCount が SpinCount に置く値 (`given_spin`)。
-//! 構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
+//! InitializeCriticalSectionAndSpinCount が SpinCount に置く値 (`given_spin`)。対象関数と入力範囲は
+//! docs/proofs.tsv。構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
 
-use super::shape::{RECORDS, Shape};
-use super::{DEFAULT_SPIN, ExInit, SPIN_MASK, contended_spin, ex_request, given_spin, handed, unwaited, waiters};
-use crate::win::word::Word;
+use super::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO, RECORDS, SPIN_MASK, contended_spin, ex_request, given_spin, handed, record_at, record_image, section_image, unwaited, waiters};
+use crate::win::cases::Kernel32Case;
 use kome::WaitOutcome;
 
 /// 待つスレッドの数は LockCount の上位 30 ビットの 1 の補数で、下の 2 ビット (持ち主・起こしたスレッドの印) に
@@ -35,63 +34,30 @@ fn section_wait_and_wake() {
     }
     kani::cover!(next != spin, "減る");
     assert_eq!(contended_spin(DEFAULT_SPIN), 0x0200_07CF);
+    // 初めて待ったセクションの記録: Type 0、CriticalSection、列のつなぎ、EntryCount 0、ContentionCount 1、Flags 0。
+    let (cs, flink, blink): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let image = record_image(cs, flink, blink);
+    let field = |at: usize| u32::from_le_bytes([image[at], image[at + 1], image[at + 2], image[at + 3]]);
+    assert_eq!([field(0), field(4), field(8), field(12), field(16), field(20), field(24), field(28)], [0, cs, flink, blink, 0, 1, 0, 0]);
 }
 
-/// 初期化し直しと削除は、待つスレッドが待ったまま終わったスレッドの他に無いときだけ前の合図を手放す (LockCount の下 2 ビットによらない)。
+/// 初期化 (し直しも) が書く構造の欄は Windows 8 以降の形。初期化し直しと削除は、待つスレッドが待ったまま終わった
+/// スレッドの他に無いときだけ前の合図を手放す (LockCount の下 2 ビットによらない)。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(33)]
 fn section_init_and_delete() {
+    let image = section_image(DEFAULT_SPIN);
+    let field = |at: usize| u32::from_le_bytes([image[at], image[at + 1], image[at + 2], image[at + 3]]);
+    assert_eq!([field(0), field(4), field(8), field(12), field(16), field(20)], [NO_DEBUG_INFO, u32::MAX, 0, 0, 0, DEFAULT_SPIN]);
     let count: u32 = kani::any();
     kani::assume(count < 1 << 30);
     let low: u32 = kani::any::<u32>() & 3;
     let abandoned: u32 = kani::any();
     assert_eq!(unwaited(!(count << 2) & !3 | low, abandoned), count <= abandoned);
-}
-
-/// 欄の位置は Windows の構造体の通り。記録は置き場の列の頭の後ろに隙間なく並び、番号とアドレスは互いに決まる。記録の数を超える番号と
-/// 32 ビットを超えるアドレスは無い。
-#[kani::proof]
-#[kani::unwind(29)]
-fn section_shape() {
-    let word: Word = kani::any();
-    let shape = Shape(word);
-    let fields = [shape.lock_count(), shape.spin_count(), shape.blink(), shape.links(), shape.contentions(), shape.record_len(), shape.pool_len()];
-    let expected = match word {
-        Word::Narrow => [4, 20, 4, 8, 20, 32, 0x9000],
-        Word::Wide => [8, 32, 8, 16, 36, 48, 0xD000],
-    };
-    assert_eq!(fields, expected);
+    // 記録の置き場: 列の頭 8 バイトの後に 32 バイトの記録が並び、記録の数を超える番号と 32 ビットを超えるアドレスは無い。
     let (pool, slot): (u32, u32) = (kani::any(), kani::any());
-    let at = shape.record_at(pool, slot);
-    let len = u64::from(shape.record_len());
-    let sum = u64::from(pool) + u64::from(shape.links()) + u64::from(slot) * len;
-    assert_eq!(at, if slot < RECORDS { u32::try_from(sum).ok() } else { None });
-    if let Some(at) = at {
-        assert!(sum + len <= u64::from(pool) + u64::from(shape.pool_len()));
-        assert_eq!(shape.slot_of(pool, at), Some(slot));
-    }
-}
-
-/// 初期化 (し直しも) が書く構造は Windows 8 以降の形。初めて待ったセクションの記録は、Type 0、CriticalSection、列のつなぎ、
-/// EntryCount 0、ContentionCount 1、Flags 0。削除と返した記録は同じ長さの 0。
-#[kani::proof]
-#[kani::unwind(49)]
-fn section_images() {
-    let (spin, cs, flink, blink): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    let narrow = Shape(Word::Narrow);
-    let wide = Shape(Word::Wide);
-    let field = |image: &[u8], at: usize| u32::from_le_bytes([image[at], image[at + 1], image[at + 2], image[at + 3]]);
-    let section = narrow.section(spin);
-    assert_eq!([0, 4, 8, 12, 16, 20].map(|at| field(&section, at)), [u32::MAX, u32::MAX, 0, 0, 0, spin]);
-    let section = wide.section(spin);
-    assert_eq!([0, 4, 8, 12, 16, 20, 24, 28, 32, 36].map(|at| field(&section, at)), [u32::MAX, u32::MAX, u32::MAX, 0, 0, 0, 0, 0, spin, 0]);
-    let record = narrow.record(cs, flink, blink);
-    assert_eq!([0, 4, 8, 12, 16, 20, 24, 28].map(|at| field(&record, at)), [0, cs, flink, blink, 0, 1, 0, 0]);
-    let record = wide.record(cs, flink, blink);
-    assert_eq!([0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44].map(|at| field(&record, at)), [0, 0, cs, 0, flink, 0, blink, 0, 0, 1, 0, 0]);
-    assert_eq!([narrow.section(spin).len(), wide.section(spin).len(), narrow.record(cs, flink, blink).len(), wide.record(cs, flink, blink).len()], [24, 40, 32, 48]);
-    assert_eq!([narrow.deleted().len(), wide.deleted().len(), narrow.cleared().len(), wide.cleared().len()], [24, 40, 32, 48]);
-    assert!([narrow.deleted(), wide.deleted(), narrow.cleared(), wide.cleared()].iter().all(|image| image.iter().all(|byte| *byte == 0)));
+    let expected = if slot < RECORDS { u64::from(pool).checked_add(8 + u64::from(slot) * 32).and_then(|at| u32::try_from(at).ok()) } else { None };
+    assert_eq!(record_at(pool, slot), expected);
 }
 
 /// 全ての u32 で、上位 8 ビットは落とし、残りが 0 なら既定の印と回数。

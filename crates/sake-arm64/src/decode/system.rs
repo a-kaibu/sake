@@ -10,6 +10,13 @@ use crate::inst::{Barrier, DataCache, Hint, Inst, System, SystemRegister, Writab
 use crate::state::Gpr;
 
 /// システムの命令 (上の 8 ビットが 0xD5)。
+///
+/// # 契約
+/// - 拒む: この CPU に無いか、EL0 で使えない命令なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
 pub(super) const fn decode(word: u32) -> Option<Inst> {
     let rt = reg(word, 0);
     let read = flag(word, 21);
@@ -41,6 +48,13 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
 }
 
 /// レジスタを使わないシステムの命令: 知らせと壁。
+///
+/// # 契約
+/// - 拒む: この CPU に無いか、EL0 で使えない命令なら `None`
+/// - 後: `name` (op1・CRn・CRm・op2) の命令
+///
+/// 篩型で絞らない: 欄の値の組で、どの値も受け取る
+#[flux_rs::spec(fn((u32, u32, u32, u32)) -> Option<System>)]
 const fn without_register(name: (u32, u32, u32, u32)) -> Option<System> {
     match name {
         (3, 2, 0, 1) => Some(System::Hint(Hint::Yield)),
@@ -58,6 +72,13 @@ const fn without_register(name: (u32, u32, u32, u32)) -> Option<System> {
 }
 
 /// 番地を受け取るキャッシュの操作。
+///
+/// # 契約
+/// - 拒む: この CPU に無いか、EL0 で使えない操作なら `None`
+/// - 後: `name` (op1・CRn・CRm・op2) の操作
+///
+/// 篩型で絞らない: 欄の値の組で、どの値も受け取る
+#[flux_rs::spec(fn((u32, u32, u32, u32), Gpr) -> Option<System>)]
 const fn cache(name: (u32, u32, u32, u32), rt: Gpr) -> Option<System> {
     match name {
         (3, 7, 4, 1) => Some(System::ZeroBlock(rt)),
@@ -70,6 +91,13 @@ const fn cache(name: (u32, u32, u32, u32), rt: Gpr) -> Option<System> {
 }
 
 /// EL0 で読めるシステムレジスタ。
+///
+/// # 契約
+/// - 拒む: この CPU に無いか、EL0 で読めないレジスタなら `None`
+/// - 後: `name` (op1・CRn・CRm・op2) のレジスタ
+///
+/// 篩型で絞らない: 欄の値の組で、どの値も受け取る
+#[flux_rs::spec(fn((u32, u32, u32, u32)) -> Option<SystemRegister>)]
 const fn readable(name: (u32, u32, u32, u32)) -> Option<SystemRegister> {
     match name {
         (3, 0, 0, 1) => Some(SystemRegister::CacheType),

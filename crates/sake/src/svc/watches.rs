@@ -5,7 +5,6 @@
 //! 受けるかと、合図された後の変化を溜めるかだけを決める。表は全てのプロセスで一つで、変化はどのプロセスが起こしても
 //! 伝わる (guest/chgchild.golden)。
 
-use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::{ObjectId, ProcessId};
@@ -13,8 +12,7 @@ use kome::{ObjectId, ProcessId};
 use crate::host::FoldedPath;
 
 /// 変化の種類の組 (FILE_NOTIFY_CHANGE_* のビット)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent, valid = |kinds: &Kinds| Kinds::of_filter(kinds.0).is_some())]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Kinds(u32);
 
 impl Kinds {
@@ -40,6 +38,7 @@ impl Kinds {
     /// - 後: `bits` の種類の組 @kani(watch_kinds)
     ///
     /// 篩型で絞らない: ビットはどの値でも (範囲を確かめるだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Kinds>)]
     #[must_use]
     pub const fn of_filter(bits: u32) -> Option<Kinds> {
         if bits == 0 || bits & !Kinds::ALL.0 != 0 { None } else { Some(Kinds(bits)) }
@@ -74,21 +73,18 @@ impl Kinds {
 }
 
 /// 通知の識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct WatchKey(u32);
 
 /// 見張りの、待っている要求と溜まった変化 (guest/chgkinds.golden の again と eager.*)。
 ///
 /// FindFirstChangeNotificationA と FindNextChangeNotification は要求を一つずつ足し、変化は要求を一つ終えて合図する。
 /// 要求が無いあいだの変化は一つに溜まり、次の要求をすぐ終える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Requests {
     /// 終わっていない要求の数。
-    #[save(1)]
     waiting: u32,
     /// 要求の無いあいだに変化があったか。
-    #[save(2)]
     missed: bool,
 }
 
@@ -123,32 +119,25 @@ impl Requests {
 }
 
 /// 立てる合図と、それを保持するプロセス (変化を起こしたプロセスと違ってよい)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Raised {
     /// 通知を作ったプロセス。
-    #[save(1)]
     pub owner: ProcessId,
     /// 通知の合図。
-    #[save(2)]
     pub signal: ObjectId,
 }
 
 /// 一つの通知。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Watch {
     /// 見張るディレクトリ。消えれば `None`。
-    #[save(1)]
     dir: Option<FoldedPath>,
     /// 下のディレクトリの中も見張るか。
-    #[save(2)]
     subtree: bool,
     /// 見張る変化の種類。
-    #[save(3)]
     filter: Kinds,
-    #[save(4)]
     requests: Requests,
     /// 待つ合図 (待ちで減らない) と、作ったプロセス。
-    #[save(5)]
     raised: Raised,
 }
 
@@ -164,11 +153,9 @@ pub enum Asked {
 }
 
 /// 通知の表。
-#[derive(Debug, Default, Save)]
+#[derive(Debug, Default)]
 pub struct Watches {
-    #[save(1)]
     list: BTreeMap<WatchKey, Watch>,
-    #[save(2)]
     next: u32,
 }
 

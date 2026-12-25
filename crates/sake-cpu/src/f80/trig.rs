@@ -9,7 +9,6 @@
 //!
 //! C のランタイムの数学関数は同じ級数を、答えの全ての桁に届く π で簡約して使う ([`Pi::Full`])。
 
-use sake_num::Clamped;
 use super::wide::Wide;
 use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, Wrapped};
 
@@ -48,6 +47,7 @@ pub enum Trig {
 /// - 後: (q を 4 で割った余り、r)。r は `pi` の値について、近似なら厳密、全ての桁なら 2^-130 まで正しい @test(reduced_arguments_drift_like_the_66_bit_pi) @test(the_full_pi_reaches_the_last_bit_of_a_double)
 ///
 /// 篩型で絞らない: 引数の還元はビットの並びの算術で、象限の番号は篩型に載らない
+#[flux_rs::spec(fn(F80, Pi) -> (u8, Wide))]
 fn reduce(x: F80, pi: Pi) -> (u8, Wide) {
     let (exponent, significand) = x.unpack();
     let unbiased = exponent - BIAS;
@@ -55,7 +55,7 @@ fn reduce(x: F80, pi: Pi) -> (u8, Wide) {
         return (0, Wide::from_f80(x.abs()));
     }
     // |x| × 2^64 = significand × 2^(unbiased + 1) は 2^127 より小さい整数。
-    let scaled = u128::from(significand) << u32::clamped(unbiased + 1);
+    let scaled = u128::from(significand) << u32::try_from(unbiased + 1).unwrap_or(0);
     let k = scaled / PI_66;
     let r = scaled % PI_66;
     // r ÷ 2^64 は [0, π)。π/2 の倍数で最も近いもの (0・1・2 倍) は (4r + π) ÷ 2π を切り捨てた数で、

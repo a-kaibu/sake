@@ -10,7 +10,6 @@ mod path {
     use sake::win::error::WinError;
     use sake::run::CodePage;
     use sake::host::HostPath;
-    use sake::win::kernel32::names::NamePage;
     use sake::win::kernel32::path::{PathError, Search, matches, ntfs_order, resolve, resolve_wide, search};
     use sake::text::{Wide, Wtf8};
 
@@ -108,13 +107,13 @@ mod path {
                 Start::Rooted | Start::Absolute => text.len(),
             };
             prop_assume!(!text.get(prefix..).unwrap_or_default().starts_with(['\\', '/']));
-            let resolved = resolve(text.as_bytes(), NamePage::ansi(CodePage::Western), &path_of(&current));
+            let resolved = resolve(text.as_bytes(), CodePage::Western, &path_of(&current));
             prop_assert_eq!(resolved.as_ref().map(strings), Ok(model), "{}", text);
         }
 
         #[test]
         fn any_name_is_plain_parts_or_refused(name in prop::collection::vec(any::<u8>(), 0..40)) {
-            match resolve(&name, NamePage::ansi(CodePage::Western), &root()) {
+            match resolve(&name, CodePage::Western, &root()) {
                 Ok(path) => {
                     for part in strings(&path) {
                         let part = part.as_str();
@@ -134,17 +133,17 @@ mod path {
 
     #[test]
     fn refused_forms_are_refused() {
-        assert_eq!(resolve(b"", NamePage::ansi(CodePage::Western), &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
-        assert_eq!(resolve(b"a<b", NamePage::ansi(CodePage::Western), &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::INVALID_NAME)));
+        assert_eq!(resolve(b"", CodePage::Western, &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::INVALID_NAME)));
         for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.\\b", b"a \\b", b"...", b"CON", b"com1.txt"] {
-            assert!(matches!(resolve(name, NamePage::ansi(CodePage::Western), &root()), Err(PathError::Unsupported(_))), "{name:?}");
+            assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
         }
         // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden)。
         for name in [&b"a."[..], b"a ", b"a. ."] {
-            assert_eq!(resolve(name, NamePage::ansi(CodePage::Western), &root()).map(|path| strings(&path)), Ok(vec!["a".to_owned()]));
+            assert_eq!(resolve(name, CodePage::Western, &root()).map(|path| strings(&path)), Ok(vec!["a".to_owned()]));
         }
         // 1252 の ASCII でないバイトは表の文字の名前 (0x81 は文字の無いバイトで U+0081)。
-        assert_eq!(resolve(b"\xE3\x81\x82", NamePage::ansi(CodePage::Western), &root()).map(|path| strings(&path)), Ok(vec!["ã\u{81}‚".to_owned()]));
+        assert_eq!(resolve(b"\xE3\x81\x82", CodePage::Western, &root()).map(|path| strings(&path)), Ok(vec!["ã\u{81}‚".to_owned()]));
     }
 
     /// W 版の名前は UTF-16 の単位の並びのまま読む: 対になっていないサロゲートは名前の一部で、区切り・点・空白の
@@ -217,14 +216,14 @@ mod path {
     #[test]
     fn names_over_max_path_are_counted_before_folding() {
         let windows = HostPath::new(vec![Wtf8::from("Windows")]);
-        let long = |head: &str, count: usize| resolve(format!("{head}{}", "a".repeat(count)).as_bytes(), NamePage::ansi(CodePage::Western), &windows).map(|path| strings(&path).len());
+        let long = |head: &str, count: usize| resolve(format!("{head}{}", "a".repeat(count)).as_bytes(), CodePage::Western, &windows).map(|path| strings(&path).len());
         let over = Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
         let invalid = Err(PathError::Guest(WinError::INVALID_NAME));
         let rows = [("", 248, Ok(2)), ("", 249, over), ("C:", 248, Ok(2)), ("C:", 249, over), ("..\\", 245, Ok(1)), ("..\\", 246, over), ("C:\\", 255, Ok(1)), ("C:\\", 256, invalid), ("\\", 257, over)];
         for (head, count, want) in rows {
             assert_eq!(long(head, count), want, "{head} {count}");
         }
-        let found = |head: &str, count: usize, tail: &str| search(format!("{head}{}{tail}", "a".repeat(count)).as_bytes(), NamePage::ansi(CodePage::Western), &windows).map(|_| ());
+        let found = |head: &str, count: usize, tail: &str| search(format!("{head}{}{tail}", "a".repeat(count)).as_bytes(), CodePage::Western, &windows).map(|_| ());
         assert_eq!(found("", 249, ""), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(found("C:\\", 256, ""), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
         assert_eq!(found("", 247, "\\"), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
@@ -234,7 +233,7 @@ mod path {
     #[test]
     fn search_names_split_like_windows() {
         let current = HostPath::new(vec![Wtf8::from("work")]);
-        let split = |name: &str| search(name.as_bytes(), NamePage::ansi(CodePage::Western), &current);
+        let split = |name: &str| search(name.as_bytes(), CodePage::Western, &current);
         assert_eq!(split(""), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(split("ffdir\\"), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
         let found = split("ffdir\\*.txt");

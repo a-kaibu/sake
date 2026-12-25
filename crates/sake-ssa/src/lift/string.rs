@@ -61,6 +61,10 @@ impl Exec<'_> {
     }
 
     /// セグメント `seg` の中の `si` の指す所から読んだ幅 `width` の値。
+    ///
+    /// # 契約
+    /// - 後: 番地 (セグメントの基底 + `si` の部分の値) からの読み出しを足し、その値
+    /// - 変える: self.b
     #[flux_rs::spec(fn(&mut Self, Width, Seg, RegRef) -> Value)]
     fn source(&mut self, width: Width, seg: Seg, si: RegRef) -> Value {
         let base = self.segment(seg);
@@ -70,6 +74,10 @@ impl Exec<'_> {
     }
 
     /// 値 `a` と `di` の指す所の値を比べる。
+    ///
+    /// # 契約
+    /// - 後: `di` の部分の値の番地からの読み出しを足し、フラグを `a` からその値を引く SUB のものにする
+    /// - 変える: self.b, self.flags
     #[flux_rs::spec(fn(&mut Self, Width, Value, RegRef) -> ())]
     fn scan(&mut self, width: Width, a: Value, di: RegRef) {
         let at = self.old_part(di);

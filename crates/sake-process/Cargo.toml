@@ -7,12 +7,11 @@ rust-version.workspace = true
 repository.workspace = true
 description = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス"
 
-# 依存は architecture.toml の表だけ。
+# 依存は architecture.toml の表だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 kome.workspace = true
-sake-core.workspace = true
-sake-mem.workspace = true
+sake.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 

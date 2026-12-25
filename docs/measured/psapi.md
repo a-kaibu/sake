@@ -1,7 +1,7 @@
 # PSAPI の、Windows 実機で測った規則
 
 実機の出力 (`guest/<名前>.golden`) から決めた規則。規則を変えるときは golden を測り直す。
-CI のランナーとの違いは `guest/windows-2025/<名前>.diff` に置く。
+CI のランナーとの違いは `scripts/ci/windows-2025/<名前>.diff` に置く。
 
 ## EnumProcessModules (guest/procmods.golden、808、2026-12-22、体験版 35b2)
 
@@ -57,5 +57,5 @@ SetWindowTextA、RegOpenKeyExA、CoTaskMemAlloc、timeGetTime、timeBeginPeriod�
 - DragAcceptFiles は、ウィンドウを作った後の集まりに advapi32・sechost・windows.storage を足す (SHGetMalloc と同じ)。
 - SystemParametersInfoA は、sake の答えるどの操作でも GetSystemMetrics と同じ三つだけを読み込む。手元のドライブの道筋の
   WNetGetUniversalNameA は何も読み込まない (guest/spimods.golden)。
-- CI の Windows Server 2025 は、DragAcceptFiles の後に wintypes も読み込んでいる (guest/windows-2025/deedmods.diff)。
+- CI の Windows Server 2025 は、DragAcceptFiles の後に wintypes も読み込んでいる (scripts/ci/windows-2025/deedmods.diff)。
 - psapi を取り込むゲストの数 (count) は、NAMES の他に exe・ntdll・kernel32・kernelbase・psapi の五つを含む。

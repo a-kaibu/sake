@@ -1,3 +1,0 @@
-LIBRARY quartz.dll
-EXPORTS
-CreateObject

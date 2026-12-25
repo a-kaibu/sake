@@ -30,6 +30,7 @@ impl Mm {
     ///
     /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
     #[must_use]
+    #[flux_rs::spec(fn(Mm, u32) -> Mm)]
     const fn at_address(self, addr: u32) -> Mm {
         match self {
             Mm::Reg(reg) => Mm::Reg(reg),
@@ -234,6 +235,7 @@ impl Mmx {
     ///
     /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
     #[must_use]
+    #[flux_rs::spec(fn(Mmx, u32) -> Mmx)]
     pub const fn at_address(self, addr: u32) -> Mmx {
         let mem = MemRef::absolute(addr);
         match self {

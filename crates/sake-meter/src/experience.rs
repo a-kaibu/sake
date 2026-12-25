@@ -11,7 +11,6 @@
 //! 分布は、数・中央値・95 パーセンタイル・最大 (順位による値、[`Spread::of`])。仮想の時刻の指標は
 //! 同じ記録の再生で同じ値になる (性能のゲートに載せられる)。実時間の指標は走らせた機械で変わる。
 
-use sake_num::Clamped;
 use crate::event::{Gauge, Gauges, Mark, Timed};
 use crate::profile::Profile;
 
@@ -36,6 +35,7 @@ impl Spread {
     ///
     /// 篩型で絞らない: 値の並びは任意の長さと内容。順位の値は並べ替えが決め、大小の関係は試験が確かめる
     #[must_use]
+    #[flux_rs::spec(fn(&[u64]) -> Spread)]
     pub fn of(values: &[u64]) -> Spread {
         let mut sorted = values.to_vec();
         sorted.sort_unstable();
@@ -44,7 +44,7 @@ impl Spread {
             let at = n.saturating_mul(numerator).div_ceil(denominator).max(1).saturating_sub(1);
             sorted.get(at).copied().unwrap_or(0)
         };
-        Spread { count: u64::clamped(sorted.len()), p50: rank(1, 2), p95: rank(95, 100), max: sorted.last().copied().unwrap_or(0) }
+        Spread { count: u64::try_from(sorted.len()).unwrap_or(u64::MAX), p50: rank(1, 2), p95: rank(95, 100), max: sorted.last().copied().unwrap_or(0) }
     }
 }
 
@@ -90,11 +90,12 @@ impl Experience {
     ///
     /// 篩型で絞らない: 時系列は任意の長さと内容 (指標の算術は飽和で、絞るものがない)
     #[must_use]
+    #[flux_rs::spec(fn(&[Timed]) -> Experience)]
     pub fn of_timeline(timeline: &[Timed]) -> Experience {
         let frames: Vec<&Timed> = timeline.iter().filter(|timed| matches!(timed.mark, Mark::Frame { .. })).collect();
         let gaps = |clock: fn(&Timed) -> u64| -> Vec<u64> { frames.windows(2).filter_map(|pair| Some(clock(pair.get(1)?).saturating_sub(clock(pair.first()?)))).collect() };
         let mut experience = Experience {
-            frames: u64::clamped(frames.len()),
+            frames: u64::try_from(frames.len()).unwrap_or(u64::MAX),
             frame_gap: Spread::of(&gaps(|timed| timed.at_ns)),
             frame_gap_wall: Spread::of(&gaps(|timed| timed.wall_ns)),
             ..Experience::default()
@@ -138,7 +139,7 @@ impl Experience {
                 Mark::Input(_) | Mark::SoundOpen { .. } | Mark::Call { .. } | Mark::Stop { .. } => {}
             }
         }
-        experience.unanswered = u64::clamped(waiting.len());
+        experience.unanswered = u64::try_from(waiting.len()).unwrap_or(u64::MAX);
         experience.input_to_frame = Spread::of(&latency);
         experience.input_to_frame_wall = Spread::of(&latency_wall);
         experience.sound_gap = Spread::of(&sound_gaps);

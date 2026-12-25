@@ -13,7 +13,6 @@ mod compat {
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, Speakers};
     use sake_testkit::{AUDIO, AUDIO_EXIT};
-    use sake_windows::Run;
     use sha2::{Digest, Sha256};
 
     /// 欄の文字列 (引用符・バックスラッシュ・日本語を含み、改行を含まず、空白だけではない)。

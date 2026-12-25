@@ -16,7 +16,6 @@ use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
 use sake::run::{Options, Outcome};
 use sake::win::error::STATUS_ACCESS_VIOLATION;
 use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
-use sake_windows::Run;
 
 fn host(behavior: Behavior) -> FakeHost {
     let mut host = FakeHost::new(behavior);

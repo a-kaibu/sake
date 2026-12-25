@@ -12,7 +12,11 @@ use super::mmx::mmx;
 use super::sse::sse;
 use super::{DecodeError, Prefixes, Rm, imm32, modrm, relative};
 
-/// 0x0F に続く番号の命令を最後まで読み進め、その作用を返す。
+/// # 契約
+/// - 拒む: 読めなければ `TooLong` か `Short`、扱わない命令は `Unsupported`、定義されていない命令は `Invalid`
+/// - 後: 0x0F に続く番号の命令を最後まで読み進め、その作用を返す
+/// - 変える: cur
+/// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, rip: u64) -> Result<Op, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> Result<Op, DecodeError> {
     let wide = prefixes.wide();

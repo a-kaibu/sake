@@ -7,11 +7,10 @@ mod translate;
 #[cfg(test)]
 mod loadstrw {
     use sake::end::{End, Unsupported};
-    use sake_user32::cases::User32Case;
+    use sake::win::cases::{Case, User32Case};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Arguments, CodePage, Options, Program};
     use sake_testkit::{LOADSTRW, LOADSTRW_EXIT, LOADSTRW_GOLDEN};
-    use sake_windows::Run;
     use sake_wasm::dispatch::Limits as CacheLimits;
 
     const KIKIZAKE: &str = include_str!("data/loadstrw-kikizake.txt");
@@ -47,7 +46,7 @@ mod loadstrw {
             let program = Program::exe(LOADSTRW).with_arguments(Arguments::new(argument).unwrap());
             let mut host = FakeHost::new(Behavior::default());
             let outcome = host.run(program, Options::default());
-            assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "LoadStringW", case: case.into() }));
+            assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "LoadStringW", case: Case::User32(case) }));
             assert!(host.stdout().is_empty());
             assert!(host.stderr().is_empty());
         }

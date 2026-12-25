@@ -5,64 +5,95 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
-pub mod args;
 #[macro_use]
 pub mod cases;
-mod dlls;
 pub mod callback;
-pub mod calls;
+mod calls;
 mod crt;
-pub mod ctx;
-pub mod companions;
+pub(crate) mod ctx;
+pub mod ddraw;
+pub mod d3dcompiler;
+pub mod d2d1;
+pub mod d3dx9;
+mod dxbc;
+pub mod dinput;
+pub mod dinput8;
+pub mod quartz;
+pub mod dsound;
+pub mod d3d11;
+pub mod dxgi;
+mod hid;
+mod winhttp;
+mod companions;
+mod psapi;
+pub mod dwrite;
 pub mod encoding;
-pub mod env;
+mod env;
 pub mod error;
-use sake_save::Save;
 use self::gates::GateTarget;
 pub use self::launch::Executable;
 pub use self::env::Env;
-pub use self::env::abi;
-pub use self::fault::access_violation;
-pub(in crate::win) use self::fault::violation;
-pub mod gui;
-pub use sake_raster::geom;
-pub use sake_raster::division;
+use self::env::abi;
+use self::fault::{access_violation, violation};
+pub mod gdi32;
+pub mod geom;
+mod division;
 mod exports;
 mod fault;
-mod flat;
-pub mod float;
+pub(in crate::win) mod float;
 mod gates;
-pub use sake_raster::drawing;
-pub use sake_raster::pixels;
+pub mod drawing;
+pub mod pixels;
+mod fixed3d;
+mod gdiplus;
+mod mpr;
+mod msvfw32;
+mod ws2_32;
+mod imm32;
+mod d3d;
+mod d3d8;
+mod d3d9;
+mod msacm32;
+mod usp10;
+mod wtsapi32;
+mod x3daudio1_7;
+mod xaudio2_8;
+mod xaudio2_9;
+mod avrt;
+mod xinput1_3;
+mod xinput1_4;
+mod xinput9_1_0;
+mod uxtheme;
+mod shlwapi;
+pub mod shell32;
+pub mod version;
+pub mod combase;
+pub mod shcore;
+mod comctl32;
+pub mod oleaut32;
 pub mod ole32;
+pub mod advapi32;
+mod appcore;
 pub mod kernel32;
 pub mod handles;
 mod modules;
 mod launch;
-pub mod leaf;
-pub mod series;
 mod peb;
-pub mod dllversion;
 mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
-pub mod printf;
 mod procs;
-pub use sake_vector::real;
+mod real;
 mod records;
-pub mod resources;
-mod report;
 mod security;
+mod single;
 mod stack;
-mod teb;
 mod threads;
 mod tls;
 pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
+pub mod user32;
 mod userland;
-pub use self::userland::IN_GUEST;
-pub mod ticks;
+pub mod winmm;
 pub(crate) mod win16;
-mod win64;
-mod word;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -73,14 +104,13 @@ use kome::{
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
-use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, or_limit};
+use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
-pub use self::error::WinError;
+use self::error::{STATUS_ACCESS_VIOLATION, WinError};
 use self::handles::Handles;
-use self::teb::*;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
 pub const USER_FIRST: u32 = 0x0001_0000;
@@ -100,6 +130,17 @@ const SHARED_FIRST: u32 = 0x7FFE_0000;
 const SHARED_LAST: u32 = 0x7FFE_0FFF;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
+/// スレッド環境の中の位置。
+const TEB_EXCEPTION_LIST: u32 = 0x00;
+const TEB_STACK_BASE: u32 = 0x04;
+const TEB_STACK_LIMIT: u32 = 0x08;
+const TEB_SELF: u32 = 0x18;
+const TEB_PROCESS_ID: u32 = 0x20;
+const TEB_THREAD_ID: u32 = 0x24;
+const TEB_PEB: u32 = 0x30;
+const TEB_LAST_ERROR: u32 = 0x34;
+/// スレッド環境の、TLS の内容への指し先の表 (ThreadLocalStoragePointer) の場所。
+const TEB_TLS_POINTER: u32 = 0x2C;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
@@ -108,64 +149,47 @@ const PARENT_ID: u32 = 0x800;
 const PROCESS_ID_STRIDE: u32 = 0x0001_0000;
 
 /// ホストへ出す要求の中身。kome の I/O 要求の ID に対応づけて、実行統括が持つ。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outgoing {
     /// 記憶域への要求。
-    #[save(1)]
-    Storage(#[save(1)] Transfer),
+    Storage(Transfer),
     /// コンソールへの出力。
-    #[save(2)]
     Console {
         /// 出力先。
-        #[save(1)]
         stream: Stream,
         /// 内容。
-        #[save(2)]
         data: Vec<u8>,
     },
 }
 
 /// 関数から戻るときに使う、呼び出しの枠。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Copy, Debug)]
 struct Frame {
     /// 戻り先。
-    #[save(1)]
     ret: u32,
     /// 引数を捨てた後の ESP。
-    #[save(2)]
     esp: u32,
 }
 
 /// 生きているスレッドの状態。
-#[derive(Debug, Save)]
+#[derive(Debug)]
 struct ThreadState {
-    #[save(1)]
     cpu: Cpu,
-    #[save(2)]
     id: u32,
     /// 開始関数 (プロファイラーがスタックの底の関数に名前を付けるのに使う)。
-    #[save(3)]
     start: u32,
-    #[save(4)]
     teb: Va,
-    #[save(5)]
     stack: Va,
     /// TLS の内容と指し先の表を置いた領域 (先頭と長さ)。
-    #[save(6)]
     tls: Option<(Va, u32)>,
     /// `TlsSetValue` が番号 64 からの値のために取った欄 (一ページ)。
-    #[save(7)]
     expansion: Option<Va>,
     /// 知らせの入口から始まるスレッドの、知らせた後に移る開始関数と、知らせる理由。
-    #[save(8)]
     attach: Option<(u32, TlsReason)>,
     /// 同期の読み書きの終端を知らせる資源。
-    #[save(9)]
     io_done: ObjectId,
-    #[save(10)]
     pending: Option<(Pending, Frame)>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
-    #[save(11)]
     callbacks: Vec<callback::Saved>,
 }
 
@@ -193,148 +217,183 @@ pub enum Reply {
 }
 
 /// 一つの Windows プロセス。
-#[derive(Debug, Save)]
+#[derive(Debug)]
 pub struct Windows {
     /// プロセスの核 (スレッド・ハンドル・記録・モジュール・イメージ)。
-    #[save(1)]
-    pub core: Core,
-    /// プロセスごとに持つ DLL の状態。
-    #[save(2)]
-    own: dlls::Own,
+    core: Core,
+    /// ウィンドウとメッセージ。
+    user32: user32::User,
+    /// GDI のオブジェクト。
+    gdi32: gdi32::Gdi,
+    /// 開いた音の出力装置。
+    winmm: winmm::Winmm,
+    /// DirectDraw のオブジェクト。
+    ddraw: ddraw::Ddraw,
+    /// 作った ID3DBlob。
+    d3dcompiler: d3dcompiler::D3dcompiler,
+    /// Direct2D のオブジェクト。
+    d2d1: d2d1::D2d1,
+    /// D3DX 9 の状態。
+    d3dx9: d3dx9::D3dx9,
+    /// DirectInput のオブジェクト。
+    dinput8: dinput8::Dinput8,
+    /// DirectShow のフィルタグラフ。
+    quartz: quartz::Quartz,
+    dsound: dsound::Dsound,
+    /// dxgi と d3d11 の状態 (オブジェクトの表)。
+    dxgi: dxgi::Dxgi,
+    /// DirectWrite のオブジェクト。
+    dwrite: dwrite::Dwrite,
+    /// kernel32 の状態。
+    kernel32: kernel32::Kernel32,
+    /// ole32 の状態。
+    ole32: ole32::Ole32,
+    /// oleaut32 の状態。
+    oleaut32: oleaut32::Oleaut32,
+    /// advapi32 の状態。
+    advapi32: advapi32::Advapi32,
+    /// hid の状態 (無い)。
+    hid: hid::Hid,
+    /// psapi の状態 (無い)。
+    psapi: psapi::Psapi,
+    /// winhttp の状態 (無い)。
+    winhttp: winhttp::Winhttp,
+    /// combase の状態 (無い)。
+    combase: combase::Combase,
+    /// shcore の状態 (無い)。
+    shcore: shcore::Shcore,
+    /// kernel.appcore の状態 (無い)。
+    appcore: appcore::Appcore,
+    /// gdiplus の状態 (起動の印)。
+    gdiplus: gdiplus::Gdiplus,
+    /// mpr の状態 (無い)。
+    mpr: mpr::Mpr,
+    /// msvfw32 の状態 (開いている HDRAWDIB)。
+    msvfw32: msvfw32::Msvfw32,
+    /// ws2_32 の状態 (始めた数)。
+    ws2_32: ws2_32::Ws2_32,
+    /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
+    imm32: imm32::Imm32,
+    /// Direct3D 9 のオブジェクト。
+    d3d9: d3d9::D3d9,
+    /// d3d8.dll の状態 (win/d3d8/)。
+    d3d8: d3d8::D3d8,
+    /// msacm32 の状態 (開いている HACMDRIVER)。
+    msacm32: msacm32::Msacm32,
+    /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
+    usp10: usp10::Usp10,
+    /// avrt の状態 (仕事の組)。
+    avrt: avrt::Avrt,
+    /// wtsapi32 の状態 (セッションの通知の登録)。
+    wtsapi32: wtsapi32::Wtsapi32,
+    /// XInput の三つの版の状態 (知らせを止めているか)。
+    xinput1_4: xinput1_4::Xinput,
+    /// X3DAudio の状態 (何も覚えない)。
+    x3daudio1_7: x3daudio1_7::X3daudio,
+    /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
+    uxtheme: uxtheme::Uxtheme,
+    /// shlwapi の状態 (持たない)。
+    shlwapi: shlwapi::Shlwapi,
+    /// shell32 の状態 (尋ねたフォルダー)。
+    shell32: shell32::Shell32,
+    /// version の状態 (無い)。
+    version: version::Version,
+    /// comctl32 の状態。
+    comctl32: comctl32::Comctl32,
+    /// sake の C のランタイムの口の状態 (無い)。
+    crt: crt::Crt,
     /// 16 ビットのプログラムの状態。
-    #[save(3)]
     win16: win16::Win16,
-    /// x64 のプログラムの状態。
-    #[save(4)]
-    win64: win64::Win64,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
-    #[save(5)]
     procs: procs::Procs,
 }
 
 /// プロセスの核: どの DLL にも属さない、スレッド・ハンドル・記録・モジュール・イメージの状態。
-#[derive(Debug, Save)]
+#[derive(Debug)]
 pub struct Core {
-    /// kome のプロセス。
-    #[save(1)]
-    pub process: ProcessId,
+    pub(in crate::win) process: ProcessId,
     /// ゲストに見せるプロセス ID (GetCurrentProcessId)。最初のスレッドの ID はこの 4 後。
-    #[save(2)]
-    pub pid: u32,
+    pub(in crate::win) pid: u32,
     /// 起こしたプロセスのプロセス ID。
-    #[save(3)]
     pub(in crate::win) parent_pid: u32,
-    #[save(4)]
     pub(in crate::win) gates: Vec<GateTarget>,
-    /// ハンドルの表。
-    #[save(5)]
-    pub handles: Handles,
-    /// 開いたファイルと、その読み書き。
-    #[save(6)]
-    pub files: Files,
+    pub(in crate::win) handles: Handles,
+    pub(in crate::win) files: Files,
     /// FILE_FLAG_OVERLAPPED で開いたファイル。
-    #[save(7)]
     pub(in crate::win) asyncs: BTreeMap<crate::svc::files::FileKey, kernel32::overlapped::AsyncFile>,
     /// ディレクトリの変化の通知。
-    #[save(8)]
     pub(in crate::win) watches: crate::svc::watches::Watches,
     /// 動いている周期の待機可能タイマ (全てのプロセスの)。
-    #[save(9)]
     pub(in crate::win) cycles: kernel32::cycles::Cycles,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
-    #[save(10)]
     pub(in crate::win) patched_pages: BTreeSet<u32>,
-    #[save(11)]
-    threads: BTreeMap<ThreadId, ThreadState>,
+    pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
     /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
-    #[save(12)]
     pub(in crate::win) records: records::Records<ThreadId, ObjectId>,
     /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
-    #[save(13)]
     pub(in crate::win) transfers: BTreeMap<IoId, ThreadId>,
-    #[save(14)]
     pub(in crate::win) peb: Va,
     /// 実行ファイルのヘッダのスタックの大きさ。
-    #[save(15)]
     pub(in crate::win) stack: crate::pe::StackSizes,
-    #[save(16)]
     pub(in crate::win) exit: Option<u32>,
-    #[save(17)]
     pub(in crate::win) exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
-    #[save(18)]
-    pub image_base: u32,
+    pub(in crate::win) image_base: u32,
     /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
-    #[save(19)]
     pub(in crate::win) image_size: u32,
     /// 実行ファイルの求める Windows の版 (枠の太さなどを決める。[`user32::frame::FrameEra`])。
-    #[save(20)]
-    pub subsystem_version: crate::pe::SubsystemVersion,
-    #[save(21)]
+    pub(in crate::win) subsystem_version: crate::pe::SubsystemVersion,
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
-    #[save(22)]
-    pub(in crate::win) image_resources: crate::win::resources::ModuleResources,
+    pub(in crate::win) image_resources: user32::resource::ModuleResources,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
-    #[save(23)]
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
-    #[save(24)]
-    pub code_page: crate::run::CodePage,
-    /// ゲストから見える音の出力装置。
-    #[save(25)]
-    pub speakers: crate::run::Speakers,
+    pub(in crate::win) code_page: crate::run::CodePage,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
-    #[save(26)]
     pub(in crate::win) tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
-    #[save(27)]
     pub(in crate::win) libraries: modules::Libraries,
     /// 読み込んだ DLL (初期化の順)。
-    #[save(28)]
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
-    #[save(29)]
-    pub periods: ticks::Periods,
+    pub(in crate::win) periods: winmm::timer::Periods,
     /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
-    #[save(30)]
     pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
+    /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
+    pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
-    #[save(31)]
-    pub start: Rights,
+    pub(in crate::win) start: Rights,
     /// した、DLL を読み込む動作。
-    #[save(32)]
-    pub deeds: companions::Deeds,
-    /// 実行に入れた葉の DLL の一覧。
-    #[save(33)]
-    pub leaves: leaf::Shelf,
+    pub(in crate::win) deeds: companions::Deeds,
 }
 
 /// プロセスが起こされ方で持つ権利。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Rights {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::win) struct Rights {
     /// 管理者に上げて起こしたプロセスか (ShellExecuteExA の動詞 runas、UAC の確認は「はい」とする)。
-    #[save(1)]
-    pub elevated: bool,
+    pub(in crate::win) elevated: bool,
 }
 
 /// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。
+///
+/// # 契約
+/// - 後: `pid` の 4 後
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 const fn main_thread_id(pid: u32) -> u32 {
     pid.wrapping_add(4)
 }
 
-/// 内部の不変条件の違反 `what` での終わり。
-#[must_use]
-pub const fn state(what: &'static str) -> End {
+/// # 契約
+/// - 後: 内部の不変条件の違反 `what` での終わり
+const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
-impl Windows {
-    /// 全てのプロセスの、ホストで開いているファイル。
-    pub(crate) fn held_files(&self) -> impl Iterator<Item = crate::svc::files::Held> {
-        self.cores().flat_map(|core| core.files.all_held())
-    }
 
+impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
     ///
     /// # 契約
@@ -343,23 +402,63 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, image: Executable, program: crate::run::Program<'_>, (options, leaves): (crate::run::Options, leaf::Shelf)) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Executable, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, (options.code_page, options.speakers), (libraries, leaves), Rights::default()),
-            own: dlls::Own::default(),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack(), options.code_page, libraries, Rights::default()),
+            user32: user32::User::new(options.screen),
+            gdi32: gdi32::Gdi::default(),
+            winmm: winmm::Winmm::new(options.speakers),
+            ddraw: ddraw::Ddraw::default(),
+            d3dcompiler: d3dcompiler::D3dcompiler::default(),
+            d2d1: d2d1::D2d1::default(),
+            d3dx9: d3dx9::D3dx9::default(),
+            dinput8: dinput8::Dinput8::default(),
+            quartz: quartz::Quartz::default(),
+            dsound: dsound::Dsound::default(),
+            dxgi: dxgi::Dxgi::default(),
+            dwrite: dwrite::Dwrite::default(),
+            kernel32: kernel32::Kernel32::new(),
+            ole32: ole32::Ole32::default(),
+            oleaut32: oleaut32::Oleaut32::default(),
+            advapi32: advapi32::Advapi32::default(),
+            hid: hid::Hid,
+            psapi: psapi::Psapi,
+            winhttp: winhttp::Winhttp,
+            combase: combase::Combase,
+            shcore: shcore::Shcore,
+            gdiplus: gdiplus::Gdiplus::default(),
+            mpr: mpr::Mpr,
+            appcore: appcore::Appcore,
+            msvfw32: msvfw32::Msvfw32::default(),
+            ws2_32: ws2_32::Ws2_32::default(),
+            imm32: imm32::Imm32::default(),
+            d3d9: d3d9::D3d9::default(),
+            d3d8: d3d8::D3d8::default(),
+            msacm32: msacm32::Msacm32::default(),
+            usp10: usp10::Usp10::default(),
+            wtsapi32: wtsapi32::Wtsapi32::default(),
+            avrt: avrt::Avrt::default(),
+            xinput1_4: xinput1_4::Xinput::default(),
+            x3daudio1_7: x3daudio1_7::X3daudio,
+            uxtheme: uxtheme::Uxtheme::default(),
+            shlwapi: shlwapi::Shlwapi::default(),
+            shell32: shell32::Shell32::default(),
+            version: version::Version::default(),
+            comctl32: comctl32::Comctl32::default(),
+            crt: crt::Crt,
             win16: win16::Win16::default(),
-            win64: win64::Win64::default(),
-            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE)),
+            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
+        win.gdi32.system = gdi32::text::system::load(program.fonts)?;
+        win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
-        let input = win.standard_input(program.stdin);
-        win.load(env, image, format!("C:\\{}", program.name.get()), &command, input)?;
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;
         Ok(win)
     }
 
@@ -380,6 +479,7 @@ impl Windows {
     #[must_use]
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
     pub fn exit_code(&self) -> Option<u32> {
         self.root_core().and_then(|core| core.exit)
     }
@@ -401,6 +501,7 @@ impl Windows {
     #[must_use]
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn open_handles(&self) -> usize {
         self.core.handles.len()
     }
@@ -436,6 +537,3 @@ impl Windows {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod saved;

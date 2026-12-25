@@ -7,7 +7,6 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -18,9 +17,6 @@ use super::{Out, TempName, temp_name, write_name};
 
 #[cfg(kani)]
 mod proofs;
-
-/// GetTempPathW が一度に書くバイト数 (環境変数の名前の上限 32767 単位より長い)。
-const ZEROED: usize = 0x1_0000;
 
 /// 名前を UTF-16 で書く関数。
 pub static APIS: [Api; 2] = [
@@ -37,10 +33,10 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
-fn get_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn get_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
     let name = current_units(&ctx.dll().current_dir);
-    write_name(ctx, "GetCurrentDirectoryW", Out { buffer: buffer.get(), size: size.0 }, name.len(), &terminated(&name))
+    write_name(ctx, "GetCurrentDirectoryW", Out { buffer, size }, name.len(), &terminated(&name))
 }
 
 /// 名前の長さと、`\\` で終わるか。
@@ -60,6 +56,7 @@ impl Shape {
     /// - 後: 単位の数と、最後の単位が `\\` か @test(sake::guests temppathw::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (数えるだけ)
+    #[flux_rs::spec(fn(&[u16]) -> Result<Shape, End>)]
     fn of(units: &[u16]) -> Result<Shape, End> {
         Ok(Shape { len: u32::try_from(units.len()).map_err(|_| state("一時のディレクトリの名前の長さ"))?, closed: units.last() == Some(&BACKSLASH) })
     }
@@ -70,6 +67,7 @@ impl Shape {
     /// - 後: 区切りで終わればその長さ、他は 1 を足した長さ @kani(temp_path_answers)
     ///
     /// 篩型で絞らない: 形はどの値でも (足すだけ)
+    #[flux_rs::spec(fn(Shape) -> u32)]
     const fn ended(self) -> u32 {
         if self.closed { self.len } else { self.len.saturating_add(1) }
     }
@@ -93,6 +91,7 @@ enum TempText {
 /// - 後: 値が終わりの 0 と一緒に収まらなければ全て 0 と、値に区切りを足して 0 を含めた長さ。収まれば、区切りで終わる名前も収まるなら書いてその長さ、完全な名前だけが収まるならそれと、区切りと 0 を含めた長さ @kani(temp_path_answers) @test(sake::guests temppathw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
+#[flux_rs::spec(fn(Shape, Shape, u32) -> Option<(TempText, u32)>)]
 const fn temp_answer(raw: Shape, full: Shape, size: u32) -> Option<(TempText, u32)> {
     if raw.len >= size {
         return Some((TempText::Zeros, raw.ended().saturating_add(1)));
@@ -115,32 +114,24 @@ const fn temp_answer(raw: Shape, full: Shape, size: u32) -> Option<(TempText, u3
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (DataLength, Va)) -> Result<Reply, End>)]
-fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (DataLength, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn get_temp_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTempPathW";
-    if buffer.get() == 0 && size.0 != 0 {
+    if buffer == 0 && size != 0 {
         return Err(unsupported(API, Kernel32Case::NullBufferNonzeroSize));
     }
     let TempName { raw, mut full } = temp_name(ctx, API)?;
-    let (text, returned) = temp_answer(Shape::of(&raw)?, Shape::of(&full)?, size.0).ok_or(unsupported(API, Kernel32Case::TempPathGrows))?;
+    let (text, returned) = temp_answer(Shape::of(&raw)?, Shape::of(&full)?, size).ok_or(unsupported(API, Kernel32Case::TempPathGrows))?;
     match text {
         TempText::Zeros => full.clear(),
         TempText::Ended if full.last() != Some(&BACKSLASH) => full.push(BACKSLASH),
         TempText::Ended | TempText::Bare => {}
     }
-    if size.0 != 0 {
+    if size != 0 {
         let mut bytes: Vec<u8> = full.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        // 名前の後の 0 は区切って書く: 大きさはゲストの渡す値で、メモリの終わりより先まで求められても、書けない所で止まる。
-        let whole = crate::guest::host_len(size.0).saturating_mul(2);
-        bytes.resize(whole.min(ZEROED), 0);
-        let mut written = 0_usize;
-        while written < whole {
-            let at = u32::try_from(written).ok().and_then(|written| buffer.get().checked_add(written)).ok_or(state("書ける所の終わり"))?;
-            if let Err(reply) = ctx.write_or_raise(Va::new(at), &bytes)? {
-                return Ok(reply);
-            }
-            written = written.saturating_add(bytes.len());
-            bytes = vec![0; whole.saturating_sub(written).min(ZEROED)];
+        bytes.resize(crate::guest::host_len(size).saturating_mul(2), 0);
+        if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
+            return Ok(reply);
         }
     }
     Ok(Reply::Return(returned))

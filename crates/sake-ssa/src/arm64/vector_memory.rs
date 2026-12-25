@@ -30,6 +30,9 @@ pub(super) const fn lifted(inst: VectorMemory) -> bool {
 }
 
 /// 要素の大きさ。
+///
+/// # 契約
+/// - 後: 同じバイト数の大きさ
 const fn element_size(lane: Lane) -> MemSize {
     match lane {
         Lane::B => MemSize::B1,
@@ -40,6 +43,10 @@ const fn element_size(lane: Lane) -> MemSize {
 }
 
 /// 8 バイトまでの大きさ。
+///
+/// # 契約
+/// - 拒む: 16 バイトなら `None`
+/// - 後: 同じバイト数の大きさ
 const fn word_size(size: Span) -> Option<MemSize> {
     match size {
         Span::B1 => Some(MemSize::B1),
@@ -51,6 +58,13 @@ const fn word_size(size: Span) -> Option<MemSize> {
 }
 
 /// 並びの、メモリの中の `at` 番目の要素が置かれる所 (レジスタの順番、要素の番号)。
+///
+/// # 契約
+/// - 前: `count` も `members` も 0 でない @caller
+/// - 後: `members` 個ずつの組が並び、組の中の順番がレジスタ、組の順番が要素。`count` 組ごとに次のレジスタへ進む
+///
+/// 篩型で絞らない: 数は解読の表の値
+#[flux_rs::spec(fn(u8, u8, u8) -> (u8, u8))]
 const fn spot(count: u8, members: u8, at: u8) -> (u8, u8) {
     let (row, member) = match (at.checked_div(members), at.checked_rem(members)) {
         (Some(row), Some(member)) => (row, member),
@@ -145,12 +159,24 @@ impl ArmExec<'_> {
     }
 
     /// `addr` から `offset` だけ後の番地。
+    ///
+    /// # 契約
+    /// - 後: 番地の和
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 変位はどの値でも (番地は回る)
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> Value)]
     fn after(&mut self, addr: Value, offset: u64) -> Value {
         if offset == 0 { addr } else { self.b.bin_c(Bin::Add, addr, offset) }
     }
 
     /// 番地 `addr` + `offset` の 16 バイトを読む。
+    ///
+    /// # 契約
+    /// - 後: 読んだ値
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 変位はどの値でも (番地は回る)
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> V128)]
     fn load_vector(&mut self, addr: Value, offset: u64) -> V128 {
         let addr = self.after(addr, offset);
@@ -158,6 +184,10 @@ impl ArmExec<'_> {
     }
 
     /// 要素の並びの読み出し。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器の read と同じ
+    /// - 変える: self
     fn load_structure(&mut self, layout: Layout, rt: Vreg, addr: Value) {
         match layout {
             Layout::Whole { shape, groups, members } => {
@@ -188,6 +218,12 @@ impl ArmExec<'_> {
     }
 
     /// 番地 `addr` からの `member` 番目の要素を読む。
+    ///
+    /// # 契約
+    /// - 後: 0 で広げた要素
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (番地は回る)
     #[flux_rs::spec(fn(&mut Self, Lane, Value, u32) -> Value)]
     fn load_element(&mut self, lane: Lane, addr: Value, member: u32) -> Value {
         let addr = self.after(addr, u64::from(member).wrapping_mul(u64::from(size(lane))));
@@ -195,6 +231,13 @@ impl ArmExec<'_> {
     }
 
     /// 番地 `addr` からの `bytes` バイトを、16 バイトずつの値に読む。
+    ///
+    /// # 契約
+    /// - 前: `bytes` は 8 の倍数 @caller
+    /// - 後: 16 バイトごとの値。最後が 8 バイトなら、その上位は 0
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 長さは解読の表の値
     #[flux_rs::spec(fn(&mut Self, Value, u32) -> Vec<V128>)]
     fn load_pieces(&mut self, addr: Value, bytes: u32) -> Vec<V128> {
         (0..bytes)
@@ -211,6 +254,13 @@ impl ArmExec<'_> {
     }
 
     /// 値の列 `pieces` を続く要素の並びと見て、要素ごとに `place` の番号の要素を集める。
+    ///
+    /// # 契約
+    /// - 前: `pieces` は空でない @caller
+    /// - 後: 要素ごとに、列の `place` の番号の要素
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 列の長さはどの値でも (無い番号の要素には前の値が残る)
     #[flux_rs::spec(fn<F>(&mut Self, Lane, &[V128], F) -> V128)]
     fn picked<F: Fn(u8) -> u8>(&mut self, lane: Lane, pieces: &[V128], place: F) -> V128 {
         let whole = full(lane);
@@ -233,6 +283,11 @@ impl ArmExec<'_> {
     }
 
     /// 要素の並びの書き込みの値。
+    ///
+    /// # 契約
+    /// - 拒む: 一つの作用で書けない長さなら `None`
+    /// - 後: 参照実行器が書くバイトの並び
+    /// - 変える: self
     fn structure(&mut self, layout: Layout, rt: Vreg) -> Option<Data> {
         let (lane, first, count, members, used) = match layout {
             Layout::Whole { shape, groups, members } => (shape.lane, 0, shape.count, members, groups.wrapping_mul(members)),

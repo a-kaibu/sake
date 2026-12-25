@@ -10,22 +10,19 @@
 //! - 出力 (画面と音) は取り出されるまで持つ。上限 ([`Flow::outputs`]) まで溜まると、実行を
 //!   進めずに [`Pause::Backlog`] で返す (背圧)。
 //! - 実行は区切って進め ([`Slice`])、次の出来事を待つときは、待つか時刻を返すかを選べる ([`Wait`])。
-//!   区切りは実行権の切れ目だけに置くので、どう区切っても [`crate::run::run_program`] と同じ実行になる。
+//!   区切りは実行権の切れ目だけに置くので、どう区切っても [`crate::run::run`] と同じ実行になる。
 //! - ホストは借りずに持つ (`H: 'static`)。止めずに手放した `Session` はホストごと落ちるので、
 //!   ホストの資源 (開いたファイルなど) はホストと一緒に返る。借りたホストで手放すと、互換層が
-//!   開いたファイルを閉じないまま、ホストだけが残る。借りて使うなら [`crate::run::run_program`]
+//!   開いたファイルを閉じないまま、ホストだけが残る。借りて使うなら [`crate::run::run`]
 //!   (必ず最後まで動かして返す) を使い、`Session` からは [`Ended::host`] でホストを受け取る。
 
 use std::num::NonZeroUsize;
 
 use kome::Instant;
-use sake_save::Save;
 
 use crate::end::End;
-use crate::host::{Host, InputEvent, Output, Resume};
-use crate::win::leaf::Leaves;
-use crate::run::{Delivery, Executor, MachineFont, Next, Options, Outcome, Pause, Runtime, Slice, Stopped};
-pub use crate::run::{Unopened, Unsaved};
+use crate::host::{Host, InputEvent, Output};
+use crate::run::{Delivery, Executor, Next, Options, Outcome, Pause, Runtime, Slice, Stopped};
 use crate::win::Windows;
 
 /// 入出力の列の上限 (背圧)。
@@ -89,18 +86,18 @@ impl<H> From<Stopped<H>> for Ended<H> {
 
 /// 起動の結果。
 #[derive(Debug)]
-pub enum Started<H: Host + 'static, X: Executor, L: Leaves> {
+pub enum Started<H: Host + 'static, X: Executor> {
     /// 動いている。
-    Running(Session<H, X, L>),
+    Running(Session<H, X>),
     /// 起動の途中で終わった (壊れた実行ファイル、扱わない import など)。
     Ended(Ended<H>),
 }
 
 /// 区切った実行の結果。
 #[derive(Debug)]
-pub enum Advanced<H: Host + 'static, X: Executor, L: Leaves> {
+pub enum Advanced<H: Host + 'static, X: Executor> {
     /// まだ終わっていない。
-    Paused(Session<H, X, L>, Pause),
+    Paused(Session<H, X>, Pause),
     /// 終わった。
     Ended(Ended<H>),
 }
@@ -115,7 +112,7 @@ pub enum Advanced<H: Host + 'static, X: Executor, L: Leaves> {
 /// use sake::run::{Slice, Wait};
 /// use sake::session::{Flow, Session, Started};
 ///
-/// let Started::Running(session) = Session::<_, _, sake_windows::All>::start(FakeHost::new(Behavior::default()), Reference, &[][..], Options::default(), Flow::default()) else { return };
+/// let Started::Running(session) = Session::start(FakeHost::new(Behavior::default()), Reference, &[][..], Options::default(), Flow::default()) else { return };
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });
 /// ```
@@ -128,67 +125,33 @@ pub enum Advanced<H: Host + 'static, X: Executor, L: Leaves> {
 /// use sake::session::{Flow, Session};
 ///
 /// let mut host = FakeHost::new(Behavior::default());
-/// let _ = Session::<_, _, sake_windows::All>::start(&mut host, Reference, &[][..], Options::default(), Flow::default());
+/// let _ = Session::start(&mut host, Reference, &[][..], Options::default(), Flow::default());
 /// ```
-pub struct Session<H: Host + 'static, X: Executor, L: Leaves> {
+pub struct Session<H: Host + 'static, X: Executor> {
     /// 実行統括と互換層 (進めるたびに `Session` を動かすので、中身は箱に置く)。
-    inner: Box<Inner<H, X, L>>,
+    inner: Box<Inner<H, X>>,
     flow: Flow,
 }
 
-struct Inner<H: Host + 'static, X: Executor, L: Leaves> {
-    runtime: Runtime<H, X, L>,
+struct Inner<H: Host + 'static, X: Executor> {
+    runtime: Runtime<H, X>,
     win: Windows,
 }
 
-impl<H: Host + 'static, X: Executor, L: Leaves> core::fmt::Debug for Session<H, X, L> {
+impl<H: Host + 'static, X: Executor> core::fmt::Debug for Session<H, X> {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter.debug_struct("Session").field("status", &self.status()).field("flow", &self.flow).finish_non_exhaustive()
     }
 }
 
-impl<H: Host + 'static, X: Executor, L: Leaves + Save> Session<H, X, L> {
-    /// 今の実行の全体を保存する。どこで区切った所でも保存でき、実行はそのまま続けられる。
-    ///
-    /// # Errors
-    ///
-    /// 取り出していない出力があるなど、保存できない ([`Unsaved`])。
-    ///
-    /// # 契約
-    /// - 拒む: 取り出していない出力があれば `Outputs` @test(sake::saves waiting_outputs_are_taken_first)
-    /// - 後: [`Session::open`] が同じ実行の続きにするバイト列 @test(sake::saves a_program_goes_on_in_another_host)
-    pub fn save(&mut self) -> Result<Vec<u8>, Unsaved> {
-        self.inner.runtime.save(&self.inner.win)
-    }
-}
-
-impl<H: Host + Resume + 'static, X: Executor, L: Leaves + Save + Default> Session<H, X, L> {
-    /// [`Session::save`] の保存を、ホスト `host` で続ける。ホストの記憶域には、開いていたファイルが同じ道筋にあること。`fonts` は、保存した実行に
-    /// 添えたものと同じ機械のフォント。
-    ///
-    /// # Errors
-    ///
-    /// 保存を開けない理由と、受け取ったホスト。
-    ///
-    /// # 契約
-    /// - 拒む: 保存を読めないか、フォントかファイルが足りなければ、その理由とホスト @test(sake::saves a_missing_file_or_font_refuses_the_save)
-    /// - 後: 保存したときの続きから始まる接続。続いている音と画面と HTML の部品が、初めの出力になる @test(sake::saves a_program_goes_on_in_another_host)
-    pub fn open(host: H, executor: X, saved: &[u8], fonts: &[MachineFont<'_>], flow: Flow) -> Result<Session<H, X, L>, (Unopened, H)> {
-        Runtime::open(host, executor, saved, fonts, Delivery::Hold(flow.outputs)).map(|(runtime, win)| Session { inner: Box::new(Inner { runtime, win }), flow })
-    }
-}
-
-impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
+impl<H: Host + 'static, X: Executor> Session<H, X> {
     /// プログラム `program` (実行ファイルと、並べる DLL・実行名・引数。[`crate::run::run_program`] と同じ)
     /// を `host` の上で起動する。命令は `executor` で実行する。
     ///
     /// # 契約
     /// - 後: 起動できれば動いている対話。起動で止まれば、その終わり方とホスト @test(the_headless_scenario_through_a_session_matches_windows) @test(a_program_with_dlls_through_a_session_matches_run_program)
-    pub fn start<'p>(host: H, executor: X, program: impl Into<crate::run::Program<'p>>, options: Options, flow: Flow) -> Started<H, X, L>
-    where
-        L: Default,
-    {
-        match Runtime::launch(L::default(), host, executor, program.into(), options, Delivery::Hold(flow.outputs)) {
+    pub fn start<'p>(host: H, executor: X, program: impl Into<crate::run::Program<'p>>, options: Options, flow: Flow) -> Started<H, X> {
+        match Runtime::launch(host, executor, program.into(), options, Delivery::Hold(flow.outputs)) {
             Ok((runtime, win)) => Started::Running(Session { inner: Box::new(Inner { runtime, win }), flow }),
             Err(stopped) => Started::Ended(stopped.into()),
         }
@@ -200,7 +163,7 @@ impl<H: Host + 'static, X: Executor, L: Leaves> Session<H, X, L> {
     /// - 後: `slice` の区切りまで進め、区切りで止まれば対話を返し、終われば止めて (出している要求を取り消して) その終わり方 @test(any_slicing_runs_the_same)
     /// - 順序: 終わったときは、止める処理 (取消と回収) をしてから終わり方を返す @test(a_step_limit_anywhere_returns_every_host_file)
     #[must_use]
-    pub fn advance(mut self, slice: Slice) -> Advanced<H, X, L> {
+    pub fn advance(mut self, slice: Slice) -> Advanced<H, X> {
         let Inner { runtime, win } = &mut *self.inner;
         match runtime.pump(win, slice) {
             Ok(Next::Paused(pause)) => Advanced::Paused(self, pause),

@@ -13,7 +13,7 @@ mod fake_host {
     use proptest::prelude::*;
     use super::storage::creates;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Browser, Page, PagePlace, PageView, Clock, Work, Console, Ready, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundSample, SoundStream, Speaker, Namespace, Transfers, StorageError, Stream};
+    use sake::host::{Clock, Console, Ready, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundStream, Speaker, Namespace, Transfers, StorageError, Stream};
 
     /// 置く名前 (大文字と小文字を変えて使う)。`d/b` があるので `d` はディレクトリ。
     const NAMES: [&str; 4] = ["a", "d/b", "c", "x/y"];
@@ -28,7 +28,6 @@ mod fake_host {
         Play { stream: u32, bytes: Vec<u8> },
         Pull { stream: u32, len: usize },
         Frame { window: u32 },
-        Page { view: u32, change: u8, bytes: Vec<u8> },
         AddInput { at: u64, x: i32 },
         TakeInput,
         Sleep(u64),
@@ -47,7 +46,6 @@ mod fake_host {
             (0u32..3, prop::collection::vec(any::<u8>(), 0..40)).prop_map(|(stream, bytes)| Op::Play { stream, bytes }),
             (0u32..3, 0usize..40).prop_map(|(stream, len)| Op::Pull { stream, len }),
             (0u32..4).prop_map(|window| Op::Frame { window }),
-            (0u32..4, 0u8..4, prop::collection::vec(any::<u8>(), 0..6)).prop_map(|(view, change, bytes)| Op::Page { view, change, bytes }),
             (0u64..50, any::<i32>()).prop_map(|(at, x)| Op::AddInput { at, x }),
             Just(Op::TakeInput),
             (0u64..60).prop_map(Op::Sleep),
@@ -55,17 +53,6 @@ mod fake_host {
             (0u64..4).prop_map(Op::Cost),
             Just(Op::Begin),
         ]
-    }
-
-    /// HTML の部品の変化の `change` 番目の種類。
-    fn page_change(view: PageView, change: u8, html: Vec<u8>, at: Instant) -> Page {
-        let place = PagePlace { left: -1, top: 2, width: 3, height: 4, shown: change == 0 };
-        match change {
-            0 => Page::Open { view, place },
-            1 => Page::Place { view, place },
-            2 => Page::Load { view, at, html },
-            _ => Page::Close { view },
-        }
     }
 
     /// 名前 `index` の道筋 (4 は根)。`upper` なら大文字で。
@@ -145,7 +132,7 @@ mod fake_host {
                     if to_err { self.err.extend_from_slice(&bytes) } else { self.out.extend_from_slice(&bytes) }
                 }
                 Op::SoundOpen { stream, rate } => {
-                    let sound = Sound::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels: 1, sample: SoundSample::Signed16 } };
+                    let sound = Sound::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels: 1, bits: 16 } };
                     host.sound(sound.clone());
                     self.outputs.push(Output::Sound(sound));
                     // 2 秒分の 16 ビットのモノラル。
@@ -177,11 +164,6 @@ mod fake_host {
                     host.frame(frame.clone());
                     self.outputs.push(Output::Frame(frame));
                 }
-                Op::Page { view, change, bytes } => {
-                    let page = page_change(PageView(view), change, bytes, Instant::from_nanos(self.now));
-                    host.page(page.clone());
-                    self.outputs.push(Output::Page(page));
-                }
                 Op::AddInput { at, x } => {
                     let event = InputEvent::Move { x, y: 0 };
                     host.add_input(Instant::from_nanos(at), event.clone());
@@ -200,7 +182,7 @@ mod fake_host {
                     self.now = self.now.max(by);
                 }
                 Op::Ran(steps) => {
-                    host.ran(Work::steps(steps));
+                    host.ran(steps);
                     self.ran = self.ran.wrapping_add(steps);
                     self.now = self.now.wrapping_add(self.cost.wrapping_mul(steps));
                 }
@@ -229,8 +211,6 @@ mod fake_host {
             prop_assert_eq!(host.outputs(), self.outputs.as_slice());
             let sounds: Vec<Sound> = self.outputs.iter().filter_map(|output| if let Output::Sound(sound) = output { Some(sound.clone()) } else { None }).collect();
             let frames: Vec<Frame> = self.outputs.iter().filter_map(|output| if let Output::Frame(frame) = output { Some(frame.clone()) } else { None }).collect();
-            let pages: Vec<Page> = self.outputs.iter().filter_map(|output| if let Output::Page(page) = output { Some(page.clone()) } else { None }).collect();
-            prop_assert_eq!(host.pages(), pages);
             prop_assert_eq!(host.sounds(), sounds);
             prop_assert_eq!(host.frames(), frames);
             for (key, contents) in &self.files {

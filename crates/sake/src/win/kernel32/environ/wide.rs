@@ -9,7 +9,6 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -31,6 +30,7 @@ pub static APIS: [Api; 1] = [
 /// - 後: 既定の ANSI コードページのバイト @test(sake::guests wideenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16], crate::run::CodePage) -> Option<Vec<u8>>)]
 fn stored_name(name: &[u16], code_page: crate::run::CodePage) -> Option<Vec<u8>> {
     let bytes = ansi(name, code_page)?;
     (wide(&bytes, code_page).as_deref() == Some(name)).then_some(bytes)
@@ -53,6 +53,7 @@ enum Written {
 /// - 後: 収まれば値と `whole - 1`、収まらなければ終わりの 0 だけ (大きさ 0 なら何も書かない) と `whole` @kani(environ_wide_answer) @test(sake::guests wideenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
+#[flux_rs::spec(fn(u32, u32) -> (Written, u32))]
 const fn answer(whole: u32, size: u32) -> (Written, u32) {
     match size {
         0 => (Written::Nothing, whole),
@@ -68,11 +69,11 @@ const fn answer(whole: u32, size: u32) -> (Written, u32) {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
-fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetEnvironmentVariableW";
     let at = ctx.at();
-    let name = match abi::read_wide(ctx.process(), ctx.env(), name, MAX_TEXT.saturating_add(1)).or_fault()? {
+    let name = match abi::read_wide(ctx.process(), ctx.env(), Va::new(name), MAX_TEXT.saturating_add(1)).or_fault()? {
         Ok(Some(name)) => name.into_units(),
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver32767Chars)),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -83,13 +84,13 @@ fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
     };
     let bytes = widen(&[value.as_slice(), &[0]].concat(), code_page)?;
     let whole = u32::try_from(bytes.as_chunks::<2>().0.len()).map_err(|_| state("値の長さ"))?;
-    let (written, returned) = answer(whole, size.0);
+    let (written, returned) = answer(whole, size);
     let text = match written {
         Written::Value => bytes.as_slice(),
         Written::Empty => &[0, 0],
         Written::Nothing => return Ok(Reply::Return(returned)),
     };
-    Ok(ctx.write_or_raise(buffer, text)?.err().unwrap_or(Reply::Return(returned)))
+    Ok(ctx.write_or_raise(Va::new(buffer), text)?.err().unwrap_or(Reply::Return(returned)))
 }
 
 #[cfg(kani)]

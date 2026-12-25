@@ -1,6 +1,6 @@
 //! 任意の状態から任意の 64 ビットの命令を一つだけ、x86 の形式意味論 (sail-x86) の模型で実行する。
 //!
-//! 模型は Sail から作った C++ で、`checks/sail-x86/CMakeLists.txt` が `driver.cpp` とつないだ実行ファイルにする。
+//! 模型は Sail から作った C++ で、`scripts/ci/sail-x86.sh` が `checks/sail-x86/driver.cpp` とつないだ実行ファイルにする。
 //! 別のプロセスで動かし、頁は共有のファイルに、レジスタは標準入出力の記録に置く。
 
 use std::ffi::OsStr;
@@ -40,7 +40,7 @@ pub struct Sail {
 }
 
 impl Sail {
-    /// `program` (checks/sail-x86 の作る sail-step) を起こす。
+    /// `program` (scripts/ci/sail-x86.sh が作る) を起こす。
     ///
     /// # Panics
     ///

@@ -7,8 +7,7 @@
 use libfuzzer_sys::fuzz_target;
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{Library, Options, Program, Reference};
-use sake_windows::{run, run_program};
+use sake::run::{Library, Options, Program, Reference, run, run_program};
 
 fuzz_target!(|bytes: &[u8]| {
     for image in [sake::pe::parse::<u64>(bytes), sake::pe::parse_dll::<u64>(bytes)].into_iter().flatten() {

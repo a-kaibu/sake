@@ -12,8 +12,6 @@
 //! - 取れない大きさの Alloc と Realloc は NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にし、前のブロックは残る
 //!   (guest/guidtext.golden の *.huge)。他はどの関数も最後のエラーを変えない。
 
-use crate::guest::Va;
-use crate::win::args::{ComObject, DataLength, ValueType};
 use crate::win::cases::Ole32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -76,6 +74,7 @@ pub enum Did {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 列挙はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(Did) -> u32)]
 #[must_use]
 pub const fn did_word(did: Did) -> u32 {
     match did {
@@ -92,6 +91,7 @@ pub const fn did_word(did: Did) -> u32 {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(u32, bool) -> Did)]
 #[must_use]
 pub const fn did_of(block: u32, ours: bool) -> Did {
     if block == 0 {
@@ -113,7 +113,7 @@ pub const fn did_of(block: u32, ours: bool) -> Did {
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<u32, End>)]
-pub fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
+pub(in crate::win) fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
     if let Some(malloc) = ctx.dll().malloc {
         return Ok(malloc);
     }
@@ -129,14 +129,14 @@ pub fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
 /// - 失敗: 変えうる ctx — IMalloc を作った後で書けずに止まる (IMalloc は残る)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ValueType, Va)) -> Result<Reply, End>)]
-fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (ValueType, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
+fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CoGetMalloc";
-    if !task_context(context.0) {
+    if !task_context(context) {
         return Err(unsupported(API, Ole32Case::OtherMemoryContext));
     }
     let malloc = the_malloc(ctx)?;
-    com_out(ctx.process(), ctx.env(), API, out.get(), &malloc.to_le_bytes())?;
+    com_out(ctx.process(), ctx.env(), API, out, &malloc.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -149,9 +149,9 @@ fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (ValueType, Va)) 
 /// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (DataLength,)) -> Result<Reply, End>)]
-fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (DataLength,)) -> Result<Reply, End> {
-    task_block(ctx, size.0)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
+fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (u32,)) -> Result<Reply, End> {
+    task_block(ctx, size)
 }
 
 /// プロセスのヒープから取った `size` バイトのブロックの答え (IMalloc::Alloc と CoTaskMemAlloc、NULL の伸縮)。
@@ -203,6 +203,7 @@ enum Resizing {
 /// - 後: NULL なら大きさによらず `Fresh`、他は大きさ 0 なら `Free`、0 でなければ `Resize` (guest/guidtext.golden の realloc.*) @kani(ole32_resizing)
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> Resizing)]
 const fn resizing(block: u32, size: u32) -> Resizing {
     match (block, size) {
         (0, _) => Resizing::Fresh,
@@ -244,9 +245,9 @@ fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32
 /// - 失敗: 変えうる ctx — [`resize_task_block`] に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, DataLength)) -> Result<Reply, End>)]
-fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (Va, DataLength)) -> Result<Reply, End> {
-    resize_task_block(ctx, "CoTaskMemRealloc", block.get(), size.0)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
+fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (u32, u32)) -> Result<Reply, End> {
+    resize_task_block(ctx, "CoTaskMemRealloc", block, size)
 }
 
 /// CoTaskMemFree — IMalloc::Free と同じ。
@@ -258,9 +259,9 @@ fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (Va, DataLen
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックでなければヒープは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
-fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (Va,)) -> Result<Reply, End> {
-    free_task_block(ctx, "CoTaskMemFree", block.get())
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
+fn co_task_mem_free(ctx: &mut Ctx<'_, '_, Ole32>, (block,): (u32,)) -> Result<Reply, End> {
+    free_task_block(ctx, "CoTaskMemFree", block)
 }
 
 /// 割り当て器のブロック `block` を返す (IMalloc::Free と CoTaskMemFree)。
@@ -286,6 +287,7 @@ pub(super) fn free_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, b
 /// - 後: NULL か、解放できたブロックなら `Ok` @kani(ole32_task_free)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(u32, bool) -> Result<(), Ole32Case>)]
 const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
     if block == 0 || freed { Ok(()) } else { Err(Ole32Case::NotHeapBlock) }
 }
@@ -299,6 +301,7 @@ const fn freed_or_null(block: u32, freed: bool) -> Result<(), Ole32Case> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<(), End>)]
 fn check_malloc(ole32: &Ole32, api: &'static str, this: u32) -> Result<(), End> {
     if is_malloc(ole32.malloc, this) { Ok(()) } else { Err(unsupported(api, Ole32Case::NotMalloc)) }
 }
@@ -309,6 +312,7 @@ fn check_malloc(ole32: &Ole32, api: &'static str, this: u32) -> Result<(), End> 
 /// - 後: IMalloc を作っていて、その番地が `this` なら真 @kani(ole32_malloc_gate)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(Option<u32>, u32) -> bool)]
 const fn is_malloc(malloc: Option<u32>, this: u32) -> bool {
     matches!(malloc, Some(malloc) if malloc == this)
 }
@@ -319,6 +323,7 @@ const fn is_malloc(malloc: Option<u32>, this: u32) -> bool {
 /// - 後: `context` が 1 なら真 @kani(ole32_malloc_gate)
 ///
 /// 篩型で絞らない: 文脈はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
 const fn task_context(context: u32) -> bool {
     context == MEMCTX_TASK
 }
@@ -332,9 +337,9 @@ const fn task_context(context: u32) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn malloc_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    check_malloc(ctx.dll(), "IMalloc::AddRef", this.0)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
+fn malloc_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
+    check_malloc(ctx.dll(), "IMalloc::AddRef", this)?;
     Ok(Reply::Return(MALLOC_REFS))
 }
 
@@ -347,9 +352,9 @@ fn malloc_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Rep
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn malloc_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    check_malloc(ctx.dll(), "IMalloc::Release", this.0)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
+fn malloc_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
+    check_malloc(ctx.dll(), "IMalloc::Release", this)?;
     Ok(Reply::Return(MALLOC_REFS))
 }
 
@@ -360,10 +365,10 @@ fn malloc_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result
 /// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, DataLength)) -> Result<Reply, End>)]
-fn malloc_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, size): (ComObject, DataLength)) -> Result<Reply, End> {
-    check_malloc(ctx.dll(), "IMalloc::Alloc", this.0)?;
-    task_block(ctx, size.0)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
+fn malloc_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, size): (u32, u32)) -> Result<Reply, End> {
+    check_malloc(ctx.dll(), "IMalloc::Alloc", this)?;
+    task_block(ctx, size)
 }
 
 /// # 契約
@@ -373,11 +378,11 @@ fn malloc_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, size): (ComObject, DataLeng
 /// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-fn malloc_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn malloc_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IMalloc::Realloc";
-    check_malloc(ctx.dll(), API, this.0)?;
-    resize_task_block(ctx, API, block.get(), size.0)
+    check_malloc(ctx.dll(), API, this)?;
+    resize_task_block(ctx, API, block, size)
 }
 
 /// # 契約
@@ -387,11 +392,11 @@ fn malloc_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block, size): (ComObject,
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックでなければヒープは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
-fn malloc_free(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
+fn malloc_free(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IMalloc::Free";
-    check_malloc(ctx.dll(), API, this.0)?;
-    free_task_block(ctx, API, block.get())
+    check_malloc(ctx.dll(), API, this)?;
+    free_task_block(ctx, API, block)
 }
 
 /// # 契約
@@ -401,14 +406,14 @@ fn malloc_free(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> 
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ヒープは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
-fn malloc_get_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
+fn malloc_get_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IMalloc::GetSize";
-    check_malloc(ctx.dll(), API, this.0)?;
-    if block.get() == 0 {
+    check_malloc(ctx.dll(), API, this)?;
+    if block == 0 {
         return Ok(Reply::Return(NULL_SIZE));
     }
-    let size = super::needs::heap_size(ctx, block.get()).ok_or(unsupported(API, Ole32Case::NotHeapBlock))?;
+    let size = super::needs::heap_size(ctx, block).ok_or(unsupported(API, Ole32Case::NotHeapBlock))?;
     Ok(Reply::Return(size))
 }
 
@@ -419,11 +424,11 @@ fn malloc_get_size(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va))
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ヒープは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va)) -> Result<Reply, End>)]
-fn malloc_did_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)) -> Result<Reply, End> {
-    check_malloc(ctx.dll(), "IMalloc::DidAlloc", this.0)?;
-    let ours = block.get() != 0 && super::needs::heap_size(ctx, block.get()).is_some();
-    Ok(Reply::Return(did_word(did_of(block.get(), ours))))
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
+fn malloc_did_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (u32, u32)) -> Result<Reply, End> {
+    check_malloc(ctx.dll(), "IMalloc::DidAlloc", this)?;
+    let ours = block != 0 && super::needs::heap_size(ctx, block).is_some();
+    Ok(Reply::Return(did_word(did_of(block, ours))))
 }
 
 /// # 契約
@@ -433,8 +438,8 @@ fn malloc_did_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (this, block): (ComObject, Va)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn malloc_heap_minimize(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    check_malloc(ctx.dll(), "IMalloc::HeapMinimize", this.0)?;
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32,)) -> Result<Reply, End>)]
+fn malloc_heap_minimize(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
+    check_malloc(ctx.dll(), "IMalloc::HeapMinimize", this)?;
     Ok(Reply::Return(0))
 }

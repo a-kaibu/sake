@@ -58,6 +58,7 @@ impl Action {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (違う長さは拒む)
     #[must_use]
+    #[flux_rs::spec(fn(Abi, &[u8]) -> Option<Action>)]
     pub fn read(abi: Abi, bytes: &[u8]) -> Option<Action> {
         let (words, mask) = bytes.split_last_chunk::<8>()?;
         let [handler, flags, restorer] = *abi.decode(words).as_array()?;
@@ -71,6 +72,7 @@ impl Action {
     ///
     /// 篩型で絞らない: 長さは [`Self::record`] で、並びの長さは型の上では見えない
     #[must_use]
+    #[flux_rs::spec(fn(Self, Abi) -> Vec<u8>)]
     pub fn bytes(self, abi: Abi) -> Vec<u8> {
         let mut bytes = abi.encode(&[self.handler, self.flags, self.restorer]);
         bytes.extend(self.mask.to_le_bytes());
@@ -111,6 +113,7 @@ impl AltStack {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (違う長さは拒む)
     #[must_use]
+    #[flux_rs::spec(fn(Abi, &[u8]) -> Option<AltStack>)]
     pub fn read(abi: Abi, bytes: &[u8]) -> Option<AltStack> {
         let [start, flags, size] = *abi.decode(bytes).as_array()?;
         Some(AltStack { start, flags: low32(flags), size })
@@ -123,6 +126,7 @@ impl AltStack {
     ///
     /// 篩型で絞らない: 長さは [`Self::record`] で、並びの長さは型の上では見えない
     #[must_use]
+    #[flux_rs::spec(fn(Self, Abi) -> Vec<u8>)]
     pub fn bytes(self, abi: Abi) -> Vec<u8> {
         abi.encode(&[self.start, u64::from(self.flags), self.size])
     }
@@ -133,6 +137,7 @@ impl AltStack {
     /// - 後: 配るときに外す旗が無く、`pointer` が先頭より上でバイト数以内なら `true` @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, u64) -> bool)]
     const fn holds(self, pointer: u64) -> bool {
         self.flags & AUTO_DISARM == 0 && pointer > self.start && pointer.wrapping_sub(self.start) <= self.size
     }
@@ -157,6 +162,7 @@ impl Change {
     /// - 後: 0 は足す、1 は外す、2 は置き換える @test(signal_calls_match_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
+    #[flux_rs::spec(fn(u32) -> Result<Change, Errno>)]
     pub const fn numbered(how: u32) -> Result<Change, Errno> {
         match how {
             0 => Ok(Change::Block),
@@ -180,7 +186,6 @@ pub const fn number(signal: Signal) -> u8 {
         Signal::Bus => 7,
         Signal::FloatingPoint => 8,
         Signal::Segmentation => 11,
-        Signal::Pipe => 13,
     }
 }
 
@@ -189,17 +194,6 @@ pub const fn number(signal: Signal) -> u8 {
 pub enum Fate {
     /// 終わらせる。
     Ends,
-    /// ゲストの関数が処理する。
-    Handled,
-}
-
-/// 自分に送ったシグナルが、プロセスに何をするか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sent {
-    /// 終わらせる。
-    Ends,
-    /// 無視しているか、止めているので、続ける。
-    Passed,
     /// ゲストの関数が処理する。
     Handled,
 }
@@ -246,19 +240,6 @@ impl Signals {
         Ok(old)
     }
 
-    /// 実行するファイルが入れ替わる。
-    ///
-    /// # 契約
-    /// - 後: 無視している動作は無視のまま、他は既定の動作になり、旗と止めるシグナルと別のスタックは無い。止めているシグナルは変わらない @test(running_programs_match_linux)
-    /// - 変える: self
-    pub fn execute(&mut self) {
-        for action in &mut self.actions {
-            let handler = if action.handler == IGNORE { IGNORE } else { Action::default().handler };
-            *action = Action { handler, ..Action::default() };
-        }
-        self.stack = AltStack { flags: self.stack.flags & AUTO_DISARM, ..AltStack::default() };
-    }
-
     /// 止めているシグナル。
     ///
     /// # 契約
@@ -266,6 +247,7 @@ impl Signals {
     ///
     /// 篩型で絞らない: 並びはどのビットの組でも
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn blocked(&self) -> u64 {
         self.blocked
     }
@@ -294,6 +276,7 @@ impl Signals {
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(&Self, u64) -> AltStack)]
     pub const fn stack(&self, pointer: u64) -> AltStack {
         let state = if self.stack.size == 0 {
             DISABLED
@@ -335,23 +318,6 @@ impl Signals {
         }
         self.stack = new;
         Ok(())
-    }
-
-    /// システムコールの送ったシグナル `signal` が何をするか。
-    ///
-    /// # 契約
-    /// - 後: 止めているか無視していれば続け、既定の動作なら終わらせ、他はゲストの関数が処理する @test(writing_without_a_reader_matches_linux)
-    #[must_use]
-    pub fn sent(&self, signal: Signal) -> Sent {
-        let index = number(signal).wrapping_sub(1);
-        let handler = self.actions.get(usize::from(index)).map_or(DEFAULT, |action| action.handler);
-        if handler == IGNORE || self.blocked >> index & 1 != 0 {
-            Sent::Passed
-        } else if handler == DEFAULT {
-            Sent::Ends
-        } else {
-            Sent::Handled
-        }
     }
 
     /// 命令の失敗のシグナル `signal` が何をするか。

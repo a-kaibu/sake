@@ -1,6 +1,5 @@
 //! 偽のホストの記憶域の名前空間 (開く・閉じる・作る・消す・並べる)。読み書きの転送は lib.rs の `Transfers`。
 
-use sake_num::Clamped;
 use super::*;
 
 impl Namespace for FakeHost {
@@ -36,7 +35,7 @@ impl Namespace for FakeHost {
         {
             contents.clear();
         }
-        let len = self.files.get(&path).map_or(0, |contents| u64::clamped(contents.len()));
+        let len = self.files.get(&path).map_or(0, |contents| u64::try_from(contents.len()).unwrap_or(u64::MAX));
         let file = FileToken(self.next_token);
         self.next_token = self.next_token.saturating_add(1);
         self.open.insert(file, path);

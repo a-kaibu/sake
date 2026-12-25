@@ -1,4 +1,4 @@
-# main の CI の run が終わるたびに、途中結果の置き場 (全部で 10 GB) から古い世代を消す。
+# main の CI の run が終わるたびに、途中結果の置き場 (全部で 10 GB) から古い世代を消す (scripts/ci/cache_store.py)。
 # ci.yml のジョブにしない: 消す権限 (actions: write) を、PR のソースを走らせる run にも、ci.yml を呼ぶ毎朝の run にも渡さない。
 name: caches
 
@@ -21,19 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # 超えると、最後に使った時刻の古い順に消される。main の run は一回に数 GB を新しい名前で残すので、二、三回分で溢れ、一番新しいものまで消えて PR が
-      # 全てを一から作っていた (2026-12-22、clippy が 60 秒でなく 145〜216 秒)。戻す側は名前の先頭で最も新しいものを選ぶので、名前の終わりだけが run ごとに
-      # 変わるもの (途中結果と rust-cache) の組ごとに、main の最も新しい一つだけを残す。同じ名前でも、残す場所か圧縮の仕方 (version) が違えば互いに
-      # 戻せないので、別の組にする。
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: 古い世代を消す
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100" --jq '.actions_caches[]' > caches.json
-          jq -rs 'map(select(.ref == "refs/heads/main") | .group = (.key | capture("^(?<name>target-[a-z0-9-]+|maps)-[0-9]+$|^(?<rust>v0-rust-.+)-[0-9a-f]+$") | .name // .rust))
-            | group_by([.group, .version])[] | sort_by([.created_at, .id])[:-1][] | [.id, .size_in_bytes, .key] | @tsv' caches.json > old.tsv
-          cat old.tsv
-          while read -r id _; do
-            # 一覧を取った後に、置き場が自分で消したものは無い。
-            gone=$(gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" 2>&1) || [[ "$gone" == *"HTTP 404"* ]] || { echo "$gone"; exit 1; }
-          done < old.tsv
+        run: python3 -B scripts/ci/cache_store.py prune

@@ -4,7 +4,6 @@ use sake::end::End;
 use sake::run::Options;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::ne::{Program, Word};
-use sake_windows::Run;
 
 /// `program` を走らせた終わり方と、画面を受けたホスト。組めないプログラムは空のファイルにして、読めない実行ファイルとして終わる。
 pub fn hosted(program: Program) -> (End, FakeHost) {

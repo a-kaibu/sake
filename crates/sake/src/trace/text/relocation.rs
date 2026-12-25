@@ -21,6 +21,7 @@ const fn words(how: Relocation) -> (&'static str, &'static str) {
 /// - 後: 道筋 `from`・`to` (書いた形) と移し方と答えの一行。`read` で読むと同じやり取りに戻る @test(sake::trace the_text_format_is_refused_line_by_line)
 ///
 /// 篩型で絞らない: 長さはどの値でも (書くだけ)
+#[flux_rs::spec(fn(&str, &str, Relocation, &Result<u64, StorageError>) -> String)]
 pub(super) fn line(from: &str, to: &str, how: Relocation, result: &Result<u64, StorageError>) -> String {
     let (kind, replace) = words(how);
     match result {

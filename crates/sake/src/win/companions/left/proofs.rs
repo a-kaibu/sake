@@ -14,9 +14,8 @@ fn load_errors_left() {
         Witness::Advapi32 => registry,
         Witness::User32 => windows,
         Witness::Dinput | Witness::Dinput8 => input,
-        Witness::Ole32 | Witness::Shell32 => ole,
-        Witness::Comctl32 => registry,
-        Witness::Combase | Witness::Dxgi | Witness::Oleaut32 | Witness::Riched20 | Witness::Ucrtbase | Witness::Winmm => other,
+        Witness::Ole32 => ole,
+        Witness::Combase | Witness::Dxgi | Witness::Oleaut32 | Witness::Ucrtbase | Witness::Winmm => other,
     };
     let found = answer(left, loaded);
     match left {
@@ -41,17 +40,6 @@ fn load_errors_left() {
             assert_eq!(found.is_err(), other.is_none() || ole.is_none());
             assert_eq!(found == Ok(None), other == Some(true) && ole == Some(true));
             assert_eq!(found == Ok(Some(WinError::SUCCESS)), other == Some(true) && ole == Some(false));
-        }
-        Left::Opengl => {
-            let begun = other == Some(true) || (other == Some(false) && ole == Some(true));
-            assert_eq!(found.is_err(), other.is_none() || (other == Some(false) && ole.is_none()) || windows.is_none());
-            assert_eq!(found == Ok(None), begun && windows == Some(true));
-            assert_eq!(found == Ok(Some(WinError::SXS_KEY_NOT_FOUND)), begun && windows == Some(false));
-        }
-        Left::Dialog => {
-            assert_eq!(found.is_err(), registry.is_none() || other.is_none());
-            assert_eq!(found == Ok(None), registry == Some(true) && other == Some(true));
-            assert_eq!(found == Ok(Some(WinError::FILE_NOT_FOUND)), registry == Some(true) && other == Some(false));
         }
         Left::Unmeasured => assert!(found.is_err()),
     }

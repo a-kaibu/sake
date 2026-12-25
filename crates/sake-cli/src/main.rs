@@ -6,17 +6,14 @@
 //!   ゲストの終了以外の終わり方は標準エラーに書き、終了コード 125 で終わる。
 //!   `--compat <互換設定>` は作品の互換設定 ([`sake::compat`]) を当てる。設定の対象 (SHA-256) と違う
 //!   実行ファイルには当てずに止める。`--speakers` と一緒には使えない。`--codepage <932|1252>` は
-//!   ゲストの既定の ANSI コードページ (既定は 932)。`--screen <1024x768|800x600|1280x720>` は
+//!   ゲストの既定の ANSI コードページ (既定は 932)。`--screen <1024x768|1280x720>` は
 //!   ゲストから見える画面の大きさ (既定は 1024x768)。`--bench` はゲストが標準出力へ書く `BENCH-WAIT` の行に
 //!   答えてクリックする ([`sake::host::bench`]、masu のベンチの台本と同じ手順)。
-//! - どのコマンドも `--fonts <ディレクトリ>` で、そのディレクトリの .ttc・.ttf・.fon を機械のフォント
+//! - どのコマンドも `--fonts <ディレクトリ>` で、そのディレクトリの .ttc・.ttf を機械のフォント
 //!   ([`sake::run::MachineFont`]、Windows の Fonts) としてゲストへ添える。フォントは実行するものの一部 (記録の
 //!   実行ファイルのハッシュに入る) なので、記録した実行の再生と縮小にも同じ `--fonts` を渡す。
 //!   `--measured-font-list` は、書体の列挙の一覧を Windows 実機で測った全て ([`FontList::Measured`]) にする (既定は添えた
 //!   フォントの面だけ)。実機の出力と比べるときに使い、これも実行するものの一部。
-//! - どのコマンドも `-- [引数…]` で後の全てをゲストのコマンド行の引数にし、`--stdin <ファイル|->` でそのファイル (`-` は
-//!   このコマンドの標準入力) の中身をゲストの標準入力のパイプに入れる (無ければゲストの標準入力は NUL)。どちらも実行するものの一部
-//!   なので、記録した実行の再生と縮小にも同じものを渡す。
 //! - `sake record <実行ファイル> <記録> [--root …] [--steps …] [--speakers …] [--compat …]`: `run` と同じく
 //!   実行し、ホストとのやり取りを `<記録>` へ書く。
 //! - `sake replay <実行ファイル> <記録>`: 記録を再生し、記録と同じ実行になったかを確かめる。
@@ -34,7 +31,7 @@
 //! 数はそれを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
-// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
 #[cfg(flux)]
 extern crate flux_core;
 
@@ -47,8 +44,7 @@ use std::process::ExitCode;
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
-use sake::run::{Arguments, CodePage, FontList, Options, Outcome, Program, Reference, Screen, Speakers, Stdin, join_arguments};
-use sake_windows::run_program;
+use sake::run::{CodePage, FontList, Options, Outcome, Program, Reference, Screen, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 
 #[global_allocator]
@@ -62,12 +58,11 @@ const USAGE: u8 = 2;
 const MISMATCH: u8 = 1;
 
 const HELP: &str = "使い方:
-  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--compat <互換設定>] [--bench]
-  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--compat <互換設定>] [--bench]
+  sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--compat <互換設定>] [--bench]
+  sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--screen <1024x768|1280x720>] [--compat <互換設定>] [--bench]
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
-  (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを、[--stdin <ファイル|->] で標準入力を、終わりの
-   [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする)
+  (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを添え、[--measured-font-list] で書体の一覧を実機で測った全てにする)
   sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
@@ -78,18 +73,18 @@ enum Command {
     Minimize { exe: Exe, trace: PathBuf, out: PathBuf, keep: Keep },
 }
 
-/// 実行ファイルと、添える機械のフォントのディレクトリ (`--fonts`) と、書体の一覧 (`--measured-font-list`)、標準入力の中身の
-/// ファイル (`--stdin`)、`--` の後の引数。
+/// 実行ファイルと、添える機械のフォントのディレクトリ (`--fonts`) と、書体の一覧 (`--measured-font-list`)。
 #[derive(Debug, PartialEq, Eq)]
 struct Exe {
     path: PathBuf,
     fonts: Option<PathBuf>,
     font_list: FontList,
-    stdin: Option<PathBuf>,
-    arguments: Vec<String>,
 }
 
-/// コマンドと、その引数と選択肢。
+/// # 契約
+/// - 拒む: コマンドが無い、値の無い選択肢、読めない値、一緒に使えない選択肢、知らないコマンド、足りないか余分な引数なら、その理由
+/// - 後: コマンドと、その引数と選択肢
+/// - 失敗: 何も変えない
 fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let command = args.next().ok_or("コマンドがありません")?;
     let mut positional = Vec::new();
@@ -103,8 +98,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut bench = false;
     let mut fonts = None;
     let mut font_list = FontList::Supplied;
-    let mut stdin = None;
-    let mut arguments = Vec::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = Some(PathBuf::from(args.next().ok_or("--root の値がありません")?)),
@@ -122,15 +115,13 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             }
             "--screen" => {
                 let value = args.next().ok_or("--screen の値がありません")?;
-                screen = Some(Screen::from_name(&value).ok_or(format!("--screen の値 {value}: 1024x768 か 800x600 か 1280x720"))?);
+                screen = Some(Screen::from_name(&value).ok_or(format!("--screen の値 {value}: 1024x768 か 1280x720"))?);
             }
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--bench" => bench = true,
             "--fonts" => fonts = Some(PathBuf::from(args.next().ok_or("--fonts の値がありません")?)),
             "--measured-font-list" => font_list = FontList::Measured,
             "--compat" => compat = Some(PathBuf::from(args.next().ok_or("--compat の値がありません")?)),
-            "--stdin" => stdin = Some(PathBuf::from(args.next().ok_or("--stdin の値がありません")?)),
-            "--" => arguments.extend(args.by_ref()),
             _ => positional.push(PathBuf::from(arg)),
         }
     }
@@ -140,7 +131,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let options = root.is_some() || steps.is_some() || speakers.is_some() || code_page.is_some() || screen.is_some() || compat.is_some() || bench;
     let mut positional = positional.into_iter();
     let mut next = |what: &str| positional.next().ok_or(format!("{what}がありません"));
-    let exe = |path: PathBuf| Exe { path, fonts: fonts.clone(), font_list, stdin: stdin.clone(), arguments: arguments.clone() };
+    let exe = |path: PathBuf| Exe { path, fonts: fonts.clone(), font_list };
     let parsed = match command.as_str() {
         "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
         "run" => Command::Run { exe: exe(next("実行ファイル")?), root, steps, speakers, code_page, screen, compat, record: None, bench },
@@ -163,7 +154,13 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     }
 }
 
-/// ファイルの中身。
+/// # 契約
+/// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
+/// - 後: ファイルの中身
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: バイト列はどの長さでも (ファイルを読むだけ)
+#[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
     std::fs::read(path).map_err(|error| {
         eprintln!("sake: {}: {error}", path.display());
@@ -171,7 +168,10 @@ fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
     })
 }
 
-/// 読んだ記録。
+/// # 契約
+/// - 拒む: 読めない、UTF-8 でない、または記録の形でなければ理由を標準エラーへ書き、使い方の誤りの終了コード
+/// - 後: 読んだ記録
+/// - 失敗: 何も変えない
 fn read_trace(path: &Path) -> Result<trace::Trace, ExitCode> {
     let bytes = read(path)?;
     let parsed = String::from_utf8(bytes).map_err(|_| ReplayError::Format { line: 0, reason: "UTF-8 でない" }).and_then(|text| text::parse(&text));
@@ -181,7 +181,11 @@ fn read_trace(path: &Path) -> Result<trace::Trace, ExitCode> {
     })
 }
 
-/// ファイルの中身を `contents` にする。
+/// # 契約
+/// - 拒む: 書けなければ理由を標準エラーへ書き、使い方の誤りの終了コード
+/// - 後: ファイルの中身を `contents` にする
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
 fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
     std::fs::write(path, contents).map_err(|error| {
         eprintln!("sake: {}: {error}", path.display());
@@ -190,6 +194,14 @@ fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
 }
 
 /// 互換設定を読んで実行の設定へ当てる。
+///
+/// # 契約
+/// - 拒む: 読めない、UTF-8 でない、互換設定の形でない、または実行ファイルが対象と違えば理由を標準エラーへ書き、使い方の誤りの終了コード
+/// - 後: 互換設定を当てた実行の設定
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+#[flux_rs::spec(fn(&Path, &[u8], Options) -> Result<Options, ExitCode>)]
 fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, ExitCode> {
     let bytes = read(path)?;
     let fail = |message: String| {
@@ -202,6 +214,9 @@ fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, E
 }
 
 /// 実行の終わり方を、このコマンドの終了コードにする。
+///
+/// # 契約
+/// - 後: 終了したなら終了コードの下位 8 ビット (処理されなかった例外は標準エラーへ書く)、そうでなければ終わり方を標準エラーへ書いて NOT_EXITED
 fn finish(outcome: &Outcome) -> ExitCode {
     match &outcome.end {
         End::Exited { code, exception } => {
@@ -226,23 +241,12 @@ fn finish(outcome: &Outcome) -> ExitCode {
     }
 }
 
-/// 標準入力の中身を、ファイルか、`-` ならこのコマンドの標準入力の終わりまで読む。
-fn read_stdin(path: &Path) -> Result<Vec<u8>, ExitCode> {
-    if path != Path::new("-") {
-        return read(path);
-    }
-    let mut bytes = Vec::new();
-    let read = std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut bytes);
-    match read {
-        Ok(_) => Ok(bytes),
-        Err(error) => {
-            eprintln!("sake: 標準入力: {error}");
-            Err(ExitCode::from(USAGE))
-        }
-    }
-}
-
-/// 実行ファイル `exe` と同じディレクトリの DLL (と `--fonts` の機械のフォント、`--stdin` の標準入力、`--` の後の引数) を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
+/// 実行ファイル `exe` と同じディレクトリの DLL (と `--fonts` の機械のフォント) を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
+///
+/// # 契約
+/// - 拒む: 読めない、フォントのファイルが無い、または実行ファイルの名前が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
+/// - 後: 実行ファイルと同じディレクトリの DLL と、`--fonts` のディレクトリの機械のフォントを添え、書体の一覧を選んだ実行するものを `use_it` へ渡した結果
+/// - 失敗: 何も変えない
 fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, ExitCode>) -> Result<R, ExitCode> {
     let usage = |message: String| {
         eprintln!("sake: {message}");
@@ -252,14 +256,15 @@ fn with_program<R>(exe: &Exe, use_it: impl FnOnce(Program<'_>) -> Result<R, Exit
     if let Some(dir) = &exe.fonts {
         files.fonts = read_fonts(dir).map_err(usage)?;
     }
-    let stdin = exe.stdin.as_deref().map(read_stdin).transpose()?;
-    let line = join_arguments(&exe.arguments);
-    let arguments = Arguments::new(&line).ok_or_else(|| usage("引数に制御文字がある".to_owned()))?;
-    let stdin = stdin.as_deref().map_or(Stdin::Nul, Stdin::Pipe);
-    files.with(|program| use_it(program.listing(exe.font_list).with_arguments(arguments).with_stdin(stdin))).map_err(usage)?
+    files.with(|program| use_it(program.listing(exe.font_list))).map_err(usage)?
 }
 
-/// run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH。
+/// # 契約
+/// - 拒む: ファイルを読み書きできなければ使い方の誤りの終了コード
+/// - 後: run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH
+/// - 変える: 外のファイル
+/// - 失敗: 変えうる 外のファイル — record と minimize は実行の後で書けずに失敗しうる
+/// - 順序: 記録は実行し終えてから書く
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
         Command::Run { exe, root, steps, speakers, code_page, screen, compat, record, bench } => with_program(&exe, |program| {
@@ -287,7 +292,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                     run_program(&mut host, &mut Reference, program, options)
                 }
                 Some(path) => {
-                    let (outcome, recorded, _) = sake_windows::trace::record(host, &mut Reference, program, options);
+                    let (outcome, recorded, _) = trace::record(host, &mut Reference, program, options);
                     write(&path, &text::write(&recorded))?;
                     outcome
                 }
@@ -301,7 +306,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
         }),
         Command::Replay { exe, trace: path } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| sake_windows::trace::replay(&recorded, &mut Reference, program, options)) {
+            match recorded.header.options().and_then(|options| trace::replay(&recorded, &mut Reference, program, options)) {
                 Ok(outcome) => {
                     eprintln!("sake: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
                     Ok(ExitCode::SUCCESS)
@@ -314,7 +319,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
         }),
         Command::Minimize { exe, trace: path, out, keep } => with_program(&exe, |program| {
             let recorded = read_trace(&path)?;
-            match recorded.header.options().and_then(|options| sake_windows::trace::minimize(&recorded, &mut Reference, program, options, &keep)) {
+            match recorded.header.options().and_then(|options| trace::minimize(&recorded, &mut Reference, program, options, &keep)) {
                 Ok(minimized) => {
                     write(&out, &text::write(&minimized))?;
                     eprintln!("sake: {} から {} のやり取りへ ({})", recorded.events.len(), minimized.events.len(), minimized.end);
@@ -329,7 +334,9 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     }
 }
 
-/// 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード。
+/// # 契約
+/// - 後: 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
+/// - 変える: 外のファイル
 fn main() -> ExitCode {
     // `std::env::args` は UTF-8 でない引数 (CP932 の名前の実行ファイルなど) で panic する
     // (clippy.toml の disallowed-methods)。読めない引数は使い方の誤りにする。

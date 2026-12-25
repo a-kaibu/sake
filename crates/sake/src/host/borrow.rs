@@ -1,9 +1,9 @@
 //! 借りたホスト (`&mut H`) もホストである。[`crate::run::run`] は呼び出し側のホストを借りて、
 //! [`crate::session::Session`] はホストを持って、同じ実行統括を使う。
 
-use kome::{Instant, IoId};
+use kome::{Instant, InstanceId, IoId};
 
-use super::{Browser, Page, Change, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Ticket, Transfer};
+use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 impl<T: Namespace + ?Sized> Namespace for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -52,6 +52,46 @@ impl<T: Transfers + ?Sized> Transfers for &mut T {
     }
 }
 
+impl<T: Clock + ?Sized> Clock for &mut T {
+    fn now(&mut self) -> Instant {
+        (**self).now()
+    }
+
+    fn wall(&mut self) -> super::WallClock {
+        (**self).wall()
+    }
+
+    fn sleep_until(&mut self, at: Instant) {
+        (**self).sleep_until(at);
+    }
+
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
+    fn ran(&mut self, steps: u64) {
+        (**self).ran(steps);
+    }
+}
+
+impl<T: Console + ?Sized> Console for &mut T {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
+    fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
+        (**self).write(stream, bytes)
+    }
+}
+
+impl<T: Control + ?Sized> Control for &mut T {
+    fn begin(&mut self) -> InstanceId {
+        (**self).begin()
+    }
+
+    fn halted(&mut self) -> bool {
+        (**self).halted()
+    }
+}
+
 impl<T: Speaker + ?Sized> Speaker for &mut T {
     fn sound(&mut self, sound: Sound) {
         (**self).sound(sound);
@@ -61,12 +101,6 @@ impl<T: Speaker + ?Sized> Speaker for &mut T {
 impl<T: Screen + ?Sized> Screen for &mut T {
     fn frame(&mut self, frame: Frame) {
         (**self).frame(frame);
-    }
-}
-
-impl<T: Browser + ?Sized> Browser for &mut T {
-    fn page(&mut self, page: Page) {
-        (**self).page(page);
     }
 }
 

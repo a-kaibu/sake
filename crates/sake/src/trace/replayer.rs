@@ -12,8 +12,8 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
-use super::{Divergence, Event, FrameKey, IoKey, PageKey, Polled, SoundKey};
-use crate::host::{Browser, Page, Change, Clock, WallClock, Work, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -58,6 +58,12 @@ impl Replayer {
     }
 
     /// 次のやり取りが `same` なら取り出す。違えば食い違いを覚える。
+    ///
+    /// # 契約
+    /// - 拒む: もう食い違っているか、次の記録が `same` でなければ `None` (後者は食い違いを覚える)
+    /// - 後: 次の記録を取り出し、位置を一つ進める
+    /// - 変える: self.at, self.divergence
+    /// - 失敗: 変えうる self.divergence — 最初の食い違いを、期待した記録と来たやり取りと共に覚える
     fn take(&mut self, got: impl FnOnce() -> String, same: impl FnOnce(&Event) -> bool) -> Option<Event> {
         if self.divergence.is_some() {
             return None;
@@ -74,7 +80,9 @@ impl Replayer {
         }
     }
 
-    /// まだ無ければ、直前の記録の位置での食い違いとして覚える。
+    /// # 契約
+    /// - 後: まだ無ければ、直前の記録の位置での食い違いとして覚える
+    /// - 変える: self.divergence
     fn diverge(&mut self, got: String) {
         if self.divergence.is_none() {
             let index = self.at.saturating_sub(1);
@@ -83,6 +91,12 @@ impl Replayer {
     }
 
     /// 記録の終端を、受けた要求の ID で表す。
+    ///
+    /// # 契約
+    /// - 拒む: 受けていない要求の終端なら `None` (食い違いを覚える)
+    /// - 後: 記録の要求の識別を、再生で受けた要求の ID に替えた終端
+    /// - 変える: self.divergence
+    /// - 失敗: 変えうる self.divergence — 食い違いを覚える
     fn finished(&mut self, polled: Polled) -> Option<Finished> {
         let io = self.ios.iter().find(|(key, _)| *key == polled.ticket.io).map(|(_, io)| *io);
         let Some(io) = io else {
@@ -231,10 +245,13 @@ impl Clock for Replayer {
     }
 
     /// # 契約
-    /// - 後: 次の記録が同じ仕事の `Ran` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
+    /// - 後: 次の記録が同じ命令の数の `Ran` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
-    fn ran(&mut self, work: Work) {
-        self.take(|| format!("ran {} {}", work.steps, work.pixels), |event| matches!(event, Event::Ran { work: recorded } if *recorded == work));
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
+    fn ran(&mut self, steps: u64) {
+        self.take(|| format!("ran {steps}"), |event| matches!(event, Event::Ran { steps: s } if *s == steps));
     }
 }
 
@@ -282,18 +299,6 @@ impl Speaker for Replayer {
     /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
     fn sound(&mut self, sound: Sound) {
         let key = Event::Sound(SoundKey::of(&sound));
-        self.take(|| format!("{key:?}"), |event| *event == key);
-    }
-}
-
-impl Browser for Replayer {
-    /// # 契約
-    /// - 拒む: 次の記録が同じ HTML の部品の変化 (部品・場所・時刻・文書の SHA-256) の `Page` でなければ、食い違いを覚える @test(a_changed_page_is_found)
-    /// - 後: 次の記録が同じ変化なら位置を進める @test(a_changed_page_is_found)
-    /// - 変える: self.at, self.divergence
-    /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
-    fn page(&mut self, page: Page) {
-        let key = Event::Page(PageKey::of(&page));
         self.take(|| format!("{key:?}"), |event| *event == key);
     }
 }

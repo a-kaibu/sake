@@ -12,7 +12,7 @@
 //! [`exec::Exit::Unsupported`] として止まる (定義されていない命令の例外とは区別する)。
 #![no_std]
 
-// Flux の標準ライブラリの篩型。全ての製品の crate が読む。
+// Flux の標準ライブラリの篩型。全ての製品の crate が読む (sake-lint の flux-scope)。
 #[cfg(flux)]
 extern crate flux_core;
 

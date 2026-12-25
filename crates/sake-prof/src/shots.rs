@@ -1,9 +1,16 @@
-//! 場面の台本の報告 (`sake prof run --scenes … --shots <ディレクトリ>`): 着いた画面と最後の画面の BMP と、報告のテキスト
-//! `report.txt` ([`Scenes::report`])。
+//! 場面の台本の報告 (`sake prof run --scenes … --shots <ディレクトリ>`): 着いた画面と最後の画面の BMP と、報告のテキスト。
+//!
+//! 報告 `report.txt` は scripts/ci/trial_stages.py が読む:
+//!
+//! ```text
+//! arrive <名前> <着いたミリ秒>
+//! done | late <待っていた手> | waiting <待っていた手>
+//! exited | stopped <終わり方>
+//! ```
 
 use sake::end::End;
 use sake::host::Frame;
-use sake::host::scenes::Scenes;
+use sake_host_native::scenes::{Scenes, Stand};
 
 /// 画面 `frame` の 32 ビットの BMP (上の行から)。
 ///
@@ -29,9 +36,28 @@ pub(crate) fn bitmap(frame: &Frame) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// 報告のテキスト。
+///
+/// # 契約
+/// - 後: 着いた画面を着いた順に、台本がどこにいるか、ゲームが自分で終わったか @test(the_report_tells_arrivals_the_stand_and_the_end)
+pub(crate) fn report(scenes: &Scenes, end: &End, steps: u64) -> String {
+    let mut lines: Vec<String> = scenes.arrivals().iter().map(|arrival| format!("arrive {} {}", arrival.name, arrival.at.nanos() / 1_000_000)).collect();
+    lines.push(match scenes.stand() {
+        Stand::Done => "done".to_owned(),
+        Stand::Late(about) => format!("late {about}"),
+        Stand::Waiting(about) => format!("waiting {about}"),
+    });
+    lines.push(if let End::Exited { .. } = end { "exited".to_owned() } else { format!("stopped {end:?} ({steps} 命令)") });
+    lines.push(String::new());
+    lines.join("\n")
+}
+
 /// 置くファイルの名前と中身。
+///
+/// # 契約
+/// - 後: 報告と、着いた画面 (`<順>-<名前>.bmp`) と最後の画面 (`last.bmp`)
 pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<u8>)> {
-    let mut files = vec![("report.txt".to_owned(), scenes.report(end, steps).into_bytes())];
+    let mut files = vec![("report.txt".to_owned(), report(scenes, end, steps).into_bytes())];
     let arrivals = scenes.arrivals().iter().zip(1..).map(|(arrival, at): (_, u32)| (format!("{at}-{}.bmp", arrival.name), &arrival.frame));
     for (name, frame) in arrivals.chain(scenes.last().map(|frame| ("last.bmp".to_owned(), frame))) {
         files.extend(bitmap(frame).map(|bytes| (name, bytes)));
@@ -43,10 +69,10 @@ pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<
 mod tests {
     use sake::end::End;
     use sake::host::{Clock, Frame, Shown};
-    use sake::host::scenes::Scenes;
+    use sake_host_native::scenes::Scenes;
     use sake_host_native::{NativeHost, millis};
 
-    use super::{bitmap, files};
+    use super::{bitmap, files, report};
 
     /// 仮想の時計の `$ms` ミリ秒。
     macro_rules! at {
@@ -75,13 +101,13 @@ mod tests {
         let program = format!("same 0 0 0\narrive a 32x24 3 100 {}\nwait 50\n", "07".repeat(2304));
         let mut scenes = Scenes::read(&program).unwrap();
         assert_eq!(scenes.input(at!(0)), None);
-        assert_eq!(scenes.report(&End::Hung, 9), "waiting arrive a 画面が出ていない\nstopped Hung (9 命令)\n");
+        assert_eq!(report(&scenes, &End::Hung, 9), "waiting arrive a 画面が出ていない\nstopped Hung (9 命令)\n");
         scenes.frame(frame(32, 24, 7));
         assert_eq!(scenes.input(at!(8)), None);
         let left = files(&scenes, &End::Hung, 9);
         assert_eq!(left.first().map(|(_, text)| String::from_utf8_lossy(text).into_owned()).as_deref(), Some("arrive a 8\nwaiting wait\nstopped Hung (9 命令)\n"));
         assert_eq!(left.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["report.txt", "1-a.bmp", "last.bmp"]);
         assert_eq!(scenes.input(at!(58)), None);
-        assert!(scenes.report(&End::Hung, 9).contains("done"));
+        assert!(report(&scenes, &End::Hung, 9).contains("done"));
     }
 }

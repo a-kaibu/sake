@@ -15,18 +15,6 @@
 - テンポはどのトラックに書いても全体に効く。SMPTE の時刻 (一秒 20・24・25・29・30 枚) はテンポによらず、29 枚は 30 枚と同じ長さ。
 - 分け方 0 の長さは 240000 秒になった。鳴り方を測っていないので sake は止まる。
 
-## グラフの解放と、用意を終えた知らせ (guest/dsgone.ja-golden、808、2026-12-22、9 つの場面、3 回同じ)
-
-- IMediaEventSink::Notify の EC_WINDOW_DESTROYED (0x15) は、どの状態でも S_OK で、並びにも窓にも伝わらず、渡したフィルタの参照も最後のエラーも
-  変えない。フィルタの NULL は確かめずに読んで落ちる (access violation)。
-- グラフの参照が無くなるとフィルタを一つずつ外す。一度も Pause も Run もしていなければ足した新しい順 (Render の足した二つが一番新しい)、していれば
-  描き手から源への順。一つを外すときは、つながったピンの相手の Disconnect と自分の Disconnect、SetSyncSource(NULL)、JoinFilterGraph(NULL) の順で、
-  つながっていないピンの Disconnect は呼ばない。
-- 初めの Pause か Run でグラフが自分で選んだ時計だけは、その前に全てのフィルタから外す。SetDefaultSyncSource で決めた時計では、しない。
-- 時計の決まったグラフへフィルタを足すと、JoinFilterGraph の後に、その時計を SetSyncSource で渡す。
-- Pause だけのとき、GetState は描き手の用意が済めばすぐ S_OK を返し、EC_PAUSED は少し遅れて届く。届く前に Stop すると出ない。用意しただけの
-  Pause の後の Run は S_OK で、EC_PAUSED を繰り返さない。走ってから Pause した後の Run は、また EC_PAUSED を知らせる。
-
 ## フィルタグラフのポインタ (guest/comgraph.golden・graphmidi.golden)
 
 - 一つのオブジェクトが面ごとに違うポインタを持つ。IGraphBuilder と IFilterGraph、IMediaEvent と IMediaEventEx は同じポインタ。
@@ -42,12 +30,6 @@
   ときと済んでいる (0) ときがあり、途中でもう一度 Run を呼ぶと最後のエラーが 0 になることがある。sake では切り替えがすぐ済む。golden は、
   切り替えが済むまで GetState を繰り返してから測る。
 
-## 標本の入れ物 (guest/dsalloc.ja-golden、808、2026-12-22)
-
-- SetProperties は、境界が正でなければ VFW_E_BADALIGN、次に Commit の済みなら VFW_E_ALREADY_COMMITTED。断ると答えの出力先は全て 0。大きさは前置きと
-  合わせて境界の倍数へ切り上げる。
-- 時刻の終わりの無い標本の GetTime は VFW_S_NO_STOP_TIME で、終わりは始まりの次。時刻の無い標本は VFW_E_SAMPLE_TIME_NOT_SET で何も書かない。
-
 ## 終わりの待ち WaitForCompletion (guest/graphmidi.golden)
 
 - 止まっているか、一時停止中か、終わりの知らせを受け取った後は 0x80040227 で番号 0。時間切れは 0x80004004 で番号 0。終わりは番号 1 で、
@@ -57,18 +39,6 @@
   メッセージ `AMUnblock` (ウィンドウ・wParam・lParam は 0) が列に一つ残る。続けて待っても一つのまま。このとき実機の待ちは期限の
   2 倍近くまで延びることがある。
 - 待つ間に別のスレッドから SendMessage で送られたメッセージは、待ちの中で手続きへ渡る。
-
-## 自作のフィルタを足した MPEG-1 の動画のグラフ (guest/dsmovie.ja-golden・dstimes.ja-golden・dspins.ja-golden、808、2026-12-22、体験版 47d8)
-
-- Render(源の出口) は、間に「MPEG-I Stream Splitter」と「MPEG Video Decoder」を足してつなぐ。源の IAsyncReader には、個数 3・一つ 0x10000 バイトの
-  入れ物を頼み、頭を SyncRead で 0x8000 バイトずつ読んで形と長さを決める。
-- 分け手の入口のピン (名前も番号も「Input」) は、つなぐ前も後も、MEDIATYPE_Stream の System・VideoCD・Video・Audio の四つだけを受け、同じ四つを
-  この順に数え上げる。
-- 描き手には、映像の形が VIDEOINFO の RGB24 と RGB32 の型を渡し、標本の時刻は 90 kHz の時刻を 100 ナノ秒へ四捨五入した値。長さは終わりの塊の
-  最後の時刻から決まる。
-- Run は S_FALSE で、EC_CLOCK_CHANGED (0xD)、EC_PAUSED (0xE) の順に知らせる。描き手の全てが終わりを告げると、描き手を書かない EC_COMPLETE が
-  一つだけ並ぶ。並びの終わりの符号の無い映像は、最後の二枚を見せずに EC_STREAM_ERROR_STILLPLAYING (7、0x80040264) を先に知らせる。
-- フィルタを足したグラフの RenderFile へ無いファイルの名前を渡すと 0x80040216 で、グラフは変わらない。
 
 ## 音量と釣り合い (guest/graphmidi.golden)
 

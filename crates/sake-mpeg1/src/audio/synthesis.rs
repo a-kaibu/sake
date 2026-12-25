@@ -3,7 +3,6 @@
 //! 仕様の行列 V[i] = Σ cos((16 + i)(2k + 1)π/64) S[k] を、角の対称を使って少ない積で計算する。単精度の丸めの差が標本に
 //! 残るので、積の組と足す順は Windows の復号器と同じ (docs/measured/mpeg1.md)。
 
-use sake_save::Save;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use super::BANDS;
@@ -67,11 +66,9 @@ type Four = [f32; 4];
 const ORDER: [usize; 16] = [1, 7, 3, 5, 15, 9, 13, 11, 17, 23, 19, 21, 31, 25, 29, 27];
 
 /// 角 (16 + r) と (48 + r) の余弦の並び。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Copy, Debug)]
 struct Row {
-    #[save(1)]
     low: [f32; 16],
-    #[save(2)]
     high: [f32; 16],
 }
 
@@ -106,6 +103,7 @@ impl Kernel {
 /// - 後: 角を 0〜π/2 に折り返した表の値の単精度の数 @test(terms_are_the_matrix)
 ///
 /// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
+#[flux_rs::spec(fn(usize) -> f32)]
 fn cosine(angle: usize) -> f32 {
     let turn = angle % 128;
     let half = if turn > 64 { 128_usize.wrapping_sub(turn) } else { turn };
@@ -137,6 +135,7 @@ fn minus(a: Four, b: Four) -> Four {
 /// - 後: (前の和, 後の和)。組の順に足す @test(terms_are_the_matrix)
 ///
 /// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
+#[flux_rs::spec(fn(&[f32; _], &[Four]) -> (f32, f32))]
 fn halves(cosines: &[f32; 16], groups: &[Four]) -> (f32, f32) {
     let (mut front, mut back) = (0.0, 0.0);
     for ([a, b, c, d], [x, y, z, w]) in cosines.as_chunks::<4>().0.iter().zip(groups) {
@@ -193,6 +192,7 @@ fn put(out: &mut Terms, place: usize, value: f32) {
 /// - 後: Σ cos((16 + i)(2k + 1)π/64) S[k]。V[16] は 0 @test(terms_are_the_matrix)
 ///
 /// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
+#[flux_rs::spec(fn(&[f32; _], &[Row]) -> Terms)]
 fn terms(bands: &[f32; BANDS], rows: &[Row]) -> Terms {
     let [
         b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18, b19, b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30,
@@ -231,6 +231,7 @@ fn terms(bands: &[f32; BANDS], rows: &[Row]) -> Terms {
 /// - 後: `value` を i16 の範囲に切り詰め、最も近い整数に丸めた値 @test(samples_round_to_even_and_saturate)
 ///
 /// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
+#[flux_rs::spec(fn(f32) -> i16)]
 fn sample(value: f32) -> i16 {
     // 1.5 * 2^23 を足すと、丸めた整数が仮数の下のビットに 2 の補数で現れる。
     let [low, high, ..] = (value.clamp(-32_768.0, 32_767.0) + 12_582_912.0).to_bits().to_le_bytes();
@@ -238,10 +239,9 @@ fn sample(value: f32) -> i16 {
 }
 
 /// 一つのチャンネルの合成の途中。
-#[derive(Clone, Debug, Save)]
+#[derive(Clone, Debug)]
 pub(super) struct Synthesis {
     /// 新しい順の 16 個の時刻の V。
-    #[save(1)]
     past: [Terms; 16],
 }
 

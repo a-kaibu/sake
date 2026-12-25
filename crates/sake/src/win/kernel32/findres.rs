@@ -4,12 +4,10 @@
 //! HRSRC はモジュールのイメージの中の葉 (`IMAGE_RESOURCE_DATA_ENTRY`) の番地、LoadResource の答えは内容の番地
 //! (モジュール + 葉の OffsetToData)。LockResource はそれをそのまま返す。
 
-use crate::guest::Va;
-use crate::win::args::{Hglobal, Hinstance};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::resname::{Hash, key_of, one_language, wide_key_of};
+use crate::win::user32::rescursor::{Hash, key_of, one_language, wide_key_of};
 use crate::pe::Key;
 use crate::win::Reply;
 use crate::end::End;
@@ -28,22 +26,22 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// # 契約
-/// - 拒む: `key_of` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
+/// - 拒む: `read_name` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
 /// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
-fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "FindResourceA";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
+    let module = if module == 0 { ctx.core().image_base } else { module };
+    let name = match key_of(ctx.process(), ctx.env(), at, API, name, Hash::Number)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    let kind = match key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
+    let kind = match key_of(ctx.process(), ctx.env(), at, API, kind, Hash::Number)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
@@ -59,16 +57,16 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinst
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
-fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (Hinstance, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn find_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "FindResourceW";
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
-    let name = match wide_key_of(ctx.process(), ctx.env(), at, API, name.get(), Hash::Number)? {
+    let module = if module == 0 { ctx.core().image_base } else { module };
+    let name = match wide_key_of(ctx.process(), ctx.env(), at, API, name, Hash::Number)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    let kind = match wide_key_of(ctx.process(), ctx.env(), at, API, kind.get(), Hash::Number)? {
+    let kind = match wide_key_of(ctx.process(), ctx.env(), at, API, kind, Hash::Number)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
@@ -107,6 +105,7 @@ fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, module: u32, name: &
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, u32, u32) -> Option<Data>)]
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { ctx.core().image_base } else { module };
     let entry = info.checked_sub(module)?;
@@ -130,16 +129,16 @@ fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> 
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) -> Result<Reply, End> {
     // NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL (guest/findres.golden の load.null)。
-    if info.get() == 0 {
+    if info == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let Some(data) = located(ctx, module.0, info.get()) else {
+    let Some(data) = located(ctx, module, info) else {
         return Err(unsupported("LoadResource", Kernel32Case::NotResourceLeaf));
     };
-    let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
+    let module = if module == 0 { ctx.core().image_base } else { module };
     Ok(Reply::Return(module.wrapping_add(data.rva)))
 }
 
@@ -150,9 +149,9 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (Va,)) -> Result<Reply, End> {
-    Ok(Reply::Return(data.get()))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (u32,)) -> Result<Reply, End> {
+    Ok(Reply::Return(data))
 }
 
 /// # 契約
@@ -162,9 +161,9 @@ const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (Va,)) -> Result<
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va)) -> Result<Reply, End> {
-    let Some(data) = located(ctx, module.0, info.get()) else {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) -> Result<Reply, End> {
+    let Some(data) = located(ctx, module, info) else {
         return Err(unsupported("SizeofResource", Kernel32Case::NotResourceLeaf));
     };
     Ok(Reply::Return(data.size))
@@ -177,7 +176,7 @@ fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
-const fn free_resource(_: &mut Ctx<'_, '_, Kernel32>, _: (Hglobal,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+const fn free_resource(_: &mut Ctx<'_, '_, Kernel32>, _: (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(FALSE))
 }

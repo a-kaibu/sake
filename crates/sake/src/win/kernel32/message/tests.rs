@@ -32,10 +32,10 @@ const NARROW: [(u32, &str); 3] = [
     (1400, "8345834283938368834520836e83938368838b82aa96b38cf882c582b781420d0a"),
 ];
 
-fn japanese(id: u32) -> Vec<u16> {
+fn japanese(id: u32) -> String {
     match find(id, Language::Japanese) {
         Found::Text(text) => ended(text, Ending::Line),
-        Found::Absent | Found::Unmeasured => Vec::new(),
+        Found::Absent | Found::Unmeasured => String::new(),
     }
 }
 

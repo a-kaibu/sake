@@ -6,7 +6,6 @@ use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Program};
 use sake_runner::Runner;
 use sake_testkit::{TICKCOUNT64, TICKCOUNT64_NATIVE, TICKCOUNT64_NATIVE_EXIT, TICKCOUNT64_NATIVE_GOLDEN};
-use sake_windows::Run;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::{Failure, Wasmi};
 
@@ -21,7 +20,7 @@ fn check_both_stages(program: &[u8], host: impl Fn() -> FakeHost, code: u32, std
     for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE] {
         let mut translated = host();
         let mut translator = sake_jit::Jit(Translator::new(Wasmi::new()?, profile, Limits::DEFAULT));
-        assert_eq!(translator.run_on(&mut translated, &mut sake_windows::All::default(), Program::exe(program), Options::default()), expected, "{profile:?}");
+        assert_eq!(translator.run_on(&mut translated, Program::exe(program), Options::default()), expected, "{profile:?}");
         assert_eq!(translated.seen(), reference.seen(), "{profile:?}");
         let stats = translator.stats();
         assert!(stats.compiled > 0, "{stats:?}");

@@ -1,7 +1,7 @@
 /*
  * 位置を渡した読み書きの結果 (kernelbase.dll の一部): kernel32 の GetOverlappedResult と GetOverlappedResultEx。OVERLAPPED の欄を
  * 読むだけで答えられるので、済んだ読み書きの結果はゲストの外へ出ずに返す。測った決まりは docs/measured/kernel32.md の位置を渡す
- * 読み書きの章。
+ * 読み書きの章、確かめた行は docs/crt.toml。
  */
 typedef unsigned int DWORD;
 typedef int BOOL;

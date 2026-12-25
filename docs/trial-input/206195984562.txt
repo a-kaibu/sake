@@ -1,4 +1,0 @@
-# 自己解凍書庫のダイアログ (STARTDLG) の「インストール」(番号 1) を押す
-input 1000000000 move 629 523
-input 1050000000 button left down
-input 1120000000 button left up

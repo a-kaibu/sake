@@ -1,4 +1,4 @@
-# checks/win32-types が win32metadata (MIT) から作る。手で直さない。
+# checks/win32-types/build.sh が win32metadata (MIT) から作る。手で直さない。
 fn	advapi32	AbortSystemShutdownA	w	p
 fn	advapi32	AbortSystemShutdownW	w	p
 fn	advapi32	AccessCheck	w	H,H,w,p,p,p,p,p

@@ -59,6 +59,9 @@ pub(super) const fn lifted(inst: Vector) -> bool {
 }
 
 /// 足し算か引き算の、要素ごとの演算。
+///
+/// # 契約
+/// - 後: `lane` の要素ごとの足し算か引き算
 const fn add_or_sub(op: AddSub, lane: Lane) -> VectorBin {
     match op {
         AddSub::Add => VectorBin::Add(width(lane)),
@@ -67,6 +70,9 @@ const fn add_or_sub(op: AddSub, lane: Lane) -> VectorBin {
 }
 
 /// 元の値の、どちらの半分を使うか。
+///
+/// # 契約
+/// - 後: 真なら上位
 pub(super) const fn side(high: bool) -> Half {
     if high { Half::High } else { Half::Low }
 }
@@ -171,12 +177,20 @@ impl ArmExec<'_> {
     }
 
     /// 命令の答えを書く。
+    ///
+    /// # 契約
+    /// - 後: `rd` は、形の外を 0 にした `value`
+    /// - 変える: self
     pub(super) fn finish(&mut self, shape: Shape, rd: Vreg, value: V128) {
         let value = self.cut_to(shape, value);
         self.set_v(rd, value);
     }
 
     /// 幅を半分にした答え (下位の 64 ビット) を書く。`high` なら `rd` の上位へ書いて下位を残す。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器の set_narrow と同じ
+    /// - 変える: self
     pub(super) fn set_narrow(&mut self, shape: Shape, high: bool, rd: Vreg, value: V128) {
         if high {
             let old = self.v(rd);
@@ -188,6 +202,10 @@ impl ArmExec<'_> {
     }
 
     /// 二つ目の元。
+    ///
+    /// # 契約
+    /// - 後: レジスタの値か、一つの要素を並べた値
+    /// - 変える: self.b
     pub(super) fn second(&mut self, lane: Lane, rm: Second) -> V128 {
         match rm {
             Second::All(rm) => self.v(rm),
@@ -198,7 +216,11 @@ impl ArmExec<'_> {
         }
     }
 
-    /// 128 ビットの論理演算の値。
+    /// # 契約
+    /// - 後: 128 ビットの論理演算の値
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, VectorLogic, [Vreg; 3]) -> V128)]
     fn vector_logic(&mut self, op: VectorLogic, registers: [Vreg; 3]) -> V128 {
         let [d, n, m] = registers.map(|reg| self.v(reg));
@@ -218,6 +240,13 @@ impl ArmExec<'_> {
     }
 
     /// 要素ごとの二項の演算 (`d` は前の値)。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち上げない演算なら `None`
+    /// - 後: 形の中の要素が `simd::binary` と同じ値。飽和した要素があれば飽和の印
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, LaneOp, bool, Shape, [V128; 3]) -> Option<V128>)]
     fn lanewise(&mut self, op: LaneOp, signed: bool, shape: Shape, [d, n, m]: [V128; 3]) -> Option<V128> {
         let lane = shape.lane;
@@ -275,13 +304,19 @@ impl ArmExec<'_> {
         })
     }
 
-    /// 要素ごとの差の絶対値。
+    /// # 契約
+    /// - 後: 要素ごとの差の絶対値
+    /// - 変える: self.b
     fn distance(&mut self, signed: bool, lane: Lane, a: V128, b: V128) -> V128 {
         let (most, least) = (self.extreme(true, signed, lane, a, b), self.extreme(false, signed, lane, a, b));
         self.both(VectorBin::Sub(width(lane)), most, least)
     }
 
     /// 要素ごとの積の下位。
+    ///
+    /// # 契約
+    /// - 後: 要素の幅で切った積
+    /// - 変える: self.b
     fn product(&mut self, lane: Lane, a: V128, b: V128) -> V128 {
         match lane {
             Lane::B => {
@@ -295,6 +330,11 @@ impl ArmExec<'_> {
     }
 
     /// 二倍の積の上位の半分 (SQDMULH・SQRDMULH)。溢れるのは最小の値の二乗だけで、そのとき答えが最小の値になる。
+    ///
+    /// # 契約
+    /// - 拒む: 64 ビットの要素なら `None`
+    /// - 後: 飽和した上位の半分。飽和した要素があれば飽和の印
+    /// - 変える: self
     fn double_high(&mut self, round: bool, shape: Shape, a: V128, b: V128) -> Option<V128> {
         let (narrow, lane) = (short(shape.lane)?, shape.lane.doubled());
         let add = VectorBin::Add(width(lane));
@@ -312,6 +352,12 @@ impl ArmExec<'_> {
     }
 
     /// 形の要素を一つに畳んだ値 (下位の要素)。
+    ///
+    /// # 契約
+    /// - 前: `op` は順序に依らない (足し算・最大・最小) @caller
+    /// - 拒む: 持ち上げない演算なら `None`
+    /// - 後: 一番下の要素が、形の全ての要素を畳んだ値
+    /// - 変える: self
     fn folded(&mut self, op: LaneOp, signed: bool, shape: Shape, mut value: V128) -> Option<V128> {
         let mut step = small(shape.count).wrapping_shr(1);
         while step > 0 {
@@ -323,6 +369,11 @@ impl ArmExec<'_> {
     }
 
     /// 隣り合う要素の和を、二倍の幅の要素にする。
+    ///
+    /// # 契約
+    /// - 前: `lane` は 64 ビットより狭い @caller
+    /// - 後: 二倍の幅の要素ごとの、二つの要素の和
+    /// - 変える: self.b
     fn pair_sums(&mut self, signed: bool, lane: Lane, n: V128) -> V128 {
         if let Some(tiny) = tiny(lane) {
             return self.each(VectorUn::AddPairs(sign(signed), tiny), n);
@@ -334,11 +385,23 @@ impl ArmExec<'_> {
     }
 
     /// 元の半分の要素を、二倍の幅へ広げる。
+    ///
+    /// # 契約
+    /// - 拒む: 64 ビットの要素なら `None`
+    /// - 後: 符号の有無に従って広げた要素
+    /// - 変える: self.b
     fn widened_half(&mut self, signed: bool, lane: Lane, high: bool, n: V128) -> Option<V128> {
         Some(self.each(VectorUn::Extend(sign(signed), side(high), short(lane)?), n))
     }
 
     /// 答えの要素が二倍の幅の演算 (`d` は前の値)。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち上げない演算か、64 ビットの要素なら `None`
+    /// - 後: 形の中の要素が `simd::long` と同じ値。飽和した要素があれば飽和の印
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, LongOp, bool, Shape, bool, [V128; 3]) -> Option<V128>)]
     fn long(&mut self, op: LongOp, signed: bool, shape: Shape, high: bool, [d, n, m]: [V128; 3]) -> Option<V128> {
         let to = doubled(shape);
@@ -374,6 +437,11 @@ impl ArmExec<'_> {
     }
 
     /// 要素ごとの単項の演算。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち上げない演算なら `None`
+    /// - 後: 形の中の要素が `simd::unary` と同じ値。飽和した要素があれば飽和の印
+    /// - 変える: self
     fn lane_unary(&mut self, op: LaneUnary, shape: Shape, n: V128) -> Option<V128> {
         let lane = shape.lane;
         Some(match op {
@@ -412,6 +480,12 @@ impl ArmExec<'_> {
     }
 
     /// 要素ごとの、即値のシフト。
+    ///
+    /// # 契約
+    /// - 後: 形の中の要素が `simd::shift` と同じ値。飽和した要素があれば飽和の印
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 量の上限は要素の幅ごとに違う
     #[flux_rs::spec(fn(&mut Self, ShiftOp, u32, Shape, V128, V128) -> V128)]
     fn lane_shift(&mut self, op: ShiftOp, amount: u32, shape: Shape, old: V128, n: V128) -> V128 {
         let lane = shape.lane;
@@ -454,6 +528,10 @@ impl ArmExec<'_> {
     }
 
     /// 二倍の幅の要素 `value` を、`shape` の要素に収まる範囲へ飽和させる (幅はまだ縮めない)。
+    ///
+    /// # 契約
+    /// - 後: 飽和した値。範囲の外の要素があれば飽和の印
+    /// - 変える: self
     fn within(&mut self, kind: Saturate, shape: Shape, value: V128) -> V128 {
         let (from, bits) = (doubled(shape), shape.lane.bits());
         let top = if kind.to_signed { ones(bits.wrapping_sub(1)) } else { ones(bits) };

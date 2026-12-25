@@ -103,6 +103,7 @@ impl Action for Effect {
 
     ///
     /// 篩型で絞らない: 作用の並びの約束は列の全体の性質で、篩型に書けない
+    #[flux_rs::spec(fn<I>(&[Self], I) -> bool)]
     fn ordered<'a, I: Iterator<Item = &'a [Effect]>>(all: &'a [Effect], instructions: I) -> bool {
         // x87 の命令と MMX の命令は一つのブロックに混ざらない (同じレジスタを違う形で持つ: Unit)。
         let holds = |mmx: bool| all.iter().any(|effect| matches!(effect, Effect::X87(step) if matches!(step.op, Unit::Mmx(_)) == mmx));
@@ -152,12 +153,14 @@ impl Action for Effect {
 
     ///
     /// 篩型で絞らない: 読んだビットの数は幅の表の値で、作用ごとの場合分けは一つの篩型に書けない
+    #[flux_rs::spec(fn(Self) -> u32)]
     fn loaded_bits(self) -> u32 {
         self.access().map_or(Width::W32, |(_, width)| width).bits()
     }
 
     ///
     /// 篩型で絞らない: 使う値の位置はどの値でも (外なら全てのビット)
+    #[flux_rs::spec(fn(Self, usize) -> Seen)]
     fn seen(self, at: usize) -> Seen {
         match (self, at) {
             // 書く値は幅の中だけを比べる。
@@ -199,18 +202,21 @@ impl LazyFlags for LazyOp {
 
     ///
     /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
+    #[flux_rs::spec(fn(u32) -> Option<Self>)]
     fn from_code(code: u32) -> Option<Self> {
         LazyOp::from_code(code)
     }
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
+    #[flux_rs::spec(fn(Self) -> u32)]
     fn defines(self) -> u32 {
         LazyOp::defines(self)
     }
 
     ///
     /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
+    #[flux_rs::spec(fn(Self, u64, u64, u32) -> u32)]
     fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
         self.apply(Word::low(a), Word::low(b), prior)
     }

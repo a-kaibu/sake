@@ -7,14 +7,13 @@ rust-version.workspace = true
 repository.workspace = true
 description = "baseline コンパイラ: sake-cpu の命令の意味定義から、基本ブロックを WebAssembly へ翻訳する"
 
-# 依存は architecture.toml の表 (篩型の注釈 flux-rs、sake-cpu、sake-ssa と Wasm の符号化) だけ。
+# 依存は architecture.toml の表 (篩型の注釈 flux-rs、sake-cpu、sake-ssa と Wasm の符号化) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
 flux-rs.workspace = true
 sake-guestmem.workspace = true
 sake-arm64.workspace = true
 sake-cpu.workspace = true
 sake-isa.workspace = true
-sake-num.workspace = true
 sake-ssa.workspace = true
 sake-x64.workspace = true
 sake-meter.workspace = true
@@ -23,7 +22,6 @@ wasm-encoder.workspace = true
 # build.rs は遅延したフラグの関数の本体を、製品と同じ src/flags.rs で作る。
 [build-dependencies]
 flux-rs.workspace = true
-sake-num.workspace = true
 sake-ssa.workspace = true
 wasm-encoder.workspace = true
 

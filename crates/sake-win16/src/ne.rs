@@ -111,6 +111,7 @@ impl SegmentNumber {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (範囲の外は Err で返す)
+    #[flux_rs::spec(fn(u16, u16) -> Result<SegmentNumber, NeError>)]
     pub(crate) fn new(number: u16, count: u16) -> Result<SegmentNumber, NeError> {
         let bad = NeError::Malformed(Defect::SegmentNumber);
         if number == 0 || number > count || number > MAX_SEGMENTS {
@@ -128,6 +129,7 @@ impl SegmentNumber {
     /// - 後: 1 からの番号 @kani(segment_numbers_are_inside_the_table)
     ///
     /// 篩型で絞らない: 番号は作るときに確かめた値のまま
+    #[flux_rs::spec(fn(Self) -> u8)]
     #[must_use]
     pub const fn get(self) -> u8 {
         self.0
@@ -139,6 +141,7 @@ impl SegmentNumber {
     /// - 後: 番号より一つ小さい位置 @kani(segment_numbers_are_inside_the_table)
     ///
     /// 篩型で絞らない: 番号は作るときに確かめた値のまま
+    #[flux_rs::spec(fn(Self) -> usize)]
     #[must_use]
     pub fn index(self) -> usize {
         usize::from(self.0).saturating_sub(1)
@@ -335,6 +338,7 @@ fn header(at: &mut Cursor<'_>) -> Option<Header> {
 /// - 後: 1 から 0x10000 までの長さ @kani(sizes_name_sixty_four_kilobytes_by_zero)
 ///
 /// 篩型で絞らない: 範囲は Kani が全ての値で確かめる (Flux は From::from の値を追えない)
+#[flux_rs::spec(fn(u16) -> usize)]
 fn full(len: u16) -> usize {
     if len == 0 { 0x1_0000 } else { usize::from(len) }
 }
@@ -346,6 +350,7 @@ fn full(len: u16) -> usize {
 /// - 後: `sector` を 2 の `shift` 乗倍した位置 @kani(sectors_scale_without_wrapping)
 ///
 /// 篩型で絞らない: 番号と幅はどの値でも (越えれば None で返す)
+#[flux_rs::spec(fn(u16, u16) -> Option<usize>)]
 fn sector_at(sector: u16, shift: u16) -> Option<usize> {
     let scale = 1u32.checked_shl(u32::from(shift))?;
     let at = u32::from(sector).checked_mul(scale)?;
@@ -367,6 +372,7 @@ struct Row {
 /// - 後: `count` 行 (番号の順) @test(a_written_file_reads_back)
 ///
 /// 篩型で絞らない: 位置と数はどの値でも (届かなければ None で返す)
+#[flux_rs::spec(fn(&[u8], usize, u16) -> Option<Vec<Row>>)]
 fn segment_rows(file: &[u8], table: usize, count: u16) -> Option<Vec<Row>> {
     let mut at = Cursor::at(file, table)?;
     let mut rows = Vec::new();
@@ -384,6 +390,7 @@ fn segment_rows(file: &[u8], table: usize, count: u16) -> Option<Vec<Row>> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8], &Row, u16, &relocations::Limits) -> Result<Segment, NeError>)]
 fn segment(file: &[u8], row: &Row, shift: u16, limits: &relocations::Limits<'_>) -> Result<Segment, NeError> {
     if row.flags & 0x0008 != 0 {
         return Err(NeError::Unsupported(Feature::Iterated));
@@ -421,6 +428,7 @@ fn segment(file: &[u8], row: &Row, shift: u16, limits: &relocations::Limits<'_>)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 印と番号はどの値でも (合わなければ Err で返す)
+#[flux_rs::spec(fn(&Header, &[Segment]) -> Result<AutoData, NeError>)]
 fn auto_data(header: &Header, segments: &[Segment]) -> Result<AutoData, NeError> {
     let bad = NeError::Malformed(Defect::AutoData);
     let (single, multiple) = (header.flags & 1 != 0, header.flags & 2 != 0);
@@ -446,6 +454,7 @@ fn auto_data(header: &Header, segments: &[Segment]) -> Result<AutoData, NeError>
 /// - 失敗: 何も変えない @test(other_files_are_refused_by_their_magic)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ — 届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8]) -> Result<Image, NeError>)]
 pub fn parse(file: &[u8]) -> Result<Image, NeError> {
     let base = ne_at(file)?;
     let Some(mut at) = Cursor::at(file, base) else { return Err(NeError::Truncated(Part::Header)) };
@@ -519,6 +528,7 @@ pub fn parse(file: &[u8]) -> Result<Image, NeError> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (届かなければ Err で返す)
+#[flux_rs::spec(fn(&[u8]) -> Result<usize, NeError>)]
 fn ne_at(file: &[u8]) -> Result<usize, NeError> {
     let short = NeError::Truncated(Part::DosHeader);
     if !file.starts_with(b"MZ") {

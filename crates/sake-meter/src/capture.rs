@@ -34,6 +34,7 @@ impl Capture {
     ///
     /// 篩型で絞らない: 上限は任意の値 (0 なら何も記録しない)
     #[must_use]
+    #[flux_rs::spec(fn(&str, u32) -> Capture)]
     pub fn new(patterns: &str, limit: u32) -> Capture {
         let mut kept = Vec::new();
         for pattern in patterns.split(',') {

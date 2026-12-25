@@ -108,14 +108,8 @@ void entry(void) {
     SetTimer(win, 6, 10, NULL);
     Sleep(60);
     PostQuitMessage(6);
-    take("u6", NULL, 0, 0, PM_REMOVE, 2);
-    // 次の周期は測らない。終了と最初のタイマを取り、周期を止めてから列を調べる。
+    take("u6", NULL, 0, 0, PM_REMOVE, 3);
     KillTimer(win, 6);
-    {
-        MSG m;
-        BOOL got = PeekMessageA(&m, NULL, 0, 0, PM_REMOVE);
-        show("u6", 2, got, &m);
-    }
     drain();
 
     /* u7: 合わない投函が残り、残して見る。 */

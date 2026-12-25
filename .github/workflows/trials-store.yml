@@ -1,12 +1,13 @@
 name: trials-store
 
-# 固定した体験版 (docs/trials.tsv) を GitHub Packages (ghcr.io/<owner>/sake-trials) に置く (crates/sake-trials の store)。
+# 固定した体験版 (docs/trials.tsv) を GitHub Packages (ghcr.io/<owner>/sake-trials) に置く (scripts/ci/trials-store.sh)。
 # CI の trials は外 (VN Mirror Archive) を読まず、ここで置いた層を docs/trials.tsv のダイジェストで取る。
 on:
   push:
     paths:
       - docs/trials.tsv
-      - crates/sake-trials/src/store.rs
+      - scripts/ci/trials-store.sh
+      - scripts/ci/trial_store.py
       - .github/workflows/trials-store.yml
   workflow_dispatch:
 
@@ -31,12 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
-      - uses: ./.github/actions/apt
-      - name: 展開の道具 (LZH・RAR・7z)
-        uses: ./.github/actions/apt
-        with:
-          has: 7z
-          packages: p7zip-full
+      - name: 展開の道具 (LZH・RAR・7z) と LLVM の道具
+        run: |
+          scripts/ci/apt.sh 7z p7zip-full
+          scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: sake-release
@@ -45,4 +44,4 @@ jobs:
       - name: store
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: cargo build --release --locked -p sake-cli -p sake-trials && target/release/sake-trials store
+        run: scripts/ci/trials-store.sh

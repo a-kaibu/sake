@@ -7,6 +7,13 @@ use crate::inst::{AddSub, Float, FloatOp, Inst, Lane, LaneOp, LongOp, Second, Ve
 use crate::state::Vreg;
 
 /// 二つ目が一つの要素である命令。
+///
+/// # 契約
+/// - 拒む: この CPU に無い命令なら `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, Fields) -> Option<Inst>)]
 pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
     let Fields { scalar, second, lane, rd, rn, .. } = fields;
     let (low, middle, high_bit) = (field(word, 20, 1), field(word, 21, 1), field(word, 11, 1));

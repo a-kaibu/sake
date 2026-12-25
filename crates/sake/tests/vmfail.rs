@@ -13,8 +13,7 @@ mod vmfail {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::mem::Memory;
-    use sake::run::{CodePage, Executor, Options, Reference};
-    use sake_windows::run_program;
+    use sake::run::{CodePage, Executor, Options, Reference, run_program};
     use sake_cpu::Cpu;
     use sake_cpu::exec::{Gate, Ran};
     use sake_meter::Meter;
