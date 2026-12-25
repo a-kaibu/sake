@@ -188,6 +188,11 @@ pub(super) fn guest_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol:
     ctx.whole().0.guest_entry(module, symbol)
 }
 
+/// x64 のプログラムが DLL `module` (".dll" を外した小文字) の `name` を呼ぶ番地。
+pub(super) fn wide_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, name: &str) -> Result<u32, End> {
+    ctx.whole().0.wide_entry(module, name)
+}
+
 /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, GateTarget) -> Option<u32>)]
 pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) -> Option<u32> {

@@ -24,7 +24,6 @@ use crate::error::GlError;
 use crate::frame::{Frame, indexed};
 use crate::light::Scales;
 use crate::names::{Compare, Primitive};
-use crate::number::wrapped_index;
 use crate::shape::camera::{Camera, Vertex};
 use crate::shape::painter::Painter;
 
@@ -97,7 +96,7 @@ impl Context {
     /// ラスタの位置を、高さ `height` の面の、物の座標 `place` にする (glRasterPos)。
     ///
     /// # 契約
-    /// - 後: 見える範囲と切り取る面の内側なら、窓の座標と、0 から 1 に止めた頂点の色 (光の無い色は成分の倍率を往復したもの、番号は 8 ビットにしたもの) と、テクスチャの行列を掛けた座標と、目の座標の奥行きが変わる。外なら使えない位置に
+    /// - 後: 見える範囲と切り取る面の内側なら、窓の座標と、0 から 1 に止めた頂点の色 (光の無い色は成分の倍率を往復したもの、番号は面の番号のビットにしたもの) と、テクスチャの行列を掛けた座標と、目の座標の奥行きが変わる。外なら使えない位置に
     ///   なるだけで、他は変わらない。今の色はどちらでも [`Context::settle_color`] の値になる @test(raster_positions_go_through_the_matrices) @test(sake::guests gldraw::the_default_host_matches_windows)
     /// - 変える: self
     ///
@@ -114,7 +113,7 @@ impl Context {
             raster.color = if self.groups.enables.has(Cap::Lighting) {
                 corner.color
             } else if indexed(self.format) {
-                corner.color.map(wrapped_index)
+                corner.color.map(|index| self.format.wrapped_index(index))
             } else {
                 Scales::new(self.format).round_trip(corner.color.map(|part| part.clamp(0.0, 1.0)))
             };

@@ -9,6 +9,7 @@ pub mod calendar;
 pub mod date;
 pub mod decimal;
 pub mod digits;
+pub mod figure;
 pub mod locale;
 pub mod math;
 pub mod number;
