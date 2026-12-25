@@ -1,3 +1,4 @@
+bcryptprimitives	ProcessPrng	-	-
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
 kernel32	AddVectoredExceptionHandler	-	1
 kernel32	AreFileApisANSI	-	-
