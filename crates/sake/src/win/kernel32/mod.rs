@@ -49,6 +49,7 @@ mod machine;
 pub mod manifest;
 pub mod mapping;
 mod relocate;
+pub mod shellfile;
 pub(in crate::win) mod copyex;
 mod marks;
 mod volume;
