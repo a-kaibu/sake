@@ -64,6 +64,22 @@ pub(super) struct Piece {
     pub size: u32,
 }
 
+/// 大きさ `extent` の一行のバイト数。ビット数かバイト数が 32 ビットに収まらなければ拒む。
+///
+/// # 契約
+/// - 拒む: `VALUEOVERFLOW`
+/// - 後: 一行のバイト数 @test(sake::guests wicguestconv::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさと行の幅はどの値でも (拒む)
+pub(super) fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, Refusal> {
+    let row = format.row_bytes(extent.width);
+    let bits = u64::from(extent.width).wrapping_mul(u64::from(format.bits()));
+    if bits > u64::from(u32::MAX) || rules::span(row, stride, extent.height) > u64::from(u32::MAX) {
+        return Err(Refusal::ValueOverflow);
+    }
+    Ok(row)
+}
+
 /// 呼んだ側の置き場に、幅 `extent` の行が `stride` おきに入ること (向きの変換が源を読む前の確かめ)。
 ///
 /// # 契約
@@ -72,11 +88,7 @@ pub(super) struct Piece {
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub(super) fn holds(format: Format, extent: Size, stride: u32, size: u32) -> Result<(), Refusal> {
-    let row = format.row_bytes(extent.width);
-    let bits = u64::from(extent.width).wrapping_mul(u64::from(format.bits()));
-    if bits > u64::from(u32::MAX) || rules::span(row, stride, extent.height) > u64::from(u32::MAX) {
-        return Err(Refusal::ValueOverflow);
-    }
+    let row = bounded(format, extent, stride)?;
     rules::long_enough(row, stride, extent.height, size)
 }
 
