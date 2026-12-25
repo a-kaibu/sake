@@ -69,18 +69,18 @@ fn previous(win: &Windows, call: &Call16, to: &'static str) -> Result<Reply16, E
 /// 16 ビットの POINT の並びを広げて Polyline を呼ぶ。
 ///
 /// # 契約
-/// - 拒む: 引数の数が違うか、点の並びを読めなければ `End`
+/// - 拒む: 引数の数が違うか、点の数が負か、点の並びを読めなければ `End`
 /// - 後: 広げた点で Polyline の答え @test(sake::win16gui lines_and_coordinates_are_those_of_gdi)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
 ///
-/// 篩型で絞らない: 引数はプログラムが積んだまま (数が負なら Polyline が断る)
+/// 篩型で絞らない: 引数はプログラムが積んだまま (負の数は断る)
 #[flux_rs::spec(fn(&Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn polyline(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let [dc, far, count] = call.args[..] else { return Err(state("引数の数")) };
     let count = super::thunk::signed(count);
-    let points = usize::try_from(count.cast_signed()).unwrap_or(0);
-    let bytes = if points == 0 { Vec::new() } else { super::layout::bytes16(win, env, Va::new(win.far(far)?), points.saturating_mul(4))? };
+    let points = usize::try_from(count.cast_signed()).map_err(|_| unsupported("Polyline", Win16Case::NegativeCount))?;
+    let bytes = super::layout::bytes16(win, env, Va::new(win.far(far)?), points.saturating_mul(4))?;
     let wide: Vec<u8> = bytes.as_chunks::<2>().0.iter().flat_map(|pair| sake_win16::layout::signed(u16::from_le_bytes(*pair)).to_le_bytes()).collect();
     let args = vec![Arg::Value(win.wide_handle(dc)), Arg::Bytes(wide), Arg::Value(count)];
     Ok(Reply16::Flat(Flat { dll: Gdi32, name: "Polyline", args, back: AfterFlat::Plain, keep: Vec::new() }))
