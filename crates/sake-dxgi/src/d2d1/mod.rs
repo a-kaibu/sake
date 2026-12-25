@@ -74,3 +74,13 @@ impl From<sake_vector::Refusal> for cases::D2d1Case {
         }
     }
 }
+
+impl From<sake_d2d1_core::Unmeasured> for cases::D2d1Case {
+    fn from(what: sake_d2d1_core::Unmeasured) -> Self {
+        match what {
+            sake_d2d1_core::Unmeasured::Surface => cases::D2d1Case::UnmeasuredSurface,
+            sake_d2d1_core::Unmeasured::Format => cases::D2d1Case::UnmeasuredFormat,
+            sake_d2d1_core::Unmeasured::Options => cases::D2d1Case::UnmeasuredOptions,
+        }
+    }
+}
