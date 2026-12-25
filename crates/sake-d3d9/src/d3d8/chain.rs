@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
 use sake::win::args::Hwnd;
-use super::image::{Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
+use super::image::{D16_LOCKABLE, Image, POOL_DEFAULT, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, get_words, load, put_words};
 use super::object::{Kind, new_object, pin};
 use super::resource::give;
 use super::settle::{Frame, PRESENT, Purpose, Verdict, replaced_format, settle};
@@ -76,7 +76,9 @@ pub(super) fn build(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32,
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Shape, u32) -> Result<u32, End>)]
 pub(super) fn build_depth(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, shape: Shape, format: u32) -> Result<u32, End> {
-    implicit(ctx, api, device, Image::buried(Shape { format, usage: USAGE_DEPTHSTENCIL, ..shape })?)
+    let shape = Shape { format, usage: USAGE_DEPTHSTENCIL, ..shape };
+    let image = if format == D16_LOCKABLE { super::surface::guest_image(ctx, shape)? } else { Image::buried(shape)? };
+    implicit(ctx, api, device, image)
 }
 
 /// 装置 `device` と共にある面を作る。

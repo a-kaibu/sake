@@ -4510,6 +4510,11 @@ about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d
 golden = true
 
 [[guest]]
+name = "d3d8depth"
+about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8draw"
 about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
 golden = true
