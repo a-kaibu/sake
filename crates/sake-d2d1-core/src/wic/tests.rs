@@ -59,3 +59,16 @@ proptest! {
         prop_assert_eq!(source.lines([width, height]), expected);
     }
 }
+
+/// guest/d2dwic.golden の CopyPixels の行の幅: 幅 4 の源で 4 バイトの形式は 16、A8 は 4、64 ビットは 32。
+#[test]
+fn a_line_is_as_wide_as_the_record() {
+    for one in Source::ALL {
+        let stride: u32 = match one {
+            Source::Alpha => 4,
+            Source::DeepPremultipliedRgba => 32,
+            Source::PremultipliedBgra | Source::Bgra | Source::Bgr | Source::PremultipliedRgba | Source::Rgba | Source::Rgb => 16,
+        };
+        assert_eq!(one.lines([4, 2]), Ok((stride, stride.strict_mul(2))));
+    }
+}

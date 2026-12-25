@@ -135,7 +135,7 @@ impl Source {
     ///
     /// # 契約
     /// - 拒む: 持てない透けの扱いは [`Refused::PixelFormat`]、源の形式でも 0 でもない形式は [`Refused::Argument`]
-    /// - 後: 源の形式に対応する DXGI の形式と、頼んだか源の透けの扱い @test(sake-d2d1-core wic::tests)
+    /// - 後: 源の形式に対応する DXGI の形式と、頼んだか源の透けの扱い @kani(d2d_wic_bitmaps) @test(sake-d2d1-core wic::tests)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub const fn bitmap(self, format: u32, alpha: u32) -> Result<Format, Refused> {

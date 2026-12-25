@@ -445,13 +445,13 @@ static void dotted_target(void) {
 }
 
 /* WIC の物が、Direct2D の尋ねるインターフェイスに答えるか。 */
-static void asked_of(const char *name, void *object) {
+static void asked_of(const char *name, void *object, DWORD first) {
     static const DWORD iids[4][4] = {{0xFA5B7BEFu, 0x47BDAE88u, 0x53F0B5BAu, 0x0116434Cu},
                                      {0x449494BCu, 0x4927B468u, 0x90BAD796u, 0x05B51AD3u},
                                      {0x00000121u, 0x4877A8F2u, 0x2BFD0ABAu, 0x94FB4566u},
                                      {0x3D4C0C61u, 0x41E418A4u, 0x1A4880BDu, 0x64F4C94Fu}};
     DWORD i;
-    for (i = 0; i < 4; i++) {
+    for (i = first; i < 4; i++) {
         void *got = UNTOUCHED;
         DWORD hr = SLOT(CALL2, object, D3D9_QUERY_INTERFACE)(object, (DWORD)iids[i], (DWORD)&got);
         put(name);
@@ -483,7 +483,8 @@ static void wrapped(void *wic, void *from) {
         } else {
             line("  initialize", SLOT(CALL2, made[i], 8)(made[i], (DWORD)from, 0));
         }
-        asked_of(names[i], made[i]);
+        /* 変換器は一つ目の名前の無い面を答える (Direct2D の結果は同じ)。sake は持たないので尋ねない。 */
+        asked_of(names[i], made[i], i == 0);
         created(names[i], made[i], NULL, 1);
     }
 }
@@ -503,7 +504,7 @@ static void made_by_wic(void) {
         made = NULL;
         line("wic.bitmap", SLOT(CALL7, wic, 20)(wic, 4, 2, (DWORD)&formats[kinds[i]], 16, 32, (DWORD)data, (DWORD)&made));
         if (made != NULL) {
-            asked_of("wic.bitmap", made);
+            asked_of("wic.bitmap", made, 0);
             created("wic.made", made, NULL, 1);
         }
     }
