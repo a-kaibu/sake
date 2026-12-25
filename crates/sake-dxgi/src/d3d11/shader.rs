@@ -7,9 +7,9 @@ use sake::win::args::{ComObject, DataLength};
 use super::Kind as Child;
 use super::bind::{Slot, attach};
 use super::create::failed;
-use sake_d3d11_core::describe::{Refused, Unmeasured};
-use sake_d3d11_core::dxbc::{Input, Stage, parse, signature};
-use sake_d3d11_core::formats::support;
+use sake_d3d11_core::describe::Refused;
+use sake_d3d11_core::dxbc::{Stage, parse, signature};
+use sake_d3d11_core::vertices::{Element, matched};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -23,12 +23,6 @@ use sake::win::ole32::com::S_OK;
 use sake_raster::shading::program::Recipe;
 use sake_raster::shading::program::reader;
 
-/// D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER。
-const VERTEX: u32 = 2;
-/// 前の要素の後ろに続ける位置 (D3D11_APPEND_ALIGNED_ELEMENT)。
-const APPEND: u32 = u32::MAX;
-/// 頂点バッファの口の数。
-const SLOTS: u32 = 32;
 /// 測った要素の数の上限。
 const MOST_ELEMENTS: u32 = 32;
 
@@ -44,26 +38,6 @@ pub(crate) struct Shader {
     /// 実行できる命令。答えを確かめていない命令があれば `None` (描くときに止まる)。
     #[save(2)]
     pub(super) code: Option<Rc<Recipe>>,
-}
-
-/// 頂点の並びの、入力のレジスタに写す一つの要素。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) struct Place {
-    /// 入力のレジスタ。
-    #[save(1)]
-    pub(super) register: usize,
-    /// DXGI_FORMAT。
-    #[save(2)]
-    pub(super) format: u32,
-    /// 頂点バッファの口。
-    #[save(3)]
-    pub(super) slot: u32,
-    /// 頂点の中の位置。
-    #[save(4)]
-    pub(super) offset: u32,
-    /// D3D11_INPUT_CLASSIFICATION。
-    #[save(5)]
-    pub(super) class: u32,
 }
 
 /// ゲストの DXBC を `read` で読む。
@@ -199,117 +173,6 @@ pub(super) fn create_compute_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObjec
     create(ctx, "ID3D11Device::CreateComputeShader", Stage::Compute, args)
 }
 
-/// D3D11_INPUT_ELEMENT_DESC。
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Element {
-    /// 意味の名前。
-    name: Vec<u8>,
-    /// 意味の番号。
-    index: u32,
-    /// DXGI_FORMAT。
-    format: u32,
-    /// 頂点バッファの口。
-    slot: u32,
-    /// 頂点の中の位置。
-    offset: u32,
-    /// D3D11_INPUT_CLASSIFICATION。
-    class: u32,
-    /// 実体ごとの進み方。
-    rate: u32,
-}
-
-impl Element {
-    /// 一つの要素が単独で正しいか。
-    ///
-    /// # 契約
-    /// - 後: 頂点バッファの形で、口が 32 未満、位置が 4 と形の大きさの小さい方の倍数、頂点ごとなら進み方が 0 なら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-    fn sound(&self) -> bool {
-        let step = sake_d3d11_core::unit::unit(self.format).map_or(4, |unit| unit.bytes.min(4));
-        support(self.format) & VERTEX != 0
-            && self.slot < SLOTS
-            && (self.offset == APPEND || self.offset.is_multiple_of(step))
-            && matches!((self.class, self.rate), (0, 0) | (1, _))
-    }
-
-    /// 同じ口の要素どうしの進め方が合うか。
-    ///
-    /// # 契約
-    /// - 後: 口が違うか、頂点ごとか実体ごとかと進み方が同じなら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-    const fn agrees(&self, other: &Element) -> bool {
-        self.slot != other.slot || self.class == other.class && self.rate == other.rate
-    }
-
-    /// 同じ意味か。
-    ///
-    /// # 契約
-    /// - 後: 名前が大文字と小文字を区別せずに同じで、番号も同じなら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-    fn means(&self, name: &[u8], index: u32) -> bool {
-        self.index == index && self.name.eq_ignore_ascii_case(name)
-    }
-}
-
-/// 頂点の並びがシェーダの入力に合うか。
-///
-/// # 契約
-/// - 拒む: 実機の拒む組は E_INVALIDARG、同じ意味が二つある並びと、同じ口で進み方だけが違う並びは `Unmeasured`
-/// - 後: 頂点シェーダの、頂点バッファから来る入力の全てに要素がある @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどれでも (比べるだけ)
-fn matching(inputs: &[Input], elements: &[Element]) -> Result<(), Refused> {
-    let mut filled = true;
-    for input in inputs {
-        match source(input.system) {
-            Source::Vertex => filled &= elements.iter().any(|element| element.means(&input.name, input.index)),
-            Source::Counter => {}
-            Source::Position => return Err(Refused::Bad),
-            Source::Unmeasured => return Err(Refused::Unmeasured(Unmeasured::LayoutElements)),
-        }
-    }
-    if !elements.iter().all(Element::sound) || !filled {
-        return Err(Refused::Bad);
-    }
-    for (at, element) in elements.iter().enumerate() {
-        for other in elements.iter().take(at) {
-            if !element.agrees(other) && element.class != other.class {
-                return Err(Refused::Bad);
-            }
-            if !element.agrees(other) || element.means(&other.name, other.index) {
-                return Err(Refused::Unmeasured(Unmeasured::LayoutElements));
-            }
-        }
-    }
-    Ok(())
-}
-
-/// 頂点シェーダの入力の値の出どころ。
-enum Source {
-    /// 頂点バッファ (要素が要る)。
-    Vertex,
-    /// 装置が数える番号 (SV_VertexID・SV_PrimitiveID・SV_InstanceID)。
-    Counter,
-    /// SV_Position。画素の段の署名にだけ出て、Windows は並びを作らない (guest/d3d11shader.golden の signature-pixel)。
-    Position,
-    /// ほかのシステムの値。
-    Unmeasured,
-}
-
-/// 入力の並びのシステムの値の番号 `system` (D3D_NAME) の出どころ。
-///
-/// # 契約
-/// - 後: 0 は頂点バッファ、6・7・8 は装置の番号、1 は SV_Position、他は測っていない値 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (分けるだけ)
-const fn source(system: u32) -> Source {
-    match system {
-        0 => Source::Vertex,
-        6..=8 => Source::Counter,
-        1 => Source::Position,
-        _ => Source::Unmeasured,
-    }
-}
-
 /// ゲストの要素の並びを読む。
 ///
 /// # 契約
@@ -336,31 +199,6 @@ fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, 
     Ok(found)
 }
 
-/// 要素 `elements` のうち、シェーダの入力に写すもの。
-///
-/// # 契約
-/// - 前: `matching` が受けた並び @caller
-/// - 後: 入力ごとの要素。位置の決まっていない要素は、同じ口の前の要素の後ろの、4 と形の大きさの小さい方の倍数 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどれでも (写すだけ)
-#[flux_rs::spec(fn(&[Input], &[Element]) -> Vec<Place>)]
-fn places(inputs: &[Input], elements: &[Element]) -> Vec<Place> {
-    let mut ends = std::collections::BTreeMap::new();
-    let mut found = Vec::new();
-    for element in elements {
-        let size = sake_d3d11_core::unit::unit(element.format).map_or(4, |unit| unit.bytes);
-        let end = ends.entry(element.slot).or_insert(0u32);
-        let offset = if element.offset == APPEND { end.next_multiple_of(size.clamp(1, 4)) } else { element.offset };
-        *end = offset.saturating_add(size);
-        for input in inputs {
-            if input.system == 0 && element.means(&input.name, input.index) {
-                found.push(Place { register: input.register, format: element.format, slot: element.slot, offset, class: element.class });
-            }
-        }
-    }
-    found
-}
-
 /// ID3D11Device::CreateInputLayout。
 ///
 /// # 契約
@@ -375,7 +213,7 @@ pub(super) fn create_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, elements, 
     const API: &str = "ID3D11Device::CreateInputLayout";
     let device = ctx.dll().device(API, this.0)?.0;
     let elements = read_elements(ctx, API, elements.get(), many.0)?;
-    let checked = program(ctx, API, (code, size), signature)?.ok_or(Refused::Bad).and_then(|inputs| matching(&inputs, &elements).map(|()| places(&inputs, &elements)));
+    let checked = program(ctx, API, (code, size), signature)?.ok_or(Refused::Bad).and_then(|inputs| matched(&inputs, &elements));
     let places = match checked {
         Ok(places) => places,
         Err(refused) => return failed(ctx, API, out.get(), refused),

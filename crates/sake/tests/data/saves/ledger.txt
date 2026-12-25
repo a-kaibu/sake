@@ -1858,6 +1858,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 array 3 packed u32,
 };
+`sake_d3d11_core::query::Progress` = <
+  1 {},
+  2 { 1 u64, },
+>;
+`sake_d3d11_core::query::Query` = {
+  1 u32,
+  2 u32,
+  3 `sake_d3d11_core::query::Progress`,
+};
 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>` = {
   1 `sake_d3d11_core::resource::Shape`,
   2 packed u32,
@@ -1901,6 +1910,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_d3d11_core::unit::Unit` = {
   1 u32,
   2 `sake_d3d11_core::unit::Block`,
+};
+`sake_d3d11_core::vertices::Place` = {
+  1 usize,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 u32,
 };
 `sake_d3d11_core::view::Dimension` = <
   1 {},
@@ -3258,9 +3274,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 `sake_d3d11_core::resource::Resource<sake_dxgi::d3d11::store::Memory>`, },
   3 { 1 `sake_d3d11_core::view::View<sake_dxgi::dxgi::object::Id>`, },
   4 { 1 `sake_dxgi::d3d11::states::State`, },
-  5 { 1 `sake_dxgi::d3d11::query::Query`, },
+  5 { 1 `sake_d3d11_core::query::Query`, },
   6 { 1 `sake_dxgi::d3d11::shader::Shader`, },
-  7 { 1 list `sake_dxgi::d3d11::shader::Place`, },
+  7 { 1 list `sake_d3d11_core::vertices::Place`, },
 >;
 `sake_dxgi::d3d11::bind::Pipeline` = {
   1 list { 1 `sake_dxgi::d3d11::bind::Slot`, 2 u32, },
@@ -3300,22 +3316,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4? i32,
   5? u32,
-};
-`sake_dxgi::d3d11::query::Progress` = <
-  1 {},
-  2 { 1 u64, },
->;
-`sake_dxgi::d3d11::query::Query` = {
-  1 u32,
-  2 u32,
-  3 `sake_dxgi::d3d11::query::Progress`,
-};
-`sake_dxgi::d3d11::shader::Place` = {
-  1 usize,
-  2 u32,
-  3 u32,
-  4 u32,
-  5 u32,
 };
 `sake_dxgi::d3d11::shader::Shader` = {
   1 `sake_d3d11_core::dxbc::Stage`,
@@ -4994,17 +4994,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 u32, 3 list { 1 u32, 2 u32, }, },
   2 { 1 `sake_msacm32::own::run::Job`, },
 >;
-`sake_msacm32::adpcm::Care` = <
-  1 {},
-  2 {},
->;
-`sake_msacm32::adpcm::Strides` = {
-  1 u8,
-  2 u8,
-};
 `sake_msacm32::format::Adpcm` = {
   1 `sake_msacm32::format::Codec`,
-  2 `sake_msacm32::pcm::Channels`,
+  2 `sake_msacm32_core::pcm::Channels`,
   3 nonzero u32,
   4 u16,
   5 u16,
@@ -5015,9 +5007,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
 >;
 `sake_msacm32::format::Conversion` = <
-  1 { 1 `sake_msacm32::pcm::Pcm`, 2 `sake_msacm32::pcm::Pcm`, },
-  2 { 1 `sake_msacm32::format::Adpcm`, 2 `sake_msacm32::pcm::Pcm`, },
-  3 { 1 `sake_msacm32::pcm::Pcm`, 2 `sake_msacm32::format::Adpcm`, },
+  1 { 1 `sake_msacm32_core::pcm::Pcm`, 2 `sake_msacm32_core::pcm::Pcm`, },
+  2 { 1 `sake_msacm32::format::Adpcm`, 2 `sake_msacm32_core::pcm::Pcm`, },
+  3 { 1 `sake_msacm32_core::pcm::Pcm`, 2 `sake_msacm32::format::Adpcm`, },
 >;
 `sake_msacm32::needs::Text` = <
   1 {},
@@ -5119,19 +5111,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
-`sake_msacm32::pcm::Bits` = <
-  1 {},
-  2 {},
->;
-`sake_msacm32::pcm::Channels` = <
-  1 {},
-  2 {},
->;
-`sake_msacm32::pcm::Pcm` = {
-  1 `sake_msacm32::pcm::Channels`,
-  2 nonzero u32,
-  3 `sake_msacm32::pcm::Bits`,
-};
 `sake_msacm32::stream::Buffers` = {
   1 u32,
   2 u32,
@@ -5151,9 +5130,30 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_msacm32::stream::Stream` = {
   1 u32,
   2 `sake_msacm32::format::Conversion`,
-  3 `sake_msacm32::adpcm::Care`,
-  4 `sake_msacm32::adpcm::Strides`,
+  3 `sake_msacm32_core::adpcm::Care`,
+  4 `sake_msacm32_core::adpcm::Strides`,
   5 list { 1 u32, 2 `sake_msacm32::stream::Buffers`, },
+};
+`sake_msacm32_core::adpcm::Care` = <
+  1 {},
+  2 {},
+>;
+`sake_msacm32_core::adpcm::Strides` = {
+  1 u8,
+  2 u8,
+};
+`sake_msacm32_core::pcm::Bits` = <
+  1 {},
+  2 {},
+>;
+`sake_msacm32_core::pcm::Channels` = <
+  1 {},
+  2 {},
+>;
+`sake_msacm32_core::pcm::Pcm` = {
+  1 `sake_msacm32_core::pcm::Channels`,
+  2 nonzero u32,
+  3 `sake_msacm32_core::pcm::Bits`,
 };
 `sake_oleaut32::Oleaut32` = {
   1 `sake::win::ole32::com::Counted<sake_oleaut32::picture::Picture>`,
