@@ -51,7 +51,7 @@ static void done(const char *name, DWORD result) {
     put("\r\n");
 }
 
-static void pump(void) {
+static inline void pump(void) {
     MSG msg;
     int i;
     /* 取り出す間に最後のエラーが変わるかは問わない。 */

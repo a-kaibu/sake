@@ -32,9 +32,15 @@ static LRESULT __stdcall heard(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
     return quiet ? DefWindowProcA(hwnd, msg, wparam, lparam) : proc(hwnd, msg, wparam, lparam);
 }
 
+/* 溜まったメッセージを、何も書かずに処理する。 */
 static void drain(void) {
+    MSG msg;
+    int i;
     quiet = 1;
-    pump();
+    SetLastError(0);
+    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
+        DispatchMessageA(&msg);
+    }
     quiet = 0;
 }
 
