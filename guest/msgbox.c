@@ -1,0 +1,188 @@
+/*
+ * MessageBoxA の縦断シナリオ。SkiFree はコースを滑り終えると成績を MessageBoxA (OK だけ) で出す。
+ *
+ * タイマーの手続きから、開いた箱 (クラス #32770) の様子を書いて閉じる。
+ *
+ * - box: 画面の大きさから引いた左上 (画面の中央との差の 2 倍)、外の大きさ、クライアントの大きさと左上のずれ、様式、拡張の様式、
+ *   DM_GETDEFID、前面か。
+ * - kid: 子の並びの順の、クラス、番号、様式、拡張の様式、クライアントの座標の矩形、文字、WM_GETFONT のフォント。
+ * - pixel: 箱の DC の画素 (クライアントの座標)。
+ */
+#include "out.h"
+#include "input.h"
+
+typedef struct {
+    LONG height;
+    LONG width;
+    LONG escapement;
+    LONG orientation;
+    LONG weight;
+    unsigned char italic;
+    unsigned char underline;
+    unsigned char strike;
+    unsigned char charset;
+    unsigned char out_precision;
+    unsigned char clip_precision;
+    unsigned char quality;
+    unsigned char pitch;
+    char face[32];
+} LOGFONTA;
+
+IMPORT int WINAPI MessageBoxA(HWND owner, LPCSTR text, LPCSTR caption, UINT type);
+IMPORT UINT WINAPI SetTimer(HWND hwnd, UINT id, UINT milliseconds, void(WINAPI *proc)(HWND, UINT, UINT, DWORD));
+IMPORT BOOL WINAPI KillTimer(HWND hwnd, UINT id);
+IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
+IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
+IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT cmd);
+IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int max);
+IMPORT int WINAPI GetWindowTextA(HWND hwnd, char *text, int max);
+IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
+IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT int WINAPI GetSystemMetrics(int index);
+IMPORT int WINAPI GetObjectA(HANDLE object, int size, void *out);
+IMPORT HANDLE WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, HANDLE dc);
+IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
+IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+
+#define GW_HWNDNEXT 2
+#define GW_CHILD 5
+#define DM_GETDEFID 0x0400u
+#define WM_GETFONT 0x0031u
+#define WM_COMMAND 0x0111u
+
+static UINT command;
+
+static void number(const char *name, long value) {
+    put(name);
+    put_hex((DWORD)value);
+}
+
+static void describe(HWND box) {
+    RECT window, client, rect;
+    POINT origin = {0, 0};
+    HWND kid;
+    GetWindowRect(box, &window);
+    GetClientRect(box, &client);
+    ClientToScreen(box, &origin);
+    number("box off=", window.left * 2 + (window.right - window.left) - GetSystemMetrics(0));
+    number(",", window.top * 2 + (window.bottom - window.top) - GetSystemMetrics(1));
+    number(" size=", window.right - window.left);
+    number(",", window.bottom - window.top);
+    number(" client=", client.right);
+    number(",", client.bottom);
+    number(" at=", origin.x - window.left);
+    number(",", origin.y - window.top);
+    number(" style=", GetWindowLongA(box, -16));
+    number(" ex=", GetWindowLongA(box, -20));
+    number(" def=", SendMessageA(box, DM_GETDEFID, 0, 0));
+    put("\r\n");
+    for (kid = GetWindow(box, GW_CHILD); kid != NULL; kid = GetWindow(kid, GW_HWNDNEXT)) {
+        char name[64], text[512];
+        LOGFONTA font;
+        HANDLE handle;
+        POINT corner = {0, 0};
+        int i;
+        GetClassNameA(kid, name, sizeof name);
+        text[GetWindowTextA(kid, text, sizeof text)] = 0;
+        for (i = 0; text[i] != 0; i++) {
+            if (text[i] == '\r' || text[i] == '\n') {
+                text[i] = '|';
+            }
+        }
+        GetWindowRect(kid, &rect);
+        ClientToScreen(box, &corner);
+        put("kid ");
+        put(name);
+        number(" id=", GetWindowLongA(kid, -12));
+        number(" style=", GetWindowLongA(kid, -16));
+        number(" ex=", GetWindowLongA(kid, -20));
+        number(" at=", rect.left - corner.x);
+        number(",", rect.top - corner.y);
+        number(" size=", rect.right - rect.left);
+        number(",", rect.bottom - rect.top);
+        put(" text=[");
+        put(text);
+        put("]");
+        handle = (HANDLE)SendMessageA(kid, WM_GETFONT, 0, 0);
+        if (handle != NULL && GetObjectA(handle, sizeof font, &font) != 0) {
+            number(" font=", font.height);
+            number(",", font.weight);
+            number(",", font.charset);
+            number(",", font.quality);
+            put(",");
+            put(font.face);
+        }
+        put("\r\n");
+    }
+    {
+        HANDLE dc = GetDC(box);
+        int x[] = {1, 1, 1, client.right - 2, client.right / 2};
+        int y[] = {1, client.bottom - 1, client.bottom - 45, 1, client.bottom - 42};
+        int i;
+        put("pixel");
+        for (i = 0; i < 5; i++) {
+            number(" ", (long)GetPixel(dc, x[i], y[i]));
+        }
+        put("\r\n");
+        ReleaseDC(box, dc);
+    }
+}
+
+static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
+    HWND box = GetActiveWindow();
+    char name[64];
+    (void)msg;
+    (void)time;
+    if (box == NULL) {
+        return;
+    }
+    GetClassNameA(box, name, sizeof name);
+    if (name[0] != '#') {
+        return;
+    }
+    KillTimer(hwnd, id);
+    UpdateWindow(box);
+    describe(box);
+    PostMessageA(box, WM_COMMAND, command, 0);
+}
+
+static void show(const char *name, HWND owner, LPCSTR text, LPCSTR caption, UINT type, UINT answer) {
+    int got;
+    put(name);
+    put(":\r\n");
+    command = answer;
+    SetTimer(NULL, 0, 500, tick);
+    SetLastError(1234);
+    got = MessageBoxA(owner, text, caption, type);
+    number("got=", got);
+    number(" error=", (long)GetLastError());
+    put("\r\n");
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("msgbox: start\r\n");
+    number("screen=", GetSystemMetrics(0));
+    number(",", GetSystemMetrics(1));
+    put("\r\n");
+    show("short", NULL, "a", "T", 0, 1);
+    show("skifree", NULL, "        5 <-- that's you!\n      -52", "High Scores", 0, 1);
+    show("empty", NULL, "", "", 0, 1);
+    show("null_caption", NULL, "text", NULL, 0, 1);
+    show("lines", NULL, "one\ntwo\nthree\nfour", "Lines", 0, 1);
+    show("long", NULL,
+         "The quick brown fox jumps over the lazy dog and keeps running until the line is far too long for one box, "
+         "so it wraps to another line and then perhaps to one more after that.",
+         "Long", 0, 1);
+    show("word", NULL, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz", "Word", 0, 1);
+    show("caption", NULL, "a", "A much longer caption than the text in the box has, far longer indeed", 0, 1);
+    show("tab", NULL, "a\tb\nabc\td", "Tab", 0, 1);
+    show("okcancel", NULL, "Choose", "Two", 1, 2);
+    show("yesno", NULL, "Choose", "Two", 4, 7);
+    show("yesnocancel", NULL, "Choose", "Three", 3, 6);
+    put("msgbox: exit\r\n");
+    ExitProcess(42);
+}

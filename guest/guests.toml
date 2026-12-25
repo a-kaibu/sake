@@ -2730,6 +2730,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "msgbox"
+about = "MessageBoxA の寸法と子と戻り値のゲスト (`guest/msgbox.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profwrite"
 about = "初期化ファイルへ書くゲスト (`guest/profwrite.c`)。"
 golden = true
