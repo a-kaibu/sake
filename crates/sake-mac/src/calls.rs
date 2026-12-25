@@ -5,7 +5,7 @@ use sake_core::host::{Console, Stream};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Replace, Shown, Status, Whence};
+use sake_files::{Access, Create, Failure, Files, LastLink, Open, Path, Refusal, Kind, Replace, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
 use sake_x64::{Cpu, Reg};
@@ -85,6 +85,7 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,
         Refusal::NotEmpty => 66,
+        Refusal::NotSupported => 45,
         Refusal::Overflow => 84,
     }
 }
@@ -331,6 +332,7 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
             199 => self.seek(int(a), b.cast_signed(), int(c)),
             200 => self.named(a, |files, path| files.resize(path, b.cast_signed())),
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
+            344 => self.entries(int(a), b, c, d),
             _ => Err(Stop::End(End::Unsupported(Unsupported::Call(number.saturating_add(BSD))))),
         }
     }
@@ -366,6 +368,36 @@ impl<R: Region, S: Store, H: Console> Service<'_, R, S, H> {
         let (first, second) = (self.text(first)?, self.text(second)?);
         act(self.files, &first, &second)?;
         Ok(DONE)
+    }
+
+    /// getdirentries64(2): 名前を struct dirent の並びにして `at` へ、読み始めた位置を `position` へ書く。
+    #[flux_rs::spec(fn(&mut Self, i32, u64, u64, u64) -> Result<(u64, u64), Stop>)]
+    fn entries(&mut self, fd: i32, at: u64, size: u64, position: u64) -> Answer {
+        let room = usize::try_from(size).map_err(|_| Stop::Unmeasured(Case::Address))?;
+        let listed = self.files.read_directory(fd, room)?;
+        let mut data = Vec::new();
+        for entry in &listed.entries {
+            let kind: u8 = match entry.kind {
+                Kind::Directory => 4,
+                Kind::File => 8,
+                Kind::Link => 10,
+            };
+            let start = data.len();
+            data.extend_from_slice(&entry.number.to_le_bytes());
+            // (d_seekoff は APFS では 0)
+            data.extend_from_slice(&[0; 8]);
+            data.extend_from_slice(&u16::try_from(entry.length).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
+            data.extend_from_slice(&u16::try_from(entry.name.len()).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
+            data.push(kind);
+            data.extend_from_slice(&entry.name);
+            data.resize(start.saturating_add(entry.length), 0);
+        }
+        let answer = self.give(at, &data)?;
+        self.give(position, &listed.position.to_le_bytes())?;
+        if let Some(end) = listed.end {
+            self.give(at.wrapping_add(size).wrapping_sub(4), &u32::from(end).to_le_bytes())?;
+        }
+        Ok(answer)
     }
 
     /// `data` をゲストの `at` へ書き、長さを答える。

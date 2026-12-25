@@ -19,17 +19,25 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Batch};
 use sake_gdi32::text::letter::{Depth, Row};
 use crate::Gdiplus;
+use crate::brush::Brush;
 use crate::graphics::Graphics;
 use crate::image::convert::premultiplied;
 use crate::image::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use crate::image::turn::{pixel, set_pixel};
-use crate::paint::canvas_of;
+use crate::objects::Point;
+use crate::paint::area::ROUGH;
+use crate::paint::stroke::stroke;
+use crate::paint::{Canvas, Clip, canvas_of, cover_with};
+use crate::pen::{PIXEL, Pen};
 use crate::paint::mix::{Mixer, low_word, recast};
 use crate::status::Status;
+use sake_vector::real::Real;
 
 include!(concat!(env!("OUT_DIR"), "/shading_table.rs"));
 
+/// 線の縁を滑らかにする番号 (SmoothingModeAntiAlias8x4)。
+const SMOOTH: u32 = 4;
 /// 三色の濃さの最大。
 const FULL: u8 = 6;
 /// 三色の濃さと筆の不透明度の積の最大。
@@ -38,12 +46,32 @@ const WHOLE: i32 = 1530;
 /// 描く文字。
 #[derive(Debug)]
 pub(crate) struct Print {
-    /// 画素の濃さ。
-    pub(crate) rows: Vec<Row>,
+    /// 描く形。
+    pub(crate) figure: Figure,
     /// 筆の色 (ARGB)。
     pub(crate) color: u32,
     /// 描く画素の [列, 行] の範囲。
-    pub(crate) clip: [Option<(i64, i64)>; 2],
+    pub(crate) clip: Clip,
+}
+
+/// 文字の形と、その下線と打ち消し線。
+#[derive(Debug)]
+pub(crate) struct Figure {
+    /// 文字の画素の濃さ。
+    pub(crate) rows: Vec<Row>,
+    /// 文字の後に引く線。
+    pub(crate) rules: Vec<Rule>,
+    /// 線の縁を滑らかにするか。
+    pub(crate) smooth: bool,
+}
+
+/// 下線か打ち消し線。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Rule {
+    /// 両端 (画素)。
+    pub(crate) ends: [Point; 2],
+    /// 太さ (画素)。
+    pub(crate) width: Real,
 }
 
 /// 筆の色と、コントラストで決まる表。
@@ -67,7 +95,7 @@ struct Pigment {
 /// - 後: 三つの範囲の重なり。無ければ空 @kani(gdiplus_printed_spans)
 ///
 /// 篩型で絞らない: 位置はどの値でも (溢れは止める)
-fn within(from: i64, count: u64, clip: Option<(i64, i64)>, limit: u32) -> Range<u32> {
+pub(super) fn within(from: i64, count: u64, clip: Option<(i64, i64)>, limit: u32) -> Range<u32> {
     let (first, last) = clip.unwrap_or((0, i64::MAX));
     let start = from.max(first).max(0);
     let end = from.saturating_add_unsigned(count).min(last).min(i64::from(limit));
@@ -185,7 +213,7 @@ impl Print {
     #[flux_rs::spec(fn(&Self, &mut Batch, &Plane, &Pigment, &mut Mixer) -> Result<(), MemFault>)]
     fn run(&self, memory: &mut Batch<'_, '_>, plane: &Plane, pigment: &Pigment, mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
         let [columns, lines] = self.clip;
-        for row in &self.rows {
+        for row in &self.figure.rows {
             let touched = within(row.left, len64(row.depths.len()), columns, plane.width);
             let Some(y) = within(row.row, 1, lines, plane.height).next() else { continue };
             let skipped = i64::from(touched.start).saturating_sub(row.left);
@@ -214,7 +242,7 @@ impl Print {
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Graphics, &Print) -> Result<Reply, End>)]
 pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: Graphics, letters: &Print) -> Result<Reply, End> {
     let canvas = match canvas_of(ctx, api, held)? {
-        Ok(canvas) => canvas,
+        Ok(canvas) => Canvas { clip: letters.clip, ..canvas },
         Err(status) => return Ok(status.reply()),
     };
     let (plane, palette) = match sheet::open_sheet(ctx, api, canvas.image)? {
@@ -227,5 +255,18 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: Gra
     let Some(pigment) = Pigment::of(letters.color, held.contrast) else { return Ok(Status::InvalidParameter.reply()) };
     let mut mixer = Mixer::new(plane.format, matches!(held.quality, 2 | 3), &palette);
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| letters.run(memory, &plane, &pigment, &mut mixer))?;
-    Ok(ctx.or_raise(painted).err().unwrap_or(Status::Ok.reply()))
+    if let Err(raised) = ctx.or_raise(painted) {
+        return Ok(raised);
+    }
+    let smoothing = if letters.figure.smooth { SMOOTH } else { ROUGH };
+    for rule in &letters.figure.rules {
+        let Some(pen) = Pen::of(letters.color, rule.width, PIXEL) else { return Ok(Status::InvalidParameter.reply()) };
+        let reach = stroke(rule.ends, &pen, (Real::ONE, smoothing), canvas.size);
+        match cover_with(ctx, api, &canvas, &Brush::Solid { color: letters.color }, reach)? {
+            Ok(Status::Ok) => {}
+            Ok(status) => return Ok(status.reply()),
+            Err(raised) => return Ok(raised),
+        }
+    }
+    Ok(Status::Ok.reply())
 }

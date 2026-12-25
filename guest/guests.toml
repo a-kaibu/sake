@@ -511,6 +511,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipdeco"
+about = "GdipDrawString の下線と打ち消し線の画素を、書体・大きさ・滑らかさ・そろえ方・空白・切り取りの組で測るゲスト (`guest/gdipdeco.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdipstr"
 about = "GdipDrawString の描く画素を、文字の滑らかさ・大きさ・書体・位置・単位の組で測るゲスト (`guest/gdipstr.c`)。"
 golden = true
@@ -3878,6 +3885,12 @@ about = "合図してから待つ関数 (SignalObjectAndWait) の、合図する
 golden = true
 
 [[guest]]
+name = "timerapc"
+safeseh = false
+about = "待機可能タイマの完了の手続き (SetWaitableTimer・SetWaitableTimerEx) の呼ばれる時・順・引数と、SetWaitableTimerEx の理由の形ごとの答えを確かめるゲスト (`guest/timerapc.c`)。"
+golden = true
+
+[[guest]]
 name = "apcwait"
 about = "スレッドに積んだ手続き (QueueUserAPC) を、警告可能な待ち (SleepEx・WaitForSingleObjectEx・WaitForMultipleObjectsEx・GetQueuedCompletionStatusEx) が呼ぶ順と答えを確かめるゲスト (`guest/apcwait.c`)。"
 golden = true
@@ -5627,6 +5640,11 @@ about = "Direct3D 11 の旗の付いた写し (CopySubresourceRegion1・UpdateSu
 golden = true
 
 [[guest]]
+name = "d3d11rects"
+about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11use"
 about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -5674,6 +5692,21 @@ golden = true
 [[guest]]
 name = "cpukey"
 about = "レジストリの一つ目の CPU の説明を、CPUID の答えと比べるゲスト (`guest/cpukey.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "closedel"
+about = "閉じると消えるファイル (FILE_FLAG_DELETE_ON_CLOSE) の共有の決まりと、他のハンドルが残る間の名前のゲスト (`guest/closedel.c`)。"
+golden = true
+
+[[guest]]
+name = "closeexit"
+about = "閉じると消えるファイルを閉じずに終わるプロセスのゲスト (`guest/closeexit.c`)。"
+golden = true
+
+[[guest]]
+name = "filerights"
+about = "CreateFile の求める権利と共有の条件のゲスト (`guest/filerights.c`)。"
 golden = true
 
 [[guest]]
@@ -6400,6 +6433,16 @@ safeseh = false
 [[guest]]
 name = "d2ddevice"
 about = "Direct2D の装置の作り方、照会、参照の数、テクスチャのメモリの上限のゲスト (`guest/d2ddevice.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dcontext"
+about = "Direct2D の描く先の無い文脈の作り方、照会、参照の数、初めの状態、混ぜ方と長さの単位、描いたときの答えのゲスト (`guest/d2dcontext.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dunset"
+about = "Direct2D の描く先の無い文脈で描く、写す、合わせた描画先を作る答えと、ウィンドウの描画先を ID2D1DeviceContext で見た答えのゲスト (`guest/d2dunset.c`)。"
 golden = true
 
 [[guest]]
@@ -7465,6 +7508,12 @@ machine = "x64"
 [[guest]]
 name = "x64proc"
 about = "x64 から DLL を読み込み、関数を名前で引く縦断シナリオのゲスト (`guest/x64proc.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64text"
+about = "x64 から文字列・地域・コンソール・環境の W 関数を呼ぶ縦断シナリオのゲスト (`guest/x64text.c`)。"
 golden = true
 machine = "x64"
 

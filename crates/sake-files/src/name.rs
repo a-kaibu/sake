@@ -11,14 +11,42 @@ pub enum Names {
     FoldCase,
 }
 
-/// 比べるための形にした名前の一区切り。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Name(Box<[u8]>);
+/// 名前の一区切り。比べるのは比べるための形だけで、書かれた綴りは別に覚える。
+#[derive(Clone, Debug)]
+pub(crate) struct Name {
+    key: Box<[u8]>,
+    spelled: Box<[u8]>,
+}
 
 impl Name {
     /// 比べるための形のバイト列。
     pub(crate) const fn bytes(&self) -> &[u8] {
-        &self.0
+        &self.key
+    }
+
+    /// 書かれた綴り。
+    pub(crate) const fn spelled(&self) -> &[u8] {
+        &self.spelled
+    }
+}
+
+impl PartialEq for Name {
+    fn eq(&self, other: &Name) -> bool {
+        self.key == other.key
+    }
+}
+
+impl Eq for Name {}
+
+impl PartialOrd for Name {
+    fn partial_cmp(&self, other: &Name) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Name {
+    fn cmp(&self, other: &Name) -> std::cmp::Ordering {
+        self.key.cmp(&other.key)
     }
 }
 
@@ -60,7 +88,7 @@ fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
         Names::FoldCase if bytes.is_ascii() => bytes.to_ascii_lowercase().into(),
         Names::FoldCase => return Err(Failure::Unmeasured(Case::NameBytes)),
     };
-    Ok(Part::Named(Name(name)))
+    Ok(Part::Named(Name { key: name, spelled: bytes.into() }))
 }
 
 /// 名前の全体の長さを確かめる。

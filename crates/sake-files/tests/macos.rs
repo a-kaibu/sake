@@ -1,6 +1,6 @@
 //! 本物の macOS 26 が 14,509 件の操作の列に出した答えと比べる。
 //!
-//! tests/macos の五つのファイルは komodaru/kikizake の mac/cases と mac/golden から、`case 名前` と `操作 = 答え` の行に
+//! tests/macos のファイルは komodaru/kikizake の mac/cases と mac/golden から、`case 名前` と `操作 = 答え` の行に
 //! まとめたもの。どの列も、権限 0700 の空のディレクトリから、記述子 0・1・2 だけが開いた普通の利用者として始まる。
 //! 答えは、成功ならその値、失敗なら `errno` とその番号。
 
@@ -20,6 +20,11 @@ mod macos {
         include_str!("macos/rights.txt"),
         include_str!("macos/programs.txt"),
     ];
+
+    /// 列挙の列のうち、ASCII でない名前に当たるものの数。
+    const NAMES_UNMEASURED: usize = 44;
+    /// ディレクトリの列挙の列。
+    const LISTS: &str = include_str!("macos/lists.txt");
 
     /// 本物の利用者。試験のディレクトリのグループには入っていない。
     const USER: Identity = Identity { user: 501, group: 20 };
@@ -59,6 +64,7 @@ mod macos {
             Refusal::TooManyLinks => 62,
             Refusal::TooLong => 63,
             Refusal::NotEmpty => 66,
+            Refusal::NotSupported => 45,
             Refusal::Overflow => 84,
         }
     }
@@ -148,6 +154,31 @@ mod macos {
         format!("0 mode 0{:o} links {} size {}", kind | u32::from(stat.mode), stat.links, stat.size)
     }
 
+    /// getdirentries64 の答え。d_seekoff は APFS では 0。番号が名前の指すものの番号かも示す。
+    fn list<S: Store>(files: &mut Files<S>, fd: i32, size: usize) -> Answer<String> {
+        let listed = files.read_directory(fd, size)?;
+        let bytes: usize = listed.entries.iter().map(|entry| entry.length).sum();
+        let mut shown = format!("{bytes} at {}", listed.position);
+        for entry in listed.entries {
+            let kind = match entry.kind {
+                Kind::Directory => 4,
+                Kind::File => 8,
+                Kind::Link => 10,
+            };
+            let name = String::from_utf8(entry.name.into()).unwrap();
+            let same = match files.stat(Path { from: From::Open(fd), name: name.as_bytes() }, false) {
+                Ok(stat) if stat.number == entry.number => "same",
+                Ok(_) => "other",
+                Err(_) => "gone",
+            };
+            write!(shown, " [{} 0 {kind} {name} {same}]", entry.length).unwrap();
+        }
+        if let Some(end) = listed.end {
+            write!(shown, " flags {}", u8::from(end)).unwrap();
+        }
+        Ok(shown)
+    }
+
     fn done(answer: Answer<()>) -> Answer<String> {
         answer.map(|()| "0".to_owned())
     }
@@ -197,6 +228,7 @@ mod macos {
                 Shown::Pipe { waiting, .. } => format!("0 mode 010660 links 0 size {waiting}"),
                 Shown::Outside(number) => format!("outside {number}"),
             }),
+            ["list", fd, size] => list(files, small(fd), small(size)),
             _ => panic!("知らない操作 {words:?}"),
         }
     }
@@ -204,19 +236,37 @@ mod macos {
     /// 全ての列の全ての操作に macOS と同じに答え、どの操作の後でも内部の表が合っている。
     #[test]
     fn every_case_answers_as_macos_did() {
-        let mut cases = 0;
+        assert_eq!(compare(&SUITES), (14_509, 0, Vec::new()));
+    }
+
+    /// ディレクトリの列挙の順・位置・終わりは macOS と同じ。ASCII でない名前の列は、比べ方を確かめていないので、そこで止める。
+    #[test]
+    fn every_listing_is_as_on_macos() {
+        assert_eq!(compare(&[LISTS]), (247, NAMES_UNMEASURED, Vec::new()));
+    }
+
+    /// 列の数と、macOS と違う答え。
+    fn compare(suites: &[&str]) -> (usize, usize, Vec<String>) {
+        let (mut cases, mut stopped) = (0_usize, 0_usize);
         let mut wrong = Vec::new();
-        for suite in SUITES {
-            let (mut files, mut case) = (system(room()), "");
+        for suite in suites {
+            let (mut files, mut case, mut ended) = (system(room()), "", false);
             for line in suite.lines() {
                 if let Some(name) = line.strip_prefix("case ") {
-                    (files, case) = (system(room()), name);
-                    cases += 1;
+                    (files, case, ended) = (system(room()), name, false);
+                    cases = cases.checked_add(1).unwrap();
+                    continue;
+                }
+                if ended {
                     continue;
                 }
                 let (operation, expected) = line.split_once(" = ").unwrap();
                 let words: Vec<&str> = operation.split_ascii_whitespace().collect();
                 let answer = match call(&mut files, &words) {
+                    Err(Failure::Unmeasured(sake_files::Case::NameBytes)) => {
+                        (ended, stopped) = (true, stopped.saturating_add(1));
+                        continue;
+                    }
                     Ok(answer) => answer,
                     Err(Failure::Refused(refusal)) => format!("errno {}", errno(refusal)),
                     // (知らない fcntl の命令は、置き場所が ENOTTY で断る。番号は OS の層が持つ)
@@ -231,8 +281,8 @@ mod macos {
                 }
             }
         }
-        assert_eq!(cases, 14_509);
-        assert!(wrong.is_empty(), "{} 件: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
+        wrong.truncate(20);
+        (cases, stopped, wrong)
     }
 
     #[test]
