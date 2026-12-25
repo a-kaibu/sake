@@ -24,7 +24,7 @@ use super::movie::{Movie, Step};
 use super::needs::{self, Service};
 use super::Winmm;
 use super::api::{RETRIES, write_word};
-use super::mcicode::Code;
+use sake_winmm_core::code::Code;
 use super::{mci, mcicommand, mciwave};
 
 const API: &str = "mciSendCommandA";
