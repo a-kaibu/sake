@@ -24,7 +24,7 @@ make [empty] a=0x000000a1 error=0x000000a1 w=0x000000a1 error=0x000000a1 plain=0
 make [null] a=0x000000a1 error=0x000000a1 w=0x000000a1 error=0x000000a1 plain=0x000000a1 error=0x000000a1
 length=0x000000c8 a=0x00000000 error=0x00000000 made=1 above=1
 length=0x000000f7 a=0x00000000 error=0x00000000 made=1 above=1
-length=0x000000f8 a=0x000000ce error=0x000000ce made=0 above=1
+length=0x000000f8 a=0x000000ce error=0x000000ce made=0 above=0
 length=0x000000ff a=0x000000ce error=0x000000ce made=0 above=0
 length=0x00000103 a=0x000000ce error=0x000000ce made=0 above=0
 there sf\relative:d sf\rooted\x:d

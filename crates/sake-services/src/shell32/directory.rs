@@ -67,6 +67,11 @@ const fn settled(error: WinError) -> bool {
     matches!(error, WinError::SUCCESS | WinError::ALREADY_EXISTS)
 }
 
+/// 全体を作った答え `error` の後に、上から順に作るか。長すぎる道筋は何も作らない (guest/shmkdir.golden の length)。
+const fn walks(error: WinError) -> bool {
+    !settled(error) && !matches!(error, WinError::FILENAME_EXCED_RANGE)
+}
+
 /// 道筋を途中ごと作り、Windows のエラー番号を返して最後のエラーにも書く。
 ///
 /// # 契約
@@ -95,7 +100,7 @@ fn create(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, owner: Hwnd, path: 
         needs::check_security(ctx, api, security.get())?;
         // まず全体を作り、作れなければ上から順に作る。
         let mut error = needs::create_directory(ctx, api, &name)?;
-        if !settled(error) {
+        if walks(error) {
             for step in mkdir::steps(&name) {
                 error = needs::create_directory(ctx, api, step)?;
                 if !settled(error) {
