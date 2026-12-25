@@ -74,7 +74,7 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (Index,)) -> Result<Re
 
 /// # 契約
 /// - 拒む: NULL 以外の GDI のオブジェクトでない値、画面とウィンドウの DC なら `End`
-/// - 後: CreateDCA の表示の装置の DC (消した後も) 3、ペン 1 (選んだまま消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests createdc::the_default_host_matches_windows)
+/// - 後: CreateDCA の表示の装置の DC (消した後も) 3、ペン 1 (消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests createdc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -91,6 +91,8 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (Hgdi,)) -> Result<Rep
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     match kind {
+        // 消えたペンは、ハンドルの表の同じ場所を次のオブジェクトが使うまで種類が残る (guest/stock.golden の type.deleted)。
+        None if ctx.dll().gone(object) == Some(Family::Other) => Ok(Reply::Return(OBJ_PEN)),
         None => Err(unsupported(API, Gdi32Case::NotGdiObjectNotNull)),
         Some(None) => Err(unsupported(API, Gdi32Case::ScreenAndWindowDc)),
         Some(Some(kind)) => Ok(Reply::Return(kind)),
@@ -196,8 +198,8 @@ impl Form {
 /// 消したオブジェクトの GetObject (guest/gdigone.golden)。
 ///
 /// # 契約
-/// - 拒む: DeleteDC していない消した DC か、出力先が NULL のペンか、出力先が NULL で大きさが 0 でなければ `End`
-/// - 後: 何も書かず、ビットマップとパレットは最後のエラーを変えずに 0、ペンは最後のエラーを変えずに 0、ブラシは ERROR_INVALID_PARAMETER で 0。出力先が NULL で大きさ 0 なら種類の大きさ (ビットマップ 24、ブラシ 12、パレット 2)。領域と DC はどちらも ERROR_INVALID_HANDLE で 0。GDI のオブジェクトでない値は最後のエラーを変えずに 0 @test(sake::guests gdigone::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows)
+/// - 拒む: DeleteDC していない消した DC か、出力先が NULL で大きさが 0 でなければ `End`
+/// - 後: 何も書かず、ビットマップとパレットは最後のエラーを変えずに 0、ブラシとペンは ERROR_INVALID_PARAMETER で 0。出力先が NULL で大きさ 0 なら種類の大きさ (ビットマップ 24、ブラシ 12、ペン 16、パレット 2。ExtCreatePen のペンは ERROR_INVALID_PARAMETER で 0)。領域と DC はどちらも ERROR_INVALID_HANDLE で 0。GDI のオブジェクトでない値は最後のエラーを変えずに 0 @test(sake::guests gdigone::the_default_host_matches_windows) @test(sake::guests objectw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -217,8 +219,8 @@ fn gone_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, 
         Family::Brush => (LOGBRUSH_LEN, Some(WinError::INVALID_PARAMETER)),
         Family::Region => return ctx.fail(WinError::INVALID_HANDLE, 0),
         Family::Dc if ctx.dll().is_dead_dc(object) => return ctx.fail(WinError::INVALID_HANDLE, 0),
-        // 消した後に表から無くなるのは、この種類ではペンだけ (フォントと色空間は消した印で残る)。
         Family::Other => (pen::LOGPEN_LEN, Some(WinError::INVALID_PARAMETER)),
+        Family::ExtPen => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Family::Dc => return Err(unsupported(api, Gdi32Case::NotDcOrGdiObject)),
     };
     match error {

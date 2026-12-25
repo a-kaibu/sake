@@ -16,8 +16,10 @@ pub(super) enum Family {
     Palette,
     /// 領域。
     Region,
-    /// ペン・フォント・色空間。
+    /// ペン・フォント・色空間。消して表から無くなるのは、このうちペンだけ (フォントと色空間は消した印で残る)。
     Other,
+    /// ExtCreatePen で作った、PS_NULL でないペン。
+    ExtPen,
 }
 
 /// 一つの登録ごとに進む番号。種類の番号の 4 倍がこの中に収まる。
@@ -87,6 +89,7 @@ impl Family {
             Family::Palette => 12,
             Family::Region => 16,
             Family::Other => 20,
+            Family::ExtPen => 24,
         }
     }
 
@@ -105,6 +108,7 @@ impl Family {
             12 => Some(Family::Palette),
             16 => Some(Family::Region),
             20 => Some(Family::Other),
+            24 => Some(Family::ExtPen),
             _ => None,
         }
     }
@@ -120,7 +124,8 @@ impl Family {
             Object::Brush(_) => Family::Brush,
             Object::Palette(..) => Family::Palette,
             Object::Region(_) => Family::Region,
-            Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) => Family::Other,
+            Object::Pen(pen) if pen.ext => Family::ExtPen,
+            Object::Pen(_) | Object::Font(..) | Object::ColorSpace(..) => Family::Other,
         }
     }
 }

@@ -241,7 +241,8 @@ fn gdi_handle_families() {
         2 => Family::Brush,
         3 => Family::Palette,
         4 => Family::Region,
-        _ => Family::Other,
+        5 => Family::Other,
+        _ => Family::ExtPen,
     };
     let (left, right) = (any(), any());
     let (first, second): (u16, u16) = (kani::any(), kani::any());
