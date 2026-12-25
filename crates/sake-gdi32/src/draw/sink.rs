@@ -16,7 +16,7 @@ use sake::win::ctx::Ctx;
 use crate::api::dc_ref_of;
 use crate::dcattr::undrawable;
 use crate::mapping::{Shift, bits};
-use crate::placement::Start;
+use sake_gdi32_core::placement::Start;
 use crate::{DcState, Gdi, Hgdi};
 use sake::win::state;
 
@@ -110,7 +110,7 @@ impl Sink {
     ///
     /// # 契約
     /// - 拒む: [`Sink::plane`] の拒むもの
-    /// - 後: ArcTo の後なら弧の終わりの点 ([`Placement::start`](crate::placement::Placement::start))、他は論理の点の画素の点 @test(sake::guests gdipath::the_default_host_matches_windows)
+    /// - 後: ArcTo の後なら弧の終わりの点 ([`Placement::start`](sake_gdi32_core::placement::Placement::start))、他は論理の点の画素の点 @test(sake::guests gdipath::the_default_host_matches_windows)
     pub(super) fn position(&self, api: &'static str) -> Result<Spot, End> {
         Ok(match self.dc().place.start() {
             Start::Device(at) => at,
