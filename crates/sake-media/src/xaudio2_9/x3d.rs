@@ -5,7 +5,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use crate::x3daudio1_7::X3daudio;
-use crate::x3daudio1_7::build::Build;
+use sake_media_core::x3daudio::build::Build;
 use crate::x3daudio1_7::calculate;
 
 /// 実装している xaudio2_9 の X3DAudio の関数。

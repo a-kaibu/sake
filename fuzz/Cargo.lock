@@ -499,6 +499,7 @@ name = "sake-ddraw-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-raster",
  "sake-save",
 ]
@@ -631,7 +632,9 @@ name = "sake-gdi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-num",
  "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -698,6 +701,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-shader",
  "stacker",
@@ -763,8 +767,18 @@ dependencies = [
  "sake-cpu",
  "sake-float",
  "sake-gdi32",
+ "sake-media-core",
  "sake-save",
  "sake-xaudio2-core",
+]
+
+[[package]]
+name = "sake-media-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-cpu",
+ "sake-float",
 ]
 
 [[package]]
@@ -777,6 +791,7 @@ dependencies = [
  "sake-guestmem",
  "sake-isa",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-x64",
 ]
@@ -787,6 +802,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -958,6 +974,7 @@ dependencies = [
  "sake",
  "sake-net-core",
  "sake-num",
+ "sake-ole32-core",
  "sake-save",
  "sake-shell32-core",
  "sake-user32",
@@ -971,6 +988,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-mem",
+ "sake-ordered",
  "sake-save",
 ]
 

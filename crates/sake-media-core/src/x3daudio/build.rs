@@ -11,11 +11,11 @@ use super::layout::QUARTER;
 use super::scene::Vector;
 
 /// 0.5。
-pub(super) const HALF: u32 = 0x3F00_0000;
+pub const HALF: u32 = 0x3F00_0000;
 
 /// DLL の作り。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Build {
+pub enum Build {
     /// x3daudio1_7.dll: 内積と三角関数は x87 の登録の精度のまま続け、書くときに丸める。
     X87,
     /// xaudio2_8.dll・xaudio2_9.dll: 内積は単精度、三角関数は C のランタイムの倍精度。
@@ -24,7 +24,7 @@ pub(crate) enum Build {
 
 /// 円錐の中の向きの位置。
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Opening {
+pub enum Opening {
     /// 内側の角の中。
     Inner,
     /// 外側の角の外。
@@ -39,7 +39,7 @@ pub(super) enum Opening {
 /// - 後: y・x・z の順に足した、演算ごとに丸めた和 @test(sake::guests x3dplace::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-pub(super) fn dot([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Single {
+pub fn dot([ax, ay, az]: Vector, [bx, by, bz]: Vector) -> Single {
     ay * by + ax * bx + az * bz
 }
 
@@ -60,7 +60,7 @@ impl Build {
     /// - 後: 単精度へ丸めた長さ @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    pub(super) fn length(self, v: Vector) -> Single {
+    pub fn length(self, v: Vector) -> Single {
         match self {
             Build::X87 => {
                 let [x, y, z] = v.map(Single::wide);
@@ -79,7 +79,7 @@ impl Build {
     /// - 後: 単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    pub(super) fn share(self, v: Vector, axis: Vector, length: Single) -> Single {
+    pub fn share(self, v: Vector, axis: Vector, length: Single) -> Single {
         match self {
             Build::X87 => (wide_dot(v, axis) / length).single(),
             Build::Sse2 => dot(v, axis) / length,
@@ -93,7 +93,7 @@ impl Build {
     /// - 後: 単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲の外は拒む)
-    pub(super) fn trig(self, angle: Single, function: Function) -> Result<Single, HugeAngle> {
+    pub fn trig(self, angle: Single, function: Function) -> Result<Single, HugeAngle> {
         Ok(match self {
             Build::X87 => angle.wide().trig(function)?.single(),
             Build::Sse2 => angle.double().trig(function)?.single(),
@@ -107,7 +107,7 @@ impl Build {
     /// - 後: 余弦で比べた位置。間では余弦の割合 @test(sake::guests x3dscene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲の外は拒む)
-    pub(super) fn opening(self, (toward, length): (Vector, Single), axis: Vector, (inner, outer): (Single, Single)) -> Result<(Opening, Raised), HugeAngle> {
+    pub fn opening(self, (toward, length): (Vector, Single), axis: Vector, (inner, outer): (Single, Single)) -> Result<(Opening, Raised), HugeAngle> {
         let reached = |order: Option<Ordering>| matches!(order, Some(Ordering::Greater | Ordering::Equal));
         let half = inner.like(HALF);
         let between = |facing: Single, near: Single, far: Single| Opening::Between((facing - near) / (far - near));
@@ -146,7 +146,7 @@ impl Build {
     /// - 後: 単精度へ丸めた傾き @test(sake::guests x3dplace::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 角はどの値でも (範囲の外は拒む)
-    pub(super) fn slope(self, left: Single, right: Single) -> Result<Single, HugeAngle> {
+    pub fn slope(self, left: Single, right: Single) -> Result<Single, HugeAngle> {
         let quarter = left.like(QUARTER);
         match self {
             Build::X87 => {
@@ -157,3 +157,6 @@ impl Build {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

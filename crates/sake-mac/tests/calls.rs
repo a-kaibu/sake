@@ -8,12 +8,13 @@ mod common;
 
 #[cfg(test)]
 mod calls {
-    use std::collections::{BTreeMap, VecDeque};
+    use sake_ordered::BTreeMap;
+    use std::collections::VecDeque;
 
     use proptest::prelude::*;
 
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Resource};
-    use sake_core::host::StorageError;
+    use sake_core::host::{StorageError, WallClock};
     use sake_cpu::Flags;
     use sake_files::Files;
     use sake_files::store::InMemory;
@@ -621,7 +622,6 @@ mod calls {
         assert_eq!(stat[4..8], [0xB0, 0x11, 0, 0]);
         assert_eq!((long(&stat, 96), long(&stat, 104), long(&stat, 112)), (5, 1, 16384));
         assert_eq!(guest.call(139, &[4, 0]), Ok(Err(22)));
-        assert!(guest.call(339, &[1, OUT]).is_err(), "外の口の struct stat は確かめていない");
     }
 
     /// 標準入力は、頼んだ長さまで、届いた順に渡す。終わりなら 0。
@@ -644,12 +644,10 @@ mod calls {
         assert_eq!(guest.call(3, &[1, OUT, 4]), Ok(Err(9)));
     }
 
-    /// kikizake の組 stdin: 分かれて届く標準入力への呼び出しは、macOS と同じ答え。
-    #[test]
-    fn standard_input_is_read_as_on_macos() {
-        let (mut guest, mut compared, mut wrong) = (Guest::new(), 0, Vec::new());
-        guest.input = Parts::new(&[]);
-        for line in include_str!("macos/stdin.txt").lines() {
+    /// 組の行を順に行い、比べた数と、違った行を返す。
+    fn standard_suite(guest: &mut Guest, suite: &'static str) -> (usize, Vec<String>) {
+        let (mut compared, mut wrong) = (0_usize, Vec::new());
+        for line in suite.lines() {
             if let Some(part) = line.strip_prefix("feed ") {
                 guest.input.feed(part.as_bytes());
                 continue;
@@ -659,13 +657,50 @@ mod calls {
             }
             let (operation, expected) = line.split_once(" = ").unwrap();
             let words: Vec<&str> = operation.split_ascii_whitespace().collect();
-            compared += 1;
+            compared = compared.saturating_add(1);
             let answer = guest.standard_line(&words);
             if answer != expected {
                 wrong.push(format!("{operation}: {answer} (macOS は {expected})"));
             }
         }
-        assert_eq!((compared, wrong), (26, Vec::new()));
+        (compared, wrong)
+    }
+
+    /// kikizake の組 stdin: 分かれて届く標準入力への呼び出しは、macOS と同じ答え。
+    #[test]
+    fn standard_input_is_read_as_on_macos() {
+        let mut guest = Guest::new();
+        guest.input = Parts::new(&[]);
+        assert_eq!(standard_suite(&mut guest, include_str!("macos/stdin.txt")), (26, Vec::new()));
+    }
+
+    /// kikizake の組 output: 標準出力と標準エラー出力への呼び出しは、macOS と同じ答え。
+    #[test]
+    fn standard_output_answers_as_on_macos() {
+        assert_eq!(standard_suite(&mut Guest::new(), include_str!("macos/output.txt")), (15, Vec::new()));
+    }
+
+    /// 書く側の時刻は、作った時刻のままの読んだ時刻と、書くたびに進む変えた時刻。
+    #[test]
+    fn standard_output_keeps_the_times_of_its_writes() {
+        const SECOND: u64 = 10_000_000;
+        let mut guest = Guest::new();
+        // (`seconds` 秒に始めるホストに替えて、時刻を聞くか書くかする)
+        let at = |seconds: u64| {
+            let utc = WallClock::EPOCH_1970.saturating_add(seconds.saturating_mul(SECOND));
+            FakeHost::new(Behavior { wall: WallClock { utc, ..Behavior::default().wall }, ..Behavior::default() })
+        };
+        let times = |guest: &mut Guest| {
+            assert_eq!(guest.call(339, &[1, OUT]), Ok(Ok((0, 0))));
+            let stat = guest.get(OUT, 144);
+            [long(&stat, 32), long(&stat, 48), long(&stat, 64)]
+        };
+        guest.host = at(1);
+        assert_eq!(times(&mut guest), [1, 1, 1]);
+        guest.host = at(6);
+        assert_eq!(guest.call(4, &[2, DATA, 1]), Ok(Ok((1, 0))));
+        guest.host = at(9);
+        assert_eq!(times(&mut guest), [1, 6, 6]);
     }
 
     /// 性質の試験で読ませる中身。

@@ -12,9 +12,9 @@ use sake_float::{Raised, Single};
 use sake::win::float::thread;
 
 use super::X3daudio;
-use super::build::{Build, dot};
-use super::layout::EPSILON;
-use super::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
+use sake_media_core::x3daudio::build::{Build, dot};
+use sake_media_core::x3daudio::layout::{EPSILON, low_channel};
+use sake_media_core::x3daudio::scene::{Emitter, Handle, Listener, Settings, Vector, cross, minus};
 use super::work::{Step, Work};
 
 /// X3DAUDIO_CALCULATE_MATRIX: 行列。
@@ -37,19 +37,6 @@ pub(super) const ZERO_CENTER: u32 = 0x1_0000;
 pub(super) const REDIRECT_TO_LFE: u32 = 0x2_0000;
 /// 曲線か円錐を使う答え。
 const CURVED: u32 = MATRIX | LPF_DIRECT | LPF_REVERB | REVERB;
-/// SPEAKER_LOW_FREQUENCY。
-const LOW_FREQUENCY: u32 = 0x8;
-
-/// 配置 `mask` の、低音の話者の欄の番号 (無ければ 0xFFFFFFFF)。
-///
-/// # 契約
-/// - 後: 低音の話者があれば、それより前の (左前・右前・中央の) 話者の数 @kani(x3d_low_channel) @test(sake::guests x3dplace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 配置はどの値でも (ビットを数えるだけ)
-pub(super) const fn low_channel(mask: u32) -> u32 {
-    if mask & LOW_FREQUENCY == 0 { u32::MAX } else { (mask & (LOW_FREQUENCY - 1)).count_ones() }
-}
-
 /// X3DAudioInitialize — ハンドルの 20 バイトを書く。
 ///
 /// # 契約

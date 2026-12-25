@@ -1,7 +1,7 @@
 //! 命令を順に積む。
 
 use crate::numbers::{short, small};
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::lower::code::{Base, Cell, Fetch, Inst, Op, Out, Step, Target};
 use crate::lower::constant::{Eased, ease};

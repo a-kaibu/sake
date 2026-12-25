@@ -307,17 +307,18 @@ mod tests {
                 }
                 prop_assert_eq!(next(), 0);
             }
-            let mut auxiliary = std::collections::BTreeMap::new();
+            let mut auxiliary = sake_ordered::BTreeMap::new();
             loop {
                 let (kind, value) = (next(), next());
                 if kind == 0 { break; }
                 prop_assert!(auxiliary.insert(kind, value).is_none());
             }
-            prop_assert_eq!(text(&stack, auxiliary[&31]), c"/bin/x");
-            prop_assert_eq!(text(&stack, auxiliary[&15]), abi.platform());
-            prop_assert_eq!((auxiliary[&3], auxiliary[&5], auxiliary[&9], auxiliary[&11], auxiliary[&13], auxiliary[&16]), (0x0804_8034, 3, 0x0804_9000, 1, 2, 0x1234));
-            prop_assert_eq!(word(abi, &stack, auxiliary[&25]) & 0xFFFF_FFFF, 0x0707_0707);
-            prop_assert_eq!((auxiliary[&4], auxiliary.get(&51).copied()), if abi == Abi::I386 { (32, None) } else { (56, Some(4720)) });
+            let value = |kind: u64| auxiliary.get(&kind).copied().unwrap_or_default();
+            prop_assert_eq!(text(&stack, value(31)), c"/bin/x");
+            prop_assert_eq!(text(&stack, value(15)), abi.platform());
+            prop_assert_eq!((value(3), value(5), value(9), value(11), value(13), value(16)), (0x0804_8034, 3, 0x0804_9000, 1, 2, 0x1234));
+            prop_assert_eq!(word(abi, &stack, value(25)) & 0xFFFF_FFFF, 0x0707_0707);
+            prop_assert_eq!((value(4), auxiliary.get(&51).copied()), if abi == Abi::I386 { (32, None) } else { (56, Some(4720)) });
         }
     }
 

@@ -10,9 +10,12 @@ use sake_raster::division::floor_div;
 use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::map::Mapping;
 
+#[cfg(test)]
+mod tests;
+
 /// ペンの位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Position {
+pub enum Position {
     /// 論理の点。
     #[save(1)]
     Logical(#[save(1)] [i32; 2]),
@@ -44,7 +47,7 @@ pub struct Placement {
 
 /// 線の始まりの点。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Start {
+pub enum Start {
     /// 写像で写す論理の点。
     Logical([i32; 2]),
     /// 28.4 の装置の点。
@@ -65,7 +68,8 @@ impl Placement {
     ///
     /// # 契約
     /// - 後: 弧の終わりなら、今の写像で装置の点を切り捨てた画素から求めたもの @test(sake::guests gdipath::the_default_host_matches_windows)
-    pub(super) fn logical(&self) -> [i32; 2] {
+    #[must_use]
+    pub fn logical(&self) -> [i32; 2] {
         match self.position {
             Position::Logical(logical) | Position::Landed { logical: Some(logical), .. } => logical,
             Position::Landed { at: (x, y), logical: None, .. } => {
@@ -85,7 +89,7 @@ impl Placement {
     ///
     /// # 契約
     /// - 後: 答えは [`Placement::logical`] で、写像を変えても同じ @test(sake::guests gdipath::the_default_host_matches_windows)
-    pub(super) fn ask(&mut self) -> [i32; 2] {
+    pub fn ask(&mut self) -> [i32; 2] {
         let found = self.logical();
         if let Position::Landed { logical, .. } = &mut self.position {
             *logical = Some(found);
@@ -97,7 +101,8 @@ impl Placement {
     ///
     /// # 契約
     /// - 後: 弧の終わりなら装置の点。着いてから写像を変えていれば、求めてあった論理の点か、28.4 の装置の数そのものの論理の点 @test(sake::guests gdipath::the_default_host_matches_windows)
-    pub(super) fn start(&self) -> Start {
+    #[must_use]
+    pub fn start(&self) -> Start {
         match self.position {
             Position::Logical(logical) | Position::Landed { logical: Some(logical), remapped: true, .. } => Start::Logical(logical),
             Position::Landed { at: (x, y), logical: None, remapped: true } => Start::Logical([i32::clamped(x), i32::clamped(y)]),
@@ -106,12 +111,12 @@ impl Placement {
     }
 
     /// 論理の点へ位置を移す。
-    pub(super) const fn reach(&mut self, logical: [i32; 2]) {
+    pub const fn reach(&mut self, logical: [i32; 2]) {
         self.position = Position::Logical(logical);
     }
 
     /// 弧の終わりの装置の点へ位置を移す。
-    pub(super) const fn land(&mut self, at: Spot) {
+    pub const fn land(&mut self, at: Spot) {
         self.position = Position::Landed { at, logical: None, remapped: false };
     }
 
@@ -119,7 +124,7 @@ impl Placement {
     ///
     /// # 契約
     /// - 後: 同じ写し方のままなら位置の読み方も同じ @test(sake::guests gdipath::the_default_host_matches_windows)
-    pub(super) fn remap<T>(&mut self, change: impl FnOnce(&mut Mapping) -> T) -> (T, bool) {
+    pub fn remap<T>(&mut self, change: impl FnOnce(&mut Mapping) -> T) -> (T, bool) {
         let settled = |mut map: Mapping| {
             map.settle();
             map

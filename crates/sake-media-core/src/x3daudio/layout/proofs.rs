@@ -1,8 +1,7 @@
 //! 話者の配置と行列の欄の番号の性質。値の計算は guest/x3dplace.golden と guest/x3dscene.golden が確かめる。
 
-use super::calculate::low_channel;
-use super::layout::{Speakers, row, speakers, spread_rows, spreads};
-use super::scene::Settings;
+use super::{Speakers, low_channel, row, speakers, spread_rows, spreads};
+use crate::x3daudio::scene::Settings;
 
 /// SPEAKER_FRONT_CENTER。
 const CENTER: u32 = 0x4;

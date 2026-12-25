@@ -1,6 +1,6 @@
 //! 決まっていない値の出所と、それを使った所の誤り。
 
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use sake_shader::preprocess::Place;
 use crate::numbers::short;

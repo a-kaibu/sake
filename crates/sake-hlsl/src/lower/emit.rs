@@ -1,6 +1,6 @@
 //! 命令を、シェーダーの区画の語の並びにする。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::numbers::{short, small};
 use crate::lower::allocate::Seats;
