@@ -44,16 +44,19 @@ const fn route(name: &'static str, target: &'static str) -> Route {
     Route { name, target }
 }
 
-/// `LoadLibraryExW` で測った名前 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden)。
-pub(super) const ROUTES: [Route; 25] = [
+/// `LoadLibraryExW` で測った名前 (guest/loadexw.golden・guest/apisetcom.golden・guest/winrtinit.golden・guest/x64proc.golden)。
+pub(super) const ROUTES: [Route; 28] = [
     route("advapi32", "advapi32"),
     route("api-ms-win-appmodel-runtime-l1-1-1", "kernel.appcore"),
     route("api-ms-win-appmodel-runtime-l1-1-2", "kernel.appcore"),
     route("api-ms-win-core-com-l1-1-1", "combase"),
     route("api-ms-win-core-datetime-l1-1-1", "kernelbase"),
     route("api-ms-win-core-fibers-l1-1-1", "kernelbase"),
+    route("api-ms-win-core-fibers-l1-1-2", "kernelbase"),
     route("api-ms-win-core-file-l1-2-2", "kernelbase"),
+    route("api-ms-win-core-file-l1-2-4", "kernelbase"),
     route("api-ms-win-core-file-l2-1-1", "kernelbase"),
+    route("api-ms-win-core-file-l2-1-4", "kernelbase"),
     route("api-ms-win-core-localization-l1-2-1", "kernelbase"),
     route("api-ms-win-core-localization-obsolete-l1-2-0", "kernelbase"),
     route("api-ms-win-core-processthreads-l1-1-2", "kernel32"),

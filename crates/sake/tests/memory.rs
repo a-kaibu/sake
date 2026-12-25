@@ -444,6 +444,14 @@ mod memory {
             }
             let fills = held.first().map_or(0, |(_, len)| usize::try_from(*len).unwrap()) == fill_len;
             prop_assert_eq!(held.first().is_some_and(|(backing, _)| backings.fill(&mut region, *backing, &vec![7; fill_len])), fills);
+            // 番地に置いていなくても、実体の中だけを読み書きできる
+            for (backing, len) in &held {
+                let mut out = [0; 2];
+                prop_assert!(backings.write(&mut region, *backing, len.wrapping_sub(2), &[1, 2]) && backings.read(&region, *backing, len.wrapping_sub(2), &mut out));
+                prop_assert_eq!(out, [1, 2]);
+                prop_assert!(!backings.write(&mut region, *backing, len.wrapping_sub(1), &[3, 4]) && !backings.read(&region, *backing, len.wrapping_sub(1), &mut out));
+                prop_assert_eq!(out, [1, 2]);
+            }
             for at in removes {
                 if at < held.len() {
                     let (backing, len) = held.remove(at);

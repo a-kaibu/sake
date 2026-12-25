@@ -156,6 +156,8 @@ word_args! {
     Factor,
     /// 一つの向きの大きさ (符号つき)。
     Extent,
+    /// 描画器の仕事の順 (IDXGIDevice の GPUThreadPriority)。
+    WorkOrder,
     /// OpenGL の名前に渡す整数の値 (GLint)。
     GlInt,
     /// 待機可能タイマの周期 (ミリ秒、符号つき)。

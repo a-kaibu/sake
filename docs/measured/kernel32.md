@@ -918,3 +918,11 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
 - 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+
+## 待てるタイマの完了の手続きと理由 (guest/timerapc.golden)
+
+- 完了の手続きは、期限が来たら設定したスレッドの APC に積まれ、警告可能な待ちで呼ばれる。渡る二つの値は期限の FILETIME の下位と上位。
+- 呼ばれる前に取り消すか設定し直すと呼ばれない。最後のハンドルを閉じても、積んだ手続きは呼ばれる。
+- 設定したスレッドが終わると、手続きのあるタイマは止まる。手続きの無いタイマは止まらない。
+- `SetWaitableTimerEx` に理由 (REASON_CONTEXT) を渡すと、復帰の指定と同じく、成功して最後のエラーは ERROR_NOT_SUPPORTED (50)。
+- 理由の文字列は、NULL と空なら 87、奇数の番地なら 998、読めない番地なら呼び出し元で access violation。詳しい形はモジュールが NULL なら 87。
