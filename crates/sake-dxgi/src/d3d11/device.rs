@@ -3,6 +3,7 @@
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Number, Revision, ValueType, WorkOrder};
 use super::Kind as Child;
+use sake_d3d11_core::device::{Accepted, accepted, known_level};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -40,9 +41,6 @@ const DEFAULT_LEVEL: u32 = 0xB000;
 
 /// D3D11_CREATE_DEVICE_BGRA_SUPPORT。
 const BGRA_SUPPORT: u32 = 0x20;
-/// そのまま受ける旗 (SINGLETHREADED・PREVENT_INTERNAL_THREADING_OPTIMIZATIONS・BGRA_SUPPORT・PREVENT_ALTERING_LAYER_SETTINGS・DISABLE_GPU_TIMEOUT)。
-const PLAIN_FLAGS: u32 = 0x1 | 0x8 | BGRA_SUPPORT | 0x80 | 0x100;
-
 /// 装置の状態。
 #[derive(Debug, Save)]
 pub(crate) struct Device {
@@ -66,47 +64,11 @@ pub(crate) struct Device {
 /// 作った装置の、出すのを待つ画面の数の上限。
 const LATENCY: u32 = 3;
 
-/// 装置の旗の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Accepted {
-    /// 作る。
-    Made,
-    /// 拒む (HRESULT)。
-    Refused(u32),
-}
-
 impl Device {
     /// 青が先の形式で描けるか (D3D11_CREATE_DEVICE_BGRA_SUPPORT)。
     pub(crate) const fn draws_bgra(&self) -> bool {
         self.flags & BGRA_SUPPORT != 0
     }
-}
-
-/// 装置の旗 `flags` を受けるか。
-///
-/// # 契約
-/// - 拒む: 測っていない組は `None`
-/// - 後: 受ける旗だけの組は `Made`、調べる層の旗・一つきりの動画の旗などは実機の HRESULT @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_creation_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-pub(super) const fn accepted(flags: u32) -> Option<Accepted> {
-    match flags {
-        0x2 | 0x4 | 0x10 | 0x40 | 0x200 | 0x400 => Some(Accepted::Refused(SDK_COMPONENT_MISSING)),
-        0x800 => Some(Accepted::Refused(UNSUPPORTED)),
-        0x1000 => Some(Accepted::Refused(E_INVALIDARG)),
-        _ if flags & !PLAIN_FLAGS == 0 => Some(Accepted::Made),
-        _ => None,
-    }
-}
-
-/// D3D_FEATURE_LEVEL_9_1 から 11_1 までの段か。
-///
-/// # 契約
-/// - 後: 9_1・9_2・9_3・10_0・10_1・11_0・11_1 なら真 @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_feature_levels)
-///
-/// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
-pub(super) const fn known_level(level: u32) -> bool {
-    matches!(level, 0x9100 | 0x9200 | 0x9300 | 0xA000 | 0xA100 | 0xB000 | 0xB100)
 }
 
 /// ゲストの段の並び `levels` (`count` 個) の最初の段。
@@ -203,8 +165,14 @@ fn open(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, asked: Asked, outs: Outs
         (1.., UNKNOWN) if asked.software == 0 => true,
         _ => return Err(unsupported(api, D3d11Case::DriverType)),
     };
-    let answer = if fits && asked.sdk == SDK_VERSION { accepted(asked.flags).ok_or(unsupported(api, D3d11Case::CreationFlags))? } else { Accepted::Refused(E_INVALIDARG) };
-    if let Accepted::Refused(code) = answer {
+    let answer = if fits && asked.sdk == SDK_VERSION { accepted(asked.flags).ok_or(unsupported(api, D3d11Case::CreationFlags))? } else { Accepted::Bad };
+    let refused = match answer {
+        Accepted::Made => None,
+        Accepted::Missing => Some(SDK_COMPONENT_MISSING),
+        Accepted::Unsupported => Some(UNSUPPORTED),
+        Accepted::Bad => Some(E_INVALIDARG),
+    };
+    if let Some(code) = refused {
         return refused_all(ctx, api, outs, code);
     }
     let chosen = requested_level(ctx, asked.levels)?;

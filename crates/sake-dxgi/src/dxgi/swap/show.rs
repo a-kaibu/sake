@@ -5,9 +5,10 @@
 
 use sake::win::args::{Bool32, ComObject, DxgiFormat, Flags, Number, Span};
 use super::spec::MODE_SWITCH;
-use super::{DISPLAY, Order, answer, back, order};
+use super::{DISPLAY, answer, back, order};
 use sake::end::End;
 use sake::guest::Va;
+use sake_raster::shown::Shaded;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
@@ -16,7 +17,7 @@ use sake::win::ctx::Ctx;
 use crate::d3d11::Kind as Child;
 use crate::d3d11::bind::unbind;
 use sake_d3d11_core::formats::support;
-use crate::d3d11::store::read;
+use crate::d3d11::store::contents;
 use crate::dxgi::adapter;
 use crate::dxgi::needs::{self, WindowFace};
 use crate::dxgi::object::{Id, Kind, let_go, make, put};
@@ -29,19 +30,6 @@ use sake::win::state;
 const TEST: u32 = 1;
 /// 待つ垂直の帰線の数の上限。
 const MOST_INTERVAL: u32 = 4;
-
-/// 画素の並び `order` の 1 画素を、ウィンドウの面の並び (青・緑・赤・0) にする。
-///
-/// # 契約
-/// - 後: 色はそのまま、透けは 0 @kani(dxgi_window_pixels)
-///
-/// 篩型で絞らない: 画素はどの値でも (並べ替えるだけ)
-pub(in crate::dxgi) const fn shown(order: Order, [first, green, third, _]: [u8; 4]) -> [u8; 4] {
-    match order {
-        Order::Rgba => [third, green, first, 0],
-        Order::Bgra => [first, green, third, 0],
-    }
-}
 
 /// IDXGISwapChain::Present。
 ///
@@ -74,10 +62,8 @@ pub(in crate::dxgi) fn present(ctx: &mut Ctx<'_, '_, Dxgi>, (this, interval, fla
         WindowFace::Shown(size) if size == [width, height] => {
             let order = order(format).map_err(|_| state("鎖の裏の面の形"))?;
             let buffer = ctx.dll().kept(id)?;
-            let part = ctx.dll().resource_of(buffer)?.part(0).ok_or(state("鎖の裏の面の番"))?;
-            let bytes = read(ctx, buffer, part.offset, part.level.slice)?;
-            let pixels = bytes.as_chunks::<4>().0.iter().flat_map(|pixel| shown(order, *pixel)).collect();
-            needs::show_on_window(ctx, window, pixels)?;
+            let face = Shaded::new(contents(ctx, buffer)?, order);
+            needs::show_on_window(ctx, window, face)?;
         }
         WindowFace::Shown(_) => return Err(unsupported(API, DxgiCase::ChainStretch)),
     }

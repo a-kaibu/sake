@@ -67,21 +67,41 @@ mod scenes {
         assert_eq!(scenes.stand(), Stand::Done);
     }
 
+    /// 色 9 の画面が `still` ミリ秒動かないのを待つ台本を始め、`frames` (ウィンドウ、色、時刻) の画面を見せた駆動。
+    fn watching(still: u64, frames: &[(u32, u8, u64)]) -> Scenes {
+        let mut scenes = Scenes::read(&format!("same 0 0 0\narrive {}\n", arrive("title", 9, still, 5000))).unwrap();
+        assert_eq!(scenes.input(at(0)), None);
+        for &(window, color, ms) in frames {
+            scenes.frame(plain(window, (0, 0), color, ms));
+        }
+        scenes
+    }
+
     #[test]
     fn a_screen_that_does_not_hold_still_is_not_an_arrival() {
-        let mut scenes = Scenes::read(&format!("same 0 0 0\narrive {}\n", arrive("title", 9, 20, 500))).unwrap();
-        assert_eq!(scenes.input(at(0)), None);
-        scenes.frame(plain(5, (0, 0), 9, 10));
         // 同じ画面の描き直しと、他のウィンドウの画面では数え直さない。
-        scenes.frame(plain(5, (0, 0), 9, 20));
-        scenes.frame(plain(6, (0, 0), 1, 21));
-        assert_eq!(scenes.next_input(), Some(at(30)));
+        let mut scenes = watching(200, &[(5, 9, 100), (5, 9, 200), (6, 1, 210)]);
+        assert_eq!((scenes.next_input(), scenes.input(at(300)), scenes.ended()), (Some(at(300)), None, true));
         // 違う画面で数え直す。
-        scenes.frame(plain(5, (0, 0), 10, 25));
-        assert_eq!((scenes.input(at(30)), scenes.next_input()), (None, Some(at(500))));
-        scenes.frame(plain(5, (0, 0), 9, 40));
-        assert_eq!((scenes.input(at(59)), scenes.ended()), (None, false));
-        assert_eq!((scenes.input(at(60)), scenes.ended()), (None, true));
+        let mut scenes = watching(200, &[(5, 9, 100), (5, 10, 250)]);
+        assert_eq!((scenes.input(at(300)), scenes.next_input()), (None, Some(at(5000))));
+        scenes.frame(plain(5, (0, 0), 9, 400));
+        assert_eq!((scenes.input(at(599)), scenes.ended()), (None, false));
+        assert_eq!((scenes.input(at(600)), scenes.ended()), (None, true));
+    }
+
+    /// 記録する側と同じ間隔でしか比べない: 間に見せて消えた画面は見ず、最後に見せた画面を次の時刻に比べ、それまで着いたと決めない。
+    #[test]
+    fn screens_between_looks_are_not_painted() {
+        let mut scenes = watching(150, &[(5, 1, 10), (5, 9, 30)]);
+        assert_eq!((scenes.next_input(), scenes.input(at(110)), scenes.next_input()), (Some(at(110)), None, Some(at(180))));
+        scenes.frame(plain(5, (0, 0), 1, 115));
+        scenes.frame(plain(5, (0, 0), 9, 120));
+        assert_eq!((scenes.next_input(), scenes.input(at(180)), scenes.ended()), (Some(at(210)), None, false));
+        assert_eq!((scenes.input(at(210)), scenes.ended()), (None, true));
+        // 比べた時に違う画面なら忘れる。
+        let mut scenes = watching(150, &[(5, 9, 100), (5, 1, 110)]);
+        assert_eq!((scenes.input(at(250)), scenes.next_input()), (None, Some(at(5000))));
     }
 
     #[test]
