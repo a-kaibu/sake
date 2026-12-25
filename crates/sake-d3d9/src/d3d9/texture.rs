@@ -286,8 +286,16 @@ fn planned(api: &'static str, request: Request) -> Result<Option<Vec<Shape>>, En
         Some(false) => return Ok(None),
         Some(true) => {}
     }
-    if !matches!(shape.format, A8R8G8B8 | X8R8G8B8) {
+    // DXT の一番大きい段は、幅も高さも塊の一辺の倍数 (guest/d3d9format.golden)。
+    let (side, _) = shape.cell();
+    if !shape.width.is_multiple_of(side) || !shape.height.is_multiple_of(side) {
+        return Ok(None);
+    }
+    if !matches!(shape.format, A8R8G8B8 | X8R8G8B8) && shape.converted().is_none() {
         return Err(unsupported(api, D3d9Case::TextureFormat));
+    }
+    if shape.converted().is_some() && shape.usage & USAGE_RENDERTARGET != 0 {
+        return Err(unsupported(api, D3d9Case::TextureUsage));
     }
     let levels = if request.levels == 0 { most } else { request.levels };
     Ok(Some((0..levels).map(|level| Shape { width: level_size(shape.width, level), height: level_size(shape.height, level), ..shape }).collect()))

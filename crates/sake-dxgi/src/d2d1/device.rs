@@ -75,6 +75,27 @@ pub(super) const fn known_device([threading, level, _options]: [u32; 3]) -> bool
     threading <= LAST_THREADING && level <= LAST_LEVEL
 }
 
+/// 装置の記述 `properties` (NULL でもよい) の装置を作れなければ、その答え。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 記述が無いか [`known_device`] なら `None`。知らない記述は `out` に NULL を書いた E_INVALIDARG、読めなければ access violation @test(sake::guests d2ddevice::the_default_host_matches_windows) @test(sake::guests d2dstraight::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, Va) -> Result<Option<Reply>, End>)]
+pub(super) fn turned_down(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, properties: Va, out: Va) -> Result<Option<Reply>, End> {
+    if properties.get() == 0 {
+        return Ok(None);
+    }
+    match ctx.read_or_raise::<[u32; 3]>(properties)? {
+        Ok(words) if known_device(words) => Ok(None),
+        Ok(_) => refuse(ctx, api, out, E_INVALIDARG).map(Some),
+        Err(raised) => Ok(Some(raised)),
+    }
+}
+
 /// 工場 `maker` の、IDXGIDevice `dxgi` を元にした装置を作り、出力先 `out` に書く。
 ///
 /// # 契約
@@ -108,12 +129,8 @@ fn produce(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, maker: u32, dxgi: Com
 fn create_device_alone(ctx: &mut Ctx<'_, '_, D2d1>, (dxgi, properties, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "D2D1CreateDevice";
     given(API, &[Va::new(dxgi.0), out])?;
-    if properties.get() != 0 {
-        match ctx.read_or_raise::<[u32; 3]>(properties)? {
-            Ok(words) if known_device(words) => {}
-            Ok(_) => return refuse(ctx, API, out, E_INVALIDARG),
-            Err(raised) => return Ok(raised),
-        }
+    if let Some(reply) = turned_down(ctx, API, properties, out)? {
+        return Ok(reply);
     }
     let maker = create(ctx, API, Object::Factory)?;
     let reply = produce(ctx, API, maker, dxgi, out)?;

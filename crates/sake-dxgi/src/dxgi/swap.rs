@@ -20,8 +20,8 @@ use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::Kind as Child;
-use crate::d3d11::create::back_buffer;
-use crate::d3d11::formats::support;
+use crate::d3d11::create::{back_buffer, code};
+use sake_d3d11_core::formats::support;
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake::win::args::Hwnd;
@@ -162,7 +162,7 @@ impl Dxgi {
 fn back(dxgi: &mut Dxgi, api: &'static str, chain: Id, size: [u32; 2], format: u32) -> Result<Result<Id, u32>, End> {
     match back_buffer(size, format) {
         Ok(resource) => place(dxgi, Kind::Child(Child::Resource(Box::new(resource))), vec![chain], Vec::new()).map(Ok),
-        Err(refused) => refused.code(api).map(Err),
+        Err(refused) => code(api, refused).map(Err),
     }
 }
 

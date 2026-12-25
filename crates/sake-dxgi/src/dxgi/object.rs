@@ -25,7 +25,7 @@ use sake::win::api::unsupported;
 use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::vtables as d3d11;
-use crate::d3d11::dxbc::Stage;
+use sake_d3d11_core::dxbc::Stage;
 use crate::d3d11::states::Class;
 use crate::d3d11::store::Memory;
 use crate::d3d11::view::Role;
