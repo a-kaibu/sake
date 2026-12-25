@@ -30,6 +30,7 @@ zerocopy = { version = "0.8", features = ["derive"] }
 kome = { git = "https://github.com/komodaru/kome", rev = "f512747a71f5f2327961bc19a5dd64250b86a735" }
 sake-core = { path = "crates/sake-core" }
 sake-raster = { path = "crates/sake-raster" }
+sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 sake-pe = { path = "crates/sake-pe" }
 sake-shader = { path = "crates/sake-shader" }
 sake-font = { path = "crates/sake-font" }

@@ -30,7 +30,7 @@ const TEXTURE_3D: u32 = 0x40;
 /// D3D11_FORMAT_SUPPORT_SHADER_LOAD と SHADER_SAMPLE。
 pub(super) const SHADER: u32 = 0x300;
 /// D3D11_FORMAT_SUPPORT_MIP_AUTOGEN。
-const AUTOGEN: u32 = 0x2000;
+pub(super) const AUTOGEN: u32 = 0x2000;
 /// D3D11_FORMAT_SUPPORT_RENDER_TARGET。
 pub(super) const TARGET: u32 = 0x4000;
 /// D3D11_FORMAT_SUPPORT_DEPTH_STENCIL。
@@ -227,7 +227,7 @@ fn texture(shape: Shape, texels: Texels, room: u32) -> Result<Resource, Refused>
     if bind & !known != 0 || cpu & !(CPU_WRITE | CPU_READ) != 0 || misc & !(MISC_MIPS | MISC_CUBE | MISC_CLAMP) != 0 {
         return Err(Refused::Unmeasured(D3d11Case::TextureFlags));
     }
-    if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || support(format) & AUTOGEN == 0) {
+    if misc & MISC_MIPS != 0 && (bind & (BIND_TARGET | BIND_SHADER) != BIND_TARGET | BIND_SHADER || !serves(format, TARGET)) {
         return Err(BAD);
     }
     let (levels, _) = layout(unit, size, count, array).ok_or(Refused::Answer(E_OUTOFMEMORY))?;

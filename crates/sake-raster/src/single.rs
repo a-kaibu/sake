@@ -28,6 +28,18 @@ pub fn trunc_i32(value: f32) -> i32 {
     if value.is_sign_negative() { magnitude.saturating_neg() } else { magnitude }
 }
 
+/// 整数 `value` の下の 16 ビットの単精度の値。
+///
+/// # 契約
+/// - 後: 下の 16 ビットの整数と同じ値 @test(singles_are_the_nearest_ones)
+///
+/// 篩型で絞らない: 値はどの値でも (下の桁だけを読む)
+#[must_use]
+pub fn low_f32(value: u32) -> f32 {
+    let [low, high, ..] = value.to_le_bytes();
+    f32::from(u16::from_le_bytes([low, high]))
+}
+
 /// 整数 `value` に最も近い単精度の値。
 ///
 /// # 契約
@@ -108,7 +120,7 @@ mod proofs;
 mod tests {
     use proptest::prelude::*;
 
-    use super::{floor_i64, narrow, nearest_f32};
+    use super::{floor_i64, low_f32, narrow, nearest_f32};
 
     #[test]
     fn wide_floors_stop_at_the_edges() {
@@ -128,6 +140,9 @@ mod tests {
         fn singles_are_the_nearest_ones(value: i64, shift in 0u32..63, bits: u64) {
             let value = value >> shift;
             prop_assert_eq!(Ok(nearest_f32(value)), value.to_string().parse::<f32>());
+            let [low, high, ..] = bits.to_le_bytes();
+            let low = u16::from_le_bytes([low, high]);
+            prop_assert_eq!(low_f32(u32::from(low) | 0x1_0000), f32::from(low));
             // どの大きさの数も、単精度の範囲の近くの数も。
             for wide in [f64::from_bits(bits), f64::from_bits(bits >> 4 | 0x3800_0000_0000_0000)] {
                 prop_assume!(!wide.is_nan());

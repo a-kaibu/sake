@@ -89,7 +89,7 @@ pub(crate) const fn unit(format: u32) -> Option<Unit> {
         1..=4 => (16, Block::Texel),
         5..=8 => (12, Block::Texel),
         9..=22 => (8, Block::Texel),
-        23..=47 | 67 | 87..=93 => (4, Block::Texel),
+        23..=47 | 67 | 87..=93 | 100 => (4, Block::Texel),
         48..=59 | 85 | 86 | 115 => (2, Block::Texel),
         60..=65 => (1, Block::Texel),
         68 | 69 => (4, Block::Pair),
