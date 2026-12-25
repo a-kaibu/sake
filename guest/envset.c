@@ -3,7 +3,7 @@
  *
  * - set.*: 答えと最後のエラー (呼ぶ前は 1234)。
  * - get.*: A と W の答え、最後のエラー、大きさ 8 の入れ物に書いた単位 (16 進)。
- * - block.*: GetEnvironmentStringsW の SAKE で始まる項目。
+ * - block.*: GetEnvironmentStringsW の、このゲストが入れた項目 (SAKEW・SAKEX・SAKEÉ で始まる)。
  * - long.*: 名前 `SAKELONG` の値の長さごとの、A と W の SetEnvironmentVariable と、読んだ長さ。
  */
 #include "out.h"
@@ -73,7 +73,8 @@ static void block(const char *label) {
     const WCHAR *at;
     put(label);
     for (at = strings; *at != 0; at++) {
-        if (at[0] == 'S' && at[1] == 'A' && at[2] == 'K' && at[3] == 'E') {
+        /* このゲストの変数だけを書く (CI の環境には SAKE_ で始まる変数がある)。 */
+        if (at[0] == 'S' && at[1] == 'A' && at[2] == 'K' && at[3] == 'E' && (at[4] == 'W' || at[4] == 'X' || at[4] == 0xC9 || at[4] == 0xE9)) {
             put(" [");
             for (; *at != 0; at++) {
                 put_hex(*at);
