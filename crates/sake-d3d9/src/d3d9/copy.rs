@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use kome::ProcessId;
 
-use super::image::{Extent, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Pixels, Shape, Spot, corner_offset, get_words};
+use super::image::{Extent, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Pixels, Shape, Spot, get_words};
 use super::object::Class;
 use super::stretch::part_of;
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -55,12 +55,17 @@ impl Strip {
     pub(super) fn of(source: Source, to: Shape, corner: [u32; 2]) -> Result<Self, End> {
         let Source { shape, base, part } = source;
         let [width, height] = extent(part);
-        let (pitch, into_pitch, line) = (shape.pitch()?, to.pitch()?, Shape { width, ..shape }.pitch()?);
-        let (rows, line) = if line == pitch && line == into_pitch { (1, Shape { width, height, ..shape }.bytes()?) } else { (height, line) };
+        let (pitch, into_pitch, line) = (shape.pitch()?, to.pitch()?, shape.line(width)?);
+        let (side, _) = shape.cell();
+        let lines = height.div_ceil(side);
+        let (rows, line) = if line == pitch && line == into_pitch { (1, line.checked_mul(lines).ok_or(state("写すバイト数"))?) } else { (lines, line) };
         let [left, top] = corner;
         let mut bands = Vec::new();
         for row in 0..rows {
-            let spot = |left: u32, top: u32, pitch: u32| corner_offset(Rect { left, top: top.checked_add(row)?, right: 0, bottom: 0 }, pitch);
+            let spot = |left: u32, top: u32, pitch: u32| {
+                let top = top.checked_add(row.checked_mul(side)?)?;
+                shape.offset(Rect { left, top, right: left, bottom: top }, pitch)
+            };
             let offset = spot(part.left, part.top, pitch).ok_or(state("写す行の位置"))?;
             let into = spot(left, top, into_pitch).ok_or(state("写す先の行の位置"))?;
             bands.push((Va::new(base.get().checked_add(offset).ok_or(state("写す行の番地"))?), into));
@@ -104,9 +109,19 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, source: 
     let process = ctx.process();
     let (d3d, _, env) = ctx.parts();
     let image = to.image_mut(d3d, api)?;
-    let strip = Strip::of(source, image.shape, corner)?;
+    let shape = image.shape;
+    let strip = Strip::of(source, shape, corner)?;
     match &mut image.pixels {
-        Pixels::Host(drawing) => drawing.write(|pixels| strip.read(process, env, api, pixels)),
+        Pixels::Host(drawing) => match shape.converted() {
+            None => drawing.write(|pixels| strip.read(process, env, api, pixels)),
+            Some(format) => {
+                let mut raw = vec![0; host_len(shape.bytes()?)];
+                strip.read(process, env, api, &mut raw)?;
+                let ([left, top], [width, height]) = (corner, extent(source.part));
+                let part = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+                drawing.write(|pixels| shape.unpack(format, &raw, part, pixels))
+            }
+        },
         Pixels::Guest(memory) => {
             for (from, into) in strip.bands {
                 let bytes = abi::read_vec(process, env, from, host_len(strip.line)).or_unsupported(api, D3d9Case::UnreadableArgs)?;
@@ -165,19 +180,19 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
     let process = ctx.process();
     let (d3d, _, env) = ctx.parts();
     let image = d3d.image_mut(api, to)?;
+    let shape = image.shape;
     let [width, height] = extent(place);
-    let pitch = image.shape.pitch()?;
-    let line = host_len(Shape { width, ..image.shape }.pitch()?);
-    let start = corner_offset(place, pitch).ok_or(state("書く矩形の位置"))?;
-    let rows = rows.chunks(host_len(stride).max(1)).take(host_len(height));
+    let pitch = shape.pitch()?;
+    let line = host_len(shape.line(width)?);
+    let start = shape.offset(place, pitch).ok_or(state("書く矩形の位置"))?;
+    let rows = rows.chunks(host_len(stride).max(1)).take(host_len(height.div_ceil(shape.cell().0)));
+    if let (Pixels::Host(drawing), Some(format)) = (&mut image.pixels, shape.converted()) {
+        let mut raw = vec![0; host_len(shape.bytes()?)];
+        lay_rows(raw.get_mut(host_len(start)..).unwrap_or_default(), pitch, rows, line);
+        return drawing.write(|pixels| shape.unpack(format, &raw, place, pixels));
+    }
     match &mut image.pixels {
-        Pixels::Host(drawing) => drawing.write(|pixels| {
-            for (into, row) in pixels.get_mut(host_len(start)..).unwrap_or_default().chunks_mut(host_len(pitch).max(1)).zip(rows) {
-                if let (Some(into), Some(row)) = (into.get_mut(..line), row.get(..line)) {
-                    into.copy_from_slice(row);
-                }
-            }
-        }),
+        Pixels::Host(drawing) => drawing.write(|pixels| lay_rows(pixels.get_mut(host_len(start)..).unwrap_or_default(), pitch, rows, line)),
         Pixels::Guest(base) => {
             let mut into = base.get().checked_add(start);
             for row in rows {
@@ -189,6 +204,21 @@ pub(super) fn paste(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, to: u32, pla
         Pixels::Depth(_) => return Err(state("書く先が深度の面")),
     }
     Ok(())
+}
+
+/// `rows` の各行の始めの `line` バイトを、`pitch` バイトごとに行の始まる `into` の行に上から書く。
+///
+/// # 契約
+/// - 後: 両方の在る行だけ書く @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d9format::the_default_host_matches_windows)
+/// - 変える: into
+///
+/// 篩型で絞らない: バイトはどの値でも (そのまま書くだけ)
+fn lay_rows<'a>(into: &mut [u8], pitch: u32, rows: impl Iterator<Item = &'a [u8]>, line: usize) {
+    for (into, row) in into.chunks_mut(host_len(pitch).max(1)).zip(rows) {
+        if let (Some(into), Some(row)) = (into.get_mut(..line), row.get(..line)) {
+            into.copy_from_slice(row);
+        }
+    }
 }
 
 /// 矩形 `part` の幅と高さ。
@@ -239,6 +269,11 @@ pub(super) fn update_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, rect, to,
     let Some(corner) = placed(corner, extent(part), into) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
+    let ([left, top], [width, height]) = (corner, extent(part));
+    let placing = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+    if !shape.whole_blocks(part) || !into.whole_blocks(placing) {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
     if !idle {
         return Err(unsupported(API, D3d9Case::CopyHeld));
     }
@@ -281,8 +316,10 @@ pub(super) fn color_fill(ctx: &mut Ctx<'_, '_, D3d9>, (this, surface, rect, colo
         Pixels::Guest(_) => {}
         Pixels::Depth(_) => return Err(state("塗る面が深度の面")),
     }
-    let filled = Shape { width: extent(part)[0], ..shape };
-    let rows = color.0.to_le_bytes().repeat(host_len(filled.bytes()?) / 4);
-    paste(ctx, API, surface.0, part, &rows, filled.pitch()?)?;
+    let [width, height] = extent(part);
+    // 16 ビットの色は、色を段ごとに丸めた画素 (使わない桁はアルファ)。
+    let pixel = shape.converted().map_or_else(|| color.0.to_le_bytes().to_vec(), |format| format.cleared(color.0));
+    let line = pixel.repeat(host_len(width));
+    paste(ctx, API, surface.0, part, &line.repeat(host_len(height)), shape.line(width)?)?;
     Ok(Reply::Return(D3D_OK))
 }

@@ -8,7 +8,7 @@
 use sake::win::args::{ComObject, Flags};
 use sake_d3d9_core::d3d9::bits::lockable;
 use super::copy::{extent, paste, texels};
-use super::image::{Extent, Shape, Spot, corner_offset};
+use super::image::{Extent, Shape, Spot};
 use super::object::Class;
 use super::scale::{Axis, scaled};
 use super::{D3D_OK, D3d9, INVALIDCALL};
@@ -64,12 +64,20 @@ pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to,
         (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Target) | (Class::Plain, Class::Plain) => true,
         (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Plain | Class::Texture | Class::Depth | Class::Memory) | (Class::Memory, _) => false,
     };
+    // 16 ビットの色の面は、同じ大きさの矩形を同じ形式の面へだけ写す (guest/d3d9format.golden)。
+    let narrow = from_shape.converted().is_some() || to_shape.converted().is_some();
+    if narrow && from_shape.format != to_shape.format {
+        return Err(unsupported(API, D3d9Case::StretchShape));
+    }
     if from == to || !allowed || filter.0 > LINEAR {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let (Some(source), Some(place)) = (part_of(ctx, API, source.get(), from_shape)?, part_of(ctx, API, place.get(), to_shape)?) else {
         return Ok(Reply::Return(INVALIDCALL));
     };
+    if narrow && extent(place) != extent(source) {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
     let scaling = match filter.0 {
         _ if extent(place) == extent(source) => None,
         POINT => Some(Filter::Point),
@@ -87,7 +95,7 @@ pub(super) fn stretch_rect(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, source, to,
         let down = Axis { start: source.top, len: rows, made: lines, whole: from_shape.height };
         paste(ctx, API, to.0, place, &scaled(&pixels, pitch, across, down, filter), made.saturating_mul(4))?;
     } else {
-        let start = corner_offset(source, pitch).ok_or(state("写す矩形の位置"))?;
+        let start = from_shape.offset(source, pitch).ok_or(state("写す矩形の位置"))?;
         paste(ctx, API, to.0, place, pixels.get(host_len(start)..).unwrap_or_default(), pitch)?;
     }
     Ok(Reply::Return(D3D_OK))
