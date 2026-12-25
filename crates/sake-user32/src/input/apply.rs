@@ -128,6 +128,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             window.border.shown(window.role == Role::Guest);
         }
         Effect::Resized { hwnd, old } => exposure::resized(user, hwnd, old)?,
+        Effect::Slid { hwnd, old } => exposure::slid(user, hwnd, old)?,
         Effect::Disabled { hwnd, disabled } => {
             if let Some(window) = user.windows.get_mut(hwnd) {
                 window.style = family::disabled_style(window.style, disabled);

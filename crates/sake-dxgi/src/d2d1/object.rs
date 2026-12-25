@@ -13,6 +13,7 @@ use super::ids::{Class, Face, Wanted, wanted};
 use super::needs;
 use super::path::Path;
 use super::stroke::Stroke;
+use super::surface::{SURFACE_REFS, Shared};
 use super::target::{Place, Target};
 use super::vtables;
 use sake::end::End;
@@ -108,6 +109,9 @@ pub(super) enum Thing {
     /// 色の並び。
     #[save(5)]
     Stops(#[save(1)] Stops),
+    /// DXGI の面のビットマップ。
+    #[save(6)]
+    Shared(#[save(1)] Shared),
 }
 
 impl Thing {
@@ -120,9 +124,9 @@ impl Thing {
             Thing::Target(target) => match target.place {
                 Place::Window { .. } => Class::WindowTarget,
                 Place::Bitmap(_) => Class::BitmapTarget,
-                Place::Context => Class::Context,
+                Place::Context | Place::Bound(_) => Class::Context,
             },
-            Thing::Bitmap(_) => Class::Bitmap,
+            Thing::Bitmap(_) | Thing::Shared(_) => Class::Bitmap,
             Thing::Solid(_) => Class::Solid,
             Thing::Linear(_) => Class::Linear,
             Thing::Stops(_) => Class::Stops,
@@ -136,24 +140,25 @@ impl Thing {
     fn device_refs(&self) -> usize {
         match self {
             Thing::Target(target) => sake::guest::host_len(target.device_refs),
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => 1,
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) => 1,
         }
     }
 
     /// 装置の他に、参照を一つずつ持つオブジェクトのポインタ。
     ///
     /// # 契約
-    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ。線形グラデーションは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。線形グラデーションは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     fn holds(&self) -> Vec<u32> {
         match self {
-            Thing::Target(target) => match target.place.bitmap() {
-                Some(bitmap) => vec![target.factory, target.factory, bitmap, bitmap],
-                None => vec![target.factory; 2],
+            Thing::Target(target) => match (&target.place, target.place.bitmap()) {
+                (Place::Bound(bitmap), _) => vec![target.factory, target.factory, *bitmap],
+                (_, Some(bitmap)) => vec![target.factory, target.factory, bitmap, bitmap],
+                (_, None) => vec![target.factory; 2],
             },
             Thing::Linear(linear) => vec![linear.stops],
-            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Stops(_) => Vec::new(),
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Stops(_) | Thing::Shared(_) => Vec::new(),
         }
     }
 }
@@ -216,13 +221,14 @@ impl Object {
         }
     }
 
-    /// 参照を持つ、元にした Direct3D 11 の装置。
+    /// 参照を持つ dxgi のオブジェクトと、持つ参照の数。
     ///
     /// # 契約
-    /// - 後: 装置の元にした装置。他の物は `None` @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2ddevice::the_default_host_matches_windows)
-    pub(super) const fn source(&self) -> Option<Id> {
+    /// - 後: 装置は元にした Direct3D 11 の装置を一つ、面のビットマップは面の資源を [`SURFACE_REFS`] つ。他の物は `None` @kani(d2d_objects_hold_their_parts) @test(sake::guests d2ddevice::the_default_host_matches_windows) @test(sake::guests d2dsurface::the_default_host_matches_windows)
+    pub(super) fn outside(&self) -> Option<(Id, u32)> {
         match self {
-            Object::Device(device) => device.source,
+            Object::Device(device) => device.source.map(|source| (source, 1)),
+            Object::Owned(_, Thing::Shared(shared)) => Some((shared.surface, SURFACE_REFS)),
             Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..) => None,
         }
     }
@@ -455,15 +461,17 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Res
 fn drop_one(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<Result<u32, Vec<u32>>, End> {
     let object = ctx.dll().objects.kind_ref(this).ok_or(stranger(api))?;
     let held = object.holds();
-    let source = object.source();
+    let outside = object.outside();
     match ctx.dll_mut().objects.release(this).ok_or(stranger(api))? {
         Dropped::Left(left) => Ok(Ok(left)),
         Dropped::Last(faces) => {
             for face in faces {
                 ctx.free_com_object(face)?;
             }
-            if let Some(source) = source {
-                needs::return_device(ctx, source)?;
+            if let Some((source, refs)) = outside {
+                for _ in 0..refs {
+                    needs::return_reference(ctx, source)?;
+                }
             }
             Ok(Err(held))
         }

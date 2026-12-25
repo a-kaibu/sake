@@ -18,7 +18,7 @@ use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, canonical};
 
-use crate::calls::stamp;
+use crate::calls::{StandardPipe, stamp};
 use sake_process::input::Input;
 use crate::calls::{Outcome as Called, Service};
 use crate::end::{End, Signal, Unsupported, state};
@@ -68,6 +68,7 @@ struct Process<R> {
     thread: ThreadId,
     cpu: Cpu,
     steps: u64,
+    pipe: StandardPipe,
 }
 
 /// 実行ファイル `exe` を、`contents` の引数と環境で、`executor` で終わるまで実行する。`files` の記述子はプログラムに渡る。
@@ -139,7 +140,7 @@ fn load<H: Control, R: Region, S: Store>(host: &mut H, files: &mut Files<S>, reg
         return Err(End::Signaled(Signal::Kill));
     }
     let thread = memory.space.thread()?;
-    Ok(Process { spaces, process, layout, thread, cpu: start(image.registers, image.entry, stack.pointer), steps: 0 })
+    Ok(Process { spaces, process, layout, thread, cpu: start(image.registers, image.entry, stack.pointer), steps: 0, pipe: StandardPipe::default() })
 }
 
 /// CPU の例外の終わり方。
@@ -169,7 +170,7 @@ impl<R: Region> Process<R> {
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Syscall => {
-                let mut service = Service { memory: ProcessMemory { space: self.spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input };
+                let mut service = Service { memory: ProcessMemory { space: self.spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe };
                 match service.call(&mut self.cpu)? {
                     Called::Continue => return self.resume(),
                     Called::Exit(code) => End::Exited(code),

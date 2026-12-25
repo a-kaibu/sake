@@ -86,14 +86,14 @@ pub(crate) fn rows(rises: &[Rise], spacing: Spacing, limit: Option<f32>) -> Vec<
 /// 行の左の端。
 ///
 /// # 契約
-/// - 後: 揃え `alignment` (DWRITE_TEXT_ALIGNMENT) が末なら余りの分、中央なら半分だけ進み、読む向きが右から (`backward`) なら初めと末が入れ替わり、後ろの空白の幅だけ左に寄る @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
+/// - 後: 揃え `alignment` (DWRITE_TEXT_ALIGNMENT) が末なら余りの分、中央なら半分だけ進み、両端揃えの広がらない行は初めに揃い、読む向きが右から (`backward`) なら初めと末が入れ替わり、後ろの空白の幅だけ左に寄る @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 pub(crate) fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, backward: bool) -> f32 {
     let slack = side - width;
     let start = match (alignment, backward) {
         (2, _) => slack / 2.0,
-        (1, false) | (0, true) => slack,
+        (1, false) | (0 | 3, true) => slack,
         _ => 0.0,
     };
     if backward { start - (whole - width) } else { start }

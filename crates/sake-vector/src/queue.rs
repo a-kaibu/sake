@@ -64,6 +64,15 @@ impl Queue {
         self.clips.last().map_or(whole, Clip::area)
     }
 
+    /// まだ画素にしていない命令があるか。
+    ///
+    /// # 契約
+    /// - 後: 命令があれば `true` @test(sake::guests d2dswitch::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn pending(&self) -> bool {
+        !self.steps.is_empty()
+    }
+
     /// 命令 `step` を並びの終わりに足す。
     ///
     /// # 契約

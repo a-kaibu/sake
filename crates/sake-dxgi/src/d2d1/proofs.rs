@@ -1,5 +1,7 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
+use super::surface::{Asked, judge};
+use crate::d3d11::resource::{BIND_SHADER, BIND_TARGET};
 use super::brush::{Linear, Look, Stops};
 use super::context::Modes;
 use super::device::{Device, known_device};
@@ -268,7 +270,7 @@ fn d2d_device_objects_hold_their_parts() {
     let [factory, source, path]: [u32; 3] = kani::any();
     let matrix = reals::<6>(kani::any());
     assert!(held(Object::Device(Device::new(factory, None))) == [factory]);
-    assert!(core::mem::ManuallyDrop::new(Object::Device(Device::new(factory, None))).source().is_none());
+    assert!(core::mem::ManuallyDrop::new(Object::Device(Device::new(factory, None))).outside().is_none());
     let look = Look { opacity: Real::ONE, matrix };
     let point = [Real::ZERO; 2];
     assert!(held(Object::Owned(source, Thing::Linear(Linear { look, start: point, end: point, stops: path }))) == [source, path]);
@@ -358,4 +360,20 @@ fn d2d_places() {
     let child = Place::Bitmap(bitmap);
     assert!(child.bitmap() == Some(bitmap) && child.device_refs() == 3);
     assert!(Place::Context.bitmap().is_none() && Place::Context.device_refs() == 5);
+    assert!(Place::Bound(bitmap).bitmap() == Some(bitmap) && Place::Bound(bitmap).device_refs() == 5);
+}
+
+/// 全ての形式・結び付け・記述: 面のビットマップは面の形式で、選択肢は面の結び付けに合い、描く先になるのは透けを扱える形式だけ。
+#[kani::proof]
+#[kani::unwind(6)]
+fn d2d_surface_bitmaps() {
+    let (format, bind): (u32, u32) = (kani::any(), kani::any());
+    let asked: Option<Asked> = kani::any();
+    if let Ok(Ok((made, options))) = judge(format, bind, asked) {
+        assert!(made.code == format && options < 4);
+        assert!(options & 1 == 0 || bind & BIND_TARGET != 0);
+        assert!(options & 2 != 0 || bind & BIND_SHADER != 0);
+        assert!(!matches!(format, 61 | 88) || (made.alpha == 3 && options & 1 == 0));
+        assert!(format != 65 || made.alpha == 1);
+    }
 }

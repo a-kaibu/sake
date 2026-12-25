@@ -156,7 +156,7 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
             });
             Ramp::new((colors.collect(), held.gamma, held.extend), (*start, *end), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
     }
 }
 
@@ -367,7 +367,7 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opa
         return Ok(Reply::Return(0));
     }
     paint(ctx, API, this.0, |dll, canvas| {
-        let Thing::Bitmap(held) = thing(dll, API, bitmap.0)?.1 else { return Err(stranger(API)) };
+        let held = super::bitmap::bitmap(dll, API, bitmap.0)?;
         let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity, linear: sampling.0 == LAST_SAMPLING, opaque: false };
         let planned = spread(&canvas, drawing, place, source).map_err(|case| unsupported(API, case))?;
         Ok(planned.map(|(placed, source)| Step::Fill(placed, Box::new(source))))
@@ -460,8 +460,18 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
     let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let shared = match thing(ctx.dll(), api, bitmap)?.1 {
+        Thing::Shared(shared) => Some(*shared),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => None,
+    };
+    if shared.is_some() && !target(ctx.dll(), api, this)?.queue.pending() {
+        return Ok(());
+    }
     let mut queue = core::mem::replace(&mut change(ctx, api, this)?.queue, Queue::new());
-    queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image);
+    match shared {
+        Some(shared) => super::surface::run(ctx, api, shared, &mut queue)?,
+        None => queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image),
+    }
     change(ctx, api, this)?.queue = queue;
     Ok(())
 }

@@ -5,12 +5,11 @@
 
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Index, Number, ValueType};
-use super::bits::{A8R8G8B8, X8R8G8B8};
+use sake_d3d9_core::d3d9::bits::{A8R8G8B8, X8R8G8B8};
 use super::object::counts::{pin, unpin};
 use super::device::{TARGETS, USAGE_RENDERTARGET};
 use super::image::{Image, POOL_DEFAULT, Shape, put_words};
 use super::object::{Kind, Surface, give_child};
-use super::state::{Key, State};
 use super::texture::LARGEST;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
@@ -18,95 +17,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
-use sake_raster::geom::Rect;
-
-/// 視野の奥と手前の深度の、最も小さい隔たり。
-const THINNEST: f32 = 0.001;
-
-/// 描く先の中の、描くことと塗ることを収める範囲 (D3DVIEWPORT9)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Viewport {
-    /// 左・上・幅・高さ・最も手前と最も奥の深度 (単精度のビット)。
-    words: [u32; 6],
-}
-
-impl Viewport {
-    /// 装置の状態 `state` の視野。
-    ///
-    /// # 契約
-    /// - 拒む: 六語でない視野なら `End`
-    /// - 後: 最後に据えた視野か、描く先の全体 @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9block::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    pub(super) fn of(state: &State) -> Result<Self, End> {
-        Ok(Viewport { words: state.words(Key::Viewport).ok_or(sake::win::state("六語でない視野"))? })
-    }
-
-    /// 視野の六語。
-    ///
-    /// # 契約
-    /// - 後: D3DVIEWPORT9 の語 @test(sake::guests d3d9view::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    pub(super) const fn words(self) -> [u32; 6] {
-        self.words
-    }
-
-    /// 渡された D3DVIEWPORT9 の視野。奥が手前より [`THINNEST`] 以上深くなければ、奥が半分以上なら手前を、他は奥を動かして隔てる。
-    ///
-    /// # 契約
-    /// - 後: 範囲は渡した語のまま。深度は隔たりが足りていれば渡した語のまま、足りなければ冒頭の規則で動かした組 @test(sake::guests d3d9view::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
-    pub(super) fn new(words: [u32; 6]) -> Self {
-        let [left, top, width, height, near, far] = words;
-        let (from, to) = (f32::from_bits(near), f32::from_bits(far));
-        let (near, far) = if to - from < THINNEST {
-            if to >= 0.5 { ((to - THINNEST).to_bits(), far) } else { (near, (from + THINNEST).to_bits()) }
-        } else {
-            (near, far)
-        };
-        Viewport { words: [left, top, width, height, near, far] }
-    }
-
-    /// 形 `shape` の面の中の、この視野の画素の範囲。
-    ///
-    /// # 契約
-    /// - 後: 視野と面の両方に入る画素の全て。無ければ空の矩形 @kani(d3d9_viewport_areas) @test(sake::guests d3d9view::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (面の中へ切る)
-    pub(super) fn area(self, shape: Shape) -> Rect<u32> {
-        let [left, top, width, height, _, _] = self.words;
-        // 左と上は符号のある数で、面の左や上の外からも始まる。
-        let span = |start: u32, len: u32| match start.cast_signed() {
-            before @ ..0 => (0, len.saturating_sub(before.unsigned_abs())),
-            0.. => (start, start.saturating_add(len)),
-        };
-        let ((left, right), (top, bottom)) = (span(left, width), span(top, height));
-        Rect { left, top, right, bottom }.overlap(shape.bounds()).unwrap_or_default()
-    }
-
-    /// 形 `shape` の面の中の、三角形を描く画素の範囲。
-    ///
-    /// # 契約
-    /// - 後: 面の左か上の外から始まる視野なら空、他は [`Viewport::area`] @kani(d3d9_viewport_areas) @test(sake::guests d3d9view::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (面の中へ切る)
-    pub(super) fn drawn(self, shape: Shape) -> Rect<u32> {
-        let [left, top, _, _, _, _] = self.words;
-        if left.cast_signed() < 0 || top.cast_signed() < 0 { Rect::default() } else { self.area(shape) }
-    }
-
-    /// 形 `shape` の面の左上から始まり、面からはみ出さないか。
-    ///
-    /// # 契約
-    /// - 後: 左と上が 0 で、幅と高さが面以下なら真 @kani(d3d9_viewport_areas) @test(sake::guests d3d9shade::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (比べるだけ)
-    pub(super) const fn cornered(self, shape: Shape) -> bool {
-        let [left, top, width, height, _, _] = self.words;
-        left == 0 && top == 0 && width <= shape.width && height <= shape.height
-    }
-}
 
 /// IDirect3DDevice9::SetRenderTarget。
 ///

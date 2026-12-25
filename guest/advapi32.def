@@ -69,8 +69,12 @@ RegOpenKeyA@12
 RegOpenKeyExA@20
 RegOpenKeyExW@20
 RegOpenKeyW@12
+RegQueryInfoKeyA@48
+RegQueryInfoKeyW@48
+RegQueryValueA@16
 RegQueryValueExA@24
 RegQueryValueExW@24
+RegSetValueA@20
 RegSetValueExA@24
 RegSetValueExW@24
 SetSecurityDescriptorDacl@16

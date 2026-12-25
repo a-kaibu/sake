@@ -1,0 +1,15 @@
+xaudiobustail: start
+reshaped passes=0x00000007
+tail passes=0x00000007
+stopped passes=0x00000007
+sent.loud passes=0x00000007
+sent.side passes=0x00000007
+sent.matrix passes=0x00000007
+sent.bus.side passes=0x00000007
+three passes=0x00000007
+chained passes=0x00000007
+late passes=0x00000007
+gathered passes=0x00000007
+paired passes=0x00000007
+release=0x00000000
+xaudiobustail: end

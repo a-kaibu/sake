@@ -6,9 +6,9 @@
 //! 写さない。CreateOffscreenPlainSurface の DEFAULT の面へは、同じ種類の面からだけ写せる (guest/d3d9copy.golden)。
 
 use sake::win::args::{ComObject, Flags};
-use super::bits::lockable;
+use sake_d3d9_core::d3d9::bits::lockable;
 use super::copy::{extent, paste, texels};
-use super::image::{Shape, Spot, corner_offset};
+use super::image::{Extent, Shape, Spot, corner_offset};
 use super::object::Class;
 use super::scale::{Axis, scaled};
 use super::{D3D_OK, D3d9, INVALIDCALL};
