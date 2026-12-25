@@ -7874,6 +7874,11 @@ about = "名前付きのパイプの非同期の端を完了ポートに結ん�
 golden = true
 
 [[guest]]
+name = "npchild"
+about = "別のプロセスとつなぐ名前付きのパイプのゲスト (`guest/npchild.c`)。"
+golden = true
+
+[[guest]]
 name = "npstate"
 about = "名前付きのパイプのつながりの段階ごとの答え、待つ読み書き、待たない設定、向きのゲスト (`guest/npstate.c`)。"
 golden = true
