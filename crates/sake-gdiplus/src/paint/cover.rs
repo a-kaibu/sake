@@ -30,11 +30,10 @@ impl Strip {
     /// # 契約
     /// - 後: 範囲の中の画素の数は変わらず、外は 0 @kani(gdiplus_clipped_strips)
     pub(super) fn trimmed(mut self, columns: &Range<u32>) -> Strip {
-        for (count, at) in self.counts.iter_mut().zip(self.first..) {
-            if !columns.contains(&at) {
-                *count = 0;
-            }
-        }
+        let head = host_len(columns.start.saturating_sub(self.first)).min(self.counts.len());
+        let tail = host_len(columns.end.saturating_sub(self.first)).min(self.counts.len());
+        self.counts.iter_mut().take(head).for_each(|count| *count = 0);
+        self.counts.iter_mut().skip(tail).for_each(|count| *count = 0);
         self
     }
 }
