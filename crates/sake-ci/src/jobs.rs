@@ -24,7 +24,7 @@ const ALL_TESTS: usize = 4;
 const BY_PATH: [(&str, &[&str]); 7] = [
     ("oracle-cpu", &["crates/sake-cpu/", "crates/sake-x64/", "crates/sake-isa/", "crates/sake-num/", "crates/sake-harness/", "checks/x86-oracle/", "checks/testfloat/", "checks/sst/", "rust-toolchain.toml"]),
     ("oracle-types", &["crates/sake-win64/src/types/", "checks/win32-types/", "rust-toolchain.toml"]),
-    ("arm64", &["crates/sake-linux/", "crates/sake-arm64/", "crates/sake-process/", "crates/sake-files/", "crates/sake-testkit/build.rs", "crates/sake-testkit/src/linux.rs", "crates/sake-guestbuild/", "guest/linux/"]),
+    ("arm64", &["crates/sake-linux/", "crates/sake-linux-core/", "crates/sake-arm64/", "crates/sake-process/", "crates/sake-files/", "crates/sake-testkit/build.rs", "crates/sake-testkit/src/linux.rs", "crates/sake-guestbuild/", "guest/linux/"]),
     ("bench", &[".cargo/config.toml", "rust-toolchain.toml", "node/bench", "crates/sake-ci/src/bench.rs", "crates/sake-bench/", "crates/sake-census/", "crates/sake-wasmi/", "docs/bench.json", "docs/memory-budget.json"]),
     ("cross", &["docs/trials.tsv", "docs/trial-input/", "crates/sake-trials/src/runs.rs"]),
     ("kikizake", &["docs/kikizake.rev", "crates/sake-ci/src/kikizake.rs", "crates/sake-ci/src/recorded.rs"]),
