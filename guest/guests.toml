@@ -3983,6 +3983,11 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "shfileop"
+about = "SHFileOperationA・SHFileOperationW の写す・移す・消す・名前を変える、の答えと残るファイルのゲスト (`guest/shfileop.c`)。"
+golden = true
+
+[[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
 golden = true
