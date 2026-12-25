@@ -725,7 +725,18 @@ process_globals = ["src/alloc.rs"]
 
 [component.sake-quartz]
 about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
-dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1", "sake-save", "sake-user32"]
+dependencies = ["flux-rs", "kome", "sake", "sake-quartz-core", "sake-mpeg1", "sake-save", "sake-user32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-quartz-core]
+about = "DirectShow の MPEG の流れの純粋な計算。ゲストの状態もホストも持たない"
+dependencies = ["flux-rs", "sake-mpeg1", "sake-raster", "sake-save"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

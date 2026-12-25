@@ -871,8 +871,19 @@ dependencies = [
  "kome",
  "sake",
  "sake-mpeg1",
+ "sake-quartz-core",
  "sake-save",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-quartz-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-mpeg1",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]

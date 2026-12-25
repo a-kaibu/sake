@@ -1,3 +1,6 @@
+use proptest::collection::vec;
+use proptest::prelude::*;
+
 use super::{Facts, Moment, Progress, Stream, Unplayable, bit_rate};
 
 const CLIP: &[u8] = include_bytes!("../../../../guest/mpegdec/clip.mpg");
@@ -262,4 +265,31 @@ fn bit_rates_are_the_measured_ones() {
     assert_eq!(bit_rate(1, Moment(0)), None);
     assert_eq!(bit_rate(1, Moment(-1)), None);
     assert_eq!(bit_rate(u32::MAX, Moment(1)), None);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(16))]
+
+    /// 渡すバイトの区切り方を変えても、同じ絵の時刻と PCM になる。
+    #[test]
+    fn the_output_does_not_depend_on_how_the_bytes_are_cut(part in 1..20_000usize) {
+        let (mut whole, _) = examined(CLIP).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        let (mut cut, _) = examined(CLIP).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        let expected = played(&mut whole, CLIP, PART).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        let found = played(&mut cut, CLIP, part).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        prop_assert_eq!(found, expected);
+    }
+
+    /// 壊れたバイトを渡しても、止まらずに答える。
+    #[test]
+    fn broken_bytes_end_without_a_panic(changes in vec((any::<prop::sample::Index>(), any::<u8>()), 1..40), part in 1000..8000usize) {
+        let mut data = CLIP.to_vec();
+        for (at, byte) in changes {
+            let index = at.index(data.len());
+            data[index] = byte;
+        }
+        if let Ok((mut stream, _)) = examined(&data) {
+            drop(played(&mut stream, &data, part));
+        }
+    }
 }
