@@ -145,12 +145,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u32, },
 >;
 `sake::svc::files::Files` = {
-  1 list { 1 u32, 2 `sake::svc::files::OpenFile`, },
+  1 list { 1 u32, 2 `sake::svc::files::SavedFile`, },
   2 u32,
   3 list { 1 list packed u8, 2 u64, },
   4 list { 1 list packed u8, 2 `sake::svc::attributes::Marks`, },
   5 `sake::svc::stamps::Stamps`,
   6 list `sake::svc::files::Lock`,
+  7? list list packed u8,
 };
 `sake::svc::files::Held` = {
   1 u64,
@@ -163,22 +164,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake::svc::files::span::Span`,
   3 `sake::svc::files::hold::Hold`,
 };
-`sake::svc::files::OpenFile` = {
+`sake::svc::files::SavedFile` = {
   1 u64,
   2 list packed u8,
   3 bool,
   4 bool,
-  5 `sake::svc::files::Share`,
+  5 `sake::svc::files::opening::Share`,
   6 u64,
   7 u32,
   8 u32,
   9 `sake::svc::files::Unsent`,
   10 `sake::svc::stamps::Pinned`,
-};
-`sake::svc::files::Share` = {
-  1 bool,
-  2 bool,
-  3 bool,
+  11? bool,
+  12? { 1? bool, },
+  13? bool,
 };
 `sake::svc::files::Unsent` = <
   1 {},
@@ -189,6 +188,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake::svc::files::opening::Share` = {
+  1 bool,
+  2 bool,
+  3 bool,
+};
 `sake::svc::files::span::Span` = {
   1 u64,
   2 u64,
