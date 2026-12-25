@@ -1,5 +1,6 @@
 //! 一つのメッセージ (MSG) の形と時刻と、取り出すメッセージの選び方。
 
+use sake_save::Save;
 use super::{Hwnd, Point};
 use kome::Instant;
 
@@ -118,23 +119,28 @@ pub const fn in_range((first, last): (u32, u32), message: u32) -> bool {
 }
 
 /// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Filter {
     /// 宛先。
+    #[save(1)]
     pub target: Target,
     /// 番号の範囲。上限 0 は上限なし、逆順は両端を含む区間の外側。`None` なら全て。
+    #[save(2)]
     pub range: Option<(u32, u32)>,
 }
 
 /// 取り出すメッセージの宛先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Target {
     /// 全て (hwnd が NULL)。
+    #[save(1)]
     Any,
     /// スレッドへのメッセージだけ (hwnd が -1)。
+    #[save(2)]
     Thread,
     /// このウィンドウへのメッセージだけ。
-    Window(Hwnd),
+    #[save(3)]
+    Window(#[save(1)] Hwnd),
 }
 
 impl Filter {

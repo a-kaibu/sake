@@ -5,6 +5,7 @@
 //! 動いている数が作った時の上限に届いている間は知らせを渡さず、受けたスレッドが別のことを待つと次のスレッドへ渡す (Windows 実機:
 //! guest/iocp.golden の woken・limit)。起こすのには、番地ごとの列 ([`super::park`]) と同じスレッドごとの合図を使う。
 
+use sake_save::Save;
 use crate::win::args::{Bool32, DataLength, Millis, Number};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -32,11 +33,13 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// 完了ポートの識別と、そのハンドルを待つ合図。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct PortKey {
     /// 作った順の番号 (使い回さない)。
+    #[save(1)]
     number: u32,
     /// 知らせが残る間だけ立つ合図。
+    #[save(2)]
     pub(in crate::win) ready: ObjectId,
 }
 
@@ -58,24 +61,32 @@ pub(in crate::win) struct Packet {
 }
 
 /// 知らせを受ける関数と、受けたものを書く場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Want {
     /// GetQueuedCompletionStatus。
+    #[save(1)]
     One {
         /// 転送量を書く場所。
+        #[save(1)]
         count: Va,
         /// 結んだ値を書く場所。
+        #[save(2)]
         key: Va,
         /// OVERLAPPED の番地を書く場所。
+        #[save(3)]
         overlapped: Va,
     },
     /// GetQueuedCompletionStatusEx。
+    #[save(2)]
     Many {
         /// OVERLAPPED_ENTRY の並び。
+        #[save(1)]
         entries: Va,
         /// 並びの長さ。
+        #[save(2)]
         room: u32,
         /// 受けた数を書く場所。
+        #[save(3)]
         removed: Va,
     },
 }

@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use kome::ThreadId;
 use sake_cpu::exec::Access;
 
@@ -25,21 +26,40 @@ use crate::win::{Pending, Reply};
 const API: &str = "GetWindowTextA";
 
 /// 受け手の答えを待つ間の、二つの入れ物。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Text {
     /// 受け手に渡した入れ物の Global のブロック。
+    #[save(1)]
     block: u32,
     /// 受け手に渡した入れ物の番地。
+    #[save(2)]
     shared: Va,
     /// 呼ぶ側の入れ物の番地。
+    #[save(3)]
     buffer: Va,
     /// 呼ぶ側の入れ物の大きさ。
+    #[save(4)]
     size: Size,
 }
 
 /// 正の大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(through = u32)]
 struct Size(u32);
+
+impl From<&Size> for u32 {
+    fn from(size: &Size) -> u32 {
+        size.0
+    }
+}
+
+impl TryFrom<u32> for Size {
+    type Error = sake_save::LoadError;
+
+    fn try_from(size: u32) -> Result<Size, Self::Error> {
+        Size::new(size).ok_or(sake_save::LoadError::Malformed)
+    }
+}
 
 impl Size {
     /// # 契約

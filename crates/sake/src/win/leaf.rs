@@ -459,9 +459,11 @@ impl Proceed {
 }
 
 /// 葉の DLL の続き。どの DLL のものかと、書いた続き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Resume {
+    #[save(1)]
     dll: Dll,
+    #[save(2)]
     next: Vec<u8>,
 }
 

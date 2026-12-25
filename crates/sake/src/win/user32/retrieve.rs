@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -52,62 +53,80 @@ const DOUBLE_CLICK_HALF: i32 = 2;
 const RETRIES: u32 = 5;
 
 /// 取り出し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum How {
     /// GetMessageA (無ければ待つ)。
+    #[save(1)]
     Get,
     /// PeekMessageA。
+    #[save(2)]
     Peek {
         /// 取り除くか (PM_REMOVE)。
+        #[save(1)]
         remove: bool,
     },
 }
 
 /// 入力のメッセージの段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 初めから選ぶ。
+    #[save(1)]
     Fresh,
     /// WM_NCHITTEST の戻りを待つ。
+    #[save(2)]
     Hitting {
         /// 入力の番号。
+        #[save(1)]
         serial: u64,
     },
     /// WM_MOUSEACTIVATE の戻りを待つ。
+    #[save(3)]
     Activating {
         /// 入力の番号。
+        #[save(1)]
         serial: u64,
         /// WM_NCHITTEST の答え。
+        #[save(2)]
         hit: Hit,
     },
     /// WM_SETCURSOR の戻りを待つ。
+    #[save(4)]
     Cursoring {
         /// 入力の番号。
+        #[save(1)]
         serial: u64,
         /// WM_NCHITTEST の答え。
+        #[save(2)]
         hit: Hit,
     },
 }
 
 /// 取り出したメッセージの渡し先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Out {
     /// ゲストの MSG。
-    Guest(Va),
+    #[save(1)]
+    Guest(#[save(1)] Va),
     /// モーダルのダイアログのメッセージの輪 ([`super::dialog::modal`])。
-    Dialog(Hwnd),
+    #[save(2)]
+    Dialog(#[save(1)] Hwnd),
 }
 
 /// 取り出しの途中。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Retrieve {
     /// メッセージの渡し先。
+    #[save(1)]
     pub out: Out,
     /// 選び方。
+    #[save(2)]
     pub filter: Filter,
     /// 取り出し方。
+    #[save(3)]
     pub how: How,
     /// 入力の段。
+    #[save(4)]
     pub stage: Stage,
 }
 

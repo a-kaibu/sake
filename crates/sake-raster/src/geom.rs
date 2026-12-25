@@ -3,6 +3,7 @@
 //!
 //! 長方形と点の型はここだけで定義する。
 
+use sake_save::Save;
 use sake_num::Clamped;
 
 /// 長方形 (left, top, right, bottom)。左と上の辺を含み、右と下の辺を含まない。
@@ -20,11 +21,13 @@ pub struct Rect<T> {
 }
 
 /// 点。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Point<T> {
     /// 横。
+    #[save(1)]
     pub x: T,
     /// 縦。
+    #[save(2)]
     pub y: T,
 }
 

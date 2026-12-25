@@ -7,6 +7,7 @@
 //! 後でマウスのメッセージを捨てる (ホイールは配る)。HTTRANSPARENT は WM_SETCURSOR を送らず、ホイールも
 //! 含めて捨てる (下に同じスレッドのウィンドウが無いとき)。Windows 実機: guest/nchit.golden。
 
+use sake_save::Save;
 use super::Message;
 use super::input::point_lparam;
 
@@ -37,14 +38,17 @@ pub enum Fate {
 }
 
 /// WM_NCHITTEST の答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Hit {
     /// クライアント (HTCLIENT)。
+    #[save(1)]
     Client,
     /// 下のウィンドウへ通す (HTTRANSPARENT)。
+    #[save(2)]
     Transparent,
     /// クライアントの外。値は当たりの番号 (HTCAPTION など。HTNOWHERE・HTERROR も含む)。
-    Outside(u32),
+    #[save(3)]
+    Outside(#[save(1)] u32),
 }
 
 impl Hit {
