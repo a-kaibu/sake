@@ -1,6 +1,7 @@
 /*
  * OpenFile の縦断シナリオ (kernel32)。名前と旗の組ごとに、答え (-1・0・1・ハンドル) と最後のエラー、OFSTRUCT の中身、呼んだ後に
- * ファイルが在るかを書く。道筋の始めの今のディレクトリは「.」にする。
+ * ファイルが在るかを書く。道筋の始めの今のディレクトリは「.」にする。予約の二語は、書かれていなければ kept、ファイルの書いた
+ * 時刻の MS-DOS の日付と時刻なら utc か local、他はそのままの値。
  */
 #include "out.h"
 
@@ -15,6 +16,9 @@ typedef struct {
 IMPORT int WINAPI OpenFile(LPCSTR name, OPENED *opened, DWORD style);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char *name);
+IMPORT BOOL WINAPI GetFileTime(HANDLE file, unsigned long long *created, unsigned long long *read, unsigned long long *written);
+IMPORT BOOL WINAPI FileTimeToLocalFileTime(const unsigned long long *utc, unsigned long long *local);
+IMPORT BOOL WINAPI FileTimeToDosDateTime(const unsigned long long *time, unsigned short *date, unsigned short *clock);
 
 #define MARK 1234u
 #define COUNT(list) (sizeof(list) / sizeof((list)[0]))
@@ -38,13 +42,44 @@ static void make(const char *name, DWORD size) {
     CloseHandle(file);
 }
 
+static void stamped(const char *name, const OPENED *opened) {
+    unsigned long long written = 0;
+    unsigned long long local = 0;
+    unsigned short utc_words[2] = {0, 0};
+    unsigned short local_words[2] = {0, 0};
+    HANDLE file;
+    if (opened->reserved[0] == 0xCDCD && opened->reserved[1] == 0xCDCD) {
+        put(" reserved=kept");
+        return;
+    }
+    file = CreateFileA(name, GENERIC_READ, 1, NULL, OPEN_EXISTING, 0, NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        GetFileTime(file, NULL, NULL, &written);
+        CloseHandle(file);
+        FileTimeToDosDateTime(&written, &utc_words[0], &utc_words[1]);
+        FileTimeToLocalFileTime(&written, &local);
+        FileTimeToDosDateTime(&local, &local_words[0], &local_words[1]);
+    }
+    if (opened->reserved[0] == utc_words[0] && opened->reserved[1] == utc_words[1]) {
+        put(" reserved=utc");
+    } else if (opened->reserved[0] == local_words[0] && opened->reserved[1] == local_words[1]) {
+        put(" reserved=local");
+    } else {
+        put_value(" reserved", opened->reserved[0]);
+        put_value(":", opened->reserved[1]);
+    }
+}
+
 static void openfile(void) {
-    static const DWORD STYLES[] = {0, 1, 2, 3, 0x10, 0x20, 0x30, 0x40, 0x70, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x4000, 0x8000, 0x4001, 0x1001, 0x4400, 0x80000000u};
+    static const DWORD STYLES[] = {0, 1, 2, 3, 0x10, 0x20, 0x30, 0x40, 0x70, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x4000, 0x8000, 0x4001, 0x1001, 0x4400, 0x8400, 0x80000000u};
     static const char *const NAMES[] = {"more\\one.txt", "more\\gone.txt", "none\\gone.txt", "more\\sub", "", "one.txt"};
     static char here[260];
     DWORD prefix = GetCurrentDirectoryA(sizeof here, here);
     DWORD i;
     DWORD k;
+    if (prefix != 0 && here[prefix - 1] == '\\') {
+        prefix--;
+    }
     for (i = 0; i < COUNT(NAMES); i++) {
         for (k = 0; k < COUNT(STYLES); k++) {
             OPENED opened;
@@ -53,7 +88,7 @@ static void openfile(void) {
             for (at = 0; at < sizeof opened; at++) {
                 ((char *)&opened)[at] = (char)0xCD;
             }
-            if (STYLES[k] == 0x8000) {
+            if (STYLES[k] == 0x8000 || STYLES[k] == 0x400 || STYLES[k] == 0x8400) {
                 /* 前に開いたファイルを、構造体の道筋で開き直す。 */
                 SetLastError(MARK);
                 file = OpenFile(NAMES[i], &opened, 0);
@@ -74,7 +109,7 @@ static void openfile(void) {
             put_value(" size", opened.size);
             put_value(" fixed", opened.fixed);
             put_value(" code", opened.error);
-            put_value(" reserved", opened.reserved[0] == 0xCDCD && opened.reserved[1] == 0xCDCD);
+            stamped(NAMES[i], &opened);
             put(" path=[");
             if ((unsigned char)opened.path[0] == 0xCD) {
                 put("~");
