@@ -8105,6 +8105,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64mapping"
+about = "x64 の環境変数 (W 版)・性能カウンタの周波数・ファイルの写像のゲスト (`guest/x64mapping.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64locks"
 about = "x64 のヒープ・錠・スレッドごとの記憶域・スレッドの縦断シナリオのゲスト (`guest/x64locks.c`)。"
 golden = true
