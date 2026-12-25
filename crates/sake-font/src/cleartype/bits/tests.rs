@@ -74,7 +74,7 @@ const FOLDED: &str = "\
 
 #[test]
 fn every_level_goes_to_the_nearest_shade() {
-    let shades: std::collections::BTreeSet<[u8; 3]> = (0..super::PAIRED).map(super::shade).collect();
+    let shades: sake_ordered::BTreeSet<[u8; 3]> = (0..super::PAIRED).map(super::shade).collect();
     assert_eq!(shades.len(), 115);
     let digits = |text: &str| <[u8; 3]>::try_from(text.bytes().map(|digit| digit - b'0').collect::<Vec<u8>>()).unwrap();
     for pair in FOLDED.split_whitespace() {

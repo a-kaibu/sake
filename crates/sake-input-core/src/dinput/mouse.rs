@@ -1,12 +1,11 @@
 //! マウスのデータの形式 (dinput.lib の `c_dfDIMouse`) と状態 (DIMOUSESTATE)。
 
-use super::ids::{AXES, KEY};
+use super::guids::{AXES, KEY};
 use super::keyboard::{FORMAT_SIZE, OBJECT_SIZE};
 use super::layout::{Axis, Layout, Place};
-use sake_user32::Travel;
 
 /// 状態の大きさ (三つの軸の 4 バイトずつと、四つのボタンの 1 バイトずつ)。
-pub(super) const STATE_LEN: u32 = 16;
+pub const STATE_LEN: u32 = 16;
 /// オブジェクトの数 (三つの軸と四つのボタン)。
 const OBJECTS: u32 = 7;
 /// DIDF_RELAXIS (軸は動きの量)。
@@ -24,7 +23,8 @@ const OPTIONAL: u32 = 0x8000_0000;
 /// - 後: `c_dfDIMouse` と同じ大きさ・旗・数なら真 @kani(dinput_mouse_format)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub(super) const fn is_mouse(words: [u32; 6]) -> bool {
+#[must_use]
+pub const fn is_mouse(words: [u32; 6]) -> bool {
     let [size, object_size, flags, data_size, count, _objects] = words;
     size == FORMAT_SIZE && object_size == OBJECT_SIZE && flags == DIDF_RELAXIS && data_size == STATE_LEN && count == OBJECTS
 }
@@ -35,7 +35,8 @@ pub(super) const fn is_mouse(words: [u32; 6]) -> bool {
 /// - 後: 0 から 2 は 4 バイトずつの X・Y・Z の軸で、Z だけは無くてもよい。3 から 6 は 12 バイト目からの種類を問わないボタンで、後の二つは無くてもよい。どれとも違えば偽 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_mouse_format)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub(super) fn is_part(index: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> bool {
+#[must_use]
+pub fn is_part(index: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> bool {
     let [x, y, z] = AXES;
     let expected = match index {
         0 => (Some(x), [0, ANY_AXIS, 0]),
@@ -56,14 +57,15 @@ pub(super) fn is_part(index: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> bo
 /// - 後: 構造体の大きさと DIDF_RELAXIS が `c_dfDIMouse` と同じで、オブジェクトが一つなら真 (データの大きさは [`single`] が見る) @kani(dinput_single_axis)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub(super) const fn is_single(words: [u32; 6]) -> bool {
+#[must_use]
+pub const fn is_single(words: [u32; 6]) -> bool {
     let [size, object_size, flags, _data_size, count, _objects] = words;
     size == FORMAT_SIZE && object_size == OBJECT_SIZE && flags == DIDF_RELAXIS && count == 1
 }
 
 /// オブジェクトを一つだけ持つ形式の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Single {
+pub enum Single {
     /// 据えられる形。
     Set(Layout),
     /// DIERR_INVALIDPARAM。
@@ -79,7 +81,8 @@ pub(super) enum Single {
 /// - 後: 置き場がデータの外なら `Invalid`。X・Y・Z の軸は 4 バイトの全体か 8 バイトの後ろの半分に置く。マウスに無いオブジェクト (キー、軸の GUID のボタン) は、無くてもよい印 (DIDFT_OPTIONAL) が無ければ `Invalid` @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
-pub(super) fn single(data_size: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> Single {
+#[must_use]
+pub fn single(data_size: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> Single {
     let [offset, kind, flags] = words;
     let [x, y, z] = AXES;
     let axis = match guid {
@@ -118,10 +121,10 @@ pub(super) fn single(data_size: u32, guid: Option<[u8; 16]>, words: [u32; 3]) ->
 ///
 /// 篩型で絞らない: 動きとボタンはどの値でも (並べるだけ)
 #[must_use]
-pub(super) const fn state(moved: Travel, buttons: [u8; 3]) -> [u8; 16] {
-    let [x0, x1, x2, x3] = moved.x.to_le_bytes();
-    let [y0, y1, y2, y3] = moved.y.to_le_bytes();
-    let [z0, z1, z2, z3] = moved.wheel.to_le_bytes();
+pub const fn state([x, y, wheel]: [i32; 3], buttons: [u8; 3]) -> [u8; 16] {
+    let [x0, x1, x2, x3] = x.to_le_bytes();
+    let [y0, y1, y2, y3] = y.to_le_bytes();
+    let [z0, z1, z2, z3] = wheel.to_le_bytes();
     let [left, right, middle] = buttons;
     [x0, x1, x2, x3, y0, y1, y2, y3, z0, z1, z2, z3, left, right, middle, 0]
 }
@@ -132,7 +135,8 @@ pub(super) const fn state(moved: Travel, buttons: [u8; 3]) -> [u8; 16] {
 /// - 後: 前の 4 バイトは 0、後ろの 4 バイトは `moved` @test(sake::guests dinputwheel::the_default_host_matches_windows) @kani(dinput_single_axis)
 ///
 /// 篩型で絞らない: 量はどの値でも (並べるだけ)
-pub(super) const fn late(moved: i32) -> [u8; 8] {
+#[must_use]
+pub const fn late(moved: i32) -> [u8; 8] {
     let [b0, b1, b2, b3] = moved.to_le_bytes();
     [0, 0, 0, 0, b0, b1, b2, b3]
 }

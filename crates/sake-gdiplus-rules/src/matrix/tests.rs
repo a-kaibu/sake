@@ -1,6 +1,6 @@
 //! 規則を Windows 実機の格子 (guest/gdipmat.golden) の全ての行と照らす。
 
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use super::{Matrix, Order};
 use crate::Point;
@@ -98,7 +98,7 @@ fn near(element: usize, negative: bool, shift: u32) -> Matrix {
 fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<(String, String)> {
     let (name, rest) = key.split_once(' ')?;
     if let Some(index) = name.strip_prefix('m').and_then(|index| index.parse::<usize>().ok()) {
-        let matrix = matrices[&index];
+        let matrix = matrices.get(&index).copied().unwrap();
         let head = value.split(' ').next().unwrap();
         let text = match rest {
             "elements" => row(OK, elements(&matrix))[1..].to_owned(),
@@ -112,7 +112,7 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
             "equal" => matrices.iter().map(|(other, by)| if *other == index || matrix.equals(by) { '1' } else { '0' }).collect(),
             "prepend" | "append" => {
                 let order = if rest == "prepend" { Order::Prepend } else { Order::Append };
-                format!("{head} {}", row(OK, elements(&matrix.multiplied(&matrices[&head.parse().unwrap()], order))))
+                format!("{head} {}", row(OK, elements(&matrix.multiplied(matrices.get(&head.parse().unwrap()).unwrap(), order))))
             }
             _ => {
                 let (order, at) = head.split_once('.').unwrap();

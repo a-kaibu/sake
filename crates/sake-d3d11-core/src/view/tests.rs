@@ -5,7 +5,7 @@ use crate::describe::{Refused, Unmeasured, buffer, linear, plane, volume};
 use crate::resource::{BIND_SHADER, Resource, Shape};
 use crate::unit::{family, typeless};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 const ROLES: [Role; 4] = [Role::Shader, Role::Target, Role::Depth, Role::Unordered];
 

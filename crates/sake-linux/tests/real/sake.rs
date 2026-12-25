@@ -64,6 +64,11 @@ pub(crate) fn reading() -> Tried<Reading> {
 
 /// `start` を `machine` の上で、`step_limit` 個までの命令で動かした結果。
 pub(crate) fn on<M: Machine>(machine: M, start: &Start<'_>, reading: Reading, step_limit: u64) -> Tried<Seen> {
+    sliced(machine, start, reading, step_limit, Options::default().slice)
+}
+
+/// [`on`] を、`slice` 命令ごとに順番を替えて動かす。
+pub(crate) fn sliced<M: Machine>(machine: M, start: &Start<'_>, reading: Reading, step_limit: u64, slice: u64) -> Tried<Seen> {
     let path = CString::new(start.path)?;
     let arguments: Vec<CString> = start.arguments.iter().map(|text| CString::new(*text)).collect::<Result<_, _>>()?;
     let mut words: Vec<&CStr> = vec![&path];
@@ -75,7 +80,7 @@ pub(crate) fn on<M: Machine>(machine: M, start: &Start<'_>, reading: Reading, st
     let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse().map(Some)?;
     let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
     let mut disk = Disk::new(start.identity, 0o700, reading, InMemory::new(1 << 28), host.wall(), Executable { name: &path, contents: start.exe }).map_err(|failure| format!("{failure:?}"))?;
-    let outcome = run(&mut host, &mut Whole(start.input), &mut disk, machine, contents, Options { lowest, step_limit, ..Options::default() });
+    let outcome = run(&mut host, &mut Whole(start.input), &mut disk, machine, contents, Options { lowest, step_limit, slice, ..Options::default() });
     let end = match outcome.end {
         End::Exited(code) => Finish::Exited(i32::from(code)),
         End::Signaled(signal) => Finish::Signaled(i32::from(signal.number())),

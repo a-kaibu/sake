@@ -4,8 +4,7 @@
 //! 丸めて置く。他は、同じ種類の字の並び ([`scripts`](super::scripts)) ごとに始まりを画素に丸め、命令の決めた送り幅を、測った幅に合わせて
 //! 詰めるか広げて ([`spread`](super::spread)) 足していく。等幅の書体だけは、字ごとに測った位置を画素に丸める。
 
-use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
+use sake_ordered::BTreeMap;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -663,25 +662,23 @@ impl Molds<'_> {
     /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&mut Self, (u16, i64)) -> Result<&Stamp, GdiplusCase>)]
     fn stamp(&mut self, (glyph, right): (u16, i64)) -> Result<&Stamp, GdiplusCase> {
-        match self.held.entry((glyph, right)) {
-            Entry::Occupied(held) => Ok(held.into_mut()),
-            Entry::Vacant(place) => {
-                let (style, down) = (self.style, self.down);
-                let made = |sized: &Sized<'_>| {
-                    let stamp = match style {
-                        Style::Gray => sized.gray(glyph, (right, down)),
-                        Style::Split | Style::Color => sized.colored(glyph, right),
-                        Style::Bare | Style::Fine | Style::Solid => sized.solid(glyph),
-                    };
-                    stamp.ok_or(GdiplusCase::UndrawableLetter)
+        let stamp = self.held.entry((glyph, right)).or_try_insert_with(|| {
+            let (style, down) = (self.style, self.down);
+            let made = |sized: &Sized<'_>| {
+                let stamp = match style {
+                    Style::Gray => sized.gray(glyph, (right, down)),
+                    Style::Split | Style::Color => sized.colored(glyph, right),
+                    Style::Bare | Style::Fine | Style::Solid => sized.solid(glyph),
                 };
-                let mut stamp = made(&self.sized)?;
-                if self.paced.ppem != self.sized.ppem {
-                    stamp.step = made(&self.paced)?.step;
-                }
-                Ok(place.insert(stamp))
+                stamp.ok_or(GdiplusCase::UndrawableLetter)
+            };
+            let mut stamp = made(&self.sized)?;
+            if self.paced.ppem != self.sized.ppem {
+                stamp.step = made(&self.paced)?.step;
             }
-        }
+            Ok(stamp)
+        })?;
+        Ok(stamp)
     }
 }
 

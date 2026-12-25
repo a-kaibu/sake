@@ -3,7 +3,7 @@
 //! 名前とテクスチャは別のもの: 名前を消しても、今のテクスチャにしている文脈がある間は、テクスチャは残る。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::error::GlError;
 use crate::texture::Target;
@@ -91,7 +91,7 @@ impl Library {
     /// # 契約
     /// - 後: 渡しただけの名前も数える @test(sake-gl texture::tests::names_come_in_one_run)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.names.is_empty()
     }
 
