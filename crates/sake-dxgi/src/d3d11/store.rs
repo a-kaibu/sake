@@ -6,7 +6,7 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::needs;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake_raster::shading::contents::Contents;
 
 /// 資源の中身のある所。

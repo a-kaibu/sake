@@ -11,7 +11,8 @@ use super::file::{Purpose, opened};
 use super::flow::{self, Flow, Origin, Tap};
 use super::needs;
 use super::objects::{Halt, add_ref, given, query_interface, release, settled, write};
-use super::rules::Refusal;
+use super::hresult::code;
+use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::{Va, len32};
 use sake::win::api::{Dll, api, unsupported};
@@ -117,11 +118,11 @@ fn stream_seek(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, low, high, origin, o
     const API: &str = "IWICStream::Seek";
     let number = flow::stream_number(ctx, API, this.0)?;
     if flow::flow(ctx.dll(), number)? == Flow::New {
-        return Ok(Reply::Return(Refusal::NotInitialized.code()));
+        return Ok(Reply::Return(code(Refusal::NotInitialized)));
     }
     let origin = match Origin::of(origin.0) {
         Ok(origin) => origin,
-        Err(refusal) => return Ok(Reply::Return(refusal.code())),
+        Err(refusal) => return Ok(Reply::Return(code(refusal))),
     };
     let tap = Tap::Inner(number);
     match flow::go(ctx, API, tap, origin, joined(low.0, high.0).cast_signed()) {
@@ -157,7 +158,7 @@ pub(super) const fn joined(low: u32, high: u32) -> u64 {
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 fn never(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Reply, End> {
     flow::stream_number(ctx, api, this)?;
-    Ok(Reply::Return(Refusal::NotImplemented.code()))
+    Ok(Reply::Return(code(Refusal::NotImplemented)))
 }
 
 /// IStream::SetSize。
@@ -201,7 +202,7 @@ fn stream_copy_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObject, 
 fn stream_commit(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _flags): (ComObject, Flags)) -> Result<Reply, End> {
     let number = flow::stream_number(ctx, "IWICStream::Commit", this.0)?;
     let unset = flow::flow(ctx.dll(), number)? == Flow::New;
-    Ok(Reply::Return(if unset { Refusal::NotInitialized.code() } else { S_OK }))
+    Ok(Reply::Return(if unset { code(Refusal::NotInitialized) } else { S_OK }))
 }
 
 /// IStream::Revert。
@@ -346,7 +347,7 @@ fn from_region(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, start, start_
     const API: &str = "IWICStream::InitializeFromIStreamRegion";
     let number = flow::stream_number(ctx, API, this.0)?;
     if under.0 == 0 {
-        return Ok(Reply::Return(Refusal::InvalidHandle.code()));
+        return Ok(Reply::Return(code(Refusal::InvalidHandle)));
     }
     let region = Flow::Region { under: under.0, start: joined(start.0, start_high.0), size: joined(size.0, size_high.0), at: Spot::At(0) };
     settled(flow::unset(ctx, number).and_then(|()| Ok(laid_over(ctx, API, number, under.0, region)?)))

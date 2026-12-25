@@ -19,7 +19,8 @@ use super::cases::WindowscodecsCase;
 use super::format::format_of;
 use super::needs;
 use super::objects::{Halt, Object, given, object, object_mut, write};
-use super::rules::{self, Refusal};
+use sake_windowscodecs_core::rect::{self, clipped};
+use sake_windowscodecs_core::refusal::Refusal;
 use super::transform::{Clipper, Turning};
 use sake::win::callback::{Callback, Then};
 use sake::guest::Va;
@@ -322,7 +323,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
             if failed(result) {
                 return Ok(Reply::Return(result));
             }
-            let rect = rules::clipped(words, size_in(contents)?)?;
+            let rect = clipped(words, size_in(contents)?)?;
             let held = object_mut(ctx, API, this)?;
             if !matches!(held, Object::Clipper(None)) {
                 return Err(Refusal::WrongState.into());
@@ -456,14 +457,14 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
         Call::Palette(palette) => passed(ctx, source, COPY_PALETTE, vec![Arg::Value(palette)])?,
         Call::Pixels(asked_rect, stride, bytes, out) => {
             let words = super::source::words_at(ctx, asked_rect, size)?;
-            if let Some(clipped) = rect {
-                let part = rules::clipped(words, size)?;
+            if let Some(cut) = rect {
+                let part = clipped(words, size)?;
                 given(Va::new(out))?;
-                let shifted = clipped.part(part).ok_or(Refusal::InvalidArgument)?;
+                let shifted = cut.part(part).ok_or(Refusal::InvalidArgument)?;
                 copied_from(ctx, source, [shifted.x, shifted.y, shifted.size.width, shifted.size.height], (stride, bytes, out))?
             } else {
                 let turner = turner.ok_or(state("向きの変換"))?;
-                let extent = rules::extent(words)?;
+                let extent = rect::extent(words)?;
                 given(Va::new(out))?;
                 plan::holds(turner.format, extent, stride, bytes)?;
                 if turner.turn.keeps() {

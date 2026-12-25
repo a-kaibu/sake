@@ -127,10 +127,11 @@ impl Tree {
             Some(Step { part: Part::Named(name), .. }) => Ok(name),
             Some(_) | None => Err(absent),
         };
-        let (shown, number, program) = (name(b"proc")?, name(&process.name())?, name(b"exe")?);
+        let (shown, number, program, arguments) = (name(b"proc")?, name(&process.name())?, name(b"exe")?, name(b"cmdline")?);
         let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
         let own = self.directory(all)?.entry(&number).ok_or(absent)?;
         self.unname(own, &program, rules.reading)?;
+        self.unname(own, &arguments, rules.reading)?;
         self.unname(all, &number, rules.reading)?;
         Ok(())
     }

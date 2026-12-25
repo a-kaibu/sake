@@ -3,7 +3,7 @@
 use sake::guest::Va;
 use super::object::{Kind, hand_out, place, release};
 use super::Dxgi;
-use super::status::Watches;
+use sake_d3d11_core::watches::Watches;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, api};

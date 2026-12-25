@@ -43,7 +43,8 @@ use sake_d3d11_core::vertices::Place;
 use self::states::State;
 use self::view::View;
 
-use crate::dxgi::object::{Id, Shape};
+use sake_d3d11_core::faces::Shape;
+use sake_d3d11_core::lives::Id;
 use sake::win::ole32::com::Interface;
 
 /// 装置の子の種類と状態。

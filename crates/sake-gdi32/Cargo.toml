@@ -12,6 +12,7 @@ description = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-gdi32-core.workspace = true
 sake-num.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true

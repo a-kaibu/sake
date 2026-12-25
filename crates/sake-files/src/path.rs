@@ -268,7 +268,7 @@ impl<S: Store> Files<S> {
         match &self.tree.node(id)?.body {
             Body::Link(to) => Ok(Cow::Borrowed(to)),
             Body::Magic(magic) => Ok(Cow::Owned(self.tree.pointed(*magic)?)),
-            Body::File | Body::Directory(_) | Body::Device(_) => Err(Refusal::Invalid.into()),
+            Body::File | Body::Directory(_) | Body::Device(_) | Body::Cmdline(_) => Err(Refusal::Invalid.into()),
         }
     }
 

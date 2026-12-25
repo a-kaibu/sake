@@ -26,7 +26,7 @@ mod needs;
 mod objects;
 pub mod proxies;
 pub mod reader;
-mod rules;
+mod hresult;
 pub mod scaler;
 mod source;
 pub mod shorts;

@@ -16,7 +16,7 @@ use sake::win::api::unsupported;
 use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
-use crate::dxgi::object::Id;
+use sake_d3d11_core::lives::Id;
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::paint::{Action, Fill};
 use sake::guest::len64;

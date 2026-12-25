@@ -110,3 +110,6 @@ pub(crate) fn touch(timevals: [[u8; 16]; 2]) -> Touch {
     });
     Touch { accessed, modified }
 }
+
+#[cfg(test)]
+mod tests;

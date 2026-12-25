@@ -173,3 +173,51 @@ pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
 pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<(), End> {
     sake::win::kernel32::folders::present(ctx.env(), parts)
 }
+
+/// kernel32 に、ゲストの名前 `name` の単位を読ませる (SHCreateDirectory の類)。
+///
+/// # 契約
+/// - 拒む: [`sake::win::kernel32::folders::tree::read_units`] の拒むもの
+/// - 後: 名前の単位 (読めなければ `Err` の答え) @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, sake::win::kernel32::folders::Chars) -> Result<Result<Vec<u16>, sake::win::Reply>, End>)]
+pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32, chars: sake::win::kernel32::folders::Chars) -> Result<Result<Vec<u16>, sake::win::Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    sake::win::kernel32::folders::tree::read_units(&mut Ctx::new(win, env, at), api, name, chars)
+}
+
+/// kernel32 に、ディレクトリを作る関数のセキュリティ属性を確かめさせる。
+///
+/// # 契約
+/// - 拒む: [`sake::win::kernel32::folders::tree::check_security`] の拒むもの
+/// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記述子の欄を読む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<(), End>)]
+pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    sake::win::kernel32::folders::tree::check_security(&mut Ctx::new(win, env, at), api, security)
+}
+
+/// kernel32 に、単位の名前 `units` のディレクトリを一つ作らせる。
+///
+/// # 契約
+/// - 拒む: [`sake::win::kernel32::folders::tree::create_directory_units`] の拒むもの
+/// - 後: 作れたかのエラー @test(sake::guests shmkdir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 変化の通知の途中で止まる
+///
+/// 篩型で絞らない: 単位はどの値でも (kernel32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u16]) -> Result<sake::win::error::WinError, End>)]
+pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, units: &[u16]) -> Result<sake::win::error::WinError, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    sake::win::kernel32::folders::tree::create_directory_units(&mut Ctx::new(win, env, at), api, units)
+}

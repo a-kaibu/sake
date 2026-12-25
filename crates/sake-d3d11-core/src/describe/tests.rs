@@ -1,8 +1,8 @@
 //! 資源の説明の確かめ方の性質。受けた資源が守ることと、受ける説明を一か所だけ崩したときの答えを確かめる。
 
-use super::{Refused, Unmeasured, buffer, linear, plane, volume};
+use super::{Refused, USE_SHADER, USE_TARGET, USE_UNORDERED, Unmeasured, buffer, linear, plane, surface_bind, usage_bind, volume};
 use crate::formats::support;
-use crate::resource::{Resource, Shape, Usage};
+use crate::resource::{BIND_SHADER, BIND_TARGET, BIND_UNORDERED, Resource, Shape, Usage};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
 /// 使い方・結び先・CPU の触り方: 受ける組を多く混ぜる。
@@ -71,6 +71,15 @@ fn sound_texture(resource: &Resource<()>, room: u32) {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn bindings_follow_the_usage_bits(usage in any::<u32>()) {
+        let bind = usage_bind(usage);
+        prop_assert_eq!(bind & BIND_SHADER != 0, usage & USE_SHADER != 0);
+        prop_assert_eq!(bind & BIND_TARGET != 0, usage & USE_TARGET != 0);
+        prop_assert_eq!(bind & BIND_UNORDERED != 0, usage & USE_UNORDERED != 0);
+        prop_assert_eq!(bind & !(BIND_SHADER | BIND_TARGET | BIND_UNORDERED), 0);
+    }
 
     /// 受けた 2D のテクスチャの説明は、もう一度渡しても同じ資源になる。
     #[test]
@@ -184,4 +193,19 @@ fn a_few_formats_bind_beyond_the_table() {
     // R10G10B10_XR_BIAS_A2 は深さの他を受ける。
     assert_eq!([8, 0x20, 0x80, 0x40].map(|bind| bound(0x59, bind)), [true, true, true, false]);
     assert!(!bound(0x58, 0x80));
+}
+
+/// 受ける使い道の結び先は旗ごとの結び先の和で、拒む旗と測っていない旗は他の旗と組んでも同じ答え。
+#[test]
+fn surface_binds_add_up() {
+    let whole = |usage: u32| (0..12).map(|bit| 1u32 << bit).filter(|flag| usage & flag != 0).try_fold(Ok(0), |sum, flag| match (sum, surface_bind(flag)?) {
+        (Ok(sum), Ok(bind)) => Some(Ok(sum | bind)),
+        (Err(refused), _) | (_, Err(refused)) => Some(Err(refused)),
+    });
+    for usage in 0..0x1000 {
+        assert_eq!(surface_bind(usage), whole(usage), "{usage:#x}");
+    }
+    assert_eq!([0x10, 0x20, 0x400, 0x80, 0x100].map(surface_bind), [BIND_SHADER, BIND_TARGET, BIND_UNORDERED, 0, 0].map(|bind| Some(Ok(bind))));
+    assert_eq!([0x40, 0x200].map(surface_bind), [Some(Err(Refused::Bad)); 2]);
+    assert_eq!([0x8, 0x800].map(surface_bind), [None; 2]);
 }

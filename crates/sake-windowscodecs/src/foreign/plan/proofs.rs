@@ -1,9 +1,13 @@
 //! 読み方の性質。
 
-use sake_image::{Format, Turn};
+use sake_image::{Format, Size, Turn};
 
 use super::Plan;
-use crate::rules::proofs::any_size;
+
+/// 任意の大きさ。
+fn any_size() -> Size {
+    Size { width: kani::any(), height: kani::any() }
+}
 
 /// 読みは源の矩形の行を、上から一度ずつ覆う。
 #[kani::proof]

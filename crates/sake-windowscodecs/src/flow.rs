@@ -15,7 +15,7 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::needs;
 use super::objects::{Halt, Object, object, read_many, write};
-use super::rules::Refusal;
+use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::{Va, host_len, len32};
 use sake::svc::files::FileKey;
