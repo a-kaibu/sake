@@ -39,6 +39,7 @@ harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }
 sake-vector = { path = "crates/sake-vector" }
 sake-variant = { path = "crates/sake-variant" }
 sake-num = { path = "crates/sake-num" }
+sake-save = { path = "crates/sake-save" }
 sake-save-macros = { path = "crates/sake-save-macros" }
 sake-isa = { path = "crates/sake-isa" }
 sake-unit-macros = { path = "crates/sake-unit-macros" }

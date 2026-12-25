@@ -665,6 +665,7 @@ dependencies = [
  "sake-harness",
  "sake-isa",
  "sake-num",
+ "sake-save",
 ]
 
 [[package]]

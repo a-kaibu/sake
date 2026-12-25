@@ -75,7 +75,7 @@ process_globals = []
 
 [component.sake-cpu]
 about = "x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない"
-dependencies = ["flux-rs", "sake-isa", "sake-num"]
+dependencies = ["flux-rs", "sake-isa", "sake-num", "sake-save"]
 unsafe = false
 # 整数の演算そのものを定義する crate で、x86 の演算を Rust の演算でそのまま書く。止まらないことは Kani の証明 (src/proofs.rs) が
 # 全ての入力について確かめる。

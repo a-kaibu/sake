@@ -54,6 +54,25 @@ enum Later {
 #[save(transparent)]
 struct Hwnd(u32);
 
+/// 偶数だけの値。
+#[derive(Save, Debug, PartialEq)]
+#[save(through = u32)]
+struct Even(u32);
+
+impl From<&Even> for u32 {
+    fn from(even: &Even) -> u32 {
+        even.0
+    }
+}
+
+impl TryFrom<u32> for Even {
+    type Error = u32;
+
+    fn try_from(value: u32) -> Result<Even, u32> {
+        if value.is_multiple_of(2) { Ok(Even(value)) } else { Err(value) }
+    }
+}
+
 /// 欄の値の型が引数の型。
 #[derive(Save, Clone, Copy, Debug, PartialEq)]
 struct Point<T> {
@@ -114,6 +133,13 @@ fn another_shape_is_refused() {
     assert_eq!(read::<BTreeSet<u32>>(&write(&vec![2u32, 2])), Err(LoadError::Malformed), "同じ値が二つの集合");
     assert_eq!(read::<BTreeMap<u32, u32>>(&write(&vec![(2u32, 0u32), (1, 0)])), Err(LoadError::Malformed), "順の違う表");
     assert_eq!(read::<Step>(&[&write(&Step::Idle)[..], &[0]].concat()), Err(LoadError::Malformed), "種類の後ろの余り");
+}
+
+#[test]
+fn a_value_that_breaks_its_type_is_refused() {
+    assert_eq!(write(&Even(4)), write(&4u32));
+    assert_eq!(read(&write(&4u32)), Ok(Even(4)));
+    assert_eq!(read::<Even>(&write(&5u32)), Err(LoadError::Malformed));
 }
 
 #[test]

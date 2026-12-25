@@ -76,7 +76,8 @@ pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 pub struct ReservedMxcsr(pub u32);
 
 /// MXCSR の値 (予約のビット 16 から 31 は型で持てない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+#[save(transparent)]
 pub struct Mxcsr(u16);
 
 impl Mxcsr {
@@ -235,11 +236,13 @@ impl Mxcsr {
 }
 
 /// SSE の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Sse {
     /// XMM0 から XMM7 (小さい順のバイトの 128 ビットの値)。
+    #[save(1)]
     pub xmm: [u128; 8],
     /// MXCSR。
+    #[save(2)]
     pub(crate) mxcsr: Mxcsr,
 }
 
