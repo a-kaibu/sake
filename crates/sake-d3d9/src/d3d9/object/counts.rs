@@ -24,7 +24,9 @@ use sake::win::api::unsupported;
 use crate::d3d9::cases::D3d9Case;
 use sake::win::ctx::Ctx;
 use sake::win::state;
-use sake_d3d9_core::common::lives::{self, Cleanup, Counts, Freed, Link, Objects, Refused, Remains};
+use crate::counts::Counted;
+pub(in crate::d3d9) use crate::counts::{drop_reference, pin, retain, unpin};
+use sake_d3d9_core::common::lives::{Counts, Link, Objects, Refused, Remains};
 use sake_d3d9_core::d3d9::state::objects_in;
 
 impl Objects for D3d9 {
@@ -67,6 +69,18 @@ impl Objects for D3d9 {
     }
 }
 
+impl Counted for D3d9 {
+    fn stopped(api: &'static str, refused: Refused) -> End {
+        match refused {
+            Refused::Missing => unsupported(api, D3d9Case::NotDirect3dObject),
+            Refused::Full => End::Limit(Resource::Objects),
+            Refused::NotPinned => state("留めていない Direct3D 9 のオブジェクト"),
+            Refused::Lent => unsupported(api, D3d9Case::DcOutlivesSurface),
+            Refused::Broken(why) => state(why),
+        }
+    }
+}
+
 /// 消える面の中身の領域 `memory`。DC を貸したまま (`lent`) なら消せない。
 const fn returned(memory: Option<Va>, lent: bool) -> Result<Option<Va>, Refused> {
     if lent { Err(Refused::Lent) } else { Ok(memory) }
@@ -96,99 +110,12 @@ fn leave_chain(d3d: &mut D3d9, back: u32) -> Result<(), Refused> {
     }
 }
 
-/// 数えられない訳 `refused` を、`api` の止まり方にする。
-///
-/// # 契約
-/// - 後: 訳ごとの止まり方 @test(sake::guests d3d9init::the_default_host_matches_windows)
-fn stopped(api: &'static str, refused: Refused) -> End {
-    match refused {
-        Refused::Missing => unsupported(api, D3d9Case::NotDirect3dObject),
-        Refused::Full => End::Limit(Resource::Objects),
-        Refused::NotPinned => state("留めていない Direct3D 9 のオブジェクト"),
-        Refused::Lent => unsupported(api, D3d9Case::DcOutlivesSurface),
-        Refused::Broken(why) => state(why),
-    }
-}
-
-/// 消えたオブジェクトの領域と区画を、順にゲストへ返す。
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, Cleanup<Va>) -> Result<(), End>)]
-fn clean(ctx: &mut Ctx<'_, '_, D3d9>, cleanup: Cleanup<Va>) -> Result<(), End> {
-    for freed in cleanup.into_order() {
-        match freed {
-            Freed::Memory(base) => ctx.free_surface_memory(base)?,
-            Freed::Object(addr) => ctx.free_com_object(addr)?,
-        }
-    }
-    Ok(())
-}
-
-/// `this` の参照を一つ増やし、増やした後の数を返す。
-///
-/// # 契約
-/// - 拒む: Direct3D 9 のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 段の面ならテクスチャの、他はそのオブジェクトの参照が一つ増えた数。0 から 1 になれば持ち主の参照も増える @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 変えうる d3d — 持ち主の参照を増やした後で面の参照があふれる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<u32, End>)]
-pub(in crate::d3d9) fn retain(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<u32, End> {
-    lives::retain(d3d, this).map_err(|refused| stopped(api, refused))
-}
-
 /// 在るオブジェクト `object` の参照を増やして `out` に書く。
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<Reply, End>)]
 pub(in crate::d3d9) fn give(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     retain(ctx.dll_mut(), api, object)?;
     crate::d3d9::image::put_words(ctx, api, out, &[object])?;
     Ok(Reply::Return(crate::d3d9::D3D_OK))
-}
-
-/// `this` の参照を一つ手放し、手放した後の数を返す。0 になれば持ち主の参照を返し、留めが無ければオブジェクトを消す。
-///
-/// # 契約
-/// - 拒む: Direct3D 9 のオブジェクトでないか、DC を取ったままの面が消えるなら `End`
-/// - 後: 段の面ならテクスチャの、他はそのオブジェクトの参照が一つ減った数。0 になれば持ち主の参照を返し、留めてあれば残し、他は中身と区画を返す @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
-/// - 順序: オブジェクトを消してから持ち主の参照を返す
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<u32, End>)]
-pub(in crate::d3d9) fn drop_reference(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<u32, End> {
-    let (left, cleanup) = lives::release(ctx.dll_mut(), this).map_err(|refused| stopped(api, refused))?;
-    clean(ctx, cleanup)?;
-    Ok(left)
-}
-
-/// オブジェクト `this` を参照の数に現れずに留める。テクスチャの段の面はテクスチャを留める。
-///
-/// # 契約
-/// - 拒む: Direct3D 9 のオブジェクトでなければ `End`。あふれれば `Limit(Objects)`
-/// - 後: 留めが一つ増えた @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<(), End>)]
-pub(in crate::d3d9) fn pin(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
-    lives::pin(d3d, this).map_err(|refused| stopped(api, refused))
-}
-
-/// オブジェクト `this` の留めを一つ外し、参照も留めも無くなれば消す。
-///
-/// # 契約
-/// - 前: `this` は [`pin`] で留めたオブジェクト @caller
-/// - 拒む: 留めが無いか、消せなければ `End`
-/// - 後: 留めが一つ減り、参照も留めも無ければ中身と区画が無い @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(), End>)]
-pub(in crate::d3d9) fn unpin(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
-    let cleanup = lives::unpin(ctx.dll_mut(), this).map_err(|refused| stopped(api, refused))?;
-    clean(ctx, cleanup)
 }
 
 /// 持たせたデータ `given` を手放す。
