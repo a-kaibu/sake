@@ -4,7 +4,7 @@
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{codepage, heap};
-pub(super) use sake::win::ole32::guidtext::{PLAIN_LEN, equality, plain_id, plain_text};
+pub(super) use sake_ole32_core::guid::{PLAIN_LEN, equality, plain_id, plain_text};
 
 use super::Rpcrt4;
 
