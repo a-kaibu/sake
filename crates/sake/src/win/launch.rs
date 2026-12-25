@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};
-use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, ticks, userland};
+use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, ticks, userland};
 use crate::end::{End, Unsupported};
 use abi::Guest;
 use crate::guest::{PAGE, PageLen, Va};
@@ -55,7 +55,7 @@ impl Core {
             image_size: 0,
             subsystem_version: crate::pe::SubsystemVersion { major: 0, minor: 0 },
             image_exports: crate::pe::Exports::default(),
-            image_resources: user32::resource::ModuleResources::hold_resources(None),
+            image_resources: crate::win::resources::ModuleResources::hold_resources(None),
             image_handlers: crate::pe::Handlers::Any,
             code_page,
             speakers,
@@ -65,8 +65,6 @@ impl Core {
             modules: Vec::new(),
             periods: ticks::Periods::default(),
             clock_shown: None,
-            message_filter: user32::filter::MessageFilter::default(),
-            texts: super::gdi32::text::extent::Measured::default(),
             start,
             deeds: super::companions::Deeds::default(),
         }
@@ -163,7 +161,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, &[String], fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(Va, Option<Tls>), End>)]
     pub(super) fn place_executable<A: Width>(&mut self, env: &mut Env<'_>, mut image: Image<A>, needed: &[String], bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(Va, Option<Tls>), End> {
         let (preferred, tls) = (image.preferred_base.wide(), image.tls);
-        self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
+        self.core.image_resources = crate::win::resources::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_size = image.size();
         self.own.kernel32.console.begin(image.subsystem, &mut self.own.kernel32.consoles, self.core.code_page);
         self.core.image_exports = core::mem::take(&mut image.exports);

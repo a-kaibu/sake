@@ -17,7 +17,6 @@ use crate::win::api::{read_rect_16, unsupported};
 use crate::win::args::{DataLength, Flags, Hdc};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::{Op, Smoothing};
 use crate::win::gdi32::surface::{Area, Rgb};
@@ -235,9 +234,7 @@ pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, f
     let ascent = needs::text_size(ctx, Hgdi(dc), &[])?.ascent;
     let ops = picture(&lines, Area { left, top, right, bottom }, align, (i64::from(height), ascent), color, code_page).ok_or_else(letterless)?;
     needs::draw_look(ctx, Hgdi(dc), &ops)?;
-    if ctx.parts().1.texts.clears_error(false) {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
+    needs::text_measured(ctx)?;
     let total = i32::try_from(lines.len()).ok().and_then(|count| height.checked_mul(count)).ok_or(unsupported(API, User32Case::DrawTextTooLong))?;
     Ok(Reply::Return(total.cast_unsigned()))
 }

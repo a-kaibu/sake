@@ -8,6 +8,7 @@ use crate::host::HostPath;
 use crate::win::kernel32::file::{Started, Unstarted, Writers};
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::colorref::ColorRef;
 use crate::win::gdi32::regions::{Mode, combine_scanline};
@@ -20,6 +21,20 @@ use crate::win::kernel32::manifest::{self, CommonControls};
 use crate::win::ole32::flow;
 
 use super::{Hwnd, User};
+
+/// 空でない字の並びを gdi32 で測った。その測り方が最後のエラーを 0 にするなら、0 にする。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: [`crate::win::gdi32::Gdi::measured`] が真なら最後のエラーが 0 @test(sake::wizard wizlist_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 測ったと覚えた後で止まる
+pub(super) fn text_measured(ctx: &mut Ctx<'_, '_, User>) -> Result<(), End> {
+    if ctx.whole().0.shared.gdi32.measured(false) {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
+    Ok(())
+}
 
 /// ウィンドウの表と、gdi32 の面の表と、メモリの入口を同時に借りる。
 pub(super) const fn surfaces<'c, 'e>(ctx: &'c mut Ctx<'_, 'e, User>) -> (&'c mut User, &'c mut WindowSurfaces, &'c mut Env<'e>) {

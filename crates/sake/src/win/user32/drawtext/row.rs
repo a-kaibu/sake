@@ -16,7 +16,6 @@ use crate::win::Reply;
 use crate::win::api::{read_rect_16, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::look::Op;
 use crate::win::gdi32::surface::Area;
@@ -94,9 +93,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, 
     let mut ops: Vec<Op> = back.map(|back| Op::Fill(cell, back)).into_iter().collect();
     ops.extend(picture(&lines, cell, Align::Left, (i64::from(height), ascent), color, code_page).ok_or(refused(User32Case::UnreadableDrawText))?);
     needs::draw_look(ctx, Hgdi(dc), &ops)?;
-    if ctx.parts().1.texts.clears_error(false) {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
+    needs::text_measured(ctx)?;
     Ok(Reply::Return(height.cast_unsigned()))
 }
 

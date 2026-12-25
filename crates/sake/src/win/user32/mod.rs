@@ -353,6 +353,9 @@ pub struct Local {
     /// comctl32 の InitCommonControlsEx で登録したコモンコントロールの種類 (ICC_* のビット)。
     #[save(12)]
     pub common_controls: u32,
+    /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
+    #[save(13)]
+    message_filter: filter::MessageFilter,
 }
 
 /// user32 の状態。

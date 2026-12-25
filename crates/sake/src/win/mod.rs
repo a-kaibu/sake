@@ -48,6 +48,7 @@ pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
 pub use sake_vector::real;
 mod records;
+pub mod resources;
 mod report;
 mod security;
 mod stack;
@@ -233,7 +234,7 @@ pub struct Core {
     pub(in crate::win) subsystem_version: crate::pe::SubsystemVersion,
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
-    pub(in crate::win) image_resources: user32::resource::ModuleResources,
+    pub(in crate::win) image_resources: crate::win::resources::ModuleResources,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
@@ -250,12 +251,8 @@ pub struct Core {
     pub(in crate::win) periods: ticks::Periods,
     /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
     pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
-    /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
-    pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
     pub start: Rights,
-    /// このプロセスが字の並びを測ったか。
-    pub(in crate::win) texts: gdi32::text::extent::Measured,
     /// した、DLL を読み込む動作。
     pub deeds: companions::Deeds,
     /// 実行に入れた葉の DLL の一覧。
