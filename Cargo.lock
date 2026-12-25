@@ -756,6 +756,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-d3d11-core",
+ "sake-save",
  "sake-vector",
 ]
 

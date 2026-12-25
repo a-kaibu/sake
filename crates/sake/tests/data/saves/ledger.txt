@@ -1842,6 +1842,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   11 u32,
   12 u32,
 };
+`sake_d2d1_core::state::Modes` = {
+  1 u32,
+  2 u32,
+};
+`sake_d2d1_core::state::State` = {
+  1 u32,
+  2 u32,
+  3 array 4 packed u32,
+  4 array 6 packed u32,
+};
 `sake_d3d11_core::dxbc::Stage` = <
   1 {},
   2 {},
@@ -3124,10 +3134,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
 };
-`sake_dxgi::d2d1::context::Modes` = {
-  1 u32,
-  2 u32,
-};
 `sake_dxgi::d2d1::device::Device` = {
   1 u32,
   2 { 1? u32, },
@@ -3168,12 +3174,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 `sake_dxgi::d2d1::brush::Stops`, },
   6 { 1 `sake_dxgi::d2d1::surface::Shared`, },
 >;
-`sake_dxgi::d2d1::state::State` = {
-  1 u32,
-  2 u32,
-  3 array 4 packed u32,
-  4 array 6 packed u32,
-};
 `sake_dxgi::d2d1::surface::Shared` = {
   1 u32,
   2 array 2 packed u32,
@@ -3193,10 +3193,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 array 2 packed u32,
   4 `sake_vector::form::Format`,
   5 array 2 list u32,
-  6 `sake_dxgi::d2d1::state::State`,
+  6 `sake_d2d1_core::state::State`,
   7 `sake_vector::scene::Scene`,
   8 `sake_vector::queue::Queue`,
-  9? `sake_dxgi::d2d1::context::Modes`,
+  9? `sake_d2d1_core::state::Modes`,
   10? u32,
 };
 `sake_dxgi::d3d11::Kind` = <
