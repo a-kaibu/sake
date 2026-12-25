@@ -14,15 +14,15 @@ use sake_process::abort::{Abort, remaining};
 use sake_process::space::Spaces;
 
 use crate::abi::Abi;
-use crate::calls::{self, Await, Loaded, Request, Service, Sharing, Spawn};
+use crate::calls::{self, smallest_stack, Await, Loaded, Request, Service, Sharing, Spawn};
 use crate::disk::Disk;
 use crate::elf::{self, ElfError, Image};
 use crate::end::{End, Signal, Unsupported, state};
 use crate::input::{Input, Span};
-use crate::machine::{Machine, Stop};
+use crate::machine::{Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Layout, ProcessMemory, Waits};
 use crate::errno::Errno;
-use crate::signals::{Children, Fate, Signals, number};
+use crate::signals::{Cause, Change, Children, Signals, number};
 use crate::stack::{self, Contents, Room};
 use crate::thread::Thread;
 
@@ -235,20 +235,76 @@ impl<M: Machine> Processes<M> {
         let (stop, steps) = self.machine.turn(&mut task.placed.cpu, &mut memory, task.placed.thread, host, left)?;
         self.steps = self.steps.saturating_add(steps);
         self.used = self.used.saturating_add(steps);
-        let end = match stop {
-            Stop::Budget => return Ok(Step::Again),
-            Stop::Resume => return self.resume(task),
-            Stop::Call(request) => return self.call(task, host, input, disk, options, (request, None)),
+        match stop {
+            Stop::Budget => Ok(Step::Again),
+            Stop::Resume => self.resume(task),
+            Stop::Call(request) => self.call(task, host, input, disk, options, (request, None)),
             Stop::Fault { at, access } => {
                 if memory.touch(at, access)? {
                     M::returned(&mut task.placed.cpu);
                     return self.resume(task);
                 }
-                failed::<M>(task, Signal::Segmentation)?
+                M::faulted(&mut task.placed.cpu, &mut memory, at, access)?;
+                self.signalled(task, Signal::Segmentation, None)
             }
-            Stop::Failed(signal) => failed::<M>(task, signal)?,
-        };
-        Ok(Step::Over(end))
+            Stop::Failed(signal) => self.signalled(task, signal, None),
+        }
+    }
+
+    /// シグナル `signal` を配る。`cause` は送られた原因で、`None` は直前の命令の例外。
+    ///
+    /// # 契約
+    /// - 拒む: この CPU で移れない関数なら `Unsupported::Handler`
+    /// - 後: ゲストの関数が受けるなら、関数から続く。受けないなら、シグナルでの終わり。枠を置けなければ SIGSEGV を配る @test(handlers_run_like_linux) @test(faults_end_with_the_same_signal_as_linux)
+    /// - 変える: self, task
+    /// - 失敗: 変えうる self, task — 枠の一部を書いた後で終わる
+    fn signalled(&mut self, task: &mut Task<M::Cpu>, signal: Signal, cause: Option<Cause>) -> Result<Step, End> {
+        let Some(caught) = task.signals.catch(signal) else { return Ok(Step::Over(End::Signaled(signal))) };
+        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        match M::deliver(&mut task.placed.cpu, &mut memory, &caught, cause)? {
+            Delivered::Entered => {
+                task.signals.entered(&caught);
+                M::returned(&mut task.placed.cpu);
+                self.resume(task)
+            }
+            Delivered::Overflowed => self.overflowed(task, signal),
+            Delivered::Refused => Err(End::Unsupported(Unsupported::Handler { pc: M::pc(&task.placed.cpu), signal })),
+        }
+    }
+
+    /// `signal` の枠を置けないか、枠から戻れない。
+    ///
+    /// # 契約
+    /// - 後: SIGSEGV を配る。`signal` が SIGSEGV なら終わらせる @test(handlers_run_like_linux)
+    fn overflowed(&mut self, task: &mut Task<M::Cpu>, signal: Signal) -> Result<Step, End> {
+        if signal == Signal::Segmentation {
+            task.signals.surrender(signal);
+        }
+        // (カーネルが送る SIGSEGV は SI_KERNEL)
+        self.signalled(task, Signal::Segmentation, Some(Cause::Fault { code: 0x80, address: 0 }))
+    }
+
+    /// 関数から戻る呼び出し。
+    ///
+    /// # 契約
+    /// - 後: 枠の状態から続く。戻れなければ SIGSEGV を配る @test(handlers_run_like_linux)
+    /// - 変える: self, task
+    fn returns(&mut self, task: &mut Task<M::Cpu>, form: Return) -> Result<Step, End> {
+        let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
+        M::returned(&mut task.placed.cpu);
+        match M::resumed(&mut task.placed.cpu, &mut memory, form)? {
+            Resumed::Whole(restored) => {
+                task.signals.block(Change::Replace, restored.blocked);
+                if let Some(stack) = restored.stack {
+                    // (戻せない設定は、今のまま)
+                    match task.signals.set_stack(restored.pointer, stack, smallest_stack(M::ABI)) {
+                        Ok(()) | Err(_) => {}
+                    }
+                }
+                self.resume(task)
+            }
+            Resumed::Broken => self.overflowed(task, Signal::Segmentation),
+        }
     }
 
     /// `task` のシステムコール `request` を処理する。`resumed` は、待っていた呼び出しを続けるときの、待った理由。
@@ -259,6 +315,9 @@ impl<M: Machine> Processes<M> {
     /// - 変える: self, task, host, input, disk
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options, (request, resumed): (Request, Option<Waits>)) -> Result<Step, End> {
+        if let Some(form) = M::returning(request.number) {
+            return self.returns(task, form);
+        }
         // (呼んでいるプロセスは、表から外れている)
         let others = self.alive().is_some();
         let mut memory = ProcessMemory { space: self.spaces.of(task.placed.process), layout: &mut task.placed.layout };
@@ -299,7 +358,11 @@ impl<M: Machine> Processes<M> {
     fn answer(&mut self, task: &mut Task<M::Cpu>, value: u64) -> Result<Step, End> {
         M::answer(&mut task.placed.cpu, value);
         M::returned(&mut task.placed.cpu);
-        self.resume(task)
+        // (呼び出しが送ったシグナルは、戻るときに配る)
+        match task.signals.take() {
+            Some((signal, cause)) => self.signalled(task, signal, Some(cause)),
+            None => self.resume(task),
+        }
     }
 
     /// 処理を終えたスレッドを実行待ちへ戻す。
@@ -617,18 +680,6 @@ impl<M: Machine> Processes<M> {
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.own.identity() };
         task.placed = place(&mut self.spaces, input, &self.machine, &image, contents, options)?;
         Ok(())
-    }
-}
-
-/// 命令の失敗のシグナル `signal` での終わり方。
-///
-/// # 契約
-/// - 拒む: ゲストの関数が処理するなら `Unsupported::Handler`
-/// - 後: シグナルでの終わり @test(faults_end_with_the_same_signal_as_linux) @test(signal_calls_match_linux)
-fn failed<M: Machine>(task: &Task<M::Cpu>, signal: Signal) -> Result<End, End> {
-    match task.signals.fate(signal) {
-        Fate::Ends => Ok(End::Signaled(signal)),
-        Fate::Handled => Err(End::Unsupported(Unsupported::Handler { pc: M::pc(&task.placed.cpu), signal })),
     }
 }
 

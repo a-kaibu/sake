@@ -2,7 +2,7 @@ next.comctl32 = `sake_comctl32::Next`;
 next.d3d12 = `sake_d3d12::d3d12::opening::Opening`;
 next.d3dcompiler_47 = `sake_d3d12::d3dcompiler::task::Task`;
 next.ddraw = `sake_ddraw::ddraw::search::Walk`;
-next.dwrite = `sake_dwrite::mapchars::Mapping`;
+next.dwrite = `sake_dwrite::Next`;
 next.gdi32 = `sake_gdi32::then::GdiThen`;
 next.msacm32 = `sake_msacm32::Next`;
 next.oleaut32 = `sake_oleaut32::work::Errand`;
@@ -2509,6 +2509,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 u32,
   4 `sake_display::uxtheme::buffered::Buffered`,
+  5? u32,
 };
 `sake_display::uxtheme::buffered::Buffered` = {
   1 u32,
@@ -2608,6 +2609,40 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 `sake_dwrite::first::First`,
   5 `sake_dwrite::locale::Names`,
 };
+`sake_dwrite::Next` = {
+  1? u32,
+  2? u32,
+  3? u32,
+  4? usize,
+  5? { 1? `sake_dwrite::mapchars::Base`, },
+  6? `sake_dwrite::matching::Shape`,
+  7? u32,
+  8? u32,
+  9? list packed u16,
+  10? bool,
+  11? { 1? `sake_dwrite::mapchars::Spoken`, },
+  12? `sake_dwrite::mapchars::Asking`,
+  13? `sake_dwrite::drawing::Drawing`,
+};
+`sake_dwrite::drawing::Asking` = <
+  1 {},
+  2 {},
+  3 {},
+  4 { 1 u32, },
+  5 { 1 { 1? `sake_dwrite::layout::snap::Grid`, }, },
+>;
+`sake_dwrite::drawing::Drawing` = {
+  1 `sake_dwrite::drawing::Renderer`,
+  2 u32,
+  3 `sake_dwrite::drawing::Asking`,
+  4 list `sake_dwrite::ink::Paint`,
+  5 u32,
+  6 packed u32,
+};
+`sake_dwrite::drawing::Renderer` = <
+  1 { 1 u32, },
+  2 { 1 u32, 2 u32, },
+>;
 `sake_dwrite::fallback::Tongue` = <
   1 {},
   2 {},
@@ -2625,6 +2660,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 bool,
   7 bool,
   8 bool,
+  9? bool,
 };
 `sake_dwrite::fonts::Look` = {
   1 { 1? `sake_dwrite::fonts::Named`, },
@@ -2675,6 +2711,33 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 u32,
+};
+`sake_dwrite::ink::Glyphs` = {
+  1 `sake_dwrite::layout::shelf::Place`,
+  2 `sake_dwrite::layout::shelf::Place`,
+};
+`sake_dwrite::ink::Line` = {
+  1 f32,
+  2 f32,
+  3 f32,
+  4 bool,
+};
+`sake_dwrite::ink::Paint` = {
+  1 `sake_dwrite::ink::Stroke`,
+  2 array 2 list f32,
+  3 u32,
+};
+`sake_dwrite::ink::Stroke` = <
+  1 { 1 `sake_dwrite::ink::Glyphs`, },
+  2 { 1 `sake_dwrite::ink::Line`, 2 f32, 3 `sake_dwrite::layout::shelf::Place`, },
+  3 { 1 `sake_dwrite::ink::Line`, },
+>;
+`sake_dwrite::layout::shelf::Place` = {
+  1 u32,
+};
+`sake_dwrite::layout::snap::Grid` = {
+  1 u32,
+  2 array 6 packed u32,
 };
 `sake_dwrite::layout::spans::Spans<sake_dwrite::layout::state::Style>` = {
   1 `sake_dwrite::layout::state::Style`,
@@ -2733,6 +2796,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 bool,
   11 { 1? `sake_dwrite::mapchars::Spoken`, },
   12 `sake_dwrite::mapchars::Asking`,
+  13 retired,
 };
 `sake_dwrite::mapchars::Spoken` = {
   1 `sake_dwrite::fallback::Tongue`,
@@ -5036,6 +5100,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 bool,
   4 packed u8,
 };
+`sake_raster::fixed3d::block::Block` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_raster::gdi::figure::Figure` = {
   1 { 1 i64, 2 i64, },
   2 list `sake_raster::gdi::figure::Segment`,
@@ -5146,6 +5215,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 {},
   8 {},
 >;
+`sake_raster::shading::output::Depths` = <
+  1 {},
+  2 {},
+>;
 `sake_raster::shading::output::Join` = <
   1 {},
   2 {},
@@ -5187,6 +5260,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_raster::shading::output::Test` = {
   1 { 1? { 1 `sake_raster::shading::output::Compare`, 2 bool, }, },
   2 { 1? `sake_raster::shading::output::Stencil`, },
+  3? `sake_raster::shading::output::Depths`,
 };
 `sake_raster::shading::output::Weight` = <
   1 {},
@@ -5239,6 +5313,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
   4 {},
+  5 {},
 >;
 `sake_raster::shading::paint::Program` = {
   1 `sake_raster::shading::program::Recipe`,
@@ -5399,6 +5474,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 {},
   4 {},
   5 {},
+  6 { 1 `sake_raster::fixed3d::block::Block`, },
 >;
 `sake_raster::shading::texture::Texture` = {
   1 `sake_raster::shading::contents::Contents`,
@@ -6003,6 +6079,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1 `sake_user32::derived::field::Field`, },
   6 { 1 `sake_user32::derived::choice::Choice`, },
   7 {},
+  8 { 1 `sake_user32::derived::progress::Bar`, },
 >;
 `sake_user32::derived::choice::Choice` = {
   1 { 1? u32, },
@@ -6052,7 +6129,20 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 {},
   9 {},
   10 {},
+  11 {},
 >;
+`sake_user32::derived::progress::Bar` = {
+  1 i32,
+  2 i32,
+  3 i32,
+  4 i32,
+  5 { 1? { 1 i32, 2 u32, }, },
+  6 { 1? i32, },
+  7 bool,
+  8 bool,
+  9 { 1? u32, },
+  10 u32,
+};
 `sake_user32::derived::rich::Edition` = <
   1 {},
   2 {},

@@ -8,6 +8,7 @@ use super::cases::DwriteCase;
 use super::collection::{families, usual_families};
 use super::fallback::{Halt, character};
 use super::fonts::{BOLD, FamilyRow, Look, family_named};
+use super::format::Choice;
 use super::layout::compositions::composed;
 use super::layout::grains::{Grain, grains};
 use super::layout::marks::is_mark;
@@ -42,6 +43,10 @@ pub(super) struct Piece {
     pub(super) rise: Rise,
     /// 字の大きさ。
     pub(super) size: f32,
+    /// 書体。
+    pub(super) look: Look,
+    /// 初めのグリフの、まとまりの左の端からのずれ (字の間隔と両端揃えの、前の縁の幅)。
+    pub(super) shift: f32,
     /// 初めの文字。
     pub(super) point: u32,
     /// 描くグリフ。
@@ -255,7 +260,7 @@ pub(super) fn text_points(text: &[u16]) -> Vec<u32> {
 /// - 拒む: [`drawn`] の `End`
 /// - 後: 字を描かない並びは幅 0。他は字の送り幅の和 (間隔の最小より小さければ最小) に前と後ろの間隔を足した幅。合字のまとまりの役目は初めの、折り返しの印は終わりのもの @test(sake::guests dwlines::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise): (&Strip<'_>, Rise), grains: &[Grain]) -> Result<Vec<Piece>, End> {
+fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise, backward): (&Strip<'_>, Rise, bool), grains: &[Grain]) -> Result<Vec<Piece>, End> {
     let size = strip.style.size;
     let run = if strip.bare { Vec::new() } else { drawn(ctx, api, strip, grains)? };
     let mut run = run.into_iter().peekable();
@@ -275,7 +280,7 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise): (&Strip<'
             piece.drawn.extend(glyphs);
         } else {
             let cluster = Cluster { width: 0.0, length: grain.length, role: grain.role, wraps: grain.wraps };
-            pieces.push(Piece { cluster, rise, size, point: grain.points.first().copied().unwrap_or_default(), drawn: glyphs });
+            pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: grain.points.first().copied().unwrap_or_default(), drawn: glyphs });
         }
         open = taken > covered;
     }
@@ -284,6 +289,8 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise): (&Strip<'
         for piece in &mut pieces {
             let advance: f32 = piece.drawn.iter().map(|drawn| drawn.advance).sum();
             piece.cluster.width = advance.max(least) + leading + trailing;
+            let before = if backward { trailing } else { leading };
+            piece.shift = before + (advance.max(least) - advance) / 2.0;
         }
     }
     Ok(pieces)
@@ -297,6 +304,7 @@ fn joined(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, (strip, rise): (&Strip<'
 /// - 失敗: 何も変えない
 pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<(Vec<Piece>, Rise), End> {
     let gap = layout.format.spacing.gap != 1;
+    let backward = layout.format.choices.get(Choice::Reading) == 1;
     let strips = strips(ctx, api, layout)?;
     let parts: Vec<usize> = strips.iter().map(|strip| strip.first).collect();
     let grains = grains(&layout.text, &parts);
@@ -312,7 +320,7 @@ pub(super) fn pieces(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layo
         }
         let (own, after) = rest.split_at_checked(count).unwrap_or((rest, &[]));
         rest = after;
-        pieces.extend(joined(ctx, api, (strip, rise_of(strip.look, strip.style.size, gap)), own)?);
+        pieces.extend(joined(ctx, api, (strip, rise_of(strip.look, strip.style.size, gap), backward), own)?);
     }
     let last = layout.styles.at(measured(layout.text.len())?).value;
     Ok((pieces, rise_of(base_of(ctx, api, layout.factory, last)?.1, last.size, gap)))

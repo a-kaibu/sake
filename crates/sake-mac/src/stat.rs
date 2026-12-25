@@ -80,6 +80,18 @@ pub(crate) fn pipe(shown: Shown, times: Times, (user, group): (u32, u32)) -> Opt
     Fields { device: 0, mode: PIPE_MODE, links: 0, number, user, group, times, size, blocks: size.div_ceil(u64::from(PIPE)), block: PIPE }.bytes()
 }
 
+/// 標準入力 (別のプロセスが書くパイプ) の `struct stat`。`waiting` が入れ物より多ければ `None`。
+///
+/// # 契約
+/// - 後: XNU の並び @test(sake-mac::calls calls::standard_input_is_read_as_on_macos)
+pub(crate) fn input(waiting: u64, times: Times, (user, group): (u32, u32)) -> Option<Vec<u8>> {
+    let block = u64::from(PIPE);
+    if waiting > block {
+        return None;
+    }
+    Fields { device: 0, mode: PIPE_MODE, links: 0, number: 0, user, group, times, size: waiting, blocks: waiting.div_ceil(block), block: PIPE }.bytes()
+}
+
 /// `utimes` の二つの `struct timeval` (読んだ時刻、変えた時刻)。
 ///
 /// # 契約

@@ -28,10 +28,12 @@ mod view;
 mod button;
 mod choice;
 mod label;
+mod progress;
 
 pub use self::choice::Choice;
 pub use self::class::Queries;
 pub use self::list::Items;
+pub use self::progress::Bar;
 pub use self::rich::{Edition, RichText};
 pub use self::field::Field;
 pub(super) use self::field::asked;
@@ -67,6 +69,8 @@ pub(super) const STATIC_PROC: &str = "StaticProc";
 pub(super) const EDIT_PROC: &str = "EditProc";
 /// COMBOBOX の手続きの、sakeuser32.dll の入口の名前。
 pub(super) const COMBO_BOX_PROC: &str = "ComboBoxProc";
+/// msctls_progress32 の手続きの、sakeuser32.dll の入口の名前。
+pub(super) const PROGRESS_PROC: &str = "ProgressProc";
 
 /// アプリの番号 (WM_APP から 0xBFFF) か。VCL の CM_* (0xB000 から) と、親に届いた知らせを子へ渡し直す CN_* (0xBC00 から) がこの中にあり、
 /// どの手続きも知らずに 0 を返す (guest/stdctl.golden の 0xBE10、guest/wizja.ja-golden の app)。
@@ -113,6 +117,9 @@ pub enum Derived {
     /// COMBOBOX の開く一覧。
     #[save(7)]
     DropList,
+    /// msctls_progress32。
+    #[save(8)]
+    Progress(#[save(1)] Bar),
 }
 
 /// 受け継がれるシステムのクラス。
@@ -130,6 +137,8 @@ enum Base {
     Edit,
     /// COMBOBOX。
     ComboBox,
+    /// msctls_progress32。
+    Progress,
 }
 
 impl Base {
@@ -149,6 +158,7 @@ impl Base {
             Base::Static => STATIC_PROC,
             Base::Edit => EDIT_PROC,
             Base::ComboBox => COMBO_BOX_PROC,
+            Base::Progress => PROGRESS_PROC,
         }
     }
 }
@@ -201,7 +211,8 @@ fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lpar
         (Base::Static, &Derived::Static { font }) => label::message(ctx, handle, font, [message, wparam, lparam]),
         (Base::Edit, &Derived::Edit(field)) => field::message(ctx, handle, field, [message, wparam, lparam]),
         (Base::ComboBox, &Derived::ComboBox(choice)) => choice::message(ctx, handle, choice, [message, wparam, lparam]),
-        (Base::RichEdit(_) | Base::ListBox | Base::Button | Base::Static | Base::Edit | Base::ComboBox, Derived::RichEdit(_) | Derived::ListBox(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::Edit(_) | Derived::ComboBox(_) | Derived::DropList) => {
+        (Base::Progress, &Derived::Progress(bar)) => progress::message(ctx, handle, bar, [message, wparam, lparam]),
+        (Base::RichEdit(_) | Base::ListBox | Base::Button | Base::Static | Base::Edit | Base::ComboBox | Base::Progress, Derived::RichEdit(_) | Derived::ListBox(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::Edit(_) | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_)) => {
             Err(unsupported(api, User32Case::ControlProcOnOtherWindow))
         }
     }
@@ -235,7 +246,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> R
     let themed = class::common_controls_6(ctx, api)?;
     let derived = match base {
         Base::RichEdit(edition) => return rich::create(ctx, hwnd, edition, creation),
-        Base::ListBox | Base::Button | Base::Static | Base::Edit | Base::ComboBox if !themed => None,
+        Base::ListBox | Base::Button | Base::Static | Base::Edit | Base::ComboBox | Base::Progress if !themed => None,
+        Base::Progress => return progress::create(ctx, hwnd, creation),
         Base::ComboBox => return choice::create(ctx, hwnd, creation),
         Base::ListBox => list::created(creation),
         Base::Button => button::created(creation),
@@ -266,7 +278,7 @@ fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<()
 /// WM_SETFONT で覚えるフォントを替えた状態にする。
 ///
 /// # 契約
-/// - 拒む: 状態の無いウィンドウと、自分で替える EDIT ([`field`]) と LISTBOX ([`list`]) は内部の不変条件の違反
+/// - 拒む: 状態の無いウィンドウと、自分で替える EDIT ([`field`]) と LISTBOX ([`list`]) と棒 ([`progress`]) は内部の不変条件の違反
 /// - 後: BUTTON・STATIC の覚えたフォントが `font`。RICHEDIT は並べる書体だけが替わる (WM_GETFONT は 0 のまま) @test(sake::guests stdctl::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -281,7 +293,7 @@ fn remember_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(
     match derived.as_mut() {
         Derived::Button { font: old } | Derived::Static { font: old } => *old = font,
         Derived::RichEdit(rich) => rich.dress(font),
-        Derived::Edit(_) | Derived::ListBox(_) | Derived::ComboBox(_) | Derived::DropList => return Err(state("書体の他も替わるコントロール")),
+        Derived::Edit(_) | Derived::ListBox(_) | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_) => return Err(state("書体の他も替わるコントロール")),
     }
     Ok(())
 }
@@ -414,6 +426,20 @@ pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     } else {
         super::inherited::combo::combo_proc(ctx, (hwnd, message, wparam, lparam))
     }
+}
+
+/// msctls_progress32 の手続き (sakeuser32.dll の ProgressProc)。
+///
+/// # 契約
+/// - 拒む: [`receive`] の拒むもの
+/// - 後: [`receive`] の答え @test(sake::wizard wizprog_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`receive`] の失敗
+///
+/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
+pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+    receive(ctx, Base::Progress, [hwnd.0, message.0, wparam.0, lparam.0])
 }
 
 /// 子 `hwnd` の、枠まで入れた長方形。親の面の座標。

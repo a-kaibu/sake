@@ -50,6 +50,7 @@ pub mod look;
 mod needs;
 mod then;
 pub use then::{LEAF, next_shape};
+pub mod progress;
 pub mod sprite;
 pub mod windowed;
 

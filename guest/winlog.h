@@ -71,6 +71,8 @@ static int watched_by_others;
 static int on_screen;
 /* 1 の間は手続きに届くメッセージの行に最後のエラーを書かない (見えるウィンドウの描き直しの途中の値は実行ごとに変わる)。呼び出しの答えには書く。 */
 static int hide_errors;
+/* WM_ACTIVATE に入ったときの最後のエラーが、同じ exe でも回ごとに 0 か前の値のままかで変わるシナリオは、立てて書かない。 */
+static int activate_varies;
 /* 画面の座標の長方形から引く点 (置き場が画面の大きさで変わるダイアログでは、そのクライアントの左上)。 */
 static POINT origin;
 static HWND watched[WATCHED];
@@ -267,7 +269,7 @@ static inline void enter(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     indent();
     put_window("proc", hwnd);
     put_value(" msg", msg);
-    if (msg != WM_SETFOCUS && !watched_by_others && !hide_errors) {
+    if (msg != WM_SETFOCUS && !(msg == WM_ACTIVATE && activate_varies) && !watched_by_others && !hide_errors) {
         put_value(" error", error);
     }
     put_arguments(msg, wparam, lparam);

@@ -8,7 +8,7 @@ static SCRIPTS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dwscripts.bin"
 
 /// 一つに決まる用字系。値は表の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Script(pub(super) u32);
+pub(crate) struct Script(pub(super) u32);
 
 /// 文字 `point` の用字系。
 ///
@@ -17,7 +17,7 @@ pub(super) struct Script(pub(super) u32);
 /// - 後: 同じ用字系の文字どうしは等しい @test(scripts_come_from_the_table) @test(sake::guests dwcluster::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-pub(super) fn script_of(point: u32) -> Option<Script> {
+pub(crate) fn script_of(point: u32) -> Option<Script> {
     let (words, _) = SCRIPTS.as_chunks::<4>();
     let after = words.partition_point(|word| u32::from_le_bytes(*word) >> SCRIPT_BITS <= point);
     let number = u32::from_le_bytes(*words.get(after.checked_sub(1)?)?) & !(u32::MAX << SCRIPT_BITS);

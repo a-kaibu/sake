@@ -25,6 +25,7 @@ sake::cases! {
         StrangeStretch = "両端揃えの行の中の、広がり方が一つの字の縁の決まりに合わない文字",
         StrangeSource = "公開されていないインターフェイスの照会に応じるか、長さ 0 の読める文字列か地域を答える IDWriteTextAnalysisSource",
         StrangeLanguage = "英語 (米国) と日本語の他の言語の情報の文字列",
+        TrimmedDrawing = "切り詰めた行のあるレイアウトを描くこと",
         UncoveredCharacter = "どの書体も持たない文字のあるレイアウトの寸法",
         UnsettledMark = "用字系の決まる文字の無い段落に、書体が結合する記号とするグリフのあるレイアウトの寸法",
         VerticalLayout = "縦書きのレイアウトの寸法",
