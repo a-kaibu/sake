@@ -12,7 +12,7 @@ use crate::win::leaf::by_row;
 const TABLE: &str = include_str!("apis.tsv");
 
 /// 番地の幅の値を受け取るか返すので、x64 からは 64 ビットの値を扱う別の関数 (sake の口) を呼ぶ関数。DLL と名前、口の名前。
-const WIDER: [(&str, &str, &str); 2] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsSetValue", "FlsStore")];
+const WIDER: [(&str, &str, &str); 3] = [("kernel32", "FlsGetValue", "FlsLoad"), ("kernel32", "FlsGetValue2", "FlsPeek"), ("kernel32", "FlsSetValue", "FlsStore")];
 
 /// 出力の構造体を書いたと分かる答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +71,9 @@ fn row(line: &'static str) -> Option<Wide> {
         _ => return None,
     };
     let kept = listed(columns.next()?)?;
-    let mut function = types::function(module, name)?;
+    // 型の表 (win32metadata) は、kernel.appcore の関数を kernel32 に載せる。
+    let typed = if module == "kernel.appcore" { "kernel32" } else { module };
+    let mut function = types::function(typed, name)?;
     for at in listed(columns.next()?)? {
         *function.params.get_mut(at)? = Value::Plain(Kind::Pointer);
     }
