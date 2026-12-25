@@ -6,6 +6,7 @@ use super::ids::{DeviceGuid, device_of, wanted_face};
 use sake_input_core::dinput::layout::{Axis, Layout, Place};
 use super::object::{Edition, Face, Gear, Kind};
 use sake::win::args::Hwnd;
+use sake_user32::Travel;
 
 /// 旗の全ての値: 排他と前面のそれぞれちょうど一つと DISCL_NOWINKEY の有無だけの組の他は失敗で、据わるのは非排他の三つの組だけ。
 #[kani::proof]
