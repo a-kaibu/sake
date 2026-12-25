@@ -30,7 +30,7 @@ fn put(out: &mut [u8], at: usize, bytes: &[u8]) {
     out.get_mut(at..at.saturating_add(bytes.len())).unwrap().copy_from_slice(bytes);
 }
 
-fn command(id: u32, body: &[u8]) -> Vec<u8> {
+pub(crate) fn command(id: u32, body: &[u8]) -> Vec<u8> {
     let mut out = id.to_le_bytes().to_vec();
     out.extend_from_slice(&u32::try_from(body.len().saturating_add(8)).unwrap().to_le_bytes());
     out.extend_from_slice(body);
