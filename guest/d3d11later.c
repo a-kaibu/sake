@@ -91,6 +91,28 @@ static void multisample(void) {
     done();
 }
 
+/* 全ての形の、旗ごとの段の数。 */
+static void sweep(void) {
+    static const DWORD COUNTS[] = {1, 2, 4, 8, 16};
+    DWORD f, c, g, levels, answer;
+    for (f = 0; f < 134; f++) {
+        put("sweep");
+        put_value("format", f);
+        for (g = 0; g < 4; g++) {
+            DWORD bits = 0, answers = 0;
+            for (c = 0; c < 5; c++) {
+                levels = 0xCCCCCCCC;
+                answer = SLOT(LEVELS1, device, DEVICE3_CHECK_MULTISAMPLE_QUALITY_LEVELS1)(device, f, COUNTS[c], g, &levels);
+                bits |= (levels == 0xCCCCCCCC ? 0xF : levels & 0xF) << (c * 4);
+                answers |= (answer == 0 ? 0 : answer == 0x80070057 ? 1 : 2) << (c * 4);
+            }
+            put_value("n", bits);
+            put_value("hr", answers);
+        }
+        done();
+    }
+}
+
 static void query(DWORD kind, DWORD misc, DWORD type) {
     DWORD desc[3] = {kind, misc, type};
     void *made = (void *)0x11;
@@ -131,7 +153,10 @@ static void queries(void) {
         query(1, 0, i);
     }
     query(0, 1, 0);
-    query(5, 1, 0);
+    for (i = 5; i < 16; i += 2) {
+        query(i, 1, 0);
+    }
+    query(6, 1, 0);
     query(1, 1, 0);
     query(0, 2, 0);
     put("query1.null");
@@ -236,6 +261,7 @@ void entry(void) {
     device_before = count(device);
     immediate();
     multisample();
+    sweep();
     queries();
     rasters();
     put("d3d11later: end\r\n");
