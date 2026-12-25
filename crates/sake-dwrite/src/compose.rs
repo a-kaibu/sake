@@ -16,6 +16,8 @@ use super::layout::levels::{depth, turned};
 use super::layout::place::{Across, Rise, Row, bounds, left_of, rows, spaced, top_of};
 use super::layout::state::Layout;
 use super::layout::wrap::{Cluster, Line, Role, Wrapping, lines};
+use super::measuring::{Asked, answer};
+use super::drawing::painted_layout;
 use super::textlayout::layout_at;
 use super::text::{given, measured};
 use super::typeset::{Piece, is_bare, pieces, text_points};
@@ -27,6 +29,7 @@ use sake::win::api::unsupported;
 use sake::win::args::{ComObject, DataLength};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
+use sake::win::state;
 
 /// 読む向きと行の進む向きの食い違い (DWRITE_E_FLOWDIRECTIONCONFLICTS)。
 const FLOW_CONFLICTS: u32 = 0x8898_500B;
@@ -34,8 +37,17 @@ const FLOW_CONFLICTS: u32 = 0x8898_500B;
 /// 入れ物の足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
 const E_NOT_SUFFICIENT_BUFFER: u32 = 0x8007_007A;
 
+/// 切り詰めた行の描くまとまり: 初めの `head` 個と、`tail` 個目からの全て。間に切り詰めの印が入る。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Kept {
+    /// 初めからの描くまとまりの数。
+    pub(super) head: usize,
+    /// 終わりの部分の初めのまとまり。
+    pub(super) tail: usize,
+}
+
 /// 置いた一つの行。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Placed {
     /// 文字の数え方と、元の幅。
     pub(super) line: Line,
@@ -45,6 +57,10 @@ pub(super) struct Placed {
     pub(super) across: Across,
     /// 切り詰めたか。
     pub(super) trimmed: bool,
+    /// 描くまとまり。
+    pub(super) kept: Kept,
+    /// 切り詰めの印 (印の無い行は `None`)。
+    pub(super) sign: Option<Piece>,
 }
 
 /// 置いたレイアウト。
@@ -95,22 +111,22 @@ const fn splits(before: &Piece, granularity: u32) -> bool {
     granularity == 1 || before.cluster.wraps
 }
 
-/// 行 `pieces` の、幅 `side` に入る初めからのまとまりの幅 (後ろの空白とタブを除く)。
+/// 行 `pieces` の、幅 `side` に入る初めからのまとまりの数と幅 (後ろの空白とタブを除く)。
 ///
 /// # 契約
-/// - 後: 切ってよい所までの最も広い幅。切ってよい所まで入らなければ 0。`whole` でなければ、全て入る並びは最後の一つを除く @test(sake::guests dwtrim::the_default_host_matches_windows)
+/// - 後: 切ってよい所までの最も広いもの。切ってよい所まで入らなければ無し。`whole` でなければ、全て入る並びは最後の一つを除く @test(sake::guests dwtrim::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-fn headed(pieces: &[Piece], side: f32, granularity: u32, whole: bool) -> f32 {
-    let (mut across, mut shown, mut kept) = (0.0, 0.0, 0.0);
+fn headed(pieces: &[Piece], side: f32, granularity: u32, whole: bool) -> (usize, f32) {
+    let (mut across, mut shown, mut kept) = (0.0, (0, 0.0), (0, 0.0));
     let last = pieces.len().saturating_sub(1);
     for (index, piece) in pieces.iter().enumerate() {
         across += piece.cluster.width;
         let before = shown;
         if !piece.cluster.is_white() {
-            shown = across;
+            shown = (index.saturating_add(1), across);
         }
-        if shown > side {
+        if shown.1 > side {
             break;
         }
         if splits(piece, granularity) {
@@ -120,15 +136,15 @@ fn headed(pieces: &[Piece], side: f32, granularity: u32, whole: bool) -> f32 {
     kept
 }
 
-/// 行 `pieces` (空でない) の、幅 `side` に入る終わりまでのまとまりの幅 (前の空白とタブを除く)。
+/// 行 `pieces` (空でない) の、幅 `side` に入る終わりまでのまとまりの初めと幅 (前の空白とタブを除く)。
 ///
 /// # 契約
-/// - 後: 切ってよい所からの最も広い幅。入る所が無ければ最後の一つの幅 @test(sake::guests dwtrim::the_default_host_matches_windows)
+/// - 後: 切ってよい所からの最も広いもの。入る所が無ければ最後の一つ @test(sake::guests dwtrim::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-fn tailed(pieces: &[Piece], side: f32, granularity: u32) -> f32 {
-    let (mut across, mut shown) = (0.0, 0.0);
-    let mut kept = pieces.last().map_or(0.0, |piece| piece.cluster.width);
+fn tailed(pieces: &[Piece], side: f32, granularity: u32) -> (usize, f32) {
+    let (mut across, mut shown) = (0.0, (pieces.len(), 0.0));
+    let mut kept = (pieces.len().saturating_sub(1), pieces.last().map_or(0.0, |piece| piece.cluster.width));
     let mut rest = pieces;
     while let Some((piece, before)) = rest.split_last() {
         across += piece.cluster.width;
@@ -136,9 +152,9 @@ fn tailed(pieces: &[Piece], side: f32, granularity: u32) -> f32 {
             break;
         }
         if !piece.cluster.is_white() {
-            shown = across;
+            shown = (before.len(), across);
         }
-        if shown > 0.0 && before.last().is_none_or(|before| splits(before, granularity)) {
+        if shown.1 > 0.0 && before.last().is_none_or(|before| splits(before, granularity)) {
             kept = shown;
         }
         rest = before;
@@ -146,14 +162,14 @@ fn tailed(pieces: &[Piece], side: f32, granularity: u32) -> f32 {
     kept
 }
 
-/// 箱の幅 `side` を超えるか、後ろの行が高さに入らない行 `pieces` を `trimming` で切った幅。
+/// 箱の幅 `side` を超えるか、後ろの行が高さに入らない行 `pieces` を `trimming` で切った、描くまとまりとその幅。
 ///
 /// # 契約
-/// - 後: 末から数えた区切りの文字 (足りなければ最も前のもの) があれば、そこから終わりまでと、余りに入る初めの部分の幅。そこから終わりまでが
-///   入らなければ終わりの部分 ([`tailed`])、区切りが無ければ初めの部分 ([`headed`]) で、少なくとも一つのまとまりを残す @test(sake::guests dwtrim::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
+/// - 後: 末から数えた区切りの文字 (足りなければ最も前のもの) があれば、そこから終わりまでと、余りに入る初めの部分。そこから終わりまでが
+///   入らなければ終わりの部分 ([`tailed`])、区切りが無ければ初めの部分 ([`headed`]) で、少なくとも一つのまとまりを残す @test(sake::guests dwtrim::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-fn cut(pieces: &[Piece], side: f32, trimming: Trimming) -> f32 {
+fn cut(pieces: &[Piece], side: f32, trimming: Trimming) -> (Kept, f32) {
     let (mut left, mut first) = (trimming.count, None);
     for (index, piece) in pieces.iter().enumerate().rev() {
         if trimming.delimiter != 0 && left > 0 && piece.point == trimming.delimiter {
@@ -162,11 +178,17 @@ fn cut(pieces: &[Piece], side: f32, trimming: Trimming) -> f32 {
         }
     }
     let Some((before, after)) = first.and_then(|first| pieces.split_at_checked(first)) else {
-        let kept = headed(pieces, side, trimming.granularity, false);
-        return if kept > 0.0 { kept } else { pieces.first().map_or(0.0, |piece| piece.cluster.width) };
+        let (head, width) = headed(pieces, side, trimming.granularity, false);
+        let (head, width) = if width > 0.0 { (head, width) } else { (1.min(pieces.len()), pieces.first().map_or(0.0, |piece| piece.cluster.width)) };
+        return (Kept { head, tail: pieces.len() }, width);
     };
     let tail: f32 = after.iter().map(|piece| piece.cluster.width).sum();
-    if tail > side { tailed(pieces, side, trimming.granularity) } else { tail + headed(before, side - tail, trimming.granularity, true) }
+    if tail > side {
+        let (tail, width) = tailed(pieces, side, trimming.granularity);
+        return (Kept { head: 0, tail }, width);
+    }
+    let (head, width) = headed(before, side - tail, trimming.granularity, true);
+    (Kept { head, tail: before.len() }, tail + width)
 }
 
 /// 行 `pieces` の、後ろの空白 (タブを除く) の前までのまとまりの数。
@@ -214,7 +236,7 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
 pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout: &Layout) -> Result<Result<Composed, u32>, End> {
     let choices = &layout.format.choices;
     let (reading, flow) = (choices.get(Choice::Reading), choices.get(Choice::Flow));
-    if (reading >= 2) != (flow >= 2) {
+    if conflicts(layout) {
         return Ok(Err(FLOW_CONFLICTS));
     }
     let backward = reading == 1;
@@ -244,6 +266,7 @@ pub(super) fn composed(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, layout:
         spacing: layout.format.spacing,
         wrapping: wrapping_of(choices.get(Choice::Wrapping), layout.format.trimming.granularity != 0),
         trimming: layout.format.trimming,
+        sign: Sign::of(layout)?,
         strict: choices.get(Choice::LastLine) == 0,
         alignment: choices.get(Choice::Text),
         backward,
@@ -275,6 +298,35 @@ fn is_analysed(layout: &Layout) -> bool {
     layout.format.choices.get(Choice::Text) == JUSTIFIED || layout.format.choices.get(Choice::Reading) == 1 || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3]) || !grains(&layout.text, &[]).iter().all(simple)
 }
 
+/// 切り詰めの印のオブジェクトと幅。
+#[derive(Clone, Copy, Debug)]
+struct Sign {
+    /// ゲストのオブジェクト。
+    object: u32,
+    /// 幅。
+    width: f32,
+    /// 基線。
+    baseline: f32,
+}
+
+impl Sign {
+    /// レイアウト `layout` の、測った印。印が無ければ `None`。
+    fn of(layout: &Layout) -> Result<Option<Sign>, End> {
+        let object = layout.format.sign;
+        if object == 0 || layout.format.trimming.granularity == 0 {
+            return Ok(None);
+        }
+        let [width, _, baseline, _] = layout.measured.as_ref().and_then(|measured| measured.sign).ok_or(state("測っていない切り詰めの印"))?;
+        Ok(Some(Sign { object, width: f32::from_bits(width), baseline: f32::from_bits(baseline) }))
+    }
+
+    /// 行のまとまり `like` の書体と寸法を借りた、印のまとまり。
+    const fn piece(self, like: &Piece) -> Piece {
+        let cluster = Cluster { width: self.width, length: 0, role: Role::Plain, wraps: false, forced: false };
+        Piece { cluster, rise: Rise { ascent: self.baseline, descent: like.rise.descent }, size: like.size, look: like.look, shift: 0.0, point: like.point, drawn: Vec::new(), object: self.object }
+    }
+}
+
 /// 行を置く箱と性質。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Frame {
@@ -288,6 +340,8 @@ pub(super) struct Frame {
     wrapping: Wrapping,
     /// 入りきらない文字の切り方。
     trimming: Trimming,
+    /// 切り詰めの印。
+    sign: Option<Sign>,
     /// 高さに入る最後の行を、折り返せる所まで続けるか。
     strict: bool,
     /// 行の中の揃え (DWRITE_TEXT_ALIGNMENT)。
@@ -378,12 +432,20 @@ fn placed(api: &'static str, frame: Frame, mut pieces: Vec<Piece>, empty: Rise) 
                 across.width = if index < end { at } else { across.width };
             }
         }
+        let (mut kept, mut sign) = (Kept { head: own.len(), tail: own.len() }, None);
         if trimmed {
-            across.width = if wide || hidden { cut(own, side, frame.trimming) } else { line.width };
+            let room = side - frame.sign.map_or(0.0, |sign| sign.width);
+            let width;
+            (kept, width) = if wide || hidden { cut(own, room, frame.trimming) } else { (kept, line.width) };
+            sign = frame.sign.zip(own.first()).map(|(sign, like)| sign.piece(like));
+            across.width = width + frame.sign.map_or(0.0, |sign| sign.width);
             across.whole = across.width;
         }
+        if sign.is_some() && frame.backward {
+            return Err(unsupported(api, DwriteCase::BackwardText));
+        }
         across.left = left_of((across.width, across.whole), side, frame.alignment, frame.backward);
-        placed.push(Placed { line: *line, row: *row, across, trimmed });
+        placed.push(Placed { line: *line, row: *row, across, trimmed, kept, sign });
     }
     Ok(Composed { pieces, lines: placed, top: 0.0, turned: Vec::new() })
 }
@@ -419,6 +481,14 @@ fn answered_with(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, total)
     }
 }
 
+/// 読む向きと行の進む向きが食い違うか。
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+pub(super) const fn conflicts(layout: &Layout) -> bool {
+    let choices = &layout.format.choices;
+    (choices.get(Choice::Reading) >= 2) != (choices.get(Choice::Flow) >= 2)
+}
+
 /// 全体の寸法 (DWRITE_TEXT_METRICS) の 9 語。
 ///
 /// # 契約
@@ -445,11 +515,7 @@ fn whole_words(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, composed
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_layout_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextLayout::GetMetrics";
-    answered_with(ctx, API, (this.0, None), |ctx, composed| {
-        let words = whole_words(ctx, API, this.0, &composed)?;
-        given(ctx, out, &words)
-    })
+    answer(ctx, Asked::Metrics { this: this.0, out: out.get() })
 }
 
 /// IDWriteTextLayout2::GetMetrics。
@@ -463,12 +529,7 @@ pub(super) fn get_layout_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (Co
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_layout_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextLayout2::GetMetrics";
-    answered_with(ctx, API, (this.0, None), |ctx, composed| {
-        let mut words = whole_words(ctx, API, this.0, &composed)?.to_vec();
-        words.push(composed.height().to_bits());
-        given(ctx, out, &words)
-    })
+    answer(ctx, Asked::Metrics1 { this: this.0, out: out.get() })
 }
 
 /// 項目ごとの語の並び `items` を、`room` 個の入れ物 `out` へ写す。`total` は項目の数の出力先。
@@ -521,7 +582,7 @@ fn line_words(composed: &Composed, more: bool) -> Vec<Vec<u32>> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
-    answered_with(ctx, "IDWriteTextLayout::GetLineMetrics", (this.0, Some(total)), |ctx, composed| listed(ctx, &line_words(&composed, false), (out, room.0, total)))
+    answer(ctx, Asked::Lines { this: this.0, out: out.get(), room: room.0, total: total.get(), more: false })
 }
 
 /// IDWriteTextLayout3::GetLineMetrics。
@@ -535,7 +596,7 @@ pub(super) fn get_line_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
-    answered_with(ctx, "IDWriteTextLayout3::GetLineMetrics", (this.0, Some(total)), |ctx, composed| listed(ctx, &line_words(&composed, true), (out, room.0, total)))
+    answer(ctx, Asked::Lines { this: this.0, out: out.get(), room: room.0, total: total.get(), more: true })
 }
 
 /// まとまりの長さと印 (DWRITE_CLUSTER_METRICS の後ろの語)。
@@ -546,7 +607,7 @@ pub(super) fn get_line_metrics_1(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room
 /// 篩型で絞らない: 長さはどの値でも (詰めるだけ)
 pub(super) fn cluster_flags(cluster: Cluster, turned: bool) -> u32 {
     let flag = |on: bool, bit: u32| if on { bit << 16 } else { 0 };
-    u32::from(cluster.length) | flag(cluster.wraps, 1) | flag(cluster.is_white(), 2) | flag(cluster.role == Role::Newline, 4) | flag(cluster.role == Role::SoftHyphen, 8) | flag(turned, 16)
+    u32::from(cluster.length) | flag(cluster.wraps, 1) | flag(cluster.is_white(), 2) | flag(cluster.role == Role::Newline || cluster.forced, 4) | flag(cluster.role == Role::SoftHyphen, 8) | flag(turned, 16)
 }
 
 /// IDWriteTextLayout::GetClusterMetrics。
@@ -560,13 +621,51 @@ pub(super) fn cluster_flags(cluster: Cluster, turned: bool) -> u32 {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_cluster_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, room, total): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteTextLayout::GetClusterMetrics";
-    answered_with(ctx, API, (this.0, Some(total)), |ctx, composed| {
-        let mut items: Vec<Vec<u32>> = Vec::with_capacity(composed.pieces.len());
-        for (index, piece) in composed.pieces.iter().enumerate() {
-            let turned = composed.turned.get(index).copied().unwrap_or_default();
-            items.push(vec![piece.cluster.width.to_bits(), cluster_flags(piece.cluster, turned)]);
+    answer(ctx, Asked::Clusters { this: this.0, out: out.get(), room: room.0, total: total.get() })
+}
+
+/// 測り終えた (測るもののない) レイアウトの、頼まれた寸法を書く。
+///
+/// # 契約
+/// - 拒む: [`answered_with`] の拒むもの
+/// - 後: 全体の寸法、行ごとの寸法、まとまりごとの寸法を [`listed`] で書く @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Asked) -> Result<Reply, End>)]
+pub(super) fn measured_answer(ctx: &mut Ctx<'_, '_, Dwrite>, asked: Asked) -> Result<Reply, End> {
+    match asked {
+        Asked::Metrics { this, out } => {
+            const API: &str = "IDWriteTextLayout::GetMetrics";
+            answered_with(ctx, API, (this, None), |ctx, composed| {
+                let words = whole_words(ctx, API, this, &composed)?;
+                given(ctx, Va::new(out), &words)
+            })
         }
-        listed(ctx, &items, (out, room.0, total))
-    })
+        Asked::Metrics1 { this, out } => {
+            const API: &str = "IDWriteTextLayout2::GetMetrics";
+            answered_with(ctx, API, (this, None), |ctx, composed| {
+                let mut words = whole_words(ctx, API, this, &composed)?.to_vec();
+                words.push(composed.height().to_bits());
+                given(ctx, Va::new(out), &words)
+            })
+        }
+        Asked::Lines { this, out, room, total, more } => {
+            let api = if more { "IDWriteTextLayout3::GetLineMetrics" } else { "IDWriteTextLayout::GetLineMetrics" };
+            answered_with(ctx, api, (this, Some(Va::new(total))), |ctx, composed| listed(ctx, &line_words(&composed, more), (Va::new(out), room, Va::new(total))))
+        }
+        Asked::Clusters { this, out, room, total } => {
+            const API: &str = "IDWriteTextLayout::GetClusterMetrics";
+            answered_with(ctx, API, (this, Some(Va::new(total))), |ctx, composed| {
+                let mut items: Vec<Vec<u32>> = Vec::with_capacity(composed.pieces.len());
+                for (index, piece) in composed.pieces.iter().enumerate() {
+                    let turned = composed.turned.get(index).copied().unwrap_or_default();
+                    items.push(vec![piece.cluster.width.to_bits(), cluster_flags(piece.cluster, turned)]);
+                }
+                listed(ctx, &items, (Va::new(out), room, Va::new(total)))
+            })
+        }
+        Asked::Draw { this, context, renderer, origin } => painted_layout(ctx, this, context, renderer, origin),
+    }
 }

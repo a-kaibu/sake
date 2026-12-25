@@ -13,7 +13,7 @@ fn form() -> impl Strategy<Value = Form> {
 
 /// 縁 `edge` の、1x1 までの全ての段を持つテクスチャ。
 fn texture(form: Form, edge: u32) -> Texture {
-    let shape = Shape { format: A8R8G8B8, usage: 0, pool: POOL_DEFAULT, width: edge, height: edge };
+    let shape = Shape { format: A8R8G8B8, usage: 0, pool: POOL_DEFAULT, width: edge, height: edge, depth: 1 };
     let levels = full_chain(edge, edge);
     let images = (0..form.faces()).flat_map(|_| 0..levels).map(|level| Image::hosted(Shape { width: level_size(edge, level), height: level_size(edge, level), ..shape }).unwrap()).collect();
     Texture::new((1, None), Request { form, shape, levels }, images)

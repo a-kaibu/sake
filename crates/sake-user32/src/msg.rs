@@ -74,6 +74,20 @@ pub fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Messa
     signal_from(env, thread, wake)
 }
 
+/// ウィンドウ `hwnd` の持ち主のスレッドの列へ、今の時刻とカーソルの位置でメッセージを積む。無いウィンドウなら何もしない。
+///
+/// # 契約
+/// - 拒む: 列に積めなければ `End`
+/// - 後: ウィンドウがあれば持ち主の列に積んだ @test(sake::guests dxginotify::the_default_host_matches_windows)
+/// - 変える: user, env
+/// - 失敗: 変えうる user, env — 列を作る途中で止まる
+pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32)) -> Result<(), End> {
+    let Some(owner) = user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
+    let time = TickCount::at(env.kernel.now());
+    let pt = user.desktop.cursor;
+    post(user, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+}
+
 /// スレッド `thread` (どのプロセスのものでも) のプロセスから、資源 `object` の印を立てる (列や答えの待ちを起こす)。
 ///
 /// # 契約

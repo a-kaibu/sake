@@ -33,6 +33,9 @@ pub enum Screen {
     /// 1280x720。横に長い画面を要る作品のため。
     #[save(3)]
     Hd,
+    /// 640x480。全画面の装置が替える大きさ (guest/d3d8full.golden)。
+    #[save(4)]
+    Vga,
 }
 
 #[cfg(kani)]
@@ -44,7 +47,18 @@ impl kani::Arbitrary for Screen {
 
 impl Screen {
     /// 測った全ての大きさ。
-    pub const ALL: [Screen; 3] = [Screen::Xga, Screen::Svga, Screen::Hd];
+    pub const ALL: [Screen; 4] = [Screen::Xga, Screen::Svga, Screen::Hd, Screen::Vga];
+
+    /// 幅と高さが `width`・`height` の測った大きさ。
+    ///
+    /// # 契約
+    /// - 後: [`Screen::size`] がその幅と高さになる大きさ、無ければ `None` @test(sake::guests d3d8full::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 幅と高さはどの値でも (表と比べるだけ)
+    #[must_use]
+    pub fn sized(width: u32, height: u32) -> Option<Screen> {
+        Screen::ALL.into_iter().find(|screen| screen.size() == (width.cast_signed(), height.cast_signed()))
+    }
 
     /// 幅と高さ (画素)。
     ///
@@ -58,6 +72,7 @@ impl Screen {
             Screen::Xga => (1024, 768),
             Screen::Svga => (800, 600),
             Screen::Hd => (1280, 720),
+            Screen::Vga => (640, 480),
         }
     }
 
@@ -71,6 +86,7 @@ impl Screen {
             Screen::Xga => "1024x768",
             Screen::Svga => "800x600",
             Screen::Hd => "1280x720",
+            Screen::Vga => "640x480",
         }
     }
 

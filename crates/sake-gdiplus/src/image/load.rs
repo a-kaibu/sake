@@ -12,8 +12,8 @@ use sake_gdiplus_rules::loaded::{self, Loaded, Refusal, Shape};
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
 use crate::image::Image;
-use crate::image::format::PixelFormat;
-use crate::image::palette::Palette;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
+use sake_gdiplus_rules::pixel::palette::Palette;
 use crate::image::sheet::{self, Source};
 use crate::needs;
 use crate::objects;
@@ -39,28 +39,42 @@ const fn format_of(shape: Shape) -> PixelFormat {
     }
 }
 
+/// 読んだ絵の画素を写した新しい画素の番号。
+///
+/// # 契約
+/// - 拒む: 画素を確保できなければ OutOfMemory の答え、書けなければその答え、kome の失敗なら `End`
+/// - 後: 持ち直した形式の画素とパレットを持つ番号。読んだ元はまだ無い @test(sake::guests gdipload::the_default_host_matches_windows) @test(sake::guests gdipfile::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
+pub(super) fn copied(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: &Loaded) -> Result<Result<u32, Reply>, End> {
+    let format = format_of(loaded.shape);
+    let Some(plane) = sheet::fresh_plane(ctx, format, loaded.size)? else { return Ok(Err(Status::OutOfMemory.reply())) };
+    for (y, row) in (0..plane.height).zip(&loaded.rows) {
+        let kept = row.get(..plane.span(plane.width)).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredImage))?;
+        if let Err(reply) = ctx.write_or_raise(plane.place(0, y).0, kept)? {
+            return Ok(Err(reply));
+        }
+    }
+    let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
+    Ok(Ok(sheet::add_sheet(ctx, api, (plane, palette, true))?))
+}
+
 /// 読んだ絵を物にして `out` へ渡す。流れへの参照は絵が持つ。
 ///
 /// # 契約
-/// - 拒む: 画素を確保できなければ OutOfMemory の答え、kome の失敗なら `End`
+/// - 拒む: [`copied`] の拒むもの
 /// - 後: 絵を渡して Ok @test(sake::guests gdipload::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 fn keep(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: &Loaded, (stream, out): (u32, Va)) -> Result<Reply, End> {
-    let format = format_of(loaded.shape);
-    let Some(plane) = sheet::fresh_plane(ctx, format, loaded.size)? else { return Ok(Status::OutOfMemory.reply()) };
-    for (y, row) in (0..plane.height).zip(&loaded.rows) {
-        let kept = row.get(..plane.span(plane.width)).ok_or_else(|| unsupported(api, GdiplusCase::UnmeasuredImage))?;
-        if let Err(reply) = ctx.write_or_raise(plane.place(0, y).0, kept)? {
-            return Ok(reply);
-        }
-    }
-    let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
-    let key = sheet::add_sheet(ctx, api, (plane, palette, true))?;
+    let key = match copied(ctx, api, loaded)? {
+        Ok(key) => key,
+        Err(reply) => return Ok(reply),
+    };
     for _ in 0..loaded.holds {
         needs::count_stream(ctx, api, stream, true)?;
     }
-    sheet::sheet_mut(ctx, key)?.source = Some(Source { flags: loaded.flags, stream, holds: loaded.holds });
+    sheet::sheet_mut(ctx, key)?.source = Some(Source { flags: loaded.flags, stream, holds: loaded.holds, file: None });
     objects::give_object(ctx, api, Image { sheet: key }, out)
 }
 

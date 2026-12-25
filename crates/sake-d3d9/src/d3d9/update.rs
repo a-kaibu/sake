@@ -16,7 +16,8 @@ use std::rc::Rc;
 use sake_d3d9_core::d3d9::bits::lockable;
 use super::copy::{Source, Strip, copy_part};
 use super::image::{Extent, Image, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Spot};
-use super::texture::Place;
+use super::texture::{Form, Place};
+use super::volume;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use sake::end::End;
 use sake::guest::{Va, host_len};
@@ -92,12 +93,23 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to): (Com
         return Ok(Reply::Return(INVALIDCALL));
     }
     let dirty = source.dirty();
-    if dirty.is_empty() {
+    // 立体は直方体の記録を持つ (volume::update)。
+    if source.form != Form::Volume && dirty.is_empty() {
         return Ok(Reply::Return(D3D_OK));
     }
     let shapes = source.shapes();
     // 使い道と置き場所の他は同じ形。
     let sizes = |shapes: &[Shape]| shapes.iter().map(|shape| Shape { usage: 0, pool: POOL_DEFAULT, ..*shape }).collect::<Vec<_>>();
+    if source.form == Form::Volume && target.form == Form::Volume {
+        if sizes(&shapes) != sizes(&target.shapes()) {
+            return Err(unsupported(API, D3d9Case::UpdateShape));
+        }
+        if !source.images().into_iter().chain(target.images()).all(Image::idle) {
+            return Err(unsupported(API, D3d9Case::CopyHeld));
+        }
+        volume::update(ctx, API, (from.0, to.0), &shapes)?;
+        return Ok(Reply::Return(D3D_OK));
+    }
     let whole = shapes.first().map(|shape| shape.bounds());
     let parted = shapes.len() > 1 && dirty.iter().any(|(_, part)| Some(*part) != whole);
     if source.form != target.form || sizes(&shapes) != sizes(&target.shapes()) || parted {

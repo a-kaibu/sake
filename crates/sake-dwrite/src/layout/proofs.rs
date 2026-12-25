@@ -9,6 +9,7 @@ use super::super::typeset::{is_bare, is_selector};
 use super::compositions::made_of;
 use super::breaks::{Class, joined, mandatory, unit};
 use super::levels::{Side, side_of};
+use super::measured::conditioned;
 use super::scripts::{Script, parted};
 use super::shelf::{Place, Shelf, Word};
 use super::snap::Grid;
@@ -84,7 +85,7 @@ fn any_cluster() -> (usize, Cluster) {
     let roles = [Role::Plain, Role::SoftHyphen, Role::Space, Role::Tab, Role::Return, Role::Newline];
     let index: usize = kani::any();
     kani::assume(index < roles.len());
-    (index, Cluster { width: kani::any(), length: kani::any(), role: roles[index], wraps: kani::any() })
+    (index, Cluster { width: kani::any(), length: kani::any(), role: roles[index], wraps: kani::any(), forced: kani::any() })
 }
 
 /// 空白の印は四つの役目だけ。
@@ -105,9 +106,19 @@ fn dwrite_cluster_flags() {
     assert_eq!(words & 0xFFFF, u32::from(cluster.length));
     assert_eq!(words >> 16 & 1 == 1, cluster.wraps);
     assert_eq!(words >> 17 & 1 == 1, cluster.is_white());
-    assert_eq!(words >> 18 & 1 == 1, index == 5);
+    assert_eq!(words >> 18 & 1 == 1, index == 5 || cluster.forced);
     assert_eq!(words >> 19 & 1 == 1, index == 1);
     assert_eq!(words >> 20, u32::from(turned));
+}
+
+/// MUST_BREAK は必ず折り返し、MAY_NOT_BREAK は折り返さず、他の条件は文字の折り返しのまま。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dwrite_break_conditions() {
+    let (wraps, condition): (bool, u32) = (kani::any(), kani::any());
+    let (after, forced) = conditioned(wraps, condition);
+    assert_eq!(forced, condition == 3);
+    assert_eq!(after, forced || wraps && condition != 2);
 }
 
 /// 左から書く字は、右から書く文字でも、数字でも、字を描かない文字でもない。

@@ -1,7 +1,7 @@
 //! 画素の番地と大きさの、全ての値についての性質。
 
 use super::{Plane, packed_size};
-use crate::image::format::PixelFormat;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 
 /// 番地と前の画素の数は画素の始めのビットを表し、並びの長さは画素の入る最小のバイト数。
 #[kani::proof]

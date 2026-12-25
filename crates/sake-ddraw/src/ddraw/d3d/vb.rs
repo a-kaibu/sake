@@ -8,7 +8,7 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, write_out};
 use super::super::refs::{draw_version, new_object, owned};
 use super::super::Kind;
-use super::figures::{Figures, Reading, Topology};
+use sake_ddraw_core::figures::{Figures, Reading, Topology};
 use sake_raster::soft3d::clip::Screen;
 use super::render::{Drawing, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};

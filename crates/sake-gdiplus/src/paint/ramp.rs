@@ -13,7 +13,7 @@ use sake_cpu::alu::low32;
 use sake::guest::{host_len, len64};
 use sake_gdiplus_rules::blend::Blend;
 use crate::brush::line::Line;
-use crate::image::convert::premultiplied;
+use sake_gdiplus_rules::pixel::convert::premultiplied;
 use crate::matrix::{Matrix, Order};
 use sake_vector::real::{Real, light, shown};
 

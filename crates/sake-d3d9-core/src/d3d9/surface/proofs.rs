@@ -7,7 +7,7 @@ use super::{Shape, Viewport};
 #[kani::unwind(1)]
 fn d3d9_viewport_areas() {
     let (width, height): (u32, u32) = kani::any();
-    let shape = Shape { format: 22, usage: 1, pool: 0, width, height };
+    let shape = Shape { format: 22, usage: 1, pool: 0, width, height, depth: 1 };
     let words: [u32; 6] = kani::any();
     let whole = Viewport { words: [0, 0, width, height, 0, 1.0f32.to_bits()] };
     let (x, y): (u32, u32) = kani::any();

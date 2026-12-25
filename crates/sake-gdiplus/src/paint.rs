@@ -26,7 +26,7 @@ use sake::win::env::abi::{self, Batch};
 use crate::Gdiplus;
 use crate::brush::Brush;
 use crate::graphics::{Graphics, Target};
-use crate::image::format::PixelFormat;
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use crate::image::turn::{pixel, set_pixel};
 use crate::objects::{self, Point};
