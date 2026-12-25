@@ -80,12 +80,19 @@ fn moved((x, y): (f32, f32), turn: usize) -> Mapping {
     mapping
 }
 
-/// 記録の `lp` と `dp` の行の数。どの行も、`of` の写像と点の答えと一致する。
+/// 記録の `lp` と `dp` と `get` の行の数。どの行も、`of` の写像と点の答えと一致する。`get` は記録した点を GetPath が戻した点。
 fn matched(golden: &str, of: impl Fn([usize; 3]) -> (Mapping, (i32, i32))) -> usize {
     let rows: Vec<_> = golden.lines().filter_map(row).filter(|(kind, ..)| *kind != "line").collect();
     for (kind, numbers, answer) in &rows {
         let (map, point) = of(*numbers);
-        let ours = if *kind == "lp" { map.to_device(point, Bits::Wide) } else { map.to_logical(point).unwrap() };
+        let ours = match *kind {
+            "lp" => map.to_device(point, Bits::Wide),
+            "dp" => map.to_logical(point).unwrap(),
+            _ => {
+                let (x, y) = map.to_fixed(point, Bits::Wide);
+                map.fixed_to_logical((i32::try_from(x).unwrap(), i32::try_from(y).unwrap())).unwrap()
+            }
+        };
         assert_eq!(ours, *answer, "{kind}{numbers:?} {point:?}");
     }
     rows.len()

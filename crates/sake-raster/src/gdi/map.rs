@@ -479,12 +479,13 @@ impl Mapping {
     /// 装置の点の論理の点 (DPtoLP)。写像が戻せなければ `None`。
     ///
     /// # 契約
-    /// - 後: 単精度の逆行列を掛け、点の分と原点の分をそれぞれ中央を 0 から遠い側へ丸めて足す (GDI.MAP.DPROUND・
+    /// - 後: 28.4 で折り返した点に単精度の逆行列を掛け、点の分と原点の分をそれぞれ中央を 0 から遠い側へ丸めて足す (GDI.MAP.DPROUND・
     ///   GDI.XFORM.WORLDINV) @test(points_follow_the_measured_rounding)
+    /// - 後: 伸縮も回転もなければ、28.4 のずれを画素へ切り下げて引く @test(sake::guests mapmove::the_default_host_matches_windows)
     #[must_use]
     pub fn to_logical(&self, point: (i32, i32)) -> Option<(i32, i32)> {
-        if self.slide().is_some_and(|slid| slid == (0, 0)) {
-            return Some(point);
+        if let Some((across, down)) = self.slide() {
+            return Some((point.0.wrapping_sub(across.div_euclid(16)), point.1.wrapping_sub(down.div_euclid(16))));
         }
         let (px, py) = (single(point.0.wrapping_mul(16)), single(point.1.wrapping_mul(16)));
         if self.worldly() {

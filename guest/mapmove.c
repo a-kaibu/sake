@@ -1,7 +1,8 @@
 /*
  * 平行移動だけの世界の変換の、画素に満たない移動の LPtoDP と DPtoLP。
  *
- * 「lp.変換.値.番号」「dp.変換.値.番号」は変換した点。番号は 0 が SetWorldTransform、1 が ModifyWorldTransform の MWT_RIGHTMULTIPLY で置いた変換、
+ * 「lp.変換.値.番号」「dp.変換.値.番号」は変換した点、「get.変換.値.番号」はその変換の下で記録した線を、同じ変換の GetPath で読んだ点。
+ *番号は 0 が SetWorldTransform、1 が ModifyWorldTransform の MWT_RIGHTMULTIPLY で置いた変換、
  * 2 が 2 倍と 1/2 倍を続けて掛けて伸縮を 1 に戻した変換。
  */
 #include "pathmap.h"
@@ -68,6 +69,13 @@ void entry(void) {
                 at.y = 3 - values[k];
                 ok = DPtoLP(dc, &at, 1);
                 told("dp", i, k, turn, ok, &at);
+                BeginPath(dc);
+                MoveToEx(dc, values[k], 3 - values[k], NULL);
+                LineTo(dc, 3 - values[k], values[k]);
+                EndPath(dc);
+                GetPath(dc, points, types, 2);
+                AbortPath(dc);
+                told("get", i, k, turn, points[0].x == 3 - points[1].x, points);
             }
         }
     }
