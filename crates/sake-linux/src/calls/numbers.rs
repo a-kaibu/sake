@@ -16,6 +16,10 @@ pub enum FileCall {
     VolumeOpen,
     /// fstatfs64。
     VolumeOpenSized,
+    /// fsync・fdatasync。
+    Flush,
+    /// syncfs。
+    FlushVolume,
     /// openat。
     OpenAt,
     /// creat。
@@ -168,6 +172,8 @@ impl FileCall {
             92 => FileCall::Resize,
             93 => FileCall::ResizeOpen,
             94 => FileCall::ModeOpen,
+            118 | 148 => FileCall::Flush,
+            344 => FileCall::FlushVolume,
             99 => FileCall::Volume,
             100 => FileCall::VolumeOpen,
             268 => FileCall::VolumeSized,
@@ -229,6 +235,8 @@ impl FileCall {
             36 => FileCall::MakeLinkAt,
             37 => FileCall::LinkAt,
             38 => FileCall::RenameAt,
+            82 | 83 => FileCall::Flush,
+            267 => FileCall::FlushVolume,
             43 => FileCall::Volume,
             44 => FileCall::VolumeOpen,
             45 => FileCall::Resize,
@@ -264,7 +272,7 @@ impl FileCall {
     /// - 後: 名前をたどるか、内容か状態を読み書きするなら真 @test(times_match_linux)
     pub(super) const fn keeps_time(self) -> bool {
         match self {
-            FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized => false,
+            FileCall::Close | FileCall::CloseRange | FileCall::EnterOpen | FileCall::Seek | FileCall::SeekWide | FileCall::Duplicate | FileCall::DuplicateTo | FileCall::DuplicateWith | FileCall::DescriptorControl | FileCall::Mask | FileCall::StatOpen | FileCall::StatOpenWide | FileCall::Current | FileCall::VolumeOpen | FileCall::VolumeOpenSized | FileCall::Flush | FileCall::FlushVolume => false,
             FileCall::Volume | FileCall::VolumeSized | FileCall::Open | FileCall::OpenAt | FileCall::Create | FileCall::Link | FileCall::LinkAt | FileCall::Unlink | FileCall::UnlinkAt | FileCall::Enter | FileCall::Mode | FileCall::ModeOpen | FileCall::ModeAt
             | FileCall::Access | FileCall::AccessAt | FileCall::AccessWith | FileCall::Rename | FileCall::RenameAt | FileCall::RenameWith | FileCall::MakeDirectory | FileCall::MakeDirectoryAt | FileCall::RemoveDirectory
             | FileCall::Pipe | FileCall::PipeWith | FileCall::MakeLink | FileCall::MakeLinkAt | FileCall::ReadLink | FileCall::ReadLinkAt | FileCall::Resize | FileCall::ResizeWide | FileCall::ResizeOpen | FileCall::ResizeOpenWide

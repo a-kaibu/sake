@@ -3,7 +3,7 @@
 use crate::Case;
 use crate::store::{PAGE, Store};
 use crate::table::Target;
-use crate::tree::{NodeId, Origin};
+use crate::tree::{Body, NodeId, Origin};
 use crate::{Answer, Failure, Files, Path};
 
 /// ものの置かれている所。
@@ -60,6 +60,22 @@ impl<S: Store> Files<S> {
             Target::PipeRead(_) | Target::PipeWrite(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
+    }
+
+    /// 記述子の指すものが、書き残す先を持つか (`fsync` が成り立つ)。普通のファイルと、`/proc` の外のディレクトリが持つ。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
+    /// - 後: パイプ・装置・外の口・`/proc` の下は持たない @test(processes_behave_like_linux)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
+    pub fn flushes(&self, fd: i32) -> Answer<bool> {
+        let Target::Node(id) = self.table.description(fd)?.target else { return Ok(false) };
+        let node = self.tree.node(id)?;
+        Ok(match node.body {
+            Body::File | Body::Directory(_) => node.origin != Origin::Processes,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Told(_) => false,
+        })
     }
 
     fn counted(&self, id: NodeId) -> Answer<Counts> {
