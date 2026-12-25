@@ -364,7 +364,7 @@ impl Amount {
             Amount::Money(money) => {
                 let (negative, size) = (*money < 0, u128::from(money.unsigned_abs()));
                 let away = to == Whole::Huge && *money >> 32 != 0;
-                signed(negative, if away { size.checked_div(UNIT).unwrap_or(0).saturating_add(1) } else { nearest(size, UNIT) })
+                signed(negative, if away { (size / UNIT).saturating_add(1) } else { nearest(size, UNIT) })
             }
             Amount::Decimal(decimal) => signed(decimal.negative && !(to == Whole::Wide && decimal.scale == 0), decimal.rounded(0)),
             Amount::Text(Number::Radix(radix)) => return to.radix(*radix),

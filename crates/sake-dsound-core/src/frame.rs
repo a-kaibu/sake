@@ -3,10 +3,13 @@
 
 use sake_save::Save;
 
+#[cfg(test)]
+mod tests;
+
 /// フレームの倍数の、バッファの長さ (バイト)。[`FrameLen::covering`] だけが作るので、途中で終わるフレームを持つバッファは無い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[save(transparent)]
-pub(crate) struct FrameLen(u32);
+pub struct FrameLen(u32);
 
 impl FrameLen {
     /// `bytes` を入れられる、`block` バイトのフレームの倍数で最も短い長さ。`block` が 0 なら `bytes`。
@@ -16,7 +19,8 @@ impl FrameLen {
     /// - 後: `bytes` 以上で、差が 1 フレームより短い倍数 @test(sake::guests dsodd::the_default_host_matches_windows) @kani(dsound_frame_len)
     ///
     /// 篩型で絞らない: 長さはどの値でも (余りを足すだけ)
-    pub(super) fn covering(bytes: u32, block: u16) -> Option<FrameLen> {
+    #[must_use]
+    pub fn covering(bytes: u32, block: u16) -> Option<FrameLen> {
         let block = u32::from(block).max(1);
         bytes.checked_next_multiple_of(block).map(FrameLen)
     }
@@ -25,7 +29,8 @@ impl FrameLen {
     /// - 後: バイト数 @kani(dsound_frame_len)
     ///
     /// 篩型で絞らない: 長さはどの値でも (取り出すだけ)
-    pub(crate) const fn get(self) -> u32 {
+    #[must_use]
+    pub const fn get(self) -> u32 {
         self.0
     }
 }
@@ -36,7 +41,8 @@ impl FrameLen {
 /// - 後: `position` 以下で、差が 1 フレームより短い倍数 @test(sake::guests dsodd::the_default_host_matches_windows) @kani(dsound_frame_start)
 ///
 /// 篩型で絞らない: 位置はどの値でも (余りを引くだけ)
-pub(super) fn start(position: u32, block: u16) -> u32 {
+#[must_use]
+pub fn start(position: u32, block: u16) -> u32 {
     let block = u32::from(block).max(1);
     position.saturating_sub(position.checked_rem(block).unwrap_or(0))
 }

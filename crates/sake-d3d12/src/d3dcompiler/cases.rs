@@ -29,6 +29,7 @@ sake::cases! {
         GroupShared = "groupshared の変数を使うソースの翻訳",
         ManyRegisters = "レジスタか容器の大きさの上限を超えるソースの翻訳",
         LargeNumber = "32 ビットに収まらない番号を、意味の名前かレジスタに付けたソースの翻訳",
+        LostValue = "値の置き場所を決められなかったソースの翻訳",
         SmallOrLargeNumber = "倍精度の小数か、精度の下限だけを決めた数を使うソースの翻訳",
         RootSignature = "根の署名を書いたソースの翻訳",
         ClipPlanes = "clipplanes を付けた関数の翻訳",

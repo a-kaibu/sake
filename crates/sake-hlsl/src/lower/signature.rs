@@ -54,7 +54,7 @@ pub(super) struct Element {
     /// 意味の番号。
     pub(super) index: u32,
     /// レジスタ。深さなら無い。
-    pub(super) register: Option<u8>,
+    pub(super) register: Option<u32>,
     /// レジスタの最初の成分。
     pub(super) first: u8,
     /// 役目。
@@ -286,7 +286,7 @@ impl Rows {
             for (at, own) in members.iter_mut().enumerate() {
                 let register = start.saturating_add(at);
                 own.first = small(first);
-                own.register = u8::try_from(register).ok();
+                own.register = Some(short(register));
                 let lanes = first.saturating_add(own.cells.len());
                 let before = taken.get(register).map_or((0, 0), |one| (one.lanes, one.holes));
                 let skipped = (before.0..first).fold(before.1, |holes, lane| holes | 1_u8.wrapping_shl(short(lane)));
@@ -406,7 +406,7 @@ const fn joins(last: Role, next: Role) -> bool {
 #[flux_rs::spec(fn(&[Element], bool) -> Vec<u8>)]
 pub(super) fn section(rows: &[Element], output: bool) -> Vec<u8> {
     let mut sorted: Vec<&Element> = rows.iter().filter(|own| output || own.role.special().is_none()).collect();
-    sorted.sort_by_key(|own| (own.register.map_or(u32::MAX, u32::from), own.first));
+    sorted.sort_by_key(|own| (own.register.unwrap_or(u32::MAX), own.first));
     let count = short(sorted.len());
     let mut names: Vec<u8> = Vec::new();
     let mut known: Vec<(Vec<u8>, u32)> = Vec::new();
@@ -424,7 +424,7 @@ pub(super) fn section(rows: &[Element], output: bool) -> Vec<u8> {
         };
         let mask = own.mask();
         let used = if output { !own.used & 15 } else { own.used };
-        words.extend([at, own.index, own.role.number(), own.component(), own.register.map_or(u32::MAX, u32::from), u32::from(mask) | (u32::from(used) << 8)]);
+        words.extend([at, own.index, own.role.number(), own.component(), own.register.unwrap_or(u32::MAX), u32::from(mask) | (u32::from(used) << 8)]);
     }
     let mut made: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
     made.extend(names);

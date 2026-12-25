@@ -48,7 +48,7 @@ fn scale(sample: i16, gain: i64) -> i16 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut [u8], u16, u16, i32, i32))]
-pub(super) fn apply(bytes: &mut [u8], bits: u16, channels: u16, volume: i32, pan: i32) {
+pub fn apply(bytes: &mut [u8], bits: u16, channels: u16, volume: i32, pan: i32) {
     let pan = if channels == 1 { 0 } else { pan };
     if volume == 0 && pan == 0 {
         return;
@@ -74,54 +74,4 @@ pub(super) fn apply(bytes: &mut [u8], bits: u16, channels: u16, volume: i32, pan
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{ONE, apply, gain, scale};
-
-    #[test]
-    fn attenuation_matches_decibels() {
-        assert_eq!(gain(0), ONE);
-        assert_eq!(gain(-10_000), 0);
-        // round(32768 × 10^(db/2000))。-6 dB はちょうど半分にはならない。
-        for (db, expected) in [(-1, -32730), (-600, -16423), (-1000, -10362), (-2000, -3277), (-4000, -328)] {
-            assert_eq!(scale(i16::MIN, gain(db)), expected);
-        }
-        let mut previous = ONE;
-        for loss in 1_i32..=10_000 {
-            let current = gain(-loss);
-            assert!((0..previous).contains(&current));
-            previous = current;
-        }
-    }
-
-    #[test]
-    fn mono_preserves_silence_and_ignores_pan() {
-        let mut bytes = [0, 28, 128, 228, 255];
-        let original = bytes;
-        apply(&mut bytes, 8, 1, 0, 10_000);
-        assert_eq!(bytes, original);
-        apply(&mut bytes, 8, 1, -2000, -10_000);
-        assert_eq!(bytes, [115, 118, 128, 138, 141]);
-        apply(&mut bytes, 8, 1, -10_000, 0);
-        assert_eq!(bytes, [128; 5]);
-        let mut words = [0, 128, 255, 127, 0, 0];
-        apply(&mut words, 16, 1, -10_000, 0);
-        assert_eq!(words, [0; 6]);
-    }
-
-    #[test]
-    fn stereo_applies_volume_and_pan() {
-        let mut bytes = [0, 0, 255, 255];
-        apply(&mut bytes, 8, 2, 0, -10_000);
-        assert_eq!(bytes, [0, 128, 255, 128]);
-        let mut words = [0, 128, 255, 127, 255, 127, 0, 128];
-        let original = words;
-        apply(&mut words, 16, 2, 0, 0);
-        assert_eq!(words, original);
-        apply(&mut words, 16, 2, 0, 10_000);
-        assert_eq!(words, [0, 0, 255, 127, 0, 0, 0, 128]);
-        // -20 dB に右寄せ 20 dB を重ねると左は 1/100、右は 1/10。
-        let mut pcm = [10_000i16, -10_000, -10_000, 10_000].map(i16::to_le_bytes);
-        apply(pcm.as_flattened_mut(), 16, 2, -2000, 2000);
-        assert_eq!(pcm.map(i16::from_le_bytes), [100, -1000, -100, 1000]);
-    }
-}
+mod tests;

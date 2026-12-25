@@ -125,7 +125,7 @@ impl Ring {
         let left = tied.into_iter().max_by_key(|&index| dot(self.spot(index), along)).unwrap_or(0);
         match hand {
             Hand::Left => left,
-            Hand::Right => self.ahead(left, self.len().checked_div(2).unwrap_or(0)),
+            Hand::Right => self.ahead(left, self.len() / 2),
         }
     }
 
