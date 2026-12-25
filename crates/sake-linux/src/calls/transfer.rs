@@ -16,7 +16,7 @@ use crate::calls::time::Shape;
 use crate::disk::Port;
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
-use crate::input::Input;
+use crate::input::{Arrival, Input, Span};
 use crate::mman::{Direction, Failure, Waits};
 use crate::signals::Sent;
 
@@ -167,6 +167,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if wanted == 0 {
             return Ok(0);
         }
+        // (まだ届いていなければ、他のプロセスを進めてから続ける)
+        if self.others && self.input.wait(Some(Span::from_nanos(0))).map_err(|error| Failure::End(End::Host(error)))? == Arrival::Nothing {
+            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true }));
+        }
         let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
         let data = arrived.get(..wanted).unwrap_or(arrived);
         let mut done = 0usize;
@@ -283,7 +287,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
     fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
-        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done }) })
+        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false }) })
     }
 
     /// `pieces` の内容を、`limit` バイトまで順に集める。
@@ -348,7 +352,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Gathered { mut data, whole } = self.gather(pieces)?;
         let asked = transfer(asked(pieces));
         // (待っていた書き込みは、写し終えた分の後ろから)
-        let written = host_len(u32::try_from(self.done).map_err(|_| state("写し終えた長さ"))?);
+        let written = host_len(u32::try_from(self.done()).map_err(|_| state("写し終えた長さ"))?);
         data.drain(..written.min(data.len()));
         let asked = asked.saturating_sub(written);
         if sink == Sink::File && asked > 0 {
@@ -359,7 +363,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 // (待つ前に写した分があれば、SIGPIPE が既定のままでない限りその長さが答え)
                 Err(sake_files::Failure::Refused(Refusal::NoReader)) => {
                     return match self.unread() {
-                        Failure::Errno(_) if self.done > 0 => Ok(self.done),
+                        Failure::Errno(_) if self.done() > 0 => Ok(self.done()),
                         refused @ (Failure::Errno(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_) | Failure::Waits(_)) => Err(refused),
                     };
                 }
@@ -394,7 +398,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, &[u8], usize, Room) -> Result<u64, Failure>)]
     fn write_pipe(&mut self, fd: i32, data: &[u8], asked: usize, room: Room) -> Result<u64, Failure> {
         let len = if data.len() < asked { room.whole(data.len()) } else { room.total };
-        let done = self.done.saturating_add(len64(len));
+        let done = self.done().saturating_add(len64(len));
         let short = len == room.total && len < asked;
         if len > 0 {
             self.disk.files.write_part(fd, data.get(..len).unwrap_or(data), asked).map_err(failure)?;

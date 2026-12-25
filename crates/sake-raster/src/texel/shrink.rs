@@ -1,4 +1,4 @@
-//! 縮小した段の画素: 前の段の隣り合う 2 つずつの画素の平均。
+//! 画素の平均。標本の多い面をまとめた画素と、縮小した段の画素: 前の段の隣り合う 2 つずつの画素の平均。
 //!
 //! 平均の丸めは形ごとに違い、実機 (guest/d3d11mips.golden) の規則は docs/measured/d3d11.md。
 
@@ -6,7 +6,7 @@ use sake_num::host_len;
 
 use crate::single::low_f32;
 
-use super::encode::{Tie, half, ones, packed, small, srgb, unorm};
+use super::encode::{SHARED, Tie, half, ones, packed, small, srgb, unorm};
 use super::{Coding, Field, bytes, fields};
 
 /// SSE の計算が、数の組から生む数でない値の語。
@@ -229,6 +229,44 @@ fn blend(format: u32, fields: &[Field], words: &[u128]) -> Option<Vec<u8>> {
         at = at.checked_add(field.width)?;
     }
     Some(packed(&codes, bytes(fields)))
+}
+
+/// 標本をまとめる元の、画素ごとの標本の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// 標本が一つ。
+    Single,
+    /// 画素ごとに四つの同じ標本。
+    Quad,
+}
+
+/// 形 `format` の並び `from` の中身 `texels` を、一つの標本の並び `to` へまとめる。
+///
+/// # 契約
+/// - 拒む: 画素の形が無いか、四つの標本の平均の無い形か、中身の外なら `None`
+/// - 後: `from` の外の画素は、端の画素の写し。行の余りは 0。標本が一つなら画素のバイトをそのまま写し、四つなら四つの同じ値の平均で、浮動小数点の和は無限大へあふれる @test(sake::guests d3d11resolve::the_default_host_matches_windows) @test(even_samples_settle_to_themselves) @test(single_samples_are_copied)
+///
+/// 篩型で絞らない: 並びはどの値でも (中身の外は拒む)
+#[must_use]
+pub fn settled(format: u32, source: Source, texels: &[u8], (from, to): (Grid, Grid)) -> Option<Vec<u8>> {
+    let fields = fields(format);
+    let size = fields.map_or_else(|| (format == SHARED).then_some(4), |fields| Some(bytes(fields)))?;
+    let ([across, down, _], [wide, high, _]) = (from.size, to.size);
+    let mut made = vec![0; host_len(to.slice)];
+    for y in 0..high {
+        for x in 0..wide {
+            let at = [x.min(across.saturating_sub(1)), y.min(down.saturating_sub(1)), 0];
+            let mut word = [0; 16];
+            word.get_mut(..size)?.copy_from_slice(texels.get(from.place(at, size)?)?);
+            // 共通の指数の形は描けないので、標本の多い面の中身は 0 のまま。
+            let mean = match (source, fields) {
+                (Source::Quad, Some(fields)) => blend(format, fields, &[u128::from_le_bytes(word); 4])?,
+                (Source::Single, _) | (Source::Quad, None) => word.get(..size)?.to_vec(),
+            };
+            made.get_mut(to.place([x, y, 0], size)?)?.copy_from_slice(&mean);
+        }
+    }
+    Some(made)
 }
 
 /// 形 `format` の並び `from` の中身 `texels` を縮めた、次の段の並び `to` の中身。`volume` は、奥行きも縮めるか。

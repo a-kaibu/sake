@@ -884,6 +884,11 @@ about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
 golden = true
 
 [[guest]]
+name = "crtfiles"
+about = "C のランタイムのファイルの属性・名前・一覧の関数のゲスト (`guest/crtfiles.c`)。"
+golden = true
+
+[[guest]]
 name = "crtwide"
 about = "C のランタイムの W の起動の部品と、puts・putchar・putc・rewind のゲスト (`guest/crtwide.c`)。"
 golden = true
@@ -5695,6 +5700,11 @@ about = "Direct3D 11 の縮小した段の生成 (GenerateMips) のゲスト (`g
 golden = true
 
 [[guest]]
+name = "d3d11resolve"
+about = "Direct3D 11 の標本の多い面をまとめる方法 (ResolveSubresource) のゲスト (`guest/d3d11resolve.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11rects"
 about = "Direct3D 11 の四角の中だけを塗る方法 (ClearView) のゲスト (`guest/d3d11rects.c`)。"
 golden = true
@@ -9292,3 +9302,9 @@ golden = true
 name = "iconback"
 about = "背景の色のある画像の並びへ、上の 8 ビットのあるアイコンを足すゲスト (`guest/iconback.c`)。"
 golden = true
+
+[[guest]]
+name = "envset"
+about = "環境変数を入れる関数 (kernel32 の SetEnvironmentVariableA・W) のゲスト (`guest/envset.c`)。"
+golden = true
+codepage = 1252

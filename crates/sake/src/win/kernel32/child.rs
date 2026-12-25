@@ -234,7 +234,7 @@ pub(super) fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> R
     let exe_dir = HostPath::new(exe.parts().split_last().map_or_else(Vec::new, |(_, parents)| parents.to_vec()));
     let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
     let mut dirs = vec![exe_dir, current, windows(&["Windows", "SYSTEM32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
-    if let Some(path) = ctx.dll().environment.value(b"PATH") {
+    if let Some(path) = ctx.dll().environment.value(b"PATH", ctx.core().code_page)? {
         for dir in path.split(|&byte| byte == b';') {
             if dir.is_empty() {
                 continue;
