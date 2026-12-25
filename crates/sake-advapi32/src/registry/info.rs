@@ -57,7 +57,7 @@ fn totals(registry: &Registry, api: &'static str, node: &Node) -> Result<Totals,
 type InfoArgs = (Hkey, Va, Va, Reserved, Va, Va, Va, Va, Va, Va, Va, Va);
 
 /// RegQueryInfoKeyA と RegQueryInfoKeyW。クラスは空 (クラスのあるキーは作れない)。値の中身の最大は、どちらの版も
-/// UTF-16 で持つ大きさ。キーでないハンドルは、受け取り先の全てを 0 にする (guest/reginfo.golden)。
+/// UTF-16 で持つ大きさ。キーでないハンドルは、NULL でなければ受け取り先の全てを 0 にする (guest/reginfo.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, InfoArgs) -> Result<Reply, End>)]
 fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, class, class_len, reserved, keys, longest_key, longest_class, values, longest_value, longest_data, security, time): InfoArgs) -> Result<Reply, End> {
     if reserved.0 != 0 || (class.get() != 0 && class_len.get() == 0) {
@@ -68,11 +68,13 @@ fn query_info(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
     }
     let counted = [keys, longest_key, longest_class, values, longest_value, longest_data];
     let Some(Opened { id, rights }) = known_key(ctx, api, key)? else {
-        for receiver in std::iter::once(class_len).chain(counted) {
-            put(ctx, api, receiver, 0)?;
-        }
-        if time.get() != 0 {
-            put_bytes(ctx, api, time, &[0; 8])?;
+        if key.0 != 0 {
+            for receiver in std::iter::once(class_len).chain(counted) {
+                put(ctx, api, receiver, 0)?;
+            }
+            if time.get() != 0 {
+                put_bytes(ctx, api, time, &[0; 8])?;
+            }
         }
         return Ok(Reply::Return(INVALID_HANDLE));
     };
