@@ -17,8 +17,8 @@ pub(super) enum Place {
     Pipe(FoldedPath),
     /// `\\localhost\pipe\` の下の名前。開くことはできるが、作ることはできない。
     Host(FoldedPath),
-    /// パイプの入れ物そのもの (`\\.\pipe`・`\\.\pipe\`)。
-    Root,
+    /// パイプの入れ物そのもの (`\\.\pipe`・`\\.\pipe\`)。区切りで終わるか。
+    Root(bool),
     /// パイプでない装置。後ろに続く名前があるか。
     Device(bool),
     /// 装置の名前空間の外の名前。
@@ -38,8 +38,7 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
         return Ok(Place::Elsewhere);
     }
     let marked = text.get(3).copied().is_some_and(separator);
-    let exact = text.get(..4) == Some(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH]);
-    if exact {
+    if exact(text) {
         return device(&spread(text.get(4..).unwrap_or_default(), true));
     }
     match text.get(2) {
@@ -49,10 +48,59 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
             Ok(match parts.split_first() {
                 Some((host, rest)) if ascii_eq(host, b"localhost") => match device(rest)? {
                     Place::Pipe(name) => Place::Host(name),
-                    Place::Host(_) | Place::Root | Place::Device(_) | Place::Elsewhere => Place::Elsewhere,
+                    Place::Host(_) | Place::Root(_) | Place::Device(_) | Place::Elsewhere => Place::Elsewhere,
                 },
                 Some(_) | None => Place::Elsewhere,
             })
+        }
+    }
+}
+
+/// `\\?\` で始まる、書いたまま読む名前か。
+///
+/// # 契約
+/// - 後: 4 文字の頭が区切りも含めて `\\?\` か @test(pipe_names_read_like_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (頭を比べるだけ)
+pub(super) fn exact(text: &[u16]) -> bool {
+    text.get(..4) == Some(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])
+}
+
+/// WaitNamedPipe の名前の指す所。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Waited {
+    /// パイプの名前。
+    Pipe(FoldedPath),
+    /// `\\.\pipe\` で終わる、名前の空いたもの。
+    Nameless,
+    /// パイプの下でない名前。
+    Elsewhere,
+}
+
+/// WaitNamedPipe の名前 `text` の指す所。CreateFile と違い、`/` を `\` と読む他は書いたまま比べる。
+///
+/// # 契約
+/// - 後: `\\.\pipe\` か `\\localhost\pipe\` の後ろの、`.` も `..` も終わりの点と空白も残した名前 (直後の重ねた区切りは一つ除く) @test(waited_names_read_as_written) @test(sake::guests npopen::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
+pub(super) fn waited(text: &[u16]) -> Waited {
+    let parts = spread(text, false);
+    let Some((head, rest)) = parts.split_at_checked(4) else { return Waited::Elsewhere };
+    let [before, slash, host, pipes] = head else { return Waited::Elsewhere };
+    let here = host.as_slice() == [DOT] || ascii_eq(host, b"localhost");
+    if !before.is_empty() || !slash.is_empty() || !here || !ascii_eq(pipes, b"pipe") {
+        return Waited::Elsewhere;
+    }
+    match rest {
+        [] => Waited::Elsewhere,
+        [only] if only.is_empty() => Waited::Nameless,
+        names => {
+            // `pipe\` の直後の区切りを一つ重ねた名前は、重ねない名前と同じ。
+            let names = match names.split_first() {
+                Some((first, more)) if first.is_empty() => more,
+                Some(_) | None => names,
+            };
+            Waited::Pipe(HostPath::new(names.iter().map(|part| Wtf8::from_units(part)).collect()).folded())
         }
     }
 }
@@ -114,13 +162,13 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
 ///
 /// # 契約
 /// - 拒む: コロンを含むか DOS の装置の名前で始まる、パイプでない装置は測っていない
-/// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`]。他は [`Place::Device`] @test(pipe_names_read_like_windows)
+/// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`] (区切りで終わるかを添える)。他は [`Place::Device`] @test(pipe_names_read_like_windows)
 ///
 /// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 fn device(parts: &[Vec<u16>]) -> Result<Place, PathError> {
     let Some((first, rest)) = parts.split_first() else { return Ok(Place::Device(false)) };
     if ascii_eq(first, b"pipe") {
-        return Ok(if rest.iter().all(Vec::is_empty) { Place::Root } else { Place::Pipe(HostPath::new(rest.iter().map(|part| Wtf8::from_units(part)).collect()).folded()) });
+        return Ok(if rest.iter().all(Vec::is_empty) { Place::Root(!rest.is_empty()) } else { Place::Pipe(HostPath::new(rest.iter().map(|part| Wtf8::from_units(part)).collect()).folded()) });
     }
     if first.contains(&COLON) || is_device(first) {
         return Err(PathError::Unsupported(Kernel32Case::UncOrDeviceNamespace));
@@ -141,6 +189,15 @@ mod tests {
     }
 
     #[test]
+    fn waited_names_read_as_written() {
+        let read = |text: &str| waited(&text.encode_utf16().collect::<Vec<u16>>());
+        let text = [r"\\.\pipe\SaKe", "//./pipe/sake", r"\\localhost\pipe\sake", r"\\.\pipe\x\..\sake", r"\\.\pipe\sake. ", r"\\.\pipe\a/b", r"\\.\pipe\", r"\\localhost\pipe\", r"\\?\pipe\sake", r"\\.\pipe", r"\\.\sake\two", r"C:\pipe\sake", ""];
+        let named = |joined: &str| Waited::Pipe(HostPath::new(joined.split('|').map(Wtf8::from).collect()).folded());
+        let expected = [named("sake"), named("sake"), named("sake"), named("x|..|sake"), named("sake. "), named("a|b"), Waited::Nameless, Waited::Nameless, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere, Waited::Elsewhere];
+        assert_eq!(text.map(read), expected);
+    }
+
+    #[test]
     fn pipe_names_read_like_windows() {
         for text in [r"\\.\pipe\sake", r"\\.\PIPE\SAKE", "//./pipe/sake", r"\\?\pipe\sake", r"\\.\pipe\sake. ", r"\\.\pipe\a\..\sake"] {
             assert_eq!(at(text), pipe(&["sake"]), "{text}");
@@ -150,8 +207,8 @@ mod tests {
             assert_eq!(at(text), pipe(parts), "{text}");
         }
         assert!(matches!(at(r"\\localhost\pipe\sake"), Place::Host(_)));
-        for text in [r"\\.\pipe", r"\\.\pipe\"] {
-            assert_eq!(at(text), Place::Root, "{text}");
+        for (text, tail) in [(r"\\.\pipe", false), (r"\\.\pipe\", true)] {
+            assert_eq!(at(text), Place::Root(tail), "{text}");
         }
         assert_eq!(at(r"\\.\sake\two"), Place::Device(true));
         assert_eq!(at(r"\\.\pipes\sake"), Place::Device(true));

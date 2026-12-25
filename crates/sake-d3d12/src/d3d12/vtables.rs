@@ -7,7 +7,7 @@ use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
 use super::api::{get_root_signature_desc, get_root_signature_desc_at_version, get_unconverted_root_signature_desc};
-use super::device::{get_descriptor_handle_increment_size, get_device_removed_reason, get_node_count};
+use super::device::{get_adapter_luid, get_descriptor_handle_increment_size, get_device_removed_reason, get_node_count};
 use super::object::{add_ref, query_interface, release};
 
 /// ID3D12Debug6 (と古い版の ID3D12Debug・3・4・5)。
@@ -189,7 +189,7 @@ pub static ID3D12DEVICE: Interface = Interface {
         Slot::Missing("ID3D12Device::SetStablePowerState"),
         Slot::Missing("ID3D12Device::CreateCommandSignature"),
         Slot::Missing("ID3D12Device::GetResourceTiling"),
-        Slot::Missing("ID3D12Device::GetAdapterLuid"),
+        Slot::Api(api!(D3d12, "ID3D12Device::GetAdapterLuid", get_adapter_luid)),
         Slot::Missing("ID3D12Device::CreatePipelineLibrary"),
         Slot::Missing("ID3D12Device::SetEventOnMultipleFenceCompletion"),
         Slot::Missing("ID3D12Device::SetResidencyPriority"),

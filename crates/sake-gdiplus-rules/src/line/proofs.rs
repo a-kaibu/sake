@@ -1,7 +1,7 @@
 //! 線のグラデーションの番号・頂の場所・短い並びの、全ての値についての性質。
 
-use super::rules::{Line, mode_angle, wraps};
-use crate::brush::blend::{Blend, Focus};
+use super::{Line, mode_angle, wraps};
+use crate::blend::{Blend, Focus};
 use crate::matrix::Matrix;
 use sake_vector::real::Real;
 use crate::status::Status;
