@@ -285,7 +285,7 @@ mod path {
             if ends_with_separator && !model.is_empty() {
                 expected.push('\\');
             }
-            prop_assert_eq!(String::from_utf16(&full.bytes).unwrap(), expected, "{}", text);
+            prop_assert_eq!(&full.bytes, &expected.encode_utf16().collect::<Vec<_>>(), "{}", text);
             let again = full_units(&full.bytes, &here).unwrap();
             prop_assert_eq!(&again.bytes, &full.bytes);
         }
