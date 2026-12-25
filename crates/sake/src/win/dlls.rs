@@ -130,8 +130,6 @@ dlls! {
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
         /// COM の初期化とストリーム。
         Ole32 = "ole32", ole32: ole32::Ole32, interfaces &ole32::com::INTERFACES;
-        /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
-        Opengl32 = "opengl32", opengl32: opengl32::Opengl32;
     }
     shared {
         /// GDI。
@@ -140,6 +138,8 @@ dlls! {
         User32 = "user32", user32: user32::User;
     }
     leaf {
+        /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
+        Opengl32 = "opengl32";
         /// コモンコントロール。
         Comctl32 = "comctl32";
         /// OLE の画像。

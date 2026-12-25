@@ -6,14 +6,14 @@ use sake_gl::enable::Mask;
 use sake_gl::format::Number;
 use sake_gl::frame::Frame;
 
-use crate::end::End;
-use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::args::{GlBits};
-use crate::win::cases::Opengl32Case;
-use crate::win::ctx::{Ctx, FromArg};
-use crate::win::error::WinError;
-use crate::win::gdi32::Hgdi;
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::{GlBits};
+use crate::cases::Opengl32Case;
+use sake::win::ctx::{Ctx, FromArg};
+use sake::win::error::WinError;
+use sake::win::gdi32::Hgdi;
 
 use super::formats::{Aim, Answer, Target};
 use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
@@ -38,7 +38,7 @@ pub(super) const FIRST_CONTEXT: u32 = 0x0001_0000;
 
 /// 描画の文脈のハンドル (HGLRC)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(in crate::win) struct Hglrc(pub(in crate::win) u32);
+pub(crate) struct Hglrc(pub(crate) u32);
 
 
 impl FromArg for Hglrc {
@@ -263,7 +263,7 @@ impl Opengl32 {
     /// # 契約
     /// - 後: `thread` の今の文脈は無い。文脈は残る @test(sake::guests wglctx::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) fn thread_exited(&mut self, thread: ThreadId) {
+    pub(crate) fn thread_exited(&mut self, thread: ThreadId) {
         self.current.remove(&thread);
     }
 

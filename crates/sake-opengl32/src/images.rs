@@ -11,13 +11,13 @@ use sake_gl::number::{index, truncated, word};
 use sake_gl::pixel::Store;
 use sake_gl::transfer::Change;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{Guest, read_vec, write_bytes};
-use crate::win::api::{Api, api};
-use crate::win::args::{Coord, Extent, GlEnum};
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::abi::{Guest, read_vec, write_bytes};
+use sake::win::api::{Api, api};
+use sake::win::args::{Coord, Extent, GlEnum};
+use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::paint::{Touch, checked, fitted, on_surface};

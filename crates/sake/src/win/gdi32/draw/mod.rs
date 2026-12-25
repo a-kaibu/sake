@@ -39,7 +39,7 @@ pub(super) use self::filled::*;
 pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
-pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
+pub use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
 use crate::win::gdi32::mapping::Lay;

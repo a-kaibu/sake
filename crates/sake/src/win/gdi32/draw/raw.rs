@@ -36,7 +36,7 @@ fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
 ///
 /// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, Range<u32>) -> Result<Vec<Vec<u32>>, End>)]
-pub(in crate::win) fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows: Range<u32>) -> Result<Vec<Vec<u32>>, End> {
+pub fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows: Range<u32>) -> Result<Vec<Vec<u32>>, End> {
     let pixels = source_target(ctx, api, dc.0)?.pixels;
     let width = pixels.layout().width();
     let (rows, reversed) = placed(&pixels, rows);
@@ -67,7 +67,7 @@ pub(in crate::win) fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc
 ///
 /// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
-pub(in crate::win) fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, first: u32, lines: &[Vec<u32>]) -> Result<(), End> {
+pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, first: u32, lines: &[Vec<u32>]) -> Result<(), End> {
     let pixels = source_target(ctx, api, dc.0)?.pixels;
     let width = pixels.layout().width();
     let last = lines.iter().fold(first, |last, _| last.saturating_add(1));

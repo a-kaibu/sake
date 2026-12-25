@@ -4,12 +4,12 @@ use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::matrix::{Matrix, Planes};
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, api};
-use crate::win::args::{GlBits, GlEnum};
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api};
+use sake::win::args::{GlBits, GlEnum};
+use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::commands::{Behind, Do, current, run};

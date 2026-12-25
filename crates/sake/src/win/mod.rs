@@ -13,7 +13,6 @@ pub mod callback;
 pub mod calls;
 mod crt;
 pub mod ctx;
-mod opengl32;
 pub mod companions;
 pub mod encoding;
 pub mod env;

@@ -4,12 +4,12 @@ use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::value::Value;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::api::{Api, api};
-use crate::win::args::GlEnum;
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api};
+use sake::win::args::GlEnum;
+use sake::win::ctx::Ctx;
 
 use super::paint::fitted;
 use super::{Opengl32, needs};

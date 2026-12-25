@@ -108,6 +108,7 @@ leaves! {
         Hid = hid: sake_input::hid;
         Imagehlp = imagehlp: sake_services::imagehlp;
         Mpr = mpr: sake_services::mpr;
+        Opengl32 = opengl32: sake_opengl32;
         Oleaut32 = oleaut32: sake_oleaut32;
         Msdmo = msdmo: sake_media::msdmo;
         Msacm32 = msacm32: sake_msacm32;

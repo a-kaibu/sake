@@ -5,12 +5,12 @@ use sake_gl::format::{Buffers, COUNT, Number, Wanted};
 use super::super::{INVALID_PIXEL_FORMAT, Opengl32};
 use super::super::formats::{Aim, Answer, Target};
 use super::Seen;
-use crate::win::error::WinError;
-use crate::win::gdi32::Hgdi;
-use crate::win::args::Hwnd;
+use sake::win::error::WinError;
+use sake::win::gdi32::Hgdi;
+use sake::win::args::Hwnd;
 
 /// 描く先のどれか。
-pub(in crate::win::opengl32) fn any_aim() -> Aim {
+pub(crate) fn any_aim() -> Aim {
     let target = match kani::any::<u8>() % 3 {
         0 => Target::Window(Hwnd(kani::any())),
         1 => Target::Memory(Hgdi(kani::any())),

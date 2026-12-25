@@ -428,7 +428,6 @@ impl Windows {
         }
         super::kernel32::mutex::thread_exited(&mut self.own.kernel32, self.core.process, env, entry.id, alive)?;
         self.own.kernel32.fls.forget(thread);
-        self.own.opengl32.thread_exited(thread);
         self.own.kernel32.fibers.thread_exited(thread);
         if super::user32::clipboard::thread_quits(&mut self.shared.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));

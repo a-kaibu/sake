@@ -7,12 +7,12 @@ use sake_gl::error::GlError;
 use sake_gl::image::{Image, Packing, PixelFormat};
 use sake_gl::number::{index, word};
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::Layout;
-use crate::win::api::{Api, api};
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::abi::Layout;
+use sake::win::api::{Api, api};
+use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::commands::{Behind, Do, Run, current};

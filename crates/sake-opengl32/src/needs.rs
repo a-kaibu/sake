@@ -8,14 +8,14 @@ use sake_gl::frame::cells::Cells;
 use sake_gl::frame::indexed;
 use sake_gl::query::GlString;
 
-use crate::end::End;
-use crate::guest::{PageLen, Va};
-use crate::win::abi::{Guest, write_bytes};
-use crate::win::ctx::Ctx;
-use crate::win::gdi32::surface::Depth;
-use crate::win::gdi32::{Hgdi, Surface, draw};
-use crate::win::kernel32::vm::Origin;
-use crate::win::{Windows, state};
+use sake::end::End;
+use sake::guest::{PageLen, Va};
+use sake::win::abi::{Guest, write_bytes};
+use sake::win::ctx::Ctx;
+use sake::win::gdi32::surface::Depth;
+use sake::win::gdi32::{Hgdi, Surface, draw};
+use sake::win::kernel32::vm::Origin;
+use sake::win::{Windows, state};
 
 use super::Opengl32;
 use super::formats::{Aim, Target};
@@ -27,14 +27,7 @@ use super::formats::{Aim, Target};
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
 pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Aim {
-    aim_of(ctx.view(), dc)
-}
-
-/// [`aim`] の中身。gdi32 の画素の形式の関数も使う。
-///
-/// # 契約
-/// - 後: gdi32 の DC の表と user32 のウィンドウの表から、使える DC か、消した DC か、DC でないか @test(sake::guests pixopen::the_default_host_matches_windows)
-pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
+    let win = ctx.view();
     let Some(held) = win.shared.gdi32.dc_ref(dc) else {
         return if win.shared.gdi32.is_dead_dc(dc) { Aim::Ended } else { Aim::NotDc };
     };
@@ -46,7 +39,7 @@ pub(in crate::win) fn aim_of(win: &Windows, dc: Hgdi) -> Aim {
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(win) },
         Surface::Bitmap(bitmap) => {
             let depth = win.shared.gdi32.dib_of(held).map_or(1, |dib| u32::from(dib.layout.depth().bits()));
-            Aim::Live { target: Target::Memory(dc), depth, size: win.shared.gdi32.bitmap(bitmap).map_or((1, 1), crate::win::gdi32::Bitmap::size) }
+            Aim::Live { target: Target::Memory(dc), depth, size: win.shared.gdi32.bitmap(bitmap).map_or((1, 1), sake::win::gdi32::Bitmap::size) }
         }
     }
 }
@@ -119,16 +112,18 @@ const fn screen_size(win: &Windows) -> (u32, u32) {
 /// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: GlString) -> Result<Va, End> {
     if ctx.dll().texts.is_empty() {
+        let process = ctx.process();
         let (win, env) = ctx.whole();
         let base = win.allocate(env, PageLen::GRANULE, Origin::GlTexts)?.map_err(End::Limit)?;
-        let process = win.core.process;
+        let mut placed = Vec::new();
         let mut at = base;
         for text in GlString::ALL {
             let bytes = [text.text().as_bytes(), &[0]].concat();
             write_bytes(process, env, at, &bytes).or_none()?.ok_or(state("確保したばかりの領域に書けない"))?;
-            win.own.opengl32.texts.push((*text, at));
+            placed.push((*text, at));
             at = u32::try_from(bytes.len()).ok().and_then(|len| at.checked_add(len)).ok_or(state("文字列の番地が 32 ビットを超える"))?;
         }
+        ctx.dll_mut().texts = placed;
     }
     ctx.dll().texts.iter().find(|(known, _)| *known == text).map(|(_, at)| *at).ok_or(state("置いていない文字列"))
 }

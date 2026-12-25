@@ -4,13 +4,13 @@ use sake_gl::error::GlError;
 use sake_gl::maps::{Entry, MapName};
 use sake_gl::number::index;
 
-use crate::end::End;
-use crate::guest::Va;
-use crate::win::Reply;
-use crate::win::abi::{Guest, read_vec};
-use crate::win::api::{Api, api};
-use crate::win::args::{GlEnum, GlInt};
-use crate::win::ctx::Ctx;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::abi::{Guest, read_vec};
+use sake::win::api::{Api, api};
+use sake::win::args::{GlEnum, GlInt};
+use sake::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::images::write_part;

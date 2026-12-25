@@ -2,42 +2,50 @@
 //!
 //! 計算は [`sake_gl`]、ここはゲストのメモリと DC とスレッドとのつなぎ。測ったことは docs/measured/opengl32.md。
 
+#[cfg(flux)]
+extern crate flux_core;
+
+mod borrowed;
 pub mod cases;
 mod commands;
-pub(in crate::win) mod contexts;
-pub(in crate::win) mod formats;
+mod contexts;
+mod formats;
 mod fragment;
 mod layers;
 mod lighting;
-pub(in crate::win) mod needs;
+mod needs;
 mod images;
 mod maps;
-pub(in crate::win) mod paint;
+mod paint;
 mod query;
-pub(in crate::win) mod seen;
+mod seen;
 mod shapes;
 mod transform;
 mod vertex;
 
 use std::collections::BTreeMap;
 
-use kome::ThreadId;
+use kome::{ProcessId, ThreadId};
 use sake_gl::format::Number;
 use sake_gl::frame::Frame;
 use sake_gl::query::GlString;
 
-use crate::guest::Va;
-use crate::win::error::WinError;
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::ctx::DllState as _;
+use sake::win::leaf::{Hooks, Loans};
+use sake::win::state;
+use sake::win::error::WinError;
 
 use self::contexts::{Current, FIRST_CONTEXT, Held, Hglrc};
 use self::formats::Target;
 
 /// 形式を選んでいないか、形式が違う (ERROR_INVALID_PIXEL_FORMAT)。
-pub(in crate::win) const INVALID_PIXEL_FORMAT: WinError = WinError::code::<2000>();
+pub(crate) const INVALID_PIXEL_FORMAT: WinError = WinError::code::<2000>();
 
-/// opengl32 の状態 (プロセスの [`crate::win::Windows`] の一部)。opengl32 を読み込んでから放すまでの間だけ続く。
+/// opengl32 の状態 (プロセスの [`sake::win::Windows`] の一部)。opengl32 を読み込んでから放すまでの間だけ続く。
 #[derive(Debug)]
-pub(in crate::win) struct Opengl32 {
+pub struct Opengl32 {
     /// 描く先ごとに選んだ画素の形式。
     formats: BTreeMap<Target, Number>,
     /// 文脈を今のものにしたことのある描く先の面 (前の面の画素は、描く先から読み直す)。
@@ -51,7 +59,7 @@ pub(in crate::win) struct Opengl32 {
     /// 形式の並びを使ったか (初めての成功だけが最後のエラーを残す)。
     listed: bool,
     /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
-    pub(in crate::win) asked: bool,
+    pub(crate) asked: bool,
     /// glGetString の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
     texts: Vec<(GlString, Va)>,
 }
@@ -62,7 +70,7 @@ impl Opengl32 {
     /// # 契約
     /// - 後: 選んだ形式と文脈は無い。SetPixelFormat を呼んだことと、文字列の番地だけが残る @test(sake::guests pixopen::the_default_host_matches_windows)
     /// - 変える: self
-    pub(in crate::win) fn unload(&mut self) {
+    pub(crate) fn unload(&mut self) {
         let texts = core::mem::take(&mut self.texts);
         *self = Opengl32 { asked: self.asked, texts, ..Opengl32::default() };
     }
@@ -74,8 +82,28 @@ impl Default for Opengl32 {
     }
 }
 
-/// この DLL の関数の表。win/opengl32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 12] = [
+/// 本体の出来事のうち受けるもの。
+const HOOKS: Hooks = Hooks {
+    thread_ended: Some(|loans, (win, _), thread| {
+        lent(loans, win.process())?.thread_exited(thread);
+        Ok(())
+    }),
+    unloaded: Some(|loans, process| {
+        lent(loans, process)?.unload();
+        Ok(())
+    }),
+    ..Hooks::NONE
+};
+
+/// プロセス `process` の opengl32 の状態。
+fn lent<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut Opengl32, End> {
+    Ok(Opengl32::lend(loans, process).ok_or(state("opengl32 の状態"))?.0)
+}
+
+sake::win::leaf::leaf!(Opengl32, Opengl32, entries &borrowed::ENTRIES, hooks HOOKS);
+
+/// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
+pub(crate) static TABLES: [&[sake::win::api::Api]; 12] = [
     &contexts::APIS,
     &formats::APIS,
     &fragment::APIS,
@@ -90,4 +118,4 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 12] = [
     &vertex::APIS,
 ];
 
-impl crate::win::ctx::SetsLastError for Opengl32 {}
+impl sake::win::ctx::SetsLastError for Opengl32 {}

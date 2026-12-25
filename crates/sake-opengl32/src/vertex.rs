@@ -3,8 +3,8 @@
 use sake_gl::command::Command;
 use sake_gl::component::Component;
 
-use crate::win::api::{Api, api};
-use crate::win::args::Shade;
+use sake::win::api::{Api, api};
+use sake::win::args::Shade;
 
 use super::commands::{Behind, Do};
 

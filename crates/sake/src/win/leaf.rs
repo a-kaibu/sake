@@ -11,7 +11,7 @@ use core::any::Any;
 use kome::{IoId, IoOutcome, ProcessId, ThreadId};
 use sake_save::{Input, LoadError, Save, Writer};
 
-use super::api::{Api, At, Dll, ORDINALS};
+use super::api::{Api, At, Call, Dll, ORDINALS};
 use super::ctx::{Ctx, DllState};
 use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
@@ -215,6 +215,8 @@ pub struct Hooks {
     pub serve: Option<Serve>,
     /// 動いているプロセスのスレッドが終わった。
     pub thread_ended: Option<ThreadEnded>,
+    /// プロセスが自分 (表の DLL) を放した。読み込んでいる間だけ続く状態を捨てる。
+    pub unloaded: Option<fn(&mut Loans<'_>, ProcessId) -> Result<(), End>>,
     /// 開いている音の出力装置ごとの、止まった回数 (装置のハンドル、回数)。
     pub starved: Option<Starved>,
     /// 実行かプロセスが終わるので、ホストの資源を返す。
@@ -227,7 +229,7 @@ pub struct Hooks {
 
 impl Hooks {
     /// 何も受けない。
-    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, starved: None, release_host: None, waits: None, departing: None };
+    pub const NONE: Hooks = Hooks { apartments_ended: None, serve: None, thread_ended: None, unloaded: None, starved: None, release_host: None, waits: None, departing: None };
 }
 
 /// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。
@@ -263,6 +265,36 @@ impl<'a, 'l> Requests<'a, 'l> {
             ended(self.0, ctx.whole(), at)?;
         }
         Ok(())
+    }
+
+    /// 葉の DLL `dll` の export しない入口 `name` を、引数の語 `args` で呼ぶ ([`Leaf::entries`])。Windows で、本体の DLL が呼び出しの間だけ
+    /// 読み込んで仕事を任せる関数に使う。
+    ///
+    /// # 契約
+    /// - 拒む: 実行に入れた葉の DLL の入口でなければ `End`。入口の失敗は `End`
+    /// - 後: 入口の答え @test(sake::guests pixfmt::the_default_host_matches_windows)
+    /// - 変える: ctx, self
+    /// - 失敗: 変えうる ctx, self — 入口の途中で止まる
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
+    pub(in crate::win) fn entry<D: DllState>(&mut self, ctx: &mut Ctx<'_, '_, D>, (dll, name): (Dll, &str), args: &[u32]) -> Result<Reply, End> {
+        let spec = ctx.core().leaves.entry(dll, name).ok_or(state("求めた入口が葉の DLL に無い"))?;
+        let At { thread, eip } = ctx.at();
+        let (win, env) = ctx.whole();
+        (spec.call.0)(self.0, win, env, &Call { thread, eip, args })
+    }
+
+    /// プロセスが表の DLL `stem` を放したことを、その葉の DLL に知らせる。
+    ///
+    /// # 契約
+    /// - 後: 受ける葉の DLL なら [`Hooks::unloaded`] を一度呼ぶ。他は何も変えない @test(sake::guests pixopen::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 状態を捨てる途中で止まる
+    pub(in crate::win) fn unloaded<D: DllState>(&mut self, ctx: &Ctx<'_, '_, D>, stem: &str) -> Result<(), End> {
+        match Dll::named(stem).and_then(|dll| ctx.core().leaves.get(dll)).and_then(|leaf| leaf.hooks.unloaded) {
+            Some(unloaded) => unloaded(self.0, ctx.process()),
+            None => Ok(()),
+        }
     }
 
     /// ExitProcess ([`Windows::exit_process`])。

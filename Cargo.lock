@@ -536,7 +536,6 @@ dependencies = [
  "sake-cpu",
  "sake-crt",
  "sake-font",
- "sake-gl",
  "sake-guestmem",
  "sake-harness",
  "sake-host-fake",
@@ -1110,6 +1109,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-opengl32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+ "sake-gl",
+]
+
+[[package]]
 name = "sake-pe"
 version = "0.1.0"
 dependencies = [
@@ -1401,6 +1412,7 @@ dependencies = [
  "sake-media",
  "sake-msacm32",
  "sake-oleaut32",
+ "sake-opengl32",
  "sake-quartz",
  "sake-save",
  "sake-services",
