@@ -1,10 +1,8 @@
 //! 族の集まり (GpFontCollection) に、ファイルとメモリの書体を加える関数。測った出力は guest/gdipfam.golden。
 
-use kome::{IoId, IoOutcome};
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::svc::files::FileKey;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::args::{DataLength, GpCollection};
 use crate::win::cases::GdiplusCase;
@@ -16,6 +14,7 @@ use crate::win::gdiplus::font::family::{Collection, add_faces};
 use crate::win::gdiplus::needs;
 use crate::win::gdiplus::objects;
 use crate::win::gdiplus::status::Status;
+use crate::win::leaf::Finished;
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
 use crate::win::{Answered, Pending, Reply, Whole, state};
 
@@ -35,8 +34,8 @@ pub static APIS: [Api; 2] = [
 /// - 順序: 加えてからファイルを閉じる
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
-pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, Finished) -> Result<Answered, End>)]
+pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     const API: &str = "GdipPrivateAddFontFile";
     let collection = ctx.dll_mut().font_reads.remove(&io).ok_or(state("集まりの無い書体のファイルの読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる書体のファイルが表に無い"))?;
@@ -80,7 +79,7 @@ fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (Gp
         Ok(Started::Empty) => ctx.fail(WinError::FILE_INVALID, Status::Ok.code()),
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().font_reads.insert(io, collection.0);
-            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::CollectionFont, answer: None }))
+            Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Leaf(crate::win::api::Dll::Gdiplus), answer: None }))
         }
         Err(Unstarted::Unopenable) => ctx.fail(WinError::ACCESS_DENIED, Status::GenericError.code()),
         Err(Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(API, GdiplusCase::UnopenableFontFile)),

@@ -18,6 +18,7 @@ use kome::ThreadId;
 
 use super::api::{At, Call, MAX_ARGS};
 use super::error::WinError;
+use super::leaf::Loans;
 use super::ole32::com::Interface;
 use super::{Core, Env, Reply, Windows};
 use crate::end::{Broken, End};
@@ -30,20 +31,37 @@ pub(crate) type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>
 
 /// 処理の関数が自分の状態として借りられる DLL の状態。
 pub(crate) trait DllState: Sized {
-    /// プロセスからこの DLL の状態と核を同時に借りる。
-    fn split(win: &mut Windows) -> (&mut Self, &mut Core);
+    /// 処理の関数を呼ぶときに、実行を組み立てる側 ([`Loans`]) から借りるもの。本体の DLL の状態は `Windows` の中にあるので [`Within`]、葉の DLL
+    /// ([`super::leaf`]) では状態そのもの。
+    type Lent: 'static;
 
-    /// プロセスのこの DLL の状態を読む。
-    fn of(win: &Windows) -> &Self;
+    /// 処理の関数が、自分の状態のほかに借りる葉の DLL の状態 ([`Ctx::beside`])。借りない DLL では [`Within`]。
+    type Side: 'static;
+
+    /// `loans` から、プロセス `process` の分を借りる。渡されていない葉の DLL なら `None`。
+    fn lend<'l>(loans: &'l mut Loans<'_>, process: kome::ProcessId) -> Option<(&'l mut Self::Lent, &'l mut Self::Side)>;
+
+    /// この DLL の状態と核を同時に借りる。
+    fn split<'a>(win: &'a mut Windows, lent: &'a mut Self::Lent) -> (&'a mut Self, &'a mut Core);
+
+    /// この DLL の状態を読む。
+    fn of<'a>(win: &'a Windows, lent: &'a Self::Lent) -> &'a Self;
 
     /// 処理の関数が戻った後の後始末 (無ければ答えをそのまま返す)。
     const SETTLE: Option<Settle<Self>> = None;
 }
 
+/// 状態が `Windows` の中にある DLL が借りるもの (何も無い)。
+pub(crate) type Within = [(); 0];
+
 /// 処理の関数の文脈: 自分の DLL の状態、プロセスの核、ゲストのメモリ、呼び出した位置。
 pub(crate) struct Ctx<'w, 'e, D: DllState> {
     /// プロセス全体。DLL の状態と核は [`Ctx::parts`]、他の DLL は `needs.rs` の [`Ctx::whole`] だけが借りる。
     win: &'w mut Windows,
+    /// 葉の DLL の状態。
+    lent: &'w mut D::Lent,
+    /// 隣の葉の DLL の状態。
+    side: &'w mut D::Side,
     /// ゲストのメモリと kome の入口。
     env: &'w mut Env<'e>,
     /// 呼び出したスレッドと位置。
@@ -52,10 +70,25 @@ pub(crate) struct Ctx<'w, 'e, D: DllState> {
     dll: PhantomData<fn() -> D>,
 }
 
-impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
-    /// プロセスと呼び出しから文脈を作る。
+impl<'w, 'e, D: DllState<Lent = Within, Side = Within>> Ctx<'w, 'e, D> {
+    /// プロセスと呼び出しから、本体の DLL の文脈を作る。
     pub(crate) fn new(win: &'w mut Windows, env: &'w mut Env<'e>, at: At) -> Self {
-        Ctx { win, env, at, dll: PhantomData }
+        Ctx { win, lent: &mut [], side: &mut [], env, at, dll: PhantomData }
+    }
+}
+
+impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
+    /// プロセスと、借りた状態と、呼び出しから文脈を作る。
+    pub(in crate::win) fn lent(win: &'w mut Windows, (lent, side): (&'w mut D::Lent, &'w mut D::Side), env: &'w mut Env<'e>, at: At) -> Self {
+        Ctx { win, lent, side, env, at, dll: PhantomData }
+    }
+
+    /// 隣の葉の DLL の文脈。隣は、DLL の定め ([`super::leaf::leaf`]) の `beside` に書いた一つだけ。
+    pub(in crate::win) fn beside(&mut self) -> Ctx<'_, 'e, D::Side>
+    where
+        D::Side: DllState<Lent = D::Side, Side = Within>,
+    {
+        Ctx { win: self.win, lent: self.side, side: &mut [], env: self.env, at: self.at, dll: PhantomData }
     }
 
     /// 呼び出したスレッドと位置。
@@ -70,18 +103,18 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
 
     /// 自分の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
     pub(crate) fn parts(&mut self) -> (&mut D, &mut Core, &mut Env<'e>) {
-        let (dll, core) = D::split(self.win);
+        let (dll, core) = D::split(self.win, self.lent);
         (dll, core, self.env)
     }
 
     /// 自分の DLL の状態を変えるために借りる。
     pub(crate) fn dll_mut(&mut self) -> &mut D {
-        D::split(self.win).0
+        D::split(self.win, self.lent).0
     }
 
     /// 自分の DLL の状態を読む。
     pub(crate) fn dll(&self) -> &D {
-        D::of(self.win)
+        D::of(self.win, self.lent)
     }
 
     /// プロセスの核を読む。
@@ -400,7 +433,7 @@ pub(crate) trait Handle<M>: Copy {
     const ARGS: u8;
 
     /// 呼び出しを処理する。
-    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End>;
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End>;
 }
 
 /// 表と違う数の引数。
@@ -412,9 +445,9 @@ where
 {
     const ARGS: u8 = arg_byte(A::COUNT);
 
-    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
-        let mut ctx = Ctx::new(win, env, At { thread: call.thread, eip: call.eip });
+        let mut ctx = super::leaf::enter(loans, process, At { thread: call.thread, eip: call.eip })?;
         let reply = self(&mut ctx, args)?;
         match D::SETTLE {
             Some(settle) => settle(&mut ctx, reply),
@@ -429,6 +462,6 @@ pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
 }
 
 /// 表の行の処理を呼ぶ。
-pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
-    handler.handle(win, env, call)
+pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+    handler.handle(loans, process, call)
 }

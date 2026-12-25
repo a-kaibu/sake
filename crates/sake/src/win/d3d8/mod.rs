@@ -51,8 +51,10 @@ pub struct D3d8 {
     created: bool,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::D3d8`] の [`crate::win::api::Dll::tables`])。win/d3d8/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(D3d8, D3d8);
+
+/// この DLL の関数の表。win/d3d8/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &factory::APIS,
 ];
 

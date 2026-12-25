@@ -5,6 +5,7 @@ use crate::win::report::{Progress, Report};
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::After;
+use crate::win::leaf::{Finished, Loans};
 
 #[cfg(kani)]
 mod proofs;
@@ -60,8 +61,8 @@ impl Windows {
     /// - 順序: 引数を読んでから関数を処理し、その答えを反映する @test(a_built_program_calls_functions_in_order)
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
-    pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    pub fn gate(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
         self.quiet_ended(env)?;
         let target = self.target_at(addr).cloned();
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
@@ -89,7 +90,7 @@ impl Windows {
                 let reply = self.notify(env, thread, reason, 0, After::Start)?;
                 return self.reply(env, thread, frame, reply);
             }
-            GateTarget::CallbackReturn => return self.callback_returned(env, thread),
+            GateTarget::CallbackReturn => return self.callback_returned(loans, env, thread),
             GateTarget::ExceptionReturn => return self.exception_returned(env, thread, addr),
             GateTarget::NestedException => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Exception),
             GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Unwind),
@@ -113,7 +114,7 @@ impl Windows {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
             GateTarget::Api(spec) => spec,
-            GateTarget::Method(interface, slot) => ole32::com::method(interface, slot).ok_or(state("インターフェイスの表に無い入口"))?,
+            GateTarget::Method(interface, slot) => interface.method(slot).ok_or(state("インターフェイスの表に無い入口"))?,
         };
         let esp = Va::new(cpu.reg(Reg::Esp));
         let count = usize::from(spec.args);
@@ -129,7 +130,7 @@ impl Windows {
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
         self.shared.user32.local.metrics.saw(spec.first_use);
         self.core.deeds.join(spec.deeds);
-        let reply = (spec.call.0)(self, env, &call)?;
+        let reply = (spec.call.0)(loans, self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }
 
@@ -312,8 +313,8 @@ impl Windows {
     /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
-    pub fn io_settled(&mut self, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
+    pub fn io_settled(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
         self.quiet_ended(env)?;
         let thread = *self.core.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
         let process = self.core.process;
@@ -327,7 +328,7 @@ impl Windows {
                 Whole::Section => super::kernel32::mapping::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::CollectionFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
@@ -393,7 +394,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::guests threadexit::the_default_host_matches_windows)
-    pub fn thread_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
+    pub fn thread_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
         self.quiet_ended(env)?;
         if self.core.records.take_discarded(thread) {
             return Ok(());
@@ -413,7 +414,7 @@ impl Windows {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
             // 写像の元のファイルはゲストのハンドルなので、要求だけを終えて閉じない。
-            let ours = self.forget_reading(reader, io);
+            let ours = self.forget_reading(loans, reader, io)?;
             if answer.is_none() {
                 if ours {
                     self.core.files.finish_reading(file, 0, env.host);
@@ -479,9 +480,9 @@ impl Windows {
     }
 
     /// ファイル全体の読み取り `io` を待つ状態を、頼んだ DLL `reader` の側で忘れる。
-    #[flux_rs::spec(fn(&mut Self, Whole, IoId) -> bool)]
-    fn forget_reading(&mut self, reader: Whole, io: IoId) -> bool {
-        match reader {
+    #[flux_rs::spec(fn(&mut Self, &mut Loans, Whole, IoId) -> Result<bool, End>)]
+    fn forget_reading(&mut self, loans: &mut Loans<'_>, reader: Whole, io: IoId) -> Result<bool, End> {
+        Ok(match reader {
             Whole::Profile => {
                 self.own.kernel32.profile_reads.remove(&io);
                 true
@@ -490,8 +491,8 @@ impl Windows {
                 self.shared.gdi32.font_reads.remove(&io);
                 true
             }
-            Whole::CollectionFont => {
-                self.own.gdiplus.font_reads.remove(&io);
+            Whole::Leaf(dll) => {
+                (self.leaf_reads(dll)?.forget)(loans, self.core.process, io)?;
                 true
             }
             Whole::Section => {
@@ -519,7 +520,12 @@ impl Windows {
                 self.own.kernel32.launches.remove(&io);
                 true
             }
-        }
+        })
+    }
+
+    /// 葉の DLL `dll` の、ファイル全体の読み込みの続き。
+    fn leaf_reads(&self, dll: api::Dll) -> Result<super::leaf::Reads, End> {
+        self.core.leaves.get(dll).and_then(|leaf| leaf.reads).ok_or(state("読み込みの続きの無い葉の DLL"))
     }
 
     /// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。
@@ -571,7 +577,7 @@ impl Windows {
     /// - 後: 終了コードを覚え、ハンドル・ホストの資源・記録・領域・転送・クリティカルセクションを全て片付ける @test(sake::guests process::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
-    pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
+    pub fn process_exited(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.quiet_ended(env)?;
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
         self.close_shared_at_exit(env)?;
@@ -586,7 +592,7 @@ impl Windows {
             self.own.kernel32.section_reads.remove(io);
         }
         self.core.transfers.clear();
-        self.own.gdiplus.font_reads.clear();
+        loans.forget(self.core.process);
         self.own.kernel32.profile_reads.clear();
         self.own.kernel32.launches.clear();
         self.own.kernel32.sections.clear();

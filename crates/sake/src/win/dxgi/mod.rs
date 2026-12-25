@@ -48,8 +48,10 @@ pub(in crate::win) const SDK_COMPONENT_MISSING: u32 = 0x887A_002D;
 /// DXGI_ERROR_MORE_DATA。
 const MORE_DATA: u32 = 0x887A_0003;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Dxgi`] の [`crate::win::api::Dll::tables`])。win/dxgi/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Dxgi, Dxgi, settles private::settle);
+
+/// この DLL の関数の表。win/dxgi/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &factory::APIS,
 ];
 

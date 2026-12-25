@@ -16,8 +16,10 @@ const STRICT: u32 = 0x2000_0000;
 /// CRYPT_STRING_PERCENTESCAPE。
 const PERCENT_ESCAPE: u32 = 0x0800_0000;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Crypt32`] の [`crate::win::api::Dll::tables`])。win/crypt32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+crate::win::leaf::leaf!(Crypt32, Crypt32);
+
+/// この DLL の関数の表。win/crypt32/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 2] = [
     &decode::APIS,
     &encode::APIS,
 ];

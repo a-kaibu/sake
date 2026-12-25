@@ -172,7 +172,7 @@ impl Winmm {
     }
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/winmm/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &api::APIS,
     &errortext::APIS,

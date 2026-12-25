@@ -7,7 +7,7 @@ use crate::win::Reply;
 use crate::win::args::ComObject;
 use crate::win::ctx::Ctx;
 use crate::win::dxgi::object::{self, Id};
-use crate::win::dxgi::{Dxgi, private};
+use crate::win::dxgi::private;
 use crate::win::state;
 use crate::win::user32::Hwnd;
 
@@ -55,13 +55,6 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec
     })
 }
 
-/// Direct3D 11 の側の文脈。
-fn beside<'c, 'e>(ctx: &'c mut Ctx<'_, 'e, D2d1>) -> Ctx<'c, 'e, Dxgi> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    Ctx::new(win, env, at)
-}
-
 /// Direct2D と分け合える Direct3D 11 の装置 `device` の番号 (dxgi のオブジェクトの表)。
 ///
 /// # 契約
@@ -71,7 +64,7 @@ fn beside<'c, 'e>(ctx: &'c mut Ctx<'_, 'e, D2d1>) -> Ctx<'c, 'e, Dxgi> {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject) -> Result<Option<Id>, End>)]
 pub(super) fn shared_device(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, device: ComObject) -> Result<Option<Id>, End> {
-    let beside = beside(ctx);
+    let beside = ctx.beside();
     let (id, device) = beside.dll().device(api, device.0)?;
     Ok(device.draws_bgra().then_some(id))
 }
@@ -85,7 +78,7 @@ pub(super) fn shared_device(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, devi
 /// - 失敗: 変えうる ctx — 持ち主の数を増やした後であふれる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Id) -> Result<(), End>)]
 pub(super) fn keep_device(ctx: &mut Ctx<'_, '_, D2d1>, device: Id) -> Result<(), End> {
-    beside(ctx).dll_mut().retain(device).map(drop)
+    ctx.beside().dll_mut().retain(device).map(drop)
 }
 
 /// [`keep_device`] で増やした参照を返す。
@@ -97,7 +90,7 @@ pub(super) fn keep_device(ctx: &mut Ctx<'_, '_, D2d1>, device: Id) -> Result<(),
 /// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を返す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Id) -> Result<(), End>)]
 pub(super) fn return_device(ctx: &mut Ctx<'_, '_, D2d1>, device: Id) -> Result<(), End> {
-    object::release(&mut beside(ctx), device).map(drop)
+    object::release(&mut ctx.beside(), device).map(drop)
 }
 
 /// 処理の関数の後始末: 消えた Direct3D 11 の装置に付いていたゲストのオブジェクトを放してから、`reply` を返す。
@@ -109,5 +102,5 @@ pub(super) fn return_device(ctx: &mut Ctx<'_, '_, D2d1>, device: Id) -> Result<(
 /// - 失敗: 変えうる ctx — 放す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Reply) -> Result<Reply, End>)]
 pub(in crate::win) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, reply: Reply) -> Result<Reply, End> {
-    private::settle(&mut beside(ctx), reply)
+    private::settle(&mut ctx.beside(), reply)
 }

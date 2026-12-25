@@ -20,7 +20,7 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::text_calls;
+use crate::win::series::{self, OnZero};
 use crate::win::api::{FALSE, TRUE};
 use self::installed::{ALTERNATE_SORTS, INSTALLED, Installed, Name};
 
@@ -286,7 +286,7 @@ fn enum_system_locales_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags): (Va, Fl
         Listing::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags)),
     };
     let texts = lcids.iter().map(|lcid| format!("{lcid:08x}\0").into_bytes()).collect();
-    Ok(text_calls::next_call(proc.get(), text_calls::texts_only(texts)).unwrap_or(Reply::Return(TRUE)))
+    Ok(series::each(proc, series::texts_only(texts), OnZero::Stop, TRUE))
 }
 
 /// 日本語の設定の地域の値の性質: 画面の言語で変わる種類は [`JAPANESE_SCREEN`] の値、他は [`TABLE`] と同じ。書く値は

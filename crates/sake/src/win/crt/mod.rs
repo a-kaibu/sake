@@ -380,7 +380,7 @@ fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
 #[derive(Debug, Default)]
 pub struct Crt;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Sake`] の [`crate::win::api::Dll::tables`])。win/crt/ の下の `static APIS` を全て並べる。
+/// この DLL の関数の表。win/crt/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &APIS,
     &userland::APIS,

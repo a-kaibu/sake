@@ -202,8 +202,8 @@ pub enum Whole {
     Section,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
-    /// 書体の集まりに加えるファイル (GdipPrivateAddFontFile、gdiplus の font_reads)。
-    CollectionFont,
+    /// 葉の DLL のファイル (GdipPrivateAddFontFile など、続きは [`super::leaf::Reads`])。
+    Leaf(super::api::Dll),
     /// ファイルのカーソル (LoadCursorFromFileA)。
     CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。

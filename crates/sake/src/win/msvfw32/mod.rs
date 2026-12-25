@@ -15,8 +15,10 @@ pub struct Msvfw32 {
     pub(in crate::win) made: u32,
 }
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Msvfw32`] の [`crate::win::api::Dll::tables`])。win/msvfw32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Msvfw32, Msvfw32);
+
+/// この DLL の関数の表。win/msvfw32/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &drawdib::APIS,
 ];
 

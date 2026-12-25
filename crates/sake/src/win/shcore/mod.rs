@@ -8,7 +8,9 @@ mod dpi;
 #[derive(Debug, Default)]
 pub struct Shcore;
 
-/// この DLL の関数の表 ([`crate::win::api::Dll::Shcore`] の [`crate::win::api::Dll::tables`])。win/shcore/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+crate::win::leaf::leaf!(Shcore, Shcore);
+
+/// この DLL の関数の表。win/shcore/ の下の `static APIS` を全て並べる。
+static TABLES: [&[crate::win::api::Api]; 1] = [
     &dpi::APIS,
 ];

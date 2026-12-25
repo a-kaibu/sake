@@ -15,6 +15,7 @@ mod gdi {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
+    use sake::win::leaf::Loans;
     use sake::win::gdi32::surface::{Depth, Layout, Quad, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
 
@@ -35,9 +36,9 @@ mod gdi {
         use sake::host::Control;
         use sake::mem::Backings;
         use sake::run::Program;
-        use sake::win::api::{Call, Dll, find};
-        use sake::win::cases::Gdi32Case;
-        use sake::win::{Env, Reply, Windows};
+use sake::win::api::{Call, Dll};
+use sake::win::cases::Gdi32Case;
+use sake::win::{Env, Reply, Windows};
         use sake_guestmem::region::VecRegion;
         use std::collections::BTreeMap;
 
@@ -52,12 +53,13 @@ mod gdi {
         let mut env = Env::new(&mut kernel, &mut backings, &mut region, &mut host, &mut outgoing, &mut drawn, &mut outputs);
         let program = Program::exe(sake_testkit::GDITEXTZERO);
         let image = sake::pe::parse::<u32>(program.exe).expect("試験の PE");
-        let mut windows = Windows::start(&mut env, sake::win::Executable::Flat(Box::new(image)), program, options).expect("試験のプロセス");
+        let mut windows = Windows::start(&mut env, sake::win::Executable::Flat(Box::new(image)), program, (options, sake::leaves::SHELF)).expect("試験のプロセス");
         let thread = env.kernel.ready_thread(0).expect("最初のスレッド");
 
+        let mut leaves = sake::leaves::All::default();
         let mut call = |dll, name: &str, args: &[u32]| {
-            let api = find(dll, name).expect("API の行");
-            (api.call.0)(&mut windows, &mut env, &Call { thread, eip: 0, args })
+            let api = sake::leaves::SHELF.find(dll, name).expect("API の行");
+            (api.call.0)(&mut Loans::new(&mut leaves), &mut windows, &mut env, &Call { thread, eip: 0, args })
         };
         let returned = |result| match result {
             Ok(Reply::Return(value)) => value,

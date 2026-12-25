@@ -9,6 +9,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::Layout;
 use crate::win::api::Call;
+use crate::win::leaf::Loans;
 use crate::win::ctx::{Args, Ctx, Handle, Typed, arg_byte};
 use crate::win::{Env, Reply, Windows};
 
@@ -52,10 +53,10 @@ where
 {
     const ARGS: u8 = arg_byte(A::COUNT);
 
-    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let Do(command) = self;
         let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| command(args).run(ctx);
-        Handle::<Typed<Opengl32, A>>::handle(run, win, env, call)
+        Handle::<Typed<Opengl32, A>>::handle(run, loans, process, call)
     }
 }
 
@@ -65,7 +66,7 @@ where
 {
     const ARGS: u8 = 1;
 
-    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
         let Behind(command) = self;
         let read = move |ctx: &mut Ctx<'_, '_, Opengl32>, (at,): (Va,)| {
             if !current(ctx) {
@@ -76,7 +77,7 @@ where
                 Err(reply) => Ok(reply),
             }
         };
-        Handle::<Typed<Opengl32, (Va,)>>::handle(read, win, env, call)
+        Handle::<Typed<Opengl32, (Va,)>>::handle(read, loans, process, call)
     }
 }
 
