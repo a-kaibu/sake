@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
