@@ -9,6 +9,7 @@
 //!   ない、知らない欄の旗、NULL の構造体、dwStyle の知らないビットは ERROR_INVALID_PARAMETER。
 //! - メニューでないハンドルは ERROR_INVALID_MENU_HANDLE。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -59,17 +60,22 @@ const MIM_ALL: u32 = MIM_MAXHEIGHT | MIM_BACKGROUND | MIM_HELPID | MIM_MENUDATA 
 const MNS_ALL: u32 = 0xFC00_0000;
 
 /// メニュー全体の欄 (MENUINFO の cbSize と fMask の後の 5 語)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Whole {
     /// 様式 (MNS_*)。
+    #[save(1)]
     pub style: u32,
     /// 高さの上限 (0 は画面の高さ)。
+    #[save(2)]
     pub max_height: u32,
     /// 背景のブラシ (0 は既定の色)。
+    #[save(3)]
     pub background: u32,
     /// ヘルプの番号。
+    #[save(4)]
     pub help: u32,
     /// アプリケーションのデータ。
+    #[save(5)]
     pub data: u32,
 }
 

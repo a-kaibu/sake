@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dlgstart.golden の pixels): 幅 1、行の高さの、色の反転。Edit を描き直すと点き、GetCaretBlinkTime の既定の
 //! 530 ミリ秒ごとに反転する。点滅はシステムのタイマーの WM_SYSTIMER で、スレッドが取り出して配ると進む。
 
+use sake_save::Save;
 use kome::{Instant, ThreadId};
 
 use crate::end::End;
@@ -29,13 +30,16 @@ const BLINK_PROC: u32 = 0x8000_0118;
 const API: &str = "ControlProc";
 
 /// コントロールの持つ、スレッドの点滅するキャレット。ゲストの挿入点 ([`crate::win::user32::caret::Caret`]) と同時には無い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Blink {
     /// 持つ Edit。
+    #[save(1)]
     hwnd: Hwnd,
     /// 点いていれば、反転してある矩形 (Edit のクライアントの座標)。
+    #[save(2)]
     lit: Option<Area>,
     /// 次に点滅する時刻。
+    #[save(3)]
     due: Instant,
 }
 

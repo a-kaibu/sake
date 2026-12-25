@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::{DataLength, Flags, LocaleNumber};
 use std::collections::BTreeSet;
 
@@ -197,7 +198,8 @@ fn well_formed(name: &[u16]) -> bool {
 }
 
 /// 正しい形と答えた、表に無い名前 ([`folded`] にした単位)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(in crate::win) struct Accepted(BTreeSet<Vec<u16>>);
 
 impl Accepted {

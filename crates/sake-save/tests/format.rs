@@ -74,6 +74,30 @@ impl TryFrom<u32> for Even {
     }
 }
 
+/// 始まりが終わりを越えない範囲。
+#[derive(Save, Debug, PartialEq)]
+#[save(valid = |range: &Range| range.start <= range.end)]
+struct Range {
+    #[save(1)]
+    start: u32,
+    #[save(2)]
+    end: u32,
+}
+
+/// 0 でない値。
+#[derive(Save, Debug, PartialEq)]
+#[save(transparent, valid = |some: &Nonzero| some.0 != 0)]
+struct Nonzero(u32);
+
+#[test]
+fn values_that_break_the_promise_of_their_type_are_refused() {
+    let kept = Range { start: 1, end: 1 };
+    assert_eq!(read(&write(&kept)), Ok(kept));
+    assert_eq!(read::<Range>(&write(&Range { start: 2, end: 1 })), Err(LoadError::Malformed));
+    assert_eq!(read(&write(&Nonzero(3))), Ok(Nonzero(3)));
+    assert_eq!(read::<Nonzero>(&write(&0u32)), Err(LoadError::Malformed));
+}
+
 /// 欄の値の型が引数の型。
 #[derive(Save, Clone, Copy, Debug, PartialEq)]
 struct Point<T> {

@@ -3,6 +3,7 @@
 //! sake は HTML を解釈も描画もしない。ゲストが渡した文書のバイト列と、部品の画面の座標の長方形と、見えるかだけを出力として
 //! 渡す。ゲストが呼ぶ COM の答えは sake が Windows 実機のとおりに返し、受け手の描いた結果はゲストへ戻らない。
 
+use sake_save::Save;
 use kome::Instant;
 
 /// HTML の部品の識別 (部品のウィンドウのハンドル)。
@@ -10,17 +11,22 @@ use kome::Instant;
 pub struct PageView(pub u32);
 
 /// 部品の場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct PagePlace {
     /// 画面の座標の左上。
+    #[save(1)]
     pub left: i32,
     /// 画面の座標の左上。
+    #[save(2)]
     pub top: i32,
     /// 幅。
+    #[save(3)]
     pub width: u32,
     /// 高さ。
+    #[save(4)]
     pub height: u32,
     /// 祖先を含めて見えるか。
+    #[save(5)]
     pub shown: bool,
 }
 

@@ -6,6 +6,7 @@
 //! - 位置で消したメニューを付けたウィンドウは並べた長方形を忘れ、次の GetMenuItemRect が手続きへ WM_UAHINITMENU を一度
 //!   送ってから並べ直す (UAHMENU の旗は並べた印 0x800 だけ。WM_UAHMEASUREMENUITEM は送らない。並べ直した長方形は、続く DrawMenuBar の後と同じ)。
 
+use sake_save::Save;
 use crate::guest::Va;
 use crate::win::args::{Hmenu, MenuItem};
 use crate::win::cases::User32Case;
@@ -60,17 +61,22 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hw
 }
 
 /// GetMenuItemRect の続き (並べ直すときは WM_UAHINITMENU を送り終えた後)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Relaying {
     /// ウィンドウ。
+    #[save(1)]
     hwnd: Hwnd,
     /// 最上段の項目の位置。
+    #[save(2)]
     item: u32,
     /// 長方形を書く番地。
+    #[save(3)]
     rect: u32,
     /// 並べ直すために作った DC (並べた行なら無い)。
+    #[save(4)]
     dc: Option<Hgdi>,
     /// GetMenuItemRect を呼んだスレッドと番地。
+    #[save(5)]
     at: At,
 }
 

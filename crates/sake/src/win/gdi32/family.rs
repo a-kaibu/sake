@@ -1,5 +1,6 @@
 //! ハンドルの番号に入れる、オブジェクトの種類。消したオブジェクトへの答えを、消した記録を残さずに決める。
 
+use sake_save::Save;
 use super::{FIRST_HANDLE, Gdi, Hgdi, Object};
 
 /// ハンドルの番号に入れる、オブジェクトの種類。Windows のハンドルも種類を持ち、消した後の答えを種類が決める (guest/gdigone.golden)。
@@ -23,9 +24,10 @@ pub(super) enum Family {
 pub(super) const HANDLE_STEP: u32 = 32;
 
 /// 次に返すハンドルの番号。番号の作り方をこの型の中に閉じ、ハンドルを先に知る呼び手も同じ番号を読む。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Handles {
     /// 次の登録の番号 (種類の番号を足す前)。
+    #[save(1)]
     next: u32,
 }
 

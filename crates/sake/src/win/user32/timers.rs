@@ -1,5 +1,6 @@
 //! タイマ (SetTimer・KillTimer) と、その期限と WM_TIMER の選び方。
 
+use sake_save::Save;
 use core::cmp::Reverse;
 use core::num::NonZeroU64;
 
@@ -16,24 +17,32 @@ pub const TIMER_MAXIMUM: u32 = 0x7FFF_FFFF;
 const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 
 /// タイマ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Timer {
     /// 持ち主のスレッド。
+    #[save(1)]
     pub thread: ThreadId,
     /// ウィンドウ (0 ならスレッドのタイマ)。
+    #[save(2)]
     pub hwnd: u32,
     /// 番号。
+    #[save(3)]
     pub id: u32,
     /// 周期 (ナノ秒)。
+    #[save(4)]
     pub period: NonZeroU64,
     /// 次の期限。
+    #[save(5)]
     pub due: Instant,
     /// TIMERPROC (0 なら無し)。
+    #[save(6)]
     pub proc_addr: u32,
     /// 作った順。同じ時計の割り込みで出せる状態になったタイマは後に作ったものから出る (置き直しても変わらない。
     /// Windows 実機の guest/timerorder.golden)。
+    #[save(7)]
     pub order: u64,
     /// 取り除かずに最後に見た時刻 (まだなら `None`)。その後の期限が来るまで、出せるタイマの印は立たない。
+    #[save(8)]
     pub looked: Option<Instant>,
 }
 

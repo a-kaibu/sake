@@ -1,15 +1,21 @@
 //! 色の値: 色表の一つの色と、赤・緑・青の三つ組。
 
+use sake_save::Save;
+
 /// 色表の一つの色 (RGBQUAD)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Quad {
     /// 青。
+    #[save(1)]
     pub blue: u8,
     /// 緑。
+    #[save(2)]
     pub green: u8,
     /// 赤。
+    #[save(3)]
     pub red: u8,
     /// 予約のバイト (書かれたまま持つ)。
+    #[save(4)]
     pub reserved: u8,
 }
 
@@ -44,13 +50,16 @@ impl Quad {
 }
 
 /// 色。ゲストの渡した COLORREF からは sake の `ColorRef::color` だけで求める。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rgb {
     /// 赤。
+    #[save(1)]
     pub red: u8,
     /// 緑。
+    #[save(2)]
     pub green: u8,
     /// 青。
+    #[save(3)]
     pub blue: u8,
 }
 

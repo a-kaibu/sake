@@ -4,14 +4,17 @@
 //! 空でない領域へ足しても (paint.second)、見た後で足しても立たず、空にしてから足せば立つ (paint.third)。
 //! 領域を変える口をこの型の関数だけにして、どこで変えても印が合うようにする。
 
+use sake_save::Save;
 use core::ops::Deref;
 
 use crate::win::gdi32::surface::{Area, Region};
 
 /// 更新の領域 (クライアントの座標)。読むのは領域と同じ。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Update {
+    #[save(1)]
     region: Region,
+    #[save(2)]
     fresh: bool,
 }
 

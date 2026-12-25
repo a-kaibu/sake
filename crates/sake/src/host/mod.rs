@@ -15,6 +15,7 @@ pub mod virtual_time;
 pub use self::page::{Browser, Page, PagePlace, PageView};
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
+use sake_save::Save;
 use std::borrow::Cow;
 
 use kome::{Duration, Instant, IoId, IoOutcome};
@@ -24,7 +25,8 @@ pub use sake_core::host::{Clock, Console, Control, Runs, StorageError, Stream, W
 use crate::win::drawing::Drawing;
 
 /// ホストが開いたファイルの識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct FileToken(pub u64);
 
 /// ファイルが無いときの扱い。
@@ -118,7 +120,8 @@ pub struct Opened {
 ///
 /// 名前は WTF-8 ([`Wtf8`]): W 版の関数の名前の対になっていないサロゲートも損なわずに記憶域へ渡す (Windows の
 /// NTFS は名前を UTF-16 の単位の並びのまま持つ。guest/lonename.golden)。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct HostPath(Vec<Wtf8>);
 
 impl HostPath {
@@ -156,7 +159,8 @@ impl HostPath {
 
 /// 大文字と小文字の違いを除いた道筋。同じファイルかどうかの照合と、道筋ごとの表の鍵に使う。[`HostPath::folded`] だけが
 /// 作るので、畳んでいない道筋で開いているファイルを照合する誤り (共有の衝突を見落とす) は型で書けない。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct FoldedPath(Box<[Wtf8]>);
 
 impl FoldedPath {
@@ -280,9 +284,12 @@ pub enum Transfer {
 /// 続き ([`Transfer::after`]) と、ホストへ渡す写し (clone) はバッファを共有し、始まりだけを進める:
 /// N バイトを c バイトずつ終えるホストでも、写すのは最初の N バイトだけ (続きごとに残りを写すと
 /// O(N²/c)。レビュー ada52fb7 §2)。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
+#[save(valid = |payload: &Payload| payload.start <= payload.whole.len())]
 pub struct Payload {
+    #[save(1)]
     whole: std::rc::Rc<[u8]>,
+    #[save(2)]
     start: usize,
 }
 

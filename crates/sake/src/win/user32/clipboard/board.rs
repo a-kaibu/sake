@@ -16,9 +16,11 @@ pub(super) const CF_LOCALE: Format = Format(16);
 
 /// 置いた Global のメモリの手と、その手の在るプロセス。クリップボードは全てのプロセスで一つだが、手はプロセスごとのブロックを指す
 /// ので、手は [`PlacedBlock::within`] でしか取り出せない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct PlacedBlock {
+    #[save(1)]
     pid: u32,
+    #[save(2)]
     handle: u32,
 }
 
@@ -46,27 +48,34 @@ impl PlacedBlock {
 }
 
 /// 一つの形式の中身。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Data {
     /// 置いた Global のメモリの手。
-    Placed(PlacedBlock),
+    #[save(1)]
+    Placed(#[save(1)] PlacedBlock),
     /// 遅い描画 (NULL を置いた)。
+    #[save(2)]
     Delayed,
     /// 閉じるときに足した、取るときに他の文字の形式から作る形式。
+    #[save(3)]
     Made,
 }
 
 /// 一つの形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Entry {
+    #[save(1)]
     format: Format,
+    #[save(2)]
     data: Data,
 }
 
 /// 開いている者。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Opener {
+    #[save(1)]
     thread: ThreadId,
+    #[save(2)]
     window: Option<Hwnd>,
 }
 
@@ -88,20 +97,29 @@ pub struct Notice {
 }
 
 /// クリップボード。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Board {
+    #[save(1)]
     opener: Option<Opener>,
+    #[save(2)]
     owner: Option<Hwnd>,
+    #[save(3)]
     entries: Vec<Entry>,
     /// 取るときに作った手 (空にするまで持つ)。
+    #[save(4)]
     made: Vec<PlacedBlock>,
+    #[save(5)]
     sequence: u32,
     /// 開いてから中身を変えた (閉じるときに知らせる)。
+    #[save(6)]
     changed: bool,
     /// WM_RENDERFORMAT で頼んでいる形式。
+    #[save(7)]
     rendering: Option<Format>,
+    #[save(8)]
     viewer: Option<Hwnd>,
     /// 足した順。
+    #[save(9)]
     listeners: Vec<Hwnd>,
 }
 

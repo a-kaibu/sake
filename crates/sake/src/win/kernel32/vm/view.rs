@@ -6,6 +6,7 @@
 //! 「写したページ」はマッピングの実体が写像の実体と違うページである。規則は guest/filemap.golden・
 //! guest/filemap2.golden で測った。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::{BackingOffset, MapSource, Prot};
@@ -19,13 +20,16 @@ use crate::win::kernel32::mapping::{self, SectionKey, SectionProtect, ViewKind};
 use crate::win::{Env, Windows, state};
 
 /// 見え方 (確保の出どころ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct View {
     /// 写像。
+    #[save(1)]
     pub(in crate::win) section: SectionKey,
     /// 写像の中の、見え方の先頭の位置。
+    #[save(2)]
     pub(in crate::win) offset: u32,
     /// 見え方の権限。
+    #[save(3)]
     pub(in crate::win) kind: ViewKind,
 }
 

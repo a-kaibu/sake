@@ -7,6 +7,7 @@
 //! - マウスの動きは、装置から届いた後の初めの取り出しで列へ移り、そのときまた印が立つ。だから二度目の取り出しで降りる (raw・asked)。
 //! - タイマは期限が来たときに印が立つ。取り出すか覗くまでは、次の周期が来ても立ち直さない (unread)。
 
+use sake_save::Save;
 use kome::Instant;
 
 use super::message::in_range;
@@ -97,12 +98,15 @@ pub(super) const fn covered(range: Option<(u32, u32)>) -> u32 {
 }
 
 /// 最後に確かめた後で入った入力の種類。描き直しの印はウィンドウの更新の領域 ([`super::update::Update`]) が、タイマの印は期限が持つ。
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Save)]
 pub struct Changes {
+    #[save(1)]
     bits: u32,
     /// マウスの動きが、装置から届いてまだ取り出しの見る列へ移っていないか。
+    #[save(2)]
     arriving: bool,
     /// タイマの印を最後に降ろした時刻 (まだなら `None`)。
+    #[save(3)]
     timers: Option<Instant>,
 }
 

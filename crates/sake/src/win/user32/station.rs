@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -37,9 +38,11 @@ const NAME: u32 = 2;
 const TYPE: u32 = 3;
 
 /// 渡したハンドル (初めて尋ねたときに作り、閉じない)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Handed {
+    #[save(1)]
     desktop: Option<Handle>,
+    #[save(2)]
     station: Option<Handle>,
 }
 

@@ -5,6 +5,7 @@
 //! import と同じ入口 ([`crate::win::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
 //! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
 
+use sake_save::Save;
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -100,13 +101,16 @@ impl Interface {
 const OBJECT: u32 = 16;
 
 /// ゲストのメモリの COM の領域。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Com {
     /// ゲストに仮想関数の表を置いたインターフェイスと、その番地。
+    #[save(1)]
     vtables: Vec<(&'static Interface, u32)>,
     /// 空いた区画。
+    #[save(2)]
     free: Vec<u32>,
     /// 今の確保の領域の次に使う番地と終わり。
+    #[save(3)]
     cursor: Option<(u32, u32)>,
 }
 
@@ -215,8 +219,9 @@ pub const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub const S_FALSE: u32 = 1;
 
 /// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Counted<T> {
+    #[save(1)]
     objects: BTreeMap<u32, (u32, T)>,
 }
 

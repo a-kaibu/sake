@@ -4,33 +4,41 @@
 //! 装置の点の片方だけを正しく持ち、もう片方は要るときに求める。ArcTo の後、論理の点を求める前に写像を変えて線を引くと、論理の点の
 //! 場所に残った 28.4 の装置の数をそのまま論理の点として読む。
 
+use sake_save::Save;
 use sake_num::Clamped;
 use sake_raster::division::floor_div;
 use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::map::Mapping;
 
 /// ペンの位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Position {
     /// 論理の点。
-    Logical([i32; 2]),
+    #[save(1)]
+    Logical(#[save(1)] [i32; 2]),
     /// 弧の終わりの装置の点。
+    #[save(2)]
     Landed {
         /// 28.4 の装置の点。
+        #[save(1)]
         at: Spot,
         /// 求めた論理の点。求める前なら `None`。
+        #[save(2)]
         logical: Option<[i32; 2]>,
         /// 着いてから写像を変えたか。
+        #[save(3)]
         remapped: bool,
     },
 }
 
 /// DC の写像とペンの位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Placement {
     /// 論理の座標から装置の座標への写像。
+    #[save(1)]
     map: Mapping,
     /// ペンの位置。
+    #[save(2)]
     position: Position,
 }
 

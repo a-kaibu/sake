@@ -11,6 +11,7 @@
 //!   符号も聞き、どちらかが押しボタンなら、移す先から並びを一周して符号を聞き、既定のものを BM_SETSTYLE で既定でなくする。
 //!   移す先が既定でない押しボタンだったなら既定にし、他は DM_GETDEFID を送る。
 
+use sake_save::Save;
 use kome::ThreadId;
 
 use crate::end::End;
@@ -222,61 +223,82 @@ pub(super) fn next_in_group(stops: &[Stop], at: usize, way: Way) -> usize {
 }
 
 /// 一つのメッセージの、扱いの途中の情報。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Input {
     /// ダイアログ。
+    #[save(1)]
     dialog: Hwnd,
     /// メッセージ。
+    #[save(2)]
     message: Message,
     /// ゲストの MSG の番地 (WM_GETDLGCODE の lParam)。
+    #[save(3)]
     msg: u32,
 }
 
 /// 既定の押しボタンの移し先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shift {
     /// ダイアログ。
+    #[save(1)]
     dialog: Hwnd,
     /// フォーカスのあったコントロール。
+    #[save(2)]
     from: Hwnd,
     /// 移す先。
+    #[save(3)]
     to: Hwnd,
 }
 
 /// 前の段の答えを見て決まる段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Act {
     /// フォーカスのコントロールの、キーを渡した符号。
-    Pressed(Input),
+    #[save(1)]
+    Pressed(#[save(1)] Input),
     /// Enter のときの、フォーカスのコントロールの符号。
-    Entered(Input),
+    #[save(2)]
+    Entered(#[save(1)] Input),
     /// Enter のときの、DM_GETDEFID の答え。
-    Chosen(Hwnd),
+    #[save(3)]
+    Chosen(#[save(1)] Hwnd),
     /// Tab の移す先の符号。
-    Tabbed(Shift),
+    #[save(4)]
+    Tabbed(#[save(1)] Shift),
     /// 矢印の移す先の、キーを渡した符号。
-    Arrowed(Shift),
+    #[save(5)]
+    Arrowed(#[save(1)] Shift),
     /// 矢印の移す先の符号。
+    #[save(6)]
     Entering {
         /// 移し先。
+        #[save(1)]
         shift: Shift,
         /// BM_SETDONTCLICK を立てたか。
+        #[save(2)]
         quiet: bool,
     },
     /// 既定を移す先の符号。
-    To(Shift),
+    #[save(7)]
+    To(#[save(1)] Shift),
     /// 既定を移す元の符号 (`code` は移す先の符号)。
+    #[save(8)]
     From {
         /// 移し先。
+        #[save(1)]
         shift: Shift,
         /// 移す先の符号。
+        #[save(2)]
         code: u32,
     },
     /// 一周の途中のコントロールの符号。
-    Strip(Hwnd),
+    #[save(9)]
+    Strip(#[save(1)] Hwnd),
     /// スペースの文字の宛先の、キーを渡した符号。
+    #[save(10)]
     Typed,
     /// 移した後の DM_GETDEFID の答え。
+    #[save(11)]
     Settled,
 }
 

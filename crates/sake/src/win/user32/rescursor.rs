@@ -16,6 +16,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::Hinstance;
 use crate::win::cases::User32Case;
 use crate::win::kernel32::resname::{Hash, ascii_key, key_of, one_language, wide_key_of};
@@ -52,13 +53,15 @@ const INFO_LEN: usize = 40;
 const IMAGE_LIMIT: u32 = 4 + 40 + 256 * 4 + MEASURED_SIDE * MEASURED_SIDE + MEASURED_SIDE * MEASURED_SIDE / 8;
 
 /// クラスのメニューの名前 (WNDCLASSA の lpszMenuName)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum MenuName {
     /// 番号か ASCII の名前の資源の鍵。
-    Key(Key),
+    #[save(1)]
+    Key(#[save(1)] Key),
     /// ASCII でない名前のバイト (体験版 0b71 は Shift_JIS の題名を書く)。名前つきのメニューの資源の無いモジュールでは、
     /// どの綴りとも一致しない (Windows 実機 guest/classnomenu.golden の sjis)。
-    NonAscii(Vec<u8>),
+    #[save(2)]
+    NonAscii(#[save(1)] Vec<u8>),
 }
 
 /// クラスのメニューの名前を読む。

@@ -10,6 +10,7 @@
 //! Global と Local の違いは、捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)、DDE の
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
+use sake_save::Save;
 use crate::win::args::{DataLength, Flags, Hglobal};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -108,17 +109,22 @@ impl Family {
 }
 
 /// 動かせるブロックの覚え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Moveable {
     /// 中身のヒープのブロック。捨てたなら `None`。
+    #[save(1)]
     data: Option<u32>,
     /// 頼まれた大きさ (捨てたなら 0)。
+    #[save(2)]
     size: u32,
     /// 鍵の数 (上限 [`MAX_LOCKS`])。
+    #[save(3)]
     locks: u8,
     /// 捨てられる印。
+    #[save(4)]
     discardable: bool,
     /// DDE の共有の印。
+    #[save(5)]
     shared: bool,
 }
 
@@ -165,9 +171,11 @@ impl Moveable {
 }
 
 /// Global と Local のメモリの覚え: 動かせるブロック (手から) と、その中身の持ち主 (中身の先頭から手へ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Globals {
+    #[save(1)]
     moveable: BTreeMap<u32, Moveable>,
+    #[save(2)]
     owners: BTreeMap<u32, u32>,
 }
 

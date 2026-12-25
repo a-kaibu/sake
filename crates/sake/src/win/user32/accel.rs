@@ -22,6 +22,7 @@ mod proofs;
 mod table;
 
 pub use self::table::{Accels, Row};
+use sake_save::Save;
 use crate::win::args::Haccel;
 use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
 
@@ -177,31 +178,39 @@ fn typed(pages: CodePage, bytes: [u8; 2]) -> u32 {
 }
 
 /// 見つかった番号の行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Route {
     /// ウィンドウ。
+    #[save(1)]
     hwnd: Hwnd,
     /// 番号。
+    #[save(2)]
     cmd: u16,
     /// 番号を見つけたメニュー (ウィンドウのメニューの行か、システムメニューを項目に持つメニュー)。知らせの手続きがウィンドウのメニューを
     /// 替えても、見つけたメニューのまま続ける (guest/accelinit.golden の replace・strip)。
+    #[save(3)]
     menu: u32,
     /// システムメニューか。
+    #[save(4)]
     system: bool,
     /// 項目か、項目を中 (入れ子も) に持つポップアップの、最上段の位置。知らせの手続きが項目を足しても消しても、同じ位置を見る
     /// (guest/accelinit.golden の insert・delete)。
+    #[save(5)]
     position: u32,
 }
 
 /// WM_INITMENU を送った後の段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 位置の項目がポップアップなら WM_INITMENUPOPUP を送る。
+    #[save(1)]
     Open,
     /// 項目を選べれば番号を送る。値は開いたサブメニュー。
-    Choose(Option<u32>),
+    #[save(2)]
+    Choose(#[save(1)] Option<u32>),
     /// 開いたサブメニューの WM_UNINITMENUPOPUP を送る。
-    Close(u32),
+    #[save(3)]
+    Close(#[save(1)] u32),
 }
 
 /// メニュー `menu` の番号 `cmd` の最初の項目か、それを中 (入れ子も) に持つポップアップの、最上段の位置。

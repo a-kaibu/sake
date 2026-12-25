@@ -3,6 +3,7 @@
 //!
 //! 記録は [`super::draw`] の線と図形の関数と MoveToEx が足す。パスの持ち方は [`sake_raster::gdi::path`]。
 
+use sake_save::Save;
 use sake_num::Clamped;
 use sake_raster::gdi::path::Bracket;
 use sake_raster::gdi::wide::{Cap, Join, Nib};
@@ -40,7 +41,8 @@ pub static APIS: [Api; 14] = [
 ];
 
 /// 留め継ぎの長さの限り。1 より小さくない単精度の値で、値の並び (ビット) のまま持つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent, valid = |limit: &MiterLimit| MiterLimit::of(limit.value()).is_some())]
 pub struct MiterLimit(u32);
 
 impl MiterLimit {

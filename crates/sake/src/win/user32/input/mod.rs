@@ -35,6 +35,7 @@ mod under;
 
 pub use self::late::place;
 
+use sake_save::Save;
 use crate::run::Screen;
 use crate::win::cases::{InputCase, User32Case};
 use kome::ThreadId;
@@ -100,107 +101,146 @@ const MK_MBUTTON: u32 = 0x0010;
 const INPUT: &str = "入力";
 
 /// 入力のメッセージの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// キー。
+    #[save(1)]
     Key {
         /// 左右の区別のある仮想キー。
+        #[save(1)]
         side: Option<Vk>,
         /// 押したか。
+        #[save(2)]
         down: bool,
         /// VK_PACKET の文字。
+        #[save(3)]
         packet: Option<u16>,
     },
     /// マウスの動きとボタン。
+    #[save(2)]
     Mouse {
         /// ボタンと押したか。
+        #[save(1)]
         button: Option<(Button, bool)>,
         /// SetCapture のウィンドウへ送るか (当たりを確かめず、カーソルも決めない)。
+        #[save(2)]
         captured: bool,
     },
     /// ホイール。`hit` はカーソルの下のウィンドウ (WM_NCHITTEST を送る先)。
+    #[save(3)]
     Wheel {
         /// カーソルの下のウィンドウ。
+        #[save(1)]
         hit: Hwnd,
     },
     /// TrackMouseEvent の WM_MOUSELEAVE (当たりを確かめず、カーソルも決めない)。
+    #[save(4)]
     Leave,
     /// 登録した機器の生の入力 (WM_INPUT。当たりを確かめない)。
-    Raw(Raw),
+    #[save(5)]
+    Raw(#[save(1)] Raw),
 }
 
 /// 入力の列の一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Queued {
     /// 列の中で一意の番号。
+    #[save(1)]
     pub serial: u64,
     /// メッセージ。
+    #[save(2)]
     pub message: Message,
     /// 種類。
+    #[save(3)]
     pub kind: Kind,
     /// SendInput の dwExtraInfo (装置からの入力は 0。GetMessageExtraInfo が答える)。
+    #[save(4)]
     pub extra: u32,
 }
 
 /// 二度押しの判定のための、最後に押したボタン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Click {
     /// ボタン。
+    #[save(1)]
     pub button: Button,
     /// ウィンドウ。
+    #[save(2)]
     pub hwnd: Hwnd,
     /// 時刻 (GetTickCount の値)。
+    #[save(3)]
     pub time: TickCount,
     /// 位置 (画面の座標)。
+    #[save(4)]
     pub pt: Point,
 }
 
 /// 画面とポインタとキーボードと活性化。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Desktop {
     /// 今の画面の大きさ (ChangeDisplaySettingsA が替える)。
+    #[save(1)]
     pub screen: Screen,
     /// 始めの画面の大きさ (ChangeDisplaySettingsA(NULL, 0) が戻す)。
+    #[save(2)]
     pub home: Screen,
     /// カーソルの位置 (画面の座標)。
+    #[save(3)]
     pub cursor: Point,
     /// 非同期のキーの状態。
+    #[save(4)]
     pub keys: Keys,
     /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
+    #[save(5)]
     pub scans: scans::Scans,
     /// マウスの動きの合計とボタンの最後の出来事 (DirectInput が読む)。
+    #[save(6)]
     pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
+    #[save(7)]
     pub activation: Activation,
     /// 持ち主ごとの、最後に活性だった持たれるウィンドウ (GetLastActivePopup が読む)。
+    #[save(8)]
     pub popups: crate::win::user32::threadinfo::Popups,
     /// 他のアプリへ移る前に活性だったウィンドウ。
+    #[save(9)]
     pub last_active: Option<Hwnd>,
     /// 最上位のウィンドウの全ての重なりの順。
+    #[save(10)]
     pub(in crate::win::user32) stack: super::stacking::Stack,
     /// 最前面でないウィンドウの重なりの先頭のウィンドウ (隠れたものも含む。先頭が既定の IME のウィンドウか、分からなければ無い。
     /// [`super::stacking`])。
+    #[save(11)]
     pub front: Option<Hwnd>,
     /// TrackMouseEvent (TME_LEAVE) で、ポインタが出たら WM_MOUSELEAVE を積むウィンドウ。
+    #[save(12)]
     pub tracking: Option<Hwnd>,
     /// SetCapture でマウスを受けるウィンドウ。
+    #[save(13)]
     pub capture: Option<Hwnd>,
     /// ポインタがこのアプリのどのウィンドウの上でもない所へ出て追跡を終えたが、まだ WM_MOUSELEAVE を
     /// 積んでいないウィンドウ。Windows 実機では、ポインタの下の他のアプリがその動きを受け、離れの知らせは
     /// このアプリのウィンドウが次にマウスのメッセージを受ける前に届く (guest/track.golden)。
+    #[save(14)]
     pub leaving: Option<Hwnd>,
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
+    #[save(15)]
     pub partner: Option<Hwnd>,
     /// 前面でない組の中で見せて、隠れた持ち主の下に置いたままの、持たれるフォーム。次に前へ出すときに並びが変わる
     /// (Windows 実機 guest/wizshow.golden: show の後ろの窓が main で、top が描き直し、top.again は描き直さない)。
+    #[save(16)]
     pub under_owner: Option<Hwnd>,
     /// 最後の入力がキーボードか (UIS_INITIALIZE の答えが変わる。Windows 実機 guest/wizcues.ja-golden)。
+    #[save(17)]
     pub keyboard_last: bool,
     /// SendInput で最後の入力を受けたプロセス。隠れたウィンドウを活性にすると前面へ来られる。
+    #[save(18)]
     pub sender: Option<kome::ProcessId>,
     /// まだ積んでいないマウスの動き ([`late`])。
+    #[save(19)]
     pub(super) moved: Option<late::Moved>,
+    #[save(20)]
     serial: u64,
 }
 

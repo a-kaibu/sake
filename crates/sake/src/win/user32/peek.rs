@@ -7,6 +7,7 @@
 //! 入力・描き直し・タイマー) は、互換層へ入る口を通るか、タイマーの期限が来るまで増えず、ウィンドウも互換層へ
 //! 入らずには壊れないので、印のある間の同じ hwnd (どの番号の範囲でも) の答え 0 は互換層の答えと同じ。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::{Instant, ThreadId};
@@ -26,7 +27,8 @@ pub(crate) const TEB_PEEK_EMPTY: u32 = 0xAC;
 pub(crate) const TEB_PEEK_WINDOW: u32 = 0xB0;
 
 /// 印を立てたスレッドと、そのときのスレッドのタイマーの最も早い期限 (無ければ `None`)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub struct Quiet(BTreeMap<ThreadId, Option<Instant>>);
 
 impl Quiet {

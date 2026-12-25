@@ -5,36 +5,44 @@
 //! 番号) と、指し先 (上位ビットが立てば次の段のディレクトリ、そうでなければ葉) の 8 バイト。位置は
 //! ディレクトリの先頭からのバイト数。三段目の項目は葉、それより上は次の段のディレクトリでなければならない。
 
+use sake_save::Save;
 use std::collections::{BTreeMap, btree_map};
 
 use super::{Defect, PeError, u16_at, u32_at};
 use sake_mem::guest::host_len;
 
 /// 種類か名前: 16 ビットの番号か、ディレクトリに書かれたままの UTF-16 の文字列。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Key {
     /// 番号 (`MAKEINTRESOURCE`)。
-    Id(u16),
+    #[save(1)]
+    Id(#[save(1)] u16),
     /// 文字列 (大文字と小文字を畳んでいない)。
-    Name(Vec<u16>),
+    #[save(2)]
+    Name(#[save(1)] Vec<u16>),
 }
 
 /// 一つの言語の資源の内容の在りか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Data {
     /// 言語 (`LANGID`)。
+    #[save(1)]
     pub language: u16,
     /// 内容のイメージの中の位置。
+    #[save(2)]
     pub rva: u32,
     /// 内容のバイト数。
+    #[save(3)]
     pub size: u32,
     /// 葉 (`IMAGE_RESOURCE_DATA_ENTRY`) のイメージの中の位置 (FindResourceA の答えの HRSRC はこの番地)。
+    #[save(4)]
     pub entry: u32,
 }
 
 /// 資源の表: (種類、名前) ごとの、ディレクトリに並んだ順の言語。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Resources {
+    #[save(1)]
     entries: BTreeMap<(Key, Key), Vec<Data>>,
 }
 

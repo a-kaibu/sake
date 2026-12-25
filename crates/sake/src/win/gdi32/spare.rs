@@ -1,16 +1,19 @@
 //! 装置のビットマップの画素の、色に使わない上の 8 ビット。
 
+use sake_save::Save;
 use super::surface::Rgb;
 use super::{Device, Format};
 
 /// 装置のビットマップの画素の、色に使わない上の 8 ビット。描画は 32 ビットの DIB と同じく画素の 32 ビットの全てを
 /// 書く (Windows 実機 guest/ddbtops.golden)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Spare {
     /// 全て 0。
+    #[save(1)]
     Zero,
     /// 画素ごとの値。
-    Kept(Vec<u8>),
+    #[save(2)]
+    Kept(#[save(1)] Vec<u8>),
 }
 
 /// 色の並び `colors` と上の 8 ビットの並び `tops` (無ければ全て 0) を、32 ビットの値にして `out` の後ろに足す。

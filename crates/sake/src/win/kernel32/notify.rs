@@ -5,6 +5,7 @@
 //! handler は、変えた後で [`created`]・[`removed`]・[`renamed`]・[`copied`]・[`written`]・[`changed`] のどれかを呼ぶ
 //!。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
 
+use sake_save::Save;
 use crate::guest::Va;
 use crate::win::args::{Bool32, Flags};
 use kome::{ObjectId, SignalMode, SignalOp, SignalSpec};
@@ -31,10 +32,12 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// 変化の通知のハンドルが指すもの。名前を持てないので、ハンドルはいつも一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChangeWatch {
+    #[save(1)]
     key: WatchKey,
     /// 待つ合図 (このハンドルの分を保持している)。
+    #[save(2)]
     pub(in crate::win) signal: ObjectId,
 }
 

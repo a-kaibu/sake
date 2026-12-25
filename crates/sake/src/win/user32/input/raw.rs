@@ -6,6 +6,7 @@
 //! - メッセージの位置は動く前のカーソル。続く動きの WM_MOUSEMOVE は一つに重なるが、WM_INPUT は重ならない。
 //! - SetCursorPos と、KEYEVENTF_UNICODE の文字は WM_INPUT にならない。SendInput の入力の機器のハンドルは 0。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use super::queue_input;
@@ -38,11 +39,13 @@ const DEVICE_NOTIFY: u32 = 0x2000;
 const KNOWN: u32 = REMOVE | NO_LEGACY | SINK | 0x0200 | 0x0400 | 0x1000 | DEVICE_NOTIFY;
 
 /// 登録一つ (RAWINPUTDEVICE の旗と受け手)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Registration {
     /// 旗 (RIDEV_*、RIDEV_DEVNOTIFY を除く)。
+    #[save(1)]
     pub flags: u32,
     /// 受け手のウィンドウ (0 ならフォーカスのウィンドウ)。
+    #[save(2)]
     pub target: u32,
 }
 
@@ -91,7 +94,8 @@ pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, 
 }
 
 /// プロセスの登録 (頁と使い道の順)。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Registrations(pub BTreeMap<(u16, u16), Registration>);
 
 /// 機器の出来事の届け方。
@@ -126,12 +130,14 @@ impl Registrations {
 }
 
 /// 出来事を出したもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Origin {
     /// ホストの機器。
+    #[save(1)]
     Device,
     /// SendInput。値は dwExtraInfo。
-    Sent(u32),
+    #[save(2)]
+    Sent(#[save(1)] u32),
 }
 
 impl Origin {
@@ -224,28 +230,38 @@ pub(super) fn sent(user: &mut User, env: &mut Env<'_>, usage: u16, raw: Raw) -> 
 }
 
 /// WM_INPUT の中身一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Raw {
     /// マウス (RAWMOUSE)。
+    #[save(1)]
     Mouse {
         /// 出したもの。
+        #[save(1)]
         origin: Origin,
         /// usButtonFlags (下の 16 ビット) と usButtonData (上の 16 ビット)。
+        #[save(2)]
         buttons: u32,
         /// 横の動き。
+        #[save(3)]
         dx: i32,
         /// 縦の動き。
+        #[save(4)]
         dy: i32,
     },
     /// キーボード (RAWKEYBOARD)。
+    #[save(2)]
     Key {
         /// 出したもの。
+        #[save(1)]
         origin: Origin,
         /// 仮想キー。
+        #[save(2)]
         vk: Vk,
         /// 走査コード。
+        #[save(3)]
         scan: Scan,
         /// 押したか。
+        #[save(4)]
         down: bool,
     },
 }

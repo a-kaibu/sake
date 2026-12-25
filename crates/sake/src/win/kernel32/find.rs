@@ -52,6 +52,7 @@ fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
 
 #[cfg(kani)]
 mod proofs;
+use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
@@ -99,24 +100,30 @@ const FIRST_HANDLE: u32 = 0x00F0_0000;
 const HANDLE_STEP: u32 = 8;
 
 /// 見つけた一つ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Found {
     /// 記憶域の名前 (置かれた綴り)。
+    #[save(1)]
     name: Wtf8,
     /// 属性。
+    #[save(2)]
     attributes: u32,
     /// 長さ。
+    #[save(3)]
     len: u64,
     /// 時刻。
+    #[save(4)]
     stamp: Stamp,
 }
 
 /// 検索のハンドルの表。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Finds {
     /// 開いている検索の、まだ返していないもの。
+    #[save(1)]
     open: BTreeMap<u32, VecDeque<Found>>,
     /// 次に渡すハンドル。
+    #[save(2)]
     next: u32,
 }
 

@@ -7,6 +7,7 @@
 pub(in crate::win) mod combo;
 pub(in crate::win) mod tab;
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -18,12 +19,14 @@ use crate::win::Reply;
 use super::{Family, Hwnd, Role};
 
 /// 引き継いだウィンドウの、元の手続きの状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Inherited {
     /// SysTabControl32。
-    Tab(tab::Tab),
+    #[save(1)]
+    Tab(#[save(1)] tab::Tab),
     /// ComboBox。
-    Combo(combo::Combo),
+    #[save(2)]
+    Combo(#[save(1)] combo::Combo),
 }
 
 /// 元の手続きを呼んだウィンドウ。

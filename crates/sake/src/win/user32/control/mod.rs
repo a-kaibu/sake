@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::api::{TRUE, unsupported};
 use crate::win::args::{Lparam, MessageNumber, Wparam};
@@ -121,80 +122,110 @@ pub(super) const SM_CXVSCROLL: i32 = 17;
 pub(super) const COMBO_EXTRA_HEIGHT: i32 = 8;
 
 /// コントロールの種類ごとの状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// 文字の Static (SS_LEFT・SS_CENTER・SS_RIGHT)。
+    #[save(1)]
     TextStatic,
     /// 像の Static (作るときは SS_BITMAP の像の無いもの)。
+    #[save(2)]
     ImageStatic {
         /// STM_SETIMAGE で替えたビットマップ (0 は無い)。
+        #[save(1)]
         image: u32,
     },
     /// 刻んだ線の Static (SS_ETCHEDHORZ・SS_ETCHEDVERT)。
+    #[save(3)]
     EtchedStatic {
         /// 縦の線 (SS_ETCHEDVERT) か。
+        #[save(1)]
         vertical: bool,
     },
     /// 枠の Static (SS_ETCHEDFRAME・SS_GRAYFRAME)。
+    #[save(4)]
     FrameStatic,
     /// 押しボタン。
+    #[save(5)]
     PushButton {
         /// 既定の押しボタン (BS_DEFPUSHBUTTON) か。
+        #[save(1)]
         default: bool,
     },
     /// チェックボックス (BS_CHECKBOX・BS_AUTOCHECKBOX)。
+    #[save(6)]
     CheckBox {
         /// 押すと印を自分で替える (BS_AUTOCHECKBOX) か。
+        #[save(1)]
         automatic: bool,
         /// 印があるか。
+        #[save(2)]
         checked: bool,
     },
     /// 組の枠 (BS_GROUPBOX)。
+    #[save(7)]
     GroupBox,
     /// Edit。
+    #[save(8)]
     Edit {
         /// 複数行 (ES_MULTILINE) か。
+        #[save(1)]
         multiline: bool,
         /// コンボボックスの中の Edit か。
+        #[save(2)]
         in_combo: bool,
         /// 選んだ文字の範囲。
+        #[save(3)]
         selection: edit::Selection,
     },
     /// CBS_DROPDOWN の ComboBox。
+    #[save(9)]
     ComboBox {
         /// 一覧。
+        #[save(1)]
         list: Box<List>,
         /// 開いた一覧の高さ (画素)。
+        #[save(2)]
         dropped: i32,
     },
     /// msctls_progress32。
+    #[save(10)]
     Progress {
         /// 範囲の下端。
+        #[save(1)]
         low: i32,
         /// 範囲の上端。
+        #[save(2)]
         high: i32,
         /// 位置。
+        #[save(3)]
         pos: i32,
     },
     /// RICHEDIT ([`super::richedit`])。
+    #[save(11)]
     RichEdit {
         /// 文字の数の上限 (EM_GETLIMITTEXT の答え)。
+        #[save(1)]
         limit: u32,
         /// 空の文字の全体を選んでいるか (他の選択は、いつも文字の終わりの空の選択)。
+        #[save(2)]
         whole: bool,
     },
 }
 
 /// コントロールの状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Control {
     /// 種類。
+    #[save(1)]
     pub kind: Kind,
     /// WM_SETFONT で覚えたフォント (0 は無い)。
+    #[save(2)]
     pub font: u32,
     /// 押しているか (ボタン)。
+    #[save(3)]
     pub pressed: bool,
     /// ボタンの、マウスの捕まえ方 (捕まえていなければ `None`)。
+    #[save(4)]
     pub hold: Option<super::seq::Hold>,
 }
 

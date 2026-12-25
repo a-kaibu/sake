@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::cases::User32Case;
@@ -65,28 +66,35 @@ pub(super) enum Small {
 ///
 /// Windows 実機 (guest/seticon.golden・iconown.golden): WM_SETICON は種類ごとの前のアイコンを返し、尋ねた印を消す。小さいアイコンを
 /// 置いていなければ、大きいアイコンから小さいアイコンを作り、ICON_SMALL2 だけがそれを答える。大きいアイコンが同じなら作り直さない。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Icons {
     /// WM_SETICON の ICON_BIG のアイコン。
+    #[save(1)]
     big: Option<NonZeroU32>,
     /// 小さいアイコン ([`Icons::small`])。
+    #[save(2)]
     small: Option<NonZeroU32>,
     /// 小さいアイコンが、大きいアイコンから作ったものか。
+    #[save(3)]
     made: bool,
     /// 題名の欄のアイコンを WM_GETICON で尋ねたか。Windows 実機 guest/dragaccept.golden: 枠の変化 (SetMenu・DrawMenuBar・
     /// SWP_FRAMECHANGED・スクロールバーの範囲・動かす SetWindowPos)・WM_NCACTIVATE の既定の処理・WM_STYLECHANGED の既定の処理のうち
     /// 最初のものが尋ね、次の WM_SETICON まで尋ねない (guest/ncactcap.golden・menuicon.golden・seticon.golden も)。
+    #[save(4)]
     asked: bool,
 }
 
 /// アイコンの種類 (WM_SETICON・WM_GETICON の wParam)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// ICON_SMALL2 (WM_GETICON だけ)。
+    #[save(1)]
     SmallOrMade,
     /// ICON_SMALL。
+    #[save(2)]
     Small,
     /// ICON_BIG。
+    #[save(3)]
     Big,
 }
 

@@ -7,6 +7,7 @@
 //!
 //! sake の機械の装置は起動の後に変わらないので、登録への WM_DEVICECHANGE は出ない。
 
+use sake_save::Save;
 use crate::win::args::{DeviceNotify, Flags};
 use crate::win::args::Hwnd;
 use std::collections::BTreeSet;
@@ -33,9 +34,11 @@ const FIRST: u32 = 0x0060_0008;
 const STEP: u32 = 0x20;
 
 /// プロセスの登録。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Notices {
+    #[save(1)]
     given: BTreeSet<u32>,
+    #[save(2)]
     count: u32,
 }
 

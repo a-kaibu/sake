@@ -4,6 +4,7 @@
 //! 描く先のパレットと色表が決まってから求める。上の 8 ビットの全ての値を Windows 実機で測った (guest/palsys.golden の *.kinds、
 //! guest/dcattr.golden の draw.kinds、guest/palrgb.golden)。
 
+use sake_save::Save;
 use super::surface::{Quad, Rgb};
 use crate::guest::host_len;
 use crate::win::cases::Gdi32Case;
@@ -16,7 +17,8 @@ const TABLE_BITS: u32 = 0x10FF_0000;
 pub(super) const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 
 /// ゲストの渡した COLORREF。赤・緑・青は [`ColorRef::color`] か [`ColorRef::kind`] だけで求める (上の 8 ビットの印を見ずに読めない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct ColorRef(pub(super) u32);
 
 /// COLORREF の上の 16 ビットの印の意味。

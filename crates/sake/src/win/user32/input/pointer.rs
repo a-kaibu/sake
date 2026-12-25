@@ -3,17 +3,21 @@
 //! 動きは合計で覚えるので、装置は最後に読んだときの合計を持つだけで、読んでからの動きを差で作れる (走査コードの
 //! [`super::scans::Scans`] と同じ作り)。SetCursorPos はカーソルだけを動かし、ここには載らない (guest/dinput5.golden の cursor_pos)。
 
+use sake_save::Save;
 use super::Point;
 use crate::host::Button;
 
 /// 動きの合計 (32 ビットで回る)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Travel {
     /// 右への動き。
+    #[save(1)]
     pub x: i32,
     /// 下への動き。
+    #[save(2)]
     pub y: i32,
     /// ホイールの前への回転 (一刻みが 120)。
+    #[save(3)]
     pub wheel: i32,
 }
 
@@ -53,11 +57,14 @@ pub const fn unaccelerated(moved: i32) -> i32 {
 }
 
 /// マウスの動きの合計と、左・右・中のボタンを押しているか。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Pointer {
+    #[save(1)]
     travel: Travel,
     /// ホストのポインタの最後の位置 (ホストは位置だけを知らせるので、差が動きになる)。
+    #[save(2)]
     at: Point,
+    #[save(3)]
     buttons: [bool; 3],
 }
 

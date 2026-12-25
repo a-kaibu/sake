@@ -1,6 +1,7 @@
 //! 論理の座標から装置の座標への写像: マッピングモード・伸幅・原点・世界の変換 (guest/gdixform.golden と kikizake の
 //! GDI.MAP・GDI.XFORM)。
 
+use sake_save::Save;
 use sake_num::Clamped;
 
 use super::arc::wrap_i32;
@@ -13,23 +14,31 @@ pub type Matrix = [f32; 6];
 pub const IDENTITY: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
 /// マッピングモード。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Mode {
     /// MM_TEXT。
+    #[save(1)]
     Text,
     /// MM_LOMETRIC (0.1 mm)。
+    #[save(2)]
     LoMetric,
     /// MM_HIMETRIC (0.01 mm)。
+    #[save(3)]
     HiMetric,
     /// MM_LOENGLISH (0.01 インチ)。
+    #[save(4)]
     LoEnglish,
     /// MM_HIENGLISH (0.001 インチ)。
+    #[save(5)]
     HiEnglish,
     /// MM_TWIPS (1/1440 インチ)。
+    #[save(6)]
     Twips,
     /// MM_ISOTROPIC。
+    #[save(7)]
     Isotropic,
     /// MM_ANISOTROPIC。
+    #[save(8)]
     Anisotropic,
 }
 
@@ -86,11 +95,13 @@ impl Mode {
 }
 
 /// グラフィックスモード。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Graphics {
     /// GM_COMPATIBLE。
+    #[save(1)]
     Compatible,
     /// GM_ADVANCED。
+    #[save(2)]
     Advanced,
 }
 
@@ -161,20 +172,30 @@ fn whole(value: f64) -> i32 {
 }
 
 /// DC の写像の状態。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub struct Mapping {
+    #[save(1)]
     mode: Mode,
+    #[save(2)]
     graphics: Graphics,
+    #[save(3)]
     window_ext: (i32, i32),
+    #[save(4)]
     viewport_ext: (i32, i32),
+    #[save(5)]
     window_org: (i32, i32),
+    #[save(6)]
     viewport_org: (i32, i32),
+    #[save(7)]
     world: Matrix,
     /// 32 ビットの GDI が次の点を切り捨てる (写像を変えた後に LPtoDP か掛け合わせがあった)。
+    #[save(8)]
     warm: bool,
     /// 世界の変換を置き換えたか、掛け合わせたことがある。
+    #[save(9)]
     worn: bool,
     /// 伸幅かモードを変えてから、まだ写像を読んでいない (GDI.MAP.ISOTROPIC)。
+    #[save(10)]
     unsettled: bool,
 }
 

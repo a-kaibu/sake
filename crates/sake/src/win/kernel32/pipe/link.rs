@@ -5,144 +5,191 @@
 //!
 //! 規則は Windows 実機 (guest/npstate.golden・guest/npmessage.golden・guest/pipe.golden)。
 
+use sake_save::Save;
 use std::collections::VecDeque;
 
 use crate::win::kernel32::overlapped::Status;
 
 /// 頼んだ呼び出しの印。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub(in crate::win) struct Ticket(pub u64);
 
 /// パイプの二つの端。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Side {
     /// 作った側 (名前の無いパイプでは読む端)。
+    #[save(1)]
     Server,
     /// 開いた側 (名前の無いパイプでは書く端)。
+    #[save(2)]
     Client,
 }
 
 /// 端の読み方と待ち方。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Mode {
     /// メッセージを一つずつ読む。
+    #[save(1)]
     pub message: bool,
     /// 進めなければ待たずに答える。
+    #[save(2)]
     pub nowait: bool,
 }
 
 /// 端への呼び出し。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Work {
     /// 相手のつながるのを待つ。
+    #[save(1)]
     Connect,
     /// 相手との間を切る。
+    #[save(2)]
     Disconnect,
     /// 多くともこの数を読む。
-    Read(usize),
+    #[save(3)]
+    Read(#[save(1)] usize),
     /// 書く。
-    Write(Vec<u8>),
+    #[save(4)]
+    Write(#[save(1)] Vec<u8>),
     /// 書いてから、返事を多くともこの数だけ読む。
-    Trade(Vec<u8>, usize),
+    #[save(5)]
+    Trade(#[save(1)] Vec<u8>, #[save(2)] usize),
     /// 取り出さずに、多くともこの数を見る。
-    Peek(usize),
+    #[save(6)]
+    Peek(#[save(1)] usize),
     /// 書いたものが全て読まれるのを待つ。
+    #[save(7)]
     Flush,
     /// 読み方と待ち方を変える。
-    Reshape(Mode),
+    #[save(8)]
+    Reshape(#[save(1)] Mode),
     /// 端の今の様子を聞く。
+    #[save(9)]
     Look,
 }
 
 /// 済んだ呼び出しの答え。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Done {
     /// 済んだ (返すものは無い)。
+    #[save(1)]
     Fine,
     /// 読んだバイトと、メッセージに読み残しがあるか。
-    Read(Vec<u8>, bool),
+    #[save(2)]
+    Read(#[save(1)] Vec<u8>, #[save(2)] bool),
     /// 書いたバイトの数。
-    Wrote(usize),
+    #[save(3)]
+    Wrote(#[save(1)] usize),
     /// 見たもの。
+    #[save(4)]
     Peeked {
         /// 見たバイト。
+        #[save(1)]
         bytes: Vec<u8>,
         /// 置いてある全てのバイトの数。
+        #[save(2)]
         held: usize,
         /// 見たメッセージの残り。バイトのパイプには区切りが無い (`None`)。
+        #[save(3)]
         left: Option<usize>,
     },
     /// 端の今の読み方と待ち方。
-    Looked(Mode),
+    #[save(5)]
+    Looked(#[save(1)] Mode),
     /// 断られた。
-    Refused(Status),
+    #[save(6)]
+    Refused(#[save(1)] Status),
     /// 受け付けた後で断られた ([`Work::Trade`] だけ)。非同期の端では、待った呼び出しの結果として届く。
-    Failed(Status),
+    #[save(7)]
+    Failed(#[save(1)] Status),
 }
 
 /// つながりの段階。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Stage {
     /// 相手を待っている。
+    #[save(1)]
     Listening,
     /// つながっている。
+    #[save(2)]
     Connected,
     /// 片方の端が閉じた。
+    #[save(3)]
     Closing,
     /// サーバーが切った。
+    #[save(4)]
     Disconnected,
 }
 
 /// 書かれた一まとまり。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Piece {
     /// 読まれていないバイト。
+    #[save(1)]
     bytes: VecDeque<u8>,
     /// 置く場所が空くのを待つ呼び出しと、答えるバイトの数。
+    #[save(2)]
     asker: Option<(Ticket, usize)>,
 }
 
 /// 一つの向きの流れ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Conduit {
     /// 待たずに置けるバイトの数。
+    #[save(1)]
     room: usize,
     /// 読まれていないもの (書かれた順)。
+    #[save(2)]
     pieces: VecDeque<Piece>,
     /// 書かれるのを待つ読みと、多くとも読む数。あれば `pieces` は空。
+    #[save(3)]
     readers: VecDeque<(Ticket, usize)>,
     /// 全て読まれるのを待つ呼び出し。
+    #[save(4)]
     flushes: Vec<Ticket>,
 }
 
 /// 一つの端の呼び出しの並び。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 struct Post {
     /// 呼び出しを一つずつ済ませる同期の端か。
+    #[save(1)]
     serial: bool,
     /// 読み方と待ち方。
+    #[save(2)]
     mode: Mode,
     /// 前の呼び出しの済むのを待つもの。
+    #[save(3)]
     line: VecDeque<(Ticket, Work)>,
     /// 済んでいない呼び出し (同期の端だけが覚える)。
+    #[save(4)]
     running: Option<Ticket>,
 }
 
 /// 一つのパイプ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct Link {
     /// 書いた区切りを残すパイプか。
+    #[save(1)]
     message: bool,
+    #[save(2)]
     stage: Stage,
     /// クライアントからサーバーへの流れ。
+    #[save(3)]
     inward: Conduit,
     /// サーバーからクライアントへの流れ。
+    #[save(4)]
     outward: Conduit,
+    #[save(5)]
     server: Post,
+    #[save(6)]
     client: Post,
     /// つながるのを待つ呼び出し。
+    #[save(7)]
     listeners: Vec<Ticket>,
     /// 済んで、まだ渡していない答え。
+    #[save(8)]
     done: Vec<(Ticket, Done)>,
 }
 

@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/wizrun.ja-golden) で測ったこと: 見えない親の中に作ると、縦の棒と縁の様式を自分で外し、開く一覧のウィンドウを番号 1000 の
 //! 子として作って自分から親へ知らせ (できた一覧に親は無い)、書体の高さに 8 を足した高さになる。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::Reply;
@@ -39,9 +40,10 @@ const CB_LIMITTEXT: u32 = 0x0141;
 const CB_GETDROPPEDSTATE: u32 = 0x0157;
 
 /// 欄の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Choice {
     /// 開く一覧のウィンドウ (WM_CREATE の前は無い)。
+    #[save(1)]
     list: Option<Hwnd>,
 }
 

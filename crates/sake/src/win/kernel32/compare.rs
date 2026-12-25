@@ -6,6 +6,7 @@
 //! 呼び出しは変えない。lstrcmpiA は NORM_IGNORECASE の順で -1・0・1 を返し、NULL の列は空の列より前 (両方 NULL は 0) で
 //! 最後のエラーを ERROR_INVALID_PARAMETER にする。W 版は同じ文字の A 版と同じ答え (guest/cmpw.golden)。
 
+use sake_save::Save;
 use crate::win::args::{DataLength, Flags, LocaleNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
@@ -83,12 +84,14 @@ pub fn first_compare(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<bool, End> {
 }
 
 /// 並べ方の準備 (プロセスで最初の CompareStringA が最後のエラーを 0 にする、guest/krkrboot.golden の compare.same)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Sorting {
     /// まだ比べていない。
     #[default]
+    #[save(1)]
     Unready,
     /// 一度比べた。
+    #[save(2)]
     Ready,
 }
 

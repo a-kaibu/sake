@@ -20,6 +20,7 @@
 //! `WaitMessage` は、対象も期限も無く QS_ALLINPUT を待つのと同じ時に解け、いつも TRUE を返す。最後のエラーは変えない
 //! (Windows 実機 guest/waitmsg.golden。動画を再生する体験版 7766 が、PeekMessageA で列を空にしては呼ぶ)。
 
+use sake_save::Save;
 use crate::win::args::{Bool32, DataLength, Flags, Millis};
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -52,11 +53,13 @@ const RETRIES: u32 = 8;
 const MOST_OBJECTS: u32 = 63;
 
 /// 待つ関数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Caller {
     /// MsgWaitForMultipleObjects。
+    #[save(1)]
     MsgWait,
     /// WaitMessage。
+    #[save(2)]
     WaitMessage,
 }
 
@@ -76,17 +79,22 @@ impl Caller {
 }
 
 /// 待っている続き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct MsgWait {
     /// 待つ対象 (列の合図を除く)。
+    #[save(1)]
     pub objects: Vec<ObjectId>,
     /// 全ての対象を待つか (fWaitAll)。
+    #[save(2)]
     pub all: bool,
     /// 期限。
+    #[save(3)]
     pub deadline: Deadline,
     /// 待つ入力の種類 (QS_*)。
+    #[save(4)]
     pub mask: u32,
     /// 待つ関数。
+    #[save(5)]
     pub caller: Caller,
 }
 

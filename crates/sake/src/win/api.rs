@@ -5,6 +5,7 @@
 //! 引数の数は処理の関数の型 (crate::win::ctx の Handle) から決まるので、表の数と処理が食い違うことはない。扱わない使い方は、処理の
 //! 関数が DLL ごとの `cases.rs` の列挙で返し、返す値とエラーは Windows の記録 (guest/*.golden) と比べる試験が確かめる。
 
+use sake_save::Save;
 use crate::win::companions::Deeds;
 use crate::win::cases::CoreCase;
 use kome::{ProcessId, ThreadId};
@@ -128,11 +129,13 @@ impl FirstUse {
 }
 
 /// 呼び出したスレッドと位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct At {
     /// 呼び出したスレッド。
+    #[save(1)]
     pub thread: ThreadId,
     /// 呼び出された入口のアドレス。
+    #[save(2)]
     pub eip: u32,
 }
 

@@ -9,6 +9,7 @@
 //! 始まる (guest/concode.golden)。親がコンソールを持てば、子は同じコンソールを使うので、変えたコードページは互いに見える
 //! (guest/conshare.golden)。GUI のプログラムはコンソールを持たず、コードページを聞くと 0 (guest/nocon.golden)。
 
+use sake_save::Save;
 use crate::run::CodePage;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::args::{Bool32, CodePageNumber};
@@ -32,30 +33,37 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// プロセスのコンソールの制御の知らせの状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Console {
     /// 登録した関数 (登録の順)。
+    #[save(1)]
     handlers: Vec<Va>,
     /// `SetConsoleCtrlHandler(NULL, TRUE)` で立てた、Ctrl+C を無視する印。
+    #[save(2)]
     ignore_ctrl_c: bool,
     /// プロセスに付いているコンソール。
+    #[save(3)]
     attached: Option<ConsoleId>,
 }
 
 /// コンソールの番号 ([`Consoles`] の並びの位置)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 struct ConsoleId(usize);
 
 /// 全てのプロセスの使うコンソール (作った順)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(in crate::win) struct Consoles(Vec<ConsolePages>);
 
 /// 一つのコンソールのコードページ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct ConsolePages {
     /// 入力のコードページ。
+    #[save(1)]
     input: u32,
     /// 出力のコードページ。
+    #[save(2)]
     output: u32,
 }
 

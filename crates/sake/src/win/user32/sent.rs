@@ -18,6 +18,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::{Lresult, Reserved};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
 
@@ -45,11 +46,13 @@ const ISMEX_REPLIED: u32 = 8;
 const ISMEX_NOTIFY: u32 = 2;
 
 /// 受け手が手続きで処理している、別のスレッドから送られたメッセージの送り手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Sender {
     /// SendMessageA で送り、答えを待っているスレッド。
-    Waiting(ThreadId),
+    #[save(1)]
+    Waiting(#[save(1)] ThreadId),
     /// SendNotifyMessageA で送った (答えを待たない)。
+    #[save(2)]
     Notify,
 }
 
@@ -79,11 +82,13 @@ impl Sender {
 }
 
 /// 答えを待っている送り手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Sending {
     /// 答えが書かれたら印の立つ資源 (送り手のプロセスが保持する)。
+    #[save(1)]
     pub object: ObjectId,
     /// 受け手の手続きの戻り値 (まだなら `None`)。
+    #[save(2)]
     pub result: Option<u32>,
 }
 

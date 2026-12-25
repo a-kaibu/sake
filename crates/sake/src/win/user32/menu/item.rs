@@ -5,6 +5,8 @@
 //! - 名前もビットマップも無く、区切りでも持ち主が描くものでもない項目は、種類が区切りだけになる (改段などの他の種類は消える)。
 //! - 区切りの状態にはいつも MFS_GRAYED と MFS_DISABLED が付く (種類が区切りでなくなっても、状態は残る)。
 
+use sake_save::Save;
+
 /// 項目の種類 (MFT_*) の、ビットマップ。
 pub const MFT_BITMAP: u32 = 0x0004;
 /// 項目の種類の、改段 (縦の線つき)。
@@ -45,7 +47,8 @@ const COUNT_LIMIT: usize = 0xFF;
 const SYSTEM_PICTURE: u32 = 0x2000_0000;
 
 /// 項目の種類 (MFT_* の組)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent, valid = |kind: &Kind| Kind::of(kind.0).is_some())]
 pub struct Kind(u32);
 
 impl Kind {
@@ -97,7 +100,8 @@ impl Kind {
 }
 
 /// 項目の状態 (MFS_* の組)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent, valid = |state: &ItemState| ItemState::of(state.0).is_some())]
 pub struct ItemState(u32);
 
 impl ItemState {
@@ -159,40 +163,52 @@ impl ItemState {
 }
 
 /// 項目の印の絵 (SetMenuItemBitmaps・MIIM_CHECKMARKS) のビットマップ。無ければ 0。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Marks {
     /// 印のあるときの絵。
+    #[save(1)]
     pub checked: u32,
     /// 印の無いときの絵。
+    #[save(2)]
     pub unchecked: u32,
 }
 
 /// メニューの項目。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Item {
     /// 番号 (MF_POPUP で足したサブメニューの項目はサブメニューのハンドル)。
+    #[save(1)]
     pub id: u32,
     /// サブメニュー。
+    #[save(2)]
     pub sub: Option<u32>,
     /// 種類。
+    #[save(3)]
     pub kind: Kind,
     /// 状態。
+    #[save(4)]
     pub state: ItemState,
     /// 名前 (UTF-16)。
+    #[save(5)]
     pub text: Option<Vec<u16>>,
     /// ビットマップ (hbmpItem。無ければ 0)。
+    #[save(6)]
     pub bitmap: u32,
     /// 印の絵。
+    #[save(7)]
     pub marks: Marks,
     /// アプリケーションの項目のデータ (dwItemData)。
+    #[save(8)]
     pub data: u32,
     /// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目か。Windows 実機 (guest/sysmenuthick.golden) の
     /// GetMenuState は、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE の項目に 0x20000000 を足す。
+    #[save(9)]
     pub picture: bool,
     /// メニューの行の項目として計った (WM_UAHMEASUREMENUITEM を送った) か。Windows 実機 (guest/setmenu.golden・
     /// setmenuerr.golden) は、メニューの行を並べ直すとき (SetMenu・DrawMenuBar) WM_UAHINITMENU を送り、計っていない
     /// 項目だけに WM_UAHMEASUREMENUITEM を送る。書き換えた項目は計っていないことになる (最上段の項目の印を変えると、
     /// その一つを計り直す)。
+    #[save(10)]
     pub measured: bool,
 }
 

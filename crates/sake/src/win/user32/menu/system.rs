@@ -13,6 +13,7 @@
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、無いメニュー) は `Unsupported`。
 
+use sake_save::Save;
 use crate::win::args::{Bool32, Flags, Hmenu, MenuItem};
 use std::num::NonZeroU32;
 
@@ -117,11 +118,13 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) 
 }
 
 /// システムメニューと、それを位置 0 のポップアップに持つメニュー (アクセラレータの WM_INITMENU が伝える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct MadeSystemMenu {
     /// 7 つの項目のメニュー (GetSystemMenu の答え)。
+    #[save(1)]
     pub menu: NonZeroU32,
     /// `menu` だけを項目に持つメニュー。
+    #[save(2)]
     pub bar: NonZeroU32,
 }
 

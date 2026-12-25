@@ -3,21 +3,26 @@
 //! 出来事に通し番号を付けて覚えるので、装置は取得したときの番号を持つだけで、取得してから届いた出来事だけの状態を作れる
 //! (Windows 実機 guest/dinputfg.golden: 取得の前から押しているキーは、状態に出ない)。
 
+use sake_save::Save;
 use crate::host::Scan;
 
 /// 一つのキーの最後の出来事。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 struct Last {
     /// 押したか。
+    #[save(1)]
     down: bool,
     /// 出来事の通し番号 (1 から。0 はまだ無い)。
+    #[save(2)]
     at: u64,
 }
 
 /// 番号 (DIK_*) ごとの最後の出来事。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Scans {
+    #[save(1)]
     keys: [Last; 256],
+    #[save(2)]
     events: u64,
 }
 

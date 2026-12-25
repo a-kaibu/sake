@@ -5,6 +5,7 @@
 //! `VirtualUnlock` の答えにだけ現れる (同 lock・unlock)。どちらもページの権限を変えるか返すと変わるので、
 //! [`super::Windows`] の権限と確保の口だけが [`Marks::changed`] と [`Marks::forget`] で知らせる。
 
+use sake_save::Save;
 use std::collections::BTreeSet;
 
 use kome::Prot;
@@ -16,11 +17,13 @@ use crate::guest::PAGE;
 const LOCKED_LIMIT: usize = 44;
 
 /// ページごとの印。中の番地はページの先頭。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Marks {
     /// PAGE_EXECUTE のページ。
+    #[save(1)]
     execute: BTreeSet<u32>,
     /// VirtualLock で留めたページ。
+    #[save(2)]
     locked: BTreeSet<u32>,
 }
 

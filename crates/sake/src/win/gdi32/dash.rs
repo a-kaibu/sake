@@ -1,5 +1,6 @@
 //! DC に選んだペンと破線の位相 (guest/gdidash.golden と kikizake の GDI.PEN.STYLE)。
 
+use sake_save::Save;
 use super::Hgdi;
 
 /// 描画が破線の位相 (引いた画素の数) をどこから数え、数え直しの印をどうするか。
@@ -14,15 +15,19 @@ pub(super) enum Phase {
 }
 
 /// DC に選んだペンと破線の位相。位相は選んだだけでは変わらず、別のペンを描画に使ったときに 0 へ戻る。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChosenPen {
     /// 選んでいるペン。
+    #[save(1)]
     handle: Hgdi,
     /// 最後に描画に使ったペン。
+    #[save(2)]
     used: Hgdi,
     /// `used` のペンで、前の描画の始まりから引いた画素の数。
+    #[save(3)]
     drawn: u32,
     /// 位置を動かしてから、[`Phase::Framed`] の他に何も引いていないか。
+    #[save(4)]
     moved: bool,
 }
 

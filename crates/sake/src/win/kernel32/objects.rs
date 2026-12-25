@@ -8,6 +8,7 @@
 //! 名前のバイトは [`ObjectName`] の中にあって外からは取り出せないので、種類ごとに名前の表を作り直すことは
 //! できない。
 
+use sake_save::Save;
 use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
 
@@ -25,28 +26,35 @@ use crate::end::End;
 use crate::guest::Va;
 
 /// 名前空間に入る、種類のあるカーネルオブジェクト。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(in crate::win) enum Shared {
     /// イベント (kome の合図)。
-    Event(kome::ObjectId),
+    #[save(1)]
+    Event(#[save(1)] kome::ObjectId),
     /// mutex。
-    Mutex(MutexKey),
+    #[save(2)]
+    Mutex(#[save(1)] MutexKey),
     /// セマフォ (kome の合図)。
-    Semaphore(kome::ObjectId),
+    #[save(3)]
+    Semaphore(#[save(1)] kome::ObjectId),
     /// 待機可能タイマ (待つ kome の合図)。
-    Timer(kome::ObjectId),
+    #[save(4)]
+    Timer(#[save(1)] kome::ObjectId),
     /// 写像 (CreateFileMappingA)。
-    Section(crate::win::kernel32::mapping::SectionKey),
+    #[save(5)]
+    Section(#[save(1)] crate::win::kernel32::mapping::SectionKey),
 }
 
 /// 名前空間の名前 (UTF-16 の単位、終わりの 0 を含めない、空でない)。A 版の名前は既定の ANSI コードページで
 /// UTF-16 にしてから鍵にするので、A 版と W 版の同じ名前は同じオブジェクトを指す (guest/mutexw.golden の ansi)。
 /// 単位はこのモジュールの外から読めない。
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(in crate::win) struct ObjectName {
     /// 全体の名前空間 (`Global\\`) の名前か。偽ならセッションの名前空間。
+    #[save(1)]
     global: bool,
     /// 印を外した名前。
+    #[save(2)]
     text: Vec<u16>,
 }
 
@@ -273,11 +281,13 @@ fn place(text: &[u16]) -> Result<Place, WinError> {
 }
 
 /// 一つのオブジェクトの名前とハンドルの数。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Entry {
     /// 名前 (名前の無いオブジェクトは None)。
+    #[save(1)]
     name: Option<ObjectName>,
     /// 開いているハンドルの数。
+    #[save(2)]
     handles: u32,
 }
 
@@ -292,11 +302,13 @@ pub(in crate::win) enum Closed {
 }
 
 /// 名前空間とハンドルの数。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Objects {
     /// オブジェクトから名前とハンドルの数へ。
+    #[save(1)]
     entries: BTreeMap<Shared, Entry>,
     /// 名前からオブジェクトへ。
+    #[save(2)]
     names: BTreeMap<ObjectName, Shared>,
 }
 

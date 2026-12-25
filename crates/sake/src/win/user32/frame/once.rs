@@ -2,6 +2,7 @@
 //!
 //! 番号ごとの値と最後のエラーは [`MEASURED_METRICS`]、最初の呼び出しの番号ごとの準備は guest/oncemetricall.golden の表を引く。
 
+use sake_save::Save;
 use crate::win::args::Index;
 use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
 use crate::end::End;
@@ -26,13 +27,18 @@ pub enum Once {
 }
 
 /// GetSystemMetrics だけで使える LoadStringW の観測を、共有する呼出しの状態と区別する。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 enum History {
     #[default]
+    #[save(1)]
     Pending,
+    #[save(2)]
     SharedPending,
+    #[save(3)]
     WidePending,
+    #[save(4)]
     Done,
+    #[save(5)]
     Unknown,
 }
 
@@ -84,13 +90,16 @@ impl History {
 }
 
 /// GetSystemMetrics の、プロセスで一度だけの準備。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct MetricsOnce {
     /// プロセスで最初の GetSystemMetrics。
+    #[save(1)]
     called: History,
     /// プロセスで最初の [`ONCE_TRIGGERS`] の番号。
+    #[save(2)]
     sized: History,
     /// プロセスで最初のダイアログの、最後のエラーを 0 にする準備が済んだか。
+    #[save(3)]
     dialog: bool,
 }
 

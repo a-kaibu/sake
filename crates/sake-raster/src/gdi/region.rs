@@ -2,6 +2,7 @@
 //!
 //! 全ての矩形の上下の辺の位置で帯に分け、帯の中では x の区間を重なりも接しも無いように並べ、同じ区間の続く帯は縦に繋げる。
 
+use sake_save::Save;
 use super::{Rows, normalized};
 use crate::geom::Rect;
 
@@ -9,10 +10,16 @@ use crate::geom::Rect;
 pub type Area = Rect<i64>;
 
 /// 互いに重ならない空でない矩形の組 (更新の領域と描く範囲)。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent, valid = Region::apart)]
 pub struct Region(Vec<Area>);
 
 impl Region {
+    /// 矩形が、どれも空でなく、互いに重ならないか。
+    fn apart(&self) -> bool {
+        self.0.iter().enumerate().all(|(at, area)| !area.is_empty() && self.0.iter().skip(at.saturating_add(1)).all(|other| area.overlap(*other).is_none()))
+    }
+
     /// 一つの矩形の領域 (空なら空の領域)。
     ///
     /// # 契約
@@ -158,10 +165,12 @@ impl Region {
 
 /// 領域のオブジェクトと DC の clip が持つ領域。GDI の囲む矩形は、最後の矩形より下まで届くことがある (kikizake の GDI.RGN.LOOSE)。
 /// 演算の結果 (`From<Region>`) では届かない。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Held {
+    #[save(1)]
     points: Region,
     /// 囲む矩形の下端が届く行。
+    #[save(2)]
     low: Option<i64>,
 }
 

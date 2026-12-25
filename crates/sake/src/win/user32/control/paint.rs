@@ -8,6 +8,7 @@
 //!   チェックボックスなら最後のエラーを変えず、押しボタンなら描いた後で 0 にする。
 //! - 親へ送るとき、Static の DC は WM_SETFONT のフォントを選んであり、ボタンの DC はまだシステムのフォント (ボタンは答えの後で選ぶ)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
@@ -32,15 +33,19 @@ use super::{Control, Kind, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPE
 const API: &str = "コントロールの描画";
 
 /// 一つの WM_CTLCOLOR* の答えで描く部分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Part {
     /// コントロールの全体。
+    #[save(1)]
     Whole,
     /// Edit の背景。
+    #[save(2)]
     Back,
     /// Edit の文字。
+    #[save(3)]
     Text,
     /// Edit の背景と文字 (選択を解いた描き直し)。
+    #[save(4)]
     Line,
 }
 

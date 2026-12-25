@@ -10,6 +10,7 @@
 //! - RegisterWindowMessageA は 0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別
 //!   しない名前に同じ番号を返す。空の名前は最後のエラーを変えずに 0。番号は user32 の表 (クラスのアトムと同じ表) から取る。
 
+use sake_save::Save;
 use crate::win::cases::User32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::ctx::Ctx;
@@ -40,22 +41,27 @@ pub static APIS: [Api; 7] = [
 const MESSAGE_NAME_MAX: usize = 255;
 
 /// ウィンドウの一つのプロパティ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Prop {
     /// 区別するアトム。
+    #[save(1)]
     pub atom: u16,
     /// データ。
+    #[save(2)]
     pub data: u32,
     /// 名前で付けたことがある (壊すときにグローバルのアトムの参照の数を一つ減らす)。
+    #[save(3)]
     pub named: bool,
 }
 
 /// 登録したメッセージかクリップボードの形式。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Registered {
     /// 番号。
+    #[save(1)]
     atom: u16,
     /// 最初に登録したときの名前。
+    #[save(2)]
     name: Vec<u8>,
 }
 

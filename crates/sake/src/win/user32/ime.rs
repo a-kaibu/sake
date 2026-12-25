@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::Bool32;
 use std::collections::BTreeSet;
 
@@ -33,9 +34,10 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// スレッドごとの IME の状態。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Switches {
     /// WINNLSEnableIME で IME を切ったスレッド。
+    #[save(1)]
     off: BTreeSet<ThreadId>,
 }
 

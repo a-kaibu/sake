@@ -143,7 +143,7 @@ pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 2])]
 pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
-    let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) };
+    let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported };
     [Step::Send(send), Step::Send(Send::values(from, WM_ACTIVATE, 0, to.0))]
 }
 

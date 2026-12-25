@@ -19,6 +19,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::{DataLength, Scalar};
 use crate::win::cases::Kernel32Case;
 use kome::ProcessId;
@@ -70,11 +71,13 @@ enum Scope {
 }
 
 /// 名前のアトムの表の一つの項目。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Entry {
     /// 最初に足したときの綴り。
+    #[save(1)]
     name: Vec<u16>,
     /// 参照の数 (1 以上)。
+    #[save(2)]
     refs: u32,
 }
 
@@ -91,10 +94,12 @@ impl FromArg for Atom {
 }
 
 /// 名前のアトムの表。番号 `FIRST_STRING_ATOM + i` が `entries[i]`。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Atoms {
+    #[save(1)]
     entries: Vec<Option<Entry>>,
     /// 消した番号の位置 (最後が次に使い直す位置)。
+    #[save(2)]
     free: Vec<usize>,
 }
 

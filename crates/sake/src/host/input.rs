@@ -2,31 +2,38 @@
 //! キーの状態にする。ホストの座標とキーはここで Windows の形 (画面の座標、仮想キー、走査コード)
 //! に揃える。出来事は記録と再生の対象である (同じ出来事の列からは同じ実行になる)。
 
+use sake_save::Save;
 use std::collections::VecDeque;
 
 use kome::Instant;
 
 /// 仮想キーの番号 (VK_*)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct Vk(pub u8);
 
 /// 走査コード。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Scan {
     /// 下の 8 ビット。
+    #[save(1)]
     pub code: u8,
     /// 拡張キー (0xE0 の前置き) か。
+    #[save(2)]
     pub extended: bool,
 }
 
 /// マウスのボタン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Button {
     /// 左。
+    #[save(1)]
     Left,
     /// 右。
+    #[save(2)]
     Right,
     /// 中。
+    #[save(3)]
     Middle,
 }
 

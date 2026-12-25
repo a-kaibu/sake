@@ -68,7 +68,8 @@ pub(super) const PIPE_LISTENING: WinError = WinError::code::<536>();
 pub struct EndKey(u32);
 
 /// つながりの識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 struct LinkKey(u32);
 
 impl LinkKey {
@@ -84,7 +85,8 @@ impl LinkKey {
 }
 
 /// 端を開いたときに得た権利 (FILE_* の権利のビット)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub(super) struct Rights(u32);
 
 impl Rights {
@@ -119,73 +121,99 @@ impl Rights {
 }
 
 /// 同じ名前の最初のパイプが決めた作り (名前の無いパイプは一つだけの名前として扱う)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Family {
     /// 同じ名前で作ったパイプの集まりの番号。
+    #[save(1)]
     number: u32,
     /// 書いた区切りを残すか。
+    #[save(2)]
     message: bool,
     /// 他の計算機からの接続を断るか。
+    #[save(3)]
     local: bool,
     /// クライアントからサーバーへ流れるか。
+    #[save(4)]
     inward: bool,
     /// サーバーからクライアントへ流れるか。
+    #[save(5)]
     outward: bool,
     /// 同時に作れる数。
+    #[save(6)]
     most: u32,
 }
 
 /// 開いているパイプと、待っているスレッドの済んだ答え (システム全体)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Pipes {
     /// 開いている端。
+    #[save(1)]
     ends: BTreeMap<EndKey, Open>,
     /// つながり (作った順)。
+    #[save(2)]
     links: BTreeMap<LinkKey, Pipe>,
     /// 次の端・つながり・集まりの番号。
+    #[save(3)]
     next: u32,
     /// 次の呼び出しの印。
+    #[save(4)]
     ticket: u64,
     /// 済んでいない呼び出しを頼んだスレッド。
+    #[save(5)]
     askers: BTreeMap<Ticket, Asker>,
     /// 起こしたスレッドが受け取る答え。
+    #[save(6)]
     done: BTreeMap<ThreadId, Done>,
 }
 
 /// 呼び出しを頼んで待つスレッド。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 struct Asker {
+    #[save(1)]
     thread: ThreadId,
+    #[save(2)]
     process: ProcessId,
     /// 待つスレッドを起こす合図 (待ち始めるまでは無い)。
+    #[save(3)]
     signal: Option<ObjectId>,
 }
 
 /// 開いている端。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 struct Open {
+    #[save(1)]
     link: LinkKey,
+    #[save(2)]
     side: Side,
+    #[save(3)]
     rights: Rights,
     /// 端を指すハンドルの数。
+    #[save(4)]
     handles: u32,
     /// 位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
+    #[save(5)]
     at: u64,
 }
 
 /// 一つのパイプ。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Pipe {
     /// 中身と待ち。
+    #[save(1)]
     link: Link,
     /// 名前 (名前の無いパイプは `None`)。
+    #[save(2)]
     name: Option<FoldedPath>,
+    #[save(3)]
     family: Family,
     /// 作るときに渡した、サーバーの端の書く側と読む側の大きさ。
+    #[save(4)]
     sizes: [u32; 2],
     /// サーバーの端が開いているか。
+    #[save(5)]
     served: bool,
     /// 今つながっているクライアントの端。サーバーが切れば外れる。
+    #[save(6)]
     client: Option<EndKey>,
 }
 

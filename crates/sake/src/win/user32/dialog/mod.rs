@@ -105,21 +105,28 @@ const DM_GETDEFID: u32 = 0x0400;
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 
 /// ダイアログの状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Modal {
     /// テンプレートの書体のフォント (DS_SETFONT)。
+    #[save(1)]
     pub font: u32,
     /// 基準の単位 (横、縦)。
+    #[save(2)]
     pub units: (i32, i32),
     /// 既定の押しボタンの番号 (無ければ 0)。
+    #[save(3)]
     pub def_id: u32,
     /// 見せたときにフォーカスを移す子。
+    #[save(4)]
     pub focus: Option<Hwnd>,
     /// EndDialog の値 (まだなら `None`)。
+    #[save(5)]
     pub ended: Option<u32>,
     /// WM_INITDIALOG の引数。
+    #[save(6)]
     pub param: u32,
     /// 開くときに止めた持ち主 (EndDialog が動かす)。
+    #[save(7)]
     pub owner: Option<Hwnd>,
 }
 

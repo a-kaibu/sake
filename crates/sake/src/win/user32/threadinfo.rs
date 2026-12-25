@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::ThreadNumber;
 use std::collections::BTreeMap;
 
@@ -40,7 +41,8 @@ const API: &str = "GetGUIThreadInfo";
 const INFO_SIZE: u32 = 48;
 
 /// 持ち主を辿った一番上のウィンドウごとの、最後に活性だった持たれるウィンドウ (一番上のウィンドウ自身なら入れない)。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Popups(BTreeMap<Hwnd, Hwnd>);
 
 /// 最後に活性だったウィンドウとして覚え終わったウィンドウ。[`Popups::activated`] だけが作り、ウィンドウを活性にする

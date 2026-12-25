@@ -7,6 +7,7 @@
 //!
 //! kome のタイマは、合図を立てる割り込み一つ分だけを予約する。立った後、実行の回し手が次の割り込みを予約し直す ([`Cycles::renew`])。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 
@@ -17,24 +18,30 @@ use crate::win::{Core, Windows};
 use crate::win::ticks::{Periods, expiry_nanos, passed_nanos};
 
 /// 動いている周期のタイマ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Cycle {
     /// タイマを作ったプロセス。
+    #[save(1)]
     pub(in crate::win) process: ProcessId,
     /// 立てる合図。
+    #[save(2)]
     pub(in crate::win) object: ObjectId,
     /// 期限を合わせる時計。
+    #[save(3)]
     pub(in crate::win) grid: Grid,
     /// 進み方。
+    #[save(4)]
     pub(in crate::win) pace: Pace,
 }
 
 /// タイマの期限を合わせる時計。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Grid {
     /// プロセスの分解能の要求で決まる間隔の、時計の割り込み。
+    #[save(1)]
     Interrupts,
     /// 期限そのもの (CREATE_WAITABLE_TIMER_HIGH_RESOLUTION)。分解能の要求によらない。
+    #[save(2)]
     Fine,
 }
 
@@ -52,19 +59,23 @@ impl Grid {
 }
 
 /// 周期のタイマの進み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Pace {
     /// 予約した割り込みで立てる名目の期限のナノ秒。
+    #[save(1)]
     pub(in crate::win) due: u64,
     /// 周期のナノ秒。
+    #[save(2)]
     pub(in crate::win) period: NonZeroU64,
     /// 時計の割り込みの間隔のナノ秒 (プロセスの分解能の要求で決まる)。
+    #[save(3)]
     pub(in crate::win) interval: NonZeroU64,
 }
 
 /// 全てのプロセスの、動いている周期のタイマ。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Cycles {
+    #[save(1)]
     running: BTreeMap<TimerId, Cycle>,
 }
 

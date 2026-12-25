@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dlgowner.golden) で測った: 作る前に持ち主へ WM_CANCELMODE、WS_DISABLED を付けて WM_ENABLE (0) を送り、
 //! EndDialog が WS_DISABLED を外して WM_ENABLE (1) を送る。hWndParent が子なら、その一番上の親が持ち主になる。
 
+use sake_save::Save;
 use kome::ThreadId;
 
 use super::template::Template;
@@ -15,17 +16,22 @@ use crate::win::ctx::Ctx;
 use crate::win::{Reply, state};
 
 /// 作る前のダイアログ (持ち主を止めるメッセージを先に送る)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Opening {
     /// インスタンス。
+    #[save(1)]
     pub(super) instance: u32,
     /// テンプレート。
+    #[save(2)]
     pub(super) template: Template,
     /// 持ち主 (親の無いウィンドウ)。
+    #[save(3)]
     pub(super) owner: Option<Hwnd>,
     /// ダイアログの手続き。
+    #[save(4)]
     pub(super) dlgproc: u32,
     /// WM_INITDIALOG の引数。
+    #[save(5)]
     pub(super) param: u32,
 }
 
