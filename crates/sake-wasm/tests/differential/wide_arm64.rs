@@ -160,3 +160,15 @@ fn arm64_divisions_match_the_reference_at_the_edges() {
         }
     }
 }
+
+/// CMP and B.EQ/B.NE take the same branch as the reference for sign-bit edge
+/// values and use a single zero comparison in the generated Wasm.
+#[test]
+fn arm64_zero_equality_uses_eqz_and_matches_the_reference() {
+    for word in [0x5400_0040, 0x5400_0041] { // b.eq/b.ne +8
+        for value in [0, 1, 0x8000_0000_0000_0000, u64::MAX] {
+            let case = program(&[0xF100_003F, word], value); // cmp x1,#0
+            super::wide_module::check_zero_comparison::<Arm64>(&case, 2);
+        }
+    }
+}

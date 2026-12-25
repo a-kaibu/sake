@@ -11,6 +11,17 @@ use crate::ops::operands;
 /// 局所変数のうち、前の周までに実行した命令の数 (i64)。0 は引数 `budget`。
 pub(crate) const DONE: u32 = 1;
 
+/// 等値比較の一方が 0 なら、Wasm の eqz だけで比較できる残りの値。
+pub(crate) fn equal_zero<M: Isa>(block: &Block<M>, a: Value, b: Value) -> Option<Value> {
+    if matches!(block.node(b), Some(Node::Const(k)) if k == M::Word::from(0)) {
+        Some(a)
+    } else if matches!(block.node(a), Some(Node::Const(k)) if k == M::Word::from(0)) {
+        Some(b)
+    } else {
+        None
+    }
+}
+
 /// 値ごとの印の表。
 pub(crate) fn alloc_flags(len: usize) -> Vec<bool> {
     vec![false; len]

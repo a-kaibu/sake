@@ -370,3 +370,28 @@ impl sake_meter::Meter for Links {
 
     fn stat(&mut self, _key: &'static str, _value: u64) {}
 }
+
+
+/// Read a generated comparison module, checking literal zero is not passed
+/// to a binary equality and at least one eqz is present.
+pub(super) fn assert_eqz(wasm: &[u8], wide: bool) {
+    use wasmparser::{Operator, Parser, Payload};
+    let mut eqz = 0;
+    for payload in Parser::new(0).parse_all(wasm) {
+        let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+        let mut reader = body.get_operators_reader().unwrap();
+        let mut zero = false;
+        while !reader.eof() {
+            let op = reader.read().unwrap();
+            let (literal_zero, equality, unary) = if wide {
+                (matches!(op, Operator::I64Const { value: 0 }), matches!(op, Operator::I64Eq), matches!(op, Operator::I64Eqz))
+            } else {
+                (matches!(op, Operator::I32Const { value: 0 }), matches!(op, Operator::I32Eq), matches!(op, Operator::I32Eqz))
+            };
+            assert!(!(zero && equality), "zero equality must use eqz");
+            eqz += usize::from(unary);
+            zero = literal_zero;
+        }
+    }
+    assert!(eqz > 0);
+}

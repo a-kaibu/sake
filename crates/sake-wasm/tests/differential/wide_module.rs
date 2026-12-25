@@ -226,3 +226,15 @@ pub(super) fn modules_match<I: Arch<Word = u64, Cpu: Guest>>(case: impl Fn(u64) 
     let [next, short, interpret, rounds, steps] = tally;
     assert!(next > 5000 && short > 5000 && interpret > 300 && rounds > 300 && steps > 50_000, "偏っている: {tally:?}");
 }
+
+
+/// Zero comparison in a wide module, including its actual guest effect.
+pub(super) fn check_zero_comparison<I: Arch<Word = u64, Cpu: Guest>>(case: &Case<I::Cpu>, expected_steps: u64) {
+    let block = simplify(&lifted::<I>(case));
+    let (engine, head) = (Engine::default(), Head::new());
+    assert_eq!(u64::try_from(block.steps.len()).unwrap(), expected_steps);
+    let wasm = module::<I>(&head, &block).unwrap();
+    super::harness::assert_eqz(&wasm, true);
+    let mut loaded = Loaded::new(&engine, &head, &block, case, Table::Full);
+    assert_eq!(compare("zero equality", &mut loaded, &block, case, 8), (Code::Next, expected_steps));
+}

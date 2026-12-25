@@ -199,9 +199,7 @@ impl<M: Target> Writer<'_, M> {
             && let Some(Node::Bin(op @ (Bin::Eq | Bin::Ult | Bin::Slt), a, b)) = self.block.node(value)
             && let Some(instruction) = bin(op)
         {
-            self.value(a);
-            self.value(b);
-            self.op(instruction);
+            self.binary(op, a, b, instruction);
             return;
         }
         self.value(value);
@@ -219,9 +217,7 @@ impl<M: Target> Writer<'_, M> {
             }
             Node::Bin(op, a, b) => match bin(op) {
                 Some(instruction) => {
-                    self.value(a);
-                    self.value(b);
-                    self.op(instruction);
+                    self.binary(op, a, b, instruction);
                     if matches!(op, Bin::Eq | Bin::Ult | Bin::Slt) {
                         self.op(Instruction::I64ExtendI32U);
                     }
@@ -243,6 +239,18 @@ impl<M: Target> Writer<'_, M> {
             }
             Node::Wide(op, hi, lo, divisor) => self.wide(op, hi, lo, divisor),
             Node::Packed(op) => self.packed(M::packed(op)),
+        }
+    }
+
+    /// 二つの一語の演算。0 との等値比較は i64.eqz だけにする (結果は同じ i32)。
+    fn binary(&mut self, op: Bin, a: Value, b: Value, instruction: Instruction<'static>) {
+        if op == Bin::Eq && let Some(value) = crate::plan::equal_zero(self.block, a, b) {
+            self.value(value);
+            self.op(Instruction::I64Eqz);
+        } else {
+            self.value(a);
+            self.value(b);
+            self.op(instruction);
         }
     }
 
