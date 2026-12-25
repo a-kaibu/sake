@@ -451,12 +451,21 @@ dependencies = [
  "kome",
  "libm",
  "sake",
+ "sake-ddraw-core",
  "sake-gdi32",
  "sake-num",
  "sake-raster",
  "sake-save",
  "sake-user32",
  "zerocopy",
+]
+
+[[package]]
+name = "sake-ddraw-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
 ]
 
 [[package]]
@@ -740,8 +749,17 @@ dependencies = [
  "sake-cpu",
  "sake-gdi32",
  "sake-image",
+ "sake-oleaut32-core",
  "sake-save",
  "sake-variant",
+]
+
+[[package]]
+name = "sake-oleaut32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-save",
 ]
 
 [[package]]
@@ -893,6 +911,16 @@ dependencies = [
  "sake-num",
  "sake-save",
  "sake-tablegen",
+ "sake-user32-core",
+]
+
+[[package]]
+name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]

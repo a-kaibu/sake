@@ -109,6 +109,8 @@ dlls! {
         Kernel32 = "kernel32", kernel32: kernel32::Kernel32;
         /// COM の初期化とストリーム。
         Ole32 = "ole32", ole32: ole32::Ole32, interfaces &ole32::com::INTERFACES;
+        /// kernel32 を通さない読み書き。
+        Ntdll = "ntdll", ntdll: ntdll::Ntdll;
     }
     leaf {
         /// GDI。

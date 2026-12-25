@@ -4,7 +4,7 @@ use kome::AddrWidth;
 use sake_cpu::alu::low32;
 
 use crate::abi::Abi;
-use crate::end::{Default as Initial, Signal};
+use crate::end::{DefaultAction, Signal};
 use crate::errno::Errno;
 
 /// シグナルの数 (番号は 1 から)。
@@ -483,7 +483,7 @@ impl Signals {
     /// 今の動作が、シグナル `signal` を捨てるものか。
     fn ignores(&self, signal: Signal) -> bool {
         let handler = self.disposition(signal).handler;
-        handler == IGNORE || handler == DEFAULT && signal.default_action() == Initial::Ignored
+        handler == IGNORE || handler == DEFAULT && signal.default_action() == DefaultAction::Ignored
     }
 
     /// シグナル `signal` の動作が既定か。
@@ -503,7 +503,7 @@ impl Signals {
     /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
     /// - 変える: self
     pub(crate) fn send(&mut self, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if !self.blocks(signal) && self.disposition(signal).handler == DEFAULT && signal.default_action() == Initial::Ends {
+        if !self.blocks(signal) && self.disposition(signal).handler == DEFAULT && signal.default_action() == DefaultAction::Ends {
             return Sent::Ends;
         }
         self.post(signal, cause, queue)
@@ -557,8 +557,8 @@ impl Signals {
                 continue;
             }
             return Some(match (self.disposition(signal).handler, signal.default_action()) {
-                (DEFAULT, Initial::Stops) => Due::Stops(signal),
-                (DEFAULT, Initial::Ends | Initial::Ignored) => Due::Ends(signal),
+                (DEFAULT, DefaultAction::Stops) => Due::Stops(signal),
+                (DEFAULT, DefaultAction::Ends | DefaultAction::Ignored) => Due::Ends(signal),
                 _ => Due::Catch(signal, cause),
             });
         }

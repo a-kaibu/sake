@@ -4,9 +4,8 @@
 //! 送り (この間はどのウィンドウも動かない)、全てのウィンドウを置いてから、覚えた順に WM_WINDOWPOSCHANGED を送る。同じウィンドウを
 //! 二度覚えれば二度置く。
 
-use std::collections::BTreeMap;
-
 use sake_save::Save;
+use sake_user32_core::batch;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
@@ -31,9 +30,6 @@ pub(crate) static APIS: [Api; 3] = [
     row!(User32, "EndDeferWindowPos", end_defer_window_pos),
 ];
 
-/// 束のハンドルの始め。ハンドルはこの三つの関数だけが読むので、番号はここから順に渡す。
-const FIRST_HANDLE: u32 = 0x00df_0001;
-
 /// 束に覚えた一つのウィンドウ: SetWindowPos の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Deferred {
@@ -52,64 +48,7 @@ pub struct Deferred {
 }
 
 /// まだ終えていない束。
-#[derive(Debug, Default, Save)]
-pub struct Batches {
-    /// ハンドルから覚えたウィンドウ (覚えた順) へ。
-    #[save(1)]
-    open: BTreeMap<u32, Vec<Deferred>>,
-    /// これまでに渡したハンドルの数。
-    #[save(2)]
-    made: u32,
-}
-
-impl Batches {
-    /// 空の束を作る。番号が尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: ハンドルの番号が 32 ビットを超えれば `None`
-    /// - 後: 前に渡していないハンドルの空の束 @test(batches_are_taken_once)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 束はいくつでも (足すだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
-    fn begin(&mut self) -> Option<u32> {
-        let handle = FIRST_HANDLE.checked_add(self.made)?;
-        self.made = self.made.checked_add(1)?;
-        self.open.insert(handle, Vec::new());
-        Some(handle)
-    }
-
-    /// 束 `handle` に `entry` を覚える。束が無ければ偽。
-    ///
-    /// # 契約
-    /// - 拒む: 無い束は偽
-    /// - 後: 覚えた順の終わりに足す @test(batches_are_taken_once)
-    /// - 変える: self.open
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, Deferred) -> bool)]
-    fn add(&mut self, handle: u32, entry: Deferred) -> bool {
-        let Some(entries) = self.open.get_mut(&handle) else { return false };
-        entries.push(entry);
-        true
-    }
-
-    /// 束 `handle` を終えて、覚えたウィンドウを取り出す。
-    ///
-    /// # 契約
-    /// - 拒む: 無い束は `None`
-    /// - 後: 束は消える @test(batches_are_taken_once)
-    /// - 変える: self.open
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Option<Vec<Deferred>>)]
-    fn end(&mut self, handle: u32) -> Option<Vec<Deferred>> {
-        self.open.remove(&handle)
-    }
-}
+pub type Batches = batch::Batches<Deferred>;
 
 /// BeginDeferWindowPos。`count` は覚える数の見込みで、超えて覚えてもハンドルは変わらない。
 ///
@@ -140,7 +79,7 @@ fn begin_defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (count,): (Number,)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number, Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End>)]
 fn defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (batch, hwnd, after, x, y, cx, cy, flags): (Number, Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
-    if !ctx.dll().batches.open.contains_key(&batch.0) {
+    if !ctx.dll().batches.is_open(batch.0) {
         return ctx.fail(WinError::INVALID_DWP_HANDLE, 0);
     }
     if ctx.dll().window(hwnd.0).is_none() {
@@ -169,9 +108,8 @@ fn end_defer_window_pos(ctx: &mut Ctx<'_, '_, User>, (batch,): (Number,)) -> Res
         return ctx.fail(WinError::INVALID_DWP_HANDLE, FALSE);
     };
     let user = ctx.dll();
-    let mut parents = entries.iter().filter_map(|entry| user.window(entry.hwnd.0).map(|_| user.parent_of(entry.hwnd)));
-    let first = parents.next();
-    if parents.any(|parent| Some(parent) != first) {
+    let parents = entries.iter().filter_map(|entry| user.window(entry.hwnd.0).map(|_| user.parent_of(entry.hwnd)));
+    if !batch::one_parent(parents) {
         ctx.set_last_error(WinError::HWNDS_HAVE_DIFF_PARENT)?;
         return Ok(Reply::Return(TRUE));
     }
@@ -333,25 +271,4 @@ pub(crate) fn commit(ctx: &mut Ctx<'_, '_, User>, Commit { change, send }: Commi
         send.lparam
     };
     Ok(Step::Send(Send { lparam, ..send }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Batches, Deferred, Hwnd};
-
-    /// 束は一度だけ取り出せて、ハンドルは使い回さない。
-    #[test]
-    fn batches_are_taken_once() {
-        let mut batches = Batches::default();
-        let entry = Deferred { hwnd: Hwnd(16), after: 0, given: [1, 2, 3, 4], flags: 0x14 };
-        let first = batches.begin().unwrap_or(0);
-        assert!(batches.add(first, entry));
-        assert!(batches.add(first, entry));
-        assert_eq!(batches.end(first), Some(vec![entry, entry]));
-        assert_eq!(batches.end(first), None);
-        assert!(!batches.add(first, entry));
-        let second = batches.begin().unwrap_or(0);
-        assert_ne!(first, second);
-        assert_eq!(batches.end(second), Some(Vec::new()));
-    }
 }
