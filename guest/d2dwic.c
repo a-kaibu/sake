@@ -444,6 +444,24 @@ static void dotted_target(void) {
     SLOT(CALL2, target, TARGET_SET_DPI)(target, DOTS96, DOTS96);
 }
 
+/* WIC の物が、Direct2D の尋ねるインターフェイスに答えるか。 */
+static void asked_of(const char *name, void *object) {
+    static const DWORD iids[4][4] = {{0xFA5B7BEFu, 0x47BDAE88u, 0x53F0B5BAu, 0x0116434Cu},
+                                     {0x449494BCu, 0x4927B468u, 0x90BAD796u, 0x05B51AD3u},
+                                     {0x00000121u, 0x4877A8F2u, 0x2BFD0ABAu, 0x94FB4566u},
+                                     {0x3D4C0C61u, 0x41E418A4u, 0x1A4880BDu, 0x64F4C94Fu}};
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        void *got = UNTOUCHED;
+        DWORD hr = SLOT(CALL2, object, D3D9_QUERY_INTERFACE)(object, (DWORD)iids[i], (DWORD)&got);
+        put(name);
+        line(".query", hr);
+        if (hr == 0) {
+            release_line("  release", got);
+        }
+    }
+}
+
 /* WIC の工場が作ったビットマップ (SDK の wincodec.h の表の番号で呼ぶ)。 */
 static void made_by_wic(void) {
     static const DWORD clsid[4] = {0xCACAF262u, 0x46159370u, 0x559F3BA1u, 0x0A4CDA39u};
@@ -458,7 +476,16 @@ static void made_by_wic(void) {
         made = NULL;
         line("wic.bitmap", SLOT(CALL7, wic, 20)(wic, 4, 2, (DWORD)&formats[kinds[i]], 16, 32, (DWORD)data, (DWORD)&made));
         if (made != NULL) {
+            void *converter = NULL;
+            asked_of("wic.bitmap", made);
             created("wic.made", made, NULL, 1);
+            line("wic.converter", SLOT(CALL1, wic, 10)(wic, (DWORD)&converter));
+            if (converter != NULL) {
+                line("  initialize", SLOT(CALL6, converter, 8)(converter, (DWORD)made, (DWORD)&formats[PBGRA], 0, 0, 0, 0));
+                asked_of("wic.converter", converter);
+                created("wic.converted", converter, NULL, 1);
+                release_line("wic.converter.release", converter);
+            }
             release_line("wic.source.release", made);
         }
     }
