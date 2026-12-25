@@ -574,6 +574,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipload"
+about = "流れから絵を読む関数の、画素の形式・旗・パレット・画素と、読めないファイルの状態を測るゲスト (`guest/gdipload.c`)。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "gdiprange"
 about = "GdipMeasureCharacterRanges の領域を、行末の空白・折り返し・改行・そろえ方・切り取りの組で測るゲスト (`guest/gdiprange.c`)。"
 golden = true

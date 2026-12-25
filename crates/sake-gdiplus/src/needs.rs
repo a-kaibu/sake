@@ -15,6 +15,7 @@ use sake_gdi32::text::sysface::{Face, FontFile};
 use sake_gdi32::{Hgdi, Object, api};
 use sake::win::kernel32::folders::{Chars, Named, read_path_in};
 use sake::win::kernel32::heap;
+use sake::win::ole32::flow;
 
 use super::Gdiplus;
 
@@ -161,4 +162,69 @@ pub(super) fn system_face<'a>(ctx: &'a Ctx<'_, '_, Gdiplus>, name: &[u16]) -> Op
         }
     }
     only
+}
+
+/// ole32 の流れ `stream` の位置。
+///
+/// # 契約
+/// - 拒む: ole32 の `flow::seek` の拒むものなら `End`
+/// - 後: CreateStreamOnHGlobal の流れなら位置。他は `None` @test(sake::guests gdipload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ole32 の流れの操作に従う
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Option<u32>, End>)]
+pub(super) fn stream_position(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::seek(&mut Ctx::new(win, env, at), api, stream, 0, 1)
+}
+
+/// ole32 の流れ `stream` の位置を `position` にする。
+///
+/// # 契約
+/// - 拒む: ole32 の `flow::seek` の拒むものなら `End`
+/// - 後: 流れの位置が `position` になる @test(sake::guests gdipload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ole32 の流れの操作に従う
+///
+/// 篩型で絞らない: 番地や位置はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, u32) -> Result<(), End>)]
+pub(super) fn seek_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32, position: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::seek(&mut Ctx::new(win, env, at), api, stream, position, 0).map(|_| ())
+}
+
+/// ole32 の流れ `stream` の、位置から終わりまでを読む。
+///
+/// # 契約
+/// - 拒む: ole32 の `flow::rest` の拒むものなら `End`
+/// - 後: CreateStreamOnHGlobal の流れなら位置から終わりまでのバイトで、位置は終わりへ進む。他は `None` @test(sake::guests gdipload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ole32 の流れの操作に従う
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Option<Vec<u8>>, End>)]
+pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32) -> Result<Option<Vec<u8>>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    flow::rest(&mut Ctx::new(win, env, at), api, stream)
+}
+
+/// ole32 の流れ `stream` の参照を一つ増やすか、減らす。
+///
+/// # 契約
+/// - 拒む: ole32 の流れでなければ `End`
+/// - 後: `keep` なら参照が一つ増え、他は一つ減る (0 なら流れが消える) @test(sake::guests gdipload::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外した後で中身を解放する途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, bool) -> Result<(), End>)]
+pub(super) fn count_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32, keep: bool) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    let mut ole32 = Ctx::new(win, env, at);
+    if keep { flow::retain(&mut ole32, api, stream) } else { flow::release(&mut ole32, api, stream) }.map(|_| ())
 }
