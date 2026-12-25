@@ -223,6 +223,23 @@ pub enum Outcome {
     Jobs(JobCall),
     /// 他のプロセスが進んでから、同じ呼び出しを続ける。
     Block(Waits),
+    /// プロセスの引数の並びを読む。
+    Arguments(ArgumentsRead),
+}
+
+/// `/proc/<番号>/cmdline` の読み込み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ArgumentsRead {
+    /// 読む記述子。
+    pub fd: i32,
+    /// 引数の持ち主の番号。
+    pub process: u32,
+    /// 内容の中の位置。
+    pub from: u64,
+    /// 書く先。
+    pub at: u64,
+    /// 頼まれた長さ。
+    pub count: u64,
 }
 
 /// プロセスグループとセッションの呼び出し。番号 0 は、呼んだプロセス。
@@ -545,7 +562,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Clone => return clone(first32, second, third, fifth).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
-            Call::Read => self.read(first32, &[(second, third)]),
+            Call::Read => {
+                if let Some(read) = self.arguments_read(first32, second, third) {
+                    return Ok(Outcome::Arguments(read));
+                }
+                self.read(first32, &[(second, third)])
+            }
             Call::ReadVector => self.read_vector(first32, second, third),
             Call::Write => self.write(first32, &[(second, third)]),
             Call::WriteVector => self.pieces(first32, second, third).and_then(|pieces| self.write(first32, &pieces)),
