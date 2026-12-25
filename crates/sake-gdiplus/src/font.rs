@@ -28,6 +28,7 @@ use crate::font::family::use_cells;
 use crate::graphics::Graphics;
 use crate::graphics::page::{DOTS, Unit};
 use crate::objects;
+use sake_gdiplus_rules::decoration::{Mark, Metric, mark};
 use sake_vector::real::Real;
 use crate::status::Status;
 
@@ -53,11 +54,13 @@ const DISPLAY: u32 = 1;
 /// 単位の番号の最大 (UnitMillimeter)。
 const LAST_UNIT: u32 = 6;
 /// 太字の書式 (FontStyleBold)。
-const BOLD: u32 = 1;
+pub(crate) const BOLD: u32 = 1;
 /// 斜体の書式 (FontStyleItalic)。
-const ITALIC: u32 = 2;
-/// 下線と打ち消し線の書式 (FontStyleUnderline と FontStyleStrikeout)。
-const LINED: u32 = 4 | 8;
+pub(crate) const ITALIC: u32 = 2;
+/// 下線の書式 (FontStyleUnderline)。
+pub(crate) const UNDERLINE: u32 = 4;
+/// 打ち消し線の書式 (FontStyleStrikeout)。
+pub(crate) const STRIKEOUT: u32 = 8;
 /// fsSelection の ITALIC。
 const ITALIC_FACE: u16 = 1;
 /// fsSelection の BOLD。
@@ -119,9 +122,18 @@ impl Font {
     /// 面 `face` の字を、書式のために変えて描くか。
     ///
     /// # 契約
-    /// - 後: 下線か打ち消し線を引くか、太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
+    /// - 後: 太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
     pub(super) fn is_decorated(&self, face: &Face) -> bool {
         is_restyled(self.style, face.outline.selection, face.weight)
+    }
+
+    /// 面 `face` の字に引く下線と打ち消し線。
+    ///
+    /// # 契約
+    /// - 後: 書式にある線だけ、post の下線と OS/2 の打ち消し線の寸法 @test(sake::guests gdipdeco::the_default_host_matches_windows)
+    pub(super) fn marks(&self, face: &Face) -> [Option<Mark>; 2] {
+        let ([above, thickness], [size, position]) = (face.outline.underline, face.outline.strikeout);
+        [mark(self.style & UNDERLINE != 0, Metric { above, thickness }), mark(self.style & STRIKEOUT != 0, Metric { above: position, thickness: size })]
     }
 
     /// 面 `face` の字を太らせるか。
@@ -147,12 +159,12 @@ fn is_emboldened(style: u32, selection: u16, weight: u16) -> bool {
 /// 書式 `style` が、fsSelection が `selection` で太さが `weight` の面の字を変えるか。
 ///
 /// # 契約
-/// - 後: 線を引くか、太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
+/// - 後: 太らせるか、斜体でない面を傾けるなら真 @kani(gdiplus_font_decorations)
 ///
 /// 篩型で絞らない: 書式と面の旗はどの値でも
 fn is_restyled(style: u32, selection: u16, weight: u16) -> bool {
     let slants = style & ITALIC != 0 && selection & ITALIC_FACE == 0;
-    style & LINED != 0 || slants || is_emboldened(style, selection, weight)
+    slants || is_emboldened(style, selection, weight)
 }
 
 /// `out` へ書く関数の、フォント `handle` とその族の寸法。
