@@ -920,6 +920,16 @@ dependencies = [
  "sake-num",
  "sake-save",
  "sake-tablegen",
+ "sake-user32-core",
+]
+
+[[package]]
+name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]

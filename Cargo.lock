@@ -1563,6 +1563,17 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32-core",
+]
+
+[[package]]
+name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
