@@ -28,6 +28,87 @@ pub enum Count {
     Three,
 }
 
+/// 本文の一つ分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Glyph {
+    /// 行の終わり (CR・LF・CRLF・LFCR で一つ)。
+    Break,
+    /// タブ (行の頭から平均の幅の 8 倍ごとの所へ進む)。
+    Tab,
+    /// 空白。折り返した所の一つは消える。
+    Blank(i32),
+    /// 他の文字。
+    Letter(i32),
+}
+
+/// 折り返した行一つ: 本文の一つ分の番号の範囲と、描く幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line {
+    /// 行の頭。
+    pub start: usize,
+    /// 行の終わりの次。
+    pub end: usize,
+    /// 幅 (画素)。
+    pub width: i32,
+}
+
+/// 幅 `across` の所から一つ分 `glyph` を置いた後の幅。`tab` はタブの間隔。
+fn advanced(across: i32, glyph: Glyph, tab: i32) -> Option<i32> {
+    match glyph {
+        Glyph::Break => Some(across),
+        Glyph::Tab => across.checked_div(tab)?.checked_add(1)?.checked_mul(tab),
+        Glyph::Blank(width) | Glyph::Letter(width) => across.checked_add(width),
+    }
+}
+
+/// 本文を幅 [`WRAP`] で折り返す (DT_WORDBREAK と DT_EDITCONTROL: 一行に入らない単語は文字の所で折る)。`tab` はタブの間隔。
+///
+/// # 契約
+/// - 拒む: 正でない `tab`、負の幅、32 ビットに収まらない大きさは `None`
+/// - 後: 空でない本文の行を上から順に (空の行も)。幅は一文字の行を除いて [`WRAP`] 以下 @test(words_wrap_at_blanks_and_long_words_break) @test(no_line_is_wider_than_the_box)
+///
+/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
+#[must_use]
+pub fn wrap(glyphs: &[Glyph], tab: i32) -> Option<Vec<Line>> {
+    if tab <= 0 || glyphs.iter().any(|glyph| matches!(glyph, Glyph::Blank(width) | Glyph::Letter(width) if *width < 0)) {
+        return None;
+    }
+    let mut lines = Vec::new();
+    if glyphs.is_empty() {
+        return Some(lines);
+    }
+    let (mut start, mut across) = (0usize, 0i32);
+    // 今の行の最後の空白の番号と、そこまでの幅。
+    let mut blank: Option<(usize, i32)> = None;
+    let mut at = 0usize;
+    while let Some(&glyph) = glyphs.get(at) {
+        if glyph == Glyph::Break {
+            lines.push(Line { start, end: at, width: across });
+            at = at.checked_add(1)?;
+            (start, across, blank) = (at, 0, None);
+            continue;
+        }
+        let next = advanced(across, glyph, tab)?;
+        if next > WRAP && at > start {
+            let (end, width, resume) = match (glyph, blank) {
+                (Glyph::Blank(_) | Glyph::Tab, _) => (at, across, at.checked_add(1)?),
+                (_, Some((space, width))) => (space, width, space.checked_add(1)?),
+                (_, None) => (at, across, at),
+            };
+            lines.push(Line { start, end, width });
+            (start, across, blank, at) = (resume, 0, None, resume);
+            continue;
+        }
+        if matches!(glyph, Glyph::Blank(_) | Glyph::Tab) {
+            blank = Some((at, across));
+        }
+        across = next;
+        at = at.checked_add(1)?;
+    }
+    lines.push(Line { start, end: at, width: across });
+    Some(lines)
+}
+
 /// ボタン: 項目の番号・押したときの MessageBoxA の答え・名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Button {
@@ -189,7 +270,7 @@ pub fn layout(text: i32, lines: i32, caption: i32, count: Count) -> Option<Layou
 
 #[cfg(test)]
 mod tests {
-    use super::{Count, Layout, WRAP, layout};
+    use super::{Count, Glyph, Layout, WRAP, layout, wrap};
     use proptest::prelude::*;
 
     /// (本文の幅, 行, 題名の幅, ボタン, クライアントの大きさ, Static の大きさ, ボタンの左端)。
@@ -236,6 +317,53 @@ mod tests {
         assert_eq!(super::kind(0x100), None);
         assert_eq!(super::kind(0x10), None);
         assert_eq!(super::kind(7), None);
+    }
+
+    /// 1 文字 9 画素の "m" と 4 画素の空白の本文。
+    fn body(text: &str) -> Vec<Glyph> {
+        text.chars()
+            .map(|letter| match letter {
+                '\n' => Glyph::Break,
+                '\t' => Glyph::Tab,
+                ' ' => Glyph::Blank(4),
+                _ => Glyph::Letter(9),
+            })
+            .collect()
+    }
+
+    /// 行の頭・終わり・幅。
+    fn found(text: &str) -> Vec<(usize, usize, i32)> {
+        wrap(&body(text), 48).unwrap().iter().map(|line| (line.start, line.end, line.width)).collect()
+    }
+
+    #[test]
+    fn words_wrap_at_blanks_and_long_words_break() {
+        // 41 文字で 369 画素 (Windows 実機の solid_60: 2 行で幅 369)。
+        assert_eq!(found(&"m".repeat(60)), [(0, 41, 369), (41, 60, 171)]);
+        let two = format!("{} {}", "m".repeat(30), "m".repeat(20));
+        assert_eq!(found(&two), [(0, 30, 270), (31, 51, 180)]);
+        assert_eq!(found("m\n\nm"), [(0, 1, 9), (2, 2, 0), (3, 4, 9)]);
+        assert_eq!(found("m\tm"), [(0, 3, 57)]);
+        assert_eq!(found(""), []);
+    }
+
+    fn glyphs() -> impl Strategy<Value = Vec<Glyph>> {
+        proptest::collection::vec(prop_oneof![Just(Glyph::Break), Just(Glyph::Tab), (1..20i32).prop_map(Glyph::Blank), (1..400i32).prop_map(Glyph::Letter)], 0..200)
+    }
+
+    proptest! {
+        #[test]
+        fn no_line_is_wider_than_the_box(glyphs in glyphs(), tab in 1..100i32) {
+            let lines = wrap(&glyphs, tab).unwrap();
+            for line in &lines {
+                prop_assert!(line.width <= WRAP || line.end.saturating_sub(line.start) <= 1);
+            }
+            // 行は本文の順で重ならず、行の間で消えるのは行の終わりか空白かタブの一つだけ。
+            for (above, below) in lines.iter().zip(lines.iter().skip(1)) {
+                prop_assert!(below.start == above.end || below.start == above.end.saturating_add(1));
+            }
+            prop_assert_eq!(lines.last().map_or(0, |line| line.end), glyphs.len());
+        }
     }
 
     fn counts() -> impl Strategy<Value = Count> {
