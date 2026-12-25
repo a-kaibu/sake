@@ -1383,6 +1383,12 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regenum"
+about = "レジストリのキーと値を並べるゲスト (`guest/regenum.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "regops"
 about = "レジストリのキーを開く・作る・消すゲスト (`guest/regops.c`)。"
 golden = true

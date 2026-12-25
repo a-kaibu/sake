@@ -19,6 +19,7 @@
 //! 関数の値はエラーの番号 (0 が成功) で、最後のエラーは変えない。
 
 mod answers;
+pub(super) mod listing;
 mod names;
 mod processor;
 #[cfg(kani)]
@@ -37,7 +38,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::handles::{Handle, Object};
 use sake::win::handles::key::{KeyId, KeyRights, MAXIMUM_ALLOWED};
 use sake::win::{Reply, state};
-use sake::win::args::{Hkey, AccessMask, Index, Options, Reserved};
+use sake::win::args::{Hkey, AccessMask, Options, Reserved};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::folders::Chars;
 use crate::Advapi32;
@@ -45,7 +46,7 @@ use sake::end::End;
 use sake::guest::Va;
 
 /// レジストリのキーの関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 16] = [
     api!(Advapi32, "RegOpenKeyA", reg_open_key_a),
     api!(Advapi32, "RegOpenKeyW", reg_open_key_w),
     api!(Advapi32, "RegOpenKeyExA", reg_open_key_ex_a),
@@ -56,7 +57,6 @@ pub static APIS: [Api; 17] = [
     api!(Advapi32, "RegCreateKeyW", reg_create_key_w),
     api!(Advapi32, "RegCloseKey", reg_close_key),
     api!(Advapi32, "RegFlushKey", reg_flush_key),
-    api!(Advapi32, "RegEnumKeyExA", reg_enum_key_ex_a),
     api!(Advapi32, "RegDeleteKeyA", reg_delete_key_a),
     api!(Advapi32, "RegDeleteKeyW", reg_delete_key_w),
     api!(Advapi32, "RegDeleteKeyExA", reg_delete_key_ex_a),
@@ -326,9 +326,14 @@ fn reg_open_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va)) -> Resu
     open_key(ctx, "RegOpenKeyW", Chars::Wide, args)
 }
 
+/// 今の時刻 (1601 年からの 100 ナノ秒)。キーを最後に書いた時刻にする。
+fn now(ctx: &mut Ctx<'_, '_, Advapi32>) -> u64 {
+    ctx.env().host.wall().utc
+}
+
 /// 名前の並びの先のキーを、無ければ途中も作ってたどる。
-#[flux_rs::spec(fn(&mut Registry, &str, KeyId, &[u16]) -> Result<(KeyId, bool), End>)]
-fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &[u16]) -> Result<(KeyId, bool), End> {
+#[flux_rs::spec(fn(&mut Registry, &str, KeyId, &[u16], u64) -> Result<(KeyId, bool), End>)]
+fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &[u16], now: u64) -> Result<(KeyId, bool), End> {
     let list = parts(api, name, Spelling::Strict)?;
     let mut at = from;
     let mut found = 0usize;
@@ -341,7 +346,9 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &[
     }
     let created = found < list.len();
     for part in list.into_iter().skip(found) {
+        registry.touch(at, now);
         at = registry.add(at, part, Known::All);
+        registry.touch(at, now);
     }
     Ok((at, created))
 }
@@ -376,7 +383,8 @@ fn create_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Char
     let Some(Opened { id: from, .. }) = resolve(ctx, api, key)? else {
         return Ok(Reply::Return(INVALID_HANDLE));
     };
-    let (at, created) = create_path(&mut ctx.dll_mut().registry, api, from, &name)?;
+    let now = now(ctx);
+    let (at, created) = create_path(&mut ctx.dll_mut().registry, api, from, &name, now)?;
     hand_out(ctx, api, at, access, result)?;
     put(ctx, api, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY })?;
     Ok(Reply::Return(SUCCESS))
@@ -418,7 +426,8 @@ fn create_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
         put(ctx, api, result, key.0)?;
         return Ok(Reply::Return(SUCCESS));
     }
-    let (at, _) = create_path(&mut ctx.dll_mut().registry, api, opened.id, &name)?;
+    let now = now(ctx);
+    let (at, _) = create_path(&mut ctx.dll_mut().registry, api, opened.id, &name, now)?;
     hand_out(ctx, api, at, AccessMask(MAXIMUM_ALLOWED), result)?;
     Ok(Reply::Return(SUCCESS))
 }
@@ -483,39 +492,6 @@ fn ansi_name(api: &'static str, name: &[u16]) -> Result<Vec<u8>, End> {
     name.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, Advapi32Case::NonAsciiName))).collect()
 }
 
-/// # 契約
-/// - 拒む: reserved・クラス・時刻の受け取り先、[`known_key`] の拒むキー、KEY_ENUMERATE_SUB_KEYS の無いハンドル、ASCII でない子の名前、読めない・書けない引数なら `End`
-/// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Index, Va, Va, Reserved, Va, Va, Va)) -> Result<Reply, End>)]
-fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, class, class_len, time): (Hkey, Index, Va, Va, Reserved, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "RegEnumKeyExA";
-    if reserved.0 != 0 || class.get() != 0 || class_len.get() != 0 || time.get() != 0 {
-        return Err(unsupported(API, Advapi32Case::ReservedClassOrTimeOut));
-    }
-    let Some(Opened { id, rights }) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
-    if !rights.enumerate() {
-        return Err(unsupported(API, Advapi32Case::UnmeasuredKeyRights));
-    }
-    let children = &ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.children;
-    let Some(child) = usize::try_from(index.0).ok().and_then(|index| children.values().nth(index)) else {
-        return Ok(Reply::Return(NO_MORE_ITEMS));
-    };
-    let mut text = ansi_name(API, &ctx.dll().registry.node(*child).ok_or(state("レジストリの子のキー"))?.name)?;
-    let capacity = read_arg(ctx, API, len)?;
-    let length = len32(text.len())?;
-    if capacity <= length {
-        return Ok(Reply::Return(MORE_DATA));
-    }
-    text.push(0);
-    put_bytes(ctx, API, name, &text)?;
-    put(ctx, API, len, length)?;
-    Ok(Reply::Return(SUCCESS))
-}
-
 /// `from` の下の名前のキー (空の名前は `from` 自身) を消す。子のあるキーは消さない。ハンドルの権利は問わない。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, &[u16]) -> Result<Reply, End>)]
 fn delete_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KeyId, name: &[u16]) -> Result<Reply, End> {
@@ -523,7 +499,8 @@ fn delete_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KeyId,
     if !removable(&ctx.dll().registry, api, id)?.children.is_empty() {
         return Ok(Reply::Return(ACCESS_DENIED));
     }
-    ctx.dll_mut().registry.remove(id);
+    let now = now(ctx);
+    ctx.dll_mut().registry.remove(id, now);
     Ok(Reply::Return(SUCCESS))
 }
 
@@ -568,10 +545,11 @@ fn delete_tree(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         pending.extend(removable(registry, api, id)?.children.values().copied());
         below.push(id);
     }
+    let now = now(ctx);
     let registry = &mut ctx.dll_mut().registry;
     // 親を子より先に積んだので、後ろから消すと子のないキーになっている。`top` は `below` の先頭。
     for id in below.into_iter().skip(usize::from(name.is_empty())).rev() {
-        registry.remove(id);
+        registry.remove(id, now);
     }
     if name.is_empty() {
         let values = &mut registry.node_mut(top).ok_or(state("レジストリのキー"))?.values;
@@ -579,7 +557,10 @@ fn delete_tree(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars,
         if !allowed {
             return Ok(Reply::Return(ACCESS_DENIED));
         }
-        values.clear();
+        if !values.is_empty() {
+            values.clear();
+            registry.touch(top, now);
+        }
     }
     Ok(Reply::Return(SUCCESS))
 }
