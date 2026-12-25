@@ -4,35 +4,43 @@
 //! DLL の名前つきの項目への転送 (`"MODULE.Name"` または `"MODULE.#序数"`) である。名前の表は
 //! 名前の順に並び、序数の表がアドレスの表の位置を引く。
 
+use sake_save::Save;
 use super::{Defect, MAX_IMPORTS, PeError, name_at, name_str_at, rva_u32};
 use sake_mem::guest::host_len;
 
 /// 一つの export。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Export {
     /// イメージの中の位置 (RVA)。
-    Code(u32),
+    #[save(1)]
+    Code(#[save(1)] u32),
     /// 別の DLL の export への転送 (表に書かれたまま)。
-    Forward(String),
+    #[save(2)]
+    Forward(#[save(1)] String),
 }
 
 /// export の表。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Exports {
     /// 最初の項目の序数。
+    #[save(1)]
     pub base: u32,
     /// アドレスの表 (序数 - base の位置)。空きの項目は `None`。
+    #[save(2)]
     pub entries: Vec<Option<Export>>,
     /// 名前の表。
+    #[save(3)]
     pub names: Names,
 }
 
 /// export の名前の表。名前ごとに文字列を確保せず、全ての名前を一つの文字列に続けて持つ。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Names {
     /// 全ての名前を表の順に続けたもの。
+    #[save(1)]
     text: String,
     /// 名前ごとの、`text` の中の終わりと、アドレスの表の位置。
+    #[save(2)]
     rows: Vec<(usize, u32)>,
 }
 

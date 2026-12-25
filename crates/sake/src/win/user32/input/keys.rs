@@ -5,6 +5,7 @@
 //! 同期の状態 (GetKeyState) はスレッドが取り出したキーとボタンのメッセージまでの状態である
 //! (Windows 実機: 取り出した WM_KEYDOWN の中で GetKeyState は押した状態を返す)。
 
+use sake_save::Save;
 use crate::host::{Scan, Vk};
 
 /// 押している。
@@ -72,7 +73,8 @@ pub(in crate::win::user32) const fn set_byte(byte: u8) -> u8 {
 }
 
 /// 256 個のキーの状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Keys([u8; 256]);
 
 impl Default for Keys {

@@ -10,6 +10,7 @@ description = "TrueType の解析、ヒンティング命令の実行、ClearTyp
 [dependencies]
 flux-rs.workspace = true
 sake-raster.workspace = true
+sake-save.workspace = true
 
 [dev-dependencies]
 libm.workspace = true

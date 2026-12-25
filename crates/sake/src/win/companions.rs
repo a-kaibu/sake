@@ -3,6 +3,7 @@
 //! 808 で、DLL を一つだけ読み込む新しいプロセスと、動作の一つずつの新しいプロセスの EnumProcessModules を測った
 //! (docs/measured/psapi.md)。幾つも読み込んだプロセスの集まりは、それぞれの集まりの和だった。
 
+use sake_save::Save;
 use std::collections::BTreeSet;
 
 use crate::end::End;
@@ -376,7 +377,8 @@ impl Deed {
 }
 
 /// プロセスのした動作。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Deeds(u64);
 
 impl Deeds {

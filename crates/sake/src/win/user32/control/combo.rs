@@ -6,6 +6,7 @@
 //! CB_GETLBTEXT・CB_GETLBTEXTLEN は終わりの NUL を除いた長さで、番号が一覧の外なら -1 (受け取る場所を変えない)。
 //! CB_GETLBTEXT・CB_GETLBTEXTLEN の一覧の外の番号は最後のエラーを ERROR_INVALID_INDEX にし、CBS_SORT の CB_ADDSTRING と選べた CB_SETCURSEL は 0 にする。
 
+use sake_save::Save;
 use core::cmp::Ordering;
 
 use crate::end::End;
@@ -38,13 +39,16 @@ pub(in crate::win::user32) const CB_SETCURSEL: u32 = 0x014E;
 pub(in crate::win::user32) const CB_ERR: u32 = u32::MAX;
 
 /// コンボボックスの一覧。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct List {
     /// 項目 (一覧の順)。
+    #[save(1)]
     items: Vec<Vec<u8>>,
     /// 並びの順に入れるか (CBS_SORT)。
+    #[save(2)]
     sorted: bool,
     /// 選んだ項目の位置。
+    #[save(3)]
     selected: Option<usize>,
 }
 

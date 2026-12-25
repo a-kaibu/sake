@@ -15,6 +15,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::cases::Gdi32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -38,15 +39,19 @@ pub static APIS: [Api; 4] = [
 const DRIVER_LIMIT: usize = 260;
 
 /// CreateDCA・CreateICA で作った表示の装置の DC の段階。ハンドルは使い回さないので、消した後も段階を覚えておく。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Display {
     /// CreateDCA で作ったまま。
+    #[save(1)]
     Live,
     /// CreateICA で作ったまま (ReleaseDC で返せない)。
+    #[save(2)]
     Information,
     /// ReleaseDC(NULL, ..) が TRUE を返した後 (DC は残る)。
+    #[save(3)]
     Released,
     /// DeleteDC で消した後 (DC として使えないが GetObjectType は OBJ_DC)。
+    #[save(4)]
     Deleted,
 }
 

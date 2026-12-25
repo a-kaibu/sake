@@ -18,6 +18,7 @@ pub mod companions;
 pub mod encoding;
 pub mod env;
 pub mod error;
+use sake_save::Save;
 use self::gates::GateTarget;
 pub use self::launch::Executable;
 pub use self::env::Env;
@@ -121,11 +122,13 @@ pub enum Outgoing {
 }
 
 /// 関数から戻るときに使う、呼び出しの枠。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 struct Frame {
     /// 戻り先。
+    #[save(1)]
     ret: u32,
     /// 引数を捨てた後の ESP。
+    #[save(2)]
     esp: u32,
 }
 
@@ -261,9 +264,10 @@ pub struct Core {
 }
 
 /// プロセスが起こされ方で持つ権利。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Rights {
     /// 管理者に上げて起こしたプロセスか (ShellExecuteExA の動詞 runas、UAC の確認は「はい」とする)。
+    #[save(1)]
     pub elevated: bool,
 }
 
@@ -385,3 +389,6 @@ impl Windows {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod saved;

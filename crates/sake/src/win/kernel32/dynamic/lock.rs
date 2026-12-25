@@ -2,26 +2,32 @@
 //!
 //! 持つスレッドは重ねて入れる (DllMain の中の読み込み)。他のスレッドは、錠が空くまで待ってから、呼ばれた入口か、スレッドの終わりの続きへ進む。
 
+use sake_save::Save;
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use crate::end::{End, or_limit};
 use crate::win::{Env, LoaderResume, Pending, Reply, Windows, state};
 
 /// 錠の状態。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Lock {
     /// 持つスレッドと、入った深さ。
+    #[save(1)]
     owner: Option<Owner>,
     /// 待っているスレッドの数。
+    #[save(2)]
     waiting: u32,
     /// 待つスレッドを一つ起こす合図 (初めて待たせるときに作る)。
+    #[save(3)]
     wake: Option<ObjectId>,
 }
 
 /// 錠を持つスレッドと、入った深さ (1 から)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Owner {
+    #[save(1)]
     thread: ThreadId,
+    #[save(2)]
     depth: u32,
 }
 

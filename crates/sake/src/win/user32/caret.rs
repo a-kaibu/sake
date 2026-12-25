@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::win::args::{Coord, Extent, Hbitmap};
 use std::collections::BTreeMap;
 
@@ -36,14 +37,17 @@ pub static APIS: [Api; 6] = [
 const GRAY: u32 = 1;
 
 /// スレッドの挿入点。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Caret {
     /// 持つウィンドウ (挿入点が無ければ `None`)。
+    #[save(1)]
     pub owner: Option<Hwnd>,
     /// 最後に置いた位置 (ウィンドウのクライアントの左上から)。挿入点が無くても残る。コントロール (Edit) が自分のキャレットを
     /// 置いてからゲストが置き直すまでは、ゲストに見える位置が決まっていないので `None`。
+    #[save(2)]
     pub at: Option<Point>,
     /// CreateCaret の幅と高さ。システムのコントロールの置いた挿入点は、大きさを測っていないので `None` (挿入点が無ければ使わない)。
+    #[save(3)]
     size: Option<(u32, u32)>,
 }
 

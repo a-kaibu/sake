@@ -4,21 +4,27 @@
 //! 測った機械の値は写さない。どの項目も空でない文字列で、これは
 //! 実機 (guest/wmi.golden) と同じ。
 
+use sake_save::Save;
 use crate::text::Wide;
 
 /// インスタンスを一つ持つクラス。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(super) enum Class {
     /// Win32_VideoController。
+    #[save(1)]
     VideoController,
     /// Win32_BaseBoard。
+    #[save(2)]
     BaseBoard,
     /// Win32_BIOS。
+    #[save(3)]
     Bios,
     /// Win32_OperatingSystem。
+    #[save(4)]
     OperatingSystem,
     /// Win32_ComputerSystem。
+    #[save(5)]
     ComputerSystem,
 }
 

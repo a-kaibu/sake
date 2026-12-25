@@ -7,6 +7,7 @@
 //! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
 //! 置く (guest/envw.golden)。
 
+use sake_save::Save;
 use crate::win::args::DataLength;
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -40,13 +41,16 @@ pub static APIS: [Api; 7] = [
 const MAX_TEXT: usize = 32_767;
 
 /// プロセスの環境。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Environment {
     /// 大文字にした名前から、元の名前と値へ。
+    #[save(1)]
     vars: BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>,
     /// `GetEnvironmentStringsA` が置いた写し: 先頭から長さへ。
+    #[save(2)]
     blocks: BTreeMap<u32, u32>,
     /// `GetEnvironmentStringsW` が置いた写し: 先頭から長さへ。
+    #[save(3)]
     wide_blocks: BTreeMap<u32, u32>,
 }
 

@@ -5,6 +5,7 @@
 //! 受け取る側が [`NamePage`]、返す側が [`CodePage`] を取るので、取り違えはコンパイルの誤りになる。
 //! 環境変数の値・コマンド行・shell32 と winmm の名前は、いつも ANSI。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::Reply;
@@ -20,12 +21,14 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// 受け取る名前を読むコードページの種類 (プロセスごと。始めは ANSI)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(in crate::win) enum NameKind {
     /// 既定の ANSI コードページ。
     #[default]
+    #[save(1)]
     Ansi,
     /// 既定の OEM コードページ。
+    #[save(2)]
     Oem,
 }
 

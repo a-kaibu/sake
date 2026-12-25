@@ -19,6 +19,7 @@
 //!   そのバイトを書き、32 バイトちょうどなら NUL を書かない (32 単位の ASCII、16 文字の全角)。NULL は最後のエラーを
 //!   変えずに NULL。
 
+use sake_save::Save;
 use crate::win::args::{Bool32, DataLength, Extent, Number, Reserved};
 use crate::win::cases::Gdi32Case;
 use crate::win::abi::{self, Guest};
@@ -59,27 +60,34 @@ const WHOLE_SIZES: [u32; 2] = [LOGFONT_LEN, 92];
 pub const FACE_LEN: usize = 32;
 
 /// 論理フォント (LOGFONTA の形)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Font {
     /// 名前の前の 7 語 (高さ、幅、傾き 2 つ、太さ、4 つの印のバイト、4 つの精度と形のバイト)。
+    #[save(1)]
     header: [u32; 7],
     /// 名前の欄の 32 バイト (後ろを NUL で埋める)。A の関数で作れば多くても 31 バイト、CreateFontIndirectW で作れば
     /// ANSI にした名前が欄を埋めて NUL の無いこともある (guest/fontw.ja-golden の ascii32・wide16)。
+    #[save(2)]
     face: [u8; FACE_LEN],
     /// 対応づいたフォント。作るときに名前が一致したメモリのフォントか機械のフォントの面があれば決まる。
+    #[save(3)]
     pub(in crate::win::gdi32) bound: Bound,
 }
 
 /// 論理フォントが名前で対応づいた実体。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Bound {
     /// 対応づくフォントが無い。
+    #[save(1)]
     Nothing,
     /// 登録したフォント (AddFontMemResourceEx・AddFontResourceEx、Gdi の memfonts の登録の番号)。
-    Memory(u32),
+    #[save(2)]
+    Memory(#[save(1)] u32),
     /// 機械のフォントの面 (Gdi の system の添字)。
-    System(super::system::SystemFace),
+    #[save(3)]
+    System(#[save(1)] super::system::SystemFace),
     /// 日本語版 Windows のビットマップの書体 "MS Sans Serif" ([`super::raster`])。
+    #[save(4)]
     Raster,
 }
 
@@ -721,24 +729,30 @@ impl Gdi {
 }
 
 /// 登録したフォントの出どころ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Source {
     /// AddFontMemResourceEx (ハンドルで外す)。
+    #[save(1)]
     Memory,
     /// AddFontResourceEx のファイル (道筋で外す)。
-    File(crate::host::FoldedPath),
+    #[save(2)]
+    File(#[save(1)] crate::host::FoldedPath),
 }
 
 /// 登録したフォント。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Registered {
     /// 登録の番号 (メモリのフォントのハンドル)。
+    #[save(1)]
     pub id: u32,
     /// 出どころ。
+    #[save(2)]
     pub source: Source,
     /// 読んだフォント。
+    #[save(3)]
     pub ttf: super::ttf::Ttf,
     /// 中身 (GetFontData が表のまま答える)。
+    #[save(4)]
     pub(super) bytes: std::rc::Rc<[u8]>,
 }
 

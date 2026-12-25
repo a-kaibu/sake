@@ -10,6 +10,7 @@
 //!   WAIT_ABANDONED + 位置 (abandoned.any)、「全て」は WAIT_ABANDONED (abandoned.all)。
 //! - 済んだ待ちと期限切れは最後のエラーを変えない。
 
+use sake_save::Save;
 use crate::win::args::{Bool32, Millis, Number};
 use kome::{Deadline, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -38,22 +39,27 @@ const API: &str = "WaitForMultipleObjects";
 const MOST: u32 = 64;
 
 /// kome の合図で待つ一つの対象。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Target {
     /// 合図。
+    #[save(1)]
     object: ObjectId,
     /// 呼び出しの並びでの位置 (0 から)。
+    #[save(2)]
     index: u32,
     /// 合図を取れば持ち主になる mutex。
+    #[save(3)]
     mutex: Option<MutexKey>,
 }
 
 /// 待ちの中身 (待たせたスレッドの続きは [`Kernel32::many_waits`] に置く)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct ManyWait {
     /// 合図を待つ対象 (同じ合図は最も前の一つだけ)。
+    #[save(1)]
     targets: Vec<Target>,
     /// 「全て」の待ちの、自分が持っている mutex (済めば持った数を重ねる)。
+    #[save(2)]
     owned: Vec<MutexKey>,
 }
 

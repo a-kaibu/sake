@@ -5,6 +5,7 @@
 //! 列と、スレッドごとの一つの起こす合図だけ。列に加わる (`ParkEnter`) のと眠る (`ParkWait`) のを分けるのは、条件変数が
 //! 列に加わってから錠を手放し、その後で眠るため。間に起こされれば、合図が残っていて眠らずに戻る。
 
+use sake_save::Save;
 use crate::win::args::{Bool32, DataLength, Millis, Number};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -27,20 +28,24 @@ const PARK_ALL: u32 = 1;
 const PARK_LOCK: u32 = 2;
 
 /// 列に並ぶ一つのスレッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Parked {
     /// 並んだスレッド。
+    #[save(1)]
     thread: ThreadId,
     /// 錠を排他で取ろうとしているか (錠の他は偽)。
+    #[save(2)]
     exclusive: bool,
 }
 
 /// 番地ごとの列と、スレッドごとの起こす合図。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Parking {
     /// 語の番地から、並んだ順のスレッドの列へ (空の列は置かない)。
+    #[save(1)]
     queues: BTreeMap<u32, VecDeque<Parked>>,
     /// 一度でも並んだスレッドの起こす合図 (スレッドは一度に一つの列にだけ並ぶ)。
+    #[save(2)]
     signals: BTreeMap<ThreadId, ObjectId>,
 }
 

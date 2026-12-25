@@ -3,17 +3,20 @@
 //! 絵は Windows のものなので、sake は画素を持たず、大きさと形式だけを答える (Windows 実機 guest/iconinfo.golden の arrow)。
 //! 選ぶか画素に触れる関数は [`Bitmap::Artwork`] を見分けて止まる。
 
+use sake_save::Save;
 use super::{Bitmap, Gdi, Object};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use kome::Resource;
 
 /// Windows の絵の写しの、画面と同じ 32 ビットのビットマップの大きさ (画素)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Artwork {
     /// 幅。
+    #[save(1)]
     pub width: u32,
     /// 高さ。
+    #[save(2)]
     pub height: u32,
 }
 

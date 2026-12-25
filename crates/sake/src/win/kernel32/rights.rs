@@ -7,6 +7,7 @@
 //!   違いより後に断る。
 //! - まとめた権利 (GENERIC_*) は種類ごとの権利に写し、MAXIMUM_ALLOWED は全ての権利になる。
 
+use sake_save::Save;
 use crate::win::args::AccessMask;
 use crate::win::error::WinError;
 
@@ -84,7 +85,8 @@ impl Kind {
 }
 
 /// 待ち合わせのオブジェクトのハンドルが持つ権利。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Rights(u32);
 
 impl Rights {

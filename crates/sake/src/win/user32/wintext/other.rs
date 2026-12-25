@@ -44,22 +44,8 @@ pub struct Text {
 
 /// 正の大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(through = u32)]
+#[save(transparent, valid = |size: &Size| Size::new(size.0).is_some())]
 struct Size(u32);
-
-impl From<&Size> for u32 {
-    fn from(size: &Size) -> u32 {
-        size.0
-    }
-}
-
-impl TryFrom<u32> for Size {
-    type Error = sake_save::LoadError;
-
-    fn try_from(size: u32) -> Result<Size, Self::Error> {
-        Size::new(size).ok_or(sake_save::LoadError::Malformed)
-    }
-}
 
 impl Size {
     /// # 契約

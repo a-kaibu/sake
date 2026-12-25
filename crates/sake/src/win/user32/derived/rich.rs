@@ -7,6 +7,7 @@
 //! - RTF でない SF_RTF の後の EM_GETMODIFY は、RICHEDIT は -1、RichEdit20A は前のまま。
 //! - 一つだけの CR と LF を WM_GETTEXTLENGTH は、RICHEDIT は 1 バイト、RichEdit20A は CR LF の 2 バイトに数える。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::args::{Lparam, MessageNumber, Wparam};
 use crate::win::api::unsupported;
@@ -79,41 +80,53 @@ const DIALOG_CODE: u32 = 0x008F;
 const VK_RETURN: u32 = 0x0D;
 
 /// RichEdit の版。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Edition {
     /// RICHEDIT (riched32 の 1.0)。
+    #[save(1)]
     One,
     /// RichEdit20A (riched20)。
+    #[save(2)]
     Two,
 }
 
 /// RichEdit の状態。文字そのものはウィンドウの文字が持つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct RichText {
     /// 版。
+    #[save(1)]
     edition: Edition,
     /// 文字の数の上限。
+    #[save(2)]
     limit: u32,
     /// EM_GETMODIFY の答え。
+    #[save(3)]
     modified: u32,
     /// 親へ知らせる出来事 (EM_SETEVENTMASK)。
+    #[save(4)]
     events: u32,
     /// 並べる書体 (WM_SETFONT)。
+    #[save(5)]
     font: u32,
     /// リンクを見つけるか (EM_AUTOURLDETECT)。
+    #[save(6)]
     links: bool,
     /// 読んだ文書。
+    #[save(7)]
     seen: Seen,
 }
 
 /// 今までに読んだ文書 (SF_TEXT)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Seen {
     /// 日本語の文書をまだ読んでいない。
+    #[save(1)]
     Plain,
     /// 最後に読んだものが初めての日本語の文書。
+    #[save(2)]
     First,
     /// 日本語の文書を読んだ後で、また読んだ (どの行も日本語の高さになる)。
+    #[save(3)]
     Later,
 }
 

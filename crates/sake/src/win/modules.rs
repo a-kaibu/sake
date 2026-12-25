@@ -6,6 +6,7 @@
 //! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH を知らせる。DLL_THREAD_ATTACH はファイルを置いた順
 //! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
+use sake_save::{Input, LoadError, Save, Writer};
 use std::borrow::Cow;
 
 use super::*;
@@ -37,45 +38,61 @@ const LISTED_EXTENSIONS: [&str; 8] = ["dll", "ax", "acm", "cpl", "drv", "ocx", "
 pub struct AbsentDll(());
 
 /// 読み込んだ DLL。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Module {
     /// ファイルの名前 (小文字、拡張子つき)。
+    #[save(1)]
     pub(super) name: String,
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
+    #[save(2)]
     pub(super) path: String,
     /// 置いた基底。
+    #[save(3)]
     pub(super) base: u32,
     /// イメージの大きさ (バイト)。
+    #[save(4)]
     pub(super) size: u32,
     /// 初期化の関数のアドレス。無ければ `None`。
+    #[save(5)]
     pub(super) entry: Option<u32>,
     /// export。
+    #[save(6)]
     exports: Exports,
     /// 資源のディレクトリがある。
+    #[save(7)]
     pub(super) resources: crate::win::user32::resource::ModuleResources,
     /// 例外のハンドラとして呼んでよい関数 (SafeSEH)。
+    #[save(8)]
     pub(super) handlers: crate::pe::Handlers,
     /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
     /// (`DisableThreadLibraryCalls` で知らせなくなる)。
+    #[save(9)]
     pub(super) thread_calls: bool,
     /// 置いた順の番号 (1 から。0 はまだつけていない。スレッドの初めの知らせは、初期化の順でなくこの順)。
+    #[save(10)]
     placed: u32,
     /// 起動のときに読み込んだか、C のランタイム ([`table_runtime`] を除く) か、COM が使っていて、プロセスの終わりまで放さない。
+    #[save(11)]
     pub(super) pinned: bool,
     /// 実行中に読み込んだ数から `FreeLibrary` で放した数を引いた数。
+    #[save(12)]
     pub(super) loads: u32,
     /// import するゲストの DLL の名前。
+    #[save(13)]
     pub(super) needs: Vec<String>,
     /// 実行中の読み込みで新しく読み込んだものとした表の DLL の名前 (外すときに数を戻す)。
+    #[save(14)]
     tables: Vec<String>,
 }
 
 /// 実行中に読んだゲストの DLL: ゲストから見えるパスと中身。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Plug {
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
+    #[save(1)]
     pub(super) path: String,
     /// ファイルの中身。
+    #[save(2)]
     pub(super) bytes: std::rc::Rc<[u8]>,
 }
 
@@ -90,19 +107,45 @@ impl Module {
 pub(super) type Libraries = BTreeMap<String, Library>;
 
 /// 読み込める DLL 一つ: ゲストから見えるパス (GetModuleFileNameA) と中身。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) struct Library {
+    #[save(1)]
     path: String,
+    #[save(2)]
     bytes: Contents,
 }
 
 /// 読み込める DLL の中身。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 enum Contents {
     /// sake の C のランタイム (全プロセスで共有する、実行ファイルに埋め込んだ中身)。
-    Runtime(&'static [u8]),
+    #[save(1)]
+    Runtime(#[save(1)] Embedded),
     /// 実行ファイルの横の DLL (呼び出し元が読んだ中身を写さずに分け持つ)。
-    Beside(std::rc::Rc<[u8]>),
+    #[save(2)]
+    Beside(#[save(1)] std::rc::Rc<[u8]>),
+}
+
+/// ビルドに埋め込んだ中身。置いたイメージと食い違わないように、書いたビルドの中身のまま保存する。
+#[derive(Debug)]
+enum Embedded {
+    /// このビルドのもの。
+    Built(&'static [u8]),
+    /// 保存から読んだ、書いたビルドのもの。
+    Loaded(std::rc::Rc<[u8]>),
+}
+
+impl Save for Embedded {
+    fn save(&self, out: &mut Writer) {
+        match self {
+            Embedded::Built(bytes) => u8::save_all(bytes.iter(), out),
+            Embedded::Loaded(bytes) => bytes.save(out),
+        }
+    }
+
+    fn load(input: Input<'_>) -> Result<Embedded, LoadError> {
+        Save::load(input).map(Embedded::Loaded)
+    }
 }
 
 impl Contents {
@@ -114,8 +157,8 @@ impl Contents {
     /// 篩型で絞らない: 切れ端はどの長さでも (返すだけ)
     fn bytes(&self) -> &[u8] {
         match self {
-            Contents::Runtime(bytes) => bytes,
-            Contents::Beside(bytes) => bytes,
+            Contents::Runtime(Embedded::Built(bytes)) => bytes,
+            Contents::Runtime(Embedded::Loaded(bytes)) | Contents::Beside(bytes) => bytes,
         }
     }
 }
@@ -161,7 +204,7 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
             _ if table_runtime(name) => [SEARCHED_DIR, name].concat(),
             _ => [SYSTEM_DIR, name].concat(),
         };
-        libraries.insert(name.to_owned(), Library { path, bytes: Contents::Runtime(bytes) });
+        libraries.insert(name.to_owned(), Library { path, bytes: Contents::Runtime(Embedded::Built(bytes)) });
     }
     libraries
 }
@@ -366,7 +409,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<u32, End>)]
     pub(super) fn web_browser_maker(&mut self, env: &mut Env<'_>) -> Result<u32, End> {
         if !self.core.modules.iter().any(|loaded| loaded.name == WEB_BROWSER_DLL) {
-            let library = Library { path: format!("{SYSTEM_DIR}{WEB_BROWSER_DLL}"), bytes: Contents::Runtime(sake_crt::WEB_BROWSER) };
+            let library = Library { path: format!("{SYSTEM_DIR}{WEB_BROWSER_DLL}"), bytes: Contents::Runtime(Embedded::Built(sake_crt::WEB_BROWSER)) };
             let beside = self.core.libraries.insert(WEB_BROWSER_DLL.to_owned(), library);
             let loaded = self.load_library(env, WEB_BROWSER_DLL, &mut Vec::new());
             self.core.libraries.remove(WEB_BROWSER_DLL);

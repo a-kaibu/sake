@@ -5,6 +5,7 @@
 //! 覚えて GetThreadPriority に答えるだけ (終わったスレッドもハンドルが残る間は置けて読める。guest/waitmany.golden)。
 //! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
 
+use sake_save::Save;
 use crate::win::args::{Bool32, Millis, PriorityNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
@@ -46,23 +47,31 @@ pub(super) const SUSPEND_RESUME: u32 = 0x2;
 const PRIORITY_ERROR: u32 = 0x7FFF_FFFF;
 
 /// スレッドの優先度 (THREAD_PRIORITY_*)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Priority {
     /// THREAD_PRIORITY_IDLE。
+    #[save(1)]
     Idle,
     /// THREAD_PRIORITY_LOWEST。
+    #[save(2)]
     Lowest,
     /// THREAD_PRIORITY_BELOW_NORMAL。
+    #[save(3)]
     BelowNormal,
     /// THREAD_PRIORITY_NORMAL (作ったスレッドの優先度)。
+    #[save(4)]
     Normal,
     /// THREAD_PRIORITY_ABOVE_NORMAL。
+    #[save(5)]
     AboveNormal,
     /// THREAD_PRIORITY_HIGHEST。
+    #[save(6)]
     Highest,
     /// "Audio" の仕事 (avrt) に入ったスレッドの優先度 13。SetThreadPriority では置けない。
+    #[save(7)]
     AudioTask,
     /// THREAD_PRIORITY_TIME_CRITICAL。
+    #[save(8)]
     TimeCritical,
 }
 

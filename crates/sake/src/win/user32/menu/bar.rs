@@ -1,13 +1,17 @@
 //! メニューの行としての状態と、UAHMENU の旗。
 
+use sake_save::Save;
+
 /// メニューの行としての状態。Windows 実機 (guest/menu.golden・menuicon.golden・showframed.golden) の UAHMENU の旗は、
 /// 枠の処理 (WM_NCCALCSIZE・描く) ではいつも [`BAR_BASE`]、一度並べた後は [`BAR_LAID_OUT`] も、非活性の色で描いた後は
 /// [`BAR_INACTIVE`] も立つ。GetMenuItemRect が忘れた行を並べ直すときは [`BAR_BASE`] が立たない (guest/killmenu.golden)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Bar {
     /// メニューの行として一度並べたか (WM_UAHINITMENU の後、WM_UAHMEASUREMENUITEM の前に立つ)。
+    #[save(1)]
     pub laid_out: bool,
     /// 最後に非活性の色で描いたか。
+    #[save(2)]
     pub inactive: bool,
 }
 

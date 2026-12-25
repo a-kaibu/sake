@@ -20,6 +20,7 @@
 mod proofs;
 pub mod shell;
 
+use sake_save::Save;
 use crate::win::args::{Bool32, Flags};
 use kome::{IoId, ObjectId, ProcessId};
 
@@ -46,44 +47,54 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// 作った子のプロセスのハンドルが指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChildProcess {
     /// kome のプロセス。
+    #[save(1)]
     pub process: ProcessId,
     /// プロセスの終了で数が 1 になる資源 (親のプロセスが保持する)。
+    #[save(2)]
     pub exit: ObjectId,
 }
 
 /// 作った子のプロセスの最初のスレッドのハンドルが指すもの。スレッド ID はプロセス ID から決まる ([`crate::win::main_thread_id`])
 /// ので持たない (ハンドルの表の枠に収める)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChildThread {
     /// スレッドの属する kome のプロセス。
+    #[save(1)]
     pub process: ProcessId,
     /// スレッドの終了で数が 1 になる資源 (親のプロセスが保持する)。
+    #[save(2)]
     pub exit: ObjectId,
 }
 
 /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Launch {
     /// 子に見せる実行ファイルのパス (`C:\` から)。
+    #[save(1)]
     pub(in crate::win) exe_path: String,
     /// 子のコマンド行 (既定の ANSI コードページから UTF-16 にしたもの)。
+    #[save(2)]
     pub(in crate::win) command: Vec<u16>,
     /// 起こし終えたときの答え方。
+    #[save(3)]
     pub(in crate::win) answer: Answer,
     /// 管理者に上げて起こすか (ShellExecuteExA の動詞 runas)。
+    #[save(4)]
     pub(in crate::win) elevated: bool,
 }
 
 /// 子を起こし終えたときの、親への答え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Answer {
     /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
-    Process(Va),
+    #[save(1)]
+    Process(#[save(1)] Va),
     /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
-    Shell(Va),
+    #[save(2)]
+    Shell(#[save(1)] Va),
 }
 
 impl Answer {

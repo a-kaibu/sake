@@ -3,8 +3,11 @@
 //! 権利の無いハンドルで値を書くと ERROR_ACCESS_DENIED になる (guest/regw.golden の set.readonly)。他の権利の無い使い方は
 //! Windows で測っていないので、呼ぶ側が扱わない使い方で止める。
 
+use sake_save::Save;
+
 /// キーの番号 (ハンドルから引く。消したキーの番号は二度と使わない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct KeyId(pub u64);
 
 /// KEY_QUERY_VALUE
@@ -23,10 +26,13 @@ const GENERIC_WRITE: u32 = 0x4000_0000;
 const GENERIC_READ: u32 = 0x8000_0000;
 
 /// ハンドルの権利のうち、sake が確かめるもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct KeyRights {
+    #[save(1)]
     query: bool,
+    #[save(2)]
     set: bool,
+    #[save(3)]
     enumerate: bool,
 }
 

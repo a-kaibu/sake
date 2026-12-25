@@ -327,6 +327,7 @@ dependencies = [
  "sake-isa",
  "sake-mem",
  "sake-meter",
+ "sake-save",
 ]
 
 [[package]]
@@ -438,6 +439,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-raster",
+ "sake-save",
 ]
 
 [[package]]
@@ -603,6 +605,7 @@ dependencies = [
  "kome",
  "sake-mem",
  "sake-num",
+ "sake-save",
  "sake-win64",
 ]
 

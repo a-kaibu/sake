@@ -16,6 +16,7 @@
 //!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
 //!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
 
+use sake_save::Save;
 use crate::win::args::{Flags, Reserved};
 use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
@@ -51,35 +52,44 @@ pub const E_INVALIDARG: u32 = 0x8007_0057;
 const RPC_E_CHANGED_MODE: u32 = 0x8001_0106;
 
 /// スレッドのアパートメントの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Apartment {
     /// 一本のスレッド (COINIT_APARTMENTTHREADED・RO_INIT_SINGLETHREADED)。
+    #[save(1)]
     Single,
     /// 複数のスレッド (COINIT_MULTITHREADED・RO_INIT_MULTITHREADED)。
+    #[save(2)]
     Multi,
 }
 
 /// 初期化してあるスレッドの状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Entered {
     /// 初めての初期化が決めた種類。
+    #[save(1)]
     apartment: Apartment,
     /// 初期化の回数 (解放の分を引いた数)。
+    #[save(2)]
     count: core::num::NonZeroU32,
 }
 
 /// スレッドごとの COM の初期化の種類と回数。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Com {
     /// 初期化してあるスレッド。
+    #[save(1)]
     entered: BTreeMap<ThreadId, Entered>,
     /// スレッドごとの OLE の初期化の回数。
+    #[save(2)]
     ole: BTreeMap<ThreadId, u32>,
     /// 作った GUID の数。
+    #[save(3)]
     guids: u64,
     /// CoCreateInstance を呼んだことがあるか。
+    #[save(4)]
     activated: bool,
     /// oleaut32 が読み込まれている間に、スレッドの最後の CoUninitialize をしたことがあるか。
+    #[save(5)]
     automated: bool,
 }
 

@@ -97,28 +97,36 @@ const DEFAULT_PALETTE: u32 = 15;
 const SYSTEM_FONT: u32 = 13;
 
 /// ブラシ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Brush {
     /// 一色。
-    Solid(ColorRef),
+    #[save(1)]
+    Solid(#[save(1)] ColorRef),
     /// 何も塗らない (NULL_BRUSH)。
+    #[save(2)]
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
-    Hatch(ColorRef, u32),
+    #[save(3)]
+    Hatch(#[save(1)] ColorRef, #[save(2)] u32),
     /// ビットマップの模様 (CreatePatternBrush など)。模様はこのハンドルで引く ([`tile`])。
-    Tile(Hgdi),
+    #[save(4)]
+    Tile(#[save(1)] Hgdi),
 }
 
 /// DIB セクション。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Dib {
     /// 画素のメモリ (ゲストの中)。
+    #[save(1)]
     pub bits: Va,
     /// 確保したメモリの長さ (ページの倍数)。
+    #[save(2)]
     pub mapped: u32,
     /// 大きさと並び。
+    #[save(3)]
     pub layout: Layout,
     /// 色表 (8 ビットのとき)。
+    #[save(4)]
     pub palette: Vec<Quad>,
 }
 
@@ -145,17 +153,21 @@ impl Lent {
 }
 
 /// ビットマップ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Bitmap {
     /// DC の作成時に選ばれている 1×1 の白黒ビットマップ。
+    #[save(1)]
     Default,
     /// DIB セクション。
-    Dib(Dib),
+    #[save(2)]
+    Dib(#[save(1)] Dib),
     /// 装置のビットマップ (CreateCompatibleBitmap)。画素は sake の中に持つ。
-    Device(Device),
+    #[save(3)]
+    Device(#[save(1)] Device),
     /// Windows の絵 (システムのカーソル) の色の面の写し。絵は Windows のもので、大きさだけを持つ。
     /// 画素に触れる関数は、この形を必ず見分けて止まる。
-    Artwork(artwork::Artwork),
+    #[save(4)]
+    Artwork(#[save(1)] artwork::Artwork),
 }
 
 impl Bitmap {
@@ -176,99 +188,135 @@ impl Bitmap {
 }
 
 /// 装置のビットマップの形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Format {
     /// 画面と同じ 32 ビット (画面かウィンドウの DC から作った)。
+    #[save(1)]
     Screen,
     /// 白黒の 1 ビット (既定のビットマップを選んだメモリ DC から作った)。
+    #[save(2)]
     Mono,
 }
 
 /// 装置のビットマップ: 大きさ、形式、上の行から並べた画素の色。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Device {
     /// 幅。
+    #[save(1)]
     pub width: u32,
     /// 高さ。
+    #[save(2)]
     pub height: u32,
     /// 形式。
+    #[save(3)]
     pub format: Format,
     /// 画素の色 (幅 × 高さ、上の行から)。
+    #[save(4)]
     pub pixels: Vec<surface::Rgb>,
     /// 画素の上の 8 ビット。
+    #[save(5)]
     pub spare: Spare,
 }
 
 /// DC が描く先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Surface {
     /// メモリ DC が選んでいるビットマップ。
-    Bitmap(Hgdi),
+    #[save(1)]
+    Bitmap(#[save(1)] Hgdi),
     /// ウィンドウのクライアント (GetDC・BeginPaint・WM_ERASEBKGND の DC)。
-    Window(Hwnd),
+    #[save(2)]
+    Window(#[save(1)] Hwnd),
     /// 画面 (GetDC(NULL) の DC)。
+    #[save(3)]
     Screen,
 }
 
 /// SaveDC が保存する DC の状態。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub struct DcState {
     /// 描く先。
+    #[save(1)]
     surface: Surface,
     /// 選んでいるブラシ。
+    #[save(2)]
     pub brush: Hgdi,
     /// 論理の座標から装置の座標への写像と、ペンの位置。
+    #[save(3)]
     place: Placement,
     /// アプリの clip の領域 (装置の座標)。無ければ面の全体。
+    #[save(4)]
     pub clip: Option<Held>,
     /// システムの領域 (ウィンドウの DC の描ける範囲。BeginPaint なら更新の領域)。メモリ DC は `None`。
+    #[save(5)]
     pub system: Option<Region>,
     /// 選んでいる論理パレット (作ったときは DEFAULT_PALETTE)。
+    #[save(6)]
     pub palette: Hgdi,
     /// 選んでいるペン (作ったときは BLACK_PEN)。
+    #[save(7)]
     pub pen: ChosenPen,
     /// パス: BeginPath からの記録か、EndPath のできたもの (guest/gdipath.golden)。
+    #[save(8)]
     pub path: Bracket,
     /// 背景の色と形、文字の色、ブラシの原点。
+    #[save(9)]
     pub attributes: Attributes,
     /// 選んでいるフォント (作ったときは SYSTEM_FONT)。
+    #[save(10)]
     pub font: ChosenFont,
 }
 
 /// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点が 0)。値は確かめずに覚える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Attributes {
     /// 背景の色 (SetBkColor の値そのまま)。
+    #[save(1)]
     pub background: ColorRef,
     /// 背景の形 (SetBkMode の値そのまま)。
+    #[save(2)]
     pub mode: u32,
     /// 文字の色 (SetTextColor の値そのまま)。
+    #[save(3)]
     pub text: ColorRef,
     /// ブラシの原点。
+    #[save(4)]
     pub brush_origin: BrushOrigin,
     /// 伸縮の形 (SetStretchBltMode の値そのまま。作ったときは BLACKONWHITE = 1)。
+    #[save(5)]
     pub stretch: u32,
     /// 多角形の塗りの形 (SetPolyFillMode の値そのまま。作ったときは ALTERNATE = 1)。
+    #[save(6)]
     pub polyfill: u32,
     /// ペンの混ぜ方 (SetROP2 の値そのまま。作ったときは R2_COPYPEN = 13)。
+    #[save(7)]
     pub rop2: u32,
     /// 文字の揃え (SetTextAlign の値そのまま。作ったときは 0。guest/gditext.golden)。
+    #[save(8)]
     pub align: u32,
     /// 文字の間隔 (SetTextCharacterExtra の値そのまま。作ったときは 0。guest/gditext.golden)。
+    #[save(9)]
     pub extra: i32,
     /// 円弧の向き (SetArcDirection の 1 か 2。作ったときは反時計回りの 1。guest/gditext.golden)。
+    #[save(10)]
     pub arc_direction: u32,
     /// DC_BRUSH の色 (SetDCBrushColor の値そのまま。作ったときは白。guest/dcattr.golden)。
+    #[save(11)]
     pub brush_color: ColorRef,
     /// DC_PEN の色 (SetDCPenColor の値そのまま。作ったときは黒。guest/dcattr.golden)。
+    #[save(12)]
     pub pen_color: ColorRef,
     /// 向き (SetLayout の値そのまま。作ったときは 0。guest/dcattr.golden)。
+    #[save(13)]
     pub layout: u32,
     /// 色の管理の状態 (SetICMMode の 1 か 2 か 4。作ったときは OFF の 1。guest/dcattr.golden)。
+    #[save(14)]
     pub icm: u32,
     /// 留め継ぎの長さの限り (guest/gdipath.golden)。
+    #[save(15)]
     pub miter: MiterLimit,
     /// 選んでいる色空間 (作ったときは標準の色空間。guest/colorsp.golden)。
+    #[save(16)]
     pub color_space: Hgdi,
 }
 
@@ -339,11 +387,13 @@ impl DcState {
 ///
 /// 積み場は DC の状態ではないので、SaveDC の写しには入らない。DC を消せば積み場も
 /// そのオブジェクトと一緒に消える。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Save)]
 pub struct Dc {
     /// 現在の状態。
+    #[save(1)]
     state: DcState,
     /// SaveDC で積んだ状態 (深さは 1 始まりで、積んだ数)。RestoreDC で戻すと、戻した深さとその上は捨てる。
+    #[save(2)]
     saved: Vec<DcState>,
 }
 
@@ -355,58 +405,82 @@ impl Clone for Dc {
 }
 
 /// GDI のオブジェクト。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Object {
     /// メモリ DC。
-    Dc(Box<Dc>),
+    #[save(1)]
+    Dc(#[save(1)] Box<Dc>),
     /// ビットマップ。選ばれている DC があればその DC。
-    Bitmap(Bitmap, Option<Hgdi>),
+    #[save(2)]
+    Bitmap(#[save(1)] Bitmap, #[save(2)] Option<Hgdi>),
     /// ブラシ。
-    Brush(Brush),
+    #[save(3)]
+    Brush(#[save(1)] Brush),
     /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
-    Palette(Vec<u32>),
+    #[save(4)]
+    Palette(#[save(1)] Vec<u32>),
     /// ペンと、DC に選んだまま消したか。
-    Pen(Pen, Life),
+    #[save(5)]
+    Pen(#[save(1)] Pen, #[save(2)] Life),
     /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
-    Font(Font, Life),
+    #[save(6)]
+    Font(#[save(1)] Font, #[save(2)] Life),
     /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
-    ColorSpace(colorspace::ColorSpace, Life),
+    #[save(7)]
+    ColorSpace(#[save(1)] colorspace::ColorSpace, #[save(2)] Life),
     /// 領域。常に正規の形 (走査線の分解) で持つ。
-    Region(Held),
+    #[save(8)]
+    Region(#[save(1)] Held),
 }
 
 /// GDI の全てのオブジェクト。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Gdi {
+    #[save(1)]
     objects: BTreeMap<Hgdi, Object>,
+    #[save(2)]
     handles: Handles,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
+    #[save(3)]
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
+    #[save(4)]
     dead_dcs: BTreeSet<Hgdi>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
+    #[save(5)]
     displays: BTreeMap<Hgdi, display::Display>,
     /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント (登録の順)。同じフォントを重ねて登録できる (登録の数だけ外す)。
+    #[save(6)]
     pub(crate) memfonts: Vec<text::font::Registered>,
     /// 登録の番号の次の値 (1 始まりで減らない。メモリのフォントはこれをハンドルにする)。
+    #[save(7)]
     pub(crate) next_memfont: u32,
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`crate::win::Whole::FontFile`])。
+    #[save(8)]
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
+    #[save(9)]
     pub system: Vec<text::sysface::FontFile>,
     /// 点の文字の標準のフォント (プロセスの初めに [`text::raster::Rasters::load`] で読む)。
+    #[save(10)]
     pub(in crate::win) rasters: text::raster::Rasters,
     /// スレッドの束ねる数 (GdiSetBatchLimit で替えたスレッドだけ)。
+    #[save(11)]
     batches: BTreeMap<ThreadId, u32>,
     /// ビットマップの覚え書きの大きさ (SetBitmapDimensionEx で覚えたものだけ)。
+    #[save(12)]
     dimensions: BTreeMap<Hgdi, [i32; 2]>,
     /// sRGB のプロファイルの名前を求めたことがあるか (初めてのときだけ最後のエラーが変わる)。
+    #[save(13)]
     profile_named: bool,
     /// 色の管理を一度でも ON にできた DC。
+    #[save(14)]
     managed: BTreeSet<Hgdi>,
     /// ビットマップの模様のブラシの模様 (ブラシのハンドルごと)。
+    #[save(15)]
     tiles: BTreeMap<Hgdi, tile::Tile>,
     /// 書体の列挙が一覧に出す書体。
+    #[save(16)]
     pub font_list: crate::run::FontList,
 }
 

@@ -7,6 +7,7 @@
 //! セクションごとの自動で戻る合図 (待つスレッドを起こす) だけ。抜けるスレッドは待つスレッドがあれば一つを
 //! 起こし、起きたスレッドは入り直す (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
+use sake_save::Save;
 use crate::win::args::{Flags, Number};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -110,25 +111,31 @@ const fn ex_request(spin: u32, flags: u32) -> ExInit {
 }
 
 /// 一つのクリティカルセクションの、互換層が持つ部分。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct Section {
     /// 待つスレッドを起こす合図 (初めて待つか起こすときに作る。[`wake_of`])。
+    #[save(1)]
     wake: Option<ObjectId>,
     /// 待ったまま終わったスレッドの数 (ゲストの LockCount には数が残る)。
+    #[save(2)]
     abandoned: u32,
     /// 初めてスレッドが待ったときに置いた記録のアドレス (DebugInfo が指す)。
+    #[save(3)]
     record: Option<u32>,
 }
 
 /// 待たせたセクションの記録の置き場の使い方。Windows は初めてスレッドが待つときに記録を取り、
 /// セクションの削除で返す。初期化し直しは記録を返さない (DebugInfo を記録なしの印に戻すだけ)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Records {
     /// 置き場のアドレス (初めてスレッドが待つときに取る)。
+    #[save(1)]
     pool: Option<u32>,
     /// まだ一度も使っていない記録の最初の番号。
+    #[save(2)]
     next: u32,
     /// 返された記録の番号 (後に返されたものから使う)。
+    #[save(3)]
     free: Vec<u32>,
 }
 

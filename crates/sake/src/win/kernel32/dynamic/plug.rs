@@ -12,6 +12,7 @@
 //!
 //! Windows のローダは一つの錠の中で動く。他のスレッドが DllMain の途中の読み込み・解放は、錠が空くまで待つ ([`super::lock`])。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use kome::{IoId, IoOutcome, ThreadId};
@@ -21,7 +22,8 @@ use crate::host::HostPath;
 use crate::pe::PeError;
 use crate::svc::files::FileKey;
 use crate::text::Wtf8;
-use crate::win::api::{TRUE, unsupported};
+use crate::win::leaf::Shelf;
+use crate::win::api::{Api, Dll, TRUE, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
@@ -38,77 +40,100 @@ use super::leave::{Leaving, leaving};
 use crate::win::{Answered, Pending, Reply, TlsReason, Whole, Windows, state};
 
 /// 依存の DLL を探す所。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Search {
     /// 実行ファイルのディレクトリから (旗 0)。
+    #[save(1)]
     Standard,
     /// 実行ファイルのディレクトリの代わりに、読み込む DLL のディレクトリから (LOAD_WITH_ALTERED_SEARCH_PATH と完全な名前)。
-    Altered(HostPath),
+    #[save(2)]
+    Altered(#[save(1)] HostPath),
 }
 
 /// 読み込みか解放の途中。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct Work {
     /// 呼ばれた関数の名前 (止めるときに使う)。
-    api: &'static str,
+    #[save(1)]
+    api: &'static Api,
     /// 今の段。
+    #[save(2)]
     phase: Phase,
 }
 
 /// 読み込みと解放の段。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 enum Phase {
     /// ファイルを読んでいる。
-    Fetch(Fetch),
+    #[save(1)]
+    Fetch(#[save(1)] Fetch),
     /// 置いた DLL の DllMain を DLL_PROCESS_ATTACH で呼んでいる。
+    #[save(2)]
     Attach {
         /// 読み込んだ DLL の名前。
+        #[save(1)]
         root: String,
         /// 置いた DLL の名前 (初期化の順)。
+        #[save(2)]
         placed: Vec<String>,
         /// 次に知らせる DLL の番号。
+        #[save(3)]
         next: usize,
     },
     /// 外す DLL の DllMain を DLL_PROCESS_DETACH で呼んでいる。
+    #[save(3)]
     Detach {
         /// 外す DLL の名前 (知らせる順)。
+        #[save(1)]
         dying: Leaving,
         /// 次に知らせる DLL の番号。
+        #[save(2)]
         next: usize,
         /// 外し終えたときの答え。
+        #[save(3)]
         done: Done,
     },
 }
 
 /// 外し終えたときの答え: 戻り値と、変えるなら最後のエラー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Done {
+    #[save(1)]
     value: u32,
+    #[save(2)]
     error: Option<WinError>,
 }
 
 /// ファイルを読む段の状態。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Fetch {
     /// 読み込む DLL の名前 (小文字、拡張子つき)。
+    #[save(1)]
     root: String,
     /// 依存を探す所。
+    #[save(2)]
     search: Search,
     /// 読んだ DLL (名前から)。
+    #[save(3)]
     found: BTreeMap<String, Plug>,
     /// まだ探していない依存の名前。
+    #[save(4)]
     needs: Vec<String>,
     /// 読んでいる DLL の名前と道筋。
+    #[save(5)]
     reading: Option<(String, HostPath)>,
     /// 読んだファイルを断る理由 (読み終えたときに決まる)。
+    #[save(6)]
     refused: Option<WinError>,
 }
 
 /// スレッドごとの途中の読み込みと解放 (DllMain の中の呼び出しが内側で最後)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Loader {
     /// ローダの錠。
+    #[save(1)]
     pub(super) lock: super::lock::Lock,
+    #[save(2)]
     works: BTreeMap<ThreadId, Vec<Work>>,
 }
 
@@ -280,7 +305,8 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, sea
     }
     let needs = if path.is_some() { Vec::new() } else { vec![wanted.clone()] };
     let fetch = Fetch { root: wanted.clone(), search, found: BTreeMap::new(), needs, reading: None, refused: None };
-    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api, phase: Phase::Fetch(fetch) });
+    let row = Shelf::BASE.own(Dll::Kernel32, api)?;
+    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: row, phase: Phase::Fetch(fetch) });
     if let Some(path) = path
         && let Some(reply) = open(ctx, api, &wanted, &path)?
     {
@@ -328,7 +354,7 @@ fn fetching<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, IoId, FileKey, IoOutcome, &[u8]) -> Result<Answered, End>)]
 pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, _io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
     let thread = ctx.thread();
-    let api = ctx.dll_mut().loader.top(thread)?.api;
+    let api = ctx.dll_mut().loader.top(thread)?.api.name;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる DLL が表に無い"))?;
     let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableLibrary))?;
     let fetch = fetching(ctx, thread)?;
@@ -414,7 +440,7 @@ fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Se
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let api = ctx.dll_mut().loader.top(thread)?.api;
+    let api = ctx.dll_mut().loader.top(thread)?.api.name;
     loop {
         let fetch = fetching(ctx, thread)?;
         if let Some(error) = fetch.refused {
@@ -546,7 +572,7 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> 
             if let Some(module) = modules.get_mut(first) {
                 module.loads = module.loads.saturating_sub(1);
             }
-            let (dying, unseen) = leaving(modules, api, first)?.told(&told);
+            let (dying, unseen) = leaving(modules, api.name, first)?.told(&told);
             ctx.dll_mut().loader.top(thread)?.phase = Phase::Detach { dying, next: 0, done: Done { value: 0, error: Some(WinError::DLL_INIT_FAILED) } };
             for name in &unseen {
                 needs::remove_plug(ctx, name)?;
@@ -603,6 +629,7 @@ pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, 
     // Windows の quartz.dll は外れるときに登録していないクラスを消そうとする (guest/loadquartz.golden の free)。
     let error = dying.names().iter().any(|name| table_runtime(name)).then_some(WinError::CLASS_DOES_NOT_EXIST);
     let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error } };
-    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: API, phase });
+    let api = Shelf::BASE.own(Dll::Kernel32, API)?;
+    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api, phase });
     detach(ctx)
 }

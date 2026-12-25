@@ -8,7 +8,8 @@ use kome::Instant;
 ///
 /// 時計の割り込みの格子で 15 か 16 ずつ進む。Windows のメッセージの時刻は GetTickCount の値で、取り出した直後の
 /// GetTickCount より先にならない (guest/msgtime.golden)。timeGetTime の 1 ミリ秒の時計とは型で分ける。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct TickCount(u32);
 
 impl TickCount {
@@ -48,19 +49,25 @@ impl TickCount {
 }
 
 /// 一つのメッセージ (MSG の全て)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Message {
     /// 宛先のウィンドウ。0 ならスレッドへのメッセージ。
+    #[save(1)]
     pub hwnd: u32,
     /// 番号。
+    #[save(2)]
     pub message: u32,
     /// 引数。
+    #[save(3)]
     pub wparam: u32,
     /// 引数。
+    #[save(4)]
     pub lparam: u32,
     /// 投函した時刻 (GetTickCount の値)。
+    #[save(5)]
     pub time: TickCount,
     /// 投函したときのカーソルの位置 (画面の座標)。
+    #[save(6)]
     pub pt: Point,
 }
 

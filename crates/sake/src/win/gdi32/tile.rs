@@ -7,6 +7,7 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
+use sake_save::Save;
 use crate::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
@@ -36,35 +37,44 @@ const BS_DIBPATTERN: u32 = 5;
 const UNKNOWN_USAGE: u32 = 3;
 
 /// 色の模様の画素 (上の行から)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Painting {
     /// 32 ビットの値 (上の 8 ビット・赤・緑・青)。
+    #[save(1)]
     pub words: Vec<u32>,
     /// 網かけをせずに白黒のビットマップへ塗ると白になる画素 ([`white_of`])。
+    #[save(2)]
     pub whites: Vec<bool>,
 }
 
 /// 模様の画素 (上の行から)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Cells {
     /// 白黒: 真が背景の色、偽が文字の色。
-    Mono(Vec<bool>),
+    #[save(1)]
+    Mono(#[save(1)] Vec<bool>),
     /// 色。
-    Color(Painting),
+    #[save(2)]
+    Color(#[save(1)] Painting),
 }
 
 /// ビットマップの模様。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Tile {
     /// 幅。
+    #[save(1)]
     pub width: u32,
     /// 高さ。
+    #[save(2)]
     pub height: u32,
     /// 画素 (幅 × 高さ)。
+    #[save(3)]
     pub cells: Cells,
     /// 元のビットマップの形式 (装置のビットマップは白黒が 1 ビット、色が 32 ビット)。
+    #[save(4)]
     pub depth: Depth,
     /// LOGBRUSH の形。
+    #[save(5)]
     pub style: u32,
 }
 

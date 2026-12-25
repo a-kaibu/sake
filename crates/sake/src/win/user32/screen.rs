@@ -222,7 +222,7 @@ fn handover(parent: Hwnd, screen: Hwnd, owner: u32) -> Vec<Step> {
     vec![
         Step::Effect(Effect::Partner(Some(screen))),
         Step::Effect(Effect::Deactivate),
-        Step::Send(Send { hwnd: parent, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(screen.0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) }),
+        Step::Send(Send { hwnd: parent, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(screen.0), check: Check::ZeroUnsupported }),
         values(WM_ACTIVATE, 0, screen.0),
         values(WM_ACTIVATEAPP, 0, owner),
         Step::Unfocus,

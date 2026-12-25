@@ -6,6 +6,7 @@
 //!
 //! 順と答えの扱いは Windows 実機で測った (guest/vectored.golden)。
 
+use sake_save::Save;
 use super::*;
 
 /// ハンドラの一覧。
@@ -32,19 +33,24 @@ const MIDDLE: u32 = 0x4000_0000;
 /// プロセスの二つの一覧。登録の番号 (ゲストへ返す値) の順が呼ぶ順で、番号は二つの一覧を通じて二度使わない。
 /// 配送は呼んでいる番号だけを覚えて次をその番号より後から探すので、呼ばれている間に足しても外しても、
 /// 残りの順は崩れない。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(in crate::win) struct Vectored {
+    #[save(1)]
     exceptions: BTreeMap<u32, u32>,
+    #[save(2)]
     continues: BTreeMap<u32, u32>,
+    #[save(3)]
     numbers: Numbers,
 }
 
 /// 登録の番号の、使った範囲 (`lowest` 以上 `next` 未満)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Numbers {
     /// 先頭へ最後に足した番号。
+    #[save(1)]
     lowest: u32,
     /// 末尾へ次に足す番号。
+    #[save(2)]
     next: u32,
 }
 

@@ -7,6 +7,7 @@
 mod proofs;
 
 
+use sake_save::Save;
 use kome::ProcessId;
 
 use crate::end::End;
@@ -20,7 +21,8 @@ use crate::win::user32::{Hwnd, Rect, User};
 use crate::win::{Reply, Windows, state};
 
 /// 開いている部品 (そのウィンドウから、覚えたことへ)。
-#[derive(Debug)]
+#[derive(Debug, Save)]
+#[save(transparent)]
 pub(in crate::win) struct Pages<T = Opened>(Vec<(Hwnd, T)>);
 
 impl<T> Default for Pages<T> {
@@ -30,11 +32,13 @@ impl<T> Default for Pages<T> {
 }
 
 /// 開いている部品一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Opened {
     /// 部品を開いたプロセス。
+    #[save(1)]
     process: ProcessId,
     /// 最後に知らせた場所。
+    #[save(2)]
     told: PagePlace,
 }
 

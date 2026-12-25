@@ -11,6 +11,7 @@
 //! 規則は全て Windows 実機で測った (guest/filemap.golden・guest/filemap2.golden・guest/sharemap.golden)。ファイルを裏にする
 //! 写像は [`backed`] にある。
 
+use sake_save::Save;
 use crate::guest::Va;
 use crate::win::args::{AccessMask, Bool32, DataLength, Number, Protection};
 use kome::{BackingId, Prot};
@@ -73,7 +74,8 @@ const BAD_EXE_FORMAT: WinError = WinError::code::<193>();
 const VIEW_ALIGN: u32 = 0x1_0000;
 
 /// 写像の鍵 (プロセスの中で写像を一つに決める番号)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent)]
 pub struct SectionKey(u32);
 
 #[cfg(kani)]
@@ -85,36 +87,48 @@ impl SectionKey {
 }
 
 /// 写像の権限 (CreateFileMappingA の保護の指定の PAGE_*)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum SectionProtect {
     /// PAGE_READONLY
+    #[save(1)]
     ReadOnly,
     /// PAGE_READWRITE
+    #[save(2)]
     ReadWrite,
     /// PAGE_WRITECOPY
+    #[save(3)]
     WriteCopy,
     /// PAGE_EXECUTE_READ
+    #[save(4)]
     ExecuteRead,
     /// PAGE_EXECUTE_READWRITE
+    #[save(5)]
     ExecuteReadWrite,
 }
 
 /// 見え方の権限 (MapViewOfFile のアクセスから決まる、VirtualQuery の AllocationProtect)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum ViewKind {
     /// アクセス 0 (PAGE_NOACCESS)。
+    #[save(1)]
     NoAccess,
     /// 読むだけ (PAGE_READONLY)。
+    #[save(2)]
     Read,
     /// 読み書き (PAGE_READWRITE)。
+    #[save(3)]
     Write,
     /// 読んで実行 (PAGE_EXECUTE_READ)。
+    #[save(4)]
     ExecuteRead,
     /// 読み書きと実行 (PAGE_EXECUTE_READWRITE)。
+    #[save(5)]
     ExecuteWrite,
     /// 書くまで共有 (PAGE_WRITECOPY)。
+    #[save(6)]
     Copy,
     /// 書くまで共有して実行 (PAGE_EXECUTE_WRITECOPY)。
+    #[save(7)]
     ExecuteCopy,
 }
 
@@ -194,16 +208,20 @@ pub(in crate::win) const fn section_spec(value: u32) -> SectionSpec {
 }
 
 /// ハンドルが許す見え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum SectionRights {
     /// 作ったハンドルか FILE_MAP_ALL_ACCESS で開いたハンドル: どの見え方も。
+    #[save(1)]
     All,
     /// FILE_MAP_READ か FILE_MAP_COPY で開いたハンドル (kernel32 は FILE_MAP_COPY を FILE_MAP_READ で開く。
     /// guest/filemap2.golden の open.copy.view_read)。
+    #[save(2)]
     Read,
     /// FILE_MAP_WRITE で開いたハンドル。
+    #[save(3)]
     Write,
     /// FILE_MAP_READ | FILE_MAP_WRITE で開いたハンドル。
+    #[save(4)]
     ReadWrite,
 }
 

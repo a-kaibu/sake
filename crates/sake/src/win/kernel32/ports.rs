@@ -44,19 +44,25 @@ pub struct PortKey {
 }
 
 /// ファイルを結んだポートと、知らせに付ける値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Binding {
+    #[save(1)]
     pub(in crate::win) port: PortKey,
+    #[save(2)]
     pub(in crate::win) key: u32,
 }
 
 /// 一つの知らせ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Packet {
+    #[save(1)]
     pub(in crate::win) key: u32,
     /// OVERLAPPED の番地 (頼んだ知らせでは渡された値のまま)。
+    #[save(2)]
     pub(in crate::win) overlapped: u32,
+    #[save(3)]
     pub(in crate::win) status: Status,
+    #[save(4)]
     pub(in crate::win) count: u32,
 }
 
@@ -92,38 +98,50 @@ pub enum Want {
 }
 
 /// 起こしたスレッドへ渡すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Handed {
-    Packet(Packet),
+    #[save(1)]
+    Packet(#[save(1)] Packet),
     /// 待つ間にポートが閉じた。
+    #[save(2)]
     Abandoned,
 }
 
 /// ポートに付いたスレッド (最後に知らせを求めたポートに、次に別のポートで求めるか終わるまで付く)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Worker {
+    #[save(1)]
     port: PortKey,
     /// 動いている (ポートの動いている数に入る) か。
+    #[save(2)]
     running: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Port {
     /// 同時に動かす数の上限。
+    #[save(1)]
     limit: u32,
     /// 付いて動いているスレッドの数。
+    #[save(2)]
     running: u32,
+    #[save(3)]
     packets: VecDeque<Packet>,
     /// 待つスレッド (待ち始めた順)。
+    #[save(4)]
     waiters: Vec<ThreadId>,
 }
 
 /// プロセスの完了ポート。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Ports {
+    #[save(1)]
     next: u32,
+    #[save(2)]
     ports: BTreeMap<PortKey, Port>,
+    #[save(3)]
     workers: BTreeMap<ThreadId, Worker>,
+    #[save(4)]
     handed: BTreeMap<ThreadId, Handed>,
 }
 

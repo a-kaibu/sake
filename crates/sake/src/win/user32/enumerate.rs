@@ -29,6 +29,7 @@
 //!
 //! 測っていない使い方 (Z 順を測っていないウィンドウまで進む列挙、作成か破棄の途中のウィンドウ) は `Unsupported`。
 
+use sake_save::Save;
 use crate::win::WinError;
 use crate::win::args::{Param, ThreadNumber};
 use crate::win::cases::User32Case;
@@ -41,7 +42,8 @@ use super::{Encoding, Hwnd, Life, Window, class_key};
 use crate::run::CodePage;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::leaf::Shelf;
+use crate::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::kernel32::codepage::{cp932::Invalid, widen};
 use crate::win::{Reply, state};
@@ -61,13 +63,17 @@ pub static APIS: [Api; 7] = [
 ];
 
 /// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Enumeration {
+    #[save(1)]
     proc_addr: u32,
+    #[save(2)]
     data: u32,
+    #[save(3)]
     rest: Vec<Hwnd>,
     /// 残りの後ろに Z 順を測っていないウィンドウがあれば、列挙を始めた API。
-    beyond: Option<&'static str>,
+    #[save(4)]
+    beyond: Option<&'static Api>,
 }
 
 /// 次のウィンドウの呼び返し、無ければ `answer`。
@@ -91,7 +97,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumerat
         return Ok(Reply::Call(Callback { target, args, then: Then::Enumerate }));
     }
     match enumeration.beyond {
-        Some(api) => Err(unsupported(api, User32Case::EnumUnmeasuredOrder)),
+        Some(api) => Err(unsupported(api.name, User32Case::EnumUnmeasuredOrder)),
         None => Ok(Reply::Return(answer)),
     }
 }
@@ -105,8 +111,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumerat
 /// - 失敗: 変えうる ctx — 列挙を外した後で止まる
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Param), (Vec<Hwnd>, Option<&str>), u32) -> Result<Reply, End>)]
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (Va, Param), (rest, beyond): (Vec<Hwnd>, Option<&'static str>), empty: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Param), (Vec<Hwnd>, Option<&Api>), u32) -> Result<Reply, End>)]
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (Va, Param), (rest, beyond): (Vec<Hwnd>, Option<&'static Api>), empty: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
     next(ctx, thread, Enumeration { proc_addr: proc_addr.get(), data: data.0, rest, beyond }, empty)
 }
@@ -193,7 +199,8 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, 
         order.reverse();
         rest = order;
     }
-    begin(ctx, asked, (rest, (visible && shared).then_some(api)), TRUE)
+    let beyond = if visible && shared { Some(Shelf::BASE.own(Dll::User32, api)?) } else { None };
+    begin(ctx, asked, (rest, beyond), TRUE)
 }
 
 /// # 契約

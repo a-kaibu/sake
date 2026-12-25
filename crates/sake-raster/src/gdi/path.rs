@@ -1,5 +1,6 @@
 //! DC のパス: BeginPath から EndPath までの記録と、できたパス (guest/gdipath.golden と kikizake の GDI.PATH)。
 
+use sake_save::Save;
 use std::ops::Range;
 
 use super::figure::{Figure, Segment, Spot, whole};
@@ -9,11 +10,13 @@ use super::{Rows, polygon, scan};
 use crate::division::floor_div;
 
 /// 記録の間のパス。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Recording {
     /// 記録した輪郭。どれも線か曲線を持つ。
+    #[save(1)]
     figures: Vec<Figure>,
     /// 最後の輪郭を足した後で、位置を動かすか写像を変えたか。
+    #[save(2)]
     lifted: bool,
 }
 
@@ -69,9 +72,10 @@ pub fn nearest((x, y): (i32, i32)) -> (i64, i64) {
 }
 
 /// 記録を終えたパス。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Path {
     /// 輪郭の並び。
+    #[save(1)]
     figures: Vec<Figure>,
 }
 
@@ -149,15 +153,18 @@ impl Loops {
 }
 
 /// DC のパスの状態。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub enum Bracket {
     /// パスは無い。
     #[default]
+    #[save(1)]
     None,
     /// 記録の途中。
-    Open(Recording),
+    #[save(2)]
+    Open(#[save(1)] Recording),
     /// 記録を終えた。
-    Closed(Path),
+    #[save(3)]
+    Closed(#[save(1)] Path),
 }
 
 impl Bracket {

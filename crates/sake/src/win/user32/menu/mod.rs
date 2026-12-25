@@ -30,6 +30,7 @@ pub(crate) mod rect;
 pub(crate) mod resource;
 pub(crate) mod whole;
 
+use sake_save::Save;
 use sake_num::Clamped;
 use crate::win::args::{Hmenu, MenuItem};
 use crate::win::cases::User32Case;
@@ -95,13 +96,16 @@ const MEASURE_WORDS: usize = 23;
 const ODT_MENU: u32 = 1;
 
 /// メニュー。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Menu {
     /// 項目 (位置の順)。
+    #[save(1)]
     pub items: Vec<Item>,
     /// メニューの行としての状態 (UAHMENU の旗)。
+    #[save(2)]
     pub bar: Bar,
     /// メニュー全体の欄 (SetMenuInfo)。
+    #[save(3)]
     pub whole: whole::Whole,
 }
 
@@ -124,15 +128,20 @@ impl Menu {
 pub struct NotMenu;
 
 /// メニューの集まり。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Menus {
+    #[save(1)]
     menus: BTreeMap<u32, Menu>,
     /// ウィンドウのメニューのまま DestroyMenu で壊されたメニュー。ハンドルは無効でも、別のメニューに替えるまで行に残る。
+    #[save(2)]
     kept: BTreeMap<u32, Menu>,
+    #[save(3)]
     next: u32,
     /// GetSystemMenu をまだ呼んでいないウィンドウがどれも使う、初めのシステムメニュー ([`system::system_bar`])。
+    #[save(4)]
     first_system: Option<system::MadeSystemMenu>,
     /// GetSystemMenu で作ったシステムメニュー (持つウィンドウが少ないので、[`super::Window`] には番号だけを置く)。
+    #[save(5)]
     systems: Vec<system::MadeSystemMenu>,
 }
 
@@ -432,11 +441,13 @@ impl Menus {
 }
 
 /// ウィンドウのメニューと、並べた最上段の項目。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct WindowMenu {
     /// メニューのハンドル。
+    #[save(1)]
     pub handle: u32,
     /// 最上段の項目の長方形 (ウィンドウの左上からの座標)。まだ並べていないか、位置で消して忘れたなら空。
+    #[save(2)]
     pub items: Box<[Rect]>,
 }
 
@@ -526,32 +537,44 @@ pub(super) fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i
 }
 
 /// メニューの行を計るメッセージの lParam。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Measure {
     /// WM_UAHINITMENU の UAHMENU。
+    #[save(1)]
     Init {
         /// メニュー。
+        #[save(1)]
         menu: u32,
         /// 計る DC。
+        #[save(2)]
         dc: Hgdi,
         /// メニューの旗 ([`Bar::flags`])。
+        #[save(3)]
         flags: u32,
     },
     /// WM_UAHMEASUREMENUITEM の UAHMEASUREMENUITEM。
+    #[save(2)]
     Item {
         /// メニュー。
+        #[save(1)]
         menu: u32,
         /// 計る DC。
+        #[save(2)]
         dc: Hgdi,
         /// 項目の位置。
+        #[save(3)]
         position: u32,
         /// 項目の番号かサブメニューのハンドル。
+        #[save(4)]
         item: u32,
         /// 文字の幅の和。
+        #[save(5)]
         text: i32,
         /// 既定の処理の前の高さ ([`MenuFont::height_before`])。
+        #[save(6)]
         height_before: i32,
         /// メニューの旗 ([`Bar::flags`])。
+        #[save(7)]
         flags: u32,
     },
 }
@@ -629,17 +652,22 @@ pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<R
 }
 
 /// メニューの行を並べ終えたときの WM_NCCALCSIZE の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Placing {
     /// ウィンドウ。
+    #[save(1)]
     pub hwnd: Hwnd,
     /// 書く長方形の番地 (WM_NCCALCSIZE の lParam)。
+    #[save(2)]
     pub lparam: u32,
     /// 渡されたウィンドウの長方形。
+    #[save(3)]
     pub rect: Rect,
     /// 計った DC。
+    #[save(4)]
     pub dc: Hgdi,
     /// 既定の処理を呼んだスレッドと番地。
+    #[save(5)]
     pub(crate) at: At,
 }
 

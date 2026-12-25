@@ -1,5 +1,6 @@
 //! 一覧が親に送る、項目の知らせ (WM_MEASUREITEM・WM_DRAWITEM・WM_DELETEITEM)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::le_bytes;
 use crate::win::ctx::Ctx;
@@ -23,35 +24,48 @@ const ODT_LISTBOX: u32 = 2;
 const ASKED_HEIGHT: u32 = 18;
 
 /// 項目の知らせ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Note {
     /// 高さを尋ねる。
+    #[save(1)]
     Measure {
         /// 一覧。
+        #[save(1)]
         list: Hwnd,
         /// 番号。
+        #[save(2)]
         item: u32,
         /// itemData (足した文字の番地。Windows では変換した文字の番地で、実行ごとに違う)。
+        #[save(3)]
         data: u32,
     },
     /// 描かせる。
+    #[save(2)]
     Draw {
         /// 一覧。
+        #[save(1)]
         list: Hwnd,
         /// 番号。
+        #[save(2)]
         item: u32,
         /// ODA_*。
+        #[save(3)]
         action: u16,
         /// ODS_*。
+        #[save(4)]
         state: u16,
         /// 描く DC。
+        #[save(5)]
         dc: Hgdi,
     },
     /// 消した。
+    #[save(3)]
     Delete {
         /// 一覧。
+        #[save(1)]
         list: Hwnd,
         /// 番号。
+        #[save(2)]
         item: u32,
     },
 }

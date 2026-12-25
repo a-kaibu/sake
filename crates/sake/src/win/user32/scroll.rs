@@ -21,6 +21,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -96,15 +97,19 @@ impl Side {
 }
 
 /// 一つのバーの範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Range {
     /// 最小 (nMin)。
+    #[save(1)]
     min: i32,
     /// 最大 (nMax)。
+    #[save(2)]
     max: i32,
     /// ページ (nPage)。
+    #[save(3)]
     page: u32,
     /// 位置 (nPos)。
+    #[save(4)]
     pos: i32,
 }
 
@@ -169,9 +174,11 @@ impl Range {
 }
 
 /// 縦横の範囲の組。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Ranges {
+    #[save(1)]
     horizontal: Range,
+    #[save(2)]
     vertical: Range,
 }
 
@@ -203,28 +210,34 @@ impl Ranges {
 }
 
 /// 前の呼び出しの跡: 次に範囲を置く呼び出しが最後のエラーを 0 にするか。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) enum Trail {
     /// 次の呼び出しは 0 にする (まだ範囲を置いていないか、前の呼び出しがバーの見えないまま枠を変えなかった)。
     #[default]
+    #[save(1)]
     Clears,
     /// 次の呼び出しは変えない (前の呼び出しが枠を変えたか、バーが見える)。
+    #[save(2)]
     Keeps,
     /// SIF_DISABLENOSCROLL で置いた後 (次の呼び出しを測っていない)。
+    #[save(3)]
     Disabled,
 }
 
 /// 範囲の組の覚え。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) enum Memory {
     /// 無い。
     #[default]
+    #[save(1)]
     Absent,
     /// 最後のバーを消して捨てた。GetScrollPos は無いと答え、GetScrollInfo だけが既定の組を答える (guest/wizscroll.golden の h.fit3 と
     /// guest/scrollbars.golden の VHvhq)。
+    #[save(2)]
     Erased,
     /// 有る。
-    Held(Ranges),
+    #[save(3)]
+    Held(#[save(1)] Ranges),
 }
 
 impl Memory {
@@ -246,9 +259,11 @@ impl Memory {
 }
 
 /// ウィンドウのスクロールバーの覚え。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Scroll {
+    #[save(1)]
     memory: Memory,
+    #[save(2)]
     trail: Trail,
 }
 

@@ -5,6 +5,7 @@
 //! 番号は空いた最も小さいものを渡し、`TlsFree` は全てのスレッドのその番号の値を 0 にする
 //! (guest/slots.golden)。
 
+use sake_save::Save;
 use crate::win::abi::{self, Guest};
 use crate::win::args::Index;
 use std::collections::BTreeSet;
@@ -41,8 +42,9 @@ const ALL: u32 = 1088;
 const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
 
 /// 使っている番号。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Slots {
+    #[save(1)]
     used: BTreeSet<u32>,
 }
 

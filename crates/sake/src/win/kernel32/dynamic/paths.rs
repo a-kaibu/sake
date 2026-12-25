@@ -1,5 +1,6 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
+use sake_save::Save;
 use crate::win::api::Dll;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
@@ -353,7 +354,8 @@ impl Kernel32 {
 
 /// クラスだけの DLL の測った組 ([`ClassDll::sets`]) の位置。表の DLL の状態 ([`super::TableModule`]) の詰め物に収まるように
 /// 1 バイトで持つ (起動のときに作る表の大きさを増やさない)。組の数が 256 以下であることは [`CLASS_DLLS`] の後の定数の検査が確かめる。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub(in crate::win) struct SetIndex(u8);
 
 impl SetIndex {

@@ -13,6 +13,7 @@
 //!
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use crate::end::End;
@@ -42,7 +43,8 @@ const LIMIT: u32 = 4080;
 const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
 
 /// FLS の番号 (1 から 4079)。値は [`Index::of`] からだけ作る。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
+#[save(transparent, valid = |index: &Index| (1..LIMIT).contains(&index.0))]
 pub(in crate::win) struct Index(u32);
 
 impl Index {
@@ -74,24 +76,30 @@ impl FromArg for Raw {
 }
 
 /// 一つのスレッドかファイバーの欄。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Slots {
     /// 欄を作った順 (FlsFree の後始末の順)。
+    #[save(1)]
     born: u64,
     /// 0 でない値。
+    #[save(2)]
     values: BTreeMap<Index, u64>,
 }
 
 /// 番号と、スレッドごとの値。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Fls {
     /// 使っている番号と後始末の関数 (0 は無し)。
+    #[save(1)]
     used: BTreeMap<Index, u32>,
     /// 欄のあるスレッドと、その欄 (ファイバーなら今のファイバーのもの)。
+    #[save(2)]
     values: BTreeMap<ThreadId, Slots>,
     /// 眠っているファイバー (記録の番地) の欄。
+    #[save(3)]
     asleep: BTreeMap<u32, Slots>,
     /// 次に作る欄の順。
+    #[save(4)]
     next: u64,
 }
 

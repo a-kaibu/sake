@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use sake_save::Save;
 use crate::win::leaf::Requests;
 use crate::win::args::{DataLength, ExitNumber, Hinstance};
 use crate::win::cases::Kernel32Case;
@@ -49,21 +50,29 @@ const STARTF_USESTDHANDLES: u32 = 0x100;
 const DESKTOP: [u8; 15] = *b"WinSta0\\Default";
 
 /// プロセスの名前とコマンド行。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Process {
     /// 実行ファイルのパス。
+    #[save(1)]
     exe_path: String,
     /// 実行ファイルのパスの、既定の ANSI コードページのバイト (GetModuleFileNameA が書くもの)。
+    #[save(2)]
     pub(in crate::win::kernel32) exe_ansi: Vec<u8>,
     /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
+    #[save(3)]
     command_line: u32,
     /// 同じコマンド行の UTF-16 (0 の語で終わる。GetCommandLineW が返す、A 版とは別の場所)。
+    #[save(4)]
     command_line_wide: u32,
     /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
+    #[save(5)]
     desktop: u32,
+    #[save(6)]
     title: u32,
     /// 同じ名前と題の UTF-16 (どちらも 0 の語で終わる。GetStartupInfoW が渡す、A 版とは別の場所)。
+    #[save(7)]
     desktop_wide: u32,
+    #[save(8)]
     title_wide: u32,
 }
 

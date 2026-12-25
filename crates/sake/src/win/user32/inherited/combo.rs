@@ -9,6 +9,7 @@
 //! - 文字を書き込む欄が無いので、WM_SETTEXT と CB_LIMITTEXT は ERROR_INVALID_COMBOBOX_MESSAGE で -1。WM_GETTEXTLENGTH は選んだ項目の長さ。
 //! - WM_SETREDRAW は 0 を返し、TRUE なら最後のエラーを 0 にする。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::unsupported;
@@ -42,15 +43,19 @@ const CB_ERR: u32 = u32::MAX;
 const LIST_ID: u32 = 1000;
 
 /// コンボボックスの状態。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Combo {
     /// 一覧の項目 (足した順)。
+    #[save(1)]
     items: Vec<Vec<u8>>,
     /// 選んだ項目の位置。
+    #[save(2)]
     selected: Option<u32>,
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
+    #[save(3)]
     font: u32,
     /// 開く一覧のウィンドウの番号。
+    #[save(4)]
     pub(super) list: Hwnd,
 }
 

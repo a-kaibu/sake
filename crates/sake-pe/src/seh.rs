@@ -5,6 +5,7 @@
 //! Windows の例外の配送は、ハンドラを含むイメージが NO_SEH ならそのハンドラを拒み、表を持つなら
 //! 表に載るハンドラ (イメージの中の位置 RVA) だけを呼ぶ。どちらも無いイメージのハンドラは呼ぶ。
 
+use sake_save::Save;
 use super::{Defect, PeError, rva_u32};
 
 /// IMAGE_DLLCHARACTERISTICS_NO_SEH。
@@ -14,15 +15,18 @@ const TABLE: u32 = 0x40;
 const COUNT: u32 = 0x44;
 
 /// イメージのハンドラの許し。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub enum Handlers {
     /// 印が無い: どのハンドラも呼ぶ。
     #[default]
+    #[save(1)]
     Any,
     /// NO_SEH: どのハンドラも呼ばない。
+    #[save(2)]
     Never,
     /// SafeSEH の表: 載る RVA (小さい順) のハンドラだけを呼ぶ。
-    Listed(Vec<u32>),
+    #[save(3)]
+    Listed(#[save(1)] Vec<u32>),
 }
 
 impl Handlers {

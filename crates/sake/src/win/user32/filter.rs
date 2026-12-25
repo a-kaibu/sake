@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::args::{Flags, MessageNumber};
@@ -29,17 +30,20 @@ const ADD: u32 = 1;
 const REMOVE: u32 = 2;
 
 /// 表の一つのメッセージの状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Entry {
     /// 足してある。
+    #[save(1)]
     Added,
     /// 足した後で除いた。
+    #[save(2)]
     Removed,
 }
 
 /// プロセスの濾過の表 (メッセージの番号の順)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct MessageFilter {
+    #[save(1)]
     entries: Vec<(u16, Entry)>,
 }
 

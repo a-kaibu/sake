@@ -1,5 +1,6 @@
 //! スレッドのメッセージの列。
 
+use sake_save::Save;
 use std::collections::VecDeque;
 
 use kome::{Instant, ObjectId, ThreadId};
@@ -10,13 +11,16 @@ use super::message::TickCount;
 use super::{Hwnd, Message, Point, input, seq};
 
 /// スレッドが最後に取り出したメッセージの、MSG の外で尋ねる値。まだ取り出していなければどれも 0 (Windows 実機 guest/msgstate.golden の early)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Last {
     /// 時刻 (GetTickCount の値)。
+    #[save(1)]
     pub time: u32,
     /// 位置 (下位の語が横、上位の語が縦)。
+    #[save(2)]
     pub pos: u32,
     /// 入力の追加の語 (dwExtraInfo。入力でなければ 0)。
+    #[save(3)]
     pub extra: u32,
 }
 
@@ -45,39 +49,55 @@ impl Last {
 }
 
 /// スレッドのメッセージの列。投函と入力と他から送られた処理と WM_QUIT は、入った種類の印 ([`Changes`]) を立てるこの型の口からだけ積む。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Queue {
     /// 投函したメッセージ。
+    #[save(1)]
     posted: VecDeque<Message>,
     /// PostQuitMessage の終了コード。
+    #[save(2)]
     quit: Option<u32>,
     /// WM_QUIT を取り除いた後で、まだ次の取り出しをしていないか (それまで投函の印が残る。Windows 実機 guest/queuestat.golden の quit.taken)。
+    #[save(3)]
     quitting: bool,
     /// 最後に確かめた後で入った入力の種類 (MsgWaitForMultipleObjects・GetQueueStatus が見る)。
+    #[save(4)]
     changes: Changes,
     /// 最後に渡したメッセージの時刻と位置と追加の語 (GetMessageTime・GetMessagePos・GetMessageExtraInfo)。
+    #[save(5)]
     pub last: Last,
     /// 列を最後に読んだ時 (IsHungAppWindow が見る)。
+    #[save(6)]
     pub read: super::hung::Read,
     /// MsgWaitForMultipleObjects の「全て」の待ちが、対象の揃わないまま残した列の合図 ([`super::msgwait`])。
+    #[save(7)]
     pub lit: bool,
     /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
+    #[save(8)]
     pub wake: ObjectId,
     /// 入力のメッセージ (届いた順)。
+    #[save(9)]
     input: VecDeque<Queued>,
     /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
+    #[save(10)]
     incoming: VecDeque<seq::Step>,
     /// 別のスレッドから送られたメッセージを手続きで処理している間の送り手 (入れ子の内側が後ろ。`InSendMessage` が見る)。
+    #[save(11)]
     pub replying: Replies<super::sent::Sender>,
     /// 同期のキーの状態。
+    #[save(12)]
     pub keys: input::keys::Keys,
     /// キーボードのフォーカス。
+    #[save(13)]
     pub focus: seq::Focus,
     /// このスレッドのウィンドウが、フォーカスか WINNLSEnableIME で WM_IME_SETCONTEXT を受けたことがあるか ([`super::ime`])。
+    #[save(14)]
     pub ime_started: bool,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
+    #[save(15)]
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
+    #[save(16)]
     pub click: Option<input::Click>,
 }
 
@@ -409,8 +429,9 @@ const fn input_bits(kind: Kind) -> u32 {
 
 /// スレッドごとのメッセージの列 (スレッドの番号の順)。スレッドは少ないので、番号の順に並べた一つの切れ端に置く (二分探索で
 /// 引く)。BTreeMap の葉 (11 個ぶんの場所) や倍ずつ伸びる Vec (初めに 4 個ぶん) と違い、列の大きさ × 使う数に近い場所しか取らない。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Queues {
+    #[save(1)]
     slots: Vec<(ThreadId, Queue)>,
 }
 
@@ -554,9 +575,10 @@ impl Queues {
 
 /// 別のスレッドから送られたメッセージを手続きで処理している間の送り手の積み重ね (入れ子の内側が後ろ)。送り手を
 /// 積む・降ろす・先に答えるのはこの型だけで、降ろすときに一番内側の送り手と合わなければ断る。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub struct Replies<T> {
     /// 送り手と、手続きが返る前に答えたか (ReplyMessage)。
+    #[save(1)]
     senders: Vec<(T, bool)>,
 }
 

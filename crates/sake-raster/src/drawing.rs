@@ -17,6 +17,8 @@ mod tests;
 
 use std::rc::Rc;
 
+use sake_save::{LoadError, Save};
+
 use self::raster::Canvas;
 use sake_mem::guest::host_len;
 use crate::geom::Rect;
@@ -76,7 +78,8 @@ impl Stroke {
 }
 
 /// 面の画素: 元の画素と、その上にまだ塗っていない命令の列。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
+#[save(through = Painted)]
 pub struct Drawing {
     /// 幅。
     width: u16,
@@ -251,6 +254,41 @@ impl Drawing {
     pub fn shown(&self) -> Self {
         let base = if self.plain.is_some() { Rc::default() } else { Rc::clone(&self.base) };
         Drawing { base, strokes: Rc::clone(&self.strokes), strip: true, ..*self }
+    }
+}
+
+/// 保存する [`Drawing`]。溜めた命令は、いつ塗るかを選んでいるだけなので、塗った画素を書く。
+#[derive(Save)]
+struct Painted {
+    #[save(1)]
+    width: u16,
+    #[save(2)]
+    height: u16,
+    #[save(3)]
+    alpha: bool,
+    /// 行の詰まった青・緑・赤・アルファの画素。
+    #[save(4)]
+    pixels: Vec<u8>,
+}
+
+impl From<&Drawing> for Painted {
+    fn from(drawing: &Drawing) -> Painted {
+        Painted { width: drawing.width, height: drawing.height, alpha: drawing.alpha, pixels: drawing.clone().into_pixels() }
+    }
+}
+
+/// 大きさに合わない画素を拒む。
+impl TryFrom<Painted> for Drawing {
+    type Error = LoadError;
+
+    fn try_from(saved: Painted) -> Result<Drawing, LoadError> {
+        let mut drawing = Drawing::new(saved.width, saved.height, saved.alpha);
+        if saved.pixels.len() != drawing.bytes() {
+            return Err(LoadError::Malformed);
+        }
+        drawing.base = Rc::new(saved.pixels);
+        drawing.plain = None;
+        Ok(drawing)
     }
 }
 

@@ -387,6 +387,15 @@ impl Shelf {
         self.entries(dll).iter().find(|spec| spec.name == name)
     }
 
+    /// 自分の DLL `dll` の、呼ばれた関数 `name` の行。
+    ///
+    /// # 契約
+    /// - 拒む: 表に無ければ内部の不変条件の違反
+    /// - 後: [`Shelf::find`] の行
+    pub(in crate::win) fn own(self, dll: Dll, name: &str) -> Result<&'static Api, End> {
+        self.find(dll, name).ok_or(state("呼ばれた関数の行が無い"))
+    }
+
     /// `dll` の、import の記号の関数。
     ///
     /// # 契約

@@ -23,6 +23,8 @@ enum Item {
     Transparent(Ident),
     /// 代わりに書く型。型の約束は、この型からの `TryFrom` が確かめる。
     Through(Type),
+    /// 読んだ値が型の約束を守るかを確かめる関数 (`fn(&Self) -> bool`)。
+    Valid(Expr),
 }
 
 impl Parse for Item {
@@ -49,8 +51,12 @@ impl Parse for Item {
                 input.parse::<Token![=]>()?;
                 Ok(Item::Through(input.parse()?))
             }
+            "valid" => {
+                input.parse::<Token![=]>()?;
+                Ok(Item::Valid(input.parse()?))
+            }
             "transparent" => Ok(Item::Transparent(name)),
-            _ => Err(Error::new(name.span(), "番号・absent・skip・retired・transparent・through のどれかを書く")),
+            _ => Err(Error::new(name.span(), "番号・absent・skip・retired・transparent・through・valid のどれかを書く")),
         }
     }
 }
@@ -71,6 +77,7 @@ struct Outer {
     retired: Vec<LitInt>,
     transparent: Option<Ident>,
     through: Option<Type>,
+    valid: Option<Expr>,
 }
 
 /// 型か種類の `#[save(..)]` を読む。
@@ -83,6 +90,7 @@ fn outer(attrs: &[Attribute]) -> Result<Outer> {
             Item::Retired(numbers) => outer.retired.extend(numbers),
             Item::Transparent(word) => outer.transparent = Some(word),
             Item::Through(image) => outer.through = Some(image),
+            Item::Valid(check) => outer.valid = Some(check),
             Item::Absent(value) | Item::Skip(value) => return Err(Error::new(value.span(), "absent と skip は欄に付ける")),
         }
     }
@@ -106,8 +114,8 @@ fn way(field: &syn::Field) -> Result<Way> {
             Item::Absent(value) if absent.is_none() => absent = Some(value),
             Item::Skip(value) if skip.is_none() => skip = Some(value),
             Item::Number(_) | Item::Absent(_) | Item::Skip(_) => return Err(Error::new(field.span(), "同じものを二度書いている")),
-            Item::Retired(_) | Item::Transparent(_) | Item::Through(_) => {
-                return Err(Error::new(field.span(), "retired・transparent・through は型に付ける"));
+            Item::Retired(_) | Item::Transparent(_) | Item::Through(_) | Item::Valid(_) => {
+                return Err(Error::new(field.span(), "retired・transparent・through・valid は型に付ける"));
             }
         }
     }
@@ -190,12 +198,12 @@ fn transparent(fields: &Fields, word: &Ident) -> Result<(TokenStream, TokenStrea
 
 /// 型の `save` と `load` の中身。
 fn methods(input: &DeriveInput) -> Result<(TokenStream, TokenStream)> {
-    let Outer { number, retired, transparent: bare, through } = outer(&input.attrs)?;
+    let Outer { number, retired, transparent: bare, through, valid } = outer(&input.attrs)?;
     if let Some(number) = number {
         return Err(Error::new(number.span(), "番号は欄か列挙の種類に付ける"));
     }
     if let Some(image) = through {
-        if bare.is_some() || !retired.is_empty() {
+        if bare.is_some() || !retired.is_empty() || valid.is_some() {
             return Err(Error::new(image.span(), "through は単独で付ける"));
         }
         return Ok((
@@ -203,10 +211,23 @@ fn methods(input: &DeriveInput) -> Result<(TokenStream, TokenStream)> {
             quote!(<Self as ::core::convert::TryFrom<#image>>::try_from(::sake_save::Save::load(input)?).map_err(|_| ::sake_save::LoadError::Malformed)),
         ));
     }
+    let (save, load) = numbered(input, bare, &retired)?;
+    let Some(valid) = valid else { return Ok((save, load)) };
+    Ok((
+        save,
+        quote! {
+            let value: Self = { #load }?;
+            if (#valid)(&value) { Ok(value) } else { Err(::sake_save::LoadError::Malformed) }
+        },
+    ))
+}
+
+/// 欄と種類の番号のとおりの、`save` と `load` の中身。
+fn numbered(input: &DeriveInput, bare: Option<Ident>, retired: &[LitInt]) -> Result<(TokenStream, TokenStream)> {
     match (&input.data, bare) {
         (Data::Struct(data), Some(word)) if retired.is_empty() => transparent(&data.fields, &word),
         (Data::Struct(data), None) => {
-            let Body { pattern, save, load } = body(&quote!(Self), &data.fields, &retired)?;
+            let Body { pattern, save, load } = body(&quote!(Self), &data.fields, retired)?;
             Ok((quote!(let #pattern = self; #save), load))
         }
         (Data::Enum(data), None) if retired.is_empty() => {
@@ -214,8 +235,8 @@ fn methods(input: &DeriveInput) -> Result<(TokenStream, TokenStream)> {
             let (mut saves, mut loads) = (Vec::new(), Vec::new());
             for variant in &data.variants {
                 let outer = outer(&variant.attrs)?;
-                let (Some(tag), None, None) = (outer.number, outer.transparent, outer.through) else {
-                    return Err(Error::new(variant.span(), "列挙の種類には番号を付ける (transparent と through は型に付ける)"));
+                let (Some(tag), None, None, None) = (outer.number, outer.transparent, outer.through, outer.valid) else {
+                    return Err(Error::new(variant.span(), "列挙の種類には番号を付ける (transparent と through と valid は型に付ける)"));
                 };
                 let name = &variant.ident;
                 let Body { pattern, save, load } = body(&quote!(Self::#name), &variant.fields, &outer.retired)?;

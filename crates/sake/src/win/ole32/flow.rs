@@ -8,6 +8,7 @@
 //! - 終わりを越える書き込みは、書く分も入れたちょうどの大きさに GlobalReAlloc し、間は 0 になる。0 バイトの書き込みも、位置が
 //!   終わりより先なら位置まで伸ばす。
 
+use sake_save::Save;
 use kome::Resource;
 
 use crate::end::End;
@@ -24,32 +25,39 @@ use crate::win::state;
 use super::needs;
 
 /// 流れが分け合う中身。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Shared {
     /// 中身のブロックの手。固定のブロックは伸びると変わる。
+    #[save(1)]
     memory: u32,
     /// 最後の流れが消えるときに、ブロックを解放するか (fDeleteOnRelease)。
+    #[save(2)]
     delete: bool,
     /// 流れの大きさ。
+    #[save(3)]
     size: u32,
 }
 
 /// 一つの流れ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct View {
     /// 分け合う中身の番号。
+    #[save(1)]
     shared: u32,
     /// 位置。
+    #[save(2)]
     at: Spot<u32>,
 }
 
 /// 流れの位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Spot<T> {
     /// 先頭からのバイト数。
-    At(T),
+    #[save(1)]
+    At(#[save(1)] T),
     /// 番号の読み手が Windows で読み終えた所。どこまで読んだかは測っていない。先頭か終わりからの Seek で決まる。
-    Adrift(u32),
+    #[save(2)]
+    Adrift(#[save(1)] u32),
 }
 
 impl<T: Copy> Spot<T> {
@@ -82,13 +90,16 @@ impl View {
 }
 
 /// 作った流れと、その中身。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Streams {
     /// 流れ (COM の区画の番地から)。
+    #[save(1)]
     views: Counted<View>,
     /// 中身 (番号から)。参照の数は、分け合う流れの数。
+    #[save(2)]
     shared: Counted<Shared>,
     /// 次の中身の番号。
+    #[save(3)]
     next: u32,
 }
 

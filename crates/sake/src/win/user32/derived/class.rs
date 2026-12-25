@@ -9,6 +9,7 @@
 //! 受けていれば (入力の部品の読み込み)、最初の一つは riched20 と同じく ERROR_MOD_NOT_FOUND (guest/wizpaint.ja-golden。隠れたウィンドウを作るか、
 //! 活性にしないで見せただけなら 0)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::api::{Dll, unsupported};
 use crate::win::cases::User32Case;
@@ -24,15 +25,19 @@ const CS_GLOBALCLASS: u32 = 0x4000;
 const WINDOW_BRUSH: u32 = 6;
 
 /// 版 6 のクラスを問うた覚え (プロセスごと)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Queries {
     /// 問うたクラスのビット ([`Known::bit`])。
+    #[save(1)]
     asked: u8,
     /// 縦の棒のある RichEdit20A を作って、版 6 の comctl32 を使い始めたか。
+    #[save(2)]
     begun: bool,
     /// プロセスのウィンドウがフォーカスを受けたことがあるか。
+    #[save(3)]
     focused: bool,
     /// 版 6 の EDIT の手続きが WM_SETFONT を受けたことがあるか。
+    #[save(4)]
     dressed: bool,
 }
 

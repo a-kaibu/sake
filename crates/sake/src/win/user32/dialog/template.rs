@@ -9,6 +9,8 @@
 //! 解釈は純粋 (ゲストのメモリにも状態にも触れない)。長さが足りない・文字列が終わらない・知らないクラスの番号は
 //! 型の違う誤りで返す。
 
+use sake_save::Save;
+
 #[cfg(kani)]
 mod proofs;
 
@@ -22,113 +24,151 @@ const EXTENDED_VERSION: u16 = 1;
 const ORDINAL: u16 = 0xFFFF;
 
 /// 名前の欄 (番号か UTF-16 の文字列)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Name {
     /// 番号。
-    Id(u16),
+    #[save(1)]
+    Id(#[save(1)] u16),
     /// 文字列 (終わりの 0 を含まない)。
-    Text(Vec<u16>),
+    #[save(2)]
+    Text(#[save(1)] Vec<u16>),
 }
 
 /// 項目のクラス。番号の六つはシステムのクラスで、他は名前。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum ItemClass {
     /// 0x80。
+    #[save(1)]
     Button,
     /// 0x81。
+    #[save(2)]
     Edit,
     /// 0x82。
+    #[save(3)]
     Static,
     /// 0x83。
+    #[save(4)]
     ListBox,
     /// 0x84。
+    #[save(5)]
     ScrollBar,
     /// 0x85。
+    #[save(6)]
     ComboBox,
     /// 名前 (終わりの 0 を含まない UTF-16)。
-    Named(Vec<u16>),
+    #[save(7)]
+    Named(#[save(1)] Vec<u16>),
 }
 
 /// ダイアログの単位の位置と大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct DlgRect {
     /// 左。
+    #[save(1)]
     pub x: i16,
     /// 上。
+    #[save(2)]
     pub y: i16,
     /// 幅。
+    #[save(3)]
     pub cx: i16,
     /// 高さ。
+    #[save(4)]
     pub cy: i16,
 }
 
 /// テンプレートの書体。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Font {
     /// ポイント。
+    #[save(1)]
     pub points: u16,
     /// 太さ (DLGTEMPLATE には無く `None`)。
+    #[save(2)]
     pub weight: Option<u16>,
     /// 斜体の印 (DLGTEMPLATE には無く `None`)。
+    #[save(3)]
     pub italic: Option<u8>,
     /// 文字集合 (DLGTEMPLATE には無く `None`)。
+    #[save(4)]
     pub charset: Option<u8>,
     /// 書体の名前 (終わりの 0 を含まない UTF-16)。
+    #[save(5)]
     pub face: Vec<u16>,
 }
 
 /// テンプレートの一つの項目。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Item {
     /// ヘルプの番号 (DLGTEMPLATE には無く 0)。
+    #[save(1)]
     pub help_id: u32,
     /// WS_* と項目のクラスの様式。
+    #[save(2)]
     pub style: u32,
     /// WS_EX_* の様式。
+    #[save(3)]
     pub ex_style: u32,
     /// 位置と大きさ。
+    #[save(4)]
     pub units: DlgRect,
     /// 項目の番号 (DLGTEMPLATE は 16 ビットのまま、DLGTEMPLATEEX は 32 ビット)。
+    #[save(5)]
     pub id: u32,
     /// クラス。
+    #[save(6)]
     pub class: ItemClass,
     /// 文字 (番号なら資源の番号)。無ければ空の文字列。
+    #[save(7)]
     pub text: Name,
     /// 追加のバイト。
+    #[save(8)]
     pub data: Vec<u8>,
 }
 
 /// テンプレートの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Form {
     /// DLGTEMPLATE。
+    #[save(1)]
     Plain,
     /// DLGTEMPLATEEX。
+    #[save(2)]
     Extended,
 }
 
 /// 解釈したテンプレート。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Template {
     /// 形。
+    #[save(1)]
     pub form: Form,
     /// ヘルプの番号 (DLGTEMPLATE には無く 0)。
+    #[save(2)]
     pub help_id: u32,
     /// WS_* と DS_* の様式。
+    #[save(3)]
     pub style: u32,
     /// WS_EX_* の様式。
+    #[save(4)]
     pub ex_style: u32,
     /// 位置と大きさ。
+    #[save(5)]
     pub units: DlgRect,
     /// メニュー (無ければ `None`)。
+    #[save(6)]
     pub menu: Option<Name>,
     /// ウィンドウのクラス (無ければ `None` で、ダイアログのクラス #32770)。
+    #[save(7)]
     pub class: Option<Name>,
     /// 題名 (終わりの 0 を含まない UTF-16)。
+    #[save(8)]
     pub title: Vec<u16>,
     /// 書体 (DS_SETFONT が無ければ `None`)。
+    #[save(9)]
     pub font: Option<Font>,
     /// 項目 (並んだ順)。
+    #[save(10)]
     pub items: Vec<Item>,
 }
 

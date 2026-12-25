@@ -4,22 +4,31 @@
 //! ((3, 10)・(3, 1)・(3, 0) の順で拾う。形式 4)。OpenType の仕様 (Microsoft Learn) に従う。
 //! バイト列は全てビッグエンディアン。
 
+use sake_save::Save;
+
 /// OS/2 表の読む欄。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Os2 {
     /// xAvgCharWidth。
+    #[save(1)]
     pub avg: i16,
     /// usWinAscent。
+    #[save(2)]
     pub win_ascent: u16,
     /// usWinDescent。
+    #[save(3)]
     pub win_descent: u16,
     /// ulCodePageRange1 の bit 17 (cp932) が立っているか。
+    #[save(4)]
     pub cp932: bool,
     /// usWeightClass。
+    #[save(5)]
     pub weight: u16,
     /// PANOSE の bFamilyType と bSerifStyle。
+    #[save(6)]
     pub panose: super::sysface::Panose,
     /// usFirstCharIndex と usLastCharIndex。
+    #[save(7)]
     pub char_range: super::sysface::CharRange,
 }
 
@@ -28,30 +37,41 @@ pub struct Os2 {
 pub type Glyph = ((i16, i16, i16, i16), Vec<Vec<(i16, i16)>>);
 
 /// 読んだ TrueType のフォント。
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, Save)]
 pub struct Ttf {
     /// head の unitsPerEm。
+    #[save(1)]
     pub upm: u16,
     /// head の xMin・yMin・xMax・yMax。
+    #[save(2)]
     pub head_box: (i16, i16, i16, i16),
     /// hhea の ascender・descender・lineGap。
+    #[save(3)]
     pub hhea: Option<(i16, i16, i16)>,
     /// hhea の minLeftSideBearing。
+    #[save(4)]
     pub left_bearing: Option<i16>,
     /// maxp の numGlyphs。
+    #[save(5)]
     pub num_glyphs: u16,
     /// OS/2 表。
+    #[save(6)]
     pub os2: Option<Os2>,
     /// post の isFixedPitch。
+    #[save(7)]
     pub fixed_pitch: bool,
     /// hmtx の各グリフの advance。
+    #[save(8)]
     pub advances: Vec<u16>,
     /// glyf のグリフ: 境界の矩形と輪郭 (on-curve の点だけ。書き手の作るフォントは曲がらない)。
+    #[save(9)]
     pub glyphs: Vec<Option<Glyph>>,
 
     /// cmap の対応 (Unicode の符号位置からグリフの番号)。
+    #[save(10)]
     pub cmap: Vec<(u32, u16)>,
     /// 名前 1 (ファミリ。UTF-16 のまま保持)。
+    #[save(11)]
     pub family: Vec<u16>,
 }
 

@@ -12,6 +12,7 @@ mod draw;
 mod note;
 
 pub(in crate::win::user32) use self::note::{Note, bytes as note_bytes, measured};
+use sake_save::Save;
 use self::note::items;
 
 use crate::end::End;
@@ -78,24 +79,30 @@ const LB_GETITEMDATA: u32 = 0x0199;
 const LB_GETITEMHEIGHT: u32 = 0x01A1;
 
 /// 一覧の項目。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Entry {
     /// 文字。
+    #[save(1)]
     text: Vec<u8>,
     /// 高さ。
+    #[save(2)]
     height: u32,
 }
 
 /// 一覧の状態。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Items {
     /// WM_SETFONT のフォント。
+    #[save(1)]
     font: u32,
     /// 項目 (上から)。
+    #[save(2)]
     entries: Vec<Entry>,
     /// 選んだ項目。
+    #[save(3)]
     selected: Option<u32>,
     /// WM_SETFOCUS を受け、まだ WM_KILLFOCUS を受けていないか (選んだ項目にフォーカスの印がある)。
+    #[save(4)]
     focused: bool,
 }
 

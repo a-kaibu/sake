@@ -5,6 +5,7 @@
 //! (CI の Windows で測った。guest/textink.golden と guest/textkeep.golden)。機械のフォントの仮名や漢字を描くか寸法を読むだけの使い方は、
 //! 残すときと残さないときがある ([`Trace::Unsettled`]。guest/textfade.golden)。
 
+use sake_save::Save;
 use super::font::Font;
 use super::system::CLEARTYPE_QUALITIES;
 use super::sysfont_of;
@@ -38,13 +39,16 @@ pub(in crate::win) enum Unsmooth {
 }
 
 /// 選んだフォントを ClearType で使った跡。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Trace {
     /// 使っていない。
+    #[save(1)]
     Fresh,
     /// 使った。浅い面でも ClearType のまま。
+    #[save(2)]
     Kept,
     /// 使ったが、浅い面で ClearType のままかは、文字の並びと、他のフォントの前の使い方で変わる (docs/measured/gdi32.md)。
+    #[save(3)]
     Unsettled,
 }
 
@@ -116,11 +120,13 @@ impl Smooth {
 }
 
 /// DC に選んだフォントと、選んでから ClearType で使ったか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChosenFont {
     /// 選んでいるフォント。
+    #[save(1)]
     handle: Hgdi,
     /// ClearType で使った跡。
+    #[save(2)]
     trace: Trace,
 }
 

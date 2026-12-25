@@ -676,6 +676,7 @@ dependencies = [
  "sake-isa",
  "sake-mem",
  "sake-meter",
+ "sake-save",
 ]
 
 [[package]]
@@ -812,6 +813,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-raster",
+ "sake-save",
  "sake-testkit",
 ]
 
@@ -1117,6 +1119,7 @@ dependencies = [
  "sake-crt",
  "sake-mem",
  "sake-num",
+ "sake-save",
  "sake-win64",
 ]
 

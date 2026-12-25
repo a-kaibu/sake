@@ -11,6 +11,7 @@
 //! ControlProc) で、違う。どちらも CallWindowProcA で呼べ、EditProcA を据え直した後は両方とも EditProcA を返す (808 で editfocus として測った。
 //! docs/measured/user32.md)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::text::Wide;
@@ -43,11 +44,13 @@ const LIMIT: u32 = 30000;
 const API: &str = "ControlProc";
 
 /// 選んだ文字の範囲 (始めは終わり以下)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Selection {
     /// 始め。
+    #[save(1)]
     from: u32,
     /// 終わり。
+    #[save(2)]
     to: u32,
 }
 

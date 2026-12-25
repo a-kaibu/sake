@@ -7,6 +7,7 @@
 //! - 種類の確かめはハンドルの確かめより先。
 //! - 背景の処理の始まりと終わりは、その旗だけを渡したときだけ。始めれば種類は NORMAL になる。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
@@ -30,19 +31,25 @@ const BACKGROUND_BEGIN: u32 = 0x0010_0000;
 const BACKGROUND_END: u32 = 0x0020_0000;
 
 /// プロセスの優先度の種類 (低い順)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Class {
     /// IDLE_PRIORITY_CLASS。
+    #[save(1)]
     Idle,
     /// BELOW_NORMAL_PRIORITY_CLASS。
+    #[save(2)]
     BelowNormal,
     /// NORMAL_PRIORITY_CLASS。
+    #[save(3)]
     Normal,
     /// ABOVE_NORMAL_PRIORITY_CLASS。
+    #[save(4)]
     AboveNormal,
     /// HIGH_PRIORITY_CLASS。
+    #[save(5)]
     High,
     /// REALTIME_PRIORITY_CLASS。
+    #[save(6)]
     Realtime,
 }
 

@@ -7,6 +7,7 @@
 //! ([`Placement`]) は覚えて返すだけ。
 //! 開けるプロセスは自分だけ。
 
+use sake_save::Save;
 use crate::win::args::{AccessMask, Bool32, Number, ProcessNumber};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -39,7 +40,8 @@ pub(in crate::win) const PROCESSORS: u32 = 0xF;
 const MAXIMUM_PROCESSORS: u32 = 64;
 
 /// 走らせてよい CPU の、0 でないマスク ([`Mask::of`] と [`Mask::shared`] だけが作る)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent, valid = |mask: &Mask| Mask::of(mask.value()).is_some())]
 pub(in crate::win) struct Mask(u8);
 
 impl Mask {
@@ -88,11 +90,13 @@ const _: () = assert!(Mask::ALL.value() == PROCESSORS);
 /// スレッドを走らせる CPU: 割り当てのマスクと、その中の望みの CPU。
 ///
 /// 望みの CPU はいつもマスクの中にある。欄は private で、[`Placement::confine`] と [`Placement::prefer`] だけが変える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) struct Placement {
     /// 走らせてよい CPU。
+    #[save(1)]
     mask: Mask,
     /// 望みの CPU の番号。
+    #[save(2)]
     ideal: u8,
 }
 

@@ -109,7 +109,7 @@ process_globals = []
 
 [component.sake-core]
 about = "OS の人格に依らない土台: ホストの口の契約、実行器の契約と参照実行器、障害"
-dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter"]
+dependencies = ["flux-rs", "kome", "sake-cpu", "sake-guestmem", "sake-isa", "sake-mem", "sake-meter", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -262,7 +262,7 @@ process_globals = []
 
 [component.sake-font]
 about = "TrueType の解析、ヒンティング命令の実行、ClearType の描画。フォントのバイト列だけを見る"
-dependencies = ["flux-rs", "sake-raster"]
+dependencies = ["flux-rs", "sake-raster", "sake-save"]
 optional = ["libm", "proptest", "sake-testkit"]
 unsafe = false
 host_io = []
@@ -284,7 +284,7 @@ process_globals = []
 
 [component.sake-pe]
 about = "PE (exe・DLL の形式) の解析。バイト列だけを見る"
-dependencies = ["flux-rs", "kome", "sake-mem", "sake-num", "sake-win64"]
+dependencies = ["flux-rs", "kome", "sake-mem", "sake-num", "sake-win64", "sake-save"]
 optional = ["proptest", "sake-crt"]
 unsafe = false
 host_io = []

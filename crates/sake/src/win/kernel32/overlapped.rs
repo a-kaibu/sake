@@ -5,6 +5,7 @@
 //! ファイルの読み込みだけが ERROR_IO_PENDING で答える。ここでも記憶域の転送が済むまで呼んだスレッドを待たせ、済んだ結果
 //! (OVERLAPPED の欄・イベント・ファイルの合図・完了ポートの通知) を書いてから、実機と同じ答えで戻す。
 
+use sake_save::Save;
 use crate::win::args::Flags;
 use kome::{IoId, IoOutcome, ObjectId, SignalMode, SignalOp, SignalSpec};
 use sake_cpu::exec::Access;
@@ -41,47 +42,67 @@ const SKIP_PORT: u32 = 1;
 const SKIP_HANDLE: u32 = 2;
 
 /// 済んだ読み書きの結果 (OVERLAPPED の Internal に書く番号と、関数の最後のエラー)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::win) enum Status {
     /// 済んだ。
+    #[save(1)]
     Success,
     /// ファイルの終わりからの読み込み。
+    #[save(2)]
     EndOfFile,
     /// 他のハンドルの錠とぶつかる範囲の読み込み。
+    #[save(3)]
     Locked,
     /// 記憶域が拒んだ。
+    #[save(4)]
     Denied,
     /// 取り消した。
+    #[save(5)]
     Cancelled,
     /// 読んでいる間に受け取り先へ書けなくなった。
+    #[save(6)]
     BadBuffer,
     /// 終わりが符号つきの 64 ビットに収まらない読み出し。
+    #[save(7)]
     InvalidParameter,
     /// 掛けられない錠。
+    #[save(8)]
     LockNotGranted,
     /// 外す錠が無い。
+    #[save(9)]
     RangeNotLocked,
     /// 待つ間に相手の端が閉じた。
+    #[save(10)]
     PipeBroken,
     /// 64 ビットをあふれる錠の範囲。
+    #[save(11)]
     InvalidLockRange,
     /// その端ではできない頼み。
+    #[save(12)]
     InvalidRequest,
     /// サーバーが切ったパイプ。
+    #[save(13)]
     PipeDisconnected,
     /// もうつながっているパイプ。
+    #[save(14)]
     PipeConnected,
     /// 相手の端が閉じたパイプ。
+    #[save(15)]
     PipeClosing,
     /// 相手を待っているパイプ。
+    #[save(16)]
     PipeListening,
     /// 読むものの無い、待たない端。
+    #[save(17)]
     PipeEmpty,
     /// 済んでいない読み書きのあるパイプ。
+    #[save(18)]
     PipeBusy,
     /// 頼みに合わない段階か読み方のパイプ。
+    #[save(19)]
     InvalidPipeState,
     /// 読み残しのあるメッセージ。
+    #[save(20)]
     MoreData,
 }
 
@@ -147,46 +168,62 @@ impl Status {
 }
 
 /// SetFileCompletionNotificationModes で消した知らせ (一度消すと戻らない)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 struct Quiet {
     /// すぐに成功した転送を完了ポートへ知らせない。
+    #[save(1)]
     port: bool,
     /// ファイルの合図を立てない。
+    #[save(2)]
     handle: bool,
 }
 
 /// FILE_FLAG_OVERLAPPED で開いたファイル。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub(in crate::win) struct AsyncFile {
     /// ファイルのハンドルを待つ合図 (開いた時は立っている)。
+    #[save(1)]
     pub(in crate::win) signal: ObjectId,
     /// 結んだ完了ポート。
+    #[save(2)]
     port: Option<Binding>,
+    #[save(3)]
     quiet: Quiet,
 }
 
 /// 進んでいる一つの読み書き。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub(in crate::win) struct Overlap {
     /// OVERLAPPED の番地。
+    #[save(1)]
     overlapped: Va,
     /// 転送量を書く場所 (0 なら書かない)。
+    #[save(2)]
     count: Va,
+    #[save(3)]
     file: FileKey,
     /// 済んだら立てるイベント。
+    #[save(4)]
     event: Option<ObjectId>,
     /// 済んだら知らせる完了ポート (イベントの下位のビットが立っていれば知らせない)。
+    #[save(5)]
     port: Option<Binding>,
     /// FILE_FLAG_OVERLAPPED のファイルか。
+    #[save(6)]
     asynchronous: bool,
+    #[save(7)]
     reading: bool,
     /// ファイルの中の始まり。
+    #[save(8)]
     start: u64,
     /// 読み込む先 (書き込みでは使わない)。
+    #[save(9)]
     buffer: Va,
     /// 求めた長さ。
+    #[save(10)]
     len: u32,
     /// 記憶域の転送の結果と、転送したバイト数。
+    #[save(11)]
     settled: Option<(Status, u32)>,
 }
 

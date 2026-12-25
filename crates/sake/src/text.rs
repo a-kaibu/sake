@@ -13,10 +13,12 @@
 //! `String::from_utf16`・`from_utf16_lossy`・`char::decode_utf16` は clippy.toml が禁じる。単位を一つずつ `char::from_u32` で
 //! 文字にすることもしない (対のサロゲートが壊れる)。
 
+use sake_save::Save;
 use std::fmt;
 
 /// ゲストの UTF-16 の文字列 (終わりの 0 を含めない)。単位はどの値でもよい (対になっていないサロゲートも)。
-#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
+#[save(transparent)]
 pub struct Wide(Vec<u16>);
 
 impl Wide {
@@ -136,7 +138,8 @@ impl CodePoint {
 
 /// WTF-8 のバイトの並び (<https://simonsapin.github.io/wtf-8/>)。対になったサロゲートは 4 バイトの一つの符号点で、
 /// 対になっていないサロゲートだけを 3 バイトで書く (同じ単位の並びはいつも同じバイトになる)。比べる順は符号点の順。
-#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
+#[save(transparent, valid = |name: &Wtf8| wtf8(&name.0))]
 pub struct Wtf8(Vec<u8>);
 
 /// サロゲートの範囲。
@@ -145,6 +148,21 @@ const SURROGATES: std::ops::RangeInclusive<u32> = 0xD800..=0xDFFF;
 const HIGH: std::ops::RangeInclusive<u16> = 0xD800..=0xDBFF;
 /// 下位のサロゲートの範囲。
 const LOW: std::ops::RangeInclusive<u16> = 0xDC00..=0xDFFF;
+
+/// バイトの並びが WTF-8 か。
+fn wtf8(mut rest: &[u8]) -> bool {
+    let mut after_high = false;
+    while !rest.is_empty() {
+        let Some((code, next)) = decode(rest) else { return false };
+        let unit = u16::try_from(code).ok();
+        if after_high && unit.is_some_and(|unit| LOW.contains(&unit)) {
+            return false;
+        }
+        after_high = unit.is_some_and(|unit| HIGH.contains(&unit));
+        rest = next;
+    }
+    true
+}
 
 impl Wtf8 {
     /// UTF-16 の単位の並びを WTF-8 にする (損なわない)。
@@ -171,18 +189,7 @@ impl Wtf8 {
     /// 篩型で絞らない: バイトはどの値でも (確かめるだけ)
     #[must_use]
     pub fn from_bytes(bytes: Vec<u8>) -> Option<Wtf8> {
-        let mut rest = bytes.as_slice();
-        let mut after_high = false;
-        while !rest.is_empty() {
-            let (code, next) = decode(rest)?;
-            let unit = u16::try_from(code).ok();
-            if after_high && unit.is_some_and(|unit| LOW.contains(&unit)) {
-                return None;
-            }
-            after_high = unit.is_some_and(|unit| HIGH.contains(&unit));
-            rest = next;
-        }
-        Some(Wtf8(bytes))
+        if wtf8(&bytes) { Some(Wtf8(bytes)) } else { None }
     }
 
     /// バイトの並び。

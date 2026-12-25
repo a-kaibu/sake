@@ -5,6 +5,7 @@
 //! Windows 実機 (guest/dialog.golden) の GW_CHILD・GW_HWNDNEXT はテンプレートの項目の順に辿る。子の長方形も親と同じ
 //! 画面の座標で持つ。子は自分の WS_VISIBLE と、親から上の全てが見えるときだけ見える (IsWindowVisible)。
 
+use sake_save::Save;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -18,36 +19,47 @@ use super::seq::{Done, Effect, Send, Step};
 use super::{Encoding, Hwnd};
 
 /// ウィンドウの家族の中の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Family {
     /// 親の無いウィンドウ (持ち主も無い)。
+    #[save(1)]
     Top,
     /// 親の無い、持ち主のあるウィンドウ (WS_CHILD の無い様式で hWndParent を渡したもの)。
+    #[save(2)]
     Owned {
         /// 持ち主 (子でないウィンドウ)。
+        #[save(1)]
         owner: Hwnd,
     },
     /// 子のウィンドウ (WS_CHILD)。
+    #[save(3)]
     Child {
         /// 親。
+        #[save(1)]
         parent: Hwnd,
         /// 子の番号 (GWL_ID)。
+        #[save(2)]
         id: u32,
     },
 }
 
 /// ウィンドウの手続きの持ち主。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Role {
     /// ゲストが登録したクラスのウィンドウ。
+    #[save(1)]
     Guest,
     /// システムのクラスの手続きを受け継いだゲストのクラスのウィンドウ (元の手続きが WM_NCCREATE を受けた後、[`super::derived`])。
-    Derived(Box<super::derived::Derived>),
+    #[save(2)]
+    Derived(#[save(1)] Box<super::derived::Derived>),
     /// システムのコントロール (手続きはホストの [`super::control`])。
-    Control(super::control::Control),
+    #[save(3)]
+    Control(#[save(1)] super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
-    Dialog(super::dialog::Modal),
+    #[save(4)]
+    Dialog(#[save(1)] super::dialog::Modal),
     /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
+    #[save(5)]
     Screen,
 }
 

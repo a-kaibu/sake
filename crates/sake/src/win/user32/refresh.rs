@@ -4,6 +4,7 @@
 //! 一度得た DC を返さずに持ち続けて描くゲーム (体験版 0e23・f5b8 の ANIM のエンジン) もあるので、DC を返したときと
 //! EndPaint のほかに、画面の書き換えの周期ごとにも、前に見せてから描いた面を見せる。
 
+use sake_save::Save;
 use kome::Instant;
 
 use crate::win::{Env, Windows};
@@ -17,7 +18,8 @@ const PERIOD: u64 = 15_625_000;
 const _: () = assert!(1_000_000_000 % FREQUENCY == 0 && 1_000_000_000 / FREQUENCY == 15_625_000, "書き換えの周期が画面の周波数と違う");
 
 /// 次の画面の書き換えの時刻 (ナノ秒)。始めは 0 で、書き換えるごとに一周期の後になる。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Refresh(u64);
 
 impl Refresh {

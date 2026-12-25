@@ -102,6 +102,7 @@ proptest! {
                 prop_assert_eq!(late.pixels(), pixels);
             }
         }
+        prop_assert_eq!(&sake_save::read::<Drawing>(&sake_save::write(&late)), &Ok(late.clone()));
         prop_assert_eq!(&late, &early);
         for (seen, pixels) in shown {
             let mut pixels = Rc::unwrap_or_clone(pixels);

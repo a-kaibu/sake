@@ -16,6 +16,7 @@ sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-mem.workspace = true
 sake-meter.workspace = true
+sake-save.workspace = true
 
 [lints]
 workspace = true

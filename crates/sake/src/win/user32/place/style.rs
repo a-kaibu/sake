@@ -1,5 +1,6 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 use super::{WS_EX_TOPMOST, offscreen};
@@ -27,17 +28,20 @@ pub(in crate::win::user32) const fn kept_style(value: u32, child: bool) -> u32 {
 }
 
 /// 様式の書き換えで隠した (WS_VISIBLE だけを外した) ウィンドウの、前に得た DC の描ける範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum DcRange {
     /// 見えていたときのまま。
+    #[save(1)]
     Kept,
     /// 隠した後に置き直すか GetDC を呼び、空になった。
+    #[save(2)]
     Empty,
 }
 
 /// 様式の書き換えで隠したウィンドウの表。ShowWindow や SetWindowPos で隠すのと違い、Windows は前に得た DC の描ける範囲を
 /// 隠した時には作り直さない (Windows 実機 guest/restyle.golden の draw)。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub(in crate::win) struct StyleHidden(BTreeMap<Hwnd, DcRange>);
 
 impl StyleHidden {

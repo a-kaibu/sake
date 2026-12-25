@@ -4,6 +4,8 @@
 //! 覚えていない名前は、ファイルなら ARCHIVE、ディレクトリなら印の無いもの (どちらも作った直後の Windows と同じ)。
 //! どの立つ所を残し、どれを捨てるかは CI の Windows (windows-2025) で測った (guest/fileattr.golden の bit.*・create.*・over.*)。
 
+use sake_save::Save;
+
 /// FILE_ATTRIBUTE_READONLY。
 pub const READONLY: u32 = 0x1;
 /// FILE_ATTRIBUTE_HIDDEN。
@@ -35,7 +37,8 @@ pub const SETTABLE: u32 = READONLY | HIDDEN | SYSTEM | ARCHIVE | TEMPORARY | OFF
 const CREATABLE: u32 = READONLY | HIDDEN | SYSTEM | TEMPORARY | OFFLINE;
 
 /// 名前が持つ属性の印 (DIRECTORY と NORMAL を除いた、`SETTABLE` の中の立つ所)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Attributes(u32);
 
 impl Attributes {
@@ -130,12 +133,14 @@ impl Attributes {
 }
 
 /// 道筋ごとに覚える属性 (ファイルかディレクトリか)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Marks {
     /// ファイルの印。
-    File(Attributes),
+    #[save(1)]
+    File(#[save(1)] Attributes),
     /// ディレクトリの印。
-    Directory(Attributes),
+    #[save(2)]
+    Directory(#[save(1)] Attributes),
 }
 
 impl Marks {

@@ -40,9 +40,10 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 const IID_ERROR_INFO: [u8; 16] = [0x20, 0xB1, 0xF2, 0x1C, 0x7D, 0x54, 0x1B, 0x10, 0x8E, 0x65, 0x08, 0x00, 0x2B, 0x2B, 0xD1, 0x19];
 
 /// 一つのスレッドの情報。情報に触れたスレッドだけが持つ。
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
 struct Slot {
     /// 持っている情報 (IErrorInfo を出すオブジェクト)。0 は無し。
+    #[save(1)]
     held: u32,
 }
 
@@ -77,7 +78,8 @@ impl Slot {
 }
 
 /// スレッドごとの情報。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
+#[save(transparent)]
 pub struct Errors(BTreeMap<ThreadId, Slot>);
 
 impl Errors {
