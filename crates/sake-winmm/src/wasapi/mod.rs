@@ -18,7 +18,7 @@ pub mod vtables;
 
 use sake_save::Save;
 use sake::win::args::ComObject;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use self::stream::Stream;
 use super::Winmm;

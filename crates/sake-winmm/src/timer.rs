@@ -11,7 +11,7 @@ use sake_save::Save;
 use sake::win::args::{DataLength, Flags, Millis, Param, TimerNumber};
 use crate::cases::WinmmCase;
 use sake::win::abi::{self, Guest};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::num::NonZeroU32;
 
 use kome::{Deadline, Duration, Instant, ObjectId, SignalOp, ThreadId};

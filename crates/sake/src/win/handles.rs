@@ -6,7 +6,7 @@
 pub mod key;
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 
 use kome::ObjectId;
 

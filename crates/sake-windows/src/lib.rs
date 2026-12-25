@@ -23,7 +23,7 @@ pub type Session<H, X> = sake::session::Session<H, X, All>;
 #[must_use]
 pub fn ledger() -> Ledger {
     let shapes = Shapes::default();
-    let mut roots = std::collections::BTreeMap::from([("save".to_owned(), sake::run::saved_shape::<All>(&shapes))]);
+    let mut roots = sake_ordered::BTreeMap::from([("save".to_owned(), sake::run::saved_shape::<All>(&shapes))]);
     roots.extend(leaves::continuations(&shapes).into_iter().map(|(dll, shape)| (format!("next.{}", dll.name()), shape)));
     Ledger::new(roots, shapes)
 }

@@ -7,7 +7,7 @@
 //! guest/filemap2.golden で測った。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{BackingOffset, MapSource, Prot};
 

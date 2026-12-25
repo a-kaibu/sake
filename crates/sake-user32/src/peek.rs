@@ -8,7 +8,7 @@
 //! 入らずには壊れないので、印のある間の同じ hwnd (どの番号の範囲でも) の答え 0 は互換層の答えと同じ。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
 

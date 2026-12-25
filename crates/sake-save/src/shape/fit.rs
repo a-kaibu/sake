@@ -2,7 +2,7 @@
 //!
 //! `Save` を手で書いた型の形が、書き方と食い違っていれば、実際の保存がここで合わない。
 
-use alloc::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 

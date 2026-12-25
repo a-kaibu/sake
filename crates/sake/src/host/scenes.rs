@@ -16,7 +16,8 @@
 //! 画面は 32x24 の升の平均の色で比べる。記録と同じ画面が見え、違う画面が「動かない間」見えなければ着いたとする。
 //! 位置は最後に着いた画面のウィンドウの左上から数える (着く前は画面の左上から)。
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use sake_ordered::{BTreeMap, BTreeSet};
+use std::collections::VecDeque;
 
 use kome::{Duration, Instant};
 use sake_raster::geom::Rect;

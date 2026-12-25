@@ -19,7 +19,7 @@ fn the_stock_raster_files_are_read() {
     let mut drawn = oem.cells(b"|").unwrap();
     let Some((Cell::Own(bar), 1)) = drawn.pop() else { panic!("1 バイトの字でない") };
     assert!(drawn.is_empty());
-    let columns: std::collections::BTreeSet<i64> = bar.lit.iter().map(|(column, _)| *column).collect();
+    let columns: sake_ordered::BTreeSet<i64> = bar.lit.iter().map(|(column, _)| *column).collect();
     assert_eq!(columns.len(), 2, "{:?}", bar.lit);
     assert!(bar.lit.iter().all(|(column, row)| (0..8).contains(column) && (0..12).contains(row)));
     // 日本語のフォントは先のバイトと続くバイトを一つの字にし、幅は半分の字二つ。
