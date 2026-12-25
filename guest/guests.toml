@@ -9914,6 +9914,7 @@ name = "glcopied"
 about = "今のものにしていない文脈へ写した GL の状態を、初めて今のものにして読むゲスト (`guest/glcopied.c`)。"
 golden = true
 
+[[guest]]
 name = "crtgetwc"
 about = "msvcrt の fgetwc・fputwc の仲間のゲスト (`guest/crtgetwc.c`)。"
 golden = true
