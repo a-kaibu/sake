@@ -23,8 +23,9 @@ fn user_bar_positions() {
     if after.pos == bar.pos {
         assert!(after == bar && redraw == Redraw::Now);
     } else if after.pos > bar.pos {
-        assert!(after.shown == bar.shown && after.growth == Some((bar.shown, now)) && after.moving);
-        assert_eq!(redraw, if bar.light.is_some() { Redraw::Later } else { Redraw::Keep });
+        assert!(after.growth == Some((after.shown, now)) && after.moving);
+        assert!(bar.growth.is_some() || after.shown == bar.shown);
+        assert_eq!(redraw, if bar.light.is_some() || bar.growth.is_some() { Redraw::Later } else { Redraw::Keep });
     } else {
         assert!(after.shown == after.pos && after.growth.is_none() && after.moving == bar.moving);
         assert_eq!(redraw, if bar.light.is_some() { Redraw::Later } else { Redraw::Now });

@@ -1,7 +1,7 @@
 //! 進み具合の棒 (Common-Controls 6 の msctls_progress32) の手続きを受け継いだウィンドウ (体験版 c02c の「インストール中」のページの TNewProgressBar)。
 //!
 //! 日本語版 Windows 実機 (808、guest/wizprog.ja-golden と guest/wizrange.ja-golden):
-//! - PBM_SETPOS は範囲に収めた位置を覚えて前の位置を返す。増えれば、見せる位置が GetTickCount の時計で 500 ms かけてまっすぐ伸び、
+//! - PBM_SETPOS は範囲に収めた位置を覚えて前の位置を返す。伸びの途中でもっと上にすれば、今の時刻の位置から伸び直して描き直しを求める。増えれば、見せる位置が GetTickCount の時計で 500 ms かけてまっすぐ伸び、
 //!   33 ms ごとの番号 2 のタイマーが描き直しを求める。減れば直ぐに替わる。同じならその場で描き直し、最後のエラーを 0 にする。
 //! - 伸び終わって 1 秒 (番号 3 のタイマー) 経つと、光が左の外から、番号 2 のタイマーごとに 12 画素ずつ流れ、塗りの右の端を過ぎれば、
 //!   また 1 秒休む。いっぱいなら流れない。
@@ -123,24 +123,29 @@ impl Bar {
     /// 位置を `pos` にした (時計は `now`)。
     ///
     /// # 契約
-    /// - 後: 範囲に収めた位置を覚える。増えれば今見せている位置から伸び始め、減れば見せる位置も替わる。替わるなら動かすタイマーを要り、光が流れておらずいっぱいでないなら休みのタイマーも要る。光が流れていれば後で、同じか減ればその場で描き直し、他は描き直さない @kani(user_bar_positions) @test(sake::wizard wizprog_matches_japanese_windows)
+    /// - 後: 範囲に収めた位置を覚える。増えれば今の時刻の位置 (伸びていなければ見せている位置) から伸び始め (伸びの途中なら描き直しを求め)、減れば見せる位置も替わる。替わるなら動かすタイマーを要り、光が流れておらずいっぱいでないなら休みのタイマーも要る。光が流れていれば後で、同じか減ればその場で描き直し、他は描き直さない @kani(user_bar_positions) @test(sake::wizard wizprog_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 位置と時刻はどの値でも (範囲に収める)
     #[must_use]
     #[flux_rs::spec(fn(Self, i32, u32) -> (Bar, Redraw))]
-    const fn moved(self, pos: i32, now: u32) -> (Bar, Redraw) {
+    fn moved(self, pos: i32, now: u32) -> (Bar, Redraw) {
         let pos = clamp(pos, self.low, self.high);
         if pos == self.pos {
             return (self, Redraw::Now);
         }
         let resting = self.resting || self.light.is_none() && pos != self.high;
         let grows = pos > self.pos;
-        let redraw = match (self.light, grows) {
-            (Some(_), _) => Redraw::Later,
-            (None, true) => Redraw::Keep,
-            (None, false) => Redraw::Now,
+        let redraw = match (self.light, grows, self.growth) {
+            (Some(_), ..) | (None, true, Some(_)) => Redraw::Later,
+            (None, true, None) => Redraw::Keep,
+            (None, false, _) => Redraw::Now,
         };
-        let (shown, growth) = if grows { (self.shown, Some((self.shown, now))) } else { (pos, None) };
+        // 伸びの途中なら、前に描いた位置ではなく、今の時刻の位置から伸び直す。
+        let from = match self.growth {
+            Some((from, begun)) => grown(from, self.pos, now.wrapping_sub(begun)).unwrap_or(self.pos),
+            None => self.shown,
+        };
+        let (shown, growth) = if grows { (from, Some((from, now))) } else { (pos, None) };
         (Bar { pos, shown, growth, moving: self.moving || grows, resting, ..self }, redraw)
     }
 
@@ -163,7 +168,7 @@ impl Bar {
     /// 動かすタイマーが届いた (時計は `now`)。
     ///
     /// # 契約
-    /// - 後: 伸びている間は [`grown`] の位置を、伸び終われば位置を見せて、前に描いてから [`STALE`] を過ぎていればその場で、いなければ後で描き直す。伸びていなければ、光が流れているときだけ後で描き直す。どちらも終わっていればタイマーは要らず、いっぱいになれば休みのタイマーも要らない @kani(user_bar_ticks) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizbeat_matches_japanese_windows)
+    /// - 後: 伸びている間は [`grown`] の位置を、伸び終われば位置を見せて、描いたことがあって前に描いてから [`STALE`] を過ぎていればその場で、他は後で描き直す。伸びていなければ、光が流れているときだけ後で描き直す。どちらも終わっていればタイマーは要らず、いっぱいになれば休みのタイマーも要らない @kani(user_bar_ticks) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizbeat_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 時刻はどの値でも (引いて比べるだけ)
     #[must_use]
@@ -173,7 +178,7 @@ impl Bar {
         let Some((from, begun)) = self.growth else {
             return (Bar { moving: lit, ..self }, if lit { Redraw::Later } else { Redraw::Keep });
         };
-        let stale = self.painted.is_none_or(|painted| now.wrapping_sub(painted) > STALE);
+        let stale = self.painted.is_some_and(|painted| now.wrapping_sub(painted) > STALE);
         let redraw = if stale { Redraw::Now } else { Redraw::Later };
         match grown(from, self.pos, now.wrapping_sub(begun)) {
             Some(shown) => (Bar { shown, ..self }, redraw),
