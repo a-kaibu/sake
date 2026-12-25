@@ -9303,3 +9303,15 @@ name = "envset"
 about = "環境変数を入れる関数 (kernel32 の SetEnvironmentVariableA・W) のゲスト (`guest/envset.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crtenv"
+about = "環境変数の関数 (msvcrt の getenv_s・_putenv の仲間) のゲスト (`guest/crtenv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtenvlong"
+about = "msvcrt の _putenv の仲間の長さの上限のゲスト (`guest/crtenvlong.c`)。"
+golden = true
+codepage = 1252
