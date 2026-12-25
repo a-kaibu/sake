@@ -62,7 +62,7 @@ const SINGLE: [Colors; 2] = [
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edge {
     /// 塗る矩形 (左・上・右・下。端は入れ替え済み) と色の番号。順に塗る。
-    pub fills: Vec<([i64; 4], u8)>,
+    pub fills: Vec<([i32; 4], u8)>,
     /// BF_ADJUST で返す矩形。
     pub rect: [i32; 4],
     /// TRUE を返すか。
@@ -70,8 +70,8 @@ pub struct Edge {
 }
 
 /// 縁の形 `shape` の、外と内の一重ごとの (左上の色, 右下の色)。
-fn layers(shape: usize, flags: u32) -> [Option<(u8, u8)>; 2] {
-    let at = |colors: &Colors| colors.get(shape).copied().filter(|color| *color != N);
+fn layers(shape: u8, flags: u32) -> [Option<(u8, u8)>; 2] {
+    let at = |colors: &Colors| colors.get(usize::from(shape)).copied().filter(|color| *color != N);
     let pair = |left: &Colors, right: &Colors| at(left).zip(at(right));
     if flags & MONO != 0 {
         let [inner, outer] = &SINGLE;
@@ -91,14 +91,14 @@ fn layers(shape: usize, flags: u32) -> [Option<(u8, u8)>; 2] {
 /// - 前: `shape` は 16 より小さい
 /// - 後: 上の決まりの塗りと矩形と答え @test(a_valid_edge_keeps_its_paint_inside_the_rect) @test(sake::guests drawedge::the_default_host_matches_windows)
 #[must_use]
-pub fn edge(rect: [i32; 4], shape: u32, flags: u32) -> Edge {
-    let valid = flags & (FLAT | MONO) != 0 || (shape & 12 != 12 && shape & 3 != 3);
+pub fn edge(rect: [i32; 4], shape: u8, flags: u32) -> Edge {
+    let valid = flags & (FLAT | MONO) != 0 || (shape & 0b1100 != 0b1100 && shape & 0b11 != 0b11);
     // 外の形だけの番号には内の色が無く、両方立った 3 には色が無い。
-    let shown = if valid { shape } else { shape & 3 };
+    let shown = if valid { shape } else { shape & 0b11 };
     let mut fills = Vec::new();
-    let [mut left, mut top, mut right, mut bottom] = rect.map(i64::from);
-    for (lit, shaded) in layers(usize::try_from(shown).unwrap_or(0), flags).into_iter().flatten() {
-        let mut fill = |[l, t, r, b]: [i64; 4], color| fills.push(([l.min(r), t.min(b), l.max(r), t.max(b)], color));
+    let [mut left, mut top, mut right, mut bottom] = rect;
+    for (lit, shaded) in layers(shown, flags).into_iter().flatten() {
+        let mut fill = |[l, t, r, b]: [i32; 4], color| fills.push(([l.min(r), t.min(b), l.max(r), t.max(b)], color));
         if flags & RIGHT != 0 {
             fill([right.saturating_sub(1), top, right, bottom], shaded);
             right = right.saturating_sub(1);
@@ -120,7 +120,6 @@ pub fn edge(rect: [i32; 4], shape: u32, flags: u32) -> Edge {
         fills.push(([left.min(right), top.min(bottom), left.max(right), top.max(bottom)], if flags & MONO != 0 { 5 } else { 15 }));
     }
     let done = valid && (shape == 0 || flags & (LEFT | TOP | RIGHT | BOTTOM | MIDDLE) != 0);
-    let narrowed = |side: i64| i32::try_from(side).unwrap_or(if side < 0 { i32::MIN } else { i32::MAX });
-    let rect = if valid { [left, top, right, bottom].map(narrowed) } else { rect };
+    let rect = if valid { [left, top, right, bottom] } else { rect };
     Edge { fills, rect, done }
 }

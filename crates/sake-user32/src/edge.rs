@@ -30,7 +30,9 @@ pub static APIS: [Api; 1] = [row!(User32, "DrawEdge", draw_edge)];
 fn draw_edge(ctx: &mut Ctx<'_, '_, User>, (dc, at, shape, flags): (Hdc, Va, Flags, Flags)) -> Result<Reply, End> {
     const API: &str = "DrawEdge";
     let styles = flags.0 & (SOFT | FLAT | MONO);
-    if shape.0 > 15 || flags.0 & !(LEFT | TOP | RIGHT | BOTTOM | MIDDLE | SOFT | ADJUST | FLAT | MONO) != 0 || styles.count_ones() > 1 {
+    let small = u8::try_from(shape.0).ok().filter(|shape| *shape < 16);
+    let Some(shape) = small else { return Err(unsupported(API, User32Case::DrawEdgeFlags)) };
+    if flags.0 & !(LEFT | TOP | RIGHT | BOTTOM | MIDDLE | SOFT | ADJUST | FLAT | MONO) != 0 || styles.count_ones() > 1 {
         return Err(unsupported(API, User32Case::DrawEdgeFlags));
     }
     let eip = ctx.at().eip;
@@ -39,11 +41,10 @@ fn draw_edge(ctx: &mut Ctx<'_, '_, User>, (dc, at, shape, flags): (Hdc, Va, Flag
         return Ok(Reply::Raise(access_violation(eip, fault)));
     }
     let Rect { left, top, right, bottom } = Rect::from_bytes(bytes);
-    let done = edge([left, top, right, bottom], shape.0, flags.0);
+    let done = edge([left, top, right, bottom], shape, flags.0);
     let mut ops = Vec::with_capacity(done.fills.len());
-    for ([left, top, right, bottom], color) in done.fills {
-        let narrowed = |side: i64| i32::try_from(side).map_err(|_| unsupported(API, User32Case::DrawEdgeFlags));
-        let area: Area = sake_gdi32::look::device(&ctx.on::<Gdi>(), API, dc.0, [narrowed(left)?, narrowed(top)?, narrowed(right)?, narrowed(bottom)?])?;
+    for (rect, color) in done.fills {
+        let area: Area = sake_gdi32::look::device(&ctx.on::<Gdi>(), API, dc.0, rect)?;
         ops.push(Op::Fill(area, system_color(color)));
     }
     needs::draw_look(ctx, sake_gdi32::Hgdi(dc.0), &ops)?;
