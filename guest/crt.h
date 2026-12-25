@@ -113,6 +113,11 @@ IMPORT int getc(FILE *stream);
 IMPORT char *fgets(char *text, int count, FILE *stream);
 IMPORT int fputc(int c, FILE *stream);
 IMPORT int fputs(const char *text, FILE *stream);
+IMPORT int putc(int c, FILE *stream);
+IMPORT int putchar(int c);
+IMPORT int puts(const char *text);
+IMPORT void rewind(FILE *stream);
+IMPORT int feof(FILE *stream);
 IMPORT size_t fread(void *buffer, size_t size, size_t count, FILE *stream);
 IMPORT size_t fwrite(const void *buffer, size_t size, size_t count, FILE *stream);
 IMPORT int fseek(FILE *stream, long offset, int origin);
@@ -173,6 +178,17 @@ IMPORT char *setlocale(int category, const char *locale);
 IMPORT struct lconv *localeconv(void);
 IMPORT char *strerror(int number);
 IMPORT size_t wcslen(const unsigned short *text);
+IMPORT int __lconv_init(void);
+
+/* W の起動の部品。 */
+IMPORT extern unsigned short *_wcmdln;
+IMPORT extern unsigned short **__winitenv;
+IMPORT unsigned short **__p__wcmdln(void);
+IMPORT unsigned short ***__p___winitenv(void);
+IMPORT int __wgetmainargs(int *argc, unsigned short ***argv, unsigned short ***env, int wildcard, _startupinfo *info);
+IMPORT int _getpid(void);
+IMPORT DWORD WINAPI GetCurrentProcessId(void);
+IMPORT unsigned short *WINAPI GetCommandLineW(void);
 
 /* 合図と異常な終わり。 */
 typedef void(__cdecl *Handler)(int);
