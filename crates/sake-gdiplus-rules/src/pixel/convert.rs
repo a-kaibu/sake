@@ -6,11 +6,12 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::image::format::PixelFormat;
-use crate::image::palette::Palette;
+use crate::pixel::format::PixelFormat;
+use crate::pixel::palette::Palette;
+use sake_num::low_half;
 
 /// 不透明度を掛けない色: 青・緑・赤・不透明度。ARGB の番号の小さい端のバイトの並び。
-pub(crate) type Color = [u8; 4];
+pub type Color = [u8; 4];
 
 /// 16 ビットの色と不透明度の最大 (1.0)。
 const FULL: i16 = 8192;
@@ -62,13 +63,15 @@ const fn byte_at(value: u64, shift: u32) -> u8 {
 }
 
 /// 画素の値を 16 ビットずつに分けた値 (青・緑・赤・不透明度)。
-pub(crate) const fn words(value: u64) -> [u16; 4] {
+#[must_use]
+pub const fn words(value: u64) -> [u16; 4] {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     [u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]), u16::from_le_bytes([e, f]), u16::from_le_bytes([g, h])]
 }
 
 /// [`words`] の逆。
-pub(crate) const fn joined([blue, green, red, alpha]: [u16; 4]) -> u64 {
+#[must_use]
+pub const fn joined([blue, green, red, alpha]: [u16; 4]) -> u64 {
     let ([a, b], [c, d], [e, f], [g, h]) = (blue.to_le_bytes(), green.to_le_bytes(), red.to_le_bytes(), alpha.to_le_bytes());
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
 }
@@ -101,7 +104,8 @@ const fn from_six(value: u8) -> u8 {
 /// - 後: (value × alpha + 127) / 255 の整数の部分で、`value` と `alpha` のどちらも超えない @kani(gdiplus_premultiplied)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-pub(crate) fn premultiplied(value: u8, alpha: u8) -> u8 {
+#[must_use]
+pub fn premultiplied(value: u8, alpha: u8) -> u8 {
     low_byte(u32::from(value).wrapping_mul(u32::from(alpha)).wrapping_add(127) / 255)
 }
 
@@ -124,7 +128,8 @@ fn unmultiplied(value: u8, alpha: u8) -> u8 {
 /// - 後: [`WIDE`] の値 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 表を引くだけ
-pub(crate) fn widened(value: u8) -> u16 {
+#[must_use]
+pub fn widened(value: u8) -> u16 {
     WIDE.get(usize::from(value)).map_or(0, |wide| *wide)
 }
 
@@ -144,7 +149,8 @@ fn level(word: u16) -> u16 {
 /// - 後: [`level`] の値以下の [`LEAST`] を持つ最大の値 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 表を引くだけ
-pub(crate) fn narrowed(word: u16) -> u8 {
+#[must_use]
+pub fn narrowed(word: u16) -> u8 {
     let level = level(word);
     let mut value = 0u8;
     for bit in [128u8, 64, 32, 16, 8, 4, 2, 1] {
@@ -161,8 +167,9 @@ pub(crate) fn narrowed(word: u16) -> u8 {
 /// - 後: alpha × 8192 / 255 の整数の部分で、8192 以下 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-pub(crate) fn widened_alpha(alpha: u8) -> u16 {
-    sake::guest::low_half(u32::from(alpha).wrapping_mul(8192) / 255)
+#[must_use]
+pub fn widened_alpha(alpha: u8) -> u16 {
+    low_half(u32::from(alpha).wrapping_mul(8192) / 255)
 }
 
 /// 16 ビットの不透明度を 8 ビットにする。
@@ -171,7 +178,8 @@ pub(crate) fn widened_alpha(alpha: u8) -> u16 {
 /// - 後: [`level`] の値 × 255 / 8192 の整数の部分 @kani(gdiplus_wide_channels)
 ///
 /// 篩型で絞らない: 掛けて割るだけ
-pub(crate) fn narrowed_alpha(word: u16) -> u8 {
+#[must_use]
+pub fn narrowed_alpha(word: u16) -> u8 {
     low_byte(u32::from(level(word)).wrapping_mul(255) / 8192)
 }
 
@@ -185,7 +193,7 @@ fn unmultiplied_wide(word: u16, alpha: u16) -> u16 {
     match alpha {
         1..=8193 => {
             let scaled = i32::from(word.cast_signed()).wrapping_mul(i32::from(FULL));
-            scaled.checked_div(i32::from(alpha)).map_or(word, |value| sake::guest::low_half(value.cast_unsigned()))
+            scaled.checked_div(i32::from(alpha)).map_or(word, |value| low_half(value.cast_unsigned()))
         }
         0 | 8194.. => word,
     }
@@ -199,7 +207,7 @@ fn unmultiplied_wide(word: u16, alpha: u16) -> u16 {
 /// 篩型で絞らない: 掛けてずらすだけ
 fn premultiplied_wide(word: u16, alpha: u16) -> u16 {
     let product = i32::from(word.cast_signed()).wrapping_mul(i32::from(alpha.cast_signed()));
-    sake::guest::low_half((product >> 13).cast_unsigned())
+    low_half((product >> 13).cast_unsigned())
 }
 
 /// 16 ビットの色の並び `format` の画素を、不透明度を掛けない 16 ビットずつの色にする。
@@ -266,7 +274,8 @@ fn from_wide_color(format: PixelFormat, [blue, green, red, alpha]: [u16; 4]) -> 
 /// - 後: パレットの番号なら `palette` の色 (無い番号は不透明な黒)、不透明度の無い並びでは 255 @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-pub(super) fn color_of(format: PixelFormat, value: u64, palette: &Palette) -> Option<Color> {
+#[must_use]
+pub fn color_of(format: PixelFormat, value: u64, palette: &Palette) -> Option<Color> {
     let [blue, green, red, alpha, ..] = value.to_le_bytes();
     match format {
         PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8 => Some(palette.color(blue)),
@@ -291,7 +300,7 @@ pub(super) fn color_of(format: PixelFormat, value: u64, palette: &Palette) -> Op
 /// - 後: 5・6 ビットの並びと 1 ビットの不透明度は上のビットを残す。[`PixelFormat::Rgb32`] は不透明度も残す @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 色の値はどの値でも
-pub(super) fn value_of<F: FnOnce(Color) -> Option<u8>>(format: PixelFormat, color: Color, nearest: F) -> Option<u64> {
+pub fn value_of<F: FnOnce(Color) -> Option<u8>>(format: PixelFormat, color: Color, nearest: F) -> Option<u64> {
     let [blue, green, red, alpha] = color;
     let packed = |blue: u8, green: u8, red: u8, alpha: u8| u64::from(u32::from_le_bytes([blue, green, red, alpha]));
     match format {
@@ -310,7 +319,7 @@ pub(super) fn value_of<F: FnOnce(Color) -> Option<u8>>(format: PixelFormat, colo
 /// 画素を写す向き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(crate) enum Way {
+pub enum Way {
     /// 絵から読む。
     Read,
     /// 絵へ書く。
@@ -324,7 +333,7 @@ pub(crate) enum Way {
 /// - 後: 同じ並びなら `value` のままで、書くときだけ、番号は色から選び直し、[`PixelFormat::Rgb32`] の使わないバイトは 255 にする。[`PixelFormat::Pargb32`] から不透明度の無い 16・24・32 ビットの並びへは、掛けた色をそのまま渡す @kani(gdiplus_same_format_keeps_pixels) @test(sake::guests gdipconv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 画素の値はどの値でも
-pub(crate) fn turned<F: FnOnce(Color) -> Option<u8>>(way: Way, (from, palette): (PixelFormat, &Palette), to: PixelFormat, value: u64, nearest: F) -> Option<u64> {
+pub fn turned<F: FnOnce(Color) -> Option<u8>>(way: Way, (from, palette): (PixelFormat, &Palette), to: PixelFormat, value: u64, nearest: F) -> Option<u64> {
     let kept = !from.indexed() && !matches!(from, PixelFormat::Rgb32 | PixelFormat::Undefined | PixelFormat::Gray16 | PixelFormat::Cmyk32);
     if from == to && (way == Way::Read || kept) {
         return Some(value);

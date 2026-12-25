@@ -961,6 +961,7 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-image",
+ "sake-num",
  "sake-raster",
  "sake-save",
  "sake-vector",
@@ -1217,9 +1218,20 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-msacm32-core",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-msacm32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-num",
+ "sake-save",
 ]
 
 [[package]]

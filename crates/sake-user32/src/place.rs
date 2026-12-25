@@ -106,7 +106,7 @@ const SWP_PLACED: u32 = 0x1000_1142;
 /// WM_NCCALCSIZE・WM_NCPAINT・WM_ERASEBKGND。
 pub(super) const WM_NCCALCSIZE: u32 = 0x0083;
 pub(super) const WM_NCPAINT: u32 = 0x0085;
-const WM_ERASEBKGND: u32 = 0x0014;
+pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` が、Windows 実機で測った枠を変える形 (113f の体験版がシステムメニューに
 /// 項目を足した後に呼ぶもの。guest/sysmenuthick.golden) なら、重なりの立場 `standing` の隠れたウィンドウの列の形。

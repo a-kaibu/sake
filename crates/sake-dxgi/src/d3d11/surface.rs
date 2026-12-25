@@ -3,9 +3,8 @@
 //! 実機 (guest/dxgisurface.golden): 面の写し方は D3D11_MAP でなく DXGI_MAP の旗で、使い方と合わない旗は DXGI が断り
 //! (最後のエラーは ERROR_MOD_NOT_FOUND)、CPU の触り方と合わない旗は Direct3D 11 が断る (最後のエラーは変わらない)。
 
-use super::map::allowed;
-use super::resource::Resource;
-use sake_d3d11_core::resource::{Shape, Usage};
+use sake_d3d11_core::map::{allowed, described, mapping};
+use sake_d3d11_core::resource::Shape;
 use super::store::Memory;
 use sake::end::End;
 use sake::guest::Va;
@@ -20,53 +19,6 @@ use crate::dxgi::{Dxgi, E_INVALIDARG};
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
-
-/// 旗 DXGI_MAP_READ。
-const READ: u32 = 1;
-/// 旗 DXGI_MAP_WRITE。
-const WRITE: u32 = 2;
-/// 旗 DXGI_MAP_DISCARD。
-const DISCARD: u32 = 4;
-
-/// 使い方 `usage` の面の旗 `flags` (DXGI_MAP) に当たる、D3D11_MAP の写し方。
-///
-/// # 契約
-/// - 拒む: DXGI が断る組なら `None` (0、写せない使い方、STAGING の DISCARD、DYNAMIC の READ と WRITE の無い DISCARD)
-/// - 後: DISCARD なら WRITE_DISCARD (4)、他は READ と WRITE の旗の和 (どちらも無ければ、どの写し方でもない 0) @test(sake::guests dxgisurface::the_default_host_matches_windows) @kani(d3d11_surface_maps)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(Usage, u32) -> Option<u32>)]
-pub(super) const fn mapping(usage: Usage, flags: u32) -> Option<u32> {
-    let (read, write, discard) = (flags & READ != 0, flags & WRITE != 0, flags & DISCARD != 0);
-    let refused = match usage {
-        Usage::Default | Usage::Immutable => true,
-        Usage::Staging => discard,
-        Usage::Dynamic => read || discard && !write,
-    };
-    if refused || flags == 0 {
-        None
-    } else if discard {
-        Some(4)
-    } else {
-        Some(flags & (READ | WRITE))
-    }
-}
-
-/// 資源の面の説明 (DXGI_SURFACE_DESC): 幅・高さ・形・標本の数と質。
-///
-/// # 契約
-/// - 拒む: 面の無い 3D のテクスチャは `None`
-/// - 後: 1D のテクスチャは高さ 1、バッファは幅がバイト数で高さ 1、2D でなければ標本は一つ @test(sake::guests dxgisurface::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&Resource) -> Option<[u32; _]>)]
-const fn described(resource: &Resource) -> Option<[u32; 5]> {
-    match (resource.shape, resource.desc.as_slice()) {
-        (Shape::Plane, [width, height, _, _, format, samples, grade, ..]) => Some([*width, *height, *format, *samples, *grade]),
-        (Shape::Buffer | Shape::Line, [width, ..]) => Some([*width, 1, resource.format, 1, 0]),
-        _ => None,
-    }
-}
 
 /// IDXGISurface::GetDesc — シェーダの見え方の面は、見る資源の説明。
 ///

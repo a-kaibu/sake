@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arg, Copy, answer, lower};
+    use sake_win64::call::{Arg, Copy, REGISTERS, Written, answer, gather, lower, spilled};
     use sake_win64::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, function, structure};
 
     fn takes(params: Vec<Value>) -> Function {
@@ -94,7 +94,52 @@ mod tests {
         }
     }
 
+    /// 引数の形の一つずつ。
+    fn shapes() -> impl Strategy<Value = Value> {
+        prop_oneof![Just(Value::Word), Just(Value::Single), Just(Value::Double), Just(Value::Plain(Kind::Handle)), Just(pointed(Direction::Both, Kind::Handle, Count::One))]
+    }
+
+    #[test]
+    fn outputs_are_copied_back_only_when_written() {
+        let table = [(Written::Nothing, [false, false]), (Written::Always, [true, true]), (Written::NonZero, [false, true]), (Written::Zero, [true, false])];
+        for (written, expected) in table {
+            assert_eq!([written.applies(0), written.applies(u32::MAX)], expected, "{written:?}");
+        }
+    }
+
     proptest! {
+        /// 引数は、初めの四つを同じ番のレジスタ (小数は XMM の下の半分) から、残りをスタックの順に取る。足りないスタックは断る。
+        #[test]
+        fn values_come_from_registers_then_the_stack(params in prop::collection::vec(shapes(), 0..10), integers: [u64; REGISTERS], floats: [u128; REGISTERS], stack in prop::collection::vec(any::<u64>(), 8)) {
+            let function = takes(params.clone());
+            let needed = spilled(&function);
+            prop_assert_eq!(needed, params.len().saturating_sub(REGISTERS));
+            let values = gather(&function, integers, floats, &stack).unwrap();
+            prop_assert_eq!(values.len(), params.len());
+            let mut pushed = stack.iter();
+            for (index, (param, value)) in params.iter().zip(&values).enumerate() {
+                let expected = match (integers.get(index), floats.get(index)) {
+                    (Some(_), Some(float)) if matches!(param, Value::Single | Value::Double) => u64::try_from(float & u128::from(u64::MAX)).unwrap(),
+                    (Some(integer), _) => *integer,
+                    _ => *pushed.next().unwrap(),
+                };
+                prop_assert_eq!(*value, expected);
+            }
+            if needed > 0 {
+                prop_assert_eq!(gather(&function, integers, floats, &stack[..needed.saturating_sub(1)]), None);
+            }
+        }
+
+        /// どの値でも、引数を狭めるのは、引数の数だけの結果か理由のある拒みになる。
+        #[test]
+        fn lowering_answers_every_value(params in prop::collection::vec(shapes(), 0..8), values in prop::collection::vec(any::<u64>(), 8)) {
+            let function = takes(params.clone());
+            let values = &values[..params.len()];
+            if let Ok(args) = lower(&function, values) {
+                prop_assert_eq!(args.len(), params.len());
+            }
+        }
+
         /// ハンドルの並びは、狭めて広げると元に戻る。書くだけの写しの初めの中身は 0 で、書いた分だけが広がって戻る。
         #[test]
         fn copies_come_back(handles in prop::collection::vec(any::<i32>(), 0..6)) {
