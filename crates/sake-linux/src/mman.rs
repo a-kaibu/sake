@@ -3,7 +3,7 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
-use kome::{Access, Prot, Resource};
+use kome::{Instant, Access, Prot, Resource};
 use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
@@ -86,6 +86,21 @@ pub enum Failure {
     End(End),
     /// システムコールの送ったシグナルで終わる。
     Killed(Signal),
+    /// 他のプロセスが進むまで、システムコールは終わらない。
+    Waits(Waits),
+}
+
+/// 途中で待つシステムコール。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waits {
+    /// どのプロセスも進めず、時刻も入力も待たないときに、実行を止める扱わない使い方。
+    pub case: Case,
+    /// 待つ前に写し終えた長さ。続きはここから。
+    pub done: u64,
+    /// この時刻になれば、呼び出しは終わる。
+    pub until: Option<Instant>,
+    /// 標準入力に届くのを待っている。
+    pub input: bool,
 }
 
 impl From<Errno> for Failure {
@@ -584,7 +599,7 @@ impl<R: Region> ProcessMemory<'_, R> {
                 Ok(()) => {}
                 Err(Failure::Errno(_)) => return Ok(now),
                 Err(Failure::End(end)) => return Err(end),
-                Err(Failure::Unsupported(_) | Failure::Killed(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
+                Err(Failure::Unsupported(_) | Failure::Killed(_) | Failure::Waits(_)) => return Err(state("対応を外すだけの操作が扱えない使い方になった")),
             }
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);

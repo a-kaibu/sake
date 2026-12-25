@@ -25,7 +25,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::codepage::{ansi, wide};
 
-use super::{Environment, key, read_text};
+use super::{Environment, Text, read_text};
 
 #[cfg(kani)]
 mod proofs;
@@ -72,7 +72,7 @@ pub(super) const fn fit(units: u32, bytes: u32, size: u32) -> Option<Fit> {
 /// - 後: 書いた変数の `%名前%` を値に替え、無い変数・空の名前・閉じない `%` はそのまま @test(sake::guests expandenv_matches_japanese_windows) @test(environment_names_expand_once)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u8>, Kernel32Case> {
+pub(super) fn expanded(environment: &Environment, source: &[u8], code_page: CodePage) -> Result<Result<Vec<u8>, Kernel32Case>, End> {
     let mut out = Vec::with_capacity(source.len());
     let mut rest = source;
     while let Some(open) = rest.iter().position(|&byte| byte == b'%') {
@@ -83,20 +83,20 @@ pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u
             // 閉じない % はそのまま。
             out.push(b'%');
             out.extend_from_slice(after);
-            return Ok(out);
+            return Ok(Ok(out));
         };
         let (name, tail) = after.split_at(close);
         let tail = tail.get(1..).unwrap_or_default();
-        let value = if name.is_empty() { None } else { environment.vars.get(&key(name)).map(|(_, value)| value) };
+        let value = if name.is_empty() { None } else { environment.find(&Text::from_bytes(name.to_vec(), code_page)?.units, code_page)?.map(|found| found.value.bytes) };
         if let Some(value) = value {
             if value.contains(&b'%') {
-                return Err(Kernel32Case::ExpandPercentInValue);
+                return Ok(Err(Kernel32Case::ExpandPercentInValue));
             }
-            out.extend_from_slice(value);
+            out.extend_from_slice(&value);
         } else {
             // 残した %名前% の後の % が新しい名前の初めになるかは測っていない。
             if tail.contains(&b'%') {
-                return Err(Kernel32Case::ExpandAfterKeptName);
+                return Ok(Err(Kernel32Case::ExpandAfterKeptName));
             }
             out.push(b'%');
             out.extend_from_slice(name);
@@ -105,7 +105,7 @@ pub(super) fn expanded(environment: &Environment, source: &[u8]) -> Result<Vec<u
         rest = tail;
     }
     out.extend_from_slice(rest);
-    Ok(out)
+    Ok(Ok(out))
 }
 
 /// 展開した ANSI のバイト `text` の UTF-16 の単位の数と、書き戻した ANSI のバイト (どちらも 0 を含まない)。
@@ -140,7 +140,7 @@ fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
-    let text = expanded(&ctx.dll().environment, &source).map_err(|case| unsupported(API, case))?;
+    let text = expanded(&ctx.dll().environment, &source, ctx.core().code_page)?.map_err(|case| unsupported(API, case))?;
     let (units, back) = measured(&text, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::ExpandUntranslatable))?;
     let units = u32::try_from(units).ok().and_then(|units| units.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
     let bytes = u32::try_from(back.len()).ok().and_then(|bytes| bytes.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
@@ -157,15 +157,18 @@ fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, 
 
 #[cfg(test)]
 mod tests {
-    use super::{Environment, expanded};
+    use super::{Environment, Text, expanded};
+    use crate::run::CodePage;
     use crate::win::cases::Kernel32Case;
 
     /// 書いた変数は一度だけ展開し (値は展開し直さない形を拒む)、無い変数・空の名前・閉じない % はそのまま残す。
     #[test]
     fn environment_names_expand_once() {
         let mut environment = Environment::default();
-        environment.vars.insert(b"SAKEGUEST_VALUE".to_vec(), (b"SAKEGUEST_VALUE".to_vec(), b"xyz".to_vec()));
-        environment.vars.insert(b"PCT".to_vec(), (b"PCT".to_vec(), b"1%".to_vec()));
+        let text = |bytes: &[u8]| Text::from_bytes(bytes.to_vec(), CodePage::Western).unwrap();
+        for (name, value) in [("SAKEGUEST_VALUE", "xyz"), ("PCT", "1%")] {
+            environment.set(text(name.as_bytes()), Some(text(value.as_bytes())), CodePage::Western).unwrap();
+        }
         let cases: [(&[u8], Result<&[u8], Kernel32Case>); 6] = [
             (b"a%sakeguest_value%b", Ok(b"axyzb")),
             (b"a%NONE%b", Ok(b"a%NONE%b")),
@@ -175,7 +178,7 @@ mod tests {
             (b"%NONE%x%SAKEGUEST_VALUE%", Err(Kernel32Case::ExpandAfterKeptName)),
         ];
         for (text, want) in cases {
-            assert_eq!(expanded(&environment, text), want.map(<[u8]>::to_vec), "{}", String::from_utf8_lossy(text));
+            assert_eq!(expanded(&environment, text, CodePage::Western).unwrap(), want.map(<[u8]>::to_vec), "{}", String::from_utf8_lossy(text));
         }
     }
 }

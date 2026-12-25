@@ -18,6 +18,10 @@ macro_rules! gl_enum {
             fn load(input: sake_save::Input<'_>) -> Result<$name, sake_save::LoadError> {
                 $name::new(u32::load(input)?).ok_or(sake_save::LoadError::Newer)
             }
+
+            fn shape(shapes: &sake_save::shape::Shapes) -> sake_save::shape::Shape {
+                u32::shape(shapes)
+            }
         }
 
         impl $name {

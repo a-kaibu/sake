@@ -243,7 +243,7 @@ pub(in crate::win) fn interrupted(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pend
             }
             Delivered::Received(want)
         }
-        Pending::Section { .. } | Pending::Park { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::FileLock { .. } | Pending::Loader { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => {
+        Pending::Section { .. } | Pending::Park { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } | Pending::Loader { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => {
             return Err(state("中断を受け付けない待機が中断された"));
         }
     };
