@@ -6732,6 +6732,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   40 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
   41 { 1 u32, 2 `sake_user32::iconic::Order`, },
   42 { 1 u32, },
+  43 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
 >;
 `sake_user32::seq::effect::Hold` = <
   1 {},
