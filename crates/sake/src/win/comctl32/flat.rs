@@ -26,7 +26,7 @@ use crate::win::cases::Comctl32Case;
 use crate::win::comctl32::Comctl32;
 use crate::win::ctx::Ctx;
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::{Reply, abi::{self, Guest}};
 
 /// 平らなスクロールバーの関数。

@@ -8,7 +8,7 @@
 //! sake の機械の装置は起動の後に変わらないので、登録への WM_DEVICECHANGE は出ない。
 
 use crate::win::args::{DeviceNotify, Flags};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use std::collections::BTreeSet;
 
 use crate::end::End;

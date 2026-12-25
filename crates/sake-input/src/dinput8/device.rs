@@ -4,7 +4,7 @@
 use super::layout::Layout;
 use super::object::Edition;
 use sake::win::error::WinError;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 /// S_FALSE (取得は既に取得していた、解放は取得していなかった)。
 pub(crate) const S_FALSE: u32 = 1;

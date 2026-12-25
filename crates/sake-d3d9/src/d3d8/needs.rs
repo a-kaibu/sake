@@ -7,7 +7,7 @@ use sake::win::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
 use sake::win::state;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::user32::cursor::{Cursor, Hcursor};
 
 use super::D3d8;

@@ -11,7 +11,7 @@ use crate::dinput8::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::Interface;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 use super::Dinput8;
 use super::create::{Enumeration, enumeration, error_after_enumeration, version_failure};

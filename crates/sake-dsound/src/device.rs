@@ -3,7 +3,7 @@
 
 use sake::guest::Va;
 use sake::win::args::{ComObject, Number};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use super::api::{DS_OK, E_INVALIDARG, SPEAKER_CONFIG, dobject_mut, dread, dwrite, u32_at};
 use super::stage::ready_device;
 use super::{Dsound, Kind};

@@ -2,7 +2,7 @@
 
 use super::board::{PlacedBlock, Board, Data, Format, may_open, missing_texts};
 use super::text::{TextFormat, source, terminate};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// 任意の文字の形式。
 fn any_text() -> TextFormat {

@@ -1,6 +1,6 @@
 //! 列の送る WINDOWPOS。
 
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// SWP_NOCLIENTSIZE (WINDOWPOS の flags の、クライアントの大きさが変わらない印)。
 pub const SWP_NOCLIENTSIZE: u32 = 0x0800;

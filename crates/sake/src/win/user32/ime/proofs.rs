@@ -6,7 +6,7 @@ use crate::win::cases::User32Case;
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_ime_switch() {
-    use crate::win::user32::Hwnd;
+    use crate::win::args::Hwnd;
     use crate::win::user32::ime::{Named, Switch, switch};
     let window = Hwnd(kani::any());
     let named = match kani::any::<u8>() % 4 {

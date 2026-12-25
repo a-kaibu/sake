@@ -11,7 +11,7 @@ use crate::win::api::{Api, api};
 use crate::win::args::{Flags, Lparam, MessageNumber, ThreadNumber, Wparam};
 use crate::win::ctx::Ctx;
 
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use super::msg::{dispatch_message, get_message_a, peek_message_of, post_message, post_thread_message, send_message};
 use super::{Encoding, User};
 

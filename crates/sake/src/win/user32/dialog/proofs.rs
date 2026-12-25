@@ -68,7 +68,7 @@ fn user_dialog_item_lookup() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_dialog_end_value() {
-    let modal = super::Modal { font: kani::any(), units: (kani::any(), kani::any()), def_id: kani::any(), focus: None, ended: None, param: kani::any(), owner: kani::any::<bool>().then(|| crate::win::user32::Hwnd(kani::any())) };
+    let modal = super::Modal { font: kani::any(), units: (kani::any(), kani::any()), def_id: kani::any(), focus: None, ended: None, param: kani::any(), owner: kani::any::<bool>().then(|| crate::win::args::Hwnd(kani::any())) };
     let first: u32 = kani::any();
     let last: u32 = kani::any();
     let got = modal.ended_with(first).ended_with(last);

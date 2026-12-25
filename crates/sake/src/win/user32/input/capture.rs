@@ -10,7 +10,7 @@
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::env::Env;
 use crate::win::user32::seq::{self, Done, Hold, Send, Step};
 use crate::end::End;

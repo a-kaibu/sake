@@ -129,6 +129,7 @@ use std::collections::BTreeMap;
 use kome::{Instant, ThreadId};
 
 use crate::text::Wide;
+use crate::win::args::Hwnd;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -136,11 +137,6 @@ pub const WM_QUIT: u32 = 0x0012;
 pub const WM_TIMER: u32 = 0x0113;
 /// 最初のクラスのアトム。
 const FIRST_ATOM: u16 = 0xC000;
-
-/// ウィンドウのハンドル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, sake_save::Save)]
-#[save(transparent)]
-pub struct Hwnd(pub u32);
 
 /// 画面の座標の点。
 pub type Point = crate::win::geom::Point<i32>;

@@ -17,7 +17,7 @@ use sake::guest::{Va, host_len};
 use sake::win::api::{Api, api, unsupported};
 use sake::run::CodePage;
 use sake::win::callback::{Arg, Callback, Then};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 
 use super::vtables::{IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};

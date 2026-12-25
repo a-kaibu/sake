@@ -9,7 +9,7 @@ use crate::win::args::{Hglobal, Hinstance};
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::user32::rescursor::{Hash, key_of, one_language, wide_key_of};
+use crate::win::kernel32::resname::{Hash, key_of, one_language, wide_key_of};
 use crate::pe::Key;
 use crate::win::Reply;
 use crate::end::End;
@@ -28,7 +28,7 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// # 契約
-/// - 拒む: `read_name` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
+/// - 拒む: `key_of` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
 /// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる

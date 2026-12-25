@@ -7,7 +7,7 @@ use super::super::formats::{Aim, Answer, Target};
 use super::Seen;
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// 描く先のどれか。
 pub(in crate::win::opengl32) fn any_aim() -> Aim {

@@ -1,7 +1,7 @@
 //! SetForegroundWindow の場合分けの全ての組。
 
 use super::{Bring, bring_case};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// 全ての状態で: 見えるか自分が前面で、フォーカスがあり活性のウィンドウがあるときだけ受け、何も送らないのは自分が活性で前面のときだけ。
 #[kani::proof]

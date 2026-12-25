@@ -19,7 +19,7 @@ use crate::ddraw::cases::DdrawCase;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake_raster::geom::Point;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::{Env, Reply, state};
 
 /// 実機がどの組でも DDERR_INVALIDPARAMS で断る旗 (ddflags.golden)。

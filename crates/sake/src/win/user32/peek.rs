@@ -156,7 +156,7 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use super::{Filter, Target, armed_window};
-    use crate::win::user32::Hwnd;
+    use crate::win::args::Hwnd;
 
     /// 番号の範囲の無い選び方だけが、ゲストの PeekMessageA の比べる hwnd の値と共に印を立てる (範囲のある空は、
     /// 同じ hwnd の他の番号のメッセージが無いことを示さない)。

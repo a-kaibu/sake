@@ -74,7 +74,7 @@ use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{FALSE, TRUE, unsupported};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::{Reply, state};
 
 /// CLR_INVALID。

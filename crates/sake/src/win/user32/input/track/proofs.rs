@@ -1,7 +1,7 @@
 //! TRACKMOUSEEVENT の頼みの読み方の性質。Windows 実機との照合は guest/track.c と guest/trackcc.c。
 
 use super::{Asked, told};
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 
 /// 任意の 16 バイトで、頼みが大きさと旗だけで決まり、TME_LEAVE のウィンドウが三つ目の語であること。追跡の答えを頼みとして読み直すと、
 /// 追跡していれば同じウィンドウの追跡になること。

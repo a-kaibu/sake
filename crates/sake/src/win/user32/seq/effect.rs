@@ -1,6 +1,6 @@
 //! 列の中で状態を変える段。
 
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use kome::ThreadId;
 
 /// ボタンがマウスを捕まえているわけ。

@@ -7,7 +7,7 @@
 use crate::win::args::{Bool32, Flags};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::user32::Hwnd;
+use crate::win::args::Hwnd;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;

@@ -10,7 +10,7 @@ mod proofs;
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Ansi, Flags, TextIn};

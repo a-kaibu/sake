@@ -48,7 +48,7 @@ use sake::win::leaf::Continues;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::end::End;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]

@@ -9,7 +9,7 @@
 //! - どの問い合わせがどの組を覚えさせるかは、全ての組を新しいプロセスで測った (guest/oncepairs.golden・guest/oncemarks.golden)。
 
 use sake::win::handles::Handle as KernelHandle;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::args::{Csidl, Flags};
 use sake::end::End;
 use sake::guest::Va;

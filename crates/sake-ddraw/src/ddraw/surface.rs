@@ -20,7 +20,7 @@ use crate::ddraw::Ddraw;
 use sake::guest::{Va, host_len};
 use sake::win::api::unsupported;
 use sake::win::ole32::com::{IID_IUNKNOWN, guid};
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 use sake::win::{Reply, state};
 

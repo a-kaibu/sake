@@ -23,7 +23,8 @@ mod messages {
     use kome::{AddrWidth, Instant, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start, ThreadId};
     use proptest::prelude::*;
     use sake::win::ticks::interrupt_at_or_after;
-    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Queues, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
+    use sake::win::args::Hwnd;
+    use sake::win::user32::{Filter, Message, Point, Queue, Queues, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 

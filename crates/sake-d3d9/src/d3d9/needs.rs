@@ -9,7 +9,7 @@ use sake::win::float::thread;
 use sake::win::gdi32::{Dib, Lent};
 use sake_raster::drawing::Drawing;
 use sake::win::state;
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 
 use super::D3d9;
 

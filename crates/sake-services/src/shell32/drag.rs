@@ -4,7 +4,7 @@
 //! WM_STYLECHANGING と WM_STYLECHANGED (GWL_EXSTYLE、前と後の拡張様式) を送る。最後のエラーは変えない (WM_STYLECHANGED の
 //! 既定の処理がアイコンを尋ねてプロセスで最初に 0 にしたときだけ 0)。
 
-use sake::win::user32::Hwnd;
+use sake::win::args::Hwnd;
 use sake::win::args::{Bool32};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
