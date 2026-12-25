@@ -1,7 +1,7 @@
 /*
  * DrawEdge (対角線でない縁) の描く画素と、BF_ADJUST の書き戻す長方形と、戻り値。8x8 のビットマップの 1,1 を左上にした長方形に描き、
  * 画素を色の文字で書く。6x6 で縁の 16 通り × 辺の 16 通り × 塗り方の 4 通り (普通・BF_SOFT・BF_FLAT・BF_MONO) × BF_MIDDLE の有無。
- * 続けて幅と高さが -1 から 3 の長方形。
+ * 続けて幅と高さが -1 から 3 の長方形と、BF_ADJUST の無い旗。
  */
 #include "out.h"
 #include "user.h"
@@ -42,7 +42,7 @@ static void one(HDC dc, HBRUSH ground, UINT edge, UINT flags, int width, int hei
     BOOL got;
     int x, y;
     FillRect(dc, &all, ground);
-    got = DrawEdge(dc, &rect, edge, flags | BF_ADJUST);
+    got = DrawEdge(dc, &rect, edge, flags);
     for (y = 0; y < SIDE; y++) {
         for (x = 0; x < SIDE; x++) {
             line[y * SIDE + x] = letter(GetPixel(dc, x, y));
@@ -79,7 +79,7 @@ void entry(void) {
         for (style = 0; style < 4; style++) {
             for (sides = 0; sides < 16; sides++) {
                 for (middle = 0; middle < 2; middle++) {
-                    one(dc, ground, edge, sides | STYLES[style] | (middle ? BF_MIDDLE : 0), SIDE - 2, SIDE - 2);
+                    one(dc, ground, edge, sides | STYLES[style] | (middle ? BF_MIDDLE : 0) | BF_ADJUST, SIDE - 2, SIDE - 2);
                 }
             }
         }
@@ -96,9 +96,21 @@ void entry(void) {
                         put_value("w", (DWORD)width);
                         put_value(" h", (DWORD)height);
                         put(" ");
-                        one(dc, ground, EDGES[e], SIDES[side] | BF_MIDDLE, width, height);
+                        one(dc, ground, EDGES[e], SIDES[side] | BF_MIDDLE | BF_ADJUST, width, height);
                     }
                 }
+            }
+        }
+    }
+    /* BF_ADJUST の無いとき */
+    {
+        static const UINT EDGES[] = {0, 1, 5, 9, 15};
+        static const UINT FLAGS[] = {0x3, 0xF, 0x800, 0x80F, 0x400F, 0x800F};
+        int e, f;
+        for (e = 0; e < 5; e++) {
+            for (f = 0; f < 6; f++) {
+                put("kept ");
+                one(dc, ground, EDGES[e], FLAGS[f], SIDE - 2, SIDE - 2);
             }
         }
     }
