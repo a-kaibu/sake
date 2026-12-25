@@ -8,6 +8,7 @@ pub mod interfaces;
 pub mod state;
 pub mod straight;
 pub mod surface;
+pub mod text;
 pub mod wic;
 
 /// 答えを作れない理由。HRESULT と止まり方への訳は `sake-dxgi` が一か所でする。
@@ -34,4 +35,6 @@ pub enum Unmeasured {
     Options,
     /// オブジェクトが答えるか分からない IID。
     Interface,
+    /// 文字の並びの描き方。
+    Text,
 }

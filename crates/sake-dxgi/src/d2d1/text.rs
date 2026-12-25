@@ -1,0 +1,382 @@
+//! 文字の並び (ID2D1RenderTarget::DrawGlyphRun)。
+//!
+//! 全て Windows 実機 (guest/d2dtext.golden) で測った。埋め込みビットマップで描く大きさの字は、ビットマップの点をブラシの色で塗る。
+//! 置き場所と判定は [`sake_d2d1_core::text`]。
+//!
+//! 書体は DirectWrite の物なので、面の方法で字のファイルの道筋と面の番号を尋ね、機械のフォントから像を読む。
+//! 尋ね終えるまでの残りは続き ([`Step`]) に持つので、どこで保存しても続きから動く。
+
+use sake_d2d1_core::text::{Advanced, Grid, bitmapped, designed, pens, runs};
+use sake_save::Save;
+use sake_vector::paint::Canvas;
+use sake_vector::real::Real;
+
+use super::D2d1;
+use super::cases::D2d1Case;
+use super::draw::{inked, paint, ready};
+use super::factory::reals;
+use super::object::{Thing, given, thing};
+use super::target::target;
+use sake::end::End;
+use sake::guest::{Va, host_len};
+use sake::win::Reply;
+use sake::win::api::unsupported;
+use sake::win::args::{ComObject, EnumNumber};
+use sake::win::callback::Arg;
+use sake::win::ctx::Ctx;
+use sake::win::ole32::com::guid;
+use sake::win::state;
+
+/// 方法の名前。
+const API: &str = "ID2D1RenderTarget::DrawGlyphRun";
+
+/// IUnknown の仮想関数の表の番号。
+const QUERY_INTERFACE: u32 = 0;
+/// Release。
+const RELEASE: u32 = 2;
+/// IDWriteFontFace::GetFiles。
+const GET_FILES: u32 = 4;
+/// IDWriteFontFace::GetIndex。
+const GET_INDEX: u32 = 5;
+/// IDWriteFontFace::GetSimulations。
+const GET_SIMULATIONS: u32 = 6;
+/// IDWriteFontFile::GetReferenceKey。
+const GET_REFERENCE_KEY: u32 = 3;
+/// IDWriteFontFile::GetLoader。
+const GET_LOADER: u32 = 4;
+/// IDWriteLocalFontFileLoader::GetFilePathFromKey。
+const GET_FILE_PATH: u32 = 5;
+/// 道筋を受ける場所の文字の数。
+const PATH_ROOM: u32 = 260;
+/// 一度に描く字の数の上限 (グリフの番号の種類の数)。
+const MOST_GLYPHS: u32 = 1 << 16;
+
+/// ゲストの渡した字の並び。
+#[derive(Clone, Debug, Save)]
+pub struct Run {
+    /// 描画先。
+    #[save(1)]
+    target: u32,
+    /// ブラシ。
+    #[save(2)]
+    brush: u32,
+    /// 書体の面。
+    #[save(3)]
+    face: u32,
+    /// 基線の原点。
+    #[save(4)]
+    origin: [Real; 2],
+    /// 字の大きさ (DIP)。
+    #[save(5)]
+    em: Real,
+    /// グリフの番号。
+    #[save(6)]
+    glyphs: Vec<u16>,
+    /// 渡された送り幅。
+    #[save(7)]
+    advances: Option<Vec<Real>>,
+    /// 渡されたずらし (進む向きと上)。
+    #[save(8)]
+    offsets: Option<Vec<[Real; 2]>>,
+    /// 右から左か。
+    #[save(9)]
+    right_to_left: bool,
+    /// 測り方。
+    #[save(10)]
+    measuring: u32,
+}
+
+/// 書体の方法を呼んだ後の続き。
+#[derive(Clone, Debug, Save)]
+pub enum Step {
+    /// 模した太字と斜体を聞いた。
+    #[save(1)]
+    Simulated(#[save(1)] Run),
+    /// 字のファイルを聞いた。
+    #[save(2)]
+    Filed(#[save(1)] Run),
+    /// ファイルの鍵を聞いた。
+    #[save(3)]
+    Keyed {
+        #[save(1)]
+        run: Run,
+        #[save(2)]
+        file: u32,
+    },
+    /// ファイルを読む物を聞いた。
+    #[save(4)]
+    Loaded {
+        #[save(1)]
+        run: Run,
+        #[save(2)]
+        file: u32,
+        /// 鍵の番地と長さ。
+        #[save(3)]
+        key: [u32; 2],
+    },
+    /// 手元のファイルを読む物かを尋ねた。
+    #[save(5)]
+    Queried {
+        #[save(1)]
+        run: Run,
+        #[save(2)]
+        file: u32,
+        #[save(3)]
+        key: [u32; 2],
+        #[save(4)]
+        loader: u32,
+    },
+    /// 道筋を聞いた。
+    #[save(6)]
+    Pathed {
+        #[save(1)]
+        run: Run,
+        /// 返す物 (ファイル、読む物、手元のファイルを読む物)。
+        #[save(2)]
+        held: Vec<u32>,
+    },
+    /// 一つ返した。
+    #[save(7)]
+    Releasing {
+        #[save(1)]
+        run: Run,
+        #[save(2)]
+        held: Vec<u32>,
+        /// 道筋の最後の名前。
+        #[save(3)]
+        name: Vec<u16>,
+    },
+    /// 面の番号を聞いた。
+    #[save(8)]
+    Indexed {
+        #[save(1)]
+        run: Run,
+        #[save(2)]
+        name: Vec<u16>,
+    },
+}
+
+/// 測っていない描き方。
+fn unmeasured() -> End {
+    unsupported(API, D2d1Case::UnmeasuredText)
+}
+
+/// 物 `object` の `slot` 番目の方法を引数 `args` で呼び、戻ったら `step` を続ける。
+///
+/// # 契約
+/// - 拒む: 物の表を読めなければ access violation の答え
+/// - 後: 引数の先頭に物を足した方法の呼び出し @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
+fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
+    match ctx.method_at(object, slot)? {
+        Ok(function) => {
+            let args = core::iter::once(Arg::Value(object)).chain(args).collect();
+            Ok(sake::win::leaf::call(ctx, function, args, &super::Next::Text(step)))
+        }
+        Err(raised) => Ok(raised),
+    }
+}
+
+/// ID2D1RenderTarget::DrawGlyphRun。
+///
+/// # 契約
+/// - 拒む: 描画先のポインタでないか、NULL の並びかブラシ、横倒しの字、多すぎる字なら `End`
+/// - 後: 描いている間でなければ何も描かずに覚える。字が無ければ何もしない。他は書体の模した形を聞く @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real, Va, ComObject, EnumNumber)) -> Result<Reply, End>)]
+pub(super) fn draw_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, brush, measuring): (ComObject, Real, Real, Va, ComObject, EnumNumber)) -> Result<Reply, End> {
+    given(API, &[run])?;
+    let [face, em, count, indices, advances, offsets, sideways, level] = match ctx.read_or_raise::<[u32; 8]>(run)? {
+        Ok(words) => words,
+        Err(raised) => return Ok(raised),
+    };
+    if !ready(ctx, API, this.0, Some(brush.0))? || count == 0 {
+        return Ok(Reply::Return(0));
+    }
+    if sideways != 0 || count > MOST_GLYPHS || face == 0 {
+        return Err(unmeasured());
+    }
+    let mut glyphs = Vec::new();
+    let mut spaced = (advances != 0).then(Vec::new);
+    let mut moved = (offsets != 0).then(Vec::new);
+    for at in 0..count {
+        match ctx.read_or_raise::<u16>(Va::new(indices.wrapping_add(at.wrapping_mul(2))))? {
+            Ok(glyph) => glyphs.push(glyph),
+            Err(raised) => return Ok(raised),
+        }
+        if let Some(spaced) = &mut spaced {
+            match ctx.read_or_raise::<u32>(Va::new(advances.wrapping_add(at.wrapping_mul(4))))? {
+                Ok(advance) => spaced.push(Real::from_bits(advance)),
+                Err(raised) => return Ok(raised),
+            }
+        }
+        if let Some(moved) = &mut moved {
+            match ctx.read_or_raise::<[u32; 2]>(Va::new(offsets.wrapping_add(at.wrapping_mul(8))))? {
+                Ok(offset) => moved.push(reals(offset)),
+                Err(raised) => return Ok(raised),
+            }
+        }
+    }
+    let run = Run { target: this.0, brush: brush.0, face, origin: [x, y], em: Real::from_bits(em), glyphs, advances: spaced, offsets: moved, right_to_left: level % 2 == 1, measuring: measuring.0 };
+    asked(ctx, run.face, GET_SIMULATIONS, Vec::new(), Step::Simulated(run))
+}
+
+/// 書体かファイルの方法が渡した場所の `at` 番目の語。
+fn word(contents: &[Vec<u8>], at: usize) -> Result<u32, End> {
+    contents.get(at).and_then(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).ok_or(state("DirectWrite の方法に渡した場所"))
+}
+
+/// HRESULT が失敗か。失敗した書体は測っていない。
+const fn done(result: u32) -> Result<(), ()> {
+    if result & 0x8000_0000 == 0 { Ok(()) } else { Err(()) }
+}
+
+/// NUL で終わる UTF-16 の道筋の、最後の `\` の後の名前。
+fn last_name(bytes: &[u8]) -> Vec<u16> {
+    let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|&unit| unit != 0).collect();
+    units.rsplit(|&unit| unit == u16::from(b'\\')).next().unwrap_or_default().to_vec()
+}
+
+/// 名前 `known` が、大文字と小文字を区別せずに UTF-16 の `asked` と同じか。
+fn same_name(known: &str, asked: &[u16]) -> bool {
+    let lower = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
+    known.encode_utf16().map(lower).eq(asked.iter().copied().map(lower))
+}
+
+/// 書体とファイルの方法が戻った後の続き。
+///
+/// # 契約
+/// - 拒む: 方法が失敗するか、模した形の書体か、手元のファイルでない書体なら `End`
+/// - 後: 次の呼び出しか、描く命令 @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中で止まる
+///
+/// 篩型で絞らない: 方法の答えはどの値でも
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Step, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+    match step {
+        Step::Simulated(run) => {
+            if result != 0 {
+                return Err(unmeasured());
+            }
+            let face = run.face;
+            asked(ctx, face, GET_FILES, vec![Arg::Block(1_u32.to_le_bytes().to_vec()), Arg::Block(vec![0; 4])], Step::Filed(run))
+        }
+        Step::Filed(run) => {
+            done(result).map_err(|()| unmeasured())?;
+            let file = word(contents, 1)?;
+            asked(ctx, file, GET_REFERENCE_KEY, vec![Arg::Block(vec![0; 4]), Arg::Block(vec![0; 4])], Step::Keyed { run, file })
+        }
+        Step::Keyed { run, file } => {
+            done(result).map_err(|()| unmeasured())?;
+            let key = [word(contents, 0)?, word(contents, 1)?];
+            asked(ctx, file, GET_LOADER, vec![Arg::Block(vec![0; 4])], Step::Loaded { run, file, key })
+        }
+        Step::Loaded { run, file, key } => {
+            done(result).map_err(|()| unmeasured())?;
+            let loader = word(contents, 0)?;
+            let local = guid(0xB2D9_F3EC, 0xC9FE, 0x4A11, [0xA2, 0xEC, 0xD8, 0x62, 0x08, 0xF7, 0xC0, 0xA2]);
+            asked(ctx, loader, QUERY_INTERFACE, vec![Arg::Block(local.to_vec()), Arg::Block(vec![0; 4])], Step::Queried { run, file, key, loader })
+        }
+        Step::Queried { run, file, key: [key, size], loader } => {
+            done(result).map_err(|()| unmeasured())?;
+            let local = word(contents, 1)?;
+            let room = Arg::Block(vec![0; host_len(PATH_ROOM.saturating_mul(2))]);
+            asked(ctx, local, GET_FILE_PATH, vec![Arg::Value(key), Arg::Value(size), room, Arg::Value(PATH_ROOM)], Step::Pathed { run, held: vec![file, loader, local] })
+        }
+        Step::Pathed { run, held } => {
+            done(result).map_err(|()| unmeasured())?;
+            let name = contents.first().map(|bytes| last_name(bytes)).ok_or(unmeasured())?;
+            released(ctx, run, held, name)
+        }
+        Step::Releasing { run, held, name } => released(ctx, run, held, name),
+        Step::Indexed { run, name } => draw(ctx, &run, &name, host_len(result)),
+    }
+}
+
+/// 尋ねるのに使った物を後ろから返し、返し終えたら面の番号を聞く。
+///
+/// # 契約
+/// - 拒む: [`asked`] の拒むもの
+/// - 後: 次の呼び出し @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表を読むために借りる
+///
+/// 篩型で絞らない: 番地はどの値でも (呼ぶだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Run, Vec<u32>, Vec<u16>) -> Result<Reply, End>)]
+fn released(ctx: &mut Ctx<'_, '_, D2d1>, run: Run, mut held: Vec<u32>, name: Vec<u16>) -> Result<Reply, End> {
+    if let Some(object) = held.pop() {
+        asked(ctx, object, RELEASE, Vec::new(), Step::Releasing { run, held, name })
+    } else {
+        let face = run.face;
+        asked(ctx, face, GET_INDEX, Vec::new(), Step::Indexed { run, name })
+    }
+}
+
+/// 字の像の点の長方形 (画素) の全て。
+///
+/// # 契約
+/// - 拒む: 機械に無いファイル、ビットマップで描かない大きさと書体、像の無い字、GDI の測り方の送り幅は `End`
+/// - 後: 字ごとの置き場所に置いた像の点 @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
+fn dots(ctx: &Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index): (&[u16], usize)) -> Result<Vec<[i32; 4]>, End> {
+    let Ok(grid) = Grid::of(canvas.matrix) else { return Err(unmeasured()) };
+    let file = ctx.under().gdi.system.iter().find(|file| file.machine.as_deref().is_some_and(|known| same_name(known, name))).ok_or(unmeasured())?;
+    let face = file.faces.get(index).ok_or(unmeasured())?;
+    let ppem = grid.ppem(run.em);
+    if !bitmapped(face.behavior(ppem), face.has_strike(ppem)) || (run.advances.is_none() && run.measuring != 0) {
+        return Err(unmeasured());
+    }
+    let strikes = face.bitmaps.and_then(|at| file.strikes.get(at)).ok_or(unmeasured())?;
+    let mut advanced = Vec::new();
+    for (at, &glyph) in run.glyphs.iter().enumerate() {
+        let advance = match &run.advances {
+            Some(given) => given.get(at).copied(),
+            None => face.advances.get(usize::from(glyph)).or(face.advances.last()).map(|&units| designed(units, face.upm, run.em)),
+        };
+        let [along, up] = run.offsets.as_ref().and_then(|given| given.get(at).copied()).unwrap_or([Real::ZERO; 2]);
+        advanced.push(Advanced { advance: advance.ok_or(unmeasured())?, along, up });
+    }
+    let mut rects = Vec::new();
+    for (&glyph, [x, y]) in run.glyphs.iter().zip(pens(grid, run.origin, run.right_to_left, &advanced)) {
+        let image = strikes.dots(ppem, glyph).map_err(|_| unmeasured())?;
+        let corner = [x.saturating_add(i32::from(image.left)), y.saturating_sub(i32::from(image.top))];
+        rects.extend(runs([image.width, image.height], corner, |x, y| image.lit(x, y)));
+    }
+    Ok(rects)
+}
+
+/// 面の番号まで分かった字の並びを、描く命令にする。
+///
+/// # 契約
+/// - 拒む: 一色でないブラシと、[`dots`] の拒むもの
+/// - 後: 点の全てを一度に塗る命令が、溜めた命令の終わりにある。点が無ければ変わらない @test(sake::guests d2dtext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
+///
+/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &Run, &[u16], usize) -> Result<Reply, End>)]
+fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> Result<Reply, End> {
+    if !matches!(thing(ctx.dll(), API, run.brush)?.1, Thing::Solid(_)) {
+        return Err(unmeasured());
+    }
+    let canvas = target(ctx.dll(), API, run.target)?.canvas();
+    let rects = dots(ctx, run, &canvas, (name, index))?;
+    if rects.is_empty() {
+        return Ok(Reply::Return(0));
+    }
+    let edges: Vec<[Real; 4]> = rects.into_iter().map(|rect| rect.map(Real::from_int)).collect();
+    paint(ctx, API, run.target, |dll, canvas| {
+        let canvas = Canvas { smooth: false, ..canvas };
+        inked(dll, API, run.brush, (&canvas, canvas.stamped(&edges).map_err(D2d1Case::from)))
+    })
+}
