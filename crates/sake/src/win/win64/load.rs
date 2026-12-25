@@ -77,7 +77,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (置いた所による)
     fn wide_userland(&self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
-        let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, module == KERNELBASE || userland::in_guest(module, symbol)) else { return Ok(None) };
+        let (Some((base, exports)), Symbol::Name(name), true) = (&self.win64.userland, symbol, module == KERNELBASE || userland::in_guest_wide(module, symbol)) else { return Ok(None) };
         match exports.by_name(name) {
             Some(Export::Code(rva)) => Ok(Some(base.wrapping_add(*rva))),
             Some(Export::Forward(_)) => Err(state("転送する x64 の kernelbase.dll")),
