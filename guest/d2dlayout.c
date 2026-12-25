@@ -28,8 +28,8 @@ typedef DWORD(WINAPI *Call8)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, D
 #define SET_TEXT_ALIGNMENT 3
 #define SET_PARAGRAPH_ALIGNMENT 4
 #define SET_WORD_WRAPPING 5
-#define SET_UNDERLINE 33
-#define SET_STRIKETHROUGH 34
+#define SET_UNDERLINE 36
+#define SET_STRIKETHROUGH 37
 #define OPTIONS_NONE 0u
 #define OPTIONS_CLIP 2u
 
@@ -80,6 +80,8 @@ static void formats(void) {
     text("narrow", plain, L"Ra go", 5, 2.0f, 0.0f, 16.0f, 16.0f, OPTIONS_NONE);
     text("narrow.clip", plain, L"Ra go", 5, 2.0f, 2.0f, 16.0f, 9.0f, OPTIONS_CLIP);
     text("newline", plain, L"R\na", 3, 2.0f, 0.0f, 22.0f, 16.0f, OPTIONS_NONE);
+    text("narrow.second", plain, L"Ra go", 5, 2.0f, -12.0f, 16.0f, 16.0f, OPTIONS_NONE);
+    text("newline.second", plain, L"R\\na", 3, 2.0f, -12.0f, 22.0f, 16.0f, OPTIONS_NONE);
     text("empty", plain, L"", 0, 2.0f, 1.0f, 22.0f, 15.0f, OPTIONS_NONE);
     for (i = 1; i < 3; i++) {
         AT(plain, SET_TEXT_ALIGNMENT, Call2)(plain, i);
@@ -97,6 +99,9 @@ static void formats(void) {
     layout("strikethrough", plain, L"Ra", 2, 20.0f, 2.0f, 1.0f, 2, OPTIONS_NONE);
     AT(plain, SET_WORD_WRAPPING, Call2)(plain, 1);
     text("unwrapped", plain, L"Ra go", 5, 2.0f, 0.0f, 16.0f, 16.0f, OPTIONS_NONE);
+    text("unwrapped.clip", plain, L"Ra go", 5, 2.4f, 0.6f, 16.6f, 9.4f, OPTIONS_CLIP);
+    layout("unwrapped.layout.clip", plain, L"Ra go", 5, 14.0f, 2.0f, 1.0f, 0, OPTIONS_CLIP);
+    layout("underline.above", plain, L"Ra", 2, 20.0f, 2.3f, -3.0f, 1, OPTIONS_NONE);
     release(plain);
 }
 
