@@ -81,6 +81,21 @@ pub(in crate::win::gdi32) enum Lay {
 }
 
 impl Lay {
+    /// 写像 `map` で点ごとに写すときの写し方。平行移動だけなら 32 ビットに収めないずれ。
+    pub(in crate::win::gdi32) fn of(map: &Mapping, bits: Bits) -> Lay {
+        if let Some((x, y)) = map.shift() {
+            return Lay::Shift(Shift(x, y));
+        }
+        let mut settled = *map;
+        settled.settle();
+        Lay::Mapped(settled, bits)
+    }
+
+    /// 論理の点の列の装置の点。
+    pub(in crate::win::gdi32) fn points<const N: usize>(&self, points: [(i32, i32); N]) -> [(i64, i64); N] {
+        points.map(|(x, y)| self.point(x, y))
+    }
+
     /// 論理の点の装置の点。
     pub(in crate::win::gdi32) fn point(&self, x: i32, y: i32) -> (i64, i64) {
         match self {
@@ -107,7 +122,7 @@ impl DcState {
 
 /// # 契約
 /// - 後: 動いているプログラムの幅の LPtoDP の丸め @test(sake::guests gdixform::the_default_host_matches_windows)
-pub(super) const fn bits(ctx: &Ctx<'_, '_, Gdi>) -> Bits {
+pub(in crate::win::gdi32) const fn bits(ctx: &Ctx<'_, '_, Gdi>) -> Bits {
     if ctx.view().is_wide() { Bits::Wide } else { Bits::Narrow }
 }
 

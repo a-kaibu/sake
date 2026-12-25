@@ -107,7 +107,7 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let sink = sink(ctx, API, dc)?;
-    let spots: Vec<Spot> = read_points(ctx, API, sink.shift(API)?, points.get(), count.0)?.into_iter().map(whole).collect();
+    let spots: Vec<Spot> = read_points(ctx, API, &sink.lay(API)?, points.get(), count.0)?.into_iter().map(whole).collect();
     let curve = Figure::bezier(&spots).ok_or(state("点の列"))?;
     match &sink {
         Sink::Path(tape) => tape.record(ctx, |path| path.add(Some(curve)))?,
@@ -128,7 +128,7 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let sink = sink(ctx, API, dc)?;
-    let read = read_points(ctx, API, sink.shift(API)?, points.get(), count.0)?;
+    let read = read_points(ctx, API, &sink.lay(API)?, points.get(), count.0)?;
     let from = sink.position(API)?;
     let spots: Vec<Spot> = std::iter::once(from).chain(read.into_iter().map(whole)).collect();
     let curve = Figure::bezier(&spots).ok_or(state("点の列"))?;

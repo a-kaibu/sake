@@ -42,7 +42,7 @@ pub(super) use self::polygon::*;
 pub(in crate::win) use self::raw::{put_raw_rows, raw_rows};
 pub(crate) use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
-use crate::win::gdi32::mapping::{Lay, Shift};
+use crate::win::gdi32::mapping::Lay;
 pub(crate) use self::pixel::draw_bitmap;
 pub(in crate::win) use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
@@ -315,9 +315,7 @@ fn lay(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, drawn: Drawn<
     if !points {
         return Err(unsupported(api, Gdi32Case::MappedDrawing));
     }
-    let mut settled = *map;
-    settled.settle();
-    Ok(Lay::Mapped(settled, super::mapping::bits(ctx)))
+    Ok(Lay::of(map, super::mapping::bits(ctx)))
 }
 
 /// 写像の下の PatBlt の矩形: 二つの角を別々に写す。写して向きが逆になる軸は、小さい側の角から大きい側の角まで
@@ -688,19 +686,19 @@ fn readable_point(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result
 }
 
 /// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Shift, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
-fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, shift: Shift, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
-    read_readable_points(ctx, shift, points, count)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Lay, u32, u32) -> Result<Vec<(i64, i64)>, End>)]
+fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, lay: &Lay, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+    read_readable_points(ctx, lay, points, count)?.ok_or(unsupported(api, Gdi32Case::UnreadablePoint))
 }
 
 /// [`read_points`] と同じく読む。読めない点があれば `None` (Polygon と PolylineTo はエラーを変えずに FALSE にする。
 /// guest/gdibadptr.golden の poly・plto)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, Shift, u32, u32) -> Result<Option<Vec<(i64, i64)>>, End>)]
-fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, shift: Shift, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Lay, u32, u32) -> Result<Option<Vec<(i64, i64)>>, End>)]
+fn read_readable_points(ctx: &mut Ctx<'_, '_, Gdi>, lay: &Lay, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
     let mut spots = Vec::new();
     for i in 0..count {
         let Some(logical) = readable_point(ctx, points, i)? else { return Ok(None) };
-        spots.push(shift.point(logical[0], logical[1]));
+        spots.push(lay.point(logical[0], logical[1]));
     }
     Ok(Some(spots))
 }

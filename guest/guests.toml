@@ -685,6 +685,11 @@ about = "パスを太いペンでなぞった輪郭にするゲスト (`guest/wi
 golden = true
 
 [[guest]]
+name = "pathmap"
+about = "伸縮と世界の変換の下でパスに記録するゲスト (`guest/pathmap.c`)。"
+golden = true
+
+[[guest]]
 name = "widendraw"
 about = "太いペンで図形を描くゲスト (`guest/widendraw.c`)。"
 golden = true

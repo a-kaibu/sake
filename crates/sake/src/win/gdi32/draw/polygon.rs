@@ -67,7 +67,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     let sink = sink(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
     // 読めない点の列はエラーを変えずに FALSE (guest/gdibadptr.golden の poly)。
-    let Some(verts) = read_readable_points(ctx, sink.shift(API)?, points.get(), count.0)? else { return Ok(Reply::Return(FALSE)) };
+    let Some(verts) = read_readable_points(ctx, &sink.lay(API)?, points.get(), count.0)? else { return Ok(Reply::Return(FALSE)) };
     put_loops(ctx, API, &sink, &[verts])?;
     Ok(Reply::Return(TRUE))
 }
@@ -102,7 +102,7 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
         ns.push(n);
     }
-    let all = read_points(ctx, API, sink.shift(API)?, points.get(), total)?;
+    let all = read_points(ctx, API, &sink.lay(API)?, points.get(), total)?;
     // loop に分ける。
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;

@@ -188,7 +188,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
     let sink = sink(ctx, API, dc)?;
     match &sink {
         Sink::Path(tape) => {
-            let (from, to) = (sink.position(API)?, whole(sink.shift(API)?.point(x.0, y.0)));
+            let (from, to) = (sink.position(API)?, whole(sink.lay(API)?.point(x.0, y.0)));
             tape.extend(ctx, from, [Segment::Line(to)])?;
         }
         Sink::Canvas(canvas) => {
@@ -221,8 +221,8 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (Hd
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, u32, u32), bool) -> Result<bool, End>)]
 fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc, u32, u32), onward: bool) -> Result<bool, End> {
     let sink = sink(ctx, api, dc)?;
-    let shift = sink.shift(api)?;
-    let Some(read) = read_readable_points(ctx, shift, points, count)? else { return Ok(false) };
+    let lay = sink.lay(api)?;
+    let Some(read) = read_readable_points(ctx, &lay, points, count)? else { return Ok(false) };
     let from = sink.position(api)?;
     let read: Vec<Spot> = read.into_iter().map(whole).collect();
     match &sink {
@@ -335,10 +335,10 @@ pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poin
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     let sink = sink(ctx, API, dc)?;
-    let shift = sink.shift(API)?;
+    let lay = sink.lay(API)?;
     let mut at = points;
     for count in lengths {
-        let spots: Vec<Spot> = read_points(ctx, API, shift, at.get(), count)?.into_iter().map(whole).collect();
+        let spots: Vec<Spot> = read_points(ctx, API, &lay, at.get(), count)?.into_iter().map(whole).collect();
         match &sink {
             Sink::Path(tape) => tape.record(ctx, |path| path.add(Figure::polyline(&spots, false)))?,
             Sink::Canvas(canvas) => {

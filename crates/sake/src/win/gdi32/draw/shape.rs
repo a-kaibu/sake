@@ -29,7 +29,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
     const API: &str = "Rectangle";
     // 幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
     let (sink, area) = match boxed(ctx, API, dc, (left, top, right, bottom), |ctx, sink| match sink {
-        Sink::Path(_) => Ok(Lay::Shift(sink.shift(API)?)),
+        Sink::Path(_) => sink.lay(API),
         Sink::Canvas(canvas) => {
             let pen = pen_draw(ctx, API, canvas)?;
             lay(ctx, API, canvas.target(), Drawn::Frame(&pen))
@@ -81,11 +81,11 @@ fn reach(ctx: &Ctx<'_, '_, Gdi>, sink: &Sink) -> Reach {
 
 /// 図形の行き先と、外接の矩形・始点・終点 (論理の座標) の弧の輪郭。DC が NULL なら FALSE、矩形の幅か高さが 0 なら何もせず TRUE が図形の答え。
 fn arc_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, [left, top, right, bottom, sx, sy, ex, ey]: [Coord; 8], slice: Slice) -> Result<Result<(Sink, Figure), Reply>, End> {
-    let (sink, area) = match boxed(ctx, api, dc, (left, top, right, bottom), |_, sink| Ok(Lay::Shift(sink.shift(api)?)))? {
+    let (sink, area) = match boxed(ctx, api, dc, (left, top, right, bottom), |_, sink| sink.lay(api))? {
         Ok(found) => found,
         Err(reply) => return Ok(Err(reply)),
     };
-    let [start, end] = sink.shift(api)?.points([(sx.0, sy.0), (ex.0, ey.0)]);
+    let [start, end] = sink.lay(api)?.points([(sx.0, sy.0), (ex.0, ey.0)]);
     let figure = Figure::arc(area, (start, end), sink.turn(), reach(ctx, &sink), slice);
     Ok(figure.map(|figure| (sink, figure)).ok_or(Reply::Return(TRUE)))
 }
@@ -180,7 +180,7 @@ pub(in crate::win::gdi32) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, ra
     if radius < 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let center = sink.shift(API)?.point(x.0, y.0);
+    let center = sink.lay(API)?.point(x.0, y.0);
     let Some(figure) = Figure::angle_arc(center, radius, start, sweep) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let edges = [center.0.saturating_sub(radius), center.0.saturating_add(radius), center.1.saturating_sub(radius), center.1.saturating_add(radius)];
     if matches!(sink, Sink::Canvas(_)) && edges.iter().any(|edge| i32::try_from(edge.saturating_mul(16)).is_err()) {
@@ -259,7 +259,7 @@ fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &P
 /// 箱に入る図形を描いて TRUE。枠のペンがあれば輪郭 `outline` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
 /// 記録の途中なら輪郭をパスへ足す。
 fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(Area, Turn, Reach) -> Option<Figure>) -> Result<Reply, End> {
-    let (sink, area) = match boxed(ctx, api, dc, corners, |_, sink| Ok(Lay::Shift(sink.shift(api)?)))? {
+    let (sink, area) = match boxed(ctx, api, dc, corners, |_, sink| sink.lay(api))? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
