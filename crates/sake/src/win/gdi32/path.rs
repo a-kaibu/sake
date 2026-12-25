@@ -1,5 +1,5 @@
 //! DC のパス (gdi32 の `BeginPath`・`EndPath`・`AbortPath`・`CloseFigure`・`GetPath`・`FlattenPath`・`SetMiterLimit`・
-//! `GetMiterLimit`, guest/gdipath.golden)。
+//! `GetMiterLimit`, guest/gdipath.golden)。塗りと輪郭の関数は [`super::draw`] にある。
 //!
 //! 記録は [`super::draw`] の線と図形の関数と MoveToEx が足す。パスの持ち方は [`sake_raster::gdi::path`]。
 
@@ -7,6 +7,7 @@ use sake_num::Clamped;
 use sake_raster::gdi::path::Bracket;
 
 use super::api::dc_ref_of;
+use super::draw::{fill_path, path_to_region, select_clip_path, stroke_and_fill_path, stroke_path};
 use super::{Gdi, Hgdi};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -19,7 +20,7 @@ use crate::win::error::WinError;
 use crate::win::{Reply, state};
 
 /// パスの関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 13] = [
     api!(Gdi32, "BeginPath", begin_path),
     api!(Gdi32, "EndPath", end_path),
     api!(Gdi32, "AbortPath", abort_path),
@@ -28,6 +29,11 @@ pub static APIS: [Api; 8] = [
     api!(Gdi32, "FlattenPath", flatten_path),
     api!(Gdi32, "SetMiterLimit", set_miter_limit),
     api!(Gdi32, "GetMiterLimit", get_miter_limit),
+    api!(Gdi32, "StrokePath", stroke_path),
+    api!(Gdi32, "FillPath", fill_path),
+    api!(Gdi32, "StrokeAndFillPath", stroke_and_fill_path),
+    api!(Gdi32, "PathToRegion", path_to_region),
+    api!(Gdi32, "SelectClipPath", select_clip_path),
 ];
 
 /// 留め継ぎの長さの限り。1 より小さくない単精度の値で、値の並び (ビット) のまま持つ。

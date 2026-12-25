@@ -161,9 +161,16 @@ impl Figure {
     /// - 後: 隣り合う点の間が、ペンでなぞる線 @test(flattening_leaves_lines_alone)
     #[must_use]
     pub fn outline(&self) -> Vec<Spot> {
+        let mut outline = self.corners();
+        outline.extend(self.closed.then_some(self.start));
+        outline
+    }
+
+    /// 曲線を折れ線にした点の並び。閉じた輪郭でも、始まりの点は最初の一度だけ。
+    #[must_use]
+    pub fn corners(&self) -> Vec<Spot> {
         let flat = self.flattened();
-        let back = flat.closed.then_some(flat.start);
-        std::iter::once(flat.start).chain(flat.segments.iter().map(Segment::end)).chain(back).collect()
+        std::iter::once(flat.start).chain(flat.segments.iter().map(Segment::end)).collect()
     }
 
     /// 大きさ `i32` へ収めた点の並び。型の番号は GetPath のもの (PT_MOVETO 6、PT_LINETO 2、PT_BEZIERTO 4、閉じる点は 1 を足す)。

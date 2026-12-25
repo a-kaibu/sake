@@ -48,6 +48,7 @@ CreateRectRgnIndirect@4
 CreateRoundRectRgn@24
 DPtoLP@12
 EndPath@4
+FillPath@4
 FlattenPath@4
 GetMiterLimit@8
 GetPath@16
@@ -61,7 +62,11 @@ OffsetViewportOrgEx@16
 OffsetWindowOrgEx@16
 ScaleViewportExtEx@24
 ScaleWindowExtEx@24
+PathToRegion@4
+SelectClipPath@8
 SetMiterLimit@12
+StrokeAndFillPath@4
+StrokePath@4
 SetRectRgn@20
 CreateSolidBrush@4
 DeleteColorSpace@4

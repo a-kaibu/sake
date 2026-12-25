@@ -181,7 +181,7 @@ pub(in crate::win::gdi32) fn ext_select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc
 /// 領域の写しを使って clip を更新する。初回の OR・XOR・DIFF は面全体との演算。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, Mode) -> Result<Reply, End>)]
 pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, region: u32, mode: Mode) -> Result<Reply, End> {
-    let current = dc_ref_of(ctx.dll(), api, dc)?;
+    dc_ref_of(ctx.dll(), api, dc)?;
     if region == 0 {
         if mode != Mode::Copy {
             return Ok(Reply::Return(0));
@@ -189,17 +189,24 @@ pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
         ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
         return Ok(Reply::Return(SIMPLEREGION));
     }
-    let rgn = ctx.dll().region(Hgdi(region)).ok_or(unsupported(api, Gdi32Case::NotRegion))?;
+    let region = ctx.dll().region(Hgdi(region)).ok_or(unsupported(api, Gdi32Case::NotRegion))?.clone();
+    Ok(Reply::Return(combine_clip(ctx, api, dc, region, mode)?))
+}
+
+/// clip を領域 `region` と `mode` で合わせ、面との重なりの複雑さを返す。clip が無いときの OR・XOR・DIFF は面全体との演算。
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Held, Mode) -> Result<u32, End>)]
+pub(super) fn combine_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, region: Held, mode: Mode) -> Result<u32, End> {
+    let current = dc_ref_of(ctx.dll(), api, dc)?;
     let bounds = surface_bounds(ctx, api, current)?;
     let clip = match (&current.clip, mode) {
-        (_, Mode::Copy) | (None, Mode::And) => rgn.clone(),
-        (None, _) => combine_scanline(&[bounds], rgn.points().areas(), mode).into(),
-        (Some(old), _) => combine_scanline(old.points().areas(), rgn.points().areas(), mode).into(),
+        (_, Mode::Copy) | (None, Mode::And) => region,
+        (None, _) => combine_scanline(&[bounds], region.points().areas(), mode).into(),
+        (Some(old), _) => combine_scanline(old.points().areas(), region.points().areas(), mode).into(),
     };
     // GetClipRgn と OffsetClipRgn は面の外も使う。戻り値だけ面との重なりで測る。
     let code = complexity(&clip_to_rect(clip.points(), bounds));
     ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
-    Ok(Reply::Return(code))
+    Ok(code)
 }
 
 /// clip を領域に写して 1。clip が無ければ 0 で領域は変えない。NULL なら 0。

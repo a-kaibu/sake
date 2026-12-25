@@ -1,6 +1,10 @@
 //! DC のパス: BeginPath から EndPath までの記録と、できたパス (guest/gdipath.golden と kikizake の GDI.PATH)。
 
-use super::figure::{Figure, Segment, Spot};
+use std::ops::Range;
+
+use super::figure::{Figure, Segment, Spot, whole};
+use super::region::Held;
+use super::{Rows, polygon, scan};
 use crate::division::floor_div;
 
 /// 記録の間のパス。
@@ -77,10 +81,54 @@ impl Path {
         self.figures.iter().flat_map(Figure::points).map(|((x, y), kind)| ((near(x), near(y)), kind)).collect()
     }
 
+    /// 塗る図形: 輪郭の曲線を折れ線にして、どれも閉じたもの。輪郭が無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 全ての点が画素の点なら [`Loops::Pixels`] @test(curves_fill_between_pixels)
+    #[must_use]
+    pub fn loops(&self) -> Option<Loops> {
+        let fixed: Vec<Vec<Spot>> = self.figures.iter().map(Figure::corners).collect();
+        if fixed.is_empty() {
+            return None;
+        }
+        let pixel = |&at: &Spot| Some((floor_div(at.0, 16), floor_div(at.1, 16))).filter(|&pixel| whole(pixel) == at);
+        let pixels: Option<Vec<Vec<(i64, i64)>>> = fixed.iter().map(|corners| corners.iter().map(pixel).collect()).collect();
+        Some(pixels.map_or(Loops::Fixed(fixed), Loops::Pixels))
+    }
+
     /// 曲線を折れ線にする (FlattenPath)。
     pub fn flatten(&mut self) {
         for figure in &mut self.figures {
             *figure = figure.flattened();
+        }
+    }
+}
+
+/// パスの塗る図形。画素の点だけの図形と曲線のある図形とで、GDI の走査の仕方が違う (kikizake の GDI.PATH.FILL と GDI.PATH.FILLFIX)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Loops {
+    /// 画素の点の多角形。
+    Pixels(Vec<Vec<(i64, i64)>>),
+    /// 28.4 の点の多角形。
+    Fixed(Vec<Vec<Spot>>),
+}
+
+impl Loops {
+    /// 塗る画素の、`rows` の中の行ごとの区間。
+    #[must_use]
+    pub fn rows(&self, winding: bool, rows: Range<i64>) -> Rows {
+        match self {
+            Loops::Pixels(loops) => polygon::rows(loops, winding, rows),
+            Loops::Fixed(loops) => scan::polygon_rows(loops, winding, rows),
+        }
+    }
+
+    /// 塗る画素の領域 (PathToRegion と SelectClipPath)。
+    #[must_use]
+    pub fn region(&self, winding: bool) -> Held {
+        match self {
+            Loops::Pixels(loops) => polygon::loops_region(loops, winding),
+            Loops::Fixed(loops) => polygon::fixed_region(loops, winding),
         }
     }
 }
@@ -145,6 +193,17 @@ impl Bracket {
             Bracket::Closed(path) => Some(path),
             Bracket::None | Bracket::Open(_) => None,
         }
+    }
+
+    /// 記録を終えたパスを取り出し、パスの無い状態にする。記録を終えたパスが無ければ `None` で、何も変えない。
+    ///
+    /// # 契約
+    /// - 後: 取り出せば [`Bracket::None`] @test(only_an_open_bracket_ends)
+    pub fn take(&mut self) -> Option<Path> {
+        let Bracket::Closed(path) = self else { return None };
+        let path = std::mem::take(path);
+        *self = Bracket::None;
+        Some(path)
     }
 
     /// 記録を終えたパスを変えるために借りる。
