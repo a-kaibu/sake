@@ -9772,3 +9772,9 @@ name = "crtfsopen"
 about = "msvcrt の _fsopen と _wfsopen のゲスト (`guest/crtfsopen.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crttmpnam"
+about = "msvcrt の tmpnam と _wtmpnam のゲスト (`guest/crttmpnam.c`)。"
+golden = true
+codepage = 1252
