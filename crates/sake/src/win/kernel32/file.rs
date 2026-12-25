@@ -14,7 +14,8 @@ use crate::win::error::{INVALID_HANDLE_VALUE, Side, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::report::{Progress, Report};
+use crate::win::report::{Progress, Refusal, Report};
+use crate::win::kernel32::needs;
 use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
@@ -112,7 +113,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     };
     let key = match object {
         Object::File(key) => key,
-        Object::Null => return ctx.fail(WinError::INVALID_FUNCTION, report.failed()),
+        Object::Null => return refuse(ctx, "SetEndOfFile", report, WinError::INVALID_FUNCTION),
         Object::Pipe(end) => {
             if ctx.dll().pipes.busy(end) {
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
@@ -124,7 +125,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
             } else {
                 WinError::ACCESS_DENIED
             };
-            return ctx.fail(error, report.failed());
+            return refuse(ctx, api, report, error);
         }
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ResizeConsole)),
         Object::Key(..) | Object::Desktop | Object::Station => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
@@ -140,11 +141,11 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
     let size = ctx.core().files.length(key).ok_or(state("開いたファイルの長さが無い"))?;
     match cut(held(ctx, &path), size, len) {
         Cut::Free => {}
-        Cut::Refused => return ctx.fail(USER_MAPPED_FILE, report.failed()),
+        Cut::Refused => return refuse(ctx, api, report, USER_MAPPED_FILE),
         Cut::Unmeasured => return Err(unsupported(api, Kernel32Case::CutBehindMapping)),
     }
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Resize { file: token, len }), Some(key))? else {
-        return ctx.fail(WinError::NO_SYSTEM_RESOURCES, report.failed());
+        return refuse(ctx, api, report, WinError::NO_SYSTEM_RESOURCES);
     };
     let direction = Direction::Resize { len };
     Ok(Reply::Block(Pending::Transfer { io, direction, file: Some(key), progress: Progress { done: 0, report }, error: None, fault: None, settled: false }))
@@ -163,7 +164,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
 fn object_of(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, report: Report) -> Result<Result<Object, Reply>, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(object) => Ok(Ok(object)),
-        None => ctx.fail(WinError::INVALID_HANDLE, report.failed()).map(Err),
+        None => refuse(ctx, "SetEndOfFile", report, WinError::INVALID_HANDLE).map(Err),
     }
 }
 
@@ -194,7 +195,7 @@ fn placeless(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, (buffer, len): (u32,
     } else {
         WinError::INVALID_PARAMETER
     };
-    ctx.fail(error, report.failed())
+    refuse(ctx, "ReadFile", report, error)
 }
 
 /// 開いたファイル `key` を読む (`reading`) か書くことが許されていれば、記憶域の札と今の位置。
@@ -210,12 +211,26 @@ fn placeless(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, (buffer, len): (u32,
 fn granted(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, key: FileKey, reading: bool, report: Report) -> Result<Result<(FileToken, u64), Reply>, End> {
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
     if !allows(open, reading) {
-        return ctx.fail(WinError::ACCESS_DENIED, report.failed()).map(Err);
+        return refuse(ctx, api, report, WinError::ACCESS_DENIED).map(Err);
     }
     if open.busy() {
         return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
     }
     Ok(Ok((open.token(), open.position())))
+}
+
+/// エラー `error` で転送できないことを `report` の形で伝える。
+///
+/// # 契約
+/// - 拒む: NTSTATUS の形で対応の無いエラーと、最後のエラーを書けないときは `End`
+/// - 後: [`Report::refusal`] の通り @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests ntio::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn refuse(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, report: Report, error: WinError) -> Result<Reply, End> {
+    match report.refusal(error).ok_or(unsupported(api, Kernel32Case::StatusOfError))? {
+        Refusal::LastError(value) => ctx.fail(error, value),
+        Refusal::Status(status) => Ok(Reply::Return(status)),
+    }
 }
 
 /// 同期の読み書きの、向きごとに違う部分。
@@ -307,6 +322,23 @@ fn overlapped_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     }
 }
 
+/// `NtReadFile` (`buffer_access` が書き込み) と `NtWriteFile` (読み出し)。結果は `block` の IO_STATUS_BLOCK と NTSTATUS。
+///
+/// # 契約
+/// - 拒む: [`transfer`] の拒むもの
+/// - 後: 書けない `block` は STATUS_ACCESS_VIOLATION で何もしない。他は [`transfer`] の答え (NTSTATUS の形) @test(sake::guests ntio::the_default_host_matches_windows) @test(sake::guests x64ntio::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`transfer`] の途中で止まる
+pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, args: [u32; 3], buffer_access: Access, block: Va) -> Result<Reply, End> {
+    let word = needs::word(ctx);
+    let report = Report::Status(block, word);
+    let size = host_len(word.len()).saturating_mul(2);
+    if let Err(fault) = abi::probe(ctx.process(), ctx.env(), block, size, Access::Write).or_fault()? {
+        return refuse(ctx, api, report, WinError::of_buffer(fault, Side::Out));
+    }
+    transfer(ctx, api, args, buffer_access, report)
+}
+
 /// 開いたファイルの今の位置での同期の読み書き。`buffer_access` が書き込みなら読み、読み出しなら書く。結果は `report` の形で返す。
 ///
 /// # 契約
@@ -321,7 +353,7 @@ fn overlapped_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
 pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [handle, buffer, len]: [u32; 3], buffer_access: Access, report: Report) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
     let Some(channel) = channel(ctx.core().handles.get(Handle(handle)), reading).map_err(|case| unsupported(api, case))? else {
-        return ctx.fail(WinError::INVALID_HANDLE, report.failed());
+        return refuse(ctx, api, report, WinError::INVALID_HANDLE);
     };
     let (file, stream) = match channel {
         Channel::File(key) => (Some(key), None),
@@ -337,6 +369,11 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         None => None,
     };
     if len == 0 {
+        if let Some((at, bytes)) = report.written(0)
+            && let Err(reply) = ctx.write_or_raise(at, &bytes)?
+        {
+            return Ok(reply);
+        }
         return Ok(Reply::Return(report.finished(0)));
     }
     let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(offset, u64::from(len)), if reading { Usage::Read } else { Usage::Write }));
@@ -345,19 +382,19 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     let buffer = Va::new(buffer);
     let request = if reading {
         if let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
-            return ctx.fail(WinError::of_buffer(fault, Side::Out), report.failed());
+            return refuse(ctx, api, report, WinError::of_buffer(fault, Side::Out));
         }
         if barred {
-            return ctx.fail(WinError::LOCK_VIOLATION, report.failed());
+            return refuse(ctx, api, report, WinError::LOCK_VIOLATION);
         }
         Request::Read { buffer, len }
     } else {
         if barred {
-            return ctx.fail(WinError::LOCK_VIOLATION, report.failed());
+            return refuse(ctx, api, report, WinError::LOCK_VIOLATION);
         }
         let data = match abi::read_vec(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
             Ok(data) => data,
-            Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::In), report.failed()),
+            Err(fault) => return refuse(ctx, api, report, WinError::of_buffer(fault, Side::In)),
         };
         Request::Write { data }
     };
@@ -372,7 +409,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
     };
     let file = file_state.map(|(key, _, _)| key);
-    let Some(io) = issue(ctx, outgoing, file)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, report.failed()) };
+    let Some(io) = issue(ctx, outgoing, file)? else { return refuse(ctx, api, report, WinError::NO_SYSTEM_RESOURCES) };
     Ok(Reply::Block(Pending::Transfer { io, direction, file, progress: Progress { done: 0, report }, error: None, fault: None, settled: false }))
 }
 
