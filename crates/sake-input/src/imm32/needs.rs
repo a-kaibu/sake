@@ -1,14 +1,13 @@
 //! imm32 が他の DLL とプロセス全体に頼むこと。imm32 の処理の関数が自分の状態 ([`super::Imm32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::user32::User;
+use sake_user32::User;
 use kome::ThreadId;
 
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
-use sake::win::user32;
 
 use super::Imm32;
 
@@ -63,10 +62,10 @@ pub(super) fn associate(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd, context: Optio
     };
 }
 
-/// 入力文脈の変化 `notices` を、user32 の [`user32::ime::notify`] で `target` へ知らせる。
+/// 入力文脈の変化 `notices` を、user32 の [`sake_user32::ime::notify`] で `target` へ知らせる。
 ///
 /// # 契約
-/// - 拒む: [`user32::ime::notify`] の拒むものなら `End`
+/// - 拒む: [`sake_user32::ime::notify`] の拒むものなら `End`
 /// - 後: 知らせてから TRUE @test(sake::guests imewnd_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
@@ -74,23 +73,23 @@ pub(super) fn associate(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd, context: Optio
 /// 篩型で絞らない: 番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
 pub(super) fn notify(ctx: &mut Ctx<'_, '_, Imm32>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
-    user32::ime::notify(&mut ctx.on::<User>(), target, notices)
+    sake_user32::ime::notify(&mut ctx.on::<User>(), target, notices)
 }
 
-/// 呼んだスレッドの既定の IME のウィンドウ (user32 の [`user32::imewnd::default_window`])。
+/// 呼んだスレッドの既定の IME のウィンドウ (user32 の [`sake_user32::imewnd::default_window`])。
 ///
 /// # 契約
-/// - 拒む: [`user32::imewnd::default_window`] の拒むものなら `End`
+/// - 拒む: [`sake_user32::imewnd::default_window`] の拒むものなら `End`
 /// - 後: スレッドにウィンドウが無ければ `None` @test(sake::guests imewnd::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番号が尽きたときは何も書かない
 pub(super) fn default_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<Option<Hwnd>, End> {
     let thread = ctx.thread();
     let desk = ctx.under_mut();
-    user32::imewnd::default_window(&mut desk.user, thread)
+    sake_user32::imewnd::default_window(&mut desk.user, thread)
 }
 
-/// 無いウィンドウ `hwnd` の答え (user32 の [`user32::imewnd::missing`]): 0 と ERROR_INVALID_WINDOW_HANDLE。
+/// 無いウィンドウ `hwnd` の答え (user32 の [`sake_user32::imewnd::missing`]): 0 と ERROR_INVALID_WINDOW_HANDLE。
 ///
 /// # 契約
 /// - 拒む: 既定の IME のウィンドウなら `End`
@@ -101,5 +100,5 @@ pub(super) fn default_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<Option<Hwnd
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd) -> Result<Reply, End>)]
 pub(super) fn missing_window(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Result<Reply, End> {
-    user32::imewnd::missing(&mut ctx.on::<User>(), hwnd.0, 0)
+    sake_user32::imewnd::missing(&mut ctx.on::<User>(), hwnd.0, 0)
 }

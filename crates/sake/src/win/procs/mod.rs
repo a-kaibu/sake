@@ -222,7 +222,8 @@ impl Windows {
     }
 
     /// `process` の核 (動いていても休んでいても)。
-    pub(crate) fn core_of(&self, process: ProcessId) -> Option<&Core> {
+    #[must_use]
+    pub fn core_of(&self, process: ProcessId) -> Option<&Core> {
         if self.core.process == process {
             Some(&self.core)
         } else {

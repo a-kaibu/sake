@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 use super::{keyboard, mouse};
-use sake::win::user32::Travel;
+use sake_user32::Travel;
 
 /// マウスの軸。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

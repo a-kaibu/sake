@@ -125,7 +125,8 @@ impl Gdi {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Gdi, Hgdi) -> Option<super::surface::Rgb>)]
-    pub(in crate::win) fn plain_brush(&self, handle: Hgdi) -> Option<super::surface::Rgb> {
+    #[must_use]
+    pub fn plain_brush(&self, handle: Hgdi) -> Option<super::surface::Rgb> {
         match self.brush(handle) {
             Some(Brush::Solid(color)) if handle != stock(DC_BRUSH) => color.plain(),
             Some(_) | None => None,

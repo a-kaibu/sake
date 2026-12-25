@@ -450,7 +450,8 @@ fn sort_key_general(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 /// - 後: 同じバイトなら等しい、他は [`compare_keys`] の順 @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
-pub(in crate::win) fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Ordering> {
+#[must_use]
+pub fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Ordering> {
     if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, Rules { ignore_case: true, string_sort: false, code_page }) }
 }
 

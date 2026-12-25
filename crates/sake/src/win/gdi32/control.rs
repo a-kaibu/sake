@@ -20,7 +20,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: 番号はどの値でも (下位の 8 ビットを使う)
     #[flux_rs::spec(fn(&mut Self, u8, Rgb) -> Hgdi)]
-    pub(crate) fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
+    pub fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
         let handle = system_brush_handle(index);
         self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(ColorRef::of(color))));
         handle
@@ -34,7 +34,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, u32))]
-    pub(crate) fn control_font(&mut self, dc: Hgdi, font: u32) {
+    pub fn control_font(&mut self, dc: Hgdi, font: u32) {
         if font != 0 && let Some(state) = self.dc_state_mut(dc) {
             state.font = state.font.chosen(Hgdi(font));
         }
@@ -47,7 +47,8 @@ impl Gdi {
     /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    pub(crate) fn control_colors(&self, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
+    #[must_use]
+    pub fn control_colors(&self, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
         self.dc_ref(dc).map(|state| (state.attributes.text, state.attributes.background))
     }
 
@@ -59,7 +60,8 @@ impl Gdi {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)>)]
-    pub(crate) fn text_colors(&self, dc: Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)> {
+    #[must_use]
+    pub fn text_colors(&self, dc: Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)> {
         let attributes = &self.dc_ref(dc)?.attributes;
         let text = attributes.text.plain().filter(|_| attributes.align == 0)?;
         let back = if attributes.mode == super::OPAQUE { Some(attributes.background.plain()?) } else { None };
@@ -74,7 +76,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi))]
-    pub(crate) fn leave_background(&mut self, dc: Hgdi) {
+    pub fn leave_background(&mut self, dc: Hgdi) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.attributes.mode = super::TRANSPARENT;
         }
@@ -88,7 +90,7 @@ impl Gdi {
     ///
     /// 篩型で絞らない: 色はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, ColorRef, ColorRef))]
-    pub(crate) fn set_control_colors(&mut self, dc: Hgdi, text: ColorRef, background: ColorRef) {
+    pub fn set_control_colors(&mut self, dc: Hgdi, text: ColorRef, background: ColorRef) {
         if let Some(state) = self.dc_state_mut(dc) {
             state.attributes.text = text;
             state.attributes.background = background;
@@ -106,7 +108,7 @@ impl Gdi {
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも (面の外は切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
-pub(crate) fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, ((x, y), (width, height)): ((i32, i32), (u32, u32)), mut pixel: F) -> Result<(), End> {
+pub fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, ((x, y), (width, height)): ((i32, i32), (u32, u32)), mut pixel: F) -> Result<(), End> {
     let target = draw_target(ctx, api, dc.0)?;
     let (left, top) = target.dc.shift(api)?.point(x, y);
     let depth = target.pixels.layout().depth();

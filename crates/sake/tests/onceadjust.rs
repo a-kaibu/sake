@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod onceadjust {
     use sake::end::{End, Unsupported};
-    use sake::win::cases::User32Case;
+    use sake_user32::cases::User32Case;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};

@@ -4,7 +4,6 @@ use sake_save::{Save, read_with, write};
 
 use super::leaf::Shelf;
 use super::ole32::Ole32;
-use super::user32::desk::Desk;
 
 /// 書いて読んだ状態は、書き直すと同じバイト列になる。
 fn returns<T: Save + Default>() {
@@ -17,5 +16,4 @@ fn returns<T: Save + Default>() {
 #[test]
 fn the_first_states_return() {
     returns::<Ole32>();
-    returns::<Desk>();
 }

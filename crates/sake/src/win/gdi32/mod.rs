@@ -13,20 +13,20 @@ mod charset;
 mod colorspace;
 mod dash;
 mod dc;
-pub(in crate::win) mod artwork;
+pub mod artwork;
 mod dcattr;
 mod deletion;
 mod family;
 pub mod display;
 
-pub(in crate::win) mod drawnbuffer;
+pub mod drawnbuffer;
 pub mod attrs;
 pub mod device;
 mod entry;
 mod halftone;
-pub(crate) mod control;
+pub mod control;
 pub mod draw;
-pub(crate) use self::draw::{ClassBrush, erase_background};
+pub use self::draw::{ClassBrush, erase_background};
 mod making;
 pub mod object;
 pub mod packed;
@@ -43,14 +43,14 @@ pub mod surface;
 mod syspalette;
 mod tile;
 pub mod text;
-pub(in crate::win) mod look;
+pub mod look;
 mod needs;
 mod then;
 pub use then::LEAF;
 pub mod sprite;
 pub mod windowed;
 
-pub(crate) use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
+pub use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub use self::draw::draw_bitmap;
 
 use sake_save::Save;
@@ -499,12 +499,12 @@ pub struct Gdi {
     pub windows: windowed::WindowSurfaces,
     /// プロセスごとの状態 (動いているプロセスの分)。
     #[save(18)]
-    pub(in crate::win) local: Local,
+    pub local: Local,
 }
 
 /// gdi32 の状態のうち、プロセスごとのもの。動くプロセスを替えるときに、状態を持つ側が入れ替える。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Local {
+pub struct Local {
     /// 字の並びを測ったか。
     #[save(1)]
     texts: text::extent::Measured,
@@ -516,12 +516,12 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 読めない機械のフォントのファイルがあれば `Unsupported::MachineFont` @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 後: 標準のオブジェクトと、`fonts` のフォントと、`options` の大きさの画面だけがある @test(sake::guests stockfont::the_default_host_matches_windows)
-    pub(in crate::win) fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
+    pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
         Ok(Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() })
     }
 
     /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。
-    pub(in crate::win) const fn measured(&mut self, cached: bool) -> bool {
+    pub const fn measured(&mut self, cached: bool) -> bool {
         self.local.texts.clears_error(cached)
     }
 }

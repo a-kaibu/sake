@@ -23,11 +23,12 @@
 
 ## DLL を足す
 
-1. `crates/sake/src/win/<DLL>/` を作り、状態の型と関数の表 `TABLES` を置く。
-2. `crates/sake/src/win/dlls.rs` の `dlls!` に一行を足す。
+1. 分野の合う DLL の crate (`crates/sake-<分野>/src/<DLL>/`。無ければ新しい crate) に、状態の型と関数の表 `TABLES` を置き、`leaf!` で定める。
+2. `crates/sake/src/win/dlls.rs` の `leaf` に名前を、`crates/sake-windows/src/leaves.rs` に状態と表を足す。
 
-一行から、`Dll` の列挙子、表を引く道、状態の置き場、処理の関数が状態を借りる道ができる。状態は、プロセスごとに持つ `own` か、全ての
-プロセスで一つの `shared` のどちらかに書く。他の DLL の状態で動くものは `borrowing` に書く。
+状態は、プロセスごとに持つ `own` か、全てのプロセスで一つの `shared` のどちらかに書く。他の DLL の状態で動くものは `borrowing` に書く。
+ウィンドウや DC に触れる DLL は、`leaf!` の `over` に下の状態 (`Desk` か `Gdi`) を書き、`ctx.under()` で借りる。依存の向きは
+`sake` (kernel32 と実行統括) から上への一方だけで、`sake` は user32 の型を知らない。
 
 実装した API の一覧は、この表そのものだけである。別の台帳は持たない。
 

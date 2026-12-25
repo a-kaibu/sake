@@ -94,7 +94,8 @@ impl ColorRef {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(Self) -> Option<Rgb>)]
-    pub(in crate::win) const fn plain(self) -> Option<Rgb> {
+    #[must_use]
+    pub const fn plain(self) -> Option<Rgb> {
         match self.kind() {
             Kind::Rgb(color) => Some(color),
             Kind::Palette(_) | Kind::Table(..) => None,

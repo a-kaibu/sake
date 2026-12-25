@@ -106,17 +106,17 @@ impl WindowSurfaces {
     }
 
     /// 画面の大きさを `screen` に替えた。
-    pub(in crate::win) const fn switch(&mut self, screen: Screen) {
+    pub const fn switch(&mut self, screen: Screen) {
         self.screen = screen;
     }
 
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
-    pub(in crate::win) fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
+    pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
         self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Canvas::default(), drawn: false });
     }
 
     /// 壊したウィンドウ `hwnd` の面を捨てる。
-    pub(in crate::win) fn close(&mut self, hwnd: Hwnd) {
+    pub fn close(&mut self, hwnd: Hwnd) {
         self.windows.remove(&hwnd);
     }
 
@@ -127,7 +127,7 @@ impl WindowSurfaces {
     /// - 後: 場所が `client` で、大きさが変わっていれば画素を並べ直した ([`Canvas::reflow`])。無いウィンドウでは何も変えない @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
     /// - 変える: self.windows
     #[flux_rs::spec(fn(&mut Self, Hwnd, Rect<i32>))]
-    pub(in crate::win) fn place(&mut self, hwnd: Hwnd, client: Rect<i32>) {
+    pub fn place(&mut self, hwnd: Hwnd, client: Rect<i32>) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.canvas.reflow(window.client.size(), client.size());
             window.client = client;
@@ -140,7 +140,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 後: 見えるかは `reach`。無いウィンドウでは何も変えない @test(sake::guests restyle::the_default_host_matches_windows)
     /// - 変える: self.windows
-    pub(in crate::win) fn show(&mut self, hwnd: Hwnd, reach: Reach) {
+    pub fn show(&mut self, hwnd: Hwnd, reach: Reach) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.reach = reach;
         }
@@ -151,7 +151,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 後: 様式の書き換えで隠したウィンドウは、隠れたまま、前に得た DC でも描けない。他は変わらない @test(sake::guests restyle::the_default_host_matches_windows)
     /// - 変える: self.windows
-    pub(in crate::win) fn settle(&mut self, hwnd: Hwnd) {
+    pub fn settle(&mut self, hwnd: Hwnd) {
         if self.keeps_dc(hwnd) {
             self.show(hwnd, Reach::StyleSettled);
         }
@@ -159,13 +159,13 @@ impl WindowSurfaces {
 
     /// ウィンドウ `hwnd` は様式の書き換えで隠れていて、前に得た DC でまだ描けるか。
     #[must_use]
-    pub(in crate::win) fn keeps_dc(&self, hwnd: Hwnd) -> bool {
+    pub fn keeps_dc(&self, hwnd: Hwnd) -> bool {
         self.reach(hwnd) == Some(Reach::StyleHidden)
     }
 
     /// ウィンドウ `hwnd` は様式の書き換えで隠れているか。
     #[must_use]
-    pub(in crate::win) fn style_hidden(&self, hwnd: Hwnd) -> bool {
+    pub fn style_hidden(&self, hwnd: Hwnd) -> bool {
         matches!(self.reach(hwnd), Some(Reach::StyleHidden | Reach::StyleSettled))
     }
 
@@ -259,7 +259,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 後: `region` と、画面をクライアントの座標にしたものの重なり。無いウィンドウは `region` のまま @test(sake::guests fulldraw::the_default_host_matches_windows)
     #[must_use]
-    pub(in crate::win) fn on_screen(&self, hwnd: Hwnd, region: &Region) -> Region {
+    pub fn on_screen(&self, hwnd: Hwnd, region: &Region) -> Region {
         self.screen_area(hwnd).map_or_else(|| region.clone(), |screen| region.intersect(screen))
     }
 
@@ -401,7 +401,7 @@ impl WindowSurfaces {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Hwnd))]
-    pub(in crate::win) fn redraw_same(&mut self, hwnd: Hwnd) {
+    pub fn redraw_same(&mut self, hwnd: Hwnd) {
         if let Some(window) = self.windows.get_mut(&hwnd) {
             window.drawn |= window.canvas.is_drawn();
         }
@@ -452,7 +452,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 後: 画素のある面を、番号の順にホストへの出力に足した。描いた印は変えない (まだ見せていない面は、見せるはずだった時にも見せる) @test(sake::saves the_screen_and_the_sounds_come_back)
     /// - 変える: self.windows, env
-    pub(in crate::win) fn present_all(&mut self, env: &mut Env<'_>) {
+    pub fn present_all(&mut self, env: &mut Env<'_>) {
         let windows: Vec<Hwnd> = self.windows.keys().copied().collect();
         for hwnd in windows {
             let unshown = self.windows.get(&hwnd).is_some_and(|window| window.drawn);

@@ -10,7 +10,7 @@ use kome::ProcessId;
 
 use sake::win::api::Dll;
 use sake::win::gui::Gui;
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake::win::leaf::{Leaf, Leaves, Lender, Shelf, by_name};
 use sake_save::Save;
 
@@ -165,8 +165,8 @@ leaves! {
     borrowing {
         Sakequartz = sake_quartz::host;
         Gdi32 = sake::win::gdi32;
-        User32 = sake::win::user32;
-        Sakeuser32 = sake::win::user32::host;
+        User32 = sake_user32;
+        Sakeuser32 = sake_user32::host;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
         Xaudio2_8 = sake_media::xaudio2_8;

@@ -60,7 +60,7 @@ impl WindowSurfaces {
     /// # 契約
     /// - 後: 前に呼んでから書き換えの時刻が来ていれば、DC を返していないウィンドウの面も、描いたものは全てホストへの出力に足した。来ていなければ何もしない @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
     /// - 変える: self, env
-    pub(in crate::win) fn refreshed(&mut self, env: &mut Env<'_>) {
+    pub fn refreshed(&mut self, env: &mut Env<'_>) {
         if !self.refresh.pass(env.kernel.now().nanos()) {
             return;
         }
@@ -75,7 +75,8 @@ impl WindowSurfaces {
     /// # 契約
     /// - 拒む: 前に見せてから描いた面が無ければ `None`
     /// - 後: 次の画面の書き換えの時刻 @test(a_window_drawn_through_a_kept_dc_reaches_the_host)
-    pub(in crate::win) fn next_refresh(&self) -> Option<Instant> {
+    #[must_use]
+    pub fn next_refresh(&self) -> Option<Instant> {
         self.unshown().next().map(|_| Instant::from_nanos(self.refresh.next()))
     }
 }

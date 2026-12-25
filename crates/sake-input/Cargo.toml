@@ -12,6 +12,7 @@ description = "入力の装置の葉の DLL"
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-user32.workspace = true
 sake-save.workspace = true
 
 [lints]

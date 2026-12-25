@@ -7,7 +7,7 @@ mod translate;
 #[cfg(test)]
 mod loadstrw {
     use sake::end::{End, Unsupported};
-    use sake::win::cases::User32Case;
+    use sake_user32::cases::User32Case;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Arguments, CodePage, Options, Program};
     use sake_testkit::{LOADSTRW, LOADSTRW_EXIT, LOADSTRW_GOLDEN};

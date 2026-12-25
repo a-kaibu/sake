@@ -528,7 +528,6 @@ dependencies = [
  "encoding_rs",
  "flux-rs",
  "kome",
- "libm",
  "linkme",
  "object",
  "proptest",
@@ -543,7 +542,6 @@ dependencies = [
  "sake-jit",
  "sake-mem",
  "sake-meter",
- "sake-mpeg1",
  "sake-num",
  "sake-pe",
  "sake-raster",
@@ -553,6 +551,7 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-unit-macros",
+ "sake-user32",
  "sake-variant",
  "sake-vector",
  "sake-wasm",
@@ -663,6 +662,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-save",
+ "sake-user32",
 ]
 
 [[package]]
@@ -727,6 +727,7 @@ dependencies = [
  "sake-shader",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32",
 ]
 
 [[package]]
@@ -743,6 +744,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-testkit",
+ "sake-user32",
  "sake-windows",
  "zerocopy",
 ]
@@ -756,6 +758,7 @@ dependencies = [
  "sake",
  "sake-save",
  "sake-tablegen",
+ "sake-user32",
 ]
 
 [[package]]
@@ -782,6 +785,7 @@ dependencies = [
  "sake-save",
  "sake-shape",
  "sake-tablegen",
+ "sake-user32",
 ]
 
 [[package]]
@@ -797,6 +801,7 @@ dependencies = [
  "sake-save",
  "sake-shader",
  "sake-testkit",
+ "sake-user32",
  "sake-vector",
 ]
 
@@ -834,6 +839,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-user32",
  "sake-vector",
 ]
 
@@ -922,6 +928,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-save",
+ "sake-user32",
 ]
 
 [[package]]
@@ -1074,6 +1081,7 @@ dependencies = [
  "sake",
  "sake-save",
  "sake-tablegen",
+ "sake-user32",
 ]
 
 [[package]]
@@ -1130,6 +1138,7 @@ dependencies = [
  "sake-cpu",
  "sake-gl",
  "sake-save",
+ "sake-user32",
 ]
 
 [[package]]
@@ -1186,6 +1195,7 @@ dependencies = [
  "sake",
  "sake-mpeg1",
  "sake-save",
+ "sake-user32",
 ]
 
 [[package]]
@@ -1240,6 +1250,7 @@ dependencies = [
  "sake-num",
  "sake-save",
  "sake-testkit",
+ "sake-user32",
  "sha1",
 ]
 
@@ -1272,6 +1283,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32",
 ]
 
 [[package]]
@@ -1327,6 +1339,24 @@ dependencies = [
 [[package]]
 name = "sake-unit-macros"
 version = "0.1.0"
+
+[[package]]
+name = "sake-user32"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+ "sake-font",
+ "sake-guestmem",
+ "sake-mpeg1",
+ "sake-num",
+ "sake-save",
+ "sake-tablegen",
+ "sake-testkit",
+]
 
 [[package]]
 name = "sake-variant"
@@ -1435,6 +1465,7 @@ dependencies = [
  "sake-save",
  "sake-services",
  "sake-shlwapi",
+ "sake-user32",
  "sake-windowscodecs",
  "sake-winmm",
  "sha2",
@@ -1466,6 +1497,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32",
 ]
 
 [[package]]

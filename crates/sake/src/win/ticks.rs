@@ -146,7 +146,8 @@ const EIGHT_TICKS_MILLIS: u64 = 125;
 pub(in crate::win) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
-pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
+#[must_use]
+pub const fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
 }

@@ -40,7 +40,7 @@ pub(super) use self::line::*;
 pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
 pub use self::raw::{put_raw_rows, raw_rows};
-pub(crate) use self::clip::{ClassBrush, erase_background};
+pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
 use crate::win::gdi32::mapping::Lay;
 use sake_raster::gdi::map::Bits;
@@ -50,7 +50,7 @@ pub use self::pixel::draw_bitmap;
 pub use self::strip::{Grain, Place, Share, Side, Stamp, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
 #[cfg(kani)]
 pub(super) use self::strip::mixed;
-pub(crate) use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
+pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 pub(super) use self::trace::*;
 

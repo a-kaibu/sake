@@ -1,0 +1,18 @@
+//! 終了を止める理由の答えの Kani の検証。
+
+use super::{Action, answer};
+use sake::win::error::WinError;
+
+/// 作れば必ず持ち、除けるのは持つときだけ (持たなければ 87)。
+#[kani::proof]
+#[kani::unwind(2)]
+fn user32_shutdown_reason() {
+    let held: bool = kani::any();
+    let create: bool = kani::any();
+    let got = answer(held, if create { Action::Create } else { Action::Destroy });
+    match held {
+        _ if create => assert!(got == Ok(true)),
+        true => assert!(got == Ok(false)),
+        false => assert!(got == Err(WinError::INVALID_PARAMETER)),
+    }
+}

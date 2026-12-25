@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod translateaccel {
     use sake::end::{End, Unsupported};
-    use sake::win::cases::User32Case;
+    use sake_user32::cases::User32Case;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{InputEvent, Scan, Vk};
     use sake::run::{Arguments, CodePage, Options, Program};

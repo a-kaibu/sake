@@ -6,7 +6,7 @@
 use sake_save::Save;
 use super::Dinput8;
 use super::device::Device;
-use sake::win::user32::Travel;
+use sake_user32::Travel;
 
 /// オブジェクトのポインタの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -102,7 +102,7 @@ impl Dinput8 {
 mod tests {
     use super::{Edition, Face, Gear, Kind};
     use crate::dinput8::{Dinput8, device::Device};
-    use sake::win::user32::Travel;
+    use sake_user32::Travel;
 
     /// 読んだ動きの合計を覚えるのはマウスだけ。
     #[test]

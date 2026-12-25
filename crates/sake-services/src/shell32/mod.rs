@@ -1,6 +1,6 @@
 //! shell32 の関数と、その状態。
 
-use sake::win::user32::desk::Desk;
+use sake_user32::desk::Desk;
 use sake_save::Save;
 
 mod argv;

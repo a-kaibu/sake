@@ -35,15 +35,15 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// CT_CTYPE3 の C3_NONSPACING (非スペーシング文字)。
-pub(in crate::win) const C3_NONSPACING: u16 = 0x1;
+pub const C3_NONSPACING: u16 = 0x1;
 /// CT_CTYPE3 の C3_KATAKANA (片仮名)。
-pub(in crate::win) const C3_KATAKANA: u16 = 0x10;
+pub const C3_KATAKANA: u16 = 0x10;
 /// CT_CTYPE3 の C3_HIRAGANA (平仮名)。
-pub(in crate::win) const C3_HIRAGANA: u16 = 0x20;
+pub const C3_HIRAGANA: u16 = 0x20;
 /// CT_CTYPE3 の C3_HIGHSURROGATE (上位のサロゲート)。
-pub(in crate::win) const C3_HIGHSURROGATE: u16 = 0x800;
+pub const C3_HIGHSURROGATE: u16 = 0x800;
 /// CT_CTYPE3 の C3_ALPHA。
-pub(in crate::win) const C3_ALPHA: u16 = 0x8000;
+pub const C3_ALPHA: u16 = 0x8000;
 /// 実機で ERROR_INVALID_FLAGS と測った GetStringTypeW の種類。
 const BAD_TYPES: [u32; 7] = [0, 3, 5, 6, 7, 8, 0x10];
 /// LCMAP_LOWERCASE・LCMAP_UPPERCASE。
@@ -110,7 +110,8 @@ fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
 /// - 後: 実機で測った CT_CTYPE1 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests chartype::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(in crate::win) fn ctype1(unit: u16) -> u16 {
+#[must_use]
+pub fn ctype1(unit: u16) -> u16 {
     look(&CTYPE1, unit)
 }
 
@@ -120,7 +121,8 @@ pub(in crate::win) fn ctype1(unit: u16) -> u16 {
 /// - 後: 実機で測った CT_CTYPE3 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests compcheck::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(in crate::win) fn ctype3(unit: u16) -> u16 {
+#[must_use]
+pub fn ctype3(unit: u16) -> u16 {
     look(&CTYPE3, unit)
 }
 

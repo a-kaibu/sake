@@ -3,11 +3,11 @@
 
 use sake::end::End;
 use sake::win::api::unsupported;
-use sake::win::cases::User32Case;
+use sake_user32::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::float::thread;
 use sake::win::args::Hwnd;
-use sake::win::user32::cursor::{Cursor, Hcursor};
+use sake_user32::cursor::{Cursor, Hcursor};
 
 use super::D3d8;
 
@@ -32,7 +32,7 @@ pub(super) fn client_area(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<(u32, u3
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
-    ctx.under().user.window(hwnd).map(sake::win::user32::Window::visible)
+    ctx.under().user.window(hwnd).map(sake_user32::Window::visible)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にして、ホストへ見せる (user32 の描画)。
@@ -118,7 +118,7 @@ pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (i32, i32)) -> Result<(), End>)]
 pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    sake::win::user32::input::place(&mut desk.user, env, x, y)
+    sake_user32::input::place(&mut desk.user, env, x, y)
 }
 
 /// 大きさ `size` の画面の画素 (青・緑・赤・0 の並び、上の行から)。

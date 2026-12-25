@@ -7,14 +7,14 @@ use crate::win::ctx::Ctx;
 
 use super::draw::{PATCOPY, Target, copy_bitmap, draw_target, fill, paint};
 use super::surface::{Area, Region, Rgb, from_raw, to_raw};
-pub(in crate::win) use super::text::draw::Smoothing;
+pub use super::text::draw::Smoothing;
 use super::text::draw::{label, label_size};
 use super::colorref::ColorRef;
 use super::{Brush, Gdi, Hgdi};
 
 /// 描くもの一つ (座標は DC の論理の座標)。
 #[derive(Debug, PartialEq, Eq)]
-pub(in crate::win) enum Op {
+pub enum Op {
     /// 矩形を色で塗る。
     Fill(Area, Rgb),
     /// 矩形をブラシのハンドルで塗る。
@@ -33,13 +33,13 @@ pub(in crate::win) enum Op {
 
 /// 文字列の寸法。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) struct TextSize {
+pub struct TextSize {
     /// 幅 (文字の進みの和)。
-    pub(in crate::win) width: i64,
+    pub width: i64,
     /// 行の高さ (tmHeight)。
-    pub(in crate::win) height: i64,
+    pub height: i64,
     /// 行の上の高さ (tmAscent)。
-    pub(in crate::win) ascent: i64,
+    pub ascent: i64,
 }
 
 /// 関数の名前 (扱わない使い方の報告)。
@@ -53,7 +53,7 @@ const API: &str = "ControlProc";
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
-pub(in crate::win) fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextSize, End> {
+pub fn text_size(gdi: &Gdi, dc: u32, text: &[u8]) -> Result<TextSize, End> {
     let (width, height, ascent) = label_size(gdi, API, dc, text)?;
     Ok(TextSize { width, height, ascent })
 }
@@ -87,7 +87,7 @@ fn target(ctx: &Ctx<'_, '_, Gdi>, dc: u32, within: Option<Area>) -> Result<Targe
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (切り抜くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, &[Op]) -> Result<(), End>)]
-pub(in crate::win) fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> Result<(), End> {
+pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, ops: &[Op]) -> Result<(), End> {
     let mut within = None;
     for op in ops {
         match op {
@@ -166,7 +166,7 @@ fn exclusive_or<C: Fn(u32, u32) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, target: &Ta
 ///
 /// 篩型で絞らない: 座標はどの値でも (端で止まる足し算)
 #[must_use]
-pub(in crate::win) const fn edges(area: Area) -> [Area; 4] {
+pub const fn edges(area: Area) -> [Area; 4] {
     let Area { left, top, right, bottom } = area;
     let (inner_top, inner_bottom) = (top.saturating_add(1), bottom.saturating_sub(1));
     [

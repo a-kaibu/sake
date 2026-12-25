@@ -230,7 +230,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     }
 
     /// スレッド `thread` (どのプロセスのものでも) のゲストに見せるプロセス ID とスレッド ID。
-    pub(crate) fn guest_ids(&self, thread: ThreadId) -> Result<(u32, u32), End> {
+    pub fn guest_ids(&self, thread: ThreadId) -> Result<(u32, u32), End> {
         let process = self.env.kernel.process_of(thread).map_err(End::from)?;
         let core = self.win.core_of(process).ok_or(End::Broken(Broken::State("スレッドのプロセスの状態が無い")))?;
         let id = core.threads.get(&thread).map(|entry| entry.id).ok_or(End::Broken(Broken::State("スレッドの状態が無い")))?;
@@ -244,7 +244,8 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: `guest_ids` がその番号を答えるスレッド @test(sake::guests enumthread::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(crate) fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
+    #[must_use]
+    pub fn thread_numbered(&self, id: u32) -> Option<ThreadId> {
         self.win.cores().find_map(|core| core.threads.iter().find(|(_, state)| state.id == id).map(|(&thread, _)| thread))
     }
 
@@ -300,7 +301,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: スレッドの状態が無ければ `End`
     /// - 後: 戻り番地の次の番地 @test(sake::guests trialmisc::the_default_host_matches_windows)
-    pub(crate) fn stack_args(&self) -> Result<Va, End> {
+    pub fn stack_args(&self) -> Result<Va, End> {
         let thread = self.win.core.threads.get(&self.at.thread).ok_or(super::state("スレッドの状態が無い"))?;
         Ok(Va::new(thread.cpu.reg(sake_cpu::Reg::Esp)).wrapping_add(4))
     }

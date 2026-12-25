@@ -231,7 +231,7 @@ fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (Hwnd, ScrollBar,
 
 /// # 契約
 /// - 拒む: 版 6 は [`super::needs::scroll_pos`] の拒むもの、版 5.82 は SB_HORZ・SB_VERT の他と無いウィンドウなら `End`
-/// - 後: 版 6 は user32 の GetScrollPos と同じ @test(sake::guests qlieform::the_default_host_matches_windows)。版 5.82 はスクロールバーの位置 (置ける範囲は位置 0 だけ ([`sake::win::user32::scroll::Range`]) なので 0) で、最後のエラーは変えない @test(sake::guests flatform::the_default_host_matches_windows)
+/// - 後: 版 6 は user32 の GetScrollPos と同じ @test(sake::guests qlieform::the_default_host_matches_windows)。版 5.82 はスクロールバーの位置 (置ける範囲は位置 0 だけ ([`sake_user32::scroll::Range`]) なので 0) で、最後のエラーは変えない @test(sake::guests flatform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///

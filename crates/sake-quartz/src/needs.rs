@@ -1,7 +1,7 @@
 //! quartz が他の DLL とプロセス全体に頼むこと。quartz の処理の関数が自分の状態 ([`super::Quartz`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::user32::User;
+use sake_user32::User;
 use kome::Deadline;
 
 use sake::end::End;
@@ -9,7 +9,7 @@ use sake::host::HostPath;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
 use sake::win::kernel32::folders::{Chars, Named, read_path_in};
-use sake::win::user32::waited;
+use sake_user32::waited;
 use sake::win::Reply;
 
 use super::Quartz;

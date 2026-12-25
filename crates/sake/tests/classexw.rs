@@ -1,7 +1,7 @@
 //! i386 の通常の W クラス。実機との比較は登録と同じ文字種の照会。操作の拒否は別に確かめる。
 
 use sake::end::{End, Unsupported};
-use sake::win::cases::User32Case;
+use sake_user32::cases::User32Case;
 use sake_host_fake::Behavior;
 use sake::run::{Arguments, Options, Program};
 use sake_testkit::{CLASSEXW, CLASSEXW_EXIT, CLASSEXW_GOLDEN};

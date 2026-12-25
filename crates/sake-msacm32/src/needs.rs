@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, wide};
 use sake::win::kernel32::ctype;
 use sake::win::kernel32::heap;
-use sake::win::user32::icons;
+use sake_user32::icons;
 
 /// 絵を持つ駆動部の HICON。仮想の駆動部の絵は、user32 の共有のアプリケーションの絵。
 ///

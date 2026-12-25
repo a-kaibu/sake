@@ -13,7 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::memstatus::PHYSICAL_LIMIT;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
-use sake::win::user32::monitors::PRIMARY;
+use sake_user32::monitors::PRIMARY;
 
 /// 一つのアダプタ (DXGI_ADAPTER_DESC の欄のうち、アダプタで違うもの)。
 #[derive(Debug)]

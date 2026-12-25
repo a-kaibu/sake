@@ -13,7 +13,7 @@ use crate::ddraw::cases::DdrawCase;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
-use sake::win::user32::monitors::PRIMARY;
+use sake_user32::monitors::PRIMARY;
 use super::api::{DD_OK, DDERR_INVALIDPARAMS, PRIMARY_NAME, primary_description};
 
 /// 表示の装置の列挙の関数。

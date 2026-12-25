@@ -17,7 +17,7 @@ pub(crate) mod draw;
 pub(crate) mod truetype;
 mod substitute;
 pub mod system;
-pub(in crate::win) mod extent;
+pub mod extent;
 pub(in crate::win) mod raster;
 mod sansserif;
 mod control;
@@ -70,7 +70,8 @@ const SYSTEM_FONT: u32 = 13;
 ///
 /// # 契約
 /// - 後: 932 のプロセスは 18、1252 のプロセスは 16 @test(sake::guests gditext_matches_japanese_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
-pub(in crate::win) const fn default_height(code_page: CodePage) -> i32 {
+#[must_use]
+pub const fn default_height(code_page: CodePage) -> i32 {
     match code_page {
         CodePage::Japanese => metrics::HEIGHT.cast_signed(),
         CodePage::Western => 16,

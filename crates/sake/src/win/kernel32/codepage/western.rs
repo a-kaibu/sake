@@ -18,7 +18,7 @@ const WESTERN_HIGH: [(u16, u8); 27] = [
 #[must_use]
 ///
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
-pub(crate) fn western(unit: u16) -> Option<u8> {
+pub fn western(unit: u16) -> Option<u8> {
     match unit {
         0..=0x7F | 0x81 | 0x8D | 0x8F | 0x90 | 0x9D | 0xA0..=0xFF => u8::try_from(unit).ok(),
         _ => WESTERN_HIGH.iter().find(|(wide, _)| *wide == unit).map(|(_, byte)| *byte),

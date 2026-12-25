@@ -1,7 +1,7 @@
 //! dxgi と d3d11 が他の DLL とプロセス全体に頼むこと。自分の状態 ([`super::Dxgi`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
-use sake::win::user32::User;
+use sake_user32::User;
 use kome::Resource;
 
 use sake::end::End;
@@ -12,9 +12,9 @@ use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::vm::Origin;
 use sake::win::state;
-use sake::win::user32::desktop::desktop_rect;
+use sake_user32::desktop::desktop_rect;
 use sake::win::args::Hwnd;
-use sake::win::user32::{Rect, place};
+use sake_user32::{Rect, place};
 
 use super::Dxgi;
 

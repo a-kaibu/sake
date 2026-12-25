@@ -259,7 +259,7 @@ fn raster_width(api: &'static str, byte: u8) -> Result<i32, End> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<(i32, i32), End>)]
-pub(in crate::win) fn cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
+pub fn cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
     dc_ref_of(gdi, api, dc)?;
     Ruler::of(gdi, api, dc)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?.cell(gdi, api)
 }
@@ -287,7 +287,7 @@ pub(super) fn is_measured_letter(unit: u16) -> bool {
 ///
 /// 篩型で絞らない: 文字はどの値でも (範囲の外は断る)
 #[flux_rs::spec(fn(&Gdi, &str, u32, CodePage, u16) -> Result<i32, End>)]
-pub(in crate::win) fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: u16) -> Result<i32, End> {
+pub fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: u16) -> Result<i32, End> {
     let ruler = Ruler::of(gdi, api, dc)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?;
     let japanese = code_page == CodePage::Japanese;
     if let Ok(byte) = u8::try_from(unit)
@@ -319,7 +319,8 @@ pub(in crate::win) fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: C
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(CodePage, &[u16]) -> Option<(i32, Vec<i32>)>)]
-pub(in crate::win) fn stock(code_page: CodePage, letters: &[u16]) -> Option<(i32, Vec<i32>)> {
+#[must_use]
+pub fn stock(code_page: CodePage, letters: &[u16]) -> Option<(i32, Vec<i32>)> {
     let mut widths = Vec::with_capacity(letters.len());
     for letter in letters {
         let bytes = codepage::ansi(core::slice::from_ref(letter), code_page)?;
@@ -338,7 +339,7 @@ pub(in crate::win) fn stock(code_page: CodePage, letters: &[u16]) -> Option<(i32
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, &str, u32, &[u8]) -> Result<(i32, i32), End>)]
-pub(in crate::win) fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
+pub fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
     let narrow = |value: i64| i32::try_from(value).map_err(|_| unsupported(api, Gdi32Case::TooWide));
     if let Some((ttf, logical)) = memfont_of(gdi, TextDc::new(gdi, api, dc)?) {
         let extra = i64::from(dc_ref_of(gdi, api, dc)?.attributes.extra);
