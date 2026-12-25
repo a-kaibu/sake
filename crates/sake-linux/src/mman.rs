@@ -38,7 +38,7 @@ const AREA_LIMIT: usize = 65_530;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
-const MACHINE_MEMORY: u64 = 1 << 34;
+pub(crate) const MACHINE_MEMORY: u64 = 1 << 34;
 
 /// システムコールの答えのうち、これより大きいものは errno の符号を変えたもの。
 const ERRORS: u64 = u64::MAX - 4095;
@@ -281,6 +281,21 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.space.fill(area.start, area.end, area.prot)?;
         }
         Ok(())
+    }
+
+    /// 共有の無名の対応づけごとの、番号と置いてある量。写したプロセスは同じ番号を持つ。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 共有の所それぞれの置いてある量 @test(processes_behave_like_linux)
+    pub(crate) fn shared_resident(&self) -> Result<Vec<(u32, u64)>, End> {
+        let mut found = Vec::new();
+        for area in self.layout.areas.as_slice() {
+            if let Kind::Shared(number) = area.kind {
+                found.push((number, self.space.resident_between(area.start, area.end)?));
+            }
+        }
+        Ok(found)
     }
 
     /// 空のアドレス空間に、イメージの区画 `segments` を置く。
