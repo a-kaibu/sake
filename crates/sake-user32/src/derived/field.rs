@@ -366,7 +366,7 @@ pub(super) fn held(user: &User, hwnd: Hwnd) -> Result<Field, End> {
     match user.window(hwnd.0).map(|window| &window.role) {
         Some(Role::Derived(derived)) => match derived.as_ref() {
             Derived::Edit(field) => Ok(*field),
-            Derived::RichEdit(_) | Derived::ListBox(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::ComboBox(_) | Derived::DropList => Err(state("入力欄でないコントロール")),
+            Derived::RichEdit(_) | Derived::ListBox(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_) => Err(state("入力欄でないコントロール")),
         },
         Some(Role::Guest | Role::Control(_) | Role::Dialog(_) | Role::Screen) | None => Err(state("入力欄の状態が無い")),
     }

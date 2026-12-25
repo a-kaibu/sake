@@ -460,8 +460,18 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
     let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let shared = match thing(ctx.dll(), api, bitmap)?.1 {
+        Thing::Shared(shared) => Some(*shared),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) => None,
+    };
+    if shared.is_some() && !target(ctx.dll(), api, this)?.queue.pending() {
+        return Ok(());
+    }
     let mut queue = core::mem::replace(&mut change(ctx, api, this)?.queue, Queue::new());
-    queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image);
+    match shared {
+        Some(shared) => super::surface::run(ctx, api, shared, &mut queue)?,
+        None => queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image),
+    }
     change(ctx, api, this)?.queue = queue;
     Ok(())
 }

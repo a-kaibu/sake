@@ -42,7 +42,7 @@ pub enum Unsupported {
         /// セレクタ。
         selector: u16,
     },
-    /// 命令の失敗を、ゲストの関数が処理する。
+    /// この CPU か、この形の動作では移れない関数へ、シグナルを配る。
     Handler {
         /// 命令のアドレス。
         pc: u64,
@@ -95,8 +95,6 @@ pub enum Case {
     Wait,
     /// 相手がこのプロセスだけのパイプを、限りなく待つ。
     EndlessPipe,
-    /// パイプへの書き込みのシグナルを、ゲストの関数が処理する。
-    PipeHandler,
     /// 名前の無い所や、外へつながる記述子の状態を求める使い方 (`AT_EMPTY_PATH`)。
     EmptyPath,
     /// 名前の入れ替えか、消した名前を覆う印 (`renameat2`)。

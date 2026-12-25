@@ -10,7 +10,7 @@ mod xaudio2 {
     use sake_windows::Run;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_num::{Clamped, host_len};
-    use sake_testkit::{XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN, XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN, XAUDIOFMIX_GOLDEN, XAUDIOMIX_GOLDEN, XAUDIOTAIL, XAUDIOTAIL_EXIT, XAUDIOTAIL_GOLDEN, XAUDIOTONE, XAUDIOTONE_EXIT, XAUDIOTONE_GOLDEN};
+    use sake_testkit::{XAUDIOBUS, XAUDIOBUS_EXIT, XAUDIOBUS_GOLDEN, XAUDIOBUSTAIL, XAUDIOBUSTAIL_EXIT, XAUDIOBUSTAIL_GOLDEN, XAUDIOSUB_GOLDEN, XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN, XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN, XAUDIOFMIX_GOLDEN, XAUDIOMIX_GOLDEN, XAUDIOTAIL, XAUDIOTAIL_EXIT, XAUDIOTAIL_GOLDEN, XAUDIOTONE, XAUDIOTONE_EXIT, XAUDIOTONE_GOLDEN};
 
     /// 場面の拍の数 (guest/xaudiomix.h の PASSES)。
     const PASSES: usize = 7;
@@ -177,14 +177,11 @@ mod xaudio2 {
         mixed
     }
 
-    /// フィルタを通した音は、書いた標本の全てがビットまで一致する。
-    #[test]
-    fn filtered_sound_matches_windows() {
-        let mut groups = played(XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN);
-        groups.extend(played(XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN));
-        let scenes = scenes(XAUDIOFMIX_GOLDEN);
+    /// フィルタを通した場面の音は、書いた標本の全てがビットまで一致する。
+    fn assert_exact(groups: &[Vec<Piece>], golden: &[u8]) {
+        let scenes = scenes(golden);
         assert_eq!(groups.len(), scenes.len());
-        for (scene, group) in scenes.iter().zip(&groups) {
+        for (scene, group) in scenes.iter().zip(groups) {
             let quantum = scene.frames / PASSES;
             let mut first_wrong = None;
             let matched = SHIFTS.clone().any(|shift| {
@@ -194,5 +191,19 @@ mod xaudio2 {
             });
             assert!(matched, "{first_wrong:?}");
         }
+    }
+
+    #[test]
+    fn filtered_sound_matches_windows() {
+        let mut groups = played(XAUDIOFILTER, XAUDIOFILTER_EXIT, XAUDIOFILTER_GOLDEN);
+        groups.extend(played(XAUDIOFILTAIL, XAUDIOFILTAIL_EXIT, XAUDIOFILTAIL_GOLDEN));
+        assert_exact(&groups, XAUDIOFMIX_GOLDEN);
+    }
+
+    #[test]
+    fn filtered_submix_matches_windows() {
+        let mut groups = played(XAUDIOBUS, XAUDIOBUS_EXIT, XAUDIOBUS_GOLDEN);
+        groups.extend(played(XAUDIOBUSTAIL, XAUDIOBUSTAIL_EXIT, XAUDIOBUSTAIL_GOLDEN));
+        assert_exact(&groups, XAUDIOSUB_GOLDEN);
     }
 }

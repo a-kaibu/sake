@@ -1,0 +1,984 @@
+plain 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+no source 80004005 0
+   none
+   |error X3501: 'main': entrypoint not found\n\x 0;|
+no source, bad target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'zz'\n\x 0;|
+unnamed 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: x\n\x 0;|
+no code 0 0
+   kept
+   none
+no code, wrong 80004005 0
+   kept
+   |C:\\sake-d3dcompargs\\n(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+no errors 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   kept
+no errors, wrong 80004005 0
+   none
+   kept
+no outs 0 0
+   kept
+   kept
+no outs, wrong 80004005 0
+   kept
+   kept
+no start 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+empty start 80004005 0
+   none
+   |error X3501: '': entrypoint not found\n\x 0;|
+other start 80004005 0
+   none
+   |error X3501: 'other': entrypoint not found\n\x 0;|
+empty target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target ''\n\x 0;|
+unknown target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'ps_9_0'\n\x 0;|
+unknown target, wrong 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'ps_9_0'\n\x 0;|
+upper target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'PS_4_0'\n\x 0;|
+space target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'ps_4_0 '\n\x 0;|
+escaped target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'a\x 82;\x a0;\\\n%s'\n\x 0;|
+effect 1 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect 2 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect all 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+named 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\a.hlsl(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+named, placed 80004005 0
+   none
+   |C:\\a.hlsl(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+named, accent 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\?.hlsl(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+named, accent, early 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\?.hlsl(2,3-7): error X1504: invalid preprocessor command 'bogus'\nC:\\sake-d3dcompargs\\?.hlsl(3,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+named, accent, raised 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\?.hlsl(1,2-6): error: a\n\x 0;|
+named, accent, late 0 0
+   154 9033d591 a003b10e a2bcde6 d06f8a10
+   |C:\\sake-d3dcompargs\\?.hlsl(1,11-25): warning X3578: Output value 'main' is not completely initialized\n\x 0;|
+named, accent, warned 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\?.hlsl(1,45-91): warning X3206: implicit truncation of vector type\nC:\\sake-d3dcompargs\\?.hlsl(1,38-92): error X3017: cannot implicitly convert from 'const float2' to 'float4'\n\x 0;|
+empty name 80004005 0
+   none
+   |(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+empty source 80004005 0
+   none
+   |error X3501: 'main': entrypoint not found\n\x 0;|
+empty defines 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+defines 0 0
+   180 a6f244e3 41df5da9 1be252b8 e135ff3f
+   none
+no value 0 0
+   180 9dbeb3e9 483ca774 af8f750d da097083
+   none
+bad defines 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+bad defines, bad target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'zz'\n\x 0;|
+bad defines, bad flags 8876086c 0
+   none
+   |D3DCompile: Invalid flags specified\n\x 0;|
+twice defined 0 0
+   180 8cea2b43 8403f99a 9b591c31 69e19371
+   |(1,2): warning X1519: 'V' : macro redefinition\n\x 0;|
+include, no handler 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,10-14): error X1505: No include handler specified, can't perform a #include. Use D3DX APIs or provide your own include handler.\n\x 0;|
+include < 0def.h 0> </def.h> 0 0 files 1 1
+   180 5bb91bee 5f6b61e1 2ee81f35 7d101840
+   none
+include twice < 0def.h 0> </def.h> < 0empty.h 0> </empty.h> 0 0 files 2 2
+   180 5bb91bee 5f6b61e1 2ee81f35 7d101840
+   none
+include, nested < 0nest.h 0> < 0a.h 1> </a.h> </nest.h> 80004005 0 files 2 2
+   none
+   |nest.h(1,1-2): error X3000: unrecognized identifier 'n1'\n\x 0;|
+include, wrong inside < 0a.h 0> </a.h> 80004005 0 files 1 1
+   none
+   |a.h(1,1-2): error X3000: syntax error: unexpected token 'in'\n\x 0;|
+include, wrong before < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong after < 0def.h 0> </def.h> < 0empty.h 0> </empty.h> 80004005 0 files 2 2
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(2,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, late wrong < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,21): error X3004: undeclared identifier 'z'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(1,14-22): error X3080: 'f': function must return a value\n\x 0;|
+include, missing < 0none.h 0> 80004005 0 files 1 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+include, missing before < 0none.h 0> 80004005 0 files 1 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(2,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+include, empty < 0null0.h 0> 0 0 files 1 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+include, bad target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'zz'\n\x 0;|
+include, after error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,2-6): error: x\n\x 0;|
+include, after bad line < 0def.h 0> </def.h> 88760b59 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+include, missing after wrong < 0none.h 0> 80004005 0 files 1 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+include, two missing < 0none.h 0> 80004005 0 files 1 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+include, message < 0msg.h 0> </msg.h> 0 0 files 1 1
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   |m\n\x 0;|
+include, by macro 88760b59 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,10): error X1500: syntax error : unexpected token 'V'\n\x 0;|
+include, no start 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+include, self < 0once.h 0> </once.h> < 0once.h 0> </once.h> 80004005 0 files 2 2
+   none
+   |once.h(1,9-12): warning X3568: 'once' : unknown pragma ignored\nonce.h(2,1): error X3000: unrecognized identifier 'o'\nonce.h(1,9-12): warning X3568: 'once' : unknown pragma ignored\n\x 0;|
+include, open comment < 0opencom.h 0> </opencom.h> 88760b59 0 files 1 1
+   none
+   |opencom.h(1,1): error X1001: comment continues past end of file\n\x 0;|
+include, same twice < 0def.h 0> </def.h> < 0def.h 0> </def.h> 0 0 files 2 2
+   180 5bb91bee 5f6b61e1 2ee81f35 7d101840
+   none
+include, refused flag 8876086c 0
+   none
+   |D3DCompile: Invalid flags specified\n\x 0;|
+include, warned < 0def.h 0> </def.h> 0 0 files 1 1
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(2,12): warning X1519: 'Q' : macro redefinition\n\x 0;|
+include, warned, harsh < 0def.h 0> </def.h> < 0empty.h 0> </empty.h> 88760b59 0 files 2 2
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(2,12): error X3129: warning treated as error\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,12): error X1519: 'Q' : macro redefinition\n\x 0;|
+include, pack < 0def.h 0> </def.h> 0 0 files 1 1
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+include, wrong, then one later < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong, then two < 0def.h 0> </def.h> < 0empty.h 0> </empty.h> 80004005 0 files 2 2
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong, two in a row < 0empty.h 0> </empty.h> < 0def.h 0> </def.h> 80004005 0 files 2 2
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong, inside < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong, two inside < 0def.h 0> </def.h> < 0empty.h 0> </empty.h> 80004005 0 files 2 2
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, late wrong, later < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,21): error X3004: undeclared identifier 'z'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(1,14-22): error X3080: 'f': function must return a value\n\x 0;|
+include, wrong in body < 0def.h 0> </def.h> < 0empty.h 0> </empty.h> 80004005 0 files 2 2
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,14): error X3004: undeclared identifier 'z'\n\x 0;|
+include, wrong words < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,7-11): error X3003: redefinition of 'float'\n\x 0;|
+include, wrong words, inside < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,7-11): error X3003: redefinition of 'float'\n\x 0;|
+include, wrong words, touching < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,7-11): error X3003: redefinition of 'float'\n\x 0;|
+include, wrong, at the end 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,21): error X3004: undeclared identifier 'z'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(1,14-22): error X3080: 'f': function must return a value\n\x 0;|
+include, wrong, error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong, error later 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(3,2-6): error: e\n\x 0;|
+include, wrong, inside error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong, second error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong, third error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong, start < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong, second < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong value < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,11): error X3004: undeclared identifier 'z'\n\x 0;|
+include, wrong value, inside < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,11): error X3004: undeclared identifier 'z'\n\x 0;|
+include, wrong value, sum < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,11): error X3004: undeclared identifier 'z'\n\x 0;|
+include, wrong value, sum error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,11): error X3004: undeclared identifier 'z'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong in body, error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,14): error X3004: undeclared identifier 'z'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong in body, later error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,14): error X3004: undeclared identifier 'z'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong in body, end error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,14): error X3004: undeclared identifier 'z'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong structure < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,12): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong structure, inside < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,12): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong type later < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,10): error X3000: unrecognized identifier 'x'\n\x 0;|
+include, wrong syntax < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,7): error X3000: syntax error: unexpected token '='\n\x 0;|
+include, wrong syntax, error 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,9): error X3000: syntax error: unexpected token 'b'\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,2-6): error: e\n\x 0;|
+include, wrong syntax in body < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,21): error X3000: syntax error: unexpected token '}'\n\x 0;|
+include, wrong syntax, warned 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,7): error X3000: syntax error: unexpected token '='\nC:\\sake-d3dcompargs\\Shader@0xssssssss(2,9-11): warning X3568: 'odd' : unknown pragma ignored\nC:\\sake-d3dcompargs\\Shader@0xssssssss(3,9-11): warning X3568: 'odd' : unknown pragma ignored\n\x 0;|
+file name < 0dir\\file.h 0> </dir\\file.h> </dir\file.h> 80004005 0 files 1 1
+   none
+   |dir\\\\file.h(1,1-8): error X3000: syntax error: unexpected string constant\n\x 0;|
+bad define names 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,20): error X3000: syntax error: unexpected token '('\nC:\\sake-d3dcompargs\\Shader@0xssssssss(1,53): error X3000: syntax error: unexpected token ';'\n\x 0;|
+empty define name 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+include, end < 0def.h 0> </def.h> 0 0 files 1 1
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+include, no entry < 0def.h 0> </def.h> 80004005 0 files 1 1
+   none
+   |error X3501: 'main': entrypoint not found\n\x 0;|
+standard 0 0
+   180 5bb91bee 5f6b61e1 2ee81f35 7d101840
+   none
+standard, missing 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,10-17): error X1507: failed to open source file: 'none.h'\n\x 0;|
+harsh 88760b59 0
+   none
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,52-56): error X3129: warning treated as error\nC:\\sake-d3dcompargs\\Shader@0xssssssss(1,52-56): error X3206: implicit truncation of vector type\n\x 0;|
+warning 0 0
+   1a0 a08a05d7 be5cb91a 43107a36 13bee84b
+   |C:\\sake-d3dcompargs\\Shader@0xssssssss(1,52-56): warning X3206: implicit truncation of vector type\n\x 0;|
+warning, no errors 0 0
+   1a0 a08a05d7 be5cb91a 43107a36 13bee84b
+   kept
+message 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   |hello\n\x 0;|
+second 0 0 0 1 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+second 1 0 0 1 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+second 2 0 0 1 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+second 4 0 0 1 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+second 7 0 0 1 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+second 8 0 0 1 80070057 1234
+   none
+   none
+second 80000000 0 0 1 80070057 1234
+   none
+   none
+second 0 1 0 1 80070057 1234
+   none
+   none
+second 0 1 4 1 80070057 1234
+   none
+   none
+second 0 0 4 1 80070057 1234
+   none
+   none
+second 1 1 4 1 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+second 1 1 4 1 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+second 8 0 0 0 80070057 1234
+   none
+   none
+second 8 0 0 1 80070057 1234
+   none
+   none
+second 0 1 4 1 80070057 1234
+   none
+   none
+file 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+file, whole name 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+file, no name 80004005 57
+   kept
+   kept
+file, missing 80070002 2
+   kept
+   kept
+file, missing, bad target 80070002 2
+   kept
+   kept
+file, missing, no outs 80070002 2
+   kept
+   kept
+file, directory 80070005 5
+   kept
+   kept
+file, empty 80004005 0
+   none
+   |error X3501: 'main': entrypoint not found\n\x 0;|
+file, wrong 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\wrong.hlsl(2,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+file, wrong, whole name 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\wrong.hlsl(2,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+file, include, no handler 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\sub\\with.hlsl(1,10-17): error X1505: No include handler specified, can't perform a #include. Use D3DX APIs or provide your own include handler.\n\x 0;|
+file, include, standard 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\sub\\with.hlsl(3,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+file, include, handler < 0part.h 0> 80004005 0 files 1 0
+   none
+   |C:\\sake-d3dcompargs\\sub\\with.hlsl(1,10-17): error X1507: failed to open source file: 'part.h'\n\x 0;|
+file, no start 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+file, accent 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\\x e9;.h(2,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+file, accent, early 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\\x e9;.f(2,3-7): error X1504: invalid preprocessor command 'bogus'\nC:\\sake-d3dcompargs\\\x e9;.f(3,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+file, no code 0 0
+   kept
+   none
+file, no errors 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   kept
+file, bad flags 8876086c 0
+   none
+   |D3DCompile: Invalid flags specified\n\x 0;|
+no target fault c0000005 0 0
+no target, no start fault c0000005 0 0
+no target, wrong fault c0000005 0 0
+no target, flags fault c0000005 0 0
+no start, bad target 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+no start, flags 8876086c 0
+   none
+   |D3DCompile: Invalid flags specified\n\x 0;|
+no start, both names 8876086c 0
+   none
+   |D3DCompile: cannot specify source and binary debug names\n\x 0;|
+no start, both modes 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+no start, alias 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+no start, old target 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+library 8876086c 1234
+   none
+   |error X3713: D3DCompile: Entry point cannot be specified for a library (mark library entry points with the export keyword)\n\x 0;|
+library, flags 8876086c 1234
+   none
+   |error X3713: D3DCompile: Entry point cannot be specified for a library (mark library entry points with the export keyword)\n\x 0;|
+effect 4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect 3 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect 8 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect 10 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect 80000000 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+bad name place, bad target fault c0000005 0 4
+bad defines place, bad target fault c0000005 0 4
+bad target place fault c0000005 0 4
+bad start place fault c0000005 0 4
+bad start place, wrong 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\n(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+bad start place, effect 30 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+bad name place fault c0000005 0 4
+bad defines place fault c0000005 0 4
+bad define place fault c0000005 0 4
+bad value place fault c0000005 0 4
+bad handler place, unused 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+no source, sized 8876086c 0
+   none
+   none
+bad source place fault c0000005 0 4
+bad code place fault c0000005 1 4
+bad errors place fault c0000005 1 4
+bad errors place, wrong fault c0000005 1 4
+file, no target fault c0000005 0 0
+file, missing, no target 80070002 2
+   kept
+   kept
+file, bad name place fault c0000005 0 4
+bad second place 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+bad source place, bad target fault c0000005 0 4
+no source, sized, bad target 8876086c 0
+   none
+   none
+no source, sized, flags 8876086c 0
+   none
+   none
+broken, wrong 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, other start 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, no start 1 4 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+broken, bad target 1 4 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'zz'\n\x 0;|
+broken, library 1 4 8876086c 1234
+   none
+   |error X3713: D3DCompile: Entry point cannot be specified for a library (mark library entry points with the export keyword)\n\x 0;|
+broken, flags 1 4 8876086c 0
+   none
+   |D3DCompile: Invalid flags specified\n\x 0;|
+broken, effect 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, no size 1 0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, long 1 40 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, bad defines 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, include 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, no source 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, no source, sized 1 4 8876086c 0
+   none
+   none
+broken, bad source place 1 4 fault c0000005 0 4
+broken, bad name place 1 4 fault c0000005 0 4
+broken, bad defines place 1 4 fault c0000005 0 4
+broken, bad start place 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+broken, bad target place 1 4 fault c0000005 0 4
+bad place, short 1 1f 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+bad place 1 40 fault c0000005 0 1c
+bad place, bad target 1 40 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'zz'\n\x 0;|
+bad place, no start 1 40 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+bad place, flags 1 40 8876086c 0
+   none
+   |D3DCompile: Invalid flags specified\n\x 0;|
+bad place, bad defines 1 40 fault c0000005 0 1c
+bad place, bad source place 1 40 fault c0000005 0 4
+bad place, bad name place 1 40 fault c0000005 0 8
+bad place, bad defines place 1 40 fault c0000005 0 8
+bad place, bad start place 1 40 fault c0000005 0 1c
+ 0 0 0
+match 1 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 2 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 3 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 4 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 5 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 6 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 7 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 1 1a0 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 2 1a0 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 3 1a0 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 4 1a0 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 5 1a0 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 6 1a0 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 7 1a0 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 1 1a0 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 2 1a0 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 3 1a0 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 4 1a0 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 5 1a0 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 6 1a0 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 7 1a0 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 1 314 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 2 314 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 3 314 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 4 314 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 5 314 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 6 314 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 7 314 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 1 314 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 2 314 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 3 314 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 4 314 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 5 314 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 6 314 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 7 314 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 1 314 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 2 314 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 3 314 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 4 314 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 5 314 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 6 314 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 7 314 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 1 3a4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 2 3a4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 3 3a4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 4 3a4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 5 3a4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 6 3a4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 7 3a4 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+match 1 3a4 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 2 3a4 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 3 3a4 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 4 3a4 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 5 3a4 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 6 3a4 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 7 3a4 0 0
+   314 1edac563 b12fdbd0 52cfb48c 948bdd6
+   none
+match 1 3a4 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 2 3a4 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 3 3a4 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 4 3a4 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 5 3a4 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 6 3a4 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match 7 3a4 0 0
+   3a4 e7d96b7c b9253fde 15c6267d 502f8c1
+   none
+match, wrong 1 1a0 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\n(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+cut 1 0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 8 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 c 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 10 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 14 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 18 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 1c 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 20 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 24 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 28 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 19c 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+cut 1 1a0 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+cut 1 1a4 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 0bent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 1bent 1 1a0 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 2bent 1 1a0 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 3bent 1 1a0 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 4bent 1 1a0 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 5bent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 6bent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 7bent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 8bent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 9bent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ abent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ bbent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ cbent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ dbent 1 1a0 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ ebent 1 1a0 8876086c 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ fbent 1 1a0 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+ 67bent 1 1a0 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+effect all, wrong 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\n(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+effect all, no start 8876086c 0
+   none
+   |D3DCompile: pEntrypoint pointer is invalid\n\x 0;|
+effect all, missing start 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+effect all, bad target 8876086c 0
+   none
+   |error X3506: unrecognized compiler target 'zz'\n\x 0;|
+effect all, library 8876086c 1234
+   none
+   |error X3713: D3DCompile: Entry point cannot be specified for a library (mark library entry points with the export keyword)\n\x 0;|
+effect all, flags 8876086c 0
+   none
+   |D3DCompile: Invalid flags specified\n\x 0;|
+effect all, vertex 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+effect all, empty 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+effect all, no code 80004005 0
+   kept
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+effect 30, warning 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\n(1,52-56): warning X3206: implicit truncation of vector type\ninternal error: compilation aborted unexpectedly\n\x 0;|
+effect 30, wrong start place 80004005 0
+   none
+   |C:\\sake-d3dcompargs\\n(1,1): error X3000: unrecognized identifier 'x'\n\x 0;|
+effect 30, semantic 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+effect 10, 40 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect 20, 40 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect low 80004005 0
+   none
+   |internal error: compilation aborted unexpectedly\n\x 0;|
+effect high 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+effect 1f 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 5effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 6effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 7effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 8effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 9effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ aeffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ beffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ ceffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ deffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ eeffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ feffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 10effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 11effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 12effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 13effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 14effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 15effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 16effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 17effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 18effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 19effect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 1aeffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 1beffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 1ceffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 1deffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none
+ 1eeffect bit 0 0
+   1a0 5b472d90 4337fcb6 220ed6b8 82fc7906
+   none

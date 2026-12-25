@@ -118,6 +118,30 @@ fn wizja_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("wizja"), Ok(()));
 }
 
+/// 版 6 のテーマの、進み具合の棒の枠・塗り・流れる光の絵は、日本語版 Windows 808 の guest/themebar.ja-golden と同じ。
+#[test]
+fn themebar_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("themebar"), Ok(()));
+}
+
+/// 進み具合の棒を受け継いだウィンドウの作成・伸び方・流れる光は、日本語版 Windows 808 の guest/wizprog.ja-golden と同じ。
+#[test]
+fn wizprog_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("wizprog"), Ok(()));
+}
+
+/// 伸びる途中の進み具合の棒が、タイマーと PBM_SETPOS でその場で描き直すかは、日本語版 Windows 808 の guest/wizbeat.ja-golden と同じ。
+#[test]
+fn wizbeat_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("wizbeat"), Ok(()));
+}
+
+/// 進み具合の棒の範囲と状態の替え方と、いろいろな幅の塗りを光が明るくする絵は、日本語版 Windows 808 の guest/wizrange.ja-golden と同じ。
+#[test]
+fn wizrange_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("wizrange"), Ok(()));
+}
+
 /// 版 6 のテーマの、チェックの箱と丸いボタンの絵は、日本語版 Windows 808 の guest/themebtn.ja-golden と同じ。
 #[test]
 fn themebtn_matches_japanese_windows() {

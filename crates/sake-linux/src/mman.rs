@@ -340,6 +340,18 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(self.demand().touch(at, access)?)
     }
 
+    /// 番地 `at` が、使っている区画の中か、内容を置いたページにあるか。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: (区画の中か, 内容を置いてある) @test(handlers_run_like_linux)
+    /// - 変える: self
+    pub(crate) fn presence(&mut self, at: u64) -> Result<(bool, bool), End> {
+        let mapped = self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at);
+        let present = mapped && self.space.read(at, &mut [0])?;
+        Ok((mapped, present))
+    }
+
     /// ゲストの `at` から `out` の長さだけ読む。触れられない番地に当たれば、その前までの長さを返す。
     ///
     /// # 契約

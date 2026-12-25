@@ -1,0 +1,825 @@
+ 0 0 1e4 32dc46e9 7998df17 4a7cc05a ec5daf4f
+ 1 0 254 205df3ca 49741bb2 a4bd5761 2e130d74
+ 2 0 47c 726d69f9 2c9f7a85 1b67c44c f206689b
+ 3 0 1d0 7c46b9d 1eac9276 8ef1f192 e58473d9
+ 4 0 1d0 78802428 f5c1d565 b1964a8d 638ecc54
+ 5 0 1d0 8d946579 c44e6720 806aac6e d365af7b
+ 6 0 210 e2d7c3a9 e580043a 9f664ee3 20e88ff8
+ 7 0 210 beb929ac 8f81ecb8 5eae0237 5fd534f2
+ 8 0 520 aa14c0c0 8498788f cca033b1 4af5551e
+ 9 0 2d4 2eae31d2 7e57624a 806f8224 85fc4051
+ a 0 2cc 3634a466 17fb267c d0a2d264 3ac92bd3
+ b 0 2f4 d84671ec 68325039 82f989a0 e9db6b17
+ c 0 234 81c1771a 218ba6ad 71114e4f 68f5b772
+ d 0 2ac ebc768c7 d721002e a42f3ef2 64a8260
+ e 0 320 f23ba59d beacc426 7bf93c52 a399b63a
+ f 0 300 4821516f e296ccb4 1214eab7 af5b871e
+ 10 0 130 f677b17f f6e2ca2e 26dc555b b4114256
+ 11 0 3a8 572d1e0d 96d321fc 38e2180b 29a87f34
+ 12 0 2bc 86fa038b 45391ca3 2b19e852 2f044b0
+ 13 0 300 25efc298 66e0de8a 410b0e6d 3eb6918c
+ 14 0 2e4 1691094f 5f521c86 41fd39f8 fa96bb54
+ 15 0 20c 7743ab46 55ffdfed e7ab1cbf 4fee3b9b
+ 16 0 1b4 e459a7f6 d7dda318 a6a869cc 8dce0a51 (1,161-172): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll\n
+ 17 0 298 d91e361b 1cac1723 7c4963d0 c17a51f4
+ 18 0 430 b35247b0 62a84987 c028286f 51894fce
+ 19 0 89c 80abfccb 65500342 747c18d7 fb73229f
+ 1a 0 19c c193f909 27038ba7 731d3941 c5b34f9a (1,92-110): warning X3554: unknown attribute earlydepthstencil, or attribute invalid for this statement\n
+ 1b 0 19c c193f909 27038ba7 731d3941 c5b34f9a (1,92-110): warning X3554: unknown attribute numthreads, or attribute invalid for this statement\n
+ 1c 0 19c c193f909 27038ba7 731d3941 c5b34f9a (1,92-110): warning X3554: unknown attribute EarlyDepthStencil, or attribute invalid for this statement\n
+ 1d 0 19c c193f909 27038ba7 731d3941 c5b34f9a (1,92-110): warning X3554: unknown attribute maxvertexcount, or attribute invalid for this statement\n
+ 1e 0 19c c193f909 27038ba7 731d3941 c5b34f9a (1,92-106): warning X3554: unknown attribute domain, or attribute invalid for this statement\n
+ 1f 0 19c c193f909 27038ba7 731d3941 c5b34f9a (1,92-104): warning X3554: unknown attribute instance, or attribute invalid for this statement\n
+ 20 0 19c c193f909 27038ba7 731d3941 c5b34f9a (1,92-115): warning X3554: unknown attribute patchconstantfunc, or attribute invalid for this statement\n
+ 21 0 8c8 c17af7e4 1decc711 c1addea caedd8b6
+ 22 0 35c 21f7f52 60453d61 960a7476 3c2c08e
+ 23 0 1dc 794639e2 5ee1393a f3456540 bc254002
+ 24 0 234 2d3dd463 5f15a647 629a4747 61f25106
+ 25 0 250 85cfe531 ba039c56 f7ce360 54280c6b
+ 26 0 35c 25e6e8be 3b778585 57a822e2 1e6edcec
+ 27 0 35c 1feaf211 942e3b0a 9bd1b2aa f1ee4dfa
+ 28 0 35c 23adf120 aad12183 add80f9f e089318e
+ 29 0 35c f928edaa 5bba9ee8 1b1f4100 cbd61724
+ 2a 0 294 be36d1e7 c4008fc5 be7bbea9 88909de7
+ 2b 0 35c 96961e71 b7852898 d7f6263 80af5483
+ 2c 0 35c 9fab6856 f2f0d843 96b93e0d 8522d51c
+ 2d 0 328 2c5bc28e dde68a7b 6c3ed6ff aa71307b
+ 2e 0 1f4 66014b24 f962cca2 f3ac9dc3 972ddeee
+ 2f 0 1cc 56ea3798 4c4f8b4d c6b363e2 a274fbb2
+ 30 0 2a0 d5cbe9fb 7b17e723 1c3589ed f9265e45
+ 31 0 23c ab1d436 a3e324f8 1cd75148 f7a56f16
+ 32 0 170 4d9a5f45 9940efe0 de46775d 34ed9ed6
+ 33 0 1a0 52cdb46d 1b5f7e11 3016d07a bdd75cfe (1,92-106): warning X3554: unknown attribute clipplanes, or attribute invalid for this statement\n
+ 34 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 35 0 7c4 1f348f6 1887031a a64da71f e0574882
+ 36 0 79c 271084db e35ad62a 9ae0eb1d 1df5faa2
+ 37 0 7e4 76227242 c21a6103 3e699ad1 f179f063
+ 38 0 7dc 58d12c4a bf48d671 bfbe15a8 5ee649d3
+ 39 0 7a8 6e533f96 ad61a0fa eb7f7cff f45a1ca3 (3,36-46): warning X3206: 'dot': implicit truncation of vector type\n
+ 3a 0 1c4 ed3104c 3957b5a bc3e8bef 11ee3840
+ 3b 0 1c4 b160be9d b419aaf8 23452ffc 9bf0c46c
+ 3c 0 1c4 b160be9d b419aaf8 23452ffc 9bf0c46c
+ 3d 0 1c4 90bd0143 56bdc40b 18bd10e8 251174fb
+ 3e 0 1c4 fc564c03 afe8a3bd 782552cd e8be4991
+ 3f 0 1c4 c023fe8f c4226996 9f17d9a3 1b45374b
+ 40 0 7c4 2be98876 af1d90b 5448354f db8d00fa
+ 41 0 7e8 595b9155 5475c81f f4afad8f 67846a2a
+ 42 0 b0c 14e0dcc9 be2cc2d4 55da2207 69c976f9
+ 43 0 7bc b21db896 768016d0 e886c292 736d39fe
+ 44 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 45 0 79c 67e460a5 cdd40f31 90976330 c612a27b (3,29-45): warning X3205: conversion from larger type to smaller, possible loss of data\n
+ 46 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 47 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 48 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 49 0 1c4 9cfb0afd a831cb51 7d624500 3d41f2fb
+ 4a 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 4b 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 4c 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 4d 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea (3,29-35): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll\n
+ 4e 0 814 9ca28da3 aca704c7 49c32c38 b377fb79
+ 4f 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 50 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 51 0 1c4 9cfb0afd a831cb51 7d624500 3d41f2fb
+ 52 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 53 0 79c 3dba1a9c c4ca0773 ff80f9b4 d4fafeea
+ 54 0 7cc 4606bd1 440a222e 7e7d94f5 78fa4b10
+ 55 0 858 ba19fb86 26d49291 10605a26 30e4907 (3,39-42): warning X3556: integer modulus may be much slower, try using uints if possible.\n
+ 56 0 7c4 5890c96d 65957bd5 b5193571 4063f13e
+ 57 0 7e0 69f5901 3b853f7 d40208e6 5388cf67
+ 58 0 7b4 99418077 94c8bf3c aa09cef 2d1bdcd1
+ 59 0 7cc 1244ed61 6f073751 4d0c8b31 8825031c (3,29-33): warning X3554: unknown attribute foo, or attribute invalid for this statement, valid attributes are: branch, flatten\n
+ 5a 0 1c4 9cfb0afd a831cb51 7d624500 3d41f2fb
+ 5b 0 1c4 42ccda03 1689e77f c1939e50 2de42bdd
+ 5c 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 5d 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 5e 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 5f 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 60 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 61 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 62 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 63 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 64 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 65 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 66 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 67 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 68 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 69 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 6a 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 6b 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 6c 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 6d 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 6e 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 6f 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 70 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 71 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 72 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 73 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 74 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 75 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 76 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 77 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 78 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 79 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 7a 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 7b 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 7c 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 7d 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 7e 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 7f 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f (1,1-19): warning X3554: unknown attribute numthreads, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 80 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f (1,1-5): warning X3554: unknown attribute foo, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 81 0 1c4 6b48e04a cf07a067 323d93d a5b4be4d
+ 82 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 83 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 84 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 85 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 86 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 87 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 88 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 89 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 8a 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 8b 0 1c4 401d2079 7b98f5e1 30b8a406 b56b5a28
+ 8c 0 1c4 cb1124a5 f696b081 707c2c95 ddc2d44f
+ 8d 0 1c4 9cfb0afd a831cb51 7d624500 3d41f2fb
+ 8e 0 1fc adde365a 24b7407e 67ff0d05 6aacb001
+ 8f 0 1e8 52848b72 b6be4c9f f20e7446 4941865f
+ 90 0 214 282da804 e0013179 2d7ba2e8 fbfc2b82
+ 91 0 1e4 bb23e0b4 43344ed2 c68ab994 fe6c1546
+ 92 0 1f0 53ec26f4 a786e3bb 2897ef3c eec22783
+ 93 0 1bc 187cdd6 bd7f8b52 2c9c2dd6 d53a0760
+ 94 0 1f0 96fed6f8 349f1616 f2990469 6a25e6a7
+ 95 0 264 3b59498a 4b79e712 94f61b94 25d58e63
+ 96 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 97 0 200 7e92d862 52c0eeda 98e77a82 ef18aecc
+ 98 0 290 c8a74d9f 8903edc7 9d6b91de 853e34c9
+ 99 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (1,48-50): warning X3206: implicit truncation of vector type\n
+ 9a 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ 9b 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ 9c 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ 9d 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (1,44-46): warning X3206: implicit truncation of vector type\n
+ 9e 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ 9f 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a0 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a1 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a2 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a3 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,66-71): warning X3206: 'in3': implicit truncation of vector type\n
+ a4 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a5 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a6 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a7 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,66-79): warning X3206: 'lerp': implicit truncation of vector type\n
+ a8 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ a9 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ aa 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ ab 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ ac 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ ad 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ ae 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ af 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b0 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b1 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b2 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b3 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b4 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b5 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b6 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b7 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b8 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ b9 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ ba 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ bb 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-37): warning X3206: implicit truncation of vector type\n
+ bc 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-37): warning X3206: implicit truncation of vector type\n
+ bd 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-37): warning X3206: implicit truncation of vector type\n
+ be 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-37): warning X3206: implicit truncation of vector type\n
+ bf 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-37): warning X3206: implicit truncation of vector type\n
+ c0 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c1 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c2 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c3 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c4 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c5 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c6 0 180 568780f2 7737f1f9 2e8ccdfe 6c4e680b
+ c7 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c8 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ c9 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ ca 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ cb 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ cc 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ cd 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ ce 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ cf 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ d0 0 180 568780f2 7737f1f9 2e8ccdfe 6c4e680b (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ d1 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ d2 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ d3 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-40): warning X3554: unknown attribute loop, or attribute invalid for this statement\n
+ d4 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ d5 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99 (2,35-39): warning X3092: unary negate of unsigned value is still unsigned\n
+ d6 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ d7 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ d8 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ d9 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ da 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ db 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ dc 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ dd 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ de 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ df 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e0 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e1 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e2 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e3 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e4 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e5 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e6 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e7 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e8 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ e9 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ ea 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ eb 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ ec 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ ed 0 174 d4b8ec81 7d65931c 38a9e256 d9a9ab99
+ ee 0 270 4d18e666 a19d4cf7 5cd506e8 e2aa5267
+ ef 0 270 bc608cee a345b689 eb3065ec 6726f84c
+ f0 0 284 9d61037b 6d21719c 4dbd6cd9 4fc675df
+ f1 0 284 7b8b3c29 a4c2af90 2794c5fa 26370bba
+ f2 0 304 6119b6a4 9bf09203 e0582bd6 c0bad66c (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ f3 0 300 686d43cf e40de9ac aafaa5c8 11c21e9a (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ f4 0 300 1ff82b9f f25c3ed3 a4da14b3 63951c7b (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ f5 0 314 e6bff0a5 a3893c0 4481d97e 65286677 (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ f6 0 314 dab1f3cf 488d249f e3058709 2a9af016 (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ f7 0 314 8cc11b27 faed8f5a d75041cd d1c75cd7 (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ f8 0 300 729c0989 ff8e328e c7440785 5ef09e93 (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ f9 0 300 3e805a35 97979491 a494beee 7bea74ae (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ fa 0 34c ec0b1e84 964df2cb 7e097515 dcd4aa4d (1,56-60): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ fb 0 30c c15392c6 12761803 84321f0c 6b8cbd5 (1,56-60): warning X3556: integer modulus may be much slower, try using uints if possible.\n
+ fc 0 26c efeb987 d1a31844 fd492c44 a710d41
+ fd 0 26c d3b8c0fc b7eb36c5 34937f79 debaa5c7
+ fe 0 280 78cb6417 b75d2749 bfd702c7 2681718
+ ff 0 280 b20d33d7 6b01c5a1 d97a2a50 ba6c1966
+ 100 0 280 a0bfeff9 9c3ede7a d0ebed1a fda8f1f3
+ 101 0 26c 5fcb122a ccbcb4fe b9c6095 61c901f4
+ 102 0 26c 1707265e 502c8cf6 df06f195 8c012c02
+ 103 0 26c 73bdc6b6 82f3dc0a ff65c63b a6397c07
+ 104 0 280 44d34759 1e3055ce c84fa7e8 6ab2d5b1
+ 105 0 280 795e6bea 356be308 9e029a9a d3e87c26
+ 106 0 280 12ea223d 47e87530 9d6f2f09 b9047ef0
+ 107 0 280 1ec9b8ae e7229e6f a559e318 da78f7ea
+ 108 0 26c 4f4c4232 e0ac03e8 c3b34cdc 37dc6751
+ 109 0 26c 829c48a1 7238ca8b 6ecc0795 1eafa181
+ 10a 0 26c 8475c38b cc702815 7a60d970 9ecaf501
+ 10b 0 280 29ee365e 1965427b 33831912 a3859587
+ 10c 0 280 5fc1ff21 4973b228 3e5826d 26076cf6
+ 10d 0 280 42610b04 3713c929 b55f9cca c10d8a43
+ 10e 0 280 fc8ddf93 28a9af31 279ababb 6b9f3c0
+ 10f 0 26c 5c61dffb 1d9e0dba 264b7dea bf91a7ce
+ 110 0 26c 4d044d4d a9622199 fdb79997 d2e28c77
+ 111 0 26c a800f879 3c6bd512 a897a013 53885140
+ 112 0 29c e9859532 ad3cddbd 69d4e9e0 fb6f70bc
+ 113 0 29c 2dd7d595 93cb245c 564dbc6e c0a4ee8a
+ 114 0 29c fdb56c3d 4cd9bde3 6da787cb 50657a7c
+ 115 0 288 880e698e 52af55f1 3aeeab8c 11ad7bf1
+ 116 0 29c d1f1fccb ef225706 c53c5945 1954cb5b
+ 117 0 288 7f6dc1bb 85b7530e cd7e8d56 6fc9125f
+ 118 0 29c db901f75 3aea1dcc 7b6da52d d150c35e
+ 119 0 29c 2a7120d6 e2f2b49e 85f22c1 b62a5886
+ 11a 0 26c 4cef2f2b 2ae09673 c799f1c5 96fa3a45
+ 11b 0 26c 8346a219 6276b478 d2007f33 a5c765f5
+ 11c 0 2b8 2ef47fa6 a70823ca 7a6ca451 63c951a
+ 11d 0 2b8 83588e42 61217c2b fb482015 6509ad95
+ 11e 0 2b0 3d0fdedd 42501f0 2ff2229d a1aaa590 (1,62-66): warning X3081: comma expression used where a vector constructor may have been intended\n(1,93-97): warning X3081: comma expression used where a vector constructor may have been intended\n
+ 11f 0 258 36c27f1e 68bc8c25 4135bf38 8f885a23
+ 120 0 26c 55920b93 59be932d d0612418 dc9d8f39
+ 121 0 270 2d2d350b fdcb3f80 4fc39870 2ded1b7d
+ 122 0 274 d68da061 ef686c5c fbf2178d e1810857
+ 123 0 23c 9f087f93 533c5509 ddc0443f 3ce92464
+ 124 0 2e8 7a49556c 45f3c6e6 39055d21 28fa7288 (1,59-61): warning X3556: integer modulus may be much slower, try using uints if possible.\n
+ 125 0 230 986618f6 922e33b1 c52b13c 323a3e0
+ 126 0 2c4 51af3a ededf24a f84a5d0b 4a52b603 (1,59-61): warning X3556: integer modulus may be much slower, try using uints if possible.\n
+ 127 0 26c 32cfeab8 b8be9dd1 a79c2da1 8290c530
+ 128 0 28c ea6ef3c3 78c88aa4 579f94a1 c5a350c8
+ 129 0 2ac 2f1f4376 35f92601 e889aac ce787ed2
+ 12a 0 248 9b88ef10 e6e5f886 a3f655ae 1309c442
+ 12b 0 248 3c2cfd3b 90ac3bbd f94a650a 8269db70
+ 12c 0 258 1aee83fa 32b7c43f d205917a dd7ca984
+ 12d 0 284 6ea12e5e 1372d6db b600bc13 d08c2fa
+ 12e 0 268 1682cb7d 78159338 f192fed3 fb3fc720
+ 12f 0 3d4 f3ae6c3c d60bc585 cfee23de ba89da7c
+ 130 0 2a0 962265f4 2a8f8542 cd99f2b8 a40f7801
+ 131 0 228 1507e24b e43df7b9 3d712d18 20461721
+ 132 0 214 27bf7b84 b7effbb8 46d75306 2463dddf
+ 133 0 214 a3b27fe5 e5681ef2 500c02c3 48df4ac5
+ 134 0 214 25f24ede b8076ae1 d23b80ff 5b0bc7ad
+ 135 0 280 3e59a114 770ad129 af1cc83f be5072db
+ 136 0 214 1d72d3c aecd01d1 e0bcf50a 36208829
+ 137 0 214 8c8cc505 9c4045d 9d120738 6e6e46f3
+ 138 0 254 dee99aef c74e6b91 23adc212 7f6159e8
+ 139 0 228 754e27f8 3a17941d ba2dcb6c 2907bee7
+ 13a 0 214 a934bc7 8bf31d1f c8beaf46 7b836283
+ 13b 0 214 624cecf9 81c75835 a73eb9bc 248010c4
+ 13c 0 218 b06cb92 7ea88c64 c70a8798 20d9435d
+ 13d 0 2a4 f311e11e 77bb29d8 41a9f6f4 74fd19f5
+ 13e 0 240 65771f4 6e10f2f8 967483ba b5c8002
+ 13f 0 214 793cccf3 331963b1 2d07e59d d2ef7a5e
+ 140 0 214 69499067 6fae789b 8a645e73 ad50cdf2
+ 141 0 214 4c278db2 54ab6735 fc7b85ea 489d83d3
+ 142 0 214 d8d0fd39 7b1c50ac d718b236 1ee6a460
+ 143 0 254 8e1691a2 4bde1492 ce4dfb2a 24df8a25
+ 144 0 244 338d6c02 25e357a6 9c4b7398 6662a1d3
+ 145 0 564 837f0855 1cb32435 ae5b323e c6c91d31
+ 146 0 264 7e2c8df0 b1d56a19 251ebef6 cae12d24
+ 147 0 2ac 76b12216 5f681219 86c9c4ae 82ad3427
+ 148 0 244 971e2f52 7e31f567 fbb57cb8 9cc3dfff
+ 149 0 228 a623dbf8 d8f20323 6f2edba9 30de2a3a
+ 14a 0 258 96d01dd4 7352791 12e54f41 216a90ae
+ 14b 0 258 69c657d6 4a956134 aff194b9 c746d389
+ 14c 0 280 aea01364 f24c9ea9 8cc5b7d9 5dacb2b4
+ 14d 0 264 f814353d 4e905b83 dd3b9382 810d598f
+ 14e 0 35c e2bb8010 d00b801d c3f39041 ec949684
+ 14f 0 224 6a2b837c 3abe70af af218db2 698680dc
+ 150 0 344 b70785f4 3a755ae8 201e821d d5cb5c0f
+ 151 0 250 5f912627 73d5fac 804d14d4 61b5107f
+ 152 0 258 61e706c5 507aac27 aa54a9c 5bc5eae2
+ 153 0 1fc 172156bb 7495a45c 6c78a851 a330ef50
+ 154 0 1fc 908d9c1 1b4a1639 9321cd29 4a1989dd
+ 155 0 1fc ab431304 b191da0a e82f5fc1 f6b6646d
+ 156 0 1e0 5c6b3307 6126d639 ffce0e7e 3699a8ed
+ 157 0 280 d682e64f 530dbafe c7d46da 60532b76
+ 158 0 1fc 89694c79 38f3346a 3dd888eb d90f6f9e
+ 159 0 278 ce270ded 9dd38211 18eb25d7 f780b735
+ 15a 0 260 a3ca7ae3 35c1877b 780013b4 e05e715e
+ 15b 0 278 410cc9c6 a253082b 29f7fe0e f60456e
+ 15c 0 274 de383ba2 3b219b1f 904eae5b 48a34d9c
+ 15d 0 2f0 e930f81b 892d9106 8a99b6e5 b9a25413
+ 15e 0 274 72814de7 c95460d3 a87a0006 a5a6cc7a
+ 15f 0 29c fa7661ba 7029468f 44d7834e 4e1ca474
+ 160 0 270 7f227854 3818b0c adb3bf20 7f5709d0
+ 161 0 288 b107928d ab0d3d0a d36bdd39 611cde3f
+ 162 0 2d8 91aeefdc 854f0137 a301e857 510ca792
+ 163 0 388 75de6f71 8497106a a963581d 744f0e68
+ 164 0 278 b4a4b223 138500b7 9d741e44 c92c2823
+ 165 0 284 a8814792 bccf3f4e eb06845b ef0edbef
+ 166 0 28c 82ee09bd 8eb7fe94 8b64c22a bc5ad096
+ 167 0 2a0 25aacaca e43a2c2 3a346887 e6f78d65
+ 168 0 2a0 8c2ed6b7 25cf3e63 b9733e6b 34f0f601
+ 169 0 270 dae22309 fb5f5287 97cffef8 e8f39c05
+ 16a 0 270 c8ca97ba e35df3a 78437aec 7bf98219
+ 16b 0 270 f5832db1 ba0040a4 564cf1f0 5cddcbdb
+ 16c 0 270 c112437f b9fb4978 e47aa4b7 497c5f1e
+ 16d 0 270 ae971c12 e02c8213 f98846a6 b0f4518c
+ 16e 0 26c ab0b561b 8b6c34f 8664bfc3 a271526e
+ 16f 0 234 840a7b18 389e6748 7b5ed242 8aa72179
+ 170 0 268 42644f7f c5b6ef3d 50880834 497d26c0
+ 171 0 2f4 95b92c74 1e99bbbc 6a9c8009 62c67ba9
+ 172 0 304 5dcb224b f7cedf92 e04ff901 8085cf94
+ 173 0 218 2a2e1214 3248af15 e1b6a1e1 841ae338
+ 174 0 1f4 223f733a ab2c9316 ed9ab4f8 6103dfe
+ 175 0 1f4 450cdaa6 b81c055e e681706e 4a8b356c
+ 176 0 224 4134b3d5 f0fae9ed 30a18849 576b4dc4
+ 177 0 264 a30e510e 8bc649c3 a5c67512 cbbabe0b
+ 178 0 208 8fabd73b b9732467 9a97b25a c06123e
+ 179 0 280 7ea336ce c0c133de b07551f9 1e7cafdf
+ 17a 0 280 7ea336ce c0c133de b07551f9 1e7cafdf
+ 17b 0 280 e6a2eafb 205b6b3a b64930bd f66fe3e7
+ 17c 0 280 7ea336ce c0c133de b07551f9 1e7cafdf
+ 17d 0 280 7ea336ce c0c133de b07551f9 1e7cafdf
+ 17e 0 280 7ea336ce c0c133de b07551f9 1e7cafdf
+ 17f 0 450 ec4782ab 717907e3 4a6f28ae f4f7b0cd
+ 180 0 488 f08e493d d425ccf9 6517f7e0 3eb74eb
+ 181 0 440 ad6fd945 43c0e3ef 4ab785ab 4d778853
+ 182 0 254 b609d022 54bfb1b1 c596ceae 195f73c6
+ 183 0 480 acc9b23 bb156317 73aaec73 e0c1af2c
+ 184 0 444 95dd6fe8 433d5f3a 314a3c9a 9f05845a
+ 185 0 418 79c5f275 31870bcb 2323d7ec 812a56f2
+ 186 0 1f8 e898f975 fe02dfb 94f2ca16 3c284b23 (1,131-150): warning X3557: loop only executes for 0 iteration(s), consider removing [loop]\n(1,131-150): warning X3557: loop doesn't seem to do anything, consider removing [loop]\n
+ 187 0 1f8 e898f975 fe02dfb 94f2ca16 3c284b23 (1,125-135): warning X3557: loop doesn't seem to do anything, forcing loop to unroll\n
+ 188 0 4a4 89c0cdc7 3ccdef5a 59442354 1ef441ce
+ 189 0 418 9c5e8822 4341196e c4daca59 807d6ea3
+ 18a 0 1f8 e898f975 fe02dfb 94f2ca16 3c284b23
+ 18b 0 448 2156be6e 46a1e22 1cc3090c 1e9e6a4a
+ 18c 0 1f8 55b29dc5 26b192fb 6e24b1bf 3e8f557b
+ 18d 0 22c 6d663250 560d6e37 3807dcc2 7fb3b17a
+ 18e 0 220 9eada035 641a92d e541532b 779ad6c1
+ 18f 0 204 af6de9e8 f96d325e 96f47b65 e9a7b4f9
+ 190 0 20c ef87a11d ba2648ff 97acd492 6afffd8e
+ 191 0 1f8 f7768e64 1f05c17f 55967066 9b245821
+ 192 0 1f8 d2e2b2b5 9e8f1613 23619284 7d0495a7
+ 193 0 1f8 f847b21c c513701b 72d207c4 ac3a55a4
+ 194 0 42c 8d3f126c 15d0f87a 2ff2d4e2 69707599
+ 195 0 238 3e946321 8308ade4 b9507426 8497fb3e
+ 196 0 42c e0317387 9e9a4bf1 bdcc710d 842ed34d
+ 197 0 474 61d7db5f c2481c4a e172a4d1 9eafae80
+ 198 0 1f8 e898f975 fe02dfb 94f2ca16 3c284b23
+ 199 0 1f8 2887cc35 1483ca6e 758f6a39 7b5d7492
+ 19a 0 468 e74fc37a 1203138d a9c3950a ed671fbb
+ 19b 0 21c 16f84745 1658d62a c4ea9e30 6da791ff
+ 19c 0 264 90262179 91a06ef7 e3eede3d c4057b98
+ 19d 0 21c 14587061 137894c2 ca3d6830 7dc35285
+ 19e 0 490 cca61840 d2dda922 263c368a 7cda3d49
+ 19f 0 2c8 7b3eddf4 f0d79227 1b5d76c9 e8801af1
+ 1a0 0 4f8 4718883c f2306b85 391292d3 40316e76
+ 1a1 0 4b4 dfdce8e9 26818049 2bad5d0f 5cdfadfb
+ 1a2 0 468 9a8024e4 14e93d4 77b52aad 57d42413
+ 1a3 0 47c 1410726a 427c880f 9e78fbe b31db196
+ 1a4 0 4a4 e7a678e4 6c0bbf78 ad88d80c 83469b9f
+ 1a5 0 230 91f2088a 742f3241 cc6b75e4 c6bd1427
+ 1a6 0 230 b2055854 1c07befb fea68f4f e0f44c09
+ 1a7 0 498 281f5d65 12c43149 c697c36c 8e4ea996
+ 1a8 0 470 eda4f2f8 5c732e53 e9142d8b bbde395c
+ 1a9 0 4fc 1a6818dc 7c287953 1174d3f5 d5f89766
+ 1aa 0 524 3c0a8133 77430998 7e54117d 2731da78
+ 1ab 0 4a4 50193382 8d58e0d8 ed56d075 990c5331
+ 1ac 0 49c 5225d77e 1c7aa63a 1343d039 57e7aba3
+ 1ad 0 474 4e36c891 94e8fd96 8022827e 8580f3b9
+ 1ae 0 560 742094e f93a6439 1bfff8c4 7d5ce1f5
+ 1af 0 4bc 3434a5bb 433feebf 34abfe87 c7b89605
+ 1b0 0 400 24a521e3 a509ed2f 81abcd84 2887ebd2
+ 1b1 0 36c ee802889 77fa52b5 e64b780 9c7d86bc
+ 1b2 0 20c a35b290e 6a57078b 74816c08 dc73dca2
+ 1b3 0 20c a7126ffc b4c31010 b5602002 ebf1cb3d
+ 1b4 0 1e0 a9557c1f 7464c018 f60b99fc 5ee5c52a
+ 1b5 0 1c4 b065db4a 4819f9d1 48ab245e 312ee4a3
+ 1b6 0 1c4 7bff418e 630e93d3 1a5e2720 cfa6e11f
+ 1b7 0 1d0 821ccfbc a2ba2f1f d631fa94 e72ed568
+ 1b8 0 26c 8dc1e3fd d34b901f 608f6953 943c0d94
+ 1b9 0 1b8 cfd2bdf 8e1f13a6 824edbb ddd7503b
+ 1ba 0 1c8 8cbe350b cd344c78 55dbda56 44364e73
+ 1bb 0 208 c69cf906 ca044cc1 75746d28 bd796099
+ 1bc 0 24c 95fdaad4 746b569c fecf1b83 817e3f6c
+ 1bd 0 258 7b243d2b e8719b6d 40ae23d3 e979e450
+ 1be 0 214 616365f2 28b1be0c 60de1f26 7749cebb
+ 1bf 0 294 8614f592 da2850b7 f4df4b07 d0ce22f4
+ 1c0 0 244 ff11ca41 1e61d9bf 2f283e82 ebe6d117
+ 1c1 0 248 50d18c61 556806d7 1772f159 6ea36d14
+ 1c2 0 214 a7c5a26b 98cc5c36 bd99ea5e 1eccb1ed
+ 1c3 0 214 b3ba72bd 97dce642 230ee860 663e0e38
+ 1c4 0 244 3af004b7 da3ea30c 14f63b45 a2a03efe
+ 1c5 0 254 b0588ef9 705683c3 eec374a7 da679d4c
+ 1c6 0 264 5927f6da fba20de3 79154c77 1200b1a1
+ 1c7 0 24c 38a53110 b77a2e51 fe55c017 97045c22
+ 1c8 0 280 6e345edd df2c40ba 2651e816 4fa08694
+ 1c9 0 264 efd773c2 b2b406d1 c8a2b11b 56591018
+ 1ca 0 21c 6dcad3 fd1f8b3e 286dfba0 b4596b73
+ 1cb 0 228 a7997d3d ff481da3 32a1e91 545fd140
+ 1cc 0 258 8db7898b 275d32c8 2bd4b2ed 5c3391b5
+ 1cd 0 25c dc212aab 5773bee8 98bc9015 6731f7c9
+ 1ce 0 258 fce59e35 dbf8cb22 48bd62dc 12966744
+ 1cf 0 258 f19586d5 3b3b3218 21ef0303 785f6bc6
+ 1d0 0 280 94abbdc4 ca480ff5 568f7a94 3a642950
+ 1d1 0 26c d97b754f 1ea50b9d 9ac90b70 54957a2b
+ 1d2 0 2a8 9267127a 4d82bf3c 4dc2b157 1648ab11
+ 1d3 0 244 e3dadc5c a8409a81 dbcbf693 5c64a46f
+ 1d4 0 234 e6e68d91 27e6842c 80e180bc ccf652c6
+ 1d5 0 280 24410da1 af6c7499 ee3ccf59 ab3ec02
+ 1d6 0 2a8 240b7ef7 6a7b6582 7cec91b8 2d244748
+ 1d7 0 2c4 699bfc54 908792c4 e6c6ab07 99affcaf
+ 1d8 0 29c aaf25111 1830d58b 63c9eb06 222707a6
+ 1d9 0 274 be027d77 8d5732f8 472840c6 2c2489c8
+ 1da 0 258 38228e44 ff629602 d8a2e6b6 7799b2b
+ 1db 0 258 38228e44 ff629602 d8a2e6b6 7799b2b
+ 1dc 0 280 a8825c6e e7560f41 f27f9014 d4007cd
+ 1dd 0 2c0 816963f2 9c29edf3 fd9ea482 658c37
+ 1de 0 270 2993e3d3 cda06f54 cbca00bb 7562a5e1
+ 1df 0 298 983d7d32 aaa5289e d42fc20e 5bd281c9
+ 1e0 0 610 dba059c2 7dfc46f0 b3d8a403 25d5b396
+ 1e1 0 2c8 71a43513 56b80230 8d219dd0 5da87c4e
+ 1e2 0 258 dc62f60c 7d8112d5 5954c37d f6f9681a
+ 1e3 0 1f8 55b29dc5 26b192fb 6e24b1bf 3e8f557b (1,165-172): warning X3557: loop doesn't seem to do anything, forcing loop to unroll\n
+ 1e4 0 51c d53f55a2 14692b7d 20a6701b 52800dbf
+ 1e5 0 2bc 3d1acd7e f031d48 26aea56c bc13bfc7
+ 1e6 0 570 ded3f117 2226af60 29ca633e 552ef211
+ 1e7 0 1f8 55b29dc5 26b192fb 6e24b1bf 3e8f557b
+ 1e8 0 4e0 13238c3b 44c9b194 57a8d9be 33618b2d (1,161-171): warning X3554: can't match attribute branch, 0 parameter(s) expected, found 1\n
+ 1e9 0 4e0 13238c3b 44c9b194 57a8d9be 33618b2d (1,161-174): warning X3554: can't match attribute flatten, 0 parameter(s) expected, found 2\n
+ 1ea 0 4e0 13238c3b 44c9b194 57a8d9be 33618b2d (1,161-166): warning X3554: unknown attribute loop, or attribute invalid for this statement, valid attributes are: branch, flatten\n
+ 1eb 0 20c c109ac9f bed5c746 be251fbe 2c681e74 (1,161-169): warning X3554: can't match attribute loop, 0 parameter(s) expected, found 1\n
+ 1ec 0 20c c109ac9f bed5c746 be251fbe 2c681e74 (1,161-173): warning X3554: can't match attribute unroll, 1 or 0 parameters expected, found 2\n
+ 1ed 0 20c c109ac9f bed5c746 be251fbe 2c681e74 (1,161-173): warning X3554: cannot match attribute unroll, parameter 1 is expected to be of type int\n(1,161-173): warning X3554: unknown attribute unroll, or attribute invalid for this statement, valid attributes are: loop, fastopt, unroll, allow_uav_condition\n
+ 1ee 0 51c d53f55a2 14692b7d 20a6701b 52800dbf (1,161-165): warning X3554: unknown attribute foo, or attribute invalid for this statement, valid attributes are: loop, fastopt, unroll, allow_uav_condition\n
+ 1ef 0 204 5bd7820a ccf27e6b 348be9e b9547665 (1,161-165): warning X3554: unknown attribute foo, or attribute invalid for this statement\n
+ 1f0 0 1f8 55b29dc5 26b192fb 6e24b1bf 3e8f557b
+ 1f1 0 1f8 e898f975 fe02dfb 94f2ca16 3c284b23 (1,161-168): warning X3554: unknown attribute branch, or attribute invalid for this statement\n
+ 1f2 0 4e0 13238c3b 44c9b194 57a8d9be 33618b2d (1,161-168): warning X3554: unknown attribute Branch, or attribute invalid for this statement, valid attributes are: branch, flatten\n
+ 1f3 0 20c c109ac9f bed5c746 be251fbe 2c681e74 (1,161-166): warning X3554: unknown attribute LOOP, or attribute invalid for this statement, valid attributes are: loop, fastopt, unroll, allow_uav_condition\n
+ 1f4 0 298 2002c2c9 45fe7e3c 8dbc686a 944ead8e
+ 1f5 0 4f8 21087923 57de3c41 35c660b1 c8b1b2ff
+ 1f6 0 1f8 d9cdba04 3100ca49 c10fa4c9 f4b9c54f
+ 1f7 0 1f8 d9cdba04 3100ca49 c10fa4c9 f4b9c54f
+ 1f8 0 524 16dfdba 4e72b070 ec253f55 c259588f
+ 1f9 0 52c acab8a4b af2618ba 7cf7d62d 4d5925e9
+ 1fa 0 510 be308ec4 de5ca32c c987212f 57a4d14d
+ 1fb 0 1f8 a1999f09 570a2129 dde820cb 2ed74295 (1,157-164): warning X4008: floating point division by zero\n
+ 1fc 0 1f8 f454233e d911462c 181e9327 f786ae39 (1,157-163): warning X4118: imaginary square root\n
+ 1fd 0 4b8 181a7009 275bef48 79cf54cf 2db6af25 (1,157-162): warning X3581: abs on unsigned values is not meaningful, ignoring\n
+ 1fe 0 214 ee245fc1 dcb83fca 47272578 ad033e38
+ 1ff 0 1f8 b75aa069 9a2d13d3 faef0980 1971e01e
+ 200 0 1f8 a1999f09 570a2129 dde820cb 2ed74295
+ 201 0 1f8 a1999f09 570a2129 dde820cb 2ed74295
+ 202 0 1f8 a1999f09 570a2129 dde820cb 2ed74295
+ 203 0 1f8 34d34a07 38a8af08 62257528 1f79bc9d (1,157-165): warning X4114: Literal floating-point value out of integer range for conversion: 10000000000.000000\n
+ 204 0 1f8 8de44538 d2d8e58e 4f7511a df5742dd
+ 205 0 4fc 21d9d924 4df433aa 72e701b8 37938afc (1,157-159): warning X3203: signed/unsigned mismatch, unsigned assumed\n
+ 206 0 4e8 fafbe86d f1efdb79 2ffd2483 21f8b7e6
+ 207 0 23c 81c71e88 47bbd47 a2aa64c3 d062fed7
+ 208 0 1f8 32d270d5 3f2217e2 2c67e79a 27a10a8
+ 209 0 270 9592a650 e72d6e25 df7cc077 c4e511b1
+ 20a 0 4e8 1438421c 8c65486d 75bd5ff 42718850
+ 20b 0 274 4b3d4418 fcb1e2b5 4288fd67 b9dd60a2
+ 20c 0 20c 67e1ac4 2cd4761f a29c75dc 5b487c8a
+ 20d 0 1f8 804cd5c1 b72e4ad5 87a06103 ee55e597
+ 20e 0 230 4376f7c7 2333c606 480e1b2f 4d80de0f
+ 20f 0 1f8 1c315136 c42a62eb da962207 63a9aaea (1,150-168): warning X3205: conversion from larger type to smaller, possible loss of data\n
+ 210 0 54c 73cff078 bd1cf975 4a470d45 fc26c8a
+ 211 0 230 fb6d95bb 7c77cc77 c09616a cdb1e26
+ 212 0 2ac 6c3a45c5 43f6003a 2ea97405 84a39284 (1,165-168): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ 213 0 1f8 f847b21c c513701b 72d207c4 ac3a55a4
+ 214 0 1f8 f847b21c c513701b 72d207c4 ac3a55a4
+ 215 0 1f8 f847b21c c513701b 72d207c4 ac3a55a4
+ 216 0 250 bdcea49 5f909f15 c9a962f 35f11cfc (1,165-172): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 217 0 290 6035ed8 a4d067ce 78e9032 48a09294
+ 218 0 4e0 c2cc6fa4 65930e0f a2106402 d771dd8
+ 219 0 a04 999812a 24b89bf3 3ccf1322 369421c9
+ 21a 0 4c8 d14262 2cc29ee9 690a57cc 246eb4d5
+ 21b 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 21c 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 21d 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 21e 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 21f 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 220 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 221 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 222 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 223 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 224 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 225 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 226 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 227 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 228 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 229 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 22a 0 1e0 3a96673c 52ad1939 1499dae5 e239006e (1,92-110): warning X3554: unknown attribute EarlyDepthStencil, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 22b 0 1e0 3a96673c 52ad1939 1499dae5 e239006e (1,92-110): warning X3554: unknown attribute maxvertexcount, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 22c 0 1e0 3a96673c 52ad1939 1499dae5 e239006e (1,92-106): warning X3554: unknown attribute domain, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 22d 0 1e0 3a96673c 52ad1939 1499dae5 e239006e
+ 22e 0 1e0 3a96673c 52ad1939 1499dae5 e239006e (1,92-113): warning X3554: can't match attribute earlydepthstencil, 0 parameter(s) expected, found 1\n
+ 22f 0 1e0 3a96673c 52ad1939 1499dae5 e239006e (1,92-104): warning X3554: unknown attribute instance, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 230 0 1e0 3a96673c 52ad1939 1499dae5 e239006e (1,92-106): warning X3554: unknown attribute clipplanes, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 231 0 1e0 3a96673c 52ad1939 1499dae5 e239006e (1,92-115): warning X3554: unknown attribute patchconstantfunc, or attribute invalid for this statement, valid attributes are: earlydepthstencil, RootSignature\n
+ 232 0 2c0 e711fba5 54c4a32d b56140d3 49d483f
+ 233 0 1f8 d9cdba04 3100ca49 c10fa4c9 f4b9c54f
+ 234 0 1f8 d9cdba04 3100ca49 c10fa4c9 f4b9c54f
+ 235 0 240 e193dd12 7cc4a47 ae1b901d 3e8eeb4c
+ 236 0 274 29117ed4 1f8dfcf8 8402e639 35505a1a
+ 237 0 270 3cf49eea 318ada10 dd31715b b399251f
+ 238 0 4e4 cbb4e044 fb76d9a2 c2882de9 3bc5c51
+ 239 0 544 7f01264b 9063e819 be5445a9 5040052f
+ 23a 0 2bc db861461 d2cd9762 31fa9a52 912315d2
+ 23b 0 1f8 d9cdba04 3100ca49 c10fa4c9 f4b9c54f
+ 23c 0 1d8 20e0dfc2 fbf5e817 ec6f25fd 1c00df4c (1,179-192): warning X4000: use of potentially uninitialized variable ((unknown))\n
+ 23d 0 1f8 e898f975 fe02dfb 94f2ca16 3c284b23 (1,167-169): warning X3081: comma expression used where a vector constructor may have been intended\n(1,159-171): warning X3081: potentially unintended use of a comma expression in a return statement\n
+ 23e 0 2c4 3b5a5b30 330dc79c 4ecc6901 409efc22
+ 23f 0 20c cae291a5 cfa21f93 9fce031e 3dcb5ef7
+ 240 0 2e8 e3964e26 e7ec9c3c 2269ef9b 7e21d643
+ 241 0 2b4 aab431c d941ba7a c2001d61 83d2c9a3
+ 242 0 294 4553107f a918748 3fe0b098 ec7b2076
+ 243 0 284 52cdf625 cd7dceb7 1c5940a8 3f3fd804
+ 244 0 20c 445c9f41 27ae4386 8c51e63 28c085fb
+ 245 0 228 ebb9a4ca aeff13cc aff11fd5 7d2537aa
+ 246 0 214 9cfeedee 8225b3a4 2f769612 e351a5a0
+ 247 0 22c 58700660 f8d6be8a 74a934c4 bdbb7ab3
+ 248 0 1f8 ea7587cf 3dc46d3e 342eb54a 392368c (1,157-184): warning X4114: Literal floating-point value out of integer range for conversion: 10000000000.000000\n(1,157-184): warning X4114: Literal floating-point value out of integer range for conversion: -10000000000.000000\n
+ 249 0 1f8 674c9fb4 64bfd1a 48271ada a1b89c6d (1,157-185): warning X4115: Literal floating-point value out of unsigned range for conversion: 10000000000.000000\n(1,157-185): warning X4115: Literal floating-point value out of unsigned range for conversion: -10000000000.000000\n
+ 24a 0 1f8 34d34a07 38a8af08 62257528 1f79bc9d (1,157-169): warning X4114: Literal floating-point value out of integer range for conversion: 20000000000.000000\n
+ 24b 0 518 fcfd9b19 c02d6a84 42f52b3d 33e1bb30
+ 24c 0 524 b8b9c90 ea51ba44 9e9b8374 ca4e4cb5
+ 24d 0 520 de4062ac 9893280 9ed9b1d7 bdaa8afb
+ 24e 0 4fc 3470860f 3673538d a5579bf2 9147d48d (1,157-174): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 24f 0 524 56c33558 95d2c644 3d01d1ba 4231be83 (1,157-171): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 250 0 514 b012f7c 7576dfb4 a0fadb34 8bc0d3fc
+ 251 0 584 55e0e1f7 c0979c5f ec5744c c2baf903
+ 252 0 528 cb9e3bf3 4ddad831 d1828d0e 70c1a16d
+ 253 0 510 c38a319e a49a8d48 3bc53e44 940dd227 (1,157-171): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 254 0 508 6b896a66 465239ce 8810461b a6b9bb8f
+ 255 0 588 45030f4c 3a25b956 a5514788 d18bd898 (1,157-179): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 256 0 59c e439352c cf14a844 fb6b37cc 162c6edc
+ 257 0 524 1902f4c8 9ea7563d 55a819e1 182a8f69
+ 258 0 550 ceda3819 6a6a2108 d0e6a64 74e920a1
+ 259 0 550 e77d75fd 3b76b9e1 edceca5d 1b56addf
+ 25a 0 538 fe2fc57e df46cddc f36a6c0e 132fcd1a (1,157-174): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 25b 0 6c8 881dbdc6 771ce888 74c5f9b3 b7525527 (1,157-170): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 25c 0 5a0 6156dabe e6b4185c 535aa35 466004fa (1,157-172): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 25d 0 200 fa243919 84937c70 5f620e3c 79a621fb
+ 25e 0 1f8 ca2c02cb b53f8b39 766dcfe7 2ee166bb (1,157-173): warning X4008: floating point division by zero\n(1,157-173): warning X4008: floating point division by zero\n
+ 25f 0 1f8 a4843db9 fe45396 7ff9b1d6 55b03f08 (1,157-173): warning X4008: floating point division by zero\n(1,157-173): warning X4008: floating point division by zero\n(1,157-173): warning X4008: floating point division by zero\n(1,157-173): warning X4008: floating point division by zero\n
+ 260 0 1e0 e019639f 86944345 57bc12d3 deb8e46f
+ 261 0 1e0 f8eab1ef 44b4062f c47e45ac f6332331
+ 262 0 1e0 f8eab1ef 44b4062f c47e45ac f6332331
+ 263 0 1e0 f8eab1ef 44b4062f c47e45ac f6332331
+ 264 0 1e0 f8eab1ef 44b4062f c47e45ac f6332331
+ 265 0 1ec 9cab4249 a1c3ccf9 eb5c4fe9 5ba7ff6b
+ 266 0 1ec 26181eed 57e8a7f9 23b710f6 3e2b7df3
+ 267 0 1f8 b2e8b6bb 8fee898d 2592457d eee5fe93
+ 268 0 1e4 2c4643bc b5cd8000 106d9887 cf25bfc2
+ 269 0 1e4 d7528d b5332ef2 cc210e98 77f19425
+ 26a 0 1e0 79aeccd6 d63de3a0 b51aec27 2aeb6a87
+ 26b 0 1c4 9cfb0afd a831cb51 7d624500 3d41f2fb
+ 26c 0 208 a0d6f37d 3297f9c c5eea868 aac23c6
+ 26d 0 23c e84bfdb 983f1f94 f42a95bc 1c136565 (1,13-15): warning X3207: Initializer used on a global 'const' variable. This requires setting an external constant. If a literal is desired, use 'static const' instead.\n(1,82-91): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 26e 0 1e8 b2f3abd7 96a0f1ae 5100b51f a709e4f7 (1,51-53): warning X3206: implicit truncation of vector type\n(1,62-64): warning X3206: implicit truncation of vector type\n
+ 26f 0 1e0 d4e271e1 a900eed 9b7403de 7b7d699d (2,12): warning X1519: 'A' : macro redefinition\n
+ 270 0 1e0 b2727b6b 53871970 b12a627a c2ba0903 (1,9-11): warning X3568: 'foo' : unknown pragma ignored\n
+ 271 0 53c 9fbd8525 e3b40c2e 2e6cb0ff 5a4abce1 (1,177-186): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 272 0 2b0 95a0585a 342ec8ae 193c398f 1428cf93
+ 273 0 290 f418bbed 3ad253b 426a9e6b 24824766
+ 274 0 290 f418bbed 3ad253b 426a9e6b 24824766
+ 275 0 274 a27dd096 a03c077c 129f3ee5 be38c458
+ 276 0 260 f61665f9 3581f357 8b78fa47 8c16589
+ 277 0 21c 79d4b8c3 e50fa5b 9935ec2d c445c3af
+ 278 0 21c 8b9062ea c3ef315e cb84920d 5bef2d93
+ 279 0 228 e130df39 71c88666 17db1fd9 6d1dc193
+ 27a 0 21c 92ccd34f 4c8113e8 6d980fdc f624019d
+ 27b 0 228 cba67be3 53154e6 10f77e34 efaf614c
+ 27c 0 21c 766edd6 a42cc133 780291a9 963a1ffb
+ 27d 0 21c afcf24c6 46faa78c c5f007ab 103ce72c
+ 27e 0 21c 55a84e73 8121d58a 42d3f729 7830beef
+ 27f 0 4bc d37a8ef2 62ddadab affa7f1c 2eca46f
+ 280 0 394 546c4c01 9caade8a be3910e2 c8a0ed56
+ 281 0 43c 421ab763 fc16c999 b4989fbf c8708718
+ 282 0 414 b73a250f 88c7430b 6a459cd0 54d8526a
+ 283 0 414 dfba619a 89818cfc c6d95051 f134633f
+ 284 0 414 dd21449b 5a7548f3 bd006999 ca7da20c
+ 285 0 2ac b5487615 8b89afab 6bf8dd8a 56956e9a
+ 286 0 2d0 e0122f83 dfd4cf7f b9c7e53a 3edc47e8
+ 287 0 2d0 171519f5 2cac7953 d68617d3 8f2bb2bf
+ 288 0 2b0 9f3e1c20 53a76ee7 819911e8 28ee0d99
+ 289 0 25c 68f69b3d ed36f014 efb3d929 ff2eeec6
+ 28a 0 264 1449d921 69eef1e3 cfdbb18d de53d19b
+ 28b 0 264 36184e21 74f9cde2 a2cbc6ac 468afff7
+ 28c 0 264 41dfa72d 919d6928 a7eedc70 9fbfe153
+ 28d 0 278 a5bb7bd7 7b0557a2 f6c5348b 30619c97
+ 28e 0 278 e1644bd9 6c521bd 8bcd676e ff24fc48
+ 28f 0 264 d57eb1fb 7eb810ca 54f35e02 58be8549
+ 290 0 264 f628466a 37d24773 69130a29 ffa0a12b
+ 291 0 260 708581fd de81cf40 8025951d 1d1322ef
+ 292 0 238 aade6947 f678f508 bac0911f 8eb831e5
+ 293 0 238 e4674d1b 5ec64dd7 946fb8ba 54892b43
+ 294 0 238 380534c1 9935bf82 3779310a 36788918
+ 295 0 24c 3e2d83f5 9c7af632 12f751fb b876bbc7
+ 296 0 24c da66b246 3819a280 2be8befe 4fdc34d2
+ 297 0 23c 194e553a 8d41dbf3 84df5d38 68615669
+ 298 0 270 ed99396 fec6d83d 5bf82291 88af8861
+ 299 0 2c4 ead14021 3f8bbddf fcd6d9b8 a28592cb
+ 29a 0 2b8 a01029db 722191bf d775f69b f5759c3
+ 29b 0 2b8 32ef49a5 f0d25c84 d6ab0def 655060d0
+ 29c 0 22c 2e28d98 37740ac b7e19475 eead0e8c
+ 29d 0 244 cf4cbad2 680b6dd1 6ee29ab1 8562a421
+ 29e 0 254 1e1bed31 b9f8d30 353589aa 905bef25
+ 29f 0 260 df54516e 393596ef 7e7aef51 424cd3a6
+ 2a0 0 280 dac4eff 2271285e b4509917 c315f3ac
+ 2a1 0 3fc 8a7f79c2 e2ce891 2f1a85c2 4c422d87
+ 2a2 0 260 ef2ee847 151323ee a42050dd 7e639b1
+ 2a3 0 264 513b5221 1c72078e 592b2630 b9d68b8e
+ 2a4 0 240 2791a662 8cf161da 70e7fb4d fc7ce8b7
+ 2a5 0 25c 53b43fb f530a426 6efe7b8c 28a20d8f
+ 2a6 0 25c b1cc7692 5a14bc0f f58de4d4 c8033f87
+ 2a7 0 270 910aedb6 cf15ead1 263f8a0d 98db776e
+ 2a8 0 25c 375fdacd 5807a4fb b258a528 ce24012c
+ 2a9 0 2c0 d7df3f1b fd428c4d bdc6e497 8fe7fc85
+ 2aa 0 25c 48604a6c 809a68fe e8614b9 3ed72f1f (1,164-171): warning X3571: pow(f, e) will not work for negative f, use abs(f) or conditionally handle negative values if you expect them\n
+ 2ab 0 22c 9c768d13 ee1406e3 92bc93a3 d20ba2ae
+ 2ac 0 25c 7de403de 18bca1a cb49eeed b83f02f8
+ 2ad 0 250 a71a48ca b7acd3af 442abcd5 fc9f5fec
+ 2ae 0 248 f1d3e82 e9497bae 6f3e32ed 57222c69
+ 2af 0 254 86ce570b 74739fa6 2144ecd8 56fddceb
+ 2b0 0 22c f91b94fd 273fb4b1 ce13c4aa 3df1105a
+ 2b1 0 27c 8e3b93d7 44dddccd d7bcdb9b f77d5460
+ 2b2 0 240 2b6d26be 1439807d 46f70b81 17b0b03d
+ 2b3 0 44c 5cef6d42 3773df43 7dccedd 1afdcef5
+ 2b4 0 22c dc600132 151464b1 5e481279 48524105
+ 2b5 0 270 59133db3 be82cc5d 40407049 47371937
+ 2b6 0 29c f7ba11d7 31bcba0b f499d060 75d9731c
+ 2b7 0 240 12d506c2 d830bdb1 992d847d b175af65
+ 2b8 0 29c 364d2b6 1b534612 7f87a4a 50bf5dab
+ 2b9 0 320 445a6f10 807242a8 b1a6809d 483c5758
+ 2ba 0 2c4 6cc88ad2 7845ffe4 d0e7d97f 217b9d41
+ 2bb 0 27c 198f23f0 3159e393 658a8760 639a011b
+ 2bc 0 248 6cb3e97e 3f266b77 1c0cee97 9c46cde1
+ 2bd 0 270 67344fb1 87c92569 eebab8f7 af551265
+ 2be 0 25c a1e1bb5e 2db9846 a5f643a2 2c9df0b6
+ 2bf 0 22c 3c4e1375 5751ad53 677971d4 9c0aa98f
+ 2c0 0 22c 9068d08b 10295d94 696979e1 aac774e4
+ 2c1 0 270 86f5f21c a47a1173 f7952665 2fccab32
+ 2c2 0 2dc a067719c 22143300 672f7ec0 8cda5749 (1,159-161): warning X3556: integer divides may be much slower, try using uints if possible.\n
+ 2c3 0 27c 9d0b24c5 cfc9580f b4a5bb69 954ab5fc
+ 2c4 0 298 eda8c721 b3d8a680 69609415 7b933482
+ 2c5 0 298 9317f3d6 c9e45533 6f8e4be6 2240cc28
+ 2c6 0 254 e139d7bd 9a54e05a ca97ec6a b0d42805
+ 2c7 0 41c 3694e612 e469317f 51a2b187 5940084b
+ 2c8 0 444 7581f32c 954100d4 3958a48f fcab3c0
+ 2c9 0 444 5bcec409 dcedaf83 d767d8f3 f544b18c
+ 2ca 0 408 2f8fed63 8837536f dd0f0ead 533f9e69
+ 2cb 0 294 4d2e1d41 699c1ff9 72d1991f 65f8ded4
+ 2cc 0 444 a6af3815 cb5cf0dd a565f10 dec7aac2
+ 2cd 0 25c 7494e965 e80522af de21bffe 588cf470
+ 2ce 0 22c 2e28d98 37740ac b7e19475 eead0e8c
+ 2cf 0 22c 9068d08b 10295d94 696979e1 aac774e4
+ 2d0 0 25c 657b1d64 dcb61dbe a060e8c5 df593c4
+ 2d1 0 298 67422d29 77ce48a 90720d66 32c3360c
+ 2d2 0 284 5873e7d2 b72e8d56 1f6f5af8 fc0111e6
+ 2d3 0 284 5873e7d2 b72e8d56 1f6f5af8 fc0111e6
+ 2d4 0 41c c753e406 bdd07273 b46764c8 687d8bc8
+ 2d5 0 618 23435e68 9631390d ddadb78 7a449b23
+ 2d6 0 798 c48c5ce6 ef016491 60135f6 71733434
+ 2d7 0 7b8 13aad1db 58c3386 14929d47 aaf86eac
+ 2d8 0 b98 4c143127 ac6aec7e 4b838b03 535af324
+ 2d9 0 240 8474aa3e aafdaf8e bea4852b a91fb70c
+ 2da 0 300 8b12e256 13753878 57c25315 a1ba1d5
+ 2db 0 2ec 6c6435ce ce24f671 a45b4083 af5ea9a5
+ 2dc 0 288 b7f47aba 4a9b7be5 be5857b7 5a110df1
+ 2dd 0 430 e0c24158 682f8fa4 cb41554a 5111c7cf
+ 2de 0 438 b15733f 5d3beaf efaf4d36 6eddd6cc
+ 2df 0 280 fa0dc03a a04de00a a4f6d0a2 1eba96f6
+ 2e0 0 438 9850a637 a004d88 9a1c3859 cfcdf780
+ 2e1 0 4e8 e7ecb1e6 d1b3fe53 c23e045a c522b439
+ 2e2 0 22c 2e28d98 37740ac b7e19475 eead0e8c
+ 2e3 0 2d4 4640cbbb 654e1c14 bb6a5c19 f362ffb1
+ 2e4 0 300 c2850467 42e13ccf 53171a87 d60c88e7
+ 2e5 0 22c dc600132 151464b1 5e481279 48524105
+ 2e6 0 22c 394cea0b 6fd17a68 4f567c1 70785b70
+ 2e7 0 22c dc600132 151464b1 5e481279 48524105
+ 2e8 0 22c 48bc55bd 91253faa cce7685a 9dac3fe1 (1,159-169): warning X4119: indefinite logarithm\n
+ 2e9 0 4c8 febf2d19 d96b8fbf ccf8836 bd38bc76
+ 2ea 0 4c8 a2636c6f ff263524 e63040bc 578171d9
+ 2eb 0 4c8 181694b8 11a7d64 c95ef1f9 f4505337
+ 2ec 0 4c8 ba069e84 8444a624 2c7fac93 12a1ac1a
+ 2ed 0 4c8 830d5e2f ca4d3466 3c374389 3c9fdac9
+ 2ee 0 1e0 c8e8575b 2530e535 5486f7c 1e757c5b q\n
+ 2ef 0 4c8 a4bc1b67 e35e7a61 f7a641f8 70dd8ef9
+ 2f0 0 1e0 72bd0667 c446b24b dec69c9c 70520007 q\n
+ 2f1 0 4dc 297bbbab a9e4b73d deef2bb3 94f2c45f
+ 2f2 0 4e4 ad5aaebf ef9e3f3e 526e7b74 c1aa4f86
+ 2f3 0 544 d3143602 c5f8c6f5 629feb12 4de69a26
+ 2f4 0 580 1e45083c 9bab5a81 54c958d4 16d98e5e
+ 2f5 0 398 f24fe0a 8a29058 28be2923 2c63e1f
+ 2f6 0 2f8 86f0e07 c8ccd570 5785a15c 8970c239
+ 2f7 0 228 38c06928 4b1460bc 7731554e 14371ab1
+ 2f8 0 360 d4bef9b 5cd22bc8 4cedf999 311bbe52
+ 2f9 0 42c 8aedc1a0 333c990e d65c3c21 20d0951f
+ 2fa 0 210 c6c20df6 892f4d45 dcb7f4c8 2ea180d0
+ 2fb 0 38c cef4ad15 51a8ceb5 ff725392 7849c06f
+ 2fc 0 264 6c9fe80f 6998c700 95660a67 a0616a
+ 2fd 0 19c 4debc4bd da7a1256 3c8ed43f 58d1c589
+ 2fe 0 2c8 a8411beb d8ba94e4 3a1da140 b6e22906
+ 2ff 0 574 856c1b76 222e31f8 7e351681 66ee445c
+ 300 0 1a0 aa7baf2a ba40e2dd 9820c50f 78c2bbd (1,92-106): warning X3554: unknown attribute domain, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 301 0 53c 949e5d68 1c3dde93 50511e7d b32ec31b
+ 302 0 514 cbfc6e35 f8937dc2 a802828c 3d08211
+ 303 0 53c f631c1bb c3636d49 94790373 637d0735
+ 304 0 514 4175b20c 324135fd 288f0539 bb0939d2
+ 305 0 1a0 5095771a 18357092 6b741870 ba97b75
+ 306 0 240 503dae2e 471a4d5e d6a7adcf dc53b77a
+ 307 0 1f4 43247c91 bbbb3729 232ec921 2c53a5e
+ 308 0 20c 525b0180 20c0139b 5eb7864d 38e6f984
+ 309 0 254 34324e94 a6f468eb e24a2032 ccfff5f2
+ 30a 0 2cc ebfdde6d 2c50c6d1 8ecbebaa cc92bc91
+ 30b 0 294 6bad72fe 200751a3 c92460d6 778af6ab
+ 30c 0 48c d3bd0f36 235dba4d 9aa53ea1 94ca3a14
+ 30d 0 578 236d1158 17c501f3 7052a6b6 bd607f01
+ 30e 0 5bc 710711fa 92bdcae4 d4ba8f38 f580c61a
+ 30f 0 9b8 a565e8b6 ea060b57 883a4e4c ee102d8c
+ 310 0 774 cd88d90 3f69e5d7 22fc3f7 c9822b46
+ 311 0 78c 85af2a66 96cc14aa 19fbbf31 f8ef0f41
+ 312 0 7a4 b785b523 33c3da8a 3da20dbb fb11a28e
+ 313 0 25c 5d603c7d d18602f6 d8e5363a ca518af8
+ 314 0 40c 3935a156 aea4bdab 2cce5467 d69bb9e0
+ 315 0 25c 8714f8ee e0c8f10c 26b31b38 a74aedac
+ 316 0 33c 5e5d8d39 2ca5925f dc53d43a 2ef25b1d
+ 317 0 2d0 52f7ddc8 609a4ad3 36dbd238 bc8b72f8
+ 318 0 288 ef83a788 290b046d fafea9b7 9b461187
+ 319 0 1e8 60c069d9 c763034a 25569e52 fab593c4
+ 31a 0 2f4 5c82747 adc13293 3de9fa83 b6eff950
+ 31b 0 2f4 5c82747 adc13293 3de9fa83 b6eff950
+ 31c 0 1bc 63dbcc43 4adb8d46 db32d550 47d3d78a
+ 31d 0 3d0 77c17be3 75e6e3f0 13ffe3e3 dcf79a26
+ 31e 0 49c 38cbf7c4 2f79f58d 8931087f 93d6daac
+ 31f 0 3d0 721d4644 4b52a5f7 b9950795 43ce2e7f
+ 320 0 1e0 1d56d44c 871bc336 ceaff281 33f07cec
+ 321 0 234 6041fa16 1d448f6e 11984155 f726a058
+ 322 0 294 db8dcd46 5ed14f4c b3f456dd 26443963
+ 323 0 30c 4d0a68b4 21231f80 979ba75c a9ba5bb5
+ 324 0 5b8 30fb3348 8c6ce7c9 9619be3f 238e4b05
+ 325 0 5fc 3f43d8d5 fc98a58e c6862825 99e9ae4a
+ 326 0 9f8 cec53dfc 923c71ee 72d724be f3a39d27
+ 327 0 1e4 230556f9 f37978cf a70fe80f 582e1539 (1,92-110): warning X3554: unknown attribute earlydepthstencil, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 328 0 1e4 230556f9 f37978cf a70fe80f 582e1539 (1,92-110): warning X3554: unknown attribute numthreads, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 329 0 1e4 230556f9 f37978cf a70fe80f 582e1539 (1,92-96): warning X3554: unknown attribute foo, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 32a 0 1e4 230556f9 f37978cf a70fe80f 582e1539 (1,92-110): warning X3554: unknown attribute EarlyDepthStencil, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 32b 0 1e4 230556f9 f37978cf a70fe80f 582e1539 (1,92-110): warning X3554: unknown attribute maxvertexcount, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 32c 0 1e4 230556f9 f37978cf a70fe80f 582e1539 (1,92-104): warning X3554: unknown attribute instance, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 32d 0 1e4 230556f9 f37978cf a70fe80f 582e1539 (1,92-115): warning X3554: unknown attribute patchconstantfunc, or attribute invalid for this statement, valid attributes are: clipplanes, RootSignature\n
+ 32e 0 4d8 874d29c2 269b3c83 7c3a6634 60c240a4
+ 32f 0 1e4 8cbd7edf 22feb3d8 c719f2f2 650e1e96
+ 330 0 204 cabce540 b32eb0f1 5127bd51 d715d6cf
+ 331 0 204 a0303e3f dfe1168f eb22aaab 52ea1f88
+ 332 0 1f0 da4dbe d9b0f2da a3228ac9 e2e55d95
+ 333 0 1f0 1864bd60 ec34874c 1a4b484f ea1fde2b
+ 334 0 1e4 6d67999 d7d951fb 8b7d369a 75b0d2f0
+ 335 0 5cc 4a8b5d2e 6c0f9c6 6efe1eb4 4ec162e8
+ 336 0 5a4 9d6f93d2 cab8cd5e c37c9b07 5f3c5385
+ 337 0 5cc d7162982 13eb8f5c 54fd2fe3 e7d0c1e4
+ 338 0 5a4 9b11aa6b e36b9e17 d4ed6bc5 d5353fe1
