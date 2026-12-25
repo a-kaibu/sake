@@ -42,7 +42,7 @@ mod texture;
 mod value;
 
 use crate::Refusal;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
 use sake_shader::preprocess::Place;

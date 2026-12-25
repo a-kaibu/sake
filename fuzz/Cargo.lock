@@ -701,6 +701,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-shader",
  "stacker",
@@ -790,6 +791,7 @@ dependencies = [
  "sake-guestmem",
  "sake-isa",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-x64",
 ]
@@ -800,6 +802,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-num",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -985,6 +988,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-mem",
+ "sake-ordered",
  "sake-save",
 ]
 
