@@ -9,7 +9,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
 
-use crate::{LoadError, Save, Writer, fields, number, variant};
+use crate::{Input, LoadError, Save, Writer, fields, number, variant};
 
 /// 数の並び。その幅のリトルエンディアンで詰めて書く。
 macro_rules! packed {
@@ -20,8 +20,8 @@ macro_rules! packed {
             }
         }
 
-        fn load_all(input: &[u8]) -> Result<Vec<$type>, LoadError> {
-            let (items, rest) = input.as_chunks();
+        fn load_all(input: Input<'_>) -> Result<Vec<$type>, LoadError> {
+            let (items, rest) = input.bytes().as_chunks();
             if rest.is_empty() { Ok(items.iter().map(|bytes| <$type>::from_le_bytes(*bytes)).collect()) } else { Err(LoadError::Malformed) }
         }
     };
@@ -32,8 +32,8 @@ impl Save for u64 {
         out.number(*self);
     }
 
-    fn load(input: &[u8]) -> Result<u64, LoadError> {
-        let (value, rest) = number(input)?;
+    fn load(input: Input<'_>) -> Result<u64, LoadError> {
+        let (value, rest) = number(input.bytes())?;
         if rest.is_empty() { Ok(value) } else { Err(LoadError::Malformed) }
     }
 
@@ -48,7 +48,7 @@ macro_rules! numbers {
                 <$wide>::from(*self).save(out);
             }
 
-            fn load(input: &[u8]) -> Result<$type, LoadError> {
+            fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 <$type>::try_from(<$wide>::load(input)?).map_err(|_| LoadError::Malformed)
             }
 
@@ -65,7 +65,7 @@ impl Save for i64 {
         ((self << 1) ^ (self >> 63)).cast_unsigned().save(out);
     }
 
-    fn load(input: &[u8]) -> Result<i64, LoadError> {
+    fn load(input: Input<'_>) -> Result<i64, LoadError> {
         let folded = u64::load(input)?;
         Ok((folded >> 1).cast_signed() ^ (folded & 1).cast_signed().wrapping_neg())
     }
@@ -79,8 +79,8 @@ impl Save for u128 {
         out.raw(&self.to_le_bytes());
     }
 
-    fn load(input: &[u8]) -> Result<u128, LoadError> {
-        input.try_into().map(u128::from_le_bytes).map_err(|_| LoadError::Malformed)
+    fn load(input: Input<'_>) -> Result<u128, LoadError> {
+        input.bytes().try_into().map(u128::from_le_bytes).map_err(|_| LoadError::Malformed)
     }
 
     packed!(u128);
@@ -94,7 +94,7 @@ macro_rules! floats {
                 self.to_bits().save(out);
             }
 
-            fn load(input: &[u8]) -> Result<$type, LoadError> {
+            fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 <$bits>::load(input).map(<$type>::from_bits)
             }
         }
@@ -108,7 +108,7 @@ impl Save for bool {
         u64::from(*self).save(out);
     }
 
-    fn load(input: &[u8]) -> Result<bool, LoadError> {
+    fn load(input: Input<'_>) -> Result<bool, LoadError> {
         match u64::load(input)? {
             0 => Ok(false),
             1 => Ok(true),
@@ -117,12 +117,21 @@ impl Save for bool {
     }
 }
 
+/// 中身の無い値。
+impl Save for () {
+    fn save(&self, _: &mut Writer) {}
+
+    fn load(input: Input<'_>) -> Result<(), LoadError> {
+        if input.bytes().is_empty() { Ok(()) } else { Err(LoadError::Malformed) }
+    }
+}
+
 impl Save for usize {
     fn save(&self, out: &mut Writer) {
         sake_num::len64(*self).save(out);
     }
 
-    fn load(input: &[u8]) -> Result<usize, LoadError> {
+    fn load(input: Input<'_>) -> Result<usize, LoadError> {
         usize::try_from(u64::load(input)?).map_err(|_| LoadError::Malformed)
     }
 }
@@ -135,7 +144,7 @@ macro_rules! nonzero {
                 self.get().save(out);
             }
 
-            fn load(input: &[u8]) -> Result<$type, LoadError> {
+            fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 <$type>::new(<$inner>::load(input)?).ok_or(LoadError::Malformed)
             }
         }
@@ -149,8 +158,8 @@ impl Save for String {
         out.raw(self.as_bytes());
     }
 
-    fn load(input: &[u8]) -> Result<String, LoadError> {
-        core::str::from_utf8(input).map(String::from).map_err(|_| LoadError::Malformed)
+    fn load(input: Input<'_>) -> Result<String, LoadError> {
+        core::str::from_utf8(input.bytes()).map(String::from).map_err(|_| LoadError::Malformed)
     }
 }
 
@@ -161,7 +170,7 @@ impl<T: Save> Save for Option<T> {
         }
     }
 
-    fn load(input: &[u8]) -> Result<Option<T>, LoadError> {
+    fn load(input: Input<'_>) -> Result<Option<T>, LoadError> {
         let [value] = fields(input, [1], &[])?;
         value.map(T::load).transpose()
     }
@@ -176,7 +185,7 @@ impl<T: Save, E: Save> Save for Result<T, E> {
         }
     }
 
-    fn load(input: &[u8]) -> Result<Result<T, E>, LoadError> {
+    fn load(input: Input<'_>) -> Result<Result<T, E>, LoadError> {
         let (tag, body) = variant(input)?;
         let [value] = fields(body, [1], &[])?;
         let value = value.ok_or(LoadError::Malformed)?;
@@ -193,7 +202,7 @@ impl<T: Save> Save for Box<T> {
         T::save(self, out);
     }
 
-    fn load(input: &[u8]) -> Result<Box<T>, LoadError> {
+    fn load(input: Input<'_>) -> Result<Box<T>, LoadError> {
         T::load(input).map(Box::new)
     }
 }
@@ -203,7 +212,7 @@ impl<T: Save, const N: usize> Save for [T; N] {
         T::save_all(self.iter(), out);
     }
 
-    fn load(input: &[u8]) -> Result<[T; N], LoadError> {
+    fn load(input: Input<'_>) -> Result<[T; N], LoadError> {
         T::load_all(input)?.try_into().map_err(|_| LoadError::Malformed)
     }
 }
@@ -216,7 +225,7 @@ macro_rules! lists {
                 T::save_all(self.iter(), out);
             }
 
-            fn load(input: &[u8]) -> Result<$type, LoadError> {
+            fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 T::load_all(input).map(<$type>::from)
             }
         }
@@ -242,7 +251,7 @@ impl<T: Save + Ord> Save for BTreeSet<T> {
         T::save_all(self.iter(), out);
     }
 
-    fn load(input: &[u8]) -> Result<BTreeSet<T>, LoadError> {
+    fn load(input: Input<'_>) -> Result<BTreeSet<T>, LoadError> {
         let items = T::load_all(input)?;
         if ascending(items.iter()) { Ok(items.into_iter().collect()) } else { Err(LoadError::Malformed) }
     }
@@ -258,7 +267,7 @@ impl<K: Save + Ord, V: Save> Save for BTreeMap<K, V> {
         }
     }
 
-    fn load(input: &[u8]) -> Result<BTreeMap<K, V>, LoadError> {
+    fn load(input: Input<'_>) -> Result<BTreeMap<K, V>, LoadError> {
         let entries = <(K, V)>::load_all(input)?;
         if ascending(entries.iter().map(|(key, _)| key)) { Ok(entries.into_iter().collect()) } else { Err(LoadError::Malformed) }
     }
@@ -273,7 +282,7 @@ macro_rules! tuples {
                 $(out.field($number, $bind);)+
             }
 
-            fn load(input: &[u8]) -> Result<Self, LoadError> {
+            fn load(input: Input<'_>) -> Result<Self, LoadError> {
                 let [$($bind),+] = fields(input, [$($number),+], &[])?;
                 Ok(($($type::load($bind.ok_or(LoadError::Malformed)?)?,)+))
             }

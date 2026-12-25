@@ -66,6 +66,7 @@ extern crate flux_core;
 mod values;
 
 use alloc::vec::Vec;
+use core::any::Any;
 
 use sake_num::len64;
 pub use sake_save_macros::Save;
@@ -82,6 +83,47 @@ pub enum LoadError {
     Malformed,
     /// この版が知らない並べ方、欄、種類がある (後の版が書いた保存)。
     Newer,
+    /// 値が指す静的な表を、読み手が渡していない ([`read_with`])。
+    Unlinked,
+}
+
+/// 一つの値の、保存の中の区切り。値が指しうる静的な表 (関数の表など、状態ではないもの) を読み手から受けて運ぶ。
+#[derive(Clone, Copy, Debug)]
+pub struct Input<'a> {
+    bytes: &'a [u8],
+    tables: &'a dyn Any,
+}
+
+impl<'a> Input<'a> {
+    /// 区切りの全体。
+    #[must_use]
+    pub const fn bytes(self) -> &'a [u8] {
+        self.bytes
+    }
+
+    /// 読み手が渡した静的な表。
+    ///
+    /// # Errors
+    ///
+    /// 読み手が `T` を渡していなければ `Unlinked`。
+    pub fn tables<T: 'static>(self) -> Result<&'a T, LoadError> {
+        self.tables.downcast_ref().ok_or(LoadError::Unlinked)
+    }
+
+    /// 同じ表を持つ、別の区切り。
+    const fn part(self, bytes: &'a [u8]) -> Input<'a> {
+        Input { bytes, tables: self.tables }
+    }
+
+    /// 前から順の、長さを前に置いた区切り。
+    fn next(&mut self) -> Result<Option<Input<'a>>, LoadError> {
+        if self.bytes.is_empty() {
+            return Ok(None);
+        }
+        let (item, rest) = chunk(self.bytes)?;
+        self.bytes = rest;
+        Ok(Some(self.part(item)))
+    }
 }
 
 /// 保存できる値。
@@ -94,7 +136,7 @@ pub trait Save: Sized {
     /// # Errors
     ///
     /// 形が違えば `Malformed`、知らない欄や種類があれば `Newer`。
-    fn load(input: &[u8]) -> Result<Self, LoadError>;
+    fn load(input: Input<'_>) -> Result<Self, LoadError>;
 
     /// 並び。一つずつ区切って書く。幅の決まった数は、区切らずにその幅で並べる。
     fn save_all<'a>(items: impl Iterator<Item = &'a Self>, out: &mut Writer)
@@ -111,13 +153,10 @@ pub trait Save: Sized {
     /// # Errors
     ///
     /// [`Save::load`] と同じ。
-    fn load_all(input: &[u8]) -> Result<Vec<Self>, LoadError> {
+    fn load_all(mut input: Input<'_>) -> Result<Vec<Self>, LoadError> {
         let mut items = Vec::new();
-        let mut rest = input;
-        while !rest.is_empty() {
-            let (item, after) = chunk(rest)?;
+        while let Some(item) = input.next()? {
             items.push(Self::load(item)?);
-            rest = after;
         }
         Ok(items)
     }
@@ -205,15 +244,15 @@ fn chunk(input: &[u8]) -> Result<(&[u8], &[u8]), LoadError> {
 /// # Errors
 ///
 /// `numbers` にも `retired` にも無い欄があれば `Newer`、同じ欄が二つあるか形が違えば `Malformed`。
-pub fn fields<'a, const N: usize>(input: &'a [u8], numbers: [u64; N], retired: &[u64]) -> Result<[Option<&'a [u8]>; N], LoadError> {
-    let mut found: [Option<&[u8]>; N] = [None; N];
-    let mut rest = input;
+pub fn fields<'a, const N: usize>(input: Input<'a>, numbers: [u64; N], retired: &[u64]) -> Result<[Option<Input<'a>>; N], LoadError> {
+    let mut found: [Option<Input<'_>>; N] = [None; N];
+    let mut rest = input.bytes;
     while !rest.is_empty() {
         let (field, after) = number(rest)?;
         let (part, after) = chunk(after)?;
         rest = after;
         match numbers.iter().zip(found.iter_mut()).find(|(known, _)| **known == field) {
-            Some((_, slot)) if slot.is_none() => *slot = Some(part),
+            Some((_, slot)) if slot.is_none() => *slot = Some(input.part(part)),
             Some(_) => return Err(LoadError::Malformed),
             None if retired.contains(&field) => {}
             None => return Err(LoadError::Newer),
@@ -227,10 +266,10 @@ pub fn fields<'a, const N: usize>(input: &'a [u8], numbers: [u64; N], retired: &
 /// # Errors
 ///
 /// ちょうど一つの種類でなければ `Malformed`。
-pub fn variant(input: &[u8]) -> Result<(u64, &[u8]), LoadError> {
-    let (tag, rest) = number(input)?;
+pub fn variant(input: Input<'_>) -> Result<(u64, Input<'_>), LoadError> {
+    let (tag, rest) = number(input.bytes)?;
     let (body, rest) = chunk(rest)?;
-    if rest.is_empty() { Ok((tag, body)) } else { Err(LoadError::Malformed) }
+    if rest.is_empty() { Ok((tag, input.part(body))) } else { Err(LoadError::Malformed) }
 }
 
 /// 状態の全体を保存にする。
@@ -249,9 +288,18 @@ pub fn write(state: &impl Save) -> Vec<u8> {
 ///
 /// 保存の形をしていなければ `Malformed`、後の版が書いたものなら `Newer`。
 pub fn read<T: Save>(input: &[u8]) -> Result<T, LoadError> {
+    read_with(input, &())
+}
+
+/// 静的な表 `tables` を指しうる状態を、[`write`] の保存から作り直す ([`Input::tables`])。
+///
+/// # Errors
+///
+/// [`read`] と同じ。`tables` に無いものを指していれば、その値の読み方が決めた理由。
+pub fn read_with<T: Save>(input: &[u8], tables: &dyn Any) -> Result<T, LoadError> {
     let (format, body) = number(input.strip_prefix(MAGIC).ok_or(LoadError::Malformed)?)?;
     if format != FORMAT {
         return Err(LoadError::Newer);
     }
-    T::load(body)
+    T::load(Input { bytes: body, tables })
 }
