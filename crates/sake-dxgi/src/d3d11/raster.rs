@@ -1,7 +1,8 @@
 //! 描く範囲・切り抜き・混ぜ方・深さの試し方を文脈に渡し、尋ねる方法。
 
 use sake::win::args::{ComObject, DataLength, Flags, Number};
-use super::bind::{Slot, attach, hand};
+use sake_d3d11_core::pipeline::Slot;
+use super::bind::{attach, hand};
 use sake_d3d11_core::raster::{scissor, viewport};
 use sake_d3d11_core::states::Class;
 use sake::end::End;

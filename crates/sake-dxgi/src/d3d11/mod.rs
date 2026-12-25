@@ -16,8 +16,6 @@ mod features;
 mod formats;
 mod input;
 mod map;
-#[cfg(kani)]
-mod proofs;
 mod query;
 mod raster;
 mod resolve;
@@ -36,7 +34,7 @@ use sake_d3d11_core::view::Role;
 use sake_save::Save;
 use std::rc::Rc;
 
-use self::bind::Pipeline;
+use sake_d3d11_core::pipeline::Pipeline;
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::query::Query;
 use self::resource::Resource;
@@ -53,7 +51,7 @@ use sake::win::ole32::com::Interface;
 pub(crate) enum Kind {
     /// ID3D11DeviceContext2 (直ちの文脈)。
     #[save(1)]
-    Context(#[save(1)] Box<Pipeline>),
+    Context(#[save(1)] Box<Pipeline<Id>>),
     /// ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D。
     #[save(2)]
     Resource(#[save(1)] Box<Resource>),

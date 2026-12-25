@@ -1048,6 +1048,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-mem",
  "sake-num",
  "sake-raster",
  "sake-shader",
@@ -1506,9 +1507,17 @@ dependencies = [
  "kome",
  "sake",
  "sake-save",
+ "sake-shlwapi-core",
  "sake-tablegen",
  "sake-testkit",
  "sake-user32",
+]
+
+[[package]]
+name = "sake-shlwapi-core"
+version = "0.1.0"
+dependencies = [
+ "proptest",
 ]
 
 [[package]]

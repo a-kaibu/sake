@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use sake::win::args::{ComObject, DataLength};
 use super::Kind as Child;
-use super::bind::{Slot, attach};
+use sake_d3d11_core::pipeline::Slot;
+use super::bind::{attach};
 use super::create::failed;
 use sake_d3d11_core::describe::Refused;
 use sake_d3d11_core::dxbc::{Stage, parse, signature};

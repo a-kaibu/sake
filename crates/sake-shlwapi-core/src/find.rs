@@ -1,4 +1,4 @@
-//! 部分文字列を探す関数の規則 (ゲストのメモリに触れない純な関数)。
+//! 部分文字列を探す関数の規則。
 //!
 //! どの関数も、並べ方 (CompareString) で同じ列かを見る。StrStr は大小を区別し、StrStrI・StrRStrI は区別しない
 //! (NORM_IGNORECASE)。StrStrA だけは列でなく一字ずつを単独で比べるので、`\u{AD}` は `\u{AD}` か列の終わりとだけ同じになる。
@@ -18,7 +18,7 @@
 
 /// 字の働き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Weight {
+pub enum Weight {
     /// 一つの重みを持ち、並びに依らない。
     Plain,
     /// 重みが無い (無視される)。
@@ -31,7 +31,7 @@ pub(crate) enum Weight {
 
 /// 前の字で変わる印の組 (guest/strmark.c)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum MarkGroup {
+pub enum MarkGroup {
     /// 長音 (U+30FC と U+2015)。
     Long,
     /// 半角の長音 (U+FF70)。
@@ -50,7 +50,7 @@ pub(crate) enum MarkGroup {
 
 /// 印の前の字の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Before {
+pub enum Before {
     /// かな (U+3041-3096、U+30A1-30FA、U+FF66-FF9D の半角の長音の他)。
     Kana,
     /// 長音と繰り返しの印が、書いた単位の仲間の字とも同じになる字 (ASCII の英数字と空白、日本語版の漢字 U+4E00-9FFF)。書いた単位は
@@ -64,22 +64,22 @@ pub(crate) enum Before {
 
 /// 比べる字。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Letter {
+pub struct Letter {
     /// 書いた字 (A の関数は 1 バイトか、先頭のバイトを上に置いた 2 バイト。W の関数は UTF-16 の単位)。
-    pub(crate) code: u16,
+    pub code: u16,
     /// UTF-16 の単位 (A の関数は既定の ANSI コードページで写した単位)。
-    pub(crate) unit: u16,
+    pub unit: u16,
     /// 同じとみなす仲間のうち最も小さい単位。
-    pub(crate) class: u16,
+    pub class: u16,
     /// 字の働き。
-    pub(crate) weight: Weight,
+    pub weight: Weight,
     /// 印の前にあるときの種類 ([`Before::Base`] の値は、書いた単位の仲間)。
-    pub(crate) before: Before,
+    pub before: Before,
 }
 
 /// 比べる列の、今の字の前までの様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Previous {
+pub enum Previous {
     /// 字が無いか、印だけ。
     Start,
     /// 同じとみなした二つの字の種類。
@@ -90,7 +90,7 @@ pub(crate) enum Previous {
 
 /// 初めの字の選び方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum First {
+pub enum First {
     /// 書いた字が同じ (StrStr)。
     Unit,
     /// 仲間が同じ (StrStrI・StrRStrI)。
@@ -104,7 +104,8 @@ pub(crate) enum First {
 /// - 後: guest/strmark.c で前の字がかなのときに同じになった組 @kani(find_mark_groups)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-pub(crate) const fn mark_group(unit: u16) -> Option<MarkGroup> {
+#[must_use]
+pub const fn mark_group(unit: u16) -> Option<MarkGroup> {
     Some(match unit {
         0x2015 | 0x30FC => MarkGroup::Long,
         0xFF70 => MarkGroup::HalfLong,
@@ -124,7 +125,8 @@ impl MarkGroup {
     /// - 後: 長音 (全角と半角) と繰り返しなら真 @kani(find_mark_groups)
     ///
     /// 篩型で絞らない: 列挙子を写すだけ
-    pub(crate) const fn copies(self) -> bool {
+    #[must_use]
+    pub const fn copies(self) -> bool {
         matches!(self, MarkGroup::Long | MarkGroup::HalfLong | MarkGroup::Repeat)
     }
 }
@@ -135,7 +137,8 @@ impl MarkGroup {
 /// - 後: [`Before`] の列挙子の書く範囲 @kani(find_mark_groups)
 ///
 /// 篩型で絞らない: 単位はどの値でも (比べるだけ)
-pub(crate) const fn before(unit: u16, copied_ideographs: bool) -> Before {
+#[must_use]
+pub const fn before(unit: u16, copied_ideographs: bool) -> Before {
     match unit {
         0x3041..=0x3096 | 0x30A1..=0x30FA | 0xFF66..=0xFF6F | 0xFF71..=0xFF9D => Before::Kana,
         0x20 | 0x30..=0x39 | 0x61..=0x7A => Before::Base(unit),
@@ -181,7 +184,8 @@ fn loose_at(letters: &[Letter], from: usize) -> bool {
 /// - 後: 平らな字どうしは仲間で決まる。前の字の無い印は、印とだけ同じ。字の後の印は [`MarkGroup`] の決まり @kani(find_same_weight) @test(sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-pub(crate) fn same(previous: Previous, a: Letter, b: Letter) -> Option<bool> {
+#[must_use]
+pub fn same(previous: Previous, a: Letter, b: Letter) -> Option<bool> {
     if a.unit == b.unit {
         return Some(true);
     }
@@ -223,7 +227,8 @@ const fn carries(letter: Letter) -> bool {
 /// - 後: 印は、前に字が無いときと、前の字の重みを受け継ぐときは様子を変えず、他は `Marked`。平らな字は種類 (二つの種類が違えば測っていない種類) @kani(find_same_weight)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-pub(crate) fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
+#[must_use]
+pub fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
     match (a.weight, b.weight) {
         (Weight::Mark(_), _) | (_, Weight::Mark(_)) => match previous {
             Previous::Start => Previous::Start,
@@ -241,17 +246,18 @@ pub(crate) fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
 /// - 後: 前に字の無い [`same`] の答えで、結合する字と広がる字も仲間で決まる @kani(find_same_weight)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-pub(crate) fn same_alone(a: Letter, b: Letter) -> bool {
+#[must_use]
+pub fn same_alone(a: Letter, b: Letter) -> bool {
     same(Previous::Start, a, b).unwrap_or(a.class == b.class)
 }
 
 /// 一字ずつ単独で比べた答え ([`begins_alone`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Alone {
+pub struct Alone {
     /// 列が同じか。
-    pub(crate) same: bool,
+    pub same: bool,
     /// 書いた字の違う組を並べ方で比べたか (同じ字は並べ方を使わずに同じになる)。
-    pub(crate) sorted: bool,
+    pub sorted: bool,
 }
 
 /// 文字列の終わりまでの残り `text` の初めが、一字ずつ単独で比べて `wanted` と同じか (StrStrA)。
@@ -263,7 +269,8 @@ pub(crate) struct Alone {
 /// - 後: 初めの字が書いた字のまま違えば、比べずに偽。全ての字が [`same_alone`] で同じか、`text` の終わりまで同じで `wanted` の次の字が無視されるなら真 @kani(find_alone_pairs) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(crate) fn begins_alone(text: &[Letter], wanted: &[Letter]) -> Alone {
+#[must_use]
+pub fn begins_alone(text: &[Letter], wanted: &[Letter]) -> Alone {
     let mut sorted = false;
     let mut at = 0usize;
     while let Some(&sought) = wanted.get(at) {
@@ -288,7 +295,8 @@ pub(crate) fn begins_alone(text: &[Letter], wanted: &[Letter]) -> Alone {
 /// - 後: StrStr は書いた字、StrStrI と StrRStrI は仲間が同じなら真 @kani(find_equal_one)
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
-pub(crate) const fn begun(head: Letter, sought: Letter, first: First) -> bool {
+#[must_use]
+pub const fn begun(head: Letter, sought: Letter, first: First) -> bool {
     match first {
         First::Unit => head.code == sought.code,
         First::Class => head.class == sought.class,
@@ -302,7 +310,8 @@ pub(crate) const fn begun(head: Letter, sought: Letter, first: First) -> bool {
 /// - 後: 初めの字が `first` の選び方で違えば偽。他は、無視される字を除いた列が [`same`] で一字ずつ同じで長さも同じなら真。どちらかが空なら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
 ///
 /// 篩型で絞らない: 列はどの長さでも (読むだけ)
-pub(crate) fn begins(text: &[Letter], wanted: &[Letter], first: First) -> Option<bool> {
+#[must_use]
+pub fn begins(text: &[Letter], wanted: &[Letter], first: First) -> Option<bool> {
     let (Some(head), Some(sought)) = (text.first(), wanted.first()) else { return Some(true) };
     if !begun(*head, *sought, first) {
         return Some(false);
@@ -330,3 +339,8 @@ pub(crate) fn begins(text: &[Letter], wanted: &[Letter], first: First) -> Option
         previous = after(previous, a, b);
     }
 }
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
