@@ -7,4 +7,6 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod compiler;
+pub mod device;
 pub mod root;

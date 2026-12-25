@@ -1,7 +1,7 @@
 //! 要らない命令を除き、命令をまとめる。
 
 use crate::numbers::small;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::lower::code::{Base, Cell, Copies, Inst, Op, Out, Step, Target};
 

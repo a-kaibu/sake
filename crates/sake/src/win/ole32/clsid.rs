@@ -18,6 +18,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::Ole32;
 use crate::win::ole32::com::S_OK;
+use sake_ole32_core::guid::{Clsid, OPEN, braced};
 
 /// 文字列からクラスを引く関数。
 pub static APIS: [Api; 1] = [
@@ -28,17 +29,6 @@ pub static APIS: [Api; 1] = [
 const CO_E_CLASSSTRING: u32 = 0x8004_01F3;
 /// 読む単位の上限 (これより長い文字列は測っていない)。
 const TEXT_LIMIT: usize = 256;
-/// 波括弧の GUID の長さ。
-pub(super) const BRACED_LEN: usize = 38;
-/// `{`。
-pub(super) const OPEN: u16 = 0x7B;
-/// `}`。
-pub(super) const CLOSE: u16 = 0x7D;
-/// `-`。
-pub(super) const DASH: u16 = 0x2D;
-
-/// クラスの GUID (メモリの並び)。
-pub(in crate::win) type Clsid = [u8; 16];
 
 /// Shell.Explorer.2 (WebBrowser、{8856F961-340A-11D0-A96B-00C04FD705A2})。
 pub(in crate::win) const CLSID_WEB_BROWSER: Clsid = [0x61, 0xF9, 0x56, 0x88, 0x0A, 0x34, 0xD0, 0x11, 0xA9, 0x6B, 0x00, 0xC0, 0x4F, 0xD7, 0x05, 0xA2];
@@ -51,110 +41,6 @@ static PROG_IDS: [(&str, Clsid); 3] = [
     ("Shell.Explorer.1", CLSID_WEB_BROWSER_V1),
     ("Shell.Explorer.2", CLSID_WEB_BROWSER),
 ];
-
-/// 波括弧の GUID を読んだ結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Braced {
-    /// 読めた GUID (読めていない所は 0)。
-    pub(super) id: Clsid,
-    /// 出力先へ書く先頭のバイト数。
-    pub(super) written: usize,
-    /// 全体が正しい形か。
-    pub(super) whole: bool,
-}
-
-/// 十六進の一桁。
-///
-/// # 契約
-/// - 拒む: 0-9・A-F・a-f でなければ `None`
-/// - 後: 桁の値 (16 未満) @kani(ole_clsid_hex_digit)
-///
-/// 篩型で絞らない: 単位はどの値でも (桁でなければ `None`)
-fn digit(unit: u16) -> Option<u32> {
-    char::from(u8::try_from(unit).ok()?).to_digit(16)
-}
-
-/// `text` の `start` から `len` 桁までの十六進の値と、続いた桁の数。
-///
-/// # 契約
-/// - 後: 桁でない所か `len` 桁で止まり、そこまでの値 (最後の 8 桁) と桁の数 (`len` 以下) @kani(ole_clsid_braced)
-///
-/// 篩型で絞らない: 切れ端と位置はどの値でも (外は桁でないのと同じ)
-fn digits(text: &[u16], start: usize, len: usize) -> (u32, usize) {
-    let mut value = 0u32;
-    for count in 0..len {
-        let Some(next) = text.get(start.saturating_add(count)).copied().and_then(digit) else {
-            return (value, count);
-        };
-        value = value.wrapping_shl(4) | next;
-    }
-    (value, len)
-}
-
-/// `text` の `start` からの `len` 桁の部品の値。`dash` なら直後の `-` まで要る。
-///
-/// # 契約
-/// - 拒む: 桁が足りないか、要る `-` が無ければ `None`
-/// - 後: 部品の値 @kani(ole_clsid_braced)
-///
-/// 篩型で絞らない: 切れ端と位置はどの値でも (外は桁でないのと同じ)
-fn part(text: &[u16], start: usize, len: usize, dash: bool) -> Option<u32> {
-    let (value, count) = digits(text, start, len);
-    let closed = !dash || text.get(start.saturating_add(len)) == Some(&DASH);
-    (count == len && closed).then_some(value)
-}
-
-/// Data1 の後の部品 (文字の位置、桁の数、直後に `-` が要るか、GUID のバイトの位置)。
-const PARTS: [(usize, usize, bool, usize); 10] = [
-    (10, 4, true, 4),
-    (15, 4, true, 6),
-    (20, 2, false, 8),
-    (22, 2, true, 9),
-    (25, 2, false, 10),
-    (27, 2, false, 11),
-    (29, 2, false, 12),
-    (31, 2, false, 13),
-    (33, 2, false, 14),
-    (35, 2, false, 15),
-];
-
-/// `{` で始まる文字列 (終わりの 0 を含まない) を GUID として読む。
-///
-/// Windows は部品ごとに出力先へ書く。Data1 は桁の途中で止まってもそこまでの値を書き、他の部品は桁が揃って (要る `-` も
-/// あって) から書く。閉じる `}` と文字列の終わりは最後に確かめるので、そこだけ違う文字列は 16 バイトを全て書いて失敗する。
-///
-/// # 契約
-/// - 後: `written` は 4・6・8〜16 のどれかで、`id` の先頭 `written` バイトが読めた部品。`whole` なら `written` は 16 @test(sake::guests clsidprog::the_default_host_matches_windows) @kani(ole_clsid_braced)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (外は桁でないのと同じ)
-pub(super) fn braced(text: &[u16]) -> Braced {
-    let mut id = [0u8; 16];
-    let (first, count) = digits(text, 1, 8);
-    put(&mut id, 0, &first.to_le_bytes());
-    if count != 8 || text.get(9) != Some(&DASH) {
-        return Braced { id, written: 4, whole: false };
-    }
-    for (start, len, dash, at) in PARTS {
-        let Some(value) = part(text, start, len, dash) else {
-            return Braced { id, written: at, whole: false };
-        };
-        let bytes = value.to_le_bytes();
-        put(&mut id, at, bytes.get(..len / 2).unwrap_or(&[]));
-    }
-    Braced { id, written: 16, whole: text.len() == BRACED_LEN && text.get(BRACED_LEN - 1) == Some(&CLOSE) }
-}
-
-/// `id` の `at` から `bytes` を写す (収まらなければ何もしない)。
-///
-/// # 契約
-/// - 後: 収まれば `at` からの並びが `bytes` @kani(ole_clsid_braced)
-/// - 変える: id
-#[flux_rs::spec(fn(&mut Clsid, usize, &[u8]))]
-fn put(id: &mut Clsid, at: usize, bytes: &[u8]) {
-    if let Some(slot) = id.get_mut(at..at.saturating_add(bytes.len())) {
-        slot.copy_from_slice(bytes);
-    }
-}
 
 /// 測った ProgID `text` のクラス。
 ///
@@ -219,6 +105,3 @@ pub(super) fn write(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, b
     }
     Ok(Reply::Return(answer))
 }
-
-#[cfg(kani)]
-mod proofs;

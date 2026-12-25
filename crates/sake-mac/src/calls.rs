@@ -186,7 +186,7 @@ const fn signed(value: i64) -> (u64, u64) {
     (value.cast_unsigned(), 0)
 }
 
-/// 標準入力のパイプの時刻。書く側は別のプロセスなので、書いた時刻は、届いたのを初めて見た時とする。
+/// 標準入力と標準出力のパイプの時刻。標準入力の書く側は別のプロセスなので、書いた時刻は、届いたのを初めて見た時とする。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StandardPipe {
     /// 最後に読もうとした時刻。
@@ -195,6 +195,10 @@ pub struct StandardPipe {
     written: Time,
     /// 届いたものを全て読んだ。
     drained: bool,
+    /// 標準出力と標準エラー出力のパイプを作った時刻。
+    made: Time,
+    /// 最後にそこへ書いた時刻。
+    sent: Time,
 }
 
 impl StandardPipe {
@@ -215,6 +219,20 @@ impl StandardPipe {
             self.drained = true;
         }
         Times { accessed: self.read, modified: self.written, changed: self.written, born: Time::default() }
+    }
+
+    /// `now` に、書く側へ書いた。
+    fn send(&mut self, now: Time) {
+        self.sent_times(now);
+        self.sent = now;
+    }
+
+    /// 書く側の時刻 (ファイルの層のパイプと同じく、読んだ時刻は作った時刻)。まだ作った時刻が無ければ `now`。
+    fn sent_times(&mut self, now: Time) -> Times {
+        if self.made == Time::default() {
+            (self.made, self.sent) = (now, now);
+        }
+        Times { accessed: self.made, modified: self.sent, changed: self.sent, born: Time::default() }
     }
 }
 
@@ -331,8 +349,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // fsync(2): 内容は書いたときに置き場所へ渡してある
             95 => match self.files.stat_open(int(a))? {
                 Shown::Node(_) => Ok(DONE),
-                Shown::Pipe { .. } | Shown::Outside(INPUT) => Err(Refusal::Invalid.into()),
-                Shown::Outside(_) => Err(Stop::Unmeasured(Case::Files(sake_files::Case::Outside))),
+                // (外の口はどれもパイプ)
+                Shown::Pipe { .. } | Shown::Outside(_) => Err(Refusal::Invalid.into()),
             },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
@@ -341,7 +359,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             153 => self.read(int(a), b, c, Some(d.cast_signed())),
             154 => self.write(int(a), b, c, Some(d.cast_signed())),
             MAP => Ok((self.memory.map(self.files, Request { at: a, size: b, protection: low32(c), flags: low32(d), fd: int(e), offset: f })?, 0)),
-            199 if self.outside(int(a))? == Some(INPUT) => Err(Refusal::NotSeekable.into()),
+            199 if self.outside(int(a))?.is_some() => Err(Refusal::NotSeekable.into()),
             199 => self.seek(int(a), b.cast_signed(), int(c)),
             200 => self.named(a, |files, path| files.resize(path, b.cast_signed())),
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
@@ -436,8 +454,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// fstat64(2)。
     #[flux_rs::spec(fn(&mut Self, i32, u64) -> Result<(u64, u64), Stop>)]
     fn stat_open(&mut self, fd: i32, at: u64) -> Answer {
-        if self.outside(fd)? == Some(INPUT) {
-            return self.stat_input(at);
+        match self.outside(fd)? {
+            Some(INPUT) => return self.stat_input(at),
+            Some(_) => return self.stat_output(at),
+            None => {}
         }
         // (時刻を先に見る: 残していない読んだ時刻が、ここで残る)
         let times = self.files.times_open(fd)?;
@@ -465,6 +485,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (入れ物より多くが届いているときの大きさは、確かめていない)
         let data = data.ok_or(Stop::Unmeasured(Case::Files(sake_files::Case::Outside)))?;
         self.put(at, Some(data))
+    }
+
+    /// 標準出力と標準エラー出力の `fstat64`: パイプの書く側。書いたものはすぐに受け取られるので、大きさは 0。
+    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(u64, u64), Stop>)]
+    fn stat_output(&mut self, at: u64) -> Answer {
+        let times = self.pipe.sent_times(stamp(self.host.wall()));
+        let identity = self.files.identity();
+        self.put(at, stat::output(times, (identity.user, identity.group)))
     }
 
     /// `struct stat` を `at` へ書く。
@@ -593,7 +621,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let data = if writes { self.take(at, size)? } else { Vec::new() };
         let cut = writes && data.len() < size;
         match transfer::sink(outside, offset, writes, cut)? {
-            Sink::Host(stream) => self.host.write(stream, &data).map_err(End::Host)?,
+            Sink::Host(stream) => {
+                self.pipe.send(stamp(self.host.wall()));
+                self.host.write(stream, &data).map_err(End::Host)?;
+            }
             Sink::Here => self.files.write(fd, &data)?,
             Sink::At(offset) => self.files.write_at(fd, &data, offset)?,
         }

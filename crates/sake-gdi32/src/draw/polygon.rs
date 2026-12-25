@@ -10,7 +10,7 @@ use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
-use crate::dash::Phase;
+use sake_gdi32_core::dash::Phase;
 
 /// loop の中を選んだブラシで一度に塗り、それぞれの辺を選んだペンで引く。
 ///

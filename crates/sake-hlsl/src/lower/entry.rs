@@ -2,7 +2,7 @@
 
 use crate::numbers::{short, small};
 use crate::Refusal;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use sake_shader::preprocess::Place;

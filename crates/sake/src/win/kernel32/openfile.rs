@@ -12,7 +12,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::Handle;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::dostime::to_dos;
+use sake_kernel32_core::files::dostime::to_dos;
 use crate::win::kernel32::stat;
 use crate::win::kernel32::close::close_handle;
 use crate::win::kernel32::folders::{self, Chars, read_name};

@@ -104,6 +104,7 @@ impl Kind {
             Face::DxgiSurface => &vtables::IDXGISURFACE2,
             Face::Annotation => &d3d11::ID3DUSERDEFINEDANNOTATION,
             Face::D3d10Buffer => &d3d11::ID3D10BUFFER,
+            Face::Query1 => &d3d11::ID3D11QUERY1,
             Face::Main => match self {
                 Kind::Factory { .. } => &vtables::IDXGIFACTORY2,
                 Kind::Adapter { .. } => &vtables::IDXGIADAPTER2,

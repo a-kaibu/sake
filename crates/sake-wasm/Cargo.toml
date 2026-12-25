@@ -9,6 +9,7 @@ description = "baseline コンパイラ: sake-cpu の命令の意味定義から
 
 # 依存は architecture.toml の表 (篩型の注釈 flux-rs、sake-cpu、sake-ssa と Wasm の符号化) だけ。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-guestmem.workspace = true
 sake-arm64.workspace = true
