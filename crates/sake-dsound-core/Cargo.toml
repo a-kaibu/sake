@@ -1,0 +1,24 @@
+[package]
+name = "sake-dsound-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
+
+[dependencies]
+flux-rs.workspace = true
+sake-num.workspace = true
+sake-save.workspace = true
+
+[dev-dependencies]
+libm.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

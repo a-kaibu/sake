@@ -8,6 +8,7 @@ kernel32	CreateDirectoryW	-	-
 kernel32	CreateEventA	-	-
 kernel32	CreateEventW	-	-
 kernel32	CreateFileA	-	-
+kernel32	CreateFileMappingW	-	-
 kernel32	CreateFileW	-	-
 kernel32	CreateThread	-	2
 kernel32	DecodePointer	-	-
@@ -41,6 +42,7 @@ kernel32	GetCurrentThread	-	-
 kernel32	GetCurrentThreadStackLimits	always	-
 kernel32	GetDateFormatW	-	-
 kernel32	GetEnvironmentStringsW	-	-
+kernel32	GetEnvironmentVariableW	-	-
 kernel32	GetExitCodeThread	-	-
 kernel32	GetFileAttributesExW	-	-
 kernel32	GetFileAttributesW	-	-
@@ -88,6 +90,7 @@ kernel32	LoadLibraryW	-	-
 kernel32	LocalFree	-	-
 kernel32	LocalSize	-	-
 kernel32	LockFileEx	-	5
+kernel32	MapViewOfFile	-	-
 kernel32	MoveFileExW	-	-
 kernel32	MoveFileW	-	-
 kernel32	MulDiv	-	-
@@ -95,6 +98,7 @@ kernel32	MultiByteToWideChar	-	-
 kernel32	OutputDebugStringA	-	-
 kernel32	OutputDebugStringW	-	-
 kernel32	QueryPerformanceCounter	-	-
+kernel32	QueryPerformanceFrequency	-	-
 kernel32	ReadConsoleW	-	-
 kernel32	ReadFile	-	4
 kernel32	RemoveDirectoryW	-	-
@@ -105,6 +109,7 @@ kernel32	SetConsoleCtrlHandler	-	0
 kernel32	SetConsoleMode	-	-
 kernel32	SetCurrentDirectoryW	-	-
 kernel32	SetEndOfFile	-	-
+kernel32	SetEnvironmentVariableW	-	-
 kernel32	SetErrorMode	-	-
 kernel32	SetEvent	-	-
 kernel32	SetFileAttributesW	-	-
@@ -120,6 +125,7 @@ kernel32	SystemTimeToFileTime	-	-
 kernel32	TlsAlloc	-	-
 kernel32	TlsFree	-	-
 kernel32	UnlockFileEx	-	4
+kernel32	UnmapViewOfFile	-	0
 kernel32	VirtualAlloc	-	-
 kernel32	VirtualFree	-	-
 kernel32	VirtualProtect	-	-
@@ -130,8 +136,8 @@ kernel32	WideCharToMultiByte	-	-
 kernel32	WriteConsoleW	-	-
 kernel32	WriteFile	-	4
 kernel32	lstrlenA	-	-
-ntdll	NtReadFile	-	4
-ntdll	NtWriteFile	-	4
+ntdll	NtReadFile	-	2,4
+ntdll	NtWriteFile	-	2,4
 ntdll	RtlNtStatusToDosError	-	-
 sake	CrtUnsupported	-	-
 sake	FlsLoad	-	-

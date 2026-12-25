@@ -82,3 +82,6 @@ pub(crate) fn choose(file: &[u8]) -> Result<Slice, Refusal> {
     let Row { cpu, at, end } = best.ok_or(Refusal::OtherProcessor)?;
     Ok(Slice { at, size: end.checked_sub(at).ok_or(Refusal::BadTable)?, told: Some(cpu) })
 }
+
+#[cfg(test)]
+mod tests;

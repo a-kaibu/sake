@@ -8,7 +8,7 @@ use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{ansi, western_fit, western_unit};
+use sake::win::kernel32::codepage::{cp932_bytes, western_fit, western_unit};
 use crate::User;
 
 /// 文字列を読む最も長い単位の数。
@@ -70,7 +70,7 @@ impl Text {
         match self {
             Text::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
             Text::Ansi(CodePage::Western) => units.iter().map(|&unit| western_fit(unit)).collect(),
-            Text::Ansi(CodePage::Japanese) => ansi(units, CodePage::Japanese).unwrap_or_default(),
+            Text::Ansi(CodePage::Japanese) => cp932_bytes(units),
         }
     }
 

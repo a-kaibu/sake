@@ -6,16 +6,17 @@
 use super::Dwrite;
 use super::cases::DwriteCase;
 use super::collection::{families, usual_families};
-use super::fallback::{Halt, character};
+use super::fallback::Halt;
+use sake_dwrite_core::units::{character, is_selector};
 use super::fonts::{BOLD, FamilyRow, Look, family_named};
 use super::format::Choice;
-use super::layout::compositions::composed;
-use super::layout::grains::{Grain, grains};
+use sake_dwrite_core::compositions::composed;
+use sake_dwrite_core::grains::{Grain, grains};
 use super::layout::measured::{Measured, conditioned};
-use super::layout::marks::is_mark;
+use sake_dwrite_core::marks::is_mark;
 use super::layout::place::Rise;
 use super::layout::state::{Layout, Style};
-use super::layout::wrap::{Cluster, Role};
+use sake_dwrite_core::wrap::{Cluster, Role};
 use super::mapchars::{Cover, Spoken, Wish, covering, tongue_of};
 use super::matching::{Shape, first_match};
 use super::needs;
@@ -82,16 +83,6 @@ struct Strip<'a> {
 /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 pub(super) const fn is_bare(point: u32) -> bool {
     matches!(point, 0x09..=0x0D | 0x85 | 0xAD | 0x200B | 0x2028 | 0x2029)
-}
-
-/// 異体字の選択か。
-///
-/// # 契約
-/// - 後: 異体字の選択なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-pub(super) const fn is_selector(point: u32) -> bool {
-    matches!(point, 0xFE00..=0xFE0F | 0xE_0100..=0xE_01EF)
 }
 
 /// 書体 `look` の、大きさ `size` での上がり (行の間を含む) と下がり。

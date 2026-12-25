@@ -7,6 +7,7 @@ mod proofs;
 pub mod state;
 pub mod straight;
 pub mod surface;
+pub mod wic;
 
 /// 答えを作れない理由。HRESULT と止まり方への訳は `sake-dxgi` が一か所でする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +16,8 @@ pub enum Refused {
     Argument,
     /// 画素の形式と透けの扱いの組が使えない (WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT)。
     PixelFormat,
+    /// 大きさが数に入らない (E_OUTOFMEMORY)。
+    Memory,
     /// 測っていないので答えを決めない。
     Unmeasured(Unmeasured),
 }

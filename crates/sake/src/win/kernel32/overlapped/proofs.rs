@@ -1,6 +1,6 @@
 //! 位置を渡す読み書きの Kani ハーネス。
 
-use super::{Quiet, Status, answer, fits, quieter, reports, start_of};
+use super::{Quiet, Status, answer, fits, last_error, quieter, reports, start_of};
 use crate::win::error::WinError;
 
 fn any_status() -> Status {
@@ -56,7 +56,7 @@ fn overlapped_statuses() {
         0x8000_0005 => Some(234),
         _ => unreachable!(),
     };
-    assert_eq!(status.error().map(WinError::number), error);
+    assert_eq!(last_error(status).map(WinError::number), error);
     assert_eq!(status.code() >> 31 != 0, error.is_some());
 }
 
@@ -85,7 +85,7 @@ fn overlapped_answers() {
     if asynchronous && reading {
         assert_eq!(answered, Some(WinError::IO_PENDING));
     } else {
-        assert_eq!(answered, status.error());
+        assert_eq!(answered, last_error(status));
     }
     assert_eq!(reports(quiet, answered), !quiet || answered.is_some());
 }
