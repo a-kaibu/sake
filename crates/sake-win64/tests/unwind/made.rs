@@ -1,6 +1,6 @@
 //! 手で組んだバイト列。clang の作らない形も、始めと終わりの全ての位置で確かめる。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 use sake_harness::Rng;

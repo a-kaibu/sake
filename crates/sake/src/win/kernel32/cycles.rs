@@ -8,7 +8,7 @@
 //! kome のタイマは、合図を立てる割り込み一つ分だけを予約する。立った後、実行の回し手が次の割り込みを予約し直す ([`Cycles::renew`])。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use kome::{Instant, Kernel, ObjectId, ProcessId, SignalOp, TimerId};

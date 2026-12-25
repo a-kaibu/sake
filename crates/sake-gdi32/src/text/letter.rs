@@ -520,7 +520,7 @@ mod tests {
             let lit: Vec<i64> = columns.iter().copied().collect();
             let raster = || Raster { columns: (-20, 20), rows: (0, 1), lit: vec![(0, lit.clone())] };
             prop_assert_eq!(emboldened(false, raster()), raster());
-            let both: Vec<i64> = columns.iter().flat_map(|column| [*column, column.saturating_add(1)]).collect::<std::collections::BTreeSet<i64>>().into_iter().collect();
+            let both: Vec<i64> = columns.iter().flat_map(|column| [*column, column.saturating_add(1)]).collect::<sake_ordered::BTreeSet<i64>>().into_iter().collect();
             prop_assert_eq!(emboldened(true, raster()), Raster { columns: (-20, 21), rows: (0, 1), lit: vec![(0, both)] });
         }
     }

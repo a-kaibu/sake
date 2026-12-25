@@ -9,7 +9,7 @@ impl OwnFlow {
     ///
     /// # 契約
     /// - 後: 一つでもあれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    pub(in crate) fn holds(&self) -> bool {
+    pub(in crate) const fn holds(&self) -> bool {
         !self.prepared.is_empty()
     }
 

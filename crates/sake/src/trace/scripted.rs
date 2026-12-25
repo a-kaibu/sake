@@ -5,7 +5,8 @@
 //! 結果は、同じ要求に対する記録の応答を返す。記録に無い要求を受けたら、それを覚えて実行を
 //! 止める (その実行は縮めた記録にしない)。
 
-use std::collections::{BTreeMap, VecDeque};
+use sake_ordered::BTreeMap;
+use std::collections::VecDeque;
 
 use kome::{Instant, InstanceId, IoId, IoOutcome};
 

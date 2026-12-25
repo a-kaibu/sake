@@ -1,6 +1,6 @@
 //! NE の資源を PE の資源の形にして、32 ビットの資源の関数で読めるようにする。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use sake_win16::ne::{Id, Image};
 

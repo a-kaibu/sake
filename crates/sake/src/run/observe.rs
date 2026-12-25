@@ -6,7 +6,7 @@
 
 use crate::win::leaf::Leaves;
 use sake_num::Clamped;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::ThreadId;
 use sake_cpu::{Cpu, Reg};

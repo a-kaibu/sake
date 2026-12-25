@@ -156,7 +156,7 @@ pub use sake::win::encoding::Encoding;
 
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Instant, ThreadId};
 

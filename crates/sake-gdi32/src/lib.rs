@@ -56,7 +56,7 @@ pub use self::draw::draw_bitmap;
 
 use sake_save::Save;
 use crate::colorref::ColorRef;
-use std::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
 

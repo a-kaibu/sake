@@ -2,7 +2,7 @@
 //!
 //! 型の名前は比べない。型を別の crate へ移しても、名前を変えても、番号と並べ方が同じなら前の保存を読める。
 
-use alloc::collections::{BTreeMap, BTreeSet};
+use sake_ordered::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;

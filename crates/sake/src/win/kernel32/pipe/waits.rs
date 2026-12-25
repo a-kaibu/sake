@@ -4,7 +4,7 @@
 //! 止まる。どちらも、同じ名前を待つ全てのスレッドが一度に済む (Windows 実機 guest/npopen.golden)。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{Interruptible, ObjectId, ProcessId, SignalOp, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -61,7 +61,7 @@ impl Waiters {
     ///
     /// # 契約
     /// - 後: 待っているスレッドが無いか @test(sake::guests npopen::the_default_host_matches_windows)
-    pub(super) fn is_empty(&self) -> bool {
+    pub(super) const fn is_empty(&self) -> bool {
         self.asleep.is_empty()
     }
 
