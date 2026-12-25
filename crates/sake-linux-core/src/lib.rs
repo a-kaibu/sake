@@ -9,6 +9,7 @@
 //! | [`schedule`] | プロセスの順番、`wait4` の答え、待つもの、シグナルを送れるか |
 //! | [`signals`] | シグナルごとの動作、止めているシグナル、残っているシグナルと配る判断、別のスタック |
 //! | [`stat`] | `/proc/<番号>/stat` の一行 |
+//! | [`time`] | 時刻と待ち時間の判断と換算 |
 //! | [`volume`] | `statfs` の並びと、`/proc/mounts` の内容 |
 
 // Flux の標準ライブラリの篩型。全ての製品の crate が読む。
@@ -22,4 +23,5 @@ pub mod schedule;
 pub mod signal;
 pub mod signals;
 pub mod stat;
+pub mod time;
 pub mod volume;
