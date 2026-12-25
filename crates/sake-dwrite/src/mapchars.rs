@@ -18,7 +18,7 @@ use super::locale::{lower, tagged};
 use super::matching::{Shape, first_of};
 use super::object::{Asked, Home, Kind};
 use super::text::{measured, read_items};
-use super::{Dwrite, needs};
+use super::{Dwrite, Next, needs};
 use sake::end::End;
 use sake::guest::{Va, host_len, le_bytes};
 use sake::run::CodePage;
@@ -307,7 +307,7 @@ fn ask(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mapping, asking: Asking) -> R
     };
     let args = core::iter::once(Arg::Value(mapping.source)).chain(args).collect();
     mapping.asking = asking;
-    Ok(leaf::call(ctx, target, args, &mapping))
+    Ok(leaf::call(ctx, target, args, &Next::Mapping(Box::new(mapping))))
 }
 
 impl Mapping {

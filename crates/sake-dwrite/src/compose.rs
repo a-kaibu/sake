@@ -54,7 +54,7 @@ pub(super) struct Composed {
     /// 行の並びの上の端。
     pub(super) top: f32,
     /// 右から読むときの、まとまりごとの、右から並ぶか (左から読むなら空)。
-    turned: Vec<bool>,
+    pub(super) turned: Vec<bool>,
 }
 
 /// 番号 `value` (DWRITE_WORD_WRAPPING) の折り返しの方法。`trimming` は切り詰める性質があるか。
@@ -170,7 +170,7 @@ fn cut(pieces: &[Piece], side: f32, trimming: Trimming) -> f32 {
 ///
 /// # 契約
 /// - 後: 後ろの、空白・CR・改行のまとまりを除いた数 @test(sake::guests dwjustcl::the_default_host_matches_windows)
-fn inked(pieces: &[Piece]) -> usize {
+pub(super) fn inked(pieces: &[Piece]) -> usize {
     pieces.iter().rposition(|piece| !piece.cluster.is_white() || piece.cluster.role == Role::Tab).map_or(0, |last| last.saturating_add(1))
 }
 
@@ -195,6 +195,7 @@ fn stretched(api: &'static str, page: CodePage, pieces: &mut [Piece], slack: f32
     }
     for (piece, Edges { before, after }) in row.iter_mut().zip(justified(&seats, slack)) {
         piece.cluster.width += before + after;
+        piece.shift += before;
     }
     Ok(())
 }

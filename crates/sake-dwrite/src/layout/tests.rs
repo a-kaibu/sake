@@ -9,8 +9,11 @@ use super::levels::{depth, turned};
 use super::marks::is_mark;
 use super::place::{Across, Rise, bounds, left_of, rows, top_of};
 use super::scripts::script_of;
+use super::shelf::{Shelf, Word};
+use super::snap::Grid;
 use super::spans::{Extent, Span, Spans};
 use super::wrap::{Cluster, Role, Wrapping, lines};
+use sake::guest::Va;
 use sake::run::CodePage;
 
 /// dwlines の words・marks・kinsoku の並びの一部の折り返しは、測ったまとまりの印と同じ。
@@ -157,12 +160,12 @@ fn rows_follow_the_measured_spacing() {
     assert_eq!(shown(&[taller, rise, rise], spacing(0, 0.0, 0.0, 0.0), Some(20.0)), [(24.0, 20.625, 0.0, 0.0, true), hidden, hidden]);
 }
 
-/// guest/dwlines.golden の aligned の、幅 50 の箱の中の幅 40 と空白 8 の行。
+/// guest/dwlines.golden の aligned の、幅 50 の箱の中の幅 40 と空白 8 の行。右から読む両端揃えの広がらない行は右に揃う (guest/dwseams.golden の gaps=3)。
 #[test]
 fn lines_are_aligned_in_the_box() {
     let lefts = |backward| [0, 1, 2, 3].map(|alignment| left_of((40.0, 48.0), 50.0, alignment, backward));
     assert_eq!(lefts(false), [0.0, 10.0, 5.0, 0.0]);
-    assert_eq!(lefts(true), [2.0, -8.0, -3.0, -8.0]);
+    assert_eq!(lefts(true), [2.0, -8.0, -3.0, 2.0]);
     assert_eq!([0, 1, 2].map(|alignment| top_of(48.0, 100.0, alignment)), [0.0, 52.0, 26.0]);
     let most = bounds(&[Across { left: 0.0, width: 40.0, whole: 48.0 }, Across { left: 3.0, width: 44.0, whole: 44.0 }]);
     assert_eq!((most.left.to_bits(), most.width, most.whole), (0x8000_0000, 44.0, 48.0));
@@ -231,4 +234,35 @@ fn blanks_turn_outside_the_letters() {
     assert_eq!(shown(" \na", &[2, 1]), made("rrl", 1));
     assert_eq!((shown("1a", &[2]), shown("a,b", &[3]), shown("\u{5d0}", &[1])), (None, None, None));
     assert_eq!(shown("", &[0]), made("", 1));
+}
+
+/// 区画の中の位置は、置いた番地を足した番地になる。奇数個の単位の後ろは 0 で埋まる。
+#[test]
+fn places_follow_the_base() -> Result<(), &'static str> {
+    let mut shelf = Shelf::default();
+    let units = shelf.put_units(&[0x61, 0x62, 0x63]).ok_or("単位の並び")?;
+    let words = shelf.put(&[Word::Value(7), Word::Place(units)]).ok_or("語の並び")?;
+    let base = Va::new(0x1000);
+    assert_eq!((units.based(base), units.unit(2).map(|unit| unit.based(base)), words.based(base), shelf.size()), (0x1000, Some(0x1004), 0x1008, Some(16)));
+    assert_eq!(shelf.based(base), [0x61, 0, 0x62, 0, 0x63, 0, 0, 0, 7, 0, 0, 0, 0, 0x10, 0, 0]);
+    Ok(())
+}
+
+/// 基線は、軸に沿う変換なら写した先の画素の境に揃い、他の変換と 0 より大きくない倍率では動かない (guest/dwdraw.golden の scaled と moved)。
+#[test]
+fn baselines_land_on_whole_pixels() {
+    let line = f32::from_bits(0x4137_1333);
+    let at = |pixels: f32, matrix: [f32; 6]| Grid { pixels: pixels.to_bits(), matrix: matrix.map(f32::to_bits) }.snapped(line).to_bits();
+    let plain = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+    assert_eq!([1.0, 1.25, 2.0, 0.0, -1.0, f32::NAN].map(|pixels| at(pixels, plain)), [0x4130_0000, 0x4133_3333, 0x4138_0000, 0x4137_1333, 0x4137_1333, 0x4137_1333]);
+    assert_eq!(at(1.0, [1.0, 0.0, 0.0, 1.0, 0.25, 0.3]), 0x413B_3333);
+    assert_eq!(at(1.0, [2.0, 0.0, 0.0, 2.0, 0.0, 0.0]), 0x4138_0000);
+    assert_eq!(at(1.0, [0.0, 1.0, -1.0, 0.0, 0.0, 0.3]), 0x4130_0000);
+    assert_eq!(at(1.0, [1.0, 0.5, 0.0, 1.0, 0.0, 0.0]), 0x4137_1333);
+    assert_eq!(at(1.0, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]), 0x4137_1333);
+    assert_eq!(at(1.0, [1.0, 0.0, 0.0, -1.0, 0.0, 0.3]), 0x4134_CCCD);
+    assert_eq!(at(1.0, [1.0, 0.0, f32::from_bits(0x3300_0000), 1.0, 0.0, 0.0]), 0x4130_0000);
+    let halves = [14.5, 15.5, -0.5, -1.5, -2.5].map(|y: f32| Grid { pixels: 1f32.to_bits(), matrix: plain.map(f32::to_bits) }.snapped(y));
+    assert_eq!(halves, [15.0, 16.0, 0.0, -1.0, -2.0]);
+    assert_eq!(Grid { pixels: 1.25_f32.to_bits(), matrix: plain.map(f32::to_bits) }.snapped(16.4).to_bits(), 0x4186_6667);
 }

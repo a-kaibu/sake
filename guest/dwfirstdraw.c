@@ -1,0 +1,157 @@
+/*
+ * レイアウトの寸法を求めるときの、プロセスで初めての仕事が変える最後のエラー。
+ *
+ * 列ごとに自分をもう一つ起こす。子は、列の文字が決めるレイアウトを順に作って GetMetrics を呼び、呼ぶ前に 4660 にした最後のエラーを、
+ * 終了コードに 2 ビットずつ詰める (3 = 変わらない、0 = 0、1 = ERROR_FILE_NOT_FOUND、2 = 他)。`!` の後の列は、寸法の代わりに描く。
+ *
+ * - g・p・u: MS ゴシック・MS P ゴシック・MS UI Gothic の字だけの文。b: 太字。k: 仮名。m: 二つの書体。z: 二つの大きさ。
+ * - n・q: 改行のある文 (MS ゴシック・MS P ゴシック)。t: タブ。s・w: 字の間隔 (MS ゴシック・MS P ゴシック)。j: 両端揃え。r: 右から読む。
+ * - e: 結合する記号。
+ */
+#include "dwrender.h"
+
+typedef struct {
+    DWORD size;
+    DWORD unused[16];
+} STARTUPINFOA;
+typedef struct {
+    HANDLE process, thread;
+    DWORD process_id, thread_id;
+} PROCESS_INFORMATION;
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
+IMPORT BOOL WINAPI CreateProcessA(LPCSTR image, char *command, void *process, void *thread, BOOL inherit, DWORD flags, void *environment, LPCSTR directory, STARTUPINFOA *startup, PROCESS_INFORMATION *made);
+IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
+
+static const WCHAR PROPORTIONAL[] = {'M', 'S', ' ', 'P', 'G', 'o', 't', 'h', 'i', 'c', 0};
+static const WCHAR INTERFACE[] = {'M', 'S', ' ', 'U', 'I', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0};
+static const WCHAR LETTERS[] = {'a', 'b', 'c'};
+static const WCHAR KANA[] = {0x3042, 0x3044};
+static const WCHAR BROKEN[] = {'a', '\n'};
+static const WCHAR TABBED[] = {'a', '\t', 'b'};
+static const WCHAR ACCENTED[] = {'e', 0x0301};
+
+static void *kind(char letter) {
+    const WCHAR *family = letter == 'p' || letter == 'q' || letter == 'w' ? PROPORTIONAL : letter == 'u' ? INTERFACE : GOTHIC;
+    const WCHAR *units = LETTERS;
+    DWORD length = COUNT(LETTERS);
+    void *format = NULL, *layout = NULL;
+    switch (letter) {
+    case 'k': units = KANA; length = COUNT(KANA); break;
+    case 'n':
+    case 'q': units = BROKEN; length = COUNT(BROKEN); break;
+    case 't': units = TABBED; length = COUNT(TABBED); break;
+    case 'e': units = ACCENTED; length = COUNT(ACCENTED); break;
+    default: break;
+    }
+    SLOT(factory, 15, FORMATFN)(factory, family, NULL, letter == 'b' ? 700 : 400, 0, 5, 0x41800000u, ENGLISH, &format);
+    SLOT(factory, 18, LAYOUTFN)(factory, units, length, format, 0x447a0000u, 0x42c80000u, &layout);
+    if (letter == 'm') {
+        SLOT(layout, 31, NAMEDFN)(layout, PROPORTIONAL, 1, 1);
+    }
+    if (letter == 'z') {
+        SLOT(layout, 35, RANGEDFN)(layout, 0x41c00000u, 1, 1);
+    }
+    if (letter == 's' || letter == 'w') {
+        SLOT(layout, 69, SPACEDFN)(layout, F_ONE, 0, 0, 0, 1);
+    }
+    if (letter == 'j') {
+        SLOT(layout, 3, SETFN)(layout, 3);
+    }
+    if (letter == 'r') {
+        SLOT(layout, 6, SETFN)(layout, 1);
+    }
+    return layout;
+}
+
+static HRESULT WINAPI silent_query(void *self, const GUID *iid, void **got) { (void)self; (void)iid; *got = NULL; return (HRESULT)0x80004002u; }
+static HRESULT WINAPI silent_snapping(void *self, void *context, BOOL *disabled) { (void)self; (void)context; *disabled = 1; return 0; }
+static HRESULT WINAPI silent_run(void *self, void *context, DWORD x, DWORD y, DWORD measuring, const GlyphRun *run, const RunDescription *about, void *effect) {
+    (void)self; (void)context; (void)x; (void)y; (void)measuring; (void)run; (void)about; (void)effect;
+    return 0;
+}
+static const void *const SILENT[] = {(const void *)silent_query, (const void *)on_add_ref, (const void *)on_release, (const void *)silent_snapping, (const void *)on_transform, (const void *)on_pixels, (const void *)silent_run, (const void *)on_underline, (const void *)on_strike, (const void *)on_inline};
+static const void *const *silent = SILENT;
+
+static void child(const char *kinds) {
+    DWORD answers = 0, i;
+    BOOL drawing = kinds[0] == '!';
+    HRESULT made = DWriteCreateFactory(0, &IID_FACTORY, &factory);
+    if (made != 0) {
+        ExitProcess((DWORD)made);
+    }
+    if (drawing) {
+        kinds++;
+    }
+    for (i = 0; kinds[i]; i++) {
+        DWORD metrics[9], error;
+        void *layout = kind(kinds[i]);
+        SetLastError(MARK);
+        if (drawing) {
+            SLOT(layout, 58, DRAWFN)(layout, NULL, (void *)&silent, 0, 0);
+        } else {
+            SLOT(layout, 60, OUTFN)(layout, metrics);
+        }
+        error = GetLastError();
+        answers |= (error == MARK ? 3u : error == 0 ? 0u : error == 2 ? 1u : 2u) << (2 * i);
+        release(layout);
+    }
+    ExitProcess(answers);
+}
+
+static void row_of(const char *kinds) {
+    static const char *const NAMES[] = {"0", "2", "other", "-"};
+    static char command[0x400];
+    STARTUPINFOA startup = {0};
+    PROCESS_INFORMATION made;
+    DWORD code = 0, i, length;
+    command[0] = '"';
+    length = 1 + GetModuleFileNameA(NULL, command + 1, sizeof command - 32);
+    command[length++] = '"';
+    command[length++] = ' ';
+    command[length++] = '#';
+    for (i = 0; kinds[i]; i++) {
+        command[length++] = kinds[i];
+    }
+    command[length] = 0;
+    startup.size = sizeof startup;
+    if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &made)) {
+        result("CreateProcessA", (HRESULT)GetLastError());
+        return;
+    }
+    WaitForSingleObject(made.process, INFINITE);
+    GetExitCodeProcess(made.process, &code);
+    CloseHandle(made.thread);
+    CloseHandle(made.process);
+    add(kinds);
+    add(":");
+    for (i = 0; kinds[i]; i++) {
+        if (kinds[i] != '!') {
+            add(" ");
+            add(NAMES[code & 3u]);
+            code >>= 2;
+        }
+    }
+    flush();
+}
+
+void entry(void) {
+    static const char *const ROWS[] = {
+        "gg", "pp", "uu", "bb", "kk", "mm", "zz", "nn", "qq", "tt", "ss", "ww", "jj", "rr", "ee",
+        "pn", "pq", "ps", "pw", "pe", "pj", "pr", "pm", "up", "mn", "mw", "np", "nq", "sp", "sn", "ns", "ew", "wn", "pwn",
+        "!gg", "!pp", "!nn", "!ww", "!pw",
+    };
+    const char *command = GetCommandLineA();
+    DWORD i;
+    for (i = 0; command[i]; i++) {
+        if (command[i] == ' ' && command[i + 1] == '#') {
+            child(command + i + 2);
+        }
+    }
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("dwfirstdraw: start\r\n");
+    for (i = 0; i < COUNT(ROWS); i++) {
+        row_of(ROWS[i]);
+    }
+    put("dwfirstdraw: done\r\n");
+    ExitProcess(42);
+}

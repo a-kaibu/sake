@@ -8236,6 +8236,54 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwdraw"
+about = "DirectWrite の文字のレイアウトの描画が描き手を呼ぶ順と引数のゲスト (`guest/dwdraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwunder"
+about = "DirectWrite の下線と取り消し線の範囲と寸法のゲスト (`guest/dwunder.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwseams"
+about = "DirectWrite のレイアウトの描画の、字の並びの分かれ目のゲスト (`guest/dwseams.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwdraw1"
+about = "DirectWrite の描き手が IDWriteTextRenderer1 に応じるときの描画のゲスト (`guest/dwdraw1.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstdraw"
+about = "レイアウトの寸法と描画の、プロセスで初めての仕事が変える最後のエラーのゲスト (`guest/dwfirstdraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwruled"
+about = "DirectWrite の下線の平均の取り方と画素への揃え方のゲスト (`guest/dwruled.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "dwlayheld"
 about = "DirectWrite の文字のレイアウトの、範囲の持つオブジェクトと集まりの参照の数のゲスト (`guest/dwlayheld.c`)。"
 golden = true

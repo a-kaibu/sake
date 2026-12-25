@@ -13,6 +13,7 @@ pub mod cases;
 mod collection;
 mod color;
 mod compose;
+pub mod drawing;
 mod face;
 mod factory;
 mod fallback;
@@ -26,6 +27,7 @@ mod format;
 pub mod grips;
 mod held;
 mod ids;
+mod ink;
 mod layout;
 pub mod layoutvtables;
 mod locale;
@@ -75,11 +77,26 @@ pub struct Dwrite {
     names: locale::Names,
 }
 
-sake::win::leaf::leaf!(Dwrite, Dwrite, continues mapchars::Mapping, over Gdi, interfaces &vtables::INTERFACES);
+/// 呼んだゲストの方法の続き。
+#[derive(Debug, Save)]
+pub enum Next {
+    /// 文字を書体へ割り当てる頼みが、渡す側の方法を呼んだ ([`mapchars::source_answered`])。
+    #[save(1)]
+    Mapping(#[save(1)] Box<mapchars::Mapping>),
+    /// レイアウトを描く頼みが、描き手の方法を呼んだ ([`drawing::answered`])。
+    #[save(2)]
+    Drawing(#[save(1)] Box<drawing::Drawing>),
+}
+
+sake::win::leaf::leaf!(Dwrite, Dwrite, continues Next, over Gdi, interfaces &vtables::INTERFACES);
 
 impl Continues for Dwrite {
-    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: mapchars::Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-        mapchars::source_answered(ctx, next, result, contents)
+    #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Next, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+    fn returned(ctx: &mut Ctx<'_, '_, Dwrite>, next: Next, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+        match next {
+            Next::Mapping(mapping) => mapchars::source_answered(ctx, *mapping, result, contents),
+            Next::Drawing(drawing) => drawing::answered(ctx, *drawing, result, contents),
+        }
     }
 }
 
