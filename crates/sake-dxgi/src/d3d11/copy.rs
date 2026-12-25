@@ -6,7 +6,7 @@
 use sake::win::args::{ComObject, DataLength, Flags, Index, Number};
 use super::resource::{Part, Resource, Usage};
 use super::store;
-use super::unit::{Block, Unit, family};
+use sake_d3d11_core::unit::{Block, Unit, family};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;

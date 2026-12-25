@@ -189,9 +189,10 @@ fn sampled(shape: Shape, texels: Rc<Vec<u8>>, pipeline: Pipeline) -> Option<Shee
         width: u16::try_from(shape.width).ok()?,
         height: u16::try_from(shape.height).ok()?,
         texels,
-        alpha: shape.format == A8R8G8B8,
+        alpha: shape.has_alpha(),
         address: pipeline.address,
         filter: pipeline.filter,
+        mixing: shape.mixing(),
     })
 }
 

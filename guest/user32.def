@@ -27,8 +27,10 @@ CharUpperA@4
 CharUpperBuffA@8
 CharUpperBuffW@8
 CharUpperW@4
+CheckDlgButton@12
 CheckMenuItem@12
 CheckMenuRadioItem@20
+CheckRadioButton@16
 ChildWindowFromPoint@12
 ChildWindowFromPointEx@16
 ClientToScreen@8
@@ -118,6 +120,7 @@ GetDesktopWindow@0
 GetDialogBaseUnits@0
 GetDlgCtrlID@4
 GetDlgItem@8
+GetDlgItemInt@16
 GetDlgItemTextA@16
 GetDoubleClickTime@0
 GetFocus@0
@@ -207,6 +210,7 @@ IsCharUpperA@4
 IsChild@8
 IsClipboardFormatAvailable@4
 IsDialogMessageA@8
+IsDlgButtonChecked@8
 IsHungAppWindow@4
 IsIconic@4
 IsMenu@4
@@ -297,6 +301,7 @@ SetClipboardData@8
 SetClipboardViewer@4
 SetCursor@4
 SetCursorPos@8
+SetDlgItemInt@16
 SetDlgItemTextA@12
 SetFocus@4
 SetForegroundWindow@4

@@ -5,15 +5,15 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
 use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
-use sake_raster::surface::plane::{Format, Plane, Rect};
+use sake_raster::surface::plane::{Plane, Rect};
 use super::super::raster::{self, vertex};
 use sake_raster::fixed3d::Compare;
 use sake_raster::soft3d::output::{AlphaTest, Blend, Deep, Depth, Factor};
 use sake_raster::soft3d::paint::{Fill, Fog, FogTable, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};
-use sake_raster::soft3d::stage::{Address, AlphaOp, Arg, ColorOp, Texture};
 use sake_raster::soft3d::vertex::Vertex;
 use super::super::transfer::{read_band, write_band};
 use super::figures::Figures;
+use super::image::Image;
 use sake_raster::soft3d::{Beyond, range};
 use sake_raster::soft3d::clip::{ClipVertex, Screen};
 use sake_raster::soft3d::range::{Corner, Side};
@@ -222,10 +222,6 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let (view, screen) = (viewport_of(dev.viewport), Screen::of(&dev.viewport));
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| super::super::texstate_default(0, index), |(_, _, v)| *v);
-    let color_stage = (ColorOp::of(tss(1)), Arg::of(tss(2)), Arg::of(tss(3)));
-    let alpha_stage = (AlphaOp::of(tss(4)), Arg::of(tss(5)), Arg::of(tss(6)));
-    let address = (Address::of(tss(13)), Address::of(tss(14)));
-    let linear = tss(16) == 2;
     let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map_or(0, |(_, h)| *h);
     if let Ok(texture) = surface(ddraw, api, tex_handle)
         && !(texture.plane.width().is_power_of_two() && texture.plane.height().is_power_of_two())
@@ -233,19 +229,10 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
         // 実機: RGB Emulation は、縦か横が 2 のべきでないテクスチャでは何も描かない (d3d7halcopy.golden の rgb.odd)。
         return Ok(Reply::Return(D3DERR_TEXTURE_SIZE));
     }
-    let key_enabled = dev.states.get(41).copied().unwrap_or(0) != 0;
-    let mut tex_band = None;
-    if tex_handle != 0
-        && let Ok(texsurf) = surface(ddraw, api, tex_handle)
-        && texsurf.format() != Format::Indexed8
-    {
-        if texsurf.format().masks().is_none() {
-            return Err(unsupported(api, DdrawCase::DrawnTextureFormat));
-        }
-        // 実機: COLORKEYENABLE (41) が立っていて面にキーがあれば、合うテクセルは透ける (d3d7ckey.golden)
-        let key = if key_enabled { texsurf.key.map(|low| texsurf.format().keyed(low)) } else { None };
-        tex_band = read_band(process, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
-    }
+    let image = match surface(ddraw, api, tex_handle) {
+        Ok(_) if tex_handle != 0 => Some(Image::read(process, env, api, ddraw, tex_handle, (tss, &dev.states))?),
+        Ok(_) | Err(_) => None,
+    };
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む
     let zbuf_id = surface(ddraw, api, surface_id)?.zbuf();
     let zenable = dev.states.get(7).copied().unwrap_or(0) != 0;
@@ -271,16 +258,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
         _ => Fill::Solid,
     };
     let last = dev.states.get(16).is_none_or(|value| *value != 0);
-    let texture = tex_band.as_ref().map(|(texband, texplane, texformat, key)| Texture {
-        bytes: texband.bytes.as_slice(),
-        plane: *texplane,
-        format: *texformat,
-        color: color_stage,
-        alpha: alpha_stage,
-        address,
-        linear,
-        key: *key,
-    });
+    let texture = image.as_ref().map(Image::texture);
     let mut depth = zband.as_mut().map(|(zb, format)| Depth { format: *format, bytes: zb.bytes.as_mut_slice(), plane: zb.plane, write: zwrite, compare: zfunc });
     let mut pipe = Pipe { texture: texture.as_ref(), blend, alpha_test, depth: depth.as_mut(), fog };
     let style = Style { smooth, cull, fill, last, screen, cut: clipping && pipe.depth.is_some() };

@@ -132,6 +132,7 @@ _getmbcp
 _ismbblead
 strtok
 strtod
+sscanf
 sprintf
 vsprintf
 floor
@@ -296,3 +297,12 @@ _isctype_l
 _iswctype_l
 _towlower_l
 _towupper_l
+strcoll
+wcscoll
+_wcscoll_l
+strxfrm
+wcsxfrm
+_wcsxfrm_l
+_strtod_l
+_nextafter
+_time32

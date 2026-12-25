@@ -2,6 +2,8 @@
 
 use super::blend::Env;
 use super::coords::{GenChange, Gens};
+use super::library::run;
+use super::object::Params;
 use crate::command::Given;
 use crate::error::GlError;
 use crate::value::Value;
@@ -49,4 +51,43 @@ fn gl_texture_generation() {
     let Ok(change) = GenChange::new(axis, 0x2501, Given::Many([value; 4])) else { panic!("四つの数の面は受ける") };
     gens.set(change);
     assert!(gens.get(axis, 0x2501) == Ok(vec![Value::Float(value); 4]));
+}
+
+/// 空きの並びはどれも使われておらず、より小さい所には無い。
+#[kani::proof]
+#[kani::unwind(4)]
+fn gl_texture_run() {
+    let used: [u32; 3] = kani::any();
+    let (count, before): (u32, u32) = kani::any();
+    kani::assume(0 < used[0] && used[0] < used[1] && used[1] < used[2] && used[2] < 0x8000_0000);
+    kani::assume(0 < count && count < 0x4000_0000);
+    let first = run(used.into_iter(), count);
+    let hit = |from: u32| used.iter().any(|name| from <= *name && *name < from + count);
+    assert!(first != 0 && !hit(first));
+    kani::assume(0 < before && before < first);
+    assert!(hit(before));
+}
+
+/// 見つけ方は決まった語だけ。縁の色と優先度は 0 から 1 に収まる。
+#[kani::proof]
+#[kani::unwind(8)]
+fn gl_texture_parameters() {
+    let (name, value): (u32, f32) = kani::any();
+    kani::assume(!value.is_nan());
+    let mut params = Params::START;
+    let known = match name {
+        0x2800 => among(value, &[0x2600, 0x2601]),
+        0x2801 => among(value, &[0x2600, 0x2601, 0x2700, 0x2701, 0x2702, 0x2703]),
+        0x2802 | 0x2803 => among(value, &[0x2900, 0x2901]),
+        _ => name == 0x8066,
+    };
+    assert!(params.set(name, Given::One(value)) == if known { Ok(()) } else { Err(GlError::InvalidEnum) });
+    if known && name != 0x8066 {
+        assert!(params.get(name) == Ok(vec![Value::Int(value as i32)]));
+    } else if !known {
+        assert!(params == Params::START);
+    }
+    assert!((0.0..=1.0).contains(&params.priority));
+    assert!(params.set(0x1004, Given::Many([value; 4])) == Ok(()));
+    assert!(params.border.iter().all(|part| (0.0..=1.0).contains(part)));
 }

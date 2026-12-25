@@ -3,11 +3,11 @@
 //! 標本の多い面は一画素ごとに塗るだけで (三角形は描けない)、一画素の標本は全て同じ値になる。だから中身は一画素に一つだけ持ち、まとめるときに
 //! 四つの同じ値の平均を取る。
 
-use super::formats::support;
+use sake_d3d11_core::formats::support;
 use super::resource::{Resource, Shape, Usage};
 use super::shrink::grid;
 use super::store;
-use super::unit::family;
+use sake_d3d11_core::unit::family;
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::Dxgi;
 use sake::end::End;

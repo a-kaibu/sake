@@ -58,6 +58,9 @@ struct Record<T, O> {
     /// 時間を守る仕事 (avrt) に入っている間の、入る前の優先度。
     #[save(9)]
     lent: Option<Priority>,
+    /// 説明の UTF-16 の単位 (`SetThreadDescription`)。
+    #[save(10, absent = Vec::new())]
+    description: Vec<u16>,
 }
 
 impl<T, O: Copy> Record<T, O> {
@@ -121,7 +124,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         if self.life.created == 0 {
             self.life.created = now;
         }
-        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: self.fresh, priority: Priority::Normal, habits, life: Lifespan { created: now, exited: 0, spent: 0 }, lent: None });
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: self.fresh, priority: Priority::Normal, habits, life: Lifespan { created: now, exited: 0, spent: 0 }, lent: None, description: Vec::new() });
     }
 
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
@@ -252,6 +255,29 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Option<()>)]
     pub(super) fn set_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
         self.by_id.get_mut(&id)?.priority = priority;
+        Some(())
+    }
+
+    /// `id` の説明。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 最後に [`Records::describe`] で置いた単位 (置いていなければ空) @test(sake::guests threadname::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    pub(super) fn description(&self, id: u32) -> Option<&[u16]> {
+        self.by_id.get(&id).map(|record| record.description.as_slice())
+    }
+
+    /// `id` の説明を `units` にする (終わったスレッドでも)。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: `id` の説明は `units` @test(sake::guests threadname::the_default_host_matches_windows)
+    /// - 変える: self.by_id
+    /// - 失敗: 何も変えない
+    pub(super) fn describe(&mut self, id: u32, units: Vec<u16>) -> Option<()> {
+        self.by_id.get_mut(&id)?.description = units;
         Some(())
     }
 

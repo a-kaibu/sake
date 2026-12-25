@@ -29,6 +29,11 @@ long time(long *timer) {
     return (long)seconds;
 }
 
+/* 32 ビットの time_t では time と同じ。 */
+long _time32(long *timer) {
+    return time(timer);
+}
+
 /* ---- 暦 (gmtime・localtime) -------------------------------------------------------------- */
 
 #define DAY_SECONDS 86400L

@@ -74,6 +74,7 @@ pub mod path;
 pub mod resname;
 pub(super) mod pointer;
 pub mod priority;
+mod threadname;
 mod suspend;
 mod whom;
 mod terminate;
@@ -391,6 +392,7 @@ pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
     &ports::APIS,
     &pointer::APIS,
     &priority::APIS,
+    &threadname::APIS,
     &suspend::APIS,
     &processor::APIS,
     &processor::topology::APIS,

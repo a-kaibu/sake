@@ -252,6 +252,6 @@ impl Walk {
         self.major = self.major.wrapping_add(self.forward);
         self.error = self.error.wrapping_add(self.step);
         self.sum.add_scaled(1.0, self.change);
-        Some(Span { x, y, length: 1, back: false, start, change: self.change })
+        Some(Span { x, y, length: 1, back: false, start, change: self.change, down: None })
     }
 }

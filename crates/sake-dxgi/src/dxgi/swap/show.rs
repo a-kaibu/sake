@@ -14,7 +14,7 @@ use crate::dxgi::cases::DxgiCase;
 use sake::win::ctx::Ctx;
 use crate::d3d11::Kind as Child;
 use crate::d3d11::bind::unbind;
-use crate::d3d11::formats::support;
+use sake_d3d11_core::formats::support;
 use crate::d3d11::store::read;
 use crate::dxgi::adapter;
 use crate::dxgi::needs::{self, WindowFace};

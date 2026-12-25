@@ -1,5 +1,6 @@
 //! 形を描く試験。面は 8x8 で、座標は画素の単位。
 
+use crate::shared::Shared;
 use crate::command::{Command, Given};
 use crate::context::Context;
 use crate::enable::Cap;
@@ -23,7 +24,7 @@ impl Scene {
         let format = Number::new(number).unwrap().format();
         let mut context = Context::new(format, 8, 8);
         for command in [Command::MatrixMode(0x1701), Command::Ortho(Planes { left: 0.0, right: 8.0, bottom: 0.0, top: 8.0, near: -1.0, far: 1.0 }), Command::MatrixMode(0x1700), Command::Enable(Cap::Dither.word(), false)] {
-            context.apply(&command).unwrap();
+            context.apply(&mut Shared::default(), &command).unwrap();
         }
         Scene { context, frame: Frame::new(format, 8, 8) }
     }
@@ -37,17 +38,17 @@ impl Scene {
 
     fn with(mut self, commands: &[Command]) -> Scene {
         for command in commands {
-            self.context.apply(command).unwrap();
+            self.context.apply(&mut Shared::default(), command).unwrap();
         }
         self
     }
 
     /// 色と位置の組 `points` の形を描き、行ごとの絵 (上の行から。塗った画素は赤・緑・混ざりの頭文字) を返す。
     fn draw(&mut self, primitive: u32, points: &[([f32; 4], [f32; 3])]) -> Vec<String> {
-        self.context.apply(&Command::Begin(primitive)).unwrap();
+        self.context.apply(&mut Shared::default(), &Command::Begin(primitive)).unwrap();
         for (color, [x, y, z]) in points {
-            self.context.apply(&Command::Color(*color)).unwrap();
-            self.context.apply(&Command::Vertex([*x, *y, *z, 1.0])).unwrap();
+            self.context.apply(&mut Shared::default(), &Command::Color(*color)).unwrap();
+            self.context.apply(&mut Shared::default(), &Command::Vertex([*x, *y, *z, 1.0])).unwrap();
         }
         let (primitive, vertices) = self.context.end().unwrap();
         self.context.draw(&mut self.frame, primitive, &vertices);
@@ -103,9 +104,9 @@ fn shapes_are_taken_at_the_end() {
     let mut scene = Scene::new(1);
     let before = scene.context.clone();
     assert_eq!((scene.context.end(), &scene.context), (Err(GlError::InvalidOperation), &before));
-    scene.context.apply(&Command::Vertex([1.0; 4])).unwrap();
-    scene.context.apply(&Command::Begin(0)).unwrap();
-    scene.context.apply(&Command::Vertex([1.0; 4])).unwrap();
+    scene.context.apply(&mut Shared::default(), &Command::Vertex([1.0; 4])).unwrap();
+    scene.context.apply(&mut Shared::default(), &Command::Begin(0)).unwrap();
+    scene.context.apply(&mut Shared::default(), &Command::Vertex([1.0; 4])).unwrap();
     let (primitive, vertices) = scene.context.end().unwrap();
     assert_eq!((primitive, vertices.len(), scene.context.drawing), (Primitive::Points, 1, None));
 }
@@ -136,7 +137,7 @@ fn points_are_squares_or_discs() {
     let mut scene = Scene::new(1).with(&[Command::PointSize(3.0)]);
     assert_eq!(scene.draw(0, &flat(&[[2.5, 2.5]])), ["........", "........", "........", "........", ".RRR....", ".RRR....", ".RRR....", "........"]);
     let mut disc = Scene::new(1).with(&[Command::PointSize(4.0)]).on(&[Cap::PointSmooth, Cap::Blend]);
-    disc.context.apply(&Command::BlendFunc(0x302, 0x303)).unwrap();
+    disc.context.apply(&mut Shared::default(), &Command::BlendFunc(0x302, 0x303)).unwrap();
     assert_eq!(disc.draw(0, &flat(&[[4.0, 4.0]]))[2], "..xxxx..");
     let red = |x: usize| disc.frame.line(Plane::Front, 2)[x] >> 16;
     assert!(red(2) < red(3) && red(3) == red(4));
@@ -235,9 +236,9 @@ fn polygons_know_their_face() {
     let behind = |cull: Face| {
         let mut scene = Scene::new(1).on(&[Cap::CullFace]);
         scene.context.groups.polygon.cull = cull;
-        scene.context.apply(&Command::Begin(4)).unwrap();
+        scene.context.apply(&mut Shared::default(), &Command::Begin(4)).unwrap();
         for place in [[0.0, 0.0, 0.0, 1.0], [8.0, 0.0, 0.0, 1.0], [0.0, 8.0, 0.0, -0.5]] {
-            scene.context.apply(&Command::Vertex(place)).unwrap();
+            scene.context.apply(&mut Shared::default(), &Command::Vertex(place)).unwrap();
         }
         let (primitive, vertices) = scene.context.end().unwrap();
         scene.context.draw(&mut scene.frame, primitive, &vertices);
@@ -252,11 +253,11 @@ fn outlines_follow_the_edge_flags() {
     let draw = |mode: PolygonMode, flags: [u8; 4], commands: &[Command], caps: &[Cap]| {
         let mut scene = Scene::new(1).with(commands).on(caps);
         scene.context.groups.polygon.modes = [mode; 2];
-        scene.context.apply(&Command::Color(RED)).unwrap();
-        scene.context.apply(&Command::Begin(9)).unwrap();
+        scene.context.apply(&mut Shared::default(), &Command::Color(RED)).unwrap();
+        scene.context.apply(&mut Shared::default(), &Command::Begin(9)).unwrap();
         for ([x, y], flag) in points.into_iter().zip(flags) {
-            scene.context.apply(&Command::Edge(flag)).unwrap();
-            scene.context.apply(&Command::Vertex([x, y, 0.0, 1.0])).unwrap();
+            scene.context.apply(&mut Shared::default(), &Command::Edge(flag)).unwrap();
+            scene.context.apply(&mut Shared::default(), &Command::Vertex([x, y, 0.0, 1.0])).unwrap();
         }
         let (primitive, vertices) = scene.context.end().unwrap();
         scene.context.draw(&mut scene.frame, primitive, &vertices);
@@ -285,7 +286,7 @@ fn polygons_show_their_stipple() {
 fn smooth_shapes_cover_their_edges() {
     let blended = |cap: Cap| {
         let mut scene = Scene::new(1).on(&[cap, Cap::Blend]);
-        scene.context.apply(&Command::BlendFunc(0x302, 0x303)).unwrap();
+        scene.context.apply(&mut Shared::default(), &Command::BlendFunc(0x302, 0x303)).unwrap();
         scene
     };
     let red = |scene: &Scene, x: usize, y: u32| scene.frame.line(Plane::Front, y)[x] >> 16 & 0xff;
@@ -323,7 +324,7 @@ fn smooth_shapes_cover_their_edges() {
 fn rectangles_have_a_way_through_never() {
     let mut scene = Scene::new(1).on(&[Cap::DepthTest]);
     scene.context.groups.depth.compare = Compare::Never;
-    scene.context.apply(&Command::Color(RED)).unwrap();
+    scene.context.apply(&mut Shared::default(), &Command::Color(RED)).unwrap();
     let mut count = |from, to| {
         scene.context.rectangle(&mut scene.frame, from, to);
         scene.lit()
@@ -349,12 +350,12 @@ fn raster_positions_go_through_the_matrices() {
     scene.context.move_raster([2.0, 3.0, 0.0, 1.0], 8);
     let raster = scene.context.groups.current.raster;
     assert_eq!((raster.valid, raster.window(8), raster.color), (true, [2.0, 3.0, 0.5], GREEN));
-    scene.context.apply(&Command::Color(RED)).unwrap();
+    scene.context.apply(&mut Shared::default(), &Command::Color(RED)).unwrap();
     scene.context.move_raster([9.0, 3.0, 0.0, 1.0], 8);
     let raster = scene.context.groups.current.raster;
     assert_eq!((raster.valid, raster.window(8), raster.color), (false, [2.0, 3.0, 0.5], GREEN));
     // 色は 0 から 1 に止め、w が 0 の原点は窓の中央になる。
-    scene.context.apply(&Command::Color([1.5, -0.5, 0.0, 1.0])).unwrap();
+    scene.context.apply(&mut Shared::default(), &Command::Color([1.5, -0.5, 0.0, 1.0])).unwrap();
     scene.context.move_raster([0.0; 4], 8);
     let raster = scene.context.groups.current.raster;
     assert_eq!((raster.valid, raster.window(8), raster.color), (true, [4.0, 4.0, 0.5], RED));

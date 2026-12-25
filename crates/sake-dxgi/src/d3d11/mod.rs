@@ -12,9 +12,8 @@ mod copy;
 pub(crate) mod create;
 pub(crate) mod device;
 mod draw;
-pub(crate) mod dxbc;
 mod features;
-pub(crate) mod formats;
+mod formats;
 mod input;
 mod map;
 #[cfg(kani)]
@@ -28,7 +27,6 @@ mod shrink;
 pub(crate) mod states;
 pub(crate) mod store;
 pub(crate) mod surface;
-mod unit;
 pub(crate) mod view;
 pub mod vtables;
 
@@ -36,7 +34,7 @@ use sake_save::Save;
 use std::rc::Rc;
 
 use self::bind::Pipeline;
-use self::dxbc::Stage;
+use sake_d3d11_core::dxbc::Stage;
 use self::query::Query;
 use self::resource::Resource;
 use self::shader::{Place, Shader};

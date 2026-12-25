@@ -8,7 +8,7 @@ use sake::win::args::{ComObject, DataLength, Index};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Kind as Child;
-use super::dxbc::Stage;
+use sake_d3d11_core::dxbc::Stage;
 use super::resource::Shape;
 use super::view::{Role, View};
 use sake::end::End;

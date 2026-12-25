@@ -6,6 +6,7 @@
 
 IMPORT DWORD WINAPI D3D11CreateDevice(void *adapter, DWORD type, HANDLE software, DWORD flags, const DWORD *levels, DWORD count, DWORD sdk, void **device, DWORD *level, void **context);
 IMPORT DWORD WINAPI D2D1CreateDevice(void *dxgi, const DWORD *properties, void **device);
+IMPORT DWORD WINAPI D2D1CreateDeviceContext(void *surface, const DWORD *properties, void **context);
 
 /* D3D_DRIVER_TYPE_WARP と D3D11_CREATE_DEVICE_BGRA_SUPPORT。 */
 #define DRIVER_WARP 5u

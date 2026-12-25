@@ -44,6 +44,7 @@ IMPORT unsigned long long _strtoui64(const char *text, char **end, int base);
 IMPORT long long _atoi64(const char *text);
 IMPORT double atof(const char *text);
 IMPORT double strtod(const char *text, char **end);
+IMPORT int sscanf(const char *text, const char *format, ...);
 IMPORT char *strtok(char *text, const char *delims);
 IMPORT int sprintf(char *buffer, const char *format, ...);
 IMPORT int vsprintf(char *buffer, const char *format, void *args);

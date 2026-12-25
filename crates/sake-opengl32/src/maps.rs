@@ -51,7 +51,7 @@ fn pixel_map<T: Entry>(ctx: &mut Ctx<'_, '_, Opengl32>, (name, count, from): (Gl
             return Ok(ctx.or_raise(Err::<(), _>(fault)).err().unwrap_or(Reply::Return(0)));
         }
     };
-    if let Some(context) = ctx.dll_mut().current_state(thread) {
+    if let Some((context, _)) = ctx.dll_mut().current_state(thread) {
         context.maps.set(name, &T::list(&bytes));
     }
     Ok(Reply::Return(0))

@@ -48,5 +48,6 @@ pub use self::space::{Haze, Space};
 pub use self::stage::Stage;
 pub use self::texgen::{Coordinates, Matrix};
 pub use self::texture::{Address, Filter, Level, Texture};
+pub(crate) use self::texture::bilinear;
 pub use self::vertex::{PointRule, View};
 pub use self::words::{fvf_stride, mat_mul};

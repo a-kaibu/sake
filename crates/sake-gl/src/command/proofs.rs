@@ -1,5 +1,6 @@
 //! 呼び出し ([`Context::apply`]) の Kani の証明: ゲストの渡すどの語と数でも、受け付ける範囲と残る値が決めた通りで、誤りなら状態が変わらない。
 
+use crate::shared::Shared;
 use super::layout::Shape;
 use super::{Command, Given};
 use crate::context::Context;
@@ -30,7 +31,7 @@ fn fresh() -> Context {
 /// `command` を行った答え。
 fn done(command: &Command) -> (Context, Result<(), GlError>) {
     let mut context = fresh();
-    let answer = context.apply(command);
+    let answer = context.apply(&mut Shared::default(), command);
     (context, answer)
 }
 
@@ -218,14 +219,14 @@ fn gl_command_current() {
     let (word, color, edge): (u32, [f32; 4], u8) = kani::any();
     let mut context = fresh();
     if kani::any() {
-        assert!(context.apply(&Command::Begin(word)).is_ok() == context.drawing.is_some());
+        assert!(context.apply(&mut Shared::default(), &Command::Begin(word)).is_ok() == context.drawing.is_some());
     }
     let [x, y, z, w] = color;
-    assert!(context.apply(&Command::Color(color)) == Ok(()));
-    assert!(context.apply(&Command::Normal([x, y, z])) == Ok(()));
-    assert!(context.apply(&Command::TexCoord(color)) == Ok(()));
-    assert!(context.apply(&Command::Index(w)) == Ok(()));
-    assert!(context.apply(&Command::Edge(edge)) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::Color(color)) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::Normal([x, y, z])) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::TexCoord(color)) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::Index(w)) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::Edge(edge)) == Ok(()));
     let current = context.groups.current;
     assert!(current.color.map(f32::to_bits) == color.map(f32::to_bits));
     assert!(current.coords.map(f32::to_bits) == color.map(f32::to_bits));
@@ -245,7 +246,7 @@ fn gl_command_between() {
     let mut context = fresh();
     assert!(context.end().is_err());
     context.drawing = Some(Primitive::Points);
-    let answer = |context: &mut Context, command: Command| context.apply(&command) == Err(GlError::InvalidOperation);
+    let answer = |context: &mut Context, command: Command| context.apply(&mut Shared::default(), &command) == Err(GlError::InvalidOperation);
     assert!(answer(&mut context, Command::Begin(other)));
     assert!(answer(&mut context, Command::Enable(other, true)));
     assert!(answer(&mut context, Command::LoadIdentity));
@@ -264,7 +265,7 @@ fn gl_command_between() {
     assert!(context.light(word, other) == Err(GlError::InvalidOperation));
     assert!(context.material(word, other) == Err(GlError::InvalidOperation));
     assert!(context.plane(other) == Err(GlError::InvalidOperation));
-    assert!(context.apply(&Command::Flush) == Ok(()));
+    assert!(context.apply(&mut Shared::default(), &Command::Flush) == Ok(()));
     assert!(context.end().is_ok());
     assert!(context.drawing.is_none());
 }
@@ -317,9 +318,9 @@ fn gl_command_sides() {
         let known = 0x400 <= word && word <= 0x40c && word != 0x408;
         let mut context = made(number);
         let allowed = readable || matches!(word, 0 | 0x408);
-        assert!(context.apply(&Command::DrawBuffer(word)) == if allowed { Ok(()) } else if known { Err(GlError::InvalidOperation) } else { Err(GlError::InvalidEnum) });
+        assert!(context.apply(&mut Shared::default(), &Command::DrawBuffer(word)) == if allowed { Ok(()) } else if known { Err(GlError::InvalidOperation) } else { Err(GlError::InvalidEnum) });
         assert!(context.groups.color.draw.word() == if allowed { word } else { start.groups.color.draw.word() });
-        assert!(context.apply(&Command::ReadBuffer(word)) == if readable { Ok(()) } else if known { Err(GlError::InvalidOperation) } else { Err(GlError::InvalidEnum) });
+        assert!(context.apply(&mut Shared::default(), &Command::ReadBuffer(word)) == if readable { Ok(()) } else if known { Err(GlError::InvalidOperation) } else { Err(GlError::InvalidEnum) });
         assert!(context.groups.read.word() == if readable { word } else { start.groups.read.word() });
     }
 }

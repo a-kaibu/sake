@@ -29,6 +29,7 @@ int _fltused = 0;
 #include "msvcrt/float.c"
 #include "msvcrt/scan.c"
 #include "msvcrt/convert.c"
+#include "msvcrt/sscanf.c"
 #include "msvcrt/output.c"
 #include "msvcrt/jump.c"
 #include "msvcrt/locale.c"
@@ -43,6 +44,8 @@ int _fltused = 0;
 #include "msvcrt/mbctype.c"
 #include "msvcrt/path.c"
 #include "msvcrt/multibyte.c"
+#include "msvcrt/collate.c"
+#include "msvcrt/nextafter.c"
 
 /* ---- 初期化 -------------------------------------------------------------------------------- */
 
