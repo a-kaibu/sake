@@ -21,7 +21,7 @@ use sake_image::{Format, Palette, Size};
 use sake_save::Save;
 
 use super::create::dropped;
-use super::plan;
+use sake_windowscodecs_core::turned;
 use super::{COPY_PALETTE, COPY_PIXELS, GET_PIXEL_FORMAT, GET_RESOLUTION, IID_CONVERTING, IID_TRANSFORM};
 use super::{asked, failed, format_in, queried, rect_bytes, size_in, sized};
 use crate::Windowscodecs;
@@ -464,8 +464,8 @@ fn third(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking, format: Format) -
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn fits(format: Format, size: Size, wide: u32) -> Result<(), Refusal> {
     let stride = aligned(format.row_bytes(wide))?;
-    plan::bounded(format, Size { width: wide, height: size.height.min(1) }, stride)?;
-    plan::bounded(format, size, aligned(format.row_bytes(size.width))?)?;
+    turned::bounded(format, Size { width: wide, height: size.height.min(1) }, stride)?;
+    turned::bounded(format, size, aligned(format.row_bytes(size.width))?)?;
     Ok(())
 }
 
