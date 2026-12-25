@@ -65,7 +65,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx

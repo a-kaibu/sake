@@ -76,7 +76,7 @@ fn directed_arc(dc: &crate::win::gdi32::DcState, shift: Shift, [left, top, right
 
 /// Arc・Chord・Pie の共通の描画。kind は 0 が弧だけ、1 が弦、2 が中心への扇。
 /// # 契約
-/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
+/// - 拒む: DC でない、太いペン、帯を読み書きできなければ `End`
 /// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx

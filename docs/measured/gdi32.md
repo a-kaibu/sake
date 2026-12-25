@@ -457,6 +457,15 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
   - 求め方: 17x17 の升を 16x16 個並べた 272x272 の模様は、升の同じ画素が 256 か所のしきい値の全てに一度ずつ当たるので、白い画素の数が明るさを表す。乱数 150 個と、一部を反した市松 90 個の模様を塗り、升の端から 3 画素以上内側の 29040 画素の明るさが全てこの規則と一致した。端の折り返しも、端を含む数が 30 個の模様で全て一致した。
 - 8 ビットより浅い面では、模様の行の始まりは混ぜ方によらず、原点からの差を符号なしの 32 ビットと読んだ余り。
 
+## 破線のペンの位相 (guest/gdidash.golden、CI の Windows、2026-12-25)
+
+- 破線の位相は引いた画素の数で、描画の間で持ち越す。向きは引く順で、面の外の画素も数える。
+- Polyline・PolyBezier・Rectangle・Polygon・Ellipse・RoundRect・Arc・Chord・Pie は 0 から数え直す。LineTo・PolylineTo・PolyBezierTo・ArcTo は続ける。PolyPolyline と PolyPolygon は一つの図形ごとに数え直す。
+- 図形の枠の長さも、後に続く線の位相に入る。Rectangle の枠は右上の角から反時計回り。
+- MoveToEx は、次に続ける線の位相を 0 に戻す。Rectangle・Arc・Chord・Pie を挟んでも戻るが、他の図形を挟むと、その図形の後から続く。
+- 別のペンを選んだだけでは位相は変わらず、そのペンで描くと (PS_NULL でも、幅が 0 の Rectangle でも) 0 に戻る。選び直しても描かなければ残る。PatBlt はペンを使わない。
+- SaveDC と RestoreDC は位相も戻す。
+
 ## 装置のビットマップの上の 8 ビット (guest/ddbtops.golden、CI の Windows、2026-12-22)
 
 - 画面と互換のビットマップは 32 ビットの DIB と同じに上の 8 ビットを持ち、ROP はその 8 ビットにも働く。ブラシとペンと SetPixel の色の上の 8 ビットは 0。
