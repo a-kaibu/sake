@@ -10201,3 +10201,9 @@ name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gdipstate"
+about = "GDI+ の描く先の状態の保存と復元、入れ物を確かめるゲスト (`guest/gdipstate.c`)。"
+golden = true
+codepage = 1252
