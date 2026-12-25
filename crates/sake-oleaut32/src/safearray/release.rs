@@ -14,7 +14,7 @@ use crate::Oleaut32;
 use crate::work::{Called, Op, Errand, start};
 
 use super::elements::{Elements, Job};
-use super::layout::{BORROWED, CREATE_VECTOR, STATIC, size};
+use sake_oleaut32_core::layout::{BORROWED, CREATE_VECTOR, STATIC, size};
 use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, HIDDEN, S_OK, Stop, bounds_at, failed, free, put, settled};
 
 /// 配列を放す関数。

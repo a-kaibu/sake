@@ -13,6 +13,7 @@ pub mod geom;
 pub mod grid;
 pub mod pixels;
 pub mod shading;
+pub mod shown;
 pub mod single;
 pub mod soft3d;
 pub mod surface;

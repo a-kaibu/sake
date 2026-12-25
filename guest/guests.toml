@@ -4518,6 +4518,11 @@ about = "Direct3D 8 の全画面の装置を作り、窓の装置と行き来す
 golden = true
 
 [[guest]]
+name = "d3d8target"
+about = "描く先にしたテクスチャへ描いて貼る Direct3D 8 のゲスト (`guest/d3d8target.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -6081,6 +6086,11 @@ golden = true
 [[guest]]
 name = "threadname"
 about = "スレッドの説明 (SetThreadDescription・GetThreadDescription) のゲスト (`guest/threadname.c`、rg.exe)。"
+golden = true
+
+[[guest]]
+name = "ntio"
+about = "ntdll の読み書き (NtReadFile・NtWriteFile・RtlNtStatusToDosError) のゲスト (`guest/ntio.c`、rg.exe)。"
 golden = true
 
 [[guest]]
@@ -8067,6 +8077,12 @@ machine = "x64"
 [[guest]]
 name = "x64threadname"
 about = "x64 のスレッドの説明のゲスト (`guest/x64threadname.c`、rg.exe)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64ntio"
+about = "x64 の ntdll の読み書きのゲスト (`guest/x64ntio.c`、rg.exe)。"
 golden = true
 machine = "x64"
 
