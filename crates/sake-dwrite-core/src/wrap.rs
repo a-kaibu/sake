@@ -11,7 +11,7 @@ use core::ops::Range;
 
 /// 折り返しの方法 (DWRITE_WORD_WRAPPING)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Wrapping {
+pub enum Wrapping {
     /// 単語で折り返し、収まらない単語は割る (WRAP と EMERGENCY_BREAK)。
     Word,
     /// 折り返さない (NO_WRAP)。
@@ -24,7 +24,7 @@ pub(crate) enum Wrapping {
 
 /// まとまりの役目。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Role {
+pub enum Role {
     /// 見える字。
     Plain,
     /// 空白。
@@ -41,34 +41,34 @@ pub(crate) enum Role {
 
 /// 文字のまとまり。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Cluster {
+pub struct Cluster {
     /// 送り幅 (タブは使わない)。
-    pub(crate) width: f32,
+    pub width: f32,
     /// 文字列の単位の数。
-    pub(crate) length: u16,
+    pub length: u16,
     /// 役目。
-    pub(crate) role: Role,
+    pub role: Role,
     /// 後ろで折り返せるか。
-    pub(crate) wraps: bool,
+    pub wraps: bool,
     /// 後ろで必ず折り返すか (行の中のオブジェクトの MUST_BREAK)。改行の数には数えない。
-    pub(crate) forced: bool,
+    pub forced: bool,
 }
 
 /// 一つの行。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Line {
+pub struct Line {
     /// まとまりの数。
-    pub(crate) clusters: usize,
+    pub clusters: usize,
     /// 文字列の単位の数。
-    pub(crate) length: u32,
+    pub length: u32,
     /// 後ろの空白の単位の数 (改行を含む)。
-    pub(crate) trailing: u32,
+    pub trailing: u32,
     /// 改行の単位の数。
-    pub(crate) newline: u32,
+    pub newline: u32,
     /// 後ろの空白を除く幅。
-    pub(crate) width: f32,
+    pub width: f32,
     /// 後ろの空白も含む幅。
-    pub(crate) whole: f32,
+    pub whole: f32,
 }
 
 impl Cluster {
@@ -76,7 +76,8 @@ impl Cluster {
     ///
     /// # 契約
     /// - 後: 空白・タブ・CR・改行なら真 @kani(dwrite_line_roles)
-    pub(crate) const fn is_white(self) -> bool {
+    #[must_use]
+    pub const fn is_white(self) -> bool {
         matches!(self.role, Role::Space | Role::Tab | Role::Return | Role::Newline)
     }
 
@@ -86,7 +87,8 @@ impl Cluster {
     /// - 後: タブなら次の止まり、他は幅だけ進んだ所 @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-    pub(crate) fn after(self, across: f32, tab: f32) -> f32 {
+    #[must_use]
+    pub fn after(self, across: f32, tab: f32) -> f32 {
         if self.role == Role::Tab { ((across / tab).floor() + 1.0) * tab } else { across + self.width }
     }
 }
@@ -204,7 +206,7 @@ fn overrun(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize 
 /// - 後: [`taken`] の数ずつの行。`last` が真の行は [`overrun`] の数。空の並びか改行の終わりの後には空の行が一つ @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
-pub(crate) fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f32, mut last: impl FnMut(Range<usize>) -> bool) -> Vec<Line> {
+pub fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f32, mut last: impl FnMut(Range<usize>) -> bool) -> Vec<Line> {
     let mut lines = Vec::new();
     let (mut rest, mut first) = (clusters, 0_usize);
     while !rest.is_empty() {
@@ -222,3 +224,6 @@ pub(crate) fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f
     }
     lines
 }
+
+#[cfg(test)]
+mod tests;

@@ -18,7 +18,7 @@ use sake_raster::division::floor_div;
 use sake_gdi32::text::letter::{ACROSS, FINE, POINT, Sized, Stamp, plate};
 use crate::Gdiplus;
 use crate::brush::Brush;
-use crate::graphics::page::first_pixel;
+use sake_gdiplus_rules::grid::first_pixel;
 use crate::objects::{self, Point};
 use crate::paint::print::{Figure, Print, Rule, print};
 use crate::status::{Answer, Status};

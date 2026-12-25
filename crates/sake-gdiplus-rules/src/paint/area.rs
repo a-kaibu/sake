@@ -5,10 +5,10 @@ mod proofs;
 
 use std::ops::Range;
 
-use sake_cpu::alu::low32;
+use crate::paint::mix::low_word;
 
 use sake_raster::division::{ceil_div, floor_div};
-use crate::graphics::page::first_pixel;
+use crate::grid::first_pixel;
 use crate::paint::cover::Cover;
 use sake_vector::real::Real;
 
@@ -19,19 +19,19 @@ const FINE: Real = Real::from_bits(0x4180_0000);
 /// 見える長方形の、右と下の端の下の境 (-1)。この値は見えない。
 const HIDDEN: Real = Real::from_bits(0xbf80_0000);
 /// 縁を滑らかにしない番号 (SmoothingModeNone)。
-pub(super) const ROUGH: u32 = 3;
+pub const ROUGH: u32 = 3;
 /// 縦を 4 個の標本で滑らかにする番号 (SmoothingModeAntiAlias8x4)。
 const SMOOTH_FOUR: u32 = 4;
 
 /// 一つの向きの標本の範囲。標本は、画素ごとに `per` 個ずつ、画素の前から並ぶ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Samples {
+pub struct Samples {
     /// 始めの標本。
-    pub(super) start: i32,
+    pub start: i32,
     /// 終わりの次の標本。
-    pub(super) end: i32,
+    pub end: i32,
     /// 画素の標本の数 (1、4、8)。
-    pub(super) per: i32,
+    pub per: i32,
 }
 
 impl Samples {
@@ -55,10 +55,11 @@ impl Samples {
     /// - 後: 0 から `per` までの数 @kani(gdiplus_covered_samples)
     ///
     /// 篩型で絞らない: 範囲は Kani が全ての値で確かめる
-    pub(super) fn count(self, at: u32) -> u32 {
+    #[must_use]
+    pub fn count(self, at: u32) -> u32 {
         let first = i64::from(at).wrapping_mul(i64::from(self.per));
         let last = first.wrapping_add(i64::from(self.per)).min(i64::from(self.end));
-        low32(last.wrapping_sub(first.max(i64::from(self.start))).max(0).unsigned_abs())
+        low_word(last.wrapping_sub(first.max(i64::from(self.start))).max(0).unsigned_abs())
     }
 
     /// 長さ `length` の中の、標本が範囲に入る画素。
@@ -67,7 +68,8 @@ impl Samples {
     /// - 後: [`Samples::count`] が 0 でない、`length` より小さい画素の全て @kani(gdiplus_covered_samples)
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    pub(super) fn pixels(self, length: u32) -> Range<u32> {
+    #[must_use]
+    pub fn pixels(self, length: u32) -> Range<u32> {
         if self.start >= self.end {
             return 0..0;
         }
@@ -82,7 +84,8 @@ impl Samples {
 /// - 後: 一画素に一つなら `at` のまま。他は、画素の前の半分だけずらした位置の `per` 倍 @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-pub(super) const fn sample_place(at: i32, per: i32) -> i32 {
+#[must_use]
+pub const fn sample_place(at: i32, per: i32) -> i32 {
     if per == 1 { at } else { at.saturating_add(8).saturating_mul(per) }
 }
 
@@ -92,7 +95,8 @@ pub(super) const fn sample_place(at: i32, per: i32) -> i32 {
 /// - 後: 滑らかにしなければ 1 と 1、8x4 の番号なら 8 と 4、他は 8 と 8 @test(sake::guests gdipfill::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号は 3 から 5 だけ
-pub(super) const fn density(smoothing: u32) -> (i32, i32) {
+#[must_use]
+pub const fn density(smoothing: u32) -> (i32, i32) {
     match smoothing {
         ROUGH => (1, 1),
         SMOOTH_FOUR => (8, 4),
@@ -112,23 +116,24 @@ fn sample_from(at: i32, per: i32) -> i32 {
 
 /// 塗る画素と、その標本。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Area {
+pub struct Area {
     /// 横の標本。
-    pub(super) across: Samples,
+    pub across: Samples,
     /// 縦の標本。
-    pub(super) down: Samples,
+    pub down: Samples,
 }
 
 impl Area {
     /// 一画素の標本の数。
-    pub(super) const fn full(self) -> u32 {
+    #[must_use]
+    pub const fn full(self) -> u32 {
         self.across.per.unsigned_abs().wrapping_mul(self.down.per.unsigned_abs())
     }
 }
 
 /// 長方形の塗りの届く所。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Reach {
+pub enum Reach {
     /// 受け取れない大きさ。
     TooLarge,
     /// 絵に触れない。
@@ -141,7 +146,8 @@ pub(super) enum Reach {
 ///
 /// # 契約
 /// - 後: 絶対値が [`MOST`] 以下でなければ真。NaN も真 @test(sake::guests gdipdraw::the_default_host_matches_windows)
-pub(super) const fn too_large(value: Real) -> bool {
+#[must_use]
+pub const fn too_large(value: Real) -> bool {
     !value.abs().at_most(MOST)
 }
 
@@ -151,7 +157,8 @@ pub(super) const fn too_large(value: Real) -> bool {
 /// - 後: 左上が絵の右下より前にあり、右下が -1 より大きければ真 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdraw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-pub(super) fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
+#[must_use]
+pub fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> bool {
     let before = |at: Real, side: u32| at.below(Real::from_int(side.cast_signed()));
     before(x, size.0) && before(y, size.1) && HIDDEN.below(x + width) && HIDDEN.below(y + height)
 }
@@ -163,7 +170,8 @@ pub(super) fn sighted([x, y, width, height]: [Real; 4], size: (u32, u32)) -> boo
 /// - 後: 幅と高さが正なら、縁を滑らかにするときは幅か高さが、しないときは四つの値のどれかの絶対値が [`MOST`] を超えれば `TooLarge`。左上が絵の右下より前にあり、右下が -1 より大きければ `Touches`、他は `Outside`。幅か高さが 0 なら、縁を滑らかにしないときだけ、塗る画素の無い `Touches` になりうる。負か NaN なら `Outside` @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長方形はゲストの値でどの値でも
-pub(super) fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: (u32, u32)) -> Reach {
+#[must_use]
+pub fn reach([x, y, width, height]: [Real; 4], smoothing: u32, size: (u32, u32)) -> Reach {
     let rough = smoothing == ROUGH;
     let filled = Real::ZERO.below(width) && Real::ZERO.below(height);
     let measured = if rough { [x, y, width, height] } else { [Real::ZERO, Real::ZERO, width, height] };
