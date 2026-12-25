@@ -88,12 +88,12 @@ static void odd(void) {
     static const DWORD BOXES[][6] = {{4, 0, 0, 20, 1, 1}, {16, 0, 0, 24, 1, 1}, {8, 0, 0, 32, 1, 1}, {0, 0, 0, 64, 1, 1}, {16, 0, 0, 32, 1, 1}};
     DWORD i, flags;
     for (i = 0; i < sizeof BOXES / sizeof BOXES[0]; i++) {
-        for (flags = 0; flags < 3; flags++) {
+        for (flags = 0; flags < 4; flags++) {
             void *to = make(FALSE, USAGE_DEFAULT, BIND_CB, 0, noise);
             put("odd");
             put_value("box", i);
             put_value("flags", flags);
-            if (flags == 2) {
+            if (flags == 3) {
                 CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, to, 0, BOXES[i], fresh, 16, 64);
             } else {
                 CTX(UPDATE1, CONTEXT2_UPDATE_SUBRESOURCE1)(context, to, 0, BOXES[i], fresh, 16, 64, flags);
@@ -104,6 +104,50 @@ static void odd(void) {
             SLOT(COUNT, to, RELEASE)(to);
         }
     }
+}
+
+/* 深さの面と、順番の無い見え方と、読み出しの面を捨てる。 */
+static void others(void) {
+    static const DWORD DEPTH[11] = {4, 4, 1, 1, 40, 1, 0, USAGE_DEFAULT, BIND_DSV, 0, 0};
+    const DWORD RECTS[] = {0, 0, 2, 2};
+    INITIAL data = {noise, 16, 64};
+    void *deep = NULL, *view = NULL, *plain = make(FALSE, USAGE_DEFAULT, BIND_UAV | BIND_SRV, 0, noise), *seen = NULL, *staging = make(TRUE, USAGE_STAGING, 0, CPU_READ | CPU_WRITE, noise);
+    const DWORD words[] = {42, 1, 0, 16, 0};
+    DWORD turn;
+    MAPPED got = {0};
+    line("make.depth", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, DEPTH, &data, &deep));
+    line("view.depth", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_DEPTH_STENCIL_VIEW)(device, deep, NULL, &view));
+    line("view.unordered", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, plain, words, &seen));
+    for (turn = 0; turn < 3; turn++) {
+        static const DWORD COPY[11] = {4, 4, 1, 1, 40, 1, 0, USAGE_STAGING, 0, CPU_READ, 0};
+        void *out_of = NULL;
+        if (turn == 0) {
+            CTX(DROP, CONTEXT2_DISCARD_VIEW)(context, view);
+        } else if (turn == 1) {
+            CTX(DROP_PARTS, CONTEXT2_DISCARD_VIEW1)(context, view, RECTS, 1);
+        } else {
+            CTX(DROP, CONTEXT2_DISCARD_RESOURCE)(context, deep);
+        }
+        SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, COPY, NULL, &out_of);
+        CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, out_of, deep);
+        put("discard.depth");
+        put_value("turn", turn);
+        if (CTX(MAP, CONTEXT2_MAP)(context, out_of, 0, 1, 0, &got) == 0) {
+            put_words(got.data, 16);
+            CTX(UNMAP, CONTEXT2_UNMAP)(context, out_of, 0);
+        }
+        done();
+        SLOT(COUNT, out_of, RELEASE)(out_of);
+    }
+    CTX(DROP, CONTEXT2_DISCARD_VIEW)(context, seen);
+    put("discard.unordered");
+    show(plain, FALSE);
+    done();
+    CTX(DROP, CONTEXT2_DISCARD_RESOURCE)(context, staging);
+    put("discard.staging");
+    show(staging, TRUE);
+    put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    done();
 }
 
 static void discards(void) {
@@ -153,5 +197,6 @@ void entry(void) {
     updates("update.constants", FALSE, BIND_CB);
     odd();
     discards();
+    others();
     ExitProcess(42);
 }
