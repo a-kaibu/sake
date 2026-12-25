@@ -253,11 +253,18 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     pending(hwnd);
-    kind = ScrollWindowEx(hwnd, 8, 8, NULL, NULL, NULL, &area, SW_INVALIDATE);
-    put_value("  result", (DWORD)kind);
-    put_rect(" area", &area);
-    put("\r\n");
-    pending(hwnd);
+    {
+        HRGN region = CreateRectRgn(0, 0, 1, 1);
+        RECT box = {9, 9, 9, 9};
+        kind = ScrollWindowEx(hwnd, 8, 8, NULL, NULL, region, &area, SW_INVALIDATE);
+        put_value("  result", (DWORD)kind);
+        put_rect(" area", &area);
+        put_value(" region", (DWORD)GetRgnBox(region, &box));
+        put_rect("", &box);
+        put("\r\n");
+        pending(hwnd);
+        DeleteObject(region);
+    }
     put("-- no window\r\n");
     SetLastError(MARK);
     got = ScrollWindow((HWND)0x1234, 8, 8, NULL, NULL);
