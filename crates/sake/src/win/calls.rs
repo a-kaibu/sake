@@ -429,21 +429,13 @@ impl Windows {
         super::kernel32::mutex::thread_exited(&mut self.own.kernel32, self.core.process, env, entry.id, alive)?;
         self.own.kernel32.fls.forget(thread);
         self.own.kernel32.fibers.thread_exited(thread);
-        if super::user32::clipboard::thread_quits(&mut self.shared.user32, thread) && alive {
-            return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
-        }
         self.own.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
             self.loader_waited()?;
         }
         self.loader_thread_exited(env, thread, alive)?;
-        let (queue, props) = self.shared.user32.thread_exited(&mut self.shared.gdi32.windows, thread);
-        super::user32::sent::thread_exited(&mut self.shared.user32, env, thread, queue.as_ref(), alive)?;
-        super::user32::atoms::release_props(&mut self.own.kernel32.atoms, &props);
+        super::user32::thread_exited(self, env, thread, alive)?;
         if alive {
-            if let Some(queue) = queue {
-                env.kernel.release_object(self.core.process, queue.wake)?;
-            }
             for ended in self.core.leaves.hooks().filter_map(|hooks| hooks.thread_ended) {
                 ended(loans, (&mut *self, &mut *env), thread)?;
             }
