@@ -2,8 +2,6 @@
 
 mod ink;
 pub(super) mod print;
-mod ramp;
-mod stroke;
 
 use std::ops::Range;
 
@@ -30,7 +28,7 @@ use crate::paint::ink::{Ink, shared_color};
 use sake_gdiplus_rules::paint::mix::{Deep, Mixer, deep};
 use crate::paint::print::within;
 use sake_gdiplus_rules::paint::sixteen::scatter_row;
-use crate::paint::stroke::stroke;
+use sake_gdiplus_rules::stroke::stroke;
 use crate::pen::Pen;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
@@ -259,7 +257,7 @@ fn draw_line_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, pen, x1, y1, x2, y2): 
         Err(status) => return Ok(status.reply()),
     };
     let ends = [(x1, y1), (x2, y2)].map(|(x, y)| Point { x: Real::from_int(x.0), y: Real::from_int(y.0) });
-    let place = stroke(ends, &pen, (held.page.dots(), held.smoothing), canvas.size);
+    let place = stroke(ends, pen.nib(held.page.dots()), (held.page.dots(), held.smoothing), canvas.size);
     paint(ctx, API, &canvas, &Brush::Solid { color: pen.color() }, place)
 }
 
