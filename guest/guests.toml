@@ -4692,6 +4692,11 @@ about = "Direct3D 9 の状態のブロックが覚える値のゲスト (`guest/
 golden = true
 
 [[guest]]
+name = "kernelrandom"
+about = "kernel32 の mutex・セマフォ・イベント・名前で開く・複製・閉じると待ちへ、乱数の呼び出しの列を当てるゲスト (`guest/kernelrandom.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9random"
 about = "Direct3D 9 の物の寿命と口と状態のブロックへ、乱数の呼び出しの列を当てるゲスト (`guest/d3d9random.c`)。"
 golden = true
