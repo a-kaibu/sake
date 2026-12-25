@@ -1153,6 +1153,7 @@ dependencies = [
  "sake-host-fake",
  "sake-isa",
  "sake-jit",
+ "sake-linux-core",
  "sake-mem",
  "sake-process",
  "sake-runner",
@@ -1160,6 +1161,14 @@ dependencies = [
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+]
+
+[[package]]
+name = "sake-linux-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]
@@ -1565,6 +1574,17 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32-core",
+]
+
+[[package]]
+name = "sake-user32-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-raster",
+ "sake-save",
 ]
 
 [[package]]

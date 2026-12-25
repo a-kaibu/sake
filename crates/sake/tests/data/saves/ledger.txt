@@ -3707,7 +3707,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_raster::geom::Rect<i32>`,
   2 { 1? u32, },
   3 `sake_gdi32::windowed::Reach`,
-  4 `sake_gdi32::windowed::canvas::Canvas`,
+  4 `sake_raster::shown::Shown`,
   5 bool,
   6? { 1? list `sake_raster::geom::Rect<i64>`, },
 };
@@ -3716,10 +3716,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 list { 1 u32, 2 `sake_gdi32::windowed::WindowSurface`, },
   3 u64,
 };
-`sake_gdi32::windowed::canvas::Canvas` = <
-  1 { 1 packed u8, },
-  2 { 1 `sake_raster::drawing::Painted`, },
->;
 `sake_gdiplus::Gdiplus` = {
   1 u32,
   2 packed u32,
@@ -3730,6 +3726,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
   8 `sake_gdiplus::objects::Objects`,
   9 { 1? `sake_gdiplus::text::Hint`, },
+  10? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_gdiplus::image::file::Asked`, },
 };
 `sake_gdiplus::brush::Brush` = <
   1 { 1 u32, },
@@ -3810,6 +3807,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdiplus::image::Image` = {
   1 u32,
 };
+`sake_gdiplus::image::file::Asked` = {
+  1 `sake_gdiplus::image::file::Loader`,
+  2 u32,
+};
+`sake_gdiplus::image::file::Loader` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+>;
 `sake_gdiplus::image::sheet::Loan` = {
   1 u32,
   2 u32,
@@ -3839,6 +3846,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
   3 u32,
+  4? { 1? u32, },
 };
 `sake_gdiplus::objects::Objects` = {
   1 list { 1 u32, 2 `sake_gdiplus_rules::matrix::Matrix`, },
@@ -5808,6 +5816,19 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 `sake_raster::shading::texture::Texels`,
   3 list `sake_raster::shading::paint::Slab`,
 };
+`sake_raster::shown::Order` = <
+  1 {},
+  2 {},
+>;
+`sake_raster::shown::Shaded` = {
+  1 `sake_raster::shading::contents::Contents`,
+  2 `sake_raster::shown::Order`,
+};
+`sake_raster::shown::Shown` = <
+  1 { 1 packed u8, },
+  2 { 1 `sake_raster::drawing::Painted`, },
+  3 { 1 `sake_raster::shown::Shaded`, },
+>;
 `sake_raster::surface::plane::Cell` = <
   1 {},
   2 {},
@@ -6160,7 +6181,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   40 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::then::Wait`, },
   41 list { 1 u32, 2 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 packed u8, }, },
   42? list { 1 u32, 2 `sake_user32::iconic::Parked`, },
-  43? `sake_user32::defer::Batches`,
+  43? `sake_user32_core::batch::Batches<sake_user32::defer::Deferred>`,
 };
 `sake_user32::Window` = {
   1 u16,
@@ -6191,7 +6212,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   26 { 1? `sake_user32::menu::WindowMenu`, },
   27 `sake_user32::caption::Icons`,
   28 { 1? nonzero u32, },
-  29 { 1? `sake_user32::scroll::Scroll`, },
+  29 { 1? `sake_user32_core::scroll::Scroll`, },
   30 `sake_user32::family::Family`,
   31 list u32,
   32 `sake_user32::family::Role`,
@@ -6261,11 +6282,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 { 1? u64, },
 };
-`sake_user32::child::arrange::Slot` = <
-  1 {},
-  2 {},
-  3 { 1 u32, },
->;
 `sake_user32::class::ClassExtra` = {
   1 u32,
   2 packed u8,
@@ -6404,10 +6420,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 packed u32, },
   3 { 1 packed u32, },
 >;
-`sake_user32::defer::Batches` = {
-  1 list { 1 u32, 2 list `sake_user32::defer::Deferred`, },
-  2 u32,
-};
 `sake_user32::defer::Change` = <
   1 {},
   2 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, 3 `sake_raster::geom::Rect<i32>`, },
@@ -7025,30 +7037,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 { 1 u64, 2 `sake_user32::hit::Hit`, },
   4 { 1 u64, 2 `sake_user32::hit::Hit`, },
 >;
-`sake_user32::scroll::Memory` = <
-  1 {},
-  2 {},
-  3 { 1 `sake_user32::scroll::Ranges`, },
->;
-`sake_user32::scroll::Range` = {
-  1 i32,
-  2 i32,
-  3 u32,
-  4 i32,
-};
-`sake_user32::scroll::Ranges` = {
-  1 `sake_user32::scroll::Range`,
-  2 `sake_user32::scroll::Range`,
-};
-`sake_user32::scroll::Scroll` = {
-  1 `sake_user32::scroll::Memory`,
-  2 `sake_user32::scroll::Trail`,
-};
-`sake_user32::scroll::Trail` = <
-  1 {},
-  2 {},
-  3 {},
->;
 `sake_user32::seat::Seat` = {
   1 `sake_raster::geom::Rect<i32>`,
   2 bool,
@@ -7149,7 +7137,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 u32, 2 `sake_raster::geom::Rect<i32>`, },
   11 { 1 { 1? u32, }, },
   12 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 u32, },
-  13 { 1 u32, 2 `sake_user32::child::arrange::Slot`, },
+  13 { 1 u32, 2 `sake_user32_core::order::Slot<sake::win::args::Hwnd>`, },
   14 { 1 u32, 2 bool, },
   15 { 1 u32, },
   16 { 1 u32, 2 `sake_user32::seq::effect::Hold`, },
@@ -7277,6 +7265,39 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4 u32,
 };
+`sake_user32_core::batch::Batches<sake_user32::defer::Deferred>` = {
+  1 list { 1 u32, 2 list `sake_user32::defer::Deferred`, },
+  2 u32,
+};
+`sake_user32_core::order::Slot<sake::win::args::Hwnd>` = <
+  1 {},
+  2 {},
+  3 { 1 u32, },
+>;
+`sake_user32_core::scroll::Memory` = <
+  1 {},
+  2 {},
+  3 { 1 `sake_user32_core::scroll::Ranges`, },
+>;
+`sake_user32_core::scroll::Range` = {
+  1 i32,
+  2 i32,
+  3 u32,
+  4 i32,
+};
+`sake_user32_core::scroll::Ranges` = {
+  1 `sake_user32_core::scroll::Range`,
+  2 `sake_user32_core::scroll::Range`,
+};
+`sake_user32_core::scroll::Scroll` = {
+  1 `sake_user32_core::scroll::Memory`,
+  2 `sake_user32_core::scroll::Trail`,
+};
+`sake_user32_core::scroll::Trail` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_vector::brush::Look` = {
   1 u32,
   2 array 6 list u32,
@@ -7645,6 +7666,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 { 1 `sake_windowscodecs::foreign::Sizing`, },
   8 { 1 `sake_windowscodecs::foreign::Copying`, },
   9 { 1 `sake_windowscodecs::foreign::convert::Step`, },
+  10 { 1 `sake_windowscodecs::foreign::create::Step`, },
 >;
 `sake_windowscodecs::foreign::Turner` = {
   1 u32,
@@ -7682,6 +7704,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 { 1 `sake_windowscodecs::foreign::convert::Plan`, 2 `sake_image::format::Format`, },
   7 { 1 `sake_windowscodecs::foreign::convert::Plan`, 2 `sake_image::format::Format`, 3 `sake_image::place::Size`, 4 u32, },
   8 { 1 `sake_windowscodecs::foreign::convert::Run`, },
+>;
+`sake_windowscodecs::foreign::create::Chosen` = {
+  1 `sake_windowscodecs::foreign::create::Start`,
+  2 { 1? `sake_image::place::Rect`, },
+};
+`sake_windowscodecs::foreign::create::Copying` = {
+  1 u32,
+  2 `sake_image::place::Rect`,
+  3 `sake_image::format::Format`,
+  4 array 4 packed u32,
+  5 u32,
+  6 u32,
+};
+`sake_windowscodecs::foreign::create::Part` = <
+  1 { 1 u32, },
+  2 { 1 u32, 2 u32, 3 u32, 4 u32, },
+>;
+`sake_windowscodecs::foreign::create::Start` = {
+  1 u32,
+  2 u32,
+  3 `sake_windowscodecs::foreign::create::Part`,
+};
+`sake_windowscodecs::foreign::create::Step` = <
+  1 { 1 `sake_windowscodecs::foreign::create::Start`, },
+  2 { 1 `sake_windowscodecs::foreign::create::Start`, },
+  3 { 1 `sake_windowscodecs::foreign::create::Start`, },
+  4 { 1 `sake_windowscodecs::foreign::create::Chosen`, },
+  5 { 1 `sake_windowscodecs::foreign::create::Chosen`, },
+  6 { 1 `sake_windowscodecs::foreign::create::Chosen`, 2 `sake_image::format::Format`, },
+  7 { 1 `sake_windowscodecs::foreign::create::Copying`, },
+  8 { 1 `sake_windowscodecs::foreign::create::Copying`, 2 `sake_windowscodecs::bitmap::Held`, },
 >;
 `sake_windowscodecs::foreign::plan::Plan` = {
   1 `sake_image::place::Turn`,

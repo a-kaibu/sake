@@ -29,6 +29,17 @@
 - デコーダーのパレットは、画面の色の表に初めの絵の透明の色を合わせたもの
 - 画素の符号の展開は weezl (版を固定)。壊れた符号の絵の画素と答えは Windows と違いうる。表に無い符号があれば、画素を写すと 0x88982F60
 
+## ゲストの作った源からのビットマップ (wicguestbmp.golden)
+
+- 今すぐ写す作り方 (CreateBitmapFromSource の 2) は GetPixelFormat、QueryInterface({7543696A-BC8D-46B0-5F81-8D95728972BE})、GetSize、
+  GetPixelFormat、GetResolution、(索引の形式なら) CopyPalette、ビットマップのブロックへの CopyPixels 一回の順。矩形は GetSize を二度聞く。
+  源の参照は増えない
+- 形式は二度目の GetPixelFormat、大きさと矩形の切り方は一度目の GetSize の答え。3 以上の作り方は、形式と QueryInterface を聞いてから E_INVALIDARG
+- QueryInterface が成功の答えで何も渡さなければ E_INVALIDARG。ほかの呼び出しの失敗はそのまま返し、成功の答え (S_FALSE) は成功と扱う。色の
+  無いパレットでもビットマップはできる
+- 32 ビットに収まらない大きさは二度目の形式の後で 0x80070216、0 の大きさは解像度の後で E_INVALIDARG
+- CreateBitmapFromSourceRect の矩形は符号付き: 負の始まりは 0 に切り詰め (長さもその分縮む)、源の外だけの矩形は E_INVALIDARG。WIC の源でも同じ
+
 ## JPEG (wicjpeg・wicskip・wicshrink.golden)
 
 - 読み手は libjpeg-turbo と同じ答えを出す (正常なファイル、算術符号、縮めた読み方)。sake の走査の解読は zune-jpeg (版を固定)
