@@ -8,7 +8,7 @@
 //!   その行のバイトの数までの、空白から `~` までの字。
 //! - 行を終えるのは LF だけで、CR は空白と同じ。番地の在る読み方は、空の行の後ろを読まない。
 
-use super::base64::blank;
+use crate::base64::blank;
 
 #[cfg(kani)]
 mod proofs;
@@ -22,18 +22,20 @@ const ADDRESS_DIGITS: usize = 4;
 
 /// 行ごとの列の並び。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Columns {
+pub struct Columns {
     /// 行の始めの番地。
-    pub(super) address: bool,
+    pub address: bool,
     /// 行の終わりの字の列。
-    pub(super) units: bool,
+    pub units: bool,
 }
 
 /// 読んだところまでのバイトと、終わりまで読めたか。
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Read {
-    pub(super) bytes: Vec<u8>,
-    pub(super) whole: bool,
+pub struct Read {
+    /// 読んだバイト。
+    pub bytes: Vec<u8>,
+    /// 字の列を終わりまで読めたか。
+    pub whole: bool,
 }
 
 /// 下位の 4 ビット `nibble` の小文字の桁。
@@ -53,7 +55,8 @@ const fn digit(nibble: u8) -> u8 {
 /// - 後: 上位の桁が先。[`pair`] が元の `byte` に読み戻す @kani(crypt_hex_digits)
 ///
 /// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
-pub(super) const fn digits(byte: u8) -> [u8; 2] {
+#[must_use]
+pub const fn digits(byte: u8) -> [u8; 2] {
     [digit(byte >> 4), digit(byte)]
 }
 
@@ -89,7 +92,7 @@ fn pair(text: &[u8]) -> Option<u8> {
 /// バイトの間の区切りか。
 ///
 /// # 契約
-/// - 後: [`blank`] の空白と `-` と `,` だけが真 @test(sake::guests cryptdec::the_default_host_matches_windows)
+/// - 後: [`blank`] の空白と `-` と `,` だけが真
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
 const fn separator(unit: u8) -> bool {
@@ -115,10 +118,11 @@ fn past(text: &[u8], skipped: fn(u8) -> bool) -> &[u8] {
 /// 番地も字の列も無い `text` のバイト (CRYPT_STRING_HEX・CRYPT_STRING_HEXRAW)。
 ///
 /// # 契約
-/// - 後: 区切りを飛ばした二桁ずつのバイト。二桁でない所で止まれば `whole` は偽 @test(the_plain_reading_takes_any_separators) @test(sake::guests cryptgrid::the_default_host_matches_windows)
+/// - 後: 区切りを飛ばした二桁ずつのバイト。二桁でない所で止まれば `whole` は偽 @test(the_plain_reading_takes_any_separators)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(super) fn read_plain(text: &[u8]) -> Read {
+#[must_use]
+pub fn read_plain(text: &[u8]) -> Read {
     let mut bytes = Vec::with_capacity(text.len() / 2);
     let mut rest = past(text, separator);
     while let Some(byte) = pair(rest) {
@@ -131,7 +135,7 @@ pub(super) fn read_plain(text: &[u8]) -> Read {
 /// 行の中の空白か。
 ///
 /// # 契約
-/// - 後: 空白とタブと CR だけが真 @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: 空白とタブと CR だけが真
 ///
 /// 篩型で絞らない: 字はどの値でも (比べるだけ)
 const fn in_line(unit: u8) -> bool {
@@ -142,7 +146,7 @@ const fn in_line(unit: u8) -> bool {
 ///
 /// # 契約
 /// - 拒む: 空白の後ろに [`ADDRESS_DIGITS`] 桁が無ければ `None`
-/// - 後: 続く桁を全て除いた残り @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: 続く桁を全て除いた残り
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn past_address(line: &[u8]) -> Option<&[u8]> {
@@ -154,7 +158,7 @@ fn past_address(line: &[u8]) -> Option<&[u8]> {
 /// 行 `line` の 16 個までのバイトを `bytes` へ足し、その後ろを返す。
 ///
 /// # 契約
-/// - 後: 後ろに桁の続かない二桁を、区切りを飛ばして [`LINE`] 個まで足した @test(sake::guests cryptgrid::the_default_host_matches_windows)
+/// - 後: 後ろに桁の続かない二桁を、区切りを飛ばして [`LINE`] 個まで足した
 /// - 変える: bytes
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
@@ -176,7 +180,7 @@ fn line_bytes<'t>(line: &'t [u8], bytes: &mut Vec<u8>) -> &'t [u8] {
 /// `count` バイトの行の、バイトの後ろの区切り。[`LINE`] に足りない行は、次のバイトを探して行の終わりも越えている。
 ///
 /// # 契約
-/// - 後: [`LINE`] バイトの行は [`in_line`]、短い行は [`separator`] @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: [`LINE`] バイトの行は [`in_line`]、短い行は [`separator`]
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
 const fn gap(count: usize) -> fn(u8) -> bool {
@@ -186,7 +190,7 @@ const fn gap(count: usize) -> fn(u8) -> bool {
 /// `count` バイトの行の、バイトの後ろの字の列を除いた残り。
 ///
 /// # 契約
-/// - 後: [`gap`] と、見える字を `count` 個までと、その後ろの空白を除いた残り @test(sake::guests cryptgrid::the_default_host_matches_windows) @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: [`gap`] と、見える字を `count` 個までと、その後ろの空白を除いた残り
 ///
 /// 篩型で絞らない: 切れ端と数はどの値でも (読むだけ)
 fn past_units(text: &[u8], count: usize) -> &[u8] {
@@ -198,10 +202,11 @@ fn past_units(text: &[u8], count: usize) -> &[u8] {
 /// 番地か字の列のある `text` のバイト (CRYPT_STRING_HEXASCII・CRYPT_STRING_HEXADDR・CRYPT_STRING_HEXASCIIADDR)。
 ///
 /// # 契約
-/// - 後: 行ごとのバイト。読めない行が在るか、バイトが一つも無ければ `whole` は偽で、読めたところまでのバイト @test(every_layout_reads_back) @test(sake::guests cryptgrid::the_default_host_matches_windows) @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: 行ごとのバイト。読めない行が在るか、バイトが一つも無ければ `whole` は偽で、読めたところまでのバイト @test(every_layout_reads_back)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(super) fn read_columns(text: &[u8], columns: Columns) -> Read {
+#[must_use]
+pub fn read_columns(text: &[u8], columns: Columns) -> Read {
     let mut bytes = Vec::with_capacity(text.len() / 3);
     let mut rest = text;
     loop {
@@ -224,7 +229,7 @@ pub(super) fn read_columns(text: &[u8], columns: Columns) -> Read {
 ///
 /// # 契約
 /// - 拒む: 前の行が バイト・字の列のどれかが読めなければ `None` (読めたバイトは足してある)
-/// - 後: LF を一つ除いた残り @test(sake::guests cryptline::the_default_host_matches_windows)
+/// - 後: LF を一つ除いた残り
 /// - 変える: bytes
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
@@ -243,9 +248,10 @@ fn read_line<'t>(line: &'t [u8], columns: Columns, bytes: &mut Vec<u8>) -> Optio
 /// 区切りの後ろが、二桁のバイト一つだけで終わるか (読めた HEXASCII の文字列で、次のバイトを探さなかったとき)。
 ///
 /// # 契約
-/// - 後: 先頭の区切りを除いた残りが 2 字なら真 @test(sake::guests cryptgrid::the_default_host_matches_windows)
+/// - 後: 先頭の区切りを除いた残りが 2 字なら真
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-pub(super) fn lone_byte(text: &[u8]) -> bool {
+#[must_use]
+pub fn lone_byte(text: &[u8]) -> bool {
     past(text, separator).len() == 2
 }
