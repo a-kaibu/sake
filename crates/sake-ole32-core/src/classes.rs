@@ -15,8 +15,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-/// 16 バイトのクラスの識別子。
-pub type Clsid = [u8; 16];
+pub use crate::guid::Clsid;
 
 /// CLSCTX_INPROC_SERVER。
 const INPROC: u32 = 1;
