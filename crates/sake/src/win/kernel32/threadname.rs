@@ -13,8 +13,9 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::Handle;
 use crate::win::kernel32::priority::{QUERY_ANY, SET_ANY, thread_id};
-use crate::win::kernel32::{Kernel32, heap};
+use crate::win::kernel32::{Kernel32, heap, needs};
 use crate::win::state;
+use crate::win::word::Word;
 
 /// スレッドの説明の関数。
 pub static APIS: [Api; 2] = [api!(Kernel32, "SetThreadDescription", set_thread_description), api!(Kernel32, "GetThreadDescription", get_thread_description)];
@@ -30,6 +31,22 @@ const STATUS_OBJECT_TYPE_MISMATCH: u32 = 0xC000_0024;
 const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 /// 説明の単位の数の上限 (UNICODE_STRING の長さは 16 ビットのバイト数で、終わりの 0 を含めて収める)。
 const UNITS_MAX: usize = 0x7FFE;
+/// Windows の返すブロックが、短い説明でも持つ文字の単位の数。ブロックは UNICODE_STRING の大きさ、文字、終わりの 0 の分を取り、文字の分はこれより小さくしない
+/// (LocalSize に出る。guest/threadname.golden)。
+const UNITS_LEAST: usize = 64;
+
+/// 文字が `bytes` バイトの説明を返すブロックの大きさ。
+///
+/// # 契約
+/// - 後: UNICODE_STRING (番地の幅の二つ分) と、文字 (少なくとも [`UNITS_LEAST`] 単位) と、終わりの 0 の分 @test(sake::guests threadname::the_default_host_matches_windows) @test(sake::guests x64threadname::the_default_host_matches_windows)
+fn block_size(word: Word, bytes: usize) -> Option<u32> {
+    // UNICODE_STRING の大きさに終わりの 0 の 2 バイトを足した分。
+    let besides = match word {
+        Word::Narrow => 10,
+        Word::Wide => 18,
+    };
+    u32::try_from(bytes.max(UNITS_LEAST.checked_mul(2)?).checked_add(besides)?).ok()
+}
 
 /// NTSTATUS `status` の HRESULT。
 ///
@@ -85,7 +102,7 @@ fn set_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hand
 ///
 /// # 契約
 /// - 拒む: スレッドの記録が無いか、kome の失敗なら `End`
-/// - 後: 説明と 0 を入れた LocalAlloc のブロックを作り、指し先を書いて成功の HRESULT。使えないハンドルと取れないブロックは失敗の HRESULT、書けない出力先はアクセス違反の返事 @test(sake::guests threadname::the_default_host_matches_windows)
+/// - 後: 説明と 0 を初めに入れた LocalAlloc のブロック (大きさは [`block_size`]) を作り、指し先を書いて成功の HRESULT。使えないハンドルと取れないブロックは失敗の HRESULT、書けない出力先はアクセス違反の返事 @test(sake::guests threadname::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
 fn get_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
@@ -98,8 +115,8 @@ fn get_thread_description(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handl
         Err(error) => return Ok(refused(ctx, handle, error)),
     };
     let mut bytes: Vec<u8> = ctx.core().records.description(id).ok_or(state("説明を読むスレッドの記録が無い"))?.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+    let len = block_size(needs::word(ctx), bytes.len()).ok_or(state("説明の長さ"))?;
     bytes.extend([0, 0]);
-    let len = u32::try_from(bytes.len()).map_err(|_| state("説明の長さ"))?;
     let Some(block) = heap::alloc_bytes(ctx, len, false)? else { return Ok(Reply::Return(result(STATUS_NO_MEMORY))) };
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &bytes).or_fault()?.map_err(|_| state("取ったブロックへ書けない"))?;
     if let Err(reply) = ctx.write_or_raise(out, &block.to_le_bytes())? {
