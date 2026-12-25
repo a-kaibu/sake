@@ -105,6 +105,8 @@ pub enum Case {
     ChangeLimit,
     /// 名前の読み書きでない命令 (`prctl`)。
     ProcessControl,
+    /// 届くはずの無いシグナルを、限りなく待つ。
+    EndlessSignal,
     /// 区間の番地を入れたまま、やり直せる区間を届ける (`rseq`)。
     ActiveSection,
     /// 使った CPU の時間か、他のプロセスか記述子の指す時計 (`clock_gettime`)。

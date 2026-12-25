@@ -8,7 +8,8 @@ use crate::abi::Abi;
 use crate::calls::Service;
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::Failure;
+use crate::end::Case;
+use crate::mman::{Failure, Waits};
 use crate::signals::{Action, AltStack, Change};
 
 /// カーネルのシグナルの並びの長さ (sigset_t)。
@@ -116,5 +117,38 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.signals.set_stack(pointer, new, smallest_stack(self.abi))?;
         }
         self.give(old, &before.bytes(self.abi))
+    }
+
+    /// rt_sigsuspend(2)。止めるシグナルを `set` の並びにして、ゲストの関数が受けるシグナルが届くまで待つ。
+    ///
+    /// # 契約
+    /// - 拒む: 並びの長さが 8 でなければ EINVAL、触れられない番地なら EFAULT
+    /// - 後: 待つ。届いたシグナルが中断し、関数から戻ると前の並びになる @test(handlers_run_like_linux)
+    /// - 変える: self.memory, self.signals
+    pub(super) fn signal_suspend(&mut self, set: u64, len: u64) -> Result<u64, Failure> {
+        if len != SET {
+            return Err(Errno::Invalid.into());
+        }
+        let set = self.given(set, 8)?.and_then(|bytes| bytes.as_array().copied()).ok_or(Errno::BadAddress)?;
+        Err(self.suspend_until_signal(u64::from_le_bytes(set)))
+    }
+
+    /// sigsuspend(2) と pause(2): 止めるシグナルを `set` にして、シグナルを待つ。
+    pub(super) const fn suspend_until_signal(&mut self, set: u64) -> Failure {
+        self.signals.suspend(set);
+        Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false })
+    }
+
+    /// rt_sigpending(2)。
+    ///
+    /// # 契約
+    /// - 拒む: 並びの長さが 8 を超えれば EINVAL、触れられない番地なら EFAULT
+    /// - 後: `at` に、届いて止めているシグナルの並びの前の `len` バイト @test(handlers_run_like_linux)
+    /// - 変える: self.memory
+    pub(super) fn signal_pending(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
+        let Some(len) = usize::try_from(len).ok().filter(|len| *len <= 8) else { return Err(Errno::Invalid.into()) };
+        let set = self.signals.pending().to_le_bytes();
+        let part = set.get(..len).unwrap_or(&set);
+        if self.memory.copy_out(at, part)? < part.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 }
