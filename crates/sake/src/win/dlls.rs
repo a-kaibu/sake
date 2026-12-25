@@ -8,7 +8,7 @@ use sake_save::{Input, LoadError, Save, Writer};
 
 use super::api::Api;
 use super::ctx::{DllState, Within};
-use super::leaf::{Loans, leaf};
+use super::leaf::{Loans, by_name, leaf};
 use super::ole32::com::Interface;
 use super::*;
 
@@ -71,6 +71,9 @@ macro_rules! dlls {
         pub struct Shared {
             $(/** `$shared_at` の状態。 */ pub $shared_at: $shared_state,)*
         }
+
+        by_name!(Own { $($own = $own_at;)* });
+        by_name!(Shared { $($shared = $shared_at;)* });
 
         $(impl DllState for $own_state {
             type Lent = Within;

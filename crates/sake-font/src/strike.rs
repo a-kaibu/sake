@@ -4,7 +4,6 @@
 //! (Windows 実機 guest/strikes.golden)。表の形は OpenType の仕様 (Microsoft Learn の EBLC と EBDT) に従う: EBLC は大きさごとの
 //! 見出し (BitmapSize、48 バイト) と、グリフの範囲ごとの索引の表 (IndexSubTable)、EBDT は像。
 
-use sake_save::Save;
 use super::ttf::Reader;
 
 /// 像を引けない理由。
@@ -105,13 +104,11 @@ pub fn bit_place(width: u8, x: u8, y: u8) -> (usize, u8) {
 }
 
 /// 面の埋め込みビットマップの表 (無い面は空)。TrueType の集まりの面は同じ表を指すことが多い。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Strikes {
     /// EBLC (像の場所)。
-    #[save(1)]
     pub places: Vec<u8>,
     /// EBDT (像)。
-    #[save(2)]
     pub images: Vec<u8>,
 }
 

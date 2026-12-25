@@ -89,7 +89,7 @@ process_globals = []
 
 [component.sake-x64]
 about = "x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う"
-dependencies = ["flux-rs", "sake-cpu", "sake-isa"]
+dependencies = ["flux-rs", "sake-cpu", "sake-isa", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -200,7 +200,7 @@ process_globals = []
 
 [component.sake-win16]
 about = "16 ビットの Windows の実行ファイル (NE) の読み取り (セグメント・再配置・入口・名前・資源) と、局所ヒープ、16 ビットと 32 ビットのハンドル・構造体・メッセージの対応。OS・ホスト・kome を知らない純粋な計算"
-dependencies = ["flux-rs"]
+dependencies = ["flux-rs", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -210,7 +210,7 @@ process_globals = []
 
 [component.sake-win64]
 about = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない"
-dependencies = ["flux-rs", "sake-isa", "sake-x64"]
+dependencies = ["flux-rs", "sake-isa", "sake-x64", "sake-save"]
 unsafe = false
 host_io = []
 io_paths = []

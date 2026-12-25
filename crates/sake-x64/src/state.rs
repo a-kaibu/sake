@@ -1,5 +1,6 @@
 //! CPU の状態: 16 個の 64 ビットの汎用レジスタ、RIP、フラグ、FS・GS の基底、16 個の 128 ビットの XMM レジスタと MXCSR、x87 の状態。
 
+use sake_save::Save;
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_cpu::fpu::Fpu;
@@ -357,30 +358,40 @@ pub const fn canonical(value: u64) -> bool {
 }
 
 /// 一つのスレッドの CPU の状態。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Cpu {
     /// 番号の順の汎用レジスタ。
+    #[save(1)]
     regs: Bank<u64>,
     /// 次に実行する命令の番地。
+    #[save(2)]
     pub rip: u64,
     /// RFLAGS (上の 32 ビットは常に 0)。
+    #[save(3)]
     pub flags: Flags,
     /// FS の基底。
+    #[save(4)]
     pub fs_base: u64,
     /// GS の基底。
+    #[save(5)]
     pub gs_base: u64,
     /// 番号の順の XMM レジスタ (小さい順のバイトの 128 ビットの値)。
+    #[save(6)]
     xmm: [u128; 16],
     /// SSE の制御と状態のレジスタ。
+    #[save(7)]
     pub mxcsr: Mxcsr,
     /// x87 の状態 (FIP・FDP は下の 32 ビット)。
+    #[save(8)]
     pub fpu: Fpu,
     /// FIP・FDP の上の 32 ビット。
+    #[save(9)]
     pub fpu_high: High,
 }
 
 /// 汎用レジスタごとに一つの値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 pub struct Bank<T>([T; 16]);
 
 impl<T: Copy> Bank<T> {
@@ -449,11 +460,13 @@ impl<T: Copy> Bank<T> {
 }
 
 /// x87 の最後の命令とオペランドの番地 (FIP・FDP) の上の 32 ビット。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct High {
     /// FIP の上の 32 ビット。
+    #[save(1)]
     pub ip: u32,
     /// FDP の上の 32 ビット。
+    #[save(2)]
     pub data: u32,
 }
 

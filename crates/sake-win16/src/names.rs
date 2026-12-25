@@ -1,5 +1,6 @@
 //! 32 ビットのハンドルとモジュールの、16 ビットの番号。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 /// 0 と、`HWND_TOPMOST` (-1) のような負の小さい数が、番号ではなく特別な意味を持つ幅。
@@ -18,9 +19,11 @@ pub trait Names {
 }
 
 /// ハンドルの対応の表。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Handles {
+    #[save(1)]
     wide: BTreeMap<u16, u32>,
+    #[save(2)]
     narrow: BTreeMap<u32, u16>,
 }
 

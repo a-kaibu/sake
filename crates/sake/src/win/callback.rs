@@ -61,95 +61,135 @@ pub enum Arg {
 }
 
 /// 手続きが戻った後の続き。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Then {
     /// 手続きの結果を関数の結果にする。
+    #[save(1)]
     Result,
     /// 手続きの結果に関わらず、この値を関数の結果にする。
-    Value(u32),
+    #[save(2)]
+    Value(#[save(1)] u32),
     /// UnhandledExceptionFilter の呼んだ未処理の例外の関数の答え ([`crate::win::kernel32::exception`])。
+    #[save(3)]
     Unhandled,
     /// DispatchMessageA と UpdateWindow が送った WM_PAINT の続き ([`crate::win::user32::paint`])。
+    #[save(4)]
     Painted {
         /// 描き直すウィンドウ。
+        #[save(1)]
         hwnd: Hwnd,
         /// 送った者。
+        #[save(2)]
         sender: crate::win::user32::paint::PaintSender,
     },
     /// 同じ手続きへの決まった呼び出しの列の続き ([`crate::win::series`])。
-    Calls(Box<crate::win::series::Calls>),
+    #[save(5)]
+    Calls(#[save(1)] Box<crate::win::series::Calls>),
     /// ゲストのオブジェクトの方法の決まった呼び出しの列の続き ([`crate::win::series`])。
-    Methods(Box<crate::win::series::Methods>),
+    #[save(6)]
+    Methods(#[save(1)] Box<crate::win::series::Methods>),
     /// 葉の DLL の続き ([`crate::win::leaf::call`])。
-    Leaf(crate::win::leaf::Resume),
+    #[save(7)]
+    Leaf(#[save(1)] crate::win::leaf::Resume),
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
+    #[save(8)]
     Service,
     /// CreateWindowExA の続き。
+    #[save(9)]
     Create {
         /// 作っているウィンドウ。
+        #[save(1)]
         hwnd: Hwnd,
         /// 戻ってきたメッセージ。
+        #[save(2)]
         step: CreateStep,
     },
     /// WindowFromPoint の送った WM_NCHITTEST の答え ([`crate::win::user32::frompoint`])。
+    #[save(10)]
     FromPoint {
         /// 尋ねたウィンドウ。
+        #[save(1)]
         hwnd: Hwnd,
         /// 画面の点。
+        #[save(2)]
         pt: crate::win::user32::Point,
     },
     /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
-    Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
+    #[save(11)]
+    Clipboard(#[save(1)] Box<crate::win::user32::clipboard::ClipStep>),
     /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::ole32::errinfo::returned`])。
-    ErrorInfo(crate::win::ole32::errinfo::Step),
+    #[save(12)]
+    ErrorInfo(#[save(1)] crate::win::ole32::errinfo::Step),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
+    #[save(13)]
     Enumerate,
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
+    #[save(14)]
     Fonts,
     /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`crate::win::user32::derived::stream::returned`])。
-    Stream(Box<crate::win::user32::derived::stream::Streaming>),
+    #[save(15)]
+    Stream(#[save(1)] Box<crate::win::user32::derived::stream::Streaming>),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
+    #[save(16)]
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
-    Retrieve(crate::win::user32::retrieve::Retrieve),
+    #[save(17)]
+    Retrieve(#[save(1)] crate::win::user32::retrieve::Retrieve),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
+    #[save(18)]
     Notify {
         /// 関数に渡す理由。
+        #[save(1)]
         reason: crate::win::TlsReason,
         /// 次に呼ぶ関数の番号。
+        #[save(2)]
         next: u32,
         /// 呼び終えた後。
+        #[save(3)]
         after: After,
     },
     /// 実行中に読み込むか放すゲストの DLL の DllMain の戻り ([`crate::win::kernel32::dynamic`])。
+    #[save(19)]
     Library,
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
+    #[save(20)]
     Fls {
         /// 残りの関数と値。
+        #[save(1)]
         pending: Vec<FlsCleanup>,
         /// 呼び終えた後。
+        #[save(2)]
         done: FlsDone,
     },
     /// DialogBoxParamA の続き ([`crate::win::user32::dialog::step`])。
+    #[save(21)]
     Dialog {
         /// 作っているダイアログ。
+        #[save(1)]
         hwnd: Hwnd,
         /// 戻ってきたメッセージ。
+        #[save(2)]
         step: crate::win::user32::dialog::DialogStep,
     },
     /// DefDlgProcA がダイアログの手続きを呼んだ続き ([`crate::win::user32::dialog::def_dlg_returned`])。
+    #[save(22)]
     DefDlg {
         /// ダイアログ。
+        #[save(1)]
         hwnd: Hwnd,
         /// メッセージ。
+        #[save(2)]
         message: u32,
         /// 引数。
+        #[save(3)]
         wparam: u32,
         /// 引数。
+        #[save(4)]
         lparam: u32,
     },
     /// DestroyWindow の続き。
-    Destroy(Box<crate::win::user32::Destruction>),
+    #[save(23)]
+    Destroy(#[save(1)] Box<crate::win::user32::Destruction>),
 }
 
 /// 続き一つの大きさの上限 (バイト)。手続きを呼ぶたびに続きを一つ積むので、一つの腕の欄が増えると全ての呼び出しの確保が増える
@@ -239,14 +279,18 @@ pub struct Callback {
 }
 
 /// 呼び出し中の手続きの記録。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(super) struct Saved {
+    #[save(1)]
     then: Then,
     /// 元の関数から戻るときの枠。
+    #[save(2)]
     frame: Frame,
     /// 積む前の ESP。
+    #[save(3)]
     esp: u32,
     /// [`Arg::Block`] を置いたアドレスと長さ (引数の順)。
+    #[save(4)]
     blocks: Vec<(Va, usize)>,
 }
 

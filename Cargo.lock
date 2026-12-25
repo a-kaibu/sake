@@ -1392,6 +1392,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-save",
 ]
 
 [[package]]
@@ -1403,6 +1404,7 @@ dependencies = [
  "proptest",
  "sake-harness",
  "sake-isa",
+ "sake-save",
  "sake-testkit",
  "sake-x64",
 ]
@@ -1476,6 +1478,7 @@ dependencies = [
  "sake-cpu",
  "sake-harness",
  "sake-isa",
+ "sake-save",
 ]
 
 [[package]]

@@ -6,7 +6,7 @@ use sake_win16::layout::{self, Field};
 use sake_win16::message::{Refused, Shape, Thin, Wide, answers_handle, shape};
 
 use super::cases::Win16Case;
-use super::gate::{Settle, Arg, UNCHANGED, Returned};
+use super::gate::{Settle, Arg, Returned};
 use super::layout::{bytes16, put16, refused, widened_at};
 use super::outside;
 use crate::end::End;
@@ -148,26 +148,26 @@ pub(super) fn narrow_call(win: &mut Windows, env: &mut Env<'_>, [hwnd, message, 
     let kind = shape(message, word).ok_or_else(|| unshaped(Refused::Unlisted))?;
     let hwnd = win.narrow_handle(hwnd)?;
     let thin = sake_win16::message::narrow(win, from).map_err(unshaped)?;
-    let answer = if answers_handle(message) { Settle(|win, _, returned| Ok(win.wide_handle(returned.value))) } else { UNCHANGED };
+    let answer = if answers_handle(message) { Settle::Handle } else { Settle::Unchanged };
     let one = |bytes| vec![Copy16 { bytes, links: Vec::new() }];
     let (copies, answer, keep) = match kind {
         _ if long_param == 0 => (Vec::new(), answer, Vec::new()),
         Shape::Plain | Shape::Signed | Shape::WordHandle | Shape::LongHandle | Shape::HandleLow | Shape::HandleHigh | Shape::Color(_) => (Vec::new(), answer, Vec::new()),
-        Shape::Struct(fields) => (one(structure(win, env, long_param, fields)?), Settle(written_back), vec![message, word, long_param]),
+        Shape::Struct(fields) => (one(structure(win, env, long_param, fields)?), Settle::Written, vec![message, word, long_param]),
         Shape::Sizes => {
             let position = bytes16(win, env, Va::new(long_param.wrapping_add(48)), 4)?;
             let position = structure(win, env, long_at(&position, 0)?, layout::POSITION)?;
             let mut bytes = structure(win, env, long_param, layout::RECTS)?;
             bytes.extend_from_slice(&[0; 4]);
             let copies = vec![Copy16 { bytes: position, links: Vec::new() }, Copy16 { bytes, links: vec![(SIZES_LINK, 0)] }];
-            (copies, Settle(written_back), vec![message, word, long_param])
+            (copies, Settle::Written, vec![message, word, long_param])
         }
-        Shape::Create => (creation(win, env, long_param)?, UNCHANGED, Vec::new()),
-        Shape::Text => (one(string_at(win, env, long_param)?), UNCHANGED, Vec::new()),
+        Shape::Create => (creation(win, env, long_param)?, Settle::Unchanged, Vec::new()),
+        Shape::Text => (one(string_at(win, env, long_param)?), Settle::Unchanged, Vec::new()),
         Shape::Fill => {
             let room = word.min(TEXT_ROOM);
             let bytes = vec![0; usize::try_from(room.max(1)).map_err(|_| state("WM_GETTEXT"))?];
-            (one(bytes), Settle(filled_back), vec![long_param, room])
+            (one(bytes), Settle::Filled, vec![long_param, room])
         }
     };
     let last = if copies.is_empty() { Last::Value(thin.long) } else { Last::Copy };
@@ -185,8 +185,8 @@ pub(super) fn narrow_call(win: &mut Windows, env: &mut Env<'_>, [hwnd, message, 
 /// - 失敗: 変えうる env — 写す途中で止まる
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-#[flux_rs::spec(fn(&mut Windows, &mut Env, &Returned) -> Result<u32, End>)]
-fn filled_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Result<u32, End> {
+#[flux_rs::spec(fn(&Windows, &mut Env, &Returned) -> Result<u32, End>)]
+pub(super) fn filled_back(win: &Windows, env: &mut Env<'_>, returned: &Returned) -> Result<u32, End> {
     let (&[to, room], Some(at)) = (&returned.keep[..], returned.scratch.last()) else { return Err(state("WM_GETTEXT")) };
     let len = usize::try_from((returned.value & 0xFFFF).saturating_add(1).min(room)).map_err(|_| state("WM_GETTEXT"))?;
     let bytes = bytes16(win, env, *at, len)?;
@@ -204,7 +204,7 @@ fn filled_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Res
 ///
 /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Returned) -> Result<u32, End>)]
-fn written_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Result<u32, End> {
+pub(super) fn written_back(win: &mut Windows, env: &mut Env<'_>, returned: &Returned) -> Result<u32, End> {
     let [message, word, to] = returned.keep[..] else { return Err(state("メッセージの書き戻し")) };
     let (Some(fields), Some(at)) = (written(message, word), returned.scratch.last()) else { return Err(state("メッセージの書き戻し")) };
     let after = bytes16(win, env, *at, layout::thin_len(fields))?;

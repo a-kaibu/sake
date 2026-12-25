@@ -6,6 +6,7 @@
 //! 塊は 4 の倍数の位置に置き、ハンドルは 4 で割って 2 余る位置にする。固定の塊のハンドルは塊の位置そのものなので、二つは
 //! 値だけで分かれる。
 
+use sake_save::Save;
 use std::collections::BTreeMap;
 
 /// 塊の位置と大きさの刻み。
@@ -14,39 +15,50 @@ const GRAIN: u32 = 4;
 const HANDLE: u16 = 2;
 
 /// 塊の持ち主。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Owner {
     /// 固定の塊。
+    #[save(1)]
     Fixed,
     /// ハンドルの欄。
+    #[save(2)]
     Slot,
     /// 動かせる塊の中身。
+    #[save(3)]
     Movable,
 }
 
 /// ヒープの中の一続きの範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Piece {
+    #[save(1)]
     owner: Owner,
     /// 求められたバイト数。
+    #[save(2)]
     size: u16,
 }
 
 /// 動かせる塊。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Movable {
     /// 中身の位置。捨てた塊には無い。
+    #[save(1)]
     at: Option<u16>,
     /// 錠の数。
+    #[save(2)]
     locks: u8,
 }
 
 /// 局所ヒープ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Local {
+    #[save(1)]
     first: u32,
+    #[save(2)]
     end: u32,
+    #[save(3)]
     pieces: BTreeMap<u16, Piece>,
+    #[save(4)]
     handles: BTreeMap<u16, Movable>,
 }
 

@@ -12,7 +12,7 @@ use super::world::loaded;
 use super::{ENTRY_SLOT, Task, outside};
 use crate::end::{End, Exception, Touch, Unsupported};
 use crate::guest::Va;
-use crate::win::leaf::Loans;
+use crate::win::leaf::{Loans, by_row};
 use crate::win::api::Dll;
 use crate::win::env::abi::{self, Guest};
 use crate::win::error::{STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO};
@@ -88,32 +88,62 @@ pub(super) struct Returned {
 }
 
 /// 32 ビットの関数の戻った値の受け取り方 (答えは DX:AX)。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub(super) enum AfterFlat {
-    /// 専用の関数。
-    Own(fn(&mut Windows, &mut Env<'_>, &Returned) -> Result<u32, End>),
+    /// 値をそのまま返す。
+    #[save(1)]
+    Plain,
     /// 表の関数の引数と答えの種類の通り。
-    Thunk(&'static Api16),
+    #[save(2)]
+    Thunk(#[save(1)] &'static Api16),
+    /// ウィンドウのハンドルを 16 ビットの番号にする (CreateWindow)。
+    #[save(3)]
+    Window,
+    /// 既定の手続きが書いた構造体を写す (DefWindowProc)。
+    #[save(4)]
+    Defaulted,
+    /// 取り出したメッセージを写す (GetMessage・PeekMessage)。
+    #[save(5)]
+    Message,
+    /// 描画の道具の中身を写す (GetObject)。
+    #[save(6)]
+    Object,
+    /// 文字列の大きさを DX:AX に詰める (GetTextExtent)。
+    #[save(7)]
+    Extent,
+    /// 書体の寸法を写す (GetTextMetrics)。
+    #[save(8)]
+    Metrics,
 }
 
-/// 値をそのまま DX:AX に返す。
-pub(super) const PLAIN: AfterFlat = AfterFlat::Own(|_, _, returned| Ok(returned.value));
-
 /// 16 ビットの手続きが戻った後の、32 ビットの呼び出し元への値の返し方 (DX:AX と 16 ビットのスタックの写しの番地)。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Settle(pub(super) fn(&mut Windows, &mut Env<'_>, &Returned) -> Result<u32, End>);
-
-/// DX:AX をそのまま返す。
-pub(super) const UNCHANGED: Settle = Settle(|_, _, returned| Ok(returned.value));
+#[derive(Clone, Copy, Debug, Save)]
+pub(super) enum Settle {
+    /// DX:AX をそのまま返す。
+    #[save(1)]
+    Unchanged,
+    /// 16 ビットの番号のハンドルを 32 ビットにする。
+    #[save(2)]
+    Handle,
+    /// 手続きが写しで変えた欄を、元の構造体へ写す。
+    #[save(3)]
+    Written,
+    /// 手続きが写しに書いた文字列を写す。
+    #[save(4)]
+    Filled,
+}
 
 /// 形の切り替わりの一段。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 pub(super) enum Level {
     /// 16 ビットから 32 ビットの関数を呼んでいる。
-    Flat { back: AfterFlat, keep: Vec<u32>, scratch: Vec<Va>, esp: u32 },
+    #[save(1)]
+    Flat { #[save(1)] back: AfterFlat, #[save(2)] keep: Vec<u32>, #[save(3)] scratch: Vec<Va>, #[save(4)] esp: u32 },
     /// 32 ビットから 16 ビットの手続きを呼んでいる。
-    Procedure { answer: Settle, keep: Vec<u32>, scratch: Vec<Va>, frame: Frame, cpu: Box<SegCpu> },
+    #[save(2)]
+    Procedure { #[save(1)] answer: Settle, #[save(2)] keep: Vec<u32>, #[save(3)] scratch: Vec<Va>, #[save(4)] frame: Frame, #[save(5)] cpu: Box<SegCpu> },
     /// タスクは終わるか、例外を配っている。
+    #[save(3)]
     Leaving,
 }
 
@@ -130,6 +160,8 @@ pub(super) struct Api16 {
     pub(super) call: Call,
 }
 
+by_row!(&'static Api16, super::kernel::find);
+
 /// 関数の作り。
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Call {
@@ -143,12 +175,14 @@ pub(super) enum Call {
 const PROCEDURE_RETURN: u32 = 0xFFFC;
 
 /// API の入口の一つ。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub(in crate::win) enum Entry {
     /// 実装している関数。
-    Api(&'static Api16),
+    #[save(1)]
+    Api(#[save(1)] &'static Api16),
     /// 実装していない関数。
-    Missing { module: String, symbol: String },
+    #[save(2)]
+    Missing { #[save(1)] module: String, #[save(2)] symbol: String },
 }
 
 impl Windows {
@@ -381,7 +415,13 @@ impl Windows {
         self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.set_reg(Reg::Esp, esp);
         let returned = Returned { value, keep, scratch };
         let value = match back {
-            AfterFlat::Own(back) => back(self, env, &returned)?,
+            AfterFlat::Plain => returned.value,
+            AfterFlat::Window => u32::from(self.narrow_handle(returned.value)?),
+            AfterFlat::Defaulted => super::user::defaulted_back(self, env, &returned)?,
+            AfterFlat::Message => super::user::message_back(self, env, &returned)?,
+            AfterFlat::Object => super::gdi::object_back(self, env, &returned)?,
+            AfterFlat::Extent => super::gdi::extent_back(self, env, &returned)?,
+            AfterFlat::Metrics => super::gdi::metrics_back(self, env, &returned)?,
             AfterFlat::Thunk(api) => match api.call {
                 Call::Thunk { answer, .. } => super::thunk::back(self, env, api, answer, &returned)?,
                 Call::Own(_) => return Err(state("表に無い受け取り方")),
@@ -468,7 +508,13 @@ impl Windows {
         let value = task.cpu.cpu.reg(Reg::Eax) & 0xFFFF | task.cpu.cpu.reg(Reg::Edx) << 16;
         let Some(Level::Procedure { answer, keep, scratch, frame, cpu }) = task.levels.pop() else { return Err(state("16 ビットの手続きを呼んでいない")) };
         task.cpu = *cpu;
-        let value = (answer.0)(self, env, &Returned { value, keep, scratch })?;
+        let returned = Returned { value, keep, scratch };
+        let value = match answer {
+            Settle::Unchanged => value,
+            Settle::Handle => self.wide_handle(value),
+            Settle::Written => message::written_back(self, env, &returned)?,
+            Settle::Filled => message::filled_back(self, env, &returned)?,
+        };
         self.resume(env, thread, frame, value)
     }
 

@@ -21,7 +21,7 @@ impl Reloading {
         self.lent = self.lent.wrapping_add(1);
         if self.lent.is_power_of_two() {
             let saved = write(&self.all);
-            let loaded = read_with::<All>(&saved, &SHELF);
+            let loaded = read_with::<All>(&saved, &[&SHELF]);
             assert_eq!(loaded.as_ref().map(|all| write(all) == saved), Ok(true), "読み直した状態は同じ保存になる");
             if let Ok(all) = loaded {
                 self.all = all;

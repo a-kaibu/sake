@@ -10,7 +10,7 @@ use super::user32::User;
 /// 書いて読んだ状態は、書き直すと同じバイト列になる。
 fn returns<T: Save + Default>() {
     let bytes = write(&T::default());
-    let state: T = read_with(&bytes, &Shelf::BASE).unwrap();
+    let state: T = read_with(&bytes, &[&Shelf::BASE]).unwrap();
     assert_eq!(write(&state), bytes);
 }
 

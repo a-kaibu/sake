@@ -5,6 +5,7 @@
 //! [`CASES`] の同じ組の文字で止める (ゲストへ推測した値を返さない)。C の側が渡す組は、どれも
 //! [`CASES`] になければならない。
 
+use sake_save::Save;
 use crate::win::cases::CrtCase;
 use crate::win::abi::{self, Guest};
 use super::api::{Api, api, unsupported};
@@ -377,7 +378,7 @@ fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
 
 /// sake の C のランタイムの口の状態 (プロセスの [`crate::win::Windows`] の一部)。この口は自分の状態を持たず、
 /// 触れるのはプロセスの核だけであることを、空の型で表す。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub struct Crt;
 
 /// この DLL の関数の表。win/crt/ の下の `static APIS` を全て並べる。

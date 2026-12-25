@@ -89,27 +89,35 @@ struct Floats {
 }
 
 /// 眠っているファイバーの、続けるのに要るもの。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Asleep {
     /// SwitchToFiber から戻った所の CPU の状態 (x87 と SSE の部分は使わない)。
+    #[save(1)]
     cpu: Cpu,
     /// 例外の登録の連なりの先頭。
+    #[save(2)]
     chain: u32,
+    #[save(3)]
     stack: Stack,
     /// 呼び出し中のゲストの手続き。
+    #[save(4)]
     callbacks: Vec<Saved>,
 }
 
 /// ファイバーがどこにいるか。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 enum Place {
     /// このスレッドの上で動いている。
-    Running(ThreadId),
+    #[save(1)]
+    Running(#[save(1)] ThreadId),
     /// 作ってから一度も動いていない。始める関数とその引数、スタック。
-    Fresh { start: u32, parameter: u32, stack: Stack },
+    #[save(2)]
+    Fresh { #[save(1)] start: u32, #[save(2)] parameter: u32, #[save(3)] stack: Stack },
     /// 切り替えて離れた。
-    Asleep(Box<Asleep>),
+    #[save(3)]
+    Asleep(#[save(1)] Box<Asleep>),
     /// 動いていたスレッドが終わった (スタックは無い)。
+    #[save(4)]
     Ended,
 }
 
@@ -177,19 +185,23 @@ const fn deleting(standing: Standing) -> Act {
 }
 
 /// 一つのファイバー。
-#[derive(Debug)]
+#[derive(Debug, Save)]
 struct Fiber {
     /// 制御の値を持つファイバーなら、眠る間の (まだ動いていなければ始めの) 値。
+    #[save(1)]
     floats: Option<Floats>,
+    #[save(2)]
     place: Place,
 }
 
 /// プロセスのファイバー。
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Save)]
 pub(in crate::win) struct Fibers {
     /// 記録の番地から。
+    #[save(1)]
     known: BTreeMap<u32, Fiber>,
     /// スレッドの上で今動いているファイバー。
+    #[save(2)]
     current: BTreeMap<ThreadId, u32>,
 }
 

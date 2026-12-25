@@ -2,6 +2,7 @@
 //!
 //! 参照実行器 ([`crate::exec`]) とコンパイラは、どちらもこの表現から出発する。
 
+use sake_save::Save;
 use crate::alu::{Cond, Shift};
 use crate::segmented::SegReg;
 use crate::state::{Reg, RegRef, Width};
@@ -25,11 +26,13 @@ pub enum Seg {
 /// 番地の幅 (0x67 の接頭辞で 16 ビット)。メモリのオペランドの実効アドレスと、文字列命令・LOOP・JCXZ・
 /// XLAT の使う ESI・EDI・ECX・EBX の幅を決める。
 #[flux_rs::reflect]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum AddrSize {
     /// 32 ビット (接頭辞なし)。
+    #[save(1)]
     A32,
     /// 16 ビット (0x67)。実効アドレスは 2^16 で回り、文字列命令は SI・DI・CX を使う。
+    #[save(2)]
     A16,
 }
 

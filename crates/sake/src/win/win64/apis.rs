@@ -3,8 +3,9 @@
 //! 引数と答えの形は型の表 ([`sake_win64::types`]) にあるが、型からは決まらないこと (失敗したときに出力の構造体を書くか、戻った後も
 //! 構造体を使うか、幅で変わる振る舞いが無いか) は関数ごとに確かめる。表に無い関数は、32 ビットの実装があっても呼ばない。
 
-use sake_save::{Input, LoadError, Save, Writer};
 use sake_win64::types::{self, Function, Kind, Value};
+
+use crate::win::leaf::by_row;
 
 /// 表。列は DLL、名前、出力の構造体を書いたと分かる答え、戻った後も使われるので 0 だけを受け取る引数、32 ビットの関数が x64 の形のまま扱う
 /// 引数 (x64 のコードの番地か、x64 の形で読み書きする構造体の番地)。
@@ -94,17 +95,7 @@ impl Wide {
     }
 }
 
-/// DLL と名前で書く。形と約束は、読む側の表から引き直す。
-impl Save for Wide {
-    fn save(&self, out: &mut Writer) {
-        (String::from(self.module), String::from(self.name)).save(out);
-    }
-
-    fn load(input: Input<'_>) -> Result<Wide, LoadError> {
-        let (module, name) = <(String, String)>::load(input)?;
-        Wide::find(&module, &name).ok_or(LoadError::Newer)
-    }
-}
+by_row!(Wide, Wide::find);
 
 #[cfg(test)]
 mod tests {

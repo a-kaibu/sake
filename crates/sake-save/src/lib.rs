@@ -85,7 +85,7 @@ pub enum LoadError {
     Malformed,
     /// この版が知らない並べ方、欄、種類がある (後の版が書いた保存)。
     Newer,
-    /// 値が指す静的な表を、読み手が渡していない ([`read_with`])。
+    /// 値が名前で指すもの (静的な表、機械のフォント) を、読み手が渡していない ([`read_with`])。
     Unlinked,
 }
 
@@ -93,7 +93,7 @@ pub enum LoadError {
 #[derive(Clone, Copy, Debug)]
 pub struct Input<'a> {
     bytes: &'a [u8],
-    tables: &'a dyn Any,
+    tables: &'a [&'a dyn Any],
 }
 
 impl<'a> Input<'a> {
@@ -109,7 +109,7 @@ impl<'a> Input<'a> {
     ///
     /// 読み手が `T` を渡していなければ `Unlinked`。
     pub fn tables<T: 'static>(self) -> Result<&'a T, LoadError> {
-        self.tables.downcast_ref().ok_or(LoadError::Unlinked)
+        self.tables.iter().find_map(|table| table.downcast_ref()).ok_or(LoadError::Unlinked)
     }
 
     /// 同じ表を持つ、別の区切り。
@@ -294,7 +294,7 @@ pub fn write(state: &impl Save) -> Vec<u8> {
 ///
 /// 保存の形をしていなければ `Malformed`、後の版が書いたものなら `Newer`。
 pub fn read<T: Save>(input: &[u8]) -> Result<T, LoadError> {
-    read_with(input, &())
+    read_with(input, &[])
 }
 
 /// 静的な表 `tables` を指しうる状態を、[`write`] の保存から作り直す ([`Input::tables`])。
@@ -302,7 +302,7 @@ pub fn read<T: Save>(input: &[u8]) -> Result<T, LoadError> {
 /// # Errors
 ///
 /// [`read`] と同じ。`tables` に無いものを指していれば、その値の読み方が決めた理由。
-pub fn read_with<T: Save>(input: &[u8], tables: &dyn Any) -> Result<T, LoadError> {
+pub fn read_with<T: Save>(input: &[u8], tables: &[&dyn Any]) -> Result<T, LoadError> {
     let (format, body) = number(input.strip_prefix(MAGIC).ok_or(LoadError::Malformed)?)?;
     if format != FORMAT {
         return Err(LoadError::Newer);

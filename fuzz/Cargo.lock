@@ -743,6 +743,7 @@ name = "sake-win16"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-save",
 ]
 
 [[package]]
@@ -751,6 +752,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "sake-isa",
+ "sake-save",
  "sake-x64",
 ]
 
@@ -818,6 +820,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-isa",
+ "sake-save",
 ]
 
 [[package]]
