@@ -97,8 +97,9 @@ impl Plane {
         }
     }
 
-    /// 画素の点。
-    fn pixel(&self, at: (i32, i32)) -> (i64, i64) {
+    /// 画素の点 (LPtoDP の丸め)。
+    #[must_use]
+    pub fn pixel(&self, at: (i32, i32)) -> (i64, i64) {
         match self {
             Plane::Shift(across, down) => (i64::from(at.0).saturating_add(*across), i64::from(at.1).saturating_add(*down)),
             Plane::Pixels(map, bits) | Plane::World(map, bits, _) => {

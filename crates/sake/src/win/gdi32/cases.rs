@@ -67,7 +67,6 @@ cases! {
         NameInvalidCp932 = "932 の画面で CP932 として正しくない名前",
         NameWithoutNul = "NUL の無い名前",
         NegativeLength = "負の長さ",
-        NegativeWidthOrHeight = "負の幅か高さ",
         NonAsciiChar = "ASCII でない文字",
         NonAsciiCharacter = "ASCII 外の文字",
         NonDcGdiObject = "DC でない GDI のオブジェクト",

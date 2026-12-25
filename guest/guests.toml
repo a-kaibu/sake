@@ -397,6 +397,11 @@ about = "伸縮と裏返しのある写像の下の GDI の描画のゲスト (`
 golden = true
 
 [[guest]]
+name = "patworld"
+about = "回転や傾けの下の PatBlt と、負の幅か高さの PatBlt と BitBlt のゲスト (`guest/patworld.c`)。"
+golden = true
+
+[[guest]]
 name = "gdihatch"
 about = "GDI の網かけのブラシのゲスト (`guest/gdihatch.c`)。"
 golden = true
