@@ -4,7 +4,7 @@ use sake_num::Clamped;
 use crate::guest::Va;
 use crate::win::args::{DataLength, Hdc, Number};
 use crate::win::cases::Gdi32Case;
-use sake_raster::gdi::figure::{Figure, Spot, whole};
+use sake_raster::gdi::figure::{Figure, Spot};
 
 use super::*;
 use crate::win::ctx::Ctx;
@@ -12,37 +12,31 @@ use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
 
-/// 装置の点の loop の閉じた輪郭。頂点が無ければ `None`。
-fn ring(verts: &[(i64, i64)]) -> Option<Figure> {
-    let verts: Vec<Spot> = verts.iter().map(|&at| whole(at)).collect();
-    Figure::polyline(&verts, true)
-}
-
 /// loop の中を選んだブラシで一度に塗り、それぞれの辺を選んだペンで引く。
 ///
 /// # 契約
-/// - 前: `loops` の頂点は装置の座標、`canvas` は描ける面
+/// - 前: `loops` の頂点は 28.4 の装置の座標、`canvas` は描ける面
 /// - 拒む: `pen_frame`・`pattern`・`trace` の拒むものは `End`
 /// - 後: 中空のブラシなら塗らず、PS_NULL なら辺を引かない。辺の破線は loop ごとに位相 0 から始まる @test(sake::guests gdipoly::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &[Vec<(i64, i64)>]) -> Result<(), End>)]
-fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, loops: &[Vec<(i64, i64)>]) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &[Vec<Spot>]) -> Result<(), End>)]
+fn draw_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, loops: &[Vec<Spot>]) -> Result<(), End> {
     let target = canvas.target();
     let frame = pen_frame(ctx, api, canvas)?;
-    let rows = raster::rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-    let rings: Vec<Figure> = loops.iter().filter_map(|verts| ring(verts)).collect();
+    let rows = scan::polygon_rows(loops, target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
+    let rings: Vec<Figure> = loops.iter().filter_map(|verts| Figure::polyline(verts, true)).collect();
     enclose(ctx, api, canvas, frame.as_ref(), Phase::Afresh, &rings, &rows)
 }
 
-/// 装置の座標の loop を、記録の途中ならパスの閉じた図形にし、他では描く。
-fn put_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sink: &Sink, loops: &[Vec<(i64, i64)>]) -> Result<(), End> {
+/// 28.4 の装置の座標の loop を、記録の途中ならパスの閉じた図形にし、他では描く。
+fn put_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sink: &Sink, loops: &[Vec<Spot>]) -> Result<(), End> {
     match sink {
         Sink::Path(tape) => tape.record(ctx, |path| {
             for verts in loops {
-                path.add(ring(verts));
+                path.add(Figure::polyline(verts, true));
             }
         }),
         Sink::Canvas(canvas) => draw_loops(ctx, api, canvas, loops),
@@ -65,9 +59,8 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
         return Ok(reply);
     }
     let sink = sink(ctx, API, dc)?;
-    // 頂点を読んで装置の座標にする。
     // 読めない点の列はエラーを変えずに FALSE (guest/gdibadptr.golden の poly)。
-    let Some(verts) = read_readable_points(ctx, &sink.lay(API)?, points.get(), count.0)? else { return Ok(Reply::Return(FALSE)) };
+    let Some(verts) = read_readable_points(ctx, &sink.plane(API)?, points.get(), count.0)? else { return Ok(Reply::Return(FALSE)) };
     put_loops(ctx, API, &sink, &[verts])?;
     Ok(Reply::Return(TRUE))
 }
@@ -102,9 +95,9 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
         ns.push(n);
     }
-    let all = read_points(ctx, API, &sink.lay(API)?, points.get(), total)?;
+    let all = read_points(ctx, API, &sink.plane(API)?, points.get(), total)?;
     // loop に分ける。
-    let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
+    let mut loops: Vec<Vec<Spot>> = Vec::new();
     let mut at = 0usize;
     for n in &ns {
         let len = usize::clamped(*n);

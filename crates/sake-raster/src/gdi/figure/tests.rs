@@ -2,6 +2,7 @@ use proptest::prelude::*;
 
 use crate::gdi::arc::{Reach, Turn};
 use super::super::region::Area;
+use crate::gdi::plane::{Frame, Plane};
 use super::{Figure, Segment, whole};
 
 proptest! {
@@ -25,7 +26,8 @@ proptest! {
         };
         let frame = (Some(left.saturating_mul(16)), Some(top.saturating_mul(16)), Some(area.right.saturating_sub(1).saturating_mul(16)), Some(area.bottom.saturating_sub(1).saturating_mul(16)));
         for turn in [Turn::Counterclockwise, Turn::Clockwise] {
-            for figure in [Figure::rectangle(area, turn), Figure::ellipse(area, turn, Reach::Framed).unwrap(), Figure::round_rect(area, corner, turn, Reach::Framed)] {
+            let boxed = Frame::of_pixels(area, Reach::Framed, turn).unwrap();
+            for figure in [Figure::rectangle(&boxed), Figure::ellipse(&boxed).unwrap(), Figure::round_rect(&boxed, corner)] {
                 prop_assert!(figure.closed);
                 prop_assert_eq!(bounds(&figure), frame);
             }
@@ -34,17 +36,16 @@ proptest! {
 }
 
 #[test]
-fn an_empty_box_has_no_ellipse_or_arc() {
+fn an_empty_box_has_no_figure() {
     let area = Area { left: 3, top: 4, right: 3, bottom: 9 };
-    assert_eq!(Figure::ellipse(area, Turn::Counterclockwise, Reach::Framed), None);
-    assert_eq!(Figure::arc(area, ((0, 0), (1, 1)), Turn::Clockwise, Reach::Framed, super::Slice::Pie), None);
+    assert_eq!(Frame::of_pixels(area, Reach::Framed, Turn::Counterclockwise), None);
     assert_eq!(Segment::Line((1, 2)).end(), (1, 2));
 }
 
 #[test]
 fn angle_arcs_match_the_measured_paths() {
     let arc = |x, y, radius, start, sweep| {
-        let figure = Figure::angle_arc((x, y), radius, start, sweep).unwrap();
+        let figure = Figure::angle_arc(&Plane::Shift(0, 0), (x, y), radius, start, sweep).unwrap();
         let mut points = vec![figure.start];
         for segment in &figure.segments {
             match *segment {
@@ -62,5 +63,5 @@ fn angle_arcs_match_the_measured_paths() {
     let up = low.saturating_add(16);
     let right = high.saturating_sub(15);
     assert_eq!(arc(0, 0, (1 << 27) - 1, 0.0, 90.0), [(right, low), (right, low.saturating_add(9)), (right.saturating_add(7), up), (low, up), (low, up), (low, up), (low, up)]);
-    assert_eq!(Figure::angle_arc((0, 0), 1 << 31, 0.0, 45.0), None);
+    assert_eq!(Figure::angle_arc(&Plane::Shift(0, 0), (0, 0), 1 << 31, 0.0, 45.0), None);
 }

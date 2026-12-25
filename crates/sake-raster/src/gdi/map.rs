@@ -425,10 +425,20 @@ impl Mapping {
     /// 論理の点の装置の点 (LPtoDP と同じ丸め)。
     ///
     /// # 契約
-    /// - 後: ページの写像は拡大した点と原点の分をそれぞれ 28.4 にして足し、世界の変換は単精度の行列を厳密に掛ける。どちらも
-    ///   最後に一度、中央を上へ画素にする @test(points_follow_the_measured_rounding)
+    /// - 後: [`Mapping::to_fixed`] の点を、中央を上へ画素にする @test(points_follow_the_measured_rounding)
     #[must_use]
     pub fn to_device(&self, point: (i32, i32), bits: Bits) -> (i32, i32) {
+        let pixel = |fixed: i64| i32::clamped(fixed.saturating_add(8).div_euclid(16));
+        let (x, y) = self.to_fixed(point, bits);
+        (pixel(x), pixel(y))
+    }
+
+    /// 論理の点の、28.4 の装置の点。
+    ///
+    /// # 契約
+    /// - 後: ページの写像は拡大した点と原点の分をそれぞれ 28.4 にして足し、世界の変換は単精度の行列を厳密に掛ける @test(points_follow_the_measured_rounding)
+    #[must_use]
+    pub fn to_fixed(&self, point: (i32, i32), bits: Bits) -> (i64, i64) {
         let truncated = self.truncates(bits);
         if self.worldly() {
             let Some([a, b, c, d, x, y]) = self.device_matrix() else {
@@ -437,7 +447,7 @@ impl Mapping {
             let axis = |first: f32, second: f32, offset: f32| {
                 let scaled = (f64::from(point.0) * f64::from(first) + f64::from(point.1) * f64::from(second)) * 16.0;
                 let scaled = if truncated { scaled.trunc() } else { scaled.round() };
-                whole(((scaled + (f64::from(offset) * 16.0).round() + 8.0) / 16.0).floor())
+                crate::single::floor_i64(scaled + (f64::from(offset) * 16.0).round())
             };
             return (axis(a, c, x), axis(b, d, y));
         }
@@ -447,8 +457,7 @@ impl Mapping {
             let product = value.saturating_mul(over);
             let scaled = if truncated { product.saturating_mul(16).checked_div(under).unwrap_or(0) } else { sixteenths(product, under) };
             let offset = sixteenths(viewport.saturating_mul(under).saturating_sub(window.saturating_mul(over)), under);
-            let pixel = scaled.saturating_add(offset).saturating_add(8).div_euclid(16);
-            i32::clamped(pixel)
+            i64::clamped(scaled.saturating_add(offset))
         };
         (
             axis(point.0, self.window_ext.0, extent.0, self.window_org.0, self.viewport_org.0),

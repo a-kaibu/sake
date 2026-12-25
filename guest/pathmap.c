@@ -2,7 +2,7 @@
  * 伸縮と世界の変換の下で記録したパスの点。
  *
  * 「写像.図形.番号=返り値 点の数 点の並び」。点は 1/16 画素の単位で、書き方は widenpath.c と同じ。
- * 写像の 0〜7 は GM_COMPATIBLE の MM_ANISOTROPIC、8〜15 は GM_ADVANCED の世界の変換。
+ * 「bare」は PS_NULL のペンを選んだときの図形。写像の 0〜7 は GM_COMPATIBLE の MM_ANISOTROPIC、8〜15 は GM_ADVANCED の世界の変換。
  */
 #include "widen.h"
 
@@ -68,6 +68,35 @@ static BOOL recorded(HDC dc, LONG kind) {
     return ok;
 }
 
+static void traced(HDC dc, const char *tag, LONG map, LONG kind, LONG turn) {
+    BOOL ok;
+    if (map < 8) {
+        const LONG *m = stretches[map];
+        SetMapMode(dc, 8);
+        SetWindowExtEx(dc, m[0], m[1], NULL);
+        SetViewportExtEx(dc, m[2], m[3], NULL);
+        SetWindowOrgEx(dc, m[4], m[5], NULL);
+        SetViewportOrgEx(dc, m[6], m[7], NULL);
+    } else {
+        SetGraphicsMode(dc, 2);
+        SetWorldTransform(dc, worlds[map - 8]);
+    }
+    SetArcDirection(dc, 1 + turn % 2);
+    BeginPath(dc);
+    ok = recorded(dc, kind);
+    EndPath(dc);
+    SetWorldTransform(dc, worlds[7]);
+    SetGraphicsMode(dc, 1);
+    SetWindowOrgEx(dc, 0, 0, NULL);
+    SetViewportOrgEx(dc, 0, 0, NULL);
+    name(tag, map, kind, turn);
+    ch('=');
+    num(ok);
+    ch(' ');
+    list(sixteenths(dc));
+    AbortPath(dc);
+}
+
 void entry(void) {
     HDC dc;
     LONG map, kind, turn;
@@ -77,32 +106,15 @@ void entry(void) {
     for (map = 0; map < 16; map++) {
         for (kind = 0; kind < 13; kind++) {
             for (turn = 0; turn < 5; turn++) {
-                BOOL ok;
-                if (map < 8) {
-                    const LONG *m = stretches[map];
-                    SetMapMode(dc, 8);
-                    SetWindowExtEx(dc, m[0], m[1], NULL);
-                    SetViewportExtEx(dc, m[2], m[3], NULL);
-                    SetWindowOrgEx(dc, m[4], m[5], NULL);
-                    SetViewportOrgEx(dc, m[6], m[7], NULL);
-                } else {
-                    SetGraphicsMode(dc, 2);
-                    SetWorldTransform(dc, worlds[map - 8]);
-                }
-                SetArcDirection(dc, 1 + turn % 2);
-                BeginPath(dc);
-                ok = recorded(dc, kind);
-                EndPath(dc);
-                SetWorldTransform(dc, worlds[7]);
-                SetGraphicsMode(dc, 1);
-                SetWindowOrgEx(dc, 0, 0, NULL);
-                SetViewportOrgEx(dc, 0, 0, NULL);
-                name("map", map, kind, turn);
-                ch('=');
-                num(ok);
-                ch(' ');
-                list(sixteenths(dc));
-                AbortPath(dc);
+                traced(dc, "map", map, kind, turn);
+            }
+        }
+    }
+    SelectObject(dc, GetStockObject(8));
+    for (map = 0; map < 16; map++) {
+        for (kind = 5; kind < 13; kind++) {
+            for (turn = 0; turn < 2; turn++) {
+                traced(dc, "bare", map, kind, turn);
             }
         }
     }

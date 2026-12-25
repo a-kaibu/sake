@@ -5,6 +5,7 @@
 //! LineTo・Rectangle・PatBlt は、[`Lay`] で他の写像でも描く。どちらも作れない写像の描画は `Unsupported`。
 
 use super::draw::written_origin;
+use sake_raster::gdi::plane::Plane;
 use sake_raster::gdi::map::{Bits, Graphics, Mapping, Matrix, Mode, Modify, Scaled, Side, combine};
 
 use crate::end::End;
@@ -69,6 +70,11 @@ impl Shift {
     pub(in crate::win::gdi32) fn points<const N: usize>(self, points: [(i32, i32); N]) -> [(i64, i64); N] {
         points.map(|(x, y)| self.point(x, y))
     }
+
+    /// 同じずれの、点と箱の写し方。
+    pub(in crate::win::gdi32) const fn plane(self) -> Plane {
+        Plane::Shift(self.0, self.1)
+    }
 }
 
 /// 点を写すだけで描ける描画の、論理の点の写し方。
@@ -81,21 +87,6 @@ pub(in crate::win::gdi32) enum Lay {
 }
 
 impl Lay {
-    /// 写像 `map` で点ごとに写すときの写し方。平行移動だけなら 32 ビットに収めないずれ。
-    pub(in crate::win::gdi32) fn of(map: &Mapping, bits: Bits) -> Lay {
-        if let Some((x, y)) = map.shift() {
-            return Lay::Shift(Shift(x, y));
-        }
-        let mut settled = *map;
-        settled.settle();
-        Lay::Mapped(settled, bits)
-    }
-
-    /// 論理の点の列の装置の点。
-    pub(in crate::win::gdi32) fn points<const N: usize>(&self, points: [(i32, i32); N]) -> [(i64, i64); N] {
-        points.map(|(x, y)| self.point(x, y))
-    }
-
     /// 論理の点の装置の点。
     pub(in crate::win::gdi32) fn point(&self, x: i32, y: i32) -> (i64, i64) {
         match self {

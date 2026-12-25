@@ -8,17 +8,13 @@ use crate::win::gdi32::Gdi;
 use crate::win::gdi32::dash::Phase;
 use sake_raster::gdi::arc::{Reach, Turn};
 use sake_raster::gdi::figure::{Figure, Segment, Slice};
+use sake_raster::gdi::plane::Frame;
 
-/// 図形の行き先と、対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。DC が NULL なら FALSE、幅か高さが 0 なら何もせず TRUE が図形の答え。
-fn boxed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), place: impl FnOnce(&mut Ctx<'_, '_, Gdi>, &Sink) -> Result<Lay, End>) -> Result<Result<(Sink, Area), Reply>, End> {
-    if dc.0 == 0 {
-        return Ok(Err(Reply::Return(FALSE)));
-    }
-    let sink = sink(ctx, api, dc)?;
-    let lay = place(ctx, &sink)?;
-    let [from, to] = [lay.point(left.0, top.0), lay.point(right.0, bottom.0)];
+/// 対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。幅か高さが 0 なら `None`。
+fn boxed(lay: Lay, [left, top, right, bottom]: [i32; 4]) -> Option<Area> {
+    let [from, to] = [lay.point(left, top), lay.point(right, bottom)];
     let area = Area { left: from.0.min(to.0), top: from.1.min(to.1), right: from.0.max(to.0), bottom: from.1.max(to.1) };
-    Ok(if area.left == area.right || area.top == area.bottom { Err(Reply::Return(TRUE)) } else { Ok((sink, area)) })
+    (area.left < area.right && area.top < area.bottom).then_some(area)
 }
 
 /// GDI の Rectangle: 枠をペンで、中をブラシで塗る。
@@ -27,36 +23,44 @@ fn boxed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, rig
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "Rectangle";
-    // 幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
-    let (sink, area) = match boxed(ctx, API, dc, (left, top, right, bottom), |ctx, sink| match sink {
-        Sink::Path(_) => sink.lay(API),
-        Sink::Canvas(canvas) => {
-            let pen = pen_draw(ctx, API, canvas)?;
-            lay(ctx, API, canvas.target(), Drawn::Frame(&pen))
-        }
-    })? {
-        Ok(found) => found,
-        Err(reply) => return Ok(reply),
-    };
-    let figure = Figure::rectangle(area, sink.turn());
-    let canvas = match &sink {
+    if dc.0 == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let corners = [left.0, top.0, right.0, bottom.0];
+    let sink = sink(ctx, API, dc)?;
+    match &sink {
         Sink::Path(tape) => {
-            tape.record(ctx, |path| path.add(Some(figure)))?;
-            return Ok(Reply::Return(TRUE));
+            let figure = sink.plane(API)?.frame(corners, Reach::Framed, sink.turn()).map(|frame| Figure::rectangle(&frame));
+            tape.record(ctx, |path| path.add(figure))?;
         }
-        Sink::Canvas(canvas) => canvas,
-    };
-    let target = canvas.target();
+        Sink::Canvas(canvas) => draw_rectangle(ctx, canvas, sink.turn(), corners)?,
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// 面 `canvas` へ、論理の対角の二点 `corners` の矩形を描く。幅か高さが 0 なら枠も中も描かない (kikizake lines-32 の rect-both で測定)。
+///
+/// # 契約
+/// - 拒む: [`lay`]・[`pen_frame`]・[`enclose`]・[`fill_shape`] の拒むもの
+/// - 後: 中をブラシで塗り、枠をペンで引く @test(sake::guests gdiline::the_default_host_matches_windows) @test(sake::guests mapdraw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Canvas, Turn, [i32; 4]) -> Result<(), End>)]
+fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corners: [i32; 4]) -> Result<(), End> {
+    const API: &str = "Rectangle";
     let pen = pen_draw(ctx, API, canvas)?;
+    let Some(area) = boxed(lay(ctx, API, canvas.target(), Drawn::Frame(&pen))?, corners) else { return Ok(()) };
+    let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
+    let target = canvas.target();
     if pen.style & 0xF == 6 && nib(API, target, &pen)?.is_some() {
         draw_insideframe_rectangle(ctx, API, target, area, &pen)?;
-        return Ok(Reply::Return(TRUE));
+        return Ok(());
     }
     let frame = pen_frame(ctx, API, canvas)?;
     if frame.as_ref().is_some_and(|frame| frame.nib.is_some()) {
         let rows = inside_rows(target, &figure);
         enclose(ctx, API, canvas, frame.as_ref(), Phase::Framed, &[figure], &rows)?;
-        return Ok(Reply::Return(TRUE));
+        return Ok(());
     }
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
@@ -71,7 +75,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         // 破線の位相もこの順に進む (kikizake lines の dash-rect)。
         trace(ctx, API, canvas, &pen, Phase::Framed, &[figure])?;
     }
-    Ok(Reply::Return(TRUE))
+    Ok(())
 }
 
 /// 選んだペンでの図形の箱の取り方。ペンが無ければ、記録の途中でも枠を引かない図形の箱から作る (guest/pathfill.golden の unframed)。
@@ -79,14 +83,14 @@ fn reach(ctx: &Ctx<'_, '_, Gdi>, sink: &Sink) -> Reach {
     if ctx.dll().pen_on(sink.dc()).is_some_and(|pen| pen.style != 5) { Reach::Framed } else { Reach::Filled }
 }
 
-/// 図形の行き先と、外接の矩形・始点・終点 (論理の座標) の弧の輪郭。DC が NULL なら FALSE、矩形の幅か高さが 0 なら何もせず TRUE が図形の答え。
-fn arc_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, [left, top, right, bottom, sx, sy, ex, ey]: [Coord; 8], slice: Slice) -> Result<Result<(Sink, Figure), Reply>, End> {
-    let (sink, area) = match boxed(ctx, api, dc, (left, top, right, bottom), |_, sink| sink.lay(api))? {
-        Ok(found) => found,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    let [start, end] = sink.lay(api)?.points([(sx.0, sy.0), (ex.0, ey.0)]);
-    let figure = Figure::arc(area, (start, end), sink.turn(), reach(ctx, &sink), slice);
+/// 図形の行き先と、外接の矩形・始点・終点 (論理の座標) の弧の輪郭。DC が NULL なら FALSE、矩形の幅か高さが 0 画素なら何もせず TRUE が図形の答え。
+fn arc_figure(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, [left, top, right, bottom, sx, sy, ex, ey]: [Coord; 8], slice: Slice) -> Result<Result<(Sink, Figure), Reply>, End> {
+    if dc.0 == 0 {
+        return Ok(Err(Reply::Return(FALSE)));
+    }
+    let sink = sink(ctx, api, dc)?;
+    let frame = sink.plane(api)?.frame([left.0, top.0, right.0, bottom.0], reach(ctx, &sink), sink.turn());
+    let figure = frame.and_then(|frame| Figure::arc(&frame, (sx.0, sy.0), (ex.0, ey.0), slice));
     Ok(figure.map(|figure| (sink, figure)).ok_or(Reply::Return(TRUE)))
 }
 
@@ -180,11 +184,13 @@ pub(in crate::win::gdi32) fn angle_arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, ra
     if radius < 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let center = sink.lay(API)?.point(x.0, y.0);
-    let Some(figure) = Figure::angle_arc(center, radius, start, sweep) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let edges = [center.0.saturating_sub(radius), center.0.saturating_add(radius), center.1.saturating_sub(radius), center.1.saturating_add(radius)];
-    if matches!(sink, Sink::Canvas(_)) && edges.iter().any(|edge| i32::try_from(edge.saturating_mul(16)).is_err()) {
-        return Err(unsupported(API, Gdi32Case::WrappedArc));
+    let Some(figure) = Figure::angle_arc(&sink.plane(API)?, (x.0, y.0), radius, start, sweep) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    if let Sink::Canvas(canvas) = &sink {
+        let center = canvas.target().dc.shift(API)?.point(x.0, y.0);
+        let edges = [center.0.saturating_sub(radius), center.0.saturating_add(radius), center.1.saturating_sub(radius), center.1.saturating_add(radius)];
+        if edges.iter().any(|edge| i32::try_from(edge.saturating_mul(16)).is_err()) {
+            return Err(unsupported(API, Gdi32Case::WrappedArc));
+        }
     }
     follow(ctx, API, dc, &sink, figure)?;
     Ok(Reply::Return(TRUE))
@@ -258,15 +264,18 @@ fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &P
 
 /// 箱に入る図形を描いて TRUE。枠のペンがあれば輪郭 `outline` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
 /// 記録の途中なら輪郭をパスへ足す。
-fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, corners: (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(Area, Turn, Reach) -> Option<Figure>) -> Result<Reply, End> {
-    let (sink, area) = match boxed(ctx, api, dc, corners, |_, sink| sink.lay(api))? {
-        Ok(found) => found,
-        Err(reply) => return Ok(reply),
-    };
-    let figure = outline(area, sink.turn(), reach(ctx, &sink));
+fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, top, right, bottom): (Coord, Coord, Coord, Coord), inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(&Frame) -> Option<Figure>) -> Result<Reply, End> {
+    if dc.0 == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let corners = [left.0, top.0, right.0, bottom.0];
+    let sink = sink(ctx, api, dc)?;
+    let Some(boxed_in) = sink.plane(api)?.frame(corners, reach(ctx, &sink), sink.turn()) else { return Ok(Reply::Return(TRUE)) };
+    let figure = outline(&boxed_in);
     match &sink {
         Sink::Path(tape) => tape.record(ctx, |path| path.add(figure))?,
         Sink::Canvas(canvas) => {
+            let Some(area) = boxed(Lay::Shift(canvas.target().dc.shift(api)?), corners) else { return Ok(Reply::Return(TRUE)) };
             let target = canvas.target();
             let frame = shape_frame(ctx, api, canvas)?;
             let brush = selected_brush(ctx, &target.dc)?;
@@ -308,5 +317,5 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
         return rectangle(ctx, (dc, left, top, right, bottom));
     }
     let corner = (corner_w.0, corner_h.0);
-    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |area, turn, reach| Some(Figure::round_rect(area, corner, turn, reach)))
+    draw_figure(ctx, "RoundRect", dc, (left, top, right, bottom), |area| round::round_rect(area, corner), |frame| Some(Figure::round_rect(frame, corner)))
 }

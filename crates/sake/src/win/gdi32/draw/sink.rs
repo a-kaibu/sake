@@ -4,8 +4,9 @@
 //! 線を引くことはできない。
 
 use sake_raster::gdi::arc::Turn;
-use sake_raster::gdi::figure::{Segment, Spot, whole};
+use sake_raster::gdi::figure::{Segment, Spot};
 use sake_raster::gdi::path::Recording;
+use sake_raster::gdi::plane::Plane;
 
 use super::{Target, draw_target};
 use crate::end::End;
@@ -14,7 +15,7 @@ use crate::win::args::Hdc;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::dcattr::undrawable;
-use crate::win::gdi32::mapping::{Lay, bits};
+use crate::win::gdi32::mapping::{Shift, bits};
 use crate::win::gdi32::placement::Start;
 use crate::win::gdi32::{DcState, Gdi, Hgdi};
 use crate::win::state;
@@ -45,8 +46,8 @@ pub(super) struct Tape {
     dc: Hgdi,
     /// 領域とパスを除いた DC の状態。
     state: DcState,
-    /// 論理の点の写し方。どの写像でも点ごとに写し、画素へ丸めて記録する。
-    lay: Lay,
+    /// 論理の点の写し方。
+    plane: Plane,
 }
 
 impl Tape {
@@ -97,23 +98,23 @@ impl Sink {
     ///
     /// # 契約
     /// - 拒む: 面へ描くときは、伸縮か世界の変換のある DC なら `Unsupported`
-    /// - 後: 面へ描くなら [`DcState::shift`]、パスへの記録なら点ごとの写像 @test(sake::guests pathmap::the_default_host_matches_windows)
-    pub(super) fn lay(&self, api: &'static str) -> Result<Lay, End> {
-        Ok(match self {
-            Sink::Path(tape) => tape.lay,
-            Sink::Canvas(canvas) => Lay::Shift(canvas.target.dc.shift(api)?),
-        })
+    /// - 後: 面へ描くなら [`DcState::shift`]、パスへの記録なら写像と DC のモードの写し方 ([`Plane::of`]) @test(sake::guests pathmap::the_default_host_matches_windows)
+    pub(super) fn plane(&self, api: &'static str) -> Result<Plane, End> {
+        match self {
+            Sink::Path(tape) => Ok(tape.plane),
+            Sink::Canvas(canvas) => canvas.target.dc.shift(api).map(Shift::plane),
+        }
     }
 
     /// 装置の座標での今の位置。
     ///
     /// # 契約
-    /// - 拒む: [`Sink::lay`] の拒むもの
+    /// - 拒む: [`Sink::plane`] の拒むもの
     /// - 後: ArcTo の後なら弧の終わりの点 ([`Placement::start`](crate::win::gdi32::placement::Placement::start))、他は論理の点の画素の点 @test(sake::guests gdipath::the_default_host_matches_windows)
     pub(super) fn position(&self, api: &'static str) -> Result<Spot, End> {
         Ok(match self.dc().place.start() {
             Start::Device(at) => at,
-            Start::Logical([x, y]) => whole(self.lay(api)?.point(x, y)),
+            Start::Logical([x, y]) => self.plane(api)?.spot((x, y)),
         })
     }
 
@@ -138,6 +139,6 @@ pub(super) fn sink(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result
     }
     match undrawable(current) {
         Some(case) => Err(unsupported(api, case)),
-        None => Ok(Sink::Path(Tape { dc: Hgdi(dc.0), state: current.bare(), lay: Lay::of(current.place.map(), bits(ctx)) })),
+        None => Ok(Sink::Path(Tape { dc: Hgdi(dc.0), state: current.bare(), plane: Plane::of(current.place.map(), bits(ctx)) })),
     }
 }

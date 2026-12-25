@@ -233,9 +233,10 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
     }
     // 3 つの点を読む: 上左・上右・下左。
     let target = draw_target(ctx, API, dc.0)?;
-    let pts = read_points(ctx, API, &Lay::Shift(target.dc.shift(API)?), points.get(), 3)?;
+    let shift = target.dc.shift(API)?;
+    let pts = logical_points(ctx, points.get(), 3)?.ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     let [(x0, y0), (x1, y1), (x2, y2)] = match pts.as_slice() {
-        [a, b, c] => [*a, *b, *c],
+        [a, b, c] => shift.points([*a, *b, *c]),
         _ => return Err(state("点の並び")),
     };
     let source = target_of_source(ctx, API, source_dc.0)?;

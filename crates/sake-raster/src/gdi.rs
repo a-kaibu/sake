@@ -5,6 +5,7 @@ pub mod bezier;
 pub mod figure;
 pub mod map;
 pub mod path;
+pub mod plane;
 pub mod polygon;
 pub mod region;
 pub mod round;
