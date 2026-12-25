@@ -87,11 +87,11 @@ macro_rules! leaves {
 leaves! {
     own {
         Gdiplus = gdiplus: sake_gdiplus;
-        Appcore = appcore: sake::win::appcore;
-        Avrt = avrt: sake::win::avrt;
-        Combase = combase: sake::win::combase;
+        Appcore = appcore: sake_services::appcore;
+        Avrt = avrt: sake_media::avrt;
+        Combase = combase: sake_services::combase;
         Comdlg32 = comdlg32: sake_display::comdlg32;
-        Crypt32 = crypt32: sake::win::crypt32;
+        Crypt32 = crypt32: sake_services::crypt32;
         D2d1 = d2d1: sake_dxgi::d2d1;
         D3d12 = d3d12: sake_d3d12::d3d12;
         D3d8 = d3d8: sake_d3d9::d3d8;
@@ -100,29 +100,29 @@ leaves! {
         D3dx9 = d3dx9: sake_d3d12::d3dx9;
         Ddraw = ddraw: sake_ddraw::ddraw;
         Dinput8 = dinput8: sake_input::dinput8;
-        Dnsapi = dnsapi: sake::win::dnsapi;
+        Dnsapi = dnsapi: sake_services::dnsapi;
         Dsound = dsound: sake_dsound;
         Dwrite = dwrite: sake_dwrite;
         Dxgi = dxgi: sake_dxgi::dxgi;
         Hid = hid: sake_input::hid;
-        Imagehlp = imagehlp: sake::win::imagehlp;
-        Mpr = mpr: sake::win::mpr;
+        Imagehlp = imagehlp: sake_services::imagehlp;
+        Mpr = mpr: sake_services::mpr;
+        Msdmo = msdmo: sake_media::msdmo;
         Msacm32 = msacm32: sake_msacm32;
-        Msdmo = msdmo: sake::win::msdmo;
         Msimg32 = msimg32: sake_display::msimg32;
-        Msvfw32 = msvfw32: sake::win::msvfw32;
-        Psapi = psapi: sake::win::psapi;
+        Msvfw32 = msvfw32: sake_media::msvfw32;
+        Psapi = psapi: sake_services::psapi;
+        Rpcrt4 = rpcrt4: sake_services::rpcrt4;
+        Sfc = sfc: sake_services::sfc;
         Quartz = quartz: sake_quartz;
-        Rpcrt4 = rpcrt4: sake::win::rpcrt4;
-        Sfc = sfc: sake::win::sfc;
         Shcore = shcore: sake_display::shcore;
         Usp10 = usp10: sake_display::usp10;
         Uxtheme = uxtheme: sake_display::uxtheme;
         Shlwapi = shlwapi: sake_shlwapi;
         Version = version: sake::win::version;
         Windowscodecs = windowscodecs: sake_windowscodecs;
-        Winhttp = winhttp: sake::win::winhttp;
-        X3daudio1_7 = x3daudio1_7: sake::win::x3daudio1_7;
+        Winhttp = winhttp: sake_services::winhttp;
+        X3daudio1_7 = x3daudio1_7: sake_media::x3daudio1_7;
         Xinput1_4 = xinput1_4: sake_input::xinput1_4;
     }
     shared {
@@ -133,8 +133,8 @@ leaves! {
         Sakequartz = sake_quartz::host;
         D3d11 = sake_dxgi::d3d11;
         Dinput = sake_input::dinput;
-        Xaudio2_8 = sake::win::xaudio2_8;
-        Xaudio2_9 = sake::win::xaudio2_9;
+        Xaudio2_8 = sake_media::xaudio2_8;
+        Xaudio2_9 = sake_media::xaudio2_9;
         Xinput1_3 = sake_input::xinput1_3;
         Xinput9_1_0 = sake_input::xinput9_1_0;
     }
