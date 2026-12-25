@@ -27,4 +27,5 @@ exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::lift crates/sake-wasm/src/wide/x
 exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::outline crates/sake-wasm/src/wide/x64.rs#X64::outline	CPU ごとの外形 (sake_ssa::arm64 と sake_ssa::x64) を呼ぶだけの入口。呼ぶ関数が違う
 renamed	crates/sake-image/src/file/tests.rs#bytes crates/sake-linux/tests/files/settle.rs#unhex	試験の記録の 16 進をバイト列へ戻す一行。絵の計算だけの crate と Linux の crate の試験は互いに依存しない (architecture.toml)。意図した写し
 exact	crates/sake-linux/src/mman/tests.rs#Empty::memory crates/sake-mac/tests/calls.rs#Empty::view	試験の持ち主が、自分のメモリの見方を組み立てる一行だけが同じ。ProcessMemory と Layout は OS ごとに別の型。意図した写し
+table	crates/sake-msacm32/src/adpcm.rs#ADAPTS crates/sake-xaudio2-core/src/adpcm.rs#ADAPT	同じ Microsoft ADPCM の刻み幅の倍率だが、XAudio2 の計算の crate は DLL の crate に依らず、二つの DLL は予測の丸めと初めの刻み幅の扱いが違う別の復号器。意図した写し
 exact	crates/sake-d3d9/src/d3d8/object/counts.rs#D3d8::count crates/sake-d3d9/src/d3d9/object/counts.rs#D3d9::count	数え方は sake-d3d9-core の lives の一つを使い、残りは版ごとに別の型のオブジェクトの表へ二つの数を書く 1 文だけ。意図した写し

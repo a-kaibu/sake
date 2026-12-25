@@ -1,5 +1,6 @@
 //! XAudio2 の計算の性質。知らせの順と標本の値は guest/xaudio*.golden が確かめる。
 
+use crate::adpcm::Adpcm;
 use crate::engine::climbs;
 use crate::voice::Filter;
 use crate::format::{Compression, Sample, Speakers, Verdict, Wave, Wide};
@@ -40,9 +41,14 @@ fn xaudio2_samples_stay_in_range() {
 #[kani::unwind(33)]
 fn xaudio2_accepted_formats_agree() {
     let wide = kani::any::<bool>().then(|| Wide { valid: kani::any(), mask: kani::any(), kind: kani::any() });
-    let wave = Wave { tag: kani::any(), channels: kani::any(), rate: kani::any(), average: kani::any(), align: kani::any(), bits: kani::any(), extra: kani::any(), wide };
+    let wave = Wave { tag: kani::any(), channels: kani::any(), rate: kani::any(), average: kani::any(), align: kani::any(), bits: kani::any(), extra: kani::any(), wide, adpcm: kani::any::<bool>().then(|| Adpcm { frames: kani::any(), count: kani::any(), pairs: kani::any() }) };
     let tag = wide.map_or(Some(wave.tag), |wide| wide.kind);
     match wave.verdict() {
+        Verdict::Accepted(format) if format.grain() > 1 => {
+            assert!(tag == Some(2) && wave.bits == 4 && wave.extra == 32 && format.channels().count() <= 2);
+            assert_eq!((format.align(), format.sample()), (u32::from(wave.align), Sample::Signed16));
+            assert!(format.grain().is_power_of_two() && (32..=512).contains(&format.grain()));
+        }
         Verdict::Accepted(format) => {
             assert!((1..=64).contains(&format.channels().count()) && (1_000..=200_000).contains(&format.rate().hertz()));
             assert!(matches!((tag, wave.bits, format.sample()), (Some(1), 8, Sample::Unsigned8) | (Some(1), 16, Sample::Signed16) | (Some(1), 24, Sample::Signed24) | (Some(1), 32, Sample::Signed32) | (Some(3), 32, Sample::Float32)));
@@ -55,7 +61,6 @@ fn xaudio2_accepted_formats_agree() {
                 assert!(format.speakers() == Speakers::Usual);
             }
         }
-        Verdict::Compressed(Compression::Adpcm) => assert!(tag == Some(2) && wave.bits == 4),
         Verdict::Compressed(Compression::Wma) => assert!(matches!(tag, Some(0x161 | 0x162 | 0x166))),
         Verdict::Refused => assert!(!(wide.is_none() && tag == Some(1) && wave.bits == 16 && wave.channels == 2 && wave.rate == 44_100 && wave.align == 4 && wave.average == 176_400)),
     }

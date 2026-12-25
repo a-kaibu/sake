@@ -7324,6 +7324,24 @@ about = "XAudio2 2.9 の、作る・確かめる・鳴らす・知らせる縦�
 golden = true
 
 [[guest]]
+name = "xaudioadpcm"
+about = "XAudio2 が guest/xaudioadpcm.h の ADPCM の場面を混ぜた後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudioadpcm.c`)。tests/xaudio2.rs が、sake がホストへ渡す音と比べる表。"
+golden = true
+own = true
+tests = "xaudio2"
+measured_only = true
+
+[[guest]]
+name = "xaudioadplay"
+about = "XAudio2 の ADPCM の形式とバッファの受け付け方を書き、guest/xaudioadpcm.h の場面を順に鳴らすゲスト (`guest/xaudioadplay.c`)。"
+golden = true
+
+[[guest]]
+name = "xaudioadpcmcb"
+about = "XAudio2 の ADPCM の声の知らせの順と、拍ごとの必要なバイト数・消費した標本の数を確かめるゲスト (`guest/xaudioadpcmcb.c`)。"
+golden = true
+
+[[guest]]
 name = "xaudiocb"
 about = "XAudio2 の鳴らすスレッドが知らせる順と、拍ごとに使う標本の数を確かめるゲスト (`guest/xaudiocb.c`)。"
 golden = true
