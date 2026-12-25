@@ -1,9 +1,11 @@
-//! 広がった面の画素の並びの性質。
+//! 面の画素の並びの性質。
+
+use super::Order;
 
 /// 広がった面は、前の行の並びの画素を同じ位置に保ち、他を 0 にする。2×2 の前の面から、縮む・広がる・行の足りない四つの面への全ての画素。
 #[kani::proof]
 #[kani::unwind(38)]
-fn gdi_relaid_rows() {
+fn shown_relaid_rows() {
     let old: [u8; 16] = kani::any();
     for (before, width, height) in [(2, 3, 3), (2, 1, 2), (1, 2, 3), (2, 2, 1)] {
         let new = super::relaid(&old, before, width, height);
@@ -15,4 +17,14 @@ fn gdi_relaid_rows() {
             assert_eq!(*byte, expected);
         }
     }
+}
+
+/// 赤・緑・青の並びも青・緑・赤の並びも、同じ色の青・緑・赤・0 になる。
+#[kani::proof]
+#[kani::unwind(5)]
+fn shown_pixels() {
+    let [red, green, blue, clear]: [u8; 4] = kani::any();
+    let window = [blue, green, red, 0];
+    assert_eq!(Order::Rgba.shown([red, green, blue, clear]), window);
+    assert_eq!(Order::Bgra.shown([blue, green, red, clear]), window);
 }
