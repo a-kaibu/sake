@@ -47,7 +47,8 @@ impl<M: Target> Shared<M> {
                 }
                 for (input, value) in M::outs(step.after()) {
                     if changed_input(block, input, value)
-                        && let Some(slot) = usize::try_from(M::slot(input)).ok().and_then(|at| slots.get_mut(at))
+                        && let Ok(at) = usize::try_from(M::slot(input))
+                        && let Some(slot) = slots.get_mut(at)
                     {
                         *slot = true;
                     }
@@ -55,7 +56,14 @@ impl<M: Target> Shared<M> {
             }
         }
         // 入口の欄の順と、同じ欄の番号を持つ場合の扱いは従来どおり。
-        let changed = M::Input::all().filter(|input| usize::try_from(M::slot(*input)).ok().and_then(|at| slots.get(at)) == Some(&true)).collect();
+        let mut changed = Vec::new();
+        for input in M::Input::all() {
+            if let Ok(at) = usize::try_from(M::slot(input))
+                && slots.get(at) == Some(&true)
+            {
+                changed.push(input);
+            }
+        }
         Shared { changed, flags }
     }
 }
