@@ -327,3 +327,8 @@ fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y
     crate::win::oleaut32::needs::draw_bitmap(ctx, API, dc.0, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 1] = [
+    &IPICTURE,
+];

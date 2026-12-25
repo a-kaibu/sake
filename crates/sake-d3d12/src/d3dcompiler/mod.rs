@@ -40,7 +40,7 @@ pub struct D3dcompiler {
     reflections: reflect::Reflections,
 }
 
-sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, continues task::Task);
+sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, continues task::Task, interfaces &vtables::INTERFACES);
 
 impl Continues for D3dcompiler {
     fn returned(ctx: &mut Ctx<'_, '_, D3dcompiler>, next: task::Task, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {

@@ -623,5 +623,26 @@ pub(super) struct Facts {
     pub resolution: [u32; 4],
 }
 
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 17] = [
+    &super::bitmap::IWICBITMAP,
+    &super::bitmap::IWICBITMAPLOCK,
+    &super::transform::IWICBITMAPCLIPPER,
+    &super::transform::IWICBITMAPFLIPROTATOR,
+    &super::palette::IWICPALETTE,
+    &super::info::IWICCOMPONENTINFO,
+    &super::info::IWICPIXELFORMATINFO2,
+    &super::reader::IWICMETADATAQUERYREADER,
+    &super::decoder::IWICBITMAPDECODER,
+    &super::factory::IWICIMAGINGFACTORY,
+    &super::factory::IWICIMAGINGFACTORY2,
+    &super::factory::WIC_UNKNOWN,
+    &super::converter::IWICFORMATCONVERTER,
+    &super::names::IENUMSTRING,
+    &super::scaler::IWICBITMAPSCALER,
+    &super::frame::IWICBITMAPFRAMEDECODE,
+    &super::stream::IWICSTREAM,
+];
+
 #[cfg(kani)]
 mod proofs;

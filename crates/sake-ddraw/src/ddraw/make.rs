@@ -72,7 +72,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, &Plan) -> Result<u32, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End> {
-    let plane = root_plane(ctx, plan)?;
+    let plane = root_plane(super::needs::screen_size(ctx), plan)?;
     let version = draw_version(ctx.dll(), API, this)?.surface();
     let root = match plan.group {
         Group::Chain(_) if plan.mipmaps.is_some() => return Err(unsupported(API, DdrawCase::FlipChainWithMipmaps)),
@@ -91,7 +91,7 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
     Ok(root)
 }
 
-/// 根の面の画素の並び。
+/// 画面の大きさが `size` のときの、根の面の画素の並び。
 ///
 /// # 契約
 /// - 拒む: 画面の大きさが面にできなければ `End` (内部の不変条件の違反)。全体のバイト数が 32 ビットに収まらない面は `End`
@@ -100,9 +100,9 @@ fn make(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan) -> Result<u32, End
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 大きさはどの値でも (溢れを調べる)
-pub(super) fn root_plane(ctx: &Ctx<'_, '_, Ddraw>, plan: &Plan) -> Result<Plane, End> {
+pub(super) fn root_plane(size: (i32, i32), plan: &Plan) -> Result<Plane, End> {
     match plan.body {
-        Body::Screen => screen(super::needs::screen_size(ctx)),
+        Body::Screen => screen(size),
         Body::Commands(bytes) => Plane::aligned(bytes, 1, Format::Raw(Cell::Bits8), 4).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
         Body::Pixels(Pixels { width, height, format, align }) => Plane::aligned(width, height, format, align).ok_or(unsupported(API, DdrawCase::SurfaceTooLarge)),
     }

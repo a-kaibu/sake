@@ -150,6 +150,9 @@ impl Windows {
         if let Some((_, addr)) = self.own.ole32.com.vtables.iter().find(|(placed, _)| *placed == interface) {
             return Ok(Ok(*addr));
         }
+        if self.core.leaves.interface(interface.module, interface.name) != Some(interface) {
+            return Err(state("DLL の一覧 (INTERFACES) に無いインターフェイス"));
+        }
         let mut words = Vec::with_capacity(interface.slots.len().saturating_mul(4));
         for (at, slot) in interface.slots.iter().enumerate() {
             let target = match slot {
@@ -352,6 +355,17 @@ pub fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, a
     Ok(())
 }
 
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 7] = [
+    &super::malloc::IMALLOC,
+    &super::stream::ISTREAM,
+    &super::taskbar::ITASKBARLIST4,
+    &super::wmi::vtables::IWBEMLOCATOR,
+    &super::wmi::vtables::IWBEMSERVICES,
+    &super::wmi::vtables::IENUMWBEMCLASSOBJECT,
+    &super::wmi::vtables::IWBEMCLASSOBJECT,
+];
 
 #[cfg(test)]
 mod tests {

@@ -184,3 +184,15 @@ pub static IDIRECTSOUNDNOTIFY_UNKNOWN: Interface = Interface {
         Slot::Api(api!(Dsound, "IDirectSoundNotify::SetNotificationPositions", set_notification_positions)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 8] = [
+    &IDIRECTSOUND,
+    &IDIRECTSOUND8,
+    &IDIRECTSOUND_UNKNOWN,
+    &IDIRECTSOUNDBUFFER,
+    &IDIRECTSOUNDBUFFER8,
+    &IDIRECTSOUNDBUFFER_UNKNOWN,
+    &IDIRECTSOUNDNOTIFY,
+    &IDIRECTSOUNDNOTIFY_UNKNOWN,
+];

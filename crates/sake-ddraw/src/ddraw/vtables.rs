@@ -623,3 +623,27 @@ pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::SetGammaRamp", set_gamma_ramp)),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 20] = [
+    &IDIRECTDRAW7,
+    &IDIRECT3D7,
+    &IDIRECT3DDEVICE7,
+    &IDIRECT3DVERTEXBUFFER7,
+    &IDIRECTDRAW,
+    &IDIRECTDRAW2,
+    &IDIRECTDRAW4,
+    &IDIRECTDRAWSURFACE1,
+    &IDIRECTDRAWSURFACE2,
+    &IDIRECTDRAWSURFACE3,
+    &IDIRECTDRAWSURFACE4,
+    &IDIRECTDRAWSURFACE7,
+    &IDIRECTDRAWPALETTE,
+    &IDIRECTDRAWCLIPPER,
+    &IDIRECT3D,
+    &IDIRECT3D2,
+    &IDIRECT3D3,
+    &IDIRECT3DTEXTURE,
+    &IDIRECT3DTEXTURE2,
+    &IDIRECTDRAWGAMMACONTROL,
+];

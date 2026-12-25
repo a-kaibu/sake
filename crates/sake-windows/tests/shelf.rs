@@ -4,6 +4,8 @@ use sake::pe::Symbol;
 use sake::win::IN_GUEST;
 use sake::win::api::{Api, Dll, MAX_ARGS, ORDINALS};
 use sake::win::leaf::Shelf;
+use sake::win::ole32::com::Interface;
+use sake_save::{LoadError, read_with, write};
 use sake_windows::SHELF;
 
 #[test]
@@ -28,6 +30,42 @@ fn every_api_is_found_where_the_tables_put_it() {
     }
     assert!(SHELF.find(Dll::Kernel32, "NoSuchFunction").is_none());
     assert!(SHELF.find(Dll::User32, "GetTickCount").is_none());
+}
+
+/// 保存は DLL とインターフェイスの名前で書くので、名前は DLL の中で一つに決まる。
+#[test]
+fn every_interface_is_found_where_the_lists_put_it() {
+    for &dll in Dll::ALL {
+        for &interface in SHELF.interfaces(dll) {
+            assert_eq!(interface.module, dll, "{}", interface.name);
+            assert_eq!(SHELF.interface(dll, interface.name), Some(interface), "{}", interface.name);
+        }
+    }
+    assert_eq!(SHELF.interface(Dll::Ole32, "IDirect3D9"), None);
+}
+
+/// 状態は関数とインターフェイスを名前で書き、読む側の一覧から引く。
+#[test]
+fn every_api_and_interface_comes_back_from_a_save() {
+    for &dll in Dll::ALL {
+        for api in SHELF.tables(dll).iter().flat_map(|apis| apis.iter()) {
+            assert!(read_with::<&'static Api>(&write(&api), &SHELF).is_ok_and(|back| core::ptr::eq(back, api)), "{}", api.name);
+        }
+        for &interface in SHELF.interfaces(dll) {
+            assert_eq!(read_with::<&'static Interface>(&write(&interface), &SHELF), Ok(interface), "{}", interface.name);
+        }
+    }
+}
+
+/// 書いた形は、後の版でも読めるように変えない。
+#[test]
+fn an_api_is_written_by_its_names() {
+    let api = SHELF.find(Dll::Avrt, "AvSetMmThreadCharacteristicsA");
+    let bytes = b"sake\x01\x01\x04avrt\x02\x1dAvSetMmThreadCharacteristicsA";
+    assert_eq!(read_with::<Option<&'static Api>>(&write(&api), &SHELF), Ok(api));
+    assert_eq!(api.map(|api| write(&api)).as_deref(), Some(&bytes[..]));
+    assert_eq!(read_with::<&'static Api>(bytes, &Shelf::BASE), Err(LoadError::Newer), "葉の DLL を入れていないビルド");
+    assert_eq!(read_with::<&'static Api>(bytes, &()), Err(LoadError::Unlinked), "一覧を渡していない");
 }
 
 #[test]

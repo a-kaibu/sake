@@ -9,12 +9,13 @@
 use core::any::Any;
 
 use kome::{IoId, IoOutcome, ProcessId, ThreadId};
-use sake_save::Save;
+use sake_save::{Input, LoadError, Save, Writer};
 
 use super::api::{Api, At, Dll, ORDINALS};
 use super::ctx::{Ctx, DllState};
 use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
+use super::ole32::com::Interface;
 use super::exports::{Exported, by_ordinal};
 use super::{Answered, Env, Reply, TlsReason, Windows, state};
 use crate::end::End;
@@ -101,6 +102,8 @@ pub struct Leaf {
     pub tables: &'static [&'static [Api]],
     /// ファイル全体の読み込みを出す DLL の、読み終えた後。
     pub reads: Option<Reads>,
+    /// COM のインターフェイスの全て。
+    pub interfaces: &'static [&'static Interface],
     /// CoCreateInstance で作れるクラス。
     pub classes: &'static [Class],
     /// 本体の出来事を受ける関数。
@@ -340,6 +343,22 @@ impl Shelf {
         self.get(dll).map(|leaf| leaf.tables).or_else(|| dll.within()).unwrap_or(&[])
     }
 
+    /// `dll` のインターフェイスの全て。実行に入れていない葉の DLL なら空。
+    #[must_use]
+    pub fn interfaces(self, dll: Dll) -> &'static [&'static Interface] {
+        self.get(dll).map(|leaf| leaf.interfaces).or_else(|| dll.interfaces_within()).unwrap_or(&[])
+    }
+
+    /// `dll` の、名前 `name` のインターフェイス。
+    ///
+    /// # 契約
+    /// - 拒む: `dll` の一覧に無ければ `None`
+    /// - 後: `dll` の一覧にある、その名前のインターフェイス @test(every_interface_is_found_where_the_lists_put_it)
+    #[must_use]
+    pub fn interface(self, dll: Dll, name: &str) -> Option<&'static Interface> {
+        self.interfaces(dll).iter().copied().find(|interface| interface.name == name)
+    }
+
     /// `dll` の、名前 `name` の関数。
     ///
     /// # 契約
@@ -365,6 +384,40 @@ impl Shelf {
         }
         let (_, _, name) = ORDINALS.iter().find(|(owner, number, _)| *owner == dll && *number == ordinal)?;
         self.find(dll, name)
+    }
+}
+
+/// 状態ではなく実行に入れるものなので、何も書かない。読む側が渡した一覧 ([`sake_save::read_with`]) になる。
+impl Save for Shelf {
+    fn save(&self, _: &mut Writer) {}
+
+    fn load(input: Input<'_>) -> Result<Shelf, LoadError> {
+        <()>::load(input)?;
+        input.tables::<Shelf>().copied()
+    }
+}
+
+/// DLL と名前で書く。読む側の一覧に無い関数は、この版が知らない関数。
+impl Save for &'static Api {
+    fn save(&self, out: &mut Writer) {
+        (self.module, String::from(self.name)).save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<&'static Api, LoadError> {
+        let (dll, name) = <(Dll, String)>::load(input)?;
+        input.tables::<Shelf>()?.find(dll, &name).ok_or(LoadError::Newer)
+    }
+}
+
+/// DLL と名前で書く。
+impl Save for &'static Interface {
+    fn save(&self, out: &mut Writer) {
+        (self.module, String::from(self.name)).save(out);
+    }
+
+    fn load(input: Input<'_>) -> Result<&'static Interface, LoadError> {
+        let (dll, name) = <(Dll, String)>::load(input)?;
+        input.tables::<Shelf>()?.interface(dll, &name).ok_or(LoadError::Newer)
     }
 }
 
@@ -434,20 +487,21 @@ pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, n
 /// 葉の DLL `$dll` を定める: 処理の関数が状態 `$state` を借りられるようにして、関数の表 `TABLES` を持つ [`Leaf`] を `LEAF` に置く。
 ///
 /// 状態を書かないのは、他の葉の DLL の状態で動く DLL。`continues` は呼んだ手続きの続きの型 ([`Continues`])、`beside` は処理の関数が一緒に借りる隣の葉の DLL ([`Ctx::beside`])、`settles` は処理の関数が
-/// 戻った後の後始末、`reads` はファイル全体の読み込みの続き、`classes` は CoCreateInstance で作れるクラス ([`Class`])、`hooks` は本体の出来事を受ける
+/// 戻った後の後始末、`reads` はファイル全体の読み込みの続き、`interfaces` は COM のインターフェイスの全て、`classes` は CoCreateInstance で作れるクラス ([`Class`])、`hooks` は本体の出来事を受ける
 /// 関数 ([`Hooks`])。
 #[macro_export]
 macro_rules! leaf {
-    ($dll:ident) => {
+    ($dll:ident $(, interfaces $interfaces:expr)?) => {
         /// 実行に入れる葉の DLL。
-        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, reads: None, classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
+        pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf { dll: $crate::win::api::Dll::$dll, tables: &TABLES, reads: None, interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?), classes: &[], hooks: $crate::win::leaf::Hooks::NONE, continues: None };
     };
-    ($dll:ident, $state:ident $(, continues $next:ty)? $(, beside $side:ident)? $(, settles $settle:expr)? $(, reads $reads:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
+    ($dll:ident, $state:ident $(, continues $next:ty)? $(, beside $side:ident)? $(, settles $settle:expr)? $(, reads $reads:expr)? $(, interfaces $interfaces:expr)? $(, classes $classes:expr)? $(, hooks $hooks:expr)?) => {
         /// 実行に入れる葉の DLL。
         pub static LEAF: $crate::win::leaf::Leaf = $crate::win::leaf::Leaf {
             dll: $crate::win::api::Dll::$dll,
             tables: &TABLES,
             reads: $crate::win::leaf::leaf!(@reads $($reads)?),
+            interfaces: $crate::win::leaf::leaf!(@interfaces $($interfaces)?),
             classes: $crate::win::leaf::leaf!(@classes $($classes)?),
             hooks: $crate::win::leaf::leaf!(@hooks $($hooks)?),
             continues: $crate::win::leaf::leaf!(@continues $state $(, $next)?),
@@ -491,6 +545,8 @@ macro_rules! leaf {
         let (own, side) = $loans.two($process, ($crate::win::api::Dll::$dll, $crate::win::api::Dll::$side))?;
         Some((own.downcast_mut::<$state>()?, side.downcast_mut::<$side>()?))
     }};
+    (@interfaces) => { &[] };
+    (@interfaces $interfaces:expr) => { $interfaces };
     (@classes) => { &[] };
     (@classes $classes:expr) => { $classes };
     (@hooks) => { $crate::win::leaf::Hooks::NONE };

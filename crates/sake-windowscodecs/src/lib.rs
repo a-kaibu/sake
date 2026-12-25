@@ -89,7 +89,7 @@ enum Listed {
     Everything,
 }
 
-sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, continues proxies::Counting, reads READS, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });
+sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, continues proxies::Counting, reads READS, interfaces &objects::INTERFACES, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });
 
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {

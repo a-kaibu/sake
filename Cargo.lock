@@ -1370,6 +1370,7 @@ dependencies = [
  "sake-media",
  "sake-msacm32",
  "sake-quartz",
+ "sake-save",
  "sake-services",
  "sake-shlwapi",
  "sake-windowscodecs",

@@ -208,3 +208,14 @@ pub static IDXGISURFACE2: Interface = Interface {
         Slot::Missing("IDXGISurface2::GetResource"),
     ],
 };
+
+/// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
+pub static INTERFACES: [&Interface; 7] = [
+    &IDXGIFACTORY2,
+    &IDXGIADAPTER2,
+    &IDXGIOUTPUT,
+    &IDXGISWAPCHAIN3,
+    &IDXGIDEVICE3,
+    &IDXGIRESOURCE1,
+    &IDXGISURFACE2,
+];

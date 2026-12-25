@@ -26,7 +26,7 @@ pub struct Shlwapi {
     memory: memstream::MemStreams,
 }
 
-sake::win::leaf::leaf!(Shlwapi, Shlwapi);
+sake::win::leaf::leaf!(Shlwapi, Shlwapi, interfaces &memstream::INTERFACES);
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 static TABLES: [&[sake::win::api::Api]; 10] = [
