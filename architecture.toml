@@ -38,7 +38,18 @@ process_globals = []
 
 [component.sake-advapi32]
 about = "葉の DLL の advapi32 (レジストリ・セキュリティ・暗号・利用者)"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sha1", "sha2", "sake-save"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cpu", "sha1", "sha2", "sake-save"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-advapi32-core]
+about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["flux-rs"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
