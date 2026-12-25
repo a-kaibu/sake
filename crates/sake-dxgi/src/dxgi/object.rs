@@ -132,9 +132,9 @@ impl Dxgi {
         self.objects.get_mut(id).ok_or(state("DXGI のオブジェクトが無い"))
     }
 
-    /// 全てのオブジェクトの番号。
-    pub(crate) fn ids(&self) -> impl Iterator<Item = Id> + '_ {
-        self.objects.ids()
+    /// `pick` の選ぶ、番号の一番小さいオブジェクト。
+    pub(crate) fn find(&self, pick: impl Fn(&Object<Kind>) -> bool) -> Option<Id> {
+        self.objects.find(pick)
     }
 
     /// 面 `this` の装置の番号と状態。

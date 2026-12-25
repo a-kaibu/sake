@@ -184,9 +184,17 @@ impl<K: Kind> Objects<K> {
         self.all.get_mut(&id)
     }
 
-    /// 全てのオブジェクトの番号。
-    pub fn ids(&self) -> impl Iterator<Item = Id> + '_ {
-        self.all.keys().copied()
+    /// `pick` の選ぶ、番号の一番小さいオブジェクト。
+    ///
+    /// # 契約
+    /// - 後: 選ぶ物が無ければ `None` @test(tests::the_first_picked_object_is_found)
+    pub fn find(&self, pick: impl Fn(&Object<K>) -> bool) -> Option<Id> {
+        for (id, object) in &self.all {
+            if pick(object) {
+                return Some(*id);
+            }
+        }
+        None
     }
 
     /// `id` から最初の持ち主をたどり、`pick` の選ぶ種類の最初のオブジェクト (自分も入る)。

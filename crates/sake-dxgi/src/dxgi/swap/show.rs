@@ -21,7 +21,7 @@ use crate::d3d11::store::contents;
 use crate::dxgi::adapter;
 use crate::dxgi::needs::{self, WindowFace};
 use crate::dxgi::object::{Kind, exchange, make, put};
-use sake_d3d11_core::lives::Id;
+use sake_d3d11_core::lives::{Id, Object};
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, UNSUPPORTED};
 use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
@@ -81,12 +81,8 @@ impl Dxgi {
     /// - 後: 見せる参照があれば真 @test(sake::guests d3d11swap::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn outstanding(&self, buffer: Id) -> Result<bool, End> {
-        let mut owned = self.object(buffer)?.visible();
-        for id in self.ids() {
-            let object = self.object(id)?;
-            owned |= object.visible() && matches!(&object.kind, Kind::Child(Child::View(view)) if view.resource == buffer);
-        }
-        Ok(owned)
+        let seen = |object: &Object<Kind>| object.visible() && matches!(&object.kind, Kind::Child(Child::View(view)) if view.resource == buffer);
+        Ok(self.object(buffer)?.visible() || self.find(seen).is_some())
     }
 }
 

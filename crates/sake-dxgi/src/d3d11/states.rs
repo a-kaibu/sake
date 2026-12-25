@@ -42,7 +42,7 @@ impl Dxgi {
     /// - 後: 見せる参照か結び付きの残る、等しい状態 @test(sake::guests d3d11make::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn state_like(&self, state: &State) -> Option<Id> {
-        self.ids().find(|id| matches!(self.object(*id).map(|object| &object.kind), Ok(Kind::Child(Child::State(known))) if known == state))
+        self.find(|object| matches!(&object.kind, Kind::Child(Child::State(known)) if known == state))
     }
 
     /// 番号 `id` の、種類 `class` の状態。

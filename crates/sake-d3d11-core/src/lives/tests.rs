@@ -80,7 +80,7 @@ impl World {
     }
 
     fn live(&self) -> Vec<Id> {
-        self.objects.ids().filter(|id| self.usable(*id)).collect()
+        self.objects.all.keys().copied().filter(|id| self.usable(*id)).collect()
     }
 
     fn give(&mut self, id: Id) {
@@ -163,7 +163,7 @@ impl World {
     fn counted(&self) -> Result<(), TestCaseError> {
         let mut refs = self.guest.clone();
         let mut holds: BTreeMap<Id, u32> = BTreeMap::new();
-        for id in self.objects.ids() {
+        for id in self.objects.all.keys().copied() {
             let object = self.objects.get(id).expect("在る物");
             for parent in object.parents().iter().filter(|_| object.visible()) {
                 let count = refs.entry(*parent).or_default();
@@ -174,7 +174,7 @@ impl World {
                 *count = count.saturating_add(1);
             }
         }
-        for id in self.objects.ids() {
+        for id in self.objects.all.keys().copied() {
             let object = self.objects.get(id).expect("在る物");
             let expected = [&refs, &holds].map(|counts| counts.get(&id).copied().unwrap_or(0));
             prop_assert_eq!([object.refs, object.holds], expected);
@@ -184,7 +184,7 @@ impl World {
         for (id, count) in refs.iter().chain(&holds) {
             prop_assert!(*count == 0 || self.objects.get(*id).is_some());
         }
-        let names: BTreeSet<u32> = self.objects.ids().filter_map(|id| self.objects.get(id)).map(|object| object.kind.name).collect();
+        let names: BTreeSet<u32> = self.objects.all.keys().copied().filter_map(|id| self.objects.get(id)).map(|object| object.kind.name).collect();
         prop_assert!(names.is_disjoint(&self.gone));
         prop_assert_eq!(names.len().saturating_add(self.gone.len()), self.shown.len());
         Ok(())
@@ -210,6 +210,14 @@ fn thing(objects: &mut Objects<Thing>, name: u32, parents: Vec<Id>, held: Vec<Id
     let id = objects.place(Thing { name, bound: Vec::new() }, parents, held).expect("在る相手");
     objects.show(id, Face::Main, name).expect("在る物");
     id
+}
+
+/// 選ぶ物が幾つもあれば先に作った方で、無ければ何も返さない。
+#[test]
+fn the_first_picked_object_is_found() {
+    let mut objects = Objects::default();
+    let [first, second, third] = [1, 2, 3].map(|name| thing(&mut objects, name, Vec::new(), Vec::new()));
+    assert_eq!([0, 1, 2, 3].map(|least| objects.find(|object| object.kind.name > least)), [Some(first), Some(second), Some(third), None]);
 }
 
 /// 消えた物の並びを、区画の番地 (`Err`) と、名前と持つ相手が残ったか (`Ok`) で並べる。
@@ -239,7 +247,7 @@ fn the_held_go_before_the_holder_and_the_owner_last() {
     let (left, cleanup) = objects.release(chain).expect("在る物");
     assert_eq!(left, 0);
     assert_eq!(listed(cleanup), [Err(vec![4]), Err(vec![3]), Ok((3, false)), Ok((4, false)), Err(vec![2]), Err(vec![1]), Ok((1, false)), Ok((2, false))]);
-    assert_eq!(objects.ids().count(), 0);
+    assert_eq!(objects.all.len(), 0);
     // 文脈に結び付いた裏の面は、鎖が消えても残ったと知らせる。装置と共に文脈が消えると、面も消える。
     bound.hold(buffer).expect("在る物");
     bound.get_mut(context).expect("在る物").kind.bound.push(buffer);
