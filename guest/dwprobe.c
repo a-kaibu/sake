@@ -38,8 +38,16 @@ static void probe_child(const char *kinds) {
     static const DWORD SIZES[][3] = {{0x41c00000u, 0x41800000u, 0x41800000u}, {0x41000000u, 0x41c00000u, 0x41800000u}, {0x41c00000u, 0x41000000u, 0x42000000u}, {0x41d00000u, 0x41500000u, 0x41980000u}};
     DWORD answers = 0, i, k;
     void *layout;
-    if (DWriteCreateFactory(0, &IID_FACTORY, &factory) != 0) {
+    /* I = 分けた工場、C = 書体の集まりを先に取る。 */
+    if (DWriteCreateFactory(kinds[0] == 'I' ? 1u : 0u, &IID_FACTORY, &factory) != 0) {
         ExitProcess(0xffff);
+    }
+    if (kinds[0] == 'I') {
+        kinds++;
+    }
+    if (kinds[0] == 'C') {
+        SLOT(factory, 3, COLLECTIONFN)(factory, &collection, 0);
+        kinds++;
     }
     renderer = QUIET;
     if (kinds[0] == 'L') {
@@ -90,7 +98,7 @@ static void probe_child(const char *kinds) {
 }
 
 void entry(void) {
-    static const char *const ROWS[] = {"-", "0123E", "E", "012E", "0E", "L-", "L0123E", "LE", "L0123eh", "L0123", "Leh", "L0"};
+    static const char *const ROWS[] = {"-", "I-", "C-", "IC-", "I0123E", "IC0123E", "ICL0123E", "IE", "ICLE", "IC0", "C0123E", "IL-"};
     static const char *const NAMES[] = {"0", "2", "other", "-"};
     const char *kinds = self_argument();
     DWORD i, k, code, round;
