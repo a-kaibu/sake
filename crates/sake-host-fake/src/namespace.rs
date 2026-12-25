@@ -10,6 +10,7 @@ impl Namespace for FakeHost {
     /// - 変える: self.files, self.spelled, self.next_token, self.open
     /// - 失敗: 何も変えない @test(the_fake_host_follows_the_model)
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
+        self.scripted(Call::Open)?;
         let original = path;
         let path = path.folded().into_path();
         if path.parts().is_empty() || self.is_directory(&path) {
@@ -49,6 +50,7 @@ impl Namespace for FakeHost {
     /// - 変える: self.files, self.directories, self.spelled
     /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
+        self.scripted(Call::Change)?;
         let original = path;
         let path = path.folded().into_path();
         let Some((_, parent)) = path.parts().split_last() else { return Err(StorageError::AccessDenied) };
@@ -104,6 +106,7 @@ impl Namespace for FakeHost {
     /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
+        self.scripted(Call::Relocate)?;
         let (spelled_to, from, to) = (to, from.folded().into_path(), to.folded().into_path());
         let (Some((_, from_parent)), Some((_, to_parent))) = (from.parts().split_last(), to.parts().split_last()) else { return Err(StorageError::AccessDenied) };
         let (from_parent, to_parent) = (HostPath::new(from_parent.to_vec()), HostPath::new(to_parent.to_vec()));
@@ -181,6 +184,7 @@ impl Namespace for FakeHost {
     /// - 変える: なし
     /// - 失敗: 何も変えない
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        self.scripted(Call::List)?;
         let path = path.folded().into_path();
         if self.files.contains_key(&path) {
             return Err(StorageError::NotDirectory);

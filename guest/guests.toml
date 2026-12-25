@@ -3673,6 +3673,11 @@ about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を�
 golden = true
 
 [[guest]]
+name = "childpipe"
+about = "子プロセスへのハンドルの継承 (CreateProcessA のアプリケーションの名前・継承・STARTUPINFO の標準ハンドル) のゲスト (`guest/childpipe.c`)。"
+golden = true
+
+[[guest]]
 name = "childproc"
 about = "子プロセスのゲスト (`guest/childproc.c`、体験版 c02c): CreateProcessA で自分を子として起こし、GetExitCodeProcess・プロセスとスレッドのハンドルの待機・終了コード、子から親のウィンドウへの SendMessageA (InSendMessage) と PostMessageA、無い実行ファイルを確かめる。"
 golden = true
@@ -9989,5 +9994,11 @@ codepage = 1252
 [[guest]]
 name = "fontpubmix"
 about = "旗の無い登録の順と、登録と外し方の旗の組み合わせを読むゲスト (`guest/fontpubmix.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cocls"
+about = "ole32 のクラスのオブジェクトの登録のゲスト (`guest/cocls.c`)。"
 golden = true
 codepage = 1252

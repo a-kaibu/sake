@@ -21,3 +21,8 @@ PropVariantClear@4
 StringFromCLSID@8
 StringFromGUID2@12
 StringFromIID@8
+CoRegisterClassObject@20
+CoRevokeClassObject@4
+CoSuspendClassObjects@0
+CoResumeClassObjects@0
+CoGetClassObject@20
