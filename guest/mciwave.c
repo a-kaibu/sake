@@ -21,7 +21,9 @@ IMPORT BOOL WINAPI DeleteFileA(const char *name);
 #define MARK 1234u
 #define FRAMES 2000
 /* 途中で止める音の長さ (1 秒)。遅い機械でも、止める命令が終わりより先に届く。 */
-#define LONG_FRAMES 8000
+/* 8000 Hz で 10 秒。止める命令の前に鳴り終わると知らせは SUCCESSFUL になるので、CI の機械が数秒止まっても鳴っている長さにする
+ * (1 秒の音は、play の後 1.2 秒待って stop すると実機でも SUCCESSFUL)。 */
+#define LONG_FRAMES 80000
 
 static WORD heard;
 static DWORD notices;
@@ -283,7 +285,8 @@ void entry(void) {
     send("play long from 0 notify", window);
     send("play long from 0 notify", window);
     pump(200);
-    pump(200);
+    /* 終わりまで鳴らす知らせ。10 秒より長く待つ。 */
+    pump(2000);
     send("play long from 0 notify", window);
     send("stop long", NULL);
     pump(200);
