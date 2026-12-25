@@ -23,6 +23,7 @@ use crate::elf::{self, ElfError, Image};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::cmdline;
 use sake_linux_core::stat::{self, Activity, Life, Status};
+use sake_linux_core::volume;
 use sake_linux_core::schedule::{self, Exit, Idle, Reap};
 use crate::stack::Identity;
 use crate::end::{Case, End, Signal, Unsupported, state};
@@ -44,12 +45,14 @@ pub struct Options {
     pub limits: Limits,
     /// mmap で置ける最も低い番地 (vm.mmap_min_addr)。無ければ [`Abi::lowest`]。
     pub lowest: Option<u64>,
+    /// 順番を替えるまでに、一つのプロセスが実行する命令の数 (0 は 1 と同じ)。
+    pub slice: u64,
 }
 
 impl Default for Options {
     /// マッピングの数は Linux の既定 (vm.max_map_count) と同じ。
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None, slice: SLICE }
     }
 }
 
@@ -172,7 +175,7 @@ struct Pending {
     waits: Waits,
 }
 
-/// 順番を替えるまでに、一つのプロセスが実行する命令の数。
+/// 一度の順番の命令の数の既定。
 const SLICE: u64 = 100_000;
 
 /// 一つの実行の、全てのプロセス。
@@ -274,14 +277,14 @@ impl<M: Machine> Processes<M> {
         let Some(Entry::Ready(mut task)) = self.tasks.remove(&pid) else {
             return Err(state("順番の来たプロセスが進められない"));
         };
-        let left = remaining(host, self.steps, options.step_limit)?.min(SLICE.saturating_sub(self.used).max(1));
+        let left = remaining(host, self.steps, options.step_limit)?.min(options.slice.saturating_sub(self.used).max(1));
         match self.step(&mut task, host, input, disk, options, left)? {
             Step::Again => {
-                if self.used >= SLICE && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
+                if self.used >= options.slice && self.tasks.values().any(|entry| matches!(entry, Entry::Ready(_))) {
                     task.own.account.own.involuntary = task.own.account.own.involuntary.saturating_add(1);
                 }
                 self.tasks.insert(pid, Entry::Ready(task));
-                if self.used < SLICE {
+                if self.used < options.slice {
                     return Ok(None);
                 }
             }
@@ -605,9 +608,15 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(task, process)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, from, count).to_vec()
             }
-            Told::Status => {
+            Told::Status | Told::Mounts => {
                 if from == 0 || disk.files.kept(fd).is_none() {
-                    let Some(line) = self.line(task, process)? else { return Ok(failure(Errno::NoProcess)) };
+                    let line = if told == Told::Mounts {
+                        let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
+                        Some(volume::mounts(root.blocks, root.files))
+                    } else {
+                        self.line(task, process)?
+                    };
+                    let Some(line) = line else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let text = disk.files.kept(fd).unwrap_or_default();

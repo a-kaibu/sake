@@ -4,7 +4,7 @@ use super::{Fetch, Kept, Private, fetch};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, any, prop_assert_eq, prop_oneof, proptest};
 use proptest::strategy::Strategy;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 fn kept() -> impl Strategy<Value = Kept> {
     prop_oneof![vec(any::<u8>(), 0..6).prop_map(Kept::Bytes), Just(Kept::Object(0)), any::<u32>().prop_map(Kept::Object)]

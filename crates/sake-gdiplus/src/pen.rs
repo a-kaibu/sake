@@ -14,6 +14,7 @@ use crate::Gdiplus;
 use crate::graphics::page::{Page, Unit};
 use crate::objects;
 use sake_vector::real::Real;
+use sake_gdiplus_rules::stroke::Nib;
 use crate::status::{Answer, Status};
 
 /// ペンの関数。
@@ -55,6 +56,14 @@ impl Pen {
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
     pub(super) const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
         if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit }) } else { None }
+    }
+
+    /// 長さ 1 が `dots` 画素の描く先で、線の形を決める値。
+    ///
+    /// # 契約
+    /// - 後: 太さは [`Pen::dots`] と [`Pen::width`]、他はペンの単位と色の性質 @test(sake::guests gdipdraw::the_default_host_matches_windows)
+    pub(super) fn nib(&self, dots: Real) -> Nib {
+        Nib { thickness: self.dots(dots), width: self.width(), scales: self.scales(), opaque: self.is_opaque(), widens: self.widens() }
     }
 
     /// 色 (ARGB)。

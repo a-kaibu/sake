@@ -5,7 +5,7 @@
 //! - 区切りは、番目 `[n]` か `[*]` (前か後ろに一つ)・言葉か `{型=値}`・空の `{}` (幾つでも)・使わない余り。`\` は次の文字をそのままにする。
 
 use sake_save::Save;
-use std::collections::BTreeSet;
+use sake_ordered::BTreeSet;
 use std::rc::Rc;
 
 use super::number::{self, Numeric};

@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::adapter::creatable;
 use super::image::{Area, Image, Lock, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, Spot, Span, USAGE_RENDERTARGET, lock_spot, packing, put_words, read_span, unlock_spot};

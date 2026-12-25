@@ -27,7 +27,7 @@ use crate::image::sheet::{self, Plane};
 use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
 use crate::objects::Point;
 use sake_gdiplus_rules::paint::area::ROUGH;
-use crate::paint::stroke::stroke;
+use sake_gdiplus_rules::stroke::stroke;
 use crate::paint::{Canvas, Clip, canvas_of, cover_with};
 use crate::pen::{PIXEL, Pen};
 use sake_gdiplus_rules::paint::mix::{Mixer, low_word, recast};
@@ -261,7 +261,7 @@ pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: Gra
     let smoothing = if letters.figure.smooth { SMOOTH } else { ROUGH };
     for rule in &letters.figure.rules {
         let Some(pen) = Pen::of(letters.color, rule.width, PIXEL) else { return Ok(Status::InvalidParameter.reply()) };
-        let reach = stroke(rule.ends, &pen, (Real::ONE, smoothing), canvas.size);
+        let reach = stroke(rule.ends, pen.nib(Real::ONE), (Real::ONE, smoothing), canvas.size);
         match cover_with(ctx, api, &canvas, &Brush::Solid { color: letters.color }, reach)? {
             Ok(Status::Ok) => {}
             Ok(status) => return Ok(status.reply()),

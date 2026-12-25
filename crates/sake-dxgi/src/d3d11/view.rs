@@ -60,8 +60,45 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, res
         Role::Shader | Role::Depth => words::<6>(ctx, api, desc.get())?,
         Role::Target | Role::Unordered => words::<5>(ctx, api, desc.get())?.map(|[a, b, c, d, e]| [a, b, c, d, e, 0]),
     };
+    build(ctx, api, device, (role, resource, asked, 0, out))
+}
+
+/// 版1の見え方 (CreateShaderResourceView1・CreateRenderTargetView1) を作る。
+///
+/// # 契約
+/// - 拒む: [`create`] と同じ
+/// - 後: 版0の語の確かめに加え、0 でない面の番号は E_INVALIDARG で NULL (受ける形はどれも面が一つ) @test(sake::guests d3d11planes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+fn create_later(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
+    let device = ctx.dll().device(api, this.0)?.0;
+    if resource.0 == 0 {
+        return failed(ctx, api, out.get(), Refused::Bad);
+    }
+    let words = if role == Role::Target {
+        words::<6>(ctx, api, desc.get())?.map(|[a, b, c, d, e, f]| [a, b, c, d, e, f, 0])
+    } else {
+        words::<7>(ctx, api, desc.get())?
+    };
+    let (asked, plane) = words.map(|words| view::split(role, words)).map_or((None, 0), |(asked, plane)| (Some(asked), plane));
+    build(ctx, api, device, (role, resource, asked, plane, out))
+}
+
+/// 版0の語 `asked` と面の番号 `plane` を確かめて、装置 `device` の見え方を作る。
+///
+/// # 契約
+/// - 拒む: 資源でない、測っていない組、書けない出力先なら `End`
+/// - 後: [`create`] の答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
+fn build(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, (role, resource, asked, plane, out): (Role, ComObject, Option<[u32; 6]>, u32, Va)) -> Result<Reply, End> {
     let (id, found) = ctx.dll().resource(api, resource.0)?;
-    let view = match check(role, id, found, asked) {
+    let view = match check(role, id, found, asked).and_then(|view| if plane == 0 { Ok(view) } else { Err(Refused::Bad) }) {
         Ok(view) => view,
         Err(refused) => return failed(ctx, api, out.get(), refused),
     };
@@ -129,6 +166,34 @@ pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (C
     create(ctx, "ID3D11Device::CreateUnorderedAccessView", Role::Unordered, args)
 }
 
+/// ID3D11Device3::CreateShaderResourceView1。
+///
+/// # 契約
+/// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
+/// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_shader_resource_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
+    create_later(ctx, "ID3D11Device3::CreateShaderResourceView1", Role::Shader, args)
+}
+
+/// ID3D11Device3::CreateRenderTargetView1。
+///
+/// # 契約
+/// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
+/// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_render_target_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
+    create_later(ctx, "ID3D11Device3::CreateRenderTargetView1", Role::Target, args)
+}
+
 /// ID3D11View::GetResource。
 ///
 /// # 契約
@@ -163,6 +228,24 @@ pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va
     const API: &str = "ID3D11View::GetDesc";
     let id = ctx.dll().id(API, this.0)?;
     let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described().ok_or(state("見え方の次元"))?;
+    put_words(ctx, API, out, words)?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// 版1の見え方の GetDesc1。
+///
+/// # 契約
+/// - 拒む: 見え方でないか、書けない出力先なら `End`
+/// - 後: [`view_desc`] の語に、2D の次元は面の番号を足して書く @test(sake::guests d3d11planes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn view_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11View::GetDesc1";
+    let id = ctx.dll().id(API, this.0)?;
+    let words = ctx.dll().view_of(id).ok_or(unsupported(API, D3d11Case::NotView))?.described_later().ok_or(state("見え方の次元"))?;
     put_words(ctx, API, out, words)?;
     Ok(Reply::Return(S_OK))
 }

@@ -8,7 +8,7 @@
 //! 値を置き換える [`State::put`] と [`State::clear`] は、外れたオブジェクトを答える。
 
 use sake_save::Save;
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use crate::common::{IDENTITY, ONE, is_transform};
 use sake_num::host_len;
@@ -537,7 +537,7 @@ impl State {
 mod tests {
     use super::{Key, Layout, SAMPLERS, STREAMS, State, Values, Words, Z_ENABLE, objects_in};
     use proptest::prelude::{Just, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
-    use std::collections::BTreeMap;
+    use sake_ordered::BTreeMap;
 
     /// 装置の状態を変える操作。
     #[derive(Clone, Debug)]

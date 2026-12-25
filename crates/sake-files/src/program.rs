@@ -121,7 +121,8 @@ impl<S: Store> Files<S> {
     pub fn show_processes(&mut self, system: Identity) -> Answer<()> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
-        self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)
+        self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
+        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
     /// 記憶を持たない装置を `/dev` に置く。`/dev` の知らない名前は、無いと答えずに止める。
@@ -165,6 +166,7 @@ impl<S: Store> Files<S> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
         self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
+        self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Process(process, Told::Mounts), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Process(process, Told::Arguments), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/stat".as_slice()].concat(), NewBody::Process(process, Told::Status), (self.own.identity, TOLD_RIGHTS), system)
     }

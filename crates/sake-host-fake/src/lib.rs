@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 use sake_num::Clamped;
+use std::sync::Arc;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
@@ -91,7 +92,8 @@ impl Behavior {
 /// 要求の道筋と、ファイルの識別を除いた要求。
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Asked {
-    path: Option<HostPath>,
+    /// 開いた道筋は共有する (要求ごとに写さない。続きを出すたびの確保を増やさないため)。
+    path: Option<Arc<HostPath>>,
     transfer: Transfer,
 }
 
@@ -152,7 +154,7 @@ pub struct FakeHost {
     directories: BTreeSet<HostPath>,
     /// 大文字と小文字の違いを除いた道筋から、置いたときの最後の名前の綴りへ ([`Namespace::list`] が返す名前)。
     spelled: BTreeMap<HostPath, Wtf8>,
-    open: BTreeMap<FileToken, HostPath>,
+    open: BTreeMap<FileToken, Arc<HostPath>>,
     next_token: u64,
     /// 受けた順。
     waiting: Vec<Waiting>,
@@ -229,7 +231,7 @@ impl FakeHost {
             now: *now,
             files: files.clone(),
             directories: directories.clone(),
-            open: open.values().cloned().collect(),
+            open: open.values().map(|path| HostPath::clone(path)).collect(),
             waiting: waiting.len().saturating_add(detached.len()),
             stdout: out.clone(),
             stderr: err.clone(),
@@ -432,7 +434,7 @@ impl FakeHost {
         let failed = (IoOutcome::Failed { error: StorageError::Failed.code(), transferred: 0 }, Vec::new());
         match transfer {
             Transfer::Read { file, offset, len } => {
-                let Some(contents) = self.open.get(file).and_then(|path| self.files.get(path)) else { return failed };
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get(path.as_ref())) else { return failed };
                 let len = self.behavior.chunk.map_or(*len, |chunk| chunk.min(*len));
                 let start = usize::clamped(*offset).min(contents.len());
                 let end = start.saturating_add(host_len(len)).min(contents.len());
@@ -440,7 +442,7 @@ impl FakeHost {
                 (IoOutcome::Done { transferred: len64(data.len()) }, data)
             }
             Transfer::Write { file, offset, data } => {
-                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path.as_ref())) else {
                     return failed;
                 };
                 // 短い転送: 一度に `chunk` バイトまでしか書かない。
@@ -459,7 +461,7 @@ impl FakeHost {
                 (IoOutcome::Done { transferred: len64(data.len()) }, Vec::new())
             }
             Transfer::Resize { file, len } => {
-                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path.as_ref())) else {
                     return failed;
                 };
                 let Ok(len) = usize::try_from(*len) else { return failed };

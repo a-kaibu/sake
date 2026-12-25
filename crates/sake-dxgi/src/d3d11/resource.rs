@@ -86,6 +86,24 @@ pub(super) fn resource_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject
     Ok(Reply::Return(S_OK))
 }
 
+/// 版1のテクスチャの GetDesc1。
+///
+/// # 契約
+/// - 拒む: 資源でないか、書けない出力先なら `End`
+/// - 後: GetDesc の語の後に並べ方を書く @test(sake::guests d3d11planes::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(super) fn resource_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "ID3D11Resource::GetDesc1";
+    let resource = ctx.dll().resource(API, this.0)?.1;
+    let bytes: Vec<u8> = resource.desc.iter().chain(core::iter::once(&resource.layout)).flat_map(|word| word.to_le_bytes()).collect();
+    put(ctx, API, out.get(), &bytes)?;
+    Ok(Reply::Return(S_OK))
+}
+
 /// ID3D11Resource::GetEvictionPriority。
 ///
 /// # 契約

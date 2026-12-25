@@ -62,6 +62,8 @@ pub enum Sender {
 pub enum SenderKind {
     /// SendMessageA で送り、答えを待っている。
     Waiting,
+    /// SendMessageA で送ったスレッドが、もう終わっている。
+    Exited,
     /// SendNotifyMessageA で送った。
     Notify,
 }
@@ -291,15 +293,16 @@ pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str
 /// InSendMessageEx の答え: 一番内側の送り手 `innermost` の種類と、ReplyMessage で先に答えたか。
 ///
 /// # 契約
-/// - 後: 送り手が無ければ ISMEX_NOSEND (0)、SendNotifyMessageA なら ISMEX_NOTIFY (2)、SendMessageA なら ISMEX_SEND (1) で、先に答えていれば ISMEX_REPLIED (8) も (guest/notify.golden の in_send_ex、guest/queuestat.golden の sent.handled) @kani(user_in_send_ex) @test(sake::guests notify::the_default_host_matches_windows)
+/// - 後: 送り手が無ければ ISMEX_NOSEND (0)、SendNotifyMessageA なら ISMEX_NOTIFY (2)、SendMessageA なら ISMEX_SEND (1) で、先に答えていれば ISMEX_REPLIED (8) も (guest/notify.golden の in_send_ex、guest/queuestat.golden の sent.handled)。先に答えた送り手が終わっていれば、ISMEX_SEND でなく ISMEX_NOTIFY になる (guest/queuestat.golden の gone.handled) @kani(user_in_send_ex) @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らない
 pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
     match innermost {
         None => 0,
         Some((SenderKind::Notify, _)) => ISMEX_NOTIFY,
-        Some((SenderKind::Waiting, false)) => ISMEX_SEND,
+        Some((SenderKind::Waiting | SenderKind::Exited, false)) => ISMEX_SEND,
         Some((SenderKind::Waiting, true)) => ISMEX_SEND | ISMEX_REPLIED,
+        Some((SenderKind::Exited, true)) => ISMEX_NOTIFY | ISMEX_REPLIED,
     }
 }
 
@@ -319,7 +322,15 @@ fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (Reserved,)) -> 
         return Err(unsupported(API, User32Case::InSendMessageExReserved));
     }
     let thread = ctx.thread();
-    let innermost = ctx.dll().queues.get(&thread).and_then(|queue| queue.replying.innermost()).map(|(sender, replied)| (sender.kind(), replied));
+    let innermost = ctx.dll().queues.get(&thread).and_then(|queue| queue.replying.innermost());
+    let innermost = innermost.map(|(sender, replied)| {
+        let kind = match sender {
+            // 終わったスレッドの番号は kome が使い回さないので、状態を引けなければ終わっている。
+            Sender::Waiting(waiting) if ctx.env().kernel.thread_phase(waiting).is_err() => SenderKind::Exited,
+            Sender::Waiting(_) | Sender::Notify => sender.kind(),
+        };
+        (kind, replied)
+    });
     Ok(Reply::Return(in_send_ex(innermost)))
 }
 

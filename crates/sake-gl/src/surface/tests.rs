@@ -1,6 +1,6 @@
 //! 描く先の答えの性質。比べる相手は PIXELFORMATDESCRIPTOR のバイト (形式の描ける先と色のビット数) と、小さな記録。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
 
