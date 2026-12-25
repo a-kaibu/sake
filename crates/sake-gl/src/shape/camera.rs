@@ -155,6 +155,7 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
+    use crate::shared::Shared;
     use crate::command::Command;
     use crate::context::Context;
     use crate::enable::Cap;
@@ -170,7 +171,7 @@ mod tests {
     fn vertices_take_the_current_values() {
         let mut context = context(1);
         for command in [Command::Scale([2.0; 3]), Command::Color([0.5; 4]), Command::Edge(0), Command::ClipPlane(0x3000, [1.0, 0.0, 0.0, 0.0]), Command::Enable(Cap::ClipPlane0.word(), true)] {
-            context.apply(&command).unwrap();
+            context.apply(&mut Shared::default(), &command).unwrap();
         }
         let camera = context.camera();
         let vertex = context.vertex(&camera, [1.0, 2.0, 3.0, 1.0], Primitive::Triangles);

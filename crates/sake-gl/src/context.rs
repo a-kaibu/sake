@@ -1,7 +1,7 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
 use sake_save::Save;
-use crate::enable::Mask;
+use crate::enable::{Group, Mask};
 use crate::error::GlError;
 use crate::format::Format;
 use crate::maps::Maps;
@@ -10,7 +10,9 @@ use crate::names::{MatrixMode, Primitive};
 use crate::pixel::Store;
 use crate::shape::Batch;
 use crate::stack::Stack;
+use crate::shared::Shared;
 use crate::state::Groups;
+use crate::texture::{Held, Pair, Textures};
 
 /// 物の座標の行列の積み場の深さ (GL_MAX_MODELVIEW_STACK_DEPTH)。
 pub const MODELVIEW_DEPTH: usize = 32;
@@ -31,6 +33,20 @@ pub struct Matrices {
     /// テクスチャの座標。
     #[save(3)]
     pub texture: Stack<OTHER_DEPTH>,
+}
+
+/// 積んだ状態 (glPushAttrib)。
+#[derive(Clone, Debug, PartialEq, Save)]
+struct Pushed {
+    /// 戻す組。
+    #[save(1)]
+    mask: Mask,
+    /// 組ごとの状態。
+    #[save(2)]
+    groups: Groups,
+    /// 今のテクスチャの名前と値。
+    #[save(3, absent = Textures::START.held)]
+    held: Pair<Held>,
 }
 
 /// 描画の文脈。
@@ -63,9 +79,12 @@ pub struct Context {
     /// 窓の中の glRect を GL_NEVER の奥行きの検査で描いたことがあるか。
     #[save(9)]
     pub primed: bool,
+    /// 文脈の持つテクスチャの状態。
+    #[save(13, absent = Textures::START)]
+    pub textures: Textures,
     /// 積んだ状態 (glPushAttrib)。
     #[save(10)]
-    saved: Vec<(Mask, Groups)>,
+    saved: Vec<Pushed>,
     /// 前の glGetError から後の最初の誤り。
     #[save(11)]
     error: Option<GlError>,
@@ -83,7 +102,7 @@ impl Context {
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。
@@ -197,20 +216,23 @@ impl Context {
         if self.saved.len() >= ATTRIB_DEPTH {
             return Err(GlError::StackOverflow);
         }
-        self.saved.push((mask, self.groups));
+        self.saved.push(Pushed { mask, groups: self.groups, held: self.textures.held });
         Ok(())
     }
 
     /// 最後に積んだ状態の、積んだときの組を戻す (glPopAttrib)。
     ///
     /// # 契約
-    /// - 拒む: 積んだ状態が無ければ [`GlError::StackUnderflow`]
+    /// - 拒む: 積んだ状態が無ければ [`GlError::StackUnderflow`]。積んだ名前が別の種類のテクスチャになっていれば [`GlError::InvalidOperation`]
     /// - 後: 積んだときの `mask` の組だけが戻る @test(attributes_come_back_in_order)
-    /// - 変える: self
-    /// - 失敗: 何も変えない @test(attributes_come_back_in_order)
-    pub fn pop_attributes(&mut self) -> Result<(), GlError> {
-        let (mask, saved) = self.saved.pop().ok_or(GlError::StackUnderflow)?;
-        self.groups.restore(&saved, mask);
+    /// - 変える: self, shared
+    /// - 失敗: 変えうる self, shared — 別の種類のテクスチャになった名前は、名前と値だけが戻る @test(sake-gl texture::tests::popped_attributes_bind_again)
+    pub fn pop_attributes(&mut self, shared: &mut Shared) -> Result<(), GlError> {
+        let Pushed { mask, groups, held } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
+        self.groups.restore(&groups, mask);
+        if mask.has(Group::Texture) {
+            self.textures.give_back(shared, &held)?;
+        }
         Ok(())
     }
 }
@@ -225,6 +247,7 @@ mod tests {
     use crate::error::GlError;
     use crate::format::Number;
     use crate::matrix::Matrix;
+    use crate::shared::Shared;
     use crate::names::{MatrixMode, Primitive};
 
     fn context() -> Context {
@@ -273,16 +296,16 @@ mod tests {
     #[test]
     fn attributes_come_back_in_order() {
         let mut context = context();
-        assert_eq!(context.pop_attributes(), Err(GlError::StackUnderflow));
+        assert_eq!(context.pop_attributes(&mut Shared::default()), Err(GlError::StackUnderflow));
         for size in 0..ATTRIB_DEPTH {
             context.groups.point_size = f32::from(u8::try_from(size).unwrap());
             context.push_attributes(Mask(0x2)).unwrap();
         }
         assert_eq!(context.push_attributes(Mask(0x2)), Err(GlError::StackOverflow));
         context.groups.line.width = 9.0;
-        context.pop_attributes().unwrap();
+        context.pop_attributes(&mut Shared::default()).unwrap();
         assert_eq!((context.attribute_depth(), context.groups.point_size, context.groups.line.width), (15, 15.0, 9.0));
-        context.pop_attributes().unwrap();
+        context.pop_attributes(&mut Shared::default()).unwrap();
         assert_eq!(context.groups.point_size, 14.0);
     }
 }
