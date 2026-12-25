@@ -49,7 +49,7 @@ struct Vertices {
 ///
 /// # 契約
 /// - 拒む: バッファの外の頂点、読めないインデックスか頂点、[`draw`] の拒む描き方なら `api` の `End`
-/// - 後: 選んだ頂点を並びの順に渡して [`draw`] した @test(sake::guests d3d9copy::the_default_host_matches_windows)
+/// - 後: 選んだ頂点を番号で分け持って [`draw`] した @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d9turn::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
 ///
@@ -64,15 +64,15 @@ fn draw_chosen(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, (kind,
         return Ok(());
     }
     let chosen = Chosen::new(&bytes, indices.width, indices.base).ok_or_else(outside)?;
-    // 使う番号の範囲を一度に読み、選んだ順に並べる。
+    // 使う番号の範囲を一度に読み、使う頂点を一つずつ取り出す。
     let (skip, end) = chosen.span(vertices.stride).ok_or_else(outside)?;
     if vertices.room.is_some_and(|room| end > room) {
         return Err(outside());
     }
     let from = Va::new(vertices.from.get().checked_add(skip).ok_or_else(outside)?);
     let pool = abi::read_vec(ctx.process(), ctx.env(), from, host_len(end.saturating_sub(skip))).or_unsupported(api, unreadable)?;
-    let chosen = chosen.gathered(&pool, vertices.stride).ok_or(state("読んだ範囲の頂点"))?;
-    draw(ctx, api, this, kind, &chosen, host_len(vertices.stride))
+    let shared = chosen.shared(&pool, vertices.stride).ok_or(state("読んだ範囲の頂点"))?;
+    draw(ctx, api, this, kind, &shared.vertices, host_len(vertices.stride), Some(&shared.order))
 }
 
 /// IDirect3DDevice9::DrawIndexedPrimitive。

@@ -81,7 +81,8 @@ pub(super) fn primitive(api: &'static str, kind: u32) -> Result<Option<Primitive
     Primitive::from_word(kind).map_err(|refusal| refused(api, refusal))
 }
 
-/// 装置 `this` の描く先に、頂点の並び `vertices` (頂点一つは `stride` バイト) の `kind` を描く。
+/// 装置 `this` の描く先に、頂点の並び `vertices` (頂点一つは `stride` バイト) の `kind` を描く。`order` があれば並びの順はその番号の頂点で、同じ番号は
+/// 分け持つ ([`Plan::indexed`])。
 ///
 /// # 契約
 /// - 拒む: 装置でないか、[`Plan`] の拒む描き方なら `api` の `End`
@@ -91,8 +92,8 @@ pub(super) fn primitive(api: &'static str, kind: u32) -> Result<Option<Primitive
 /// - 順序: 全ての三角形の色を決めてから溜める
 ///
 /// 篩型で絞らない: 引数はどの値でも (測っていない組は拒む)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Primitive, &[u8], usize) -> Result<(), End>)]
-pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, kind: Primitive, vertices: &[u8], stride: usize) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Primitive, &[u8], usize, Option<&[usize]>) -> Result<(), End>)]
+pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, kind: Primitive, vertices: &[u8], stride: usize, order: Option<&[usize]>) -> Result<(), End> {
     let refused = |refusal| refused(api, refusal);
     let device = ctx.dll().device(api, this)?;
     let (target, bound) = (device.target, device.state.bound(Key::Texture(0)));
@@ -104,6 +105,10 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     };
     let counted = !device.counting.is_empty();
     let plan = Plan::new(Scene { state: &device.state, target: shape, depth, counted }, kind, vertices, stride).map_err(refused)?;
+    let plan = match order {
+        Some(order) => plan.indexed(kind, order),
+        None => plan,
+    };
     let texture = match bound {
         Some(texture) => {
             // 立方体と、SetLOD で一番大きい段を使わないテクスチャの画素は測っていない。
@@ -165,7 +170,7 @@ pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, co
     }
     let from = Va::new(buffer.base.get().checked_add(first).ok_or(state("頂点の番地"))?);
     let bytes = abi::read_vec(ctx.process(), ctx.env(), from, host_len(bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
-    draw(ctx, API, this.0, kind, &bytes, host_len(stride))?;
+    draw(ctx, API, this.0, kind, &bytes, host_len(stride), None)?;
     Ok(Reply::Return(D3D_OK))
 }
 
@@ -228,7 +233,7 @@ pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, count,
     if let Some(kind) = kind {
         let bytes = kind.vertices(count.0).and_then(|corners| corners.checked_mul(stride.0)).ok_or(unsupported(API, D3d9Case::DrawVertex))?;
         let bytes = abi::read_vec(ctx.process(), ctx.env(), vertices, host_len(bytes)).or_unsupported(API, D3d9Case::UnreadableArgs)?;
-        draw(ctx, API, this.0, kind, &bytes, host_len(stride.0))?;
+        draw(ctx, API, this.0, kind, &bytes, host_len(stride.0), None)?;
     }
     unbind_stream(ctx, API, this.0)?;
     Ok(Reply::Return(D3D_OK))
