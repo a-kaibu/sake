@@ -9243,3 +9243,13 @@ codepage = 1252
 name = "iconmade"
 about = "CreateIconIndirect で作ったアイコンとカーソルを GetIconInfo で読み戻すゲスト (`guest/iconmade.c`)。"
 golden = true
+
+[[guest]]
+name = "iconlist"
+about = "アイコンを画像の並びへ足して読み戻すゲスト (`guest/iconlist.c`)。"
+golden = true
+
+[[guest]]
+name = "iconback"
+about = "背景の色のある画像の並びへ、上の 8 ビットのあるアイコンを足すゲスト (`guest/iconback.c`)。"
+golden = true
