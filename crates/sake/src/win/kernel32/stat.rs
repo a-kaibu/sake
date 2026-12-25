@@ -7,6 +7,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::svc::stamps::{Stamp, Wish, Wishes};
+use crate::win::handles::Object;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::args::Number;
@@ -203,9 +204,14 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_file_information_by_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, out): (Handle, Va)) -> Result<Reply, End> {
-    let fields = match opened(ctx, "GetFileInformationByHandle", handle.0, WinError::INVALID_FUNCTION)? {
-        Ok(opened) => opened.fields,
-        Err(error) => return ctx.fail(error, FALSE),
+    // 標準の出力とエラーは、受け取る側のあるパイプ (GetFileType と同じ)。
+    let fields = if matches!(ctx.core().handles.get(handle), Some(Object::ConsoleOutput(_))) {
+        pipe_information(0, 0)
+    } else {
+        match opened(ctx, "GetFileInformationByHandle", handle.0, WinError::INVALID_FUNCTION)? {
+            Ok(opened) => opened.fields,
+            Err(error) => return ctx.fail(error, FALSE),
+        }
     };
     if let Err(reply) = ctx.write_or_raise(out, &bytes_of(&fields))? {
         return Ok(reply);

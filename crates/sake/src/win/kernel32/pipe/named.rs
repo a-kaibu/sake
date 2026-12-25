@@ -4,6 +4,8 @@
 
 use crate::win::args::{AccessMask, DataLength, Flags, Millis, Number};
 use sake_kernel32_core::pipe::link::{Link, Mode, Stage};
+use sake_kernel32_core::pipe::info::{NOWAIT, READ_MESSAGE};
+use sake_kernel32_core::pipe::make::{FIRST, LOCAL, MESSAGE, OVERLAPPED, Refused, refused, tells_existing};
 use super::names::{Place, exact, place};
 use super::{EndKey, Family, LinkKey, Pipes, Rights};
 use crate::end::End;
@@ -30,102 +32,6 @@ const LONGEST_MEASURED: usize = 300;
 
 /// 待つ時間を決めずに作ったパイプの空きを待つミリ秒。
 pub(super) const DEFAULT_PATIENCE: u32 = 50;
-
-/// PIPE_ACCESS_DUPLEX: 両方の向き (下位のビットがサーバーへ、上位がサーバーから)。
-const DUPLEX: u32 = 3;
-/// FILE_FLAG_FIRST_PIPE_INSTANCE。
-const FIRST: u32 = 0x8_0000;
-/// WRITE_DAC。
-const WRITE_DAC: u32 = 0x4_0000;
-/// ACCESS_SYSTEM_SECURITY。
-const SYSTEM_SECURITY: u32 = 0x100_0000;
-/// FILE_FLAG_OVERLAPPED。
-const OVERLAPPED: u32 = 0x4000_0000;
-/// FILE_FLAG_WRITE_THROUGH。
-const WRITE_THROUGH: u32 = 0x8000_0000;
-
-/// PIPE_NOWAIT。
-const NOWAIT: u32 = 1;
-/// PIPE_READMODE_MESSAGE。
-const READ_MESSAGE: u32 = 2;
-/// PIPE_TYPE_MESSAGE。
-const MESSAGE: u32 = 4;
-/// PIPE_REJECT_REMOTE_CLIENTS。
-const LOCAL: u32 = 8;
-
-/// CreateNamedPipe の開き方・作り・数の引数を確かめる。
-///
-/// # 契約
-/// - 拒む: 作れる引数なら `None`
-/// - 後: 向きが無いか、知らないビットか、バイトのパイプのメッセージの読み方か、1 から 255 の外の数なら ERROR_INVALID_PARAMETER、ACCESS_SYSTEM_SECURITY なら ERROR_PRIVILEGE_NOT_HELD @kani(named_pipe_arguments) @test(sake::guests npname::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (ビットを見るだけ)
-const fn refused(open: u32, mode: u32, most: u32) -> Option<WinError> {
-    let unknown = open & !(DUPLEX | FIRST | WRITE_DAC | SYSTEM_SECURITY | OVERLAPPED | WRITE_THROUGH) != 0 || mode & !(NOWAIT | READ_MESSAGE | MESSAGE | LOCAL) != 0;
-    if unknown || open & DUPLEX == 0 || mode & (MESSAGE | READ_MESSAGE) == READ_MESSAGE || most == 0 || most > 255 {
-        Some(WinError::INVALID_PARAMETER)
-    } else if open & SYSTEM_SECURITY != 0 {
-        Some(PRIVILEGE_NOT_HELD)
-    } else {
-        None
-    }
-}
-
-/// サーバーの端の権利: 読む向きがあれば GENERIC_READ、書く向きがあれば GENERIC_WRITE の指す権利。
-///
-/// # 契約
-/// - 後: `inward` なら READ と READ_ATTRIBUTES、`outward` なら WRITE と WRITE_ATTRIBUTES @kani(named_pipe_rights) @test(sake::guests npstate::the_default_host_matches_windows)
-#[flux_rs::sig(fn(bool, bool) -> Rights)]
-const fn served(inward: bool, outward: bool) -> Rights {
-    let read = if inward { Rights::READ.with(Rights::READ_ATTRIBUTES) } else { Rights(0) };
-    let write = if outward { Rights::WRITE.with(Rights::WRITE_ATTRIBUTES) } else { Rights(0) };
-    read.with(write)
-}
-
-/// GENERIC_ALL と MAXIMUM_ALLOWED。
-const EVERYTHING: u32 = 0x1000_0000 | 0x0200_0000;
-/// GENERIC_READ。
-const GENERIC_READ: u32 = 0x8000_0000;
-/// GENERIC_WRITE。
-const GENERIC_WRITE: u32 = 0x4000_0000;
-/// CreateFile で求めて測った権利のビット (GENERIC_* と MAXIMUM_ALLOWED と、FILE_* と標準の権利)。
-const MEASURED_ACCESS: u32 = 0xF200_0000 | 0x001F_01FF;
-
-/// CreateFile の求めた権利 `access` で得る権利。
-///
-/// # 契約
-/// - 拒む: 測っていないビットがあれば `None`
-/// - 後: GENERIC_* を開いた権利。READ_ATTRIBUTES はいつも得る @kani(named_pipe_rights) @test(sake::guests npstate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
-const fn asked(access: u32) -> Option<Rights> {
-    if access & !MEASURED_ACCESS != 0 {
-        return None;
-    }
-    let mut rights = Rights(access & 0x1FF).with(Rights::READ_ATTRIBUTES);
-    if access & (EVERYTHING | GENERIC_READ) != 0 {
-        rights = rights.with(Rights::READ);
-    }
-    if access & (EVERYTHING | GENERIC_WRITE) != 0 {
-        rights = rights.with(Rights::WRITE).with(Rights::WRITE_ATTRIBUTES);
-    }
-    Some(rights)
-}
-
-/// CreateFile の開き方 `how` で、在るパイプを開くと覚える最後のエラー。
-///
-/// # 契約
-/// - 拒む: CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS の他は `None`
-/// - 後: OPEN_ALWAYS なら ERROR_ALREADY_EXISTS、他は 0 @kani(named_pipe_rights) @test(sake::guests npstate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 開き方はどの値でも (比べるだけ)
-const fn opened(how: u32) -> Option<WinError> {
-    match how {
-        1..=3 => Some(WinError::SUCCESS),
-        4 => Some(WinError::ALREADY_EXISTS),
-        _ => None,
-    }
-}
 
 impl Pipes {
     /// `name` の名前に、向き `(inward, outward)` のパイプを作れるか。もうある名前なら、最初のパイプの作り。
@@ -221,7 +127,11 @@ fn create_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags, Flags,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, NewPipe) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, open, mode, most, out_size, in_size, timeout, security): NewPipe) -> Result<Reply, End> {
-    if let Some(error) = refused(open.0, mode.0, most.0) {
+    if let Some(refused) = refused(open.0, mode.0, most.0) {
+        let error = match refused {
+            Refused::Parameter => WinError::INVALID_PARAMETER,
+            Refused::Privilege => PRIVILEGE_NOT_HELD,
+        };
         return ctx.fail(error, INVALID_HANDLE_VALUE);
     }
     let inherit = security.get() != 0 && crate::win::security::attributes(ctx.process(), ctx.env(), api, security.get())?;
@@ -258,7 +168,7 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (nam
     };
     let way = Mode { message: mode.0 & READ_MESSAGE != 0, nowait: mode.0 & NOWAIT != 0 };
     let link = Link::new(family.message, [host_len(in_size.0), host_len(out_size.0)], way, !overlapped);
-    let end = pipes.serve(link, family, Some(name.clone()), [out_size.0, in_size.0], (served(ways.0, ways.1), Some(lamp)));
+    let end = pipes.serve(link, family, Some(name.clone()), [out_size.0, in_size.0], (Rights::served(ways.0, ways.1), Some(lamp)));
     let (dll, _, env) = ctx.parts();
     super::waits::stir(dll, env, &name)?;
     let error = if before.is_some() { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
@@ -394,12 +304,13 @@ pub(in crate::win::kernel32) fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Ok(None) => return Ok(None),
         Err(reply) => return Ok(Some(reply)),
     };
-    let Some(error) = opened(how.0) else { return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE).map(Some) };
+    let Some(existed) = tells_existing(how.0) else { return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE).map(Some) };
+    let error = if existed { WinError::ALREADY_EXISTS } else { WinError::SUCCESS };
     let overlapped = flags.0 & OVERLAPPED != 0;
     if flags.0 & !(MEASURED_FLAGS | OVERLAPPED) != 0 {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
     }
-    let rights = asked(access.0).ok_or(unsupported(api, Kernel32Case::OtherAccess))?;
+    let rights = Rights::asked(access.0).ok_or(unsupported(api, Kernel32Case::OtherAccess))?;
     match ctx.dll().pipes.free(&name, rights) {
         Ok(key) => {
             let lamp = super::later::lamp(ctx, overlapped)?;
@@ -445,6 +356,3 @@ pub(in crate::win::kernel32) fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
         Err(error) => Ok(Some(Err(error))),
     }
 }
-
-#[cfg(kani)]
-mod proofs;
