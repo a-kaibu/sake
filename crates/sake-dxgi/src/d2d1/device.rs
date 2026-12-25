@@ -139,7 +139,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D2d1>, (this, dxgi, out): (Com
 }
 
 /// 方法 `api` を呼んだ装置 `this` の状態。
-fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
+pub(super) fn device<'c>(dll: &'c mut D2d1, api: &'static str, this: u32) -> Result<&'c mut Device, End> {
     match dll.objects.kind_mut(this) {
         Some(Object::Device(device)) => Ok(device),
         Some(Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Owned(..)) | None => Err(stranger(api)),

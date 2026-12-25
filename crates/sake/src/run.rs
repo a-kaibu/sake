@@ -461,7 +461,11 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             let collected = self.collect(win);
             self.leave(open);
             collected?;
-            win.renew_timers(&mut self.kernel)?;
+            for reached in win.renew_timers(&mut self.kernel)? {
+                win.enter_thread(&self.kernel, reached.thread)?;
+                let (mut env, mut loans) = self.entered(win)?;
+                win.ring(&mut loans, &mut env, reached)?;
+            }
             let open = self.enter(Frame::Phase(Phase::Inputs));
             let delivered = self.inputs(win);
             self.leave(open);

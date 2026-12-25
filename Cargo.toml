@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-num", "crates/sake-save", "crates/sake-save-macros", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-xaudio2-core", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-windows", "crates/sake-gdiplus", "crates/sake-gdi32", "crates/sake-user32", "crates/sake-opengl32", "crates/sake-oleaut32", "crates/sake-comctl32", "crates/sake-winmm", "crates/sake-advapi32", "crates/sake-input", "crates/sake-services", "crates/sake-display", "crates/sake-shlwapi", "crates/sake-msacm32", "crates/sake-quartz", "crates/sake-windowscodecs", "crates/sake-dsound", "crates/sake-dwrite", "crates/sake-d3d12", "crates/sake-dxgi", "crates/sake-d3d9", "crates/sake-ddraw", "crates/sake-media", "crates/sake-tablegen", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials", "crates/sake-ci"]
+members = ["crates/sake-num", "crates/sake-save", "crates/sake-save-macros", "crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake-mem", "crates/sake-core", "crates/sake-raster", "crates/sake-xaudio2-core", "crates/sake-pe", "crates/sake-shader", "crates/sake-font", "crates/sake-vector", "crates/sake-variant", "crates/sake-shape", "crates/sake", "crates/sake-windows", "crates/sake-gdiplus", "crates/sake-gdiplus-rules", "crates/sake-gdi32", "crates/sake-user32", "crates/sake-opengl32", "crates/sake-oleaut32", "crates/sake-comctl32", "crates/sake-winmm", "crates/sake-advapi32", "crates/sake-input", "crates/sake-services", "crates/sake-display", "crates/sake-shlwapi", "crates/sake-msacm32", "crates/sake-quartz", "crates/sake-windowscodecs", "crates/sake-dsound", "crates/sake-dwrite", "crates/sake-d3d12", "crates/sake-dxgi", "crates/sake-d3d9", "crates/sake-ddraw", "crates/sake-media", "crates/sake-tablegen", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-image", "crates/sake-files", "crates/sake-gl", "crates/sake-mac", "crates/sake-process", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-win64", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux", "crates/sake-unit", "crates/sake-unit-macros", "crates/sake-trials", "crates/sake-ci"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -88,6 +88,7 @@ sake-opengl32 = { path = "crates/sake-opengl32" }
 sake-user32 = { path = "crates/sake-user32" }
 sake-gdi32 = { path = "crates/sake-gdi32" }
 sake-gdiplus = { path = "crates/sake-gdiplus" }
+sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
 sake-input = { path = "crates/sake-input" }
 sake-services = { path = "crates/sake-services" }
 sake-display = { path = "crates/sake-display" }
@@ -225,6 +226,33 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
+# 大きさを優先して作り (`opt-level = "s"`)、実行時間のほとんどを使う crate だけを速さで作る (docs/measurements.md「配る wasm の大きさ」)。
+# 足した crate は、表に書かなければ小さく作る。
+opt-level = "s"
+[profile.ship.package.sake-cpu]
+opt-level = 3
+[profile.ship.package.sake-ssa]
+opt-level = 3
+[profile.ship.package.sake-wasm]
+opt-level = 3
+[profile.ship.package.sake-jit]
+opt-level = 3
+[profile.ship.package.sake-mem]
+opt-level = 3
+[profile.ship.package.sake-guestmem]
+opt-level = 3
+[profile.ship.package.sake-raster]
+opt-level = 3
+[profile.ship.package.sake-num]
+opt-level = 3
+[profile.ship.package.sake-vector]
+opt-level = 3
+[profile.ship.package.sake-image]
+opt-level = 3
+[profile.ship.package.zune-jpeg]
+opt-level = 3
+[profile.ship.package.sake-mpeg1]
+opt-level = 3
 
 # cargo-mutants 用 (`cargo mutants --profile mutants`)。
 [profile.mutants]

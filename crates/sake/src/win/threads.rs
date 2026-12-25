@@ -273,7 +273,7 @@ impl Windows {
         match (after, reason) {
             (After::Start, TlsReason::ProcessAttach | TlsReason::ThreadAttach) => {
                 self.loader_leave(env, thread)?;
-                Ok(super::kernel32::apc::started(&mut self.own.kernel32.apcs, thread))
+                Ok(super::kernel32::apc::started((&mut self.own.kernel32, &mut self.core, env), thread))
             }
             (After::Exit(code), TlsReason::ProcessDetach) => {
                 env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;

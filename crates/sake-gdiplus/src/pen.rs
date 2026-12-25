@@ -39,7 +39,7 @@ pub(crate) struct Pen {
 /// 描く先の長さの単位 (UnitWorld)。
 const WORLD: u32 = 0;
 /// 画素 (UnitPixel)。
-const PIXEL: u32 = 2;
+pub(super) const PIXEL: u32 = 2;
 /// 画面の点 (UnitDisplay)。ペンの太さには使えない。
 const DISPLAY: u32 = 1;
 /// 単位の番号の最大 (UnitMillimeter)。
@@ -53,7 +53,7 @@ impl Pen {
     /// - 後: 色と太さをそのまま持つ @test(sake::guests gdippen::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
-    const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
+    pub(super) const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
         if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit }) } else { None }
     }
 

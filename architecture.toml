@@ -340,7 +340,17 @@ process_globals = []
 
 [component.sake-gdiplus]
 about = "葉の DLL の gdiplus (GDI+)"
-dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+dependencies = ["flux-rs", "kome", "libm", "sake", "sake-cpu", "sake-gdiplus-rules", "sake-raster", "sake-tablegen", "sake-vector", "sake-save", "sake-user32", "sake-gdi32"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-gdiplus-rules]
+about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
+dependencies = ["flux-rs", "sake-vector"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -580,7 +590,7 @@ process_globals = []
 
 [component.sake-unit-macros]
 about = "sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う"
-dependencies = []
+dependencies = ["syn3"]
 unsafe = false
 host_io = []
 io_paths = []
