@@ -462,6 +462,32 @@ static void asked_of(const char *name, void *object) {
     }
 }
 
+/* WIC の工場が作る、源を包む物。 */
+static void wrapped(void *wic, void *from) {
+    static const int whole[4] = {0, 0, 4, 2};
+    static const char *const names[4] = {"converter", "scaler", "clipper", "turner"};
+    static const DWORD makers[4] = {10, 11, 12, 13};
+    void *made[4] = {NULL, NULL, NULL, NULL};
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        line(names[i], SLOT(CALL1, wic, makers[i])(wic, (DWORD)&made[i]));
+        if (made[i] == NULL) {
+            continue;
+        }
+        if (i == 0) {
+            line("  initialize", SLOT(CALL6, made[i], 8)(made[i], (DWORD)from, (DWORD)&formats[PBGRA], 0, 0, 0, 0));
+        } else if (i == 1) {
+            line("  initialize", SLOT(CALL4, made[i], 8)(made[i], (DWORD)from, 4, 2, 0));
+        } else if (i == 2) {
+            line("  initialize", SLOT(CALL2, made[i], 8)(made[i], (DWORD)from, (DWORD)whole));
+        } else {
+            line("  initialize", SLOT(CALL2, made[i], 8)(made[i], (DWORD)from, 0));
+        }
+        asked_of(names[i], made[i]);
+        created(names[i], made[i], NULL, 1);
+    }
+}
+
 /* WIC の工場が作ったビットマップ (SDK の wincodec.h の表の番号で呼ぶ)。 */
 static void made_by_wic(void) {
     static const DWORD clsid[4] = {0xCACAF262u, 0x46159370u, 0x559F3BA1u, 0x0A4CDA39u};
@@ -472,23 +498,18 @@ static void made_by_wic(void) {
     DWORD i;
     line("com", CoInitialize(NULL));
     line("wic", CoCreateInstance(clsid, NULL, 1, iid, &wic));
+    /* WIC の物は放さない。変換器の参照の数は Direct2D の持ち方によって変わる。 */
     for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
         made = NULL;
         line("wic.bitmap", SLOT(CALL7, wic, 20)(wic, 4, 2, (DWORD)&formats[kinds[i]], 16, 32, (DWORD)data, (DWORD)&made));
         if (made != NULL) {
-            void *converter = NULL;
             asked_of("wic.bitmap", made);
             created("wic.made", made, NULL, 1);
-            line("wic.converter", SLOT(CALL1, wic, 10)(wic, (DWORD)&converter));
-            if (converter != NULL) {
-                line("  initialize", SLOT(CALL6, converter, 8)(converter, (DWORD)made, (DWORD)&formats[PBGRA], 0, 0, 0, 0));
-                asked_of("wic.converter", converter);
-                created("wic.converted", converter, NULL, 1);
-                release_line("wic.converter.release", converter);
-            }
-            release_line("wic.source.release", made);
         }
     }
+    made = NULL;
+    line("wic.source", SLOT(CALL7, wic, 20)(wic, 4, 2, (DWORD)&formats[BGRA32], 16, 32, (DWORD)data, (DWORD)&made));
+    wrapped(wic, made);
 }
 
 void entry(void) {
