@@ -394,6 +394,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-num",
+ "sake-winmm",
 ]
 
 [[package]]
@@ -668,6 +669,7 @@ version = "0.1.0"
 name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
+ "kome",
  "sake-guestbuild",
  "sake-num",
  "sake-tablegen",
@@ -733,6 +735,7 @@ dependencies = [
  "sake-services",
  "sake-shlwapi",
  "sake-windowscodecs",
+ "sake-winmm",
  "sha2",
 ]
 
@@ -744,6 +747,19 @@ dependencies = [
  "kome",
  "sake",
  "sake-image",
+ "sake-num",
+ "sake-save",
+ "sake-tablegen",
+]
+
+[[package]]
+name = "sake-winmm"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-mpeg1",
  "sake-num",
  "sake-save",
  "sake-tablegen",

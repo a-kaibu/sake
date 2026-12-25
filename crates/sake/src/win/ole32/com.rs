@@ -376,7 +376,7 @@ mod tests {
         }
     }
 
-    /// WMI と WASAPI のインターフェイスの表は、SDK の宣言を写したゲストのヘッダの順と同じ。
+    /// WMI のインターフェイスの表は、SDK の宣言を写したゲストのヘッダの順と同じ。
     #[test]
     fn com_vtables() {
         let tables = [
@@ -384,18 +384,8 @@ mod tests {
             &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
             &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
             &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
-            &crate::win::winmm::wasapi::vtables::IMMDEVICEENUMERATOR,
-            &crate::win::winmm::wasapi::vtables::IMMDEVICECOLLECTION,
-            &crate::win::winmm::wasapi::vtables::IMMDEVICE,
-            &crate::win::winmm::wasapi::vtables::IMMENDPOINT,
-            &crate::win::winmm::wasapi::vtables::IPROPERTYSTORE,
-            &crate::win::winmm::wasapi::vtables::IAUDIOCLIENT,
-            &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
-            &crate::win::winmm::wasapi::vtables::IUNKNOWN,
         ]
         .map(Interface::methods);
-        for header in [include_str!("../../../../../guest/wmi.h"), include_str!("../../../../../guest/wasapi.h")] {
-            sake_testkit::vtable::same_order(header, &tables);
-        }
+        sake_testkit::vtable::same_order(include_str!("../../../../../guest/wmi.h"), &tables);
     }
 }

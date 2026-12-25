@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod mcistring {
     use sake::end::{End, Unsupported};
-    use sake::win::cases::WinmmCase;
+    use sake_winmm::cases::WinmmCase;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};

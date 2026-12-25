@@ -18,7 +18,6 @@
 //! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
 //! 系のビットマップ OBM_CHECKBOXES の表 (`OUT_DIR/checkboxes_table.rs`) も guest/wizfont.ja-golden から、ビットマップの書体の寸法の表 (`OUT_DIR/raster_table.rs`)
 //! と DrawTextW の制御文字の幅の表 (`OUT_DIR/control_table.rs`) も guest/wiztext.ja-golden から作る (build/wizfont.rs)。
-//! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
 //! 地域の番号と名前の表 (`OUT_DIR/locale_ids_table.rs`) は guest/localetab.golden から、8.3 の名前の OEM の大文字の表
@@ -59,8 +58,6 @@ mod localeids;
 mod localenames;
 #[path = "build/menu.rs"]
 mod menu;
-#[path = "build/mixer.rs"]
-mod mixer;
 #[path = "build/oem.rs"]
 mod oem;
 #[path = "build/sortkey.rs"]
@@ -196,7 +193,6 @@ fn main() -> Done {
     sortkey_tables(guest, out)?;
     locale_tables(guest, out)?;
     emit(out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
-    emit(out, &guest.join("mixer.golden"), "mixer_table.rs", mixer::generate)?;
     pair(guest, out, ["shelldlg.ja-golden", "shelllink.golden"], "shell_font_table.rs", shellfont::fonts)?;
     write(out, "joined_table.rs", &joined::generate()?)
 }

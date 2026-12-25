@@ -10,6 +10,7 @@ publish = false
 build = "build.rs"
 
 [dependencies]
+kome.workspace = true
 sake-guestbuild.workspace = true
 sha2.workspace = true
 sake-num.workspace = true

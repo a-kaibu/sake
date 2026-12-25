@@ -53,9 +53,7 @@ mod tests {
     /// 終わったスレッドの入れ物だけが一度だけ外れ、他のスレッドの入れ物は残る。
     #[test]
     fn an_ended_thread_leaves_only_its_text() {
-        let mut kernel = kome::Kernel::new(sake::host::Runs::default().next(), kome::Limits::DEFAULT).unwrap().0;
-        let process = kernel.create_process(kome::AddrWidth::Bits32, kome::PageSize::new(4096).unwrap()).unwrap().0;
-        let [ended, other] = [(); 2].map(|()| kernel.create_thread(process, kome::Start::Ready).unwrap().0);
+        let [ended, other] = sake_testkit::some_threads().unwrap();
         let mut ws2 = Ws2_32::default();
         ws2.texts.extend([(ended, 0x1000), (other, 0x3000)]);
         assert_eq!([ended, ended, other].map(|thread| ws2.text_left(thread)), [Some(0x1000), None, Some(0x3000)]);

@@ -112,8 +112,6 @@ dlls! {
         Oleaut32 = "oleaut32", oleaut32: oleaut32::Oleaut32;
         /// OpenGL 1.1 のソフトウェアの実装と描画の文脈 (wgl)。
         Opengl32 = "opengl32", opengl32: opengl32::Opengl32;
-        /// 音・時計・ジョイスティック・MCI。
-        Winmm = "winmm", winmm: winmm::Winmm;
     }
     shared {
         /// GDI。
@@ -122,6 +120,8 @@ dlls! {
         User32 = "user32", user32: user32::User;
     }
     leaf {
+        /// 音・時計・ジョイスティック・MCI。
+        Winmm = "winmm";
         /// 特別なフォルダ。
         Shell32 = "shell32";
         /// Windows ソケット。

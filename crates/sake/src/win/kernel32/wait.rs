@@ -8,7 +8,7 @@ use crate::win::args::{Bool32, Millis};
 use crate::win::cases::Kernel32Case;
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
-use crate::win::winmm::timer::Periods;
+use crate::win::ticks::Periods;
 
 use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use crate::win::handles::{Handle, MutexRef, Object, Signal};
@@ -152,7 +152,7 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
         Pending::Overlapped { io } => super::overlapped::woken(ctx, io),
         Pending::Pipe { outs, notice } => super::pipe::woken(ctx, outs, notice, outcome),
         Pending::FileLock { notice } => super::lockex::woken(ctx, notice, outcome),
-        Pending::Wait | Pending::Sleep | Pending::Loader { .. } | Pending::Wave | Pending::Played | Pending::Timer | Pending::Reply | Pending::StepReply | Pending::Text(_) | Pending::MsgWait | Pending::Leaf(_) | Pending::Message { .. } | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
+        Pending::Wait | Pending::Sleep | Pending::Loader { .. } | Pending::Service | Pending::Reply | Pending::StepReply | Pending::Text(_) | Pending::MsgWait | Pending::Leaf(_) | Pending::Message { .. } | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
     }
 }
 

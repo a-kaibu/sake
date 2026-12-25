@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};
-use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
+use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, ticks, userland};
 use crate::end::{End, Unsupported};
 use abi::Guest;
 use crate::guest::{PAGE, PageLen, Va};
@@ -32,7 +32,7 @@ impl Core {
     ///   モジュールも無い核 (起こされ方の権利は `start`)。スレッドのスタックの大きさはイメージの `stack` で決まる @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, (libraries, leaves): (modules::Libraries, super::leaf::Shelf), start: super::Rights) -> Core {
+    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, (code_page, speakers): (crate::run::CodePage, crate::run::Speakers), (libraries, leaves): (modules::Libraries, super::leaf::Shelf), start: super::Rights) -> Core {
         Core {
             process,
             pid,
@@ -58,11 +58,12 @@ impl Core {
             image_resources: user32::resource::ModuleResources::hold_resources(None),
             image_handlers: crate::pe::Handlers::Any,
             code_page,
+            speakers,
             tls: None,
             libraries,
             leaves,
             modules: Vec::new(),
-            periods: winmm::timer::Periods::default(),
+            periods: ticks::Periods::default(),
             clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
             texts: super::gdi32::text::extent::Measured::default(),
@@ -264,10 +265,10 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, (modules::libraries(&[]), self.core.leaves), super::Rights { elevated: launch.elevated });
+        let core = Core::fresh(process, [pid, self.core.pid], image.stack, (self.core.code_page, self.core.speakers), (modules::libraries(&[]), self.core.leaves), super::Rights { elevated: launch.elevated });
         let (current_dir, environment, console) = (self.own.kernel32.current_dir.clone(), self.own.kernel32.environment.inherited(), self.own.kernel32.console.inherited());
 
-        let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);
+        let mut parked = super::procs::Parked::fresh(core);
         self.exchange(&mut parked);
         self.own.kernel32.current_dir = current_dir;
         self.own.kernel32.environment = environment;

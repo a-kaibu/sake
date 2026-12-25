@@ -1,5 +1,7 @@
 //! Win32 のエラーコードと、例外・待機の番号。
 
+use sake_save::Save;
+
 /// カーネルがゲストのバッファをどちらへ使ったか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -38,7 +40,8 @@ pub enum Side {
 /// ```compile_fail,E0423
 /// let _ = sake::win::error::WinError(998);
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[save(transparent)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct WinError(u32);
 

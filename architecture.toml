@@ -317,7 +317,7 @@ process_globals = []
 
 [component.sake-windows]
 about = "Windows のプログラムの実行の入口: 本体 (sake) に、葉の DLL の crate を組み合わせ、ビルドの識別を名乗る。振る舞いは持たない"
-dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32", "sake-d3d12", "sake-d3d9", "sake-ddraw", "sake-dwrite", "sake-dxgi", "sake-gdiplus", "sake-input", "sake-services", "sake-winmm", "sake-display", "sake-shlwapi", "sake-msacm32", "sake-quartz", "sake-windowscodecs", "sake-dsound", "sake-media", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -415,6 +415,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-winmm]
+about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
+dependencies = ["flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-save", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
 dependencies = ["flux-rs", "kome", "sake", "sake-num", "sha1"]
@@ -447,7 +457,7 @@ process_globals = []
 
 [component.sake-dsound]
 about = "葉の DLL の dsound (DirectSound)"
-dependencies = ["flux-rs", "kome", "sake", "sake-num"]
+dependencies = ["flux-rs", "kome", "sake", "sake-winmm", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -609,7 +619,7 @@ process_globals = []
 
 [component.sake-testkit]
 about = "ゲストのビルドと試験用の実行ファイル"
-dependencies = ["sake-guestbuild", "sake-num", "sha2", "sake-tablegen"]
+dependencies = ["kome", "sake-guestbuild", "sake-num", "sha2", "sake-tablegen"]
 unsafe = false
 # src/fonts.rs は機械のフォント (`sake-ci fonts` が target/fonts に置く、リポジトリに入れないファイル) を読む。
 host_io = ["build.rs", "src/bin/sake-guest.rs", "src/fonts.rs"]

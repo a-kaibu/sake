@@ -65,7 +65,7 @@ mod named;
 pub mod rights;
 pub(in crate::win) mod overlapped;
 pub(in crate::win) mod ports;
-pub(in crate::win) mod lookup;
+pub mod lookup;
 pub mod path;
 pub(super) mod pointer;
 pub mod priority;

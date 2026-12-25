@@ -19,7 +19,7 @@ use crate::pe::Symbol;
 use super::api::Dll;
 use super::calls::return_words_64;
 use super::env::abi::{self, Guest};
-use super::winmm::timer::{tick_count_millis, time_millis};
+use super::ticks::{tick_count_millis, time_millis};
 use super::{Env, Windows, state};
 
 /// ゲストの中で動く関数を持つ DLL。
@@ -34,7 +34,7 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 72] = [
+pub const IN_GUEST: [(Dll, &str); 72] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -112,7 +112,7 @@ pub(super) const IN_GUEST: [(Dll, &str); 72] = [
 /// モジュール `module` の `symbol` が kernelbase.dll の関数か。
 ///
 /// # 契約
-/// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
+/// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase)
 pub(super) fn in_guest(module: &str, symbol: &Symbol) -> bool {
     match symbol {
         Symbol::Name(name) => Dll::named(module).is_some_and(|dll| IN_GUEST.iter().any(|&(owner, known)| owner == dll && known == name)),
@@ -168,19 +168,16 @@ impl Windows {
 mod tests {
     use super::{IN_GUEST, USERLAND, in_guest};
     use crate::pe::Symbol;
-    use crate::win::leaf::Shelf;
 
-    /// ゲストの中で動くどの関数も kernelbase.dll が export し、互換層のその DLL の表には無い (二つの実装が
-    /// 食い違わない)。
+    /// ゲストの中で動くどの関数も kernelbase.dll が export する (互換層の表に無いことは、葉の DLL の表も持つ
+    /// sake-windows の shelf の試験が確かめる)。
     #[test]
-    fn every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables() {
+    fn every_userland_function_is_exported_by_kernelbase() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
         let image = crate::pe::parse_dll::<u32>(bytes).unwrap();
         for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
             assert!(in_guest(dll.name(), &Symbol::Name(name.to_owned())));
-            assert!(!Shelf::BASE.tables(dll).is_empty(), "{dll:?} は本体の DLL でない");
-            assert!(Shelf::BASE.find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
         }
     }
 }

@@ -11,13 +11,7 @@
 //!
 //! 表は実機の出力だけから作る。行が欠けたり形が違ったりすれば、ビルドを失敗させる。
 
-use sake_tablegen::Lines;
-
-/// `0x` で始まる 16 進の 32 ビット。
-pub fn word(text: &str) -> Result<u32, String> {
-    let digits = text.strip_prefix("0x").ok_or_else(|| format!("0x で始まらない: {text}"))?;
-    u32::from_str_radix(digits, 16).map_err(|error| format!("{text}: {error}"))
-}
+use sake_tablegen::{Lines, hex};
 
 /// `prefix` の 16 行を 256 バイトの表にする。
 fn table(golden: &str, prefix: &str) -> Result<[u8; 256], String> {
@@ -28,7 +22,7 @@ fn table(golden: &str, prefix: &str) -> Result<[u8; 256], String> {
         if !start.starts_with("0x") {
             continue;
         }
-        if usize::try_from(word(start)?).ok() != Some(found.len()) {
+        if usize::try_from(hex(start)?).ok() != Some(found.len()) {
             return Err(format!("行の順に隙間か重なりがある: {line}"));
         }
         let words: Vec<&str> = words.split(' ').collect();
@@ -36,7 +30,7 @@ fn table(golden: &str, prefix: &str) -> Result<[u8; 256], String> {
             return Err(format!("語が 4 つでない: {line}"));
         }
         for text in words {
-            found.extend(word(text)?.to_le_bytes());
+            found.extend(hex(text)?.to_le_bytes());
         }
     }
     let found: [u8; 256] = found.try_into().map_err(|rows: Vec<u8>| format!("{prefix} の表が 256 バイトでない ({})", rows.len()))?;

@@ -64,7 +64,7 @@ pub(crate) fn queue(user: &mut User, thread: ThreadId) -> Result<&mut Queue, End
 }
 
 /// `thread` の列へ積み、待っている GetMessageA へ知らせる。
-pub(crate) fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
+pub fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Message) -> Result<(), End> {
     ensure_queue(user, env, thread)?;
     let entry = queue(user, thread)?;
     entry.post(message);

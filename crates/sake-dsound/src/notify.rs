@@ -345,7 +345,7 @@ fn serve_notify(ctx: &mut Ctx<'_, '_, Dsound>, (target, wake): (u32, kome::Objec
         let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
         let deadline = next_due(buffer, now).map_or(kome::Deadline::Never, kome::Deadline::At);
         match sake::end::or_limit(ctx.env().kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
-            Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(sake::win::Pending::Wave)),
+            Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(sake::win::Pending::Service)),
             Ok(kome::WaitStart::Done(_)) => {}
             Err(resource) => return Err(End::Limit(resource)),
         }

@@ -90,12 +90,8 @@ pub enum Pending {
         /// 錠が空いてから続ける所。
         resume: LoaderResume,
     },
-    /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
-    Wave,
-    /// MCI の WAVE の装置の再生の終わりの待機 (play の wait、続きは [`super::winmm::Winmm::decks`])。終わるか止まると解ける。
-    Played,
-    /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
-    Timer,
+    /// 葉の DLL の裏のスレッド (音の出力装置の通知・マルチメディアの時計) の待機 (続きは [`super::leaf::Hooks::serve`])。起こす印か次の期限で解ける。
+    Service,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
     Reply,
     /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
@@ -163,9 +159,7 @@ impl Pending {
             | Pending::Port { .. }
             | Pending::Overlapped { .. }
             | Pending::Loader { .. }
-            | Pending::Wave
-            | Pending::Played
-            | Pending::Timer
+            | Pending::Service
             | Pending::Reply
             | Pending::StepReply
             | Pending::Text(_)
@@ -201,10 +195,6 @@ pub enum Whole {
     CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
-    /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
-    Movie,
-    /// MCI の WAVE の装置のファイル (mciSendCommandA・mciSendStringA など、winmm の decks)。待ちが解けた後で続きを決める。
-    Wave,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
 }

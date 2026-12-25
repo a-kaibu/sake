@@ -17,16 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::oem::word;
-use sake_tablegen::Lines;
-
-/// 行の `name=` の後の、`,` で区切った語。
-pub fn field(line: &str, name: &str) -> Result<Vec<u32>, String> {
-    let start = line.find(&format!(" {name}=")).ok_or_else(|| format!("{name}= が無い: {line}"))?;
-    let rest = line.get(start.saturating_add(name.len()).saturating_add(2)..).unwrap_or("");
-    let value = rest.split(' ').next().unwrap_or("");
-    value.split(',').map(word).collect()
-}
+use sake_tablegen::{Lines, words};
 
 /// guest/menu.rc の SAKECHARS の項目: 番号から名前 (UTF-16)。
 fn chars_items(rc: &str) -> Result<BTreeMap<u32, Vec<u16>>, String> {
@@ -77,8 +68,8 @@ fn measured(golden: &str, items: &BTreeMap<u32, Vec<u16>>) -> Result<Font, Strin
         if !line.starts_with("proc msg=0x00000094 ") {
             continue;
         }
-        let after = field(line, "after")?;
-        let before = field(line, "before")?;
+        let after = words(line, "after")?;
+        let before = words(line, "before")?;
         let [_, _, width, height, _, _, _, _, _, text, text_height, ..] = after.as_slice() else {
             return Err(format!("after の語が足りない: {line}"));
         };
@@ -93,7 +84,7 @@ fn measured(golden: &str, items: &BTreeMap<u32, Vec<u16>>) -> Result<Font, Strin
         if *heights.get_or_insert(these) != these {
             return Err(format!("高さが他と違う: {line}"));
         }
-        let [item] = field(line, "item")?[..] else {
+        let [item] = words(line, "item")?[..] else {
             return Err(format!("item が一つでない: {line}"));
         };
         if items.contains_key(&item) {
@@ -137,7 +128,7 @@ fn text_line(golden: &str, name: &str) -> Result<([u32; 3], u32), String> {
     let start = format!("text.{name} ");
     let line = golden.lines().find(|line| line.starts_with(&start)).ok_or_else(|| format!("{start}の行が無い"))?;
     let one = |key: &str| -> Result<u32, String> {
-        let words = field(line, key)?;
+        let words = words(line, key)?;
         words.first().copied().ok_or_else(|| format!("{key} が空: {line}"))
     };
     let text = one("text")?;

@@ -101,7 +101,7 @@ mod destroy;
 mod exposure;
 mod moving;
 pub(in crate::win) mod clipboard;
-pub(in crate::win) mod screen;
+pub mod screen;
 pub mod child;
 mod form;
 mod group;

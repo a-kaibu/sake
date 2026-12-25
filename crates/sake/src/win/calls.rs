@@ -39,18 +39,14 @@ pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
 }
 
 impl Windows {
-    /// 音のサービスのスレッドを一件進める。
-    fn wave_service(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
+    /// 葉の DLL の裏のスレッド (音の通知・時計) を一件進める。
+    pub(in crate::win) fn serve(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
         for serve in self.core.leaves.hooks().filter_map(|hooks| hooks.serve) {
             if let Some(reply) = serve(loans, (&mut *self, &mut *env), thread)? {
                 return Ok(reply);
             }
         }
-        if self.own.winmm.movies.serves(thread) {
-            winmm::mcimovie::service(self, env, thread)
-        } else {
-            winmm::api::service(self, env, thread)
-        }
+        Err(state("どの葉の DLL のものでもない裏のスレッド"))
     }
 
     /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
@@ -98,15 +94,10 @@ impl Windows {
             GateTarget::NestedException => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Exception),
             GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Unwind),
             GateTarget::BottomHandler => return self.bottom_called(env, thread, addr),
-            GateTarget::WaveService => {
+            GateTarget::WaveService | GateTarget::TimerService => {
                 // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                let reply = self.wave_service(loans, env, thread)?;
-                return self.reply(env, thread, frame, reply);
-            }
-            GateTarget::TimerService => {
-                let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                let reply = winmm::timer::service(self, env, thread)?;
+                let reply = self.serve(loans, env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
@@ -226,16 +217,8 @@ impl Windows {
                     }
                 }
             }
-            Pending::Wave => {
-                let reply = self.wave_service(loans, env, thread)?;
-                self.reply(env, thread, frame, reply)
-            }
-            Pending::Played => {
-                let reply = winmm::mciwave::woken(&mut ctx::Ctx::new(self, env, at))?;
-                self.reply(env, thread, frame, reply)
-            }
-            Pending::Timer => {
-                let reply = winmm::timer::service(self, env, thread)?;
+            Pending::Service => {
+                let reply = self.serve(loans, env, thread)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Reply => {
@@ -295,8 +278,10 @@ impl Windows {
                     let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
                     return self.reply(env, thread, frame, reply);
                 }
-                if reader == Whole::Wave {
-                    let reply = winmm::mciwave::resumed(&mut ctx::Ctx::new(self, env, at))?;
+                if let Whole::Leaf(dll) = reader
+                    && let Some(resumed) = self.leaf_reads(dll)?.resumed
+                    && let Some(reply) = resumed(loans, (&mut *self, &mut *env), at, io)?
+                {
                     return self.reply(env, thread, frame, reply);
                 }
                 self.set_last_error(env, thread, answer.error)?;
@@ -333,8 +318,6 @@ impl Windows {
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
-                Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
-                Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Image => self.launch_settled(env, waited, file, outcome, data)?,
             };
             let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -409,7 +392,6 @@ impl Windows {
                 self.core.files.end(key, 0, None, env.host);
             }
         }
-        self.own.winmm.decks.forget(thread);
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
@@ -504,11 +486,7 @@ impl Windows {
                 self.own.kernel32.section_reads.remove(&io);
                 false
             }
-            Whole::CursorFile | Whole::Library | Whole::Wave => true,
-            Whole::Movie => {
-                self.own.winmm.movies.forget_read(io);
-                true
-            }
+            Whole::CursorFile | Whole::Library => true,
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true
@@ -554,15 +532,6 @@ impl Windows {
         self.pages_closed(env);
         for release in self.core.leaves.hooks().filter_map(|hooks| hooks.release_host) {
             release(loans, self.core.process, env);
-        }
-        self.own.winmm.movies.release(env);
-        self.own.winmm.audio.close(env);
-        self.own.winmm.decks.release(env);
-        for (handle, wave) in &mut self.own.winmm.waves {
-            if !wave.closed {
-                wave.closed = true;
-                env.outputs.push(crate::host::Output::Sound(crate::host::Sound::Close { stream: crate::host::SoundStream(*handle) }));
-            }
         }
     }
 

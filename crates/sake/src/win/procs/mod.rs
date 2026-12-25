@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, dlls, state, user32, win16, win64, winmm};
+use super::{Core, Windows, dlls, state, user32, win16, win64};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::affinity::Mask;
@@ -31,8 +31,6 @@ pub(super) struct Procs {
     pub(super) next_pid: u32,
     /// 回収された子のプロセス (親のハンドルが問う)。
     pub(super) ended: BTreeMap<ProcessId, Ended>,
-    /// ゲストから見える音の出力装置 (新しいプロセスの winmm の始めの状態)。
-    pub(super) speakers: crate::run::Speakers,
     /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
     busy: u64,
 }
@@ -53,8 +51,8 @@ impl Procs {
     /// - 後: 最初のプロセスが `root`、休んでいるプロセスも回収した子も無く、次のプロセス ID が `next_pid` @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
-    pub(super) const fn new(root: ProcessId, next_pid: u32, speakers: crate::run::Speakers) -> Procs {
-        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), speakers, busy: 0 }
+    pub(super) const fn new(root: ProcessId, next_pid: u32) -> Procs {
+        Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), busy: 0 }
     }
 }
 
@@ -73,10 +71,10 @@ pub(super) struct Parked {
 
 impl Parked {
     /// 新しいプロセスの、何も読み込んでいない状態。
-    pub(super) fn fresh(core: Core, speakers: crate::run::Speakers) -> Parked {
+    pub(super) fn fresh(core: Core) -> Parked {
         Parked {
             core,
-            own: dlls::Own { winmm: winmm::Winmm::new(speakers), ..dlls::Own::default() },
+            own: dlls::Own::default(),
             win16: win16::Win16::default(),
             win64: win64::Win64::default(),
             user32: user32::Local::default(),
