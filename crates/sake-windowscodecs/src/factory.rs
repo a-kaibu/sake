@@ -10,6 +10,7 @@ use sake_image::{Format, Rect, Size};
 use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Bitmap, Pixels};
 use super::cases::WindowscodecsCase;
+use super::foreign::create;
 use super::converter::Converter;
 use super::decoder;
 use super::file::{self, Purpose};
@@ -20,7 +21,7 @@ use super::loads;
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
 use super::rules::{self, Locks, Refusal};
 use super::scaler::State;
-use super::transform::Turning;
+use super::transform::{Turning, guest_source};
 use super::source;
 use sake::end::End;
 use sake::win::error::WinError;
@@ -351,6 +352,15 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, option, out): (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End> {
+    // ゲストの作った源は、源に聞きながら作る。0 と 1 の作り方は源を持ち続けるので、ここでは今写す作り方と断る作り方を扱う。
+    if option.0 >= 2 && guest_source(ctx, under.0) {
+        const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
+        let checked = factory(ctx, API, this.0).and(given(out));
+        return match checked.and_then(|()| create::start(ctx, under.0, out, create::Part::Whole(option.0))) {
+            Ok(reply) => Ok(reply),
+            Err(halt) => settled(Err(halt)),
+        };
+    }
     settled(from_source(ctx, this.0, under.0, option.0, out))
 }
 
@@ -398,6 +408,13 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, x, y, width, height, out): (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromSourceRect";
+    if guest_source(ctx, under.0) {
+        let part = create::Part::Cut { x: x.0, y: y.0, width: width.0, height: height.0 };
+        return match factory(ctx, API, this.0).and(given(out)).and_then(|()| create::start(ctx, under.0, out, part)) {
+            Ok(reply) => Ok(reply),
+            Err(halt) => settled(Err(halt)),
+        };
+    }
     settled(factory(ctx, API, this.0).and(given(out)).and(given(Va::new(under.0))).and_then(|()| {
         let whole = source::outside(ctx, API, under.0)?.size;
         let (x, width) = rules::cut(x.0, width.0, whole.width)?;

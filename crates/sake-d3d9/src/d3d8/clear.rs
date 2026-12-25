@@ -4,7 +4,7 @@
 //! NULL なら全てを塗る。16 ビットの色は 8 ビットの段を近い方へ丸める。
 
 use sake::win::args::{Color, ComObject, DataLength, Flags, Number, SingleBits};
-use super::draw::{buried, grain};
+use super::draw::{grain, put_depths, take_depths};
 use super::image::{Shape, Spot, load, packing, store};
 use super::state::{Key, State};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -152,7 +152,9 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d8>, (this, count, rects, flags, col
         let deep = grain(form).ok_or(unsupported(API, D3d8Case::ClearFormat))?.depth(f32::from_bits(z.0));
         let bits = if flags.0 & ZBUFFER == 0 { 0 } else { !0xFF } | if flags.0 & STENCIL == 0 { 0 } else { 0xFF };
         let width = ctx.dll().image(API, depth)?.shape.width;
-        bury(buried(ctx.dll_mut(), API, depth)?, width, &parts, (bits, (deep << 8) | (stencil.0 & 0xFF)));
+        let mut depths = take_depths(ctx, API, depth)?;
+        bury(&mut depths, width, &parts, (bits, (deep << 8) | (stencil.0 & 0xFF)));
+        put_depths(ctx, API, depth, depths)?;
     }
     Ok(Reply::Return(D3D_OK))
 }
