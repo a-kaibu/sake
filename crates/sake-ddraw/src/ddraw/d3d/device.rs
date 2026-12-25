@@ -8,8 +8,9 @@ use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, DDERR_NOPALETTEATTACHED, read_in, read_rect, read_words, surface, write_out, write_words};
 use super::super::refs::{draw_version, drop_ref, lend, new_object, owned, retain};
 use super::super::transfer::load as load_surface;
-use super::super::tables::{GUID_HAL, GUID_MMX, GUID_NULL, GUID_REF, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS, state_default};
-use super::super::{Device7 as Device7State, Kind, Rasterizer, Surface};
+use super::super::tables::{HAL_DEVICE_CAPS, MMX_DEVICE_CAPS, RGB_CAPS, state_default};
+use super::super::{Device7 as Device7State, Kind, Owner, Rasterizer, Surface};
+use sake_ddraw_core::devices::{Entry, Named, Refusal, rasterizer_of};
 use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, E_NOINTERFACE, any_device7, any_device7_mut, d3d7_owner, device7, device7_mut, measured7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
@@ -18,22 +19,9 @@ use sake_raster::surface::plane::{Plane, Rect};
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
 
-/// 装置の GUID が指す描く仕組みと、作れないときの答え。
-///
-/// # 契約
-/// - 拒む: 参照の装置と NULL の装置は E_NOINTERFACE、知らない GUID は E_INVALIDARG
-/// - 後: GUID の描く仕組み @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
-    match guid {
-        _ if guid == GUID_RGB => Ok(Rasterizer::Rgb),
-        _ if guid == GUID_MMX => Ok(Rasterizer::Mmx),
-        _ if guid == GUID_HAL => Ok(Rasterizer::Hal),
-        _ if guid == GUID_TNL => Ok(Rasterizer::Tnl),
-        _ if guid == GUID_REF || guid == GUID_NULL => Err(E_NOINTERFACE),
-        _ => Err(E_INVALIDARG),
-    }
+/// 描画先 `target` に描き、IDirect3D の版の `d3d` が作った、何も据えていない装置。
+pub(super) fn made(rasterizer: Rasterizer, owner: Owner, (d3d, target): (u32, u32), viewport: [u32; 6]) -> Device7State {
+    Device7State { rasterizer, owner, d3d, surface: target, vertex_buffer: None, states: [0; 256], in_scene: false, viewport, transforms: identity_transforms(), textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new(), early: None }
 }
 
 /// 描画先 `target` と描く仕組みで装置を作れない理由。
@@ -43,12 +31,12 @@ fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
 /// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、色表の無い 8 ビットの面は DDERR_NOPALETTEATTACHED、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
-const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32> {
+pub(super) const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32> {
     let in_video = target.is(super::super::DDSCAPS_VIDEOMEMORY);
     match (target.is(super::super::DDSCAPS_3DDEVICE), rasterizer, in_video) {
         (false, _, _) => Some(DDERR_INVALIDSURFACETYPE),
         (true, Rasterizer::Hal | Rasterizer::Tnl, false) => Some(DDERR_NO3D),
-        (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb | Rasterizer::Mmx, _) => {
+        (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Ramp, _) => {
             // 色表の要る面に色表が無い (kikizake の D3D7.DEVICE)
             if matches!(target.plane.format(), sake_raster::surface::plane::Format::Indexed8) && target.palette.is_none() { Some(DDERR_NOPALETTEATTACHED) } else { None }
         }
@@ -76,12 +64,12 @@ pub(in crate::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid,
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let wanted = read_in(ctx, API, guid.get(), 16)?;
-    let rasterizer = match rasterizer_of(&wanted) {
+    let rasterizer = match rasterizer_of(Named::of(&wanted), Entry::Seventh) {
         Ok(rasterizer) => rasterizer,
-        Err(E_INVALIDARG) => return Ok(Reply::Return(E_INVALIDARG)),
-        Err(error) => {
+        Err(Refusal::Invalid) => return Ok(Reply::Return(E_INVALIDARG)),
+        Err(Refusal::NoInterface) => {
             write_out(ctx, API, out.get(), &[0; 4])?;
-            return Ok(Reply::Return(error));
+            return Ok(Reply::Return(E_NOINTERFACE));
         }
     };
     let drawn = surface(ctx.dll(), API, target.get())?;
@@ -93,13 +81,13 @@ pub(in crate::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid,
     }
     retain(ctx, API, target.get())?;
     let owner = owned(ctx, API, maker, rasterizer.holds())?;
-    let mut states = core::array::from_fn(|index| state_default(rasterizer, index).unwrap_or(0));
+    let mut device = made(rasterizer, owner, (this.0, target.get()), viewport);
+    device.states = core::array::from_fn(|index| state_default(rasterizer, index).unwrap_or(0));
     // 実機: 深度の面が貼り付いた描画先では ZENABLE (7) は 1 になる (d3d7zbuf.golden の rs7)
-    if has_depth && let Some(slot) = states.get_mut(7) {
+    if has_depth && let Some(slot) = device.states.get_mut(7) {
         *slot = 1;
     }
-    let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { rasterizer, owner, d3d: this.0, surface: target.get(), vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
+    let kind = Kind::Device7(Box::new(device));
     let addr = new_object(ctx, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     write_out(ctx, API, out.get(), &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
@@ -238,7 +226,7 @@ pub(in crate::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, cap
         Rasterizer::Rgb => RGB_CAPS,
         Rasterizer::Mmx => MMX_DEVICE_CAPS.as_slice(),
         Rasterizer::Hal => HAL_DEVICE_CAPS.as_slice(),
-        Rasterizer::Tnl => return Err(unsupported(API, DdrawCase::HardwareDevice)),
+        Rasterizer::Tnl | Rasterizer::Ramp => return Err(unsupported(API, DdrawCase::HardwareDevice)),
     };
     write_out(ctx, API, caps.get(), bytes)?;
     Ok(Reply::Return(DD_OK))
@@ -246,7 +234,7 @@ pub(in crate::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, cap
 
 
 /// 装置を作ったときのビューポート — 描画先いっぱいで z は 0 から 1 (d3d7vp.golden の vp)。
-const fn initial_viewport(plane: &Plane) -> [u32; 6] {
+pub(super) const fn initial_viewport(plane: &Plane) -> [u32; 6] {
     [0, 0, plane.width(), plane.height(), 0, 0x3F80_0000]
 }
 
