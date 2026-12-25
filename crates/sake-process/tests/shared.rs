@@ -2,12 +2,12 @@
 
 #[cfg(test)]
 mod shared {
-    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, Prot};
+    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Prot};
     use proptest::prelude::*;
     use sake_core::end::Broken;
     use sake_guestmem::region::VecRegion;
     use sake_process::abort::Abort;
-    use sake_process::space::{PAGE_BYTES, Shared, Space};
+    use sake_process::space::{PAGE_BYTES, Shared, Spaces};
 
     const BASE: u64 = 0x7FF0_0000_0000;
     /// 番地のページと、内容の数と、内容のページ。
@@ -46,14 +46,16 @@ mod shared {
         BASE.wrapping_add(bytes(page))
     }
 
-    fn space() -> Space<VecRegion> {
-        Space::new(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap()
+    /// プロセスが一つの実行。
+    fn alone() -> (Spaces<VecRegion>, ProcessId) {
+        Spaces::alone(Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap()
     }
 
     proptest! {
         #[test]
         fn shared_contents_follow_one_model(steps in prop::collection::vec(step(), 1..32)) {
-            let mut space = space();
+            let (mut spaces, process) = alone();
+            let mut space = spaces.of(process);
             let mut held: [Option<Shared>; HELD] = std::array::from_fn(|_| Some(space.share(bytes(PAGES)).unwrap().unwrap()));
             let mut contents = [[0u8; PAGES]; HELD];
             let mut places: [Option<(usize, usize, Prot)>; PLACES] = [None; PLACES];
@@ -117,7 +119,8 @@ mod shared {
     /// 内容の外へ出る読み書きは、何も変えずに内部の状態の誤り。
     #[test]
     fn nothing_past_the_end_is_shared() {
-        let mut space = space();
+        let (mut spaces, process) = alone();
+        let mut space = spaces.of(process);
         let shared = space.share(PAGE_BYTES).unwrap().unwrap();
         let last = PAGE_BYTES - 1;
         let mut out = [9; 2];
@@ -126,5 +129,18 @@ mod shared {
         assert_eq!((space.read_shared(&shared, last, &mut out[..1]), out), (Ok(()), [0, 9]));
         space.release(shared).unwrap();
         assert_eq!(space.finish(), Ok(()));
+    }
+
+    /// 内容は作ったプロセスのもの。他のプロセスは番地へ置けず、置こうとした側の空間は変わらない。
+    #[test]
+    fn contents_belong_to_the_process_that_made_them() {
+        let (mut spaces, maker) = alone();
+        let other = spaces.create(AddrWidth::Bits64).unwrap();
+        let shared = spaces.of(maker).share(PAGE_BYTES).unwrap().unwrap();
+        assert!(matches!(spaces.of(other).place_shared(BASE, at(1), Prot::READ, &shared, 0), Err(Abort::Broken(Broken::Kernel(_)))));
+        assert!(!spaces.of(other).read(BASE, &mut [0]).unwrap());
+        spaces.of(maker).release(shared).unwrap();
+        assert_eq!(spaces.of(maker).finish(), Ok(()));
+        assert_eq!(spaces.of(other).finish(), Ok(()));
     }
 }

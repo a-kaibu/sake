@@ -2,13 +2,13 @@
 
 #[cfg(test)]
 mod demand {
-    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, Prot, Resource};
+    use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Prot, Resource};
     use proptest::prelude::*;
     use sake_guestmem::region::VecRegion;
     use sake_process::areas::{Area, Areas, Kind};
     use sake_process::abort::Abort;
     use sake_process::demand::{Demand, Growth};
-    use sake_process::space::{PAGE_BYTES, Space};
+    use sake_process::space::{PAGE_BYTES, Spaces};
 
     const PAGES: usize = 160;
     /// ページのバイト数。
@@ -40,8 +40,9 @@ mod demand {
         Touch(usize, Access),
     }
 
-    fn space(limits: Limits) -> Space<VecRegion> {
-        Space::new(Kernel::new(InstanceId::new(1), limits).unwrap().0, AddrWidth::Bits64, VecRegion::default()).unwrap()
+    /// プロセスが一つの実行。
+    fn alone(limits: Limits) -> (Spaces<VecRegion>, ProcessId) {
+        Spaces::alone(Kernel::new(InstanceId::new(1), limits).unwrap().0, VecRegion::default(), AddrWidth::Bits64).unwrap()
     }
 
     /// 1 TiB の書ける範囲だけの表。
@@ -75,7 +76,8 @@ mod demand {
         /// 写せた長さは、許されないか何も無いか内容を持てない最初のページの前までで、内容は初めから全て置いたのと同じ。
         #[test]
         fn copies_touch_what_is_used(layout in layout(), steps in prop::collection::vec(step(), 0..24)) {
-            let mut space = space(Limits::DEFAULT);
+            let (mut spaces, process) = alone(Limits::DEFAULT);
+            let mut space = spaces.of(process);
             let (mut areas, mut model, mut bytes, mut next) = (Areas::default(), vec![None; PAGES], vec![0_u8; ALL], 0);
             for (gap, count, prot, kind) in layout {
                 let start = gap.checked_add(next).unwrap();
@@ -108,7 +110,7 @@ mod demand {
                 to.wrapping_sub(at)
             };
             for step in steps {
-                let mut demand = Demand { space: &mut space, areas: &mut areas, grow: Pages };
+                let mut demand = Demand { space: space.again(), areas: &mut areas, grow: Pages };
                 match step {
                     Step::Read(at, len) => {
                         let len = len.min(ALL.wrapping_sub(at));
@@ -140,18 +142,19 @@ mod demand {
     /// 触れた所の周りだけに、区切りごとに内容を置く。大きな範囲を使っても、使ったホストのメモリは触れた分だけ。
     #[test]
     fn only_the_touched_window_is_placed() {
-        let (mut space, mut areas) = (space(Limits::DEFAULT), large());
-        let mut demand = Demand { space: &mut space, areas: &mut areas, grow: Pages };
+        let ((mut spaces, process), mut areas) = (alone(Limits::DEFAULT), large());
+        let mut demand = Demand { space: spaces.of(process), areas: &mut areas, grow: Pages };
         assert_eq!(demand.copy_out(BASE + (1 << 39) + 0x4_0FFF, b"ab"), Ok(2));
-        assert_eq!(space.peak_bytes(), 64 * PAGE_BYTES);
-        assert_eq!(space.finish(), Ok(()));
+        assert_eq!(spaces.peak_bytes(), 64 * PAGE_BYTES);
+        assert_eq!(spaces.of(process).finish(), Ok(()));
     }
 
     /// 内容を置く資源が尽きれば、短い写しにはせずに止まる。前の部分は写っている。
     #[test]
     fn a_copy_out_of_resources_stops() {
-        let (mut space, mut areas) = (space(Limits::DEFAULT.with_mappings(1)), large());
-        let mut demand = Demand { space: &mut space, areas: &mut areas, grow: Pages };
+        let ((mut spaces, process), mut areas) = (alone(Limits::DEFAULT.with_mappings(1)), large());
+        let mut space = spaces.of(process);
+        let mut demand = Demand { space: space.again(), areas: &mut areas, grow: Pages };
         let (edge, stopped) = (BASE + 0x3_FFFF, Err(Abort::Limit(Resource::Mappings)));
         assert_eq!(demand.copy_out(edge, b"ab"), stopped);
         let mut out = [0; 2];
