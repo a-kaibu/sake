@@ -303,3 +303,5 @@ strxfrm
 wcsxfrm
 _wcsxfrm_l
 _strtod_l
+_nextafter
+_time32

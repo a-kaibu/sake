@@ -3,8 +3,8 @@
 
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, lockable, single_control};
 use super::draw::Primitive;
-use super::indices::Width;
 use super::state::{Key, Layout};
+use crate::common::indices::Width;
 use crate::common::is_transform;
 use sake_raster::geom::Rect;
 

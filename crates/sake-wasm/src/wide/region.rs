@@ -38,7 +38,7 @@ impl<M: Target> Shared<M> {
     /// - 後: ブロック `blocks` のどれかの命令の後で変わる欄の全てと、フラグを書くか @test(x64_runs_match_the_reference_at_every_budget)
     fn of(blocks: &[Block<M>]) -> Shared<M> {
         // 命令の状態を一度ずつ調べ、変わる欄の番号を覚える。入口の欄ごとに全ての状態を調べ直さない。
-        let mut slots: Vec<bool> = (0..M::SLOTS).map(|_| false).collect();
+        let mut slots: Vec<u32> = Vec::new();
         let mut flags = false;
         for block in blocks {
             for step in &block.steps {
@@ -46,11 +46,11 @@ impl<M: Target> Shared<M> {
                     flags = flags_write(block, step) != FlagsWrite::Unchanged;
                 }
                 for (input, value) in M::outs(step.after()) {
-                    if changed_input(block, input, value)
-                        && let Ok(at) = usize::try_from(M::slot(input))
-                        && let Some(slot) = slots.get_mut(at)
-                    {
-                        *slot = true;
+                    if changed_input(block, input, value) {
+                        let slot = M::slot(input);
+                        if !slots.contains(&slot) {
+                            slots.push(slot);
+                        }
                     }
                 }
             }
@@ -58,9 +58,7 @@ impl<M: Target> Shared<M> {
         // 入口の欄の順と、同じ欄の番号を持つ場合の扱いは従来どおり。
         let mut changed = Vec::new();
         for input in M::Input::all() {
-            if let Ok(at) = usize::try_from(M::slot(input))
-                && slots.get(at) == Some(&true)
-            {
+            if slots.contains(&M::slot(input)) {
                 changed.push(input);
             }
         }
