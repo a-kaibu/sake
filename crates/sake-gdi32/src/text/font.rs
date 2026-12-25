@@ -1,14 +1,10 @@
-//! フォント: 論理フォントを作る CreateFontIndirectA・CreateFontIndirectW・CreateFontA と、GetObjectA のフォント (LOGFONTA)。
+//! フォント: 論理フォントを作る CreateFontIndirectA・CreateFontIndirectW・CreateFontA と、GetObject のフォント。
 //!
 //! 全て Windows 実機 (guest/fonts.golden と guest/stock.golden、1252 の CI の画面) で測った:
 //! - CreateFontIndirectA は LOGFONTA の名前の前の 28 バイトを値を確かめずにそのまま覚え (高さ 0・負の幅・太さ 1001・
 //!   -1、印のバイト 2・0x80・0xFF、精度と品質の 0xFF も)、名前は最初の NUL まで、多くても 31 バイト (32 バイトの名前は
 //!   31 バイトに切る) を覚える。同じ LOGFONTA からでも別のハンドルを作る。NULL は最後のエラーを変えずに NULL。
-//! - GetObjectA は大きさ 60 (LOGFONTA) と 92 (LOGFONTW の大きさ) なら名前の前の 28 バイトと、名前を NUL まで書いて
-//!   60 を返す (NUL の後ろは書かない)。他の 27 から 124 の大きさは LOGFONTA をその大きさまで書いて、大きさをそのまま
-//!   返す。名前の NUL の後ろと 60 バイトより後ろは、Windows では前に使ったスタックの残り (実行ごとに違う値) を
-//!   書く。sake はそこを 0 で埋める (スタックの残りの一つの値)。大きさ 0 は何も書かずに 0、出力先が NULL なら
-//!   大きさ 0 と 60 で 60。最後のエラーは変えない。
+//! - GetObjectA・GetObjectW が書くバイトは [`super::logfont`]。
 //! - CreateFontA (guest/createfont.golden) は引数の LOGFONTA を作るのと同じ: 高さ・幅・傾き 2 つ・太さはそのまま、
 //!   BYTE の欄 (斜体・下線・取り消し線・文字集合・精度 2 つ・品質・形) は引数の下位のバイトだけ (0x1FF は 0xFF、
 //!   0x1234 は 0x34)、名前は最初の NUL まで、多くても 31 バイト (40 バイトの名前も 31 バイトに切る)。NULL の名前は空の
@@ -17,7 +13,7 @@
 //! - CreateFontIndirectW (日本語版 Windows 実機 guest/fontw.ja-golden): LOGFONTW の名前の前の 28 バイトは A と同じく
 //!   そのまま覚え、名前 (最初の NUL まで、多くても 32 単位) は既定の ANSI コードページのバイトにして覚える。GetObjectA は
 //!   そのバイトを書き、32 バイトちょうどなら NUL を書かない (32 単位の ASCII、16 文字の全角)。NULL は最後のエラーを
-//!   変えずに NULL。
+//!   変えずに NULL。W の関数が書いた名前の欄は NUL の後ろまで覚え、GetObjectW がそのまま返す (guest/objectw.golden)。
 
 use sake_save::Save;
 use sake::win::args::{Bool32, DataLength, Extent, Number, Reserved};
@@ -27,6 +23,8 @@ use crate::{Life, Object};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
+use super::logfont::{self, Written, DESIGN_STAMP, NAME_UNITS, WIDE_RECORD_LEN};
+use crate::object::Form;
 use super::system::Choice;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
@@ -51,11 +49,6 @@ pub static APIS: [Api; 7] = [
 pub const LOGFONT_LEN: u32 = 60;
 /// LOGFONTA の名前の前の部分の大きさ (高さから lfPitchAndFamily まで)。
 const HEADER_LEN: usize = 28;
-/// GetObjectA で測った最も小さい大きさと最も大きい大きさ (0 の他)。
-const MEASURED_MIN: u32 = 27;
-const MEASURED_MAX: u32 = 124;
-/// GetObjectA が名前を NUL まで書いて 60 を返す大きさ (LOGFONTA と LOGFONTW の大きさ)。
-const WHOLE_SIZES: [u32; 2] = [LOGFONT_LEN, 92];
 /// LOGFONTA の名前の欄の大きさ。
 pub const FACE_LEN: usize = 32;
 
@@ -72,6 +65,9 @@ pub struct Font {
     /// 対応づいたフォント。作るときに名前が一致したメモリのフォントか機械のフォントの面があれば決まる。
     #[save(3)]
     pub(crate) bound: Bound,
+    /// W の関数が書いた名前の欄と DESIGNVECTOR の印。`None` は A の関数で作ったフォントで、欄は `face` を UTF-16 にしたもの。
+    #[save(4, absent = None)]
+    written: Option<Written>,
 }
 
 /// 論理フォントが名前で対応づいた実体。
@@ -101,7 +97,7 @@ impl Font {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(crate) const fn stock_font(header: [u32; 7], face: [u8; FACE_LEN]) -> Font {
-        Font { header, face, bound: Bound::Nothing }
+        Font { header, face, bound: Bound::Nothing, written: None }
     }
 
     /// 名前の前の 7 語。
@@ -273,7 +269,7 @@ impl Font {
             }
             *slot = byte;
         }
-        Font { header, face: kept, bound: Bound::Nothing }
+        Font { header, face: kept, bound: Bound::Nothing, written: None }
     }
 
     /// 名前の NUL までのバイトの数 (NUL を含む)。
@@ -338,6 +334,8 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Resu
 
 /// LOGFONTW の大きさ。
 const LOGFONTW_LEN: usize = 92;
+/// 軸の無い ENUMLOGFONTEXDVW の大きさ。
+const RECORD_LEN: usize = 356;
 /// ENUMLOGFONTEXDVW の軸の数の位置 (LOGFONTW、三つの名前、DESIGNVECTOR の印の後)。
 const AXES_AT: u32 = 352;
 /// DESIGNVECTOR の軸の数の上限。
@@ -385,10 +383,25 @@ fn create_font_indirect_w(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (Va,)) -> Resu
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let (head, name) = bytes.split_at(HEADER_LEN);
-    let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
-    let face = wide_face(&units, ctx.core().code_page).map_err(|case| unsupported(API, case))?;
-    add_font(ctx, Font { header: header_words(head), face, bound: Bound::Nothing })
+    add_wide(ctx, API, &bytes, DESIGN_STAMP)
+}
+
+/// LOGFONTW の 28 バイトと名前の欄 (ENUMLOGFONTEXDVW なら後ろの 3 つの欄も) を持つ `bytes` と、DESIGNVECTOR の印 `stamp`
+/// からフォントを作る。
+///
+/// # 契約
+/// - 拒む: [`wide_face`] の拒む名前、オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 名前の欄をそのまま覚えた新しいフォントのハンドル @test(sake::guests objectw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: バイトはどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &[u8], u32) -> Result<Reply, End>)]
+fn add_wide(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bytes: &[u8], stamp: u32) -> Result<Reply, End> {
+    let (head, names) = bytes.split_at_checked(HEADER_LEN).unwrap_or_default();
+    let units: Vec<u16> = names.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take(NAME_UNITS).collect();
+    let face = wide_face(units.get(..FACE_LEN).unwrap_or(&units), ctx.core().code_page).map_err(|case| unsupported(api, case))?;
+    add_font(ctx, Font { header: header_words(head), face, bound: Bound::Nothing, written: Some(Written::new(units, stamp)) })
 }
 
 /// 軸の数 `axes` のフォントを作れるか。
@@ -424,7 +437,15 @@ fn create_font_indirect_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (font,): (Va,)) -> Resu
     match axes_fit(axes) {
         None => Err(unsupported(API, Gdi32Case::NegativeLength)),
         Some(false) => Ok(Reply::Return(0)),
-        Some(true) => create_font_indirect_w(ctx, (font,)),
+        Some(true) => {
+            let bytes = match ctx.read_or_raise::<[u8; RECORD_LEN]>(font)? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(reply),
+            };
+            let (record, design) = bytes.split_at(RECORD_LEN - 8);
+            let stamp = design.first_chunk::<4>().map_or(DESIGN_STAMP, |word| u32::from_le_bytes(*word));
+            add_wide(ctx, API, record, stamp)
+        }
     }
 }
 
@@ -486,7 +507,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Rep
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }
-    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing })
+    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing, written: None })
 }
 
 /// CreateFont の引数の LOGFONT の名前の前の 7 語。
@@ -503,8 +524,8 @@ fn header_of((height, width, escapement, orientation, weight, italic, underline,
 /// CreateFontW: 引数から作る論理フォント (W の名前)。
 ///
 /// # 契約
-/// - 拒む: NULL か読めない名前は `UnreadableName`、32 単位までに NUL の無い名前は `NameWithoutNul`、[`wide_face`] の拒む名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
-/// - 後: [`header_of`] の語と、ANSI にした名前の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::guests widefont_matches_japanese_windows)
+/// - 拒む: 読めない名前は `UnreadableName`、32 単位までに NUL の無い名前は `NameWithoutNul`、[`wide_face`] の拒む名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
+/// - 後: [`header_of`] の語と、ANSI にした名前 (NULL は空の名前) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests objectw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 ///
@@ -512,43 +533,47 @@ fn header_of((height, width, escapement, orientation, weight, italic, underline,
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Arguments) -> Result<Reply, End>)]
 fn create_font_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Reply, End> {
     const API: &str = "CreateFontW";
-    let name = abi::read_wide(ctx.core().process, ctx.env(), Va::new(arguments.13.get()), FACE_LEN).or_unsupported(API, Gdi32Case::UnreadableName)?;
-    let name = name.ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?;
-    let face = wide_face(name.units(), ctx.core().code_page).map_err(|case| unsupported(API, case))?;
-    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing })
+    // NULL の名前は空の名前 (guest/objectw.golden の font.none)。
+    let units: Vec<u16> = if arguments.13.get() == 0 {
+        Vec::new()
+    } else {
+        let name = abi::read_wide(ctx.core().process, ctx.env(), Va::new(arguments.13.get()), FACE_LEN).or_unsupported(API, Gdi32Case::UnreadableName)?;
+        name.ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?.units().iter().copied().take_while(|&unit| unit != 0).collect()
+    };
+    let face = wide_face(&units, ctx.core().code_page).map_err(|case| unsupported(API, case))?;
+    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing, written: Some(Written::new(units, DESIGN_STAMP)) })
 }
 
-/// GetObjectA のフォント: LOGFONTA を大きさの分まで書く。
+/// GetObjectA・GetObjectW のフォント ([`logfont`])。
 ///
 /// # 契約
-/// - 拒む: 出力先が NULL で 0 と 60 でない大きさ、1 から 26 か 124 より大きい大きさ、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら 60。大きさ 0 は何も書かずに 0。60 と 92 は名前の前の 28 バイトと名前を NUL まで書いて 60。他は LOGFONTA (60 バイトより後ろは 0) を大きさの分まで書いて大きさを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
+/// - 拒む: A の全体・形・文字集合の名前を ANSI にできないか、書けない出力先なら `End`
+/// - 後: 出力先が NULL なら大きさによらず A は 60、W は 92。大きさ 0 は何も書かずに 0。A は [`logfont::narrow_writes`]、W は ENUMLOGFONTEXDVW を大きさの分まで (356 まで) 書いて、書いた大きさを返す (最後のエラーは変えない) @test(sake::guests objectw::the_default_host_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Font, u32, u32) -> Result<Reply, End>)]
-pub(crate) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
-    const API: &str = "GetObjectA";
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Form, &Font, u32, u32) -> Result<Reply, End>)]
+pub(crate) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
+    let api = form.api();
     if out == 0 {
-        if size != 0 && size != LOGFONT_LEN {
-            return Err(unsupported(API, Gdi32Case::FontNullOutOtherSize));
-        }
-        return Ok(Reply::Return(LOGFONT_LEN));
+        return Ok(Reply::Return(form.logfont_len()));
     }
     if size == 0 {
         return Ok(Reply::Return(0));
     }
-    if !(MEASURED_MIN..=MEASURED_MAX).contains(&size) {
-        return Err(unsupported(API, Gdi32Case::FontSizeOneTo26OrAbove124));
-    }
-    let logfont = font.logfont();
-    let (shown, answer): (Vec<u8>, u32) = if WHOLE_SIZES.contains(&size) {
-        (logfont.get(..HEADER_LEN.saturating_add(font.face_len())).unwrap_or(&logfont).to_vec(), LOGFONT_LEN)
-    } else {
-        (logfont.iter().copied().chain(core::iter::repeat(0)).zip(0..size).map(|(byte, _)| byte).collect(), size)
+    let code_page = ctx.core().code_page;
+    let written = font.written.unwrap_or_else(|| logfont::narrow_made(&font.face, code_page));
+    let (writes, answer) = match form {
+        Form::Ansi => logfont::narrow_writes(font.header, &font.face, &written, size, code_page).map_err(|case| unsupported(api, case))?,
+        Form::Wide => {
+            let len = size.min(WIDE_RECORD_LEN);
+            (vec![(0, written.record(font.header).into_iter().zip(0..len).map(|(byte, _)| byte).collect())], len)
+        }
     };
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &shown).or_unsupported(API, Gdi32Case::UnwritableOut)?;
+    for (at, bytes) in writes {
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(at)), &bytes).or_unsupported(api, Gdi32Case::UnwritableOut)?;
+    }
     Ok(Reply::Return(answer))
 }
 
@@ -634,7 +659,7 @@ impl Gdi {
         for (slot, &byte) in kept.iter_mut().take(FACE_LEN - 1).zip(face) {
             *slot = byte;
         }
-        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.unwrap_or(400)), u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing };
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, u32::from(weight.unwrap_or(400)), u32::from_le_bytes([0, 0, 0, super::system::dialog_charset(code_page)]), 0], face: kept, bound: Bound::Nothing, written: None };
         font.bound = match bind(self, &font, code_page) {
             // 名前の無い書体のダイアログは、選んだ面ではなく System を使う (Windows 実機 guest/fontsubst.c の無い書体のダイアログ)。
             Bound::System(face) if face.choice == Choice::Mapped => Bound::Nothing,
@@ -734,9 +759,20 @@ pub enum Source {
     /// AddFontMemResourceEx (ハンドルで外す)。
     #[save(1)]
     Memory,
-    /// AddFontResourceEx のファイル (道筋で外す)。
+    /// AddFontResource・AddFontResourceEx のファイル (道筋と登録の範囲が同じもので外す)。
     #[save(2)]
-    File(#[save(1)] sake::host::FoldedPath),
+    File(#[save(1)] sake::host::FoldedPath, #[save(2, absent = Scope::Private)] Scope),
+}
+
+/// ファイルのフォントの登録の範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Scope {
+    /// 旗が 0 (AddFontResource): システム全体の登録。
+    #[save(1)]
+    Public,
+    /// FR_PRIVATE: このプロセスだけの登録。
+    #[save(2)]
+    Private,
 }
 
 /// 登録したフォント。

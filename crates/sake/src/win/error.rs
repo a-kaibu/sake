@@ -228,6 +228,9 @@ impl WinError {
     pub const KEYBOARD_ROOM: WinError = WinError::NOACCESS;
     /// 負の数の CopyAcceleratorTableA・W の ERROR_NOACCESS (guest/accelmake.golden の copy.minus)。番地に触れる前に数で断る。
     pub const NEGATIVE_ACCEL_COUNT: WinError = WinError::NOACCESS;
+    /// 大きさ 0 の出力先を持つペンの GetObjectA・W の ERROR_NOACCESS (guest/objectw.golden の pen)。番地に触れる前に
+    /// 大きさで断るので、見張りのページにならない。
+    pub const EMPTY_PEN_ROOM: WinError = WinError::NOACCESS;
     /// 始まった読み込みの STATUS_ACCESS_VIOLATION を最後のエラーにした ERROR_NOACCESS。始める前に確かめた受け取り先が、
     /// 読んでいる間に書けなくなったとき。
     pub const BUFFER_LOST: WinError = WinError::NOACCESS;
