@@ -5163,6 +5163,12 @@ about = "932 の一つだけのバイトの並べ方を問うゲスト (`guest/l
 codepage = 1252
 
 [[guest]]
+name = "dcclip"
+about = "子より先に取った親の DC の描ける範囲のゲスト (`guest/dcclip.c`、16 ビットの SkiFree)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childseen"
 about = "見えるウィンドウの中の見える子の作成・表示・大きさ・破棄のゲスト (`guest/childseen.c`、体験版 2061)。"
 golden = true
