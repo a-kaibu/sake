@@ -16,7 +16,7 @@ use super::smt::wrong_transformations_are_found;
 /// TOP まで)。
 #[test]
 fn mmx_blocks_match_the_reference() {
-    let (mut mmx, mut traps, mut faults, mut kinds) = (0usize, 0usize, 0usize, std::collections::BTreeSet::new());
+    let (mut mmx, mut traps, mut faults, mut kinds) = (0usize, 0usize, 0usize, sake_ordered::BTreeSet::new());
     for seed in 0..6000u64 {
         let case = mmx_case(seed, length(seed, 12));
         let block = rewrites_match(seed, &case);

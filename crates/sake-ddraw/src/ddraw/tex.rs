@@ -3,6 +3,7 @@
 //! (d3d7tex.golden・d3d7tss.golden)。
 
 use sake::guest::Va;
+use sake_ddraw_core::legacy::stage_default_sixth;
 use sake::win::args::{ComObject, Index, Number, ValueType};
 use crate::ddraw::cases::DdrawCase;
 use super::api::{DD_OK, write_out};
@@ -75,7 +76,7 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
     let value = dev
         .texstates
         .iter()
-        .find(|(at, st, _)| *at == stage.0 && *st == index.0).map_or_else(|| super::texstate_default(stage.0, index.0), |(_, _, v)| *v);
+        .find(|(at, st, _)| *at == stage.0 && *st == index.0).map_or_else(|| dev.early.as_ref().and_then(|_| stage_default_sixth(index.0)).unwrap_or_else(|| super::texstate_default(stage.0, index.0)), |(_, _, v)| *v);
     write_out(ctx, API, out.get(), &value.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }

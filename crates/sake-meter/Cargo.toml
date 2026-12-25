@@ -9,6 +9,7 @@ description = "プロファイラーの計測点: 枠の種類 (段・Win32 API�
 
 # 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。時計と確保の数えは使う側が与える。
 [dependencies]
+sake-ordered.workspace = true
 flux-rs.workspace = true
 sake-num.workspace = true
 

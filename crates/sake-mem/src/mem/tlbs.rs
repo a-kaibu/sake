@@ -1,6 +1,6 @@
 //! 全てのプロセスの速い経路の表 ([`Tlbs`])。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use kome::{BackingPage, CodePages, Kernel, MapChange, MapGen, ProcessId, SoftTlb, SpaceObserver};
 

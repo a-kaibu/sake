@@ -4,7 +4,7 @@
 //! 大文字と小文字は区別しない。一つの API ごとに記録する呼び出しの数に上限を持つ (よく呼ばれる API で
 //! 記録が膨らまないように。上限までは最初の呼び出しから順に記録する)。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 /// 記録する API の型と、API ごとの上限。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
