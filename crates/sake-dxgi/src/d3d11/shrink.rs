@@ -9,7 +9,7 @@ use sake_d3d11_core::formats::support;
 use sake_d3d11_core::resource::MISC_MIPS;
 use super::store;
 use sake_d3d11_core::layout::Level;
-use super::view::{Dimension, Role};
+use sake_d3d11_core::view::{Dimension, Role};
 use crate::d3d11::cases::D3d11Case;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::Id;

@@ -18,12 +18,14 @@ use super::lighting::vector;
 use super::query::{Written, ask, ask_both, store};
 
 /// テクスチャの値の関数。
-pub static APIS: [Api; 53] = [
+pub static APIS: [Api; 55] = [
     api!(Opengl32, "glGetTexEnvfv", get_env::<f32>),
     api!(Opengl32, "glGetTexEnviv", get_env::<i32>),
     api!(Opengl32, "glGetTexGendv", get_gen::<f64>),
     api!(Opengl32, "glGetTexGenfv", get_gen::<f32>),
     api!(Opengl32, "glGetTexGeniv", get_gen::<i32>),
+    api!(Opengl32, "glGetTexLevelParameterfv", get_level::<f32>),
+    api!(Opengl32, "glGetTexLevelParameteriv", get_level::<i32>),
     api!(Opengl32, "glGetTexParameterfv", get_param::<f32>),
     api!(Opengl32, "glGetTexParameteriv", get_param::<i32>),
     api!(Opengl32, "glTexCoord1d", Do(|given: [f64; 1]| coords(&given))),
@@ -175,5 +177,16 @@ fn get_gen<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(na
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_param<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask_both(ctx, |context, shared| context.texture_value(shared, target, name));
+    store::<T>(ctx, at, values)
+}
+
+/// # 契約
+/// - 拒む: 書けない番地は access violation
+/// - 後: 段の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexlev::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+#[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End>)]
+fn get_level<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(level), GlEnum(name), at): (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End> {
+    let values = ask_both(ctx, |context, shared| context.level_value(shared, target, level, name));
     store::<T>(ctx, at, values)
 }

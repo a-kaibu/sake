@@ -140,7 +140,7 @@ fn an_unwritable_section_ends_the_program() {
     // mov eax, 386; mov ebx, 0x08048000; mov ecx, 32; xor edx, edx; mov esi, 5; int 0x80
     let code = [0xB8, 0x82, 1, 0, 0, 0xBB, 0, 0x80, 4, 8, 0xB9, 32, 0, 0, 0, 0x31, 0xD2, 0xBE, 5, 0, 0, 0, 0xCD, 0x80];
     let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
-    assert_eq!(outcome.end, End::Signaled(Signal::Segmentation));
+    assert_eq!(outcome.end, End::Signaled(Signal::SEGMENTATION));
 }
 
 #[test]

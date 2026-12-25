@@ -810,7 +810,7 @@ pub extern "C" fn sake_run_linux(translate: u32, step_limit: u64) -> u32 {
     report_command(&outcome.end, outcome.steps, stats);
     match outcome.end {
         LinuxEnd::Exited(code) => u32::from(code),
-        LinuxEnd::Signaled(signal) => signaled(sake_linux::signals::number(signal)),
+        LinuxEnd::Signaled(signal) => signaled(signal.number()),
         LinuxEnd::Unsupported(_) | LinuxEnd::BadImage(_) | LinuxEnd::ArgumentsTooLong | LinuxEnd::Aborted(_) | LinuxEnd::Host(_) => u32::MAX,
     }
 }

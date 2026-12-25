@@ -128,6 +128,7 @@ leaves! {
     own {
         Gdiplus = gdiplus: sake_gdiplus;
         Appcore = appcore: sake_services::appcore;
+        Bcryptprimitives = bcryptprimitives: sake_advapi32::bcryptprimitives;
         Avrt = avrt: sake_media::avrt;
         Combase = combase: sake_services::combase;
         Comdlg32 = comdlg32: sake_display::comdlg32;

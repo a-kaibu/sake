@@ -293,6 +293,12 @@ pub enum Check {
     /// WM_QUERYOPEN の答えが 0 (元に戻すのを拒む) なら扱わない。
     #[save(20)]
     Opens,
+    /// [`Check::Requested`] の、EndDeferWindowPos のもの: WM_WINDOWPOSCHANGED は束の列の終わりに回す。
+    #[save(21)]
+    Batched(#[save(1)] Hwnd),
+    /// [`Check::CalcSize`] の、EndDeferWindowPos のもの: 移さずに、次の [`Step::Postpone`] に渡す。
+    #[save(22)]
+    BatchCalc(#[save(1)] Hwnd),
 }
 
 /// 送るメッセージ一つ。
@@ -472,6 +478,14 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             let (user, surfaces, _) = super::needs::surfaces(ctx);
             user.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
+        Check::BatchCalc(hwnd) => {
+            let (rect, client) = calculated(ctx, hwnd, first)?;
+            let front = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).and_then(|sequence| sequence.steps.front_mut());
+            let Some(Step::Postpone(commit)) = front else {
+                return Err(state("束の大きさの答えを受ける段が無い"));
+            };
+            commit.change = crate::defer::Change::Place { hwnd, rect, client };
+        }
         Check::Resize(hwnd) => {
             let (rect, client) = calculated(ctx, hwnd, first)?;
             super::reshape::resize(ctx, hwnd, rect, client)?;
@@ -486,10 +500,14 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 return Err(unsupported(API, User32Case::QueryOpenRefused));
             }
         }
-        Check::Requested(hwnd) => {
+        Check::Requested(hwnd) | Check::Batched(hwnd) => {
+            let batched = matches!(sent.check, Check::Batched(_));
             let asked = first.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
             let (sent, _) = sent.fixed.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
-            let steps = super::place::requested(ctx, hwnd, &sent, asked)?;
+            let mut steps = super::place::requested(ctx, hwnd, &sent, asked)?;
+            if batched {
+                steps = crate::defer::held(ctx.dll_mut(), steps)?;
+            }
             let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
             for step in steps.into_iter().rev() {
                 sequence.steps.push_front(step);
@@ -637,6 +655,18 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 super::control::paint::quiet(ctx, hwnd)?;
                 Vec::new()
             }
+            Step::Deferred(entry) => crate::defer::arrange(ctx, entry)?,
+            Step::Postpone(commit) => {
+                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+                sequence.steps.push_back(Step::Commit(commit));
+                Vec::new()
+            }
+            Step::Commit(commit) => {
+                let changed = crate::defer::commit(ctx, commit)?;
+                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+                sequence.steps.push_back(changed);
+                Vec::new()
+            }
             Step::Succeed => {
                 ctx.set_last_error(sake::win::error::WinError::SUCCESS)?;
                 Vec::new()
@@ -663,7 +693,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
         Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported | Check::Opens | Check::Equals(_) | Check::Answer | Check::Icon { .. } | Check::MenuInit(_) => {}
-        Check::Requested(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
+        Check::Requested(_) | Check::Batched(_) | Check::BatchCalc(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Colored { .. } | Check::Fill { .. } | Check::Measured(_) => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }

@@ -130,9 +130,9 @@ pub(super) struct Surface {
 /// IDXGISurface のポインタ `surface` の資源。`source` は Direct2D の装置の元の Direct3D 11 の装置。
 ///
 /// # 契約
-/// - 拒む: 資源の IDXGISurface でないポインタ、鎖の裏の面、`source` でない装置の面、1 段 1 枚で標本 1 つの DEFAULT の
+/// - 拒む: 資源の IDXGISurface でないポインタ、`source` でない装置の面、1 段 1 枚で標本 1 つの DEFAULT の
 ///   CPU の触れない 2D のテクスチャでない資源は `End`
-/// - 後: 資源の番号と大きさと形式と結び付け @test(sake::guests d2dsurface::the_default_host_matches_windows)
+/// - 後: 資源の番号と大きさと形式と結び付け。鎖の裏の面も他の面と同じ @test(sake::guests d2dsurface::the_default_host_matches_windows) @test(sake::guests d2dchain::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
@@ -146,9 +146,6 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: C
         return Err(unsupported(api, D2d1Case::NotSurface));
     }
     let resource = dxgi.resource(api, surface.0)?.1;
-    if matches!(dxgi.object(dxgi.parent(id)?)?.kind, Kind::SwapChain(_)) {
-        return Err(unsupported(api, D2d1Case::ChainSurface));
-    }
     if source != Some(dxgi.device_of(id)?) {
         return Err(unsupported(api, D2d1Case::ForeignSurface));
     }

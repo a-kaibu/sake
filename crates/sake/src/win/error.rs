@@ -288,6 +288,10 @@ impl WinError {
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
+    /// ERROR_INVALID_DWP_HANDLE
+    pub const INVALID_DWP_HANDLE: WinError = WinError(1405);
+    /// ERROR_HWNDS_HAVE_DIFF_PARENT
+    pub const HWNDS_HAVE_DIFF_PARENT: WinError = WinError(1441);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU

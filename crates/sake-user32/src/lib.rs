@@ -41,6 +41,7 @@ pub mod api;
 mod class;
 mod classlong;
 mod defproc;
+pub(crate) mod defer;
 pub mod desk;
 mod needs;
 pub mod frame;
@@ -504,6 +505,9 @@ pub struct User {
     next_thread_timer: u32,
     #[save(39)]
     next_order: u64,
+    /// BeginDeferWindowPos の、まだ終えていない束。
+    #[save(43, absent = defer::Batches::default())]
+    pub(crate) batches: defer::Batches,
 }
 
 impl Default for User {
@@ -751,6 +755,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &clipboard::APIS,
     &dialog::APIS,
     &dialog::checks::APIS,
+    &defer::APIS,
     &dialog::items::APIS,
     &dialog::message::APIS,
     &family::APIS,

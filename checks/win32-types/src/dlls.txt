@@ -1,6 +1,7 @@
 advapi32
 appcore
 avrt
+bcryptprimitives
 combase
 comctl32
 d2d1

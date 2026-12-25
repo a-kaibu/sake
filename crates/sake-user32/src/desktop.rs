@@ -133,6 +133,7 @@ impl User {
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
+            batches: super::defer::Batches::default(),
             iconics: super::iconic::Iconics::default(),
             exposed: BTreeMap::new(),
             inherited: BTreeMap::new(),

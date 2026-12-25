@@ -1,10 +1,12 @@
-//! テクスチャ: 名前と見つけ方と、色との合わせ方 (kikizake の opengl の tex-*、Windows 実機。規則は
+//! テクスチャ: 名前と画像と見つけ方と、色との合わせ方 (kikizake の opengl の tex-*、Windows 実機。規則は
 //! docs/measured/opengl32.md)。
 
 pub mod blend;
 pub mod coords;
+pub mod level;
 pub mod library;
 pub mod object;
+pub mod upload;
 
 use sake_save::Save;
 use crate::context::Context;
@@ -12,9 +14,15 @@ use crate::error::GlError;
 use crate::names::gl_enum;
 use crate::number::truncated;
 use crate::shared::Shared;
+use crate::texture::level::Tried;
 use crate::texture::library::Key;
 use crate::texture::object::{Object, Params};
 use crate::value::Value;
+
+/// 段の数 (一辺 1024 から 1 まで)。
+pub const LEVELS: usize = 11;
+/// 最も大きい一辺 (GL_MAX_TEXTURE_SIZE)。
+pub const LARGEST: u32 = 1024;
 
 /// 255 の逆数。
 pub(crate) const INVERSE: f32 = 1.0 / 255.0;
@@ -34,6 +42,30 @@ gl_enum! {
         Line = 0xde0,
         /// 二次元。
         Plane = 0xde1,
+    }
+}
+
+gl_enum! {
+    /// 画像を持たずに、作れるかだけを確かめる種類 (GL_PROXY_TEXTURE)。
+    Proxy {
+        /// 一次元。
+        Line = 0x8063,
+        /// 二次元。
+        Plane = 0x8064,
+    }
+}
+
+impl Proxy {
+    /// 代わりに確かめる種類。
+    ///
+    /// # 契約
+    /// - 後: 同じ次元の種類 @test(sake-gl texture::upload::tests::proxies_answer_without_an_image)
+    #[must_use]
+    pub const fn target(self) -> Target {
+        match self {
+            Proxy::Line => Target::Line,
+            Proxy::Plane => Target::Plane,
+        }
     }
 }
 
@@ -106,6 +138,9 @@ pub struct Textures {
     /// 初めのテクスチャ。
     #[save(3)]
     defaults: Pair<Object>,
+    /// 確かめただけの画像の大きさと形式。
+    #[save(4, absent = Textures::START.proxies)]
+    proxies: Pair<[Tried; LEVELS]>,
 }
 
 impl Textures {
@@ -117,6 +152,7 @@ impl Textures {
         held: Pair { line: Held::START, plane: Held::START },
         keys: Pair { line: None, plane: None },
         defaults: Pair { line: Object::new(Target::Line), plane: Object::new(Target::Plane) },
+        proxies: Pair { line: [Tried::Never; LEVELS], plane: [Tried::Never; LEVELS] },
     };
 
     /// 種類 `target` の今のテクスチャ。
@@ -135,6 +171,17 @@ impl Textures {
     /// - 変える: self, shared
     pub fn object_mut<'a>(&'a mut self, shared: &'a mut Shared, target: Target) -> &'a mut Object {
         self.keys.get(target).and_then(|key| shared.textures.get_mut(key)).unwrap_or_else(|| self.defaults.get_mut(target))
+    }
+
+    /// 種類 `target` の、確かめただけの画像 `level` を `looks` にする。
+    ///
+    /// # 契約
+    /// - 後: その段だけが変わる @test(sake-gl texture::upload::tests::proxies_answer_without_an_image)
+    #[flux_rs::spec(fn(&mut Self, Target, usize, Tried))]
+    pub fn note(&mut self, target: Target, level: usize, looks: Tried) {
+        if let Some(slot) = self.proxies.get_mut(target).get_mut(level) {
+            *slot = looks;
+        }
     }
 
     /// 種類 `target` の今の値を、今のテクスチャに戻す。
@@ -258,6 +305,22 @@ impl Context {
         self.outside()?;
         let target = Target::new(target).ok_or(GlError::InvalidEnum)?;
         if name == RESIDENT { Ok(vec![Value::Int(i32::from(self.textures.object(shared, target).resident))]) } else { self.textures.held.get(target).params.get(name) }
+    }
+
+    /// 段の値 (glGetTexLevelParameter)。
+    ///
+    /// # 契約
+    /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない語は [`GlError::InvalidEnum`]、段の無い番号は [`GlError::InvalidValue`]
+    /// - 後: 画像の無い段は大きさ 0 で成分 1 @test(sake-gl texture::upload::tests::proxies_answer_without_an_image)
+    pub fn level_value(&self, shared: &Shared, target: u32, level: i32, name: u32) -> Result<Vec<Value>, GlError> {
+        self.outside()?;
+        let place = upload::Place::new(target)?;
+        let level = upload::numbered(level)?;
+        let looks = match place {
+            upload::Place::Bound(target) => self.textures.object(shared, target).level(level).map_or(Tried::Never, |image| Tried::Fits(image.looks())),
+            upload::Place::Proxy(proxy) => self.textures.proxies.get(proxy.target()).get(level).copied().unwrap_or(Tried::Never),
+        };
+        looks.value(place.target(), name).map(|value| vec![value])
     }
 }
 
