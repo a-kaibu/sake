@@ -63,6 +63,7 @@ pub(crate) fn node(stat: Stat) -> Option<Vec<u8>> {
         // (APFS は、書かれた塊だけに場所を取る。`st_blocks` は 512 バイトで数える)
         Kind::File => (0o100_000, stat.held / 512),
         Kind::Link => (0o120_000, 0),
+        Kind::Device(_) => (0o020_000, 0),
     };
     Fields { device: DEVICE, mode: kind | stat.mode, links: stat.links, number: stat.number, user: stat.owner.user, group: stat.owner.group, times: stat.times, size: stat.size, blocks, block: BLOCK }.bytes()
 }

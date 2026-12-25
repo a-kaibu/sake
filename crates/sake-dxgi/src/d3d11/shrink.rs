@@ -81,7 +81,7 @@ pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObjec
 }
 
 /// 段 `level` の画素の並び。
-const fn grid(level: Level) -> Grid {
+pub(super) const fn grid(level: Level) -> Grid {
     Grid { row: level.row, slice: level.slice, size: level.size }
 }
 

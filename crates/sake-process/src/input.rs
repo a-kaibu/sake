@@ -52,7 +52,7 @@ pub trait Input {
     ///
     /// # 契約
     /// - 拒む: ホストが乱数を作れなければその理由
-    /// - 後: `out` の全てが乱数 @test(sake-cli::bin/sake linux::input::tests::random_bytes_differ)
+    /// - 後: `out` の全てが乱数 @test(sake-cli::bin/sake input::tests::random_bytes_differ)
     /// - 変える: self, out
     /// - 失敗: 変えうる self, out — 途中まで埋めて止まる
     ///

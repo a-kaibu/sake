@@ -167,7 +167,7 @@ pub fn srgb(bits: u32, tie: Tie) -> u32 {
 /// 値の語を半精度の語にする。
 ///
 /// # 契約
-/// - 後: 0 の方へ切り捨てた値。大きすぎる値は最大の有限の値、無限大はそのまま、数でない値は仮数の上の桁を残した静かな値 @test(sake::guests d3d11clears::the_default_host_matches_windows) @kani(d3d11_half_truncates)
+/// - 後: 0 の方へ切り捨てた値。大きすぎる値は最大の有限の値、無限大はそのまま、数でない値の仮数は、元の仮数を 13 ビット・3 ビット・0 ビットずらした下の 10 ビットの和 (論理和) @test(sake::guests d3d11clears::the_default_host_matches_windows) @test(sake::guests d3d11resolve::the_default_host_matches_windows) @kani(d3d11_half_truncates)
 ///
 /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
@@ -175,7 +175,7 @@ pub const fn half(bits: u32) -> u32 {
     let sign = (bits & SIGN) >> 16;
     let size = bits & !SIGN;
     if size > INFINITY {
-        return sign | HALF_INFINITY | 0x200 | ((size >> 13) & 0x3FF);
+        return sign | HALF_INFINITY | (((size >> 13) | (size >> 3) | size) & 0x3FF);
     }
     if size == INFINITY {
         return sign | HALF_INFINITY;
@@ -268,7 +268,7 @@ pub(super) fn packed(fields: &[(u32, u32)], bytes: usize) -> Vec<u8> {
 }
 
 /// DXGI_FORMAT_R9G9B9E5_SHAREDEXP。
-const SHARED: u32 = 0x43;
+pub(super) const SHARED: u32 = 0x43;
 
 /// 色 `color` (赤・緑・青・アルファの語) の、形 `format` の一画素。
 ///

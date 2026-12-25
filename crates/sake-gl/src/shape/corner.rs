@@ -21,6 +21,9 @@ pub struct Corner {
     /// 目の座標の奥行き。
     #[save(3)]
     pub eye: f32,
+    /// 行列を掛けたテクスチャの座標。
+    #[save(6, absent = [0.0, 0.0, 0.0, 1.0])]
+    pub coords: [f32; 4],
     /// 入っている切り取る面の、内側への長さ (切れている面は 0)。
     #[save(4)]
     pub inner: [f32; PLANES],
@@ -48,7 +51,7 @@ impl Corner {
     #[must_use]
     fn toward(&self, outside: &Corner, t: f32) -> Corner {
         let mix = |inside: f32, outside: f32| inside + t * (outside - inside);
-        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
+        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), coords: zip(self.coords, outside.coords, mix), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
     }
 }
 
@@ -267,7 +270,7 @@ mod tests {
     use crate::enable::{Cap, Enables};
 
     fn at(x: f32, y: f32) -> Corner {
-        Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, inner: [0.0; 6], edge: false }
+        Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, coords: [0.0; 4], inner: [0.0; 6], edge: false }
     }
 
     #[test]

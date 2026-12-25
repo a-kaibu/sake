@@ -90,7 +90,7 @@ pub mod syscolor;
 mod syscommand;
 pub(crate) mod text;
 mod then;
-pub use then::LEAF;
+pub use then::{LEAF, next_shape};
 pub(crate) mod printf;
 pub(crate) mod props;
 pub mod retrieve;

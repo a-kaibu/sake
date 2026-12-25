@@ -6,6 +6,7 @@ use core::num::NonZeroU32;
 
 use kome::{Deadline, Duration, Id, Instant, InstanceId, Kind, Period};
 
+use crate::shape::{Shape, Shapes};
 use crate::{Input, LoadError, Save, Writer, fields, variant};
 
 impl Save for InstanceId {
@@ -15,6 +16,10 @@ impl Save for InstanceId {
 
     fn load(input: Input<'_>) -> Result<InstanceId, LoadError> {
         u64::load(input).map(InstanceId::new)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        u64::shape(shapes)
     }
 }
 
@@ -27,6 +32,10 @@ impl<K: Kind> Save for Id<K> {
     fn load(input: Input<'_>) -> Result<Id<K>, LoadError> {
         let (slot, generation, issuer) = <(u32, NonZeroU32, InstanceId)>::load(input)?;
         Ok(Id::saved(slot, generation, issuer))
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        <(u32, NonZeroU32, InstanceId)>::shape(shapes)
     }
 }
 
@@ -41,6 +50,10 @@ macro_rules! nanos {
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 u64::load(input).map(<$type>::from_nanos)
             }
+
+            fn shape(shapes: &Shapes) -> Shape {
+                u64::shape(shapes)
+            }
         }
     )*};
 }
@@ -54,6 +67,10 @@ impl Save for Period {
 
     fn load(input: Input<'_>) -> Result<Period, LoadError> {
         Period::new(Duration::load(input)?).ok_or(LoadError::Malformed)
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        Duration::shape(shapes)
     }
 }
 
@@ -76,5 +93,9 @@ impl Save for Deadline {
             2 => <()>::load(body).map(|()| Deadline::Never),
             0 | 3..=u64::MAX => Err(LoadError::Newer),
         }
+    }
+
+    fn shape(shapes: &Shapes) -> Shape {
+        Shape::kinds([(1, Shape::tuple([Instant::shape(shapes)])), (2, <()>::shape(shapes))])
     }
 }
