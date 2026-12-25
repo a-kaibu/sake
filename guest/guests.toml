@@ -1285,6 +1285,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "crtmath"
+about = "逆三角関数と常用対数 (msvcrt の acos・asin・atan・log10) のゲスト (`guest/crtmath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "tangent"
 about = "正接 (msvcrt の tan) のゲスト (`guest/tangent.c`)。"
 golden = true
