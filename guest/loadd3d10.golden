@@ -1,0 +1,8 @@
+after d3d10.dll= 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before d3d10.dll= 400004d2 0 0 7a 0 0 2 2 cb 4d2 4d2 2 7e 400004d2 0 4d2 2 0 0 400004d2 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 7e 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
+after d3d10_1.dll= 0 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before d3d10_1.dll= 0 400004d2 0 7a 0 0 2 2 cb 4d2 4d2 2 7e 400004d2 0 4d2 2 0 0 400004d2 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 7e 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
+modules none= psapi.dll count 5
+modules d3d10.dll= d3d10.dll d3d10core.dll d3d11.dll dxgi.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll powrprof.dll psapi.dll rpcrt4.dll ucrtbase.dll umpdc.dll user32.dll win32u.dll count 14
+modules d3d10_1.dll= d3d10_1.dll d3d10_1core.dll d3d11.dll dxgi.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll powrprof.dll psapi.dll rpcrt4.dll ucrtbase.dll umpdc.dll user32.dll win32u.dll count 14
+loadd3d10: end

@@ -149,6 +149,10 @@ dlls! {
         Crypt32 = "crypt32";
         /// Direct2D。
         D2d1 = "d2d1";
+        /// Direct3D 10。
+        D3d10 = "d3d10";
+        /// Direct3D 10.1。
+        D3d101 = "d3d10_1";
         /// Direct3D 11。
         D3d11 = "d3d11";
         /// Direct3D 12。

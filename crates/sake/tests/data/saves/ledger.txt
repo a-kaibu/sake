@@ -1823,6 +1823,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 {},
   7 {},
   8 {},
+  9 {},
+  10 {},
 >;
 `sake_d3d11_core::layout::Level` = {
   1 u32,
@@ -3252,6 +3254,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_dxgi::d2d1::Next` = <
   1 { 1 `sake_dxgi::d2d1::wic::Step`, },
+  2 { 1 `sake_dxgi::d2d1::text::Step`, },
 >;
 `sake_dxgi::d2d1::bitmap::Bitmap` = {
   1 `sake_vector::image::Image`,
@@ -3332,6 +3335,28 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9? `sake_d2d1_core::state::Modes`,
   10? u32,
 };
+`sake_dxgi::d2d1::text::Run` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 array 2 list u32,
+  5 u32,
+  6 packed u16,
+  7 { 1? list u32, },
+  8 { 1? list array 2 list u32, },
+  9 bool,
+  10 u32,
+};
+`sake_dxgi::d2d1::text::Step` = <
+  1 { 1 `sake_dxgi::d2d1::text::Run`, },
+  2 { 1 `sake_dxgi::d2d1::text::Run`, },
+  3 { 1 `sake_dxgi::d2d1::text::Run`, 2 u32, },
+  4 { 1 `sake_dxgi::d2d1::text::Run`, 2 u32, 3 array 2 packed u32, },
+  5 { 1 `sake_dxgi::d2d1::text::Run`, 2 u32, 3 array 2 packed u32, 4 u32, },
+  6 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u32, },
+  7 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u32, 3 packed u16, },
+  8 { 1 `sake_dxgi::d2d1::text::Run`, 2 packed u16, },
+>;
 `sake_dxgi::d2d1::wic::Finish` = <
   1 { 1 u32, },
   2 { 1 `sake_vector::image::Image`, },
@@ -3380,6 +3405,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 u32,
   4? i32,
   5? u32,
+  6? { 1? u32, },
 };
 `sake_dxgi::d3d11::shader::Shader` = {
   1 `sake_d3d11_core::dxbc::Stage`,

@@ -129,6 +129,8 @@ const fn rule(dll: Dll) -> Left {
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
         Dll::Bcrypt
         | Dll::D2d1
+        | Dll::D3d10
+        | Dll::D3d101
         | Dll::D3d11
         | Dll::D3d12
         | Dll::D3d8

@@ -46,3 +46,5 @@ bcrypt
 bcryptprimitives
 ntdll
 userenv
+d3d10
+d3d10_1

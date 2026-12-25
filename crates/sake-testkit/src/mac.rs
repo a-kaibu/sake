@@ -86,3 +86,132 @@ pub fn float_loop() -> Result<Vec<u8>, String> {
     ];
     program(&LOOP, &[])
 }
+
+/// 動的リンクの実行ファイルの置かれる番地 (ずらす前)。
+const BASE: u64 = 0x1_0000_0000;
+/// コードと、書き換える欄の、ファイルの中の位置 (番地は [`BASE`] にこれを足したもの)。
+pub const DYNAMIC_CODE: u64 = 0x800;
+/// 書き換える欄の始まり。欄は 8 バイトずつ並ぶ。
+pub const DYNAMIC_SLOTS: u64 = PAGE;
+const PAGE: u64 = 0x1000;
+
+/// 動的リンカが番地を書く欄。
+#[derive(Clone, Copy, Debug)]
+pub enum Slot<'a> {
+    /// libSystem の名前の番地。
+    Import(&'a str),
+    /// このファイルの、先頭からこの距離の番地。
+    Own(u64),
+}
+
+/// ロードコマンド。
+fn command(out: &mut Vec<u8>, id: u32, body: &[u8]) -> Result<(), String> {
+    let size = u32::try_from(body.len().next_multiple_of(8).saturating_add(8)).map_err(|error| error.to_string())?;
+    out.extend_from_slice(&id.to_le_bytes());
+    out.extend_from_slice(&size.to_le_bytes());
+    out.extend_from_slice(body);
+    out.resize(out.len().next_multiple_of(8), 0);
+    Ok(())
+}
+
+/// `LC_SEGMENT_64`。`address`・大きさ・ファイルの中の位置・ファイルのバイト数、上限と初めの権限、旗。
+fn segment(out: &mut Vec<u8>, [address, size, offset, bytes]: [u64; 4], rights: u32, flags: u32) -> Result<(), String> {
+    let mut body = vec![0; 16];
+    for value in [address, size, offset, bytes] {
+        body.extend_from_slice(&value.to_le_bytes());
+    }
+    for value in [rights, rights, 0, flags] {
+        body.extend_from_slice(&value.to_le_bytes());
+    }
+    command(out, 0x19, &body)
+}
+
+/// 書き換えの表 (`dyld_chained_fixups_header` と、その指すもの)。欄は一つの鎖。
+fn fixups(slots: &[Slot<'_>]) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let mut names = vec![0];
+    let mut imports = Vec::new();
+    let mut words = Vec::new();
+    let mut count = 0_u32;
+    for (number, slot) in slots.iter().enumerate() {
+        // (次の欄までは 4 バイト単位で 2)
+        let next: u64 = if number.saturating_add(1) == slots.len() { 0 } else { 2 << 51 };
+        let word = match slot {
+            Slot::Own(offset) => *offset,
+            Slot::Import(name) => {
+                let at = u32::try_from(names.len()).map_err(|error| error.to_string())?;
+                names.extend_from_slice(name.as_bytes());
+                names.push(0);
+                // 一つめのライブラリ
+                imports.extend_from_slice(&(1 | at << 9).to_le_bytes());
+                let import = u64::from(count);
+                count = count.saturating_add(1);
+                1 << 63 | import
+            }
+        };
+        words.extend_from_slice(&(word | next).to_le_bytes());
+    }
+    // 見出し 28 バイトと詰め物、セグメント四つの表、データのセグメントの欄、取り込みの表、名前
+    let (starts, fields) = (32_u32, 24_u32);
+    let table = starts.saturating_add(fields).saturating_add(24);
+    let strings = table.saturating_add(u32::try_from(imports.len()).map_err(|error| error.to_string())?);
+    let mut blob = Vec::new();
+    for value in [0, starts, table, strings, count, 1, 0, 0, 4, 0, 0, fields, 0, 0, 24] {
+        blob.extend_from_slice(&u32::to_le_bytes(value));
+    }
+    blob.truncate(usize::try_from(starts.saturating_add(fields)).map_err(|error| error.to_string())?);
+    blob.extend_from_slice(&24_u32.to_le_bytes());
+    // 頁の大きさと、番地を距離で書く形
+    blob.extend_from_slice(&0x0006_1000_u32.to_le_bytes());
+    blob.extend_from_slice(&DYNAMIC_SLOTS.to_le_bytes());
+    blob.extend_from_slice(&0_u32.to_le_bytes());
+    // 一頁で、初めの欄は頁の先頭
+    blob.extend_from_slice(&1_u32.to_le_bytes());
+    blob.extend_from_slice(&imports);
+    blob.extend_from_slice(&names);
+    Ok((blob, words))
+}
+
+/// `main` が `code` で、`slots` の欄を持つ動的リンクの実行ファイル (chained fixups と `LC_MAIN`、libSystem を読み込む)。
+/// 欄は読み書きできる頁にあり、動的リンカが書いた後で読むだけになる (`__DATA_CONST`)。
+///
+/// # Errors
+/// コードか欄が頁に入らなければ、その理由。
+pub fn dynamic(code: &[u8], slots: &[Slot<'_>]) -> Result<Vec<u8>, String> {
+    let (blob, words) = fixups(slots)?;
+    let size = u64::try_from(blob.len()).map_err(|error| error.to_string())?;
+    let linkedit = DYNAMIC_SLOTS.saturating_add(PAGE);
+    let mut commands = Vec::new();
+    segment(&mut commands, [0, BASE, 0, 0], 0, 0)?;
+    segment(&mut commands, [BASE, PAGE, 0, PAGE], 5, 0)?;
+    segment(&mut commands, [BASE.saturating_add(DYNAMIC_SLOTS), PAGE, DYNAMIC_SLOTS, PAGE], 3, 0x10)?;
+    segment(&mut commands, [BASE.saturating_add(linkedit), PAGE, linkedit, size], 1, 0)?;
+    command(&mut commands, 0xE, b"\x0c\0\0\0/usr/lib/dyld\0")?;
+    command(&mut commands, 0xC, b"\x18\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0/usr/lib/libSystem.B.dylib\0")?;
+    let mut main = DYNAMIC_CODE.to_le_bytes().to_vec();
+    main.extend_from_slice(&0_u64.to_le_bytes());
+    command(&mut commands, 0x8000_0028, &main)?;
+    let mut table = u32::try_from(linkedit).map_err(|error| error.to_string())?.to_le_bytes().to_vec();
+    table.extend_from_slice(&u32::try_from(size).map_err(|error| error.to_string())?.to_le_bytes());
+    command(&mut commands, 0x8000_0034, &table)?;
+    let length = u32::try_from(commands.len()).map_err(|error| error.to_string())?;
+    let mut file = Vec::new();
+    // MH_EXECUTE、コマンド八つ、MH_DYLDLINK と MH_PIE
+    for value in [0xFEED_FACF, 0x0100_0007, 3, 2, 8, length, 0x20_0004, 0] {
+        file.extend_from_slice(&u32::to_le_bytes(value));
+    }
+    file.extend_from_slice(&commands);
+    let mut place = |at: u64, bytes: &[u8], room: u64| {
+        let at = usize::try_from(at).map_err(|error| error.to_string())?;
+        if file.len() > at || u64::try_from(bytes.len()).map_err(|error| error.to_string())? > room {
+            return Err(format!("{at} に入らない"));
+        }
+        file.resize(at, 0);
+        file.extend_from_slice(bytes);
+        Ok(())
+    };
+    place(DYNAMIC_CODE, code, DYNAMIC_SLOTS.saturating_sub(DYNAMIC_CODE))?;
+    place(DYNAMIC_SLOTS, &words, PAGE)?;
+    place(linkedit, &blob, PAGE)?;
+    file.resize(file.len().next_multiple_of(0x1000), 0);
+    Ok(file)
+}
