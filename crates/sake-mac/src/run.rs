@@ -2,7 +2,7 @@
 //!
 //! 一つの実行は、一つの `Kernel` と、スレッドが一つの一つのプロセスを持つ。
 
-use kome::{AddrWidth, Kernel, Limits, ThreadId};
+use kome::{AddrWidth, Kernel, Limits, ProcessId, ThreadId};
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Console, Control, Work};
 use sake_mem::mem::wanted;
@@ -13,14 +13,14 @@ use sake_files::Files;
 use sake_guestmem::region::Region;
 use sake_macho::{Refusal, Registers};
 use sake_process::abort::{Abort, remaining};
-use sake_process::space::{Ran, Space, Why};
+use sake_process::space::{Ran, Spaces, Why};
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, canonical};
 
 use crate::calls::{Outcome as Called, Service};
 use crate::end::{End, Signal, Unsupported, state};
-use crate::mman::ProcessMemory;
+use crate::mman::{Layout, ProcessMemory};
 use crate::stack::{self, Contents, Taken};
 
 /// 実行の設定。
@@ -60,7 +60,9 @@ const FLAGS_CLEAR: u32 = 0x1_7000;
 
 /// 動いている一つのプロセス。
 struct Process<R> {
-    memory: ProcessMemory<R>,
+    spaces: Spaces<R>,
+    process: ProcessId,
+    layout: Layout,
     thread: ThreadId,
     cpu: Cpu,
     steps: u64,
@@ -73,7 +75,7 @@ struct Process<R> {
 /// - 変える: executor, files, host
 #[flux_rs::spec(fn<H, X, S>(&mut H, &mut X, &mut Files<S>, &[u8], Contents, Options) -> Outcome)]
 pub fn run<H: Clock + Console + Control, X: WideExecutor<Cpu, Exit = Exit>, S: Store>(host: &mut H, executor: &mut X, files: &mut Files<S>, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
-    let mut process = match load(host, executor.start(), exe, contents, options) {
+    let mut process = match load(host, files, executor.start(), exe, contents, options) {
         Ok(process) => process,
         Err(end) => return Outcome { end, steps: 0 },
     };
@@ -105,8 +107,16 @@ fn start(registers: Registers, entry: u64, pointer: u64) -> Cpu {
 }
 
 /// 実行ファイルを置き、最初のスレッドを実行待ちにする。
-#[flux_rs::spec(fn<H, R>(&mut H, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
-fn load<H: Control, R: Region>(host: &mut H, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
+///
+/// # 契約
+/// - 拒む: macOS が始めない実行ファイル、動的リンカの要る実行ファイル、大きすぎる引数、kome の失敗と資源の上限なら `End`
+/// - 後: セグメントと始めのスタックを置き、入口から始まるスレッドを持つプロセス
+/// - 変える: host, files
+/// - 失敗: 変えうる host, files — 実行の識別を取った後で止まる
+///
+/// 篩型で絞らない: ずらす量はどの値でも (置けなければ kome が拒む)
+#[flux_rs::spec(fn<H, R, S>(&mut H, &mut Files<S>, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
+fn load<H: Control, R: Region, S: Store>(host: &mut H, files: &mut Files<S>, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
     let image = sake_macho::load(exe, options.slide).map_err(|refusal| match refusal {
         Refusal::Killed(_) => End::Signaled(Signal::Kill),
         Refusal::NotExecutable | Refusal::OtherProcessor | Refusal::BadTable => End::Refused(refusal),
@@ -115,17 +125,19 @@ fn load<H: Control, R: Region>(host: &mut H, region: R, exe: &[u8], contents: Co
         return Err(End::Unsupported(Unsupported::Linker));
     }
     let (kernel, _) = Kernel::new(host.begin(), options.limits).map_err(Abort::from)?;
-    let space = Space::new(kernel, AddrWidth::Bits64, region)?;
+    let (mut spaces, process) = Spaces::alone(kernel, region, AddrWidth::Bits64)?;
+    let mut layout = Layout::new(image.lowest);
     let whole = Taken { size: STACK_SIZE, start: STACK_TOP.saturating_sub(STACK_WHOLE) };
-    let mut memory = ProcessMemory::new(space, &image, whole, STACK_TOP)?;
+    let mut memory = ProcessMemory { space: spaces.of(process), layout: &mut layout };
+    memory.place(&image, whole, STACK_TOP)?;
     let (top, taken) = image.stack.map_or((STACK_TOP, Some(whole)), |top| (top, None));
     let stack = stack::initial(top, taken, contents).ok_or(End::ArgumentsTooLong)?;
     // 引数を置けないか、正準でない番地から始まるプログラムは、始まる前に終わらせられる。
-    if !canonical(image.entry) || memory.copy_out(stack.pointer, &stack.bytes)? < stack.bytes.len() {
+    if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
         return Err(End::Signaled(Signal::Kill));
     }
-    let thread = memory.space().thread()?;
-    Ok(Process { memory, thread, cpu: start(image.registers, image.entry, stack.pointer), steps: 0 })
+    let thread = memory.space.thread()?;
+    Ok(Process { spaces, process, layout, thread, cpu: start(image.registers, image.entry, stack.pointer), steps: 0 })
 }
 
 /// CPU の例外の終わり方。
@@ -143,6 +155,11 @@ const fn trapped(trap: Trap) -> End {
 }
 
 impl<R: Region> Process<R> {
+    /// メモリ。
+    const fn memory(&mut self) -> ProcessMemory<'_, R> {
+        ProcessMemory { space: self.spaces.of(self.process), layout: &mut self.layout }
+    }
+
     /// kome の知らせを処理し、実行権を一度借りて進める。
     fn step<H: Clock + Console + Control, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, host: &mut H, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Option<End>, End> {
         let left = remaining(host, self.steps, options.step_limit)?;
@@ -150,14 +167,14 @@ impl<R: Region> Process<R> {
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Syscall => {
-                let mut service = Service { memory: &mut self.memory, files: &mut *files, host };
+                let mut service = Service { memory: ProcessMemory { space: self.spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host };
                 match service.call(&mut self.cpu)? {
                     Called::Continue => return self.resume(),
                     Called::Exit(code) => End::Exited(code),
                 }
             }
             Exit::Fault(at) => {
-                match self.memory.touch(at.addr.get(), wanted(at.access))? {
+                match self.memory().touch(files, at.addr.get(), wanted(at.access))? {
                     None => return self.resume(),
                     Some(signal) => End::Signaled(signal),
                 }
@@ -173,7 +190,8 @@ impl<R: Region> Process<R> {
             Exit::Unsupported(unsupported) => return Err(End::Unsupported(Unsupported::Instruction(unsupported))),
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
         };
-        self.memory.space().finish()?;
+        self.memory().leave(files)?;
+        self.spaces.of(self.process).finish()?;
         Ok(Some(end))
     }
 
@@ -181,7 +199,7 @@ impl<R: Region> Process<R> {
     #[flux_rs::spec(fn<H, X>(&mut Self, &mut H, &mut X, u64) -> Result<Exit, End>)]
     fn execute<H: Clock, X: WideExecutor<Cpu, Region = R, Exit = Exit>>(&mut self, host: &mut H, executor: &mut X, left: u64) -> Result<Exit, End> {
         let cpu = &mut self.cpu;
-        let ran = self.memory.space().turn(left, X::base, |memory, budget| {
+        let ran = self.spaces.of(self.process).turn(self.thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
             let why = match exit {
                 Exit::Budget => Why::Budget,
@@ -197,7 +215,7 @@ impl<R: Region> Process<R> {
 
     /// 処理を終えたスレッドを実行待ちへ戻す。
     fn resume(&mut self) -> Result<Option<End>, End> {
-        self.memory.space().resume(self.thread)?;
+        self.spaces.of(self.process).resume(self.thread)?;
         Ok(None)
     }
 }

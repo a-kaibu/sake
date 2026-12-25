@@ -14,8 +14,9 @@ use crate::pick::Choice;
 pub const CI: &str = ".github/workflows/ci.yml";
 /// 一つの runner で走らせる試験の数。sake を最適化しない PR の試験は、四つの CPU で一本に 0.5 秒かかる。
 const TESTS_PER_JOB: usize = 700;
-/// 一つの runner で解く証明の数。一つで平均 2 秒かかる。
-const PROOFS_PER_JOB: usize = 600;
+/// 一つの runner で解く証明の数。一つで平均 2 秒だが 3 分近いものもあり、runner は crate を順に一つずつ解くので、数が多いと長い証明が後ろを待たせる
+/// (500 個を一つの runner で解くと 16 分かかった)。
+const PROOFS_PER_JOB: usize = 100;
 /// 全ての試験を分ける数。
 const ALL_TESTS: usize = 4;
 
@@ -243,7 +244,7 @@ mod tests {
     #[test]
     fn without_a_change_everything_runs() {
         let guests = Compared { native: Choice::All, hosted: Choice::All };
-        let plan = plan(None, &Selected { tests: Choice::All, proofs: 1500, c_proofs: 3, flux: Choice::All, guests }, JOBS);
+        let plan = plan(None, &Selected { tests: Choice::All, proofs: 250, c_proofs: 3, flux: Choice::All, guests }, JOBS);
         assert!(plan.values().all(|value| value != "false"));
         assert_eq!(["kani-shares", "test-shares", "chosen-trials", "native-guests"].map(|name| plan.get(name).map(String::as_str)), [Some("[1,2,3]"), Some("[1,2,3,4]"), Some("ALL"), Some("ALL")]);
     }

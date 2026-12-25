@@ -7,13 +7,11 @@
  * - ID3DUserDefinedAnnotation と文脈の印の、道具の無い時の答え。
  */
 #include "d3d11.h"
+#include "tagged.h"
 
 /* 浮動小数点を使う obj が求める印。 */
 int _fltused = 0;
 
-typedef DWORD(WINAPI *PRIVATE_SET)(void *object, const IID *name, DWORD size, const void *data);
-typedef DWORD(WINAPI *PRIVATE_GET)(void *object, const IID *name, DWORD *size, void *data);
-typedef DWORD(WINAPI *PRIVATE_KEEP)(void *object, const IID *name, void *kept);
 typedef void(WINAPI *PRIORITY)(void *object, DWORD priority);
 typedef void(WINAPI *LEVEL_SET)(void *context, void *resource, float level);
 typedef float(WINAPI *LEVEL_GET)(void *context, void *resource);
@@ -22,40 +20,7 @@ typedef DWORD(WINAPI *TEXT_CALL)(void *object, const unsigned short *text);
 typedef void(WINAPI *TEXT_VALUE)(void *object, const unsigned short *text, DWORD value);
 typedef void(WINAPI *PLAIN_CALL)(void *object);
 
-static const IID NAME = {0x429b8c22, 0x9188, 0x4b0c, {0x87, 0x42, 0xac, 0xb0, 0xbf, 0x85, 0xc2, 0x01}};
 static const IID IID_ANNOTATION = {0xb2daad8b, 0x03d4, 0x4dbf, {0x95, 0xeb, 0x32, 0xab, 0x4b, 0x63, 0xd0, 0xab}};
-
-/* 呼ばれた順を書く物。QueryInterface は呼ばれたら q を書いて断る。 */
-typedef struct {
-    void *const *table;
-    DWORD references;
-    const char *name;
-} PROBE;
-
-static DWORD WINAPI probe_query(PROBE *probe, const IID *iid, void **into) {
-    (void)iid;
-    *into = NULL;
-    put(" q");
-    put(probe->name);
-    return 0x80004002;
-}
-
-static DWORD WINAPI probe_keep(PROBE *probe) {
-    probe->references++;
-    put(" +");
-    put(probe->name);
-    return probe->references;
-}
-
-static DWORD WINAPI probe_drop(PROBE *probe) {
-    probe->references--;
-    put(" -");
-    put(probe->name);
-    return probe->references;
-}
-
-static void *const TABLE[3] = {(void *)probe_query, (void *)probe_keep, (void *)probe_drop};
-static PROBE first = {TABLE, 1, "a"}, second = {TABLE, 1, "b"};
 
 /* 付けたデータを `room` バイトの入れ物で取る。取った番地が物なら手放す。 */
 static void get(const char *name, void *object, DWORD room, BOOL place) {

@@ -1,5 +1,6 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
+use kome::ThreadId;
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Work};
 use sake_mem::mem::wanted;
@@ -23,21 +24,20 @@ const _: () = assert!(COUNTER_HZ == SECOND);
 /// システムレジスタを読む命令 (MRS) のうち、CPU の識別と機能のレジスタ (op0 = 3、op1 = 0、CRn = 0) を読むもの。
 const IDENTIFICATION: (u32, u32) = (0xFFFF_F000, 0xD538_0000);
 
-/// Arm64 の CPU と、実行器 `X`。
+/// Arm64 の CPU を動かす実行器 `X`。
 #[derive(Debug)]
 pub struct Arm64<'a, X> {
     executor: &'a mut X,
-    cpu: Cpu,
 }
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Arm64<'_, X> {
-    /// 実行器 `executor` で動かす、始める前の CPU。
+    /// 実行器 `executor` で動かす CPU。
     ///
     /// # 契約
-    /// - 後: レジスタが全て 0 の CPU。`executor` は動かすまで変わらない @test(sake-linux::arm64 arm64::programs_end_like_linux)
+    /// - 後: `executor` は動かすまで変わらない @test(sake-linux::arm64 arm64::programs_end_like_linux)
     /// - 変える: executor
     pub const fn new(executor: &mut X) -> Arm64<'_, X> {
-        Arm64 { executor, cpu: Cpu::new(0) }
+        Arm64 { executor }
     }
 }
 
@@ -62,6 +62,7 @@ fn signal(trap: Trap, pc: u64) -> Result<Signal, End> {
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     const ABI: Abi = Abi::Arm64;
     type Region = X::Region;
+    type Cpu = Cpu;
 
     fn begin(&mut self) -> X::Region {
         self.executor.start()
@@ -75,25 +76,25 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), End>)]
-    fn start(&mut self, entry: u64, pointer: u64) -> Result<(), End> {
-        self.cpu = Cpu::new(entry);
-        self.cpu.sp = pointer;
-        Ok(())
+    #[flux_rs::spec(fn(u64, u64) -> Result<Cpu, End>)]
+    fn start(entry: u64, pointer: u64) -> Result<Cpu, End> {
+        let mut cpu = Cpu::new(entry);
+        cpu.sp = pointer;
+        Ok(cpu)
     }
 
     ///
     /// 篩型で絞らない: 番地はどの値でも
-    fn pc(&self) -> u64 {
-        self.cpu.pc
+    fn pc(cpu: &Cpu) -> u64 {
+        cpu.pc
     }
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
-    #[flux_rs::spec(fn<H>(&mut Self, &mut ProcessMemory<X::Region>, &mut H, u64) -> Result<(Stop, u64), End>)]
-    fn turn<H: Clock>(&mut self, memory: &mut ProcessMemory<X::Region>, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let Arm64 { executor, cpu } = self;
-        let ran = memory.space.turn(left, X::base, |memory, budget| {
+    #[flux_rs::spec(fn<H>(&mut Self, &mut Cpu, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
+    fn turn<H: Clock>(&mut self, cpu: &mut Cpu, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
+        let executor = &mut *self.executor;
+        let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
             let why = match exit {
                 Exit::Budget => Why::Budget,
@@ -124,20 +125,20 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
 
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
-    fn own_call(&mut self, _: &mut ProcessMemory<X::Region>, _: &Request) -> Result<Option<u64>, Failure> {
+    #[flux_rs::spec(fn(&mut Cpu, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
+    fn own_call(_: &mut Cpu, _: &mut ProcessMemory<'_, X::Region>, _: &Request) -> Result<Option<u64>, Failure> {
         Ok(None)
     }
 
     ///
     /// 篩型で絞らない: 答えはどの値でも
-    #[flux_rs::spec(fn(&mut Self, u64))]
-    fn answer(&mut self, value: u64) {
-        self.cpu.set(Gpr::X(Index::RESULT), Size::X, value);
+    #[flux_rs::spec(fn(&mut Cpu, u64))]
+    fn answer(cpu: &mut Cpu, value: u64) {
+        cpu.set(Gpr::X(Index::RESULT), Size::X, value);
     }
 
-    fn returned(&mut self) {
+    fn returned(cpu: &mut Cpu) {
         // 戻る命令 (ERET) が、排他の印を消す。
-        self.cpu.reservation = None;
+        cpu.reservation = None;
     }
 }

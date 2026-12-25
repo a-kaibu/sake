@@ -1,7 +1,7 @@
 //! 装置: D3D11CreateDevice と、装置そのものを尋ねる ID3D11Device の方法。
 
 use sake_save::Save;
-use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Revision, ValueType};
+use sake::win::args::{ComObject, DataLength, Flags, Hinstance, Number, Revision, ValueType, WorkOrder};
 use super::Kind as Child;
 use sake::end::End;
 use sake::guest::Va;
@@ -12,7 +12,7 @@ use crate::d3d11::cases::D3d11Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::dxgi::object::{Face, Kind, face, place, put};
-use crate::dxgi::{Dxgi, E_INVALIDARG, SDK_COMPONENT_MISSING, SOFTWARE_ADAPTER, UNSUPPORTED};
+use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, SDK_COMPONENT_MISSING, SOFTWARE_ADAPTER, UNSUPPORTED};
 use sake::win::ole32::com::S_OK;
 
 /// 実装している d3d11 の関数。
@@ -50,7 +50,16 @@ pub(crate) struct Device {
     /// 描画器の中の誤りを例外にする旗 (D3D11_RAISE_FLAG)。
     #[save(3)]
     raise: u32,
+    /// 描画器の仕事の順 (IDXGIDevice の GPUThreadPriority)。
+    #[save(4, absent = 0)]
+    urgency: i32,
+    /// 出すのを待つ画面の数の上限 (IDXGIDevice1 の MaximumFrameLatency)。
+    #[save(5, absent = LATENCY)]
+    latency: u32,
 }
+
+/// 作った装置の、出すのを待つ画面の数の上限。
+const LATENCY: u32 = 3;
 
 /// 装置の旗の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,7 +172,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
         }
         adapter => ctx.dll().adapter(API, adapter)?.0,
     };
-    let made = place(ctx.dll_mut(), Kind::Device(Box::new(Device { level: chosen, flags: flags.0, raise: 0 })), vec![owner], Vec::new())?;
+    let made = place(ctx.dll_mut(), Kind::Device(Box::new(Device { level: chosen, flags: flags.0, raise: 0, urgency: 0, latency: LATENCY })), vec![owner], Vec::new())?;
     let child = place(ctx.dll_mut(), Kind::Child(Child::Context(Box::default())), vec![made], Vec::new())?;
     ctx.dll_mut().keep(made, child)?;
     for id in [made, child] {
@@ -246,14 +255,11 @@ pub(super) fn get_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObjec
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_exception_mode(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Device::SetExceptionMode";
-    let id = ctx.dll().device(API, this.0)?.0;
+    let device = ctx.dll_mut().device_mut("ID3D11Device::SetExceptionMode", this.0)?;
     if flags.0 > 1 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if let Kind::Device(device) = &mut ctx.dll_mut().object_mut(id)?.kind {
-        device.raise = flags.0;
-    }
+    device.raise = flags.0;
     Ok(Reply::Return(S_OK))
 }
 
@@ -321,5 +327,100 @@ pub(super) fn get_immediate_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (C
     ctx.dll_mut().retain(context)?;
     let addr = face(ctx, context, Face::Main)?;
     put(ctx, API, out.get(), &addr.to_le_bytes())?;
+    Ok(Reply::Return(0))
+}
+
+/// IDXGIDevice::SetGPUThreadPriority。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: -7 から 7 なら持って S_OK、他は何も変えず E_INVALIDARG @test(sake::guests dxgiresource::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, WorkOrder)) -> Result<Reply, End>)]
+pub(crate) fn set_thread_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, value): (ComObject, WorkOrder)) -> Result<Reply, End> {
+    let device = ctx.dll_mut().device_mut("IDXGIDevice::SetGPUThreadPriority", this.0)?;
+    if !(-7..=7).contains(&value.0) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    device.urgency = value.0;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IDXGIDevice::GetGPUThreadPriority。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 最後に受けた順、初めは 0 を書いて S_OK。出力先が NULL なら E_INVALIDARG @test(sake::guests dxgiresource::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(crate) fn get_thread_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDXGIDevice::GetGPUThreadPriority";
+    let value = ctx.dll().device(API, this.0)?.1.urgency;
+    if out.get() == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    put(ctx, API, out.get(), &value.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IDXGIDevice::SetMaximumFrameLatency。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: 0 から 16 なら持って S_OK、他は何も変えず DXGI_ERROR_INVALID_CALL @test(sake::guests dxgiresource::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number)) -> Result<Reply, End>)]
+pub(crate) fn set_frame_latency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, value): (ComObject, Number)) -> Result<Reply, End> {
+    /// 受ける最も大きい数。
+    const DEEPEST: u32 = 16;
+    let device = ctx.dll_mut().device_mut("IDXGIDevice::SetMaximumFrameLatency", this.0)?;
+    if value.0 > DEEPEST {
+        return Ok(Reply::Return(INVALID_CALL));
+    }
+    device.latency = value.0;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IDXGIDevice::GetMaximumFrameLatency。
+///
+/// # 契約
+/// - 拒む: 装置でないか、書けない出力先なら `End`
+/// - 後: 最後に受けた数、初めは 3 を書いて S_OK。出力先が NULL なら DXGI_ERROR_INVALID_CALL @test(sake::guests dxgiresource::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
+pub(crate) fn get_frame_latency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+    const API: &str = "IDXGIDevice::GetMaximumFrameLatency";
+    let value = ctx.dll().device(API, this.0)?.1.latency;
+    if out.get() == 0 {
+        return Ok(Reply::Return(INVALID_CALL));
+    }
+    put(ctx, API, out.get(), &value.to_le_bytes())?;
+    Ok(Reply::Return(S_OK))
+}
+
+/// IDXGIDevice3::Trim — 描画器の中の控えを手放す。sake の装置は控えを持たない。
+///
+/// # 契約
+/// - 拒む: 装置でなければ `End`
+/// - 後: ゲストに見える状態は変わらない @test(sake::guests dxgiresource::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
+pub(crate) fn trim(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
+    ctx.dll().device("IDXGIDevice3::Trim", this.0)?;
     Ok(Reply::Return(0))
 }

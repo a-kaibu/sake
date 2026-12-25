@@ -31,6 +31,7 @@ pub enum Raise {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32, raise: Raise) -> Result<Vec<Step>, End> {
     let window = user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
+    user.refuse_minimized("SetForegroundWindow", hwnd)?;
     let rect = window.window;
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
@@ -108,7 +109,7 @@ pub(crate) fn activated_steps(hwnd: Hwnd, place: Place, focused: Focused) -> [St
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
         Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
-        Step::Send(Send::values(hwnd, WM_ACTIVATE, 0, 0)),
+        Step::Send(Send { hwnd, message: WM_ACTIVATE, wparam: Param::Inactive(hwnd), lparam: Param::Value(0), check: Check::Nothing }),
         Step::Send(Send::values(hwnd, WM_ACTIVATEAPP, 0, next_thread)),
         Step::Unfocus,
     ]

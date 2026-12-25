@@ -97,6 +97,11 @@ pub(super) fn length(seed: u64, most: u64) -> usize {
     usize::try_from(seed.checked_rem(most).unwrap()).unwrap().wrapping_add(1)
 }
 
+/// 四回に一回は 1 から 4 個、他は最大の、ブロックの命令の数の上限。
+pub(super) fn some_limit(rng: &mut Rng) -> BlockLimit {
+    if rng.below(4) == 0 { BlockLimit::new(length(rng.next(), 4)).unwrap() } else { BlockLimit::MAX }
+}
+
 /// 命令 `op` の種類の名前。
 pub(super) fn kind(op: &impl core::fmt::Debug) -> String {
     format!("{op:?}").chars().take_while(char::is_ascii_alphanumeric).collect()

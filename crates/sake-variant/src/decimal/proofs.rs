@@ -33,4 +33,8 @@ fn oleaut_decimal_words() {
     let words: [u32; 4] = kani::any();
     let [_, _, places, sign] = words[0].to_le_bytes();
     assert_eq!(Decimal::read(words).is_some(), places <= 28 && (sign == 0 || sign == 0x80));
+    let compared = Decimal::compared(words);
+    assert_eq!(compared.is_some(), places <= 28);
+    assert!(compared.is_none_or(|decimal| decimal.negative == (sign >= 0x80)));
+    assert!(Decimal::read(words).is_none_or(|decimal| compared == Some(decimal)));
 }
