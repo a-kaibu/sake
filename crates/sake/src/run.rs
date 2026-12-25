@@ -491,7 +491,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             self.leave(open);
             match granted? {
                 Some(permit) => left = left.saturating_sub(self.slice(win, permit)?),
-                None => match self.idled(slice.wait, gui::next_refresh(self.leaves.gui(), refreshed))? {
+                None => match self.idled(slice.wait, self.next_refresh(refreshed))? {
                     Idle::Advanced => {}
                     Idle::Until { at, host } => {
                         self.state.returned_idle = true;
@@ -501,6 +501,11 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 },
             }
         }
+    }
+
+    /// 次に画面を書き換える時刻 ([`gui::next_refresh`])。
+    fn next_refresh(&self, refreshed: gui::Refreshed) -> Option<Instant> {
+        gui::next_refresh(self.leaves.gui(), refreshed)
     }
 
     /// ホストから届いた入力を届いた順に、次に接続から渡された入力のうち届く時刻の来たものを、
