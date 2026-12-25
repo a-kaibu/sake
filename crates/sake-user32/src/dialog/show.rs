@@ -12,6 +12,7 @@ use kome::ThreadId;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
+use sake::win::error::WinError;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -35,6 +36,42 @@ const SWP_SHOWING: u32 = 0x0057;
 #[flux_rs::sig(fn(bool[@behind]) -> u32[if behind { 0x10001857 } else { 0x50001857 }])]
 pub(super) const fn shown_flags(behind: bool) -> u32 {
     if behind { 0x1000_1857 } else { 0x5000_1857 }
+}
+
+/// モードレスのダイアログ `hwnd` の WM_INITDIALOG の後: `asked` (答えが 0 でなく EndDialog していない) なら活性にしてから最初の WS_TABSTOP の子へ
+/// フォーカスを移し ([`focused`])、そうでなければ WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送って `hwnd` を返す。
+///
+/// # 契約
+/// - 拒む: [`crate::input::focus::activate_hidden`] の拒むもの
+/// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始めた後で止まる
+pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, asked: bool) -> Result<Reply, End> {
+    if asked {
+        return crate::input::focus::activate_hidden(ctx, hwnd, Done::DialogFocus(hwnd));
+    }
+    let steps = vec![Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0))];
+    seq::run(ctx, thread, steps, Done::Value(hwnd.0))
+}
+
+/// 活性にしたモードレスのダイアログ `hwnd` の最初の WS_TABSTOP の子へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送って
+/// `hwnd` を返す。最後のエラーは ERROR_FILE_NOT_FOUND になる (Windows 実機 guest/dlgmodeless.golden の hidden.result)。
+///
+/// # 契約
+/// - 拒む: WS_TABSTOP の子の無いダイアログなら `End`
+/// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始めた後で止まる
+pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    const API: &str = "CreateDialogParamA";
+    let first = super::first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
+    let steps = vec![
+        Step::Focus(first),
+        Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)),
+        Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
+        Step::Error(WinError::FILE_NOT_FOUND),
+    ];
+    seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
 
 /// ダイアログ `hwnd` を見せて、メッセージの輪に入る。

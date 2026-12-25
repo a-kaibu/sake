@@ -33,6 +33,9 @@ pub struct Opening {
     /// WM_INITDIALOG の引数。
     #[save(5)]
     pub(super) param: u32,
+    /// 開き方。
+    #[save(6, absent = super::Mode::Modal)]
+    pub(super) mode: super::Mode,
 }
 
 /// 持ち主があれば止めてから、ダイアログを作る。
