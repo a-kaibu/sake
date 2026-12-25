@@ -10,7 +10,7 @@ use crate::errno::Errno;
 use crate::input::Input;
 use crate::end::Case;
 use crate::mman::{Failure, Waits};
-use crate::signals::{Action, AltStack, Change};
+use crate::signals::{Action, AltStack, Change, Record};
 
 /// カーネルのシグナルの並びの長さ (sigset_t)。
 pub(super) const SET: u64 = 8;
